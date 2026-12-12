@@ -1,0 +1,3549 @@
+{
+ "part": "destroy",
+ "rows": [
+  {
+   "card": "Infernal Grasp",
+   "variation": "one target by type",
+   "text": "Destroy target creature. You lose 2 life.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Infernal Grasp",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "me:life": "-2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Hero's Downfall",
+   "variation": "one target by type",
+   "text": "Destroy target creature or planeswalker.",
+   "steps": [
+    {
+     "put": "op:Elspeth Tirel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Hero's Downfall",
+     "aim": "op:Elspeth Tirel"
+    },
+    {
+     "where": {
+      "op:Elspeth Tirel": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nature's Claim",
+   "variation": "one target by type",
+   "text": "Destroy target artifact or enchantment. Its controller gains 4 life.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Nature's Claim",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:life": "+4",
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ghost Quarter",
+   "variation": "one target by type",
+   "text": "Destroy target land (activated, sacrifice this land).",
+   "steps": [
+    {
+     "put": "op:Bojuka Bog"
+    },
+    {
+     "put": "me:Ghost Quarter"
+    },
+    {
+     "activate": "me:Ghost Quarter",
+     "aim": "op:Bojuka Bog",
+     "decline": false
+    },
+    {
+     "where": {
+      "op:Bojuka Bog": "graveyard",
+      "me:Ghost Quarter": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Doom Blade",
+   "variation": "qualifier: nonblack",
+   "text": "Destroy target nonblack creature.",
+   "steps": [
+    {
+     "put": "op:Vampire Nighthawk"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Doom Blade",
+     "aims": [
+      "op:Vampire Nighthawk",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Vampire Nighthawk": "battlefield",
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Terror",
+   "variation": "qualifier: nonartifact, nonblack",
+   "text": "Destroy target nonartifact, nonblack creature. It can't be regenerated.",
+   "steps": [
+    {
+     "put": "op:Darksteel Myr"
+    },
+    {
+     "put": "op:Vampire Nighthawk"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Terror",
+     "aims": [
+      "op:Darksteel Myr",
+      "op:Vampire Nighthawk",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Darksteel Myr": "battlefield",
+      "op:Vampire Nighthawk": "battlefield",
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Go for the Throat",
+   "variation": "qualifier: nonartifact",
+   "text": "Destroy target nonartifact creature.",
+   "steps": [
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Go for the Throat",
+     "aims": [
+      "op:Ornithopter",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "where": {
+      "op:Ornithopter": "battlefield",
+      "op:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Feed the Cauldron",
+   "variation": "qualifier: mana value N or less",
+   "text": "Destroy target creature with mana value 3 or less.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Feed the Cauldron",
+     "aims": [
+      "op:Serra Angel",
+      "op:Llanowar Elves"
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield",
+      "op:Llanowar Elves": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bloodchief's Thirst",
+   "variation": "qualifier: mana value N or less",
+   "text": "Destroy target creature or planeswalker with mana value 2 or less (not kicked).",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Bloodchief's Thirst",
+     "kick": false,
+     "aims": [
+      "op:Hill Giant",
+      "op:Llanowar Elves"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield",
+      "op:Llanowar Elves": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bloodchief's Thirst",
+   "variation": "kicked: instead, any mana value",
+   "text": "If this spell was kicked, instead destroy target creature or planeswalker (one target only).",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Bloodchief's Thirst",
+     "kick": true,
+     "aims": [
+      "op:Hill Giant",
+      "op:Llanowar Elves"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Llanowar Elves": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tyrant's Scorn",
+   "variation": "qualifier: mana value N or less",
+   "text": "Choose one — Destroy target creature with mana value 3 or less; or return target creature to hand.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Tyrant's Scorn",
+     "modes": [
+      0
+     ],
+     "aims": [
+      "op:Serra Angel",
+      "op:Llanowar Elves"
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield",
+      "op:Llanowar Elves": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Murderous Compulsion",
+   "variation": "qualifier: tapped",
+   "text": "Destroy target tapped creature.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant",
+     "tapped": true
+    },
+    {
+     "cast": "me:Murderous Compulsion",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield",
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Royal Assassin",
+   "variation": "qualifier: tapped",
+   "text": "{T}: Destroy target tapped creature.",
+   "steps": [
+    {
+     "put": "me:Royal Assassin"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant",
+     "tapped": true
+    },
+    {
+     "activate": "me:Royal Assassin",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield",
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Assassinate",
+   "variation": "qualifier: tapped",
+   "text": "Destroy target tapped creature.",
+   "steps": [
+    {
+     "put": "op:Serra Angel",
+     "tapped": true
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Assassinate",
+     "aims": [
+      "op:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kill Shot",
+   "variation": "qualifier: attacking",
+   "text": "Destroy target attacking creature.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "attack": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Kill Shot",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield",
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sudden Strike",
+   "variation": "qualifier: attacking",
+   "text": "Destroy target attacking or blocking creature.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "attack": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Sudden Strike",
+     "aims": [
+      "op:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chastise",
+   "variation": "qualifier: attacking",
+   "text": "Destroy target attacking creature. You gain life equal to its power (last known: pumped).",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "attack": "op:Hill Giant"
+    },
+    {
+     "mod": {
+      "op:Hill Giant": {
+       "p": 3,
+       "t": 3
+      }
+     }
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Chastise",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Plummet",
+   "variation": "qualifier: with flying",
+   "text": "Destroy target creature with flying.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Plummet",
+     "aims": [
+      "op:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Plummet",
+   "variation": "qualifier: with flying (granted)",
+   "text": "Destroy target creature with flying: a flier by an effect counts.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mod": {
+      "op:Hill Giant": {
+       "kw": "flying"
+      }
+     }
+    },
+    {
+     "cast": "me:Plummet",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pawpatch Formation",
+   "variation": "qualifier: with flying",
+   "text": "Choose one — Destroy target creature with flying; destroy target enchantment; draw.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Pawpatch Formation",
+     "modes": [
+      0
+     ],
+     "aims": [
+      "op:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Broken Wings",
+   "variation": "qualifier: with flying",
+   "text": "Destroy target artifact, enchantment, or creature with flying.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Broken Wings",
+     "aims": [
+      "op:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reckless Spite",
+   "variation": "several targets",
+   "text": "Destroy two target nonblack creatures. You lose 5 life.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Reckless Spite",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:life": "-5"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Decimate",
+   "variation": "several targets",
+   "text": "Destroy target artifact, target creature, target enchantment, and target land.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Wild Growth",
+     "attach": "op:Bojuka Bog"
+    },
+    {
+     "put": "op:Bojuka Bog"
+    },
+    {
+     "cast": "me:Decimate",
+     "aims": [
+      "op:Sol Ring",
+      "op:Hill Giant",
+      "op:Wild Growth",
+      "op:Bojuka Bog"
+     ]
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard",
+      "op:Hill Giant": "graveyard",
+      "op:Wild Growth": "graveyard",
+      "op:Bojuka Bog": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Descent of the Dragons",
+   "variation": "several targets (any number)",
+   "text": "Destroy any number of target creatures. For each creature destroyed this way, its controller creates a 4/4 Dragon.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Descent of the Dragons",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "graveyard",
+      "me:Llanowar Elves": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cavalier of Dawn",
+   "variation": "up to one",
+   "text": "When this creature enters, destroy up to one target nonland permanent. Its controller creates a 3/3 Golem.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "me:Cavalier of Dawn",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cavalier of Dawn",
+   "variation": "up to one: none chosen (person)",
+   "text": "Destroy up to one target nonland permanent: the person chooses none.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "me:Cavalier of Dawn"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "battlefield"
+     }
+    },
+    {
+     "askedAny": true
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": []
+   }
+  },
+  {
+   "card": "Terastodon",
+   "variation": "up to three (may)",
+   "text": "When this creature enters, you may destroy up to three target noncreature permanents.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Bojuka Bog"
+    },
+    {
+     "put": "me:Terastodon",
+     "aims": [
+      "op:Sol Ring",
+      "op:Bojuka Bog"
+     ]
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard",
+      "op:Bojuka Bog": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wrath of God",
+   "variation": "all of a kind",
+   "text": "Destroy all creatures. They can't be regenerated.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Wrath of God"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "me:Llanowar Elves": "graveyard",
+      "op:Sol Ring": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Damnation",
+   "variation": "all of a kind",
+   "text": "Destroy all creatures.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Damnation"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "me:Llanowar Elves": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Austere Command",
+   "variation": "all of a kind (modes)",
+   "text": "Choose two — all artifacts; all enchantments; creatures mv 3 or less; creatures mv 4 or more.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op:Wild Growth",
+     "attach": "op:Bojuka Bog"
+    },
+    {
+     "cast": "me:Austere Command",
+     "modes": [
+      0,
+      3
+     ]
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard",
+      "op:Serra Angel": "graveyard",
+      "op:Llanowar Elves": "battlefield",
+      "op:Wild Growth": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Culling Ritual",
+   "variation": "each of a kind",
+   "text": "Destroy each nonland permanent with mana value 2 or less. Add {B} or {G} for each.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Bojuka Bog"
+    },
+    {
+     "cast": "me:Culling Ritual"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard",
+      "op:Llanowar Elves": "graveyard",
+      "op:Serra Angel": "battlefield",
+      "op:Bojuka Bog": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hour of Revelation",
+   "variation": "all of a kind",
+   "text": "Destroy all nonland permanents.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Bojuka Bog"
+    },
+    {
+     "cast": "me:Hour of Revelation"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard",
+      "me:Llanowar Elves": "graveyard",
+      "op:Bojuka Bog": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Novablast Wurm",
+   "variation": "all other (this permanent)",
+   "text": "Whenever this creature attacks, destroy all other creatures.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Novablast Wurm"
+    },
+    {
+     "fire": "me:Novablast Wurm"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "me:Llanowar Elves": "graveyard",
+      "me:Novablast Wurm": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Myojin of Cleansing Fire",
+   "variation": "all other (this permanent)",
+   "text": "Remove a divinity counter: Destroy all other creatures.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Myojin of Cleansing Fire",
+     "counters": {
+      "divinity": 1
+     }
+    },
+    {
+     "activate": "me:Myojin of Cleansing Fire"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "me:Myojin of Cleansing Fire": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Martial Coup",
+   "variation": "all other (the tokens just made)",
+   "text": "Create X 1/1 Soldiers. If X is 5 or more, destroy all other creatures.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Martial Coup",
+     "x": 5
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "me:Llanowar Elves": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:Soldier Token": 5
+     }
+    }
+   ]
+  },
+  {
+   "card": "White Sun's Twilight",
+   "variation": "all other (the tokens just made)",
+   "text": "Gain X, create X Mites. If X is 5 or more, destroy all other creatures.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:White Sun's Twilight",
+     "x": 5
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:Phyrexian Mite Token": 5
+     }
+    }
+   ]
+  },
+  {
+   "card": "Elspeth Tirel",
+   "variation": "except (kinds)",
+   "text": "−5: Destroy all other permanents except for lands and tokens.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Bojuka Bog"
+    },
+    {
+     "put": "me:Elspeth Tirel",
+     "counters": {
+      "loyalty": 7
+     }
+    },
+    {
+     "activate": "me:Elspeth Tirel",
+     "loyalty": 2
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard",
+      "op:Serra Angel": "graveyard",
+      "op:Bojuka Bog": "battlefield",
+      "me:Elspeth Tirel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mageta the Lion",
+   "variation": "except (this, by name)",
+   "text": "Discard two: Destroy all creatures except for Mageta. They can't be regenerated.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Mageta the Lion"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Divination"
+      ]
+     }
+    },
+    {
+     "activate": "me:Mageta the Lion"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "me:Mageta the Lion": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unstable Glyphbridge",
+   "variation": "except (chosen this way)",
+   "text": "For each player, choose a creature with power 2 or less; destroy all creatures except those.",
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Unstable Glyphbridge"
+    },
+    {
+     "where": {
+      "op:Llanowar Elves": "battlefield",
+      "op:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Divine Reckoning",
+   "variation": "destroy the rest (each player keeps one)",
+   "text": "Each player chooses a creature they control. Destroy the rest.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Elvish Mystic"
+    },
+    {
+     "cast": "me:Divine Reckoning",
+     "keep": [
+      "me:Elvish Mystic"
+     ]
+    },
+    {
+     "where": {
+      "me:Elvish Mystic": "battlefield",
+      "me:Llanowar Elves": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:battlefield": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Duneblast",
+   "variation": "destroy the rest (you keep up to one)",
+   "text": "Choose up to one creature. Destroy the rest.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Elvish Mystic"
+    },
+    {
+     "cast": "me:Duneblast",
+     "keep": [
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "me:Elvish Mystic": "graveyard",
+      "op:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Divine Reckoning",
+   "variation": "destroy the rest (the person keeps one)",
+   "text": "The person chooses which creature they keep.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Elvish Mystic"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "op:Divine Reckoning"
+    },
+    {
+     "where": {
+      "me:Elvish Mystic": "battlefield",
+      "me:Llanowar Elves": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "asked": {
+      "keep": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "keep": [
+     "Elvish Mystic"
+    ]
+   }
+  },
+  {
+   "card": "Maelstrom Pulse",
+   "variation": "all other with the same name as the target",
+   "text": "Destroy target nonland permanent and all other permanents with the same name as that permanent.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant#2"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Maelstrom Pulse",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0,
+      "me:Hill Giant": 0,
+      "op:Serra Angel": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wake of Destruction",
+   "variation": "all other with the same name as the target",
+   "text": "Destroy target land and all other lands with the same name as that land.",
+   "steps": [
+    {
+     "put": "op:Bojuka Bog"
+    },
+    {
+     "put": "op:Bojuka Bog#2"
+    },
+    {
+     "put": "op:Ghost Quarter"
+    },
+    {
+     "cast": "me:Wake of Destruction",
+     "aim": "op:Bojuka Bog"
+    },
+    {
+     "count": {
+      "op:Bojuka Bog": 0,
+      "op:Ghost Quarter": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Echoing Calm",
+   "variation": "all other with the same name as the target",
+   "text": "Destroy target enchantment and all other enchantments with the same name as that enchantment.",
+   "steps": [
+    {
+     "put": "op:Wild Growth",
+     "attach": "op:Bojuka Bog"
+    },
+    {
+     "put": "op:Wild Growth#2",
+     "attach": "op:Bojuka Bog"
+    },
+    {
+     "put": "op:Bojuka Bog"
+    },
+    {
+     "put": "op:Hyena Umbra",
+     "attach": "op:Bojuka Bog"
+    },
+    {
+     "cast": "me:Echoing Calm",
+     "aim": "op:Wild Growth"
+    },
+    {
+     "count": {
+      "op:Wild Growth": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blood Money",
+   "variation": "destroyed this way (count, nontoken)",
+   "text": "Destroy all creatures. For each nontoken creature destroyed this way, you create a tapped Treasure.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant",
+     "token": true
+    },
+    {
+     "put": "op:Darksteel Myr"
+    },
+    {
+     "cast": "me:Blood Money"
+    },
+    {
+     "count": {
+      "me:Treasure Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wrath of God",
+   "variation": "indestructible survives",
+   "text": "Destroy all creatures: an indestructible creature stays.",
+   "steps": [
+    {
+     "put": "op:Darksteel Myr"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Wrath of God"
+    },
+    {
+     "where": {
+      "op:Darksteel Myr": "battlefield",
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Infernal Grasp",
+   "variation": "indestructible survives",
+   "text": "Destroy target creature: an indestructible target is not destroyed.",
+   "steps": [
+    {
+     "put": "op:Darksteel Colossus"
+    },
+    {
+     "cast": "me:Infernal Grasp",
+     "aim": "op:Darksteel Colossus"
+    },
+    {
+     "where": {
+      "op:Darksteel Colossus": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Beast Within",
+   "variation": "indestructible survives (rider still happens)",
+   "text": "Destroy target permanent. Its controller creates a 3/3 Beast (even if it survives).",
+   "steps": [
+    {
+     "put": "op:Darksteel Myr"
+    },
+    {
+     "cast": "me:Beast Within",
+     "aim": "op:Darksteel Myr"
+    },
+    {
+     "where": {
+      "op:Darksteel Myr": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "op:Beast Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Doom Blade",
+   "variation": "indestructible (granted) survives",
+   "text": "Destroy target nonblack creature: indestructible until end of turn.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Doom Blade",
+     "aim": "op:Hill Giant",
+     "hold": true
+    },
+    {
+     "mod": {
+      "op:Hill Giant": {
+       "kw": "indestructible"
+      }
+     }
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Doom Blade",
+   "variation": "regeneration replaces it",
+   "text": "Destroy target nonblack creature: a regeneration shield taps it instead.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "regen": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Doom Blade",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fumigate",
+   "variation": "regeneration replaces it",
+   "text": "Destroy all creatures (no rider): shielded ones regenerate.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "regen": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Fumigate"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield",
+      "op:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Infernal Grasp",
+   "variation": "regeneration replaces it",
+   "text": "Destroy target creature: the shield is used.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "regen": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Infernal Grasp",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wrath of God",
+   "variation": "can't be regenerated",
+   "text": "Destroy all creatures. They can't be regenerated.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "regen": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Wrath of God"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Terror",
+   "variation": "can't be regenerated",
+   "text": "Destroy target nonartifact, nonblack creature. It can't be regenerated.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "regen": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Terror",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pongify",
+   "variation": "can't be regenerated",
+   "text": "Destroy target creature. It can't be regenerated. Its controller creates a 3/3 Ape.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "regen": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Pongify",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:Ape Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Infernal Grasp",
+   "variation": "shield counter replaces it",
+   "text": "Destroy target creature: a shield counter is removed instead (122.1c).",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "shield": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Infernal Grasp",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wrath of God",
+   "variation": "shield counter replaces it",
+   "text": "Destroy all creatures: a shield counter saves that one.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "shield": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Wrath of God"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield",
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Doom Blade",
+   "variation": "umbra armor replaces it",
+   "text": "Destroy target nonblack creature: its Hyena Umbra is destroyed instead.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Hyena Umbra",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Doom Blade",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield",
+      "op:Hyena Umbra": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Damnation",
+   "variation": "umbra armor replaces it",
+   "text": "Destroy all creatures: Snake Umbra saves its creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Snake Umbra",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Damnation"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield",
+      "op:Snake Umbra": "graveyard",
+      "op:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Terror",
+   "variation": "umbra armor replaces it",
+   "text": "Terror: umbra armor is not regeneration, so it still saves (702.89a).",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Hyena Umbra",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Terror",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield",
+      "op:Hyena Umbra": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Beast Within",
+   "variation": "its controller rider",
+   "text": "Destroy target permanent. Its controller creates a 3/3 green Beast.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Beast Within",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:Beast Token": 1,
+      "me:Beast Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Generous Gift",
+   "variation": "its controller rider",
+   "text": "Destroy target permanent. Its controller creates a 3/3 green Elephant.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "cast": "me:Generous Gift",
+     "aim": "me:Sol Ring"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:Elephant Token": 1,
+      "op:Elephant Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Assassin's Trophy",
+   "variation": "its controller rider (search a basic)",
+   "text": "Destroy target permanent an opponent controls. Its controller may search for a basic land.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "mark": "op:library"
+    },
+    {
+     "cast": "me:Assassin's Trophy",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:library": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Garruk, Apex Predator",
+   "variation": "you gain: last known toughness",
+   "text": "−3: Destroy target creature. You gain life equal to its toughness.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mod": {
+      "op:Hill Giant": {
+       "p": 2,
+       "t": 2
+      }
+     }
+    },
+    {
+     "put": "me:Garruk, Apex Predator"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "activate": "me:Garruk, Apex Predator",
+     "loyalty": 2,
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+5"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Noxious Gearhulk",
+   "variation": "if destroyed this way",
+   "text": "You may destroy another target creature. If a creature is destroyed this way, you gain life equal to its toughness.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "put": "me:Noxious Gearhulk",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Noxious Gearhulk",
+   "variation": "if destroyed this way: not destroyed",
+   "text": "An indestructible target: no life.",
+   "steps": [
+    {
+     "put": "op:Darksteel Colossus"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "put": "me:Noxious Gearhulk",
+     "aim": "op:Darksteel Colossus"
+    },
+    {
+     "where": {
+      "op:Darksteel Colossus": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fumigate",
+   "variation": "destroyed this way (count)",
+   "text": "Destroy all creatures. You gain 1 life for each creature destroyed this way.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Darksteel Myr"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Fumigate"
+    },
+    {
+     "count": {
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kaya's Wrath",
+   "variation": "destroyed this way (count)",
+   "text": "Destroy all creatures. You gain life equal to the number of creatures you controlled that were destroyed this way.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Elvish Mystic"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Kaya's Wrath"
+    },
+    {
+     "count": {
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Saw in Half",
+   "variation": "if it dies this way",
+   "text": "Destroy target creature. If that creature dies this way, its controller creates two half-size token copies.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "mark": "op:graveyard"
+    },
+    {
+     "cast": "me:Saw in Half",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "count": {
+      "op:Serra Angel": 2,
+      "op:graveyard": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Saw in Half",
+   "variation": "if it dies this way: it did not",
+   "text": "An indestructible target does not die: no copies.",
+   "steps": [
+    {
+     "put": "op:Darksteel Myr"
+    },
+    {
+     "cast": "me:Saw in Half",
+     "aim": "op:Darksteel Myr"
+    },
+    {
+     "count": {
+      "op:Darksteel Myr": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Infernal Grasp",
+   "variation": "commander: owner's choice of the command zone",
+   "text": "Destroy target creature: the opponent's commander goes to the command zone.",
+   "steps": [
+    {
+     "commander": "op"
+    },
+    {
+     "cast": "me:Infernal Grasp",
+     "aim": "op:Grizzly Bears"
+    },
+    {
+     "where": {
+      "op:Grizzly Bears": "command"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wrath of God",
+   "variation": "commander: owner's choice of the command zone",
+   "text": "Destroy all creatures: both commanders go home.",
+   "steps": [
+    {
+     "commander": "op"
+    },
+    {
+     "commander": "me"
+    },
+    {
+     "cast": "me:Wrath of God"
+    },
+    {
+     "where": {
+      "op:Grizzly Bears": "command",
+      "me:Grizzly Bears": "command"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hero's Downfall",
+   "variation": "commander: the owner keeps it in the graveyard",
+   "text": "The owner may leave it in the graveyard.",
+   "steps": [
+    {
+     "commander": "op"
+    },
+    {
+     "pilot": {
+      "op": {
+       "keepCommander": true
+      }
+     }
+    },
+    {
+     "cast": "me:Hero's Downfall",
+     "aim": "op:Grizzly Bears"
+    },
+    {
+     "where": {
+      "op:Grizzly Bears": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Beast Within",
+   "variation": "a token ceases to exist",
+   "text": "Destroy target permanent: a token goes to the graveyard and ceases to exist (704.5d).",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "token": true
+    },
+    {
+     "cast": "me:Beast Within",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "gone"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Damnation",
+   "variation": "a token ceases to exist",
+   "text": "Destroy all creatures: tokens are gone.",
+   "steps": [
+    {
+     "put": "op:Serra Angel",
+     "token": true
+    },
+    {
+     "cast": "me:Damnation"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "gone"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Infernal Grasp",
+   "variation": "a token ceases to exist",
+   "text": "Destroy target creature token.",
+   "steps": [
+    {
+     "put": "op:Llanowar Elves",
+     "token": true
+    },
+    {
+     "cast": "me:Infernal Grasp",
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "where": {
+      "op:Llanowar Elves": "gone"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Doom Blade",
+   "variation": "target illegal on resolution (hexproof)",
+   "text": "The target gains hexproof in response: Doom Blade does nothing.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Doom Blade",
+     "aim": "op:Hill Giant",
+     "hold": true
+    },
+    {
+     "mod": {
+      "op:Hill Giant": {
+       "kw": "hexproof"
+      }
+     }
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield",
+      "me:Doom Blade": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Infernal Grasp",
+   "variation": "target illegal on resolution (left)",
+   "text": "The target is blinked in response (a new object): nothing is destroyed, no life lost? (the spell is not countered: one target illegal of one)",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Infernal Grasp",
+     "aim": "op:Hill Giant",
+     "hold": true
+    },
+    {
+     "leave": "op:Hill Giant",
+     "to": "hand"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Decimate",
+   "variation": "one target illegal of several",
+   "text": "One target gains hexproof in response: the others are still destroyed (608.2b).",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Wild Growth",
+     "attach": "op:Bojuka Bog"
+    },
+    {
+     "put": "op:Bojuka Bog"
+    },
+    {
+     "cast": "me:Decimate",
+     "aims": [
+      "op:Sol Ring",
+      "op:Hill Giant",
+      "op:Wild Growth",
+      "op:Bojuka Bog"
+     ],
+     "hold": true
+    },
+    {
+     "mod": {
+      "op:Hill Giant": {
+       "kw": "hexproof"
+      }
+     }
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard",
+      "op:Hill Giant": "battlefield",
+      "op:Wild Growth": "graveyard",
+      "op:Bojuka Bog": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blood Frenzy",
+   "variation": "later: the next end step (the target)",
+   "text": "Target attacking or blocking creature gets +4/+0. Destroy that creature at the beginning of the next end step.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "attack": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Blood Frenzy",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mogg Cannon",
+   "variation": "later: the next end step (the target)",
+   "text": "{T}: Target creature you control gets +1/+0 and gains flying. Destroy that creature at the beginning of the next end step.",
+   "steps": [
+    {
+     "put": "me:Mogg Cannon"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "activate": "me:Mogg Cannon",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hornet Cannon",
+   "variation": "later: the next end step (the token made)",
+   "text": "{3}, {T}: Create a 1/1 Hornet. Destroy it at the beginning of the next end step.",
+   "steps": [
+    {
+     "put": "me:Hornet Cannon"
+    },
+    {
+     "activate": "me:Hornet Cannon"
+    },
+    {
+     "count": {
+      "me:Hornet Token": 1
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "count": {
+      "me:Hornet Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sosuke, Son of Seshiro",
+   "variation": "later: end of combat (the event creature)",
+   "text": "Whenever a Warrior you control deals combat damage to a creature, destroy that creature at end of combat.",
+   "steps": [
+    {
+     "put": "me:Sosuke, Son of Seshiro"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "fire": "me:Sosuke, Son of Seshiro",
+     "evtObj": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mogg Cannon",
+   "variation": "later: the object left meanwhile (400.7)",
+   "text": "The creature was bounced and replayed: the new object is not destroyed.",
+   "steps": [
+    {
+     "put": "me:Mogg Cannon"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "activate": "me:Mogg Cannon",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "leave": "me:Llanowar Elves",
+     "to": "hand"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reclamation Sage",
+   "variation": "may: the person declines",
+   "text": "When this creature enters, you may destroy target artifact or enchantment.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "me:Reclamation Sage"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "battlefield"
+     }
+    },
+    {
+     "askedAny": true
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": []
+   }
+  },
+  {
+   "card": "Reclamation Sage",
+   "variation": "may: the person accepts",
+   "text": "The person picks the Sol Ring.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "me:Reclamation Sage"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Manglehorn",
+   "variation": "may: the person declines",
+   "text": "When this creature enters, you may destroy target artifact.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "me:Manglehorn"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "battlefield"
+     }
+    },
+    {
+     "askedAny": true
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": []
+   }
+  },
+  {
+   "card": "Manglehorn",
+   "variation": "may: the person accepts",
+   "text": "The person picks the Sol Ring.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "me:Manglehorn"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Infernal Grasp",
+   "variation": "the person aims at their own creature",
+   "text": "Any creature is a legal target for the person.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Infernal Grasp"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Doom Blade",
+   "variation": "AI seat picks an opponent's creature",
+   "text": "The AI aims at its opponent's nonblack creature, not its own.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "op:Doom Blade"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Terastodon",
+   "variation": "may: the AI destroys an opponent's",
+   "text": "The AI pilot chooses noncreature permanents of its opponents.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "op:Terastodon"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Heartless Act",
+   "variation": "qualifier: with no counters on it",
+   "text": "Destroy target creature with no counters on it.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Heartless Act",
+     "modes": [
+      0
+     ],
+     "aims": [
+      "op:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Damning Verdict",
+   "variation": "all: with no counters on them",
+   "text": "Destroy all creatures with no counters on them.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Damning Verdict"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "me:Llanowar Elves": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Retaliate",
+   "variation": "all: that dealt damage to you this turn (who: you, not another player)",
+   "text": "Destroy all creatures that dealt damage to you this turn.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op2:Llanowar Elves"
+    },
+    {
+     "dmg": {
+      "op:Hill Giant": "me",
+      "op2:Llanowar Elves": "op"
+     }
+    },
+    {
+     "cast": "me:Retaliate"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "battlefield",
+      "op2:Llanowar Elves": "battlefield"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Spear of Heliod",
+   "variation": "qualifier: that dealt damage to you this turn",
+   "text": "{1}{W}{W}, {T}: Destroy target creature that dealt damage to you this turn.",
+   "steps": [
+    {
+     "put": "me:Spear of Heliod"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "dmg": {
+      "op:Serra Angel": "op"
+     }
+    },
+    {
+     "dmg": {
+      "op:Hill Giant": "me"
+     }
+    },
+    {
+     "activate": "me:Spear of Heliod",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Giltspire Avenger",
+   "variation": "qualifier: that dealt damage to you this turn",
+   "text": "{T}: Destroy target creature that dealt damage to you this turn.",
+   "steps": [
+    {
+     "put": "me:Giltspire Avenger"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "dmg": {
+      "op:Hill Giant": "me"
+     }
+    },
+    {
+     "activate": "me:Giltspire Avenger",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cut Down",
+   "variation": "qualifier: total power and toughness 5 or less",
+   "text": "Destroy target creature with total power and toughness 5 or less.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Cut Down",
+     "aims": [
+      "op:Hill Giant",
+      "op:Llanowar Elves"
+     ]
+    },
+    {
+     "where": {
+      "op:Llanowar Elves": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "End Hostilities",
+   "variation": "all: permanents attached to creatures",
+   "text": "Destroy all creatures and all permanents attached to creatures.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Wild Growth",
+     "attach": "me:Forest"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Lightning Greaves",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "cast": "me:End Hostilities"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Lightning Greaves": "graveyard",
+      "op:Sol Ring": "battlefield",
+      "me:Wild Growth": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Savaen Elves",
+   "variation": "qualifier: attached to a land",
+   "text": "{G}{G}, {T}: Destroy target Aura attached to a land.",
+   "steps": [
+    {
+     "put": "me:Savaen Elves"
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "put": "op:Wild Growth",
+     "attach": "op:Forest"
+    },
+    {
+     "activate": "me:Savaen Elves",
+     "aim": "op:Wild Growth"
+    },
+    {
+     "where": {
+      "op:Wild Growth": "graveyard",
+      "op:Forest": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Heat Stroke",
+   "variation": "all: that blocked or was blocked this turn",
+   "text": "At end of combat, destroy each creature that blocked or was blocked this turn.",
+   "steps": [
+    {
+     "put": "me:Heat Stroke"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "blocks": [
+      [
+       "op:Hill Giant",
+       "me:Llanowar Elves"
+      ]
+     ]
+    },
+    {
+     "fire": "me:Heat Stroke"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "me:Llanowar Elves": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "You Cannot Pass!",
+   "variation": "qualifier: blocked or was blocked by a legendary creature this turn",
+   "text": "Destroy target creature that blocked or was blocked by a legendary creature this turn.",
+   "steps": [
+    {
+     "put": "me:Legolas Greenleaf"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "blocks": [
+      [
+       "op:Hill Giant",
+       "me:Legolas Greenleaf"
+      ],
+      [
+       "op:Serra Angel",
+       "me:Llanowar Elves"
+      ]
+     ]
+    },
+    {
+     "cast": "me:You Cannot Pass!",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cromat",
+   "variation": "qualifier: blocking or blocked by (its own name)",
+   "text": "{W}{B}: Destroy target creature blocking or blocked by Cromat.",
+   "steps": [
+    {
+     "put": "me:Cromat"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "blocks": [
+      [
+       "me:Cromat",
+       "op:Hill Giant"
+      ]
+     ]
+    },
+    {
+     "activate": "me:Cromat",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Kjeldoran Frostbeast",
+   "variation": "all: blocking or blocked by this creature",
+   "text": "At end of combat, destroy all creatures blocking or blocked by this creature.",
+   "steps": [
+    {
+     "put": "me:Kjeldoran Frostbeast"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "blocks": [
+      [
+       "op:Hill Giant",
+       "me:Kjeldoran Frostbeast"
+      ],
+      [
+       "op:Serra Angel",
+       "me:Llanowar Elves"
+      ]
+     ]
+    },
+    {
+     "fire": "me:Kjeldoran Frostbeast"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "battlefield",
+      "me:Kjeldoran Frostbeast": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wall of Vipers",
+   "variation": "qualifier: target creature it's blocking",
+   "text": "{3}: Destroy this creature and target creature it's blocking.",
+   "steps": [
+    {
+     "put": "me:Wall of Vipers"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "blocks": [
+      [
+       "op:Hill Giant",
+       "me:Wall of Vipers"
+      ]
+     ]
+    },
+    {
+     "activate": "me:Wall of Vipers",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "me:Wall of Vipers": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ratchet Bomb",
+   "variation": "count: mana value equal to the number of charge counters",
+   "text": "{T}, Sacrifice this artifact: Destroy each nonland permanent with mana value equal to the number of charge counters on this artifact.",
+   "steps": [
+    {
+     "put": "me:Ratchet Bomb",
+     "counters": {
+      "charge": 1
+     }
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "activate": "me:Ratchet Bomb",
+     "k": 1
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard",
+      "me:Llanowar Elves": "graveyard",
+      "op:Hill Giant": "battlefield",
+      "op:Forest": "battlefield",
+      "me:Ratchet Bomb": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Engineered Explosives",
+   "variation": "count: mana value equal to the number of charge counters (none)",
+   "text": "{2}, Sacrifice this artifact: Destroy each nonland permanent with mana value equal to the number of charge counters on this artifact.",
+   "steps": [
+    {
+     "put": "me:Engineered Explosives"
+    },
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "activate": "me:Engineered Explosives"
+    },
+    {
+     "where": {
+      "op:Ornithopter": "graveyard",
+      "op:Sol Ring": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blast Zone",
+   "variation": "count: mana value equal to the number of charge counters",
+   "text": "{3}, {T}, Sacrifice this land: Destroy each nonland permanent with mana value equal to the number of charge counters on this land.",
+   "steps": [
+    {
+     "put": "me:Blast Zone"
+    },
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "activate": "me:Blast Zone",
+     "k": 1
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard",
+      "op:Ornithopter": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Arrogant Bloodlord",
+   "variation": "later: this creature at end of combat",
+   "text": "Whenever this creature blocks or becomes blocked by a creature with power 1 or less, destroy this creature at end of combat.",
+   "steps": [
+    {
+     "put": "me:Arrogant Bloodlord"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "blocks": [
+      [
+       "op:Llanowar Elves",
+       "me:Arrogant Bloodlord"
+      ]
+     ]
+    },
+    {
+     "where": {
+      "me:Arrogant Bloodlord": "battlefield"
+     }
+    },
+    {
+     "endCombat": true
+    },
+    {
+     "where": {
+      "me:Arrogant Bloodlord": "graveyard",
+      "op:Llanowar Elves": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Venom",
+   "variation": "later: the other creature at end of combat",
+   "text": "Whenever enchanted creature blocks or becomes blocked by a non-Wall creature, destroy the other creature at end of combat.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Venom",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "blocks": [
+      [
+       "op:Serra Angel",
+       "me:Hill Giant"
+      ]
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "endCombat": true
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Crazed Armodon",
+   "variation": "later: this creature at the next end step",
+   "text": "{G}: This creature gets +3/+0 and gains trample until end of turn. Destroy this creature at the beginning of the next end step.",
+   "steps": [
+    {
+     "put": "me:Crazed Armodon"
+    },
+    {
+     "activate": "me:Crazed Armodon"
+    },
+    {
+     "where": {
+      "me:Crazed Armodon": "battlefield"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Crazed Armodon": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Molder",
+   "variation": "noRegen: the rider in the filter's words",
+   "text": "Destroy target artifact or enchantment with mana value X. It can't be regenerated. You gain X life.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "regen": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Molder",
+     "x": 1,
+     "aim": "op:Sol Ring"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Abu Ja'far",
+   "variation": "all: blocking or blocked by it (when it dies)",
+   "text": "When this creature dies, destroy all creatures blocking or blocked by it. They can't be regenerated.",
+   "steps": [
+    {
+     "put": "me:Abu Ja'far"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "blocks": [
+      [
+       "op:Hill Giant",
+       "me:Abu Ja'far"
+      ]
+     ]
+    },
+    {
+     "leave": "me:Abu Ja'far"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rain of Daggers",
+   "variation": "who: all of a kind target opponent controls (3 seats)",
+   "text": "Destroy all creatures target opponent controls. You lose 2 life for each creature destroyed this way.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Rain of Daggers",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "graveyard",
+      "op2:Hill Giant": "battlefield",
+      "me:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "me:life": "-4"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mogg Infestation",
+   "variation": "who: all of a kind target player controls (3 seats)",
+   "text": "Destroy all creatures target player controls. For each creature that died this way, that player creates two 1/1 red Goblin creature tokens.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "cast": "me:Mogg Infestation",
+     "aim": "player:op2"
+    },
+    {
+     "where": {
+      "op2:Hill Giant": "graveyard",
+      "op2:Serra Angel": "graveyard",
+      "op:Hill Giant": "battlefield",
+      "me:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "op:Goblin Token": 0,
+      "me:Goblin Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Merfolk Assassin",
+   "variation": "qualifier: with islandwalk (landwalk)",
+   "text": "{T}: Destroy target creature with islandwalk.",
+   "steps": [
+    {
+     "put": "me:Merfolk Assassin"
+    },
+    {
+     "put": "op:Segovian Leviathan"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Merfolk Assassin",
+     "aim": "op:Segovian Leviathan"
+    },
+    {
+     "where": {
+      "op:Segovian Leviathan": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Banewhip Punisher",
+   "variation": "qualifier: that has a -1/-1 counter on it",
+   "text": "{B}, Sacrifice this creature: Destroy target creature that has a -1/-1 counter on it.",
+   "steps": [
+    {
+     "put": "me:Banewhip Punisher",
+     "quiet": true
+    },
+    {
+     "put": "op:Serra Angel",
+     "counters": {
+      "-1/-1": 1
+     }
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Banewhip Punisher",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "battlefield",
+      "me:Banewhip Punisher": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Spreading Plague",
+   "variation": "qualifier: all other creatures that share a color with it (the entering one)",
+   "text": "Whenever a creature enters, destroy all other creatures that share a color with it. They can't be regenerated.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Black Knight"
+    },
+    {
+     "put": "me:Spreading Plague"
+    },
+    {
+     "regen": "op:Serra Angel"
+    },
+    {
+     "put": "me:Wall of Swords"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "battlefield",
+      "me:Black Knight": "battlefield",
+      "me:Wall of Swords": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Witchbane Orb",
+   "variation": "qualifier: Curses attached to you",
+   "text": "When this artifact enters, destroy all Curses attached to you.",
+   "steps": [
+    {
+     "put": "op:Curse of Opulence"
+    },
+    {
+     "put": "me:Curse of the Pierced Heart"
+    },
+    {
+     "enchant": {
+      "op:Curse of Opulence": "me",
+      "me:Curse of the Pierced Heart": "op"
+     }
+    },
+    {
+     "put": "me:Witchbane Orb"
+    },
+    {
+     "where": {
+      "op:Curse of Opulence": "graveyard",
+      "me:Curse of the Pierced Heart": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Vile Requiem",
+   "seats": 3,
+   "variation": "T53 up to X targets, where X is the number of <kind> counters on this permanent",
+   "text": "{1}{B}, Sacrifice this enchantment: Destroy up to X target nonblack creatures, where X is the number of verse counters on this enchantment. They can't be regenerated.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op2:Gray Ogre"
+    },
+    {
+     "put": "me:Vile Requiem",
+     "counters": {
+      "verse": 2
+     }
+    },
+    {
+     "activate": "me:Vile Requiem",
+     "aims": [
+      "op:Hill Giant",
+      "op:Serra Angel",
+      "op2:Gray Ogre"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "graveyard",
+      "op2:Gray Ogre": "battlefield",
+      "me:Vile Requiem": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Rumbling Crescendo",
+   "variation": "T53 up to X targets, where X is the number of <kind> counters on this permanent",
+   "text": "At the beginning of your upkeep, you may put a verse counter on this enchantment. {R}, Sacrifice this enchantment: Destroy up to X target lands, where X is the number of verse counters on this enchantment.",
+   "steps": [
+    {
+     "put": "op:Darksteel Relic"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "me:Rumbling Crescendo",
+     "counters": {
+      "verse": 1
+     }
+    },
+    {
+     "activate": "me:Rumbling Crescendo",
+     "k": 0,
+     "aims": [
+      "op:Island"
+     ]
+    },
+    {
+     "where": {
+      "op:Darksteel Relic": "battlefield",
+      "me:Rumbling Crescendo": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:graveyard": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Serra's Liturgy",
+   "variation": "T53 up to X targets, where X is the number of <kind> counters on this permanent",
+   "text": "{W}, Sacrifice this enchantment: Destroy up to X target artifacts and/or enchantments, where X is the number of verse counters on this enchantment.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Darksteel Relic"
+    },
+    {
+     "put": "op:Wild Growth",
+     "attach": "op:Island"
+    },
+    {
+     "put": "me:Serra's Liturgy",
+     "counters": {
+      "verse": 2
+     }
+    },
+    {
+     "activate": "me:Serra's Liturgy",
+     "aims": [
+      "op:Sol Ring",
+      "op:Wild Growth",
+      "op:Darksteel Relic"
+     ]
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard",
+      "op:Wild Growth": "graveyard",
+      "op:Darksteel Relic": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Rumbling Crescendo",
+   "variation": "T53 up to X targets where X is 0: nothing is destroyed",
+   "text": "{R}, Sacrifice this enchantment: Destroy up to X target lands, where X is the number of verse counters on this enchantment.",
+   "steps": [
+    {
+     "put": "op:Darksteel Relic"
+    },
+    {
+     "put": "me:Rumbling Crescendo"
+    },
+    {
+     "activate": "me:Rumbling Crescendo",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Rumbling Crescendo": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:graveyard": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  }
+ ]
+}

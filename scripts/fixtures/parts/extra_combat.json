@@ -1,0 +1,657 @@
+{
+ "part": "extra_combat",
+ "ops": [
+  "extra_combat"
+ ],
+ "rows": [
+  {
+   "card": "Relentless Assault",
+   "variation": "after this main phase: an additional combat phase followed by an additional main phase (cast in main 1: before the turn's own combat)",
+   "text": "Untap … After this main phase, there is an additional combat phase followed by an additional main phase.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "run": "at:me:main1:0:combat,main2"
+    },
+    {
+     "cast": "me:Relentless Assault"
+    },
+    {
+     "expect": {
+      "q:me:combat,main,combat,main2": "q:me:combat,main,combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Seize the Day",
+   "variation": "after this main phase: an additional combat phase followed by an additional main phase (cast in main 1: before the turn's own combat)",
+   "text": "Untap … After this main phase, there is an additional combat phase followed by an additional main phase.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "run": "at:me:main1:0:combat,main2"
+    },
+    {
+     "cast": "me:Seize the Day"
+    },
+    {
+     "expect": {
+      "q:me:combat,main,combat,main2": "q:me:combat,main,combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fury of the Horde",
+   "variation": "after this main phase: an additional combat phase followed by an additional main phase (cast in main 1: before the turn's own combat)",
+   "text": "Untap … After this main phase, there is an additional combat phase followed by an additional main phase.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "run": "at:me:main1:0:combat,main2"
+    },
+    {
+     "cast": "me:Fury of the Horde"
+    },
+    {
+     "expect": {
+      "q:me:combat,main,combat,main2": "q:me:combat,main,combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Waves of Aggression",
+   "variation": "after this main phase: an additional combat phase followed by an additional main phase (cast in main 1: before the turn's own combat)",
+   "text": "Untap … After this main phase, there is an additional combat phase followed by an additional main phase.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "run": "at:me:main1:0:combat,main2"
+    },
+    {
+     "cast": "me:Waves of Aggression"
+    },
+    {
+     "expect": {
+      "q:me:combat,main,combat,main2": "q:me:combat,main,combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Own the Day",
+   "variation": "after this main phase: an additional combat phase followed by an additional main phase (cast in main 1: before the turn's own combat)",
+   "text": "Untap … After this main phase, there is an additional combat phase followed by an additional main phase.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "run": "at:me:main1:0:combat,main2"
+    },
+    {
+     "cast": "me:Own the Day"
+    },
+    {
+     "expect": {
+      "q:me:combat,main,combat,main2": "q:me:combat,main,combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Relentless Assault",
+   "variation": "after this main phase, cast in main 2: the combat and main phase after it",
+   "text": "…After this main phase, there is an additional combat phase followed by an additional main phase.",
+   "steps": [
+    {
+     "run": "at:me:main2:0:-"
+    },
+    {
+     "cast": "me:Relentless Assault"
+    },
+    {
+     "expect": {
+      "q:me:combat,main": "q:me:combat,main"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Full Throttle",
+   "variation": "after this main phase: two additional combat phases, no main phase",
+   "text": "After this main phase, there are two additional combat phases.",
+   "steps": [
+    {
+     "run": "at:me:main1:0:combat,main2"
+    },
+    {
+     "cast": "me:Full Throttle"
+    },
+    {
+     "expect": {
+      "q:me:combat,combat,combat,main2": "q:me:combat,combat,combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Last Night Together",
+   "variation": "after this main phase: one combat phase",
+   "text": "Choose two target creatures. … After this main phase, there is an additional combat phase.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "run": "at:me:main1:0:combat,main2"
+    },
+    {
+     "cast": "me:Last Night Together"
+    },
+    {
+     "expect": {
+      "q:me:combat,combat,main2": "q:me:combat,combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Aurelia, the Warleader",
+   "variation": "after this phase (a combat trigger): one more combat phase right after this one, before main 2",
+   "text": "… After this phase, there is an additional combat phase.",
+   "steps": [
+    {
+     "put": "me:Aurelia, the Warleader"
+    },
+    {
+     "run": "at:me:combat:0:main2"
+    },
+    {
+     "fire": "me:Aurelia, the Warleader",
+     "k": 0,
+     "opp": "op"
+    },
+    {
+     "expect": {
+      "q:me:combat,main2": "q:me:combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Port Razer",
+   "variation": "after this phase (a combat trigger): one more combat phase right after this one, before main 2",
+   "text": "… After this phase, there is an additional combat phase.",
+   "steps": [
+    {
+     "put": "me:Port Razer"
+    },
+    {
+     "run": "at:me:combat:0:main2"
+    },
+    {
+     "fire": "me:Port Razer",
+     "k": 0,
+     "opp": "op"
+    },
+    {
+     "expect": {
+      "q:me:combat,main2": "q:me:combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bloodthirster",
+   "variation": "after this phase (a combat trigger): one more combat phase right after this one, before main 2",
+   "text": "… After this phase, there is an additional combat phase.",
+   "steps": [
+    {
+     "put": "me:Bloodthirster"
+    },
+    {
+     "run": "at:me:combat:0:main2"
+    },
+    {
+     "fire": "me:Bloodthirster",
+     "k": 0,
+     "opp": "op"
+    },
+    {
+     "expect": {
+      "q:me:combat,main2": "q:me:combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Godo, Bandit Warlord",
+   "variation": "after this phase (a combat trigger): one more combat phase right after this one, before main 2",
+   "text": "… After this phase, there is an additional combat phase.",
+   "steps": [
+    {
+     "put": "me:Godo, Bandit Warlord"
+    },
+    {
+     "run": "at:me:combat:0:main2"
+    },
+    {
+     "run": "runEff:me:Godo, Bandit Warlord"
+    },
+    {
+     "expect": {
+      "q:me:combat,main2": "q:me:combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Anzrag, the Quake-Mole",
+   "variation": "after this phase (a combat trigger): one more combat phase right after this one, before main 2",
+   "text": "… After this phase, there is an additional combat phase.",
+   "steps": [
+    {
+     "put": "me:Anzrag, the Quake-Mole"
+    },
+    {
+     "run": "at:me:combat:0:main2"
+    },
+    {
+     "fire": "me:Anzrag, the Quake-Mole",
+     "k": 0,
+     "opp": "op"
+    },
+    {
+     "expect": {
+      "q:me:combat,main2": "q:me:combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Najeela, the Blade-Blossom",
+   "variation": "after this phase (activated in combat)",
+   "text": "{W}{U}{B}{R}{G}: Untap all attacking creatures. … After this phase, there is an additional combat phase.",
+   "steps": [
+    {
+     "put": "me:Najeela, the Blade-Blossom"
+    },
+    {
+     "run": "at:me:combat:0:main2"
+    },
+    {
+     "activate": "me:Najeela, the Blade-Blossom"
+    },
+    {
+     "expect": {
+      "q:me:combat,main2": "q:me:combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Savage Beating",
+   "variation": "after this phase (instant, combat; entwine/mode)",
+   "text": "Choose one — • … • Untap all creatures you control. After this phase, there is an additional combat phase.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "run": "at:me:combat:0:main2"
+    },
+    {
+     "cast": "me:Savage Beating",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "expect": {
+      "q:me:combat,main2": "q:me:combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Raphael, Tag Team Tough",
+   "variation": "after this combat phase",
+   "text": "… After this combat phase, there is an additional combat phase.",
+   "steps": [
+    {
+     "put": "me:Raphael, Tag Team Tough"
+    },
+    {
+     "run": "at:me:combat:0:main2"
+    },
+    {
+     "run": "runEff:me:Raphael, Tag Team Tough"
+    },
+    {
+     "expect": {
+      "q:me:combat,main2": "q:me:combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Karlach, Fury of Avernus",
+   "variation": "if it's the first combat phase: yes in the first",
+   "text": "Whenever you attack, if it's the first combat phase of the turn, untap … After this phase, there is an additional combat phase.",
+   "steps": [
+    {
+     "put": "me:Karlach, Fury of Avernus"
+    },
+    {
+     "run": "at:me:combat:0:main2"
+    },
+    {
+     "fire": "me:Karlach, Fury of Avernus"
+    },
+    {
+     "expect": {
+      "q:me:combat,main2": "q:me:combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Genji Glove",
+   "variation": "if it's the first combat phase … (the equipped creature's attack)",
+   "text": "Whenever equipped creature attacks, if it's the first combat phase of the turn, untap it. After this phase, there is an additional combat phase.",
+   "steps": [
+    {
+     "put": "me:Genji Glove"
+    },
+    {
+     "run": "at:me:combat:0:main2"
+    },
+    {
+     "fire": "me:Genji Glove"
+    },
+    {
+     "expect": {
+      "q:me:combat,main2": "q:me:combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "All-Out Assault",
+   "variation": "if it's your main phase: combat + main after this main phase",
+   "text": "When this enchantment enters, if it's your main phase, there is an additional combat phase after this phase followed by an additional main phase.",
+   "steps": [
+    {
+     "put": "me:All-Out Assault"
+    },
+    {
+     "run": "at:me:main1:0:combat,main2"
+    },
+    {
+     "fire": "me:All-Out Assault"
+    },
+    {
+     "expect": {
+      "q:me:combat,main,combat,main2": "q:me:combat,main,combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Moraug, Fury of Akoum",
+   "variation": "if it's your main phase (landfall): an additional combat after this main phase",
+   "text": "Landfall — Whenever a land you control enters, if it's your main phase, there's an additional combat phase after this phase.",
+   "steps": [
+    {
+     "put": "me:Moraug, Fury of Akoum"
+    },
+    {
+     "run": "at:me:main1:0:combat,main2"
+    },
+    {
+     "fire": "me:Moraug, Fury of Akoum"
+    },
+    {
+     "expect": {
+      "q:me:combat,combat,main2": "q:me:combat,combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Moraug, Fury of Akoum",
+   "variation": "if it's your main phase: not in combat",
+   "text": "… if it's your main phase, there's an additional combat phase after this phase.",
+   "steps": [
+    {
+     "put": "me:Moraug, Fury of Akoum"
+    },
+    {
+     "run": "at:me:combat:0:main2"
+    },
+    {
+     "fire": "me:Moraug, Fury of Akoum"
+    },
+    {
+     "expect": {
+      "q:me:main2": "q:me:main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Overpowering Attack",
+   "variation": "if it's your main phase, combat followed by main",
+   "text": "Untap all creatures you control that attacked this turn. If it's your main phase, there is an additional combat phase after this phase, followed by an additional main phase.",
+   "steps": [
+    {
+     "run": "at:me:main2:0:-"
+    },
+    {
+     "cast": "me:Overpowering Attack"
+    },
+    {
+     "expect": {
+      "q:me:combat,main": "q:me:combat,main"
+     }
+    }
+   ]
+  },
+  {
+   "card": "World at War",
+   "variation": "after the second main phase this turn (cast in main 1)",
+   "text": "After the second main phase this turn, there's an additional combat phase followed by an additional main phase.",
+   "steps": [
+    {
+     "run": "at:me:main1:0:combat,main2"
+    },
+    {
+     "cast": "me:World at War"
+    },
+    {
+     "expect": {
+      "q:me:combat,main2,combat,main": "q:me:combat,main2,combat,main"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Swinging Ship",
+   "variation": "after the first combat phase this turn (in main 1)",
+   "text": "Visit — After the first combat phase this turn, there's an additional combat phase.",
+   "steps": [
+    {
+     "put": "me:Swinging Ship"
+    },
+    {
+     "run": "at:me:main1:0:combat,main2"
+    },
+    {
+     "run": "runEff:me:Swinging Ship"
+    },
+    {
+     "expect": {
+      "q:me:combat,combat,main2": "q:me:combat,combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Relentless Assault",
+   "variation": "a whole turn: main 1, the additional combat and main phase, the turn's combat, main 2 (500.8)",
+   "text": "Untap all creatures that attacked this turn. After this main phase, there is an additional combat phase followed by an additional main phase.",
+   "steps": [
+    {
+     "put": "me:Relentless Assault"
+    },
+    {
+     "run": "inMain:me:Relentless Assault"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "phases:me:combat,main,combat,main": "phases:me:combat,main,combat,main"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Zariel, Archduke of Avernus",
+   "variation": "an emblem's quoted ability: \"After this phase, there is an additional combat phase\" read (the emblem itself is grant_ability's)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Zariel, Archduke of Avernus"
+    }
+   ]
+  },
+  {
+   "card": "Commander's Plate",
+   "variation": "lock witness (the karlach deck's games changed with the extra-combat phase list): 'Equip commander {3}' attaches it to your commander, not to another creature",
+   "text": "Equip commander {3}",
+   "steps": [
+    {
+     "commander": "me"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Commander's Plate"
+    },
+    {
+     "activate": "me:Commander's Plate",
+     "k": 0,
+     "pool": 3
+    },
+    {
+     "expect": {
+      "on the commander": "att:me:Commander's Plate:Grizzly Bears"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cryoshatter",
+   "variation": "lock witness (fails on clean origin 004432f too: an owner deck's games): enchanted creature becomes tapped: it is destroyed",
+   "text": "When enchanted creature becomes tapped or is dealt damage, destroy it.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Cryoshatter",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "run": "tapIt:op:Hill Giant"
+    },
+    {
+     "expect": {
+      "Hill Giant destroyed": "gone:op:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cryoshatter",
+   "variation": "lock witness (fails on clean origin 004432f too: an owner deck's games): enchanted creature is dealt damage: it is destroyed",
+   "text": "When enchanted creature becomes tapped or is dealt damage, destroy it.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Cryoshatter",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "run": "hurt:op:Hill Giant"
+    },
+    {
+     "expect": {
+      "Hill Giant destroyed": "gone:op:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tifa, Martial Artist",
+   "variation": "if it's the first combat phase of your turn: yes in the first",
+   "text": "Whenever one or more creatures you control with power 7 or greater deal combat damage to a player, untap all creatures you control. If it's the first combat phase of your turn, there is an additional combat phase after this phase.",
+   "steps": [
+    {
+     "put": "me:Tifa, Martial Artist"
+    },
+    {
+     "run": "at:me:combat:0:main2"
+    },
+    {
+     "fire": "me:Tifa, Martial Artist"
+    },
+    {
+     "expect": {
+      "q:me:combat,main2": "q:me:combat,main2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tifa, Martial Artist",
+   "variation": "if it's the first combat phase of your turn: not in the second",
+   "text": "Whenever one or more creatures you control with power 7 or greater deal combat damage to a player, untap all creatures you control. If it's the first combat phase of your turn, there is an additional combat phase after this phase.",
+   "steps": [
+    {
+     "put": "me:Tifa, Martial Artist"
+    },
+    {
+     "run": "at:me:combat:1:main2"
+    },
+    {
+     "fire": "me:Tifa, Martial Artist"
+    },
+    {
+     "expect": {
+      "q:me:main2": "q:me:main2"
+     }
+    }
+   ]
+  }
+ ]
+}

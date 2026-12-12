@@ -84,7 +84,8 @@ function mark(key, res) {
 
 /** runList: an effect of a list is about to be tried. Returns a frame for leave(), or null. */
 function enter(g, e, ctx) {
-  if (ctx.announcing || g !== COV.seat) return null;
+  // (the card under test, controlled now by another player it gave itself to — Akroan Horse — still runs its own abilities)
+  if (ctx.announcing || (g !== COV.seat && !(ctx.src && ctx.src.stolen && ctx.src.stolen.from === COV.seat))) return null;
   const meta = INDEX.get(e);
   const top = COV.stack[COV.stack.length - 1];
   const fr = { key: meta && meta.card === COV.card ? meta.path : null, s0: COV.skipN, calls: 0, truthy: false, changed: false, pd0: ctx.prevDid, f0: fp(g), g };
@@ -108,6 +109,16 @@ function paid(e, g) {
   const meta = INDEX.get(e);
   if (!COV.on || g !== COV.seat || !meta || meta.card !== COV.card) return;
   mark(meta.path, 'ran');
+}
+/**
+ * An effect with no op of its own in the table was really done (the size half of "becomes an X/X creature", applied with
+ * the type half as one effect): credit the frame that is running it, as wrapOps does for an op that changed the table.
+ */
+function credit() {
+  if (!COV.on) return;
+  let fr = COV.stack[COV.stack.length - 1];
+  while (fr && !fr.key && fr.inherit) fr = fr.inherit;
+  if (fr && fr.key) { fr.calls++; fr.truthy = true; fr.changed = true; }
 }
 /** runList made a copy of effect `orig` to run in its place (an "instead" clause given the replaced effect's target): the copy is that effect. */
 function alias(copy, orig) { const meta = INDEX.get(orig); if (meta && !INDEX.has(copy)) INDEX.set(copy, meta); }
@@ -158,7 +169,7 @@ function reset() { COV.hits = null; COV.keep = null; COV.statics = null; COV.lis
  * destroy before it already settled it: the kernel's regeneration shields are not removed by it, and a destroyed creature
  * is gone either way).
  */
-const NOTHING_TO_DO = e => (e.op === 'restriction' && /\bcan'?t be regenerated\b/i.test(e.text || ''))
+const NOTHING_TO_DO = e => (e.op === 'restriction' && require('./read/restriction').of(e).form === 'no_regen')
   // read where the cost is worked out (Game#spellCost, activation costs), not by the op as the spell resolves
   || e.op === 'cost_reduction'
   // information only: the card shown is what the search or the effect around it moved
@@ -223,7 +234,7 @@ function summarize(def, rec) {
  * ran on the card pass's stand-in event: the engine itself never sends it, so in a game it never fires.
  * (EV1: dealt_damage / deals_damage are real events: Game#dispatchDamage.)
  */
-const NEVER_EMITTED = new Set(['gains_ability_word_bonus', 'shuffles', 'turn_ends']);
+const NEVER_EMITTED = new Set(['gains_ability_word_bonus']);   // P31f: shuffles (Game#shuffle) and turn_ends ("at end of combat": end_combat) are sent now
 /**
  * Keywords listed as handled (cards.js KEYWORDS_MODELLED / KEYWORDS_MOOT) that nothing in engine2 implements and that the
  * card data does not carry as an ability of their own: a card with one does not do what the keyword says.
@@ -249,4 +260,4 @@ function records(def, sum) {
   return out;
 }
 
-module.exports = { paid, alias, records, NEVER_EMITTED, KEYWORDS_UNIMPLEMENTED, summarize, COV, index, enter, leave, wrapOps, staticHit, staticListed, begin, end, reset, INDEX };
+module.exports = { credit, paid, alias, records, NEVER_EMITTED, KEYWORDS_UNIMPLEMENTED, summarize, COV, index, enter, leave, wrapOps, staticHit, staticListed, begin, end, reset, INDEX };

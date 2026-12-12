@@ -1,0 +1,330 @@
+'use strict';
+// Damage prevention and redirection (CR 615, 614.9), applied from fields only. The words are read once by
+// read/prevent_damage.js; this file never looks at card text.
+//
+//   standing shields   a permanent's own rule (def.rdPrev), for as long as it is on the battlefield
+//   turn shields       made as a spell or ability resolves (effects.js OPS.prevent_damage → add()), until the turn ends
+//                      or they are used up ("the next 3 damage": `left`; "the next time": once)
+//
+// apply() is called wherever damage would be dealt (Game#damageCreature / damagePermanent / damageYou / damageOpp and
+// Table#duel). Each shield applies at most once to one damage event (614.5: `info.pvApplied` travels with redirected
+// damage); when several apply, the player being dealt the damage (or the controller of the permanent) chooses the order
+// (616.1: pilot.chooseReplacement). Damage that can't be prevented is still redirected (615.12).
+
+const F = require('./filter');
+
+const seatsOf = g => (g.table ? g.table.games.filter(h => !h.eliminated) : [g]);
+const turnOf = g => (g.table ? g.table.turnId() : g.turnKey);
+const store = g => g.table || g;
+const ctlOf = (g, o) => (o && o.home && o.home.you ? o.home : g);
+const coloursOf = src => { const h = src.home; if (src.zone === 'battlefield' && h && h.chars) { const c = h.chars(src); if (c && c.colors) return c.colors; } return src.def.colors || []; };
+const typesOf = (h, o) => { if (o.zone === 'battlefield' && h && h.chars) { const c = h.chars(o); if (c && c.types) return c.types; } return o.def.types; };
+const hasType = (h, o, t) => (t === 'permanent' ? true : t === 'creature' ? (o.zone === 'battlefield' ? h.isCreature(o) : o.def.types.has('creature')) : !!(typesOf(h, o) && typesOf(h, o).has(t)));
+const hasSub = (h, o, s) => (o.zone === 'battlefield' ? F.hasSub(h, o, s) : (o.def.subLc || []).includes(s));
+
+/** The turn shields still in force. */
+function temp(g) {
+  const S = store(g), k = turnOf(g);
+  const live = s => !s.gone && (s.untilSeq != null ? (s.h.turnSeq || 0) === s.untilSeq : s.until === k);   // 'next': until its maker's next turn
+  if (S.shields && S.shields.some(s => !live(s))) S.shields = S.shields.filter(live);
+  return S.shields || [];
+}
+/** A turn shield: { rd, h (who made it), obj (its source), toObj / toPl, fromObj, redirectObj, amt, left }. */
+function add(g, sh) {
+  const S = store(g);
+  sh.until = turnOf(g); sh.temp = true;
+  if (sh.rd && sh.rd.dur === 'next') sh.untilSeq = g.turnSeq || 0;
+  S.shields = temp(g).concat([sh]);
+  return sh;
+}
+const SH = new WeakMap();
+function standing(g) {
+  const out = [];
+  for (const h of seatsOf(g)) for (const o of h.bf) {
+    const list = o.def.rdPrev;
+    if (!list || o.neutered || o.phasedOut || o.faceDown) continue;
+    // one record per rule of the permanent, the same object every time: an event remembers the shields it has been through (614.5)
+    // (kept beside the permanent, not on it: the game copies its objects when it looks ahead)
+    let rec = SH.get(o);
+    if (!rec || rec.def !== o.def) { rec = { def: o.def, list: list.filter(rd => rd.form === 'static').map(rd => ({ rd, obj: o, h })) }; SH.set(o, rec); }
+    for (const sh of rec.list) { sh.h = h; out.push(sh); }
+  }
+  return out;
+}
+function condOk(sh) {
+  const c = sh.rd.cond, o = sh.obj, h = sh.h;
+  if (!c) return true;
+  if (c === 'untapped') return !!o && !o.tapped;
+  if (c === 'monarch') return !!h.you.monarch;
+  if (c === 'creature') return h.bf.some(x => h.isCreature(x));
+  if (c === 'your_turn') return !h.table || h.table.active === h;
+  if (c.startsWith('counter:')) return !!o && !!o.counters && o.counters[c.slice(8)] > 0;
+  if (c.startsWith('life>=')) return h.you.life >= +c.slice(6);
+  return false;
+}
+/** Is the recipient (rec.obj a permanent, rec.pl a player's game) one this shield protects? */
+function toFits(g, sh, rec) {
+  const t = sh.rd.to, h = sh.h, o = rec.obj, pl = rec.pl;
+  if (sh.temp && (t.k === 'target' || t.k === 'that' || t.k === 'those' || t.k === 'divided' || t.k === 'self' || t.k === 'host')) return o ? o === sh.toObj : !!pl && pl === sh.toPl;
+  switch (t.k) {
+    case 'any': return true;
+    case 'you': return !!pl && pl === h;
+    case 'self': return !!o && o === sh.obj;
+    case 'host': return !!sh.obj && (o ? o === sh.obj.attachedTo : !!sh.obj.enchantsPlayer && pl === (sh.obj.enchantsPlayer.game || sh.obj.enchantsPlayer));
+    case 'players': return !!pl;
+    case 'group': {
+      if (pl) return !!t.you && (t.ctl === 'you' ? pl === h : t.ctl === 'opp' ? pl !== h : true);
+      if (!o || !t.types || !t.types.length) return false;
+      const c = ctlOf(g, o);
+      if ((t.ctl === 'you' && c !== h) || (t.ctl === 'opp' && c === h)) return false;
+      if (t.other && o === sh.obj) return false;
+      if (t.attacking && !o.attacking) return false;
+      if (t.blocking && !o.blocking) return false;
+      if (t.token && !o.isToken) return false;
+      if (!t.types.every(x => hasType(c, o, x))) return false;
+      if (t.subs && !t.subs.some(s => hasSub(c, o, s))) return false;
+      if (t.colours && !t.colours.some(x => coloursOf(o).includes(x))) return false;
+      if (t.supers && !t.supers.every(x => !!o.def.supertypes && o.def.supertypes.has(x))) return false;
+      return true;
+    }
+  }
+  return false;
+}
+/** Is `src` a source this shield covers? */
+function fromFits(g, sh, src) {
+  const f = sh.rd.from, h = sh.h;
+  if (!f) return true;
+  if (!src || !src.def) return false;
+  const sc = ctlOf(g, src);
+  if ((f.chosen || f.target || f.that) && src !== sh.fromObj) return false;
+  if (f.self && src !== (sh.temp ? sh.fromObj : sh.obj)) return false;
+  if (f.host && !(sh.obj && src === sh.obj.attachedTo)) return false;
+  if (f.chosen) return true;                                       // its qualities were checked as it was chosen
+  if (f.ctl === 'you' && sc !== h) return false;
+  if (f.ctl === 'opp' && sc === h) return false;
+  if (f.spell && src.zone === 'battlefield') return false;
+  if (f.colours && !f.colours.some(c => coloursOf(src).includes(c))) return false;
+  if (f.chosenColour && !(sh.obj && sh.obj.chosenColor && coloursOf(src).includes(sh.obj.chosenColor))) return false;
+  if (f.types && !f.types.some(t => hasType(sc, src, t))) return false;
+  if (f.creature && !hasType(sc, src, 'creature')) return false;
+  if (f.attacking && !src.attacking) return false;
+  if (f.blocking && !src.blocking) return false;
+  if (f.unblocked && !(src.attacking && !(sc.combat && sc.combat.blocked && sc.combat.blocked.has(src)))) return false;
+  if (f.notSubs && f.notSubs.some(s => hasSub(sc, src, s))) return false;
+  // P22b qualities
+  const me = sh.temp ? (sh.obj || sh.fromObj) : sh.obj;
+  if (f.other && src === me) return false;
+  if (f.subs && !f.subs.some(s => hasSub(sc, src, s))) return false;
+  if (f.colourless && coloursOf(src).length) return false;
+  if (f.enchanted && !(src.zone === 'battlefield' && seatsOf(g).some(h => h.bf.some(x => x.attachedTo === src && hasType(h, x, 'enchantment'))))) return false;
+  if (f.powMax != null && !(src.zone === 'battlefield' && sc.chars && sc.chars(src).power <= f.powMax)) return false;
+  if (f.kw && !(src.zone === 'battlefield' && sc.hasKw && sc.hasKw(src, f.kw))) return false;
+  if (f.noKw && src.zone === 'battlefield' && sc.hasKw && sc.hasKw(src, f.noKw)) return false;
+  if (f.noCounters && src.counters && src.counters[f.noCounters] > 0) return false;
+  if (f.blockedBy === 'self' && !(me && me.blocking && (me.blockingAtts || []).includes(src))) return false;
+  return true;
+}
+function fits(g, sh, src, rec, combat, n) {
+  const rd = sh.rd;
+  if (sh.gone) return false;
+  if (rd.combat === true && !combat) return false;
+  if (rd.combat === false && combat) return false;
+  if (rd.atMost != null && n > rd.atMost) return false;
+  if (!condOk(sh)) return false;
+  if (rd.both) { const me = sh.temp ? sh.toObj : rd.to.k === 'host' ? sh.obj && sh.obj.attachedTo : sh.obj; return !!me && (rec.obj === me || src === me); }
+  return toFits(g, sh, rec) && fromFits(g, sh, src);
+}
+/** How much of `n` this shield takes (prevents or redirects). */
+function takes(sh, n) {
+  const rd = sh.rd, a = sh.amt != null ? sh.amt : rd.amount;
+  if (rd.pool) return Math.min(n, sh.left != null ? sh.left : (typeof a === 'number' ? a : 0));
+  if (a === 'all') return n;
+  if (typeof a === 'number') return Math.min(n, a);
+  if (a && a.allBut != null) return Math.max(0, n - a.allBut);
+  if (a === 'half_up') return Math.ceil(n / 2);
+  if (a === 'half_down') return Math.floor(n / 2);
+  return 0;
+}
+function used(sh, take) {
+  const rd = sh.rd;
+  if (rd.pool) { sh.left = (sh.left != null ? sh.left : sh.amt) - take; if (!(sh.left > 0)) sh.gone = true; }
+  else if (rd.once) sh.gone = true;
+}
+const nameOf = (g, rec) => (rec.obj ? rec.obj.def.name : rec.pl ? rec.pl.name : 'it');
+function label(sh) {
+  const rd = sh.rd, who = sh.obj && sh.obj.def ? sh.obj.def.name : 'a shield';
+  const a = sh.amt != null ? sh.amt : rd.amount;
+  const amt = rd.pool ? `the next ${sh.left != null ? sh.left : a}` : a === 'all' ? 'all of it' : typeof a === 'number' ? String(a) : a && a.allBut != null ? `all but ${a.allBut}` : 'half';
+  return `${who}: ${rd.redirect ? 'deal ' + amt + ' to another instead' : 'prevent ' + amt}`;
+}
+/** Where a redirecting shield sends the damage: { obj } | { pl } | null. */
+function redirectTo(g, sh, src, rec) {
+  const r = sh.rd.redirect, o = sh.obj;
+  if (r === 'self') return o && o.zone === 'battlefield' ? { obj: o } : null;
+  if (r === 'host') return o && o.attachedTo && o.attachedTo.zone === 'battlefield' ? { obj: o.attachedTo } : null;
+  if (r === 'you') return { pl: sh.h };
+  if (r === 'source_ctl') return src ? { pl: ctlOf(g, src) } : null;
+  if (r === 'host_ctl') { const c = rec.obj || (o && o.attachedTo); return c ? { pl: ctlOf(g, c) } : null; }
+  if (r === 'target' || r === 'chosen') { const t = sh.redirectObj || (o && o.chosenPermanent); return t && t.zone === 'battlefield' ? { obj: t } : sh.redirectPl ? { pl: sh.redirectPl } : null; }
+  return null;
+}
+/** Deal `n` from `src` to a permanent or player (redirected damage: still that source's, still combat damage if it was). */
+function deal(g, to, n, src, info, rec) {
+  const dealer = ctlOf(g, src);
+  const inf = { pvApplied: info.pvApplied, combat: !!info.combat, noPrevent: !!info.noPrevent, redirected: true, damage: true, src };
+  // doublers and "+N" apply once to the event (614.5): damage to a permanent has been through them before it gets here
+  // (the dealer's code), damage to a player has not (Game#damageOpp / damageYou apply them after prevention)
+  if (rec && rec.pl && to.obj) n = dealer.modDamage(n, src, { combat: !!info.combat, perm: true, obj: to.obj });
+  if (rec && rec.obj && to.pl) inf.noMod = true;
+  if (to.obj) { const h = ctlOf(g, to.obj); return h.isCreature(to.obj) ? dealer.damageCreature(to.obj, n, src, inf) : dealer.damagePermanent(to.obj, n, src, inf); }
+  if (to.pl === dealer) return dealer.damageYou(n, src, inf);
+  const opp = (dealer.opps || []).find(p => p.game === to.pl);
+  if (!opp) return 0;
+  const r = dealer.damageOpp(opp, n, inf);
+  if (dealer.checkOpp) dealer.checkOpp(opp);
+  return r;
+}
+/** What follows the prevention (the reader's `then`). */
+function rider(g, sh, take, src, rec) {
+  const t = sh.rd.then, h = sh.h, o = sh.obj;
+  if (!t) return;
+  const n = t.n === 1 ? 1 : take;
+  if (!(n > 0)) return;
+  if (t.k === 'remove_counter') { if (o && o.zone === 'battlefield' && o.counters && o.counters[t.kind] > 0) { o.counters[t.kind] = Math.max(0, o.counters[t.kind] - n); ctlOf(g, o).dirty(); g.note(`    ${o.def.name} loses ${n === 1 ? 'a' : n} ${t.kind} counter${n === 1 ? '' : 's'}`); } }
+  else if (t.k === 'put_counter') { const on = t.on === 'that' ? (rec.obj || sh.toObj) : o; if (on && on.zone === 'battlefield') ctlOf(g, on).addCounter(on, t.kind, n); }
+  else if (t.k === 'gain_life') h.gainLife(take);
+  else if (t.k === 'draw') { const c = src ? ctlOf(g, src) : null; if (c) { c.note(`    ${c.name} draws ${take}`); c.draw(take); } }
+  else if (t.k === 'mill') {
+    const k = take * (t.mult || 1);
+    if (t.who === 'you') h.mill(k);
+    else for (const p of h.livingOpps()) { if (p.game) p.game.mill(k); else p.library -= k; h.checkOpp(p); }
+  }
+  else if (t.k === 'damage') { const c = src ? ctlOf(g, src) : null; if (c && o) deal(g, { pl: c }, take, o, {}); }
+  else if (t.k === 'reflex_damage') {
+    // T103: "When damage is prevented this way, ~ deals that much damage to any other target": a reflexive trigger of the
+    // permanent's controller (603.12) with the card's own damage effect, that much fixed; its target is chosen on the stack
+    const x = o && sh.rd.rec && (sh.rd.rec.a.effects || []).find(e => e && e.op === 'damage');
+    if (!x || !o) return;
+    const words = `this creature deals ${take} damage to any ${t.other ? 'other ' : ''}target`;
+    const dmg = Object.assign({}, x, { n: { kind: 'fixed', value: take }, text: words });
+    require('./coverage').alias(dmg, x);
+    h.queueDelayed(o, `${o.def.name} — when damage is prevented this way, it deals ${take} damage to any ${t.other ? 'other ' : ''}target`, { effects: [dmg] });
+  }
+  else if (t.k === 'exile_top') { for (let i = 0; i < take && h.you.library.length; i++) h.move(h.you.library[0], 'exile'); }
+}
+// the order the AI applies them in: a standing "all" first (nothing is used up), then partial ones, then pools
+const rank = sh => (sh.rd.redirect ? 3 : 0) + (sh.rd.pool || sh.rd.once ? 2 : sh.rd.amount === 'all' && !sh.rd.then ? 0 : 1);
+
+/**
+ * Damage `n` from `src` about to be dealt to rec.obj (a permanent) or rec.pl (a player's game): what is left after the
+ * shields that apply. info: { combat, noPrevent, peek (predict only: nothing is used up, no rider, nothing redirected),
+ * pvApplied (set by this function: the shields this event has been through) }.
+ */
+function apply(g, n, src, rec, info) {
+  info = info || {};
+  if (!(n > 0)) return n;
+  const peek = !!info.peek, combat = !!info.combat;
+  const all = temp(g).concat(standing(g));
+  if (!all.length) return n;
+  // a new event starts with no shield applied; redirected damage carries the set of the event it came from
+  const done = peek ? new Set() : info.redirected && info.pvApplied ? info.pvApplied : (info.pvApplied = new Set());
+  const unprev = !!info.noPrevent || !!(g.table && g.table.unpreventable(src && src.home, combat, src));
+  const cands = all.filter(sh => !done.has(sh) && fits(g, sh, src, rec, combat, n) && (!unprev || sh.rd.redirect || (sh.rd.then && sh.rd.then.n === 1)));
+  const affected = rec.obj ? ctlOf(g, rec.obj) : rec.pl;
+  cands.sort((a, b) => rank(a) - rank(b) || (a.h === affected ? 0 : 1) - (b.h === affected ? 0 : 1));   // the affected player's own first
+  while (n > 0 && cands.length) {
+    let i = 0;
+    if (!peek && cands.length > 1 && affected && affected.pilot && affected.pilot.chooseReplacement) {
+      const opts = cands.map(label);
+      if (new Set(opts).size > 1) { const k = affected.pilot.chooseReplacement(affected, { what: 'damage', n, src, to: rec, text: `${n} damage would be dealt to ${nameOf(g, rec)}: which applies first?` }, opts); if (k >= 0 && k < cands.length) i = k; }
+    }
+    const sh = cands.splice(i, 1)[0];
+    done.add(sh);
+    if (!fits(g, sh, src, rec, combat, n)) continue;
+    const rd = sh.rd, take = takes(sh, n);
+    if (rd.redirect) {
+      const to = redirectTo(g, sh, src, rec);
+      if (!to || !(take > 0) || (to.obj && to.obj === rec.obj) || (to.pl && to.pl === rec.pl)) continue;
+      if (peek) { n -= take; continue; }
+      used(sh, take);
+      g.note(`    ${take} damage to ${nameOf(g, rec)} is dealt to ${nameOf(g, to)} instead${sh.obj && sh.obj.def ? ' (' + sh.obj.def.name + ')' : ''}`);
+      n -= take;
+      deal(g, to, take, src, info, rec);
+      continue;
+    }
+    if (unprev) { if (!peek) rider(g, sh, 0, src, rec); continue; }
+    if (!(take > 0)) continue;
+    if (peek) { n -= take; continue; }
+    used(sh, take);
+    g.note(`    ${take === n ? 'the' : take} damage to ${nameOf(g, rec)} is prevented${sh.obj && sh.obj.def ? ' (' + sh.obj.def.name + ')' : ''}`);
+    n -= take;
+    rider(g, sh, take, src, rec);
+  }
+  return n;
+}
+/**
+ * Is all damage from `src` to the recipient prevented by a shield that is not used up and does nothing else (a fog, Fog
+ * Bank, Dolmen Gate)? Combat is worked out ahead with this (Table#duel, the AI's attacks and blocks).
+ */
+function full(g, src, rec, combat) {
+  if (g.table && g.table.unpreventable(src && src.home, combat, src)) return false;
+  for (const sh of temp(g).concat(standing(g))) {
+    const rd = sh.rd;
+    if (rd.pool || rd.once || rd.redirect || rd.then || rd.amount !== 'all' || sh.amt != null) continue;
+    if (fits(g, sh, src, rec, combat, 1)) return true;
+  }
+  return false;
+}
+/** A fog this turn (all combat damage, whoever it is dealt to), for the AI and the table's labels: { key, except } | null. */
+function fogOf(T) {
+  const g = T.games && T.games[0];
+  if (!g) return null;
+  const sh = temp(g).find(s => s.rd.combat === true && s.rd.amount === 'all' && !s.rd.pool && !s.rd.once && !s.rd.redirect && s.rd.to.k === 'any' && !s.rd.both && (!s.rd.from || (s.rd.from.creature && !s.rd.from.chosen && !s.rd.from.target && !s.rd.from.that)));
+  if (!sh) return null;
+  return { key: T.turnId(), except: sh.rd.from ? (sg, src) => !fromFits(sg, sh, src) : null };
+}
+function clear(g) { store(g).shields = []; }
+/** "Damage that would reduce your life total to less than N reduces it to N instead" (Worship, Ali from Cairo): the damage left. */
+function floor(pl, n) {
+  if (!(n > 0) || !pl || !pl.bf) return n;
+  // T92: a spell's floor for this turn (Angel's Grace; effects.js prevent_damage)
+  const ft = pl.floorTurn;
+  if (ft && pl.table && ft.key === pl.table.turnId()) { const life = pl.you.life; if (life >= ft.floor && life - n < ft.floor) { pl.note(`    ${ft.src ? ft.src.def.name : 'a spell'}: the damage reduces ${pl.name}'s life total to ${ft.floor}`); n = life - ft.floor; } }
+  for (const o of pl.bf) {
+    const list = o.def.rdPrev;
+    if (!list || o.neutered || o.phasedOut || o.faceDown) continue;
+    for (const rd of list) {
+      if (rd.form !== 'floor' || !condOk({ rd, obj: o, h: pl })) continue;
+      const life = pl.you.life;
+      if (life >= rd.floor && life - n < rd.floor) { pl.note(`    ${o.def.name}: the damage reduces ${pl.name}'s life total to ${rd.floor}`); n = life - rd.floor; }
+    }
+  }
+  return n;
+}
+
+/**
+ * Can't damage from `src` (controlled by seat sg) be prevented (615.12, 614.16)? A permanent's rule (def.rdUnprev: Sunspine Lynx
+ * any damage; Questing Beast / Frenzied Baloth combat damage; Malignus its own) or a spell's for the turn (unprevTurn: Skullcrack).
+ */
+function unprev(T, sg, combat, src) {
+  if (!T || !T.games) return false;
+  if (T.unprevTurn && T.unprevTurn.until === T.turnId() && (!T.unprevTurn.combat || combat)) return true;
+  for (const g of T.games) {
+    if (g.eliminated) continue;
+    for (const o of g.bf) {
+      const list = o.def.rdUnprev;
+      if (!list || o.neutered || o.faceDown || o.phasedOut) continue;
+      for (const u of list) {
+        if (u.combat && !combat) continue;
+        if (u.by === 'self' && src !== o) continue;
+        if (u.by === 'you' && !(g === sg && src && src.zone === 'battlefield' && g.isCreature(src))) continue;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+/** A spell's "Damage can't be prevented this turn" (Skullcrack, Flaring Pain). */
+function unprevForTurn(g) { const T = g.table; if (!T) return; T.unprevTurn = { until: T.turnId(), combat: false }; }
+
+module.exports = { unprev, unprevForTurn, apply, full, add, temp, standing, fogOf, clear, floor, fits, label };

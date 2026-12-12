@@ -1,0 +1,129 @@
+'use strict';
+// P31g trigger:state_trigger. The card data files under "state_trigger" the real state triggers of 603.8 ("When you control
+// no Islands, sacrifice this creature") and many heads it had no event for. Read here, once, into rec.a.trigger.rdState;
+// Game decides from those fields only:
+//   { form: 'state' }                         a 603.8 state trigger: state-triggers.js turns the state into a test, checked by
+//                                             Game#stateTriggers after every state-based-action check (never heard by _emit)
+//   { form: 'eoc', hear: 'end_combat', fought }  "At end of combat[, if this creature attacked or blocked this combat]" (the
+//                                             turn_ends reader's reading: Game#combatPhase emits end_combat, 511.1)
+//   { form: 'daynight', hear: 'daynight', to }  "Whenever day becomes night or night becomes day" (to null: either change);
+//                                             the data sometimes splits the pair into one record per direction (Brimstone
+//                                             Vandal): each record then hears only its own change (to 'night' / 'day')
+//   { form: 'room', hear: 'room_unlocked' }   Eerie's "and whenever you fully unlock a Room" (Game#unlock)
+//   { form: 'monarch' | 'ring' | 'dice' | 'coin' | 'dungeon' }   P31i: readEvent below
+//   { unread, foreign: true }                 every other head (Attractions,
+//                                             stickers, phasing, unattach, lose control, cumulative upkeep, ...): the lock
+//                                             gives the card words:trigger:state_trigger; Game keeps the old path (aliasOf)
+const ST = require('../state-triggers');
+const EOC = require('./trigger_turn_ends');
+const AWB = require('./trigger_gains_ability_word_bonus');
+const lc = s => String(s || '').toLowerCase();
+const EVENTS = new Set(['state_trigger']);
+
+function readState(rec, def) {
+  const a = rec.a, tr = a.trigger, t = lc(String(a.text || '').split('\n')[0]).replace(/\([^)]*\)/g, '').trim();
+  const cond = lc(tr.condition && tr.condition.text).trim().replace(/[.,]$/, '');
+  if (ST.read(rec, def || { name: '' })) return ST.condRead(rec) ? { form: 'state', hear: null, condRead: true } : { unread: 'condition: ' + cond, foreign: true };
+  if (/^at end of combat\b/.test(t)) { const r = EOC.readEoc(rec); return r.unread ? { unread: r.unread, foreign: true } : Object.assign({ form: 'eoc' }, r); }
+  if (/^whenever day becomes night or night becomes day, /.test(t)) {
+    if (!cond || /^(?:whenever )?day becomes night or night becomes day$/.test(cond)) return { form: 'daynight', hear: 'daynight', to: null, condRead: true };
+    if (/^(?:whenever )?day becomes night$/.test(cond)) return { form: 'daynight', hear: 'daynight', to: 'night', condRead: true };
+    if (/^(?:whenever )?night becomes day$/.test(cond)) return { form: 'daynight', hear: 'daynight', to: 'day', condRead: true };
+    return { unread: 'condition: ' + cond, foreign: true };
+  }
+  if (AWB.unlocksRoom(rec)) return { form: 'room', hear: 'room_unlocked', condRead: true };
+  const ev = readEvent(t.replace(/^[a-z' ,-]+ — /, ''), cond, def);   // P31i: other events filed here (ability word dropped)
+  if (ev) return ev;
+  return { unread: t.split(',')[0].slice(0, 120), foreign: true };
+}
+// P31i: event heads the data files as state_trigger. Each hears an engine event; the condition is the head (or the "if" read here).
+//   monarch  "whenever you / an opponent / a player become(s) the monarch[, if you were the monarch as the turn began]"
+//            (becomes_monarch, Game#becomeMonarch; forwarded: evt.controller says whose)
+//   ring     "whenever the Ring tempts you[, if you chose a creature other than ~ as your Ring-bearer]", "whenever you choose a
+//            creature as your Ring-bearer" (ring_tempts, effects.js ringTempts; evt.obj = the Ring-bearer chosen, none: no creature)
+//   dice     "whenever you roll one or more dice" (once per roll, 706: evt.batch; "the result" = the batch's total),
+//            "whenever you roll a die's highest natural result" (each die: its natural result equals its sides)
+//   coin     "whenever you / a player win(s) a coin flip" (coin_flip, filter.js flipCoins; each flip won)
+//   dungeon  "whenever you complete a dungeon" (dungeon_completed, dungeons.js complete)
+function selfWord(w, def) {
+  w = String(w || '').trim();
+  if (/^(this creature|~)$/.test(w)) return true;
+  const name = lc(def && (def.frontName || def.name)).split(' // ')[0];
+  return !!name && w.length >= 3 && (name === w || name.split(/[ ,]+/)[0] === w);
+}
+function readEvent(t, cond, def) {
+  let m;
+  if ((m = /^whenever (you|an opponent|a player) becomes? the monarch(?:, (if you were the monarch as the turn began))?, /.exec(t))) {
+    const who = m[1] === 'you' ? 'you' : m[1] === 'an opponent' ? 'opp' : 'any';
+    const c = cond.replace(/^whenever /, '');
+    if (c && !/^(?:you|an opponent|a player) becomes? the monarch$/.test(c) && c !== (m[2] || '-')) return { unread: 'condition: ' + cond, foreign: true };
+    return { form: 'monarch', hear: 'becomes_monarch', who, wasMonarch: !!m[2], condRead: true };
+  }
+  if ((m = /^whenever the ring tempts you(?:, if you chose a creature other than (.+?) as your ring-bearer)?, /.exec(t))) {
+    if (m[1] && !selfWord(m[1], def)) return { unread: t.split(',').slice(0, 2).join(','), foreign: true };
+    return { form: 'ring', hear: 'ring_tempts', bearer: !!m[1], other: !!m[1], condRead: true };
+  }
+  if (/^whenever you choose a creature as your ring-bearer, /.test(t)) return { form: 'ring', hear: 'ring_tempts', bearer: true, other: false, condRead: true };
+  if (/^whenever you roll one or more dice, /.test(t)) return { form: 'dice', hear: 'die_roll', some: true, condRead: true };
+  if (/^whenever you roll a die's highest natural result, /.test(t)) return { form: 'dice', hear: 'die_roll', highest: true, condRead: true };
+  if ((m = /^whenever (you|a player) wins? a coin flip, /.exec(t))) return { form: 'coin', hear: 'coin_flip', who: m[1] === 'you' ? 'you' : 'any', condRead: true };
+  if (/^whenever you complete a dungeon, /.test(t)) return { form: 'dungeon', hear: 'dungeon_completed', condRead: true };
+  return null;
+}
+function read(rec, def) {
+  const tr = rec && rec.a && rec.a.trigger;
+  if (!tr) return { unread: '(no trigger)' };
+  const key = String(rec.a.text || '') + '\u0001' + ((tr.condition && tr.condition.text) || '');
+  if (tr.rdState && tr.rdState.key === key) return tr.rdState;
+  const rd = readState(rec, def);
+  Object.defineProperty(rd, 'key', { value: key, enumerable: false });
+  try { Object.defineProperty(tr, 'rdState', { value: rd, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+  return rd;
+}
+function parse(def) {
+  for (const rec of (def && def.triggers) || []) {
+    if (!rec.a || !rec.a.trigger || !EVENTS.has(rec.a.trigger.event) || rec.keyword) continue;
+    // T73: "When you unlock this door, …" filed as state_trigger (Mirror Room): the door's own trigger the etb reader reads
+    // (read/trigger_etb.js door: Game#unlock, and a door cast as the Room enters, 709.5h); the record is moved to that event
+    const t = lc(String(rec.a.text || '').split('\n')[0]).trim(), c = lc(rec.a.trigger.condition && rec.a.trigger.condition.text).trim().replace(/[.,]$/, '');
+    if (/^when you unlock this door, /.test(t) && (!c || c === 'when you unlock this door')) { rec.a.trigger.event = 'etb'; rec.a.trigger.subject = Object.assign({}, rec.a.trigger.subject, { or_self: true }); continue; }
+    read(rec, def);
+  }
+}
+/** Whether the event fits the reading (the event's name already matched rd.hear). */
+function fits(g, rd, evt, src) {
+  if (rd.form === 'eoc') return EOC.fought(rd, evt, src);
+  if (rd.form === 'daynight') return !rd.to || (evt && evt.to === rd.to);
+  if (rd.form === 'room') return !!evt && evt.controller !== 'opp';
+  if (!evt) return false;
+  if (rd.form === 'monarch') {
+    if (rd.who === 'you' ? evt.controller === 'opp' : rd.who === 'opp' ? evt.controller !== 'opp' : false) return false;
+    if (rd.wasMonarch) { const T = g.table; return !!(T && T.monarchAtTurn === g); }   // intervening if (603.4): the same on resolution (it cannot change this turn)
+    return true;
+  }
+  if (rd.form === 'ring') return evt.controller !== 'opp' && (!rd.bearer || (!!evt.obj && (!rd.other || evt.obj !== src)));
+  if (rd.form === 'dice') {
+    if (evt.controller === 'opp') return false;
+    if (rd.highest) return evt.amount != null && !!evt.sides && evt.amount === evt.sides;   // a natural result (adjustments come later)
+    const b = evt.batch; if (!b) return true;                                                // one or more dice: once per roll (706.2)
+    b.heard = b.heard || []; if (b.heard.some(([s, r]) => s === src && r === rd)) return false; b.heard.push([src, rd]); return true;
+  }
+  if (rd.form === 'coin') return !!evt.won && (rd.who === 'any' || evt.controller !== 'opp');
+  if (rd.form === 'dungeon') return evt.controller !== 'opp';
+  return false;
+}
+function synth(g, src, rec) {
+  const rd = read(rec, src.def);
+  if (rd.unread) return null;
+  if (rd.form === 'eoc') return { h: g, ev: 'end_combat', payload: { controller: 'you', fought: [src] } };
+  if (rd.form === 'daynight') return { h: g, ev: 'daynight', payload: { to: rd.to || 'night' } };
+  if (rd.form === 'monarch') { const o = g.opps && g.opps.find(p => p.game && !p.game.eliminated); return rd.who === 'opp' ? (o ? { h: g, ev: 'becomes_monarch', payload: { controller: 'opp', opp: o } } : null) : { h: g, ev: 'becomes_monarch', payload: { controller: 'you' } }; }
+  if (rd.form === 'ring') { const c = g.bf.find(o => o !== src && g.isCreature(o)) || (g.isCreature(src) && !rd.other ? src : null); return rd.bearer && !c ? null : { h: g, ev: 'ring_tempts', payload: { obj: c || undefined, controller: 'you' } }; }
+  if (rd.form === 'dice') return { h: g, ev: 'die_roll', payload: { amount: 6, sides: 6, controller: 'you', batch: { rolls: [6], sum: 6, sides: 6 } } };
+  if (rd.form === 'coin') return { h: g, ev: 'coin_flip', payload: { won: true, controller: 'you' } };
+  if (rd.form === 'dungeon') return { h: g, ev: 'dungeon_completed', payload: { controller: 'you' } };
+  return null;
+}
+/** P31i: "one or more dice ... equal to the result": the roll's total (706.2), as ctx.evt.amount. */
+function diceTotal(rd, evt) { return rd && rd.form === 'dice' && rd.some && evt && evt.batch ? evt.batch.sum : null; }
+module.exports = { read, parse, fits, synth, diceTotal, EVENTS };

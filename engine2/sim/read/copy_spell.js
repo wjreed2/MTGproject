@@ -1,0 +1,328 @@
+'use strict';
+// Reader for the part copy_spell (P21, 9 Dec): every wording decision about copying a spell or an ability on the stack is
+// made here, once, when the card is loaded. The handler (effects.js OPS.copy_spell and copyStackSpell, Game#castable /
+// activatable's "a spell to copy" checks) reads only `e.rd`:
+//
+//   key, own, words   what it was read from (its own words, or the ability's clause when the data gave it none)
+//   form   'copy'      copy a spell and/or ability on the stack
+//          'noop'      a piece of the sentence filed on its own ("You may choose new targets for the copies."): its
+//                      meaning is on the copy effects beside it (newTargets)
+//          'cast_copy' the card exiled with this permanent is copied and the copy cast without paying its mana cost
+//                      (`of` 'exiled_with', `free`; Isochron Scepter; `all`: each card exiled with it, Arcane Bombardment)
+//          'by'        another part does it (`by`: 'cast_copy' = "copy it, and you may cast the copy" of a card in exile or a
+//                      graveyard: the cast is the next clause's (play_from_zone / Game#castCopyOf); 'splice' / 'prepared' /
+//                      'cipher' = that mechanic's own code)
+//          'unread'    not understood: the handler records a gap and does nothing
+//   what   'spell' | 'ability' | 'spell_or_ability'
+//   src    'target'  a target chosen as it goes on the stack: `spells` (alternatives { types, notTypes }), `abilities`
+//                    ({ activated, triggered, from }), `ctl` ('you' | null), `mv` ({ op, n }), `notCast` (a spell that wasn't
+//                    cast), `nTargets` (1 or 'any': "copy any number of target instant and/or sorcery spells")
+//          'evt'     the trigger's own object ("copy that spell", "copy it": the spell just cast, the ability just activated)
+//          'self'    this spell, as it resolves ("you may copy this spell")
+//          'newest'  the newest other spell or ability of yours on the stack (older data with no target words)
+//          'all'     every spell you control on the stack, then every other activated and triggered ability you control
+//   n      { k: 'fixed', n } | { k: 'count', of } (the effect's own count, F.quantity) | { k: 'commander' } (times you've
+//          cast your commander from the command zone) | { k: 'storm_before' } (other instant and sorcery spells you've
+//          cast before it this turn) | { k: 'per_creature' } (one copy for each other creature you control the spell could
+//          target, each copy targeting a different one)
+//   newTargets  'may' ("you may choose new targets for the copy": the copier may change any, all or none, each new one
+//          legal, 707.10c) | 'keep' (the copy has the same targets)
+//   copier 'you' | 'each_other' (each other player copies it, Hive Mind: other than the spell's controller) | 'that' ("that
+//          player may copy this spell": `thatIs` 'target_player' | 'removed_controller' (of the permanent it removed); T26)
+//   may    "you may copy"; once ("do this only once each turn"); except { notLegendary, colour }
+//   unread the words, when not understood
+//
+// def.rdTwin: "If you would copy a spell one or more times, instead copy it that many times plus an additional time"
+// (Twinning Staff), a replacement every copy of a spell its controller makes reads (copyStackSpell).
+// rec.a.trigger.rdCopyWatch: "Whenever you copy a[n instant | instant or sorcery] spell" (Kalamax): { instant } —
+// copyStackSpell puts it on the stack for each copy.
+
+const { lc, num, assign } = require('./clauses');
+const VERB = /\bcop(?:y|ies)\b/;
+const TYPES = ['creature', 'instant', 'sorcery', 'artifact', 'enchantment', 'planeswalker', 'battle', 'land', 'permanent', 'aura'];
+const COLOURS = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+const NEW_T = /\b(?:you may|and may|each of those players may|may) choose (?:a )?new targets? for (?:the|that|their) cop(?:y|ies)\b/;
+const TIMES = { once: 1, twice: 2, 'three times': 3, 'four times': 4, 'five times': 5 };
+
+function read(e, a, def, cl) {
+  if (!e || e.op !== 'copy_spell') return null;
+  const own = lc(e.text).replace(/\s*\([^)]*\)/g, '').replace(/\.$/, '');
+  const f = (e.target && e.target.object) || {};
+  const key = own + '|' + lc(a && a.text).length + '|' + (f.text || '') + '|' + (f.types || []).join(',') + '|' + lc(e.condition && e.condition.text) + '|' + (e.rdBy || '') + '|' + (a && a.kind || '') + '|' + JSON.stringify(e.n || null);
+  if (e.rd && (e.rd.key === key || (!a && e.rd.form))) return e.rd;
+  if (cl === undefined && a && Array.isArray(a.effects)) {
+    walkAbility(a, def);
+    if (e.rd && e.rd.key === key) return e.rd;
+  }
+  const words = lc(cl || own).replace(/\s*\([^)]*\)/g, '').replace(/\.$/, '').replace(/^\+\s*(?:\{[^}]+\})+\s*[—–-]\s*/, '');   // (a spree mode's cost: "+ {1} — ")
+  const rd = { key, own, words, form: null };
+  e.rd = rd;
+  classify(e, rd, words, a, def);
+  return rd;
+}
+
+function kindsOf(seg, rd) {
+  let from = null;
+  seg = seg.replace(/ from an? ([a-z]+(?:,? (?:or )?[a-z]+)*) source$/, (m, t) => { from = t.split(/,? or |, /).map(x => x.trim()); return ''; });
+  if (from && from.some(t => !TYPES.includes(t) && t !== 'colorless')) return false;
+  const parts = seg.split(/,? and\/or |, or |,? or |, /).map(s => s.trim()).filter(Boolean);
+  const nouns = parts.map(p => (/\b(spells?|abilit(?:y|ies))$/.exec(p) || [])[1] || null);
+  for (let i = nouns.length - 2; i >= 0; i--) if (!nouns[i]) nouns[i] = nouns[i + 1];
+  if (!parts.length || nouns.some(n => !n)) return false;
+  const spells = [], ab = { activated: false, triggered: false, from: from && from.length ? from : null };
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i].replace(/\s*\b(spells?|abilit(?:y|ies))$/, '').trim();
+    if (/^spells?$/.test(nouns[i])) {
+      const alt = { types: [], notTypes: [], colours: [] };
+      for (let w of p.split(' ').filter(Boolean)) {
+        const non = /^non/.test(w) ? w.slice(3) : null, b = non != null ? non : w;
+        if (TYPES.includes(b)) (non != null ? alt.notTypes : alt.types).push(b);
+        else if (COLOURS[b] && non == null) alt.colours.push(COLOURS[b]);
+        else return false;
+      }
+      spells.push(alt);
+    } else if (/^activated$/.test(p)) ab.activated = true;
+    else if (/^triggered$/.test(p)) ab.triggered = true;
+    else if (/^(?:activated or triggered|triggered or activated|)$/.test(p)) { ab.activated = true; ab.triggered = true; }
+    else if (/^loyalty$/.test(p)) ab.activated = true;
+    else return false;
+  }
+  rd.spells = spells.length ? spells : null;
+  rd.abilities = ab.activated || ab.triggered ? ab : null;
+  rd.what = rd.spells && rd.abilities ? 'spell_or_ability' : rd.spells ? 'spell' : 'ability';
+  return true;
+}
+
+const thatOf = at => /^target player [^.]*\. that player may copy this spell\b/.test(at) ? 'target_player'
+  : /^(?:return|destroy|exile) target [^.]*\. then that (?:permanent|creature)'s controller may sacrifice [^.]*\. if the player does, they may copy this spell\b/.test(at) ? 'removed_controller' : null;
+function classify(e, rd, w0, a, def) {
+  let w = w0;
+  const at = lc(a && a.text).replace(/\s*\([^)]*\)/g, '');
+  const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // Ulalek's second clause, filed on its own: its meaning is on the copy effect before it (src 'all', spells and abilities)
+  if (/^then copy all other activated and triggered abilities you control$/.test(w)) return set('noop');
+  const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  if (e.rdBy) return set('by', { by: e.rdBy });
+  if (!w) return unread('(no words)');
+  // keyword mechanics the data files as copy_spell (their own code: splice, prepared, cipher, replicate, storm, casualty)
+  if (/^splice onto\b|\bsplice cost\b|\badd this card'?s effects to that spell\b/.test(w)) return set('by', { by: 'splice' });
+  if (/\bprepared\b/.test(w)) return set('by', { by: 'prepared' });
+  if (/\bencoded card\b/.test(w)) return set('by', { by: 'cipher' });
+  if (/^replicate\b|^storm\b|^casualty\b/.test(w)) return set('by', { by: w.split(' ')[0] });
+  w = w.replace(/["”]+$/, '').trim();
+  if (def && def.name) { const nm = lc(def.name.split(' // ')[0]); if (nm.length > 3) w = w.split(nm).join('this spell'); }
+  // the piece "You may choose new targets for the copies." on its own (Increasing Vengeance): read with the copies beside it
+  if (/^(?:you may|each of those players may) choose (?:a )?new targets? for (?:the|that|their) cop(?:y|ies)$/.test(w)) return set('noop', { newTargets: 'may' });
+  if (/^copy it for each time you paid its replicate cost\b/.test(w)) return set('by', { by: 'replicate' });
+  // T66: tempting offer copies (Tempt with Mayhem): "Choose target instant or sorcery spell. Each opponent may copy that spell
+  // and may choose new targets for the copy they control." (copier 'tempt': each opponent decides, the copy theirs; ctx.tempted
+  // counts them) and "You copy that spell once plus an additional time for each opponent who copied the spell this way."
+  // (src 'tempted': the same spell, 1 + that many copies)
+  { const tm = /^tempting offer — choose target (instant or sorcery|instant|sorcery) spell\. each opponent may copy that spell and may choose new targets for the copy they control$/.exec(w);
+    if (tm && e.target && e.target.n_targets) return set('copy', { src: 'target', nTargets: 1, ctl: null, copier: 'tempt', may: false, newTargets: 'may', what: 'spell', spells: [{ types: tm[1].split(' or '), notTypes: [], colours: [] }], abilities: null, n: { k: 'fixed', n: 1 }, except: null, once: false });
+    if (/^you copy that spell once plus an additional time for each opponent who copied the spell this way(?:\. you may choose new targets for the copies you control)?$/.test(w)) return set('copy', { src: 'tempted', copier: 'you', may: false, newTargets: 'may', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], abilities: null, n: { k: 'tempted' }, except: null, once: false }); }
+  w = w.replace(/^if you do,? /, '').replace(/, then return it to its owner'?s hand$/, '');
+  rd.newTargets = NEW_T.test(w) || NEW_T.test(at) ? 'may' : 'keep';
+  rd.copier = 'you'; rd.may = false; rd.once = /\bdo this only once each turn\b/.test(w) || /\bdo this only once each turn\b/.test(at); rd.except = null; rd.n = { k: 'fixed', n: 1 };
+  w = w.replace(/\.\s*(?:you may choose new targets for the cop(?:y|ies)|do this only once each turn)\b.*$/, '')
+    .replace(/,? (?:and )?(?:you )?may choose (?:a )?new targets? for (?:the|that|their) cop(?:y|ies)$/, '')
+    .replace(/\. do this only once each turn$/, '').trim();
+  // the condition the data kept as the effect's own words ("When you next cast …, copy …", "If this spell was cast from a
+  // graveyard, copy that spell twice instead"): it is the effect's condition (e.condition), read by runList
+  if (/^(?:when|if|whenever) [^,]+, (?:instead )?/.test(w) && e.condition && e.condition.text) w = w.replace(/^(?:when|if|whenever) [^,]+, /, '');
+  // T29: "… they may pay {2}. If they don't, you may copy that spell" (Wandering Archaic): the payment and its "if they don't" are
+  // the branch's the data put this under (its condition); the copy is ours
+  if (/^if they don'?t, /.test(w) && a && (a.effects || []).some(b => b && b.op === 'branch' && (b.sub || []).includes(e) && /\bmay pay (?:\{[^}]+\})+\. if they don'?t$/i.test(String((b.condition && b.condition.text) || '').trim()))) w = w.replace(/^if they don'?t, /, '');
+  w = w.replace(/^(?:then|and|and then),? /, '').replace(/^instead /, '').replace(/ instead$/, '');
+  if (/^you may /.test(w)) { rd.may = true; w = w.replace(/^you may /, ''); }
+  // T26: "That player may copy this spell" (Chain of Smog: the target player), "If the player does, they may copy this spell"
+  // (Chain of Vapor: the player the step before named, who did it): that player copies it and chooses the copy's new target
+  // which player is read from the sentences before it: "Target player …. That player may copy" ('target_player'); "Return /
+  // Destroy / Exile target … . Then that permanent's controller may sacrifice …. If the player does, they may copy"
+  // ('removed_controller'); any other player stays unread
+  // (any other player: not this reader's; the sentence falls through to the forms below, Chain of Silence's T21 path)
+  else if ((/^that player may copy this spell$/.test(w) || (/^they may copy this spell$/.test(w) && /^if the player does$/.test(lc(e.condition && e.condition.text).replace(/[.,]$/, '').trim()))) && thatOf(at)) {
+    const thatIs = thatOf(at);
+    rd.may = true; rd.copier = 'that'; rd.thatIs = thatIs; w = w.replace(/^(?:that player|they) may /, ''); }
+  // "except it isn't legendary [if the spell is legendary]", "except that the copy is red"
+  { let m;
+    if ((m = /,? except (?:that )?(?:it|the copy) (?:isn'?t|is not) legendary(?: if the spell is legendary)?$/.exec(w)) || (m = /^except (?:that )?(?:it|the copy) (?:isn'?t|is not) legendary(?: if the spell is legendary)?$/.exec(w))) { rd.except = { notLegendary: true }; w = w.slice(0, m.index).trim(); }
+    else if ((m = /,? except (?:that )?the copy is (white|blue|black|red|green)$/.exec(w)) || (m = /^except (?:that )?the copy is (white|blue|black|red|green)$/.exec(w))) { rd.except = { colour: COLOURS[m[1]] }; w = w.slice(0, m.index).trim(); }
+    else if (/\bexcept\b/.test(w)) return unread(w0); }
+  // the data kept only the except-clause as the words (Double Major, Fork): the copy's object is the target's own
+  if (!w && rd.except) {
+    const f = (e.target && e.target.object) || {};
+    const ts = (f.types || []).map(t => String(t).toLowerCase()).filter(t => t !== 'spell');
+    if (!(e.target && e.target.n_targets)) return unread(w0);
+    rd.src = 'target'; rd.nTargets = 1; rd.ctl = f.controller === 'you' ? 'you' : null;
+    rd.spells = [{ types: ts, notTypes: [], colours: [] }]; rd.abilities = null; rd.what = 'spell';
+    return set('copy');
+  }
+  // Ulalek: every spell of yours on the stack, then every other activated and triggered ability of yours (707.10)
+  if (/^copy all spells you control, then copy all other activated and triggered abilities you control$/.test(w)) return set('copy', { what: 'spell_or_ability', src: 'all', ctl: 'you' });
+  if (/^copy all spells you control$/.test(w)) return set('copy', { what: 'spell', src: 'all', ctl: 'you' });
+  if (/^(?:for each card exiled this way, )?copy (?:it|that card),? and you may cast the copy without paying its mana cost$/.test(w)) return set('cast_copy', { of: 'last', free: true });
+  // how many copies
+  { let m;
+    if ((m = / (twice|three times|four times|five times|x times|(\d+) times)$/.exec(w))) { rd.n = m[1] === 'x times' ? { k: 'count', of: 'x' } : { k: 'fixed', n: TIMES[m[1]] || +m[2] }; w = w.slice(0, m.index); }
+    else if ((m = / for each time you'?ve cast your commander from the command zone this game$/.exec(w))) { rd.n = { k: 'commander' }; w = w.slice(0, m.index); }
+    else if ((m = / for each other instant (?:and|or) sorcery spells? you'?ve cast before it this turn$/.exec(w))) { rd.n = { k: 'storm_before' }; w = w.slice(0, m.index); }
+    else if ((m = / for each other creature you control that the spell could target\. each copy targets a different one of them$/.exec(w)) || (m = / for each other creature you control that the spell could target$/.exec(w))) { rd.n = { k: 'per_creature' }; rd.newTargets = 'forced'; w = w.slice(0, m.index); }
+    else if (/\bfor each\b|\bthat many\b|\bonce plus\b/.test(w)) return unread(w0); }
+  w = w.trim();
+  // "[For each card exiled this way,] copy it, and you may cast the copy without paying its mana cost" (Mizzix's Mastery):
+  // the card an earlier clause exiled, copied and cast (form 'cast_copy', of 'last')
+  // "Each other player copies that spell" (Hive Mind): each player other than the spell's controller makes a copy
+  if (/^each other player copies (?:that spell|it)$/.test(w)) return set('copy', { src: 'evt', what: 'spell', copier: 'each_other', spells: [{ types: [], notTypes: [], colours: [] }], abilities: null });
+  // T21: the "chain" spells (Chain of Smog, Chain of Acid, Chain of Vapor, Chain of Silence): another player may copy this spell
+  // as it resolves, and may choose new targets for the copy (707.10c): copier 'that_player' (the target player of the effect
+  // before it) or 'that_ctl' (the controller of the permanent the effect before it targeted, as it last existed); did: "If the
+  // player does, they …" (the optional action before it was done, ctx.prevDid)
+  { const m = /^(if the player does,? )?(that player|that (?:permanent|creature)'s controller|they) may copy this spell$/.exec(w);
+    const did = !!(m && (m[1] || /^if the player does,? they may copy this spell\b/.test(w0) || /^if the player does$/i.test(String((e.condition && e.condition.text) || '').trim())));
+    if (m && (m[2] !== 'they' || did)) return set('copy', { src: 'self', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: m[2] === 'that player' ? 'that_player' : 'that_ctl', may: true, did }); }
+  // the trigger's object / this spell
+  { const m = /^copy (that spell|it|that ability|that spell or ability|this spell|those spells|each of those spells)$/.exec(w);
+    if (m) {
+      if (m[1] === 'this spell') return set('copy', { src: 'self', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }] });
+      if (/those spells/.test(m[1])) return unread(w0);
+      // "copy it" of a card that an earlier clause exiled / found, cast by the next clause: not a spell on the stack
+      if (m[1] === 'it' && /\bcopy it,? and you may cast the copy\b|\bexile\b[^.]*\bcopy it\b/.test(at) && !/\bwhenever you cast\b|\bwhen you (?:next )?cast\b|\bwhen you cast your next\b/.test(at)) return /\byou may cast the copy\b/.test(at) ? set('by', { by: 'cast_copy' }) : unread(w0);
+      const ab = /ability/.test(m[1]) || (m[1] === 'it' && a && a.trigger && /^(?:activates_ability|activate)/.test(String(a.trigger.event || '')));
+      const sp = /spell/.test(m[1]) || (m[1] === 'it' && !ab);
+      return set('copy', { src: 'evt', what: ab && sp ? 'spell_or_ability' : ab ? 'ability' : 'spell', spells: sp ? [{ types: [], notTypes: [], colours: [] }] : null, abilities: ab ? { activated: true, triggered: true, from: null } : null });
+    } }
+  if (/^copy (?:that|the exiled|those exiled|the) cards?\b|^copy each card exiled\b|^copy the card\b/.test(w)) return /\bcast the copy\b|\bmay cast (?:it|them|the copies)\b/.test(at) ? set('by', { by: 'cast_copy' }) : unread(w0);
+  // a target
+  const m = /^copy (?:(any number of) )?target (.+)$/.exec(w);
+  if (!m) return unread(w0);
+  rd.nTargets = m[1] ? 'any' : 1;
+  let rest = m[2];
+  rest = rest.replace(/ that wasn'?t cast$/, () => { rd.notCast = true; return ''; });
+  { const mm = / with mana value (\d+) or (less|greater)$/.exec(rest); if (mm) { rd.mv = { op: mm[2] === 'less' ? '<=' : '>=', n: +mm[1] }; rest = rest.slice(0, mm.index); } }
+  rest = rest.replace(/ you control$/, () => { rd.ctl = 'you'; return ''; });
+  if (/ you control /.test(rest)) { rest = rest.replace(/ you control /, ' '); rd.ctl = 'you'; }       // "triggered ability you control from an artifact source"
+  rest = rest.replace(/ you control$/, () => { rd.ctl = 'you'; return ''; });
+  if (/\b(?:that|with|chosen|named)\b/.test(rest)) return unread(w0);
+  if (!kindsOf(rest.trim(), rd)) return unread(w0);
+  return set('copy', { src: 'target' });
+}
+
+function walkAbility(a, def) {
+  const map = assign(a, 'copy_spell', VERB);
+  for (const [e, { clause }] of map) read(e, a, def, clause);
+  // a copy inside a branch whose words still carry the branch's own condition ("if you win the flip, copy that spell":
+  // Krark): the branch decides that condition, the copy reads the rest
+  const unCond = list => { for (const x of list || []) {
+    if (!x || typeof x !== 'object') continue;
+    const c = lc(x.condition && x.condition.text).replace(/[.,]$/, '').trim();
+    if (x.op === 'branch' && c) for (const e of x.sub || []) if (e && e.op === 'copy_spell' && e.rd && e.rd.words && e.rd.words.startsWith(c + ', ')) { const rest = e.rd.words.slice(c.length + 2); delete e.rd; read(e, a, def, rest); }
+    unCond(x.sub); if (x.modes && x.modes.options) for (const o of x.modes.options) unCond([].concat(o));
+  } };
+  unCond(a.effects);
+  // T24: "copy it. … If it's a permanent spell, the copy gains haste and 'At the beginning of the end step, sacrifice this
+  // permanent.'" (Nalfeshnee): the copy keeps both as the token it becomes (rd.gains: copyStackSpell, which applies them to a
+  // permanent copy only, the branch's condition); the two grants in the branch are this copy's words (by: 'copy_spell')
+  { const es = (a.effects || []).filter(x => x && typeof x === 'object'), cp = es.filter(x => x.op === 'copy_spell');
+    const br = es.find(x => x.op === 'branch' && /^if it'?s a permanent spell$/.test(lc(x.condition && x.condition.text).replace(/[.,]$/, '').trim()));
+    if (cp.length === 1 && cp[0].rd && cp[0].rd.form === 'copy' && br && (br.sub || []).length === 2) {
+      const kw = br.sub.find(x => x.op === 'grant_keyword' && /^the copy gains haste$/.test(lc(x.text || '').replace(/\.$/, '')));
+      const tr = br.sub.find(x => x.op === 'grant_ability' && x.granted && x.granted.kind === 'triggered' && x.granted.event === 'end_step' && /^at the beginning of the end step, sacrifice this (?:permanent|token)\.?$/.test(lc(x.text || '')));
+      if (kw && tr) {
+        cp[0].rd.gains = { haste: true, sacEnd: true };
+        Object.defineProperty(cp[0], '_cpGains', { value: cp[0].rd.gains, enumerable: false, writable: true, configurable: true });   // (kept if the copy is read again at run time)
+        const by = (x, v) => Object.defineProperty(x, 'rd', { value: v, enumerable: false, writable: true, configurable: true });
+        by(kw, { kw: 'haste', until: null, form: 'read_elsewhere', where: 'copy_spell', by: 'copy_spell' });
+        by(tr, { key: 'by:copy_spell', standing: false, st: null, form: 'by', by: 'copy_spell', unread: null });
+      } } }
+  // a modal ability whose bullets match its options one to one (Choreographed Sparks): each option's copy reads its own
+  // bullet's copy sentence (the clause assigner can hand a text-less copy another mode's words), "you may choose new
+  // targets" in that bullet speaking for it
+  for (const x of a.effects || []) {
+    if (!x || x.op !== 'modal' || !x.modes || !Array.isArray(x.modes.options)) continue;
+    const bullets = String(/•/.test(x.text || '') ? x.text : a.text || '').split('•').slice(1).map(b => lc(b).replace(/\s*\([^)]*\)/g, '').trim());
+    if (bullets.length !== x.modes.options.length) continue;
+    x.modes.options.forEach((opt, i) => {
+      const sents = bullets[i].split(/\.\s+/).map(z => z.replace(/\.$/, '').trim());
+      const main = sents.filter(z => /^(?:you may )?cop(?:y|ies)\b/.test(z));
+      const newT = sents.some(z => /^you may choose new targets\b/.test(z));
+      const cps = [].concat(opt).filter(e => e && e.op === 'copy_spell');
+      if (main.length !== 1 || cps.length !== 1) return;
+      const e = cps[0]; delete e.rd; read(e, a, def, main[0]);
+      if (newT && e.rd && e.rd.form === 'copy') e.rd.newTargets = 'may';
+      // "The copy gains haste and 'At the beginning of the end step, sacrifice this token.'" (Choreographed Sparks): the
+      // copy of the creature spell keeps both as the token it becomes (rd.gains: copyStackSpell). The two grants filed
+      // beside the copy are this copy's words (by: 'copy_spell'): their handlers pass them by.
+      if (e.rd && e.rd.form === 'copy' && sents.some(z => /^the copy gains haste and "at the beginning of the end step, sacrifice this token\.?"?$/.test(z))) {
+        const sibs = [].concat(opt).filter(x => x && x !== e);
+        const kw = sibs.find(x => x.op === 'grant_keyword' && /^the copy gains haste$/.test(lc(x.text || '').replace(/\.$/, '')));
+        const tr = sibs.find(x => x.op === 'grant_ability' && x.granted && x.granted.kind === 'triggered' && x.granted.event === 'end_step' && /^at the beginning of the end step, sacrifice this token\.?$/.test(lc(x.text || '')));
+        if (kw && tr) {
+          e.rd.gains = { haste: true, sacEnd: true };
+          const by = (x, v) => Object.defineProperty(x, 'rd', { value: v, enumerable: false, writable: true, configurable: true });
+          by(kw, { kw: 'haste', until: null, form: 'read_elsewhere', where: 'copy_spell', by: 'copy_spell' });
+          by(tr, { key: 'by:copy_spell', standing: false, st: null, form: 'by', by: 'copy_spell', unread: null });
+        }
+      }
+    });
+  }
+  // a lone "you may choose new targets for the copies" piece speaks for the copies beside it
+  const es = [...map.keys()];
+  if (es.some(e => e.rd && e.rd.form === 'noop')) for (const e of es) if (e.rd && e.rd.form === 'copy' && e.rd.newTargets === 'keep') e.rd.newTargets = 'may';
+  // "You may copy the exiled card. If you do, you may cast the copy without paying its mana cost" (Isochron Scepter, Elite
+  // Arcanist): the card exiled with this permanent, copied and cast (form 'cast_copy'); the "if you do" clause is this one's
+  // (rdDone: runList passes it by); "copy the exiled card" followed by anything else is left unread.
+  const list = a.effects || [];
+  for (const e of es) {
+    if (!e.rd || e.rd.form !== 'by' || e.rd.by !== 'cast_copy') continue;
+    const i = list.indexOf(e), nx = i >= 0 ? list[i + 1] : null;
+    const w = lc(e.text || '').replace(/\.$/, '');
+    const subs = nx && nx.op === 'branch' && /^if you do$/i.test(String((nx.condition && nx.condition.text) || '').trim()) ? (nx.sub || []) : null;
+    const said = subs && subs.map(x => lc(x.text || '').replace(/\.$/, '')).join(' ');
+    if (subs && /^(?:you may )?copy the exiled card$/.test(w) && said === 'you may cast the copy without paying its mana cost') {
+      Object.assign(e.rd, { form: 'cast_copy', of: 'exiled_with', free: true }); delete e.rd.by;
+      Object.defineProperty(nx, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
+    } else if (/^(?:you may )?copy the exiled card$/.test(w)) { e.rd.form = 'unread'; e.rd.unread = 'cast a copy: ' + w + (said ? '; ' + said : ''); }
+    // (other "copy it, and you may cast the copy" wordings: the cast is play_from_zone's, form 'by' as read)
+  }
+  // T26: "Then copy each card exiled with this enchantment. You may cast any number of the copies without paying their mana
+  // costs." (Arcane Bombardment): every card exiled with this permanent is copied, and each copy may be cast (form
+  // 'cast_copy', of 'exiled_with', all); the cast clause is this one's (rdDone)
+  for (const e of es) {
+    const i = list.indexOf(e), nx = i >= 0 ? list[i + 1] : null;
+    const w = lc(e.text || '').replace(/\.$/, '');
+    if (!/^(?:then )?copy each card exiled with this (?:enchantment|artifact|creature|permanent)$/.test(w) || !nx || nx.op !== 'play_from_zone') continue;
+    if (!/^you may cast any number of the copies without paying their mana costs\.?$/.test(lc(nx.text || ''))) continue;
+    e.rd.form = 'cast_copy'; e.rd.of = 'exiled_with'; e.rd.free = true; e.rd.all = true; delete e.rd.unread; delete e.rd.by;
+    Object.defineProperty(nx, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
+  }
+}
+
+const TWIN = /^if you would copy a spell one or more times, instead copy it that many times plus an additional time\b/;
+const WATCH = /^whenever you copy an? (instant |instant or sorcery )?spell$/;
+
+function parse(def) {
+  // T82: "Copy target permanent spell you control. (The copy becomes a token.)" (Lithoform Engine) filed as copy_permanent: a
+  // spell copy (707.10, 608.3f), this part's (re-filed before the readers run, once)
+  for (const k of ['activated', 'triggers', 'statics', 'loyaltyAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r);
+    for (const e of (a && a.effects) || []) if (e && e.op === 'copy_permanent' && /^copy target (?:[a-z]+ )?permanent spell(?: you control)?\.?$/i.test(String(e.text || '').trim())) { e.op = 'copy_spell'; delete e.rd; } }
+  for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities', 'cmdAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walkAbility(a, def); }
+  // Twinning Staff's replacement and Kalamax's "whenever you copy" trigger
+  def.rdTwin = String(def.text || '').split('\n').some(l => TWIN.test(lc(l)));
+  // the replacement's own copy effect is Twinning Staff's rule (def.rdTwin, copyStackSpell), not a copy of its own
+  if (def.rdTwin) for (const r of def.replacements || []) for (const e of (r.a || r).effects || []) if (e && e.op === 'copy_spell' && /\binstead copy it that many times plus an additional time\b/.test(lc(e.text || ''))) e.rd = { key: 'twin', words: lc(e.text), form: 'by', by: 'twin' };
+  for (const r of def.triggers || []) {
+    const t = lc(r.a && r.a.trigger && r.a.trigger.condition && r.a.trigger.condition.text);
+    const m = WATCH.exec(t);
+    if (m && r.a.trigger) Object.defineProperty(r.a.trigger, 'rdCopyWatch', { value: { instant: !!m[1] && /^instant $/.test(m[1]) }, enumerable: false, configurable: true, writable: true });
+  }
+}
+
+/** read, with `whose` for a target copy ('you': "…spell you control"; 'any': any player's spell), as the first slice had it. */
+function readWhose(e, a, def, cl) {
+  const rd = read(e, a, def, cl);
+  if (rd && rd.src === 'target' && rd.whose === undefined) rd.whose = rd.ctl === 'you' ? 'you' : 'any';
+  return rd;
+}
+
+module.exports = { parse, read: readWhose };

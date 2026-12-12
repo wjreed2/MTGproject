@@ -1,0 +1,267 @@
+'use strict';
+// The choose part (P48): what "choose a color / a creature type / a card name / a number / an opponent / a card type" says,
+// read ONCE from the card's words into plain fields. Two places hold a choice:
+//
+// def.rdChoose = [ { kind, ... } ]   the choices made AS THE PERMANENT ENTERS (614.12, "As this enters, choose …"): made by
+//                                    Game#_entered and kept on the object (obj.chosenColor / chosenType / chosenName /
+//                                    chosenNumber / chosenPlayer / chosenCardType / chosenMode) while it stays; a new object
+//                                    (400.7) chooses again. Read from the printed lines (the data often folds the line into
+//                                    another ability: Patchwork Banner, Vanquisher's Banner).
+// e.rd (a choose effect)             { form, kind, ... }:
+//   form 'enters'    the effect IS that replacement: nothing to do on resolution (Game#_entered made the choice)
+//   form 'value'     a choice made as the spell or ability resolves (608.2d), kept on ctx (chosenColor, chosenType,
+//                    chosenName, chosenNumber, chosenCardType, chosenLandType) and on the source for its filters
+//   form 'player'    "choose [target] opponent / player" (read by the later effects: effects.js chosenOppEffect / chosenPlayer)
+//   form 'ring'      "the Ring tempts you" (ringTempts)
+//   form 'retarget'  "[you may] change the target of / choose new targets for target spell [or ability] [with a single target]"
+//                    { kind: 'spell' | 'spell or ability' | 'instant or sorcery spell', single, may }
+//   form 'to_self'   "you may change the target of target instant or sorcery spell with a single target to this creature"
+//   form 'spared'    "for each player, choose a creature with power N or less that player controls" { power }
+//   form 'named'     "choose khans or dragons" (the Sieges: Game#_entered, def._named)
+//   unread           the words when they are not understood: the handler records a gap and does nothing
+//
+// A kind's qualifiers:
+//   color          { not: 'W'|'U'|'B'|'R'|'G' }                       "a color other than blue"
+//   creature_type  { not: 'wall' }                                     "a creature type other than Wall"
+//   card_name      { nonland, noncreature, creature, land, nonbasic, notBasicLand }   "a nonland card name"
+//   number         { lo, hi }                                          "a number between 0 and 10" (hi null: any number)
+//   card_type      { opts: [...] }                                     "a card type" / "artifact, creature, or land"
+//   opponent       { random, secret }
+//   parity         { own }                                             "odd or even" (own: the quality helps its controller's cards)
+const COLOUR = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
+const lc = s => String(s || '').toLowerCase();
+const HARM = new Set(['damage', 'destroy', 'exile', 'bounce', 'tuck', 'sacrifice_forced', 'tap', 'restriction', 'pump_minus']);
+
+/** One choice phrase ("a color other than blue", "a nonland card name"): { kind, ... } or null. */
+function phrase(p) {
+  p = lc(p).trim().replace(/\.$/, '').replace(/^(?:you )?(?:secretly )?/, '');
+  let m;
+  if (/^a colou?r$/.test(p)) return { kind: 'color' };
+  if ((m = /^a colou?r other than (white|blue|black|red|green)$/.exec(p))) return { kind: 'color', not: COLOUR[m[1]] };
+  if (/^a creature type$/.test(p)) return { kind: 'creature_type' };
+  if ((m = /^a creature type other than ([a-z-]+)$/.exec(p))) return { kind: 'creature_type', not: m[1] };
+  if (/^(?:a|any) card name$/.test(p)) return { kind: 'card_name' };
+  if (/^a nonland card name$/.test(p)) return { kind: 'card_name', nonland: true };
+  if (/^a noncreature, nonland card name$/.test(p)) return { kind: 'card_name', nonland: true, noncreature: true };
+  if (/^a creature card name$/.test(p)) return { kind: 'card_name', creature: true };
+  if (/^a land card name$/.test(p)) return { kind: 'card_name', land: true };
+  { const m = /^an? (artifact|enchantment|instant|sorcery|planeswalker) card name$/.exec(p); if (m) return { kind: 'card_name', type: m[1] }; }   // Dispossess
+  if (/^a nonbasic land card name$/.test(p)) return { kind: 'card_name', land: true, nonbasic: true };
+  if (/^a card name other than a basic land card name$/.test(p)) return { kind: 'card_name', notBasicLand: true };
+  if (/^an opponent$/.test(p)) return { kind: 'opponent' };
+  if (/^a player$/.test(p)) return { kind: 'player' };
+  if (/^a number$/.test(p)) return { kind: 'number', lo: 0, hi: null };
+  if ((m = /^a number between (\d+) and (\d+)$/.exec(p))) return { kind: 'number', lo: +m[1], hi: +m[2] };
+  if (/^a card type$/.test(p)) return { kind: 'card_type', opts: CARD_TYPES.slice() };
+  if (/^a basic land type$/.test(p)) return { kind: 'basic_land_type' };
+  if (/^odd or even$/.test(p)) return { kind: 'parity' };   // P48c: "choose odd or even. (Zero is even.)" (obj.chosenParity / ctx.chosenParity; filter.js 'of the chosen quality')
+  // "choose artifact, creature, enchantment, instant, or sorcery" (Cloud Key, Archon of Valor's Reach): a card type from a list
+  if ((m = /^([a-z]+(?:, [a-z]+)+,? or [a-z]+)$/.exec(p))) { const ws = m[1].split(/,? or |, /); if (ws.every(w => CARD_TYPES.includes(w))) return { kind: 'card_type', opts: ws }; }
+  // "a card type other than creature or land" (Stenn), "a card type other than creature" (Arachne)
+  if ((m = /^a card type other than ([a-z]+)(?: or ([a-z]+))?$/.exec(p)) && CARD_TYPES.includes(m[1]) && (!m[2] || CARD_TYPES.includes(m[2]))) return { kind: 'card_type', opts: CARD_TYPES.filter(x => x !== m[1] && x !== m[2]) };
+  // "choose Elemental, Elf, Faerie, Giant, Goblin, Kithkin, Merfolk, or Treefolk" (Eclipsed Realms): a creature type from a list
+  if ((m = /^([a-z-]+(?:, [a-z-]+)+,? or [a-z-]+)$/.exec(p))) { const ws = m[1].split(/,? or |, /); const T = require('../data/creature-types.json'); if (ws.every(w => T.includes(w))) return { kind: 'creature_type', opts: ws }; }
+  return null;
+}
+
+// "As this enters, [look at …, then] choose …" on a printed line: the choice words.
+const ENTERS = /^as (?:this|it|~|[a-z0-9 ,'-]+?) enters(?: the battlefield)?(?: or is turned face up)?, (?:[^.]*?, then )?(?:you )?(?:secretly )?choose (.+?)\.?$/;
+function enterLines(def) {
+  const nm = lc(def && def.name), out = [];
+  for (const line of String((def && def.text) || '').split('\n')) {
+    const l = lc(line).trim().split(nm).join('~');
+    { const k = l.search(/(?:^|\. )as (?:this|it|~|[a-z0-9 ,'-]+?) enters\b[^.]*\bchoose\b/); if (k >= 0) out.push(l.slice(k).replace(/^\. /, '')); }
+  }
+  return out;
+}
+/** The choices a permanent makes as it enters (def.rdChoose), read from its printed lines. */
+function enterChoices(def) {
+  if (!def) return [];
+  if (def.rdChoose !== undefined) return def.rdChoose || [];
+  const out = [];
+  for (const l of enterLines(def)) {
+    const m = ENTERS.exec(l);
+    const w = m ? m[1].split(/\. /)[0] : null;   // the choice ends its sentence ("… choose a creature type. This artifact enters with …": the rest is another effect's)
+    let r = w ? phrase(w) : null;
+    if (!r && w && /^a colou?r and a creature type$/.test(w)) { out.push({ kind: 'color' }, { kind: 'creature_type' }); continue; }
+    if (!r && w && namedModes(def)) r = { kind: 'named', opts: namedModes(def) };
+    if (!r && w && def.chooseCardType && /^a card type\b/.test(w)) r = { kind: 'card_type', opts: CARD_TYPES.slice() };
+    // the land type chosen as it enters: whose land takes it ("this land is / lands you control are the chosen type": ours; an Aura: the enchanted land's)
+    if (r && r.kind === 'basic_land_type') r = /\benchanted land is the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'enchanted' }) : /\b(?:this land is|lands you control are) the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'yours' }) : { unread: l };
+    if (r && r.kind === 'card_type' && /\bspells you cast of the chosen type\b/.test(lc(def.text))) r.own = true;   // the choice is for our own spells (the AI names our most common type)
+    // P48c: what the choice counts as it enters (the AI's purpose). "enters with a -1/-1 counter on it for each creature that
+    // player controls" (Canker Abomination): the opponent with the fewest creatures; "… for each creature you control of the
+    // chosen type" (Banner of Kinship): the type with the most creatures on our battlefield now.
+    if (r && (r.kind === 'opponent' || r.kind === 'player')) { const cm = /\benters with an? ([+-]1\/[+-]1|[a-z]+) counters? on it for each creature (?:that player|the chosen (?:player|opponent)) controls\b/.exec(lc(def.text)); if (cm) r.prefer = cm[1] === '-1/-1' ? 'fewest_creatures' : 'most_creatures'; }
+    if (r && r.kind === 'parity') r.own = /\bwith mana value of the chosen quality ha(?:s|ve)\b/.test(lc(def.text));   // P48c: a benefit to that quality (Ashling's Prerogative's haste): our own creatures' parity; else the opponents'
+    if (r && r.kind === 'creature_type' && /\benters with an? [a-z+\/1-]+ counters? on it for each creature you control of the chosen type\b/.test(lc(def.text))) r.count = 'battlefield';
+    out.push(r || { unread: l });
+  }
+  def.rdChoose = out.length ? out : null;
+  return out;
+}
+
+/** "As this enchantment enters, choose Mardu or Jeskai." with "• Mardu — …" abilities (the Sieges): the names, lower case, or null. */
+function namedModes(d) {
+  const m = /\bas this [a-z]+ enters(?: the battlefield)?, choose ([a-z]+) or ([a-z]+)\.(?:\n|$)/i.exec((d && d.text) || ''); if (!m) return null;
+  const ns = [m[1].toLowerCase(), m[2].toLowerCase()];
+  return ns.every(n => new RegExp('•\\s*' + n + ' —', 'i').test(d.text || '')) ? ns : null;
+}
+
+// The words of one choose effect: its own text, else the ability's first "choose …" sentence that is not a target or mode.
+function words(e, a) {
+  const own = lc(e.text).trim();
+  if (own) return own.replace(/\.$/, '');
+  const at = lc(a && a.text);
+  const s = at.split(/(?<=\.)\s+|\n/).map(x => x.replace(/^[^:]*:\s*/, '').replace(/^(?:when|whenever|at)\b[^,]*, /, '').trim()).find(x => /\bchoose\b|of your choice/.test(x) && !/\bchoose (?:one|two|three|up to|any number)\b/.test(x));
+  return s ? s.replace(/\.$/, '') : '';
+}
+
+function readWords(w, e, a, def) {
+  const at = lc(a && a.text), t = w;
+  let m;
+  // T20: "Each player chooses a creature type." of a spell (Harsh Mercy): the spell's choice, made by runList as it resolves
+  // (spellChoice each: src.chosenTypes); this data step is that choice
+  if (/^each player chooses a creature type\b/.test(t || at) && def && spellChoice(def) && spellChoice(def).each) return { form: 'spell_each' };
+  // the effect is the "As this enters, choose …" replacement itself
+  if (a && a.kind === 'replacement' && /^as (?:this|~|[a-z0-9 ,'-]+?) enters\b/.test(at.split(lc(def && def.name)).join('~'))) {
+    const ch = enterChoices(def);
+    return ch.length && !ch.some(c => c.unread) ? { form: 'enters' } : { unread: (ch.find(c => c.unread) || {}).unread || at || '(no words)' };
+  }
+  if (e.choice === 'basic_land_type' && /\bbasic land type of your choice\b/.test(at)) return { form: 'value', kind: 'basic_land_type' };
+  // T11: "You can have a Background as a second commander." (choose a background's reminder, 702.124k): deck building, nothing in play
+  if (/^you can have a background as a second commander$/.test(t)) return { form: 'deck' };
+  // T69: the vote sentence of a voting ability (effects.js runVote casts the votes as the ability resolves, read/vote.js), and
+  // "While voting, you may vote an additional time" (701.38d, read/vote.js extraOf): nothing of their own to do
+  if (/\beach (?:player|opponent) (?:secretly )?votes for\b/.test(t) && a && require('./vote').of(a.text) && !require('./vote').of(a.text).unread) return { form: 'vote' };
+  if (/^you (?:may vote an additional time|get an additional vote)$/.test(t)) return { form: 'vote_extra' };
+  // T11: "Each player chooses a creature or planeswalker they control, then sacrifices the rest" (Single Combat): the choice is
+  // the next effect's, sacrifice_forced form 'rest' (it keeps one of each player's, chosen by that player)
+  if (/^each player chooses an? [a-z]+(?: or [a-z]+)? they control$/.test(t) && a && Array.isArray(a.effects)) {
+    const nx = a.effects[a.effects.indexOf(e) + 1];
+    if (nx && nx.op === 'sacrifice_forced' && /^then sacrifices the rest$/.test(lc(nx.text))) return { form: 'by', by: 'sacrifice_forced' };
+  }
+  // T11: a die result "1—9 | X is one." (Wand of Wonder): X for the rest of the ability
+  if ((m = /^\d+(?:—\d+|\+)? \| x is (one|two|three|four|five|\d+)$/.exec(t))) return { form: 'set_x', n: { one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]] || +m[1] };
+  // T11: "Choose up to one target creature, then airbend all other creatures." (Avatar's Wrath): the target is the one the
+  // airbend spares (exile rd.spare reads ctx.chosenSpare)
+  if (/^choose up to one target creature, then airbend all other creatures\.?$/.test(t || (at.split(/\n/)[0] || '').trim()) && e.target && e.target.n_targets && e.target.up_to) return { form: 'spare_pick' };
+  // T50: "<X> becomes the color / creature type of your choice [until end of turn]" (Kavu Chameleon, Mistform Wall, Distorting
+  // Lens): the change_type beside it makes the choice as it resolves (sp.chosenC / sp.chosen 'pick', effects.js shapeOp asks the
+  // pilot or the person). Only when that change is read whole: a scope with words of its own ("any number of target creatures")
+  // stays unread here.
+  if (/\bbecomes? the (?:colou?r|creature type) of your choice\b/.test(t || at) && a && Array.isArray(a.effects)) {
+    const sib = a.effects.find(x => x && x.op === 'change_type' && x.rd && !x.rd.unread && x.rd.sp && (x.rd.sp.chosenC === 'pick' || x.rd.sp.chosen === 'pick'));
+    const kindOk = sib && (/creature type/.test(t || at) ? sib.rd.sp.chosen === 'pick' : sib.rd.sp.chosenC === 'pick');
+    if (kindOk && !(sib.rd.scope && sib.rd.scope.filter && sib.rd.scope.filter.text)) return { form: 'by', by: 'change_type' };
+  }
+  // T72: "You may choose new targets for it." after "Gain control of target … spell." (Commandeer): the gain_control's own
+  // reading asks it (read/gain_control.js form 'spell', newTargets 'may'; effects.js stealSpell)
+  if (/^you may choose new targets for it$/.test(t) && a && Array.isArray(a.effects) && /\bgain control of target (?:[a-z]+ )?spell\b/.test(at)) {
+    const sib = a.effects.find(x => x && x.op === 'gain_control');
+    if (sib && require('./gain_control').read(sib, a, def, null) && sib.rd.form === 'spell' && sib.rd.newTargets === 'may') return { form: 'by', by: 'gain_control' };
+  }
+  if (/change the target of target instant or sorcery spell with a single target to this creature/.test(t)) return { form: 'to_self' };
+  // T50: "change the target of target spell that targets only a single creature to this creature" (Muck Drubb): any spell (an
+  // Aura spell too), not optional (must)
+  if (/^change the target of target spell that targets only a single creature to (?:this creature|~)$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'to_self', anySpell: true, must: true };
+  if ((m = /^(?:\+ ?\{[^}]+\}(?:\{[^}]+\})* — )?(you may )?(?:change the target of|choose new targets for) target (spell or ability|spell|instant or sorcery spell)( with a single target)?$/.exec(t))) return { form: 'retarget', kind: m[2], single: !!m[3], may: !!m[1] };   // (T11: a spree mode's "+ {1} —", Return the Favor)
+  // T11: "Change a target of target spell or ability to this creature." (Spellskite): one of its targets becomes this, if this
+  // is a legal target for it (115.7d); otherwise nothing changes
+  if ((m = /^change a target of target (spell or ability|spell|instant or sorcery spell) to (?:this creature|~)$/.exec(t.split(lc(def && def.name)).join('~')))) return { form: 'retarget', kind: m[1], single: false, may: false, toSelf: true };
+  if ((m = /^for each player, choose a creature with power (\d+) or less that player controls$/.exec(t))) return { form: 'spared', power: +m[1] };
+  if (/\bthe ring tempts you\b/.test(t + ' ' + at) && /ring-bearer|ring tempts you/.test(t)) return { form: 'ring' };
+  // "Choose a color. …" / "you may choose a color" / "Choose a creature type other than Wall." (resolution)
+  { const s = /^(?:then )?(?:you may )?choose (.+)$/.exec(t); const r = s ? phrase(s[1]) : null;
+    if (r && (r.kind === 'opponent' || r.kind === 'player')) return { form: 'player', kind: r.kind };
+    if (r && r.kind !== 'basic_land_type') return Object.assign({ form: 'value' }, r); }
+  if ((m = /^(?:you may )?choose (target opponent|target player)$/.exec(t))) return { form: 'player', kind: m[1] === 'target player' ? 'player' : 'opponent', target: true };
+  // T41: "Whenever a player casts …, choose another target player." (The Lord of Pain): a target player other than the event's
+  // player (the caster); only where the trigger's event names one
+  if (/^choose another target player$/.test(t) && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'cast_spell' && e.target && e.target.who === 'target_player') return { form: 'player', kind: 'player', target: true, another: 'evt_player' };
+  // no words of its own: the ability's "Choose a color. …" sentence (the data gave the effect only e.choice)
+  if (!lc(e.text).trim()) {
+    const lead = /(?:^|[.:,]\s*|\n)(?:you may )?choose (a colou?r|a creature type(?: other than [a-z-]+)?|a (?:nonland |creature |land |nonbasic land )?card name|a card type|a number between \d+ and \d+)(?:\.|,| and\b)/.exec(at);
+    const r = lead ? phrase(lead[1]) : null;
+    if (r && (r.kind === e.choice || (e.choice === 'card_name' && r.kind === 'card_name'))) return Object.assign({ form: 'value' }, r);
+  }
+  return { unread: t || at || '(no words)' };
+}
+
+/** e.rd for one choose effect. */
+function read(e, a, def) {
+  if (!e || e.op !== 'choose') return null;
+  const w = words(e, a), key = w + '|' + lc(a && a.text) + '|' + (e.choice || '') + '|' + ((a && a.kind) || '');
+  if (e.rd && e.rd.key === key) return e.rd;
+  if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }   // P45b: read/reveal.js read these words (a clash)
+  const rd = Object.assign(readWords(w, e, a, def), { key });
+  // what the choice is for: an effect after it that harms what has the chosen quality (Sudden Demise, Kindred Dominance's
+  // "aren't of": no) — the AI then names the opponents' colour or type (pilot.chooseColor / chooseCreatureType)
+  if (rd.form === 'value' && a && Array.isArray(a.effects)) { const i = a.effects.indexOf(e); rd.spare = a.effects.slice(i + 1).some(x => x && /\b(?:aren'?t|isn'?t|not) of the chosen type\b/.test(lc(x.target && x.target.object && x.target.object.text))); rd.harm = a.effects.slice(i + 1).some(x => x && HARM.has(x.op) && !/\baren'?t of\b|\bnot of\b/.test(lc(x.target && x.target.object && x.target.object.text))); }
+  if (rd.kind === 'parity') rd.blockers = /\bcan'?t block\b/.test(lc(a && a.text));   // P48c: the choice stops blockers (Twins of Discord): the AI counts their creatures
+  e.rd = rd;
+  return rd;
+}
+
+// A spell or ability whose "Choose a creature type." / "Choose a number between N and M." sentence the data did not file as a
+// choose effect (Kindred Dominance's destroy, Expel the Interlopers): def.rdSpellChoose, made by effects.js runList as the
+// spell resolves, before its first effect.
+function spellChoice(def) {
+  const t = lc(def && def.text).trim();
+  if (!def || !def.types || !(def.types.has('instant') || def.types.has('sorcery'))) return null;
+  let m;
+  if ((m = /^choose a number between (\d+) and (\d+)\./.exec(t))) return { kind: 'number', lo: +m[1], hi: +m[2] };
+  // T20: "Each player chooses a creature type." (Harsh Mercy, Patriarch's Bidding): each player, in turn order from the caster (each)
+  if (/^each player chooses a creature type\./.test(t)) return { kind: 'creature_type', each: true, spare: /\baren'?t of a type chosen this way\b/.test(t) };
+  if (/(?:^|\. |\n)choose a creature type\b/.test(t) && !/\bas [^.]*\benters\b/.test(t)) return { kind: 'creature_type', spare: /\b(?:aren'?t|isn'?t|not) of the chosen type\b/.test(t) };   // spare: a sweeper of the rest (Kindred Judgment, Raise the Palisade)
+  return null;
+}
+
+function parse(def) {
+  if (!def) return def;
+  def.rdChoose = undefined;
+  enterChoices(def);
+  def.rdSpellChoose = spellChoice(def);
+  const seen = new Set();
+  for (const k of ['abilities', 'statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec);
+    if (!a || seen.has(a)) continue; seen.add(a);
+    const walk = effs => { for (const e of effs || []) { if (!e || typeof e !== 'object') continue; if (e.op === 'choose') read(e, a, def); for (const x of ['sub', 'then', 'else']) if (e[x]) walk([].concat(e[x])); if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o)); } };
+    walk(a && a.effects);
+  }
+  return def;
+}
+
+// T50: castOptions reads the choices before read/change_type.js has read its sentences; an "of your choice" choice whose
+// change_type sibling makes the pick is read again once change_type has (cards.js, right after change_type.parse).
+function afterShape(def) {
+  if (!def) return def;
+  for (const k of ['statics', 'triggers', 'activated', 'replacements', 'loyaltyAbilities', 'manaAbilities', 'gyAbilities', 'handAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec);
+    for (const e of (a && a.effects) || []) if (e && e.op === 'choose' && e.rd && e.rd.unread && /\bof your choice\b/.test(String(e.rd.unread))) { e.rd = null; read(e, a, def); }
+  }
+  return def;
+}
+
+/** The lock's parts for a card's enter choices (scripts/playtest-card-lock.js partsOf): 'choose', and 'words:choose' when unread. */
+function cardParts(def) {
+  const ch = enterChoices(def);
+  if (!ch.length) return [];
+  return ch.some(c => c.unread) ? ['choose', 'words:choose'] : ['choose'];
+}
+
+/** Does a card match the qualifiers of a card-name choice (rd: { nonland, ... })? `d` is a card definition. */
+function nameFits(rd, d) {
+  if (!d) return false;
+  const types = d.types || new Set(), isLand = types.has('land');
+  if (rd.nonland && isLand) return false;
+  if (rd.noncreature && types.has('creature')) return false;
+  if (rd.creature && !types.has('creature')) return false;
+  if (rd.land && !isLand) return false;
+  if (rd.type && !types.has(rd.type)) return false;
+  if ((rd.nonbasic || rd.notBasicLand) && isLand && d.supertypes && d.supertypes.has('basic')) return false;
+  return true;
+}
+
+module.exports = { read, parse, afterShape, phrase, namedModes, enterChoices, cardParts, spellChoice, nameFits, CARD_TYPES, COLOUR };

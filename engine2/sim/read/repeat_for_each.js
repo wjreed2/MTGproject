@@ -1,0 +1,244 @@
+'use strict';
+// Reader for the part repeat_for_each (P26b, 10 Dec): what a "for each …" / "… N times" / "repeat this process" effect
+// repeats and how, read once when the card is loaded. effects.js OPS.repeat_for_each (and its runList cases) read e.rd only:
+//
+//   form 'count'            the effects in e.sub, once for each of a count the data names in e.n (608.2h: counted once,
+//                           as it resolves): "For each opponent, create two 3/3 … tokens" (Furygale Flocking), "Draw a
+//                           card for each green creature you control" (Freyalise), "Investigate two times"
+//                           rd.among 'revealed' | 'milled' | 'discarded' (+ rd.kinds, "nonland"): the count is of the cards an
+//                           earlier effect of the ability revealed / milled / discarded (Selvala, Explorer Returned)
+//        'by'               words another part reads (rd.by: 'pump' for "gets +1/+1 for each …", read/pump.js readEach)
+//        'power_sum'        "each … creature deals damage equal to its power to target …" (Signature Slam): one target
+//                           takes the sum, once
+//        'copy_tokens'      "For each token you control, create a token that's a copy of that permanent" (Second Harvest;
+//                           rd.type 'creature' for Rhys the Redeemed's creature tokens)
+//        'per_opp'          "For each opponent, exile up to one target nonland permanent that player controls" (Grasp of
+//                           Fate): the sub once per opponent, its target among that player's permanents
+//        'batch_tokens'     T6: "for each of them, create a token that's a copy of it" (Kambal): each token of the batch
+//        'base_gap'         T6: Sovereign Okinec Ahau: +1/+1 counters on each creature you control, its power above its base
+//        'connive_all'      T6: "Each creature that convoked this spell connives" (Lethal Scheme): the connive does them all, once
+//        'once'             "Put a +1/+1 counter on each attacking creature you control" (Drana) filed as a repeat: once, on
+//                           every one of them (the sub's filter, all)
+//        'tempted'          "For each opponent who searches a library this way" (tempting offer: ctx.tempted)
+//        'shares_type'      "it gets +1/+0 … for each other attacking creature that shares a creature type with it"
+//                           (Shared Animosity)
+//        'colour_counter'   "For each color, put a +1/+1 counter on a <subtype> you control of that color" (rd.sub)
+//        'removed_ctl_token' "For each creature exiled / destroyed this way, its controller creates …" (Curse of the Swine)
+//   unread  the words, when not understood (the handler records a gap and does nothing): every "that player" /
+//           "that permanent" / "this way" / "repeat this process" / coin and vote wording not listed above.
+
+const { lc, listOf } = require('./clauses');
+const PUMP = require('./pump');
+
+// The sub-effects a plain count may repeat: each one is whole by itself (no word in it points at the thing counted).
+const SAFE = new Set(['pump', 'create_token', 'draw', 'gain_life', 'lose_life', 'put_counter', 'mill', 'scry', 'surveil', 'investigate', 'add_mana', 'proliferate', 'damage', 'drain', 'discard', 'amass', 'connive', 'venture', 'explore']);
+// Words that tie a repetition to the thing counted, a chosen thing, or an earlier result: not a plain count.
+const ANAPHOR = /\b(?:that (?:player|opponent|permanent|card|creature|land|token|color|colou?r|type|kind|spell|many)|those|of that|its controller|their|they|them|of it|on it|to it|attached to it|this way|chosen at random|at random|who|each of|repeat|process|vote|votes|flip|coin|die|dice|roll|instead|unless|if|may|where|among|different|other than|except|tapped and attacking|attacking that)\b/;
+
+// The "for each …" (or "… N times") sentence the effect was filed from: its own words, else the ability's one such sentence.
+function wordsOf(e, a) {
+  const own = lc(e.text).replace(/\.$/, '');
+  if (own) return own;
+  const ss = lc(a && a.text).replace(/\([^)]*\)/g, '').split(/(?<=\.)\s+|\n/).map(s => s.replace(/\.$/, '').trim())
+    .map(s => s.replace(/^[^:"]*?:\s+/, m => (/[{}]|^[+−-]?\d|\b(?:sacrifice|discard|pay|tap|untap|exile|remove)\b/.test(m) ? '' : m))
+      .replace(/^[a-z' ]+ — /, '').replace(/^(?:when|whenever|at the beginning of)\b[^,]*, (?:if [^,]*, )?/, '').trim())
+    ;
+  const fe = ss.filter(s => /\bfor each\b|\btimes\b|\brepeat\b/.test(s));
+  if (fe.length) return fe.length === 1 ? fe[0] : '';
+  // no "for each" sentence: the one sentence with "each" ("Each creature you control that's a Wolf … deals damage equal to its power", Moonlight Hunt)
+  const ea = ss.filter(s => /\beach\b/.test(s));
+  return ea.length === 1 ? ea[0] : '';
+}
+
+// the sub-effect's own reading (its reader may not have run yet at load)
+function subRd(x, a, def) { if (x.rd) return x.rd; const R = { lose_life: './lose_life' }[x.op]; if (!R) return null; try { return require(R).read(x, a, def); } catch (_) { return null; } }
+function readWords(s, e, a, kind, def) {
+  let m;
+  const sub = (e.sub || []).filter(Boolean), sub0 = sub[0];
+  // the data's own fields name these (an effect built at run time has no words)
+  if (e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && sub.length === 1 && sub0.op === 'pump' && sub0.pump) return { form: 'shares_type' };
+  if (e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim())) return { form: 'tempted' };
+  if (!s) return null;
+  // T29 (Demonic Junker): "for each player, destroy up to one target creature that player controls": one destroy with a target
+  // per player, all chosen as it goes on the stack (read/destroy.js form per_player, Dismantling Wave's), run once
+  if (/^for each (?:player|opponent), destroy up to one target [a-z ]+? that player controls$/.test(s) && sub.length === 1 && sub0.op === 'destroy' && !sub0.text && sub0.target && sub0.target.up_to && sub0.target.n_targets === 1) return { form: 'once' };
+  // T29 (Mardu Siegebreaker): "for each opponent, create a tapped token that's a copy of the exiled card attacking that
+  // opponent": the copy makes one per opponent itself (read/create_token.js copy.eachOpp 'attacking'): run once
+  if (/^for each opponent, create a tapped token that'?s a copy of [^.]+? attacking that (?:opponent|player)$/.test(s) && sub.length === 1 && sub0.op === 'create_token') {
+    const ct = require('./create_token').read(sub0, a, def);
+    if (ct && !ct.unread && ct.copy && ct.copy.eachOpp === 'attacking') return { form: 'once' }; }
+  // T29 (Another Round): "Then repeat this process X more times." after the steps it repeats: those steps of the ability (the
+  // data's sub repeats their ops with no words), run again X more times, each time chosen anew (form 'again', rd.prior)
+  if ((m = /^then repeat this process (x|one|two|three|\d+) more times?$/.exec(s)) && a && sub.length) {
+    const list = (a.effects || []), i = list.indexOf(e), prior = i > 0 ? list.slice(0, i) : [];
+    if (prior.length === sub.length && prior.every((x, j) => x && x.op === sub[j].op && x.text)) {
+      const r = { form: 'again', times: m[1] === 'x' ? 'x' : ({ one: 1, two: 2, three: 3 })[m[1]] || +m[1] };
+      Object.defineProperty(r, 'prior', { value: prior, enumerable: false }); return r; } }
+  // T29 (Inventory Management): "For each Aura and Equipment you control, you may attach it to a creature you control": each
+  // such permanent its controller controls as it resolves, one at a time, onto a creature of theirs they choose (or none: may);
+  // run as read/attach.js form 'made_to_yours' for each (701.3: an Aura only where it could enchant, an Equipment a creature)
+  if ((m = /^for each (aura|equipment|aura and equipment|equipment and aura) you control, (you may )?attach it to a creature you control$/.exec(s)) && (!sub.length || (sub.length === 1 && sub0.op === 'attach' && /^(?:you may )?attach it to a creature you control\.?$/i.test(String(sub0.text || '').trim()))))
+    return { form: 'attach_each', kinds: m[1].split(' and '), may: !!m[2] };
+  // T23 (Kefka, Dancing Mad): "Then each player who owns a spell you cast this way loses life equal to its mana value": the
+  // spells the free cast before it cast (effects.js castFreeNow records ctx.castWay: each with its owner), one loss per spell
+  if (/^(?:then )?each player who owns a spell you cast this way loses life equal to its mana value$/.test(s) && !sub.some(x => x.op !== 'lose_life')) return { form: 'cast_way_loss' };
+  // a pump with a count (static or one-shot): the pump part reads it
+  if (!sub.length && PUMP.readEach(e, s)) return { form: 'by', by: 'pump' };
+  if (kind === 'static' && PUMP.readEach(e, s) && /\bgets? [+-]\d+\/[+-]\d+ for each\b/.test(s)) return { form: 'by', by: 'pump' };
+  if (e.n && e.n.kind === 'count' && e.n.of && sub.length === 1 && sub0.op === 'damage' && sub0.n && /^(?:equal to )?its power$/i.test(sub0.n.formula || '') && /\beach\b[^.]*\bdeals? damage equal to its power\b/.test(s)) return { form: 'power_sum', plain: /^its power$/i.test(sub0.n.formula || '') };
+  if (sub.length === 1 && (sub0.op === 'create_token' || sub0.op === 'copy_permanent') && (m = /^for each (creature |artifact )?token you control, create a token that'?s a copy of that (?:permanent|creature|artifact)$/.exec(s))) return { form: 'copy_tokens', type: m[1] ? m[1].trim() : null };
+  // "For each artifact you control, create a token that's a copy of it" (Saheeli, the Gifted) / "For each creature token on the
+  // battlefield, its controller creates a token that's a copy of that creature" (Parallel Evolution): the copy part does the
+  // whole "for each" (read/copy_permanent.js form 'each', P25b): the sub runs once
+  if (sub.length === 1 && sub0.op === 'copy_permanent' && /^for each (?:non[a-z]+ )?[a-z]+ you control, create a token that'?s a copy of it$|^for each creature token on the battlefield, its controller creates a token that'?s a copy of that creature$/.test(s)) return { form: 'copy_each' };
+  // "For each token you control of the chosen type that entered this turn, create a token that's a copy of it" (Renewed
+  // Solidarity): the tokens the data's count filter names (rd.filter)
+  if (sub.length === 1 && (sub0.op === 'create_token' || sub0.op === 'copy_permanent') && /^for each token you control of the chosen type that entered this turn, create a token that'?s a copy of it$/.test(s) && e.n && e.n.of) return { form: 'copy_tokens', filter: true };
+  // T6: "for each token you control that entered this turn, create a token that's a copy of it" (Ocelot Pride; the data files
+  // "Then if you have the city's blessing" as the branch around it, so the repeat has no words of its own), "for each creature
+  // token you control that entered this turn, create a tapped and attacking token that's a copy of that token. At the beginning
+  // of the next end step, sacrifice those tokens" (Redoubled Stormsinger: the create_token reader reads tapped / attacking /
+  // the sacrifice): the tokens the data's count filter names
+  { const s3 = e.text ? s : s.replace(/^(?:then )?if [^,]+, (?=for each )/, '');
+    if (sub.length === 1 && (sub0.op === 'create_token' || sub0.op === 'copy_permanent') && e.n && e.n.of && /\bentered this turn\b/i.test(e.n.of.text || '')
+      && /^for each (?:creature )?token you control that entered this turn, create an? (?:tapped and attacking )?token that'?s a copy of (?:it|that token)(?:\. at the beginning of the next end step, sacrifice those tokens)?$/.test(s3)
+      && (sub0.op === 'copy_permanent' || !/\btapped and attacking\b/.test(s3) || (sub0.rd ? sub0.rd.tapped : /\btapped and attacking\b/i.test(sub0.text || '')))) return { form: 'copy_tokens', filter: true }; }
+  // T6: "<the process>. You may repeat this process any number of times." (Ad Nauseam): the subs, then again each time its
+  // controller says so (pilot.chooseRepeat; the person is asked)
+  if (/\. you may repeat this process any number of times$/.test(s) && sub.length && sub.every(x => x && ['reveal', 'draw', 'lose_life', 'mill', 'discard', 'damage', 'gain_life'].includes(x.op) && !x.condition)) return { form: 'process_any' };
+  // "Repeat the following process X times. <the process>" (Torment of Hailfire): the sub, X times (the process is its own effects' reading)
+  if (/^repeat the following process (?:x|two|three|four|five|\d+) times\b/.test(s) && sub.length && e.n) return { form: 'count' };
+  // "For each card exiled this way, copy it, and you may cast the copy …" (Mizzix's Mastery): the sub once per card the
+  // exile before it exiled, with that card as "it" (ctx.last / ctx.exiled of one card)
+  if (/^for each card exiled this way, copy it\b/.test(s) && sub.length) return { form: 'each_exiled' };
+  // "For each opponent, exile up to one target nonland permanent that player controls …" (Grasp of Fate): one target per
+  // opponent, among that player's permanents (the sub's own reader reads the rest of the sentence)
+  // P26r: also "… that player controls with an even mana value" (Desecrate Reality: the sub's target text holds the qualifier),
+  // "until <its name> leaves the battlefield" (Haytham Kenway), "into its owner's library third from the top" (Riptide
+  // Gearhulk: the tuck reader reads the position), and "for each player" (Demonic Junker: every living player, you too)
+  { const nm = lc(def && def.name), s2 = s.replace(/\.? \((?:zero|0) is even\.?\)$/, '').split(nm && nm.length > 2 ? nm : '\u0000').join('~');
+    // T6: "When you do, for each opponent, …" (The Balrog of Moria: the reflexive trigger's own words) and "For any number of
+    // opponents, destroy target … that player controls" (Windgrace's Judgment: a target of each opponent you choose; none for the rest)
+    const re = /^(?:when you do, )?for (each|any number of) (opponents?|player), (?:exile|destroy|return|gain control of|tap|put) (?:up to one )?target [a-z -]+? that player controls(?: with an? (?:even|odd) mana value)?(?: until (?:this [a-z]+|~) leaves the battlefield| until end of turn| to its owner's hand| into its owner's library (?:second|third|fourth|fifth) from the top| on top of its owner's library| on the bottom of its owner's library)?$/;
+    const m2 = re.exec(s2);
+    const anyOpps = !!m2 && m2[1] === 'any number of' && m2[2] === 'opponents';
+    if (m2 && (m2[1] === 'each' ? m2[2] !== 'opponents' && /\bup to one target\b/.test(s2) : anyOpps) && sub.length === 1 && ['exile', 'destroy', 'bounce', 'gain_control', 'tap', 'tuck'].includes(sub0.op) && sub0.target && sub0.target.object && (sub0.target.up_to || anyOpps))
+      return Object.assign({ form: 'per_opp', subText: (e.text ? String(e.text).trim() : s).replace(/\.? \((?:zero|0) is even\.?\)$/i, '').replace(/^(?:when you do, )?for (?:each|any number of) (?:opponents?|player), /i, '') }, m2[2] === 'player' ? { players: 'all' } : {}, anyOpps ? { anyOpps: true } : {}, /^when you do, /.test(s2) ? { whenDo: true } : {}); }
+  // T6: "For each opponent, you may put up to one target creature card from that player's graveyard onto the battlefield under
+  // your control" (Sepulchral Primordial): one target card in each opponent's graveyard (perOppSubs: that player's graveyard only)
+  if (/^for each opponent, (?:you may )?put up to one target (?:creature|artifact|permanent|enchantment) cards? from that player's graveyard onto the battlefield under your control$/.test(s)
+    && sub.length === 1 && sub0.op === 'reanimate' && sub0.target && sub0.target.up_to && sub0.target.object && sub0.target.object.zone === 'graveyard')
+    return { form: 'per_opp', subText: s.replace(/^for each opponent, /, '') };
+  // T6: "For each opponent, exile up to one target instant or sorcery card from that player's graveyard and put a page counter on
+  // it" (Tasha, the Witch Queen): one target card in each opponent's graveyard (perOppSubs), the counter on the card exiled
+  if (/^for each opponent, exile up to one target instant or sorcery card from that player's graveyard and put an? [a-z]+ counter on it$/.test(s)
+    && sub.length === 2 && sub0.op === 'exile' && sub0.target && sub0.target.up_to && sub0.target.object && sub0.target.object.zone === 'graveyard' && sub[1].op === 'put_counter')
+    return { form: 'per_opp', subText: s.replace(/^for each opponent, /, '') };
+  // P25b: "For each opponent, gain control of up to one target creature that player controls until end of turn. Untap those
+  // creatures. They gain haste until end of turn." (Molten Primordial, Hideous Taskmaster): the gain of control reads "for each
+  // opponent" itself (read/gain_control.js whose 'each_opp': one target of each opponent's); the whole list runs once, so
+  // "those creatures" are all the creatures taken
+  { const m = /^(for each opponent, gain control of (?:up to one )?target [a-z -]+? that player controls(?: with mana value \d+ or less)?(?: until end of turn| for as long as [a-z ~]+)?)(?:\.|$)/.exec(s);
+    if (m && sub0.op === 'gain_control' && sub.slice(1).every(x => x && /^(?:untap|grant_keyword|pump)$/.test(x.op))) return { form: 'lead', subText: m[1] }; }
+  // T26: "for each opponent, create a 1/1 red Goblin creature token that's tapped and attacking that player" (Ainok Strike
+  // Leader) filed as a repeat around the token: the token part makes one per opponent, each attacking its own opponent
+  // (read/create_token.js perOpp, attacking 'each_opp', as Adeline's): the sub runs once
+  if (sub.length === 1 && sub0.op === 'create_token' && !sub0.condition && /^(?:then )?for each opponent, create (?:an?|one) [^.]*?\btokens? that'?s tapped and attacking that player$/.test(s)) {
+    const ct = require('./create_token').read(sub0, a, def);
+    // (the token's own words lost "for each opponent": they are this sentence's)
+    if (ct && !ct.unread && ct.tapped && (ct.attacking === 'src' || ct.attacking === 'each_opp') && !ct.who) { ct.perOpp = true; ct.attacking = 'each_opp'; return { form: 'once' }; }
+  }
+  // "Put a +1/+1 counter on each attacking creature you control" filed as a repeat over the creatures: one effect, once
+  if (sub.length === 1 && !/\bfor each\b|\btimes\b|\brepeat\b/.test(s) && /^(?:then )?put an? [+-]\d\/[+-]\d counter on each [a-z ]+$/.test(s) && SAFE.has(sub0.op)) return { form: 'once' };
+  // T6: "Whenever one or more tokens your opponents control enter, for each of them, create a tapped token that's a copy of it"
+  // (Kambal, Profiteering Mayor): the sub once for each token of the event's batch an opponent controls (Game#move tkBatch),
+  // that token being "it" (the copy part's 'evt')
+  if (kind === 'triggered' && /^for each of them, create a (?:tapped )?token that'?s a copy of it$/.test(s) && sub.length === 1 && sub0.op === 'copy_permanent'
+    && a && a.trigger && a.trigger.event === 'token_created' && /^whenever one or more tokens your opponents control enter\b/.test(lc(a.text))) return { form: 'batch_tokens', whose: 'opps' };
+  // T6: "for each creature you control with power greater than that creature's base power, put a number of +1/+1 counters on that
+  // creature equal to the difference" (Sovereign Okinec Ahau): those creatures, counted as it resolves, each its own difference
+  // (the put's amount, read/amount.js diff 'baseGap': ctx.eachObj)
+  if (/^for each creature you control with power greater than that creature's base power, put a number of \+1\/\+1 counters on that creature equal to the difference$/.test(s)
+    && sub.length === 1 && sub0.op === 'put_counter') return { form: 'base_gap' };
+  // T6: "Each creature that convoked this spell connives" (Lethal Scheme) filed as a repeat over those creatures: the connive
+  // (read/draw.js form 'connive', conniver 'convoked': effects.js connives every creature in obj.convokedWith) does them all, once
+  // (the draw may be read after this one: effects.js checks its reading, connive by 'convoked', as it runs)
+  if (/^each creature that convoked this spell connives$/.test(s) && sub.length === 2 && sub0.op === 'draw' && sub[1].op === 'discard') return { form: 'connive_all' };
+  if ((e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim())) || /^for each opponent who (?:does|do|searches a library this way), /.test(s)) return { form: 'tempted' };
+  if (e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && sub.length === 1 && sub0.op === 'pump' && sub0.pump) return { form: 'shares_type' };
+  if ((m = /^for each colou?r, put a \+1\/\+1 counter on an? (\w+) you control of that colou?r$/.exec(s))) return { form: 'colour_counter', sub: m[1] };
+  if (/^for each (?:creature|permanent) (?:exiled|destroyed|put into a graveyard|that died) this way, its controller creates\b/.test(s) && sub0 && sub0.op === 'create_token') return { form: 'removed_ctl_token' };
+  // "Destroy all creatures target player controls. For each creature that died this way, that player creates two 1/1 …"
+  // (Mogg Infestation): only the creatures that went to a graveyard count (700.4: died; a regenerated or indestructible one
+  // did not, nor one a replacement exiled); each was that player's, so each controller makes the sub's number of tokens
+  if (/^for each creature that died this way, that player creates\b/.test(s) && sub.length === 1 && sub0.op === 'create_token' && sub0.n && sub0.n.kind === 'fixed'
+    && /\b(?:destroy|sacrifices?) all creatures (?:target|that) player controls\b/.test(lc(a && a.text))) return { form: 'removed_ctl_token', died: true, n: sub0.n.value };
+  // T39: "Then for each blight counter on it, each opponent loses 4 life unless that player sacrifices a nonland permanent of
+  // their choice or discards a card" (Rottenmouth Viper): the counters on the source (as for Eumidian Hatchery, below), each
+  // time a whole "each opponent … unless that player …" step: "that player" is the opponent of that step, asked each time
+  // (the sub's own "unless" reading: read/lose_life.js unlessEither / condRead)
+  if ((m = /^(?:then )?for each ([a-z+/0-9-]+ counters? on (?:it|this [a-z]+|~)), (each opponent [a-z0-9 ]+? unless that player [^,]+)$/.exec(s)) && sub.length === 1 && SAFE.has(sub0.op)
+    && sub0.target && sub0.target.who === 'each_opponent' && sub0.condition && (lr => !!lr && !lr.unread && !!(lr.unlessEither || lr.condRead))(subRd(sub0, a, def)) && e.n && /^for each [a-z+/0-9-]+ counters? on (?:it|this [a-z]+|~)$/i.test(String(e.n.formula || (e.n.of && e.n.of.text) || '').trim())) return { form: 'count', eachUnless: true };
+  // a plain count: "for each X, <effect>" / "<effect> N times"
+  if (!sub.length || !sub.every(x => SAFE.has(x.op) && !x.condition)) return null;
+  let rest = null, noun = null;
+  if ((m = /^(?:then )?for each ([^,]+), (.+)$/.exec(s))) { noun = m[1]; rest = m[2]; }
+  else if ((m = /^(.+?) for each (.+)$/.exec(s))) { rest = m[1]; noun = m[2]; }
+  else if ((m = /^(.+?) (?:two|three|four|five|x|\d+) times$/.exec(s))) { rest = m[1]; noun = ''; }
+  if (rest == null) return null;
+  // "for each nonland card revealed this way" (Selvala): the count reads the earlier result (filter.js); nothing else may
+  // "Target opponent loses 2 life for each creature card in their graveyard" (Liliana, Death Mage): that player's graveyard
+  if ((m = /^target (opponent|player) (.+?) for each ((?:(?:non)?[a-z]+ )*?)cards? in their graveyard$/.exec(s)) && !ANAPHOR.test(m[2]) && sub.every(x => SAFE.has(x.op))) return { form: 'count', inGy: 'target', kinds: m[3].trim() ? m[3].trim().split(' ') : [] };
+  // "for each opponent who can't" (after "each opponent discards / sacrifices"): filter.js counts those who could not
+  if (/^opponent who can'?t$/.test(noun) && !ANAPHOR.test(rest)) return { form: 'count' };
+  // T6: "for each hatchling counter on it" (Eumidian Hatchery): the counters on the source itself, as it last existed (the
+  // data's count reads them: read/amount.js counters 'self'), no anaphor of the repeated effect
+  if (/^[a-z+/0-9-]+ counters? on (?:it|this [a-z]+|~)$/.test(noun) && e.n && e.n.of && /^[a-z+/0-9-]+ counters? on (?:it|this [a-z]+|~)$/i.test(String(e.n.of.text || '').trim()) && !ANAPHOR.test(rest)) return { form: 'count' };
+  // T55: also "for each artifact or land card exiled this way" (Canoptek Scarab Swarm), "for each blue card exiled this way"
+  // (Culmination of Studies): one kind or colour, or "A or B" (any of them: rd.anyOf); the cards the exile before it exiled
+  const KW = '(?:non)?(?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|legendary|basic|white|blue|black|red|green)';
+  const WAY = new RegExp('^((?:' + KW + ' )*|' + KW + ' or ' + KW + ' )cards? (revealed|milled|discarded|exiled) this way$');
+  if (ANAPHOR.test(rest) || ANAPHOR.test(noun.replace(WAY, ''))) return null;
+  if (!e.n) return null;
+  // the count is of what an earlier effect of the ability revealed / milled / discarded / exiled (ctx.revealed …): rd.among, rd.kinds
+  if ((m = WAY.exec(noun))) {
+    const ws = m[1].trim(), among = m[2];
+    // an exile count needs the exile to be the step just before it (effects.js counts what that exile exiled)
+    // (other such counts between them: Culmination of Studies' three); rd.exileEff is that exile
+    let ex = null;
+    if (among === 'exiled') { const L = (a && a.effects) || []; let i = L.indexOf(e) - 1; while (i >= 0 && L[i] && L[i].op === 'repeat_for_each' && /\bexiled this way\b/i.test(L[i].text || '')) i--; ex = i >= 0 && L[i] && L[i].op === 'exile' ? L[i] : null; if (!ex) return null; }
+    const r = / or /.test(ws) ? { form: 'count', among, kinds: [], anyOf: ws.split(' or ') } : { form: 'count', among, kinds: ws ? ws.split(' ') : [] };
+    if (ex) Object.defineProperty(r, 'exileEff', { value: ex, enumerable: false });
+    return r; }
+  return { form: 'count' };
+}
+
+function read(e, a, def) {
+  if (!e || e.op !== 'repeat_for_each') return null;
+  const s = wordsOf(e, a);
+  const key = s + '|' + ((def && def.name) || '') + '|' + (e.sub || []).map(x => x && x.op).join(',');
+  if (e.rd && e.rd.key === key) return e.rd;
+  const rd = readWords(s, e, a, a && a.kind, def) || { unread: s || lc(a && a.text) || '(no words)' };
+  rd.key = key;
+  // a counted pump with nothing to repeat: read/pump.js turns it into a pump and gives it its own (enumerable) e.rd
+  if (rd.form === 'by' && !(e.sub || []).length) return rd;
+  Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
+  return rd;
+}
+
+function parse(def) {
+  if (!def) return def;
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec); if (!a) continue;
+    for (const e of listOf(a.effects, [])) if (e.op === 'repeat_for_each') {
+      read(e, a, def);
+      // T34: "… you may exile it. When you do, for each opponent, exile up to one target creature …" (The Balrog of Moria): the
+      // repeat IS the reflexive trigger (603.12): effects.js reflexLeaf (announce stops before it; runList queues it once the
+      // action before it was done, its targets chosen then; Game#targetsAvailable)
+      const i = (a.effects || []).indexOf(e);
+      if (e.rd && e.rd.whenDo && i > 0 && !e.rdReflex) { try { Object.defineProperty(e, 'rdReflex', { value: true, enumerable: false, configurable: true }); } catch (_) {} }
+    }
+  }
+  return def;
+}
+module.exports = { read, parse, readWords, wordsOf };

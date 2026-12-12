@@ -15,15 +15,26 @@ function mulberry32(seed) {
   };
 }
 
+/** Are these two commanders a legal pair by "partner with" (702.124j: each partners with the other's name)? */
+function partnersWith(a, b) {
+  const RK = require('./read/keyword'), ra = RK.kw(a, 'partner with'), rb = RK.kw(b, 'partner with');
+  const nm = d => d.frontName || d.name;
+  if (ra && rb && ra.name === nm(b) && rb.name === nm(a)) return true;
+  return RK.partnersPlain(a, b);   // P52: both "Partner", or the same "Partner—[text]" (702.124c, 702.124i)
+}
 /** Build a runnable deck from a sim fixture ({ commander, cards: [{ name, qty, row, ir, commander? }] }). */
 function loadDeck(fixture) {
   const defs = [];
-  let commander = null;
+  let commander = null, commander2 = null;
   const unique = [];
   for (const entry of fixture.cards) {
     const def = buildDef(entry);
     unique.push(def);
-    if (entry.commander || entry.name === fixture.commander) { commander = def; continue; }
+    if (entry.commander || entry.name === fixture.commander || (fixture.commander2 && entry.name === fixture.commander2)) {
+      // Two commanders (903.3c): a "partner with" pair (702.124j) — each names the other (read/keyword.js rd.name) — or two partners (P52).
+      if (commander && !commander2 && partnersWith(commander, def)) { commander2 = def; continue; }
+      if (!commander) { commander = def; continue; }
+    }
     for (let i = 0; i < (entry.qty || 1); i++) defs.push(def);
   }
   const idRow = commander && fixture.cards.find(c => c.name === commander.name);
@@ -35,7 +46,8 @@ function loadDeck(fixture) {
   const ranked = [...tribe].sort((a, b) => b[1] - a[1]);
   const cmdTribe = commander ? ranked.find(([s]) => commander.subLc.includes(s)) : null;
   const chosenType = ranked.length ? (cmdTribe && cmdTribe[1] >= ranked[0][1] * 0.5 ? cmdTribe[0] : ranked[0][0]) : null;
-  return { name: fixture.name, defs, commander, identity: identity || 'C', chosenType, unique, size: defs.length + (commander ? 1 : 0) };
+  if (commander2) { const id2 = fixture.cards.find(c => c.name === commander2.name); identity = [...new Set((identity + ((id2 && id2.row && id2.row.color_identity_json) || []).join('')).split(''))].join(''); }
+  return { name: fixture.name, defs, commander, commander2, identity: identity || 'C', chosenType, unique, size: defs.length + (commander ? 1 : 0) + (commander2 ? 1 : 0) };
 }
 
 /** engine2 gameplan → which cards are fuel / amplifiers / converters, for the pilot's priorities. */

@@ -1,0 +1,303 @@
+'use strict';
+// Reader for the part `modal` (700.2): every effect the data files as op 'modal', read ONCE from the ability's words as the
+// card is loaded. The handler (effects.js OPS.modal), the announce step (effects.js announce), legalModes, Game#castable
+// (escalate) and both choosers (pilot.chooseModes, live/human.js chooseModes) read these fields only.
+//
+// e.rd.form
+//   'modes'   a modal spell or ability (700.2): "Choose one —" and its modes, bulleted (•), spree "+ {cost} —" lines, or
+//             written in one line. Chosen as it is put on the stack (700.2a, 601.2b, 603.3c) and never changed.
+//   'choice'  not modal: an "A or B" choice in one sentence ("you may tap or untap target permanent", "your choice of
+//             flying or lifelink", "+1/-1 or -1/+1", "put a counter on it or remove one"): its controller chooses as it
+//             resolves (608.2d); a target it names is chosen as it is put on the stack all the same.
+//   'mana'    "Add {U} or {R}" (each option one add_mana): Game#manaOptions reads the options.
+//   'by'      another part's reader owns it: the punisher filed as modes (read/damage.js rdUnless), "X unless Y" filed as
+//             modes (read/discard.js rdOnly).
+//   'unread'  wording this reader does not understand. rd.unread holds the words, rd.part the part it needs. When
+//             rd.parked the engine still plays it as before (another part's mechanic filed as modes: learn, fabricate,
+//             endure, villainous choice, die tables, "choose odd or even" ...); the card stays unverified (the lock gives it
+//             words:modal). Otherwise the handler records a gap and does nothing.
+// For form 'modes':
+//   min, max  how many modes: "choose one" 1/1, "two" 2/2, "one or both" 1/2, "one or more" 1/n, "up to N" 0/N (zero
+//             modes is legal), "any number" 0/n.
+//   repeat    "You may choose the same mode more than once" (700.2d): a mode can be picked more than once.
+//   unchosen  'ever' "choose one that hasn't been chosen" (for this object), 'turn' "… hasn't been chosen this turn".
+//   chooser   'you' | 'opponent' ("An opponent chooses one": the controller names an opponent, who chooses) |
+//             'random' ("Choose one at random").
+//   cost      null | 'tiered' (702.183: exactly one mode, its "— {cost} —" paid with the cast) | 'spree' (702.172: each mode's "+ {cost}") | 'entwine' (702.42) | 'escalate' (702.120: the cost for
+//             each mode beyond the first).
+//   may       "you may choose two": no mode, or exactly the count (min 0; one alone is filled up to the count).
+//   diffPlayer "Each mode must target a different player": each chosen mode's player target is another player (announce);
+//             no more modes than players who can be targeted.
+//   more      "If <cond>, [you may] choose two / both / any number / one or more instead": { cond, max, may } with the
+//             condition read by read/branch.js (filter.js condition), or { control: '<type>', max, may } for "if you
+//             control a Wizard / commander as you cast this spell".
+//   modes[i]  each mode's own words and what they say about its targets (readMode).
+//   diffNames "tokens with different names" elsewhere on the card (Transmutation Font: make a token it does not have).
+
+const lc = s => String(s == null ? '' : s).toLowerCase();
+const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+
+/** The modes' words from an ability's text: the bullets after "choose …", or null when they do not line up with `n` modes. */
+function modeWords(text, n) {
+  const t = String(text || '');
+  const parts = t.split(/\s*•\s*/);
+  if (parts.length - 1 !== n) return null;
+  return parts.slice(1).map(s => s.replace(/\s+/g, ' ').trim());
+}
+/** Tiered modes "Fire — {0} — Fire Magic deals 1 damage …": the words after the cost, or null when one does not read so. */
+const TIER = /^[^—–{}]+?\s*[—–]\s*((?:\{[^}]+\})+)\s*[—–]\s*/;
+function tierWords(ws) { const out = ws.map(w => (TIER.test(w) ? w.replace(TIER, '').trim() : null)); return out.every(Boolean) ? out : null; }
+/** Tiered costs from the card's text, in mode order ("{0}", "{3}{W}"), or null. */
+function tierCosts(text) {
+  const ls = String(text || '').split(/\n/).map(l => /^\s*•\s*[^—–{}]+?\s*[—–]\s*((?:\{[^}]+\})+)\s*[—–]/.exec(l)).filter(Boolean).map(m => m[1]);
+  return ls.length ? ls : null;
+}
+/** Spree lines "+ {2} — Mill four cards." (their costs are Game#spreeCosts'): the words after the dash. */
+function plusWords(text, n) {
+  const ls = String(text || '').split(/\n/).map(s => s.trim()).filter(s => /^\+\s*(?:\{[^}]+\})+\s*[—–-]\s*/.test(s));
+  if (ls.length !== n) return null;
+  return { head: String(text || '').split(/\n\s*\+\s*\{/)[0], words: ls.map(s => s.replace(/^\+\s*(?:\{[^}]+\})+\s*[—–-]\s*/, '').trim()) };
+}
+function readMode(words) {
+  const w = lc(words).replace(/\([^)]*\)/g, ' ');
+  const all = w.match(/\btargets?\b/g) || [];
+  // "that target" / "those targets" refer back; "can't be the target", "becomes the target", "change the target" name none of their own
+  const own = (w.replace(/\b(?:that|those|the|its|new|a new|each|any|same|their) targets?\b/g, ' ').match(/\btargets?\b/g) || []).length;
+  const upTo = (w.match(/\bup to (?:one|two|three|four|five|six|seven|eight|nine|ten|x|\d+) (?:other |another |more )?targets?\b/g) || []).length
+    + (w.match(/\bany number of (?:other )?targets?\b/g) || []).length;
+  const pl = (w.match(/\btarget (?:player|opponent)s?\b/g) || []).length + (w.match(/\bany target\b/g) || []).length
+    + (w.match(/\btarget (?:[a-z-]+ (?:or |and\/or ))+(?:player|opponent)\b/g) || []).length + (w.match(/\btarget (?:player|opponent) or [a-z]+\b/g) || []).length;
+  return { words, targets: all.length > 0, optional: own > 0 && upTo >= own, player: own > 0 && pl >= own, another: /\b(?:another|other) targets?\b/.test(w) };
+}
+
+// ── the head: "choose …" before the modes ─────────────────────────────────────────────────────────────────────────
+/** How many: the words after "choose" up to the dash / full stop. Null: not understood. */
+function count(w, n) {
+  let m;
+  if ((m = /^(one|two|three|four|five)$/.exec(w))) return { min: NUM[m[1]], max: NUM[m[1]] };
+  if (/^one or both$/.test(w)) return { min: 1, max: 2 };
+  if (/^one or more$/.test(w)) return { min: 1, max: n };
+  if (/^any number$/.test(w)) return { min: 0, max: n };
+  if ((m = /^up to (one|two|three|four|five)$/.exec(w))) return { min: 0, max: NUM[m[1]] };
+  if (/^one at random$/.test(w)) return { min: 1, max: 1, chooser: 'random' };
+  if (/^one that hasn'?t been chosen this turn$/.test(w)) return { min: 1, max: 1, unchosen: 'turn' };
+  if (/^one that hasn'?t been chosen$/.test(w)) return { min: 1, max: 1, unchosen: 'ever' };
+  if (/^up to (?:x|that many)\b/.test(w) || /^x$/.test(w)) return { min: 0, max: n, maxX: true };
+  return null;
+}
+const MORE = /^if (.+?), (you may )?choose (two|both|any number|one or more) instead$/;
+const CONTROL = /^you control an? ([a-z]+) as you cast this spell$/;
+/**
+ * The head of a modal ability: the text before its modes. Returns the count fields plus chooser / repeat / more, or
+ * { unread, part } for words it does not know.
+ */
+function readHead(head, n) {
+  // the clause holding "choose": after the trigger / cost / ability word ("When this creature enters, choose one —"), on
+  // the last line that has it (a keyword line before it: "Escalate {2} (…)\nChoose one or more —")
+  const lines = String(head || '').split(/\n/).filter(l => /\bchooses?\b/i.test(l.replace(/\([^)]*\)/g, ' ')));
+  let h = lc(lines.length ? lines[lines.length - 1] : head).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s*[—–:]\s*$/, '').replace(/\.$/, '');
+  const at = h.search(/(?:^|[,.:—–]\s*|\bthen\s+)(?:(?:an|each|target) opponent chooses|(?:you may )?choose)\b(?! (?:a|an|target|new|odd|creature|artifact|land)\b)/);
+  if (at < 0) return { unread: head };
+  h = h.slice(at).replace(/^[,.:—–]\s*|^then\s+/, '');
+  const out = { chooser: 'you', repeat: false, unchosen: null, more: null };
+  // "you may choose two" (Shadrix Silverquill): none, or exactly the count (rd.may)
+  if (/^you may choose /.test(h)) { out.may = true; h = h.replace(/^you may /, ''); }
+  let m = /^(an|each|target) opponent chooses (.*)$/.exec(h);
+  if (m) { if (m[1] !== 'an') return { unread: head, part: 'modal: ' + m[1] + ' opponent chooses' }; out.chooser = 'opponent'; h = 'choose ' + m[2]; }
+  // sentences after the count: "You may choose the same mode more than once." / "If …, choose both instead." / "Activate only …"
+  const ss = h.replace(/^choose\s+/, '').split(/\.\s+/).map(s => s.trim()).filter(Boolean);
+  const c = count((ss[0] || '').replace(/\s*[—–]$/, ''), n);
+  if (!c) return { unread: head };
+  Object.assign(out, c);
+  for (const s of ss.slice(1)) {
+    if (/^you may choose the same mode more than once$/.test(s)) { out.repeat = true; continue; }
+    if (/^activate only\b/.test(s)) continue;
+    // "Each mode must target a different player." (Balor, Shadrix Silverquill): announce keeps each mode's player apart
+    if (/^each mode must target a different player$/.test(s)) { out.diffPlayer = true; continue; }                                    // the activated reader's (read/activated.js)
+    if ((m = MORE.exec(s))) {
+      const max = m[3] === 'two' || m[3] === 'both' ? 2 : n, min = m[3] === 'any number' ? 0 : m[3] === 'one or more' ? 1 : max;
+      const cm = CONTROL.exec(m[1]);
+      out.more = cm ? { control: cm[1], min, max, may: !!m[2] } : { cond: 'if ' + m[1], min, max, may: !!m[2] };
+      // the condition is read by the condition reader (read/branch.js), or the whole head is unread
+      if (!cm && !require('./branch').isRead({ text: 'if ' + m[1] })) return { unread: head, part: 'condition (P33): ' + m[1] };
+      continue;
+    }
+    return { unread: head, part: 'modal' };
+  }
+  if (out.maxX) return { unread: head, part: 'amounts (P35): choose up to X' };
+  return out;
+}
+
+/** Non-bulleted "A or B" choices filed as modes (no modal head): what it is, or null. */
+function readChoice(e, words) {
+  const w = lc(words).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  const opts = e.modes.options;
+  if (opts.every(o => Array.isArray(o) && o.length === 1 && o[0] && o[0].op === 'add_mana')) return { form: 'mana' };
+  if (opts.length === 2 && /\btap or untap\b/.test(w) && !/\b(?:that|attacking) player may\b/.test(w)) return { form: 'choice' };
+  if (/\byour choice of\b/.test(w) && !/\bchooses?\b/.test(w)) return { form: 'choice' };
+  if (opts.length === 2 && /\bgets? [+-](?:\d+|x)\/[+-](?:\d+|x) or [+-](?:\d+|x)\/[+-](?:\d+|x)\b/.test(w)) return { form: 'choice' };
+  if (opts.length === 2 && /\bput an? [a-z+\/0-9-]+ counter on [a-z ]+ or remove (?:one|an? [a-z+\/0-9-]+ counter) from it\b/.test(w)) return { form: 'choice' };
+  if (opts.length === 2 && /\bput an? [+\-0-9\/]+ counter or an? [+\-0-9\/]+ counter on\b/.test(w)) return { form: 'choice' };
+  if (opts.length === 2 && /\bcreate an? [a-z]+ token or an? [a-z]+ token\b/.test(w)) return { form: 'choice' };
+  if (opts.length === 2 && /^(?:destroy|exile) all [a-z ]+ or all [a-z ]+\./.test(w)) return { form: 'choice' };
+  // "Choose first strike, vigilance, or lifelink. Creatures you control gain that ability" (Angelic Skirmisher)
+  { const m = /^(?:[^.]*?, )?choose ([a-z ]+?(?:, [a-z ]+?)*,? or [a-z0-9 ]+)\. [^.]*\bthat ability\b/.exec(w);
+    if (m && m[1].split(/,\s*(?:or\s+)?|\s+or\s+/).filter(Boolean).length === opts.length) return { form: 'choice' }; }
+  // "target player or planeswalker", "target creature or Aura spell" filed as two modes: ONE target of either kind, chosen
+  // as it is put on the stack (the mode is which kind): announce chooses it.
+  if (opts.length === 2 && (w.match(/\bor\b/g) || []).length === 1 && /\btarget [a-z]+ or [a-z]+(?: spell| card)?\b/.test(w)) return { form: 'target', at: 'cast' };
+  return null;
+}
+/** Words that belong to another part (the engine plays them as before): the part's name. */
+function otherPart(w) {
+  const t = lc(w);
+  const P = [
+    [/\blearn\b/, 'learn'], [/\bfabricate\b/, 'keyword:fabricate'], [/\bendures?\b/, 'endure'], [/villainous choice/, 'villainous choice'],
+    [/\bunless\b/, 'branch: unless'], [/\broll (?:a|two) (?:d\d+|six-sided di(?:c)?e)/, 'roll_die'], [/(?:^|\n)\s*(?:[ivx]+(?:, [ivx]+)*)\s+—/, 'saga chapter'],
+    [/\bchooses? (?:odd or even|friend or foe|money|a number|draw step|artifact, creature, or land|creature or land|land or nonland|a counter on|two cards in your hand)/, 'choose'],
+    [/\btiered\b/, 'keyword:tiered'], [/\{p\}/, 'modal: pawprint costs (Seasons)'], [/\bmodes that total\b/, 'modal: modes that total N'],
+    [/\bif (?:you|they|that player) (?:don'?t|doesn'?t)\b|\botherwise\b|\bif (?:a|the) player (?:does|doesn'?t)\b|\bif you do\b/, 'branch: if you do / don\'t'],
+    [/\bor\b/, 'choose'],
+  ];
+  for (const [re, p] of P) if (re.test(t)) return p;
+  return 'modal';
+}
+
+/** Read one modal effect (once). `text`: the ability's text; `def`: the card (keywords, text). Returns the modes. */
+function readModal(e, text, def) {
+  if (!e || !e.modes || !Array.isArray(e.modes.options)) return null;
+  // (T15: a reading made before read/discard.js claimed the modal as one effect (rdOnly: Painful Quandary) is read again)
+  if (e.rd && e.rd.form && !(e.rd.form === 'unread' && (e.rdUnless || e.rdOnly != null))) return e.rd.modes;
+  if (e.rd && e.rd.form === 'unread') for (const k of ['form', 'modes', 'unread', 'part', 'parked']) delete e.rd[k];
+  const rd = readAll(e, String(text || ''), def);
+  // T5: the data filed the "If …, you may choose both instead." sentence as the modal's own condition too (Will of the Jeskai,
+  // Will of the Temur): it is rd.more (read with the head), not a gate on the whole spell
+  if (rd.more && e.condition && MORE_BRANCH.test(String(e.condition.text || '').trim())) rd.condRead = true;
+  // T5: and the head's "choose one that hasn't been chosen [this turn]" (Galadriel, Light of Valinor): rd.unchosen
+  if (rd.unchosen && e.condition && /^choose one that hasn'?t been chosen(?: this turn)?\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+  try { e.rd = Object.assign(e.rd || {}, rd); } catch (_) { /* frozen: read again next time */ }
+  return rd.modes;
+}
+function readAll(e, text, def) {
+  const n = e.modes.options.length;
+  const kws = def && def.keywords && typeof def.keywords.has === 'function' ? def.keywords : new Map();
+  const diffNames = !!(def && /tokens with different names/i.test(def.text || ''));
+  if (e.rdUnless || e.rdOnly != null) return { form: 'by', modes: null, by: e.rdUnless ? 'damage' : 'discard' };
+  const et = String(e.text || '');
+  // the modes' words: bullets in the effect's own text or the ability's, whichever lines up
+  let ws = null, head = '', cost = null;
+  for (const t of [text, et]) { if (!ws && /•/.test(t)) { ws = modeWords(t, n); if (ws) head = t.split(/\s*•/)[0]; } }
+  if (!ws) for (const t of [text, et, def && def.text]) { const p = !ws && plusWords(t, n); if (p) { ws = p.words; head = p.head; cost = kws.has('tiered') || /\btiered\b/i.test(p.head) ? 'tiered' : 'spree'; } }
+  // Seasons (pawprints): "Choose up to five {P} worth of modes. You may choose the same mode more than once." then "{P}{P} — …" lines
+  if (!ws) { for (const t of [text, et, def && def.text]) { if (ws) break; const ls = String(t || '').split(/\n/).map(x => x.trim()).filter(x => /^(?:\{P\})+\s*[—–-]\s*/i.test(x)); const hm = /choose up to (one|two|three|four|five|six|seven|eight) \{P\} worth of modes\. you may choose the same mode more than once\./i.exec(String(t || ''));
+    if (hm && ls.length === n) return { form: 'modes', modes: ls.map(x => readMode(x.replace(/^(?:\{P\})+\s*[—–-]\s*/i, ''))), paw: ls.map(x => (x.match(/\{P\}/gi) || []).length), budget: NUM[lc(hm[1])] || { six: 6, seven: 7, eight: 8 }[lc(hm[1])], min: 0, max: n * 8, repeat: true, chooser: 'you', unchosen: null, more: null, cost: null, at: 'cast', diffNames }; } }
+  if (!ws) {
+    // "Choose one — A. — B." written in one line (Entomber Exarch's data): the dash- or slash-separated sentences after the head
+    const m = /^(.*?\bchoose (?:one|two|one or both|one or more|up to one)\s*—)\s*(.+)$/is.exec(et);
+    if (m) { const parts = m[2].split(/\s+(?:—|\/)\s+/).map(s => s.trim()).filter(Boolean); if (parts.length === n) { ws = parts; head = m[1]; } }
+  }
+  // T3: "Search your library for a creature card, reveal it, put it into your hand or graveyard, then shuffle" (Dina's Guidance)
+  // filed as two modes, each the whole search: not modal (no "choose"); one search whose found card goes where its searcher
+  // chooses, after it is found (read/search_library.js to 'choice'; OPS.modal runs the first option only)
+  if (!ws && n === 2 && e.modes.options.every(o => { const l = [].concat(o); return l.length === 1 && l[0] && l[0].op === 'search_library'; })
+    && /\bput (?:it|that card) into your hand or (?:into your )?graveyard\b/i.test(et || text) && !/\bchoose\b/i.test(et || text)) return { form: 'by', by: 'search_library', first: true, modes: null };
+  // POOLB endure (701.63): "<it> endures N" = put N +1/+1 counters on it or create an N/N white Spirit token, chosen as it
+  // resolves by its controller (608.2d): the data's two options, one a +1/+1 put_counter and one a white Spirit token
+  if (!ws && n === 2 && /\bendures? (?:\d+|x)\b/i.test(et || text) && !/\bendures? (?:\d+|x)\b[^.]*\bendures?\b/i.test(et || text)) {
+    const o = e.modes.options.map(x => [].concat(x));
+    const pc = o.findIndex(l => l.length === 1 && l[0] && l[0].op === 'put_counter' && l[0].counter_kind === '+1/+1');
+    const tk = o.findIndex(l => l.length === 1 && l[0] && l[0].op === 'create_token' && l[0].token && /spirit/i.test(String(l[0].token.name || '') + ' ' + String(l[0].token.types || '')) && (l[0].token.colors || []).join('') === 'W');
+    if (pc >= 0 && tk >= 0 && pc !== tk) return { form: 'choice', modes: null, at: 'resolve', chooser: 'you', endure: true, diffNames };
+  }
+  // T20: "You may <A>. If you don't, <B>." filed as two modes (Gilraen, Dúnedain Protector; Songbirds' Blessing): not modal,
+  // one "may" asked of the controller as it resolves (608.2d): yes runs the first option, no the second (rd.mayElse, pickModes)
+  // T58: the same with "If you do, B. Otherwise, C." / "If you don't, C.", the may's own action first in option 0 (its
+  // "If you do" step after it) and C first in option 1, each option's words the sentence's own (Giant Opportunity,
+  // Ostrich-Horse, Gutsplitter Gang, Kellan, the Kid). The yes runs the may's action; if it did nothing (no land among
+  // the milled cards, no creature to blight), you did not, and C happens (rd.orElse, OPS.modal).
+  if (!ws && n === 2) {
+    const o = e.modes.options.map(x => [].concat(x)), sw = lc(et || text).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    const norm = s => lc(s).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.$/, '').replace(/^(?:if you do|otherwise|if you don'?t),\s*/, '').replace(/^you may /, '');
+    // an option with no words of its own (the data left them out) is taken when its op is the sentence's verb
+    const VERB = { lose_life: /^you lose (?:\d+|x) life$/, put_counter: /^(?:put|get) .*(?:counters?\b|\{e\})|^blight \d+$/, return_from_gy: /^put .* into your hand$/, create_token: /^create /, draw: /^draw /, gain_life: /^you gain (?:\d+|x) life$/ };
+    const same = (x, w) => (x && String(x.text || '').trim() ? norm(x.text) === norm(w) : !!(x && VERB[x.op] && VERB[x.op].test(norm(w))));
+    const mm = /(?:^|[.,:] )you may ([^.]+)\. (?:if you do, ([^.]+)\. )?(?:if you don'?t|otherwise), ([^.]+)\./.exec(sw);
+    if (mm && (sw.match(/\byou may\b/g) || []).length <= 1 + (/^you may /.test(mm[3]) ? 1 : 0) && o[0][0] && o[1][0]
+      && same(o[0][0], mm[1]) && same(o[1][0], mm[3]) && (mm[2] ? o[0].length === 2 && same(o[0][1], mm[2]) : o[0].length === 1)
+      && (mm[2] || !/^if you do\b/.test(sw.slice(mm.index + mm[0].length).trim())))
+      return { form: 'choice', mayElse: true, orElse: true, mayWords: 'you may ' + mm[1], modes: null, at: 'resolve', chooser: 'you', diffNames };
+  }
+  // T27: "Each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card"
+  // filed as three modes (Torment of Hailfire, Nicol Bolas, the Deceiver): not modal; the life loss, each player choosing
+  // a way out (effects.js lose_life with rd.punish: Table#punishInstead)
+  if (!ws && n === 3) {
+    const o = e.modes.options.map(x => [].concat(x)), w = lc(et || text);
+    const m = /\bloses? \d+ life unless (?:they|that player) sacrifices? (?:a|an) (nonland permanent|permanent)(?: of their choice)? or discards? (?:a|one) cards?\b/.exec(w);
+    if (m && o.every(l => l.length === 1 && l[0]) && o[0][0].op === 'lose_life' && o[1][0].op === 'sacrifice_forced' && o[2][0].op === 'discard') return { form: 'by', first: true, punish: { sac: { n: 1, what: m[1], other: false }, discard: 1 }, modes: null };
+  }
+  if (!ws) {
+    // not a modal ability: an "A or B" choice, or another part's words
+    const words = et || text;
+    const ch = readChoice(e, words);
+    if (ch) return Object.assign({ modes: null, at: 'resolve', chooser: 'you', diffNames }, ch);
+    const part = otherPart(words);
+    // modal wordings of its own the engine would play wrong (Seasons' pawprints, "modes that total N"): a gap, not a guess
+    return { form: 'unread', modes: null, unread: words || '(no words)', part, parked: !/^modal: /.test(part) };
+  }
+  // Tiered (702.183): "• Fire — {0} — Fire Magic deals 1 damage …": exactly one mode, its cost paid with the cast
+  if ((!cost || cost === 'tiered') && (kws.has('tiered') || /^\s*tiered\b/i.test(head))) {
+    const tw = tierWords(ws);
+    if (tw && !/\bchosen\b/i.test(head.replace(/\([^)]*\)/g, ' '))) return { form: 'modes', modes: tw.map(readMode), min: 1, max: 1, chooser: 'you', repeat: false, unchosen: null, more: null, cost: 'tiered', at: 'cast', diffNames };
+    return { form: 'unread', modes: ws.map(readMode), unread: head || text, part: 'keyword:tiered', parked: false };
+  }
+  const modes = ws.map(readMode);
+  if (cost === 'spree') return { form: 'modes', modes, min: 1, max: n, chooser: 'you', repeat: false, unchosen: null, more: null, cost: 'spree', at: 'cast', diffNames };
+  const hd = readHead(head || text, n);
+  if (hd.unread) return { form: 'unread', modes, unread: hd.unread, part: hd.part || 'modal', parked: false };
+  // an escalate cost whose words cards.js could not read (def.optUnread): one mode only would be a guess
+  if (kws.has('escalate') && def && def.opt && !def.opt.escalate) return { form: 'unread', modes, unread: 'escalate cost: ' + String((def.optUnread || []).find(x => /^escalate/.test(x)) || ''), part: 'cost: escalate', parked: false };
+  return Object.assign({ form: 'modes', modes, at: 'cast', diffNames, cost: kws.has('escalate') ? 'escalate' : kws.has('entwine') ? 'entwine' : null }, hd);
+}
+
+/** The words of mode `i`, or '' when the modes were not read. */
+function wordsOf(e, i) { const m = e && e.rd && e.rd.modes && e.rd.modes[i]; return m ? m.words : ''; }
+/** True when mode `i` says "another target": its own card is not a target for it. */
+function another(e, i) { const m = e && e.rd && e.rd.modes && e.rd.modes[i]; return !!(m && m.another); }
+/** True: mode `i` can be chosen whatever is on the table. Null: it has a required target of its own (or was not read): look. */
+function legal(e, i) {
+  const m = e && e.rd && e.rd.modes && e.rd.modes[i];
+  if (!m) return null;
+  return !m.targets || m.optional || m.player ? true : null;
+}
+/** The read of a modal effect (reading it now if the loader did not). */
+function of(e, text, def) { readModal(e, text, def); return (e && e.rd) || {}; }
+/** Wording left unread that the engine must not play (a gap, nothing happens). */
+function blocked(e) { return !!(e && e.rd && e.rd.form === 'unread' && !e.rd.parked); }
+/** The modal effect whose escalate cost is paid for each mode beyond the first (702.120a), or null. */
+function escalates(def) {
+  for (const a of (def && def.abilities) || []) for (const e of (a && a.effects) || []) if (e && e.op === 'modal' && e.rd && e.rd.cost === 'escalate') return e;
+  return null;
+}
+function parse(def) {
+  const walk = (effs, text) => {
+    for (const e of effs || []) {
+      if (!e || typeof e !== 'object') continue;
+      if (e.op === 'modal') { readModal(e, text, def); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk(Array.isArray(o) ? o : [o], text); }
+      for (const k of ['sub', 'then', 'else']) if (Array.isArray(e[k])) walk(e[k], text);
+    }
+  };
+  for (const a of (def && def.abilities) || []) if (a) walk(a.effects, a.text || '');
+}
+/**
+ * Is this branch the "If …, [you may] choose two / both / any number instead" sentence after the modes (the data files it
+ * as a branch after the modal, sometimes with only its "if" half as the condition)? It is read with the modes (rd.more).
+ */
+const MORE_BRANCH = /\bchoose (?:two|both|any number|one or more) instead\.?$/i;
+function moreBranch(br) {
+  if (!br || br.op !== 'branch' || !br.condition) return false;
+  return MORE_BRANCH.test(String(br.condition.text || '').trim()) || MORE_BRANCH.test(String(br.text || '').trim());
+}
+/** The card lock's reader protocol: read(e, a, def). */
+function read(e, a, def) { readModal(e, (a && a.text) || '', def); return e.rd; }
+
+module.exports = { tierCosts, moreBranch, modeWords, plusWords, readMode, readHead, readModal, read, of, legal, another, wordsOf, blocked, escalates, parse };

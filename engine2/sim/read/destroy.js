@@ -1,0 +1,320 @@
+'use strict';
+// Reader for the part destroy (P13, 9 Dec): every wording decision about a destroy effect is made here, once, when the card
+// is loaded. The handler (effects.js OPS.destroy, removal() for a destroy, and the destroy cases of runList) reads only the
+// fields written under `e.rd`:
+//
+//   key      the words it was read from (an effect copied with other words is read again)
+//   words    the clause it was read from (its own text, or the ability's clause when the data gave it none or only a rider)
+//   form     'permanent'    permanents on the battlefield: a target, "each" / "all" of a kind, this permanent, or the event's
+//                           object ("destroy that creature" / "destroy it"); removal() picks them
+//            'later'        the event's object, destroyed later (603.7, a delayed trigger about that object only, 400.7): `when`
+//                           'combat' (at end of combat) | 'end' (at the beginning of the next end step)
+//            'rest'         "Each player chooses a creature they control. Destroy the rest." (each player keeps one)
+//            'except_chosen' "Destroy all creatures except creatures chosen this way" (the choose before it set ctx.spared)
+//            'power_floor'  "Destroy each creature with power greater than target creature's power" (Fell the Mighty)
+//            'by'           another part's code does this clause (`by`: 'umbra' = totem armor's own replacement, Game#umbraSave)
+//            'unread'       not understood: the handler records a gap and does nothing
+//   may      the controller chooses on resolution whether to destroy ("you may destroy")
+//   upTo     "up to N" / "any number of": the chooser may pick fewer, or none
+//   n        how many targets the words give (the data's n_targets wins)
+//   xTargets "destroy X target …": X targets
+//   noRegen  "It / They can't be regenerated." (701.19c): the destruction ignores regeneration shields
+//   regenNext the rider is a separate effect right after this one (the handler skips it once it has read it here)
+//   anaphor  'that' | 'it': the effect names the trigger's object rather than a filter
+//   targets  the ability's words say "target" (an anaphor in a targeting ability is the target, not the event's object)
+//   theirs   only what an opponent controls ("an opponent controls", "you don't control")
+//   youOwn   "… you own"
+//   thatPlayer "that player destroys …" (removal()'s shared reading with exile)
+//   unread   the words when they are not understood
+
+const lc = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const num = w => (w == null ? null : /^\d+$/.test(w) ? +w : NUM[w] != null ? NUM[w] : null);
+let SUBS = null;
+const subs = () => SUBS || (SUBS = new Set(require('../subtypes.json')));
+
+// "It can't be regenerated." after a destroy (701.19c), its own sentence or part of the destroy's.
+const NO_REGEN = /\b(?:it|they|that creature|those creatures|the destroyed creatures?|that permanent|those permanents) can'?t be regenerated\b/;
+const RIDER_ONLY = /^(?:it|they|that creature|those creatures|the destroyed creatures?|that permanent|those permanents) can'?t be regenerated\.?$/;
+
+// The clauses of an ability's text that destroy something.
+function clausesOf(at) {
+  const body = lc(at).replace(/\([^)]*\)/g, '');
+  const sents = body.split(/(?<=\.)\s+|\s*•\s*|\n/).map(s => s.trim()).filter(Boolean);
+  const out = [];
+  for (let i = 0; i < sents.length; i++) {
+    let s = sents[i];
+    if (!/\bdestroy\b/.test(s)) continue;
+    s = s.replace(/^[^:"]*:\s+(?=.*\bdestroy\b)/, '')                                     // an activation cost / loyalty cost
+      .replace(/^[ivx]+(?:, [ivx]+)* — /, '').replace(/^[a-z' ]+ — /, '')                   // a chapter number / an ability word
+      .replace(/^(?:when|whenever|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?(?=(?:you may |then )?(?:destroy|each|target|choose)\b)/, '')
+      .trim();
+    if (sents[i + 1] && RIDER_ONLY.test(sents[i + 1])) s += ' ' + sents[i + 1];
+    out.push(s);
+  }
+  return out;
+}
+
+function listOf(effs, out) {
+  for (const e of effs || []) {
+    if (!e || typeof e !== 'object') continue;
+    out.push(e);
+    listOf(e.sub, out); listOf([].concat(e.then || []), out); listOf([].concat(e.else || []), out);
+    if (e.modes && e.modes.options) for (const o of e.modes.options) listOf([].concat(o), out);
+  }
+  return out;
+}
+
+// What filter.js cannot read in a target's free text (filter.js interpretText leaves words it does not know; those that
+// are not subtypes make F.matches skip). The reader marks such a filter unread instead of letting it fail at the table.
+function qualifierUnread(f) {
+  return require('./filter').qualifierUnread(f);   // P34: one reader for qualifiers
+}
+
+// Words in a destroy clause this reader has no field for: anything here makes the effect unread.
+const ODD = [
+  /\bat random\b/, /\bwith the (?:least|greatest|highest|lowest)\b/, /\bwith the same name\b/, /\bchosen (?:quality|color|type|name|player)\b/,
+  /\bthe chosen\b/, /\bblocked or (?:were|was) blocked by\b/, /\bblocking or blocked by\b/, /\bunless\b/, /\bfor each\b/,
+  /\bwhere x is\b/, /\bequal to\b/, /\bif (?:it|that creature|that permanent) didn'?t\b/, /\bcounters? on (?:it|this)\b/,
+  /\bcreated with\b/, /\bexcept\b/, /\bdestroy all but\b/, /\bthe rest\b/, /\bcreatures? (?:it|this creature) (?:blocked|is blocking)\b/,
+  /\bor all\b/, /\bat this turn'?s next end of combat\b/, /\bthat isn'?t\b/, /\bthat aren'?t\b/, /\bshares?\b/, /\bthe most\b/, /\bvoted\b/, /\bguessed\b/,
+];
+
+// A noun of "chooses three nonland permanents" / "destroy all other permanents" → a filter F.matches reads.
+function nounFilter(n) {
+  const w = lc(n).replace(/\bthey control\b/, '').trim().replace(/ies$/, 'y').replace(/s$/, '');
+  const T = { creature: 'creature', land: 'land', permanent: 'permanent', artifact: 'artifact', enchantment: 'enchantment', planeswalker: 'planeswalker' };
+  if (T[w]) return { types: [T[w]] };
+  const m = /^non(land|creature|artifact) (permanent|creature)$/.exec(w);
+  if (m) return { types: [m[2]], text: 'non' + m[1] };
+  return null;
+}
+
+function read(e, a, def, cl) {
+  if (!e || e.op !== 'destroy') return null;
+  const own = lc(e.text).replace(/\.$/, '');
+  const at = lc(a && a.text);
+  const f = (e.target && e.target.object) || {};
+  const key = own + '|' + at.length + '|' + ((e.target && e.target.who) || '') + '|' + (f.text || '') + '|' + String((e.condition && e.condition.text) || '').length;
+  if (e.rd && (e.rd.key === key || (e.rd.form && (!own || e.rd.own === own)))) return e.rd;   // a copy of a read effect keeps its reading
+  if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
+    walkAbility(a, def);
+    if (e.rd && e.rd.key === key) return e.rd;
+  }
+  // its own words, unless they are only the rider (the data folded "Destroy target creature. It can't be regenerated." into
+  // the rider's words) or name no destruction at all
+  const ownDestroys = /\bdestroy/.test(own);
+  const words = (ownDestroys ? own : lc(cl || own)).replace(/\.$/, '');
+  const rd = { key, own, words, form: null };
+  e.rd = rd;
+  classify(e, rd, words, at, def, a, own);
+  return rd;
+}
+
+function classify(e, rd, w0, at, def, a, own) {
+  let w = w0;
+  const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
+  const cond = lc(e.condition && e.condition.text);
+  const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  rd.may = /^(?:then )?you may (?:\w+ )?destroy\b/.test(w) || /^(?:then )?you may destroy\b/.test(own);
+  rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of (?:other )?target\b/.test(w);
+  rd.noRegen = NO_REGEN.test(w) || RIDER_ONLY.test(own) || /;? ?(?:it|they|that creature)? ?can'?t be regenerated$/.test(lc(f.text));
+  rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b/.test(w);
+  rd.theirs = f.controller === 'opp' || /\bopponent|you don'?t control\b/.test(lc(f.text));
+  rd.targets = /\btarget\b/.test(at);
+  // P33h: "If a permanent's ability is countered this way, destroy that permanent" (Green Slime, Teferi's Response): the source
+  // of the ability the counter before it countered (effects.js counterItem ctx.counteredAb), not a target
+  if (/^(?:then )?destroy that permanent$/.test(w) && /\ba permanent'?s ability is countered this way,? destroy that permanent\b/.test(at)) return set('countered', { targets: false, anaphor: 'that' });
+  rd.thatPlayer = /\bthat player destroys\b/.test(w);
+  rd.anyNumber = /\bany number of (?:other )?target\b/.test(w);
+  rd.xTargets = /\bdestroy x target\b/.test(w) || !!(e.n && e.n.kind === 'x' && /\bx target\b/.test(w));
+  { const m = /\bdestroy (?:up to )?(\w+) (?:other )?target\b/.exec(w); rd.n = (e.target && e.target.n_targets) || (m ? num(m[1]) : null) || null; }
+
+  // totem armor / umbra's reminder text ("If enchanted creature would be destroyed, instead remove all damage from it and
+  // destroy this Aura"): Game#umbraSave does it (702.89a)
+  if (/\bremove all damage from it and destroy this aura\b/.test(w) || (def && def.keywords && def.keywords.has && (def.keywords.has('totem armor') || def.keywords.has('umbra armor')) && /\binstead\b/.test(w)))
+    return set('by', { by: 'umbra' });
+  // T11: the data split umbra armor's reminder: the replacement's own effect is only "destroy this Aura" (Snake Umbra)
+  if (a && a.kind === 'replacement' && /^destroy this aura$/.test(w) && def && def.keywords && def.keywords.has && (def.keywords.has('totem armor') || def.keywords.has('umbra armor'))) return set('by', { by: 'umbra' });
+  // T11: "For each opponent, destroy up to one target artifact or enchantment that player controls." (Dismantling Wave): one
+  // target per player, each among that player's permanents (chosen on the stack, 601.2c)
+  // (T29: the data gave the destroy no words of its own, Demonic Junker: the ability's, after its trigger lead)
+  { const pp = /^for each (opponent|player), destroy up to one target ([a-z ]+?) that player controls$/.exec(own ? w : w.replace(/^(?:when|whenever) [^,]+, (?=for each (?:opponent|player), )/, ''));
+    if (pp && e.target && e.target.n_targets && !f.text) return set('per_player', { scope: pp[1] === 'player' ? 'all' : 'opps', upTo: true, targets: true }); }
+  // "Each player chooses a creature they control. Destroy the rest." (Divine Reckoning), "Choose up to one creature. Destroy
+  // the rest." (Duneblast), "Each player chooses three nonland permanents they control. Destroy all other nonland
+  // permanents." (Fall of the First Civilization), "Each player chooses six lands they control. Destroy all other
+  // permanents." (Urza's Sylex): what is kept is chosen, everything else of the kind is destroyed
+  { const src = /\bthe rest\b|\bdestroy all other\b/.test(w) && /\bchooses?\b/.test(w) ? w : at;
+    const m = /\b(each player|you)? ?chooses? (up to )?(a|an|one|two|three|four|five|six|seven|\d+) ([a-z ]+?)(?: they control)?\. (?:then )?destroy (?:the rest|all other ([a-z ]+?))(?:\.|$)/.exec(src);
+    if (m && (/\bthe rest\b|\ball other\b/.test(w))) {
+      const keep = nounFilter(m[4]), kill = m[5] ? nounFilter(m[5]) : keep;
+      if (!keep || !kill) return unread(w);
+      return set('rest', { chooser: m[1] === 'each player' ? 'each' : 'you', n: num(m[3]) || 1, upTo: !!m[2], keep, kill });
+    } }
+  // T29: "Choose artifact or enchantment. Destroy all permanents of the chosen type." (Season of Gathering): the type is chosen
+  // as it resolves (the controller: pilot chooseCardType, how.wipe), then every permanent of it, anyone's (form 'chosen_kind')
+  { const ck = /^choose ((?:artifact|enchantment|creature|land|planeswalker|battle)(?:(?:, | or |, or )(?:artifact|enchantment|creature|land|planeswalker|battle))+)\. destroy all permanents of the chosen type$/.exec(w);
+    if (ck && f.all) return set('chosen_kind', { kinds: ck[1].split(/, or |, | or /), targets: false }); }
+  // "… Destroy all creatures except creatures chosen this way" (the choose op sets ctx.spared)
+  if (/\bexcept creatures chosen this way\b/.test(w + ' ' + lc(f.text))) return set('except_chosen');
+  // Fell the Mighty
+  if (f.all && /^with power greater than target creature'?s power$/.test(lc(f.text))) return set('power_floor');
+  // T16: "Choose target creature you control. Destroy all creatures with power less than that creature's power." (Mandate of
+  // Abaddon): the same, below the creature you chose (the data files the comparison as the condition and the filter's text)
+  if (f.all && /^choose target creature you control\. destroy all creatures with power less than that creature'?s power\.?$/.test(w) && /^(?:with )?power less than (?:that|the chosen) creature'?s power$/.test(lc(f.text))) {
+    const r = set('power_floor', { below: true, yours: true }); if (e.condition && /^power less than that creature'?s power$/i.test(String(e.condition.text || '').trim())) r.condRead = true; return r;
+  }
+  // a replacement's "instead" is the replacement part's (rules.js), not a destroy that runs
+  if (a && a.kind === 'replacement') return unread('replacement: ' + w);
+  // a lead-in the flow reads ("if you do, …", "when you do, …", "then …"), and a condition the data holds as the effect's
+  // condition ("if this spell was kicked, destroy all lands instead": runList replaces the effect before it, 608.2c)
+  w = w.replace(/^(?:if you do|when you do|then),? /, '');
+  // (a clause the data put under a branch keeps its "if …," lead-in: the branch decides it)
+  if (/^if [^,]+, (?:instead )?(?:you may )?destroy\b/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
+  // T101: "Destroy target creature if it has mana value 2 or less. Revolt — Destroy that creature if it has mana value 4 or less
+  // instead if a permanent left the battlefield under your control this turn." (Fatal Push): the mana value is checked as the
+  // spell resolves (608.2b; any creature may be targeted), so it leaves the target's filter for rd.ifMv; the "instead" clause
+  // is the branch the data filed under that condition, acting on the same target with its own limit (runList's instead, samePick)
+  { const im = /^(destroy (target|that) creature) if it has mana value (\d+) or less(?: instead if (.+))?$/.exec(w);
+    const mvc = f.mv_cmp || e.rdMvAtRes;
+    if (im && mvc && mvc.op === '<=' && mvc.n === +im[3] && !f.text && !f.all && (im[2] === 'target') === !im[4]) {
+      if (im[4]) {
+        const br = a && (a.effects || []).find(b => b && b.op === 'branch' && Array.isArray(b.sub) && b.sub.length === 1 && b.sub[0] === e && b.condition && lc(b.condition.text).replace(/\.$/, '').replace(/^if /, '') === im[4]);
+        const first = br && (a.effects || [])[(a.effects || []).indexOf(br) - 1];
+        if (!br || !first || first.op !== 'destroy') return unread(w);
+        rd.instead = true; rd.samePick = true;
+      }
+      if (!e.rdMvAtRes) { Object.defineProperty(e, 'rdMvAtRes', { value: Object.assign({}, mvc), enumerable: false });
+        const o2 = Object.assign({}, f); delete o2.mv_cmp; e.target = Object.assign({}, e.target, { object: o2 }); }
+      rd.ifMv = Object.assign({}, mvc); rd.anaphor = im[2] === 'that' ? 'that' : null; rd.words = im[1];
+      return set('permanent');
+    } }
+  if (/\binstead\b/.test(w)) {
+    if (!(e.condition || rd.branchLead) || !/^(?:instead )?(?:you may )?destroy\b/.test(w) || /\binstead\b.*\binstead\b/.test(w)) return unread(w);
+    w = w.replace(/^instead /, '').replace(/ instead$/, ''); rd.instead = true;
+  }
+  rd.words = w;
+
+  // "Destroy target nonland permanent and all other permanents with the same name as that permanent" (Maelstrom Pulse, Wake
+  // of Destruction, Echoing Calm / Ruin): the target's own effect reads only its own half; the "all other" half destroys every
+  // other permanent with the target's name (its name as it last existed), whoever controls it
+  if (!f.all && !f.other && / and all other [a-z]+ with the same name as that [a-z]+$/.test(w)) w = w.replace(/ and all other [a-z]+ with the same name as that [a-z]+$/, '');
+  { const sm = /^(?:and )?(?:destroy )?all other ([a-z]+?) with the same name as that [a-z]+$/.exec(w);
+    const fm = !sm && (f.all || f.other) && /^(?:all other [a-z]+ )?with the same name as that [a-z]+$/.test(lc(f.text)) ? [null, (f.types || ['permanent'])[0]] : null;
+    if (fm) return set('same_name', { kind: { types: [fm[1]] }, dropText: true });
+    if (sm && (f.all || f.other)) { const kind = nounFilter(sm[1]); if (!kind) return unread(w); return set('same_name', { kind }); } }
+  // what an "all other" / "except" spares: this permanent, the tokens the ability just made, or kinds the words list
+  // (Elspeth Tirel: "Destroy all other permanents except for lands and tokens"; Mageta: "… except for Mageta")
+  if (f.all) {
+    const nm = def ? lc(String(def.name).split(' // ')[0]) : null, short = nm ? nm.split(/,| the | of /)[0] : null;
+    const ex = /^(?:then )?destroy all (?:other )?([a-z ]+?),? except for ([a-z ,']+?)(?:\. (?:they|those creatures) can'?t be regenerated)?$/.exec(w);
+    if (ex) {
+      if (nm && (ex[2] === nm || ex[2] === short)) { rd.except = 'self'; rd.dropText = true; }
+      else { const kinds = ex[2].split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.replace(/s$/, '').trim()).filter(Boolean);
+        if (!kinds.every(k => ['land', 'token', 'creature', 'artifact', 'enchantment', 'planeswalker', 'basic land'].includes(k))) return unread(w);
+        rd.exceptKinds = kinds; rd.dropText = true; if (/\ball other\b/.test(w)) rd.except = 'self'; }
+      w = w.replace(/,? except for [a-z ,']+?(?=\. |$)/, '');
+    } else if (f.other || /\b(?:all|each) other\b/.test(w)) {
+      const before = at.slice(0, Math.max(0, at.indexOf('destroy all other')));
+      rd.except = /\bcreate\b/.test(before) ? 'made' : 'self';
+      // "Choose a creature at random. You gain control of that creature … Then destroy all other creatures." (The Nipton
+      // Lottery): other than the creature the ability chose
+      if (/^choose a creature at random\b/.test(before) && /\bthat creature\b/.test(before)) rd.except = 'chosen_one';
+      else if (/\bat random\b|\bthat creature\b|\bchooses?\b|\bvotes?\b/.test(before) || (w.match(/\ball other\b/g) || []).length > 1) return unread(w);
+    }
+  }
+  // a mana-value limit the data dropped: "with mana value less than or equal to the number of cards in its controller's
+  // graveyard" (Drown in the Loch), "… the amount of {E} paid this way" (Wrath of the Skies; the payment is made as it
+  // resolves, "then you may pay any amount of {E}")
+  { const mm = / with mana value less than or equal to (the number of cards in its controller'?s graveyard|the amount of \{e\} paid this way)$/.exec(w);
+    if (mm && !(f.mv_cmp)) { rd.mvMax = /graveyard/.test(mm[1]) ? 'controller_gy' : 'energy_paid'; w = w.slice(0, mm.index); } }
+  // P13b: "destroy each nonland permanent with mana value equal to the number of charge counters on this artifact" (Ratchet
+  // Bomb; the data's filter holds only "nonland"): the count is read/amount.js's (P35), counted as the destroy resolves
+  { const me = / with mana value equal to (the number of [a-z0-9+\/-]+ counters on (?:this|~) ?[a-z]*)$/.exec(w);
+    if (me && !f.mv_cmp && !/equal to/.test(lc(f.text))) { const AM = require('./amount').read({ kind: 'variable', formula: me[1] });
+      if (!AM || AM.unread) return unread(w);
+      rd.mvEq = me[1]; w = w.slice(0, me.index); } }
+  // T53: "destroy up to X target nonblack creatures, where X is the number of verse counters on this enchantment" (Vile Requiem,
+  // Rumbling Crescendo, Serra's Liturgy): the number of targets is the data's amount (e.n kind 'x' with that formula), counted by
+  // read/amount.js (P35) as the ability is put on the stack; the words go once the amount reads them
+  { const mx = /^(destroy up to x target [^,]+), where x is (the number of [a-z0-9+\/ -]+?)(?:\. (?:they|it) can'?t be regenerated)?$/.exec(w);
+    if (mx && e.n && e.n.kind === 'x' && lc(e.n.formula) === mx[2] && e.target && e.target.up_to) { const AM = require('./amount').read({ kind: 'variable', formula: mx[2] });
+      if (AM && !AM.unread) { rd.nX = mx[2]; w = w.replace(', where x is ' + mx[2], ''); } } }
+  // P13c: "destroy all creatures target player / target opponent controls" (Rain of Daggers, Mogg Infestation): only the
+  // chosen player's (runList ctx.tpNow); the handler reads tpWhose and records a gap when no player was chosen
+  if (f.all && (who === 'target_player' || who === 'target_opponent') && /\btarget (?:player|opponent) controls\b/.test(w)) {
+    rd.tpWhose = true;
+    if (/^(?:all )?[a-z ]+? target (?:player|opponent) controls$/.test(lc(f.text))) rd.dropText = true;
+  }
+  // (words the filter's own text holds are filter.js's to read: checked just below, not here)
+  { const ft = lc(f.text).replace(/\.$/, ''), rest = ft && !rd.dropText ? w.split(ft).join(' ') : w;
+    for (const re of ODD) if (re.test(rest)) return unread(w); }
+
+  // the event's object, later (a delayed trigger, 603.7): "destroy that creature at end of combat", "destroy it at the
+  // beginning of the next end step"; the timing in the words or filed as the effect's condition
+  // T11: "At the beginning of the next end step, destroy that creature if it attacked this turn." (Berserk): the target, later,
+  // only if it attacked this turn (checked as the delayed trigger resolves)
+  { const bz = /^at the beginning of the next end step, destroy that creature if it attacked this turn$/.exec(w);
+    if (bz && /\btarget creature\b/.test(at)) return set('later', { when: 'end', of: 'target', ifAttacked: true, condRead: true }); }
+  { const m = /^(?:you may )?destroy (it|that creature|that permanent|them|those creatures|this creature|this artifact|the other creature)(?: at (end of combat|the beginning of the next end step))?$/.exec(w);
+    const c = /^(?:at )?(end of combat|the beginning of the next end step)$/.exec(cond);
+    if (m && (m[2] || c)) {
+      if (m[1] === 'them' || m[1] === 'those creatures') return unread(w);
+      // P13b: "destroy this creature / this artifact at end of combat / at the beginning of the next end step" (Arrogant
+      // Bloodlord, Crazed Armodon, Rocket Launcher): the source; "destroy the other creature at end of combat" (Venom): the
+      // other creature of the block pair (block-events.js evt.other). A later "destroyed this way" (Infinite Authority) is not read.
+      if (m[1] === 'this creature' || m[1] === 'this artifact') return set('later', { when: /combat/.test(m[2] || c[1]) ? 'combat' : 'end', of: 'self', condRead: !!c });
+      if (m[1] === 'the other creature') {
+        if (/\bdestroyed this way\b/.test(at) || !/\bblocks or becomes blocked by\b/.test(at)) return unread(w);
+        return set('later', { when: /combat/.test(m[2] || c[1]) ? 'combat' : 'end', of: 'other', condRead: !!c }); }
+      // whose: the token the ability just made, the target it named, or the trigger's object
+      const before = at.slice(0, Math.max(0, at.indexOf(w.slice(0, 12))));
+      const of = m[1] === 'it' && /\bcreate\b/.test(before) ? 'made' : /\btarget\b/.test(before) ? 'target' : 'event';
+      return set('later', { when: /combat/.test(m[2] || c[1]) ? 'combat' : 'end', of, condRead: !!c }); }
+    if (/\bat (?:end of combat|the beginning of (?:the|your) next (?:end step|upkeep))\b/.test(w)) return unread(w); }
+
+  if (f.text && !rd.dropText) { const q = qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
+  const anaphor = /^(?:then )?(?:you may )?destroy (?:that creature|that land|that artifact|that enchantment|that permanent|that planeswalker)\b/.test(w) ? 'that'
+    : /^(?:then )?(?:you may )?destroy (?:it|them)\b/.test(w) ? 'it' : null;
+  if (f.types || f.or_self || f.all || f.sub || f.controller || f.text || who === 'any' || anaphor
+      || /^(?:then )?(?:you may )?destroy (?:target|another target|other target|up to|all|each|any number|two target|three target|x target|this|enchanted|equipped)\b/.test(w))
+    return set('permanent', { anaphor });
+  return unread(w);
+}
+
+function walkAbility(a, def) {
+  const list = listOf(a.effects, []);
+  const ds = list.filter(e => e.op === 'destroy');
+  if (!ds.length) return;
+  const cl = clausesOf(a.text), used = new Set();
+  for (const e of ds) { const own = lc(e.text).replace(/\.$/, ''); if (!own || !/\bdestroy/.test(own)) continue; const i = cl.findIndex((c, k) => !used.has(k) && c.includes(own.slice(0, 16))); if (i >= 0) used.add(i); }
+  let k = 0;
+  for (const e of ds) {
+    let c = null;
+    if (!/\bdestroy/.test(lc(e.text))) { while (k < cl.length && used.has(k)) k++; if (k < cl.length) { used.add(k); c = cl[k++]; } }
+    read(e, a, def, c);
+    const rd = e.rd, nx = list[list.indexOf(e) + 1];
+    // "You gain 1 life for each creature destroyed this way" (Fumigate), "the number of creatures you controlled that were
+    // destroyed this way" (Kaya's Wrath), "for each nontoken creature destroyed this way" (Blood Money): the amount of an
+    // effect after it counts what this destroy put into graveyards (the data holds a plain count of creatures)
+    for (const nx2 of list.slice(list.indexOf(e) + 1)) {
+      const t = lc(nx2.text), m = /\b(?:for each|the number of) (nontoken )?([a-z]+?)s? (you controlled |they controlled )?(?:that (?:were|was) )?(?:destroyed|put into a graveyard) this way\b/.exec(t);
+      if (!m || !nx2.n || nx2.op === 'destroy' || nx2.op === 'repeat_for_each') continue;
+      if (m[3] === 'they controlled ') { nx2.n = { kind: 'destroyed_way', perPlayer: true, noun: m[2] }; continue; }   // Deadly Tempest: each player's own
+      nx2.n = { kind: 'destroyed_way', yours: !!m[3], nontoken: !!m[1], noun: m[2] };
+    }
+    // "Each player chooses …": the choose before a 'rest' destroy is that destroy's (it chooses what is kept)
+    const pv = list[list.indexOf(e) - 1];
+    if (rd && rd.form === 'rest' && pv && pv.op === 'choose') pv.rdBy = 'destroy';
+    // the rider as the next effect of the same list ("Destroy target creature. It can't be regenerated.")
+    if (rd && nx && nx.op === 'restriction' && RIDER_ONLY.test(lc(nx.text))) { rd.noRegen = true; rd.regenNext = true; }
+  }
+}
+
+function parse(def) {
+  for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walkAbility(a, def); }
+}
+
+module.exports = { parse, read, clausesOf, NO_REGEN, RIDER_ONLY };

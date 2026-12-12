@@ -1,0 +1,533 @@
+'use strict';
+// Reader for add_mana (P9; docs/30-playtest-vs-ai.md, "Card lock, parts"). Every wording decision about the mana an
+// "Add …" effect makes is taken here, ONCE, as the card is loaded (cards.js castOptions → parse(def)), into plain fields on
+// the effect (`e.rd`) and on the ability (`a.rdMana`). The mana code (game.js sources / manaEnv, effects.js OPS.add_mana,
+// mana.js, pilot.js, rules.js grants) reads these fields and never the words.
+//
+// e.rd (one add_mana effect):
+//   colours        what colours a unit can be:
+//     'fixed'          spelled out ("{G}", "{U} or {B}", "{C}{C}", "B and G"): rd.once is the units of one repetition
+//     'any'            any of the five colours                                        → 'WUBRG'
+//     'identity'       any colour in your commander's colour identity                 → the deck's identity
+//     'choose'         "Choose a color. Add … of that color": a colour chosen as the ability resolves (any of the five;
+//                      every unit that one colour)
+//     'chosen'         the colour chosen for this permanent as it entered (obj.chosenColor); rd.orFixed: "{W} or one mana
+//                      of the chosen color" (Thriving lands)
+//     'could_produce'  a colour (rd.what 'color') or type ('type': colourless too) that a land (rd.of: land / basic / gate)
+//                      you (rd.whose 'you') or an opponent ('opp') controls could produce
+//     'among'          one mana of any colour among rd.among {zone, legendary, types} (Mox Amber, Plaza of Heroes,
+//                      The Grey Havens, Meteor Crater)
+//     'each_among'     one mana of EACH colour among rd.among (Bloom Tender, Faeburrow Elder)
+//     'imprinted'      any of the colours of the card(s) exiled with it (Chrome Mox, Pit of Offerings)
+//     'own_colours'    any of this permanent's own colours (Katilda's grant)
+//     'combo'          any combination of the colours in rd.once ("{U}, {B}, and/or {R} in any combination")
+//     'type'           "any type that land produced" (a tapped-for-mana rider: Game#manaBonusFor reads bonus())
+//     'unread'         none of the above: rd.unread holds the words; the mana code records a gap and makes nothing
+//   once           fixed / combo: the units of one repetition (['B','B','B'], ['UB'] for "{U} or {B}")
+//   oneColour      every unit is the same colour, chosen as the mana is made ("three mana of any ONE color"; 'choose')
+//   different      "two mana of different colors"
+//   n              the amount when the data's own n is missing and the words spell it ("three mana of any one color")
+//   lasts          'combat': "this mana lasts until end of combat" / 'turn': "until end of turn, you don't lose this mana"
+//   unread         the words nobody could read
+//
+// a.rdMana (an ability holding an add_mana): { only, onlyText, rider } — the spending restriction ("Spend this mana only to
+// cast …") as fields (spend()), and whether a "when you spend this mana" rider rides on it (its condition is read by
+// branch.js, W(72)/W(73)).
+
+const ANY = 'WUBRG';
+const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: 'C' };
+const lc = s => String(s == null ? '' : s).toLowerCase();
+const FIXED = /^(?:\s*\{[wubrgcs]\}\s*|\s*\b[wubrgc]\b\s*|\s*(?:,|or|and|and\/or|\/)\s*)+$/i;
+
+// ── the colours ────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Each entry: [pattern on "<mana field> <words>", builder → fields]. Order matters: the first that matches wins.
+const KINDS = [
+  [/commander'?s?'? colou?r identity/, () => ({ colours: 'identity' })],
+  [/exiled cards?'?s? colou?rs|colou?rs of the exiled card/, () => ({ colours: 'imprinted' })],
+  [/any of this (?:creature|permanent|artifact)'?s colou?rs/, () => ({ colours: 'own_colours' })],
+  [/for each colou?r among (monocolou?red )?(permanents|creatures) you control/, m => ({ colours: 'each_among', among: { zone: 'battlefield', mono: !!m[1], types: m[2] === 'creatures' ? ['creature'] : null } })],
+  [/any colou?r among legendary creatures and planeswalkers you control/, () => ({ colours: 'among', among: { zone: 'battlefield', legendary: true, types: ['creature', 'planeswalker'] } })],
+  [/any colou?r among legendary permanents you control/, () => ({ colours: 'among', among: { zone: 'battlefield', legendary: true } })],
+  [/any colou?r among legendary creature cards in your graveyard/, () => ({ colours: 'among', among: { zone: 'graveyard', legendary: true, types: ['creature'] } })],
+  [/choose a colou?r of a permanent you control/, () => ({ colours: 'among', among: { zone: 'battlefield' } })],
+  [/a colou?r of a card in your graveyard/, () => ({ colours: 'among', among: { zone: 'graveyard' } })],
+  [/any (colou?r|type) that an? (basic land|land|gate) (you|an opponent) controls? could produce/, m => ({ colours: 'could_produce', what: m[1].startsWith('type') ? 'type' : 'color', of: m[2] === 'basic land' ? 'basic' : m[2], whose: m[3] === 'you' ? 'you' : 'opp' })],
+  [/\bthis (?:artifact|permanent)'s last noted type\b/, () => ({ colours: 'noted' })],   // T76: Jeweled Amulet (Game#activate notes obj.notedMana)
+  [/\bany type that (?:land|permanent|creature|artifact token) produced\b/, () => ({ colours: 'type' })],
+  [/enters(?: the battlefield)?, choose a colou?r[\s\S]*\bchosen colou?r\b/, () => ({ colours: 'chosen' })],             // chosen as it entered (Coldsteel Heart)
+  [/\bchoose a colou?r\b/, () => ({ colours: 'choose', oneColour: true })],
+  [/\{([wubrg])\} or (?:one mana of )?(?:the )?chosen colou?r/, m => ({ colours: 'chosen', orFixed: m[1].toUpperCase() })],
+  [/\bchosen colou?r\b|colou?r of your choice from/, () => ({ colours: 'chosen' })],
+  [/((?:\{[wubrg]\},? (?:and\/or |or )?)+\{[wubrg]\}),? in any combination|in any combination of ((?:\{[wubrg]\},? ?(?:and\/or |or )?)+)/, m => ({ colours: 'combo', once: [((m[1] || m[2]).match(/\{([wubrg])\}/g) || []).map(x => x[1].toUpperCase()).join('')] })],
+  [/\bany (?:one )?colou?rs?\b|any combination of colou?rs|\bdifferent colou?rs\b/, () => ({ colours: 'any' })],
+];
+/** The units of one repetition of a spelled-out mana field ("{B}{B}{B}", "{U} or {B}", "B and G"), or null. */
+function fixedOnce(mana) {
+  const s = String(mana == null ? '' : mana).trim();
+  if (/^[WUBRGC](\s+and\s+[WUBRGC])+$/i.test(s)) return s.toUpperCase().match(/\b[WUBRGC]\b/g);
+  // (P9c) "{B}{B}, {B}{G}, or {G}{G}" (Twilight Mire and the other filter lands): a choice among groups of k symbols that is
+  // every mix of k of those colours: k units, each any of them. A choice among groups that is not every mix is not read.
+  const groups = s.split(/\s*,\s*(?:or\s+)?|\s+or\s+/).map(x => (x.match(/\{([WUBRGC])\}/gi) || []).map(t => t[1].toUpperCase()));
+  if (groups.length > 1 && groups.some(gr => gr.length > 1)) {
+    const k = groups[0].length, cs = [...new Set([].concat(...groups))];
+    if (!groups.every(gr => gr.length === k)) return null;
+    const key = gr => gr.slice().sort().join(''), have = new Set(groups.map(key));
+    const mixes = n => (n === 0 ? [[]] : [].concat(...cs.map((c, i) => mixes(n - 1).filter(m => !m.length || cs.indexOf(m[0]) >= i).map(m => [c].concat(m)))));
+    const all = new Set(mixes(k).map(key));
+    return all.size === have.size && [...all].every(x => have.has(x)) ? Array(k).fill(cs.join('')) : null;
+  }
+  const braced = (s.match(/\{([WUBRGCS])\}/gi) || []).map(t => t[1].toUpperCase());
+  let letters = braced.length ? braced : (/^[WUBRGC]+$/i.test(s) ? s.toUpperCase().split('') : []);
+  if (!letters.length && /^[WUBRGC](\s*(,|or|,\s*or)\s*[WUBRGC])+$/i.test(s)) letters = s.toUpperCase().match(/\b[WUBRGC]\b/g);
+  if (!letters.length) return null;
+  const norm = letters.map(l => (l === 'S' ? 'C' : l));
+  // "{U}, {B}, or {R}" and "{U}/{B}/{R}" are a choice of one; "{C}{C}{C}" is all three.
+  return /\bor\b|,|\}\s*\/\s*\{/i.test(s) ? [[...new Set(norm)].join('')] : norm;
+}
+
+/** Read one add_mana effect: the fields above (no caching; see kindOf). */
+function read(e, words) {
+  const m = lc(e && e.mana).trim(), w = lc(e && e.text) || lc(words);
+  // the ability's words too, when the effect's own are only part of it ("Choose a color of a permanent you control. Add one mana of that color.")
+  const s = m + ' ' + w + (words && lc(words) !== w ? ' ' + lc(words) : '');
+  const rd = { colours: 'unread', once: null, oneColour: false, different: false, n: null, lasts: null, unread: null };
+  if (m && (FIXED.test(m) || /^[wubrgc]+$/.test(m)) && !/in any combination/.test(w)) { rd.colours = 'fixed'; rd.once = fixedOnce(e.mana); }
+  else {
+    let hit = null;
+    // "…add three mana of that type instead" (Incubation Druid): parse() copies the add before it (its own words only)
+    if (/^that type\b|\bmana of that type\b/.test(m + ' ' + w)) hit = { colours: 'same_as_before' };
+    if (!hit) for (const [re, build] of KINDS) { const x = re.exec(s); if (x) { hit = build(x); break; } }
+    if (!hit && m === 'any') hit = { colours: 'any' };
+    // No mana field: the words may spell it ("{T}: Add {G}." with mana null)
+    if (!hit && !m) { const am = /\badd ((?:\{[wubrgcs]\})+(?: or \{[wubrgcs]\})*)/.exec(w); if (am) hit = { colours: 'fixed', once: fixedOnce(am[1]) }; }
+    if (hit) Object.assign(rd, hit);
+  }
+  if (rd.colours === 'any') {
+    rd.oneColour = /\bany one colou?r\b/.test(s) && !/any combination/.test(s);
+    rd.different = /\bdifferent colou?rs\b/.test(s);
+  }
+  if ((rd.colours === 'fixed' || rd.colours === 'combo') && !(rd.once && rd.once.length && rd.once[0])) rd.colours = 'unread';
+  if (e && e.n == null) { const x = /\b(two|three|four|five|six|seven|eight|nine|ten) mana (?:of|in) any\b/.exec(s); if (x) rd.n = NUM[x[1]]; }
+  // "At the beginning of your next main phase, add …" (Mana Drain): a delayed trigger made as the spell resolves.
+  rd.delay = /^at the beginning of your next (?:precombat )?main phase\b/.test(lc(e && e.condition && e.condition.text).trim()) ? 'next_main' : null;
+  if (rd.delay) rd.condRead = true;
+  // T5: the data filed the ability's spend restriction as the add's condition ("Spend this mana only to cast a creature spell.",
+  // Mudflat Village): it is the ability's (ability() reads it from the ability's words; Game#sources does not ask it)
+  if (e && e.condition && isSpendOnly(e.condition.text) && /^(?:spend this mana only|this mana can'?t be spent)\b[^.]*\.?$/i.test(String(e.condition.text).trim())) rd.condRead = true;   // (T5: the condition IS the delay; effects.js runList's next_main path runs it and never asks it)
+  // T31: "Add one mana of that color unless any player pays {1}" (Rhystic Cave): a mana ability does not use the stack and
+  // Game#sources never asks a payment of other players; the condition reads (read/branch.js any_pay) only where runList asks it
+  if (e && e.condition && /^unless any player pays\b/i.test(String(e.condition.text || '').trim())) rd.unread = 'mana ability unless any player pays: ' + e.condition.text;
+  // T34: "A player of your choice adds {C}" (Victory Chimes), "Choose a player. That player adds …" (Valleymaker, Spectral
+  // Searchlight): the controller chooses who gets the mana as the ability resolves (no target, 605.1a: still a mana ability).
+  // Paying your own costs you choose yourself (Game#sources); tapped by hand (live/legal.js tapForMana) the person is asked.
+  if (/(?:^|[.:] )(?:a player of your choice adds|choose a player\. that player adds)\b/.test(w)) rd.to = 'chosen';   // (set only when so: other readings unchanged)
+  rd.instead = /\binstead\b/.test(w) && !/\bit produces\b/.test(w);              // "…add three mana of that type instead"
+  if (/this mana lasts until end of combat/.test(w)) rd.lasts = 'combat';
+  else if (/until end of turn, you don'?t lose this mana/.test(w)) rd.lasts = 'turn';
+  if (rd.colours === 'same_as_before') rd.unread = 'mana of that type (no add before it)';
+  if (rd.colours === 'unread') rd.unread = (String((e && e.mana) || '') + ' ' + String((e && e.text) || words || '')).trim().slice(0, 160) || 'add_mana';
+  return rd;
+}
+
+/** The kind for an effect, read once and kept on it. `words`: the ability's text, when the effect has none of its own. */
+function kindOf(e, words) {
+  if (!e) return 'unread';
+  if (e.rd && e.rd.colours) return e.rd.colours;
+  const rd = read(e, words);
+  try { e.rd = Object.assign(e.rd || {}, rd); } catch (_) { return rd.colours; }      // a frozen record: read again next time
+  return rd.colours;
+}
+/** The kind from a mana field and words alone (no effect object): the table test and rules.js grants. */
+function colours(mana, words) { return read({ mana, text: words }, '').colours; }
+const rdOf = (e, words) => { kindOf(e, words); return (e && e.rd && e.rd.colours) ? e.rd : read(e || {}, words); };
+/** True when every unit this effect makes must be one colour ("three mana of any one color", "choose a color"). */
+function oneColour(e, words) { return !!rdOf(e, words).oneColour; }
+/** The unit an "any colour" effect makes ('WUBRG'), or null for every other kind. */
+function anyUnit(e, words) { return kindOf(e, words) === 'any' ? ANY : null; }
+/** The amount to make when the data gives none: the number the words spell, else 1. */
+function count(e, words) { return rdOf(e, words).n || 1; }
+
+/**
+ * The units an effect makes, `n` repetitions, given what the game knows (`env`, Game#manaEnv): { identity, chosen (the
+ * permanent's chosen colour), imprinted (colours of its exiled cards), own (its own colours), among (colours among the
+ * objects rd.among names), could (colours / types a land could produce) }. Null = unread. [] = nothing to make now.
+ * No words are read here: only rd.
+ */
+function units(rd, n, env) {
+  env = env || {};
+  const k = Math.max(0, Math.floor(n == null ? 1 : n));
+  const id = env.identity && env.identity.length ? env.identity : 'C';
+  const set = cs => [...new Set(String(cs || '').split('').filter(c => /[WUBRGC]/.test(c)))].join('');
+  let once;
+  switch (rd && rd.colours) {
+    case 'fixed': case 'combo': once = rd.once; break;
+    case 'any': once = rd.different ? [ANY, ANY] : [ANY]; break;
+    case 'identity': once = [id]; break;
+    case 'choose': once = [ANY]; break;
+    case 'chosen': { const c = env.chosen || ''; const u = set((rd.orFixed || '') + c); if (!u) return []; once = [u]; break; }
+    case 'noted': { const u = set(env.noted); if (!u) return []; once = [u]; break; }   // T76
+    case 'imprinted': { const u = set(env.imprinted); if (!u) return []; once = [u]; break; }
+    case 'own_colours': { const u = set(String(env.own || '').replace(/C/g, '')); if (!u) return []; once = [u]; break; }
+    case 'among': { const u = set(String(env.among || '').replace(/C/g, '')); if (!u) return []; once = [u]; break; }
+    case 'each_among': return set(String(env.among || '').replace(/C/g, '')).split('').filter(Boolean);     // one of each colour (the data's n counts the colours too)
+    case 'could_produce': { const u = set(rd.what === 'type' ? env.could : String(env.could || '').replace(/C/g, '')); if (!u) return []; once = [u]; break; }
+    default: return null;
+  }
+  // Some IR writes "{B}{R}" with n = 2, counting the symbols rather than repeats: that is one {B}{R}.
+  const reps = once.length > 1 && k === once.length ? 1 : k;
+  const out = [];
+  for (let i = 0; i < reps; i++) out.push(...once);
+  return out;
+}
+
+/**
+ * The string form (mana.js parseProduced): a mana field alone ("{G}", "any color", "two mana of different colors", "").
+ * For callers that only have a string (rules.js grants, the pilot's estimates). Not fixed → one unit of `anyUnit` (else
+ * the identity) per repetition, two for "different colors". Null when it can't be read.
+ */
+function produced(mana, n, identity, anyUnitArg) {
+  const rd = read({ mana }, '');
+  if (rd.colours === 'fixed') return units(rd, n, { identity });
+  if (String(mana == null ? '' : mana).trim() && rd.colours === 'unread') return null;
+  const u = anyUnitArg || (identity && identity.length ? identity : 'C');
+  return units({ colours: 'fixed', once: rd.different ? [u, u] : [u] }, n, { identity });
+}
+/** Mana units per repetition of an effect, for estimates (pilot): 1 for a choice of colours. */
+function perRep(e, words) { const rd = rdOf(e, words); return rd.colours === 'fixed' ? (rd.once || []).length || 1 : rd.different ? 2 : 1; }
+/** Is it a choice of colours rather than spelled-out symbols (pilot / combo estimates)? */
+function anyish(e, words) { const k = kindOf(e, words); return k !== 'fixed' && k !== 'unread'; }
+
+// ── spending restrictions ("Spend this mana only to cast …") ────────────────────────────────────────────────────────────
+const CARD_TYPES = ['creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'land', 'battle', 'kindred', 'tribal'];
+const COLOUR_WORDS = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+let _SUBT = null; const SUBTYPES = () => _SUBT || (_SUBT = new Set(require('../subtypes.json')));   // D2 (DET)
+const sing = w => w.replace(/ies$/, 'y').replace(/(?<=[^s])s$/, '');
+/**
+ * One noun phrase naming spells or sources ("colorless Eldrazi spells", "a creature spell of the chosen type", "instant and
+ * sorcery spells", "artifacts", "an ability of an artifact source") → { any, types, notTypes, subs, colorless, multi, mono,
+ * legendary, chosen, mvMin, orX, ofColour } or null when a word is not understood.
+ */
+function nounOf(phrase) {
+  let t = phrase.trim().replace(/^(?:an?|the)\s+/, '');
+  const f = { any: false, types: [], notTypes: [], subs: [], colorless: false, multi: false, mono: false, legendary: false, chosen: false, mvMin: null, orX: false, ofColour: false };
+  let m;
+  if ((m = /\s+with mana value (\d+) or greater(?: or (?:creature )?spells with \{x\} in their mana costs?)?$/.exec(t))) { f.mvMin = +m[1]; f.orX = /\{x\}/.test(m[0]); t = t.slice(0, m.index); }
+  if ((m = /\s+from (your graveyard|a graveyard|exile|anywhere other than your hand)$/.exec(t))) { f.from = /graveyard/.test(m[1]) ? 'graveyard' : m[1] === 'exile' ? 'exile' : 'not_hand'; t = t.slice(0, m.index); }
+  if ((m = /\s+with (devoid|flash|flying)$/.exec(t))) { f.kw = m[1]; t = t.slice(0, m.index); }
+  if ((m = /\s+you don'?t own$/.exec(t))) { f.notOwn = true; t = t.slice(0, m.index); }
+  if ((m = /\s+of the chosen type$/.exec(t))) { f.chosen = true; t = t.slice(0, m.index); }
+  if ((m = /\s+of that colou?r$/.exec(t))) { f.ofColour = true; t = t.slice(0, m.index); }
+  f.join = /,|\b(?:and|or|and\/or)\b/.test(t) ? 'or' : 'and';                 // "instant and sorcery spells": either; "elf creature spell": both
+  const words = t.replace(/,/g, ' ').split(/\s+/).filter(w => w && !/^(?:and|or|and\/or)$/.test(w));
+  if (!words.length) return null;
+  const head = words.pop();
+  if (!/^(?:spells?|sources?|permanents?|artifacts?|creatures?|eldrazi|dragons?|[a-z]+s?)$/.test(head)) return null;
+  const h = sing(head);
+  if (h === 'spell' || h === 'source' || h === 'permanent') { if (!words.length) f.any = true; }
+  else words.push(head);                                                        // "abilities of artifacts / Dragons / colorless Eldrazi"
+  for (const w0 of words) {
+    const w = sing(w0);
+    if (w === 'colorless') f.colorless = true;
+    else if (w === 'multicolored') f.multi = true;
+    else if (w === 'monocolored') f.mono = true;
+    else if (w === 'legendary') f.legendary = true;
+    else if (CARD_TYPES.includes(w)) f.types.push(w === 'tribal' ? 'kindred' : w);
+    else if (/^non/.test(w) && CARD_TYPES.includes(w.slice(3))) f.notTypes.push(w.slice(3));
+    // D2 (DET): "outlaw" is a batch of subtypes (Assassin, Mercenary, Pirate, Rogue, Warlock: Discreet Retreat); a word that is
+    // no subtype at all is not understood (null: the restriction is unread, the lock gives words:add_mana), never a subtype nothing has.
+    else if (w === 'outlaw') f.subs.push('assassin', 'mercenary', 'pirate', 'rogue', 'warlock');
+    else if (/^[a-z][a-z'-]+$/.test(w) && !SUBTYPES().has(w) && !/^(?:with|from|that|has|have|no|exactly|three|colors|kicked|anywhere|other|than|your|hand|graveyard|exile|last|card|exiled|this|devoid|flashback|freerunning|cost|costs|contain|abilities|ability|equip|door|face|up|turn|unlock|pay|mana|on|you|don't|own|one|more|without|its|in|their|face-down)$/.test(w)) return null;
+    else if (/^[a-z][a-z'-]+$/.test(w) && !/^(?:with|from|that|has|have|no|exactly|three|colors|kicked|anywhere|other|than|your|hand|graveyard|exile|last|card|exiled|this|devoid|flashback|freerunning|cost|costs|contain|abilities|ability|equip|door|face|up|turn|unlock|pay|mana|on|you|don't|own|one|more|without|its|in|their|face-down)$/.test(w)) f.subs.push(w);
+    else return null;
+  }
+  return f;
+}
+/**
+ * The restriction as fields: { cast: [noun …] (spells it may pay for), ability: [noun …] (sources whose abilities it may pay
+ * for; any: every ability), unread: the part not understood, or false }. An unread part is a gap (Game#sources records it)
+ * and pays for nothing; the parts read still pay.
+ */
+function spend(text) {
+  let t = lc(text).replace(/\.$/, '').trim();
+  const sp = { cast: [], ability: [], unread: false };
+  let m;
+  if ((m = /^this mana can'?t be spent to cast (?:an? )?(non[a-z]+) spells?$/.exec(t))) { const n = nounOf(m[1].slice(3) + ' spells'); if (n) sp.cast.push(n); else sp.unread = t; return sp; }
+  if (/^this mana can'?t be spent to cast spells$/.test(t)) { sp.ability.push({ any: true, types: [], subs: [], notTypes: [] }); return sp; }                    // Thran Turbine
+  if (/^this mana can'?t be spent to cast spells from your hand$/.test(t)) { sp.cast.push(Object.assign(nounOf('spells'), { from: 'not_hand' })); sp.ability.push({ any: true, types: [], subs: [], notTypes: [] }); return sp; }
+  // Rosheen, Nexos, Elementalist's Palette: spells with {X} in their cost, and (T8) abilities with {X} in their activation cost
+  // (Game spendOnly: the ability's record is handed over with its source, { abilityOf, rec })
+  if (/^spend this mana only on costs that contain \{x\}$/.test(t)) { sp.cast.push(Object.assign(nounOf('spells'), { xCost: true })); sp.ability.push({ xAbility: true, types: [], subs: [], notTypes: [] }); return sp; }
+  if (!(m = /^spend this mana only (?:to )?(.+)$/.exec(t))) { sp.unread = t; return sp; }
+  t = m[1].replace(/,? and (?:that spell|it) can'?t be countered$/, '');           // the rider (Cavern of Souls): read with the ability (grant)
+  // alternatives: "cast X spells or activate abilities of Y", "cast X, Y, or Z spells"
+  const parts = t.split(/,? (?:or|and) (?:to )?(?=activate |cast |pay |turn |unlock |foretell |gain )|, (?=activate |cast |pay |turn |unlock |foretell |gain )/);
+  for (const p0 of parts) {
+    const p = p0.trim().replace(/^to /, '');
+    if ((m = /^cast (.+?)$/.exec(p))) {
+      const alts = m[1].split(/,? or (?=an? |[a-z]+ spells?$)/);                // "a dragon spell or an omen spell"
+      for (const a of alts) { const n = nounOf(a.replace(/\bspells?\b(?= |$)/, 'spells').trim()); if (n) sp.cast.push(n); else sp.unread = (sp.unread ? sp.unread + '; ' : '') + 'cast ' + a; }
+    } else if (/^activate (?:an? )?equip abilit(?:y|ies)$/.test(p)) {
+      sp.ability.push({ equip: true, types: [], subs: [], notTypes: [] });             // T8: Freya Crescent (an equip ability, 702.6)
+    } else if ((m = /^activate (?:an? )?abilit(?:y|ies)(?: of (.+))?$/.exec(p))) {
+      if (!m[1]) sp.ability.push({ any: true, types: [], subs: [], notTypes: [] });
+      else { const n = nounOf(m[1]); if (n) sp.ability.push(n); else sp.unread = (sp.unread ? sp.unread + '; ' : '') + p; }
+    } else sp.unread = (sp.unread ? sp.unread + '; ' : '') + p;
+  }
+  if (!sp.cast.length && !sp.ability.length && !sp.unread) sp.unread = t;
+  return sp;
+}
+/** Is this sentence a spending restriction on the mana? */
+const isSpendOnly = text => /spend this mana only|this mana can'?t be spent/i.test(String(text || ''));
+/** The restriction sentence inside a longer text, or null. */
+const spendSentence = text => { const m = /(spend this mana only[^.]*|this mana can'?t be spent[^.]*)/i.exec(String(text || '')); return m ? m[1] : null; };
+
+// ── tapped-for-mana riders (Utopia Sprawl, Mirari's Wake, Mana Flare, Mana Reflection) ─────────────────────────────────
+/**
+ * A "tapped for mana → add mana" trigger as a rule: { attached, sub, basic, permanent, whose: you|opp|any, kind:
+ * same|chosen|any|fixed, units, n, ofChosen, freeze, anyColour, sameName }. Null when it is not read (the trigger then
+ * stays an ordinary trigger, flagged by Game#audit).
+ */
+// T14 (11 Dec): the head of a mana-adding "tapped for mana" trigger, read strictly (a qualifier the old reading dropped made
+// Kinnan's "nonland permanent" add to LANDS, Regal Behemoth add without the monarch, Roxanne add for any land): every head
+// this does not read leaves the trigger unread (Game#audit records the gap; the lock gives words:trigger:tapped_for_mana).
+//   what   'land' | 'nonland' (a nonland permanent) | 'permanent' | 'creature' | 'artifact_token'
+//   sub    a basic land type;  basic, snow: the land's supertype;  attached: the permanent this Aura enchants
+//   whose  'you' | 'opp' | 'any' (who taps it / controls it);  monarch: only while this card's controller is the monarch
+//   forC   "for {C}" (Forsaken Monument): only a tap that made colorless mana;  ofChosen / landAbility / sameName as before
+const BASIC_SUB = '(?:forest|plains|island|swamp|mountain)';
+function bonusHead(t) {
+  const h = lc(t).trim().split(/,\s*/)[0].replace(/^whenever /, '');
+  const nounOf = (w, out) => {
+    let m;
+    if (/^(?:a |an )?land$/.test(w)) return Object.assign(out, { what: 'land' });
+    if ((m = /^(?:a |an )?(basic|snow) land$/.exec(w))) return Object.assign(out, { what: 'land', [m[1]]: true });
+    if ((m = new RegExp('^(?:a |an )?(' + BASIC_SUB + ')$').exec(w))) return Object.assign(out, { what: 'land', sub: m[1] });
+    if (/^(?:a )?permanent$/.test(w)) return Object.assign(out, { what: 'permanent' });
+    if (/^(?:a )?nonland permanent$/.test(w)) return Object.assign(out, { what: 'nonland' });
+    if (/^(?:a )?creature$/.test(w)) return Object.assign(out, { what: 'creature' });
+    // ("an artifact token", Roxanne: a Treasure is tapped AND sacrificed for its mana, and Game#sources adds no bonus to a
+    //  sacrificing ability: left unread until that is played)
+    return null;
+  };
+  let m;
+  if ((m = /^(you|a player|an opponent) taps? (.+?) for (mana|\{c\})( while you're the monarch)?$/.exec(h))) {
+    const out = { whose: m[1] === 'you' ? 'you' : m[1] === 'an opponent' ? 'opp' : 'any' };
+    if (m[3] !== 'mana') out.forC = true;
+    if (m[4]) out.monarch = true;
+    return nounOf(m[2], out);
+  }
+  if ((m = new RegExp('^enchanted (land|' + BASIC_SUB + ') is tapped for mana$').exec(h))) return Object.assign({ whose: 'any', what: 'land', attached: true }, m[1] !== 'land' ? { sub: m[1] } : {});
+  if ((m = new RegExp('^(an? (?:basic |snow )?land|an? ' + BASIC_SUB + ')( you control)? is tapped for mana( of the chosen colou?r)?$').exec(h))) {
+    const out = nounOf(m[1], { whose: m[2] ? 'you' : 'any' }); if (!out) return null;
+    if (m[3]) out.ofChosen = true;
+    return out;
+  }
+  if (/^a land's ability causes you to add one or more mana of the chosen colou?r$/.test(h)) return { whose: 'you', what: 'land', ofChosen: true, landAbility: true };
+  if (/^a land with the same name as the exiled card is tapped for mana$/.test(h)) return { whose: 'any', what: 'land', sameName: true };
+  return null;
+}
+function bonus(def, a) {
+  const t = a.text || '', sub = (a.trigger.subject || {});
+  const hd = bonusHead(t);
+  if (!hd) return null;
+  const sp = { text: t, attached: /\benchanted (land|forest|plains|island|swamp|mountain)\b/i.test(t) || /^enchanted /i.test(sub.text || ''),
+    sub: null, basic: /\bbasic land\b/i.test(t), permanent: /\btaps? a permanent\b|\bpermanent is tapped\b/i.test(t), whose: 'any', n: 1, units: null, kind: null,
+    ofChosen: /(tapped for|add one or more) mana of the chosen colou?r/i.test(t), sameName: /same name as the exiled card/i.test(t) };
+  const sm = /\b(?:a|an|enchanted) (forest|plains|island|swamp|mountain)\b/i.exec(t);
+  if (sm) sp.sub = lc(sm[1]);
+  if (/^whenever you tap\b|^whenever a land'?s ability causes you\b/i.test(t) || a.trigger.controller_scope === 'you' && !sp.attached) sp.whose = 'you';
+  else if (/^whenever an opponent taps\b/i.test(t) || a.trigger.controller_scope === 'opponent') sp.whose = 'opp';
+  const effs = a.effects || [];
+  // Vorinclex's other half: "that land doesn't untap during its controller's next untap step".
+  if (effs.length && effs.every(e => e.op !== 'add_mana') && /doesn'?t untap during its controller'?s next untap step/i.test(t)) { sp.freeze = true; return sp; }
+  const e = effs.length === 1 && effs[0].op === 'add_mana' ? effs[0] : null;
+  if (!e) return null;
+  const m = String(e.mana || '') + ' ' + (e.text || '') + ' ' + t.replace(/^[^,]*,\s*/, '');
+  const n = e.n && e.n.kind === 'fixed' ? +e.n.value : null;
+  if (/any type that (?:land|permanent|artifact token|creature) produced/i.test(m)) { sp.kind = 'same'; sp.n = n || 1; }   // (T14: Kinnan's permanent, Roxanne's artifact token)
+  else if (/(of )?the chosen colou?r|of that colou?r/i.test(m)) { sp.kind = 'chosen'; sp.n = n || 1; }
+  else if (/any combination of colou?rs|any colou?r|\bany\b/i.test(m)) { sp.kind = 'any'; sp.anyColour = colours(e.mana, (e.text || '') + ' ' + t) === 'any'; sp.n = n || (/\btwo\b/i.test(m) ? 2 : 1); }
+  else {
+    // the pips may be in the mana field, as a bare letter, or only in the text: counted once, from the first that has them
+    const pipsOf = x => (String(x || '').match(/\{([WUBRGC])\}/gi) || []).map(y => y[1].toUpperCase());
+    const once = pipsOf(e.mana).length ? pipsOf(e.mana) : /^[WUBRGC]$/i.test(String(e.mana || '').trim()) ? [String(e.mana).trim().toUpperCase()] : pipsOf(e.text).length ? pipsOf(e.text) : pipsOf(t.replace(/^[^,]*,/, ''));
+    if (!once.length) return null;
+    sp.kind = 'fixed'; sp.units = once; sp.n = once.length;
+  }
+  if (sp.sameName && sp.kind !== 'same') return null;     // Extraplanar Lens: "one mana of any type that land produced", for the imprinted land's name
+  // T14: the head's own reading wins over the loose one above (bonusHead)
+  Object.assign(sp, { what: hd.what, attached: !!hd.attached, sub: hd.sub || null, basic: !!hd.basic, snow: !!hd.snow, whose: hd.whose, monarch: !!hd.monarch, forC: !!hd.forC,
+    ofChosen: !!hd.ofChosen || sp.ofChosen, sameName: !!hd.sameName, permanent: hd.what !== 'land' });
+  if (sp.attached) sp.whose = 'any';
+  return sp;
+}
+/** "If you tap a permanent for mana, it produces twice / three times as much of that mana instead": the factor (1 = none). */
+function mult(def) {
+  let k = 1;
+  for (const m of String((def && def.text) || '').matchAll(/if you tap a permanent for mana, it produces (twice|three times) as much of that mana instead/gi)) k *= m[1].toLowerCase() === 'twice' ? 2 : 3;
+  return k;
+}
+/** The replacement sentence mult() reads (rules.js files it as read elsewhere). */
+const isMultLine = text => /^if you tap a permanent for mana, it produces (twice|three times) as much of that mana instead\.?$/.test(lc(text).trim());
+/** The printed "Whenever you tap a land for mana, add one mana of any type that land produced" line (rows whose data lost it). */
+const isLandSameLine = line => /^whenever (you tap a land|a player taps a land) for mana, (that player )?adds? (one|an additional) mana of any type that land produced\.?$/i.test(String(line || '').trim());
+/** Does a tapped-for-mana trigger's text say it adds mana (so one not read as a rider is a gap, not an ordinary trigger)? */
+const addsMana = text => /\badds?\b[^.]*\bmana\b|\badd \{|\badds? (?:an additional |one additional )\{/i.test(String(text || '').replace(/^[^,]*,/, ''));   // (T14: "add an additional {C}", Forsaken Monument)
+
+// ── mana that is not lost ──────────────────────────────────────────────────────────────────────────────────────────────
+/**
+ * "You don't lose unspent green mana as steps and phases end" / "If you would lose unspent mana, that mana becomes colorless
+ * instead": { colors (null = every colour), into (the colour lost mana becomes instead, or null) } | null.
+ */
+function persists(text, kind) {
+  const t = lc(text);
+  if (!(kind === 'mana_persists' || /don'?t lose (this|unspent [a-z ]*)?\s*mana as steps and phases end|would lose unspent mana/.test(t))) return null;
+  const into = /becomes? (colorless|white|blue|black|red|green)(?: instead)?/.exec(t);
+  if (into) return { colors: null, into: COL[into[1]] };
+  if (/converts?/.test(t)) return null;
+  const m = /don'?t lose unspent ([a-z]+) mana/.exec(t) || /unspent ([a-z]+) mana/.exec(t);
+  return { colors: m && COL[m[1]] && m[1] !== 'colorless' ? [COL[m[1]]] : null, into: null };
+}
+
+// ── abilities ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+/** The ability-level reading of an ability holding an add_mana: { only, onlyText, rider }. */
+function ability(a) {
+  if (!a) return null;
+  if (a.rdMana) return a.rdMana;
+  const txt = String(a.text || '');
+  const sentence = spendSentence(txt) || (a.effects || []).map(e => spendSentence(e && e.text)).find(Boolean) || a.rdSpendText || null;
+  const effs = a.effects || [];
+  // "Until end of turn, you don't lose this mana as steps and phases end" (Rousing Refrain, Sakura-Tribe Springcaller): THIS
+  // mana is kept until the turn ends (a restriction beside the add, or the add's own words).
+  const lasts = effs.some(e => e && e.op === 'add_mana' && e.rd && e.rd.lasts === 'turn') || effs.some(e => e && e.op === 'restriction' && e.restriction_kind === 'mana_persists' && (e.duration === 'eot' || /this mana/i.test(e.text || ''))) || /until end of turn, you don'?t lose this mana/i.test(txt) ? 'turn'
+    : /this mana lasts until end of combat/i.test(txt) ? 'combat' : null;
+  // "If that mana is spent on a creature spell, it gains haste" (Hall of the Bandit Lord): a branch on the mana's own spell.
+  let grant = null;
+  // (T23: "If that mana is spent on an instant or sorcery spell, that spell can't be countered", Boseiju, Who Shelters All: kw
+  //  'uncounterable', Game#cast sets the spell's own obj.uncounterable; `on` may name two types)
+  // (T25: a subtype too ("a Dragon creature spell", Carnelian Orb of Dragonkind): `sub`)
+  for (const e of effs) if (e && e.op === 'branch' && e.condition && /^if that mana is spent on an? (?:([a-z]+) )?(creature|artifact|instant|sorcery|enchantment)(?: or (instant|sorcery))? spell$/i.test(String(e.condition.text || '').trim()) && (e.sub || []).length === 1
+    && ((e.sub[0].op === 'grant_keyword' && ((e.sub[0].rd && e.sub[0].rd.kw) || e.sub[0].keyword)) || (e.sub[0].op === 'restriction' && /^(?:that spell|it) can'?t be countered\.?$/i.test(String(e.sub[0].text || '').trim())))) {
+    const om = /spent on an? (?:([a-z]+) )?(creature|artifact|instant|sorcery|enchantment)(?: or ([a-z]+))? spell/i.exec(e.condition.text);
+    grant = { on: om[2].toLowerCase(), on2: om[3] ? om[3].toLowerCase() : null, sub: om[1] ? om[1].toLowerCase() : null, kw: e.sub[0].op === 'restriction' ? 'uncounterable' : lc((e.sub[0].rd && e.sub[0].rd.kw) || e.sub[0].keyword), branch: e };
+    try { Object.defineProperty(e, 'rdBy', { value: 'add_mana', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }   // K5: the branch is this rider (the lock passes it; Game#cast runs it)
+  }
+  // (T23) the same rider filed as the restriction itself under the condition (Boseiju, Who Shelters All)
+  if (!grant) for (const e of effs) if (e && e.op === 'restriction' && e.condition && /^if that mana is spent on an? (creature|artifact|instant|sorcery|enchantment)(?: or (instant|sorcery))? spell$/i.test(String(e.condition.text || '').trim()) && /^(?:that spell|it) can'?t be countered\.?$/i.test(String(e.text || '').trim())) {
+    const om = /spent on an? ([a-z]+)(?: or ([a-z]+))? spell/i.exec(e.condition.text);
+    grant = { on: om[1].toLowerCase(), on2: om[2] ? om[2].toLowerCase() : null, kw: 'uncounterable', branch: e };
+    try { Object.defineProperty(e, 'rdBy', { value: 'add_mana', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }
+  }
+  // T40: "This mana can't be spent to pay generic mana costs" (Jegantha, the Wellspring) limits what part of a cost it pays, not
+  // which spell: rd.noGeneric (Game#sources marks each unit with NO_GENERIC; mana.js never spends such a unit on generic).
+  const noGeneric = !!sentence && /^this mana can'?t be spent to pay generic mana costs\.?$/i.test(String(sentence).trim());
+  const out = { only: sentence && !noGeneric ? spend(sentence) : null, onlyText: sentence, lasts, grant, rider: /\b(?:when(?:ever)?|if) you spend this mana\b|\b(?:that|this) mana is spent\b/i.test(txt) };
+  if (noGeneric) out.noGeneric = true;
+  { const rh = revealHand(txt); if (rh) out.revealHand = rh; }
+  Object.assign(out, extras(a, out));
+  try { a.rdMana = out; } catch (_) { /* frozen */ }
+  return out;
+}
+
+// ── what else a mana ability does as it resolves (605.3) ────────────────────────────────────────────────────────────
+// P9c. `branches`: "If you control an Urza's Mine and an Urza's Power-Plant, add {C}{C}{C} instead" (Urza's lands, River of
+// Tears, Ilysian Caryatid, Leafkin Druid): [{ e, instead }], a branch whose effects are all adds, its condition read by
+// read/branch.js (Game#sources asks filter.condition; true: its mana replaces (instead) or adds to what came before).
+// `riders`: the other effects that happen as the mana is made (The Great Henge's "You gain 2 life", Twitching Doll's nest
+// counter, the Eggs' draw, Grove of the Burnwillows' "Each opponent gains 1 life", depletion lands' "If there are no depletion
+// counters on this land, sacrifice it"): run by Game#pay / legal.js tapForMana with the source as `src`. Only ops that do what
+// their words say at once (RIDER_OPS) with no condition or an "If …" one branch.js reads. `unreadRider`: the words of an effect
+// that is neither (a delayed "at the beginning of the next turn's upkeep", "when you next cast", "doesn't untap", a lose_life
+// whose words say damage): Game#sources makes the mana and records a gap for it; the card lock keeps the card out of verified.
+// (T40: 'roll_die', a plain roll with no target and no result table: Vexing Puzzlebox's "Roll a d20"; its "whenever you roll" is a trigger)
+// (T67: 'remove_counter', "Add {U}. Remove a time counter from this land.", Temple of Cyclical Time: the counter it names, from the
+// source itself; read/remove_counter.js reads it, a form it leaves unread records its own gap)
+const RIDER_OPS = new Set(['gain_life', 'lose_life', 'put_counter', 'draw', 'mill', 'sacrifice_forced', 'roll_die', 'remove_counter']);
+const DELAYED = /\b(?:at the beginning of the next|when you next|until (?:your next|end of)|next untap step|when you do\b)/i;
+function plainRoll(e, a) {
+  if (e.target || (e.sub || []).length || e.then || e.else) return false;
+  let r = e.rd; if (!r) { try { r = require('./roll_die').read(e, a, null); } catch (_) { r = null; } }
+  return !!r && !r.unread && r.form === 'roll' && !r.keep && !(r.table || []).length;
+}
+const FREEZE_SELF = /^this (?:land|artifact|creature|permanent) doesn'?t untap during (?:your|its controller'?s) next untap step\.?$/i;
+// T76: "{T}: Reveal any number of artifact cards in your hand. Add {C}{C} for each card revealed this way." (Metalworker,
+// Sacellum Godspeaker): { words, units: ['C','C'], types: [...], minPower }. Game#sources makes the mana for as many matching
+// cards as are in the hand (revealing more than needed costs nothing: the planner spends only what it uses) and reveals them.
+const REVEAL_HAND = /^\{T\}: reveal any number of ((artifact|creature|land|enchantment|instant|sorcery|legendary) cards?(?: with power (\d+) or greater)?) (?:in|from) your hand\. add ((?:\{[WUBRGC]\})+) for each card revealed this way\.?$/i;
+function revealHand(txt) {
+  const m = REVEAL_HAND.exec(String(txt || '').trim());
+  if (!m) return null;
+  return { words: m[1].toLowerCase(), type: m[2].toLowerCase(), minPower: m[3] != null ? +m[3] : null, units: m[4].match(/[WUBRGC]/g) };
+}
+/** T76: the cards in `hand` (game objects) a revealHand reading counts. */
+function revealHandCards(rh, hand) {
+  return (hand || []).filter(o => { const d = o.def; if (!d) return false;
+    const typed = rh.type === 'legendary' ? !!(d.supertypes && d.supertypes.has('legendary')) : d.types.has(rh.type);
+    return typed && (rh.minPower == null || (d.types.has('creature') && Number(d.basePower) >= rh.minPower)); });
+}
+/** T76: "Note the type of mana spent to pay this activation cost" (Jeweled Amulet): Game#activate keeps it as obj.notedMana. */
+const NOTES_MANA = /\bnote the type of mana spent to pay this activation cost\b/i;
+function notesMana(text) { return NOTES_MANA.test(String(text || '')); }
+function extras(a, rd) {
+  let RB = null; try { RB = require('./branch'); } catch (_) { RB = null; }
+  const txt = lc(a.text), branches = [], riders = [];
+  let unreadRider = null, freeze = false;
+  const condOk = c => !c || (/^if\b/i.test(String(c.text || '').trim()) && !DELAYED.test(c.text || '') && !!RB && RB.isRead(c));
+  const plain = e => RIDER_OPS.has(e.op) && !DELAYED.test(e.text || '') && condOk(e.condition) && !(e.op === 'lose_life' && /\bdeals? \d+ damage\b/.test(txt)) && !(e.op === 'roll_die' && !plainRoll(e, a));
+  for (const e of a.effects || []) {
+    if (!e || !e.op || e.op === 'add_mana' || e.op === 'damage' || e.op === 'choose' || e.op === 'modal') continue;
+    if (e.op === 'restriction' && (rd.only || rd.noGeneric || rd.lasts || e.restriction_kind === 'mana_persists')) continue;
+    if (e.op === 'branch' && rd.grant && rd.grant.branch === e) continue;
+    // T58: "This land doesn't untap during your next untap step." (Cinder Marsh, Rootwater Depths, Cloudcrest Lake): the source
+    // itself, frozen as it is tapped (rd.freeze; Game#manaTapped sets obj.frozen, as for Vorinclex's bonus)
+    if (e.op === 'restriction' && !e.condition && FREEZE_SELF.test(String(e.text || '').trim()) && FREEZE_SELF.test((txt.match(/[^.:]*doesn'?t untap during [^.]*\./) || [''])[0].trim())) { freeze = true; continue; }
+    if (e.op === 'branch' && e.condition && (e.sub || []).length && e.sub.every(x => x && x.op === 'add_mana')) {
+      if (RB && RB.flow(e.condition, 35)) continue;          // the counter form ("If it has a luck counter on it"): Game#sources reads it
+      if (!condOk(e.condition)) { unreadRider = unreadRider || ('mana condition: ' + (e.condition.text || '')); continue; }
+      const c = lc(e.condition.text).trim(), i = c ? txt.indexOf(c) : -1, sent = i >= 0 ? txt.slice(i, (txt.indexOf('.', i) + 1 || txt.length + 1) - 1) : lc(e.text);
+      branches.push({ e, instead: /\binstead\b/.test(sent) || /\binstead\b/.test(lc(e.text)) });
+      continue;
+    }
+    if (rd.rider) continue;                                  // "when you spend this mana": read by branch.js W(72)/W(73), not a rider
+    if (e.op === 'branch' && condOk(e.condition) && (e.sub || []).length && e.sub.every(plain)) { riders.push(e); continue; }
+    if (plain(e)) { riders.push(e); continue; }
+    unreadRider = unreadRider || (e.op + ': ' + String(e.text || a.text || '').slice(0, 120));
+  }
+  return { branches, riders, unreadRider, freeze };
+}
+
+/** Read every add_mana effect of a card definition as it is loaded (cards.js castOptions). */
+function parse(def) {
+  const walk = (effs, words) => {
+    let any = false;
+    for (const e of effs || []) {
+      if (!e || typeof e !== 'object') continue;
+      if (e.op === 'add_mana') { kindOf(e, words); any = true; }
+      for (const k of ['sub', 'then', 'else']) if (Array.isArray(e[k]) && walk(e[k], e.text || words)) any = true;
+      if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) if (walk(Array.isArray(o) ? o : [o], e.text || words)) any = true;
+    }
+    return any;
+  };
+  // The mana's spend rider filed apart, as a card-level restriction ("{T}: Add {C}{C}. This mana can't be spent to cast
+  // nonartifact spells.": The Mightstone and Weakstone): given back to the one mana ability it is printed right after.
+  { const lcs = x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const riders = ((def && def.restrictions) || []).filter(r => r && (r.kind || 'other') === 'other' && spendSentence(r.text));
+    const mas = ((def && def.abilities) || []).filter(a => a && a.kind === 'mana' && !spendSentence(a.text) && !(a.effects || []).some(e => spendSentence(e && e.text)));
+    if (riders.length === 1 && mas.length === 1) {
+      const sen = spendSentence(riders[0].text), at = lcs(mas[0].text).replace(/\.$/, '');
+      if (lcs((def && def.text) || '').includes(at + '. ' + lcs(sen))) Object.defineProperty(mas[0], 'rdSpendText', { value: sen, enumerable: false, configurable: true, writable: true });
+    } }
+  for (const a of (def && def.abilities) || []) {
+    if (!a || !walk(a.effects, a.text || '')) continue;
+    ability(a);
+    // "…of that type instead": the kind of the add before it in the same ability, every unit one type.
+    const adds = []; const all = l => { for (const e of l || []) { if (!e) continue; if (e.op === 'add_mana') adds.push(e); for (const k of ['sub', 'then', 'else']) if (Array.isArray(e[k])) all(e[k]); } }; all(a.effects);
+    for (let i = 1; i < adds.length; i++) if (adds[i].rd && adds[i].rd.colours === 'same_as_before' && adds[i - 1].rd && adds[i - 1].rd.colours !== 'same_as_before')
+      adds[i].rd = Object.assign({}, adds[i - 1].rd, { n: adds[i].rd.n, oneColour: true, unread: null, instead: adds[i].rd.instead });
+    // "If you tap a permanent for mana, it produces twice / three times as much" (Mana Reflection): read as def.manaMult (mult()).
+    if (a.kind === 'replacement' && isMultLine(a.text)) for (const e of adds) e.rd = Object.assign(e.rd || {}, { colours: 'mult', unread: null });
+  }
+}
+
+module.exports = { FREEZE_SELF, bonusHead, ANY, COL, read, colours, kindOf, anyUnit, oneColour, count, units, produced, perRep, anyish, spend, isSpendOnly, spendSentence, persists, bonus, mult, isMultLine, isLandSameLine, addsMana, ability, parse, revealHand, revealHandCards, notesMana };

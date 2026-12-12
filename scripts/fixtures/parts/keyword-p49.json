@@ -1,0 +1,33 @@
+{
+ "part": "keyword:treasure / food / investigate / amass / incubate (P49)",
+ "reader": [
+  { "card": "Deadly Dispute", "kw": "treasure", "want": { "forms": ["make"] } },
+  { "card": "Smothering Tithe", "kw": "treasure", "want": { "forms": ["make"] } },
+  { "card": "An Offer You Can't Refuse", "kw": "treasure", "want": { "forms": ["make"] } },
+  { "card": "Dockside Extortionist", "kw": "treasure", "want": { "forms": ["make"] } },
+  { "card": "Captain Lannery Storm", "kw": "treasure", "want": { "forms": ["make", "sac_trigger", "sacrifice"] } },
+  { "card": "Revel in Riches", "kw": "treasure", "want": { "forms": ["make", "count"] } },
+  { "card": "Academy Manufactor", "kw": "treasure", "want": { "forms": ["replace", "make"] } },
+  { "card": "Mastermind Plum", "kw": "treasure", "want": { "forms": ["make", "spent"] } },
+  { "card": "Smaug, Wicked Worm", "kw": "treasure", "want": { "forms": ["make", "spent"] } },
+  { "card": "Goldspan Dragon", "kw": "treasure", "want": { "forms": ["make", "grant"] } },
+  { "card": "Gilded Goose", "kw": "food", "want": { "forms": ["make", "sacrifice"] } },
+  { "card": "Tireless Provisioner", "kw": "food", "want": { "forms": ["make"] } },
+  { "card": "Peregrin Took", "kw": "food", "want": { "forms": ["replace", "sacrifice"] } },
+  { "card": "Trail of Crumbs", "kw": "food", "want": { "forms": ["make", "sac_trigger", "sacrifice"] } },
+  { "card": "Nuka-Cola Vending Machine", "kw": "food", "want": { "forms": ["make", "sac_trigger", "sacrifice"] } },
+  { "card": "Tireless Tracker", "kw": "investigate", "want": { "forms": ["make", "sac_trigger", "sacrifice"] } },
+  { "card": "Forensic Gadgeteer", "kw": "investigate", "want": { "forms": ["make"] } },
+  { "card": "Tamiyo's Journal", "kw": "investigate", "want": { "forms": ["make", "sacrifice"] } },
+  { "card": "Piper Wright, Publick Reporter", "kw": "investigate", "want": { "forms": ["make", "sac_trigger", "sacrifice"] } },
+  { "card": "Merchant of Truth", "kw": "investigate", "unread": true },
+  { "card": "Orcish Bowmasters", "kw": "amass", "want": { "forms": ["make"], "amass": [{ "n": 1, "sub": "orc" }] } },
+  { "card": "Dreadhorde Invasion", "kw": "amass", "want": { "amass": [{ "n": 1, "sub": "zombie" }] } },
+  { "card": "Barad-dûr", "kw": "amass", "want": { "forms": ["make"], "amass": [{ "n": "x", "sub": "orc" }] } },
+  { "card": "Great Goblin, Foul-Hearted", "kw": "amass", "unread": true },
+  { "card": "Chrome Host Seedshark", "kw": "incubate", "want": { "forms": ["make"], "incubate": ["x"] } },
+  { "card": "Sunfall", "kw": "incubate", "want": { "forms": ["make"], "incubate": ["x"] } },
+  { "card": "Excise the Imperfect", "kw": "incubate", "want": { "forms": ["make"] } },
+  { "card": "Progenitor Exarch", "kw": "incubate", "unread": true }
+ ]
+}

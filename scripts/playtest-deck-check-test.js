@@ -85,7 +85,7 @@ function fakeDb(o) {
     check('plain reasons: a keyword is quoted from its line of the card', DC.plainReason('keyword: sneak', 'Sneak {1}{R}{R} (You may cast this…)\nFlying') === "the engine can't yet do: Sneak {1}{R}{R}");
     // steady: the same deck version gets the same verdict, every time and in every process
     const seedFrom = DC.listHash({ commander: cmd.name, cards: noIr.cards });
-    const a = DC.checkSnapshot(odd, sparring, { games: 6, seedFrom }), b = DC.checkSnapshot(odd, sparring.slice().reverse(), { games: 6, seedFrom });
+    const a = DC.checkSnapshot(odd, sparring, { games: 6, seedFrom, budgetMs: Infinity }), b = DC.checkSnapshot(odd, sparring.slice().reverse(), { games: 6, seedFrom, budgetMs: Infinity });
     check('steady: the same deck and list hash give the same verdict (sparring order does not matter)', JSON.stringify(a.problems) === JSON.stringify(b.problems) && a.games === 6 && b.games === 6, [a.problems, b.problems]);
     // truthful: the engine's own safety caps never block, a loop still does
     check('a safety cap is not a card the engine cannot do: mana, permanents, multipliers, repeat counts', ['mana from one source capped at 60', 'permanent cap reached', 'damage multiplier capped at 64', 'repeat count capped at 50: x', 'token/counter/proliferate multiplier capped (64/64/8)'].every(r => DC.plainReason(r, 'Some text.') === null));
@@ -105,9 +105,9 @@ function fakeDb(o) {
     check('every "can\'t yet do" reason in these checks is a sentence of the card (ends like one)', every.length > 0 && every.every(x => /[.!?)"]$|^the engine can't yet do: [A-Z][^:]*\S$/.test(x)), every);
   }
 
-  console.log('Scute Swarm: the token-copy cap is a safety cap');
+  console.log('Scute Swarm: no cap on token copies that trigger themselves (Will, 10 Dec)');
   {
-    // The engine still stops at 64 token copies that trigger themselves (Game#createToken) …
+    // Game#createToken makes every copy (only the general permanent cap remains) …
     const sim = require('../engine2/sim'), pc = require('./fixtures/playtest-cards.json').cards;
     const scute = pc.find(c => c.name === 'Scute Swarm'), isl = pc.find(c => c.name === 'Island');
     const snap = { name: 'Scute', commander: cmd.name, cards: [cmd, Object.assign({}, scute, { qty: 1 }), Object.assign({}, isl, { qty: 98 })] };
@@ -115,10 +115,10 @@ function fakeDb(o) {
     const sw = g.you.library.find(o => o.def.name === 'Scute Swarm'); g.move(sw, 'battlefield');
     let made = 0; for (let i = 0; i < 70; i++) if (g.createToken(sw.def)) made++;
     const recs = [...(g.skips.get('Scute Swarm') || [])];
-    check('the engine still caps Scute Swarm copies at 64 and records it', made === 64 && recs.includes('token copies with triggers capped at 64'), { made, recs });
-    // … and the gate reads that record as a cap: logged as a note, the deck is not blocked.
+    check('the engine makes all 70 Scute Swarm copies and records no cap', made === 70 && !recs.length, { made, recs });
+    // … and the deck passes with no note about it.
     const r = DC.problemsOf(snap, [g.skips]);
-    check('…a deck with Scute Swarm passes: the cap is a note, not a problem', r.problems.length === 0 && r.notes.some(n => /Scute Swarm: token copies with triggers capped at 64/.test(n)), r);
+    check('…a deck with Scute Swarm passes, with no Scute Swarm note', r.problems.length === 0 && !r.notes.some(n => /Scute Swarm/.test(n)), r);
     check('…only that cap: a token-copy gap that is not the cap still blocks', !!DC.plainReason('token copies with triggers not modelled', '') && !!DC.plainReason('token copies with triggers capped at 64 (and something else)', ''));
     const odd = Object.assign({}, snap, { cards: snap.cards.concat([{ name: 'Test Frobnicator', qty: 1, row: { oracle_id: 'test-frob', name: 'Test Frobnicator', oracle_text: 'When this creature enters, frobnicate target creature.' }, ir: {} }]) });
     const r2 = DC.problemsOf(odd, [g.skips, new Map([['Test Frobnicator', new Set(['frobnicate not modelled'])]])]);

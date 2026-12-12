@@ -1,0 +1,1148 @@
+{
+ "part": "keyword:dash",
+ "ops": [],
+ "cards": "./fixtures/parts/keyword-k2-cards.json",
+ "rows": [
+  {
+   "card": "Ragavan, Nimble Pilferer",
+   "text": "Dash {1}{R}",
+   "variation": "dash {1}{R} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Ragavan, Nimble Pilferer:dash:{1}{R}",
+      "read": "kw:Ragavan, Nimble Pilferer:dash:read",
+      "not words:keyword": "part:Ragavan, Nimble Pilferer:dash:not"
+     }
+    },
+    {
+     "cast": "me:Ragavan, Nimble Pilferer",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Ragavan, Nimble Pilferer": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Ragavan, Nimble Pilferer:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Ragavan, Nimble Pilferer": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Flamerush Rider",
+   "text": "Dash {2}{R}{R}",
+   "variation": "dash {2}{R}{R} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Flamerush Rider:dash:{2}{R}{R}",
+      "read": "kw:Flamerush Rider:dash:read",
+      "not words:keyword": "part:Flamerush Rider:dash:not"
+     }
+    },
+    {
+     "cast": "me:Flamerush Rider",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "C",
+      "R",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Flamerush Rider": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Flamerush Rider:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Flamerush Rider": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kolaghan, the Storm's Fury",
+   "text": "Dash {3}{B}{R}",
+   "variation": "dash {3}{B}{R} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Kolaghan, the Storm's Fury:dash:{3}{B}{R}",
+      "read": "kw:Kolaghan, the Storm's Fury:dash:read",
+      "not words:keyword": "part:Kolaghan, the Storm's Fury:dash:not"
+     }
+    },
+    {
+     "cast": "me:Kolaghan, the Storm's Fury",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "B",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Kolaghan, the Storm's Fury": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Kolaghan, the Storm's Fury:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Kolaghan, the Storm's Fury": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Riders of Rohan",
+   "text": "Dash {4}{R}{W}",
+   "variation": "dash {4}{R}{W} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Riders of Rohan:dash:{4}{R}{W}",
+      "read": "kw:Riders of Rohan:dash:read",
+      "not words:keyword": "part:Riders of Rohan:dash:not"
+     }
+    },
+    {
+     "cast": "me:Riders of Rohan",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "R",
+      "W"
+     ]
+    },
+    {
+     "where": {
+      "me:Riders of Rohan": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Riders of Rohan:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Riders of Rohan": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mardu Strike Leader",
+   "text": "Dash {3}{B}",
+   "variation": "dash {3}{B} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Mardu Strike Leader:dash:{3}{B}",
+      "read": "kw:Mardu Strike Leader:dash:read",
+      "not words:keyword": "part:Mardu Strike Leader:dash:not"
+     }
+    },
+    {
+     "cast": "me:Mardu Strike Leader",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "B"
+     ]
+    },
+    {
+     "where": {
+      "me:Mardu Strike Leader": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Mardu Strike Leader:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Mardu Strike Leader": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mardu Shadowspear",
+   "text": "Dash {1}{B}",
+   "variation": "dash {1}{B} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Mardu Shadowspear:dash:{1}{B}",
+      "read": "kw:Mardu Shadowspear:dash:read",
+      "not words:keyword": "part:Mardu Shadowspear:dash:not"
+     }
+    },
+    {
+     "cast": "me:Mardu Shadowspear",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "B"
+     ]
+    },
+    {
+     "where": {
+      "me:Mardu Shadowspear": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Mardu Shadowspear:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Mardu Shadowspear": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Death-Greeter's Champion",
+   "text": "Dash {3}{R}",
+   "variation": "dash {3}{R} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Death-Greeter's Champion:dash:{3}{R}",
+      "read": "kw:Death-Greeter's Champion:dash:read",
+      "not words:keyword": "part:Death-Greeter's Champion:dash:not"
+     }
+    },
+    {
+     "cast": "me:Death-Greeter's Champion",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Death-Greeter's Champion": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Death-Greeter's Champion:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Death-Greeter's Champion": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Zurgo Bellstriker",
+   "text": "Dash {1}{R}",
+   "variation": "dash {1}{R} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Zurgo Bellstriker:dash:{1}{R}",
+      "read": "kw:Zurgo Bellstriker:dash:read",
+      "not words:keyword": "part:Zurgo Bellstriker:dash:not"
+     }
+    },
+    {
+     "cast": "me:Zurgo Bellstriker",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Zurgo Bellstriker": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Zurgo Bellstriker:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Zurgo Bellstriker": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mardu Scout",
+   "text": "Dash {1}{R}",
+   "variation": "dash {1}{R} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Mardu Scout:dash:{1}{R}",
+      "read": "kw:Mardu Scout:dash:read",
+      "not words:keyword": "part:Mardu Scout:dash:not"
+     }
+    },
+    {
+     "cast": "me:Mardu Scout",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Mardu Scout": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Mardu Scout:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Mardu Scout": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goblin Heelcutter",
+   "text": "Dash {2}{R}",
+   "variation": "dash {2}{R} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Goblin Heelcutter:dash:{2}{R}",
+      "read": "kw:Goblin Heelcutter:dash:read",
+      "not words:keyword": "part:Goblin Heelcutter:dash:not"
+     }
+    },
+    {
+     "cast": "me:Goblin Heelcutter",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "C",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Goblin Heelcutter": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Goblin Heelcutter:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Goblin Heelcutter": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lightning Berserker",
+   "text": "Dash {R}",
+   "variation": "dash {R} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Lightning Berserker:dash:{R}",
+      "read": "kw:Lightning Berserker:dash:read",
+      "not words:keyword": "part:Lightning Berserker:dash:not"
+     }
+    },
+    {
+     "cast": "me:Lightning Berserker",
+     "mode": "dash",
+     "pool": [
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Lightning Berserker": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Lightning Berserker:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Lightning Berserker": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ambuscade Shaman",
+   "text": "Dash {3}{B}",
+   "variation": "dash {3}{B} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Ambuscade Shaman:dash:{3}{B}",
+      "read": "kw:Ambuscade Shaman:dash:read",
+      "not words:keyword": "part:Ambuscade Shaman:dash:not"
+     }
+    },
+    {
+     "cast": "me:Ambuscade Shaman",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "B"
+     ]
+    },
+    {
+     "where": {
+      "me:Ambuscade Shaman": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Ambuscade Shaman:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Ambuscade Shaman": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kolaghan Forerunners",
+   "text": "Dash {2}{R}",
+   "variation": "dash {2}{R} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Kolaghan Forerunners:dash:{2}{R}",
+      "read": "kw:Kolaghan Forerunners:dash:read",
+      "not words:keyword": "part:Kolaghan Forerunners:dash:not"
+     }
+    },
+    {
+     "cast": "me:Kolaghan Forerunners",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "C",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Kolaghan Forerunners": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Kolaghan Forerunners:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Kolaghan Forerunners": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pitiless Horde",
+   "text": "Dash {2}{B}{B}",
+   "variation": "dash {2}{B}{B} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Pitiless Horde:dash:{2}{B}{B}",
+      "read": "kw:Pitiless Horde:dash:read",
+      "not words:keyword": "part:Pitiless Horde:dash:not"
+     }
+    },
+    {
+     "cast": "me:Pitiless Horde",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "C",
+      "B",
+      "B"
+     ]
+    },
+    {
+     "where": {
+      "me:Pitiless Horde": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Pitiless Horde:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Pitiless Horde": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reckless Imp",
+   "text": "Dash {1}{B}",
+   "variation": "dash {1}{B} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Reckless Imp:dash:{1}{B}",
+      "read": "kw:Reckless Imp:dash:read",
+      "not words:keyword": "part:Reckless Imp:dash:not"
+     }
+    },
+    {
+     "cast": "me:Reckless Imp",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "B"
+     ]
+    },
+    {
+     "where": {
+      "me:Reckless Imp": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Reckless Imp:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Reckless Imp": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vaultbreaker",
+   "text": "Dash {2}{R}",
+   "variation": "dash {2}{R} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Vaultbreaker:dash:{2}{R}",
+      "read": "kw:Vaultbreaker:dash:read",
+      "not words:keyword": "part:Vaultbreaker:dash:not"
+     }
+    },
+    {
+     "cast": "me:Vaultbreaker",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "C",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Vaultbreaker": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Vaultbreaker:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Vaultbreaker": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Warbringer",
+   "text": "Dash {2}{R}",
+   "variation": "dash {2}{R} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Warbringer:dash:{2}{R}",
+      "read": "kw:Warbringer:dash:read",
+      "not words:keyword": "part:Warbringer:dash:not"
+     }
+    },
+    {
+     "cast": "me:Warbringer",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "C",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Warbringer": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Warbringer:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Warbringer": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Screamreach Brawler",
+   "text": "Dash {1}{R}",
+   "variation": "dash {1}{R} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Screamreach Brawler:dash:{1}{R}",
+      "read": "kw:Screamreach Brawler:dash:read",
+      "not words:keyword": "part:Screamreach Brawler:dash:not"
+     }
+    },
+    {
+     "cast": "me:Screamreach Brawler",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Screamreach Brawler": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Screamreach Brawler:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Screamreach Brawler": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Treetop Ambusher",
+   "text": "Dash {1}{G}",
+   "variation": "dash {1}{G} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Treetop Ambusher:dash:{1}{G}",
+      "read": "kw:Treetop Ambusher:dash:read",
+      "not words:keyword": "part:Treetop Ambusher:dash:not"
+     }
+    },
+    {
+     "cast": "me:Treetop Ambusher",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "G"
+     ]
+    },
+    {
+     "where": {
+      "me:Treetop Ambusher": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Treetop Ambusher:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Treetop Ambusher": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Alesha's Vanguard",
+   "text": "Dash {2}{B}",
+   "variation": "dash {2}{B} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Alesha's Vanguard:dash:{2}{B}",
+      "read": "kw:Alesha's Vanguard:dash:read",
+      "not words:keyword": "part:Alesha's Vanguard:dash:not"
+     }
+    },
+    {
+     "cast": "me:Alesha's Vanguard",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "C",
+      "B"
+     ]
+    },
+    {
+     "where": {
+      "me:Alesha's Vanguard": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Alesha's Vanguard:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Alesha's Vanguard": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sprinting Warbrute",
+   "text": "Dash {3}{R}",
+   "variation": "dash {3}{R} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Sprinting Warbrute:dash:{3}{R}",
+      "read": "kw:Sprinting Warbrute:dash:read",
+      "not words:keyword": "part:Sprinting Warbrute:dash:not"
+     }
+    },
+    {
+     "cast": "me:Sprinting Warbrute",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "R"
+     ]
+    },
+    {
+     "where": {
+      "me:Sprinting Warbrute": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Sprinting Warbrute:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Sprinting Warbrute": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kolaghan Skirmisher",
+   "text": "Dash {2}{B}",
+   "variation": "dash {2}{B} (702.109a): cast for its dash cost (exact mana) it has haste; at the next end step it returns to its owner's hand",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Kolaghan Skirmisher:dash:{2}{B}",
+      "read": "kw:Kolaghan Skirmisher:dash:read",
+      "not words:keyword": "part:Kolaghan Skirmisher:dash:not"
+     }
+    },
+    {
+     "cast": "me:Kolaghan Skirmisher",
+     "mode": "dash",
+     "pool": [
+      "C",
+      "C",
+      "B"
+     ]
+    },
+    {
+     "where": {
+      "me:Kolaghan Skirmisher": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Kolaghan Skirmisher:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Kolaghan Skirmisher": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ragavan, Nimble Pilferer",
+   "variation": "dash on the PERSON'S seat: the legal actions offer the dash cast; cast for {1}{R} it has haste and returns to hand at the end step (702.109a)",
+   "text": "Dash {1}{R}",
+   "human": "me",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Ragavan, Nimble Pilferer"
+      ]
+     }
+    },
+    {
+     "expect": {
+      "the person is offered dash": "legal:me:Ragavan, Nimble Pilferer:dash:yes"
+     }
+    },
+    {
+     "cast": "me:Ragavan, Nimble Pilferer",
+     "mode": "dash",
+     "pool": [
+      "R",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Ragavan, Nimble Pilferer:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Ragavan, Nimble Pilferer": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mardu Strike Leader",
+   "variation": "dash on the PERSON'S seat: the legal actions offer the dash cast (702.109a)",
+   "text": "Dash {3}{B}",
+   "human": "me",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Mardu Strike Leader"
+      ]
+     }
+    },
+    {
+     "expect": {
+      "the person is offered dash": "legal:me:Mardu Strike Leader:dash:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Flamerush Rider",
+   "variation": "dash on the PERSON'S seat: the legal actions offer the dash cast (702.109a)",
+   "text": "Dash {2}{R}{R}",
+   "human": "me",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Flamerush Rider"
+      ]
+     }
+    },
+    {
+     "expect": {
+      "the person is offered dash": "legal:me:Flamerush Rider:dash:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ragavan, Nimble Pilferer",
+   "variation": "WHO (three seats): the dashed creature returns to its OWNER's hand, no other player's (702.109a)",
+   "text": "Dash {1}{R}",
+   "seats": 3,
+   "steps": [
+    {
+     "cast": "me:Ragavan, Nimble Pilferer",
+     "mode": "dash",
+     "pool": [
+      "R",
+      "C"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": "+0",
+      "op2:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mardu Scout",
+   "variation": "dash, 400.7: a dashed creature that left and came back is a new object: the end-step trigger does not return it",
+   "text": "Dash {1}{R}",
+   "steps": [
+    {
+     "cast": "me:Mardu Scout",
+     "mode": "dash",
+     "pool": [
+      "R",
+      "C"
+     ]
+    },
+    {
+     "leave": "me:Mardu Scout",
+     "to": "hand"
+    },
+    {
+     "put": "me:Mardu Scout"
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Mardu Scout": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ragavan, Nimble Pilferer",
+   "variation": "cast normally (not dashed): no haste from dash, it stays at the end step",
+   "text": "Dash {1}{R}",
+   "steps": [
+    {
+     "cast": "me:Ragavan, Nimble Pilferer"
+    },
+    {
+     "expect": {
+      "no haste": "haskw:me:Ragavan, Nimble Pilferer:haste:no"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Ragavan, Nimble Pilferer": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Zurgo Bellstriker",
+   "variation": "cast normally (not dashed): no haste from dash, it stays at the end step",
+   "text": "Dash {1}{R}",
+   "steps": [
+    {
+     "cast": "me:Zurgo Bellstriker"
+    },
+    {
+     "expect": {
+      "no haste": "haskw:me:Zurgo Bellstriker:haste:no"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Zurgo Bellstriker": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mardu Shadowspear",
+   "variation": "cast normally (not dashed): no haste from dash, it stays at the end step",
+   "text": "Dash {1}{B}",
+   "steps": [
+    {
+     "cast": "me:Mardu Shadowspear"
+    },
+    {
+     "expect": {
+      "no haste": "haskw:me:Mardu Shadowspear:haste:no"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "where": {
+      "me:Mardu Shadowspear": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goblin Heelcutter",
+   "variation": "dashed, it attacks the turn it comes in (haste, 702.109a)",
+   "text": "Dash {2}{R}",
+   "steps": [
+    {
+     "cast": "me:Goblin Heelcutter",
+     "mode": "dash",
+     "pool": [
+      "R",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "op took 3": "life:op:37"
+     }
+    }
+   ]
+  }
+ ]
+}

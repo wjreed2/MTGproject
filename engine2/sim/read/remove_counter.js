@@ -1,0 +1,106 @@
+'use strict';
+// Reader for the part remove_counter (P26, 10 Dec): what a "remove … counters" effect takes away (122.8 is putting; removing
+// is the effect's own words), read once when the card is loaded. effects.js OPS.remove_counter reads only `e.rd`:
+//
+//   form   'kind'      counters of one named kind (rd.kind; the data's counter_kind when the words say "those" / "them")
+//          'any_kind'  counters of any kinds, the ability's controller choosing which ("Remove up to three counters from
+//                      target permanent", Glissa Sunslayer; "a counter from target nonland permanent", Thrull Parasite)
+//          'player'    a player loses all their counters ("Target opponent loses all counters", Suncleanser)
+//          'energy'    paying energy ("you may pay {E}{E}", Thriving Rhino): rd.n energy, the player's counters (107.14)
+//          'move'      the first half of "move … counters from A onto B" (read/put_counter.js marks it e.rdMove)
+//          'move_any'  "move any number of +1/+1 counters from this creature onto other creatures" (Forgotten Ancient)
+//          'by'        words another part acts on (rd.by: 'prevent_damage' for "prevent that damage and remove a counter")
+//   from   'self' (this permanent) | 'it' (the permanent the ability already names: the data's target) | 'target' |
+//          'each' (every permanent the data's filter matches)
+//   n      a number | 'x' | 'all' | 'that' (that many: the data's amount) ; upTo (none may be removed) ; may
+//   unread the words, when not understood (the handler records a gap and does nothing)
+
+const { lc, num, listOf } = require('./clauses');
+const PD = require('./prevent_damage');
+
+const KIND = "([a-z+/0-9-]+(?: [a-z]+)?)";
+const SELF = '(?:~|it|him|her|this card|this (?:creature|artifact|enchantment|land|aura|permanent|equipment|vehicle|saga|planeswalker|token))';
+const NW = '(a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\\d+)';
+const NOUN = '(?:permanent|creature|artifact|planeswalker|land|enchantment|saga|battle)';
+const TGT = '(?:up to one )?(?:another )?target (?:(?:non)?[a-z-]+ )*?' + NOUN + '(?: or ' + NOUN + ')?(?: (?:you control|an opponent controls))?';
+const IT = '(?:it|that creature|that permanent|the creature|enchanted creature)';
+
+// the rest of the sentence another op of the same ability does ("remove them all and that player loses the game": lose_game)
+const TAIL = /(?:,? and|,) (?:(?:transform|create|destroy|sacrifice|exile|put|return) |(?:that player|target player|you) (?:loses|wins) the game$).*$/;
+
+function energyN(s) {
+  let m;
+  if ((m = /^pay ((?:\{e\})+)$/.exec(s))) return m[1].length / 3;
+  if ((m = /^pay (one|two|three|four|five|six|seven|eight|nine|ten|\d+) \{e\}$/.exec(s))) return num(m[1]);
+  return null;
+}
+
+function readWords(s, e) {
+  let m;
+  s = s.replace(/[.;]$/, '').replace(/^(?:then )?(?:you may )?/, '').trim();
+  const may = /^you may /.test(s);
+  const n0 = energyN(s);
+  if (n0) return { form: 'energy', n: n0 };
+  if ((m = /^(target opponent|target player|each opponent) loses all (?:([a-z]+) )?counters$/.exec(s))) return { form: 'player', who: m[1].replace(/ /g, '_'), kind: m[2] || null, n: 'all' };
+  // "remove all counters from target creature" / "remove up to three counters from target permanent" (no kind named)
+  if ((m = new RegExp('^remove (up to )?' + NW + ' counters? from (' + TGT + ')$').exec(s))) return { form: 'any_kind', from: 'target', n: m[2] === 'x' ? 'x' : num(m[2]), upTo: !!m[1] || /^up to one /.test(m[3]) };
+  if ((m = new RegExp('^remove all counters from (' + TGT + ')$').exec(s))) return { form: 'any_kind', from: 'target', n: 'all', upTo: /^up to one /.test(m[1]) };
+  // "remove all counters from up to one target permanent or opponent" (Mutated Cultist): a permanent or an opponent (rd.orOpp)
+  if ((m = /^remove all counters from up to one target permanent or opponent$/.exec(s))) return { form: 'any_kind', from: 'target', n: 'all', upTo: true, orOpp: true };
+  if ((m = new RegExp('^remove all counters from (?:all|each) (?:permanents?|creatures?)$').exec(s))) return { form: 'any_kind', from: 'each', n: 'all' };
+  if ((m = new RegExp('^remove all counters from ' + IT + '$').exec(s))) return { form: 'any_kind', from: 'it', n: 'all' };
+  if ((m = new RegExp('^remove (?:all|those|all of the) ' + KIND + ' counters from ' + IT + '$').exec(s))) return { form: 'kind', from: 'it', kind: m[1], n: 'all' };
+  // "you may remove a slumber counter" (Arixmethes): from the permanent itself
+  if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters?$').exec(s)) && e.target && e.target.object && e.target.object.or_self) return { form: 'kind', from: 'self', kind: m[2], n: num(m[1]) };
+  // a named kind
+  if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from ' + SELF + '$').exec(s))) return { form: 'kind', from: /^(?:it|him|her)$/.test(s.split(' from ').pop()) ? 'it' : 'self', kind: m[2], n: m[1] === 'x' ? 'x' : num(m[1]) };
+  if ((m = new RegExp('^remove all ' + KIND + ' counters from ' + SELF + '$').exec(s))) return { form: 'kind', from: /^(?:it|him|her)$/.test(s.split(' from ').pop()) ? 'it' : 'self', kind: m[1], n: 'all' };
+  if ((m = /^remove (?:all of them|them all|them|those counters|all of those counters)(?: from (?:it|~))?$/.exec(s)) && e.counter_kind) return { form: 'kind', from: 'self', kind: lc(e.counter_kind), n: 'all' };
+  if ((m = new RegExp('^remove that many ' + KIND + ' counters from ' + SELF + '$').exec(s))) return { form: 'kind', from: 'self', kind: m[1], n: 'that' };
+  if ((m = new RegExp('^remove (up to )?' + NW + ' ' + KIND + ' counters? from (' + TGT + ')$').exec(s))) return { form: 'kind', from: 'target', kind: m[3], n: m[2] === 'x' ? 'x' : num(m[2]), upTo: !!m[1] || /^up to one /.test(m[4]) };
+  if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from each (?:creature|permanent|planeswalker)(?: you control)?$').exec(s))) return { form: 'kind', from: 'each', kind: m[2], n: num(m[1]) };
+  if ((m = new RegExp('^remove all ' + KIND + ' counters from (?:all|each) (?:creatures|permanents|lands)$').exec(s))) return { form: 'kind', from: 'each', kind: m[1], n: 'all' };
+  return null;
+}
+
+function read(e, a, def) {
+  if (!e || e.op !== 'remove_counter') return null;
+  const key = lc(e.text) + '|' + lc(a && a.text).length + '|' + ((def && def.name) || '') + '|' + (e.rdMove ? 'm' : '') + (e.rdBy || '');
+  if (e.rd && e.rd.key === key) return e.rd;
+  let rd = null;
+  if (e.rdMove) rd = { form: 'move' };
+  else if (e.rdBy) rd = { form: 'by', by: e.rdBy };
+  else {
+    const own = PD.norm(e.text || '', def).replace(/\.$/, '').trim();
+    if (/^(?:you may )?move any number of \+1\/\+1 counters from ~$/.test(own) && e.target && e.target.object && e.target.object.or_self) rd = { form: 'move_any' };
+    let words = own;
+    if (words && !readWords(words, e)) { const ss = PD.sentencesOf(e.text || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, '').replace(TAIL, '').trim()).filter(x => readWords(x, e)); if (ss.length === 1) words = ss[0]; }
+    if (!words) {
+      // no words of its own: the ability's one "remove" sentence (several: the effect's place among this op's effects)
+      const ss = PD.sentencesOf((a && a.text) || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, '').replace(TAIL, '').trim());
+      const mine = ss.filter(x => /^(?:then )?(?:you may )?(?:remove\b|pay [^.]*\{e\})|loses all\b.*counters/.test(x));
+      const all = listOf((a && a.effects) || [e], []).filter(x => x.op === 'remove_counter' && !x.text);
+      words = mine[Math.min(Math.max(0, all.indexOf(e)), mine.length - 1)] || '';
+    }
+    if (!rd) {
+      const may = /^(?:then )?you may /.test(words);
+      rd = readWords(words, e);
+      // "if it has ten or more point counters on it, remove them all": "them" are the counters the condition names
+      if (rd) { if (may) rd.may = true; }
+      else rd = { unread: words || lc(a && a.text) || '(no words)' };
+    }
+  }
+  rd.key = key;
+  Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
+  return rd;
+}
+
+function parse(def) {
+  if (!def) return def;
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec); if (!a) continue;
+    for (const e of listOf(a.effects, [])) if (e.op === 'remove_counter') read(e, a, def);
+  }
+  return def;
+}
+module.exports = { read, parse, readWords };

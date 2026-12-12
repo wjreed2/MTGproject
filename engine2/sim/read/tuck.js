@@ -1,0 +1,264 @@
+'use strict';
+// Reader for the part tuck (P20, 9 Dec): every wording decision about an effect that puts cards into a library is made
+// here, once, when the card is loaded. The handler (effects.js OPS.tuck, removal() for a tuck, and the tuck cases of
+// runList) reads only the fields written under `e.rd`:
+//
+//   key, own, words   what it was read from (its own words, or the ability's clause when the data gave it none)
+//   form   'permanent'   permanents on the battlefield into their OWNERS' libraries (a target, several, all of a kind, this
+//                        permanent, the event's object): removal() picks them; `pos` says where
+//          'rest'        the cards just looked at / revealed that are still in the library (ctx.revealed): "put the rest
+//                        on the bottom of your library in a random order / in any order", "… on top in any order"
+//          'hand'        cards from a hand: `n` (a number, 'all' = the whole hand, 'any' = any number), `who` 'you' | 'each'
+//          'graveyard'   cards from a graveyard: `n` (number, 'all', 'any'), `targeted`, `who` 'you' | 'each' | 'player'
+//          'self_spell'  this spell, as it finishes resolving ("Shuffle Blue Sun's Zenith into its owner's library")
+//          'self_gy'     this card, from a graveyard ("When Vigor is put into a graveyard from anywhere, shuffle it into its
+//                        owner's library")
+//          'exiled'      what this ability exiled (ctx.exiled) or exiled with this permanent, into the library
+//          'by'          another part's code does this clause (`by`: 'draw' = read/draw.js's wheel; 'counter' = a countered
+//                        spell's "instead" destination, runList; 'search' = a search's own shuffle)
+//          'unread'      not understood: the handler records a gap and does nothing
+//   pos    'top' | 'bottom' | 'shuffle' | 'nth' (`nth`: 2 = second from the top, 3 = third) | 'choice' (the owner chooses
+//          the top or the bottom) | 'choice_nth' (the owner chooses `nth` from the top or the bottom)
+//   order  'random' | 'any' (the player who puts them there chooses the order, 401.4) | null (one card)
+//   may, upTo, n, targeted, who, anaphor, chooser ('owner' | 'you'), gy (form 'hand': the graveyard goes in too)
+//   unread   the words, when not understood
+
+const { lc, num, assign, listOf } = require('./clauses');
+const VERB = /\blibrar(?:y|ies)\b|\bon the bottom\b|\bon top\b/;
+const NTH = { second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7 };
+
+function read(e, a, def, cl) {
+  if (!e || e.op !== 'tuck') return null;
+  const own = lc(e.text).replace(/\.$/, '');
+  const f = (e.target && e.target.object) || {};
+  const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (f.text || '') + '|' + (e.zone_from || '') + '|' + (e.library_position || '') + '|' + lc(e.condition && e.condition.text) + '|' + (e.rdBy || '');
+  if (e.rd && (e.rd.key === key || (e.rd.form && (!own || e.rd.own === own)))) return e.rd;
+  if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
+    walkAbility(a, def);
+    if (e.rd && e.rd.key === key) return e.rd;
+  }
+  const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
+  const rd = { key, own, words, form: null };
+  e.rd = rd;
+  classify(e, rd, words, lc(a && a.text), a, def);
+  return rd;
+}
+
+const own0 = e => lc(e && e.text).replace(/\.$/, '');
+
+function posOf(w, e) {
+  const m = /\b(second|third|fourth|fifth|sixth|seventh) from the top\b/.exec(w);
+  if (m && /\bor (?:on )?the bottom\b|\bor on the bottom\b/.test(w)) return { pos: 'choice_nth', nth: NTH[m[1]] };
+  if (m) return { pos: 'nth', nth: NTH[m[1]] };
+  if (/\b(?:their|your|its owner'?s|the) choice of the top or bottom\b|\bon the top or bottom\b|\btop or bottom of\b/.test(w)) return { pos: 'choice' };
+  if (/\bshuffles?\b[^.]*\binto\b[^.]*\blibrar/.test(w)) return { pos: 'shuffle' };
+  if (/\bon (?:the )?bottom\b|\bon the bottom\b/.test(w)) return { pos: 'bottom' };
+  if (/\bon top\b|\bon the top\b/.test(w)) return { pos: 'top' };
+  if (e.library_position === 'shuffled') return { pos: 'shuffle' };
+  if (e.library_position === 'top' || e.library_position === 'bottom') return { pos: e.library_position };
+  return null;
+}
+
+function classify(e, rd, w0, at, a, def) {
+  let w = w0;
+  const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
+  const cond = lc(e.condition && e.condition.text);
+  const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  if (e.rdBy) return set('by', { by: e.rdBy });
+  if (/^if that spell is countered this way\b/.test(cond) || / instead of into (?:that player'?s|its owner'?s|their|his or her) graveyard$/.test(w)) { const p = posOf(w, e); return set('by', Object.assign({ by: 'counter' }, p || { pos: null })); }
+  if (!w) return unread('(no words)');
+  w = w.replace(/^(?:if you do|when you do|then|and),? /, '');
+  if (/^if [^,]+, (?:instead )?(?:you may )?(?:put|shuffle)\b/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
+  rd.may = /^you may (?:put|shuffle)\b/.test(w);
+  rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of target\b/.test(w);
+  rd.targeted = /\btarget\b/.test(w);
+  rd.order = /\bin a random order\b/.test(w) ? 'random' : /\bin any order\b/.test(w) ? 'any' : null;
+  { const p = posOf(w, e); if (p) Object.assign(rd, p); }
+  // a replacement ("If ~ would be put into a graveyard from anywhere, … shuffle it into its owner's library instead")
+  // (T2: except the data's spelled-out "Hideaway N (When this land enters, look at …, exile one face down, then put the rest on
+  // the bottom in a random order.)" filed as a replacement, Windbrisk Heights: it runs as the permanent enters (Game#_entered,
+  // K8b), so its rest is the cards looked at)
+  if (a && a.kind === 'replacement' && !/^hideaway \d+ \(/.test(at)) return unread('replacement: ' + w);
+  if (/\binstead\b/.test(w) && !(e.condition || rd.branchLead)) return unread(w);
+  w = w.replace(/^instead /, '').replace(/ instead$/, '');
+  rd.words = w;
+  // "… into its owner's library just beneath the top X cards of that library, where X is the result" (Underdark Rift): X + 1
+  // from the top, X the effect's number (F.quantity: the die's result)
+  if (/ just beneath the top x cards of (?:that|its owner'?s|their) library, where x is [^,]+$/.test(w) && e.n && e.n.kind === 'x') { w = w.replace(/ just beneath the top x cards of [^,]+, where x is [^,]+$/, ''); rd.pos = 'nth'; rd.nth = 'x'; }
+  // "{5}{B}{B}: Put this card from your graveyard on top of your library" (Champion of Stray Souls)
+  { const m = /^put (?:this card|~) from your graveyard on (?:the )?(top|bottom) of your library$/.exec(w); if (m) return set('self_gy', { pos: m[1] }); }
+  // "Put one of them into your hand, put one of them on the bottom of your library, and exile one of them" (Expressive
+  // Iteration): N of the cards looked at that are left (`n`)
+  { const m = /^put (one|two|three) of them on (?:the )?(bottom|top) of your library$/.exec(w); if (m && /\b(?:look at|reveal) the top\b/.test(at)) return set('rest', { n: num(m[1]), pos: m[2], order: null }); }
+  // T2: "At the beginning of each player's draw step, that player puts the cards in their hand on the bottom of their library
+  // in any order" (Teferi's Puzzle Box): the hand of the step's player (the active player), who orders them (401.4)
+  if (/^that player puts the cards in their hand on (?:the )?(?:bottom|top) of their library in any order$/.test(w) && a && a.kind === 'triggered' && STEP_EVENTS.test((a.trigger && a.trigger.event) || '')) return set('hand', { n: 'all', who: 'that' });
+  // T2: "Look at the top card of target player's library. You may put that card on the bottom of that player's library" (Jace,
+  // the Mind Sculptor): the card looked at, in the library it was looked at in (ctx.revealed; rd.theirs)
+  { const m = /^(?:you may )?put that card on (?:the )?(bottom|top) of that player'?s library$/.exec(w); if (m && /\blook at the top card of target (?:player|opponent)'?s library\b/.test(at)) return set('rest', { pos: m[1], theirs: true, n: 1, order: null }); }
+  // T2: "For each attacking creature, its owner puts it on their choice of the top or bottom of their library" (Aetherspouts):
+  // all of them (the filter is the data's), each owner choosing for each of theirs
+  if (f.all && /^for each [a-z ]+?, its owner puts it on their choice of the top or bottom of their library$/.test(w)) w = 'its owner puts each on their choice of the top or bottom of their library';
+  // T53: "(Then) [that player puts | they put] the exiled cards that weren't cast this way / not cast this way on the bottom
+  // of that / their / your library in a random order" after an exile from the top of a library and a cast from among them
+  // (Chaos Wand, Collected Conjuring, Dazzling Sphinx): the cards this ability exiled that are
+  // still in exile (a card cast this way has left exile; form 'exiled' moves only those still there), each into its owner's
+  // library (400.3); in a random order nobody chooses, so who "puts" them changes nothing
+  if (EXILED_NOT_CAST.test(w) && sibling(a, e, 'exile') && sibling(a, e, 'play_from_zone')) return set('exiled', { pos: 'bottom', order: 'random' });
+  // T69: "Exile any number of cards from your hand face down. … Then look at the exiled cards and put them on top of your library
+  // in any order" (Scroll Rack): the cards this ability exiled (ctx.exiled), in the order their owner chooses (form 'exiled')
+  if (/^put them on top of your library in any order$/.test(w) && sibling(a, e, 'exile') && /\bexile any number of cards from your hand face down\b[^]*\bthen look at the exiled cards and put them\b/.test(at)) return set('exiled', { pos: 'top', order: 'any' });
+  // T56: "Put the rest / each other card exiled this way / the other cards exiled this way on the bottom of your library in a
+  // random order" after an exile UNTIL a card (Jodah, Codie, Invasion of Alara) and a cast from among them, nothing looked at
+  // or revealed: the rest are the cards this ability exiled still in exile (form 'exiled'); read before as 'rest' (cards still
+  // in the library), so they stayed in exile and nothing was said
+  if (/^put (?:the rest|each other card exiled this way|the other cards exiled this way) on the bottom of your library in a random order$/.test(w)
+      && sibling(a, e, 'exile') && sibling(a, e, 'play_from_zone') && /\bexile cards from the top of your library until\b/.test(at) && !/\b(?:look at|reveals?|revealed)\b/.test(at))
+    return set('exiled', { pos: 'bottom', order: 'random' });
+  // T53: "Choose up to three target cards in graveyards. The owners of those cards shuffle them into their libraries" (Turn the
+  // Earth, Those Old Scientists): targets in any graveyard, each shuffled into its owner's library
+  if (e.zone_from === 'graveyard' && e.target && e.target.n_targets && /^(?:choose (?:up to )?\w+ target cards? in graveyards\. )?the owners? of (?:those|that|the) cards? shuffles? (?:them|it) into their librar(?:y|ies)$/.test(w))
+    return set('graveyard', { n: e.target.n_targets, who: 'any', targeted: true, fromAny: true, pos: 'shuffle', upTo: !!e.target.up_to });
+  if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bwhere x is\b|\bpiles?\b|\bnot cast\b|\bweren'?t cast\b|\bthat (?:player|opponent) puts\b|\beach opponent\b|\bexcept\b|\bshares?\b|\bmilled\b/.test(w)) return unread(w);
+  // "Shuffle this creature and target creature with a stun counter on it into their owners' libraries" (Floodpits Drowner):
+  // the data splits one clause in two; the second piece ("and target creature … into their owners' libraries") takes the
+  // clause's place, and the first is only this permanent
+  if (!rd.pos && /^target\b/.test(w) && /^and target\b/.test(own0(e))) { const p = posOf(at, e); if (p) Object.assign(rd, p); }
+  if (f.or_self && !f.types && !f.sub && /^(?:put|shuffle) (?:this (?:creature|permanent|artifact|enchantment|land)|~)$/.test(own0(e))) rd.targeted = false;
+  // "Each player shuffles their hand and graveyard into their library" (Time Reversal, Timetwister): the hand here, the
+  // graveyard as its own piece below (`gy`); the data's second piece "and graveyard into their library" is part of this one
+  if (/^and graveyard into (?:their|your) librar(?:y|ies)$/.test(own0(e))) return set('by', { by: 'hand_gy' });
+  // T2: "Shuffle your graveyard and hand into your library" (Trenzalore Clocktower): the data files it as two pieces, the
+  // graveyard (with the words) and the hand (no words of its own): the first is the whole clause, the second is done by it
+  if (/^shuffle your graveyard and hand into your library,?(?: then draw [a-z]+ cards?)?$/.test(w)) {
+    if (!own0(e) && e.zone_from === 'hand') return set('by', { by: 'hand_gy' });
+    return set('hand', { n: 'all', who: 'you', gy: true });
+  }
+  if (!rd.pos) return unread(w);
+  // T2: this spell by its own name ("Shuffle Beacon of Immortality into its owner's library", "put Approach of the Second Sun
+  // into its owner's library seventh from the top"): the spell itself as it finishes resolving (Game#cast reads rd.pos / nth)
+  { const m = /^(?:put|shuffle) (.+?) (?:into|on the bottom of|on top of) its owner'?s library(?: (?:second|third|fourth|fifth|sixth|seventh) from the top)?$/.exec(w); if (m && isSpellDef(def) && selfName(m[1], def)) return set('self_spell'); }
+
+  // (T53: "on the bottom of its owner's library" too: Spell Crumple, Sanguine Sacrament)
+  // the rest of the cards looked at / revealed
+  if (/\b(?:the rest|the others?|the other cards?|all other cards revealed this way|the revealed cards|those cards|the remaining cards|all the cards revealed this way|the cards revealed this way)\b/.test(w)
+      || /^the rest$/.test(lc(f.text)) || (e.zone_from === 'library' && !f.types)) {
+    // T2: "Then shuffle the rest into your library" (Genesis Hydra): the cards left are still in the library: it is shuffled
+    if (rd.pos === 'shuffle' && /^shuffle the rest into your library$/.test(w)) return set('rest', { order: null });
+    if (rd.pos !== 'bottom' && rd.pos !== 'top') return unread(w);
+    if (/\bfrom your hand\b|\bgraveyard\b|\bexiled?\b/.test(w)) return unread(w);
+    return set('rest', { order: rd.order || (/\band the other\b|\bthe other on\b/.test(w) ? null : null) });
+  }
+  // this spell
+  if (e.zone_from === 'stack' || /^shuffle (?:~|this (?:spell|card)|[a-z',\- ]+?) into its owner'?s library$/.test(w) && (f.or_self) && (e.zone_from === 'stack' || /\b(?:instant|sorcery)\b/.test([...((def && def.types) || [])].join(' ')))) {
+    if (f.or_self) return set('self_spell');
+    return unread(w);
+  }
+  // from a hand
+  if (e.zone_from === 'hand' || /\bfrom (?:your|their) hands?\b|\b(?:shuffles?|put) (?:the cards from |all the cards in |the cards in )?(?:your|their) hands?\b|\bshuffle your hand\b/.test(w)) {
+    const gy = /^(?:each player )?shuffles? (?:your|their) hands? and graveyards? into (?:your|their) librar(?:y|ies)\b/.test(w);
+    if (/\bgraveyard\b/.test(w) && !gy) return unread(w);
+    if (gy) { const each = who === 'each_player' || /\beach player\b/.test(w + ' ' + at.slice(0, 40)); return set('hand', { n: 'all', who: each ? 'each' : 'you', gy: true }); }
+    const each = who === 'each_player' || /\beach player\b/.test(w + ' ' + at.slice(0, 40));
+    const m = /\bputs? (\w+|any number of|x) cards? from (?:your|their) hand\b/.exec(w);   // ("target opponent puts a card from their hand": Chittering Rats)
+    const all = !m && /\b(?:the cards from|all the cards in|the cards in|cards in) (?:your|their) hands?\b|\bshuffles? (?:your|their) hands?\b|\bput (?:your|their) hands?\b/.test(w);
+    const n = all ? 'all' : m ? (m[1] === 'any number of' ? 'any' : m[1] === 'x' ? 'x' : num(m[1])) : (e.n && e.n.kind === 'fixed' ? e.n.value : null);
+    if (n == null) return unread(w);
+    // "target opponent / target player puts a card from their hand on top of their library" (Chimney Imp): that player's hand,
+    // and that player chooses the card (effects.js tuck)
+    const tgt = !each && /^target_(?:opponent|player)$/.test(who || '') && (/^(?:then )?target (?:opponent|player) puts\b/.test(w)
+      // T2: "Exile all cards from target player's library, then that player shuffles their hand into their library" (Jace, the
+      // Mind Sculptor's -12): "that player" is the ability's target player, never you
+      || (/^(?:then )?that player (?:shuffles|puts)\b/.test(w) && /\btarget (?:player|opponent)\b/.test(at)));
+    // (T2: "Target opponent reveals their hand. You choose a card from it. That player shuffles that card into their library",
+    // Perish the Thought: you choose the card, from that player's hand)
+    return set('hand', { n, who: each ? 'each' : tgt ? 'target' : 'you', chooser: tgt && /\byou choose\b/.test(lc(f.text)) ? 'you' : undefined });
+  }
+  // from a graveyard
+  if (e.zone_from === 'graveyard' || /\bgraveyards?\b/.test(w)) {
+    if (/\bhand\b/.test(w)) return unread(w);
+    if (f.or_self && !f.types) return set('self_gy');
+    // T2: "When this artifact is put into a graveyard from the battlefield, its owner shuffles it into their library" (Lembas):
+    // "it" in a trigger on this object's own leaving is this card
+    if (!(e.target && e.target.object) && selfTrigger(a) && /^its owner shuffles it into their library$/.test(w)) return set('self_gy');
+    const each = who === 'each_player' || /\beach player\b/.test(w);
+    const pl = who === 'target_player' || /\btarget player\b/.test(w) ? 'player' : each ? 'each' : 'you';
+    if (/\bfrom a graveyard\b|\bfrom an opponent'?s graveyard\b|\bfrom any graveyard\b/.test(w) && !rd.targeted) return unread(w);
+    const all = f.all || /\b(?:shuffles? )?(?:your|their|his or her|its owner'?s) graveyards? into\b|\ball cards from (?:your|their) graveyard\b|\beach card in your graveyard\b/.test(w);
+    const m = /\b(?:put|shuffle|shuffles) (?:up to )?(\w+|any number of) (?:other )?target\b/.exec(w) || /\b(?:put|shuffle|shuffles) (?:up to )?(\w+) [a-z ]*?cards? from\b/.exec(w);
+    const n = all ? 'all' : (e.target && e.target.n_targets) || (m ? (m[1] === 'any number of' ? 'any' : num(m[1])) : null);
+    if (n == null) return unread(w);
+    return set('graveyard', { n, who: rd.targeted && pl === 'you' && !/\byour graveyard\b/.test(w) ? 'any' : pl, fromAny: rd.targeted && /\bfrom a graveyard\b/.test(w) });
+  }
+  // what was exiled
+  // T2: "When God-Eternal Rhonas dies or is put into exile from the battlefield, you may put it into its owner's library third
+  // from the top": the exiled half's "it" is this card, in exile (the dies half is form 'permanent')
+  // (the dies half too: "it" in a trigger on this object dying / being exiled is the card in its new zone, which removal()
+  // never finds on the battlefield: the God-Eternals did nothing, silently)
+  { const ev = a && a.trigger && a.trigger.event;
+    if ((ev === 'dies' || ev === 'exiled') && ((f.or_self && !f.types && !f.sub) || !(e.target && e.target.object)) && selfTrigger(a) && /^(?:you may )?(?:put|shuffle) (?:it|him|her) (?:into|on the bottom of|on top of) (?:its|his|her) owner'?s library\b/.test(w)) return set('self_gy', { zone: ev === 'dies' ? 'graveyard' : 'exile' }); }
+  if (e.zone_from === 'exile' || /\bexiled\b/.test(w)) {
+    if (/^(?:put|shuffle) (?:the exiled cards?|all cards exiled with (?:this|~)[a-z ]*?)(?: (?:on the bottom of|into) (?:your|its owner'?s|their owners?'?) librar(?:y|ies))?(?: in a random order)?$/.test(w)
+      || /^(?:put|shuffle) (?:the exiled cards?|all cards exiled with [a-z ~]+?) (?:on the bottom|into)/.test(w)) return set('exiled');
+    return unread(w);
+  }
+  // T2: a spell on the stack. "Choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice
+  // of the top or bottom of their library" (Subtlety); "Put target spell or nonland permanent into its owner's library second
+  // from the top" (Commit): aimed as it is put on the stack (bounce's 'spell' forms); `spellTypes` the card types it may be
+  { const m = /^(?:choose )?(up to one )?target ((?:[a-z]+ )?spell(?: or [a-z]+ spell)*)\.? its owner puts it on their choice of the top or bottom of their library$/.exec(w);
+    if (m) { const ts = m[2].split(' or ').map(x => x.replace(/ ?spell$/, '')).filter(Boolean); if (ts.every(t => SPELL_TYPES.includes(t))) return set('spell', { spellTypes: ts.length ? ts : null, upTo: !!m[1] || rd.upTo, pos: 'choice', chooser: 'owner' }); } }
+  if (/^put target spell or nonland permanent into its owner'?s library (?:second|third) from the top$/.test(w) && rd.pos === 'nth') return set('spell_or_permanent', { spellTypes: null, nonland: true });
+  // a permanent
+  if (/\bspell\b/.test(w) || (f.types || []).includes('spell')) return unread(w);
+  const anaphor = /^(?:then )?(?:you may )?(?:put|shuffle) (?:that creature|that land|that artifact|that permanent)\b/.test(w) ? 'that'
+    : /^(?:then )?(?:you may )?(?:put|shuffle) (?:it|them)\b/.test(w) ? 'it' : null;
+  rd.chooser = /\bowner (?:puts|shuffles)\b|\btheir choice\b|\bits owner'?s choice\b/.test(w) ? 'owner' : 'you';
+  { const q = qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
+  // T38: "Then they shuffle each nonland permanent they control into its owner's library" after "Target opponent …" (Teferi,
+  // Temporal Pilgrim): only that player's (runList ctx.tpNow, as read/destroy.js tpWhose), never every opponent's
+  if (f.all && (who === 'target_player' || who === 'target_opponent') && /\b(?:they|that player|target (?:player|opponent)) controls?\b/.test(w)) rd.tpWhose = true;
+  if (f.types || f.or_self || f.all || f.sub || f.controller || f.text || who === 'any' || anaphor
+      || /\b(?:target|another target|up to|all|each|this|enchanted|equipped)\b/.test(w))
+    return set('permanent', { anaphor, self: !!(f.or_self && !f.types && !f.sub) });
+  return unread(w);
+}
+
+const EXILED_NOT_CAST = /^(?:(?:that player|they) puts? )?(?:put )?the exiled cards (?:that weren'?t|not) cast this way on the bottom of (?:that|their|your) library in a random order$/;
+/** Does the ability hold another effect of this op (before this one)? */
+const sibling = (a, e, op) => !!(a && Array.isArray(a.effects) && a.effects.some(x => x && x !== e && x.op === op));
+const SPELL_TYPES = ['creature', 'planeswalker', 'instant', 'sorcery', 'artifact', 'enchantment', 'battle', 'noncreature'];
+const STEP_EVENTS = /^(?:upkeep|draw_step|begin_combat|end_step|precombat_main|postcombat_main|end_combat)$/;
+const isSpellDef = def => !!(def && def.types && typeof def.types.has === 'function' && (def.types.has('instant') || def.types.has('sorcery')));
+/** Is this the card's own name (or "this spell" / "~")? Split and double-faced cards: either face's name. */
+function selfName(n, def) {
+  if (/^(?:~|this spell|this card)$/.test(n)) return true;
+  const names = [def && def.name, def && def.frontName].filter(Boolean).flatMap(x => String(x).split(' // ')).map(x => lc(x));
+  return names.includes(n);
+}
+/** A trigger on this object's own zone change (subject or_self: dies, leaves, is put into a graveyard / exile). */
+const selfTrigger = a => !!(a && a.kind === 'triggered' && a.trigger && a.trigger.subject && a.trigger.subject.or_self);
+
+function walkAbility(a, def) {
+  const map = assign(a, 'tuck', VERB);
+  for (const [e, { clause }] of map) read(e, a, def, clause);
+}
+
+function parse(def) {
+  for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walkAbility(a, def); }
+}
+
+
+// What filter.js cannot read in a filter's free text (interpretText leaves words it does not know; those that are not
+// subtypes make F.matches skip): the reading marks such a filter unread instead of letting it fail at the table.
+let SUBS = null;
+function qualifierUnread(f, words) {
+  if (!f || !f.text) return null;
+  const F = require('../filter');
+  const t = F.interpretText(f.text);
+  SUBS = SUBS || new Set(require('../subtypes.json'));
+  const bad = (t.words || []).filter(w => !SUBS.has(w) && !SUBS.has(w.replace(/s$/, '')) && !SUBS.has(w.replace(/es$/, '')));
+  return bad.length ? f.text : null;
+}
+
+module.exports = { qualifierUnread, parse, read, VERB };

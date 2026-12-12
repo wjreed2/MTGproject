@@ -1,0 +1,283 @@
+{
+ "part": "win_game",
+ "ops": [
+  "win_game"
+ ],
+ "rows": [
+  {
+   "card": "Felidar Sovereign",
+   "variation": "you win the game: an upkeep trigger whose intervening if the data holds (603.4)",
+   "text": "At the beginning of your upkeep, if you have 40 or more life, you win the game.",
+   "steps": [
+    {
+     "put": "me:Felidar Sovereign"
+    },
+    {
+     "run": "life:me:40"
+    },
+    {
+     "fire": "me:Felidar Sovereign",
+     "k": 0,
+     "event": "upkeep"
+    },
+    {
+     "expect": {
+      "won": "won:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Felidar Sovereign",
+   "variation": "you win the game: an upkeep trigger whose intervening if the data holds (603.4) (condition false)",
+   "text": "\u2026",
+   "steps": [
+    {
+     "put": "me:Felidar Sovereign"
+    },
+    {
+     "run": "life:me:39"
+    },
+    {
+     "fire": "me:Felidar Sovereign",
+     "k": 0,
+     "event": "upkeep"
+    },
+    {
+     "expect": {
+      "not won": "over:no"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Test of Endurance",
+   "variation": "you win the game: an upkeep trigger whose intervening if the data holds (603.4)",
+   "text": "At the beginning of your upkeep, if you have 50 or more life, you win the game.",
+   "steps": [
+    {
+     "put": "me:Test of Endurance"
+    },
+    {
+     "run": "life:me:50"
+    },
+    {
+     "fire": "me:Test of Endurance",
+     "k": 0,
+     "event": "upkeep"
+    },
+    {
+     "expect": {
+      "won": "won:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Test of Endurance",
+   "variation": "you win the game: an upkeep trigger whose intervening if the data holds (603.4) (condition false)",
+   "text": "\u2026",
+   "steps": [
+    {
+     "put": "me:Test of Endurance"
+    },
+    {
+     "run": "life:me:49"
+    },
+    {
+     "fire": "me:Test of Endurance",
+     "k": 0,
+     "event": "upkeep"
+    },
+    {
+     "expect": {
+      "not won": "over:no"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Simic Ascendancy",
+   "variation": "you win the game: an upkeep trigger whose intervening if the data holds (603.4)",
+   "text": "At the beginning of your upkeep, if this enchantment has twenty or more growth counters on it, you win the game.",
+   "steps": [
+    {
+     "put": "me:Simic Ascendancy"
+    },
+    {
+     "run": "ctr:me:Simic Ascendancy:growth:20"
+    },
+    {
+     "fire": "me:Simic Ascendancy",
+     "k": 1,
+     "event": "upkeep"
+    },
+    {
+     "expect": {
+      "won": "won:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Simic Ascendancy",
+   "variation": "you win the game: an upkeep trigger whose intervening if the data holds (603.4) (condition false)",
+   "text": "\u2026",
+   "steps": [
+    {
+     "put": "me:Simic Ascendancy"
+    },
+    {
+     "run": "ctr:me:Simic Ascendancy:growth:19"
+    },
+    {
+     "fire": "me:Simic Ascendancy",
+     "k": 1,
+     "event": "upkeep"
+    },
+    {
+     "expect": {
+      "not won": "over:no"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Felidar Sovereign",
+   "variation": "you win the game: an upkeep trigger whose intervening if the data holds (603.4) (an opponent's Platinum Angel: can't win)",
+   "text": "\u2026",
+   "steps": [
+    {
+     "put": "me:Felidar Sovereign"
+    },
+    {
+     "put": "op:Platinum Angel"
+    },
+    {
+     "run": "life:me:40"
+    },
+    {
+     "fire": "me:Felidar Sovereign",
+     "k": 0,
+     "event": "upkeep"
+    },
+    {
+     "expect": {
+      "not won": "over:no"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Test of Endurance",
+   "variation": "you win the game: an upkeep trigger whose intervening if the data holds (603.4) (its controller's Abyssal Persecutor: you can't win)",
+   "text": "\u2026",
+   "steps": [
+    {
+     "put": "me:Test of Endurance"
+    },
+    {
+     "put": "me:Abyssal Persecutor"
+    },
+    {
+     "run": "life:me:50"
+    },
+    {
+     "fire": "me:Test of Endurance",
+     "k": 0,
+     "event": "upkeep"
+    },
+    {
+     "expect": {
+      "not won": "over:no"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Laboratory Maniac",
+   "variation": "you win the game instead of drawing from an empty library (a draw replacement: Game#draw)",
+   "text": "If you would draw a card while your library has no cards in it, you win the game instead.",
+   "steps": [
+    {
+     "put": "me:Laboratory Maniac"
+    },
+    {
+     "run": "emptyLib:me"
+    },
+    {
+     "run": "draw:me"
+    },
+    {
+     "expect": {
+      "won": "won:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jace, Wielder of Mysteries",
+   "variation": "you win the game instead of drawing from an empty library (a draw replacement: Game#draw)",
+   "text": "If you would draw a card while your library has no cards in it, you win the game instead.",
+   "steps": [
+    {
+     "put": "me:Jace, Wielder of Mysteries"
+    },
+    {
+     "run": "emptyLib:me"
+    },
+    {
+     "run": "draw:me"
+    },
+    {
+     "expect": {
+      "won": "won:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Laboratory Maniac",
+   "variation": "you win the game instead of drawing from an empty library (a draw replacement: Game#draw) (an opponent's Platinum Angel)",
+   "text": "\u2026",
+   "steps": [
+    {
+     "put": "me:Laboratory Maniac"
+    },
+    {
+     "put": "op:Platinum Angel"
+    },
+    {
+     "run": "emptyLib:me"
+    },
+    {
+     "run": "draw:me"
+    },
+    {
+     "expect": {
+      "not won": "over:no"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Celestial Convergence",
+   "variation": "the player with the highest life total wins: its condition 'if there are no omen counters on this enchantment' (read by P33)",
+   "text": "\u2026",
+   "steps": [
+    { "put": "me:Celestial Convergence" },
+    { "run": "ctr:me:Celestial Convergence:omen:0" },
+    { "run": "life:me:45" },
+    { "run": "eff:me:Celestial Convergence:win_game" },
+    { "expect": { "won": "won:me" } }
+   ]
+  },
+  {
+   "card": "Ramses, Assassin Lord",
+   "variation": "tail (unread): a trigger on a player losing the game",
+   "text": "Whenever a player loses the game, if they were attacked this turn by an Assassin you controlled, you win the game.",
+   "steps": [],
+   "unreadOk": true
+  }
+ ]
+}

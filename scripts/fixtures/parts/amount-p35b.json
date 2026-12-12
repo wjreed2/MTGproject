@@ -1,0 +1,545 @@
+{
+ "part": "amount",
+ "ops": [
+  "damage",
+  "drain",
+  "gain_life",
+  "lose_life",
+  "create_token",
+  "cost_reduction"
+ ],
+ "cards": "./fixtures/parts/p35b-cards.json",
+ "rows": [
+  {
+   "card": "Crackle with Power",
+   "variation": "five times X (damage), X as paid",
+   "text": "Crackle with Power deals five times X damage to each of up to X targets.",
+   "steps": [
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Crackle with Power",
+     "x": 1,
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-5",
+      "op2:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Crackle with Power",
+   "variation": "five times X, X = 2 at one target",
+   "text": "Crackle with Power deals five times X damage to each of up to X targets.",
+   "steps": [
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Crackle with Power",
+     "x": 2,
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-10"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Debt to the Deathless",
+   "variation": "two times X (drain): each opponent, you gain the life lost",
+   "text": "Each opponent loses two times X life. You gain life equal to the life lost this way.",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Debt to the Deathless",
+     "x": 2
+    },
+    {
+     "count": {
+      "op:life": "-4",
+      "op2:life": "-4",
+      "me:life": "+8"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Debt to the Deathless",
+   "variation": "two times X, X = 0: nothing",
+   "text": "Each opponent loses two times X life.",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Debt to the Deathless",
+     "x": 0
+    },
+    {
+     "count": {
+      "op:life": "+0",
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hydroid Krasis",
+   "variation": "half X, rounding written in another sentence (Round down each time)",
+   "text": "When you cast this spell, you gain half X life and draw half X cards. Round down each time.",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Hydroid Krasis",
+     "x": 5
+    },
+    {
+     "count": {
+      "me:life": "+2",
+      "me:hand": "+2"
+     }
+    },
+    {
+     "counters": {
+      "me:Hydroid Krasis": {
+       "+1/+1": 5
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Banshee",
+   "variation": "half X damage rounded down to the target, rounded up to you",
+   "text": "{X}, {T}: This creature deals half X damage, rounded down, to any target, and half X damage, rounded up, to you.",
+   "steps": [
+    {
+     "put": "me:Banshee"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "activate": "me:Banshee",
+     "x": 3,
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-1",
+      "me:life": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Shepherd of Heroes",
+   "variation": "N life for each creature in your party (two Warriors count once; an opponent's Wizard not)",
+   "text": "When this creature enters, you gain 2 life for each creature in your party.",
+   "steps": [
+    {
+     "put": "me:Disciple of Law"
+    },
+    {
+     "put": "me:Bane Alley Blackguard"
+    },
+    {
+     "put": "me:Borderland Minotaur"
+    },
+    {
+     "put": "me:Coral Commando"
+    },
+    {
+     "put": "op:Prodigal Sorcerer"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Shepherd of Heroes"
+    },
+    {
+     "count": {
+      "me:life": "+6",
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Malakir Blood-Priest",
+   "variation": "X = creatures in your party (drain), full party",
+   "text": "When this creature enters, each opponent loses X life and you gain X life, where X is the number of creatures in your party.",
+   "steps": [
+    {
+     "put": "me:Disciple of Law"
+    },
+    {
+     "put": "me:Bane Alley Blackguard"
+    },
+    {
+     "put": "me:Borderland Minotaur"
+    },
+    {
+     "put": "me:Coral Commando"
+    },
+    {
+     "put": "me:Prodigal Sorcerer"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Malakir Blood-Priest"
+    },
+    {
+     "count": {
+      "me:life": "+4",
+      "op:life": "-4",
+      "op2:life": "-4"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Squad Commander",
+   "variation": "a token for each creature in your party (counted on resolution, before the tokens)",
+   "text": "When this creature enters, create a 1/1 white Kor Warrior creature token for each creature in your party.",
+   "steps": [
+    {
+     "put": "me:Disciple of Law"
+    },
+    {
+     "put": "me:Borderland Minotaur"
+    },
+    {
+     "put": "op:Bane Alley Blackguard"
+    },
+    {
+     "cast": "me:Squad Commander"
+    },
+    {
+     "count": {
+      "me:Kor Warrior Token": 2,
+      "op:Kor Warrior Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spoils of Adventure",
+   "variation": "{1} less to cast for each creature in your party (party 3: six mana card for three)",
+   "text": "This spell costs {1} less to cast for each creature in your party.",
+   "steps": [
+    {
+     "put": "me:Disciple of Law"
+    },
+    {
+     "put": "me:Bane Alley Blackguard"
+    },
+    {
+     "put": "me:Borderland Minotaur"
+    },
+    {
+     "put": "me:Coral Commando"
+    },
+    {
+     "mark": [
+      "me:life",
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Spoils of Adventure",
+     "pool": [
+      "W",
+      "U",
+      "C"
+     ]
+    },
+    {
+     "count": {
+      "me:life": "+3",
+      "me:hand": "+3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spoils of Adventure",
+   "variation": "party 2: three mana is not enough",
+   "text": "This spell costs {1} less to cast for each creature in your party.",
+   "steps": [
+    {
+     "put": "me:Disciple of Law"
+    },
+    {
+     "put": "me:Coral Commando"
+    },
+    {
+     "put": "op:Prodigal Sorcerer"
+    },
+    {
+     "expect": {
+      "not castable with W U C": "noCast"
+     },
+     "card": "Spoils of Adventure",
+     "pool": [
+      "W",
+      "U",
+      "C"
+     ]
+    }
+   ]
+  },
+  {
+   "card": "Shatterskull Minotaur",
+   "variation": "{1} less for each creature in your party (party 4: {R}{R})",
+   "text": "This spell costs {1} less to cast for each creature in your party.",
+   "steps": [
+    {
+     "put": "me:Disciple of Law"
+    },
+    {
+     "put": "me:Bane Alley Blackguard"
+    },
+    {
+     "put": "me:Borderland Minotaur"
+    },
+    {
+     "put": "me:Coral Commando"
+    },
+    {
+     "put": "me:Prodigal Sorcerer"
+    },
+    {
+     "cast": "me:Shatterskull Minotaur",
+     "pool": [
+      "R",
+      "R"
+     ]
+    },
+    {
+     "count": {
+      "me:Shatterskull Minotaur": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thwart the Grave",
+   "variation": "{1} less for each creature in your party (party 2 on the person's seat... AI seat cast)",
+   "text": "This spell costs {1} less to cast for each creature in your party.",
+   "steps": [
+    {
+     "put": "me:Disciple of Law"
+    },
+    {
+     "put": "me:Bane Alley Blackguard"
+    },
+    {
+     "graveyard": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Thwart the Grave",
+     "pool": [
+      "B",
+      "B",
+      "C",
+      "C"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Allies at Last",
+   "variation": "each deals damage equal to its own power (1 + 3 = 4: a 6/4 dies)",
+   "text": "Up to two target creatures you control each deal damage equal to their power to target creature an opponent controls.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Allies at Last",
+     "aims": [
+      "me:Llanowar Elves",
+      "me:Hill Giant",
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "where": {
+      "op:Craw Wurm": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Allies at Last",
+   "variation": "one creature: its power only (1 damage)",
+   "text": "Up to two target creatures you control each deal damage equal to their power to target creature an opponent controls.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Allies at Last",
+     "aims": [
+      "me:Llanowar Elves",
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "expect": {
+      "op Craw Wurm has 1 damage": "dmg1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Righteous Fury",
+   "variation": "2 life for each creature destroyed this way (tapped ones, any controller)",
+   "text": "Destroy all tapped creatures. You gain 2 life for each creature destroyed this way.",
+   "steps": [
+    {
+     "put": "me:Hill Giant",
+     "tapped": true
+    },
+    {
+     "put": "op:Craw Wurm",
+     "tapped": true
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Righteous Fury"
+    },
+    {
+     "count": {
+      "me:life": "+4",
+      "op:life": "+0",
+      "op:Llanowar Elves": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Righteous Fury",
+   "variation": "nothing tapped: nothing destroyed, no life",
+   "text": "Destroy all tapped creatures. You gain 2 life for each creature destroyed this way.",
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Righteous Fury"
+    },
+    {
+     "count": {
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rain of Daggers",
+   "variation": "you lose 2 life for each creature destroyed this way",
+   "text": "Destroy all creatures target opponent controls. You lose 2 life for each creature destroyed this way.",
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Rain of Daggers",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:life": "-4",
+      "op:life": "+0",
+      "op:Craw Wurm": 0,
+      "me:Hill Giant": 1
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,385 @@
+'use strict';
+// Reader for the part exile (P10, 9 Dec): every wording decision about an exile effect is made here, once, when the card is
+// loaded. The handler (effects.js OPS.exile, its wrapper, removal() for an exile, and the exile cases of runList) reads only
+// the fields written under `e.rd`:
+//
+//   key      the words it was read from (an effect copied with other words is read again)
+//   words    the clause it was read from (its own text, or the ability's clause when the data gave it none)
+//   form     'permanent'   permanents on the battlefield (a target, "each" / "all" of a kind, this permanent, the event's
+//                          object): removal() picks them; `blink` true when the same ability returns the card to the
+//                          battlefield at once ("exile …, then return it to the battlefield": 400.7, a new object)
+//            'later'       a delayed exile (603.7) of what the ability just made or brought back: `what` 'made_tokens' |
+//                          'last', `when` 'end' (the beginning of the next end step) | 'combat' (end of combat)
+//            'it'          "exile it / that card": the card the trigger is about, from its graveyard (`it` 'event'), or this
+//                          card from its graveyard (`it` 'self')
+//            'gy_target'   target card(s) in a graveyard (115.1, chosen as it goes on the stack): `gy` 'any' | 'you' | 'opp'
+//                          | 'single' ("from a single graveyard"), `n` the most (`upTo`), `nX` true for "up to X"
+//            'graveyard'   cards from graveyards that are not targets (`random`: "at random", T26): `whose` 'you' | 'opp' | 'any' (any player's) | 'target' (the target player's) |
+//                          'each_player' | 'each_opponent' | 'that'; with no player named the controller chooses among them all; `whole` the whole
+//                          graveyard (or all cards of the filter)
+//            'hand'        cards from a hand: `whose` 'you' | 'target' | 'that' | 'each_opponent'; `chooser` 'you' (you
+//                          choose from a revealed hand) | 'owner' (its owner chooses: "exile a card from your hand");
+//                          `imprint` an imprint (the card is remembered as src.imprinted); `n`; `anyNumber`; `all` ("exile all
+//                          cards from that player's hand", T6: every one of them, not one)
+//            'library'     cards from the top of a library: `whose` 'you' | 'target' | 'that' | 'each_player' |
+//                          'each_opponent'; the amount is e.n; `untilNonland` "until you/they exile a nonland card", `untilMv`
+//                          (T6) "until that player has exiled cards with total mana value N or greater", `look`
+//                          K with `pick` 1 ("look at the top K, exile one of them": the rest to the bottom)
+//            'self_spell'  this instant or sorcery, from the stack, as it resolves ("Exile Mizzix's Mastery.")
+//            'spell'       target spell(s) on the stack (counter_spell exiles them)
+//            'stack_instead' "exile it instead of putting it into … graveyard as it resolves" (Feather)
+//            'imprint'     imprint a land from the battlefield (Extraplanar Lens)
+//            'hideaway'    hideaway's "exile one face down" (the keyword's own code)
+//            'airbend'     airbend (exile; its owner may cast it for {2}); `spare` "choose up to one target creature, then
+//                          airbend all other creatures"
+//            'x_creatures' "exile X target creatures" / the exile its controller then manifests for (Mass Manipulation-likes)
+//            'edict'       "<player> exiles a <permanent> they control": that player chooses (`whose`, `n`)
+//            'found'       the cards the step before looked at / revealed / searched for and picked (ctx.last), wherever they
+//                          are; `shuffle` "then that player shuffles"
+//            'replace'     an "instead" of a replacement (rules.js reads it; the op never runs on its own)
+//            'turn_instead' a spell's "if a permanent you control would be put into a graveyard … this turn, exile it instead"
+//                          (what, yours; back: the "return it … at the next end step" effect it takes over)
+//            'by'          another part's reader does it with its own effect (`by` the part: e.rdBy)
+//   may      the controller chooses on resolution whether to exile ("you may exile")
+//   upTo     "up to N" / "any number of": the chooser may pick fewer, none at all
+//   faceDown the card is exiled face down (406.3: only the player allowed may look at it)
+//   until    'leaves': "until <this permanent> leaves the battlefield" (610.3: it comes back when the source leaves)
+//   marks    the card's other abilities refer to "cards exiled with this <permanent>" (607): what it exiles is linked to it
+//   link     'return' | 'owner_creates': the card's own "when this leaves the battlefield, return the exiled card" /
+//            "the exiled card's owner creates" (607.2a: the card the first ability exiled)
+//   youOwn   "… you own" (Meneldor): your cards, wherever they are
+//   anaphor  'that' | 'it': the effect names the trigger's object ("exile that creature", "exile it") rather than a filter
+//   theirs   only what an opponent controls ("you don't control", "an opponent controls")
+//   unread   the words when they are not understood: the handler records a gap and does nothing
+
+const lc = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twenty: 20 };
+const num = w => (w == null ? null : /^\d+$/.test(w) ? +w : NUM[w] != null ? NUM[w] : null);
+
+// The clauses of an ability's text that exile something (an effect with no words of its own takes the next unused one).
+function clausesOf(at) {
+  const body = lc(at).replace(/\([^)]*\)/g, '');
+  return body.split(/(?<=\.)\s+|\s*•\s*|\n|:\s+/).map(s => s.trim()).filter(s => /\bexiles?\b|\bairbend\b/.test(s))
+    .map(s => s.replace(/^[a-z' ]+ — /, '').replace(/^(?:when|whenever|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?(?=(?:you may |then )?(?:exile|each|target|that|its|search|look|choose|you choose|airbend)\b)/, '').trim());
+}
+
+function listOf(effs, out) {
+  for (const e of effs || []) {
+    if (!e || typeof e !== 'object') continue;
+    out.push(e);
+    listOf(e.sub, out); listOf([].concat(e.then || []), out); listOf([].concat(e.else || []), out);
+    if (e.modes && e.modes.options) for (const o of e.modes.options) listOf([].concat(o), out);
+  }
+  return out;
+}
+
+// what the whole card says about the cards its exile effects put there
+function cardFacts(def) {
+  if (!def) return {};
+  if (def._exileFacts) return def._exileFacts;
+  // (T93: the card's own name stands for "this permanent": "cards exiled with The Temporal Anchor", "exiled with Valgavoth")
+  const nm = lc(String(def.frontName || def.name || '').split(' // ')[0]), short = nm.split(',')[0].trim();
+  let dt = lc(def.text);
+  for (const x of [nm, short]) if (x && x.length > 2) dt = dt.split('exiled with ' + x).join('exiled with ~');
+  const f = {
+    // P53d: an Imprint card's exile is linked to it (607.2a) whatever its other lines call the card ("exiled with it", "the
+    // exiled card's card types": Myr Welder, Mirror Golem)
+    // (T6: "Add one mana of any of the exiled cards' colors" (Pit of Offerings): the cards its enters ability exiled, 607.2a)
+    marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bleaves the battlefield, each player returns to the battlefield all cards they own exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
+    link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to the battlefield under (?:its|their) owner'?s'? control\b/.test(dt) ? 'return'
+      : /\bwhen this [a-z]+ leaves the battlefield, the exiled card'?s owner creates\b/.test(dt) ? 'owner_creates' : null,
+  };
+  try { Object.defineProperty(def, '_exileFacts', { value: f, enumerable: false, configurable: true }); } catch (_) {}
+  return f;
+}
+
+function read(e, a, def, cl) {
+  if (!e || e.op !== 'exile') return null;
+  const own = lc(e.text).replace(/\.$/, '');
+  const at = lc(a && a.text);
+  const key = own + '|' + at.length + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_from || '') + '|' + String((e.condition && e.condition.text) || '').length;
+  if (e.rd && (e.rd.key === key || (e.rd.form && (!own || e.rd.words === own)))) return e.rd;   // a copy of a read effect keeps its reading
+  if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {   // read lazily: the ability's other exiles decide the clause
+    walkAbility(a, def);
+    if (e.rd && e.rd.key === key) return e.rd;
+  }
+  const words = own || lc(cl || '').replace(/\.$/, '');
+  const rd = { key, words, form: null };
+  e.rd = rd;
+  classify(e, rd, words, at, def, a);
+  return rd;
+}
+
+function classify(e, rd, w, at, def, a) {
+  const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
+  const from = e.zone_from || f.zone || null;
+  const facts = cardFacts(def);
+  const cond = lc(e.condition && e.condition.text);
+  const isSpellCard = !!(def && def.types && def.types.has && (def.types.has('instant') || def.types.has('sorcery')));
+  rd.may = /^(?:then )?you may (?:\w+ )?exile\b/.test(w);
+  rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of (?:other )?target\b/.test(w);
+  rd.faceDown = /\bface[- ]down\b/.test(w);
+  // P26r: "until Haytham Kenway leaves the battlefield": the card's own name (or its short name) is the card itself
+  const nm = lc(def && def.name).split(' // ')[0], nm1 = nm.split(',')[0];
+  const wn = nm.length > 2 ? w.split(nm).join('this').split(nm1.length > 2 ? nm1 : '\u0000').join('this') : w;
+  const cn = nm.length > 2 ? cond.split(nm).join('this').split(nm1.length > 2 ? nm1 : '\u0000').join('this') : cond;   // (T5: the condition names the card too: Abdel Adrian)
+  rd.until = /\buntil (?:this|~|that|the|enchanted|equipped)(?!\w)[a-z' ,]*? leaves the battlefield\b/.test(wn) || /^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cn) ? 'leaves' : null;
+  if (/^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cn)) rd.condRead = true;     // the data filed the duration as a condition
+  rd.marks = !!facts.marks;
+  rd.link = facts.link || null;
+  rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b/.test(w);
+  if (e.target && e.target.n_targets) rd.n = e.target.n_targets;
+  const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {});
+    // P35f (detector, wrong WHO): "from defending player's graveyard" read as your own graveyard (Rysorian Badger): a gap
+    if (form === 'graveyard' && rd.whose === 'you' && /\bdefending player'?s graveyard\b/.test(w)) { rd.form = 'unread'; rd.unread = w; }
+    return rd; };
+
+  // another part's reader does this clause with its own effect (Suplex's "if that creature would die this turn, exile it
+  // instead": read/damage.js dieExile)
+  if (e.rdBy) return set('by', { by: e.rdBy });
+  if (/^exile (?:one|it) face down/.test(w) && def && def.keywords && def.keywords.has && def.keywords.has('hideaway')) return set('hideaway');
+  // a replacement's "instead" (rules.js reads the replacement; Dauthi Voidwalker, Rest in Peace)
+  if (a && a.kind === 'replacement') return set('replace');
+  if (from === 'stack' && /\binstead of putting it into (?:your|its owner's) graveyard as it resolves\b/.test(w)) return set('stack_instead');
+  // a spell's replacement for the rest of the turn (Cosmic Intervention, 614.1 + 611.2): nothing applies one yet
+  // a replacement for the rest of the turn, made by a spell (Cosmic Intervention, 614.1a + 611.2a): what it catches is read
+  // here; the effect runs once, as the spell resolves, and the move (Game#move) applies it. `back`: "return it … at the
+  // beginning of the next end step" follows (walkAbility gives that clause to this one).
+  { const m = /\binstead\b/.test(w) && /^if an? (permanent|creature) (you control )?would (?:die|be put into a graveyard from the battlefield) this turn, exile it instead$/.exec(w);
+    if (m) return set('turn_instead', { what: m[1], yours: !!m[2] }); }
+  if (/\binstead\b/.test(w) && /\bwould (?:die|be put into|leave)\b/.test(w + ' ' + cond)) return set('replace');
+  if (/^(?:if [^,]+, )?(?:instead )?exile (?:it|them|that card|that creature|that spell|those cards)\b[^.]* instead\b/.test(w)) return set('replace');
+
+  // delayed: what the ability just made / brought back, at the next end step or end of combat
+  { const m = /^(?:at the beginning of (?:the|your) next end step, )?exile (that token|those tokens|the token|the tokens|it|them|that creature|those creatures|that card|those cards)(?: at (the beginning of the next end step|end of combat|the beginning of your next end step))?(?: or if it would leave the battlefield)?$/.exec(w);
+    if (m && (m[2] || /^at the beginning of/.test(w))) return set('later', { what: /token/.test(m[1]) ? 'made_tokens' : 'last', when: m[2] === 'end of combat' ? 'combat' : 'end' });
+    // the timing filed as the effect's condition ("Sacrifice / exile them at the beginning of the next end step")
+    const c = /^at the beginning of (?:the|your) next (end step|upkeep)$/.exec(cond);
+    if (m && c) return set('later', { what: /token/.test(m[1]) ? 'made_tokens' : 'last', when: c[1] === 'upkeep' ? 'upkeep' : 'end', condRead: true }); }
+
+  if (/^imprint\b[^.]*exile target land you control/.test(at)) return set('imprint', { from: 'battlefield' });
+  if (/\bairbend\b/.test(w) || e.keyword === 'airbend') return set('airbend', { spare: /choose up to one target creature, then/.test(w) });
+  if (/^exile x target creatures$/.test(w) || /(?:^|\.\s+)its controller manifests the top card of their library(?:\.|$)/m.test(at)) return set('x_creatures');
+
+  // the trigger's card in a graveyard / this card in its graveyard ("exile it")
+  if (/^(?:you may )?exile (?:it|that card|that creature)(?: from (?:your|its owner'?s|their) graveyard)?$/.test(w) && from !== 'library' && from !== 'hand' && from !== 'stack') {
+    if (f.or_self) return set('it', { it: 'self', alsoBattlefield: true });
+    return set('it', { it: 'event', anaphor: 'it' });
+  }
+  if (/^(?:you may )?exile (?:this card|this creature)(?: from (?:your|its owner'?s) graveyard)?$/.test(w) && f.or_self) return set('it', { it: 'self', alsoBattlefield: true });
+
+  // the cards a look / reveal / search just before found ("exile one of them", "then exile it face down", "exile those cards")
+  if (/^(?:then )?exile (?:one of them|it|those cards|them)(?: face down)?(?:, then that player shuffles)?$/.test(w) && (from === 'library' || /\b(?:look at|reveal|search)\b/.test(at)) && !/\bexile one of them\b/.test(w))
+    return set('found', { shuffle: /then that player shuffles/.test(w) });
+  if (/^exile one of them(?: face down)?$/.test(w) && /\blook at the top (\w+) cards? of (?:your|target opponent's|target player's|that player's|each opponent's) library\b/.test(at)) {
+    const m = /\blook at the top (\w+) cards? of (your|target opponent's|target player's|that player's|each opponent's) library\b/.exec(at);
+    return set('library', { whose: m[2] === 'your' ? 'you' : /each/.test(m[2]) ? 'each_opponent' : /target/.test(m[2]) ? 'target' : 'that', look: num(m[1]) || 1, pick: 1, untilNonland: false });
+  }
+  // a whole kind of card from a graveyard
+  { const m = /^exile all ([a-z ,]+ )?cards from (target player's|target opponent's|that player's|your|each opponent's|all) graveyards?$/.exec(w);
+    if (m) return set('graveyard', { whose: /^target/.test(m[2]) ? 'target' : m[2] === "that player's" ? 'that' : m[2] === 'your' ? 'you' : m[2] === 'all' ? 'each_player' : 'each_opponent', whole: true }); }
+  // a spell on the stack
+  if ((f.types || []).length && f.types.every(t => t === 'spell')) return set('spell');
+  if (from === 'stack' || (f.named && isSpellCard && lc(f.named) === lc(def.name)) || (isSpellCard && (w === 'exile ' + lc(def.name) || w === 'exile ' + lc(String(def.name).split(' // ')[0]) || /^(?:then )?exile this spell$/.test(w))))
+    return set('self_spell');
+
+  // target card(s) in a graveyard
+  { const m = /\btarget\b[^.]*?\bcards?\b[^.]*?\b(?:from|in) (a|any|a single|your|an opponent's|target player's|that player's|graveyards|one graveyard)\b/.exec(w);   // "in a graveyard": Surgical Extraction (P17b)
+    if (m && !f.all && (from === 'graveyard' || from == null || from === 'battlefield')) {
+      const gy = /your/.test(m[1]) ? 'you' : /opponent|player/.test(m[1]) ? 'opp' : /single|one graveyard/.test(m[1]) ? 'single' : 'any';
+      const nm = /\bup to (\w+) (?:other )?target\b/.exec(w), nn = /\b(\w+) target (?:[a-z]+ )?cards?\b/.exec(w);   // P35f: "x target creature cards" (Midnight Ritual: X, not one)
+      const n = rd.n || (nm ? num(nm[1]) : nn ? num(nn[1]) : 1);
+      return set('gy_target', { gy, n: n || 1, nX: !!(nm && nm[1] === 'x') || !!(nn && nn[1] === 'x'), anyNumber: /\bany number of target\b/.test(w) });
+    } }
+
+  // cascade's and discover's own reminder text (702.85a, 701.57a): the keyword does the exiling and the casting itself
+  // K4: discover spelled out by the data as three steps (Chimil, Daring Discovery: this exile, "cast it without paying its mana
+  // cost or put it into your hand", "put the rest on the bottom in a random order"), with no discover effect of its own: this
+  // exile runs the discover (effects.js, rd.runs, rd.n), and the two steps after it are claimed (rdBy 'discover').
+  { const dm = /^exile cards from the top of your library until you exile a nonland card with mana value (\d+) or less$/.exec(w.trim());
+    if (dm && a && Array.isArray(a.effects)) {
+      const es = a.effects, i = es.indexOf(e), PZ = require('./play_from_zone');
+      const own = es.some(x => x && x !== e && ((x.op === 'play_from_zone' && /\bdiscover\b/i.test(String(x.text || ''))) || (x.op === 'search_library' && /^discover\b/i.test(String(x.text || '')))));
+      const pz = es[i + 1], tk = es[i + 2];
+      if (!own && i >= 0 && pz && pz.op === 'play_from_zone' && /^cast it without paying its mana cost or put it into your hand\.?$/i.test(String(pz.text || '').trim()) && tk && tk.op === 'tuck' && /^(?:then )?put the rest on the bottom (?:of your library )?in a random order\.?$/i.test(String(tk.text || '').trim())) {
+        pz.rdBy = 'discover'; tk.rdBy = 'discover'; void PZ;
+        return set('by', { by: 'discover', runs: true, n: +dm[1] });
+      }
+    } }
+  if (/\buntil you exile a nonland card (?:that costs less|with (?:lesser )?mana value)\b/.test(w)) return set('by', { by: /costs less/.test(w) ? 'cascade' : 'discover' });
+
+  // the top of a library
+  if (from === 'library' || /\b(?:the )?top (?:\w+ )?(?:cards?|half) of (?:your|their|his or her|its owner's|that player's|target player's|target opponent's|each player's|each opponent's|an opponent's) library\b|\bcards from the top of (?:your|their|each player's) library\b/.test(w)) {
+    let whose = who === 'each_player' || /\beach player'?s library\b|^each player exiles\b/.test(w) ? 'each_player'
+      : who === 'each_opponent' || /\beach opponent'?s library\b|^each opponent exiles\b/.test(w) ? 'each_opponent'
+      : who === 'target_player' || who === 'target_opponent' || /\btarget (?:player|opponent)'?s library\b|^target (?:player|opponent) exiles\b/.test(w) ? 'target'
+      : /\b(?:that player|defending player|an opponent)'?s? library\b|^(?:that player|defending player) exiles\b|\btheir library\b/.test(w) || (/exile one of them/.test(w) && /target opponent'?s library/.test(at)) ? 'that'
+      : 'you';
+    if (whose === 'that' && /\btarget (?:opponent|player)'?s library\b/.test(at)) whose = 'target';
+    const look = /exile one of them/.test(w) ? (num((/\bthe top (\w+) cards\b/.exec(at) || [])[1]) || 4) : null;
+    // (T2: "Exile all cards from target player's library", Jace, the Mind Sculptor's -12: every card, not one)
+    const all = /^(?:then )?(?:you may )?exile all cards from (?:your|their|target (?:player|opponent)'?s|that player'?s|each (?:player|opponent)'?s) library$/.test(w) || undefined;
+    // T6: "… until that player has exiled cards with total mana value 20 or greater" (Tasha's Hideous Laughter): `untilMv`, per player
+    // (T23: "until you exile cards with total mana value 4 or greater", Improvisation Capstone: the same, the data files it as the condition)
+    // (T56: "until they have exiled cards with total mana value 5 or greater this way", Dream Harvest: the same, said of each opponent)
+    const um = /\buntil (?:that player has exiled|they have exiled|you exile) cards with total mana value (\d+) or greater\b/.exec(w + ' ' + lc(e.n && e.n.formula));
+    if (um && e.condition && /^until (?:that player has exiled|they have exiled|you exile) cards with total mana value \d+ or greater(?: this way)?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+    // T20: "exile the bottom card of each opponent's library" (Arvinox): from the bottom (rd.bottom)
+    const bottom = /\bthe bottom card of\b|\bcards? from the bottom of\b/.test(w) || undefined;   // (T93: "exile that many cards from the bottom of your library", The Temporal Anchor)
+    // T53: "… until they exile an instant or sorcery card" (Chaos Wand, Dazzling Sphinx, The Borg Queen, Venture Forth): exile
+    // until a card of one of those types (`untilType`: { any: [types], legendary, nonland }); before, the data's amount (1) was
+    // used and one card was exiled whatever it was
+    // T56: "…until they exile an instant or sorcery card, then shuffles the rest into their library" (Wand of Wonder): only the
+    // card it stopped on stays in exile, the rest go back and that library is shuffled (`shuffleRest`)
+    const shuffleRest = /, then shuffles the rest into their library$/.test(w) || undefined;
+    const untilType = untilTypeOf(shuffleRest ? w.replace(/, then shuffles the rest into their library$/, '') : w);
+    // (held back, T56: reading it changes Wand of Wonder, whose "up to X" from its d20 table is not read either (play_from_zone
+    // max 99), and the card lock refuses the change on edhrec-mrhouse-dice; it keeps its old reading until that X is read)
+    if (shuffleRest && HOLD_SHUFFLE_REST) return set('library', { all, bottom, whose, untilNonland: false, look, pick: look ? 1 : null, heldBack: 'shuffle_rest' });
+    if (shuffleRest && !untilType) { rd.unread = 'until: ' + w; return set('unread'); }
+    if (shuffleRest) return set('library', { all, bottom, whose, untilNonland: false, untilType, shuffleRest, look: null, pick: null });
+    // T56: the condition the data filed is the until clause itself (Codie): read here, not a gate
+    if (untilType && e.condition && /^until\b/i.test(String(e.condition.text || '').trim()) && w.endsWith(lc(e.condition.text).trim().replace(/\.$/, ''))) rd.condRead = true;
+    if (untilType) return set('library', { all, bottom, whose, untilNonland: false, untilType, look, pick: look ? 1 : null });
+    const out = set('library', Object.assign({ all, bottom, whose, untilNonland: /\buntil (?:you|they) exile a nonland card\b/.test(w) || /until they exile a nonland card/i.test(String((e.n && e.n.formula) || '')), look, pick: look ? 1 : null }, um ? { untilMv: +um[1] } : {}));
+    // T56 (silent-fault detector): words that exile or reveal "until <something>" with no until reading, or "the top X cards" with
+    // no amount, would exile ONE card whatever it is and say nothing: a gap instead (the lock counts the card words:exile)
+    // T56: "Exile the top six cards of your library, then reveal cards … until …" (Demonic Consultation): this exile is the six
+    // (the data's amount), the reveal-until is the reveal effect after it (read/reveal.js): not this exile's gap
+    { const tm = /^exile the top (\w+) cards of your library, then reveal cards from the top of your library until\b/.exec(w);
+      if (tm && e.n && e.n.kind === 'fixed' && e.n.value === num(tm[1]) && a && (a.effects || []).some(x => x && x !== e && x.op === 'reveal')) return out; }
+    const gap = untilUnread(w, rd, e);
+    if (gap) { rd.unread = gap; return set('unread'); }
+    return out;
+  }
+
+  // a hand
+  if (from === 'hand') {
+    const imprint = /^imprint\b/.test(at);
+    const theirsAt = /\btarget (?:opponent|player)\b/.test(at) && /\b(?:from it|their hand|that player's hand|target opponent's hand|target player's hand)\b/.test(w + ' ' + at);
+    const whose = who === 'target_opponent' || who === 'target_player' || theirsAt ? 'target'
+      : who === 'each_opponent' ? 'each_opponent' : /\bthat player'?s hand\b|\bfrom it\b|^that player exiles?\b[^.]*\btheir hand\b/.test(w) ? 'that' : 'you';
+    // T82: another player named as the one who exiles from "their hand" ("that source's controller exiles a card from their
+    // hand", Rona, Tolarian Obliterator) is not this player's hand: not read, never your own; "at random" is not read either
+    if (whose === 'you' && /^(?!you\b)[a-z' ]+? exiles?\b[^.]*\btheir hand\b/.test(w)) { rd.form = 'unread'; rd.unread = 'who exiles from their hand: ' + w; return rd; }
+    if (/\bat random\b/.test(w)) { rd.form = 'unread'; rd.unread = 'exile from a hand at random: ' + w; return rd; }
+    const chooser = whose === 'you' ? 'owner' : /\byou choose\b|^you may exile a\b/.test(w) || /\byou choose\b|\blook at target opponent's hand\b/.test(at) ? 'you' : 'owner';
+    const nm = /\bexiles? (\w+) cards?\b/.exec(w);
+    const until = rd.until || (/\buntil (?:this|~)(?!\w)[a-z ]*? leaves the battlefield\b/.test(at) && /\bexile\b[^.]*\buntil\b/.test(at) ? 'leaves' : null);
+    return set('hand', { dropText: /^(?:(?:a|an|one|two|three|that) )?(?:nonland |nonartifact, nonland |instant or sorcery |creature )?cards? (?:you choose|of their choice|from it)?$|^(?:a|an) nonland card$/.test(lc(f.text)) || !f.text || /^that player exiles (?:a|one) card from their hand\.?$/.test(lc(f.text)), whose, chooser, imprint, n: rd.n || (nm ? num(nm[1]) : null) || 1, anyNumber: /\bany number of cards\b/.test(w), all: /\bexile all (?:the )?cards from\b/.test(w), until, nonland: /\bnonland\b/.test(w + ' ' + lc(f.text)) });
+  }
+
+  // a graveyard (not a target card)
+  if (from === 'graveyard') {
+    // T71: "exile any number of target players' graveyards" (Thraben Charm, Stonespeaker Crystal, The Death of Gwen Stacy):
+    // several players chosen as it goes on the stack (effects.js announceTargetPlayers), each whole graveyard; it was one
+    // target player's (or, with the data's 'any', your own)
+    const tpm = /\b(any number of|(?:each of )?up to (two|three|four|\d+)|two|three) target (players|opponents)'? graveyards\b/.exec(w);
+    if (tpm) { const k = tpm[2] || (/^(two|three)$/.test(tpm[1]) ? tpm[1] : null); return set('graveyard', { whose: 'target_players', whole: true, count: { n: tpm[1] === 'any number of' ? null : ({ two: 2, three: 3, four: 4 })[k] || +k, upTo: !!tpm[2], any: tpm[1] === 'any number of', opps: tpm[3] === 'opponents', other: null } }); }
+    const whose = who === 'each_player' || /\beach player\b|\ball graveyards\b/.test(w) ? 'each_player'
+      : who === 'each_opponent' || /\beach opponent'?s graveyard\b/.test(w) ? 'each_opponent'
+      : who === 'target_player' || who === 'target_opponent' || /\btarget (?:player|opponent)'?s graveyard\b/.test(w) ? 'target'
+      : /\bthat player'?s graveyard\b/.test(w) ? 'that'
+      : f.controller === 'opp' || /\ban opponent'?s graveyard\b/.test(w) ? 'opp'
+      : /\bfrom a graveyard\b/.test(w) ? 'any' : 'you';                       // "a card from a graveyard": any player's, yours too
+    // P35f (detector): "up to one card of each card type" (Grime Gorger): the per-type choice is not read: a gap, not one card
+    if (/\bcards? of each (?:card )?type\b/.test(w)) { rd.unread = w; return set('unread'); }
+    const whole = !!f.all || /^exile (?:target player'?s|that player'?s|their|each opponent'?s|all|your) graveyards?$/.test(w) || /^each player exiles all\b/.test(w) || /^exile all\b/.test(w);
+    // RF3 (who chooses, 109.4): "Target player exiles a card from their graveyard" (Relic of Progenitus, Scrabbling Claws,
+    // Graveyard Shovel): that player is the one who exiles, so that player chooses the card (it is not targeted)
+    const chooser = !whole && /^(?:then )?(?:target player|target opponent|that player) exiles (?:a|an|one|two|three|x|up to (?:one|two|three|x)) [^.]*?\bfrom (?:their|his or her) graveyard\b/.test(w) ? 'owner' : undefined;
+    // T26: "exile a card at random from your graveyard" (Arcane Bombardment, Kefka, Tersa): chosen at random, by nobody
+    const random = !whole && /\bexile (?:an? |one |two |three )?[^.]*?\bat random from\b[^.]*\bgraveyards?\b/.test(w) || undefined;
+    // T70: "exile a nonland card at random from your graveyard" (Wondrous Crucible): the filter's words keep "at random"; the
+    // qualifier is the rest ("nonland card"), read here (rd.qual: the handler matches with these words, rd.ownQual)
+    if (random && /\bat random$/.test(lc(f.text))) {
+      const qt = lc(f.text).replace(/\s*\bat random$/, '').trim(), q = qt ? require('./filter').qualifierUnread(Object.assign({}, f, { text: qt })) : null;
+      if (q) { rd.unread = 'qualifier: ' + q; return set('unread'); }
+      rd.qual = qt || null; rd.ownQual = true;
+    }
+    return set('graveyard', Object.assign(chooser ? { whose, whole, chooser } : { whose, whole }, random ? { random } : {}));
+  }
+
+  // several zones at once ("search … graveyard, hand, and library", "from their graveyard or hand", "a permanent or a card from
+  // your hand"): not one zone's exile
+  if (/\b(?:graveyard|hand|library),? (?:hand,? )?(?:and|or) (?:library|hand|graveyard)\b|\bor a (?:card|permanent)\b[^.]*\b(?:hand|graveyard|control)\b|\bfrom (?:the battlefield|exile) and\b|\band (?:all )?(?:cards from )?(?:all )?graveyards\b/.test(w)) { rd.unread = w; return set('unread'); }
+  if (/^(?:you may )?exile (?:all |each |target |up to \w+ target |\w+ )?[^.]*\bcards?\b[^.]*\bfrom\b[^.]*\b(?:graveyards?|hand|library)\b/.test(w)) { rd.unread = w; return set('unread'); }
+  // "Target opponent exiles a creature they control" / "each opponent exiles …": that player chooses which (an edict)
+  { const m = /^(target opponent|target player|each opponent|each player|that player|defending player) exiles (a|an|one|two|three) ([a-z ,]+?)(?: they control| of their choice)+$/.exec(w);
+    if (m) return set('edict', { whose: /^each opponent/.test(m[1]) ? 'each_opponent' : /^each player/.test(m[1]) ? 'each_player' : /^target/.test(m[1]) ? 'target' : 'that', n: num(m[2]) || 1 }); }
+  // T6: "Each opponent exiles a creature with the greatest power among creatures that player controls" (Olórin's Searing Light):
+  // the same edict, each opponent choosing among their own creatures of greatest power (filed before as one target permanent)
+  // (the data keeps only the qualifier as the effect's text, the sentence on the card)
+  if (who === 'each_opponent' && (f.types || []).join() === 'creature' && /^(?:each opponent exiles a creature )?with the greatest power among creatures that player controls$/.test(w)
+    && /\beach opponent exiles a creature with the greatest power among creatures that player controls\b/.test(lc(def && def.text))) return set('edict', { whose: 'each_opponent', n: 1, greatest: 'power' });
+  // T38: "Exile all attacking creatures target player controls" (Settle the Wreckage): only the chosen player's (runList
+  // ctx.tpNow, read/destroy.js tpWhose); the filter's other words ("attacking creatures") stay the filter's (keepText)
+  if (f.all && (who === 'target_player' || who === 'target_opponent')) {
+    const m = /^(.*?)\s*\btarget (?:player|opponent) controls$/.exec(lc(f.text));
+    if (m) { rd.tpWhose = true; rd.keepText = m[1] || null;
+      const q = rd.keepText ? require('./filter').qualifierUnread(Object.assign({}, f, { text: rd.keepText })) : null;
+      if (q) { rd.unread = 'qualifier: ' + q; return set('unread'); }
+      rd.ownQual = true; } }
+  // permanents on the battlefield
+  const blinkWords = /\breturn (?:it|that card|those cards|them|the exiled cards?)\b[^.]*\bto the battlefield\b/.test(w);
+  const anaphor = /^(?:you may )?exile (?:that creature|that land|that artifact|that enchantment|that permanent)\b/.test(w) ? 'that' : /^(?:you may )?exile (?:it|them)\b/.test(w) ? 'it' : null;
+  if (f.types || f.or_self || f.all || f.sub || f.controller || f.text || who === 'any' || from === 'battlefield' || anaphor || /^(?:you may )?exile (?:target|another target|other target|up to|all|each|any number|two target|three target|x target)\b/.test(w))
+    return set('permanent', { blinkWords, anaphor, targets: /\btarget\b/.test(at), theirs: f.controller === 'opp' || /\bopponent|you don'?t control\b/.test(lc(f.text)), thatPlayer: /\bthat player exiles\b/.test(w), xTargets: /\bx target\b/.test(w) });
+  rd.unread = w || '(no words)';
+  return set('unread');
+}
+
+// The next effect of the same list returns the card at once ("exile …, then return it to the battlefield"): a blink.
+function blinkAfter(e, list) {
+  const i = list.indexOf(e), nx = i >= 0 ? list[i + 1] : null;
+  if (nx && nx.op === 'gain_control' && !nx.condition && /^(?:then )?return (?:it|that card|them|those cards) to the battlefield under your control\.?$/i.test(String(nx.text || '').trim())) return true;   // T41: read/gain_control.js 'blink'
+  return !!(nx && nx.op === 'reanimate' && nx.zone_from === 'exile' && !nx.condition && !/\bat the beginning of\b/i.test(nx.text || ''));
+}
+
+function walkAbility(a, def) {
+  const list = listOf(a.effects, []);
+  const exiles = list.filter(e => e.op === 'exile');
+  if (!exiles.length) return;
+  const cl = clausesOf(a.text), used = new Set();
+  for (const e of exiles) { const own = lc(e.text).replace(/\.$/, ''); if (!own) continue; const i = cl.findIndex((c, k) => !used.has(k) && c.includes(own.slice(0, 16))); if (i >= 0) used.add(i); }
+  let k = 0;
+  for (const e of exiles) {
+    let c = null;
+    if (!lc(e.text)) { while (k < cl.length && used.has(k)) k++; if (k < cl.length) { used.add(k); c = cl[k++]; } }
+    const rd = read(e, a, def, c);
+    if (rd && rd.form === 'permanent') rd.blink = !!(rd.blinkWords || blinkAfter(e, list));
+    if (rd && rd.form === 'turn_instead') { const nx = list[list.indexOf(e) + 1];
+      if (nx && nx.op === 'reanimate' && /^return (?:it|them) to the battlefield under (?:its|their) owner'?s'? control at the beginning of the next end step\.?$/.test(lc(nx.text))) { rd.back = nx; nx.rdBy = 'exile'; } }
+  }
+}
+
+function parse(def) {
+  for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walkAbility(a, def); }
+}
+
+/** T56: the silent-fault detector of the library form (exported for the catalogue scan): the words, if an "until" exile / reveal
+ * or a "top X cards" exile is not read; else null */
+function untilUnread(w, rd, e) {
+  if (rd.untilNonland || rd.untilType || rd.untilMv || rd.all) return null;
+  if (/\buntil (?:you|they|that player|each player|each opponent|he or she)\b[^.]*?\b(?:exiles?|reveals?|ha(?:s|ve) exiled|mills?)\b|\b(?:exile|reveal)s? cards from the top of [a-z' ]+ library until\b/.test(w)) return 'until: ' + w;
+  if (/\btop x cards\b/.test(w) && !(e && e.n && typeof e.n === 'object' && (e.n.formula || e.n.kind === 'x' || e.n.of))) return 'top x: ' + w;
+  return null;
+}
+const HOLD_SHUFFLE_REST = false;   // T56: see 'held back' above (T59: off, the d20's X is read: play_from_zone rd.max 'x')
+const UNTIL_TYPES = ['instant', 'sorcery', 'creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent'];
+/** "until you / they exile a legendary card / an instant, sorcery, or creature card / a nonland permanent card" (the end of the
+ * words): { any: [types] | null, legendary, nonland }, or null when the words hold anything else */
+// T56: also a count ("two nonland cards", "x permanent cards": `count`, 'x' = the effect's amount) and a mana value bound
+// ("with mana value 4 or less": `mvMax`; "with lesser mana value": `lessMv`, below the spell the trigger is about)
+function untilTypeOf(w) {
+  const m = /\buntil (?:you|they|that player) exiles? (an?|two|three|four|five|x) ([a-z, ]+?) cards?( with mana value (\d+) or less| with lesser mana value)?$/.exec(w);
+  if (!m) return null;
+  const count = m[1] === 'x' ? 'x' : num(m[1]) || 1;
+  let t = m[2]; const legendary = /^legendary\b/.test(t); t = t.replace(/^legendary ?/, ''); const nonland = /^nonland\b/.test(t); t = t.replace(/^nonland ?/, '');
+  const any = t ? t.split(/,? or |, /).map(x => x.trim()) : [];
+  if (any.some(x => !UNTIL_TYPES.includes(x))) return null;
+  const mvMax = m[4] != null ? +m[4] : undefined, lessMv = /lesser/.test(m[3] || '') || undefined;
+  if (!any.length && !legendary && count === 1 && mvMax == null && !lessMv) return null;   // ("a nonland card": untilNonland)
+  return Object.assign({ any: any.length ? any : null, legendary, nonland }, count !== 1 ? { count } : {}, mvMax != null ? { mvMax } : {}, lessMv ? { lessMv } : {});
+}
+module.exports = { parse, read, cardFacts, clausesOf, untilUnread };

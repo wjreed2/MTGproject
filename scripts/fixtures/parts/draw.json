@@ -1,0 +1,4554 @@
+{
+ "part": "draw",
+ "rows": [
+  {
+   "card": "Harmonize",
+   "variation": "you draw a fixed number",
+   "text": "Draw three cards.",
+   "steps": [
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Harmonize"
+    },
+    {
+     "count": {
+      "me:hand": "+3"
+     }
+    },
+    {
+     "draws": {
+      "me": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Night's Whisper",
+   "variation": "you draw a fixed number",
+   "text": "You draw two cards and you lose 2 life.",
+   "steps": [
+    {
+     "mark": [
+      "me:hand",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Night's Whisper"
+    },
+    {
+     "count": {
+      "me:hand": "+2",
+      "me:life": "-2"
+     }
+    },
+    {
+     "draws": {
+      "me": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Divination",
+   "variation": "you draw a fixed number",
+   "text": "Draw two cards.",
+   "steps": [
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Divination"
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mind Stone",
+   "variation": "you draw a fixed number (activated)",
+   "text": "{1}, {T}, Sacrifice this artifact: Draw a card.",
+   "decks": {
+    "me": [
+     "Mind Stone"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Mind Stone"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "activate": "me:Mind Stone"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "me:Mind Stone": 0
+     }
+    },
+    {
+     "draws": {
+      "me": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Commander's Sphere",
+   "variation": "you draw a fixed number (activated)",
+   "text": "Sacrifice this artifact: Draw a card.",
+   "decks": {
+    "me": [
+     "Commander's Sphere"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Commander's Sphere"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "activate": "me:Commander's Sphere"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "me:Commander's Sphere": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pull from Tomorrow",
+   "variation": "draw X",
+   "text": "Draw X cards, then discard a card.",
+   "steps": [
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Pull from Tomorrow",
+     "x": 3
+    },
+    {
+     "count": {
+      "me:hand": "+2",
+      "me:graveyard": "+2"
+     }
+    },
+    {
+     "draws": {
+      "me": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stroke of Genius",
+   "variation": "draw X (target player)",
+   "text": "Target player draws X cards.",
+   "steps": [
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "me:Stroke of Genius",
+     "x": 2,
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": "+2",
+      "me:hand": "+0"
+     }
+    },
+    {
+     "draws": {
+      "op": 2,
+      "me": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blue Sun's Zenith",
+   "variation": "draw X (target player)",
+   "text": "Target player draws X cards. Shuffle Blue Sun's Zenith into its owner's library.",
+   "steps": [
+    {
+     "mark": [
+      "me:hand",
+      "me:library"
+     ]
+    },
+    {
+     "cast": "me:Blue Sun's Zenith",
+     "x": 2,
+     "aim": "player:me"
+    },
+    {
+     "count": {
+      "me:hand": "+2",
+      "me:library": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Shamanic Revelation",
+   "variation": "a counted amount",
+   "text": "Draw a card for each creature you control.",
+   "decks": {
+    "me": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Shamanic Revelation"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rishkar's Expertise",
+   "variation": "a counted amount",
+   "text": "Draw cards equal to the greatest power among creatures you control.",
+   "decks": {
+    "me": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Rishkar's Expertise"
+    },
+    {
+     "count": {
+      "me:hand": "+3"
+     }
+    },
+    {
+     "draws": {
+      "me": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Greater Good",
+   "variation": "a counted amount",
+   "text": "Sacrifice a creature: Draw cards equal to the sacrificed creature's power, then discard three cards.",
+   "decks": {
+    "me": [
+     "Greater Good",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Greater Good"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "hand": {
+      "me": 3
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "activate": "me:Greater Good"
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "me:Hill Giant": 0,
+      "me:graveyard": "+4"
+     }
+    },
+    {
+     "draws": {
+      "me": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Winds of Change",
+   "variation": "that many (each player)",
+   "text": "Each player shuffles the cards from their hand into their library, then draws that many cards.",
+   "steps": [
+    {
+     "hand": {
+      "me": 3,
+      "op": 2
+     }
+    },
+    {
+     "cast": "me:Winds of Change"
+    },
+    {
+     "count": {
+      "me:hand": 3,
+      "op:hand": 2
+     }
+    },
+    {
+     "draws": {
+      "me": 3,
+      "op": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Molten Psyche",
+   "variation": "that many (each player)",
+   "text": "Each player shuffles the cards from their hand into their library, then draws that many cards.",
+   "steps": [
+    {
+     "hand": {
+      "me": 4,
+      "op": 1
+     }
+    },
+    {
+     "cast": "me:Molten Psyche"
+    },
+    {
+     "count": {
+      "me:hand": 4,
+      "op:hand": 1
+     }
+    },
+    {
+     "draws": {
+      "me": 4,
+      "op": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Solemn Simulacrum",
+   "variation": "you may draw",
+   "text": "When this creature dies, you may draw a card.",
+   "decks": {
+    "me": [
+     "Solemn Simulacrum"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Solemn Simulacrum"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "pilot": {
+      "me": {
+       "declineDraw": false
+      }
+     }
+    },
+    {
+     "fire": "me:Solemn Simulacrum",
+     "k": 1
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "pilot": {
+      "me": {
+       "declineDraw": true
+      }
+     }
+    },
+    {
+     "fire": "me:Solemn Simulacrum",
+     "k": 1,
+     "why": "declined"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Solemn Simulacrum",
+   "variation": "you may draw (the person decides)",
+   "text": "When this creature dies, you may draw a card.",
+   "human": "me",
+   "answers": {
+    "may_draw": false
+   },
+   "decks": {
+    "me": [
+     "Solemn Simulacrum"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Solemn Simulacrum"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "fire": "me:Solemn Simulacrum",
+     "k": 1
+    },
+    {
+     "asked": {
+      "may_draw": true
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bident of Thassa",
+   "variation": "you may draw",
+   "text": "Whenever a creature you control deals combat damage to a player, you may draw a card.",
+   "decks": {
+    "me": [
+     "Bident of Thassa",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Bident of Thassa"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "pilot": {
+      "me": {
+       "declineDraw": false
+      }
+     }
+    },
+    {
+     "fire": "me:Bident of Thassa",
+     "evtObj": "me:Hill Giant",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mystic Remora",
+   "variation": "you may draw (unless that player pays)",
+   "text": "Whenever an opponent casts a noncreature spell, you may draw a card unless that player pays {4}.",
+   "decks": {
+    "me": [
+     "Mystic Remora"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Mystic Remora"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "pilot": {
+      "me": {
+       "declineDraw": false
+      }
+     }
+    },
+    {
+     "fire": "me:Mystic Remora",
+     "k": 0,
+     "opp": "op",
+     "controller": "opp"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sign in Blood",
+   "variation": "target player",
+   "steps": [
+    {
+     "mark": [
+      "op:hand",
+      "op:life",
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Sign in Blood",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": "+2",
+      "op:life": "-2",
+      "me:hand": "+0"
+     }
+    },
+    {
+     "draws": {
+      "op": 2,
+      "me": 0
+     }
+    }
+   ],
+   "text": "Target player draws two cards and loses 2 life."
+  },
+  {
+   "card": "Compulsive Research",
+   "variation": "target player / draw then discard",
+   "steps": [
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Compulsive Research",
+     "aim": "player:me"
+    },
+    {
+     "draws": {
+      "me": 3
+     }
+    }
+   ],
+   "text": "Target player draws three cards. Then that player discards two cards unless they discard a land card."
+  },
+  {
+   "card": "Peer into the Abyss",
+   "variation": "target player / a counted amount",
+   "steps": [
+    {
+     "library": {
+      "op": 20
+     }
+    },
+    {
+     "mark": [
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "me:Peer into the Abyss",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": "+10",
+      "op:library": 10
+     }
+    }
+   ],
+   "text": "Target player draws cards equal to half the number of cards in their library and loses half their life. Round up each time."
+  },
+  {
+   "card": "Wheel of Fortune",
+   "variation": "each player",
+   "steps": [
+    {
+     "hand": {
+      "me": 2,
+      "op": 5
+     }
+    },
+    {
+     "cast": "me:Wheel of Fortune"
+    },
+    {
+     "count": {
+      "me:hand": 7,
+      "op:hand": 7
+     }
+    },
+    {
+     "draws": {
+      "me": 7,
+      "op": 7
+     }
+    }
+   ],
+   "text": "Each player discards their hand, then draws seven cards."
+  },
+  {
+   "card": "Prosperity",
+   "variation": "each player / draw X",
+   "seats": 3,
+   "steps": [
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Prosperity",
+     "x": 2
+    },
+    {
+     "count": {
+      "me:hand": "+2",
+      "op:hand": "+2",
+      "op2:hand": "+2"
+     }
+    },
+    {
+     "draws": {
+      "me": 2,
+      "op": 2,
+      "op2": 2
+     }
+    }
+   ],
+   "text": "Each player draws X cards."
+  },
+  {
+   "card": "Words of Wisdom",
+   "variation": "you, then each other player",
+   "seats": 3,
+   "steps": [
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Words of Wisdom"
+    },
+    {
+     "count": {
+      "me:hand": "+2",
+      "op:hand": "+1",
+      "op2:hand": "+1"
+     }
+    },
+    {
+     "draws": {
+      "me": 2,
+      "op": 1,
+      "op2": 1
+     }
+    }
+   ],
+   "text": "You draw two cards, then each other player draws a card."
+  },
+  {
+   "card": "Master of the Feast",
+   "variation": "each opponent",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Master of the Feast"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "fire": "me:Master of the Feast"
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "op:hand": "+1",
+      "op2:hand": "+1"
+     }
+    }
+   ],
+   "text": "Flying At the beginning of your upkeep, each opponent draws a card."
+  },
+  {
+   "card": "Deadpool, Trading Card",
+   "variation": "each other player",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Deadpool, Trading Card"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "activate": "me:Deadpool, Trading Card",
+     "pool": 3
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "op:hand": "+1",
+      "op2:hand": "+1"
+     }
+    }
+   ],
+   "text": "As Deadpool enters, you may exchange his text box and another creature's. At the beginning of your upkeep, you lose 3 life. {3}, Sacrifice this creature: Each other player draws a card."
+  },
+  {
+   "card": "Forced Fruition",
+   "variation": "that player",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Forced Fruition"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "fire": "me:Forced Fruition",
+     "controller": "opp",
+     "opp": "op2"
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "op:hand": "+0",
+      "op2:hand": "+7"
+     }
+    }
+   ],
+   "text": "Whenever an opponent casts a spell, that player draws seven cards."
+  },
+  {
+   "card": "Horn of Greed",
+   "variation": "that player",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Horn of Greed"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "fire": "me:Horn of Greed",
+     "controller": "opp",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "op:hand": "+1",
+      "op2:hand": "+0"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Horn of Greed"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ],
+   "text": "Whenever a player plays a land, that player draws a card."
+  },
+  {
+   "card": "Kami of the Crescent Moon",
+   "variation": "that player (draw step)",
+   "steps": [
+    {
+     "put": "me:Kami of the Crescent Moon"
+    },
+    {
+     "mark": [
+      "op:hand",
+      "me:hand"
+     ]
+    },
+    {
+     "drawStep": "op"
+    },
+    {
+     "count": {
+      "op:hand": "+2",
+      "me:hand": "+0"
+     }
+    },
+    {
+     "draws": {
+      "op": 2
+     }
+    }
+   ],
+   "text": "At the beginning of each player's draw step, that player draws an additional card."
+  },
+  {
+   "card": "Howling Mine",
+   "variation": "that player (draw step)",
+   "steps": [
+    {
+     "put": "me:Howling Mine"
+    },
+    {
+     "mark": [
+      "op:hand"
+     ]
+    },
+    {
+     "drawStep": "op"
+    },
+    {
+     "count": {
+      "op:hand": "+2"
+     }
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "drawStep": "me"
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    }
+   ],
+   "text": "At the beginning of each player's draw step, if this artifact is untapped, that player draws an additional card."
+  },
+  {
+   "card": "Rites of Flourishing",
+   "variation": "that player (draw step)",
+   "steps": [
+    {
+     "put": "me:Rites of Flourishing"
+    },
+    {
+     "mark": [
+      "op:hand"
+     ]
+    },
+    {
+     "drawStep": "op"
+    },
+    {
+     "count": {
+      "op:hand": "+2"
+     }
+    }
+   ],
+   "text": "At the beginning of each player's draw step, that player draws an additional card. Each player may play an additional land on each of their turns."
+  },
+  {
+   "card": "Oblation",
+   "variation": "a permanent's owner",
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "op:hand",
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Oblation",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "op:hand": "+2",
+      "me:hand": "+0",
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "draws": {
+      "op": 2,
+      "me": 0
+     }
+    }
+   ],
+   "text": "The owner of target nonland permanent shuffles it into their library, then draws two cards."
+  },
+  {
+   "card": "Gandalf, Wandering Wizard",
+   "variation": "a permanent's owner",
+   "steps": [
+    {
+     "put": "me:Gandalf, Wandering Wizard"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "activate": "me:Gandalf, Wandering Wizard",
+     "pool": 6
+    },
+    {
+     "count": {
+      "me:hand": "+3",
+      "me:Gandalf, Wandering Wizard": 0
+     }
+    }
+   ],
+   "text": "Ward {3} (Whenever this creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {3}.) {6}: Gandalf's owner shuffles him into their library and draws "
+  },
+  {
+   "card": "Pendant of Prosperity",
+   "variation": "you, then the permanent's owner",
+   "steps": [
+    {
+     "put": "me:Pendant of Prosperity"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "activate": "me:Pendant of Prosperity",
+     "k": 0,
+     "pool": 2
+    },
+    {
+     "draws": {
+      "me": 2
+     }
+    }
+   ],
+   "text": "This artifact enters under the control of an opponent of your choice. {2}, {T}: Draw a card, then you may put a land card from your hand onto the battlefield. This artifact's owner draws a card, then "
+  },
+  {
+   "card": "Ob Nixilis, the Hate-Twisted",
+   "variation": "a permanent's controller",
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Ob Nixilis, the Hate-Twisted"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "op:hand",
+      "me:hand"
+     ]
+    },
+    {
+     "activate": "me:Ob Nixilis, the Hate-Twisted",
+     "loyalty": true,
+     "k": 0,
+     "aim": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "op:hand": "+2",
+      "me:hand": "+0",
+      "op:Hill Giant": 0
+     }
+    }
+   ],
+   "text": "Whenever an opponent draws a card, Ob Nixilis deals 1 damage to that player. −2: Destroy target creature. Its controller draws two cards."
+  },
+  {
+   "card": "Fecundity",
+   "variation": "a permanent's controller (may)",
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Fecundity"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "op:hand",
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Fecundity",
+     "evtObj": "op:Hill Giant",
+     "controller": "opp",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "op:hand": "+1",
+      "me:hand": "+0"
+     }
+    }
+   ],
+   "text": "Whenever a creature dies, that creature's controller may draw a card."
+  },
+  {
+   "card": "Edric, Spymaster of Trest",
+   "variation": "a permanent's controller (may)",
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Edric, Spymaster of Trest"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "op:hand",
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Edric, Spymaster of Trest",
+     "evtObj": "op:Hill Giant",
+     "controller": "opp",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "op:hand": "+1",
+      "me:hand": "+0"
+     }
+    }
+   ],
+   "text": "Whenever a creature deals combat damage to one of your opponents, its controller may draw a card."
+  },
+  {
+   "card": "Indentured Djinn",
+   "variation": "each other player / may / up to",
+   "seats": 3,
+   "steps": [
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "pilot": {
+      "op": {
+       "chooseDrawCount": 3
+      },
+      "op2": {
+       "chooseDrawCount": 1
+      }
+     }
+    },
+    {
+     "cast": "me:Indentured Djinn"
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "op:hand": "+3",
+      "op2:hand": "+1"
+     }
+    },
+    {
+     "draws": {
+      "me": 0,
+      "op": 3,
+      "op2": 1
+     }
+    }
+   ],
+   "text": "Flying When this creature enters, each other player may draw up to three cards."
+  },
+  {
+   "card": "Secret Rendezvous",
+   "variation": "you and target opponent",
+   "seats": 3,
+   "steps": [
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Secret Rendezvous",
+     "aim": "player:op2"
+    },
+    {
+     "count": {
+      "me:hand": "+3",
+      "op:hand": "+0",
+      "op2:hand": "+3"
+     }
+    },
+    {
+     "draws": {
+      "me": 3,
+      "op": 0,
+      "op2": 3
+     }
+    }
+   ],
+   "text": "You and target opponent each draw three cards."
+  },
+  {
+   "card": "Loran of the Third Path",
+   "variation": "you and target opponent (activated)",
+   "steps": [
+    {
+     "put": "me:Loran of the Third Path"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "activate": "me:Loran of the Third Path",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": "+1"
+     }
+    },
+    {
+     "draws": {
+      "me": 1,
+      "op": 1
+     }
+    }
+   ],
+   "text": "Vigilance When Loran enters, destroy up to one target artifact or enchantment. {T}: You and target opponent each draw a card."
+  },
+  {
+   "card": "Flumph",
+   "variation": "you and target opponent (trigger)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Flumph"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "fire": "me:Flumph",
+     "aim": "player:op",
+     "amount": 1
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": "+1",
+      "op2:hand": "+0"
+     }
+    }
+   ],
+   "text": "Defender, flying Whenever this creature is dealt damage, you and target opponent each draw a card."
+  },
+  {
+   "card": "Intellectual Offering",
+   "variation": "you and a chosen opponent",
+   "seats": 3,
+   "steps": [
+    {
+     "pilot": {
+      "me": {
+       "namedOpp": "op2",
+       "modes": [
+        0
+       ]
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Intellectual Offering"
+    },
+    {
+     "count": {
+      "me:hand": "+3",
+      "op:hand": "+0",
+      "op2:hand": "+3"
+     }
+    }
+   ],
+   "text": "Choose an opponent. You and that player each draw three cards. Choose an opponent. Untap all nonland permanents you control and all nonland permanents that player controls."
+  },
+  {
+   "card": "Tenuous Truce",
+   "variation": "you and that player (enchanted opponent)",
+   "steps": [
+    {
+     "put": "me:Tenuous Truce",
+     "attachPlayer": "op"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "fire": "me:Tenuous Truce",
+     "k": 0,
+     "controller": "opp",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": "+1"
+     }
+    }
+   ],
+   "text": "Enchant opponent At the beginning of enchanted opponent's end step, you and that player each draw a card. When you attack enchanted opponent or a planeswalker they control or when they attack you or a"
+  },
+  {
+   "card": "Huddle Up",
+   "variation": "two target players",
+   "seats": 3,
+   "steps": [
+    {
+     "pilot": {
+      "me": {
+       "targetPlayers": [
+        "me",
+        "op2"
+       ]
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Huddle Up"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": "+0",
+      "op2:hand": "+1"
+     }
+    }
+   ],
+   "text": "Assist (Another player can pay up to {2} of this spell's cost.) Two target players each draw a card."
+  },
+  {
+   "card": "Gleaming Splendor",
+   "variation": "two target players (activated)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Gleaming Splendor"
+    },
+    {
+     "pilot": {
+      "me": {
+       "targetPlayers": [
+        "op",
+        "op2"
+       ]
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "activate": "me:Gleaming Splendor",
+     "pool": 3
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "op:hand": "+1",
+      "op2:hand": "+1"
+     }
+    }
+   ],
+   "text": "Whenever an opponent draws their second card each turn, you create a Treasure token. {2}{W}: Two target players each draw a card."
+  },
+  {
+   "card": "Donatello's Science Lesson",
+   "variation": "up to two target players",
+   "seats": 3,
+   "steps": [
+    {
+     "pilot": {
+      "me": {
+       "targetPlayers": [
+        "me"
+       ]
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Donatello's Science Lesson"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": "+0",
+      "op2:hand": "+0"
+     }
+    }
+   ],
+   "text": "Tap up to two target creatures. Up to two target players each draw a card."
+  },
+  {
+   "card": "Jace, Memory Adept",
+   "variation": "any number of target players",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Jace, Memory Adept",
+     "counters": {
+      "loyalty": 10
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "targetPlayers": [
+        "op",
+        "op2"
+       ]
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "activate": "me:Jace, Memory Adept",
+     "loyalty": true,
+     "k": 2
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "op:hand": "+20",
+      "op2:hand": "+20"
+     }
+    }
+   ],
+   "text": "+1: Draw a card. Target player mills a card. 0: Target player mills ten cards. −7: Any number of target players each draw twenty cards."
+  },
+  {
+   "card": "Truce",
+   "variation": "each player may draw up to",
+   "steps": [
+    {
+     "pilot": {
+      "me": {
+       "chooseDrawCount": 2
+      },
+      "op": {
+       "chooseDrawCount": 0
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Truce"
+    },
+    {
+     "count": {
+      "me:hand": "+2",
+      "op:hand": "+0",
+      "me:life": "+0",
+      "op:life": "+4"
+     }
+    }
+   ],
+   "text": "Each player may draw up to two cards. For each card less than two a player draws this way, that player gains 2 life."
+  },
+  {
+   "card": "Temporary Truce",
+   "variation": "each player may draw up to",
+   "steps": [
+    {
+     "pilot": {
+      "me": {
+       "chooseDrawCount": 1
+      },
+      "op": {
+       "chooseDrawCount": 2
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "me:Temporary Truce"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": "+2"
+     }
+    }
+   ],
+   "text": "Each player may draw up to two cards. For each card less than two a player draws this way, that player gains 2 life."
+  },
+  {
+   "card": "Diminishing Returns",
+   "variation": "each player draws up to",
+   "steps": [
+    {
+     "pilot": {
+      "me": {
+       "chooseDrawCount": 7
+      },
+      "op": {
+       "chooseDrawCount": 4
+      }
+     }
+    },
+    {
+     "cast": "me:Diminishing Returns"
+    },
+    {
+     "count": {
+      "me:hand": 7,
+      "op:hand": 4
+     }
+    }
+   ],
+   "text": "Each player shuffles their hand and graveyard into their library. You exile the top ten cards of your library. Then each player draws up to seven cards."
+  },
+  {
+   "card": "Truce",
+   "variation": "up to (the person decides)",
+   "human": "me",
+   "answers": {
+    "draw_up_to": 1
+   },
+   "steps": [
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Truce"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    },
+    {
+     "asked": {
+      "draw_up_to": true
+     }
+    }
+   ],
+   "text": "Each player may draw up to two cards. For each card less than two a player draws this way, that player gains 2 life."
+  },
+  {
+   "card": "Kozilek, the Great Distortion",
+   "variation": "the difference (fewer than N in hand)",
+   "steps": [
+    {
+     "hand": {
+      "me": 3
+     }
+    },
+    {
+     "cast": "me:Kozilek, the Great Distortion"
+    },
+    {
+     "count": {
+      "me:hand": 7
+     }
+    }
+   ],
+   "text": "When you cast this spell, if you have fewer than seven cards in hand, draw cards equal to the difference. Menace Discard a card with mana value X: Counter target spell with mana value X."
+  },
+  {
+   "card": "Iymrith, Desert Doom",
+   "variation": "the difference (fewer than N in hand)",
+   "steps": [
+    {
+     "put": "me:Iymrith, Desert Doom"
+    },
+    {
+     "hand": {
+      "me": 0
+     }
+    },
+    {
+     "fire": "me:Iymrith, Desert Doom",
+     "opp": "op",
+     "amount": 4
+    },
+    {
+     "count": {
+      "me:hand": 3
+     }
+    },
+    {
+     "draws": {
+      "me": 3
+     }
+    }
+   ],
+   "text": "Flying Iymrith has ward {4} as long as it's untapped. Whenever Iymrith deals combat damage to a player, draw a card. Then if you have fewer than three cards in hand, draw cards equal to the difference"
+  },
+  {
+   "card": "Sandstone Oracle",
+   "variation": "the difference (that player's hand)",
+   "steps": [
+    {
+     "hand": {
+      "me": 1,
+      "op": 5
+     }
+    },
+    {
+     "cast": "me:Sandstone Oracle"
+    },
+    {
+     "count": {
+      "me:hand": 5
+     }
+    }
+   ],
+   "text": "Flying When this creature enters, choose an opponent. If that player has more cards in hand than you, draw cards equal to the difference."
+  },
+  {
+   "card": "Balance of Power",
+   "variation": "the difference (target opponent's hand)",
+   "steps": [
+    {
+     "hand": {
+      "me": 1,
+      "op": 6
+     }
+    },
+    {
+     "cast": "me:Balance of Power",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:hand": 6
+     }
+    }
+   ],
+   "text": "If target opponent has more cards in hand than you, draw cards equal to the difference."
+  },
+  {
+   "card": "Skull Raid",
+   "variation": "the difference (fewer discarded)",
+   "steps": [
+    {
+     "hand": {
+      "op": 1,
+      "me": 0
+     }
+    },
+    {
+     "cast": "me:Skull Raid",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:hand": 1,
+      "op:hand": 0
+     }
+    }
+   ],
+   "text": "Target opponent discards two cards. If fewer than two cards were discarded this way, you draw cards equal to the difference. Foretell {1}{B} (During your turn, you may pay {2} and exile this card from"
+  },
+  {
+   "card": "Tales of the Ancestors",
+   "variation": "the difference (the most cards in hand)",
+   "seats": 3,
+   "steps": [
+    {
+     "hand": {
+      "me": 1,
+      "op": 5,
+      "op2": 3
+     }
+    },
+    {
+     "cast": "me:Tales of the Ancestors"
+    },
+    {
+     "count": {
+      "me:hand": 5,
+      "op:hand": 5,
+      "op2:hand": 5
+     }
+    }
+   ],
+   "text": "Each player with fewer cards in hand than the player with the most cards in hand draws cards equal to the difference. Foretell {1}{U} (During your turn, you may pay {2} and exile this card from your h"
+  },
+  {
+   "card": "Gluntch, the Bestower",
+   "variation": "choose a player to draw",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Gluntch, the Bestower"
+    },
+    {
+     "pilot": {
+      "me": {
+       "choosePlayer": ["me", "op"]
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "fire": "me:Gluntch, the Bestower"
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "op:hand": "+1",
+      "op2:hand": "+0"
+     }
+    }
+   ],
+   "text": "Flying At the beginning of your end step, choose a player. They put two +1/+1 counters on a creature they control. Choose a second player to draw a card. Then choose a third player to create two Treas"
+  },
+  {
+   "card": "Depopulate",
+   "variation": "each player who controls",
+   "decks": {
+    "op": [
+     "Raffine, Scheming Seer"
+    ],
+    "me": [
+     "Grizzly Bears"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Raffine, Scheming Seer"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "me:Depopulate"
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "op:hand": "+1",
+      "op:Raffine, Scheming Seer": 0
+     }
+    }
+   ],
+   "text": "Each player who controls a multicolored creature draws a card. Then destroy all creatures."
+  },
+  {
+   "card": "Shatter the Sky",
+   "variation": "each player who controls",
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ],
+    "me": [
+     "Grizzly Bears"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "me:Shatter the Sky"
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "op:hand": "+1"
+     }
+    }
+   ],
+   "text": "Each player who controls a creature with power 4 or greater draws a card. Then destroy all creatures."
+  },
+  {
+   "card": "Bonder's Ornament",
+   "variation": "each player who controls",
+   "decks": {
+    "op": [
+     "Bonder's Ornament"
+    ]
+   },
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Bonder's Ornament"
+    },
+    {
+     "put": "op:Bonder's Ornament"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "activate": "me:Bonder's Ornament",
+     "k": 0,
+     "pool": 4
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": "+1",
+      "op2:hand": "+0"
+     }
+    }
+   ],
+   "text": "{T}: Add one mana of any color. {4}, {T}: Each player who controls a permanent named Bonder's Ornament draws a card."
+  },
+  {
+   "card": "Mishra's Bauble",
+   "variation": "at the beginning of the next turn's upkeep",
+   "steps": [
+    {
+     "put": "me:Mishra's Bauble"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "activate": "me:Mishra's Bauble",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "upkeep": "op"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ],
+   "text": "{T}, Sacrifice this artifact: Look at the top card of target player's library. Draw a card at the beginning of the next turn's upkeep."
+  },
+  {
+   "card": "Portent",
+   "variation": "at the beginning of the next turn's upkeep",
+   "steps": [
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Portent",
+     "aim": "player:me"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "upkeep": "op"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ],
+   "text": "Look at the top three cards of target player's library, then put them back in any order. You may have that player shuffle. Draw a card at the beginning of the next turn's upkeep."
+  },
+  {
+   "card": "Arcane Denial",
+   "variation": "next upkeep / a spell's controller may draw up to",
+   "decks": {
+    "op": [
+     "Sphinx of Uthuun"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Arcane Denial"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "op:Sphinx of Uthuun"
+    },
+    {
+     "count": {
+      "op:Sphinx of Uthuun": 0,
+      "me:hand": "-1",
+      "op:hand": "+0"
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "upkeep": "op"
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "op:hand": "+2"
+     }
+    }
+   ],
+   "text": "Counter target spell. Its controller may draw up to two cards at the beginning of the next turn's upkeep. You draw a card at the beginning of the next turn's upkeep."
+  },
+  {
+   "card": "Faithless Looting",
+   "variation": "draw then discard",
+   "steps": [
+    {
+     "hand": {
+      "me": 0
+     }
+    },
+    {
+     "mark": [
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Faithless Looting"
+    },
+    {
+     "draws": {
+      "me": 2
+     }
+    },
+    {
+     "count": {
+      "me:hand": 0,
+      "me:graveyard": "+3"
+     }
+    }
+   ],
+   "text": "Draw two cards, then discard two cards. Flashback {2}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+  },
+  {
+   "card": "Frantic Search",
+   "variation": "draw then discard",
+   "steps": [
+    {
+     "hand": {
+      "me": 1
+     }
+    },
+    {
+     "cast": "me:Frantic Search"
+    },
+    {
+     "draws": {
+      "me": 2
+     }
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    }
+   ],
+   "text": "Draw two cards, then discard two cards. Untap up to three lands."
+  },
+  {
+   "card": "Smuggler's Copter",
+   "variation": "you may draw; if you do, discard",
+   "steps": [
+    {
+     "put": "me:Smuggler's Copter"
+    },
+    {
+     "hand": {
+      "me": 1
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "declineDraw": false
+      }
+     }
+    },
+    {
+     "fire": "me:Smuggler's Copter"
+    },
+    {
+     "draws": {
+      "me": 1
+     }
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "declineDraw": true
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Smuggler's Copter"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    }
+   ],
+   "text": "Flying Whenever this Vehicle attacks or blocks, you may draw a card. If you do, discard a card. Crew 1 (Tap any number of creatures you control with total power 1 or more: This Vehicle becomes an arti"
+  },
+  {
+   "card": "Dark Confidant",
+   "variation": "put into your hand (not a draw)",
+   "steps": [
+    {
+     "put": "me:Dark Confidant"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:life"
+     ]
+    },
+    {
+     "fire": "me:Dark Confidant"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "me:life": "-4"
+     }
+    },
+    {
+     "draws": {
+      "me": 0
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant"
+    ]
+   },
+   "text": "At the beginning of your upkeep, reveal the top card of your library and put that card into your hand. You lose life equal to its mana value."
+  },
+  {
+   "card": "Impulse",
+   "variation": "put into your hand (not a draw)",
+   "steps": [
+    {
+     "mark": [
+      "me:hand",
+      "me:library"
+     ]
+    },
+    {
+     "cast": "me:Impulse"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "me:library": "-2"
+     }
+    },
+    {
+     "draws": {
+      "me": 0
+     }
+    }
+   ],
+   "text": "Look at the top four cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order."
+  },
+  {
+   "card": "Dig Through Time",
+   "variation": "put into your hand (not a draw)",
+   "steps": [
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Dig Through Time"
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    },
+    {
+     "draws": {
+      "me": 0
+     }
+    }
+   ],
+   "text": "Delve (Each card you exile from your graveyard while casting this spell pays for {1}.) Look at the top seven cards of your library. Put two of them into your hand and the rest on the bottom of your li"
+  },
+  {
+   "card": "Expressive Iteration",
+   "variation": "put into your hand (not a draw)",
+   "steps": [
+    {
+     "mark": [
+      "me:hand",
+      "me:exile"
+     ]
+    },
+    {
+     "cast": "me:Expressive Iteration"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    },
+    {
+     "draws": {
+      "me": 0
+     }
+    }
+   ],
+   "text": "Look at the top three cards of your library. Put one of them into your hand, put one of them on the bottom of your library, and exile one of them. You may play the exiled card this turn."
+  },
+  {
+   "card": "Fact or Fiction",
+   "variation": "piles (not a draw)",
+   "steps": [
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Fact or Fiction"
+    },
+    {
+     "draws": {
+      "me": 0
+     }
+    },
+    {
+     "handGy": {
+      "me": 6
+     }
+    }
+   ],
+   "text": "Reveal the top five cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard."
+  },
+  {
+   "card": "Sphinx of Uthuun",
+   "variation": "piles (not a draw)",
+   "steps": [
+    {
+     "put": "me:Sphinx of Uthuun"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "fire": "me:Sphinx of Uthuun"
+    },
+    {
+     "draws": {
+      "me": 0
+     }
+    },
+    {
+     "handGy": {
+      "me": 5
+     }
+    }
+   ],
+   "text": "Flying When this creature enters, reveal the top five cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard."
+  },
+  {
+   "card": "Jace, Architect of Thought",
+   "variation": "piles (not a draw)",
+   "steps": [
+    {
+     "put": "me:Jace, Architect of Thought"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:library"
+     ]
+    },
+    {
+     "activate": "me:Jace, Architect of Thought",
+     "loyalty": true,
+     "k": 1
+    },
+    {
+     "draws": {
+      "me": 0
+     }
+    },
+    {
+     "count": {
+      "me:library": "-0"
+     }
+    }
+   ],
+   "text": "+1: Until your next turn, whenever a creature an opponent controls attacks, it gets -1/-0 until end of turn. −2: Reveal the top three cards of your library. An opponent separates those cards into two "
+  },
+  {
+   "card": "Echo Inspector",
+   "variation": "connive (it connives)",
+   "steps": [
+    {
+     "hand": {
+      "me": 0
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "discard": "nonland"
+      }
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "put": "me:Echo Inspector"
+    },
+    {
+     "draws": {
+      "me": 1
+     }
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    },
+    {
+     "counters": {
+      "me:Echo Inspector": 1
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant"
+    ]
+   },
+   "text": "Flying When this creature enters, it connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on this creature.)"
+  },
+  {
+   "card": "Ledger Shredder",
+   "variation": "connive (a land discarded: no counter)",
+   "steps": [
+    {
+     "put": "me:Ledger Shredder"
+    },
+    {
+     "hand": {
+      "me": 0
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "discard": "land"
+      }
+     }
+    },
+    {
+     "top": "me:Forest"
+    },
+    {
+     "fire": "me:Ledger Shredder",
+     "index": 2
+    },
+    {
+     "draws": {
+      "me": 1
+     }
+    },
+    {
+     "counters": {
+      "me:Ledger Shredder": 0
+     }
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    }
+   ],
+   "text": "Flying Whenever a player casts their second spell each turn, this creature connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on this creature.)"
+  },
+  {
+   "card": "Body Launderer",
+   "variation": "connive (this creature)",
+   "decks": {
+    "me": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Body Launderer"
+    },
+    {
+     "hand": {
+      "me": 0
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "discard": "nonland"
+      }
+     }
+    },
+    {
+     "fire": "me:Body Launderer",
+     "k": 0
+    },
+    {
+     "counters": {
+      "me:Body Launderer": 1
+     }
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    }
+   ],
+   "text": "Deathtouch Whenever another nontoken creature you control dies, this creature connives. When this creature dies, return another target non-Rogue creature card with equal or lesser power from your grav"
+  },
+  {
+   "card": "Raffine, Scheming Seer",
+   "variation": "connive X (target attacking creature)",
+   "decks": {
+    "me": [
+     "Grizzly Bears",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Raffine, Scheming Seer",
+     "attacking": true
+    },
+    {
+     "put": "me:Grizzly Bears",
+     "attacking": true
+    },
+    {
+     "hand": {
+      "me": 0
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "discard": "land"
+      }
+     }
+    },
+    {
+     "fire": "me:Raffine, Scheming Seer",
+     "aim": "me:Grizzly Bears"
+    },
+    {
+     "draws": {
+      "me": 2
+     }
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    }
+   ],
+   "text": "Flying, ward {1} Whenever you attack, target attacking creature connives X, where X is the number of attacking creatures. (Draw X cards, then discard X cards. Put a +1/+1 counter on that creature for "
+  },
+  {
+   "card": "Spymaster's Vault",
+   "variation": "connive X (target creature you control)",
+   "decks": {
+    "me": [
+     "Grizzly Bears",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Spymaster's Vault"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "hand": {
+      "me": 0
+     }
+    },
+    {
+     "diedThisTurn": 2
+    },
+    {
+     "pilot": {
+      "me": {
+       "discard": "nonland"
+      }
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "activate": "me:Spymaster's Vault",
+     "k": 0,
+     "pool": 1,
+     "aim": "me:Grizzly Bears"
+    },
+    {
+     "draws": {
+      "me": 2
+     }
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    }
+   ],
+   "text": "This land enters tapped unless you control a Swamp. {T}: Add {B}. {B}, {T}: Target creature you control connives X, where X is the number of creatures that died this turn. (Draw X cards, then discard "
+  },
+  {
+   "card": "Patient Instructor",
+   "variation": "recruit",
+   "decks": {
+    "me": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "hand": {
+      "me": 0
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "discard": "nonland"
+      }
+     }
+    },
+    {
+     "put": "me:Patient Instructor"
+    },
+    {
+     "draws": {
+      "me": 1
+     }
+    },
+    {
+     "count": {
+      "me:hand": 1,
+      "me:Human Soldier": 1
+     }
+    }
+   ],
+   "text": "Vigilance When this creature enters, recruit. (Draw a card, then discard a card. If you discarded a nonland card, create a 1/1 white Human Soldier creature token.)"
+  },
+  {
+   "card": "Bard's Company",
+   "variation": "recruit (a land discarded: no token)",
+   "steps": [
+    {
+     "hand": {
+      "me": 0
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "discard": "land"
+      }
+     }
+    },
+    {
+     "top": "me:Forest"
+    },
+    {
+     "put": "me:Bard's Company"
+    },
+    {
+     "draws": {
+      "me": 1
+     }
+    },
+    {
+     "count": {
+      "me:hand": 0,
+      "me:Human Soldier": 0
+     }
+    }
+   ],
+   "text": "You may cast this spell as though it had flash if you control a Human. Other creatures you control get +1/+1. Whenever this creature enters or attacks, recruit. (Draw a card, then discard a card. If y"
+  },
+  {
+   "card": "Celebrate the Mountain-king",
+   "variation": "recruit",
+   "decks": {
+    "me": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "hand": {
+      "me": 0
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "discard": "nonland"
+      }
+     }
+    },
+    {
+     "put": "me:Celebrate the Mountain-king"
+    },
+    {
+     "draws": {
+      "me": 1
+     }
+    },
+    {
+     "count": {
+      "me:Human Soldier": 1
+     }
+    }
+   ],
+   "text": "When this enchantment enters, for each opponent, exile up to one target nonland permanent that player controls until this enchantment leaves the battlefield. When this enchantment enters, recruit. (Dr"
+  },
+  {
+   "card": "Eyetwitch",
+   "variation": "learn (discard a card to draw a card)",
+   "steps": [
+    {
+     "put": "me:Eyetwitch"
+    },
+    {
+     "hand": {
+      "me": 1
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "wantsDiscard": true
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:graveyard"
+     ]
+    },
+    {
+     "fire": "me:Eyetwitch"
+    },
+    {
+     "draws": {
+      "me": 1
+     }
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    }
+   ],
+   "text": "Flying When this creature dies, learn. (You may reveal a Lesson card you own from outside the game and put it into your hand, or discard a card to draw a card.)"
+  },
+  {
+   "card": "Gnarled Professor",
+   "variation": "learn (discard a card to draw a card)",
+   "steps": [
+    {
+     "hand": {
+      "me": 1
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "wantsDiscard": true
+      }
+     }
+    },
+    {
+     "put": "me:Gnarled Professor"
+    },
+    {
+     "draws": {
+      "me": 1
+     }
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    }
+   ],
+   "text": "Trample When this creature enters, learn. (You may reveal a Lesson card you own from outside the game and put it into your hand, or discard a card to draw a card.)"
+  },
+  {
+   "card": "Overgrown Arch",
+   "variation": "learn (nothing in hand: no draw)",
+   "steps": [
+    {
+     "put": "me:Overgrown Arch"
+    },
+    {
+     "hand": {
+      "me": 0
+     }
+    },
+    {
+     "activate": "me:Overgrown Arch",
+     "k": 1,
+     "pool": 2
+    },
+    {
+     "draws": {
+      "me": 0
+     }
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    }
+   ],
+   "text": "Defender {T}: You gain 1 life. {2}, Sacrifice this creature: Learn. (You may reveal a Lesson card you own from outside the game and put it into your hand, or discard a card to draw a card.)"
+  },
+  {
+   "card": "Dire Undercurrents",
+   "variation": "you may have target player draw (you decide)",
+   "steps": [
+    {
+     "put": "me:Dire Undercurrents"
+    },
+    {
+     "pilot": {
+      "me": {
+       "declineDraw": false,
+       "letOppDraw": true
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Dire Undercurrents",
+     "k": 0,
+     "aim": "player:me"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ],
+   "text": "Whenever a blue creature you control enters, you may have target player draw a card. Whenever a black creature you control enters, you may have target player discard a card."
+  },
+  {
+   "card": "Shakedown Heavy",
+   "variation": "defending player may have you draw (they decide)",
+   "steps": [
+    {
+     "put": "me:Shakedown Heavy"
+    },
+    {
+     "pilot": {
+      "op": {
+       "letOppDraw": false
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Shakedown Heavy",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    },
+    {
+     "pilot": {
+      "op": {
+       "letOppDraw": true
+      }
+     }
+    },
+    {
+     "fire": "me:Shakedown Heavy",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ],
+   "text": "Menace Whenever this creature attacks, defending player may have you draw a card. If they do, untap this creature and remove it from combat."
+  },
+  {
+   "card": "Bane, Lord of Darkness",
+   "variation": "target opponent may have you draw (they decide)",
+   "decks": {
+    "me": [
+     "Grizzly Bears"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Bane, Lord of Darkness"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "pilot": {
+      "op": {
+       "letOppDraw": true
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Bane, Lord of Darkness",
+     "k": 0,
+     "evtObj": "me:Grizzly Bears",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ],
+   "text": "As long as your life total is less than or equal to half your starting life total, Bane has indestructible. Whenever another nontoken creature you control dies, target opponent may have you draw a car"
+  },
+  {
+   "card": "Heartwood Storyteller",
+   "variation": "each of that player's opponents may draw",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Heartwood Storyteller"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "fire": "me:Heartwood Storyteller",
+     "controller": "opp",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": "+0",
+      "op2:hand": "+1"
+     }
+    }
+   ],
+   "text": "Whenever a player casts a noncreature spell, each of that player's opponents may draw a card."
+  },
+  {
+   "card": "Bounty Board",
+   "variation": "each of its controller's opponents",
+   "seats": 3,
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Bounty Board"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "fire": "me:Bounty Board",
+     "k": 0,
+     "evtObj": "op:Hill Giant",
+     "controller": "opp",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": "+0",
+      "op2:hand": "+1"
+     }
+    }
+   ],
+   "text": "{T}: Add one mana of any color. {1}, {T}: Put a bounty counter on target creature. Activate only as a sorcery. Whenever a creature with a bounty counter on it dies, each of its controller's opponents "
+  },
+  {
+   "card": "Standstill",
+   "variation": "each of that player's opponents",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Standstill"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "fire": "me:Standstill",
+     "controller": "opp",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:hand": "+3",
+      "op:hand": "+0",
+      "op2:hand": "+3",
+      "me:Standstill": 0
+     }
+    }
+   ],
+   "text": "When a player casts a spell, sacrifice this enchantment. If you do, each of that player's opponents draws three cards."
+  },
+  {
+   "card": "Niv-Mizzet, Parun",
+   "variation": "one draw event per card (whenever you draw); its cast trigger draws too",
+   "steps": [
+    {
+     "put": "me:Niv-Mizzet, Parun"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Divination",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:hand": "+3",
+      "op:life": "-3"
+     }
+    },
+    {
+     "draws": {
+      "me": 3
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Divination"
+    ]
+   },
+   "text": "This spell can't be countered. Flying Whenever you draw a card, Niv-Mizzet deals 1 damage to any target. Whenever a player casts an instant or sorcery spell, you draw a card."
+  },
+  {
+   "card": "Chasm Skulker",
+   "variation": "one draw event per card (whenever you draw)",
+   "decks": {
+    "me": [
+     "Harmonize"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Chasm Skulker"
+    },
+    {
+     "cast": "me:Harmonize"
+    },
+    {
+     "counters": {
+      "me:Chasm Skulker": 3
+     }
+    }
+   ],
+   "text": "Whenever you draw a card, put a +1/+1 counter on this creature. When this creature dies, create X 1/1 blue Squid creature tokens with islandwalk, where X is the number of +1/+1 counters on this creatu"
+  },
+  {
+   "card": "Faerie Mastermind",
+   "variation": "an opponent's second card each turn",
+   "steps": [
+    {
+     "put": "me:Faerie Mastermind"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "activate": "me:Faerie Mastermind",
+     "pool": 4
+    },
+    {
+     "count": {
+      "op:hand": "+1",
+      "me:hand": "+2"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "op:Divination",
+     "notActive": true
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Divination"
+    ]
+   },
+   "text": "Flash Flying Whenever an opponent draws their second card each turn, you draw a card. {3}{U}: Each player draws a card."
+  },
+  {
+   "card": "Ob Nixilis, the Hate-Twisted",
+   "variation": "one draw event per card (whenever an opponent draws)",
+   "decks": {
+    "op": [
+     "Divination"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Ob Nixilis, the Hate-Twisted"
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "cast": "op:Divination"
+    },
+    {
+     "count": {
+      "op:life": "-2"
+     }
+    }
+   ],
+   "text": "Whenever an opponent draws a card, Ob Nixilis deals 1 damage to that player. −2: Destroy target creature. Its controller draws two cards."
+  },
+  {
+   "card": "Thought Reflection",
+   "variation": "replacement: draw two instead",
+   "decks": {
+    "me": [
+     "Divination"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Thought Reflection"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Divination"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "drawStep": "me"
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Divination"
+    },
+    {
+     "count": {
+      "me:hand": "+3"
+     }
+    },
+    {
+     "draws": {
+      "me": 4
+     }
+    }
+   ],
+   "text": "If you would draw a card, draw two cards instead."
+  },
+  {
+   "card": "Alhammarret's Archive",
+   "variation": "replacement: except the first in the draw step",
+   "decks": {
+    "me": [
+     "Divination"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Alhammarret's Archive"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Divination"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "drawStep": "me"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Divination"
+    },
+    {
+     "count": {
+      "me:hand": "+3"
+     }
+    },
+    {
+     "draws": {
+      "me": 4
+     }
+    }
+   ],
+   "text": "If you would gain life, you gain twice that much life instead. If you would draw a card except the first one you draw in each of your draw steps, draw two cards instead."
+  },
+  {
+   "card": "Teferi's Ageless Insight",
+   "variation": "replacement: except the first in the draw step",
+   "decks": {
+    "me": [
+     "Opt"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Teferi's Ageless Insight"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Opt"
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    }
+   ],
+   "text": "If you would draw a card except the first one you draw in each of your draw steps, draw two cards instead."
+  },
+  {
+   "card": "Reed Richards, Smartest Man",
+   "variation": "replacement: the first draw each turn, four instead",
+   "decks": {
+    "me": [
+     "Divination"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Reed Richards, Smartest Man"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Divination"
+    },
+    {
+     "count": {
+      "me:hand": "+5"
+     }
+    }
+   ],
+   "text": "Reach You have no maximum hand size. The first time you would draw a card each turn except the first card you draw during each of your draw steps, you draw four cards instead."
+  },
+  {
+   "card": "Underrealm Lich",
+   "variation": "replacement: look at three, one to hand (not a draw)",
+   "decks": {
+    "me": [
+     "Opt"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Underrealm Lich"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Opt"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "me:graveyard": "+3"
+     }
+    }
+   ],
+   "text": "If you would draw a card, instead look at the top three cards of your library, then put one into your hand and the rest into your graveyard. Pay 4 life: This creature gains indestructible until end of"
+  },
+  {
+   "card": "Plagiarize",
+   "variation": "replacement: that player skips the draw and you draw",
+   "decks": {
+    "op": [
+     "Opt"
+    ]
+   },
+   "steps": [
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "me:Plagiarize",
+     "aim": "player:op"
+    },
+    {
+     "cast": "op:Opt",
+     "notActive": true
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": "+0"
+     }
+    },
+    {
+     "draws": {
+      "op": 0
+     }
+    }
+   ],
+   "text": "Until end of turn, if target player would draw a card, instead that player skips that draw and you draw a card."
+  },
+  {
+   "card": "Narset, Parter of Veils",
+   "variation": "can't draw more than one card each turn",
+   "decks": {
+    "op": [
+     "Divination"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Narset, Parter of Veils"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Divination"
+      ]
+     }
+    },
+    {
+     "drawStep": "op"
+    },
+    {
+     "mark": [
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "op:Divination"
+    },
+    {
+     "count": {
+      "op:hand": "-1"
+     }
+    },
+    {
+     "draws": {
+      "op": 0
+     }
+    }
+   ],
+   "text": "Each opponent can't draw more than one card each turn. −2: Look at the top four cards of your library. You may reveal a noncreature, nonland card from among them and put it into your hand. Put the res"
+  },
+  {
+   "card": "Spirit of the Labyrinth",
+   "variation": "each player can't draw more than one card each turn",
+   "decks": {
+    "me": [
+     "Divination"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Spirit of the Labyrinth"
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Divination"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Divination"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    },
+    {
+     "draws": {
+      "me": 1
+     }
+    }
+   ],
+   "text": "Each player can't draw more than one card each turn."
+  },
+  {
+   "card": "Maralen of the Mornsong",
+   "variation": "players can't draw cards",
+   "decks": {
+    "me": [
+     "Divination"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Maralen of the Mornsong"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Divination"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    },
+    {
+     "draws": {
+      "me": 0
+     }
+    }
+   ],
+   "text": "Players can't draw cards. At the beginning of each player's draw step, that player loses 3 life, searches their library for a card, puts it into their hand, then shuffles."
+  },
+  {
+   "card": "Omen Machine",
+   "variation": "players can't draw cards",
+   "decks": {
+    "op": [
+     "Divination"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Omen Machine"
+    },
+    {
+     "mark": [
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "op:Divination"
+    },
+    {
+     "count": {
+      "op:hand": "+0"
+     }
+    }
+   ],
+   "text": "Players can't draw cards. At the beginning of each player's draw step, that player exiles the top card of their library. If it's a land card, the player puts it onto the battlefield. Otherwise, the pl"
+  },
+  {
+   "card": "Mornsong Aria",
+   "variation": "players can't draw cards",
+   "decks": {
+    "me": [
+     "Night's Whisper"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Mornsong Aria"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Night's Whisper"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    }
+   ],
+   "text": "Players can't draw cards or gain life. At the beginning of each player's draw step, that player loses 3 life, searches their library for a card, puts it into their hand, then shuffles."
+  },
+  {
+   "card": "Divination",
+   "variation": "draw from an empty library: lose at the next state-based check",
+   "steps": [
+    {
+     "library": {
+      "me": 1
+     }
+    },
+    {
+     "drawNow": "me:2"
+    },
+    {
+     "sba": true
+    },
+    {
+     "lost": {
+      "me": true
+     }
+    }
+   ],
+   "text": "Draw two cards."
+  },
+  {
+   "card": "Peer into the Abyss",
+   "variation": "draw from an empty library: still in until the check",
+   "steps": [
+    {
+     "library": {
+      "me": 0
+     }
+    },
+    {
+     "cast": "me:Peer into the Abyss",
+     "aim": "player:op"
+    },
+    {
+     "lost": {
+      "op": false
+     }
+    },
+    {
+     "cast": "me:Night's Whisper",
+     "aim": "player:op"
+    },
+    {
+     "sba": true
+    },
+    {
+     "lost": {
+      "op": false
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Night's Whisper"
+    ]
+   },
+   "text": "Target player draws cards equal to half the number of cards in their library and loses half their life. Round up each time."
+  },
+  {
+   "card": "Sign in Blood",
+   "variation": "draw from an empty library (target player): loses at the check",
+   "steps": [
+    {
+     "library": {
+      "op": 1
+     }
+    },
+    {
+     "cast": "me:Sign in Blood",
+     "aim": "player:op"
+    },
+    {
+     "sba": true
+    },
+    {
+     "lost": {
+      "op": true
+     }
+    }
+   ],
+   "text": "Target player draws two cards and loses 2 life."
+  },
+  {
+   "card": "Laboratory Maniac",
+   "variation": "draw from an empty library: win instead",
+   "decks": {
+    "me": [
+     "Opt"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Laboratory Maniac"
+    },
+    {
+     "library": {
+      "me": 0
+     }
+    },
+    {
+     "cast": "me:Opt"
+    },
+    {
+     "won": {
+      "me": true
+     }
+    }
+   ],
+   "text": "If you would draw a card while your library has no cards in it, you win the game instead."
+  },
+  {
+   "card": "Jace, Wielder of Mysteries",
+   "variation": "draw from an empty library: win instead",
+   "steps": [
+    {
+     "put": "me:Jace, Wielder of Mysteries"
+    },
+    {
+     "library": {
+      "me": 0
+     }
+    },
+    {
+     "activate": "me:Jace, Wielder of Mysteries",
+     "loyalty": true,
+     "k": 0,
+     "aim": "player:op"
+    },
+    {
+     "won": {
+      "me": true
+     }
+    }
+   ],
+   "text": "If you would draw a card while your library has no cards in it, you win the game instead. +1: Target player mills two cards. Draw a card. −8: Draw seven cards. Then if your library has no cards in it,"
+  },
+  {
+   "card": "Vilis, Broker of Blood",
+   "variation": "that many (whenever you lose life)",
+   "steps": [
+    {
+     "put": "me:Vilis, Broker of Blood"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Vilis, Broker of Blood",
+     "amount": 3
+    },
+    {
+     "count": {
+      "me:hand": "+3"
+     }
+    },
+    {
+     "draws": {
+      "me": 3
+     }
+    }
+   ],
+   "text": "Flying {B}, Pay 2 life: Target creature gets -1/-1 until end of turn. Whenever you lose life, draw that many cards. (Damage causes loss of life.)"
+  },
+  {
+   "card": "Xyris, the Writhing Storm",
+   "variation": "that many (you and that player)",
+   "steps": [
+    {
+     "put": "me:Xyris, the Writhing Storm"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "fire": "me:Xyris, the Writhing Storm",
+     "k": 1,
+     "opp": "op",
+     "amount": 3
+    },
+    {
+     "count": {
+      "me:hand": "+3",
+      "op:hand": "+3"
+     }
+    }
+   ],
+   "text": "Flying Whenever an opponent draws a card except the first one they draw in each of their draw steps, create a 1/1 green Snake creature token. Whenever Xyris deals combat damage to a player, you and th"
+  },
+  {
+   "card": "Windfall",
+   "variation": "the greatest number a player discarded",
+   "seats": 3,
+   "steps": [
+    {
+     "hand": {
+      "me": 2,
+      "op": 5,
+      "op2": 1
+     }
+    },
+    {
+     "cast": "me:Windfall"
+    },
+    {
+     "count": {
+      "me:hand": 5,
+      "op:hand": 5,
+      "op2:hand": 5
+     }
+    },
+    {
+     "draws": {
+      "me": 5,
+      "op": 5,
+      "op2": 5
+     }
+    }
+   ],
+   "text": "Each player discards their hand, then draws cards equal to the greatest number of cards a player discarded this way."
+  },
+  {
+   "card": "Tolarian Winds",
+   "variation": "that many / draw then discard",
+   "steps": [
+    {
+     "hand": {
+      "me": 3
+     }
+    },
+    {
+     "cast": "me:Tolarian Winds"
+    },
+    {
+     "count": {
+      "me:hand": 3
+     }
+    },
+    {
+     "draws": {
+      "me": 3
+     }
+    }
+   ],
+   "text": "Discard all the cards in your hand, then draw that many cards."
+  },
+  {
+   "card": "Opt",
+   "variation": "you draw a fixed number",
+   "steps": [
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Opt"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    },
+    {
+     "draws": {
+      "me": 1
+     }
+    }
+   ],
+   "text": "Scry 1. (Look at the top card of your library. You may put that card on the bottom.) Draw a card."
+  },
+  {
+   "card": "Brainstorm",
+   "variation": "you draw a fixed number",
+   "steps": [
+    {
+     "mark": [
+      "me:hand",
+      "me:library"
+     ]
+    },
+    {
+     "cast": "me:Brainstorm"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    },
+    {
+     "draws": {
+      "me": 3
+     }
+    }
+   ],
+   "text": "Draw three cards, then put two cards from your hand on top of your library in any order."
+  },
+  {
+   "card": "Inspiring Call",
+   "variation": "a counted amount",
+   "decks": {
+    "me": [
+     "Grizzly Bears",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Grizzly Bears",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Inspiring Call"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ],
+   "text": "Draw a card for each creature you control with a +1/+1 counter on it. Those creatures gain indestructible until end of turn. (Damage and effects that say \"destroy\" don't destroy them.)"
+  },
+  {
+   "card": "Dream Fracture",
+   "variation": "a spell's controller draws",
+   "decks": {
+    "op": [
+     "Sphinx of Uthuun"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Dream Fracture"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "op:Sphinx of Uthuun"
+    },
+    {
+     "count": {
+      "op:Sphinx of Uthuun": 0,
+      "op:hand": "+1",
+      "me:hand": "+0"
+     }
+    }
+   ],
+   "text": "Counter target spell. Its controller draws a card. Draw a card."
+  },
+  {
+   "card": "Jace, Memory Adept",
+   "variation": "you draw a fixed number (loyalty)",
+   "steps": [
+    {
+     "put": "me:Jace, Memory Adept"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "activate": "me:Jace, Memory Adept",
+     "loyalty": true,
+     "k": 0,
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ],
+   "text": "+1: Draw a card. Target player mills a card. 0: Target player mills ten cards. −7: Any number of target players each draw twenty cards."
+  },
+  {
+   "card": "Mog, Moogle Warrior",
+   "variation": "each player who discarded a card this way",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Mog, Moogle Warrior"
+    },
+    {
+     "hand": {
+      "me": 2,
+      "op": 2,
+      "op2": 0
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "wantsDiscard": true
+      },
+      "op": {
+       "wantsDiscard": true
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "fire": "me:Mog, Moogle Warrior"
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "op:hand": "+0",
+      "op2:hand": "+0"
+     }
+    },
+    {
+     "draws": {
+      "me": 1,
+      "op": 1,
+      "op2": 0
+     }
+    }
+   ],
+   "text": "Lifelink Dance — At the beginning of your end step, each player may discard a card. Each player who discarded a card this way draws a card. If a creature card was discarded this way, you create a 1/2 "
+  },
+  {
+   "card": "Azra Bladeseeker",
+   "variation": "each player who discarded a card this way",
+   "steps": [
+    {
+     "hand": {
+      "me": 2
+     }
+    },
+    {
+     "pilot": {
+      "me": {
+       "wantsDiscard": true
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "put": "me:Azra Bladeseeker"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    },
+    {
+     "draws": {
+      "me": 1
+     }
+    }
+   ],
+   "text": "When this creature enters, each player on your team may discard a card, then each player who discarded a card this way draws a card."
+  },
+  {
+   "card": "Infernal Offering",
+   "variation": "each player who sacrificed a creature this way",
+   "seats": 3,
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ],
+    "me": [
+     "Grizzly Bears"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "pilot": {
+      "me": {
+       "namedOpp": "op",
+       "modes": [
+        0
+       ]
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Infernal Offering"
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0,
+      "me:hand": "+0",
+      "op:hand": "+2",
+      "op2:hand": "+0"
+     }
+    }
+   ],
+   "text": "Choose an opponent. You and that player each sacrifice a creature. Each player who sacrificed a creature this way draws two cards. Choose an opponent. Return a creature card from your graveyard to the"
+  },
+  {
+   "card": "Step Between Worlds",
+   "variation": "each player who does (may shuffle hand and graveyard)",
+   "steps": [
+    {
+     "hand": {
+      "me": 1,
+      "op": 6
+     }
+    },
+    {
+     "cast": "me:Step Between Worlds"
+    },
+    {
+     "count": {
+      "me:hand": 7,
+      "op:hand": 6
+     }
+    },
+    {
+     "draws": {
+      "me": 7,
+      "op": 0
+     }
+    }
+   ],
+   "text": "Each player may shuffle their hand and graveyard into their library. Each player who does draws seven cards. Exile Step Between Worlds. Plot {4}{U}{U} (You may pay {4}{U}{U} and exile this card from y"
+  },
+  {
+   "card": "Turtles in Time",
+   "variation": "each player who does (may shuffle hand and graveyard)",
+   "steps": [
+    {
+     "hand": {
+      "me": 2,
+      "op": 5
+     }
+    },
+    {
+     "cast": "me:Turtles in Time"
+    },
+    {
+     "count": {
+      "me:hand": 7,
+      "op:hand": 5
+     }
+    },
+    {
+     "draws": {
+      "me": 7,
+      "op": 0
+     }
+    }
+   ],
+   "text": "Return all creatures to their owners' hands. Each player may shuffle their hand and graveyard into their library, then each player who does draws seven cards. Exile Turtles in Time."
+  },
+  {
+   "card": "Step Between Worlds",
+   "variation": "each player who does (the person decides)",
+   "human": "me",
+   "answers": {
+    "may": false
+   },
+   "steps": [
+    {
+     "hand": {
+      "me": 1,
+      "op": 2
+     }
+    },
+    {
+     "cast": "me:Step Between Worlds"
+    },
+    {
+     "count": {
+      "me:hand": 1,
+      "op:hand": 7
+     }
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    }
+   ],
+   "text": "Each player may shuffle their hand and graveyard into their library. Each player who does draws seven cards. Exile Step Between Worlds. Plot {4}{U}{U} (You may pay {4}{U}{U} and exile this card from y"
+  },
+  {
+   "card": "Kynaios and Tiro of Meletis",
+   "variation": "each opponent who didn't (put a land)",
+   "seats": 3,
+   "decks": {
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Kynaios and Tiro of Meletis"
+    },
+    {
+     "hand": {
+      "op": 2,
+      "op2": 0
+     }
+    },
+    {
+     "handCards": {
+      "op2": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "fire": "me:Kynaios and Tiro of Meletis"
+    },
+    {
+     "count": {
+      "op:hand": "-1",
+      "op2:hand": "+1"
+     }
+    },
+    {
+     "draws": {
+      "op": 0,
+      "op2": 1
+     }
+    }
+   ],
+   "text": "At the beginning of your end step, draw a card. Each player may put a land card from their hand onto the battlefield, then each opponent who didn't draws a card."
+  },
+  {
+   "card": "Time Reversal",
+   "variation": "each player: shuffle hand into library, then draw seven",
+   "steps": [
+    {
+     "hand": {
+      "me": 2,
+      "op": 5
+     }
+    },
+    {
+     "cast": "me:Time Reversal"
+    },
+    {
+     "count": {
+      "me:hand": 7,
+      "op:hand": 7
+     }
+    },
+    {
+     "draws": {
+      "me": 7,
+      "op": 7
+     }
+    }
+   ],
+   "text": "Each player shuffles their hand and graveyard into their library, then draws seven cards. Exile Time Reversal."
+  },
+  {
+   "card": "Timetwister",
+   "variation": "each player: shuffle hand into library, then draw seven",
+   "steps": [
+    {
+     "hand": {
+      "me": 1,
+      "op": 3
+     }
+    },
+    {
+     "cast": "me:Timetwister"
+    },
+    {
+     "count": {
+      "me:hand": 7,
+      "op:hand": 7
+     }
+    },
+    {
+     "draws": {
+      "me": 7,
+      "op": 7
+     }
+    }
+   ],
+   "text": "Each player shuffles their hand and graveyard into their library, then draws seven cards. (Then put Timetwister into its owner's graveyard.)"
+  },
+  {
+   "card": "Reforge the Soul",
+   "variation": "each player discards their hand, then draws seven",
+   "steps": [
+    {
+     "hand": {
+      "me": 3,
+      "op": 9
+     }
+    },
+    {
+     "cast": "me:Reforge the Soul"
+    },
+    {
+     "count": {
+      "me:hand": 7,
+      "op:hand": 7
+     }
+    },
+    {
+     "draws": {
+      "me": 7,
+      "op": 7
+     }
+    }
+   ],
+   "text": "Each player discards their hand, then draws seven cards. Miracle {1}{R} (You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)"
+  },
+  {
+   "card": "Magus of the Wheel",
+   "variation": "each player discards their hand, then draws seven",
+   "steps": [
+    {
+     "put": "me:Magus of the Wheel"
+    },
+    {
+     "hand": {
+      "me": 0,
+      "op": 2
+     }
+    },
+    {
+     "activate": "me:Magus of the Wheel",
+     "pool": 2
+    },
+    {
+     "count": {
+      "me:hand": 7,
+      "op:hand": 7
+     }
+    }
+   ],
+   "text": "{1}{R}, {T}, Sacrifice this creature: Each player discards their hand, then draws seven cards."
+  },
+  {
+   "card": "Jace's Archivist",
+   "variation": "the greatest number a player discarded",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Jace's Archivist"
+    },
+    {
+     "hand": {
+      "me": 1,
+      "op": 4,
+      "op2": 2
+     }
+    },
+    {
+     "activate": "me:Jace's Archivist",
+     "pool": 1
+    },
+    {
+     "count": {
+      "me:hand": 4,
+      "op:hand": 4,
+      "op2:hand": 4
+     }
+    }
+   ],
+   "text": "{U}, {T}: Each player discards their hand, then draws cards equal to the greatest number of cards a player discarded this way."
+  },
+  {
+   "card": "Mindslicer",
+   "variation": "each player discards their hand (before a draw part reads it)",
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Mindslicer"
+    },
+    {
+     "hand": {
+      "me": 2,
+      "op": 3
+     }
+    },
+    {
+     "fire": "me:Mindslicer"
+    },
+    {
+     "count": {
+      "me:hand": 0,
+      "op:hand": 0
+     }
+    }
+   ],
+   "text": "When this creature dies, each player discards their hand."
+  },
+  {
+   "card": "Zenith Chronicler",
+   "variation": "each other player (than the event's player)",
+   "seats": 3,
+   "decks": {
+    "op": [
+     "Raffine, Scheming Seer",
+     "Fecundity"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Zenith Chronicler"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "op:Raffine, Scheming Seer"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": "+0",
+      "op2:hand": "+1"
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "op:Fecundity"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    }
+   ],
+   "text": "Whenever a player casts their first multicolored spell each turn, each other player draws a card."
+  },
+  {
+   "card": "Alania, Divergent Storm",
+   "variation": "you may have target opponent draw (you decide)",
+   "decks": {
+    "me": [
+     "Opt",
+     "Brainstorm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Alania, Divergent Storm"
+    },
+    {
+     "pilot": {
+      "me": {
+       "letOppDraw": true
+      }
+     }
+    },
+    {
+     "mark": [
+      "op:hand",
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Opt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": "+1",
+      "me:hand": "+2"
+     }
+    },
+    {
+     "mark": [
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "me:Brainstorm",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": "+0"
+     }
+    }
+   ],
+   "text": "Whenever you cast a spell, if it's the first instant spell, the first sorcery spell, or the first Otter spell other than Alania you've cast this turn, you may have target opponent draw a card. If you "
+  },
+  {
+   "card": "Alania, Divergent Storm",
+   "variation": "you may have target opponent draw (declined)",
+   "decks": {
+    "me": [
+     "Opt"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Alania, Divergent Storm"
+    },
+    {
+     "pilot": {
+      "me": {
+       "letOppDraw": false
+      }
+     }
+    },
+    {
+     "mark": [
+      "op:hand",
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Opt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": "+0",
+      "me:hand": "+1"
+     }
+    }
+   ],
+   "text": "Whenever you cast a spell, if it's the first instant spell, the first sorcery spell, or the first Otter spell other than Alania you've cast this turn, you may have target opponent draw a card. If you "
+  }
+ ]
+}

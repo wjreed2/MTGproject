@@ -523,5 +523,254 @@ console.log('Mobilize: Stadium Headliner — its Warrior, then "{1}{R}, Sacrific
   check('Stadium Headliner: no audit gap', !skipsOf(me, 'Stadium Headliner').length, skipsOf(me, 'Stadium Headliner'));
 }
 
+const abil = (o, re) => o.def.activated.find(r => re.test(r.a.text || ''));
+console.log('T96: partner with / offspring / mobilize / backup / squad / fabricate: more cards, three seats');
+{
+  const gate = (h, n) => skipsOf(h, n).filter(r => !/not yet verified/.test(r));
+  const pOf = (a, h) => a.opps.find(p => p.game === h);
+  // Partner with: Alphinaud fetches Alisaie; Eukrasia: the second spell each turn draws a card
+  const { t, g, put } = pod([['Alphinaud Leveilleur', 'Alisaie Leveilleur', 'Lightning Bolt', 'Ornithopter', 'Raging Goblin'], ['Hill Giant'], ['Hill Giant']]);
+  const me = g[0];
+  put(me, 'Alphinaud Leveilleur');
+  check('Alphinaud Leveilleur enters: Alisaie Leveilleur from the library into the hand (partner with); no gap of its own', me.you.hand.some(o => o.def.name === 'Alisaie Leveilleur') && !gate(me, 'Alphinaud Leveilleur').length, [me.you.hand.map(o => o.def.name), gate(me, 'Alphinaud Leveilleur')]);
+  check('Alphinaud: vigilance', me.hasKw(named(me, 'Alphinaud Leveilleur')[0], 'vigilance'));
+  lands(me, put, 'Mountain', 3);
+  const h0 = me.you.hand.length; castFromHand(me, 'Ornithopter');
+  check('Eukrasia: the first spell of the turn draws nothing (moved from the library to the hand, then cast)', me.you.hand.length === h0, me.you.hand.length - h0);
+  const h1 = me.you.hand.length; castFromHand(me, 'Raging Goblin');
+  check('…the second spell this turn draws a card', me.you.hand.length === h1 + 1, me.you.hand.length - h1);
+}
+{
+  const gate = (h, n) => skipsOf(h, n).filter(r => !/not yet verified/.test(r));
+  const { t, g, put } = pod([['Pippin, Warden of Isengard', 'Merry, Warden of Isengard', 'Hill Giant', 'Llanowar Elves'], ['Hill Giant'], ['Hill Giant']]);
+  const me = g[0];
+  const pp = put(me, 'Pippin, Warden of Isengard');
+  check('Pippin enters: Merry from the library into the hand; no gap of its own', me.you.hand.some(o => o.def.name === 'Merry, Warden of Isengard') && !gate(me, 'Pippin, Warden of Isengard').length, gate(me, 'Pippin, Warden of Isengard'));
+  lands(me, put, 'Forest', 4);
+  const fr = abil(pp, /Create a Food/);
+  for (let i = 0; i < 4; i++) { pp.tapped = false; const inf = me.activatable(pp, fr); if (inf) { me.activate(pp, fr, inf); me.flush(); } for (const o of me.bf) if (o.def.name === 'Forest') o.tapped = false; }
+  check('Pippin: {1}, {T}: a Food token (four activations: four Foods)', tokens(me, 'Food').length === 4, tokens(me, 'Food').length);
+  const hg = put(me, 'Hill Giant'); hg.sick = true; pp.tapped = false;
+  const sf = abil(pp, /Sacrifice four Foods/), inf = me.activatable(pp, sf);
+  if (inf) { me.activate(pp, sf, inf); me.flush(); }
+  check('Pippin: {T}, sacrifice four Foods: other creatures you control get +3/+3 and haste (Hill Giant 6/6, can attack), Pippin not pumped', !!inf && !tokens(me, 'Food').length && me.chars(hg).power === 6 && me.hasKw(hg, 'haste') && me.chars(pp).power === 2, [!!inf, tokens(me, 'Food').length, me.chars(hg).power, me.chars(pp).power]);
+}
+{
+  const gate = (h, n) => skipsOf(h, n).filter(r => !/not yet verified/.test(r));
+  const { t, g, put } = pod([['Brallin, Skyshark Rider', 'Shabraz, the Skyshark', 'Hill Giant'], ['Hill Giant'], ['Hill Giant']]);
+  const me = g[0], pOf = h => me.opps.find(p => p.game === h);
+  const br = put(me, 'Brallin, Skyshark Rider');
+  check('Brallin enters: Shabraz from the library into the hand; no gap of its own', me.you.hand.some(o => o.def.name === 'Shabraz, the Skyshark') && !gate(me, 'Brallin, Skyshark Rider').length, gate(me, 'Brallin, Skyshark Rider'));
+  const l = [pOf(g[1]).life, pOf(g[2]).life];
+  const hg = me.you.library.find(o => o.def.name === 'Hill Giant'); me.move(hg, 'hand');
+  me.discard(hg); me.flush(); t.settle(); me.flush();
+  check('Brallin: discarding a card puts a +1/+1 counter on it and 1 damage to EACH opponent (both)', ctr(br) === 1 && pOf(g[1]).life === l[0] - 1 && pOf(g[2]).life === l[1] - 1, [ctr(br), l[0] - pOf(g[1]).life, l[1] - pOf(g[2]).life]);
+}
+{
+  const gate = (h, n) => skipsOf(h, n).filter(r => !/not yet verified/.test(r));
+  const { t, g, put } = pod([['Frodo, Adventurous Hobbit', 'Sam, Loyal Attendant'], ['Hill Giant'], ['Hill Giant']]);
+  const me = g[0];
+  const fr = put(me, 'Frodo, Adventurous Hobbit');
+  check('Frodo: vigilance; no gap of its own', me.hasKw(fr, 'vigilance') && !gate(me, 'Frodo, Adventurous Hobbit').length, gate(me, 'Frodo, Adventurous Hobbit'));
+  attackWith(t, me, [[fr, g[1]]]);
+  check('Frodo attacks with no life gained this turn: the Ring does not tempt you', !me.ringLevel, me.ringLevel);
+  me.gainLife(3); me.flush(); fr.tapped = false;
+  me.pilot.chooseRingBearer = (gg, c) => c.find(o => o === fr) || c[0];
+  const h0 = me.you.hand.length;
+  attackWith(t, me, [[fr, g[1]]]);
+  check('…after gaining 3 life: the Ring tempts you (level 1), no draw yet (tempted once)', me.ringLevel === 1 && me.you.hand.length === h0, [me.ringLevel, me.you.hand.length - h0]);
+  fr.tapped = false; attackWith(t, me, [[fr, g[2]]]);
+  check('…tempted a second time with Frodo the Ring-bearer: draw a card', me.ringLevel === 2 && me.ringBearer === fr && me.you.hand.length === h0 + 1, [me.ringLevel, me.you.hand.length - h0]);
+}
+{
+  const gate = (h, n) => skipsOf(h, n).filter(r => !/not yet verified/.test(r));
+  const { t, g, put } = pod([['Toothy, Imaginary Friend', 'Pir, Imaginative Rascal'], ['Hill Giant'], ['Hill Giant']]);
+  const me = g[0];
+  const to = put(me, 'Toothy, Imaginary Friend');
+  check('Toothy enters: Pir from the library into the hand; no gap of its own', me.you.hand.some(o => o.def.name === 'Pir, Imaginative Rascal') && !gate(me, 'Toothy, Imaginary Friend').length, gate(me, 'Toothy, Imaginary Friend'));
+  me.draw(2); me.flush(); t.settle(); me.flush();
+  check('Toothy: whenever you draw a card, a +1/+1 counter (two draws: two counters, 3/3)', ctr(to) === 2 && me.chars(to).power === 3, ctr(to));
+  const h0 = me.you.hand.length;
+  me.move(to, 'graveyard'); me.flush(); t.settle(); me.flush();
+  check('Toothy leaves: draw a card for each +1/+1 counter on it (two)', me.you.hand.length === h0 + 2, me.you.hand.length - h0);
+}
+{
+  const gate = (h, n) => skipsOf(h, n).filter(r => !/not yet verified/.test(r));
+  const { t, g, put } = pod([['Coruscation Mage', 'Starscape Cleric', 'Tender Wildguide', 'Lightning Bolt', 'Ornithopter'], ['Hill Giant'], ['Hill Giant']], { pilot: [{ wantsOptional: (gg, o, kind) => (kind === 'offspring' ? 1 : 0) }] });
+  const me = g[0], pOf = h => me.opps.find(p => p.game === h);
+  lands(me, put, 'Mountain', 6); lands(me, put, 'Swamp', 3); lands(me, put, 'Forest', 4);
+  const { info } = castFromHand(me, 'Coruscation Mage');
+  const cm = named(me, 'Coruscation Mage');
+  check('Coruscation Mage with offspring {2} paid: the card and a 1/1 token copy; no gap of its own', info && info.offspring && cm.length === 2 && me.chars(cm.find(o => o.isToken)).power === 1 && !gate(me, 'Coruscation Mage').length, [cm.length, gate(me, 'Coruscation Mage')]);
+  const l = [pOf(g[1]).life, pOf(g[2]).life];
+  me.pilot.chooseEnemyTargets = (gg, c, n) => c.filter(o => o.game === g[1] || o === pOf(g[1])).slice(0, n);
+  castFromHand(me, 'Ornithopter'); t.settle(); me.flush();
+  check('…casting a creature spell (Ornithopter): no damage', pOf(g[1]).life === l[0] && pOf(g[2]).life === l[1], [l[0] - pOf(g[1]).life, l[1] - pOf(g[2]).life]);
+  const bolt = me.you.library.find(o => o.def.name === 'Lightning Bolt'); me.move(bolt, 'hand');
+  const binfo = me.castable(bolt, 'hand'); me.cast(bolt, binfo); me.flush(); t.settle(); me.flush();
+  const d1 = l[0] - pOf(g[1]).life, d2 = l[1] - pOf(g[2]).life;
+  check('…a noncreature spell (Lightning Bolt): each Mage (card and copy) deals 1 to each opponent: the other seat loses 2', d2 === 2 && (d1 === 2 || d1 === 5), [d1, d2]);
+  for (const o of me.bf) o.tapped = false;
+  castFromHand(me, 'Starscape Cleric');
+  const sc = named(me, 'Starscape Cleric');
+  check('Starscape Cleric with offspring: card + 1/1 token copy, flying, can\'t block', sc.length === 2 && sc.every(o => me.hasKw(o, 'flying')) && !t.canBlock(me, sc[0], g[1], put(g[1], 'Hill Giant')), sc.length);
+  const m = [pOf(g[1]).life, pOf(g[2]).life];
+  me.gainLife(1); me.flush(); t.settle(); me.flush();
+  check('…whenever you gain life, each opponent loses 1 (two Clerics: 2 each)', m[0] - pOf(g[1]).life === 2 && m[1] - pOf(g[2]).life === 2, [m[0] - pOf(g[1]).life, m[1] - pOf(g[2]).life]);
+  for (const o of me.bf) o.tapped = false;
+  castFromHand(me, 'Tender Wildguide');
+  const tw = named(me, 'Tender Wildguide'), tok = tw.find(o => o.isToken);
+  check('Tender Wildguide with offspring: card + token; {T}: any colour is a mana ability', tw.length === 2 && tw[0].def.manaAbilities.length >= 1, tw.length);
+  const pc = abil(tok, /\+1\/\+1 counter/); tok.sick = false;
+  const pinf = me.activatable(tok, pc); if (pinf) { me.activate(tok, pc, pinf); me.flush(); }
+  check('…{T}: put a +1/+1 counter on this creature (the token: 2/2)', ctr(tok) === 1 && me.chars(tok).power === 2 && tok.tapped, ctr(tok));
+}
+{
+  const gate = (h, n) => skipsOf(h, n).filter(r => !/not yet verified/.test(r));
+  const { t, g, put } = pod([['Zurgo Stormrender', 'Bone-Cairn Butcher'], ['Hill Giant'], ['Hill Giant']]);
+  const me = g[0], pOf = h => me.opps.find(p => p.game === h);
+  const zu = put(me, 'Zurgo Stormrender');
+  const h0 = me.you.hand.length;
+  // mid-combat (as blockers are declared, the Warrior is attacking): fn runs once, its result kept in mid
+  let mid = null;
+  const runCombat = (pairs, fn) => {
+    for (const x of [g[1], g[2]]) x.pilot.chooseBlocks = () => { if (!mid) mid = fn(); return new Map(); };
+    let once = true;
+    me.pilot.chooseAttackers = h => { if (!once) return []; once = false; h.attackPlan = new Map(pairs.map(([a2, d]) => [a2, pOf(d)])); return pairs.map(x => x[0]); };
+    me.pilot.chooseDefender = (h, a2) => h.attackPlan && h.attackPlan.get(a2);
+    t.active = me; me.extraCombats = 0; me.phase = 'combat'; me.combatPhase(0); me.flush(); t.settle(); me.flush();
+  };
+  runCombat([[zu, g[1]]], () => { const w = tokens(me, 'Warrior')[0]; const was = !!w && !!w.attacking; if (w) { me.sacrifice(w); me.flush(); t.settle(); me.flush(); } return { was }; });
+  check('Zurgo attacks: mobilize 1, a tapped attacking Warrior; no gap of its own', !!mid && mid.was && !gate(me, 'Zurgo Stormrender').length, [mid, gate(me, 'Zurgo Stormrender')]);
+  check('…the attacking creature token leaves (sacrificed mid-combat): draw a card', me.you.hand.length === h0 + 1, me.you.hand.length - h0);
+  me.phase = 'main2'; zu.tapped = false;
+  const bc = put(me, 'Bone-Cairn Butcher'); mid = null;
+  runCombat([[bc, g[2]]], () => ({ dt: tokens(me, 'Warrior').map(o => !!o.attacking && me.hasKw(o, 'deathtouch')), bc: me.hasKw(bc, 'deathtouch') }));
+  check('Bone-Cairn Butcher attacks: mobilize 2, two attacking Warriors with deathtouch (attacking tokens); the Butcher itself has none', !!mid && mid.dt.length === 2 && mid.dt.every(Boolean) && !mid.bc, mid);
+  const w2 = tokens(me, 'Warrior').filter(o => o.zone === 'battlefield');
+  check('…after combat the Warriors are not attacking: no deathtouch', w2.length > 0 && w2.every(o => !me.hasKw(o, 'deathtouch')), w2.length);
+  me.phase = 'main2';
+  const hd = me.you.hand.length, l2 = [pOf(g[1]).life, pOf(g[2]).life];
+  me.sacrifice(w2[0]); me.flush(); t.settle(); me.flush();
+  check('Zurgo: a creature token that is NOT attacking leaves: each opponent loses 1 (both), no draw', pOf(g[1]).life === l2[0] - 1 && pOf(g[2]).life === l2[1] - 1 && me.you.hand.length === hd, [l2[0] - pOf(g[1]).life, l2[1] - pOf(g[2]).life, me.you.hand.length - hd]);
+}
+{
+  const gate = (h, n) => skipsOf(h, n).filter(r => !/not yet verified/.test(r));
+  const { t, g, put } = pod([['Archpriest of Shadows', 'Guardian Scalelord', 'Hill Giant', 'Llanowar Elves', 'Raging Goblin'], ['Hill Giant'], ['Hill Giant']]);
+  const me = g[0];
+  const hg = put(me, 'Hill Giant');
+  me.pilot.chooseCreatures = (gg, c, n, why, ctx) => (why === 'backup' ? [hg] : c.slice(0, n));
+  const ap = put(me, 'Archpriest of Shadows');
+  check('Archpriest of Shadows: backup 1 on Hill Giant: a counter, deathtouch until end of turn; no gap of its own', ctr(hg) === 1 && me.hasKw(hg, 'deathtouch') && me.hasKw(ap, 'deathtouch') && !gate(me, 'Archpriest of Shadows').length, [ctr(hg), gate(me, 'Archpriest of Shadows')]);
+  const el = me.you.library.find(o => o.def.name === 'Llanowar Elves'); me.move(el, 'graveyard');
+  ap.sick = false;
+  attackWith(t, me, [[ap, g[1]]]);
+  check('…combat damage to a player: return target creature card from your graveyard to the battlefield (Llanowar Elves)', el.zone === 'battlefield' || me.bf.some(o => o.def.name === 'Llanowar Elves'), el.zone);
+  me.pilot.chooseCreatures = (gg, c, n, why, ctx) => (why === 'backup' ? [ctx.src] : c.slice(0, n));
+  const gs = put(me, 'Guardian Scalelord');
+  check('Guardian Scalelord targeting itself: one +1/+1 counter (4/5), flying', ctr(gs) === 1 && me.chars(gs).power === 4 && me.hasKw(gs, 'flying'), [ctr(gs), me.chars(gs)]);
+  const rg = me.you.library.find(o => o.def.name === 'Raging Goblin'); me.move(rg, 'graveyard');
+  gs.sick = false;
+  attackWith(t, me, [[gs, g[2]]]);
+  check('…attacks: returns a nonland permanent card with mana value <= its power from the graveyard (Raging Goblin)', rg.zone === 'battlefield' || me.bf.some(o => o.def.name === 'Raging Goblin' && !o.isToken), rg.zone);
+}
+{
+  const gate = (h, n) => skipsOf(h, n).filter(r => !/not yet verified/.test(r));
+  const { t, g, put } = pod([['Galadhrim Brigade', 'Llanowar Elves', 'Marionette Master', 'Ornithopter'], ['Hill Giant'], ['Hill Giant']], { pilot: [{ wantsOptional: (gg, o, kind, spec, max) => (kind === 'squad' ? Math.min(1, max) : 0) }] });
+  const me = g[0], pOf = h => me.opps.find(p => p.game === h);
+  const el = put(me, 'Llanowar Elves');
+  lands(me, put, 'Forest', 5);
+  const { info } = castFromHand(me, 'Galadhrim Brigade');
+  const gb = named(me, 'Galadhrim Brigade');
+  check('Galadhrim Brigade, squad paid once: the card and one token copy; no gap of its own', info && info.squad === 1 && gb.length === 2 && gb.filter(o => o.isToken).length === 1 && !gate(me, 'Galadhrim Brigade').length, [info && info.squad, gb.length, gate(me, 'Galadhrim Brigade')]);
+  check('…other Elves get +1/+1 from each: Llanowar Elves 3/3, each Brigade 3/3 (the other one\'s anthem)', me.chars(el).power === 3 && gb.every(o => me.chars(o).power === 3), [me.chars(el).power, gb.map(o => me.chars(o).power)]);
+  me.pilot.chooseFabricate = undefined;
+  const mm = put(me, 'Marionette Master');
+  const sv = tokens(me, 'Servo'), c = ctr(mm);
+  check('Marionette Master enters: fabricate 3: three +1/+1 counters or three Servos', (c === 3 && !sv.length) || (c === 0 && sv.length === 3), [c, sv.length]);
+  const orn = put(me, 'Ornithopter');
+  const pw = me.chars(mm).power, l = [pOf(g[1]).life, pOf(g[2]).life];
+  me.sacrifice(orn); me.flush(); t.settle(); me.flush();
+  const lost = [l[0] - pOf(g[1]).life, l[1] - pOf(g[2]).life];
+  check(`…an artifact you control goes to the graveyard: TARGET opponent (one of the two) loses life equal to its power (${pw})`, lost.sort().join() === '0,' + pw, lost);
+}
+
+console.log('T100: more squad / offspring / partner with cards (play-only K7c gaps), three seats');
+{
+  const gate = (h, n) => skipsOf(h, n).filter(r => !/not yet verified/.test(r));
+  const { t, g, put } = pod([['Space Marine Devastator', 'Ornithopter'], ['Ornithopter', 'Sol Ring'], ['Ornithopter']], { pilot: [{ wantsOptional: (gg, o, kind, spec, max) => (kind === 'squad' ? Math.min(1, max) : 0) }] });
+  const me = g[0];
+  const o1 = put(g[1], 'Ornithopter'), s1 = put(g[1], 'Sol Ring'), o2 = put(g[2], 'Ornithopter'), mine = put(me, 'Ornithopter');
+  lands(me, put, 'Plains', 6);
+  const { info } = castFromHand(me, 'Space Marine Devastator'); t.settle(); me.flush();
+  const sm = named(me, 'Space Marine Devastator');
+  check('Space Marine Devastator, squad {2} paid once: the card and one token copy (3/3); no gap of its own', info && info.squad === 1 && sm.length === 2 && sm.every(o => me.chars(o).power === 3) && !gate(me, 'Space Marine Devastator').length, [info && info.squad, sm.length, gate(me, 'Space Marine Devastator')]);
+  const gone = [o1, s1, o2].filter(o => o.zone === 'graveyard').length;
+  check('…Grav-cannon on each (card and copy): up to one target artifact or enchantment each: two opponents\' artifacts destroyed, its own Ornithopter kept', gone === 2 && mine.zone === 'battlefield', [o1.zone, s1.zone, o2.zone, mine.zone]);
+}
+{
+  const gate = (h, n) => skipsOf(h, n).filter(r => !/not yet verified/.test(r));
+  const { t, g, put } = pod([['Pawpatch Recruit', 'Hill Giant'], ['Shock'], ['Hill Giant']], { pilot: [{ wantsOptional: (gg, o, kind) => (kind === 'offspring' ? 1 : 0) }] });
+  const me = g[0];
+  lands(me, put, 'Forest', 3);
+  const { info } = castFromHand(me, 'Pawpatch Recruit'); t.settle(); me.flush();
+  const pr = named(me, 'Pawpatch Recruit'), card = pr.find(o => !o.isToken), tok = pr.find(o => o.isToken);
+  check('Pawpatch Recruit with offspring {2}: the 2/1 card and a 1/1 token copy, trample; no gap of its own', info && info.offspring && pr.length === 2 && me.chars(card).power === 2 && me.chars(tok).power === 1 && pr.every(o => me.hasKw(o, 'trample')) && !gate(me, 'Pawpatch Recruit').length, [pr.length, gate(me, 'Pawpatch Recruit')]);
+  const hg = put(me, 'Hill Giant');
+  lands(g[1], put, 'Mountain', 1);
+  g[1].pilot.chooseDamageTargets = (gg, ctx, spec) => (spec.cands || []).filter(p => p.obj === card).slice(0, 1);
+  const sh = g[1].you.library.find(o => o.def.name === 'Shock'); g[1].move(sh, 'hand');
+  t.active = g[1]; g[1].cast(sh, g[1].castable(sh, 'hand')); g[1].flush(); t.settle(); me.flush(); t.settle();
+  check('…an opponent\'s Shock targets the card: both Recruits trigger, each puts a +1/+1 counter on a creature you control OTHER than the targeted one (Hill Giant: 2), the card dies', card.zone === 'graveyard' && ctr(hg) === 2 && ctr(tok) === 0, [card.zone, ctr(hg), ctr(tok)]);
+}
+for (const pick of [0, 1]) {
+  const gate = (h, n) => skipsOf(h, n).filter(r => !/not yet verified/.test(r));
+  const { t, g, put } = pod([['Warren Warleader', 'Hill Giant'], ['Hill Giant'], ['Hill Giant']], { pilot: [{ wantsOptional: (gg, o, kind) => (kind === 'offspring' ? 1 : 0) }] });
+  const me = g[0], pOf = h => me.opps.find(p => p.game === h);
+  lands(me, put, 'Plains', 6);
+  const { info } = castFromHand(me, 'Warren Warleader'); t.settle(); me.flush();
+  const ww = named(me, 'Warren Warleader'), card = ww.find(o => !o.isToken);
+  if (!pick) check('Warren Warleader with offspring {2}: the 4/4 card and a 1/1 token copy; no gap of its own', info && info.offspring && ww.length === 2 && me.chars(card).power === 4 && me.chars(ww.find(o => o.isToken)).power === 1 && !gate(me, 'Warren Warleader').length, [ww.length, gate(me, 'Warren Warleader')]);
+  card.sick = false; const hg = put(me, 'Hill Giant');
+  me.pilot.chooseModes = () => [pick];
+  const l = [pOf(g[1]).life, pOf(g[2]).life]; let mid = null;
+  for (const x of [g[1], g[2]]) x.pilot.chooseBlocks = () => { if (!mid) mid = { r: tokens(me, 'Rabbit').map(o => [!!o.attacking, o.tapped, me.attackPlan && me.attackPlan.get(o) && me.attackPlan.get(o).game === g[1]]), p: [me.chars(card).power, me.chars(hg).power] }; return new Map(); };
+  me.pilot.chooseAttackers = h => { if (h.done1) return []; h.done1 = 1; h.attackPlan = new Map([[card, pOf(g[1])], [hg, pOf(g[2])]]); return [card, hg]; };
+  me.pilot.chooseDefender = (h, a) => h.attackPlan && h.attackPlan.get(a);
+  t.active = me; me.extraCombats = 0; me.phase = 'combat'; me.combatPhase(0); me.flush(); t.settle(); me.flush();
+  const lost = [l[0] - pOf(g[1]).life, l[1] - pOf(g[2]).life];
+  if (!pick) check('…you attack, "Create a 1/1 Rabbit tapped and attacking" from each Warleader: two attacking Rabbits; the token copy (not attacking) asks which player its Rabbit attacks (508.4): every Rabbit deals its damage (4+1+1 to the first seat, 3 to the other)', !!mid && mid.r.length === 2 && mid.r.every(x => x[0] && x[1]) && lost[0] === 6 && lost[1] === 3, [mid, lost]);
+  else check('…"Attacking creatures you control get +1/+1" from each Warleader: +2/+2 (6 and 5 damage), no Rabbit', !!mid && !mid.r.length && mid.p[0] === 6 && mid.p[1] === 5 && lost[0] === 6 && lost[1] === 5, [mid, lost]);
+}
+{
+  const gate = (h, n) => skipsOf(h, n).filter(r => !/not yet verified/.test(r));
+  const { t, g, put } = pod([['Endless Foot Assault', 'Hill Giant'], ['Hill Giant'], ['Hill Giant']], { pilot: [{ wantsOptional: (gg, o, kind, spec, max) => (kind === 'squad' ? Math.min(1, max) : 0) }] });
+  const me = g[0], pOf = h => me.opps.find(p => p.game === h);
+  lands(me, put, 'Plains', 6);
+  const { info } = castFromHand(me, 'Endless Foot Assault'); t.settle(); me.flush();
+  check('Endless Foot Assault, squad {1}{W} paid once: the enchantment and one token copy; no gap of its own', info && info.squad === 1 && named(me, 'Endless Foot Assault').length === 2 && !gate(me, 'Endless Foot Assault').length, [info && info.squad, gate(me, 'Endless Foot Assault')]);
+  const hg = put(me, 'Hill Giant'), l = [pOf(g[1]).life, pOf(g[2]).life]; let mid = null;
+  for (const x of [g[1], g[2]]) x.pilot.chooseBlocks = () => { if (!mid) mid = tokens(me, 'Ninja').map(o => [!!o.attacking, o.tapped, me.attackPlan && me.attackPlan.get(o) && me.opps.indexOf(me.attackPlan.get(o))]); return new Map(); };
+  me.pilot.chooseAttackers = h => { if (h.done1) return []; h.done1 = 1; h.attackPlan = new Map([[hg, pOf(g[1])]]); return [hg]; };
+  me.pilot.chooseDefender = (h, a) => h.attackPlan && h.attackPlan.get(a);
+  t.active = me; me.extraCombats = 0; me.phase = 'combat'; me.combatPhase(0); me.flush(); t.settle(); me.flush();
+  const nj = tokens(me, 'Ninja'), lost = [l[0] - pOf(g[1]).life, l[1] - pOf(g[2]).life];
+  check('…you attack (Hill Giant at the first seat): each enchantment makes a 1/1 black Ninja tapped and attacking EACH opponent: four Ninjas, two at each seat (3+2 and 2 damage)', nj.length === 4 && !!mid && mid.every(x => x[0] && x[1]) && mid.filter(x => x[2] === 0).length === 2 && mid.filter(x => x[2] === 1).length === 2 && lost[0] === 5 && lost[1] === 2 && nj.every(o => (o.def.colors || []).includes('B') && o.def.basePower === 1), [mid, lost]);
+  check('…the Ninja token has no ability gap ("tapped and attacking that player" is how it enters)', !skipsOf(me, 'Ninja token').length, skipsOf(me, 'Ninja token'));
+}
+{
+  const gate = (h, n) => skipsOf(h, n).filter(r => !/not yet verified/.test(r));
+  const { t, g, put } = pod([['Alisaie Leveilleur', 'Alphinaud Leveilleur', 'Ornithopter', 'Hill Giant', 'Raging Goblin'], ['Hill Giant'], ['Hill Giant']]);
+  const me = g[0];
+  const al = put(me, 'Alisaie Leveilleur');
+  check('Alisaie Leveilleur enters: Alphinaud Leveilleur from the library into the hand (partner with); first strike; no gap of its own', me.you.hand.some(o => o.def.name === 'Alphinaud Leveilleur') && me.hasKw(al, 'first strike') && !gate(me, 'Alisaie Leveilleur').length, [me.you.hand.map(o => o.def.name), gate(me, 'Alisaie Leveilleur')]);
+  const gen = name => { const o = me.you.hand.find(x => x.def.name === name) || me.you.library.find(x => x.def.name === name); if (o.zone !== 'hand') me.move(o, 'hand'); for (let i = 0; i < 12; i++) me.you.pool.push('WUBRG'); const inf = me.castable(o, 'hand'); me.you.pool.length = 0; return inf ? inf.cost.generic : null; };
+  check('Dualcast: the first spell of the turn is not reduced (Hill Giant {3}{R}: 3 generic)', gen('Hill Giant') === 3, gen('Hill Giant'));
+  lands(me, put, 'Mountain', 1); castFromHand(me, 'Ornithopter');
+  check('…the second spell you cast this turn costs {2} less (Hill Giant: 1 generic); no filter gap', gen('Hill Giant') === 1 && !gate(me, 'Alisaie Leveilleur').length, [gen('Hill Giant'), gate(me, 'Alisaie Leveilleur')]);
+  castFromHand(me, 'Raging Goblin');
+  check('…the third spell is not reduced (Hill Giant: 3 generic)', gen('Hill Giant') === 3, gen('Hill Giant'));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

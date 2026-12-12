@@ -1,0 +1,197 @@
+'use strict';
+// Reader for the part untap (P20, 9 Dec): every wording decision about an "untap" effect is made here, once, when the card
+// is loaded. The handler (effects.js OPS.untap, Game#_othersUntap) reads only the fields written under `e.rd`:
+//
+//   key, own, words   what it was read from (its own words, or the ability's clause when the data gave it none)
+//   form   'self'       this permanent ("untap this creature", "untap ~")
+//          'target'     target permanents (chosen as it is put on the stack; 115.1: tapped or not): `n`, `upTo`, `x`
+//          'all'        every permanent of a kind: `whose` 'you' | 'any' | 'opp' | 'player' (the chosen / target player's)
+//          'some'       "untap up to N lands" / "untap two creatures you control" (no target: chosen as it resolves)
+//          'event'      the trigger's object ("untap that creature", "untap it" in a trigger with no target)
+//          'aimed'      what an earlier effect of the same ability targeted ("Target creature gets +2/+2. Untap it.")
+//          'made'       what an earlier effect of the ability just put onto the battlefield or found ("untap that land")
+//          'those'      "untap those creatures / them": what an earlier effect acted on (ctx.removedAttackers, ctx.last)
+//          'attached'   the permanent this Aura / Equipment is attached to ("untap enchanted creature")
+//          'step'       "untap … during each other player's untap step" (a static: Game#_othersUntap reads `step`)
+//          'unread'     not understood: the handler records a gap and does nothing
+//   n, upTo, x, may, other, untappedOnly (never: untapping an untapped permanent does nothing), toggle ("tap or untap"),
+//   whose (for 'target': 'you' | 'opp' | 'any'), step { who: 'others' | 'opps', what: 'self' | 'attached' | filter }
+//   unread   the words, when not understood
+
+const { lc, num, assign, listOf } = require('./clauses');
+const VERB = /\buntaps?\b/;
+
+function read(e, a, def, cl) {
+  if (!e || e.op !== 'untap') return null;
+  const own = lc(e.text).replace(/\.$/, '');
+  const f = (e.target && e.target.object) || {};
+  const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (f.text || '') + '|' + (e.target && e.target.n_targets || '') + '|' + lc(e.condition && e.condition.text);
+  if (e.rd && (e.rd.key === key || (e.rd.form && (!own || e.rd.own === own)))) return e.rd;
+  if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
+    walkAbility(a, def);
+    if (e.rd && e.rd.key === key) return e.rd;
+  }
+  const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
+  const rd = { key, own, words, form: null };
+  e.rd = rd;
+  classify(e, rd, words, lc(a && a.text), a, def);
+  return rd;
+}
+
+function nounOf(w) {
+  const m = /\buntap (?:up to \w+ |\w+ )?(?:other |another )?target (artifact or creature|creature or land|artifact, creature, or land|nonland permanent|permanents?|artifacts?|creatures?|lands?|forests?)\b/.exec(w);
+  if (!m) return null;
+  const n = m[1].replace(/s$/, '');
+  if (n === 'nonland permanent') return { types: ['permanent'], text: 'nonland' };
+  if (n === 'forest') return { types: ['land'], sub: ['Forest'] };
+  if (/ or /.test(n)) return { types: n.split(/, or |, | or /).map(x => x.trim()) };
+  return { types: [n] };
+}
+const KIND = { land: { types: ['land'] }, creature: { types: ['creature'] }, artifact: { types: ['artifact'] }, permanent: { types: ['permanent'] }, 'nonland permanent': { types: ['permanent'], text: 'nonland' } };
+
+function classify(e, rd, w0, at, a, def) {
+  let w = w0;
+  const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
+  const cond = lc(e.condition && e.condition.text);
+  const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  if (!w) return unread('(no words)');
+  // T8: "As long as there are four or more quest counters on this enchantment, untap all creatures you control during each
+  // other player's untap step" (Quest for Renewal): the step with its condition (rd.stepCond; Game#_othersUntap asks it)
+  { const al = /^as long as ([^,]+), (untap .+ during (?:each other player'?s|each opponent'?s) untap steps?)$/.exec(w);
+    if (al) { const c = { text: 'if ' + al[1] }; if (!require('./branch').isRead(c)) return unread(w); rd.stepCond = c; w = al[2]; } }
+  // "Untap … during each other player's untap step" (Seedborn Muse, Unwinding Clock, Murkfiend Liege): a static rule
+  { const m = /^untap (.+?) during (each other player'?s|each opponent'?s) untap steps?$/.exec(w) || (/^during (each other player'?s|each opponent'?s) untap steps?$/.test(cond) ? [null, w.replace(/^untap /, ''), cond.replace(/^during /, '').replace(/ untap steps?$/, '')] : null);
+    if (m) {
+      const wh = /opponent/.test(m[2]) ? 'opps' : 'others', what = m[1];
+      if (/^(?:this (?:creature|artifact|land|permanent|enchantment)|~|it)$/.test(what) || (f.or_self && !f.types)) return set('step', { step: { who: wh, what: 'self' } });
+      if (/^(?:enchanted|equipped) (?:creature|land|permanent|artifact)$/.test(what)) return set('step', { step: { who: wh, what: 'attached' } });
+      // granted: 'Enchanted land has "Untap this land during each other player's untap step."' (Urban Burgeoning)
+      if (/^(?:enchanted|equipped) (?:creature|land|permanent|artifact) has "untap this (?:creature|land|permanent|artifact) during (?:each other player'?s|each opponent'?s) untap steps?\.?"$/.test(w)) return set('step', { step: { who: wh, what: 'attached' } });
+      if (/^all\b/.test(what) && / you control$/.test(what) && (f.types || f.sub || f.colors || f.text)) return set('step', { step: { who: wh, what: Object.assign({}, f, { controller: null, all: undefined }) } });
+      if (/^all (permanents|artifacts|creatures|lands) you control$/.test(what)) return set('step', { step: { who: wh, what: { types: [RegExp.$1.replace(/s$/, '')] } } });
+      // T60: "each creature you control" is the same set (Prop Room)
+      { const ea = /^each (permanent|artifact|creature|land) you control$/.exec(what); if (ea) return set('step', { step: { who: wh, what: { types: [ea[1]] } } }); }
+      return unread(w);
+    } }
+  w = w.replace(/^(?:if you do|when you do|then|and),? /, '').replace(/^if [^,]+, (?=(?:you may )?untap\b)/, '');
+  // T73: an untap with no words of its own whose clause is a series of several actions ("If X is 10 or more, instead shuffle
+  // your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size …", Finale of
+  // Revelation): its own item of the series (the other items are the other effects of the ability)
+  if (!rd.own && !/^(?:you may )?untap\b/.test(w) && !/"/.test(w)) {
+    const items = w.split(/, (?:and |then )?/), us = items.filter(s => /^untap\b/.test(s));
+    if (items.length >= 3 && us.length === 1 && !/\b(?:it|them|that|those)\b/.test(us[0])) w = us[0];
+  }
+  // "At the beginning of each combat this turn, untap all creatures that attacked this turn" (Full Throttle): the time is the
+  // effect's condition (a delayed trigger, done by its own code); the words after it are the untap
+  if (cond && w.startsWith(cond + ', ')) w = w.slice(cond.length + 2);
+  rd.may = /^you may (?:tap or )?untap\b/.test(w);
+  rd.toggle = /\btap or untap\b/.test(w);
+  rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?(?:target )?\b/.test(w) || /\bany number of\b/.test(w);
+  rd.x = /\buntap (?:up to )?x target\b/.test(w);
+  rd.other = !!f.other || /\b(?:another|other) target\b/.test(w);
+  { const m = /\buntap (?:up to )?(\w+) (?:other )?(?:target )?/.exec(w); rd.n = (e.target && e.target.n_targets) || (m ? num(m[1]) : null) || null; }
+  // "Untap all creatures and gain control of them until end of turn" (Insurrection): the control is the gain_control effect
+  // that follows; this one is the untap
+  if (/ and gain control of (?:them|it) until end of turn$/.test(w) && a && (a.effects || []).some(x => x !== e && x.op === 'gain_control')) w = w.replace(/ and gain control of (?:them|it) until end of turn$/, '');
+  // "untap up to X lands, where X is the greatest power among those creatures" (Shriekwood Devourer): X is the effect's own
+  // number (e.n, F.quantity), `xQty`
+  if (/, where x is [^,]+$/.test(w) && e.n && (e.n.kind === 'variable' || e.n.kind === 'x') && e.n.formula) { w = w.replace(/, where x is [^,]+$/, ''); rd.xQty = true; }
+  // "Remove target attacking creature you control from combat and untap it" (Reconnaissance): the data's restriction effect is the
+  // removal (read/restriction.js remove_combat); this one untaps the creature it targeted
+  { const rm = /^remove target [a-z ]+ from combat and (untap it)$/.exec(w); if (rm && a && (a.effects || []).some(x => x !== e && x.op === 'restriction')) w = rm[1]; }
+  if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bwhere x is\b|\bremove (?:it|them|that creature) from combat\b|\bgains? control\b|\bexchange\b/.test(w)) return unread(w);
+  rd.needsPrev = /\bexile target [^.]*? and untap\b/.test(at);   // "Exile target … card from a graveyard and untap this creature"
+  // this permanent
+  if ((f.or_self && !f.types && !f.sub && !f.text) || /^(?:you may )?untap (?:this (?:creature|artifact|land|permanent|enchantment|vehicle)|~)$/.test(w)) return set('self');
+  if (/^(?:you may )?untap (?:enchanted|equipped) (?:creature|permanent|land|artifact)$/.test(w) || /^(?:enchanted|equipped) (?:creature|permanent|land)$/.test(lc(f.text))) return set('attached');
+  // "those attacking creatures" (Illusionist's Gambit: the removed attackers)
+  if (/^those attacking creatures$/.test(lc(f.text))) return set('those', { of: 'removed_attackers' });
+  // anaphors
+  { const m = /^(?:you may )?(?:then )?untap (it|that creature|that permanent|that land|those lands|them|those creatures|those permanents|that artifact)$/.exec(w);
+    if (m) {
+      const before = at.slice(0, Math.max(0, at.indexOf(m[0].slice(0, 10))));
+      // "Creatures you control get +1/+1 until end of turn. Untap those creatures." (Jeskai Ascendancy): every one the pump gave
+      // (Valley Floodcaller: "Birds, Frogs, Otters, and Rats you control get +1/+1 … Untap them": the pump's own filter)
+      { const prev = a && (a.effects || [])[(a.effects || []).indexOf(e) - 1], po = prev && prev.target && prev.target.object;
+        if (/\byou control (?:get|gain|have)\b/.test(before) && !/\btarget\b/.test(before) && po && (po.types || po.sub)) return set('all', { whose: 'you', filter: Object.assign({}, po, { controller: null, all: undefined }) }); }
+      if (/^(?:them|those)/.test(m[1])) return set('those', { of: /\btarget\b/.test(before) ? 'aimed' : 'last' });
+      // "Choose a creature at random. You gain control of that creature … Untap it." (The Nipton Lottery): the creature chosen
+      if (/\bchoose an? [a-z ]+? at random\b/.test(before) && !/\btarget\b/.test(before)) return set('those', { of: 'last' });
+      if (/\b(?:search|put (?:it|that card|a land card|them)? ?onto the battlefield|create|return)\b/.test(before) && !/\btarget\b/.test(before)) return set('made');
+      if (/\btarget\b/.test(before)) return set('aimed');
+      // "At the beginning of the upkeep of enchanted creature's controller, … untap that creature" (Apathy): the Aura's host
+      if (/\benchanted creature\b/.test(before) && !/\btarget\b/.test(before) && /^(?:you may )?(?:then )?untap that creature$/.test(w)) return set('attached');
+      return set('event');
+    } }
+  { const q = /\b(?:defending player|that player|enchanted|equipped|attacking|blocking) /.test(lc(f.text)) && !/\bwith|without|that\b/.test(lc(f.text)) ? null : qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
+  // every permanent of a kind
+  if (f.all || /^(?:you may )?untap (?:all|each)\b/.test(w)) {
+    if (/\bthat attacked this turn\b|\bthat player\b|\bchosen\b|\beach opponent attacking\b/.test(w) && !/\b(?:target player|that player) controls\b/.test(w)) {
+      if (!/\bthat attacked this turn\b/.test(w)) return unread(w);
+    }
+    const whose = /\byour opponents control\b|\ban opponent controls\b/.test(w) || f.controller === 'opp' ? 'opp'
+      : /\b(?:target player|that player|target opponent|chosen player) controls\b/.test(w) || who === 'target_player' || who === 'target_opponent' ? 'player'
+        : f.controller === 'you' || /\byou control\b/.test(w) ? 'you' : 'any';
+    return set('all', { whose, filter: f.types || f.sub || f.text || f.colors ? null : allNoun(w) });
+  }
+  // T3: "untap it and all Samurai you control" (Godo, Bandit Warlord): this permanent and every permanent you control of that
+  // subtype (a subtype word, filter.js subWord), as one untap
+  // (the data may split it: a self untap beside this one; then this one is the subtype's only)
+  { const m = /^(?:you may )?untap (?:it|this creature|~) and all ([a-z]+?)s? you control$/.exec(w);
+    if (m && !f.or_self && !/\btarget\b/.test(w)) return set('all', { whose: 'you', filter: { sub: [m[1]] }, andSelf: !((a && a.effects) || []).some(x => x !== e && x.op === 'untap' && x.target && x.target.object && x.target.object.or_self) }); }
+  // "untap up to N lands", "untap two lands you control": chosen as it resolves, no target
+  // (T3: "untap a creature you control", White Plume Adventurer: one, chosen as it resolves)
+  { const m1 = /^(?:you may )?untap (a|an|one) (land|creature|artifact|permanent) you control$/.exec(w);
+    if (m1) return set('some', { n: 1, upTo: false, kind: KIND[m1[2]] }); }
+  { const m = /^(?:you may )?untap (up to )?(\w+) (lands|creatures|artifacts|permanents|nonland permanents)(?: you control)?$/.exec(w);
+    if (m && (num(m[2]) != null || (m[2] === 'x' && rd.xQty))) return set('some', { n: m[2] === 'x' ? 'x' : num(m[2]), upTo: !!m[1], kind: KIND[m[3].replace(/s$/, '')] }); }
+  // targets
+  if (/\btarget\b/.test(w) || (e.target && e.target.n_targets)) {
+    const whose = f.controller === 'opp' || /\b(?:an opponent|your opponents) controls?\b|\byou don'?t control\b/.test(w) ? 'opp' : f.controller === 'you' || /\byou control\b/.test(w) ? 'you' : 'any';
+    if (!f.types && !f.sub && !f.text && !nounOf(w)) return unread(w);
+    if (/,|\band\b/.test(w) && /\btarget\b.*\btarget\b/.test(w)) return unread(w);   // "up to one target artifact, up to one target creature, and …"
+    return set('target', { whose, filter: f.types || f.sub || f.text ? null : nounOf(w) });
+  }
+  return unread(w);
+}
+function allNoun(w) {
+  const m = /\buntap all (non-?[a-z]+ )?([a-z]+?)s?\b/.exec(w);
+  if (!m) return null;
+  return ['creature', 'land', 'artifact', 'permanent'].includes(m[2]) ? { types: [m[2]] } : null;
+}
+
+function walkAbility(a, def) {
+  const map = assign(a, 'untap', VERB);
+  const moded = require('./tap').inModes(a.effects, new Set(), false);
+  // T73: an untap with no words inside a mode of a modal that has its own words ("You may tap or untap target permanent, then
+  // you may tap or untap another target permanent", Hidden Strings: two modals, each "tap or untap" one target): the modal's
+  // words are its clause, not the whole sentence of both
+  const modalText = new Map();
+  { const walk = (effs, mt) => { for (const e of [].concat(effs || [])) { if (!e || typeof e !== 'object') continue; if (mt && e.op === 'untap') modalText.set(e, mt); const own = e.op === 'modal' && e.modes && e.modes.options && VERB.test(lc(e.text)) ? lc(e.text) : mt; walk(e.sub, mt); walk(e.then, mt); walk(e.else, mt); if (e.modes && e.modes.options) for (const o of e.modes.options) walk(o, own); } }; walk(a.effects, null); }
+  for (const [e, { clause: cl0 }] of map) { const clause = !lc(e.text) && modalText.get(e) ? modalText.get(e) : cl0; read(e, a, def, clause); if (moded.has(e) && e.rd && e.rd.toggle) { e.rd.toggle = false; e.rd.byMode = true; } }
+}
+
+function parse(def) {
+  for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walkAbility(a, def); }
+  // what Game#_othersUntap reads: every 'step' reading of the card (a static rule, 502.3: the data sometimes files it as a
+  // trigger on turn_begins, which would put it on the stack: such a record is moved to the statics)
+  const steps = [];
+  for (const k of ['statics', 'triggers']) for (const r of (def[k] || []).slice()) {
+    const a = r && (r.a || r), es = listOf(a && a.effects, []);
+    const st = es.filter(e => e.op === 'untap' && e.rd && e.rd.form === 'step');
+    for (const e of st) steps.push(Object.assign({}, e.rd.step, e.condition && !/^during (?:each other player|each opponent)/.test(lc(e.condition.text)) ? { cond: e.condition } : e.rd.stepCond ? { cond: e.rd.stepCond } : {}));
+    if (k === 'triggers' && st.length && st.length === es.length) { def.triggers.splice(def.triggers.indexOf(r), 1); def.statics.push(r); }
+  }
+  def.rdUntapSteps = steps.length ? steps : null;
+}
+
+
+// What filter.js cannot read in a filter's free text (interpretText leaves words it does not know; those that are not
+// subtypes make F.matches skip): the reading marks such a filter unread instead of letting it fail at the table.
+let SUBS = null;
+function qualifierUnread(f, words) {
+  return require('./filter').qualifierUnread(f);   // P34: one reader for qualifiers
+}
+
+module.exports = { qualifierUnread, parse, read, VERB };

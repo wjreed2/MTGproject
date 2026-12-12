@@ -1,0 +1,192 @@
+'use strict';
+// Reader for the part attach (P25, 10 Dec): what is attached to what, read once when the card is loaded. effects.js
+// OPS.attach reads e.rd only:
+//
+//   form   'enchant'  the Aura's own "Enchant <object>" line (filed by the data as an attach effect of a static): what it
+//                     may enchant is read/keyword.js rdKw.enchant's (P38c); nothing happens when the line "resolves"
+//          'equip'    an equip ability ("Equip {N}", "Equip legendary creature {1}", "Equip—<cost>"): the host was chosen
+//                     as the ability was activated (ctx.equipHost); its qualifier is rdKw.equip's (P38c)
+//          'target'   the wearer is attached to a target ("attach it / this Equipment to target creature you control",
+//                     reconfigure): targeted as the ability goes on the stack
+//          'host'     the wearer is attached to an object an earlier part of the ability or the trigger names, not a
+//                     target ("then attach this Equipment to it", "attach this Aura to it" after Animate Dead's return,
+//                     "attach it to that creature")
+//          'role'     the split-off "attached to …" of a Role token (P40b): create_token makes it attached (roles.js)
+//          'self_host' a wearer is put onto the battlefield attached to the card with the ability ("attached to this
+//                     creature", "attached to ~")
+//   wearer 'self'     the card with the ability (an Equipment or Aura)
+//          'made'     the Equipment or Aura an earlier effect made or put (Job select's token, "create an Equipment token,
+//                     then attach it")
+//   host   (form 'host') 'it' the object the effect before acted on (ctx.last), else the trigger's object;
+//          'that' the trigger's object ("that creature"), else ctx.last
+//   whose  (form 'target') 'you' (… you control) | 'any'
+//   kind   (form 'target') 'creature' | 'permanent'
+//   may    "you may attach …"
+//   unread the words, when not understood (the handler records a gap and does nothing)
+
+const { lc, assign } = require('./clauses');
+
+const VERB = /\b(?:un)?attach(?:ed|es)?\b|^enchant\b|^equip\b|^reconfigure\b|\bsticker\b/;
+const SELF = '(?:it|this|~|this (?:equipment|aura|enchantment|artifact|vehicle|card))';
+const KW_IT = new Set(['job select', 'living weapon', 'for mirrodin!']);
+
+function isWearable(def) { return !!def && (def.isEquipment || def.isAura || (def.types && def.types.has && def.types.has('equipment'))); }
+
+function readWords(s, def, a) {
+  let m, may = false;
+  s = s.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().replace(/[.;]$/, '').trim();
+  s = s.replace(/^\d+(?:—\d+)? \| /, '').replace(/^if you do, /, '');
+  // "create a 2/1 Dwarf Berserker token, then attach this Equipment to it": the create is create_token's; the attach is ours
+  s = s.replace(/^(?:create|manifest|put) [^"]*?(?:, then| and) (?=(?:you may )?attach )/, '');
+  s = s.replace(/^(?:then|and) /, '').replace(/^you may /, () => { may = true; return ''; }).replace(/^then /, '').trim();
+  const self = isWearable(def);
+  // a Licid becomes an Aura and attaches itself (change of type and a cost to end it): not read here
+  if (a && /\bloses this ability and becomes an aura\b|\bto end this effect\b/.test(lc(a.text))) return null;
+  // the Aura's own enchant line
+  if (/^enchant [a-z ,'-]+$/.test(s) && a && a.kind === 'static') return { form: 'enchant' };
+  // an equip ability, with or without its reminder
+  if (/^equip\b/.test(s) || (a && a.rd && a.rd.equip)) return { form: 'equip', may };
+  // K8b: reconfigure's other half, "unattach from a creature" (702.151a; cards.js reconfigureAbilities)
+  if (/^reconfigure: unattach$/.test(s)) return { form: 'unattach_self' };
+  // T26: "You may unattach an Equipment from a creature you control. If you do, tap that creature …" (Akiri): an Equipment
+  // of yours attached to a creature of yours, chosen as it resolves (not a target); that creature is "that creature" (ctx.last)
+  if (/^unattach an equipment from a creature you control$/.test(s)) return { form: 'unattach_choose', may };
+  // reconfigure: attach to target creature you control (the unattach half is the keyword's own)
+  if (/^reconfigure\b/.test(s)) return { form: 'target', wearer: 'self', whose: 'you', kind: 'creature', may };
+  // "attach that Equipment to target creature you control" (Hammer of Nazahn): the trigger's Equipment
+  if ((m = /^attach that equipment to target creature( you control)?$/.exec(s))) return { form: 'target', wearer: 'evt', whose: m[1] ? 'you' : 'any', kind: 'creature', quals: [], upTo: false, may };
+  // "attach [up to one] target Equipment you control to [up to one] target creature you control" (Brass Squire, Kor
+  // Outfitter, Blacksmith's Talent): two targets, the Equipment and the creature (form 'equip_to')
+  if ((m = /^attach (up to one )?target equipment you control to (up to one )?target creature( you control)?$/.exec(s))) return { form: 'equip_to', upToW: !!m[1], upTo: !!m[2], whose: m[3] ? 'you' : 'any', may };
+  // T103: "[you may] attach any number of Auras and Equipment you control to target permanent or player / target creature you
+  // control / it" (Ardenn, Beatrix, Heavenly Blademaster): the wearers are NOT targets: its controller chooses any number of
+  // its own as it resolves (pilot.chooseWearers, anyNumber); the host is a target (kind creature | permanent | permanent or
+  // player) or the trigger's own object. A player can wear only an Aura that enchants players; one that can't go there stays
+  // (701.3b). form 'any_to': wKinds, host 'target' | 'self' | 'it' | 'that', kind, whose
+  if ((m = /^attach any number of (auras and equipment|equipment and auras|auras|equipment) you control to (?:target (creature|permanent|permanent or player)( you control)?|(it|that creature|~|this creature))$/.exec(s))) {
+    const host = m[4] ? (m[4] === 'that creature' ? 'that' : m[4] === 'it' ? 'it' : 'self') : 'target';
+    if (host !== 'target' && !(a && a.kind === 'triggered')) return null;   // (a spell's "it" is a chosen object no field holds: Armed and Armored)
+    return { form: 'any_to', wKinds: m[1].replace(/s\b/g, '').split(' and '), host, kind: m[2] ? m[2].replace(/ /g, '_') : 'creature', whose: m[3] ? 'you' : 'any', may };
+  }
+  // P25c, the general form of it: the wearers are targets ("[up to one | any number of] target Equipment / Aura / Aura or
+  // Equipment [you control]"), the host a target ("target [attacking] creature [you control]") or named ("it", "that
+  // creature", "~", "this creature", "her") (Codsworth, Magnetic Theft, Aura Finesse, Raubahn, Weapons Vendor, Amy Rose,
+  // Armory Automaton, Super-Soldier Serum, Kemba, Sokka, Kazuul's Toll Collector). wKinds, wWhose, wN (Infinity: any
+  // number), upToW; host 'target' (whose, hq qualifier) | 'self' | 'that' | 'it'
+  // T65: "target Aura or Equipment attached to a creature you control" (Halvar, God of Battle): a wearer of anyone's, on a
+  // creature of yours (wOn 'your_creature')
+  if ((m = /^attach (up to one |any number of )?target (equipment|aura|aura or equipment)( you control| attached to a creature you control)? to (?:(up to one )?target (attacking )?creature( you control)?|(it|that creature|~|this creature|him|her))$/.exec(s))) {
+    const host = m[7] ? (m[7] === 'that creature' ? 'that' : m[7] === 'it' ? 'it' : 'self') : 'target';
+    const on = m[3] === ' attached to a creature you control';
+    return { form: 'equip_to', wKinds: m[2].split(' or '), wWhose: m[3] && !on ? 'you' : 'any', wOn: on ? 'your_creature' : null, wN: m[1] === 'any number of ' ? Infinity : 1, upToW: !!m[1], host, upTo: !!m[4], whose: m[6] ? 'you' : 'any', hq: m[5] ? 'attacking' : null, may, gen: true };
+  }
+  // "you may attach an Equipment you control to it" (Nahiri, the Lithomancer; Goldwardens' Gambit): no target; the creature
+  // the ability made or named (form 'eq_to_host')
+  if (/^attach an equipment you control to (?:it|that creature|the token)$/.test(s)) return { form: 'eq_to_host', host: 'it', may };
+  // a curse that moves on: "attach this Aura to another one of your opponents chosen at random" (Maddening Hex)
+  if (/^attach this aura to another one of your opponents chosen at random$/.test(s)) return { form: 'player_random', wearer: 'self', may };
+  // "attach [it / this Equipment] to target creature [you control]"
+  if ((m = new RegExp('^attach (?:' + SELF + ' )?to (?:(up to one|one) )?target ((?:legendary |nontoken |untapped |tapped |attacking )?[a-z]+)( you control| an opponent controls)?$').exec(s))) {
+    const it = /^attach it\b/.test(s);
+    const kind = m[2].split(' ').pop();
+    if (kind === 'player' || kind === 'opponent' || kind === 'land') return null;
+    return { form: 'target', wearer: it && !self ? 'made' : 'self', whose: m[3] === ' you control' ? 'you' : m[3] ? 'opp' : 'any', kind, quals: m[2].split(' ').slice(0, -1), upTo: !!m[1], may };
+  }
+  // T29: "attach an Equipment that was attached to ~ to that creature" (Zack Fair, after it was sacrificed): an Equipment of
+  // yours whose last host was this card (Game#move lastHost), onto the creature the ability named (form 'was_attached')
+  if (/^attach an equipment that was attached to ~ to that creature$/.test(s)) return { form: 'was_attached', host: 'that', may };
+  // T29: "you may attach one of them to a Samurai you control" (Gilgamesh): one of the Equipment the ability just put onto the
+  // battlefield, onto a creature of yours (of that subtype) chosen as it resolves, no target (form 'one_of_them')
+  if ((m = /^attach one of them to an? ([a-z]+) you control$/.exec(s))) return { form: 'one_of_them', hostSub: m[1] === 'creature' ? null : m[1], may };
+  // T29: "… to the battlefield attached to that creature" split off by the data (Unfinished Business): the return's own rider
+  // (read/reanimate.js attachedTo, effects.js putBack0): nothing of its own
+  if (/^attached to that creature$/.test(s) && a && /\bto the battlefield attached to that creature\b/.test(lc(a.text)) && (a.effects || []).some(x => x && x.op === 'reanimate' && /attached to that creature/i.test(x.text || ''))) return { form: 'role', may: false };
+  // T11: "attach it to a creature you control" (Stonehewer Giant, Inventory Management): what the ability just put, onto a
+  // creature its controller chooses as it resolves (no target, 701.3)
+  if (/^(?:you may )?attach it to a creature you control$/.test(s) && !self) return { form: 'made_to_yours', wearer: 'made', may: may || /^you may\b/.test(s) };
+  // "if it's an Equipment, attach it to ~ / this creature" (Thieving Skydiver): what the ability took, onto the card itself
+  if (/^attach it to (?:this creature|~)$/.test(s) && !self) return { form: 'self_host', wearer: 'made', may };
+  // "[then] attach this Equipment / it to it / to that creature / to the token / to this creature"
+  if ((m = new RegExp('^attach ' + SELF + ' to (it|that creature|the token|that token|him|her|them)$').exec(s))) {
+    const it = /^attach it\b/.test(s);
+    if (it && !self && m[1] === 'it') return null;
+    // Necromancy: "attach this enchantment to it" — the enchantment has just become an Aura (its own enters trigger)
+    const asAura = !self && /^attach this enchantment\b/.test(s) && !!def && !!def.types && def.types.has('enchantment');
+    return Object.assign({ form: 'host', wearer: it && !self ? 'made' : 'self', host: m[1] === 'that creature' ? 'that' : 'it', may }, asAura ? { asAura: true } : {});
+  }
+  // "… onto the battlefield attached to this creature / to ~": the card with the ability wears what was put
+  if (/(?:^|\b)attached to (?:this creature|~)$/.test(s) && def && !self) return { form: 'self_host', wearer: 'made', may };
+  return null;
+}
+
+function read(e, a, def, clause) {
+  if (!e || e.op !== 'attach') return null;
+  const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();
+  let s = lc(clause != null ? clause : e.text);
+  if (!s && a && a.kind === 'static' && /^enchant /i.test(String(a.text || '').trim())) s = lc(a.text);
+  if (!s && a && a.rd && a.rd.equip) s = 'equip';
+  if (nm) s = s.split(nm).join('~'); if (short && short.length > 3) s = s.split(short).join('~');
+  const key = s + '|' + ((def && def.name) || '') + '|' + ((a && a.kind) || '');
+  if (e.rd && e.rd.key === key) return e.rd;
+  let rd = null;
+  // the keyword lines whose own trigger makes a carrier and attaches the card to it (Job select's Hero, living weapon's Germ)
+  const kwl = lc(a && a.text).replace(/\([^)]*\)/g, '').trim();
+  if (KW_IT.has(kwl)) rd = { form: 'host', wearer: 'self', host: 'it', may: false, kw: kwl };
+  // P40b: the "attached to …" half of "create a Monster Role token attached to …", split off by the data: the Role is made
+  // attached by create_token (roles.js, rd.role of read/create_token.js); this effect does nothing of its own
+  if (!rd && /\brole token attached to\b/.test(lc(a && a.text)) && (!s || /^attached to\b|\brole token attached to\b/.test(s))) rd = { form: 'role', may: false };
+  if (!rd && s) rd = readWords(s, def, a);
+  if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && /^equip\b/i.test(String(a.text || '').trim())) rd = { form: 'equip', may: false };
+  rd = rd || { unread: s || lc(a && a.text) || '(no words)' };
+  rd.key = key;
+  Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
+  return rd;
+}
+
+/** The attach effects of one ability, each read from its clause. */
+function readAbility(a, def) {
+  if (!a) return;
+  const m = assign(a, 'attach', VERB);
+  for (const e of require('./clauses').listOf(a.effects, [])) if (e.op === 'attach') { const c = m.get(e); read(e, a, def, c ? (c.own && VERB.test(c.own) ? c.own : c.clause) : null); }
+}
+
+function parse(def) {
+  if (!def) return def;
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) readAbility(rec && (rec.a || rec), def);
+  return def;
+}
+
+/** The reading of an effect at run time (an engine-built effect, or one the data copied, is read on the spot). */
+function of(e, ctx) {
+  if (e.rd && e.rd.key != null) return e.rd;
+  const a = ctx && ctx.rec && ctx.rec.a, def = ctx && ctx.src && ctx.src.def;
+  if (ctx && ctx.equipText) { const rd = { form: 'equip', may: false, key: 'equip' }; return rd; }
+  return read(e, a || (ctx && ctx.abilityText ? { text: ctx.abilityText } : null), def, null) || { unread: '(no reading)' };
+}
+
+/**
+ * The card's own rules about being attached to (read once, def.rdAttach): "~ can't be equipped" (noEquip); "Enchanted
+ * <permanent> … can't be enchanted by other Auras" (shield: the host this Aura is on takes no other Aura).
+ */
+function rules(def) {
+  if (!def) return {};
+  if (def.rdAttach) return def.rdAttach;
+  const nm = lc(def.name), short = nm.split(/,| \/\/ /)[0].trim();
+  const lines = String(def.text || '').replace(/\([^)]*\)/g, '').split(/\n/).map(l => { let t = lc(l); if (nm) t = t.split(nm).join('~'); if (short && short.length > 3) t = t.split(short).join('~'); return t; });
+  const r = {
+    noEquip: lines.some(t => /^(?:~|this creature) can't be equipped\b/.test(t)),
+    shield: !!def.isAura && lines.some(t => /^enchanted [a-z]+ [^.]*?\bcan't be enchanted by other auras\b/.test(t)),
+  };
+  Object.defineProperty(def, 'rdAttach', { value: r, enumerable: false, writable: true, configurable: true });
+  return r;
+}
+/** May Equipment be attached to `host` (its own "can't be equipped")? */
+const cantEquip = host => !!(host && host.def && rules(host.def).noEquip);
+/** May Aura `aura` enchant `host` (another Aura on it says "can't be enchanted by other Auras")? */
+function cantEnchant(g, aura, host) {
+  if (!host || !g) return false;
+  const all = (g.bf || []).concat(g.foreignBf ? g.foreignBf() : []);
+  return all.some(x => x !== aura && x.attachedTo === host && x.zone === 'battlefield' && x.def && x.def.isAura && rules(x.def).shield && !(aura && aura.def && aura.def.name === x.def.name && aura === x));
+}
+
+module.exports = { read, parse, readWords, readAbility, of, rules, cantEquip, cantEnchant };

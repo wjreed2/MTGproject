@@ -1,0 +1,2820 @@
+{
+ "part": "branch",
+ "rows": [
+  {
+   "card": "Mentor of the Meek",
+   "variation": "did: if you do / if you don't after an optional or a cost",
+   "text": "Whenever another creature you control with power 2 or less enters, you may pay {1}. If you do, draw a card.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Mentor of the Meek",
+     "Memnite",
+     "Forest x2",
+     "Island x6"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Mentor of the Meek"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     },
+     "why": "paid {1}:"
+    },
+    {
+     "tappedIs": {
+      "me:Forest": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mentor of the Meek",
+   "variation": "did: if you do / if you don't after an optional or a cost",
+   "text": "Whenever another creature you control with power 2 or less enters, you may pay {1}. If you do, draw a card.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Mentor of the Meek",
+     "Memnite",
+     "Forest x2",
+     "Island x6"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Mentor of the Meek"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     },
+     "why": "no mana to pay:"
+    }
+   ]
+  },
+  {
+   "card": "Victimize",
+   "variation": "did: if you do / if you don't after an optional or a cost",
+   "text": "Choose two target creature cards in your graveyard. Sacrifice a creature. If you do, return the chosen cards to the battlefield tapped.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Victimize",
+     "Hill Giant",
+     "Gray Ogre",
+     "Llanowar Elves",
+     "Swamp x3",
+     "Island x4"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Hill Giant",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Gray Ogre",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Victimize"
+    },
+    {
+     "zoneOf": {
+      "me:Hill Giant": "battlefield",
+      "me:Gray Ogre": "battlefield"
+     },
+     "why": "sacrificed Llanowar Elves:"
+    },
+    {
+     "tappedIs": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "zoneOf": {
+      "me:Llanowar Elves": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Victimize",
+   "variation": "did: if you do / if you don't after an optional or a cost",
+   "text": "Choose two target creature cards in your graveyard. Sacrifice a creature. If you do, return the chosen cards to the battlefield tapped.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Victimize",
+     "Hill Giant",
+     "Gray Ogre",
+     "Llanowar Elves",
+     "Swamp x3",
+     "Island x4"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Hill Giant",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Gray Ogre",
+     "zone": "graveyard"
+    },
+    {
+     "cast": "me:Victimize"
+    },
+    {
+     "zoneOf": {
+      "me:Hill Giant": "graveyard",
+      "me:Gray Ogre": "graveyard"
+     },
+     "why": "nothing to sacrifice:"
+    }
+   ]
+  },
+  {
+   "card": "Eldrazi Monument",
+   "variation": "did: if you do / if you don't after an optional or a cost",
+   "text": "At the beginning of your upkeep, sacrifice a creature. If you can't, sacrifice this artifact.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Eldrazi Monument",
+     "Hill Giant",
+     "Island x6"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Eldrazi Monument"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "upkeep": "me"
+    },
+    {
+     "zoneOf": {
+      "me:Eldrazi Monument": "battlefield"
+     },
+     "why": "sacrificed Hill Giant:"
+    },
+    {
+     "zoneOf": {
+      "me:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Eldrazi Monument",
+   "variation": "did: if you do / if you don't after an optional or a cost",
+   "text": "At the beginning of your upkeep, sacrifice a creature. If you can't, sacrifice this artifact.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Eldrazi Monument",
+     "Hill Giant",
+     "Island x6"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Eldrazi Monument"
+    },
+    {
+     "upkeep": "me"
+    },
+    {
+     "zoneOf": {
+      "me:Eldrazi Monument": "graveyard"
+     },
+     "why": "no creature (can't):"
+    }
+   ]
+  },
+  {
+   "card": "Rust Elemental",
+   "variation": "did: if you do / if you don't after an optional or a cost",
+   "text": "At the beginning of your upkeep, sacrifice another artifact. If you can't, tap this creature and you lose 4 life.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Rust Elemental",
+     "Ornithopter",
+     "Island x6"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Rust Elemental"
+    },
+    {
+     "put": "me:Ornithopter"
+    },
+    {
+     "life": {
+      "me": 20
+     }
+    },
+    {
+     "upkeep": "me"
+    },
+    {
+     "lifeIs": {
+      "me": 20
+     },
+     "why": "sacrificed Ornithopter:"
+    },
+    {
+     "tappedIs": {
+      "me:Rust Elemental": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rust Elemental",
+   "variation": "did: if you do / if you don't after an optional or a cost",
+   "text": "At the beginning of your upkeep, sacrifice another artifact. If you can't, tap this creature and you lose 4 life.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Rust Elemental",
+     "Ornithopter",
+     "Island x6"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Rust Elemental"
+    },
+    {
+     "life": {
+      "me": 20
+     }
+    },
+    {
+     "upkeep": "me"
+    },
+    {
+     "lifeIs": {
+      "me": 16
+     },
+     "why": "no other artifact (can't):"
+    },
+    {
+     "tappedIs": {
+      "me:Rust Elemental": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ravenous Gigamole",
+   "variation": "did: if you do / if you don't after an optional or a cost",
+   "text": "When this creature enters, mill three cards. You may put a creature card from among the cards milled this way into your hand. If you don't, put a +1/+1 counter on this creature.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Ravenous Gigamole",
+     "Hill Giant",
+     "Island x6"
+    ]
+   },
+   "steps": [
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "put": "me:Ravenous Gigamole"
+    },
+    {
+     "counterIs": {
+      "me:Ravenous Gigamole": {
+       "+1/+1": 0
+      }
+     },
+     "why": "took Hill Giant:"
+    },
+    {
+     "zoneOf": {
+      "me:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ravenous Gigamole",
+   "variation": "did: if you do / if you don't after an optional or a cost",
+   "text": "When this creature enters, mill three cards. You may put a creature card from among the cards milled this way into your hand. If you don't, put a +1/+1 counter on this creature.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Ravenous Gigamole",
+     "Island x6"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Ravenous Gigamole"
+    },
+    {
+     "counterIs": {
+      "me:Ravenous Gigamole": {
+       "+1/+1": 1
+      }
+     },
+     "why": "no creature milled:"
+    }
+   ]
+  },
+  {
+   "card": "Into the Roil",
+   "variation": "cast-time fact: kicked, cast from a graveyard, cast in a main phase",
+   "text": "Kicker {1}{U}. Return target nonland permanent to its owner's hand. If this spell was kicked, draw a card.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Into the Roil",
+     "Island x8"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Into the Roil",
+     "aim": "op:Hill Giant",
+     "kick": true
+    },
+    {
+     "zoneOf": {
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     },
+     "why": "kicked:"
+    }
+   ]
+  },
+  {
+   "card": "Into the Roil",
+   "variation": "cast-time fact: kicked, cast from a graveyard, cast in a main phase",
+   "text": "Kicker {1}{U}. Return target nonland permanent to its owner's hand. If this spell was kicked, draw a card.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Into the Roil",
+     "Island x8"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Into the Roil",
+     "aim": "op:Hill Giant",
+     "kick": false
+    },
+    {
+     "zoneOf": {
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     },
+     "why": "not kicked:"
+    }
+   ]
+  },
+  {
+   "card": "Tear Asunder",
+   "variation": "cast-time fact: kicked, cast from a graveyard, cast in a main phase",
+   "text": "Kicker {1}{B}. Exile target artifact or enchantment. If this spell was kicked, exile target nonland permanent instead.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Tear Asunder",
+     "Forest x2",
+     "Swamp x2",
+     "Island x4"
+    ],
+    "op": [
+     "Hill Giant",
+     "Ornithopter"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "cast": "me:Tear Asunder",
+     "aim": "op:Hill Giant",
+     "kick": true
+    },
+    {
+     "cands": {
+      "has": [
+       "op:Hill Giant"
+      ]
+     }
+    },
+    {
+     "zoneOf": {
+      "op:Hill Giant": "exile"
+     },
+     "why": "kicked:"
+    }
+   ]
+  },
+  {
+   "card": "Tear Asunder",
+   "variation": "cast-time fact: kicked, cast from a graveyard, cast in a main phase",
+   "text": "Kicker {1}{B}. Exile target artifact or enchantment. If this spell was kicked, exile target nonland permanent instead.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Tear Asunder",
+     "Forest x2",
+     "Swamp x2",
+     "Island x4"
+    ],
+    "op": [
+     "Hill Giant",
+     "Ornithopter"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "cast": "me:Tear Asunder",
+     "aim": "op:Ornithopter",
+     "kick": false
+    },
+    {
+     "cands": {
+      "lacks": [
+       "op:Hill Giant"
+      ],
+      "has": [
+       "op:Ornithopter"
+      ]
+     }
+    },
+    {
+     "zoneOf": {
+      "op:Ornithopter": "exile",
+      "op:Hill Giant": "battlefield"
+     },
+     "why": "not kicked:"
+    }
+   ]
+  },
+  {
+   "card": "Rite of Replication",
+   "variation": "cast-time fact: kicked, cast from a graveyard, cast in a main phase",
+   "text": "Kicker {5}. Create a token that's a copy of target creature. If this spell was kicked, create five of those tokens instead.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Rite of Replication",
+     "Island x10"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Rite of Replication",
+     "aim": "op:Hill Giant",
+     "kick": true
+    },
+    {
+     "count": {
+      "me:Hill Giant": 5
+     },
+     "why": "kicked:"
+    }
+   ]
+  },
+  {
+   "card": "Rite of Replication",
+   "variation": "cast-time fact: kicked, cast from a graveyard, cast in a main phase",
+   "text": "Kicker {5}. Create a token that's a copy of target creature. If this spell was kicked, create five of those tokens instead.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Rite of Replication",
+     "Island x10"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Rite of Replication",
+     "aim": "op:Hill Giant",
+     "kick": false
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     },
+     "why": "not kicked:"
+    }
+   ]
+  },
+  {
+   "card": "Increasing Devotion",
+   "variation": "cast-time fact: kicked, cast from a graveyard, cast in a main phase",
+   "text": "Create five 1/1 white Human creature tokens. If this spell was cast from a graveyard, create ten of those tokens instead. Flashback {7}{W}{W}",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Increasing Devotion",
+     "Plains x10"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "cast": "me:Increasing Devotion",
+     "mode": "flashback"
+    },
+    {
+     "count": {
+      "me:Human": 10
+     },
+     "why": "flashback from the graveyard:"
+    }
+   ]
+  },
+  {
+   "card": "Increasing Devotion",
+   "variation": "cast-time fact: kicked, cast from a graveyard, cast in a main phase",
+   "text": "Create five 1/1 white Human creature tokens. If this spell was cast from a graveyard, create ten of those tokens instead. Flashback {7}{W}{W}",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Increasing Devotion",
+     "Plains x10"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "cast": "me:Increasing Devotion",
+     "mode": "hand"
+    },
+    {
+     "count": {
+      "me:Human": 5
+     },
+     "why": "from hand:"
+    }
+   ]
+  },
+  {
+   "card": "Unbreakable Formation",
+   "variation": "cast-time fact: kicked, cast from a graveyard, cast in a main phase",
+   "text": "Creatures you control gain indestructible until end of turn. Addendum \u2014 If you cast this spell during your main phase, put a +1/+1 counter on each of those creatures and they gain vigilance until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Unbreakable Formation",
+     "Hill Giant",
+     "Plains x5"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Unbreakable Formation",
+     "phase": "main1"
+    },
+    {
+     "counterIs": {
+      "me:Hill Giant": {
+       "+1/+1": 1
+      }
+     },
+     "why": "cast in a main phase:"
+    },
+    {
+     "keywords": {
+      "me:Hill Giant": [
+       "vigilance"
+      ]
+     },
+     "lacks": false
+    }
+   ]
+  },
+  {
+   "card": "Unbreakable Formation",
+   "variation": "cast-time fact: kicked, cast from a graveyard, cast in a main phase",
+   "text": "Creatures you control gain indestructible until end of turn. Addendum \u2014 If you cast this spell during your main phase, put a +1/+1 counter on each of those creatures and they gain vigilance until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Unbreakable Formation",
+     "Hill Giant",
+     "Plains x5"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Unbreakable Formation",
+     "phase": "combat"
+    },
+    {
+     "counterIs": {
+      "me:Hill Giant": {
+       "+1/+1": 0
+      }
+     },
+     "why": "cast in combat:"
+    },
+    {
+     "keywords": {
+      "me:Hill Giant": [
+       "vigilance"
+      ]
+     },
+     "lacks": true
+    }
+   ]
+  },
+  {
+   "card": "Galvanic Blast",
+   "variation": "count: what you control / your graveyard; instead",
+   "text": "Galvanic Blast deals 2 damage to any target. Metalcraft \u2014 Galvanic Blast deals 4 damage instead if you control three or more artifacts.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Galvanic Blast",
+     "Ornithopter",
+     "Memnite",
+     "Darksteel Relic",
+     "Mountain x3"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Ornithopter"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "put": "me:Darksteel Relic"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Galvanic Blast",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "dead"
+     },
+     "why": "three artifacts (4 damage):"
+    }
+   ]
+  },
+  {
+   "card": "Galvanic Blast",
+   "variation": "count: what you control / your graveyard; instead",
+   "text": "Galvanic Blast deals 2 damage to any target. Metalcraft \u2014 Galvanic Blast deals 4 damage instead if you control three or more artifacts.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Galvanic Blast",
+     "Ornithopter",
+     "Memnite",
+     "Darksteel Relic",
+     "Mountain x3"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Ornithopter"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Galvanic Blast",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "6/4"
+     },
+     "why": "two artifacts (2 damage):"
+    },
+    {
+     "zoneOf": {
+      "op:Craw Wurm": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dispatch",
+   "variation": "count: what you control / your graveyard",
+   "text": "Tap target creature. Metalcraft \u2014 If you control three or more artifacts, exile that creature.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Dispatch",
+     "Ornithopter",
+     "Memnite",
+     "Darksteel Relic",
+     "Plains x3"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Ornithopter"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "put": "me:Darksteel Relic"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Dispatch",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "zoneOf": {
+      "op:Hill Giant": "exile"
+     },
+     "why": "three artifacts:"
+    }
+   ]
+  },
+  {
+   "card": "Dispatch",
+   "variation": "count: what you control / your graveyard",
+   "text": "Tap target creature. Metalcraft \u2014 If you control three or more artifacts, exile that creature.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Dispatch",
+     "Ornithopter",
+     "Memnite",
+     "Darksteel Relic",
+     "Plains x3"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Ornithopter"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Dispatch",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "zoneOf": {
+      "op:Hill Giant": "battlefield"
+     },
+     "why": "two artifacts:"
+    },
+    {
+     "tappedIs": {
+      "op:Hill Giant": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stitch Together",
+   "variation": "count: what you control / your graveyard; instead",
+   "text": "Return target creature card from your graveyard to your hand. Threshold \u2014 Return that card from your graveyard to the battlefield instead if there are seven or more cards in your graveyard.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Stitch Together",
+     "Hill Giant",
+     "Island x8",
+     "Swamp x2"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Hill Giant",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Island",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Island",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Island",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Island",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Island",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Island",
+     "zone": "graveyard"
+    },
+    {
+     "cast": "me:Stitch Together"
+    },
+    {
+     "zoneOf": {
+      "me:Hill Giant": "battlefield"
+     },
+     "why": "seven cards in the graveyard:"
+    }
+   ]
+  },
+  {
+   "card": "Stitch Together",
+   "variation": "count: what you control / your graveyard; instead",
+   "text": "Return target creature card from your graveyard to your hand. Threshold \u2014 Return that card from your graveyard to the battlefield instead if there are seven or more cards in your graveyard.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Stitch Together",
+     "Hill Giant",
+     "Island x8",
+     "Swamp x2"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Hill Giant",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Island",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Island",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Island",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Island",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Island",
+     "zone": "graveyard"
+    },
+    {
+     "cast": "me:Stitch Together"
+    },
+    {
+     "zoneOf": {
+      "me:Hill Giant": "hand"
+     },
+     "why": "six cards in the graveyard:"
+    }
+   ]
+  },
+  {
+   "card": "Unholy Heat",
+   "variation": "count: what you control / your graveyard; instead",
+   "text": "Unholy Heat deals 2 damage to target creature or planeswalker. Delirium \u2014 Unholy Heat deals 6 damage instead if there are four or more card types among cards in your graveyard.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Unholy Heat",
+     "Hill Giant",
+     "Ornithopter",
+     "Shock",
+     "Island",
+     "Mountain x2"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Island",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Hill Giant",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Ornithopter",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Shock",
+     "zone": "graveyard"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Unholy Heat",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "zoneOf": {
+      "op:Craw Wurm": "graveyard"
+     },
+     "why": "four card types (6 damage):"
+    }
+   ]
+  },
+  {
+   "card": "Unholy Heat",
+   "variation": "count: what you control / your graveyard; instead",
+   "text": "Unholy Heat deals 2 damage to target creature or planeswalker. Delirium \u2014 Unholy Heat deals 6 damage instead if there are four or more card types among cards in your graveyard.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Unholy Heat",
+     "Hill Giant",
+     "Ornithopter",
+     "Shock",
+     "Island",
+     "Mountain x2"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Island",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Hill Giant",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Ornithopter",
+     "zone": "graveyard"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Unholy Heat",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "zoneOf": {
+      "op:Craw Wurm": "battlefield"
+     },
+     "why": "three card types (2 damage):"
+    }
+   ]
+  },
+  {
+   "card": "Temur Battle Rage",
+   "variation": "count: what you control / your graveyard",
+   "text": "Target creature gains double strike until end of turn. Ferocious \u2014 That creature also gains trample until end of turn if you control a creature with power 4 or greater.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Temur Battle Rage",
+     "Hill Giant",
+     "Craw Wurm",
+     "Mountain x2"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "cast": "me:Temur Battle Rage",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "keywords": {
+      "me:Hill Giant": [
+       "double strike"
+      ]
+     }
+    },
+    {
+     "keywords": {
+      "me:Hill Giant": [
+       "trample"
+      ]
+     },
+     "lacks": false,
+     "why": "Craw Wurm (power 6) there:"
+    }
+   ]
+  },
+  {
+   "card": "Temur Battle Rage",
+   "variation": "count: what you control / your graveyard",
+   "text": "Target creature gains double strike until end of turn. Ferocious \u2014 That creature also gains trample until end of turn if you control a creature with power 4 or greater.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Temur Battle Rage",
+     "Hill Giant",
+     "Craw Wurm",
+     "Mountain x2"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Temur Battle Rage",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "keywords": {
+      "me:Hill Giant": [
+       "double strike"
+      ]
+     }
+    },
+    {
+     "keywords": {
+      "me:Hill Giant": [
+       "trample"
+      ]
+     },
+     "lacks": true,
+     "why": "no power 4 or greater:"
+    }
+   ]
+  },
+  {
+   "card": "Gather the Townsfolk",
+   "variation": "life total; instead",
+   "text": "Create two 1/1 white Human creature tokens. Fateful hour \u2014 If you have 5 or less life, create five of those tokens instead.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Gather the Townsfolk",
+     "Plains x3"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "life": {
+      "me": 5
+     }
+    },
+    {
+     "cast": "me:Gather the Townsfolk"
+    },
+    {
+     "count": {
+      "me:Human": 5
+     },
+     "why": "5 life:"
+    }
+   ]
+  },
+  {
+   "card": "Gather the Townsfolk",
+   "variation": "life total; instead",
+   "text": "Create two 1/1 white Human creature tokens. Fateful hour \u2014 If you have 5 or less life, create five of those tokens instead.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Gather the Townsfolk",
+     "Plains x3"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "life": {
+      "me": 6
+     }
+    },
+    {
+     "cast": "me:Gather the Townsfolk"
+    },
+    {
+     "count": {
+      "me:Human": 2
+     },
+     "why": "6 life:"
+    }
+   ]
+  },
+  {
+   "card": "Spawn of Mayhem",
+   "variation": "life total",
+   "text": "At the beginning of your upkeep, this creature deals 1 damage to each player. Then if you have 10 or less life, put a +1/+1 counter on this creature.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Spawn of Mayhem",
+     "Island x6"
+    ],
+    "op": [
+     "Island"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Spawn of Mayhem"
+    },
+    {
+     "life": {
+      "me": 11,
+      "op": 20
+     }
+    },
+    {
+     "upkeep": "me"
+    },
+    {
+     "lifeIs": {
+      "me": 10,
+      "op": 19
+     }
+    },
+    {
+     "counterIs": {
+      "me:Spawn of Mayhem": {
+       "+1/+1": 1
+      }
+     },
+     "why": "11 life, 10 after the damage:"
+    }
+   ]
+  },
+  {
+   "card": "Spawn of Mayhem",
+   "variation": "life total",
+   "text": "At the beginning of your upkeep, this creature deals 1 damage to each player. Then if you have 10 or less life, put a +1/+1 counter on this creature.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Spawn of Mayhem",
+     "Island x6"
+    ],
+    "op": [
+     "Island"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Spawn of Mayhem"
+    },
+    {
+     "life": {
+      "me": 12,
+      "op": 20
+     }
+    },
+    {
+     "upkeep": "me"
+    },
+    {
+     "lifeIs": {
+      "me": 11,
+      "op": 19
+     }
+    },
+    {
+     "counterIs": {
+      "me:Spawn of Mayhem": {
+       "+1/+1": 0
+      }
+     },
+     "why": "12 life, 11 after the damage:"
+    }
+   ]
+  },
+  {
+   "card": "Test of Endurance",
+   "variation": "life total; intervening if (603.4): on trigger and on resolution",
+   "text": "At the beginning of your upkeep, if you have 50 or more life, you win the game.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Test of Endurance",
+     "Island x6"
+    ],
+    "op": [
+     "Island"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Test of Endurance"
+    },
+    {
+     "life": {
+      "me": 50
+     }
+    },
+    {
+     "stack": "me:Test of Endurance",
+     "on": true,
+     "why": "50 life:"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "won": {
+      "me": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Test of Endurance",
+   "variation": "life total; intervening if (603.4): on trigger and on resolution",
+   "text": "At the beginning of your upkeep, if you have 50 or more life, you win the game.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Test of Endurance",
+     "Island x6"
+    ],
+    "op": [
+     "Island"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Test of Endurance"
+    },
+    {
+     "life": {
+      "me": 49
+     }
+    },
+    {
+     "stack": "me:Test of Endurance",
+     "on": false,
+     "why": "49 life:"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "won": {
+      "me": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Test of Endurance",
+   "variation": "intervening if (603.4): on trigger and on resolution",
+   "text": "At the beginning of your upkeep, if you have 50 or more life, you win the game. (checked again as it resolves)",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Test of Endurance",
+     "Island x6"
+    ],
+    "op": [
+     "Island"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Test of Endurance"
+    },
+    {
+     "life": {
+      "me": 50
+     }
+    },
+    {
+     "stack": "me:Test of Endurance",
+     "on": true,
+     "why": "50 life:"
+    },
+    {
+     "life": {
+      "me": 49
+     }
+    },
+    {
+     "resolve": true
+    },
+    {
+     "won": {
+      "me": false
+     },
+     "why": "49 life as it resolves:"
+    }
+   ],
+   "noReadCheck": true
+  },
+  {
+   "card": "Tragic Slip",
+   "variation": "this turn: attacked / a creature died / gained life; instead",
+   "text": "Target creature gets -1/-1 until end of turn. Morbid \u2014 That creature gets -13/-13 until end of turn instead if a creature died this turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Tragic Slip",
+     "Llanowar Elves",
+     "Swamp x2"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "kill": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Tragic Slip",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "dead"
+     },
+     "why": "a creature died:"
+    }
+   ]
+  },
+  {
+   "card": "Tragic Slip",
+   "variation": "this turn: attacked / a creature died / gained life; instead",
+   "text": "Target creature gets -1/-1 until end of turn. Morbid \u2014 That creature gets -13/-13 until end of turn instead if a creature died this turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Tragic Slip",
+     "Llanowar Elves",
+     "Swamp x2"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Tragic Slip",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "5/3"
+     },
+     "why": "no creature died:"
+    }
+   ]
+  },
+  {
+   "card": "Fungal Rebirth",
+   "variation": "this turn: attacked / a creature died / gained life",
+   "text": "Return target permanent card from your graveyard to your hand. If a creature died this turn, create two 1/1 green Saproling creature tokens.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Fungal Rebirth",
+     "Hill Giant",
+     "Forest x3"
+    ],
+    "op": [
+     "Gray Ogre"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Hill Giant",
+     "zone": "graveyard"
+    },
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "kill": "op:Gray Ogre"
+    },
+    {
+     "cast": "me:Fungal Rebirth",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "zoneOf": {
+      "me:Hill Giant": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:Saproling": 2
+     },
+     "why": "a creature died:"
+    }
+   ]
+  },
+  {
+   "card": "Fungal Rebirth",
+   "variation": "this turn: attacked / a creature died / gained life",
+   "text": "Return target permanent card from your graveyard to your hand. If a creature died this turn, create two 1/1 green Saproling creature tokens.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Fungal Rebirth",
+     "Hill Giant",
+     "Forest x3"
+    ],
+    "op": [
+     "Gray Ogre"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Hill Giant",
+     "zone": "graveyard"
+    },
+    {
+     "cast": "me:Fungal Rebirth",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "zoneOf": {
+      "me:Hill Giant": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:Saproling": 0
+     },
+     "why": "no creature died:"
+    }
+   ]
+  },
+  {
+   "card": "Gravelighter",
+   "variation": "this turn: attacked / a creature died / gained life; otherwise",
+   "text": "When this creature enters, draw a card if a creature died this turn. Otherwise, each player sacrifices a creature of their choice.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Gravelighter",
+     "Llanowar Elves",
+     "Island x6"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "kill": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "put": "me:Gravelighter"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     },
+     "why": "a creature died: draws"
+    },
+    {
+     "zoneOf": {
+      "op:Hill Giant": "battlefield",
+      "me:Gravelighter": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gravelighter",
+   "variation": "this turn: attacked / a creature died / gained life; otherwise",
+   "text": "When this creature enters, draw a card if a creature died this turn. Otherwise, each player sacrifices a creature of their choice.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Gravelighter",
+     "Llanowar Elves",
+     "Island x6"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "put": "me:Gravelighter"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     },
+     "why": "no creature died: no draw"
+    },
+    {
+     "zoneOf": {
+      "op:Hill Giant": "graveyard",
+      "me:Gravelighter": "graveyard"
+     },
+     "why": "otherwise: each player sacrifices"
+    }
+   ]
+  },
+  {
+   "card": "Firecannon Blast",
+   "variation": "this turn: attacked / a creature died / gained life; instead",
+   "text": "Firecannon Blast deals 3 damage to target creature. Raid \u2014 Firecannon Blast deals 6 damage instead if you attacked this turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Firecannon Blast",
+     "Mountain x3"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "state": {
+      "me": {
+       "attackedThisTurn": true
+      }
+     }
+    },
+    {
+     "cast": "me:Firecannon Blast",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "zoneOf": {
+      "op:Craw Wurm": "graveyard"
+     },
+     "why": "attacked this turn (6):"
+    }
+   ]
+  },
+  {
+   "card": "Firecannon Blast",
+   "variation": "this turn: attacked / a creature died / gained life; instead",
+   "text": "Firecannon Blast deals 3 damage to target creature. Raid \u2014 Firecannon Blast deals 6 damage instead if you attacked this turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Firecannon Blast",
+     "Mountain x3"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "state": {
+      "me": {
+       "attackedThisTurn": false
+      }
+     }
+    },
+    {
+     "cast": "me:Firecannon Blast",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "zoneOf": {
+      "op:Craw Wurm": "battlefield"
+     },
+     "why": "did not attack (3):"
+    }
+   ]
+  },
+  {
+   "card": "Heartless Pillage",
+   "variation": "this turn: attacked / a creature died / gained life",
+   "text": "Target opponent discards two cards. Raid \u2014 If you attacked this turn, create a Treasure token.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Heartless Pillage",
+     "Swamp x3"
+    ],
+    "op": [
+     "Island x4"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "state": {
+      "me": {
+       "attackedThisTurn": true
+      }
+     }
+    },
+    {
+     "cast": "me:Heartless Pillage"
+    },
+    {
+     "count": {
+      "me:Treasure": 1
+     },
+     "why": "attacked:"
+    }
+   ]
+  },
+  {
+   "card": "Heartless Pillage",
+   "variation": "this turn: attacked / a creature died / gained life",
+   "text": "Target opponent discards two cards. Raid \u2014 If you attacked this turn, create a Treasure token.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Heartless Pillage",
+     "Swamp x3"
+    ],
+    "op": [
+     "Island x4"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "state": {
+      "me": {
+       "attackedThisTurn": false
+      }
+     }
+    },
+    {
+     "cast": "me:Heartless Pillage"
+    },
+    {
+     "count": {
+      "me:Treasure": 0
+     },
+     "why": "did not attack:"
+    }
+   ]
+  },
+  {
+   "card": "Chart a Course",
+   "variation": "this turn: attacked / a creature died / gained life",
+   "text": "Draw two cards. Then discard a card unless you attacked this turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Chart a Course",
+     "Island x6"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "state": {
+      "me": {
+       "attackedThisTurn": true
+      }
+     }
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Chart a Course"
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     },
+     "why": "attacked: no discard"
+    }
+   ]
+  },
+  {
+   "card": "Chart a Course",
+   "variation": "this turn: attacked / a creature died / gained life",
+   "text": "Draw two cards. Then discard a card unless you attacked this turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Chart a Course",
+     "Island x6"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "state": {
+      "me": {
+       "attackedThisTurn": false
+      }
+     }
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Chart a Course"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     },
+     "why": "did not attack: discards one"
+    }
+   ]
+  },
+  {
+   "card": "Withering Curse",
+   "variation": "this turn: attacked / a creature died / gained life; instead",
+   "text": "All creatures get -2/-2 until end of turn. Infusion \u2014 If you gained life this turn, destroy all creatures instead.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Withering Curse",
+     "Swamp x3"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "gain": {
+      "me": 1
+     }
+    },
+    {
+     "cast": "me:Withering Curse"
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "dead"
+     },
+     "why": "gained 1 life: destroyed"
+    }
+   ]
+  },
+  {
+   "card": "Withering Curse",
+   "variation": "this turn: attacked / a creature died / gained life; instead",
+   "text": "All creatures get -2/-2 until end of turn. Infusion \u2014 If you gained life this turn, destroy all creatures instead.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Withering Curse",
+     "Swamp x3"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Withering Curse"
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "4/2"
+     },
+     "why": "no life gained: -2/-2"
+    }
+   ]
+  },
+  {
+   "card": "Foolish Fate",
+   "variation": "this turn: attacked / a creature died / gained life",
+   "text": "Destroy target creature. Infusion \u2014 If you gained life this turn, that creature's controller loses 3 life.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Foolish Fate",
+     "Swamp x3"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "life": {
+      "op": 20
+     }
+    },
+    {
+     "gain": {
+      "me": 2
+     }
+    },
+    {
+     "cast": "me:Foolish Fate",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "zoneOf": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "lifeIs": {
+      "op": 17
+     },
+     "why": "gained life: its controller loses 3"
+    }
+   ]
+  },
+  {
+   "card": "Foolish Fate",
+   "variation": "this turn: attacked / a creature died / gained life",
+   "text": "Destroy target creature. Infusion \u2014 If you gained life this turn, that creature's controller loses 3 life.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Foolish Fate",
+     "Swamp x3"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "life": {
+      "op": 20
+     }
+    },
+    {
+     "cast": "me:Foolish Fate",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "zoneOf": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "lifeIs": {
+      "op": 20
+     },
+     "why": "no life gained:"
+    }
+   ]
+  },
+  {
+   "card": "Efflorescence",
+   "variation": "this turn: attacked / a creature died / gained life",
+   "text": "Put two +1/+1 counters on target creature. Infusion \u2014 If you gained life this turn, that creature also gains trample and indestructible until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Efflorescence",
+     "Hill Giant",
+     "Forest x3"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "gain": {
+      "me": 2
+     }
+    },
+    {
+     "cast": "me:Efflorescence",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "counterIs": {
+      "me:Hill Giant": {
+       "+1/+1": 2
+      }
+     }
+    },
+    {
+     "keywords": {
+      "me:Hill Giant": [
+       "trample",
+       "indestructible"
+      ]
+     },
+     "lacks": false,
+     "why": "gained life:"
+    }
+   ]
+  },
+  {
+   "card": "Efflorescence",
+   "variation": "this turn: attacked / a creature died / gained life",
+   "text": "Put two +1/+1 counters on target creature. Infusion \u2014 If you gained life this turn, that creature also gains trample and indestructible until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Efflorescence",
+     "Hill Giant",
+     "Forest x3"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Efflorescence",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "counterIs": {
+      "me:Hill Giant": {
+       "+1/+1": 2
+      }
+     }
+    },
+    {
+     "keywords": {
+      "me:Hill Giant": [
+       "trample",
+       "indestructible"
+      ]
+     },
+     "lacks": true,
+     "why": "no life gained:"
+    }
+   ]
+  },
+  {
+   "card": "Resplendent Angel",
+   "variation": "this turn: attacked / a creature died / gained life; intervening if (603.4): on trigger and on resolution",
+   "text": "At the beginning of each end step, if you gained 5 or more life this turn, create a 4/4 white Angel creature token with flying and vigilance.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Resplendent Angel",
+     "Island x6"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Resplendent Angel"
+    },
+    {
+     "gain": {
+      "me": 5
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "count": {
+      "me:Angel": 1
+     },
+     "why": "gained 5:"
+    }
+   ]
+  },
+  {
+   "card": "Resplendent Angel",
+   "variation": "this turn: attacked / a creature died / gained life; intervening if (603.4): on trigger and on resolution",
+   "text": "At the beginning of each end step, if you gained 5 or more life this turn, create a 4/4 white Angel creature token with flying and vigilance.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Resplendent Angel",
+     "Island x6"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Resplendent Angel"
+    },
+    {
+     "gain": {
+      "me": 4
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "count": {
+      "me:Angel": 0
+     },
+     "why": "gained 4:"
+    }
+   ]
+  },
+  {
+   "card": "Felidar Sovereign",
+   "variation": "life total; intervening if (603.4): on trigger and on resolution",
+   "text": "At the beginning of your upkeep, if you have 40 or more life, you win the game.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Felidar Sovereign",
+     "Island x6"
+    ],
+    "op": [
+     "Island"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Felidar Sovereign"
+    },
+    {
+     "life": {
+      "me": 40
+     }
+    },
+    {
+     "stack": "me:Felidar Sovereign",
+     "on": true,
+     "why": "40 life:"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "won": {
+      "me": true
+     },
+     "why": "40 life as it resolves:"
+    }
+   ]
+  },
+  {
+   "card": "Felidar Sovereign",
+   "variation": "life total; intervening if (603.4): on trigger and on resolution",
+   "text": "At the beginning of your upkeep, if you have 40 or more life, you win the game.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Felidar Sovereign",
+     "Island x6"
+    ],
+    "op": [
+     "Island"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Felidar Sovereign"
+    },
+    {
+     "life": {
+      "me": 40
+     }
+    },
+    {
+     "stack": "me:Felidar Sovereign",
+     "on": true,
+     "why": "40 life:"
+    },
+    {
+     "life": {
+      "me": 39
+     }
+    },
+    {
+     "resolve": true
+    },
+    {
+     "won": {
+      "me": false
+     },
+     "why": "39 life as it resolves (603.4):"
+    }
+   ]
+  },
+  {
+   "card": "Coiling Oracle",
+   "variation": "otherwise",
+   "text": "When this creature enters, reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put that card into your hand.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Coiling Oracle",
+     "Hill Giant",
+     "Forest",
+     "Island x6"
+    ]
+   },
+   "steps": [
+    {
+     "top": "me:Forest"
+    },
+    {
+     "put": "me:Coiling Oracle"
+    },
+    {
+     "zoneOf": {
+      "me:Forest": "battlefield"
+     },
+     "why": "a land on top:"
+    }
+   ]
+  },
+  {
+   "card": "Coiling Oracle",
+   "variation": "otherwise",
+   "text": "When this creature enters, reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put that card into your hand.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Coiling Oracle",
+     "Hill Giant",
+     "Forest",
+     "Island x6"
+    ]
+   },
+   "steps": [
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "put": "me:Coiling Oracle"
+    },
+    {
+     "zoneOf": {
+      "me:Hill Giant": "hand"
+     },
+     "why": "a creature on top:"
+    }
+   ]
+  },
+  {
+   "card": "Thrasios, Triton Hero",
+   "variation": "otherwise",
+   "text": "{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Thrasios, Triton Hero",
+     "Hill Giant",
+     "Forest",
+     "Island x8"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Thrasios, Triton Hero"
+    },
+    {
+     "scryKeep": "me"
+    },
+    {
+     "top": "me:Forest"
+    },
+    {
+     "activate": "me:Thrasios, Triton Hero"
+    },
+    {
+     "zoneOf": {
+      "me:Forest": "battlefield"
+     },
+     "why": "a land on top:"
+    },
+    {
+     "tappedIs": {
+      "me:Forest": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thrasios, Triton Hero",
+   "variation": "otherwise",
+   "text": "{4}: Scry 1, then reveal the top card of your library. If it's a land card, put it onto the battlefield tapped. Otherwise, draw a card.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Thrasios, Triton Hero",
+     "Hill Giant",
+     "Forest",
+     "Island x8"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Thrasios, Triton Hero"
+    },
+    {
+     "scryKeep": "me"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Thrasios, Triton Hero"
+    },
+    {
+     "zoneOf": {
+      "me:Hill Giant": "hand"
+     },
+     "why": "a creature on top: draws it"
+    }
+   ]
+  },
+  {
+   "card": "Tribute to the World Tree",
+   "variation": "otherwise",
+   "text": "Whenever a creature you control enters, draw a card if its power is 3 or greater. Otherwise, put two +1/+1 counters on it.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Tribute to the World Tree",
+     "Hill Giant",
+     "Llanowar Elves",
+     "Island x6"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Tribute to the World Tree"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    },
+    {
+     "counterIs": {
+      "me:Hill Giant": {
+       "+1/+1": 0
+      }
+     },
+     "why": "power 3:"
+    }
+   ]
+  },
+  {
+   "card": "Tribute to the World Tree",
+   "variation": "otherwise",
+   "text": "Whenever a creature you control enters, draw a card if its power is 3 or greater. Otherwise, put two +1/+1 counters on it.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Tribute to the World Tree",
+     "Hill Giant",
+     "Llanowar Elves",
+     "Island x6"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Tribute to the World Tree"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    },
+    {
+     "counterIs": {
+      "me:Llanowar Elves": {
+       "+1/+1": 2
+      }
+     },
+     "why": "power 1:"
+    }
+   ]
+  }
+ ]
+}

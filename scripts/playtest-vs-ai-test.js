@@ -151,6 +151,7 @@ class FakeRoom {
         this.objects[c.id] = { id: c.id, kind: 'card', owner: seat, faceUp: m.faceUp !== false, face: c.face, tapped: false, x: m.x, z: m.z, rot: m.rot || 0, order: 1 };
         break;
       }
+      case 'card.toPile': { for (const c of this.lift(m.ids)) { const lib = this.libs[m.pileId]; const x = { id: nid('c'), face: c.face, wasUp: c.faceUp }; if (m.position === 'bottom') lib.push(x); else lib.unshift(x); } break; }
       case 'card.flip': for (const id of m.ids) { const o = this.objects[id]; if (o && o.kind === 'card') o.faceUp = m.faceUp == null ? !o.faceUp : !!m.faceUp; } break;
       case 'card.tap': for (const id of m.ids) if (this.objects[id]) this.objects[id].tapped = !!m.tapped; break;
       case 'tracker.adjust': { const t = this.objects[m.id]; if (t) t.values[m.index] += m.delta; break; }
@@ -274,6 +275,27 @@ setInterval(() => {}, 1000);
     await A.emit({ type: 'move', seat: 0, card: { key: '0:5', name: 'Lightning Bolt' }, cards: [{ key: '0:5', name: 'Lightning Bolt' }], from: 'stack', to: 'graveyard', fromSeat: 0, toSeat: 0, text: 'Lightning Bolt resolves', weight: 2 });
     await sleep(20);
     check('…a spell comes off as it leaves the stack', lastShow('stack').length === 0, lastShow('stack'));
+    // a permanent's power / toughness now (counters, lords, a back face): the table's marks, by its card on the table
+    {
+      const ptOp = (pw, tg) => ({ type: 'pt', seat: 0, card: { key: '0:100', name: 'Commander 0' }, power: pw, toughness: tg, weight: 0, text: 'Bot 0\'s Commander 0 is ' + pw + '/' + tg });
+      const marksShown = () => room.shows.filter(x => x.marks).length;
+      const n0 = marksShown();
+      await A.emit(ptOp(5, 4));
+      await sleep(20);
+      let mk = lastShow('marks');
+      check('power / toughness: what the rules say it is now goes to the table as that card\'s mark', marksShown() === n0 + 1 && mk && mk[cmd[0].id] && mk[cmd[0].id].p === 5 && mk[cmd[0].id].t === 4 && mk[cmd[0].id].dmg === 0, mk);
+      await A.emit(ptOp(5, 4));
+      await sleep(20);
+      check('…the same numbers are not sent twice', marksShown() === n0 + 1, marksShown() - n0);
+      await A.emit(ptOp(6, 5));
+      await sleep(20);
+      mk = lastShow('marks');
+      check('…a change is sent', marksShown() === n0 + 2 && mk[cmd[0].id].p === 6 && mk[cmd[0].id].t === 5, mk);
+      A.ptClear({ type: 'move', from: 'battlefield', to: 'graveyard', fromSeat: 0, cards: [{ key: '0:100', name: 'Commander 0' }] });
+      await sleep(20);
+      mk = lastShow('marks');
+      check('…and the mark is taken off when the permanent leaves the battlefield', marksShown() === n0 + 3 && cmd[0].id in mk && mk[cmd[0].id] === null, mk);
+    }
     await A.emit({ type: 'attack', seat: 0, attackers: [{ card: { key: '0:100', name: 'Commander 0' }, defender: 2, target: { kind: 'player', seat: 2, key: 'player:2', name: 'Bot 2' }, power: 2, toughness: 2, keywords: [] }], text: 'Bot 0 attacks', weight: 3 });
     await sleep(20);
     let cb = lastShow('combat');
@@ -445,6 +467,25 @@ setInterval(() => {}, 1000);
   await sleep(400);
   check('no echo: the adapter\'s own moves come back as nothing from the person', sent.length === 0, sent);
 
+  console.log('adapter: a reveal is shown face up, then goes back on top');
+  {
+    const { room, A } = await pod();
+    const t0 = 1, lib = room.pileOf(t0, 'library'), shown = [];
+    const name = room.libs[lib.id][2].face.name, n0 = room.libs[lib.id].length;
+    const was = room.handle.bind(room);
+    room.handle = (ws, m) => { was(ws, m); if (m.t === 'obj.move' || m.t === 'card.flip') for (const o of Object.values(room.objects)) if (o.kind === 'card' && o.face && o.face.name === name && o.faceUp) shown.push(o.id); };
+    const s0 = says(room).length;
+    await A.emit({ type: 'reveal', seat: 0, from: 'library', cards: [{ key: '0:90', name }], text: 'Bot 0 reveals ' + name, weight: 1 });
+    await A.emit({ type: 'say', seat: 0, raw: 'x', text: 'Bot 0 reveals ' + name, weight: 1 });
+    await sleep(30);
+    check('reveal: the card comes off the library face up on the table', shown.length > 0, { name });
+    check('…then back on top of the library, face down, and off the table', room.libs[lib.id].length === n0 && room.libs[lib.id][0].face.name === name && room.libs[lib.id][0].wasUp === false && !Object.values(room.objects).some(o => o.kind === 'card' && o.face && o.face.name === name),
+      { top: room.libs[lib.id][0] && room.libs[lib.id][0].face.name, n: room.libs[lib.id].length, n0 });
+    const said = says(room).slice(s0).map(i => i.text);
+    check('…said once (the engine\'s own "reveals" line is not said again)', said.filter(t => t.includes('reveals ' + name)).length === 1, said);
+    A.stop && A.stop();
+  }
+
   console.log('adapter: the person\'s seat, played by their controller');
   {
     n = room.intents.length;
@@ -551,7 +592,7 @@ setInterval(() => {}, 1000);
       }
       if (pickLand === null) {
         act(person, { kind: 'unplay' });
-        await until(() => room.hands[0].some(c => c.face.name === 'Giant Growth'), 3000);
+        await until(() => room.hands[0].some(c => c.face.name === 'Giant Growth') && !(engine.filter(m => m.k === 'state').slice(-1)[0].state.how), 15000);
         check('…"put back": the card returns to the hand and the main phase still waits', !ret && room.hands[0].some(c => c.face.name === 'Giant Growth') && !engine.filter(m => m.k === 'state').slice(-1)[0].state.how, ret);
         const w2 = engine.filter(m => m.k === 'state').slice(-1)[0].state.wait;
         act(person, { kind: 'reply', id: w2.id, answer: { pass: true } });
@@ -766,6 +807,8 @@ setInterval(() => {}, 1000);
     // one trigger again and again (Shared Animosity per attacker): every op, but quick, and one line for the run
     await A.emit({ type: 'step', seat: 0, step: 'attackers', round: 1, text: 'attackers', weight: 0.2 });
     const trig = { type: 'trigger', seat: 0, card: { key: '0:300', name: 'Shared Animosity' }, targets: [], text: 'Bot 0: Shared Animosity trigger goes on the stack', weight: 1 };
+    // the earlier ops ("b") are said first, so a late line under load is not counted as part of the run
+    await until(() => says(room).some(x => x.text === 'b'), 15000);
     const s0 = says(room).length;
     for (let i = 0; i < 6; i++) await A.emit(Object.assign({}, trig));
     await sleep(30);
@@ -774,7 +817,7 @@ setInterval(() => {}, 1000);
     check('…its repeats wait a fraction of the usual pause', REPEAT_PACE < 0.2 && A.pauseMs(trig) > 0);
     A.o.paceScale = 0;
     await A.emit({ type: 'resolve', seat: 0, item: 'trigger', card: trig.card, text: 'Shared Animosity trigger resolves', weight: 0.5 });
-    await sleep(30);
+    await until(() => says(room).slice(s0).some(x => /×6/.test(x.text)), 15000);
     const sum = says(room).slice(s0).map(x => x.text);
     check('…and when it ends, one line says how many', sum.length === 2 && /Shared Animosity trigger ×6 on the stack/.test(sum[1]), sum);
     await A.emit({ type: 'step', seat: 0, step: 'blockers', round: 1, text: 'blockers', weight: 0.2 });

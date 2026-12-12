@@ -1,0 +1,6916 @@
+{
+ "part": "play_from_zone",
+ "rows": [
+  {
+   "card": "Laelia, the Blade Reforged",
+   "variation": "exile: you may play it this turn",
+   "text": "Whenever Laelia attacks, exile the top card of your library. You may play that card this turn.",
+   "steps": [
+    {
+     "put": "me:Laelia, the Blade Reforged"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Laelia, the Blade Reforged",
+     "event": "attack"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Laelia, the Blade Reforged",
+   "variation": "exile: this turn ends at the end of the turn",
+   "text": "You may play that card this turn.",
+   "steps": [
+    {
+     "put": "me:Laelia, the Blade Reforged"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Laelia, the Blade Reforged",
+     "event": "attack"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Glimpse the Impossible",
+   "variation": "exile: you may play them this turn",
+   "text": "Exile the top three cards of your library. You may play those cards this turn.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Divination",
+      "me:Opt"
+     ]
+    },
+    {
+     "cast": "me:Glimpse the Impossible"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Divination": true,
+      "me:Opt": true
+     }
+    },
+    {
+     "play": "me:Divination"
+    },
+    {
+     "where": {
+      "me:Divination": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jeska's Will",
+   "variation": "exile: you may play them this turn",
+   "text": "Exile the top three cards of your library. You may play them this turn.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Divination",
+      "me:Opt"
+     ]
+    },
+    {
+     "cast": "me:Jeska's Will",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Opt": true
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Light Up the Stage",
+   "variation": "exile: until the end of your next turn",
+   "text": "Exile the top two cards of your library. Until the end of your next turn, you may play those cards.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Divination"
+     ]
+    },
+    {
+     "cast": "me:Light Up the Stage"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Divination": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Divination": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Reckless Impulse",
+   "variation": "exile: until the end of your next turn",
+   "text": "Exile the top two cards of your library. Until the end of your next turn, you may play those cards.",
+   "steps": [
+    {
+     "top": [
+      "me:Lightning Bolt",
+      "me:Divination"
+     ]
+    },
+    {
+     "cast": "me:Reckless Impulse"
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": true
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Divination": true
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Divination": false,
+      "me:Lightning Bolt": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wrenn's Resolve",
+   "variation": "exile: until the end of your next turn",
+   "text": "Exile the top two cards of your library. Until the end of your next turn, you may play those cards.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Opt"
+     ]
+    },
+    {
+     "cast": "me:Wrenn's Resolve"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Opt": true
+     }
+    },
+    {
+     "play": "me:Opt"
+    },
+    {
+     "where": {
+      "me:Opt": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Prosper, Tome-Bound",
+   "variation": "exile: until the end of your next turn",
+   "text": "At the beginning of your end step, exile the top card of your library. Until the end of your next turn, you may play that card.",
+   "steps": [
+    {
+     "put": "me:Prosper, Tome-Bound"
+    },
+    {
+     "top": "me:Lightning Bolt"
+    },
+    {
+     "fire": "me:Prosper, Tome-Bound",
+     "event": "end_step"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": true
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": true
+     }
+    },
+    {
+     "play": "me:Lightning Bolt",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Valakut Exploration",
+   "variation": "exile: for as long as it remains exiled",
+   "text": "Landfall — Whenever a land you control enters, exile the top card of your library. You may play that card for as long as it remains exiled.",
+   "steps": [
+    {
+     "put": "me:Valakut Exploration"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Valakut Exploration",
+     "event": "etb"
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ragavan, Nimble Pilferer",
+   "variation": "opponent's library: until end of turn, you may cast that card",
+   "text": "Whenever Ragavan deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.",
+   "steps": [
+    {
+     "put": "me:Ragavan, Nimble Pilferer"
+    },
+    {
+     "top": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:Ragavan, Nimble Pilferer",
+     "event": "deal_combat_damage",
+     "opp": "op"
+    },
+    {
+     "playable": {
+      "op:Hill Giant": "me"
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "playable": {
+      "op:Hill Giant": null
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Ragavan, Nimble Pilferer",
+   "variation": "opponent's library: a land can't be cast",
+   "text": "Until end of turn, you may cast that card.",
+   "steps": [
+    {
+     "put": "me:Ragavan, Nimble Pilferer"
+    },
+    {
+     "top": [
+      "op:Reliquary Tower"
+     ]
+    },
+    {
+     "fire": "me:Ragavan, Nimble Pilferer",
+     "event": "deal_combat_damage",
+     "opp": "op"
+    },
+    {
+     "playable": {
+      "op:Reliquary Tower": null
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Reliquary Tower"
+    ]
+   }
+  },
+  {
+   "card": "Breeches, Brazen Plunderer",
+   "variation": "opponent's library: this turn, mana as though any colour",
+   "text": "Whenever one or more Pirates you control deal damage to your opponents, exile the top card of each of those opponents' libraries. You may play those cards this turn, and you may spend mana as though it were mana of any color to cast those spells.",
+   "steps": [
+    {
+     "put": "me:Breeches, Brazen Plunderer"
+    },
+    {
+     "top": [
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "fire": "me:Breeches, Brazen Plunderer",
+     "event": "deals_damage",
+     "opp": "op"
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me"
+     }
+    },
+    {
+     "options": {
+      "op:Serra Angel@me": true
+     }
+    },
+    {
+     "play": "op:Serra Angel",
+     "by": "me",
+     "colour": "G",
+     "pool": 5
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Hostage Taker",
+   "variation": "exile: for as long as it remains exiled, mana of any type",
+   "text": "When this creature enters, exile another target creature or artifact until this creature leaves the battlefield. You may cast that card for as long as it remains exiled, and mana of any type can be spent to cast that spell.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Hostage Taker",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile"
+     }
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me"
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Emry, Lurker of the Loch",
+   "variation": "graveyard: target card, you may cast it this turn",
+   "text": "{T}: Choose target artifact card in your graveyard. You may cast that card this turn.",
+   "steps": [
+    {
+     "put": "me:Emry, Lurker of the Loch"
+    },
+    {
+     "graveyard": "me:Mind Stone"
+    },
+    {
+     "activate": "me:Emry, Lurker of the Loch",
+     "aim": "me:Mind Stone"
+    },
+    {
+     "where": {
+      "me:Mind Stone": "graveyard"
+     }
+    },
+    {
+     "options": {
+      "me:Mind Stone": true
+     }
+    },
+    {
+     "play": "me:Mind Stone"
+    },
+    {
+     "where": {
+      "me:Mind Stone": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Emry, Lurker of the Loch",
+   "variation": "graveyard: the permission ends with the turn",
+   "text": "You may cast that card this turn.",
+   "steps": [
+    {
+     "put": "me:Emry, Lurker of the Loch"
+    },
+    {
+     "graveyard": "me:Mind Stone"
+    },
+    {
+     "activate": "me:Emry, Lurker of the Loch",
+     "aim": "me:Mind Stone"
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "options": {
+      "me:Mind Stone": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chainer, Nightmare Adept",
+   "variation": "graveyard: a creature spell this turn",
+   "text": "Discard a card: You may cast a creature spell from your graveyard this turn. Activate only once each turn.",
+   "steps": [
+    {
+     "put": "me:Chainer, Nightmare Adept"
+    },
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Divination"
+     ]
+    },
+    {
+     "handCards": {
+      "me": [
+       "Opt"
+      ]
+     }
+    },
+    {
+     "activate": "me:Chainer, Nightmare Adept"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Divination": false
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "graveyard": "me:Serra Angel"
+    },
+    {
+     "options": {
+      "me:Serra Angel": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mission Briefing",
+   "variation": "graveyard: cast it this turn, then exile it instead",
+   "text": "Surveil 2, then choose an instant or sorcery card in your graveyard. You may cast it this turn. If that spell would be put into your graveyard, exile it instead.",
+   "steps": [
+    {
+     "graveyard": "me:Divination"
+    },
+    {
+     "cast": "me:Mission Briefing",
+     "pickCard": "Divination"
+    },
+    {
+     "options": {
+      "me:Divination": true
+     }
+    },
+    {
+     "play": "me:Divination"
+    },
+    {
+     "where": {
+      "me:Divination": "exile"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Gonti, Lord of Luxury",
+   "variation": "opponent's library: as long as exiled, mana of any type",
+   "text": "When Gonti enters, look at the top four cards of target opponent's library, exile one of them face down … You may cast that card for as long as it remains exiled, and mana of any type can be spent to cast that spell.",
+   "steps": [
+    {
+     "top": [
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Gonti, Lord of Luxury",
+     "aim": "player:op",
+     "pickCard": "Serra Angel"
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Memory Plunder",
+   "variation": "opponent's graveyard: without paying (X is 0)",
+   "text": "You may cast target instant or sorcery card from an opponent's graveyard without paying its mana cost.",
+   "steps": [
+    {
+     "graveyard": "op:Divination"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Memory Plunder",
+     "aim": "op:Divination"
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Thief of Sanity",
+   "variation": "opponent's library: as long as exiled, mana of any type",
+   "text": "Whenever this creature deals combat damage to a player, look at the top three cards of that player's library, exile one of them face down … You may cast that card for as long as it remains exiled, and mana of any type can be spent to cast that spell.",
+   "steps": [
+    {
+     "put": "me:Thief of Sanity"
+    },
+    {
+     "top": [
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "fire": "me:Thief of Sanity",
+     "event": "deal_combat_damage",
+     "opp": "op",
+     "pickCard": "Serra Angel"
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Light Up the Stage",
+   "variation": "a land exiled: played only on your turn, with the land play",
+   "text": "Until the end of your next turn, you may play those cards.",
+   "steps": [
+    {
+     "top": [
+      "me:Reliquary Tower",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Light Up the Stage"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Reliquary Tower": false
+     }
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "landsPlayed": {
+      "me": 1
+     }
+    },
+    {
+     "options": {
+      "me:Reliquary Tower": false
+     }
+    },
+    {
+     "landsPlayed": {
+      "me": 0
+     }
+    },
+    {
+     "options": {
+      "me:Reliquary Tower": true
+     }
+    },
+    {
+     "play": "me:Reliquary Tower"
+    },
+    {
+     "where": {
+      "me:Reliquary Tower": "battlefield"
+     }
+    },
+    {
+     "landsPlayedIs": {
+      "me": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Courser of Kruphix",
+   "variation": "top of the library: lands, with the land play",
+   "text": "You may play lands from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Courser of Kruphix"
+    },
+    {
+     "top": [
+      "me:Evolving Wilds"
+     ]
+    },
+    {
+     "options": {
+      "me:Evolving Wilds": true
+     }
+    },
+    {
+     "play": "me:Evolving Wilds"
+    },
+    {
+     "where": {
+      "me:Evolving Wilds": "battlefield"
+     }
+    },
+    {
+     "top": [
+      "me:Command Tower"
+     ]
+    },
+    {
+     "options": {
+      "me:Command Tower": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ramunap Excavator",
+   "variation": "graveyard: lands, with the land play",
+   "text": "You may play lands from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Ramunap Excavator"
+    },
+    {
+     "graveyard": [
+      "me:Evolving Wilds",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "options": {
+      "me:Evolving Wilds": true,
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "play": "me:Evolving Wilds"
+    },
+    {
+     "where": {
+      "me:Evolving Wilds": "battlefield"
+     }
+    },
+    {
+     "graveyard": "me:Command Tower"
+    },
+    {
+     "options": {
+      "me:Command Tower": false
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Command Tower": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Crucible of Worlds",
+   "variation": "graveyard: lands, with the land play",
+   "text": "You may play lands from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Crucible of Worlds"
+    },
+    {
+     "graveyard": [
+      "me:Evolving Wilds"
+     ]
+    },
+    {
+     "options": {
+      "me:Evolving Wilds": true
+     }
+    },
+    {
+     "play": "me:Evolving Wilds"
+    },
+    {
+     "where": {
+      "me:Evolving Wilds": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mystic Forge",
+   "variation": "top of the library: artifact and colorless spells",
+   "text": "You may cast artifact spells and colorless spells from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Mystic Forge"
+    },
+    {
+     "top": [
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "options": {
+      "me:Sol Ring": true
+     }
+    },
+    {
+     "play": "me:Sol Ring"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "battlefield"
+     }
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Elven Chorus",
+   "variation": "top of the library: creature spells",
+   "text": "You may cast creature spells from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Elven Chorus"
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "top": [
+      "me:Divination"
+     ]
+    },
+    {
+     "options": {
+      "me:Divination": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vizier of the Menagerie",
+   "variation": "top of the library: creature spells",
+   "text": "You may cast creature spells from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Vizier of the Menagerie"
+    },
+    {
+     "top": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "options": {
+      "me:Serra Angel": true
+     }
+    },
+    {
+     "top": [
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Future Sight",
+   "variation": "top of the library: lands and spells",
+   "text": "You may play lands and cast spells from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Future Sight"
+    },
+    {
+     "top": [
+      "me:Reliquary Tower"
+     ]
+    },
+    {
+     "options": {
+      "me:Reliquary Tower": true
+     }
+    },
+    {
+     "top": [
+      "me:Divination"
+     ]
+    },
+    {
+     "options": {
+      "me:Divination": true
+     }
+    },
+    {
+     "play": "me:Divination"
+    },
+    {
+     "where": {
+      "me:Divination": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kess, Dissident Mage",
+   "variation": "once each turn from the graveyard; exile it instead",
+   "text": "Once during each of your turns, you may cast an instant or sorcery spell from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.",
+   "steps": [
+    {
+     "put": "me:Kess, Dissident Mage"
+    },
+    {
+     "graveyard": [
+      "me:Divination",
+      "me:Opt"
+     ]
+    },
+    {
+     "options": {
+      "me:Divination": true,
+      "me:Opt": true
+     }
+    },
+    {
+     "play": "me:Divination"
+    },
+    {
+     "where": {
+      "me:Divination": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Opt": false
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "options": {
+      "me:Opt": false
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Opt": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lurrus of the Dream-Den",
+   "variation": "once each turn from the graveyard: mana value 2 or less",
+   "text": "Once during each of your turns, you may cast a permanent spell with mana value 2 or less from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Lurrus of the Dream-Den"
+    },
+    {
+     "graveyard": [
+      "me:Mind Stone",
+      "me:Sol Ring",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "options": {
+      "me:Mind Stone": true,
+      "me:Sol Ring": true,
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "play": "me:Mind Stone"
+    },
+    {
+     "where": {
+      "me:Mind Stone": "battlefield"
+     }
+    },
+    {
+     "options": {
+      "me:Sol Ring": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Muldrotha, the Gravetide",
+   "variation": "once each turn per permanent type, and a land",
+   "text": "During each of your turns, you may play a land and cast a permanent spell of each permanent type from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Muldrotha, the Gravetide"
+    },
+    {
+     "graveyard": [
+      "me:Mind Stone",
+      "me:Sol Ring",
+      "me:Hill Giant",
+      "me:Evolving Wilds"
+     ]
+    },
+    {
+     "play": "me:Mind Stone"
+    },
+    {
+     "options": {
+      "me:Sol Ring": false,
+      "me:Hill Giant": true,
+      "me:Evolving Wilds": true
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "play": "me:Evolving Wilds"
+    },
+    {
+     "where": {
+      "me:Evolving Wilds": "battlefield",
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Danitha, New Benalia's Light",
+   "variation": "once each turn from the graveyard: Aura or Equipment",
+   "text": "Once during each of your turns, you may cast an Aura or Equipment spell from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Danitha, New Benalia's Light"
+    },
+    {
+     "graveyard": [
+      "me:Mind Stone"
+     ]
+    },
+    {
+     "options": {
+      "me:Mind Stone": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Torrential Gearhulk",
+   "variation": "graveyard: without paying; exile it instead",
+   "text": "When this creature enters, you may cast target instant card from your graveyard without paying its mana cost. If that spell would be put into your graveyard, exile it instead.",
+   "steps": [
+    {
+     "graveyard": "me:Opt"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Torrential Gearhulk",
+     "aim": "me:Opt"
+    },
+    {
+     "where": {
+      "me:Opt": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Memory Plunder",
+   "variation": "without paying: X is 0",
+   "text": "You may cast target instant or sorcery card from an opponent's graveyard without paying its mana cost.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "graveyard": "op:Blaze"
+    },
+    {
+     "cast": "me:Memory Plunder",
+     "aim": "op:Blaze"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rishkar's Expertise",
+   "variation": "hand: without paying, mana value 5 or less",
+   "text": "Draw cards equal to the greatest power among creatures you control. You may cast a spell with mana value 5 or less from your hand without paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Rishkar's Expertise"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Urza, Lord High Artificer",
+   "variation": "exile: until end of turn, without paying",
+   "text": "{5}: Shuffle your library, then exile the top card. Until end of turn, you may play that card without paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Urza, Lord High Artificer"
+    },
+    {
+     "library": {
+      "me": 1
+     }
+    },
+    {
+     "activate": "me:Urza, Lord High Artificer",
+     "k": 0
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "play": "me:Hill Giant",
+     "pool": 0
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Chandra, Torch of Defiance",
+   "variation": "exile: you may cast that card (now, paying)",
+   "text": "+1: Exile the top card of your library. You may cast that card. If you don't, Chandra deals 2 damage to each opponent.",
+   "steps": [
+    {
+     "put": "me:Chandra, Torch of Defiance"
+    },
+    {
+     "top": "me:Divination"
+    },
+    {
+     "activate": "me:Chandra, Torch of Defiance",
+     "loyalty": 0
+    },
+    {
+     "where": {
+      "me:Divination": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nightveil Specter",
+   "variation": "exiled with it: only while it stays",
+   "text": "You may play lands and cast spells from among cards exiled with this creature.",
+   "steps": [
+    {
+     "put": "me:Nightveil Specter"
+    },
+    {
+     "top": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:Nightveil Specter",
+     "event": "deal_combat_damage",
+     "opp": "op"
+    },
+    {
+     "playable": {
+      "op:Hill Giant": "me"
+     }
+    },
+    {
+     "leave": "me:Nightveil Specter"
+    },
+    {
+     "playable": {
+      "op:Hill Giant": null
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Light Up the Stage",
+   "variation": "timing: a creature only at sorcery speed, an instant any time",
+   "text": "Until the end of your next turn, you may play those cards.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "cast": "me:Light Up the Stage"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false,
+      "me:Lightning Bolt": true
+     }
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "phase": "combat"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Light Up the Stage",
+   "variation": "the person: the exiled cards are offered",
+   "text": "Until the end of your next turn, you may play those cards.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Reliquary Tower"
+     ]
+    },
+    {
+     "cast": "me:Light Up the Stage"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Reliquary Tower": true
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Elven Chorus",
+   "variation": "the person: the top card is offered",
+   "text": "You may cast creature spells from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Elven Chorus"
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "top": [
+      "me:Divination"
+     ]
+    },
+    {
+     "options": {
+      "me:Divination": false
+     }
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Kess, Dissident Mage",
+   "variation": "the person: the graveyard card is offered once",
+   "text": "Once during each of your turns, you may cast an instant or sorcery spell from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Kess, Dissident Mage"
+    },
+    {
+     "graveyard": [
+      "me:Divination",
+      "me:Opt"
+     ]
+    },
+    {
+     "options": {
+      "me:Divination": true
+     }
+    },
+    {
+     "play": "me:Divination"
+    },
+    {
+     "options": {
+      "me:Opt": false
+     }
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Ramunap Excavator",
+   "variation": "the person: a graveyard land is offered",
+   "text": "You may play lands from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Ramunap Excavator"
+    },
+    {
+     "graveyard": [
+      "me:Evolving Wilds"
+     ]
+    },
+    {
+     "options": {
+      "me:Evolving Wilds": true
+     }
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Memory Plunder",
+   "variation": "without paying: additional costs are still paid",
+   "text": "You may cast target instant or sorcery card from an opponent's graveyard without paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "graveyard": "op:Village Rites"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Memory Plunder",
+     "aim": "op:Village Rites"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Torrential Gearhulk",
+   "variation": "without paying: X is 0",
+   "text": "When this creature enters, you may cast target instant card from your graveyard without paying its mana cost.",
+   "steps": [
+    {
+     "graveyard": "me:Stroke of Genius"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Torrential Gearhulk",
+     "aim": "me:Stroke of Genius"
+    },
+    {
+     "where": {
+      "me:Stroke of Genius": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dreadhorde Arcanist",
+   "variation": "without paying: X is 0",
+   "text": "Whenever this creature attacks, you may cast target instant or sorcery card with mana value less than or equal to this creature's power from your graveyard without paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Dreadhorde Arcanist"
+    },
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "graveyard": "me:Fireball"
+    },
+    {
+     "fire": "me:Dreadhorde Arcanist",
+     "event": "attack",
+     "aim": "me:Fireball",
+     "aims": [
+      "op:Ornithopter"
+     ]
+    },
+    {
+     "where": {
+      "op:Ornithopter": "battlefield",
+      "me:Fireball": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dreadhorde Arcanist",
+   "variation": "graveyard: without paying, additional cost paid, exile it instead",
+   "text": "Whenever this creature attacks, you may cast target instant or sorcery card with mana value less than or equal to this creature's power from your graveyard without paying its mana cost. If that spell would be put into your graveyard, exile it instead.",
+   "steps": [
+    {
+     "put": "me:Dreadhorde Arcanist"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "graveyard": "me:Village Rites"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "fire": "me:Dreadhorde Arcanist",
+     "event": "attack",
+     "aim": "me:Village Rites"
+    },
+    {
+     "where": {
+      "me:Village Rites": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hostage Taker",
+   "variation": "exile: cast it with mana of any type",
+   "text": "You may cast that card for as long as it remains exiled, and mana of any type can be spent to cast that spell.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Hostage Taker",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "options": {
+      "op:Serra Angel@me": true
+     }
+    },
+    {
+     "play": "op:Serra Angel",
+     "by": "me",
+     "colour": "B",
+     "pool": 5
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gonti, Lord of Luxury",
+   "variation": "opponent's library: cast it with mana of any type",
+   "text": "You may cast that card for as long as it remains exiled, and mana of any type can be spent to cast that spell.",
+   "steps": [
+    {
+     "top": [
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Gonti, Lord of Luxury",
+     "aim": "player:op",
+     "pickCard": "Serra Angel"
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "op:Serra Angel@me": true
+     }
+    },
+    {
+     "play": "op:Serra Angel",
+     "by": "me",
+     "colour": "B",
+     "pool": 5
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Hostage Taker",
+   "variation": "the source leaves: the card returns, no permission",
+   "text": "Exile another target creature or artifact until this creature leaves the battlefield.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Hostage Taker",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "leave": "me:Hostage Taker"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "playable": {
+      "op:Serra Angel": null
+     }
+    }
+   ]
+  },
+  {
+   "card": "Intellect Devourer",
+   "variation": "exiled with it: only while it stays",
+   "text": "You may play lands and cast spells from among cards exiled with this creature.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Intellect Devourer"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "playable": {
+      "op:Hill Giant": "me"
+     }
+    },
+    {
+     "leave": "me:Intellect Devourer"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "The Temporal Anchor",
+   "variation": "exiled with it: during your turn, only while it stays",
+   "text": "During your turn, you may play cards exiled with The Temporal Anchor.",
+   "steps": [
+    {
+     "put": "me:The Temporal Anchor"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:The Temporal Anchor"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "leave": "me:The Temporal Anchor"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Crucible of Worlds",
+   "variation": "a land from the graveyard: not on another player's turn",
+   "text": "You may play lands from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Crucible of Worlds"
+    },
+    {
+     "graveyard": [
+      "me:Evolving Wilds"
+     ]
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Evolving Wilds": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reckless Impulse",
+   "variation": "timing: a sorcery not on another player's turn, an instant may be",
+   "text": "Until the end of your next turn, you may play those cards.",
+   "steps": [
+    {
+     "top": [
+      "me:Divination",
+      "me:Opt"
+     ]
+    },
+    {
+     "cast": "me:Reckless Impulse"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Divination": false,
+      "me:Opt": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Valakut Exploration",
+   "variation": "timing: a creature not while a spell is on the stack",
+   "text": "You may play that card for as long as it remains exiled.",
+   "steps": [
+    {
+     "put": "me:Valakut Exploration"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Valakut Exploration",
+     "event": "etb"
+    },
+    {
+     "phase": "combat"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Titania, Nature's Force",
+   "variation": "graveyard: lands of a type (Forests)",
+   "text": "You may play Forests from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Titania, Nature's Force"
+    },
+    {
+     "graveyard": [
+      "me:Stomping Ground",
+      "me:Reliquary Tower"
+     ]
+    },
+    {
+     "options": {
+      "me:Stomping Ground": true,
+      "me:Reliquary Tower": false
+     }
+    },
+    {
+     "play": "me:Stomping Ground"
+    },
+    {
+     "where": {
+      "me:Stomping Ground": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hazezon, Shaper of Sand",
+   "variation": "graveyard: lands of a type (Deserts)",
+   "text": "You may play Desert lands from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Hazezon, Shaper of Sand"
+    },
+    {
+     "graveyard": [
+      "me:Desert of the Fervent",
+      "me:Reliquary Tower"
+     ]
+    },
+    {
+     "options": {
+      "me:Desert of the Fervent": true,
+      "me:Reliquary Tower": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Apex of Power",
+   "variation": "exile: until end of turn, cast spells from among them",
+   "text": "Exile the top seven cards of your library. Until end of turn, you may cast spells from among them.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Reliquary Tower"
+     ]
+    },
+    {
+     "cast": "me:Apex of Power"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Reliquary Tower": false
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stolen Strategy",
+   "variation": "opponent's library: until end of turn, mana as though any colour",
+   "text": "At the beginning of your upkeep, exile the top card of each opponent's library. Until end of turn, you may cast spells from among those exiled cards, and you may spend mana as though it were mana of any color to cast those spells.",
+   "steps": [
+    {
+     "put": "me:Stolen Strategy"
+    },
+    {
+     "top": [
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "fire": "me:Stolen Strategy",
+     "event": "upkeep"
+    },
+    {
+     "options": {
+      "op:Serra Angel@me": true
+     }
+    },
+    {
+     "play": "op:Serra Angel",
+     "by": "me",
+     "colour": "G",
+     "pool": 5
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Bismuth Mindrender",
+   "variation": "opponent's library: cast now by paying life",
+   "text": "Whenever this creature deals combat damage to a player, that player exiles cards from the top of their library until they exile a nonland card. You may cast that card by paying life equal to the spell's mana value rather than paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Bismuth Mindrender"
+    },
+    {
+     "top": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "fire": "me:Bismuth Mindrender",
+     "event": "deal_combat_damage",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1,
+      "me:life": "-4"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Orochi Soul-Reaver",
+   "variation": "opponent's library: manifest their top card",
+   "text": "Whenever one or more creatures you control deal combat damage to a player, create a Treasure token and manifest the top card of that player's library.",
+   "steps": [
+    {
+     "put": "me:Orochi Soul-Reaver"
+    },
+    {
+     "top": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:Orochi Soul-Reaver",
+     "event": "deal_combat_damage",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Capricious Sliver",
+   "variation": "a granted trigger: exile, you may play it this turn",
+   "text": "Sliver creatures you control have \"Whenever this creature deals combat damage to a player, exile the top card of your library. You may play that card this turn.\"",
+   "steps": [
+    {
+     "put": "me:Capricious Sliver"
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:Capricious Sliver",
+     "event": "deal_combat_damage",
+     "opp": "op",
+     "granted": true
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "You Find Some Prisoners",
+   "variation": "opponent's library: choose one of them, until the end of your next turn",
+   "text": "Exile the top three cards of target opponent's library. Choose one of them. Until the end of your next turn, you may play that card, and you may spend mana as though it were mana of any color to cast it.",
+   "steps": [
+    {
+     "top": [
+      "op:Serra Angel",
+      "op:Hill Giant",
+      "op:Divination"
+     ]
+    },
+    {
+     "cast": "me:You Find Some Prisoners",
+     "modes": [
+      1
+     ],
+     "aim": "player:op",
+     "pickCard": "Serra Angel"
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me",
+      "op:Hill Giant": null
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel",
+     "Hill Giant",
+     "Divination"
+    ]
+   }
+  },
+  {
+   "card": "Party Thrasher",
+   "variation": "exile: choose one of them, this turn",
+   "text": "At the beginning of your first main phase, you may discard a card. If you do, exile the top two cards of your library, then choose one of them. You may play that card this turn.",
+   "steps": [
+    {
+     "put": "me:Party Thrasher"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Opt"
+      ]
+     }
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Divination"
+     ]
+    },
+    {
+     "fire": "me:Party Thrasher",
+     "k": 0,
+     "event": "main_phase",
+     "pickCard": "Hill Giant"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Divination": false
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may_discard": true,
+    "discard": "Opt"
+   }
+  },
+  {
+   "card": "Glarb, Calamity's Augur",
+   "variation": "top of the library, qualified: lands and spells with mana value 4 or greater",
+   "text": "You may play lands and cast spells with mana value 4 or greater from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Glarb, Calamity's Augur"
+    },
+    {
+     "top": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "options": {
+      "me:Serra Angel": true
+     }
+    },
+    {
+     "top": [
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": false
+     }
+    },
+    {
+     "top": [
+      "me:Command Tower"
+     ]
+    },
+    {
+     "options": {
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Command Tower"
+    },
+    {
+     "landsPlayedIs": {
+      "me": 1
+     }
+    },
+    {
+     "top": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "play": "me:Serra Angel"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Crystal Skull, Isu Spyglass",
+   "variation": "top of the library, qualified: historic lands and historic spells",
+   "text": "You may play historic lands and cast historic spells from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Crystal Skull, Isu Spyglass"
+    },
+    {
+     "top": [
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "options": {
+      "me:Sol Ring": true
+     }
+    },
+    {
+     "top": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "options": {
+      "me:Serra Angel": false
+     }
+    },
+    {
+     "top": [
+      "me:Command Tower"
+     ]
+    },
+    {
+     "options": {
+      "me:Command Tower": false
+     }
+    },
+    {
+     "top": [
+      "me:Urborg, Tomb of Yawgmoth"
+     ]
+    },
+    {
+     "options": {
+      "me:Urborg, Tomb of Yawgmoth": true
+     }
+    },
+    {
+     "play": "me:Urborg, Tomb of Yawgmoth"
+    },
+    {
+     "where": {
+      "me:Urborg, Tomb of Yawgmoth": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Realmwalker",
+   "variation": "top of the library, qualified: creature spells of the chosen type",
+   "text": "You may cast creature spells of the chosen type from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Realmwalker"
+    },
+    {
+     "chosen": {
+      "me:Realmwalker": "Angel"
+     }
+    },
+    {
+     "top": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "options": {
+      "me:Serra Angel": true
+     }
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "chosen": {
+      "me:Realmwalker": "Giant"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Errant and Giada",
+   "variation": "top of the library, qualified: spells with flash or flying",
+   "text": "You may cast spells with flash or flying from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Errant and Giada"
+    },
+    {
+     "top": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "options": {
+      "me:Serra Angel": true
+     }
+    },
+    {
+     "top": [
+      "me:Ambush Viper"
+     ]
+    },
+    {
+     "options": {
+      "me:Ambush Viper": true
+     }
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "top": [
+      "me:Command Tower"
+     ]
+    },
+    {
+     "options": {
+      "me:Command Tower": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Radha, Heart of Keld",
+   "variation": "top of the library, qualified: lands only",
+   "text": "You may look at the top card of your library any time, and you may play lands from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Radha, Heart of Keld"
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "top": [
+      "me:Command Tower"
+     ]
+    },
+    {
+     "options": {
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Command Tower"
+    },
+    {
+     "landsPlayedIs": {
+      "me": 1
+     }
+    },
+    {
+     "top": [
+      "me:Urborg, Tomb of Yawgmoth"
+     ]
+    },
+    {
+     "options": {
+      "me:Urborg, Tomb of Yawgmoth": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Assemble the Players",
+   "variation": "top of the library, qualified: once each turn, a creature spell with power 2 or less",
+   "text": "Once each turn, you may cast a creature spell with power 2 or less from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Assemble the Players"
+    },
+    {
+     "top": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "options": {
+      "me:Serra Angel": false
+     }
+    },
+    {
+     "top": [
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "options": {
+      "me:Llanowar Elves": true
+     }
+    },
+    {
+     "play": "me:Llanowar Elves"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield"
+     }
+    },
+    {
+     "top": [
+      "me:Elvish Mystic"
+     ]
+    },
+    {
+     "options": {
+      "me:Elvish Mystic": false
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Elvish Mystic": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Glarb, Calamity's Augur",
+   "variation": "the person: a qualified top card is offered",
+   "human": "me",
+   "text": "You may play lands and cast spells with mana value 4 or greater from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Glarb, Calamity's Augur"
+    },
+    {
+     "top": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "options": {
+      "me:Serra Angel": true
+     }
+    },
+    {
+     "top": [
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tablet of Discovery",
+   "variation": "graveyard: the card just milled, this turn (a land, with the land play)",
+   "text": "When this artifact enters, mill a card. You may play that card this turn.",
+   "steps": [
+    {
+     "top": [
+      "me:Command Tower"
+     ]
+    },
+    {
+     "put": "me:Tablet of Discovery"
+    },
+    {
+     "where": {
+      "me:Command Tower": "graveyard"
+     }
+    },
+    {
+     "options": {
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Command Tower"
+    },
+    {
+     "where": {
+      "me:Command Tower": "battlefield"
+     }
+    },
+    {
+     "landsPlayedIs": {
+      "me": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tablet of Discovery",
+   "variation": "graveyard: the card just milled, this turn (a spell, for its cost; not next turn)",
+   "text": "When this artifact enters, mill a card. You may play that card this turn.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Tablet of Discovery"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ark of Hunger",
+   "variation": "graveyard: the card just milled, this turn (the person is offered it)",
+   "human": "me",
+   "text": "{T}: Mill a card. You may play that card this turn.",
+   "steps": [
+    {
+     "put": "me:Ark of Hunger"
+    },
+    {
+     "top": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "activate": "me:Ark of Hunger"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "options": {
+      "me:Serra Angel": true
+     }
+    },
+    {
+     "play": "me:Serra Angel"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Electrodominance",
+   "variation": "free cast from hand, mana value cap: X of this spell",
+   "text": "Electrodominance deals X damage to any target. You may cast a spell with mana value X or less from your hand without paying its mana cost.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Serra Angel",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Electrodominance",
+     "x": 4,
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Serra Angel": "hand"
+     }
+    },
+    {
+     "count": {
+      "op:life": 36
+     }
+    }
+   ]
+  },
+  {
+   "card": "Electrodominance",
+   "variation": "free cast from hand, mana value cap: X of this spell (X too small: nothing cast)",
+   "text": "Electrodominance deals X damage to any target. You may cast a spell with mana value X or less from your hand without paying its mana cost.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Electrodominance",
+     "x": 2,
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Buster Sword",
+   "variation": "free cast from hand, mana value cap: that damage",
+   "text": "Whenever equipped creature deals combat damage to a player, draw a card, then you may cast a spell from your hand with mana value less than or equal to that damage without paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Buster Sword"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Serra Angel",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "fire": "me:Buster Sword",
+     "amount": 4,
+     "opp": "op"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Serra Angel": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Glamdring",
+   "variation": "free cast from hand, mana value cap: that damage, instant or sorcery only",
+   "text": "Whenever equipped creature deals combat damage to a player, you may cast an instant or sorcery spell from your hand with mana value less than or equal to that damage without paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Glamdring"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Divination"
+      ]
+     }
+    },
+    {
+     "fire": "me:Glamdring",
+     "amount": 3,
+     "opp": "op"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Divination": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bloodsoaked Insight // Sanguine Morass",
+   "variation": "opponent's library: until the end of your next turn, mana of any type (rider)",
+   "seats": 3,
+   "text": "Target opponent exiles the top three cards of their library. Until the end of your next turn, you may play those cards. If you cast a spell this way, mana of any type can be spent to cast it.",
+   "steps": [
+    {
+     "top": [
+      "op:Serra Angel",
+      "op:Hill Giant",
+      "op:Command Tower"
+     ]
+    },
+    {
+     "cast": "me:Bloodsoaked Insight",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile",
+      "op:Hill Giant": "exile",
+      "op:Command Tower": "exile"
+     }
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me"
+     }
+    },
+    {
+     "playable": {
+      "op2:Grizzly Bears": null
+     }
+    },
+    {
+     "options": {
+      "op:Serra Angel@me": true,
+      "op:Command Tower@me": true
+     }
+    },
+    {
+     "play": "op:Serra Angel",
+     "by": "me",
+     "colour": "G",
+     "pool": 5
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    },
+    {
+     "options": {
+      "op:Serra Angel@op": false
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": true
+     }
+    },
+    {
+     "play": "op:Command Tower",
+     "by": "me"
+    },
+    {
+     "landsPlayedIs": {
+      "me": 1
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": false
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel",
+     "Hill Giant",
+     "Command Tower"
+    ]
+   }
+  },
+  {
+   "card": "Elder Brain",
+   "variation": "that player's hand: for as long as they remain exiled, mana of any colour",
+   "seats": 3,
+   "text": "Whenever this creature attacks a player, exile all cards from that player's hand, then they draw that many cards. You may play lands and cast spells from among the exiled cards for as long as they remain exiled. If you cast a spell this way, you may spend mana as though it were mana of any color to cast it.",
+   "steps": [
+    {
+     "put": "me:Elder Brain"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "fire": "me:Elder Brain",
+     "event": "attacks",
+     "opp": "op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "playable": {
+      "op:Hill Giant": "me"
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": true
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@op2": false
+     }
+    },
+    {
+     "play": "op:Hill Giant",
+     "by": "me",
+     "colour": "U",
+     "pool": 4
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Moonstone, Harsh Mistress",
+   "variation": "graveyard to exile: if you do, until the end of your next turn",
+   "text": "Whenever you discard a card, you may exile that card from your graveyard. If you do, until the end of your next turn, you may play that card.",
+   "steps": [
+    {
+     "put": "me:Moonstone, Harsh Mistress"
+    },
+    {
+     "graveyard": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Moonstone, Harsh Mistress",
+     "event": "discard",
+     "evtObj": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Moonstone, Harsh Mistress",
+   "variation": "if you do: declined, nothing to play",
+   "text": "Whenever you discard a card, you may exile that card from your graveyard. If you do, until the end of your next turn, you may play that card.",
+   "steps": [
+    {
+     "put": "me:Moonstone, Harsh Mistress"
+    },
+    {
+     "graveyard": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Moonstone, Harsh Mistress",
+     "event": "discard",
+     "evtObj": "me:Hill Giant",
+     "decline": true
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chandra, Hope's Beacon",
+   "variation": "exile: one instant or sorcery from among them, until the end of your next turn",
+   "text": "+1: Exile the top five cards of your library. Until the end of your next turn, you may cast an instant or sorcery spell from among those exiled cards.",
+   "steps": [
+    {
+     "put": "me:Chandra, Hope's Beacon"
+    },
+    {
+     "top": [
+      "me:Divination",
+      "me:Opt",
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "activate": "me:Chandra, Hope's Beacon",
+     "loyalty": 1
+    },
+    {
+     "where": {
+      "me:Divination": "exile",
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Divination": true,
+      "me:Opt": true,
+      "me:Hill Giant": false,
+      "me:Command Tower": false
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "play": "me:Divination"
+    },
+    {
+     "where": {
+      "me:Divination": "graveyard"
+     }
+    },
+    {
+     "options": {
+      "me:Opt": false,
+      "me:Lightning Bolt": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chandra, Hope's Beacon",
+   "variation": "the person: only instants and sorceries offered",
+   "human": "me",
+   "text": "+1: Exile the top five cards of your library. Until the end of your next turn, you may cast an instant or sorcery spell from among those exiled cards.",
+   "steps": [
+    {
+     "put": "me:Chandra, Hope's Beacon"
+    },
+    {
+     "top": [
+      "me:Divination",
+      "me:Opt",
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "activate": "me:Chandra, Hope's Beacon",
+     "loyalty": 1
+    },
+    {
+     "options": {
+      "me:Divination": true,
+      "me:Hill Giant": false,
+      "me:Command Tower": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "King Narfi's Betrayal",
+   "variation": "exiled with this Saga from an opponent's graveyard: this turn, mana of any colour",
+   "seats": 3,
+   "text": "II, III — Until end of turn, you may cast spells from among cards exiled with this Saga, and you may spend mana as though it were mana of any color to cast those spells.",
+   "steps": [
+    {
+     "put": "me:King Narfi's Betrayal"
+    },
+    {
+     "exileWith": {
+      "op:Hill Giant": "me:King Narfi's Betrayal"
+     }
+    },
+    {
+     "lore": "me:King Narfi's Betrayal"
+    },
+    {
+     "playable": {
+      "op:Hill Giant": "me"
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": true
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@op2": false
+     }
+    },
+    {
+     "play": "op:Hill Giant",
+     "by": "me",
+     "colour": "U",
+     "pool": 4
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Valgavoth, Terror Eater",
+   "variation": "exiled with it: during your turn, life rather than mana",
+   "seats": 3,
+   "text": "During your turn, you may play cards exiled with Valgavoth. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.",
+   "steps": [
+    {
+     "put": "me:Valgavoth, Terror Eater"
+    },
+    {
+     "exileWith": {
+      "op:Hill Giant": "me:Valgavoth, Terror Eater",
+      "op:Command Tower": "me:Valgavoth, Terror Eater"
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": true,
+      "op:Command Tower@me": true
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@op2": false
+     }
+    },
+    {
+     "play": "op:Hill Giant",
+     "by": "me",
+     "pool": 0
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    },
+    {
+     "lifeIs": {
+      "me": 36
+     }
+    },
+    {
+     "play": "op:Command Tower",
+     "by": "me"
+    },
+    {
+     "landsPlayedIs": {
+      "me": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Command Tower"
+    ]
+   }
+  },
+  {
+   "card": "Valgavoth, Terror Eater",
+   "variation": "not on an opponent's turn; not with too little life; ends when it leaves",
+   "seats": 3,
+   "text": "During your turn, you may play cards exiled with Valgavoth. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.",
+   "steps": [
+    {
+     "put": "me:Valgavoth, Terror Eater"
+    },
+    {
+     "exileWith": {
+      "op:Hill Giant": "me:Valgavoth, Terror Eater"
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": false
+     }
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "life": {
+      "me": 3
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": false
+     }
+    },
+    {
+     "life": {
+      "me": 40
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": true
+     }
+    },
+    {
+     "leave": "me:Valgavoth, Terror Eater"
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": false
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Aerial Extortionist",
+   "variation": "its owner may cast it for as long as it remains exiled (WHO: the owner, not the exiler)",
+   "seats": 3,
+   "text": "Whenever this creature enters or deals combat damage to a player, exile up to one target nonland permanent. For as long as that card remains exiled, its owner may cast it.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Aerial Extortionist"
+    },
+    {
+     "fire": "me:Aerial Extortionist",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": false,
+      "op:Hill Giant@op2": false
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "options": {
+      "op:Hill Giant": true
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "play": "op:Hill Giant",
+     "pool": 4
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Release to the Wind",
+   "variation": "its owner may cast it without paying its mana cost, as its type allows",
+   "text": "Exile target nonland permanent. For as long as that card remains exiled, its owner may cast it without paying its mana cost.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Release to the Wind",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": false
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "phase": "combat"
+    },
+    {
+     "options": {
+      "op:Hill Giant": false
+     }
+    },
+    {
+     "phase": "main1"
+    },
+    {
+     "costIs": {
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "play": "op:Hill Giant",
+     "pool": 0
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Release to the Wind",
+   "variation": "the person: the owner's own card offered",
+   "human": "op",
+   "text": "Exile target nonland permanent. For as long as that card remains exiled, its owner may cast it without paying its mana cost.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Release to the Wind",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "op:Hill Giant": true
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Soul Partition",
+   "variation": "its owner may play it; {2} more only for an opponent",
+   "text": "Exile target nonland permanent. For as long as that card remains exiled, its owner may play it. A spell cast by an opponent this way costs {2} more to cast.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Soul Partition",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "costIs": {
+      "op:Hill Giant": 6
+     }
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "cast": "me:Soul Partition",
+     "aim": "me:Serra Angel"
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "costIs": {
+      "me:Serra Angel": 5
+     }
+    },
+    {
+     "play": "me:Serra Angel",
+     "pool": 5
+    },
+    {
+     "where": {
+      "me:Serra Angel": "battlefield"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ],
+    "me": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Elite Spellbinder",
+   "variation": "from an opponent's hand: its owner may play it, {2} more",
+   "seats": 3,
+   "text": "When this creature enters, look at target opponent's hand. You may exile a nonland card from it. For as long as that card remains exiled, its owner may play it. A spell cast this way costs {2} more to cast.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "put": "me:Elite Spellbinder"
+    },
+    {
+     "fire": "me:Elite Spellbinder",
+     "aim": "player:op",
+     "opp": "op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": false,
+      "op:Hill Giant@op2": false
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "costIs": {
+      "op:Hill Giant": 6
+     }
+    },
+    {
+     "play": "op:Hill Giant",
+     "pool": 6
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "The Darkness Crystal",
+   "variation": "exiled with it (an opponent's card): target, tapped, under your control, with counters",
+   "seats": 3,
+   "text": "{4}{B}{B}, {T}: Put target creature card exiled with The Darkness Crystal onto the battlefield tapped under your control with two additional +1/+1 counters on it.",
+   "steps": [
+    {
+     "put": "me:The Darkness Crystal"
+    },
+    {
+     "exileWith": {
+      "op:Hill Giant": "me:The Darkness Crystal"
+     }
+    },
+    {
+     "activate": "me:The Darkness Crystal",
+     "aim": "op:Hill Giant",
+     "pool": 6
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    },
+    {
+     "permIs": {
+      "me:Hill Giant": {
+       "tapped": true,
+       "counters": {
+        "+1/+1": 2
+       }
+      }
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Omenpath Journey",
+   "variation": "exiled with it: one at random, tapped",
+   "text": "At the beginning of your end step, choose a card at random exiled with this enchantment and put it onto the battlefield tapped.",
+   "steps": [
+    {
+     "put": "me:Omenpath Journey"
+    },
+    {
+     "exileWith": {
+      "me:Command Tower": "me:Omenpath Journey"
+     }
+    },
+    {
+     "fire": "me:Omenpath Journey",
+     "k": 1
+    },
+    {
+     "where": {
+      "me:Command Tower": "battlefield"
+     }
+    },
+    {
+     "permIs": {
+      "me:Command Tower": {
+       "tapped": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sisters of Stone Death",
+   "variation": "exiled with it: one creature card, chosen",
+   "seats": 3,
+   "text": "{2}{B}: Put a creature card exiled with Sisters of Stone Death onto the battlefield under your control.",
+   "steps": [
+    {
+     "put": "me:Sisters of Stone Death"
+    },
+    {
+     "exileWith": {
+      "op:Hill Giant": "me:Sisters of Stone Death"
+     }
+    },
+    {
+     "activate": "me:Sisters of Stone Death",
+     "k": 2,
+     "pool": 3
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Summon: Esper Valigarmanda",
+   "variation": "cast now: an instant or sorcery card exiled with this Saga from an opponent's graveyard, mana of any type",
+   "seats": 3,
+   "text": "I — Exile an instant or sorcery card from each graveyard. II, III, IV — Add {R} for each lore counter on this Saga. You may cast an instant or sorcery card exiled with this Saga, and mana of any type can be spent to cast that spell.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Opt",
+      "op2:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Summon: Esper Valigarmanda"
+    },
+    {
+     "exiledWith": {
+      "op:Opt": "me:Summon: Esper Valigarmanda"
+     }
+    },
+    {
+     "where": {
+      "op2:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "lore": "me:Summon: Esper Valigarmanda"
+    },
+    {
+     "where": {
+      "op:Opt": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Opt"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Summon: Esper Valigarmanda",
+   "variation": "a creature card exiled with it is not cast; nothing exiled: nothing",
+   "seats": 2,
+   "text": "II, III, IV — Add {R} for each lore counter on this Saga. You may cast an instant or sorcery card exiled with this Saga, and mana of any type can be spent to cast that spell.",
+   "steps": [
+    {
+     "put": "me:Summon: Esper Valigarmanda"
+    },
+    {
+     "exileWith": {
+      "op:Hill Giant": "me:Summon: Esper Valigarmanda"
+     }
+    },
+    {
+     "lore": "me:Summon: Esper Valigarmanda"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:Hill Giant": 0
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Summon: Esper Valigarmanda",
+   "variation": "the person's seat is asked whether to cast it",
+   "human": "me",
+   "answers": {
+    "may": false,
+    "may_cast": false,
+    "yesno": false
+   },
+   "seats": 2,
+   "text": "II, III, IV — Add {R} for each lore counter on this Saga. You may cast an instant or sorcery card exiled with this Saga, and mana of any type can be spent to cast that spell.",
+   "steps": [
+    {
+     "put": "me:Summon: Esper Valigarmanda"
+    },
+    {
+     "exileWith": {
+      "op:Opt": "me:Summon: Esper Valigarmanda"
+     }
+    },
+    {
+     "lore": "me:Summon: Esper Valigarmanda"
+    },
+    {
+     "askedAny": true
+    },
+    {
+     "where": {
+      "op:Opt": "exile"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Opt"
+    ]
+   }
+  },
+  {
+   "card": "The Infamous Cruelclaw",
+   "variation": "cast now by discarding a card rather than paying its mana cost",
+   "text": "Whenever The Infamous Cruelclaw deals combat damage to a player, exile cards from the top of your library until you exile a nonland card. You may cast that card by discarding a card rather than paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:The Infamous Cruelclaw"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Opt"
+      ]
+     }
+    },
+    {
+     "top": [
+      "me:Forest",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:The Infamous Cruelclaw",
+     "event": "deal_combat_damage",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    },
+    {
+     "where": {
+      "me:Opt": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "The Infamous Cruelclaw",
+   "variation": "no card in hand: it stays in exile",
+   "text": "Whenever The Infamous Cruelclaw deals combat damage to a player, exile cards from the top of your library until you exile a nonland card. You may cast that card by discarding a card rather than paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:The Infamous Cruelclaw"
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:The Infamous Cruelclaw",
+     "event": "deal_combat_damage",
+     "opp": "op"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spell Queller",
+   "variation": "leaves: the exiled card's OWNER casts it free, now (three seats)",
+   "seats": 3,
+   "text": "When this creature leaves the battlefield, the exiled card's owner may cast that card without paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Spell Queller"
+    },
+    {
+     "exileWith": {
+      "op:Hill Giant": "me:Spell Queller"
+     }
+    },
+    {
+     "leave": "me:Spell Queller"
+    },
+    {
+     "count": {
+      "op:Hill Giant": 1,
+      "me:Hill Giant": 0,
+      "op2:Hill Giant": 0
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Spell Queller",
+   "variation": "the exiled instant is cast by its owner",
+   "seats": 2,
+   "text": "When this creature leaves the battlefield, the exiled card's owner may cast that card without paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Spell Queller"
+    },
+    {
+     "exileWith": {
+      "op:Divination": "me:Spell Queller"
+     }
+    },
+    {
+     "mark": "op:hand"
+    },
+    {
+     "leave": "me:Spell Queller"
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:hand": "+2"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Divination"
+    ]
+   }
+  },
+  {
+   "card": "Unstable Amulet",
+   "variation": "play it until you exile another card with this artifact",
+   "text": "{T}, Pay {E}{E}: Exile the top card of your library. You may play it until you exile another card with this artifact.",
+   "steps": [
+    {
+     "put": "me:Unstable Amulet"
+    },
+    {
+     "energy": {
+      "me": 4
+     }
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Command Tower"
+     ]
+    },
+    {
+     "activate": "me:Unstable Amulet"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "nextTurn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "untap": "me:Unstable Amulet"
+    },
+    {
+     "activate": "me:Unstable Amulet"
+    },
+    {
+     "where": {
+      "me:Command Tower": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": false,
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Command Tower"
+    },
+    {
+     "landsPlayedIs": {
+      "me": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tezzeret, Master of the Bridge",
+   "variation": "put all artifact cards from among the exiled cards",
+   "text": "−8: Exile the top ten cards of your library. Put all artifact cards from among them onto the battlefield.",
+   "steps": [
+    {
+     "put": "me:Tezzeret, Master of the Bridge",
+     "counters": {
+      "loyalty": 10
+     }
+    },
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Hill Giant",
+      "me:Unstable Amulet",
+      "me:Opt"
+     ]
+    },
+    {
+     "activate": "me:Tezzeret, Master of the Bridge",
+     "loyalty": 2
+    },
+    {
+     "count": {
+      "me:Sol Ring": 1,
+      "me:Unstable Amulet": 1,
+      "me:Hill Giant": 0
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile",
+      "me:Opt": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Xenagos, the Reveler",
+   "variation": "you may put any number of creature and/or land cards from among them",
+   "text": "−6: Exile the top seven cards of your library. You may put any number of creature and/or land cards from among them onto the battlefield.",
+   "steps": [
+    {
+     "put": "me:Xenagos, the Reveler",
+     "counters": {
+      "loyalty": 7
+     }
+    },
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Hill Giant",
+      "me:Opt",
+      "me:Forest"
+     ]
+    },
+    {
+     "activate": "me:Xenagos, the Reveler",
+     "loyalty": 2
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1,
+      "me:Sol Ring": 0
+     }
+    },
+    {
+     "where": {
+      "me:Sol Ring": "exile",
+      "me:Opt": "exile",
+      "me:Forest": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Xenagos, the Reveler",
+   "variation": "the person chooses which of them",
+   "human": "me",
+   "answers": {
+    "cards": [
+     "Forest"
+    ]
+   },
+   "text": "−6: Exile the top seven cards of your library. You may put any number of creature and/or land cards from among them onto the battlefield.",
+   "steps": [
+    {
+     "put": "me:Xenagos, the Reveler",
+     "counters": {
+      "loyalty": 7
+     }
+    },
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Hill Giant",
+      "me:Opt",
+      "me:Forest"
+     ]
+    },
+    {
+     "activate": "me:Xenagos, the Reveler",
+     "loyalty": 2
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile",
+      "me:Forest": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rampant Frogantua",
+   "variation": "milled: put any number of land cards from among them tapped",
+   "text": "Whenever this creature deals combat damage to a player, you may mill that many cards. Put any number of land cards from among them onto the battlefield tapped.",
+   "steps": [
+    {
+     "put": "me:Rampant Frogantua"
+    },
+    {
+     "top": [
+      "me:Forest",
+      "me:Hill Giant",
+      "me:Island"
+     ]
+    },
+    {
+     "fire": "me:Rampant Frogantua",
+     "event": "deal_combat_damage",
+     "opp": "op",
+     "amount": 3
+    },
+    {
+     "where": {
+      "me:Forest": "battlefield",
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "permIs": {
+      "me:Forest": {
+       "tapped": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Show and Tell",
+   "variation": "each player may put one card from their hand (three seats)",
+   "seats": 3,
+   "text": "Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ],
+      "op": [
+       "Sol Ring"
+      ],
+      "op2": [
+       "Opt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Show and Tell"
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1,
+      "op:Sol Ring": 1,
+      "op2:hand": 1
+     }
+    },
+    {
+     "where": {
+      "op2:Opt": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Sol Ring"
+    ],
+    "op2": [
+     "Opt"
+    ]
+   }
+  },
+  {
+   "card": "Show and Tell",
+   "variation": "the person may decline",
+   "human": "me",
+   "answers": {
+    "cards": []
+   },
+   "seats": 2,
+   "text": "Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ],
+      "op": [
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "cast": "me:Show and Tell"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand"
+     }
+    },
+    {
+     "count": {
+      "op:Sol Ring": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Talon Gates of Madara",
+   "variation": "activated from hand: put this card from your hand onto the battlefield",
+   "text": "{4}: Put this card from your hand onto the battlefield.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Talon Gates of Madara"
+      ]
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "handActivate": "me:Talon Gates of Madara"
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    },
+    {
+     "where": {
+      "me:Talon Gates of Madara": "battlefield"
+     }
+    },
+    {
+     "landsPlayedIs": {
+      "me": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Villainous Wealth",
+   "variation": "free casts from an opponent's exiled cards, mana value X or less",
+   "seats": 3,
+   "text": "Target opponent exiles the top X cards of their library. You may cast any number of spells with mana value X or less from among them without paying their mana costs.",
+   "steps": [
+    {
+     "top": [
+      "op:Hill Giant",
+      "op:Divination",
+      "op:Sol Ring"
+     ]
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Villainous Wealth",
+     "x": 3,
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:Sol Ring": 1,
+      "me:hand": "+2",
+      "op2:Sol Ring": 0
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Divination",
+     "Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Sunbird's Invocation",
+   "variation": "revealed: one free spell, mana value at most the cast spell's",
+   "text": "Whenever you cast a spell from your hand, reveal the top X cards of your library, where X is that spell's mana value. You may cast a spell with mana value X or less from among cards revealed this way without paying its mana cost. Put the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Sunbird's Invocation"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Opt"
+      ]
+     }
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Sol Ring",
+      "me:Divination"
+     ]
+    },
+    {
+     "fire": "me:Sunbird's Invocation",
+     "evtObj": "me:Opt",
+     "event": "cast"
+    },
+    {
+     "count": {
+      "me:Sol Ring": 0,
+      "me:Hill Giant": 0
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sunbird's Invocation",
+   "variation": "a three-mana spell: the Sol Ring among the three is cast",
+   "text": "Whenever you cast a spell from your hand, reveal the top X cards of your library, where X is that spell's mana value. You may cast a spell with mana value X or less from among cards revealed this way without paying its mana cost. Put the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Sunbird's Invocation"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Divination"
+      ]
+     }
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Sol Ring",
+      "me:Opt"
+     ]
+    },
+    {
+     "fire": "me:Sunbird's Invocation",
+     "evtObj": "me:Divination",
+     "event": "cast"
+    },
+    {
+     "count": {
+      "me:Hill Giant": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Aetherflux Conduit",
+   "variation": "cast any number of spells from your hand free",
+   "text": "{T}, Pay fifty {E}: Draw seven cards. You may cast any number of spells from your hand without paying their mana costs.",
+   "steps": [
+    {
+     "put": "me:Aetherflux Conduit"
+    },
+    {
+     "energy": {
+      "me": 50
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Sol Ring",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "activate": "me:Aetherflux Conduit",
+     "k": 0,
+     "pool": 0
+    },
+    {
+     "count": {
+      "me:Sol Ring": 1,
+      "me:Hill Giant": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Oskar, Rubbish Reclaimer",
+   "variation": "the discarded card: cast now from the graveyard, for its cost",
+   "text": "Whenever you discard a nonland card, you may cast it from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Oskar, Rubbish Reclaimer"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "graveyard": [
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "fire": "me:Oskar, Rubbish Reclaimer",
+     "evtObj": "me:Sol Ring",
+     "event": "discard"
+    },
+    {
+     "count": {
+      "me:Sol Ring": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Oskar, Rubbish Reclaimer",
+   "variation": "no mana: it stays in the graveyard",
+   "text": "Whenever you discard a nonland card, you may cast it from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Oskar, Rubbish Reclaimer"
+    },
+    {
+     "graveyard": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:Oskar, Rubbish Reclaimer",
+     "evtObj": "me:Hill Giant",
+     "event": "discard"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Zask, Skittering Swarmlord",
+   "variation": "graveyard: standing, Insect spells (any number), lands too",
+   "text": "You may play lands and cast Insect spells from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Zask, Skittering Swarmlord"
+    },
+    {
+     "graveyard": [
+      "me:Nantuko Husk",
+      "me:Hill Giant",
+      "me:Command Tower"
+     ]
+    },
+    {
+     "options": {
+      "me:Nantuko Husk": true,
+      "me:Hill Giant": false,
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Nantuko Husk"
+    },
+    {
+     "where": {
+      "me:Nantuko Husk": "battlefield"
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "graveyard": "me:Llanowar Elves"
+    },
+    {
+     "options": {
+      "me:Command Tower": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Zask, Skittering Swarmlord",
+   "variation": "the person: Insect spells from the graveyard offered; ends when Zask leaves",
+   "human": "me",
+   "text": "You may play lands and cast Insect spells from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Zask, Skittering Swarmlord"
+    },
+    {
+     "graveyard": [
+      "me:Nantuko Husk",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "options": {
+      "me:Nantuko Husk": true,
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "leave": "me:Zask, Skittering Swarmlord"
+    },
+    {
+     "options": {
+      "me:Nantuko Husk": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Liliana, Untouched by Death",
+   "variation": "graveyard: Zombie spells this turn, any number",
+   "text": "−3: You may cast Zombie spells from your graveyard this turn.",
+   "steps": [
+    {
+     "put": "me:Liliana, Untouched by Death"
+    },
+    {
+     "graveyard": [
+      "me:Walking Corpse",
+      "me:Diregraf Ghoul",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "options": {
+      "me:Walking Corpse": false
+     }
+    },
+    {
+     "activate": "me:Liliana, Untouched by Death",
+     "loyalty": 2
+    },
+    {
+     "options": {
+      "me:Walking Corpse": true,
+      "me:Diregraf Ghoul": true,
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "play": "me:Walking Corpse"
+    },
+    {
+     "play": "me:Diregraf Ghoul"
+    },
+    {
+     "where": {
+      "me:Walking Corpse": "battlefield",
+      "me:Diregraf Ghoul": "battlefield",
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "graveyard": "me:Nantuko Husk"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Nantuko Husk": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Liliana, Untouched by Death",
+   "variation": "the person: Zombie spells from the graveyard offered this turn",
+   "human": "me",
+   "text": "−3: You may cast Zombie spells from your graveyard this turn.",
+   "steps": [
+    {
+     "put": "me:Liliana, Untouched by Death"
+    },
+    {
+     "graveyard": [
+      "me:Nantuko Husk",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "activate": "me:Liliana, Untouched by Death",
+     "loyalty": 2
+    },
+    {
+     "options": {
+      "me:Nantuko Husk": true,
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vivien, Champion of the Wilds",
+   "variation": "exile: for as long as it remains exiled, only if it's a creature spell",
+   "text": "−2: Look at the top three cards of your library. Exile one face down and put the rest on the bottom of your library in any order. For as long as it remains exiled, you may cast it if it's a creature spell.",
+   "steps": [
+    {
+     "put": "me:Vivien, Champion of the Wilds"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Opt",
+      "me:Divination"
+     ]
+    },
+    {
+     "activate": "me:Vivien, Champion of the Wilds",
+     "loyalty": 1,
+     "keep": "me:Hill Giant",
+     "pickCard": "Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Vivien, Champion of the Wilds",
+   "variation": "exile: a noncreature card exiled this way may not be cast",
+   "text": "−2: Look at the top three cards of your library. Exile one face down and put the rest on the bottom of your library in any order. For as long as it remains exiled, you may cast it if it's a creature spell.",
+   "steps": [
+    {
+     "put": "me:Vivien, Champion of the Wilds"
+    },
+    {
+     "top": [
+      "me:Divination",
+      "me:Opt",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "activate": "me:Vivien, Champion of the Wilds",
+     "loyalty": 1,
+     "keep": "me:Divination",
+     "pickCard": "Divination"
+    },
+    {
+     "where": {
+      "me:Divination": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Divination": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chandra, Dressed to Kill",
+   "variation": "exile: red spells from among them this turn",
+   "text": "−7: Exile the top five cards of your library. You may cast red spells from among them this turn.",
+   "steps": [
+    {
+     "put": "me:Chandra, Dressed to Kill",
+     "counters": {
+      "loyalty": 10
+     }
+    },
+    {
+     "top": [
+      "me:Lightning Bolt",
+      "me:Divination",
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Opt"
+     ]
+    },
+    {
+     "activate": "me:Chandra, Dressed to Kill",
+     "loyalty": 2
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "exile",
+      "me:Divination": "exile",
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": true,
+      "me:Hill Giant": true,
+      "me:Divination": false,
+      "me:Command Tower": false
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chandra, Dressed to Kill",
+   "variation": "the person: only the red cards offered",
+   "human": "me",
+   "text": "−7: Exile the top five cards of your library. You may cast red spells from among them this turn.",
+   "steps": [
+    {
+     "put": "me:Chandra, Dressed to Kill",
+     "counters": {
+      "loyalty": 10
+     }
+    },
+    {
+     "top": [
+      "me:Lightning Bolt",
+      "me:Divination",
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Opt"
+     ]
+    },
+    {
+     "activate": "me:Chandra, Dressed to Kill",
+     "loyalty": 2
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Divination": false,
+      "me:Opt": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mosswood Dreadknight // Dread Whispers",
+   "variation": "graveyard: the dead card as an Adventure until the end of your next turn (sorcery timing)",
+   "text": "When this creature dies, you may cast it from your graveyard as an Adventure until the end of your next turn.",
+   "steps": [
+    {
+     "put": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "options": {
+      "me:Mosswood Dreadknight // Dread Whispers": false
+     }
+    },
+    {
+     "leave": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "where": {
+      "me:Mosswood Dreadknight // Dread Whispers": "graveyard"
+     }
+    },
+    {
+     "options": {
+      "me:Mosswood Dreadknight // Dread Whispers": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Mosswood Dreadknight // Dread Whispers": true
+     }
+    },
+    {
+     "play": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "where": {
+      "me:Mosswood Dreadknight // Dread Whispers": "exile"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mosswood Dreadknight // Dread Whispers",
+   "variation": "graveyard: the permission ends after your next turn",
+   "text": "When this creature dies, you may cast it from your graveyard as an Adventure until the end of your next turn.",
+   "steps": [
+    {
+     "put": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "leave": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Mosswood Dreadknight // Dread Whispers": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mosswood Dreadknight // Dread Whispers",
+   "variation": "the person: the Adventure offered from the graveyard, as a sorcery (not on an opponent's turn)",
+   "human": "me",
+   "text": "When this creature dies, you may cast it from your graveyard as an Adventure until the end of your next turn.",
+   "steps": [
+    {
+     "put": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "leave": "me:Mosswood Dreadknight // Dread Whispers"
+    },
+    {
+     "options": {
+      "me:Mosswood Dreadknight // Dread Whispers": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Mosswood Dreadknight // Dread Whispers": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hildibrand Manderville // Gentleman's Rise",
+   "variation": "the person: the dead card as an Adventure (an instant: on an opponent's turn too)",
+   "text": "When Hildibrand Manderville dies, you may cast it from your graveyard as an Adventure until the end of your next turn.",
+   "steps": [
+    {
+     "put": "me:Hildibrand Manderville // Gentleman's Rise"
+    },
+    {
+     "leave": "me:Hildibrand Manderville // Gentleman's Rise"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Hildibrand Manderville // Gentleman's Rise": true
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hildibrand Manderville // Gentleman's Rise": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Hildibrand Manderville // Gentleman's Rise",
+   "variation": "graveyard: it left the graveyard, the permission is gone",
+   "text": "When Hildibrand Manderville dies, you may cast it from your graveyard as an Adventure until the end of your next turn.",
+   "steps": [
+    {
+     "put": "me:Hildibrand Manderville // Gentleman's Rise"
+    },
+    {
+     "leave": "me:Hildibrand Manderville // Gentleman's Rise"
+    },
+    {
+     "put": "me:Hildibrand Manderville // Gentleman's Rise",
+     "zone": "hand"
+    },
+    {
+     "put": "me:Hildibrand Manderville // Gentleman's Rise",
+     "zone": "graveyard"
+    },
+    {
+     "options": {
+      "me:Hildibrand Manderville // Gentleman's Rise": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Yawgmoth's Will",
+   "variation": "graveyard: lands and spells this turn (a land with the land play)",
+   "text": "Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": false,
+      "me:Command Tower": false
+     }
+    },
+    {
+     "cast": "me:Yawgmoth's Will"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Command Tower": true,
+      "me:Lightning Bolt": true
+     }
+    },
+    {
+     "play": "me:Command Tower"
+    },
+    {
+     "landsPlayedIs": {
+      "me": 1
+     }
+    },
+    {
+     "where": {
+      "me:Command Tower": "battlefield"
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Yawgmoth's Will",
+   "variation": "graveyard: the permission ends with the turn",
+   "text": "Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "cast": "me:Yawgmoth's Will"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false,
+      "me:Command Tower": false,
+      "me:Lightning Bolt": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Yawgmoth's Will",
+   "variation": "the person: graveyard lands and spells offered this turn",
+   "human": "me",
+   "text": "Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "cast": "me:Yawgmoth's Will"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Command Tower": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Magus of the Will",
+   "variation": "graveyard: lands and spells this turn (activated)",
+   "text": "{2}{B}, {T}, Exile this creature: Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+   "steps": [
+    {
+     "put": "me:Magus of the Will"
+    },
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "activate": "me:Magus of the Will"
+    },
+    {
+     "where": {
+      "me:Magus of the Will": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gaea's Will",
+   "variation": "graveyard: lands and spells this turn (cast without paying)",
+   "text": "Suspend 4—{G}. Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Command Tower",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "cast": "me:Gaea's Will",
+     "mode": "free"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Command Tower"
+    },
+    {
+     "where": {
+      "me:Command Tower": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nivix, Aerie of the Firemind",
+   "variation": "exile: until your next turn, only an instant or sorcery (on an opponent's turn too)",
+   "text": "{2}{U}{R}, {T}: Exile the top card of your library. Until your next turn, you may cast it if it's an instant or sorcery spell.",
+   "steps": [
+    {
+     "put": "me:Nivix, Aerie of the Firemind"
+    },
+    {
+     "top": "me:Lightning Bolt"
+    },
+    {
+     "activate": "me:Nivix, Aerie of the Firemind"
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": true
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Lightning Bolt": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Nivix, Aerie of the Firemind",
+   "variation": "exile: a creature card exiled this way may not be cast",
+   "text": "{2}{U}{R}, {T}: Exile the top card of your library. Until your next turn, you may cast it if it's an instant or sorcery spell.",
+   "steps": [
+    {
+     "put": "me:Nivix, Aerie of the Firemind"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Nivix, Aerie of the Firemind"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nivix, Aerie of the Firemind",
+   "variation": "the person: the instant offered from exile",
+   "human": "me",
+   "text": "{2}{U}{R}, {T}: Exile the top card of your library. Until your next turn, you may cast it if it's an instant or sorcery spell.",
+   "steps": [
+    {
+     "put": "me:Nivix, Aerie of the Firemind"
+    },
+    {
+     "top": "me:Divination"
+    },
+    {
+     "activate": "me:Nivix, Aerie of the Firemind"
+    },
+    {
+     "options": {
+      "me:Divination": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Galvanoth",
+   "variation": "library top: free now, only an instant or sorcery",
+   "text": "At the beginning of your upkeep, you may look at the top card of your library. You may cast it without paying its mana cost if it's an instant or sorcery spell.",
+   "steps": [
+    {
+     "put": "me:Galvanoth"
+    },
+    {
+     "top": "me:Divination"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "fire": "me:Galvanoth"
+    },
+    {
+     "where": {
+      "me:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Galvanoth",
+   "variation": "library top: a creature stays on top",
+   "text": "At the beginning of your upkeep, you may look at the top card of your library. You may cast it without paying its mana cost if it's an instant or sorcery spell.",
+   "steps": [
+    {
+     "put": "me:Galvanoth"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Galvanoth"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Worldsoul's Rage",
+   "variation": "T3 put up to X land cards from your hand and/or graveyard onto the battlefield tapped",
+   "text": "X = 2: a land from the hand and one from the graveyard enter tapped; X damage to the target",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Command Tower"
+      ]
+     }
+    },
+    {
+     "graveyard": "me:Evolving Wilds"
+    },
+    {
+     "pilot": {
+      "me": {
+       "pickCard": "Command Tower"
+      }
+     }
+    },
+    {
+     "cast": "me:Worldsoul's Rage",
+     "x": 2,
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "me:Command Tower": "battlefield",
+      "me:Evolving Wilds": "battlefield"
+     }
+    },
+    {
+     "permIs": {
+      "me:Command Tower": {
+       "tapped": true
+      },
+      "me:Evolving Wilds": {
+       "tapped": true
+      }
+     }
+    },
+    {
+     "count": {
+      "op:life": 38
+     }
+    }
+   ]
+  },
+  {
+   "card": "Worldsoul's Rage",
+   "variation": "T3 up to X land cards: no more than X",
+   "text": "X = 1: one of the two lands only",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Command Tower"
+      ]
+     }
+    },
+    {
+     "graveyard": "me:Evolving Wilds"
+    },
+    {
+     "pilot": {
+      "me": {
+       "pickCard": "Command Tower"
+      }
+     }
+    },
+    {
+     "cast": "me:Worldsoul's Rage",
+     "x": 1,
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:Command Tower": 1,
+      "me:Evolving Wilds": 0,
+      "op:life": 39
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dread Tiller",
+   "variation": "a land card from your hand or graveyard onto the battlefield tapped",
+   "text": "a creature with a -1/-1 counter dies: a land from the graveyard enters tapped",
+   "steps": [
+    {
+     "put": "me:Dread Tiller"
+    },
+    {
+     "graveyard": "me:Evolving Wilds"
+    },
+    {
+     "fire": "me:Dread Tiller",
+     "k": 1
+    },
+    {
+     "where": {
+      "me:Evolving Wilds": "battlefield"
+     }
+    },
+    {
+     "permIs": {
+      "me:Evolving Wilds": {
+       "tapped": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bonny Pall, Clearcutter",
+   "variation": "a land card from your hand or graveyard onto the battlefield tapped",
+   "text": "whenever you attack: draw, then a land from the hand enters (untapped)",
+   "steps": [
+    {
+     "put": "me:Bonny Pall, Clearcutter"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Command Tower"
+      ]
+     }
+    },
+    {
+     "fire": "me:Bonny Pall, Clearcutter",
+     "k": 1
+    },
+    {
+     "where": {
+      "me:Command Tower": "battlefield"
+     }
+    },
+    {
+     "permIs": {
+      "me:Command Tower": {
+       "tapped": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dauthi Voidwalker",
+   "variation": "exile: choose a card, play it this turn without paying (the free play filed as a cost_reduction)",
+   "text": "{T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it. You may play it this turn without paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Dauthi Voidwalker"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "leave": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": false
+     }
+    },
+    {
+     "activate": "me:Dauthi Voidwalker",
+     "k": 0
+    },
+    {
+     "options": {
+      "op:Hill Giant@me": true
+     }
+    },
+    {
+     "play": "op:Hill Giant",
+     "by": "me",
+     "pool": 0
+    },
+    {
+     "where": {
+      "me:Dauthi Voidwalker": "graveyard"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Theater of Horrors",
+   "variation": "T8 exiled with it: during your turn, if an opponent lost life this turn (asked each time)",
+   "seats": 3,
+   "text": "During your turn, if an opponent lost life this turn, you may play lands and cast spells from among cards exiled with this enchantment.",
+   "steps": [
+    {
+     "put": "me:Theater of Horrors"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Theater of Horrors"
+     }
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "loseLife": {
+      "op": 1
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Theater of Horrors",
+   "variation": "T8 exiled with it: your own loss of life is not an opponent's; the second opponent's is",
+   "seats": 3,
+   "text": "you lose 2 life: not playable; op2 loses 1: playable",
+   "steps": [
+    {
+     "put": "me:Theater of Horrors"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Theater of Horrors"
+     }
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "loseLife": {
+      "me": 2
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "loseLife": {
+      "op2": 1
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "play": "me:Hill Giant",
+     "pool": 4
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Theater of Horrors",
+   "variation": "T8 exiled with it: a land may be played once an opponent lost life",
+   "seats": 3,
+   "text": "Command Tower exiled with it: played after the opponent lost life",
+   "steps": [
+    {
+     "put": "me:Theater of Horrors"
+    },
+    {
+     "exileWith": {
+      "me:Command Tower": "me:Theater of Horrors"
+     }
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "options": {
+      "me:Command Tower": false
+     }
+    },
+    {
+     "loseLife": {
+      "op": 3
+     }
+    },
+    {
+     "options": {
+      "me:Command Tower": true
+     }
+    },
+    {
+     "play": "me:Command Tower"
+    },
+    {
+     "count": {
+      "me:Command Tower": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thundermane Dragon",
+   "variation": "T8 top of library: creature spells with power 4 or greater; cast this way it gains haste until end of turn",
+   "text": "You may cast creature spells with power 4 or greater from the top of your library. If you cast a creature spell this way, it gains haste until end of turn.",
+   "steps": [
+    {
+     "put": "me:Thundermane Dragon"
+    },
+    {
+     "top": "me:Shivan Dragon"
+    },
+    {
+     "options": {
+      "me:Shivan Dragon": true
+     }
+    },
+    {
+     "play": "me:Shivan Dragon",
+     "pool": 7
+    },
+    {
+     "count": {
+      "me:Shivan Dragon": 1
+     }
+    },
+    {
+     "hasKw": {
+      "me:Shivan Dragon": {
+       "haste": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thundermane Dragon",
+   "variation": "T8 top of library: power 1 and a noncreature card may not be cast",
+   "text": "Llanowar Elves (power 1) on top: not offered; Sol Ring on top: not offered",
+   "steps": [
+    {
+     "put": "me:Thundermane Dragon"
+    },
+    {
+     "top": "me:Llanowar Elves"
+    },
+    {
+     "options": {
+      "me:Llanowar Elves": false
+     }
+    },
+    {
+     "top": "me:Sol Ring"
+    },
+    {
+     "options": {
+      "me:Sol Ring": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thundermane Dragon",
+   "variation": "T8 top of library: the same creature cast from the hand gets no haste",
+   "text": "Serra Angel (power 4) on top is offered; Shivan Dragon cast from hand has no haste",
+   "steps": [
+    {
+     "put": "me:Thundermane Dragon"
+    },
+    {
+     "top": "me:Serra Angel"
+    },
+    {
+     "options": {
+      "me:Serra Angel": true
+     }
+    },
+    {
+     "cast": "me:Shivan Dragon",
+     "pool": 7
+    },
+    {
+     "count": {
+      "me:Shivan Dragon": 1
+     }
+    },
+    {
+     "hasKw": {
+      "me:Shivan Dragon": {
+       "haste": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fortune Teller's Talent",
+   "variation": "top of the library, as long as you've cast a spell this turn (Class level 2)",
+   "text": "As long as you've cast a spell this turn, you may play cards from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Fortune Teller's Talent",
+     "level": 2
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "cast": "me:Sol Ring"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "top": [
+      "me:Island"
+     ]
+    },
+    {
+     "options": {
+      "me:Island": true
+     }
+    },
+    {
+     "play": "me:Island"
+    },
+    {
+     "landsPlayed": {
+      "me": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fortune Teller's Talent",
+   "variation": "top of the library, as long as: an AI seat, and level 1 gives nothing",
+   "text": "As long as you've cast a spell this turn, you may play cards from the top of your library.",
+   "steps": [
+    {
+     "turn": "op"
+    },
+    {
+     "put": "op:Fortune Teller's Talent",
+     "level": 2
+    },
+    {
+     "put": "me:Fortune Teller's Talent"
+    },
+    {
+     "top": [
+      "op:Hill Giant",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "options": {
+      "op:Hill Giant": false
+     }
+    },
+    {
+     "cast": "op:Sol Ring"
+    },
+    {
+     "options": {
+      "op:Hill Giant": true
+     }
+    },
+    {
+     "play": "op:Hill Giant"
+    },
+    {
+     "options": {
+      "me:Serra Angel": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Verge Rangers",
+   "variation": "top of the library, as long as an opponent controls more lands than you",
+   "text": "As long as an opponent controls more lands than you, you may play lands from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Verge Rangers"
+    },
+    {
+     "top": [
+      "me:Island"
+     ]
+    },
+    {
+     "options": {
+      "me:Island": false
+     }
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "options": {
+      "me:Island": true
+     }
+    },
+    {
+     "play": "me:Island"
+    },
+    {
+     "landsPlayed": {
+      "me": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Neyali, Suns' Vanguard",
+   "variation": "exile: during any turn you attacked with a token, you may play that card",
+   "text": "Whenever one or more tokens you control attack a player, exile the top card of your library. During any turn you attacked with a token, you may play that card.",
+   "steps": [
+    {
+     "put": "me:Neyali, Suns' Vanguard"
+    },
+    {
+     "put": "me:Llanowar Elves",
+     "token": true
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "attack": [
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "zone": {
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "attack": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "put": "me:Grizzly Bears",
+     "token": true
+    },
+    {
+     "attack": [
+      "me:Grizzly Bears"
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "zone": {
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Neyali, Suns' Vanguard",
+   "variation": "exile: during any turn you attacked with a token: an AI seat, not on another player's turn",
+   "text": "During any turn you attacked with a token, you may play that card.",
+   "steps": [
+    {
+     "turn": "op"
+    },
+    {
+     "put": "op:Neyali, Suns' Vanguard"
+    },
+    {
+     "put": "op:Llanowar Elves",
+     "token": true
+    },
+    {
+     "top": [
+      "op:Lightning Bolt"
+     ]
+    },
+    {
+     "attack": [
+      "op:Llanowar Elves"
+     ]
+    },
+    {
+     "zone": {
+      "op:Lightning Bolt": "exile"
+     }
+    },
+    {
+     "options": {
+      "op:Lightning Bolt": true
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "op:Lightning Bolt": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sword of Hearth and Home",
+   "variation": "put both cards: the creature this ability exiled and the basic land its search found",
+   "text": "Whenever equipped creature deals combat damage to a player, exile up to one target creature you own, then search your library for a basic land card. Put both cards onto the battlefield under your control, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Sword of Hearth and Home"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "top": [
+      "me:Lightning Bolt",
+      "me:Plains"
+     ]
+    },
+    {
+     "fire": "me:Sword of Hearth and Home",
+     "event": "deal_combat_damage",
+     "opp": "op",
+     "aims": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Plains": "battlefield",
+      "me:Lightning Bolt": "library",
+      "op:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "permIs": {
+      "me:Hill Giant": {
+       "tapped": false,
+       "counters": {
+        "+1/+1": 0
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sword of Hearth and Home",
+   "variation": "put both cards: an opponent's creature is not 'a creature you own'; the land alone enters (AI seat)",
+   "text": "exile up to one target creature you own",
+   "steps": [
+    {
+     "turn": "op"
+    },
+    {
+     "put": "op:Sword of Hearth and Home"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "top": [
+      "op:Plains"
+     ]
+    },
+    {
+     "fire": "op:Sword of Hearth and Home",
+     "event": "deal_combat_damage",
+     "opp": "me",
+     "aims": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "op:Plains": "battlefield"
+     }
+    },
+    {
+     "permIs": {
+      "me:Hill Giant": {
+       "tapped": false,
+       "counters": {
+        "+1/+1": 1
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tinybones, Bauble Burglar",
+   "variation": "exile: cards you don't own with stash counters, during your turn, mana of any type",
+   "text": "Whenever an opponent discards a card, exile it from their graveyard with a stash counter on it. During your turn, you may play cards you don't own with stash counters on them from exile, and mana of any type can be spent to cast those spells.",
+   "steps": [
+    {
+     "put": "me:Tinybones, Bauble Burglar"
+    },
+    {
+     "put": "op:Serra Angel",
+     "zone": "graveyard"
+    },
+    {
+     "put": "op2:Command Tower",
+     "zone": "graveyard"
+    },
+    {
+     "fire": "me:Tinybones, Bauble Burglar",
+     "event": "discard",
+     "evtObj": "op:Serra Angel",
+     "controller": "opp"
+    },
+    {
+     "fire": "me:Tinybones, Bauble Burglar",
+     "event": "discard",
+     "evtObj": "op2:Command Tower",
+     "controller": "opp"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile",
+      "op2:Command Tower": "exile"
+     }
+    },
+    {
+     "options": {
+      "op:Serra Angel@me": true,
+      "op2:Command Tower@me": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "op:Serra Angel@me": false
+     }
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "play": "op:Serra Angel",
+     "by": "me",
+     "colour": "C",
+     "pool": 5
+    }
+   ],
+   "seats": 3,
+   "human": "me"
+  },
+  {
+   "card": "Tinybones, Bauble Burglar",
+   "variation": "exile: a card without a stash counter, and an AI seat's own exiled card, are not offered",
+   "text": "you may play cards you don't own with stash counters on them from exile",
+   "steps": [
+    {
+     "turn": "op"
+    },
+    {
+     "put": "op:Tinybones, Bauble Burglar"
+    },
+    {
+     "put": "me:Hill Giant",
+     "zone": "exile"
+    },
+    {
+     "put": "op:Serra Angel",
+     "zone": "exile",
+     "counters": {
+      "stash": 1
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant@op": false,
+      "op:Serra Angel": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Scholar of New Horizons",
+   "variation": "searched card: onto the battlefield tapped if an opponent controls more lands, else into your hand",
+   "text": "Search your library for a Plains card and reveal it. If an opponent controls more lands than you, you may put that card onto the battlefield tapped. If you don't put the card onto the battlefield, put it into your hand. Then shuffle.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Scholar of New Horizons"
+    },
+    {
+     "put": "op2:Forest"
+    },
+    {
+     "top": [
+      "me:Plains"
+     ]
+    },
+    {
+     "activate": "me:Scholar of New Horizons"
+    },
+    {
+     "where": {
+      "me:Plains": "battlefield"
+     }
+    },
+    {
+     "permIs": {
+      "me:Plains": {
+       "tapped": true,
+       "counters": {}
+      },
+      "me:Scholar of New Horizons": {
+       "tapped": true,
+       "counters": {
+        "+1/+1": 0
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Scholar of New Horizons",
+   "variation": "searched card: no opponent with more lands, into your hand (AI seat)",
+   "text": "If you don't put the card onto the battlefield, put it into your hand.",
+   "steps": [
+    {
+     "turn": "op"
+    },
+    {
+     "put": "op:Scholar of New Horizons"
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "top": [
+      "op:Plains"
+     ]
+    },
+    {
+     "activate": "op:Scholar of New Horizons"
+    },
+    {
+     "where": {
+      "op:Plains": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Scholar of New Horizons",
+   "variation": "searched card: the person declines to put it onto the battlefield, so it goes to the hand",
+   "text": "you may put that card onto the battlefield tapped. If you don't put the card onto the battlefield, put it into your hand.",
+   "human": "me",
+   "answers": {
+    "may": false
+   },
+   "steps": [
+    {
+     "put": "me:Scholar of New Horizons"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "top": [
+      "me:Plains"
+     ]
+    },
+    {
+     "activate": "me:Scholar of New Horizons"
+    },
+    {
+     "where": {
+      "me:Plains": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Brainstealer Dragon",
+   "variation": "T30: an end-step exile of each opponent's top card, 'for as long as they remain exiled', and 'If you cast a spell this way, you may spend mana as though it were mana of any color to cast it' (the cost_reduction split carried by the permission); WHO: the owner loses life as it enters under your control",
+   "text": "At the beginning of your end step, exile the top card of each opponent's library. You may play those cards for as long as they remain exiled. If you cast a spell this way, you may spend mana as though it were mana of any color to cast it.",
+   "steps": [
+    {
+     "put": "me:Brainstealer Dragon"
+    },
+    {
+     "top": [
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "fire": "me:Brainstealer Dragon",
+     "event": "end_step"
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me"
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "op:Serra Angel@me": true
+     }
+    },
+    {
+     "play": "op:Serra Angel",
+     "by": "me",
+     "colour": "R",
+     "pool": 5
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    },
+    {
+     "lifeIs": {
+      "op": 35,
+      "me": 40
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Outrageous Robbery",
+   "variation": "T33: a spell's 'If you cast a spell this way, you may spend mana as though it were mana of any type to cast it' (the cost_reduction split carried by the permission, read/cost.js); WHO: the target opponent's cards, played by you",
+   "text": "Target opponent exiles the top X cards of their library face down. You may look at and play those cards for as long as they remain exiled. If you cast a spell this way, you may spend mana as though it were mana of any type to cast it.",
+   "steps": [
+    {
+     "top": [
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "mark": [
+      "op:exile"
+     ]
+    },
+    {
+     "cast": "me:Outrageous Robbery",
+     "aim": "player:op",
+     "x": 2
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile"
+     }
+    },
+    {
+     "count": {
+      "op:exile": "+2"
+     }
+    },
+    {
+     "faceDown": {
+      "op:Serra Angel": true
+     }
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me"
+     }
+    },
+    {
+     "play": "op:Serra Angel",
+     "by": "me",
+     "colour": "R",
+     "pool": 5
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1,
+      "op:exile": "+1"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Rakdos, the Muscle",
+   "variation": "T33: a trigger's 'mana of any type can be spent to cast those spells' (the cost_reduction split carried by the permission); sacrificing Hill Giant (mana value 4) exiles four from the target player",
+   "text": "Whenever you sacrifice another creature, exile cards equal to its mana value from the top of target player's library. Until your next end step, you may play those cards, and mana of any type can be spent to cast those spells.",
+   "steps": [
+    {
+     "put": "me:Rakdos, the Muscle"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "top": [
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "mark": [
+      "op:exile"
+     ]
+    },
+    {
+     "activate": "me:Rakdos, the Muscle",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "op:Serra Angel": "exile"
+     }
+    },
+    {
+     "count": {
+      "op:exile": "+4"
+     }
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me"
+     }
+    },
+    {
+     "play": "op:Serra Angel",
+     "by": "me",
+     "colour": "B",
+     "pool": 5
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel"
+    ],
+    "me": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Hunted Wumpus",
+   "variation": "each other player may put a creature card from their hand (three seats; not the controller)",
+   "seats": 3,
+   "text": "When this creature enters, each other player may put a creature card from their hand onto the battlefield.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ],
+      "op": [
+       "Atsushi, the Blazing Sky"
+      ],
+      "op2": [
+       "Courser of Kruphix",
+       "Opt"
+      ]
+     }
+    },
+    {
+     "put": "me:Hunted Wumpus"
+    },
+    {
+     "fire": "me:Hunted Wumpus"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "op:Atsushi, the Blazing Sky": "battlefield",
+      "op2:Courser of Kruphix": "battlefield",
+      "op2:Opt": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hunted Wumpus",
+   "variation": "the person on an opponent's seat may decline",
+   "seats": 3,
+   "human": "op",
+   "answers": {
+    "cards": []
+   },
+   "text": "When this creature enters, each other player may put a creature card from their hand onto the battlefield.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Atsushi, the Blazing Sky"
+      ],
+      "op2": [
+       "Courser of Kruphix"
+      ]
+     }
+    },
+    {
+     "put": "me:Hunted Wumpus"
+    },
+    {
+     "fire": "me:Hunted Wumpus"
+    },
+    {
+     "asked": {
+      "cards": true
+     }
+    },
+    {
+     "where": {
+      "op:Atsushi, the Blazing Sky": "hand",
+      "op2:Courser of Kruphix": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Iwamori of the Open Fist",
+   "variation": "each opponent may put a legendary creature card only (three seats)",
+   "seats": 3,
+   "text": "When Iwamori enters, each opponent may put a legendary creature card from their hand onto the battlefield.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Atsushi, the Blazing Sky"
+      ],
+      "op": [
+       "Hill Giant",
+       "Laelia, the Blade Reforged"
+      ],
+      "op2": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "put": "me:Iwamori of the Open Fist"
+    },
+    {
+     "fire": "me:Iwamori of the Open Fist"
+    },
+    {
+     "where": {
+      "me:Atsushi, the Blazing Sky": "hand",
+      "op:Laelia, the Blade Reforged": "battlefield",
+      "op:Hill Giant": "hand",
+      "op2:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Charmed Griffin",
+   "variation": "each other player may put an artifact or enchantment card (word order: onto the battlefield from their hand)",
+   "seats": 3,
+   "text": "When this creature enters, each other player may put an artifact or enchantment card onto the battlefield from their hand.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Sol Ring"
+      ],
+      "op": [
+       "Sol Ring",
+       "Hill Giant"
+      ],
+      "op2": [
+       "Future Sight"
+      ]
+     }
+    },
+    {
+     "put": "me:Charmed Griffin"
+    },
+    {
+     "fire": "me:Charmed Griffin"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "hand",
+      "op:Sol Ring": "battlefield",
+      "op:Hill Giant": "hand",
+      "op2:Future Sight": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tempting Wurm",
+   "variation": "each opponent may put any number of permanent cards (three seats)",
+   "seats": 3,
+   "text": "When this creature enters, each opponent may put any number of artifact, creature, enchantment, and/or land cards from their hand onto the battlefield.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ],
+      "op": [
+       "Sol Ring",
+       "Hill Giant",
+       "Command Tower",
+       "Opt"
+      ],
+      "op2": [
+       "Future Sight"
+      ]
+     }
+    },
+    {
+     "put": "me:Tempting Wurm"
+    },
+    {
+     "fire": "me:Tempting Wurm"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "op:Sol Ring": "battlefield",
+      "op:Hill Giant": "battlefield",
+      "op:Command Tower": "battlefield",
+      "op:Opt": "hand",
+      "op2:Future Sight": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tempting Wurm",
+   "variation": "the person on an opponent's seat chooses some of them",
+   "seats": 2,
+   "human": "op",
+   "answers": {
+    "cards": [
+     "Sol Ring"
+    ]
+   },
+   "text": "When this creature enters, each opponent may put any number of artifact, creature, enchantment, and/or land cards from their hand onto the battlefield.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Sol Ring",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "put": "me:Tempting Wurm"
+    },
+    {
+     "fire": "me:Tempting Wurm"
+    },
+    {
+     "asked": {
+      "cards": true
+     }
+    },
+    {
+     "where": {
+      "op:Sol Ring": "battlefield",
+      "op:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Endless Horizons",
+   "variation": "you may put one card you own exiled with this into your hand (chosen; not another player's card)",
+   "seats": 3,
+   "text": "At the beginning of your upkeep, you may put a card you own exiled with this enchantment into your hand.",
+   "steps": [
+    {
+     "put": "me:Endless Horizons"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Endless Horizons",
+      "me:Opt": "me:Endless Horizons",
+      "op:Sol Ring": "me:Endless Horizons"
+     }
+    },
+    {
+     "fire": "me:Endless Horizons",
+     "k": 1,
+     "pickCard": "Opt"
+    },
+    {
+     "where": {
+      "me:Opt": "hand",
+      "me:Hill Giant": "exile",
+      "op:Sol Ring": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Endless Horizons",
+   "variation": "declined: nothing moves",
+   "seats": 2,
+   "text": "At the beginning of your upkeep, you may put a card you own exiled with this enchantment into your hand.",
+   "steps": [
+    {
+     "put": "me:Endless Horizons"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Endless Horizons"
+     }
+    },
+    {
+     "fire": "me:Endless Horizons",
+     "k": 1,
+     "decline": true
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bottled Cloister",
+   "variation": "return all cards you own exiled with this to your hand, then draw (not another player's card)",
+   "seats": 3,
+   "text": "At the beginning of your upkeep, return all cards you own exiled with this artifact to your hand, then draw a card.",
+   "steps": [
+    {
+     "put": "me:Bottled Cloister"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Bottled Cloister",
+      "me:Opt": "me:Bottled Cloister",
+      "op:Sol Ring": "me:Bottled Cloister"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    },
+    {
+     "fire": "me:Bottled Cloister",
+     "k": 1
+    },
+    {
+     "where": {
+      "me:Opt": "hand",
+      "me:Hill Giant": "hand",
+      "op:Sol Ring": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 3,
+      "op:hand": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Moonring Mirror",
+   "variation": "if you exile your hand, put all OTHER cards you own exiled with this into your hand",
+   "seats": 2,
+   "text": "At the beginning of your upkeep, you may exile all cards from your hand face down. If you do, put all other cards you own exiled with this artifact into your hand.",
+   "steps": [
+    {
+     "put": "me:Moonring Mirror"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Moonring Mirror"
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Opt"
+      ]
+     }
+    },
+    {
+     "fire": "me:Moonring Mirror",
+     "k": 1
+    },
+    {
+     "where": {
+      "me:Opt": "exile",
+      "me:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Moonring Mirror",
+   "variation": "declined: nothing moves",
+   "seats": 2,
+   "text": "At the beginning of your upkeep, you may exile all cards from your hand face down. If you do, put all other cards you own exiled with this artifact into your hand.",
+   "steps": [
+    {
+     "put": "me:Moonring Mirror"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Moonring Mirror"
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Opt"
+      ]
+     }
+    },
+    {
+     "fire": "me:Moonring Mirror",
+     "k": 1,
+     "decline": true
+    },
+    {
+     "where": {
+      "me:Opt": "hand",
+      "me:Hill Giant": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Evendo Brushrazer",
+   "variation": "T82 exiled with it: during your turn, as long as you've sacrificed a nontoken permanent this turn (asked each time)",
+   "seats": 3,
+   "text": "During your turn, as long as you've sacrificed a nontoken permanent this turn, you may play cards exiled with this creature.",
+   "steps": [
+    {
+     "put": "me:Evendo Brushrazer"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "sacrifice": "me:Forest"
+    },
+    {
+     "exiledWith": {
+      "me:Hill Giant": "me:Evendo Brushrazer"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "playable": {
+      "me:Hill Giant": "me"
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Evendo Brushrazer",
+   "variation": "T82 exiled with it: a token sacrificed is not a nontoken permanent; an opponent's sacrifice is not yours",
+   "seats": 3,
+   "text": "token sacrificed: not playable; op sacrifices a land: not playable; you sacrifice a land: playable",
+   "steps": [
+    {
+     "put": "me:Evendo Brushrazer"
+    },
+    {
+     "put": "me:Forest",
+     "token": true
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Evendo Brushrazer"
+     }
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "sacrifice": "me:Forest"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "sacrifice": "op:Forest"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "sacrifice": "me:Plains"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "play": "me:Hill Giant",
+     "pool": 4
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1194 @@
+{
+ "part": "skip_step",
+ "ops": [
+  "skip_step"
+ ],
+ "rows": [
+  {
+   "card": "Necropotence",
+   "variation": "static: skip your draw step (every draw step of yours, not the opponent's)",
+   "text": "Skip your draw step.",
+   "steps": [
+    {
+     "put": "me:Necropotence"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "said:me:draw step skipped": "said:me:draw step skipped"
+     }
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "notsaid:op:draw step skipped": "notsaid:op:draw step skipped"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Necrodominance",
+   "variation": "static: skip your draw step (every draw step of yours, not the opponent's)",
+   "text": "Skip your draw step.",
+   "steps": [
+    {
+     "put": "me:Necrodominance"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "said:me:draw step skipped": "said:me:draw step skipped"
+     }
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "notsaid:op:draw step skipped": "notsaid:op:draw step skipped"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Damia, Sage of Stone",
+   "variation": "static: skip your draw step (every draw step of yours, not the opponent's)",
+   "text": "Skip your draw step.",
+   "steps": [
+    {
+     "put": "me:Damia, Sage of Stone"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "said:me:draw step skipped": "said:me:draw step skipped"
+     }
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "notsaid:op:draw step skipped": "notsaid:op:draw step skipped"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stasis",
+   "variation": "static: players / each player skip their untap steps",
+   "text": "Players skip their untap steps.",
+   "steps": [
+    {
+     "put": "me:Stasis"
+    },
+    {
+     "put": "op:Hill Giant",
+     "tapped": true
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "said:op:untap step skipped": "said:op:untap step skipped"
+     }
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sands of Time",
+   "variation": "static: players / each player skip their untap steps",
+   "text": "Players skip their untap steps.",
+   "steps": [
+    {
+     "put": "me:Sands of Time"
+    },
+    {
+     "put": "op:Hill Giant",
+     "tapped": true
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "said:op:untap step skipped": "said:op:untap step skipped"
+     }
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Eon Hub",
+   "variation": "static: players skip their upkeep steps",
+   "text": "Players skip their upkeep steps.",
+   "steps": [
+    {
+     "put": "me:Eon Hub"
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "said:op:upkeep step skipped": "said:op:upkeep step skipped"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stonehorn Dignitary",
+   "variation": "next: target opponent / target player skips their next combat phase (then only that one)",
+   "text": "Stonehorn Dignitary",
+   "steps": [
+    {
+     "put": "me:Stonehorn Dignitary"
+    },
+    {
+     "fire": "me:Stonehorn Dignitary",
+     "k": 0,
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "skips:op:combat:1": "skips:op:combat:1"
+     }
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "said:op:combat phase skipped": "said:op:combat phase skipped",
+      "skips:op:combat:0": "skips:op:combat:0"
+     }
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "notsaid:op:combat phase skipped": "notsaid:op:combat phase skipped"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blinding Angel",
+   "variation": "next: that player (combat damage) skips their next combat phase",
+   "text": "Whenever this creature deals combat damage to a player, that player skips their next combat phase.",
+   "steps": [
+    {
+     "put": "me:Blinding Angel"
+    },
+    {
+     "fire": "me:Blinding Angel",
+     "opp": "op"
+    },
+    {
+     "expect": {
+      "skips:op:combat:1": "skips:op:combat:1"
+     }
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "said:op:combat phase skipped": "said:op:combat phase skipped"
+     }
+    }
+   ]
+  },
+  {
+   "card": "False Peace",
+   "variation": "next: all combat phases of target player's next turn",
+   "text": "Target player skips all combat phases of their next turn.",
+   "steps": [
+    {
+     "cast": "me:False Peace",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "skips:op:all_combat:1": "skips:op:all_combat:1"
+     }
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "said:op:combat phase skipped": "said:op:combat phase skipped",
+      "skips:op:all_combat:0": "skips:op:all_combat:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Empty City Ruse",
+   "variation": "next: all combat phases of target opponent's next turn",
+   "text": "Target opponent skips all combat phases of their next turn.",
+   "steps": [
+    {
+     "cast": "me:Empty City Ruse",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "skips:op:all_combat:1": "skips:op:all_combat:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Moment of Silence",
+   "variation": "next: target player skips their next combat phase this turn (used up this turn only)",
+   "text": "Target player skips their next combat phase this turn.",
+   "steps": [
+    {
+     "cast": "me:Moment of Silence",
+     "aim": "player:me"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "said:me:combat phase skipped": "said:me:combat phase skipped"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Yosei, the Morning Star",
+   "variation": "next: target player skips their next untap step",
+   "text": "When Yosei dies, target player skips their next untap step. Tap up to five target permanents that player controls.",
+   "steps": [
+    {
+     "put": "me:Yosei, the Morning Star"
+    },
+    {
+     "put": "op:Hill Giant",
+     "tapped": true
+    },
+    {
+     "fire": "me:Yosei, the Morning Star",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "skips:op:untap:1": "skips:op:untap:1"
+     }
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "said:op:untap step skipped": "said:op:untap step skipped"
+     }
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "notsaid:op:untap step skipped": "notsaid:op:untap step skipped"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Brine Elemental",
+   "variation": "next: each opponent skips their next untap step",
+   "text": "When this creature is turned face up, each opponent skips their next untap step.",
+   "steps": [
+    {
+     "put": "me:Brine Elemental"
+    },
+    {
+     "fire": "me:Brine Elemental"
+    },
+    {
+     "expect": {
+      "skips:op:untap:1": "skips:op:untap:1",
+      "skips:op2:untap:1": "skips:op2:untap:1",
+      "skips:me:untap:0": "skips:me:untap:0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Shisato, Whispering Hunter",
+   "variation": "next: that player skips their next untap step",
+   "text": "Whenever Shisato deals combat damage to a player, that player skips their next untap step.",
+   "steps": [
+    {
+     "put": "me:Shisato, Whispering Hunter"
+    },
+    {
+     "fire": "me:Shisato, Whispering Hunter",
+     "k": 1,
+     "opp": "op"
+    },
+    {
+     "expect": {
+      "skips:op:untap:1": "skips:op:untap:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dovin, Architect of Law",
+   "variation": "next: that player (target opponent of the loyalty ability)",
+   "text": "\u22129: Tap all permanents target opponent controls. That player skips their next untap step.",
+   "steps": [
+    {
+     "put": "me:Dovin, Architect of Law",
+     "counters": {
+      "loyalty": 9
+     }
+    },
+    {
+     "activate": "me:Dovin, Architect of Law",
+     "loyalty": 2,
+     "pool": 12,
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "skips:op:untap:1": "skips:op:untap:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Avizoa",
+   "variation": "next: you skip your next untap step (activated)",
+   "text": "{0}: This creature gets +2/+2 until end of turn. You skip your next untap step.",
+   "steps": [
+    {
+     "put": "me:Avizoa"
+    },
+    {
+     "activate": "me:Avizoa"
+    },
+    {
+     "expect": {
+      "skips:me:untap:1": "skips:me:untap:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Savor the Moment",
+   "variation": "next: skip the untap step of the extra turn",
+   "text": "Take an extra turn after this one. Skip the untap step of that turn.",
+   "steps": [
+    {
+     "cast": "me:Savor the Moment"
+    },
+    {
+     "expect": {
+      "skips:me:untap:1": "skips:me:untap:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fatigue",
+   "variation": "next: target player skips their next draw step",
+   "text": "Target player skips their next draw step.",
+   "steps": [
+    {
+     "cast": "me:Fatigue",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "skips:op:draw:1": "skips:op:draw:1"
+     }
+    },
+    {
+     "mark": [
+      "op:hand"
+     ]
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "said:op:draw step skipped": "said:op:draw step skipped"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Molten Firebird",
+   "variation": "next: you skip your next draw step (dies)",
+   "text": "When this creature dies, return it ... and you skip your next draw step.",
+   "steps": [
+    {
+     "put": "me:Molten Firebird"
+    },
+    {
+     "leave": "me:Molten Firebird"
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "skips:me:draw:1": "skips:me:draw:1"
+     }
+    },
+    {
+     "where": {
+      "me:Molten Firebird": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ivory Gargoyle",
+   "variation": "next: you skip your next draw step (dies)",
+   "text": "When this creature dies, return it ... and you skip your next draw step.",
+   "steps": [
+    {
+     "put": "me:Ivory Gargoyle"
+    },
+    {
+     "leave": "me:Ivory Gargoyle"
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "skips:me:draw:1": "skips:me:draw:1"
+     }
+    },
+    {
+     "where": {
+      "me:Ivory Gargoyle": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Eater of Days",
+   "variation": "next: you skip your next two turns",
+   "text": "When this creature enters, you skip your next two turns.",
+   "steps": [
+    {
+     "put": "me:Eater of Days"
+    },
+    {
+     "fire": "me:Eater of Days"
+    },
+    {
+     "expect": {
+      "skips:me:turn:2": "skips:me:turn:2"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "said:me:turn skipped": "said:me:turn skipped",
+      "skips:me:turn:1": "skips:me:turn:1"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "notsaid:me:turn skipped": "notsaid:me:turn skipped"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wormfang Manta",
+   "variation": "next: you skip your next turn (enters)",
+   "text": "When this creature enters, you skip your next turn.",
+   "steps": [
+    {
+     "put": "me:Wormfang Manta"
+    },
+    {
+     "fire": "me:Wormfang Manta"
+    },
+    {
+     "expect": {
+      "skips:me:turn:1": "skips:me:turn:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Meditate",
+   "variation": "next: you skip your next turn (spell)",
+   "text": "Draw four cards. You skip your next turn.",
+   "steps": [
+    {
+     "cast": "me:Meditate"
+    },
+    {
+     "expect": {
+      "skips:me:turn:1": "skips:me:turn:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chronatog",
+   "variation": "next: you skip your next turn (activated)",
+   "text": "{0}: This creature gets +3/+3 until end of turn. You skip your next turn.",
+   "steps": [
+    {
+     "put": "me:Chronatog"
+    },
+    {
+     "activate": "me:Chronatog"
+    },
+    {
+     "expect": {
+      "skips:me:turn:1": "skips:me:turn:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lethal Vapors",
+   "variation": "next: you skip your next turn (activated by any player: its controller)",
+   "text": "{0}: Destroy this enchantment. You skip your next turn.",
+   "steps": [
+    {
+     "put": "me:Lethal Vapors"
+    },
+    {
+     "activate": "me:Lethal Vapors"
+    },
+    {
+     "expect": {
+      "skips:me:turn:1": "skips:me:turn:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stranglehold",
+   "variation": "skip_extra: if an opponent would begin an extra turn, that player skips it instead (614.10)",
+   "text": "If ... would begin an extra turn, that player skips that turn instead.",
+   "steps": [
+    {
+     "put": "me:Stranglehold"
+    },
+    {
+     "run": "extra:op"
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "said:op:extra turn skipped": "said:op:extra turn skipped"
+     }
+    },
+    {
+     "run": "extra:me"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "notsaid:me:extra turn skipped": "notsaid:me:extra turn skipped"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Trouble in Pairs",
+   "variation": "skip_extra: if an opponent would begin an extra turn, that player skips it instead (614.10)",
+   "text": "If ... would begin an extra turn, that player skips that turn instead.",
+   "steps": [
+    {
+     "put": "me:Trouble in Pairs"
+    },
+    {
+     "run": "extra:op"
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "said:op:extra turn skipped": "said:op:extra turn skipped"
+     }
+    },
+    {
+     "run": "extra:me"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "notsaid:me:extra turn skipped": "notsaid:me:extra turn skipped"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ugin's Nexus",
+   "variation": "skip_extra: if a player would begin an extra turn, that player skips it instead (614.10)",
+   "text": "If ... would begin an extra turn, that player skips that turn instead.",
+   "steps": [
+    {
+     "put": "me:Ugin's Nexus"
+    },
+    {
+     "run": "extra:op"
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "said:op:extra turn skipped": "said:op:extra turn skipped"
+     }
+    },
+    {
+     "run": "extra:me"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "said:me:extra turn skipped": "said:me:extra turn skipped"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gerrard's Hourglass Pendant",
+   "variation": "skip_extra: if a player would begin an extra turn, that player skips it instead (614.10)",
+   "text": "If ... would begin an extra turn, that player skips that turn instead.",
+   "steps": [
+    {
+     "put": "me:Gerrard's Hourglass Pendant"
+    },
+    {
+     "run": "extra:op"
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "said:op:extra turn skipped": "said:op:extra turn skipped"
+     }
+    },
+    {
+     "run": "extra:me"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "said:me:extra turn skipped": "said:me:extra turn skipped"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sundial of the Infinite",
+   "seats": 3,
+   "variation": "end_turn: read and played with no gap recorded; an eot pump ends with the turn",
+   "text": "{1}, {T}: End the turn. Activate only during your turn.",
+   "steps": [
+    {
+     "put": "me:Sundial of the Infinite"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "run": "playturn:me",
+     "during": [
+      {
+       "cast": "me:Giant Growth",
+       "aim": "me:Hill Giant"
+      },
+      {
+       "activate": "me:Sundial of the Infinite"
+      }
+     ]
+    },
+    {
+     "skipped": false
+    },
+    {
+     "expect": {
+      "said:me:the turn ends": "said:me:the turn ends",
+      "noevent:me:end_step": "noevent:me:end_step"
+     }
+    },
+    {
+     "where": {
+      "me:Giant Growth": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "power:me:Hill Giant:3": "power:me:Hill Giant:3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Time Stop",
+   "seats": 3,
+   "variation": "end_turn: cast on an opponent's turn: THAT player's turn ends and only they discard (WHO)",
+   "text": "End the turn.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island"
+      ],
+      "op": [
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island"
+      ],
+      "op2": [
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island"
+      ]
+     }
+    },
+    {
+     "run": "playturn:op",
+     "during": [
+      {
+       "cast": "me:Time Stop"
+      }
+     ]
+    },
+    {
+     "where": {
+      "me:Time Stop": "exile"
+     }
+    },
+    {
+     "expect": {
+      "said:op:the turn ends": "said:op:the turn ends",
+      "noevent:op:end_step": "noevent:op:end_step",
+      "hand:op:7": "hand:op:7",
+      "hand:me:9": "hand:me:9",
+      "hand:op2:9": "hand:op2:9"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fatespinner",
+   "variation": "tail: unread (end the turn, extra-turn replacement, choice)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Fatespinner"
+    }
+   ],
+   "unreadOk": true
+  },
+  {
+   "card": "Sundial of the Infinite",
+   "seats": 3,
+   "variation": "end_turn: end the turn (723.1): straight to the cleanup step, no end step; the active player discards to seven",
+   "steps": [
+    {
+     "put": "me:Sundial of the Infinite"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island"
+      ],
+      "op": [
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island"
+      ]
+     }
+    },
+    {
+     "run": "playturn:me",
+     "during": [
+      {
+       "activate": "me:Sundial of the Infinite"
+      }
+     ]
+    },
+    {
+     "expect": {
+      "said:me:the turn ends": "said:me:the turn ends",
+      "noevent:me:end_step": "noevent:me:end_step",
+      "hand:me:7": "hand:me:7",
+      "hand:op:9": "hand:op:9",
+      "out:me:no": "out:me:no"
+     }
+    },
+    {
+     "where": {
+      "me:Sundial of the Infinite": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Time Stop",
+   "seats": 3,
+   "variation": "end_turn: cast by another player on the active player's turn: every spell on the stack is exiled (this one too); only the active player discards (WHO)",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island"
+      ],
+      "op2": [
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island"
+      ]
+     }
+    },
+    {
+     "run": "playturn:me",
+     "during": [
+      {
+       "cast": "me:Giant Growth",
+       "hold": true,
+       "aim": "me:Hill Giant"
+      },
+      {
+       "cast": "op2:Time Stop"
+      }
+     ]
+    },
+    {
+     "where": {
+      "me:Giant Growth": "exile",
+      "op2:Time Stop": "exile"
+     }
+    },
+    {
+     "expect": {
+      "said:me:the turn ends": "said:me:the turn ends",
+      "noevent:me:end_step": "noevent:me:end_step",
+      "hand:me:7": "hand:me:7",
+      "hand:op2:9": "hand:op2:9"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Glorious End",
+   "seats": 3,
+   "variation": "end_turn: the rest of the spell still happens (a delayed trigger at the next end step: the player loses then, not the others)",
+   "steps": [
+    {
+     "run": "playturn:me",
+     "during": [
+      {
+       "cast": "me:Glorious End"
+      }
+     ]
+    },
+    {
+     "where": {
+      "me:Glorious End": "exile"
+     }
+    },
+    {
+     "expect": {
+      "said:me:the turn ends": "said:me:the turn ends",
+      "noevent:me:end_step": "noevent:me:end_step",
+      "out:me:no": "out:me:no"
+     }
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "run": "turn:op2"
+    },
+    {
+     "expect": {
+      "out:me:no": "out:me:no",
+      "out:op:no": "out:op:no",
+      "out:op2:no": "out:op2:no"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "out:me:yes": "out:me:yes",
+      "out:op:no": "out:op:no",
+      "out:op2:no": "out:op2:no"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ultima",
+   "seats": 3,
+   "variation": "end_turn: after another effect of the same spell (destroy all artifacts and creatures, then end the turn)",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "run": "playturn:me",
+     "during": [
+      {
+       "cast": "me:Ultima"
+      }
+     ]
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "op:Hill Giant": "graveyard",
+      "me:Ultima": "exile"
+     }
+    },
+    {
+     "expect": {
+      "said:me:the turn ends": "said:me:the turn ends",
+      "noevent:me:end_step": "noevent:me:end_step"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hurkyl's Final Meditation",
+   "seats": 3,
+   "variation": "end_turn: after another effect of the same spell (return all nonland permanents)",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "run": "playturn:me",
+     "during": [
+      {
+       "cast": "me:Hurkyl's Final Meditation"
+      }
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand",
+      "me:Hurkyl's Final Meditation": "exile"
+     }
+    },
+    {
+     "expect": {
+      "said:me:the turn ends": "said:me:the turn ends",
+      "noevent:me:end_step": "noevent:me:end_step"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Discontinuity",
+   "seats": 3,
+   "variation": "end_turn: cast by another player on the active player's turn: it is the active player's turn that ends, only they discard (WHO)",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island"
+      ],
+      "op": [
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island"
+      ]
+     }
+    },
+    {
+     "run": "playturn:me",
+     "during": [
+      {
+       "cast": "op:Discontinuity"
+      }
+     ]
+    },
+    {
+     "where": {
+      "op:Discontinuity": "exile"
+     }
+    },
+    {
+     "expect": {
+      "said:me:the turn ends": "said:me:the turn ends",
+      "noevent:me:end_step": "noevent:me:end_step",
+      "hand:me:7": "hand:me:7",
+      "hand:op:9": "hand:op:9"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Day's Undoing",
+   "seats": 3,
+   "variation": "end_turn: \"if it's your turn, end the turn\" (the branch holds the condition)",
+   "steps": [
+    {
+     "run": "playturn:me",
+     "during": [
+      {
+       "cast": "me:Day's Undoing"
+      }
+     ]
+    },
+    {
+     "where": {
+      "me:Day's Undoing": "exile"
+     }
+    },
+    {
+     "expect": {
+      "said:me:the turn ends": "said:me:the turn ends",
+      "noevent:me:end_step": "noevent:me:end_step",
+      "hand:me:7": "hand:me:7",
+      "hand:op:7": "hand:op:7",
+      "hand:op2:7": "hand:op2:7"
+     }
+    }
+   ]
+  }
+ ]
+}

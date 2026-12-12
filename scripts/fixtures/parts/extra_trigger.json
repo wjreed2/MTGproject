@@ -1,0 +1,1218 @@
+{
+ "part": "extra_trigger",
+ "ops": [
+  "extra_trigger"
+ ],
+ "cards": "./fixtures/parts/p55d-cards.json",
+ "rows": [
+  {
+   "card": "Panharmonicon",
+   "variation": "etb: a creature entering, its ETB triggers twice (603.2d, AI seat)",
+   "steps": [
+    {
+     "put": "me:Panharmonicon"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Elvish Visionary"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "put": "me:Elvish Visionary"
+    },
+    {
+     "count": {
+      "me:library": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Panharmonicon",
+   "variation": "etb: on the person's seat, the doubled ETB both resolve (603.2d)",
+   "steps": [
+    {
+     "put": "me:Panharmonicon"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Elvish Visionary"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "put": "me:Elvish Visionary"
+    },
+    {
+     "count": {
+      "me:library": "-2"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {}
+  },
+  {
+   "card": "Panharmonicon",
+   "variation": "WHO: an opponent's Panharmonicon does not double my ETB (603.2d: 'a permanent you control'), 3 seats",
+   "steps": [
+    {
+     "put": "op:Panharmonicon"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Elvish Visionary"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library",
+      "op:library",
+      "op2:library"
+     ]
+    },
+    {
+     "put": "me:Elvish Visionary"
+    },
+    {
+     "count": {
+      "me:library": "-1",
+      "op:library": "0",
+      "op2:library": "0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Panharmonicon",
+   "variation": "etb: a land entering is not an artifact or creature: landfall once",
+   "steps": [
+    {
+     "put": "me:Panharmonicon"
+    },
+    {
+     "put": "me:Grazing Gladehart"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "count": {
+      "me:life": "2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Elesh Norn, Mother of Machines",
+   "variation": "etb: any permanent entering (a land): landfall twice (603.2d)",
+   "steps": [
+    {
+     "put": "me:Elesh Norn, Mother of Machines"
+    },
+    {
+     "put": "me:Grazing Gladehart"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "count": {
+      "me:life": "4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Yarok, the Desecrated",
+   "variation": "etb: a permanent entering (603.2d)",
+   "steps": [
+    {
+     "put": "me:Yarok, the Desecrated"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Elvish Visionary"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "put": "me:Elvish Visionary"
+    },
+    {
+     "count": {
+      "me:library": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Starfield Vocalist",
+   "variation": "etb: 'entering the battlefield' wording (603.2d)",
+   "steps": [
+    {
+     "put": "me:Starfield Vocalist"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Elvish Visionary"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "put": "me:Elvish Visionary"
+    },
+    {
+     "count": {
+      "me:library": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ancient Greenwarden",
+   "variation": "etb: a land entering: landfall twice (603.2d)",
+   "steps": [
+    {
+     "put": "me:Ancient Greenwarden"
+    },
+    {
+     "put": "me:Grazing Gladehart"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "count": {
+      "me:life": "4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ancient Greenwarden",
+   "variation": "etb: a creature entering is not a land: once",
+   "steps": [
+    {
+     "put": "me:Ancient Greenwarden"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Elvish Visionary"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "put": "me:Elvish Visionary"
+    },
+    {
+     "count": {
+      "me:library": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Traveling Chocobo",
+   "variation": "etb: a land or Bird you control entering (603.2d)",
+   "steps": [
+    {
+     "put": "me:Traveling Chocobo"
+    },
+    {
+     "put": "me:Grazing Gladehart"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "count": {
+      "me:life": "4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Traveling Chocobo",
+   "variation": "etb: an Elf is not a land or Bird: once",
+   "steps": [
+    {
+     "put": "me:Traveling Chocobo"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Elvish Visionary"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "put": "me:Elvish Visionary"
+    },
+    {
+     "count": {
+      "me:library": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Naban, Dean of Iteration",
+   "variation": "etb: a Wizard you control entering (603.2d)",
+   "steps": [
+    {
+     "put": "me:Naban, Dean of Iteration"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Sea Gate Oracle"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "put": "me:Sea Gate Oracle"
+    },
+    {
+     "count": {
+      "me:library": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Naban, Dean of Iteration",
+   "variation": "etb: an Elf is not a Wizard: once",
+   "steps": [
+    {
+     "put": "me:Naban, Dean of Iteration"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Elvish Visionary"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "put": "me:Elvish Visionary"
+    },
+    {
+     "count": {
+      "me:library": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gandalf the White",
+   "variation": "etb: an artifact entering (603.2d)",
+   "steps": [
+    {
+     "put": "me:Gandalf the White"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Ichor Wellspring"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "put": "me:Ichor Wellspring"
+    },
+    {
+     "count": {
+      "me:library": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gandalf the White",
+   "variation": "leaving: an artifact put into a graveyard from the battlefield, its trigger twice (603.2d)",
+   "steps": [
+    {
+     "put": "me:Gandalf the White"
+    },
+    {
+     "put": "me:Ichor Wellspring"
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "leave": "me:Ichor Wellspring"
+    },
+    {
+     "count": {
+      "me:library": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Teysa Karlov",
+   "variation": "dying: a creature dying, Blood Artist twice (603.2d, AI seat)",
+   "steps": [
+    {
+     "put": "me:Teysa Karlov"
+    },
+    {
+     "put": "me:Blood Artist"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "me:life": "2"
+     }
+    }
+   ],
+   "seats": 2
+  },
+  {
+   "card": "Teysa Karlov",
+   "variation": "dying: on the person's seat, both instances target (603.2d)",
+   "steps": [
+    {
+     "put": "me:Teysa Karlov"
+    },
+    {
+     "put": "me:Blood Artist"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "me:life": "2"
+     }
+    }
+   ],
+   "seats": 2,
+   "human": "me",
+   "answers": {
+    "target_player": "op"
+   }
+  },
+  {
+   "card": "Drivnod, Carnage Dominus",
+   "variation": "dying (603.2d)",
+   "steps": [
+    {
+     "put": "me:Drivnod, Carnage Dominus"
+    },
+    {
+     "put": "me:Blood Artist"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "me:life": "2"
+     }
+    }
+   ],
+   "seats": 2
+  },
+  {
+   "card": "Teysa Karlov",
+   "variation": "WHO: an opponent's Teysa does not double my Blood Artist, 3 seats",
+   "steps": [
+    {
+     "put": "op:Teysa Karlov"
+    },
+    {
+     "put": "me:Blood Artist"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:life": "1"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Isshin, Two Heavens as One",
+   "variation": "attack: a creature attacking, Brimaz twice (508.1m, 603.2d)",
+   "steps": [
+    {
+     "put": "me:Isshin, Two Heavens as One",
+     "tapped": true
+    },
+    {
+     "put": "me:Brimaz, King of Oreskos"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "2 Cat Soldiers": "tokens:me:Cat Soldier:2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wulfgar of Icewind Dale",
+   "variation": "attack: a creature you control attacking (603.2d)",
+   "steps": [
+    {
+     "put": "me:Wulfgar of Icewind Dale",
+     "tapped": true
+    },
+    {
+     "put": "me:Brimaz, King of Oreskos"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "2 Cat Soldiers": "tokens:me:Cat Soldier:2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Windcrag Siege",
+   "variation": "attack: Mardu chosen (603.2d; the Siege's mode, Game#active)",
+   "steps": [
+    {
+     "put": "me:Windcrag Siege"
+    },
+    {
+     "run": "mode:me:Windcrag Siege:Mardu"
+    },
+    {
+     "put": "me:Brimaz, King of Oreskos"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "2 Cat Soldiers": "tokens:me:Cat Soldier:2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Windcrag Siege",
+   "variation": "attack: Jeskai chosen, the Mardu line does nothing",
+   "steps": [
+    {
+     "put": "me:Windcrag Siege"
+    },
+    {
+     "run": "mode:me:Windcrag Siege:Jeskai"
+    },
+    {
+     "put": "me:Brimaz, King of Oreskos"
+    },
+    {
+     "run": "combat:me"
+    },
+    {
+     "expect": {
+      "1 Cat Soldier": "tokens:me:Cat Soldier:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Veyran, Voice of Duality",
+   "variation": "spell: casting an instant, Young Pyromancer twice (603.2d)",
+   "steps": [
+    {
+     "put": "me:Veyran, Voice of Duality"
+    },
+    {
+     "put": "me:Young Pyromancer"
+    },
+    {
+     "cast": "me:Shock",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "2 Elementals": "tokens:me:Elemental:2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Veyran, Voice of Duality",
+   "variation": "WHO: an opponent's Veyran does not double mine, 3 seats",
+   "steps": [
+    {
+     "put": "op:Veyran, Voice of Duality"
+    },
+    {
+     "put": "me:Young Pyromancer"
+    },
+    {
+     "cast": "me:Shock",
+     "aim": "player:op2"
+    },
+    {
+     "expect": {
+      "1 Elemental": "tokens:me:Elemental:1"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Harmonic Prodigy",
+   "variation": "source: a Shaman's trigger twice; Prodigy's own prowess once ('another Wizard')",
+   "steps": [
+    {
+     "put": "me:Harmonic Prodigy"
+    },
+    {
+     "put": "me:Young Pyromancer"
+    },
+    {
+     "cast": "me:Shock",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "2 Elementals": "tokens:me:Elemental:2",
+      "Prodigy 2/4": "pt:me:Harmonic Prodigy:2:4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Delney, Streetwise Lookout",
+   "variation": "source: a creature with power 2 or less (603.2d)",
+   "steps": [
+    {
+     "put": "me:Delney, Streetwise Lookout"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Elvish Visionary"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "put": "me:Elvish Visionary"
+    },
+    {
+     "count": {
+      "me:library": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Delney, Streetwise Lookout",
+   "variation": "source: power 4 is not doubled",
+   "steps": [
+    {
+     "put": "me:Delney, Streetwise Lookout"
+    },
+    {
+     "put": "me:Siege Rhino"
+    },
+    {
+     "expect": {
+      "op life 37": "life:op:37"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Annie Joins Up",
+   "variation": "source: a legendary creature's trigger twice",
+   "steps": [
+    {
+     "put": "me:Annie Joins Up"
+    },
+    {
+     "put": "me:Tatyova, Benthic Druid"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "count": {
+      "me:life": "2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Annie Joins Up",
+   "variation": "source: a nonlegendary creature's trigger once",
+   "steps": [
+    {
+     "put": "me:Annie Joins Up"
+    },
+    {
+     "put": "me:Grazing Gladehart"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "count": {
+      "me:life": "2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Roaming Throne",
+   "variation": "source: another creature of the chosen type",
+   "steps": [
+    {
+     "put": "me:Roaming Throne"
+    },
+    {
+     "run": "chosen:me:Roaming Throne:Elf"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Elvish Visionary"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "put": "me:Elvish Visionary"
+    },
+    {
+     "count": {
+      "me:library": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Roaming Throne",
+   "variation": "source: not of the chosen type: once",
+   "steps": [
+    {
+     "put": "me:Roaming Throne"
+    },
+    {
+     "run": "chosen:me:Roaming Throne:Elf"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Sea Gate Oracle"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "put": "me:Sea Gate Oracle"
+    },
+    {
+     "count": {
+      "me:library": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Katara, the Fearless",
+   "variation": "source: an Ally's trigger twice",
+   "steps": [
+    {
+     "put": "me:Katara, the Fearless"
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "put": "me:Kalastria Healer"
+    },
+    {
+     "count": {
+      "op:life": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Twinflame Travelers",
+   "variation": "source: another Elemental",
+   "steps": [
+    {
+     "put": "me:Twinflame Travelers"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Mulldrifter"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "put": "me:Mulldrifter"
+    },
+    {
+     "count": {
+      "me:library": "-4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wizard's Staff",
+   "variation": "source: equipped creature's trigger twice",
+   "steps": [
+    {
+     "put": "me:Blood Artist"
+    },
+    {
+     "put": "me:Wizard's Staff",
+     "attach": "me:Blood Artist"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:life": "2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wizard's Staff",
+   "variation": "WHO: an unequipped creature's trigger once",
+   "steps": [
+    {
+     "put": "me:Blood Artist"
+    },
+    {
+     "put": "me:Wizard's Staff"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:life": "1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Echoes of Eternity",
+   "variation": "source: another colorless permanent (603.2d)",
+   "steps": [
+    {
+     "put": "me:Echoes of Eternity"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Ichor Wellspring"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "put": "me:Ichor Wellspring"
+    },
+    {
+     "count": {
+      "me:library": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Echoes of Eternity",
+   "variation": "source: a green permanent is not colorless: once",
+   "steps": [
+    {
+     "put": "me:Echoes of Eternity"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Elvish Visionary"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "put": "me:Elvish Visionary"
+    },
+    {
+     "count": {
+      "me:library": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Echoes of Eternity",
+   "variation": "source: a colorless spell's own cast trigger, on the stack (603.2d)",
+   "steps": [
+    {
+     "put": "me:Echoes of Eternity"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Kozilek, Butcher of Truth"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Kozilek, Butcher of Truth"
+    },
+    {
+     "count": {
+      "me:hand": "7"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Birgi, God of Storytelling // Harnfel, Horn of Bounty",
+   "variation": "boast twice: read by Game#activatable (sim-kernel-test)",
+   "steps": [
+    {
+     "expect": {
+      "read_elsewhere": "xt:Birgi, God of Storytelling // Harnfel, Horn of Bounty:read_elsewhere"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hama Pashar, Ruin Seeker",
+   "variation": "room abilities twice: read/venture.js rdRoomTwice (sim-kernel-test)",
+   "steps": [
+    {
+     "expect": {
+      "read_elsewhere": "xt:Hama Pashar, Ruin Seeker:read_elsewhere"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cloud, Midgar Mercenary",
+   "variation": "T103: read ('as long as Cloud is equipped' condition + 'Cloud or an Equipment attached to it'): no words:extra_trigger, filed as src_trigger_extra (played on three seats in t103.json)",
+   "steps": [
+    {
+     "expect": {
+      "no words": "wpart:Cloud, Midgar Mercenary:extra_trigger:not",
+      "src_trigger_extra": "xt:Cloud, Midgar Mercenary:src_trigger_extra"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Felix Five-Boots",
+   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "steps": [
+    {
+     "expect": {
+      "words:extra_trigger": "wpart:Felix Five-Boots:extra_trigger:has"
+     }
+    }
+   ],
+   "unreadOk": true
+  },
+  {
+   "card": "Sanctum of All",
+   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "steps": [
+    {
+     "expect": {
+      "words:extra_trigger": "wpart:Sanctum of All:extra_trigger:has"
+     }
+    }
+   ],
+   "unreadOk": true
+  },
+  {
+   "card": "Krang, the All-Powerful",
+   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "steps": [
+    {
+     "expect": {
+      "words:extra_trigger": "wpart:Krang, the All-Powerful:extra_trigger:has"
+     }
+    }
+   ],
+   "unreadOk": true
+  },
+  {
+   "card": "The Valeyard",
+   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "steps": [
+    {
+     "expect": {
+      "words:extra_trigger": "wpart:The Valeyard:extra_trigger:has"
+     }
+    }
+   ],
+   "unreadOk": true
+  },
+  {
+   "card": "Wayta, Trainer Prodigy",
+   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "steps": [
+    {
+     "expect": {
+      "words:extra_trigger": "wpart:Wayta, Trainer Prodigy:extra_trigger:has"
+     }
+    }
+   ],
+   "unreadOk": true
+  },
+  {
+   "card": "Panoptic Projektor",
+   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "steps": [
+    {
+     "expect": {
+      "words:extra_trigger": "wpart:Panoptic Projektor:extra_trigger:has"
+     }
+    }
+   ],
+   "unreadOk": true
+  },
+  {
+   "card": "Bifur, Melodic Rider",
+   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "steps": [
+    {
+     "expect": {
+      "words:extra_trigger": "wpart:Bifur, Melodic Rider:extra_trigger:has"
+     }
+    }
+   ],
+   "unreadOk": true
+  },
+  {
+   "card": "Lwaxana Troi, Charming Guest",
+   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "steps": [
+    {
+     "expect": {
+      "words:extra_trigger": "wpart:Lwaxana Troi, Charming Guest:extra_trigger:has"
+     }
+    }
+   ],
+   "unreadOk": true
+  },
+  {
+   "card": "The Masamune",
+   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "steps": [
+    {
+     "expect": {
+      "words:extra_trigger": "wpart:The Masamune:extra_trigger:has"
+     }
+    }
+   ],
+   "unreadOk": true
+  },
+  {
+   "card": "Panharmonicon",
+   "variation": "plain: no words:extra_trigger",
+   "steps": [
+    {
+     "expect": {
+      "no words": "wpart:Panharmonicon:extra_trigger:not"
+     }
+    }
+   ]
+  }
+ ]
+}

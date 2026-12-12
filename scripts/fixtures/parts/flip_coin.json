@@ -1,0 +1,382 @@
+{
+ "part": "flip_coin",
+ "ops": [
+  "flip_coin"
+ ],
+ "rows": [
+  {
+   "card": "Tavern Swindler",
+   "variation": "one: win, the win's effect (life 40 - 3 + 6)",
+   "text": "{T}, Pay 3 life: Flip a coin. If you win the flip, you gain 6 life.",
+   "steps": [
+    {
+     "put": "me:Tavern Swindler"
+    },
+    {
+     "run": "rng:me:0.1"
+    },
+    {
+     "activate": "me:Tavern Swindler"
+    },
+    {
+     "count": {
+      "me:life": 43
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tavern Swindler",
+   "variation": "one: lose, nothing (life 40 - 3)",
+   "text": "{T}, Pay 3 life: Flip a coin. If you win the flip, you gain 6 life.",
+   "steps": [
+    {
+     "put": "me:Tavern Swindler"
+    },
+    {
+     "run": "rng:me:0.9"
+    },
+    {
+     "activate": "me:Tavern Swindler"
+    },
+    {
+     "count": {
+      "me:life": 37
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goblin Archaeologist",
+   "variation": "one: win destroys the target artifact; lose sacrifices it",
+   "text": "{R}, {T}: Flip a coin. If you win the flip, destroy target artifact and untap this creature. If you lose the flip, sacrifice this creature.",
+   "steps": [
+    {
+     "put": "me:Goblin Archaeologist"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "run": "rng:me:0.1"
+    },
+    {
+     "activate": "me:Goblin Archaeologist",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard",
+      "me:Goblin Archaeologist": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goblin Archaeologist",
+   "variation": "one: lose: sacrifice this creature, the artifact stays",
+   "text": "{R}, {T}: Flip a coin. ... If you lose the flip, sacrifice this creature.",
+   "steps": [
+    {
+     "put": "me:Goblin Archaeologist"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "run": "rng:me:0.9"
+    },
+    {
+     "activate": "me:Goblin Archaeologist",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "battlefield",
+      "me:Goblin Archaeologist": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Scoria Wurm",
+   "variation": "one (upkeep): lose returns it to hand",
+   "text": "At the beginning of your upkeep, flip a coin. If you lose the flip, return this creature to its owner's hand.",
+   "steps": [
+    {
+     "put": "me:Scoria Wurm"
+    },
+    {
+     "run": "rng:me:0.9"
+    },
+    {
+     "fire": "me:Scoria Wurm"
+    },
+    {
+     "where": {
+      "me:Scoria Wurm": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Scoria Wurm",
+   "variation": "one (upkeep): win, it stays",
+   "text": "At the beginning of your upkeep, flip a coin. If you lose the flip, return this creature to its owner's hand.",
+   "steps": [
+    {
+     "put": "me:Scoria Wurm"
+    },
+    {
+     "run": "rng:me:0.1"
+    },
+    {
+     "fire": "me:Scoria Wurm"
+    },
+    {
+     "where": {
+      "me:Scoria Wurm": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Puppet's Verdict",
+   "variation": "one (spell): win destroys power 2 or less, lose power 3 or more",
+   "text": "Flip a coin. If you win the flip, destroy all creatures with power 2 or less. If you lose the flip, destroy all creatures with power 3 or greater.",
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "run": "rng:me:0.9"
+    },
+    {
+     "cast": "me:Puppet's Verdict"
+    },
+    {
+     "where": {
+      "op:Llanowar Elves": "battlefield",
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sorcerer's Strongbox",
+   "variation": "one: win sacrifices it and draws three",
+   "text": "{2}, {T}: Flip a coin. If you win the flip, sacrifice this artifact and draw three cards.",
+   "steps": [
+    {
+     "put": "me:Sorcerer's Strongbox"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "run": "rng:me:0.1"
+    },
+    {
+     "activate": "me:Sorcerer's Strongbox"
+    },
+    {
+     "count": {
+      "me:hand": "+3"
+     }
+    },
+    {
+     "where": {
+      "me:Sorcerer's Strongbox": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Crazed Firecat",
+   "variation": "until: a +1/+1 counter for each flip won before the loss",
+   "text": "When this creature enters, flip a coin until you lose a flip. Put a +1/+1 counter on this creature for each flip you won.",
+   "steps": [
+    {
+     "put": "me:Crazed Firecat"
+    },
+    {
+     "run": "rng:me:0.1,0.2,0.9"
+    },
+    {
+     "fire": "me:Crazed Firecat"
+    },
+    {
+     "counters": {
+      "me:Crazed Firecat": {
+       "+1/+1": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Okaun, Eye of Chaos",
+   "variation": "until: double its power and toughness for each flip won",
+   "text": "At the beginning of combat on your turn, flip a coin until you lose a flip. Whenever a player wins a coin flip, double Okaun's power and toughness until end of turn.",
+   "steps": [
+    {
+     "put": "me:Okaun, Eye of Chaos"
+    },
+    {
+     "run": "rng:me:0.9"
+    },
+    {
+     "fire": "me:Okaun, Eye of Chaos"
+    }
+   ]
+  },
+  {
+   "card": "Goblin Bomb",
+   "variation": "may: the AI flips; win puts a fuse counter",
+   "text": "At the beginning of your upkeep, you may flip a coin. If you win the flip, put a fuse counter on this enchantment. If you lose the flip, remove a fuse counter from this enchantment.",
+   "steps": [
+    {
+     "put": "me:Goblin Bomb"
+    },
+    {
+     "run": "rng:me:0.1"
+    },
+    {
+     "fire": "me:Goblin Bomb"
+    },
+    {
+     "counters": {
+      "me:Goblin Bomb": {
+       "fuse": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goblin Bomb",
+   "variation": "may: the person declines: no flip",
+   "text": "At the beginning of your upkeep, you may flip a coin. ...",
+   "steps": [
+    {
+     "put": "me:Goblin Bomb"
+    },
+    {
+     "run": "rng:me:0.1"
+    },
+    {
+     "fire": "me:Goblin Bomb"
+    },
+    {
+     "counters": {
+      "me:Goblin Bomb": {
+       "fuse": 0
+      }
+     }
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": false
+   }
+  },
+  {
+   "card": "Krark's Thumb",
+   "variation": "thumb: two coins, the better one kept (a 3-in-4 win: 0.6 wins)",
+   "text": "If you would flip a coin, instead flip two coins and ignore one.",
+   "steps": [
+    {
+     "put": "me:Krark's Thumb"
+    },
+    {
+     "put": "me:Tavern Swindler"
+    },
+    {
+     "run": "rng:me:0.6"
+    },
+    {
+     "activate": "me:Tavern Swindler"
+    },
+    {
+     "count": {
+      "me:life": 43
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wirefly Hive",
+   "variation": "one: win makes a Wirefly",
+   "text": "{3}, {T}: Flip a coin. If you win the flip, create a 2/2 colorless Insect artifact creature token with flying named Wirefly. If you lose the flip, destroy all permanents named Wirefly.",
+   "steps": [
+    {
+     "put": "me:Wirefly Hive"
+    },
+    {
+     "run": "rng:me:0.1"
+    },
+    {
+     "activate": "me:Wirefly Hive"
+    },
+    {
+     "count": {
+      "me:Wirefly Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bottle of Suleiman",
+   "variation": "one: win makes a 5/5 Djinn",
+   "text": "{1}, Sacrifice this artifact: Flip a coin. If you win the flip, create a 5/5 colorless Djinn artifact creature token with flying. If you lose the flip, Bottle of Suleiman deals 5 damage to you.",
+   "steps": [
+    {
+     "put": "me:Bottle of Suleiman"
+    },
+    {
+     "run": "rng:me:0.1"
+    },
+    {
+     "activate": "me:Bottle of Suleiman"
+    },
+    {
+     "count": {
+      "me:Djinn Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mana Clash",
+   "variation": "tail: unread",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Mana Clash"
+    }
+   ],
+   "unreadOk": true
+  },
+  {
+   "card": "Rakdos, the Showstopper",
+   "variation": "tail: unread",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Rakdos, the Showstopper"
+    }
+   ],
+   "unreadOk": true
+  }
+ ]
+}

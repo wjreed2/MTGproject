@@ -1,0 +1,921 @@
+{
+ "part": "goad",
+ "ops": [
+  "goad"
+ ],
+ "rows": [
+  {
+   "card": "Red Death, Shipwrecker",
+   "variation": "target: an opponent controls (activated; the AI goads an opponent's biggest)",
+   "text": "Alluring Eyes — {T}: Goad target creature an opponent controls. That player draws a card. You add {R}.",
+   "steps": [
+    {
+     "put": "me:Red Death, Shipwrecker"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "activate": "me:Red Death, Shipwrecker"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me",
+      "free:op:Llanowar Elves": "free:op:Llanowar Elves",
+      "must:op:Hill Giant": "must:op:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Laser Screwdriver",
+   "variation": "target: goad target creature (activated; the aimed one)",
+   "text": "{3}, {T}: Goad target creature.",
+   "steps": [
+    {
+     "put": "me:Laser Screwdriver"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "activate": "me:Laser Screwdriver",
+     "k": 2,
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "expect": {
+      "goaded:op:Llanowar Elves:me": "goaded:op:Llanowar Elves:me",
+      "free:op:Hill Giant": "free:op:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bothersome Quasit",
+   "variation": "target: an opponent controls (cast trigger); ends as the goading player's next turn begins (701.15a)",
+   "text": "Whenever you cast a noncreature spell, goad target creature an opponent controls.",
+   "steps": [
+    {
+     "put": "me:Bothersome Quasit"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "fire": "me:Bothersome Quasit"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me"
+     }
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "free:op:Hill Giant": "free:op:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Taunting Kobold",
+   "variation": "target: an opponent controls (attack trigger), never your own",
+   "text": "Whenever this creature attacks, goad target creature an opponent controls.",
+   "steps": [
+    {
+     "put": "me:Taunting Kobold"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "fire": "me:Taunting Kobold"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me",
+      "free:me:Craw Wurm": "free:me:Craw Wurm"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jeering Homunculus",
+   "variation": "target, you may: the AI goads; declined: nothing",
+   "text": "When this creature enters, you may goad target creature.",
+   "steps": [
+    {
+     "put": "me:Jeering Homunculus"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "fire": "me:Jeering Homunculus"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jeering Homunculus",
+   "variation": "target, you may: the person declines (the person's seat)",
+   "text": "When this creature enters, you may goad target creature.",
+   "steps": [
+    {
+     "put": "me:Jeering Homunculus"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "fire": "me:Jeering Homunculus"
+    },
+    {
+     "expect": {
+      "free:op:Hill Giant": "free:op:Hill Giant",
+      "free:op:Llanowar Elves": "free:op:Llanowar Elves"
+     }
+    },
+    {
+     "askedAny": true
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": []
+   }
+  },
+  {
+   "card": "Seifer, Balamb Rival",
+   "variation": "target: that player controls (whenever you attack a player)",
+   "text": "Whenever you attack a player, goad target creature that player controls.",
+   "steps": [
+    {
+     "put": "me:Seifer, Balamb Rival"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "fire": "me:Seifer, Balamb Rival",
+     "opp": "op"
+    },
+    {
+     "expect": {
+      "goaded:op:Llanowar Elves:me": "goaded:op:Llanowar Elves:me",
+      "free:op2:Hill Giant": "free:op2:Hill Giant"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Alela, Cunning Conqueror",
+   "variation": "target: that player controls (Faeries' combat damage)",
+   "text": "Whenever one or more Faeries you control deal combat damage to a player, goad target creature that player controls.",
+   "steps": [
+    {
+     "put": "me:Alela, Cunning Conqueror"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "fire": "me:Alela, Cunning Conqueror",
+     "k": 1,
+     "opp": "op"
+    },
+    {
+     "expect": {
+      "goaded:op:Llanowar Elves:me": "goaded:op:Llanowar Elves:me",
+      "free:op2:Hill Giant": "free:op2:Hill Giant"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Coveted Peacock",
+   "variation": "target, you may: defending player controls",
+   "text": "Whenever this creature attacks, you may goad target creature defending player controls.",
+   "steps": [
+    {
+     "put": "me:Coveted Peacock"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "fire": "me:Coveted Peacock",
+     "opp": "op"
+    },
+    {
+     "expect": {
+      "goaded:op:Llanowar Elves:me": "goaded:op:Llanowar Elves:me",
+      "free:op2:Hill Giant": "free:op2:Hill Giant"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Bothersome Quasit",
+   "variation": "target gone on resolution: nothing goaded (608.2b)",
+   "text": "Whenever you cast a noncreature spell, goad target creature an opponent controls.",
+   "steps": [
+    {
+     "put": "me:Bothersome Quasit"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "run": "holdFire:me:Bothersome Quasit",
+     "hold": true
+    },
+    {
+     "leave": "op:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Red Death, Shipwrecker",
+   "variation": "a goaded creature attacks each combat, and a player other than the goading player (701.15b)",
+   "text": "Alluring Eyes — {T}: Goad target creature an opponent controls.",
+   "steps": [
+    {
+     "put": "me:Red Death, Shipwrecker"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Red Death, Shipwrecker"
+    },
+    {
+     "expect": {
+      "attacks:op:Hill Giant:op2": "attacks:op:Hill Giant:op2"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Laser Screwdriver",
+   "variation": "a goaded creature with only the goading player to attack attacks that player",
+   "text": "{3}, {T}: Goad target creature.",
+   "steps": [
+    {
+     "put": "me:Laser Screwdriver"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Laser Screwdriver",
+     "k": 2
+    },
+    {
+     "expect": {
+      "attacks:op:Hill Giant:me": "attacks:op:Hill Giant:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Killian, Decisive Mentor",
+   "variation": "it: tap up to one target creature and goad it",
+   "text": "Whenever an enchantment you control enters, tap up to one target creature and goad it.",
+   "steps": [
+    {
+     "put": "me:Killian, Decisive Mentor"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "fire": "me:Killian, Decisive Mentor",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sly Instigator",
+   "variation": "it: goad that creature (activated, after can't be blocked)",
+   "text": "{U}, {T}: Until your next turn, target creature an opponent controls can't be blocked. Goad that creature.",
+   "steps": [
+    {
+     "put": "me:Sly Instigator"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "activate": "me:Sly Instigator",
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "expect": {
+      "goaded:op:Llanowar Elves:me": "goaded:op:Llanowar Elves:me",
+      "free:op:Hill Giant": "free:op:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Coronation of Chaos",
+   "variation": "it: up to three target creatures can't block; goad them",
+   "text": "Up to three target creatures can't block this turn. Goad them.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Coronation of Chaos",
+     "aims": [
+      "op:Hill Giant",
+      "op:Llanowar Elves"
+     ]
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me",
+      "goaded:op:Llanowar Elves:me": "goaded:op:Llanowar Elves:me",
+      "free:op:Craw Wurm": "free:op:Craw Wurm"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Oceanus Dragon",
+   "variation": "it: tap target creature an opponent controls. Goad it.",
+   "text": "When this creature enters, tap target creature an opponent controls. Goad it.",
+   "steps": [
+    {
+     "put": "me:Oceanus Dragon"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "fire": "me:Oceanus Dragon"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kros, Defense Contractor",
+   "variation": "it: tap that creature (the event's) and goad it",
+   "text": "Whenever you put one or more counters on a creature you don't control, tap that creature and goad it. It gains trample until your next turn.",
+   "steps": [
+    {
+     "put": "me:Kros, Defense Contractor"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "fire": "me:Kros, Defense Contractor",
+     "k": 1,
+     "evtObj": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Renegade Silent",
+   "variation": "target: up to one you don't control, and a counter on this creature",
+   "text": "At the beginning of your end step, goad up to one target creature you don't control and put a +1/+1 counter on this creature. This creature phases out.",
+   "steps": [
+    {
+     "put": "me:Renegade Silent"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "fire": "me:Renegade Silent"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spectacular Showdown",
+   "variation": "it: goad each creature that had a double strike counter put on it this way (the AI's own creature: goaded by its controller, which asks nothing of it)",
+   "text": "Put a double strike counter on target creature, then goad each creature that had a double strike counter put on it this way.",
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Spectacular Showdown"
+    },
+    {
+     "counters": {
+      "me:Craw Wurm": {
+       "double strike": 1
+      }
+     }
+    },
+    {
+     "expect": {
+      "goaded:me:Craw Wurm:me": "goaded:me:Craw Wurm:me",
+      "free:op:Hill Giant": "free:op:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Taunting Sliver",
+   "variation": "target (granted to Slivers: 'When this creature enters, goad target creature an opponent controls')",
+   "text": "Sliver creatures you control have \"When this creature enters, goad target creature an opponent controls.\"",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Taunting Sliver"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Disrupt Decorum",
+   "variation": "all: goad all creatures you don't control (every opponent's, none of yours)",
+   "text": "Goad all creatures you don't control.",
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Llanowar Elves"
+    },
+    {
+     "cast": "me:Disrupt Decorum"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me",
+      "goaded:op2:Llanowar Elves:me": "goaded:op2:Llanowar Elves:me",
+      "free:me:Craw Wurm": "free:me:Craw Wurm"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Taunt from the Rampart",
+   "variation": "all: goad all creatures your opponents control",
+   "text": "Goad all creatures your opponents control. Until your next turn, those creatures can't block.",
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Taunt from the Rampart"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me",
+      "goaded:op:Llanowar Elves:me": "goaded:op:Llanowar Elves:me",
+      "free:me:Craw Wurm": "free:me:Craw Wurm"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kardur, Doomscourge",
+   "variation": "all: creatures your opponents control attack each combat and someone else if able",
+   "text": "When Kardur enters, until your next turn, creatures your opponents control attack each combat if able and attack a player other than you if able.",
+   "steps": [
+    {
+     "put": "me:Kardur, Doomscourge"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "fire": "me:Kardur, Doomscourge"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me",
+      "attacks:op:Hill Giant:op2": "attacks:op:Hill Giant:op2"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Komainu Battle Armor",
+   "variation": "all: each creature that player controls (the damaged player only)",
+   "text": "Whenever this creature or equipped creature deals combat damage to a player, goad each creature that player controls.",
+   "steps": [
+    {
+     "put": "me:Komainu Battle Armor"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op2:Craw Wurm"
+    },
+    {
+     "fire": "me:Komainu Battle Armor",
+     "opp": "op"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me",
+      "goaded:op:Llanowar Elves:me": "goaded:op:Llanowar Elves:me",
+      "free:op2:Craw Wurm": "free:op2:Craw Wurm"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Marisi, Breaker of the Coil",
+   "variation": "all: each creature that player controls",
+   "text": "Whenever a creature you control deals combat damage to a player, goad each creature that player controls.",
+   "steps": [
+    {
+     "put": "me:Marisi, Breaker of the Coil"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Craw Wurm"
+    },
+    {
+     "fire": "me:Marisi, Breaker of the Coil",
+     "k": 0,
+     "opp": "op"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me",
+      "free:op2:Craw Wurm": "free:op2:Craw Wurm"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Geode Rager",
+   "variation": "all: each creature target player controls",
+   "text": "Landfall — Whenever a land you control enters, goad each creature target player controls.",
+   "steps": [
+    {
+     "put": "me:Geode Rager"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Craw Wurm"
+    },
+    {
+     "fire": "me:Geode Rager",
+     "aim": "player:op2"
+    },
+    {
+     "expect": {
+      "goaded:op2:Craw Wurm:me": "goaded:op2:Craw Wurm:me",
+      "free:op:Hill Giant": "free:op:Hill Giant"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Frenzied Gorespawn",
+   "variation": "per_opp: one target creature of each opponent",
+   "text": "When this creature enters, for each opponent, goad target creature that player controls.",
+   "steps": [
+    {
+     "put": "me:Frenzied Gorespawn"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op2:Craw Wurm"
+    },
+    {
+     "fire": "me:Frenzied Gorespawn"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me",
+      "free:op:Llanowar Elves": "free:op:Llanowar Elves",
+      "goaded:op2:Craw Wurm:me": "goaded:op2:Craw Wurm:me"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Havoc Eater",
+   "variation": "per_opp, up to one: one per opponent, then counters for their total power",
+   "text": "When this creature enters, for each opponent, goad up to one target creature that opponent controls. Put X +1/+1 counters on this creature, where X is the total power of creatures goaded this way.",
+   "steps": [
+    {
+     "put": "me:Havoc Eater"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Craw Wurm"
+    },
+    {
+     "fire": "me:Havoc Eater"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me",
+      "goaded:op2:Craw Wurm:me": "goaded:op2:Craw Wurm:me"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Shiny Impetus",
+   "variation": "host: the Aura on an opponent's creature goads it while attached",
+   "text": "Enchanted creature gets +2/+2 and is goaded.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Shiny Impetus"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me",
+      "must:op:Hill Giant": "must:op:Hill Giant"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "must:op:Hill Giant": "must:op:Hill Giant"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Coercive Impetus",
+   "variation": "host: Aura (+1/+1), the goaded creature attacks someone else",
+   "text": "Enchanted creature gets +1/+1 and is goaded.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Coercive Impetus"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me",
+      "attacks:op:Hill Giant:op2": "attacks:op:Hill Giant:op2"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Parasitic Impetus",
+   "variation": "host: Aura (+2/+2)",
+   "text": "Enchanted creature gets +2/+2 and is goaded. Whenever enchanted creature attacks, its controller loses 2 life and you gain 2 life.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Parasitic Impetus"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bloodthirsty Blade",
+   "variation": "host: Equipment on an opponent's creature goads it while attached; unattached, free",
+   "text": "Equipped creature gets +2/+0 and is goaded.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Bloodthirsty Blade",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "must:op:Hill Giant": "must:op:Hill Giant",
+      "attacks:op:Hill Giant:op2": "attacks:op:Hill Giant:op2"
+     }
+    },
+    {
+     "leave": "me:Bloodthirsty Blade"
+    },
+    {
+     "expect": {
+      "free:op:Hill Giant": "free:op:Hill Giant"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Rendmaw, Creaking Nest",
+   "variation": "tokens: each player's Bird is goaded for the rest of the game",
+   "text": "When Rendmaw enters and whenever you play a card with two or more card types, each player creates a tapped 2/2 black Bird creature token with flying. The tokens are goaded for the rest of the game.",
+   "steps": [
+    {
+     "put": "me:Rendmaw, Creaking Nest"
+    },
+    {
+     "fire": "me:Rendmaw, Creaking Nest"
+    },
+    {
+     "expect": {
+      "goadedTok:op": "goadedTok:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Baeloth Barrityl, Entertainer",
+   "variation": "tail: unread",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Baeloth Barrityl, Entertainer"
+    }
+   ],
+   "unreadOk": true
+  },
+  {
+   "card": "Agitator Ant",
+   "variation": "tail: unread",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Agitator Ant"
+    }
+   ],
+   "unreadOk": true
+  },
+  {
+   "card": "Death Kiss",
+   "variation": "target, up to X: X is the monstrosity X (T60; was a tail): X=1 goads one opponent creature (the AI's biggest)",
+   "text": "When this creature becomes monstrous, goad up to X target creatures your opponents control.",
+   "steps": [
+    {
+     "put": "me:Death Kiss"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "activate": "me:Death Kiss",
+     "x": 1
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me",
+      "free:op:Llanowar Elves": "free:op:Llanowar Elves"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nettling Nuisance",
+   "variation": "tail: unread",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Nettling Nuisance"
+    }
+   ],
+   "unreadOk": true
+  }
+ ]
+}

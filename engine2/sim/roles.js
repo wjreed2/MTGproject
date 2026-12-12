@@ -29,15 +29,17 @@ const KINDS = Object.keys(ROLES);
 const ENCH = { text: 'enchanted creature' };
 const PUMP = { op: 'pump', pump: { p: 1, t: 1 }, duration: 'permanent' };
 
-/** The Role a create_token effect makes, or null. */
-function kindOf(e) {
-  const tk = e && e.token;
-  if (!tk) return null;
-  const nm = String(tk.name || '').toLowerCase().replace(/\s+role$/, '').trim(), ty = String(tk.types || '');
-  if (KINDS.includes(nm) && (/\brole\b/i.test(ty) || /\brole\b/i.test(String(tk.name || '')) || /\brole token\b/i.test(e.text || ''))) return nm;
-  const m = /\bcreate an? (cursed|monster|royal|sorcerer|virtuous|wicked|young hero) role token\b/i.exec(e.text || '');
-  return m ? m[1].toLowerCase() : null;
+/**
+ * The Role a create_token effect makes and the creature it goes on: read/create_token.js rd.role (P40b; the words are read
+ * there, by read/keyword.js roleSentence), or null. An engine-built effect with no reading is read on the spot.
+ */
+function roleOf(e, ctx) {
+  if (!e || !e.token) return null;
+  let rd = e.rd && e.rd.key != null ? e.rd : null;
+  if (!rd) { const a = ctx && ctx.rec && ctx.rec.a; rd = require('./read/create_token').read(e, a || (ctx && ctx.abilityText ? { text: ctx.abilityText } : null), ctx && ctx.src && ctx.src.def, null, null, null, ctx && ctx.next ? [e, ctx.next] : [e]); }
+  return (rd && rd.role) || null;
 }
+const kindOf = e => { const r = roleOf(e, null); return r ? r.kind : null; };
 
 const DEFS = new Map();
 /** The Role token's def (cached): built by cards.js buildDef from the hand-written card data above. */
@@ -70,29 +72,30 @@ const GRANTS = {
 let TS = 0;
 /** Is `o` a creature a Role can be attached to (enchant creature; 303.4i)? */
 function canHost(o) { return !!o && !o.kind && o.zone === 'battlefield' && !!o.def && (o.home ? o.home.isCreature(o) : true); }
-const ANAPHOR = /\battached to (?:it|that creature|each of them|them)\b/i;
 
 /**
- * Make the Role(s) of create_token effect `e`. While announcing: choose the target creature (the effect's own target, or the
- * split-off attach clause's) and return false. On resolution: create the token attached to each creature still legal.
+ * Make the Role of create_token effect `e` (its reading `role`: rd.role). While announcing: choose the target creature (the
+ * effect's own target, or the split-off attach effect's: role.via) and return false. On resolution: create the token
+ * attached to each creature still legal. host 'that': the creature the ability acted on or is about.
  */
-function create(g, e, ctx, kind, E) {
+function create(g, e, ctx, role, E) {
+  const kind = role.kind;
   const next = ctx.next && ctx.next.op === 'attach' ? ctx.next : null;
   if (next) (ctx.roleAttach = ctx.roleAttach || new Set()).add(next);
-  const words = String(e.text || '') + ' ' + String((next && next.text) || '');
-  const own = e.target && e.target.object && E.isTargeted(e) && !ANAPHOR.test(e.text || '') ? e : null;
-  const te = own || (next && next.target && next.target.object && E.isTargeted(next) && !ANAPHOR.test(next.text || '') ? next : null);
+  if (role.unread) { if (!ctx.announcing) g.skip(E.cardName(ctx), 'Role token: not read: ' + role.unread); return false; }
+  const te = role.host === 'target' ? (role.via === 'next' ? next : e) : null;
+  if (role.host === 'target' && !te) { if (!ctx.announcing) g.skip(E.cardName(ctx), 'Role token: the attach clause with the target is missing'); return false; }
   if (te) {
     const f = te.target.object;
     const harm = kind === 'cursed';
     const hosts = E.chosen(g, te, ctx, () => {
       const T = g.table, all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf;
       const cands = all.filter(o => canHost(o) && E.legalTarget(g, o, ctx) && (!f || require('./filter').matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj)));
-          if (!cands.length) return [];
+      if (!cands.length) return [];
       // The person is offered every legal creature. The AI puts a Cursed Role on an opponent's best creature (on its own
       // weakest when the card says "you control"), the others on its own best creature (an opponent's when it must).
       if (g.isHuman && g.live && g.live.choose) {
-        const nm = roleDef(kind).name, src = ctx.src ? ctx.src.def.name + ': c' : 'C', up = !!te.target.up_to;
+        const nm = roleDef(kind).name, src = ctx.src ? ctx.src.def.name + ': c' : 'C', up = !!role.upTo;
         const mine = cands.filter(o => (o.home || g) === g), dflt = (harm ? cands.filter(o => (o.home || g) !== g) : mine).slice(0, 1);
         return g.live.choose({ what: 'targets', purpose: 'role', text: `${src}hoose ${up ? 'up to one creature' : 'a creature'} to get the ${nm} Role`, cands, min: up ? 0 : Math.min(1, cands.length), max: 1, dflt: dflt.length || up ? dflt : cands.slice(0, 1), source: ctx.src }) || [];
       }
@@ -101,21 +104,21 @@ function create(g, e, ctx, kind, E) {
       if (harm && foe.length) return g.pilot.chooseEnemyTargets(g, foe, 1, 'cursed', () => foe).slice(0, 1);
       if (harm) return mine.slice().sort((a, b) => g.chars(a).power - g.chars(b).power).slice(0, 1);
       if (mine.length) return g.pilot.chooseCreatures(g, mine, 1, 'role', ctx).slice(0, 1);
-      if (te.target.up_to) return [];
+      // a creature this same spell or ability takes control of (Twisted Fealty) is the AI's own by the time the Role is made
+      { const taking = ctx.picked ? [...ctx.picked].filter(([k]) => k && k.op === 'gain_control').flatMap(([, v]) => [].concat(v || [])).filter(o => foe.includes(o)) : [];
+        if (!harm && taking.length) return taking.slice(0, 1); }
+      if (role.upTo) return [];
       return foe.slice().sort((a, b) => (a.home || g).chars(a).power - (b.home || g).chars(b).power).slice(0, 1);
     });
     if (ctx.announcing) return false;
     return make(g, hosts, kind, ctx);
   }
   if (ctx.announcing) return false;
-  // "…attached to it / that creature": the creature the trigger is about, the one the clause before acted on, the source.
-  let host = null;
-  if (/\battached to (?:it|that creature)\b/i.test(words) || ANAPHOR.test(words) || (!e.target && next && !next.target)) {
-    const evtObj = ctx.evt && ctx.evt.obj;
-    host = [ctx.aimed && ctx.aimed[ctx.aimed.length - 1], (ctx.last || []).find(canHost), evtObj, ctx.src].find(canHost) || null;
-    if (ctx.trigger && canHost(evtObj) && evtObj !== ctx.src && !ctx.aimed) host = evtObj;
-  }
-  if (!host) { g.skip(E.cardName(ctx), 'Role token: the creature it is attached to is not read: ' + String(e.text || '').slice(0, 70)); return false; }
+  // "…attached to it / that creature": the creature the clause before acted on, the trigger's creature, the source.
+  const evtObj = ctx.evt && ctx.evt.obj;
+  let host = [ctx.aimed && ctx.aimed[ctx.aimed.length - 1], (ctx.last || []).find(canHost), evtObj, ctx.src].find(canHost) || null;
+  if (ctx.trigger && canHost(evtObj) && evtObj !== ctx.src && !ctx.aimed) host = evtObj;
+  if (!host) { g.note(`    no ${kind} Role is created (nothing to attach it to)`); ctx.roleMade = false; return false; }   // 303.4i
   return make(g, [host], kind, ctx);
 }
 function make(g, hosts, kind, ctx) {
@@ -150,28 +153,9 @@ function rolesOn(g, o) {
   return out;
 }
 
-// ── the deck check ────────────────────────────────────────────────────────────────────────────────────────────────────
-// The sentences that make Roles the kernel reads (create(): a target, or "it" / "that creature").
-const READ = [
-  /^create an? (?:cursed|monster|royal|sorcerer|virtuous|wicked|young hero) role token attached to (?:up to one )?(?:another |other )?target creature(?: you control| an opponent controls| you don't control)?\.?$/i,
-  /^create an? (?:cursed|monster|royal|sorcerer|virtuous|wicked|young hero) role token attached to (?:it|that creature)\.?$/i,
-];
-/** What of this card's Roles is not read: [reason]. */
-function audit(def) {
-  const out = [];
-  for (const d of [def, def.backDef].filter(Boolean)) {
-    const text = String(d.faceText || d.text || '').replace(/\([^)]*\)/g, ' ');
-    for (const s of text.split(/\n|(?<=\.)\s+(?=[A-Z•])/)) {
-      if (!/\brole token\b/i.test(s)) continue;
-      const clause = s.replace(/^\s*(?:[IVX]+(?:, [IVX]+)* —|•)\s*/, '').replace(/^[^:"]*?:\s*(?=create\b)/i, '').replace(/^(?:when|whenever|at)\b[^,]*,\s*(?:if [^,]*,\s*)?(?:you may pay \{\d+\}\. if you do, )?/i, '').replace(/^if you do, /i, '').trim();
-      if (READ.some(re => re.test(clause))) continue;
-      // Not Dead After All: the Role is made by a trigger the creature gains, "attached to it" = that creature, returned.
-      if (/^until end of turn, target creature you control gains "when this creature dies, return it to the battlefield tapped under its owner's control, then create an? (?:cursed|monster|royal|sorcerer|virtuous|wicked|young hero) role token attached to it\."\s*$/i.test(s.trim())) continue;
-      out.push('Role token: not read: ' + s.trim().slice(0, 90));
-    }
-  }
-  return out;
-}
+// ── the deck check: the sentences that make Roles are read by read/keyword.js (rdKw['role token']); an unread one is
+// recorded by Game#audit (unreadOf) and gives the card words:keyword:role in the card lock. Nothing more here.
+function audit() { return []; }
 
 const anyMade = () => TS > 0;
-module.exports = { ROLES, KINDS, kindOf, roleDef, create, sba, rolesOn, audit, anyMade };
+module.exports = { ROLES, KINDS, kindOf, roleOf, roleDef, create, sba, rolesOn, audit, anyMade };

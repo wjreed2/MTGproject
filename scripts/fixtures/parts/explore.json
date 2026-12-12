@@ -1,0 +1,922 @@
+{
+ "part": "explore",
+ "ops": [
+  "explore"
+ ],
+ "rows": [
+  {
+   "card": "Brazen Buccaneers",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (land)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Forest"
+    },
+    {
+     "put": "me:Brazen Buccaneers"
+    },
+    {
+     "expect": {
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:Brazen Buccaneers": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cenote Scout",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (land)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Forest"
+    },
+    {
+     "put": "me:Cenote Scout"
+    },
+    {
+     "expect": {
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:Cenote Scout": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dire Fleet Interloper",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (land)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Forest"
+    },
+    {
+     "put": "me:Dire Fleet Interloper"
+    },
+    {
+     "expect": {
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:Dire Fleet Interloper": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Emissary of Sunrise",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (land)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Forest"
+    },
+    {
+     "put": "me:Emissary of Sunrise"
+    },
+    {
+     "expect": {
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:Emissary of Sunrise": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ixalli's Diviner",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (land)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Forest"
+    },
+    {
+     "put": "me:Ixalli's Diviner"
+    },
+    {
+     "expect": {
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:Ixalli's Diviner": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kinjalli's Dawnrunner",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (land)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Forest"
+    },
+    {
+     "put": "me:Kinjalli's Dawnrunner"
+    },
+    {
+     "expect": {
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:Kinjalli's Dawnrunner": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Merfolk Branchwalker",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (land)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Forest"
+    },
+    {
+     "put": "me:Merfolk Branchwalker"
+    },
+    {
+     "expect": {
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:Merfolk Branchwalker": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pathfinding Axejaw",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (land)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Forest"
+    },
+    {
+     "put": "me:Pathfinding Axejaw"
+    },
+    {
+     "expect": {
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:Pathfinding Axejaw": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Queen's Agent",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (land)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Forest"
+    },
+    {
+     "put": "me:Queen's Agent"
+    },
+    {
+     "expect": {
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:Queen's Agent": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "River Herald Guide",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (land)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Forest"
+    },
+    {
+     "put": "me:River Herald Guide"
+    },
+    {
+     "expect": {
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:River Herald Guide": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "River Herald Scout",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (land)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Forest"
+    },
+    {
+     "put": "me:River Herald Scout"
+    },
+    {
+     "expect": {
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:River Herald Scout": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Seekers' Squire",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (land)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Forest"
+    },
+    {
+     "put": "me:Seekers' Squire"
+    },
+    {
+     "expect": {
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:Seekers' Squire": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Siren Lookout",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (land)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Forest"
+    },
+    {
+     "put": "me:Siren Lookout"
+    },
+    {
+     "expect": {
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:Siren Lookout": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sunrise Seeker",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (land)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Forest"
+    },
+    {
+     "put": "me:Sunrise Seeker"
+    },
+    {
+     "expect": {
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:Sunrise Seeker": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tishana's Wayfinder",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (land)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Forest"
+    },
+    {
+     "put": "me:Tishana's Wayfinder"
+    },
+    {
+     "expect": {
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:Tishana's Wayfinder": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Brazen Buccaneers",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (nonland)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "put": "me:Brazen Buccaneers"
+    },
+    {
+     "counters": {
+      "me:Brazen Buccaneers": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cenote Scout",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (nonland)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "put": "me:Cenote Scout"
+    },
+    {
+     "counters": {
+      "me:Cenote Scout": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dire Fleet Interloper",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (nonland)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "put": "me:Dire Fleet Interloper"
+    },
+    {
+     "counters": {
+      "me:Dire Fleet Interloper": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Emissary of Sunrise",
+   "variation": "it explores (an enters trigger of its own): a land to hand, else a +1/+1 counter (701.44a) (nonland)",
+   "text": "When this creature enters, it explores.",
+   "steps": [
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "put": "me:Emissary of Sunrise"
+    },
+    {
+     "counters": {
+      "me:Emissary of Sunrise": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jadelight Ranger",
+   "variation": "it explores, then it explores again",
+   "text": "When this creature enters, it explores, then it explores again.",
+   "steps": [
+    {
+     "top": [
+      "me:Gray Ogre",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "put": "me:Jadelight Ranger"
+    },
+    {
+     "counters": {
+      "me:Jadelight Ranger": {
+       "+1/+1": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jadelight Ranger",
+   "variation": "it explores, then it explores again (land, then nonland)",
+   "text": "…",
+   "steps": [
+    {
+     "top": [
+      "me:Forest",
+      "me:Gray Ogre"
+     ]
+    },
+    {
+     "put": "me:Jadelight Ranger"
+    },
+    {
+     "expect": {
+      "land in hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:Jadelight Ranger": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jadelight Spelunker",
+   "variation": "it explores X times (X paid for the spell)",
+   "text": "When this creature enters, it explores X times.",
+   "steps": [
+    {
+     "top": [
+      "me:Gray Ogre",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Jadelight Spelunker",
+     "x": 2
+    },
+    {
+     "counters": {
+      "me:Jadelight Spelunker": {
+       "+1/+1": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Astrid Peth",
+   "variation": "this creature / its name explores (another trigger or an activated ability)",
+   "text": "… explores.",
+   "steps": [
+    {
+     "put": "me:Astrid Peth"
+    },
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "run": "eff:me:Astrid Peth:explore"
+    },
+    {
+     "counters": {
+      "me:Astrid Peth": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Emperor's Vanguard",
+   "variation": "this creature / its name explores (another trigger or an activated ability)",
+   "text": "… explores.",
+   "steps": [
+    {
+     "put": "me:Emperor's Vanguard"
+    },
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "run": "eff:me:Emperor's Vanguard:explore"
+    },
+    {
+     "counters": {
+      "me:Emperor's Vanguard": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Francisco, Fowl Marauder",
+   "variation": "this creature / its name explores (another trigger or an activated ability)",
+   "text": "… explores.",
+   "steps": [
+    {
+     "put": "me:Francisco, Fowl Marauder"
+    },
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "run": "eff:me:Francisco, Fowl Marauder:explore"
+    },
+    {
+     "counters": {
+      "me:Francisco, Fowl Marauder": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jenny, Generated Anomaly",
+   "variation": "this creature / its name explores (another trigger or an activated ability)",
+   "text": "… explores.",
+   "steps": [
+    {
+     "put": "me:Jenny, Generated Anomaly"
+    },
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "run": "eff:me:Jenny, Generated Anomaly:explore"
+    },
+    {
+     "counters": {
+      "me:Jenny, Generated Anomaly": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lieutenant Hikaru Sulu",
+   "variation": "this creature / its name explores (another trigger or an activated ability)",
+   "text": "… explores.",
+   "steps": [
+    {
+     "put": "me:Lieutenant Hikaru Sulu"
+    },
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "run": "eff:me:Lieutenant Hikaru Sulu:explore"
+    },
+    {
+     "counters": {
+      "me:Lieutenant Hikaru Sulu": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Legion Vanguard",
+   "variation": "this creature / its name explores (another trigger or an activated ability)",
+   "text": "… explores.",
+   "steps": [
+    {
+     "put": "me:Legion Vanguard"
+    },
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "run": "eff:me:Legion Vanguard:explore"
+    },
+    {
+     "counters": {
+      "me:Legion Vanguard": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Seeker of Sunlight",
+   "variation": "this creature / its name explores (another trigger or an activated ability)",
+   "text": "… explores.",
+   "steps": [
+    {
+     "put": "me:Seeker of Sunlight"
+    },
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "run": "eff:me:Seeker of Sunlight:explore"
+    },
+    {
+     "counters": {
+      "me:Seeker of Sunlight": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tomb Robber",
+   "variation": "this creature / its name explores (another trigger or an activated ability)",
+   "text": "… explores.",
+   "steps": [
+    {
+     "put": "me:Tomb Robber"
+    },
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "run": "eff:me:Tomb Robber:explore"
+    },
+    {
+     "counters": {
+      "me:Tomb Robber": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Seeker of Sunlight",
+   "variation": "this creature / its name explores (another trigger or an activated ability) (land)",
+   "text": "{2}{G}: This creature explores. Activate only as a sorcery.",
+   "steps": [
+    {
+     "put": "me:Seeker of Sunlight"
+    },
+    {
+     "top": "me:Forest"
+    },
+    {
+     "run": "eff:me:Seeker of Sunlight:explore"
+    },
+    {
+     "expect": {
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:Seeker of Sunlight": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Enter the Unknown",
+   "variation": "target creature you control explores (chosen on the stack)",
+   "text": "Target creature you control explores.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "cast": "me:Enter the Unknown",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "counters": {
+      "me:Hill Giant": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Twists and Turns",
+   "variation": "target creature you control explores (chosen on the stack)",
+   "text": "When this enchantment enters, target creature you control explores.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "put": "me:Twists and Turns"
+    },
+    {
+     "counters": {
+      "me:Hill Giant": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Miner's Guidewing",
+   "variation": "target creature you control explores (chosen on the stack)",
+   "text": "When this creature dies, target creature you control explores.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Miner's Guidewing"
+    },
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "leave": "me:Miner's Guidewing"
+    },
+    {
+     "counters": {
+      "me:Hill Giant": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Path of Discovery",
+   "variation": "it (the creature that entered) explores",
+   "text": "Whenever a creature you control enters, it explores.",
+   "steps": [
+    {
+     "put": "me:Path of Discovery"
+    },
+    {
+     "top": "me:Gray Ogre"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "counters": {
+      "me:Hill Giant": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {"card": "Hakbal of the Surging Soul", "variation": "each Merfolk creature you control explores (three seats): its controller's Merfolk each explore; not op's Merfolk, not a non-Merfolk", "text": "each Merfolk creature you control explores.", "seats": 3, "steps": [{"put": "me:Hakbal of the Surging Soul"}, {"put": "me:Merfolk Branchwalker"}, {"put": "me:Gray Ogre"}, {"put": "op:Merfolk Branchwalker"}, {"put": "op2:Jadelight Ranger"}, {"top": "me:Craw Wurm"}, {"run": "eff:me:Hakbal of the Surging Soul:explore"}, {"counters": {"me:Hakbal of the Surging Soul": {"+1/+1": 1}, "me:Merfolk Branchwalker": {"+1/+1": 1}, "me:Gray Ogre": {"+1/+1": 0}, "op:Merfolk Branchwalker": {"+1/+1": 0}, "op2:Jadelight Ranger": {"+1/+1": 0}}}]},
+  {"card": "Hakbal of the Surging Soul", "variation": "each Merfolk creature you control explores: a land on top goes to hand (701.44a), the next Merfolk reveals the next card", "text": "each Merfolk creature you control explores.", "seats": 3, "steps": [{"put": "me:Hakbal of the Surging Soul"}, {"top": "me:Forest"}, {"run": "eff:me:Hakbal of the Surging Soul:explore"}, {"expect": {"the land went to hand": "zone:me:Forest:hand"}}, {"counters": {"me:Hakbal of the Surging Soul": {"+1/+1": 0}}}]},
+  {
+   "card": "Seasoned Dungeoneer",
+   "variation": "T63 it explores after an effect on target ...: the targeted creature explores (non-land: the counter on IT, not on the source)",
+   "text": "Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn. It explores.",
+   "steps": [
+    {
+     "put": "me:Seasoned Dungeoneer"
+    },
+    {
+     "put": "me:Merfolk Trickster"
+    },
+    {
+     "attack": "me:Merfolk Trickster"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Seasoned Dungeoneer",
+     "k": 1,
+     "aims": [
+      "me:Merfolk Trickster"
+     ]
+    },
+    {
+     "counters": {
+      "me:Merfolk Trickster": {
+       "+1/+1": 1
+      },
+      "me:Seasoned Dungeoneer": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Seasoned Dungeoneer",
+   "variation": "T63 it explores after an effect on target ...: a land goes to hand, no counter",
+   "text": "Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn. It explores.",
+   "steps": [
+    {
+     "put": "me:Seasoned Dungeoneer"
+    },
+    {
+     "put": "me:Merfolk Trickster"
+    },
+    {
+     "attack": "me:Merfolk Trickster"
+    },
+    {
+     "top": "me:Forest"
+    },
+    {
+     "fire": "me:Seasoned Dungeoneer",
+     "k": 1,
+     "aims": [
+      "me:Merfolk Trickster"
+     ]
+    },
+    {
+     "expect": {
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:Merfolk Trickster": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+{
+  "cards": "turn-control-cards.json",
+  "rows": [
+    { "card": "Mindslaver", "variation": "turn: target player (activated)", "by": "me", "target": "op", "how": "activate",
+      "put": ["me:Mindslaver", "me:Island", "me:Island", "me:Island", "me:Island"], "pool": ["C", "C", "C", "C"],
+      "expect": { "zone": { "me:Mindslaver": "graveyard" } } },
+    { "card": "Mindslaver", "variation": "turn: target player (activated); an AI seat controls the person", "by": "op2", "target": "me", "how": "activate",
+      "put": ["op2:Mindslaver"], "pool": ["C", "C", "C", "C"], "expect": { "zone": { "op2:Mindslaver": "graveyard" } } },
+    { "card": "Sorin Markov", "variation": "turn: target player (loyalty; the data's who is 'any')", "by": "me", "target": "op2", "how": "loyalty", "k": 2, "loyalty": 7,
+      "put": ["me:Sorin Markov"] },
+    { "card": "Sorin Markov", "variation": "turn: target player (loyalty), AI seats", "ai": true, "by": "op", "target": "me", "how": "loyalty", "k": 2, "loyalty": 8,
+      "put": ["op:Sorin Markov"], "expect": { "loyaltyLeft": { "op:Sorin Markov": 1 } } },
+    { "card": "Emrakul, the Promised End", "variation": "turn: target opponent (cast trigger) + after that turn an extra turn", "by": "me", "target": "op", "how": "cast",
+      "extraAfter": true },
+    { "card": "Emrakul, the Promised End", "variation": "turn: target opponent + extra turn, AI seats", "ai": true, "by": "op2", "target": "me", "how": "cast",
+      "extraAfter": true },
+    { "card": "Worst Fears", "variation": "turn: target player (sorcery; then exile it)", "by": "me", "target": "op2", "how": "cast",
+      "expect": { "zone": { "me:Worst Fears": "exile" } } },
+    { "card": "Worst Fears", "variation": "turn: target player (sorcery), AI seats", "ai": true, "by": "op", "target": "op2", "how": "cast",
+      "expect": { "zone": { "op:Worst Fears": "exile" } } },
+    { "card": "The Dominion Bracelet", "variation": "turn: target opponent (granted by the Equipment; costs {X} less, X = the creature's power; exile the Equipment; sorcery speed)", "by": "me", "target": "op", "how": "granted",
+      "holder": "Hill Giant", "lands": 11, "expect": { "zone": { "me:The Dominion Bracelet": "exile" } } },
+    { "card": "The Dominion Bracelet", "variation": "turn: target opponent (granted), AI seats", "ai": true, "by": "me", "target": "op2", "how": "granted",
+      "holder": "Hill Giant", "lands": 11, "expect": { "zone": { "me:The Dominion Bracelet": "exile" } } }
+  ]
+}

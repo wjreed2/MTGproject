@@ -1,0 +1,2254 @@
+{
+ "part": "who chooses, and whose (115, 601.2c, 109.4)",
+ "rows": [
+  {
+   "card": "Relic of Progenitus",
+   "variation": "target player exiles a card from their graveyard: the targeted AI chooses, not the activator",
+   "decks": {
+    "me": [
+     "Relic of Progenitus"
+    ],
+    "op": [
+     "Hill Giant",
+     "Lightning Bolt"
+    ]
+   },
+   "put": [
+    "me:Relic of Progenitus",
+    [
+     "op:Hill Giant",
+     "graveyard"
+    ],
+    [
+     "op:Lightning Bolt",
+     "graveyard"
+    ]
+   ],
+   "aim": "player:op",
+   "do": [
+    {
+     "activate": "me:Relic of Progenitus"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Lightning Bolt": "exile",
+     "op:Hill Giant": "graveyard"
+    },
+    "notAsked": [
+     "exile_graveyard"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Relic of Progenitus",
+   "variation": "an AI targets the person: the person chooses which card",
+   "decks": {
+    "op": [
+     "Relic of Progenitus"
+    ],
+    "me": [
+     "Hill Giant",
+     "Lightning Bolt"
+    ]
+   },
+   "put": [
+    "op:Relic of Progenitus",
+    [
+     "me:Hill Giant",
+     "graveyard"
+    ],
+    [
+     "me:Lightning Bolt",
+     "graveyard"
+    ]
+   ],
+   "ans": {
+    "exile_graveyard": "Hill Giant"
+   },
+   "do": [
+    {
+     "activate": "op:Relic of Progenitus",
+     "aim": "player:me"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "exile",
+     "me:Lightning Bolt": "graveyard"
+    },
+    "asked": [
+     "exile_graveyard: Exile a card from your graveyard"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Scrabbling Claws",
+   "variation": "target player exiles a card from their graveyard (op2 targets the person)",
+   "decks": {
+    "op2": [
+     "Scrabbling Claws"
+    ],
+    "me": [
+     "Hill Giant",
+     "Lightning Bolt"
+    ]
+   },
+   "put": [
+    "op2:Scrabbling Claws",
+    [
+     "me:Hill Giant",
+     "graveyard"
+    ],
+    [
+     "me:Lightning Bolt",
+     "graveyard"
+    ]
+   ],
+   "ans": {
+    "exile_graveyard": "Lightning Bolt"
+   },
+   "do": [
+    {
+     "activate": "op2:Scrabbling Claws",
+     "aim": "player:me"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Lightning Bolt": "exile",
+     "me:Hill Giant": "graveyard"
+    },
+    "asked": [
+     "exile_graveyard"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Graveyard Shovel",
+   "variation": "target player exiles a card from their graveyard: op2 chooses, op untouched",
+   "decks": {
+    "me": [
+     "Graveyard Shovel"
+    ],
+    "op": [
+     "Serra Angel"
+    ],
+    "op2": [
+     "Hill Giant",
+     "Lightning Bolt"
+    ]
+   },
+   "put": [
+    "me:Graveyard Shovel",
+    [
+     "op:Serra Angel",
+     "graveyard"
+    ],
+    [
+     "op2:Hill Giant",
+     "graveyard"
+    ],
+    [
+     "op2:Lightning Bolt",
+     "graveyard"
+    ]
+   ],
+   "aim": "player:op2",
+   "do": [
+    {
+     "activate": "me:Graveyard Shovel",
+     "pool": [
+      "C",
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op2:Lightning Bolt": "exile",
+     "op2:Hill Giant": "graveyard",
+     "op:Serra Angel": "graveyard"
+    },
+    "notAsked": [
+     "exile_graveyard"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Muse Vessel",
+   "variation": "target player exiles a card from their hand: the person (targeted) chooses",
+   "decks": {
+    "op": [
+     "Muse Vessel"
+    ],
+    "me": [
+     "Hill Giant",
+     "Llanowar Elves"
+    ]
+   },
+   "put": [
+    "op:Muse Vessel",
+    [
+     "me:Hill Giant",
+     "hand"
+    ],
+    [
+     "me:Llanowar Elves",
+     "hand"
+    ]
+   ],
+   "ans": {
+    "exile_hand": "Llanowar Elves"
+   },
+   "do": [
+    {
+     "activate": "op:Muse Vessel",
+     "aim": "player:me",
+     "pool": [
+      "C",
+      "C",
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Llanowar Elves": "exile",
+     "me:Hill Giant": "hand"
+    },
+    "asked": [
+     "exile_hand"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Strategic Betrayal",
+   "variation": "target opponent exiles a creature they control: the person (targeted) chooses",
+   "decks": {
+    "op": [
+     "Strategic Betrayal"
+    ],
+    "me": [
+     "Hill Giant",
+     "Llanowar Elves"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    "me:Llanowar Elves"
+   ],
+   "ans": {
+    "sacrifice": "Llanowar Elves"
+   },
+   "do": [
+    {
+     "cast": "op:Strategic Betrayal",
+     "aim": "player:me"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Llanowar Elves": "exile",
+     "me:Hill Giant": "battlefield"
+    },
+    "asked": [
+     "sacrifice"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Mistblade Shinobi",
+   "variation": "target creature that player controls: only the damaged player's creatures are offered",
+   "decks": {
+    "me": [
+     "Mistblade Shinobi"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Mistblade Shinobi",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "ans": {
+    "may": true
+   },
+   "aim": "op2:Serra Angel",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Mistblade Shinobi",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "hand",
+     "op2:Serra Angel": "battlefield"
+    },
+    "asked": [
+     "targets: Choose up to 1 target to return to hand [Hill Giant]"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Mistblade Shinobi",
+   "variation": "an AI's Shinobi hits the person: the person's creature, not op2's",
+   "ai": true,
+   "decks": {
+    "op": [
+     "Mistblade Shinobi"
+    ],
+    "me": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "op:Mistblade Shinobi",
+    "me:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "do": [
+    {
+     "turn": "op",
+     "aim": "op2:Serra Angel",
+     "attack": [
+      [
+       "op:Mistblade Shinobi",
+       "me"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "hand",
+     "op2:Serra Angel": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Trygon Predator",
+   "variation": "target artifact or enchantment that player controls: the damaged player's only",
+   "decks": {
+    "me": [
+     "Trygon Predator"
+    ],
+    "op": [
+     "Sol Ring"
+    ],
+    "op2": [
+     "Ornithopter"
+    ]
+   },
+   "put": [
+    "me:Trygon Predator",
+    "op:Sol Ring",
+    "op2:Ornithopter"
+   ],
+   "ans": {
+    "may": true
+   },
+   "aim": "op2:Ornithopter",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Trygon Predator",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Sol Ring": "graveyard",
+     "op2:Ornithopter": "battlefield"
+    },
+    "asked": [
+     "targets: Choose up to 1 target to destroy [Sol Ring]"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Trygon Predator",
+   "variation": "op2's Trygon hits op: op's artifact, not the person's",
+   "decks": {
+    "op2": [
+     "Trygon Predator"
+    ],
+    "op": [
+     "Sol Ring"
+    ],
+    "me": [
+     "Ornithopter"
+    ]
+   },
+   "put": [
+    "op2:Trygon Predator",
+    "op:Sol Ring",
+    "me:Ornithopter"
+   ],
+   "do": [
+    {
+     "turn": "op2",
+     "aim": "me:Ornithopter",
+     "attack": [
+      [
+       "op2:Trygon Predator",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Sol Ring": "graveyard",
+     "me:Ornithopter": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Throat Slitter",
+   "variation": "destroy target nonblack creature that player controls: the damaged player's",
+   "decks": {
+    "me": [
+     "Throat Slitter"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Throat Slitter",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "aim": "op2:Serra Angel",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Throat Slitter",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "graveyard",
+     "op2:Serra Angel": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Spark Mage",
+   "variation": "damage to target creature that player controls: the person's pick of op2's creature is refused",
+   "decks": {
+    "me": [
+     "Spark Mage"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ],
+    "op2": [
+     "Elvish Mystic"
+    ]
+   },
+   "put": [
+    "me:Spark Mage",
+    "op:Llanowar Elves",
+    "op2:Elvish Mystic"
+   ],
+   "ans": {
+    "may": true
+   },
+   "aim": "op2:Elvish Mystic",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Spark Mage",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op2:Elvish Mystic": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Spark Mage",
+   "variation": "the person picks the damaged player's creature: dealt 1",
+   "decks": {
+    "me": [
+     "Spark Mage"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ],
+    "op2": [
+     "Elvish Mystic"
+    ]
+   },
+   "put": [
+    "me:Spark Mage",
+    "op:Llanowar Elves",
+    "op2:Elvish Mystic"
+   ],
+   "ans": {
+    "may": true
+   },
+   "aim": "op:Llanowar Elves",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Spark Mage",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Llanowar Elves": "graveyard",
+     "op2:Elvish Mystic": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Mordant Dragon",
+   "variation": "AI seat: that much damage to the damaged player's creature, not op2's",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Mordant Dragon"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Mordant Dragon",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "aim": "op2:Serra Angel",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Mordant Dragon",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "graveyard",
+     "op2:Serra Angel": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Questing Beast",
+   "variation": "AI seat: damage to target planeswalker that player controls (op's Jace, not op2's)",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Questing Beast"
+    ],
+    "op": [
+     "Jace Beleren"
+    ],
+    "op2": [
+     "Jace Beleren"
+    ]
+   },
+   "put": [
+    "me:Questing Beast",
+    "op:Jace Beleren",
+    "op2:Jace Beleren"
+   ],
+   "aim": "op2:Jace Beleren",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Questing Beast",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Jace Beleren": "graveyard",
+     "op2:Jace Beleren": "battlefield"
+    },
+    "life": {
+     "op": 36
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Alela, Cunning Conqueror",
+   "variation": "goad target creature that player controls (filter text): the damaged player's",
+   "decks": {
+    "me": [
+     "Alela, Cunning Conqueror"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Alela, Cunning Conqueror",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "aim": "op2:Serra Angel",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Alela, Cunning Conqueror",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "log": [
+     "goads op's Hill Giant"
+    ],
+    "noLog": [
+     "goads op2"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Feline Sovereign",
+   "variation": "up to one target artifact or enchantment that player controls: only the damaged player's offered",
+   "decks": {
+    "me": [
+     "Feline Sovereign"
+    ],
+    "op": [
+     "Sol Ring"
+    ],
+    "op2": [
+     "Ornithopter"
+    ]
+   },
+   "put": [
+    "me:Feline Sovereign",
+    "op:Sol Ring",
+    "op2:Ornithopter"
+   ],
+   "ans": {
+    "targets": "Sol Ring"
+   },
+   "aim": "op2:Ornithopter",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Feline Sovereign",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Sol Ring": "graveyard",
+     "op2:Ornithopter": "battlefield"
+    },
+    "asked": [
+     "targets: Choose up to 1 target to destroy [Sol Ring]"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Topplegeist",
+   "variation": "upkeep of each opponent, tap target creature that player controls (me's, on op's turn): only the active player's creature",
+   "decks": {
+    "me": [
+     "Topplegeist",
+     "Hill Giant",
+     "Lightning Bolt",
+     "Sol Ring"
+    ],
+    "op": [
+     "Raging Goblin"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Topplegeist",
+    [
+     "me:Hill Giant",
+     "graveyard"
+    ],
+    [
+     "me:Lightning Bolt",
+     "graveyard"
+    ],
+    [
+     "me:Sol Ring",
+     "graveyard"
+    ],
+    [
+     "me:Forest",
+     "graveyard"
+    ],
+    "op:Raging Goblin",
+    "op2:Serra Angel"
+   ],
+   "do": [
+    {
+     "turn": "op"
+    }
+   ],
+   "expect": {
+    "log": [
+     "tap op's Raging Goblin"
+    ],
+    "noLog": [
+     "tap op2's Serra Angel"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Soltari Visionary",
+   "variation": "deals damage to a player: destroy target enchantment that player controls (me's seat): only the damaged player's",
+   "decks": {
+    "me": [
+     "Soltari Visionary"
+    ],
+    "op": [
+     "Glorious Anthem"
+    ],
+    "op2": [
+     "Intangible Virtue"
+    ]
+   },
+   "put": [
+    "me:Soltari Visionary",
+    "op:Glorious Anthem",
+    "op2:Intangible Virtue"
+   ],
+   "aim": "op2:Intangible Virtue",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Soltari Visionary",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Glorious Anthem": "graveyard",
+     "op2:Intangible Virtue": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Topplegeist",
+   "variation": "upkeep of each opponent, tap target creature that player controls (op's, on op2's turn): only the active player's creature",
+   "decks": {
+    "op": [
+     "Topplegeist",
+     "Hill Giant",
+     "Lightning Bolt",
+     "Sol Ring"
+    ],
+    "op2": [
+     "Raging Goblin"
+    ],
+    "me": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "op:Topplegeist",
+    [
+     "op:Hill Giant",
+     "graveyard"
+    ],
+    [
+     "op:Lightning Bolt",
+     "graveyard"
+    ],
+    [
+     "op:Sol Ring",
+     "graveyard"
+    ],
+    [
+     "op:Forest",
+     "graveyard"
+    ],
+    "op2:Raging Goblin",
+    "me:Serra Angel"
+   ],
+   "do": [
+    {
+     "turn": "op2"
+    }
+   ],
+   "expect": {
+    "log": [
+     "tap op2's Raging Goblin"
+    ],
+    "noLog": [
+     "tap me's Serra Angel"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Soltari Visionary",
+   "variation": "deals damage to a player: destroy target enchantment that player controls (op's seat): only the damaged player's",
+   "decks": {
+    "op": [
+     "Soltari Visionary"
+    ],
+    "op2": [
+     "Glorious Anthem"
+    ],
+    "me": [
+     "Intangible Virtue"
+    ]
+   },
+   "put": [
+    "op:Soltari Visionary",
+    "op2:Glorious Anthem",
+    "me:Intangible Virtue"
+   ],
+   "aim": "me:Intangible Virtue",
+   "do": [
+    {
+     "turn": "op",
+     "attack": [
+      [
+       "op:Soltari Visionary",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op2:Glorious Anthem": "graveyard",
+     "me:Intangible Virtue": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Topplegeist",
+   "variation": "upkeep of each opponent, tap target creature that player controls (op2's, on me's turn): only the active player's creature",
+   "decks": {
+    "op2": [
+     "Topplegeist",
+     "Hill Giant",
+     "Lightning Bolt",
+     "Sol Ring"
+    ],
+    "me": [
+     "Raging Goblin"
+    ],
+    "op": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "op2:Topplegeist",
+    [
+     "op2:Hill Giant",
+     "graveyard"
+    ],
+    [
+     "op2:Lightning Bolt",
+     "graveyard"
+    ],
+    [
+     "op2:Sol Ring",
+     "graveyard"
+    ],
+    [
+     "op2:Forest",
+     "graveyard"
+    ],
+    "me:Raging Goblin",
+    "op:Serra Angel"
+   ],
+   "do": [
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "log": [
+     "tap me's Raging Goblin"
+    ],
+    "noLog": [
+     "tap op's Serra Angel"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Soltari Visionary",
+   "variation": "deals damage to a player: destroy target enchantment that player controls (op2's seat): only the damaged player's",
+   "decks": {
+    "op2": [
+     "Soltari Visionary"
+    ],
+    "me": [
+     "Glorious Anthem"
+    ],
+    "op": [
+     "Intangible Virtue"
+    ]
+   },
+   "put": [
+    "op2:Soltari Visionary",
+    "me:Glorious Anthem",
+    "op:Intangible Virtue"
+   ],
+   "aim": "op:Intangible Virtue",
+   "do": [
+    {
+     "turn": "op2",
+     "attack": [
+      [
+       "op2:Soltari Visionary",
+       "me"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Glorious Anthem": "graveyard",
+     "op:Intangible Virtue": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Citadel Siege",
+   "variation": "Dragons: at the beginning of combat on each opponent's turn, tap target creature that player controls (the person's, mode answered, on op's turn)",
+   "decks": {
+    "me": [
+     "Citadel Siege"
+    ],
+    "op": [
+     "Raging Goblin"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "op:Raging Goblin",
+    "op2:Serra Angel"
+   ],
+   "ans": {
+    "named_mode": 1
+   },
+   "do": [
+    {
+     "cast": "me:Citadel Siege"
+    },
+    {
+     "turn": "op"
+    }
+   ],
+   "expect": {
+    "log": [
+     "Dragons is chosen",
+     "tap op's Raging Goblin"
+    ],
+    "noLog": [
+     "tap op2's Serra Angel"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Sentinel of the Eternal Watch",
+   "variation": "beginning of combat on each opponent's turn, tap target creature that player controls (me's, on op's turn)",
+   "decks": {
+    "me": [
+     "Sentinel of the Eternal Watch"
+    ],
+    "op": [
+     "Raging Goblin"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Sentinel of the Eternal Watch",
+    "op:Raging Goblin",
+    "op2:Serra Angel"
+   ],
+   "do": [
+    {
+     "turn": "op"
+    }
+   ],
+   "expect": {
+    "log": [
+     "tap op's Raging Goblin"
+    ],
+    "noLog": [
+     "tap op2's Serra Angel"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Sentinel of the Eternal Watch",
+   "variation": "beginning of combat on each opponent's turn, tap target creature that player controls (op's, on op2's turn)",
+   "decks": {
+    "op": [
+     "Sentinel of the Eternal Watch"
+    ],
+    "op2": [
+     "Raging Goblin"
+    ],
+    "me": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "op:Sentinel of the Eternal Watch",
+    "op2:Raging Goblin",
+    "me:Serra Angel"
+   ],
+   "do": [
+    {
+     "turn": "op2"
+    }
+   ],
+   "expect": {
+    "log": [
+     "tap op2's Raging Goblin"
+    ],
+    "noLog": [
+     "tap me's Serra Angel"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Sentinel of the Eternal Watch",
+   "variation": "beginning of combat on each opponent's turn, tap target creature that player controls (op2's, on me's turn)",
+   "decks": {
+    "op2": [
+     "Sentinel of the Eternal Watch"
+    ],
+    "me": [
+     "Raging Goblin"
+    ],
+    "op": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "op2:Sentinel of the Eternal Watch",
+    "me:Raging Goblin",
+    "op:Serra Angel"
+   ],
+   "do": [
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "log": [
+     "tap me's Raging Goblin"
+    ],
+    "noLog": [
+     "tap op's Serra Angel"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Skullwinder",
+   "variation": "choose an opponent (the controller is asked, not a target); that player returns a card",
+   "decks": {
+    "me": [
+     "Skullwinder",
+     "Hill Giant"
+    ],
+    "op": [
+     "Lightning Bolt"
+    ],
+    "op2": [
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    [
+     "me:Hill Giant",
+     "graveyard"
+    ],
+    [
+     "op:Lightning Bolt",
+     "graveyard"
+    ],
+    [
+     "op2:Sol Ring",
+     "graveyard"
+    ]
+   ],
+   "ans": {
+    "targets": [
+     "player:2"
+    ]
+   },
+   "do": [
+    {
+     "cast": "me:Skullwinder"
+    }
+   ],
+   "expect": {
+    "asked": [
+     "ask choose/targets: Skullwinder: choose an opponent"
+    ],
+    "zone": {
+     "op2:Sol Ring": "hand",
+     "op:Lightning Bolt": "graveyard",
+     "me:Hill Giant": "hand"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Skullwinder",
+   "variation": "that player (the person, chosen by an AI's Skullwinder) picks the card from their own graveyard",
+   "decks": {
+    "op2": [
+     "Skullwinder",
+     "Hill Giant"
+    ],
+    "me": [
+     "Lightning Bolt",
+     "Serra Angel"
+    ],
+    "op": [
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    [
+     "op2:Hill Giant",
+     "graveyard"
+    ],
+    [
+     "me:Lightning Bolt",
+     "graveyard"
+    ],
+    [
+     "me:Serra Angel",
+     "graveyard"
+    ],
+    [
+     "op:Sol Ring",
+     "graveyard"
+    ]
+   ],
+   "ans": {
+    "cards": [
+     "Serra Angel"
+    ]
+   },
+   "do": [
+    {
+     "cast": "op2:Skullwinder"
+    }
+   ],
+   "expect": {
+    "log": [
+     "Skullwinder: chooses me"
+    ],
+    "asked": [
+     "cards: Choose a card (to your hand) [Lightning Bolt, Serra Angel]"
+    ],
+    "zone": {
+     "me:Serra Angel": "hand",
+     "me:Lightning Bolt": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Skullwinder",
+   "variation": "that player (an AI seat, chosen by op2's Skullwinder) returns one of its own cards",
+   "decks": {
+    "op2": [
+     "Skullwinder",
+     "Hill Giant"
+    ],
+    "me": [
+     "Lightning Bolt",
+     "Serra Angel"
+    ],
+    "op": [
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    [
+     "op2:Hill Giant",
+     "graveyard"
+    ],
+    [
+     "me:Lightning Bolt",
+     "graveyard"
+    ],
+    [
+     "me:Serra Angel",
+     "graveyard"
+    ],
+    [
+     "op:Sol Ring",
+     "graveyard"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "op2:Skullwinder"
+    }
+   ],
+   "expect": {
+    "log": [
+     "Skullwinder: chooses me",
+     "me returns"
+    ],
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Cephalid Constable",
+   "variation": "up to that many target permanents that player controls (me's, attacking op): only the damaged player's offered",
+   "decks": {
+    "me": [
+     "Cephalid Constable"
+    ],
+    "op": [
+     "Sol Ring",
+     "Ornithopter"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Cephalid Constable",
+    "op:Sol Ring",
+    "op:Ornithopter",
+    "op2:Hill Giant"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Cephalid Constable",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op2:Hill Giant": "battlefield",
+     "op:Sol Ring": "hand"
+    },
+    "noLog": [
+     "bounce op2's"
+    ],
+    "skips": 0,
+    "asked": [
+     "targets: Choose up to 1 target to return to hand [Sol Ring, Ornithopter]"
+    ]
+   },
+   "ans": {
+    "targets": "Sol Ring"
+   }
+  },
+  {
+   "card": "Cephalid Constable",
+   "variation": "up to that many target permanents that player controls (op's, attacking op2): only the damaged player's offered",
+   "decks": {
+    "op": [
+     "Cephalid Constable"
+    ],
+    "op2": [
+     "Sol Ring",
+     "Ornithopter"
+    ],
+    "me": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:Cephalid Constable",
+    "op2:Sol Ring",
+    "op2:Ornithopter",
+    "me:Hill Giant"
+   ],
+   "do": [
+    {
+     "turn": "op",
+     "attack": [
+      [
+       "op:Cephalid Constable",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "battlefield"
+    },
+    "noLog": [
+     "bounce me's"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Cephalid Constable",
+   "variation": "up to that many target permanents that player controls (op2's, attacking me): only the damaged player's offered",
+   "decks": {
+    "op2": [
+     "Cephalid Constable"
+    ],
+    "me": [
+     "Sol Ring",
+     "Ornithopter"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op2:Cephalid Constable",
+    "me:Sol Ring",
+    "me:Ornithopter",
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "turn": "op2",
+     "attack": [
+      [
+       "op2:Cephalid Constable",
+       "me"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "battlefield"
+    },
+    "noLog": [
+     "bounce op's"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Chimney Imp",
+   "variation": "target opponent puts a card from their hand on top (the person's Imp): the opponent's hand, not the controller's",
+   "decks": {
+    "me": [
+     "Chimney Imp",
+     "Lightning Bolt",
+     "Hill Giant"
+    ],
+    "op": [
+     "Serra Angel"
+    ],
+    "op2": [
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    "me:Chimney Imp",
+    [
+     "me:Hill Giant",
+     "hand"
+    ],
+    [
+     "op:Serra Angel",
+     "hand"
+    ],
+    [
+     "op2:Sol Ring",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "me:Chimney Imp"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "hand"
+    },
+    "log": [
+     "op2? puts 1 card from hand into the library"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Chimney Imp",
+   "variation": "an AI's Imp: the targeted opponent's hand (its owner picks the card), not the AI's own",
+   "decks": {
+    "op": [
+     "Chimney Imp"
+    ],
+    "me": [
+     "Lightning Bolt",
+     "Serra Angel",
+     "Hill Giant"
+    ],
+    "op2": [
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    "op:Chimney Imp",
+    [
+     "me:Serra Angel",
+     "hand"
+    ],
+    [
+     "me:Hill Giant",
+     "hand"
+    ],
+    [
+     "op2:Sol Ring",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "op:Chimney Imp"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Chimney Imp": "graveyard"
+    },
+    "log": [
+     "(me|op2) puts 1 card from hand into the library"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Yosei, the Morning Star",
+   "variation": "target player skips their untap step; tap up to five target permanents that player controls: only the targeted player's offered",
+   "decks": {
+    "me": [
+     "Yosei, the Morning Star",
+     "Murder"
+    ],
+    "op": [
+     "Raging Goblin",
+     "Sol Ring"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Yosei, the Morning Star",
+    "op:Raging Goblin",
+    "op:Sol Ring",
+    "op2:Serra Angel"
+   ],
+   "ans": {
+    "targets": [
+     "Raging Goblin",
+     "Sol Ring"
+    ]
+   },
+   "do": [
+    {
+     "cast": "me:Murder",
+     "aim": "me:Yosei, the Morning Star"
+    }
+   ],
+   "expect": {
+    "log": [
+     "op skips the next untap step",
+     "tap op's Raging Goblin"
+    ],
+    "noLog": [
+     "tap op2"
+    ],
+    "asked": [
+     "target_player",
+     "targets: Choose up to 5 targets to tap [Raging Goblin, Sol Ring]"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Yosei, the Morning Star",
+   "variation": "target player skips their untap step; tap up to five target permanents that player controls: only the targeted player's offered (AI seat)",
+   "decks": {
+    "me": [
+     "Yosei, the Morning Star",
+     "Murder"
+    ],
+    "op": [
+     "Raging Goblin",
+     "Sol Ring"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Yosei, the Morning Star",
+    "op:Raging Goblin",
+    "op:Sol Ring",
+    "op2:Serra Angel"
+   ],
+   "do": [
+    {
+     "cast": "me:Murder",
+     "aim": "me:Yosei, the Morning Star"
+    }
+   ],
+   "expect": {
+    "log": [
+     "skips the next untap step"
+    ],
+    "noLog": [
+     "tap op2"
+    ],
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Mana Breach",
+   "variation": "that player (the person casting) returns a land they control: the person chooses which",
+   "decks": {
+    "op": [
+     "Mana Breach"
+    ],
+    "me": [
+     "Lightning Bolt",
+     "Forest",
+     "Mountain"
+    ],
+    "op2": []
+   },
+   "put": [
+    "op:Mana Breach",
+    "me:Forest",
+    "me:Mountain"
+   ],
+   "ans": {
+    "targets": [
+     "Forest"
+    ]
+   },
+   "do": [
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op2"
+    }
+   ],
+   "expect": {
+    "asked": [
+     "targets: Mana Breach: choose one of your permanents to return to hand [Forest, Mountain]"
+    ],
+    "zone": {
+     "me:Forest": "hand",
+     "me:Mountain": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Overburden",
+   "variation": "that player (the person, a creature entering) returns a land they control: the person chooses which",
+   "decks": {
+    "op": [
+     "Overburden"
+    ],
+    "me": [
+     "Raging Goblin",
+     "Forest",
+     "Mountain"
+    ],
+    "op2": []
+   },
+   "put": [
+    "op:Overburden",
+    "me:Forest",
+    "me:Mountain"
+   ],
+   "ans": {
+    "targets": [
+     "Forest"
+    ]
+   },
+   "do": [
+    {
+     "cast": "me:Raging Goblin"
+    }
+   ],
+   "expect": {
+    "asked": [
+     "targets: Overburden: choose one of your permanents to return to hand [Forest, Mountain]"
+    ],
+    "zone": {
+     "me:Forest": "hand",
+     "me:Mountain": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Mana Breach",
+   "variation": "an AI casting returns its own land (tapped / cheapest), not the controller's",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Mana Breach"
+    ],
+    "op": [
+     "Lightning Bolt",
+     "Forest",
+     "Mountain"
+    ],
+    "op2": []
+   },
+   "put": [
+    "me:Mana Breach",
+    "op:Forest",
+    "op:Mountain"
+   ],
+   "do": [
+    {
+     "cast": "op:Lightning Bolt",
+     "aim": "player:op2"
+    }
+   ],
+   "expect": {
+    "log": [
+     "op returns (Forest|Mountain)"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Seifer, Balamb Rival",
+   "variation": "whenever you attack a player, goad target creature that player controls (me attacks op): the attacked player's",
+   "decks": {
+    "me": [
+     "Seifer, Balamb Rival",
+     "Raging Goblin"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Seifer, Balamb Rival",
+    "me:Raging Goblin",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "aim": "op2:Serra Angel",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Raging Goblin",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "log": [
+     "goads op's Hill Giant"
+    ],
+    "noLog": [
+     "goads op2's"
+    ]
+   }
+  },
+  {
+   "card": "Seifer, Balamb Rival",
+   "variation": "whenever you attack a player, goad target creature that player controls (op attacks op2): the attacked player's",
+   "decks": {
+    "op": [
+     "Seifer, Balamb Rival",
+     "Raging Goblin"
+    ],
+    "op2": [
+     "Hill Giant"
+    ],
+    "me": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "op:Seifer, Balamb Rival",
+    "op:Raging Goblin",
+    "op2:Hill Giant",
+    "me:Serra Angel"
+   ],
+   "aim": "me:Serra Angel",
+   "do": [
+    {
+     "turn": "op",
+     "attack": [
+      [
+       "op:Raging Goblin",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "log": [
+     "goads op2's Hill Giant"
+    ],
+    "noLog": [
+     "goads me's"
+    ]
+   }
+  },
+  {
+   "card": "Seifer, Balamb Rival",
+   "variation": "whenever you attack a player, goad target creature that player controls (op2 attacks me): the attacked player's",
+   "decks": {
+    "op2": [
+     "Seifer, Balamb Rival",
+     "Raging Goblin"
+    ],
+    "me": [
+     "Hill Giant"
+    ],
+    "op": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "op2:Seifer, Balamb Rival",
+    "op2:Raging Goblin",
+    "me:Hill Giant",
+    "op:Serra Angel"
+   ],
+   "aim": "op:Serra Angel",
+   "do": [
+    {
+     "turn": "op2",
+     "attack": [
+      [
+       "op2:Raging Goblin",
+       "me"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "log": [
+     "goads me's Hill Giant"
+    ],
+    "noLog": [
+     "goads op's"
+    ]
+   }
+  },
+  {
+   "card": "Firkraag, Cunning Instigator",
+   "variation": "one or more Dragons attack an opponent: goad target creature that player controls (the attacked one's)",
+   "decks": {
+    "me": [
+     "Firkraag, Cunning Instigator"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Firkraag, Cunning Instigator",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "aim": "op2:Serra Angel",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Firkraag, Cunning Instigator",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "log": [
+     "goads op's Hill Giant"
+    ],
+    "noLog": [
+     "goads op2's"
+    ]
+   }
+  },
+  {
+   "card": "Gornog, the Red Reaper",
+   "variation": "Warriors attack a player: target creature that player controls becomes a Coward (only the attacked player's offered)",
+   "decks": {
+    "me": [
+     "Gornog, the Red Reaper"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Gornog, the Red Reaper",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "aim": "op2:Serra Angel",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Gornog, the Red Reaper",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "asked": [
+     "targets: Gornog, the Red Reaper: choose one permanent to change [Hill Giant]"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Chittering Rats",
+   "variation": "target opponent puts a card from their hand on top: the targeted opponent's hand, not the controller's",
+   "decks": {
+    "me": [
+     "Chittering Rats",
+     "Lightning Bolt"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    [
+     "me:Lightning Bolt",
+     "hand"
+    ],
+    [
+     "op:Hill Giant",
+     "hand"
+    ],
+    [
+     "op2:Serra Angel",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Chittering Rats"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Lightning Bolt": "hand"
+    },
+    "log": [
+     "(op|op2) puts 1 card from hand into the library"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Chittering Rats",
+   "variation": "target opponent puts a card from their hand on top: the targeted opponent's hand, not the controller's",
+   "decks": {
+    "me": [
+     "Chittering Rats",
+     "Lightning Bolt"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    [
+     "me:Lightning Bolt",
+     "hand"
+    ],
+    [
+     "op:Hill Giant",
+     "hand"
+    ],
+    [
+     "op2:Serra Angel",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Chittering Rats"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Lightning Bolt": "hand"
+    },
+    "log": [
+     "(op|op2) puts 1 card from hand into the library"
+    ],
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Volrath's Dungeon",
+   "variation": "discard a card: target player puts a card from their hand on top (the targeted player's hand)",
+   "decks": {
+    "me": [
+     "Volrath's Dungeon",
+     "Lightning Bolt",
+     "Shock"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": []
+   },
+   "put": [
+    "me:Volrath's Dungeon",
+    [
+     "me:Lightning Bolt",
+     "hand"
+    ],
+    [
+     "me:Shock",
+     "hand"
+    ],
+    [
+     "op:Hill Giant",
+     "hand"
+    ]
+   ],
+   "aim": "player:op",
+   "do": [
+    {
+     "activate": "me:Volrath's Dungeon",
+     "k": 1
+    }
+   ],
+   "expect": {
+    "log": [
+     "op puts 1 card from hand into the library"
+    ],
+    "zone": {
+     "op:Hill Giant": "library"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Arm with Aether",
+   "variation": "granted \"whenever this creature deals damage to an opponent, you may return target creature that player controls\": fires, and only the damaged player's",
+   "decks": {
+    "me": [
+     "Arm with Aether",
+     "Raging Goblin"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Raging Goblin",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "ans": {
+    "yesno": true
+   },
+   "aim": "op2:Serra Angel",
+   "do": [
+    {
+     "turn": "me",
+     "main1Cast": "me:Arm with Aether",
+     "attack": [
+      [
+       "me:Raging Goblin",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "hand",
+     "op2:Serra Angel": "battlefield"
+    },
+    "log": [
+     "bounce op's Hill Giant"
+    ],
+    "skips": 0,
+    "asked": [
+     "targets: Choose up to 1 target to return to hand [Hill Giant]"
+    ]
+   }
+  },
+  {
+   "card": "Arm with Aether",
+   "variation": "granted \"whenever this creature deals damage to an opponent, you may return target creature that player controls\": fires, and only the damaged player's",
+   "decks": {
+    "me": [
+     "Arm with Aether",
+     "Raging Goblin"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Raging Goblin",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "aim": "op2:Serra Angel",
+   "do": [
+    {
+     "turn": "me",
+     "main1Cast": "me:Arm with Aether",
+     "attack": [
+      [
+       "me:Raging Goblin",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "hand",
+     "op2:Serra Angel": "battlefield"
+    },
+    "log": [
+     "bounce op's Hill Giant"
+    ],
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Commando Raid",
+   "variation": "granted combat-damage trigger: damage to target creature that player controls (the damaged player's: dealt)",
+   "decks": {
+    "me": [
+     "Commando Raid",
+     "Raging Goblin"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Raging Goblin",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "ans": {
+    "yesno": true
+   },
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "turn": "me",
+     "main1Cast": "me:Commando Raid",
+     "main1Aim": "me:Raging Goblin",
+     "attack": [
+      [
+       "me:Raging Goblin",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "log": [
+     "1 damage to op's Hill Giant"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Commando Raid",
+   "variation": "granted combat-damage trigger: damage to target creature that player controls (another player's chosen: not legal, nothing)",
+   "decks": {
+    "me": [
+     "Commando Raid",
+     "Raging Goblin"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Raging Goblin",
+    "op:Hill Giant",
+    "op2:Serra Angel"
+   ],
+   "ans": {
+    "yesno": true
+   },
+   "aim": "op2:Serra Angel",
+   "do": [
+    {
+     "turn": "me",
+     "main1Cast": "me:Commando Raid",
+     "main1Aim": "me:Raging Goblin",
+     "attack": [
+      [
+       "me:Raging Goblin",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "noLog": [
+     "damage to op2's Serra Angel",
+     "damage to op's Hill Giant"
+    ],
+    "skips": 0
+   }
+  }
+ ]
+}

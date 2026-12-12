@@ -1,0 +1,147 @@
+{
+ "part": "rule:legendary_spell",
+ "rows": [
+  {
+   "v": "no legendary creature or planeswalker: not castable",
+   "card": "Urza's Ruinous Blast",
+   "me": [
+    "Grizzly Bears"
+   ],
+   "castable": false
+  },
+  {
+   "v": "a legendary creature you control: castable",
+   "card": "Urza's Ruinous Blast",
+   "me": [
+    "Isamaru, Hound of Konda"
+   ],
+   "castable": true
+  },
+  {
+   "v": "no legendary creature or planeswalker: not castable",
+   "card": "Jaya's Immolating Inferno",
+   "me": [
+    "Grizzly Bears"
+   ],
+   "castable": false
+  },
+  {
+   "v": "a legendary creature you control: castable",
+   "card": "Jaya's Immolating Inferno",
+   "me": [
+    "Isamaru, Hound of Konda"
+   ],
+   "castable": true
+  },
+  {
+   "v": "no legendary creature or planeswalker: not castable",
+   "card": "Primevals' Glorious Rebirth",
+   "me": [
+    "Grizzly Bears"
+   ],
+   "castable": false
+  },
+  {
+   "v": "a legendary creature you control: castable",
+   "card": "Primevals' Glorious Rebirth",
+   "me": [
+    "Isamaru, Hound of Konda"
+   ],
+   "castable": true
+  },
+  {
+   "v": "no legendary creature or planeswalker: not castable",
+   "card": "Karn's Temporal Sundering",
+   "me": [
+    "Grizzly Bears"
+   ],
+   "castable": false
+  },
+  {
+   "v": "a legendary creature you control: castable",
+   "card": "Karn's Temporal Sundering",
+   "me": [
+    "Isamaru, Hound of Konda"
+   ],
+   "castable": true
+  },
+  {
+   "v": "no legendary creature or planeswalker: not castable",
+   "card": "Kamahl's Druidic Vow",
+   "me": [
+    "Grizzly Bears"
+   ],
+   "castable": false
+  },
+  {
+   "v": "a legendary creature you control: castable",
+   "card": "Kamahl's Druidic Vow",
+   "me": [
+    "Isamaru, Hound of Konda"
+   ],
+   "castable": true
+  },
+  {
+   "v": "no legendary creature or planeswalker: not castable",
+   "card": "Yawgmoth's Vile Offering",
+   "me": [
+    "Grizzly Bears"
+   ],
+   "castable": false
+  },
+  {
+   "v": "a legendary creature you control: castable",
+   "card": "Yawgmoth's Vile Offering",
+   "me": [
+    "Isamaru, Hound of Konda"
+   ],
+   "castable": true
+  },
+  {
+   "v": "no legendary creature or planeswalker: not castable",
+   "card": "Isildur's Fateful Strike",
+   "me": [
+    "Grizzly Bears"
+   ],
+   "castable": false
+  },
+  {
+   "v": "a legendary creature you control: castable",
+   "card": "Isildur's Fateful Strike",
+   "me": [
+    "Isamaru, Hound of Konda"
+   ],
+   "castable": true
+  },
+  {
+   "v": "a legendary planeswalker you control: castable",
+   "card": "Urza's Ruinous Blast",
+   "me": [
+    "Jace Beleren"
+   ],
+   "castable": true
+  },
+  {
+   "v": "a legendary artifact (not a creature) is not enough",
+   "card": "Urza's Ruinous Blast",
+   "me": [
+    "Mox Amber"
+   ],
+   "castable": false
+  },
+  {
+   "v": "an opponent's legendary creature does not count",
+   "card": "Urza's Ruinous Blast",
+   "opp": [
+    "Isamaru, Hound of Konda"
+   ],
+   "castable": false
+  },
+  {
+   "v": "a nonlegendary instant needs nothing",
+   "card": "Lightning Bolt",
+   "castable": true,
+   "notLegendary": true
+  }
+ ]
+}

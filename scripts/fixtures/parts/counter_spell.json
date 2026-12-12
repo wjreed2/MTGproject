@@ -1,0 +1,2678 @@
+{
+ "part": "counter_spell",
+ "rows": [
+  {
+   "card": "Negate",
+   "variation": "a target spell by type and qualifier",
+   "text": "Counter target noncreature spell.",
+   "steps": [
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "castable": {
+      "me:Negate": false
+     }
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Negate#2",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "why": "noncreature"
+  },
+  {
+   "card": "Essence Scatter",
+   "variation": "a target spell by type and qualifier",
+   "text": "Counter target creature spell.",
+   "steps": [
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "castable": {
+      "me:Essence Scatter": false
+     }
+    },
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Essence Scatter#2",
+     "aimStack": "op:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:hand": 2
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Swan Song",
+   "variation": "a target spell by type and qualifier",
+   "text": "Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying.",
+   "steps": [
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "castable": {
+      "me:Swan Song": false
+     }
+    },
+    {
+     "stack": "op:Lightning Bolt",
+     "aim": "player:me"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Swan Song#2",
+     "aimStack": "op:Lightning Bolt"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Lightning Bolt": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+0",
+      "op:Bird Token": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Dovin's Veto",
+   "variation": "a target spell by type and qualifier",
+   "text": "This spell can't be countered. Counter target noncreature spell.",
+   "steps": [
+    {
+     "stack": "op:Serra Angel"
+    },
+    {
+     "castable": {
+      "me:Dovin's Veto": false
+     }
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Dovin's Veto#2",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Spell Snare",
+   "variation": "a target spell by type and qualifier (mana value 2)",
+   "text": "Counter target spell with mana value 2.",
+   "steps": [
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "castable": {
+      "me:Spell Snare": false
+     }
+    },
+    {
+     "stack": "op:Lightning Strike",
+     "aim": "player:me"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Spell Snare#2",
+     "aimStack": "op:Lightning Strike"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Lightning Strike": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Minor Misstep",
+   "variation": "a target spell by type and qualifier (mana value 1 or less)",
+   "text": "Counter target spell with mana value 1 or less.",
+   "steps": [
+    {
+     "stack": "op:Lightning Strike",
+     "aim": "player:me"
+    },
+    {
+     "castable": {
+      "me:Minor Misstep": false
+     }
+    },
+    {
+     "stack": "op:Opt"
+    },
+    {
+     "cast": "me:Minor Misstep#2",
+     "aimStack": "op:Opt"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Opt": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Thoughtbind",
+   "variation": "a target spell by type and qualifier (mana value 4 or less)",
+   "text": "Counter target spell with mana value 4 or less.",
+   "steps": [
+    {
+     "stack": "op:Shivan Dragon"
+    },
+    {
+     "castable": {
+      "me:Thoughtbind": false
+     }
+    },
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Thoughtbind#2",
+     "aimStack": "op:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Shivan Dragon": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Liquify",
+   "variation": "a target spell by type and qualifier (mana value 3 or less)",
+   "text": "Counter target spell with mana value 3 or less. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.",
+   "steps": [
+    {
+     "stack": "op:Shivan Dragon"
+    },
+    {
+     "castable": {
+      "me:Liquify": false
+     }
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Liquify#2",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Divination": "exile"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mental Misstep",
+   "variation": "a target spell by type and qualifier (mana value 1)",
+   "text": " Counter target spell with mana value 1.",
+   "steps": [
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "castable": {
+      "me:Mental Misstep": false
+     }
+    },
+    {
+     "stack": "op:Opt"
+    },
+    {
+     "cast": "me:Mental Misstep#2",
+     "aimStack": "op:Opt"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Opt": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Neutralizing Blast",
+   "variation": "a target spell by type and qualifier (multicoloured)",
+   "text": "Counter target multicolored spell.",
+   "steps": [
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "castable": {
+      "me:Neutralizing Blast": false
+     }
+    },
+    {
+     "stack": "op:Dimir Charm",
+     "modes": [
+      2
+     ]
+    },
+    {
+     "cast": "me:Neutralizing Blast#2",
+     "aimStack": "op:Dimir Charm"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Dimir Charm": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Red Elemental Blast",
+   "variation": "a target spell by type and qualifier (blue)",
+   "text": "Choose one — • Counter target blue spell. • Destroy target blue permanent.",
+   "steps": [
+    {
+     "stack": "op:Lightning Bolt",
+     "aim": "player:me"
+    },
+    {
+     "castable": {
+      "me:Red Elemental Blast": false
+     }
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Red Elemental Blast#2",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Blue Elemental Blast",
+   "variation": "a target spell by type and qualifier (red)",
+   "text": "Choose one — • Counter target red spell. • Destroy target red permanent.",
+   "steps": [
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "castable": {
+      "me:Blue Elemental Blast": false
+     }
+    },
+    {
+     "stack": "op:Lightning Bolt",
+     "aim": "player:me"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Blue Elemental Blast#2",
+     "aimStack": "op:Lightning Bolt"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Lightning Bolt": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Pyroblast",
+   "variation": "a target spell by type and qualifier (\"if it's blue\": any target, countered only if blue)",
+   "text": "Choose one — • Counter target spell if it's blue. • Destroy target permanent if it's blue.",
+   "steps": [
+    {
+     "stack": "op:Lightning Bolt",
+     "aim": "player:me"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Pyroblast",
+     "aimStack": "op:Lightning Bolt"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:life": "-3"
+     }
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Pyroblast#2",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mana Leak",
+   "variation": "unless its controller pays (fixed {3}: the person pays)",
+   "text": "Counter target spell unless its controller pays {3}.",
+   "steps": [
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "mark": "op:hand"
+    },
+    {
+     "cast": "me:Mana Leak",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "asked": {
+      "pay_unless": true
+     }
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:hand": "+2"
+     }
+    },
+    {
+     "tappedLands": {
+      "op": 3
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "pay_unless": true
+   }
+  },
+  {
+   "card": "Spell Pierce",
+   "variation": "unless its controller pays (fixed {2}: the person declines)",
+   "text": "Counter target noncreature spell unless its controller pays {2}.",
+   "steps": [
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Spell Pierce",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "asked": {
+      "pay_unless": true
+     }
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:hand": 0
+     }
+    },
+    {
+     "tappedLands": {
+      "op": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "pay_unless": false
+   }
+  },
+  {
+   "card": "Make Disappear",
+   "variation": "unless its controller pays (fixed {2}: no mana to pay)",
+   "text": "Casualty 1 Counter target spell unless its controller pays {2}.",
+   "steps": [
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Make Disappear",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:hand": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mana Tithe",
+   "variation": "unless its controller pays (fixed {1}: the person pays)",
+   "text": "Counter target spell unless its controller pays {1}.",
+   "steps": [
+    {
+     "put": "op:Island"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Mana Tithe",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "asked": {
+      "pay_unless": true
+     }
+    },
+    {
+     "count": {
+      "op:hand": 2
+     }
+    },
+    {
+     "tappedLands": {
+      "op": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "pay_unless": true
+   }
+  },
+  {
+   "card": "Syncopate",
+   "variation": "unless its controller pays (X=2: the person declines)",
+   "text": "Counter target spell unless its controller pays {X}. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.",
+   "steps": [
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Syncopate",
+     "aimStack": "op:Divination",
+     "x": 2
+    },
+    {
+     "resolve": true
+    },
+    {
+     "asked": {
+      "pay_unless": true
+     }
+    },
+    {
+     "where": {
+      "op:Divination": "exile"
+     }
+    },
+    {
+     "tappedLands": {
+      "op": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "pay_unless": false
+   }
+  },
+  {
+   "card": "Condescend",
+   "variation": "unless its controller pays (X=2: the person pays exactly X)",
+   "text": "Counter target spell unless its controller pays {X}. Scry 2.",
+   "steps": [
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Condescend",
+     "aimStack": "op:Divination",
+     "x": 2
+    },
+    {
+     "resolve": true
+    },
+    {
+     "asked": {
+      "pay_unless": true
+     }
+    },
+    {
+     "count": {
+      "op:hand": 2
+     }
+    },
+    {
+     "tappedLands": {
+      "op": 2
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "pay_unless": true
+   }
+  },
+  {
+   "card": "Clash of Wills",
+   "variation": "unless its controller pays (X=3: one land short, not asked)",
+   "text": "Counter target spell unless its controller pays {X}.",
+   "steps": [
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Clash of Wills",
+     "aimStack": "op:Divination",
+     "x": 3
+    },
+    {
+     "resolve": true
+    },
+    {
+     "asked": {
+      "pay_unless": false
+     }
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "tappedLands": {
+      "op": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "pay_unless": true
+   }
+  },
+  {
+   "card": "Countervailing Winds",
+   "variation": "unless its controller pays (counted: {1} per card in your graveyard)",
+   "text": "Counter target spell unless its controller pays {1} for each card in your graveyard. Cycling {2}",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Opt",
+      "me:Shock"
+     ]
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Countervailing Winds",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "asked": {
+      "pay_unless": true
+     }
+    },
+    {
+     "count": {
+      "op:hand": 2
+     }
+    },
+    {
+     "tappedLands": {
+      "op": 2
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "pay_unless": true
+   }
+  },
+  {
+   "card": "Circular Logic",
+   "variation": "unless its controller pays (counted: {1} per card in your graveyard, too many)",
+   "text": "Counter target spell unless its controller pays {1} for each card in your graveyard. Madness {U}",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Opt",
+      "me:Shock",
+      "me:Fork"
+     ]
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Circular Logic",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "asked": {
+      "pay_unless": false
+     }
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "pay_unless": true
+   }
+  },
+  {
+   "card": "Override",
+   "variation": "unless its controller pays (counted: {1} per artifact you control)",
+   "text": "Counter target spell unless its controller pays {1} for each artifact you control.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Isochron Scepter"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Override",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "asked": {
+      "pay_unless": true
+     }
+    },
+    {
+     "count": {
+      "op:hand": 2
+     }
+    },
+    {
+     "tappedLands": {
+      "op": 2
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "pay_unless": true
+   }
+  },
+  {
+   "card": "Stifle",
+   "variation": "an activated or triggered ability (activated)",
+   "text": "Counter target activated or triggered ability.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Prodigal Pyromancer"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "activate": "op:Prodigal Pyromancer",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Stifle",
+     "aimStack": "op:Prodigal Pyromancer"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:hand": 2
+     }
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "manaAbilityFits": {
+      "src": "op:Sol Ring"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Disallow",
+   "variation": "an activated or triggered ability (activated; and a spell)",
+   "text": "Counter target spell, activated ability, or triggered ability.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Prodigal Pyromancer"
+    },
+    {
+     "stack": "op:Opt"
+    },
+    {
+     "activate": "op:Prodigal Pyromancer",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Disallow",
+     "aimStack": "op:Prodigal Pyromancer"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield"
+     }
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Disallow#2",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "manaAbilityFits": {
+      "src": "op:Sol Ring"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Tishana's Tidebinder",
+   "variation": "an activated or triggered ability (triggered by entering, up to one)",
+   "text": "Flash When this creature enters, counter up to one target activated or triggered ability. If an ability of an artifact, creature, or planeswalker is countered this way, that permanent loses all abilities for as long as this creature remains on the battlefield.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Prodigal Pyromancer"
+    },
+    {
+     "stack": "op:Opt"
+    },
+    {
+     "activate": "op:Prodigal Pyromancer",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "stack": "me:Tishana's Tidebinder",
+     "aimStack": "op:Prodigal Pyromancer"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "me:Tishana's Tidebinder": "battlefield"
+     }
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "manaAbilityFits": {
+      "src": "op:Sol Ring"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Exclude",
+   "variation": "a spell that can't be countered: the rest still resolves",
+   "text": "Counter target creature spell. Draw a card.",
+   "steps": [
+    {
+     "stack": "op:Carnage Tyrant"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Exclude",
+     "aimStack": "op:Carnage Tyrant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Carnage Tyrant": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Countersquall",
+   "variation": "a spell that can't be countered: the rest still resolves",
+   "text": "Counter target noncreature spell. Its controller loses 2 life.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "stack": "op:Abrupt Decay",
+     "aim": "me:Sol Ring"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Countersquall",
+     "aimStack": "op:Abrupt Decay"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "me:Sol Ring": "graveyard",
+      "op:Abrupt Decay": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:life": "-2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Absorb",
+   "variation": "a spell that can't be countered: the rest still resolves",
+   "text": "Counter target spell. You gain 3 life.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "stack": "op:Abrupt Decay",
+     "aim": "me:Sol Ring"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Absorb",
+     "aimStack": "op:Abrupt Decay"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "me:Sol Ring": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+3"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Psychic Barrier",
+   "variation": "a spell that can't be countered: the rest still resolves",
+   "text": "Counter target creature spell. Its controller loses 1 life.",
+   "steps": [
+    {
+     "stack": "op:Carnage Tyrant"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Psychic Barrier",
+     "aimStack": "op:Carnage Tyrant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Carnage Tyrant": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "op:life": "-1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mindbreak Trap",
+   "variation": "exile is not a counter (701.6): a spell that can't be countered is exiled",
+   "text": "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost. Exile any number of target spells.",
+   "steps": [
+    {
+     "stack": "op:Carnage Tyrant"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Mindbreak Trap",
+     "aimStack": [
+      "op:Carnage Tyrant",
+      "op:Divination"
+     ]
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Carnage Tyrant": "exile",
+      "op:Divination": "exile"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Counterspell",
+   "variation": "where the countered card goes (graveyard)",
+   "text": "Counter target spell.",
+   "steps": [
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Counterspell",
+     "aimStack": "op:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Dissipate",
+   "variation": "where the countered card goes (exile)",
+   "text": "Counter target spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.",
+   "steps": [
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Dissipate",
+     "aimStack": "op:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Memory Lapse",
+   "variation": "where the countered card goes (top of library)",
+   "text": "Counter target spell. If that spell is countered this way, put it on top of its owner's library instead of into that player's graveyard.",
+   "steps": [
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Memory Lapse",
+     "aimStack": "op:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "library"
+     }
+    },
+    {
+     "libTop": {
+      "op": "Hill Giant"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Lapse of Certainty",
+   "variation": "where the countered card goes (top of library)",
+   "text": "Counter target spell. If that spell is countered this way, put it on top of its owner's library instead of into that player's graveyard.",
+   "steps": [
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Lapse of Certainty",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "libTop": {
+      "op": "Divination"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Spell Crumple",
+   "variation": "where the countered card goes (bottom of library; Spell Crumple too)",
+   "text": "Counter target spell. If that spell is countered this way, put it on the bottom of its owner's library instead of into that player's graveyard. Put Spell Crumple on the bottom of its owner's library.",
+   "steps": [
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Spell Crumple",
+     "aimStack": "op:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "libBottom": {
+      "op": "Hill Giant",
+      "me": "Spell Crumple"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "note": "T53: \"Put Spell Crumple on the bottom of its owner's library\" is read (read/tuck.js self_spell, pos bottom): both cards on the bottom, no gap"
+  },
+  {
+   "card": "Hinder",
+   "variation": "where the countered card goes (top or bottom: the person chooses top)",
+   "text": "Counter target spell. If that spell is countered this way, put that card on your choice of the top or bottom of its owner's library instead of into that player's graveyard.",
+   "steps": [
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Hinder",
+     "aimStack": "op:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "asked": {
+      "tuck": true
+     }
+    },
+    {
+     "libTop": {
+      "op": "Hill Giant"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "tuck": true
+   }
+  },
+  {
+   "card": "Remand",
+   "variation": "where the countered card goes (owner's hand)",
+   "text": "Counter target spell. If that spell is countered this way, put it into its owner's hand instead of into that player's graveyard. Draw a card.",
+   "steps": [
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Remand",
+     "aimStack": "op:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Spelljack",
+   "variation": "where the countered card goes (exile; you may play it)",
+   "text": "Counter target spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard. You may play it without paying its mana cost for as long as it remains exiled.",
+   "steps": [
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Spelljack",
+     "aimStack": "op:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "playable": {
+      "op:Hill Giant": "me"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Counterspell",
+   "variation": "a countered commander goes to the command zone (903.9a/b)",
+   "text": "Counter target spell.",
+   "steps": [
+    {
+     "stack": "op:Grizzly Bears",
+     "from": "command"
+    },
+    {
+     "cast": "me:Counterspell",
+     "aimStack": "op:Grizzly Bears"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Grizzly Bears": "command"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Dissipate",
+   "variation": "a countered commander goes to the command zone (903.9a/b)",
+   "text": "Counter target spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.",
+   "steps": [
+    {
+     "stack": "op:Grizzly Bears",
+     "from": "command"
+    },
+    {
+     "cast": "me:Dissipate",
+     "aimStack": "op:Grizzly Bears"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Grizzly Bears": "command"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Memory Lapse",
+   "variation": "a countered commander goes to the command zone (903.9a/b)",
+   "text": "Counter target spell. If that spell is countered this way, put it on top of its owner's library instead of into that player's graveyard.",
+   "steps": [
+    {
+     "stack": "op:Grizzly Bears",
+     "from": "command"
+    },
+    {
+     "cast": "me:Memory Lapse",
+     "aimStack": "op:Grizzly Bears"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Grizzly Bears": "command"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Remand",
+   "variation": "a countered commander goes to the command zone (903.9a/b)",
+   "text": "Counter target spell. If that spell is countered this way, put it into its owner's hand instead of into that player's graveyard. Draw a card.",
+   "steps": [
+    {
+     "stack": "op:Grizzly Bears",
+     "from": "command"
+    },
+    {
+     "cast": "me:Remand",
+     "aimStack": "op:Grizzly Bears"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Grizzly Bears": "command"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Undermine",
+   "variation": "riders on its controller or you (its controller loses life)",
+   "text": "Counter target spell. Its controller loses 3 life.",
+   "steps": [
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Undermine",
+     "aimStack": "op:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Punish Ignorance",
+   "variation": "riders on its controller or you (its controller loses life, you gain)",
+   "text": "Counter target spell. Its controller loses 3 life and you gain 3 life.",
+   "steps": [
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Punish Ignorance",
+     "aimStack": "op:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-3",
+      "me:life": "+3"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Countersquall",
+   "variation": "riders on its controller or you (its controller loses life)",
+   "text": "Counter target noncreature spell. Its controller loses 2 life.",
+   "steps": [
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Countersquall",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:life": "-2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Exclude",
+   "variation": "riders on its controller or you (you draw)",
+   "text": "Counter target creature spell. Draw a card.",
+   "steps": [
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Exclude",
+     "aimStack": "op:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Refute",
+   "variation": "riders on its controller or you (you draw, then discard)",
+   "text": "Counter target spell. Draw a card, then discard a card.",
+   "steps": [
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Refute",
+     "aimStack": "op:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "me:graveyard": "+2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Deny Entry",
+   "variation": "riders on its controller or you (you draw, then discard)",
+   "text": "Counter target creature spell. Draw a card, then discard a card.",
+   "steps": [
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Deny Entry",
+     "aimStack": "op:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "me:graveyard": "+2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "An Offer You Can't Refuse",
+   "variation": "riders on its controller or you (its controller creates Treasures)",
+   "text": "Counter target noncreature spell. Its controller creates two Treasure tokens.",
+   "steps": [
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:An Offer You Can't Refuse",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:Treasure Token": 2,
+      "me:Treasure Token": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Spell Swindle",
+   "variation": "riders on its controller or you (you create Treasures by its mana value)",
+   "text": "Counter target spell. Create X Treasure tokens, where X is that spell's mana value.",
+   "steps": [
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Spell Swindle",
+     "aimStack": "op:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:Treasure Token": 4,
+      "op:Treasure Token": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Swan Song",
+   "variation": "riders on its controller or you (its controller creates a token)",
+   "text": "Counter target enchantment, instant, or sorcery spell. Its controller creates a 2/2 blue Bird creature token with flying.",
+   "steps": [
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Swan Song",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:Bird Token": 1,
+      "me:Bird Token": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Siren Stormtamer",
+   "variation": "an activated or triggered ability (activated, only a spell that targets you or a creature you control)",
+   "text": "Flying {U}, Sacrifice this creature: Counter target spell or ability that targets you or a creature you control.",
+   "steps": [
+    {
+     "put": "me:Siren Stormtamer"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "stack": "op:Lightning Bolt",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Siren Stormtamer",
+     "aimStack": "op:Lightning Bolt"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "op:Lightning Bolt": "graveyard",
+      "me:Siren Stormtamer": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Three Steps Ahead",
+   "variation": "a target spell by type and qualifier (a spree mode)",
+   "text": "Spree + {1}{U} — Counter target spell. + {3} — Create a token that's a copy of target artifact or creature you control. + {2} — Draw two cards, then discard a card.",
+   "steps": [
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Three Steps Ahead",
+     "aimStack": "op:Hill Giant",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Counterspell",
+   "variation": "the AI never counters its own spell unless that is right (an opponent's spell over its own)",
+   "text": "Counter target spell.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "stack": "me:Divination"
+    },
+    {
+     "stack": "op:Lightning Bolt",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Counterspell"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Lightning Bolt": "graveyard",
+      "me:Llanowar Elves": "battlefield",
+      "me:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mystic Snake",
+   "variation": "the AI never counters its own spell unless that is right (a trigger: an opponent's spell over its own)",
+   "text": "Flash When this creature enters, counter target spell.",
+   "steps": [
+    {
+     "stack": "me:Divination"
+    },
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "stack": "me:Mystic Snake"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "me:Mystic Snake": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mystic Snake",
+   "variation": "the AI never counters its own spell unless that is right (a mandatory target with only its own spells: it must take one, the least valuable)",
+   "text": "Flash When this creature enters, counter target spell.",
+   "steps": [
+    {
+     "stack": "me:Shivan Dragon"
+    },
+    {
+     "stack": "me:Opt"
+    },
+    {
+     "stack": "me:Mystic Snake"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "me:Opt": "graveyard",
+      "me:Shivan Dragon": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Tishana's Tidebinder",
+   "variation": "the AI never counters its own spell unless that is right (\"up to one\": its own ability left alone)",
+   "text": "Flash When this creature enters, counter up to one target activated or triggered ability. If an ability of an artifact, creature, or planeswalker is countered this way, that permanent loses all abilities for as long as this creature remains on the battlefield.",
+   "steps": [
+    {
+     "put": "me:Prodigal Pyromancer"
+    },
+    {
+     "stack": "me:Opt"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "activate": "me:Prodigal Pyromancer",
+     "aim": "player:op"
+    },
+    {
+     "stack": "me:Tishana's Tidebinder"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:life": "-1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Flusterstorm",
+   "variation": "lock witness (P21): unless its controller pays (fixed {1}): an opponent with no untapped land can't pay",
+   "steps": [
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "mark": "op:hand"
+    },
+    {
+     "cast": "me:Flusterstorm",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:hand": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "text": "Counter target instant or sorcery spell unless its controller pays {1}. Storm"
+  },
+  {
+   "card": "Rebuff the Wicked",
+   "variation": "lock witness (P21): a target spell that targets a permanent you control",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "stack": "op:Lightning Bolt",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Rebuff the Wicked",
+     "aimStack": "op:Lightning Bolt"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "op:Lightning Bolt": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "text": "Counter target spell that targets a permanent you control."
+  },
+  {
+   "card": "Drown in the Loch",
+   "variation": "lock witness (P21): mana value less than or equal to the cards in its controller's graveyard (first mode)",
+   "steps": [
+    {
+     "put": "op:Opt",
+     "zone": "graveyard"
+    },
+    {
+     "put": "op:Island",
+     "zone": "graveyard"
+    },
+    {
+     "put": "op:Forest",
+     "zone": "graveyard"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "cast": "me:Drown in the Loch",
+     "aimStack": "op:Divination",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "text": "Choose one — • Counter target spell with mana value less than or equal to the number of cards in its controller's graveyard. • Destroy target creature with mana value less than or equal to the number of cards in its controller's graveyard."
+  },
+  {
+   "card": "Azorius Guildmage",
+   "variation": "lock witness (P21): an activated or triggered ability (activated)",
+   "steps": [
+    {
+     "put": "me:Azorius Guildmage"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Prodigal Pyromancer"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "activate": "op:Prodigal Pyromancer",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "activate": "me:Azorius Guildmage",
+     "k": 1,
+     "aimStack": "op:Prodigal Pyromancer"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "text": "{2}{W}: Tap target creature. {2}{U}: Counter target activated ability."
+  },
+  {
+   "card": "Spellstutter Sprite",
+   "variation": "a counted amount: mana value up to a count, or a tax that counts (X = Faeries you control: 2, mana value 1)",
+   "text": "When this creature enters, counter target spell with mana value X or less, where X is the number of Faeries you control.",
+   "steps": [
+    {
+     "put": "me:Faerie Seer"
+    },
+    {
+     "stack": "op:Opt"
+    },
+    {
+     "mark": "op:hand"
+    },
+    {
+     "cast": "me:Spellstutter Sprite",
+     "aimStack": "op:Opt"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Opt": "graveyard",
+      "me:Spellstutter Sprite": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "op:hand": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Spellstutter Sprite",
+   "variation": "a counted amount: mana value up to a count, or a tax that counts (X = 2, mana value 3: not a legal target)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Faerie Seer"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "mark": "op:hand"
+    },
+    {
+     "cast": "me:Spellstutter Sprite"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "op:hand": "+2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Spellstutter Sprite",
+   "variation": "a counted amount: mana value up to a count, or a tax that counts (X = 3 Faeries, mana value 3)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Faerie Seer"
+    },
+    {
+     "put": "me:Faerie Seer#2"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "mark": "op:hand"
+    },
+    {
+     "cast": "me:Spellstutter Sprite",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:hand": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Spell Stutter",
+   "variation": "a counted amount: mana value up to a count, or a tax that counts ({2} plus {1} per Faerie: the person pays 3)",
+   "text": "Counter target spell unless its controller pays {2} plus an additional {1} for each Faerie you control.",
+   "steps": [
+    {
+     "put": "me:Faerie Seer"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Island#2"
+    },
+    {
+     "put": "op:Island#3"
+    },
+    {
+     "put": "op:Island#4"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "mark": "op:hand"
+    },
+    {
+     "cast": "me:Spell Stutter",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "asked": {
+      "pay_unless": true
+     }
+    },
+    {
+     "count": {
+      "op:hand": "+2"
+     }
+    },
+    {
+     "tappedLands": {
+      "op": 3
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "pay_unless": true
+   }
+  },
+  {
+   "card": "Spell Stutter",
+   "variation": "a counted amount: mana value up to a count, or a tax that counts ({2} plus {1} per Faerie: 2 Faeries, 3 lands: cannot pay 4)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Faerie Seer"
+    },
+    {
+     "put": "me:Faerie Seer#2"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Island#2"
+    },
+    {
+     "put": "op:Island#3"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "mark": "op:hand"
+    },
+    {
+     "cast": "me:Spell Stutter",
+     "aimStack": "op:Divination"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:hand": "+0"
+     }
+    },
+    {
+     "tappedLands": {
+      "op": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "pay_unless": true
+   }
+  },
+  {
+   "card": "Repulsive Mutation",
+   "variation": "a counted amount: mana value up to a count, or a tax that counts (mana equal to the greatest power: 4 after X=1, 3 lands cannot pay)",
+   "text": "Put X +1/+1 counters on target creature you control. Then counter up to one target spell unless its controller pays mana equal to the greatest power among creatures you control.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Island#2"
+    },
+    {
+     "put": "op:Island#3"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "mark": "op:hand"
+    },
+    {
+     "cast": "me:Repulsive Mutation",
+     "aim": "me:Hill Giant",
+     "aimStack": "op:Divination",
+     "x": 1
+    },
+    {
+     "resolve": true
+    },
+    {
+     "counterIs": {
+      "me:Hill Giant": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:hand": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "pay_unless": true
+   }
+  },
+  {
+   "card": "Repulsive Mutation",
+   "variation": "a counted amount: mana value up to a count, or a tax that counts (greatest power 3: the person pays 3)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Island#2"
+    },
+    {
+     "put": "op:Island#3"
+    },
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "mark": "op:hand"
+    },
+    {
+     "cast": "me:Repulsive Mutation",
+     "aim": "me:Hill Giant",
+     "aimStack": "op:Divination",
+     "x": 0
+    },
+    {
+     "resolve": true
+    },
+    {
+     "asked": {
+      "pay_unless": true
+     }
+    },
+    {
+     "count": {
+      "op:hand": "+2"
+     }
+    },
+    {
+     "tappedLands": {
+      "op": 3
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "pay_unless": true
+   }
+  },
+  {
+   "card": "Frontline Medic",
+   "variation": "a target spell by type and qualifier (with {X} in its mana cost)",
+   "text": "Sacrifice this creature: Counter target spell with {X} in its mana cost unless its controller pays {3}.",
+   "steps": [
+    {
+     "put": "me:Frontline Medic"
+    },
+    {
+     "stack": "op:Blaze",
+     "aim": "player:me",
+     "x": 2
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "activate": "me:Frontline Medic",
+     "aimStack": "op:Blaze"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Blaze": "graveyard",
+      "me:Frontline Medic": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Frontline Medic",
+   "variation": "a target spell by type and qualifier (no {X}: not a legal target)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Frontline Medic"
+    },
+    {
+     "stack": "op:Lightning Bolt",
+     "aim": "player:me"
+    },
+    {
+     "activatable": {
+      "me:Frontline Medic": false
+     }
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wash Away",
+   "variation": "a target spell by type and qualifier (that wasn't cast from its owner's hand)",
+   "text": "Counter target spell [that wasn't cast from its owner's hand].",
+   "steps": [
+    {
+     "stack": "op:Divination"
+    },
+    {
+     "castable": {
+      "me:Wash Away": false
+     }
+    },
+    {
+     "stack": "op:Grizzly Bears",
+     "from": "command"
+    },
+    {
+     "cast": "me:Wash Away#2",
+     "aimStack": "op:Grizzly Bears"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "where": {
+      "op:Grizzly Bears": "command"
+     }
+    }
+   ],
+   "why": "cleave (keyword:cleave) is never cast here, so the spell is read with its bracketed words; the cleave gap is recorded"
+  }
+ ]
+}

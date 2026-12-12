@@ -1,0 +1,2765 @@
+{
+ "part": "pump",
+ "rows": [
+  {
+   "card": "Overprotect",
+   "variation": "fixed amount, target creature you control, until end of turn",
+   "text": "Target creature you control gets +3/+3 and gains trample until end of turn. ...",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Overprotect",
+     "Hill Giant"
+    ],
+    "op": [
+     "Gray Ogre"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "cast": "me:Overprotect",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "cands": {
+      "has": [
+       "me:Hill Giant"
+      ],
+      "lacks": [
+       "op:Gray Ogre"
+      ]
+     }
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "6/6",
+      "op:Gray Ogre": "2/2"
+     },
+     "why": "resolved:"
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "3/3"
+     },
+     "why": "after the cleanup step:"
+    }
+   ]
+  },
+  {
+   "card": "Shore Up",
+   "variation": "fixed amount, target creature you control, until end of turn",
+   "text": "Target creature you control gets +1/+1 and gains hexproof until end of turn. Untap it.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Shore Up",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Shore Up",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "4/4"
+     },
+     "why": ""
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "3/3"
+     },
+     "why": "after the cleanup step:"
+    }
+   ]
+  },
+  {
+   "card": "Slayers' Stronghold",
+   "variation": "fixed amount, target creature (any controller), until end of turn",
+   "text": "{R}{W}, {T}: Target creature gets +2/+0 and gains vigilance and haste until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Slayers' Stronghold",
+     "Hill Giant"
+    ],
+    "op": [
+     "Gray Ogre"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Slayers' Stronghold"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "activate": "me:Slayers' Stronghold",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "5/3"
+     },
+     "why": ""
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "3/3"
+     },
+     "why": "after the cleanup step:"
+    }
+   ]
+  },
+  {
+   "card": "Slayers' Stronghold",
+   "variation": "the person's seat: any legal creature is offered",
+   "text": "{R}{W}, {T}: Target creature gets +2/+0 ...",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Slayers' Stronghold",
+     "Hill Giant"
+    ],
+    "op": [
+     "Gray Ogre"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Slayers' Stronghold"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "activate": "me:Slayers' Stronghold",
+     "aim": "op:Gray Ogre"
+    },
+    {
+     "cands": {
+      "has": [
+       "me:Hill Giant",
+       "op:Gray Ogre"
+      ]
+     }
+    },
+    {
+     "expect": {
+      "op:Gray Ogre": "4/2",
+      "me:Hill Giant": "3/3"
+     },
+     "why": ""
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Tragic Slip",
+   "variation": "negative amount; toughness to 0 kills; morbid instead",
+   "text": "Target creature gets -1/-1 until end of turn. Morbid \u2014 That creature gets -13/-13 until end of turn instead if a creature died this turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Tragic Slip x2"
+    ],
+    "op": [
+     "Memnite",
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Tragic Slip",
+     "aim": "op:Memnite"
+    },
+    {
+     "expect": {
+      "op:Memnite": "dead",
+      "op:Craw Wurm": "6/4"
+     },
+     "why": "-1/-1 on a 1/1:"
+    },
+    {
+     "cast": "me:Tragic Slip",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "dead"
+     },
+     "why": "a creature died this turn, -13/-13 instead:"
+    }
+   ]
+  },
+  {
+   "card": "Dismember",
+   "variation": "negative amount; toughness below 0 kills",
+   "text": "Target creature gets -5/-5 until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Dismember",
+     "Hill Giant"
+    ],
+    "op": [
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Dismember",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "dead",
+      "op:Serra Angel": "4/4",
+      "me:Hill Giant": "3/3"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Dismember",
+   "variation": "the person's seat: their own creature is a legal target",
+   "text": "Target creature gets -5/-5 until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Dismember",
+     "Hill Giant"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Dismember",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "cands": {
+      "has": [
+       "me:Hill Giant",
+       "op:Craw Wurm"
+      ]
+     }
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "dead"
+     },
+     "why": ""
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Drown in Ichor",
+   "variation": "negative amount; kills",
+   "text": "Target creature gets -4/-4 until end of turn. Surveil 1.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Drown in Ichor"
+    ],
+    "op": [
+     "Serra Angel",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Drown in Ichor",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "op:Serra Angel": "dead",
+      "op:Hill Giant": "3/3"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Vilis, Broker of Blood",
+   "variation": "negative amount from an activated ability; kills",
+   "text": "{B}, Pay 2 life: Target creature gets -1/-1 until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Vilis, Broker of Blood"
+    ],
+    "op": [
+     "Memnite",
+     "Gray Ogre"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Vilis, Broker of Blood"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "activate": "me:Vilis, Broker of Blood",
+     "aim": "op:Gray Ogre"
+    },
+    {
+     "expect": {
+      "op:Gray Ogre": "1/1",
+      "op:Memnite": "1/1"
+     },
+     "why": ""
+    },
+    {
+     "activate": "me:Vilis, Broker of Blood",
+     "aim": "op:Gray Ogre"
+    },
+    {
+     "expect": {
+      "op:Gray Ogre": "dead"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Toxic Deluge",
+   "variation": "X amount, every creature",
+   "text": "As an additional cost to cast this spell, pay X life. All creatures get -X/-X until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Toxic Deluge",
+     "Hill Giant"
+    ],
+    "op": [
+     "Gray Ogre",
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Toxic Deluge",
+     "x": 2
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "1/1",
+      "op:Gray Ogre": "dead",
+      "op:Craw Wurm": "4/2"
+     },
+     "why": "X=2:"
+    }
+   ]
+  },
+  {
+   "card": "Kessig Wolf Run",
+   "variation": "X amount, power only",
+   "text": "{X}{R}{G}, {T}: Target creature gets +X/+0 and gains trample until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Kessig Wolf Run",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Kessig Wolf Run"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Kessig Wolf Run",
+     "aim": "me:Hill Giant",
+     "x": 3
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "6/3"
+     },
+     "why": "X=3:"
+    }
+   ]
+  },
+  {
+   "card": "Tyvar's Stand",
+   "variation": "X amount, target creature you control",
+   "text": "Target creature you control gets +X/+X and gains hexproof and indestructible until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Tyvar's Stand",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Tyvar's Stand",
+     "aim": "me:Hill Giant",
+     "x": 2
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "5/5"
+     },
+     "why": "X=2:"
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "3/3"
+     },
+     "why": "after the cleanup step:"
+    }
+   ]
+  },
+  {
+   "card": "Defile",
+   "variation": "counted (for each), locked in on resolution",
+   "text": "Target creature gets -1/-1 until end of turn for each Swamp you control.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Defile"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Defile",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "3/1"
+     },
+     "why": "three Swamps:"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "3/1"
+     },
+     "why": "a fourth Swamp after it resolved changes nothing:"
+    }
+   ]
+  },
+  {
+   "card": "Defile",
+   "variation": "counted (for each); kills",
+   "text": "Target creature gets -1/-1 until end of turn for each Swamp you control.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Defile"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Defile",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "op:Hill Giant": "dead"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Rampaging Brontodon",
+   "variation": "counted (for each), locked in on resolution, self",
+   "text": "Trample. Whenever this creature attacks, it gets +1/+1 until end of turn for each land you control.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Rampaging Brontodon"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Rampaging Brontodon"
+    },
+    {
+     "fire": "me:Rampaging Brontodon"
+    },
+    {
+     "expect": {
+      "me:Rampaging Brontodon": "10/10"
+     },
+     "why": "three lands:"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "expect": {
+      "me:Rampaging Brontodon": "10/10"
+     },
+     "why": "a fourth land later changes nothing:"
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "expect": {
+      "me:Rampaging Brontodon": "7/7"
+     },
+     "why": "after the cleanup step:"
+    }
+   ]
+  },
+  {
+   "card": "Muxus, Goblin Grandee",
+   "variation": "counted (for each other), locked in",
+   "text": "Whenever Muxus attacks, it gets +1/+1 until end of turn for each other Goblin you control.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Muxus, Goblin Grandee",
+     "Goblin Piker",
+     "Goblin Guide"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Goblin Piker"
+    },
+    {
+     "put": "me:Goblin Guide",
+     "zone": "hand"
+    },
+    {
+     "put": "me:Muxus, Goblin Grandee"
+    },
+    {
+     "fire": "me:Muxus, Goblin Grandee",
+     "k": 1
+    },
+    {
+     "expect": {
+      "me:Muxus, Goblin Grandee": "5/5"
+     },
+     "why": "one other Goblin:"
+    },
+    {
+     "put": "me:Goblin Guide"
+    },
+    {
+     "expect": {
+      "me:Muxus, Goblin Grandee": "5/5"
+     },
+     "why": "another Goblin later changes nothing:"
+    }
+   ]
+  },
+  {
+   "card": "Storm-Kiln Artist",
+   "variation": "counted (for each), static: keeps updating",
+   "text": "This creature gets +1/+0 for each artifact you control.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Storm-Kiln Artist",
+     "Sol Ring",
+     "Mind Stone"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Storm-Kiln Artist"
+    },
+    {
+     "expect": {
+      "me:Storm-Kiln Artist": "2/2"
+     },
+     "why": "no artifacts:"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "expect": {
+      "me:Storm-Kiln Artist": "3/2"
+     },
+     "why": "one artifact:"
+    },
+    {
+     "put": "me:Mind Stone"
+    },
+    {
+     "expect": {
+      "me:Storm-Kiln Artist": "4/2"
+     },
+     "why": "two:"
+    }
+   ]
+  },
+  {
+   "card": "Blackblade Reforged",
+   "variation": "counted (for each), static, attached",
+   "text": "Equipped creature gets +1/+1 for each land you control.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Blackblade Reforged",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Blackblade Reforged",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "5/5"
+     },
+     "why": "two lands:"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "6/6"
+     },
+     "why": "three lands:"
+    }
+   ]
+  },
+  {
+   "card": "All That Glitters",
+   "variation": "counted (for each), static, enchanted creature",
+   "text": "Enchanted creature gets +1/+1 for each artifact and/or enchantment you control.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "All That Glitters",
+     "Hill Giant",
+     "Sol Ring"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:All That Glitters",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "4/4"
+     },
+     "why": "itself:"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "5/5"
+     },
+     "why": "and an artifact:"
+    }
+   ]
+  },
+  {
+   "card": "Craterhoof Behemoth",
+   "variation": "equal to a count (where X is), each creature you control, locked in",
+   "text": "When this creature enters, creatures you control gain trample and get +X/+X until end of turn, where X is the number of creatures you control.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Craterhoof Behemoth",
+     "Hill Giant",
+     "Memnite"
+    ],
+    "op": [
+     "Gray Ogre"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "put": "me:Craterhoof Behemoth"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "5/5",
+      "me:Craterhoof Behemoth": "7/7",
+      "op:Gray Ogre": "2/2"
+     },
+     "why": "two creatures:"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "5/5",
+      "me:Memnite": "1/1"
+     },
+     "why": "a creature entering later is not counted or pumped:"
+    }
+   ]
+  },
+  {
+   "card": "Moonshaker Cavalry",
+   "variation": "equal to a count, each creature you control",
+   "text": "When this creature enters, creatures you control gain flying and get +X/+X until end of turn, where X is the number of creatures you control.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Moonshaker Cavalry",
+     "Hill Giant",
+     "Memnite"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "put": "me:Moonshaker Cavalry"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "6/6",
+      "me:Memnite": "4/4",
+      "me:Moonshaker Cavalry": "9/9"
+     },
+     "why": ""
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "3/3"
+     },
+     "why": "after the cleanup step:"
+    }
+   ]
+  },
+  {
+   "card": "Xenagos, God of Revels",
+   "variation": "equal to its power, target creature you control",
+   "text": "At the beginning of combat on your turn, another target creature you control gains haste and gets +X/+X until end of turn, where X is that creature's power.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Xenagos, God of Revels",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Xenagos, God of Revels"
+    },
+    {
+     "fire": "me:Xenagos, God of Revels",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "6/6"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Scourge of Valkas",
+   "variation": "self, activated, repeated",
+   "text": "{R}: This creature gets +1/+0 until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Scourge of Valkas"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Scourge of Valkas"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "activate": "me:Scourge of Valkas",
+     "k": 0,
+     "times": 2
+    },
+    {
+     "expect": {
+      "me:Scourge of Valkas": "6/4"
+     },
+     "why": ""
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "expect": {
+      "me:Scourge of Valkas": "4/4"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Inferno Titan",
+   "variation": "self, activated",
+   "text": "{R}: This creature gets +1/+0 until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Inferno Titan"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Inferno Titan"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "activate": "me:Inferno Titan",
+     "k": 0
+    },
+    {
+     "expect": {
+      "me:Inferno Titan": "7/6"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Wall of Blood",
+   "variation": "self, activated for life",
+   "text": "Pay 1 life: This creature gets +1/+1 until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Wall of Blood"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Wall of Blood"
+    },
+    {
+     "activate": "me:Wall of Blood",
+     "k": 0,
+     "times": 3
+    },
+    {
+     "expect": {
+      "me:Wall of Blood": "3/5"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Purphoros, God of the Forge",
+   "variation": "each creature you control, until end of turn",
+   "text": "{2}{R}: Creatures you control get +1/+0 until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Purphoros, God of the Forge",
+     "Hill Giant"
+    ],
+    "op": [
+     "Gray Ogre"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "put": "me:Purphoros, God of the Forge"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "activate": "me:Purphoros, God of the Forge",
+     "k": 0
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "4/3",
+      "op:Gray Ogre": "2/2"
+     },
+     "why": ""
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "3/3"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Overrun",
+   "variation": "each creature you control",
+   "text": "Creatures you control get +3/+3 and gain trample until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Overrun",
+     "Hill Giant",
+     "Memnite"
+    ],
+    "op": [
+     "Gray Ogre"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "cast": "me:Overrun"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "6/6",
+      "me:Memnite": "4/4",
+      "op:Gray Ogre": "2/2"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Triumph of the Hordes",
+   "variation": "each creature you control",
+   "text": "Until end of turn, creatures you control get +1/+1 and gain trample and infect.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Triumph of the Hordes",
+     "Hill Giant"
+    ],
+    "op": [
+     "Gray Ogre"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "cast": "me:Triumph of the Hordes"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "4/4",
+      "op:Gray Ogre": "2/2"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Massacre Wurm",
+   "variation": "each creature your opponents control; kills",
+   "text": "When this creature enters, creatures your opponents control get -2/-2 until end of turn. ...",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Massacre Wurm",
+     "Memnite"
+    ],
+    "op": [
+     "Gray Ogre",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Massacre Wurm"
+    },
+    {
+     "expect": {
+      "op:Gray Ogre": "dead",
+      "op:Hill Giant": "1/1",
+      "me:Memnite": "1/1"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Doomwake Giant",
+   "variation": "each creature your opponents control; kills",
+   "text": "Constellation \u2014 Whenever this creature or another enchantment you control enters, creatures your opponents control get -1/-1 until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Doomwake Giant",
+     "Hill Giant"
+    ],
+    "op": [
+     "Memnite",
+     "Gray Ogre"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "put": "me:Doomwake Giant"
+    },
+    {
+     "expect": {
+      "op:Memnite": "dead",
+      "op:Gray Ogre": "1/1",
+      "me:Hill Giant": "3/3"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Silumgar, the Drifting Death",
+   "variation": "creatures defending player controls (one opponent of two)",
+   "text": "Whenever a Dragon you control attacks, creatures defending player controls get -1/-1 until end of turn.",
+   "seats": 3,
+   "decks": {
+    "me": [
+     "Silumgar, the Drifting Death"
+    ],
+    "op": [
+     "Memnite",
+     "Gray Ogre"
+    ],
+    "op2": [
+     "Memnite"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Silumgar, the Drifting Death"
+    },
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "put": "op2:Memnite"
+    },
+    {
+     "fire": "me:Silumgar, the Drifting Death",
+     "opp": "op"
+    },
+    {
+     "expect": {
+      "op:Memnite": "dead",
+      "op:Gray Ogre": "1/1",
+      "op2:Memnite": "1/1"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Elvish Archdruid",
+   "variation": "by creature type, other, static",
+   "text": "Other Elf creatures you control get +1/+1.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Elvish Archdruid",
+     "Llanowar Elves",
+     "Hill Giant"
+    ],
+    "op": [
+     "Elvish Mystic"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Elvish Archdruid"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Elvish Mystic"
+    },
+    {
+     "expect": {
+      "me:Llanowar Elves": "2/2",
+      "me:Elvish Archdruid": "2/2",
+      "me:Hill Giant": "3/3",
+      "op:Elvish Mystic": "1/1"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Imperious Perfect",
+   "variation": "by creature type, other, static",
+   "text": "Other Elves you control get +1/+1.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Imperious Perfect",
+     "Llanowar Elves"
+    ],
+    "op": [
+     "Elvish Mystic"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Imperious Perfect"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Elvish Mystic"
+    },
+    {
+     "expect": {
+      "me:Llanowar Elves": "2/2",
+      "me:Imperious Perfect": "2/2",
+      "op:Elvish Mystic": "1/1"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Death Baron",
+   "variation": "by creature type (two types), static",
+   "text": "Skeletons you control and other Zombies you control get +1/+1 and have deathtouch.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Death Baron",
+     "Drudge Skeletons",
+     "Walking Corpse",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Death Baron"
+    },
+    {
+     "put": "me:Drudge Skeletons"
+    },
+    {
+     "put": "me:Walking Corpse"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Drudge Skeletons": "2/2",
+      "me:Walking Corpse": "3/3",
+      "me:Death Baron": "2/2",
+      "me:Hill Giant": "3/3"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Murkfiend Liege",
+   "variation": "by colour, other, static",
+   "text": "Other green creatures you control get +1/+1. Other blue creatures you control get +1/+1. ...",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Murkfiend Liege",
+     "Llanowar Elves",
+     "Goblin Piker"
+    ],
+    "op": [
+     "Elvish Mystic"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Murkfiend Liege"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Goblin Piker"
+    },
+    {
+     "put": "op:Elvish Mystic"
+    },
+    {
+     "expect": {
+      "me:Llanowar Elves": "2/2",
+      "me:Goblin Piker": "2/1",
+      "op:Elvish Mystic": "1/1",
+      "me:Murkfiend Liege": "4/4"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Sylvan Anthem",
+   "variation": "by colour, static",
+   "text": "Green creatures you control get +1/+1. ...",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Sylvan Anthem",
+     "Llanowar Elves",
+     "Goblin Piker"
+    ],
+    "op": [
+     "Elvish Mystic"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Sylvan Anthem"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Goblin Piker"
+    },
+    {
+     "put": "op:Elvish Mystic"
+    },
+    {
+     "expect": {
+      "me:Llanowar Elves": "2/2",
+      "me:Goblin Piker": "2/1",
+      "op:Elvish Mystic": "1/1"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Balefire Liege",
+   "variation": "by colour, other, static",
+   "text": "Other red creatures you control get +1/+1. Other white creatures you control get +1/+1. ...",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Balefire Liege",
+     "Goblin Piker",
+     "Llanowar Elves",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Balefire Liege"
+    },
+    {
+     "put": "me:Goblin Piker"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "expect": {
+      "me:Goblin Piker": "3/2",
+      "me:Llanowar Elves": "1/1",
+      "me:Serra Angel": "5/5",
+      "me:Balefire Liege": "2/4"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Skullclamp",
+   "variation": "attached (equipped); toughness to 0 kills",
+   "text": "Equipped creature gets +1/-1. ...",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Skullclamp",
+     "Llanowar Elves",
+     "Hill Giant",
+     "Skullclamp x2"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Skullclamp",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "4/2"
+     },
+     "why": ""
+    },
+    {
+     "put": "me:Skullclamp",
+     "attach": "me:Llanowar Elves"
+    },
+    {
+     "expect": {
+      "me:Llanowar Elves": "dead"
+     },
+     "why": "on a 1/1:"
+    }
+   ]
+  },
+  {
+   "card": "Rancor",
+   "variation": "attached (enchanted)",
+   "text": "Enchant creature. Enchanted creature gets +2/+0 and has trample. ...",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Rancor",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Rancor",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "5/3"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Shadowspear",
+   "variation": "attached (equipped)",
+   "text": "Equipped creature gets +1/+1 and has trample and lifelink. ...",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Shadowspear",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Shadowspear",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "4/4"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Liliana, the Last Hope",
+   "variation": "until your next turn, on an opponent's creature",
+   "text": "+1: Up to one target creature gets -2/-1 until your next turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Liliana, the Last Hope"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Liliana, the Last Hope"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Liliana, the Last Hope",
+     "loyalty": true,
+     "k": 0,
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "op:Hill Giant": "1/2"
+     },
+     "why": ""
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "expect": {
+      "op:Hill Giant": "1/2"
+     },
+     "why": "through the cleanup and the opponent's turn:"
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "expect": {
+      "op:Hill Giant": "3/3"
+     },
+     "why": "ends as Liliana's controller's next turn begins:"
+    }
+   ]
+  },
+  {
+   "card": "Jace, the Perfected Mind",
+   "variation": "until your next turn, power only",
+   "text": "+1: Until your next turn, up to one target creature gets -3/-0.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Jace, the Perfected Mind"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Jace, the Perfected Mind"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Jace, the Perfected Mind",
+     "loyalty": true,
+     "k": 0,
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "op:Hill Giant": "0/3"
+     },
+     "why": ""
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "expect": {
+      "op:Hill Giant": "0/3"
+     },
+     "why": "on the opponent's turn:"
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "expect": {
+      "op:Hill Giant": "3/3"
+     },
+     "why": "at Jace's controller's next turn:"
+    }
+   ]
+  },
+  {
+   "card": "Sorin, Solemn Visitor",
+   "variation": "until your next turn, each creature you control",
+   "text": "+1: Until your next turn, creatures you control get +1/+0 and gain lifelink.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Sorin, Solemn Visitor",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Sorin, Solemn Visitor"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Sorin, Solemn Visitor",
+     "loyalty": true,
+     "k": 0
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "4/3"
+     },
+     "why": ""
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "4/3"
+     },
+     "why": "on the opponent's turn:"
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "3/3"
+     },
+     "why": "at Sorin's controller's next turn:"
+    }
+   ]
+  },
+  {
+   "card": "Unnatural Growth",
+   "variation": "doubling (701.10b), each creature you control, counters count",
+   "text": "At the beginning of each combat, double the power and toughness of each creature you control until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Unnatural Growth",
+     "Hill Giant"
+    ],
+    "op": [
+     "Gray Ogre"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "put": "me:Unnatural Growth"
+    },
+    {
+     "fire": "me:Unnatural Growth"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "8/8",
+      "op:Gray Ogre": "2/2"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Bulk Up",
+   "variation": "doubling power only, target creature",
+   "text": "Double target creature's power until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Bulk Up",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Bulk Up",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "6/3"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Unleash Fury",
+   "variation": "doubling power only, target creature",
+   "text": "Double the power of target creature until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Unleash Fury",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Unleash Fury",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "6/3"
+     },
+     "why": ""
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "3/3"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Overprotect",
+   "variation": "613: a pump applies after a later set-base-P/T effect (7c after 7b, regardless of timestamp)",
+   "text": "Target creature you control gets +3/+3 ...; then Eaten by Piranhas (base 1/1)",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Overprotect",
+     "Hill Giant",
+     "Eaten by Piranhas"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Overprotect",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Eaten by Piranhas",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "4/4"
+     },
+     "why": "base 1/1, +3/+3:"
+    }
+   ]
+  },
+  {
+   "card": "Rancor",
+   "variation": "613: a set-base effect first, then a pump",
+   "text": "Eaten by Piranhas (base 1/1), then Rancor (+2/+0)",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Rancor",
+     "Hill Giant",
+     "Eaten by Piranhas"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Eaten by Piranhas",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "put": "me:Rancor",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "3/1"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Glorious Anthem",
+   "variation": "613: counters, a static pump and a set-base effect together",
+   "text": "Creatures you control get +1/+1. (Hill Giant with a +1/+1 counter under Eaten by Piranhas)",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Glorious Anthem",
+     "Hill Giant",
+     "Eaten by Piranhas"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "me:Glorious Anthem"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "5/5"
+     },
+     "why": "3/3 + counter + anthem:"
+    },
+    {
+     "cast": "me:Eaten by Piranhas",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "3/3"
+     },
+     "why": "base 1/1 + counter + anthem:"
+    }
+   ]
+  },
+  {
+   "card": "Shore Up",
+   "variation": "613: -1/-1 counters and a pump add up",
+   "text": "Target creature you control gets +1/+1 ... (on a 3/3 with a -1/-1 counter)",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Shore Up",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "-1/-1": 1
+     }
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "2/2"
+     },
+     "why": ""
+    },
+    {
+     "cast": "me:Shore Up",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "3/3"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Aquamoeba",
+   "variation": "switch power and toughness (613.4d), after every pump",
+   "text": "Discard a card: Switch this creature's power and toughness until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Aquamoeba",
+     "Shore Up",
+     "Mountain"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Aquamoeba"
+    },
+    {
+     "put": "me:Mountain",
+     "zone": "hand"
+    },
+    {
+     "activate": "me:Aquamoeba",
+     "k": 0
+    },
+    {
+     "expect": {
+      "me:Aquamoeba": "3/1"
+     },
+     "why": "1/3 switched:"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "cast": "me:Shore Up",
+     "aim": "me:Aquamoeba"
+    },
+    {
+     "expect": {
+      "me:Aquamoeba": "4/2"
+     },
+     "why": "+1/+1 applies before the switch (2/4 switched):"
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "expect": {
+      "me:Aquamoeba": "1/3"
+     },
+     "why": "after the cleanup step:"
+    }
+   ]
+  },
+  {
+   "card": "Twisted Reflection",
+   "variation": "switch power and toughness (filed as set_pt), a mode of a spell; the other mode -6/-0",
+   "text": "Choose one \u2014 \u2022 Target creature gets -6/-0 until end of turn. \u2022 Switch target creature's power and toughness until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Twisted Reflection x2",
+     "Hill Giant"
+    ],
+    "op": [
+     "Ornithopter",
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Twisted Reflection",
+     "modes": [
+      1
+     ],
+     "aim": "op:Ornithopter"
+    },
+    {
+     "expect": {
+      "op:Ornithopter": "dead"
+     },
+     "why": "0/2 switched is 2/0: toughness 0, put into the graveyard (704.5f):"
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "6/4"
+     },
+     "why": ""
+    },
+    {
+     "cast": "me:Twisted Reflection",
+     "modes": [
+      0
+     ],
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "0/4"
+     },
+     "why": "-6/-0 mode:"
+    }
+   ]
+  },
+  {
+   "card": "Aspect of Wolf",
+   "variation": "two amounts (+X/+Y), half rounded down / up, static",
+   "text": "Enchanted creature gets +X/+Y, where X is half the number of Forests you control, rounded down, and Y is half the number of Forests you control, rounded up.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Aspect of Wolf",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Aspect of Wolf",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "4/5"
+     },
+     "why": "three Forests (1 and 2):"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "5/5"
+     },
+     "why": "four Forests (2 and 2):"
+    }
+   ]
+  },
+  {
+   "card": "Phyrexian Ingester",
+   "variation": "two amounts (+X/+Y) from the card exiled with it, static",
+   "text": "Imprint \u2014 When this creature enters, you may exile target nontoken creature. This creature gets +X/+Y, where X is the exiled creature card's power and Y is its toughness.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Phyrexian Ingester"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "me:Phyrexian Ingester"
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "dead",
+      "me:Phyrexian Ingester": "9/7"
+     },
+     "why": "Craw Wurm (6/4) exiled with it:"
+    }
+   ]
+  },
+  {
+   "card": "Snowblind",
+   "variation": "two amounts (-X/-Y): X conditional, Y capped at toughness minus 1, static",
+   "text": "Enchanted creature gets -X/-Y. If that creature is attacking, X is the number of snow lands defending player controls. Otherwise, X is the number of snow lands its controller controls. Y is equal to X or to enchanted creature's toughness minus 1, whichever is smaller.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Snowblind"
+    ],
+    "op": [
+     "Hill Giant",
+     "Snow-Covered Forest x4"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Snow-Covered Forest"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Snowblind",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "op:Hill Giant": "2/2"
+     },
+     "why": "one snow land (X=1, Y=1):"
+    },
+    {
+     "put": "op:Snow-Covered Forest"
+    },
+    {
+     "put": "op:Snow-Covered Forest"
+    },
+    {
+     "expect": {
+      "op:Hill Giant": "0/1"
+     },
+     "why": "three (X=3, Y = toughness 3 - 1 = 2): never kills it:"
+    }
+   ]
+  },
+  {
+   "card": "Bioplasm",
+   "variation": "two amounts (+X/+Y) from the card it just exiled, locked in",
+   "text": "Whenever this creature attacks, exile the top card of your library. If it's a creature card, this creature gets +X/+Y until end of turn, where X is the exiled creature card's power and Y is its toughness.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Bioplasm",
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Bioplasm"
+    },
+    {
+     "top": "me:Craw Wurm"
+    },
+    {
+     "fire": "me:Bioplasm"
+    },
+    {
+     "expect": {
+      "me:Bioplasm": "10/8"
+     },
+     "why": "Craw Wurm (6/4) exiled:"
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "expect": {
+      "me:Bioplasm": "4/4"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Scuttlemutt",
+   "variation": "colour change the data filed as a pump: colour of your choice, until end of turn (613.1e)",
+   "text": "{T}: Target creature becomes the color or colors of your choice until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Scuttlemutt",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Scuttlemutt"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Scuttlemutt",
+     "k": 0,
+     "aim": "me:Hill Giant",
+     "color": "G"
+    },
+    {
+     "colors": {
+      "me:Hill Giant": "G"
+     },
+     "why": "chose green:"
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "colors": {
+      "me:Hill Giant": "R"
+     },
+     "why": "after the cleanup step:"
+    }
+   ]
+  },
+  {
+   "card": "Heaven's Gate",
+   "variation": "colour change the data filed as a pump: becomes white",
+   "text": "One or more target creatures become white until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Heaven's Gate",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Heaven's Gate",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "colors": {
+      "me:Hill Giant": "W"
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "colors": {
+      "me:Hill Giant": "R"
+     },
+     "why": "after the cleanup step:"
+    }
+   ]
+  },
+  {
+   "card": "Dynamite Diver",
+   "variation": "crews as though its power were 2 greater (not a pump)",
+   "text": "This creature saddles Mounts and crews Vehicles as though its power were 2 greater.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Dynamite Diver",
+     "Cultivator's Caravan",
+     "Memnite"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Cultivator's Caravan"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "crew": "me:Cultivator's Caravan",
+     "with": [
+      "me:Memnite"
+     ],
+     "can": false
+    },
+    {
+     "put": "me:Dynamite Diver"
+    },
+    {
+     "crew": "me:Cultivator's Caravan",
+     "with": [
+      "me:Dynamite Diver"
+     ],
+     "can": true
+    }
+   ]
+  },
+  {
+   "card": "Exponential Growth",
+   "variation": "doubling X times (701.10b repeated)",
+   "text": "Until end of turn, double target creature's power X times.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Exponential Growth",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Exponential Growth",
+     "aim": "me:Hill Giant",
+     "x": 2
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "12/3"
+     },
+     "why": "X=2: 3 doubled twice:"
+    }
+   ]
+  },
+  {
+   "card": "Devilish Valet",
+   "variation": "doubling its own power when another creature enters (701.10b), until end of turn",
+   "text": "Whenever another creature you control enters, double this creature's power until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Devilish Valet",
+     "Hill Giant",
+     "Memnite"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Devilish Valet"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Devilish Valet": "2/3"
+     },
+     "why": "1 doubled:"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "expect": {
+      "me:Devilish Valet": "4/3"
+     },
+     "why": "2 doubled:"
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "expect": {
+      "me:Devilish Valet": "1/3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Crescendo of War",
+   "variation": "static for each counter on the source: keeps updating",
+   "text": "Attacking creatures get +1/+0 for each strife counter on this enchantment. Blocking creatures you control get +1/+0 for each strife counter on this enchantment.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Crescendo of War",
+     "Hill Giant"
+    ],
+    "op": [
+     "Craw Wurm",
+     "Memnite"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Crescendo of War",
+     "counters": {
+      "strife": 2
+     }
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "3/3"
+     },
+     "why": "not attacking or blocking:"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "combat": "op:Craw Wurm",
+     "as": "attacking"
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "8/4"
+     },
+     "why": "an opponent's attacker gets it too (\"attacking creatures\"):"
+    },
+    {
+     "combat": "me:Hill Giant",
+     "as": "blocking"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "5/3"
+     },
+     "why": "blocking, yours:"
+    },
+    {
+     "combat": "op:Memnite",
+     "as": "blocking"
+    },
+    {
+     "expect": {
+      "op:Memnite": "1/1"
+     },
+     "why": "blocking, not yours: no bonus"
+    },
+    {
+     "addCounter": "me:Crescendo of War",
+     "kind": "strife",
+     "n": 1
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "6/3",
+      "op:Craw Wurm": "9/4"
+     },
+     "why": "a third counter: it keeps updating:"
+    }
+   ]
+  },
+  {
+   "card": "Martial Impetus",
+   "seats": 3,
+   "variation": "T40 each other creature that's attacking one of your opponents (an attacker on an opponent: yes; not attacking: no; the enchanted creature itself: no)",
+   "text": "Whenever enchanted creature attacks, each other creature that's attacking one of your opponents gets +1/+1 until end of turn.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Martial Impetus",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "put": "me:Air Elemental"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "combat": "me:Hill Giant",
+     "as": "attacking",
+     "at": "op"
+    },
+    {
+     "combat": "me:Serra Angel",
+     "as": "attacking",
+     "at": "op"
+    },
+    {
+     "combat": "me:Air Elemental",
+     "as": "attacking",
+     "at": "op2"
+    },
+    {
+     "fire": "me:Martial Impetus",
+     "k": 0,
+     "evtObj": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Serra Angel": "5/5",
+      "me:Air Elemental": "5/5",
+      "me:Llanowar Elves": "1/1",
+      "me:Hill Giant": "4/4"
+     },
+     "why": "attacking either opponent: +1/+1; not attacking or the enchanted creature: no trigger bonus"
+    }
+   ],
+   "decks": {
+    "me": [
+     "Martial Impetus",
+     "Hill Giant",
+     "Serra Angel",
+     "Air Elemental",
+     "Llanowar Elves"
+    ],
+    "op": [],
+    "op2": []
+   }
+  }
+ ]
+}

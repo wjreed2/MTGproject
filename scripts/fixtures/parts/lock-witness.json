@@ -1,0 +1,256 @@
+{
+ "note": "Kernel rows for cards the card lock's deck games stopped reaching once other cards started working (P2, 9 Dec). Each row proves the clause the lock reports as never seen. Run: node scripts/sim-part-pump-test.js scripts/fixtures/parts/lock-witness.json",
+ "rows": [
+  {
+   "card": "Deathreap Ritual",
+   "variation": "Morbid: end step draw only if a creature died this turn",
+   "text": "Morbid — At the beginning of each end step, if a creature died this turn, you may draw a card.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Deathreap Ritual",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Deathreap Ritual"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     },
+     "why": "no creature died:"
+    },
+    {
+     "kill": "me:Hill Giant"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     },
+     "why": "a creature died: draws one:"
+    }
+   ]
+  },
+  {
+   "card": "Smothering Tithe",
+   "variation": "an opponent draws: they pay {2}, or you create a Treasure",
+   "text": "Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure token.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Smothering Tithe"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Smothering Tithe"
+    },
+    {
+     "put": "op:Mountain"
+    },
+    {
+     "put": "op:Mountain"
+    },
+    {
+     "pays": {
+      "op": false
+     }
+    },
+    {
+     "draw": "op"
+    },
+    {
+     "count": {
+      "me:Treasure": 1
+     },
+     "why": "they don't pay:"
+    },
+    {
+     "pays": {
+      "op": true
+     }
+    },
+    {
+     "draw": "op"
+    },
+    {
+     "count": {
+      "me:Treasure": 1
+     },
+     "why": "they pay {2}: no Treasure:"
+    }
+   ]
+  },
+  {
+   "card": "Shizo, Death's Storehouse",
+   "variation": "activated: target legendary creature gains fear until end of turn",
+   "text": "{B}, {T}: Target legendary creature gains fear until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Shizo, Death's Storehouse",
+     "Isamaru, Hound of Konda",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Shizo, Death's Storehouse"
+    },
+    {
+     "put": "me:Isamaru, Hound of Konda"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Shizo, Death's Storehouse",
+     "k": 0,
+     "aim": "me:Isamaru, Hound of Konda"
+    },
+    {
+     "cands": {
+      "has": [
+       "me:Isamaru, Hound of Konda"
+      ],
+      "lacks": [
+       "me:Hill Giant"
+      ]
+     }
+    },
+    {
+     "keywords": {
+      "me:Isamaru, Hound of Konda": [
+       "fear"
+      ]
+     },
+     "why": "the legendary target:"
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "keywords": {
+      "me:Isamaru, Hound of Konda": [
+       "fear"
+      ]
+     },
+     "lacks": true,
+     "why": "after the cleanup step:"
+    }
+   ]
+  },
+  {
+   "card": "Fresh Start",
+   "variation": "aura: enchanted creature gets -5/-0 and loses all abilities",
+   "text": "Enchanted creature gets -5/-0 and loses all abilities.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Fresh Start"
+    ],
+    "op": [
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "op:Serra Angel": "4/4"
+     },
+     "why": "before:"
+    },
+    {
+     "cast": "me:Fresh Start",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "op:Serra Angel": "-1/4"
+     },
+     "why": "enchanted:"
+    },
+    {
+     "keywords": {
+      "op:Serra Angel": [
+       "flying",
+       "vigilance"
+      ]
+     },
+     "lacks": true,
+     "why": "enchanted:"
+    }
+   ]
+  },
+  {
+   "card": "Ringing Strike Mastery",
+   "variation": "aura on an opponent's creature: when it enters, tap enchanted creature",
+   "text": "When this Aura enters, tap enchanted creature. Enchanted creature doesn't untap during its controller's untap step.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Ringing Strike Mastery"
+    ],
+    "op": [
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "op:Serra Angel": "untapped"
+     },
+     "why": "before:"
+    },
+    {
+     "cast": "me:Ringing Strike Mastery",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "op:Serra Angel": "tapped"
+     },
+     "why": "enchanted:"
+    }
+   ]
+  }
+ ]
+}

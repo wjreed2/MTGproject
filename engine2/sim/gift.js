@@ -18,6 +18,7 @@ const WORDS = { card: 'draws a card', food: 'creates a Food token', fish: 'creat
 const kindOf = s => KINDS[String(s || '').trim().toLowerCase().replace(/^(?:an?|one)\s+/, '').replace(/\.$/, '')] || null;
 
 const GIFT_TEXT = /^gift\s+(?:an?\s+)?[a-z ]+?(?:\s*\(|\.?$)/i;
+const GIFT_LINE = /^gift\s+(?:an?\s+)?[a-z ]+?\.?(?:\s*\([^)]*\))?\.?$/i;
 const PROMISE = /you may promise an opponent a gift/i;
 const isGiftEffect = e => !!e && (GIFT_TEXT.test(String(e.text || '').trim()) || PROMISE.test(String((e.condition && e.condition.text) || '')) || /^the promised opponent\b/i.test(String(e.text || '').trim()));
 
@@ -30,12 +31,12 @@ function parse(def) {
   def.gift = kindOf(param);
   def.giftWords = String(param).trim();
   if (!def.gift) def.giftUnread = 'gift: "' + def.giftWords + '" not read';
-  // 702.174g: another player's extra turn "after this one" is not modelled at the table (only the active player's).
-  else if (def.gift === 'turn') def.giftUnread = 'gift an extra turn: an opponent\'s extra turn after this one is not modelled';
   // the data's own copies of the gift effect go (a record left with nothing else is dropped)
   for (const k of ['triggers', 'statics', 'activated', 'replacements']) {
     def[k] = (def[k] || []).map(r => {
       const effs = (r.a && r.a.effects) || [];
+      // a record that is the gift line alone ("Gift a Treasure" as a create_token for the opponent, Bilbo's Gambit): all of it is the gift
+      if (GIFT_LINE.test(String((r.a && r.a.text) || '').trim())) return null;
       if (!effs.length) return /^gift\b/i.test(String((r.a && r.a.text) || '').trim()) ? null : r;
       if (!effs.some(isGiftEffect)) return r;
       const rest = effs.filter(e => !isGiftEffect(e));
@@ -57,18 +58,21 @@ function give(g, obj) {
   else if (kind === 'treasure') h.createToken(tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }), {});
   else if (kind === 'fish') h.createToken(tokenDef({ name: 'Fish', types: 'Creature — Fish', pt: '1/1', colors: ['U'] }), { tapped: true });
   else if (kind === 'octopus') h.createToken(tokenDef({ name: 'Octopus', types: 'Creature — Octopus', pt: '8/8', colors: ['U'] }), {});
+  // 702.174g: "the promised opponent takes an extra turn after this one" (Table#seatTurn takes it after the current turn)
+  else if (kind === 'turn') { if (!g.table) return false; h.you.extraTurns++; (g.table.extraOrder = g.table.extraOrder || []).push(h); }
   else return false;
   h.dirty(); h.flush && h.flush();
   return true;
 }
 
 // Cards a kernel scenario has played sentence by sentence (scripts/sim-playtest-h1-test.js).
-const VERIFIED = new Set(['Starfall Invocation', "Long River's Pull"]);
+const VERIFIED = new Set(['Starfall Invocation', "Long River's Pull", "Bilbo's Gambit", 'Perch Protection', 'Wear Down', 'Octomancer']);   // (+ scripts/sim-playtest-bf-test.js, Octomancer: sim-playtest-vo-test.js)
 function audit(def) {
   if (!def.gift && !def.giftUnread) return [];
   const out = def.giftUnread ? [def.giftUnread] : [];
   const name = def.frontName || def.name;
-  if (!VERIFIED.has(name)) out.push('Gift (702.174): not yet verified by a kernel scenario');
+  // K4: keyword:gift is verified by its part table (scripts/sim-part-keyword-k4-test.js); an unread gift line is read/keyword.js's
+  void name;
   return out;
 }
 

@@ -1,0 +1,657 @@
+{
+ "part": "keyword:splice",
+ "ops": [],
+ "cards": "./fixtures/parts/keyword-k2-cards.json",
+ "rows": [
+  {
+   "card": "Desperate Ritual",
+   "text": "splice: a spliced \"Add {R}{R}{R}.\" adds no mana on the host",
+   "variation": "unread splice wording (a tail: words:keyword:splice, never verified)",
+   "steps": [
+    {
+     "expect": {
+      "unread": "kw:Desperate Ritual:splice:unread",
+      "the lock keeps it out": "part:Desperate Ritual:splice:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goryo's Vengeance",
+   "text": "Splice onto Arcane {2}{B}",
+   "variation": "splice {2}{B} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Goryo's Vengeance:splice:{2}{B}",
+      "read": "kw:Goryo's Vengeance:splice:read",
+      "not words:keyword": "part:Goryo's Vengeance:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fell Beast's Shriek",
+   "text": "Splice onto instant or sorcery {2}{U}{R}",
+   "variation": "splice {2}{U}{R} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Fell Beast's Shriek:splice:{2}{U}{R}",
+      "read": "kw:Fell Beast's Shriek:splice:read",
+      "not words:keyword": "part:Fell Beast's Shriek:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Veil of Secrecy",
+   "text": "Splice onto Arcane—Return a blue creature you control to its owner's hand",
+   "variation": "splice {0} + return (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Veil of Secrecy:splice:{0}:return",
+      "read": "kw:Veil of Secrecy:splice:read",
+      "not words:keyword": "part:Veil of Secrecy:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Overblaze",
+   "text": "Splice onto Arcane {2}{R}{R}",
+   "variation": "splice {2}{R}{R} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Overblaze:splice:{2}{R}{R}",
+      "read": "kw:Overblaze:splice:read",
+      "not words:keyword": "part:Overblaze:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blessed Breath",
+   "text": "Splice onto Arcane {W}",
+   "variation": "splice {W} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Blessed Breath:splice:{W}",
+      "read": "kw:Blessed Breath:splice:read",
+      "not words:keyword": "part:Blessed Breath:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reweave",
+   "text": "Splice onto Arcane {2}{U}{U}",
+   "variation": "splice {2}{U}{U} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Reweave:splice:{2}{U}{U}",
+      "read": "kw:Reweave:splice:read",
+      "not words:keyword": "part:Reweave:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Through the Breach",
+   "text": "Splice onto Arcane {2}{R}{R}",
+   "variation": "splice {2}{R}{R} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Through the Breach:splice:{2}{R}{R}",
+      "read": "kw:Through the Breach:splice:read",
+      "not words:keyword": "part:Through the Breach:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wear Away",
+   "text": "Splice onto Arcane {3}{G}",
+   "variation": "splice {3}{G} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Wear Away:splice:{3}{G}",
+      "read": "kw:Wear Away:splice:read",
+      "not words:keyword": "part:Wear Away:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Psychic Puppetry",
+   "text": "Splice onto Arcane {U}",
+   "variation": "splice {U} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Psychic Puppetry:splice:{U}",
+      "read": "kw:Psychic Puppetry:splice:read",
+      "not words:keyword": "part:Psychic Puppetry:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Shifting Borders",
+   "text": "Splice onto Arcane {3}{U}",
+   "variation": "splice {3}{U} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Shifting Borders:splice:{3}{U}",
+      "read": "kw:Shifting Borders:splice:read",
+      "not words:keyword": "part:Shifting Borders:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Splicer's Skill",
+   "text": "Splice onto instant or sorcery {3}{W}",
+   "variation": "splice {3}{W} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Splicer's Skill:splice:{3}{W}",
+      "read": "kw:Splicer's Skill:splice:read",
+      "not words:keyword": "part:Splicer's Skill:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Soulless Revival",
+   "text": "Splice onto Arcane {1}{B}",
+   "variation": "splice {1}{B} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Soulless Revival:splice:{1}{B}",
+      "read": "kw:Soulless Revival:splice:read",
+      "not words:keyword": "part:Soulless Revival:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Everdream",
+   "text": "Splice onto instant or sorcery {2}{U}",
+   "variation": "splice {2}{U} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Everdream:splice:{2}{U}",
+      "read": "kw:Everdream:splice:read",
+      "not words:keyword": "part:Everdream:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Evermind",
+   "text": "Splice onto Arcane {1}{U}",
+   "variation": "splice {1}{U} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Evermind:splice:{1}{U}",
+      "read": "kw:Evermind:splice:read",
+      "not words:keyword": "part:Evermind:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Consuming Vortex",
+   "text": "Splice onto Arcane {3}{U}",
+   "variation": "splice {3}{U} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Consuming Vortex:splice:{3}{U}",
+      "read": "kw:Consuming Vortex:splice:read",
+      "not words:keyword": "part:Consuming Vortex:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spiritual Visit",
+   "text": "Splice onto Arcane {W}",
+   "variation": "splice {W} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Spiritual Visit:splice:{W}",
+      "read": "kw:Spiritual Visit:splice:read",
+      "not words:keyword": "part:Spiritual Visit:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kodama's Might",
+   "text": "Splice onto Arcane {G}",
+   "variation": "splice {G} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Kodama's Might:splice:{G}",
+      "read": "kw:Kodama's Might:splice:read",
+      "not words:keyword": "part:Kodama's Might:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Glacial Ray",
+   "text": "Splice onto Arcane {1}{R}",
+   "variation": "splice {1}{R} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Glacial Ray:splice:{1}{R}",
+      "read": "kw:Glacial Ray:splice:read",
+      "not words:keyword": "part:Glacial Ray:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Horobi's Whisper",
+   "text": "Splice onto Arcane—Exile four cards from your graveyard",
+   "variation": "splice {0} + exile_gy (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Horobi's Whisper:splice:{0}:exile_gy",
+      "read": "kw:Horobi's Whisper:splice:read",
+      "not words:keyword": "part:Horobi's Whisper:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dampen Thought",
+   "text": "Splice onto Arcane {1}{U}",
+   "variation": "splice {1}{U} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Dampen Thought:splice:{1}{U}",
+      "read": "kw:Dampen Thought:splice:read",
+      "not words:keyword": "part:Dampen Thought:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Into the Fray",
+   "text": "Splice onto Arcane {R}",
+   "variation": "splice {R} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Into the Fray:splice:{R}",
+      "read": "kw:Into the Fray:splice:read",
+      "not words:keyword": "part:Into the Fray:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vital Surge",
+   "text": "Splice onto Arcane {1}{G}",
+   "variation": "splice {1}{G} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Vital Surge:splice:{1}{G}",
+      "read": "kw:Vital Surge:splice:read",
+      "not words:keyword": "part:Vital Surge:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Roar of Jukai",
+   "text": "Splice onto Arcane—An opponent gains 5 life",
+   "variation": "splice {0} + opp_life (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Roar of Jukai:splice:{0}:opp_life",
+      "read": "kw:Roar of Jukai:splice:read",
+      "not words:keyword": "part:Roar of Jukai:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hideous Laughter",
+   "text": "Splice onto Arcane {3}{B}{B}",
+   "variation": "splice {3}{B}{B} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Hideous Laughter:splice:{3}{B}{B}",
+      "read": "kw:Hideous Laughter:splice:read",
+      "not words:keyword": "part:Hideous Laughter:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lifted by Clouds",
+   "text": "Splice onto Arcane {1}{U}",
+   "variation": "splice {1}{U} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Lifted by Clouds:splice:{1}{U}",
+      "read": "kw:Lifted by Clouds:splice:read",
+      "not words:keyword": "part:Lifted by Clouds:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hundred-Talon Strike",
+   "text": "Splice onto Arcane—Tap an untapped white creature you control",
+   "variation": "splice {0} + tap (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Hundred-Talon Strike:splice:{0}:tap",
+      "read": "kw:Hundred-Talon Strike:splice:read",
+      "not words:keyword": "part:Hundred-Talon Strike:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Candles' Glow",
+   "text": "Splice onto Arcane {1}{W}",
+   "variation": "splice {1}{W} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Candles' Glow:splice:{1}{W}",
+      "read": "kw:Candles' Glow:splice:read",
+      "not words:keyword": "part:Candles' Glow:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Strange Inversion",
+   "text": "Splice onto Arcane {1}{R}",
+   "variation": "splice {1}{R} (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Strange Inversion:splice:{1}{R}",
+      "read": "kw:Strange Inversion:splice:read",
+      "not words:keyword": "part:Strange Inversion:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Torrent of Stone",
+   "text": "Splice onto Arcane—Sacrifice two Mountains",
+   "variation": "splice {0} + sacrifice (702.47a): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Torrent of Stone:splice:{0}:sacrifice",
+      "read": "kw:Torrent of Stone:splice:read",
+      "not words:keyword": "part:Torrent of Stone:splice:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wear Away",
+   "variation": "Splice onto Arcane {3}{G} (702.47a), paid by the AI onto Spiritual Visit: the host's effect and the spliced text (destroy target artifact); the spliced card stays in hand",
+   "text": "Splice onto Arcane",
+   "steps": [
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Wear Away"
+      ]
+     }
+    },
+    {
+     "run": "want:me:splice:yes"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ],
+     "aim": "op:Memnite"
+    },
+    {
+     "cast": "me:Spiritual Visit"
+    },
+    {
+     "where": {
+      "op:Memnite": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "the host's Spirit": "tokens:me:Spirit:1"
+     }
+    },
+    {
+     "where": {
+      "me:Wear Away": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goryo's Vengeance",
+   "variation": "Splice onto Arcane {2}{B} onto Spiritual Visit: a legendary creature card returns from the graveyard with haste",
+   "text": "Splice onto Arcane",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Ragavan, Nimble Pilferer"
+     ]
+    },
+    {
+     "handCards": {
+      "me": [
+       "Goryo's Vengeance"
+      ]
+     }
+    },
+    {
+     "run": "want:me:splice:yes"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ],
+     "aim": "me:Ragavan, Nimble Pilferer"
+    },
+    {
+     "cast": "me:Spiritual Visit"
+    },
+    {
+     "where": {
+      "me:Ragavan, Nimble Pilferer": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Ragavan, Nimble Pilferer:haste:yes"
+     }
+    },
+    {
+     "where": {
+      "me:Goryo's Vengeance": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kodama's Might",
+   "variation": "Splice onto Arcane {G} onto Spiritual Visit: target creature +2/+2",
+   "text": "Splice onto Arcane",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Kodama's Might"
+      ]
+     }
+    },
+    {
+     "run": "want:me:splice:yes"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Spiritual Visit"
+    },
+    {
+     "expect": {
+      "pumped": "pt:me:Hill Giant:5:5"
+     }
+    },
+    {
+     "where": {
+      "me:Kodama's Might": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wear Away",
+   "variation": "splice is not paid when the AI declines: only the host's effect",
+   "text": "Splice onto Arcane {3}{G}",
+   "steps": [
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Wear Away"
+      ]
+     }
+    },
+    {
+     "run": "want:me:splice:no"
+    },
+    {
+     "cast": "me:Spiritual Visit"
+    },
+    {
+     "where": {
+      "op:Memnite": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wear Away",
+   "variation": "splice on the PERSON'S seat: the legal cast of an Arcane spell lists the splice card with its cost (702.47a)",
+   "text": "Splice onto Arcane",
+   "human": "me",
+   "steps": [
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Wear Away",
+       "Glacial Ray"
+      ]
+     }
+    },
+    {
+     "expect": {
+      "offered": "legal:me:Glacial Ray:hand:yes:splice"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goryo's Vengeance",
+   "variation": "splice on the PERSON'S seat: the legal cast of an Arcane spell lists the splice card with its cost (702.47a)",
+   "text": "Splice onto Arcane",
+   "human": "me",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Ragavan, Nimble Pilferer"
+     ]
+    },
+    {
+     "handCards": {
+      "me": [
+       "Goryo's Vengeance",
+       "Glacial Ray"
+      ]
+     }
+    },
+    {
+     "expect": {
+      "offered": "legal:me:Glacial Ray:hand:yes:splice"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kodama's Might",
+   "variation": "splice on the PERSON'S seat: the legal cast of an Arcane spell lists the splice card with its cost (702.47a)",
+   "text": "Splice onto Arcane {G}",
+   "human": "me",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Kodama's Might",
+       "Glacial Ray"
+      ]
+     }
+    },
+    {
+     "expect": {
+      "offered": "legal:me:Glacial Ray:hand:yes:splice"
+     }
+    }
+   ]
+  }
+ ]
+}

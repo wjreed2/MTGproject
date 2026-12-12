@@ -8,7 +8,7 @@
 
 let F = null;
 const lc = s => String(s || '').toLowerCase();
-const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twenty: 20 };
 const num = w => (NUM[w] != null ? NUM[w] : /^\d+$/.test(w) ? +w : null);
 const SUBS = new Set(require('./subtypes.json'));
 const TYPES = new Set(['creature', 'artifact', 'enchantment', 'land', 'planeswalker']);
@@ -32,12 +32,16 @@ function read(rec, def) {
   return (rec._stRead = readState(rec, def));
 }
 function readState(rec, def) {
-  const s = stateOf(rec);
+  let s = stateOf(rec);
   if (!s) return null;
+  // T8: the card's own name for "this permanent" ("When Dark Depths has no ice counters on it")
+  { const nm = lc(def && (def.frontName || def.name)).split(' // ')[0].trim(); if (nm && s.startsWith(nm + ' ')) s = 'this permanent' + s.slice(nm.length); }
   const all = g => (g.table ? g.table.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf);
   let m;
   // "you control no Islands" / "you control no other creatures"
   if ((m = /^you control no (other )?([a-z]+)$/.exec(s))) { const k = kindTest(m[2]); if (!k) return null; const other = !!m[1]; return (g, src) => !g.bf.some(o => (!other || o !== src) && !o.phasedOut && k(g, o)); }
+  // T73: "you control seven or more Thrulls" (Endrek Sahr): how many of that kind you control
+  if ((m = /^you control (\w+) or more ([a-z]+)$/.exec(s))) { const n = num(m[1]), k = kindTest(m[2]); if (n == null || !k) return null; return g => g.bf.filter(o => !o.phasedOut && k(g, o)).length >= n; }
   // "there are no creatures on the battlefield"
   if ((m = /^there are no ([a-z]+) on the battlefield$/.exec(s))) { const k = kindTest(m[1]); if (!k) return null; return g => !all(g).some(o => !o.phasedOut && k(g, o)); }
   // "this creature's power is 7 or greater"
@@ -46,6 +50,8 @@ function readState(rec, def) {
   if ((m = /^you have (\w+) or (less|more) life$/.exec(s))) { const n = num(m[1]); if (n == null) return null; return g => (m[2] === 'less' ? g.you.life <= n : g.you.life >= n); }
   // "this enchantment has no +1/+1 counters on it"
   if ((m = /^this (?:creature|artifact|enchantment|permanent|land) has no ([^ ]+) counters on it$/.exec(s))) { const k = m[1]; return (g, src) => !((src.counters || {})[k] > 0); }
+  // T8: "this artifact has twenty or more charge counters on it" (Darksteel Reactor)
+  if ((m = /^this (?:creature|artifact|enchantment|permanent|land) has (\w+) or more ([^ ]+) counters on it$/.exec(s))) { const n = num(m[1]), k = m[2]; if (n == null) return null; return (g, src) => ((src.counters || {})[k] || 0) >= n; }
   // "there are nine or more incarnation counters on this enchantment"
   if ((m = /^there are (\w+) or more ([^ ]+) counters on this (?:creature|artifact|enchantment|permanent|land)$/.exec(s))) { const n = num(m[1]), k = m[2]; if (n == null) return null; return (g, src) => ((src.counters || {})[k] || 0) >= n; }
   return null;

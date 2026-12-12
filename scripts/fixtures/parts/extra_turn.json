@@ -1,0 +1,412 @@
+{
+ "part": "extra_turn",
+ "ops": [
+  "extra_turn"
+ ],
+ "rows": [
+  {
+   "card": "Nexus of Fate",
+   "variation": "turn, you: take an extra turn after this one (taken right after this turn)",
+   "text": "Take an extra turn after this one.",
+   "steps": [
+    {
+     "cast": "me:Nexus of Fate"
+    },
+    {
+     "expect": {
+      "extras:me:1": "extras:me:1"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "seq:me,me": "seq:me,me",
+      "extras:me:0": "extras:me:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Temporal Mastery",
+   "variation": "turn, you: take an extra turn after this one (taken right after this turn)",
+   "text": "Take an extra turn after this one.",
+   "steps": [
+    {
+     "cast": "me:Temporal Mastery"
+    },
+    {
+     "expect": {
+      "extras:me:1": "extras:me:1"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "seq:me,me": "seq:me,me",
+      "extras:me:0": "extras:me:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Alrund's Epiphany",
+   "variation": "turn, you: take an extra turn after this one (taken right after this turn)",
+   "text": "Take an extra turn after this one.",
+   "steps": [
+    {
+     "cast": "me:Alrund's Epiphany"
+    },
+    {
+     "expect": {
+      "extras:me:1": "extras:me:1"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "seq:me,me": "seq:me,me",
+      "extras:me:0": "extras:me:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Time Warp",
+   "variation": "turn, target player: another player's extra turn comes right after this turn, then play goes on in order",
+   "text": "Target player takes an extra turn after this one.",
+   "steps": [
+    {
+     "cast": "me:Time Warp",
+     "aim": "player:op2"
+    },
+    {
+     "expect": {
+      "extras:op2:1": "extras:op2:1",
+      "extras:me:0": "extras:me:0"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "seq:me,op2": "seq:me,op2"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Time Warp",
+   "variation": "turn, target player: yourself",
+   "text": "Target player takes an extra turn after this one.",
+   "steps": [
+    {
+     "cast": "me:Time Warp",
+     "aim": "player:me"
+    },
+    {
+     "expect": {
+      "extras:me:1": "extras:me:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Walk the Aeons",
+   "variation": "turn, target player (buyback)",
+   "text": "Target player takes an extra turn after this one.",
+   "steps": [
+    {
+     "cast": "me:Walk the Aeons",
+     "aim": "player:me"
+    },
+    {
+     "expect": {
+      "extras:me:1": "extras:me:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Karn's Temporal Sundering",
+   "variation": "turn, target player, with a bounce",
+   "text": "Target player takes an extra turn after this one. Return up to one target nonland permanent to its owner's hand.",
+   "steps": [
+    {
+     "put": "me:Medomai the Ageless"
+    },
+    {
+     "cast": "me:Karn's Temporal Sundering",
+     "aim": "player:me"
+    },
+    {
+     "expect": {
+      "extras:me:1": "extras:me:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Beacon of Tomorrows",
+   "variation": "turn, target player (then shuffled in)",
+   "text": "Target player takes an extra turn after this one.",
+   "steps": [
+    {
+     "cast": "me:Beacon of Tomorrows",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "extras:op:1": "extras:op:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Time Stretch",
+   "variation": "turn, two: target player takes two extra turns",
+   "text": "Target player takes two extra turns after this one.",
+   "steps": [
+    {
+     "cast": "me:Time Stretch",
+     "aim": "player:me"
+    },
+    {
+     "expect": {
+      "extras:me:2": "extras:me:2"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "seq:me,me,me": "seq:me,me,me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Teferi, Master of Time",
+   "variation": "turn, two (loyalty)",
+   "text": "−10: Take two extra turns after this one.",
+   "steps": [
+    {
+     "put": "me:Teferi, Master of Time",
+     "counters": {
+      "loyalty": 10
+     }
+    },
+    {
+     "activate": "me:Teferi, Master of Time",
+     "loyalty": 2
+    },
+    {
+     "expect": {
+      "extras:me:2": "extras:me:2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Medomai the Ageless",
+   "variation": "turn, you (combat damage trigger)",
+   "text": "Whenever Medomai deals combat damage to a player, take an extra turn after this one.",
+   "steps": [
+    {
+     "put": "me:Medomai the Ageless"
+    },
+    {
+     "fire": "me:Medomai the Ageless",
+     "opp": "op"
+    },
+    {
+     "expect": {
+      "extras:me:1": "extras:me:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Final Fortune",
+   "variation": "turn, then lose at that turn's end step (the lose part)",
+   "text": "Take an extra turn after this one. At the beginning of that turn's end step, you lose the game.",
+   "steps": [
+    {
+     "cast": "me:Final Fortune"
+    },
+    {
+     "expect": {
+      "extras:me:1": "extras:me:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Time Warp",
+   "variation": "order (500.7): two extra turns made this turn, the most recently created first",
+   "text": "Target player takes an extra turn after this one.",
+   "steps": [
+    {
+     "cast": "me:Time Warp",
+     "aim": "player:op"
+    },
+    {
+     "cast": "me:Nexus of Fate"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "seq:me,me,op": "seq:me,me,op"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "The Ninth Doctor",
+   "variation": "upkeep: an additional upkeep step (its upkeep triggers trigger again)",
+   "text": "Whenever The Ninth Doctor becomes untapped during your untap step, you get an additional upkeep step after this step.",
+   "steps": [
+    {
+     "put": "me:The Ninth Doctor"
+    },
+    {
+     "run": "mark"
+    },
+    {
+     "run": "runEff:me:The Ninth Doctor"
+    },
+    {
+     "expect": {
+      "upkeeps:me:1": "upkeeps:me:1",
+      "extras:me:0": "extras:me:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Last Chance",
+   "variation": "turn, you, and a delayed loss",
+   "text": "Take an extra turn after this one. At the beginning of that turn's end step, you lose the game.",
+   "steps": [
+    {
+     "cast": "me:Last Chance"
+    },
+    {
+     "expect": {
+      "extras:me:1": "extras:me:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Teferi, Timebender",
+   "variation": "turn, you (loyalty)",
+   "text": "−9: Take an extra turn after this one.",
+   "steps": [
+    {
+     "put": "me:Teferi, Timebender",
+     "counters": {
+      "loyalty": 9
+     }
+    },
+    {
+     "activate": "me:Teferi, Timebender",
+     "loyalty": 2
+    },
+    {
+     "expect": {
+      "extras:me:1": "extras:me:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Emrakul, the Promised End",
+   "variation": "after_control (T42): after the controlled turn, that player takes an extra turn (not before it; the third seat takes none)",
+   "text": "When you cast this spell, you gain control of target opponent during that player's next turn. After that turn, that player takes an extra turn.",
+   "steps": [
+    {
+     "cast": "me:Emrakul, the Promised End",
+     "aim": "player:op2"
+    },
+    {
+     "expect": {
+      "extras:op2:0": "extras:op2:0",
+      "extras:op:0": "extras:op:0",
+      "extras:me:0": "extras:me:0"
+     }
+    },
+    {
+     "run": "turn:op2"
+    },
+    {
+     "expect": {
+      "seq:op2,op2": "seq:op2,op2",
+      "extras:op2:0": "extras:op2:0",
+      "extras:op:0": "extras:op:0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Sage of Hours",
+   "variation": "tail: unread",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Sage of Hours"
+    }
+   ],
+   "unreadOk": true
+  },
+  {
+   "card": "Ral Zarek",
+   "variation": "tail: unread",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Ral Zarek"
+    }
+   ],
+   "unreadOk": true
+  },
+  {
+   "card": "Obeka, Splitter of Seconds",
+   "variation": "upkeep, that many after this phase: Obeka's combat damage (2) gives two more upkeep steps after combat, in the same turn (500.8)",
+   "text": "Whenever Obeka deals combat damage to a player, you get that many additional upkeep steps after this phase.",
+   "steps": [
+    {
+     "put": "me:Obeka, Splitter of Seconds"
+    },
+    {
+     "run": "mark"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "seq:me": "seq:me",
+      "upkeeps:me:3": "upkeeps:me:3",
+      "op life 38": "life38:op"
+     }
+    }
+   ]
+  },
+{"card": "Sphinx of the Second Sun", "variation": "additional beginning phase after this phase: your postcombat main gives a second untap, upkeep and draw step in the same turn (500.8)", "text": "At the beginning of each of your postcombat main phases, there is an additional beginning phase after this phase.", "steps": [{"put": "me:Sphinx of the Second Sun"}, {"run": "mark"}, {"run": "turn:me"}, {"expect": {"seq:me": "seq:me", "draws:me:2": "draws:me:2"}}]},
+{"card": "Shadow of the Second Sun", "seats": 3, "variation": "additional beginning phase: WHO, the enchanted player's turn only (three seats)", "text": "At the beginning of each of enchanted player's postcombat main phases, there is an additional beginning phase after this phase.", "steps": [{"put": "me:Shadow of the Second Sun"}, {"run": "enchantP:me:Shadow of the Second Sun:op"}, {"run": "mark"}, {"run": "turn:op"}, {"run": "turn:op2"}, {"run": "turn:me"}, {"expect": {"draws:op:2": "draws:op:2", "draws:op2:1": "draws:op2:1", "draws:me:1": "draws:me:1"}}]},
+{"card": "Shadow of the Second Sun", "variation": "additional beginning phase: enchanting its own controller", "text": "Enchanting you: your turn gets the extra beginning phase.", "steps": [{"put": "me:Shadow of the Second Sun"}, {"run": "enchantP:me:Shadow of the Second Sun:me"}, {"run": "mark"}, {"run": "turn:me"}, {"expect": {"draws:me:2": "draws:me:2"}}]}
+]
+}

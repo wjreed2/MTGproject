@@ -1,0 +1,1644 @@
+{
+ "part": "untap",
+ "rows": [
+  {
+   "card": "Deserted Temple",
+   "variation": "one target",
+   "text": "{1}, {T}: Untap target land.",
+   "steps": [
+    {
+     "put": "me:Deserted Temple"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "tap": "me:Forest"
+    },
+    {
+     "activate": "me:Deserted Temple",
+     "k": 0,
+     "aim": "me:Forest"
+    },
+    {
+     "tapped": {
+      "me:Forest": false,
+      "me:Deserted Temple": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Thousand-Year Elixir",
+   "variation": "one target",
+   "text": "{1}, {T}: Untap target creature.",
+   "steps": [
+    {
+     "put": "me:Thousand-Year Elixir"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "tap": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Thousand-Year Elixir",
+     "k": 0,
+     "aim": "me:Hill Giant"
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Minamo, School at Water's Edge",
+   "variation": "one target",
+   "text": "{U}, {T}: Untap target legendary permanent.",
+   "steps": [
+    {
+     "put": "me:Minamo, School at Water's Edge"
+    },
+    {
+     "put": "me:Seedborn Muse"
+    },
+    {
+     "put": "me:Aurelia, the Warleader"
+    },
+    {
+     "tap": "me:Aurelia, the Warleader"
+    },
+    {
+     "activate": "me:Minamo, School at Water's Edge",
+     "k": 0,
+     "aim": "me:Aurelia, the Warleader"
+    },
+    {
+     "tapped": {
+      "me:Aurelia, the Warleader": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Thousand-Year Elixir",
+   "variation": "one target on the person's seat (an opponent's creature)",
+   "text": "{1}, {T}: Untap target creature.",
+   "steps": [
+    {
+     "put": "me:Thousand-Year Elixir"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "tap": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Thousand-Year Elixir",
+     "k": 0
+    },
+    {
+     "tapped": {
+      "op:Hill Giant": false
+     }
+    },
+    {
+     "asked": {
+      "untap": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "untap": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Pain Seer",
+   "variation": "becomes untapped (inspired)",
+   "text": "Inspired — Whenever this creature becomes untapped, reveal the top card of your library and put that card into your hand. You lose life equal to that card's mana value.",
+   "steps": [
+    {
+     "put": "me:Pain Seer"
+    },
+    {
+     "put": "me:Thousand-Year Elixir"
+    },
+    {
+     "tap": "me:Pain Seer"
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "activate": "me:Thousand-Year Elixir",
+     "k": 0,
+     "aim": "me:Pain Seer"
+    },
+    {
+     "tapped": {
+      "me:Pain Seer": false
+     }
+    },
+    {
+     "count": {
+      "me:library": "-1"
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Dream's Grip"
+      ]
+     }
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "cast": "me:Dream's Grip",
+     "aim": "me:Pain Seer",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "count": {
+      "me:library": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thousand-Year Elixir",
+   "variation": "stun counter",
+   "text": "{1}, {T}: Untap target creature.",
+   "steps": [
+    {
+     "put": "me:Thousand-Year Elixir"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "stun": 1
+     }
+    },
+    {
+     "tap": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Thousand-Year Elixir",
+     "k": 0,
+     "aim": "me:Hill Giant"
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "countersOf": {
+      "me:Hill Giant": {
+       "stun": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Snap",
+   "variation": "stun counter",
+   "text": "Return target creature to its owner's hand. Untap up to two lands.",
+   "steps": [
+    {
+     "put": "me:Forest",
+     "counters": {
+      "stun": 1
+     }
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Snap",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "tap": "me:Forest"
+    },
+    {
+     "cast": "me:Dream's Grip",
+     "aim": "me:Forest",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "tapped": {
+      "me:Forest": true
+     }
+    },
+    {
+     "countersOf": {
+      "me:Forest": {
+       "stun": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Aggravated Assault",
+   "variation": "stun counter",
+   "text": "{3}{R}{R}: Untap all creatures you control. …",
+   "steps": [
+    {
+     "put": "me:Aggravated Assault"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "stun": 1
+     }
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "tap": [
+      "me:Hill Giant",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "activate": "me:Aggravated Assault",
+     "k": 0
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": true,
+      "me:Serra Angel": false
+     }
+    },
+    {
+     "countersOf": {
+      "me:Hill Giant": {
+       "stun": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Snap",
+   "variation": "up to N",
+   "text": "Return target creature to its owner's hand. Untap up to two lands.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "tap": [
+      "me:Forest",
+      "me:Island",
+      "me:Plains"
+     ]
+    },
+    {
+     "cast": "me:Snap",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "me:Forest": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Frantic Search",
+   "variation": "up to N",
+   "text": "Draw two cards, then discard two cards. Untap up to three lands.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "tap": [
+      "me:Forest",
+      "me:Island",
+      "me:Plains",
+      "me:Swamp"
+     ]
+    },
+    {
+     "cast": "me:Frantic Search"
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Peregrine Drake",
+   "variation": "up to N",
+   "text": "When this creature enters, untap up to five lands.",
+   "steps": [
+    {
+     "put": "me:Peregrine Drake",
+     "quiet": true
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "tap": [
+      "me:Forest",
+      "me:Island"
+     ]
+    },
+    {
+     "fire": "me:Peregrine Drake",
+     "k": 0
+    },
+    {
+     "tapped": {
+      "me:Forest": false,
+      "me:Island": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Snap",
+   "variation": "up to N on the person's seat",
+   "text": "Untap up to two lands.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "tap": [
+      "me:Forest",
+      "me:Island"
+     ]
+    },
+    {
+     "cast": "me:Snap",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "tapped": {
+      "me:Island": false,
+      "me:Forest": true
+     }
+    },
+    {
+     "asked": {
+      "untap": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Hill Giant"
+    ],
+    "untap": [
+     "Island"
+    ]
+   }
+  },
+  {
+   "card": "Peregrine Drake",
+   "variation": "up to N on the person's seat: none",
+   "text": "When this creature enters, untap up to five lands.",
+   "steps": [
+    {
+     "put": "me:Peregrine Drake",
+     "quiet": true
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "tap": "me:Forest"
+    },
+    {
+     "fire": "me:Peregrine Drake",
+     "k": 0
+    },
+    {
+     "tapped": {
+      "me:Forest": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "untap": []
+   }
+  },
+  {
+   "card": "Wilderness Reclamation",
+   "variation": "all lands you control",
+   "text": "At the beginning of your end step, untap all lands you control.",
+   "steps": [
+    {
+     "put": "me:Wilderness Reclamation",
+     "quiet": true
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Plains"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "tap": [
+      "me:Forest",
+      "me:Island",
+      "op:Plains",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:Wilderness Reclamation",
+     "k": 0
+    },
+    {
+     "tapped": {
+      "me:Forest": false,
+      "me:Island": false,
+      "op:Plains": true,
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Early Harvest",
+   "variation": "all lands (target player's basic lands)",
+   "text": "Target player untaps all basic lands they control.",
+   "steps": [
+    {
+     "put": "op:Forest"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "tap": [
+      "op:Forest",
+      "op:Island",
+      "me:Plains"
+     ]
+    },
+    {
+     "cast": "me:Early Harvest",
+     "aim": "player:op"
+    },
+    {
+     "tapped": {
+      "op:Forest": false,
+      "op:Island": false,
+      "me:Plains": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Aggravated Assault",
+   "variation": "all creatures you control",
+   "text": "{3}{R}{R}: Untap all creatures you control. After this main phase, there is an additional combat phase followed by an additional main phase.",
+   "steps": [
+    {
+     "put": "me:Aggravated Assault"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "tap": [
+      "me:Hill Giant",
+      "me:Serra Angel",
+      "op:Llanowar Elves"
+     ]
+    },
+    {
+     "activate": "me:Aggravated Assault",
+     "k": 0
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": false,
+      "me:Serra Angel": false,
+      "op:Llanowar Elves": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vitalize",
+   "variation": "all creatures you control",
+   "text": "Untap all creatures you control.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "tap": [
+      "me:Hill Giant",
+      "me:Forest",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Vitalize"
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": false,
+      "me:Forest": true,
+      "op:Serra Angel": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Aurelia, the Warleader",
+   "variation": "all creatures you control",
+   "text": "Whenever Aurelia attacks for the first time each turn, untap all creatures you control. After this phase, there is an additional combat phase.",
+   "steps": [
+    {
+     "put": "me:Aurelia, the Warleader",
+     "quiet": true
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "tap": [
+      "me:Aurelia, the Warleader",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:Aurelia, the Warleader",
+     "k": 0
+    },
+    {
+     "tapped": {
+      "me:Aurelia, the Warleader": false,
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Seedborn Muse",
+   "variation": "untap during each other player's untap step",
+   "text": "Untap all permanents you control during each other player's untap step.",
+   "steps": [
+    {
+     "put": "me:Seedborn Muse"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "tap": [
+      "me:Seedborn Muse",
+      "me:Forest",
+      "me:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "me:Forest": false,
+      "me:Hill Giant": false,
+      "me:Seedborn Muse": false,
+      "op:Serra Angel": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Unwinding Clock",
+   "variation": "untap during each other player's untap step",
+   "text": "Untap all artifacts you control during each other player's untap step.",
+   "steps": [
+    {
+     "put": "me:Unwinding Clock"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "tap": [
+      "me:Unwinding Clock",
+      "me:Sol Ring",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "me:Sol Ring": false,
+      "me:Unwinding Clock": false,
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Murkfiend Liege",
+   "variation": "untap during each other player's untap step",
+   "text": "Untap all green and/or blue creatures you control during each other player's untap step.",
+   "steps": [
+    {
+     "put": "me:Murkfiend Liege"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "tap": [
+      "me:Murkfiend Liege",
+      "me:Llanowar Elves",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "me:Llanowar Elves": false,
+      "me:Murkfiend Liege": false,
+      "me:Hill Giant": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bender's Waterskin",
+   "variation": "untap during each other player's untap step",
+   "text": "Untap this artifact during each other player's untap step.",
+   "steps": [
+    {
+     "put": "me:Bender's Waterskin"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "tap": [
+      "me:Bender's Waterskin",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "me:Bender's Waterskin": false,
+      "me:Sol Ring": true
+     }
+    },
+    {
+     "stackCount": 0
+    }
+   ]
+  },
+  {
+   "card": "Seedborn Muse",
+   "variation": "untap during each other player's untap step: only its controller's permanents (who, three seats)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Seedborn Muse"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "tap": [
+      "me:Hill Giant",
+      "op2:Hill Giant"
+     ]
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": false,
+      "op2:Hill Giant": true
+     }
+    }
+   ],
+   "text": "Untap all permanents you control during each other player's untap step."
+  },
+  {
+   "card": "Murkfiend Liege",
+   "variation": "untap during each other player's untap step: only its controller's permanents (who, three seats)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Murkfiend Liege"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op2:Llanowar Elves"
+    },
+    {
+     "tap": [
+      "me:Llanowar Elves",
+      "op2:Llanowar Elves"
+     ]
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "me:Llanowar Elves": false,
+      "op2:Llanowar Elves": true
+     }
+    }
+   ],
+   "text": "Untap all green and/or blue creatures you control during each other player's untap step."
+  },
+  {
+   "card": "Unwinding Clock",
+   "variation": "untap during each other player's untap step: only its controller's permanents (who, three seats)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Unwinding Clock"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "op2:Sol Ring"
+    },
+    {
+     "tap": [
+      "me:Sol Ring",
+      "op2:Sol Ring"
+     ]
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "me:Sol Ring": false,
+      "op2:Sol Ring": true
+     }
+    }
+   ],
+   "text": "Untap all artifacts you control during each other player's untap step."
+  },
+  {
+   "card": "Drumbellower",
+   "variation": "untap during each other player's untap step: only its controller's permanents (who, three seats)",
+   "text": "Untap all creatures you control during each other player's untap step.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Drumbellower"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "tap": [
+      "me:Drumbellower",
+      "me:Hill Giant",
+      "me:Sol Ring",
+      "op2:Hill Giant"
+     ]
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "me:Drumbellower": false,
+      "me:Hill Giant": false,
+      "me:Sol Ring": true,
+      "op2:Hill Giant": true
+     }
+    },
+    {
+     "stackCount": 0
+    }
+   ]
+  },
+  {
+   "card": "Seedborn Muse",
+   "variation": "not during its controller's own untap step (frozen stays)",
+   "text": "Untap all permanents you control during each other player's untap step.",
+   "steps": [
+    {
+     "put": "me:Seedborn Muse"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "op:Frost Breath",
+     "aims": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "frozen": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "tap": "me:Hill Giant"
+    },
+    {
+     "untapStep": "me"
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "frozen": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Twiddle",
+   "variation": "tap or untap: untap",
+   "text": "You may tap or untap target artifact, creature, or land.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "tap": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Twiddle",
+     "aim": "me:Hill Giant",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Derevi, Empyrial Tactician",
+   "variation": "tap or untap: untap",
+   "text": "When Derevi enters …, you may tap or untap target permanent.",
+   "steps": [
+    {
+     "put": "me:Derevi, Empyrial Tactician",
+     "quiet": true
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "tap": "me:Forest"
+    },
+    {
+     "fire": "me:Derevi, Empyrial Tactician",
+     "k": 0,
+     "aim": "me:Forest",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "tapped": {
+      "me:Forest": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Dream's Grip",
+   "variation": "tap or untap: untap",
+   "text": "Choose one — Tap target permanent; or untap target permanent.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "tap": "me:Sol Ring"
+    },
+    {
+     "cast": "me:Dream's Grip",
+     "aim": "me:Sol Ring",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "tapped": {
+      "me:Sol Ring": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Jeskai Ascendancy",
+   "variation": "those creatures (after a pump of all you control)",
+   "text": "Whenever you cast a noncreature spell, creatures you control get +1/+1 until end of turn. Untap those creatures.",
+   "steps": [
+    {
+     "put": "me:Jeskai Ascendancy"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "tap": "me:Llanowar Elves"
+    },
+    {
+     "fire": "me:Jeskai Ascendancy",
+     "k": 0
+    },
+    {
+     "tapped": {
+      "me:Llanowar Elves": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Full Throttle",
+   "variation": "all that attacked this turn, at the beginning of each combat this turn",
+   "text": "At the beginning of each combat this turn, untap all creatures that attacked this turn.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Full Throttle"
+    },
+    {
+     "attack": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "tap": "me:Llanowar Elves"
+    },
+    {
+     "combat": "me"
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": false,
+      "me:Llanowar Elves": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Insurrection",
+   "variation": "all creatures (control taken by its own effect)",
+   "text": "Untap all creatures and gain control of them until end of turn. They gain haste until end of turn.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "tapped": true
+    },
+    {
+     "put": "me:Llanowar Elves",
+     "tapped": true
+    },
+    {
+     "cast": "me:Insurrection"
+    },
+    {
+     "tapped": {
+      "op:Hill Giant": false,
+      "me:Llanowar Elves": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Shriekwood Devourer",
+   "variation": "up to X lands (X = the greatest power among the attackers)",
+   "text": "Whenever you attack with one or more creatures, untap up to X lands, where X is the greatest power among those creatures.",
+   "steps": [
+    {
+     "put": "me:Shriekwood Devourer",
+     "quiet": true
+    },
+    {
+     "put": "me:Forest",
+     "tapped": true
+    },
+    {
+     "put": "me:Forest#2",
+     "tapped": true
+    },
+    {
+     "attack": [
+      "me:Shriekwood Devourer"
+     ]
+    },
+    {
+     "fire": "me:Shriekwood Devourer",
+     "k": 0,
+     "amount": 1
+    },
+    {
+     "tapped": {
+      "me:Forest": false,
+      "me:Forest#2": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "The Nipton Lottery",
+   "variation": "it (the creature chosen at random)",
+   "text": "Choose a creature at random. You gain control of that creature until end of turn. Untap it. …",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "tapped": true
+    },
+    {
+     "cast": "me:The Nipton Lottery"
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Zealous Conscripts",
+   "variation": "that permanent (the target taken)",
+   "text": "When this creature enters, gain control of target permanent until end of turn. Untap that permanent.",
+   "steps": [
+    {
+     "put": "me:Zealous Conscripts",
+     "quiet": true
+    },
+    {
+     "put": "op:Hill Giant",
+     "tapped": true
+    },
+    {
+     "fire": "me:Zealous Conscripts",
+     "k": 0,
+     "aim": "op:Hill Giant"
+    },
+    {
+     "tapped": {
+      "op:Hill Giant": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Grishnákh, Brash Instigator",
+   "variation": "that creature (the target taken; the Army already there: a first amass is the reflexive-target tail)",
+   "text": "… gain control of target nonlegendary creature an opponent controls with power less than or equal to the amassed Army's power. Untap that creature.",
+   "steps": [
+    {
+     "put": "me:Grishnákh, Brash Instigator",
+     "quiet": true
+    },
+    {
+     "put": "op:Llanowar Elves",
+     "tapped": true
+    },
+    {
+     "fire": "me:Grishnákh, Brash Instigator",
+     "k": 0
+    },
+    {
+     "fire": "me:Grishnákh, Brash Instigator",
+     "k": 0,
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "tapped": {
+      "op:Llanowar Elves": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Urban Burgeoning",
+   "variation": "extra untap step granted to the enchanted land",
+   "text": "Enchanted land has \"Untap this land during each other player's untap step.\"",
+   "steps": [
+    {
+     "put": "me:Forest",
+     "tapped": true
+    },
+    {
+     "put": "me:Urban Burgeoning",
+     "attach": "me:Forest"
+    },
+    {
+     "put": "op:Forest",
+     "tapped": true
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "me:Forest": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Galadhrim Bow",
+   "variation": "'that creature' after an attach's target",
+   "text": "When this Equipment enters, attach it to target creature you control. Untap that creature.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves",
+     "tapped": true
+    },
+    {
+     "cast": "me:Galadhrim Bow",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "tapped": {
+      "me:Llanowar Elves": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Godo, Bandit Warlord",
+   "variation": "T3 untap it and all <subtype> you control (no target)",
+   "text": "Whenever Godo attacks for the first time each turn, untap it and all Samurai you control.",
+   "steps": [
+    {
+     "put": "me:Godo, Bandit Warlord"
+    },
+    {
+     "put": "me:Samurai of the Pale Curtain"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Samurai of the Pale Curtain"
+    },
+    {
+     "tap": "me:Godo, Bandit Warlord"
+    },
+    {
+     "tap": "me:Samurai of the Pale Curtain"
+    },
+    {
+     "tap": "me:Hill Giant"
+    },
+    {
+     "tap": "op:Samurai of the Pale Curtain"
+    },
+    {
+     "fire": "me:Godo, Bandit Warlord",
+     "k": 1
+    },
+    {
+     "tapped": {
+      "me:Godo, Bandit Warlord": false,
+      "me:Samurai of the Pale Curtain": false,
+      "me:Hill Giant": true,
+      "op:Samurai of the Pale Curtain": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "White Plume Adventurer",
+   "variation": "T3 untap a creature you control (one, chosen as it resolves, no target)",
+   "text": "At the beginning of each opponent's upkeep, untap a creature you control.",
+   "steps": [
+    {
+     "put": "me:White Plume Adventurer"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "tap": "me:Hill Giant"
+    },
+    {
+     "tap": "me:Forest"
+    },
+    {
+     "tap": "op:Hill Giant"
+    },
+    {
+     "fire": "me:White Plume Adventurer",
+     "k": 1
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": false,
+      "me:Forest": true,
+      "op:Hill Giant": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Quest for Renewal",
+   "variation": "T8 untap step: as long as four or more quest counters, untap all creatures you control during each other player's untap step",
+   "seats": 3,
+   "text": "four quest counters: during the opponent's and the second opponent's untap steps, your tapped creatures untap (your land does not; the opponent's creature is theirs to untap)",
+   "steps": [
+    {
+     "put": "me:Quest for Renewal",
+     "counters": {
+      "quest": 4
+     }
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "tap": [
+      "me:Forest",
+      "me:Hill Giant",
+      "op2:Serra Angel"
+     ]
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": false,
+      "me:Forest": true,
+      "op2:Serra Angel": true
+     }
+    },
+    {
+     "tap": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "untapStep": "op2"
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": false,
+      "op2:Serra Angel": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Quest for Renewal",
+   "variation": "T8 untap step: three quest counters: not yet",
+   "seats": 3,
+   "text": "three quest counters: Hill Giant stays tapped during the opponent's untap step",
+   "steps": [
+    {
+     "put": "me:Quest for Renewal",
+     "counters": {
+      "quest": 3
+     }
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "tap": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Hidden Strings",
+   "variation": "T73 each modal reads its own words (untap read); the card stays a known gap (Game K2_WRONG: same permanent twice, neither not offered)",
+   "text": "You may tap or untap target permanent, then you may tap or untap another target permanent.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "tap": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Hidden Strings",
+     "aim": "me:Hill Giant",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "skipped": true
+    }
+   ]
+  },
+  {
+   "card": "Finale of Revelation",
+   "variation": "T73 untap up to five lands as one item of a series (X 10 or more)",
+   "text": "Draw X cards. If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Forest#2"
+    },
+    {
+     "tap": "me:Forest"
+    },
+    {
+     "tap": "me:Island"
+    },
+    {
+     "tap": "me:Plains"
+    },
+    {
+     "tap": "me:Swamp"
+    },
+    {
+     "tap": "me:Mountain"
+    },
+    {
+     "tap": "me:Forest#2"
+    },
+    {
+     "cast": "me:Finale of Revelation",
+     "x": 10,
+     "untapPick": [
+      "me:Forest",
+      "me:Island",
+      "me:Plains",
+      "me:Swamp",
+      "me:Mountain"
+     ]
+    },
+    {
+     "tapped": {
+      "me:Forest": false,
+      "me:Island": false,
+      "me:Plains": false,
+      "me:Swamp": false,
+      "me:Mountain": false,
+      "me:Forest#2": true
+     },
+     "why": "up to five: the sixth stays tapped"
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Finale of Revelation",
+   "variation": "T73 X below 10: the instead branch (and its untap) does not happen",
+   "text": "Draw X cards. If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "tap": "me:Forest"
+    },
+    {
+     "cast": "me:Finale of Revelation",
+     "x": 3
+    },
+    {
+     "tapped": {
+      "me:Forest": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  }
+ ]
+}

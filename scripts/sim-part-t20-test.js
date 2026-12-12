@@ -1,0 +1,97 @@
+#!/usr/bin/env node
+'use strict';
+// Part test T20 (the parts T20 finished for the top-5000 push, 11-12 Dec): rows played on the three-seat table of
+// scripts/sim-seat-harness.js, with the step runner of scripts/sim-part-reflexive-test.js (RF3) plus:
+//   do: { top: { seat: [cards, first on top] } }  { aiMay: { seat: true|false } } (an AI seat's answer to every "you may")
+//       { turn, main1Put: [["seat:Card", zone]] } (moved in main 1 of that turn: "put there from their library this turn")
+//   expect: ctrs { "seat:Card": { kind: n } } (several counter kinds), tapped { "seat:Card": bool }, hand { seat: n }
+// Table: scripts/fixtures/parts/t20.json; card rows + IR: scripts/fixtures/parts/t20-cards.json.
+// (RF3's own header:) reflexive triggers (603.12) and who chooses (115, 601.2c, 109.4), played on a three-seat table.
+//   reflexive  "When you do" as the condition of an effect (not a branch), "you may pay {N}. When you do" as the condition,
+//              and "<action>. When you do, …" with no condition in the data (read/branch.js reflexSplit): the action is
+//              done (or paid) as the ability resolves, THEN the reflexive trigger goes on the stack and its target is chosen.
+//              Not done / not paid: nothing more happens.
+//   who        (scripts/fixtures/parts/who-chooses.json) "target … that player controls" offers only that player's objects;
+//              "target player exiles a card from their graveyard": that player chooses.
+// Table: scripts/fixtures/parts/reflexive.json (or argv[2]); card rows + IR: scripts/fixtures/parts/reflexive-cards.json.
+// A row: { card, variation, ai, decks: { me, op, op2 }, put: ["seat:Card" | ["seat:Card", zone]], ans: { what: answer },
+//   aim: "seat:Card" | "player:seat", do: [step], expect }
+//   steps: { cast: "seat:Card", aim }  { turn: "seat", attack: [[a, d]], crew: "seat:Vehicle" (crewed in main 1) }
+//          (turn: main1Cast "seat:Card" + main1Aim: cast in main 1 of that turn, an "until end of turn" spell; the turn's aim is set again after)  { gainLife: { seat: n } }  { activate: "seat:Card", k, pool: [mana] }
+//   expect: zone { "seat:Card": zone }, life { seat: n }, ctr { "seat:Card": n } (ctrKind), pt { "seat:Card": "p/t" } and
+//   kws { "seat:Card": [...] } (seen in the main phase after combat of a turn step), asked [ordered question prefixes],
+//   notAsked [prefixes], skips 0, log [regex sources that must appear], noLog [regex sources that must not]
+const path = require('path');
+const { mk } = require('./sim-seat-harness');
+const tablePath = process.argv[2] ? path.resolve(process.argv[2]) : path.join(__dirname, 'fixtures/parts/t20.json');
+const table = require(tablePath);
+const cards = require(path.join(__dirname, 'fixtures/parts/t20-cards.json')).cards;
+
+let passed = 0, failed = 0;
+const check = (label, ok, detail) => { if (ok) passed++; else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ' — ' + JSON.stringify(detail) : ''}`); } };
+const ZONES = ['battlefield', 'hand', 'library', 'graveyard', 'exile', 'command'];
+
+function zoneOf(H, s) {
+  const [seat, name] = s.split(':'), g = H.G(seat);
+  const is = o => o.def.name === name || o.def.name.split(' // ')[0] === name;
+  for (const h of H.t.games) if (h.bf.some(o => is(o) && (o.owner === g || (o.stolen && o.stolen.from === g) || (!o.owner && !o.stolen && h === g)))) return h === g ? 'battlefield' : 'battlefield:' + ['me', 'op', 'op2'][H.t.games.indexOf(h)];
+  for (const z of ZONES.slice(1)) if (g.you[z].some(is)) return z;
+  return 'gone';
+}
+
+for (const r of table.rows) {
+  const label = `${r.card} — ${r.variation}${r.ai ? ' (AI seat)' : ' (person)'}`;
+  let H;
+  try {
+    H = mk(r.decks, { ai: !!r.ai, cards, seed: r.seed });
+    for (const p of r.put || []) { const [s, z, on] = [].concat(p); H.put(s, z, on ? { attachTo: H.ref(on).o } : undefined); }
+    for (const s of r.tap || []) { const o = H.ref(s).o; if (o) { o.tapped = true; H.ref(s).g.dirty(); } }   // tapped before the steps   // [card, zone, attached to]
+    Object.assign(H.ans, r.ans || {});
+    if (r.aim) H.aim(H.G('me'), r.aim);
+    const seen = {};
+    for (const st of r.do || []) {
+      if (st.cast) {   // hold: left on the stack (t.running) for the next cast to answer; that cast then resolves everything
+        if (st.hold) H.t.running = true;
+        H.cast(st.cast, { aim: st.aim || r.aim, hold: !!st.hold || !!H.t.running, keepTurn: !!st.keepTurn, x: st.x, mode: st.mode });
+        if (!st.hold && H.t.running) { H.t.running = false; H.settle(); }
+      }
+      else if (st.activate) H.activate(st.activate, st.k || 0, { aim: st.aim || r.aim, pool: st.pool });
+      else if (st.top) { for (const [seat, ns] of Object.entries(st.top)) for (const n of ns.slice().reverse()) { const g = H.G(seat), o = H.find(seat + ':' + n); if (!o) throw new Error('not in deck: ' + n); g.move(o, 'library'); const L = g.you.library; L.splice(L.indexOf(o), 1); L.unshift(o); } }
+      else if (st.bottom) { for (const [seat, ns] of Object.entries(st.bottom)) for (const n of ns) { const g = H.G(seat), o = H.find(seat + ':' + n); if (!o) throw new Error('not in deck: ' + n); g.move(o, 'library'); const L = g.you.library; L.splice(L.indexOf(o), 1); L.push(o); } }
+      else if (st.aiType) { for (const [seat, v] of Object.entries(st.aiType)) H.G(seat).pilot.chooseCreatureType = () => v; }   // an AI seat's creature type
+      else if (st.aiMay) { for (const [seat, v] of Object.entries(st.aiMay)) H.G(seat).pilot.chooseMay = () => v; }
+      else if (st.gainLife) { for (const [s, n] of Object.entries(st.gainLife)) H.G(s).gainLife(n); H.settle(); }
+      else if (st.turn) {
+        if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim);
+        H.turn(st.turn, { attack: st.attack, main1: st.main1Put ? () => { for (const p of st.main1Put) { const [c, z] = [].concat(p); H.put(c, z); } } : st.crew ? () => { const v = H.ref(st.crew).o; v.crewedKey = H.G(st.crew.split(':')[0]).turnKey; H.G(st.crew.split(':')[0]).dirty(); } : st.main1Cast ? () => { H.cast(st.main1Cast, { aim: st.main1Aim }); if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim); } : undefined, main2: () => { for (const s of Object.keys((r.expect || {}).kws || {})) seen[s] = H.kws(s); } });
+      }
+    }
+    const x = r.expect || {};
+    for (const k of Object.keys(x.kws || {})) if (!(k in seen)) seen[k] = H.kws(k);   // no turn step: as it stands now
+    for (const [s, z] of Object.entries(x.zone || {})) check(`${label}: ${s} in ${z}`, zoneOf(H, s) === z, zoneOf(H, s));
+    for (const [s, n] of Object.entries(x.life || {})) check(`${label}: ${s} life ${n}`, H.G(s).you.life === n, H.G(s).you.life);
+    for (const [s, n] of Object.entries(x.ctr || {})) check(`${label}: ${s} ${x.ctrKind || '+1/+1'} counters ${n}`, H.ctr(s, x.ctrKind) === n, H.ctr(s, x.ctrKind));
+    for (const [s, v] of Object.entries(x.pt || {})) check(`${label}: ${s} is ${v}`, H.pt(s) === v, H.pt(s));
+    for (const [s, ks] of Object.entries(x.kws || {})) check(`${label}: ${s} has ${ks}`, ks.every(k => (seen[s] || []).includes(k)), seen[s]);
+    if (x.asked) { let i = 0; for (const q of H.asked) if (i < x.asked.length && q.startsWith(x.asked[i])) i++; check(`${label}: asked in order ${x.asked.join(' > ')}`, i === x.asked.length, H.asked); }
+    for (const [q, n] of Object.entries(x.askedCount || {})) check(`${label}: asked ${q} ${n} time(s)`, H.asked.filter(a => a.startsWith(q)).length === n, H.asked);
+    for (const q of x.notAsked || []) check(`${label}: not asked ${q}`, !H.asked.some(a => a.startsWith(q)), H.asked);
+    for (const [s, m] of Object.entries(x.ctrs || {})) for (const [k, n] of Object.entries(m)) check(`${label}: ${s} ${k} counters ${n}`, H.ctr(s, k) === n, H.ctr(s, k));
+    for (const [s, v] of Object.entries(x.tapped || {})) { const o = H.ref(s).o; check(`${label}: ${s} ${v ? 'tapped' : 'untapped'}`, !!o && !!o.tapped === v, o && !!o.tapped); }
+    // inZones: of the five named top cards of the row, how many are now in each zone (graveyard counts the spell itself)
+    for (const [seat, m] of Object.entries(x.inZones || {})) for (const [z, n] of Object.entries(m)) check(`${label}: ${seat} has ${n} in ${z}`, H.G(seat).you[z].length === n, H.G(seat).you[z].map(o => o.def.name));
+    // canPlay { "seat:Card@by": bool }: may `by` play that card from exile now (Game#exilePlayable; another player's card: the stand-in)
+    for (const [k, v] of Object.entries(x.canPlay || {})) { const [s, by] = k.split('@'), [seat, n] = s.split(':'), g = H.G(by || seat); if (g.syncExiledWith) g.syncExiledWith();
+      const o = g.you.exile.find(c => c.def.name === n || (c.stolen && c.stolen.card && c.stolen.card.def.name === n)); const can = !!o && g.exilePlayable(o) && (!v || !!o.anyMana || !x.anyMana);
+      check(`${label}: ${k} ${v ? 'may' : 'may not'} be played from exile`, can === v, { found: !!o, any: o && o.anyMana }); }
+    for (const [s, w] of Object.entries(x.attachedTo || {})) { const o = H.ref(s).o, h = w && H.ref(w).o; check(`${label}: ${s} attached to ${w}`, !!o && o.attachedTo === h, o && o.attachedTo && o.attachedTo.def.name); }
+    for (const s of x.notInLibrary || []) { const [seat, n] = s.split(':'); check(`${label}: ${s} left the library`, !H.G(seat).you.library.some(o => o.def.name === n), zoneOf(H, s)); }
+    for (const [s, n] of Object.entries(x.hand || {})) check(`${label}: ${s} has ${n} cards in hand`, H.G(s).you.hand.length === n, H.G(s).you.hand.map(o => o.def.name));
+    if (x.skips != null) check(`${label}: ${x.skips} gaps`, H.skips().length === x.skips, H.skips());
+    for (const re of x.log || []) check(`${label}: log /${re}/`, H.log(new RegExp(re), 400).length > 0);
+    for (const re of x.noLog || []) check(`${label}: no log /${re}/`, H.log(new RegExp(re), 400).length === 0, H.log(new RegExp(re), 5));
+    if (process.env.DUMP && new RegExp(process.env.DUMP).test(label)) console.log(H.log(/./, 80).join('\n'), H.skips());
+  } catch (e) { check(`${label}: ran`, false, e.stack.split('\n').slice(0, 3).join(' ')); }
+}
+console.log(`\n${path.basename(tablePath)}: ${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

@@ -11,7 +11,7 @@ const norm = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').repla
 
 function parse(def) {
   def.cloneGrants = null;
-  const rp = (def.replacements || []).find(r => /\b(?:enter|become) as a copy of\b[^"]*\bexcept it has "/i.test(String(r.a.text || '')) || /\benter as a copy of\b[^"]*\bexcept it has "/i.test(String(r.a.text || '')));
+  const rp = (def.replacements || []).find(r => /\b(?:enter|become) (?:tapped )?as a copy of\b[^"]*\bexcept\b[^"]*\bit has "/i.test(String(r.a.text || '')));   // (P25b: "except it's an Illusion … and it has "…"", Phantasmal Image)
   if (!rp) return;
   const quoted = [...String(rp.a.text).matchAll(/"([^"]+)"/g)].map(m => m[1]);
   if (!quoted.length) return;
@@ -20,7 +20,7 @@ function parse(def) {
   const found = grants.triggers.concat(grants.activated, grants.statics).map(r => norm(r.a.text));
   // an ability in the quotes that the card data does not hold as a record of its own: not read (Game#audit flags it)
   const lost = quoted.filter(q => !found.includes(norm(q)));
-  if (lost.length) { def.optUnread = (def.optUnread || []).concat('the copy\'s own ability is not read: "' + lost[0] + '"'); return; }
+  if (lost.length) return;   // the data holds it only in the replacement's words: Game#_entered builds it from them (P25b, k.abilities)
   def.triggers = def.triggers.filter(r => !mine(r)); def.activated = def.activated.filter(r => !mine(r)); def.statics = def.statics.filter(r => !mine(r));
   // a keyword the text only names inside the quoted ability (or its reminder text) is not the card's own keyword
   const own = String(def.text || '').replace(/"[^"]*"/g, ' ').replace(/\([^)]*\)/g, ' ').toLowerCase();

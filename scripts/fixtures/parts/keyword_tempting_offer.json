@@ -1,0 +1,11 @@
+{"part":"keyword:tempting offer","cards":"fixtures/parts/keyword-poola-cards.json","ops":[],"note":"already played (effects.js runList0 'tempted' group: each opponent may take the offer, chooseMay; the caster gets it once more for each who did); this table verifies it.","rows":[
+{"card":"Tempt with Bunnies","variation":"3 seats, both opponents accept: I draw 3 and get 3 Rabbits, each of them 1 and 1","seats":3,"steps":[{"cast":"me:Tempt with Bunnies"},{"expect":{"my rabbits":"tokens:me:Rabbit:3","op rabbit":"tokens:op:Rabbit:1","op2 rabbit":"tokens:op2:Rabbit:1"}}]},
+{"card":"Tempt with Vengeance","variation":"X=2, 3 seats: Elementals for me per acceptance","seats":3,"steps":[{"cast":"me:Tempt with Vengeance","x":2},{"expect":{"me":"tokmin:me:Elemental:2"}}]},
+{"card":"Tempt with Glory","variation":"counters on my creatures, once more per acceptance","seats":3,"steps":[{"put":"me:Hill Giant"},{"put":"op:Gray Ogre"},{"cast":"me:Tempt with Glory"},{"expect":{"giant 4/6 (three counters)":"pt:me:Hill Giant:6:6"}}]},
+{"card":"Tempt with Bunnies","variation":"PERSON'S seat as the opponent: declines; the caster gets the offer once only","seats":3,"human":"op","answers":{"may":false},"steps":[{"cast":"me:Tempt with Bunnies"},{"expect":{"op none":"tokens:op:Rabbit:0","op2 one":"tokens:op2:Rabbit:1","me two":"tokens:me:Rabbit:2"}}]},
+{"card":"Tempt with Bunnies","variation":"WHO: 2 seats: one opponent","steps":[{"cast":"me:Tempt with Bunnies"},{"expect":{"me two":"tokens:me:Rabbit:2","op one":"tokens:op:Rabbit:1"}}]},
+{"card":"Tempt with Reflections","variation":"a copy of my creature, once more per acceptance (3 seats)","seats":3,"steps":[{"put":"me:Hill Giant"},{"cast":"me:Tempt with Reflections","aim":"me:Hill Giant"},{"expect":{"my copies":"tokens:me:Hill Giant:3","op copy":"tokens:op:Hill Giant:1"}}]},
+{"card":"Tempt with Discovery","variation":"the tempting offer line is read","steps":[{"expect":{"aw":"aw:Tempt with Discovery:tempting offer:read"}}]},
+{"card":"Tempt with Immortality","variation":"the tempting offer line is read","steps":[{"expect":{"aw":"aw:Tempt with Immortality:tempting offer:read"}}]},
+{"card":"Tempt with Reflections","variation":"the tempting offer line is read","steps":[{"expect":{"aw":"aw:Tempt with Reflections:tempting offer:read"}}]}
+]}

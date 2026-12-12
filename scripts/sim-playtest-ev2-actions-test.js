@@ -397,5 +397,53 @@ console.log('701.23 "whenever an opponent searches their library"');
   check('Wan Shi Tong, X=4: enters with four +1/+1 counters and draws two', ws.zone === 'battlefield' && plus(ws) === 4 && me.you.hand.length === h0 + 2, { z: ws.zone, c: plus(ws), dh: me.you.hand.length - h0 });
 }
 
+
+console.log('T96: Hakbal of the Surging Soul (each Merfolk explores at the beginning of combat; attacks: a land from hand or a card), three seats');
+{
+  const { t, g, put } = pod([['Hakbal of the Surging Soul', 'Merfolk Branchwalker', 'Forest x3', 'Hill Giant x2'], ['Raging Goblin'], ['Raging Goblin']], { pilot: { chooseExploreGraveyard: () => false } });
+  const me = g[0], op = g[1];
+  for (const x of t.games) x.pilot.chooseBlocks = () => new Map();
+  const hk = put(me, 'Hakbal of the Surging Soul'), mb = put(me, 'Merfolk Branchwalker');
+  // the library: Hill Giant on top (explore: a counter, kept on top), then a Forest
+  const f = onTop(me, 'Forest'); const hg = onTop(me, 'Hill Giant'); void f;
+  const handF = me.you.hand.filter(o => o.def.name === 'Forest').length;
+  let once = true; const pOf = h => me.opps.find(p => p.game === h);
+  me.pilot.chooseAttackers = h => { if (!once) return []; once = false; h.attackPlan = new Map([[hk, pOf(op)]]); return [hk]; };
+  me.pilot.chooseDefender = (h, a) => h.attackPlan && h.attackPlan.get(a);
+  const lands0 = me.bf.filter(o => o.def.types.has('land')).length, hand0 = me.you.hand.length;
+  t.active = me; me.extraCombats = 0; me.phase = 'combat'; me.combatPhase(0); me.flush(); t.settle(); me.flush();
+  check('Hakbal: no gap of its own', !SK(me, 'Hakbal of the Surging Soul').length, SK(me, 'Hakbal of the Surging Soul'));
+  // two Merfolk explore: the first reveals Hill Giant (counter, kept on top), the second reveals Hill Giant again (counter)
+  check('beginning of combat: each Merfolk you control explores (Hakbal and Branchwalker each get a +1/+1 counter from the nonland Hill Giant)', plus(hk) === 1 && plus(mb) === 1, [plus(hk), plus(mb), hg.zone]);
+  const lands1 = me.bf.filter(o => o.def.types.has('land')).length;
+  check('Hakbal attacks: a land card from the hand onto the battlefield (the AI puts one), else a card is drawn', (handF > 0 && lands1 === lands0 + 1) || (handF === 0 && me.you.hand.length === hand0 + 1), [handF, lands1 - lands0, me.you.hand.length - hand0]);
+}
+{
+  // no land in hand: draw a card instead
+  const { t, g, put } = pod([['Hakbal of the Surging Soul', 'Hill Giant x3'], ['Raging Goblin'], ['Raging Goblin']], { pilot: { chooseExploreGraveyard: () => false } });
+  const me = g[0], op = g[1];
+  for (const x of t.games) x.pilot.chooseBlocks = () => new Map();
+  for (const o of me.you.hand.filter(o => o.def.types.has('land'))) me.move(o, 'library');
+  const hk = put(me, 'Hakbal of the Surging Soul'); onTop(me, 'Hill Giant');
+  let once = true; const pOf = h => me.opps.find(p => p.game === h);
+  me.pilot.chooseAttackers = h => { if (!once) return []; once = false; h.attackPlan = new Map([[hk, pOf(op)]]); return [hk]; };
+  me.pilot.chooseDefender = (h, a) => h.attackPlan && h.attackPlan.get(a);
+  const hand0 = me.you.hand.length, l0 = me.bf.filter(o => o.def.types.has('land')).length;
+  t.active = me; me.extraCombats = 0; me.phase = 'combat'; me.combatPhase(0); me.flush(); t.settle(); me.flush();
+  check('Hakbal attacks with no land in hand: "If you don\'t, draw a card" (one card, no land put)', me.you.hand.length === hand0 + 1 && me.bf.filter(o => o.def.types.has('land')).length === l0, [me.you.hand.length - hand0]);
+}
+console.log('T104: Overcharged Amalgam (flash, flying, exploit: when it exploits a creature, counter target spell, activated ability, or triggered ability), three seats');
+for (const take of [true, false]) {
+  const { t, g, put } = pod([['Overcharged Amalgam', 'Memnite', 'Island x6'], ['Hill Giant', 'Lightning Bolt'], ['Hill Giant']], { pilot: { chooseExploit: (h, s, c) => (take ? c.find(o => o.def.name === 'Memnite') || null : null) } });
+  const me = g[0], op = g[1];
+  const mm = put(me, 'Memnite'); lands(me, put, 'Island', 6);
+  const bolt = put(op, 'Lightning Bolt', 'hand');
+  const am = put(me, 'Overcharged Amalgam', 'hand'); const info = me.castable(am, 'hand');
+  op.move(bolt, 'stack'); let resolved = false;
+  t.stack.push({ kind: 'spell', g: op, obj: bolt, label: 'Lightning Bolt', ctx: {}, resolve: () => { resolved = true; op.move(bolt, 'graveyard'); } });
+  if (info) { me.cast(am, info); me.flush(); t.settle(); me.flush(); }
+  if (take) check('Overcharged Amalgam cast in response (flash) exploits Memnite: the opponent\'s Lightning Bolt is countered (never resolves, in its owner\'s graveyard); flying; no gap', !!info && am.zone === 'battlefield' && mm.zone === 'graveyard' && !resolved && bolt.zone === 'graveyard' && op.you.graveyard.includes(bolt) && me.hasKw(am, 'flying') && !SK(me, 'Overcharged Amalgam').length, { info: !!info, mm: mm.zone, resolved, sk: SK(me, 'Overcharged Amalgam') });
+  else check('…exploit declined: nothing sacrificed, Lightning Bolt resolves', mm.zone === 'battlefield' && resolved, { mm: mm.zone, resolved });
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

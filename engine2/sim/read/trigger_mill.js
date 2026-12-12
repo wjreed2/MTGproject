@@ -1,0 +1,44 @@
+'use strict';
+// K5 trigger:mill. The card data files every "a card is put into a graveyard" head under the event 'mill'. Read once into
+// rec.a.trigger.rdMillT; Game#_emit decides from the fields only (an unread head keeps the older path, and the lock gives
+// the card words:trigger:mill, so it is never verified).
+//   rd = { hear: 'mill' | 'to_graveyard', whose: 'you' | 'opp' | 'any', kind: null | 'creature' | 'land' | 'nonland' |
+//          'permanent' | 'noncreature', some: one or more (once per batch), from: 'library' | 'any' }  |  { unread: '<words>' }
+// Read (701.17 mill; 400.7 a card put into a graveyard):
+//   "whenever one or more [kind] cards are put into <your | an opponent's | a> graveyard from <your | their | a> library"
+//   "whenever a [kind] card is put into <whose> graveyard from <...> library"
+//   "whenever <you | an opponent | a player> mill(s) one or more [kind] cards" / "... mills a [kind] card"
+//   "whenever one or more [kind] cards are milled" (any player's)
+//   "whenever a [kind] card is put into <your | an opponent's> graveyard from anywhere" (one card at a time; a token is no card)
+// Not read (each needs more than these fields): "one or more ... from anywhere" (a batch of cards from several zones at once:
+// no batch event; read only when the trigger is once each turn, T14), "this card is put into your graveyard from your library" (a trigger from the graveyard), colours, "for
+// the first time each turn", "during your turn", "other than the battlefield", "into a library", "discards or mills".
+const RML = require('./mill');
+const lc = s => String(s || '').toLowerCase();
+const KIND = '(creature|land|nonland|permanent|noncreature)';
+const WHOSE = { your: 'you', "an opponent's": 'opp', "a player's": 'any', 'a': 'any', you: 'you', 'an opponent': 'opp', 'a player': 'any' };
+const EVENTS = new Set(['mill']);
+function headOf(a) { return lc(a.text).replace(/^[^—]*— /, '').split(',')[0].trim(); }
+function read(rec) {
+  const a = rec && (rec.a || rec); const tr = a && a.trigger;
+  if (!tr) return { unread: '(no trigger)' };
+  const key = String(a.text || '');
+  if (tr.rdMillT && tr.rdMillT.key === key) return tr.rdMillT;
+  const head = headOf(a);
+  let rd = null, m;
+  const old = RML.trigger(rec);   // P46's four library / mills forms
+  if (old) rd = Object.assign({ from: 'library' }, old);
+  else if ((m = new RegExp('^whenever one or more (?:' + KIND + ' )?cards are milled$').exec(head))) rd = { hear: 'mill', whose: 'any', kind: m[1] || null, some: true, from: 'library' };
+  else if ((m = new RegExp("^whenever an? (?:" + KIND + " )?card is put into (your|an opponent's) graveyard from anywhere$").exec(head))) rd = { hear: 'to_graveyard', whose: WHOSE[m[2]], kind: m[1] || null, some: false, from: 'any' };
+  // T14: "whenever one or more [kind] cards are put into your graveyard from anywhere [during your turn] [for the first time each
+  // turn]" with the data's once-each-turn (Crawling Infestation: "This ability triggers only once each turn"; Crawling Sensation):
+  // the first card of the first batch fires it and nothing more that turn, so one card at a time is the same trigger
+  else if ((m = new RegExp("^whenever one or more (?:" + KIND + " )?cards are put into (your|an opponent's) graveyard from anywhere( during your turn)?( for the first time each turn)?$").exec(head)) && tr.once_each_turn)
+    rd = { hear: 'to_graveyard', whose: WHOSE[m[2]], kind: m[1] || null, some: false, from: 'any', once: true, during: m[3] ? 'your_turn' : null };
+  if (!rd) rd = { unread: head.slice(0, 120) };
+  Object.defineProperty(rd, 'key', { value: key, enumerable: false });
+  Object.defineProperty(tr, 'rdMillT', { value: rd, enumerable: false, configurable: true, writable: true });
+  return rd;
+}
+function parse(def) { for (const rec of (def && def.triggers) || []) if (rec.a && rec.a.trigger && EVENTS.has(rec.a.trigger.event) && !rec.keyword) read(rec); }
+module.exports = { read, parse, EVENTS };

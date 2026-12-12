@@ -1,0 +1,559 @@
+'use strict';
+/**
+ * The part `activated` (P11): the COST and TIMING of an activated ability, read once from its words.
+ *
+ * read(a, def) writes `a.rd` (cached on the ability; the same IR ability object always has the same words):
+ *   rd.parts   the cost's free-text pieces (a.cost.other, split at ", " and " and "), each { k, … }:
+ *              tap_others { n, x, another, f }       "Tap two untapped Elves you control", "Tap another creature you control"
+ *              untap_others { n, f }                 "Untap a tapped creature you control"
+ *              return_own { n, f }                   "Return a land / a Forest / an Elf you control to its owner's hand"
+ *              return_self                           "Return this creature to its owner's hand"
+ *              exert                                  "Exert this creature"
+ *              counter_self { kind }                  "Put a -1/-1 counter on this creature", "Put a page counter on this artifact"
+ *              exile_self                             "Exile this artifact"
+ *              sac_self                               "Sacrifice this creature" (also a.cost.sacrifice)
+ *              sac_x { kind }                         "Sacrifice X artifacts"
+ *              sac_distinct { n, type }               "Sacrifice three artifact tokens with different names" (in cost.sacrifice.text)
+ *              discard_hand | discard_random | discard_kind { n, f }
+ *              gy_exile { n, x, kind, self }          "Exile two cards from your graveyard", "Exile X cards …", "… and this creature"
+ *              exile_card { zone, f }                 "Exile a creature card from your graveyard / a nonland card from your hand"
+ *              gy_top { kind }                        (P11c) "Exile the top [creature] card of your graveyard"
+ *              exile_top { n }                        "Exile the top card of your library"
+ *              mill { n }                             "Mill a card"
+ *              energy { n }                           "Pay {E}{E}"
+ *              life { n } | life_identity             "Pay 2 life" written in the words; War Room's identity count
+ *              craft_art | exile_art_x                Craft-with-artifact backs; Fabrication Foundry
+ *              exhaust | waterbend | boast            the ability word written as a cost
+ *   rd.counter  a.cost.remove_counter read: { n, kind, any, all, energy } (kind 'any' = a counter of any kind) — only from
+ *               this permanent; "from a creature you control" is unread
+ *   rd.t        timing: { sorcery, instant, yourTurn, oppTurn, step, stepOf, combat, beforeAttackers, beforeBlockers,
+ *               afterBlockers, beforeDamage, beforeEndCombat, onceTurn, once, conds: ['if …'] }
+ *               (conds are read by the condition reader, read/branch.js, through filter.condition)
+ *   rd.boast / rd.exhaust / rd.waterbend   ability words
+ *   (equip's qualifier — "Equip commander {3}", "Equip legendary creature {3}", "Equip Halfling {1}" — is read/keyword.js rdKw.equip)
+ *   rd.aimAttacking { own }                 the ability's one target is an attacking creature (needs one now, 601.2c)
+ *   rd.cut { n, each, cond, colours }       "This ability costs {1} less to activate for each …" / "… if …"
+ *          { power }                         "… costs {X} less to activate, where X is this creature's power" (T42)
+ *   rd.elsewhere 'crew' | 'face_up' | 'level' | 'loyalty' | 'hand' | 'graveyard' | 'ninjutsu' | 'equip'
+ *               an ability the engine runs through its own keyword path (not through Game#activatable)
+ *   rd.unread   the words not understood (the ability can't be activated; the lock keeps the card unverified)
+ *
+ * readRow(row) reads an inventory row (tools/p11/inventory.js) the same way, for the catalogue counts.
+ */
+
+const WORD_NUM = { a: 1, an: 1, one: 1, another: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20 };
+const N = '(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|x|\\d+)';
+const num = w => { w = String(w || '').toLowerCase(); return w === 'x' ? 'x' : WORD_NUM[w] || (/^\d+$/.test(w) ? +w : null); };
+
+const COLOURS = ['white', 'blue', 'black', 'red', 'green'];
+const TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'permanent', 'instant', 'sorcery', 'battle', 'card'];
+// Plural creature/land subtypes whose singular is not the word minus "s".
+const PLURAL = { elves: 'elf', dwarves: 'dwarf', wolves: 'wolf', thieves: 'thief', faeries: 'faerie', mercenaries: 'mercenary', allies: 'ally', fungi: 'fungus', octopi: 'octopus', sphinxes: 'sphinx', foxes: 'fox' };
+const sing = w => PLURAL[w] || (w.endsWith('ies') ? w.slice(0, -3) + 'y' : w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
+
+/**
+ * "untapped white and/or blue creatures", "nontoken artifacts", "legendary creature", "Elves", "artifact or creature",
+ * "creature with flying": a filter { types, subs, colours, nontoken, legendary, kw, anyOf } or null when a word is unknown.
+ */
+function filterWords(words) {
+  let w = String(words || '').toLowerCase().trim().replace(/^untapped /, '').replace(/^other /, '');
+  const f = { types: [], subs: [], colours: [], nontoken: false, token: false, legendary: false, kw: null, anyOf: false, notTypes: [] };
+  const kw = /\s+with (flying|haste|defender)$/.exec(w); if (kw) { f.kw = kw[1]; w = w.slice(0, kw.index); }
+  if (/(,| and\/or | or )/.test(w)) f.anyOf = true;
+  for (let t of w.split(/,\s*(?:and\/or\s+|or\s+)?|\s+and\/or\s+|\s+or\s+|\s+/).filter(Boolean)) {
+    if (t === 'nontoken') { f.nontoken = true; continue; }
+    if (t === 'token' || t === 'tokens') { f.token = true; continue; }
+    if (t === 'legendary') { f.legendary = true; continue; }
+    if (t === 'snow') { f.snow = true; continue; }
+    if (/^non/.test(t)) { const b = sing(t.slice(3)); if (TYPES.includes(b)) { f.notTypes.push(b); continue; } return null; }
+    if (COLOURS.includes(t)) { f.colours.push(t); continue; }
+    const s = sing(t);
+    if (TYPES.includes(s)) { if (s !== 'card' && s !== 'permanent') f.types.push(s); continue; }
+    if (/^[a-z][a-z'-]+$/.test(s) && !['you', 'control', 'the', 'that', 'with', 'of', 'and', 'from', 'among'].includes(s)) { f.subs.push(s); continue; }
+    return null;
+  }
+  return f;
+}
+
+const GY_EXILE_COST = /^exile (a|an|one|another|two|three|four|five|six|seven|eight|nine|ten|x|\d+)( other)? ?(creature|artifact|land|enchantment|instant|sorcery|planeswalker|legendary)? ?cards? from your graveyard( and this (?:creature|artifact|enchantment|permanent))?$/i;
+const GY_KINDS = new Set(['creature', 'artifact', 'land', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'legendary']);
+
+/** One piece of a free-text cost. { k, … } or null (unread). */
+function costPart(p, selfName) {
+  // (P24) a granted ability's cost naming the permanent that gives it (read/grant_ability.js abilityOf words it so)
+  if (/^sacrifice the granting permanent$/.test(String(p).trim())) return { k: 'sac_granter' };
+  if (/^unattach the granting permanent$/.test(String(p).trim())) return { k: 'unattach_granter' };
+  if (/^exile the granting permanent$/.test(String(p).trim())) return { k: 'exile_granter' };   // T42: The Dominion Bracelet
+  const s = p.toLowerCase().replace(/[.]+$/, '').trim();
+  let m;
+  if (!s) return { k: 'none' };
+  if (s === 'craft') return { k: 'none' };
+  // T15: an X paid in energy, life or cards ("Pay X {E}": Chthonian Nightmare, HELIOS One; "Pay X life" beside {X}: Krumar
+  // Initiate; "Discard X cards": Gix): X chosen as the cost is paid (602.2b), the effect reads it (ctx.x)
+  if (/^pay x \{e\}$/.test(s)) return { k: 'energy_x' };
+  if (/^pay x life$/.test(s)) return { k: 'life_x' };
+  if (/^discard x cards$/.test(s)) return { k: 'discard_x' };
+  // T54: processors (Void Attendant, Oracle of Dust, Cryptic Cruiser): "Put a card an opponent owns from exile into that player's
+  // graveyard": any card in an opponent's exile goes to its owner's graveyard as the cost is paid (the controller picks)
+  if (/^put a card an opponent owns from exile into that player's graveyard$/.test(s)) return { k: 'process_opp' };
+  // T54: "Reveal X white cards from your hand" (the Martyrs of Coldsnap): X cards of that colour from hand shown as the cost is
+  // paid (602.2b, X chosen then; 0 allowed), the effect reads X (ctx.x)
+  if ((m = /^reveal x (white|blue|black|red|green) cards from your hand$/.exec(s))) return { k: 'reveal_x', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] };
+  // T15: "Discard a card with mana value X" (Kozilek, the Great Distortion; Knollspine Invocation): X announced, then a card of
+  // that mana value discarded (the data may split it into discard: 1 and the words "a card with mana value X")
+  if (/^(?:discard )?a card with mana value x$/.test(s)) return { k: 'discard_mv_x' };
+  // T10: the keyword actions as a cost (engine2/sim/kwaction.js): "Forage" (701.61a), "Collect evidence N" (701.59a)
+  if (s === 'forage') return { k: 'kwact', act: 'forage' };
+  if ((m = /^collect evidence (\d+)$/.exec(s))) return { k: 'kwact', act: 'evidence', n: +m[1] };                           // k7d.js's craft record (rec.craft pays it)
+  if (/^(exhaust|exhaust \(activate only once\))$/.test(s)) return { k: 'exhaust' };
+  // (K8b: the data also writes it "Waterbend {N}" beside mana {N}, or with its reminder; the mana part carries the N)
+  if (/^waterbend(?: \{\d+\}|: you can tap your artifacts and creatures to help; each one pays for \{1\})?$/.test(s)) return { k: 'waterbend' };
+  if (/^activate only if this creature attacked this turn$/.test(s)) return { k: 'boast' };
+  if ((m = /^exert this (land|creature|artifact|permanent)$/.exec(s))) return { k: 'exert' };
+  if ((m = /^put an? -1\/-1 counter on (this creature|it|this)$/.exec(s))) return { k: 'counter_self', kind: '-1/-1' };
+  if ((m = /^put an? ([a-z]+) counter on this (creature|artifact|enchantment|permanent|land)$/.exec(s))) return { k: 'counter_self', kind: m[1] };
+  // T8: "Put a -0/-1 counter on this creature" (Wall of Roots): any P/T counter kind (122.1a)
+  if ((m = /^put an? ([+-]\d+\/[+-]\d+) counter on this (creature|permanent)$/.exec(s))) return { k: 'counter_self', kind: m[1] };
+  if ((m = /^exile this (creature|artifact|enchantment|permanent|card|land)$/.exec(s))) return { k: 'exile_self' };
+  if ((m = /^sacrifice this (creature|artifact|enchantment|permanent|land|aura|equipment|vehicle)$/.exec(s))) return { k: 'sac_self' };
+  if ((m = /^return this (creature|artifact|enchantment|permanent|land|aura) to its owner'?s hand$/.exec(s))) return { k: 'return_self' };
+  // T15: "Blight N" (put N -1/-1 counters on a creature you control; the reminder may follow), and the same written out
+  // ("Put a -1/-1 counter on a creature you control": Hatchet Bully, Wandering Mage): any creature of yours, this one included
+  if ((m = /^blight (\d+)(?: \(to blight \d+, put (?:an?|\w+) -1\/-1 counters? on a creature you control\.?\)| \(put (?:an?|\w+) -1\/-1 counters? on a creature you control\))?$/.exec(s))) return { k: 'blight', n: +m[1] };
+  if ((m = new RegExp('^put ' + N + ' -1\\/-1 counters? on a creature you control$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'blight', n }; }
+  if (s === 'discard your hand') return { k: 'discard_hand' };
+  if (s === 'discard a card at random') return { k: 'discard_random' };
+  if ((m = new RegExp('^discard ' + N + ' ?((?:non)?[a-z]+(?: or [a-z]+)?)? cards?$').exec(s))) {
+    const n = num(m[1]); if (!n || n === 'x') return null;
+    const words = (m[2] || '').split(/\s+or\s+/).filter(Boolean);
+    return { k: 'discard_kind', n, words };
+  }
+  // (P11c) "Discard a Mountain card or a red card", "Discard a land card or Shrine card": one card that is either
+  if ((m = /^discard (?:an?|one) ([a-z]+) card or (?:an? )?([a-z]+) card$/.exec(s))) return { k: 'discard_kind', n: 1, words: [m[1], m[2]] };
+  // (P11c) "Exile the top card of your graveyard" (Alms), "…the top creature card …" (Necratog): the last card put there of that kind
+  if ((m = /^exile the top (?:(creature|land|artifact|instant|sorcery|enchantment) )?card of your graveyard$/.exec(s))) return { k: 'gy_top', kind: m[1] || '' };
+  if ((m = GY_EXILE_COST.exec(s))) {
+    const w = m[1].toLowerCase(), kind = (m[3] || '').toLowerCase();
+    if (kind && !GY_KINDS.has(kind)) return null;
+    return w === 'x' ? { k: 'gy_exile', x: true, n: 0, kind, self: !!m[4] } : { k: 'gy_exile', n: num(w), kind, self: !!m[4] };
+  }
+  if ((m = /^exile (?:an?|one) ([a-z ]+?) cards? from your (graveyard|hand)$/.exec(s))) {
+    const words = m[1].split(/\s+or\s+|\s+/).filter(w => w !== 'card');
+    if (!words.every(w => w === 'nonland' || TYPES.includes(w) || /^[a-z]+$/.test(w))) return null;
+    return { k: 'exile_card', zone: m[2], words };
+  }
+  if ((m = new RegExp('^exile the top ' + '(?:' + N + ' )?cards? of your library$').exec(s))) { const n = m[1] ? num(m[1]) : 1; if (!n || n === 'x') return null; return { k: 'exile_top', n }; }
+  if ((m = new RegExp('^mill ' + N + ' cards?$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'mill', n }; }
+  if ((m = /^pay ((?:\{e\})+)$/.exec(s))) return { k: 'energy', n: m[1].length / 3 };
+  // (P11b) "Pay six {E}" / "Pay eight {E}" (Aetherworks Marvel, Aethersquall Ancient): energy, written with a number
+  if ((m = new RegExp('^pay ' + N + ' \\{e\\}$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'energy', n }; }
+  // (P11b) "Pay half your life, rounded up" (Murderous Betrayal, Lurking Evil): half the life total as the cost is paid (119.4)
+  if (/^pay half your life,? rounded up$/.test(s)) return { k: 'life_half' };
+  // (P11b) grandeur, "Discard another card named <this>" (Korlash, Baru, Oriss): a card in hand with this permanent's name
+  if (/^(?:discard )?another card named this permanent$/.test(s)) return { k: 'discard_named' };
+  // (P11b) "Put a card from your hand on top of your library" (Penance, Leashling, Hidden Retreat)
+  if (/^put a card from your hand on top of your library$/.test(s)) return { k: 'hand_top', n: 1 };
+  // (P11b) "Exile this card from your hand" (Glamorous Outlaw; Simian Spirit Guide's mana): the ability works from the hand
+  if (/^exile this (?:card|creature) from your hand$/.test(s)) return { k: 'hand_exile' };
+  // T15: "Reveal this card from your hand" (forecast, 702.57; Tetzimoc): the ability works from the hand and the card stays there
+  if (/^reveal this (?:card|creature) from your hand$/.test(s)) return { k: 'hand_reveal' };
+  // (P11b) "Exile a creature you control" (The Soul Stone, Altar of Bhaal, City of Shadows), "…another nontoken artifact creature you control"
+  if ((m = /^exile (an?|another) (.+?) you control$/.exec(s))) { const f = filterWords(m[2]); if (!f || f.kw || !f.types.length && !f.subs.length) return null; return { k: 'exile_own', n: 1, f, another: m[1] === 'another' }; }
+  if ((m = new RegExp('^pay ' + N + ' life$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'life', n }; }
+  if (/^pay life equal to the number of colou?rs in your commanders?'? colou?r identity$/.test(s)) return { k: 'life_identity' };
+  if ((m = /^sacrifice x ([a-z]+?)s$/.exec(s))) return { k: 'sac_x', kind: m[1] };
+  if ((m = new RegExp('^sacrifice ' + N + ' (.+)$').exec(s)) && num(m[1]) > 1) { const f = filterWords(m[2]); if (!f || f.kw) return null; return { k: 'sac_n', n: num(m[1]), f }; }
+  if (/^exile this artifact, exile another artifact you control or an artifact card from your graveyard$/.test(s)) return { k: 'craft_art' };
+  if (/^exile one or more other artifacts you control with total mana value x$/.test(s)) return { k: 'exile_art_x' };
+  // Tapping other permanents you control as a cost (no summoning sickness for them: 302.6 applies only to {T}/{Q}).
+  if ((m = /^tap (an untapped|another untapped|another) (creature) you control$/.exec(s))) return { k: 'tap_others', n: 1, another: true, f: filterWords('creature'), station: false };
+  // (P11b) "Tap X untapped artifacts you control" (Secluded Starforge, Necron Overlord, Merchant's Dockhand): X chosen as it is activated
+  if ((m = /^tap x untapped (.+?) you control$/.exec(s))) { const f = filterWords(m[1]); if (!f || f.kw || f.token && f.nontoken) return null; return { k: 'tap_others', x: true, n: 0, another: false, f }; }
+  // (P11b) "Tap enchanted creature" / "Tap enchanted land" (Veteran's Voice, Earthlore): the permanent this Aura is attached to
+  if ((m = /^tap enchanted (creature|land|permanent|artifact)$/.exec(s))) return { k: 'tap_host', type: m[1] };
+  if ((m = new RegExp('^tap ' + N + '( other)? untapped (.+?) you control$').exec(s)) || (m = /^tap (another)( )?untapped (.+?) you control$/.exec(s))) {
+    const n = num(m[1]); const f = filterWords(m[3]);
+    if (!n || n === 'x' || !f || f.kw || f.token && f.nontoken) return null;
+    return { k: 'tap_others', n, another: !!(m[2] && m[2].trim()) || m[1] === 'another', f };
+  }
+  if ((m = new RegExp('^untap ' + N + ' tapped (.+?) you control$').exec(s))) {
+    const n = num(m[1]); const f = filterWords(m[2]);
+    if (!n || n === 'x' || !f) return null;
+    return { k: 'untap_others', n, f };
+  }
+  if ((m = new RegExp('^return ' + N + ' (.+?) you control to (?:its|their) owners?\'?s? hands?$').exec(s))) {
+    const n = num(m[1]); const f = filterWords(m[2]);
+    if (!n || n === 'x' || !f || f.anyOf && f.types.length + f.subs.length > 1 && !f.anyOf) return null;
+    return { k: 'return_own', n, f };
+  }
+  return null;
+}
+
+/** The keyword paths that are not run through Game#activatable. */
+function elsewhereOf(a, other) {
+  const o = other.toLowerCase(), t = String(a.text || '').trim();
+  if (/^crew \d+$/.test(o)) return 'crew';
+  if (/face[- ]?down .* face up|turn (this )?face[- ]?(up|down)|^turn face up|^morph\b|special action/.test(o)) return 'face_up';
+  if (/^level \d+$/.test(o)) return 'level';
+  if (/^[+\-−–]?\s*(\d+|x)$/.test(o)) return 'loyalty';
+  if (o === 'discard this card' || o === 'discard this card (from hand)') return 'hand';
+  if (o === 'exile this card from your graveyard' || o === 'put this card from your graveyard on the bottom of your library') return 'graveyard';
+  if (/unblocked attack/.test(o) || /^(commander )?ninjutsu\b/i.test(t)) return 'ninjutsu';
+  if (o === 'equip') return 'equip';
+  return null;
+}
+
+// ── timing ("Activate only …") ──────────────────────────────────────────────────────────────────────────────────────
+/** Each clause of "Activate only X and only Y[, and only Z]" read into rd.t; returns the clauses not read. */
+function timingClause(t, c) {
+  const s = c.trim().replace(/^this ability /, '').replace(/\.$/, '');
+  let m;
+  if (s === 'as a sorcery') return (t.sorcery = true);
+  if (s === 'as an instant') return (t.instant = true);
+  if (s === 'once each turn' || s === 'once per turn') return (t.onceTurn = true);
+  if (s === 'once') return (t.once = true);
+  if (s === 'during your turn') return (t.yourTurn = true);
+  if (s === "during an opponent's turn" || s === "if it's not your turn") return (t.oppTurn = true);
+  if ((m = /^during (your|an opponent's|each opponent's|any|each) upkeep(?: step)?$/.exec(s))) { t.step = 'upkeep'; t.stepOf = m[1] === 'your' ? 'you' : /opponent/.test(m[1]) ? 'opp' : 'any'; return true; }
+  if (s === 'during combat') return (t.combat = true);
+  if (s === 'during your turn, before attackers are declared') { t.yourTurn = true; return (t.beforeAttackers = true); }
+  if (s === "during an opponent's turn, before attackers are declared") { t.oppTurn = true; return (t.beforeAttackers = true); }
+  if (s === 'before attackers are declared' || s === 'before combat') return (t.beforeAttackers = true);
+  if (s === 'before blockers are declared') return (t.beforeBlockers = true);
+  if (s === 'during combat after blockers are declared') { t.combat = true; return (t.afterBlockers = true); }
+  if (s === 'during the declare blockers step') { t.step = 'declare_blockers'; return (t.stepOf = 'any'); }
+  if (s === 'during the declare attackers step') { t.step = 'declare_attackers'; return (t.stepOf = 'any'); }
+  if (s === 'during the end of combat step') { t.step = 'end_combat'; return (t.stepOf = 'any'); }
+  if (s === 'before the combat damage step') return (t.beforeDamage = true);
+  if (s === 'before the end of combat step') return (t.beforeEndCombat = true);
+  if (/^if /.test(s)) { t.conds.push(s); return true; }
+  return false;
+}
+const ONLY_SENTENCE = /\b(?:activate (?:this ability |these abilities |each of these abilities )?only\b([^.]*)\.?|\band only (?:once each turn|as a sorcery|during your turn)[^.]*\.?)/i;
+/** The timing of a printed line; returns { t, unread }. */
+function timing(line, limit) {
+  const t = { sorcery: false, instant: false, onceTurn: false, once: false, yourTurn: false, oppTurn: false, step: null, stepOf: null, combat: false,
+    beforeAttackers: false, beforeBlockers: false, afterBlockers: false, beforeDamage: false, beforeEndCombat: false, conds: [] };
+  const bad = [];
+  // Boast's reminder text holds its own limit (read as rd.boast); quoted abilities are another object's.
+  const own = String(line || '').replace(/"[^"]*"/g, '').replace(/\((?:[^()]*)\)/g, '');
+  const m = /\bactivate (?:this ability |these abilities |each of these abilities )?only ([^.]*)\.?/i.exec(own);
+  const extra = /(?:^|[.:]\s*)[^.]*?\band only (once each turn|as a sorcery)\b/i.exec(own);
+  if (m) {
+    // "only if A and only B", "only during X, only if Y, and only Z": split at the "only"s.
+    const parts = ('only ' + m[1]).split(/,?\s*(?:and\s+)?\bonly\s+/i).map(x => x.trim()).filter(Boolean);
+    for (const p of parts) if (!timingClause(t, p.toLowerCase())) bad.push('activate only ' + p);
+  } else if (extra) timingClause(t, extra[1].toLowerCase());
+  // The data's own limit (sorcery_only, once_each_turn): trusted only where the words do not say otherwise — the data
+  // files "Activate only during your turn" as sorcery-only too (Tomb Tyrant), which it is not.
+  if (limit === 'sorcery_only' && !(t.instant || t.yourTurn || t.oppTurn || t.step || t.combat || t.beforeAttackers || t.beforeBlockers || t.afterBlockers)) t.sorcery = true;
+  if (limit === 'once_each_turn' && !t.once) t.onceTurn = true;
+  return { t, unread: bad.length ? bad.join('; ') : null };
+}
+
+// ── the remove-counter cost ────────────────────────────────────────────────────────────────────────────────────────
+/** a.cost.remove_counter: "charge counter", "two +1/+1 counters", "a counter from this creature", "{E}{E}", "all …". */
+function counterCost(spec, selfName) {
+  let s = String(spec || '').trim().toLowerCase().replace(/\.$/, '');
+  if (/^(\{e\})+$/.test(s)) return { energy: s.length / 3 };
+  let m = new RegExp('^' + N + ' \\{e\\}$').exec(s) || /^(\w+) energy(?: counters?)?$/.exec(s);
+  if (m && num(m[1]) && num(m[1]) !== 'x') return { energy: num(m[1]) };
+  if ((m = /^(eight|fifty) \{e\}$/.exec(s))) return { energy: num(m[1]) || 50 };
+  // the source named by name or "this X" / "it": from this permanent
+  const from = /\s+from (it|this [a-z]+|~|[a-z0-9' ,-]+)$/.exec(s);
+  if (from) {
+    const w = from[1];
+    const nm = String(selfName || '').toLowerCase(), first = nm.split(',')[0].trim();
+    const short = nm.split(/,| of | the /)[0].trim();
+    if (!(w === 'it' || w === '~' || w === 'this' || /^this [a-z]+$/.test(w) || (nm && (w === nm || w === first || w === short)))) {
+      // (P11b) "from a creature you control", "from among creatures you control", "from another permanent you control": the
+      // counters are removed from other permanents of yours (rd.counter.from { f, another, among }); the rest of the words as below.
+      const o = /^(?:(an?|another) |among (other )?)(.+?) you control$/.exec(w);
+      const f = o && filterWords(o[3].replace(/,\s*and\s+/g, ', ').replace(/^other /, ''));
+      if (!o || !f || f.kw) return { unread: 'remove counters from ' + w };
+      const head = s.slice(0, from.index);
+      const r = counterCost(head, selfName);
+      if (r.unread || r.energy || r.all) return { unread: 'remove counters from ' + w };
+      // "a +1/+1 counter or a charge counter" read below as kinds
+      return Object.assign(r, { from: { f, another: o[1] === 'another' || !!o[2] || /^other /.test(o[3]), among: !o[1] } });
+    }
+    s = s.slice(0, from.index);
+  }
+  { const two = /^an? (\+1\/\+1|-1\/-1|[a-z]+) counter or an? (\+1\/\+1|-1\/-1|[a-z]+) counter$/.exec(s); if (two) return { n: 1, kind: 'any', kinds: [two[1], two[2]] }; }
+  if ((m = /^any number of (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { any: true, kind: m[1], n: 0 };
+  if ((m = /^x (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { x: true, kind: m[1], n: 0 };
+  if ((m = /^all (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { all: true, kind: m[1], n: 0 };
+  m = new RegExp('^(?:' + N + ' )?(?:(\\+1\\/\\+1|-1\\/-1|[a-z]+) )?counters?$').exec(s) || new RegExp('^(?:' + N + ' )?(\\+1\\/\\+1|-1\\/-1|[a-z]+)$').exec(s);
+  if (!m) return { unread: 'remove ' + s };
+  const n = m[1] ? num(m[1]) : 1;
+  if (!n || n === 'x') return { unread: 'remove ' + s };
+  const kind = m[2] && m[2] !== 'counter' && m[2] !== 'counters' ? m[2] : 'any';
+  return { n, kind };
+}
+
+// ── a cost reduction of the ability's own ──────────────────────────────────────────────────────────────────────────
+// (rf1: "… for each Equipment you control. Activate only as a sorcery." — a sentence after it on the same line ends it too)
+const CUT = /\bthis ability costs \{(\d+)\} less to activate(?: (for each [^.]+?|if [^.]+?|during your turn))?(?:\.?(?:$|\n|\s{2})|\.(?=\s+activate only\b))/i;
+function cutOf(line) {
+  // T42: "This ability costs {X} less to activate, where X is this creature's power" (The Dominion Bracelet's granted ability):
+  // the power of the permanent that has the ability (Game#abilityCutOf)
+  if (/\bthis ability costs \{x\} less to activate, where x is this creature's power\b/i.test(String(line || ''))) return { power: true };
+  const m = CUT.exec(String(line || '').replace(/\s*\([^()]*\)/g, ''));   // (rf1) reminder text after it: Voldaren Estate's Blood token
+  if (!m) return null;
+  const tail = (m[2] || '').toLowerCase();
+  if (!tail) return { n: +m[1] };
+  if (tail === 'during your turn') return { n: +m[1], yourTurn: true };
+  if (/^for each colou?r of the creature it targets$/.test(tail)) return { n: +m[1], colours: true };
+  if (/^for each /.test(tail)) {
+    const each = tail.replace(/^for each /, '');
+    // "for each legendary creature you control" (channel), "…other artifact you control": counted by its own words (the card
+    // data's amount for the channel lands counts every creature).
+    // "for each rad counter you have" (Mariposa Military Base): the player's own counters.
+    { const pc = /^(\w+) counters? you have$/.exec(each); if (pc) return { n: +m[1], each, pc: pc[1] }; }
+    const own = /^(other )?(.+?) you control$/.exec(each), f = own ? filterWords(own[2]) : null;
+    return { n: +m[1], each, f: f && !f.kw ? f : null, other: !!(own && own[1]) };
+  }
+  return { n: +m[1], cond: tail };
+}
+
+// ── the whole ability ───────────────────────────────────────────────────────────────────────────────────────────────
+/** The printed line of an ability: the data's text, or the face's own Oracle line when the data cut a sentence off. */
+function printedLine(a, def) {
+  const t = String(a.text || '').trim();
+  if (!def) return t;
+  const lines = String(((def.faceText || '') + '\n' + (def.text || ''))).split('\n').map(l => l.trim()).filter(Boolean);
+  const k = t.slice(0, 40);
+  return (k && lines.find(l => l.startsWith(k) && l.length > t.length)) || t;
+}
+
+function readWith(a, line, selfName) {
+  const c = a.cost || {};
+  const rd = { parts: [], counter: null, t: null, boast: false, exhaust: false, waterbend: false, aimAttacking: null, cut: null, elsewhere: null, unread: null };
+  const bad = [];
+  let other = String(c.other || '').trim();
+  // "Equip commander {2}": the data files the equip qualifier as a cost ("commander only"), and Novel Nunchaku its reminder
+  // ("Equip only as a sorcery"); read by read/keyword.js (rdKw.equip qual) and the equip timing below, not paid
+  if (/^(?:(?:commander|legendary creature) only|equip only as a sorcery\.?)$/i.test(other) && /^(?:[A-Z][^—.]{0,40} — )?equip\b/i.test(String(a.text || '').trim())) other = '';
+  // T54: power-up's reminder (702.191: "Activate each power-up ability only once. Reduce the cost by its mana cost if it entered
+  // this turn") filed as a cost: it is the keyword's own rule, read as rd.powerup below (Game#activatable / #activate)
+  if (/^power-up\s*[—-]/i.test(String(a.text || '').trim()) && /^(?:power-up:\s*)?activate (?:each power-up ability )?only once[.;]\s*(?:reduce the cost|costs? (?:reduced|less)) by (?:its|his|her|their|this creature's) mana cost if (?:it|he|she|they) entered this turn\.?$/i.test(other)) other = '';
+  const nm = String(selfName || '').toLowerCase(), first = nm.split(',')[0].trim();
+  if (other) {
+    rd.elsewhere = elsewhereOf(a, other);
+    if (!rd.elsewhere) {
+      // Own name for "this": "Exile Karn's Sylex", "Sacrifice Mount Doom and a legendary artifact".
+      let o = other.toLowerCase();
+      if (nm) for (const x of [nm, first]) if (x && o.includes(x)) o = o.split(x).join('this permanent');
+      const pieces = o.split(/,\s*(?:and\s+)?|\s+and\s+(?=(?:sacrifice|exile|tap|untap|discard|pay|put|remove|return|reveal|mill)\b)/).map(x => x.trim()).filter(Boolean);
+      for (let p of pieces) {
+        // (P11c) the data splits "Discard a creature card" into discard: 1 and the words "a creature card" (Tortured Existence,
+        // Seismic Assault): the words are the discarded card's kind
+        if (c.discard && /^(?:an?|one) [a-z]+ card(?: or (?:an? )?[a-z]+ card)?$/.test(p)) p = 'discard ' + p;
+        // T15: the data sometimes files "Remove any number of storage counters from this land" (Mage-Ring Network) in the
+        // words instead of cost.remove_counter, or the kind alone there ("spore") with the count in the words ("Remove three
+        // spore counters from this creature": Thorn Thallid): the words are the counter cost (rd.counter), read by counterCost
+        if (!rd.counter && /^remove .*\bcounters?\b.* from (?:this [a-z]+|it)$/.test(p) && (!c.remove_counter || p.includes(String(c.remove_counter).toLowerCase().trim()))) {
+          const rc = counterCost(p.replace(/^remove /, ''), selfName);
+          if (rc && !rc.unread) { rd.counter = rc; continue; }
+        }
+        let r = costPart(p, selfName);
+        if (r && r.k === 'sac_self' && !c.sacrifice) r = { k: 'sac_self', paidHere: true };
+        if (r) rd.parts.push(r); else bad.push(p);
+      }
+      // The whole "other" as one piece (a comma inside a part's own words: Craft with artifact).
+      if (bad.length) { const whole = costPart(o, selfName); if (whole) { rd.parts = [whole]; bad.length = 0; } }
+    }
+  }
+  if (c.untap_symbol) rd.parts.push({ k: 'untap_self' });
+  // Where the ability works from (cards.js files it there): the hand ("Discard this card", cycling, channel), the graveyard
+  // ("Exile this card from your graveyard", "Return this card from your graveyard …"), the command zone (Derevi: an effect
+  // that puts this card onto the battlefield from the command zone), else the battlefield.
+  { const head = String(line || a.text || "").split(':')[0].toLowerCase(), o = other.toLowerCase();
+    rd.zone = 'battlefield';
+    if (rd.parts.some(p => p.k === 'hand_exile')) { rd.zone = 'hand'; rd.handExile = true; }
+    else if (rd.parts.some(p => p.k === 'hand_reveal')) { rd.zone = 'hand'; rd.handStay = true; rd.handReveal = true; }
+    else if (o === 'discard this card' || o === 'discard this card (from hand)' || (c.discard === 1 && !o && (/cycling\b/i.test(String(a.text || "")) || /\bdiscard this card\b/.test(head)))) rd.zone = 'hand';
+    else if (o === 'exile this card from your graveyard') rd.zone = 'graveyard';
+    else if (/\b(return|put) this card from your graveyard\b/i.test(String(a.text || "")) && !(c.sacrifice && (c.sacrifice.or_self || /^this\b/i.test(c.sacrifice.text || '')))) {
+      // P19: a sacrifice of another permanent ("Sacrifice a land", Earthquake Dragon) is paid from the battlefield; the ability still works here.
+      const m = /^exile (?:an?|one) ((?:[a-z]+)(?: or [a-z]+)?) card from your graveyard$/.exec(o);
+      const sacOther = (c.sacrifice && /^sacrifice (?:an?|another|one|two|three) [a-z ]+$/.test(o) && !/\bthis\b/.test(o))
+        || /^return (?:an?|one|two|three) [a-z ]+ you control to (?:its|their) owners?'?s? hands?$/.test(o);   // Multani: return two lands you control
+      const blightOnly = /^blight \d+(?: \(.*\))?$/.test(o);   // T15: "{1}{W}, Blight 2: Return this card from your graveyard" (Evershrike's Gift): a creature on the battlefield pays
+      if (!o || m || sacOther || blightOnly) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); }
+    }
+    else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'command' && e.target && e.target.object && e.target.object.or_self)) { rd.zone = 'command'; rd.gyKeep = true; }
+    // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): activated from the hand
+    else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'hand' && e.target && e.target.object && e.target.object.or_self) && /^\{[^}]*\}: put this card from your hand onto the battlefield\.?$/i.test(String(a.text || ''))) { rd.zone = 'hand'; rd.handStay = true; }   // not discarded: the effect moves it
+    if (rd.zone === 'hand' && rd.elsewhere === 'hand') rd.elsewhere = null;
+    if (rd.zone === 'graveyard' && rd.elsewhere === 'graveyard') rd.elsewhere = null;
+    if (rd.zone !== 'battlefield') rd.parts = rd.parts.filter(p => p.k !== 'none' && p.k !== 'hand_exile' && p.k !== 'hand_reveal'); }
+  if (c.remove_counter && !rd.counter) { rd.counter = counterCost(c.remove_counter, selfName); if (rd.counter.unread) bad.push(rd.counter.unread); }
+  // "Sacrifice three artifact tokens with different names" (Transmutation Font) is in the sacrifice's own text.
+  { const dn = c.sacrifice && /^(two|three|four|five) (artifact |creature )?tokens with different names$/i.exec(String(c.sacrifice.text || '').trim());
+    if (dn) rd.parts.push({ k: 'sac_distinct', n: num(dn[1]), type: dn[2] ? dn[2].trim().toLowerCase() : null });
+    // FIX5 (D17): a count or several permanents in the sacrifice's own words ("two other creatures": Priest of Forgotten Gods;
+    // "a Swamp and a Forest": Jarad; "this creature and another green creature": Magus of the Order; "a red creature, a green
+    // creature, and a white creature": Behemoth's Herald): one sac_n part per piece, each paid with a different permanent
+    // (602.2b, 118.3); the data's single sacrifice is replaced (rd.sacN). Words of a piece no filter reads: unread.
+    else if (c.sacrifice && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) {
+      // (the printed cost before ':', the card's own name read as "this permanent": the data's sacrifice text may hold only
+      // part of it, "three" (Teysa, Orzhov Scion), or nothing, "Sacrifice three Foods" (Peregrin Took))
+      let head = String(line || a.text || '').split(/:\s/)[0].replace(/\([^)]*\)/g, '').toLowerCase();
+      if (nm) for (const x of [nm, first]) if (x && head.includes(x)) head = head.split(x).join('this permanent');
+      const sm = /\bsacrifice ((?:(?!,\s*(?:pay|tap|untap|exile|discard|remove|return|put|mill|reveal|\{)).)+)/.exec(head);
+      const w = sm ? sm[1].replace(/\s*(?:,|and)\s*(?=(?:pay|tap|untap|exile|discard|remove|return|put|mill|reveal)\b).*$/, '').trim().replace(/\.$/, '') : '';
+      const pieces = w.split(/,\s*(?:and\s+)?|\s+and\s+(?!\/)/).map(x => x.trim()).filter(Boolean);
+      const NUMW = { a: 1, an: 1, one: 1, another: 1 };
+      const lead = p => { const m = /^(\w+)\s+(.+)$/.exec(p); if (!m) return null; if (m[1] === 'this') return { self: true }; const n = NUMW[m[1]] || num(m[1]); return n && n !== 'x' ? { n, words: m[1] === 'another' ? 'other ' + m[2] : m[2] } : null; };
+      const ls = pieces.map(lead);
+      const total = ls.reduce((k, l) => k + (l ? (l.self ? 1 : l.n) : 0), 0);
+      if (ls.every(Boolean) && total > 1) {
+        const out = [];
+        for (const l of ls) {
+          if (l.self) { out.push({ k: 'sac_self', paidHere: true }); continue; }
+          const f = /\bnamed\b/.test(l.words) ? null : filterWords(l.words);
+          if (!f || f.kw) { bad.push('sacrifice ' + w); out.length = 0; break; }
+          if (/^other\b/.test(l.words) || ls.some(x => x.self)) f.other = true;   // "other": not this permanent
+          out.push({ k: 'sac_n', n: l.n, f });
+        }
+        rd.parts.push(...out);
+      }
+    } }
+  const text = String(a.text || '');
+  rd.exhaust = /^exhaust\s*—/i.test(text) || rd.parts.some(p => p.k === 'exhaust');
+  rd.powerup = /^power-up\s*[\u2014-]/i.test(text);   // K4: "Power-up — [cost]: [effect]" (Game#activatable: once per object; its mana cost off if it entered this turn)
+  rd.waterbend = /^(?:exhaust — )?waterbend \{/i.test(text) || rd.parts.some(p => p.k === 'waterbend');
+  rd.boast = /^boast\b|\(activate only if this creature attacked this turn/i.test(text) || rd.parts.some(p => p.k === 'boast');
+
+  // (equip's qualifier: read/keyword.js rdKw.equip; a flavor word before a keyword ability, 207.2d: "Murasame — Equip {5}")
+  const kwText = text.trim().replace(/^[A-Z][^—.]{0,40} — (?=(?:equip|reconfigure|level up|craft with|station)\b)/i, '');
+  { const tm = /\btarget attacking creature( you control)?\b/i.exec(text); if (tm) rd.aimAttacking = { own: !!tm[1] }; }
+  const tm = timing(line, a.activation_limit);
+  rd.t = tm.t;
+  if (tm.unread) bad.push(tm.unread);
+  if (rd.boast) rd.t.onceTurn = true;
+  // T15: forecast (702.57b): "Activate only during your upkeep and only once each turn" is the keyword's own rule (the reminder
+  // may be missing from the data's text)
+  if (/^forecast\s*[\u2014-]/i.test(text.trim())) { rd.forecast = true; rd.t.step = 'upkeep'; rd.t.stepOf = 'you'; rd.t.onceTurn = true; }
+  // Keyword abilities that are sorcery-speed by their own rules: equip 702.6a, reconfigure 702.151a, level up 702.87a, craft 702.167a, station 702.184a.
+  if (/^(equip|reconfigure|level up|craft with|station|scavenge|transmute)\b/i.test(kwText) && !rd.t.instant) rd.t.sorcery = true;   // K7: scavenge 702.97a, transmute 702.53a                    // boast: "Activate only if this creature attacked this turn and only once each turn" (702.142a)
+  rd.cut = cutOf(line);
+  rd.equip = /^equip\b/i.test(kwText);
+  rd.station = /^station\b/i.test(text.trim());
+  rd.cycling = /^(?:[a-z]+|basic land)?cycling\b/i.test(text.trim());   // P31d: basic landcycling is cycling too (702.29e)
+  // The sacrifice in a.cost.sacrifice is this permanent itself ("Sacrifice this land" even when the data also names its type).
+  { const f = c.sacrifice; rd.sacSelf = !!f && !!(f.or_self || /^this\b/i.test(f.text || '')) && ((!f.types && !f.sub) || /\bsacrifice this\b/i.test(text)); }
+  // A sacrifice of several written in the words replaces the data's single sacrifice (Sai: "Sacrifice two artifacts").
+  rd.sacN = rd.parts.some(p => p.k === 'sac_n');
+  // Timing the engine has no step for (there is no end-of-combat step and no combat-damage boundary in Table): unread.
+  if (rd.t.step === 'end_combat' || rd.t.beforeDamage || rd.t.beforeEndCombat) bad.push('activate only ' + (rd.t.step === 'end_combat' ? 'during the end of combat step' : rd.t.beforeDamage ? 'before the combat damage step' : 'before the end of combat step'));
+  // (P11b) "Tap X untapped …" on a mana ability (Hazel of the Rootbloom) is not a plain mana source; an X that must match a target's
+  // mana value (Resonance Technician: "…spell you control with mana value X") is not chosen to fit it: both unread.
+  if (rd.parts.some(p => p.k === 'tap_others' && p.x) && (a.kind === 'mana' || /\bwith mana value x\b/i.test(text))) bad.push('tap x untapped (x must fit ' + (a.kind === 'mana' ? 'a mana ability' : 'a target\'s mana value') + ')');
+  if (bad.length) rd.unread = bad.join('; ');
+  return rd;
+}
+
+/** a.rd for an ability of `def` (cached). */
+function read(a, def) {
+  if (!a) return null;
+  if (a.rd && a.rd._k === String(a.text || '') + '|' + JSON.stringify(a.cost || {})) return a.rd;
+  const rd = readWith(a, printedLine(a, def), def && (def.frontName || def.name));
+  rd._k = String(a.text || '') + '|' + JSON.stringify(a.cost || {});
+  try { Object.defineProperty(a, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); } catch (_) { a.rd = rd; }
+  return rd;
+}
+/** cards.js castOptions: read every activated ability of the def (and its mana abilities: their costs are this part's too). */
+function parse(def) {
+  const all = (def && def.abilities) || [];
+  for (const a of all) if (a && (a.kind === 'activated' || (a.kind === 'mana' && a.cost))) {
+    const rd = read(a, def);
+    // "This ability costs {1} less to activate for each …": the amount is the card data's own cost_reduction effect (in the
+    // ability's effects or a static of its line); none found, the cut is not read.
+    if (rd.cut && (rd.cut.each || rd.cut.cond) && !rd.cut.eff && !rd.cut.f && !rd.cut.pc) {
+      const own = (a.effects || []).find(e => e && e.op === 'cost_reduction');
+      const st = own || all.filter(x => x && x !== a && x.kind !== 'activated').flatMap(x => x.effects || []).find(e => e && e.op === 'cost_reduction' && /^this ability costs/i.test(String(e.text || '')) && String(e.text || '').toLowerCase().includes((rd.cut.each || rd.cut.cond).slice(0, 20)));
+      if (st) rd.cut.eff = st;
+      else if (!rd.unread) rd.unread = 'this ability costs less: ' + (rd.cut.each || rd.cut.cond);
+    }
+  }
+}
+/** An inventory row ({ text, line, cost, limit, c }) read the same way. */
+function readRow(row) { return readWith({ kind: row.kind, text: row.text, cost: row.cost, activation_limit: row.limit }, row.line || row.text, row.c); }
+
+/** filterWords' filter against a permanent (g = its controller's Game, F = filter.js). */
+function fits(g, F, f, o) {
+  if (!f) return false;
+  if (f.nontoken && o.isToken) return false;
+  if (f.token && !o.isToken) return false;
+  if (f.legendary && !o.def.isLegendary) return false;
+  if (f.snow && !(o.def.supertypes && (o.def.supertypes.has ? o.def.supertypes.has('snow') : o.def.supertypes.includes('snow')))) return false;
+  if (f.kw && !g.hasKw(o, f.kw)) return false;
+  for (const t of f.notTypes) if (t === 'land' ? g.isLandObj(o) : t === 'creature' ? g.isCreature(o) : o.def.types.has(t)) return false;
+  const isT = t => t === 'creature' ? g.isCreature(o) : t === 'land' ? g.isLandObj(o) : o.def.types.has(t);
+  const col = c => (g.colorsOf ? g.colorsOf(o) : (o.def.colors || [])).map(x => String(x).toLowerCase()).some(x => x === c || x === { white: 'w', blue: 'u', black: 'b', red: 'r', green: 'g' }[c]);
+  const kinds = f.types.map(t => () => isT(t)).concat(f.subs.map(s => () => F.hasSub(g, o, s) || o.def.types.has(s)));
+  if (f.anyOf) {
+    // "artifacts and/or creatures", "white and/or blue creatures", "advisors, artificers, and/or monks"
+    const typeOk = kinds.length ? kinds.some(k => k()) : true;
+    const colOk = f.colours.length ? f.colours.some(col) : true;
+    return typeOk && colOk;
+  }
+  return kinds.every(k => k()) && f.colours.every(col);
+}
+
+// ── words of other cards that change how abilities are activated (read here so game.js holds no regex on them) ────────
+/** "Counter target activated or triggered ability" (Stifle): a counter_spell aimed at an ability, not a spell. */
+const aimsAtAbility = e => /activated or triggered ability|target (?:activated|triggered) ability/i.test(String((e.target && e.target.object && e.target.object.text) || e.text || ''));
+/** The effect's own words name a target (an effect the data gave a target object without the word is not targeted). */
+const saysTarget = e => /\btarget\b/i.test(String(e.text || ''));
+/** Birgi, God of Storytelling: "Creatures you control can boast twice during each of your turns rather than once." */
+const boastTwice = d => d._boast2 !== undefined ? d._boast2 : (d._boast2 = /creatures you control can boast twice during each of your turns/i.test(d.text || ''));
+/** Forge Anew: "pay {0} rather than pay the equip cost of the first equip ability you activate during each of your turns". */
+/**
+ * "<Kind> abilities you activate cost {N} less to activate" on a permanent (Bureau Headmaster, Fluctuator, Éowyn): [{ kind, n }]
+ * for Game#abilityCut. Only these plain forms; one that names a target ("…that target this creature") is not read here.
+ */
+function othersCuts(d) {
+  if (d._actCuts) return d._actCuts;
+  const out = [];
+  for (const rec of d.statics || []) for (const e of rec.a.effects || []) {
+    if (e.op !== 'cost_reduction') continue;
+    const m = /^(equip|cycling|boast|exhaust|ninjutsu) abilities you activate cost \{(\d+)\} less to activate\.?$/i.exec(String(e.text || rec.a.text || '').trim().replace(/^equip costs you pay cost (\{\d+\}) less\.?$/i, 'equip abilities you activate cost $1 less to activate.'));   // (Auriok Steelshaper's words)
+    if (m) out.push({ kind: m[1].toLowerCase(), n: +m[2] });
+  }
+  return (d._actCuts = out);
+}
+const COLOUR_LETTER = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+/** A card in hand against a discard cost's words ("a land card", "a creature card", "a red card", "a nonland card"). */
+function cardWordsOk(words, o) {
+  if (!words || !words.length) return true;
+  return words.some(w => w === 'nonland' ? !o.def.isLand : w === 'land' ? o.def.isLand : /^non/.test(w) && COLOUR_LETTER[w.slice(3)] ? !(o.def.colors || []).includes(COLOUR_LETTER[w.slice(3)])
+    : COLOUR_LETTER[w] ? (o.def.colors || []).includes(COLOUR_LETTER[w]) : o.def.types.has(w) || o.def.subLc.includes(w) || (w === 'historic' && (o.def.isLegendary || o.def.types.has('artifact') || o.def.subLc.includes('saga'))));
+}
+
+/**
+ * (P11b) The default way to pay a remove-counter cost from other permanents (Game#counterPay's rc with rc.from): [[obj, kind, n]…].
+ * Counters that hurt their permanent first (-1/-1, stun, time …), then ordinary kinds, +1/+1 next, loyalty last (and never a
+ * planeswalker's last); "a counter from a creature" (not "among") takes them all from one permanent.
+ */
+const COST_BAD = new Set(['-1/-1', 'stun', 'time', 'bounty', 'doom', 'ice']);
+function counterPlan(rc) {
+  const ok = k => rc.kinds ? rc.kinds.includes(k) : rc.kind === 'any' || k === rc.kind;
+  const rank = (o, k, c) => COST_BAD.has(k) ? 0 : k === 'loyalty' ? (c <= 1 ? 9 : 5) : k === 'lore' ? 7 : k === '+1/+1' ? 3 : 1;   // (a Saga's lore counters: its later chapters wait)
+  const units = o => Object.entries(o.counters || {}).filter(([k, c]) => c > 0 && ok(k)).sort((a, b) => rank(o, a[0], a[1]) - rank(o, b[0], b[1]) || b[1] - a[1]);
+  const take = (list, n) => { const out = []; for (const [o, k, c] of list) { if (n <= 0) break; const m = Math.min(c, n); out.push([o, k, m]); n -= m; } return n > 0 ? null : out; };
+  const score = plan => plan.reduce((s, [o, k, m]) => s + m * rank(o, k, (o.counters || {})[k] || 0), 0);
+  if (rc.from.among) return take(rc.cands.flatMap(o => units(o).map(([k, c]) => [o, k, c])).sort((a, b) => rank(a[0], a[1], a[2]) - rank(b[0], b[1], b[2])), rc.n) || [];
+  const plans = rc.cands.map(o => take(units(o).map(([k, c]) => [o, k, c]), rc.n)).filter(Boolean).sort((a, b) => score(a) - score(b));
+  return plans[0] || [];
+}
+
+/** A cost filter in words for the person ("Elves", "artifact or creature"). */
+function fwords(f, n) {
+  const pl = w => n === 1 ? w : (Object.keys(PLURAL).find(k => PLURAL[k] === w) || (w.endsWith('y') ? w.slice(0, -1) + 'ies' : w + 's'));
+  const nouns = f.subs.concat(f.types).map(pl);
+  return [f.nontoken ? 'nontoken' : '', f.legendary ? 'legendary' : '', f.colours.join(' or ')].concat(nouns.length ? [nouns.join(f.anyOf ? ' or ' : ' ')] : [pl('permanent')]).filter(Boolean).join(' ');
+}
+module.exports = { counterPlan, fwords, othersCuts, aimsAtAbility, saysTarget, boastTwice, cardWordsOk, read, parse, readRow, timing, counterCost, costPart, cutOf, filterWords, fits, printedLine };

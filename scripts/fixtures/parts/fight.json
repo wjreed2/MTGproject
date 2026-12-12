@@ -1,0 +1,1230 @@
+{
+ "part": "fight",
+ "ops": [
+  "fight"
+ ],
+ "rows": [
+  {
+   "card": "Prey Upon",
+   "variation": "target_own vs not_yours: both chosen as it is cast; each deals its power to the other",
+   "text": "Target creature you control fights target creature you don't control.",
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Prey Upon",
+     "aims": [
+      "me:Craw Wurm",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "me:Craw Wurm": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "Craw Wurm has 3 damage": "wurmDmg3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Prey Upon",
+   "variation": "target_own vs not_yours: the AI chooses (its biggest creature, a creature it kills)",
+   "text": "Target creature you control fights target creature you don't control.",
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Shivan Dragon"
+    },
+    {
+     "cast": "me:Prey Upon"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "me:Craw Wurm": "battlefield",
+      "op:Shivan Dragon": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Prey Upon",
+   "variation": "target_own vs not_yours: the second target is gone on resolution, no damage to either (701.14b, 608.2b)",
+   "text": "Target creature you control fights target creature you don't control.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Prey Upon",
+     "aims": [
+      "me:Hill Giant",
+      "op:Craw Wurm"
+     ],
+     "hold": true
+    },
+    {
+     "leave": "op:Craw Wurm",
+     "to": "hand"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "expect": {
+      "Hill Giant has no damage": "giantNoDmg"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Prey Upon",
+   "variation": "target_own vs not_yours: the person's seat chooses both targets",
+   "text": "Target creature you control fights target creature you don't control.",
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Goblin Piker"
+    },
+    {
+     "cast": "me:Prey Upon"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Goblin Piker": "battlefield",
+      "me:Llanowar Elves": "battlefield"
+     }
+    },
+    {
+     "asked": {
+      "targets": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Craw Wurm",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Bushwhack",
+   "variation": "target_own vs not_yours (a mode)",
+   "text": "Target creature you control fights target creature you don't control.",
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Bushwhack",
+     "modes": [
+      1
+     ],
+     "aims": [
+      "me:Craw Wurm",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Domri, Anarch of Bolas",
+   "variation": "target_own vs not_yours (loyalty)",
+   "text": "−2: Target creature you control fights target creature you don't control.",
+   "steps": [
+    {
+     "put": "me:Domri, Anarch of Bolas",
+     "counters": {
+      "loyalty": 3
+     }
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Domri, Anarch of Bolas",
+     "loyalty": 1,
+     "aims": [
+      "me:Craw Wurm",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pit Fight",
+   "variation": "target_own vs other: another target creature, any controller's",
+   "text": "Target creature you control fights another target creature.",
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Pit Fight",
+     "aims": [
+      "me:Craw Wurm",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ulvenwald Tracker",
+   "variation": "target_own vs other: two of your own creatures fight",
+   "text": "{1}{G}, {T}: Target creature you control fights another target creature.",
+   "steps": [
+    {
+     "put": "me:Ulvenwald Tracker"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "activate": "me:Ulvenwald Tracker",
+     "aims": [
+      "me:Craw Wurm",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "me:Craw Wurm": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Domri Rade",
+   "variation": "target_own vs other",
+   "text": "−2: Target creature you control fights another target creature.",
+   "steps": [
+    {
+     "put": "me:Domri Rade",
+     "counters": {
+      "loyalty": 3
+     }
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Domri Rade",
+     "loyalty": 1,
+     "aims": [
+      "me:Craw Wurm",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Clash of Titans",
+   "variation": "target_any vs other: target creature fights another target creature (two opponents' creatures)",
+   "text": "Target creature fights another target creature.",
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Clash of Titans",
+     "aims": [
+      "op:Craw Wurm",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Craw Wurm": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Brash Taunter",
+   "variation": "self vs other: this creature fights another target creature",
+   "text": "{2}{R}, {T}: This creature fights another target creature.",
+   "steps": [
+    {
+     "put": "me:Brash Taunter"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Brash Taunter",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Brash Taunter": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant has 1 damage": "giantDmg1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Golden Guardian // Gold-Forge Garrison",
+   "variation": "self vs other_yours: this creature fights another target creature you control",
+   "text": "{2}: This creature fights another target creature you control.",
+   "steps": [
+    {
+     "put": "me:Golden Guardian"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Goblin Piker"
+    },
+    {
+     "activate": "me:Golden Guardian",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "op:Goblin Piker": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hivespine Wolverine",
+   "variation": "self vs token: this creature fights target creature token (a mode)",
+   "text": "This creature fights target creature token.",
+   "steps": [
+    {
+     "put": "op:Hollowhenge Overlord"
+    },
+    {
+     "fire": "op:Hollowhenge Overlord"
+    },
+    {
+     "put": "me:Hivespine Wolverine"
+    },
+    {
+     "fire": "me:Hivespine Wolverine",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "count": {
+      "op:Wolf Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kogla, the Titan Ape",
+   "variation": "it (its own enters trigger) vs not_yours, up to one",
+   "text": "When Kogla enters, it fights up to one target creature you don't control.",
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "me:Kogla, the Titan Ape"
+    },
+    {
+     "fire": "me:Kogla, the Titan Ape",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "where": {
+      "op:Craw Wurm": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kogla, the Titan Ape",
+   "variation": "it vs not_yours, up to one: none chosen, nothing happens",
+   "text": "When Kogla enters, it fights up to one target creature you don't control.",
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "me:Kogla, the Titan Ape"
+    },
+    {
+     "fire": "me:Kogla, the Titan Ape",
+     "decline": true
+    },
+    {
+     "where": {
+      "op:Craw Wurm": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Apex Altisaur",
+   "variation": "it vs not_yours, up to one (enrage)",
+   "text": "Enrage — Whenever this creature is dealt damage, it fights up to one target creature you don't control.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Apex Altisaur"
+    },
+    {
+     "fire": "me:Apex Altisaur",
+     "k": 1,
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thorn Mammoth",
+   "variation": "self vs not_yours, up to one",
+   "text": "Whenever this creature or another creature you control enters, this creature fights up to one target creature you don't control.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Thorn Mammoth"
+    },
+    {
+     "fire": "me:Thorn Mammoth",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wicked Wolf",
+   "variation": "it vs not_yours, up to one (enters)",
+   "text": "When this creature enters, it fights up to one target creature you don't control.",
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Wicked Wolf"
+    },
+    {
+     "fire": "me:Wicked Wolf",
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "where": {
+      "op:Llanowar Elves": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Primal Might",
+   "variation": "it (the creature the pump targeted) vs not_yours, up to one",
+   "text": "Target creature you control gets +X/+X until end of turn. Then it fights up to one target creature you don't control.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Primal Might",
+     "x": 3,
+     "aims": [
+      "me:Llanowar Elves",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "me:Llanowar Elves": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Savage Stomp",
+   "variation": "it (that creature, after a counter) vs not_yours",
+   "text": "Put a +1/+1 counter on target creature you control. Then that creature fights target creature you don't control.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Savage Stomp",
+     "aims": [
+      "me:Hill Giant",
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "where": {
+      "op:Craw Wurm": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hunt the Weak",
+   "variation": "it (that creature, after a counter) vs not_yours",
+   "text": "Put a +1/+1 counter on target creature you control. Then that creature fights target creature you don't control.",
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Hunt the Weak",
+     "aims": [
+      "me:Craw Wurm",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Epic Confrontation",
+   "variation": "it vs not_yours (after a pump)",
+   "text": "Target creature you control gets +1/+2 until end of turn. It fights target creature you don't control.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Epic Confrontation",
+     "aims": [
+      "me:Hill Giant",
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "op:Craw Wurm": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Foe-Razer Regent",
+   "variation": "it, you may (the person declines: no fight)",
+   "text": "When this creature enters, you may have it fight target creature you don't control.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Foe-Razer Regent"
+    },
+    {
+     "fire": "me:Foe-Razer Regent"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "asked": {
+      "may": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may": false,
+    "targets": "Hill Giant"
+   }
+  },
+  {
+   "card": "Foe-Razer Regent",
+   "variation": "it, you may (accepts)",
+   "text": "When this creature enters, you may have it fight target creature you don't control.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Foe-Razer Regent"
+    },
+    {
+     "fire": "me:Foe-Razer Regent",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Warbriar Blessing",
+   "variation": "attached: enchanted creature fights up to one target creature you don't control",
+   "text": "When this Aura enters, enchanted creature fights up to one target creature you don't control.",
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Warbriar Blessing",
+     "attach": "me:Craw Wurm"
+    },
+    {
+     "fire": "me:Warbriar Blessing",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pitiless Fists",
+   "variation": "attached vs opp, up to one",
+   "text": "When this Aura enters, enchanted creature fights up to one target creature an opponent controls.",
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Pitiless Fists",
+     "attach": "me:Craw Wurm"
+    },
+    {
+     "fire": "me:Pitiless Fists",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Karplusan Yeti",
+   "variation": "mutual: ~ deals damage equal to its power to target creature, that creature to ~",
+   "text": "{T}: Karplusan Yeti deals damage equal to its power to target creature. That creature deals damage equal to its power to Karplusan Yeti.",
+   "steps": [
+    {
+     "put": "me:Karplusan Yeti"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Karplusan Yeti",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "where": {
+      "me:Karplusan Yeti": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rabid Bite",
+   "variation": "not a fight: deals damage equal to its power (one-sided; the damage part)",
+   "text": "Target creature you control deals damage equal to its power to target creature or planeswalker you don't control.",
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Rabid Bite",
+     "aims": [
+      "me:Craw Wurm",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "Craw Wurm has no damage": "wurmNoDmg"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ram Through",
+   "variation": "not a fight: one-sided, excess to the controller with trample (the damage part)",
+   "text": "Target creature you control deals damage equal to its power to target creature you don't control.",
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Ram Through",
+     "aims": [
+      "me:Craw Wurm",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "Craw Wurm has no damage": "wurmNoDmg"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Prey Upon",
+   "variation": "deathtouch of either creature: 1 damage is lethal (Typhoid Rats)",
+   "text": "Target creature you control fights target creature you don't control.",
+   "steps": [
+    {
+     "put": "me:Typhoid Rats"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Prey Upon",
+     "aims": [
+      "me:Typhoid Rats",
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "where": {
+      "op:Craw Wurm": "graveyard",
+      "me:Typhoid Rats": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tail Swipe",
+   "variation": "T63 those creatures: the AI picks its biggest creature; the pump goes on that same creature",
+   "text": "Choose target creature you control and target creature you don't control. If you cast this spell during your main phase, the creature you control gets +1/+1 until end of turn. Then those creatures fight each other.",
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Tail Swipe"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "Craw Wurm is 7 power": "wurmPow7",
+      "Craw Wurm has 3 damage": "wurmDmg3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Grim Contest",
+   "variation": "tail: unread",
+   "text": "Each of those creatures deals damage equal to its toughness to the other.",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Tail Swipe",
+   "variation": "T63 those creatures (both targets named first): main-phase +1/+1 on the creature you control, then it fights",
+   "text": "Choose target creature you control and target creature you don't control. If you cast this spell during your main phase, the creature you control gets +1/+1 until end of turn. Then those creatures fight each other.",
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Tail Swipe"
+    },
+    {
+     "asked": {
+      "targets": true
+     }
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "me:Craw Wurm": "battlefield",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant has 2 damage (Elves pumped to 2/2)": "giantDmg2",
+      "Craw Wurm untouched": "wurmNoDmg"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tail Swipe",
+   "variation": "T63 those creatures, three seats: the second target is the chosen opponent's creature only",
+   "text": "Then those creatures fight each other.",
+   "seats": 3,
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Tail Swipe"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "op2:Hill Giant": "battlefield",
+      "op:Craw Wurm": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "op2's Hill Giant has 2 damage": "giant2Dmg2",
+      "op's Craw Wurm untouched": "opWurmNoDmg"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blizzard Brawl",
+   "variation": "T63 those creatures: no three snow permanents, no +1/+0 and indestructible",
+   "text": "If you control three or more snow permanents, the creature you control gets +1/+0 and gains indestructible until end of turn. Then those creatures fight each other.",
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Blizzard Brawl"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant has 1 damage": "giantDmg1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blizzard Brawl",
+   "variation": "T63 those creatures: three snow permanents, the creature you control gets +1/+0 and indestructible, then fights",
+   "text": "If you control three or more snow permanents, the creature you control gets +1/+0 and gains indestructible until end of turn. Then those creatures fight each other.",
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Snow-Covered Forest#3"
+    },
+    {
+     "put": "me:Snow-Covered Forest"
+    },
+    {
+     "put": "me:Snow-Covered Forest"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Blizzard Brawl"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant has 2 damage": "giantDmg2",
+      "Craw Wurm untouched": "wurmNoDmg"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hog-Monkey Rampage",
+   "variation": "T86 those creatures + put_counter: power 4 or greater, the +1/+1 counter goes on the fight's own target (one target, not a second pick), then it fights",
+   "text": "Put a +1/+1 counter on the creature you control if it has power 4 or greater. Then those creatures fight each other.",
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Craw Wurm",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Hog-Monkey Rampage"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "me:Llanowar Elves": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "Craw Wurm is 7 power (the counter)": "wurmPow7",
+      "Craw Wurm has 3 damage": "wurmDmg3",
+      "Elves got no counter": "elvesNoCtr"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Hog-Monkey Rampage",
+   "variation": "T86 those creatures + put_counter: power under 4, no counter on it or on anything else, it still fights",
+   "text": "Put a +1/+1 counter on the creature you control if it has power 4 or greater. Then those creatures fight each other.",
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Hog-Monkey Rampage"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant has 1 damage": "giantDmg1",
+      "Craw Wurm got no counter": "wurmPow6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hog-Monkey Rampage",
+   "variation": "T86 three seats: the AI caster's counter goes on its own creature; only the creature it fought is dealt damage, the other opponent's is untouched",
+   "text": "Put a +1/+1 counter on the creature you control if it has power 4 or greater. Then those creatures fight each other.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Hog-Monkey Rampage"
+    },
+    {
+     "where": {
+      "op:Gray Ogre": "graveyard",
+      "op2:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "Craw Wurm is 7 power": "wurmPow7",
+      "Craw Wurm has 2 damage": "wurmDmg2",
+      "op2's Giant untouched": "giant2NoDmg",
+      "op2's Giant got no counter": "giant2NoCtr"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Longstalk Brawl",
+   "variation": "T86 those creatures + put_counter 'if the gift was promised', three seats: the promised opponent gets the tapped Fish, the counter goes on the fight's own target",
+   "text": "Put a +1/+1 counter on the creature you control if the gift was promised. Then those creatures fight each other.",
+   "seats": 3,
+   "human": "me",
+   "answers": {
+    "gift": true,
+    "targets": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Longstalk Brawl"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "op2:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "op2's Hill Giant has 2 damage (Elves 2/2)": "giant2Dmg2",
+      "Craw Wurm got no counter": "wurmPow6",
+      "exactly one opponent has a tapped Fish": "oneFish",
+      "the caster has no Fish": "meNoFish"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Longstalk Brawl",
+   "variation": "T86 no gift: no Fish, no counter, the creatures fight",
+   "text": "Put a +1/+1 counter on the creature you control if the gift was promised. Then those creatures fight each other.",
+   "human": "me",
+   "answers": {
+    "gift": false,
+    "targets": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Longstalk Brawl"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant has 1 damage": "giantDmg1",
+      "no Fish anywhere": "noFish"
+     }
+    }
+   ]
+  }
+ ]
+}

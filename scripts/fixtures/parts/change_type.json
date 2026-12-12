@@ -1,0 +1,4078 @@
+{
+ "part": "change_type",
+ "rows": [
+  {
+   "card": "Creeping Tar Pit",
+   "variation": "land becomes N/N until end of turn",
+   "text": "Until end of turn, this land becomes a 3/2 blue and black Elemental creature. It's still a land.",
+   "steps": [
+    {
+     "put": "me:Creeping Tar Pit"
+    },
+    {
+     "is": {
+      "me:Creeping Tar Pit": {
+       "colors": "",
+       "creature": false,
+       "types": [
+        "land"
+       ],
+       "notTypes": [
+        "creature"
+       ]
+      }
+     }
+    },
+    {
+     "activate": "me:Creeping Tar Pit"
+    },
+    {
+     "is": {
+      "me:Creeping Tar Pit": {
+       "types": [
+        "land",
+        "creature"
+       ],
+       "subs": [
+        "elemental"
+       ],
+       "colors": "UB",
+       "pt": "3/2",
+       "creature": true,
+       "tapsForMana": true,
+       "canAttack": true
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Creeping Tar Pit": {
+       "colors": "",
+       "notSubs": [
+        "elemental"
+       ],
+       "creature": false,
+       "types": [
+        "land"
+       ],
+       "notTypes": [
+        "creature"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Celestial Colonnade",
+   "variation": "land becomes N/N until end of turn",
+   "text": "Until end of turn, this land becomes a 4/4 white and blue Elemental creature with flying and vigilance. It's still a land.",
+   "steps": [
+    {
+     "put": "me:Celestial Colonnade"
+    },
+    {
+     "activate": "me:Celestial Colonnade"
+    },
+    {
+     "is": {
+      "me:Celestial Colonnade": {
+       "types": [
+        "land",
+        "creature"
+       ],
+       "subs": [
+        "elemental"
+       ],
+       "colors": "WU",
+       "pt": "4/4",
+       "kws": [
+        "flying",
+        "vigilance"
+       ]
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Celestial Colonnade": {
+       "colors": "",
+       "notKws": [
+        "flying",
+        "vigilance"
+       ],
+       "creature": false,
+       "types": [
+        "land"
+       ],
+       "notTypes": [
+        "creature"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hall of Storm Giants",
+   "variation": "land becomes N/N until end of turn",
+   "text": "Until end of turn, this land becomes a 7/7 blue Giant creature with ward {3}. It's still a land.",
+   "steps": [
+    {
+     "put": "me:Hall of Storm Giants"
+    },
+    {
+     "activate": "me:Hall of Storm Giants"
+    },
+    {
+     "is": {
+      "me:Hall of Storm Giants": {
+       "types": [
+        "land",
+        "creature"
+       ],
+       "subs": [
+        "giant"
+       ],
+       "colors": "U",
+       "pt": "7/7",
+       "kws": [
+        "ward"
+       ]
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Hall of Storm Giants": {
+       "notKws": [
+        "ward"
+       ],
+       "creature": false,
+       "types": [
+        "land"
+       ],
+       "notTypes": [
+        "creature"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mishra's Factory",
+   "variation": "land becomes N/N until end of turn",
+   "text": "This land becomes a 2/2 Assembly-Worker artifact creature until end of turn. It's still a land.",
+   "steps": [
+    {
+     "put": "me:Mishra's Factory"
+    },
+    {
+     "activate": "me:Mishra's Factory"
+    },
+    {
+     "is": {
+      "me:Mishra's Factory": {
+       "types": [
+        "land",
+        "creature",
+        "artifact"
+       ],
+       "subs": [
+        "assembly-worker"
+       ],
+       "colors": "",
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Mishra's Factory": {
+       "notTypes": [
+        "creature",
+        "artifact"
+       ],
+       "creature": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Inkmoth Nexus",
+   "variation": "land becomes N/N until end of turn",
+   "text": "This land becomes a 1/1 Phyrexian Blinkmoth artifact creature with flying and infect until end of turn. It's still a land.",
+   "steps": [
+    {
+     "put": "me:Inkmoth Nexus"
+    },
+    {
+     "activate": "me:Inkmoth Nexus"
+    },
+    {
+     "is": {
+      "me:Inkmoth Nexus": {
+       "types": [
+        "land",
+        "creature",
+        "artifact"
+       ],
+       "subs": [
+        "phyrexian",
+        "blinkmoth"
+       ],
+       "pt": "1/1",
+       "kws": [
+        "flying",
+        "infect"
+       ]
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Inkmoth Nexus": {
+       "creature": false,
+       "notTypes": [
+        "creature",
+        "artifact"
+       ],
+       "notKws": [
+        "flying",
+        "infect"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Den of the Bugbear",
+   "variation": "land becomes N/N until end of turn",
+   "text": "Until end of turn, this land becomes a 3/2 red Goblin creature with \"Whenever this creature attacks, create a 1/1 red Goblin creature token that's tapped and attacking.\" It's still a land.",
+   "steps": [
+    {
+     "put": "me:Den of the Bugbear"
+    },
+    {
+     "activate": "me:Den of the Bugbear"
+    },
+    {
+     "is": {
+      "me:Den of the Bugbear": {
+       "types": [
+        "land",
+        "creature"
+       ],
+       "subs": [
+        "goblin"
+       ],
+       "colors": "R",
+       "pt": "3/2"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Den of the Bugbear": {
+       "colors": "",
+       "creature": false,
+       "types": [
+        "land"
+       ],
+       "notTypes": [
+        "creature"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Destiny Spinner",
+   "variation": "land becomes N/N until end of turn",
+   "text": "Target land you control becomes an X/X Elemental creature with trample and haste until end of turn, where X is the number of enchantments you control. It's still a land.",
+   "steps": [
+    {
+     "put": "me:Destiny Spinner"
+    },
+    {
+     "put": "me:Rancor",
+     "attach": "me:Destiny Spinner"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "activate": "me:Destiny Spinner",
+     "aim": "me:Forest"
+    },
+    {
+     "is": {
+      "me:Forest": {
+       "types": [
+        "land",
+        "creature"
+       ],
+       "subs": [
+        "elemental",
+        "forest"
+       ],
+       "pt": "2/2",
+       "kws": [
+        "trample",
+        "haste"
+       ],
+       "mana": "G"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Forest": {
+       "notKws": [
+        "trample",
+        "haste"
+       ],
+       "creature": false,
+       "types": [
+        "land"
+       ],
+       "notTypes": [
+        "creature"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nissa, Who Shakes the World",
+   "variation": "land becomes N/N for good",
+   "text": "Put three +1/+1 counters on up to one target noncreature land you control. Untap it. It becomes a 0/0 Elemental creature with haste that's still a land.",
+   "steps": [
+    {
+     "put": "me:Nissa, Who Shakes the World"
+    },
+    {
+     "put": "me:Forest",
+     "tapped": true
+    },
+    {
+     "activate": "me:Nissa, Who Shakes the World",
+     "loyalty": 0,
+     "aim": "me:Forest"
+    },
+    {
+     "is": {
+      "me:Forest": {
+       "types": [
+        "land",
+        "creature"
+       ],
+       "subs": [
+        "elemental",
+        "forest"
+       ],
+       "pt": "3/3",
+       "kws": [
+        "haste"
+       ]
+      }
+     }
+    },
+    {
+     "tapped": {
+      "me:Forest": false
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "turnOf": "op"
+    },
+    {
+     "turnOf": "me"
+    },
+    {
+     "is": {
+      "me:Forest": {
+       "types": [
+        "land",
+        "creature"
+       ],
+       "pt": "3/3",
+       "kws": [
+        "haste"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Soulstone Sanctuary",
+   "variation": "land becomes N/N for good",
+   "text": "This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.",
+   "steps": [
+    {
+     "put": "me:Soulstone Sanctuary"
+    },
+    {
+     "activate": "me:Soulstone Sanctuary"
+    },
+    {
+     "is": {
+      "me:Soulstone Sanctuary": {
+       "types": [
+        "land",
+        "creature"
+       ],
+       "subs": [
+        "goblin",
+        "elf",
+        "sliver"
+       ],
+       "pt": "3/3",
+       "kws": [
+        "vigilance"
+       ],
+       "colors": ""
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "turnOf": "op"
+    },
+    {
+     "turnOf": "me"
+    },
+    {
+     "is": {
+      "me:Soulstone Sanctuary": {
+       "types": [
+        "land",
+        "creature"
+       ],
+       "subs": [
+        "wizard"
+       ],
+       "pt": "3/3",
+       "kws": [
+        "vigilance"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Awakener Druid",
+   "variation": "land becomes N/N for as long as",
+   "text": "When this creature enters, target Forest becomes a 4/5 green Treefolk creature for as long as this creature remains on the battlefield. It's still a land.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "cast": "me:Awakener Druid",
+     "aim": "me:Forest"
+    },
+    {
+     "is": {
+      "me:Forest": {
+       "types": [
+        "land",
+        "creature"
+       ],
+       "subs": [
+        "treefolk",
+        "forest"
+       ],
+       "colors": "G",
+       "pt": "4/5"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Forest": {
+       "creature": true,
+       "pt": "4/5"
+      }
+     }
+    },
+    {
+     "leave": "me:Awakener Druid",
+     "why": "the Druid leaves"
+    },
+    {
+     "is": {
+      "me:Forest": {
+       "colors": "",
+       "notSubs": [
+        "treefolk"
+       ],
+       "creature": false,
+       "types": [
+        "land"
+       ],
+       "notTypes": [
+        "creature"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Skilled Animator",
+   "variation": "artifact becomes N/N for as long as",
+   "text": "When this creature enters, target artifact you control becomes an artifact creature with base power and toughness 5/5 for as long as this creature remains on the battlefield.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "cast": "me:Skilled Animator",
+     "aim": "me:Sol Ring"
+    },
+    {
+     "is": {
+      "me:Sol Ring": {
+       "types": [
+        "artifact",
+        "creature"
+       ],
+       "pt": "5/5",
+       "creature": true
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Sol Ring": {
+       "creature": true,
+       "pt": "5/5"
+      }
+     }
+    },
+    {
+     "leave": "me:Skilled Animator",
+     "why": "the Animator leaves"
+    },
+    {
+     "is": {
+      "me:Sol Ring": {
+       "creature": false,
+       "notTypes": [
+        "creature"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Minas Morgul, Dark Fortress",
+   "variation": "type for as long as a counter",
+   "text": "Put a shadow counter on target creature. For as long as that creature has a shadow counter on it, it's a Wraith in addition to its other types.",
+   "steps": [
+    {
+     "put": "me:Minas Morgul, Dark Fortress"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "activate": "me:Minas Morgul, Dark Fortress",
+     "aim": "me:Grizzly Bears"
+    },
+    {
+     "countersOf": {
+      "me:Grizzly Bears": {
+       "shadow": 1
+      }
+     }
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "subs": [
+        "wraith",
+        "bear"
+       ],
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "subs": [
+        "wraith",
+        "bear"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Xolatoyac, the Smiling Flood",
+   "variation": "type for as long as a counter",
+   "text": "Put a flood counter on target land. That land is an Island in addition to its other types for as long as it has a flood counter on it.",
+   "steps": [
+    {
+     "put": "me:Xolatoyac, the Smiling Flood"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "fire": "me:Xolatoyac, the Smiling Flood",
+     "k": 0,
+     "aim": "me:Forest"
+    },
+    {
+     "countersOf": {
+      "me:Forest": {
+       "flood": 1
+      }
+     }
+    },
+    {
+     "is": {
+      "me:Forest": {
+       "subs": [
+        "island",
+        "forest"
+       ],
+       "mana": "GU"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Forest": {
+       "subs": [
+        "island",
+        "forest"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Karn, the Great Creator",
+   "variation": "artifact becomes a creature until your next turn",
+   "text": "Until your next turn, up to one target noncreature artifact becomes an artifact creature with power and toughness each equal to its mana value.",
+   "steps": [
+    {
+     "put": "me:Karn, the Great Creator"
+    },
+    {
+     "put": "me:Mind Stone"
+    },
+    {
+     "activate": "me:Karn, the Great Creator",
+     "loyalty": 0,
+     "aim": "me:Mind Stone"
+    },
+    {
+     "is": {
+      "me:Mind Stone": {
+       "types": [
+        "artifact",
+        "creature"
+       ],
+       "pt": "2/2",
+       "creature": true
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "turnOf": "op"
+    },
+    {
+     "is": {
+      "me:Mind Stone": {
+       "creature": true,
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "turnOf": "me"
+    },
+    {
+     "is": {
+      "me:Mind Stone": {
+       "creature": false,
+       "notTypes": [
+        "creature"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sydri, Galvanic Genius",
+   "variation": "artifact becomes N/N until end of turn",
+   "text": "Target noncreature artifact becomes an artifact creature with power and toughness each equal to its mana value until end of turn.",
+   "steps": [
+    {
+     "put": "me:Sydri, Galvanic Genius"
+    },
+    {
+     "put": "op:Arcane Signet"
+    },
+    {
+     "activate": "me:Sydri, Galvanic Genius",
+     "k": 0,
+     "aim": "op:Arcane Signet"
+    },
+    {
+     "is": {
+      "op:Arcane Signet": {
+       "types": [
+        "artifact",
+        "creature"
+       ],
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "op:Arcane Signet": {
+       "creature": false,
+       "notTypes": [
+        "creature"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Guardian Idol",
+   "variation": "artifact becomes N/N until end of turn",
+   "text": "This artifact becomes a 2/2 Golem artifact creature until end of turn.",
+   "steps": [
+    {
+     "put": "me:Guardian Idol"
+    },
+    {
+     "activate": "me:Guardian Idol"
+    },
+    {
+     "is": {
+      "me:Guardian Idol": {
+       "types": [
+        "artifact",
+        "creature"
+       ],
+       "subs": [
+        "golem"
+       ],
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Guardian Idol": {
+       "creature": false,
+       "notTypes": [
+        "creature"
+       ],
+       "notSubs": [
+        "golem"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cyberdrive Awakener",
+   "variation": "artifact becomes N/N until end of turn",
+   "text": "When this creature enters, each noncreature artifact you control becomes a 4/4 artifact creature until end of turn.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Mind Stone"
+    },
+    {
+     "put": "op:Arcane Signet"
+    },
+    {
+     "cast": "me:Cyberdrive Awakener"
+    },
+    {
+     "is": {
+      "me:Sol Ring": {
+       "types": [
+        "artifact",
+        "creature"
+       ],
+       "pt": "4/4",
+       "kws": [
+        "flying"
+       ]
+      },
+      "me:Mind Stone": {
+       "pt": "4/4",
+       "creature": true
+      },
+      "op:Arcane Signet": {
+       "creature": false
+      },
+      "me:Cyberdrive Awakener": {
+       "pt": "4/4"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Sol Ring": {
+       "creature": false,
+       "notKws": [
+        "flying"
+       ]
+      },
+      "me:Mind Stone": {
+       "creature": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tezzeret, Betrayer of Flesh",
+   "variation": "artifact becomes N/N for good",
+   "text": "Target artifact becomes an artifact creature. If it isn't a Vehicle, it has base power and toughness 4/4.",
+   "steps": [
+    {
+     "put": "me:Tezzeret, Betrayer of Flesh"
+    },
+    {
+     "put": "me:Mind Stone"
+    },
+    {
+     "activate": "me:Tezzeret, Betrayer of Flesh",
+     "loyalty": 1,
+     "aim": "me:Mind Stone"
+    },
+    {
+     "is": {
+      "me:Mind Stone": {
+       "types": [
+        "artifact",
+        "creature"
+       ],
+       "pt": "4/4"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "turnOf": "op"
+    },
+    {
+     "turnOf": "me"
+    },
+    {
+     "is": {
+      "me:Mind Stone": {
+       "creature": true,
+       "pt": "4/4"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ensoul Artifact",
+   "variation": "artifact becomes N/N for as long as",
+   "text": "Enchanted artifact is a creature with base power and toughness 5/5 in addition to its other types.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Ensoul Artifact",
+     "attach": "me:Sol Ring"
+    },
+    {
+     "is": {
+      "me:Sol Ring": {
+       "types": [
+        "artifact",
+        "creature"
+       ],
+       "pt": "5/5",
+       "mana": "C"
+      }
+     }
+    },
+    {
+     "addCounters": {
+      "me:Sol Ring": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "is": {
+      "me:Sol Ring": {
+       "pt": "6/6"
+      }
+     }
+    },
+    {
+     "leave": "me:Ensoul Artifact"
+    },
+    {
+     "is": {
+      "me:Sol Ring": {
+       "creature": false,
+       "notTypes": [
+        "creature"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "March of the Machines",
+   "variation": "artifact becomes N/N for as long as",
+   "text": "Each noncreature artifact is an artifact creature with power and toughness each equal to its mana value.",
+   "steps": [
+    {
+     "put": "me:Mind Stone"
+    },
+    {
+     "put": "op:Arcane Signet"
+    },
+    {
+     "put": "me:March of the Machines"
+    },
+    {
+     "is": {
+      "me:Mind Stone": {
+       "types": [
+        "artifact",
+        "creature"
+       ],
+       "pt": "2/2"
+      },
+      "op:Arcane Signet": {
+       "creature": true,
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "leave": "me:March of the Machines"
+    },
+    {
+     "is": {
+      "me:Mind Stone": {
+       "creature": false
+      },
+      "op:Arcane Signet": {
+       "creature": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mech Hangar",
+   "variation": "vehicle becomes a creature until end of turn",
+   "text": "Target Vehicle becomes an artifact creature until end of turn.",
+   "steps": [
+    {
+     "put": "me:Mech Hangar"
+    },
+    {
+     "put": "me:Smuggler's Copter"
+    },
+    {
+     "is": {
+      "me:Smuggler's Copter": {
+       "creature": false
+      }
+     }
+    },
+    {
+     "activate": "me:Mech Hangar",
+     "k": 0,
+     "aim": "me:Smuggler's Copter"
+    },
+    {
+     "is": {
+      "me:Smuggler's Copter": {
+       "types": [
+        "artifact",
+        "creature"
+       ],
+       "subs": [
+        "vehicle"
+       ],
+       "pt": "3/3",
+       "kws": [
+        "flying"
+       ]
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Smuggler's Copter": {
+       "creature": false,
+       "notTypes": [
+        "creature"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Peacewalker Colossus",
+   "variation": "vehicle becomes a creature until end of turn",
+   "text": "Another target Vehicle you control becomes an artifact creature until end of turn.",
+   "steps": [
+    {
+     "put": "me:Peacewalker Colossus"
+    },
+    {
+     "put": "me:Smuggler's Copter"
+    },
+    {
+     "activate": "me:Peacewalker Colossus",
+     "aim": "me:Smuggler's Copter"
+    },
+    {
+     "is": {
+      "me:Smuggler's Copter": {
+       "types": [
+        "artifact",
+        "creature"
+       ],
+       "pt": "3/3"
+      },
+      "me:Peacewalker Colossus": {
+       "creature": false
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Smuggler's Copter": {
+       "creature": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Guidelight Matrix",
+   "variation": "vehicle becomes a creature until end of turn",
+   "text": "Target Vehicle you control becomes an artifact creature until end of turn.",
+   "steps": [
+    {
+     "put": "me:Guidelight Matrix",
+     "quiet": true
+    },
+    {
+     "put": "me:Smuggler's Copter"
+    },
+    {
+     "activate": "me:Guidelight Matrix",
+     "k": 1,
+     "aim": "me:Smuggler's Copter"
+    },
+    {
+     "is": {
+      "me:Smuggler's Copter": {
+       "types": [
+        "artifact",
+        "creature"
+       ],
+       "pt": "3/3"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Smuggler's Copter": {
+       "creature": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tezzeret, Betrayer of Flesh",
+   "variation": "vehicle becomes a creature for good",
+   "text": "Target artifact becomes an artifact creature. If it isn't a Vehicle, it has base power and toughness 4/4.",
+   "steps": [
+    {
+     "put": "me:Tezzeret, Betrayer of Flesh"
+    },
+    {
+     "put": "me:Smuggler's Copter"
+    },
+    {
+     "activate": "me:Tezzeret, Betrayer of Flesh",
+     "loyalty": 1,
+     "aim": "me:Smuggler's Copter"
+    },
+    {
+     "is": {
+      "me:Smuggler's Copter": {
+       "types": [
+        "artifact",
+        "creature"
+       ],
+       "pt": "3/3"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Smuggler's Copter": {
+       "creature": true,
+       "pt": "3/3"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Urborg, Tomb of Yawgmoth",
+   "variation": "in addition to its other types",
+   "text": "Each land is a Swamp in addition to its other land types.",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Mountain"
+    },
+    {
+     "put": "me:Urborg, Tomb of Yawgmoth"
+    },
+    {
+     "is": {
+      "me:Island": {
+       "subs": [
+        "island",
+        "swamp"
+       ],
+       "mana": "UB"
+      },
+      "op:Mountain": {
+       "subs": [
+        "mountain",
+        "swamp"
+       ],
+       "mana": "RB"
+      },
+      "me:Urborg, Tomb of Yawgmoth": {
+       "subs": [
+        "swamp"
+       ],
+       "mana": "B",
+       "legendary": true
+      }
+     }
+    },
+    {
+     "leave": "me:Urborg, Tomb of Yawgmoth"
+    },
+    {
+     "is": {
+      "me:Island": {
+       "notSubs": [
+        "swamp"
+       ],
+       "mana": "U"
+      },
+      "op:Mountain": {
+       "notSubs": [
+        "swamp"
+       ],
+       "mana": "R"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Yavimaya, Cradle of Growth",
+   "variation": "in addition to its other types",
+   "text": "Each land is a Forest in addition to its other land types.",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Mountain"
+    },
+    {
+     "put": "me:Yavimaya, Cradle of Growth"
+    },
+    {
+     "is": {
+      "me:Island": {
+       "subs": [
+        "island",
+        "forest"
+       ],
+       "mana": "UG"
+      },
+      "op:Mountain": {
+       "subs": [
+        "mountain",
+        "forest"
+       ],
+       "mana": "RG"
+      },
+      "me:Yavimaya, Cradle of Growth": {
+       "subs": [
+        "forest"
+       ],
+       "mana": "G",
+       "legendary": true
+      }
+     }
+    },
+    {
+     "leave": "me:Yavimaya, Cradle of Growth"
+    },
+    {
+     "is": {
+      "me:Island": {
+       "notSubs": [
+        "forest"
+       ],
+       "mana": "U"
+      },
+      "op:Mountain": {
+       "notSubs": [
+        "forest"
+       ],
+       "mana": "R"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dryad of the Ilysian Grove",
+   "variation": "in addition to its other types",
+   "text": "Lands you control are every basic land type in addition to their other types.",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Creeping Tar Pit"
+    },
+    {
+     "put": "op:Mountain"
+    },
+    {
+     "put": "me:Dryad of the Ilysian Grove"
+    },
+    {
+     "is": {
+      "me:Island": {
+       "subs": [
+        "island",
+        "forest",
+        "plains",
+        "swamp",
+        "mountain"
+       ],
+       "mana": "WUBRG",
+       "types": [
+        "land"
+       ]
+      },
+      "me:Creeping Tar Pit": {
+       "subs": [
+        "island",
+        "forest",
+        "plains",
+        "swamp",
+        "mountain"
+       ],
+       "mana": "WUBRG",
+       "acts": 1
+      },
+      "op:Mountain": {
+       "notSubs": [
+        "island",
+        "forest"
+       ],
+       "mana": "R"
+      }
+     }
+    },
+    {
+     "leave": "me:Dryad of the Ilysian Grove"
+    },
+    {
+     "is": {
+      "me:Island": {
+       "notSubs": [
+        "forest",
+        "plains",
+        "swamp",
+        "mountain"
+       ],
+       "mana": "U"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Prismatic Omen",
+   "variation": "in addition to its other types",
+   "text": "Lands you control are every basic land type in addition to their other types.",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Creeping Tar Pit"
+    },
+    {
+     "put": "op:Mountain"
+    },
+    {
+     "put": "me:Prismatic Omen"
+    },
+    {
+     "is": {
+      "me:Island": {
+       "subs": [
+        "island",
+        "forest",
+        "plains",
+        "swamp",
+        "mountain"
+       ],
+       "mana": "WUBRG",
+       "types": [
+        "land"
+       ]
+      },
+      "me:Creeping Tar Pit": {
+       "subs": [
+        "island",
+        "forest",
+        "plains",
+        "swamp",
+        "mountain"
+       ],
+       "mana": "WUBRG",
+       "acts": 1
+      },
+      "op:Mountain": {
+       "notSubs": [
+        "island",
+        "forest"
+       ],
+       "mana": "R"
+      }
+     }
+    },
+    {
+     "leave": "me:Prismatic Omen"
+    },
+    {
+     "is": {
+      "me:Island": {
+       "notSubs": [
+        "forest",
+        "plains",
+        "swamp",
+        "mountain"
+       ],
+       "mana": "U"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Leyline of the Guildpact",
+   "variation": "in addition to its other types",
+   "text": "Lands you control are every basic land type in addition to their other types.",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Creeping Tar Pit"
+    },
+    {
+     "put": "op:Mountain"
+    },
+    {
+     "put": "me:Leyline of the Guildpact"
+    },
+    {
+     "is": {
+      "me:Island": {
+       "subs": [
+        "island",
+        "forest",
+        "plains",
+        "swamp",
+        "mountain"
+       ],
+       "mana": "WUBRG",
+       "types": [
+        "land"
+       ]
+      },
+      "me:Creeping Tar Pit": {
+       "subs": [
+        "island",
+        "forest",
+        "plains",
+        "swamp",
+        "mountain"
+       ],
+       "mana": "WUBRG",
+       "acts": 1
+      },
+      "op:Mountain": {
+       "notSubs": [
+        "island",
+        "forest"
+       ],
+       "mana": "R"
+      }
+     }
+    },
+    {
+     "leave": "me:Leyline of the Guildpact"
+    },
+    {
+     "is": {
+      "me:Island": {
+       "notSubs": [
+        "forest",
+        "plains",
+        "swamp",
+        "mountain"
+       ],
+       "mana": "U"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blood Moon",
+   "variation": "replacing its other types",
+   "text": "Nonbasic lands are Mountains.",
+   "steps": [
+    {
+     "put": "me:Creeping Tar Pit"
+    },
+    {
+     "put": "op:Command Tower"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "op:Urborg, Tomb of Yawgmoth"
+    },
+    {
+     "put": "me:Blood Moon"
+    },
+    {
+     "is": {
+      "me:Creeping Tar Pit": {
+       "subs": [
+        "mountain"
+       ],
+       "mana": "R",
+       "acts": 0,
+       "types": [
+        "land"
+       ]
+      },
+      "op:Command Tower": {
+       "subs": [
+        "mountain"
+       ],
+       "mana": "R"
+      },
+      "me:Forest": {
+       "subs": [
+        "forest"
+       ],
+       "notSubs": [
+        "mountain",
+        "swamp"
+       ],
+       "mana": "G"
+      },
+      "op:Urborg, Tomb of Yawgmoth": {
+       "subs": [
+        "mountain"
+       ],
+       "notSubs": [
+        "swamp"
+       ],
+       "mana": "R",
+       "legendary": true
+      }
+     }
+    },
+    {
+     "leave": "me:Blood Moon"
+    },
+    {
+     "is": {
+      "me:Creeping Tar Pit": {
+       "notSubs": [
+        "mountain"
+       ],
+       "mana": "BU",
+       "acts": 1
+      },
+      "me:Forest": {
+       "subs": [
+        "forest",
+        "swamp"
+       ],
+       "mana": "BG"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Magus of the Moon",
+   "variation": "replacing its other types",
+   "text": "Nonbasic lands are Mountains.",
+   "steps": [
+    {
+     "put": "me:Creeping Tar Pit"
+    },
+    {
+     "put": "op:Command Tower"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "op:Urborg, Tomb of Yawgmoth"
+    },
+    {
+     "put": "me:Magus of the Moon"
+    },
+    {
+     "is": {
+      "me:Creeping Tar Pit": {
+       "subs": [
+        "mountain"
+       ],
+       "mana": "R",
+       "acts": 0,
+       "types": [
+        "land"
+       ]
+      },
+      "op:Command Tower": {
+       "subs": [
+        "mountain"
+       ],
+       "mana": "R"
+      },
+      "me:Forest": {
+       "subs": [
+        "forest"
+       ],
+       "notSubs": [
+        "mountain",
+        "swamp"
+       ],
+       "mana": "G"
+      },
+      "op:Urborg, Tomb of Yawgmoth": {
+       "subs": [
+        "mountain"
+       ],
+       "notSubs": [
+        "swamp"
+       ],
+       "mana": "R",
+       "legendary": true
+      }
+     }
+    },
+    {
+     "leave": "me:Magus of the Moon"
+    },
+    {
+     "is": {
+      "me:Creeping Tar Pit": {
+       "notSubs": [
+        "mountain"
+       ],
+       "mana": "BU",
+       "acts": 1
+      },
+      "me:Forest": {
+       "subs": [
+        "forest",
+        "swamp"
+       ],
+       "mana": "BG"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spreading Seas",
+   "variation": "replacing its other types",
+   "text": "Enchanted land is an Island.",
+   "steps": [
+    {
+     "put": "op:Forest"
+    },
+    {
+     "put": "op:Creeping Tar Pit"
+    },
+    {
+     "put": "me:Spreading Seas",
+     "attach": "op:Forest",
+     "quiet": true
+    },
+    {
+     "put": "me:Spreading Seas#2",
+     "attach": "op:Creeping Tar Pit",
+     "quiet": true
+    },
+    {
+     "is": {
+      "op:Forest": {
+       "subs": [
+        "island"
+       ],
+       "notSubs": [
+        "forest"
+       ],
+       "mana": "U",
+       "types": [
+        "land"
+       ]
+      },
+      "op:Creeping Tar Pit": {
+       "subs": [
+        "island"
+       ],
+       "mana": "U",
+       "acts": 0
+      }
+     }
+    },
+    {
+     "leave": "me:Spreading Seas"
+    },
+    {
+     "is": {
+      "op:Forest": {
+       "subs": [
+        "forest"
+       ],
+       "notSubs": [
+        "island"
+       ],
+       "mana": "G"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Song of the Dryads",
+   "variation": "replacing its other types",
+   "text": "Enchanted permanent is a colorless Forest land.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Song of the Dryads",
+     "attach": "op:Serra Angel"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "types": [
+        "land"
+       ],
+       "notTypes": [
+        "creature"
+       ],
+       "subs": [
+        "forest"
+       ],
+       "notSubs": [
+        "angel"
+       ],
+       "colors": "",
+       "creature": false,
+       "mana": "G",
+       "notKws": [
+        "flying",
+        "vigilance"
+       ]
+      }
+     }
+    },
+    {
+     "leave": "me:Song of the Dryads"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "types": [
+        "creature"
+       ],
+       "notTypes": [
+        "land"
+       ],
+       "subs": [
+        "angel"
+       ],
+       "colors": "W",
+       "pt": "4/4",
+       "kws": [
+        "flying",
+        "vigilance"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Maskwood Nexus",
+   "variation": "is every creature type",
+   "text": "Creatures you control are every creature type.",
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Elvish Archdruid"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "2/2",
+       "notSubs": [
+        "elf"
+       ]
+      }
+     }
+    },
+    {
+     "put": "me:Maskwood Nexus"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "subs": [
+        "bear",
+        "elf",
+        "goblin",
+        "sliver",
+        "dragon"
+       ],
+       "pt": "3/3"
+      },
+      "op:Hill Giant": {
+       "notSubs": [
+        "elf"
+       ],
+       "pt": "3/3"
+      },
+      "me:Maskwood Nexus": {
+       "creature": false
+      }
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ],
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "subIn": {
+      "me:Hill Giant": {
+       "elf": true,
+       "giant": true
+      },
+      "op:Serra Angel": {
+       "elf": false
+      }
+     },
+     "why": "creature cards you own elsewhere"
+    },
+    {
+     "leave": "me:Maskwood Nexus"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "notSubs": [
+        "elf"
+       ],
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "subIn": {
+      "me:Hill Giant": {
+       "elf": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mirror Entity",
+   "variation": "is every creature type",
+   "text": "Until end of turn, creatures you control have base power and toughness X/X and gain all creature types.",
+   "steps": [
+    {
+     "put": "me:Mirror Entity"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Elvish Archdruid"
+    },
+    {
+     "activate": "me:Mirror Entity",
+     "x": 3
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "subs": [
+        "bear",
+        "elf",
+        "zombie"
+       ],
+       "pt": "4/4"
+      },
+      "me:Mirror Entity": {
+       "pt": "4/4",
+       "subs": [
+        "shapeshifter",
+        "elf"
+       ]
+      },
+      "me:Elvish Archdruid": {
+       "pt": "3/3"
+      },
+      "op:Hill Giant": {
+       "pt": "3/3",
+       "notSubs": [
+        "elf"
+       ]
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "notSubs": [
+        "elf"
+       ],
+       "pt": "2/2"
+      },
+      "me:Mirror Entity": {
+       "pt": "2/2"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mutavault",
+   "variation": "is every creature type",
+   "text": "This land becomes a 2/2 creature with all creature types until end of turn. It's still a land.",
+   "steps": [
+    {
+     "put": "me:Mutavault"
+    },
+    {
+     "put": "me:Elvish Archdruid"
+    },
+    {
+     "activate": "me:Mutavault"
+    },
+    {
+     "is": {
+      "me:Mutavault": {
+       "types": [
+        "land",
+        "creature"
+       ],
+       "subs": [
+        "elf",
+        "goblin",
+        "wizard"
+       ],
+       "pt": "3/3",
+       "colors": "",
+       "mana": "C"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Mutavault": {
+       "notSubs": [
+        "elf"
+       ],
+       "creature": false,
+       "types": [
+        "land"
+       ],
+       "notTypes": [
+        "creature"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Amoeboid Changeling",
+   "variation": "is every creature type",
+   "text": "Target creature gains all creature types until end of turn.",
+   "steps": [
+    {
+     "put": "me:Amoeboid Changeling"
+    },
+    {
+     "put": "me:Elvish Archdruid"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Amoeboid Changeling",
+     "k": 0,
+     "aim": "op:Hill Giant"
+    },
+    {
+     "is": {
+      "op:Hill Giant": {
+       "subs": [
+        "giant",
+        "elf",
+        "sliver"
+       ],
+       "pt": "3/3"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "op:Hill Giant": {
+       "notSubs": [
+        "elf"
+       ],
+       "subs": [
+        "giant"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Amoeboid Changeling",
+   "variation": "loses all creature types",
+   "text": "Target creature loses all creature types until end of turn.",
+   "steps": [
+    {
+     "put": "me:Amoeboid Changeling"
+    },
+    {
+     "put": "me:Elvish Archdruid"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "is": {
+      "me:Llanowar Elves": {
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "activate": "me:Amoeboid Changeling",
+     "k": 1,
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "is": {
+      "me:Llanowar Elves": {
+       "notSubs": [
+        "elf",
+        "druid"
+       ],
+       "pt": "1/1",
+       "types": [
+        "creature"
+       ]
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Llanowar Elves": {
+       "subs": [
+        "elf",
+        "druid"
+       ],
+       "pt": "2/2"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Darksteel Mutation",
+   "variation": "loses all abilities with a type change",
+   "text": "Enchanted creature is an Insect artifact creature with base power and toughness 0/1 and has indestructible, and it loses all other abilities, card types, and creature types.",
+   "steps": [
+    {
+     "put": "op:Prodigal Sorcerer"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Darksteel Mutation",
+     "attach": "op:Prodigal Sorcerer"
+    },
+    {
+     "put": "me:Darksteel Mutation#2",
+     "attach": "op:Serra Angel"
+    },
+    {
+     "is": {
+      "op:Prodigal Sorcerer": {
+       "types": [
+        "artifact",
+        "creature"
+       ],
+       "subs": [
+        "insect"
+       ],
+       "notSubs": [
+        "human",
+        "wizard"
+       ],
+       "pt": "0/1",
+       "kws": [
+        "indestructible"
+       ],
+       "acts": 0,
+       "colors": "U"
+      },
+      "op:Serra Angel": {
+       "subs": [
+        "insect"
+       ],
+       "notSubs": [
+        "angel"
+       ],
+       "pt": "0/1",
+       "kws": [
+        "indestructible"
+       ],
+       "notKws": [
+        "flying",
+        "vigilance"
+       ],
+       "colors": "W"
+      }
+     }
+    },
+    {
+     "leave": "me:Darksteel Mutation"
+    },
+    {
+     "is": {
+      "op:Prodigal Sorcerer": {
+       "notTypes": [
+        "artifact"
+       ],
+       "subs": [
+        "human",
+        "wizard"
+       ],
+       "pt": "1/1",
+       "acts": 1,
+       "notKws": [
+        "indestructible"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Imprisoned in the Moon",
+   "variation": "loses all abilities with a type change",
+   "text": "Enchanted permanent is a colorless land with \"{T}: Add {C}\" and loses all other card types and abilities.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Karn, the Great Creator"
+    },
+    {
+     "put": "me:Imprisoned in the Moon",
+     "attach": "op:Serra Angel"
+    },
+    {
+     "put": "me:Imprisoned in the Moon#2",
+     "attach": "op:Karn, the Great Creator"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "types": [
+        "land"
+       ],
+       "notTypes": [
+        "creature"
+       ],
+       "colors": "",
+       "creature": false,
+       "mana": "C",
+       "notKws": [
+        "flying"
+       ]
+      },
+      "op:Karn, the Great Creator": {
+       "types": [
+        "land"
+       ],
+       "notTypes": [
+        "planeswalker"
+       ],
+       "mana": "C"
+      }
+     }
+    },
+    {
+     "leave": "me:Imprisoned in the Moon"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "types": [
+        "creature"
+       ],
+       "notTypes": [
+        "land"
+       ],
+       "colors": "W",
+       "kws": [
+        "flying"
+       ],
+       "pt": "4/4"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kenrith's Transformation",
+   "variation": "loses all abilities with a type change",
+   "text": "Enchanted creature loses all abilities and is a green Elk creature with base power and toughness 3/3.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Prodigal Sorcerer"
+    },
+    {
+     "put": "me:Kenrith's Transformation",
+     "attach": "op:Serra Angel",
+     "quiet": true
+    },
+    {
+     "put": "me:Kenrith's Transformation#2",
+     "attach": "op:Prodigal Sorcerer",
+     "quiet": true
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "types": [
+        "creature"
+       ],
+       "subs": [
+        "elk"
+       ],
+       "notSubs": [
+        "angel"
+       ],
+       "colors": "G",
+       "pt": "3/3",
+       "notKws": [
+        "flying",
+        "vigilance"
+       ]
+      },
+      "op:Prodigal Sorcerer": {
+       "subs": [
+        "elk"
+       ],
+       "notSubs": [
+        "human",
+        "wizard"
+       ],
+       "colors": "G",
+       "pt": "3/3",
+       "acts": 0
+      }
+     }
+    },
+    {
+     "leave": "me:Kenrith's Transformation"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "subs": [
+        "angel"
+       ],
+       "notSubs": [
+        "elk"
+       ],
+       "colors": "W",
+       "pt": "4/4",
+       "kws": [
+        "flying"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Frogify",
+   "variation": "loses all abilities with a type change",
+   "text": "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Prodigal Sorcerer"
+    },
+    {
+     "put": "me:Frogify",
+     "attach": "op:Serra Angel",
+     "quiet": true
+    },
+    {
+     "put": "me:Frogify#2",
+     "attach": "op:Prodigal Sorcerer",
+     "quiet": true
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "types": [
+        "creature"
+       ],
+       "subs": [
+        "frog"
+       ],
+       "notSubs": [
+        "angel"
+       ],
+       "colors": "U",
+       "pt": "1/1",
+       "notKws": [
+        "flying",
+        "vigilance"
+       ]
+      },
+      "op:Prodigal Sorcerer": {
+       "subs": [
+        "frog"
+       ],
+       "notSubs": [
+        "human",
+        "wizard"
+       ],
+       "colors": "U",
+       "pt": "1/1",
+       "acts": 0
+      }
+     }
+    },
+    {
+     "leave": "me:Frogify"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "subs": [
+        "angel"
+       ],
+       "notSubs": [
+        "frog"
+       ],
+       "colors": "W",
+       "pt": "4/4",
+       "kws": [
+        "flying"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lignify",
+   "variation": "loses all abilities with a type change",
+   "text": "Enchanted creature is a Treefolk with base power and toughness 0/4 and loses all abilities.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Lignify",
+     "attach": "op:Serra Angel"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "types": [
+        "creature"
+       ],
+       "subs": [
+        "treefolk"
+       ],
+       "notSubs": [
+        "angel"
+       ],
+       "colors": "W",
+       "pt": "0/4",
+       "notKws": [
+        "flying",
+        "vigilance"
+       ]
+      }
+     }
+    },
+    {
+     "leave": "me:Lignify"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "subs": [
+        "angel"
+       ],
+       "pt": "4/4",
+       "kws": [
+        "flying"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Oko, Thief of Crowns",
+   "variation": "loses all abilities with a type change",
+   "text": "Target artifact or creature loses all abilities and becomes a green Elk creature with base power and toughness 3/3.",
+   "steps": [
+    {
+     "put": "me:Oko, Thief of Crowns"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "activate": "me:Oko, Thief of Crowns",
+     "loyalty": 1,
+     "aim": "op:Serra Angel"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "types": [
+        "creature"
+       ],
+       "subs": [
+        "elk"
+       ],
+       "notSubs": [
+        "angel"
+       ],
+       "colors": "G",
+       "pt": "3/3",
+       "notKws": [
+        "flying",
+        "vigilance"
+       ]
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "turnOf": "op"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "subs": [
+        "elk"
+       ],
+       "colors": "G",
+       "pt": "3/3",
+       "notKws": [
+        "flying"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Oko, Thief of Crowns",
+   "variation": "loses all abilities with a type change (an artifact)",
+   "text": "Target artifact or creature loses all abilities and becomes a green Elk creature with base power and toughness 3/3.",
+   "steps": [
+    {
+     "put": "me:Oko, Thief of Crowns"
+    },
+    {
+     "put": "op:Mind Stone"
+    },
+    {
+     "activate": "me:Oko, Thief of Crowns",
+     "loyalty": 1,
+     "aim": "op:Mind Stone"
+    },
+    {
+     "is": {
+      "op:Mind Stone": {
+       "types": [
+        "creature"
+       ],
+       "notTypes": [
+        "artifact"
+       ],
+       "subs": [
+        "elk"
+       ],
+       "colors": "G",
+       "pt": "3/3",
+       "acts": 0,
+       "tapsForMana": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Polymorphist's Jest",
+   "variation": "loses all abilities with a type change",
+   "text": "Until end of turn, each creature target player controls loses all abilities and becomes a blue Frog with base power and toughness 1/1.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Prodigal Sorcerer"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "cast": "me:Polymorphist's Jest",
+     "aim": "player:op"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "subs": [
+        "frog"
+       ],
+       "notSubs": [
+        "angel"
+       ],
+       "colors": "U",
+       "pt": "1/1",
+       "notKws": [
+        "flying"
+       ]
+      },
+      "op:Prodigal Sorcerer": {
+       "subs": [
+        "frog"
+       ],
+       "pt": "1/1",
+       "acts": 0
+      },
+      "me:Grizzly Bears": {
+       "subs": [
+        "bear"
+       ],
+       "pt": "2/2",
+       "colors": "G"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "subs": [
+        "angel"
+       ],
+       "colors": "W",
+       "pt": "4/4",
+       "kws": [
+        "flying"
+       ]
+      },
+      "op:Prodigal Sorcerer": {
+       "acts": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Leyline of the Guildpact",
+   "variation": "colour change",
+   "text": "Each nonland permanent you control is all colors.",
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Leyline of the Guildpact"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "colors": "WUBRG"
+      },
+      "me:Sol Ring": {
+       "colors": "WUBRG"
+      },
+      "me:Forest": {
+       "colors": ""
+      },
+      "op:Hill Giant": {
+       "colors": "R"
+      }
+     }
+    },
+    {
+     "leave": "me:Leyline of the Guildpact"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "colors": "G"
+      },
+      "me:Sol Ring": {
+       "colors": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Crimson Wisps",
+   "variation": "colour change",
+   "text": "Target creature becomes red and gains haste until end of turn.",
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "sick": "me:Grizzly Bears"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "canAttack": false
+      }
+     }
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Crimson Wisps",
+     "aim": "me:Grizzly Bears"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "colors": "R",
+       "kws": [
+        "haste"
+       ],
+       "canAttack": true,
+       "subs": [
+        "bear"
+       ],
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "colors": "G",
+       "notKws": [
+        "haste"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dralnu's Crusade",
+   "variation": "colour change (tail: two things said of one group)",
+   "text": "All Goblins are black and are Zombies in addition to their other creature types.",
+   "steps": [
+    {
+     "put": "me:Goblin Piker"
+    },
+    {
+     "put": "me:Dralnu's Crusade"
+    },
+    {
+     "is": {
+      "me:Goblin Piker": {
+       "pt": "3/2"
+      }
+     }
+    }
+   ],
+   "tail": true
+  },
+  {
+   "card": "Moonlace",
+   "variation": "becomes colourless",
+   "text": "Target spell or permanent becomes colorless.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Moonlace",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "colors": "",
+       "pt": "4/4",
+       "kws": [
+        "flying"
+       ]
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "turnOf": "op"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "colors": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thran Lens",
+   "variation": "becomes colourless",
+   "text": "All permanents are colorless.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Thran Lens"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "colors": ""
+      },
+      "me:Grizzly Bears": {
+       "colors": ""
+      }
+     }
+    },
+    {
+     "leave": "me:Thran Lens"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "colors": "W"
+      },
+      "me:Grizzly Bears": {
+       "colors": "G"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ghostflame Sliver",
+   "variation": "becomes colourless",
+   "text": "All Slivers are colorless.",
+   "steps": [
+    {
+     "put": "me:Ghostflame Sliver"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "is": {
+      "me:Ghostflame Sliver": {
+       "colors": ""
+      },
+      "me:Grizzly Bears": {
+       "colors": "G"
+      }
+     }
+    },
+    {
+     "put": "me:Maskwood Nexus",
+     "why": "the Bears become a Sliver (613.1d before 613.1e)"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "colors": "",
+       "subs": [
+        "sliver"
+       ]
+      },
+      "op:Hill Giant": {
+       "colors": "R"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Song of the Dryads",
+   "variation": "becomes colourless",
+   "text": "Enchanted permanent is a colorless Forest land.",
+   "steps": [
+    {
+     "put": "op:Vampire Nighthawk"
+    },
+    {
+     "put": "me:Song of the Dryads",
+     "attach": "op:Vampire Nighthawk"
+    },
+    {
+     "is": {
+      "op:Vampire Nighthawk": {
+       "colors": "",
+       "types": [
+        "land"
+       ],
+       "notKws": [
+        "flying",
+        "deathtouch",
+        "lifelink"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kenrith's Transformation",
+   "variation": "timestamps between two setters",
+   "text": "the later of two Auras that say what the creature is wins",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Kenrith's Transformation",
+     "attach": "op:Serra Angel",
+     "quiet": true
+    },
+    {
+     "put": "me:Darksteel Mutation",
+     "attach": "op:Serra Angel"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "types": [
+        "artifact",
+        "creature"
+       ],
+       "subs": [
+        "insect"
+       ],
+       "notSubs": [
+        "elk"
+       ],
+       "colors": "G",
+       "pt": "0/1",
+       "kws": [
+        "indestructible"
+       ]
+      }
+     }
+    },
+    {
+     "stamp": "me:Kenrith's Transformation",
+     "why": "the Elk Aura now the later"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "subs": [
+        "elk"
+       ],
+       "notSubs": [
+        "insect"
+       ],
+       "colors": "G",
+       "pt": "3/3",
+       "notKws": [
+        "indestructible",
+        "flying"
+       ],
+       "notTypes": [
+        "artifact"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Frogify",
+   "variation": "timestamps between two setters",
+   "text": "the later of two Auras that say what the creature is wins",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Frogify",
+     "attach": "op:Serra Angel"
+    },
+    {
+     "put": "me:Lignify",
+     "attach": "op:Serra Angel"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "subs": [
+        "treefolk"
+       ],
+       "notSubs": [
+        "frog"
+       ],
+       "colors": "U",
+       "pt": "0/4"
+      }
+     }
+    },
+    {
+     "stamp": "me:Frogify"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "subs": [
+        "frog"
+       ],
+       "notSubs": [
+        "treefolk"
+       ],
+       "colors": "U",
+       "pt": "1/1"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Prismatic Omen",
+   "variation": "timestamps between two setters",
+   "text": "Blood Moon and \"every basic land type\": the later decides",
+   "steps": [
+    {
+     "put": "me:Command Tower"
+    },
+    {
+     "put": "me:Blood Moon"
+    },
+    {
+     "put": "me:Prismatic Omen"
+    },
+    {
+     "is": {
+      "me:Command Tower": {
+       "subs": [
+        "mountain",
+        "forest",
+        "island",
+        "plains",
+        "swamp"
+       ],
+       "mana": "WUBRG"
+      }
+     }
+    },
+    {
+     "stamp": "me:Blood Moon",
+     "why": "Blood Moon now the later"
+    },
+    {
+     "is": {
+      "me:Command Tower": {
+       "subs": [
+        "mountain"
+       ],
+       "notSubs": [
+        "forest",
+        "island"
+       ],
+       "mana": "R"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blood Moon",
+   "variation": "dependency of one type change on another (613.8)",
+   "text": "Urborg depends on Blood Moon whichever came first: its ability is gone before it applies",
+   "steps": [
+    {
+     "put": "me:Blood Moon"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Urborg, Tomb of Yawgmoth"
+    },
+    {
+     "is": {
+      "op:Urborg, Tomb of Yawgmoth": {
+       "subs": [
+        "mountain"
+       ],
+       "notSubs": [
+        "swamp"
+       ],
+       "mana": "R"
+      },
+      "op:Island": {
+       "notSubs": [
+        "swamp"
+       ],
+       "mana": "U"
+      }
+     }
+    },
+    {
+     "stamp": "me:Blood Moon",
+     "why": "Blood Moon now the later"
+    },
+    {
+     "is": {
+      "op:Urborg, Tomb of Yawgmoth": {
+       "subs": [
+        "mountain"
+       ],
+       "notSubs": [
+        "swamp"
+       ],
+       "mana": "R"
+      },
+      "op:Island": {
+       "notSubs": [
+        "swamp"
+       ],
+       "mana": "U"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Magus of the Moon",
+   "variation": "dependency of one type change on another (613.8)",
+   "text": "Yavimaya depends on Magus of the Moon whichever came first: its ability is gone before it applies",
+   "steps": [
+    {
+     "put": "me:Magus of the Moon"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Yavimaya, Cradle of Growth"
+    },
+    {
+     "is": {
+      "op:Yavimaya, Cradle of Growth": {
+       "subs": [
+        "mountain"
+       ],
+       "notSubs": [
+        "forest"
+       ],
+       "mana": "R"
+      },
+      "op:Island": {
+       "notSubs": [
+        "forest"
+       ],
+       "mana": "U"
+      }
+     }
+    },
+    {
+     "stamp": "me:Magus of the Moon",
+     "why": "Magus of the Moon now the later"
+    },
+    {
+     "is": {
+      "op:Yavimaya, Cradle of Growth": {
+       "subs": [
+        "mountain"
+       ],
+       "notSubs": [
+        "forest"
+       ],
+       "mana": "R"
+      },
+      "op:Island": {
+       "notSubs": [
+        "forest"
+       ],
+       "mana": "U"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blood Moon",
+   "variation": "dependency of one type change on another (613.8)",
+   "text": "Yavimaya depends on Blood Moon whichever came first: its ability is gone before it applies",
+   "steps": [
+    {
+     "put": "me:Blood Moon"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Yavimaya, Cradle of Growth"
+    },
+    {
+     "is": {
+      "op:Yavimaya, Cradle of Growth": {
+       "subs": [
+        "mountain"
+       ],
+       "notSubs": [
+        "forest"
+       ],
+       "mana": "R"
+      },
+      "op:Island": {
+       "notSubs": [
+        "forest"
+       ],
+       "mana": "U"
+      }
+     }
+    },
+    {
+     "stamp": "me:Blood Moon",
+     "why": "Blood Moon now the later"
+    },
+    {
+     "is": {
+      "op:Yavimaya, Cradle of Growth": {
+       "subs": [
+        "mountain"
+       ],
+       "notSubs": [
+        "forest"
+       ],
+       "mana": "R"
+      },
+      "op:Island": {
+       "notSubs": [
+        "forest"
+       ],
+       "mana": "U"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mutavault",
+   "variation": "a land that becomes a creature is summoning sick",
+   "text": "it came under your control this turn: it can't attack or be tapped for mana (302.6)",
+   "steps": [
+    {
+     "put": "me:Mutavault"
+    },
+    {
+     "sick": "me:Mutavault"
+    },
+    {
+     "is": {
+      "me:Mutavault": {
+       "tapsForMana": true
+      }
+     }
+    },
+    {
+     "activate": "me:Mutavault",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Mutavault": {
+       "creature": true,
+       "pt": "2/2",
+       "canAttack": false,
+       "tapsForMana": false
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Mutavault": {
+       "creature": false,
+       "tapsForMana": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Soulstone Sanctuary",
+   "variation": "a land that becomes a creature is summoning sick",
+   "text": "it came under your control this turn: it can't attack or be tapped for mana (302.6)",
+   "steps": [
+    {
+     "put": "me:Soulstone Sanctuary"
+    },
+    {
+     "sick": "me:Soulstone Sanctuary"
+    },
+    {
+     "is": {
+      "me:Soulstone Sanctuary": {
+       "tapsForMana": true
+      }
+     }
+    },
+    {
+     "activate": "me:Soulstone Sanctuary",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Soulstone Sanctuary": {
+       "creature": true,
+       "pt": "3/3",
+       "canAttack": false,
+       "tapsForMana": false
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Soulstone Sanctuary": {
+       "creature": true,
+       "tapsForMana": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Creeping Tar Pit",
+   "variation": "a land that becomes a creature is summoning sick",
+   "text": "it came under your control this turn: it can't attack or be tapped for mana (302.6)",
+   "steps": [
+    {
+     "put": "me:Creeping Tar Pit"
+    },
+    {
+     "sick": "me:Creeping Tar Pit"
+    },
+    {
+     "is": {
+      "me:Creeping Tar Pit": {
+       "tapsForMana": true
+      }
+     }
+    },
+    {
+     "activate": "me:Creeping Tar Pit",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Creeping Tar Pit": {
+       "creature": true,
+       "pt": "3/2",
+       "canAttack": false,
+       "tapsForMana": false
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Creeping Tar Pit": {
+       "creature": false,
+       "tapsForMana": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mishra's Factory",
+   "variation": "a land that becomes a creature is summoning sick",
+   "text": "it came under your control this turn: it can't attack or be tapped for mana (302.6)",
+   "steps": [
+    {
+     "put": "me:Mishra's Factory"
+    },
+    {
+     "sick": "me:Mishra's Factory"
+    },
+    {
+     "is": {
+      "me:Mishra's Factory": {
+       "tapsForMana": true
+      }
+     }
+    },
+    {
+     "activate": "me:Mishra's Factory",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Mishra's Factory": {
+       "creature": true,
+       "pt": "2/2",
+       "canAttack": false,
+       "tapsForMana": false
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Mishra's Factory": {
+       "creature": false,
+       "tapsForMana": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sydri, Galvanic Genius",
+   "variation": "the person chooses the target",
+   "text": "Target noncreature artifact becomes an artifact creature with power and toughness each equal to its mana value until end of turn.",
+   "steps": [
+    {
+     "put": "me:Sydri, Galvanic Genius"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "op:Mind Stone"
+    },
+    {
+     "activate": "me:Sydri, Galvanic Genius",
+     "k": 0
+    },
+    {
+     "asked": {
+      "targets": true
+     }
+    },
+    {
+     "is": {
+      "op:Mind Stone": {
+       "creature": true,
+       "pt": "2/2"
+      },
+      "me:Sol Ring": {
+       "creature": false
+      }
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Mind Stone"
+    ]
+   }
+  },
+  {
+   "card": "Curious Colossus",
+   "variation": "loses all abilities with a type change",
+   "text": "When this creature enters, each creature target opponent controls loses all abilities, becomes a Coward in addition to its other types, and has base power and toughness 1/1.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Prodigal Sorcerer"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Curious Colossus",
+     "quiet": true
+    },
+    {
+     "fire": "me:Curious Colossus",
+     "k": 0,
+     "aim": "player:op"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "subs": [
+        "angel",
+        "coward"
+       ],
+       "colors": "W",
+       "pt": "1/1",
+       "notKws": [
+        "flying"
+       ]
+      },
+      "op:Prodigal Sorcerer": {
+       "subs": [
+        "coward"
+       ],
+       "pt": "1/1",
+       "acts": 0
+      },
+      "me:Grizzly Bears": {
+       "subs": [
+        "bear"
+       ],
+       "notSubs": [
+        "coward"
+       ],
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "turnOf": "op"
+    },
+    {
+     "is": {
+      "op:Serra Angel": {
+       "subs": [
+        "angel",
+        "coward"
+       ],
+       "pt": "1/1",
+       "notKws": [
+        "flying"
+       ]
+      },
+      "op:Prodigal Sorcerer": {
+       "acts": 0
+      }
+     },
+     "why": "no duration: it lasts"
+    }
+   ]
+  },
+  {
+   "card": "Scute Swarm",
+   "variation": "a copy copies its own values, not the change (707.2)",
+   "text": "Landfall — Whenever a land you control enters, create a 1/1 green Insect creature token. If you control six or more lands, create a token that's a copy of this creature instead.",
+   "steps": [
+    {
+     "put": "me:Ashaya, Soul of the Wild"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Forest#2"
+    },
+    {
+     "put": "me:Scute Swarm",
+     "quiet": true
+    },
+    {
+     "is": {
+      "me:Scute Swarm": {
+       "types": [
+        "creature",
+        "land"
+       ],
+       "subs": [
+        "insect",
+        "forest"
+       ]
+      }
+     },
+     "why": "Ashaya: a nontoken creature is a Forest land"
+    },
+    {
+     "fire": "me:Scute Swarm",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:Scute Swarm Token": 1
+     }
+    },
+    {
+     "is": {
+      "me:Scute Swarm Token": {
+       "types": [
+        "creature"
+       ],
+       "notTypes": [
+        "land"
+       ],
+       "notSubs": [
+        "forest"
+       ],
+       "pt": "1/1"
+      }
+     },
+     "why": "the token copies the card, and Ashaya does not reach tokens"
+    }
+   ]
+  },
+  {
+   "card": "Cackling Counterpart",
+   "variation": "a copy copies its own values, not the change (707.2)",
+   "text": "Create a token that's a copy of target creature you control.",
+   "steps": [
+    {
+     "put": "me:Ashaya, Soul of the Wild"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "is": {
+      "me:Llanowar Elves": {
+       "types": [
+        "creature",
+        "land"
+       ],
+       "subs": [
+        "elf",
+        "druid",
+        "forest"
+       ]
+      }
+     }
+    },
+    {
+     "cast": "me:Cackling Counterpart",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "count": {
+      "me:Llanowar Elves Token": 1
+     }
+    },
+    {
+     "is": {
+      "me:Llanowar Elves Token": {
+       "types": [
+        "creature"
+       ],
+       "notTypes": [
+        "land"
+       ],
+       "subs": [
+        "elf",
+        "druid"
+       ],
+       "notSubs": [
+        "forest"
+       ],
+       "pt": "1/1"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Quasiduplicate",
+   "variation": "a copy copies its own values, not the change (707.2)",
+   "text": "Create a token that's a copy of target creature you control.",
+   "steps": [
+    {
+     "put": "me:Karn, the Great Creator"
+    },
+    {
+     "put": "me:Mind Stone"
+    },
+    {
+     "activate": "me:Karn, the Great Creator",
+     "loyalty": 0,
+     "aim": "me:Mind Stone"
+    },
+    {
+     "is": {
+      "me:Mind Stone": {
+       "types": [
+        "artifact",
+        "creature"
+       ],
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "cast": "me:Quasiduplicate",
+     "aim": "me:Mind Stone"
+    },
+    {
+     "count": {
+      "me:Mind Stone Token": 1
+     }
+    },
+    {
+     "is": {
+      "me:Mind Stone Token": {
+       "types": [
+        "artifact"
+       ],
+       "notTypes": [
+        "creature"
+       ],
+       "creature": false
+      }
+     },
+     "why": "Karn's change is on the one he targeted, and is not copied"
+    }
+   ]
+  },
+  {
+   "card": "Heliod, Sun-Crowned",
+   "variation": "is not a creature while a condition holds (devotion, 700.5)",
+   "text": "As long as your devotion to white is less than five, Heliod isn't a creature.",
+   "steps": [
+    {
+     "put": "me:Heliod, Sun-Crowned"
+    },
+    {
+     "put": "me:Adeline, Resplendent Cathar"
+    },
+    {
+     "put": "me:Legion's Landing"
+    },
+    {
+     "is": {
+      "me:Heliod, Sun-Crowned": {
+       "creature": false,
+       "notTypes": [
+        "creature"
+       ],
+       "types": [
+        "enchantment"
+       ]
+      }
+     },
+     "why": "devotion to white 4: his own {W}, Adeline's {W}{W}, Legion's Landing's {W}"
+    },
+    {
+     "put": "me:Ojer Taq, Deepest Foundation"
+    },
+    {
+     "is": {
+      "me:Heliod, Sun-Crowned": {
+       "creature": true,
+       "types": [
+        "enchantment",
+        "creature"
+       ],
+       "pt": "5/5"
+      }
+     },
+     "why": "devotion 6"
+    },
+    {
+     "leave": "me:Ojer Taq, Deepest Foundation"
+    },
+    {
+     "is": {
+      "me:Heliod, Sun-Crowned": {
+       "creature": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Iroas, God of Victory",
+   "variation": "is not a creature while a condition holds (devotion, 700.5)",
+   "text": "As long as your devotion to red and white is less than seven, Iroas isn't a creature.",
+   "steps": [
+    {
+     "put": "me:Iroas, God of Victory"
+    },
+    {
+     "put": "me:Adeline, Resplendent Cathar"
+    },
+    {
+     "put": "me:Blood Moon"
+    },
+    {
+     "put": "me:Magus of the Moon"
+    },
+    {
+     "is": {
+      "me:Iroas, God of Victory": {
+       "creature": false,
+       "notTypes": [
+        "creature"
+       ]
+      }
+     },
+     "why": "devotion to red and white 6"
+    },
+    {
+     "put": "me:Legion's Landing"
+    },
+    {
+     "is": {
+      "me:Iroas, God of Victory": {
+       "creature": true,
+       "pt": "7/4"
+      }
+     },
+     "why": "devotion 7"
+    },
+    {
+     "leave": "me:Blood Moon"
+    },
+    {
+     "is": {
+      "me:Iroas, God of Victory": {
+       "creature": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thassa, God of the Sea",
+   "variation": "is not a creature while a condition holds (devotion, 700.5)",
+   "text": "As long as your devotion to blue is less than five, Thassa isn't a creature.",
+   "steps": [
+    {
+     "put": "me:Thassa, God of the Sea"
+    },
+    {
+     "put": "me:Docent of Perfection"
+    },
+    {
+     "put": "me:Delver of Secrets"
+    },
+    {
+     "is": {
+      "me:Thassa, God of the Sea": {
+       "creature": false,
+       "notTypes": [
+        "creature"
+       ]
+      }
+     },
+     "why": "devotion to blue 4"
+    },
+    {
+     "put": "me:Search for Azcanta"
+    },
+    {
+     "is": {
+      "me:Thassa, God of the Sea": {
+       "creature": true,
+       "pt": "5/5"
+      }
+     },
+     "why": "devotion 5"
+    },
+    {
+     "leave": "me:Search for Azcanta"
+    },
+    {
+     "is": {
+      "me:Thassa, God of the Sea": {
+       "creature": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "The Warring Triad",
+   "variation": "is not a creature while a condition holds (cards in your graveyard)",
+   "text": "As long as there are fewer than eight cards in your graveyard, The Warring Triad isn't a creature.",
+   "steps": [
+    {
+     "put": "me:The Warring Triad"
+    },
+    {
+     "put": "me:Forest",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Island",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Mountain",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Plains",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Swamp",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Forest#2",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Island#2",
+     "zone": "graveyard"
+    },
+    {
+     "is": {
+      "me:The Warring Triad": {
+       "creature": false,
+       "notTypes": [
+        "creature"
+       ],
+       "types": [
+        "artifact"
+       ]
+      }
+     },
+     "why": "seven cards in the graveyard"
+    },
+    {
+     "put": "me:Mountain#2",
+     "zone": "graveyard"
+    },
+    {
+     "is": {
+      "me:The Warring Triad": {
+       "creature": true,
+       "types": [
+        "artifact",
+        "creature"
+       ],
+       "subs": [
+        "god"
+       ],
+       "pt": "5/5"
+      }
+     },
+     "why": "eight"
+    }
+   ]
+  },
+  {
+   "card": "Arcane Adaptation",
+   "variation": "the chosen type, on the battlefield (off the battlefield: who-t22.json, T22)",
+   "text": "Creatures you control are the chosen type in addition to their other types.",
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Arcane Adaptation"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "subs": [
+        "bear"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Invasion of Zendikar // Awakened Skyclave",
+   "variation": "T82 'as long as this creature is on the battlefield, it's a land in addition to its other types': a permanent's static (611.3b), on the back face",
+   "text": "As long as this creature is on the battlefield, it's a land in addition to its other types.",
+   "steps": [
+    {
+     "put": "me:Invasion of Zendikar"
+    },
+    {
+     "is": {
+      "me:Invasion of Zendikar": {
+       "types": [
+        "battle"
+       ],
+       "notTypes": [
+        "land",
+        "creature"
+       ]
+      }
+     }
+    },
+    {
+     "transformIt": {
+      "me:Invasion of Zendikar": true
+     }
+    },
+    {
+     "is": {
+      "me:Invasion of Zendikar": {
+       "types": [
+        "creature",
+        "land"
+       ],
+       "subs": [
+        "elemental"
+       ],
+       "pt": "4/4"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

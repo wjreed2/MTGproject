@@ -1,0 +1,389 @@
+{
+"part": "keyword:support (701.41)",
+"ops": [],
+"cards": "fixtures/parts/k3-cards.json",
+"note": "read/keyword.js actions() writes support N onto its put_counter: one +1/+1 counter on each of up to N target creatures ('other' on a permanent); support X unread (the handler records the gap).",
+"rows": [
+{
+"card": "Gladehart Cavalry",
+"variation": "support 6: ONE counter each (the data had six each before K3), not on itself",
+"steps": [
+{
+"put": "me:Hill Giant"
+},
+{
+"put": "me:Memnite"
+},
+{
+"cast": "me:Gladehart Cavalry"
+},
+{
+"counters": {
+"me:Hill Giant": {
+"+1/+1": 1
+},
+"me:Memnite": {
+"+1/+1": 1
+},
+"me:Gladehart Cavalry": {
+"+1/+1": 0
+}
+}
+}
+]
+},
+{
+"card": "Generous Patron",
+"variation": "support 2 on a creature: other target creatures (701.41a)",
+"steps": [
+{
+"put": "me:Hill Giant"
+},
+{
+"put": "me:Memnite"
+},
+{
+"cast": "me:Generous Patron"
+},
+{
+"counters": {
+"me:Hill Giant": {
+"+1/+1": 1
+},
+"me:Memnite": {
+"+1/+1": 1
+},
+"me:Generous Patron": {
+"+1/+1": 0
+}
+}
+}
+]
+},
+{
+"card": "Shoulder to Shoulder",
+"variation": "support 2 (a spell): up to two target creatures",
+"steps": [
+{
+"put": "me:Hill Giant"
+},
+{
+"put": "me:Memnite"
+},
+{
+"cast": "me:Shoulder to Shoulder"
+},
+{
+"counters": {
+"me:Hill Giant": {
+"+1/+1": 1
+},
+"me:Memnite": {
+"+1/+1": 1
+}
+}
+}
+]
+},
+{
+"card": "Generous Patron",
+"variation": "person's seat, who (3 seats): the person targets their own and an opponent's creature",
+"human": "me",
+"seats": 3,
+"answers": {
+"targets": [
+"Hill Giant",
+"Ornithopter"
+]
+},
+"steps": [
+{
+"put": "me:Hill Giant"
+},
+{
+"put": "op:Ornithopter"
+},
+{
+"put": "op2:Memnite"
+},
+{
+"cast": "me:Generous Patron"
+},
+{
+"askedAny": true
+},
+{
+"counters": {
+"me:Hill Giant": {
+"+1/+1": 1
+},
+"op:Ornithopter": {
+"+1/+1": 1
+},
+"op2:Memnite": {
+"+1/+1": 0
+}
+}
+}
+]
+},
+{
+"card": "Captured by Lagacs",
+"variation": "an Aura's support: any creature may be a target (the data said 'you')",
+"human": "me",
+"seats": 2,
+"answers": {
+"targets": [
+"Ornithopter"
+]
+},
+"steps": [
+{
+"put": "op:Hill Giant"
+},
+{
+"put": "op:Ornithopter"
+},
+{
+"cast": "me:Captured by Lagacs",
+"aim": "op:Hill Giant"
+},
+{
+"counters": {
+"op:Ornithopter": {
+"+1/+1": 1
+}
+}
+}
+]
+},
+{
+"card": "Together Forever",
+"variation": "printed 'support' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Together Forever:support:read",
+"no words part": "part:Together Forever:support:not"
+}
+}
+]
+},
+{
+"card": "Generous Patron",
+"variation": "printed 'support' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Generous Patron:support:read",
+"no words part": "part:Generous Patron:support:not"
+}
+}
+]
+},
+{
+"card": "Blitzball Stadium",
+"variation": "tail: unread wording",
+"steps": [
+{
+"expect": {
+"unread": "kw:Blitzball Stadium:support:unread",
+"words part": "part:Blitzball Stadium:support:has"
+}
+}
+]
+},
+{
+"card": "Skyboon Evangelist",
+"variation": "printed 'support' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Skyboon Evangelist:support:read",
+"no words part": "part:Skyboon Evangelist:support:not"
+}
+}
+]
+},
+{
+"card": "Aerie Auxiliary",
+"variation": "printed 'support' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Aerie Auxiliary:support:read",
+"no words part": "part:Aerie Auxiliary:support:not"
+}
+}
+]
+},
+{
+"card": "Gladehart Cavalry",
+"variation": "printed 'support' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Gladehart Cavalry:support:read",
+"no words part": "part:Gladehart Cavalry:support:not"
+}
+}
+]
+},
+{
+"card": "Shoulder to Shoulder",
+"variation": "printed 'support' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Shoulder to Shoulder:support:read",
+"no words part": "part:Shoulder to Shoulder:support:not"
+}
+}
+]
+},
+{
+"card": "The Crowd Goes Wild",
+"variation": "tail: unread wording",
+"steps": [
+{
+"expect": {
+"unread": "kw:The Crowd Goes Wild:support:unread",
+"words part": "part:The Crowd Goes Wild:support:has"
+}
+}
+]
+},
+{
+"card": "Captured by Lagacs",
+"variation": "printed 'support' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Captured by Lagacs:support:read",
+"no words part": "part:Captured by Lagacs:support:not"
+}
+}
+]
+},
+{
+"card": "Unity of Purpose",
+"variation": "printed 'support' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Unity of Purpose:support:read",
+"no words part": "part:Unity of Purpose:support:not"
+}
+}
+]
+},
+{
+"card": "Nissa's Judgment",
+"variation": "printed 'support' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Nissa's Judgment:support:read",
+"no words part": "part:Nissa's Judgment:support:not"
+}
+}
+]
+},
+{
+"card": "Relief Captain",
+"variation": "printed 'support' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Relief Captain:support:read",
+"no words part": "part:Relief Captain:support:not"
+}
+}
+]
+},
+{
+"card": "Press into Service",
+"variation": "printed 'support' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Press into Service:support:read",
+"no words part": "part:Press into Service:support:not"
+}
+}
+]
+},
+{
+"card": "Lead by Example",
+"variation": "printed 'support' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Lead by Example:support:read",
+"no words part": "part:Lead by Example:support:not"
+}
+}
+]
+},
+{
+"card": "Expedition Raptor",
+"variation": "printed 'support' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Expedition Raptor:support:read",
+"no words part": "part:Expedition Raptor:support:not"
+}
+}
+]
+},
+{
+"card": "Saddleback Lagac",
+"variation": "printed 'support' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Saddleback Lagac:support:read",
+"no words part": "part:Saddleback Lagac:support:not"
+}
+}
+]
+},
+{
+"card": "Jubilant Mascot",
+"variation": "printed 'support' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Jubilant Mascot:support:read",
+"no words part": "part:Jubilant Mascot:support:not"
+}
+}
+]
+},
+{
+"card": "Soulblade Renewer",
+"variation": "printed 'support' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Soulblade Renewer:support:read",
+"no words part": "part:Soulblade Renewer:support:not"
+}
+}
+]
+},
+{
+"card": "Joraga Auxiliary",
+"variation": "printed 'support' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Joraga Auxiliary:support:read",
+"no words part": "part:Joraga Auxiliary:support:not"
+}
+}
+]
+}
+]
+}

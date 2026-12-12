@@ -21,13 +21,19 @@ function parseCost(str) {
     else if (/^[WUBRG]\/P$/.test(t)) { cost.life += 2; cost.mv++; cost.phy.push(t[0]); }            // Phyrexian: 2 life unless phyWay
     else if (/^[WUBRG]\/[WUBRG]$/.test(t)) { cost.pips.push(t[0] + t[2]); cost.mv++; }
     else if (/^[WUBRG]\/[WUBRG]\/P$/.test(t)) { cost.life += 2; cost.mv++; cost.phy.push(t[0] + t[2]); }
-    else if (/^2\/[WUBRG]$/.test(t)) { cost.pips.push(t[2]); cost.mv += 2; }   // twobrid: paid as the colour
+    else if (/^2\/[WUBRG]$/.test(t)) { cost.pips.push(t[2]); cost.mv += 2; (cost.two = cost.two || []).push(t[2]); }   // twobrid: the colour, or {2} (twoWay)
     else if (/^C\/[WUBRG]$/.test(t)) { cost.pips.push('C' + t[2]); cost.mv++; }
   }
   return cost;
 }
 
-function cloneCost(c) { const o = { generic: c.generic, pips: c.pips.slice(), x: c.x, life: c.life, mv: c.mv, raw: c.raw, phy: (c.phy || []).slice() }; if (c.phyMana) o.phyMana = c.phyMana; return o; }
+function cloneCost(c) { const o = { generic: c.generic, pips: c.pips.slice(), x: c.x, life: c.life, mv: c.mv, raw: c.raw, phy: (c.phy || []).slice() }; if (c.phyMana) o.phyMana = c.phyMana; if (c.two) o.two = c.two.slice(); return o; }
+/** Monocoloured hybrid ({2/W}, 107.4e): the cost with k of its twobrid symbols paid as {2} instead of their colour. */
+function twoWay(c, k) {
+  const o = cloneCost(c), n = Math.max(0, Math.min(k | 0, (c.two || []).length));
+  for (let i = 0; i < n; i++) { const j = o.pips.indexOf(o.two[0]); if (j >= 0) o.pips.splice(j, 1); o.generic += 2; o.two.shift(); }
+  return o;
+}
 /** The cost with its first k Phyrexian pips paid with mana (a pip of that colour) instead of 2 life each. */
 function phyWay(c, k) {
   const o = cloneCost(c), n = Math.max(0, Math.min(k | 0, (c.phy || []).length));
@@ -36,33 +42,14 @@ function phyWay(c, k) {
   return o;
 }
 
-// What an add_mana effect produces, as units. `identity` is the commander's colour
-// identity string (e.g. 'R', 'WUB'); "any colour" is clamped to it — off-identity mana
-// is never needed by a legal deck.
-function parseProduced(mana, n, identity) {
-  const any = identity && identity.length ? identity : 'C';
-  const count = Math.max(0, Math.floor(n == null ? 1 : n));
-  const s = String(mana == null ? '' : mana).trim();
-  let unitsOnce;
-  if (/^two mana of different colou?rs$/i.test(s)) unitsOnce = [any, any];
-  else if (/^[WUBRGC](\s+and\s+[WUBRGC])+$/i.test(s)) unitsOnce = s.toUpperCase().match(/\b[WUBRGC]\b/g);
-  else if (!s || /any|chosen|identity|that color|one color/i.test(s)) unitsOnce = [any];
-  else {
-    const braced = (s.match(/\{([WUBRGCS])\}/gi) || []).map(t => t[1].toUpperCase());
-    let letters = braced.length ? braced : (/^[WUBRGC]+$/i.test(s) ? s.toUpperCase().split('') : []);
-    if (!letters.length && /^[WUBRGC](\s*(,|or|,\s*or)\s*[WUBRGC])+$/.test(s)) letters = s.match(/[WUBRGC]/g);
-    if (!letters.length) return null;                                            // unparseable — caller logs
-    const norm = letters.map(l => (l === 'S' ? 'C' : l));
-    // "{U}, {B}, or {R}" and "{U}/{B}/{R}" are a choice of one; "{C}{C}{C}" is all three.
-    unitsOnce = /\bor\b|,|\}\s*\/\s*\{/i.test(s) ? [[...new Set(norm)].join('')] : norm;
-  }
-  // Some IR writes "{B}{R}" with n = 2, counting the symbols rather than repeats: that is one {B}{R}.
-  const reps = unitsOnce.length > 1 && count === unitsOnce.length ? 1 : count;
-  const out = [];
-  for (let i = 0; i < reps; i++) out.push(...unitsOnce);
-  return out;
-}
+// What an add_mana effect's mana field produces, as units (the words are read in engine2/sim/read/add_mana.js, `produced`).
+// `identity` is the commander's colour identity string (e.g. 'R', 'WUB'); `anyUnit` is the unit a non-fixed field makes
+// ('WUBRG' for any colour), else the identity. Effects read on load carry e.rd: use RM.units(e.rd, n, env) for those.
+function parseProduced(mana, n, identity, anyUnit) { return require('./read/add_mana').produced(mana, n, identity, anyUnit); }
 
+// T40: a unit holding NO_GENERIC ('n', never a colour) may pay coloured pips only ("This mana can't be spent to pay generic
+// mana costs", Jegantha, the Wellspring): kept on the unit so the restriction follows it into the pool.
+const NO_GENERIC = 'n';
 const unitPays = (unit, pip) => { for (const c of pip) if (unit.includes(c)) return true; return false; };
 // Narrow units first, so flexible mana is kept for later pips.
 const flex = u => (u === 'C' ? 0 : u.length);
@@ -129,7 +116,7 @@ function planOnce(cost, pool, sources) {
   const spent = owner.map(p => p !== -1);
   let generic = cost.generic;
   const take = pred => { for (let i = 0; i < units.length && generic > 0; i++) {
-    if (spent[i] || !pred(units[i])) continue; spent[i] = true; generic--; if (units[i].src) used.add(units[i].src); } };
+    if (spent[i] || units[i].u.includes(NO_GENERIC) || !pred(units[i])) continue; spent[i] = true; generic--; if (units[i].src) used.add(units[i].src); } };
   take(x => !x.src);
   take(x => used.has(x.src));
   // Prefer sources that leave no waste: a 2-unit source only when 2+ generic remain.
@@ -189,4 +176,4 @@ function costsFor(def, cost) {
   return out;
 }
 
-module.exports = { COLORS, parseCost, cloneCost, phyWay, parseProduced, planPayment, unitPays, spentNeeds, costsFor };
+module.exports = { NO_GENERIC, COLORS, parseCost, cloneCost, phyWay, twoWay, parseProduced, planPayment, unitPays, spentNeeds, costsFor };

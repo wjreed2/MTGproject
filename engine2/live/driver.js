@@ -15,6 +15,11 @@
 // (tests, scripts); `runLive` (worker.js) runs the same driver in a worker thread whose port
 // blocks on Atomics.wait while the main thread does asynchronous I/O and pacing.
 
+const RS = require('../sim/read/restriction');
+const RA = require('../sim/read/activated');   // P11: an ability's cost and timing (a.rd)
+const RMODAL = require('../sim/read/modal');   // P43: modal effects (escalate)
+/** " (of: Elves)" — what a "tap N untapped X you control" cost taps, for the person's prompt. */
+const tapWords = (rd, n) => { const p = rd.parts.find(x => x.k === 'tap_others'); return p ? ' ' + RA.fwords(p.f, n) : ''; };
 const { Table } = require('../sim/table');
 const { loadDeck, planLinks, mulberry32 } = require('../sim/run');
 const { makePilot } = require('../sim/pilot');
@@ -35,7 +40,7 @@ const STEPS = ['untap', 'upkeep', 'draw', 'main1', 'combat', 'attackers', 'block
 const STEP_NAME = { untap: 'untap step', upkeep: 'upkeep', draw: 'draw step', main1: 'first main phase', combat: 'beginning of combat', attackers: 'declare-attackers step', blockers: 'declare-blockers step', damage: 'combat-damage step', end_combat: 'end of combat', main2: 'second main phase', end: 'end step', cleanup: 'cleanup step' };
 const ESCAPE = new Set(['board', 'ai_card', 'card', 'set_life', 'settings']);
 /** Batch caps raised for a live table (game.js / effects.js / table.js read `table.liveCaps`). Batch tables have none. */
-const LIVE_CAPS = { permanents: 500, triggeringCopies: 128, spellCopies: 100, tokenCopies: 100, actions: 300 };
+const LIVE_CAPS = { permanents: 500, spellCopies: 100, tokenCopies: 100, actions: 300 };
 
 /** The stack, telling the driver about everything put on it. */
 class LiveStack extends Array {
@@ -55,12 +60,12 @@ class LiveTable extends Table {
   get fights() { return this._fights; }
   set fights(v) { const was = this._fights; this._fights = v; if (this.D && was && !v) this.D.stepOp(this.active, 'damage'); }   // blockers done: damage is next
   /** A blocked attacker and its blockers fight: one op saying who dealt what to whom. */
-  fight(ag, att, block) {
+  fight(ag, att, block, only) {
     const D = this.D;
-    if (!D.S.live) return super.fight(ag, att, block);
+    if (!D.S.live) return super.fight(ag, att, block, only);
     const before = [att].concat(block.blockers).map(o => [o, (o.damage || 0) + ((o.counters && o.counters['-1/-1']) || 0), o.zone]);   // wither/infect damage is -1/-1 counters
     D.S.sync();                                   // what happened before this fight is shown before it
-    const through = super.fight(ag, att, block);
+    const through = super.fight(ag, att, block, only);
     D.fightOp(ag, att, block, before, through);
     return through;
   }
@@ -76,7 +81,7 @@ class LiveTable extends Table {
   eliminate(g, reason) {
     super.eliminate(g, reason);
     // Without playOn, the person being out ends the playtest; with it (the default) the AI seats play on.
-    if (g.isHuman && g.eliminated && !this.over && !this.D.opts.playOn) { this.over = true; this.reason = 'you are out (' + reason + ')'; for (const x of this.games) x.over = true; }
+    if (g.personSeat && g.eliminated && !this.over && !this.D.opts.playOn) { this.over = true; this.reason = 'you are out (' + reason + ')'; for (const x of this.games) x.over = true; }
   }
   payTax(viewer, opp, n, info) {
     if (opp && opp.game && opp.game.isHuman && this.D.S.live) return this.D.askPay(viewer, opp, n, info || {});
@@ -157,7 +162,7 @@ function playLive(config, port) {
       sk.call(this, name, reason);
       if (this.quiet) return;
       D.unreadAdd('skip', this, name, reason);
-      if (!this.isHuman && /\bcap\b|capped/.test(reason)) D.capNote(this, name, reason);
+      if (!this.personSeat && /\bcap\b|capped/.test(reason)) D.capNote(this, name, reason);
     };
     // A library shuffled during the game: an op, so the table shuffles that library where everyone sees it.
     const shuf = g.shuffle;
@@ -197,8 +202,16 @@ function playLive(config, port) {
       return r;
     };
     // Combat damage to a player (or their planeswalker's controller): an op naming the attacker and the player.
-    const dmg = g.damageOpp;
-    g.damageOpp = function (opp, n, info) { const r = dmg.apply(this, arguments); if (info && info.combat && D.S.live && opp && opp.game) D.combatHitOp(this, info.src, opp.game, n); return r; };
+    // (said from inside Game#damageOpp with the amount actually dealt, before the life it costs: not after the elimination)
+    // A reveal (Chaos Warp's top card, explore, a dig, a hand reveal): an op naming the cards, so the table can show them face up.
+    g.onReveal = function (cards, from) {
+      if (!D.S.live) return;
+      D.S.sync();
+      const names = cards.map(o => o.def.name), own = this === D.H;
+      D.S.push({ type: 'reveal', seat: this.seat, from, cards: cards.map(o => D.ref(o)),
+        text: `${own ? 'You reveal' : D.S.who(this.seat) + ' reveals'} ${names.length > 6 ? names.length + ' cards' : names.join(', ')}${from === 'hand' ? ' from ' + (own ? 'your' : 'their') + ' hand' : ''}`, weight: 1 });
+    };
+    g.onCombatHit = function (opp, n, info) { if (D.S.live && opp && opp.game) { D.S.sync(); D.combatHitOp(this, info.src, opp.game, n); } };
   }
   // Start publishing before the first opening hand is drawn (the person's mulligan prompt comes after game_start).
   for (const g of T.games) {
@@ -207,7 +220,7 @@ function playLive(config, port) {
       if (!D.S.live) D.start();
       setup.call(this); delete this.setup;
       D.S.sync();
-      D.S.push({ type: 'say', seat: this.seat, raw: 'keeps', text: `${D.S.who(this.seat)} ${this.isHuman ? 'keep' : 'keeps'} ${this.you.hand.length} cards${this.stats.mulligans ? ' (' + this.stats.mulligans + ' mulligan' + (this.stats.mulligans === 1 ? '' : 's') + ')' : ''}`, weight: 0 });
+      D.S.push({ type: 'say', seat: this.seat, raw: 'keeps', text: `${D.S.who(this.seat)} ${this.personSeat ? 'keep' : 'keeps'} ${this.you.hand.length} cards${this.stats.mulligans ? ' (' + this.stats.mulligans + ' mulligan' + (this.stats.mulligans === 1 ? '' : 's') + ')' : ''}`, weight: 0 });
       D.S.flush();
     };
   }
@@ -237,8 +250,8 @@ function makeDriver(c, port, hs) {
     start() {
       const S = D.S, T = D.T;
       S.absorb(); S.live = true;
-      S.push({ type: 'game_start', seat: null, text: `Playtest: ${T.games.map(g => (g.isHuman ? 'you (' + g.name + ')' : g.name)).join(', ')}`,
-        seats: T.games.map(g => ({ seat: g.seat, name: g.name, human: !!g.isHuman, life: g.you.life, hand: g.you.hand.length, library: g.you.library.length,
+      S.push({ type: 'game_start', seat: null, text: `Playtest: ${T.games.map(g => (g.personSeat ? 'you (' + g.name + ')' : g.name)).join(', ')}`,
+        seats: T.games.map(g => ({ seat: g.seat, name: g.name, human: !!g.personSeat, life: g.you.life, hand: g.you.hand.length, library: g.you.library.length,
           commander: g.you.command.map(o => ({ key: keyOf(o), name: o.def.name })) })) });
       S.flush();
     },
@@ -315,7 +328,7 @@ function makeDriver(c, port, hs) {
           // by name only: an untapped source of that name (the first one found may be tapped already)
           const byName = r && typeof r === 'object' && !r.key && !r.id && r.name ? g.sources().map(x => x.obj).find(x => x.zone === 'battlefield' && nameMatches(x, r.name)) : null;
           const o = byName || D.findOwn(g, r, ['battlefield']);
-          const why = o ? L.tapForMana(g, o, ev.color) : `You don't control ${(r && r.name) || 'that'}`;
+          const why = o ? L.tapForMana(g, o, ev.color, ev.ability) : `You don't control ${(r && r.name) || 'that'}`;
           if (why) D.refuse(why, ev);
         }
         T.run();
@@ -357,11 +370,12 @@ function makeDriver(c, port, hs) {
       const zones = ev.type === 'activate' ? ['battlefield', 'hand', 'graveyard'] : ['hand', 'command', 'graveyard', 'exile', 'library'];
       const o = D.findOwn(g, r, zones);
       const name = (o && o.def.name) || r.name || 'that card';
-      if (!o || (o.zone === 'library' && !(g.rules().landsFromTop && g.you.library[0] === o))) return `You don't have ${name} where you could ${ev.type === 'play_land' ? 'play' : ev.type === 'activate' ? 'activate' : 'cast'} it`;
+      if (!o || (o.zone === 'library' && !((g.rules().landsFromTop && g.you.library[0] === o) || g.topLand() === o))) return `You don't have ${name} where you could ${ev.type === 'play_land' ? 'play' : ev.type === 'activate' ? 'activate' : 'cast'} it`;
       if (ev.type === 'play_land') {
         if (!(o.def.isLand || (o.def.backDef && o.def.backDef.isLand))) return `${name} is not a land: cast it instead`;
         if (T.active !== g) return `You can play a land only on your own turn`;
         if (!L.sorceryTiming(g)) return `You can play a land only in a main phase with an empty stack`;
+        if (g.landBanWhy && g.landBanWhy()) return g.landBanWhy();
         if (g.you.landsPlayed >= g.landPlays()) return `You have already played ${g.landPlays() === 1 ? 'a land' : g.landPlays() + ' lands'} this turn`;
         return `You can't play ${name} from your ${o.zone}`;
       }
@@ -370,7 +384,7 @@ function makeDriver(c, port, hs) {
         const why = L.whyNotCast(g, o, mode) || `${name} can't be cast right now`;
         // A card played without saying how: its other ways from hand (warp, emerge) are refused too, so say why for each.
         if (!ev.mode && o.zone === 'hand') {
-          const alt = L.ALT_LIVE.filter(m => m !== 'alt' && L.altOf(o.def, m)).map(m => L.quietly(g, () => L.whyNotCast(g, o, m))).filter(Boolean);
+          const alt = L.ALT_LIVE.filter(m => m !== 'alt' && L.altOf(o.def, m, g, o)).map(m => L.quietly(g, () => L.whyNotCast(g, o, m))).filter(Boolean);
           if (alt.length) return [why].concat(alt.map(t => t.replace(new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*'), ''))).join('; ');
         }
         return why;
@@ -380,7 +394,7 @@ function makeDriver(c, port, hs) {
         const recs = o.def.activated.concat(o.def.loyaltyAbilities);
         if (o.def.loyaltyAbilities.length && !L.sorceryTiming(g)) return `${name}'s loyalty abilities: only in your own main phase with an empty stack`;
         if (o.def.loyaltyAbilities.length && o.used && o.used.pw === g.turnKey) return `${name} has already used a loyalty ability this turn`;
-        if (o.def.isVehicle) return o.crewedKey === g.turnKey ? `${name} is already crewed this turn` : `You don't have untapped creatures with power ${o.def.crew} to crew ${name}`;
+        if (o.def.isVehicle) return o.crewedKey === g.turnKey ? `${name} is already crewed this turn` : `You don't have untapped creatures with power ${g.crewOf(o)} to crew ${name}`;
         const rec = ev.ability != null ? recs.find(x => String(x.idx) === String(ev.ability)) || recs[0] : recs[0];
         return rec ? L.whyNotAbility(g, o, rec) : `${name} has no activated ability`;
       }
@@ -418,6 +432,9 @@ function makeDriver(c, port, hs) {
         for (const part of sb.parts) {
           if (part.kind === 'life') continue;
           const cands = L.substCands(g, obj, part).filter(o => !used.has(o));
+          // T29: "have an opponent gain 3 life" (Invigorate): which opponent, the caster's choice
+          if (part.kind === 'opp_gain' && part.each) { subst.push({ part, objs: cands }); continue; }
+          if (part.kind === 'opp_gain' && cands.length) { const p = g.pilot.choosePlayerFor(g, cands, `gains ${part.life} life (${def.name}'s cost)`, { src: obj }); subst.push({ part, objs: [cands.includes(p) ? p : cands[0]] }); continue; }
           if (cands.length < part.n) { D.refuse(L.whyNotCast(g, obj, 'subst') || `${def.name}: you cannot ${part.text} now`, ev); return null; }
           // default: the least worth losing (tokens and lands aside, the smallest mana value)
           const dflt = cands.slice().sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0)).slice(0, part.n);
@@ -452,7 +469,7 @@ function makeDriver(c, port, hs) {
       // Buyback, entwine, replicate (K2): optional costs, each asked with the total it makes (the person's seat starts from
       // the cost without them: castable leaves them to the person). The parts that are not mana are paid as it is cast
       // (Game#cast asks which permanents / cards).
-      let optB = false, optE = false, optR = 0;
+      let optB = false, optE = false, optR = 0, optX = 0;
       if (a.mode !== 'free' && a.mode !== 'plot' && def.opt) {
         const partsText = sp => sp.parts.map(p => p.kind === 'life' ? `pay ${p.n} life` : p.kind === 'energy' ? `pay ${p.n} energy` : p.kind === 'sacrifice' ? `sacrifice ${p.n}` : p.kind === 'discard' ? `discard ${p.n}${p.random ? ' at random' : ''}` : `tap ${p.n}`).join(', ');
         const withOpt = (sp, k) => { const c = cloneCost(cost); for (let i = 0; i < k; i++) { c.generic += sp.mana.generic; c.pips.push(...sp.mana.pips); } return L.payPlan(g, c, obj) && g.optPartsOk(sp, obj, k) ? c : null; };
@@ -468,6 +485,15 @@ function makeDriver(c, port, hs) {
           if (max) {
             optR = ev.replicate != null ? Math.max(0, Math.min(max, ev.replicate | 0)) : D.askNumber({ what: 'replicate', card: obj, text: `${def.name}: pay its replicate cost (${rp.text}) how many times? Each time makes a copy of the spell (0–${max})`, min: 0, max, dflt: 0 });
             if (optR) take(withOpt(rp, optR));
+          }
+        }
+        // Escalate (702.120a): how many modes beyond the first, each paying the escalate cost; which modes when they are chosen
+        const es = def.opt.escalate, esE = es && RMODAL.escalates(def);
+        if (es && esE) {
+          let max = 0; while (max < esE.modes.options.length - 1 && withOpt(es, max + 1)) max++;
+          if (max) {
+            optX = ev.escalate != null ? Math.max(0, Math.min(max, ev.escalate | 0)) : D.askNumber({ what: 'escalate', card: obj, text: `${def.name}: how many modes beyond the first? Each one pays its escalate cost (${es.text}) (0–${max})`, min: 0, max, dflt: 0 });
+            if (optX) take(withOpt(es, optX));
           }
         }
       }
@@ -533,6 +559,20 @@ function makeDriver(c, port, hs) {
           casualty = D.choose({ what: 'casualty', text: `${def.name}: casualty ${n} — sacrifice a creature with power ${n === 'X' ? 'X (the copy has starting loyalty X)' : n + ' or greater'} to copy this spell? (Choose none to cast it alone)`, cands, min: 0, max: 1, dflt: [], source: obj })[0] || null;
         }
       }
+      // Conspire (702.78a, K8b): tap two untapped creatures you control sharing a color with it to copy it (or none). Intent
+      // field `conspire`: [card, card], or false.
+      let conspire = null;
+      if (require('../sim/read/keyword').kw(def, 'conspire')) {
+        const cands = g.conspireCands(obj, def);
+        if (Array.isArray(ev.conspire)) {
+          const named = ev.conspire.map(r => cands.find(o => D.refMatches(o, r)) || null);
+          if (named.length !== 2 || named.some(o => !o) || named[0] === named[1]) { D.refuse(`${def.name}: conspire taps two untapped creatures you control that share a color with it`, ev); return null; }
+          conspire = named;
+        } else if (ev.conspire == null && cands.length >= 2) {
+          const pk = D.choose({ what: 'conspire', text: `${def.name} (conspire): tap two untapped creatures you control that share a color with it to copy it? (Choose none to cast it alone)`, cands, min: 0, max: 2, dflt: [], source: obj });
+          conspire = pk && pk.length === 2 ? pk : null;
+        }
+      }
       // Spree: which modes, each adding its cost (the AI's picks are the default); at least one.
       let spree = base.spree || null;
       if (spree && a.mode !== 'free' && a.mode !== 'plot') {
@@ -543,8 +583,10 @@ function makeDriver(c, port, hs) {
           const texts = m.modes.options.map((o, i) => `+ ${L.costText(cs[i])} — ${(o.map(z => z.text).filter(Boolean).join(' ') || o.map(z => z.op).join(' ')).trim()}`.slice(0, 140));
           const ok = picks => { const c = cloneCost(cost); for (const i of picks) { c.generic += cs[i].generic; c.pips.push(...cs[i].pips); } return L.payPlan(g, c, obj) ? c : null; };
           let picks = ev.modes ? [].concat(ev.modes).map(Number).filter(i => i >= 0 && i < cs.length) : null;
-          if (!picks || !picks.length || !ok(picks)) picks = D.ask({ kind: 'modes', card: D.opt(obj), min: 1, max: cs.length, options: texts.map((text, index) => ({ index, text })), default: { modes: spree.picks },
-            text: `${def.name}: choose one or more modes (each adds its cost)` }, ans => { const p = [...new Set([].concat((ans && ans.modes) || []).map(Number).filter(i => i >= 0 && i < cs.length))]; return p.length && ok(p) ? p : spree.picks; });
+          const tier = def.keywords.has('tiered');   // tiered (702.183): exactly one mode
+          if (tier && picks && picks.length !== 1) picks = null;
+          if (!picks || !picks.length || !ok(picks)) picks = D.ask({ kind: 'modes', card: D.opt(obj), min: 1, max: tier ? 1 : cs.length, options: texts.map((text, index) => ({ index, text: tier ? text.replace(/^\+ /, '') : text })), default: { modes: spree.picks },
+            text: tier ? `${def.name}: choose one mode (tiered: its cost is added)` : `${def.name}: choose one or more modes (each adds its cost)` }, ans => { const p = [...new Set([].concat((ans && ans.modes) || []).map(Number).filter(i => i >= 0 && i < cs.length))]; return p.length && (!tier || p.length === 1) && ok(p) ? p : spree.picks; });
           picks = [...new Set(picks)].sort((x, y) => x - y);
           const c2 = ok(picks) || ok(spree.picks);
           if (c2) { cost.generic = c2.generic; cost.pips = c2.pips; spree = { picks: ok(picks) ? picks : spree.picks, cost: null }; }
@@ -577,24 +619,97 @@ function makeDriver(c, port, hs) {
         }
         if (harmonizeTap) { harmonizeCut = Math.min(cost.generic, Math.max(0, g.chars(harmonizeTap).power)); cost.generic -= harmonizeCut; }
       }
-      const exclude = sac || bargainPick || harmonizeTap ? s => s.obj !== sac && s.obj !== bargainPick && s.obj !== harmonizeTap : null;
+      // Delve, improvise, convoke (702.66 / 702.126 / 702.51, P51b): the person picks the cards to exile and the artifacts and
+      // creatures to tap (castable's picks are the default; put back first). Intent fields `delve` / `improvise` / `convoke`:
+      // lists of cards. A convoking creature pays one coloured symbol of its colour when one is left, else {1}.
+      let payDelve = base.delvePicks || null, payImp = base.improvised || [], payConv = (base.convoke || []).filter(o => !payImp.includes(o));
+      const pk = base.payKw || {};
+      if (pk.delve || pk.improvise || pk.convoke) {
+        cost.generic += (base.delve || 0) + payImp.length + payConv.length - (base.convokePips || []).length;
+        cost.pips = cost.pips.concat(base.convokePips || []);
+        const pickList = (field, what, purpose, cands, max, dflt, text) => {
+          if (!cands.length || max <= 0) return [];
+          if (ev[field] != null) {
+            const got = [].concat(ev[field]).map(r => cands.find(o => D.refMatches(o, r)));
+            if (got.some(o => !o) || got.length > max) { D.refuse(`${def.name}: ${text.replace(/\?.*$/, '')} — not ${got.length > max ? 'that many' : 'those'}`, ev); return null; }
+            return [...new Set(got)];
+          }
+          const r = D.choose({ what, purpose, text, cands, min: 0, max, dflt: dflt.filter(o => cands.includes(o)).slice(0, max), source: obj });
+          return [...new Set((r || []).filter(o => cands.includes(o)))].slice(0, max);
+        };
+        if (pk.delve) {
+          const cands = g.you.graveyard.filter(o => o !== obj);
+          payDelve = pickList('delve', 'exile', 'delve', cands, Math.min(cost.generic, cands.length), payDelve || [], `${def.name} (delve): exile cards from your graveyard? Each pays {1} of ${L.costText(cost)}`);
+          if (!payDelve) return null;
+          cost.generic -= payDelve.length;
+        }
+        if (pk.improvise) {
+          const cands = g.bf.filter(o => o.def.types.has('artifact') && !o.tapped && o !== harmonizeTap);
+          payImp = pickList('improvise', 'tap', 'improvise', cands, Math.min(cost.generic, cands.length), payImp, `${def.name} (improvise): tap artifacts you control? Each pays {1} of ${L.costText(cost)}`);
+          if (!payImp) return null;
+          cost.generic -= payImp.length;
+        }
+        if (pk.convoke) {
+          const cands = g.bf.filter(o => g.isCreature(o) && !o.tapped && !payImp.includes(o) && o !== harmonizeTap && o !== sac);
+          payConv = pickList('convoke', 'tap', 'convoke', cands, Math.min(cands.length, cost.generic + cost.pips.length), payConv, `${def.name} (convoke): tap creatures you control? Each pays {1} or one mana of its colour of ${L.costText(cost)}`);
+          if (!payConv) return null;
+          for (const o of payConv) {
+            const i = cost.pips.findIndex(p => String(p).split('').some(ch => (o.def.colors || []).includes(ch)));
+            if (i >= 0) cost.pips.splice(i, 1);
+            else if (cost.generic > 0) cost.generic--;
+            else { D.refuse(`${def.name}: ${o.def.name} has nothing left to pay for convoke`, ev); return null; }
+          }
+        }
+      }
+      // "costs {N} less if it targets a tapped creature" (Game#spellCost targetIf): the cut is a choice; paid in full, any
+      // creature may be its target
+      let optFull = !!base.fullCost;
+      if (!optFull && obj.targetIf && obj.targetIfCut && a.mode !== 'free') {
+        const cf = cloneCost(cost); cf.generic += obj.targetIfCut.generic; cf.pips.push(...obj.targetIfCut.pips); if (obj.targetIfCut.life) cf.life = (cf.life || 0) + obj.targetIfCut.life;
+        if (L.payPlan(g, cf, obj) && (!cf.life || g.you.life >= cf.life)) {
+          const fullTxt = L.costText(cf) + (obj.targetIfCut.life ? ` and ${obj.targetIfCut.life} life` : '');
+          const q = obj.targetIf && obj.targetIf.tax
+            ? `${def.name}: pay the extra cost (${fullTxt}) so it may target what that cost protects? Otherwise it costs ${L.costText(cost)} and can't target it.`
+            : `${def.name}: pay its full cost (${fullTxt}) so it may target any ${obj.targetIf && obj.targetIf.perm ? 'permanent' : 'creature'}? Otherwise it costs ${L.costText(cost)} and must target one that allows the reduction.`;
+          optFull = ev.fullCost != null ? !!ev.fullCost : D.yesno({ what: 'full_cost', card: obj, text: q, dflt: false });
+          if (optFull) { cost.generic = cf.generic; cost.pips = cf.pips; if (cf.life) cost.life = cf.life; }
+        }
+      }
+      // T32: the Defilers' "you may pay 2 life" (Game#defilerOffers): castable took a cut only when the mana needed it; undo it, then
+      // ask about each (ev.defiler: answers given up front)
+      for (const of of base.defiler || []) { cost.pips.push(of.colour); cost.life = Math.max(0, (cost.life || 0) - of.life); if (!cost.life) delete cost.life; }
+      if (a.mode !== 'free') for (const of of g.defilerOffers(obj)) {
+        const i = g.constructor.pipFor(cost.pips, of.colour); if (i < 0) continue;
+        const life = (cost.life || 0) + of.life;
+        if (g.lifeFrozen() || g.you.life < life || (D.T && D.T.costBanWhy && D.T.costBanWhy(g, 'life'))) continue;
+        const sym = '{' + of.colour + '}';
+        const yes = ev.defiler != null ? !!ev.defiler : D.yesno({ what: 'defiler_life', card: obj, text: `${of.src.def.name}: pay ${of.life} life as an additional cost so ${def.name} costs ${sym} less?`, dflt: false });
+        if (yes) { cost.pips.splice(i, 1); cost.life = life; }
+      }
+      const tappedForCost = new Set(payImp.concat(payConv));
+      const exclude = sac || bargainPick || harmonizeTap || tappedForCost.size ? s => s.obj !== sac && s.obj !== bargainPick && s.obj !== harmonizeTap && !tappedForCost.has(s.obj) : null;
       if ((cost.phy || []).length) { const c2 = D.askPhy(g, ev, obj, cost, exclude); if (!c2) return null; Object.assign(cost, c2); }
       const plan = D.planFrom(g, ev, cost, obj, exclude);
       if (!plan) { D.refuse(`${def.name}: ${ev.tap ? 'the sources you named do not pay ' + L.costText(cost) : 'needs ' + L.costText(cost) + ' and that cannot be paid'}`, ev); return null; }
       const info = Object.assign({}, base, { cost, plan, x });
       delete info.sac; delete info.liveMode;
+      if (a.mode === 'warp') info.liveMode = 'warp';   // K4: arms the end-step exile (Game#_resolve)
       if (action.kicker) info.kicks = kicked ? 1 : 0;   // the sim's own kicker count ("for each time it was kicked")
       if (a.mode === 'harmonize') { info.harmonizeTap = harmonizeTap; info.harmonizeCut = harmonizeCut; }
-      info.bargain = optG; info.bargainPick = bargainPick; info.buyback = optB; info.entwine = optE; info.replicate = optR; info.offspring = optO; info.squad = optS; info.splice = splice; info.casualty = casualty;
+      if (pk.delve || pk.improvise || pk.convoke) { info.delve = (payDelve || []).length; info.delvePicks = payDelve; info.improvised = payImp; info.convoke = payImp.concat(payConv); info.convokePips = []; }
+      info.bargain = optG; info.bargainPick = bargainPick; info.buyback = optB; info.fullCost = optFull; info.entwine = optE; info.replicate = optR; info.escalate = optX; info.offspring = optO; info.squad = optS; info.splice = splice; info.casualty = casualty; info.conspire = conspire;
       if (spree) info.spree = spree;
       info.strive = strive;
       if (a.exileAfter) info.exileAfter = true;
       // A counterspell is aimed at a spell on the stack as it is cast.
       let aim = null;
       if (a.mode !== 'facedown' && a.mode !== 'foretell_exile' && a.mode !== 'plot_exile' && L.countersSpell(def)) {
-        const spells = D.T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack');
-        if (!spells.length) { D.refuse(`${def.name}: there is no spell on the stack to counter`, ev); return null; }
-        aim = D.chooseStack(spells, ev.targets, `${def.name}: counter which spell?`);
+        // (a counter's legal targets: its reading, spells and abilities it may counter — L.counterAims; a bounce: any spell)
+        const legalAims = L.counterAims(def, D.T, g, obj);
+        const spells = legalAims ? legalAims.map(it => (it.kind === 'spell' ? it : { obj: it.src, g: it.g, it, kind: 'ability' })) : D.T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack');
+        if (!spells.length) { D.refuse(`${def.name}: there is no ${legalAims ? 'spell or ability it can counter' : 'spell'} on the stack${legalAims ? '' : ' to ' + L.spellAimVerb(def)}`, ev); return null; }
+        aim = D.chooseStack(spells, ev.targets, L.spellAimVerb(def) === 'counter' ? `${def.name}: counter which ${spells.some(x => x.kind === 'ability') ? 'spell or ability' : 'spell'}?` : `${def.name}: return which spell to its owner's hand?`);
+        if (aim && aim.it && aim.kind === 'ability') aim = aim.it;
       } else if (a.mode !== 'facedown' && a.mode !== 'foretell_exile' && a.mode !== 'plot_exile' && L.countersAbility(def)) {
         const abil = L.stackAbilities(D.T, obj).map(it => ({ obj: it.src, g: it.g, it }));
         if (!abil.length) { D.refuse(`${def.name}: there is no ability on the stack to counter`, ev); return null; }
@@ -612,7 +727,6 @@ function makeDriver(c, port, hs) {
         D.pre = { targets: ev.targets || null, modes: ev.modes || null };
         try { HumanGame.prototype.cast.call(g, obj, info, { aim }); } finally { D.pre = null; }
         if (base.commanderBack) { g.you.commanderCasts++; if (g.stats.commanderTurn == null) g.stats.commanderTurn = g.turn; }
-        if (a.mode === 'warp') D.warp(g, obj);
       };
       return { act: { obj, info: { liveAct: run }, run } };
     },
@@ -637,17 +751,16 @@ function makeDriver(c, port, hs) {
         for (const obj of g.you.hand.slice()) {
           if (g.over || obj.zone !== 'hand') continue;
           for (const mode of ['emerge', 'warp']) {
-            if (!L.altOf(obj.def, mode) || !L.sorceryTiming(g)) continue;
+            if (!L.altOf(obj.def, mode, g, obj) || !L.sorceryTiming(g)) continue;
             const info = L.quietly(g, () => L.altInfo(g, obj, mode));
             if (!info) continue;
             const want = mode === 'emerge' ? g.pilot.emergeWanted(g, obj, info.sac) : g.pilot.warpWanted(g, obj);
             if (!want) continue;
             const sac = info.sac;
-            const cast = Object.assign({}, info); delete cast.sac; delete cast.liveMode;
+            const cast = Object.assign({}, info); delete cast.sac; if (mode !== 'warp') delete cast.liveMode;   // (K4: warp's liveMode arms its end-step exile in Game#_resolve)
             if (sac && sac.zone === 'battlefield') { g.note(`emerge: sacrifice ${sac.def.name} (mana value ${sac.def.mv || 0}) to cast ${obj.def.name}`); g.sacrifice(sac); }
             else if (mode === 'warp') g.note(`cast ${obj.def.name} for its warp cost`);
             g.cast(obj, cast); g.flush();
-            if (mode === 'warp') D.warp(g, obj);
             did = true; break;
           }
           if (did) break;
@@ -657,6 +770,7 @@ function makeDriver(c, port, hs) {
     },
     /** One part of a cost paid instead of the mana cost (life is in the cast's own cost). */
     paySubst(g, spell, part, objs) {
+      if (part.kind === 'opp_gain') { for (const p of objs) if (p && p.game && !p.game.eliminated) { g.note(`${p.game.name} gains ${part.life} life instead of a mana cost being paid`); p.game.gainLife(part.life); } return; }
       for (const o of objs) {
         if (part.kind === 'sacrifice' && o.zone === 'battlefield') { g.note(`sacrifice ${o.def.name} instead of paying a mana cost`); g.sacrifice(o); }
         else if (part.kind === 'exile' && o.zone === 'hand') { g.note(`exile ${o.def.name} from hand instead of paying a mana cost`); g.move(o, 'exile'); }
@@ -675,7 +789,7 @@ function makeDriver(c, port, hs) {
         obj.warpTok = null;
         g.note(`${obj.def.name} is exiled (warp); it may be cast from exile on a later turn`);
         g.move(obj, 'exile');
-        if (obj.zone === 'exile') { obj.warpedAt = L.turnMark(g); if (g !== D.H) obj.playableUntil = Infinity; }      // an AI seat's pilot casts it from exile later
+        if (obj.zone === 'exile') obj.warpedAt = L.turnMark(g);      // (K4: no longer called: Game#_resolve arms warp for every seat)
       });
     },
     /**
@@ -700,16 +814,17 @@ function makeDriver(c, port, hs) {
     /** How to pay: the sources the person named, else the plan that keeps their hand castable. Floating mana goes first either way. */
     planFrom(g, ev, cost, spendOn, filter) {
       if (ev && ev.tap && [].concat(ev.tap).length) {
-        const ids = new Set([].concat(ev.tap).map(r => D.findOwn(g, typeof r === 'string' ? { key: r } : r, ['battlefield'])).filter(Boolean).map(o => o.id));
-        return L.payPlan(g, cost, spendOn, s => ids.has(s.id) && (!filter || filter(s)));
+        const ids = new Set([].concat(ev.tap).map(r => D.findOwn(g, typeof r === 'string' ? { key: r } : r, ['battlefield', 'hand'])).filter(Boolean).map(o => o.id));   // (P11b: a Spirit Guide in hand, named to pay)
+        const named = s => ids.has(s.id) && (!filter || filter(s)); named.allowHand = true;
+        return L.payPlan(g, cost, spendOn, named);
       }
       return L.payPlan(g, cost, spendOn, filter);
     },
     /** The creatures of the person's an Equipment's equip ability may target now (not the one it is already on). */
     equipHosts(g, obj, rec) {
       const att = (rec.a.effects || []).find(e => e.op === 'attach'), f = att && att.target && att.target.object;
-      const eq = /^equip (commander|legendary creature)\b/i.exec(String(rec.a.text || '').trim());
-      return g.bf.filter(o => o !== obj && o !== obj.attachedTo && g.isCreature(o) && (!eq || (/commander/i.test(eq[1]) ? o.isCommander : o.def.isLegendary))
+      const RK = require('../sim/read/keyword'), q = RK.equipQualOf(obj.def, rec.a.text);   // P38c: its qualifier (rdKw.equip)
+      return g.bf.filter(o => o !== obj && o !== obj.attachedTo && !!q && RK.equipHost(g, q, o)
         && L.quietly(g, () => { try { return !f || F.matches(g, Object.assign({}, f, { controller: null }), o, obj); } catch (_) { return true; } }));
     },
     activateIntent(g, ev, action) {
@@ -717,26 +832,29 @@ function makeDriver(c, port, hs) {
       let run;
       switch (a.kind) {
         case 'ability': {
-          const rec = a.rec, info = Object.assign({}, a.info), c = rec.a.cost || {};
+          const rec = a.rec, info = Object.assign({}, a.info), c = rec.a.cost || {}, rd = RA.read(rec.a, obj.def);
           if (action.x) {
             const max = action.x.max;
             const lo = action.x.min != null ? action.x.min : 1;
             const want = ev.x != null ? Math.max(lo, Math.min(max, ev.x | 0)) : D.askNumber({ what: 'x', card: obj, text: `${obj.def.name}: choose X (${lo}–${max})${info.extra && info.extra.gyExile ? ', the number of cards exiled from your graveyard' : ''}`, min: lo, max, dflt: max });
             const xc = parseCost(c.mana).x || 0;
             info.cost = cloneCost(info.cost); info.cost.generic -= (max - want) * xc; info.x = want;
+            // (P11b) "Tap X untapped artifacts you control": X of them, the person picks which below
+            if (info.extra && info.extra.tapX) { const all = info.extra.tapX.all; info.tapOther = want ? all.slice(0, want) : null; info.tapCands = want ? { n: want, cands: all } : null; }
+            if (info.rc && rd.counter && rd.counter.x) info.rc = rd.counter.from ? g.counterPay(obj, rd.counter, want) || info.rc : { kind: info.rc.kind, n: want };   // "Remove X ki counters": X is what is removed
           }
           // Equip: the person chooses the creature as they activate it (its target), and pays that creature's cost
           // (Dragonfire Blade: {1} less for each of its colours).
           const ex = info.extra || {};
-          if (/^equip\b/i.test(String(rec.a.text || '').trim()) && (rec.a.effects || []).some(e => e.op === 'attach')) {
+          if (rd.equip && (rec.a.effects || []).some(e => e.op === 'attach')) {
             const base = ex.equipBase || null, tapFilter = c.tap ? s => s.obj !== obj : null;
-            const costFor = h => { if (!base) return info.cost; const k = cloneCost(base); k.generic = Math.max(0, k.generic - g.colorCount(h)); return k; };
-            const hosts = (ex.equipHosts || D.equipHosts(g, obj, rec)).filter(h => !!D.planFrom(g, ev, costFor(h), null, tapFilter));
+            const costFor = h => (base ? g.equipHostCost(base, rd, h) : info.cost);
+            const hosts = (ex.equipHosts || D.equipHosts(g, obj, rec)).filter(h => !!D.planFrom(g, ev, costFor(h), { abilityOf: obj, rec }, tapFilter));
             if (!hosts.length) { D.refuse(`${obj.def.name}: there is no creature of yours it can be attached to now`, ev); return null; }
             const named = ev.targets ? D.pickFrom(hosts, [].concat(ev.targets), 1)[0] : null;
             const dflt = ex.equipHost && hosts.includes(ex.equipHost) ? ex.equipHost : hosts[0];
             const host = named || (hosts.length === 1 ? hosts[0] : D.choose({ what: 'targets', purpose: 'attach', source: obj, cands: hosts, min: 1, max: 1, dflt: [dflt],
-              text: `${obj.def.name}: equip which creature?${base ? ' (it costs {1} less for each colour of that creature)' : ''}` })[0]) || dflt;
+              text: `${obj.def.name}: equip which creature?${base ? (rd.cut && rd.cut.colours ? ' (it costs {1} less for each colour of that creature)' : ' (' + hosts.map(h => h.def.name + ' ' + L.costText(costFor(h))).join(', ') + ')') : ''}` })[0]) || dflt;
             info.cost = costFor(host);
             info.extra = Object.assign({}, ex, { equipHost: host });
           }
@@ -744,13 +862,20 @@ function makeDriver(c, port, hs) {
           if (info.tapCands && info.tapCands.cands.length > info.tapCands.n) {
             const { n, cands } = info.tapCands, dflt = [].concat(info.tapOther || []);
             const named = ev.tapCreature ? D.pickFrom(cands, [].concat(ev.tapCreature), n) : [];
-            const station = /^station\b/i.test(String(rec.a.text || '').trim());
+            const station = rd.station;
             const picks = named.length === n ? named : D.choose({ what: 'tap', purpose: 'cost', source: obj, cands, min: n, max: n, dflt,
-              text: `${obj.def.name}: tap ${n === 1 ? 'which creature' : 'which ' + n + ' creatures'} to pay?${station ? ' (it gets charge counters equal to that creature\'s power)' : ''}` });
+              text: `${obj.def.name}: tap ${n === 1 ? 'which one' : 'which ' + n}${tapWords(rd, n)} to pay?${station ? ' (it gets charge counters equal to that creature\'s power)' : ''}` });
             info.tapOther = n === 1 ? picks[0] || dflt[0] : (picks.length === n ? picks : dflt);
           }
+          // "Untap two tapped creatures you control" (Halo Fountain): the person picks which.
+          if (info.extra && info.extra.untapCands && info.extra.untapCands.cands.length > info.extra.untapCands.n) {
+            const { n, cands } = info.extra.untapCands, dflt = info.extra.untapOthers;
+            const picks = D.choose({ what: 'untap', purpose: 'cost', source: obj, cands, min: n, max: n, dflt,
+              text: `${obj.def.name}: untap ${n === 1 ? 'which tapped creature' : 'which ' + n + ' tapped creatures'} to pay?` });
+            info.extra = Object.assign({}, info.extra, { untapOthers: picks.length === n ? picks : dflt });
+          }
           if ((info.cost.phy || []).length) { const c2 = D.askPhy(g, ev, obj, info.cost, c.tap ? s => s.obj !== obj : null); if (!c2) return null; info.cost = c2; }
-          const plan = D.planFrom(g, ev, info.cost, { abilityOf: obj }, c.tap ? s => s.obj !== obj : null);
+          const plan = D.planFrom(g, ev, info.cost, { abilityOf: obj, rec }, c.tap ? s => s.obj !== obj : null);
           if (!plan) { D.refuse(`${obj.def.name}: its ability needs ${L.costText(info.cost)}`, ev); return null; }
           info.plan = plan;
           run = () => { D.pre = { targets: ev.targets || null, modes: ev.modes || null }; try { g.activate(obj, rec, info); } finally { D.pre = null; } };
@@ -758,7 +883,7 @@ function makeDriver(c, port, hs) {
         }
         case 'loyalty': run = () => { D.pre = { targets: ev.targets || null, modes: ev.modes || null }; try { g.activateLoyalty(obj, a.rec); } finally { D.pre = null; } }; break;
         case 'crew': {
-          const need = obj.def.crew;
+          const need = g.crewOf(obj);
           const cands = g.bf.filter(o => o !== obj && g.isCreature(o) && !o.tapped && g.chars(o).power > 0);
           const power = xs => xs.reduce((n, o) => n + Math.max(0, g.chars(o).power), 0);
           let crew = ev.crew ? [].concat(ev.crew).map(r => D.findOwn(g, typeof r === 'string' ? { key: r } : r, ['battlefield'])).filter(o => o && cands.includes(o)) : null;
@@ -768,6 +893,19 @@ function makeDriver(c, port, hs) {
             if (power(crew) < need) { D.refuse(`Crew ${need}: those creatures have power ${power(crew)}`, ev); return null; }
           }
           run = () => { if (g.crew(obj, crew)) g.flush(); };
+          break;
+        }
+        case 'saddle': {   // K4: Saddle N (702.171a): the person picks the creatures to tap, as for crew
+          const need = g.saddleOf(obj);
+          const cands = g.bf.filter(o => o !== obj && g.isCreature(o) && !o.tapped && g.crewPower(o) > 0);
+          const power = xs => xs.reduce((n, o) => n + g.crewPower(o), 0);
+          let riders = ev.crew ? [].concat(ev.crew).map(r => D.findOwn(g, typeof r === 'string' ? { key: r } : r, ['battlefield'])).filter(o => o && cands.includes(o)) : null;
+          if (!riders || power(riders) < need) {
+            const dflt = []; for (const o of cands.slice().sort((p, q) => g.crewPower(p) - g.crewPower(q))) { if (power(dflt) >= need) break; dflt.push(o); }
+            riders = D.choose({ what: 'saddle', text: `Saddle ${obj.def.name}: tap other creatures with total power ${need} or more`, cands, min: 1, max: cands.length, dflt, source: obj });
+            if (power(riders) < need) { D.refuse(`Saddle ${need}: those creatures have power ${power(riders)}`, ev); return null; }
+          }
+          run = () => { if (g.saddle(obj, riders)) g.flush(); };
           break;
         }
         case 'prepared': run = () => g.castPrepared(obj, a.plan); break;
@@ -907,20 +1045,12 @@ function makeDriver(c, port, hs) {
     },
 
     // ── combat ───────────────────────────────────────────────────────────────
-    cantAttack(g, o) {
-      if (!g.isCreature(o)) return 'not a creature';
-      if (o.tapped) return 'tapped';
-      if (o.sick && !g.hasKw(o, 'haste')) return 'summoning sick';
-      if (g.hasKw(o, 'defender')) return 'it has defender';
-      if (o.def.cantAttack) return "it can't attack";
-      if (o.pacified) return `${o.pacified.def ? o.pacified.def.name : 'an Aura'} stops it`;
-      return null;
-    },
+    cantAttack(g, o) { return g.cantAttackWhy(o); },   // the plain reason (Game#cantAttackWhy), or null
     defenders(g) {
       const out = [];
       for (const p of g.livingOpps()) {
         out.push({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life, tax: D.T.attackTax(g, p.game), _: { opp: p } });
-        for (const w of p.game.bf) if (w.def.types.has('planeswalker') && w.counters && w.counters.loyalty > 0) out.push({ key: keyOf(w), kind: 'planeswalker', seat: p.game.seat, name: w.def.name, loyalty: w.counters.loyalty, tax: D.T.attackTax(g, p.game), _: { opp: p, walker: w } });
+        for (const w of p.game.bf) if (w.def.types.has('planeswalker') && p.game.attackable(w)) out.push({ key: keyOf(w), kind: 'planeswalker', seat: p.game.seat, name: w.def.name, loyalty: w.counters.loyalty, tax: D.T.attackTax(g, p.game), _: { opp: p, walker: w } });
       }
       return out;
     },
@@ -954,10 +1084,24 @@ function makeDriver(c, port, hs) {
           const t = x.target, tk = typeof t === 'number' ? 'player:' + t : typeof t === 'string' ? (/^\d+$/.test(t) ? 'player:' + t : t) : t && t.key ? t.key : t && t.seat != null ? 'player:' + t.seat : null;
           const d = tk ? defs.find(y => y.key === tk || (y.kind === 'player' && tk === 'player:' + y.seat)) || defs.find(y => y.name.toLowerCase() === String(tk).toLowerCase()) : defs.length === 1 || defs.filter(y => y.kind === 'player').length === 1 ? defs.find(y => y.kind === 'player') : null;
           if (!d) { errs.push(`${o.def.name}: attack whom? (${tk || 'no target'} is not a player or planeswalker you can attack)`); continue; }
-          if (d._.opp && !g.mayAttackAt(o, d._.opp)) { errs.push(`${o.def.name} can't attack ${d._.opp.name || 'that player'} while it has a ${o.vowAgainst.counter} counter`); continue; }
+          if (d._.opp && !g.mayAttackAt(o, d._.opp, d._.walker)) {
+            const cw = g.cardAttackWhy(o, d._.opp) || (g.lockAttackWhy ? g.lockAttackWhy(o, d._.opp, d._.walker) : '');   // P44d: its printed rule (atkCard); P54h: a "can't attack you" lock
+            errs.push(cw ? `${o.def.name} can't attack ${d._.opp.name || d.name || 'that player'} (${cw})` : o.vowAgainst ? `${o.def.name} can't attack ${d._.opp.name || 'that player'} while it has a ${o.vowAgainst.counter} counter` : `${o.def.name} can't attack ${d._.opp.name || d.name || 'that player'}`);
+            continue;
+          }
           picks.set(o, d);
         }
         if (picks.size > 1 && D.T.locked(g, 'one_attacker')) errs.push(`only one creature can attack each combat (${D.T.locked(g, 'one_attacker')[0].o.def.name})`);
+        // P54g: "attacks that player / you this combat if able" (Game#attackAtNow): at that player, not another (508.1d)
+        for (const [o, d] of picks) { const at = g.attackAtNow ? g.attackAtNow(o) : null; if (at && (!d._.opp || d._.opp.game !== at.game || d._.walker)) errs.push(`${o.def.name} must attack ${at.name || at.game.name} this ${o.attackAt.combat != null ? 'combat' : 'turn'} if able (${o.attackAt.by})`); }
+        // P54g: "No more than N creatures can attack [you] each combat" (Table#attackCapWhy, the card's words)
+        const capPlan = new Map([...picks].map(([o, d]) => [o, d._.opp])), capW = D.T.attackCapWhy ? D.T.attackCapWhy(g, capPlan) : '';
+        if (capW) errs.push(capW);
+        // A creature that must attack this combat and can (goad, "attacks each combat if able"; 508.1d) must be in the declaration.
+        for (const o of able) if (!picks.has(o) && g.mustAttackNow(o) && !(picks.size && D.T.locked(g, 'one_attacker')) && !(D.T.attackCapWhy && D.T.attackCapWhy(g, new Map([...capPlan, [o, null]])))) errs.push(`${o.def.name} must attack this combat if able`);
+        // P44d: "can't attack alone", "unless at least two other creatures attack" … (Game#attackAllBad, 508.1c); Ekundu Cyclops
+        { const bad = picks.size ? g.attackAllBad([...picks.keys()]) : null; if (bad) errs.push(bad.why); }
+        if (picks.size) for (const o of able) if (!picks.has(o) && g.cardMust(o).some(x => x.ifOther) && !(D.T.locked(g, 'one_attacker'))) errs.push(`${o.def.name} must attack: a creature you control attacks`);
         if (errs.length && tries < 3) { error = errs.join('; '); D.refuse('Attack: ' + error, { type: 'attack' }); ev = null; continue; }
         for (const [o, d] of picks) { g.attackPlan.set(o, d._.opp); if (d._.walker) g.walkerPlan.set(o, d._.walker); }
         // "You may exert it as it attacks": named with the declaration (`exert: [card…]`), else asked once taxes are paid.
@@ -980,13 +1124,18 @@ function makeDriver(c, port, hs) {
       for (const a of attackers) {
         const p = g.attackPlan && g.attackPlan.get(a), n = p ? T.attackTax(g, p.game) : 0;
         if (!n) { out.push(a); continue; }
-        const plan = L.payPlan(g, { generic: n, pips: [] }, null, s => s.obj !== a);
-        const who = D.S.who(p.game.seat);
-        if (!plan) { g.note(`  can't pay {${n}} for ${a.def.name} to attack ${p.game.name}`); g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
-        const yes = D.yesno({ what: 'attack_tax', card: a, kind: 'pay', amount: n, text: `${a.def.name} attacking ${who}: pay {${n}}? (no: it stays home)`, dflt: false });
+        // T34: a Phyrexian tax (Norn's Annex {W/P}): each pip {W} or 2 life, the person's choice (107.4f)
+        const full = T.attackTaxCost(g, p.game), nP = (full.phy || []).length, phy = require('../sim/mana').phyWay;
+        const ways = []; for (let k = 0; k <= nP; k++) { const c = phy(full, k); if (c.life && c.life >= g.you.life) continue; if (L.payPlan(g, c, null, s => s.obj !== a)) ways.push(k); }
+        const who = D.S.who(p.game.seat), txt = full.raw.replace(/\{(\w)\/P\}/g, '{$1/P}');
+        if (!ways.length) { g.note(`  can't pay ${txt} for ${a.def.name} to attack ${p.game.name}`); g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
+        const yes = D.yesno({ what: 'attack_tax', card: a, kind: 'pay', amount: n, text: `${a.def.name} attacking ${who}: pay ${txt}? (no: it stays home)`, dflt: false });
         if (!yes) { g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
+        const kMana = ways.length === 1 ? ways[0] : D.askNumber({ what: 'phyrexian', card: a, text: `${a.def.name}: how many Phyrexian symbols do you pay with mana (the rest 2 life each)?`, min: Math.min(...ways), max: Math.max(...ways), dflt: Math.max(...ways) });
+        const cost = phy(full, ways.includes(kMana) ? kMana : ways[0]), plan = L.payPlan(g, cost, null, s => s.obj !== a);
         g.pay(plan);
-        g.note(`  pay {${n}} for ${a.def.name} to attack ${p.game.name}`);
+        if (cost.life) g.loseLife(cost.life, { pay: true });
+        g.note(`  pay ${cost.generic ? '{' + cost.generic + '}' : ''}${cost.pips.map(c => '{' + c + '}').join('')}${cost.life ? ' and ' + cost.life + ' life' : ''} for ${a.def.name} to attack ${p.game.name}`);
         out.push(a);
       }
       D.exertStep(g, out);
@@ -1026,9 +1175,10 @@ function makeDriver(c, port, hs) {
       for (let tries = 0; tries < 4; tries++) {
         const ans = D.ask({ kind: 'blocks', source: ag.seat, attackers: attackers.map(a => Object.assign(D.opt(a), { from: ag.seat, target: D.attackTarget(ag, a), menace: ag.hasKw(a, 'menace') })),
           blockers: cands.map(o => D.opt(o)), legal, why, menace: attackers.filter(a => ag.hasKw(a, 'menace')).map(keyOf), suggested, error, default: { blocks: [] },
-          text: `${D.S.who(ag.seat)} attacks you with ${attackers.map(a => { const ch = ag.chars(a); return `${a.def.name} ${ch.power}/${ch.toughness}`; }).join(', ')}. Declare blockers${error ? ' — ' + error : ''}.` });
+          blockTax: T.blockTax(g) || undefined,
+          text: `${info.chooser ? 'You choose how ' + D.S.who(g.seat) + ' blocks (Odric). ' : ''}${D.S.who(ag.seat)} attacks ${info.chooser ? D.S.who(g.seat) : 'you'} with ${attackers.map(a => { const ch = ag.chars(a); return `${a.def.name} ${ch.power}/${ch.toughness}`; }).join(', ')}. Declare blockers${T.blockTax(g) ? ` (each blocker costs {${T.blockTax(g)}})` : ''}${error ? ' — ' + error : ''}.` });
         if (!ans || ans.default) return out;
-        const errs = [], used = new Set(), plan = new Map();
+        const errs = [], used = new Map(), plan = new Map();          // used: attackers each creature blocks (Table#blockCap)
         for (const b of ans.blocks || []) {
           const ak = typeof b.attacker === 'string' ? b.attacker : b.attacker && b.attacker.key;
           const a = attackers.find(x => keyOf(x) === ak || (b.attacker && (x.extId === String(b.attacker.id || b.attacker) || nameMatches(x, b.attacker.name || b.attacker))));
@@ -1036,32 +1186,42 @@ function makeDriver(c, port, hs) {
           const bl = [];
           for (const r of [].concat(b.blockers || b.blocker || [])) {
             const rr = typeof r === 'string' ? r : (r.key || r.id || r.name);
-            const o = cands.find(x => !used.has(x) && (keyOf(x) === rr || x.extId === String(rr) || nameMatches(x, rr))) || g.bf.find(x => keyOf(x) === rr || nameMatches(x, rr));
+            const o = cands.find(x => (used.get(x) || 0) < T.blockCap(g, x) && (keyOf(x) === rr || x.extId === String(rr) || nameMatches(x, rr))) || g.bf.find(x => keyOf(x) === rr || nameMatches(x, rr));
             if (!o) { errs.push(`you have no untapped creature ${rr}`); continue; }
-            if (used.has(o)) { errs.push(`${o.def.name} can block only one attacker`); continue; }
+            const cap = T.blockCap(g, o);
+            if (bl.includes(o)) continue;
+            if ((used.get(o) || 0) >= cap) { errs.push(`${o.def.name} can block only ${cap === 1 ? 'one attacker' : cap + ' attackers'}`); continue; }
             if (!T.canBlock(g, o, ag, a)) { errs.push(`${o.def.name} can't block ${a.def.name}${D.blockReason(g, o, ag, a)}`); continue; }
-            used.add(o); bl.push(o);
+            used.set(o, (used.get(o) || 0) + 1); bl.push(o);
           }
-          if (bl.length && ag.hasKw(a, 'menace') && bl.length < 2) { errs.push(`${a.def.name} has menace: block it with two or more creatures`); continue; }
+          { const w = T.blockSetWhy(ag, a, bl); if (w) { errs.push(w); continue; } }   // menace (Table#blockSetWhy)
           if (bl.length) plan.set(a, (plan.get(a) || []).concat(bl));
         }
         if (one && [...plan.values()].reduce((n, x) => n + x.length, 0) > 1) errs.push(`only one creature can block each combat`);
+        // T28: a cost to block (509.1d, Archangel of Tithes; Table#blockTaxOf): a declaration the mana can't pay for is refused
+        { const tx = T.blockTaxOf(g), bl = [...new Set([].concat(...[...plan.values()]))];
+          if (tx.n && bl.length && !L.payPlan(g, { generic: tx.n * bl.length, pips: [] }, null, s => !bl.includes(s.obj))) errs.push(`blocking costs {${tx.n}} for each creature (${tx.srcs.map(o => o.def.name).filter((v, i, xs) => xs.indexOf(v) === i).join(', ')}): you can't pay {${tx.n * bl.length}} for ${bl.length}`); }
+        { const w = T.blockAllWhy(g, ag, [...new Set([].concat(...[...plan.values()]))]); if (w) errs.push(w); }   // "can't block alone" … (Table#blockAllWhy)
+        // "can't be blocked by more than N creatures" / "except by N or more creatures" (read/restriction.js 'blim:')
+        for (const [a, bl] of plan) for (const k of ag.chars(a).keywords) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); if (rule === 'max_n' && bl.length > n) errs.push(`${a.def.name} can't be blocked by more than ${n} creature${n > 1 ? 's' : ''}`); if (rule === 'min_n' && bl.length < n) errs.push(`${a.def.name} can't be blocked except by ${n} or more creatures`); }
+        // A creature of yours that must block and can (509.1c) must block.
+        { const blocking = new Set([].concat(...[...plan.values()])); for (const o of cands) if (!blocking.has(o) && T.mustBlockNow(g, o) && attackers.some(a => T.canBlock(g, o, ag, a)) && !(one && blocking.size)) errs.push(`${o.def.name} must block this combat if able`); }
+        // P54e: a creature that must block one attacker (Table#blockReqs) blocks it if able
+        for (const o of cands) { const rq = T.blockReqs(g, o).filter(r => attackers.includes(r.a) && T.canBlock(g, o, ag, r.a)); if (rq.length && !rq.some(r => (plan.get(r.a) || []).includes(o)) && !(one && [...plan.values()].some(v => v.length))) errs.push(`${o.def.name} must block ${rq[0].a.def.name} this turn if able (${rq[0].src})`); }
+        // P44d lures (Table#lures): "all creatures able to block it do so", "must be blocked if able" (509.1c)
+        if (!one) for (const a of attackers) for (const { x, text } of T.lures(a)) {
+          const ableL = cands.filter(b => T.canBlock(g, b, ag, a) && (!x.spec || RS.fitsSpec(x.spec, g, b, ag, a))), on = plan.get(a) || [];
+          if (x.lure === 'all') { for (const b of ableL) if (!on.includes(b) && ![...plan].some(([k, v]) => k !== a && v.includes(b) && T.lures(k).length)) errs.push(`${b.def.name} must block ${a.def.name} (${text})`); }
+          else if (x.lure === 'one' && !on.length && ableL.length) errs.push(`${a.def.name} must be blocked if able (${text})`);
+        }
         if (!errs.length) return plan;
         error = errs.join('; ');
         D.refuse('Blocks: ' + error, { type: 'blocks' });
       }
       return out;
     },
-    blockReason(g, b, ag, a) {
-      const A = ag.chars(a).keywords, B = g.chars(b).keywords;
-      if (A.has('flying') && !B.has('flying') && !B.has('reach')) return ' (it has flying)';
-      for (const k of ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidate']) if (A.has(k)) return ` (${k})`;
-      if (b.tapped) return ' (tapped)';
-      if (/can'?t block\b/i.test(b.def.text || '')) return " (it can't block)";
-      if (/can'?t be blocked/i.test(a.def.text || '')) return " (it can't be blocked)";
-      if (/protection from/i.test(a.def.text || '')) return ' (protection)';
-      return '';
-    },
+    blockReason(g, b, ag, a) { return D.T.cantBlockWhy(g, b, ag, a); },   // ' (the plain reason)' or '' (Table#cantBlockWhy)
+
     /** Ninjutsu, after blockers: an unblocked attacker back to hand for a ninja. */
     ninjutsuStep(g) {
       for (let guard = 0; guard < 8 && g.combat && !g.over; guard++) {
@@ -1101,7 +1261,7 @@ function makeDriver(c, port, hs) {
       const list = D.attackList(ag);
       if (!list.length) return;
       D.declared.set(ag, new Map(list.map(x => [x.card.key, x.target ? x.target.key : null])));
-      S.push({ type: 'attack', seat: ag.seat, attackers: list, text: `${S.who(ag.seat)} ${ag.isHuman ? 'attack' : 'attacks'}: ${D.attackSummary(ag)}` });
+      S.push({ type: 'attack', seat: ag.seat, attackers: list, text: `${S.who(ag.seat)} ${ag.personSeat ? 'attack' : 'attacks'}: ${D.attackSummary(ag)}` });
       S.flush();
     },
     /** At blocks: re-state the attack only if it changed since it was declared (an attacker added, or sent elsewhere). */
@@ -1113,7 +1273,7 @@ function makeDriver(c, port, hs) {
       const changed = list.some(x => !was.has(x.card.key) || was.get(x.card.key) !== (x.target ? x.target.key : null));
       if (!changed || !list.length) return;
       D.declared.set(ag, new Map(list.map(x => [x.card.key, x.target ? x.target.key : null])));
-      S.push({ type: 'attack', seat: ag.seat, attackers: list, update: true, text: `${S.who(ag.seat)} ${ag.isHuman ? 'attack' : 'attacks'}: ${D.attackSummary(ag, assigned)}` });
+      S.push({ type: 'attack', seat: ag.seat, attackers: list, update: true, text: `${S.who(ag.seat)} ${ag.personSeat ? 'attack' : 'attacks'}: ${D.attackSummary(ag, assigned)}` });
       S.flush();
     },
     blocksOp(ag, assignments, blocks) {
@@ -1124,7 +1284,7 @@ function makeDriver(c, port, hs) {
       for (const dg of defenders) {
         const bs = [...blocks].filter(([, b]) => b.dg === dg).map(([a, b]) => ({ attacker: D.ref(a), blockers: b.blockers.map(D.ref) }));
         S.push({ type: 'blocks', seat: dg.seat, attacker: ag.seat, blocks: bs, weight: bs.length ? 3 : 1,
-          text: bs.length ? `${S.who(dg.seat)} ${dg.isHuman ? 'block' : 'blocks'}: ${bs.map(b => `${b.attacker.name} ← ${b.blockers.map(x => x.name).join(' + ')}`).join('; ')}` : `${S.who(dg.seat)} ${dg.isHuman ? 'do' : 'does'} not block` });
+          text: bs.length ? `${S.who(dg.seat)} ${dg.personSeat ? 'block' : 'blocks'}: ${bs.map(b => `${b.attacker.name} ← ${b.blockers.map(x => x.name).join(' + ')}`).join('; ')}` : `${S.who(dg.seat)} ${dg.personSeat ? 'do' : 'does'} not block` });
       }
       S.flush();
     },
@@ -1208,7 +1368,9 @@ function makeDriver(c, port, hs) {
     onPush(item) {
       const orig = item.resolve, S = D.S;
       item.resolve = () => {
-        const r = item.g && item.g.isHuman && S.live ? D.resolveHuman(item, orig) : orig();
+        // what is resolving, so a plain card choice it asks for can say whose ability asks (human.js chooseCards)
+        const was = D.resolving; D.resolving = item;
+        let r; try { r = item.g && item.g.personSeat && S.live ? D.resolveHuman(item, orig) : orig(); } finally { D.resolving = was; }
         if (S.live && item.kind !== 'spell') D.abilityOp(item, 'resolve');
         return r;
       };
@@ -1370,7 +1532,7 @@ function makeDriver(c, port, hs) {
       if (key && D.oppChoice.has(key) && !D.oppChoice.get(key).dead && opps.includes(D.oppChoice.get(key))) return D.oppChoice.get(key);
       let pick = opps[0];
       if (opps.length > 1) {
-        const dflt = g.focusOpp() || opps[0];
+        const dflt = opps.find(p => p === g.focusOpp()) || opps[0];      // a legal one (hexproof / shroud)
         pick = D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, source: g.liveSrc ? D.ref(g.liveSrc) : null,
           options: opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + dflt.game.seat] },
           text: `${g.liveSrc ? g.liveSrc.def.name + ': c' : 'C'}hoose an opponent` }, a => {
@@ -1388,10 +1550,11 @@ function makeDriver(c, port, hs) {
      * (an opponent's with hexproof, shroud or protection excepted). Returns { opp } | { self: true } | { obj }.
      */
     chooseAnyTarget(g, ctx, w) {
-      const k = anyTargetKinds(w.text, w.who, w.playersOnly);
+      // the kinds read/damage.js read from the words (w.aim), else the words themselves
+      const k = w.aim ? { players: w.aim.player || null, creatures: !!w.aim.creature, walkers: !!w.aim.planeswalker, battles: !!w.aim.battle, desc: aimDesc(w.aim) } : anyTargetKinds(w.text, w.who, w.playersOnly);
       const opps = g.targetableOpps();                 // an opponent with hexproof can't be targeted (702.11b)
       const players = k.players ? opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life, _: { opp: p } })) : [];
-      if (k.players === 'all' && !g.eliminated) players.push({ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life, _: { self: true } });
+      if (k.players === 'all' && !g.eliminated && !g.playerShroud()) players.push({ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life, _: { self: true } });
       const perms = [], txt = String(w.text || '');
       // "target creature an opponent controls" / "…you control", "target creature with flying": the wording's own filter
       const theirs = /\b(an opponent controls|you don'?t control)\b/i.test(txt) || (w.filter && w.filter.controller === 'opp'), mine = !theirs && (/\btarget [^.]*\byou control\b/i.test(txt) || (w.filter && w.filter.controller === 'you'));
@@ -1399,7 +1562,7 @@ function makeDriver(c, port, hs) {
       if (k.creatures || k.walkers || k.battles) for (const h of D.T.games) if (!h.eliminated) for (const o of h.bf) {
         const ok = (k.creatures && h.isCreature(o)) || (k.walkers && o.def.types.has('planeswalker')) || (k.battles && o.def.types.has('battle'));
         if (!ok || (theirs && h === g) || (mine && h !== g) || !fit(o)) continue;
-        if (h !== g && (h.hasKw(o, 'hexproof') || h.hasKw(o, 'shroud') || h.hasKw(o, 'protection'))) continue;
+        if (h !== g && ((h.hasKw(o, 'hexproof') && !(g.table && g.table.hexOk(g, o))) || h.hasKw(o, 'shroud') || h.hasKw(o, 'protection'))) continue;
         if (h === g && h.hasKw(o, 'shroud')) continue;
         perms.push(Object.assign(D.opt(o), { _: { obj: o } }));
       }
@@ -1407,7 +1570,8 @@ function makeDriver(c, port, hs) {
       if (!all.length) return null;
       const pre = D.pre && D.pre.targets ? [].concat(D.pre.targets) : null;
       if (pre) for (const t of pre) { const key = typeof t === 'string' ? t : t && (t.key || (t.seat != null ? 'player:' + t.seat : null)); const x = all.find(y => y.key === key || (typeof t === 'number' && y.key === 'player:' + t)); if (x) { D.pre.targets = pre.filter(y => y !== t); return x._; } }
-      const dfltOpp = k.players === 'all' || k.players === 'opps' ? g.focusOpp() || opps[0] : null;
+      // (the default is a legal one: the focus opponent only when it may be targeted — not with hexproof or shroud)
+      const dfltOpp = (k.players === 'all' || k.players === 'opps') && opps.length ? (opps.find(p => p === g.focusOpp()) || opps[0]) : null;
       // without a player to aim at: the AI's kind of pick, the biggest of theirs this kills, else the biggest of theirs
       const foes = perms.filter(x => x._.obj.home !== g), pw = x => (x.power || 0) + (x.loyalty || 0);
       const kill = foes.filter(x => x.toughness != null && x.toughness - (x._.obj.damage || 0) <= w.n).sort((a, b) => pw(b) - pw(a))[0];
@@ -1417,8 +1581,30 @@ function makeDriver(c, port, hs) {
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'damage', min: 1, max: 1, source: ctx && ctx.src ? D.ref(ctx.src) : null, options: all.map(strip), default: { choose: [dflt] },
         text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}${w.n} damage to ${k.desc}?` }, a => {
         const key = a && [].concat(a.choose || [])[0];
-        const x = all.find(y => y.key === key || (typeof key === 'number' && y.key === 'player:' + key) || (typeof key === 'string' && y.name.toLowerCase() === key.toLowerCase())) || all.find(y => y.key === dflt);
+        const x = all.find(y => y.key === key || (typeof key === 'number' && y.key === 'player:' + key) || (typeof key === 'string' && y.name.toLowerCase() === key.toLowerCase())) || all.find(y => y.key === dflt) || all[0];
         return x._;
+      });
+    },
+    /**
+     * Several damage targets (Arc Lightning's "one, two, or three targets", Fireball's "any number of targets", "X target
+     * creatures"): the person picks them, each once (115.3), `min` to `n` of them. `spec.cands` are the legal ones as
+     * { obj } / { opp } / { self }. Returns the picks.
+     */
+    chooseDamageTargets(g, ctx, spec) {
+      const opt = p => p.obj ? Object.assign(D.opt(p.obj), { _: p }) : (() => { const h = p.self ? g : p.opp.game; return { key: 'player:' + h.seat, kind: 'player', seat: h.seat, name: h.name, life: h.you.life, _: p }; })();
+      const all = (spec.cands || []).map(opt);
+      if (!all.length) return [];
+      const max = Math.min(spec.n, all.length), min = Math.min(spec.min != null ? spec.min : max, max);
+      const pre = D.pre && D.pre.targets ? [].concat(D.pre.targets) : null;
+      if (pre) { const out = []; for (const t of pre) { const key = typeof t === 'string' ? t : t && (t.key || (t.seat != null ? 'player:' + t.seat : null)); const x = all.find(y => y.key === key || (typeof t === 'number' && y.key === 'player:' + t)); if (x && !out.includes(x._) && out.length < max) out.push(x._); } if (out.length >= min) { D.pre.targets = []; return out; } }
+      const dfltOpp = g.targetableOpps().find(p => p === g.focusOpp()) || g.targetableOpps()[0];
+      const dflt = all.filter(x => dfltOpp && x.key === 'player:' + dfltOpp.game.seat).map(x => x.key).slice(0, Math.max(min, 1));
+      const strip = x => { const o = Object.assign({}, x); delete o._; return o; };
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'damage', min, max, source: ctx && ctx.src ? D.ref(ctx.src) : null, options: all.map(strip), default: { choose: dflt.length >= min ? dflt : all.slice(0, min).map(x => x.key) },
+        text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}${spec.amount != null ? spec.amount + ' damage' : 'damage'}${spec.divided ? ' divided' : ''} to ${min === max ? max : min + ' to ' + (spec.n >= 99 ? 'any number of' : max)} ${aimDesc(spec.aim)}${max === 1 ? '' : 's'}?` }, a => {
+        const keys = [].concat((a && a.choose) || []), out = [];
+        for (const key of keys) { const x = all.find(y => y.key === key || (typeof key === 'number' && y.key === 'player:' + key)); if (x && !out.includes(x._)) out.push(x._); }
+        return out.length >= min ? out.slice(0, max) : all.slice(0, min).map(x => x._);
       });
     },
     /**
@@ -1426,17 +1612,20 @@ function makeDriver(c, port, hs) {
      * (themselves for what helps — draw, gain life — an opponent for what hurts). Returns { self } | { opp }.
      */
     chooseTargetPlayer(g, ctx, e, hint) {
-      const opps = g.targetableOpps();                 // an opponent with hexproof can't be targeted (702.11b)
-      const good = hint ? !!hint.self : e.op === 'draw' || e.op === 'gain_life';
-      const dflt = good ? 'player:' + g.seat : 'player:' + ((g.focusOpp() || opps[0] || { game: g }).game.seat);
-      const options = [{ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life }].concat(opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })));
+      const ex = (hint && hint.exclude) || [];         // "Each mode must target a different player": earlier modes' players
+      const opps = g.targetableOpps().filter(p => !ex.some(x => x && x.opp === p));                 // an opponent with hexproof can't be targeted (702.11b)
+      const shroud = g.playerShroud() || ex.some(x => x && x.self);                 // "You have shroud" (702.18): not even yourself
+      if (shroud && !opps.length) return null;
+      const good = !shroud && (hint ? !!hint.self : e.op === 'draw' || e.op === 'gain_life');
+      const dflt = good || !opps.length ? 'player:' + g.seat : 'player:' + (opps.find(p => p === g.focusOpp()) || opps[0]).game.seat;
+      const options = (shroud ? [] : [{ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life }]).concat(opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })));
       const src = (ctx && ctx.src) || g.liveSrc;
       const pickKey = D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, source: src ? D.ref(src) : null, options, default: { choose: [dflt] },
         text: `${src ? src.def.name + ': ' : ''}${String(e.text || 'target player').replace(/\.$/, '').slice(0, 80)}: which player?` }, a => {
         const k = a && [].concat(a.choose || [])[0];
         return options.find(o => o.key === k || (typeof k === 'number' && o.seat === k)) ? (options.find(o => o.key === k) || options.find(o => o.seat === k)).key : dflt;
       });
-      if (pickKey === 'player:' + g.seat) return { self: true };
+      if (pickKey === 'player:' + g.seat) return shroud ? null : { self: true };
       const opp = opps.find(p => 'player:' + p.game.seat === pickKey);
       if (!opp) return null;
       if (D.resolving) D.oppChoice.set(D.resolving, opp);
@@ -1481,7 +1670,7 @@ function makeDriver(c, port, hs) {
     /** The person moved, tapped or put counters on an AI seat's card. The table is the truth: the engine follows. */
     aiCard(ev, anyCard) {
       const S = D.S, o = D.findAny(ev.key || (ev.card && ev.card.key));
-      if (!o || o.kind || (!anyCard && o.home && o.home.isHuman && !o.stolen)) return;
+      if (!o || o.kind || (!anyCard && o.home && o.home.personSeat && !o.stolen)) return;
       const g = D.T.games.find(x => ZONES.some(z => x.you[z].includes(o))) || o.home;
       if (!g || g.eliminated) return;
       S.sync();
@@ -1558,6 +1747,13 @@ function makeDriver(c, port, hs) {
  * "any target" is every player, creature, planeswalker and battle; "target player or planeswalker" names its kinds;
  * "target opponent" is the opponents only. `who` (the effect's target.who) decides when the text names none.
  */
+/** "any target", "target creature or planeswalker", "which opponent" … for a damage aim read by read/damage.js. */
+function aimDesc(a) {
+  const ks = [a.creature && 'creature', a.player === 'all' && 'player', a.player === 'opps' && 'opponent', a.planeswalker && 'planeswalker', a.battle && 'battle'].filter(Boolean);
+  if (a.player === 'all' && a.creature && a.planeswalker && a.battle) return 'any target';
+  if (ks.length === 1 && a.player) return a.player === 'all' ? 'which player' : 'which opponent';
+  return 'target ' + ks.join(' or ');
+}
 function anyTargetKinds(text, who, playersOnly) {
   const t = String(text || '').toLowerCase();
   if (/\bany (?:other )?target\b/.test(t)) return { players: 'all', creatures: true, walkers: true, battles: true, desc: 'any target' };
@@ -1583,11 +1779,11 @@ function normStops(x) {
 const KW_SHOWN = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'trample', 'vigilance', 'menace', 'reach', 'indestructible', 'hexproof', 'haste', 'infect', 'wither', 'unblockable', 'shadow', 'fear', 'intimidate', 'defender']);
 /** Does this attacker have "you may exert it as it attacks" (and may it now)? { does: what "when you do" does } or null. */
 function exertOption(g, o) {
-  const t = String(o.def.text || '');
-  if (!/\byou may exert (?:this creature|it|[^.]{1,40}?) as it attacks\b/i.test(t)) return null;
-  if (/if this creature hasn'?t been exerted this turn/i.test(t) && o.exertedKey === g.turnKey) return null;
-  const m = /when you do, ([^.]+(?:\.[^.(]*)?)/i.exec(t);
-  return { does: m ? m[1].replace(/\.\s*$/, '').trim().slice(0, 160) : '' };
+  // P55e: "you may exert … as it attacks" read once by read/keyword.js (rdKw.exert: attack, once, does)
+  const r = require('../sim/read/keyword').kw(o.def, 'exert');
+  if (!r || !r.attack) return null;
+  if (r.once && o.exertedKey === g.turnKey) return null;
+  return { does: String(r.does || '').slice(0, 160) };
 }
 function summ(names) { const m = new Map(); for (const n of names) m.set(n, (m.get(n) || 0) + 1); return [...m].map(([n, k]) => (k > 1 ? `${k}× ${n}` : n)).join(', '); }
 

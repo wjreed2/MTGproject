@@ -1,0 +1,1150 @@
+{
+ "part": "keyword:overload",
+ "ops": [],
+ "cards": "./fixtures/parts/keyword-k2-cards.json",
+ "rows": [
+  {
+   "card": "Cyclonic Rift",
+   "text": "Overload {6}{U}",
+   "variation": "overload {6}{U} (702.96a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Cyclonic Rift:overload:{6}{U}",
+      "read": "kw:Cyclonic Rift:overload:read",
+      "not words:keyword": "part:Cyclonic Rift:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vandalblast",
+   "text": "Overload {4}{R}",
+   "variation": "overload {4}{R} (702.96a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Vandalblast:overload:{4}{R}",
+      "read": "kw:Vandalblast:overload:read",
+      "not words:keyword": "part:Vandalblast:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Damn",
+   "text": "Overload {2}{W}{W}",
+   "variation": "overload {2}{W}{W} (702.96a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Damn:overload:{2}{W}{W}",
+      "read": "kw:Damn:overload:read",
+      "not words:keyword": "part:Damn:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mizzix's Mastery",
+   "text": "Overload {5}{R}{R}{R}",
+   "variation": "overload {5}{R}{R}{R} (702.96a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Mizzix's Mastery:overload:{5}{R}{R}{R}",
+      "read": "kw:Mizzix's Mastery:overload:read",
+      "not words:keyword": "part:Mizzix's Mastery:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Eldritch Immunity",
+   "text": "Overload {4}{C}",
+   "variation": "overload {4}{C} (702.96a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Eldritch Immunity:overload:{4}{C}",
+      "read": "kw:Eldritch Immunity:overload:read",
+      "not words:keyword": "part:Eldritch Immunity:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Winds of Abandon",
+   "text": "Overload {4}{W}{W}",
+   "variation": "overload {4}{W}{W} (702.96a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Winds of Abandon:overload:{4}{W}{W}",
+      "read": "kw:Winds of Abandon:overload:read",
+      "not words:keyword": "part:Winds of Abandon:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fangs of Kalonia",
+   "text": "overload: the each form of doubling (put a +1/+1 counter on each, then double the counters on each creature that had one put on it this way) is read; plays in scripts/fixtures/parts/t20.json",
+   "variation": "overload wording read (doubling the counters put this way)",
+   "steps": [
+    {
+     "expect": {
+      "read": "kw:Fangs of Kalonia:overload:read",
+      "the lock lets it in": "part:Fangs of Kalonia:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spectacular Showdown",
+   "text": "Overload {4}{R}{R}{R}",
+   "variation": "overload {4}{R}{R}{R} (702.96a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Spectacular Showdown:overload:{4}{R}{R}{R}",
+      "read": "kw:Spectacular Showdown:overload:read",
+      "not words:keyword": "part:Spectacular Showdown:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mizzium Mortars",
+   "text": "overload: the each form of damage:  is not proven",
+   "variation": "overload {3}{R}{R}{R} (702.96a-b): the printed cost line read; its each form is damage (T3 rows below)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Mizzium Mortars:overload:{3}{R}{R}{R}",
+      "read": "kw:Mizzium Mortars:overload:read",
+      "not words:keyword": "part:Mizzium Mortars:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rise and Shine",
+   "text": "overload: the each form of set_pt: Target noncreature artifact you control becomes a 0/0 artifact creature. is not proven",
+   "variation": "unread overload wording (a tail: words:keyword:overload, never verified)",
+   "steps": [
+    {
+     "expect": {
+      "unread": "kw:Rise and Shine:overload:unread",
+      "the lock keeps it out": "part:Rise and Shine:overload:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Electrickery",
+   "text": "overload: the each form of damage:  is not proven",
+   "variation": "overload {1}{R} (702.96a-b): the printed cost line read; its each form is damage (T3 rows below)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Electrickery:overload:{1}{R}",
+      "read": "kw:Electrickery:overload:read",
+      "not words:keyword": "part:Electrickery:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "March of Progress",
+   "text": "overload: the each form of copy_permanent: Choose target artifact creature you control. For each creature chosen this way,  is not proven",
+   "variation": "unread overload wording (a tail: words:keyword:overload, never verified)",
+   "steps": [
+    {
+     "expect": {
+      "unread": "kw:March of Progress:overload:unread",
+      "the lock keeps it out": "part:March of Progress:overload:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Counterflux",
+   "text": "Overload {1}{U}{U}{R}",
+   "variation": "overload {1}{U}{U}{R} (702.96a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Counterflux:overload:{1}{U}{U}{R}",
+      "read": "kw:Counterflux:overload:read",
+      "not words:keyword": "part:Counterflux:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blustersquall",
+   "text": "overload: the each form of tap:  is not proven",
+   "variation": "unread overload wording (a tail: words:keyword:overload, never verified)",
+   "steps": [
+    {
+     "expect": {
+      "unread": "kw:Blustersquall:overload:unread",
+      "the lock keeps it out": "part:Blustersquall:overload:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Scale Up",
+   "text": "overload: the each form of set_pt: Until end of turn, target creature you control becomes a green Wurm with base po is not proven",
+   "variation": "unread overload wording (a tail: words:keyword:overload, never verified)",
+   "steps": [
+    {
+     "expect": {
+      "unread": "kw:Scale Up:overload:unread",
+      "the lock keeps it out": "part:Scale Up:overload:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mizzium Skin",
+   "text": "Overload {1}{U}",
+   "variation": "overload {1}{U} (702.96a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Mizzium Skin:overload:{1}{U}",
+      "read": "kw:Mizzium Skin:overload:read",
+      "not words:keyword": "part:Mizzium Skin:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mind Rake",
+   "text": "overload: the each form of discard:  is not proven",
+   "variation": "unread overload wording (a tail: words:keyword:overload, never verified)",
+   "steps": [
+    {
+     "expect": {
+      "unread": "kw:Mind Rake:overload:unread",
+      "the lock keeps it out": "part:Mind Rake:overload:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Corporeal Projection",
+   "text": "Overload {3}{U}{U}{R}{R}",
+   "variation": "overload {3}{U}{U}{R}{R} (702.96a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Corporeal Projection:overload:{3}{U}{U}{R}{R}",
+      "read": "kw:Corporeal Projection:overload:read",
+      "not words:keyword": "part:Corporeal Projection:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Teleportal",
+   "text": "Overload {3}{U}{R}",
+   "variation": "overload {3}{U}{R} (702.96a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Teleportal:overload:{3}{U}{R}",
+      "read": "kw:Teleportal:overload:read",
+      "not words:keyword": "part:Teleportal:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dynacharge",
+   "text": "Overload {2}{R}",
+   "variation": "overload {2}{R} (702.96a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Dynacharge:overload:{2}{R}",
+      "read": "kw:Dynacharge:overload:read",
+      "not words:keyword": "part:Dynacharge:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Street Spasm",
+   "text": "Overload {X}{X}{R}{R}",
+   "variation": "unread overload wording (a tail: words:keyword:overload, never verified)",
+   "steps": [
+    {
+     "expect": {
+      "unread": "kw:Street Spasm:overload:unread",
+      "the lock keeps it out": "part:Street Spasm:overload:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Weapon Surge",
+   "text": "Overload {1}{R}",
+   "variation": "overload {1}{R} (702.96a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Weapon Surge:overload:{1}{R}",
+      "read": "kw:Weapon Surge:overload:read",
+      "not words:keyword": "part:Weapon Surge:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dragonshift",
+   "text": "overload: the each form of set_pt: becomes a blue and red Dragon with base power and toughness 4/4, loses all abili is not proven",
+   "variation": "unread overload wording (a tail: words:keyword:overload, never verified)",
+   "steps": [
+    {
+     "expect": {
+      "unread": "kw:Dragonshift:overload:unread",
+      "the lock keeps it out": "part:Dragonshift:overload:has"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Downsize",
+   "text": "Overload {2}{U}",
+   "variation": "overload {2}{U} (702.96a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Downsize:overload:{2}{U}",
+      "read": "kw:Downsize:overload:read",
+      "not words:keyword": "part:Downsize:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Break the Ice",
+   "text": "Overload {4}{B}{B}",
+   "variation": "overload {4}{B}{B} (702.96a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Break the Ice:overload:{4}{B}{B}",
+      "read": "kw:Break the Ice:overload:read",
+      "not words:keyword": "part:Break the Ice:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chemister's Trick",
+   "text": "Overload {3}{U}{R}",
+   "variation": "overload {3}{U}{R} (702.96a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Chemister's Trick:overload:{3}{U}{R}",
+      "read": "kw:Chemister's Trick:overload:read",
+      "not words:keyword": "part:Chemister's Trick:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stirring Address",
+   "text": "Overload {5}{W}",
+   "variation": "overload {5}{W} (702.96a-b): the printed cost line read (every catalogue card)",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Stirring Address:overload:{5}{W}",
+      "read": "kw:Stirring Address:overload:read",
+      "not words:keyword": "part:Stirring Address:overload:not"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cyclonic Rift",
+   "variation": "overloaded (702.96a-b): each nonland permanent you don't control returns to its owner's hand (three seats: WHO asserted)",
+   "text": "Overload {6}{U}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Cyclonic Rift",
+     "mode": "overload",
+     "pool": [
+      "U",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand",
+      "op2:Hill Giant": "hand",
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vandalblast",
+   "variation": "overloaded (702.96a-b): destroy each artifact you don't control (three seats: WHO asserted)",
+   "text": "Overload {4}{R}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "put": "op2:Ornithopter"
+    },
+    {
+     "cast": "me:Vandalblast",
+     "mode": "overload",
+     "pool": [
+      "R",
+      "C",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "where": {
+      "op:Memnite": "graveyard",
+      "op2:Ornithopter": "graveyard",
+      "me:Memnite": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Damn",
+   "variation": "overloaded (702.96a-b): destroy each creature (every player's) (three seats: WHO asserted)",
+   "text": "Overload {2}{W}{W}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Damn",
+     "mode": "overload",
+     "pool": [
+      "W",
+      "W",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op2:Hill Giant": "graveyard",
+      "me:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Downsize",
+   "variation": "overloaded (702.96a-b): each creature you don't control gets -4/-0 (three seats: WHO asserted)",
+   "text": "Overload {2}{U}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Downsize",
+     "mode": "overload",
+     "pool": [
+      "U",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "op": "pt:op:Hill Giant:-1:3",
+      "op2": "pt:op2:Hill Giant:-1:3",
+      "mine": "pt:me:Hill Giant:3:3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chemister's Trick",
+   "variation": "overloaded (702.96a-b): each creature you don't control gets -2/-0 (and attacks this turn if able) (three seats: WHO asserted)",
+   "text": "Overload {3}{U}{R}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Chemister's Trick",
+     "mode": "overload",
+     "pool": [
+      "U",
+      "R",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "op": "pt:op:Hill Giant:1:3",
+      "op2": "pt:op2:Hill Giant:1:3",
+      "mine": "pt:me:Hill Giant:3:3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Winds of Abandon",
+   "variation": "overloaded (702.96a-b): exile each creature you don't control (three seats: WHO asserted)",
+   "text": "Overload {4}{W}{W}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Winds of Abandon",
+     "mode": "overload",
+     "pool": [
+      "W",
+      "W",
+      "C",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op2:Hill Giant": "exile",
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spectacular Showdown",
+   "variation": "overloaded (702.96a-b): a double strike counter on each creature (three seats: WHO asserted)",
+   "text": "Overload {4}{R}{R}{R}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Spectacular Showdown",
+     "mode": "overload",
+     "pool": [
+      "R",
+      "R",
+      "R",
+      "C",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "counters": {
+      "op:Hill Giant": {
+       "double strike": 1
+      },
+      "op2:Hill Giant": {
+       "double strike": 1
+      },
+      "me:Hill Giant": {
+       "double strike": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Eldritch Immunity",
+   "variation": "overloaded (702.96a-b): each creature you control gains protection from each colour (three seats: WHO asserted)",
+   "text": "Overload {4}{C}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Eldritch Immunity",
+     "mode": "overload",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "mine": "haskw:me:Hill Giant:protection:yes",
+      "not op's": "haskw:op:Hill Giant:protection:no"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mizzium Skin",
+   "variation": "overloaded (702.96a-b): each creature you control gets +0/+1 and hexproof (three seats: WHO asserted)",
+   "text": "Overload {1}{U}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Mizzium Skin",
+     "mode": "overload",
+     "pool": [
+      "U",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "mine": "pt:me:Hill Giant:3:4",
+      "hexproof": "haskw:me:Hill Giant:hexproof:yes",
+      "op's": "pt:op:Hill Giant:3:3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Teleportal",
+   "variation": "overloaded (702.96a-b): each creature you control gets +1/+0 (three seats: WHO asserted)",
+   "text": "Overload {3}{U}{R}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Teleportal",
+     "mode": "overload",
+     "pool": [
+      "U",
+      "R",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "mine": "pt:me:Hill Giant:4:3",
+      "op's": "pt:op:Hill Giant:3:3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dynacharge",
+   "variation": "overloaded (702.96a-b): each creature you control gets +2/+0 (three seats: WHO asserted)",
+   "text": "Overload {2}{R}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Dynacharge",
+     "mode": "overload",
+     "pool": [
+      "R",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "mine": "pt:me:Hill Giant:5:3",
+      "op's": "pt:op:Hill Giant:3:3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Weapon Surge",
+   "variation": "overloaded (702.96a-b): each creature you control gets +1/+0 and first strike (three seats: WHO asserted)",
+   "text": "Overload {1}{R}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Weapon Surge",
+     "mode": "overload",
+     "pool": [
+      "R",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "mine": "pt:me:Hill Giant:4:3",
+      "first strike": "haskw:me:Hill Giant:first strike:yes",
+      "op's": "pt:op:Hill Giant:3:3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stirring Address",
+   "variation": "overloaded (702.96a-b): each creature you control gets +2/+2 (three seats: WHO asserted)",
+   "text": "Overload {5}{W}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Stirring Address",
+     "mode": "overload",
+     "pool": [
+      "W",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "mine": "pt:me:Hill Giant:5:5",
+      "op's": "pt:op:Hill Giant:3:3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Corporeal Projection",
+   "variation": "overloaded (702.96a-b): each creature you control gains myriad (three seats: WHO asserted)",
+   "text": "Overload {3}{U}{U}{R}{R}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Corporeal Projection",
+     "mode": "overload",
+     "pool": [
+      "U",
+      "U",
+      "R",
+      "R",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "mine": "haskw:me:Hill Giant:myriad:yes",
+      "op's": "haskw:op:Hill Giant:myriad:no"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mizzix's Mastery",
+   "variation": "overloaded (702.96a-b): exile each instant and sorcery card from your graveyard and cast copies of them free (three seats: WHO asserted)",
+   "text": "Overload {5}{R}{R}{R}",
+   "seats": 3,
+   "steps": [
+    {
+     "graveyard": [
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "cast": "me:Mizzix's Mastery",
+     "mode": "overload",
+     "pool": [
+      "R",
+      "R",
+      "R",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "exile",
+      "me:Mizzix's Mastery": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Counterflux",
+   "variation": "overloaded (702.96a-b): counter each spell you don't control (three seats: WHO asserted)",
+   "text": "Overload {1}{U}{U}{R}",
+   "seats": 3,
+   "steps": [
+    {
+     "cast": "me:Counterflux",
+     "mode": "overload",
+     "pool": [
+      "U",
+      "U",
+      "R",
+      "C"
+     ],
+     "counterOpp": "op:Lightning Bolt"
+    },
+    {
+     "where": {
+      "op:Lightning Bolt": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cyclonic Rift",
+   "variation": "cast for its mana cost (not overloaded): only the one target returns (702.96a)",
+   "text": "Overload {6}{U}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Cyclonic Rift",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand",
+      "op2:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vandalblast",
+   "variation": "cast for its mana cost (not overloaded): only the one target",
+   "text": "Overload {4}{R}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "put": "op2:Ornithopter"
+    },
+    {
+     "cast": "me:Vandalblast",
+     "aim": "op:Memnite"
+    },
+    {
+     "where": {
+      "op:Memnite": "graveyard",
+      "op2:Ornithopter": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cyclonic Rift",
+   "variation": "overload on the PERSON'S seat: the legal actions offer the overloaded cast (702.96a)",
+   "text": "Overload",
+   "human": "me",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Cyclonic Rift"
+      ]
+     }
+    },
+    {
+     "expect": {
+      "offered": "legal:me:Cyclonic Rift:overload:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vandalblast",
+   "variation": "overload on the PERSON'S seat: the legal actions offer the overloaded cast (702.96a)",
+   "text": "Overload",
+   "human": "me",
+   "steps": [
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Vandalblast"
+      ]
+     }
+    },
+    {
+     "expect": {
+      "offered": "legal:me:Vandalblast:overload:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Damn",
+   "variation": "overload on the PERSON'S seat: the legal actions offer the overloaded cast (702.96a)",
+   "text": "Overload",
+   "human": "me",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Damn"
+      ]
+     }
+    },
+    {
+     "expect": {
+      "offered": "legal:me:Damn:overload:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mizzium Mortars",
+   "variation": "overloaded (702.96a-b): deals 4 damage to each creature you don't control (three seats: WHO asserted)",
+   "text": "Overload {3}{R}{R}{R}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "cast": "me:Mizzium Mortars",
+     "mode": "overload",
+     "pool": [
+      "R",
+      "R",
+      "R",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "op:Hill Giant": "graveyard",
+      "op2:Hill Giant": "graveyard",
+      "op2:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mizzium Mortars",
+   "variation": "cast for its mana cost: 4 damage to one target creature you don't control",
+   "text": "Mizzium Mortars deals 4 damage to target creature you don't control.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Mizzium Mortars",
+     "aim": "op2:Hill Giant",
+     "pool": [
+      "R",
+      "C"
+     ]
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "op:Hill Giant": "battlefield",
+      "op2:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Electrickery",
+   "variation": "overloaded (702.96a-b): deals 1 damage to each creature you don't control (three seats: WHO asserted)",
+   "text": "Overload {1}{R}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op2:Llanowar Elves"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Electrickery",
+     "mode": "overload",
+     "pool": [
+      "R",
+      "C"
+     ]
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "op:Llanowar Elves": "graveyard",
+      "op2:Llanowar Elves": "graveyard",
+      "op2:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -466,7 +466,7 @@ console.log('keyword abilities that are triggers');
   const kc = (name, cost, p, t, kws, abilities) => card(name, { mana_cost: cost, types: T(['Creature'], ['Beast']), colors: ['G'], pt: { power: String(p), toughness: String(t) }, keywords: kws.map(([n, param]) => ({ name: n, param: param || null })), abilities: abilities || [] });
   const deck = Object.assign({}, synth, { cards: synth.cards.concat([
     kc('Test Evolver', '{G}', 1, 1, [['Evolve']]), kc('Test Big', '{2}{G}', 3, 3, []), kc('Test Small', '{G}', 1, 1, []),
-    kc('Test Echoer', '{1}{U}', 2, 2, [['Echo', '{1}{U}']]), kc('Test Vanisher', '{U}', 2, 2, [['Vanishing', '2']]),
+    kc('Test Echoer', '{1}{U}', 2, 2, [['Echo', '{1}{U}']]), Object.assign(kc('Test Vanisher', '{U}', 2, 2, [['Vanishing', '2']]), { row: { oracle_text: 'Vanishing 2' } }),   // K5: the printed line read/keyword.js reads
     kc('Test Remora', '{U}', 0, 3, [['Cumulative upkeep', '{1}']], [{ kind: 'triggered', trigger: { event: 'upkeep', controller_scope: 'you' }, effects: [{ op: 'put_counter', counter_kind: 'age', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { or_self: true } } }], text: 'Cumulative upkeep {1}' }]),
     kc('Test Extorter', '{1}{B}', 1, 1, [['Extort']]) ]) });
   const t = table(deck), g = t.g;
@@ -595,7 +595,7 @@ console.log('rules found wrong by the sampled-turn audit');
     { kind: 'static', effects: [{ op: 'skip_step', target: { who: 'you' }, text: 'Skip your draw step.' }], text: 'Skip your draw step.' }] });
   const shrine = card('Test Shrine', { types: T(['Land']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: '{C}' }], text: '{T}: Add {C}.' },
     { kind: 'triggered', trigger: { event: 'cast_spell', controller_scope: 'you', subject: { types: ['artifact'] } }, effects: [{ op: 'branch', condition: { text: 'you may sacrifice this land' }, sub: [{ op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }] }], text: 'Whenever you cast an artifact spell, you may sacrifice this land. If you do, draw two cards.' }] });
-  const haunt = card('Test Haunt', { mana_cost: '{W}', types: T(['Enchantment']), colors: ['W'], abilities: [{ kind: 'triggered', trigger: { event: 'landfall', subject: { types: ['land'], controller: 'you' }, controller_scope: 'you' }, effects: [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Spirit', types: 'Creature — Spirit', pt: '*/*', colors: ['W'], abilities_text: "This token's power and toughness are each equal to the number of Spirits you control." }, target: { who: 'you' } }], text: 'Landfall — create a Spirit.' }] });
+  const haunt = card('Test Haunt', { mana_cost: '{W}', types: T(['Enchantment']), colors: ['W'], abilities: [{ kind: 'triggered', trigger: { event: 'landfall', subject: { types: ['land'], controller: 'you' }, controller_scope: 'you' }, effects: [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Spirit', types: 'Creature — Spirit', pt: '*/*', colors: ['W'], abilities_text: "This token's power and toughness are each equal to the number of Spirits you control." }, target: { who: 'you' } }], text: 'Landfall — Whenever a land you control enters, create a Spirit.' }] });
   const sash = card('Test Sash', { mana_cost: '{1}', types: T(['Artifact', 'Creature'], ['Equipment', 'Cat']), pt: { power: '1', toughness: '1' }, keywords: [{ name: 'Reconfigure', param: '{2}' }] });
   const karoo = card('Test Karoo', { types: T(['Land']), restrictions: [{ kind: 'enters_tapped', text: 'This land enters tapped.' }], abilities: [
     { kind: 'triggered', trigger: { event: 'etb', controller_scope: 'you', subject: { or_self: true } }, effects: [{ op: 'bounce', target: { who: 'you', object: { types: ['land'], controller: 'you' }, n_targets: 1 }, zone_to: 'hand' }], text: "When this land enters, return a land you control to its owner's hand." },
@@ -672,7 +672,7 @@ console.log('a four-player table');
   put(g[3], 'Test Wall');
   for (const rec of e2.def.statics) require('../engine2/sim/effects').run(g[0], rec.a.effects, { src: e2, spell: true });
   check('each opponent sacrifices a creature of their own', g[1].bf.length === 0 && g[3].bf.length === 0 && mine.zone === 'battlefield', [g[1].bf.length, g[3].bf.length]);
-  g[0].damageOpp(g[0].opps[0], 40, null);
+  g[0].damageOpp(g[0].opps[0], 40, null); t.settle();      // 704.5a: out at the next state-based check (P14)
   check('a player at 0 life is out, and the others play on', g[1].eliminated && !t.over && g[0].livingOpps().length === 2);
 
   // Responses: counterspells, a counter-war, a tax counter, protection.
@@ -937,7 +937,7 @@ console.log('a four-player table');
 
   {
     const tp = "Until your next turn, your life total can't change and you gain protection from everything. All permanents you control phase out.";
-    const prot = card('Test Phase', { mana_cost: '{W}', types: T(['Instant']), colors: ['W'], abilities: [{ kind: 'static', effects: [{ op: 'phase_out', target: { who: 'you', object: { types: ['permanent'], controller: 'you', all: true } }, text: 'All permanents you control phase out.' }], text: tp }] });
+    const prot = card('Test Phase', { mana_cost: '{W}', types: T(['Instant']), colors: ['W'], abilities: [{ kind: 'static', effects: [{ op: 'restriction', target: { who: 'you' }, duration: 'until_your_next_turn', text: "Until your next turn, your life total can't change" }, { op: 'phase_out', target: { who: 'you', object: { types: ['permanent'], controller: 'you', all: true } }, text: 'All permanents you control phase out.' }], text: tp }] });
     const titan = card('Test Eater', { mana_cost: '{4}', types: T(['Creature'], ['Eldrazi']), pt: { power: '7', toughness: '7' }, keywords: [{ name: 'Annihilator', param: '2' }] });
     const brText = 'If an opponent would mill one or more cards, they mill twice that many cards instead.';
     const bru = card('Test Mill Doubler', { mana_cost: '{2}', types: T(['Artifact']), abilities: [{ kind: 'static', effects: [{ op: 'restriction', text: brText }], text: brText }] });
@@ -957,9 +957,9 @@ console.log('a four-player table');
     const seen0 = gg[0].foreignBf().filter(o => o.home === gg[2] || gg[2].bf.includes(o)).length;
     require('../engine2/sim/effects').run(gg[2], ph.def.statics[0].a.effects, { src: ph, spell: true, abilityText: tp }); 
     const life2 = gg[2].you.life; gg[2].loseLife(5); gg[0].opps.find(p => p.game === gg[2]).life = 1;
-    check('phased-out permanents and a locked life total are out of reach', gg[2].shielded && gg[2].you.life === life2 && seen0 > 0 && gg[0].foreignBf().filter(o => gg[2].bf.includes(o)).length === 0, [gg[2].shielded, gg[2].you.life, seen0]);
+    check('phased-out permanents and a locked life total are out of reach', (gg[2].phased || []).length > 0 && gg[2].you.life === life2 && seen0 > 0 && gg[0].foreignBf().filter(o => gg[2].bf.includes(o)).length === 0, [(gg[2].phased || []).length, gg[2].you.life, life2, seen0]);
     tt.active = gg[2]; gg[2].yourTurn(false);
-    check('…until that player\'s next turn', !gg[2].shielded && gg[0].foreignBf().some(o => gg[2].bf.includes(o)));
+    check('…until that player\'s next turn', !(gg[2].phased || []).length && gg[0].foreignBf().some(o => gg[2].bf.includes(o)));
   }
 
   {
@@ -1021,7 +1021,7 @@ console.log('a four-player table');
       const opts = g0.graveyardKeywordOptions();
       check('unearth and encore are offered from the graveyard', opts.length === 2, opts.map(o => o.kind));
       g0.useGraveyardKeyword(opts.find(o => o.kind === 'unearth')); tt.run();
-      check('unearth returns the creature with haste', dig.zone === 'battlefield' && !dig.sick);
+      check('unearth returns the creature with haste', dig.zone === 'battlefield' && g0.chars(dig).keywords.has('haste'));   // (P50: haste granted, 702.84a)
       g0.useGraveyardKeyword(g0.graveyardKeywordOptions().find(o => o.kind === 'encore')); tt.run();
       const copies = g0.bf.filter(o => o.isToken && o.def.name === 'Test Echoer');
       check('encore makes a hasty token copy for each opponent and exiles the card', copies.length === 3 && copies.every(o => !o.sick) && ech.zone === 'exile', [copies.length, ech.zone]);
@@ -1337,7 +1337,7 @@ console.log('keyword mechanics closed in the tenth round');
   const scary = card('Test Wraith', { mana_cost: '{1}{B}', types: T(['Creature'], ['Wraith']), colors: ['B'], pt: { power: '2', toughness: '2' }, keywords: [kw('Fear')] });
   const draw2 = { kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }], text: 'Draw two cards.' };
   const retr = card('Test Retrace', { mana_cost: '{1}{U}', types: T(['Sorcery']), colors: ['U'], keywords: [kw('Retrace')], abilities: [draw2] });
-  const jump = card('Test Jumper', { mana_cost: '{1}{U}', types: T(['Instant']), colors: ['U'], keywords: [kw('Jump-start')], abilities: [draw2] });
+  const jump = card('Test Jumper', { mana_cost: '{1}{U}', types: T(['Instant']), colors: ['U'], keywords: [kw('Jump-start')], abilities: [draw2] }, { row: { oracle_text: 'Draw two cards.\nJump-start' } });   // K5: the printed line read/keyword.js reads
   const rebound = card('Test Rebound', { mana_cost: '{1}{U}', types: T(['Instant']), colors: ['U'], keywords: [kw('Rebound')], abilities: [draw2] });
   const deck = Object.assign({}, synth, { cards: synth.cards.concat([shape, glutton, swampwalker, scary, retr, jump, rebound, cr('Test Ox', '{G}', 1, 1)]) });
   const tb = table(deck), g = tb.g;
@@ -1524,7 +1524,7 @@ console.log('kicker, offspring, buyback, goad, milled this way');
   const { Table } = require('../engine2/sim/table');
   const E = require('../engine2/sim/effects');
   const F = require('../engine2/sim/filter');
-  const kick = card('Test Kicked Bolt', { mana_cost: '{U}', types: T(['Instant']), colors: ['U'], costs: { additional: [{ kind: 'kicker', text: 'Kicker {2}' }], alternative: [] },
+  const kick = card('Test Kicked Bolt', { mana_cost: '{U}', types: T(['Instant']), colors: ['U'], keywords: [{ name: 'Kicker', param: '{2}' }], costs: { additional: [{ kind: 'kicker', text: 'Kicker {2}' }], alternative: [] },
     abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, condition: { text: 'if this spell was kicked' } }], text: 'If this spell was kicked, draw a card.' }] });
   const off = card('Test Offspring', { mana_cost: '{1}{U}', types: T(['Creature'], ['Lizard']), colors: ['U'], pt: { power: '3', toughness: '2' }, costs: { additional: [{ kind: 'kicker', text: 'Offspring {1}' }], alternative: [] },
     abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you', condition: { text: 'If you paid the offspring cost' } },
@@ -1754,12 +1754,12 @@ console.log('combat damage prevention: Fog Bank, Dolmen Gate, fogs, protection')
   check('…and the fog ends with the turn', !t.prevents(g, a, h, null));
   t.active = g;
   const hp = g.opps.find(p => p.game === h);
-  const half = put(h, 'Test Gate'); half.def = Object.assign({}, half.def, { text: 'If a source would deal damage to you or a permanent you control, prevent half that damage, rounded up.', _prevTo: undefined });
+  const half = put(h, 'Test Gate'); half.def = Object.assign({}, half.def, { rdPrev: [require('../engine2/sim/read/prevent_damage').readLine('If a source would deal damage to you or a permanent you control, prevent half that damage, rounded up.', null)] });
   const l0 = h.you.life; g.damageOpp(hp, 5, { damage: true, src: a });
   check('Gisela: half of 5 damage, rounded up, is prevented', h.you.life === l0 - 2, [l0, h.you.life]);
   const l1 = h.you.life; g.damageOpp(hp, 3, null);
   check('…loss of life is not damage', h.you.life === l1 - 3, [l1, h.you.life]);
-  const skin = put(g, 'Test Gate'); skin.def = Object.assign({}, skin.def, { text: 'If a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards.', _skinner: undefined });
+  const skin = put(g, 'Test Gate'); skin.def = Object.assign({}, skin.def, { rdPrev: [require('../engine2/sim/read/prevent_damage').readLine('If a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards.', null)] });
   const l2 = h.you.life, lib = h.you.library.length; g.damageOpp(hp, 4, { damage: true, src: a });
   check('The Mindskinner: no damage, the opponent mills (half of 4 after Gisela) instead', h.you.life === l2 && h.you.library.length === lib - 2, [l2, h.you.life, lib, h.you.library.length]);
 }
@@ -1803,9 +1803,11 @@ console.log('venture into the dungeon, the initiative');
   t.active = g;
   const put = (gg, name) => { const o = gg.you.library.find(x => x.def.name === name); gg.move(o, 'battlefield'); o.sick = false; gg.flush(); return o; };
   const m = put(g, 'Test Map');
-  const ven = () => { E.run(g, m.def.activated[0].a.effects, { src: m, activated: true }); g.flush(); };
+  // P26f: the real dungeon cards (engine2/sim/dungeons.js); room abilities go on the stack; the AI's choices set here
+  g.pilot.chooseDungeon = (gg, names) => names.indexOf('Lost Mine of Phandelver'); g.pilot.chooseRoom = (gg, rooms) => Math.max(0, rooms.findIndex(r => r.name === 'Mine Tunnels' || r.name === 'Dark Pool'));
+  const ven = () => { E.run(g, m.def.activated[0].a.effects, { src: m, activated: true }); for (let i = 0; i < 4; i++) { for (const x of t.games) x.flush(); t.settle(); if (t.run) t.run(); } };
   ven();
-  check('venture: into Lost Mine of Phandelver, room 1 done', g.dungeon && g.dungeon.name === 'Lost Mine of Phandelver' && g.dungeon.room === 1, g.dungeon);
+  check('venture: into Lost Mine of Phandelver, its topmost room', g.dungeon && g.dungeon.name === 'Lost Mine of Phandelver' && g.dungeon.room === 0, g.dungeon && [g.dungeon.name, g.dungeon.room]);
   check('"if you\'ve completed a dungeon": not yet', Fm.condition(g, { text: "If you've completed a dungeon" }, { src: m }) === false);
   const lh = h.you.life, lg = g.you.life;
   ven(); put(g, 'Test Hama'); ven();
@@ -1814,7 +1816,7 @@ console.log('venture into the dungeon, the initiative');
   check('the last room draws (twice) and completes the dungeon', g.you.hand.length === hand + 2 && !g.dungeon && g.dungeonsDone === 1, [hand, g.you.hand.length, g.dungeonsDone]);
   check('…"if you\'ve completed a dungeon" now holds', Fm.condition(g, { text: "If you've completed a dungeon" }, { src: m }) === true);
   E.run(h, [{ op: 'grant_ability', target: { who: 'you' }, text: 'you take the initiative' }], { src: h.you.command[0], trigger: true });
-  check('taking the initiative ventures into Undercity', t.initiative === h && h.dungeon && h.dungeon.name === 'Undercity' && h.dungeon.room === 1, h.dungeon);
+  check('taking the initiative ventures into Undercity', t.initiative === h && h.dungeon && h.dungeon.name === 'Undercity' && h.dungeon.room === 0, h.dungeon && [h.dungeon.name, h.dungeon.room]);
   const a = put(g, 'Test Ox');
   g.damageOpp(g.opps.find(p => p.game === h), 3, { combat: true, damage: true, src: a });
   check('combat damage to the player with the initiative takes it', t.initiative === g && !!g.dungeon, [t.initiative && t.initiative.name]);
@@ -1918,7 +1920,7 @@ console.log('eleventh-round conditions: life lost this turn, cast from hand, gai
 {
   const { Table } = require('../engine2/sim/table');
   const Fm = require('../engine2/sim/filter');
-  const angel = card('Test Vitality', { mana_cost: '{2}{W}', types: T(['Creature'], ['Angel']), colors: ['W'], pt: { power: '2', toughness: '2' } }, { row: { oracle_text: 'Flying\nIf you would gain life, you gain that much life plus 1 instead.' } });
+  const angel = card('Test Vitality', { mana_cost: '{2}{W}', types: T(['Creature'], ['Angel']), colors: ['W'], pt: { power: '2', toughness: '2' }, abilities: [{ kind: 'replacement', replaces: { event: 'lifegain', scope: { controller: 'you' } }, effects: [{ op: 'gain_life', n: { kind: 'variable', formula: 'that much life plus 1' }, target: { who: 'you' } }], text: 'If you would gain life, you gain that much life plus 1 instead.' }] }, { row: { oracle_text: 'Flying\nIf you would gain life, you gain that much life plus 1 instead.' } });
   const deck = Object.assign({}, synth, { cards: synth.cards.concat([angel]) });
   const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
   const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
@@ -2089,7 +2091,8 @@ console.log('granted abilities compiled from their text');
   // In play: an Aura granting the lifegain trigger.
   const promise = card('Test Promise', { mana_cost: '{2}{W}', types: T(['Enchantment'], ['Aura']), colors: ['W'], abilities: [
     { kind: 'static', effects: [{ op: 'attach', target: { who: 'any' }, text: 'Enchant creature' }], text: 'Enchant creature' },
-    { kind: 'static', effects: [{ op: 'grant_ability', duration: 'permanent', text: 'has "Whenever you gain life, put that many +1/+1 counters on this creature."' }], text: 'Enchanted creature has "Whenever you gain life, put that many +1/+1 counters on this creature."' }] });
+    { kind: 'static', applies_to: { types: ['creature'], text: 'enchanted creature' }, effects: [{ op: 'grant_ability', duration: 'while_condition', target: { who: 'any', object: { types: ['creature'], text: 'enchanted creature' } }, granted: { kind: 'triggered', event: 'lifegain' },
+      sub: [{ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'variable', formula: 'that many' }, target: { who: 'you', object: { or_self: true } } }], text: 'Whenever you gain life, put that many +1/+1 counters on this creature.' }], text: 'Enchanted creature has "Whenever you gain life, put that many +1/+1 counters on this creature."' }] });   // the shape the card data gives Light of Promise
   const ox = card('Test Ox', { mana_cost: '{2}{G}', types: T(['Creature'], ['Ox']), colors: ['G'], pt: { power: '3', toughness: '3' } });
   const { g, put } = table(Object.assign({}, synth, { cards: synth.cards.concat([promise, ox]) }));
   const o = put('Test Ox'), a = put('Test Promise');
@@ -2202,7 +2205,9 @@ console.log('combo plans: a loop found in the deck\'s semantics, run once and sh
   const COMBO = require('../engine2/sim/combo');
   const { Table } = require('../engine2/sim/table');
   const elf = (name, mana, pt, abilities, extra) => card(name, { mana_cost: mana, types: T(['Creature'], ['Elf', 'Druid']), colors: ['G'], pt: { power: String(pt[0]), toughness: String(pt[1]) }, abilities }, extra);
-  const host = card('Test Elvenking', { mana_cost: '{2}{B}{G}{U}', types: T(['Creature'], ['Elf', 'Noble'], ['Legendary']), colors: ['B', 'G', 'U'], pt: { power: '5', toughness: '6' }, abilities: [] },
+  const host = card('Test Elvenking', { mana_cost: '{2}{B}{G}{U}', types: T(['Creature'], ['Elf', 'Noble'], ['Legendary']), colors: ['B', 'G', 'U'], pt: { power: '5', toughness: '6' }, abilities: [
+    // as the real card's data has it (read/grant_ability.js inheritOf, P24b)
+    { kind: 'static', applies_to: { or_self: true }, effects: [{ op: 'grant_ability', target: { who: 'you', object: { or_self: true } }, duration: 'while_condition', granted: { kind: 'activated' }, text: 'all activated abilities of all Elf cards in your graveyard' }], text: 'Test Elvenking has all activated abilities of all Elf cards in your graveyard.' }] },
     { commander: true, row: { oracle_text: 'Test Elvenking has all activated abilities of all Elf cards in your graveyard.', color_identity_json: ['B', 'G', 'U'] } });
   const druid = elf('Test Druid', '{1}{G}', [0, 2], [
     { kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'G' }], text: '{T}: Add {G}.' },
@@ -2238,10 +2243,11 @@ console.log('combo plans: a loop found in the deck\'s semantics, run once and sh
   check('ready: pieces in the graveyard, the host can tap, a token can make the second Elf', st.ready, st);
   const lifeBefore = h.you.life;
   // +1/+1 and -1/-1 counters annihilate (704.5q), so what was put on the host is counted as it happens
-  const put = { '+1/+1': 0, '-1/-1': 0 }, ac = g.addCounter;
-  g.addCounter = function (o, k, n) { if (o === g.commander && n > 0 && k in put) put[k] += n; return ac.call(this, o, k, n); };
+  // (every counter put goes through Game#putCounters, one counter event: count what it put)
+  const put = { '+1/+1': 0, '-1/-1': 0 }, pc = g.putCounters;
+  g.putCounters = function (o, b, opts) { const r = pc.call(this, o, b, opts); if (o === g.commander) for (const k of Object.keys(r || {})) if (k in put) put[k] += r[k]; return r; };
   const went = COMBO.goOff(g, plan);
-  g.addCounter = ac;
+  g.putCounters = pc;
   check('goes off: one real cycle (counters, untap, a token, untap), then the kill repeated', went && put['+1/+1'] >= 1 && g.bf.some(o => o.isToken), put);
   check('…and the opponent is out', h.eliminated || h.you.life <= 0, [lifeBefore, h.you.life]);
   check('the paid untap (a -1/-1 counter) can be used more than once a turn', put['-1/-1'] >= 2, put);
@@ -2263,7 +2269,7 @@ console.log('a trigger loop that drains (Sanguine Bond and Exquisite Blood) is s
   for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
   t.active = g;
   for (const n of ['Test Bond', 'Test Blood']) g.move(g.you.library.find(o => o.def.name === n), 'battlefield');
-  g.gainLife(1); g.flush();
+  g.gainLife(1); g.flush(); t.settle();
   check('the loop ends with every opponent out, as a shortcut', t.games.slice(1).every(x => x.eliminated), t.games.map(x => x.you.life));
   check('…well under the trigger cap', !g.skips.has('(kernel)'), [...g.skips.keys()]);
 }
@@ -2303,7 +2309,9 @@ console.log('combo plans: the Intruder Alarm route (a token untaps everything; t
   const COMBO = require('../engine2/sim/combo');
   const { Table } = require('../engine2/sim/table');
   const elf = (name, mana, pt, abilities, extra) => card(name, { mana_cost: mana, types: T(['Creature'], ['Elf', 'Druid']), colors: ['G'], pt: { power: String(pt[0]), toughness: String(pt[1]) }, abilities }, extra);
-  const host = card('Test Elvenking', { mana_cost: '{2}{B}{G}{U}', types: T(['Creature'], ['Elf', 'Noble'], ['Legendary']), colors: ['B', 'G', 'U'], pt: { power: '5', toughness: '6' }, abilities: [] },
+  const host = card('Test Elvenking', { mana_cost: '{2}{B}{G}{U}', types: T(['Creature'], ['Elf', 'Noble'], ['Legendary']), colors: ['B', 'G', 'U'], pt: { power: '5', toughness: '6' }, abilities: [
+    // as the real card's data has it (read/grant_ability.js inheritOf, P24b)
+    { kind: 'static', applies_to: { or_self: true }, effects: [{ op: 'grant_ability', target: { who: 'you', object: { or_self: true } }, duration: 'while_condition', granted: { kind: 'activated' }, text: 'all activated abilities of all Elf cards in your graveyard' }], text: 'Test Elvenking has all activated abilities of all Elf cards in your graveyard.' }] },
     { commander: true, row: { oracle_text: 'Test Elvenking has all activated abilities of all Elf cards in your graveyard.', color_identity_json: ['B', 'G', 'U'] } });
   const dork = elf('Test Dork', '{G}', [1, 1], [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'G' }], text: '{T}: Add {G}.' }]);
   const perfect = elf('Test Perfect', '{2}{G}', [2, 2], [
@@ -2400,7 +2408,8 @@ console.log('night batch 1: coin flips, Krark, copies of copiers, Sisay, Jyoti, 
   // Encore granted to Slivers in the graveyard; enters-with counters for others.
   const mother = cr('Test Gravemother', '{W}{U}{B}{R}{G}', ['Sliver'], [6, 6], [], { sup: ['Legendary'], more: { row: { oracle_text: 'Each Sliver creature card in your graveyard has encore {X}, where X is its mana value.' } } });
   const sliver = cr('Test Sliver', '{2}', ['Sliver'], [2, 2], [], { more: { qty: 2 } });
-  const mimic = cr('Test Mimic', '{2}', ['Shapeshifter'], [2, 1], [], { more: { row: { oracle_text: 'Each other Sliver creature you control enters with an additional +1/+1 counter on it.' } } });
+  // (its data as the card data holds it: a replacement put_counter, read by read/put_counter.js)
+  const mimic = cr('Test Mimic', '{2}', ['Shapeshifter'], [2, 1], [{ kind: 'replacement', effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['creature'], sub: ['Sliver'], controller: 'you', other: true } } }], text: 'Each other Sliver creature you control enters with an additional +1/+1 counter on it.' }], { more: { row: { oracle_text: 'Each other Sliver creature you control enters with an additional +1/+1 counter on it.' } } });
   const { g: ge, put: pe } = table({ name: 'E', commander: 'Test Gravemother', cards: [Object.assign(mother, { commander: true }), sliver, mimic, mtn] });
   pe('Test Gravemother'); for (let i = 0; i < 3; i++) pe('Mountain');
   pe('Test Sliver', 'graveyard');
@@ -2426,7 +2435,7 @@ console.log('night batch 1: coin flips, Krark, copies of copiers, Sisay, Jyoti, 
     const ctx = { src: land };
     check('a plain land is not a creature', !gl.isCreature(land));
     const eff = { op: 'set_pt', pump: { p: 3, t: 3 }, target: { who: 'you', object: { types: ['land'], controller: 'you' }, n_targets: 1 }, text: 'Target land you control becomes a 3/3 Elemental creature with haste until end of turn. It\'s still a land.' };
-    E.animateLand(gl, eff, ctx);
+    E.shapeOp(gl, eff, ctx);
     check('"target land you control becomes a 3/3 … with haste": the land is a 3/3 haste creature', gl.isCreature(land) && gl.chars(land).power === 3 && gl.chars(land).toughness === 3 && gl.chars(land).keywords.has('haste'));
     gl.turnKey = 'later'; if (gl.table) gl.table.round += 1; gl.dirty();
     check('…and only until end of turn', !gl.isCreature(land));
@@ -2462,7 +2471,8 @@ console.log('night batch 1: coin flips, Krark, copies of copiers, Sisay, Jyoti, 
       { op: 'reanimate', zone_from: 'exile', zone_to: 'battlefield', target: { who: 'you', object: { zone: 'exile', text: 'that card' }, n_targets: 1 }, text: 'then return that card to the battlefield under its owner\'s control' }], { src: cmd });
     check('blinking your commander: back on the battlefield, not in the command zone', cmd.zone === 'battlefield');
     E.run(gk, [{ op: 'exile', target: { who: 'you', object: { controller: 'you', types: ['permanent'] }, n_targets: 1 }, zone_to: 'exile', text: 'exile target permanent you control' }], { src: cmd });
-    check('…a plain exile still sends it to the command zone', cmd.zone === 'command');
+    gk.sba();      // 903.9a: in exile until the state-based check, then its owner may put it into the command zone
+    check('…a plain exile: its owner then puts it to the command zone', cmd.zone === 'command');
   }
   // Mox Amber: mana only of colours among your legendary creatures and planeswalkers.
   {
@@ -2553,7 +2563,7 @@ console.log('night batch 2: this-turn logs, incubate, suspend, dice, second card
     const rec = j.def.activated[0], info = gj.activatable(j, rec);
     check('Jhoira: a nine-drop in hand can be suspended', !!info);
     if (info) gj.activate(j, rec, info);
-    check('…exiled with four time counters, waiting to be cast free', col.zone === 'exile' && col.suspend === 4 && (gj.suspended || []).includes(col), [col.zone, col.suspend]);
+    check('…exiled with four time counters, waiting to be cast free', col.zone === 'exile' && (col.counters || {}).time === 4 && gj.suspendedNow(col), [col.zone, col.counters]);
   }
   // Dice: "{4}, {T}: Roll a six-sided die" with "whenever you roll a 4 or higher, create a 3/3 Robot" (Mr. House).
   {
@@ -2752,7 +2762,8 @@ console.log('night batch 2: this-turn logs, incubate, suspend, dice, second card
     const oj = card('Test Ojer', { mana_cost: '{4}{W}{W}', types: T(['Creature'], ['God'], ['Legendary']), colors: ['W'], pt: { power: '6', toughness: '6' }, abilities: [{ kind: 'replacement', replaces: { event: 'token_created', scope: { controller: 'you', types: ['creature'] } }, effects: [{ op: 'create_token', n: { kind: 'variable', formula: 'three times that many' } }], text: 'If one or more creature tokens would be created under your control, three times that many of those tokens are created instead.' }] });
     const { g: go, put: po } = table({ name: 'OJ', cards: [oj, mtn] });
     po('Test Ojer');
-    check('Ojer Taq: tokens tripled', go.rules().tokenMult === 3, go.rules().tokenMult);
+    { const ct = require('../engine2/sim').cards.tokenDef, cr = go.tokenMultFor(ct({ name: 'Soldier', types: 'Creature — Soldier', pt: '1/1' })), tr = go.tokenMultFor(ct({ name: 'Treasure', types: 'Artifact — Treasure' }));
+      check('Ojer Taq: creature tokens tripled, a Treasure not ("creature tokens")', cr === 3 && tr === 1, [cr, tr]); }
   }
   // Squad {2}: paid from spare mana; that many token copies enter with it.
   {
@@ -2770,10 +2781,10 @@ console.log('night batch 2: this-turn logs, incubate, suspend, dice, second card
 
 console.log('p13 trigger events: exiled, put_into_graveyard, leaves_graveyard, main_phase');
 {
-  const mk = (name, ev, sub) => card(name, { mana_cost: '{2}', types: T(['Enchantment']), abilities: [{ kind: 'triggered', trigger: Object.assign({ event: ev, controller_scope: 'you' }, sub ? { subject: sub } : {}), effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Whenever ' + ev + ', you gain 1 life.' }] });
+  const mk = (name, ev, sub, head) => card(name, { mana_cost: '{2}', types: T(['Enchantment']), abilities: [{ kind: 'triggered', trigger: Object.assign({ event: ev, controller_scope: 'you' }, sub ? { subject: sub } : {}), effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: (head || 'Whenever ' + ev) + ', you gain 1 life.' }] });   // (P27: a leaving head is read from its words)
   const bear = card('Test Bear', { mana_cost: '{1}{G}', types: T(['Creature'], ['Bear']), colors: ['G'], pt: { power: '2', toughness: '2' } }, { qty: 4 });
   const mtn = card('Mountain', { types: T(['Land'], ['Mountain'], ['Basic']) }, { qty: 10 });
-  const { g, put } = table({ name: 'EV', cards: [mk('Test Exiled', 'exiled', { controller: 'you' }), mk('Test Gy', 'put_into_graveyard', { controller: 'you' }), mk('Test Leaves', 'leaves_graveyard'), mk('Test Main', 'main_phase'), bear, mtn] });
+  const { g, put } = table({ name: 'EV', cards: [mk('Test Exiled', 'exiled', { controller: 'you' }), mk('Test Gy', 'put_into_graveyard', { controller: 'you' }, 'Whenever a card is put into your graveyard from anywhere'), mk('Test Leaves', 'leaves_graveyard', null, 'Whenever one or more cards leave your graveyard'), mk('Test Main', 'main_phase', null, 'At the beginning of your first main phase'), bear, mtn] });
   ['Test Exiled', 'Test Gy', 'Test Leaves', 'Test Main'].forEach(n => put(n));
   const life = () => g.you.life;
   let l0 = life(); const b = put('Test Bear'); g.move(b, 'graveyard'); g.flush();
@@ -2829,7 +2840,7 @@ console.log('night batch 3: party, Swarmlord, counters and mana multipliers, Vol
     check('Greasefang with no Vehicle in the graveyard: it neither gains haste nor goes to hand', boss.sick && boss.zone === 'battlefield' && !gg.endStep.length);
     const v = fg('Test Vehicle'); gg.move(v, 'graveyard');
     E.run(gg, effs, { src: boss, trigger: true });
-    check('…with one: the Vehicle returns with haste', v.zone === 'battlefield' && !v.sick);
+    check('…with one: the Vehicle returns with haste', v.zone === 'battlefield' && gg.hasKw(v, 'haste'));   // a haste grant (P1: a mod, not a cleared summoning-sickness flag)
     for (const f of gg.endStep.splice(0)) f();
     check('…and goes to hand at the end step', v.zone === 'hand' && boss.zone === 'battlefield', [v.zone, boss.zone]);
   }
@@ -2930,7 +2941,10 @@ console.log('vocab v7 structured effects: restriction kinds, prevent_damage, cha
   check('…old form (text only): still unblockable from the card text', !t.canBlock(h, blocker, g, so));
   const pd = put(g, 'Test Wall Dodger');
   check('…"can\'t be blocked by Walls" is partial: an Ox may block it', t.canBlock(h, blocker, g, pd));
-  check('…and that partial kind is a logged static skip', R.classifyStatic(pd.def.statics[0], pd.def.statics[0].a.effects[0]) === null);
+  // P8: the partial kind is read (read/restriction.js blockLimit) and enforced by Table#canBlock: a Wall may not block it.
+  check('…and that partial kind is read as "no Walls"', JSON.stringify(require('../engine2/sim/read/restriction').kwsFor(pd.def.statics[0].a.effects[0], pd.def.statics[0].a)) === '["blim:no_walls"]' && (R.classifyStatic(pd.def.statics[0], pd.def.statics[0].a.effects[0]) || {}).kind === 'kw_restriction');
+  { const sl = blocker.def.subLc, st = blocker.def.subtypes; blocker.def.subLc = (sl || []).concat('wall'); blocker.def.subtypes = (st || []).concat('Wall'); h.dirty(); g.dirty();
+    check('…a Wall may not block it', !t.canBlock(h, blocker, g, pd)); blocker.def.subLc = sl; blocker.def.subtypes = st; h.dirty(); g.dirty(); }
   const cw = put(h, 'Test Coward');
   check('cant_block (new form): it may not block', !t.canBlock(h, cw, g, put(g, 'Test Ox')));
   const pc = put(g, 'Test Pacifist');
@@ -2955,7 +2969,10 @@ console.log('vocab v7 structured effects: restriction kinds, prevent_damage, cha
   const hs = put(g, 'Test Hush');
   check('cant_gain_life ("your opponents can\'t gain life") is read by the table lock', (R.classifyStatic(hs.def.statics[0], hs.def.statics[0].a.effects[0]) || {}).kind === 'read_elsewhere');
   const pl = put(g, 'Test Platinum'); g.audit(pl);
-  check('cant_lose_life is not modelled: an explicit static skip, not silence', [...(g.skips.get('Test Platinum') || [])].some(r => /static restriction \(cant_lose_life\)/.test(r)), [...(g.skips.get('Test Platinum') || [])]);
+  // P14: "Your life total can't change" is read (restriction.js printed lifeFixed; Game#lifeFrozen): no skip, no loss, no gain
+  { const lp = g.you.life; g.loseLife(3); g.gainLife(3);
+    check("cant_lose_life (\"your life total can't change\"): read, and the life total does not move", ![...(g.skips.get('Test Platinum') || [])].length && g.you.life === lp, [lp, g.you.life, [...(g.skips.get('Test Platinum') || [])]]); }
+  g.move(pl, 'graveyard'); g.flush();
   const knot0 = put(g, 'Test Waterknot'); const orb0 = put(g, 'Test Orb');
   check('cant_untap on an Aura ("enchanted creature doesn\'t untap") is read by the untap step', (R.classifyStatic(knot0.def.statics[0], knot0.def.statics[0].a.effects[0]) || {}).kind === 'read_elsewhere');
   check('Static Orb\'s "can\'t untap more than two" is a logged skip', R.classifyStatic(orb0.def.statics[0], orb0.def.statics[0].a.effects[0]) === null);
@@ -2989,8 +3006,10 @@ console.log('vocab v7 structured effects: restriction kinds, prevent_damage, cha
   check('prevent_damage to you: no damage reaches you this turn', g.you.life === l0, [l0, g.you.life]);
   const l1 = g.you.life; h.damageOpp(gp, 2, null);
   check('…loss of life is not damage', g.you.life === l1 - 2);
+  t.fog = null;
   E.run(g, [{ op: 'prevent_damage', n: { kind: 'fixed', value: 3 }, target: { who: 'any', n_targets: 1 } }], { src: scout, spell: true, abilityText: 'Prevent the next 3 damage that would be dealt to any target this turn.' });
-  check('…"prevent the next 3 damage" is a logged skip', [...(g.skips.get('Test Scout') || [])].some(r => /prevention shield/.test(r)));
+  { const l3 = g.you.life; h.damageOpp(gp, 5, { damage: true, src: runner }); h.damageOpp(gp, 2, { damage: true, src: runner });
+    check('…"prevent the next 3 damage" is a shield of 3 that is used up (615.7): 5 deals 2, then 2 deals 2', g.you.life === l3 - 4, [l3, g.you.life]); }
   // ── change_type: a manland ──
   const vt = put(g, 'Test Vault');
   E.run(g, vt.def.activated[0].a.effects, { src: vt, activated: true, abilityText: vt.def.activated[0].a.text });
@@ -3014,7 +3033,7 @@ console.log('vocab v7 structured effects: restriction kinds, prevent_damage, cha
   check('take_initiative: you have it and venture into Undercity', t.initiative === g && g.dungeon && /Undercity/.test(g.dungeon.name || ''), [t.initiative && t.initiative.name, g.dungeon && g.dungeon.name]);
   const room0 = g.dungeon ? g.dungeon.room : -1;
   E.run(g, [{ op: 'venture' }], { src: scout, trigger: true });
-  check('venture: one room further', g.dungeon && g.dungeon.room === room0 + 1, [room0, g.dungeon && g.dungeon.room]);
+  check('venture: one room further (Forge or Lost Well)', g.dungeon && (g.dungeon.room === room0 + 1 || g.dungeon.room === room0 + 2), [room0, g.dungeon && g.dungeon.room]);
   void lib0;
   // ── regenerate ──
   const reg = put(g, 'Test Ox');
@@ -3033,7 +3052,7 @@ console.log('vocab v7 structured effects: restriction kinds, prevent_damage, cha
   const kd = put(g, 'Test Kindred'); const s0 = g.skips.size; g.audit(kd);
   check('choose a creature type as it enters (op choose): moot, nothing skipped', g.skips.size === s0, [...g.skips.keys()].slice(-3));
   const skipped = (gg, re) => [...gg.skips.values()].some(set => [...set].some(r => re.test(r)));
-  check('choose a card name on resolution is a logged skip', E.run(g, [{ op: 'choose', choice: 'card_name' }], { src: scout, spell: true }) === false && skipped(g, /choice not modelled \(card_name\)/));
+  check('choose a card name on resolution is a logged skip', E.run(g, [{ op: 'choose', choice: 'card_name' }], { src: scout, spell: true }) === false && skipped(g, /choice not (?:modelled \(card_name\)|read)/));
   // ── dice and coins ──
   const cone = [{ op: 'roll_die', sides: 20, modes: { choose: 1, options: [
     [{ op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: '1—9 | You gain 1 life.' }],
@@ -3070,10 +3089,13 @@ console.log('vocab v7 structured effects: restriction kinds, prevent_damage, cha
   g.you.pool = [];
 }
 {
-  const R = require('../engine2/sim/rules');
-  const ley = { a: { kind: 'static', text: 'Each land you control is every basic land type in addition to its other types.' } };
-  const lk = R.classifyStatic(ley, { op: 'change_type', target: { who: 'you', object: { types: ['land'], all: true, controller: 'you' } }, becomes: { types: ['land'], sub: ['plains', 'island', 'swamp', 'mountain', 'forest'], in_addition: true }, text: ley.a.text }) || {};
-  check('change_type to several basic land types (Leyline of the Guildpact) is a land_type rule with every unit', lk.kind === 'land_type' && (lk.units || []).join('') === 'WUBRG', lk);
+  // read/change_type.js reads it (every basic land type added to each land you control); layers.js applies it; the static
+  // classifier only says it is read elsewhere
+  const R = require('../engine2/sim/rules'), CT = require('../engine2/sim/read/change_type');
+  const le = { op: 'change_type', target: { who: 'you', object: { types: ['land'], all: true, controller: 'you' } }, becomes: { types: ['land'], sub: ['plains', 'island', 'swamp', 'mountain', 'forest'], in_addition: true }, text: 'Each land you control is every basic land type in addition to its other types.' };
+  const ley = { a: { kind: 'static', text: le.text, effects: [le] } };
+  const lrd = CT.read(le, ley.a, { name: 'Test Leyline', isPermanent: true, types: new Set(['enchantment']) }), lk = R.classifyStatic(ley, le) || {};
+  check('change_type to several basic land types (Leyline of the Guildpact): read as every basic land type added to each land you control', lrd.form === 'shape' && lrd.scope.k === 'each' && lrd.scope.whose === 'you' && lrd.dur.k === 'static' && lrd.sp.subs.add.join() === 'plains,island,swamp,mountain,forest' && lk.kind === 'read_elsewhere', { lrd, lk });
   const mim = { a: { kind: 'static', text: 'Metallic Mimic is the chosen type in addition to its other types.' } };
   check('"is the chosen type" (Metallic Mimic) stays a logged skip', R.classifyStatic(mim, { op: 'change_type', target: { who: 'self' }, becomes: { sub: ['chosen type'], in_addition: true }, text: mim.a.text }) === null);
 }

@@ -68,6 +68,12 @@ console.log('Umezawa\'s Jitte — "Remove a charge counter from Umezawa\'s Jitte
   check('with charge counters: activatable', !!info);
   if (info) { me.activate(j, rec, info); me.flush(); }
   check('one counter removed, the equipped Giant is 5/5', j.counters.charge === 1 && me.chars(hg).power === 5 && me.chars(hg).toughness === 5, { c: j.counters, p: me.chars(hg).power });
+  // the third mode: "You gain 2 life."
+  const l0 = me.you.life;
+  me.pilot.chooseModes = () => [2];
+  const info2 = me.activatable(j, rec);
+  if (info2) { me.activate(j, rec, info2); me.flush(); }
+  check('the last counter removed for "You gain 2 life": 2 life gained', j.counters.charge === 0 && me.you.life === l0 + 2, { c: j.counters, life: me.you.life - l0 });
 }
 
 console.log('Glen Elendra Guardian — "{1}{U}, Remove a counter from this creature: Counter target noncreature spell."');

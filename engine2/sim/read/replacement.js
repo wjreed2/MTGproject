@@ -1,0 +1,357 @@
+'use strict';
+const RB = require('./branch');   // P53: a branch's condition around an enters-with
+// Reader for the part replacement (P22, 9 Dec): every wording decision about a replacement ability ("If … would …,
+// … instead", "As ~ enters …", "~ enters with …", "~ enters tapped") is made here, once, when the card is loaded. The code
+// that applies replacements (Game#move / _entered / draw / destroy / rules, prevent.js, effects.js) reads only fields:
+//
+//   rec.a.rdRep = { form, cls, … }    one replacement ability (a.rd is the activated-ability reader's)
+//     form   the forms read before P22, under the names the kernel collects them by (cls = { kind, … }: counter_rd,
+//            token_mult / token_extra / token_replace / token_set, damage_mod, draw_instead, draw_dig, labman, clone,
+//            mana_persists, lands_untapped, proliferate_mult, moot, read_elsewhere), and
+//            'enters_with'    "~ enters with N counters on it" (read/put_counter.js), run as it enters (`simple`)
+//            'enters_tapped'  "~ enters tapped [unless …]" (read/restriction.js forms; Game#_entersTapped)
+//            'hideaway'       the hideaway exile, run as it enters (`simple`)
+//            'face_up'        "As ~ is turned face up, …", run as it is turned face up
+//            'gy'             a zone change replaced (614.1a): gy = { what: 'self' | 'card' | 'creature' | 'permanent',
+//                             whose: 'you' | 'any' | 'opp' (whose graveyard, seen from the permanent's controller), ctl: 'you'
+//                             | 'opp' | 'any' (who controls what would die), from: 'anywhere' | 'battlefield', tokens,
+//                             nontoken, other, subs, to: 'exile' | 'shuffle' | 'top' | 'bottom' | 'hand' }
+//            'draw'           a draw replaced: draw = { who: 'you' | 'any', cond: null | 'no_hand' | 'no_library', may,
+//                             effect: 'skip' | 'draw', n, lose }
+//            'prevent'        damage prevented or redirected (read/prevent_damage.js: def.rdPrev; prevent.js)
+//            'regen_auto'     "If ~ would be destroyed, regenerate it"
+//            'die_exile'      "if a creature … would die [this turn], exile it instead" (P22b): dieExile = { who: 'all' (a spell's,
+//                             every creature this turn: Malicious Malfunction) | 'that' (the creature the spell damaged or
+//                             targeted: Bot Bashing Time) | 'this_way' (the creatures the spell dealt damage to: Touch of the
+//                             Void) | 'by_self' (a permanent's rule: a creature dealt damage by it this turn, Frostwielder) }
+//            'opening_hand'   "If this card is in your opening hand, you may begin the game with it on the battlefield":
+//                             openingHand = { notStarting, counter, exileOne }
+//            'keyword'        the reminder line of a keyword the card has (devour, dredge, unleash …): the keyword's code
+//            'unread'         not understood: `unread` holds the words; the card's audit flags it (words:replacement)
+//     enterCost 'discard_land' (Mox Diamond)      day: true ("if it's neither day nor night, it becomes day as ~ enters")
+//   def.rdReps = { gy: [gy…], draw: [draw…], regenAuto, enterCost, day, dieBySelf, spellDie: [dieExile…] }   what Game reads for a permanent of this card
+
+const RM = require('./add_mana');
+const RPC = require('./put_counter');
+const RCT = require('./create_token');
+const RDMG = require('./damage');
+const RS = require('./restriction');
+const PD = require('./prevent_damage');
+const { num } = require('./clauses');
+
+const lc = s => String(s || '').toLowerCase();
+// an effect on the entering permanent itself: no target, or the data's { who: 'you', object: { or_self } } (T55)
+const selfTgt = e => !e.target || (e.target.who === 'you' && e.target.object && e.target.object.or_self && Object.keys(e.target.object).every(k => k === 'or_self') && Object.keys(e.target).every(k => k === 'who' || k === 'object'));
+let SUBS = null;
+const SUBS_OK = w => { SUBS = SUBS || new Set(require('../subtypes.json').map(x => String(x).toLowerCase())); return SUBS.has(w); };
+const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
+const CHOICES_ASSUMED = new Set(['color', 'creature_type', 'basic_land_type', 'card_type']);
+// A replacement scope the kernel can honour without knowing the source: "you" and nothing else.
+const plainScope = s => !s || Object.keys(s).every(k => k === 'controller' || s[k] == null || s[k] === false || (k === 'text' && /^(a |any )?sources? you control$/i.test(s[k])));
+
+/** The forms read before P22 (moved here whole from rules.js): { kind, … } | null. */
+function classify(rec) {
+  const a = rec.a, effs = a.effects || [], e = effs[0] || {};
+  const ev = lc(a.replaces && a.replaces.event);
+  const scope = a.replaces && a.replaces.scope;
+  const text = lc(a.text) + ' ' + lc(e.text);
+  // Counter replacements (Doubling Season, Hardened Scales, Vorinclex …) and "enters with an additional counter" are read by
+  // read/put_counter.js (rd.form 'modify' / 'enters_extra'); Game#rules collects them, Game#putCounters applies them.
+  if (e.op === 'put_counter' && effs.every(x => x.op === 'put_counter') && effs.every(x => { const rd = RPC.read(x, a, null, 'replacement'); return rd && !rd.unread && (rd.form === 'modify' || rd.form === 'enters_extra'); })) return { kind: 'counter_rd' };
+  // "If you would lose unspent mana, that mana becomes colorless instead" (Kruphix; Omnath, Locus of All: black): read/add_mana.js persists().
+  if (ev === 'lose_unspent_mana' || /would lose unspent mana/.test(text)) { const p = RM.persists(text, 'mana_persists'); return p && p.into ? { kind: 'mana_persists', colors: null, into: p.into } : null; }
+  // Token replacements (Doubling Season, Ojer Taq, Chatterfang, Academy Manufactor, Draconic Visitor …) are read by
+  // read/create_token.js (rd.form 'modify', rd.mod); Game#rules collects them, effects.js makeTokens applies them.
+  if (e.op === 'create_token' || (!effs.length && /\btokens? would be created\b|\bwould create\b[^,]*\btokens?\b/.test(text))) {
+    const rds = effs.filter(x => x.op === 'create_token').map(x => RCT.read(x, a, null, 'replacement', null, null, effs));
+    const m = rds[0] && rds[0].form === 'modify' ? rds[0].mod : null;
+    if (m && m.kind === 'mult') return { kind: 'token_mult', k: m.k, creatures: m.creatures, scope: m.scope };
+    if (m && m.kind === 'extra') return { kind: 'token_extra', token: m.token, per: m.per, n: m.n };
+    if (m && m.kind === 'replace') return { kind: 'token_replace', type: m.type, token: m.token };
+    if (m && m.kind === 'set') return { kind: 'token_set', only: m.only, tokens: m.tokens, plus: m.plus };
+    if (e.op === 'create_token') return null;
+  }
+  // "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead" (Wilt-Leaf
+  // Liege): read/discard.js oppDiscardOf; Game#discard applies it.
+  if (require('./discard').oppDiscardLine(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
+  if (/if you would copy a spell one or more times, instead copy it that many times plus an additional time/.test(text)) return { kind: 'read_elsewhere' };
+  if (/if you would gain life, you gain twice that much life instead/.test(text)) return { kind: 'read_elsewhere' };
+  // The keyword itself extracted as a replacement ("Infect" on Blight Mamba): Game#damageCreature / damageOpp read the
+  // keyword (Game#audit keeps the card blocking if its keyword list lacks it).
+  if (/^(infect|wither)\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere', keyword: lc(a.text).trim().replace(/\.$/, '') };   // Game#gainLife (Rhox Faithmender)   // effects copy_spell (Twinning Staff)
+  const formula = lc(e.n && e.n.formula);
+  // A replacement of what opponents do (P55c: not damage dealt TO an opponent, Fiendish Duo: below). T92: it was 'moot' (nothing
+  // done, nothing said) for every such line: Kalitas, Notion Thief, Anafenza, Valgavoth ... played as blank cards. Now only the
+  // ones another reader plays are classified; the rest are unread (words:replacement).
+  if (scope && scope.controller === 'opp' && !(e.op === 'damage' && effs.every(x => x.op === 'damage'))) {
+    const t1 = lc(a.text).trim().replace(/\.$/, '');
+    if (effs.length && effs.every(x => x.op === 'restriction' && x.restriction_kind === 'enters_tapped') && RS.lockKinds(a.text || '').includes('enter_tapped')) return { kind: 'read_elsewhere' };   // Table lock enter_tapped (Authority of the Consuls)
+    if (/^if an opponent would mill one or more cards, they mill (?:twice that many cards|that many cards plus \w+) instead$/.test(t1)) return { kind: 'read_elsewhere' };   // read/mill.js def.rdMillRep (Bruvac, The Water Crystal)
+    if (/^if (?:a player|an opponent) would begin an extra turn, that player skips that turn instead$/.test(t1)) return { kind: 'read_elsewhere' };   // read/skip_step.js skip_extra (Stranglehold)
+    if (effs.length && effs.every(x => x.op === 'search_library') && effs.every(x => { let r = null; try { r = require('./search_library').read(x, a, null); } catch (_) { r = null; } return r && r.form === 'replace' && !r.unread; })) return { kind: 'read_elsewhere' };   // read/search_library.js 'replace' (Aven Mindcensor; effects.js search pool)
+    return null;
+  }
+  // "As Morophon enters, choose a creature type": the deck's own tribe is assumed chosen (run.loadDeck chosenType).
+  if ((/as (this|~|it)[a-z ]* enters, choose a (creature type|colou?r)/.test(text) || /^as [a-z0-9 ,'-]+ enters(?: the battlefield)?, choose a (creature type|colou?r)\.?$/.test(lc(a.text).split('\n')[0].trim())) && effs.every(x => x.op === 'restriction' || (x.op === 'choose' && CHOICES_ASSUMED.has(x.choice)) || (x.op === 'reveal' && /choose a colou?r/i.test(x.text || '')) || /chosen colou?r/i.test((x.keyword_param || '') + ' ' + (x.text || '')))) return { kind: 'moot' };
+  // v7: "As this enters, choose a colour / creature type / basic land type" as op choose: the kernel assumes the deck's own.
+  if (effs.length && effs.every(x => x.op === 'choose' && CHOICES_ASSUMED.has(x.choice))) return { kind: 'moot' };
+  // v7: "This creature enters tapped" as a restriction: Game#_entersTapped reads the text.
+  if (effs.length && effs.every(x => x.op === 'restriction' && x.restriction_kind === 'enters_tapped' && RS.of(x, a, 'replacement').etSelf)) return { kind: 'read_elsewhere' };
+  // P33f: "Permanents enter tapped" (Orb of Dreams), "Artifacts and lands enter tapped" (Root Maze): an enter_tapped lock (Game#move)
+  if (effs.length && effs.every(x => x.op === 'restriction' && x.restriction_kind === 'enters_tapped') && RS.lockKinds(a.text || '').includes('enter_tapped')) return { kind: 'read_elsewhere' };
+  if (ev === 'etb' && scope && (scope.types || []).map(lc).join() === 'land' && /lands you control enter untapped/.test(text)) return { kind: 'lands_untapped' };
+  if (/^if you would proliferate, proliferate twice instead/.test(lc(a.text))) return { kind: 'proliferate_mult', k: 2 };
+  // "You may have this enter as a copy of …" / "As this enters, you may have it become a copy of …": read by
+  // read/copy_permanent.js (P25b, form 'enter'); Game#_entered applies it. Unread: not classified (a gap).
+  if (ev === 'etb' && (e.op === 'clone' || e.op === 'copy_permanent')) {
+    const rd = require('./copy_permanent').read(e, a, null);
+    if (rd && rd.form === 'enter') {
+      if (rd.unread) return null;
+      const ex = rd.except || {};
+      return { kind: 'clone', filter: Object.assign({}, rd.filter || (e.target && e.target.object) || { types: ['creature'] }), non: rd.non || null, whose: rd.whose, tapped: !!rd.tapped, untilEot: !!rd.untilEot,
+        vehicleCrew: ex.vehicleCrew || null, notLegendary: !!ex.notLegendary, haste: (ex.kw || []).includes('haste'), kw: ex.kw || null, addSubs: ex.addSubs || null, addTypes: ex.addTypes || null, counters: ex.counters || null, abilities: ex.abilities || null, pt: ex.pt || null, keepOwn: !!ex.keepOwn, thisTurn: !!rd.thisTurn,
+        name: ex.name || null, legendary: !!ex.legendary, setTypes: ex.types || null, xCounters: ex.xCounters || null, powerMin: rd.powerMin != null ? rd.powerMin : null, mvSpent: !!rd.mvSpent };   // T2
+    }
+  }
+  if (/^if you would gain life, you gain that much life plus (\d+|one|two) instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#gainLife
+  if (RM.isMultLine(a.text)) return { kind: 'read_elsewhere' };   // cards.js manaMult (Nyxbloom Ancient, Mana Reflection)
+  if (/^as this [a-z]+ enters(?: the battlefield)?, choose [a-z]+ or [a-z]+\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };   // Game#move (the Sieges' "choose Mardu or Jeskai"), Game#active
+  if (/^if this [a-z]+ would enter(?: the battlefield)?, you may discard a land card instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#move (Mox Diamond)
+  if (/^if it'?s neither day nor night, it becomes day as /.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#move (Vadrik, The Celestus)
+  if (/\beach other (non-?[a-z]+ )?([a-z]+ )?creature you control( of the chosen type)? enters with an additional \+1\/\+1 counter on it/.test(text)) return { kind: 'read_elsewhere' };   // Game#move
+  if (/^as long as an opponent lost life this turn, each other [a-z]+ you control enters with an additional \+1\/\+1 counter on it\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };   // Game#move (Vampire Socialite)
+  if (/\bother creatures you control enter with an additional \+1\/\+1 counter on them for each opponent who lost life this turn\b/.test(text)) return { kind: 'read_elsewhere' };   // Game#move (Gev)
+  // Damage replacements ("If a source you control would deal damage to a permanent or player, it deals double that damage
+  // instead", Torbran's "plus 2", Ojer Axonil's floor): read by read/damage.js (rd.form 'replace', rd.mod: amount, which
+  // sources, to whom, combat or not); Game#modDamage applies them. An unread one is no modifier (the card's audit flags it).
+  if (e.op === 'damage' && effs.every(x => x.op === 'damage')) {
+    const rd = e.rd && e.rd.form ? e.rd : RDMG.read(e, a, {}, 'replacement', null, lc(a.text), null, '');
+    if (rd && rd.form === 'replace') return rd.mod ? Object.assign({ kind: 'damage_mod' }, rd.mod) : null;
+  }
+  if (!plainScope(scope)) return null;
+  // "If you would draw a card except the first one you draw in each of your draw steps, draw two cards instead."
+  // (Alhammarret's Archive files the amount as "twice that many"); "If you would draw a card, draw two cards instead" (Thought
+  // Reflection): every draw, the draw step's too (`all`)
+  { const ct = text + ' ' + lc(e.condition && e.condition.text) + ' ' + lc(a.text);
+    const k = e.n && e.n.kind === 'fixed' ? e.n.value : e.n && e.n.kind === 'variable' && /^twice that many$/.test(lc(e.n.formula)) ? 2 : null;
+    if (ev === 'draw' && e.op === 'draw' && effs.length === 1 && k && /instead/.test(ct)) {
+      if (/except the first (one|card) you draw (in|during) each of your draw steps/.test(ct)) return { kind: 'draw_instead', n: k, firstEachTurn: /the first time you would draw a card each turn/.test(ct) };
+      if (/^if you would draw a card, draw (two|three|\d+) cards instead\.?$/.test(lc(a.text).trim())) return { kind: 'draw_instead', n: k, all: true };
+      // T75: "Max speed — If you would draw a card, draw two cards instead" (Vnwxt): the same, only while its controller's speed
+      // is 4 (702.178a; Game#rules skips it below 4, as for damage_mod)
+      if (/^max speed\s*[—–-]\s*if you would draw a card, draw (two|three|\d+) cards instead\.?$/.test(lc(a.text).trim()) && /^max speed$/i.test((e.condition && e.condition.text) || '')) return { kind: 'draw_instead', n: k, all: true, maxSpeed: true };
+    }
+  }
+  // Underrealm Lich: "If you would draw a card, instead look at the top three cards of your library, then put one into your hand and the rest into your graveyard."
+  { const dg = /^if you would draw a card, instead look at the top (two|three|four|five|\d+) cards of your library, then put one into your hand and the rest into your graveyard\.?$/.exec(lc(a.text).trim()); if (ev === 'draw' && dg) return { kind: 'draw_dig', n: WORD_NUM[dg[1]] || +dg[1] }; }
+  if (ev === 'draw' && e.op === 'win_game' && /library has no cards/.test(text + ' ' + lc(e.condition && e.condition.text))) return { kind: 'labman' };
+  return null;
+}
+
+
+const DEST = "(exile (?:it|that card)|(?:reveal ~ and )?shuffle it into its owner's library|put it on (?:the )?(?:top|bottom) of its owner's library|return it to its owner's hand)";
+const dest = w => (/^exile/.test(w) ? 'exile' : /shuffle/.test(w) ? 'shuffle' : /\btop\b/.test(w) ? 'top' : /\bbottom\b/.test(w) ? 'bottom' : 'hand');
+const GY = [
+  [new RegExp("^if a (card|card or token) would be put into (your|a|an opponent's) graveyard from anywhere, " + DEST + ' instead$'), m => ({ what: 'card', tokens: m[1] !== 'card', whose: m[2] === 'your' ? 'you' : m[2] === 'a' ? 'any' : 'opp', from: 'anywhere', to: dest(m[3]) })],
+  // "If a card would be put into an opponent's graveyard from anywhere, instead exile it with a void counter on it" (Dauthi
+  // Voidwalker): the exiled card gets the counter (Game#move)
+  [/^if a (card|card or token) would be put into (your|a|an opponent's) graveyard from anywhere, instead exile it with an? ([a-z]+) counter on it$/, m => ({ what: 'card', tokens: m[1] !== 'card', whose: m[2] === 'your' ? 'you' : m[2] === 'a' ? 'any' : 'opp', from: 'anywhere', to: 'exile', counter: m[3] })],
+  [new RegExp("^if ~ would be put into (?:a|your|its owner's) graveyard from anywhere, " + DEST + ' instead$'), m => ({ what: 'self', from: 'anywhere', to: dest(m[1]) })],
+  [new RegExp('^if ~ would die, ' + DEST + ' instead$'), m => ({ what: 'self', from: 'battlefield', to: dest(m[1]) })],
+  [new RegExp('^if (a|another) (nontoken )?(creature|permanent)( an opponent controls| you control)? would (?:die|be put into a graveyard), ' + DEST + ' instead$'), m => ({ what: m[3], other: m[1] === 'another', nontoken: !!m[2], ctl: !m[4] ? 'any' : / you /.test(m[4]) ? 'you' : 'opp', from: 'battlefield', to: dest(m[5]) })],
+  [new RegExp('^if an? ([a-z]+) you control would die, ' + DEST + ' instead$'), m => (/^(creature|permanent|card|token)$/.test(m[1]) ? null : { what: 'creature', subs: [m[1]], ctl: 'you', from: 'battlefield', to: dest(m[2]) })],
+];
+const RIDER = /^if (a|another) (nontoken )?(creature|permanent)( an opponent controls| you control)? would die, (?:instead exile (?:it|that card) and (create [^.]+|you gain \w+ life)|exile it instead\. when you do, (create [^.]+|you gain \w+ life))$/;
+const DRAW = [
+  [/^if you would draw a card, you may skip that draw instead$/, () => ({ who: 'you', cond: null, may: true, effect: 'skip' })],
+  [/^if a player would draw a card, that player skips that draw instead$/, () => ({ who: 'any', cond: null, may: false, effect: 'skip' })],
+  // T19: "If an opponent would draw two or more cards, instead you and that player each draw a card" (Alms Collector): the whole
+  // draw of N >= 2 cards is replaced (Game#draw, effect 'share'; each draw of one card is not)
+  [/^if an opponent would draw (two|three|\d+) or more cards, instead you and that player each draw a card$/, m => (num(m[1]) ? { who: 'opp', min: num(m[1]), may: false, effect: 'share' } : null)],
+  // T92: "If an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips
+  // that draw and you draw a card" (Notion Thief): was 'moot' (opponents' scope), so it did nothing
+  [/^if an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips that draw and you draw a card$/, () => ({ who: 'opp', cond: null, may: false, effect: 'steal', exceptDS: true })],
+  [/^if you would draw a card while your library has no cards in it, skip that draw instead$/, () => ({ who: 'you', cond: 'no_library', may: false, effect: 'skip' })],
+  [/^if you would draw a card while you have no cards in hand, draw (\w+) cards instead$/, m => (num(m[1]) ? { who: 'you', cond: 'no_hand', may: false, effect: 'draw', n: num(m[1]), lose: 0 } : null)],
+  [/^if you would draw a card while you have no cards in hand, instead you draw (\w+) cards and you lose (\w+) life$/, m => (num(m[1]) && num(m[2]) ? { who: 'you', cond: 'no_hand', may: false, effect: 'draw', n: num(m[1]), lose: num(m[2]) } : null)],
+];
+// keywords whose reminder line the data sometimes files as a replacement: the keyword's own code runs them
+const KW_LINE = /^(devour|dredge|unleash|riot|bloodthirst|graft|modular|amplify|fading|vanishing|sunburst|tribute|fabricate|ravenous|infect|wither|hideaway|totem armor|umbra armor)\b/;
+
+const OPENING = /^if this card is in your opening hand(,? and you'?re not the starting player)?, you may begin the game with (?:it|this card|~) on the battlefield( with an? ([a-z]+) counter on it)?(\. if you do, exile a card from your hand)?/;
+/** One replacement ability, read: { form, cls, … } (cached on the ability). `def` is the card (null: read without it). */
+function read(rec, def) {
+  const a = rec && rec.a;
+  if (!a) return { form: 'unread', unread: '(no ability)' };
+  const key = lc(a.text).length + '|' + ((def && def.name) || '');
+  if (a.rdRep && (a.rdRep.repKey === key || !def)) return a.rdRep;
+  const rd = one(rec, def);
+  rd.repKey = key;
+  Object.defineProperty(a, 'rdRep', { value: rd, enumerable: false, writable: true, configurable: true });
+  return rd;
+}
+function one(rec, def) {
+  const a = rec.a, effs = a.effects || [];
+  const t = PD.norm(a.text, def).replace(/^[a-z' ]+ — /, '').trim().replace(/\.$/, '');
+  const ev = lc(a.replaces && a.replaces.event);
+  let m;
+  // K4: "~ enters prepared" (722.3a): cards.js def.entersPrepared, Game#move (keyword.js SPECIAL.prepared)
+  if (/^~ enters prepared$/.test(t) && def && def.layout === 'prepare') return { form: 'by', by: 'prepared', cls: { kind: 'read_elsewhere' } };
+  // T39: "As this creature transforms into <this face>, you get an emblem with "…"" (Super Nova): Game#transform runs the
+  // effects as this face turns up (no stack); each must be an emblem grant_ability reads. Other "as … transforms into"
+  // riders (choose an opponent, attach, become a copy) stay unread.
+  if (/^as ~ transforms into ~, you get an emblem with "[^"]+"$/.test(t) && effs.length && effs.every(e => { if (!e || e.op !== 'grant_ability') return false; let r = null; try { r = require('./grant_ability').read(e, a, def); } catch (_) { r = null; } return !!r && r.form === 'emblem' && !r.unread; }))
+    return { form: 'as_transform', cls: { kind: 'read_elsewhere' } };
+  // damage prevented or redirected: the prevention reader's (def.rdPrev)
+  if (PD.VERB.test(t) && /\bdamage\b/.test(t)) {
+    const pe = effs.find(x => x.op === 'prevent_damage');
+    const pr = pe ? PD.read(pe, a, def) : PD.readLine(a.text, def);
+    if (pr && !pr.unread && (pr.form === 'static' || pr.form === 'floor')) return { form: 'prevent', cls: { kind: 'read_elsewhere' } };
+    if (!effs.some(x => x.op === 'damage')) return { form: 'unread', unread: t };
+  }
+  // "If this card is in your opening hand [and you're not the starting player], you may begin the game with it on the
+  // battlefield [with a <kind> counter on it]. [If you do, exile a card from your hand.]" (Game#openingHandActions)
+  if ((m = OPENING.exec(t))) return { form: 'opening_hand', openingHand: { notStarting: !!m[1], counter: m[3] || null, exileOne: !!m[4] }, cls: { kind: 'read_elsewhere' } };
+  for (const [re, f] of GY) if ((m = re.exec(t))) { const gy = f(m); if (gy) return { form: 'gy', gy, cls: { kind: 'read_elsewhere' } }; }
+  // T92: the same zone change with something more done by the replacement's controller: "instead exile that card and create a 2/2
+  // black Zombie creature token" (Kalitas: part of the replacement, 614.1a), "exile it instead. When you do, create ..." (Head of
+  // the Hunt, Nemata: a reflexive trigger, 603.12). The extra is the data's other effects; only a token for you or a fixed life
+  // gain for you is read (Ravenous Slime's "counters equal to that creature's power" is not: unread).
+  if ((m = RIDER.exec(t))) {
+    const extra = effs.filter(x => x && x.op !== 'exile');
+    const ok = extra.length && extra.every(x => (x.op === 'create_token' && (!x.target || x.target.who === 'you')) || (x.op === 'gain_life' && x.n && x.n.kind === 'fixed' && (!x.target || x.target.who === 'you')));
+    if (ok && effs.some(x => x && x.op === 'exile')) return { form: 'gy', gy: { what: m[3], other: m[1] === 'another', nontoken: !!m[2], ctl: !m[4] ? 'any' : / you /.test(m[4]) ? 'you' : 'opp', from: 'battlefield', to: 'exile', rider: m[5] ? 'now' : 'reflexive' }, cls: { kind: 'read_elsewhere' } };
+  }
+  for (const [re, f] of DRAW) if ((m = re.exec(t))) { const draw = f(m); if (draw) return { form: 'draw', draw, cls: { kind: 'read_elsewhere' } }; }
+  // P22b: "if a creature [dealt damage this way / by ~ this turn] / that creature would die [this turn], exile it instead"
+  // T92: "if a creature an opponent controls would die this turn, exile it instead" (Malicious Eclipse): 'all', opponents' only
+  if ((m = /^if (a creature|a creature an opponent controls|that creature|a creature dealt damage this way|a creature dealt damage by ~ this turn) would die( this turn)?, exile it instead$/.exec(t))) {
+    const spell = !!def && def.isPermanent === false, who = /by ~/.test(m[1]) ? 'by_self' : /this way/.test(m[1]) ? 'this_way' : /^that/.test(m[1]) ? 'that' : 'all';
+    if (who === 'by_self' ? !m[2] && !spell : m[2] && spell) return { form: 'die_exile', dieExile: Object.assign({ who }, / an opponent controls$/.test(m[1]) ? { opp: true } : {}), cls: { kind: 'read_elsewhere' } };
+  }
+  if (/^if ~ would be destroyed, regenerate it$/.test(t)) return { form: 'regen_auto', cls: { kind: 'read_elsewhere' } };
+  if (/\bas (?:~|it) is turned face up\b/.test(t)) return { form: 'face_up', cls: { kind: 'read_elsewhere' } };
+  // run as it enters: the hideaway exile, "enters with N counters", "enters tapped"
+  if (/^hideaway \d+\b/.test(t) && effs.some(e => e.op === 'exile')) return { form: 'hideaway', simple: true, cls: { kind: 'read_elsewhere' } };
+  if (effs.length > 0 && (/etb|enter/.test(ev) || effs.some(e => e.op === 'put_counter' || (e.op === 'branch' && (e.sub || []).some(x => x && x.op === 'put_counter')))) && effs.every(e => (e.op === 'put_counter' && RPC.read(e, a, null, 'replacement').form === 'enters_with') || e.op === 'tap'
+    // P53 (raid, revolt, morbid): "enters with … counters on it if <condition>" filed as a branch around the enters-with; the branch part reads the condition
+    || (e.op === 'branch' && e.condition && RB.isRead(e.condition) && (e.sub || []).length && e.sub.every(x => x && x.op === 'put_counter' && RPC.read(x, a, null, 'replacement').form === 'enters_with'))
+    // P22b: kicker's "it enters with N +1/+1 counters on it and with haste" (Pouncing Wurm, Faerie Squadron): the keyword
+    // granted as it enters, under the same read condition as the counters (read/grant_keyword.js plain form)
+    || (e.op === 'grant_keyword' && selfTgt(e) && e.condition && RB.isRead(e.condition) && effs.some(x => x.op === 'put_counter' && x.condition && x.condition.text === e.condition.text))
+    // T55: "If this creature was kicked, it enters with two +1/+1 counters and a trample counter on it and with haste"
+    // (Voidpouncer) filed as one branch around the counters and the keyword
+    || (e.op === 'branch' && e.condition && RB.isRead(e.condition) && (e.sub || []).some(x => x && x.op === 'put_counter') && e.sub.every(x => x && ((x.op === 'put_counter' && RPC.read(x, a, null, 'replacement').form === 'enters_with') || (x.op === 'grant_keyword' && selfTgt(x) && /^~ enters with\b|\bit enters with\b/.test(t)))))))
+    return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  // T55: "~ enters with your choice of a trample counter or a menace counter on it" (Ferocious Tigorilla), "… your choice of two
+  // different counters on it from among menace, deathtouch, and lifelink" (Grimdancer): a modal of single counters on itself,
+  // chosen by its controller as it enters (614.12; the modal op asks the person). Not "escapes with" (only when escaped).
+  if (effs.length === 1 && effs[0].op === 'modal' && /^~ enters with your choice of (?:an? [a-z+/0-9 ]+?(?:, an? [a-z+/0-9 ]+?)*,? or an? [a-z+/0-9 ]+? counter|an? [+/0-9]+, [a-z ]+, or [a-z ]+ counter|two different counters on it from among [a-z ,]+)\b/.test(t)
+    && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2 && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'put_counter' && L[0].counter_kind && (!L[0].n || (L[0].n.kind === 'fixed' && L[0].n.value === 1)) && selfTgt(L[0]); }))
+    return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  // T2: wordings another reader already plays; the data's replacement record is that reader's copy
+  // "As this creature enters, choose a player" (Stuffy Doll): read/choose.js def.rdChoose, made as it enters (614.12)
+  if (/^as ~ enters, choose (?:a|an) [a-z ]+$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else)))) {
+    let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
+    if (RCH && (def.rdChoose || []).length && !RCH.cardParts(def).some(p => /^words:/.test(p))) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
+  }
+  // a life replacement read by read/gain_life.js (e.rd.mod: none / twice / plus / lose; Game#lifeMods applies it: Sulfuric
+  // Vortex "that player gains no life instead", Phial of Galadriel "while you have 5 or less life … twice that much")
+  if (effs.length && effs.every(x => x && ['gain_life', 'lose_life'].includes(x.op))) {
+    const RL = require('./gain_life');
+    if (effs.every(x => { const r = x.rd && x.rd.form ? x.rd : RL.read(x, a, def, 'replacement'); return r && !r.unread && r.form === 'replace' && r.mod; })) return { form: 'by', by: 'life', cls: { kind: 'read_elsewhere' } };
+  }
+  // dice: read/roll_die.js (def.diceAdvantage / planarAdvantage / diceReroll / diceAdjust; effects.js rolls read them)
+  if (effs.length && effs.every(x => x && x.op === 'roll_die')) {
+    const RR = require('./roll_die');
+    if (effs.every(x => { const r = RR.read(x, a, def); return r && !r.unread && ['advantage', 'planar_advantage', 'reroll', 'adjust'].includes(r.form); })) return { form: 'by', by: 'dice', cls: { kind: 'read_elsewhere' } };
+  }
+  // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess, Dissident Mage): the permission's own
+  // exile-after (read/play_from_zone.js st.exileAfter; Game#cast exiles it)
+  if (/^if a spell cast this way would be put into your graveyard, exile it instead$/.test(t) && def && (def.abilities || []).some(x => x && x.kind !== 'replacement' && (x.effects || []).some(y => y && y.op === 'play_from_zone' && y.rd && y.rd.st && y.rd.st.exileAfter))) return { form: 'by', by: 'play_from_zone', cls: { kind: 'read_elsewhere' } };
+  // "If a card would be put into your graveyard from anywhere this turn, exile that card instead" (Yawgmoth's Will, Gaea's Will):
+  // a spell's, made as it resolves, for the rest of the turn (Game#cast gyTurnKey; Game#gyReplace)
+  if (/^if a card would be put into your graveyard from anywhere this turn, exile (?:that card|it) instead$/.test(t) && def && def.isPermanent === false) return { form: 'gy_turn', cls: { kind: 'read_elsewhere' } };
+  // "If a nontoken creature would enter and it wasn't cast, exile it instead" (Containment Priest): a permanent's (Game#move)
+  if ((m = /^if a (nontoken )?creature would enter(?: the battlefield)? and it wasn'?t cast, exile it instead$/.exec(t)) && def && def.isPermanent !== false) return { form: 'enter_exile', enterExile: { nontoken: !!m[1] }, cls: { kind: 'read_elsewhere' } };
+  // "Gates you control enter untapped" (Gond Gate): lands of that subtype (Game#rules landsUntappedSubs)
+  if ((m = /^([a-z]+?)s you control enter untapped$/.exec(t)) && m[1] !== 'land' && SUBS_OK(m[1])) return { form: 'lands_untapped', cls: { kind: 'lands_untapped', subs: [m[1]] } };
+  const cls = classify(rec);
+  if (cls) {
+    const rd = { form: cls.kind, cls };
+    if (cls.keyword) { rd.form = 'keyword'; rd.keyword = cls.keyword; if (def && def.keywords && !def.keywords.has(cls.keyword)) return { form: 'unread', unread: t }; }
+    if (/^if ~ would enter, you may discard a land card instead/.test(t)) rd.enterCost = 'discard_land';
+    if (/^if it's neither day nor night, it becomes day as /.test(t)) rd.day = true;
+    return rd;
+  }
+  // "~ enters tapped [unless …]": read/restriction.js gives the forms (Game#_entersTapped)
+  if (/\benters? (?:the battlefield )?tapped\b/.test(t) && def && RS.rdr(def).entersTapped) return { form: 'enters_tapped', cls: { kind: 'read_elsewhere' } };
+  // a keyword's reminder line on a card that has the keyword
+  if ((m = KW_LINE.exec(t)) && def && def.keywords && def.keywords.has(m[1])) return { form: 'keyword', keyword: m[1], cls: { kind: 'read_elsewhere' } };
+  return { form: 'unread', unread: t };
+}
+
+/** Every replacement ability of a card, read once; def.rdRep = what Game reads for a permanent of this card. */
+function parse(def) {
+  if (!def) return def;
+  const out = { gy: [], draw: [], regenAuto: false, enterCost: null, day: false, openingHand: null };
+  for (const rec of def.replacements || []) {
+    const rd = read(rec, def);
+    if (rd.form === 'gy') {
+      // T92: the rider's effects (Game#move runs them for the replacement's controller)
+      if (rd.gy.rider) { Object.defineProperty(rd.gy, 'riderEffects', { value: (rec.a.effects || []).filter(x => x && x.op !== 'exile').map(x => { if (!x.condition || !/^when you do$/i.test(String(x.condition.text || '').trim())) return x; const y = Object.assign({}, x); delete y.condition; return y; }), enumerable: false, writable: true, configurable: true }); Object.defineProperty(rd.gy, 'riderText', { value: String(rec.a.text || ''), enumerable: false, writable: true, configurable: true }); }
+      out.gy.push(rd.gy);
+      // the effects the data filed under it ("exile it", "shuffle it into its owner's library") are this replacement's
+      for (const e of rec.a.effects || []) if (e && ['exile', 'tuck', 'shuffle', 'reveal', 'bounce'].includes(e.op) && (!e.rd || e.rd.unread)) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
+    }
+    else if (rd.form === 'draw') out.draw.push(rd.draw);
+    else if (rd.form === 'die_exile') {
+      if (rd.dieExile.who === 'by_self') out.dieBySelf = true; else (out.spellDie = out.spellDie || []).push(rd.dieExile);
+      for (const e of rec.a.effects || []) if (e && e.op === 'exile' && (!e.rd || e.rd.unread || e.rd.form !== 'by')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
+    }
+    else if (rd.form === 'regen_auto') out.regenAuto = true;
+    else if (rd.form === 'gy_turn' || rd.form === 'enter_exile') {   // T2
+      if (rd.form === 'gy_turn') out.gyTurn = true; else out.enterExile = rd.enterExile;
+      for (const e of rec.a.effects || []) if (e && e.op === 'exile') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
+    }
+    else if (rd.form === 'opening_hand') out.openingHand = rd.openingHand;
+    if (rd.enterCost) {
+      out.enterCost = rd.enterCost;
+      // T23 (Mox Diamond): the data's discard under it is this replacement's (Game#move asks and discards): form 'by'
+      for (const e of rec.a.effects || []) if (e && e.op === 'discard') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
+    }
+    if (rd.day) out.day = true;
+  }
+  // the opening-hand line, wherever the data filed it (a static ability on Gemstone Caverns; a card-level restriction of kind
+  // 'other' on Leyline Axe, Leyline of Sanctity: read/restriction.js otherCard reads that entry as this part's, form 'by')
+  if (!out.openingHand) for (const a of [].concat(def.abilities || [], (def.restrictions || []).filter(r => r && (r.kind || 'other') === 'other'))) { if (!a || a.kind === 'replacement' || !/opening hand/i.test(a.text || '')) continue; for (const x of PD.norm(a.text, def).split('\n')) { const m = OPENING.exec(x.trim().replace(/\.$/, '')); if (m) { out.openingHand = { notStarting: !!m[1], counter: m[3] || null, exileOne: !!m[4] };
+    // T16: the data's own spelling of it in that record (Gemstone Caverns: a branch "If this card is in your opening hand and
+    // you're not the starting player" around the counter and the exile) is this reading's (Game#openingHandActions), never run
+    for (const e of a.effects || []) if (e && e.op === 'branch' && /opening hand/i.test((e.condition && e.condition.text) || '')) try { Object.defineProperty(e, 'rdBy', { value: 'opening_hand', configurable: true, enumerable: false, writable: true }); } catch (_) {} } } }
+  // T92: a spell's "Until end of turn, if a creature would enter and it wasn't cast, exile it instead" (Hallowed Moonlight), filed as a
+  // branch around an exile: made as the spell resolves, for the turn (Game#cast enterExileTurn; Game#move). It was a play-only gap.
+  if (def.isPermanent === false) for (const a of def.abilities || []) for (const e of (a && a.effects) || []) {
+    let m;
+    if (e && e.op === 'branch' && e.condition && (m = /^(?:until end of turn, )?if a (nontoken )?creature would enter(?: the battlefield)? and it wasn'?t cast$/i.exec(String(e.condition.text || '').trim())) && /^until end of turn, /i.test(String(a.text || '')) && (e.sub || []).length && e.sub.every(x => x && x.op === 'exile')) {
+      out.enterExileTurn = { nontoken: !!m[1] };
+      try { Object.defineProperty(e, 'rdBy', { value: 'replacement', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
+    }
+  }
+  def.rdReps = out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
+  return def;
+}
+/** The unread replacement abilities of a card (the lock: words:replacement). */
+function unreadOf(def) { return (def.replacements || []).map(rec => read(rec, def)).filter(rd => rd.unread).map(rd => rd.unread); }
+
+/** tools/p22/inventory.js: one dumped row read the same way. */
+function readRow(row) {
+  const def = { name: row.c, isLand: !!row.land, keywords: new Map((row.kw || []).map(k => [k, true])), replacements: [], isPermanent: !/\b(instant|sorcery)\b/i.test(row.types || '') };
+  const a = row.a || { kind: 'replacement', text: row.text, effects: [] };
+  delete a.rdRep;
+  for (const e of a.effects || []) delete e.rd;
+  def.statics = []; def.replacements = [{ a }];
+  if (/\benters? (?:the battlefield )?tapped\b/i.test(a.text || '')) { try { RS.parse(def); } catch (_) { /* a bare row */ } }
+  return read({ a }, def);
+}
+
+module.exports = { read, parse, unreadOf, readRow, classify, OPENING };

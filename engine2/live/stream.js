@@ -30,7 +30,7 @@ function statusOf(o, g) {
   const out = [];
   if (o.goad && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) out.push('goaded');
   if (o.frozen) out.push(o.exerted ? 'exerted' : "doesn't untap");
-  if (o.neutered) out.push('no abilities');
+  if (o.neutered || o.blank) out.push('no abilities');
   if (o.def.bestowed) out.push('bestowed');                    // bestow: an Aura while attached, a creature again when not
   if (o.def.prototyped) out.push('prototyped');                // prototype: the smaller cost, colour and size
   if (o.chosenColor && COLOUR_WORD[o.chosenColor]) out.push('chosen ' + COLOUR_WORD[o.chosenColor]);     // "as this enters, choose a color" (Utopia Sprawl)
@@ -43,6 +43,7 @@ function statusOf(o, g) {
 function hiddenFace(o, zone) {
   if (o.faceDown && o.faceDown.def) return { real: o.faceDown.def.name, how: o.faceDown.how || 'morph' };
   if (zone === 'exile' && o.foretold) return { real: o.def.name, how: 'foretell' };
+  if (zone === 'exile' && o.exiledFaceDown) return { real: o.def.name, how: 'exiled_face_down' };   // hideaway, "exile … face down"
   return null;
 }
 function countersOf(o) {
@@ -86,7 +87,7 @@ class Stream {
     const hf = hiddenFace(o, zone);
     // a curse: the player it enchants ("player:N")
     const ep = bf && o.enchantsPlayer && o.enchantsPlayer.seat != null && !o.enchantsPlayer.eliminated ? 'player:' + o.enchantsPlayer.seat : null;
-    return { seat: g.seat, zone, obj: o, name: hf && hf.how === 'foretell' ? 'foretold card' : o.def.name, token: !!o.isToken, tapped: bf ? !!o.tapped : false, counters: bf ? countersOf(o) : '', pt, damage: bf ? o.damage || 0 : 0, status: bf ? statusOf(o, g) : '',
+    return { seat: g.seat, zone, obj: o, name: hf && hf.how === 'foretell' ? 'foretold card' : hf && hf.how === 'exiled_face_down' ? 'face-down card' : o.def.name, token: !!o.isToken, tapped: bf ? !!o.tapped : false, counters: bf ? countersOf(o) : '', pt, damage: bf ? o.damage || 0 : 0, status: bf ? statusOf(o, g) : '',
       attachedTo: bf ? (o.attachedTo ? keyOf(o.attachedTo) : o.pacifies && o.pacifies.zone === 'battlefield' ? keyOf(o.pacifies) : ep) : null, fd: hf ? hf.real : null, fdHow: hf ? hf.how : null };
   }
   scan() {
@@ -408,6 +409,10 @@ class Stream {
     if (op.type === 'move' && op.from === 'hand' && op.to === 'battlefield') absorb(/^play /);
     for (let i = B.length - 1; i >= 0; i--) {
       const o = B[i];
+      // a card leaving a hand stays after the draw that may have put it there, and a draw after the cards that left before it
+      // (folded back across one another, a replay of the stream would count that hand wrong)
+      if (op.type === 'move' && op.from === 'hand' && (o.type === 'draw' || o.type === 'hidden') && o.seat === op.seat) break;
+      if ((op.type === 'draw' || op.type === 'hidden') && o.type === 'move' && o.from === 'hand' && o.seat === op.seat) break;
       if (op.type === 'say' && o.type === 'say' && o.seat === op.seat && o.raw === op.raw) { o.count = (o.count || 1) + 1; return; }
       if (op.type === 'counters' && o.type === 'counters' && o.card.key === op.card.key) { o.counters = op.counters; o.text = op.text; return; }
       if (op.type === 'tap' && o.type === 'tap' && o.seat === op.seat && o.tapped === op.tapped) { for (let j = 0; j < op.keys.length; j++) if (!o.keys.includes(op.keys[j])) { o.keys.push(op.keys[j]); o.names.push(op.names[j]); } o.text = op.text.replace(/(taps?|untaps?) .*/, (m0, v) => v + ' ' + (o.keys.length > 6 && !o.tapped ? o.keys.length + ' permanents' : summarise(o.names))); return; }
@@ -415,6 +420,8 @@ class Stream {
       if (op.type === 'move' && o.type === 'move' && !op.echo && !o.echo && o.seat === op.seat && o.from === op.from && o.to === op.to && o.toSeat === op.toSeat && o.card.name && o.card.name === op.card.name && !!o.card.token === !!op.card.token && !!o.tapped === !!op.tapped) {
         o.cards.push(op.card); o.text = o.text.replace(/^((?:[A-Z][^ ]*'s |Your )?)(\d+× )?/, (m0, w) => `${w}${o.cards.length}× `); return;
       }
+      // a life change is not folded back past a hit on that player: the hits are said first, then the life they cost
+      if (op.type === 'life' && o.type === 'combat_damage' && o.to && o.to.kind === 'player' && o.to.seat === op.seat) break;
       if (op.type === 'life' && o.type === 'life' && o.seat === op.seat && !!o.echo === !!op.echo) { o.delta += op.delta; o.life = op.life; o.text = `${this.who(op.seat)}: life ${op.life - o.delta} → ${op.life} (${o.delta >= 0 ? '+' : '−'}${Math.abs(o.delta)})`; return; }
       if (op.type === 'draw' && o.type === 'draw' && o.seat === op.seat) { o.count += op.count; o.text = `${this.who(op.seat)} ${op.seat === this.human ? 'draw' : 'draws'} ${plural(o.count, 'card')}`; return; }
       if ((op.type === 'poison' || op.type === 'cmd_damage') && o.type === op.type && o.seat === op.seat && o.fromSeat === op.fromSeat) { Object.assign(o, op, { weight: o.weight }); return; }
