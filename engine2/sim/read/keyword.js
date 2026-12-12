@@ -1215,6 +1215,11 @@ function tokenForms(name, s) {
   // T23 (Goldspan Dragon): "Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color."": read by
   // read/grant_ability.js (st 'treasure_double'; Game#sources rules.treasureDouble)
   if (name === 'treasure' && /^treasures you control have ["“]\{t\}, sacrifice this artifact: add two mana of any one color\.?["”]\.?$/.test(s)) out.push('grant');
+  // T41: "Foods you control have "{T}: Add {G}."" (Night of the Sweets' Revenge, Ninja Pizza): a standing grant to the group,
+  // read by read/grant_ability.js (its own unread keeps the card out); "Tap two untapped Foods you control: Add …" (The Cabbage
+  // Merchant): an activated cost, read by read/activated.js (ACT-UNREAD otherwise)
+  if (!out.length && new RegExp('^' + N + ' you control have ["“].+["”]\\.?$').test(s)) out.push('grant');
+  if (!out.length && new RegExp('^tap (?:a|an|one|two|three|four|five|x|\\d+) untapped ' + N + ' you control: ').test(s)) out.push('cost_tap');
   if (new RegExp('\\b(?:target|the|that|an?|your|each|another) ' + N + '\\b|\\b' + N + ' (?:you control|token)').test(s) && !out.length) out.push('refer');
   return out;
 }

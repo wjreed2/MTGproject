@@ -496,6 +496,132 @@
 "skips": 0
 },
 "ai": true
+},
+{
+"card": "Night of the Sweets' Revenge",
+"variation": "enters: a Food; Foods have '{T}: Add {G}': Llanowar Elves cast with the Food's mana alone",
+"decks": {
+"me": [
+"Night of the Sweets' Revenge",
+"Llanowar Elves"
+],
+"op": [],
+"op2": []
+},
+"put": [
+"me:Night of the Sweets' Revenge",
+[
+"me:Llanowar Elves",
+"hand"
+]
+],
+"do": [
+{
+"cast": "me:Llanowar Elves",
+"noMana": true
+}
+],
+"expect": {
+"zone": {
+"me:Llanowar Elves": "battlefield"
+},
+"n": {
+"me:battlefield": 3
+},
+"log": [
+"Food"
+],
+"skips": 0
+}
+},
+{
+"card": "Ninja Pizza",
+"variation": "Foods have '{T}, Sacrifice this artifact: Add one mana of any color': Opt ({U}) cast with a Food, the Food is gone",
+"decks": {
+"me": [
+"Ninja Pizza",
+"Opt",
+"Night of the Sweets' Revenge"
+],
+"op": [],
+"op2": []
+},
+"put": [
+"me:Night of the Sweets' Revenge",
+"me:Ninja Pizza",
+[
+"me:Opt",
+"hand"
+]
+],
+"do": [
+{
+"cast": "me:Opt",
+"noMana": true
+}
+],
+"expect": {
+"zone": {
+"me:Opt": "graveyard"
+},
+"n": {
+"me:battlefield": 2
+},
+"skips": 0
+}
+},
+{
+"card": "The Cabbage Merchant",
+"variation": "op casts two noncreature spells: I get two Foods (not op, not op2); tapping both pays for my Opt",
+"decks": {
+"me": [
+"The Cabbage Merchant",
+"Opt"
+],
+"op": [
+"Divination",
+"Opt"
+],
+"op2": []
+},
+"put": [
+"me:The Cabbage Merchant",
+[
+"me:Opt",
+"hand"
+],
+[
+"op:Divination",
+"hand"
+],
+[
+"op:Opt",
+"hand"
+]
+],
+"do": [
+{
+"cast": "op:Opt"
+},
+{
+"cast": "op:Divination"
+},
+{
+"cast": "me:Opt",
+"noMana": true
+}
+],
+"expect": {
+"zone": {
+"me:Opt": "graveyard"
+},
+"n": {
+"me:battlefield": 3,
+"op:battlefield": 0,
+"op2:battlefield": 0
+},
+"skips": 0
+}
 }
 ]
 }
