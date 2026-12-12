@@ -629,7 +629,7 @@ function read(e, a, def, nested) {
   if (isStatic && /^you may play a land from your graveyard$/.test(own)) { rd.form = 'static'; rd.st = { kind: 'lands_from_graveyard', once: true }; return rd; }
   if (isStatic && !own && /you may play lands from your graveyard\.?$/.test(at)) { rd.form = 'static'; rd.st = { kind: 'lands_from_graveyard' }; return rd; }
   // no words of its own: the ability's sentence that gives the permission (a granted ability's text keeps its quotes)
-  const clause = !own && !isStatic ? ((/(?:^|[."]\s*)((?:until [^,]*, )?you may (?:play|cast|put)\b[^."]*)/.exec(at) || [])[1] || '') : '';
+  const clause = !own && !isStatic ? ((/(?:^|[."]\s*|^[^:."]*:\s*)((?:until [^,]*, )?you may (?:play|cast|put)\b[^."]*)/.exec(at) || [])[1] || '') : '';   // (T130: or after the ability's cost, "−3: you may cast …")
   if (clause) rd.words = clause;
   classify(e, rd, own || (isStatic ? at : clause), at, def, a);
   // "Choose an exiled card …. You may play it this turn without paying its mana cost." (Dauthi Voidwalker): the choice is this

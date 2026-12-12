@@ -276,5 +276,23 @@ row('Lair Delve (person on me): creature and land cards to the hand, the rest to
   check(L + ': op and op2 hands untouched', !inZone(H, 'op:Shock', 'hand') && H.G('op').you.library.some(o => o.def.name === 'Hill Giant') && H.G('op2').you.library.some(o => o.def.name === 'Hill Giant'));
 });
 
+// ── a cost-prefixed permission with no words of its own: "−3: You may cast target instant or sorcery card from your graveyard this
+// turn. If that spell would be put into your graveyard, exile it instead." (Jace, Telepath Unbound: the gy_target form) ────
+const JACE = 'Jace, Vryn\'s Prodigy';
+row('Jace, Telepath Unbound −3 WHO (3 seats): me may cast the targeted Divination from me\'s graveyard this turn, it is exiled after; op and op2 offered nothing', { me: [JACE, 'Divination', 'Opt'], op: ['Opt'], op2: ['Opt'] }, true, (H, L) => {
+  H.put('me:' + JACE); const g = H.G('me'); const j = g.bf.find(o => /^Jace/.test(o.def.name)); g.transform(j); H.settle();
+  check(L + ': transformed', j.def.name === 'Jace, Telepath Unbound', j.def.name);
+  j.counters = Object.assign({}, j.counters, { loyalty: 5 });
+  gy(H, 'me:Divination'); gy(H, 'op:Opt'); gy(H, 'op2:Opt');
+  check(L + ': −3 activated', H.activate('me:Jace, Telepath Unbound', 1, { loyalty: true }) === true);
+  check(L + ': Divination offered to me', !!opt(H, 'me:Divination'));
+  check(L + ': op and op2 offered nothing', noOffers(H, ['op', 'op2']));
+  const h0 = g.you.hand.length;
+  check(L + ': cast', !!castFrom(H, 'me:Divination'));
+  check(L + ': drew two', g.you.hand.length === h0 + 2, [h0, g.you.hand.length]);
+  check(L + ': exiled instead of the graveyard', inZone(H, 'me:Divination', 'exile') && !inZone(H, 'me:Divination', 'graveyard'));
+  check(L + ': no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`sim-part-t130: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
