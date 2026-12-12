@@ -8729,6 +8729,20 @@ function putOf(g, e, ctx, rd, f) {
     ctx.last = it.zone === 'battlefield' ? [it] : [];
     return it.zone === 'battlefield';
   }
+  if (rd.pool === 'exiled_with_hand') {
+    // T48 (Endless Horizons, Bottled Cloister, Moonring Mirror): cards you own exiled with the source into your hand; `other`:
+    // not the ones this ability just exiled; one chosen unless `all`
+    if (ctx.announcing) return false;
+    const just = new Set([].concat(ctx.exiled || [], ctx.last || []));
+    const c = g.you.exile.filter(o => o.exiledWith === ctx.src && !(rd.other && just.has(o)));
+    if (!c.length) return false;
+    const picks = rd.all ? c : ((g.pilot.chooseCards(g, c, 1, 'hand') || []).filter(o => c.includes(o)).slice(0, 1));
+    if (!picks.length) picks.push(c[0]);
+    for (const o of picks) g.move(o, 'hand');
+    g.note(`    put into hand from exile: ${picks.length} card${picks.length > 1 ? 's' : ''}`);
+    ctx.last = picks.filter(o => o.zone === 'hand');
+    return ctx.last.length > 0;
+  }
   if (rd.pool === 'self_hand') {
     // P15d: "Put this card from your hand onto the battlefield" (Talon Gates of Madara): the card the ability was activated from
     const o = ctx.src; if (!o || o.zone !== 'hand') return false;

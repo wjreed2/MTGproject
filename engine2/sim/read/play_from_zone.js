@@ -276,6 +276,12 @@ function classify(e, rd, w, at, def, a) {
     if (bm && to === 'battlefield' && /\bexile [^.]*, then search your library for [^.]*\. put both cards\b/.test(at)) { rd.form = 'put'; rd.pool = 'exiled_found'; rd.shuffle = !!bm[1]; return; } }
   { const pm = /^put (?:all|each|every) ([a-z ]*?)cards? exiled this way onto the battlefield( tapped)?\.?$/.exec(w);
     if (pm && from === 'exile' && to === 'battlefield') { rd.form = 'put'; rd.pool = 'exiled_way'; rd.tapped = !!pm[2]; return; } }
+  // T48: cards you own exiled with the source into your hand: "you may put a card you own exiled with this enchantment into
+  // your hand" (Endless Horizons: one, chosen), "return all cards you own exiled with this artifact to your hand" (Bottled
+  // Cloister), "If you do, put all other cards you own exiled with this artifact into your hand" (Moonring Mirror: not the
+  // cards this ability just exiled). Pool 'exiled_with_hand'; `all`, `other`
+  { const hm = /^(?:you may )?(?:put|return) (a|all|all other) cards? you own exiled with (?:this (?:artifact|creature|enchantment|permanent)|~) (?:into|to) your hand$/.exec(w);
+    if (hm && from === 'exile' && to === 'hand') { rd.form = 'put'; rd.pool = 'exiled_with_hand'; rd.all = hm[1] !== 'a'; rd.other = hm[1] === 'all other'; return; } }
   // P15c: a card exiled with the source put onto the battlefield under your control: "Put target creature card exiled with
   // The Darkness Crystal onto the battlefield tapped under your control" (targeted), "Put a creature card with mana value X
   // exiled with Ashiok …" (mvX), "Put a creature card exiled with Sisters of Stone Death …" (one, chosen), "choose a card at

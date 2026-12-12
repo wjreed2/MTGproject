@@ -6635,6 +6635,169 @@
      }
     }
    ]
+  },
+  {
+   "card": "Endless Horizons",
+   "variation": "you may put one card you own exiled with this into your hand (chosen; not another player's card)",
+   "seats": 3,
+   "text": "At the beginning of your upkeep, you may put a card you own exiled with this enchantment into your hand.",
+   "steps": [
+    {
+     "put": "me:Endless Horizons"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Endless Horizons",
+      "me:Opt": "me:Endless Horizons",
+      "op:Sol Ring": "me:Endless Horizons"
+     }
+    },
+    {
+     "fire": "me:Endless Horizons",
+     "k": 1,
+     "pickCard": "Opt"
+    },
+    {
+     "where": {
+      "me:Opt": "hand",
+      "me:Hill Giant": "exile",
+      "op:Sol Ring": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Endless Horizons",
+   "variation": "declined: nothing moves",
+   "seats": 2,
+   "text": "At the beginning of your upkeep, you may put a card you own exiled with this enchantment into your hand.",
+   "steps": [
+    {
+     "put": "me:Endless Horizons"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Endless Horizons"
+     }
+    },
+    {
+     "fire": "me:Endless Horizons",
+     "k": 1,
+     "decline": true
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bottled Cloister",
+   "variation": "return all cards you own exiled with this to your hand, then draw (not another player's card)",
+   "seats": 3,
+   "text": "At the beginning of your upkeep, return all cards you own exiled with this artifact to your hand, then draw a card.",
+   "steps": [
+    {
+     "put": "me:Bottled Cloister"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Bottled Cloister",
+      "me:Opt": "me:Bottled Cloister",
+      "op:Sol Ring": "me:Bottled Cloister"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    },
+    {
+     "fire": "me:Bottled Cloister",
+     "k": 1
+    },
+    {
+     "where": {
+      "me:Opt": "hand",
+      "me:Hill Giant": "hand",
+      "op:Sol Ring": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 3,
+      "op:hand": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Moonring Mirror",
+   "variation": "if you exile your hand, put all OTHER cards you own exiled with this into your hand",
+   "seats": 2,
+   "text": "At the beginning of your upkeep, you may exile all cards from your hand face down. If you do, put all other cards you own exiled with this artifact into your hand.",
+   "steps": [
+    {
+     "put": "me:Moonring Mirror"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Moonring Mirror"
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Opt"
+      ]
+     }
+    },
+    {
+     "fire": "me:Moonring Mirror",
+     "k": 1
+    },
+    {
+     "where": {
+      "me:Opt": "exile",
+      "me:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Moonring Mirror",
+   "variation": "declined: nothing moves",
+   "seats": 2,
+   "text": "At the beginning of your upkeep, you may exile all cards from your hand face down. If you do, put all other cards you own exiled with this artifact into your hand.",
+   "steps": [
+    {
+     "put": "me:Moonring Mirror"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Moonring Mirror"
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Opt"
+      ]
+     }
+    },
+    {
+     "fire": "me:Moonring Mirror",
+     "k": 1,
+     "decline": true
+    },
+    {
+     "where": {
+      "me:Opt": "hand",
+      "me:Hill Giant": "exile"
+     }
+    }
+   ]
   }
  ]
 }
