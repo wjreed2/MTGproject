@@ -53,9 +53,10 @@ function mk(decks, opts) {
     P.respond = (gg, v) => { const f = H.resp[seatOf(gg)]; return f ? f(gg, v) : null; };
   }
   const nameIs = (o, name) => { const nm = (o.def || o).name; return nm === name || nm.split(' // ')[0] === name || nm.split(' // ')[1] === name || (!!o.faceDown && !!o.faceDown.def && o.faceDown.def.name === name); };   // t41: a face-down permanent by its real name
-  const ref = H.ref = s => { const [seat, rest] = s.split(':'), g = G(seat); const m = /#(\d+)$/.exec(rest), name = m ? rest.slice(0, m.index) : rest; return { g, o: g.bf.filter(o => nameIs(o, name))[m ? +m[1] - 1 : 0] || null }; };
+  const split1 = s => { const i = s.indexOf(':'); return i < 0 ? [s, ''] : [s.slice(0, i), s.slice(i + 1)]; };   // T93: card names with a colon (Ultimate Magic: Holy)
+  const ref = H.ref = s => { const [seat, rest] = split1(s), g = G(seat); const m = /#(\d+)$/.exec(rest), name = m ? rest.slice(0, m.index) : rest; return { g, o: g.bf.filter(o => nameIs(o, name))[m ? +m[1] - 1 : 0] || null }; };
   const settle = H.settle = () => { for (let i = 0; i < 4; i++) { for (const x of t.games) x.flush(); t.settle(); if (t.run) t.run(); } };
-  H.find = (s, zones) => { const [seat, name] = s.split(':'), g = G(seat); return (zones || ['library', 'hand', 'command', 'graveyard', 'exile']).map(z => g.you[z].find(x => nameIs(x, name))).find(Boolean); };
+  H.find = (s, zones) => { const [seat, name] = split1(s), g = G(seat); return (zones || ['library', 'hand', 'command', 'graveyard', 'exile']).map(z => g.you[z].find(x => nameIs(x, name))).find(Boolean); };
   H.put = (s, zone, mo) => { const g = G(s.split(':')[0]); const ob = H.find(s); if (!ob) throw new Error('not in deck: ' + s); g.move(ob, zone || 'battlefield', mo); ob.sick = false; settle(); return ob; };
   const playerOf = (g, seat) => (G(seat) === g ? { self: true } : { opp: g.opps.find(p => p.game === G(seat)) });
   const aimPilot = H.aim = (g, aim) => {

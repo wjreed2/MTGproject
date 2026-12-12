@@ -16,6 +16,7 @@
 //          (turn: main1Cast "seat:Card" + main1Aim: cast in main 1 of that turn, an "until end of turn" spell; the turn's aim is set again after)  { gainLife: { seat: n } }  { activate: "seat:Card", k, pool: [mana], x (t60) }
 //   t22: expect offers { "seat:Card|mode": bool } with offersPool [mana]; tapAt ["seat:Card"]; expect subs { "seat:Card": [subtypes it has] }, types { "seat:Card": [exactly its card types, of artifact/creature/land/enchantment/planeswalker] }; ctrAt { "seat:Card": n } (+1/+1 counters to start with, ctrAtKind), { attacking: [["seat:Card", "seat"]] } (creatures already attacking, then the step's cast), cast x / modes / keepTurn, activate loyalty: true
 //   t60: backAt ["seat:Card"] (its back face / second Room door before the steps); step { playLand: "seat:Card", back: true }; expect tapped / goaded { "seat:Card": bool }
+//   t93: foretoldAt ["seat:Card"] (in exile, foretold on an earlier turn); cast step mode / from ("foretell", "exile")
 //   t41: faceDownAt ["seat:Card"] (manifested before the steps); expect faceDown { "seat:Card": bool }
 //   poison { seat: n }, lifeAt { seat: n }, top { seat: [cards, top first] } (t19: before the steps); table.cards: the card file under fixtures/parts (t19)
 //   expect: poison { seat: n } (t19), zone { "seat:Card": zone }, n { "seat:zone": count } (t14), life { seat: n }, ctr { "seat:Card": n } (ctrKind), pt { "seat:Card": "p/t" } and
@@ -32,7 +33,7 @@ const check = (label, ok, detail) => { if (ok) passed++; else { failed++; consol
 const ZONES = ['battlefield', 'hand', 'library', 'graveyard', 'exile', 'command'];
 
 function zoneOf(H, s) {
-  const [seat, name] = s.split(':'), g = H.G(seat);
+  const i = s.indexOf(':'), seat = s.slice(0, i), name = s.slice(i + 1), g = H.G(seat);   // (T93: names with a colon)
   const is = o => o.def.name === name || o.def.name.split(' // ')[0] === name;
   for (const h of H.t.games) if (h.bf.some(o => is(o) && (o.owner === g || (o.stolen && o.stolen.from === g) || (!o.owner && !o.stolen && h === g)))) return h === g ? 'battlefield' : 'battlefield:' + ['me', 'op', 'op2'][H.t.games.indexOf(h)];
   for (const z of ZONES.slice(1)) if (g.you[z].some(is)) return z;
@@ -51,6 +52,7 @@ for (const r of table.rows) {
     for (const [sx, ns] of Object.entries(r.top || {})) { const g = H.G(sx), top = ns.map(n => H.find(sx + ':' + n, ['library', 'hand'])); for (const o of top) if (o.zone !== 'library') g.move(o, 'library'); g.you.library = top.concat(g.you.library.filter(o => !top.includes(o))); }   // t19: the top of a library, in order
     if (r.aim) H.aim(H.G('me'), r.aim);
     for (const sx of r.backAt || []) { const { g, o } = H.ref(sx); o.frontDef = o.def; o.def = o.def.backDef; g.dirty(); }   // t60: on the battlefield as its back face / second door (a Room cast as that door)
+    for (const sx of r.foretoldAt || []) { const o = H.find(sx, ['library', 'hand']); const g = H.G(sx.split(':')[0]); g.move(o, 'exile'); o.foretold = 'earlier'; g.dirty(); }   // t93: foretold on an earlier turn
     for (const sx of r.tapAt || []) { const { g, o } = H.ref(sx); o.tapped = true; g.dirty(); }   // t22: tapped to start with
     for (const sx of r.faceDownAt || []) { const { g, o } = H.ref(sx); g.putFaceDown(o, 'manifest'); g.dirty(); }   // t41: face down to start with (a 2/2 manifest)
     for (const [sx, n] of Object.entries(r.ctrAt || {})) { const { g, o } = H.ref(sx); o.counters = Object.assign({}, o.counters, { [r.ctrAtKind || '+1/+1']: n }); g.dirty(); }   // t22: counters to start with
@@ -59,7 +61,7 @@ for (const r of table.rows) {
       if (st.attacking) {   // t22: creatures already attacking (a cast during combat): [["seat:Card", "defending seat"]]
         for (const [a, d] of st.attacking) { const { g, o } = H.ref(a); o.attacking = true; g.attackPlan = g.attackPlan || new Map(); g.attackPlan.set(o, g.opps.find(p => p.game === H.G(d))); g.dirty(); }
       }
-      if (st.cast) H.cast(st.cast, { aim: st.aim || r.aim, x: st.x, modes: st.modes, keepTurn: st.keepTurn, noMana: st.noMana, pool: st.pool });   // t26: noMana (paid from its lands), pool [mana]
+      if (st.cast) H.cast(st.cast, { aim: st.aim || r.aim, x: st.x, modes: st.modes, keepTurn: st.keepTurn, noMana: st.noMana, pool: st.pool, mode: st.mode, from: st.from });   // (t93: mode 'foretell' + from 'exile')   // t26: noMana (paid from its lands), pool [mana]
       else if (st.activate && st.granted) {   // t14: an ability another permanent grants it (Game#grantedAbilities)
         const { g, o } = H.ref(st.activate), rec = g.grantedAbilities(o)[st.k || 0];
         H.aim(g, st.aim || r.aim); const was = H.t.active; H.t.active = g; for (const m of st.pool || []) g.you.pool.push(m);

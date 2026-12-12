@@ -133,12 +133,16 @@ function untapRow(tag, r) {
 // ('me' | 'op'), after r.casts spells this turn). Refused casts: the plain reason (Table#cantCastWhy) goes to the person
 // (legal.whyNotCast) and Game#castable is null, so the AI never casts it.
 function lockRow(tag, r) {
-  const S = scene(Object.assign({}, r, { me: [], opp: [], extra: ['Opt', 'Think Twice'] })), { t, g } = S, op = t.games[1];
+  const S = scene(Object.assign({}, r, { me: [], opp: [], extra: ['Opt', 'Think Twice'].concat(r.spell ? [r.spell] : []) })), { t, g } = S, op = t.games[1];
   const side = w => (w === 'op' ? op : w === 'op2' ? t.games[2] : g);
   const a = side(r.actor);
   // T73 r.from: the zone the spell is cast from ('graveyard': Think Twice by flashback; 'command': the commander)
-  const mode = r.from === 'graveyard' ? 'flashback' : r.from === 'command' ? 'command' : 'hand';
-  const o = r.act !== 'cast' ? null : r.from === 'command' ? a.you.command.find(x => x.isCommander) : r.from === 'graveyard' ? S.put(a, 'Think Twice', 'graveyard') : S.put(a, 'Opt', 'hand');      // first: Colfenor's Plans exiles the top of the library
+  // T93 r.from 'exile' (Opt in exile: the lock's refusal is asked; nothing gives it a permission), r.spell (cast it from the hand
+  // instead of Opt), r.lands (that many Forests on the actor's battlefield), r.combat (the turn's player is in combat), r.x (the
+  // most X Game#castable leaves the spell)
+  const mode = r.from === 'graveyard' ? 'flashback' : r.from === 'command' ? 'command' : r.from === 'exile' ? 'exile' : 'hand';
+  const o = r.act !== 'cast' ? null : r.from === 'command' ? a.you.command.find(x => x.isCommander) : r.from === 'graveyard' ? S.put(a, 'Think Twice', 'graveyard') : r.from === 'exile' ? S.put(a, 'Opt', 'exile') : S.put(a, r.spell || 'Opt', 'hand');
+  for (let i = 0; i < (r.lands || 0); i++) S.put(a, 'Forest');      // first: Colfenor's Plans exiles the top of the library
   const src = S.put(side(r.owner), r.card);
   if (r.equipped) src.attachedTo = S.put(side(r.owner), 'Hill Giant');   // T73: an Equipment attached to its controller's creature
   for (const h of t.games) h.dirty();
@@ -147,10 +151,11 @@ function lockRow(tag, r) {
   const tg = side(r.turnOf || r.actor);
   for (const x of t.games) x.phase = x === tg ? 'main1' : 'opp';
   t.active = tg; t.step = 'main1';
+  if (r.combat) { tg.phase = 'combat'; tg.combat = { attackers: [], index: 1 }; t.step = 'combat'; }
   if (r.casts) { const k = t.turnId(); a.turnCastLog = { key: k, list: Array.from({ length: r.casts }, () => o.def) }; }
   a.you.pool.push(...'WWWUUUBBBRRRGGGCCCC'); a.dirty();
   const why = t.cantCastWhy(a, o), nm = o.def.name + (r.from ? ' from ' + r.from : '');
-  if (r.ok) { check(`${tag}may cast ${nm}`, !why, why); check(`${tag}castable`, !!a.castable(o, mode), L.whyNotCast(a, o, mode)); }
+  if (r.ok) { check(`${tag}may cast ${nm}`, !why, why); const info = a.castable(o, mode); check(`${tag}castable`, !!info, L.whyNotCast(a, o, mode)); if (r.x != null) check(`${tag}X at most ${r.x}`, info && info.x === r.x, info && info.x); }
   else {
     check(`${tag}refused: "${why}"`, !!why, why);
     check(`${tag}the person is told so`, String(L.whyNotCast(a, o, mode) || '').includes(why), L.whyNotCast(a, o, mode));
