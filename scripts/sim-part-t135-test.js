@@ -23,6 +23,10 @@ const life0 = H => ({ me: H.G('me').you.life, op: H.G('op').you.life, op2: H.G('
 const lifeD = (H, a, L0) => { const d = NX[a], e = NX[d]; return 'dl ' + [a, d, e].map(s => H.G(s).you.life - L0[s]).join(','); };
 const others = (H, a) => S.filter(s => s !== a).map(s => 'h' + H.G(s).you.hand.length).join(',');
 const X = (H, a, n) => { H.G(a).pilot.chooseCostX = (g, o, verb, max) => Math.min(n, max); };
+// an answer cast by the caster when the next seat casts Divination: 'cannot' or what it paid and what was countered
+const resp = (H, a, d, card, pre) => { const g = H.G(a); emptyHand(H, a); emptyHand(H, d); if (pre) pre(); const o = hand(H, a, card); let used = false, got = 'noresp';
+  H.resp[a] = (gg, v) => { if (used || !v.top || v.top.g === gg) return null; used = true; pool(gg, 'UUC'); const i = gg.castable(o, 'hand'); got = i ? 'cast' : 'cannot'; if (!i) gg.you.pool.length = 0; return i ? { obj: o, info: i } : null; };
+  H.cast(d + ':Divination'); g.you.pool.length = 0; delete H.resp[a]; return got === 'cast' ? 'cast hand ' + z(H, a, 'hand') + ' oppGy ' + z(H, d, 'graveyard') : got; };
 const toGy = (H, a, names) => { const g = H.G(a); for (const n of names) g.move(H.find(a + ':' + n), 'graveyard'); };
 
 const ROWS = [
@@ -51,6 +55,10 @@ const ROWS = [
   ...['Fieldmist Borderpost', 'Mistvein Borderpost', 'Veinfire Borderpost', 'Firewild Borderpost', 'Wildfield Borderpost'].map(bp => [bp + ': {1} and a basic land of its caster back to hand', (H, a) => { const g = H.G(a); emptyHand(H, a); H.put(a + ':Swamp'); const o = hand(H, a, bp); H.t.active = g; pool(g, 'C'); const i = PL.pitchCast(g, o); if (!i) { g.you.pool.length = 0; return 'nopitch'; } g.cast(o, i); H.settle(); const left = g.you.pool.length; g.you.pool.length = 0; return 'bf ' + H.bf(a).join('/') + ' hand ' + z(H, a, 'hand') + ' pool' + left; }, 'bf ' + bp + '(T) hand Swamp pool0']),
   ['Borderpost: a nonbasic land does not pay, nor an opponent\'s basic', (H, a, d) => { const g = H.G(a); emptyHand(H, a); H.put(a + ':Command Tower'); H.put(d + ':Plains'); const o = hand(H, a, 'Fieldmist Borderpost'); H.t.active = g; pool(g, 'C'); const i = PL.pitchCast(g, o); g.you.pool.length = 0; return 'pitch ' + !!i; }, 'pitch false'],
   ['Borderpost: a snow basic pays', (H, a) => { const g = H.G(a); emptyHand(H, a); H.put(a + ':Snow-Covered Swamp'); const o = hand(H, a, 'Veinfire Borderpost'); H.t.active = g; pool(g, 'C'); const i = PL.pitchCast(g, o); if (!i) { g.you.pool.length = 0; return 'nopitch'; } g.cast(o, i); H.settle(); g.you.pool.length = 0; return 'hand ' + z(H, a, 'hand'); }, 'hand Snow-Covered Swamp'],
+  // ── "return a creature / permanent you control to its owner's hand" ──
+  ["Familiar's Ruse: counters with a creature of its caster returned; an artifact or an opponent's creature will not do", (H, a, d) => { const r0 = resp(H, a, d, "Familiar's Ruse", () => { H.put(a + ':Sol Ring'); H.put(d + ':Hill Giant'); }); const r1 = resp(H, a, d, "Familiar's Ruse", () => { H.put(a + ':Llanowar Elves'); }); return r0 + ' | ' + r1; }, 'cannot | cast hand Llanowar Elves oppGy Divination'],
+  ['Disappearing Act: any permanent of its caster pays', (H, a, d) => resp(H, a, d, 'Disappearing Act', () => { H.put(a + ':Sol Ring'); H.put(d + ':Hill Giant'); }), 'cast hand Sol Ring oppGy Divination'],
+  ['Fear of Isolation: returns its caster\'s permanent as it is cast', (H, a, d) => { emptyHand(H, a); H.put(a + ':Sol Ring'); H.put(d + ':Sol Ring'); H.cast(a + ':Fear of Isolation', { pool: 'UC' }); return 'bf ' + bfn(H, a) + ' hand ' + z(H, a, 'hand') + ' theirs ' + bfn(H, d); }, 'bf Fear of Isolation hand Sol Ring theirs Sol Ring'],
 ];
 
 let fails = 0;

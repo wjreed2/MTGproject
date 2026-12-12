@@ -54,9 +54,10 @@ function plainAdd(ac, t, def) {
   }
   // "return a land / a permanent you control to its owner's hand" (Deprive, Fear of Isolation)
   if (k === 'return_to_hand') {
-    const m = /^return (a|an) (land) you control to (?:its|their) owner'?s hand$/i.exec(body);
+    const m = /^return (a|an) (land|creature|permanent) you control to (?:its|their) owner'?s hand$/i.exec(body);   // T135: creature / permanent (Familiar's Ruse, Fear of Isolation)
     if (!m) return { unread: 'return to hand: ' + body };
-    return { kind: 'return_hand', n: 1, types: ['land'] };
+    const ty = m[2].toLowerCase();
+    return { kind: 'return_hand', n: 1, types: ty === 'permanent' ? null : [ty] };
   }
   if (k === 'discard') {
     { const m = /^discard (a|an|one|two|three) cards? at random$/i.exec(body); if (m) return { kind: 'discard', n: NUM_WORD[m[1].toLowerCase()], random: true }; }   // T135 (Acceptable Losses): the game's rng picks
