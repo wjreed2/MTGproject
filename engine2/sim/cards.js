@@ -734,7 +734,8 @@ function finishDef(def) {
     }
     if (level > 1) rec.minLevel = level;
     const loy = def.isPlaneswalker && a.kind === 'activated' ? /^([+\-−–]?)\s*(\d+|x)$/i.exec(other) : null;
-    if (loy) { rec.loyalty = /x/i.test(loy[2]) ? NaN : (loy[1] && loy[1] !== '+' ? -1 : 1) * +loy[2]; def.loyaltyAbilities.push(rec); return; }
+    // T21: "−X" (606.4, 107.3): rec.loyalty NaN and rec.loyaltyX -1; X is chosen as it is activated (Game#activateLoyalty)
+    if (loy) { rec.loyalty = /x/i.test(loy[2]) ? NaN : (loy[1] && loy[1] !== '+' ? -1 : 1) * +loy[2]; if (/x/i.test(loy[2])) rec.loyaltyX = loy[1] && loy[1] !== '+' ? -1 : 1; def.loyaltyAbilities.push(rec); return; }
     // P55: the ninjutsu ability (read/activated.js rd.elsewhere 'ninjutsu'); its cost from read/keyword.js rdKw (an unread
     // ninjutsu line: no ninjutsu, Game#audit records the gap)
     if (a.kind === 'activated' && require('./read/activated').read(a, def).elsewhere === 'ninjutsu') return;   // the keyword's (def.ninjutsu above)
@@ -1289,7 +1290,7 @@ function tokenAbilities(text) {
     return { kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'create_token', n: { kind: 'fixed', value: NUM[m[1].toLowerCase()] }, token, text: m[0].replace(/^when this (?:token|creature) dies, /i, '') }] };
   });
   take(/when this (?:token|aura) is put into a graveyard, each opponent loses (\d+) life\.?/i, m => ({ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'lose_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' } }] }));
-  take(/(?:enchanted|equipped) creature gets ([+-]\d+)\/([+-]\d+)(?: and has ([a-z ]+?)(?: \{\d+\})?)?\./i, m => ({ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'permanent' }] }));
+  take(/(?:enchanted|equipped) creature gets ([+-]\d+)\/([+-]\d+)(?:\.|;)/i, m => ({ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'permanent' }] }));
   // "This token gets +1/+1 for each other Rat you control."
   // …and "for each artifact you control" (Urza's Saga's Construct, itself one of them): a card type counts by type.
   take(/this (?:token|creature) gets \+(\d+)\/\+(\d+) for each (other )?([a-z]+) you control\.?/i, m => {

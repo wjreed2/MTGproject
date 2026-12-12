@@ -242,7 +242,8 @@ console.log('The AI uses its Clues and Treasures');
 }
 
 for (const life of [15, 40]) { // a Food: cashed in for life when the life is wanted (20 or less), kept otherwise
-  const { g, put } = pod([['Gilded Goose'], ['Hill Giant']], { cmd: 'Hill Giant' }); const me = g[0];
+  // (the commander needs {R}{R}: the Goose's Food can pay one red (Game#sources since T23), never both, so it stays in the command zone)
+  const { g, put } = pod([['Gilded Goose'], ['Hill Giant']], { cmd: 'Goldspan Dragon' }); const me = g[0];
   lands(me, put, 'Forest', 5); put(me, 'Gilded Goose'); settle(me);
   for (const o of me.bf) o.tapped = false; me.dirty();
   for (const c of me.you.hand.slice()) me.move(c, 'library');

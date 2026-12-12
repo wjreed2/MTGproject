@@ -338,7 +338,10 @@ function read(e, a, def) {
       rd.form = 'spell_kw'; rd.spell = { type: null, non: null, sub: null, commander: false, mvMin: +m[3], from: zone(m[2]), colorless: !!m[1] }; if (m[5]) rd.times = 2; return (e.rd = rd);
     }
     if (kind === 'static' && (m = /^the first spell you cast(?: from (exile|your hand|your graveyard))? each turn has ([a-z]+)\.?$/.exec(la)) && m[2] === K) {
-      rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: zone(m[1]), first: true }; return (e.rd = rd);
+      rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: zone(m[1]), first: true };
+      // T23 (Wild-Magic Sorcerer): the data's condition "the first spell you cast from exile each turn" is this same reading (Game#spellKwCount)
+      if (e.condition && /^the first spell you cast(?: from (?:exile|your hand|your graveyard))? each turn$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+      return (e.rd = rd);
     }
     if (kind !== 'static' && (m = /\bthe next (?:(non)?(creature|artifact|enchantment|instant or sorcery|instant|sorcery) )?spell you cast this turn has ([a-z]+)\b/.exec(la)) && m[3] === K) {
       const w = m[2] === 'instant or sorcery' ? 'instant and sorcery' : m[2];   // spellFits: "a and b" is either
