@@ -3079,6 +3079,9 @@ const OPS = {
         if (!to || to.eliminated || to === from) return false;
         const n = to.takeControl(o, { temp: rd.dur === 'eot', untap: !!rd.untap });
         if (!n) return false;
+        // T60: a change of control is not a new object (613.1b; Game#takeControl models it with one): the ability's own
+        // permanent stays "this permanent" for the rest of it (Yes Man: "… and put a quest counter on Yes Man")
+        if (o === ctx.src) ctx.src = n;
         ctx.last = [n]; T.settle(); return true;
       }
       case 'home': {
@@ -3521,12 +3524,20 @@ const OPS = {
     const rd = RXP.read(e) || {};                                      // P26e: read/explore.js
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'explore: ' + String(rd.unread).slice(0, 80)); }
     let who;
+    if (rd.who === 'each') {   // "each Merfolk creature you control explores": the ones there now, each in turn (701.44)
+      if (ctx.announcing) return false;
+      const all = g.bf.filter(o => g.isCreature(o) && (!rd.sub || F.hasSub(g, o, rd.sub)));
+      for (const o of all) if (o.zone === 'battlefield' && !g.over) OPS.explore(g, Object.assign({}, e, { rd: { who: 'self', times: rd.times } }), Object.assign({}, ctx, { src: o }));
+      return true;
+    }
     if (rd.who === 'target') {
       who = chosen(g, e, ctx, () => { const c = g.bf.filter(o => g.isCreature(o) && F.matches(g, e.target.object, o, ctx.src)); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'explore', ctx) : []; })[0];
       if (ctx.announcing || !who) return false;
     } else {
       if (ctx.announcing) return false;
-      who = rd.who === 'evt' ? ctx.evt && ctx.evt.obj : ctx.src;
+      // T63 'it': the creature an earlier effect of the ability targeted (Seasoned Dungeoneer); gone or illegal: it does not explore
+      if (rd.who === 'it') { who = (ctx.aimed || []).find(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o)); if (!who) { g.note('    no creature to explore'); return false; } }
+      else who = rd.who === 'evt' ? ctx.evt && ctx.evt.obj : ctx.src;
       if (!who) return skip(g, ctx, 'explore: no exploring creature on record');
     }
     const n = rd.times === 'x' ? F.quantity(g, { kind: 'x' }, ctx, 1) : rd.times;

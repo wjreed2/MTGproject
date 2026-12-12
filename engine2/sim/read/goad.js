@@ -28,7 +28,7 @@ const WHOSE = [
 ];
 const whoseOf = w => { for (const [re, k] of WHOSE) if (re.test(w)) return k; return null; };
 
-function readWords(s) {
+function readWords(s, xOk) {
   let m, may = false;
   s = s.replace(/^then /, '').replace(/^you may /, () => { may = true; return ''; }).trim();
   const forever = /\bfor the rest of the game$/.test(s);
@@ -43,7 +43,8 @@ function readWords(s) {
   if ((m = /^for each opponent, goad (up to one )?target creature that (?:player|opponent) controls$/.exec(s))) return { form: 'per_opp', whose: 'that_player', upTo: !!m[1], n: 1, may, forever };
   if ((m = /^goad (?:(up to) (one|two|three|four|five|x|\d+) )?target creatures?(?: (.+))?$/.exec(s))) {
     const whose = whoseOf(m[3] || ''); if (!whose || whose === 'target_player') return null;
-    if (m[2] === 'x') return null;   // X from words elsewhere (Death Kiss: the monstrosity X; Galvanizing Tenor)
+    if (m[2] === 'x' && !xOk) return null;   // X from words elsewhere (Galvanizing Tenor)
+    if (m[2] === 'x') return { form: 'target', whose, n: 'x', upTo: !!m[1], may, forever };   // T60: the monstrosity X (701.37b; Game ctx.x from evt.monstrousX): Death Kiss
     const n = m[2] ? num(m[2]) : 1;
     return { form: 'target', whose, n, upTo: !!m[1], may, forever };
   }
@@ -76,9 +77,11 @@ function read(e, a, def, clause) {
   // words, read as the ability the grant gives (its trigger head cut)
   { const q = /^[^"]* (?:have|has|gain|gains) "([^"]+)"\.?$/.exec(s); if (q) { const inner = sentences(q[1]).map(x => x.replace(/\.$/, '')).filter(x => GOAD.test(x)); if (inner.length === 1) s = inner[0]; } }
   if (nm) s = s.split(nm).join('~'); if (short && short.length > 3) s = s.split(short).join('~');
-  const key = s + '|' + ((def && def.name) || '');
+  const monX = !!(a && /^when (?:this creature|~) becomes monstrous, /i.test(String(a.text || '').replace(nm ? new RegExp(nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi') : /$^/, '~')) && /\bmonstrosity x\b/i.test(String(def && def.text || '')));
+  const key = s + '|' + ((def && def.name) || '') + (monX ? '|monX' : '');
   if (e.rd && e.rd.key === key) return e.rd;
-  const rd = (s ? readWords(s) : fieldsOnly(e, a)) || { unread: s || lc(a && a.text) || '(no words)' };
+  // T60: "When this creature becomes monstrous, goad up to X target …" on a card with Monstrosity X: X is the monstrosity X
+  const rd = (s ? readWords(s, monX) : fieldsOnly(e, a)) || { unread: s || lc(a && a.text) || '(no words)' };
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;

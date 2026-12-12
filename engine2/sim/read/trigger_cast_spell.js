@@ -236,6 +236,8 @@ function readHead(text, def) {
   if (/^whenever you copy (?:an? )?(?:instant |sorcery |instant or sorcery )?spell$/.test(head)) return { copyWatch: true, adj: {} };   // read/copy_spell.js rdCopyWatch
   if (/^whenever you play a (?:card|land) from exile$/.test(head)) return { alias: 'play_from_exile', adj: {} };
   if (/^whenever you roll one or more dice$/.test(head)) return { alias: 'die_roll', adj: {} };
+  // "Whenever you expend 4": as you spend your fourth total mana to cast spells during a turn (Game#cast evt.expend)
+  if ((x = /^whenever you expend (\d+)$/.exec(head))) return { who: 'you', expend: +x[1], adj: {} };
   // "When you spend this mana to cast a Dragon creature spell" (Lapis Orb), "When that mana is spent to cast a creature spell that
   // shares a creature type with your commander" (Path of Ancestry): the source's own mana paid for that spell
   if ((x = /^when (?:you spend this mana|that mana is spent) to cast (.+?)( that shares a creature type with your commander)?$/.exec(head))) {
@@ -289,6 +291,7 @@ function condRestated(rd, cond, head) {
   if (rd.srcAttacking && /^while (?:~|this creature|[a-z0-9' ,-]+) is attacking$/.test(c)) return true;   // T23
   if (rd.mvVsPower && /^with mana value (?:less|greater) than (?:this creature'?s|~'?s|[a-z0-9' ,-]+'s) power$/.test(c)) return true;   // T23
   if (rd.from && /^(?:if you cast it )?from (?:anywhere other than )?(?:your|their|a) (?:hand|graveyard)$/.test(c)) return true;
+  if (rd.expend && c.replace(/^(?:whenever|when|if) /, '') === 'you expend ' + rd.expend) return true;
   if (rd.during && /^during (?:your turn|an opponent'?s turn|combat|their turn|your main phase)$/.test(c)) return true;
   return false;
 }
@@ -404,6 +407,7 @@ function fits(g, rd, evt, src, F) {
     if (!spellFits(caster, rd, o, src, F)) return false;
     if (!nthOk(caster, rd, evt, src, F)) return false;
   }
+  if (rd.expend && !(mine && evt.expend && evt.expend[0] < rd.expend && evt.expend[1] >= rd.expend)) return false;   // expend N: this spell spent the Nth mana
   if (rd.paidBySrc && !(o.paidWith || []).includes(src)) return false;      // its own mana paid for the spell
   if (rd.srcAttacking && !(src && src.zone === 'battlefield' && src.attacking)) return false;   // T23
   if (rd.mvVsPower) { if (!src || src.zone !== 'battlefield') return false; const p = (src.home || g).chars(src).power, mv = o.def.mv || 0; if (rd.mvVsPower === '<' ? !(mv < p) : !(mv > p)) return false; }   // T23

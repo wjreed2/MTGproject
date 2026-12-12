@@ -485,7 +485,7 @@
   {
    "card": "Jadelight Ranger",
    "variation": "it explores, then it explores again (land, then nonland)",
-   "text": "\u2026",
+   "text": "…",
    "steps": [
     {
      "top": [
@@ -537,7 +537,7 @@
   {
    "card": "Astrid Peth",
    "variation": "this creature / its name explores (another trigger or an activated ability)",
-   "text": "\u2026 explores.",
+   "text": "… explores.",
    "steps": [
     {
      "put": "me:Astrid Peth"
@@ -560,7 +560,7 @@
   {
    "card": "Emperor's Vanguard",
    "variation": "this creature / its name explores (another trigger or an activated ability)",
-   "text": "\u2026 explores.",
+   "text": "… explores.",
    "steps": [
     {
      "put": "me:Emperor's Vanguard"
@@ -583,7 +583,7 @@
   {
    "card": "Francisco, Fowl Marauder",
    "variation": "this creature / its name explores (another trigger or an activated ability)",
-   "text": "\u2026 explores.",
+   "text": "… explores.",
    "steps": [
     {
      "put": "me:Francisco, Fowl Marauder"
@@ -606,7 +606,7 @@
   {
    "card": "Jenny, Generated Anomaly",
    "variation": "this creature / its name explores (another trigger or an activated ability)",
-   "text": "\u2026 explores.",
+   "text": "… explores.",
    "steps": [
     {
      "put": "me:Jenny, Generated Anomaly"
@@ -629,7 +629,7 @@
   {
    "card": "Lieutenant Hikaru Sulu",
    "variation": "this creature / its name explores (another trigger or an activated ability)",
-   "text": "\u2026 explores.",
+   "text": "… explores.",
    "steps": [
     {
      "put": "me:Lieutenant Hikaru Sulu"
@@ -652,7 +652,7 @@
   {
    "card": "Legion Vanguard",
    "variation": "this creature / its name explores (another trigger or an activated ability)",
-   "text": "\u2026 explores.",
+   "text": "… explores.",
    "steps": [
     {
      "put": "me:Legion Vanguard"
@@ -675,7 +675,7 @@
   {
    "card": "Seeker of Sunlight",
    "variation": "this creature / its name explores (another trigger or an activated ability)",
-   "text": "\u2026 explores.",
+   "text": "… explores.",
    "steps": [
     {
      "put": "me:Seeker of Sunlight"
@@ -698,7 +698,7 @@
   {
    "card": "Tomb Robber",
    "variation": "this creature / its name explores (another trigger or an activated ability)",
-   "text": "\u2026 explores.",
+   "text": "… explores.",
    "steps": [
     {
      "put": "me:Tomb Robber"
@@ -837,6 +837,82 @@
      "counters": {
       "me:Hill Giant": {
        "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {"card": "Hakbal of the Surging Soul", "variation": "each Merfolk creature you control explores (three seats): its controller's Merfolk each explore; not op's Merfolk, not a non-Merfolk", "text": "each Merfolk creature you control explores.", "seats": 3, "steps": [{"put": "me:Hakbal of the Surging Soul"}, {"put": "me:Merfolk Branchwalker"}, {"put": "me:Gray Ogre"}, {"put": "op:Merfolk Branchwalker"}, {"put": "op2:Jadelight Ranger"}, {"top": "me:Craw Wurm"}, {"run": "eff:me:Hakbal of the Surging Soul:explore"}, {"counters": {"me:Hakbal of the Surging Soul": {"+1/+1": 1}, "me:Merfolk Branchwalker": {"+1/+1": 1}, "me:Gray Ogre": {"+1/+1": 0}, "op:Merfolk Branchwalker": {"+1/+1": 0}, "op2:Jadelight Ranger": {"+1/+1": 0}}}]},
+  {"card": "Hakbal of the Surging Soul", "variation": "each Merfolk creature you control explores: a land on top goes to hand (701.44a), the next Merfolk reveals the next card", "text": "each Merfolk creature you control explores.", "seats": 3, "steps": [{"put": "me:Hakbal of the Surging Soul"}, {"top": "me:Forest"}, {"run": "eff:me:Hakbal of the Surging Soul:explore"}, {"expect": {"the land went to hand": "zone:me:Forest:hand"}}, {"counters": {"me:Hakbal of the Surging Soul": {"+1/+1": 0}}}]},
+  {
+   "card": "Seasoned Dungeoneer",
+   "variation": "T63 it explores after an effect on target ...: the targeted creature explores (non-land: the counter on IT, not on the source)",
+   "text": "Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn. It explores.",
+   "steps": [
+    {
+     "put": "me:Seasoned Dungeoneer"
+    },
+    {
+     "put": "me:Merfolk Trickster"
+    },
+    {
+     "attack": "me:Merfolk Trickster"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Seasoned Dungeoneer",
+     "k": 1,
+     "aims": [
+      "me:Merfolk Trickster"
+     ]
+    },
+    {
+     "counters": {
+      "me:Merfolk Trickster": {
+       "+1/+1": 1
+      },
+      "me:Seasoned Dungeoneer": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Seasoned Dungeoneer",
+   "variation": "T63 it explores after an effect on target ...: a land goes to hand, no counter",
+   "text": "Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn. It explores.",
+   "steps": [
+    {
+     "put": "me:Seasoned Dungeoneer"
+    },
+    {
+     "put": "me:Merfolk Trickster"
+    },
+    {
+     "attack": "me:Merfolk Trickster"
+    },
+    {
+     "top": "me:Forest"
+    },
+    {
+     "fire": "me:Seasoned Dungeoneer",
+     "k": 1,
+     "aims": [
+      "me:Merfolk Trickster"
+     ]
+    },
+    {
+     "expect": {
+      "the land went to hand": "zone:me:Forest:hand"
+     }
+    },
+    {
+     "counters": {
+      "me:Merfolk Trickster": {
+       "+1/+1": 0
       }
      }
     }
