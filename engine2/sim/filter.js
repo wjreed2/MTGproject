@@ -568,6 +568,8 @@ function controlClause(g, clause, src) {
         else if (w === 'snow') preds.push(o => !!(o.def.supertypes && o.def.supertypes.has('snow')));   // P44c: Blizzard
         else if (COLOUR_OF[w]) preds.push(o => (o.def.colors || []).includes(COLOUR_OF[w]));   // P33b: "two or more black permanents" (Leechridden Swamp)
         else if (w === 'colorless') preds.push(o => !(o.def.colors || []).length);             // P33b: "another colorless creature" (Skitterskin)
+        else if (w === 'multicolored') preds.push(o => (o.def.colors || []).length > 1);         // "another multicolored permanent" (Bant Sureblade, Naya Hushblade)
+        else if (w === 'monocolored') preds.push(o => (o.def.colors || []).length === 1);
         else if (w === 'nontoken') preds.push(o => !o.isToken);
         else if (w === 'attacking') preds.push(o => !!o.attacking);
         else if (w === 'untapped') preds.push(o => !o.tapped);
@@ -1369,6 +1371,9 @@ function evalRd(g, rd, ctx, src) {
     case 'control_colour': return g.bf.some(o => rd.cols.some(c => (o.def.colors || []).includes(c)));
     case 'control_kw': return g.bf.some(o => (rd.what === 'permanent' || g.isCreature(o)) && (rd.kw === 'flash' ? o.def.keywords.has('flash') : g.hasKw(o, rd.kw)));
     case 'snow_spent': { const o = evo || src; if (!o) return undefined; return (o.spentSnow || []).some(c => (o.def.colors || []).includes(c)); }
+    case 'colour_spent': { const o = (src && src.spentAs ? src : null) || evo || src; if (!o || !Array.isArray(o.spentAs)) return rd.neg ? true : false;   // (not cast: nothing was spent)
+      const used = new Set(), ok = rd.want.every(c => { const i = o.spentAs.findIndex((u, j) => !used.has(j) && String(u).includes(c)); if (i < 0) return false; used.add(i); return true; });
+      return rd.neg ? !ok : ok; }
     case 'mana_spent': { const o = evo || src; if (!o) return undefined; const ok = (o.manaSpent || 0) >= rd.n; return rd.neg ? !ok : ok; }
     case 'gy_count': {
       const one = (o, w) => w === 'permanent' ? o.def.isPermanent : w === 'historic' ? (o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'))
@@ -1583,7 +1588,8 @@ function evalRd(g, rd, ctx, src) {
       return rd.parity ? (n % 2 === 0) === (rd.parity === 'even') : CMP[rd.cmp](n, rd.n);
     }
     // ---- P33b
-    case 'opp_control': { const opps = g.livingOpps().map(p => p.game).filter(Boolean); if (!opps.length) return false; const rs = opps.map(h => controlClause(h, rd.clause, null)); return rs.some(r => r === true) ? true : rs.some(r => r == null) ? undefined : false; }
+    case 'opp_control': { const opps = g.livingOpps().map(p => p.game).filter(Boolean); if (!opps.length) return !!rd.neg; const rs = opps.map(h => controlClause(h, rd.clause, null)); const r = rs.some(r => r === true) ? true : rs.some(r => r == null) ? undefined : false; return r == null ? r : rd.neg ? !r : r; }
+    case 'hand_most': { const opps = g.livingOpps().map(p => p.game).filter(Boolean); return opps.every(h => g.you.hand.length > h.you.hand.length); }
     case 'pt_named': case 'state_named': {
       // the source by its own name (the whole name, or the part before the comma)
       const nm = lc(src && src.def && src.def.name); if (!src || !(nm === rd.name || nm.split(',')[0] === rd.name || nm.split(' // ')[0] === rd.name)) return undefined;

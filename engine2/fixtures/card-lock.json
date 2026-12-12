@@ -2515,8 +2515,7 @@
      "the engine can't yet do: As this enchantment enters, choose two players. If a source controlled by one of the chosen players would deal damage to the other chosen player or a permanent that player controls, that source deals double that damage to that player or permanent instead."
     ],
     "Dormant Volcano": [
-     "the deck check never saw this work: When this land enters, sacrifice it unless you return an untapped Mountain you control to its owner's hand.",
-     "the engine can't yet do: When this land enters, sacrifice it unless you return an untapped Mountain you control to its owner's hand."
+     "the deck check never saw this work: When this land enters, sacrifice it unless you return an untapped Mountain you control to its owner's hand."
     ],
     "Goblin Welder": [
      "the deck check never saw this work: If both targets are still legal as this ability resolves, that player simultaneously sacrifices the artifact and returns the artifact card to the battlefield.",
@@ -3639,10 +3638,6 @@
     ],
     "Chromeshell Crab": [
      "the deck check never saw this work: When this creature is turned face up, you may exchange control of target creature you control and target creature an opponent controls."
-    ],
-    "Court Hussar": [
-     "the deck check never saw this work: When this creature enters, sacrifice it unless {W} was spent to cast it.",
-     "the engine can't yet do: When this creature enters, sacrifice it unless {W} was spent to cast it."
     ],
     "Dominus of Fealty": [
      "the deck check never saw this work: If you do, untap it and it gains haste until end of turn."
