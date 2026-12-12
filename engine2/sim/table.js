@@ -567,9 +567,11 @@ class Table {
     return n;
   }
   /** Mana per creature seat `ag` must pay to attack seat `dg` (Propaganda, Ghostly Prison). */
-  attackTax(ag, dg) { let n = 0; for (const { l, s } of this.locksOn(ag)) if (l.kind === 'attack_tax' && s === dg) n += l.n + (l.phy || []).length; return n; }
+  attackTax(ag, dg) { let n = 0; for (const { l, s, o } of this.locksOn(ag)) if (l.kind === 'attack_tax' && s === dg) n += l.n + this.taxX(l, s, o) + (l.phy || []).length; return n; }
+  /** T45: a tax's X counted on the lock owner's side ("where X is the number of enchantments you control", Sphere of Safety). */
+  taxX(l, s, o) { return l.xCount ? s.bf.filter(b => F.matches(s, { types: [l.xCount] }, b, o)).length : 0; }
   /** T34: the tax per attacker as a cost: generic {N}s and Phyrexian pips (Norn's Annex {W/P}: Game#phyChoice, {W} or 2 life). */
-  attackTaxCost(ag, dg) { let s = ''; for (const { l, s: o } of this.locksOn(ag)) if (l.kind === 'attack_tax' && o === dg) { if (l.n) s += '{' + l.n + '}'; for (const c of l.phy || []) s += '{' + c + '/P}'; } return parseCost(s); }
+  attackTaxCost(ag, dg) { let s = ''; for (const { l, s: o, o: x } of this.locksOn(ag)) if (l.kind === 'attack_tax' && o === dg) { const n = l.n + this.taxX(l, o, x); if (n) s += '{' + n + '}'; for (const c of l.phy || []) s += '{' + c + '/P}'; } return parseCost(s); }
   /**
    * T28: mana seat `dg` pays for each creature it blocks with (509.1d): Archangel of Tithes' "As long as this creature is
    * attacking, creatures can't block unless their controller pays {1} for each of those creatures" (lock block_tax, read/
