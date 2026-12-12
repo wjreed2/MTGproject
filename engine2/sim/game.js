@@ -6362,7 +6362,7 @@ class Game {
     const active = T ? T.active : (this.phase === 'opp' ? null : this);
     const mine = active === this;
     const ag = T ? T.active : this, inCombat = !!(ag && ag.phase === 'combat' && ag.combat);
-    if (t.sorcery && T && !(mine && (this.phase === 'main1' || this.phase === 'main2') && T.stack.length === 0 && !this.combat)) return `${name}'s ability can be activated only as a sorcery: in your own main phase with an empty stack`;
+    if (t.sorcery && T && !(mine && (this.phase === 'main1' || this.phase === 'main2') && T.stack.length === 0 && !this.combat) && !this.equipFlashNow(rec)) return `${name}'s ability can be activated only as a sorcery: in your own main phase with an empty stack`;
     if (t.yourTurn && !mine) return `${name}'s ability can be activated only during your turn`;
     if (t.oppTurn && mine) return `${name}'s ability can be activated only during an opponent's turn`;
     if (t.step === 'upkeep' && T && !(T.step === 'upkeep' && (t.stepOf === 'any' || (t.stepOf === 'you') === mine))) return `${name}'s ability can be activated only during ${t.stepOf === 'you' ? 'your' : t.stepOf === 'opp' ? "an opponent's" : 'an'} upkeep`;
@@ -7474,6 +7474,13 @@ class Game {
       + this.equipTargetCuts().filter(c => (c.host === 'self' ? c.o === h : c.o.attachedTo === h)).reduce((s, c) => s + c.n, 0);
     k.generic = Math.max(0, k.generic - n);
     return k;
+  }
+  /** T24: "[During your turn, ]you may activate equip abilities any time you could cast an instant" (Forge Anew, Leonin Shikari:
+   *  read/restriction.js rdr.equipFlash 'turn' / 'any'): an equip ability `rec` at instant speed now. */
+  equipFlashNow(rec) {
+    if (!rec || !rec.a || !/^equip\b/i.test(String(rec.a.text || '').replace(/^[^—.]{0,40} — /, '').trim())) return false;
+    const mine = this.table ? this.table.active === this : this.phase !== 'opp';
+    return this.bf.some(o => { if (o.neutered || o.phasedOut) return false; const f = RS.rdr(o.def).equipFlash; return f === 'any' || (f === 'turn' && mine); });
   }
   /** T18: a permanent of ours that lets the first equip ability of the turn ("each turn") or of our turn ("during each of your
    *  turns") cost {0} (read/cost.js by 'equip_free'), if this equip would be that first one: its name, else null. */

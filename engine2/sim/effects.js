@@ -5049,7 +5049,7 @@ const OPS = {
     for (const it of items) {
       if (it.kind === 'ability') { any = copyStackAbility(g, it, n, rd.newTargets) || any; continue; }
       const copiers = rd.copier === 'each_other' && T ? T.games.filter(h => h !== it.g && !h.eliminated) : [g];
-      for (const h of copiers) any = copyStackSpell(h, it, n, null, { newTargets: rd.newTargets, except: rd.except, aims, gains: rd.gains }) || any;
+      for (const h of copiers) any = copyStackSpell(h, it, n, null, { newTargets: rd.newTargets, except: rd.except, aims, gains: rd.gains || e._cpGains }) || any;
     }
     return any;
   },
@@ -5237,7 +5237,7 @@ const OPS = {
     const rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
     // "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): read/prevent_damage.js readUnprev, prevent.js
     if (rd.form === 'unprev') { if (ctx.announcing) return false; PV.unprevForTurn(g); g.note("    damage can't be prevented this turn"); return true; }
-    if (rd.form === 'by' && rd.by === 'damage') return false;   // another part plays these words (read/damage.js noPrevent)
+    if (rd.form === 'by' && (rd.by === 'damage' || rd.by === 'reanimate')) return false;   // another part plays these words (read/damage.js noPrevent; T24: read/reanimate.js leaveExile)
     // P23b: "… loses all abilities" (Merfolk Trickster, Abigale): a layer-6 change by timestamp (read/change_type.js loseShape,
     // layers.js); { part } when the change_type / set_pt effect of the same sentence carries the loss (it does it).
     if (rd.form === 'shape' && rd.shape) {
@@ -8986,7 +8986,8 @@ function exPost(pre, d, ctx, g, src) {
 }
 function dealOne(g, src, p, n, rd, ctx) {
   if (!(n > 0) || !p) return 0;
-  const info = { src, damage: true, noPrevent: !!rd.noPrevent };
+  const xNow = ctx && (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid);
+  const info = { src, damage: true, noPrevent: !!rd.noPrevent || (rd.noPreventX != null && xNow >= rd.noPreventX) };   // T24: Banefire's X >= 5
   const by = src && ctx && src !== ctx.src && src.def ? src.def.name + ' deals ' : '';   // another object is the source (Ram Through's creature): say which
   const dealt = (who, d) => { if (d > 0 && ctx) (ctx.dealtTo = ctx.dealtTo || []).push(who); return d; };   // P33f: "if a player / a Dinosaur is dealt damage this way" (filter.js evalRd 'way')
   if (p.self) { if (g.eliminated) return 0; g.note(`    ${by}${n} damage to ${g.name}`); return dealt(g, g.damageYou(n, src, info)); }

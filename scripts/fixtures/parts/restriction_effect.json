@@ -2303,5 +2303,8 @@
 {"v":"life_ban for the rest of the game (that player / they)","card":"Stigma Lasher","how":"gamegain","how2":"deals"},
 {"v":"pw_again (one more loyalty activation this turn for each planeswalker you control)","card":"The Chain Veil","how":"pw2","src":"act","twice":false},
 {"v":"instant-speed loyalty on any player's turn (an emblem)","card":"Teferi, Temporal Archmage","how":"pwinst","emblem":true},
-{"v":"instant-speed loyalty on any player's turn (an emblem)","card":"Teferi, Temporal Archmage","note":"false: no emblem","how":"pwinst","emblem":false}
+{"v":"instant-speed loyalty on any player's turn (an emblem)","card":"Teferi, Temporal Archmage","note":"false: no emblem","how":"pwinst","emblem":false},
+{"v": "equip abilities at instant speed (during your turn / any time)", "card": "Forge Anew", "how": "equipflash"},
+{"v": "equip abilities at instant speed (during your turn / any time)", "card": "Leonin Shikari", "how": "equipflash", "any": true},
+{"v": "equip abilities at instant speed (during your turn / any time)", "card": "Forge Anew", "note": "false: without it", "how": "equipflash", "with": false}
 ]}

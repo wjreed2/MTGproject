@@ -4998,6 +4998,8 @@
      }
     }
    ]
-  }
+  },
+  {"card": "Banefire", "variation": "can't be prevented only when X is N or more (Banefire: rd.noPreventX, asked with the X paid)", "text": "Banefire deals X damage to any target. / If X is 5 or more, this spell can't be countered and the damage can't be prevented.", "decks": {"op": ["Serra Angel"]}, "steps": [{"put": "op:Serra Angel", "counters": {"shield": 1}}, {"cast": "me:Banefire", "aim": "op:Serra Angel", "x": 5}, {"sba": 1}, {"count": {"op:Serra Angel": 0}}]},
+  {"card": "Banefire", "variation": "can't be prevented only when X is N or more (Banefire: rd.noPreventX, asked with the X paid)", "text": "Banefire deals X damage to any target. / If X is 5 or more, this spell can't be countered and the damage can't be prevented.", "decks": {"op": ["Serra Angel"]}, "steps": [{"put": "op:Serra Angel", "counters": {"shield": 1}}, {"cast": "me:Banefire", "aim": "op:Serra Angel", "x": 4}, {"sba": 1}, {"count": {"op:Serra Angel": 1}}]}
  ]
 }

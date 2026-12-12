@@ -30,6 +30,8 @@ const NUM = { a: 1, an: 1, zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, 
 // "Green spells you control" / "Creature and enchantment spells you control" (Table#uncounterable): {types, colours}, any one of
 // each list; both empty = every spell. A qualifier word outside those is not read ({unread}).
 const COLOUR_W = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+/** T24: 'If X is N or more, … the damage can't be prevented' (Banefire): read/damage.js noPreventX. */
+const XUNPREV = /\bif x is (\d+) or more, [^.]*\bthe damage can'?t be prevented\b/;
 function uncSpec(q) {
   const out = { types: [], colours: [] };
   for (const w of lc(q).split(/[\s,]+/).filter(x => x && x !== 'and' && x !== 'or')) {
@@ -612,6 +614,12 @@ function read(e, a, def, where) {
   }
   // P22b: "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): the prevention part's reading (prevent.js
   // unprevForTurn); "The damage can't be prevented" is the damage effect's own (read/damage.js noPrevent)
+  // T24: "If X is 5 or more, this spell can't be countered and the damage can't be prevented" (Banefire): the damage effect's
+  // (read/damage.js noPreventX, asked with the X paid)
+  // T24: "If it would leave the battlefield, exile it instead of putting it anywhere else" beside a return to the battlefield (Whip
+  // of Erebos): the return's replacement (read/reanimate.js rd.leaveExile, Game#move as unearth's)
+  if (e.rdBy === 'reanimate' || (/^(?:if it would leave the battlefield, )?exile it instead of putting it anywhere else\.?$/.test(lc(e.text).trim()) && sibOf(a, x => x.op === 'reanimate' && !!(require('./reanimate').readIn(x, a, def) || {}).leaveExile))) { rd.form = 'by'; rd.by = 'reanimate'; }
+  if (XUNPREV.test(lc(at)) && /^the damage can'?t be prevented\.?$/.test(lc(e.text).trim())) { rd.form = 'by'; rd.by = 'damage'; }
   { const u = (!where || where === 'spell' || where === 'triggered' || where === 'activated') && require('./prevent_damage').readUnprev(e.text || at, def);
     if (u && u.dur === 'turn' && !u.by && !u.combat) rd.form = 'unprev'; else if (u && u.dur === 'this' && /\bdeals?\b/.test(lc(at))) { rd.form = 'by'; rd.by = 'damage'; } }   // the same ability deals it (Volcano Hellion; not Banefire's "if X is 5 or more")
   // P54j: a deck-building rule filed on an ability ("Daretti, Scrap Savant can be your commander", "A deck can have any number of
@@ -671,6 +679,7 @@ function readByPrinted(e, a, def) {
     if (r.maxHandDelta && /^your maximum hand size is (?:reduced|increased) by \w+\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.keepsAura && /doesn'?t remove/.test(t)) return true;
     if (r.pwTwice && /loyalty abilities of planeswalkers you control twice each turn/.test(t)) return true;
+    if (r.equipFlash && /activate equip abilities any time you could cast an instant/.test(t)) return true;
     if (r.landsUntapped && /enter untapped/.test(t)) return true;
     if ((r.noCountersSelf || r.noCountersEnchanted) && /can'?t have counters put on/.test(t)) return true;
     if (r.crewByToughness && /crews vehicles using its toughness/.test(t)) return true;
@@ -826,6 +835,9 @@ function printed(def) {
     maxHand: (m => (m ? (NUM[m[1].toLowerCase()] != null ? NUM[m[1].toLowerCase()] : /^\d+$/.test(m[1]) ? +m[1] : null) : null))(/\byour maximum hand size is (\w+)\b/i.exec(text)),
     // T18 (606.3): Oath of Teferi, "You may activate the loyalty abilities of planeswalkers you control twice each turn rather than
     // only once." (Game#loyaltyOptions)
+    // T24 (Forge Anew): "During your turn, you may activate equip abilities any time you could cast an instant." (Game#equipFlashNow)
+    // and Leonin Shikari's, on any turn ('any')
+    equipFlash: (m => (m ? (m[1] ? 'turn' : 'any') : undefined))(/(?:^|\n|\. )(during your turn, )?you may activate equip abilities any time you could cast an instant\./i.exec(text)),
     pwTwice: /(?:^|\n|\. )you may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once\./i.test(text),
     // Flickering Ward: "This effect doesn't remove this Aura" (table.js protTexts, 704.5m).
     keepsAura: /this effect doesn'?t remove/i.test(text),

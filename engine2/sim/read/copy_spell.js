@@ -191,6 +191,21 @@ function walkAbility(a, def) {
     unCond(x.sub); if (x.modes && x.modes.options) for (const o of x.modes.options) unCond([].concat(o));
   } };
   unCond(a.effects);
+  // T24: "copy it. … If it's a permanent spell, the copy gains haste and 'At the beginning of the end step, sacrifice this
+  // permanent.'" (Nalfeshnee): the copy keeps both as the token it becomes (rd.gains: copyStackSpell, which applies them to a
+  // permanent copy only, the branch's condition); the two grants in the branch are this copy's words (by: 'copy_spell')
+  { const es = (a.effects || []).filter(x => x && typeof x === 'object'), cp = es.filter(x => x.op === 'copy_spell');
+    const br = es.find(x => x.op === 'branch' && /^if it'?s a permanent spell$/.test(lc(x.condition && x.condition.text).replace(/[.,]$/, '').trim()));
+    if (cp.length === 1 && cp[0].rd && cp[0].rd.form === 'copy' && br && (br.sub || []).length === 2) {
+      const kw = br.sub.find(x => x.op === 'grant_keyword' && /^the copy gains haste$/.test(lc(x.text || '').replace(/\.$/, '')));
+      const tr = br.sub.find(x => x.op === 'grant_ability' && x.granted && x.granted.kind === 'triggered' && x.granted.event === 'end_step' && /^at the beginning of the end step, sacrifice this (?:permanent|token)\.?$/.test(lc(x.text || '')));
+      if (kw && tr) {
+        cp[0].rd.gains = { haste: true, sacEnd: true };
+        Object.defineProperty(cp[0], '_cpGains', { value: cp[0].rd.gains, enumerable: false, writable: true, configurable: true });   // (kept if the copy is read again at run time)
+        const by = (x, v) => Object.defineProperty(x, 'rd', { value: v, enumerable: false, writable: true, configurable: true });
+        by(kw, { kw: 'haste', until: null, form: 'read_elsewhere', where: 'copy_spell', by: 'copy_spell' });
+        by(tr, { key: 'by:copy_spell', standing: false, st: null, form: 'by', by: 'copy_spell', unread: null });
+      } } }
   // a modal ability whose bullets match its options one to one (Choreographed Sparks): each option's copy reads its own
   // bullet's copy sentence (the clause assigner can hand a text-less copy another mode's words), "you may choose new
   // targets" in that bullet speaking for it

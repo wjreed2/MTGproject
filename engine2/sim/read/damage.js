@@ -464,6 +464,8 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   // "…and the damage can't be prevented" in its own clause (Urza's Rage kicked), or "The damage can't be prevented." as the next
   // sentence (Combust, Volcano Hellion). ("Damage can't be prevented this turn" is a rule for the turn, not this damage.)
   if (/\b(?:the|this) damage can'?t be prevented\b/.test(W) || (cl && /^(?:the|this) damage can'?t be prevented\b/.test(cl.next))) rd.noPrevent = true;
+  // T24: "If X is 5 or more, … the damage can't be prevented" (Banefire): only with that X (effects dealOne)
+  { const bx = !rd.noPrevent && /\bdeals x damage\b/.test(at) && /\bif x is (\d+) or more, [^.]*\bthe damage can'?t be prevented\b/.exec(lc(def && def.text)); if (bx) rd.noPreventX = +bx[1]; }
   if (/\bdivided evenly\b/.test(W)) rd.divided = 'evenly';
   else if (/\bdivided as you choose\b/.test(W)) rd.divided = 'choose';
 

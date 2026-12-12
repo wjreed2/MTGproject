@@ -87,6 +87,7 @@ function runRow(r) {
   if (r.how === 'pctr') return pctrRow(r, tag);
   if (r.how === 'pw2') return pw2Row(r, tag);
   if (r.how === 'pwinst') return pwInstRow(r, tag);
+  if (r.how === 'equipflash') return equipFlashRow(r, tag);
   if (r.how === 'gamegain') return gameGainRow(r, tag);
   if (r.how === 'hex') return hexRow(r, tag);
   const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
@@ -762,6 +763,22 @@ function ctrRow(r, tag) {
   check(`${tag}no ${r.ckind} counter on seats ${r.barred.join(',') || 'none'} of four`, JSON.stringify(barred) === JSON.stringify(r.barred), barred);
   const src = [].concat(...t.games.map(x => x.bf)).find(o => same(o, r.card)); (src.home || g).move(src, 'graveyard'); for (const x of t.games) x.flush(); t.epoch = (t.epoch || 0) + 1;
   if (r.barred.length) { const v = vs[r.barred[0]], before = (v.counters || {})[r.ckind] || 0; (v.home || g).addCounter(v, r.ckind, 1); check(`${tag}false: with ${r.card} gone, the counter is put`, ((v.counters || {})[r.ckind] || 0) === before + 1); }
+}
+// T24: "[During your turn, ]you may activate equip abilities any time you could cast an instant" (Forge Anew 'turn', Leonin Shikari
+// 'any': Game#equipFlashNow, rdr.equipFlash): seat 0's Bonesplitter equips in its end step (not a main phase); on seat 1's turn
+// only with the 'any' card; seat 2 (no such card) not, in its own end step (WHO); the person on seat 0 is offered it (legal.js).
+function equipFlashRow(r, tag) {
+  const t = scene([r.card, 'Bonesplitter', 'Hill Giant'], 3), [g, h, k] = t.games;
+  if (r.with !== false) put(g, r.card);
+  const eq = { g: put(g, 'Bonesplitter'), k: put(k, 'Bonesplitter') }; put(g, 'Hill Giant'); put(k, 'Hill Giant'); lands(g, 2, 'Plains'); lands(k, 2, 'Plains');
+  const rec = o => o.def.activated.find(q => /^equip\b/i.test(String(q.a.text || '')));
+  const can = (x, o) => { try { return !!x.activatable(o, rec(o)); } catch (_) { return false; } };
+  t.active = g; g.phase = 'end'; h.phase = k.phase = 'opp';
+  check(`${tag}seat 0 ${r.with === false ? "can't equip" : 'equips'} in its end step`, can(g, eq.g) === (r.with !== false), can(g, eq.g));
+  t.active = h; h.phase = 'main1'; g.phase = k.phase = 'opp';
+  check(`${tag}seat 0 ${r.any ? 'equips' : "can't equip"} on seat 1's turn`, can(g, eq.g) === !!r.any, can(g, eq.g));
+  t.active = k; k.phase = 'end'; g.phase = h.phase = 'opp';
+  check(`${tag}WHO: seat 2 (no such card) can't equip in its end step`, !can(k, eq.k));
 }
 // T18: Teferi, Temporal Archmage's −10 emblem "You may activate loyalty abilities of planeswalkers you control on any player's turn
 // any time you could cast an instant" (Game#instantLoyalty, live/legal.js): on seat 1's turn the person on seat 0 is offered Jace's

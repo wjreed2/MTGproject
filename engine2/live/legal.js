@@ -500,7 +500,7 @@ function legalActions(g, opts) {
     for (const rec of abilityRecs(g, obj)) {
       const text = String(rec.a.text || '');
       const slow = slowAbility(rec, obj.def);
-      if (slow && !sorcery) continue;
+      if (slow && !sorcery && !(g.equipFlashNow && g.equipFlashNow(rec))) continue;   // (T24: Forge Anew)
       const info = quietly(g, () => { try { return g.activatable(obj, rec); } catch (_) { return null; } });
       if (!info) continue;
       if (abilityNoTarget(g, obj, rec)) continue;
