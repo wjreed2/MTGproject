@@ -355,6 +355,7 @@ function altOf(def, mode, g, obj) {
     if (mode === 'emerge' && a.name === 'emerge' && /\{/.test(cost)) return a;
     if (mode === 'warp' && (a.name === 'warp' || (a.name === 'other' && /^warp\b/i.test(String(a.text || '').trim()))) && /\{/.test(cost)) return a;
     if (mode === 'alt' && a.name === 'free_condition' && /^(\{[^}]+\})+$/.test(cost.trim()) && !/^\{0\}$/.test(cost.trim()) && a.condition) return a;
+    if (mode === 'alt' && RC.otherManaAlt(a)) return a;   // T22: Blasphemous Edict
     // (IR p15: a mana cost paid instead, nothing else: substitute_cost with an empty pay[], with or without a condition)
     if (mode === 'alt' && a.name === 'substitute_cost' && !(a.pay || []).length && /^(\{[^}]+\})+$/.test(cost.trim()) && !/^\{0\}$/.test(cost.trim())) return a;
   }

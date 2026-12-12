@@ -2660,6 +2660,7 @@ const OPS = {
       case 'you': players = [g]; break;
       case 'each_player': players = seatsFrom(living()); break;
       // "Choose an opponent. You and that player each sacrifice a creature" (Infernal Offering): in turn order
+      case 'chosen_opp': { const p = g.table ? chooseOppNow(g, e, ctx) : null; players = seatsFrom(p && p.game ? [p.game] : []); break; }   // T25
       case 'you_and_chosen': { const p = g.table ? chooseOppNow(g, e, ctx) : null; players = seatsFrom([g].concat(p && p.game ? [p.game] : [])); break; }
       case 'each_opponent': case 'any_opp': players = seatsFrom(g.livingOpps().map(p => p.game)); break;
       // "Any number of target opponents each sacrifice …" (Will of the Abzan): every opponent that can be targeted (KNOWN GAP: the
@@ -4923,6 +4924,8 @@ const OPS = {
   extra_turn(g, e, ctx) {
     const rd = e.rd || RXT.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'extra turn: ' + String(rd.unread).slice(0, 80)); }
+    // T25: the gift's extra turn is given by gift.js give() (its record is removed by gift.js parse): never here
+    if (rd.form === 'gift') { if (ctx.announcing) return false; return skip(g, ctx, 'extra turn: the gift\'s turn outside the gift (gift.js)'); }
     // T15: an additional beginning phase (500.8) goes into the turn being taken, right after its current phase
     if (rd.form === 'beginning') {
       if (ctx.announcing) return false;
@@ -9389,7 +9392,11 @@ function runList0(g, list, ctx) {
         const k = Math.max(0, Math.min(max, g.pilot.chooseManaAmount ? g.pilot.chooseManaAmount(g, ctx.src, c, max, e) : 0) | 0);
         if (!k) { ctx.prevDid = false; continue; }
         g.pay(g.planPay(parseCost(('{' + c + '}').repeat(k)))); g.note(`    pays {${c}} × ${k}`);
-        const did = run(g, [Object.assign({}, e, { condition: null, n: { kind: 'fixed', value: k } })], ctx); ctx.prevDid = did; any = any || did; continue;
+        // T25: then the reflexive trigger (603.12) goes on the stack, its target chosen then, "that much" the amount paid
+        const what = String(ctx.abilityText || e.text || '').replace(/^.*?\bwhen (?:you|they|that player) do(?:es)?,\s*/i, '');
+        const eff = Object.assign({}, e, { condition: null, n: { kind: 'fixed', value: k } }); COV.alias(eff, e);
+        g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${what || 'its reflexive trigger'}`, { effects: [eff], carry: carryOf(ctx), evt: ctx.evt });
+        ctx.prevDid = true; any = true; continue;
       } }
     // Tempting offer whose offer is several effects ("Then each opponent may draw a card and create a 1/1 white Rabbit creature
     // token. For each opponent who does, …", Tempt with Bunnies): the effects for each opponent with "may", then the repeat read

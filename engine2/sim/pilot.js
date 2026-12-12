@@ -3324,6 +3324,18 @@ function makePilot(options) {
      */
     /** A creature blocking several attackers divides its combat damage (510.1d): lethal to each in turn (Table#blockShare). */
     chooseBlockSplit(g, blocker, attackers, power, dflt) { return dflt; },
+    /**
+     * T28: a cost to block (509.1d, Archangel of Tithes: {n} for each blocking creature, Table#blockTax). Which of the declared
+     * blockers to pay for: as many as the mana (not the blockers' own) pays for, in the order chooseBlocks declared them.
+     * The person's twin is human.js chooseBlockTax.
+     */
+    chooseBlockTax(g, blockers, n) {
+      const { planPayment } = require('./mana');
+      const srcs = g.sourcesFor(null).filter(x => !blockers.includes(x.obj));
+      let k = blockers.length;
+      while (k > 0 && !planPayment({ generic: n * k, pips: [] }, g.you.pool, srcs)) k--;
+      return blockers.slice(0, k);
+    },
     chooseBlocks(g, attackers, info) {
       const ag = info.attacker, T = info.table, out = new Map();
       const free = g.bf.filter(o => g.isCreature(o) && !o.tapped);
