@@ -743,7 +743,7 @@ class Game {
         else if (k.kind === 'damage_mod') { if ((!k.maxSpeed || (this.speed || 0) >= 4) && !k.turn) r.damageMods.push(Object.assign({ obj }, k)); }
         else if (k.kind === 'labman') r.labman = d.name;
         else if (k.kind === 'draw_dig') r.drawDig = Math.max(r.drawDig || 0, k.n);
-        else if (k.kind === 'draw_instead') { if (k.firstEachTurn) r.drawFirst.push({ obj, n: k.n }); else if (k.all) r.drawMultAll *= k.n; else r.drawMult *= k.n; }
+        else if (k.kind === 'draw_instead') { if (k.maxSpeed && (this.speed || 0) < 4) continue; if (k.firstEachTurn) r.drawFirst.push({ obj, n: k.n }); else if (k.all) r.drawMultAll *= k.n; else r.drawMult *= k.n; }
         else if (k.kind === 'token_set') r.tokenSets.push(k);
         else if (k.kind === 'lands_untapped') { if (k.subs) (r.landsUntappedSubs = r.landsUntappedSubs || []).push(...k.subs); else r.landsUntapped = true; }   // (T2: "Gates you control enter untapped")
         else if (k.kind === 'proliferate_mult') r.proliferateMult *= k.k;
