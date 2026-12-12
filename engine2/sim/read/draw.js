@@ -356,6 +356,12 @@ function read(e, a, def, where, cl, bw, effs) {
     const lm = m && /\bgains? (\w+) life\b|\b(\w+) life for each\b/.exec(lc(nx.text) + ' ' + lc(nx.n && nx.n.formula));
     if (m && lm && numOf(m[1]) != null && numOf(lm[1] || lm[2]) != null) { rd.shortfall = { k: numOf(m[1]), life: numOf(lm[1] || lm[2]) }; nx.rdBy = 'draw'; rd.covers = (rd.covers || []).concat(nx); }
   }
+  // T16: "Each player may discard their hand and draw seven cards" (Ruin Grinder, Snort): the draw is part of the same choice,
+  // so only each player who discarded draws (whoDid 'discarded': the discard before it is watched)
+  if (!rd.whoDid && (rd.who === 'each_player' || rd.who === 'each_opponent') && effs && /^(?:and )?draws? /.test(lc(e.text).trim())) {
+    const sib = siblings(e, effs) || [], pv = sib[sib.indexOf(e) - 1];
+    if (pv && pv.op === 'discard' && /^each (?:player|opponent) may discard their hands?$/.test(lc(pv.text).trim().replace(/\.$/, ''))) rd.whoDid = 'discarded cards';
+  }
   // The condition the data filed for "each player who …" or "if … more / fewer cards … the difference" is this reading's own
   // (whoDid, diff): the handler applies it (condRead), and a branch holding only this draw under it is passed through (rdCond)
   if (rd.whoDid || rd.diff) {
