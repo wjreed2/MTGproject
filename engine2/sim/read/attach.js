@@ -85,6 +85,9 @@ function readWords(s, def, a) {
   // T29: "you may attach one of them to a Samurai you control" (Gilgamesh): one of the Equipment the ability just put onto the
   // battlefield, onto a creature of yours (of that subtype) chosen as it resolves, no target (form 'one_of_them')
   if ((m = /^attach one of them to an? ([a-z]+) you control$/.exec(s))) return { form: 'one_of_them', hostSub: m[1] === 'creature' ? null : m[1], may };
+  // T29: "… to the battlefield attached to that creature" split off by the data (Unfinished Business): the return's own rider
+  // (read/reanimate.js attachedTo, effects.js putBack0): nothing of its own
+  if (/^attached to that creature$/.test(s) && a && /\bto the battlefield attached to that creature\b/.test(lc(a.text)) && (a.effects || []).some(x => x && x.op === 'reanimate' && /attached to that creature/i.test(x.text || ''))) return { form: 'role', may: false };
   // T11: "attach it to a creature you control" (Stonehewer Giant, Inventory Management): what the ability just put, onto a
   // creature its controller chooses as it resolves (no target, 701.3)
   if (/^(?:you may )?attach it to a creature you control$/.test(s) && !self) return { form: 'made_to_yours', wearer: 'made', may: may || /^you may\b/.test(s) };

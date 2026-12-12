@@ -141,7 +141,7 @@ const MODS = [
     const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5 }; rd.landAura = { type: m[1], n: NUM[m[2]] || +m[2], rad: NUM[m[3]] || +m[3] }; }],
   [/^attached to enchanted creature\b/, rd => { rd.attachHost = true; }],   // Mantle of the Ancients: the Aura's own creature
   [/^(?:they'?re|it'?s) (?:an? )?(artifact|enchantment)s? in addition to (?:their|its) other types\b/, (rd, m) => { rd.addType = m[1]; }],
-  [/^attached to (?:it|that creature|this creature|a creature you control|target creature you control)\b/, rd => { rd.attached = true; }],
+  [/^attached to (it|that creature|this creature|a creature you control|target creature you control)\b/, (rd, m) => { rd.attached = true; rd.attachedTo = m[1]; }],   // (T29: which one; 'that creature' after a creature returned before it: Unfinished Business, effects.js putBack0)
   [/^instead(?: of putting it into your graveyard)?\b/, rd => { rd.instead = true; }],
   [/^and you gain \d+ life\b/, () => {}],   // the gain_life op after it
   [/^it'?s an enchantment\b/, rd => { rd.enchantment = true; }],

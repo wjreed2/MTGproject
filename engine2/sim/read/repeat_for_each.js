@@ -60,6 +60,18 @@ function readWords(s, e, a, kind, def) {
   // T29 (Demonic Junker): "for each player, destroy up to one target creature that player controls": one destroy with a target
   // per player, all chosen as it goes on the stack (read/destroy.js form per_player, Dismantling Wave's), run once
   if (/^for each (?:player|opponent), destroy up to one target [a-z ]+? that player controls$/.test(s) && sub.length === 1 && sub0.op === 'destroy' && !sub0.text && sub0.target && sub0.target.up_to && sub0.target.n_targets === 1) return { form: 'once' };
+  // T29 (Mardu Siegebreaker): "for each opponent, create a tapped token that's a copy of the exiled card attacking that
+  // opponent": the copy makes one per opponent itself (read/create_token.js copy.eachOpp 'attacking'): run once
+  if (/^for each opponent, create a tapped token that'?s a copy of [^.]+? attacking that (?:opponent|player)$/.test(s) && sub.length === 1 && sub0.op === 'create_token') {
+    const ct = require('./create_token').read(sub0, a, def);
+    if (ct && !ct.unread && ct.copy && ct.copy.eachOpp === 'attacking') return { form: 'once' }; }
+  // T29 (Another Round): "Then repeat this process X more times." after the steps it repeats: those steps of the ability (the
+  // data's sub repeats their ops with no words), run again X more times, each time chosen anew (form 'again', rd.prior)
+  if ((m = /^then repeat this process (x|one|two|three|\d+) more times?$/.exec(s)) && a && sub.length) {
+    const list = (a.effects || []), i = list.indexOf(e), prior = i > 0 ? list.slice(0, i) : [];
+    if (prior.length === sub.length && prior.every((x, j) => x && x.op === sub[j].op && x.text)) {
+      const r = { form: 'again', times: m[1] === 'x' ? 'x' : ({ one: 1, two: 2, three: 3 })[m[1]] || +m[1] };
+      Object.defineProperty(r, 'prior', { value: prior, enumerable: false }); return r; } }
   // T29 (Inventory Management): "For each Aura and Equipment you control, you may attach it to a creature you control": each
   // such permanent its controller controls as it resolves, one at a time, onto a creature of theirs they choose (or none: may);
   // run as read/attach.js form 'made_to_yours' for each (701.3: an Aura only where it could enchant, an Equipment a creature)

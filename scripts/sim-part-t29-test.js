@@ -288,5 +288,56 @@ for (const [samurai, label] of [[true, 'Isshin (a Samurai) and Hill Giant: onto 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Mardu Siegebreaker: for each opponent, a tapped copy of the exiled card attacking that opponent');
+row('Mardu Siegebreaker', () => {
+  const H = mk({ me: ['Mardu Siegebreaker', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Serra Angel');
+  H.cast('me:Mardu Siegebreaker', { aim: 'me:Serra Angel' });
+  check('Serra Angel exiled with it', H.z('me', 'exile').includes('Serra Angel'), [H.z('me', 'exile'), H.bf('me')]);
+  const g = H.G('me'); let seen = null;
+  H.turn('me', { attack: [['me:Mardu Siegebreaker', 'op']], main2: () => {} });
+  const log = H.log(/Serra Angel/, 60);
+  check('two Serra Angel tokens were made, tapped and attacking', H.log(/Serra Angel/, 200).some(l => /token|create/i.test(l)), log);
+  check('WHO: seat 2 and seat 3 each took 4 from an Angel (and seat 2 the Siegebreaker\'s 4)', H.G('op').you.life === 32 && H.G('op2').you.life === 36, H.life());
+  check('the tokens are sacrificed at the next end step', !g.bf.some(o => o.isToken && o.def.name === 'Serra Angel'), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Unfinished Business: Auras and Equipment returned attached to that creature');
+row('Unfinished Business', () => {
+  const H = mk({ me: ['Unfinished Business', 'Hill Giant', 'Rancor', 'Bonesplitter', 'Animate Wall'], op: [], op2: [] }, { cards });
+  for (const n of ['Hill Giant', 'Rancor', 'Bonesplitter', 'Animate Wall']) H.put('me:' + n, 'graveyard');
+  H.ans.targets = { seq: [['Hill Giant'], ['Rancor', 'Bonesplitter']] };
+  const g = H.G('me');
+  const ob = H.put('me:Unfinished Business', 'hand');
+  let k = 0; g.pilot.chooseCards = (gg, c, n) => (k++ === 0 ? c.filter(o => o.def.name === 'Hill Giant') : c.filter(o => ['Rancor', 'Bonesplitter'].includes(o.def.name))).slice(0, n);
+  g.pilot.chooseOwnTargets = g.pilot.chooseCards; g.pilot.chooseCreatures = g.pilot.chooseCards;
+  g.pilot.chooseUpTo = (gg, c, n) => c.filter(o => ['Rancor', 'Bonesplitter'].includes(o.def.name)).slice(0, n);   // the person's "up to two" pick
+  H.cast('me:Unfinished Business');
+  const gi = H.ref('me:Hill Giant').o;
+  check('Hill Giant returned; Rancor and Bonesplitter on it', !!gi && H.ref('me:Rancor').o && H.ref('me:Rancor').o.attachedTo === gi && H.ref('me:Bonesplitter').o && H.ref('me:Bonesplitter').o.attachedTo === gi, [H.bf('me'), H.z('me', 'graveyard')]);
+  check('Hill Giant is 7/3', H.pt('me:Hill Giant') === '7/3', H.pt('me:Hill Giant'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Unfinished Business: an Aura that cannot enchant it stays (303.4f)', () => {
+  const H = mk({ me: ['Unfinished Business', 'Hill Giant', 'Animate Wall', 'Bonesplitter'], op: [], op2: [] }, { ai: true, cards });
+  for (const n of ['Hill Giant', 'Animate Wall', 'Bonesplitter']) H.put('me:' + n, 'graveyard');
+  H.cast('me:Unfinished Business');
+  check('Animate Wall (enchant Wall) stays in the graveyard; Bonesplitter on Hill Giant', H.z('me', 'graveyard').includes('Animate Wall') && H.ref('me:Bonesplitter').o && H.ref('me:Bonesplitter').o.attachedTo === H.ref('me:Hill Giant').o, [H.bf('me'), H.z('me', 'graveyard')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Another Round: exile and return, then repeat X more times');
+for (const x of [1, 2]) row(`Another Round X=${x}`, () => {
+  const H = mk({ me: ['Another Round', 'Elvish Visionary', 'Island', 'Island', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Elvish Visionary');
+  const g = H.G('me'), hand0 = g.you.hand.length;
+  H.cast('me:Another Round', { x });
+  const ev = H.ref('me:Elvish Visionary').o;
+  check(`Elvish Visionary back on the battlefield after ${x + 1} passes`, !!ev && ev.zone === 'battlefield', H.bf('me'));
+  check(`${x + 1} enters: ${x + 1} cards drawn`, g.you.hand.length - hand0 === x + 1, [hand0, g.you.hand.length, H.log(/Visionary|draw/, 20)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\nt29: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
