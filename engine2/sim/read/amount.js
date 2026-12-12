@@ -152,6 +152,8 @@ function family(s) {
   if ((m = /^the total mana value of (other )?spells you'?ve cast this turn$/.exec(s))) return { what: 'castMv', other: !!m[1] };
   // T6: '2ˣ' (Mathemagics): two to the power of X as paid
   if (/^2(?:ˣ|\^x)$/.test(s)) return { what: 'pow2' };
+  // T99: 'the greatest mana value among cards in exile' (Ulamog, the Defiler): every player's exile, the largest (0 with none)
+  if (/^the greatest mana value among cards in exile$/.test(s)) return { what: 'exileMaxMv' };
   // T6: 'the number of creatures attacking them' (Within Range): the creatures attacking the player the effect is about (ctx.tpNow)
   if (/^the number of creatures attacking them$/.test(s)) return { what: 'count', count: 'attackingThem', perPlayer: true, t6: true };
   // T21: 'the number of cards in your library' (Enter the Infinite); 'the number of creatures attacking you' (Arachnogenesis: any
@@ -488,6 +490,7 @@ const OWN = [
   r => r.what === 'stat' && ['died', 'exiledWay', 'thatPerm', 'theyExiled'].includes(r.of),   // T6
   r => r.what === 'count' && (r.count === 'oppMax' || (r.count === 'step' && r.step === 'drawn') || r.count === 'attackingThem'),   // T6
   r => r.what === 'pow2',   // T6
+  r => r.what === 'exileMaxMv',   // T99
   r => (r.what === 'count' && (r.count === 'pp' || r.count === 'named' || r.count === 'distinct')) || r.what === 'colours' || (r.what === 'sum' && !r.unread),   // T47 (filter.js ownAmount)
   r => !!r.t22,   // T22 (filter.js ownAmount)
   r => r.what === 'lifeMax' || (r.what === 'count' && (r.count === 'libSize' || r.count === 'attackingYou')) || (r.what === 'among' && r.attacking),   // T21

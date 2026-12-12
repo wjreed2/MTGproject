@@ -2032,6 +2032,7 @@ function millSeats(g, e, ctx, rd) {
   const tp = ctx.tpNow || (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e));
   if ((rd.who === 'target_player' || rd.who === 'target_opponent') && tp) return tp.self ? (g.eliminated ? [] : [g]) : tp.opp && !tp.opp.dead ? [tp.opp] : [];
   if (rd.who === 'target_player' && !g.table) return [g];
+  if (rd.who === 'those_tp') return rd.tpOf ? ((ctx.tpMulti && ctx.tpMulti.get(rd.tpOf)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp)).filter(s => s && !s.dead) : [];   // T99 (Court of Cunning; seats as drawSeats gives them)
   return drawSeats(g, e, ctx, rd);
 }
 /**
@@ -7237,7 +7238,9 @@ function exileBy(g, e, ctx, rd) {
         const lead = g.livingOpps().slice().sort((a, b) => b.game.you.library.length - a.game.you.library.length)[0];
         if (lead && lead.game) ps.push(lead.game);
       }
-      const n = rd.untilNonland || rd.untilType ? 1e6 : rd.untilMv ? 1e6 : rd.all ? 1e6 : F.quantity(g, e.n, ctx, 1);
+      // T99: "the top half of their library, rounded up" (Ulamog, the Defiler): each player's own half (counted below)
+      const half = /^the top half of (?:their|your|that player'?s) library, rounded (up|down)$/i.exec(String((e.n && e.n.formula) || '').trim());
+      const n = half ? 0 : rd.untilNonland || rd.untilType ? 1e6 : rd.untilMv ? 1e6 : rd.all ? 1e6 : F.quantity(g, e.n, ctx, 1);
       if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'exile amount: ' + ((e.n && e.n.formula) || rd.words));
       // T56: "until you exile X permanent cards" (the effect's amount) / "… with lesser mana value" (than the spell the trigger is about)
       let ut = rd.untilType, want = 1;
@@ -7266,7 +7269,8 @@ function exileBy(g, e, ctx, rd) {
           continue;
         }
         let mvSum = 0, got = 0;
-        for (let i = 0; i < n; i++) {
+        const nH = half ? (half[1].toLowerCase() === 'up' ? Math.ceil : Math.floor)(lib.length / 2) : n;
+        for (let i = 0; i < nH; i++) {
           const c = rd.bottom ? lib[lib.length - 1] : lib[0]; if (!c) break;   // T20: "the bottom card" (Arvinox)
           mvSum += c.def.mv || 0;
           if (h === g) { exileCard(g, c, rd); ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); }      // what this ability exiled (Bioplasm's "the exiled creature card")
