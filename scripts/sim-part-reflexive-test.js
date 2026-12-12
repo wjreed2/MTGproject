@@ -14,7 +14,7 @@
 //          { activate, granted: true, k, pool }: the k-th ability granted to it (t14)
 //          { toGy: "seat:Card", active: "seat", newTurn: n }: the card goes from its library to its graveyard on that seat's turn (t14)
 //          (turn: main1Cast "seat:Card" + main1Aim: cast in main 1 of that turn, an "until end of turn" spell; the turn's aim is set again after)  { gainLife: { seat: n } }  { activate: "seat:Card", k, pool: [mana] }
-//   t22: expect subs { "seat:Card": [subtypes it has] }, types { "seat:Card": [exactly its card types, of artifact/creature/land/enchantment/planeswalker] }; ctrAt { "seat:Card": n } (+1/+1 counters to start with, ctrAtKind), { attacking: [["seat:Card", "seat"]] } (creatures already attacking, then the step's cast), cast x / modes / keepTurn, activate loyalty: true
+//   t22: expect offers { "seat:Card|mode": bool } with offersPool [mana]; tapAt ["seat:Card"]; expect subs { "seat:Card": [subtypes it has] }, types { "seat:Card": [exactly its card types, of artifact/creature/land/enchantment/planeswalker] }; ctrAt { "seat:Card": n } (+1/+1 counters to start with, ctrAtKind), { attacking: [["seat:Card", "seat"]] } (creatures already attacking, then the step's cast), cast x / modes / keepTurn, activate loyalty: true
 //   poison { seat: n }, lifeAt { seat: n }, top { seat: [cards, top first] } (t19: before the steps); table.cards: the card file under fixtures/parts (t19)
 //   expect: poison { seat: n } (t19), zone { "seat:Card": zone }, n { "seat:zone": count } (t14), life { seat: n }, ctr { "seat:Card": n } (ctrKind), pt { "seat:Card": "p/t" } and
 //   kws { "seat:Card": [...] } (seen in the main phase after combat of a turn step), asked [ordered question prefixes],
@@ -48,6 +48,7 @@ for (const r of table.rows) {
     for (const [sx, n] of Object.entries(r.lifeAt || {})) H.G(sx).you.life = n;   // t19: life to start with
     for (const [sx, ns] of Object.entries(r.top || {})) { const g = H.G(sx), top = ns.map(n => H.find(sx + ':' + n, ['library', 'hand'])); for (const o of top) if (o.zone !== 'library') g.move(o, 'library'); g.you.library = top.concat(g.you.library.filter(o => !top.includes(o))); }   // t19: the top of a library, in order
     if (r.aim) H.aim(H.G('me'), r.aim);
+    for (const sx of r.tapAt || []) { const { g, o } = H.ref(sx); o.tapped = true; g.dirty(); }   // t22: tapped to start with
     for (const [sx, n] of Object.entries(r.ctrAt || {})) { const { g, o } = H.ref(sx); o.counters = Object.assign({}, o.counters, { [r.ctrAtKind || '+1/+1']: n }); g.dirty(); }   // t22: counters to start with
     const seen = {};
     for (const st of r.do || []) {
@@ -80,6 +81,8 @@ for (const r of table.rows) {
     for (const [s, n] of Object.entries(x.poison || {})) check(`${label}: ${s} poison ${n}`, (H.G(s).you.poison || 0) === n, H.G(s).you.poison);   // t19
     for (const [s, n] of Object.entries(x.ctr || {})) check(`${label}: ${s} ${x.ctrKind || '+1/+1'} counters ${n}`, H.ctr(s, x.ctrKind) === n, H.ctr(s, x.ctrKind));
     for (const [s, v] of Object.entries(x.pt || {})) check(`${label}: ${s} is ${v}`, H.pt(s) === v, H.pt(s));
+    for (const [k, want] of Object.entries(x.offers || {})) { const [s, mode] = k.split('|'), g = H.G(s.split(':')[0]), o = H.find(s, ['hand']); const was = H.t.active; H.t.active = g; for (const m of x.offersPool || []) g.you.pool.push(m);   // t22: the person is offered that cast (live/legal.js castCandidates), with only offersPool in the pool
+      const ok = !!o && require('../engine2/live/legal').castCandidates(g).some(m => (m.obj || m.o || m.card) === o && m.mode === mode); g.you.pool.length = 0; H.t.active = was; check(`${label}: ${k} offered ${want}`, ok === want, ok); }
     for (const [s, ss] of Object.entries(x.subs || {})) { const { g, o } = H.ref(s); const have = o ? require('../engine2/sim/filter').subsOf(o.home || g, o) : 'gone'; check(`${label}: ${s} has subtypes ${ss}`, o && ss.every(k => have.includes(k)), have); }   // t22
     for (const [s, ts] of Object.entries(x.types || {})) { const { g, o } = H.ref(s); const h = o && (o.home || g); const have = o ? ['artifact', 'creature', 'land', 'enchantment', 'planeswalker'].filter(k => (h.chars(o), k === 'creature' ? h.isCreature(o) : o.def.types.has(k))) : 'gone'; check(`${label}: ${s} is ${ts}`, o && JSON.stringify(have) === JSON.stringify(ts), have); }   // t22: exactly these card types
     for (const [s, ks] of Object.entries(x.kws || {})) check(`${label}: ${s} has ${ks}`, ks.every(k => (seen[s] || []).includes(k)), seen[s]);
