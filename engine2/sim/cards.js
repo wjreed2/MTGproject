@@ -775,6 +775,10 @@ function finishDef(def) {
     // T15: "At the beginning of each of your postcombat main phases, …" filed as a static (Sphinx of the Second Sun): a main
     // phase trigger (read/trigger_main_phase.js), not a static (a static would never do it)
     if (a.kind === 'static' && !a.trigger && /^at the beginning of each of your (?:(?:pre|post)combat )?main phases?, /i.test(String(a.text || '').trim())) { a.kind = 'triggered'; a.trigger = { event: 'turn_begins', controller_scope: 'you', condition: null }; }
+    // T93: "Whenever you expend N, ..." filed under gains_ability_word_bonus (Wandertale Mentor, Roughshod Duo, Bark-Knuckle
+    // Boxer): you expend N as you spend your Nth total mana to cast spells in a turn: a cast_spell trigger (read/trigger_cast_spell.js
+    // rd.expend, Game#cast evt.expend), whose restating condition that reader claims.
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'gains_ability_word_bonus' && /^whenever you expend \d+, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'cast_spell', subject: null, controller_scope: 'you', rdAwb: undefined });
     // T29: "Whenever you activate an ability, if it isn't a mana ability, …" / "Whenever an ability of equipped creature is
     // activated, …" filed as a static (Rings of Brighthearth, Illusionist's Bracers, Battlemage's Bracers): an activates_ability
     // trigger (read/trigger_activates_ability.js), not a static (a static never does it; it only recorded a gap when tried)

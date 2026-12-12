@@ -2925,6 +2925,8 @@ const OPS = {
       // gain_control beside it targeted
       const it = csEventItem(T, ctx) || [...(ctx.picked || new Map())].filter(([k]) => k && k.op === 'gain_control' && k.rd && k.rd.form === 'spell').map(([, v]) => (v || [])[0])[0] || null;
       if (!it || !T.stack.includes(it)) return false;
+      // T93: "if it has the same mana value as the revealed card" (Counterbalance; X counts on the stack, 202.3e)
+      if (rd.onlyIf && rd.onlyIf.mvRevealed) { const rv = (ctx.revealed || [])[0]; if (!rv) return skip(g, ctx, 'counter: no card was revealed'); if (it.kind !== 'spell' || !it.obj) return false; const mv = (it.obj.def.mv || 0) + (it.obj.castX || 0); if (mv !== (rv.def.mv || 0)) { g.note(`    ${it.obj.def.name} is not countered (mana value ${mv}, ${rv.def.name} ${rv.def.mv || 0})`); return false; } }
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'counter ' + (it.obj ? it.obj.def.name : it.label || 'that ability'))) return false;
       return counterItem(g, T, it, rd, ctx);
     }
