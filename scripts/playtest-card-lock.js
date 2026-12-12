@@ -604,7 +604,8 @@ function qtyGaps(def) {
     const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
       if (!e.rd) unreadBy(e, a, def);   // the part reader's fields, as castOptions stamps them at load
       const q = (e.rd && e.rd.n) || e.n;
-      let rda = null; if (q && typeof q === 'object' && Q_KINDS.has(q.kind)) try { rda = RAM.read(q); } catch (_) { rda = null; }
+      let rda = null; if (q && typeof q === 'object' && (Q_KINDS.has(q.kind) || (q.kind === 'x' && q.formula))) try { rda = RAM.read(q); } catch (_) { rda = null; }
+      if (rda && q.kind === 'x' && !Q_KINDS.has(q.kind) && rda.what !== 'sum') rda = null;   // (T79: an X whose words are '<count> minus <count>' (Dark Suspicions) is asked like a variable)
       if (q && typeof q === 'object' && Q_KINDS.has(q.kind) && !q.unread) thr(q, a, e, ops.slice());   // D15
       ops.push(e.op);
       // (T6: a move's taking half, "move a counter of each kind not on ~ / one or more counters from …": the put_counter after it

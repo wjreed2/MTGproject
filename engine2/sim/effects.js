@@ -73,11 +73,14 @@ function factOrFiction(g, cards) {
 const skip = (g, ctx, why) => { if (ctx && ctx.announcing) return false; g.skip(cardName(ctx), /:/.test(why) || !ctx || !ctx.effText ? why : `${why}: ${String(ctx.effText).slice(0, 160)}`); return false; };
 
 /** Who an effect points at: 'you' | 'opps' | 'opp1' | 'all' | 'none'. */
+const STEP_EVT = new Set(['upkeep', 'draw_step', 'end_step', 'precombat_main', 'begin_combat']);
 function side(e, ctx, dflt) {
   const w = e.target && e.target.who;
   // "At the beginning of each player's upkeep, that player sacrifices …" (Braids, Cabal Minion): the player whose upkeep it is,
   // not a chosen opponent.
-  if (w === 'target_player' && ctx.trigger && ctx.evt && ctx.evt.event === 'upkeep' && /^that player\b/i.test(String(e.text || '').trim()))
+  // (T79: the same for any one-player step event and data 'each player' / 'each opponent': Ruthless Winnower, Stoneshaker Shaman,
+  // Goblin Spymaster gave every player the effect; the reader's own 'that player' subject counts as well as the words)
+  if ((w === 'target_player' || w === 'each_player' || w === 'each_opponent') && ctx.trigger && ctx.evt && STEP_EVT.has(ctx.evt.event) && (/^that player\b/i.test(String(e.text || '').trim()) || (e.rd && (e.rd.who === 'that_player' || e.rd.who === 'that'))))
     return ctx.evt.controller === 'opp' ? (ctx.evt.opp && !ctx.evt.opp.dead ? 'that' : 'none') : 'you';
   switch (w) {
     case 'you': return 'you';
@@ -2243,7 +2246,7 @@ const OPS = {
       if (ctx.announcing) return false;
       let seats;
       if (rd.chooser === 'target') { const p = ctx.tpPick && ctx.tpPick.get(e); seats = p && p.opp && !p.opp.dead && p.opp.game && !p.opp.game.eliminated ? [p.opp.game] : []; if (!seats.length) return false; }
-      else { const order = T ? T.games.slice(T.games.indexOf(T.active)).concat(T.games.slice(0, T.games.indexOf(T.active))) : []; seats = order.filter(h => h !== g && !h.eliminated && !h.over); }
+      else { const order = T ? T.games.slice(T.games.indexOf(T.active)).concat(T.games.slice(0, T.games.indexOf(T.active))) : []; seats = order.filter(h => (rd.chooser === 'all' || h !== g) && !h.eliminated && !h.over); }   // (T79 'all': each player, you too)
       const isKind = (h, o) => rd.kind === 'permanent' ? true : rd.kind === 'nonland permanent' ? !o.def.types.has('land') : rd.kind === 'creature' ? h.isCreature(o) : o.def.types.has(rd.kind);
       const picks = [];
       for (const h of seats) {
@@ -3998,6 +4001,15 @@ const OPS = {
       const made = [].concat(ctx.last || []).filter(o => o && o.isToken && o.zone === 'battlefield');
       for (const o of made) { (o.home || g).addCounter(o, kind, n, by); g.note(`    ${n !== 1 ? n + ' ' : 'a '}${kind} counter${n !== 1 ? 's' : ''} on ${o.def.name}`); }
       return made.length > 0 && n > 0;
+    }
+    // T79: "… target creature … and put a stun counter on it" (read/put_counter.js anaphor 'prev'): the target the effect before
+    // it chose (ctx.picked), still on the battlefield; never a target of its own
+    if (rd.anaphor === 'prev' && rd.prevE) {
+      if (ctx.announcing) return false;
+      const objs = [].concat((ctx.picked && ctx.picked.get(rd.prevE)) || []).filter(o => o && o.def && o.zone === 'battlefield');
+      for (const o of objs) (o.home || g).addCounter(o, kind, n, by);
+      if (objs.length) { g.note(`    ${n !== 1 ? n + ' ' : 'a '}${kind} counter${n !== 1 ? 's' : ''} on ${objs.map(o => o.def.name).join(', ')}`); if (isPT) g.sba(); }
+      return objs.length > 0 && n > 0;
     }
     if (rd.form === 'with_return' && !(e.target && e.target.object) && !(ctx.last && ctx.last.length)) return false;
     // +1/+1 counters go on creatures unless the card names another kind of permanent ("noncreature land you control", Nissa, Who Shakes the World)
@@ -6928,8 +6940,11 @@ function tapPicks(g, e, ctx, rd, verb) {
     case 'target': {
       // every legal target (115.1: a tapped permanent can be the target of "tap target creature"; "target untapped creature"
       // cannot); "an opponent controls" / "you control" narrow it
+      // T79: "target creature defending player controls" (read/tap.js ofPlayer): that one player's (Aetherstorm Roc
+      // tapped any opponent's creature); no such player now: no legal target
+      const ofP = rd.ofPlayer === 'defending' ? (g._runDef !== undefined ? g._runDef : F.defendingGame(g, ctx.src, ctx.evt && ctx.evt.obj)) : undefined;   // ('that player controls' is the filter's own: read/filter.js thatBound)
       const legal = () => (rd.whose === 'opp' ? [] : g.bf).concat(rd.whose === 'you' ? [] : others())
-        .filter(o => fits(o) && !(rd.other && o === ctx.src) && (!rd.untappedOnly || !o.tapped) && legalTarget(g, o, ctx));
+        .filter(o => fits(o) && !(rd.other && o === ctx.src) && (!rd.untappedOnly || !o.tapped) && (ofP === undefined || (!!ofP && ofP !== 'many' && (o.home || g) === ofP)) && legalTarget(g, o, ctx));
       const n = rd.xQty ? Math.max(0, F.quantity(g, e.n, ctx, 0) || 0) : rd.x ? Math.max(0, ctx.x || 0) : rd.n || 1;   // (xQty: Archipelagore)
       return chosen(g, e, ctx, () => {
         const all = legal();
@@ -8979,6 +8994,7 @@ function lifeSeats(g, e, ctx, rd, aimDefault) {
     case 'that': { const t = thatSeat(g, e, ctx, rd); return t ? [t] : []; }
     case 'controller': if (ctx.phantom && !ctx.removed && !ctx.thatController) return []; { const t = controllerSeat(g, ctx); return t ? [t] : []; }
     case 'owner': if (ctx.phantom && !ctx.removed && !ctx.thatController) return []; { const t = ownerSeat(g, ctx); return t ? [t] : []; }
+    case 'opps_of_ctl': { const t = controllerSeat(g, ctx); return t ? [g].concat(g.livingOpps()).filter(s => s !== t) : []; }   // T79 (Bounty Board)
     default: return [];
   }
 }
@@ -9660,7 +9676,7 @@ function dealDamage(g, e, ctx) {
   }
   if (!to.length) return false;
   // the amounts: once per source; per player when the amount counts "they" ("…equal to the number of creatures they control")
-  const perPlayer = rd.handOf === 'pl' || e.n && /\bthey control\b|\bthat player\b|\btheir hand\b|\bthey exiled\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || ''));
+  const perPlayer = rd.handOf === 'pl' || e.n && (/\bthey control\b|\bthat player\b|\btheir hand\b|\bthey exiled\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || '')) || !!(e.n.rda && e.n.rda.perPlayer && e.n.rda.t47));   // (T79: a wordless count read from the effect's words, read/amount.js parse: Mjölnir)
   ctx.dmgFrom = srcs;
   let total = 0, any = false;
   ctx.damaged = []; ctx.dealtTo = []; ctx.excessDealt = 0;
