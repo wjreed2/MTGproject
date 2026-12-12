@@ -694,6 +694,7 @@ function announce(g, list, ctx) {
         if (e.op === 'branch' && e.sub && !e.condition) { walk(e.sub, depth + 1); continue; }
         // P26b: "for each opponent, … up to one target … that player controls": a target per opponent, chosen now
         if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'lead') { walk(leadSubs(e), depth + 1); continue; }   // P25b
+        if (e.op === 'repeat_for_each' && e.rdReflex) break;   // T34: the reflexive trigger's own repeat (The Balrog of Moria): chosen later
         if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'per_opp') { const tw = g.thatOpp; try { for (const [p, l] of perOppSubs(g, e)) { g.thatOpp = p; walk(l, depth + 1); } } finally { g.thatOpp = tw; } continue; }
         if (isThatCardBranch(e)) { const c = chooseThatCard(g, e, ctx); if (c) pin(g, ctx, e, [c]); else ctx.announced.add(e); continue; }
         // "If …, [target]": the target is chosen as it is cast all the same (its condition is checked on resolution), except
@@ -3237,12 +3238,17 @@ const OPS = {
       if (!h || h.eliminated) return false;
       return OPS.create_token(h, e, Object.assign(Object.create(ctx), { chosenMaker: h }));
     }
+    if (rd.who === 'chosen_opp' && !ctx.chosenMaker) {   // T34: "Choose an opponent. You and that player each create …" (Sylvan Offering)
+      const p = g.table ? chooseOppNow(g, e, ctx) : null, h = p && p.game;
+      if (!h || h.eliminated) return false;
+      return OPS.create_token(h, e, Object.assign(Object.create(ctx), { chosenMaker: h }));
+    }
     if (rd.who === 'enchanted') {   // "enchanted opponent creates …" (Overencumbered): on that player's battlefield
       const ep = ctx.src && ctx.src.enchantsPlayer, h = ep && (ep.game || ep);
       if (!h || h.eliminated) return false;
       if (h !== g) return OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' }, rd: Object.assign({}, rd, { who: null, key: rd.key + '|enchanted' }) }), ctx);
     }
-    const sd = rd.who === 'exiled_owner' || rd.perOpp || rd.youMake || (rd.who === 'chosen_player' && ctx.chosenMaker === g) ? 'you' : side(e, ctx, 'you');
+    const sd = rd.who === 'exiled_owner' || rd.perOpp || rd.youMake || ((rd.who === 'chosen_player' || rd.who === 'chosen_opp') && ctx.chosenMaker === g) ? 'you' : side(e, ctx, 'you');
     let n = F.quantity(g, rd.n || e.n, ctx, 1);
     if (rd.perOpp && n != null) n *= g.livingOpps().length;              // one for each opponent (Adeline)
     if (n == null && rd.die) n = 1 + Math.floor(g.rng() * rd.die);      // "equal to the result" with no roll before it: roll it
@@ -5332,7 +5338,7 @@ const OPS = {
     if (rd.form === 'per_opp') {
       // T6: "… you may exile it. When you do, for each opponent, …" (The Balrog of Moria; the data gives no branch): only if the
       // action before it was done (603.12)
-      if (rd.whenDo && !ctx.announcing && !ctx.prevDid) return false;
+      if (rd.whenDo && !ctx.announcing && !ctx.prevDid && !ctx.reflexRun) return false;   // (T34: reflexRun: queued as the reflexive trigger)
       let did = false; const tw = g.thatOpp;
       try { for (const [p, list] of perOppSubs(g, e)) { g.thatOpp = p; ctx.parentText = e.text || ctx.parentText; did = run(g, list, ctx) || did; } } finally { g.thatOpp = tw; }
       return did;
@@ -9374,7 +9380,7 @@ function xAmtOf(g, list, ctx) {
 // (603.7), with that player (ctx.chosenOpp) carried
 const LATER_CHOSEN = /^at the beginning of your end step, choose an opponent\. at the beginning of that player'?s next end step, /i;
 function laterChosen(g, list, ctx) {
-  const p = g.table && g.targetOpp ? g.targetOpp() : null;
+  const p = g.table ? chooseOppNow(g, list[0] || {}, ctx) : null;   // T34: chosen (the person is asked), never a target
   if (!p || !p.game) return skip(g, ctx, 'choose an opponent: no opponent');
   const h = p.game, src = ctx.src, text = String(ctx.abilityText || ''), carry = Object.assign(carryOf(ctx), { chosenOpp: p });
   g.note(`    chooses ${h.name}; at the beginning of ${h.name}'s next end step: ${text.replace(LATER_CHOSEN, '').slice(0, 80)}`);
@@ -9607,7 +9613,7 @@ function runList0(g, list, ctx) {
       } }
     if ((reflexLeaf(e) || (e.op === 'branch' && e.sub && e.sub.length && reflexPayOf(e))) && !ctx.announcing && list.indexOf(e) >= 0) {
       const leaf = e.op !== 'branch';
-      let did = !!ctx.prevDid;
+      let did = !!ctx.prevDid || (e.rdReflex === 'cost' && !!ctx.sacrificed);   // (T34: the sacrifice filed as the cost: Minsc & Boo)
       const rp = reflexPayOf(e);
       if (rp && rp.energy) {   // "you may pay {E}{E}. When you do" (Riddle Gate Gargoyle): from the player's energy
         const pc = g.you.pcounters = g.you.pcounters || {}, have = pc.energy || 0;
@@ -9627,7 +9633,7 @@ function runList0(g, list, ctx) {
       // (the effects after it that repeat the same "When you do" (Lockjaw's two creatures) belong to the same trigger)
       const effs = leaf ? list.slice(list.indexOf(e)).map(x => { if (!reflexLeaf(x)) return x; const c = Object.assign({}, x, { condition: null }); COV.alias(c, x); return c; }) : e.sub;
       const what = String(ctx.abilityText || e.text || '').replace(/^.*?\bwhen (?:you|they|that player) do(?:es)?,\s*/i, '');
-      g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${what || 'its reflexive trigger'}`, { effects: effs, carry: carryOf(ctx), evt: ctx.evt });
+      g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${what || 'its reflexive trigger'}`, { effects: effs, carry: Object.assign(carryOf(ctx), { reflexRun: true }), evt: ctx.evt });
       ctx.prevDid = true; any = true; if (leaf) break; continue;
     }
     if (e.op === 'branch' && e.sub && e.sub.length && e.condition && RB.isReflexive(e.condition) && !ctx.announcing) {
@@ -10756,4 +10762,4 @@ for (const op of Object.keys(OPS)) {
     return r;
   };
 }
-module.exports = { pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
+module.exports = { laterChosenText: t => LATER_CHOSEN.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };

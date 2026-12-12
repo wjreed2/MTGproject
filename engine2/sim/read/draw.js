@@ -352,6 +352,9 @@ function read(e, a, def, where, cl, bw, effs) {
   // "Whenever a player casts their first multicolored spell each turn, each other player draws a card" (Zenith Chronicler):
   // other than the player the event is about; "each other player" of your own action (Words of Wisdom) is other than you
   if (rd.who === 'each_other' && (/\bplayer other than that player\b/.test(bw) || (where === 'triggered' && /^(?:whenever|when) (?:a|another) player\b/.test(lc(a && a.text))))) rd.otherThan = 'that';
+  // T34: "draw X cards" whose X a sentence before defines ("… deals X damage to any target, where X is that creature's power. If
+  // the sacrificed creature was a Hamster, draw X cards.", Minsc & Boo): the data's bare formula "X" is that amount
+  if (!rd.n && e.n && e.n.kind === 'variable' && formula.trim() === 'x') { const wx = lc(at).match(/\bwhere x is ([^.]+)/g); if (wx && wx.length === 1) rd.n = { kind: 'variable', formula: wx[0].replace(/^where x is /, '').trim() }; }
   // "You may draw a card. If you do, discard a card." (Smuggler's Copter): the data hangs the rest under the draw
   if ((e.sub || []).length && /^if you do\b/.test(lc(e.sub[0] && e.sub[0].text))) rd.subIfDrew = true;
   // "Its controller may draw up to two cards at the beginning of the next turn's upkeep" (Arcane Denial): a delayed draw, when

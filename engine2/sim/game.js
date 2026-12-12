@@ -7525,7 +7525,9 @@ class Game {
     const ctx = { src: obj, activated: true, abilityText: rec.a.text || '' };
     if (xLoy != null) { ctx.x = xLoy; ctx.xChosen = true; this.note(`    X = ${xLoy}`); }
     if (rec.a.cost && rec.a.cost.sacrifice) {
-      const fodder = this.loyaltyFodder(obj, rec);
+      let fodder = this.loyaltyFodder(obj, rec);
+      // T34: the person chooses what they sacrifice (any creature the words allow, not only the AI's cheapest)
+      if (fodder && this.isHuman && this.pilot.chooseSacrifice) { const f = Object.assign({}, rec.a.cost.sacrifice, { controller: null }), cands = this.bf.filter(o => o !== obj && F.matches(this, f, o, obj)); if (cands.length > 1) { const pick = [].concat(this.pilot.chooseSacrifice(this, cands, 1, obj) || [])[0]; if (cands.includes(pick)) fodder = pick; } }
       if (fodder) { this.sacrifice(fodder); ctx.mayPay = { paid: true }; ctx.sacrificed = fodder; }
     }
     this._ability(obj, obj.def.name, rec.a.effects, ctx);
