@@ -554,6 +554,42 @@ console.log('Warden / Raksha / Knight of Grace / Viridian Betrayers / Manor Garg
   check('the Lions alone: no shroud', !me.hasKw(l, 'shroud'));
   for (const x of ['Warden of the Inner Sky', 'Raksha Golden Cub', 'Knight of Grace', 'Viridian Betrayers', 'Manor Gargoyle', 'Favorable Destiny']) check(x + ': no condition flagged', !skipsOf(me, x).some(y => /condition/.test(y)), skipsOf(me, x));
 }
+// ───────────── Intrepid Ace / Isleback Spawn / Swimmer in Nightmares / Warden of the Beyond / Roc Hatchling / Predator's Gambit / Swordsworn Cavalier (39, 12 Dec) ─────────────
+console.log('Intrepid Ace / Isleback Spawn / Swimmer / Warden of the Beyond / Roc Hatchling / Predator\'s Gambit / Swordsworn Cavalier');
+{
+  const { g, put } = pod([['Intrepid Ace', 'Isleback Spawn', 'Swimmer in Nightmares', 'Warden of the Beyond', 'Roc Hatchling', "Predator's Gambit", 'Swordsworn Cavalier x2', 'Savannah Lions'], ['Hill Giant', 'Craw Wurm']]);
+  const me = g[0], op = g[1];
+  const a = put(me, 'Intrepid Ace'); me.dirty();
+  check('Ace idle: 4/1', pt(a) === '4/1', pt(a));
+  a.attacking = true; me.dirty();
+  check('Ace attacking: 2/1', pt(a) === '2/1', pt(a)); a.attacking = false;
+  const sp = put(me, 'Isleback Spawn'); me.dirty();
+  check('every library over 20: Spawn 4/8', pt(sp) === '4/8', pt(sp));
+  while (op.you.library.length > 20) op.you.library.pop(); me.dirty();
+  check('a library with 20 cards: 8/16', pt(sp) === '8/16', pt(sp));
+  const sw = put(me, 'Swimmer in Nightmares'); me.dirty();
+  check('no graveyard with ten cards: Swimmer 1/4', pt(sw) === '1/4', pt(sw));
+  for (let i = 0; i < 10; i++) op.move(op.you.library[0], 'graveyard'); op.flush(); me.dirty();
+  check('an opponent\'s graveyard with ten: 4/4', pt(sw) === '4/4', pt(sw));
+  const wb = put(me, 'Warden of the Beyond'); me.dirty();
+  check('no opponent card in exile: Warden 2/2', pt(wb) === '2/2', pt(wb));
+  op.move(op.you.graveyard[0], 'exile'); op.flush(); me.dirty();
+  check('an opponent owns a card in exile: 4/4', pt(wb) === '4/4', pt(wb));
+  const rc = put(me, 'Roc Hatchling'); me.dirty();
+  check('Roc Hatchling with its shell counters: 0/1', ctr(rc, 'shell') === 4 && pt(rc) === '0/1', [ctr(rc, 'shell'), pt(rc)]);
+  rc.counters.shell = 0; me.dirty();
+  check('no shell counters: 3/3 flying', pt(rc) === '3/3' && me.hasKw(rc, 'flying'), pt(rc));
+  const l = put(me, 'Savannah Lions'), pg = put(me, "Predator's Gambit"); pg.attachedTo = l; me.dirty();
+  check('Gambit with other creatures around: no intimidate', !me.hasKw(l, 'intimidate'));
+  for (const o of me.bf.filter(o => o !== l && me.isCreature(o))) me.move(o, 'graveyard'); me.flush(); me.dirty();
+  check('the Lions alone: intimidate', me.hasKw(l, 'intimidate'));
+  me.turnLog('perm').length = 0;
+  const c1 = put(me, 'Swordsworn Cavalier'); me.dirty();
+  check('one Knight entered (itself): no first strike', !me.hasKw(c1, 'first strike'));
+  put(me, 'Swordsworn Cavalier'); me.dirty();
+  check('another Knight entered: first strike', me.hasKw(c1, 'first strike'));
+  for (const x of ['Intrepid Ace', 'Isleback Spawn', 'Swimmer in Nightmares', 'Warden of the Beyond', 'Roc Hatchling', "Predator's Gambit", 'Swordsworn Cavalier']) check(x + ': no condition flagged', !skipsOf(me, x).some(y => /condition/.test(y)), skipsOf(me, x));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
