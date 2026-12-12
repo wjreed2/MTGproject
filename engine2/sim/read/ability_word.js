@@ -225,10 +225,11 @@ function lineUnread(def, word, line) {
   if (word === 'chroma' && !/\b(?:the number of|for each) (?:white|blue|black|red|green) mana symbols? in the mana costs? of (?:permanents you control|cards in your graveyard)\b/i.test(body)) return 'chroma: ' + body.slice(0, 80);
   if (word === 'fathomless descent' && !/\bthe number of permanent cards in your graveyard\b/i.test(body)) return 'fathomless descent: ' + body.slice(0, 80);
   // a static pump whose X the layers cannot count (Game#statics records 'static pump with a formula' only while playing: Song of
-  // Stupefaction's 'Enchanted permanent gets -X/-0'): unread here so the lock sees it
+  // Stupefaction's 'Enchanted permanent gets -X/-0'): unread here so the lock sees it (T85: read/amount.js defineX now writes
+  // "where X is …" into the bare X, which the layers count: only a bare X with no definition is unread)
   if (word === 'fathomless descent') {
     const r = recOf(def, line, ['statics']);
-    if (r) for (const e of r.r.a.effects || []) if (e && e.op === 'pump') { const rd = require('./pump').of(e, r.r.a.text); if (rd.amount && !rd.xs && (!e.n || e.n.kind === 'x')) return 'fathomless descent: a static -X/-X the layers do not count: ' + body.slice(0, 80); }
+    if (r) for (const e of r.r.a.effects || []) if (e && e.op === 'pump') { const rd = require('./pump').of(e, r.r.a.text); if (rd.amount && !rd.xs && (!e.n || (e.n.kind === 'x' && !e.n.formula))) return 'fathomless descent: a static -X/-X the layers do not count: ' + body.slice(0, 80); }
   }
   // domain: the count of basic land types is filter.js quantity's; any other "for each" / "number of" in the line is its part's
   if (word === 'domain' && !DOMAIN.test(body) && !/^domain — /i.test(line)) return 'domain: ' + body.slice(0, 80);
