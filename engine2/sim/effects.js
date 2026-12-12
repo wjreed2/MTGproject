@@ -6025,6 +6025,7 @@ const OPS = {
     // P48: the reader's form (read/choose.js e.rd); no words are read here.
     const rd = e.rd || RCH.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'choice not read: ' + String(rd.unread).slice(0, 80)); }
+    if (rd.form === 'by') return false;   // T50: another part's code makes this choice (change_type's 'of your choice')
     // "As this enters, choose …": made by Game#_entered (def.rdChoose) as it entered
     if (rd.form === 'enters') return true;
     if (rd.form === 'spell_each') return !ctx.announcing && !!(ctx.src && ctx.src.chosenTypes);   // T20: runList made it (read/choose.js spellChoice each)

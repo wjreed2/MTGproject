@@ -1,0 +1,504 @@
+{
+ "part": "T50: words:choose / words:reveal / words:search_library shapes (12 Dec)",
+ "rows": [
+  {
+   "card": "Kavu Chameleon",
+   "variation": "choose 'becomes the color of your choice' made by change_type (T50 form by): self, until end of turn; the person names red",
+   "decks": {
+    "me": [
+     "Kavu Chameleon"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Kavu Chameleon"
+   ],
+   "do": [
+    {
+     "activate": "me:Kavu Chameleon",
+     "pool": [
+      "G"
+     ]
+    }
+   ],
+   "expect": {
+    "colors": {
+     "me:Kavu Chameleon": "R"
+    },
+    "skips": 0,
+    "asked": [
+     "word: Kavu Chameleon: choose a colour"
+    ]
+   },
+   "ans": {
+    "word": "red"
+   }
+  },
+  {
+   "card": "Rainbow Crow",
+   "variation": "choose 'becomes the color of your choice' made by change_type (T50 form by): self; the person names black",
+   "decks": {
+    "me": [
+     "Rainbow Crow"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Rainbow Crow"
+   ],
+   "do": [
+    {
+     "activate": "me:Rainbow Crow",
+     "pool": [
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "colors": {
+     "me:Rainbow Crow": "B"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "black"
+   }
+  },
+  {
+   "card": "Caldera Kavu",
+   "variation": "choose 'becomes the color of your choice' made by change_type (T50 form by): self (second ability); the person names white",
+   "decks": {
+    "me": [
+     "Caldera Kavu"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Caldera Kavu"
+   ],
+   "do": [
+    {
+     "activate": "me:Caldera Kavu",
+     "k": 1,
+     "pool": [
+      "G"
+     ]
+    }
+   ],
+   "expect": {
+    "colors": {
+     "me:Caldera Kavu": "W"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "white"
+   }
+  },
+  {
+   "card": "Spiritmonger",
+   "variation": "choose 'becomes the color of your choice' made by change_type (T50 form by): self (second ability); the person names blue",
+   "decks": {
+    "me": [
+     "Spiritmonger"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Spiritmonger"
+   ],
+   "do": [
+    {
+     "activate": "me:Spiritmonger",
+     "k": 1,
+     "pool": [
+      "G"
+     ]
+    }
+   ],
+   "expect": {
+    "colors": {
+     "me:Spiritmonger": "U"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "blue"
+   }
+  },
+  {
+   "card": "Distorting Lens",
+   "variation": "choose 'becomes the color of your choice' made by change_type (T50 form by): target permanent of another player (WHO: only that seat's creature changes); the person names blue",
+   "decks": {
+    "me": [
+     "Distorting Lens"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Distorting Lens",
+    "op:Hill Giant",
+    "op2:Grizzly Bears"
+   ],
+   "do": [
+    {
+     "activate": "me:Distorting Lens",
+     "aim": "op:Hill Giant"
+    }
+   ],
+   "expect": {
+    "colors": {
+     "op:Hill Giant": "U",
+     "op2:Grizzly Bears": "G"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "blue"
+   }
+  },
+  {
+   "card": "Tidal Visionary",
+   "variation": "choose 'becomes the color of your choice' made by change_type (T50 form by): target creature, the AI seat",
+   "decks": {
+    "me": [
+     "Tidal Visionary"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Tidal Visionary",
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "activate": "me:Tidal Visionary",
+     "aim": "op:Hill Giant"
+    }
+   ],
+   "expect": {
+    "skips": 0,
+    "log": [
+     "chooses (white|blue|black|red|green)"
+    ]
+   },
+   "ai": true
+  },
+  {
+   "card": "Alchor's Tomb",
+   "variation": "choose 'becomes the color of your choice' made by change_type (T50 form by): target permanent you control, lasts indefinitely (seen after a turn passes)",
+   "decks": {
+    "me": [
+     "Alchor's Tomb",
+     "Llanowar Elves"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Alchor's Tomb",
+    "me:Llanowar Elves"
+   ],
+   "do": [
+    {
+     "activate": "me:Alchor's Tomb",
+     "aim": "me:Llanowar Elves",
+     "pool": [
+      "C",
+      "C"
+     ]
+    },
+    {
+     "turn": "op"
+    }
+   ],
+   "expect": {
+    "colors": {
+     "me:Llanowar Elves": "R"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "red"
+   }
+  },
+  {
+   "card": "Mondo Gecko",
+   "variation": "choose 'becomes the color of your choice' made by change_type (T50 form by) + 'gains hexproof from that color': the person names red; hexproof from red",
+   "decks": {
+    "me": [
+     "Mondo Gecko",
+     "Shock"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Mondo Gecko",
+    [
+     "me:Shock",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "activate": "me:Mondo Gecko",
+     "pool": [
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "colors": {
+     "me:Mondo Gecko": "R"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "red"
+   }
+  },
+  {
+   "card": "Blind Seer",
+   "variation": "choose 'becomes the color of your choice' made by change_type (T50 form by): a target permanent (the creature); the person names green",
+   "decks": {
+    "me": [
+     "Blind Seer"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Blind Seer",
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "activate": "me:Blind Seer",
+     "aim": "op:Hill Giant",
+     "pool": [
+      "C",
+      "U"
+     ]
+    }
+   ],
+   "expect": {
+    "colors": {
+     "op:Hill Giant": "G"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "green"
+   }
+  },
+  {
+   "card": "Mistform Wall",
+   "variation": "choose 'becomes the creature type of your choice' made by change_type (T50 form by): the person names Elf; no longer a Wall, so no defender",
+   "decks": {
+    "me": [
+     "Mistform Wall"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Mistform Wall"
+   ],
+   "do": [
+    {
+     "activate": "me:Mistform Wall",
+     "pool": [
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "subs": {
+     "me:Mistform Wall": [
+      "elf"
+     ]
+    },
+    "noSubs": {
+     "me:Mistform Wall": [
+      "wall"
+     ]
+    },
+    "noKws": {
+     "me:Mistform Wall": [
+      "defender"
+     ]
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "Elf"
+   }
+  },
+  {
+   "card": "Mistform Dreamer",
+   "variation": "choose 'becomes the creature type of your choice' made by change_type (T50 form by): the person names Goblin",
+   "decks": {
+    "me": [
+     "Mistform Dreamer"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Mistform Dreamer"
+   ],
+   "do": [
+    {
+     "activate": "me:Mistform Dreamer",
+     "pool": [
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "subs": {
+     "me:Mistform Dreamer": [
+      "goblin"
+     ]
+    },
+    "noSubs": {
+     "me:Mistform Dreamer": [
+      "illusion"
+     ]
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "Goblin"
+   }
+  },
+  {
+   "card": "Mistform Stalker",
+   "variation": "choose 'becomes the creature type of your choice' made by change_type (T50 form by): the AI seat names a type",
+   "decks": {
+    "me": [
+     "Mistform Stalker"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Mistform Stalker"
+   ],
+   "do": [
+    {
+     "aiType": {
+      "me": "zombie"
+     }
+    },
+    {
+     "activate": "me:Mistform Stalker",
+     "pool": [
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "subs": {
+     "me:Mistform Stalker": [
+      "zombie"
+     ]
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Mistform Wakecaster",
+   "variation": "choose 'becomes the creature type of your choice' made by change_type (T50 form by): self (first ability); the person names Bird",
+   "decks": {
+    "me": [
+     "Mistform Wakecaster"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Mistform Wakecaster"
+   ],
+   "do": [
+    {
+     "activate": "me:Mistform Wakecaster",
+     "pool": [
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "subs": {
+     "me:Mistform Wakecaster": [
+      "bird"
+     ]
+    },
+    "skips": 0
+   },
+   "ans": {
+    "word": "Bird"
+   }
+  }
+ ]
+}
