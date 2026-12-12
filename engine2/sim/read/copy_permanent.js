@@ -185,6 +185,11 @@ function read(e, a, def, where, ptext, prev, effs) {
       if (left.trim()) return unread('for each … copy: ' + left);
       return rd;
     } }
+  // ── T38: "For each creature target player controls, create a token that's a copy of that creature" (Clone Legion): the
+  //    player is the target (runList ctx.tpNow); you create one copy of each creature that player controls as it resolves ──
+  { const m = /^for each (creature|artifact|permanent) target (player|opponent) controls, create a token that[’']?s a copy of that \1$/.exec(t);
+    if (m) { if ((e.target && e.target.who) !== 'target_' + m[2]) return unread('token copy for each: ' + t);
+      rd.form = 'each'; rd.each = { type: m[1], tp: true }; return rd; } }
   // ── "a copy of one of them" (Twilight Diviner) ──
   if (/\bcreate a token that'?s a copy of one of them\.?$/.test(t)) { rd.form = 'one_of_them'; return rd; }
   // ── "choose an artifact or creature you control. create a token that's a copy of it" (Season of Weaving): chosen as it
@@ -195,6 +200,10 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    creature. exile those tokens at the beginning of the next end step" (Hate Mirage): one copy of each target ──
   { const h = /^choose up to (one|two|three|\d+) target ([a-z' ]+?)\. for each of (?:those creatures|them), create a token that'?s a copy of (?:that creature|it)(?:\. exile (?:those tokens|them) at the beginning of the next end step)?$/.exec(t);
     if (h && e.target && e.target.n_targets) { rd.form = 'token'; rd.multi = NUM[h[1]] || +h[1] || (h[1] === 'one' ? 1 : null); rd.copy = { of: 'target', except: null }; if (/exile (?:those tokens|them) at the beginning of the next end step/.test(t)) rd.copy.leave = { act: 'exile', when: 'end', unless: null }; rd.tapped = false; rd.attacking = null; return rd; } }
+  // ── T38: "For each of X target permanents, create X tokens that are copies of that permanent" (Doppelgang): exactly X targets
+  //    (601.2c), X copies of each (create_token's count, e.n) ──
+  { const m = /^for each of x target (permanent|creature|artifact)s, create x tokens that are copies of that \1$/.exec(t);
+    if (m && e.n && e.n.kind === 'x') { rd.form = 'token'; rd.multi = 'x'; rd.exact = true; rd.copy = { of: 'target', except: null }; rd.tapped = false; rd.attacking = null; return rd; } }
   // ── "when you do, choose up to one target creature card exiled this way. create a token that's a copy of that card[, except
   //    …]" (Espers to Magicite): one of the cards the effect before it exiled ──
   { const x = /^(?:when you do, )?choose up to one target creature card exiled this way\. create a token that'?s a copy of that card(?:, except (.+))?$/.exec(t);

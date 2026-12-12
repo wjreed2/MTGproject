@@ -2215,6 +2215,28 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'bounce: ' + rd.unread); }
     if (rd.form === 'by') return false;                                     // another part's code does it (Hellkite Courser: play_from_zone)
+    // T38: "Target opponent / Each opponent chooses a <kind> they control (with the greatest mana value …) and returns it"
+    // (Teferi, Temporal Pilgrim; Summon: Valefor): the player is the target (chosen on announcement); each such player chooses
+    // one of their own as it resolves (the person is asked), in turn order (101.4), then all of them return together
+    if (rd.form === 'chooses') {
+      const T = g.table;
+      if (rd.chooser === 'target') chosenPlayer(g, e, ctx);
+      if (ctx.announcing) return false;
+      let seats;
+      if (rd.chooser === 'target') { const p = ctx.tpPick && ctx.tpPick.get(e); seats = p && p.opp && !p.opp.dead && p.opp.game && !p.opp.game.eliminated ? [p.opp.game] : []; if (!seats.length) return false; }
+      else { const order = T ? T.games.slice(T.games.indexOf(T.active)).concat(T.games.slice(0, T.games.indexOf(T.active))) : []; seats = order.filter(h => h !== g && !h.eliminated && !h.over); }
+      const isKind = (h, o) => rd.kind === 'permanent' ? true : rd.kind === 'nonland permanent' ? !o.def.types.has('land') : rd.kind === 'creature' ? h.isCreature(o) : o.def.types.has(rd.kind);
+      const picks = [];
+      for (const h of seats) {
+        let cs = h.bf.filter(o => o.zone === 'battlefield' && isKind(h, o));
+        if (rd.gm && cs.length) { const val = o => (rd.gm.stat === 'power' ? h.chars(o).power : (o.def.mv || 0)); const top = rd.gm.least ? Math.min(...cs.map(val)) : Math.max(...cs.map(val)); cs = cs.filter(o => val(o) === top); }
+        if (!cs.length) continue;
+        const c = cs.length > 1 && h.pilot.chooseOwnTargets ? (h.pilot.chooseOwnTargets(h, cs, 1, { op: 'bounce', optional: false, src: ctx.src }) || [])[0] || cs[0] : cs[0];
+        if (c && cs.includes(c)) picks.push([h, c]);
+      }
+      for (const [h, c] of picks) if (c.zone === 'battlefield' && h.bf.includes(c)) { g.note(`    ${h.name} returns ${c.def.name}`); h.move(c, 'hand'); }
+      return picks.length > 0;
+    }
     // "Return it to its owner's hand at the beginning of the next end step / at end of combat" (The Scarab God, Wall of Junk,
     // Kaijin): a delayed trigger (603.7) about the same object (400.7: not if it has left that zone since); "return it" about
     // what an earlier effect returned to the battlefield (Greasefang) or made
@@ -7171,11 +7193,11 @@ function removal(g, e, ctx, act) {
     if (ctx.announcing) return false;
     // a destroy's "all other" / "except": what it spares (read/destroy.js except / exceptKinds; dropText: the data kept the
     // except-words as the filter's text)
-    const allF = xr && xr.dropText ? Object.assign({}, anyone, { text: undefined }) : anyone;
+    const allF = xr && xr.dropText ? Object.assign({}, anyone, { text: undefined }) : xr && xr.tpWhose && xr.keepText !== undefined ? Object.assign({}, anyone, { text: xr.keepText || undefined }) : anyone;   // (T38 keepText: read/exile.js, the words other than "target player controls")
     const spared = !xr || e.op !== 'destroy' ? null : o => (xr.except === 'self' && o === ctx.src) || (xr.except === 'made' && (ctx.last || []).includes(o))
       || (xr.exceptKinds || []).some(k => k === 'token' ? o.isToken : k === 'basic land' ? o.def.isLand && o.def.supertypes && o.def.supertypes.has('basic') : k === 'creature' ? (o.home || g).isCreature(o) : o.def.types.has(k));
     // P13c: "… target player / opponent controls" (read/destroy.js tpWhose): only the chosen player's permanents
-    if (xr && xr.tpWhose && !ctx.tpNow) { skip(g, ctx, 'destroy: no player chosen for "' + xr.words + '"'); return false; }
+    if (xr && xr.tpWhose && !ctx.tpNow) { skip(g, ctx, e.op + ': no player chosen for "' + xr.words + '"'); return false; }
     const tpH = xr && xr.tpWhose ? (ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game) : null;
     const victims0 = (tpH ? (tpH === g ? g.bf.slice() : g.foreignBf().filter(o => (o.home || g) === tpH)) : (theirsOnly ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : [])).filter(o => F.matches(g, xr && xr.except ? Object.assign({}, allF, { other: false }) : allF, o, ctx.src, e.op === 'destroy' && ctx.trigger && ctx.evt ? ctx.evt.obj : undefined) && !(spared && spared(o)));   // (P13c: the event's object for 'share a color with it')
     const victims = xr && xr.except === 'chosen_one' ? victims0.filter(o => !(ctx.last || []).includes(o)) : victims0;   // (The Nipton Lottery: not the creature it chose)
@@ -7686,14 +7708,17 @@ function copyPermanent(g, e, ctx) {
     // "For each artifact you control, create a token that's a copy of it" (Saheeli, the Gifted): each one copied once (707.2)
     if (ctx.announcing) return false;
     const k = rd.each.type.replace(/s$/, '');
-    const seats = rd.each.all && g.table ? g.table.games.filter(h => !h.eliminated) : [g];
-    const fits = (h, o) => !o.phasedOut && (!rd.each.token || o.isToken) && (k === 'creature' ? h.isCreature(o) : o.def.types.has(k) || F.hasSub(h, o, k)) && !(rd.each.non && (o.def.types.has(rd.each.non) || F.hasSub(h, o, rd.each.non)));
+    // T38: "… target player controls" (Clone Legion): that player's (chosen as it went on the stack; ctx.tpNow)
+    const tpH = rd.each.tp ? (ctx.tpNow ? (ctx.tpNow.self ? g : ctx.tpNow.opp && !ctx.tpNow.opp.dead && ctx.tpNow.opp.game) : null) : null;
+    if (rd.each.tp && !tpH) return ctx.tpNow ? false : skip(g, ctx, 'copy_permanent: no player chosen for "' + (e.text || '') + '"');
+    const seats = tpH ? [tpH] : rd.each.all && g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+    const fits = (h, o) => !o.phasedOut && (!rd.each.token || o.isToken) && (k === 'permanent' || (k === 'creature' ? h.isCreature(o) : o.def.types.has(k) || F.hasSub(h, o, k))) && !(rd.each.non && (o.def.types.has(rd.each.non) || F.hasSub(h, o, rd.each.non)));
     // every copy is made from the permanents there as it resolves (the new tokens are not copied again)
     const srcs = seats.flatMap(h => h.bf.filter(o => (o.home || h) === h && fits(h, o)).map(o => ({ h: rd.each.byController ? h : g, o })));
     const made = [];
     for (const { h, o } of srcs.slice(0, capOf(g, 'tokenCopies', 40))) { const d = copiableOf(o); for (let i = 0; i < h.tokenMultFor(d); i++) { const tk = h.createToken(d, {}); if (tk) { if (rd.haste) h.addMod(tk, { kw: 'haste', until: 'eot' }); made.push(tk); } } }
     if (made.length && rd.leave) later(g, ctx, rd.leave.when, () => { for (const tk of made) if (tk.zone === 'battlefield') (tk.home || g).move(tk, 'exile'); });
-    if (made.length) g.note(`    ${made.length} token copies of your ${k}s`);
+    if (made.length) g.note(`    ${made.length} token copies of ${tpH && tpH !== g ? tpH.name + "'s" : 'your'} ${k}s`);
     ctx.last = made; ctx.copyTokens = made.slice();
     return made.length > 0;
   }
@@ -7728,7 +7753,9 @@ function copyPermanent(g, e, ctx) {
   if (rd.form === 'token' && rd.multi) {
     // "Choose up to two target creatures you don't control. For each of those creatures, create a token that's a copy" (Hate Mirage)
     const f = (e.target && e.target.object) || {};
-    const picks = chosen(g, e, ctx, () => { const cands = g.bf.concat(g.foreignBf()).filter(o => (f.controller !== 'opp' || g.isForeign(o)) && (f.controller !== 'you' || !g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, ctx)); ctx.copyTarget = true; try { return (g.pilot.chooseCreatures(g, cands, rd.multi, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, rd.multi); } finally { ctx.copyTarget = false; } });
+    // T38: "For each of X target permanents" (Doppelgang, read/copy_permanent.js multi 'x', exact): exactly X targets (601.2c)
+    const nT = rd.multi === 'x' ? Math.max(0, F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : rd.multi;
+    const picks = chosen(g, e, ctx, () => { const cands = g.bf.concat(g.foreignBf()).filter(o => (f.controller !== 'opp' || g.isForeign(o)) && (f.controller !== 'you' || !g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, ctx)); ctx.copyTarget = true; try { const p = (g.pilot.chooseCreatures(g, cands, nT, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, nT); if (rd.exact) for (const o of cands) { if (p.length >= nT) break; if (!p.includes(o)) p.push(o); } return p; } finally { ctx.copyTarget = false; } });
     if (ctx.announcing || !picks.length) return false;
     const made = [];
     for (const o of picks) { ctx.copyOrig = o; ctx.copyMade = 0; tokenCopies(g, e, Object.assign({}, rd, { copy: Object.assign({}, rd.copy, { of: 'chosen' }) }), ctx); made.push(...(ctx.last || [])); }

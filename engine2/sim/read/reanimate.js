@@ -230,6 +230,9 @@ const DEST = [
 const SENTENCE = /^(?:then |and )?(?:(you may|may) )?(?:(?:return|returns|put|puts|shuffle|shuffles) )(.+)$/;
 function grammar(rd, w) {
   let s = w.replace(/\.$/, '').trim();
+  // T38: "… Activate only if you control six or more artifacts." the data left on the effect (Metallurgic Summonings): the
+  // ability's activation condition (read/activated.js reads it and marks the ability unread when it can't), not the return's words
+  s = s.replace(/\. activate (?:this ability )?only (?:if|as|during|once)\b[^.]*$/, '');
   // a leading timing phrase: "at the beginning of the next end step, return …"
   s = s.replace(/^at the beginning of (?:the|your) next end step, /, () => { rd.delay = 'end'; rd.leadDelay = true; return ''; });
   s = s.replace(/^(?:you may (?:pay [^.]+?|sacrifice [^.]+?|exile [^.]+?)\. if you do, )/, () => { rd.paid = true; return ''; });

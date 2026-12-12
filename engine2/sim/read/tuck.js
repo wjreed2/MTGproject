@@ -194,6 +194,9 @@ function classify(e, rd, w0, at, a, def) {
     : /^(?:then )?(?:you may )?(?:put|shuffle) (?:it|them)\b/.test(w) ? 'it' : null;
   rd.chooser = /\bowner (?:puts|shuffles)\b|\btheir choice\b|\bits owner'?s choice\b/.test(w) ? 'owner' : 'you';
   { const q = qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
+  // T38: "Then they shuffle each nonland permanent they control into its owner's library" after "Target opponent …" (Teferi,
+  // Temporal Pilgrim): only that player's (runList ctx.tpNow, as read/destroy.js tpWhose), never every opponent's
+  if (f.all && (who === 'target_player' || who === 'target_opponent') && /\b(?:they|that player|target (?:player|opponent)) controls?\b/.test(w)) rd.tpWhose = true;
   if (f.types || f.or_self || f.all || f.sub || f.controller || f.text || who === 'any' || anaphor
       || /\b(?:target|another target|up to|all|each|this|enchanted|equipped)\b/.test(w))
     return set('permanent', { anaphor, self: !!(f.or_self && !f.types && !f.sub) });
