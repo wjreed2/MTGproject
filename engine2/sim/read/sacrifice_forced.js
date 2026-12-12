@@ -197,6 +197,16 @@ function classify(e, rd, w0, at, def, a) {
   { const hm = /^you may have (target opponent|target player|each opponent|that player) sacrifice /.exec(w); if (hm) { w = hm[1] + ' sacrifices ' + w.slice(hm[0].length); rd.youMay = true; } }
   // "that player chooses and sacrifices one of those creatures" (Retribution, Barrin's Spite)
   w = w.replace(/ chooses and sacrifices /, ' sacrifices ');
+  // "Any number of target players each lose 2 life and sacrifice a creature of their choice" (Priest of Forgotten Gods): a bare
+  // "and / then sacrifice" continues its sentence's subject; only a sentence with no subject (an instruction) is "you".
+  // A subject no row reads stays unread ("any number of target players": no multi-player choice for this part).
+  { const cm = /^(?:and|then|, then) (may )?sacrifice (.+)$/.exec(w);
+    const i = cm ? at.indexOf(w) : -1;
+    if (cm && i > 0) {
+      const sent = at.slice(0, i).split(/[.:\n]\s*/).pop().replace(/^(?:when|whenever|at the beginning of|if)\b[^,]*, /, '').trim();
+      const sm = /^(each player|each opponent|target player|target opponent|that player|defending player|any number of target opponents each|any number of target players each|two target players each|each of up to \w+ target \w+|up to \w+ target \w+ each)\b/.exec(sent);
+      if (sm) w = sm[1] + ' ' + (cm[1] || '') + 'sacrifices ' + cm[2];
+    } }
   // ---- lead-ins the flow reads, and timing ----
   w = w.replace(/^(?:if you do|if they do|when you do|then|and|if you lose the flip|if you win the flip|otherwise),? /, '').replace(/^(?:then )/, '');
   if (/^if [^,]+, (?:you may )?(?:[a-z' ]+ )?sacrific/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }

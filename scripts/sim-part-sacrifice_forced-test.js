@@ -224,7 +224,9 @@ function runRow(r) {
   if (d) for (const k of ['statics', 'triggers', 'activated', 'loyaltyAbilities', 'replacements', 'handAbilities', 'gyAbilities', 'manaAbilities']) for (const rec of d[k] || []) walk(rec.a.effects, rec.a);
   if (process.env.LOG) for (const g of t.games) for (const l of g.log || []) console.log('    log', SEATS[t.games.indexOf(g)], l.text);
   if (process.env.LOG) for (const g of t.games) for (const [k, v] of g.skips || []) console.log('    skip', SEATS[t.games.indexOf(g)], k, [...v].join(' / '));
-  check(`${r.card}: every sacrifice_forced effect of the card is read (${n})`, !!d && !un.length, un);
+  // a row about an honest gap names the words it expects left unread ("unread": "<words>"); every other effect must be read
+  if (r.unread) check(`${r.card}: "${r.unread}" stays unread, nothing else (${n})`, !!d && un.length > 0 && un.every(u => String(u).includes(r.unread)), un);
+  else check(`${r.card}: every sacrifice_forced effect of the card is read (${n})`, !!d && !un.length, un);
 }
 
 console.log('part: sacrifice_forced (P16)');
