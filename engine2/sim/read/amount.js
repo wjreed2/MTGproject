@@ -246,6 +246,8 @@ function readOf(n) {
   if (n.kind === 'fixed') return { what: 'fixed', value: n.value == null ? 1 : n.value };
   if (n.kind === 'destroyed_way') return n.unread ? { what: 'count', count: 'step', unread: 'destroyed this way' } : { what: 'count', count: 'step', words: 'destroyed this way' };
   if (n.kind === 'x' && !n.formula) return { what: 'x', from: 'paid' };
+  // T76: "Add one mana of this artifact's last noted type" (Jeweled Amulet): the data files the mana's TYPE as the amount; the words say one (read/add_mana.js colours 'noted')
+  if (n.kind === 'variable' && /^this (?:artifact|permanent)'s last noted type$/i.test(String(n.formula || '').trim())) return { what: 'fixed', value: 1, typeWords: true };
   if (n.kind === 'count') {
     const of = n.of || {};
     { const fc = of.text && family(core(of.text)); if (fc && fc.what === 'count' && fc.count === 'counters' && fc.of === 'self') return Object.assign(fc, { words: of.text }); }   // "ribbon counters on this creature" filed as a count
@@ -463,7 +465,7 @@ const OWN = [
   r => r.base === 'x',
   r => r.what === 'life',
   r => r.what === 'count' && (r.count === 'party' || (r.count === 'step' && r.step === 'removed')),   // P35b
-  r => r.what === 'count' && (r.count === 'spells' || (r.count === 'counters' && r.of === 'self')),
+  r => r.what === 'count' && (r.count === 'spells' || (r.count === 'counters' && (r.of === 'self' || r.of === 'host'))),
   r => r.what === 'count' && r.count === 'turn',   // P35d
   r => r.what === 'count' && r.count === 'step' && !!r.kindF,   // P35e
   r => r.what === 'stat' && (r.of === 'discarded' || r.of === 'sacrificed'),   // P35e
@@ -521,7 +523,14 @@ function parse(def) {
   // ability's (Metalworker: no resolution record)
   const stepUnread = (e, r) => { if (r && r.what === 'count' && r.count === 'step' && (r.step === 'revealed' || r.step === 'exiled') && !r.unread) r.unread = r.words || 'cards revealed / exiled this way'; };
   for (const rr of def.replacements || []) { const a = rr && (rr.a || rr); if (a && a.effects) walk(a.effects, 'resolve', stepUnread); }
-  each(def, (e, r) => { if (e.op === 'cost_reduction' || e.op === 'add_mana') stepUnread(e, r); });
+  // (T76: not a mana ability Game#sources counts itself: "Reveal any number of artifact cards in your hand. Add {C}{C} for each
+  // card revealed this way", read/add_mana.js revealHand)
+  const rvh = new Set(); for (const rec of def.manaAbilities || []) { const a = rec && (rec.a || rec); let rm = null; try { rm = a && require('./add_mana').ability(a); } catch (_) { rm = null; } if (rm && rm.revealHand) for (const e of a.effects || []) rvh.add(e); }
+  each(def, (e, r) => { if ((e.op === 'cost_reduction' || e.op === 'add_mana') && !rvh.has(e)) stepUnread(e, r); });
+  // T76: "Equipped creature gets +1/+1 for each counter on it" (Luxior, Giada's Gift): "it" is the equipped / enchanted
+  // permanent the static applies to, not the Equipment (filter.js quantity: of 'host', the source's attachedTo)
+  for (const rec of def.statics || []) { const a = rec && (rec.a || rec); if (!a || !/^(?:equipped|enchanted) (?:creature|permanent)$/i.test(String((a.applies_to || {}).text || '').trim())) continue;
+    for (const e of a.effects || []) { if (!e || e.op !== 'pump' || !e.n) continue; const r = read(e.n); if (r && r.what === 'count' && r.count === 'counters' && r.of === 'self' && /\bcounters? on it$/i.test(String(r.words || ''))) r.of = 'host'; } }
   // T6: "if the amount of mana spent to cast it was less than its mana value, target opponent loses life equal to the difference"
   // (Ancient Cellarspawn): the spell's mana value minus the mana spent on it (the trigger's spell, Game#settleSpent manaSpent)
   if (/\bif the amount of mana spent to cast it was less than its mana value\b[^.]*\bequal to the difference\b/.test(t))

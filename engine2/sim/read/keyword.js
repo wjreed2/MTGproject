@@ -436,6 +436,8 @@ function equipQual(words) {
   if (!words) return q;
   let s = words.trim().toLowerCase();
   if (s === 'commander') { q.commander = true; return q; }
+  // T76: "Equip planeswalker {1}" (Luxior, Giada's Gift): the target is a planeswalker you control, not a creature (equipHost)
+  if (s === 'planeswalker') { q.type = 'planeswalker'; return q; }
   if (/^legendary creature$/.test(s)) { q.legendary = true; return q; }
   if (/^creature token$/.test(s)) { q.token = true; return q; }
   const subs = s.split(/,? or |, /).map(x => x.trim());
@@ -481,6 +483,12 @@ function equipQualOf(def, text) {
 }
 /** Is `text` an equip line ("Equip {2}", "Equip legendary creature {3}", "Murasame — Equip {5}")? */
 function isEquipLine(text) { return EQUIP_LINE.test(String(text || '').trim().replace(/^[A-Z][^—.]{0,40} — (?=equip\b)/i, '')); }
+/** T76: may an Equipment with qualifier `q` be attached to permanent `o` (a creature, or a planeswalker for "Equip planeswalker")? */
+function equipHost(g, q, o) {
+  if (!q) return false;
+  const ok = q.type === 'planeswalker' ? o.zone === 'battlefield' && o.def.types.has('planeswalker') : g.isCreature(o);
+  return ok && equipFits(g, q, o);
+}
 /** May an Equipment with qualifier `q` be attached to creature `o` of `g` (beyond "creature you control")? */
 function equipFits(g, q, o) {
   if (!q) return false;
@@ -1177,7 +1185,7 @@ function coloursSpent(obj) {
   return new Set(obj.spentAs.filter(c => /^[WUBRG]$/.test(c))).size;
 }
 
-module.exports = { beholdMay, ingestTriggers, bargainLine, soulbondStatics, pairedMate, exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
+module.exports = { beholdMay, ingestTriggers, bargainLine, soulbondStatics, pairedMate, exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, equipHost, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
 
 
 // ---------------------------------------------------------------------------------------------------------------------

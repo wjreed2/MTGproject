@@ -824,7 +824,7 @@ function makeDriver(c, port, hs) {
     equipHosts(g, obj, rec) {
       const att = (rec.a.effects || []).find(e => e.op === 'attach'), f = att && att.target && att.target.object;
       const RK = require('../sim/read/keyword'), q = RK.equipQualOf(obj.def, rec.a.text);   // P38c: its qualifier (rdKw.equip)
-      return g.bf.filter(o => o !== obj && o !== obj.attachedTo && g.isCreature(o) && !!q && RK.equipFits(g, q, o)
+      return g.bf.filter(o => o !== obj && o !== obj.attachedTo && !!q && RK.equipHost(g, q, o)
         && L.quietly(g, () => { try { return !f || F.matches(g, Object.assign({}, f, { controller: null }), o, obj); } catch (_) { return true; } }));
     },
     activateIntent(g, ev, action) {
