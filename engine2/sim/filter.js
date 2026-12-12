@@ -1063,6 +1063,13 @@ function quantity0(g, n, ctx, dflt) {
       if (!h || (h.playerHexproof && h.playerHexproof())) return 0;
       return h.you.hurtKey === g.dmgKey() ? h.you.hurtN || 0 : 0;
     }
+    // T115: "where X is the number of Islands target opponent controls" (Carpet of Flowers; effects.js handCountKey n.tpCount):
+    // that player's permanents of the kind; none chosen, or no longer a legal target, counts nothing
+    if (n.tpCount) {
+      const p = ctx && ctx.tpPick && ctx.tpPick.get(n), h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game);
+      if (!h || (p.opp && h.playerHexproof && h.playerHexproof())) return 0;
+      return h.bf.filter(o => matches(h, Object.assign({}, of, { controller: null }), o, ctx && ctx.src)).length;
+    }
     if (n.target && /^target_(opponent|player)$/.test(n.target.who || '') && of.zone === 'hand' && ctx && ctx.tpPick && ctx.tpPick.has(n)) {
       const p = ctx.tpPick.get(n), h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game);
       if (!h || (p.opp && h.playerHexproof && h.playerHexproof())) return 0;
@@ -1712,6 +1719,7 @@ function evalRd(g, rd, ctx, src) {
         case 'lost_none': return g.lostThisTurn() === 0;
         case 'you_lost': return g.lostThisTurn() >= (rd.n || 1);   // T21 (Essence Channeler)
         case 'no_spell': return g.you.spellsThisTurn === 0;
+        case 'ability_mana_none': { const at = ctx && (ctx.abilityText || (ctx.ability && ctx.ability.text)); if (!src || !at) return undefined; return (src.manaAddedBy || {})[at] !== (g.table ? g.table.turnId() : g.turnKey); }   // T115 (effects.js add_mana stamps it)
         case 'spells_other': return (g.you.spellsThisTurn || 0) >= rd.n + (ctx && ctx.beforeCast ? 0 : 1);       // P29: the spell this is about is one of them
         case 'cast_kind': { const CS = require('./read/trigger_cast_spell'), f = CS.readSpellWords(rd.kind); if (f.unread) return undefined;
           return (g.you.castLog || []).filter(e => e.def && CS.spellFits(g, f, { def: e.def, kicked: e.kicked }, null, null)).length >= (rd.n || 1); }
@@ -1745,7 +1753,7 @@ function evalRd(g, rd, ctx, src) {
         case 'self_hit_opp': { if (!src) return undefined; const d = src.dmgTo; return !!d && d.key === g.dmgKey() && [...d.to].some(p => p && p !== g && p !== g.you); }
         case 'ctr_creature': return g.ctrCreatureKey === g.dmgKey();
         case 'p11_yours': return g.p11Key === g.dmgKey();
-        case 'gy_bf': { const fit = x => rd.kinds.some(w => (w === 'creature' ? x.creature : x.def.types.has(w))); return (rd.any && g.table ? g.table.games : [g]).some(h => h.turnLog('gyBf').some(fit)); }
+        case 'gy_bf': { const fit = x => rd.kinds.some(w => (w === 'permanent' ? true : w === 'creature' ? x.creature : x.def.types.has(w))); return (rd.any && g.table ? g.table.games : [g]).some(h => h.turnLog('gyBf').some(fit)); }
         case 'gy_not_bf': return g.turnLog('gyNotBf').length >= rd.n;
         case 'sacrificed': { const ws = g.sacTurn && g.sacTurn.key === g.turnKey ? (rd.nontoken ? g.sacTurn.nontoken : g.sacTurn.words) : null; return !!(ws && (ws.has(rd.word) || (rd.word === 'permanent' && ws.size > 0))); }
         // ---- P33g

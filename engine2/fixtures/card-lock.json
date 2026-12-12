@@ -253,10 +253,6 @@
     "Nicanzil, Current Conductor": [
      "the deck check never saw this work: Whenever a creature you control explores a nonland card, put a +1/+1 counter on Nicanzil."
     ],
-    "Ripples of Potential": [
-     "the deck check never saw this work: Proliferate, then choose any number of permanents you control that had a counter put on them this way.",
-     "the engine can't yet do: Proliferate, then choose any number of permanents you control that had a counter put on them this way."
-    ],
     "Thieving Skydiver": [
      "the deck check never saw this work: If that artifact is an Equipment, attach it to this creature."
     ],
@@ -434,10 +430,7 @@
      "the deck check never saw this work: {U/P}: Change a target of target spell or ability to this creature."
     ],
     "Sylvan Library": [
-     "the deck check never saw this work: At the beginning of your draw step, you may draw two additional cards.",
-     "the deck check never saw this work: For each of those cards, pay 4 life or put the card on top of your library.",
-     "the deck check never saw this work: If you do, choose two cards in your hand drawn this turn.",
-     "the engine can't yet do: For each of those cards, pay 4 life or put the card on top of your library."
+     "the deck check never saw this work: At the beginning of your draw step, you may draw two additional cards."
     ],
     "Veil of Summer": [
      "the deck check never saw this work: Draw a card if an opponent has cast a blue or black spell this turn."
@@ -750,9 +743,7 @@
      "the deck check never saw this work: Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is this creature's power."
     ],
     "Inkshield": [
-     "the deck check never saw this work: Prevent all combat damage that would be dealt to you this turn.",
-     "the engine can't yet do: For each 1 damage prevented this way, create a 2/1 white and black Inkling creature token with flying.",
-     "the engine can't yet do: Prevent all combat damage that would be dealt to you this turn. For each 1 damage prevented this way, create a 2/1 white and black Inkling creature token with flying."
+     "the deck check never saw this work: Prevent all combat damage that would be dealt to you this turn."
     ],
     "Nelly Borca, Impulsive Accuser": [
      "the deck check never saw this work: Whenever Nelly Borca attacks, suspect target creature.",
@@ -905,10 +896,6 @@
     ],
     "Raul, Trouble Shooter": [
      "the engine can't yet do: Once during each of your turns, you may cast a spell from among cards in your graveyard that were milled this turn."
-    ],
-    "Ripples of Potential": [
-     "the deck check never saw this work: Proliferate, then choose any number of permanents you control that had a counter put on them this way.",
-     "the engine can't yet do: Proliferate, then choose any number of permanents you control that had a counter put on them this way."
     ],
     "Screeching Scorchbeast": [
      "the deck check never saw this work: Whenever one or more nonland cards are milled, you may create that many 2/2 black Zombie Mutant creature tokens.",
@@ -1806,10 +1793,6 @@
     "Repeated Reverberation": [
      "the deck check never saw this work: You may choose new targets for the copies.",
      "the engine can't yet do: When you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn, copy that spell or ability twice."
-    ],
-    "Ripples of Potential": [
-     "the deck check never saw this work: Proliferate, then choose any number of permanents you control that had a counter put on them this way.",
-     "the engine can't yet do: Proliferate, then choose any number of permanents you control that had a counter put on them this way."
     ],
     "Saheeli, Sublime Artificer": [
      "the deck check never saw this work: −2: Target artifact you control becomes a copy of another target artifact or creature you control until end of turn, except it's an artifact in addition to its other types.",
@@ -2788,10 +2771,6 @@
     ],
     "Tome of Legends": [
      "the deck check never saw this work: Whenever your commander enters or attacks, put a page counter on this artifact."
-    ],
-    "Trouble in Pairs": [
-     "the deck check never saw this work: Whenever an opponent attacks you with two or more creatures, draws their second card each turn, or casts their second spell each turn, you draw a card.",
-     "the engine can't yet do: Whenever an opponent attacks you with two or more creatures, draws their second card each turn, or casts their second spell each turn, you draw a card."
     ]
    }
   },
@@ -3101,9 +3080,6 @@
     "Demolition Field": [
      "the deck check never saw this work: That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle."
     ],
-    "Edgar, Master Machinist": [
-     "the engine can't yet do: If you cast a spell this way, that artifact enters tapped."
-    ],
     "Flayer of the Hatebound": [
      "the deck check never saw this work: Whenever this creature or another creature enters from your graveyard, that creature deals damage equal to its power to any target."
     ],
@@ -3132,9 +3108,6 @@
      "the deck check never saw this work: Dance — At the beginning of your end step, each player may discard a card.",
      "the deck check never saw this work: Then if a noncreature card was discarded this way, put a +1/+1 counter on each Moogle you control.",
      "the engine can't yet do: Then if a noncreature card was discarded this way, put a +1/+1 counter on each Moogle you control."
-    ],
-    "Rise of the Dark Realms": [
-     "the deck check never saw this work: Put all creature cards from all graveyards onto the battlefield under your control."
     ],
     "Setzer, Wandering Gambler": [
      "the deck check never saw this work: When Setzer enters, create The Blackjack, a legendary 3/3 colorless Vehicle artifact token with flying and crew 2.",

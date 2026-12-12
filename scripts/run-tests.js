@@ -21,6 +21,9 @@ const path = require("path");
 const TESTS = [
   "engine-smoke-test.js",
   "sim-part-t51-test.js",
+  "sim-part-t108-test.js",
+  "sim-part-t112-test.js",
+  "sim-part-t115-test.js",
   "sim-part-reflexive-test.js",
   "sim-part-reflexive-test.js scripts/fixtures/parts/who-chooses.json",
   "sim-part-reflexive-test.js scripts/fixtures/parts/who-t14.json",
@@ -398,6 +401,8 @@ const TESTS = [
   "sim-part-t94-test.js",
   "sim-part-t105-test.js",
   "sim-part-t120-test.js",
+  "sim-part-t106-test.js",
+  "sim-part-t113-test.js",
   "sim-part-t46-test.js",
   "sim-part-t50-test.js",
   "sim-part-t49-test.js",

@@ -258,6 +258,9 @@ function classify(e, rd, w0, at, def, a) {
     [/^target player (may )?sacrifices? /, 'target_player'],
     [/^target opponent (may )?sacrifices? /, 'target_opponent'],
     [/^any number of target opponents each (may )?sacrifices? /, 'target_opponents'],
+    // T112: "Any number of target players each lose 2 life and sacrifice a creature of their choice" (Priest of Forgotten Gods):
+    // the players the lose_life just before it chose on announcement (effects.js tpOf; e.rdTpOf set below), nobody else
+    [/^any number of target players each (may )?sacrifices? /, 'target_players_of'],
     [/^(?:that player|they|the player|that opponent|the chosen player|those players) (may )?sacrifices? /, 'that_player'],
     [/^defending player (may )?sacrifices? /, 'defending'],
         [/^(?:its controller|that creature'?s controller|that permanent'?s controller|that land'?s controller|the creature'?s controller|enchanted (?:creature|permanent|land)'?s controller|the controller of [a-z' ]+?|this (?:aura|creature)'?s controller|their controller) (may )?sacrifices? /, 'controller'],
@@ -275,6 +278,11 @@ function classify(e, rd, w0, at, def, a) {
     return unread('(no words)');
   }
   if (!who) return unread(w);
+  if (who === 'target_players_of') {
+    const effs = (a && Array.isArray(a.effects)) ? a.effects : [], i = effs.indexOf(e), prev = i > 0 ? effs[i - 1] : null;
+    if (!(prev && prev.op === 'lose_life' && /^any number of target players each lose\b/i.test(String(prev.text || '').trim()) && /^and sacrifice /i.test(String(e.text || '').trim()))) return unread(w);
+    Object.defineProperty(e, 'rdTpOf', { value: prev, enumerable: false, configurable: true, writable: true });
+  }
   if (/^target (?:creature|permanent|artifact|land|artifact creature|nonland permanent|enchantment)'?s controller/.test(w)) rd.targetCtl = true;
 
   // ---- what ----

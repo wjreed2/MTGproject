@@ -80,6 +80,9 @@ function turnWhen(once, h, raw) {
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage']);   // T55
 const READ = [
+  // T113: "if a permanent was put into a graveyard from the battlefield this turn" (Ashen Reaper): the gy_bf reading of READ_TAIL
+  // for any permanent. Here, not in READ_TAIL: WORDS 108 ("if a <word>", a capture for 107) matches it and would keep it from the tail.
+  [/^if a permanent was put into (your|a) graveyard from the battlefield this turn$/, m => ({ k: 'turn', what: 'gy_bf', kinds: ['permanent'], any: m[1] === 'a' })],
   // T96: "if Frodo is your Ring-bearer and the Ring has tempted you two or more times this game" (effects.js ringTempts keeps
   // g.ringTempted, uncapped; g.ringBearer); "if the Ring has tempted you N or more times this game" alone
   [/^if (?:this creature|[a-z][a-z' ,-]*?) is your ring-bearer and the ring has tempted you (\w+) or more times this game$/, m => (num(m[1]) == null ? null : { k: 'ring_tempted', bearer: 'self', n: num(m[1]) })],
@@ -280,6 +283,7 @@ const READ = [
   [/^if a player lost (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'player_lost', n: num(m[1]) })],
   [/^if you (?:didn'?t|haven'?t) (?:lose|lost) life this turn$/, () => ({ k: 'turn', what: 'lost_none' })],
   [/^if you (?:haven'?t|didn'?t) cast a spell this turn$/, () => ({ k: 'turn', what: 'no_spell' })],
+  [/^if you haven'?t added mana with this ability this turn$/, () => ({ k: 'turn', what: 'ability_mana_none' })],   // T115 (Carpet of Flowers)
   // P29: "if you've cast another spell this turn" (Sage of the Skies), "if you've cast two or more other spells this turn",
   // "if you've cast a noncreature spell this turn": the caster's own spells this turn (Game#cast castLog; the spell itself counts as cast)
   // T20: "as long as you've cast a spell this turn" (Fortune Teller's Talent): the caster's own spells this turn, one or more

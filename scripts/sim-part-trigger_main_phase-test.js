@@ -50,12 +50,16 @@ function fire(P, who, k, nth) {
   settle(P.t);
 }
 
-console.log('reader: every main phase trigger of the fixture cards is read (Carpet of Flowers, Chancellor of the Tangle: tail)');
+console.log('reader: every main phase trigger of the fixture cards is read (Chancellor of the Tangle: tail; Carpet of Flowers read since T115, rows in sim-part-t115-test.js)');
 {
   const deck = sim.loadDeck({ name: 'x', commander: 'Grizzly Bears', cards: fx.map(c => Object.assign({}, c, { qty: 1 })) });
   const un = [];
   for (const d of deck.unique) for (const dd of [d, d.backDef].filter(Boolean)) for (const r of dd.triggers) if (TM.EVENTS.has(r.a.trigger.event) && !r.keyword) { const rd = TM.read(r, dd); if (rd.unread) un.push(d.name); }
-  check('only Carpet of Flowers and Chancellor of the Tangle are unread', [...new Set(un)].sort().join() === 'Carpet of Flowers,Chancellor of the Tangle', un);
+  check('only Chancellor of the Tangle is unread', [...new Set(un)].sort().join() === 'Chancellor of the Tangle', un);
+  // T115: Carpet of Flowers: each of your main phases (precombat and postcombat), its intervening "if" kept for read/branch.js
+  { const cf = deck.unique.find(d => d.name === 'Carpet of Flowers'), rd = cf && TM.read(cf.triggers[0], cf);
+    check('Carpet of Flowers: each of your main phases, both of them', !!rd && !rd.unread && rd.whose === 'you' && rd.which === 'any' && [].concat(rd.hear).sort().join() === 'postcombat_main,precombat_main', rd);
+    check('Carpet of Flowers: the condition is read (ability_mana_none)', !!rd && rd.cond && require('../engine2/sim/read/branch').read(rd.cond).what === 'ability_mana_none', rd && rd.cond); }
   const iv = deck.unique.find(d => d.name === 'Ivorytusk Fortress');
   check('Ivorytusk Fortress\'s untap rule is not a trigger', !iv.triggers.some(r => TM.EVENTS.has(r.a.trigger.event) && !TM.read(r, iv).staticRule));
 }
