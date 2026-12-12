@@ -2725,11 +2725,6 @@
     ],
     "Prodigy's Prototype": [
      "the deck check never saw this work: Whenever one or more Vehicles you control attack, create a 1/1 colorless Pilot creature token with \"This token crews Vehicles as though its power were 2 greater.\""
-    ],
-    "Release to Memory": [
-     "the deck check never saw this work: Exile target opponent's graveyard.",
-     "the deck check never saw this work: For each creature card exiled this way, create a 1/1 colorless Spirit creature token.",
-     "the engine can't yet do: For each creature card exiled this way, create a 1/1 colorless Spirit creature token."
     ]
    }
   },
@@ -3150,11 +3145,6 @@
     "Anrakyr the Traveller": [
      "the deck check never saw this work: Lord of the Pyrrhian Legions — Whenever Anrakyr the Traveller attacks, you may cast an artifact spell from your hand or graveyard by paying life equal to its mana value rather than paying its mana cost.",
      "the engine can't yet do: Lord of the Pyrrhian Legions — Whenever Anrakyr the Traveller attacks, you may cast an artifact spell from your hand or graveyard by paying life equal to its mana value rather than paying its mana cost."
-    ],
-    "Canoptek Scarab Swarm": [
-     "the deck check never saw this work: Feeder Mandibles — When this creature enters, exile target player's graveyard.",
-     "the deck check never saw this work: For each artifact or land card exiled this way, create a 1/1 colorless Insect artifact creature token with flying.",
-     "the engine can't yet do: For each artifact or land card exiled this way, create a 1/1 colorless Insect artifact creature token with flying."
     ],
     "Canoptek Wraith": [
      "the deck check never saw this work: If you do, choose a land you control.",
