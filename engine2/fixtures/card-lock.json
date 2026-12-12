@@ -2128,10 +2128,6 @@
      "the deck check never saw this work: That player puts all cards revealed this way into their graveyard.",
      "the engine can't yet do: Target opponent reveals cards from the top of their library until four land cards are revealed."
     ],
-    "Mind Grind": [
-     "the deck check never saw this work: Each opponent reveals cards from the top of their library until they reveal X land cards, then puts all cards revealed this way into their graveyard.",
-     "the engine can't yet do: Each opponent reveals cards from the top of their library until they reveal X land cards, then puts all cards revealed this way into their graveyard."
-    ],
     "Sewer Nemesis": [
      "the deck check never saw this work: Whenever the chosen player casts a spell, that player mills a card.",
      "the engine can't yet do: Sewer Nemesis's power and toughness are each equal to the number of cards in the chosen player's graveyard."
