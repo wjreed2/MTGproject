@@ -3018,7 +3018,7 @@ function makePilot(options) {
     /** T19: "An opponent separates those cards into two piles" (Fact or Fiction): the split that leaves the chooser least. */
     chooseSeparatePiles(g, cards, forG, src) { return require('./effects').pileSplit(forG, cards); },
     /** T19: which pile goes to the hand: 0 or 1, the more valuable. */
-    choosePile(g, a, b, src) { const E = require('./effects'); return E.pileValue(g, b) > E.pileValue(g, a) ? 1 : 0; },
+    choosePile(g, a, b, src, purpose) { const E = require('./effects'); const more = E.pileValue(g, b) > E.pileValue(g, a) ? 1 : 0; return purpose === 'sacrifice' ? 1 - more : more; },   // T40: 'sacrifice': the pile worth less
     chooseCounterHome(g, cs, n, kind, src) { return cs.length ? this.chooseKeep(g, cs) : null; },
     /** "Draw up to N cards": how many (0..max). As many as it can without running its library too low. */
     // "…pay any amount of {E}. It deals that much damage to that permanent" (Galvanic Discharge): enough to kill it, else all

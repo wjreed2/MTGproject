@@ -80,6 +80,9 @@ function readOne(e, abilityText) {
   const rd = { key: keyOf(e), p: [0, 0], t: [0, 0], amount: false, double: null, until: untilOf(e, words), onePlayer: false, targetWord: false, youControl: false, aura: null };
   rd.onePlayer = (e.target && e.target.who === 'target_opponent') || /defending player|target (opponent|player) controls/i.test(own + ' ' + at);
   rd.targetWord = /\btarget creature\b/i.test(words);
+  // T40: "Whenever enchanted creature attacks, each other creature … gets +1/+1" (Martial Impetus): "other" is other than that
+  // creature (the Aura's host), not the Aura (effects.js pump leaves the host out: rd.otherHost)
+  if (/^whenever (?:enchanted|equipped) creature\b/i.test(at) && /(?<!for )\beach other creature\b[^.]*\bgets? [+\-−–]/i.test(words + ' ' + at)) rd.otherHost = true;
   // "Skeletons you control and other Zombies you control get +1/+1" (Death Baron): "other" is only the second group's, so the
   // source itself gets the bonus only if it is of the first group (the data keeps one subtype list and drops the "other").
   { const so = /^\s*([a-z]+?)(?:e?s)? you control and other ([a-z]+?)(?:e?s)? (?:creatures )?you control (?:each )?get [+\-−–]/i.exec(at || own);

@@ -47,6 +47,9 @@ function phyWay(c, k) {
 // ('WUBRG' for any colour), else the identity. Effects read on load carry e.rd: use RM.units(e.rd, n, env) for those.
 function parseProduced(mana, n, identity, anyUnit) { return require('./read/add_mana').produced(mana, n, identity, anyUnit); }
 
+// T40: a unit holding NO_GENERIC ('n', never a colour) may pay coloured pips only ("This mana can't be spent to pay generic
+// mana costs", Jegantha, the Wellspring): kept on the unit so the restriction follows it into the pool.
+const NO_GENERIC = 'n';
 const unitPays = (unit, pip) => { for (const c of pip) if (unit.includes(c)) return true; return false; };
 // Narrow units first, so flexible mana is kept for later pips.
 const flex = u => (u === 'C' ? 0 : u.length);
@@ -113,7 +116,7 @@ function planOnce(cost, pool, sources) {
   const spent = owner.map(p => p !== -1);
   let generic = cost.generic;
   const take = pred => { for (let i = 0; i < units.length && generic > 0; i++) {
-    if (spent[i] || !pred(units[i])) continue; spent[i] = true; generic--; if (units[i].src) used.add(units[i].src); } };
+    if (spent[i] || units[i].u.includes(NO_GENERIC) || !pred(units[i])) continue; spent[i] = true; generic--; if (units[i].src) used.add(units[i].src); } };
   take(x => !x.src);
   take(x => used.has(x.src));
   // Prefer sources that leave no waste: a 2-unit source only when 2+ generic remain.
@@ -173,4 +176,4 @@ function costsFor(def, cost) {
   return out;
 }
 
-module.exports = { COLORS, parseCost, cloneCost, phyWay, twoWay, parseProduced, planPayment, unitPays, spentNeeds, costsFor };
+module.exports = { NO_GENERIC, COLORS, parseCost, cloneCost, phyWay, twoWay, parseProduced, planPayment, unitPays, spentNeeds, costsFor };

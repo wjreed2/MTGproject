@@ -417,7 +417,11 @@ function ability(a) {
     grant = { on: om[1].toLowerCase(), on2: om[2] ? om[2].toLowerCase() : null, kw: 'uncounterable', branch: e };
     try { Object.defineProperty(e, 'rdBy', { value: 'add_mana', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }
   }
-  const out = { only: sentence ? spend(sentence) : null, onlyText: sentence, lasts, grant, rider: /\b(?:when(?:ever)?|if) you spend this mana\b|\b(?:that|this) mana is spent\b/i.test(txt) };
+  // T40: "This mana can't be spent to pay generic mana costs" (Jegantha, the Wellspring) limits what part of a cost it pays, not
+  // which spell: rd.noGeneric (Game#sources marks each unit with NO_GENERIC; mana.js never spends such a unit on generic).
+  const noGeneric = !!sentence && /^this mana can'?t be spent to pay generic mana costs\.?$/i.test(String(sentence).trim());
+  const out = { only: sentence && !noGeneric ? spend(sentence) : null, onlyText: sentence, lasts, grant, rider: /\b(?:when(?:ever)?|if) you spend this mana\b|\b(?:that|this) mana is spent\b/i.test(txt) };
+  if (noGeneric) out.noGeneric = true;
   Object.assign(out, extras(a, out));
   try { a.rdMana = out; } catch (_) { /* frozen */ }
   return out;
@@ -433,17 +437,23 @@ function ability(a) {
 // their words say at once (RIDER_OPS) with no condition or an "If …" one branch.js reads. `unreadRider`: the words of an effect
 // that is neither (a delayed "at the beginning of the next turn's upkeep", "when you next cast", "doesn't untap", a lose_life
 // whose words say damage): Game#sources makes the mana and records a gap for it; the card lock keeps the card out of verified.
-const RIDER_OPS = new Set(['gain_life', 'lose_life', 'put_counter', 'draw', 'mill', 'sacrifice_forced']);
+// (T40: 'roll_die', a plain roll with no target and no result table: Vexing Puzzlebox's "Roll a d20"; its "whenever you roll" is a trigger)
+const RIDER_OPS = new Set(['gain_life', 'lose_life', 'put_counter', 'draw', 'mill', 'sacrifice_forced', 'roll_die']);
 const DELAYED = /\b(?:at the beginning of the next|when you next|until (?:your next|end of)|next untap step|when you do\b)/i;
+function plainRoll(e, a) {
+  if (e.target || (e.sub || []).length || e.then || e.else) return false;
+  let r = e.rd; if (!r) { try { r = require('./roll_die').read(e, a, null); } catch (_) { r = null; } }
+  return !!r && !r.unread && r.form === 'roll' && !r.keep && !(r.table || []).length;
+}
 function extras(a, rd) {
   let RB = null; try { RB = require('./branch'); } catch (_) { RB = null; }
   const txt = lc(a.text), branches = [], riders = [];
   let unreadRider = null;
   const condOk = c => !c || (/^if\b/i.test(String(c.text || '').trim()) && !DELAYED.test(c.text || '') && !!RB && RB.isRead(c));
-  const plain = e => RIDER_OPS.has(e.op) && !DELAYED.test(e.text || '') && condOk(e.condition) && !(e.op === 'lose_life' && /\bdeals? \d+ damage\b/.test(txt));
+  const plain = e => RIDER_OPS.has(e.op) && !DELAYED.test(e.text || '') && condOk(e.condition) && !(e.op === 'lose_life' && /\bdeals? \d+ damage\b/.test(txt)) && !(e.op === 'roll_die' && !plainRoll(e, a));
   for (const e of a.effects || []) {
     if (!e || !e.op || e.op === 'add_mana' || e.op === 'damage' || e.op === 'choose' || e.op === 'modal') continue;
-    if (e.op === 'restriction' && (rd.only || rd.lasts || e.restriction_kind === 'mana_persists')) continue;
+    if (e.op === 'restriction' && (rd.only || rd.noGeneric || rd.lasts || e.restriction_kind === 'mana_persists')) continue;
     if (e.op === 'branch' && rd.grant && rd.grant.branch === e) continue;
     if (e.op === 'branch' && e.condition && (e.sub || []).length && e.sub.every(x => x && x.op === 'add_mana')) {
       if (RB && RB.flow(e.condition, 35)) continue;          // the counter form ("If it has a luck counter on it"): Game#sources reads it

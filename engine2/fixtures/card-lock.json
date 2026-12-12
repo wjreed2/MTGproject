@@ -1153,8 +1153,7 @@
      "the deck check never saw this work: — You lose 3 life."
     ],
     "Vexing Puzzlebox": [
-     "the deck check never saw this work: {T}, Remove 100 charge counters from this artifact: Search your library for an artifact card, put that card onto the battlefield, then shuffle.",
-     "the engine can't yet do: {T}: Add one mana of any color."
+     "the deck check never saw this work: {T}, Remove 100 charge counters from this artifact: Search your library for an artifact card, put that card onto the battlefield, then shuffle."
     ],
     "Wyll's Reversal": [
      "the deck check never saw this work: 15+ | You may choose new targets for that spell or ability.",
@@ -1471,10 +1470,6 @@
     "Imp's Mischief": [
      "the deck check never saw this work: Change the target of target spell with a single target.",
      "the engine can't yet do: You lose life equal to that spell's mana value."
-    ],
-    "Liliana of the Veil": [
-     "the deck check never saw this work: −6: Separate all permanents target player controls into two piles.",
-     "the engine can't yet do: −6: Separate all permanents target player controls into two piles."
     ],
     "Liliana, Waker of the Dead": [
      "the deck check never saw this work: Each opponent who can't loses 3 life."
@@ -2297,10 +2292,6 @@
      "the deck check never saw this work: Whenever you give a gift, draw a card.",
      "the engine can't yet do: Whenever you give a gift, draw a card."
     ],
-    "Martial Impetus": [
-     "the deck check never saw this work: Whenever enchanted creature attacks, each other creature that's attacking one of your opponents gets +1/+1 until end of turn.",
-     "the engine can't yet do: Whenever enchanted creature attacks, each other creature that's attacking one of your opponents gets +1/+1 until end of turn."
-    ],
     "Steelburr Champion": [
      "the engine can't yet do: Offspring {1}{W} (You may pay an additional {1}{W} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of it.) Vigilance Whenever an opponent casts a noncreature spell, put a +1/+1 counter on this creature."
     ],
@@ -2708,8 +2699,7 @@
     ],
     "Ugin's Mastery": [
      "the deck check never saw this work: Whenever you attack with creatures with total power 6 or greater, you may turn a face-down creature you control face up.",
-     "the deck check never saw this work: Whenever you cast a colorless creature spell, manifest the top card of your library.",
-     "the engine can't yet do: Whenever you attack with creatures with total power 6 or greater, you may turn a face-down creature you control face up."
+     "the deck check never saw this work: Whenever you cast a colorless creature spell, manifest the top card of your library."
     ],
     "Unexplained Absence": [
      "the deck check never saw this work: For each permanent exiled this way, its controller cloaks the top card of their library.",
@@ -2894,10 +2884,6 @@
     ],
     "Labyrinth of Skophos": [
      "the deck check never saw this work: {4}, {T}: Remove target attacking or blocking creature from combat."
-    ],
-    "Martial Impetus": [
-     "the deck check never saw this work: Whenever enchanted creature attacks, each other creature that's attacking one of your opponents gets +1/+1 until end of turn.",
-     "the engine can't yet do: Whenever enchanted creature attacks, each other creature that's attacking one of your opponents gets +1/+1 until end of turn."
     ],
     "Mob Verdict": [
      "the deck check never saw this work: For each vote an opponent received, Mob Verdict deals 2 damage to that player and each creature that player controls.",

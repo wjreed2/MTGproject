@@ -143,6 +143,10 @@ function classify(e, rd, w0, at, def, a) {
 
   // Braids, Arisen Nightmare (effects.js braidsEnd reads the whole ability)
   if (/each opponent may sacrifice a permanent (?:of their choice )?that shares a card type with it/.test(at)) return set('braids');
+  // T40: "Separate all permanents target player controls into two piles. That player sacrifices all permanents in the pile of
+  // their choice" (Liliana of the Veil): you separate, the target player chooses the pile they sacrifice (effects.js 'piles')
+  { const m = /^separate all permanents target (player|opponent) controls into two piles\. that player sacrifices all permanents in the pile of their choice$/.exec(w);
+    if (m) return set('piles', { who: 'target_' + m[1] }); }
   // a keyword's own reminder text
   for (const [re, k] of BY_KEYWORD) if (re.test(w) || ((!w || (a && a.kind === 'replacement')) && re.test(at))) return set('by', { by: k });
   // a replacement's "instead" (rules.js) is not a sacrifice that runs
