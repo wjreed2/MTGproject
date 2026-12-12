@@ -1093,6 +1093,18 @@ console.log('Berg Strider condition');
   check('…Boreal Outrider\'s "of any of its colors" still wants a colour of the spell: false', F.condition(me, { text: "if {S} of any of that spell's colors was spent to cast it" }, { src: o }) === false);
 }
 
+// ───────────────────────────── Aradesh condition ─────────────────────────────
+console.log('Aradesh, the Founder condition');
+for (const doIt of [true, false]) {
+  const { t, g, put } = pod([['Craw Wurm', 'Aradesh, the Founder', 'Hill Giant'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0], op = g[1];
+  const ar = put(me, 'Aradesh, the Founder'), hg = put(me, 'Hill Giant'); ar.sick = hg.sick = false;
+  me.pilot.chooseEnlist = (h, o, cands) => (doIt ? cands[0] : null);
+  attackWith(t, me, [[ar, op]]);
+  const ds = me.hasKw(ar, 'double strike') || me.hasKw(ar, 'double_strike');
+  check(doIt ? 'Aradesh enlists the Hill Giant — "if it enlisted a creature this combat": double strike' : '…no creature enlisted: no double strike', doIt ? ds : !ds, ds);
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {

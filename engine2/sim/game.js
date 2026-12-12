@@ -4125,6 +4125,7 @@ class Game {
         const c = this.pilot.chooseEnlist(this, o, cands);
         if (!c || !cands.includes(c)) break;
         used.add(c); c.tapped = true; this.tappedNow([c]); this.dirty();
+        o.enlistedKey = this.turnKey + ':' + (this.combat ? this.combat.index : 0);   // (Aradesh: "if it enlisted a creature this combat")
         this.note(`    ${o.def.name} enlists ${c.def.name} (tapped)`);
         this.queue.push({ src: o, rec: ENLIST_REC, evt: { obj: o, controller: 'you', event: 'attack', enlisted: c } });
       }
