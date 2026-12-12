@@ -255,11 +255,15 @@ function classify(e, rd, w, at, def, a) {
     const imprint = /^imprint\b/.test(at);
     const theirsAt = /\btarget (?:opponent|player)\b/.test(at) && /\b(?:from it|their hand|that player's hand|target opponent's hand|target player's hand)\b/.test(w + ' ' + at);
     const whose = who === 'target_opponent' || who === 'target_player' || theirsAt ? 'target'
-      : who === 'each_opponent' ? 'each_opponent' : /\bthat player'?s hand\b|\bfrom it\b/.test(w) ? 'that' : 'you';
+      : who === 'each_opponent' ? 'each_opponent' : /\bthat player'?s hand\b|\bfrom it\b|^that player exiles?\b[^.]*\btheir hand\b/.test(w) ? 'that' : 'you';
+    // T82: another player named as the one who exiles from "their hand" ("that source's controller exiles a card from their
+    // hand", Rona, Tolarian Obliterator) is not this player's hand: not read, never your own; "at random" is not read either
+    if (whose === 'you' && /^(?!you\b)[a-z' ]+? exiles?\b[^.]*\btheir hand\b/.test(w)) { rd.form = 'unread'; rd.unread = 'who exiles from their hand: ' + w; return rd; }
+    if (/\bat random\b/.test(w)) { rd.form = 'unread'; rd.unread = 'exile from a hand at random: ' + w; return rd; }
     const chooser = whose === 'you' ? 'owner' : /\byou choose\b|^you may exile a\b/.test(w) || /\byou choose\b|\blook at target opponent's hand\b/.test(at) ? 'you' : 'owner';
     const nm = /\bexiles? (\w+) cards?\b/.exec(w);
     const until = rd.until || (/\buntil (?:this|~)(?!\w)[a-z ]*? leaves the battlefield\b/.test(at) && /\bexile\b[^.]*\buntil\b/.test(at) ? 'leaves' : null);
-    return set('hand', { dropText: /^(?:(?:a|an|one|two|three|that) )?(?:nonland |nonartifact, nonland |instant or sorcery |creature )?cards? (?:you choose|of their choice|from it)?$|^(?:a|an) nonland card$/.test(lc(f.text)) || !f.text, whose, chooser, imprint, n: rd.n || (nm ? num(nm[1]) : null) || 1, anyNumber: /\bany number of cards\b/.test(w), all: /\bexile all (?:the )?cards from\b/.test(w), until, nonland: /\bnonland\b/.test(w + ' ' + lc(f.text)) });
+    return set('hand', { dropText: /^(?:(?:a|an|one|two|three|that) )?(?:nonland |nonartifact, nonland |instant or sorcery |creature )?cards? (?:you choose|of their choice|from it)?$|^(?:a|an) nonland card$/.test(lc(f.text)) || !f.text || /^that player exiles (?:a|one) card from their hand\.?$/.test(lc(f.text)), whose, chooser, imprint, n: rd.n || (nm ? num(nm[1]) : null) || 1, anyNumber: /\bany number of cards\b/.test(w), all: /\bexile all (?:the )?cards from\b/.test(w), until, nonland: /\bnonland\b/.test(w + ' ' + lc(f.text)) });
   }
 
   // a graveyard (not a target card)

@@ -4031,6 +4031,48 @@
      }
     }
    ]
+  },
+  {
+   "card": "Invasion of Zendikar // Awakened Skyclave",
+   "variation": "T82 'as long as this creature is on the battlefield, it's a land in addition to its other types': a permanent's static (611.3b), on the back face",
+   "text": "As long as this creature is on the battlefield, it's a land in addition to its other types.",
+   "steps": [
+    {
+     "put": "me:Invasion of Zendikar"
+    },
+    {
+     "is": {
+      "me:Invasion of Zendikar": {
+       "types": [
+        "battle"
+       ],
+       "notTypes": [
+        "land",
+        "creature"
+       ]
+      }
+     }
+    },
+    {
+     "transformIt": {
+      "me:Invasion of Zendikar": true
+     }
+    },
+    {
+     "is": {
+      "me:Invasion of Zendikar": {
+       "types": [
+        "creature",
+        "land"
+       ],
+       "subs": [
+        "elemental"
+       ],
+       "pt": "4/4"
+      }
+     }
+    }
+   ]
   }
  ]
 }
