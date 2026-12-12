@@ -1371,6 +1371,7 @@ function evalRd(g, rd, ctx, src) {
     case 'ctr_kinds': return new Set(g.bf.filter(o => g.isCreature(o)).flatMap(o => Object.entries(o.counters || {}).filter(([, v]) => v > 0).map(([k]) => k))).size >= rd.n;
     case 'exile_adventure': return g.you.exile.some(o => o.def.layout === 'adventure');   // a player's exile holds the cards they own
     case 'eq_named': return g.bf.some(o => o.def.isEquipment && lc(o.def.name) === rd.name && o.attachedTo && g.isCreature(o.attachedTo) && (o.attachedTo.home || g) === g);
+    case 'opp_cast_colour': { const tk = g.table ? g.table.turnId() : g.turnKey; return (g.table ? g.table.games : []).some(h => h !== g && (h.you.castLog || []).some(e => e.turn === tk && e.def && rd.colors.some(c => (e.def.colors || []).includes(c)))); }
     case 'cycled': { const tk = g.table ? g.table.turnId() : g.turnKey; return ((g.dTurn && g.dTurn.key === tk) ? g.dTurn.cycles : 0) >= rd.n; }
     case 'nth_creature_spell': { const tk = g.table ? g.table.turnId() : g.turnKey; return (g.you.castLog || []).filter(e => e.def && e.def.isCreature && e.turn === tk).length === rd.n; }
     case 'share_type': { const cs = g.bf.filter(o => g.isCreature(o)), subs = new Set(cs.flatMap(o => subsOf(g, o))); return [...subs].some(s => cs.filter(o => hasSub(g, o, s)).length >= rd.n); }   // (a changeling shares every type: subsOf)
