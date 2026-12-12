@@ -377,6 +377,20 @@ console.log('Karakyk Guardian / Palladia-Mors');
   check('the Guardian dealt combat damage: no hexproof; Palladia-Mors still has it', op.you.life < l0 && !me.hasKw(k, 'hexproof') && me.hasKw(p, 'hexproof'), [l0, op.you.life]);
   for (const x of ['Karakyk Guardian', 'Palladia-Mors, the Ruiner']) check(x + ': nothing flagged', !skipsOf(me, x).length, skipsOf(me, x));
 }
+// ───────────── "as long as enchanted land is a basic Mountain" (Goblin Caves, Goblin Shrine) (39, 11 Dec) ─────────────
+console.log('Goblin Caves / Goblin Shrine');
+{
+  const { g, put } = pod([['Goblin Caves', 'Goblin Shrine', 'Goblin Piker'], ['Hill Giant']]);
+  const me = g[0];
+  const gp = put(me, 'Goblin Piker'), mtn = put(me, 'Mountain'), fst = put(me, 'Forest');
+  const c = put(me, 'Goblin Caves', 'battlefield', { attachTo: fst }); c.attachedTo = fst; me.dirty();
+  check('Caves on a Forest: the Piker stays 2/1', pt(gp) === '2/1', pt(gp));
+  c.attachedTo = mtn; me.dirty();
+  check('Caves on a basic Mountain: 2/3', pt(gp) === '2/3', pt(gp));
+  const s = put(me, 'Goblin Shrine'); s.attachedTo = mtn; me.dirty();
+  check('and the Shrine on it too: 3/3', pt(gp) === '3/3', pt(gp));
+  for (const x of ['Goblin Caves', 'Goblin Shrine']) check(x + ': nothing flagged', !skipsOf(me, x).length, skipsOf(me, x));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {

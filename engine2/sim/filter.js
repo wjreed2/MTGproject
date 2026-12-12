@@ -1265,6 +1265,7 @@ const STARTING_LIFE = 40;
 function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
   switch (rd.k) {
+    case 'host_is': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const hg = h.home || g; return (!rd.basic || h.def.supertypes.has('basic')) && hasSub(hg, h, rd.sub); }
     case 'never_dealt': return src ? !src.dealtKey : undefined;
     case 'either': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === true) ? true : vs.every(v => v === false) ? false : undefined; }   // read/branch.js: "A or B"
     case 'may': return true;
