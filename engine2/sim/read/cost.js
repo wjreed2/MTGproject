@@ -582,6 +582,10 @@ function readIncrease(e, a, def) {
   // mana value rather than pay its mana cost." (Bolas's Citadel): the life is the permission's (read/play_from_zone.js
   // cast_from life; Game#castFromOptions pays it as the spell is cast)
   if (/^if you cast a spell this way, pay life equal to its mana value rather than pay(?:ing)? its mana cost\.?$/i.test(trim(text)) && /\bcast spells from the top of your library\b/i.test(at)) return { scope: 'by', by: 'play_from_zone' };
+  // T45: "Mana abilities of this land cost an additional 1 life to activate." (Thran Portal; 1 catalogue card, no wider form):
+  // Game#sources adds the life to every mana option of the permanent (manaLifeOf)
+  { const q = a.kind === 'static' && /^mana abilities of this (?:land|permanent|artifact|creature) cost an additional (\d+) life to activate\.?$/i.exec(trim(at).replace(/\s+/g, ' '));
+    if (q) return { scope: 'self_mana', life: +q[1] }; }
   return { unread: 'cost increase: ' + (text || at).slice(0, 160) };
 }
 /** cards.js buildDef: read every cost line and every cost effect of the def once. */

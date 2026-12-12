@@ -563,6 +563,9 @@ function controlClause(g, clause, src) {
     let notOwn = false;
     if ((m = / (?:that )?you don'?t own$/.exec(t))) { notOwn = true; t = t.slice(0, m.index); }   // T20: "three or more permanents you don't own" (Arvinox)
     if ((m = / with an? counter on it$/.exec(t))) { ctr = true; t = t.slice(0, m.index); }   // P33g: "a creature with a counter on it" (Celestial Regulator)
+    // T46: "a creature with a +1/+1 counter on it" (Starport Security), "a permanent with an oil counter on it" (Oil-Gorger
+    // Troll), "a creature with three or more level counters on it" (Champion's Drake): counters of that kind
+    else if ((m = / with (an?|\w+ or more) ([a-z+\/0-9-]+) counters? on it$/.exec(t)) && (/^an?$/.test(m[1]) || num(m[1].split(' ')[0]) != null)) { ctr = { kind: m[2], n: /^an?$/.test(m[1]) ? 1 : num(m[1].split(' ')[0]) }; t = t.slice(0, m.index); }
     if ((m = / with (flying|haste|trample|deathtouch|lifelink|defender|vigilance|menace|reach|decayed)$/.exec(t))) { kw = m[1]; t = t.slice(0, m.index); }
     // "no nonartifact, nonwhite creatures" (Angelic Voices): a run of non- words describes one kind, not alternatives
     t = t.replace(/^(?:non-?[a-z]+, )+(?=non-?[a-z]+ )/, s => s.replace(/, /g, ' '));
@@ -576,6 +579,7 @@ function controlClause(g, clause, src) {
       for (let i = 0; i < words.length && ok; i++) {
         const w = words[i], sing = w.replace(/s$/, '');
         if (w === 'basic') preds.push(o => o.def.supertypes.has('basic'));
+        else if (w === 'nonbasic') preds.push(o => !o.def.supertypes.has('basic'));   // T46: "a nonbasic land" (Skyshroud Elite)
         else if (w === 'legendary') preds.push(o => o.def.isLegendary);
         else if (w === 'snow') preds.push(o => !!(o.def.supertypes && o.def.supertypes.has('snow')));   // P44c: Blizzard
         else if (COLOUR_OF[w]) preds.push(o => (o.def.colors || []).includes(COLOUR_OF[w]));   // P33b: "two or more black permanents" (Leechridden Swamp)
@@ -603,7 +607,7 @@ function controlClause(g, clause, src) {
     let objs = g.bf.filter(o => (!other || o !== src) && tests.some(tf => tf(o)));
     if (pw) objs = objs.filter(o => g.isCreature(o) && cmp(g.chars(o)[pw.stat || 'power'], pw));
     if (kw) objs = objs.filter(o => g.hasKw(o, kw));
-    if (ctr) objs = objs.filter(o => Object.values(o.counters || {}).some(v => v > 0));
+    if (ctr) objs = objs.filter(o => ctr === true ? Object.values(o.counters || {}).some(v => v > 0) : ((o.counters || {})[ctr.kind] || 0) >= ctr.n);
     if (notOwn) objs = objs.filter(o => !!o.stolen);
     const count = distinct === 'power' ? new Set(objs.filter(o => g.isCreature(o)).map(o => g.chars(o).power)).size : distinct ? new Set(objs.map(o => o.def.name)).size : objs.length;
     if (!cmp(count, { op, n })) return false;
@@ -671,7 +675,7 @@ const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six:
  */
 function quantity(g, n, ctx, dflt) {
   const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
-  if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && !rda.t22 && !rda.t26 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.count === 'counters' && rda.of === 'self'))) return quantity0(g, n, ctx, dflt);
+  if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && !rda.t22 && !rda.t26 && !rda.t47 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.count === 'counters' && rda.of === 'self'))) return quantity0(g, n, ctx, dflt);
   let v;
   const it = rda.base ? null : rda;                                     // the fields of the words themselves (no wrapper)
   // POOLA battlefront: "the number of opponents you attacked this turn": the opponents whose Game#attackedByTurn holds this
@@ -709,7 +713,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'party') return partySize(g);   // P35b: 700.8
   // P35b: "for each creature destroyed this way": what the step before it really removed (ctx.removedAll), of that noun
   if (r.what === 'count' && r.count === 'step' && r.step === 'removed') { if (!ctx || !ctx.removedAll) return null; return ctx.removedAll.filter(o => r.noun === 'permanent' || (r.noun === 'nonland permanent' ? !o.def.isLand : r.noun === 'creature' ? (o.def.isCreature || (o.lki && o.lki.types && o.lki.types.includes && o.lki.types.includes('creature'))) : o.def.types.has(r.noun))).length; }
-  if (r.what === 'fixed' && (r.upTo || r.energy)) return r.value;
+  if (r.what === 'fixed' && (r.upTo || r.energy || r.counterWords)) return r.value;   // (T47 counterWords: 'a +1/+1 counter')
   if (r.what === 'count' && r.count === 'turn') return turnTally(g, r, ctx);   // P35d
   // P35e: what the step before it did (its own record; none: the step did not run, null = a gap)
   if (r.what === 'count' && r.count === 'step' && r.kindF) {
@@ -785,6 +789,51 @@ function ownAmount(g, r, ctx) {
     const opp = p.self ? null : p.opp; if (!opp) return 0;   // you are not attacked by your own creatures
     return g.bf.filter(o => o.attacking && g.isCreature(o) && g.attackPlan && g.attackPlan.get(o) === opp).length;
   }
+  // T47 (read/amount.js ppFamily): the player the effect is about (ctx.tpNow, else the event's player), or the controller of
+  // the creature the ability targets (else the event's creature, as it last existed)
+  if (r.what === 'count' && r.count === 'pp') {
+    let h = null;
+    if (r.who === 'thatCtl') {
+      let o = null; if (ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || []).find(y => y && y.def); if (x) { o = x; break; } }
+      if (!o && ctx && ctx.evt) o = ctx.evt.obj;
+      if (!o || !o.def) return null;
+      h = o.zone === 'battlefield' ? (o.home || g) : (o.lki && o.lki.g) || o.home || null;
+    } else if (r.who === 'you') h = g;
+    else { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; }
+    if (!h) return null;
+    if (h.eliminated) return 0;
+    if (r.zone !== 'battlefield') return h.you[r.zone].filter(o => !r.cardType || o.def.types.has(r.cardType)).length;
+    return h.bf.filter(o => ppFits(h, o, r.nn, src)).length;
+  }
+  // T47: the distinct values among permanents (ppFamily nouns): mana values, powers, colours, card types, basic land types
+  if (r.what === 'count' && r.count === 'distinct') {
+    let h = g; if (r.who !== 'you') { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; }
+    if (!h) return null;
+    const os = h.bf.filter(o => !(r.other && o === src) && ppFits(h, o, r.nn, src)), vs = new Set();
+    for (const o of os) {
+      if (r.key === 'mv') vs.add(o.def.mv || 0);
+      else if (r.key === 'power' || r.key === 'toughness') { if (h.isCreature(o)) vs.add(h.chars(o)[r.key]); }
+      else if (r.key === 'colour') for (const c of o.def.colors || []) vs.add(c);
+      else if (r.key === 'type') for (const t of o.def.types) { if (['artifact', 'battle', 'creature', 'enchantment', 'land', 'planeswalker', 'kindred'].includes(t)) vs.add(t); }
+      else for (const st of subsOf(h, o)) { if (BASIC_TYPES.has(st)) vs.add(st); }
+    }
+    return vs.size;
+  }
+  // T47: the colours of the cast event's spell, or of the permanent the step before took (as it last existed)
+  if (r.what === 'colours') {
+    let o = null;
+    if (r.of === 'castSpell') o = ctx && ctx.evt && ctx.evt.obj;
+    else { o = ctx && (ctx.removed || (ctx.removedAll && ctx.removedAll[ctx.removedAll.length - 1]) || (ctx.last && ctx.last[0])); if (!o && ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || [])[0]; if (x && x.def) { o = x; break; } } }
+    if (!o || !o.def) return null;
+    return new Set((o.def.colors || []).filter(c => 'WUBRG'.includes(c))).size;
+  }
+  // T47: cards / permanents with a name ('cards named Life Burst in each graveyard', 'creatures you control named …')
+  if (r.what === 'count' && r.count === 'named') {
+    const hs = r.whose === 'you' ? [g] : g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+    const nm = String(r.name).toLowerCase();
+    const fits = o => String(o.def.name).toLowerCase() === nm && (!r.cardType || (r.cardType === 'creature' && r.zone === 'battlefield' ? (o.home || g).isCreature(o) : o.def.types.has(r.cardType)));
+    return hs.reduce((k, h) => k + (r.zone === 'battlefield' ? h.bf : h.you[r.zone]).filter(fits).length, 0);
+  }
   // T26 (read/amount.js t26 families)
   if (r.t26 && r.count === 'libYou') return g.you.library.length;
   if (r.t26 && r.count === 'snowSpent') { const o = ctx && ctx.src; return o && o.spentSnow ? o.spentSnow.length : 0; }
@@ -838,6 +887,31 @@ function ownAmount(g, r, ctx) {
     return r.agg === 'total' ? vals.reduce((a, b) => a + Math.max(0, b), 0) : vals.length ? (r.agg === 'least' ? Math.min(...vals) : Math.max(...vals)) : 0;
   }
   return undefined;
+}
+/** T47: does a permanent fit a ppFamily noun ({ cols, words }: colours, card types, supertypes, subtypes, tapped …)? */
+function ppFits(h, o, nn, src) {
+  if (!nn) return false;
+  if (nn.cols && !nn.cols.some(c => (o.def.colors || []).includes(c))) return false;
+  if (nn.kw && !kwOf(h, o, nn.kw)) return false;
+  return nn.words.every(w => {
+    if (w === 'permanent') return true;
+    if (w === 'creature') return h.isCreature(o);
+    if (w === 'land') return !!o.def.isLand || o.def.types.has('land');
+    if (w === 'token') return !!o.isToken;
+    if (w === 'nontoken') return !o.isToken;
+    if (w === 'basic') return o.def.supertypes.has('basic');
+    if (w === 'nonbasic') return !o.def.supertypes.has('basic');
+    if (w === 'legendary') return !!o.def.isLegendary;
+    if (w === 'nonlegendary') return !o.def.isLegendary;
+    if (w === 'tapped') return !!o.tapped;
+    if (w === 'untapped') return !o.tapped;
+    if (w === 'attacking') return !!o.attacking;
+    if (w === 'nonland') return !(o.def.isLand || o.def.types.has('land'));
+    if (w === 'noncreature') return !h.isCreature(o);
+    if (/^non/.test(w)) return !o.def.types.has(w.slice(3));
+    if (CARD_TYPES.has(w) || w === 'battle') return o.def.types.has(w);
+    return hasSub(h, o, w);
+  });
 }
 /**
  * P35d: a count the turn keeps (read/amount.js count 'turn'): life lost (Game#lostThisTurn), cards drawn (drawnThisTurn),
@@ -1307,6 +1381,28 @@ function evalRd(g, rd, ctx, src) {
     case 'never_dealt': return src ? !src.dealtKey : undefined;
     case 'opp_half': return g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) * 2 < STARTING_LIFE);
     case 'either': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === true) ? true : vs.every(v => v === false) ? false : undefined; }   // read/branch.js: "A or B"
+    case 'both': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === false) ? false : vs.every(v => v === true) ? true : undefined; }   // T46: "during your turn, as long as …"
+    // ---- T46 (read/branch.js, static shapes)
+    case 'self_alias': {   // T46: the card's own name as the subject: asked as "this creature" when the source is that card
+      const nm = lc(src && src.def && (src.def.frontName || src.def.name)); if (!src || !(nm === rd.name || nm.startsWith(rd.name + ' ') || nm.startsWith(rd.name + ','))) return undefined;
+      const r = condition(g, rd.cond, ctx); return r == null ? undefined : r;
+    }
+    case 'not': { const r = condition(g, rd.of, ctx); return r == null ? undefined : !r; }   // game.js notCond: a static's "Otherwise"
+    case 'common_colour': {   // the most common colour among all permanents, ties included (each permanent counts once per colour it has)
+      const all = g.table ? g.table.games : [g], n = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+      for (const h of all) for (const o of h.bf) if (o.zone === 'battlefield' && !o.phasedOut) for (const c of new Set(h.chars(o).colors || o.def.colors || [])) if (n[c] != null) n[c]++;
+      const top = Math.max(...Object.values(n)), most = Object.keys(n).filter(c => n[c] === top && top > 0);
+      if (!rd.host) return most.includes(rd.c);
+      const o = src && src.attachedTo; if (!o) return src ? !!rd.neg : undefined;   // (no enchanted creature: the Aura's effect has nothing to apply to)
+      const own = (o.home || g).chars(o).colors || o.def.colors || [], r = own.some(c => most.includes(c));
+      return rd.neg ? !r : r;
+    }
+    case 'zone_any': {   // a graveyard / library of any player ("a single graveyard"); host: the enchanted permanent's controller's
+      const live = (g.table ? g.table.games : [g]).filter(h => !h.eliminated && !h.dead);
+      const hs = rd.host ? (src && src.attachedTo ? [src.attachedTo.home || g] : null) : live;
+      if (!hs) return src ? false : undefined;
+      return hs.some(h => CMP[rd.cmp](h.you[rd.zone].length, rd.n));
+    }
     case 'may': return true;
     case 'unique_most': {   // P25c (read/branch.js): one living player has more life / controls more of a kind than each other
       const T = g.table, live = T ? T.games.filter(h => !h.eliminated) : [g];
@@ -1636,6 +1732,7 @@ function evalRd(g, rd, ctx, src) {
       if (rd.is === 'monarch') return !!h.you.monarch;
       if (rd.spells0) return (h.you.spellsThisTurn || 0) === 0;   // P33d (Impatience)
       if (rd.is === 'poisoned') return (h.you.poison || p.poison || 0) > 0;
+      if (rd.clause) { const r = controlClause(h, rd.clause, null); return r == null ? undefined : r; }   // T46
       if (rd.has) { const r = h.bf.some(o => o.def.types.has(rd.has) || hasSub(h, o, rd.has)); return rd.neg ? !r : r; }
       const stat = x => rd.stat === 'hand' ? x.you.hand.length : rd.stat === 'life' ? x.you.life : rd.stat === 'lands' ? x.bf.filter(o => o.def.isLand).length : x.bf.filter(o => x.isCreature(o)).length;
       if (rd.more === 'you') return stat(h) > stat(g);

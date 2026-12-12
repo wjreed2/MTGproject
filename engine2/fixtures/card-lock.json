@@ -214,10 +214,6 @@
      "the deck check never saw this work: You may put a permanent card from among them onto the battlefield.",
      "the engine can't yet do: You may put a permanent card from among them onto the battlefield."
     ],
-    "Morbid Curiosity": [
-     "the deck check never saw this work: Draw cards equal to the mana value of the sacrificed permanent.",
-     "the engine can't yet do: Draw cards equal to the mana value of the sacrificed permanent."
-    ],
     "N'Yami-Class Mother Ship": [
      "the deck check never saw this work: If you don't put it onto the battlefield, put it into your hand."
     ],
@@ -299,10 +295,6 @@
     "Topography Tracker": [
      "the engine can't yet do: If a creature you control would explore, instead it explores, then it explores again.",
      "the engine can't yet do: When this creature enters, create a Map token. If a creature you control would explore, instead it explores, then it explores again."
-    ],
-    "Zegana, Utopian Speaker": [
-     "the deck check never saw this work: When Zegana enters, if you control another creature with a +1/+1 counter on it, draw a card.",
-     "the engine can't yet do: When Zegana enters, if you control another creature with a +1/+1 counter on it, draw a card."
     ]
    }
   },
@@ -947,9 +939,6 @@
     ],
     "Bloodchief Ascension": [
      "the deck check never saw this work: Whenever a card is put into an opponent's graveyard from anywhere, if this enchantment has three or more quest counters on it, you may have that player lose 2 life."
-    ],
-    "Hancock, Ghoulish Mayor": [
-     "the engine can't yet do: Each other creature you control that's a Zombie or Mutant gets +X/+X, where X is the number of counters on Hancock."
     ],
     "Infesting Radroach": [
      "the deck check never saw this work: Whenever an opponent mills a nonland card, if this creature is in your graveyard, you may return it to your hand."
@@ -1970,11 +1959,7 @@
      "the engine can't yet do: Once each turn, you may pay {0} rather than pay the mana cost for a colorless spell you cast from your hand."
     ],
     "Emrakul, the Promised End": [
-     "the deck check never saw this work: After that turn, that player takes an extra turn.",
-     "the deck check never saw this work: When you cast this spell, you gain control of target opponent during that player's next turn.",
-     "the engine can't yet do: After that turn, that player takes an extra turn.",
-     "the engine can't yet do: This spell costs {1} less to cast for each card type among cards in your graveyard.",
-     "the engine can't yet do: When you cast this spell, you gain control of target opponent during that player's next turn."
+     "the engine can't yet do: This spell costs {1} less to cast for each card type among cards in your graveyard."
     ],
     "Geode Golem": [
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, you may cast your commander from the command zone without paying its mana cost."
@@ -3300,10 +3285,6 @@
      "the engine can't yet do: Whenever a Vehicle you control deals combat damage to a player, flip a coin.",
      "the engine can't yet do: Whenever you win a coin flip, create two tapped Treasure tokens."
     ],
-    "Shadow, Mysterious Assassin": [
-     "the deck check never saw this work: If you do, draw two cards and each opponent loses life equal to the mana value of the sacrificed permanent.",
-     "the engine can't yet do: If you do, draw two cards and each opponent loses life equal to the mana value of the sacrificed permanent."
-    ],
     "Snort": [
      "the deck check never saw this work: Each player may discard their hand and draw five cards.",
      "the deck check never saw this work: Then Snort deals 5 damage to each opponent who discarded their hand this way."
@@ -3818,8 +3799,7 @@
      "the deck check never saw this work: Then it deals damage equal to its power to target creature you don't control."
     ],
     "Viral Spawning": [
-     "the deck check never saw this work: Corrupted — As long as an opponent has three or more poison counters and this card is in your graveyard, it has flashback {2}{G}.",
-     "the engine can't yet do: Corrupted — As long as an opponent has three or more poison counters and this card is in your graveyard, it has flashback {2}{G}."
+     "the deck check never saw this work: Corrupted — As long as an opponent has three or more poison counters and this card is in your graveyard, it has flashback {2}{G}."
     ],
     "War of the Last Alliance": [
      "the deck check never saw this work: The Ring tempts you."

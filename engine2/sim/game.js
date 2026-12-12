@@ -26,6 +26,8 @@ function sacGroupsPay(g, groups, obj) {
   return taken;
 }
 const RB = require('./read/branch');   // P7: conditions read once (cond.rd)
+// T46: the condition "Otherwise" on a static effect, as the negation of the static's first condition (filter.js evalRd 'not'), made once
+const notCond = (c, of) => c._not || Object.defineProperty(c, '_not', { value: { text: c.text, rd: { k: 'not', of, _key: String(c.text == null ? '' : c.text) } } })._not;
 const RM = require('./read/add_mana');
 const RMODAL = require('./read/modal');   // P43: modal effects read once (e.rd)
 // engine2/sim — the goldfish kernel: one player ("you") against three silent opponents.
@@ -168,6 +170,12 @@ function grantStatic(ch, rd, src) {
   }
   // the number of a granted annihilator / crew / mobilize instance (Game#kwParamList)
   if (rd.n != null || rd.mobilize != null) { const kp = ch.kwParam || (ch.kwParam = {}); (kp[rd.kw] = kp[rd.kw] || []).push(rd.mobilize != null ? rd.mobilize : rd.n); }
+}
+/** T45: life every mana ability of this permanent costs on top of its own cost (read/cost.js scope 'self_mana'). */
+function manaLifeOf(d) {
+  if (d._manaLife !== undefined) return d._manaLife;
+  let n = 0; for (const r of d.statics || []) for (const e of ((r.a || r).effects || [])) if (e && e.op === 'cost_increase' && e.rd && e.rd.scope === 'self_mana') n += e.rd.life || 0;
+  Object.defineProperty(d, '_manaLife', { value: n, enumerable: false, configurable: true }); return n;
 }
 class Game {
   // CR 722 (T42): "You control target player during that player's next turn" (Mindslaver). While this seat's turn is controlled
@@ -340,6 +348,12 @@ class Game {
         if (e.inShape) continue;                                 // part of what a permanent is made (layers.js has it)
         // "…, he's a 3/4 Ninja creature and has hexproof": one condition, filed on the first effect only (Kaito).
         if (!e.condition && sibCond && e.duration === 'while_condition' && /^during your turn\b/i.test(sibCond.text || '')) e = Object.assign({}, e, { condition: sibCond });
+        // T46 (Evolved Spinoderm: "This creature has trample as long as it has two or fewer oil counters on it. Otherwise, it has
+        // hexproof"): a static effect whose condition is "Otherwise" holds while the static's first condition does NOT (read/branch.js
+        // k 'otherwise' is a flow word: asked plainly it answered true, so the hexproof was always on)
+        if (e.condition && sibCond && sibCond !== e.condition && (RB.read(e.condition) || {}).k === 'otherwise') e = Object.assign({}, e, { condition: notCond(e.condition, sibCond) });
+        // T46 (So Tiny): a plain pump a later "… instead as long as …" pump replaces (read/pump.js rd.replacedBy) holds only while that condition does not
+        if (e.op === 'pump' && e.rd && e.rd.replacedBy && e.rd.replacedBy.condition) e = Object.assign({}, e, { condition: notCond(e.rd.replacedBy.condition, e.rd.replacedBy.condition) });
         let filter = a.applies_to || (e.target && e.target.object) || null;
         // "This creature and enchanted creature each get +X/+X" with the pair on the effect's target, not applies_to (Nighthowler).
         if (filter && filter.or_self && !filter.text && e.target && e.target.object && /^this creature and enchanted creature$/i.test(String(e.target.object.text || '').trim())) filter = Object.assign({}, filter, { text: e.target.object.text });
@@ -4751,6 +4765,8 @@ class Game {
         if (sac) oneShot = true;
       }
       if (!options.length) continue;
+      { const ml = manaLifeOf(d);   // T45: "Mana abilities of this land cost an additional 1 life to activate" (Thran Portal)
+        if (ml) { if (this.you.life <= 12 + ml || (this.table && this.table.costBanWhy(this, 'life', true))) continue; for (const o of options) o.life = (o.life || 0) + ml; } }
       const choose = (opts, noAlts) => {
         if (!opts.length) return null;
         const every = opts;

@@ -953,6 +953,20 @@ const playerLegal = (g, p, src) => !!p && (p.self ? !g.eliminated && !g.you.prot
  * "…for each card in target opponent's / target player's hand": the amount's player is a target of its own (chosen as the
  * spell or ability goes on the stack: chosenPlayer, keyed by the amount `e.n`); filter.quantity counts that player's hand.
  */
+/** An X/X token's size (read/create_token.js rd.pt) and how many: { X, n }, { skip: words } (X not read) or { none } (no exiled card). */
+function tokenSize(g, e, rd, ctx, n, exiled) {
+  let X;
+  if (rd.pt.x === 'x') { X = Math.max(0, (ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid)) || 0); n = e.n && e.n.kind === 'x' ? 1 : n; }
+  else if (rd.pt.x === 'x_many') X = ctx.x || 0;
+  else if (rd.pt.x === 'hand') { X = g.you.hand.length; n = 1; }
+  else if (rd.pt.x === 'exiled_mv') { const c = ctx.exiledCard || exiled; if (!c) return { none: true }; X = c.def.mv || 0; }
+  else {
+    const v = F.quantity(g, e.n && e.n.kind === 'variable' ? e.n : { kind: 'variable', formula: rd.pt.what }, ctx, null);
+    if (v == null || !Number.isFinite(v)) return { skip: 'token X/X: X not read: ' + rd.pt.what };
+    X = Math.max(0, v); if (!(e.n && e.n.kind === 'fixed')) n = 1;
+  }
+  return { X, n };
+}
 function handCountKey(e) {
   const n = e && e.n, of = n && n.kind === 'count' && n.of;
   // T6: "draw cards equal to the damage dealt to target opponent this turn" (Knollspine Dragon): that opponent is a target too
@@ -3338,12 +3352,17 @@ const OPS = {
     if (sd !== 'you') {
       // "Each player creates…" / "each opponent / target opponent creates…": the other players get theirs on their own
       // battlefields, under their own replacement effects (their doublers, 616.1).
-      if (!g.table || n == null || !Number.isFinite(n) || n <= 0) return false;
+      if (!g.table || ((n == null || !Number.isFinite(n) || n <= 0) && !rd.pt)) return false;
       const td = tokenDef(tok);
       for (const p of oppsFor(g, sd)) {
         const h = p.game; if (!h || h.eliminated) continue;
         if (rd.holdTypes && !holdsType(h, rd.holdTypes)) continue;     // T5 (Fade from History): "each player who controls an artifact or enchantment"
-        const made = makeTokens(h, td, n, rd, ctx, n);
+        // T47 (Inscription of Insight: "target player creates an X/X … token, where X is the number of cards in their hand"): the
+        // X/X is sized for that player (ctx.tpNow), one token unless a number is written; it used to make X tokens of 0/0
+        let d2 = td, n2 = n;
+        if (rd.pt) { const sz = tokenSize(g, e, rd, Object.assign(Object.create(ctx), { tpNow: { opp: p } }), n, null); if (sz.skip) return skip(g, ctx, sz.skip); d2 = Object.assign(Object.create(td), { basePower: sz.X, baseToughness: sz.X, hasPT: true }); n2 = sz.n; }
+        if (n2 == null || !Number.isFinite(n2) || n2 <= 0) continue;
+        const made = makeTokens(h, d2, n2, rd, ctx, n2);
         g.note(`    ${h.name} creates ${made > 1 ? made + '× ' : ''}${td.name} token${made > 1 ? 's' : ''}`);
       }
       if (sd !== 'all') return true;
@@ -3352,17 +3371,11 @@ const OPS = {
     let def = rd.everyBasic ? tokenDef({ name: rd.everyBasic.name, types: 'Land — Plains Island Swamp Mountain Forest', colors: [] }) : tokenDef(tok);
     if (rd.pt) {
       // X/X: the spell's X ("create an X/X …"), X tokens each X/X, the cards in your hand, or X read as it resolves.
-      let X;
-      if (rd.pt.x === 'x') { X = Math.max(0, (ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid)) || 0); n = e.n && e.n.kind === 'x' ? 1 : n; }
-      else if (rd.pt.x === 'x_many') X = ctx.x || 0;
-      else if (rd.pt.x === 'hand') { X = g.you.hand.length; n = 1; }
-      else if (rd.pt.x === 'exiled_mv') { const c = ctx.exiledCard || exiled; if (!c) return false; X = c.def.mv || 0; }
-      else {
-        const v = F.quantity(g, e.n && e.n.kind === 'variable' ? e.n : { kind: 'variable', formula: rd.pt.what }, ctx, null);
-        if (v == null || !Number.isFinite(v)) return skip(g, ctx, 'token X/X: X not read: ' + rd.pt.what);
-        X = Math.max(0, v); if (!(e.n && e.n.kind === 'fixed')) n = 1;
-      }
-      def = Object.assign(Object.create(def), { basePower: X, baseToughness: X, hasPT: true });
+      const sz = tokenSize(g, e, rd, ctx, n, exiled);
+      if (sz.none) return false;
+      if (sz.skip) return skip(g, ctx, sz.skip);
+      n = sz.n;
+      def = Object.assign(Object.create(def), { basePower: sz.X, baseToughness: sz.X, hasPT: true });
     }
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'token count: ' + ((e.n && e.n.formula) || e.text || ''));
     if (ctx.copyMade && tok && tok.name === 'Copy Token') return false;      // the copy was already made by the effect that chose what to copy

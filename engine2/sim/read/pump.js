@@ -229,6 +229,19 @@ function parse(def) {
     const e = (sts[i].effects || []).find(x => x && x.op === 'pump'), p = (sts[i - 1].effects || []).find(x => x && x.op === 'pump');
     if (e && p && e.condition && !p.condition && e.rd && p.rd && /\binstead\b/i.test((e.text || '') + ' ' + (sts[i].text || ''))) Object.defineProperty(p.rd, 'insteadBy', { value: e, enumerable: false, configurable: true });
   }
+  // T46 (So Tiny, Mind Carver, Precipitous Drop): "Enchanted creature gets -2/-0. It gets -6/-0 instead as long as <condition>":
+  // the conditional pump REPLACES the plain one before it (same static or the static record before it), it does not add to it.
+  // The plain pump is marked rd.replacedBy (non-enumerable: the later effect) and Game#continuous leaves it out while the later
+  // condition holds. Asked plainly both applied (So Tiny gave -8/-0).
+  const sp = [];
+  for (const r of def.statics || []) for (const e of (r && r.a && r.a.effects) || []) if (e && e.op === 'pump') sp.push({ e, a: r.a });
+  sp.forEach(({ e, a }, i) => {
+    if (!e.condition || !e.condition.text || i === 0 || !/\binstead\b/i.test(String(e.text || '') + ' ' + String(a.text || '').replace(/^.*?(?=\bit gets\b)/i, ''))) return;
+    const prev = sp[i - 1].e; if (prev.condition || !prev.rd || prev.rd.replacedBy) return;
+    const ft = x => String(((x.a.applies_to || (x.e.target && x.e.target.object)) || {}).text || '').toLowerCase();
+    if (sp[i - 1].a !== a && ft(sp[i - 1]) !== ft({ e, a })) return;
+    Object.defineProperty(prev.rd, 'replacedBy', { value: e, enumerable: false, configurable: true });
+  });
 }
 
 /**

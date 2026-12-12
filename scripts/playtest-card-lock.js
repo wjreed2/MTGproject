@@ -234,6 +234,10 @@ function useGaps(def) {
         if (rr && rr.kws && (nul(neg, { obj }) || pnul(neg, {}))) out.push({ part: 'words:condition', reason: 'static condition not read: ' + e.condition.text });
       }
       if (!e || !STATIC_FILTER_OPS.has(e.op)) continue;   // the effects Game#continuous matches against the filter (permanents; not spells, not a soulbond pair)
+      // T46 (So Tiny: "-2/-0. It gets -6/-0 instead as long as …" gave -8/-0): a conditional static effect that replaces an earlier
+      // one ("instead") is played as a replacement only for pumps (read/pump.js rd.replacedBy, Game#continuous); any other op
+      // adds to what it should replace, silently
+      if (e.condition && e.condition.text && e.op !== 'pump' && /\binstead\b/i.test(String(e.text || '') + ' ' + String(a.text || ''))) out.push({ part: 'words:condition', reason: 'static "instead" not replaced: ' + e.condition.text });
       // T4 (label-word table: Clamavus 'for each +1/+1 counter on it' filed as a condition, K-9 'As long as K-9 is untapped'):
       // Game#_chars asks a layer effect's own condition through filter.condition with { src, obj }; null there records
       // 'static condition: …' / 'grant_keyword: condition not read' in play and the effect does nothing. Asked on both probes.
@@ -579,7 +583,10 @@ function qtyGaps(def) {
   const F = require('../engine2/sim/filter');
   let RT = null; try { RT = require('../engine2/sim/read/create_token'); } catch (_) { RT = null; }
   const ask = (q, a) => nullOn(g => { const obj = { def, zone: 'battlefield', id: -1, counters: {}, owner: g, controller: g, home: g };
-    return F.quantity(g, q, { src: obj, x: 1, amount: 1, evt: { amount: 1, obj }, discarded: [], removedAll: [], died: [], activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '' }, null); });
+    // (T47: a count of the player the effect is about, read/amount.js ppFamily: in play the effect names that player, ctx.tpNow /
+    // the event's; the probe gives it one, the controller)
+    let pp = null; try { pp = RAM.read(q); } catch (_) { pp = null; }
+    return F.quantity(g, q, Object.assign({ src: obj, x: 1, amount: 1, evt: { amount: 1, obj }, discarded: [], removedAll: [], died: [], activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '' }, pp && pp.count === 'pp' && pp.perPlayer ? { tpNow: { self: true } } : {}), null); });
   const seen = new Set();
   const hit = (q, a, what) => { const k = what + '|' + JSON.stringify(q); if (seen.has(k)) return; seen.add(k); if (ask(q, a)) out.push({ part: 'words:quantity', reason: what }); };
   // D15 (DET5, D4d audit: Hellhole Rats "that card's mana value", ctx.discarded an array read as a card): an amount whose
