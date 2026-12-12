@@ -14,7 +14,7 @@
 //                          card from its graveyard (`it` 'self')
 //            'gy_target'   target card(s) in a graveyard (115.1, chosen as it goes on the stack): `gy` 'any' | 'you' | 'opp'
 //                          | 'single' ("from a single graveyard"), `n` the most (`upTo`), `nX` true for "up to X"
-//            'graveyard'   cards from graveyards that are not targets: `whose` 'you' | 'opp' | 'any' (any player's) | 'target' (the target player's) |
+//            'graveyard'   cards from graveyards that are not targets (`random`: "at random", T26): `whose` 'you' | 'opp' | 'any' (any player's) | 'target' (the target player's) |
 //                          'each_player' | 'each_opponent' | 'that'; with no player named the controller chooses among them all; `whole` the whole
 //                          graveyard (or all cards of the filter)
 //            'hand'        cards from a hand: `whose` 'you' | 'target' | 'that' | 'each_opponent'; `chooser` 'you' (you
@@ -251,7 +251,9 @@ function classify(e, rd, w, at, def, a) {
     // RF3 (who chooses, 109.4): "Target player exiles a card from their graveyard" (Relic of Progenitus, Scrabbling Claws,
     // Graveyard Shovel): that player is the one who exiles, so that player chooses the card (it is not targeted)
     const chooser = !whole && /^(?:then )?(?:target player|target opponent|that player) exiles (?:a|an|one|two|three|x|up to (?:one|two|three|x)) [^.]*?\bfrom (?:their|his or her) graveyard\b/.test(w) ? 'owner' : undefined;
-    return set('graveyard', chooser ? { whose, whole, chooser } : { whose, whole });
+    // T26: "exile a card at random from your graveyard" (Arcane Bombardment, Kefka, Tersa): chosen at random, by nobody
+    const random = !whole && /\bexile (?:an? |one |two |three )?[^.]*?\bat random from\b[^.]*\bgraveyards?\b/.test(w) || undefined;
+    return set('graveyard', Object.assign(chooser ? { whose, whole, chooser } : { whose, whole }, random ? { random } : {}));
   }
 
   // several zones at once ("search … graveyard, hand, and library", "from their graveyard or hand", "a permanent or a card from

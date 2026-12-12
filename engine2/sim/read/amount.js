@@ -160,6 +160,11 @@ function family(s) {
   if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness) among ()attacking creatures$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: 'attacking creatures', attacking: true };
   // T6: 'for each card drawn this way' (Struggle for Project Purity, Ancient Excavation): the cards the draw before it drew (ctx.drawnWay)
   if (/^for each cards? drawn this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };
+  // T26: 'the number of cards in your library' (Enter the Infinite, Thassa's Oracle): counted as the effect resolves
+  if (/^the number of cards in your library$/.test(s)) return { what: 'count', count: 'libYou', t26: true };
+  // T26: 'for each {S} spent to cast this spell' (Search for Glory, Tundra Fumarole): the mana from snow sources spent on it
+  // (Game#cast obj.spentSnow, one entry per unit)
+  if (/^for each \{s\} spent to cast this spell$/.test(s)) return { what: 'count', count: 'snowSpent', t26: true };
   // T22: 'the number of creatures attacking you' (Arachnogenesis): every creature whose controller attacks this player with it
   if (/^the number of creatures attacking you$/.test(s)) return { what: 'count', count: 'attackingYou', t22: true };
   // T25: "the number of differently named lands you control" (All-Fates Scroll; K5's strange new worlds): the distinct names among

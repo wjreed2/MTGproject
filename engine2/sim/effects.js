@@ -468,10 +468,17 @@ function copyTargets(g, item, cctx, effs, newT, spread, isCounter) {
   if (ic.tpPick) cctx.tpPick = new Map(ic.tpPick);
   if (ic.anyPick) cctx.anyPick = new Map(ic.anyPick);
   if (ic.pickMoves) cctx.pickMoves = new Map(ic.pickMoves);
+  // T26: a copy another player controls (Chain of Smog's target copying it, Hive Mind) keeps the same target players, seen
+  // from its new controller: the player picks are relative to the seat ({ self } / { opp })
+  if (item.g && item.g !== g && g.table) {
+    const seen = p => { if (!p || typeof p !== 'object' || p.obj) return p; const who = p.self ? item.g : p.opp && p.opp.game; if (!who) return p; return Object.assign({}, p, who === g ? { self: true, opp: undefined } : { self: undefined, opp: g.opps.find(q => q.game === who) || p.opp }); };
+    for (const m of [cctx.tpPick, cctx.anyPick]) if (m) for (const [k, p] of m) m.set(k, seen(p));
+    if (ic.tpLast) cctx.tpLast = seen(ic.tpLast);
+  } else if (ic.tpLast) cctx.tpLast = ic.tpLast;
   if (newT === 'keep' || !g.table) return;
   const change = newT === 'forced' || !g.pilot.chooseNewTargets || g.pilot.chooseNewTargets(g, item, cctx.src, cctx);
   if (!change) return;
-  const fresh = Object.assign({}, cctx, { picked: new Map(), announced: new Set(), tpPick: null, anyPick: null, pickMoves: null, aim: null, told: null });
+  const fresh = Object.assign({}, cctx, { picked: new Map(), announced: new Set(), tpPick: null, tpLast: undefined, anyPick: null, pickMoves: null, aim: null, told: null });
   // a copy of a counterspell: the spell it counters is chosen again (AI: one not yet aimed at first)
   if (isCounter && ic.aim && ic.aim.kind === 'spell') {
     const T = g.table, cands = T.stack.filter(it => it.kind === 'spell' && it !== item && it.obj && it.obj.zone === 'stack' && it.obj !== cctx.src);
@@ -559,6 +566,24 @@ function copyGains(g, t, gains) {
     const at = t.bfEntries || 0;
     later(g, { src: t }, 'end', () => { if (t.zone === 'battlefield' && (t.bfEntries || 0) === at && !t.neutered) (t.home || g).sacrifice(t); });
   }
+}
+/**
+ * T26: an AI offered "that player may copy this spell" (Chain of Smog, Chain of Vapor) copies it only when the copy, its
+ * targets chosen again by that player, would aim only at other players and their things, and a target player of a discard
+ * has a card to discard (or the chain of copies between two empty-handed players never ends). Returns the copy's targets
+ * (the copy keeps them), or null.
+ */
+function thatCopyWorth(h, it) {
+  if (!it || !it.obj || !h.table) return null;
+  const effs = (it.obj.def.statics || []).flatMap(r => r.a.effects || []);
+  const fresh = { src: it.obj, spell: true, picked: new Map(), announced: new Set(), tpPick: null, anyPick: null };
+  const sp0 = h.spreadTargets; h.spreadTargets = new Set(it.ctx ? h.aimedBy(it.ctx) : []);   // (as copyTargets will choose them)
+  try { announce(h, effs, fresh); } catch (err) { return null; } finally { h.spreadTargets = sp0; }
+  const objs = [...fresh.picked.values()].flat().filter(Boolean), pls = [...(fresh.tpPick || new Map()).values()].filter(Boolean);
+  if (!objs.length && !pls.length) return null;
+  if (objs.some(o => o.def && !h.isForeign(o)) || pls.some(p => p.self)) return null;
+  const discards = effs.some(e => e.op === 'discard');
+  return discards && pls.some(p => p.opp && p.opp.game && !p.opp.game.you.hand.length) ? null : fresh;
 }
 /** Copies of an ability on the stack (707.10): same source, same effects, its targets kept or chosen again (copyTargets). */
 function copyStackAbility(g, it, n, newT) {
@@ -2651,6 +2676,9 @@ const OPS = {
       case 'any_player': players = seatsFrom(living()); break;
       case 'defending': { const d = ctx.evt && ctx.evt.opp; players = d && d.game && !d.dead ? [d.game] : oppsFor(g, side(e, ctx, 'opp1')).map(p => p.game); break; }
       default: {                                                         // target / that / controller: the player the ability chose or is about
+        // T26: "Return target nonland permanent to its owner's hand. Then that permanent's controller may sacrifice a land"
+        // (Chain of Vapor): the controller of the permanent this spell just removed, another player's too (side() says 'none')
+        if (rd.who === 'controller' && ctx.removed && ctx.thatController && !ctx.trigger && e.target && e.target.who === 'controller') { players = ctx.thatController.eliminated ? [] : [ctx.thatController]; break; }
         const s = side(e, ctx, 'opp1');
         players = s === 'you' ? [g] : s === 'all' ? seatsFrom(living()) : oppsFor(g, s).map(p => p.game);
         // an AI's untargeted "that player" with no choice made: the opponent with the fewest things to choose between
@@ -3008,6 +3036,28 @@ const OPS = {
         const nA = hb.takeControl(A, {}), nB = ha.takeControl(B, {});
         if (!nA || !nB) return false;
         ctx.last = [nA, nB]; T.settle(); return true;
+      }
+      case 'put_exiled': {
+        // T26: cards the exile before it exiled (ctx.last: the cards, or this player's stand-ins for another player's), put onto
+        // the battlefield under this player's control; "any number of" / "you may": chosen (the person is asked)
+        if (ctx.announcing) return false;
+        const ok = o => o && o.zone === 'exile' && (rd.kind === 'permanent' ? o.def.isPermanent : rd.kind === 'creature' ? o.def.isCreature : o.def.types.has(rd.kind));
+        const cands = (ctx.last || []).filter(ok);
+        if (!cands.length) return false;
+        let picks;
+        if (rd.n === 'any') picks = (g.pilot.chooseCards(g, cands, cands.length, 'battlefield', `${src ? src.def.name + ': p' : 'P'}ut any number of ${rd.kind} cards onto the battlefield under your control`) || []).filter(o => cands.includes(o));
+        else picks = cands.length === 1 && !rd.may ? cands : (g.pilot.chooseCards(g, cands, 1, 'battlefield', `${src ? src.def.name + ': p' : 'P'}ut a ${rd.kind} card onto the battlefield under your control`) || []).filter(o => cands.includes(o)).slice(0, 1);
+        if (!picks.length && !rd.may && rd.n === 1) picks = [cands[0]];
+        const out = [];
+        for (const o of picks) {
+          const h = (T ? T.games : [g]).find(x => x.you.exile.includes(o)) || g;
+          const q = h === g ? o : g.borrow(h, o, 'quiet');
+          if (!q) continue;
+          g.move(q, 'battlefield');
+          if (q.zone === 'battlefield') { out.push(q); g.note(`    ${q.def.name} → battlefield under ${g.name}'s control`); }
+        }
+        ctx.last = out; if (out.length) T.settle();
+        return out.length > 0;
       }
       case 'random': {
         // one of every creature on the battlefield, chosen at random (yours too); not a target
@@ -3468,7 +3518,12 @@ const OPS = {
     if (rd.form === 'prepared') return prepareSelf(g, ctx);
     // Who: what this ability just made ("That token gains haste"), the creature the pump before it targeted, or the
     // effect's own target / subject (ownTargets).
-    const made = rd.lastRef && !(rd.anaphor && ctx.aimed && ctx.aimed.length) && ctx.last && ctx.last.length;
+    // T26: "it gains …" in an ability whose words target nothing (Akiri: "tap that creature and it gains indestructible"): the
+    // data's target is invented; "it" is what the step before acted on, never a choice
+    const abT = (ctx.rec && ctx.rec.a && ctx.rec.a.text) || ctx.abilityText || '';
+    const noAim = rd.lastRef && rd.anaphor && !!abT && !/\btarget\b/i.test(String(abT)) && /^(?:and )?it gains\b/i.test(String(e.text || '').trim());
+    if (noAim && ctx.announcing) return false;
+    const made = rd.lastRef && (noAim || !(rd.anaphor && ctx.aimed && ctx.aimed.length)) && ctx.last && ctx.last.length;
     const targets = made ? ctx.last.filter(o => o.zone === 'battlefield')
       : (rd.afterPump || (rd.anaphor && !e.target)) && ctx.aimed && ctx.aimed.length ? chosen(g, e, ctx, () => ctx.aimed.filter(o => o.zone === 'battlefield'))
       : ownTargets(g, e, ctx, Object.assign(permWide(e) ? { creatures: false } : {}, { anyController: true }));
@@ -4577,6 +4632,18 @@ const OPS = {
       w.attachedTo = null; w.ts = require('./blank').stamp(g); g.dirty();
       return true;
     }
+    // T26 (Akiri): "unattach an Equipment from a creature you control": the controller chooses one (the person is asked)
+    if (rd.form === 'unattach_choose') {
+      if (ctx.announcing) return false;
+      const eqs = g.bf.filter(o => o.zone === 'battlefield' && (o.def.isEquipment || o.def.types.has('equipment')) && o.attachedTo && o.attachedTo.zone === 'battlefield' && (o.attachedTo.home || g) === g && g.isCreature(o.attachedTo));
+      if (!eqs.length) return false;
+      const w = eqs.length === 1 ? eqs[0] : (g.pilot.chooseCards(g, eqs, 1, 'unattach', `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose an Equipment to unattach`) || []).filter(o => eqs.includes(o))[0] || eqs[0];
+      const host = w.attachedTo;
+      g.note(`    ${w.def.name} becomes unattached from ${host.def.name}`);
+      w.attachedTo = null; w.ts = require('./blank').stamp(g); g.dirty();
+      ctx.last = [host];
+      return true;
+    }
     if (rd.form === 'target') {
       // "Attach it / this Equipment to target creature [you control / an opponent controls]" (reconfigure too)
       const f = (e.target && e.target.object) || { types: ['creature'] };
@@ -5014,6 +5081,7 @@ const OPS = {
       // of 'exiled_with': the card exiled with this permanent; of 'last': one the earlier clause exiled, each cast once
       const done = ctx.castCopied || (ctx.castCopied = new Set());
       const ex = rd.of === 'last' ? (ctx.last || []).filter(o => o && o.zone === 'exile' && !done.has(o)) : (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || ctx.src.imprinted === o);
+      if (rd.all) { let any = false; for (const c of ex) { if (g.over) break; done.add(c); any = g.castCopyOf(c, ctx.src.def.name) || any; } if (!ex.length) g.note('    no exiled card: nothing to copy'); return any; }   // T26 (Arcane Bombardment): each one, each copy cast or not
       const card = ex.length > 1 ? (g.pilot.chooseCards(g, ex, 1, 'copy') || [])[0] || ex[0] : ex[0];
       if (!card) { g.note('    no exiled card: nothing to copy'); return false; }
       done.add(card);
@@ -5060,7 +5128,21 @@ const OPS = {
       if (!(h.pilot.chooseMay ? h.pilot.chooseMay(h, ctx, 'copy ' + cardName(ctx)) : false)) { g.note(`    ${h.name} does not copy ${cardName(ctx)}`); return false; }
       return copyStackSpell(h, items[0], 1, null, { newTargets: rd.newTargets }) || false;
     }
-    if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'copy ' + items.map(x => (x.obj ? x.obj.def.name : x.label || 'that ability')).join(', '))) return false;
+    // T26 copier 'that': the player the spell named (its target player, or the controller of the permanent it removed: Chain
+    // of Vapor's "that permanent's controller ... If the player does, they may copy this spell"); that player is asked
+    let cp = g;
+    if (rd.copier === 'that') {
+      const tp = (ctx.tpPick && [...ctx.tpPick.values()].filter(Boolean).pop()) || ctx.tpLast;   // (a copy's: its own target player)
+      cp = rd.thatIs === 'removed_controller' ? ctx.thatController || null : rd.thatIs === 'target_player' ? (tp && tp.self ? g : tp && tp.opp && tp.opp.game ? tp.opp.game : null) : null;
+      if (!cp) { g.skip(cardName(ctx), 'copy: no player for "that player" (' + String(rd.words).slice(0, 60) + ')'); return false; }
+      if (cp.eliminated) return false;
+    }
+    let aiAims = null;   // (an AI copier's new targets, chosen as it decides: thatCopyWorth)
+    if (rd.copier === 'that' && cp !== g && !cp.isHuman) {
+      aiAims = items.map(it => thatCopyWorth(cp, it));
+      if (!aiAims.every(Boolean)) { cp.note(`    ${cp.name} does not copy ${ctx.src ? ctx.src.def.name : 'it'}`); return false; }
+    }
+    if (rd.may && cp.pilot.chooseMay && !cp.pilot.chooseMay(cp, ctx, 'copy ' + items.map(x => (x.obj ? x.obj.def.name : x.label || 'that ability')).join(', '))) return false;
     if (rd.once && ctx.src) { const key = T ? T.turnId() : g.turnKey; if (ctx.src.copyOnce === key) return false; ctx.src.copyOnce = key; }
     let aims = null, n;
     if (rd.n.k === 'fixed') n = rd.n.n;
@@ -5076,7 +5158,8 @@ const OPS = {
     let any = false;
     for (const it of items) {
       if (it.kind === 'ability') { any = copyStackAbility(g, it, n, rd.newTargets) || any; continue; }
-      const copiers = rd.copier === 'each_other' && T ? T.games.filter(h => h !== it.g && !h.eliminated) : [g];
+      const copiers = rd.copier === 'each_other' && T ? T.games.filter(h => h !== it.g && !h.eliminated) : [cp];
+      if (aiAims) { const f = aiAims[items.indexOf(it)]; any = copyStackSpell(cp, Object.assign({}, it, { g: cp, ctx: Object.assign({}, it.ctx, { picked: f.picked, announced: f.announced, tpPick: f.tpPick, anyPick: f.anyPick, tpLast: undefined }) }), n, null, { newTargets: 'keep', except: rd.except, gains: rd.gains }) || any; continue; }
       for (const h of copiers) any = copyStackSpell(h, it, n, null, { newTargets: rd.newTargets, except: rd.except, aims, gains: rd.gains }) || any;
     }
     return any;
@@ -6471,7 +6554,10 @@ function tapPicks(g, e, ctx, rd, verb) {
   switch (rd.form) {
     case 'self': if (ctx.announcing) return null; return onBf(ctx.src) ? [ctx.src] : [];
     case 'attached': if (ctx.announcing) return null; return ctx.src && onBf(ctx.src.attachedTo) ? [ctx.src.attachedTo] : ctx.src && onBf(ctx.src.pacifies) ? [ctx.src.pacifies] : [];   // (an opponent's creature an Aura shut down: Game's Pacifism path, Ringing Strike Mastery)
-    case 'event': { if (ctx.announcing) return null; const o = ctx.evt && ctx.evt.obj; return onBf(o) && (ctx.evt.objEntry == null || (o.bfEntries || 0) === ctx.evt.objEntry) ? [o] : []; }
+    case 'event': { if (ctx.announcing) return null;
+      // T26: an activated ability's "that creature" with no event: the one creature the step before acted on (Akiri)
+      if (!ctx.evt && !ctx.trigger) { const l = ctx.last && ctx.last.length === 1 ? ctx.last[0] : null; return onBf(l) ? [l] : []; }
+      const o = ctx.evt && ctx.evt.obj; return onBf(o) && (ctx.evt.objEntry == null || (o.bfEntries || 0) === ctx.evt.objEntry) ? [o] : []; }
     case 'aimed': if (ctx.announcing) return null; return ((ctx.aimed && ctx.aimed.length) ? ctx.aimed : g.aimedBy(ctx)).filter(o => onBf(o) && legalTarget(g, o, ctx));   // (K8b: a spell's earlier target, Code of Constraint: ctx.picked when nothing set ctx.aimed)
     case 'made': if (ctx.announcing) return null; return (ctx.last || []).filter(onBf);
     case 'those': {
@@ -6726,7 +6812,7 @@ function exileBy(g, e, ctx, rd) {
       if (rd.whose === 'you') {
         const cands = g.you.graveyard.filter(o => o !== ctx.src && F.matches(g, ff, o, ctx.src));
         const n = rd.whole ? cands.length : Math.min(cands.length, (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1);
-        const picks = rd.whole ? cands : g.pilot.chooseExileFromGraveyard(g, cands, n);
+        const picks = rd.whole ? cands : rd.random ? randomPick(g, cands, n) : g.pilot.chooseExileFromGraveyard(g, cands, n);
         for (const o of picks) exileCard(g, o, rd);
         ctx.last = picks;
         return picks.length > 0;
@@ -6750,13 +6836,14 @@ function exileBy(g, e, ctx, rd) {
       if (!hs.length && g.table && !every) {
         const from = g.livingOpps().map(p => p.game).concat(rd.whose === 'any' ? [g] : []);
         const pool = [].concat(...from.map(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, null))));
-        const take = rd.whole ? pool : choose(pool, count);
+        const take = rd.whole ? pool : rd.random ? randomPick(g, pool, Math.min(count, pool.length)) : choose(pool, count);
         for (const h of from) takeFrom(h, take.filter(c => h.you.graveyard.includes(c)));
         return did > 0;
       }
       for (const h of hs) {
         const cands = h.you.graveyard.filter(c => F.matches(h, ff, c, null));
         // RF3: "target player exiles a card from their graveyard": that player chooses (read/exile.js chooser 'owner')
+        if (rd.random) { takeFrom(h, randomPick(g, cands, Math.min(count, cands.length))); continue; }   // T26: at random (Kefka: from each opponent's)
         if (rd.chooser === 'owner' && !rd.whole) { const k = Math.min(count, cands.length); takeFrom(h, (h.pilot.chooseExileFromGraveyard(h, cands, k) || []).filter(c => cands.includes(c)).slice(0, k)); continue; }
         takeFrom(h, rd.whole ? cands : choose(cands, count));
       }

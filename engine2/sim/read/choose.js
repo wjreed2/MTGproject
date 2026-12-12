@@ -189,7 +189,7 @@ function spellChoice(def) {
   if ((m = /^choose a number between (\d+) and (\d+)\./.exec(t))) return { kind: 'number', lo: +m[1], hi: +m[2] };
   // T20: "Each player chooses a creature type." (Harsh Mercy, Patriarch's Bidding): each player, in turn order from the caster (each)
   if (/^each player chooses a creature type\./.test(t)) return { kind: 'creature_type', each: true, spare: /\baren'?t of a type chosen this way\b/.test(t) };
-  if (/(?:^|\. )choose a creature type\b/.test(t) && !/\bas [^.]*\benters\b/.test(t)) return { kind: 'creature_type', spare: /\b(?:aren'?t|isn'?t|not) of the chosen type\b/.test(t) };   // spare: a sweeper of the rest (Kindred Judgment, Raise the Palisade)
+  if (/(?:^|\. |\n)choose a creature type\b/.test(t) && !/\bas [^.]*\benters\b/.test(t)) return { kind: 'creature_type', spare: /\b(?:aren'?t|isn'?t|not) of the chosen type\b/.test(t) };   // spare: a sweeper of the rest (Kindred Judgment, Raise the Palisade)
   return null;
 }
 

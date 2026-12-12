@@ -62,6 +62,10 @@ function readWords(s0, at, def) {
   const haste = /\b(?:it|that creature|they|those creatures|the creature) gains? haste\b|\band it gains haste\b|gain haste\b/.test(ab);
   // "Choose a creature at random. You gain control of that creature until end of turn." (The Nipton Lottery): no target
   if ((m = /^choose a (creature|permanent) at random\. you gain control of that (?:creature|permanent)( until end of turn)?$/.exec(s))) return { form: 'random', noun: m[1], dur: m[2] ? 'eot' : 'perm', untap, haste };
+  // T26: "then put a creature card from among them onto the battlefield under your control" (Lord of the Void), "then you may
+  // put any number of land cards that player owns from exile onto the battlefield under your control" (Oblivion Sower): of the
+  // cards the exile before it exiled (ctx.last), not a target
+  if ((m = /^put (a|an|any number of) (creature|land|artifact|enchantment|permanent) cards? (?:from among them|that player owns from exile) onto the battlefield under your control$/.exec(s))) return { form: 'put_exiled', n: m[1] === 'any number of' ? 'any' : 1, kind: m[2], may, dur: 'perm' };
   // the Aura's own static
   if ((m = /^you control enchanted (creature|permanent|land|artifact|planeswalker|enchantment|artifact creature)$/.exec(s))) return { form: 'aura', dur: 'enchanted', kind: m[1] };
   // Twist Allegiance
