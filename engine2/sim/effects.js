@@ -2786,6 +2786,7 @@ const OPS = {
       }
     }
     players = players.filter(Boolean);
+    if (rd.lostLife) players = players.filter(h => h.lostThisTurn() > 0);   // T65: "each opponent who lost life this turn" (Papalymo Totolymo)
     const candsOf = h => {
       let cs = h.bf.filter(o => F.matches(h, Object.assign({}, rd.f, { controller: null }, rd.gm ? { text: null } : {}), o, ctx.src));
       if (rd.anyOf) cs = cs.filter(o => rd.anyOf.some(x => F.matches(h, Object.assign({ types: ['permanent'] }, x), o, ctx.src)));   // "a Plains or a white permanent" (Omen of Fire)

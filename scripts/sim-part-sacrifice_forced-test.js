@@ -12,6 +12,7 @@
 // Steps: those of scripts/sim-part-destroy-test.js, plus
 //   sacPick  { seat: ["Card", …] }  that seat's pilot sacrifices these first (shows WHO chose: the affected player)
 //   order    ["op", "op2", "me"]   the seats in the order they were asked to choose what to sacrifice
+//   lose     { "op": 2 }             that seat loses that much life (life lost this turn)
 //   upkeep   "seat"                that seat's upkeep begins (its upkeep triggers, and other seats' "each upkeep" ones)
 //   active   "seat"                whose turn it is
 //   keepCmd  { seat: true|false }  whether that seat's owner moves its sacrificed commander to the command zone (903.9a)
@@ -120,6 +121,9 @@ function runRow(r) {
       for (const s of [].concat(st.graveyard)) put(s, 'graveyard');
     } else if (st.handCards) {
       for (const [seat, names] of Object.entries(st.handCards)) for (const n of names) put(seat + ':' + n, 'hand');
+    } else if (st.lose) {                    // T65: that seat loses that much life (Game#loseLife: counts as life lost this turn)
+      for (const [seat, n] of Object.entries(st.lose)) G(seat).loseLife(n);
+      settle();
     } else if (st.life) {
       for (const [seat, n] of Object.entries(st.life)) G(seat).you.life = n;
     } else if (st.cast) {

@@ -241,6 +241,10 @@ function classify(e, rd, w0, at, def, a) {
   // no subject continues the sentence's subject, which the data names.
   { const SUBJ = { each_opponent: 'each opponent', target_opponent: 'target opponent', each_player: 'each player', target_player: 'target player' };
     if (/^(?:may )?sacrifices /.test(w) && SUBJ[who0]) w = SUBJ[who0] + ' ' + w; }
+  // "Each opponent who lost life this turn sacrifices …" (Papalymo Totolymo): only those players (Game#lostThisTurn, read
+  // as it resolves); the data's condition "who lost life this turn" is these words
+  { const lm = /^(each opponent|each player) who lost life this turn /.exec(w);
+    if (lm) { w = lm[1] + ' ' + w.slice(lm[0].length); rd.lostLife = true; if (/^who lost life this turn$/.test(cond)) rd.condRead = true; } }
   rd.words = w;
 
   // ---- who ----
