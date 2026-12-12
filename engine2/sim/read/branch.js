@@ -252,6 +252,10 @@ const READ = [
   [/^(?:activate only )?(?:if|as long as) you'?ve cast (\w+) or more ([a-z]+) spells this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'cast_kind', kind: m[2], n: num(m[1]) })],
   [/^(?:activate only )?if you created a token this turn$/, () => ({ k: 'turn', what: 'token' })],
   [/^if you had a land enter the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'land_entered' })],
+  // T31: "as long as you had another creature enter the battlefield under your control this turn" (Saddled Rimestag, Bellowing
+  // Elk), "as long as an artifact entered the battlefield under your control this turn" (Sentinel Sarah Lyons): Game#move enteredLog
+  [/^(?:if|as long as) you had (another|an?) (creature|artifact) enter the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[2], other: m[1] === 'another' })],
+  [/^(?:if|as long as) an? (creature|artifact) entered the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[1], other: false })],
   [/^if you sacrificed an? ([a-z]+) this turn$/, m => ({ k: 'turn', what: 'sacrificed', word: m[1] })],
   // ---- coin flips (one flip per resolution, filter.js flipCoins; "flip until you lose" stops at two wins)
   [/^(?:flip a coin\. )?if you (win|lose) (?:the|a|that) (?:coin )?flip$/, m => ({ k: 'flip', win: m[1] === 'win' })],

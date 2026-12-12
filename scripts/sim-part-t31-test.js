@@ -84,6 +84,7 @@ for (const r of table.rows) {
       else if (st.aiType) { for (const [seat, v] of Object.entries(st.aiType)) H.G(seat).pilot.chooseCreatureType = () => v; }   // an AI seat's creature type
       else if (st.aiPay) { for (const [seat, v] of Object.entries(st.aiPay)) H.G(seat).pilot.payUnless = () => v; }   // T31: an AI seat's answer to every tax it may pay
       else if (st.pool) { for (const [seat, u] of Object.entries(st.pool)) { H.G(seat).you.pool = u.slice(); H.G(seat).dirty(); } }   // T31: that seat's unspent mana now
+      else if (st.noActivated) { const R = H.ref(st.noActivated); const n = (R.o.def.activated || []).filter(r => R.g.activatable(R.o, r)).length + (R.o.def.activated || []).length; check(`${label}: ${st.noActivated} has no activated ability on the battlefield`, n === 0, (R.o.def.activated || []).map(r => r.a.text)); }   // T31
       else if (st.aiMay) { for (const [seat, v] of Object.entries(st.aiMay)) H.G(seat).pilot.chooseMay = () => v; }
       else if (st.attacking) { for (const [a, d] of st.attacking) { const R = H.ref(a); R.o.attacking = true; R.g.attackPlan = R.g.attackPlan || new Map(); R.g.attackPlan.set(R.o, R.g.opps.find(p => p.game === H.G(d))); R.g.dirty(); } }
       else if (st.poison) { for (const [s, n] of Object.entries(st.poison)) H.G(s).you.poison = n; }   // T27: that player has n poison counters

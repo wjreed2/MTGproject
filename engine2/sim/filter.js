@@ -1495,7 +1495,8 @@ function evalRd(g, rd, ctx, src) {
           return g.turnLog('perm').filter(x => fits(x.def)).length >= rd.n;
         }
         case 'inst_sorc': return (g.you.instSorcSpellsThisTurn || 0) >= rd.n + (rd.other && !(ctx && ctx.beforeCast) ? 1 : 0);
-        case 'land_entered': return g.landEnteredKey === (g.table ? g.table.turnId() : g.turnKey);   // Game#move
+        case 'land_entered': return g.landEnteredKey === (g.table ? g.table.turnId() : g.turnKey);
+        case 'entered_kind': { const L = g.enteredLog; return !!L && L.key === (g.table ? g.table.turnId() : g.turnKey) && L.list.some(x => x.types.includes(rd.type) && (!rd.other || x.o !== src)); }   // T31: Game#move enteredLog   // Game#move
         // ---- P33d (new turn memory)
         case 'descended': return g.turnLog('gyPerm').length > 0;
         case 'dmg_amt': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; return o.dmgAmtKey === g.dmgKey() && (o.dmgAmt || 0) >= rd.n; }

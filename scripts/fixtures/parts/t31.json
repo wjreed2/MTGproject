@@ -860,6 +860,273 @@
     },
     "skips": 0
    }
+  },
+  {
+   "card": "Saddled Rimestag",
+   "variation": "'+2/+2 as long as you had another creature enter the battlefield under your control this turn' (T31 turn entered): itself entering is not another: 2/2",
+   "decks": {
+    "me": [
+     "Saddled Rimestag",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Forest",
+    "me:Forest",
+    "me:Forest"
+   ],
+   "do": [
+    {
+     "active": "me"
+    },
+    {
+     "cast": "me:Saddled Rimestag"
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Saddled Rimestag": "2/2"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Saddled Rimestag",
+   "variation": "WHO: a creature entering under op's control gives nothing; then the person's Hill Giant enters: 4/4",
+   "decks": {
+    "me": [
+     "Saddled Rimestag",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Saddled Rimestag"
+   ],
+   "do": [
+    {
+     "active": "me"
+    },
+    {
+     "cast": "op:Hill Giant",
+     "noMana": false,
+     "pool": [
+      "R",
+      "R",
+      "R",
+      "R"
+     ]
+    },
+    {
+     "kwsNow": {}
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Saddled Rimestag": "2/2"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Bellowing Elk",
+   "variation": "'As long as you had another creature enter ... this turn, this creature has trample and indestructible': Hill Giant cast this turn: has both",
+   "decks": {
+    "me": [
+     "Bellowing Elk",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Bellowing Elk",
+    "me:Mountain",
+    "me:Mountain",
+    "me:Mountain",
+    "me:Mountain"
+   ],
+   "do": [
+    {
+     "active": "me"
+    },
+    {
+     "cast": "me:Hill Giant"
+    },
+    {
+     "kwsNow": {
+      "me:Bellowing Elk": [
+       "trample",
+       "indestructible"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Bellowing Elk",
+   "variation": "nothing else entered: neither",
+   "decks": {
+    "me": [
+     "Bellowing Elk"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Bellowing Elk"
+   ],
+   "do": [
+    {
+     "active": "me"
+    },
+    {
+     "noKwsNow": {
+      "me:Bellowing Elk": [
+       "trample",
+       "indestructible"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Sentinel Sarah Lyons",
+   "variation": "'As long as an artifact entered the battlefield under your control this turn, creatures you control get +2/+2': Ornithopter cast: Hill Giant 5/5",
+   "decks": {
+    "me": [
+     "Sentinel Sarah Lyons",
+     "Ornithopter",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Sentinel Sarah Lyons",
+    "me:Hill Giant"
+   ],
+   "do": [
+    {
+     "active": "me"
+    },
+    {
+     "cast": "me:Ornithopter"
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Hill Giant": "5/5"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Fire-Field Ogre",
+   "variation": "unearth's data copy (an activated 'Unearth {U}{B}{R}') dropped (T31): on the battlefield it offers no ability",
+   "decks": {
+    "me": [
+     "Fire-Field Ogre"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Fire-Field Ogre"
+   ],
+   "do": [
+    {
+     "noActivated": "me:Fire-Field Ogre"
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Shambling Remains",
+   "variation": "unearth's data copy dropped: no battlefield activation",
+   "decks": {
+    "me": [
+     "Shambling Remains"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Shambling Remains"
+   ],
+   "do": [
+    {
+     "noActivated": "me:Shambling Remains"
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Dregscape Sliver",
+   "variation": "unearth's data copy dropped: no battlefield activation",
+   "decks": {
+    "me": [
+     "Dregscape Sliver"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Dregscape Sliver"
+   ],
+   "do": [
+    {
+     "noActivated": "me:Dregscape Sliver"
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
   }
  ]
 }
