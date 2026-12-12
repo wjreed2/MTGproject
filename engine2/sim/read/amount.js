@@ -245,6 +245,8 @@ function readOf(n) {
   if (n.kind === 'fixed') return { what: 'fixed', value: n.value == null ? 1 : n.value };
   if (n.kind === 'destroyed_way') return n.unread ? { what: 'count', count: 'step', unread: 'destroyed this way' } : { what: 'count', count: 'step', words: 'destroyed this way' };
   if (n.kind === 'x' && !n.formula) return { what: 'x', from: 'paid' };
+  // T76: "Add one mana of this artifact's last noted type" (Jeweled Amulet): the data files the mana's TYPE as the amount; the words say one (read/add_mana.js colours 'noted')
+  if (n.kind === 'variable' && /^this (?:artifact|permanent)'s last noted type$/i.test(String(n.formula || '').trim())) return { what: 'fixed', value: 1, typeWords: true };
   if (n.kind === 'count') {
     const of = n.of || {};
     { const fc = of.text && family(core(of.text)); if (fc && fc.what === 'count' && fc.count === 'counters' && fc.of === 'self') return Object.assign(fc, { words: of.text }); }   // "ribbon counters on this creature" filed as a count

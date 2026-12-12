@@ -4560,6 +4560,7 @@ class Game {
     if (!rd) return env;
     const cols = o => (o && o.def && o.def.colors || []).join('');
     if (rd.colours === 'chosen') env.chosen = obj && obj.chosenColor || null;
+    else if (rd.colours === 'noted') env.noted = obj && obj.notedMana || null;   // T76: Jeweled Amulet's last noted type
     else if (rd.colours === 'imprinted') {
       const ex = obj ? (this.table ? this.table.games : [this]).flatMap(h => h.you.exile).filter(o => o.exiledWith === obj || obj.imprinted === o) : [];
       if (obj && obj.imprinted && !ex.includes(obj.imprinted)) ex.push(obj.imprinted);
@@ -7099,6 +7100,9 @@ class Game {
     this.note(`activate ${obj.def.name}: ${(a.text || '').slice(0, 90)}`);
     this.pay(info.plan);
     this.turnMana += spent;
+    // T76: "Note the type of mana spent to pay this activation cost" (Jeweled Amulet; read/add_mana.js notesMana): the type of the
+    // mana that paid it (a unit that could be more than one colour: the first it could be), for "this artifact's last noted type"
+    if (RM.notesMana(a.text)) { const u = ((info.plan && info.plan.spentUnits) || [])[0]; const c0 = u ? [...String(u.u)].find(ch => 'WUBRGC'.includes(ch)) : null; if (c0) { obj.notedMana = c0; this.note(`    ${obj.def.name}: notes {${c0}}`); } else this.skip(obj.def.name, 'no mana type to note'); }
     if (c.tap) { obj.tapped = true; this.dirty(); this.tappedNow(obj); }
     if (info.extra && info.extra.untapSelf && obj.tapped) { obj.tapped = false; this.dirty(); this.untappedNow([obj]); }     // {Q}
     // (the creatures tapped to pay, and their power as they were tapped: Station's "charge counters equal to its power")
