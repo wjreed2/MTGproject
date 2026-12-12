@@ -59,10 +59,6 @@
     "Kirol, Attentive First-Year": [
      "the deck check never saw this work: Tap two untapped creatures you control: Copy target triggered ability you control."
     ],
-    "Neyali, Suns' Vanguard": [
-     "the deck check never saw this work: During any turn you attacked with a token, you may play that card.",
-     "the engine can't yet do: During any turn you attacked with a token, you may play that card."
-    ],
     "Orzhov Advokist": [
      "the deck check never saw this work: If a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn."
     ],
@@ -86,14 +82,7 @@
      "the engine can't yet do: Whenever a renowned creature you control deals combat damage to a player, double the number of +1/+1 counters on it."
     ],
     "Faramir, Prince of Ithilien": [
-     "the deck check never saw this work: At the beginning of your end step, choose an opponent.",
-     "the deck check never saw this work: Otherwise, create three 1/1 white Human Soldier creature tokens.",
-     "the engine can't yet do: At the beginning of that player's next end step, you draw a card if they didn't attack you that turn.",
-     "the engine can't yet do: Otherwise, create three 1/1 white Human Soldier creature tokens."
-    ],
-    "Forth Eorlingas!": [
-     "the deck check never saw this work: Whenever one or more creatures you control deal combat damage to one or more players this turn, you become the monarch.",
-     "the engine can't yet do: Whenever one or more creatures you control deal combat damage to one or more players this turn, you become the monarch."
+     "the deck check never saw this work: Otherwise, create three 1/1 white Human Soldier creature tokens."
     ],
     "Friendly Rivalry": [
      "the deck check never saw this work: Target creature you control and up to one other target legendary creature you control each deal damage equal to their power to target creature you don't control.",
@@ -101,10 +90,6 @@
     ],
     "General Ferrous Rokiric": [
      "the engine can't yet do: Hexproof from monocolored"
-    ],
-    "Inga and Esika": [
-     "the deck check never saw this work: Whenever you cast a creature spell, if three or more mana from creatures was spent to cast it, draw a card.",
-     "the engine can't yet do: Whenever you cast a creature spell, if three or more mana from creatures was spent to cast it, draw a card."
     ]
    }
   },
@@ -171,10 +156,6 @@
     ],
     "Emeria, the Sky Ruin": [
      "the deck check never saw this work: At the beginning of your upkeep, if you control seven or more Plains, you may return target creature card from your graveyard to the battlefield."
-    ],
-    "Firemane Commando": [
-     "the deck check never saw this work: Whenever another player attacks with two or more creatures, they draw a card if none of those creatures attacked you.",
-     "the engine can't yet do: Whenever another player attacks with two or more creatures, they draw a card if none of those creatures attacked you."
     ],
     "Flare of Fortitude": [
      "the deck check never saw this work: Until end of turn, your life total can't change, and permanents you control gain hexproof and indestructible.",
@@ -339,10 +320,6 @@
      "the deck check never saw this work: Whenever you attack with this creature and/or your commander, for each opponent, create a 1/1 red Goblin creature token that's tapped and attacking that player.",
      "the engine can't yet do: Whenever you attack with this creature and/or your commander, for each opponent, create a 1/1 red Goblin creature token that's tapped and attacking that player."
     ],
-    "Breena, the Demagogue": [
-     "the deck check never saw this work: Whenever a player attacks one of your opponents, if that opponent has more life than another of your opponents, that attacking player draws a card and you put two +1/+1 counters on a creature you control.",
-     "the engine can't yet do: Whenever a player attacks one of your opponents, if that opponent has more life than another of your opponents, that attacking player draws a card and you put two +1/+1 counters on a creature you control."
-    ],
     "Brutal Hordechief": [
      "the deck check never saw this work: {3}{R/W}{R/W}: Creatures your opponents control block this turn if able, and you choose how those creatures block.",
      "the engine can't yet do: {3}{R/W}{R/W}: Creatures your opponents control block this turn if able, and you choose how those creatures block."
@@ -417,8 +394,7 @@
      "the engine can't yet do: If that permanent or card has a time counter on it, you may remove a time counter from it or put another time counter on it."
     ],
     "Kozilek, the Great Distortion": [
-     "the deck check never saw this work: Discard a card with mana value X: Counter target spell with mana value X.",
-     "the engine can't yet do: Discard a card with mana value X: Counter target spell with mana value X."
+     "the deck check never saw this work: Discard a card with mana value X: Counter target spell with mana value X."
     ],
     "Mana Drain": [
      "the deck check never saw this work: At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value."
@@ -432,10 +408,6 @@
     ],
     "Rousing Refrain": [
      "the deck check never saw this work: Add {R} for each card in target opponent's hand."
-    ],
-    "Shadow of the Second Sun": [
-     "the deck check never saw this work: At the beginning of each of enchanted player's postcombat main phases, there is an additional beginning phase after this phase.",
-     "the engine can't yet do: At the beginning of each of enchanted player's postcombat main phases, there is an additional beginning phase after this phase."
     ],
     "Shivan Sand-Mage": [
      "the deck check never saw this work: • Remove two time counters from target permanent or suspended card.",
@@ -828,10 +800,6 @@
     ],
     "Archon of Coronation": [
      "the engine can't yet do: As long as you're the monarch, damage doesn't cause you to lose life."
-    ],
-    "Breena, the Demagogue": [
-     "the deck check never saw this work: Whenever a player attacks one of your opponents, if that opponent has more life than another of your opponents, that attacking player draws a card and you put two +1/+1 counters on a creature you control.",
-     "the engine can't yet do: Whenever a player attacks one of your opponents, if that opponent has more life than another of your opponents, that attacking player draws a card and you put two +1/+1 counters on a creature you control."
     ],
     "Champions of Minas Tirith": [
      "the deck check never saw this work: If they don't, they can't attack you this combat."
@@ -1396,10 +1364,7 @@
      "the deck check never saw this work: • Return target Saga card from your graveyard to your hand."
     ],
     "Scholar of New Horizons": [
-     "the deck check never saw this work: If an opponent controls more lands than you, you may put that card onto the battlefield tapped.",
-     "the deck check never saw this work: If you don't put the card onto the battlefield, put it into your hand.",
-     "the deck check never saw this work: {T}, Remove a counter from a permanent you control: Search your library for a Plains card and reveal it.",
-     "the engine can't yet do: {T}, Remove a counter from a permanent you control: Search your library for a Plains card and reveal it."
+     "the deck check never saw this work: If an opponent controls more lands than you, you may put that card onto the battlefield tapped."
     ],
     "Season of Renewal": [
      "the deck check never saw this work: • Return target enchantment card from your graveyard to your hand."
@@ -1533,9 +1498,7 @@
      "the engine can't yet do: As Deadpool enters, you may exchange his text box and another creature's."
     ],
     "Dihada, Binder of Wills": [
-     "the deck check never saw this work: Create a Treasure token for each card put into your graveyard this way.",
-     "the deck check never saw this work: −11: Gain control of all nonland permanents until end of turn.",
-     "the engine can't yet do: Create a Treasure token for each card put into your graveyard this way."
+     "the deck check never saw this work: −11: Gain control of all nonland permanents until end of turn."
     ],
     "Emiel the Blessed": [
      "the deck check never saw this work: If it's a Unicorn, put two +1/+1 counters on it instead.",
@@ -1654,10 +1617,7 @@
      "the deck check never saw this work: • Return target Saga card from your graveyard to your hand."
     ],
     "Scholar of New Horizons": [
-     "the deck check never saw this work: If an opponent controls more lands than you, you may put that card onto the battlefield tapped.",
-     "the deck check never saw this work: If you don't put the card onto the battlefield, put it into your hand.",
-     "the deck check never saw this work: {T}, Remove a counter from a permanent you control: Search your library for a Plains card and reveal it.",
-     "the engine can't yet do: {T}, Remove a counter from a permanent you control: Search your library for a Plains card and reveal it."
+     "the deck check never saw this work: If an opponent controls more lands than you, you may put that card onto the battlefield tapped."
     ],
     "Scroll of Isildur": [
      "the deck check never saw this work: II — Tap up to two target creatures.",
@@ -2108,8 +2068,7 @@
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, you may cast your commander from the command zone without paying its mana cost."
     ],
     "Kozilek, the Great Distortion": [
-     "the deck check never saw this work: Discard a card with mana value X: Counter target spell with mana value X.",
-     "the engine can't yet do: Discard a card with mana value X: Counter target spell with mana value X."
+     "the deck check never saw this work: Discard a card with mana value X: Counter target spell with mana value X."
     ],
     "Mage-Ring Network": [
      "the engine can't yet do: {T}: Add {C}. {1}, {T}: Put a storage counter on this land. {T}, Remove any number of storage counters from this land: Add {C} for each storage counter removed this way."
@@ -2279,9 +2238,6 @@
      "the deck check never saw this work: If you're the monarch, each of those players mills ten cards instead.",
      "the engine can't yet do: If you're the monarch, each of those players mills ten cards instead.",
      "the engine can't yet do: When this enchantment enters, you become the monarch. At the beginning of your upkeep, any number of target players each mill two cards. If you're the monarch, each of those players mills ten cards instead."
-    ],
-    "Duskmantle Guildmage": [
-     "the deck check never saw this work: {1}{U}{B}: Whenever a card is put into an opponent's graveyard from anywhere this turn, that player loses 1 life."
     ],
     "Mind Funeral": [
      "the deck check never saw this work: That player puts all cards revealed this way into their graveyard.",
@@ -2558,9 +2514,6 @@
      "the engine can't yet do: As this enchantment enters, choose two players.",
      "the engine can't yet do: As this enchantment enters, choose two players. If a source controlled by one of the chosen players would deal damage to the other chosen player or a permanent that player controls, that source deals double that damage to that player or permanent instead."
     ],
-    "Daretti, Scrap Savant": [
-     "the deck check never saw this work: −10: You get an emblem with \"Whenever an artifact is put into your graveyard from the battlefield, return that card to the battlefield at the beginning of the next end step.\""
-    ],
     "Dormant Volcano": [
      "the deck check never saw this work: When this land enters, sacrifice it unless you return an untapped Mountain you control to its owner's hand.",
      "the engine can't yet do: When this land enters, sacrifice it unless you return an untapped Mountain you control to its owner's hand."
@@ -2617,10 +2570,6 @@
     ],
     "Fealty to the Realm": [
      "the engine can't yet do: The monarch controls enchanted creature."
-    ],
-    "Forth Eorlingas!": [
-     "the deck check never saw this work: Whenever one or more creatures you control deal combat damage to one or more players this turn, you become the monarch.",
-     "the engine can't yet do: Whenever one or more creatures you control deal combat damage to one or more players this turn, you become the monarch."
     ],
     "Grey Host Reinforcements": [
      "the deck check never saw this work: When this creature enters, exile target player's graveyard."
@@ -2685,9 +2634,7 @@
      "the deck check never saw this work: Whenever a Sliver creature you control becomes the target of a spell or ability an opponent controls, counter that spell or ability unless its controller pays {2}."
     ],
     "Harsh Mercy": [
-     "the deck check never saw this work: Each player chooses a creature type.",
-     "the engine can't yet do: Destroy all creatures that aren't of a type chosen this way.",
-     "the engine can't yet do: Each player chooses a creature type."
+     "the deck check never saw this work: Each player chooses a creature type."
     ],
     "Herald's Horn": [
      "the deck check never saw this work: If it's a creature card of the chosen type, you may reveal it and put it into your hand."
@@ -3521,8 +3468,7 @@
     ],
     "Snort": [
      "the deck check never saw this work: Each player may discard their hand and draw five cards.",
-     "the deck check never saw this work: Then Snort deals 5 damage to each opponent who discarded their hand this way.",
-     "the engine can't yet do: Then Snort deals 5 damage to each opponent who discarded their hand this way."
+     "the deck check never saw this work: Then Snort deals 5 damage to each opponent who discarded their hand this way."
     ],
     "Strago and Relm": [
      "the deck check never saw this work: If you cast a creature spell this way, it gains haste and \"At the beginning of the end step, sacrifice this creature.\" Activate only as a sorcery.",
@@ -3919,10 +3865,7 @@
      "the deck check never saw this work: Untap all creatures that attacked this turn."
     ],
     "Great Train Heist": [
-     "the deck check never saw this work: If it's your combat phase, there is an additional combat phase after this phase.",
-     "the deck check never saw this work: Spree (Choose one or more additional costs.)",
-     "the deck check never saw this work: Whenever a creature you control deals combat damage to that player this turn, create a tapped Treasure token.",
-     "the engine can't yet do: Whenever a creature you control deals combat damage to that player this turn, create a tapped Treasure token."
+     "the deck check never saw this work: If it's your combat phase, there is an additional combat phase after this phase."
     ],
     "Kediss, Emberclaw Familiar": [
      "the deck check never saw this work: Whenever a commander you control deals combat damage to an opponent, it deals that much damage to each other opponent.",
@@ -3967,10 +3910,6 @@
     ],
     "Foraging Wickermaw": [
      "the engine can't yet do: When this creature enters, surveil 1. {1}: Add one mana of any color. This creature becomes that color until end of turn. Activate only once each turn."
-    ],
-    "Gix, Yawgmoth Praetor": [
-     "the deck check never saw this work: {4}{B}{B}{B}, Discard X cards: Exile the top X cards of target opponent's library.",
-     "the engine can't yet do: {4}{B}{B}{B}, Discard X cards: Exile the top X cards of target opponent's library."
     ],
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."

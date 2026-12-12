@@ -1,4 +1,11 @@
 'use strict';
+// T15: the X of the ability being announced or resolved belongs to its controller's seat (Game#_runX); a target among another
+// seat's permanents is matched with that seat's Game (HELIOS One: "Destroy target nonland permanent with mana value X")
+function srcRunX(g, src) {
+  const T = g && g.table; if (!T || !src) return null;
+  for (const G of T.games) if (G !== g && G._runX != null && (G.bf.includes(src) || ['graveyard', 'hand', 'exile', 'library', 'command'].some(z => (G.you[z] || []).includes(src)))) return G._runX;
+  return null;
+}
 // Whose turn it is: at a table the active player; a lone goldfish game marks the other turns with phase 'opp'.
 const myTurn = g => (g.table ? g.table.active === g : g.phase !== 'opp');
 // Creatures that died this turn, any player's (each seat counts its own; every seat resets at the start of each turn).
@@ -163,6 +170,10 @@ function interpretText(text) {
   // "Whenever you cast a kicked spell": it was cast with its kicker paid (Game#cast records the times on obj.kicked).
   eat(/\bkicked\b/g, (g, o) => (o.kicked || 0) > 0);
   eat(/\b(?:up to )?x target\b/g, null);   // "Tap X target creatures": the count is the effect's
+  eat(/\b(?:that )?you don'?t own\b/g, (g, o) => !!(o.stolen || (o.ownerCard && o.ownerCard.h && o.ownerCard.h !== (o.home || g))));   // T20: a permanent another player owns (Arvinox: a stand-in, Game#borrow)
+  eat(/\b(?:that (?:was|were) )?put there from (?:their|your|its owner'?s|that player'?s) library this turn\b/g, (g, o) => !!o.fromLibTurn && o.fromLibTurn === (g.table ? g.table.turnId() : g.turnKey));   // T20 (Captain N'ghathrod)
+  // T20: "target creature that has an activated ability with {T} in its cost" (Magewright's Stone): mana abilities are activated abilities too (605.1a)
+  eat(/\b(?:that |which )?(?:has|have) an activated ability with \{t\} in its cost\b/gi, (g, o) => ['activated', 'manaAbilities'].some(k => (o.def[k] || []).some(r => { const a = r && (r.a || r); return !!(a && ((a.cost && a.cost.tap) || /^\{T\}|, \{T\}[,:]/.test(String(a.text || '')))); })));
   eat(/\bface[- ]down\b/g, (g, o) => !!o.faceDown);
   eat(/\bface[- ]up\b/g, (g, o) => !o.faceDown);
   eat(/\b(?:a spell )?with cascade\b/g, (g, o) => o.def.keywords.has('cascade') || /(^|\n)cascade\b/i.test(o.def.text || ''));                                   // which cards: the caller narrows to ctx.milled / ctx.revealed
@@ -268,6 +279,11 @@ function interpretText(text) {
     // 702.73a: a changeling is every creature type, so it shares one with any creature that has a creature type (P34)
     if ((r.def.changeling && (o.def.changeling || o.def.subLc.length)) || (o.def.changeling && r.def.subLc.length)) return true;
     return r.def.subLc.some(s => o.def.subLc.includes(s)); });
+  // T20: "Each player chooses a creature type. Destroy all creatures that aren't of a type chosen this way" (Harsh Mercy),
+  // "… returns all creature cards of a type chosen this way" (Patriarch's Bidding): the spell's src.chosenTypes (effects.js runList)
+  const ofChosen = (g, o, src) => { const ts = (src && src.chosenTypes) || []; return ts.some(t => (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t)) || !!o.def.changeling); };
+  eat(/\b(?:that|which) (?:aren'?t|are not|isn'?t) of a type chosen this way\b/g, (g, o, src) => !ofChosen(g, o, src));
+  eat(/\bof a type chosen this way\b/g, (g, o, src) => ofChosen(g, o, src));
   // "Destroy all creatures that aren't of the chosen type" (Kindred Judgment, Crippling Fear): the rest.
   eat(/\b(?:that|which) (?:aren'?t|isn'?t|are not|is not) of the chosen type\b|\bnot of the chosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !t || !o.def.subLc.includes(t); });
   eat(/\bof that (?:creature )?type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling); });   // "choose a creature type. Other permanents … of that type" (Selfless Safewright)
@@ -286,7 +302,7 @@ function interpretText(text) {
   // (X still to be paid — effects announce, "you may pay {X}. If you do, … with mana value X": g._xOpen, any card X could be)
   // "with mana value X or less" / "with mana value X": X of the spell or ability resolving (or the kicker X its source was cast with).
   eat(/\b(?:with )?(power|toughness) x or less\b(?!,? where)/g, (g, o, src) => { const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : src && src.paidX != null ? src.paidX : null); if (x == null) return false; const w = /toughness x or less/.test(key) ? 'toughness' : 'power'; return (g.chars ? g.chars(o)[w] : o.def[w]) <= x; });   // Zero Point Ballad
-  eat(/\b(?:each )?with mana value x( or less)?\b|\bmana value x( or less)?\b/g, (g, o, src) => { if (g._xOpen != null) return o.def.mv <= g._xOpen; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : null); if (x == null) return false; return /or less/.test(key) ? o.def.mv <= x : o.def.mv === x; });
+  eat(/\b(?:each )?with mana value x( or less)?\b|\bmana value x( or less)?\b/g, (g, o, src) => { if (g._xOpen != null) return o.def.mv <= g._xOpen; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : srcRunX(g, src)); if (x == null) return false; return /or less/.test(key) ? o.def.mv <= x : o.def.mv === x; });
   // T8: "with mana value X or less …, where X is this creature's power" (Guardian Scalelord, Julian Bashir, Unforgiving One):
   // X is counted by the effect's reader (read/reanimate.js rd.xAmt -> effects.js g._runX); the clause itself filters nothing
   if (/\bmana value x or less\b/.test(key)) eat(/,? where x is [a-z0-9 ~'{}+-]+$/g, () => true);
@@ -534,6 +550,8 @@ function controlClause(g, clause, src) {
     if ((m = / with (power|toughness) (\d+) or (greater|less)$/.exec(t))) { pw = { op: m[3] === 'greater' ? '>=' : '<=', n: +m[2], stat: m[1] }; t = t.slice(0, m.index); }
     if (t === 'your commander') { if (!cmp(controlsCommander(g) ? 1 : 0, { op, n })) return false; continue; }   // P33b (T'Chaka)
     let ctr = false;
+    let notOwn = false;
+    if ((m = / (?:that )?you don'?t own$/.exec(t))) { notOwn = true; t = t.slice(0, m.index); }   // T20: "three or more permanents you don't own" (Arvinox)
     if ((m = / with an? counter on it$/.exec(t))) { ctr = true; t = t.slice(0, m.index); }   // P33g: "a creature with a counter on it" (Celestial Regulator)
     if ((m = / with (flying|haste|trample|deathtouch|lifelink|defender|vigilance|menace|reach|decayed)$/.exec(t))) { kw = m[1]; t = t.slice(0, m.index); }
     // Alternatives: "a Swamp or a Mountain", "a Demon or Devil".
@@ -568,6 +586,7 @@ function controlClause(g, clause, src) {
     if (pw) objs = objs.filter(o => g.isCreature(o) && cmp(g.chars(o)[pw.stat || 'power'], pw));
     if (kw) objs = objs.filter(o => g.hasKw(o, kw));
     if (ctr) objs = objs.filter(o => Object.values(o.counters || {}).some(v => v > 0));
+    if (notOwn) objs = objs.filter(o => !!o.stolen);
     const count = distinct === 'power' ? new Set(objs.filter(o => g.isCreature(o)).map(o => g.chars(o).power)).size : distinct ? new Set(objs.map(o => o.def.name)).size : objs.length;
     if (!cmp(count, { op, n })) return false;
   }
@@ -954,7 +973,8 @@ function quantity0(g, n, ctx, dflt) {
   // with no card (ctx.couldntDiscardWho)
   if (/^for each opponent who can'?t$/.test(f.trim()) && ctx && ctx.couldntDiscardWho) return ctx.couldntDiscardWho.filter(h => h !== g).length;
   // P46: "1 life for each land card milled this way" (Dune Chanter): what the mill before it really took (ctx.milled)
-  { const mw = ctx && ctx.milled && /^(?:(\w+) life )?(?:for each|the number of) (?:([a-z ,-]+?) )?cards? milled this way$/.exec(f.trim());
+  // (T16: "for each creature card put into your graveyard this way" after "Mill four cards", Song of Blood: the same cards)
+  { const mw = ctx && ctx.milled && (/^(?:(\w+) life )?(?:for each|the number of) (?:([a-z ,-]+?) )?cards? milled this way$/.exec(f.trim()) || (ctx.milled.every(o => o.zone === 'graveyard' && (o.owner || o.home || g) === g) ? /^(?:(\w+) life )?(?:for each|the number of) (?:([a-z ,-]+?) )?cards? put into your graveyard this way$/.exec(f.trim()) : null));
     const RDI = mw && require('./read/discard'), fk = mw && mw[2] ? RDI.cardKind(mw[2]) : null;
     if (mw && (!mw[2] || fk)) { const per = mw[1] ? (WORD_NUM[mw[1]] || +mw[1]) : 1; return Number.isFinite(per) ? per * ctx.milled.filter(o => !fk || RDI.fits(o, fk)).length : null; } }
   // P18 (read/discard.js): "for each card discarded this way" (Recall), "for each card type among nonland cards discarded this way"
@@ -1206,6 +1226,23 @@ function evalRd(g, rd, ctx, src) {
       const vs = live.map(val), top = Math.max(...vs);
       return vs.filter(v => v === top).length === 1;
     }
+    case 'turn_when': return null;
+    case 'attacked_more_life': {   // T16 (Breena): the attacked opponent of this player's; true if another opponent has less life
+      const ev = (ctx && ctx.evt) || {}, h = ev.controller === 'you' ? ev.opp && ev.opp.game : ev.victim;
+      if (!h || h === g) return h === g ? false : undefined;
+      const others = g.livingOpps().map(p => p.game).filter(x => x && x !== h);
+      return others.some(x => h.you.life > x.you.life);
+    }
+    case 'none_attacked_you': {   // T16 (Firemane Commando): the attacking player's attackers (Game#attackPlan), none at this player
+      const ev = (ctx && ctx.evt) || {}, ag = ev.controller === 'you' ? g : ev.opp && ev.opp.game;
+      if (!ag || !ag.combat || !ag.attackPlan) return undefined;
+      return !(ag.combat.declared || []).some(o => { const p = ag.attackPlan.get(o); return !!p && p.game === g; });
+    }
+    case 'chosen_didnt_attack': { const p = ctx && ctx.chosenOpp; if (!p || !p.game) return undefined; return !g.attackedMeLast(p); }   // T16 (Faramir)
+    case 'spent_from': {   // T16 (read/branch.js): the spell, the event's (a cast trigger) or this one
+      const sp = (ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.spentKinds) ? ctx.evt.obj : ctx && ctx.src; if (!sp || !Array.isArray(sp.spentKinds)) return undefined;
+      return sp.spentKinds.filter(x => x && x[rd.kind]).length >= rd.n;
+    }   // T16: a delayed trigger effects.js runList makes; asked anywhere else it is not a true/false
     case 'inner': { if (!rd.cond) Object.defineProperty(rd, 'cond', { value: { text: rd.text }, enumerable: false }); return condition(g, rd.cond, ctx); }   // P33b: "Activate only if …"
     case 'spent_cmp': {   // P53c converge: the single target's mana value / power <= the colours of mana spent to cast this spell
       const sp = ctx && ctx.src; if (!sp || !Array.isArray(sp.spentAs)) return undefined;
@@ -1357,6 +1394,7 @@ function evalRd(g, rd, ctx, src) {
     case 'turn': {
       switch (rd.what) {
         case 'attacked': { const did = !!g.attackedThisTurn; return rd.neg ? !did : did; }
+        case 'attacked_token': return !!g.attackedThisTurn && g.attackedTokenKey === g.turnKey && (!g.table || g.table.active === g);   // T20 (Neyali)
         // P33c: the active player is the only one who attacks; each seat's counters are reset at every turn (Table)
         case 'any_attacked': { const a = g.table ? g.table.active : g; const did = !!(a && a.attackedThisTurn); return rd.neg ? !did : did; }
         case 'self_attacked': { if (!src) return undefined; const did = src.attackedKey === (src.home || g).turnKey; return rd.neg ? !did : did; }

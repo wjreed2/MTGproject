@@ -149,6 +149,9 @@ const GY = [
 const DRAW = [
   [/^if you would draw a card, you may skip that draw instead$/, () => ({ who: 'you', cond: null, may: true, effect: 'skip' })],
   [/^if a player would draw a card, that player skips that draw instead$/, () => ({ who: 'any', cond: null, may: false, effect: 'skip' })],
+  // T19: "If an opponent would draw two or more cards, instead you and that player each draw a card" (Alms Collector): the whole
+  // draw of N >= 2 cards is replaced (Game#draw, effect 'share'; each draw of one card is not)
+  [/^if an opponent would draw (two|three|\d+) or more cards, instead you and that player each draw a card$/, m => (num(m[1]) ? { who: 'opp', min: num(m[1]), may: false, effect: 'share' } : null)],
   [/^if you would draw a card while your library has no cards in it, skip that draw instead$/, () => ({ who: 'you', cond: 'no_library', may: false, effect: 'skip' })],
   [/^if you would draw a card while you have no cards in hand, draw (\w+) cards instead$/, m => (num(m[1]) ? { who: 'you', cond: 'no_hand', may: false, effect: 'draw', n: num(m[1]), lose: 0 } : null)],
   [/^if you would draw a card while you have no cards in hand, instead you draw (\w+) cards and you lose (\w+) life$/, m => (num(m[1]) && num(m[2]) ? { who: 'you', cond: 'no_hand', may: false, effect: 'draw', n: num(m[1]), lose: num(m[2]) } : null)],
@@ -271,7 +274,10 @@ function parse(def) {
   }
   // the opening-hand line, wherever the data filed it (a static ability on Gemstone Caverns; a card-level restriction of kind
   // 'other' on Leyline Axe, Leyline of Sanctity: read/restriction.js otherCard reads that entry as this part's, form 'by')
-  if (!out.openingHand) for (const a of [].concat(def.abilities || [], (def.restrictions || []).filter(r => r && (r.kind || 'other') === 'other'))) { if (!a || a.kind === 'replacement' || !/opening hand/i.test(a.text || '')) continue; for (const x of PD.norm(a.text, def).split('\n')) { const m = OPENING.exec(x.trim().replace(/\.$/, '')); if (m) out.openingHand = { notStarting: !!m[1], counter: m[3] || null, exileOne: !!m[4] }; } }
+  if (!out.openingHand) for (const a of [].concat(def.abilities || [], (def.restrictions || []).filter(r => r && (r.kind || 'other') === 'other'))) { if (!a || a.kind === 'replacement' || !/opening hand/i.test(a.text || '')) continue; for (const x of PD.norm(a.text, def).split('\n')) { const m = OPENING.exec(x.trim().replace(/\.$/, '')); if (m) { out.openingHand = { notStarting: !!m[1], counter: m[3] || null, exileOne: !!m[4] };
+    // T16: the data's own spelling of it in that record (Gemstone Caverns: a branch "If this card is in your opening hand and
+    // you're not the starting player" around the counter and the exile) is this reading's (Game#openingHandActions), never run
+    for (const e of a.effects || []) if (e && e.op === 'branch' && /opening hand/i.test((e.condition && e.condition.text) || '')) try { Object.defineProperty(e, 'rdBy', { value: 'opening_hand', configurable: true, enumerable: false, writable: true }); } catch (_) {} } } }
   def.rdReps = out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
   return def;
 }

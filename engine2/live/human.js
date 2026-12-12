@@ -646,6 +646,10 @@ function makeHumanPilot(D) {
     },
     /** "Draw up to N cards": how many. */
     chooseDamageAmount(g, ctx, w) { return D.askNumber({ what: 'damage_amount', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': h' : 'H'}ow much damage${w && w.targets && w.targets[0] ? ' (to you and ' + w.targets[0].def.name + ')' : ''}?`, min: 0, max: Math.max(0, 999), dflt: ai.chooseDamageAmount(g, ctx, w) }); },
+    chooseEnergyX(g, obj, max, dflt) { return D.askNumber({ what: 'energy_x', card: obj, text: `${obj.def.name}: pay how much energy (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, dflt) }); },
+    chooseDiscardX(g, obj, max, dflt) { return D.askNumber({ what: 'discard_x', card: obj, text: `${obj.def.name}: discard how many cards (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, dflt) }); },
+    chooseDiscardMvX(g, obj, mvs, dflt) { const v = D.askNumber({ what: 'discard_mv_x', card: obj, text: `${obj.def.name}: X (the mana value of the card you discard: ${mvs.slice().sort((p, q) => p - q).join(', ')})?`, min: Math.min(...mvs), max: Math.max(...mvs), dflt }); return mvs.includes(v) ? v : dflt; },
+    chooseCountersRemoved(g, obj, kind, have, a) { return D.askNumber({ what: 'counters_removed', card: obj, text: `${obj.def.name}: remove how many ${kind} counters (0 to ${have})?`, min: 0, max: have, dflt: ai.chooseCountersRemoved(g, obj, kind, have, a) }); },
     chooseEnergyPay(g, have, ctx, w) { return D.askNumber({ what: 'energy_pay', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': p' : 'P'}ay how much energy? ${w && w.mvWipe ? 'Each permanent it names with mana value up to that is destroyed' : 'It deals that much damage' + (w && w.target ? ' to ' + w.target.def.name : '')} (you have ${have})`, min: 0, max: have, dflt: ai.chooseEnergyPay(g, have, ctx, w) }); },
     chooseDrawCount(g, max, ctx) { return D.askNumber({ what: 'draw_up_to', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': d' : 'D'}raw how many cards (0 to ${max})?`, min: 0, max, dflt: ai.chooseDrawCount(g, max, ctx) }); },
     /** "You may have <that player> draw" / "<that player> may have you draw": yes or no. */
@@ -690,6 +694,8 @@ function makeHumanPilot(D) {
     chooseBlight(g, cands, n) {
       return D.choose({ what: 'blight', text: `Blight ${n}: put ${n} -1/-1 counter${n > 1 ? 's' : ''} on a creature you control`, cands, min: 1, max: 1, dflt: ai.chooseBlight ? ai.chooseBlight(g, cands, n) : [cands[0]] });
     },
+    // T15: "loses N life unless they discard a card" (Painful Quandary, Court of Ambition): the person whose life it is chooses
+    chooseDiscardInstead(g, cards, life, dflt) { return D.yesno({ what: 'unless_discard', text: `Discard ${cards === 1 ? 'a card' : cards + ' cards'} so you don't lose ${life} life?`, dflt: !!dflt, yesWord: 'Discard', noWord: `Lose ${life} life` }); },
     chooseUnless(g, ctx, w) {
       const name = ctx && ctx.src ? ctx.src.def.name : 'It';
       if (w.discard) {
@@ -789,8 +795,9 @@ function makeHumanPilot(D) {
       return left === 0 ? out : dflt;
     },
     /** (P11b) A cost that takes cards or permanents of the person's: 'exile' (a creature you control) or 'top' (a card from hand on top of the library). */
-    chooseCostCards(g, cands, n, obj, verb) {
-      const dflt = ai.chooseCostCards(g, cands, n, obj, verb);
+    chooseCostCards(g, cands, n, obj, verb, k) {
+      const dflt = ai.chooseCostCards(g, cands, n, obj, verb, k);
+      if (verb === 'blight') { if (cands.length <= 1) return cands.slice(0, 1); const r = D.choose({ what: 'blight', purpose: 'cost', source: obj, cands, min: 1, max: 1, dflt, text: `${obj.def.name}: blight ${k}: put ${k === 1 ? 'a -1/-1 counter' : k + ' -1/-1 counters'} on which creature you control?` }); return r && r.length === 1 ? r : dflt; }
       if (cands.length <= n) return cands.slice(0, n);
       const r = D.choose({ what: verb === 'top' ? 'top' : 'exile', purpose: 'cost', source: obj, cands, min: n, max: n, dflt, private: verb === 'top',
         text: `${obj.def.name}: ${verb === 'top' ? `put which card${n === 1 ? '' : 's'} from your hand on top of your library` : `exile which ${n === 1 ? 'one' : n} of yours`} to pay?` });
@@ -1165,6 +1172,20 @@ function makeHumanPilot(D) {
     chooseKeepN(g, cs, n, src, opts) {
       const up = !!(opts && opts.upTo), k = Math.min(n, cs.length);
       return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose ${up ? 'up to ' : ''}${k} to keep (the rest are ${(opts && opts.verb) || 'destroyed'})`, cands: cs, min: up ? 0 : k, max: k, dflt: ai.chooseKeepN(g, cs, n, src, opts), source: src });
+    },
+    /** T19: "They put two +1/+1 counters on a creature they control" (Gluntch): the person picks one of their creatures. */
+    /** T19: the person separates an opponent's revealed cards into two piles (Fact or Fiction): the cards of the first pile. */
+    chooseSeparatePiles(g, cards, forG, src) {
+      return D.choose({ what: 'pile', text: `${src ? src.def.name + ': ' : ''}separate these cards into two piles for ${forG.name}: choose the cards of the first pile (the rest are the second)`, cands: cards, min: 0, max: cards.length, dflt: ai.chooseSeparatePiles(g, cards, forG, src), source: src }) || [];
+    },
+    /** T19: the person chooses the pile to put into their hand. */
+    choosePile(g, a, b, src) {
+      const nm = p => p.map(o => o.def.name).join(', ') || 'nothing';
+      return D.pickOne({ what: 'pile', card: src, text: `${src ? src.def.name + ': ' : ''}put which pile into your hand?`, options: ['Pile 1: ' + nm(a), 'Pile 2: ' + nm(b)], dflt: ai.choosePile(g, a, b, src) });
+    },
+    chooseCounterHome(g, cs, n, kind, src) {
+      if (cs.length <= 1) return cs[0] || null;
+      return D.choose({ what: 'counter_home', text: `${src ? src.def.name + ': c' : 'C'}hoose a creature you control to put ${n} ${kind} counter${n === 1 ? '' : 's'} on`, cands: cs, min: 1, max: 1, dflt: [ai.chooseCounterHome(g, cs, n, kind, src)], source: src })[0] || ai.chooseCounterHome(g, cs, n, kind, src);
     },
     chooseKeep(g, cs, src) {
       return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose the creature you keep (the rest are lost)`, cands: cs, min: 1, max: 1, dflt: [ai.chooseKeep(g, cs)], source: src })[0] || ai.chooseKeep(g, cs);

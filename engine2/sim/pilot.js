@@ -1773,6 +1773,8 @@ function makePilot(options) {
         // Copying another copy of the copier only breeds more copiers.
         if (purpose === 'copy' && o.def.name === copier) return -1000;
         // Fell the Mighty: aim at the power that kills the most of theirs for the least of ours.
+        // T16 Mandate of Abaddon: one of ours; every creature with less power dies: theirs killed, ours spared
+        if (purpose === 'power_ceiling') { const p = (o.home || g).chars(o).power; return g.foreignBf().filter(x => (x.home || g).isCreature(x) && (x.home || g).chars(x).power < p).length - 1.5 * g.bf.filter(x => g.isCreature(x) && g.chars(x).power < p).length; }
         if (purpose === 'power_floor') { const p = (o.home || g).chars(o).power; return g.foreignBf().filter(x => (x.home || g).isCreature(x) && (x.home || g).chars(x).power > p).length - 1.5 * g.bf.filter(x => g.isCreature(x) && g.chars(x).power > p).length; }
         if (purpose === 'copy' || purpose === 'populate') return o.def.triggers.reduce((s, r) => s + (r.a.trigger.event === 'etb' ? effects.estimate(g, r.a.effects, {}) * 3 : 0), 0) + profile(g, o.def).value;
         // "Whenever you cast a spell that targets only this creature, copy it for each other creature" (Zada): aim there.
@@ -2338,7 +2340,9 @@ function makePilot(options) {
     chooseCostCounters(g, rc, obj) { return RA.counterPlan(rc); },
     /** (P11b) A cost that takes cards or permanents of ours: 'exile' (a creature you control: tokens, then the cheapest, never the
      *  commander first) or 'top' (a card from hand on top of the library: the hand's least useful card, as a discard). */
-    chooseCostCards(g, cands, n, obj, verb) {
+    chooseCostCards(g, cands, n, obj, verb, k) {
+      // T15: blight N: a creature that survives the counters first (not the commander), the least valuable
+      if (verb === 'blight') { const live = o => g.chars(o).toughness - (o.damage || 0) > (k || 1); return cands.slice().sort((a, b) => (live(b) ? 1 : 0) - (live(a) ? 1 : 0) || (a.isCommander ? 1 : 0) - (b.isCommander ? 1 : 0) || (b.isToken ? 1 : 0) - (a.isToken ? 1 : 0) || (a.def.mv || 0) - (b.def.mv || 0)).slice(0, n); }
       if (verb === 'top') { const d = this.chooseDiscard(g, n, null, { only: o => cands.includes(o) }) || []; return d.filter(o => cands.includes(o)).slice(0, n); }
       return cands.slice().sort((a, b) => (a.isCommander ? 1 : 0) - (b.isCommander ? 1 : 0) || (a === obj ? 1 : 0) - (b === obj ? 1 : 0) || (b.isToken ? 1 : 0) - (a.isToken ? 1 : 0) || (a.def.mv || 0) - (b.def.mv || 0)).slice(0, n);
     },
@@ -2576,7 +2580,8 @@ function makePilot(options) {
     },
     chooseMaySacrifice(g, cands, src, info) {
       const why = info && info.why;
-      if (why === 'braids_answer') return cands.find(o => o.isToken) || null;
+      // T19: and when 2 life would kill it, the least valuable permanent rather than losing the game
+      if (why === 'braids_answer') return cands.find(o => o.isToken) || (g.you.life <= 2 && cands.length ? cands.slice().sort((a, b) => (a.def.cmc || 0) - (b.def.cmc || 0))[0] : null);
       const lands = g.bf.filter(o => o.def.isLand).length;
       const worth = o => (o.isToken ? 0 : g.isCreature(o) && o.def.mv <= 2 ? 1 + o.def.mv : o.def.isLand && lands >= 9 && o.def.supertypes.has('basic') ? 4 : null);
       return cands.filter(o => o !== src && !o.isCommander && worth(o) != null).sort((x, y) => worth(x) - worth(y))[0] || null;
@@ -2998,11 +3003,25 @@ function makePilot(options) {
     },
     /** "Choose a second player to draw a card" (Gluntch): any player, not a target; the AI picks itself. */
     choosePlayerFor(g, seats, why, ctx) { return seats.find(s => s === g) || seats[0] || null; },
+    /** T19: "They put two +1/+1 counters on a creature they control" (Gluntch): which of its creatures gets them (the best). */
+    /** T19: "An opponent separates those cards into two piles" (Fact or Fiction): the split that leaves the chooser least. */
+    chooseSeparatePiles(g, cards, forG, src) { return require('./effects').pileSplit(forG, cards); },
+    /** T19: which pile goes to the hand: 0 or 1, the more valuable. */
+    choosePile(g, a, b, src) { const E = require('./effects'); return E.pileValue(g, b) > E.pileValue(g, a) ? 1 : 0; },
+    chooseCounterHome(g, cs, n, kind, src) { return cs.length ? this.chooseKeep(g, cs) : null; },
     /** "Draw up to N cards": how many (0..max). As many as it can without running its library too low. */
     // "…pay any amount of {E}. It deals that much damage to that permanent" (Galvanic Discharge): enough to kill it, else all
     // "…an amount of damage of your choice to you and target creature" (Volcano Hellion): enough to kill the target, if it leaves
     // more than 5 life; else nothing
     chooseDamageAmount(g, ctx, w) { const o = (w && w.targets || [])[0]; if (!o) return 0; const h = o.home || g; const need = h.isCreature(o) ? Math.max(1, h.chars(o).toughness - (o.damage || 0)) : Math.max(1, (o.counters || {}).loyalty || 1); return (o.home || g) !== g && g.you.life - need > 5 ? need : 0; },
+    // T15: "Remove any number of <kind> counters" as a cost (storage lands): all of them
+    chooseCountersRemoved(g, obj, kind, have) { return have; },
+    // T15: an X paid in energy / cards: the planned X (Game#activatable)
+    chooseEnergyX(g, obj, max, dflt) { return dflt; },
+    chooseDiscardX(g, obj, max, dflt) { return dflt; },
+    chooseDiscardMvX(g, obj, mvs, dflt) { return dflt; },
+    // T15: "loses N life unless they discard": the table's policy (Table#discardInstead) decides for the AI
+    chooseDiscardInstead(g, cards, life, dflt) { return !!dflt; },
     chooseEnergyPay(g, have, ctx, w) {
       // a sweeper limited by the energy paid (Wrath of the Skies): the amount that takes most of the opponents' and least of its own
       if (w && w.mvWipe) { const F = require('./filter'); const all = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => F.matches(h, Object.assign({}, w.mvWipe, { all: false, controller: null }), o, null)));

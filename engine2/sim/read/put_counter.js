@@ -234,6 +234,7 @@ function read(e, a, def, where, ptext, prev) {
   // P55c: or of one named kind ("double the number of time counters on …", The Millennium Calendar; growth, Paradox Zone)
   { const DBL = /^double the number of (each kind of counter|\+1\/\+1 counters|[a-z][a-z-]* counters)\b/i, d = DBL.exec(formula) || DBL.exec(t);
     if (d) { rd.form = 'double'; rd.dblKinds = /each kind/i.test(d[1]) ? 'each' : d[1].toLowerCase().replace(/ counters$/, '');
+      if (/\bon each (?:creature|permanent) that had an? \S+ counter put on it this way\b/i.test(formula + ' ' + t)) rd.thisWay = true;   // T20 (Fangs of Kalonia): the ones the put before it reached (ctx.last)
       if (!(e.target && e.target.object) && /\bcounters on (?:this [a-z]+|~|it)(?!\w)/i.test(formula + ' ' + t)) rd.tgt = { or_self: true };   // (P55c: the data gives no target: Paradox Zone)
      rd.players = who === 'you' && !obj ? 'you' : null; return rd; } }
   // ── "move any number of +1/+1 counters …" (the remove_counter before it chose) ──
@@ -294,6 +295,9 @@ function read(e, a, def, where, ptext, prev) {
     if (/^put a counter of that kind on either of those tokens$/.test(t)) { rd.form = 'another_kind'; rd.scope = 'pets'; return rd; } }
   // ── Promise of Loyalty: each player puts a vow counter on a creature they control ──
   if (who === 'each_player' && /^a creature they control$/.test(lc(obj && obj.text))) { rd.form = 'vow'; return rd; }
+  // T19: "Choose a player. They put two +1/+1 counters on a creature they control." (Gluntch): the controller chooses a player
+  // (not a target), that player chooses one of their creatures (not a target) and puts the counters on it.
+  if (/^choose a player\. they put (?:a|an|one|two|three|four|five|x|\d+) [^ ]+ counters? on a creature they control$/.test(t)) { rd.form = 'chosen_puts'; return rd; }
   // ── blight N ──
   // K7: the data files "blight N" (no "target") as an effect at a creature you control chosen as a TARGET (Shadow Urchin,
   // Chaos Spewer), or, after "you may blight N. If you do", as a wordless sub-effect (Scuzzback Scrounger, Sourbread Auntie):
@@ -311,6 +315,9 @@ function read(e, a, def, where, ptext, prev) {
       : who === 'controller' || who === 'owner' ? 'that' : 'you';
     if (kind === 'poison' && rd.players === 'you' && who !== 'you' && /\bopponent\b/.test(t)) rd.players = 'each_opponent';
     if (/^(?:defending player|that player|its controller) gets?\b/.test(t)) rd.players = 'that';
+    // T19: "Whenever one or more creatures an opponent controls deal combat damage to you, that opponent gets a poison
+    // counter" (Norn's Decree): the player is the damage source's controller (damage-events.js evt.sourceCtl), never you.
+    if (who !== 'you' && /\b(?:deals?|dealt) (?:combat )?damage to you\b[^.]*?, (?:that (?:opponent|player)|its controller|that creature's controller) gets?\b/.test(aw)) rd.players = 'source_ctl';
     return rd;
   }
   // ── this permanent enters with counters (614.1c) ──

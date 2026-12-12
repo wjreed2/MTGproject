@@ -2428,8 +2428,11 @@ module.exports.disturbFaceUnread = disturbFaceUnread;
 const OVERLOAD_OK = new Set(['damage', 'bounce', 'destroy', 'exile', 'pump', 'grant_keyword', 'counter_spell', 'play_from_zone', 'copy_spell', 'put_counter', 'restriction', 'search_library']);
 function overloadWhy(def) {
   const bad = [];
-  const walk = es => { for (const e of es || []) { if (!e) continue; if (e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))) && (!OVERLOAD_OK.has(e.op) || DOUBLE_WORD.test(String(e.text || '')) || (e.rd && (e.rd.form === 'double' || e.rd.double)))) bad.push(e.op + ': ' + String(e.text || '').slice(0, 80)); walk(e.sub); } };
-  for (const r of def.statics || []) { walk(r.a && r.a.effects); if (r.a && DOUBLE_WORD.test(String(r.a.text || '').replace(/\([^)]*\)/g, ''))) bad.push('doubling: ' + String(r.a.text).slice(0, 80)); }
+  const walk = es => { for (const e of es || []) { if (!e) continue; if (e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))) && (!OVERLOAD_OK.has(e.op) || ((DOUBLE_WORD.test(String(e.text || '')) || (e.rd && (e.rd.form === 'double' || e.rd.double))) && !(e.rd && e.rd.thisWay)))) bad.push(e.op + ': ' + String(e.text || '').slice(0, 80)); walk(e.sub); } };
+  // T20: "then double the number of +1/+1 counters on each creature that had a +1/+1 counter put on it this way" (Fangs of
+  // Kalonia): the doubling follows the counters the put made (put_counter rd.thisWay, ctx.counterPut), one target or each
+  const thisWayDbl = a => (a.effects || []).some(x => x && x.op === 'put_counter' && x.rd && x.rd.form === 'double' && x.rd.thisWay) && (a.effects || []).filter(x => x && x.op === 'put_counter').length === 2;
+  for (const r of def.statics || []) { walk(r.a && r.a.effects); if (r.a && DOUBLE_WORD.test(String(r.a.text || '').replace(/\([^)]*\)/g, '')) && !thisWayDbl(r.a)) bad.push('doubling: ' + String(r.a.text).slice(0, 80)); }
   return bad.length ? 'overload: the each form of ' + bad.join(' / ') + ' is not proven' : null;
 }
 module.exports.overloadWhy = overloadWhy;

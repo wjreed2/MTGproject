@@ -389,6 +389,197 @@ for (const name of ['Llanowar Elves', 'Sol Ring', 'Gilded Lotus']) {
   check(`${name}: tapped for mana, the mana is in the pool at once and nothing went on the stack`, r == null && g.you.pool.length > 0 && t.stack.length === 0, { r, pool: g.you.pool, stack: t.stack.length });
 }
 
+console.log('T15: "Remove any number of storage counters from this land: Add {C} for each" (counters chosen as it is activated), the cost filed in words (Mage-Ring Network) or as a counter cost (Bottomless Vault, Dwarven Hold)');
+for (const [name, col, human] of [['Mage-Ring Network', 'C', true], ['Bottomless Vault', 'B', true], ['Dwarven Hold', 'R', false], ['Mage-Ring Network', 'C', false]]) {
+  const { t, g, put } = pod([name], human ? { human: { counters_removed: 2 } } : {});
+  const o = put(name); o.counters = { storage: 3 };
+  const rec = o.def.manaAbilities.find(r => /storage counter/i.test(r.a.text || ''));
+  const rd = RA.read(rec.a, o.def);
+  check(`${name}${human ? ' (person)' : ' (AI)'}: cost read as "any number of storage counters"`, !rd.unread && rd.counter && rd.counter.any && rd.counter.kind === 'storage', rd);
+  const info = quiet(g, () => g.activatable(o, rec));
+  check('  activatable with three storage counters', !!info, why(g, o, rec));
+  if (!info) continue;
+  const before = g.you.pool.length;
+  g.activate(o, rec, info); settle(t);
+  const want = human ? 2 : 3, made = g.you.pool.slice(before);
+  check(`  ${want} counters removed, ${want} {${col}} made, land tapped, nothing on the stack`, (o.counters.storage || 0) === 3 - want && made.length === want && made.every(u => String(u.c || u.colour || u).includes(col)) && o.tapped && t.stack.length === 0, { counters: o.counters, made, pool: g.you.pool, tapped: o.tapped, asked: g.asked, skips: [...(g.skips.get(name) || [])], log: (t.log || g.log || []).slice(-6) });
+  if (human) check('  the person was asked how many', (g.asked || []).length > 0, g.asked);
+}
+
+console.log('T15: "Remove three spore counters from this creature" (the count in the words, the data\'s counter cost only "spore": Thorn Thallid, Sporesower Thallid; filed whole: Thallid Germinator)');
+for (const name of ['Thorn Thallid', 'Sporesower Thallid', 'Thallid Germinator']) {
+  const { g, put } = pod([name, 'Hill Giant']);
+  const o = put(name); const rec = o.def.activated.find(r => /spore counters/i.test(r.a.text || ''));
+  const rd = RA.read(rec.a, o.def);
+  check(`${name}: cost read as three spore counters`, !rd.unread && rd.counter && rd.counter.n === 3 && rd.counter.kind === 'spore', rd.counter || rd.unread);
+  o.counters = { spore: 2 }; g.dirty();
+  check('  two spore counters → not offered', !can(g, o, rec));
+  o.counters = { spore: 4 }; g.dirty();
+  const info = quiet(g, () => g.activatable(o, rec));
+  check('  four → offered', !!info, why(g, o, rec));
+  if (info) { g.activate(o, rec, info); check('  activated: three removed, one left', o.counters.spore === 1, o.counters); }
+}
+
+console.log('T15: blight N as a cost ("Blight 1", "Blight 2", written out "Put a -1/-1 counter on a creature you control"): N -1/-1 counters on a creature of yours, picked as it is paid');
+{
+  const m11 = (g, o) => (o.counters || {})['-1/-1'] || 0;
+  for (const [name, n, list, zone] of [['Gristle Glutton', 1, 'activated'], ['Sting-Slinger', 1, 'activated'], ['Hatchet Bully', 1, 'activated'], ['Champion of the Weird', 2, 'activated'], ['Spiral into Solitude', 1, 'activated'], ['Wandering Mage', 1, 'activated'], ["Evershrike's Gift", 2, 'gyAbilities', 'graveyard']]) {
+    for (const human of [false, true]) {
+      const { t, g, put, lands } = pod([name, 'Hill Giant', 'Memnite'], human ? { human: { blight: 'Memnite' } } : {});
+      lands(3, /Spiral|Evershrike|Wandering/.test(name) ? 'Plains' : /Champion/.test(name) ? 'Swamp' : 'Mountain'); lands(3, 'Forest');
+      if (/Wandering/.test(name)) lands(2, 'Swamp');
+      const o = put(name, zone || 'battlefield');
+      const rec = o.def[list].find(r => /blight|-1\/-1 counter on a creature you control/i.test(r.a.text || ''));
+      const rd = RA.read(rec.a, o.def);
+      if (!human) check(`${name}: cost read as blight ${n}`, !rd.unread && rd.parts.some(p => p.k === 'blight' && p.n === n) && (zone ? rd.zone === zone : true), rd);
+      if (/Spiral/.test(name)) { const hg = g.bf.find(x => x.def.name === 'Hill Giant'); g.attach ? null : null; o.attachedTo = hg; }
+      if (!human && !/Slinger|Bully|Glutton|Champion|Mage/.test(name)) check('  no creature of yours → not offered', !quiet(g, () => zone ? g.graveyardActivatable(o, rec) : g.activatable(o, rec)));
+      const giant = put('Hill Giant'), mem = put('Memnite');
+      if (/Spiral/.test(name)) o.attachedTo = giant;
+      if (/Wandering/.test(name)) { t.games[1].you.life = 40; }
+      g.phase = 'main1'; g.dirty();
+      const gy = zone === 'graveyard';
+      const info = quiet(g, () => gy ? g.graveyardActivatable(o, rec) : g.activatable(o, rec));
+      check(`  ${human ? 'the person' : 'the AI'}: offered with Hill Giant and Memnite`, !!info, why(g, o, rec));
+      if (!info) continue;
+      const own = g.bf.filter(x => g.isCreature(x)), before = new Map(own.map(x => [x, m11(g, x)]));
+      if (gy) g.activateFromGraveyard(o, rec, info); else g.activate(o, rec, info); settle(t);
+      const got = own.filter(x => m11(g, x) > before.get(x));
+      if (human) check(`  the person picked Memnite: ${n} -1/-1 counter${n > 1 ? 's' : ''} on it (it dies), nothing on the others`, got.length === 0 && mem.zone === 'graveyard' && (g.asked || []).includes('blight'), { got: got.map(x => x.def.name), asked: g.asked, zone: mem.zone });
+      else check(`  the AI: ${n} on one creature that survives it`, got.length === 1 && m11(g, got[0]) - before.get(got[0]) === n && got[0].zone === 'battlefield', got.map(x => [x.def.name, m11(g, x)]));
+      if (zone === 'graveyard' && !human) check('  the ability resolved: the card is back in hand', o.zone === 'hand', o.zone);
+    }
+  }
+}
+
+console.log('T15: forecast, "Reveal this card from your hand" (702.57): from the hand, only in your upkeep, once each turn, the card stays in hand; Tetzimoc: "Activate only during your turn"');
+for (const [name, lands, kind, prep, done] of [
+  ['Skyscribing', 3, 'Island', null, (g, t, h0) => g.you.hand.length === h0 + 1 && t.games[1].you.hand.length > 0],
+  ['Pride of the Clouds', 4, 'Plains', null, g => g.bf.some(o => o.isToken && /Bird/.test(o.def.name))],
+  ['Proclamation of Rebirth', 6, 'Plains', g => { const m = g.you.library.find(o => o.def.name === 'Memnite'); g.move(m, 'graveyard'); }, g => g.bf.some(o => o.def.name === 'Memnite')],
+  ['Paladin of Prahv', 3, 'Plains', g => { const m = g.you.library.find(o => o.def.name === 'Memnite'); g.move(m, 'battlefield'); g.flush(); }, g => true],
+]) {
+  const { t, g, put, lands: L2 } = pod([name, 'Memnite']);
+  L2(Math.min(lands, 3), kind); if (lands > 3) L2(lands - 3, 'Forest');
+  if (/Pride/.test(name)) L2(1, 'Island');
+  if (prep) prep(g);
+  const o = put(name, 'hand'); const rec = o.def.handAbilities.find(r => /reveal this/i.test(r.a.text || ''));
+  const rd = rec && RA.read(rec.a, o.def);
+  check(`${name}: a hand ability, read (forecast: your upkeep, once each turn; the card stays)`, !!rec && !rd.unread && rd.zone === 'hand' && rd.handStay && rd.t.step === 'upkeep' && rd.t.stepOf === 'you' && rd.t.onceTurn, rd);
+  if (!rec) continue;
+  t.step = 'main1'; g.phase = 'main1';
+  check('  in your main phase → not offered', !quiet(g, () => g.handActivatable(o, rec)));
+  goOpp(t); t.step = 'upkeep'; g.phase = 'opp';
+  check('  in an opponent\'s upkeep → not offered', !quiet(g, () => g.handActivatable(o, rec)));
+  t.active = g; for (const x of t.games) x.phase = x === g ? 'upkeep' : 'opp'; t.step = 'upkeep';
+  const info = quiet(g, () => g.handActivatable(o, rec));
+  check('  in your upkeep → offered', !!info, why(g, o, rec));
+  if (!info) continue;
+  const h0 = g.you.hand.length;
+  g.activateFromHand(o, rec, info); settle(t);
+  check('  activated: the card is still in hand and the ability resolved', o.zone === 'hand' && (/Paladin/.test(name) || done(g, t, h0)), { zone: o.zone, hand: g.you.hand.length, h0 });
+  for (const x of g.bf) x.tapped = false; g.dirty();
+  check('  a second time the same turn → not offered', !quiet(g, () => g.handActivatable(o, rec)));
+}
+{
+  const { t, g, put, lands: L2 } = pod(['Tetzimoc, Primal Death', 'Hill Giant']); L2(1, 'Swamp');
+  const o = put('Tetzimoc, Primal Death', 'hand'); put('Hill Giant');
+  const rec = o.def.handAbilities[0]; const rd = rec && RA.read(rec.a, o.def);
+  check('Tetzimoc, Primal Death: "{B}, Reveal this card from your hand" is a hand ability, only during your turn', !!rec && !rd.unread && rd.handStay && rd.t.yourTurn && !rd.t.step, rd);
+  goOpp(t);
+  check('  on an opponent\'s turn → not offered', !quiet(g, () => g.handActivatable(o, rec)));
+  t.active = g; for (const x of t.games) x.phase = x === g ? 'main1' : 'opp';
+  const info = quiet(g, () => g.handActivatable(o, rec));
+  check('  on your turn → offered', !!info, why(g, o, rec));
+  if (info) { g.activateFromHand(o, rec, info); settle(t); const hg = g.bf.find(x => x.def.name === 'Hill Giant'); check('  activated: Tetzimoc stays in hand; a prey counter on the target', o.zone === 'hand' && (hg.counters || {}).prey === 1, hg.counters); }
+}
+
+console.log('T15: an X paid in energy ("Pay X {E}"), life ("Pay X life" with {X}) or cards ("Discard X cards"): chosen as the cost is paid, the effect reads it');
+{
+  // Chthonian Nightmare: "Pay X {E}, Sacrifice a creature, Return this enchantment to its owner's hand: Return target creature card with mana value X"
+  for (const human of [false, true]) {
+    const { t, g, put } = pod(['Chthonian Nightmare', 'Llanowar Elves', 'Hill Giant', 'Ornithopter', 'Memnite'], human ? { human: { energy_x: 0 } } : {});
+    const o = put('Chthonian Nightmare'); put('Hill Giant');
+    for (const n of ['Llanowar Elves', 'Ornithopter']) put(n, 'graveyard');
+    g.you.pcounters = Object.assign({}, g.you.pcounters, { energy: 3 });
+    const rec = o.def.activated[0], rd = RA.read(rec.a, o.def);
+    if (!human) check('Chthonian Nightmare: "Pay X {E}" read', !rd.unread && rd.parts.some(p => p.k === 'energy_x'), rd.unread);
+    const info = quiet(g, () => g.activatable(o, rec));
+    check(`  ${human ? 'the person' : 'the AI'} with 3 energy: offered`, !!info, why(g, o, rec));
+    if (!info) continue;
+    g.activate(o, rec, info); settle(t);
+    const back = human ? 'Ornithopter' : 'Llanowar Elves', want = human ? 3 : 2;
+    check(`  X=${human ? 0 : 1}: ${back} returned (mana value X), not the other; Hill Giant sacrificed; ${want} energy left, Nightmare in hand`, g.bf.some(x => x.def.name === back) && g.bf.length === 1 && g.you.pcounters.energy === want && o.zone === 'hand', { bf: g.bf.map(x => x.def.name), e: g.you.pcounters.energy, zone: o.zone, asked: g.asked, log: (t.log || []).slice(-8).map(l => l.text), skips: [...g.skips.entries()].map(([k, v]) => k + ': ' + [...v].join('; ')) });
+    if (human) check('  the person was asked X', (g.asked || []).includes('energy_x'), g.asked);
+  }
+  // HELIOS One: "{3}, {T}, Pay X {E}, Sacrifice this land: Destroy target nonland permanent with mana value X"
+  {
+    const { t, g, put, lands } = pod(['HELIOS One'], { opp: ['Hill Giant', 'Ornithopter'] });
+    lands(3); const o = put('HELIOS One');
+    const op = t.games[1]; for (const n of ['Hill Giant', 'Ornithopter']) { const c = op.you.library.find(x => x.def.name === n); op.move(c, 'battlefield'); } op.flush();
+    g.you.pcounters = Object.assign({}, g.you.pcounters, { energy: 4 });
+    const rec = o.def.activated.find(r => /Pay X/.test(r.a.text)), rd = RA.read(rec.a, o.def);
+    check('HELIOS One: "Pay X {E}" read', !rd.unread && rd.parts.some(p => p.k === 'energy_x'), rd.unread);
+    const info = quiet(g, () => g.activatable(o, rec));
+    check('  the AI with 4 energy and an opposing Hill Giant (mana value 4): offered', !!info, why(g, o, rec));
+    if (info) { g.activate(o, rec, info); settle(t); check('  X=4: the opponent\'s Hill Giant destroyed, Ornithopter (0) stays, no energy left, HELIOS sacrificed', !op.bf.some(x => x.def.name === 'Hill Giant') && op.bf.some(x => x.def.name === 'Ornithopter') && g.you.pcounters.energy === 0 && o.zone === 'graveyard', { op: op.bf.map(x => x.def.name), e: g.you.pcounters.energy, stack: t.stack.length, log: (t.log || []).slice(-30).map(l => l.text), skips: [...g.skips.entries()].map(([k, v]) => k + ': ' + [...v].join('; ')) }); }
+  }
+  // Krumar Initiate: "{X}{B}, {T}, Pay X life: This creature endures X."
+  {
+    const { t, g, put, lands } = pod(['Krumar Initiate']);
+    lands(1, 'Swamp'); lands(3); const o = put('Krumar Initiate');
+    const rec = o.def.activated[0], rd = RA.read(rec.a, o.def);
+    check('Krumar Initiate: "Pay X life" read', !rd.unread && rd.parts.some(p => p.k === 'life_x'), rd.unread);
+    const info = quiet(g, () => g.activatable(o, rec));
+    check('  the AI with four lands: offered with X = 3', !!info && info.x === 3, info && info.x);
+    if (info) { const l0 = g.you.life; g.activate(o, rec, info); settle(t); const got = ((o.counters || {})['+1/+1'] || 0) + g.bf.filter(x => x.isToken).reduce((n, x) => n + g.chars(x).power, 0); check('  paid 3 life, endured 3', g.you.life === l0 - 3 && got === 3, { life: g.you.life, l0, got }); }
+    g.you.life = 12; for (const x of g.bf) x.tapped = false; o.tapped = false; g.dirty();
+    check('  at 12 life the AI does not pay (it keeps 10)', !(quiet(g, () => g.activatable(o, rec)) || {}).x || quiet(g, () => g.activatable(o, rec)).x <= 2);
+  }
+  // Gix, Yawgmoth Praetor: "{4}{B}{B}{B}, Discard X cards: Exile the top X cards of target opponent's library."
+  for (const human of [false, true]) {
+    const { t, g, put, lands } = pod(['Gix, Yawgmoth Praetor', 'Opt', 'Memnite'], human ? { human: { discard_x: 1 } } : {});
+    lands(3, 'Swamp'); lands(4); const o = put('Gix, Yawgmoth Praetor'); put('Opt', 'hand'); put('Memnite', 'hand');
+    const rec = o.def.activated[0], rd = RA.read(rec.a, o.def);
+    if (!human) check('Gix, Yawgmoth Praetor: "Discard X cards" read', !rd.unread && rd.parts.some(p => p.k === 'discard_x'), rd.unread);
+    const info = quiet(g, () => g.activatable(o, rec));
+    check(`  ${human ? 'the person' : 'the AI'} with two cards in hand: offered`, !!info, why(g, o, rec));
+    if (!info) continue;
+    const op = t.games[1], lib0 = op.you.library.length, h0 = g.you.hand.length;
+    g.activate(o, rec, info); settle(t);
+    const n = human ? 1 : h0;
+    check(`  X=${n}: ${n} discarded, the top ${n} of the opponent's library exiled (and played from exile)`, g.you.graveyard.filter(x => ['Opt', 'Memnite'].includes(x.def.name)).length >= n && op.you.library.length === lib0 - n && (t.log || []).some(l => new RegExp('exile .*\\(P2\\)').test(l.text)), { gy: g.you.graveyard.map(x => x.def.name), lib: lib0 - op.you.library.length, asked: g.asked, log: (t.log || []).slice(-8).map(l => l.text), skips: [...g.skips.entries()].map(([k, v]) => k + ': ' + [...v].join('; ')) });
+  }
+}
+
+console.log('T15: "Discard a card with mana value X" (Kozilek: X is the countered spell\'s; Knollspine Invocation: with {X})');
+for (const human of [false, true]) {
+  const { t, g, put } = pod(['Kozilek, the Great Distortion', 'Hill Giant', 'Opt', 'Llanowar Elves'], Object.assign({ opp: ['Hill Giant'] }, human ? { human: { discard_mv_x: 4 } } : {}));
+  const o = put('Kozilek, the Great Distortion'); put('Opt', 'hand'); put('Llanowar Elves', 'hand');
+  const rec = o.def.activated.find(r => /mana value X/.test(r.a.text)), rd = RA.read(rec.a, o.def);
+  if (!human) check('Kozilek, the Great Distortion: "Discard a card with mana value X" read', !rd.unread && rd.parts.some(p => p.k === 'discard_mv_x'), rd.unread);
+  const op = t.games[1], sp = op.you.library.find(x => x.def.name === 'Hill Giant');
+  const hg = g.you.library.find(x => x.def.name === 'Hill Giant'); g.move(hg, 'exile');
+  op.move(sp, 'stack'); const item = { kind: 'spell', g: op, obj: sp, label: 'Hill Giant', ctx: {}, resolve: () => { op.move(sp, 'battlefield'); } }; t.stack.push(item);
+  if (!human) check('  an opposing Hill Giant (4) on the stack, no card of mana value 4 in hand → not offered', !quiet(g, () => g.activatable(o, rec)));
+  g.move(hg, 'hand');
+  const info = quiet(g, () => g.activatable(o, rec));
+  check(`  ${human ? 'the person' : 'the AI'}: a Hill Giant in hand → offered`, !!info, why(g, o, rec));
+  if (!info) continue;
+  g.activate(o, rec, info); settle(t);
+  check('  X=4: my Hill Giant discarded (not Opt or Elves), the opposing Hill Giant countered', g.you.graveyard.some(x => x.def.name === 'Hill Giant') && g.you.hand.length === 2 && sp.zone === 'graveyard' && t.stack.indexOf(item) < 0, { gy: g.you.graveyard.map(x => x.def.name), hand: g.you.hand.map(x => x.def.name), sp: sp.zone, asked: g.asked });
+  if (human) check('  the person was asked X', (g.asked || []).includes('discard_mv_x'), g.asked);
+}
+{
+  const { t, g, put, lands } = pod(['Knollspine Invocation', 'Hill Giant', 'Opt']);
+  lands(3, 'Mountain'); const o = put('Knollspine Invocation'); put('Opt', 'hand'); put('Hill Giant', 'hand');
+  const rec = o.def.activated[0], rd = RA.read(rec.a, o.def);
+  check('Knollspine Invocation: "{X}, Discard a card with mana value X" read', !rd.unread && rd.parts.some(p => p.k === 'discard_mv_x'), rd.unread);
+  const info = quiet(g, () => g.activatable(o, rec));
+  check('  three lands, Opt (1) and Hill Giant (4) in hand: offered with X = 1 (no card of mana value 2 or 3)', !!info && info.x === 1, info && info.x);
+  if (info) { const l0 = t.games[1].you.life; g.activate(o, rec, info); settle(t); check('  Opt discarded, Hill Giant kept, 1 damage dealt', g.you.graveyard.some(x => x.def.name === 'Opt') && g.you.hand.some(x => x.def.name === 'Hill Giant') && t.games[1].you.life === l0 - 1, { gy: g.you.graveyard.map(x => x.def.name), life: t.games[1].you.life - l0 }); }
+}
+
 console.log('cost reductions on abilities');
 {
   const { g, put, lands } = pod(['Dragonfire Blade', 'Grizzly Bears']);
