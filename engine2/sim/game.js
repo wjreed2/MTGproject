@@ -727,7 +727,7 @@ class Game {
           else if (k.kind === 'creature_forests') r.creatureForests = true;
           else if (k.kind === 'mana_persists') { if (k.into) r.manaInto = k.into; else r.manaPersists = r.manaPersists === 'all' || !k.colors ? 'all' : (r.manaPersists || '') + k.colors.join(''); }
           else if (k.kind === 'grant_mana') r.grantMana.push(Object.assign({ src: obj }, k));
-          else if (k.kind === 'cast_from') { const cf = Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k); r.castFrom.push(cf); if (k.lands && k.zone === 'library') { if (k.landTest) (r.topLandTests = r.topLandTests || []).push(k.landTest); else r.landsFromTop = true; } if (k.lands && k.zone === 'graveyard') { if (k.landsOwn) (r.gyLandPerms = r.gyLandPerms || []).push(cf); else r.landsFromGraveyard = true; } }
+          else if (k.kind === 'cast_from') { const cf = Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k); r.castFrom.push(cf); if (k.lands && k.zone === 'library') { if (k.when) (r.topLandWhen = r.topLandWhen || []).push(cf); else if (k.landTest) (r.topLandTests = r.topLandTests || []).push(k.landTest); else r.landsFromTop = true; } if (k.lands && k.zone === 'graveyard') { if (k.landsOwn) (r.gyLandPerms = r.gyLandPerms || []).push(cf); else r.landsFromGraveyard = true; } }
           else if (k.kind === 'grant_trigger') r.grantTriggers.push(Object.assign({ src: obj }, k));
           else if (k.kind === 'grant_activated') r.grantActivated.push(Object.assign({ src: obj, idx: 'g' + obj.id + ':' + rec.idx }, k));
         }
@@ -1139,6 +1139,7 @@ class Game {
     // bestowed or prototyped (a disturb spell countered, a bestow Aura whose target is gone resolves as a creature: see _resolveSpell).
     if (from === 'stack' && to !== 'battlefield') { if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; } if (obj.def.formBase) obj.def = obj.def.formBase; }
     if (to === 'graveyard') obj.fromLibKey = from === 'library' ? this.turnKey : null;   // "put there from your library this turn" (Kagha)
+    if (to === 'graveyard') obj.fromLibTurn = from === 'library' ? (this.table ? this.table.turnId() : this.turnKey) : null;   // T20: the table's turn (Captain N'ghathrod: an opponent's card)
     if (from === 'battlefield') {
       if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
       for (const o of this.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = this.turnKey; o.lastHostEntry = obj.bfEntries || 0; }
@@ -2005,10 +2006,21 @@ class Game {
       o.playLife = !!k.life && !o.def.isLand;
       return true;
     }
+    // T20: "During your turn, you may play cards you don't own with stash counters on them from exile, and mana of any type can
+    // be spent to cast those spells" (Tinybones, Bauble Burglar; read/play_from_zone.js zone 'exile_counter')
+    for (const k of this.rules().castFrom) {
+      if (k.zone !== 'exile_counter' || k.src.zone !== 'battlefield') continue;
+      const c = o.stolen && o.stolen.card ? o.stolen.card : (k.notOwn ? null : o);
+      if (!c || c.zone !== 'exile' || !(((c.counters || {})[k.counter] || 0) > 0)) continue;
+      if (k.yourTurn && this.table && this.table.active !== this) continue;
+      if (k.anyMana) o.anyMana = true;
+      return true;
+    }
     if (o.stolen && o.stolen.card && o.stolen.card.zone !== 'exile') return false;   // the card it stands for left exile (Hostage Taker left: it returned)
     if (o.playVerb === 'cast' && o.def.isLand) return false;                            // "you may cast that card": a land can't be cast
     if (o.playTypes && !o.playTypes.some(t => o.def.types.has(t))) return false;       // "an instant or sorcery spell from among them"
     if (o.playColors && !o.playColors.some(c => (o.def.colors || []).includes(c))) return false;   // P15e: "red spells from among them"
+    if (o.playWhen && F.condition(this, o.playWhen.cond, { src: o.playWhen.src }) !== true) return false;   // T20: asked each turn (Neyali)
     if (o.warpedAt) return o.warpedAt !== this.turnMark();                              // K4: warped out (702.185a): castable from exile after that turn, for as long as it stays exiled
     if (o.playWhile && !(o.playWhile.src.zone === 'battlefield' && (o.playWhile.src.bfEntries || 0) === o.playWhile.entry)) return false;   // "for as long as you control this creature"
     return !!o.playableUntil && o.playableUntil >= this.turnSeq && (!o.playTurn || !this.table || o.playTurn === this.table.turnId());
@@ -6223,7 +6235,7 @@ class Game {
   topLand() {
     const r = this.rules(), top = this.you.library[0];
     if (!top || !top.def.isLand) return null;
-    return r.landsFromTop || (r.topLandTests || []).some(f => f(top.def)) ? top : null;
+    return r.landsFromTop || (r.topLandTests || []).some(f => f(top.def)) || (r.topLandWhen || []).some(k => (!k.landTest || k.landTest(top.def)) && F.condition(this, k.when, { src: k.src }) === true) ? top : null;   // T20: "as long as …" (st.when)
   }
   gyLands() {
     const r = this.rules(), out = new Set();
@@ -6916,7 +6928,12 @@ class Game {
    */
   syncExiledWith() {
     if (!this.table) return;
-    const ks = this.rules().castFrom.filter(k => k.zone === 'exile_with');
+    const ks = this.rules().castFrom.filter(k => k.zone === 'exile_with'), kc = this.rules().castFrom.filter(k => k.zone === 'exile_counter');
+    // T20: "you may play cards you don't own with stash counters on them from exile" (Tinybones): any other player's exiled card with that counter
+    if (kc.length) for (const h of this.table.games) if (h !== this) for (const c of h.you.exile.slice()) {
+      if (!kc.some(k => ((c.counters || {})[k.counter] || 0) > 0) || this.you.exile.some(x => x.stolen && x.stolen.card === c)) continue;
+      this.borrow(h, c, 'quiet');
+    }
     if (!ks.length) return;
     for (const h of this.table.games) if (h !== this) for (const c of h.you.exile.slice()) {
       if (!c.exiledWith || !ks.some(k => k.src === c.exiledWith)) continue;
@@ -6931,7 +6948,8 @@ class Game {
     for (const k of r.castFrom) {
       const src = k.src; src.used = src.used || {};
       if (k.yourTurn && this.phase === 'opp') continue;
-      if (k.zone === 'exile_with') continue;                               // Game#exilePlayable offers those
+      if (k.zone === 'exile_with' || k.zone === 'exile_counter') continue;   // Game#exilePlayable offers those
+      if (k.when && F.condition(this, k.when, { src: k.src }) !== true) continue;   // T20: "as long as you've cast a spell this turn" (Fortune Teller's Talent)
       const pool = k.zone === 'library' ? (top ? [top] : []) : this.you.graveyard;
       for (const o of pool) {
         if (o.def.isLand || !k.test(o.def) || (k.objTest && !k.objTest(o, this, k.src))) continue;
@@ -8092,6 +8110,7 @@ class Game {
       this.dirty();
       this.note(`attack with ${summarise(attackers.map(o => o.def.name))}`);
       this.attackedThisTurn = true;
+      if (attackers.some(o => o.isToken)) this.attackedTokenKey = this.turnKey;   // T20: "during any turn you attacked with a token" (Neyali)
       this.attackersTurn = (this.attackersKey === this.turnKey ? this.attackersTurn : 0) + attackers.length; this.attackersKey = this.turnKey;
       // Battle cry (702.91), mentor (702.134), training (702.149): "whenever this creature attacks" — each declared attacker,
       // once per instance. Queued before the cards' own attack triggers, so they resolve after them (Hero of Bladehold's

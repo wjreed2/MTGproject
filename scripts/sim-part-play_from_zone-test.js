@@ -117,6 +117,7 @@ function runRow(r) {
       const ob = put(st.put, st.zone, Object.assign(st.attach ? { attachTo: bfRef(st.attach).o } : {}, r.steps.some(x => x.fire === st.put) ? { quiet: true } : {}));   // quiet: the row fires this card's trigger itself
       if (st.counters) for (const [k, v] of Object.entries(st.counters)) (ob.home || split(st.put).g).addCounter(ob, k, v);
       if (st.tapped) ob.tapped = true;
+      if (st.level) { ob.level = st.level; ob.home && ob.home.dirty && ob.home.dirty(); }   // T20: a Class at that level
       if (st.token) { ob.isToken = true; }
       settle();
     } else if (st.commander) {
@@ -191,6 +192,11 @@ function runRow(r) {
       if (!info) { check(`${tag}ability ${st.k || 0} of ${st.activate} can be activated`, false); g.you.pool.length = 0; continue; }
       if (st.x != null) info.x = st.x;
       g.activate(o, rec, info); g.you.pool.length = 0; settle();
+    } else if (st.attack) {                  // T20: that seat attacks with these creatures (Game#combatPhase: declared, attack triggers, damage)
+      const refs = [].concat(st.attack).map(x => bfRef(x)), g = refs[0].g, was = t.active; t.active = g;
+      g.pilot.chooseAttackers = () => refs.map(x => x.o).filter(Boolean); g.pilot.chooseBlockers = () => [];
+      for (const h of t.games) if (h !== g) h.pilot.chooseBlockers = () => [];
+      g.combatPhase(0); settle(); t.active = was; g.phase = 'main2';
     } else if (st.fire) {
       const { g, o } = bfRef(st.fire);
       if (!o) { check(`${tag}${st.fire} is on the battlefield`, false); continue; }
