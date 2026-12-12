@@ -155,7 +155,7 @@ function noMaxHandDef(d) {
 const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
 const KW_COUNTED = new Set(['myriad', 'mentor', 'rampage', 'annihilator', 'afterlife', 'hideaway', 'dethrone', 'training', 'enlist', 'for mirrodin!']);   // K3: kwInstances counts their printed instances from read/keyword.js (K8: rampage … for mirrodin!)
 const KW_NUM_READ = new Set(['rampage', 'annihilator', 'afterlife', 'hideaway']);   // K8: kwParams takes their printed number from read/keyword.js rd.param
-const KW_TRIG = new Set(['annihilator', 'extort', 'evolve', 'melee', 'dethrone', 'vanishing', 'renown', 'frenzy', 'prowess']);
+const KW_TRIG = new Set(['annihilator', 'extort', 'evolve', 'melee', 'dethrone', 'vanishing', 'renown', 'frenzy', 'prowess', 'provoke']);   // (T133: granted provoke, Hunter Sliver)
 const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'card_suspend' || rd.form === 'spell_next' || rd.form === 'spell_turn' || rd.form === 'fb_turn' || rd.form === 'fb_target' || rd.form === 'plotted' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
 const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
 function grantStatic(ch, rd, src) {
@@ -734,7 +734,7 @@ class Game {
     if (c.rules) return c.rules;
     const r = c.rules = { extraLands: 0, landsFromGraveyard: false, landsFromTop: false, tokenMult: 1, creatureTokenMult: 1, tokenExtra: [], tokenReplace: [],
       counterMods: [], entersExtra: [], damageMods: [], labman: null, lantern: false, treasureDouble: false,
-      drawMult: 1, drawMultAll: 1, drawFirst: [], tokenSets: [], landsUntapped: false, proliferateMult: 1, triggerExtra: [], grantMana: [], grantActivated: [], grantTriggers: [], grantProwl: [], grantNoMax: [], castFrom: [], landUnits: [] };
+      drawMult: 1, drawMultAll: 1, drawFirst: [], tokenSets: [], landsUntapped: false, proliferateMult: 1, triggerExtra: [], grantMana: [], grantActivated: [], grantLoyalty: [], grantTriggers: [], grantProwl: [], grantNoMax: [], castFrom: [], landUnits: [] };
     // "As long as this creature is in your graveyard, each Human creature you control enters with an additional +1/+1
     // counter on it" (Dearly Departed, read/put_counter.js rd.extra.zone): from the graveyard
     for (const obj of this.you.graveyard) for (const rec of obj.def.replacements || []) for (const e of (rec.a && rec.a.effects) || []) if (e.rd && e.rd.form === 'enters_extra' && e.rd.extra.zone === 'graveyard') r.entersExtra.push({ obj, x: e.rd.extra, e, rec });
@@ -787,6 +787,7 @@ class Game {
           else if (k.kind === 'grant_prowl') r.grantProwl.push(Object.assign({ src: obj }, k));   // T18: Game#prowlCost
           else if (k.kind === 'grant_nomax') r.grantNoMax.push(Object.assign({ src: obj }, k));   // T18: Game#noMaxHand (Nerd Rage)
           else if (k.kind === 'grant_activated') r.grantActivated.push(Object.assign({ src: obj, idx: 'g' + obj.id + ':' + rec.idx }, k));
+          else if (k.kind === 'grant_loyalty') r.grantLoyalty.push(Object.assign({ src: obj, idx: 'gl' + obj.id + ':' + rec.idx }, k));   // T133: Game#loyaltyAbilitiesOf
         }
       }
     }
@@ -4084,7 +4085,11 @@ class Game {
     if (sp.commander && !obj.isCommander) return false;
     if (sp.multi && !((d.colors || []).length > 1)) return false;
     if (sp.colorless && (d.colors || []).length) return false;
+    if (sp.colors && !sp.colors.some(c => (d.colors || []).includes(c))) return false;   // T133: "each red or green … spell" (Wort)
     if (sp.legendary && !(d.supertypes && d.supertypes.has('legendary'))) return false;
+    if (sp.nonLegendary && d.supertypes && d.supertypes.has('legendary')) return false;
+    // T133: "the first instant or sorcery spell you cast each turn": no other spell of that kind cast before it this turn
+    if (sp.firstKind) { const base = Object.assign({}, sp, { firstKind: false }); if ((this.you.castLog || []).some(c => c.obj !== obj && c.def && this.spellFits({ def: c.def, zone: c.from }, base, c.from))) return false; }
     if (sp.mvMin != null && !((d.mv || 0) >= sp.mvMin)) return false;
     // "the first spell you cast [from exile] each turn": this one (already counted in this turn's casts) is the first
     if (sp.first && (this.you.castLog || []).filter(c => !sp.from || c.from === sp.from).length !== 1) return false;
@@ -5668,9 +5673,9 @@ class Game {
     // Casualty N (702.153): the creature to sacrifice (pilot.chooseCasualty; the person: castIntent).
     // Conspire (702.78a, K8b): two untapped creatures of ours sharing a color with the spell, tapped as it is cast (pilot.chooseConspire)
     let conspire = null;
-    if (RKW.kw(d, 'conspire') && this.pilot.chooseConspire) { const cands = this.conspireCands(obj, d); if (cands.length >= 2) { const pk = this.pilot.chooseConspire(this, obj, cands); if (pk && pk.length === 2 && pk[0] !== pk[1] && pk.every(c => cands.includes(c))) { conspire = pk; this._reserve = new Set([...(this._reserve || []), ...pk]); } } }
+    if (this.hasConspire(obj, d) && this.pilot.chooseConspire) { const cands = this.conspireCands(obj, d); if (cands.length >= 2) { const pk = this.pilot.chooseConspire(this, obj, cands); if (pk && pk.length === 2 && pk[0] !== pk[1] && pk.every(c => cands.includes(c))) { conspire = pk; this._reserve = new Set([...(this._reserve || []), ...pk]); } } }
     let casualty = null;
-    if (d.casualty && this.pilot.chooseCasualty) { const cands = this.casualtyCands(obj); if (cands.length) { const c = this.pilot.chooseCasualty(this, obj, cands); if (c && cands.includes(c)) casualty = c; } }
+    if (this.casualtyOf(obj, d) && this.pilot.chooseCasualty) { const cands = this.casualtyCands(obj, d); if (cands.length) { const c = this.pilot.chooseCasualty(this, obj, cands); if (c && cands.includes(c)) casualty = c; } }
     // Strive: "costs {1}{G} more to cast for each target beyond the first" — as many targets as are worth it and the mana pays.
     let strive = 0;
     { const sv = striveCost(d); if (sv && mode !== 'free') { const each = sv.generic + sv.pips.length, spare = this.available(obj) - cost.generic - cost.pips.length;
@@ -5896,14 +5901,26 @@ class Game {
       && this.targetsAvailable(o.def.statics.flatMap(r => r.a.effects || []), obj));
   }
   /** K8b: untapped creatures this player could tap for `obj`'s conspire (702.78a: sharing a color with the spell). */
+  /** Conspire printed, or granted by a static of this player's ("Each noncreature spell you cast has conspire": Raiding Schemes,
+   *  Wort, Rassilon; read/grant_keyword.js spell_kw). T133. */
+  hasConspire(obj, d) { return !!RKW.kw(d || obj.def, 'conspire') || this.spellKw(Object.assign(Object.create(Object.getPrototypeOf(obj)), obj, { def: d || obj.def }), 'conspire'); }
   conspireCands(obj, def) {
     const cols = ((def || obj.def).colors || []).filter(c => /^[WUBRG]$/.test(c));
     if (obj.isCopy || !cols.length) return [];
     return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.tapped && this.isCreature(o) && (this.chars(o).colors || o.def.colors || []).some(c => cols.includes(c)));
   }
   /** Creatures this player could sacrifice for `obj`'s casualty (702.153a: power N or greater; Casualty X: any, X its power). */
+  /** Casualty printed (def.casualty), or granted by a static of this player's ("The first instant or sorcery spell you cast
+   *  each turn has casualty 2": Anhelo, Ashad; read/grant_keyword.js spell_kw, rd.n): { n } (the largest N). T133. */
+  casualtyOf(obj, def) {
+    const d = def || obj.def;
+    if (d.casualty) return d.casualty;
+    if (!obj || obj.isCopy) return null;
+    const ns = this.spellKwParams(Object.assign(Object.create(Object.getPrototypeOf(obj)), obj, { def: d }), 'casualty');
+    return ns.length ? { n: Math.max(...ns) } : null;
+  }
   casualtyCands(obj, def) {
-    const c = (def || obj.def).casualty;
+    const c = this.casualtyOf(obj, def);
     if (!c || obj.isCopy) return [];
     return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && this.isCreature(o) && (c.n === 'X' ? this.chars(o).power >= 0 : this.chars(o).power >= c.n));
   }
@@ -5953,6 +5970,9 @@ class Game {
     const d = obj.def;
     if (d.opt && d.opt.replicate) return d.opt.replicate;
     if (d.subLc.includes('sliver') && this.bf.some(o => /each sliver spell you cast has replicate\. the replicate cost is equal to its mana cost/i.test(o.def.text || ''))) return { mana: Object.assign({}, d.cost, { pips: d.cost.pips.slice() }), parts: [], text: 'its mana cost' };
+    // T133: "Each instant and sorcery spell you cast has replicate. The replicate cost is equal to its mana cost" (Djinn
+    // Illuminatus, Ian Chesterton): read/grant_keyword.js spell_kw; one replicate cost whatever the number of grants (702.56b)
+    if (d.cost && this.spellKw(obj, 'replicate')) return { mana: Object.assign({}, d.cost, { pips: d.cost.pips.slice() }), parts: [], text: 'its mana cost' };
     return null;
   }
   /** Entwine: every mode is chosen, so each mode's targets must be there (601.2c). */
@@ -6241,14 +6261,15 @@ class Game {
     obj.casualtyPaid = false; obj.casualtyX = 0;
     // Conspire (702.78a, K8b): the two creatures are tapped as the cost is paid
     obj.conspired = 0;
-    if (info.conspire && RKW.kw(d, 'conspire')) {
+    if (info.conspire && this.hasConspire(obj, d)) {
       const tp = info.conspire.filter(o => o.zone === 'battlefield' && !o.tapped && this.isCreature(o));
-      if (tp.length === 2) { for (const o of tp) o.tapped = true; this.dirty(); this.tappedNow(tp); obj.conspired = RKW.kw(d, 'conspire').n || 1; this.note(`    conspire: taps ${tp.map(o => o.def.name).join(' and ')}`); }
+      if (tp.length === 2) { for (const o of tp) o.tapped = true; this.dirty(); this.tappedNow(tp); obj.conspired = (RKW.kw(d, 'conspire') || {}).n || 1; this.note(`    conspire: taps ${tp.map(o => o.def.name).join(' and ')}`); }
     }
-    if (info.casualty && d.casualty) {
+    const casu = info.casualty ? this.casualtyOf(obj, d) : null;
+    if (info.casualty && casu) {
       const c = info.casualty, pw = c.zone === 'battlefield' && (c.home || this) === this && this.isCreature(c) ? this.chars(c).power : -1;
-      if (pw >= (d.casualty.n === 'X' ? 0 : d.casualty.n)) {
-        this.note(`    casualty ${d.casualty.n === 'X' ? 'X (X=' + pw + ')' : d.casualty.n}: sacrifices ${c.def.name} (power ${pw})`);
+      if (pw >= (casu.n === 'X' ? 0 : casu.n)) {
+        this.note(`    casualty ${casu.n === 'X' ? 'X (X=' + pw + ')' : casu.n}: sacrifices ${c.def.name} (power ${pw})`);
         this.sacrifice(c); obj.casualtyPaid = true; obj.casualtyX = pw;
       }
     }
@@ -6439,13 +6460,13 @@ class Game {
       } });
       // Conspire (702.78a): "When you do, copy it and you may choose a new target for the copy" (a trigger above the spell)
       if (obj.conspired) this.queueDelayed(obj, `Conspire — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'conspire') });
-      if (obj.casualtyPaid) { const X = obj.casualtyX; this.queueDelayed(obj, `Casualty — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'casualty', d.casualty.obx ? { tokenDef: td => casualtyXDef(td, X) } : null) }); }
+      if (obj.casualtyPaid) { const X = obj.casualtyX; this.queueDelayed(obj, `Casualty — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'casualty', (d.casualty || {}).obx ? { tokenDef: td => casualtyXDef(td, X) } : null) }); }
       this.flush();
       return;
     }
     this.flush();
     if (this.over) return;
-    if (obj.casualtyPaid) { if (d.isPermanent) this.createToken(d.casualty.obx ? casualtyXDef(copyFace(d), obj.casualtyX) : copyFace(d), {}); else { const sh = this.newObj(copyFace(d), 'gone'); sh.isCopy = true; for (const rec of d.statics) effects.run(this, rec.a.effects, { src: sh, x: info.x, spell: true }); } }
+    if (obj.casualtyPaid) { if (d.isPermanent) this.createToken((d.casualty || {}).obx ? casualtyXDef(copyFace(d), obj.casualtyX) : copyFace(d), {}); else { const sh = this.newObj(copyFace(d), 'gone'); sh.isCopy = true; for (const rec of d.statics) effects.run(this, rec.a.effects, { src: sh, x: info.x, spell: true }); } }
     if (info.replicate > 0) for (let i = 0; i < info.replicate && !this.over; i++) { if (d.isPermanent) { this.createToken(copyFace(d), {}); continue; } const sh = this.newObj(copyFace(d), 'gone'); sh.isCopy = true; for (const rec of d.statics) effects.run(this, rec.a.effects, { src: sh, x: info.x, spell: true }); }
     this._resolveSpell(obj, info, { src: obj, x: info.x, spell: true });
     this.flush();
@@ -7936,10 +7957,23 @@ class Game {
    *  instant" (an emblem's words, read by read/grant_ability.js instantLoyalty): legal.js offers them at instant speed. */
   instantLoyalty(obj) { return (this.emblems || []).some(em => GA.instantLoyalty(em.text)) || !!(obj && obj.def && !obj.neutered && RS.rdr(obj.def).selfInstantLoyalty); }   // T32: Teferi, Master of Time (its own)
   /** Loyalty abilities this planeswalker could use now (one per turn, at sorcery speed). */
+  /** T133: the loyalty abilities this planeswalker has now: its printed ones and those an Aura on it gives ('Enchanted planeswalker
+   *  has "[+1]: …"', read/grant_ability.js grant_loyalty; the planeswalker's controller activates them, 113.6). One record per
+   *  Aura, kept on it so a legal action's record stays the same object. */
+  loyaltyAbilitiesOf(obj) {
+    const d = obj.def, extra = [];
+    if (obj.zone === 'battlefield' && (this.grants('grantLoyalty') || []).length) for (const k of this.grants('grantLoyalty')) {
+      if (k.src.attachedTo !== obj || this.lostSince(obj, k.src.ts)) continue;
+      const cache = k.src._glRecs || (k.src._glRecs = new Map());
+      if (!cache.has(k.idx)) cache.set(k.idx, { a: k.a, loyalty: k.loyalty, idx: k.idx, granted: true, granter: k.src });
+      extra.push(cache.get(k.idx));
+    }
+    return extra.length ? d.loyaltyAbilities.concat(extra) : d.loyaltyAbilities;
+  }
   loyaltyOptions(obj) {
-    const d = obj.def;
-    if (!d.loyaltyAbilities.length || obj.zone !== 'battlefield' || (this.table && this.table.splitSecond())) return [];
-    if (this.table && this.table.cantActivateWhy(this, obj, d.loyaltyAbilities[0].a)) return [];   // P54b: Deadlock Trap on a planeswalker
+    const d = obj.def, all = this.loyaltyAbilitiesOf(obj);
+    if (!all.length || obj.zone !== 'battlefield' || (this.table && this.table.splitSecond())) return [];
+    if (this.table && this.table.cantActivateWhy(this, obj, all[0].a)) return [];   // P54b: Deadlock Trap on a planeswalker
     obj.used = obj.used || {};
     // 606.3: once a turn; twice with Oath of Teferi / Urza Assembles the Titans (T18: read/restriction.js pwTwice, form pw_twice); The
     // Chain Veil's "as though none … have been activated" adds one (obj.used.pwMore)
@@ -7951,7 +7985,7 @@ class Game {
     }
     const have = (obj.counters || {}).loyalty || 0;
     const out = [];
-    for (const rec of d.loyaltyAbilities) {
+    for (const rec of all) {
       // T21: "−X": any X from 0 to its loyalty (606.4: a cost of removing more counters than it has can't be paid); "+X" is none printed
       if (!Number.isFinite(rec.loyalty)) { if (rec.loyaltyX !== -1) { this.skip(d.frontName || d.name, 'loyalty ability with an X cost'); continue; } if (rec.a.cost && rec.a.cost.sacrifice && !this.loyaltyFodder(obj, rec)) continue; out.push(rec); continue; }
       // "−2: Sacrifice an artifact. If you do, …": needs something to sacrifice that is worth less than what comes back.

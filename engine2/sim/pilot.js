@@ -1979,7 +1979,7 @@ function makePilot(options) {
       return ok.length >= 2 ? ok.slice(0, 2) : null;
     },
     chooseCasualty(g, obj, cands) {
-      const d = obj.def, c = d.casualty;
+      const d = obj.def, c = g.casualtyOf ? g.casualtyOf(obj, d) : d.casualty;   // (T133: granted casualty too)
       if (!c) return null;
       const effs = d.statics.flatMap(r => r.a.effects || []);
       if (effs.some(e => e.op === 'counter_spell') && !(g.table && g.table.stack.filter(it => it.kind === 'spell' && it.g !== g).length > 1)) return null;

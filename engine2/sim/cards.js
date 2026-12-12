@@ -929,7 +929,8 @@ const KW_TRIG_RECS = new Map();
 function keywordTriggerRecs(k, param) {
   const key = k + '|' + (param == null ? '' : param);
   if (!KW_TRIG_RECS.has(key)) {
-    const stub = { name: k, text: '', kwStub: true, keywords: new Map([[k, param == null ? '' : String(param)]]), triggers: [], types: new Set(), subLc: [] };
+    // (T133: provoke's records are built from its read keyword line (read/keyword.js kw1): the stub carries the bare line)
+    const stub = { name: k, text: k === 'provoke' ? 'Provoke' : '', kwStub: true, keywords: new Map([[k, param == null ? '' : String(param)]]), triggers: [], types: new Set(), subLc: [] };
     keywordTriggers(stub);
     for (const r of stub.triggers) r.granted = true;
     KW_TRIG_RECS.set(key, stub.triggers);

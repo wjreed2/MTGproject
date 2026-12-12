@@ -193,6 +193,187 @@ console.log('Minthara, Merciless Soul ("Minthara has ward {X}, where X is the nu
   check('no gap on Minthara', !gaps(op, 'Minthara, Merciless Soul').length, gaps(op, 'Minthara, Merciless Soul'));
 }
 
+// ── Shape 4: replicate granted to spells, the replicate cost the spell's mana cost (spell_kw; Game#replicateSpec) ──
+console.log('Djinn Illuminatus ("Each instant and sorcery spell you cast has replicate. The replicate cost is equal to its mana cost")');
+{
+  const { t, g, put, lands } = pod([['Djinn Illuminatus', 'Divination', 'Hill Giant'], ['Divination', 'Djinn Illuminatus'], ['Divination']]);
+  const [me, op, op2] = g;
+  put(me, 'Djinn Illuminatus'); lands(me, 'Island', 6);
+  const dv = put(me, 'Divination', 'hand'), hg = put(me, 'Hill Giant', 'hand');
+  check('my Divination has a replicate cost {2}{U}; my Hill Giant (a creature spell) none', !!me.replicateSpec(dv) && me.replicateSpec(dv).mana.generic === 2 && !me.replicateSpec(hg), me.replicateSpec(dv));
+  const odv = put(op, 'Divination', 'hand'), o2dv = put(op2, 'Divination', 'hand');
+  check('op\'s and op2\'s Divinations: no replicate (the Djinn is mine)', !op.replicateSpec(odv) && !op2.replicateSpec(o2dv));
+  const info = me.castable(dv, 'hand');
+  check('cast with six Islands: replicate paid once', info && info.replicate === 1, info && info.replicate);
+  const h0 = me.you.hand.length;
+  me.cast(dv, info); resolveAll(t); me.flush();
+  check('Divination and one copy: four cards drawn, all six Islands tapped', me.you.hand.length === h0 - 1 + 4 && me.bf.filter(o => o.def.isLand && o.tapped).length === 6, [me.you.hand.length, h0]);
+  put(op, 'Djinn Illuminatus'); lands(op, 'Island', 6); t.active = op;
+  check('op\'s own Djinn: op\'s Divination has replicate, op2\'s still none', !!op.replicateSpec(odv) && !op2.replicateSpec(o2dv));
+  check('no gap on the Djinn', !gaps(me, 'Djinn Illuminatus').length, gaps(me, 'Djinn Illuminatus'));
+}
+console.log('Ian Chesterton ("Science Teacher — Each Saga spell you cast has replicate. The replicate cost is equal to its mana cost")');
+{
+  const { t, g, put, lands } = pod([['Ian Chesterton', 'History of Benalia', 'Divination'], ['History of Benalia'], []]);
+  const [me, op] = g;
+  put(me, 'Ian Chesterton'); lands(me, 'Plains', 6);
+  const hb = put(me, 'History of Benalia', 'hand'), dv = put(me, 'Divination', 'hand');
+  check('my History of Benalia (a Saga) has replicate {1}{W}{W}; my Divination none', !!me.replicateSpec(hb) && !me.replicateSpec(dv));
+  check('op\'s History of Benalia: none', !op.replicateSpec(put(op, 'History of Benalia', 'hand')));
+  const info = me.castable(hb, 'hand');
+  check('replicate paid once', info && info.replicate === 1, info && info.replicate);
+  me.cast(hb, info); resolveAll(t); me.flush();
+  const knights = me.bf.filter(o => o.isToken && /Knight/.test(o.def.name));
+  const sagas = me.bf.filter(o => o.def.name === 'History of Benalia');
+  check('the Saga and a token copy of it: two Sagas, chapter I twice (two Knight tokens)', sagas.length === 2 && sagas.some(o => o.isToken) && knights.length === 2, [sagas.length, knights.length]);
+  check('no gap on Ian', !gaps(me, 'Ian Chesterton').length, gaps(me, 'Ian Chesterton'));
+}
+
+// ── Shape 5: conspire granted to spells (spell_kw; Game#hasConspire) ──
+console.log('Raiding Schemes ("Each noncreature spell you cast has conspire"): my Lightning Bolt, two red creatures tapped, copied');
+{
+  const { t, g, put, lands } = pod([['Raiding Schemes', 'Lightning Bolt', 'Raging Goblin', 'Hill Giant'], ['Lightning Bolt', 'Raging Goblin', 'Hill Giant'], []]);
+  const [me, op, op2] = g;
+  put(me, 'Raiding Schemes'); const rg = put(me, 'Raging Goblin'), hg = put(me, 'Hill Giant'); lands(me, 'Mountain', 1);
+  const lb = put(me, 'Lightning Bolt', 'hand');
+  check('my Lightning Bolt has conspire; my Hill Giant in hand would not (creature spell)', me.hasConspire(lb) && (me.move(hg, 'hand'), !me.hasConspire(hg)));
+  me.move(hg, 'battlefield'); hg.sick = false;
+  const life = [op.you.life, op2.you.life];
+  me.cast(lb, me.castable(lb, 'hand')); resolveAll(t); me.flush();
+  check('Raging Goblin and Hill Giant tapped for conspire; Bolt and its copy: 6 damage to the opponents', rg.tapped && hg.tapped && (life[0] - op.you.life) + (life[1] - op2.you.life) === 6 && me.you.life === 40, [rg.tapped, hg.tapped, op.you.life, op2.you.life]);
+  const olb = put(op, 'Lightning Bolt', 'hand'); put(op, 'Raging Goblin'); put(op, 'Hill Giant');
+  check('op\'s Lightning Bolt: no conspire (Raiding Schemes is mine)', !op.hasConspire(olb));
+  check('no gap on Raiding Schemes', !gaps(me, 'Raiding Schemes').length, gaps(me, 'Raiding Schemes'));
+}
+console.log('Wort, the Raidmother ("Each red or green instant or sorcery spell you cast has conspire")');
+{
+  const { t, g, put, lands } = pod([['Wort, the Raidmother', 'Lightning Bolt', 'Divination', 'Raging Goblin'], ['Lightning Bolt'], []]);
+  const [me, op] = g;
+  put(me, 'Wort, the Raidmother');
+  const lb = put(me, 'Lightning Bolt', 'hand'), dv = put(me, 'Divination', 'hand'), olb = put(op, 'Lightning Bolt', 'hand');
+  check('my Lightning Bolt (red instant) has conspire; my Divination (blue sorcery) none; op\'s Bolt none', me.hasConspire(lb) && !me.hasConspire(dv) && !op.hasConspire(olb));
+  check('no gap on Wort', !gaps(me, 'Wort, the Raidmother').length, gaps(me, 'Wort, the Raidmother'));
+}
+console.log('Rassilon, the War President ("Each noncreature spell you cast from exile has conspire")');
+{
+  const { t, g, put } = pod([['Rassilon, the War President', 'Lightning Bolt', 'Opt'], [], []]);
+  const [me] = g;
+  put(me, 'Rassilon, the War President');
+  const lb = put(me, 'Lightning Bolt', 'hand'), opt = put(me, 'Opt', 'exile');
+  check('Opt in exile has conspire; Lightning Bolt in hand none', me.hasConspire(opt) && !me.hasConspire(lb));
+}
+
+// ── Shape 6: casualty N granted to the first spell of a kind each turn (spell_kw firstKind; Game#casualtyOf) ──
+console.log('Anhelo, the Painter ("The first instant or sorcery spell you cast each turn has casualty 2")');
+{
+  const { t, g, put, lands } = pod([['Anhelo, the Painter', 'Divination', 'Opt', 'Hill Giant', 'Mind Stone'], ['Divination', 'Hill Giant'], []]);
+  const [me, op] = g;
+  put(me, 'Anhelo, the Painter'); const hg = put(me, 'Hill Giant'); lands(me, 'Island', 6);
+  const ms = put(me, 'Mind Stone', 'hand'), dv = put(me, 'Divination', 'hand'), opt = put(me, 'Opt', 'hand');
+  check('before any spell: my Divination has casualty 2, my Mind Stone (an artifact spell) none', (me.casualtyOf(dv) || {}).n === 2 && !me.casualtyOf(ms));
+  me.cast(ms, me.castable(ms, 'hand')); resolveAll(t); me.flush();
+  check('after an artifact spell, Divination is still the first instant or sorcery: casualty 2', (me.casualtyOf(dv) || {}).n === 2);
+  check('the casualty candidates are my creatures with power 2 or more (Hill Giant; not Anhelo, power 1)', (() => { const c = me.casualtyCands(dv); return c.includes(hg) && c.every(o => me.chars(o).power >= 2); })(), me.casualtyCands(dv).map(o => o.def.name));
+  me.pilot.chooseCasualty = (h, o, cands) => cands.find(x => x === hg) || null;   // I choose to pay it
+  const h0 = me.you.hand.length;
+  me.cast(dv, me.castable(dv, 'hand')); resolveAll(t); me.flush();
+  check('Hill Giant sacrificed; Divination and its copy: four cards drawn', hg.zone === 'graveyard' && me.you.hand.length === h0 - 1 + 4, [hg.zone, me.you.hand.length - h0]);
+  check('the second instant or sorcery this turn (Opt): no casualty', !me.casualtyOf(opt));
+  const odv = put(op, 'Divination', 'hand'); put(op, 'Hill Giant');
+  check('op\'s Divination: no casualty (Anhelo is mine)', !op.casualtyOf(odv));
+  check('no gap on Anhelo', !gaps(me, 'Anhelo, the Painter').length, gaps(me, 'Anhelo, the Painter'));
+}
+console.log('Ashad, the Lone Cyberman ("The first nonlegendary artifact spell you cast each turn has casualty 2")');
+{
+  const { t, g, put } = pod([['Ashad, the Lone Cyberman', 'Mind Stone', 'Divination', 'Ornithopter'], [], []]);
+  const [me] = g;
+  put(me, 'Ashad, the Lone Cyberman');
+  const ms = put(me, 'Mind Stone', 'hand'), dv = put(me, 'Divination', 'hand');
+  check('my Mind Stone (nonlegendary artifact) has casualty 2; my Divination none', (me.casualtyOf(ms) || {}).n === 2 && !me.casualtyOf(dv));
+  const orn = put(me, 'Ornithopter', 'hand'); me.cast(orn, me.castable(orn, 'hand')); resolveAll(t); me.flush();
+  check('after Ornithopter (an artifact spell) this turn, Mind Stone has none', !me.casualtyOf(ms));
+}
+
+console.log('The Fifteenth Doctor ("The first nonartifact spell you cast each turn has improvise")');
+{
+  const { t, g, put, lands } = pod([['The Fifteenth Doctor', 'Hill Giant', 'Ornithopter', 'Bonesplitter', 'Opt'], ['Hill Giant', 'Ornithopter', 'Bonesplitter'], []]);
+  const [me, op] = g;
+  put(me, 'The Fifteenth Doctor'); const orn = put(me, 'Ornithopter'), bs = put(me, 'Bonesplitter'); lands(me, 'Mountain', 2);
+  const hg = put(me, 'Hill Giant', 'hand');
+  me.phase = 'main2';   // (the AI keeps an untapped creature artifact for combat in main 1)
+  const info = me.castable(hg, 'hand');
+  check('Hill Giant ({3}{R}) castable with two Mountains and two artifacts to improvise', !!info);
+  me.cast(hg, info); resolveAll(t); me.flush();
+  check('Hill Giant resolved; Ornithopter and Bonesplitter tapped for improvise', hg.zone === 'battlefield' && orn.tapped && bs.tapped, [hg.zone, orn.tapped, bs.tapped]);
+  lands(op, 'Mountain', 2); put(op, 'Ornithopter'); put(op, 'Bonesplitter'); const ohg = put(op, 'Hill Giant', 'hand'); t.active = op; op.phase = 'main2';
+  check('op (same board, no Doctor): Hill Giant not castable', !op.castable(ohg, 'hand'));
+  t.active = me; orn.tapped = false; bs.tapped = false; me.dirty(); lands(me, 'Island', 1);
+  const opt = put(me, 'Opt', 'hand'); me.cast(opt, me.castable(opt, 'hand')); resolveAll(t); me.flush();
+  check('my second nonartifact spell (Opt) did not improvise: the artifacts stay untapped', !orn.tapped && !bs.tapped);
+  check('no gap on the Doctor', !gaps(me, 'The Fifteenth Doctor').length, gaps(me, 'The Fifteenth Doctor'));
+}
+
+// ── Shape 7: a loyalty ability an Aura gives the planeswalker it is on (grant_loyalty; Game#loyaltyAbilitiesOf) ──
+console.log('Elspeth\'s Talent (\'Enchanted planeswalker has "[+1]: Create three 1/1 white Soldier creature tokens."\')');
+{
+  const { t, g, put } = pod([['Elspeth\'s Talent', 'Garruk Wildspeaker'], ['Garruk Wildspeaker', 'Elspeth\'s Talent'], ['Garruk Wildspeaker']]);
+  const [me, op, op2] = g;
+  const pw = put(me, 'Garruk Wildspeaker'); pw.counters = { loyalty: 3 };
+  const opw = put(op, 'Garruk Wildspeaker'); opw.counters = { loyalty: 3 };
+  const o2pw = put(op2, 'Garruk Wildspeaker'); o2pw.counters = { loyalty: 3 };
+  const tal = put(me, 'Elspeth\'s Talent'); tal.attachedTo = pw; me.dirty();
+  const recs = me.loyaltyOptions(pw), gr = recs.find(r => r.granted);
+  check('my Garruk (enchanted) has the granted +1 beside its own; op\'s and op2\'s Garruks do not', !!gr && gr.loyalty === 1 && recs.length === me.loyaltyOptions(pw).length && !op.loyaltyOptions(opw).some(r => r.granted) && !op2.loyaltyOptions(o2pw).some(r => r.granted), recs.map(r => r.loyalty));
+  const n0 = me.bf.filter(o => o.isToken).length;
+  me.activateLoyalty(pw, gr); resolveAll(t); me.flush();
+  const sol = me.bf.filter(o => o.isToken && /Soldier/.test(o.def.name));
+  check('activated: Garruk 4 loyalty, three Soldier tokens under MY control', pw.counters.loyalty === 4 && sol.length === 3 && me.bf.filter(o => o.isToken).length === n0 + 3 && !op.bf.some(o => o.isToken), [pw.counters.loyalty, sol.length]);
+  check('once a turn: no loyalty ability left this turn', !me.loyaltyOptions(pw).length);
+  // op's Talent on MY planeswalker: still mine to activate (113.6), not op's
+  const { g: g2 } = pod([['Garruk Wildspeaker'], ['Elspeth\'s Talent'], []]);
+  const [me2, op2b] = g2; const put2 = (h, n) => { const o = h.you.library.concat(h.you.hand).find(x => x.def.name === n); h.move(o, 'battlefield'); o.sick = false; return o; }; const pw2 = put2(me2, 'Garruk Wildspeaker'); pw2.counters = { loyalty: 3 }; const ot = put2(op2b, 'Elspeth\'s Talent'); ot.attachedTo = pw2; op2b.dirty(); me2.dirty();
+  check('op\'s Talent on my Garruk: I have the granted ability', me2.loyaltyOptions(pw2).some(r => r.granted));
+  check('no gap on the Talent', !gaps(me, 'Elspeth\'s Talent').length, gaps(me, 'Elspeth\'s Talent'));
+}
+console.log('Liliana\'s Talent (\'Enchanted planeswalker has "[−8]: Put all creature cards from all graveyards onto the battlefield under your control."\')');
+{
+  const { t, g, put } = pod([['Liliana\'s Talent', 'Liliana of the Veil', 'Hill Giant'], ['Hill Giant'], ['Wind Drake']]);
+  const [me, op, op2] = g;
+  const pw = put(me, 'Liliana of the Veil'); pw.counters = { loyalty: 7 };
+  const tal = put(me, 'Liliana\'s Talent'); tal.attachedTo = pw; me.dirty();
+  check('7 loyalty: the granted −8 is not offered', !me.loyaltyOptions(pw).some(r => r.granted));
+  pw.counters.loyalty = 9;
+  const hg = put(me, 'Hill Giant', 'graveyard'), ohg = put(op, 'Hill Giant', 'graveyard'), wd = put(op2, 'Wind Drake', 'graveyard');
+  const gr = me.loyaltyOptions(pw).find(r => r.granted);
+  me.activateLoyalty(pw, gr); resolveAll(t); me.flush();
+  check('−8: every creature card from every graveyard onto MY battlefield (mine, op\'s Hill Giant, op2\'s Wind Drake); none left in their graveyards; Liliana at 1', me.bf.filter(o => o.def.name === 'Hill Giant').length === 2 && me.bf.some(o => o.def.name === 'Wind Drake') && !op.you.graveyard.includes(ohg) && !op2.you.graveyard.includes(wd) && !op.bf.some(o => o.def.name === 'Hill Giant') && pw.counters.loyalty === 1, [hg.zone, ohg.zone, wd.zone, pw.counters.loyalty]);
+}
+console.log('Rowan\'s Talent (\'Enchanted planeswalker has "[+1]: Up to one target creature gets +2/+0 and gains first strike and trample until end of turn."\')');
+{
+  const { t, g, put } = pod([['Rowan\'s Talent', 'Garruk Wildspeaker', 'Hill Giant'], [], []]);
+  const [me] = g;
+  const pw = put(me, 'Garruk Wildspeaker'); pw.counters = { loyalty: 3 }; const hg = put(me, 'Hill Giant');
+  const tal = put(me, 'Rowan\'s Talent'); tal.attachedTo = pw; me.dirty();
+  const gr = me.loyaltyOptions(pw).find(r => r.granted);
+  me.activateLoyalty(pw, gr); resolveAll(t); me.flush();
+  check('+1: my Hill Giant 5/3 with first strike and trample; Garruk at 4 and has neither', P(me, hg) === '5/3' && me.hasKw(hg, 'first strike') && me.hasKw(hg, 'trample') && !me.hasKw(pw, 'trample') && pw.counters.loyalty === 4, [P(me, hg), pw.counters.loyalty]);
+}
+
+// ── Shape 8: a keyword trigger granted to permanents filed as grant_ability (Game#kwTrigRecs) ──
+console.log('Hunter Sliver ("All Sliver creatures have provoke"): every Sliver, any controller\'s; the provoked creature untaps and blocks');
+{
+  const { t, g, put } = pod([['Hunter Sliver', 'Hill Giant'], ['Hill Giant', 'Hunter Sliver'], ['Hill Giant']]);
+  const [me, op, op2] = g;
+  const hs = put(me, 'Hunter Sliver'), mhg = put(me, 'Hill Giant'), ohs = put(op, 'Hunter Sliver');
+  check('my Hunter Sliver and op\'s (a Sliver) have provoke; my Hill Giant does not', me.hasKw(hs, 'provoke') && op.hasKw(ohs, 'provoke') && !me.hasKw(mhg, 'provoke'));
+  op.move(ohs, 'graveyard');
+  const ohg = put(op, 'Hill Giant'); ohg.tapped = true; op.dirty(); const o2hg = put(op2, 'Hill Giant');
+  let blocked = null;
+  attackWith(t, me, [[hs, op]]);
+  check('provoke resolved on op\'s tapped Hill Giant: untapped and it blocked my Sliver (Sliver dead); op2\'s Hill Giant untouched', !ohg.tapped && hs.zone === 'graveyard' && o2hg.zone === 'battlefield', [ohg.tapped, hs.zone]);
+  check('no gap on Hunter Sliver', !gaps(me, 'Hunter Sliver').length, gaps(me, 'Hunter Sliver'));
+}
+
 if (require.main === module) {
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
