@@ -9699,7 +9699,7 @@ function dmgAims(g, e, rd, ctx, srcs) {
   const N = a.n === 'x' ? Math.max(0, x) : a.n === 'kicked' ? 1 + ((ctx.src && ctx.src.kicked) || 0) : paidN ? paidN : a.n === 'any' ? 99 : (a.n || 1);
   const min = a.n === 'kicked' || paidN ? N : Math.min(a.min != null ? a.min : N, N);
   const players = !!a.player, perms = !!(a.creature || a.planeswalker || a.battle);
-  const permCands = () => (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(o => o !== src && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx) || (o === src && a.creature && rd.to === 'aim' && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx)));
+  const permCands = () => (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(o => o !== src && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx) || (o === src && a.creature && !a.another && rd.to === 'aim' && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx)));
   const playerCands = () => (a.player === 'opps' ? g.livingOpps().map(p => ({ opp: p })) : [{ self: true }].concat(g.livingOpps().map(p => ({ opp: p })))).filter(p => !T || playerLegal(g, p, ctx.src));   // a goldfish opponent has no game to ask
   const read = () => {
     const out = [];
@@ -9719,8 +9719,9 @@ function dmgAims(g, e, rd, ctx, srcs) {
   const amount = rd.divided ? dmgAmount(g, e, rd, ctx, src) : null;
   if (N === 1 && g.pilot.chooseAnyTarget && T && (players && perms || !players)) {
     // the person (or a test's pilot): one target of any kind the words allow
-    const p = g.pilot.chooseAnyTarget(g, ctx, { n: amount, text: '', playersOnly: !perms, who: a.player === 'opps' ? 'target_opponent' : players ? 'any' : 'creature', filter: a.filter || null, aim: a });
-    if (p && p.obj && !(aimFits(g, a, p.obj, ctx.src) && legalTarget(g, p.obj, ctx))) picks = [];
+    // T106: "any other target" (aim.another) is any target but the source dealing the damage (Pain for All's enchanted creature)
+    const p = g.pilot.chooseAnyTarget(g, ctx, { n: amount, text: '', playersOnly: !perms, who: a.player === 'opps' ? 'target_opponent' : players ? 'any' : 'creature', filter: a.filter || null, aim: a, exclude: a.another ? src : null });
+    if (p && p.obj && ((a.another && p.obj === src) || !(aimFits(g, a, p.obj, ctx.src) && legalTarget(g, p.obj, ctx)))) picks = [];
     else if (p && (p.opp || p.self) && !(players && playerLegal(g, p, ctx.src) && (a.player !== 'opps' || p.opp))) picks = [];
     else if (p) picks = [p];
   } else if (players && !perms && N === 1) {
