@@ -8,6 +8,7 @@ const { runTable } = require('./sim-part-p26-run');
 const AMT = require('../engine2/sim/read/amount');
 const table = require('./fixtures/parts/amount-t47.json');
 const extra = {
+  pt: (c, st) => { const out = []; let ok = true; for (const [k, w] of Object.entries(st.pt)) { const { g, o } = c.bfRef(k); const ch = o && (o.home || g).chars(o); const v = ch ? ch.power + '/' + ch.toughness : 'gone'; out.push(v); if (v !== w) ok = false; } return { ok, det: out }; },
   anyAim: (c, st) => { for (const [seat, k] of Object.entries(st.anyAim)) { const { o } = c.bfRef(k); c.G(seat).pilot.chooseAnyTarget = () => ({ obj: o }); } },
   costGen: (c, st) => { const { g, o } = (() => { const [seat, nm] = st.costGen.card.split(':'); const g = c.G(seat); let o = g.you.hand.find(x => x.def.name === nm); if (!o) o = c.put(st.costGen.card, 'hand'); return { g, o }; })(); const cost = g.spellCost(o, 'hand'); const got = cost && cost.generic; return { ok: got === st.costGen.generic, det: cost }; },
   poison: (c, st) => { const out = []; let ok = true; for (const [seat, n] of Object.entries(st.poison)) { const v = c.G(seat).you.poison || 0; out.push(v); if (v !== n) ok = false; } return { ok, det: out }; },
@@ -38,9 +39,25 @@ F('for each basic land type among lands they control', { count: 'distinct', key:
 F('the number of colors that spell is', { what: 'colours', of: 'castSpell' });
 F('2 for each creature you control with flying', { count: 'pp', who: 'you', mult: 2 });
 F('greatest toughness among other creatures you control', { what: 'among', agg: 'greatest' });
+F('3 plus the number of artifacts you control', { plus: 3 });
+F('the number of creatures you control plus the number of artifacts you control', { what: 'sum' });
+F('the number of instant and sorcery cards in your graveyard', { count: 'pp', zone: 'graveyard' });
+U('its power plus its toughness');   // 'its' after a destroy: no part read by its own family
 U('the mana value among creatures you control');   // no 'different': no count of distinct values
 U('an additional +1/+1 counter');   // a replacement's own words (Arlinn)
 U('1 life for each frobnicated creature they control');   // a word no filter reads: still a gap
 U('for each sorcerous card in their graveyard');
+// the values on a seat with Sol Ring, Ornithopter and Llanowar Elves (the older branches gave 2 for each of these)
+{ const sim = require('../engine2/sim'), { Table } = require('../engine2/sim/table'), Fq = require('../engine2/sim/filter');
+  const fx = require('./fixtures/parts/t47-cards.json').cards;
+  const deck = () => sim.loadDeck({ name: 'T', commander: 'Hill Giant', cards: ['Sol Ring', 'Ornithopter', 'Hill Giant', 'Llanowar Elves', 'Wastes'].map(n => Object.assign({}, fx.find(x => x.name === n), { qty: 1 })) });
+  const t = new Table([0, 1].map(i => ({ deck: deck(), name: 's' + i, pilot: sim.makePilot({}) })), { rng: sim.mulberry32(1) });
+  const g = t.games[0]; for (const n of ['Sol Ring', 'Ornithopter', 'Llanowar Elves']) { const o = g.you.library.find(x => x.def.name === n); if (o) g.move(o, 'battlefield'); }
+  const src = g.bf.find(o => o.def.name === 'Sol Ring');
+  const V = (w, want) => { const v = Fq.quantity(g, { kind: 'variable', formula: w }, { src }, null); ck(`"${w}" = ${want}`, v === want, v); };
+  V('3 plus the number of artifacts you control', 5);
+  V('one plus the number of other creatures you control', 3);
+  V('the number of creatures you control plus the number of artifacts you control', 4);
+  V('its power plus its toughness', null); }
 console.log(`\n${p} reading checks passed, ${f} failed`);
 process.exit(failed || f ? 1 : 0);

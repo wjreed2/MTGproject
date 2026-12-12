@@ -789,13 +789,16 @@ function ownAmount(g, r, ctx) {
       if (!o && ctx && ctx.evt) o = ctx.evt.obj;
       if (!o || !o.def) return null;
       h = o.zone === 'battlefield' ? (o.home || g) : (o.lki && o.lki.g) || o.home || null;
-    } else if (r.who === 'you') h = g;
+    } else if (r.who === 'all') { const hs = g.table ? g.table.games.filter(x => !x.eliminated) : [g]; return hs.reduce((k, x) => k + x.bf.filter(o => !(r.other && o === src) && ppFits(x, o, r.nn, src)).length, 0); }
+    else if (r.who === 'you') h = g;
     else { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; }
     if (!h) return null;
     if (h.eliminated) return 0;
-    if (r.zone !== 'battlefield') return h.you[r.zone].filter(o => !r.cardType || o.def.types.has(r.cardType)).length;
-    return h.bf.filter(o => ppFits(h, o, r.nn, src)).length;
+    if (r.zone !== 'battlefield') return h.you[r.zone].filter(o => (!r.cardType || o.def.types.has(r.cardType)) && (!r.nn || ppFits(h, o, r.nn, src))).length;
+    return h.bf.filter(o => !(r.other && o === src) && ppFits(h, o, r.nn, src)).length;
   }
+  // T47: a sum of two parts (read/amount.js sumPart), each counted as its own amount
+  if (r.what === 'sum') { if (r.unread) return null; let k = 0; for (const p of r.parts) { const v = ownAmount(g, p, ctx); if (v == null) return null; k += v; } return k; }
   // T47: the distinct values among permanents (ppFamily nouns): mana values, powers, colours, card types, basic land types
   if (r.what === 'count' && r.count === 'distinct') {
     let h = g; if (r.who !== 'you') { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; }
@@ -884,9 +887,10 @@ function ppFits(h, o, nn, src) {
   if (!nn) return false;
   if (nn.cols && !nn.cols.some(c => (o.def.colors || []).includes(c))) return false;
   if (nn.kw && !kwOf(h, o, nn.kw)) return false;
+  if (nn.alts && !nn.alts.some(w => ppFits(h, o, { words: [w] }, src))) return false;
   return nn.words.every(w => {
     if (w === 'permanent') return true;
-    if (w === 'creature') return h.isCreature(o);
+    if (w === 'creature') return o.zone === 'battlefield' ? h.isCreature(o) : o.def.types.has('creature');
     if (w === 'land') return !!o.def.isLand || o.def.types.has('land');
     if (w === 'token') return !!o.isToken;
     if (w === 'nontoken') return !o.isToken;
@@ -900,7 +904,7 @@ function ppFits(h, o, nn, src) {
     if (w === 'nonland') return !(o.def.isLand || o.def.types.has('land'));
     if (w === 'noncreature') return !h.isCreature(o);
     if (/^non/.test(w)) return !o.def.types.has(w.slice(3));
-    if (CARD_TYPES.has(w) || w === 'battle') return o.def.types.has(w);
+    if (CARD_TYPES.has(w) || w === 'battle' || w === 'instant' || w === 'sorcery') return o.def.types.has(w);
     return hasSub(h, o, w);
   });
 }
