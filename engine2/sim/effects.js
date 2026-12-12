@@ -6464,7 +6464,8 @@ function restrictOnce(g, e, ctx, rd) {
     if (pk && ctx.announcing) return false;
     // (a spell's effects may be copies of the parsed ones: the earlier effect is found by its op and target words)
     const pkey = pk && ctx.picked ? (ctx.picked.has(pk) ? pk : [...ctx.picked.keys()].find(k => k && k !== e && k.op === pk.op && JSON.stringify(k.target) === JSON.stringify(pk.target))) : null;
-    const hit = pk ? ((pkey && ctx.picked.get(pkey)) || []).filter(x => x && x.zone === 'battlefield' && legalTarget(g, x, ctx)) : restrictionTargets(g, e, ctx, rd.harm, (f0.types || []).some(t => t !== 'creature'));   // P54c: detain of a nonland permanent
+    const hit = rd.dealtWay ? [...new Set((ctx.dealtTo || []).filter(x => x && x.def && x.zone === 'battlefield' && (x.home || g).isCreature(x)))]   // T100: "each creature dealt damage this way"
+      : pk ? ((pkey && ctx.picked.get(pkey)) || []).filter(x => x && x.zone === 'battlefield' && legalTarget(g, x, ctx)) : restrictionTargets(g, e, ctx, rd.harm, (f0.types || []).some(t => t !== 'creature'));   // P54c: detain of a nonland permanent
     if (ctx.announcing) return false;
     for (const o of hit) for (const kw of kws) (o.home || g).addMod(o, Object.assign({ kw, until: untilOf(e) }, /^no_activate|^lure_/.test(kw) ? { src: cardName(ctx) } : {}, untilOf(e) === 'next_turn' ? { by: g } : {}));   // P54b: 'until your next turn' is the caster's (Game#yourTurn)
     if (hit.length) { g.note(`    ${hit.length > 1 ? hit.length + ' creatures' : (g.isForeign(hit[0]) ? hit[0].home.name + "'s " : '') + hit[0].def.name}: ${kws.join(', ').replace(/_/g, ' ')}`); if (g.table) g.table.crossDirty = true; }
@@ -7903,7 +7904,10 @@ function attackAs(g, o, each, ctx) {
   o.attacking = true; g.combat.attackers.push(o);
   if (!g.attackPlan) return;
   const living = g.livingOpps();
-  const at = each != null && living.length ? living[each % living.length] : (ctx.src && g.attackPlan.get(ctx.src)) || (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead ? ctx.evt.opp : null) || (ctx.evt && ctx.evt.obj && g.attackPlan.get(ctx.evt.obj)) || null;
+  let at = each != null && living.length ? living[each % living.length] : (ctx.src && g.attackPlan.get(ctx.src)) || (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead ? ctx.evt.opp : null) || (ctx.evt && ctx.evt.obj && g.attackPlan.get(ctx.evt.obj)) || null;
+  // T100 (508.4): nothing names the player (a "whenever you attack" trigger of a source that is not attacking: Warren Warleader's
+  // token copy): its controller chooses which player it attacks (pilot.chooseTokenDefender; the person is asked)
+  if ((!at || at.dead) && living.length) at = living.length < 2 || !g.pilot.chooseTokenDefender ? living[0] : g.pilot.chooseTokenDefender(g, o, living, living[0]);
   if (at && !at.dead) { g.attackPlan.set(o, at); if (g.noteDefending) g.noteDefending(o); }
 }
 /** The copiable values with an "except …" applied (707.9b): rd.copy.except fields from read/create_token.js. */

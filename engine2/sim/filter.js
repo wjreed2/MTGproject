@@ -377,8 +377,9 @@ function interpretText(text) {
   // T96: "without flying or islandwalk" (Stormtide Leviathan: none of them), and a keyword left alone ("Creature spells with
   // flying you cast cost {1} less", Warden of Evos Isle; "with" is a neutral word)
   const KW96 = '(?:flying|haste|defender|reach|trample|vigilance|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|islandwalk|swampwalk|forestwalk|mountainwalk|plainswalk)';
-  { const reNo = new RegExp('\\bwithout (' + KW96 + '(?:,? (?:or|and) ' + KW96 + ')+)\\b', 'g'); let mm;
-    while ((mm = reNo.exec(rest))) { const ks = mm[1].split(/,? (?:or|and) /); preds.push((g, o, src, ref) => !ks.some(k => kwOf(g, o, k, ref))); }
+  // (T100: a list of three, "without first strike, double strike, or vigilance": Grand Master of Flowers)
+  { const reNo = new RegExp('\\bwithout (' + KW96 + '(?:(?:,? (?:or|and)|,) ' + KW96 + ')+)\\b', 'g'); let mm;
+    while ((mm = reNo.exec(rest))) { const ks = mm[1].split(/,? (?:or|and) |, /); preds.push((g, o, src, ref) => !ks.some(k => kwOf(g, o, k, ref))); }
     rest = rest.replace(reNo, ' '); }
   const kwNo = /\bwithout (flying|haste|defender)\b/g;
   while ((m = kwNo.exec(key))) { const k = m[1]; preds.push((g, o, src, ref) => !kwOf(g, o, k, ref)); }

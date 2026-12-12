@@ -8772,7 +8772,7 @@ class Game {
         let dmg = Math.max(0, this.combatPower(o)) * (!only && ch.keywords.has('double strike') ? 2 : 1);
         const toxic = ch.keywords.has('toxic') ? this.toxicTotal(o) : null;   // lost toxic (Old Way Phyrexian): none
         const opp = this.defenderFor(o, dmg);
-        if (!opp) break;
+        if (!opp) continue;   // (T100: one attacker with no player must not stop the others' damage)
         // The damage of each combat damage step (510.4): a double striker unblocked deals it twice, each its own event.
         let parts;
         if (blocks && blocks.has(o)) { this.table.lastFight = null; this.table.fight(this, o, blocks.get(o), only); parts = (this.table.lastFight && this.table.lastFight.throughSteps) || []; if (!parts.length) continue; }
