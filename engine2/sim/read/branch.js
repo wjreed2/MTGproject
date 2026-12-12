@@ -207,6 +207,8 @@ const READ = [
   // "as long as you control a Desert or there is a Desert card in your graveyard" (Solitary Camel, Sidewinder Naga): either half
   [/^(?:if|as long as) you control (an? [a-z]+) or there is (an? [a-z]+) card in your graveyard$/, m => { const a = readText('if you control ' + m[1]), b = readText('if there is ' + m[2] + ' card in your graveyard'); return a && b && a.k !== 'text' && b.k !== 'text' ? { k: 'either', parts: [a, b] } : null; }],
   [/^(?:activate only )?(?:if|as long as|when|whenever)?\s*you control (.+?)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1] })],
+  // T31: "as long as you have six or more unspent mana" (Ozai, the Phoenix King): the mana in your pool now (filter.js: you.pool)
+  [/^(?:if|as long as) you have (\w+) or more unspent mana$/, m => (num(m[1]) == null ? null : { k: 'pool', n: num(m[1]) })],
   [/^(?:if|as long as) an opponent controls more lands than you$/, () => ({ k: 'opp_more', what: 'lands' })],   // T20: "as long as" (Verge Rangers)
   // ---- devotion (700.5): "As long as your devotion to white [and red] is less than five, ~ isn't a creature" (the Gods)
   [/^as long as your devotion to (white|blue|black|red|green)(?: and (white|blue|black|red|green))? is less than (\w+)\b/, m => (num(m[3]) == null ? null : { k: 'devotion', colors: [m[1], m[2]].filter(Boolean).map(c => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c]), cmp: '<', n: num(m[3]) })],
@@ -254,6 +256,10 @@ const READ = [
   [/^(?:if|as long as) you'?ve committed a crime this turn$/, () => ({ k: 'turn', what: 'crime' })],   // Omenport Vigilante, Slickshot Vault-Buster (Game crimeKey)
   [/^(?:if|as long as) (?:it|this creature|~) has(?:n'?t| not) dealt damage yet$/, () => ({ k: 'never_dealt' })],   // Karakyk Guardian, Palladia-Mors (Game dealtKey: set by any damage it deals, cleared as it enters)
   [/^if you had a land enter the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'land_entered' })],
+  // T31: "as long as an artifact entered the battlefield under your control this turn" (Sentinel Sarah Lyons), "if you had a creature
+  // enter …": Game#move enteredLog ("another creature": the P33 'entered' reading below, Saddled Rimestag)
+  [/^(?:if|as long as) you had (an?) (creature|artifact) enter the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[2], other: false })],
+  [/^(?:if|as long as) an? (creature|artifact) entered the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[1], other: false })],
   [/^if you sacrificed an? ([a-z]+) this turn$/, m => ({ k: 'turn', what: 'sacrificed', word: m[1] })],
   // ---- coin flips (one flip per resolution, filter.js flipCoins; "flip until you lose" stops at two wins)
   [/^(?:flip a coin\. )?if you (win|lose) (?:the|a|that) (?:coin )?flip$/, m => ({ k: 'flip', win: m[1] === 'win' })],
@@ -513,6 +519,9 @@ const READ_TAIL = [
   // T5: "if that player has more cards in hand / more life than each other player" (Battle Angels of Tyr)
   // T5: "Mogis deals 2 damage to that player unless they sacrifice a creature of their choice" (Mogis, God of Slaughter): the
   // player the trigger is about may sacrifice instead (effects.js runList asks them: Table#sacInstead); never a true / false
+  // T31: "Unless any player pays {2}" (Rhystic Tutor, Rhystic Cave, Icy Prison, Wild Might): effects.js runList asks each opponent
+  // in turn order; as a condition it holds (nobody paid)
+  [/^unless any player pays ((?:\{[^}]+\})+)$/, m => ({ k: 'any_pay', mana: m[1] })],
   [/^unless (they|that player|that opponent) sacrifices? (a|an|one|two|three) ([a-z]+) of their choice$/, m => ({ k: 'other_sac', who: m[1], n: num(m[2]), what: m[3] })],
   // T5: "draw a card unless target opponent sacrifices a creature of their choice or pays 3 life" (Indulgent Tormentor): you
   // pick the opponent as it resolves; they choose sacrifice, life, or neither (effects.js runList, same block)
