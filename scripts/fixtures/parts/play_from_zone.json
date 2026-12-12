@@ -6234,6 +6234,60 @@
      }
     }
    ]
+  },
+  {
+   "card": "Brainstealer Dragon",
+   "variation": "T30: an end-step exile of each opponent's top card, 'for as long as they remain exiled', and 'If you cast a spell this way, you may spend mana as though it were mana of any color to cast it' (the cost_reduction split carried by the permission); WHO: the owner loses life as it enters under your control",
+   "text": "At the beginning of your end step, exile the top card of each opponent's library. You may play those cards for as long as they remain exiled. If you cast a spell this way, you may spend mana as though it were mana of any color to cast it.",
+   "steps": [
+    {
+     "put": "me:Brainstealer Dragon"
+    },
+    {
+     "top": [
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "fire": "me:Brainstealer Dragon",
+     "event": "end_step"
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me"
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "op:Serra Angel@me": true
+     }
+    },
+    {
+     "play": "op:Serra Angel",
+     "by": "me",
+     "colour": "R",
+     "pool": 5
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    },
+    {
+     "lifeIs": {
+      "op": 35,
+      "me": 40
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel"
+    ]
+   }
   }
  ]
 }
