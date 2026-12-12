@@ -607,6 +607,10 @@ class Game {
       // Plot with no plot cost of its own: a card that makes others plotted ("it becomes plotted"); those read are in PLOT_READ.
       if (k === 'monstrosity' && !d.monstrosityRead) { this.skip(name, 'keyword: monstrosity (' + (d.monstrosityRead === false ? 'the ability\'s other words are not read' : 'no Monstrosity ability read') + ')'); continue; }
       if (k === 'plot' && !d.plot) { if (!PLOT_READ.has(d.name)) this.skip(name, 'keyword: plot (makes a card plotted in a way not modelled)'); continue; }
+      if (k === 'hexproof from' && require('./read/keyword').hexFrom(d).length) continue;   // T96: read (read/keyword.js) and played by effects.js hexFromBlocks
+      // T96: K5/K6b keywords whose printed line read/keyword.js reads (an unread one is recorded above) and the kernel plays:
+      // transmute (transmuteRecords' hand ability), graft (Game#_entered), mayhem (Game#mayhemOk / #castable)
+      if ((k === 'transmute' || k === 'graft' || k === 'mayhem') && (() => { const r = require('./read/keyword').kw(d, k); return !!r && !r.unread; })()) continue;
       if (KEYWORDS_MODELLED.has(k) || KEYWORDS_MOOT.has(k)) continue;
       if (/cycling$/.test(k) && (d.handAbilities.length || d.keywords.get('cycling'))) continue;
       if (/walk$/.test(k)) continue;                                   // landwalk: Table.canBlock
@@ -708,12 +712,15 @@ class Game {
         if (STATIC_MOOT.has(e.op) || (e.op === 'restriction' && d.notCreatureWhile)) continue;
         if (e.op === 'attach' && /^enchant /i.test(String(e.text || rec.a.text || '').trim())) continue;     // what it enchants: chosen as it resolves
         if (e.op === 'cost_reduction' && !rec.a.applies_to && !(e.target && e.target.object) && (RC.read(e, rec.a, d).scope === 'spells' || RC.read(e, rec.a, d).scope === 'self')) continue;
-        if (e.op === 'cost_reduction' && RC.read(e, rec.a, d).by === 'free_once') continue;   // its "once each turn" is Game#freeOnceSrc's
+        if (e.op === 'cost_reduction' && RC.read(e, rec.a, d).by === 'free_once') continue;
+        if (e.op === 'cost_reduction' && RC.read(e, rec.a, d).scope === 'affinity' && RKW.kw(d, 'affinity')) continue;   // T100: the keyword's own record (read/keyword.js affinity, Game#castable)   // its "once each turn" is Game#freeOnceSrc's
         if (R.classifyStatic(rec, e)) continue;
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
         if (e.op === 'prevent_damage') { const pr = PD.read(e, rec.a, d); if (pr.unread) this.skip(d.name, 'damage prevention not read: ' + String(pr.unread).slice(0, 80)); continue; }   // prevent.js applies the fields
         if (e.op === 'cant_lose') { if (e.rd && e.rd.unread) this.skip(d.name, "can't lose the game not read: " + String(e.rd.unread).slice(0, 80)); continue; }   // read/cant_lose.js: Table#cantLose / #cantWin; Worship's floor: prevent.js
+        // T100: "This creature enters with X +1/+1 counters on it" (Hangarback Walker): Game#move puts them as it enters (the same test)
+        if (e.op === 'put_counter' && (rec.a.effects || []).every(x => x.op === 'put_counter' && RPC.read(x, rec.a, d, 'static').form === 'enters_with' && !RPC.read(x, rec.a, d, 'static').unread)) continue;
         if ((!STATIC_OPS.has(e.op) || (e.op === 'set_pt' && !(e.rd && e.rd.form))) && !(e.op === 'skip_step' && e.rd && e.rd.form === 'static')) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));   // the draw step skip is read in the draw step
         else if (e.op === 'pump' && (PUMP.of(e, rec.a.text).unread || PUMP.of(e, rec.a.text).double || PUMP.of(e, rec.a.text).switch || PUMP.of(e, rec.a.text).colour)) this.skip(d.name, 'static pump not read: ' + (e.text || rec.a.text || '').slice(0, 80));
         else if (e.op === 'pump' && PUMP.of(e, rec.a.text).amount && !PUMP.of(e, rec.a.text).xs && F.quantity(this, PUMP.of(e, rec.a.text).n || e.n, { src: obj }, null) == null) this.skip(d.name, 'static pump with a formula: ' + ((e.n && e.n.formula) || '').slice(0, 80));
@@ -1238,6 +1245,7 @@ class Game {
       obj.lastCounters = obj.counters ? Object.assign({}, obj.counters) : null;    // last known: "put its counters on …" (Broodguard Elite)
       if (obj.mods) for (const m of obj.mods) if (m.undo) m.undo();          // a colour change ends with the permanent (400.7)
       obj.leftHost = obj.attachedTo || null; obj.raisedBy = null;                                   // last known: what this Aura enchanted ("that creature's controller sacrifices it", Animate Dead)
+      obj.lastAttacking = !!obj.attacking; obj.lastBlocking = !!obj.blocking;   // T96 last known: "draw a card if it was attacking" (Zurgo Stormrender)
       obj.attachedTo = null; obj.tapped = false; obj.damage = 0; obj.deathtouched = false; obj.mods = null; obj.counters = null; obj.attacking = false; obj.sick = false; obj.used = null; obj.suspected = false;
       if (this.combat) { const i = this.combat.attackers.indexOf(obj); if (i >= 0) this.combat.attackers.splice(i, 1); }
     }
@@ -3276,7 +3284,7 @@ class Game {
         if (event === 'cast_spell' && onBf && CS.extraFits(this, evt)) for (let i = this.rules().spellTrigExtra || 0; i > 0; i--) this.queue.push({ src, rec, evt });
         // Harmonic Prodigy, Wizard's Staff, Delney: this source's triggers happen again.
         if ((onBf || src.zone === 'stack') && this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {   // (P55d: a spell's own triggers, Echoes of Eternity; XT.srcFits)
-          if (x.f || x.attached) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
+          if (x.f || x.attached || x.selfOr) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
           if (!onBf || (x.another && x.src === src)) continue;
           if (F.matches(this, x.filter, src, x.src)) this.queue.push({ src, rec, evt });
         }
@@ -3871,7 +3879,7 @@ class Game {
           this.queue.push({ src, rec, evt });
           // Harmonic Prodigy, Wizard's Staff, Delney: this source's triggers happen again.
           if (this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {
-            if (x.f || x.attached) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
+            if (x.f || x.attached || x.selfOr) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
             if (x.another && x.src === src) continue;
             if (F.matches(this, x.filter, src, x.src)) this.queue.push({ src, rec, evt });
           }
@@ -3935,7 +3943,7 @@ class Game {
           evt.event = ev;
           this.queue.push({ src, rec, evt });
           if (this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {
-            if (x.f || x.attached) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
+            if (x.f || x.attached || x.selfOr) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
             if (x.another && x.src === src) continue;
             if (F.matches(this, x.filter, src, x.src)) this.queue.push({ src, rec, evt });
           }
@@ -4740,7 +4748,9 @@ class Game {
       }
       for (const u of d.intrinsicMana) if (this.canTapForCost(obj)) options.push({ units: [u], input: 0, life: 0 });   // 302.6: a land that is a creature taps for mana only once it isn't summoning sick
       for (const rec of manaRecs) {
-        const cost = rec.a.cost || {};
+        let cost = rec.a.cost || {};
+        // T104: the data lost a printed {T} ("{T}: Add {C}." with an empty cost, Boreal Druid): the text's cost is the cost
+        if (!cost.tap && /^\{T\}(?::|,)/.test(String(rec.a.text || '').trim())) cost = Object.assign({}, cost, { tap: true });
         if (!rec.granted && !this.active(obj, rec)) continue;
         const mc = cost.mana ? parseCost(cost.mana) : null;
         // "{1}, {T}: Add {B}{R}" (Signets) is a source with an input; anything stranger is left unused.
@@ -4751,7 +4761,16 @@ class Game {
           if (extra === false) continue;
           if (!extra) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
         }
-        if (cost.discard || cost.untap_symbol || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
+        // T104: "{1}: Add one mana of any color. Activate only once each turn." (Three Tree Mascot): no {T}, a mana input, once a turn
+        const onceNoTap = !cost.tap && !cost.discard && !cost.sacrifice && !cost.life && !cost.other && !cost.remove_counter && mc && !mc.x && !mc.life && mc.mv > 0 && RA.read(rec.a, d).t.onceTurn;
+        // T104: "Discard a card: Add {B}." (Skirge Familiar): one card from hand, chosen as the mana is used (pilot.chooseDiscard; the
+        // person is asked). Planned only with a second card in hand (the spell being paid for may still be there as costs are planned).
+        const discardOne = cost.discard === 1 && !cost.tap && !mc && !cost.life && !cost.sacrifice && !cost.other && !cost.remove_counter && !cost.untap_symbol;
+        if (discardOne && !extra) {
+          if (this.you.hand.length < 2) continue;
+          extra = () => { const [c] = this.pilot.chooseDiscard(this, 1, null, { purpose: 'cost' }) || []; if (c && c.zone === 'hand') { this.note(`    ${d.name}: discards ${c.def.name} for mana`); this.discard(c); } else this.skip(d.name, 'mana ability: no card to discard'); };
+        }
+        if ((cost.discard && !discardOne) || cost.untap_symbol || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
         const input = mc ? mc.generic : 0, inputPips = mc ? mc.pips : [];
         if (cost.life && (this.you.life <= 12 + cost.life || (this.table && this.table.costBanWhy(this, 'life', true)))) continue;
         let sac = cost.sacrifice;
@@ -4768,11 +4787,13 @@ class Game {
           sac = null;
         }
         // "{0}: Add X mana … Activate only during your turn and only once each turn." (Vivi Ornitier): no tap, once a turn.
-        if (!cost.tap && !sac && !extra && rec.a.activation_limit === 'once_each_turn' && (!mc || mc.mv === 0)) {
+        if (!cost.tap && !sac && !extra && (rec.a.activation_limit === 'once_each_turn' || onceNoTap) && (!mc || mc.mv === 0 || onceNoTap)) {
           if (obj.manaOnceKey === this.turnKey) continue;
           if (RA.read(rec.a, d).t.yourTurn && (this.table ? this.table.active !== this : this.phase === 'opp')) continue;
           extra = () => { obj.manaOnceKey = this.turnKey; this.note(`    ${d.name}: mana, once this turn`); };
         }
+        // T104: "Pay 3 life: Add {R}." (Treasonous Ogre): no {T}; the life is the option's (paid by Game#pay, 119.4), used once a payment
+        if (!cost.tap && !sac && !extra && cost.life > 0 && !mc && !cost.discard && !cost.other && !cost.remove_counter) extra = () => this.note(`    ${d.name}: pays ${cost.life} life for mana`);
         if (!cost.tap && !sac && !extra) { if (!d.isLand) { this.skip(d.name, 'mana ability with no tap cost (unused)'); continue; } }
         if ((cost.tap || (!extra && !sac)) && !this.canTapForCost(obj)) continue;   // ("Sacrifice this land: Add {B}" with no {T}, Rain of Filth: tapped or not)
         const rm = RM.ability(rec.a) || {};
@@ -6118,6 +6139,9 @@ class Game {
     // "each creature that convoked this spell" (Lethal Scheme): convoke's creatures, not improvise's artifacts (702.126a)
     { const cv = (info.convoke || []).filter(o => !(info.improvised || []).includes(o)); obj.convokedWith = cv.length ? cv : null; }
     this.castNames.add(d.name);
+    // T101: "the greatest power among creatures you controlled as you cast this spell" (Lifestream's Blessing): the creatures'
+    // values as the spell is cast (read/amount.js among 'castCreatures', filter.js quantity), not as it resolves
+    obj.castCreatures = /\bcreatures you controlled as you cast this spell\b/i.test(d.text || '') ? this.bf.filter(o => o !== obj && this.isCreature(o)).map(o => { const ch = this.chars(o); return { power: ch.power, toughness: ch.toughness, mv: o.def.mv || 0 }; }) : null;
     // Gift: "You may promise an opponent a gift as you cast this spell" — the pilot (or the person) decides here.
     obj.gift = false;
     { const gi = (d.additional || []).find(ac => /^gift\b/i.test(ac.text || ''));
@@ -8816,7 +8840,7 @@ class Game {
         let dmg = Math.max(0, this.combatPower(o)) * (!only && ch.keywords.has('double strike') ? 2 : 1);
         const toxic = ch.keywords.has('toxic') ? this.toxicTotal(o) : null;   // lost toxic (Old Way Phyrexian): none
         const opp = this.defenderFor(o, dmg);
-        if (!opp) break;
+        if (!opp) continue;   // (T100: one attacker with no player must not stop the others' damage)
         // The damage of each combat damage step (510.4): a double striker unblocked deals it twice, each its own event.
         let parts;
         if (blocks && blocks.has(o)) { this.table.lastFight = null; this.table.fight(this, o, blocks.get(o), only); parts = (this.table.lastFight && this.table.lastFight.throughSteps) || []; if (!parts.length) continue; }
@@ -9288,7 +9312,7 @@ function attachedAway(g, src, filter) { return !!(src.attachedTo && src.attached
 /** "…, you may have ~ deal that much damage to any target. Do this only once each turn." (She-Hulk): the limit is on doing it. */
 function doOnceEachTurn(rec) { return !!(rec.a && /\bdo this only once each turn\b/i.test(rec.a.text || '')); }
 /** EV2 step 3: cards whose explore, exploit or "searches their library" parts a kernel scenario has played (scripts/sim-playtest-ev2-test.js). */
-const ACTION_VERIFIED = new Set(['Merfolk Branchwalker', 'Jadelight Ranger', 'Jadelight Spelunker', 'Wildgrowth Walker', 'Merfolk Cave-Diver',
+const ACTION_VERIFIED = new Set(['Hakbal of the Surging Soul' /* T96: scripts/sim-playtest-ev2-actions-test.js */, 'Overcharged Amalgam' /* T104: scripts/sim-playtest-ev2-actions-test.js */, 'Merfolk Branchwalker', 'Jadelight Ranger', 'Jadelight Spelunker', 'Wildgrowth Walker', 'Merfolk Cave-Diver',
   'Lurking Chupacabra', 'Nicanzil, Current Conductor', 'Path of Discovery', 'Captain Kathryn Janeway', 'Enter the Unknown', "Miner's Guidewing",
   'Seeker of Sunlight', 'River Herald Scout', 'Pathfinding Axejaw', "Ixalli's Diviner", "Queen's Agent", "Tishana's Wayfinder", 'Siren Lookout',
   "Seekers' Squire", "Kinjalli's Dawnrunner", 'River Herald Guide', 'Brazen Buccaneers', 'Sunrise Seeker', 'Emissary of Sunrise', 'Cenote Scout',

@@ -80,6 +80,10 @@ function turnWhen(once, h, raw) {
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage']);   // T55
 const READ = [
+  // T96: "if Frodo is your Ring-bearer and the Ring has tempted you two or more times this game" (effects.js ringTempts keeps
+  // g.ringTempted, uncapped; g.ringBearer); "if the Ring has tempted you N or more times this game" alone
+  [/^if (?:this creature|[a-z][a-z' ,-]*?) is your ring-bearer and the ring has tempted you (\w+) or more times this game$/, m => (num(m[1]) == null ? null : { k: 'ring_tempted', bearer: 'self', n: num(m[1]) })],
+  [/^if the ring has tempted you (\w+) or more times this game$/, m => (num(m[1]) == null ? null : { k: 'ring_tempted', n: num(m[1]) })],
   // T16: "Whenever a creature or enchantment you control enters this turn, draw a card" (Rite of Harmony), "When you next attack
   // this turn, untap each creature you control" (All-Out Assault): a delayed triggered ability the effect makes (603.7c), for
   // the rest of the turn (once, for "when you next"). runList makes it (effects.js turnWhen); its head is read by the trigger
@@ -146,6 +150,7 @@ const READ = [
   [/^if this spell was foretold$/, () => ({ k: 'paid', what: 'foretold' })],
   [/^if tribute (wasn'?t|was) paid$/, m => ({ k: 'paid', what: 'tribute', neg: /n/.test(m[1]) })],   // K5 tribute (702.104b): Game#_entered records obj.tributePaid
   [/^(unless|if) it escaped$/, m => ({ k: 'paid', what: 'escaped', neg: m[1] === 'unless' })],
+  [/^this [a-z]+ escapes with (?:an?|\w+) [^.]*counters? on it\.?$/, () => ({ k: 'paid', what: 'escaped' })],   // T100: Woe Strider's static filed with its own words as the condition (702.138c)
   [/\bkicked\b/, (m, t) => ({ k: 'paid', what: 'kicked', neg: /\b(?:wasn'?t|was not|not) kicked\b|\bunkicked\b/.test(t) })],
   [/^if (?:this spell|it) was cast from (?:a |your )?(graveyard|exile)$/, m => ({ k: 'cast_from', zone: m[1] })],   // (Rocket-Powered Goblin Glider: "it", the permanent the spell became)
   [/^if this spell was cast from your hand$/, () => ({ k: 'cast_from', zone: 'hand' })],
@@ -479,7 +484,7 @@ const READ_TAIL = [
   // "as long as Captain America has a shield counter on him": the permanent named by its own name (a capitalised name, so
   // not "enchanted creature" / "target creature")
   [/^as long as (?!(?:enchanted|equipped|target|that|another|each|a|an)\b)([a-z][a-z ,'-]*?) has an? ([a-z+\/0-9-]+) counter on (?:him|her|them)$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) ? { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: 1 } : null)],
-  [/^as long as (?!(?:enchanted|equipped|target|that|another|each|a|an|this|it)\b)([a-z][a-z ,'-]*?) has (\w+) or more (?:([a-z+\/0-9-]+) )?counters on it$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) && num(m[2]) != null ? { k: 'counters', who: 'self', kind: m[3] || null, cmp: '>=', n: num(m[2]) } : null)],   // Vadmir, New Blood; Ezio (any counters)
+  [/^as long as (?!(?:enchanted|equipped|target|that|another|each|a|an|this|it)\b)([a-z][a-z ,'-]*?) has (\w+) or more (?:([a-z+\/0-9-]+) )?counters on (?:it|him|her)$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) && num(m[2]) != null ? { k: 'counters', who: 'self', kind: m[3] || null, cmp: '>=', n: num(m[2]) } : null)],   // Vadmir, New Blood; Ezio (any counters)
   [/^if (?!(?:enchanted|equipped|target|that|another|each|a|an|it)\b)([a-z][a-z ,'-]*?|this creature) dealt damage to another creature this turn$/, (m, t, raw) => (m[1] === 'this creature' || nameWord(m[1].split(' ')[0], raw) ? { k: 'hit_other' } : null)],   // Wolverine, Best There Is
   [/^if there are (\w+) or more cards exiled with (?:this \w+|~|it)$/, m => (num(m[1]) == null ? null : { k: 'exiled_n', n: num(m[1]) })],   // River Song's Diary
   [/^as long as (?:equipped|enchanted) creature is (un)?tapped$/, m => ({ k: 'host_tapped', neg: !!m[1] })],   // Sword of the Paruns
@@ -633,6 +638,8 @@ const READ_TAIL = [
   [/^unless (they|that player|that opponent) sacrifices? (a|an|one|two|three) ([a-z]+) of their choice$/, m => ({ k: 'other_sac', who: m[1], n: num(m[2]), what: m[3] })],
   // T5: "draw a card unless target opponent sacrifices a creature of their choice or pays 3 life" (Indulgent Tormentor): you
   // pick the opponent as it resolves; they choose sacrifice, life, or neither (effects.js runList, same block)
+  // T101: "return it to your hand unless target opponent pays 3 life" (Athreos): the same, with no sacrifice to offer (n 0)
+  [/^unless (target opponent) pays (\w+) life$/, m => (num(m[2]) == null ? null : { k: 'other_sac', who: m[1], n: 0, what: null, life: num(m[2]) })],
   [/^unless (target opponent) sacrifices? (a|an|one|two|three) ([a-z]+) of their choice or pays (\w+) life$/, m => (num(m[4]) == null ? null : { k: 'other_sac', who: m[1], n: num(m[2]), what: m[3], life: num(m[4]) })],
   // T5: "Whenever a creature an opponent controls attacks, if you're the defending player" (Kazuul, Tyrant of the Cliffs)
   [/^if you'?re the defending player$/, () => ({ k: 'you_defending' })],

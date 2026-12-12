@@ -805,6 +805,15 @@ async function poolTests() {
   check('T39: "with power or toughness 1 or less" dies is read (Arnyn)', !dies('Whenever a creature you control with power or toughness 1 or less dies, you gain 1 life.').unread, dies('Whenever a creature you control with power or toughness 1 or less dies, you gain 1 life.'));
   check('T39: "with power equal to its toughness" dies is read and tested', (r => !r.unread && JSON.stringify(r).includes('pEqT'))(dies('Whenever a creature you control with power equal to its toughness dies, you gain 1 life.')));
 }
+// T90: a gap the card pass recorded while trying a card under its token's name (card-pass `played`) is found for the card
+{
+  const played = new Map([['Goblin Maker', new Set(['Goblin token: token ability: Creatures you control attack each combat if able.'])]]);
+  check('T90: a play gap kept under the card is found by its name', !!L.playGapOf(played, 'Goblin Maker', { name: 'Goblin Maker' }));
+  check('T90: a double-faced card\'s play gap is found by its front face', !!L.playGapOf(new Map([['Front', new Set(['x'])]]), 'Front // Back', { name: 'Front // Back' }));
+  { const d = require('../engine2/sim/cards').tokenDef({ name: 'Blood', types: 'Artifact — Blood', abilities_text: '{1}, {T}, Discard a card, Sacrifice this token: Draw a card.' });
+    check('T90: a Blood token whose data spells out its text is the predefined Blood (no token-ability gap)', !d.unmodelledText && d.abilities.length === 1 && d.abilities[0].cost.discard === 1, d.unmodelledText); }
+  check('T90: no play gap, no flag', !L.playGapOf(played, 'Other', { name: 'Other' }) && !L.playGapOf(null, 'Goblin Maker', null));
+}
 poolTests().catch(e => { failed++; console.log('FAIL the lock\'s sparring decks: ' + ((e && e.stack) || e)); }).then(() => {
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

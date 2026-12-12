@@ -132,6 +132,9 @@ const VERIFIED = new Set([
   'Oteclan Landmark', 'Oteclan Landmark // Oteclan Levitator', 'Tithing Blade', 'Tithing Blade // Consuming Sepulcher',
   // P40b: scripts/sim-part-keyword-p40b-test.js
   'Clay-Fired Bricks // Cosmium Kiln', 'Waterlogged Hulk // Watertight Gondola', 'Ore-Rich Stalactite // Cosmium Catalyst', "Paleontologist's Pick-Axe // Dinosaur Headdress",
+  // T96: scripts/sim-playtest-k7d-test.js (more station cards, three seats)
+  'Uthros, Titanic Godcore', 'The Eternity Elevator', 'Adagia, Windswept Bastion', 'Uthros Research Craft', 'Susur Secundi, Void Altar',
+  'Dawnsire, Sunstar Dreadnought', 'The Seriema', 'Hearthhull, the Worldseed', 'Inspirit, Flagship Vessel', 'Exploration Broodship',
 ]);
 function audit(def) {
   const out = (def.k7dUnread || []).slice();

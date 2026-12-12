@@ -1389,7 +1389,10 @@ const PREDEF_TOKENS = {
 };
 function tokenDef(spec) {
   if (spec && /^map$/i.test(String(spec.name || '').trim()) && spec.abilities_text !== MAP_TEXT) spec = Object.assign({}, spec, { types: spec.types || 'Artifact — Map', abilities_text: MAP_TEXT });
-  { const pd = spec && !spec.abilities_text && !spec.pt && PREDEF_TOKENS[String(spec.name || '').trim().toLowerCase()];
+  // (T90: also when the data spells out the predefined text itself: "Blood token" with "{1}, {T}, Discard a card, ...")
+  { const pnorm = x => String(x || '').toLowerCase().replace(/[.\s]+$/, '').replace(/\s+/g, ' ').trim();
+    const pd0 = spec && !spec.pt && PREDEF_TOKENS[String(spec.name || '').trim().toLowerCase()];
+    const pd = pd0 && (!spec.abilities_text || pnorm(spec.abilities_text) === pnorm(pd0.text)) ? pd0 : null;
     if (pd && (!spec.types || /^artifact(?:\s*[—-]\s*\w+)?$/i.test(String(spec.types).trim()))) spec = Object.assign({}, spec, { types: pd.types, abilities_text: pd.text, _predefAbilities: pd.abilities || null }); }
   const key = JSON.stringify([spec.name, spec.types, spec.pt, spec.abilities_text, spec.colors]);
   if (tokenCache.has(key)) return tokenCache.get(key);
@@ -1424,9 +1427,12 @@ function tokenDef(spec) {
   // Treasure-style tokens: sacrifice for one mana of any colour.
   if (/treasure|gold/i.test(def.name) || /sacrifice this (token|artifact): add one mana of any color/i.test(spec.abilities_text || '')) {
     def.tokenMana = { units: null, oneShot: true };      // one mana of any colour (the kernel: Game#sources)
-  } else if (spec.abilities_text && !tokAbs && !def.keywords.size && !/^\s*$/.test(spec.abilities_text)) {
+  } else if (spec.abilities_text && !tokAbs && !spec._predefAbilities && !def.keywords.size && !/^\s*$/.test(spec.abilities_text)) {
     def.unmodelledText = spec.abilities_text;
   }
+  // T100: "tapped and attacking (that player)" kept as the token's abilities is how it ENTERS, not an ability: read/create_token.js
+  // reads it from the same words (rd.tapped, rd.attacking; 'that player' per opponent: rd.perOpp / each_opp)
+  if (def.unmodelledText && /^tapped and attacking(?: that (?:player|opponent))?\.?$/i.test(String(def.unmodelledText).trim())) def.unmodelledText = null;
   // Volo's Journal: "Hexproof. Whenever you cast a creature spell, note one of its creature types …" — the noting is Game#cast's.
   if (def.unmodelledText && /^(?:hexproof\.\s*)?whenever you cast a creature spell, note one of its creature types that hasn'?t been noted for [^.]+\.$/i.test(String(def.unmodelledText).trim())) def.unmodelledText = null;
   tokenCache.set(key, def);

@@ -1189,6 +1189,14 @@ function makeHumanPilot(D) {
       const pl = players.filter(h => D.yesno({ what: 'proliferate_player', text: `Proliferate: give ${h === g ? 'yourself' : h.name} another ${[...Object.entries(h.you.pcounters || {}).filter(([, v]) => v > 0).map(([k]) => k), ...((h.you.poison || 0) > 0 ? ['poison'] : [])].join(' and ')} counter?`, dflt: dflt.players.includes(h) }));
       return { perms: ps, players: pl };
     },
+    /** T103: "attach any number of Auras and Equipment you control to target permanent or player" (Ardenn): the person picks the target. */
+    chooseAttachHost(g, perms, seats, src) {
+      const opts = perms.concat(seats), dflt = ai.chooseAttachHost(g, perms, seats, src);
+      if (!opts.length) return null;
+      const name = x => (x.you ? (x === g ? 'yourself' : x.name) : x.def.name);
+      const i = D.pickOne({ card: src, what: 'attach_host', text: `${src ? src.def.name + ': ' : ''}attach Auras and Equipment to which permanent or player?`, options: opts.map(name), dflt: Math.max(0, opts.indexOf(dflt)) });
+      return opts[i] || dflt;
+    },
     /** "For each kind of counter on target permanent or player, another counter of that kind" (Powerful Broker): the person picks one. */
     chooseCounterBoost(g, perms, seats, src) {
       const opts = perms.concat(seats), dflt = ai.chooseCounterBoost(g, perms, seats, src);
