@@ -415,6 +415,11 @@ function readReduction(e, a, def) {
   // paying its mana cost": Obscuring Haze): read/cost.js alternative reads the line (Game#castable's free_condition)
   if (/\bwithout paying (?:its|this spell'?s) mana cost\b/i.test(text) && ((def && def.alternative) || []).some(al => { const r = alternative(al, def); return r && !r.unread && lc(al.text).replace(/\.$/, '').includes(lc(text).trim().replace(/\.$/, '')); })) return { scope: 'by', by: 'cost' };
   if (/^once each turn, you may pay \{0\} rather than pay the mana cost for a colorless spell you cast from your hand\.?$/i.test(trim(at))) return { scope: 'by', by: 'monolith' };
+  // T30: "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast with mana value X or less, where X
+  // is the number of time counters on this enchantment" (As Foretold, 1 card): once each turn PER SOURCE (Game#freeOnceSrc),
+  // a spell its controller casts from hand or the command zone (commander tax is still owed, 903.8)
+  { const q = /^once each turn, you may pay \{0\} rather than pay the mana cost for a spell you cast with mana value x or less, where x is the number of ([a-z]+) counters on this (?:enchantment|artifact|creature|permanent)\.?$/i.exec(trim(at).replace(/\s+/g, ' '));
+    if (q) return { scope: 'by', by: 'free_once', counter: lc(q[1]) }; }
   if (/any player may cast creature spells with mana value 3 or less without paying their mana costs/i.test(at)) return { scope: 'by', by: 'restriction' };
   if (/^affinity for /i.test(both.trim()) || /^affinity for /i.test(at.trim())) return { scope: 'affinity' };   // the keyword's count (Game#spellCost)
   if (/this spell costs/i.test(both)) {

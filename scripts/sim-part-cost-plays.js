@@ -675,6 +675,31 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     const hg = putIn(g, 'Hill Giant'); hg.isCommander = true; g.dirty();
     check('…with its controller\'s commander out: castable for nothing (its free_condition alternative)', !!g.castable(oh, 'free_condition') && !g.castable(oh, 'hand'), sk(g));
   }
+  // ── T30: As Foretold, once each turn {0} for a spell with mana value up to its time counters (read/cost.js 'free_once') ──
+  console.log('As Foretold: once each turn per source, mana value X or less, its controller only');
+  {
+    const { g, op, putIn } = pod(['As Foretold', 'Hill Giant', 'Shivan Dragon', 'Lightning Bolt'], ['Hill Giant']);
+    const af = putIn(g, 'As Foretold'); af.counters = { time: 4 }; g.dirty();
+    const sd = putIn(g, 'Shivan Dragon', 'hand'), hg = putIn(g, 'Hill Giant', 'hand'), lb = putIn(g, 'Lightning Bolt', 'hand');
+    const ohg = putIn(op, 'Hill Giant', 'hand'); op.dirty();
+    check('As Foretold (4 time counters): Shivan Dragon (mana value 6) not castable with no land', !g.castable(sd, 'hand'));
+    const i = g.castable(hg, 'hand');
+    check('…Hill Giant (mana value 4) castable for {0}', !!i && cost(i) === '0', [i && cost(i), sk(g)]);
+    check("WHO: the other seat's Hill Giant is not free (As Foretold is not theirs)", !op.castable(ohg, 'hand'));
+    if (i) g.cast(hg, i); g.flush(); if (g.table) g.table.settle();
+    check('…Hill Giant resolves onto the battlefield, the use noted', hg.zone === 'battlefield' && logOf(g).some(l => /As Foretold: Hill Giant for \{0\}/.test(l)), [hg.zone]);
+    check('…once each turn: Lightning Bolt (mana value 1) is not free the same turn', !g.castable(lb, 'hand'));
+    g.turnSeq = 4; g.turnKey = 'y4'; g.dirty();
+    const cmd = g.you.command[0], j = cmd && g.castable(cmd, 'command');
+    check('…next turn it is free again: the commander (Grizzly Bears, mana value 2) from the command zone for {0}, no tax owed yet', !!j && cost(j) === '0', [j && cost(j), sk(g)]);
+    check('…the pilot keeps the use for the bigger spell: Lightning Bolt (mana value 1) is not the one', !g.castable(lb, 'hand'));
+    g.move(cmd, 'exile'); g.dirty();
+    const j2 = g.castable(lb, 'hand');
+    check('…with no bigger spell waiting, Lightning Bolt for {0}', !!j2 && cost(j2) === '0', [j2 && cost(j2)]);
+    check("…no gap recorded for As Foretold", !/As Foretold/.test(sk(g)), sk(g));
+    af.counters = { time: 0 }; g.dirty();
+    check('…with no time counters nothing is free (mana value 1 > 0)', !g.castable(lb, 'hand'));
+  }
   // ── "Whenever this creature attacks, the next spell you cast this turn costs {1} less" (read/cost.js scope 'turn') ────
   console.log('a cut for the rest of the turn, made by a trigger: the next spell, used up as it is cast');
   {
