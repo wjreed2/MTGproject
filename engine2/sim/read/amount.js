@@ -156,7 +156,8 @@ function family(s) {
   if (/^the number of cards in your library$/.test(s)) return { what: 'count', count: 'libSize', whose: 'you' };
   if (/^the number of creatures attacking you$/.test(s)) return { what: 'count', count: 'attackingYou' };
   if (/^the highest life total among all players$/.test(s)) return { what: 'lifeMax' };
-  if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness) among ()attacking creatures$/.exec(s)))   // ("other attacking creatures": T22's reading below, other than the source) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: (m[3] || '') + 'attacking creatures', attacking: true };
+  // ("other attacking creatures": T22's reading below, other than the source)
+  if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness) among ()attacking creatures$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: 'attacking creatures', attacking: true };
   // T6: 'for each card drawn this way' (Struggle for Project Purity, Ancient Excavation): the cards the draw before it drew (ctx.drawnWay)
   if (/^for each cards? drawn this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };
   // T22: 'the number of creatures attacking you' (Arachnogenesis): every creature whose controller attacks this player with it
