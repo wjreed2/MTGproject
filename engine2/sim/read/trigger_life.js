@@ -31,9 +31,12 @@ function headOf(text) {
 function readHead(text) {
   const h = headOf(text);
   if (!h) return { unread: lc(text).slice(0, 120) || '(no text)' };
-  const m = /^(you|an opponent|a player) (gains?|loses?|pays?|gain or lose) life(.*)$/.exec(h);
+  // T66: "one or more opponents / players lose life": once per life-loss event however many lost (603.2c; Game#lifeBatch)
+  const mb = /^one or more (opponents|players) (lose|gain) life(.*)$/.exec(h);
+  const m = mb ? [h, mb[1] === 'players' ? 'a player' : 'an opponent', mb[2], mb[3]] : /^(you|an opponent|a player) (gains?|loses?|pays?|gain or lose) life(.*)$/.exec(h);
   if (!m) return { unread: h };
   const rd = { whose: m[1] === 'you' ? 'you' : m[1] === 'a player' ? 'any' : 'opp' };
+  if (mb) rd.batch = true;
   rd.hear = /gain or lose/.test(m[2]) ? ['lifegain', 'lifeloss'] : /gain/.test(m[2]) ? ['lifegain'] : ['lifeloss'];
   if (/pay/.test(m[2])) rd.paid = true;
   let r = m[3].trim();

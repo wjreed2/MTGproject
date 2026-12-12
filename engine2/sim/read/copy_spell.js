@@ -114,6 +114,13 @@ function classify(e, rd, w0, a, def) {
   // the piece "You may choose new targets for the copies." on its own (Increasing Vengeance): read with the copies beside it
   if (/^(?:you may|each of those players may) choose (?:a )?new targets? for (?:the|that|their) cop(?:y|ies)$/.test(w)) return set('noop', { newTargets: 'may' });
   if (/^copy it for each time you paid its replicate cost\b/.test(w)) return set('by', { by: 'replicate' });
+  // T66: tempting offer copies (Tempt with Mayhem): "Choose target instant or sorcery spell. Each opponent may copy that spell
+  // and may choose new targets for the copy they control." (copier 'tempt': each opponent decides, the copy theirs; ctx.tempted
+  // counts them) and "You copy that spell once plus an additional time for each opponent who copied the spell this way."
+  // (src 'tempted': the same spell, 1 + that many copies)
+  { const tm = /^tempting offer — choose target (instant or sorcery|instant|sorcery) spell\. each opponent may copy that spell and may choose new targets for the copy they control$/.exec(w);
+    if (tm && e.target && e.target.n_targets) return set('copy', { src: 'target', nTargets: 1, ctl: null, copier: 'tempt', may: false, newTargets: 'may', what: 'spell', spells: [{ types: tm[1].split(' or '), notTypes: [], colours: [] }], abilities: null, n: { k: 'fixed', n: 1 }, except: null, once: false });
+    if (/^you copy that spell once plus an additional time for each opponent who copied the spell this way(?:\. you may choose new targets for the copies you control)?$/.test(w)) return set('copy', { src: 'tempted', copier: 'you', may: false, newTargets: 'may', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], abilities: null, n: { k: 'tempted' }, except: null, once: false }); }
   w = w.replace(/^if you do,? /, '').replace(/, then return it to its owner'?s hand$/, '');
   rd.newTargets = NEW_T.test(w) || NEW_T.test(at) ? 'may' : 'keep';
   rd.copier = 'you'; rd.may = false; rd.once = /\bdo this only once each turn\b/.test(w) || /\bdo this only once each turn\b/.test(at); rd.except = null; rd.n = { k: 'fixed', n: 1 };

@@ -21,6 +21,10 @@ const RULES = [
   [new RegExp('^(?:exile ' + SELF + ', )?(?:then )?(?:if you do, )?return (' + SELF + '|it|him|her|them) (?:to the battlefield )?(tapped and )?transformed under (your|its owner\'s|his owner\'s|her owner\'s|their owner\'s) control$'),
     (m, c) => ({ form: 'return', from: /^exile /.test(c) ? 'exile' : 'moved', what: /^(it|him|her|them)$/.test(m[1]) ? 'it' : 'self', tapped: !!m[2], ctl: m[3] === 'your' ? 'you' : 'owner' })],
   [new RegExp('^(?:then )?return this card (?:to the battlefield )?(tapped and )?transformed under (your|its owner\'s) control$'), m => ({ form: 'return', from: 'moved', what: 'self', tapped: !!m[1], ctl: m[2] === 'your' ? 'you' : 'owner' })],
+  // T66: "Exile this Saga, then return it to the battlefield (front face up)." (a transforming Saga back face's last chapter):
+  // a new object, front face up, under its owner's control (712.14, 610.3)
+  [new RegExp('^(?:exile (?:' + SELF + '|it), )?(?:then )?return (' + SELF + '|it) to the battlefield \\(front face up\\)$'),
+    (m, c) => ({ form: 'return', from: /^exile /.test(c) ? 'exile' : 'moved', what: m[1] === 'it' ? 'it' : 'self', tapped: false, ctl: 'owner', front: true })],
   [/^transformed$/, () => ({ form: 'return', from: 'moved', what: 'it', tapped: false, ctl: 'owner', rider: true })],
   // transform / convert
   [new RegExp('^(?:then )?(you may )?(?:transform|convert) (' + SELF + '|it|him|her|that (?:creature|permanent|artifact|land))(?:, then untap it)?$'),
