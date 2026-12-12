@@ -450,7 +450,7 @@ function landCandidates(g) {
 
 function abilityRecs(g, obj) {
   const recs = obj.def.activated.slice();
-  if (g.grants('grantActivated').length || obj.gainedActs || obj.def.inherits) for (const r of g.grantedAbilities(obj)) recs.push(r);   // (another player's grant too; "has all activated abilities of …", P24b)
+  if (g.grants('grantActivated').length || obj.gainedActs || obj.def.inherits || (g.inheritSources && g.inheritSources(obj).length)) for (const r of g.grantedAbilities(obj)) recs.push(r);   // (another player's grant too; "has all activated abilities of …", P24b)
   return recs;
 }
 const abilityId = (obj, rec) => keyOf(obj) + '#' + (rec.idx != null ? rec.idx : rec.a && rec.a.text ? rec.a.text.slice(0, 20) : '?');
@@ -501,7 +501,7 @@ function legalActions(g, opts) {
     for (const rec of abilityRecs(g, obj)) {
       const text = String(rec.a.text || '');
       const slow = slowAbility(rec, obj.def);
-      if (slow && !sorcery) continue;
+      if (slow && !sorcery && !(g.equipFlashNow && g.equipFlashNow(rec))) continue;   // (T24: Forge Anew)
       const info = quietly(g, () => { try { return g.activatable(obj, rec); } catch (_) { return null; } });
       if (!info) continue;
       if (abilityNoTarget(g, obj, rec)) continue;
@@ -509,8 +509,8 @@ function legalActions(g, opts) {
         x: info.extra && info.extra.gyExile && info.extra.gyExile.x ? { min: 0, max: info.x || 0 } : info.x ? { min: 1, max: info.x } : undefined, _: { kind: 'ability', obj, rec, info } });
     }
     // Loyalty abilities: one per turn, at sorcery speed.
-    if (sorcery && obj.def.loyaltyAbilities.length) for (const rec of quietly(g, () => g.loyaltyOptions(obj))) {
-      out.push({ id: 'act:' + keyOf(obj) + '#L' + rec.loyalty + ':' + obj.def.loyaltyAbilities.indexOf(rec), type: 'activate', card: card(obj), ability: 'L' + obj.def.loyaltyAbilities.indexOf(rec), label: `${obj.def.name} (${rec.loyalty > 0 ? '+' : ''}${rec.loyalty}): ${String(rec.a.text || '').replace(/^[−+-]?\d+:\s*/, '').slice(0, 70)}`, cost: (rec.loyalty > 0 ? '+' : '') + rec.loyalty + ' loyalty', speed: 'sorcery', _: { kind: 'loyalty', obj, rec } });
+    if ((sorcery || (g.instantLoyalty && g.instantLoyalty())) && obj.def.loyaltyAbilities.length) for (const rec of quietly(g, () => g.loyaltyOptions(obj))) {   // T18: Teferi's emblem, instant speed
+      out.push({ id: 'act:' + keyOf(obj) + '#L' + (Number.isFinite(rec.loyalty) ? rec.loyalty : 'X') + ':' + obj.def.loyaltyAbilities.indexOf(rec), type: 'activate', card: card(obj), ability: 'L' + obj.def.loyaltyAbilities.indexOf(rec), label: `${obj.def.name} (${Number.isFinite(rec.loyalty) ? (rec.loyalty > 0 ? '+' : '') + rec.loyalty : '−X'}): ${String(rec.a.text || '').replace(/^[−+-]?(?:\d+|X):\s*/, '').slice(0, 70)}`, cost: (Number.isFinite(rec.loyalty) ? (rec.loyalty > 0 ? '+' : '') + rec.loyalty : '−X') + ' loyalty', speed: 'sorcery', _: { kind: 'loyalty', obj, rec } });
     }
     // Crew: tap creatures with enough power (instant speed).
     if (obj.def.isVehicle && g.crewOf(obj) && obj.crewedKey !== g.turnKey) {

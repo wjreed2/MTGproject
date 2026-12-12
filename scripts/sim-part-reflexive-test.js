@@ -55,7 +55,7 @@ for (const r of table.rows) {
       if (st.attacking) {   // t22: creatures already attacking (a cast during combat): [["seat:Card", "defending seat"]]
         for (const [a, d] of st.attacking) { const { g, o } = H.ref(a); o.attacking = true; g.attackPlan = g.attackPlan || new Map(); g.attackPlan.set(o, g.opps.find(p => p.game === H.G(d))); g.dirty(); }
       }
-      if (st.cast) H.cast(st.cast, { aim: st.aim || r.aim, x: st.x, modes: st.modes, keepTurn: st.keepTurn });
+      if (st.cast) H.cast(st.cast, { aim: st.aim || r.aim, x: st.x, modes: st.modes, keepTurn: st.keepTurn, noMana: st.noMana, pool: st.pool });   // t26: noMana (paid from its lands), pool [mana]
       else if (st.activate && st.granted) {   // t14: an ability another permanent grants it (Game#grantedAbilities)
         const { g, o } = H.ref(st.activate), rec = g.grantedAbilities(o)[st.k || 0];
         H.aim(g, st.aim || r.aim); const was = H.t.active; H.t.active = g; for (const m of st.pool || []) g.you.pool.push(m);

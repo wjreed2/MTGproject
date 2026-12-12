@@ -657,6 +657,7 @@ function makeHumanPilot(D) {
     },
     /** "Draw up to N cards": how many. */
     chooseDamageAmount(g, ctx, w) { return D.askNumber({ what: 'damage_amount', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': h' : 'H'}ow much damage${w && w.targets && w.targets[0] ? ' (to you and ' + w.targets[0].def.name + ')' : ''}?`, min: 0, max: Math.max(0, 999), dflt: ai.chooseDamageAmount(g, ctx, w) }); },
+    chooseLoyaltyX(g, obj, rec, max) { return D.askNumber({ what: 'loyalty_x', card: obj, text: `${obj.def.name}: remove how many loyalty counters (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, ai.chooseLoyaltyX ? ai.chooseLoyaltyX(g, obj, rec, max) : 0) }); },   // T21: "−X"
     chooseEnergyX(g, obj, max, dflt) { return D.askNumber({ what: 'energy_x', card: obj, text: `${obj.def.name}: pay how much energy (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, dflt) }); },
     chooseDiscardX(g, obj, max, dflt) { return D.askNumber({ what: 'discard_x', card: obj, text: `${obj.def.name}: discard how many cards (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, dflt) }); },
     chooseDiscardMvX(g, obj, mvs, dflt) { const v = D.askNumber({ what: 'discard_mv_x', card: obj, text: `${obj.def.name}: X (the mana value of the card you discard: ${mvs.slice().sort((p, q) => p - q).join(', ')})?`, min: Math.min(...mvs), max: Math.max(...mvs), dflt }); return mvs.includes(v) ? v : dflt; },
@@ -706,6 +707,12 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'blight', text: `Blight ${n}: put ${n} -1/-1 counter${n > 1 ? 's' : ''} on a creature you control`, cands, min: 1, max: 1, dflt: ai.chooseBlight ? ai.chooseBlight(g, cands, n) : [cands[0]] });
     },
     // T15: "loses N life unless they discard a card" (Painful Quandary, Court of Ambition): the person whose life it is chooses
+    /** T27: "loses N life unless they sacrifice a nonland permanent of their choice or discard a card" (Table#punishInstead). */
+    choosePunish(g, ways, w, dflt) {
+      const say = k => k === 'life' ? `Lose ${w.life} life` : k === 'sacrifice' ? `Sacrifice ${w.other ? 'another' : 'a'} ${w.sac}` : `Discard ${w.discard === 1 ? 'a card' : w.discard + ' cards'}`;
+      const i = D.pickOne({ card: w.src, what: 'punish', text: `${w.src ? w.src.def.name + ': ' : ''}lose ${w.life} life, or a way out?`, options: ways.map(say), dflt: Math.max(0, ways.indexOf(dflt)) });
+      return ways[i] || dflt;
+    },
     chooseDiscardInstead(g, cards, life, dflt) { return D.yesno({ what: 'unless_discard', text: `Discard ${cards === 1 ? 'a card' : cards + ' cards'} so you don't lose ${life} life?`, dflt: !!dflt, yesWord: 'Discard', noWord: `Lose ${life} life` }); },
     chooseUnless(g, ctx, w) {
       const name = ctx && ctx.src ? ctx.src.def.name : 'It';

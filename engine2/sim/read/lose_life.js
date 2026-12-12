@@ -47,8 +47,16 @@ function read(e, a, def, where) {
   G.common(e, w, rd, at);
   if (rd.unread) return rd;
   const p = G.partOfLife(f, at) || G.partOfLife(w, at); if (p) { if (p.unread) { rd.unread = p.unread; return rd; } Object.assign(rd, p); }
+  // T27: "… loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card" (Perforating
+  // Artist, Starseer Mentor, Torment of Scarabs): either way out, the player who would lose the life chooses (Table#punishInstead).
+  // (The discard-only reading below used to take these, and the sacrifice was never offered.)
+  if ((m = /\bunless (?:they|that player|he or she|its controller) sacrifices? (a|an|one|another) (other )?(nonland permanent|permanent|creature|artifact)(?: of their choice)? or discards? (a|an|one) cards?\b/.exec(w))) {
+    rd.unlessEither = { sac: { n: 1, what: m[3], other: m[1] === 'another' || !!m[2] }, discard: numOf(m[4]) };
+    const ct = String((e && e.condition && e.condition.text) || '').trim().toLowerCase();
+    if (/^unless (?:they|that player|he or she|its controller) sacrifices? /.test(ct)) rd.condRead = true;
+  }
   // "… loses 3 life unless they discard a card" (each player chooses: Game#oppDiscardsInstead)
-  if ((m = /\bunless (?:they|that player|he or she) [a-z ,]*?discards? (a|an|one|two|three|\d+) cards?\b/.exec(w))) {
+  else if ((m = /\bunless (?:they|that player|he or she) [a-z ,]*?discards? (a|an|one|two|three|\d+) cards?\b/.exec(w))) {
     rd.unlessDiscard = numOf(m[1]);
     // T5: the effect's own condition says how many when the ability has two of them ("… unless they discard a card. If you're
     // the monarch, instead … loses 6 life unless they discard two cards", Court of Ambition): that one, and it is this reading

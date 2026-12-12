@@ -253,9 +253,7 @@
    "hash": "229019b5d596eac59d6d6abaaf46049f07ecef0b",
    "problems": {
     "Archdruid's Charm": [
-     "the deck check never saw this work: Put it onto the battlefield tapped if it's a land card.",
-     "the deck check never saw this work: • Search your library for a creature or land card and reveal it.",
-     "the engine can't yet do: • Search your library for a creature or land card and reveal it."
+     "the deck check never saw this work: Put it onto the battlefield tapped if it's a land card."
     ],
     "Garruk, Curse Breaker": [
      "the deck check never saw this work: −4: Until your next turn, whenever one or more creatures attack one of your opponents, those creatures get +2/+2 and gain trample until end of turn."
@@ -316,10 +314,6 @@
   "edhrec-isshin-attacks": {
    "hash": "82694169465f0b5a19646102aefde6a3f93bac5b",
    "problems": {
-    "Ainok Strike Leader": [
-     "the deck check never saw this work: Whenever you attack with this creature and/or your commander, for each opponent, create a 1/1 red Goblin creature token that's tapped and attacking that player.",
-     "the engine can't yet do: Whenever you attack with this creature and/or your commander, for each opponent, create a 1/1 red Goblin creature token that's tapped and attacking that player."
-    ],
     "Brutal Hordechief": [
      "the deck check never saw this work: {3}{R/W}{R/W}: Creatures your opponents control block this turn if able, and you choose how those creatures block.",
      "the engine can't yet do: {3}{R/W}{R/W}: Creatures your opponents control block this turn if able, and you choose how those creatures block."
@@ -439,9 +433,6 @@
     ],
     "Wibbly-wobbly, Timey-wimey": [
      "the deck check never saw this work: Time travel."
-    ],
-    "Wild-Magic Sorcerer": [
-     "the engine can't yet do: The first spell you cast from exile each turn has cascade."
     ]
    }
   },
@@ -457,10 +448,6 @@
     ],
     "Kaalia of the Vast": [
      "the deck check never saw this work: Whenever Kaalia attacks an opponent, you may put an Angel, Demon, or Dragon creature card from your hand onto the battlefield tapped and attacking that opponent."
-    ],
-    "Lord of the Void": [
-     "the deck check never saw this work: Whenever this creature deals combat damage to a player, exile the top seven cards of that player's library, then put a creature card from among them onto the battlefield under your control.",
-     "the engine can't yet do: Whenever this creature deals combat damage to a player, exile the top seven cards of that player's library, then put a creature card from among them onto the battlefield under your control."
     ],
     "Master of Cruelties": [
      "the deck check never saw this work: This creature assigns no combat damage this combat.",
@@ -498,9 +485,6 @@
      "the deck check never saw this work: For each of those cards, pay 4 life or put the card on top of your library.",
      "the deck check never saw this work: If you do, choose two cards in your hand drawn this turn.",
      "the engine can't yet do: For each of those cards, pay 4 life or put the card on top of your library."
-    ],
-    "Tezzeret the Seeker": [
-     "the engine can't yet do: +1: Untap up to two target artifacts. −X: Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle. −5: Artifacts you control become artifact creatures with base power and toughness 5/5 until end of turn."
     ],
     "Veil of Summer": [
      "the deck check never saw this work: Draw a card if an opponent has cast a blue or black spell this turn."
@@ -559,8 +543,7 @@
     "Jaya Ballard": [
      "the deck check never saw this work: Spend this mana only to cast instant or sorcery spells.",
      "the deck check never saw this work: −8: You get an emblem with \"You may cast instant and sorcery spells from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.\"",
-     "the engine can't yet do: +1: Add {R}{R}{R}. Spend this mana only to cast instant or sorcery spells. +1: Discard up to three cards, then draw that many cards. −8: You get an emblem with \"You may cast instant and sorcery spells from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.\"",
-     "the engine can't yet do: −8: You get an emblem with \"You may cast instant and sorcery spells from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.\""
+     "the engine can't yet do: +1: Add {R}{R}{R}. Spend this mana only to cast instant or sorcery spells. +1: Discard up to three cards, then draw that many cards. −8: You get an emblem with \"You may cast instant and sorcery spells from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.\""
     ],
     "Karplusan Minotaur": [
      "the deck check never saw this work: Whenever you lose a coin flip, this creature deals 1 damage to any target of an opponent's choice.",
@@ -973,10 +956,6 @@
   "edhrec-mothman-rad": {
    "hash": "8fa82d0cfd9bcedbda0a7074750c976d293ba144",
    "problems": {
-    "Agent Frank Horrigan": [
-     "the deck check never saw this work: Agent Frank Horrigan has indestructible as long as it attacked this turn.",
-     "the engine can't yet do: Agent Frank Horrigan has indestructible as long as it attacked this turn."
-    ],
     "Bloatfly Swarm": [
      "the engine can't yet do: If damage would be dealt to this creature while it has a +1/+1 counter on it, prevent that damage, remove that many +1/+1 counters from it, then give each player a rad counter for each +1/+1 counter removed this way."
     ],
@@ -1288,11 +1267,6 @@
     "Ignite the Future": [
      "the deck check never saw this work: If this spell was cast from a graveyard, you may play cards this way without paying their mana costs."
     ],
-    "Improvisation Capstone": [
-     "the deck check never saw this work: Exile cards from the top of your library until you exile cards with total mana value 4 or greater.",
-     "the deck check never saw this work: You may cast any number of spells from among them without paying their mana costs.",
-     "the engine can't yet do: Exile cards from the top of your library until you exile cards with total mana value 4 or greater."
-    ],
     "Marionette Master": [
      "the engine can't yet do: Fabricate 3 (When this creature enters, put three +1/+1 counters on it or create three 1/1 colorless Servo artifact creature tokens.) Whenever an artifact you control is put into a graveyard from the battlefield, target opponent loses life equal to this creature's power."
     ],
@@ -1301,9 +1275,6 @@
     ],
     "Spinerock Knoll": [
      "the deck check never saw this work: {R}, {T}: You may play the exiled card without paying its mana cost if an opponent was dealt 7 or more damage this turn."
-    ],
-    "Wild-Magic Sorcerer": [
-     "the engine can't yet do: The first spell you cast from exile each turn has cascade."
     ]
    }
   },
@@ -1481,11 +1452,6 @@
   "edhrec-sisay-legends": {
    "hash": "9b449e3d158a8a4868bd8e7278220b24e544f698",
    "problems": {
-    "Agatha's Soul Cauldron": [
-     "the deck check never saw this work: When a creature card is exiled this way, put a +1/+1 counter on target creature you control.",
-     "the engine can't yet do: Creatures you control with +1/+1 counters on them have all activated abilities of all creature cards exiled with Agatha's Soul Cauldron.",
-     "the engine can't yet do: When a creature card is exiled this way, put a +1/+1 counter on target creature you control."
-    ],
     "Deadpool, Trading Card": [
      "the engine can't yet do: As Deadpool enters, you may exchange his text box and another creature's."
     ],
@@ -1873,10 +1839,6 @@
      "the deck check never saw this work: Destroy target creature or planeswalker.",
      "the deck check never saw this work: Each creature that convoked this spell connives."
     ],
-    "Lyse Hext": [
-     "the deck check never saw this work: As long as you've cast two or more noncreature spells this turn, Lyse Hext has double strike.",
-     "the engine can't yet do: As long as you've cast two or more noncreature spells this turn, Lyse Hext has double strike."
-    ],
     "Papalymo Totolymo": [
      "the deck check never saw this work: {4}, {T}, Sacrifice Papalymo Totolymo: Each opponent who lost life this turn sacrifices a creature with the greatest power among creatures they control.",
      "the engine can't yet do: {4}, {T}, Sacrifice Papalymo Totolymo: Each opponent who lost life this turn sacrifices a creature with the greatest power among creatures they control."
@@ -1912,9 +1874,7 @@
      "the engine can't yet do: −7: You get an emblem with \"If a source would deal damage to you or a planeswalker you control, prevent all but 1 of that damage.\""
     ],
     "Chandra, Awakened Inferno": [
-     "the deck check never saw this work: If a permanent dealt damage this way would die this turn, exile it instead.",
-     "the deck check never saw this work: −X: Chandra deals X damage to target creature or planeswalker.",
-     "the engine can't yet do: This spell can't be countered. +2: Each opponent gets an emblem with \"At the beginning of your upkeep, this emblem deals 1 damage to you.\" −3: Chandra deals 3 damage to each non-Elemental creature. −X: Chandra deals X damage to target creature or planeswalker. If a permanent dealt damage this way would die this turn, exile it instead."
+     "the deck check never saw this work: −X: Chandra deals X damage to target creature or planeswalker."
     ],
     "Chandra, Legacy of Fire": [
      "the deck check never saw this work: 0: Remove a loyalty counter from each of any number of permanents you control.",
@@ -1997,10 +1957,6 @@
     "Teferi, Master of Time": [
      "the engine can't yet do: You may activate loyalty abilities of Teferi on any player's turn any time you could cast an instant."
     ],
-    "Teferi, Temporal Archmage": [
-     "the deck check never saw this work: −10: You get an emblem with \"You may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an instant.\"",
-     "the engine can't yet do: −10: You get an emblem with \"You may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an instant.\""
-    ],
     "Teferi, Temporal Pilgrim": [
      "the deck check never saw this work: −12: Target opponent chooses a permanent they control and returns it to its owner's hand.",
      "the engine can't yet do: −12: Target opponent chooses a permanent they control and returns it to its owner's hand."
@@ -2013,10 +1969,6 @@
      "the deck check never saw this work: −2: Choose left or right.",
      "the engine can't yet do: Until your next turn, each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent.",
      "the engine can't yet do: −2: Choose left or right."
-    ],
-    "The Chain Veil": [
-     "the deck check never saw this work: {4}, {T}: For each planeswalker you control, you may activate one of its loyalty abilities once this turn as though none of its loyalty abilities have been activated this turn.",
-     "the engine can't yet do: {4}, {T}: For each planeswalker you control, you may activate one of its loyalty abilities once this turn as though none of its loyalty abilities have been activated this turn."
     ],
     "The Eternal Wanderer": [
      "the deck check never saw this work: Return that card to the battlefield under its owner's control at the beginning of that player's next end step.",
@@ -2072,8 +2024,7 @@
      "the engine can't yet do: This spell costs {7} less to cast if it targets a spell or ability that targets a creature you control with power 7 or greater."
     ],
     "Oblivion Sower": [
-     "the deck check never saw this work: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control.",
-     "the engine can't yet do: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control."
+     "the deck check never saw this work: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control."
     ],
     "Sea Gate Wreckage": [
      "the deck check never saw this work: {2}{C}, {T}: Draw a card."
@@ -2088,10 +2039,7 @@
      "the engine can't yet do: When that token leaves the battlefield, put the exiled card into your hand."
     ],
     "Ugin, the Spirit Dragon": [
-     "the deck check never saw this work: −10: You gain 7 life, draw seven cards, then put up to seven permanent cards from your hand onto the battlefield.",
-     "the deck check never saw this work: −X: Exile each permanent with mana value X or less that's one or more colors.",
-     "the engine can't yet do: +2: Ugin deals 3 damage to any target. −X: Exile each permanent with mana value X or less that's one or more colors. −10: You gain 7 life, draw seven cards, then put up to seven permanent cards from your hand onto the battlefield.",
-     "the engine can't yet do: −X: Exile each permanent with mana value X or less that's one or more colors."
+     "the deck check never saw this work: −10: You gain 7 life, draw seven cards, then put up to seven permanent cards from your hand onto the battlefield."
     ],
     "Ugin's Labyrinth": [
      "the deck check never saw this work: {T}: Return the exiled card to its owner's hand."
@@ -2340,11 +2288,6 @@
     "Moira and Teshar": [
      "the deck check never saw this work: If it would leave the battlefield, exile it instead of putting it anywhere else."
     ],
-    "Myr Battlesphere": [
-     "the deck check never saw this work: If you do, this creature gets +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking.",
-     "the deck check never saw this work: Whenever this creature attacks, you may tap X untapped Myr you control.",
-     "the engine can't yet do: Whenever this creature attacks, you may tap X untapped Myr you control."
-    ],
     "Path of the Schemer": [
      "the deck check never saw this work: If chaos gets more votes or the vote is tied, chaos ensues.",
      "the deck check never saw this work: If planeswalk gets more votes, planeswalk.",
@@ -2354,8 +2297,7 @@
      "the engine can't yet do: Will of the Planeswalkers — Starting with you, each player votes for planeswalk or chaos."
     ],
     "Scrap Trawler": [
-     "the deck check never saw this work: Whenever this creature dies or another artifact you control is put into a graveyard from the battlefield, return to your hand target artifact card in your graveyard with lesser mana value.",
-     "the engine can't yet do: Whenever this creature dies or another artifact you control is put into a graveyard from the battlefield, return to your hand target artifact card in your graveyard with lesser mana value."
+     "the deck check never saw this work: Whenever this creature dies or another artifact you control is put into a graveyard from the battlefield, return to your hand target artifact card in your graveyard with lesser mana value."
     ],
     "Vulpine Harvester": [
      "the deck check never saw this work: Whenever one or more Phyrexians you control attack, return target artifact card from your graveyard to the battlefield if its mana value is less than or equal to their total power.",
@@ -2512,14 +2454,8 @@
     "Loreseeker's Stone": [
      "the deck check never saw this work: This ability costs {1} more to activate for each card in your hand."
     ],
-    "Myr Battlesphere": [
-     "the deck check never saw this work: If you do, this creature gets +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking.",
-     "the deck check never saw this work: Whenever this creature attacks, you may tap X untapped Myr you control.",
-     "the engine can't yet do: Whenever this creature attacks, you may tap X untapped Myr you control."
-    ],
     "Steel Hellkite": [
-     "the deck check never saw this work: {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn.",
-     "the engine can't yet do: {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn."
+     "the deck check never saw this work: {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn."
     ],
     "Tyrant's Familiar": [
      "the deck check never saw this work: Lieutenant — As long as you control your commander, this creature gets +2/+2 and has \"Whenever this creature attacks, it deals 7 damage to target creature defending player controls.\""
@@ -3046,8 +2982,7 @@
      "the engine can't yet do: When this creature enters, secretly choose an opponent."
     ],
     "Steel Hellkite": [
-     "the deck check never saw this work: {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn.",
-     "the engine can't yet do: {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn."
+     "the deck check never saw this work: {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn."
     ],
     "Take the Bait": [
      "the deck check never saw this work: Prevent all combat damage that would be dealt to you and planeswalkers you control this turn."
@@ -3067,7 +3002,6 @@
     "Arcane Artisan": [
      "the deck check never saw this work: If a creature card is exiled this way, that player creates a token that's a copy of that card.",
      "the deck check never saw this work: When this creature leaves the battlefield, exile all tokens created with it at the beginning of the next end step.",
-     "the engine can't yet do: If a creature card is exiled this way, that player creates a token that's a copy of that card.",
      "the engine can't yet do: When this creature leaves the battlefield, exile all tokens created with it at the beginning of the next end step."
     ],
     "Brago, King Eternal": [
@@ -3143,17 +3077,11 @@
     "Loyal Drake": [
      "the deck check never saw this work: Lieutenant — At the beginning of combat on your turn, if you control your commander, draw a card."
     ],
-    "Myr Battlesphere": [
-     "the deck check never saw this work: If you do, this creature gets +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking.",
-     "the deck check never saw this work: Whenever this creature attacks, you may tap X untapped Myr you control.",
-     "the engine can't yet do: Whenever this creature attacks, you may tap X untapped Myr you control."
-    ],
     "Saheeli, the Gifted": [
      "the deck check never saw this work: −7: For each artifact you control, create a token that's a copy of it."
     ],
     "Steel Hellkite": [
-     "the deck check never saw this work: {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn.",
-     "the engine can't yet do: {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn."
+     "the deck check never saw this work: {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn."
     ],
     "Tawnos, Urza's Apprentice": [
      "the deck check never saw this work: {U}{R}, {T}: Copy target activated or triggered ability you control from an artifact source."
@@ -3409,9 +3337,7 @@
      "the deck check never saw this work: Whenever you attack with one or more legendary creatures, you may pay {2}{B}."
     ],
     "Kefka, Dancing Mad": [
-     "the deck check never saw this work: At the beginning of your end step, exile a card at random from each opponent's graveyard.",
-     "the deck check never saw this work: Then each player who owns a spell you cast this way loses life equal to its mana value.",
-     "the engine can't yet do: Then each player who owns a spell you cast this way loses life equal to its mana value."
+     "the deck check never saw this work: At the beginning of your end step, exile a card at random from each opponent's graveyard."
     ],
     "Legions to Ashes": [
      "the deck check never saw this work: Exile target nonland permanent an opponent controls and all tokens that player controls with the same name as that permanent."
@@ -3476,8 +3402,7 @@
      "the deck check never saw this work: Whenever you cast an Eldrazi creature spell with mana value 7 or greater, you may exile this card from your graveyard."
     ],
     "Oblivion Sower": [
-     "the deck check never saw this work: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control.",
-     "the engine can't yet do: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control."
+     "the deck check never saw this work: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control."
     ],
     "Selective Obliteration": [
      "the deck check never saw this work: Each player chooses a color.",
@@ -3714,9 +3639,6 @@
     ],
     "Emeria, the Sky Ruin": [
      "the deck check never saw this work: At the beginning of your upkeep, if you control seven or more Plains, you may return target creature card from your graveyard to the battlefield."
-    ],
-    "Forge Anew": [
-     "the engine can't yet do: During your turn, you may activate equip abilities any time you could cast an instant."
     ],
     "Halvar, God of Battle": [
      "the deck check never saw this work: At the beginning of each combat, you may attach target Aura or Equipment attached to a creature you control to target creature you control.",

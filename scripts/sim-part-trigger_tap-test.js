@@ -49,7 +49,8 @@ console.log('reader: every tap trigger of the fixture cards is read (Rhoda\'s "i
   const deck = sim.loadDeck({ name: 'x', commander: 'Grizzly Bears', cards: fx.map(c => Object.assign({}, c, { qty: 1 })) });
   const un = [];
   for (const d of deck.unique) for (const dd of [d, d.backDef].filter(Boolean)) for (const r of dd.triggers) if (TT.EVENTS.has(r.a.trigger.event) && !r.keyword) { const rd = TT.read(r, dd); if (rd.unread) un.push(d.name); }
-  check('only Rhoda (condition "if it isn\'t being declared as an attacker") is unread', un.join() === 'Rhoda, Geist Avenger', un);
+  // (T23 reads Rhoda's "if it isn't being declared as an attacker" (read/branch.js; played in scripts/fixtures/parts/t23.json: a tap that is not an attack declaration triggers it, an attack does not))
+  check('every tap trigger of the fixture cards is read, Rhoda\'s condition included', un.length === 0, un);
 }
 
 console.log('rows');

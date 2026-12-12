@@ -111,7 +111,9 @@ console.log('reader: wordings');
     check(`"${text.slice(0, 90)}" -> ${JSON.stringify(want)}`, ok, rd.unread ? rd : got);
   }
   check('renown is its keyword\'s', R('Renown 1').kw === 'renown');
-  check('"Whenever this creature deals combat damage to a player who controls more lands than you" is unread (parked)', !!R('Whenever this creature deals combat damage to a player who controls more lands than you, draw a card.').unread);
+  { // T23 read it (Cartographer's Hawk; played in scripts/fixtures/parts/t23.json): combat damage from this creature to a player, only one with more lands than you
+    const rd = R('Whenever this creature deals combat damage to a player who controls more lands than you, draw a card.');
+    check('"Whenever this creature deals combat damage to a player who controls more lands than you" is read: combat, from this creature, to a player (the lands test is the player filter)', !rd.unread && rd.combat === true && !!(rd.from && rd.from.self) && !!(rd.to && rd.to.player), rd); }
   check('"is dealt excess damage" is read, on the excess (120.4a)', R('Whenever a creature an opponent controls is dealt excess damage, draw a card.', 'dealt_damage').excess === true);
   check('a real condition ("if you have no cards in hand") is the condition part\'s, not read here', !R('Whenever this creature deals combat damage to a player, if you have no cards in hand, draw a card.', null, 'if you have no cards in hand').condRead);
   check('a condition that restates the head ("deals combat damage to a player") is read here', !!R('Whenever this creature deals combat damage to a player, draw a card.', null, 'deals combat damage to a player').condRead);

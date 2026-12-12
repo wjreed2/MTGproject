@@ -43,6 +43,8 @@ const COLOURS = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 // Keywords the engine reads from a permanent's current characteristics (Game#chars / hasKw / kwInstances / srcKw), so a
 // granted instance works where the rules apply it (combat in Table#canBlock / duel, damage in Game#damageCreature,
 // triggers in Game#combatPhase / move). Anything else granted to a permanent is unread.
+/** T24: a cast trigger's 'it / that spell gains rebound' (Taigam, Ojer Pakpatiq): its words. */
+const SPELL_GAINS = /^whenever you cast an? [a-z ,]*?spell from your hand, (?:if [^,]+, )?(?:it|that spell) gains rebound\.?$/;
 const GRANT_READ = new Set([
   'flying', 'reach', 'trample', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'menace', 'vigilance', 'haste',
   'indestructible', 'hexproof', 'shroud', 'defender', 'fear', 'intimidate', 'shadow', 'skulk', 'horsemanship', 'unblockable',
@@ -338,7 +340,10 @@ function read(e, a, def) {
       rd.form = 'spell_kw'; rd.spell = { type: null, non: null, sub: null, commander: false, mvMin: +m[3], from: zone(m[2]), colorless: !!m[1] }; if (m[5]) rd.times = 2; return (e.rd = rd);
     }
     if (kind === 'static' && (m = /^the first spell you cast(?: from (exile|your hand|your graveyard))? each turn has ([a-z]+)\.?$/.exec(la)) && m[2] === K) {
-      rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: zone(m[1]), first: true }; return (e.rd = rd);
+      rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: zone(m[1]), first: true };
+      // T23 (Wild-Magic Sorcerer): the data's condition "the first spell you cast from exile each turn" is this same reading (Game#spellKwCount)
+      if (e.condition && /^the first spell you cast(?: from (?:exile|your hand|your graveyard))? each turn$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+      return (e.rd = rd);
     }
     if (kind !== 'static' && (m = /\bthe next (?:(non)?(creature|artifact|enchantment|instant or sorcery|instant|sorcery) )?spell you cast this turn has ([a-z]+)\b/.exec(la)) && m[3] === K) {
       const w = m[2] === 'instant or sorcery' ? 'instant and sorcery' : m[2];   // spellFits: "a and b" is either
@@ -373,6 +378,9 @@ function read(e, a, def) {
     && (require('./keyword').keywordItems(at.trim().replace(/\s*\([^)]*\)/g, '')) || []).some(it => it === rd.kw || it.startsWith(rd.kw + ' '))) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
   // the card's own "Trample over planeswalkers" line filed as a grant to itself (Thrasta): the printed keyword
   if (rd.kw === 'trample over planeswalkers' && /^trample over planeswalkers\b/i.test(at.trim()) && f && f.or_self) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
+  // T24: "Whenever you cast an instant or sorcery spell from your hand, [if …,] that spell gains rebound" (Taigam, Ojutai Master;
+  // 702.88): the spell cast (the trigger's event object) has rebound as it resolves (effects spellGains, Game#resolve)
+  if (rd.kw === 'rebound' && SPELL_GAINS.test(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').trim())) { rd.form = 'spell_gains'; return (e.rd = rd); }
   if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }
@@ -429,4 +437,4 @@ function parse(def) {
   for (const a of def.abilities || []) if (a && a.effects) walk(a.effects, a, def);
 }
 
-module.exports = { parse, read, protQuality, GRANT_READ };
+module.exports = { SPELL_GAINS, parse, read, protQuality, GRANT_READ };
