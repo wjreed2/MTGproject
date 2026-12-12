@@ -471,6 +471,13 @@ function formOf(a, e, def) {
   const obj = (e.target && e.target.object) || null;
   const kw = lc(e.keyword).trim();
   if (DRAW_WATCH.test(text.trim()) && obj) return { form: 'draw_watch', n: (e.target && e.target.n_targets) || 2 };
+  // T37: a trigger's "until your next turn, if a source would deal damage to that player or a permanent that player controls, it
+  // deals double that damage instead" (Lightning, Army of One's stagger): a damage replacement held by this player until their
+  // next turn (Game#modDamage turnDamageMods, to 'that_side': the player the trigger names, m.that)
+  if (a && a.kind === 'triggered' && gr && gr.kind === 'replacement' && sub.length === 1 && sub[0].op === 'damage' && e.duration === 'until_your_next_turn') {
+    const q = /^if (?:a|any) source would deal damage to that player or a permanent that player controls, it deals (double|triple) that damage instead\.?$/i.exec(text.trim());
+    if (q) return { form: 'that_damage_mod', mod: { mult: lc(q[1]) === 'triple' ? 3 : 2, add: 0, to: 'that_side', src: {}, turn: 'next' } };
+  }
   // T30: the quoted ability of a clone's "enter as a copy of …, except it has "…"" (Estrid's Invocation's upkeep flicker): part
   // of the copy's copiable values (707.9a), built by Game#_entered from the clone's except.abilities (read/copy_permanent.js);
   // only where the clone reading holds these words, so nothing is claimed that the copy will not get

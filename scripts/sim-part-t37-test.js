@@ -227,5 +227,41 @@ row('Cayth: a token creature does not fabricate (nontoken)', () => {
   check('Cayth: the token got no fabricate trigger (no counter on it, no Servo)', H.skips().length === 0 && g.bf.length === n0 + 1 && !g.bf.some(o => o.isToken && o.counters && o.counters['+1/+1']), [H.bf('me'), H.skips()]);
 });
 
+console.log("stagger: until your next turn, damage to that player or a permanent that player controls is doubled: read/grant_ability.js that_damage_mod (Game#modDamage that_side)");
+const stagger = (person) => {
+  const H = mk({ me: ['Lightning, Army of One', 'Lightning Bolt'], op: ['Ancient Brontodon'], op2: ['Hill Giant'] }, { ai: !person, cards });
+  H.put('me:Lightning, Army of One'); H.put('op:Ancient Brontodon', 'battlefield'); H.G('op').bf.find(o => o.def.name === 'Ancient Brontodon').tapped = true; H.G('op').dirty();
+  const l0 = H.life();
+  H.turn('me', { attack: [['me:Lightning, Army of One', 'op']] });
+  return { H, l0 };
+};
+row('Lightning: combat damage to an opponent; then Lightning Bolt deals 6 to that opponent (doubled)', () => {
+  const { H } = stagger();
+  const lop = H.G('op').you.life, lme = H.G('me').you.life;
+  H.cast('me:Lightning Bolt', { aim: 'player:op' });
+  check('Lightning: the staggered opponent lost 6 to Lightning Bolt', H.G('op').you.life === lop - 6, H.life());
+  check('Lightning: no gaps', H.skips().length === 0, H.skips());
+});
+row("Lightning: a permanent that player controls takes double too (Lightning Bolt on their Ancient Brontodon, cast by the person: 6 damage)", () => {
+  const { H } = stagger(true);
+  H.cast('me:Lightning Bolt', { aim: 'op:Ancient Brontodon' });
+  const b = H.G('op').bf.find(o => o.def.name === 'Ancient Brontodon');
+  check('Lightning: Ancient Brontodon has 6 damage marked', b && b.damage === 6, b && b.damage);
+});
+row("Lightning: the other opponent is not staggered (WHO: Lightning Bolt deals 3 to them)", () => {
+  const { H } = stagger();
+  const l2 = H.G('op2').you.life;
+  H.cast('me:Lightning Bolt', { aim: 'player:op2' });
+  check('Lightning: the other opponent lost 3', H.G('op2').you.life === l2 - 3, H.life());
+});
+row("Lightning: the doubling lasts through the opponent's turn and ends at its controller's next turn", () => {
+  const { H } = stagger();
+  H.turn('op', {});
+  const l1 = H.G('op').you.life;
+  H.G('me').turnSeq = (H.G('me').turnSeq || 0) + 1;
+  H.cast('me:Lightning Bolt', { aim: 'player:op' });
+  check("Lightning: after its controller's next turn began, Lightning Bolt deals 3", H.G('op').you.life === l1 - 3, H.life());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

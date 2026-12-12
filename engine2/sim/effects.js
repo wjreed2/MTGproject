@@ -4396,6 +4396,14 @@ const OPS = {
     switch (rd.form) {
       case 'by': return false;                                        // a copy's own words (Choreographed Sparks: copyStackSpell)
       case 'spell_gains': return spellGains(g, ctx, rd.kw);           // T24: Ojer Pakpatiq's "it gains rebound"
+      case 'that_damage_mod': {   // T37 (Lightning's stagger): damage to that player and their permanents doubled until your next turn
+        if (ctx.announcing) return false;
+        const that = (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (ctx.evt && ctx.evt.to && ctx.evt.to.you ? ctx.evt.to : null);
+        if (!that) return skip(g, ctx, 'damage replacement: no player for "that player"');
+        (g.turnDamageMods = g.turnDamageMods || []).push(Object.assign({}, rd.mod, { obj: ctx.src || null, temp: true, until: 'next', seq: g.turnSeq || 0, that }));
+        g.note(`    ${cardName(ctx)}: damage to ${that.name} and their permanents is doubled until ${g.name}'s next turn`);
+        return true;
+      }
       // "Target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to
       // its mana cost" (Snapcaster Mage, Flashback): castable from there this turn (Game#hasFlashback), for its mana cost.
       case 'flashback': {
