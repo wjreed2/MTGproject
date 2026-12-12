@@ -2611,6 +2611,27 @@ const OPS = {
       const f = e.target.object;
       chosen(g, e, ctx, () => { const c = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf).filter(o => F.matches(o.home || g, f, o, ctx.src) && legalTarget(g, o, ctx)); return (g.pilot.chooseEnemyTargets(g, c.filter(o => g.isForeign(o)), 1, 'sacrifice', () => c) || []).filter(o => c.includes(o)).slice(0, 1); });
     }
+    // T40: piles (Liliana of the Veil): the target player is chosen on announcement; you separate all their permanents into two
+    // piles (pilot.chooseSeparatePiles, the person asked), they choose the pile they sacrifice (pilot.choosePile 'sacrifice')
+    if (rd && rd.form === 'piles') {
+      const p = chosenPlayer(g, e, ctx);
+      if (ctx.announcing) return false;
+      const h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game && !p.opp.game.eliminated ? p.opp.game : null);
+      if (!h) return false;
+      const cands = h.bf.slice();
+      let pa = g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cands, h, ctx.src) : null;
+      if (!Array.isArray(pa)) pa = [];
+      pa = cands.filter(o => pa.includes(o)); const pb = cands.filter(o => !pa.includes(o));
+      const k = h.pilot.choosePile ? h.pilot.choosePile(h, pa, pb, ctx.src, 'sacrifice') : 0;
+      const lose = k === 1 ? pb : pa;
+      g.note(`    ${g.name} separates ${h.name}'s permanents: ${pa.map(o => o.def.name).join(', ') || 'nothing'} | ${pb.map(o => o.def.name).join(', ') || 'nothing'}; ${h.name} sacrifices ${lose.map(o => o.def.name).join(', ') || 'nothing'}`);
+      const LB = g.table || g, own = !LB.lookBack; if (own) LB.lookBack = [];
+      const gone = [];
+      try { for (const o of lose) if (o.zone === 'battlefield' && !h.sacProtected(o, g) && h.sacrifice(o)) gone.push(o); } finally { if (own) LB.lookBack = null; }
+      if (g.table) g.table.settle(); else g.sba();
+      ctx.amount = gone.length; ctx.sacrificedAll = gone.slice();
+      return gone.length > 0;
+    }
     if (ctx.announcing) return false;                                  // a sacrifice targets no permanent (player targets: chosenPlayer)
     if (!rd || rd.form === 'unread') return skip(g, ctx, 'sacrifice not read: ' + ((rd && rd.unread) || e.text || ''));
     if (rd.form === 'by' || rd.form === 'braids') return false;        // the keyword's own code / braidsEnd does it

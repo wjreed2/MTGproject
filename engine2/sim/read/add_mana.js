@@ -420,7 +420,8 @@ function ability(a) {
   // T40: "This mana can't be spent to pay generic mana costs" (Jegantha, the Wellspring) limits what part of a cost it pays, not
   // which spell: rd.noGeneric (Game#sources marks each unit with NO_GENERIC; mana.js never spends such a unit on generic).
   const noGeneric = !!sentence && /^this mana can'?t be spent to pay generic mana costs\.?$/i.test(String(sentence).trim());
-  const out = { only: sentence && !noGeneric ? spend(sentence) : null, onlyText: sentence, noGeneric, lasts, grant, rider: /\b(?:when(?:ever)?|if) you spend this mana\b|\b(?:that|this) mana is spent\b/i.test(txt) };
+  const out = { only: sentence && !noGeneric ? spend(sentence) : null, onlyText: sentence, lasts, grant, rider: /\b(?:when(?:ever)?|if) you spend this mana\b|\b(?:that|this) mana is spent\b/i.test(txt) };
+  if (noGeneric) out.noGeneric = true;
   Object.assign(out, extras(a, out));
   try { a.rdMana = out; } catch (_) { /* frozen */ }
   return out;

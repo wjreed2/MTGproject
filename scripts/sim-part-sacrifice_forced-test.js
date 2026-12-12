@@ -40,6 +40,7 @@ function stubD(answers, asked) {
   return {
     ref: o => (o && o.def ? o.def.name : o),
     yesno: q => !!pick(q, q.dflt),
+    pickOne: q => { const v = pick(q, null); if (v == null) return q.dflt || 0; const i = (q.options || []).findIndex(x => String(x).startsWith(v)); return i >= 0 ? i : q.dflt || 0; },   // T40: choosePile
     askNumber: q => { const v = pick(q, q.dflt); return Math.max(q.min, Math.min(q.max, +v)); },
     ask: (q, map) => { const v = pick(q, null); return map(v == null ? q.default : { choose: [].concat(v) }); },
     choose: q => { const v = pick(q, null); if (v == null) return [].concat(q.dflt || []); return q.cands.filter(c => [].concat(v).some(x => x === (c.def ? c.def.name : c))); },

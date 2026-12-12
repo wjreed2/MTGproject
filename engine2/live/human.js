@@ -1197,9 +1197,10 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'pile', text: `${src ? src.def.name + ': ' : ''}separate these cards into two piles for ${forG.name}: choose the cards of the first pile (the rest are the second)`, cands: cards, min: 0, max: cards.length, dflt: ai.chooseSeparatePiles(g, cards, forG, src), source: src }) || [];
     },
     /** T19: the person chooses the pile to put into their hand. */
-    choosePile(g, a, b, src) {
+    choosePile(g, a, b, src, purpose) {
       const nm = p => p.map(o => o.def.name).join(', ') || 'nothing';
-      return D.pickOne({ what: 'pile', card: src, text: `${src ? src.def.name + ': ' : ''}put which pile into your hand?`, options: ['Pile 1: ' + nm(a), 'Pile 2: ' + nm(b)], dflt: ai.choosePile(g, a, b, src) });
+      const ask = purpose === 'sacrifice' ? 'sacrifice which pile?' : 'put which pile into your hand?';   // T40: Liliana of the Veil
+      return D.pickOne({ what: 'pile', card: src, text: `${src ? src.def.name + ': ' : ''}${ask}`, options: ['Pile 1: ' + nm(a), 'Pile 2: ' + nm(b)], dflt: ai.choosePile(g, a, b, src, purpose) });
     },
     chooseCounterHome(g, cs, n, kind, src) {
       if (cs.length <= 1) return cs[0] || null;
