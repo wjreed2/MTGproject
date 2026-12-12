@@ -739,6 +739,12 @@ function readingFlagged() {
   const j = readJson(READING, null);
   return new Set(j && j.cards ? Object.keys(j.cards).map(n => n.toLowerCase()) : []);
 }
+/** T90: the gaps lib/playtest/card-pass.js kept under the card it was trying (`played`), or null. */
+function playGapOf(played, name, def) {
+  if (!played) return null;
+  for (const n of [name, String(name).split(' // ')[0], def && def.name, def && def.frontName]) if (n && played.get(n) && played.get(n).size) return played.get(n);
+  return null;
+}
 /** 'verified' | 'ran' for a clean card. */
 function cleanState(def, vp, flagged, readingKnown) {
   const name = String(def.frontName || def.name).toLowerCase();
@@ -795,16 +801,19 @@ function lockSnapshot(snap, deck, spar) {
   let prob = {}; for (const p of problems) prob[p.card] = p.reasons.slice().sort();
   prob = dropProven(prob, provenCards());
   const vp = verifiedParts(), flagged = readingFlagged(), readingKnown = fs.existsSync(READING);
-  const cards = {};
+  const cards = {}, playGaps = {};
   const byName = new Map(((sim.loadDeck(snap).unique) || []).filter(Boolean).map(d => [d.frontName || d.name, d]));
   for (const c of snap.cards || []) {
     if (c.row && /\bBasic\b/.test(c.row.type_line || '')) continue;
     const front = String(c.name).split(' // ')[0];
     const def = byName.get(c.name) || byName.get(front) || [...byName.values()].find(d => d.name === c.name || d.name === front);
     cards[c.name] = prob[c.name] ? 'problem' : (def ? cleanState(def, vp, flagged, readingKnown) : 'ran');
+    // T90: a gap the engine recorded while the card pass tried this card, under a name problemsOf cannot place (its token's):
+    // the card is not verified (a flag only: never a problem, so never a regression)
+    if (cards[c.name] === 'verified' && playGapOf(cp.played, c.name, def)) { cards[c.name] = 'ran'; playGaps[c.name] = [...playGapOf(cp.played, c.name, def)].sort(); }
   }
   for (const n of Object.keys(prob)) if (!cards[n]) cards[n] = 'problem';
-  return { hash: DC.listHash(deck), cards, problems: prob };
+  return { hash: DC.listHash(deck), cards, problems: prob, playGaps };
 }
 
 async function childDeck(spec) {
@@ -837,18 +846,29 @@ async function catalog() {
   const [rows] = await db.query("SELECT name, edhrec_rank FROM scryfall_oracle_cards WHERE (legal_commander = 1 OR commander_legal = 1) AND type_line NOT LIKE 'Basic%' ORDER BY name");
   const rank = new Map(rows.map(r => [r.name, r.edhrec_rank || 99999]));
   let n = 0, allParts = 0, verified = 0, top = 0, topVerified = 0, noParts = 0;
-  const blocking = new Map(), failedChunks = [];
+  const blocking = new Map(), failedChunks = [], playFlag = []; let topPlayFlag = 0;
   for (let i = 0; i < rows.length; i += 400) {
     const chunk = rows.slice(i, i + 400).map(r => ({ name: r.name, qty: 1 }));
-    let deck;
-    try { const snap = await snapshotDeck(db, { name: 'all', commander: chunk[0].name, cards: chunk }); deck = sim.loadDeck(Object.assign({}, snap, { cards: (snap.cards || []).filter(c => c.row && c.ir) })); }
+    let deck, snap0;
+    try { const snap = await snapshotDeck(db, { name: 'all', commander: chunk[0].name, cards: chunk }); snap0 = snap; deck = sim.loadDeck(Object.assign({}, snap, { cards: (snap.cards || []).filter(c => c.row && c.ir) })); }
     catch (e) { failedChunks.push(chunk.length); console.log(`CATALOGUE CHUNK FAILED: ${chunk[0].name}..${chunk[chunk.length - 1].name}: ${e && e.message}`); continue; }   // T51: never silent (a card that throws in loadDeck breaks every real deck holding it; tools/t51/chunks.js bisects to it)
+    // T90 (--play): every card the static count calls verified is tried by the card pass (lock sparring); a gap recorded while
+    // it is tried (its own name, or its token's: card-pass `played`) keeps it out of verified (a play gap)
+    let playRecs = null;
+    if (has('play')) {
+      const want = new Set((deck.unique || []).filter(d => d && !d.noIR && ![...partsOf(d)].some(p => !vp.has(p)) && cleanState(d, vp, flagged, readingKnown) === 'verified').map(d => d.name));
+      if (want.size) {
+        try { if (!global.__spar) global.__spar = await require('../lib/playtest/decks').lockSparring(db); const cp = require('../lib/playtest/card-pass').cardPassRecords(Object.assign({}, snap0, { cards: (snap0.cards || []).filter(c => c.row && c.ir) }), global.__spar, { only: want }); playRecs = { records: cp.records, played: cp.played }; }
+        catch (e) { console.log(`CATALOGUE PLAY FAILED: ${chunk[0].name}..: ${e && e.message}`); failedChunks.push(want.size); }
+      }
+    }
+    const playGap = d => { if (!playRecs) return null; const DC = require('../lib/playtest/deck-check'); const own = [...(playRecs.records.get(d.name) || []), ...(playRecs.records.get(String(d.name).split(' // ')[0]) || [])].filter(r => !DC.BENIGN.test(r) && !DC.CAP.test(r)); const pl = playGapOf(playRecs.played, d.name, d); return own.length || (pl && pl.size) ? own.concat([...(pl || [])]) : null; };
     for (const d of deck.unique || []) {
       if (!d || d.noIR) continue;
       n++; const isTop = (rank.get(d.name) || 99999) <= 5000; if (isTop) top++;
       const ps = partsOf(d); if (!ps.size) noParts++;
       const missing = [...ps].filter(p => !vp.has(p));
-      if (!missing.length) { allParts++; if (cleanState(d, vp, flagged, readingKnown) === 'verified') { verified++; if (isTop) topVerified++; } }
+      if (!missing.length) { allParts++; if (cleanState(d, vp, flagged, readingKnown) === 'verified') { const pg = playGap(d); if (pg) { playFlag.push([d.name, rank.get(d.name) || 99999, pg]); if (isTop) topPlayFlag++; } else { verified++; if (isTop) topVerified++; } } }
       else if (missing.length === 1) blocking.set(missing[0], (blocking.get(missing[0]) || 0) + 1);
       else if (missing.length === 2 && process.env.CATALOG_PAIRS) { const k = missing.sort().join(' + '); (global.__pairs = global.__pairs || new Map()).set(k, (global.__pairs.get(k) || 0) + 1); }   // K5: pairs of missing parts (CATALOG_PAIRS=1)
     }
@@ -857,6 +877,11 @@ async function catalog() {
   console.log(`${n} Commander-legal cards with card data; verified parts: ${vp.size ? [...vp].sort().join(', ') : 'none yet'}`);
   console.log(`every part verified: ${allParts} cards (${noParts} of them use no part at all: no abilities and no keywords)`);
   console.log(readingKnown ? `…and not flagged by the reading check = VERIFIED: ${verified} (${topVerified} of the ${top} most played)` : 'the reading check has not been run (engine2/fixtures/reading-flags.json is missing): no card counts as verified yet');
+  if (has('play')) {
+    console.log(`play gaps (--play): ${playFlag.length} cards every part of which is verified record a gap when the card pass tries them (${topPlayFlag} of the most played); not counted as verified`);
+    for (const [nm, rk, rs] of playFlag.sort((a, b) => a[1] - b[1]).slice(0, +process.env.CATALOG_PLAY_LIST || 40)) console.log(`  play gap: ${nm} #${rk}: ${rs.join(' | ').slice(0, 200)}`);
+    if (opt('play-json')) fs.writeFileSync(opt('play-json'), JSON.stringify(playFlag));
+  }
   if (failedChunks.length) { console.log(`CATALOGUE INCOMPLETE: ${failedChunks.length} chunk(s), ${failedChunks.reduce((a, b) => a + b, 0)} cards not counted (see CATALOGUE CHUNK FAILED above)`); process.exitCode = 1; }
   if (global.__pairs) console.log('pairs of missing parts, by cards they would complete together: ' + [...global.__pairs].sort((a, b) => b[1] - a[1]).slice(0, +process.env.CATALOG_TOP || 15).map(([p, c]) => `${p} ${c}`).join(', '));
   console.log('parts that are the ONLY thing missing, by cards they would complete: ' + [...blocking].sort((a, b) => b[1] - a[1]).slice(0, +process.env.CATALOG_TOP || 15).map(([p, c]) => `${p} ${c}`).join(', '));
@@ -937,6 +962,7 @@ async function main() {
     const { reg, imp, changed } = compare(base.decks || {}, now);
     for (const d of changed) console.log(`  list changed since the baseline (not compared): ${d}`);
     for (const x of imp) console.log(`  now clean: ${x.card} (${x.deck})`);
+    for (const [deck, r] of Object.entries(now).sort()) for (const [card, rs] of Object.entries(r.playGaps || {})) console.log(`  play gap (not verified): ${card} (${deck}): ${rs.join(' | ').slice(0, 200)}`);
     for (const x of reg) console.log(`  REGRESSION: ${x.card} (${x.deck}): ${x.reasons.join(' | ').slice(0, 300)}`);
     if (has('update') && (!reg.length || has('force')) && (imp.length || changed.length || reg.length || Object.keys(now).some(k => !(base.decks || {})[k]))) write(baseFile, baselineOf(now), base.decks || {}, partial);
     return reg.length;
@@ -959,4 +985,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(2); });
-module.exports = { useGaps, partsOf, compare, baselineOf, cleanState, provenCards, dropProven, longestFirst, LOCK_SKIP };
+module.exports = { useGaps, playGapOf, partsOf, compare, baselineOf, cleanState, provenCards, dropProven, longestFirst, LOCK_SKIP };
