@@ -106,6 +106,13 @@ function classify(e, rd, w0, at, a, def) {
   // still in exile (a card cast this way has left exile; form 'exiled' moves only those still there), each into its owner's
   // library (400.3); in a random order nobody chooses, so who "puts" them changes nothing
   if (EXILED_NOT_CAST.test(w) && sibling(a, e, 'exile') && sibling(a, e, 'play_from_zone')) return set('exiled', { pos: 'bottom', order: 'random' });
+  // T56: "Put the rest / each other card exiled this way / the other cards exiled this way on the bottom of your library in a
+  // random order" after an exile UNTIL a card (Jodah, Codie, Invasion of Alara) and a cast from among them, nothing looked at
+  // or revealed: the rest are the cards this ability exiled still in exile (form 'exiled'); read before as 'rest' (cards still
+  // in the library), so they stayed in exile and nothing was said
+  if (/^put (?:the rest|each other card exiled this way|the other cards exiled this way) on the bottom of your library in a random order$/.test(w)
+      && sibling(a, e, 'exile') && sibling(a, e, 'play_from_zone') && /\bexile cards from the top of your library until\b/.test(at) && !/\b(?:look at|reveals?|revealed)\b/.test(at))
+    return set('exiled', { pos: 'bottom', order: 'random' });
   // T53: "Choose up to three target cards in graveyards. The owners of those cards shuffle them into their libraries" (Turn the
   // Earth, Those Old Scientists): targets in any graveyard, each shuffled into its owner's library
   if (e.zone_from === 'graveyard' && e.target && e.target.n_targets && /^(?:choose (?:up to )?\w+ target cards? in graveyards\. )?the owners? of (?:those|that|the) cards? shuffles? (?:them|it) into their librar(?:y|ies)$/.test(w))

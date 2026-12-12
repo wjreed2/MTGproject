@@ -218,16 +218,36 @@ function classify(e, rd, w, at, def, a) {
     const all = /^(?:then )?(?:you may )?exile all cards from (?:your|their|target (?:player|opponent)'?s|that player'?s|each (?:player|opponent)'?s) library$/.test(w) || undefined;
     // T6: "… until that player has exiled cards with total mana value 20 or greater" (Tasha's Hideous Laughter): `untilMv`, per player
     // (T23: "until you exile cards with total mana value 4 or greater", Improvisation Capstone: the same, the data files it as the condition)
-    const um = /\buntil (?:that player has exiled|you exile) cards with total mana value (\d+) or greater\b/.exec(w + ' ' + lc(e.n && e.n.formula));
-    if (um && e.condition && /^until (?:that player has exiled|you exile) cards with total mana value \d+ or greater$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+    // (T56: "until they have exiled cards with total mana value 5 or greater this way", Dream Harvest: the same, said of each opponent)
+    const um = /\buntil (?:that player has exiled|they have exiled|you exile) cards with total mana value (\d+) or greater\b/.exec(w + ' ' + lc(e.n && e.n.formula));
+    if (um && e.condition && /^until (?:that player has exiled|they have exiled|you exile) cards with total mana value \d+ or greater(?: this way)?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
     // T20: "exile the bottom card of each opponent's library" (Arvinox): from the bottom (rd.bottom)
     const bottom = /\bthe bottom card of\b/.test(w) || undefined;
     // T53: "… until they exile an instant or sorcery card" (Chaos Wand, Dazzling Sphinx, The Borg Queen, Venture Forth): exile
     // until a card of one of those types (`untilType`: { any: [types], legendary, nonland }); before, the data's amount (1) was
     // used and one card was exiled whatever it was
-    const untilType = untilTypeOf(w);
+    // T56: "…until they exile an instant or sorcery card, then shuffles the rest into their library" (Wand of Wonder): only the
+    // card it stopped on stays in exile, the rest go back and that library is shuffled (`shuffleRest`)
+    const shuffleRest = /, then shuffles the rest into their library$/.test(w) || undefined;
+    const untilType = untilTypeOf(shuffleRest ? w.replace(/, then shuffles the rest into their library$/, '') : w);
+    // (held back, T56: reading it changes Wand of Wonder, whose "up to X" from its d20 table is not read either (play_from_zone
+    // max 99), and the card lock refuses the change on edhrec-mrhouse-dice; it keeps its old reading until that X is read)
+    if (shuffleRest && HOLD_SHUFFLE_REST) return set('library', { all, bottom, whose, untilNonland: false, look, pick: look ? 1 : null, heldBack: 'shuffle_rest' });
+    if (shuffleRest && !untilType) { rd.unread = 'until: ' + w; return set('unread'); }
+    if (shuffleRest) return set('library', { all, bottom, whose, untilNonland: false, untilType, shuffleRest, look: null, pick: null });
+    // T56: the condition the data filed is the until clause itself (Codie): read here, not a gate
+    if (untilType && e.condition && /^until\b/i.test(String(e.condition.text || '').trim()) && w.endsWith(lc(e.condition.text).trim().replace(/\.$/, ''))) rd.condRead = true;
     if (untilType) return set('library', { all, bottom, whose, untilNonland: false, untilType, look, pick: look ? 1 : null });
-    return set('library', Object.assign({ all, bottom, whose, untilNonland: /\buntil (?:you|they) exile a nonland card\b/.test(w) || /until they exile a nonland card/i.test(String((e.n && e.n.formula) || '')), look, pick: look ? 1 : null }, um ? { untilMv: +um[1] } : {}));
+    const out = set('library', Object.assign({ all, bottom, whose, untilNonland: /\buntil (?:you|they) exile a nonland card\b/.test(w) || /until they exile a nonland card/i.test(String((e.n && e.n.formula) || '')), look, pick: look ? 1 : null }, um ? { untilMv: +um[1] } : {}));
+    // T56 (silent-fault detector): words that exile or reveal "until <something>" with no until reading, or "the top X cards" with
+    // no amount, would exile ONE card whatever it is and say nothing: a gap instead (the lock counts the card words:exile)
+    // T56: "Exile the top six cards of your library, then reveal cards … until …" (Demonic Consultation): this exile is the six
+    // (the data's amount), the reveal-until is the reveal effect after it (read/reveal.js): not this exile's gap
+    { const tm = /^exile the top (\w+) cards of your library, then reveal cards from the top of your library until\b/.exec(w);
+      if (tm && e.n && e.n.kind === 'fixed' && e.n.value === num(tm[1]) && a && (a.effects || []).some(x => x && x !== e && x.op === 'reveal')) return out; }
+    const gap = untilUnread(w, rd, e);
+    if (gap) { rd.unread = gap; return set('unread'); }
+    return out;
   }
 
   // a hand
@@ -318,16 +338,29 @@ function parse(def) {
   for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walkAbility(a, def); }
 }
 
+/** T56: the silent-fault detector of the library form (exported for the catalogue scan): the words, if an "until" exile / reveal
+ * or a "top X cards" exile is not read; else null */
+function untilUnread(w, rd, e) {
+  if (rd.untilNonland || rd.untilType || rd.untilMv || rd.all) return null;
+  if (/\buntil (?:you|they|that player|each player|each opponent|he or she)\b[^.]*?\b(?:exiles?|reveals?|ha(?:s|ve) exiled|mills?)\b|\b(?:exile|reveal)s? cards from the top of [a-z' ]+ library until\b/.test(w)) return 'until: ' + w;
+  if (/\btop x cards\b/.test(w) && !(e && e.n && typeof e.n === 'object' && (e.n.formula || e.n.kind === 'x' || e.n.of))) return 'top x: ' + w;
+  return null;
+}
+const HOLD_SHUFFLE_REST = true;   // T56: see 'held back' above
 const UNTIL_TYPES = ['instant', 'sorcery', 'creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent'];
 /** "until you / they exile a legendary card / an instant, sorcery, or creature card / a nonland permanent card" (the end of the
  * words): { any: [types] | null, legendary, nonland }, or null when the words hold anything else */
+// T56: also a count ("two nonland cards", "x permanent cards": `count`, 'x' = the effect's amount) and a mana value bound
+// ("with mana value 4 or less": `mvMax`; "with lesser mana value": `lessMv`, below the spell the trigger is about)
 function untilTypeOf(w) {
-  const m = /\buntil (?:you|they|that player) exiles? an? ([a-z, ]+?) card$/.exec(w);
+  const m = /\buntil (?:you|they|that player) exiles? (an?|two|three|four|five|x) ([a-z, ]+?) cards?( with mana value (\d+) or less| with lesser mana value)?$/.exec(w);
   if (!m) return null;
-  let t = m[1]; const legendary = /^legendary\b/.test(t); t = t.replace(/^legendary ?/, ''); const nonland = /^nonland\b/.test(t); t = t.replace(/^nonland ?/, '');
+  const count = m[1] === 'x' ? 'x' : num(m[1]) || 1;
+  let t = m[2]; const legendary = /^legendary\b/.test(t); t = t.replace(/^legendary ?/, ''); const nonland = /^nonland\b/.test(t); t = t.replace(/^nonland ?/, '');
   const any = t ? t.split(/,? or |, /).map(x => x.trim()) : [];
   if (any.some(x => !UNTIL_TYPES.includes(x))) return null;
-  if (!any.length && !legendary) return null;   // ("a nonland card": untilNonland)
-  return { any: any.length ? any : null, legendary, nonland };
+  const mvMax = m[4] != null ? +m[4] : undefined, lessMv = /lesser/.test(m[3] || '') || undefined;
+  if (!any.length && !legendary && count === 1 && mvMax == null && !lessMv) return null;   // ("a nonland card": untilNonland)
+  return Object.assign({ any: any.length ? any : null, legendary, nonland }, count !== 1 ? { count } : {}, mvMax != null ? { mvMax } : {}, lessMv ? { lessMv } : {});
 }
-module.exports = { parse, read, cardFacts, clausesOf };
+module.exports = { parse, read, cardFacts, clausesOf, untilUnread };
