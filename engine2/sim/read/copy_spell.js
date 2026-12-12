@@ -93,6 +93,8 @@ function kindsOf(seg, rd) {
   return true;
 }
 
+const thatOf = at => /^target player [^.]*\. that player may copy this spell\b/.test(at) ? 'target_player'
+  : /^(?:return|destroy|exile) target [^.]*\. then that (?:permanent|creature)'s controller may sacrifice [^.]*\. if the player does, they may copy this spell\b/.test(at) ? 'removed_controller' : null;
 function classify(e, rd, w0, a, def) {
   let w = w0;
   const at = lc(a && a.text).replace(/\s*\([^)]*\)/g, '');
@@ -128,10 +130,9 @@ function classify(e, rd, w0, a, def) {
   // which player is read from the sentences before it: "Target player …. That player may copy" ('target_player'); "Return /
   // Destroy / Exile target … . Then that permanent's controller may sacrifice …. If the player does, they may copy"
   // ('removed_controller'); any other player stays unread
-  else if (/^that player may copy this spell$/.test(w) || (/^they may copy this spell$/.test(w) && /^if the player does$/.test(lc(e.condition && e.condition.text).replace(/[.,]$/, '').trim()))) {
-    const thatIs = /^target player [^.]*\. that player may copy this spell\b/.test(at) ? 'target_player'
-      : /^(?:return|destroy|exile) target [^.]*\. then that (?:permanent|creature)'s controller may sacrifice [^.]*\. if the player does, they may copy this spell\b/.test(at) ? 'removed_controller' : null;
-    if (!thatIs) return unread(w0);
+  // (any other player: not this reader's; the sentence falls through to the forms below, Chain of Silence's T21 path)
+  else if ((/^that player may copy this spell$/.test(w) || (/^they may copy this spell$/.test(w) && /^if the player does$/.test(lc(e.condition && e.condition.text).replace(/[.,]$/, '').trim()))) && thatOf(at)) {
+    const thatIs = thatOf(at);
     rd.may = true; rd.copier = 'that'; rd.thatIs = thatIs; w = w.replace(/^(?:that player|they) may /, ''); }
   // "except it isn't legendary [if the spell is legendary]", "except that the copy is red"
   { let m;
