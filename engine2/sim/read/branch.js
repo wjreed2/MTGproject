@@ -1070,6 +1070,11 @@ const REFLEX_VERB = {
 };
 const WHEN_DO = /\bwhen (?:you|they|that player) do(?:es)?,/;
 const hasReflexMark = effs => (effs || []).some(function m(x) { return !!x && ((x.condition && (isReflexive(x.condition) || reflexPay(x.condition) || /\bwhen (?:you|they|that player) do/i.test(x.condition.text || ''))) || (x.op === 'branch' && /\bwhen (?:you|they|that player) do/i.test(x.text || '')) || (Array.isArray(x.sub) && x.sub.some(m))); });
+/** T34: "Sacrifice a creature. When you do, …" with the sacrifice filed as the ability's cost: true when effects[0] begins the reflexive trigger. */
+function reflexCost(a) {
+  const e0 = a && a.effects && a.effects[0];
+  return !!(e0 && e0.op !== 'branch' && !e0.condition && a.cost && a.cost.sacrifice && /^when you do,/.test(lc(e0.text).trim()) && /^[^:]*:\s*sacrifice [^.:]+\. when you do,/.test(lc(a.text)) && !/\bsacrifice\b/.test(lc(String(a.text).split(':')[0])));
+}
 function reflexSplit(a) {
   if (!a || !Array.isArray(a.effects) || a.effects.length < 2) return -1;
   const al = lc(String(a.text || '').replace(/\([^)]*\)/g, ' '));
@@ -1096,6 +1101,10 @@ function parse(def) {
   for (const a of (def && def.abilities) || []) {
     const j = reflexSplit(a);
     if (j > 0 && !a.effects[j].rdReflex) { try { Object.defineProperty(a.effects[j], 'rdReflex', { value: true, enumerable: false, configurable: true }); } catch (_) {} }
+    // T34: "−2: Sacrifice a creature. When you do, <… any target …>" (Minsc & Boo) with the sacrifice filed as the ability's
+    // cost: the effects from "When you do" on are the reflexive trigger (603.12), done once the creature was sacrificed
+    // (rdReflex 'cost': effects.js runList reads ctx.sacrificed), their targets chosen then
+    if (reflexCost(a) && !a.effects[0].rdReflex) { try { Object.defineProperty(a.effects[0], 'rdReflex', { value: 'cost', enumerable: false, configurable: true }); } catch (_) {} }
   }
   const walk = effs => {
     for (let i = 0; i < (effs || []).length; i++) {
@@ -1188,4 +1197,4 @@ function unlessPick(text) {
   if ((m = /^unless you exile the top (creature )?card of your graveyard$/.exec(t))) return { act: 'exile_gy', n: 1, top: true, type: m[1] ? 'creature' : null };
   return null;
 }
-module.exports = { unlessPick, UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, reflexPay, reflexPayEff, reflexAct, reflexSplit, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };
+module.exports = { reflexCost, unlessPick, UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, reflexPay, reflexPayEff, reflexAct, reflexSplit, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };

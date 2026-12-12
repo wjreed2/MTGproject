@@ -211,7 +211,14 @@ function parse(def) {
   if (!def) return def;
   for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
-    for (const e of listOf(a.effects, [])) if (e.op === 'repeat_for_each') read(e, a, def);
+    for (const e of listOf(a.effects, [])) if (e.op === 'repeat_for_each') {
+      read(e, a, def);
+      // T34: "… you may exile it. When you do, for each opponent, exile up to one target creature …" (The Balrog of Moria): the
+      // repeat IS the reflexive trigger (603.12): effects.js reflexLeaf (announce stops before it; runList queues it once the
+      // action before it was done, its targets chosen then; Game#targetsAvailable)
+      const i = (a.effects || []).indexOf(e);
+      if (e.rd && e.rd.whenDo && i > 0 && !e.rdReflex) { try { Object.defineProperty(e, 'rdReflex', { value: true, enumerable: false, configurable: true }); } catch (_) {} }
+    }
   }
   return def;
 }

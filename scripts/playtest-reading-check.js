@@ -234,10 +234,14 @@ function wholeRead(a) {
 const RDRAW = require(path.join(ROOT, 'engine2', 'sim', 'read', 'draw'));
 function chosenPlayer(e, a) {
   try { const b = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e), x = i >= 0 ? b.effects[i] : JSON.parse(JSON.stringify(e));
-    const rd = e.op === 'draw' ? RDRAW.read(x, b, {}) : e.op === 'put_counter' ? RPC.read(x, b, {}, a.kind) : e.op === 'create_token' ? RCT.read(x, b, {}) : null;
-    if (!!rd && !rd.unread && (rd.who === 'chosen_player' || rd.form === 'chosen_puts')) return true;
+    const rd = e.op === 'draw' ? RDRAW.read(x, b, {}) : e.op === 'put_counter' ? RPC.read(x, b, {}, a.kind) : e.op === 'create_token' ? RCT.read(x, b, {}, undefined, undefined, i > 0 ? b.effects[i - 1] : null) : null;
+    if (!!rd && !rd.unread && (rd.who === 'chosen_player' || rd.form === 'chosen_puts' || rd.who === 'chosen_opp')) return true;
     return chosenOpp(e, a, b, x); } catch (_) { return false; }
 }
+// t34 (12 Dec), target_invented: "Choose an opponent. You and that player each create an X/X green Treefolk creature token."
+// (Sylvan Offering): the data's word-less twin at target_opponent after "your" token is read/create_token.js who 'chosen_opp'
+// (effects.js chooseOppNow as it resolves: each "Choose an opponent." its own choice, never a target). Proven:
+// scripts/sim-part-t34-test.js (three seats, the chosen opponent has hexproof and gets its tokens, the other nothing).
 // t25 (12 Dec), target_invented: "Choose an opponent. You and that player each draw three cards. … Untap all nonland
 // permanents you control and all nonland permanents that player controls." (Intellectual Offering), "Choose an opponent. That
 // player sacrifices a creature of their choice." (Myrkul's Edict): the readers read the player as chosen as it resolves (read/draw.js
@@ -253,6 +257,26 @@ function chosenOpp(e, a, b, x) {
   if (e.op === 'sacrifice_forced') { const rd = RSF.read(x, b, {}); return !!rd && !rd.unread && rd.who === 'chosen_opp'; }
   return false;
 }
+// t34 (12 Dec), target_invented: "{T}: A player of your choice adds {C}." (Victory Chimes): read/add_mana.js rd.to 'chosen'
+// (no target: a mana ability, 605.1a); the person tapping it by hand is asked who adds it (live/legal.js tapForMana), paying
+// their own costs it is theirs. Proven: scripts/sim-part-t34-test.js (three seats: the chosen opponent's pool gets {C}).
+// t34 (12 Dec), target_invented: "At the beginning of your end step, choose an opponent. At the beginning of that player's next
+// end step, …" (Faramir, Prince of Ithilien): effects.js laterChosen runs the ability whole: the opponent is chosen as it
+// resolves (chooseOppNow: the person is asked), the rest is a delayed trigger with that player. Proven: scripts/sim-part-t34-test.js
+// (three seats: a hexproof opponent chosen; attacked you: three Soldiers, did not: a card; the other opponent's attack does not count).
+const EFF = () => require(path.join(ROOT, 'engine2', 'sim', 'effects'));
+// t34 (12 Dec), reflexive_lost: "… you may exile it. When you do, for each opponent, exile up to one target creature that player
+// controls." (The Balrog of Moria): read/repeat_for_each.js reads the repeat as the reflexive trigger itself (rd.whenDo, after
+// the action: effects.js reflexLeaf / announce stops before it, runList queues it once the exile was done, its targets chosen
+// then). Proven: scripts/sim-part-t34-test.js (three seats: asked to exile first, then a target per opponent; declined: nothing).
+function rfeWhenDo(a, face) {
+  try { const b = JSON.parse(JSON.stringify(a)), es = b.effects || [];
+    return es.some((x, i) => i > 0 && x && x.op === 'repeat_for_each' && (() => { const rd = RRFE.read(x, b, { name: face && face.face_name }); return !!rd && !rd.unread && rd.whenDo === true; })()); } catch (_) { return false; }
+}
+// t34 (12 Dec), reflexive_lost: "−2: Sacrifice a creature. When you do, Minsc & Boo deals X damage to any target …" with the
+// sacrifice filed as the ability's cost: read/branch.js reflexCost marks the effects from "When you do" on as the reflexive
+// trigger (effects.js runList: done once ctx.sacrificed holds the creature; targets chosen then). Proven: scripts/sim-part-t34-test.js
+// (the person chooses the creature, then the target; X its power; a Hamster draws X).
 // t33 (12 Dec), target_invented: two players the engine never targets.
 //  - "for each opponent, create a tapped token that's a copy of the exiled card attacking that opponent" (Mardu Siegebreaker):
 //    read/create_token.js copy.eachOpp 'attacking' makes one token per opponent, each attacking that opponent (508.4): the
@@ -262,10 +286,13 @@ function chosenOpp(e, a, b, x) {
 // Proven: scripts/sim-part-t33-test.js (Mardu Siegebreaker, three seats: one copy attacking each opponent, sacrificed at the
 // end step) and scripts/sim-part-t25-test.js (Perch Protection, three seats: the promised opponent only).
 const RXT = require(path.join(ROOT, 'engine2', 'sim', 'read', 'extra_turn'));
+const RMANA = require(path.join(ROOT, 'engine2', 'sim', 'read', 'add_mana'));
 function notATarget(e, a) {
   try { const b = JSON.parse(JSON.stringify(a)), x = JSON.parse(JSON.stringify(e));
     if (e.op === 'create_token') { const rd = RCT.read(x, b, {}); return !!rd && !rd.unread && !!rd.copy && rd.copy.eachOpp === 'attacking' && /\bfor each opponent\b[^.]*\battacking that opponent\b/i.test(String(a.text || '')); }
     if (e.op === 'extra_turn') { const rd = RXT.read(x, b, {}); return !!rd && !rd.unread && rd.form === 'gift'; }
+    if (EFF().laterChosenText(a.text) && a.kind === 'triggered') return true;
+    if (e.op === 'add_mana') { const rd = RMANA.read(x, String(a.text || '')); return !!rd && !rd.unread && rd.to === 'chosen' && !/\btarget\b/i.test(String(a.text || '')); }
   } catch (_) { return false; }
   return false;
 }
@@ -607,7 +634,7 @@ function checkFace(face, oracle, kwNames) {
       // RB.reflexSplit reads from the verbs on both sides (effects.js reflexLeaf; Game#targetsAvailable)
       // (X paid this way bounds the trigger's amounts; an X inside a target's words ("card with mana value X": Halo Forager) is not
       // read into the target filter, so that form stays flagged)
-      const rfx = all.some(x => x.condition && (RB.isReflexive(x.condition) || (RB.reflexPayEff(x) && !(RB.reflexPayEff(x).x && /\btarget\b[^.]*\b(?:mana value|power|toughness) x\b/.test(al))))) || all.some(x => !!RB.reflexAct(x)) || RB.reflexSplit(a) > 0;
+      const rfx = all.some(x => x.condition && (RB.isReflexive(x.condition) || (RB.reflexPayEff(x) && !(RB.reflexPayEff(x).x && /\btarget\b[^.]*\b(?:mana value|power|toughness) x\b/.test(al))))) || all.some(x => !!RB.reflexAct(x)) || RB.reflexSplit(a) > 0 || rfeWhenDo(a, face) || RB.reflexCost(a);
       if (rm && !rfx && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
         W('reflexive_lost', `"when you do, ${rm[1].slice(0, 60)}" but the data has no "when you do" branch: its target is chosen as the ability goes on the stack, before the action (603.12)`); }
     // the trigger event
