@@ -188,7 +188,7 @@ function classifyStatic(rec, e) {
     if (st.kind !== 'cast_from') return Object.assign({}, st);
     const words = st.words;
     const hist = d => !!(d.isLegendary || d.types.has('artifact') || (d.subtypes || []).includes('Saga'));
-    const typeTest = d => !words || words.some(w => w === 'permanent' ? d.isPermanent : w === 'colorless' ? !(d.colors || []).length : w === 'historic' ? hist(d) : (d.types.has(w) || d.subLc.includes(w) || d.types.has(w.replace(/s$/, '')) || d.subLc.includes(w.replace(/s$/, ''))));
+    const typeTest = d => !words || words.some(w => /^non(creature|land|artifact|enchantment)$/.test(w) ? !d.types.has(w.slice(3)) : w === 'permanent' ? d.isPermanent : w === 'colorless' ? !(d.colors || []).length : w === 'historic' ? hist(d) : (d.types.has(w) || d.subLc.includes(w) || d.types.has(w.replace(/s$/, '')) || d.subLc.includes(w.replace(/s$/, ''))));
     const cmp = (v, c) => (c.op === '>=' ? v >= c.n : v <= c.n);
     const mvOk = d => (st.mvMax == null || (d.mv || 0) <= st.mvMax) && (!st.mvCmp || cmp(d.mv || 0, st.mvCmp)) && (!st.powCmp || (d.basePower != null && cmp(d.basePower, st.powCmp))) && (!st.kws || st.kws.some(k => d.keywords && d.keywords.has(k)));
     // P15b: "of the chosen type" (Realmwalker): the source's chosen creature type (a changeling is every type)
