@@ -83,7 +83,8 @@ for (const r of table.rows) {
       else if (st.gainLife) { for (const [s, n] of Object.entries(st.gainLife)) H.G(s).gainLife(n); H.settle(); }
       else if (st.turn) {
         if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim);
-        H.turn(st.turn, { attack: st.attack, blocks: st.blocks, main1: st.crew ? () => { const v = H.ref(st.crew).o; v.crewedKey = H.G(st.crew.split(':')[0]).turnKey; H.G(st.crew.split(':')[0]).dirty(); } : st.main1Cast ? () => { H.cast(st.main1Cast, { aim: st.main1Aim }); if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim); } : undefined, main2: () => { for (const s of Object.keys((r.expect || {}).kws || {})) seen[s] = H.kws(s); } }, st.blocks ? { me: { blocks: st.blocks } } : undefined);   // t103: blocks { "me:Blocker": "seat:Attacker" } (the person's seat blocks)
+        const meBlocks = st.blocks && Object.keys(st.blocks).every(k => k.startsWith('me:'));   // t103: the person's blocks; t99: AI seats' blocks
+        H.turn(st.turn, { attack: st.attack, blocks: meBlocks ? undefined : st.blocks, main1: st.crew ? () => { const v = H.ref(st.crew).o; v.crewedKey = H.G(st.crew.split(':')[0]).turnKey; H.G(st.crew.split(':')[0]).dirty(); } : st.main1Cast ? () => { H.cast(st.main1Cast, { aim: st.main1Aim }); if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim); } : undefined, main2: () => { for (const s of Object.keys((r.expect || {}).kws || {})) seen[s] = H.kws(s); } }, meBlocks ? { me: { blocks: st.blocks } } : undefined);   // t103: blocks { "me:Blocker": "seat:Attacker" } (the person's seat blocks)
       }
     }
     const x = r.expect || {};

@@ -818,7 +818,9 @@ class Table {
   uncounterable(item, bySpell) {
     // T99: "Spells and abilities can't be countered." (Spider-Punk): any player's permanent, any spell or ability
     for (const h of this.games) if (!h.eliminated && h.bf.some(o => !o.neutered && !o.faceDown && RS.rdr(o.def).allUncounterable)) return true;
-    if (item.kind !== 'spell' || !item.obj) return false;
+    // the rest is about spells: a stack item of another kind (an ability) stops here; a spell item may come without a kind
+    // (callers asking about a card: { obj, g }), so only a kind that is not 'spell' is an ability
+    if ((item.kind && item.kind !== 'spell') || !item.obj) return false;
     const d = item.obj.def;
     // T36: "Spells you control can't be countered by blue or black spells this turn" (Autumn's Veil): only a spell of those colours
     { const u = item.g.uncounterableBy; if (u && u.key === this.turnId() && bySpell && bySpell.def && (bySpell.def.colors || []).some(c => u.colours.includes(c))) return true; }
