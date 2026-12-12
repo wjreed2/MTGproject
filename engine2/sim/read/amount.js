@@ -314,7 +314,7 @@ function readOf(n) {
     } }
   const w = unwrap(s);
   // T47: a qualified count of cards in your graveyard / hand is read here before the older branches (they counted every card)
-  if (/^(?:for each|the number of) (?!cards?\b).+? cards? in your (?:graveyard|hand)$/.test(w.base)) { const pp = ppRead(s, words, n.kind === 'x'); if (pp) return pp; }
+  if (/^(?:for each|the number of) (?!cards?\b).+? cards? in your (?:graveyard|hand)$|^(?:for each|the number of) other .+? you control$/.test(w.base)) { const pp = ppRead(s, words, n.kind === 'x'); if (pp) return pp; }
   const fam = family(w.base);
   const out = Object.assign({}, fam, { words });
   if (n.kind === 'x') { out.x = true; out.from = 'words'; }
@@ -372,6 +372,11 @@ function ppFamily(s) {
     return { what: 'count', count: 'pp', zone: 'battlefield', who: 'you', noun: m[1] + ' ' + m[2], nn };
   }
   // '<kind> cards in your graveyard / hand' (Combustion Technique's Lesson cards): quantity's older branch counted every card there
+  // 'other <noun> you control' (Boss's Chauffeur: the older branch counted the entering creature itself)
+  if ((m = /^(?:for each|the number of) other (.+?) you control$/.exec(s))) {
+    const nn = ppNoun(m[1]); if (!nn) return null;
+    return { what: 'count', count: 'pp', zone: 'battlefield', who: 'you', other: true, noun: m[1], nn };
+  }
   if ((m = /^(?:for each|the number of) (?!cards?\b)(.+?) cards? in your (graveyard|hand)$/.exec(s))) {
     const nn = ppNoun(m[1]); if (!nn || nn.kw) return null;
     return { what: 'count', count: 'pp', zone: m[2], who: 'you', noun: m[1], nn };

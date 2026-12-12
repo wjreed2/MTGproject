@@ -1725,6 +1725,48 @@
      }
     }
    ]
+  },
+  {
+   "card": "Boss's Chauffeur",
+   "variation": "enters with one plus the number of OTHER creatures you control: two others -> 3 counters (itself not counted; an opponent's creature not counted)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Boss's Chauffeur"
+    },
+    {
+     "counters": {
+      "me:Boss's Chauffeur": {
+       "+1/+1": 3
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Boss's Chauffeur",
+   "variation": "one plus no other creatures -> 1 counter",
+   "steps": [
+    {
+     "put": "me:Boss's Chauffeur"
+    },
+    {
+     "counters": {
+      "me:Boss's Chauffeur": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
   }
  ]
 }
