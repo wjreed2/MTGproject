@@ -1615,9 +1615,7 @@
     ],
     "Huntmaster of the Fells": [
      "the deck check never saw this work: At the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
-     "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature.",
-     "the deck check never saw this work: Whenever this creature transforms into Ravager of the Fells, it deals 2 damage to target opponent or planeswalker and 2 damage to up to one target creature that player or that planeswalker's controller controls.",
-     "the engine can't yet do: Whenever this creature transforms into Ravager of the Fells, it deals 2 damage to target opponent or planeswalker and 2 damage to up to one target creature that player or that planeswalker's controller controls."
+     "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature."
     ],
     "Ill-Tempered Loner": [
      "the deck check never saw this work: Whenever a permanent you control is dealt damage, this creature deals that much damage to any target.",
@@ -1750,11 +1748,6 @@
     "Fandaniel, Telophoroi Ascian": [
      "the deck check never saw this work: Each opponent who doesn't loses 2 life for each instant and sorcery card in your graveyard.",
      "the engine can't yet do: Each opponent who doesn't loses 2 life for each instant and sorcery card in your graveyard."
-    ],
-    "G'raha Tia, Scion Reborn": [
-     "the deck check never saw this work: If you do, create a 1/1 colorless Hero creature token and put X +1/+1 counters on it.",
-     "the deck check never saw this work: Throw Wide the Gates — Whenever you cast a noncreature spell, you may pay X life, where X is that spell's mana value.",
-     "the engine can't yet do: Throw Wide the Gates — Whenever you cast a noncreature spell, you may pay X life, where X is that spell's mana value."
     ],
     "Helm of the Ghastlord": [
      "the deck check never saw this work: As long as enchanted creature is black, it gets +1/+1 and has \"Whenever this creature deals damage to an opponent, that player discards a card.\"",
@@ -3200,7 +3193,6 @@
      "the deck check never saw this work: Exile target nonland permanent an opponent controls and all tokens that player controls with the same name as that permanent."
     ],
     "Locke, Treasure Hunter": [
-     "the deck check never saw this work: If a land card was milled this way, create a Treasure token.",
      "the deck check never saw this work: Mug — Whenever Locke attacks, each player mills a card.",
      "the engine can't yet do: Until end of turn, you may cast a spell from among those cards."
     ],
