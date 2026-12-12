@@ -719,9 +719,6 @@
     ],
     "Return the Favor": [
      "the deck check never saw this work: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
-    ],
-    "Three Tree Mascot": [
-     "the engine can't yet do: Changeling (This card is every creature type.) {1}: Add one mana of any color. Activate only once each turn."
     ]
    }
   },
@@ -3128,9 +3125,7 @@
      "the deck check never saw this work: As long as this card is in your graveyard and you control a Mountain, creatures you control have haste."
     ],
     "Banon, the Returners' Leader": [
-     "the deck check never saw this work: Whenever you attack, you may pay {1} and discard a card.",
-     "the engine can't yet do: Pray — Once during each of your turns, you may cast a creature spell from among cards in your graveyard that were put there from anywhere other than the battlefield this turn.",
-     "the engine can't yet do: Whenever you attack, you may pay {1} and discard a card."
+     "the engine can't yet do: Pray — Once during each of your turns, you may cast a creature spell from among cards in your graveyard that were put there from anywhere other than the battlefield this turn."
     ],
     "Coin of Fate": [
      "the deck check never saw this work: You put that card on the bottom of your library and return the other to the battlefield tapped.",
@@ -3168,6 +3163,7 @@
      "the deck check never saw this work: Exile target nonland permanent an opponent controls and all tokens that player controls with the same name as that permanent."
     ],
     "Locke, Treasure Hunter": [
+     "the deck check never saw this work: If a land card was milled this way, create a Treasure token.",
      "the deck check never saw this work: Mug — Whenever Locke attacks, each player mills a card.",
      "the engine can't yet do: Until end of turn, you may cast a spell from among those cards."
     ],
@@ -3257,12 +3253,6 @@
     ],
     "Crawling Sensation": [
      "the deck check never saw this work: Whenever one or more land cards are put into your graveyard from anywhere for the first time each turn, create a 1/1 green Insect creature token."
-    ],
-    "Deadbridge Chant": [
-     "the deck check never saw this work: At the beginning of your upkeep, choose a card at random in your graveyard.",
-     "the deck check never saw this work: If it's a creature card, put it onto the battlefield.",
-     "the deck check never saw this work: Otherwise, put it into your hand.",
-     "the engine can't yet do: At the beginning of your upkeep, choose a card at random in your graveyard."
     ],
     "Demonic Covenant": [
      "the deck check never saw this work: At the beginning of your end step, create a 5/5 black Demon creature token with flying, then mill two cards.",
@@ -3441,10 +3431,6 @@
   "sram-voltron": {
    "hash": "396d0209a61bac2da42213b5a29277f299326eba",
    "problems": {
-    "Ardenn, Intrepid Archaeologist": [
-     "the deck check never saw this work: At the beginning of combat on your turn, you may attach any number of Auras and Equipment you control to target permanent or player.",
-     "the engine can't yet do: At the beginning of combat on your turn, you may attach any number of Auras and Equipment you control to target permanent or player."
-    ],
     "Balan, Wandering Knight": [
      "the deck check never saw this work: {1}{W}: Attach all Equipment you control to Balan.",
      "the engine can't yet do: {1}{W}: Attach all Equipment you control to Balan."
@@ -3513,7 +3499,7 @@
      "the engine can't yet do: Whenever a nontoken Equipment you control enters, create a token that's a copy of it, except it has \"This Equipment's equip abilities cost {2} less to activate.\" Sacrifice that token at the beginning of the next upkeep."
     ],
     "Foraging Wickermaw": [
-     "the engine can't yet do: When this creature enters, surveil 1. {1}: Add one mana of any color. This creature becomes that color until end of turn. Activate only once each turn."
+     "the engine can't yet do: {1}: Add one mana of any color."
     ],
     "Gornog, the Red Reaper": [
      "the deck check never saw this work: Whenever one or more Warriors you control attack a player, target creature that player controls becomes a Coward.",
@@ -3603,7 +3589,7 @@
      "the deck check never saw this work: {T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it."
     ],
     "Foraging Wickermaw": [
-     "the engine can't yet do: When this creature enters, surveil 1. {1}: Add one mana of any color. This creature becomes that color until end of turn. Activate only once each turn."
+     "the engine can't yet do: {1}: Add one mana of any color."
     ],
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
