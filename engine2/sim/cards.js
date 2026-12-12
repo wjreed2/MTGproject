@@ -924,6 +924,10 @@ function keywordTriggers(def) {
   // Unleash (K7): Game#_entered asks for the counter (702.98a); the data's own always-on 'enters with a +1/+1 counter'
   // replacement (Carnival Hellsteed & co.: two counters) goes.
   if (kw.has('unleash')) kwOwnCopies(def, /^unleash\b/i);
+  // T31: the data's own spelled-out unearth (Fire-Field Ogre, Shambling Remains, Dregscape Sliver: an ACTIVATED "Unearth {U}{B}{R}"
+  // record offered on the battlefield; Royal Warden: a graveyard ability beside the keyword's): Game#graveyardKeywordOptions runs
+  // the printed keyword (702.84a), so the copies are dropped
+  if (kw.has('unearth') && !def.kwStub) { const ue = /^unearth\b/i; kwOwnCopies(def, ue); for (const z of ['activated', 'gyAbilities', 'alternative']) if (def[z]) def[z] = def[z].filter(r => !ue.test(String(((r && r.a) || r || {}).text || '').trim())); }
   // Amplify N (POOLA, 702.38a): Game#_entered reveals and counts; the data's own 'Amplify N' replacement goes.
   if (kw.has('amplify')) kwOwnCopies(def, /^amplify\b/i);
   // Ripple N (POOLA, 702.60a): Game#cast (Game#ripple); the data's own 'Ripple N' cast trigger goes.

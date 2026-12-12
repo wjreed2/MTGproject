@@ -1093,6 +1093,8 @@ function ownRecord(def, a) {
   if (def && def.keywords && def.keywords.has && def.keywords.has('provoke') && a && a.kind === 'triggered' && /^provoke\b/i.test(String(a.text || '').trim()) && kw(def, 'provoke')) return true;
   // T4: the data's own 'Paradigm (…)' static (Restoration Seminar: exile + copy_spell 'After you first resolve …'); Game#castParadigm runs the rule
   if (def && def.keywords && def.keywords.has && def.keywords.has('paradigm') && a && /^paradigm\b/i.test(String(a.text || '').trim()) && kw(def, 'paradigm')) return true;
+  // T31: the data's own spelled-out unearth (cards.js drops it: Game#graveyardKeywordOptions runs the printed keyword; keyword:unearth)
+  if (def && def.keywords && def.keywords.has && def.keywords.has('unearth') && a && /^unearth\b/i.test(String(a.text || '').trim()) && kw(def, 'unearth')) return true;
   // K8b: the data's own reconfigure record (cards.js runs the keyword's two records instead; keyword:reconfigure)
   if (def && def.keywords && def.keywords.has && def.keywords.has('reconfigure') && a && a.kind === 'activated' && /^reconfigure\b/i.test(String(a.text || '').trim()) && kw(def, 'reconfigure')) return true;
   // P50: the data's own copy of a read cycling instance (cards.js runs the keyword's records instead; keyword:cycling)

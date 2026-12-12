@@ -1370,7 +1370,10 @@ class Game {
     }
     if (obj.def.isCreature) this.turnLog('entered').push({ def: obj.def, obj, token: !!obj.isToken });
     this.turnLog('perm').push({ def: obj.def, obj });   // P33b: every permanent that entered under this player's control this turn
-    if (obj.def.isLand) this.landEnteredKey = this.table ? this.table.turnId() : this.turnKey;   // "if you had a land enter the battlefield under your control this turn"
+    if (obj.def.isLand) this.landEnteredKey = this.table ? this.table.turnId() : this.turnKey;
+    // T31: what entered under this player's control this turn ("as long as you had another creature enter the battlefield under
+    // your control this turn", Saddled Rimestag; "as long as an artifact entered …", Sentinel Sarah Lyons): read/branch.js turn entered
+    { const k = this.table ? this.table.turnId() : this.turnKey; if (!this.enteredLog || this.enteredLog.key !== k) this.enteredLog = { key: k, list: [] }; this.enteredLog.list.push({ o: obj, types: [...obj.def.types] }); }   // "if you had a land enter the battlefield under your control this turn"
     obj.sick = true; obj.enteredTurn = this.turn; obj.enteredTid = this.table ? this.table.turnId() : this.turnKey;
     // "Lands you control enter untapped" (Spelunking) is a replacement its controller applies last (616.1), over the land's own
     // "enters tapped", an opponent's lock and an effect's "put it onto the battlefield tapped" (P44).

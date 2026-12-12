@@ -1265,6 +1265,7 @@ const STARTING_LIFE = 40;
 function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
   switch (rd.k) {
+    case 'either': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === true) ? true : vs.every(v => v === false) ? false : undefined; }   // read/branch.js: "A or B"
     case 'may': return true;
     case 'unique_most': {   // P25c (read/branch.js): one living player has more life / controls more of a kind than each other
       const T = g.table, live = T ? T.games.filter(h => !h.eliminated) : [g];
@@ -1379,6 +1380,7 @@ function evalRd(g, rd, ctx, src) {
     // P33h: "that player may pay {4}. If the player does" (effects.js runList asks the paying seat and records ctx.otherPaid);
     // "that player may pay {2}. If the player doesn't" (oppTax decided it before this is asked: reached only when not paid)
     case 'other_pays': return !!(ctx && ctx.otherPaid);
+    case 'any_pay': return true;   // (T31: paid by someone: effects.js runList passed the effect over before this)
     case 'opp_tax': return true;   // (paid: effects.js runList passed the effect over before this)
     case 'tax_may': return true;
     case 'died_way': return !!(ctx && ctx.died && ctx.died.length);
@@ -1440,6 +1442,7 @@ function evalRd(g, rd, ctx, src) {
     case 'gy_types': return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size >= rd.n;
     case 'gy_mvs': { const r = new Set(g.you.graveyard.map(o => o.def.mv || 0)).size >= rd.n; return rd.neg ? !r : r; }
     case 'opp_gy': return g.table ? g.livingOpps().some(p => p.game && p.game.you.graveyard.length >= rd.n) : false;
+    case 'pool': return (g.you.pool || []).length >= rd.n;   // T31 (Ozai): unspent mana, each unit in the pool
     case 'hand': return CMP[rd.cmp](g.you.hand.length, rd.n);
     case 'control_or': return g.bf.filter(o => o.def.subLc.includes(rd.a) || o.def.subLc.includes(rd.b)).length >= rd.n;
     case 'control': { const r = controlClause(g, rd.clause, src); return r == null ? undefined : rd.neg ? !r : r; }
@@ -1495,6 +1498,7 @@ function evalRd(g, rd, ctx, src) {
         case 'inst_sorc': return (g.you.instSorcSpellsThisTurn || 0) >= rd.n + (rd.other && !(ctx && ctx.beforeCast) ? 1 : 0);
         case 'crime': return g.crimeKey === (g.table ? g.table.turnId() : g.turnKey);   // Game: set as a spell or ability of yours targets an opponent or what they have
         case 'land_entered': return g.landEnteredKey === (g.table ? g.table.turnId() : g.turnKey);   // Game#move
+        case 'entered_kind': { const L = g.enteredLog; return !!L && L.key === (g.table ? g.table.turnId() : g.turnKey) && L.list.some(x => x.types.includes(rd.type) && (!rd.other || x.o !== src)); }   // T31: Game#move enteredLog   // Game#move
         // ---- P33d (new turn memory)
         case 'descended': return g.turnLog('gyPerm').length > 0;
         case 'dmg_amt': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; return o.dmgAmtKey === g.dmgKey() && (o.dmgAmt || 0) >= rd.n; }
