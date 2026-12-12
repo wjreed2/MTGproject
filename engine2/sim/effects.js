@@ -7104,6 +7104,12 @@ function exileBy(g, e, ctx, rd) {
           const p = g.borrow(h, best, 'quiet'); if (p) { ctx.last.push(p); if (rd.faceDown) { p.exiledFaceDown = true; best.exiledFaceDown = true; } }
           continue;
         }
+        if (rd.shuffleRest && ut) {   // T56 (Wand of Wonder): the card it stops on stays exiled; the rest go back, shuffled (none: all back)
+          const c = lib.find(x => untilTypeFits(x.def, ut));
+          if (c) { if (h === g) { exileCard(g, c, rd); ctx.last.push(c); hits.push(c); ctx.untilHit = c; } else { const p = g.borrow(h, c); if (p) { ctx.last.push(p); hits.push(p); ctx.untilHit = p; (ctx.exiledBorrowed = ctx.exiledBorrowed || []).push(p); } ctx.borrowed = true; } }
+          h.shuffle(lib);
+          continue;
+        }
         let mvSum = 0, got = 0;
         for (let i = 0; i < n; i++) {
           const c = rd.bottom ? lib[lib.length - 1] : lib[0]; if (!c) break;   // T20: "the bottom card" (Arvinox)

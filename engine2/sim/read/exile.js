@@ -226,7 +226,12 @@ function classify(e, rd, w, at, def, a) {
     // T53: "… until they exile an instant or sorcery card" (Chaos Wand, Dazzling Sphinx, The Borg Queen, Venture Forth): exile
     // until a card of one of those types (`untilType`: { any: [types], legendary, nonland }); before, the data's amount (1) was
     // used and one card was exiled whatever it was
-    const untilType = untilTypeOf(w);
+    // T56: "…until they exile an instant or sorcery card, then shuffles the rest into their library" (Wand of Wonder): only the
+    // card it stopped on stays in exile, the rest go back and that library is shuffled (`shuffleRest`)
+    const shuffleRest = /, then shuffles the rest into their library$/.test(w) || undefined;
+    const untilType = untilTypeOf(shuffleRest ? w.replace(/, then shuffles the rest into their library$/, '') : w);
+    if (shuffleRest && !untilType) { rd.unread = 'until: ' + w; return set('unread'); }
+    if (shuffleRest) return set('library', { all, bottom, whose, untilNonland: false, untilType, shuffleRest, look: null, pick: null });
     // T56: the condition the data filed is the until clause itself (Codie): read here, not a gate
     if (untilType && e.condition && /^until\b/i.test(String(e.condition.text || '').trim()) && w.endsWith(lc(e.condition.text).trim().replace(/\.$/, ''))) rd.condRead = true;
     if (untilType) return set('library', { all, bottom, whose, untilNonland: false, untilType, look, pick: look ? 1 : null });
