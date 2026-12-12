@@ -783,6 +783,12 @@ class Table {
           if (actions >= ((this.liveCaps && this.liveCaps.actions) || 60) || !v.pilot.respond) continue;
           const act = v.pilot.respond(v, { stack: this.stack, top: this.stack[this.stack.length - 1] || null, active: this.active, step: this.step, fights: this.fights });
           if (!act) continue;                                // passes priority
+          // 307.1 / 304.1 / 702.8a: a priority response is a cast at instant speed; a sorcery-speed spell (not an instant,
+          // no flash, no permission like Vedalken Orrery) only in its controller's own main phase with an empty stack. (The
+          // person's choices come checked by live/legal.js, as info.liveAct: cycling a sorcery card is not a cast.)
+          if (!act.rec && !(act.info && act.info.liveAct) && act.obj && act.obj.def && !(act.obj.def.types.has('instant') || RKW.hasFlash(act.obj.def) || (v.flashOk && v.flashOk(act.obj.def, act.obj)) || v.sorceryOk())) {
+            continue;
+          }
           actions++;
           const top = this.stack[this.stack.length - 1];
           v.note(top ? `responds to ${top.g === v ? 'their own' : top.g.name + "'s"} ${top.kind === 'spell' ? top.obj.def.name : top.label + (top.trigger ? ' trigger' : ' ability')}:`
