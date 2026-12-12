@@ -17,6 +17,8 @@ const extra = {
     const o = c.put(st.card, 'hand'); for (let i = 0; i < 12; i++) g.you.pool.push('WUBRG');
     g.cast(o, g.castable(o, 'hand')); g.you.pool.length = 0;
   },
+  // T55: turn Graveyard Trespasser into Graveyard Glutton (Game#transform), so its back face's trigger is the one fired
+  transformGlutton(c) { const { g, o } = c.bfRef('me:Graveyard Trespasser'); (o.home || g).transform(o); },
   controlsBoth(c) { const me = c.G('me'); const n = me.bf.filter(o => ['Hill Giant', 'Craw Wurm'].includes(o.def.name)).length; return { ok: n === 2, det: me.bf.map(o => o.def.name) }; },
   pikerPT: c => pt(c, 'me:Goblin Piker', 3, 1),
   skaPT: c => pt(c, 'me:Storm-Kiln Artist', 4, 2),

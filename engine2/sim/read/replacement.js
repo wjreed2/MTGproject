@@ -40,6 +40,8 @@ const PD = require('./prevent_damage');
 const { num } = require('./clauses');
 
 const lc = s => String(s || '').toLowerCase();
+// an effect on the entering permanent itself: no target, or the data's { who: 'you', object: { or_self } } (T55)
+const selfTgt = e => !e.target || (e.target.who === 'you' && e.target.object && e.target.object.or_self && Object.keys(e.target.object).every(k => k === 'or_self') && Object.keys(e.target).every(k => k === 'who' || k === 'object'));
 let SUBS = null;
 const SUBS_OK = w => { SUBS = SUBS || new Set(require('../subtypes.json').map(x => String(x).toLowerCase())); return SUBS.has(w); };
 const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
@@ -209,7 +211,17 @@ function one(rec, def) {
     || (e.op === 'branch' && e.condition && RB.isRead(e.condition) && (e.sub || []).length && e.sub.every(x => x && x.op === 'put_counter' && RPC.read(x, a, null, 'replacement').form === 'enters_with'))
     // P22b: kicker's "it enters with N +1/+1 counters on it and with haste" (Pouncing Wurm, Faerie Squadron): the keyword
     // granted as it enters, under the same read condition as the counters (read/grant_keyword.js plain form)
-    || (e.op === 'grant_keyword' && !e.target && e.condition && RB.isRead(e.condition) && effs.some(x => x.op === 'put_counter' && x.condition && x.condition.text === e.condition.text)))) return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+    || (e.op === 'grant_keyword' && selfTgt(e) && e.condition && RB.isRead(e.condition) && effs.some(x => x.op === 'put_counter' && x.condition && x.condition.text === e.condition.text))
+    // T55: "If this creature was kicked, it enters with two +1/+1 counters and a trample counter on it and with haste"
+    // (Voidpouncer) filed as one branch around the counters and the keyword
+    || (e.op === 'branch' && e.condition && RB.isRead(e.condition) && (e.sub || []).some(x => x && x.op === 'put_counter') && e.sub.every(x => x && ((x.op === 'put_counter' && RPC.read(x, a, null, 'replacement').form === 'enters_with') || (x.op === 'grant_keyword' && selfTgt(x) && /^~ enters with\b|\bit enters with\b/.test(t)))))))
+    return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  // T55: "~ enters with your choice of a trample counter or a menace counter on it" (Ferocious Tigorilla), "… your choice of two
+  // different counters on it from among menace, deathtouch, and lifelink" (Grimdancer): a modal of single counters on itself,
+  // chosen by its controller as it enters (614.12; the modal op asks the person). Not "escapes with" (only when escaped).
+  if (effs.length === 1 && effs[0].op === 'modal' && /^~ enters with your choice of (?:an? [a-z+/0-9 ]+?(?:, an? [a-z+/0-9 ]+?)*,? or an? [a-z+/0-9 ]+? counter|an? [+/0-9]+, [a-z ]+, or [a-z ]+ counter|two different counters on it from among [a-z ,]+)\b/.test(t)
+    && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2 && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'put_counter' && L[0].counter_kind && (!L[0].n || (L[0].n.kind === 'fixed' && L[0].n.value === 1)) && selfTgt(L[0]); }))
+    return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // T2: wordings another reader already plays; the data's replacement record is that reader's copy
   // "As this creature enters, choose a player" (Stuffy Doll): read/choose.js def.rdChoose, made as it enters (614.12)
   if (/^as ~ enters, choose (?:a|an) [a-z ]+$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else)))) {
