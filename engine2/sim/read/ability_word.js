@@ -241,8 +241,7 @@ function lineUnread(def, word, line) {
 function striveOf(def) {
   if (!def) return null;
   const texts = (def.additional || []).map(x => String(x.text || '')).concat((def.statics || []).map(r => String((r.a && r.a.text) || '')));
-  const kw = !!(def.keywords && def.keywords.has && def.keywords.has('strive'));
-  for (const t of texts) { const m = (kw ? /^(?:strive\b.*?|this spell )costs? ((?:\{[^}]+\})+) more to cast for each target beyond the first/i : /^strive\b.*?costs? ((?:\{[^}]+\})+) more to cast for each target beyond the first/i).exec(t.trim()); if (m) return m[1]; }
+  for (const t of texts) { const m = /^(?:strive\b.*?|this spell )costs? ((?:\{[^}]+\})+) more to cast for each target beyond the first/i.exec(t.trim()); if (m) return m[1]; }   // (T29: Fireball has the same cost with no strive word)
   const kp = def.keywords && def.keywords.get && String(def.keywords.get('strive') || '').trim();
   return kp && /^(?:\{[^}]+\})+$/.test(kp) ? kp : null;
 }

@@ -2102,7 +2102,17 @@ const OPS = {
       const picks = chosen(g, e, ctx, () => seats.flatMap(h => { const cands = h.bf.filter(o => !o.phasedOut && F.matches(h, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, ctx)); if (!cands.length) return []; const p = h === g ? g.pilot.chooseOwnTargets ? g.pilot.chooseOwnTargets(g, cands, 1, 'destroy', ctx) : [] : g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, cands, 1, 'destroy') : cands.slice(0, 1); return (p || []).filter(o => cands.includes(o)).slice(0, 1); }));
       if (ctx.announcing) return false;
       let n = 0;
-      for (const o of picks) { if (o.zone !== 'battlefield') continue; const h = o.home || g; if (h.destroy(o, rd.noRegen ? { noRegen: true } : undefined)) { n++; (ctx.died = ctx.died || []).push(o); } }
+      for (const o of picks) { if (o.zone !== 'battlefield') continue; const h = o.home || g; if (h.destroy(o, rd.noRegen ? { noRegen: true } : undefined)) { n++; (ctx.died = ctx.died || []).push(o); (ctx.diedCtl = ctx.diedCtl || new Map()).set(o, h); } }   // (T29: whose it was, Demonic Junker's "a creature you controlled")
+      g.sba(); if (g.table) g.table.settle();
+      return n > 0;
+    }
+    if (rd.form === 'chosen_kind') {   // T29 (read/destroy.js): Season of Gathering
+      if (ctx.announcing) return false;
+      const k = g.pilot.chooseCardType(g, ctx.src || { def: { name: '?' } }, rd.kinds.slice(), [], { wipe: true });
+      const kind = rd.kinds.includes(k) ? k : rd.kinds[0];
+      g.note(`    chosen: ${kind}`);
+      let n = 0;
+      for (const h of [g].concat(g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : [])) for (const o of h.bf.filter(x => x.zone === 'battlefield' && F.matches(h, { types: [kind] }, x, ctx.src))) if (h.destroy(o, rd.noRegen ? { noRegen: true } : undefined)) { n++; (ctx.died = ctx.died || []).push(o); }
       g.sba(); if (g.table) g.table.settle();
       return n > 0;
     }
@@ -4751,6 +4761,32 @@ const OPS = {
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
       return put(w, host);
     }
+    if (rd.form === 'was_attached') {
+      // T29 (Zack Fair): an Equipment whose last host was this card, still unattached, onto "that creature" (the target named
+      // before; ctx.last, else the first creature picked)
+      if (ctx.announcing) return false;
+      const src = ctx.src, eqs = g.bf.filter(o => o.zone === 'battlefield' && (o.def.isEquipment || o.def.types.has('equipment')) && !o.attachedTo && src && o.lastHost === src);
+      const picked = [...(ctx.picked || new Map()).values()].flat().filter(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o));
+      const host = (ctx.last || []).find(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o)) || picked[0];
+      if (!eqs.length || !host) return false;
+      const ok = eqs.filter(w => fits(w, host));
+      if (!ok.length) return false;
+      const w = ok.length === 1 ? ok[0] : (g.pilot.chooseCards(g, ok, 1, 'attach', `${src.def.name}: attach which Equipment to ${host.def.name}?`) || []).find(o => ok.includes(o)) || ok[0];
+      return put(w, host);
+    }
+    if (rd.form === 'one_of_them') {
+      // T29 (Gilgamesh): one of the Equipment just put onto the battlefield, onto a creature of yours of that subtype
+      if (ctx.announcing) return false;
+      const ws = (ctx.enteredWay || ctx.putWay || ctx.last || []).filter(o => o && wearable(o) && (o.def.isEquipment || o.def.types.has('equipment')) && !g.isForeign(o));
+      const hosts = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && !g.isForeign(o) && (!rd.hostSub || F.hasSub(g, o, rd.hostSub[0].toUpperCase() + rd.hostSub.slice(1)) || F.hasSub(g, o, rd.hostSub)));
+      if (!ws.length || !hosts.length) return false;
+      if (rd.may && ctx.mayYesFor !== e && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach one of ${ws.map(o => o.def.name).join(', ')} to a ${rd.hostSub || 'creature'} you control`)) return false;
+      const w = ws.length === 1 ? ws[0] : (g.pilot.chooseCards(g, ws, 1, 'attach', `${ctx.src ? ctx.src.def.name + ': a' : 'A'}ttach which Equipment?`) || []).find(o => ws.includes(o)) || ws[0];
+      const hs = hosts.filter(o => fits(w, o));
+      if (!hs.length) return false;
+      const host = (g.pilot.chooseCreatures(g, hs, 1, 'attach', ctx) || []).find(o => hs.includes(o)) || hs[0];
+      return put(w, host);
+    }
     if (rd.form === 'made_to_yours') {
       // T11: "attach it to a creature you control": chosen as it resolves, not targeted
       if (ctx.announcing) return false;
@@ -5238,6 +5274,21 @@ const OPS = {
     // the forms runList acts on itself (shares_type, colour_counter, removed_ctl_token) never reach here
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
     const sub0 = (e.sub || [])[0];
+    if (rd.form === 'again') {                                                   // T29: Another Round
+      if (ctx.announcing) return false;
+      const k = rd.times === 'x' ? Math.max(0, ctx.x != null ? ctx.x : (ctx.src && ctx.src.xPaid) || 0) : rd.times;
+      let did = false;
+      for (let i = 0; i < k && !g.over; i++) { g.note(`    repeat (${i + 1} of ${k})`); const c = Object.create(ctx); c.picked = new Map(); c.announced = new Set(); c.last = []; did = run(g, rd.prior, c) || did; }
+      return did;
+    }
+    if (rd.form === 'attach_each') {                                             // T29: Inventory Management
+      if (ctx.announcing) return false;
+      const ws = g.bf.filter(o => o.zone === 'battlefield' && !g.isForeign(o) && rd.kinds.some(k => (k === 'aura' ? o.def.isAura : (o.def.isEquipment || o.def.types.has('equipment')))));
+      const step = (e.sub || [])[0] || { op: 'attach', text: (rd.may ? 'you may ' : '') + 'attach it to a creature you control' };
+      let did = false;
+      for (const w of ws) { if (w.zone !== 'battlefield' || g.isForeign(w)) continue; const c = Object.create(ctx); c.last = [w]; c.mayYesFor = null; did = OPS.attach(g, step, c) || did; }
+      return did;
+    }
     if (rd.form === 'cast_way_loss') {                                            // T23: Kefka, Dancing Mad
       if (ctx.announcing) return false;
       if (!ctx.castWay) return skip(g, ctx, 'repeat_for_each: no spells cast this way were recorded');
@@ -7493,7 +7544,7 @@ function tokenCopies(g, e, rd, ctx) {
       : c.of === 'evt' ? (ev && ev !== ctx.src ? ev : null) || lastPick(ctx) || (ctx.last || [])[0] || ev || null
       : c.of === 'last' ? (ctx.last || []).find(o => o && (o.zone === 'exile' || o.zone === 'graveyard')) || (ctx.exiled || [])[0] || (ev && ev.zone !== 'battlefield' ? ev : null)
       : c.of === 'equipped' || c.of === 'enchanted' ? ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null
-      : c.of === 'exiled_with' ? (() => { const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || (ctx.src && ctx.src.imprinted === o)); return ex.length > 1 ? (g.pilot.chooseCards(g, ex, 1, 'copy') || [])[0] || ex[0] : ex[0]; })()
+      : c.of === 'exiled_with' ? (() => { const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || (ctx.src && ctx.src.imprinted === o) || (ctx.src && (ctx.src.exileUntil || []).some(x => x.o === o))); return ex.length > 1 ? (g.pilot.chooseCards(g, ex, 1, 'copy') || [])[0] || ex[0] : ex[0]; })()
       : c.of === 'sacrificed' ? ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || null
       : c.of === 'copy_of' ? ctx.copyOf || null
       : c.of === 'chosen' ? ctx.copyOrig || null
@@ -7749,7 +7800,13 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   // could enchant, it stays where it is (303.4f).
   let pick = null;
   // "…attached to enchanted creature" (Mantle of the Ancients, rd.attachHost): the creature the source Aura is on
-  const hostOf = rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : undefined;
+  // T29: "… then return up to two target Aura and/or Equipment cards from your graveyard to the battlefield attached to that
+  // creature" (Unfinished Business): the creature the ability returned before (ctx.returnedCreature); an Aura that could not
+  // enchant it stays in the graveyard (303.4f)
+  const thatHost = rd.attachedTo === 'that creature' ? (ctx.returnedCreature && ctx.returnedCreature.zone === 'battlefield' ? ctx.returnedCreature : null) : undefined;
+  const hostOf = rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : thatHost;
+  if (thatHost !== undefined && o.def.isAura && thatHost && (ctl.enchantOk(Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' }), thatHost, { untargeted: true }) !== true)) { g.note(`    ${o.def.name} can't enchant ${thatHost.def.name}: it stays in the graveyard (303.4f)`); return null; }
+  if (thatHost === null && !o.def.isAura) { g.note(`    ${o.def.name}: the creature is gone, it is not returned attached`); }
   if (o.def.isAura && hostOf !== undefined) {
     if (!hostOf) { g.note(`    ${o.def.name} has nothing to be attached to: it stays in the graveyard (303.4f)`); return null; }
     pick = { auraPick: { host: hostOf } };
@@ -7799,6 +7856,7 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   if (rd.addColour || rd.addSub) h.dirty();
   // "It's an enchantment. (It's not a creature.)" (the Enduring cycle)
   if (rd.enchantment && p.def.isCreature) { p.notCreature = true; h.dirty(); g.note(`    ${p.def.name} is an enchantment now, not a creature`); }
+  if (p.zone === 'battlefield' && h.isCreature(p) && !hostOf) ctx.returnedCreature = p;   // (T29: "attached to that creature" after it)
   return p;
 }
 /** "…with N <kind> counters on it": the put_counter op after it puts them on as it enters (614.1c), one counter event. */
@@ -9010,8 +9068,10 @@ function aimFits(g, a, o, src) {
 function dmgAims(g, e, rd, ctx, srcs) {
   const a = rd.aim, T = g.table, src = srcs[0] || ctx.src;
   const x = ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : 0;
-  const N = a.n === 'x' ? Math.max(0, x) : a.n === 'kicked' ? 1 + ((ctx.src && ctx.src.kicked) || 0) : a.n === 'any' ? 99 : (a.n || 1);
-  const min = a.n === 'kicked' ? N : Math.min(a.min != null ? a.min : N, N);
+  // T29: "any number of targets" with a cost for each target beyond the first (Fireball, 601.2f): as many as were paid for
+  const paidN = a.n === 'any' && ctx.src && ctx.src.striveTargets ? ctx.src.striveTargets : 0;
+  const N = a.n === 'x' ? Math.max(0, x) : a.n === 'kicked' ? 1 + ((ctx.src && ctx.src.kicked) || 0) : paidN ? paidN : a.n === 'any' ? 99 : (a.n || 1);
+  const min = a.n === 'kicked' || paidN ? N : Math.min(a.min != null ? a.min : N, N);
   const players = !!a.player, perms = !!(a.creature || a.planeswalker || a.battle);
   const permCands = () => (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(o => o !== src && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx) || (o === src && a.creature && rd.to === 'aim' && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx)));
   const playerCands = () => (a.player === 'opps' ? g.livingOpps().map(p => ({ opp: p })) : [{ self: true }].concat(g.livingOpps().map(p => ({ opp: p })))).filter(p => !T || playerLegal(g, p, ctx.src));   // a goldfish opponent has no game to ask
@@ -10015,6 +10075,7 @@ function runList0(g, list, ctx) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         const later = Object.assign({}, e, { condition: null, duration: e.condition ? e.duration : undefined, text: String(e.text || '').trim().replace(/^at the beginning of (?:the|your) next (?:end step|turn'?s upkeep|upkeep), (\w)/i, (m0, c) => c.toUpperCase()).replace(/\s*at the beginning of (?:the|your) next (?:end step|turn'?s upkeep|upkeep)/i, '') });
         if (later.rd && later.rd.delay) later.rd = Object.assign({}, later.rd, { delay: null, leadDelay: false });   // drawn / returned then, not delayed again
+        if (later.rd && /end step/i.test(dl[2]) && /^(?:end|yourEnd)$/.test(later.rd.when || '')) later.rd = Object.assign({}, later.rd, { when: 'now' });   // T29: sacrificed then, not at the end step after (Mardu Siegebreaker)
         const src = ctx.src, carry = carryOf(ctx), text = String(e.text || ctx.abilityText || '').trim();
         const evt0 = later.rd && later.rd.gy && ctx.evt ? ctx.evt : undefined;
         // a graveyard return delayed by its own words takes the riders of its sentence with it ("… with an additional +1/+1 counter

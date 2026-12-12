@@ -750,6 +750,19 @@ function finishDef(def) {
     // T15: "At the beginning of each of your postcombat main phases, …" filed as a static (Sphinx of the Second Sun): a main
     // phase trigger (read/trigger_main_phase.js), not a static (a static would never do it)
     if (a.kind === 'static' && !a.trigger && /^at the beginning of each of your (?:(?:pre|post)combat )?main phases?, /i.test(String(a.text || '').trim())) { a.kind = 'triggered'; a.trigger = { event: 'turn_begins', controller_scope: 'you', condition: null }; }
+    // T29: "Whenever you activate an ability, if it isn't a mana ability, …" / "Whenever an ability of equipped creature is
+    // activated, …" filed as a static (Rings of Brighthearth, Illusionist's Bracers, Battlemage's Bracers): an activates_ability
+    // trigger (read/trigger_activates_ability.js), not a static (a static never does it; it only recorded a gap when tried)
+    if (a.kind === 'static' && !a.trigger && /^whenever (?:(?:you|an opponent|a player) activates? an? |an ability of (?:equipped|enchanted) creature is activated\b)/i.test(String(a.text || '').trim())) {
+      a.kind = 'triggered'; a.trigger = { event: 'activates_ability', controller_scope: 'you', condition: /^[^,]+, if it isn'?t a mana ability,/i.test(String(a.text || '').trim()) ? { text: "if it isn't a mana ability" } : null };
+      // (the head and its "if it isn't a mana ability" are now the trigger's: an effect keeps only its own words; Battlemage's
+      // "you may pay {1}. If you do, copy …" filed under a branch whose condition is the head becomes Rings' shape)
+      for (const e of a.effects || []) {
+        if (e.condition && /^(?:whenever [^,]+, )?if it isn'?t a mana ability$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) e.condition = null;
+        if (e.op === 'copy_spell' && /^whenever [^,]+, if it isn'?t a mana ability, (copy that ability\b.*)$/i.test(String(e.text || ''))) e.text = String(e.text).replace(/^whenever [^,]+, if it isn'?t a mana ability, /i, '').replace(/^c/, 'C');
+        const s0 = e.op === 'branch' && e.condition === null && (e.sub || []).length === 1 ? e.sub[0] : null, pm = s0 && /^you may pay ((?:\{[^}]+\})+)\. if you do, (copy that ability\b.*)$/i.exec(String(s0.text || ''));
+        if (pm) { e.condition = { text: 'you may pay ' + pm[1] }; s0.text = pm[2].replace(/^c/, 'C'); }
+      } }
     if (a.kind === 'triggered' && a.trigger && /\b(return|put) this card from your graveyard\b/i.test(a.text || '')) { rec.gy = true; def.hasGyTrigger = true; }
     // "Enchantment creatures" is both types at once, not either.
     // (a modal ability's modes too: "target artifact creature you control" in Mirage Mockery's first mode)

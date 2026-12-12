@@ -139,7 +139,8 @@ function classify(e, rd, w0, at, def, a, own) {
   if (a && a.kind === 'replacement' && /^destroy this aura$/.test(w) && def && def.keywords && def.keywords.has && (def.keywords.has('totem armor') || def.keywords.has('umbra armor'))) return set('by', { by: 'umbra' });
   // T11: "For each opponent, destroy up to one target artifact or enchantment that player controls." (Dismantling Wave): one
   // target per player, each among that player's permanents (chosen on the stack, 601.2c)
-  { const pp = /^for each (opponent|player), destroy up to one target ([a-z ]+?) that player controls$/.exec(w);
+  // (T29: the data gave the destroy no words of its own, Demonic Junker: the ability's, after its trigger lead)
+  { const pp = /^for each (opponent|player), destroy up to one target ([a-z ]+?) that player controls$/.exec(own ? w : w.replace(/^(?:when|whenever) [^,]+, (?=for each (?:opponent|player), )/, ''));
     if (pp && e.target && e.target.n_targets && !f.text) return set('per_player', { scope: pp[1] === 'player' ? 'all' : 'opps', upTo: true, targets: true }); }
   // "Each player chooses a creature they control. Destroy the rest." (Divine Reckoning), "Choose up to one creature. Destroy
   // the rest." (Duneblast), "Each player chooses three nonland permanents they control. Destroy all other nonland
@@ -152,6 +153,10 @@ function classify(e, rd, w0, at, def, a, own) {
       if (!keep || !kill) return unread(w);
       return set('rest', { chooser: m[1] === 'each player' ? 'each' : 'you', n: num(m[3]) || 1, upTo: !!m[2], keep, kill });
     } }
+  // T29: "Choose artifact or enchantment. Destroy all permanents of the chosen type." (Season of Gathering): the type is chosen
+  // as it resolves (the controller: pilot chooseCardType, how.wipe), then every permanent of it, anyone's (form 'chosen_kind')
+  { const ck = /^choose ((?:artifact|enchantment|creature|land|planeswalker|battle)(?:(?:, | or |, or )(?:artifact|enchantment|creature|land|planeswalker|battle))+)\. destroy all permanents of the chosen type$/.exec(w);
+    if (ck && f.all) return set('chosen_kind', { kinds: ck[1].split(/, or |, | or /), targets: false }); }
   // "… Destroy all creatures except creatures chosen this way" (the choose op sets ctx.spared)
   if (/\bexcept creatures chosen this way\b/.test(w + ' ' + lc(f.text))) return set('except_chosen');
   // Fell the Mighty

@@ -66,7 +66,7 @@ const COPY = /\b(?:tokens?|token copy|tokens? copies) (?:that'?s|that is|that ar
 function copyOf(w, e, where, self) {
   w = w.replace(/^(?:a|an|one) /, '').trim();
   if (self && (w === self || w.startsWith(self + ' ') || w.startsWith(self + ','))) return 'self';
-  if (/^(?:another )?target\b/.test(w) || (e.target && e.target.n_targets && !/^(it|that|this|equipped|enchanted|the sacrificed|a card exiled)\b/.test(w))) return 'target';
+  if (/^(?:another )?target\b/.test(w) || (e.target && e.target.n_targets && !/^(it|that|this|equipped|enchanted|the sacrificed|a card exiled|the exiled)\b/.test(w))) return 'target';   // (T29: "a copy of the exiled card" names no target: Mardu Siegebreaker)
   if (/^(this creature|this permanent|this artifact|this enchantment|this land|this card|this token|this vehicle|this equipment)\b/.test(w)) return 'self';
   if (/^(equipped creature)\b/.test(w)) return 'equipped';
   if (/^(enchanted creature|enchanted permanent|enchanted artifact|enchanted land|enchanted enchantment)\b/.test(w)) return 'enchanted';   // (T11: Mechanized Production's artifact)
@@ -338,6 +338,9 @@ function read(e, a, def, where, ptext, prev, effs) {
     { const lv = leaveOf(e, aw, effs); if (lv && lv.unread) { rd.unread = lv.unread; return rd; } if (lv) rd.copy.leave = lv; }
     // encore (702.141a): for each opponent, a copy that attacks that opponent this turn if able; haste; sacrificed at end step
     if (/\bfor each opponent\b/.test(own || aw) && /\battacks? that (?:opponent|player)\b/.test(own || aw)) rd.copy.eachOpp = /\btapped and attacking\b/.test(own || aw) ? 'attacking' : 'must_attack';
+    // T29: "for each opponent, create a tapped token that's a copy of the exiled card attacking that opponent" (Mardu
+    // Siegebreaker): tapped and attacking, one per opponent (the repeat around it runs once: read/repeat_for_each.js)
+    if (!rd.copy.eachOpp && /\bfor each opponent, create a tapped token that'?s a copy of [^.]+? attacking that (?:opponent|player)\b/.test(aw)) { rd.copy.eachOpp = 'attacking'; rd.tapped = true; }
     if (/\bother than defending player\b/.test(own || aw)) rd.copy.notDefending = true;
     return rd;
   }
