@@ -110,6 +110,7 @@ for (const r of T.rows) {
   const isCard = x => x.def.name === r.card || x.def.name.split(' // ')[0] === r.card;
   let src = srcG.bf.find(isCard);
   if (src && r.tapSrc) src.tapped = true;
+  if (src && r.srcCounters) { src.counters = Object.assign({}, src.counters, r.srcCounters); srcG.dirty(); }   // T73: a station striation's charge counters
   seen.length = 0;
   // every spell of the row is taken into its zone first (a trigger that exiles or mills the library must not take it)
   const objs = r.casts.map(cs => { const G = (cs.seat || 0) === 0 ? g : o; const c = find(G, cs.name, ['library']); if (c) G.move(c, cs.from === 'graveyard' || cs.from === 'exile' ? cs.from : 'hand'); return c; });
@@ -129,6 +130,7 @@ for (const r of T.rows) {
   check(`[${r.v}] ${r.card}${r.srcSeat ? ' (opponent\'s)' : ''}: ${what}${r.active === 1 ? ' (opponent\'s turn)' : ''} → ${r.n} trigger${r.n === 1 ? '' : 's'}`, count(src) === r.n && !done.some(x => /^NOT|^no /.test(x)), { got: count(src), done });
   if (r.hand != null) check(`  … ${r.card}: hand +${r.hand}`, g.you.hand.length - hand0 === r.hand, { got: g.you.hand.length - hand0 });
   if (r.oppLife != null) check(`  … ${r.card}: opponent life ${r.oppLife}`, o.you.life - life0 === r.oppLife, { got: o.you.life - life0 });
+  if (r.srcCountersAfter) for (const [k, v] of Object.entries(r.srcCountersAfter)) check(`  … ${r.card}: ${v} ${k} counter(s)`, ((src && src.counters) || {})[k] === v, { got: src && src.counters });
   if (r.tokens != null) check(`  … ${r.card}: ${r.tokens} token(s)`, g.bf.filter(x => x.isToken).length === r.tokens, { got: g.bf.filter(x => x.isToken).map(x => x.def.name) });
 }
 

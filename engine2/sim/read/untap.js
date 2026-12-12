@@ -75,6 +75,13 @@ function classify(e, rd, w0, at, a, def) {
       return unread(w);
     } }
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '').replace(/^if [^,]+, (?=(?:you may )?untap\b)/, '');
+  // T73: an untap with no words of its own whose clause is a series of several actions ("If X is 10 or more, instead shuffle
+  // your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size …", Finale of
+  // Revelation): its own item of the series (the other items are the other effects of the ability)
+  if (!rd.own && !/^(?:you may )?untap\b/.test(w) && !/"/.test(w)) {
+    const items = w.split(/, (?:and |then )?/), us = items.filter(s => /^untap\b/.test(s));
+    if (items.length >= 3 && us.length === 1 && !/\b(?:it|them|that|those)\b/.test(us[0])) w = us[0];
+  }
   // "At the beginning of each combat this turn, untap all creatures that attacked this turn" (Full Throttle): the time is the
   // effect's condition (a delayed trigger, done by its own code); the words after it are the untap
   if (cond && w.startsWith(cond + ', ')) w = w.slice(cond.length + 2);
@@ -157,7 +164,12 @@ function allNoun(w) {
 function walkAbility(a, def) {
   const map = assign(a, 'untap', VERB);
   const moded = require('./tap').inModes(a.effects, new Set(), false);
-  for (const [e, { clause }] of map) { read(e, a, def, clause); if (moded.has(e) && e.rd && e.rd.toggle) { e.rd.toggle = false; e.rd.byMode = true; } }
+  // T73: an untap with no words inside a mode of a modal that has its own words ("You may tap or untap target permanent, then
+  // you may tap or untap another target permanent", Hidden Strings: two modals, each "tap or untap" one target): the modal's
+  // words are its clause, not the whole sentence of both
+  const modalText = new Map();
+  { const walk = (effs, mt) => { for (const e of [].concat(effs || [])) { if (!e || typeof e !== 'object') continue; if (mt && e.op === 'untap') modalText.set(e, mt); const own = e.op === 'modal' && e.modes && e.modes.options && VERB.test(lc(e.text)) ? lc(e.text) : mt; walk(e.sub, mt); walk(e.then, mt); walk(e.else, mt); if (e.modes && e.modes.options) for (const o of e.modes.options) walk(o, own); } }; walk(a.effects, null); }
+  for (const [e, { clause: cl0 }] of map) { const clause = !lc(e.text) && modalText.get(e) ? modalText.get(e) : cl0; read(e, a, def, clause); if (moded.has(e) && e.rd && e.rd.toggle) { e.rd.toggle = false; e.rd.byMode = true; } }
 }
 
 function parse(def) {

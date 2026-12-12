@@ -44,12 +44,16 @@ function readHead(h) {
   }
   return { unread: h };
 }
-function read(rec) {
+function read(rec, def) {
   const tr = rec && rec.a && rec.a.trigger;
   if (!tr) return { unread: '(no trigger)' };
   const key = String(rec.a.text || '') + '\u0001' + ((tr.condition && tr.condition.text) || '');
   if (tr.rdTok && tr.rdTok.key === key) return tr.rdTok;
   const h = headOf(rec.a.text);
+  // T73: a 603.8 state trigger the data files under token_created ("When you control seven or more Thrulls, sacrifice Endrek
+  // Sahr"): state-triggers.js reads the state, Game#stateTriggers checks it after every state-based-action check; never heard
+  // as a token event (fits false)
+  if (/^when you control\b/.test(h)) { const STR = require('../state-triggers'); if (STR.read(rec, def || { name: '' }) && STR.condRead(rec)) { const rs = { form: 'state', hear: null, condRead: true }; Object.defineProperty(rs, 'key', { value: key, enumerable: false, configurable: true }); Object.defineProperty(tr, 'rdTok', { value: rs, enumerable: false, configurable: true, writable: true }); return rs; } }
   const rd = readHead(h);
   const c = lc(tr.condition && tr.condition.text).trim().replace(/[.,]$/, '').replace(/^(?:whenever|when) /, '');
   if (!rd.unread && c) {
@@ -61,7 +65,7 @@ function read(rec) {
   Object.defineProperty(tr, 'rdTok', { value: rd, enumerable: false, configurable: true, writable: true });
   return rd;
 }
-function parse(def) { for (const rec of (def && def.triggers) || []) if (rec.a && rec.a.trigger && EVENTS.has(rec.a.trigger.event) && !rec.keyword) read(rec); }
+function parse(def) { for (const rec of (def && def.triggers) || []) if (rec.a && rec.a.trigger && EVENTS.has(rec.a.trigger.event) && !rec.keyword) read(rec, def); }
 
 /** One token fits the head (not counting how many). */
 function objFits(G, rd, o) {
@@ -71,6 +75,7 @@ function objFits(G, rd, o) {
   return true;
 }
 function fits(G, rd, evt) {
+  if (rd.form === 'state') return false;   // T73: checked by Game#stateTriggers, not heard
   if (rd.whose === 'you' ? evt.controller === 'opp' : rd.whose === 'opp' ? evt.controller !== 'opp' : false) return false;
   return objFits(G, rd, evt.obj);
 }
@@ -79,7 +84,7 @@ function batchCount(G, rd, evt) { const b = evt.tkBatch; return b ? b.objs.filte
 /** The card pass: a token entering under the right player's control. */
 function synth(g, src, rec) {
   const rd = read(rec);
-  if (rd.unread) return null;
+  if (rd.unread || rd.form === 'state') return null;
   const h = rd.whose === 'opp' ? ((g.opps.find(p => p.game && !p.game.eliminated) || {}).game || null) : g;
   if (!h) return null;
   const o = h.bf.find(x => x.isToken && objFits(h, rd, x));

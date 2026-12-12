@@ -86,6 +86,31 @@ for (const [name, k, at] of [['Nine Lives', 'incarnation', 9], ['Force Bubble', 
 { const P = pod(['Afiya Grove'], ['Hill Giant']); const S = P.put(P.g, 'Afiya Grove'); settle(P.t); seen = [];
   S.counters = { '+1/+1': 1 }; P.g.dirty(); settle(P.t); check('Afiya Grove: one +1/+1 counter -> none', n(S) === 0 && S.zone === 'battlefield', n(S));
   S.counters = { '+1/+1': 0 }; P.g.dirty(); settle(P.t); check('Afiya Grove: no counters -> 1, sacrificed', n(S) === 1 && S.zone === 'graveyard', { got: n(S), z: S.zone }); }
+// T73: "When you control seven or more Thrulls, sacrifice Endrek Sahr" (the data files it under token_created: read/trigger_token_created.js
+// form state): 4 Thrulls -> none; 8 -> sacrificed once; the opponent's Thrulls are not yours
+{ const P = pod(['Endrek Sahr, Master Breeder', 'Hill Giant'], ['Endrek Sahr, Master Breeder', 'Hill Giant']); const S = P.put(P.g, 'Endrek Sahr, Master Breeder'); settle(P.t);
+  const rdT = require('../engine2/sim/read/trigger_token_created').read(S.def.triggers.find(r => r.a.trigger.event === 'token_created'), S.def);
+  check('Endrek Sahr: "when you control seven or more Thrulls" read as a 603.8 state trigger', rdT.form === 'state' && !rdT.unread, rdT);
+  const thr = G => G.bf.filter(o => o.isToken && (o.def.subLc || []).includes('thrull')).length;
+  const castGiant = G => { const h = P.take(G, 'Hill Giant'); G.move(h, 'hand'); G.you.pool.push(...'RRRRCCCC'.split('')); const info = G.castable(h, 'hand'); G.cast(h, info); G.you.pool.length = 0; settle(P.t); };
+  const E2 = P.put(P.o, 'Endrek Sahr, Master Breeder'); settle(P.t); castGiant(P.o); castGiant(P.o);
+  check('Endrek Sahr: the opponent\'s own Endrek made 8 Thrulls and was sacrificed; mine stays (their Thrulls are not mine)', thr(P.o) === 8 && E2.zone === 'graveyard' && S.zone === 'battlefield', { theirs: thr(P.o), e2: E2.zone, mine: S.zone });
+  castGiant(P.g); check('Endrek Sahr: a 4-mana creature spell -> 4 Thrulls, not sacrificed', thr(P.g) === 4 && S.zone === 'battlefield', { thr: thr(P.g), z: S.zone });
+  castGiant(P.g); check('Endrek Sahr: 8 Thrulls -> sacrificed', thr(P.g) === 8 && S.zone === 'graveyard', { thr: thr(P.g), z: S.zone, skips: sk(P.g, 'Endrek Sahr, Master Breeder') });
+  check('Endrek Sahr: no gap recorded', sk(P.g, 'Endrek Sahr, Master Breeder').length === 0, sk(P.g, 'Endrek Sahr, Master Breeder')); }
+// T73: "When you unlock this door, …" filed as state_trigger (Mirror Room) is moved to the door's etb reading (709.5h): cast as that
+// door it triggers as the Room enters; cast as the other door it does not, and unlocking this door later triggers it
+{ const MR = 'Mirror Room // Fractured Realm';
+  const run = (mode, unlockAfter) => { const P = pod([MR, 'Hill Giant'], ['Hill Giant']); const H = P.put(P.g, 'Hill Giant'); P.put(P.o, 'Hill Giant'); settle(P.t);
+    const R0 = P.take(P.g, MR); P.g.move(R0, 'hand'); for (let i = 0; i < 10; i++) P.g.you.pool.push('WUBRG'); const info = P.g.castable(R0, mode); if (!info) return { err: 'not castable ' + mode };
+    P.g.cast(R0, info); P.g.you.pool.length = 0; settle(P.t);
+    const toks = () => P.g.bf.filter(o => o.isToken && o.def.name === 'Hill Giant');
+    const before = toks().length; let after = before;
+    if (unlockAfter) { for (let i = 0; i < 12; i++) P.g.you.pool.push('WUBRG'); const op = P.g.unlockOptions()[0]; if (op) { P.g.unlock(op); settle(P.t); } after = toks().length; }
+    const tk = toks()[0];
+    return { before, after, refl: !!(tk && require('../engine2/sim/filter').hasSub(P.g, tk, 'reflection')), oppTokens: P.o.bf.filter(o => o.isToken).length, skips: sk(P.g, MR) }; };
+  const a = run('hand', false); check('Mirror Room: cast as Mirror Room -> a token copy of my Hill Giant, a Reflection too', a.before === 1 && a.refl && a.oppTokens === 0 && !a.skips.length, a);
+  const b = run('back', true); check('Mirror Room: cast as Fractured Realm -> no token; then unlock Mirror Room -> one', b.before === 0 && b.after === 1 && b.refl && !b.skips.length, b); }
 // 603.8: does not trigger again while the ability is waiting or on the stack
 { const P = pod(['Seasinger'], ['Hill Giant']); const L = P.put(P.g, 'Island'); const S = P.put(P.g, 'Seasinger'); settle(P.t); seen = []; P.g.move(L, 'graveyard');
   P.g.stateTriggers(); P.g.stateTriggers(); check('Seasinger: two checks before it is put on the stack -> one waiting trigger', P.g.queue.filter(q => q.src === S).length === 1, P.g.queue.length); }
