@@ -772,10 +772,6 @@
      "the deck check never saw this work: Sacrifice three Treasures: Create a 4/4 red Scorpion Dragon creature token with flying and haste.",
      "the engine can't yet do: Whenever you commit a crime, create a tapped Treasure token."
     ],
-    "Portal to Phyrexia": [
-     "the deck check never saw this work: At the beginning of your upkeep, put target creature card from a graveyard onto the battlefield under your control.",
-     "the engine can't yet do: At the beginning of your upkeep, put target creature card from a graveyard onto the battlefield under your control."
-    ],
     "Pyroblast": [
      "the deck check never saw this work: • Counter target spell if it's blue.",
      "the deck check never saw this work: • Destroy target permanent if it's blue."
@@ -1256,10 +1252,6 @@
      "the deck check never saw this work: If you don't cast it, put it on the bottom of your library.",
      "the engine can't yet do: At the beginning of your upkeep, reveal the top card of your library."
     ],
-    "Ghalta and Mavren": [
-     "the deck check never saw this work: • Create a tapped and attacking X/X green Dinosaur creature token with trample, where X is the greatest power among other attacking creatures.",
-     "the engine can't yet do: • Create a tapped and attacking X/X green Dinosaur creature token with trample, where X is the greatest power among other attacking creatures."
-    ],
     "Topiary Stomper": [
      "the deck check never saw this work: This creature can't attack or block unless you control seven or more lands."
     ],
@@ -1621,9 +1613,7 @@
     ],
     "Scroll of Isildur": [
      "the deck check never saw this work: II — Tap up to two target creatures.",
-     "the deck check never saw this work: III — Draw a card for each tapped creature target opponent controls.",
-     "the deck check never saw this work: The Ring tempts you.",
-     "the engine can't yet do: III — Draw a card for each tapped creature target opponent controls."
+     "the deck check never saw this work: The Ring tempts you."
     ],
     "Sigurd, Jarl of Ravensthorpe": [
      "the deck check never saw this work: Boast — {1}: Put a lore counter on target Saga you control or remove one from it.",
@@ -2356,11 +2346,9 @@
      "the engine can't yet do: Whenever this creature attacks, you may tap X untapped Myr you control."
     ],
     "Path of the Schemer": [
-     "the deck check never saw this work: Each player mills two cards.",
      "the deck check never saw this work: If chaos gets more votes or the vote is tied, chaos ensues.",
      "the deck check never saw this work: If planeswalk gets more votes, planeswalk.",
      "the deck check never saw this work: Will of the Planeswalkers — Starting with you, each player votes for planeswalk or chaos.",
-     "the engine can't yet do: Each player mills two cards.",
      "the engine can't yet do: If chaos gets more votes or the vote is tied, chaos ensues.",
      "the engine can't yet do: If planeswalk gets more votes, planeswalk.",
      "the engine can't yet do: Will of the Planeswalkers — Starting with you, each player votes for planeswalk or chaos."
@@ -2875,9 +2863,6 @@
      "the deck check never saw this work: Exile target opponent's graveyard.",
      "the deck check never saw this work: For each creature card exiled this way, create a 1/1 colorless Spirit creature token.",
      "the engine can't yet do: For each creature card exiled this way, create a 1/1 colorless Spirit creature token."
-    ],
-    "Swift Reconfiguration": [
-     "the engine can't yet do: Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types."
     ]
    }
   },
@@ -2905,10 +2890,6 @@
    "problems": {
     "Bloodsoaked Champion": [
      "the deck check never saw this work: Raid — {1}{B}: Return this card from your graveyard to the battlefield."
-    ],
-    "Felisa, Fang of Silverquill": [
-     "the deck check never saw this work: Whenever a nontoken creature you control dies, if it had counters on it, create X tapped 2/1 white and black Inkling creature tokens with flying, where X is the number of counters it had on it.",
-     "the engine can't yet do: Whenever a nontoken creature you control dies, if it had counters on it, create X tapped 2/1 white and black Inkling creature tokens with flying, where X is the number of counters it had on it."
     ],
     "Firja's Retribution": [
      "the deck check never saw this work: II — Until end of turn, Angels you control gain \"{T}: Destroy target creature with power less than this creature's power.\""
@@ -3318,9 +3299,6 @@
      "the deck check never saw this work: Lord of the Pyrrhian Legions — Whenever Anrakyr the Traveller attacks, you may cast an artifact spell from your hand or graveyard by paying life equal to its mana value rather than paying its mana cost.",
      "the engine can't yet do: Lord of the Pyrrhian Legions — Whenever Anrakyr the Traveller attacks, you may cast an artifact spell from your hand or graveyard by paying life equal to its mana value rather than paying its mana cost."
     ],
-    "Biotransference": [
-     "the engine can't yet do: Creatures you control are artifacts in addition to their other types."
-    ],
     "Canoptek Scarab Swarm": [
      "the deck check never saw this work: Feeder Mandibles — When this creature enters, exile target player's graveyard.",
      "the deck check never saw this work: For each artifact or land card exiled this way, create a 1/1 colorless Insect artifact creature token with flying.",
@@ -3523,10 +3501,6 @@
   "precon-winter-delirium": {
    "hash": "2c35382226c34c27b7300ae2367d7db6c758b303",
    "problems": {
-    "Arachnogenesis": [
-     "the deck check never saw this work: Create X 1/2 green Spider creature tokens with reach, where X is the number of creatures attacking you.",
-     "the engine can't yet do: Create X 1/2 green Spider creature tokens with reach, where X is the number of creatures attacking you."
-    ],
     "Cemetery Tampering": [
      "the deck check never saw this work: Then if there are twenty or more cards in your graveyard, you may play the exiled card without paying its mana cost."
     ],
