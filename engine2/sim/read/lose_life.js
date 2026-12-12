@@ -16,6 +16,10 @@ function read(e, a, def, where) {
     // "As this enters, pay any amount of life" (Minion of the Wastes), "… you lose life equal to your life total" (Lich),
     // "damage that would reduce your life total to less than 7 reduces it to 7 instead" (Elderscale Wurm): replacements of
     // another part (614.12 entering, damage), not a life effect that runs on its own
+    // T60: "As this land enters, you may pay N life. If you don't, it enters tapped" (the pay-life MDFC lands): Game#_entersTapped
+    // asks and pays it (read/restriction.js entersTappedForm 'pay_life'); read/replacement.js files the record as enters_tapped
+    { const pm = /^as (?:this land|~) enters, you may pay (\d+) life\. if you don'?t, it enters tapped\.?$/.exec(lc(at).trim());
+      if (pm && def && (require('./restriction').rdr(def).entersTapped || []).some(x => x.kind === 'pay_life' && x.n === +pm[1])) { rd.form = 'enters_tapped'; rd.by = 'enters_tapped'; return rd; } }
     rd.form = 'replace'; rd.unread = 'replacement: ' + lc(at).slice(0, 70); return rd;
   }
   if ((m = /\bexchange (your|target opponent's) life total with (?:this creature|~|[a-z ,'-]+?)'s (toughness|power)\b/.exec(all + ' ' + lc(at)))) { rd.form = 'exchange_stat'; rd.who = m[1] === 'your' ? 'you' : 'aim'; rd.stat = m[2]; return rd; }

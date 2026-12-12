@@ -882,14 +882,29 @@
   },
   {
    "card": "Death Kiss",
-   "variation": "tail: unread",
-   "text": "",
+   "variation": "target, up to X: X is the monstrosity X (T60; was a tail): X=1 goads one opponent creature (the AI's biggest)",
+   "text": "When this creature becomes monstrous, goad up to X target creatures your opponents control.",
    "steps": [
     {
      "put": "me:Death Kiss"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "activate": "me:Death Kiss",
+     "x": 1
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me",
+      "free:op:Llanowar Elves": "free:op:Llanowar Elves"
+     }
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Nettling Nuisance",
