@@ -7286,6 +7286,7 @@ class Game {
   /** rd.cut's amount now: {N} times the count ("for each …"), or {N} when its condition holds ("if …", "during your turn"). */
   abilityCutOf(obj, cut) {
     if (cut.power) return obj.zone === 'battlefield' && this.isCreature(obj) ? Math.max(0, this.chars(obj).power) : 0;   // T42: "where X is this creature's power"
+    if (cut.landNames) return new Set(this.bf.filter(o => o.zone === 'battlefield' && this.isLandObj(o)).map(o => o.def.name)).size;   // T126: differently named lands you control
     if (cut.yourTurn) return (this.table ? this.table.active === this : this.phase !== 'opp') ? cut.n : 0;
     if (!cut.each && !cut.cond) return cut.n;
     if (cut.pc) return cut.n * ((this.you.pcounters || {})[cut.pc] || 0);

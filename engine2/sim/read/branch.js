@@ -1181,8 +1181,22 @@ const reflexPay = cond => { { const a = cond && /^you may pay any amount of \{([
   if (/^\{x\}$/i.test(m[1]) && !m[2]) return { x: true };                                  // X chosen and paid as it resolves; X is the trigger's
   return !/\{(?:x|e)\}/i.test(m[1]) ? { mana: m[1].toUpperCase(), life: +m[2] || 0 } : null; };
 /** RF3: reflexPay of an effect: its condition, or a branch "you may pay {E}{E}" whose first effect's words begin "When you do" (Riddle Gate Gargoyle). */
-const reflexPayEff = e => { if (!e || !e.condition) return null; const r = reflexPay(e.condition); if (r) return r;
+const reflexPayEff = (e, a) => { if (!e || !e.condition) return null; const r = reflexPay(e.condition); if (r) return r;
+  { const w = payWhen(e, a); if (w) return w; }
   return e.op === 'branch' && Array.isArray(e.sub) && e.sub[0] && /^when (?:you|they|that player) do/i.test(String(e.sub[0].text || '').trim()) ? reflexPay({ text: String(e.condition.text || '').replace(/[.,\s]+$/, '') + '. When you do' }) : null; };
+/** T126: a branch whose condition is only the payment ("you may pay {2}{R}") while the ability's own words go on ". When you do,"
+ *  (Sparktongue Dragon, Go-Shintai of Boundless Vigor, Spellbook Vendor): the same reflexive trigger (603.12) as reflexPay's one
+ *  condition. Read from the ability (a) or the mark parse(def) leaves on the branch (rdPayWhen); only when the payment sentence
+ *  appears once and is followed directly by "When you do," in the ability's words. */
+function payWhen(e, a) {
+  if (!e || e.op !== 'branch' || !e.condition || !Array.isArray(e.sub) || !e.sub.length) return null;
+  if (e.rdPayWhen) return e.rdPayWhen;
+  if (!a || !a.text) return null;
+  const c = norm(e.condition.text); if (!/^you may pay (?:\{[^}]+\})+(?: and \d+ life)?$/.test(c)) return null;
+  const t = lc(String(a.text).replace(/\([^)]*\)/g, ' ')).replace(/\s+/g, ' ');
+  const i = t.indexOf(c + '. when you do,'); if (i < 0 || t.indexOf(c, i + 1) >= 0) return null;
+  return reflexPay({ text: c + '. When you do' });
+}
 /** RF3: "you may sacrifice it. When you do, …" filed as a branch whose FIRST effect is that action (The Falcon, Airship
  *  Restored: sacrifice_forced, reanimate): the action is the branch's first effect (its verb is the condition's), the reflexive
  *  trigger the rest. Returns the action's words, or null. */
@@ -1271,6 +1285,7 @@ function parse(def) {
     // T34: "−2: Sacrifice a creature. When you do, <… any target …>" (Minsc & Boo) with the sacrifice filed as the ability's
     // cost: the effects from "When you do" on are the reflexive trigger (603.12), done once the creature was sacrificed
     // (rdReflex 'cost': effects.js runList reads ctx.sacrificed), their targets chosen then
+    for (const x of a.effects || []) { const w = !(x && x.rdPayWhen) && payWhen(x, a); if (w) { try { Object.defineProperty(x, 'rdPayWhen', { value: w, enumerable: false, configurable: true }); } catch (_) {} } }
     if (reflexCost(a) && !a.effects[0].rdReflex) { try { Object.defineProperty(a.effects[0], 'rdReflex', { value: 'cost', enumerable: false, configurable: true }); } catch (_) {} }
   }
   const walk = effs => {
