@@ -1159,6 +1159,11 @@ function makeHumanPilot(D) {
       const up = !!(opts && opts.upTo), k = Math.min(n, cs.length);
       return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose ${up ? 'up to ' : ''}${k} to keep (the rest are ${(opts && opts.verb) || 'destroyed'})`, cands: cs, min: up ? 0 : k, max: k, dflt: ai.chooseKeepN(g, cs, n, src, opts), source: src });
     },
+    /** T19: "They put two +1/+1 counters on a creature they control" (Gluntch): the person picks one of their creatures. */
+    chooseCounterHome(g, cs, n, kind, src) {
+      if (cs.length <= 1) return cs[0] || null;
+      return D.choose({ what: 'counter_home', text: `${src ? src.def.name + ': c' : 'C'}hoose a creature you control to put ${n} ${kind} counter${n === 1 ? '' : 's'} on`, cands: cs, min: 1, max: 1, dflt: [ai.chooseCounterHome(g, cs, n, kind, src)], source: src })[0] || ai.chooseCounterHome(g, cs, n, kind, src);
+    },
     chooseKeep(g, cs, src) {
       return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose the creature you keep (the rest are lost)`, cands: cs, min: 1, max: 1, dflt: [ai.chooseKeep(g, cs)], source: src })[0] || ai.chooseKeep(g, cs);
     },

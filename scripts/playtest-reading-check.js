@@ -196,6 +196,44 @@ function untapStep(a) {
     return es.length > 0 && es.every(e => e && e.op === 'untap') && es.every(e => { const rd = RUNTAP.read(e, b, {}); return !!rd && !rd.unread && rd.form === 'step'; }); } catch (_) { return false; }
 }
 const RCT = require(path.join(ROOT, 'engine2', 'sim', 'read', 'create_token'));
+const RPC = require(path.join(ROOT, 'engine2', 'sim', 'read', 'put_counter'));
+function pcSourceCtl(e, a) {
+  try { const b = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e), x = i >= 0 ? b.effects[i] : JSON.parse(JSON.stringify(e));
+    const rd = RPC.read(x, b, {}, 'triggered'); return !!rd && !rd.unread && rd.players === 'source_ctl'; } catch (_) { return false; }
+}
+// t19 (11 Dec), target_invented: "choose a player. They put two +1/+1 counters on a creature they control. Choose a second
+// player to draw a card. Then choose a third player to create two Treasure tokens." (Gluntch): the data files each as a target
+// player; the readers say a chosen player (read/draw.js who 'chosen_player', read/put_counter.js form 'chosen_puts',
+// read/create_token.js who 'chosen_player'; effects.js chosenSeat: not a target, a different player for "second / third").
+// Proven: scripts/fixtures/parts/who-t19.json (three seats, person and AI, a hexproof player chosen).
+// t19 (11 Dec), target_invented: an ability one handler reads whole (read/sacrifice_forced.js form 'braids', effects.js
+// braidsEnd: "each opponent may sacrifice a permanent that shares a card type with it. For each opponent who doesn't, that
+// player loses 2 life and you draw a card": each opponent in turn, not a target). Proven: scripts/fixtures/parts/who-t19.json
+// (Braids, Arisen Nightmare: three seats, a hexproof opponent loses the life, one at 2 life sacrifices instead).
+const RSF = require(path.join(ROOT, 'engine2', 'sim', 'read', 'sacrifice_forced'));
+// Also a draw replacement read whole by read/replacement.js (effect 'share': "If an opponent would draw two or more cards,
+// instead you and that player each draw a card", Alms Collector; Game#draw: the drawing opponent, not a target). Proven:
+// scripts/fixtures/parts/who-t19.json (three seats: Divination by one opponent; a one-card draw and your own are not replaced).
+// t19 (11 Dec), trigger_event: "Whenever enchanted player is attacked, create a Gold token. Each opponent attacking that player
+// does the same." (Curse of Opulence): the data files the second sentence as a trigger of its own; Game#emit's
+// player_attacked event runs it for the attack and read/create_token.js rd.sameForAttackers gives the token to each attacking
+// opponent. Proven: scripts/fixtures/parts/who-t19.json (three seats: an opponent attacks, you attack).
+function curseRider(a) {
+  if (!/^each opponent attacking that player does the same\.?$/i.test(String(a.text || '').trim())) return false;
+  try { const b = JSON.parse(JSON.stringify(a)); return (b.effects || []).length > 0 && b.effects.every(x => { const rd = x.op === 'create_token' ? RCT.read(x, b, {}) : null; return !!rd && !rd.unread && rd.sameForAttackers; }); } catch (_) { return false; }
+}
+const RREP = require(path.join(ROOT, 'engine2', 'sim', 'read', 'replacement'));
+function wholeRead(a) {
+  try { if (a.kind === 'replacement') { const rd = RREP.read({ a: JSON.parse(JSON.stringify(a)) }, null); return !!rd && rd.form === 'draw' && rd.draw && rd.draw.effect === 'share'; } } catch (_) { return false; }
+  try { const b = JSON.parse(JSON.stringify(a)), x = (b.effects || [])[0];
+    if (!x || x.op !== 'sacrifice_forced') return false; const rd = RSF.read(x, b, {}); return !!rd && rd.form === 'braids'; } catch (_) { return false; }
+}
+const RDRAW = require(path.join(ROOT, 'engine2', 'sim', 'read', 'draw'));
+function chosenPlayer(e, a) {
+  try { const b = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e), x = i >= 0 ? b.effects[i] : JSON.parse(JSON.stringify(e));
+    const rd = e.op === 'draw' ? RDRAW.read(x, b, {}) : e.op === 'put_counter' ? RPC.read(x, b, {}, a.kind) : e.op === 'create_token' ? RCT.read(x, b, {}) : null;
+    return !!rd && !rd.unread && (rd.who === 'chosen_player' || rd.form === 'chosen_puts'); } catch (_) { return false; }
+}
 function ctExiledOwner(e, a) {
   try { const b = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e), x = i >= 0 ? b.effects[i] : JSON.parse(JSON.stringify(e));
     const rd = RCT.read(x, b, {}); return !!rd && !rd.unread && rd.who === 'exiled_owner'; } catch (_) { return false; }
@@ -266,6 +304,12 @@ function whoOther(e, a, leaves) {
     // exiled with this permanent; Skyclave Apparition, scripts/fixtures/parts/who-t14.json, three seats). Not when the
     // effect's own words lost the subject (Severance Priest: "where X is …" only, the token goes to its controller).
     if (who === 'owner' && e.op === 'create_token' && /^the exiled card's owner$/.test(m[1]) && ctExiledOwner(e, a)) continue;
+    // t19 (11 Dec): "the attacking player draws a card" in a trigger on any player's attack (Norn's Decree): who 'controller'
+    // is the attack event's player (effects.js side 'controller' -> 'that' for an opponent's attack, you for yours).
+    // "… deal combat damage to you, that opponent gets a poison counter": read/put_counter.js players 'source_ctl' (the
+    // damage source's controller, damage-events.js evt.sourceCtl). Proven: scripts/fixtures/parts/who-t19.json (three seats).
+    if (who === 'controller' && a.kind === 'triggered' && a.trigger && a.trigger.event === 'attack' && m[1] === 'the attacking player') continue;
+    if (who === 'controller' && e.op === 'put_counter' && /^that (?:opponent|player)$|(?:^its|'s) controller$/.test(m[1]) && pcSourceCtl(e, a)) continue;
     return `"${m[1]} …" but who is ${who} (${e.op}): ${c.slice(0, 90)}`;
   }
   return null;
@@ -282,10 +326,17 @@ function whoOther(e, a, leaves) {
 const WHO_THAT = /\btarget (?:(?!opponent|player|sacrifices?|the|half)[a-z,'-]+ ){0,4}?(?:creature|permanent|artifact|enchantment|land|planeswalker|card|spell)s? (?:that player|they) controls?\b/;
 const WHO_CHOOSER = /^(?:then\s+)?(target player|target opponent|that player)\s+(exiles|returns|puts)\s+(?:a|an|one|two|three|x|up to (?:one|two|three|x)|that many)\s[^.]*?\b(?:from (?:their|his or her) (?:graveyard|hand|library)|they (?:control|own))\b/;
 const CHOOSER_OPS = new Set(['exile', 'reanimate', 'return_from_gy', 'bounce', 'tuck', 'put_on_library', 'gain_control', 'mill']);
+// t19 (11 Dec): "For any number of opponents, destroy target nonland permanent that player controls" (Windgrace's Judgment):
+// read/repeat_for_each.js form 'per_opp' with anyOpps: up to one target among each opponent's own (effects.js, T6). Proven:
+// scripts/fixtures/parts/who-t19.json (three seats: one of op's two, op2's one; person asked per opponent; AI seat).
+const RRFE = require(path.join(ROOT, 'engine2', 'sim', 'read', 'repeat_for_each'));
+function perOppAny(a) {
+  try { const b = JSON.parse(JSON.stringify(a)); return (b.effects || []).some(x => { if (x.op !== 'repeat_for_each') return false; const rd = RRFE.read(x, b, {}); return !!rd && rd.form === 'per_opp' && rd.anyOpps; }); } catch (_) { return false; }
+}
 function whoChooses(e, a, leaves) {
   const own = String(e.text || (leaves.length === 1 ? a.text || '' : '')).toLowerCase();
   const at = String(a.text || '').toLowerCase();
-  if (e.target && (e.target.object || e.target.n_targets) && !/^(?:for each (?:opponent|player)|each opponent|each player)\b/.test(own.trim()) && !/\bfor each (?:opponent|player)\b[^.]*\bthat player controls\b/.test(at)) {
+  if (e.target && (e.target.object || e.target.n_targets) && !/^(?:for each (?:opponent|player)|each opponent|each player)\b/.test(own.trim()) && !/\bfor each (?:opponent|player)\b[^.]*\bthat player controls\b/.test(at) && !perOppAny(a)) {
     const m = WHO_THAT.exec(own);
     // RF3: a trigger about the player a creature dealt combat damage to: the target is chosen among that player's objects
     // (read/filter.js thatHits gives the filter a test, effects.js announce / runList bind g.thatBound to the event's
@@ -517,9 +568,9 @@ function checkFace(face, oracle, kwNames) {
     const ev = a.trigger && a.trigger.event;
     if (a.kind === 'triggered' && ev === 'landfall' && /\bplays? a land\b/.test(al) && !landPlayed(a)) W('trigger_event', `landfall (a land entering), but the words say "plays a land": ${at.trim().slice(0, 90)}`);
     if (a.kind === 'triggered' && ev === 'draw' && /\bconnives?\b/.test(al) && !/\bdraws?\b/.test(al)) W('trigger_event', `draw, but the words say "connives": ${at.trim().slice(0, 90)}`);
-    if (a.kind === 'triggered' && ev && !['saga_chapter'].includes(ev) && !kwLine && !/^\s*to solve\b/.test(al) && !/\b(?:when|whenever|at the beginning|at end|at the end|after)\b/.test(al) && !untapStep(a)) W('trigger_event', `a triggered ability (${ev}), but the words have no "when", "whenever" or "at": ${at.trim().slice(0, 90)}`);
+    if (a.kind === 'triggered' && ev && !['saga_chapter'].includes(ev) && !kwLine && !/^\s*to solve\b/.test(al) && !/\b(?:when|whenever|at the beginning|at end|at the end|after)\b/.test(al) && !untapStep(a) && !curseRider(a)) W('trigger_event', `a triggered ability (${ev}), but the words have no "when", "whenever" or "at": ${at.trim().slice(0, 90)}`);
     // a target the words never name
-    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !eventPlayer(a, e) && !eventFollow(a, e, all) && !giveChosen(e, a) && !damageMod(e, a) && !damageChosen(e, a, face, oracle))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
+    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !eventPlayer(a, e) && !eventFollow(a, e, all) && !giveChosen(e, a) && !chosenPlayer(e, a) && !wholeRead(a) && !damageMod(e, a) && !damageChosen(e, a, face, oracle))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
     // half a trigger: "whenever ~ attacks or becomes the target of a spell" filed as one event, with no second ability
     const two = /^(?:[^—]*—\s*)?(?:when|whenever) [^,]*?\b(attacks|blocks|enters|dies|becomes blocked|becomes tapped) or (becomes the target|attacks|blocks|dies|enters|is put into)/.exec(al.trim());
     const headOf = x => String((x && x.text) || '').toLowerCase().replace(/^[^—]*—\s*(?=when)/, '').split(',')[0];

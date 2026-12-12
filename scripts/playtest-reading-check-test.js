@@ -192,8 +192,9 @@ console.log('D3: who gets it (who_other)');
 {
   const ND = 'Whenever one or more creatures an opponent controls deal combat damage to you, that opponent gets a poison counter.';
   const nd = who => [ab(ND, [{ op: 'put_counter', counter_kind: 'poison', n: { kind: 'fixed', value: 1 }, target: { who, n_targets: 1 } }], 'triggered', { trigger: { event: 'deal_combat_damage' } })];
-  check('"that opponent gets a poison counter" with who controller is who_other (Norn\'s Decree)', codes(nd('controller'), ND).split(',').includes('who_other'), codes(nd('controller'), ND));
-  check('…with who you as well', codes(nd('you'), ND).split(',').includes('who_other'));
+  // t19: with who controller the engine now gives it to the damage source's controller (read/put_counter.js 'source_ctl')
+  check('"that opponent gets a poison counter" with who controller is read (Norn\'s Decree, t19: source_ctl)', !codes(nd('controller'), ND).split(',').includes('who_other'), codes(nd('controller'), ND));
+  check('…with who you it is who_other', codes(nd('you'), ND).split(',').includes('who_other'));
   check('…not when the data names another player', !codes(nd('opponent'), ND).split(',').includes('who_other'));
   const SP = "When this creature leaves the battlefield, the exiled card's owner creates an X/X white Spirit creature token, where X is the mana value of the exiled card.";
   const sp = who => [ab(SP, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, target: { who }, token: { name: 'Spirit', types: 'Creature — Spirit', pt: 'X/X' }, text: 'where X is the mana value of the exiled card' }], 'triggered', { trigger: { event: 'ltb' } })];
