@@ -559,6 +559,13 @@ function makeHumanPilot(D) {
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, options: opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + dflt.game.seat] },
         text: `${label ? label + ': ' : ''}choose an opponent` }, a => { const k = a && [].concat(a.choose || [])[0]; return opps.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || dflt; });
     },
+    /** T113 (310.11a): the opponent who protects a Siege of the person's as it enters. */
+    chooseProtector(g, obj, opps) {
+      if (opps.length <= 1) return opps[0] || null;
+      const dflt = ai.chooseProtector(g, obj, opps) || opps[0];
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, options: opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + dflt.game.seat] },
+        text: `${obj.def.name}: choose an opponent to protect it (they can block creatures attacking it)` }, a => { const k = a && [].concat(a.choose || [])[0]; return opps.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || dflt; });
+    },
     /** Gift (702.174a): the opponent chosen as the spell is cast. */
     chooseGiftOpp(g, opps, obj) {
       if (opps.length <= 1) return opps[0] || null;

@@ -201,7 +201,7 @@ function makeTerminalAdapter(opts) {
         }
         case 'attackers': {
           p.attackers.forEach((a, i) => out(`      ${i + 1}. ${a.name} ${a.power}/${a.toughness}${(a.keywords || []).length ? ' (' + a.keywords.join(', ') + ')' : ''}`));
-          p.defenders.forEach((d, i) => out(`      ${LETTERS[i]}. ${d.kind === 'player' ? d.name + ' (life ' + d.life + ')' : d.name + ' (loyalty ' + d.loyalty + ')'}${d.tax ? ' — tax {' + d.tax + '} each' : ''}`));
+          p.defenders.forEach((d, i) => out(`      ${LETTERS[i]}. ${d.kind === 'player' ? d.name + ' (life ' + d.life + ')' : d.kind === 'battle' ? d.name + ' (battle, defense ' + d.defense + ')' : d.name + ' (loyalty ' + d.loyalty + ')'}${d.tax ? ' — tax {' + d.tax + '} each' : ''}`));
           if (p.suggested && p.suggested.length) out(`      s. the engine's suggestion: ${p.suggested.map(x => (p.attackers.find(a => a.key === x.card) || {}).name + ' → ' + (p.defenders.find(d => d.key === x.target) || {}).name).join(', ')}`);
           const l = await read('    attack ("1,2 -> a; 3 -> b", "all -> a", "s", enter: none) > ');
           if (!l) return { attacks: [] };

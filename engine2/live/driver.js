@@ -194,9 +194,10 @@ function playLive(config, port) {
     g.modDamage = function (n, src) {
       const r = md.apply(this, arguments);
       const walker = D.S && D.S.live && src && this.combat && this.combat.attackers.includes(src) && this.walkerPlan && this.walkerPlan.get(src);
-      if (walker && walker.zone === 'battlefield' && walker.home && walker.counters && walker.counters.loyalty > 0) {
+      const ck = walker && walker.def.types.has('battle') ? 'defense' : 'loyalty';   // T113: a battle's defense
+      if (walker && walker.zone === 'battlefield' && walker.home && walker.counters && walker.counters[ck] > 0) {
         D.S.sync();
-        D.S.push({ type: 'combat_damage', seat: this.seat, attacker: D.ref(src), to: { kind: 'planeswalker', seat: walker.home.seat, card: D.ref(walker) }, amount: r,
+        D.S.push({ type: 'combat_damage', seat: this.seat, attacker: D.ref(src), to: { kind: ck === 'defense' ? 'battle' : 'planeswalker', seat: walker.home.seat, card: D.ref(walker) }, amount: r,
           text: `${src.def.name} deals ${r} combat damage to ${walker.home === D.H ? 'your' : D.S.who(walker.home.seat) + "'s"} ${walker.def.name}`, weight: 0.5 });
       }
       return r;
@@ -1052,6 +1053,8 @@ function makeDriver(c, port, hs) {
         out.push({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life, tax: D.T.attackTax(g, p.game), _: { opp: p } });
         for (const w of p.game.bf) if (w.def.types.has('planeswalker') && p.game.attackable(w)) out.push({ key: keyOf(w), kind: 'planeswalker', seat: p.game.seat, name: w.def.name, loyalty: w.counters.loyalty, tax: D.T.attackTax(g, p.game), _: { opp: p, walker: w } });
       }
+      // T113 (310.8b): a battle another player protects; its protector is the defending player (506.2) and may block
+      if (g.battlesToAttack) for (const { b, p } of g.battlesToAttack()) out.push({ key: keyOf(b), kind: 'battle', seat: p.game.seat, controller: b.home ? b.home.seat : null, name: b.def.name, defense: b.counters.defense, tax: 0, _: { opp: p, walker: b } });
       return out;
     },
     /** Declare attackers (from an `attack` intent, else an `attackers` prompt). Sets the engine's attack plan. */
@@ -1083,7 +1086,7 @@ function makeDriver(c, port, hs) {
           if (why) { errs.push(`${o.def.name} can't attack (${why})`); continue; }
           const t = x.target, tk = typeof t === 'number' ? 'player:' + t : typeof t === 'string' ? (/^\d+$/.test(t) ? 'player:' + t : t) : t && t.key ? t.key : t && t.seat != null ? 'player:' + t.seat : null;
           const d = tk ? defs.find(y => y.key === tk || (y.kind === 'player' && tk === 'player:' + y.seat)) || defs.find(y => y.name.toLowerCase() === String(tk).toLowerCase()) : defs.length === 1 || defs.filter(y => y.kind === 'player').length === 1 ? defs.find(y => y.kind === 'player') : null;
-          if (!d) { errs.push(`${o.def.name}: attack whom? (${tk || 'no target'} is not a player or planeswalker you can attack)`); continue; }
+          if (!d) { errs.push(`${o.def.name}: attack whom? (${tk || 'no target'} is not a player, planeswalker or battle you can attack)`); continue; }
           if (d._.opp && !g.mayAttackAt(o, d._.opp, d._.walker)) {
             const cw = g.cardAttackWhy(o, d._.opp) || (g.lockAttackWhy ? g.lockAttackWhy(o, d._.opp, d._.walker) : '');   // P44d: its printed rule (atkCard); P54h: a "can't attack you" lock
             errs.push(cw ? `${o.def.name} can't attack ${d._.opp.name || d.name || 'that player'} (${cw})` : o.vowAgainst ? `${o.def.name} can't attack ${d._.opp.name || 'that player'} while it has a ${o.vowAgainst.counter} counter` : `${o.def.name} can't attack ${d._.opp.name || d.name || 'that player'}`);
@@ -1122,7 +1125,7 @@ function makeDriver(c, port, hs) {
     payAttackTax(g, attackers) {
       const out = [], T = D.T;
       for (const a of attackers) {
-        const p = g.attackPlan && g.attackPlan.get(a), n = p ? T.attackTax(g, p.game) : 0;
+        const bw = g.walkerPlan && g.walkerPlan.get(a), p = g.attackPlan && g.attackPlan.get(a), n = p && !(bw && bw.def.types.has('battle')) ? T.attackTax(g, p.game) : 0;   // T113: not at a battle
         if (!n) { out.push(a); continue; }
         // T34: a Phyrexian tax (Norn's Annex {W/P}): each pip {W} or 2 life, the person's choice (107.4f)
         const full = T.attackTaxCost(g, p.game), nP = (full.phy || []).length, phy = require('../sim/mana').phyWay;
@@ -1240,6 +1243,7 @@ function makeDriver(c, port, hs) {
     },
     attackTarget(ag, a, assigned) {
       const w = ag.walkerPlan && ag.walkerPlan.get(a);
+      if (w && w.zone === 'battlefield' && w.def.types.has('battle')) return { key: keyOf(w), name: w.def.name, seat: w.protector ? w.protector.seat : null, controller: w.home ? w.home.seat : null, kind: 'battle' };   // T113: seat = its protector (the defender)
       if (w && w.zone === 'battlefield') return { key: keyOf(w), name: w.def.name, seat: w.home ? w.home.seat : null, kind: 'planeswalker' };
       const p = (ag.attackPlan && ag.attackPlan.get(a)) || (assigned && assigned.get(a));
       return p ? { key: 'player:' + p.game.seat, seat: p.game.seat, name: p.game.name, kind: 'player' } : null;
@@ -1249,7 +1253,7 @@ function makeDriver(c, port, hs) {
     },
     attackSummary(ag, assigned) {
       const by = new Map();
-      for (const x of D.attackList(ag, assigned)) { const t = x.target, k = t ? (t.kind === 'planeswalker' ? (t.seat === D.human ? 'your ' : D.S.whose(t.seat) + ' ') + t.name : t.seat === D.human ? 'you' : D.S.who(t.seat)) : 'undecided'; if (!by.has(k)) by.set(k, []); by.get(k).push(x.card.name + (x.card.token ? ' token' : '') + ` ${x.power}/${x.toughness}`); }
+      for (const x of D.attackList(ag, assigned)) { const t = x.target, k = t ? (t.kind === 'battle' ? t.name + ' (battle)' : t.kind === 'planeswalker' ? (t.seat === D.human ? 'your ' : D.S.whose(t.seat) + ' ') + t.name : t.seat === D.human ? 'you' : D.S.who(t.seat)) : 'undecided'; if (!by.has(k)) by.set(k, []); by.get(k).push(x.card.name + (x.card.token ? ' token' : '') + ` ${x.power}/${x.toughness}`); }
       return [...by].map(([k, ns]) => `${summ(ns)} → ${k}`).join('; ');
     },
 
