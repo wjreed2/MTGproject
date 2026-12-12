@@ -1218,7 +1218,7 @@ class Game {
       if (obj.frontDef) { backLeft = obj.def; obj.def = obj.frontDef; obj.frontDef = null; } obj.cloneUntil = null; obj.flipped = false;       // a double-faced card is its front face everywhere else
       if (obj.def.formBase) obj.def = obj.def.formBase;                                               // bestowed / prototyped: the card's own characteristics elsewhere (718.4)
       obj.cloneOf = null;
-      obj.level = 0; obj.wasCast = false; obj.castFromHand = false; obj.crewedKey = null; obj.unlocked = false;
+      obj.level = 0; obj.wasCast = false; obj.sneakPaid = false; obj.castFromHand = false; obj.crewedKey = null; obj.unlocked = false;
       if (wasCreature && to === 'graveyard') { this.diedThisTurn++; this.turnLog('died').push({ def: obj.def, obj, token: !!obj.isToken, sub: obj.lastAnimSub0 || null }); }
       if (to === 'hand') this.toHandKey = this.turnKey;
       this.leftKey = this.turnKey;                                               // P53 revolt: a permanent left the battlefield under your control this turn
@@ -6360,9 +6360,10 @@ class Game {
       if (imp) this.note(`    ${d.name} enters with ${imp.n} time counter${imp.n === 1 ? '' : 's'} (impending): not a creature until the last is removed`);
       const gifted = obj.gift && obj.giftTo ? obj.giftTo : null;
       const sneak = obj.sneakArrive; obj.sneakArrive = null;
+      obj.sneakPaid = !!sneak;   // (Leonardo: "if his sneak cost was paid")
       obj.wasCast = true;                // it was cast: its enters triggers see that as it enters (a Room's cast door, 709.5h)
       this.move(obj, 'battlefield', { x: info.x, attachTo: into, withCounters: imp ? { time: imp.n } : undefined, tapped: !!sneak });
-      obj.wasCast = true;
+      obj.wasCast = true; obj.sneakPaid = !!sneak;
       // Sneak: tapped and attacking (the player or planeswalker the returned creature attacked), if still in that combat
       if (sneak && obj.zone === 'battlefield' && this.combat && sneak.key === this.turnKey) { obj.attacking = true; obj.ninjutsuKey = this.turnKey; this.combat.attackers.push(obj); if (sneak.at && this.attackPlan) { this.attackPlan.set(obj, sneak.at); this.noteDefending(obj); } }
       // 702.174b: "When this permanent enters, if its gift cost was paid, [effect]."

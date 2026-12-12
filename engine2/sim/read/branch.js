@@ -542,6 +542,7 @@ const READ_TAIL = [
   [/^if it isn'?t your main phase$/, () => ({ k: 'main_phase', neg: true })],
   [/^if it'?s a combat phase$/, () => ({ k: 'combat_phase' })],
   [/^if you have the initiative$/, () => ({ k: 'initiative' })],
+  [/^if (?:his|her|its|their|this creature'?s) sneak cost was paid$/, () => ({ k: 'sneak_paid' })],   // Leonardo, Leader in Blue
   [/^if it enlisted a creature this combat$/, () => ({ k: 'enlisted' })],   // Aradesh, the Founder (Game#enlist)
   [/^if it (?:didn'?t|did not) die$/, () => ({ k: 'ltb_died', neg: true })],   // Taeko, the Patient Avalanche: the leaving was (not) a death
   [/^if you or a player you'?re attacking has the initiative$/, () => ({ k: 'initiative', orAttacked: true })],   // Undercellar Sweep

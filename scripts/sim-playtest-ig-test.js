@@ -1105,6 +1105,20 @@ for (const doIt of [true, false]) {
   check(doIt ? 'Aradesh enlists the Hill Giant — "if it enlisted a creature this combat": double strike' : '…no creature enlisted: no double strike', doIt ? ds : !ds, ds);
 }
 
+// ───────────────────────────── Leonardo condition ─────────────────────────────
+console.log('Leonardo, Leader in Blue condition');
+{
+  const { t, g, put } = pod([['Craw Wurm', 'Leonardo, Leader in Blue'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0];
+  const le = put(me, 'Leonardo, Leader in Blue');
+  const c = { text: 'if his sneak cost was paid' };
+  check('Leonardo: put onto the battlefield (not cast for sneak): false', F.condition(me, c, { src: le }) === false);
+  le.sneakPaid = true;
+  check('…cast for its sneak cost: true', F.condition(me, c, { src: le }) === true);
+  me.move(le, 'hand'); me.move(le, 'battlefield'); me.flush();
+  check('…a new object after it left: false again', F.condition(me, c, { src: le }) === false);
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
