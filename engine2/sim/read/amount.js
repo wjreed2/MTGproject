@@ -98,6 +98,9 @@ const whoTurn = w => (/^your opponents/.test(w) ? 'opps' : /^you/.test(w) ? 'you
 function turnTally(s) {
   let m;
   if ((m = new RegExp('^(?:for each 1 )?(?:the )?(?:total )?(?:amount of )?life (?:lost by (your opponents|all players)|' + TP_WHO + ' lost) this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'lost', whose: m[1] ? whoTurn(m[1]) : whoTurn(m[2]) };
+  // T107: "the amount of life you gained this turn" (Will, Scion of Peace; Ezzaroot Channeler) was a count of permanents named
+  // "life you gained this turn": the seat's life gained this turn (Game#gainLife lifeGainTurn)
+  if ((m = new RegExp('^(?:for each 1 )?(?:the )?(?:total )?(?:amount of )?life ' + TP_WHO + ' gained this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'gained', whose: whoTurn(m[1]) };
   if ((m = new RegExp('^(?:for each|the number of) cards? ' + TP_WHO + ' (?:have |has )?drawn this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'drawn', whose: whoTurn(m[1]) };
   if ((m = new RegExp('^(?:for each|the number of) (other )?(noncreature |creature )?spells? ' + TP_WHO + ' (?:have |has )?cast this turn$').exec(s)) && whoTurn(m[3]) !== 'opps') return { what: 'count', count: 'turn', tally: 'spells', kind: m[2] ? m[2].trim() : null, other: !!m[1], whose: whoTurn(m[3]) };
   if ((m = /^(?:for each|the number of) (creatures?|zubera) that died (under your control )?this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'died', sub: /^creature/.test(m[1]) ? null : m[1], whose: m[2] ? 'you' : 'each' };
