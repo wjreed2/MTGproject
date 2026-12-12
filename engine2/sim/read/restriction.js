@@ -737,6 +737,9 @@ function read(e, a, def, where) {
   // T24: "If it would leave the battlefield, exile it instead of putting it anywhere else" beside a return to the battlefield (Whip
   // of Erebos): the return's replacement (read/reanimate.js rd.leaveExile, Game#move as unearth's)
   if (e.rdBy === 'reanimate' || (/^(?:if it would leave the battlefield, )?exile it instead of putting it anywhere else\.?$/.test(lc(e.text).trim()) && sibOf(a, x => x.op === 'reanimate' && !!(require('./reanimate').readIn(x, a, def) || {}).leaveExile))) { rd.form = 'by'; rd.by = 'reanimate'; }
+  // T115: "If you cast a spell this way, that <kind> enters tapped" (Edgar): the graveyard permission's rider (read/play_from_zone.js
+  // st.entersTapped), read there only when the card's permission holds it
+  if (!rd.form && /^if you cast a spell this way, that [a-z]+ enters(?: the battlefield)? tapped\.?$/.test(lc(at).trim()) && def && (def.abilities || []).some(x => x && x.kind !== 'replacement' && (x.effects || []).some(y => y && y.op === 'play_from_zone' && ((y.rd && y.rd.st) || ((require('./play_from_zone').read(y, x, def) || {}).st) || {}).entersTapped))) { rd.form = 'by'; rd.by = 'play_from_zone'; }
   if (XUNPREV.test(lc(at)) && /^the damage can'?t be prevented\.?$/.test(lc(e.text).trim())) { rd.form = 'by'; rd.by = 'damage'; }
   { const u = (!where || where === 'spell' || where === 'triggered' || where === 'activated') && require('./prevent_damage').readUnprev(e.text || at, def);
     if (u && u.dur === 'turn' && !u.by && !u.combat) rd.form = 'unprev'; else if (u && u.dur === 'this' && /\bdeals?\b/.test(lc(at))) { rd.form = 'by'; rd.by = 'damage'; } }   // the same ability deals it (Volcano Hellion; not Banefire's "if X is 5 or more")

@@ -210,6 +210,12 @@ function rider(g, sh, take, src, rec) {
     require('./coverage').alias(dmg, x);
     h.queueDelayed(o, `${o.def.name} — when damage is prevented this way, it deals ${take} damage to any ${t.other ? 'other ' : ''}target`, { effects: [dmg] });
   }
+  else if (t.k === 'create_token') {   // T115 (Inkshield): the card's own token effect, that many, for the shield's player, now
+    if (!t.eff) { h.skip(sh.obj && sh.obj.def ? sh.obj.def.name : '(shield)', 'prevention rider: no token effect'); return; }
+    const x = Object.assign({}, t.eff, { n: { kind: 'fixed', value: take }, text: 'create ' + take + ' tokens' });
+    require('./coverage').alias(x, t.eff);
+    require('./effects').run(h, [x], { src: sh.obj || null, abilityText: '' });
+  }
   else if (t.k === 'exile_top') { for (let i = 0; i < take && h.you.library.length; i++) h.move(h.you.library[0], 'exile'); }
 }
 // the order the AI applies them in: a standing "all" first (nothing is used up), then partial ones, then pools

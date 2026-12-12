@@ -713,6 +713,7 @@ function announce(g, list, ctx) {
           if (RB.read(e.condition).thatPlayer && /^choose target opponent\. /i.test(String(e.text || '').trim()) && !(ctx.tpPick && ctx.tpPick.has(e))) { const o = g.targetOpp(); (ctx.tpPick = ctx.tpPick || new Map()).set(e, o ? { opp: o } : null); if (o) g.note(`    targeting ${o.game ? o.game.name : 'an opponent'}`); }
           continue;
         }
+        if (e.op === 'modal' && e.modes && (RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def) || {}).form === 'pay_or_top') { ctx.announced.add(e); continue; }   // T115: chosen as it resolves, no modes
         if (e.op === 'modal' && e.rdUnless) { ctx.announced.add(e); walk(e.modes.options[0], depth + 1); continue; }   // Dwarven Scorcher: not modes (read/damage.js)
         if (e.op === 'modal' && e.rdOnly != null && e.modes && e.modes.options && e.modes.options[e.rdOnly]) { ctx.announced.add(e); walk(e.modes.options[e.rdOnly], depth + 1); continue; }   // Bandit's Talent: not modes (read/discard.js)
         if (e.op === 'modal' && e.modes && e.modes.options) {
@@ -783,7 +784,8 @@ function announce(g, list, ctx) {
           const hurtOf = p => { const r = p.game ? p.game.you : p; return r.hurtKey === g.dmgKey() ? r.hurtN || 0 : 0; };   // (T6 Knollspine: the most damaged)
           const byHurt = hk && hk.of && /damage dealt this turn$/i.test(String(hk.of.text || ''));
           const byPerms = hk && hk.of && /^target (?:player|opponent) controls$/i.test(String(hk.of.text || '').trim());   // T22 (Will of the Mardu): the most creatures
-          const fuller = () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => byHurt ? hurtOf(b) - hurtOf(a) : byPerms ? b.game.bf.filter(o => b.game.isCreature(o)).length - a.game.bf.filter(o => a.game.isCreature(o)).length : b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; };
+          const tpc = hk && hk.tpCount ? h => h.bf.filter(o => F.matches(h, Object.assign({}, hk.of, { controller: null }), o, ctx.src)).length : null;   // T115: the most of what is counted
+          const fuller = () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => byHurt ? hurtOf(b) - hurtOf(a) : tpc ? tpc(b.game) - tpc(a.game) : byPerms ? b.game.bf.filter(o => b.game.isCreature(o)).length - a.game.bf.filter(o => a.game.isCreature(o)).length : b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; };
           // the effect's own "target opponent" is that same player (Rousing Refrain files it on the add_mana): one choice
           if (hk && !(ctx.tpPick && ctx.tpPick.has(hk))) { if (playerWho(e)) { chosenPlayer(g, e, ctx, fuller); ctx.tpPick.set(hk, ctx.tpPick.get(e)); } else chosenPlayer(g, hk, ctx, fuller); } }
         // "If target opponent has more cards in hand than you, draw cards equal to the difference" (Balance of Power): the
@@ -1030,6 +1032,11 @@ function handCountKey(e) {
   if (of && /^target opponent, damage dealt this turn$/i.test(String(of.text || '').trim())) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_opponent' }, enumerable: false }); return n; }
   // T22: "the number of creatures target player controls" (Will of the Mardu): that player is a target of its own
   { const tm = of && /^target (player|opponent) controls$/i.exec(String(of.text || '').trim()); if (tm) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + tm[1].toLowerCase() }, enumerable: false }); return n; } }
+  // T115: "add X mana …, where X is the number of Islands target opponent controls" (Carpet of Flowers): the data files the count
+  // as the opponents' (of.controller 'opp', no words) with the effect's own target opponent; that one player's permanents
+  // (filter.js quantity n.tpCount), the player chosen as a target on the stack
+  { const tm = of && !of.text && of.controller === 'opp' && e.target && /^target_(opponent|player)$/.test(e.target.who || '') && /\bwhere x is the number of [a-z ]+? target (opponent|player) controls\.?$/i.exec(String(e.text || '').trim());
+    if (tm) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + tm[1].toLowerCase() }, enumerable: false }); if (!n.tpCount) Object.defineProperty(n, 'tpCount', { value: true, enumerable: false }); return n; } }
   const fm = n && n.kind === 'variable' && /^for each card in target (opponent|player)'s hand$/i.exec(String(n.formula || '').trim());     // Rousing Refrain
   if (!fm && (!of || of.zone !== 'hand')) return null;
   const m = fm || /\bfor each (?:[a-z]+ )?cards? in target (opponent|player)'s hand\b/i.exec(String(e.text || ''));
@@ -2699,6 +2706,11 @@ const OPS = {
       if (rd.what === 'self') hit = [ctx.src];
       else if (rd.what === 'attached') hit = [ctx.src && ctx.src.attachedTo];
       else if (rd.what === 'evt') hit = [ctx.evt && ctx.evt.obj];
+      else if (rd.what === 'proliferated') {   // T115: any number of those of yours that are still on the battlefield, chosen now
+        const cands = (ctx.proliferated || []).filter(o => onBf(o) && (o.home || g) === g);
+        hit = cands.length ? (g.pilot.chooseCreatures(g, cands, cands.length, 'permanent_optional', ctx, 'phase_out') || []).filter(o => cands.includes(o)) : [];
+        if (!hit.length) { g.note('    no permanent chosen to phase out'); return false; }
+      }
       else if (rd.what === 'pair') { const ev = ctx.evt || {}; hit = [ctx.src, ev.blocker, ev.attacker, ev.other, ev.obj].filter(o => o && o !== undefined); }
       else if (rd.what === 'it') {
         const picked = [...((ctx.picked && ctx.picked.entries()) || [])].filter(([k]) => k !== e).flatMap(([, v]) => v || []).filter(o => o && o.def);
@@ -4358,6 +4370,7 @@ const OPS = {
       const pick = g.pilot.chooseProliferate ? g.pilot.chooseProliferate(g, perms, players, ctx && ctx.src) : { perms: [], players: [] };
       const ps = (pick.perms || []).filter(o => perms.includes(o)), pl = (pick.players || []).filter(h => players.includes(h));
       for (const o of ps) for (const k of has(o.counters)) (o.home || g).addCounter(o, k, 1, { by: g });
+      if (ctx) for (const o of ps) (ctx.proliferated = ctx.proliferated || []).includes(o) || ctx.proliferated.push(o);   // T115: "had a counter put on them this way" (read/phase_out.js 'proliferated')
       for (const h of pl) { for (const k of has(h.you.pcounters)) h.givePlayerCounter(k, 1, { by: g }); if ((h.you.poison || 0) > 0) h.givePlayerCounter('poison', 1, { by: g }); }
       // the goldfish opponents' poison (no table): the AI gives each poisoned opponent one more
       if (!g.table) for (const o of g.livingOpps()) if (o.poison > 0) { o.poison++; g.checkOpp(o); }
@@ -4387,6 +4400,9 @@ const OPS = {
     // cast nonartifact spells", Karn, Legacy Reforged) and whether a snow permanent made it (107.4h) in the pool (mana.js tagUnit)
     { const rec = poolRec(g, e, ctx); if (rec) for (let i = 0; i < units.length; i++) units[i] = tagUnit(units[i], rec); if (rec && rec.only && ctx) ctx.manaOnly = true; }
     for (const u of units) g.you.pool.push(u);
+    // T115: "if you haven't added mana with this ability this turn" (Carpet of Flowers; filter.js 'ability_mana_none'): which
+    // ability of this object added mana, on which turn
+    { const at = ctx && (ctx.abilityText || (ctx.ability && ctx.ability.text)); if (units.length && ctx && ctx.src && at) (ctx.src.manaAddedBy = ctx.src.manaAddedBy || {})[at] = g.table ? g.table.turnId() : g.turnKey; }
     // "Until end of turn, you don't lose this mana as steps and phases end": these units stay (Game#emptyPool).
     const am = ctx && ctx.ability ? RM.ability(ctx.ability) : null;
     if ((e.rd && e.rd.lasts === 'turn') || (am && am.lasts === 'turn')) { g.you.keepUnits = (g.you.keepUnits || []).filter(k => k.key === g.turnKey).concat(units.map(u => ({ u, key: g.turnKey }))); if (ctx) ctx.manaKept = true; }
@@ -5612,6 +5628,24 @@ const OPS = {
     if (!e.modes || !e.modes.options) return false;
     const rd = RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def);
     if (RMODAL.blocked(e)) return skip(g, ctx, 'modal wording not read: ' + String(rd.unread || '').slice(0, 80));
+    // T115 (read/modal.js 'pay_or_top', Sylvan Library): choose N cards in your hand drawn this turn; for each, pay the life
+    // (only with that much life, 119.4) or put it on top of your library
+    if (rd.form === 'pay_or_top') {
+      if (ctx.announcing) return false;
+      const now = g.table ? g.table.turnId() : g.turnKey, cands = g.you.hand.filter(o => o.drawnTid === now);
+      const k = Math.min(rd.n, cands.length);
+      if (!k) { g.note('    no card in hand drawn this turn'); return false; }
+      const picks = (k === cands.length ? cands.slice() : (g.pilot.chooseDrawnBack ? g.pilot.chooseDrawnBack(g, cands, k, ctx.src) : cands.slice(-k))).filter(o => cands.includes(o)).slice(0, k);
+      while (picks.length < k) picks.push(cands.find(o => !picks.includes(o)));
+      for (const o of picks) {
+        if (o.zone !== 'hand') continue;
+        const pay = g.you.life >= rd.life && !!(g.pilot.choosePayLifeKeep && g.pilot.choosePayLifeKeep(g, o, rd.life, ctx.src));
+        if (pay) { g.note(`    pays ${rd.life} life to keep a card`); g.loseLife(rd.life, { pay: true }); }
+        else { g.move(o, 'library', { pos: 'top' }); if (g.you.library[0] !== o && g.you.library.includes(o)) { g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); } g.note('    puts a card on top of the library'); }
+      }
+      g.dirty();
+      return true;
+    }
     if (rd.form === 'by' && rd.first) return run(g, [].concat(e.modes.options[0]), rd.punish ? Object.assign(Object.create(ctx), { punishEither: rd.punish }) : ctx);   // (T27: the life loss with its way out, read/modal.js rd.punish)   // T3: one search, its zone chosen after (Dina's Guidance)
     // chosen on announcement at a table (700.2a); otherwise now. The modes run in printed order (picks are sorted), each
     // with its own targets: one whose targets are all gone does nothing, the others still resolve (608.2b).
