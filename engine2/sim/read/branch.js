@@ -441,6 +441,8 @@ const READ_TAIL = [
   [/^if you had (?:(\w+) or more ([a-z ,]+?)s|an? ([a-z ,]+?)) enter the battlefield under your control this turn$/, (m, t, raw) => entered(m[1] ? num(m[1]) : 1, m[2] || m[3], raw)],
   // "if an opponent controls four or more lands" (Tectonic Edge), "if an opponent controls a creature with flying" (Groundling
   // Pouncer): some opponent's permanents, counted as "you control …" is for yours
+  // T22: "If an opponent controls a Forest and you control an Island" (Submerge): both halves, each read on its own
+  [/^if (an opponent controls [a-z ]+?) and (you control [a-z ]+)$/, m => { const a = readText('if ' + m[1]), b = readText('if ' + m[2]); return a.k === 'text' || b.k === 'text' ? null : { k: 'and', parts: [a, b] }; }],
   [/^if an opponent controls (.+)$/, m => (/\bthat\b|same name|for each|more .* than|\byou\b/.test(m[1]) ? null : { k: 'opp_control', clause: m[1] })],
   // the source named by its own name, as the activated reader lower-cases it: "if kitsa's power is 3 or greater", "if gerrard
   // capashen is attacking": the ability's own permanent (filter.js checks the name is the source's)

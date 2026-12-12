@@ -197,5 +197,31 @@ row('Shadowheart, Dark Justiciar: draw X, X the sacrificed creature\'s power', (
   check('Shadowheart: no gaps', H.skips().length === 0, H.skips());
 });
 
+// ── alternative costs with a condition (T22's patch: read/cost.js otherManaAlt, read/branch.js "and" of two controls) ─────
+console.log('alternative cost "pay {B} rather than … if …" and "an opponent controls X and you control Y"');
+const L = require('../engine2/live/legal');
+for (const [n, ok] of [[7, true], [6, false]]) row('Blasphemous Edict ' + n, () => {   // 2n creatures on the battlefield
+  const H = mk({ me: ['Blasphemous Edict', 'Hill Giant x7'], op: ['Gray Ogre x7'], op2: [] }, { cards });
+  for (let i = 0; i < n; i++) { H.put('me:Hill Giant'); H.put('op:Gray Ogre'); }
+  const g = H.G('me'), o = H.put('me:Blasphemous Edict', 'hand');
+  for (const c of 'BBBBB') g.you.pool.push(c);
+  const info = L.altInfo(g, o, 'alt');
+  if (!ok) { const why = L.whyNotCast(g, o, 'alt'); check(`Blasphemous Edict: ${2 * n} creatures: paying {B} instead is not offered (${why})`, !!why && /not now/.test(why), why); g.you.pool.length = 0; return; }
+  check(`Blasphemous Edict: ${2 * n} creatures: castable for {B} (the alternative cost)`, !!info && info.cost && info.cost.generic === 0, info && info.cost);
+  g.you.pool.length = 0; g.you.pool.push('B');
+  g.cast(o, info); H.settle();
+  check('Blasphemous Edict for {B}: each player sacrifices thirteen creatures: every creature gone (WHO: both seats)', g.bf.filter(x => g.isCreature(x)).length === 0 && H.G('op').bf.filter(x => H.G('op').isCreature(x)).length === 0, { me: H.bf('me'), op: H.bf('op') });
+  check('Blasphemous Edict: no gaps', H.skips().length === 0, H.skips());
+});
+for (const [forest, island, ok] of [[true, true, true], [false, true, false], [true, false, false]]) row(`Submerge ${forest} ${island}`, () => {
+  const H = mk({ me: ['Submerge', 'Island'], op: ['Forest', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  if (island) H.put('me:Island'); if (forest) H.put('op:Forest');
+  H.put('op:Hill Giant');
+  const g = H.G('me'), o = H.put('me:Submerge', 'hand');
+  const info = g.castable(o, 'free_condition');
+  check(`Submerge: opponent Forest ${forest}, your Island ${island}: free cast ${ok ? 'offered' : 'not offered'}`, !!info === ok, !!info);
+  if (ok) { H.aim(g, 'op:Hill Giant'); g.cast(o, info); H.settle(); check('Submerge (free): the target creature on top of its owner\'s library', H.G('op').you.library[0] && H.G('op').you.library[0].def.name === 'Hill Giant', H.G('op').you.library.slice(0, 2).map(x => x.def.name)); }
+});
+
 console.log(`\nsim-part-t25: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
