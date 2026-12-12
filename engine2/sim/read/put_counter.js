@@ -217,6 +217,11 @@ function read(e, a, def, where, ptext, prev) {
     if (!(e.target && e.target.object && e.target.object.all)) { rd.unread = 'each creature target player controls: ' + text; return rd; }
   }
 
+  // T79: "Tap target creature defending player controls and put a stun counter on it" (Mjölnir): the data gave the counter a
+  // target of its own (the AI put it on another player's creature): "it" is the one target of the effect before it
+  if (prev && /^put (?:a|an|one|two|three|four|\d+) [^.]*?counters? on it$/.test(t) && prev.target && prev.target.n_targets === 1 && !prev.target.up_to && prev.target.object && /\btarget\b/.test(lc(prev.text))
+    && e.target && e.target.who === 'any' && e.target.n_targets === 1) { rd.anaphor = 'prev'; Object.defineProperty(rd, 'prevE', { value: prev, enumerable: false, configurable: true }); }
+
   // ── replacements that change how many counters are put (616) ──
   if (where === 'replacement' && /\bwould (?:be )?(?:put|get)\b/.test(aw) && /\b(twice|three times|that many plus|half that many)\b/.test(aw + ' ' + formula)) {
     // the sentence of the ability that this effect is (Vorinclex: "… twice that many …. If an opponent would … half …")

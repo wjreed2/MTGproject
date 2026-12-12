@@ -855,7 +855,7 @@ function ownAmount(g, r, ctx) {
     return h.bf.filter(o => !(r.other && o === src) && ppFits(h, o, r.nn, src)).length;
   }
   // T47: a sum of two parts (read/amount.js sumPart), each counted as its own amount
-  if (r.what === 'sum') { if (r.unread) return null; let k = 0; for (const p of r.parts) { const v = ownAmount(g, p, ctx); if (v == null) return null; k += v; } return k; }
+  if (r.what === 'sum') { if (r.unread) return null; let k = 0; for (const [i, p] of r.parts.entries()) { const v = ownAmount(g, p, ctx); if (v == null) return null; k += r.neg && r.neg[i] ? -v : v; } return k; }   // (T79 neg: '<count> minus <count>')
   // T47: the distinct values among permanents (ppFamily nouns): mana values, powers, colours, card types, basic land types
   if (r.what === 'count' && r.count === 'distinct') {
     let h = g; if (r.who !== 'you') { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; }
@@ -2007,7 +2007,8 @@ function condition(g, cond, ctx) {
   const mm = /^([a-z0-9_+\/]+)(>=|<=|==|=|>|<)(\d+)$/.exec(metric);
   // (T27: the data's metric counts the caster's own; a reading that names another player ("if its controller has three or
   // more poison counters", Bring the Ending) is evaluated from its words)
-  if (mm && !(RB.read(cond) && RB.read(cond).k === 'poison')) { const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
+  if (mm && !(RB.read(cond) && (RB.read(cond).k === 'poison' || RB.read(cond).k === 'that_pl'))) {   // (T79: the metric counts the caster's own hand / life; 'that player has …' is another player's (Davriel, Misers' Cage))
+    const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   { const rd = RB.read(cond); if (rd && rd.k !== 'text') { const r = evalRd(g, rd, ctx, src); if (r !== undefined) return r; } }
   // The rest of the wordings: read/branch.js matched each of its WORDS patterns once (RB.words); W(i) is pattern i's match.
   const W = i => RB.words(cond)[i];

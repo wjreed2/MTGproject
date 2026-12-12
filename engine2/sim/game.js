@@ -5673,12 +5673,23 @@ class Game {
       // (creatures of a colour the spell's coloured symbols need are kept for those, below)
       const paysPip = o => cost.pips.some(p => String(p).split('').some(ch => (o.def.colors || []).includes(ch)));
       idle.sort((a, b) => (paysPip(a) ? 1 : 0) - (paysPip(b) ? 1 : 0));
+      const cv0 = convoke.slice(), g0 = cost.generic, p0 = cost.pips.slice();
       const cv = idle.slice(0, cost.generic); convoke = convoke.concat(cv); cost.generic -= cv.length;
       // 702.51a: a creature tapped for convoke pays {1} or one mana of its colour; with the mana left short, coloured
       // symbols too (each by an idle creature of that colour not already tapped for it).
       if (!this.planPay(cost, obj)) for (let i = cost.pips.length - 1; i >= 0; i--) {
         const p = cost.pips[i], c = idle.find(o => !convoke.includes(o) && String(p).split('').some(ch => (o.def.colors || []).includes(ch)));
         if (c) { convoke.push(c); convokePips.push(cost.pips.splice(i, 1)[0]); if (this.planPay(cost, obj)) break; }
+      }
+      // T94: still short because a creature of a needed colour went to {1} while the mana could pay that {1} (Stoke the Flames
+      // with one red creature and a mana elf): coloured symbols first, then {1} from the creatures left
+      if (!this.planPay(cost, obj)) {
+        const cv2 = cv0.slice(), pips = p0.slice(), cp2 = [];
+        for (let i = pips.length - 1; i >= 0; i--) { const c = idle.find(o => !cv2.includes(o) && String(pips[i]).split('').some(ch => (o.def.colors || []).includes(ch))); if (c) { cv2.push(c); cp2.push(pips.splice(i, 1)[0]); } }
+        const c2 = Object.assign({}, cost, { pips, generic: g0 });
+        const rest = idle.filter(o => !cv2.includes(o));
+        while (c2.generic > 0 && rest.length && !this.planPay(c2, obj)) { cv2.push(rest.shift()); c2.generic--; }
+        if (this.planPay(c2, obj)) { convoke = cv2; convokePips = cp2; cost.pips = c2.pips; cost.generic = c2.generic; }
       }
     }
     if (cost.phy && cost.phy.length) { const c2 = this.phyChoice(cost, obj, c => this.planPay(c, obj)); if (!c2) return null; Object.assign(cost, c2); }

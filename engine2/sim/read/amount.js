@@ -319,6 +319,16 @@ function readOf(n) {
       if (parts.some(p => !p || p.unread)) out.unread = words;
       return out;
     } }
+  // T79: '<count> minus <count>' (Dark Suspicions: "the number of cards in that player's hand minus the number of cards in your
+  // hand" was counted as 0): the difference when each part is read by a family of its own, else unread
+  { const dm = /^(the number of .+?) minus (the number of .+)$/.exec(s);
+    if (dm && !/\b(?:plus|minus)\b/.test(dm[1]) && !/\b(?:plus|minus)\b/.test(dm[2])) {
+      const parts = [dm[1], dm[2]].map(sumPart);
+      const out = { what: 'sum', parts, neg: [false, true], words };
+      if (n.kind === 'x') { out.x = true; out.from = 'words'; }
+      if (parts.some(p => !p || p.unread)) out.unread = words;
+      return out;
+    } }
   // T85: "for each land you control and each land card in your graveyard" (Multani), "each other Zombie you control and each
   // Zombie card in your graveyard" (Unbreathing Horde): the sum of both counts (the older branches counted the first only);
   // read only when each part is read by a family of its own, else unread
@@ -531,6 +541,15 @@ function each(def, fn) {
 function parse(def) {
   const t = lc(def && def.text); ROUND_TEXT = /\bround (?:all halves |each )?down\b|\bround down each time\b/.test(t) ? 'down' : /\bround (?:all halves |each )?up\b|\bround up each time\b/.test(t) ? 'up' : null;
   try { each(def, null); } finally { ROUND_TEXT = null; }
+  // T79: a count the data filed with no words and no player ("the number of artifacts they control" as artifacts, anyone's:
+  // Ancient Runes dealt 0) while the effect's own words count the player the effect is about: read those words (ppRead)
+  each(def, (e, r, k) => {
+    if (k !== 'n' || !r || r.what !== 'count' || !e.n || e.n.kind !== 'count' || (e.n.of && e.n.of.text)) return;
+    const m = /\b(?:equal to |for each )?(the number of [a-z ,\/-]+? (?:they control|that player controls|that opponent controls))\b/.exec(lc(e.text));
+    if (!m) return;
+    const pp = ppRead(core(m[1].replace(/that opponent controls$/, 'that player controls')), m[1], false);
+    e.n.rda = pp ? Object.assign(pp, { lock: r.lock, t47: true }) : Object.assign({}, r, { unread: m[1] });
+  });
   // P35f: a replacement's "for each card revealed / exiled this way" ("As this creature enters, you may reveal …. It enters with
   // a counter for each card revealed this way", Arsenal Thresher): the reveal is another replacement with no shared record: unread
   // and so is a cost reduction's (the exile is a cost paid before any record: March of Otherworldly Light) and a mana

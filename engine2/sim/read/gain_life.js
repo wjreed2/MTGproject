@@ -78,6 +78,8 @@ function tpCount(t) {
 // Who, from the words that start a clause (the subject of "gains" / "loses" / "life total becomes").
 const SUBJECTS = [
   [/^(?:and |then )?you(?: each)?\b/, 'you'],
+  // T79: "each of its controller's opponents draws a card and gains 2 life" (Bounty Board): every player but that controller
+  [/^(?:and |then )?each of (?:its|that (?:creature|permanent)'s) controller'?s opponents\b/, 'opps_of_ctl'],
   [/^(?:and |then )?(?:each|all) (?:of )?(?:your )?opponents?\b/, 'opps'],
   [/^(?:and |then )?your opponents\b/, 'opps'],
   [/^(?:and |then )?(?:each|all) players?\b/, 'all'],
