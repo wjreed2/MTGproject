@@ -154,6 +154,7 @@ const READ = [
   [/^if (the gift was promised|the gift wasn'?t promised) and (.+)$/, m => { const a = readText('if ' + m[1]), b = readText('if ' + m[2]); return a.k === 'paid' && b.k !== 'text' ? { k: 'and', parts: [a, b] } : null; }],
   [/^if you didn'?t cast it from your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true, own: true })],
   [/^(?:addendum — )?if you cast (?:this spell|it) during your main phase$/, () => ({ k: 'cast_main' })],   // (K8b: "if you cast it", Sentinel's Mark's enters trigger)
+  [/^if you controlled (an? [a-z]+) as you cast this spell$/, m => ({ k: 'control', clause: m[1] })],   // Faerie Fencing: read on resolution, as the commander case is
   [/^if you control a commander(?: as you cast this spell)?$/, () => ({ k: 'commander' })],
   // "if an opponent has cast a blue or black spell this turn" (Veil of Summer); "if you control a green or blue permanent"
   // (Hungering Yeti); "if you control a permanent with flash" (Mutual Destruction)

@@ -836,6 +836,20 @@ console.log('Koll, the Forgemaster condition');
   check('…a bare Hill Giant dies: stays in the graveyard', hg.zone === 'graveyard', hg.zone);
 }
 
+// ───────────────────────────── Faerie Fencing condition ─────────────────────────────
+console.log('Faerie Fencing condition');
+{
+  const { t, g, put } = pod([['Faerie Fencing', 'Faerie Seer', 'Hill Giant'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0];
+  const ff = put(me, 'Faerie Fencing', 'hand');
+  const c = { text: 'if you controlled a Faerie as you cast this spell' };
+  check('Faerie Fencing: no Faerie: false', F.condition(me, c, { src: ff }) === false);
+  put(me, 'Hill Giant');
+  check('…a Giant is no Faerie: false', F.condition(me, c, { src: ff }) === false);
+  put(me, 'Faerie Seer');
+  check('…Faerie Seer on the battlefield: true', F.condition(me, c, { src: ff }) === true);
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
