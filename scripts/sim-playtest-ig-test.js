@@ -337,6 +337,46 @@ console.log('Obstinate Gargoyle / Skyward Spider');
   check('with a counter: flying', me.hasKw(a, 'flying') && me.hasKw(b, 'flying'));
   for (const n of ['Obstinate Gargoyle', 'Skyward Spider']) check(n + ': nothing flagged', !skipsOf(me, n).length, skipsOf(me, n));
 }
+// ───────────── "as long as you've committed a crime this turn" (Omenport Vigilante, Slickshot Vault-Buster) (39, 11 Dec) ─────────────
+console.log('Omenport Vigilante / Slickshot Vault-Buster');
+{
+  const { t, g, put } = pod([['Omenport Vigilante', 'Slickshot Vault-Buster', "Ob Nixilis's Cruelty"], ['Craw Wurm']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Swamp', 3);
+  const v = put(me, 'Omenport Vigilante'), s = put(me, 'Slickshot Vault-Buster'), w = put(op, 'Craw Wurm'); me.dirty();
+  check('no crime yet: no double strike, 1/4', !me.hasKw(v, 'double strike') && pt(s) === '1/4', pt(s));
+  cast(t, me, put, "Ob Nixilis's Cruelty", w); resolveAll(t, me); me.dirty();
+  check('after targeting an opponent\'s creature: double strike, 3/4', me.hasKw(v, 'double strike') && pt(s) === '3/4', pt(s));
+  t.active = op; me.dirty();
+  check('another turn: gone again', !me.hasKw(v, 'double strike') && pt(s) === '1/4', pt(s));
+  t.active = me;
+  for (const n of ['Omenport Vigilante', 'Slickshot Vault-Buster']) check(n + ': nothing flagged', !skipsOf(me, n).length, skipsOf(me, n));
+}
+// ───────────── "as long as you control a Desert or there is a Desert card in your graveyard" (Solitary Camel, Sidewinder Naga) (39, 11 Dec) ─────────────
+console.log('Solitary Camel / Sidewinder Naga');
+{
+  const { g, put } = pod([['Solitary Camel', 'Sidewinder Naga', 'Desert'], ['Hill Giant']]);
+  const me = g[0];
+  const c = put(me, 'Solitary Camel'), n = put(me, 'Sidewinder Naga'); me.dirty();
+  check('no Desert: no lifelink, Naga 3/2', !me.hasKw(c, 'lifelink') && pt(n) === '3/2' && !me.hasKw(n, 'trample'), pt(n));
+  const d = put(me, 'Desert'); me.dirty();
+  check('a Desert on the battlefield: lifelink, Naga 4/2 trample', me.hasKw(c, 'lifelink') && pt(n) === '4/2' && me.hasKw(n, 'trample'), pt(n));
+  me.move(d, 'graveyard'); me.flush(); me.dirty();
+  check('a Desert card in the graveyard: the same', me.hasKw(c, 'lifelink') && pt(n) === '4/2', pt(n));
+  for (const x of ['Solitary Camel', 'Sidewinder Naga']) check(x + ': nothing flagged', !skipsOf(me, x).length, skipsOf(me, x));
+}
+// ───────────── "has hexproof as long as it hasn't dealt damage yet" (Karakyk Guardian, Palladia-Mors) (39, 11 Dec) ─────────────
+console.log('Karakyk Guardian / Palladia-Mors');
+{
+  const { t, g, put } = pod([['Karakyk Guardian', 'Palladia-Mors, the Ruiner'], ['Hill Giant']]);
+  const me = g[0], op = g[1];
+  const k = put(me, 'Karakyk Guardian'), p = put(me, 'Palladia-Mors, the Ruiner'); me.dirty();
+  check('fresh: hexproof', me.hasKw(k, 'hexproof') && me.hasKw(p, 'hexproof'));
+  const l0 = op.you.life;
+  attackWith(t, me, [[k, op]]); me.dirty();
+  check('the Guardian dealt combat damage: no hexproof; Palladia-Mors still has it', op.you.life < l0 && !me.hasKw(k, 'hexproof') && me.hasKw(p, 'hexproof'), [l0, op.you.life]);
+  for (const x of ['Karakyk Guardian', 'Palladia-Mors, the Ruiner']) check(x + ': nothing flagged', !skipsOf(me, x).length, skipsOf(me, x));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {

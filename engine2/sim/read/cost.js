@@ -416,6 +416,12 @@ function readReduction(e, a, def) {
   // ability that reads the whole sentence as free (Geode Golem, Isochron Scepter, Dauthi Voidwalker): that part casts it free.
   if (a.kind !== 'static' && /\bwithout paying (?:its|their) mana costs?\b/i.test(text) && freeSibling(e, a)) return { scope: 'by', by: 'play_from_zone' };
   if (a.kind === 'activated' || a.kind === 'mana') return /this ability costs/i.test(both) || !text ? { scope: 'ability', by: 'activated' } : { unread: 'reduction in an activated ability: ' + (text || at).slice(0, 160) };
+  // T30: "If you cast a spell this way, you may spend mana as though it were mana of any color to cast it" split from the
+  // play_from_zone effect of the same ability (Brainstealer Dragon): that effect's permission carries it (rd.anyMana)
+  if (a.kind !== 'static' && /^you may spend mana as though it were mana of any (?:colou?r|type) to cast (?:it|that spell|them|those spells)\.?$/i.test(trim(text))) {
+    const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects);
+    if (pz.some(x => x.rd && x.rd.anyMana && !x.rd.unread)) return { scope: 'by', by: 'play_from_zone', anyMana: true };
+  }
   if (a.kind !== 'static') return { unread: 'reduction made by a ' + (a.kind || 'one-shot') + ' ability: ' + (text || at).slice(0, 160) };
   // Omniscience: spells from your hand for nothing (Game#spellCost); Darksteel Monolith's {0} once each turn (Game#monolithPick);
   // Aluren (a table rule: read/restriction.js lock 'aluren').
@@ -429,6 +435,11 @@ function readReduction(e, a, def) {
   // paying its mana cost": Obscuring Haze): read/cost.js alternative reads the line (Game#castable's free_condition)
   if (/\bwithout paying (?:its|this spell'?s) mana cost\b/i.test(text) && ((def && def.alternative) || []).some(al => { const r = alternative(al, def); return r && !r.unread && lc(al.text).replace(/\.$/, '').includes(lc(text).trim().replace(/\.$/, '')); })) return { scope: 'by', by: 'cost' };
   if (/^once each turn, you may pay \{0\} rather than pay the mana cost for a colorless spell you cast from your hand\.?$/i.test(trim(at))) return { scope: 'by', by: 'monolith' };
+  // T30: "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast with mana value X or less, where X
+  // is the number of time counters on this enchantment" (As Foretold, 1 card): once each turn PER SOURCE (Game#freeOnceSrc),
+  // a spell its controller casts from hand or the command zone (commander tax is still owed, 903.8)
+  { const q = /^once each turn, you may pay \{0\} rather than pay the mana cost for a spell you cast with mana value x or less, where x is the number of ([a-z]+) counters on this (?:enchantment|artifact|creature|permanent)\.?$/i.exec(trim(at).replace(/\s+/g, ' '));
+    if (q) return { scope: 'by', by: 'free_once', counter: lc(q[1]) }; }
   if (/any player may cast creature spells with mana value 3 or less without paying their mana costs/i.test(at)) return { scope: 'by', by: 'restriction' };
   if (/^affinity for /i.test(both.trim()) || /^affinity for /i.test(at.trim())) return { scope: 'affinity' };   // the keyword's count (Game#spellCost)
   if (/this spell costs/i.test(both)) {

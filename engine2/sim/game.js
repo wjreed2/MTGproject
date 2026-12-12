@@ -677,6 +677,7 @@ class Game {
         if (STATIC_MOOT.has(e.op) || (e.op === 'restriction' && d.notCreatureWhile)) continue;
         if (e.op === 'attach' && /^enchant /i.test(String(e.text || rec.a.text || '').trim())) continue;     // what it enchants: chosen as it resolves
         if (e.op === 'cost_reduction' && !rec.a.applies_to && !(e.target && e.target.object) && (RC.read(e, rec.a, d).scope === 'spells' || RC.read(e, rec.a, d).scope === 'self')) continue;
+        if (e.op === 'cost_reduction' && RC.read(e, rec.a, d).by === 'free_once') continue;   // its "once each turn" is Game#freeOnceSrc's
         if (R.classifyStatic(rec, e)) continue;
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
@@ -1344,6 +1345,13 @@ class Game {
       if (k.abilities && !obj.frontDef.cloneGrants) { const d0 = obj.def, key = '_ab' + k.abilities.join('|'); obj.def = d0[key] || (d0[key] = (() => {
         const extra = require('./cards').tokenDef({ name: d0.name, types: [...d0.types].map(t => t.charAt(0).toUpperCase() + t.slice(1)).join(' '), abilities_text: k.abilities.join('\n') }), nd = Object.create(d0);
         for (const f of ['triggers', 'activated', 'statics', 'replacements']) if ((extra[f] || []).length) nd[f] = (d0[f] || []).concat(extra[f].map((r, i) => Object.assign({}, r, { idx: 'cg' + f + i })));
+        // T30: a quoted triggered ability the token reader cannot build from the words is the clone's own grant_ability reading
+        // of it (read/grant_ability.js form clone_except; its st.rec: Estrid's Invocation's upkeep flicker)
+        if (!['triggers', 'activated', 'statics', 'replacements'].some(f => (extra[f] || []).length)) {
+          const gt = [];
+          for (const e of rec.a.effects || []) if (e && e.op === 'grant_ability') { const gd = GA.of(e, rec.a, obj.frontDef, 'replacements'); if (gd && gd.form === 'clone_except' && gd.st && gd.st.kind === 'grant_trigger' && gd.st.rec) gt.push(Object.assign({}, gd.st.rec, { idx: 'cgt' + gt.length, a: Object.assign({}, gd.st.rec.a, { effects: JSON.parse(JSON.stringify(gd.st.rec.a.effects || []), (kk, v) => (kk === 'rd' ? undefined : v)) }) })); }   // (fresh effects: read in the trigger's own words, not the replacement's)
+          if (gt.length) nd.triggers = (d0.triggers || []).concat(GA.readStandIn(d0, gt));
+        }
         nd.text = [d0.text].concat(k.abilities).filter(Boolean).join('\n'); return nd; })()); }
       // T2 (707.9b): its name (Chameleon, Sakashima), legendary (Sakashima), card types that replace its own (Machine God's
       // Effigy "it's an artifact": not a creature), and X counters as it enters (Altered Ego)
@@ -1360,7 +1368,10 @@ class Game {
     }
     if (obj.def.isCreature) this.turnLog('entered').push({ def: obj.def, obj, token: !!obj.isToken });
     this.turnLog('perm').push({ def: obj.def, obj });   // P33b: every permanent that entered under this player's control this turn
-    if (obj.def.isLand) this.landEnteredKey = this.table ? this.table.turnId() : this.turnKey;   // "if you had a land enter the battlefield under your control this turn"
+    if (obj.def.isLand) this.landEnteredKey = this.table ? this.table.turnId() : this.turnKey;
+    // T31: what entered under this player's control this turn ("as long as you had another creature enter the battlefield under
+    // your control this turn", Saddled Rimestag; "as long as an artifact entered …", Sentinel Sarah Lyons): read/branch.js turn entered
+    { const k = this.table ? this.table.turnId() : this.turnKey; if (!this.enteredLog || this.enteredLog.key !== k) this.enteredLog = { key: k, list: [] }; this.enteredLog.list.push({ o: obj, types: [...obj.def.types] }); }   // "if you had a land enter the battlefield under your control this turn"
     obj.sick = true; obj.enteredTurn = this.turn; obj.enteredTid = this.table ? this.table.turnId() : this.turnKey;
     // "Lands you control enter untapped" (Spelunking) is a replacement its controller applies last (616.1), over the land's own
     // "enters tapped", an opponent's lock and an effect's "put it onto the battlefield tapped" (P44).
@@ -3045,7 +3056,7 @@ class Game {
         if (rdA) {
           if (rdA.unread) { if (event === tr.event) this.skip(src.def.frontName || src.def.name, 'attack trigger not read: ' + rdA.unread); continue; }
           if (!rdA.hear.includes(event)) continue;
-          if (!onBf && !(src.zone === 'command' && isEminence(rec))) continue;
+          if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(src.emblem && event === 'attack')) continue;   // T30: a player's trigger for a while (Summon: Leviathan) hears attacks
           if (!TATK.fits(this, rdA, evt, src, F, event)) continue;
           if (tr.once_each_turn && !rdA.first && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
@@ -3361,6 +3372,7 @@ class Game {
       let crime = (objs || []).some(x => x && !x.kind && x.def && ((x.zone === 'battlefield' && (x.home || this) !== this) || (x.zone === 'graveyard' && (x.home || this) !== this)));
       if (!crime && ctx && ctx.tpPick) for (const p of ctx.tpPick.values()) if (p && p.opp) crime = true;
       if (!crime && ctx && ctx.picked) for (const xs of ctx.picked.values()) for (const p of xs || []) if (p && ((p.player && p.player !== this) || (p.def && (p.home || this) !== this && (p.zone === 'battlefield' || p.zone === 'graveyard')))) crime = true;
+      if (crime) this.crimeKey = this.table ? this.table.turnId() : this.turnKey;   // "as long as you've committed a crime this turn" (filter.js turn/crime)
       if (crime && this.listens('commits_crime')) this.emit('commits_crime', { controller: 'you', spell: spell || null });
     }       // ward (702.21): one trigger per instance, on the warded permanent's controller; sits on the same event as read/trigger_becomes_target.js
     if (!this.listens('becomes_target')) return;
@@ -3441,6 +3453,31 @@ class Game {
     this.shuffle(rest);
     for (const c of rest) this.move(c, 'library', { bottom: true });
     this.flush();
+  }
+  /**
+   * As Foretold (read/cost.js by 'free_once'): the source on this seat's battlefield, not yet used this turn, that lets obj
+   * be cast for {0}: obj's mana value is at most the source's counters of its kind, and obj is the best such spell (the
+   * highest mana value the pilot would cast, from hand or the command zone), so the once-a-turn use is not wasted.
+   */
+  freeOnceSrc(obj) {
+    const d = obj.def;
+    if (!d || d.isLand || d.noCost || !(d.mv > 0) || (obj.zone !== 'hand' && obj.zone !== 'command')) return null;
+    for (const o of this.bf) {
+      const rk = freeOnce(o.def);
+      if (!rk || o.freeOnceKey === this.turnKey) continue;
+      const x = (o.counters || {})[rk.counter] || 0;
+      if (d.mv > x) continue;
+      let best = null;
+      for (const c of this.you.hand.concat(this.you.command)) {
+        const cd = c.def;
+        if (!cd || cd.isLand || cd.noCost || !(cd.mv > 0) || cd.mv > x) continue;
+        if (cd.isPermanent && cd.isLegendary && this.bf.some(b => b.def.name === cd.name)) continue;
+        if (c !== obj && this.pilot.wouldCast && !this.pilot.wouldCast(this, c)) continue;
+        if (!best || cd.mv > best.def.mv) best = c;
+      }
+      if (best === obj || (best && best.def.mv === d.mv)) return o;
+    }
+    return null;
   }
   /**
    * Darksteel Monolith: once each turn, one colourless spell from hand for {0}. The pilot spends it on the
@@ -4965,6 +5002,8 @@ class Game {
     if ((mode === 'hand' || mode === 'command' || mode == null) && d.isCreature && d.mv <= 3 && this.table && this.table.locked(this, 'aluren')) base = parseCost('');
     // Darksteel Monolith: once each turn, {0} for a colourless spell cast from hand — kept for one worth it.
     if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && this.monolithKey !== this.turnKey && isColourless(d) && this.bf.some(o => monolith(o.def)) && this.monolithPick() === obj) base = parseCost('');
+    // As Foretold (read/cost.js by 'free_once'): once each turn per source, {0} for a spell with mana value up to its counters
+    if ((mode === 'hand' || mode === 'command' || mode == null) && this.freeOnceSrc(obj)) base = parseCost('');
     // Dracogenesis / Rooftop Storm: spells of a kind for nothing, cast from hand or the command zone (commander tax is still owed)
     if ((mode === 'hand' || mode === 'command' || mode == null) && this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => { if (e.op !== 'cost_reduction') return false; const rk = RC.read(e, r.a, o.def); return rk.scope === 'omni' && rk.kinds && rk.kinds.types.every(t => d.types.has(t)) && rk.kinds.subs.every(x => (d.subLc || []).includes(x) || (d.subLc || []).includes(x.replace(/s$/, '')) || !!d.changeling); }) && this.active(o, r)))) base = parseCost('');
     if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && (this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => e.op === 'cost_reduction' && RC.read(e, r.a, o.def).scope === 'omni' && !RC.read(e, r.a, o.def).kinds) && this.active(o, r))) || (this.bf.length && this._rulesText('omni', /\byou may cast spells from your hand without paying their mana costs\b/i, true)) || (this.emblems || []).some(em => /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')))) base = parseCost('');   // Omniscience, Tamiyo's emblem
@@ -5709,6 +5748,7 @@ class Game {
     const realName = obj.def.name;
     if (info.mode === 'facedown') this.putFaceDown(obj, info.morph);
     if (castFrom === 'hand' && (info.mode === 'hand' || info.mode == null) && info.cost.generic + info.cost.pips.length === 0 && obj.def.mv > 0 && this.monolithKey !== this.turnKey && isColourless(obj.def) && this.bf.some(o => monolith(o.def))) { this.monolithKey = this.turnKey; this.note(`    Darksteel Monolith: ${obj.def.name} for {0}`); }
+    else if ((castFrom === 'hand' || castFrom === 'command') && ['hand', 'command', null, undefined].includes(info.mode)) { const fo = this.freeOnceSrc(obj); if (fo) { fo.freeOnceKey = this.turnKey; this.note(`    ${fo.def.name}: ${obj.def.name} for {0} rather than its mana cost`); } }
     if (info.mode === 'foretell_exile') {
       this.pay(info.plan);
       this.note(`foretell ${obj.def.name} (exiled face down for {${info.cost.generic}})`);
@@ -8557,6 +8597,8 @@ const exertSettled = q => Object.assign({}, q, { rec: Object.assign({}, q.rec, {
 // Syr Konrad's other two halves: a creature card reaching any graveyard from off the battlefield, or leaving yours.
 // Darksteel Monolith's "once each turn, … {0} rather than … for a colorless spell" (read/cost.js by 'monolith').
 const monolith = d => (d._monolith == null ? (d._monolith = (d.statics || []).some(r => (r.a.effects || []).some(e => e.op === 'cost_reduction' && RC.read(e, r.a, d).by === 'monolith'))) : d._monolith);
+// As Foretold's "once each turn, {0} … mana value X or less, where X is the number of <kind> counters on this" (by 'free_once').
+const freeOnce = d => { if (d._freeOnce === undefined) { d._freeOnce = null; for (const r of d.statics || []) for (const e of r.a.effects || []) { if (e.op !== 'cost_reduction') continue; const rk = RC.read(e, r.a, d); if (rk && rk.by === 'free_once') d._freeOnce = rk; } } return d._freeOnce; };
 // "reveal a colorless creature card from your hand", "reveal a Dinosaur card from your hand or pay {1}".
 const COLOUR_WORD = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 // "Behold a/an <type> [and exile it]": choose a <type> you control or reveal a <type> card from your hand.

@@ -1336,7 +1336,9 @@ function ownTargets(g, e, ctx, opts) {
     // "it gets…" — the object the trigger is about, else the source itself.
     if (!f && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && ctx.evt.obj !== ctx.src && (!creatureOnly || g.isCreature(ctx.evt.obj))
         && /\b(it|that creature|that permanent)\b/i.test(e.text || ctx.parentText || '')) return untargeted([ctx.evt.obj]);
-    if (f || who === 'you' || who == null) return untargeted(ctx.src && ctx.src.zone === 'battlefield' && (!creatureOnly || g.isCreature(ctx.src) || (opts && opts.selfAny)) ? [ctx.src] : []);
+    // (T31: "Target creature gets +1/+1 … That creature gets an additional +4/+4 …" (Wild Might): the anaphor of a spell is what the
+    // effect before it targeted, below; never the spell itself)
+    if ((f || who === 'you' || who == null) && !(isAnaphor(e) && ctx.aimed && ctx.aimed.length)) return untargeted(ctx.src && ctx.src.zone === 'battlefield' && (!creatureOnly || g.isCreature(ctx.src) || (opts && opts.selfAny)) ? [ctx.src] : []);
   }
   // Wand of Orcus: "it (equipped creature) and Zombies you control": the creature it is attached to, and every one of the others.
   if (f && /^it \((?:equipped|enchanted) creature\) and [a-z]+s you control$/i.test(String(f.text || '').trim()) && f.sub && f.sub.length) {
@@ -9728,6 +9730,16 @@ function runList0(g, list, ctx) {
       } }
     // A tax an opponent may pay to stop this: let them decide.
     const otax = e.condition && e.op !== 'counter_spell' ? RB.read(e.condition) : null;
+    // T31: "Unless any player pays {2}, …" (Rhystic Tutor, Rhystic Cave, Icy Prison; read/branch.js any_pay): each opponent in turn
+    // order may pay (the first who does stops it); the controller's own option to stop their own effect is not offered
+    if (otax && otax.k === 'any_pay' && !ctx.announcing) {
+      const tk = 'any|' + String(e.condition.text);
+      let paid = ctx.taxOnce && ctx.taxOnce.has(tk) ? ctx.taxOnce.get(tk) : null;
+      if (paid == null) { const c = parseCost(otax.mana.toUpperCase()), n = c.generic + c.pips.length; paid = false;
+        for (const opp of g.livingOpps()) if (g.oppPays(opp, n, { kind: 'other', src: ctx.src, effect: e, by: g })) { paid = true; break; }
+        (ctx.taxOnce = ctx.taxOnce || new Map()).set(tk, paid); }
+      if (paid) { ctx.prevDid = false; continue; }
+    }
     const tax = e.op === 'counter_spell' ? counterTax(g, e, ctx) : otax && otax.k === 'opp_tax' ? { n: null, per: otax.per } : !(e.rd && e.rd.condRead) && oppTax(g, e, ctx);     // (a condition a part's reader owns is not a tax: Flay, read/discard.js)   // (a counter's tax is read/counter_spell.js's rd.unless)
     if (tax) {
       // "Counter target spell unless its controller pays {3}": the player whose spell it is.
