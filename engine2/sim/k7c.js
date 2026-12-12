@@ -213,6 +213,8 @@ const VERIFIED = new Set([
   "Alphinaud Leveilleur", "Pippin, Warden of Isengard", "Brallin, Skyshark Rider", "Frodo, Adventurous Hobbit", "Toothy, Imaginary Friend",
   "Coruscation Mage", "Starscape Cleric", "Tender Wildguide", "Zurgo Stormrender", "Bone-Cairn Butcher", "Archpriest of Shadows", "Guardian Scalelord",
   "Galadhrim Brigade", "Marionette Master",
+  // T100: scripts/sim-playtest-k7c-test.js (three seats)
+  "Space Marine Devastator", "Pawpatch Recruit", "Warren Warleader", "Endless Foot Assault", "Alisaie Leveilleur",
 ]);
 const KEYS = ['fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with'];
 function audit(def) {
