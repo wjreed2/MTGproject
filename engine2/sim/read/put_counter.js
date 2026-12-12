@@ -330,7 +330,8 @@ function read(e, a, def, where, ptext, prev) {
   }
   // ── this permanent enters with counters (614.1c) ──
   // (a static the data filed for "This creature enters with X +1/+1 counters on it", Hangarback Walker: the same replacement)
-  const selfEnters = where === 'static' && /^this [a-z]+(?: [a-z]+)? enters with (?!an? additional\b)/.test(aw);
+  // (T100: "This creature escapes with two +1/+1 counters on it" (Woe Strider, 702.138c): the same, its condition read as 'escaped')
+  const selfEnters = where === 'static' && (/^this [a-z]+(?: [a-z]+)? enters with (?!an? additional\b)/.test(aw) || (/^this [a-z]+ escapes with (?:an?|\w+) [^.]*counters? on it\.?$/.test(aw) && !!e.condition && require('./branch').readText(String(e.condition.text || '')).k === 'paid'));
   if (where === 'replacement' || selfEnters) {
     const x = extraOf(at) || (text && extraOf(text));
     if (x && x.unread) { rd.unread = 'enters with additional counters, ' + x.unread; return rd; }

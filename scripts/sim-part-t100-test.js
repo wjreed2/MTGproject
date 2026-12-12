@@ -71,5 +71,73 @@ console.log('Aggravate: 1 damage to each creature target player controls; each c
   check('…the damaged Hill Giant must attack this turn; the other seat\'s and your own do not; no filter gap', g[1].hasKw(hg, 'must_attack') && !g[2].hasKw(h2, 'must_attack') && !me.hasKw(mine, 'must_attack') && !skipsOf(me, 'Aggravate').length, [g[1].hasKw(hg, 'must_attack'), g[2].hasKw(h2, 'must_attack'), skipsOf(me, 'Aggravate')]);
 }
 
+console.log("Thassa's Oracle: X is your devotion to blue, counted as the trigger resolves (no X paid)");
+for (const libN of [2, 3]) {
+  const { t, g, put } = pod([["Thassa's Oracle"], ['Hill Giant'], ['Hill Giant']]);
+  const me = g[0]; while (me.you.library.length > libN + 1) me.you.library.splice(me.you.library.findIndex(o => o.def.name !== "Thassa's Oracle"), 1);
+  const th = me.you.library.find(o => o.def.name === "Thassa's Oracle"); me.move(th, 'battlefield'); me.flush(); t.settle(); me.flush();
+  if (libN === 2) check('devotion to blue 2, two cards left in the library: you win the game (both opponents out); no gap', t.over && t.winner === me && g[1].over && g[2].over && !skipsOf(me, "Thassa's Oracle").length, [t.over, t.winner && t.winner.name, skipsOf(me, "Thassa's Oracle")]);
+  else check('devotion 2, three cards left: no win, the game goes on; no gap', !t.over && !me.over && me.you.library.length === 3 && !skipsOf(me, "Thassa's Oracle").length, [t.over, me.you.library.length, skipsOf(me, "Thassa's Oracle")]);
+}
+
+console.log('Thought Monitor: affinity for artifacts (the data restates it as a static: the keyword\'s count, no gap)');
+{
+  const { t, g, put } = pod([['Thought Monitor', 'Ornithopter', 'Sol Ring'], ['Ornithopter'], ['Hill Giant']]);
+  const me = g[0];
+  const gen = name => { const o = me.you.hand.find(x => x.def.name === name) || me.you.library.find(x => x.def.name === name); if (o.zone !== 'hand') me.move(o, 'hand'); for (let i = 0; i < 12; i++) me.you.pool.push('WUBRG'); const inf = me.castable(o, 'hand'); me.you.pool.length = 0; return inf ? inf.cost.generic : null; };
+  check('no artifact: {6}{U} (6 generic)', gen('Thought Monitor') === 6, gen('Thought Monitor'));
+  put(me, 'Ornithopter'); put(me, 'Sol Ring'); put(g[1], 'Ornithopter');
+  check('two artifacts you control (an opponent\'s Ornithopter does not count): 4 generic', gen('Thought Monitor') === 4, gen('Thought Monitor'));
+  lands(me, put, 'Island', 3);
+  const h0 = me.you.hand.length; const { o, info } = castFromHand(me, 'Thought Monitor'); t.settle(); me.flush();
+  check('…cast for {2}{U} with Sol Ring: flying, enters and draws two; no gap', !!info && o.zone === 'battlefield' && me.hasKw(o, 'flying') && me.you.hand.length === h0 - 1 + 2 && !skipsOf(me, 'Thought Monitor').length, [!!info, o.zone, me.you.hand.length - h0, skipsOf(me, 'Thought Monitor')]);
+}
+
+console.log("Imp's Mischief: change the target of target spell with a single target; you lose life equal to THAT spell's mana value");
+{
+  const { t, g, put } = pod([["Imp's Mischief", 'Hill Giant'], ['Lightning Bolt', 'Craw Wurm'], ['Hill Giant']]);
+  const me = g[0], op = g[1]; const giant = put(me, 'Hill Giant'), wurm = put(op, 'Craw Wurm'), h2 = put(g[2], 'Hill Giant'); lands(me, put, 'Swamp', 3); lands(op, put, 'Mountain', 2);
+  t.active = op; op.pilot.chooseAnyTarget = () => ({ obj: giant });
+  const b = put(op, 'Lightning Bolt', 'hand'); t.running = true; op.cast(b, op.castable(b, 'hand')); op.flush(); const it = t.stack.find(x => x.obj === b);
+  const l0 = me.you.life, lo = op.you.life, l2 = g[2].you.life;
+  const o = put(me, "Imp's Mischief", 'hand'); me.cast(o, me.castable(o, 'hand'), { aim: it }); me.flush(); t.running = false; t.run(); for (const x of t.games) x.flush();
+  check('the opponent\'s Lightning Bolt (mana value 1) leaves your Hill Giant: you lose 1 life (not the opponent, not the third seat); no gap', !giant.damage && me.you.life === l0 - 1 && op.you.life <= lo && g[2].you.life <= l2 && !skipsOf(me, "Imp's Mischief").length, [giant.damage, l0 - me.you.life, skipsOf(me, "Imp's Mischief")]);
+  check('…the Bolt went elsewhere (3 damage dealt to another creature or player)', (wurm.damage || 0) === 3 || (h2.damage || 0) === 3 || op.you.life === lo - 3 || g[2].you.life === l2 - 3, [wurm.damage, h2.damage, lo - op.you.life, l2 - g[2].you.life]);
+}
+
+console.log('Hangarback Walker: "This creature enters with X +1/+1 counters on it" (a static the data filed): put as it enters, no gap');
+{
+  const { t, g, put } = pod([['Hangarback Walker'], ['Hill Giant'], ['Hill Giant']]);
+  const me = g[0]; lands(me, put, 'Plains', 4);
+  const o = me.you.library.find(x => x.def.name === 'Hangarback Walker'); me.move(o, 'hand');
+  const inf = me.castable(o, 'hand'); me.cast(o, inf); me.flush(); t.settle(); me.flush();
+  check('cast for {X}{X} with four lands: X = 2, it enters with two +1/+1 counters (2/2); no gap', inf && inf.x === 2 && o.zone === 'battlefield' && ctr(o) === 2 && me.chars(o).power === 2 && !skipsOf(me, 'Hangarback Walker').length, [inf && inf.x, ctr(o), skipsOf(me, 'Hangarback Walker')]);
+  me.move(o, 'graveyard'); me.flush(); t.settle(); me.flush();
+  const th = tokens(me, 'Thopter');
+  check('…it dies: a 1/1 flying Thopter for each +1/+1 counter on it (two), none for the other seats', th.length === 2 && th.every(x => me.hasKw(x, 'flying') && me.chars(x).power === 1) && !g[1].bf.some(x => x.isToken), th.length);
+}
+
+console.log('Woe Strider: "This creature escapes with two +1/+1 counters on it" (702.138c): only when it escaped');
+{
+  const { t, g, put } = pod([['Woe Strider', 'Hill Giant', 'Ornithopter', 'Llanowar Elves', 'Raging Goblin'], ['Hill Giant'], ['Hill Giant']]);
+  const me = g[0]; const o = put(me, 'Woe Strider');
+  check('put onto the battlefield (not escaped): no counters, a Goat token; no gap', !ctr(o) && tokens(me, 'Goat').length === 1 && !skipsOf(me, 'Woe Strider').length, [ctr(o), skipsOf(me, 'Woe Strider')]);
+  me.move(o, 'graveyard'); for (const n of ['Hill Giant', 'Ornithopter', 'Llanowar Elves', 'Raging Goblin']) put(me, n, 'graveyard');
+  lands(me, put, 'Swamp', 5);
+  const inf = me.castable(o, 'escape'); if (inf) { me.cast(o, inf); me.flush(); t.settle(); me.flush(); }
+  check('cast with escape ({3}{B}{B}, exile four other cards): enters with two +1/+1 counters (5/4), the graveyard emptied; no gap', !!inf && o.zone === 'battlefield' && ctr(o) === 2 && me.chars(o).power === 5 && me.you.graveyard.length === 0 && !skipsOf(me, 'Woe Strider').length, [!!inf, o.zone, ctr(o), me.you.graveyard.length, skipsOf(me, 'Woe Strider')]);
+}
+
+console.log('Excalibur, Sword of Eden / Metalwork Colossus: "costs {X} less, where X is the total mana value of historic permanents / noncreature artifacts you control"');
+{
+  const { t, g, put } = pod([['Excalibur, Sword of Eden', 'Metalwork Colossus', 'Sol Ring', 'Grand Master of Flowers', 'Hill Giant'], ['Sol Ring'], ['Hill Giant']]);
+  const me = g[0];
+  const gen = name => { const o = me.you.hand.find(x => x.def.name === name) || me.you.library.find(x => x.def.name === name); if (o.zone !== 'hand') me.move(o, 'hand'); for (let i = 0; i < 14; i++) me.you.pool.push('WUBRG'); const inf = me.castable(o, 'hand'); me.you.pool.length = 0; return inf ? inf.cost.generic : null; };
+  check('nothing on the battlefield: {12} and {11}', gen('Excalibur, Sword of Eden') === 12 && gen('Metalwork Colossus') === 11, [gen('Excalibur, Sword of Eden'), gen('Metalwork Colossus')]);
+  put(me, 'Sol Ring'); put(me, 'Grand Master of Flowers'); put(me, 'Hill Giant'); put(g[1], 'Sol Ring');
+  check('your Sol Ring (1) and Grand Master of Flowers (legendary, 4), not Hill Giant or the opponent\'s Sol Ring: Excalibur costs 12-5 = 7', gen('Excalibur, Sword of Eden') === 7, gen('Excalibur, Sword of Eden'));
+  check('…Metalwork Colossus counts only noncreature artifacts you control (Sol Ring): 11-1 = 10; no gap', gen('Metalwork Colossus') === 10 && !skipsOf(me, 'Metalwork Colossus').length && !skipsOf(me, 'Excalibur, Sword of Eden').length, [gen('Metalwork Colossus'), skipsOf(me, 'Metalwork Colossus')]);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
