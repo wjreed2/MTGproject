@@ -203,6 +203,7 @@ const TESTS = [
   "sim-part-remove_counter-test.js scripts/fixtures/parts/remove_counter.json",
   "sim-part-repeat_for_each-test.js scripts/fixtures/parts/repeat_for_each.json",
   "sim-part-fight-test.js scripts/fixtures/parts/fight.json",
+  "sim-part-t96-test.js scripts/fixtures/parts/t96.json",
   "sim-part-reveal-test.js",   // P45 reveal + look_at
   "sim-part-mill-test.js scripts/fixtures/parts/mill.json",   // P46 mill, scry, surveil
   "sim-part-proliferate-test.js scripts/fixtures/parts/proliferate.json",
