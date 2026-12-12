@@ -621,6 +621,13 @@ function readIncrease(e, a, def) {
   // Game#sources adds the life to every mana option of the permanent (manaLifeOf)
   { const q = a.kind === 'static' && /^mana abilities of this (?:land|permanent|artifact|creature) cost an additional (\d+) life to activate\.?$/i.exec(trim(at).replace(/\s+/g, ' '));
     if (q) return { scope: 'self_mana', life: +q[1] }; }
+  // T112: "you may cast a <kind> spell from your graveyard by <costs> in addition to paying its other costs" (Kotis): the costs
+  // are the permission's (read/play_from_zone.js st.extra; Game#castFromOptions pays them as the spell is cast)
+  if (a.kind === 'static' && /^by .+ in addition to paying its other costs\.?$/i.test(trim(text))) {
+    const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects);
+    const RPZ = require('./play_from_zone');
+    if (pz.length && pz.every(x => { const r = RPZ.read(x, a, def); return r && r.form === 'static' && r.st && r.st.extra; })) return { scope: 'by', by: 'play_from_zone' };
+  }
   return { unread: 'cost increase: ' + (text || at).slice(0, 160) };
 }
 /** cards.js buildDef: read every cost line and every cost effect of the def once. */
@@ -700,15 +707,21 @@ function castSelf(def) {
   // additional costs paid only when it is cast from the graveyard this way (601.2b, 601.2h; Game#castable mode 'gyextra')
   const by = /^by (.+) in addition to paying its other costs$/i.exec(tail);
   if (by && !m[1]) {
-    const parts = by[1].split(/,?\s+and\s+(?=(?:paying|discarding|sacrificing|exiling|removing)\b)/i).map(s => gyExtraPart(s, def && def.name));
-    const bad = parts.find(p => p.unread);
-    if (!bad) return { zones: ['graveyard'], cond: null, extra: parts };
-    return { unread: 'cast this card from your graveyard by: ' + bad.unread };
+    const parts = gyExtraParts(by[1], def && def.name);
+    if (!parts.unread) return { zones: ['graveyard'], cond: null, extra: parts };
+    return { unread: 'cast this card from your graveyard by: ' + parts.unread };
   }
   return { unread: 'cast this card from your graveyard ' + tail };
 }
 const EX_NUM = { a: 1, an: 1, one: 1, another: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const exNum = w => { w = lc(w); return EX_NUM[w] || (/^\d+$/.test(w) ? +w : null); };
+/** T108 / T112: the gerund costs of "by <costs> in addition to paying its other costs" → [{ k, n, … }] or { unread } (T112: also a
+ *  permanent's grant "you may cast a <kind> spell from your graveyard by …", read/play_from_zone.js). */
+function gyExtraParts(words, name) {
+  const parts = String(words || '').split(/,?\s+and\s+(?=(?:paying|discarding|sacrificing|exiling|removing)\b)/i).map(s => gyExtraPart(s, name));
+  const bad = parts.find(p => p.unread);
+  return bad ? { unread: bad.unread } : parts;
+}
 /** T108: one gerund cost of a "cast this card from your graveyard by …" line: { k, n, … } or { unread }. */
 function gyExtraPart(s, name) {
   const t = trim(s).toLowerCase(); let m;
@@ -731,4 +744,4 @@ function gyExtraPart(s, name) {
 /** The card lock: an additional / alternative cost line this reader leaves unread. */
 const unreadAdditional = def => ((def && def.additional) || []).some(ac => !!additional(ac, def).unread);
 const unreadAlternative = def => ((def && def.alternative) || []).some(a => !!alternative(a, def).unread) || !!(castSelf(def) || {}).unread;
-module.exports = { castSelf, defilerOf, otherManaAlt, aimOf, aimFits, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };
+module.exports = { castSelf, gyExtraParts, defilerOf, otherManaAlt, aimOf, aimFits, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };
