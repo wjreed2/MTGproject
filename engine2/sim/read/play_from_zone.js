@@ -348,7 +348,7 @@ function classify(e, rd, w, at, def, a) {
     }
     if (rd.free && (from === 'exile' || from === 'library')) {
       rd.form = 'cast_now'; rd.pool = 'last';
-      rd.max = e.n && e.n.kind === 'fixed' ? e.n.value : /\bany number of\b/.test(w) ? Infinity : /\ba spell\b/.test(w) ? 1 : 99;
+      rd.max = e.n && e.n.kind === 'fixed' ? e.n.value : /\bany number of\b/.test(w) ? Infinity : /\ba spell\b/.test(w) ? 1 : (rd.one = /^you may cast that card without paying its mana cost$/.test(w)) ? 1 : 99;   // (T53: "that card" after an exile-until: the card it stopped on, ctx.last[0])
       rd.oppChooses = /an opponent chooses a nonland card exiled this way/.test(at);
       rd.copyAfter = /\bcast (the|that) cop(y|ies)\b/.test(at);
       rd.dur = durOf(w, '', e);   // "Until end of turn, you may cast that card without paying" (Urza): a free permission
