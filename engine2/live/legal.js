@@ -872,7 +872,7 @@ function tapForMana(g, obj, colour, ability) {
   g.you.pool = g.you.pool.concat(units);
   if (s.riders && g.manaRiders) g.manaRiders([s]);
   g.you.floatSrc = (g.you.floatSrc || []).concat(units.map(u => ({ u, obj })));     // where floating mana came from (Game#settleSpent)
-  g.note(`tap ${obj.def.name} for mana (${units.map(u => (u.length > 1 ? '{' + u.split('').join('/') + '}' : '{' + u + '}')).join('')} floating)`);
+  g.note(`tap ${obj.def.name} for mana (${units.map(u => (u.length > 1 ? '{' + u.split('').join('/') + '}' : '{' + u + '}')).join('')} floating${s.only ? ', to spend only as its ability says' : ''})`);
   if (!s.oneShot) g.manaTapped(s);
   g.dirty();
   return null;
