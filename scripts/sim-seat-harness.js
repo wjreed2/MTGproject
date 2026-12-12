@@ -25,7 +25,7 @@ function mk(decks, opts) {
     opt: o => ({ name: o && o.def ? o.def.name : String(o) }), note: () => {}, S: null,
     pickOne: spec => { const v = pick({ what: spec.what || 'word', text: (spec.text || '') + ' {' + spec.options.join(' | ') + '}' }, null); if (v == null) return spec.dflt; const i = typeof v === 'number' ? v : spec.options.map(String).indexOf(String(v)); return i >= 0 ? i : spec.dflt; },
     choose: q => { const v = pick(q, null); if (HS.aimObj && q.cands.includes(HS.aimObj)) return [HS.aimObj]; if (v == null) return [].concat(q.dflt || []); return q.cands.filter(c => [].concat(v).some(x => x === (c.def ? c.def.name : c))); },
-    chooseTargetPlayer: (g, ctx, e) => { pick({ what: 'target_player' }, null); return HS.aimPlayer || { opp: g.opps[0] }; },
+    chooseTargetPlayer: (g, ctx, e) => { const v = pick({ what: 'target_player' }, null); if (typeof v === 'string') return playerOf(g, v); return HS.aimPlayer || { opp: g.opps[0] }; },   // t26: ans.target_player 'seat' (or { seq: [...] })
     chooseAnyTarget: (g, ctx, w) => { pick({ what: 'any_target', text: JSON.stringify(w && w.aim) }, null); if (HS.aimObj) return { obj: HS.aimObj }; return HS.aimPlayer || null; },
     chooseDamageTargets: (g, ctx, spec) => { pick({ what: 'damage_targets', text: JSON.stringify(spec, (k, v) => (v && v.def ? v.def.name : v && v.you ? 'G' : v)).slice(0, 200) }, null); return null; },
     chooseStack: list => { HS.asked.push('stack: [' + list.map(x => nm(x.it && (x.it.obj || x.it.src))) + ']'); const f = HS.stackPick; return f ? f(list) : list[list.length - 1] || null; },

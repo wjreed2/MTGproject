@@ -151,6 +151,11 @@ function family(s) {
   if (/^the number of creatures attacking them$/.test(s)) return { what: 'count', count: 'attackingThem', perPlayer: true, t6: true };
   // T6: 'for each card drawn this way' (Struggle for Project Purity, Ancient Excavation): the cards the draw before it drew (ctx.drawnWay)
   if (/^for each cards? drawn this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };
+  // T26: 'the number of cards in your library' (Enter the Infinite, Thassa's Oracle): counted as the effect resolves
+  if (/^the number of cards in your library$/.test(s)) return { what: 'count', count: 'libYou', t26: true };
+  // T26: 'for each {S} spent to cast this spell' (Search for Glory, Tundra Fumarole): the mana from snow sources spent on it
+  // (Game#cast obj.spentSnow, one entry per unit)
+  if (/^for each \{s\} spent to cast this spell$/.test(s)) return { what: 'count', count: 'snowSpent', t26: true };
   // T22: 'the number of creatures attacking you' (Arachnogenesis): every creature whose controller attacks this player with it
   if (/^the number of creatures attacking you$/.test(s)) return { what: 'count', count: 'attackingYou', t22: true };
   // T22: 'the number of counters it had on it' (Felisa: "whenever a nontoken creature you control dies"): the dies event's

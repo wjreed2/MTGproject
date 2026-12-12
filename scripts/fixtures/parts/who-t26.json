@@ -1,0 +1,1195 @@
+{
+"part": "t26: top-5000 words:* (copy_spell copier, ...)",
+"note": "T26, 11 Dec.",
+"cards": "t26-cards.json",
+"rows": [
+{
+"card": "Chain of Smog",
+"variation": "target op (AI) discards 2; me and op2 have no cards: op does not copy",
+"decks": {
+"me": [
+"Chain of Smog"
+],
+"op": [
+"Hill Giant",
+"Ornithopter"
+],
+"op2": []
+},
+"put": [
+[
+"op:Hill Giant",
+"hand"
+],
+[
+"op:Ornithopter",
+"hand"
+]
+],
+"aim": "player:op",
+"do": [
+{
+"cast": "me:Chain of Smog"
+}
+],
+"expect": {
+"n": {
+"op:hand": 0,
+"op:graveyard": 2,
+"me:graveyard": 1
+},
+"notAsked": [
+"may"
+],
+"log": [
+"op does not copy Chain of Smog"
+],
+"skips": 0
+}
+},
+{
+"card": "Chain of Smog",
+"variation": "I target op (AI): op discards 2 and copies it at op2, op2 copies it at me, I decline to copy back",
+"decks": {
+"me": [
+"Chain of Smog",
+"Divination",
+"Lightning Bolt",
+"Raging Goblin"
+],
+"op": [
+"Hill Giant",
+"Ornithopter"
+],
+"op2": [
+"Memnite",
+"Sol Ring"
+]
+},
+"put": [
+[
+"me:Divination",
+"hand"
+],
+[
+"me:Lightning Bolt",
+"hand"
+],
+[
+"me:Raging Goblin",
+"hand"
+],
+[
+"op:Hill Giant",
+"hand"
+],
+[
+"op:Ornithopter",
+"hand"
+],
+[
+"op2:Memnite",
+"hand"
+],
+[
+"op2:Sol Ring",
+"hand"
+]
+],
+"aim": "player:op",
+"ans": {
+"may": false
+},
+"do": [
+{
+"cast": "me:Chain of Smog"
+}
+],
+"expect": {
+"n": {
+"op:hand": 0,
+"op2:hand": 0,
+"me:hand": 1,
+"op:graveyard": 2,
+"op2:graveyard": 2,
+"me:graveyard": 3
+},
+"asked": [
+"target_player",
+"discard: Discard 2",
+"may: Chain of Smog: copy"
+],
+"skips": 0
+}
+},
+{
+"card": "Chain of Smog",
+"variation": "AI op2 targets me: I copy it at op (asked once, then op copies back at op2? no: op2 empty), op discards 2",
+"decks": {
+"me": [
+"Divination",
+"Lightning Bolt"
+],
+"op": [
+"Hill Giant",
+"Ornithopter"
+],
+"op2": [
+"Chain of Smog"
+]
+},
+"put": [
+[
+"me:Divination",
+"hand"
+],
+[
+"me:Lightning Bolt",
+"hand"
+],
+[
+"op:Hill Giant",
+"hand"
+],
+[
+"op:Ornithopter",
+"hand"
+]
+],
+"ans": {
+"may": true,
+"new_targets": true,
+"target_player": "op"
+},
+"do": [
+{
+"cast": "op2:Chain of Smog",
+"aim": "player:me"
+}
+],
+"expect": {
+"n": {
+"me:hand": 0,
+"op:hand": 0,
+"op:graveyard": 2,
+"me:graveyard": 2
+},
+"asked": [
+"may: Chain of Smog: copy",
+"new_targets",
+"target_player"
+],
+"log": [
+"op does not copy Chain of Smog"
+],
+"skips": 0
+}
+},
+{
+"card": "Chain of Smog",
+"variation": "all AI: op2 targets op; op copies it at me or op2, whoever its pick is, and that one discards",
+"ai": true,
+"decks": {
+"me": [
+"Divination",
+"Lightning Bolt"
+],
+"op": [
+"Hill Giant",
+"Ornithopter"
+],
+"op2": [
+"Chain of Smog",
+"Memnite",
+"Sol Ring"
+]
+},
+"put": [
+[
+"me:Divination",
+"hand"
+],
+[
+"me:Lightning Bolt",
+"hand"
+],
+[
+"op:Hill Giant",
+"hand"
+],
+[
+"op:Ornithopter",
+"hand"
+],
+[
+"op2:Memnite",
+"hand"
+],
+[
+"op2:Sol Ring",
+"hand"
+]
+],
+"do": [
+{
+"cast": "op2:Chain of Smog",
+"aim": "player:op"
+}
+],
+"expect": {
+"n": {
+"op:hand": 0,
+"op2:hand": 0,
+"me:hand": 2,
+"op2:graveyard": 3
+},
+"log": [
+"op2 does not copy Chain of Smog"
+],
+"skips": 0
+}
+},
+{
+"card": "Chain of Vapor",
+"variation": "I bounce op's (AI) Hill Giant: op keeps its Mountain (AI declines to sacrifice a land), no copy",
+"decks": {
+"me": [
+"Chain of Vapor",
+"Llanowar Elves"
+],
+"op": [
+"Hill Giant"
+],
+"op2": []
+},
+"put": [
+"me:Llanowar Elves",
+"me:Forest",
+"op:Hill Giant",
+"op:Mountain"
+],
+"aim": "op:Hill Giant",
+"do": [
+{
+"cast": "me:Chain of Vapor"
+}
+],
+"expect": {
+"zone": {
+"op:Hill Giant": "hand",
+"op:Mountain": "battlefield",
+"me:Llanowar Elves": "battlefield"
+},
+"skips": 0
+}
+},
+{
+"card": "Chain of Vapor",
+"variation": "person bounces own Llanowar Elves, sacrifices a Forest, copies at op's Hill Giant",
+"decks": {
+"me": [
+"Chain of Vapor",
+"Llanowar Elves"
+],
+"op": [
+"Hill Giant"
+],
+"op2": []
+},
+"put": [
+"me:Llanowar Elves",
+"me:Forest",
+"op:Hill Giant",
+"op:Mountain"
+],
+"aim": "me:Llanowar Elves",
+"ans": {
+"may": true
+},
+"do": [
+{
+"cast": "me:Chain of Vapor"
+}
+],
+"expect": {
+"zone": {
+"me:Llanowar Elves": "hand",
+"op:Hill Giant": "hand"
+},
+"asked": [
+"may: Chain of Vapor: Then that permanent's controller may sacrifice",
+"may: Chain of Vapor: copy"
+],
+"skips": 0,
+"n": {
+"me:graveyard": 2
+}
+}
+},
+{
+"card": "Chain of Vapor",
+"variation": "AI op2 bounces my Llanowar Elves; I am asked to sacrifice a land and copy",
+"decks": {
+"me": [
+"Llanowar Elves"
+],
+"op": [
+"Hill Giant"
+],
+"op2": [
+"Chain of Vapor",
+"Ornithopter"
+]
+},
+"put": [
+"me:Llanowar Elves",
+"me:Forest",
+"op:Hill Giant",
+"op2:Ornithopter"
+],
+"ans": {
+"may": true
+},
+"do": [
+{
+"cast": "op2:Chain of Vapor",
+"aim": "me:Llanowar Elves"
+}
+],
+"expect": {
+"zone": {
+"me:Llanowar Elves": "hand",
+"op:Hill Giant": "hand",
+"op2:Ornithopter": "battlefield"
+},
+"asked": [
+"may: Chain of Vapor: Then that permanent's controller may sacrifice",
+"may: Chain of Vapor: copy"
+],
+"skips": 0,
+"n": {
+"me:graveyard": 1
+}
+}
+},
+{
+"card": "Chain of Vapor",
+"variation": "I bounce my own Elves and decline the sacrifice: no copy is offered",
+"decks": {
+"me": [
+"Chain of Vapor",
+"Llanowar Elves"
+],
+"op": [
+"Hill Giant"
+],
+"op2": []
+},
+"put": [
+"me:Llanowar Elves",
+"me:Forest",
+"op:Hill Giant"
+],
+"aim": "me:Llanowar Elves",
+"ans": {
+"may": false
+},
+"do": [
+{
+"cast": "me:Chain of Vapor"
+}
+],
+"expect": {
+"zone": {
+"me:Llanowar Elves": "hand",
+"op:Hill Giant": "battlefield"
+},
+"notAsked": [
+"may: Chain of Vapor: copy"
+],
+"skips": 0,
+"n": {
+"me:graveyard": 1
+}
+}
+},
+{
+"card": "Arcane Bombardment",
+"variation": "first instant/sorcery: Lightning Bolt exiled from my graveyard, its copy cast free at op",
+"decks": {
+"me": [
+"Arcane Bombardment",
+"Divination",
+"Lightning Bolt"
+],
+"op": [
+"Hill Giant"
+],
+"op2": []
+},
+"put": [
+"me:Arcane Bombardment",
+[
+"me:Lightning Bolt",
+"graveyard"
+],
+[
+"me:Divination",
+"hand"
+]
+],
+"aim": "player:op",
+"do": [
+{
+"cast": "me:Divination"
+}
+],
+"expect": {
+"life": {
+"op": 37,
+"me": 40,
+"op2": 40
+},
+"n": {
+"me:exile": 1,
+"me:graveyard": 1,
+"me:hand": 2
+},
+"asked": [
+"may_cast: Cast Lightning Bolt",
+"any_target"
+],
+"skips": 0
+}
+},
+{
+"card": "Arcane Bombardment",
+"variation": "AI op: Shock exiled and copied; second spell that turn: no trigger",
+"ai": true,
+"decks": {
+"me": [],
+"op": [
+"Arcane Bombardment",
+"Divination",
+"Opt",
+"Shock"
+],
+"op2": []
+},
+"put": [
+"op:Arcane Bombardment",
+[
+"op:Shock",
+"graveyard"
+],
+[
+"op:Divination",
+"hand"
+],
+[
+"op:Opt",
+"hand"
+]
+],
+"aim": "player:me",
+"do": [
+{
+"cast": "op:Divination",
+"aim": "player:me"
+},
+{
+"cast": "op:Opt",
+"aim": "player:me"
+}
+],
+"expect": {
+"life": {
+"me": 38,
+"op": 40,
+"op2": 40
+},
+"n": {
+"op:exile": 1,
+"op:graveyard": 2
+},
+"log": [
+"casts a copy of Shock"
+],
+"skips": 0
+}
+},
+{
+"card": "Arcane Bombardment",
+"variation": "next turn: a card exiled at random (I am not asked which), then both cards exiled with it copied: Bolt hits op again",
+"decks": {
+"me": [
+"Arcane Bombardment",
+"Divination",
+"Lightning Bolt",
+"Ponder",
+"Opt"
+],
+"op": [
+"Hill Giant"
+],
+"op2": []
+},
+"put": [
+"me:Arcane Bombardment",
+[
+"me:Lightning Bolt",
+"graveyard"
+],
+[
+"me:Divination",
+"hand"
+],
+[
+"me:Ponder",
+"hand"
+]
+],
+"aim": "player:op",
+"do": [
+{
+"cast": "me:Divination"
+},
+{
+"toGy": "me:Opt"
+},
+{
+"turn": "op"
+},
+{
+"turn": "op2"
+},
+{
+"turn": "me",
+"main1Cast": "me:Ponder",
+"main1Aim": "player:op"
+}
+],
+"expect": {
+"life": {
+"op": 34,
+"op2": 40,
+"me": 40
+},
+"n": {
+"me:exile": 2
+},
+"notAsked": [
+"exile_graveyard"
+],
+"asked": [
+"may_cast: Cast Lightning Bolt",
+"any_target",
+"may_cast: Cast Lightning Bolt",
+"any_target",
+"may_cast"
+],
+"skips": 0
+}
+},
+{
+"card": "Enter the Infinite",
+"variation": "draw as many as my library holds, put one back on top",
+"decks": {
+"me": [
+"Enter the Infinite",
+"Divination",
+"Opt",
+"Ponder"
+],
+"op": [],
+"op2": []
+},
+"put": [
+[
+"me:Enter the Infinite",
+"hand"
+]
+],
+"do": [
+{
+"cast": "me:Enter the Infinite"
+}
+],
+"expect": {
+"n": {
+"me:library": 1,
+"me:hand": 62
+},
+"log": [
+"me draws 63"
+],
+"skips": 0
+}
+},
+{
+"card": "Enter the Infinite",
+"variation": "AI op casts it",
+"ai": true,
+"decks": {
+"me": [],
+"op": [
+"Enter the Infinite",
+"Hill Giant",
+"Ornithopter"
+],
+"op2": []
+},
+"put": [
+[
+"op:Enter the Infinite",
+"hand"
+]
+],
+"do": [
+{
+"cast": "op:Enter the Infinite"
+}
+],
+"expect": {
+"n": {
+"op:library": 1,
+"op:hand": 61,
+"me:hand": 0
+},
+"log": [
+"op draws 62"
+],
+"skips": 0
+}
+},
+{
+"card": "Harmonized Crescendo",
+"variation": "I choose Elf: two Elves on my side, one on op's: draw 2",
+"decks": {
+"me": [
+"Harmonized Crescendo",
+"Llanowar Elves",
+"Elvish Mystic",
+"Goblin Guide"
+],
+"op": [
+"Elvish Visionary"
+],
+"op2": []
+},
+"put": [
+"me:Llanowar Elves",
+"me:Elvish Mystic",
+"me:Goblin Guide",
+"op:Elvish Visionary"
+],
+"ans": {
+"word": "Elf"
+},
+"do": [
+{
+"cast": "me:Harmonized Crescendo"
+}
+],
+"expect": {
+"n": {
+"me:hand": 2,
+"op:hand": 1
+},
+"asked": [
+"word: Harmonized Crescendo: choose a creature type"
+],
+"log": [
+"chooses elf",
+"me draws 2"
+],
+"skips": 0
+}
+},
+{
+"card": "Search for Glory",
+"variation": "paid with three snow lands: gain 3",
+"decks": {
+"me": [
+"Search for Glory",
+"Snow-Covered Plains",
+"Snow-Covered Forest",
+"Snow-Covered Island",
+"Isamaru, Hound of Konda"
+],
+"op": [],
+"op2": []
+},
+"put": [
+"me:Snow-Covered Plains",
+"me:Snow-Covered Forest",
+"me:Snow-Covered Island",
+[
+"me:Search for Glory",
+"hand"
+]
+],
+"do": [
+{
+"cast": "me:Search for Glory",
+"noMana": true
+}
+],
+"expect": {
+"life": {
+"me": 43,
+"op": 40,
+"op2": 40
+},
+"zone": {
+"me:Isamaru, Hound of Konda": "hand"
+},
+"skips": 0
+}
+},
+{
+"card": "Harmonized Crescendo",
+"variation": "I choose Goblin: Goblin Guide only (Elves don't count): draw 1",
+"decks": {
+"me": [
+"Harmonized Crescendo",
+"Llanowar Elves",
+"Elvish Mystic",
+"Goblin Guide"
+],
+"op": [
+"Elvish Visionary"
+],
+"op2": []
+},
+"put": [
+"me:Llanowar Elves",
+"me:Elvish Mystic",
+"me:Goblin Guide",
+"op:Elvish Visionary"
+],
+"ans": {
+"word": "Goblin"
+},
+"do": [
+{
+"cast": "me:Harmonized Crescendo"
+}
+],
+"expect": {
+"n": {
+"me:hand": 1
+},
+"log": [
+"chooses goblin"
+],
+"skips": 0
+}
+},
+{
+"card": "Harmonized Crescendo",
+"variation": "AI op casts it with three Elves",
+"ai": true,
+"decks": {
+"me": [
+"Goblin Guide"
+],
+"op": [
+"Harmonized Crescendo",
+"Llanowar Elves",
+"Elvish Mystic",
+"Elvish Visionary"
+],
+"op2": []
+},
+"put": [
+"op:Llanowar Elves",
+"op:Elvish Mystic",
+"op:Elvish Visionary",
+"me:Goblin Guide"
+],
+"do": [
+{
+"cast": "op:Harmonized Crescendo"
+}
+],
+"expect": {
+"log": [
+"chooses elf",
+"op draws 3"
+],
+"skips": 0
+}
+},
+{
+"card": "Search for Glory",
+"variation": "two snow lands and a Plains: gain 2",
+"decks": {
+"me": [
+"Search for Glory",
+"Snow-Covered Forest",
+"Snow-Covered Island",
+"Isamaru, Hound of Konda"
+],
+"op": [],
+"op2": []
+},
+"put": [
+"me:Plains",
+"me:Snow-Covered Forest",
+"me:Snow-Covered Island",
+[
+"me:Search for Glory",
+"hand"
+]
+],
+"do": [
+{
+"cast": "me:Search for Glory",
+"noMana": true
+}
+],
+"expect": {
+"life": {
+"me": 42
+},
+"zone": {
+"me:Isamaru, Hound of Konda": "hand"
+},
+"skips": 0
+}
+},
+{
+"card": "Search for Glory",
+"variation": "paid from the pool (no snow source): gain 0",
+"decks": {
+"me": [
+"Search for Glory",
+"Isamaru, Hound of Konda"
+],
+"op": [],
+"op2": []
+},
+"put": [
+[
+"me:Search for Glory",
+"hand"
+]
+],
+"do": [
+{
+"cast": "me:Search for Glory"
+}
+],
+"expect": {
+"life": {
+"me": 40
+},
+"zone": {
+"me:Isamaru, Hound of Konda": "hand"
+},
+"skips": 0
+}
+},
+{
+"card": "Ainok Strike Leader",
+"variation": "I attack op with it: one Goblin attacking op, one attacking op2",
+"decks": {
+"me": [
+"Ainok Strike Leader"
+],
+"op": [],
+"op2": []
+},
+"put": [
+"me:Ainok Strike Leader"
+],
+"do": [
+{
+"turn": "me",
+"attack": [
+[
+"me:Ainok Strike Leader",
+"op"
+]
+]
+}
+],
+"expect": {
+"life": {
+"me": 40,
+"op": 37,
+"op2": 39
+},
+"n": {
+"me:battlefield": 3
+},
+"skips": 0
+}
+},
+{
+"card": "Ainok Strike Leader",
+"variation": "AI op2 attacks me: Goblins attack me and op",
+"ai": true,
+"decks": {
+"me": [],
+"op": [],
+"op2": [
+"Ainok Strike Leader"
+]
+},
+"put": [
+"op2:Ainok Strike Leader"
+],
+"do": [
+{
+"turn": "op2",
+"attack": [
+[
+"op2:Ainok Strike Leader",
+"me"
+]
+]
+}
+],
+"expect": {
+"life": {
+"me": 37,
+"op": 39,
+"op2": 40
+},
+"n": {
+"op2:battlefield": 3
+},
+"skips": 0
+}
+},
+{
+"card": "Ainok Strike Leader",
+"variation": "only my commander attacks (op2): the Goblins still come, one at op, one at op2",
+"decks": {
+"me": [
+"Ainok Strike Leader"
+],
+"op": [],
+"op2": []
+},
+"put": [
+"me:Ainok Strike Leader",
+"me:Grizzly Bears"
+],
+"do": [
+{
+"turn": "me",
+"attack": [
+[
+"me:Grizzly Bears",
+"op2"
+]
+]
+}
+],
+"expect": {
+"life": {
+"me": 40,
+"op": 39,
+"op2": 37
+},
+"n": {
+"me:battlefield": 4
+},
+"skips": 0
+}
+},
+{
+"card": "Lord of the Void",
+"variation": "hits op: op's top seven exiled, I put op's Hill Giant onto my battlefield",
+"decks": {
+"me": [
+"Lord of the Void"
+],
+"op": [
+"Hill Giant",
+"Divination",
+"Opt"
+],
+"op2": [
+"Raging Goblin"
+]
+},
+"put": [
+"me:Lord of the Void"
+],
+"top": {
+"op": [
+"Divination",
+"Hill Giant",
+"Opt"
+]
+},
+"do": [
+{
+"turn": "me",
+"attack": [
+[
+"me:Lord of the Void",
+"op"
+]
+]
+}
+],
+"expect": {
+"zone": {
+"op:Hill Giant": "battlefield:me"
+},
+"n": {
+"me:battlefield": 2,
+"op:battlefield": 0,
+"op2:battlefield": 0
+},
+"life": {
+"op": 33,
+"op2": 40
+},
+"skips": 0
+}
+},
+{
+"card": "Lord of the Void",
+"variation": "AI op2 hits me: my Goblin Guide comes under op2's control",
+"ai": true,
+"decks": {
+"me": [
+"Goblin Guide",
+"Opt"
+],
+"op": [],
+"op2": [
+"Lord of the Void"
+]
+},
+"put": [
+"op2:Lord of the Void"
+],
+"top": {
+"me": [
+"Opt",
+"Goblin Guide"
+]
+},
+"do": [
+{
+"turn": "op2",
+"attack": [
+[
+"op2:Lord of the Void",
+"me"
+]
+]
+}
+],
+"expect": {
+"zone": {
+"me:Goblin Guide": "battlefield:op2"
+},
+"n": {
+"me:battlefield": 0,
+"op:battlefield": 0
+},
+"skips": 0
+}
+},
+{
+"card": "Oblivion Sower",
+"variation": "I cast it at op: op exiles four, I take op's lands",
+"decks": {
+"me": [
+"Oblivion Sower"
+],
+"op": [
+"Hill Giant"
+],
+"op2": []
+},
+"put": [
+[
+"me:Oblivion Sower",
+"hand"
+]
+],
+"aim": "player:op",
+"top": {
+"op": [
+"Forest",
+"Hill Giant",
+"Island",
+"Swamp"
+]
+},
+"do": [
+{
+"cast": "me:Oblivion Sower"
+}
+],
+"expect": {
+"zone": {
+"op:Hill Giant": "exile"
+},
+"n": {
+"me:battlefield": 4,
+"op:battlefield": 0,
+"op2:battlefield": 0
+},
+"asked": [
+"may: Oblivion Sower"
+],
+"skips": 0
+}
+},
+{
+"card": "Oblivion Sower",
+"variation": "AI op2 casts it at me: op2 takes my lands",
+"ai": true,
+"decks": {
+"me": [
+"Hill Giant"
+],
+"op": [],
+"op2": [
+"Oblivion Sower"
+]
+},
+"put": [
+[
+"op2:Oblivion Sower",
+"hand"
+]
+],
+"top": {
+"me": [
+"Forest",
+"Hill Giant",
+"Island",
+"Swamp"
+]
+},
+"do": [
+{
+"cast": "op2:Oblivion Sower",
+"aim": "player:me"
+}
+],
+"expect": {
+"zone": {
+"me:Hill Giant": "exile"
+},
+"n": {
+"op2:battlefield": 4,
+"me:battlefield": 0,
+"op:battlefield": 0
+},
+"skips": 0
+}
+}
+]
+}
