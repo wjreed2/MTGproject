@@ -1238,7 +1238,7 @@ class Table {
   /** One player's turn (and any extra turns), then the cleanup everywhere: the body of play()'s round loop. */
   seatTurn(g) {
     this._beginTurn(g);
-    if (!g.skipsTurn()) g.yourTurn(false);
+    if (!g.skipsTurn()) this._ctlTurn(g, false);
     // Extra turns (500.7): each is taken right after the turn it was made in, the most recently created first. Own extra turns
     // (g.you.extraTurns) as before; another player's ("the promised opponent takes an extra turn after this one", gift
     // 702.174g) is that player's turn: the turn begins for them at the table (Table#_beginTurn), then play resumes with the
@@ -1250,15 +1250,44 @@ class Table {
       if (!h && !g.eliminated && g.you.extraTurns > 0) h = g;
       if (!h) break;
       h.you.extraTurns--;
-      if (h !== this.active) { this.cleanup(); this._beginTurn(h); }
+      if (h !== this.active) { this.cleanup(); this._endCtl(); this._beginTurn(h); }
       // "If an opponent would begin an extra turn, that player skips that turn instead" (Stranglehold, Ugin's Nexus: 614.10)
       const stop = this.games.find(x => !x.eliminated && x.bf.some(o => !o.neutered && (o.def.skipStatic || []).some(r => r.step === 'extra_turn' && (r.who === 'all' || x !== h))));
       if (stop) { h.note(`extra turn skipped (${stop.bf.find(o => (o.def.skipStatic || []).some(r => r.step === 'extra_turn')).def.name})`); continue; }
-      if (!h.skipsTurn()) h.yourTurn(true);
+      if (!h.skipsTurn()) this._ctlTurn(h, true);
     }
     this.extraOrder = [];
     // Cleanup: damage and "until end of turn" effects wear off everywhere.
     this.cleanup();
+    this._endCtl();
+  }
+  /**
+   * CR 722 (T42): "You control target player during that player's next turn". controlNextTurn records it (by: the controlling
+   * seat); the next turn h actually takes (a skipped turn is not taken: 614.10b; an extra turn is a turn) is made by
+   * the controller's decisions (Game#pilot / Game#isHuman read h.turnCtl). Several for the same turn: the most recent one
+   * wins (timestamp order), all are used up. afterExtra: "After that turn, that player takes an extra turn" (Emrakul, the Promised End).
+   */
+  controlNextTurn(h, by) {
+    const c = { target: h, by, afterExtra: 0 };
+    (this.turnCtlPending = this.turnCtlPending || []).push(c);
+    return c;
+  }
+  _ctlTurn(h, extra) {
+    const mine = (this.turnCtlPending || []).filter(c => c.target === h);
+    if (mine.length) this.turnCtlPending = this.turnCtlPending.filter(c => c.target !== h);
+    const c = mine.length ? mine[mine.length - 1] : null;
+    const on = c && c.by !== h && !c.by.eliminated ? c : null;
+    this._endCtl();                                          // (a turn before it, with no cleanup between: own extra turns)
+    if (on) { h.turnCtl = on; this.ctlNow = h; h.note(`${on.by.name} controls ${h.name} during this turn`); }
+    h.yourTurn(extra);
+    // "After that turn, that player takes an extra turn" (500.7: taken right after it, Table#seatTurn's extraOrder)
+    for (const x of mine) if (x.afterExtra > 0 && !h.eliminated) { h.you.extraTurns += x.afterExtra; for (let i = 0; i < x.afterExtra; i++) (this.extraOrder = this.extraOrder || []).push(h); h.note(`${h.name} takes an extra turn after this one`); }
+  }
+  /** The controlled turn is over (its cleanup step done, or another turn begins): the seat's own pilot decides again. */
+  _endCtl() {
+    const h = this.ctlNow; if (!h) return;
+    this.ctlNow = null;
+    if (h.turnCtl) { h.note(`${h.name}'s turn is no longer controlled by ${h.turnCtl.by.name}`); h.turnCtl = null; }
   }
   /** A player's turn begins at the table: day/night, goad and cast bans wear off, the other seats see it as an opponent's turn. */
   _beginTurn(g) {

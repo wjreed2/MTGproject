@@ -73,7 +73,7 @@ function abilityOf(gr, sub, text, kind, granterName) {
   let other = String(gr.cost_other || '').trim();
   // "Sacrifice Blazing Torch" / "Unattach this Equipment": the permanent that gives the ability, not the one that has it
   { const nm = String(granterName || '').toLowerCase(), first = nm.split(',')[0].trim();
-    other = other.split(/,\s*/).map(p => { const m = /^(sacrifice|unattach) (.+)$/i.exec(p.trim()); if (!m) return p; const w = m[2].toLowerCase(); return (w === nm || w === first || /^this (equipment|aura)$/.test(w)) ? m[1].toLowerCase() + ' the granting permanent' : p; }).join(', '); }
+    other = other.split(/,\s*/).map(p => { const m = /^(sacrifice|unattach|exile) (.+)$/i.exec(p.trim()); if (!m) return p; const w = m[2].toLowerCase(); return (w === nm || w === first || /^(?:this|the granting) (equipment|aura)$/.test(w)) ? m[1].toLowerCase() + ' the granting permanent' : p; }).join(', '); }
   const cost = {};
   const mana = String(gr.cost_mana || '').replace(/\{T\}/gi, '').toUpperCase();
   if (mana) cost.mana = mana;
