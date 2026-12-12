@@ -720,6 +720,31 @@ console.log('Oloro / Tolsimir / Wave of Rats / Rhino / Maze\'s Mantle / Sawblade
   me.sacrifice ? me.sacrifice(l) : null; me.flush();
   check('after a sacrifice: yes', !me.sacrifice || C('if you sacrificed one or more permanents this turn', null) === true, !!me.sacrifice);
 }
+// ───────────── Sarevok: "if no permanents left the battlefield this turn" (39, 12 Dec) ─────────────
+console.log('Sarevok condition');
+{
+  const { g, put } = pod([['Hill Giant'], ['Craw Wurm']]);
+  const me = g[0], op = g[1];
+  const C = () => F.condition(me, { text: 'if no permanents left the battlefield this turn' }, { src: null });
+  const f = put(op, 'Forest');
+  check('nothing left: yes', C() === true);
+  op.move(f, 'graveyard'); op.flush();
+  check('an opponent\'s land left the battlefield: no', C() === false);
+}
+// ───────────── Warrior's Resolve: "if you control a creature with a +1/+1 counter on it that attacked this turn" (39, 12 Dec) ─────────────
+console.log("Warrior's Resolve condition");
+{
+  const { t, g, put } = pod([['Savannah Lions', 'Hill Giant'], ['Hill Giant']]);
+  const me = g[0], op = g[1];
+  const C = () => F.condition(me, { text: 'if you control a creature with a +1/+1 counter on it that attacked this turn' }, { src: null });
+  const l = put(me, 'Savannah Lions'), h = put(me, 'Hill Giant');
+  me.putCounters(l, { '+1/+1': 1 }, { by: me });
+  check('a creature with a counter that has not attacked: no', C() === false);
+  attackWith(t, me, [[h, op]]);
+  check('the one that attacked has no counter: no', C() === false);
+  me.putCounters(h, { '+1/+1': 1 }, { by: me });
+  check('it has one now: yes', C() === true);
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {

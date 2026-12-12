@@ -3205,9 +3205,6 @@
      "the deck check never saw this work: At the beginning of your second main phase, if a player was dealt combat damage by a Zombie this turn, mill three cards, then you may return a creature card from your graveyard to your hand.",
      "the engine can't yet do: At the beginning of your second main phase, if a player was dealt combat damage by a Zombie this turn, mill three cards, then you may return a creature card from your graveyard to your hand."
     ],
-    "Murderous Rider": [
-     "the deck check never saw this work: When this creature dies, put it on the bottom of its owner's library."
-    ],
     "Rhet-Tomb Mystic": [
      "the engine can't yet do: Each creature card in your hand has cycling {1}{U}."
     ]
@@ -3284,7 +3281,8 @@
     ],
     "Strago and Relm": [
      "the deck check never saw this work: If you cast a creature spell this way, it gains haste and \"At the beginning of the end step, sacrifice this creature.\" Activate only as a sorcery.",
-     "the deck check never saw this work: Sketch and Lore — {2}{R}, {T}: Target opponent exiles cards from the top of their library until they exile an instant, sorcery, or creature card."
+     "the deck check never saw this work: Sketch and Lore — {2}{R}, {T}: Target opponent exiles cards from the top of their library until they exile an instant, sorcery, or creature card.",
+     "the engine can't yet do: If you cast a creature spell this way, it gains haste and \"At the beginning of the end step, sacrifice this creature.\" Activate only as a sorcery."
     ],
     "Tragic Arrogance": [
      "the deck check never saw this work: For each player, you choose from among the permanents that player controls an artifact, a creature, an enchantment, and a planeswalker.",
@@ -3482,10 +3480,6 @@
     ],
     "Soul Snare": [
      "the deck check never saw this work: {W}, Sacrifice this enchantment: Exile target creature that's attacking you or a planeswalker you control."
-    ],
-    "Spell Crumple": [
-     "the deck check never saw this work: Put Spell Crumple on the bottom of its owner's library.",
-     "the engine can't yet do: Put Spell Crumple on the bottom of its owner's library."
     ],
     "Spurnmage Advocate": [
      "the deck check never saw this work: {T}: Return two target cards from an opponent's graveyard to their hand."
