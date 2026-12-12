@@ -52,7 +52,7 @@ function mk(decks, opts) {
     P.chooseBlocks = (gg, attackers) => { const m = new Map(); for (const s of Object.values(H.scripts)) for (const [b, a] of Object.entries((s && s.blocks) || {})) { const B = ref(b), A = ref(a); if (B.g === gg && B.o && A.o) m.set(A.o, (m.get(A.o) || []).concat(B.o)); } return m; };
     P.respond = (gg, v) => { const f = H.resp[seatOf(gg)]; return f ? f(gg, v) : null; };
   }
-  const nameIs = (o, name) => { const nm = (o.def || o).name; return nm === name || nm.split(' // ')[0] === name || nm.split(' // ')[1] === name; };
+  const nameIs = (o, name) => { const nm = (o.def || o).name; return nm === name || nm.split(' // ')[0] === name || nm.split(' // ')[1] === name || (!!o.faceDown && !!o.faceDown.def && o.faceDown.def.name === name); };   // t41: a face-down permanent by its real name
   const ref = H.ref = s => { const [seat, rest] = s.split(':'), g = G(seat); const m = /#(\d+)$/.exec(rest), name = m ? rest.slice(0, m.index) : rest; return { g, o: g.bf.filter(o => nameIs(o, name))[m ? +m[1] - 1 : 0] || null }; };
   const settle = H.settle = () => { for (let i = 0; i < 4; i++) { for (const x of t.games) x.flush(); t.settle(); if (t.run) t.run(); } };
   H.find = (s, zones) => { const [seat, name] = s.split(':'), g = G(seat); return (zones || ['library', 'hand', 'command', 'graveyard', 'exile']).map(z => g.you[z].find(x => nameIs(x, name))).find(Boolean); };

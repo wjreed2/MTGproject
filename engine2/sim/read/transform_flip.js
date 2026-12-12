@@ -31,7 +31,8 @@ const RULES = [
   [new RegExp('^(you may )?flip (' + SELF + '|it|him|her)$'), m => ({ form: 'flip', may: !!m[1], scope: { k: /^(it|him|her)$/.test(m[2]) ? 'it' : 'self' } })],
   // face down / face up (708)
   [/^(you may )?turn (this (?:face-down )?(?:creature|permanent)|it|this) face up$/, m => ({ form: 'face_up', may: !!m[1], scope: { k: m[2] === 'it' ? 'it' : 'self' } })],
-  [/^(you may )?turn (?:(up to one) )?target face-down (attacking )?(creature|permanent)(?: you control)? face up$/, (m, c) => ({ form: 'face_up', may: !!m[1], scope: { k: 'target', attacking: !!m[3], yours: /you control/.test(c), upTo: !!m[2] } })],
+  [/^(you may )?turn (?:(up to one) )?(?:target|a) face-down (attacking )?(creature|permanent)(?: you control)? face up$/,   // T41: 'a face-down creature you control' (Ugin's Mastery): the same pick among yours, not a target
+  (m, c) => ({ form: 'face_up', may: !!m[1], scope: { k: 'target', attacking: !!m[3], yours: /you control/.test(c), upTo: !!m[2] } })],
   [/^(you may )?turn (this creature|it|this permanent) face down$/, m => ({ form: 'face_down', may: !!m[1], scope: { k: m[2] === 'it' ? 'it' : 'self' } })],
   // day and night
   [/^(?:it )?becomes? (day|night)$/, m => ({ form: 'daynight', day: m[1] === 'day' })],
@@ -75,7 +76,7 @@ function readOne(e, a, def) {
     for (const s of clauses(a.text)) { const c = norm(s, def); const re = new RegExp('\\b(you may )?(transform|convert|flip) ' + SELF + '(?=$|,| and | or |\\.)', 'g'); let m; while ((m = re.exec(c))) hits.push(m); if (/\b(?:transform|convert|flip) (?!~|this )/.test(c.replace(/\btransform(?:ed|s)\b/g, ''))) hits.push(null); }
     // "Then if there are three or more bloodline counters on it, remove those counters and transform it.": "it" is the
     // permanent the counters are on, the one this ability put them on (itself)
-    for (const s2 of clauses(a.text)) { const c = norm(s2, def); if (/^then if there are [a-z]+ or more [a-z]+ counters on (?:it|~|this [a-z]+), remove (?:those counters|all of them|them)(?:,| and) transform it(?:$|,| and )/.test(c) && new RegExp('\\bcounter on ' + SELF).test(norm(a.text, def))) return { form: 'transform', may: false, scope: { k: 'self' }, then: null, _t: t }; }
+    for (const s2 of clauses(a.text)) { const c = norm(s2, def); const mm = /^then if there are [a-z]+ or more [a-z]+ counters on (?:it|~|this [a-z]+), (you may )?remove (?:those counters|all of them|them)(?:,| and) transform it(?:$|,| and )/.exec(c); if (mm && new RegExp('\\bcounter on ' + SELF).test(norm(a.text, def))) return { form: 'transform', may: false, afterMay: !!mm[1], scope: { k: 'self' }, then: null, _t: t }; }
     if (hits.length === 1 && hits[0]) return hits[0][2] === 'flip' ? { form: 'flip', may: !!hits[0][1], scope: { k: 'self' }, _t: t } : { form: 'transform', may: !!hits[0][1], scope: { k: 'self' }, then: null, _t: t };
   }
   // P23c: a "becomes" sentence the card data filed as transform_flip (Liquimetal Coating, Opal Acrolith, Thundersteel

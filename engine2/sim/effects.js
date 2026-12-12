@@ -2915,6 +2915,14 @@ const OPS = {
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'gain_control: ' + rd.unread); }
     if (!T) return false;
     if (rd.form === 'aura') return false;                                         // Game#controlEnds reads def.rdSteal
+    // T41: a blink's second half filed as gain_control (read/gain_control.js 'blink'): reanimate's own 'blink' return of the
+    // cards the exile before it took (only your own come back: rd.mine)
+    if (rd.form === 'blink') {
+      if (ctx.announcing) return false;
+      const sh = { op: 'reanimate', zone_from: 'exile', target: { who: 'you' }, text: e.text };
+      Object.defineProperty(sh, 'rd', { value: { gy: true, form: 'blink', to: 'battlefield', mine: true, control: 'you', obj: 'that', key: '' }, enumerable: false, writable: true, configurable: true });
+      return OPS.reanimate(g, sh, ctx);
+    }
     const src = ctx.src;
     // how long: until end of turn, while the source stays (under your control / on the battlefield / tapped), or for good
     // (P25b: the source's durations are P33b's, filter.js whileFn; a duration that has already ended does nothing, 611.2b)
@@ -4044,6 +4052,12 @@ const OPS = {
     }
     const n = amount();
     if (n == null) return skip(g, ctx, 'counters to remove: ' + ((e.n && e.n.formula) || e.text || ''));
+    // T41: "you may remove those counters" read by read/remove_counter.js (rd.may) where runList's optional reading did not ask
+    // (Primal Amulet's branch): asked here, once, only when there is a counter to remove
+    if (rd.may && ctx.mayAsked !== e && !OPT.askedByRun(OPT.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)) && objs.some(o => rd.form === 'kind' ? ((o.counters || {})[kind] || 0) > 0 : Object.values(o.counters || {}).some(k => k > 0))) {
+      const words = 'remove ' + (rd.form === 'kind' ? kind + ' ' : '') + 'counters' + (ctx.src ? ' from ' + ctx.src.def.name : '');
+      if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'you may ' + words)) { g.note(`    ${g.name} declines: ${words}`); return false; }
+    }
     let did = false;
     ctx.removedCounters = 0;                                     // P35: what was really removed ("for each counter removed this way")
     for (const o of objs) {
@@ -4346,6 +4360,7 @@ const OPS = {
     const rd = RD_TF.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || e.text || '' }, ctx.src && (ctx.src.frontDef || ctx.src.def));
     const src = ctx.src;
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'transform_flip not read: ' + String(rd.unread).slice(0, 80));
+    if (rd.afterMay && ctx.prevDid === false && !ctx.announcing) return false;   // T41: "you may remove those counters and transform it": the removal (asked) was declined
     if (rd.form === 'ct') return shapeOp(g, e, ctx, rd.ct);       // P23c: a type change filed as transform_flip (read/transform_flip.js)
     if (e.rdPrep) return ctx.announcing ? false : prepareSelf(g, ctx);   // T8: "this creature becomes prepared" filed as transform_flip (read/keyword.js SPECIAL.prepared)
     if (rd.form === 'by') return ctx.announcing ? false : (rd.by === 'daynight' || rd.by === 'keyword' || rd.by === 'rooms') ? false : skip(g, ctx, 'transform_flip (' + rd.by + ') not modelled');
@@ -6041,6 +6056,17 @@ const OPS = {
       if (picks[0]) g.note(`    ${picks[0].def.name} is chosen`);
       return true;
     }
+    // T41: "choose another target player" (The Lord of Pain): the target is chosen as the trigger goes on the stack, never the
+    // event's player (the caster); on resolution it is ctx.chosenPlayer for "the chosen player" (damage rd.player 'chosen')
+    if (rd.form === 'player' && rd.another === 'evt_player') {
+      const ev = ctx.evt || {}, ex = ev.opp ? { opp: ev.opp } : { self: true };
+      if (ctx.announcing) { const was = ctx.tpExclude; ctx.tpExclude = (was || []).concat([ex]); try { chosenPlayer(g, e, ctx); } finally { ctx.tpExclude = was; } return false; }
+      const p = ctx.tpPick && ctx.tpPick.get(e);
+      if (!p) { g.note('    no legal target player'); return false; }   // 603.3d: it had no legal target
+      if (p.opp && (p.opp.dead || (p.opp.game && p.opp.game.eliminated))) return false;   // gone from the game: nothing to deal damage to
+      ctx.chosenPlayer = p.self ? g : p.opp;
+      return true;
+    }
     if (rd.form === 'player') return true;           // "choose an opponent / target player": the later effects read it (chosenOppEffect, chosenPlayer)
     if (rd.form === 'named') return true;            // the Sieges: Game#_entered (def._named)
     if (rd.form !== 'value') return skip(g, ctx, 'choice not modelled: ' + (e.text || ctx.abilityText || '').slice(0, 60));
@@ -7224,7 +7250,7 @@ function removal(g, e, ctx, act) {
   // "Exile up to one target creature you own" (Meneldor, Swift Savior): the cards that are yours — what you control and own,
   // and anything of yours another player controls — never a permanent an opponent owns.
   const youOwn = !f.all && (xr ? !!xr.youOwn : /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b/i.test(e.text || ''));
-  if (!f.all && e.target.who === 'any' && !f.controller && (f.types || []).includes('permanent')) {
+  if (!f.all && e.target.who === 'any' && !f.controller && !youOwn && (f.types || []).includes('permanent')) {   // T41: "target permanent you own" is the youOwn branch below (an opponent's permanent was offered)
     // An unrestricted "target permanent" can be controlled by either player. Keep both sides in the legal target set.
     const cands = g.bf.concat(T ? g.foreignBf() : []).filter(o => F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src, ctx.evt && ctx.evt.obj)
       && !(g.isForeign(o) && (hexBars(g, o) || (o.home || g).hasKw(o, 'shroud'))));
