@@ -469,6 +469,9 @@ const READ_TAIL = [
   // what entered under your control this turn (Game#move turnLog('perm')): "if two or more creatures entered the battlefield under
   // your control this turn" (Diamond City), "if a Bird, Frog, Otter, or Rat entered …" (Lilypad Village), "if you had a creature
   // enter …" (Zhalfirin Decoy), "if you had an Angel or Berserker enter …" (Cleaving Reaper), "if an artifact entered …" (Fixer)
+  // "as long as you had another creature enter the battlefield under your control this turn" (Saddled Rimestag, Bellowing Elk),
+  // "as long as another creature entered the battlefield under your control this turn" (Bristlebane Outrider): not this one
+  [/^(?:if|as long as) (?:you had another creature enter|another creature entered) the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'entered', n: 1, kinds: ['creature'], other: true })],
   [/^if (?:(\w+) or more ([a-z ,]+?)s|an? ([a-z ,]+?)) entered the battlefield under your control this turn$/, (m, t, raw) => entered(m[1] ? num(m[1]) : 1, m[2] || m[3], raw)],
   [/^if you had (?:(\w+) or more ([a-z ,]+?)s|an? ([a-z ,]+?)) enter the battlefield under your control this turn$/, (m, t, raw) => entered(m[1] ? num(m[1]) : 1, m[2] || m[3], raw)],
   // "if an opponent controls four or more lands" (Tectonic Edge), "if an opponent controls a creature with flying" (Groundling
