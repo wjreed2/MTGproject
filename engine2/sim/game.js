@@ -8947,8 +8947,11 @@ function disturbFace(obj) {
   if (obj.zone !== 'graveyard' || obj.frontDef || !back || !alt || disturbUnread(back) || d.layout !== 'transform' || !/^(?:\{[^}]+\})+$/.test(cost)) return null;
   return back._disturbCast || (back._disturbCast = Object.assign(Object.create(back), { cost: parseCost(cost), mv: back.mv, noCost: false }));
 }
-/** The creatures a bestowed Aura may be cast onto: the caster's own (an opponent's creature is not offered). */
-const bestowHosts = (g, obj) => g.bf.filter(o => o !== obj && o.zone === 'battlefield' && g.isCreature(o) && !g.hasKw(o, 'shroud') && !o.phasedOut);
+/**
+ * The creatures a bestowed Aura may be cast onto (702.103b: an Aura spell with enchant creature, so it targets, 303.4a): any
+ * creature on the battlefield, whoever controls it, that the spell can target (shroud, hexproof, protection: legalTarget).
+ */
+const bestowHosts = (g, obj) => g.bf.concat(g.foreignBf()).filter(o => { const h = o.home || g; return o !== obj && o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && !h.hasKw(o, 'shroud') && effects.legalTarget(g, o, { src: obj }); });
 const escapeExile = d => { const a = (d.alternative || []).find(x => x.name === 'escape'); if (!a) return null; const kc = RKW.k2Cost(d, 'escape'); if (kc) return kc.exileN; /* K2: read/keyword.js (unread: the old reading, the lock keeps the card out) */ const m = /exile (\w+) other cards? from your graveyard/i.exec(a.cost || a.text || ''); if (!m) return null; const W = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 }; return W[m[1].toLowerCase()] || +m[1] || null; };
 /** "As this enchantment enters, choose Mardu or Jeskai." with "• Mardu — …" abilities: the names, lower case, or null. */
 const namedModes = d => require('./read/choose').namedModes(d);
@@ -9288,7 +9291,7 @@ const TRAINING_REC = { a: { kind: 'triggered', trigger: { event: 'attack', contr
 /** A trigger "condition" that only restates the trigger event itself (Vampiric Dragon: "a creature dealt damage by this creature
  * this turn dies", already the event and its subject): nothing more to check. An "if …" clause is a real condition. */
 /** An Aura or Equipment of this player's on another player's permanent: its "enchanted creature gets …" reaches across (Table#crossEffects). */
-function attachedAway(g, src, filter) { return !!(src.attachedTo && src.attachedTo.home && src.attachedTo.home !== g && /^(enchanted|equipped) /i.test(String(filter.text || '').trim())); }
+function attachedAway(g, src, filter) { return !!(src.attachedTo && src.attachedTo.home && src.attachedTo.home !== g && /^(?:this creature and )?(enchanted|equipped) /i.test(String(filter.text || '').trim())); }   // ("This creature and enchanted creature each get": a bestowed Aura on another player's creature)
 /** "…, you may have ~ deal that much damage to any target. Do this only once each turn." (She-Hulk): the limit is on doing it. */
 function doOnceEachTurn(rec) { return !!(rec.a && /\bdo this only once each turn\b/i.test(rec.a.text || '')); }
 /** EV2 step 3: cards whose explore, exploit or "searches their library" parts a kernel scenario has played (scripts/sim-playtest-ev2-test.js). */
