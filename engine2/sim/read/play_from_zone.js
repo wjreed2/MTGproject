@@ -440,11 +440,15 @@ function topQualified(t, at) {
   // T8: "If you cast a creature spell this way, it gains haste until end of turn" (Thundermane Dragon): st.hasteEot (Game#castFromOptions)
   const HASTE_RIDER = /\s*if you cast a creature spell this way, it gains haste until end of turn\.?/;
   const hasteEot = HASTE_RIDER.test(at);
-  if (/\bif you cast [^.]* this way\b/.test(at.replace(HASTE_RIDER, ' '))) return { unread: 'rider' };   // any other rider on what was cast this way: not read
+  // T114: "If you cast a spell this way, you may cast it as though it had flash" (Elsha of the Infinite): st.flashRider (Game#flashOk)
+  const FLASH_RIDER = /\s*if you cast a spell this way, you may cast it as though it had flash\.?/;
+  const flashRider = FLASH_RIDER.test(at);
+  if (/\bif you cast [^.]* this way\b/.test(at.replace(HASTE_RIDER, ' ').replace(FLASH_RIDER, ' '))) return { unread: 'rider' };   // any other rider on what was cast this way: not read
   const words = m[4] ? m[4].split(/,? or |,? and |, |\/| and\/or /).map(x => x.trim()).filter(Boolean) : null;
   if (words && words.some(x => !/^[a-z]+$/.test(x))) return null;
   const st = { kind: 'cast_from', zone: 'library', lands: !!m[2], words: words && words.length ? words : null };
   if (hasteEot) st.hasteEot = true;
+  if (flashRider) st.flashRider = true;
   if (m[1]) st.once = true;
   if (m[3]) st.landWords = ['historic'];
   const q = m[5].trim();
