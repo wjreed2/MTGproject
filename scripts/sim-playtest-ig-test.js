@@ -464,6 +464,18 @@ console.log('Captain America, Super-Soldier');
   check('no shield counter: no hexproof', !me.hasKw(s, 'hexproof'));
   check('nothing flagged', !skipsOf(me, 'Captain America, Super-Soldier').some(x => /condition/.test(x)), skipsOf(me, 'Captain America, Super-Soldier'));
 }
+// ───────────── Butcher's Cleaver: "As long as equipped creature is a Human, it has lifelink" (the data lost the "as long as") (39, 11 Dec) ─────────────
+console.log("Butcher's Cleaver");
+{
+  const { g, put } = pod([["Butcher's Cleaver", 'Spider-Man, Brooklyn Visionary', 'Savannah Lions'], ['Hill Giant']]);
+  const me = g[0];
+  const h = put(me, 'Spider-Man, Brooklyn Visionary'), l = put(me, 'Savannah Lions'), c = put(me, "Butcher's Cleaver");
+  c.attachedTo = l; me.dirty();
+  check('on the Lions (a Cat): no lifelink', !me.hasKw(l, 'lifelink'));
+  c.attachedTo = h; me.dirty();
+  check('on a Human: lifelink', me.hasKw(h, 'lifelink'));
+  check('nothing flagged', !skipsOf(me, "Butcher's Cleaver").some(x => /condition/.test(x)), skipsOf(me, "Butcher's Cleaver"));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
