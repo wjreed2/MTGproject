@@ -6342,7 +6342,7 @@ class Game {
     }
     // "Counter target noncreature spell" / "…target red instant or sorcery spell": no such spell on the stack, no activation.
     { const cs = (a.effects || []).find(e => e.op === 'counter_spell' && e.rd && e.rd.form === 'target' && e.rd.spells && !e.rd.abilities);   // (read/counter_spell.js: a counter of spells only needs a spell to aim at)
-      if (cs && this.table && !this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && effects.counterFits(cs, it, this))) return null; }
+      if (cs && this.table && !rd.parts.some(p => p.k === 'discard_mv_x' || p.k === 'energy_x') && !this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && effects.counterFits(cs, it, this))) return null; }
     // "Copy target instant or sorcery spell you control" (Twinning Staff): such a spell of ours on the stack to target (602.2b, 601.2c).
     { const ca = this.table && effects.copySpellAim({ statics: [{ a }], name: obj.def.name });
       if (ca && !effects.copyAimOnStack(this, ca, obj)) return null; }
@@ -6490,6 +6490,40 @@ class Game {
         if (cands.length < p.n || (!this.isHuman && !cands.some(o => o !== obj && !o.isCommander))) return null;
         X({ exileOwn: { n: p.n, cands } }); break;
       }
+      // T15: blight N as a cost: N -1/-1 counters on a creature you control (the controller picks as it is paid; the AI only
+      // one that survives them)
+      case 'blight': {
+        const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o));
+        const ok = this.isHuman ? cands : cands.filter(o => this.chars(o).toughness - (o.damage || 0) > p.n);
+        if (!ok.length) return null;
+        X({ blight: { n: p.n, cands } }); break;
+      }
+      // T15: "Pay X {E}" — X no more than the energy you have; the AI takes the largest X that leaves a legal target ("with mana
+      // value X"); the person is asked as it is paid (activate)
+      case 'energy_x': {
+        const E = Math.max(0, (this.you.pcounters || {}).energy || 0);
+        let dflt = E;
+        if (/\bmana value x\b/i.test(a.text || '')) { const was = this._runX; dflt = null; try { for (let k = E; k >= 0; k--) { this._runX = k; if (this.targetsAvailable(a.effects || [], obj, { words: a.text || '' })) { dflt = k; break; } } } finally { this._runX = was; } }
+        if (dflt == null || (!this.isHuman && dflt < 1)) return null;
+        X({ energyX: { max: E, dflt } }); break;
+      }
+      case 'life_x': X({ lifeX: true }); break;
+      case 'discard_mv_x': {
+        // T15: the mana values in hand are the X that can be paid; the AI takes the largest that leaves a legal target ("target
+        // spell with mana value X"); with {X} in the mana cost the same X (below)
+        const mvs = [...new Set(this.you.hand.filter(o => o !== obj).map(o => o.def.mv || 0))].sort((p1, p2) => p2 - p1);
+        if (!mvs.length) return null;
+        let dflt = mvs[0];
+        if (/\bwith mana value x\b/i.test(String(a.text || '').split(':').slice(1).join(':'))) { const was = this._runX; dflt = null; try { for (const k of mvs) { this._runX = k; if (this.targetsAvailable(a.effects || [], obj, { words: a.text || '' })) { dflt = k; break; } } } finally { this._runX = was; } }
+        if (dflt == null) return null;
+        const st = { x: dflt };
+        X({ discardMvX: { mvs, st }, discardN: 1, discardOnly: o => o !== obj && (o.def.mv || 0) === st.x }); break;
+      }                                                 // with {X} in the mana cost: the same X (below)
+      case 'discard_x': {
+        const hand = this.you.hand.filter(o => o !== obj);
+        if (!hand.length) return null;
+        X({ discardX: { max: hand.length, dflt: hand.length } }); break;
+      }
       case 'life_identity': { const n = (this.identity || '').replace(/C/g, '').length; if (this.you.life < n || (!this.isHuman && this.you.life <= n + 10)) return null; X({ life: n }); break; }
       case 'return_own': {
         // "Return a land you control to its owner's hand" (Meloku), "Return a Forest you control …" (Quirion Ranger), "…an Elf" (Wirewood Symbiote).
@@ -6529,14 +6563,17 @@ class Game {
     // (a filter that reads X — "mana value X or less", X set by the cost (Fabrication Foundry) — is checked with its cost instead)
     if ((a.effects || []).some(e => e.target && e.target.n_targets && e.target.object && !e.target.object.all && (e.target.object.zone === 'graveyard' || e.zone_from === 'graveyard') && RA.saysTarget(e) && !/\bX\b/.test(JSON.stringify(e.target.object))) && !this.targetsAvailable(a.effects, obj)) return null;
     // A cost that costs a card or a land is never paid for an ability with no legal target (602.2b: targets are chosen first; none, no activation).
-    if (extra && (extra.discardRandom || extra.returnOwn || extra.sacN || extra.exileTop || extra.exileOwn || extra.handTop || extra.lifeHalf || (extra.discardN && extra.discardOnly))) {
-      if (!this.targetsAvailable(a.effects, obj)) return null;
+    if (extra && (extra.blight || extra.discardRandom || extra.returnOwn || extra.sacN || extra.exileTop || extra.exileOwn || extra.handTop || extra.lifeHalf || (extra.discardN && extra.discardOnly))) {
+      { // T15: an X chosen by the cost (energy, a discarded card's mana value) is the X the targets are checked with
+        const px = extra && (extra.discardMvX ? extra.discardMvX.st.x : extra.energyX ? extra.energyX.dflt : null), was = this._runX;
+        if (px != null) this._runX = px;
+        try { if (!this.targetsAvailable(a.effects, obj)) return null; } finally { this._runX = was; } }
       if ((a.effects || []).some(e => e.op === 'counter_spell') && !(this.table && this.table.stack.some(it => it.kind === 'spell' && it.obj !== obj))) return null;
     }
     // "Activate only if you have no cards in hand" / "…if you created a token this turn" (the condition reader, read/branch.js).
     if (this.activationCondition(obj, a) === false) return null;
     // A free ability: once a turn for the AI (a loop guard, not a rule); one with a real cost (a -1/-1 counter: Devoted Druid) as often as it is paid.
-    const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !tapOther && !(extra && Object.keys(extra).length);
+    const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !rd.counter && !tapOther && !(extra && Object.keys(extra).length);
     obj.used = obj.used || {};
     if (empty && !this.isHuman && obj.used['a' + rec.idx] === this.turnKey) return null;
     if ((obj.used['n' + rec.idx + ':' + this.turnKey] || 0) >= 40) return null;
@@ -6544,7 +6581,7 @@ class Game {
     let x = 0;
     // Remove counters (rd.counter): from this permanent; X / "any number of" chosen as it is activated.
     let rc = null;
-    if (c.remove_counter) {
+    if (c.remove_counter || rd.counter) {   // (T15: or read from the cost's words, rd.counter)
       const spec = rd.counter;
       if (spec && spec.from) { rc = this.counterPay(obj, spec); if (!rc) return null; if (spec.x) x = rc.n; }   // (P11b) from other permanents of yours
       else if (spec && (spec.x || spec.any)) {
@@ -6553,7 +6590,7 @@ class Game {
         if (this.pilot.chooseCostX) n = this.pilot.chooseCostX(this, obj, a, have, { kind: 'counters', counter: spec.kind, min: spec.x ? 1 : 0 });
         if (!(n >= (spec.x ? 1 : 0)) || n > have) return null;
         if (spec.x) x = n;
-        rc = { kind: spec.kind, n };
+        rc = { kind: spec.kind, n, any: !!spec.any && !this.pilot.chooseCostX, have };   // T15: "any number of": how many is chosen as it is paid (activate)
       } else { rc = this.counterPay(obj, spec); if (!rc) return null; }
     }
     if (c.discard && !(extra && extra.discardN) && this.you.hand.length < c.discard) return null;
@@ -6615,6 +6652,8 @@ class Game {
       x = Math.floor((this.available() - cost.generic - cost.pips.length - (c.tap && this.sourcesFor(null).some(s => s.obj === obj) ? 1 : 0)) / cost.x);
       if (gyX) x = Math.min(x, gyX.cands.length);
       if (gyX && this.pilot.chooseGyX) x = this.pilot.chooseGyX(this, obj, a, x, gyX);
+      if (extra && extra.discardMvX) { const fit = extra.discardMvX.mvs.filter(k => k <= x && k >= 1); x = fit.length ? fit[0] : 0; extra.discardMvX.st.x = x; extra.discardMvX.fixed = true; }   // T15: {X} and a discarded card of mana value X (Knollspine)
+      if (extra && extra.lifeX) x = this.lifeFrozen() ? 0 : Math.min(x, this.isHuman ? this.you.life : this.you.life - 10);   // T15: "Pay X life" (119.4)
       if (x < (gyX && !this.pilot.chooseGyX ? 0 : 1)) return null; cost.generic += x * cost.x;
     }
     else if (gyX) { x = gyX.cands.length; if (this.pilot.chooseGyX) { x = this.pilot.chooseGyX(this, obj, a, x, gyX); if (!(x >= 1)) return null; } }
@@ -6715,7 +6754,11 @@ class Game {
         for (const [o, k, m] of plan) { o.counters[k] -= m; this.note(`    removes ${m} ${k} counter${m === 1 ? '' : 's'} from ${o.def.name}`); }
         if (plan.length) this.dirty();
       }
-      else if (info.rc.n) { obj.counters[info.rc.kind] -= info.rc.n; this.note(`    removes ${info.rc.n} ${info.rc.kind} counter${info.rc.n === 1 ? '' : 's'} from ${obj.def.name}`); this.dirty(); }
+      else {
+        // T15: "Remove any number of storage counters" (602.2b: the number is chosen as the cost is paid): the controller's choice
+        if (info.rc.any && this.pilot.chooseCountersRemoved) { const k = +this.pilot.chooseCountersRemoved(this, obj, info.rc.kind, info.rc.have, a); if (Number.isFinite(k) && k >= 0 && k <= ((obj.counters || {})[info.rc.kind] || 0)) info.rc.n = k; }
+        if (info.rc.n) { obj.counters[info.rc.kind] -= info.rc.n; this.note(`    removes ${info.rc.n} ${info.rc.kind} counter${info.rc.n === 1 ? '' : 's'} from ${obj.def.name}`); this.dirty(); }
+      }
     }
     if (ex0 && ex0.energy) { this.you.pcounters.energy -= ex0.energy; this.note(`    pays ${ex0.energy} energy`); }
     if (ex0 && ex0.exileTop) { const top = this.you.library.slice(0, ex0.exileTop); this.note(`    exiles the top ${top.length === 1 ? 'card' : top.length + ' cards'} of the library`); for (const o of top) this.move(o, 'exile'); }
@@ -6757,6 +6800,7 @@ class Game {
       for (const o of live) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
       for (const o of picks) { this.note(`    exiles ${o.def.name} to pay`); this.move(o, 'exile'); }
     }
+    if (ex && ex.blight) this.payBlight(obj, ex.blight);
     if (ex && ex.handTop) {
       const hand = this.you.hand.filter(o => o !== obj), n = ex.handTop;
       const picks = ((this.pilot.chooseCostCards ? this.pilot.chooseCostCards(this, hand, n, obj, 'top') : null) || []).filter(o => hand.includes(o)).slice(0, n);
@@ -6772,6 +6816,29 @@ class Game {
       sacGroupsPay(this, ex.sacNs || [ex.sacN], obj);
     }
     let sacd = null;
+    // T15: an X paid in energy or cards, chosen now (602.2b); "Pay X life" with the mana's X
+    if (info.extra && info.extra.energyX) {
+      const ex = info.extra.energyX, have = Math.max(0, (this.you.pcounters || {}).energy || 0);
+      let n = this.pilot.chooseEnergyX ? +this.pilot.chooseEnergyX(this, obj, Math.min(ex.max, have), ex.dflt) : ex.dflt;
+      n = Math.max(0, Math.min(have, Number.isFinite(n) ? n : ex.dflt));
+      this.you.pcounters.energy = have - n; info.x = n; info.xChosen = true;
+      this.note(`    pays ${n} energy (X=${n})`);
+    }
+    if (info.extra && info.extra.discardX) {
+      const ex = info.extra.discardX, hand = this.you.hand.filter(o => o !== obj);
+      let n = this.pilot.chooseDiscardX ? +this.pilot.chooseDiscardX(this, obj, Math.min(ex.max, hand.length), ex.dflt) : ex.dflt;
+      n = Math.max(0, Math.min(hand.length, Number.isFinite(n) ? n : ex.dflt));
+      const picks = n ? ((this.pilot.chooseDiscard(this, n, null, { only: o => hand.includes(o) }) || []).filter(o => hand.includes(o))) : [];
+      for (const o of hand) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
+      for (const o of picks.slice(0, n)) this.discard(o);
+      info.x = n; info.xChosen = true;
+      this.note(`    discards ${n} card${n === 1 ? '' : 's'} (X=${n})`);
+    }
+    if (info.extra && info.extra.discardMvX) {
+      const dm = info.extra.discardMvX;
+      if (!dm.fixed) { let n = this.pilot.chooseDiscardMvX ? +this.pilot.chooseDiscardMvX(this, obj, dm.mvs, dm.st.x) : dm.st.x; if (!dm.mvs.includes(n)) n = dm.st.x; dm.st.x = n; info.x = n; info.xChosen = true; }
+    }
+    if (info.extra && info.extra.lifeX && info.x > 0) this.loseLife(info.x, { pay: true });
     if (info.extra && info.extra.sacX) {
       const ex = info.extra, n = this.pilot.chooseSacX ? this.pilot.chooseSacX(this, obj, ex) : ex.sacXDflt;
       info.x = Math.max(1, Math.min(ex.sacXMax, n || ex.sacXDflt));
@@ -6821,7 +6888,7 @@ class Game {
       return;
     }
     this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a);   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
-    this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '', sacrificed: sacd, costTapped,
+    this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, removedCounters: info.rc && !info.rc.energy && !info.rc.from ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
       equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
       equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned });
     if (rec.outlast) this.emit('outlast', { obj, controller: 'you' });   // "Whenever you activate this creature's outlast ability" (K7c)
@@ -7326,6 +7393,7 @@ class Game {
     if (rec.cycInst && rec.cycInst.cost.life) this.loseLife(rec.cycInst.cost.life, { pay: true });   // P50
     // (P11b) "Exile this card from your hand" (Glamorous Outlaw): exiled, not discarded (no discard event)
     // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): it stays in hand; the effect moves it
+    if (rdh.handReveal) this.note(`    reveals ${obj.def.name} from hand`);   // T15: forecast (702.57a): revealed, kept in hand
     if (rdh.handStay) { this.actEvent(obj, null, rec.a); this._ability(obj, obj.def.name, rec.a.effects, { src: obj, x: info.x || 0, activated: true, abilityText: rec.a.text || '' }); this.flush(); return; }
     if (rdh.handExile) { this.move(obj, 'exile'); this.actEvent(obj, null, rec.a); this._ability(obj, obj.def.name, rec.a.effects, { src: obj, x: info.x || 0, activated: true, abilityText: rec.a.text || '' }); this.flush(); return; }
     this.move(obj, 'graveyard');
@@ -7373,8 +7441,18 @@ class Game {
     if (rd.sacN) { sacNs = rd.parts.filter(p => p.k === 'sac_n').map(p => ({ n: p.n, cands: this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o)) })); if (!sacGroupsPlan(sacNs)) return null; }
     else if (c.sacrifice && !rd.sacSelf) { sacCands = F.select(this, c.sacrifice, obj).filter(o => o.zone === 'battlefield' && o !== obj); if (!sacCands.length) return null; }
     { const ro = (rd.parts || []).find(p => p.k === 'return_own'); if (ro) { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, ro.f, o)); if (cands.length < ro.n) return null; retOwn = { n: ro.n, cands }; } }
+    // T15: "{1}{W}, Blight 2: Return this card from your graveyard to your hand" (Evershrike's Gift): a creature of yours pays
+    let blight = null;
+    { const bp = (rd.parts || []).find(p => p.k === 'blight'); if (bp) { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o)); if (!(this.isHuman ? cands : cands.filter(o => this.chars(o).toughness - (o.damage || 0) > bp.n)).length) return null; blight = { n: bp.n, cands }; } }
     const plan = this.planPay(cost);
-    return plan ? { plan, cost, exileCands, sacCands, sacNs, retOwn } : null;
+    return plan ? { plan, cost, exileCands, sacCands, sacNs, retOwn, blight } : null;
+  }
+  /** T15: blight N as a cost: the controller puts N -1/-1 counters on a creature it controls (picked as the cost is paid). */
+  payBlight(obj, b) {
+    const live = b.cands.filter(o => o.zone === 'battlefield' && (o.home || this) === this && this.isCreature(o)), n = b.n;
+    const pick = ((this.pilot.chooseCostCards ? this.pilot.chooseCostCards(this, live, 1, obj, 'blight', n) : null) || []).find(o => live.includes(o)) || live[0];
+    if (pick) { this.note(`    blights ${n}: ${n} -1/-1 counter${n === 1 ? '' : 's'} on ${pick.def.name}`); this.addCounter(pick, '-1/-1', n); this.dirty(); }
+    else this.skip(obj.def.name, 'cost not paid: blight ' + n);
   }
   activateFromGraveyard(obj, rec, info) {
     { const rdg = RA.read(rec.a, obj.def); obj.used = obj.used || {}; obj.used['a' + rec.idx] = this.turnKey; if (rdg.t.once) obj.used['once' + rec.idx] = true; }
@@ -7383,6 +7461,7 @@ class Game {
     this.pay(info.plan); this.turnMana += info.cost.generic + info.cost.pips.length;
     if (!rec.gyKeep) this.move(obj, 'exile');
     if (info.sacNs) sacGroupsPay(this, info.sacNs, obj);
+    if (info.blight) this.payBlight(obj, info.blight);
     if (info.sacCands) { const cands = info.sacCands.filter(o => o.zone === 'battlefield'); const o = (this.pilot.chooseSacrifice(this, cands, 1, obj) || []).find(x => cands.includes(x)) || cands[0]; if (o) this.sacrifice(o); }
     for (let k = 0; info.retOwn && k < info.retOwn.n; k++) {
       const cands = info.retOwn.cands.filter(o => o.zone === 'battlefield' && (o.home || this) === this);
@@ -7850,6 +7929,7 @@ class Game {
     while (this.phaseQ.length && !this.over && n++ < 30) {
       const ph = this.phaseQ.shift();
       if (ph === 'combat') { if (ci >= 8) continue; if (this.skipsCombat()) { this.note('combat phase skipped'); continue; } this.combatPhase(ci++); }
+      else if (ph === 'beginning') this.beginningPhase();                         // T15: Sphinx of the Second Sun (500.8)
       else if (ph === 'upkeep') { this._phase('upkeep'); this.note('additional upkeep step'); this.emit('upkeep'); this._upkeepTriggers(); this.flush(); }   // Obeka (500.8)
       else { this._phase('main2'); if (ph === 'main2') this.runAtMain(true); this.emit('postcombat_main', { mainNth: (this._mainNth = (this._mainNth || 1) + 1) }); this.flush(); this.pilot.mainPhase(this); this.flush(); }
     }
@@ -7953,6 +8033,25 @@ class Game {
     else if (where === 'after_main2' && this.phase !== 'main2') { at = q.indexOf('main2') + 1; if (at === 0) return false; }
     q.splice(at, 0, ...phases);
     return true;
+  }
+  /** T15: an additional beginning phase (500.8, 501.1): its untap, upkeep and draw steps, as at the start of a turn. */
+  beginningPhase() {
+    this.note('additional beginning phase');
+    this._phase('untap');
+    const phasing = this.bf.filter(o => !o.neutered && this.hasKw(o, 'phasing'));
+    if (this.skipsStep('untap')) this.note('untap step skipped'); else { this.untapPhasing(phasing); this.untapStep(); }
+    this.flush();
+    this._phase('upkeep');
+    if (this.skipsStep('upkeep')) this.note('upkeep step skipped'); else this.emit('upkeep');
+    this._upkeepTriggers();
+    if (this.atUpkeep && this.atUpkeep.length) this.runAt(this.atUpkeep);
+    if (this.table && this.table.nextUpkeep.length) this.runAt(this.table.nextUpkeep);
+    this.flush();
+    if (this.over) return;
+    this._phase('draw');
+    if (this.skipsStep('draw')) this.note('draw step skipped');
+    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); }
+    this.flush();
   }
   combatPhase(index) {
     this._phase('combat');
