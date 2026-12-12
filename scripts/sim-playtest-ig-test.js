@@ -933,6 +933,19 @@ for (const [lvl, ctrd, want] of [[2, true, 2], [2, false, 0], [1, true, 0]]) {
   check(`Leader's Talent at level ${lvl}: a creature ${ctrd ? 'with' : 'without'} a counter leaves — "Level 2; if it had a counter on it, you gain 2 life": ${want}`, me.you.life - l0 === want, me.you.life - l0);
 }
 
+// ───────────────────────────── played-from conditions ─────────────────────────────
+console.log('Visions of Phyrexia / Spider-Man 2099 conditions');
+{
+  const { t, g, put } = pod([['Forest', 'Island'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0];
+  const vis = { text: "if you didn't play a card from exile this turn" }, spd = { text: "if you've played a land or cast a spell this turn from anywhere other than your hand" };
+  check('nothing played: Visions true, Spider-Man false', F.condition(me, vis, {}) === true && F.condition(me, spd, {}) === false);
+  const f = put(me, 'Forest', 'hand'); me.playLand(f); me.flush();
+  check('…a land from your hand: still Visions true, Spider-Man false', F.condition(me, vis, {}) === true && F.condition(me, spd, {}) === false);
+  const i = put(me, 'Island', 'exile'); me.playLand(i); me.flush();
+  check('…a land played from exile: Visions false, Spider-Man true', i.zone === 'battlefield' && F.condition(me, vis, {}) === false && F.condition(me, spd, {}) === true, i.zone);
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
