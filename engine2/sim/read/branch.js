@@ -475,6 +475,9 @@ const READ_TAIL = [
   // what entered under your control this turn (Game#move turnLog('perm')): "if two or more creatures entered the battlefield under
   // your control this turn" (Diamond City), "if a Bird, Frog, Otter, or Rat entered …" (Lilypad Village), "if you had a creature
   // enter …" (Zhalfirin Decoy), "if you had an Angel or Berserker enter …" (Cleaving Reaper), "if an artifact entered …" (Fixer)
+  // "as long as you had another creature enter the battlefield under your control this turn" (Saddled Rimestag, Bellowing Elk),
+  // "as long as another creature entered the battlefield under your control this turn" (Bristlebane Outrider): not this one
+  [/^(?:if|as long as) (?:you had another creature enter|another creature entered) the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'entered', n: 1, kinds: ['creature'], other: true })],
   [/^if (?:(\w+) or more ([a-z ,]+?)s|an? ([a-z ,]+?)) entered the battlefield under your control this turn$/, (m, t, raw) => entered(m[1] ? num(m[1]) : 1, m[2] || m[3], raw)],
   [/^if you had (?:(\w+) or more ([a-z ,]+?)s|an? ([a-z ,]+?)) enter the battlefield under your control this turn$/, (m, t, raw) => entered(m[1] ? num(m[1]) : 1, m[2] || m[3], raw)],
   // "if an opponent controls four or more lands" (Tectonic Edge), "if an opponent controls a creature with flying" (Groundling
@@ -803,7 +806,7 @@ const WORDS = [
   /^if (?:it'?s|it was|that card is|it is) an? (non)?(creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent)(?: card)?$/,   // 115
   /^if it'?s not a token$/,   // 116
   /^if it'?s a token$/,   // 117
-  /^if it'?s modified$/,   // 118
+  /^(?:if|as long as) (?:it'?s|this creature is|~ is) modified$/,   // 118 (Obstinate Gargoyle, Skyward Spider: "has flying as long as it's modified")
   /^if it had no counters on it$/,   // 119
   /^if it had (?:one or more )?counters on it$/,   // 120
   /^if it'?s not an? ([a-z]+)$/,   // 121
@@ -1162,7 +1165,8 @@ const UNLESS_COST = /^unless you (?:discard (?:a|an|one|two|three) cards?|pay (?
 function unlessPick(text) {
   const t = lc(text).trim().replace(/[.,]$/, '');
   const NUM = w => (w === 'a' || w === 'an' || w === 'another' ? 1 : num(w));
-  const kind = w => { const x = w.replace(/s$/, ''); if (['land', 'creature', 'artifact', 'enchantment', 'permanent'].includes(x)) return { type: x }; if (require('./filter').isSub(x)) return { sub: x }; return null; };
+  const kind = w => { const x = w === 'plains' ? w : w.replace(/s$/, '');   // (T27: Karoo's "untapped Plains")
+  if (['land', 'creature', 'artifact', 'enchantment', 'permanent'].includes(x)) return { type: x }; if (require('./filter').isSub(x)) return { sub: x }; return null; };
   let m;
   if ((m = /^unless you sacrifice (a|an|another|one|two|three|four|\d+) (untapped )?([a-z]+)$/.exec(t))) {
     const k = kind(m[3]), n = NUM(m[1]); if (!k || !n) return null;
