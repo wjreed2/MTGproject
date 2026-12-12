@@ -1699,6 +1699,57 @@
 "n": 0
 },
 {
+"v": "that targets a modified permanent you control (T67)",
+"card": "Pearl-Ear, Imperial Advisor",
+"s0": [
+"Pearl-Ear, Imperial Advisor",
+"Spike Feeder"
+],
+"casts": [
+{
+"name": "Rancor",
+"target": "Spike Feeder"
+}
+],
+"n": 1,
+"hand": 0
+},
+{
+"v": "that targets a modified permanent you control (T67)",
+"card": "Pearl-Ear, Imperial Advisor",
+"s0": [
+"Pearl-Ear, Imperial Advisor",
+"Hill Giant"
+],
+"casts": [
+{
+"name": "Rancor",
+"target": "Hill Giant"
+}
+],
+"n": 0,
+"hand": -1
+},
+{
+"v": "that targets a modified permanent you control (T67)",
+"card": "Pearl-Ear, Imperial Advisor",
+"s0": [
+"Pearl-Ear, Imperial Advisor"
+],
+"s1": [
+"Spike Feeder"
+],
+"casts": [
+{
+"name": "Rancor",
+"target": "Spike Feeder",
+"targetSeat": 1
+}
+],
+"n": 0,
+"hand": -1
+},
+{
 "v": "that targets this creature",
 "card": "Hero of Iroas",
 "s0": [

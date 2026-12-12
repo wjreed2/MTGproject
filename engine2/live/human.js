@@ -647,7 +647,7 @@ function makeHumanPilot(D) {
       const dflt = (ai.chooseTargetPlayers(g, legal, min, max, ctx, e) || []).map(keyOf);
       const src = ctx && ctx.src;
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min, max, source: src ? D.ref(src) : null, options, default: { choose: dflt },
-        text: `${src ? src.def.name + ': ' : ''}choose ${min === max ? max : (min ? min + ' to ' : 'up to ') + max} target player${max === 1 ? '' : 's'} to draw` },
+        text: `${src ? src.def.name + ': ' : ''}choose ${min === max ? max : (min ? min + ' to ' : 'up to ') + max} target player${max === 1 ? '' : 's'} to ${e && e.op === 'gain_life' ? 'gain life' : e && e.op === 'lose_life' ? 'lose life' : e && e.op === 'mill' ? 'mill' : 'draw'}` },
         a => { const ks = [].concat((a && a.choose) || []); const got = legal.filter(p => ks.includes(keyOf(p))); return got.length >= min ? got.slice(0, max) : legal.filter(p => dflt.includes(keyOf(p))); });
     },
     /** "Choose a second player to draw a card" (Gluntch): any player, not a target. */

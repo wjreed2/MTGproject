@@ -2477,6 +2477,11 @@
      "why": "an empty hand: nothing to discard"
     }
    ]
-  }
- ]
+  },
+{"card": "Priest of Forgotten Gods", "variation": "T71 'any number of target players each lose 2 life': the players chosen as it goes on the stack (the AI: every opponent), not one aimed player; three seats: both opponents lose 2, you don't (the sacrifice is sacrifice_forced's)", "seats": 3, "steps": [{"put": "me:Priest of Forgotten Gods"}, {"put": "me:Grizzly Bears"}, {"put": "me:Llanowar Elves"}, {"mark": ["me:life", "op:life", "op2:life"]}, {"activate": "me:Priest of Forgotten Gods"}, {"count": {"me:life": "+0", "op:life": "-2", "op2:life": "-2"}}], "text": "Any number of target players each lose 2 life and sacrifice a creature of their choice."},
+{"card": "Hunters' Feast", "variation": "T71 'any number of target players each gain 6 life', AI seat: it picks itself only; three seats", "seats": 3, "steps": [{"mark": ["me:life", "op:life", "op2:life"]}, {"cast": "me:Hunters' Feast"}, {"count": {"me:life": "+6", "op:life": "+0", "op2:life": "+0"}}], "text": "Any number of target players each gain 6 life."},
+{"card": "Hunters' Feast", "variation": "T71 'any number of target players each gain 6 life', person's seat: picks you and one opponent; the other opponent gains nothing", "seats": 3, "human": "me", "answers": {"targets": ["player:0", "player:1"]}, "steps": [{"mark": ["me:life", "op:life", "op2:life"]}, {"cast": "me:Hunters' Feast"}, {"count": {"me:life": "+6", "op:life": "+6", "op2:life": "+0"}}], "text": "Any number of target players each gain 6 life."},
+{"card": "Reward the Faithful", "variation": "T71 'any number of target players each gain life equal to …', AI seat: only you; three seats", "seats": 3, "steps": [{"put": "me:Hill Giant"}, {"mark": ["me:life", "op:life", "op2:life"]}, {"cast": "me:Reward the Faithful"}, {"count": {"me:life": "+4", "op:life": "+0", "op2:life": "+0"}}], "text": "Any number of target players each gain life equal to the greatest mana value among permanents you control."},
+{"card": "Will of the Abzan", "variation": "T71 mode bullet + 'and lose 3 life' continuing 'any number of target opponents each': both opponents lose 3, not one; three seats", "seats": 3, "steps": [{"put": "op:Hill Giant"}, {"put": "op2:Air Elemental"}, {"mark": ["me:life", "op:life", "op2:life"]}, {"cast": "me:Will of the Abzan", "modes": [0]}, {"count": {"me:life": "+0", "op:life": "-3", "op2:life": "-3"}}], "text": "Any number of target opponents each sacrifice a creature with the greatest power among creatures that player controls and lose 3 life."}
+]
 }

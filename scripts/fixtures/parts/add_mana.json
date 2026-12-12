@@ -545,6 +545,31 @@
    "reads": "identity"
   },
   {
+   "script": "spentCopy", "card": "Pyromancer's Goggles", "spell": "Shock", "dmg": 2, "other": ["Mountain"], "not": "Hill Giant", "notMe": ["Mountain", "Mountain", "Mountain"], "what": "an instant or sorcery",
+   "variation": "spending rider: when that mana is spent to cast a red instant or sorcery spell, copy that spell (Pyromancer's Goggles; three seats)",
+   "reads": "fixed"
+  },
+  {
+   "script": "spentCopy", "card": "Primal Amulet // Primal Wellspring", "flip": true, "spell": "Opt", "draws": 1, "other": ["Island"], "not": "Hill Giant", "notMe": ["Mountain", "Mountain", "Mountain"], "what": "an instant or sorcery",
+   "variation": "spending rider: when that mana is spent to cast an instant or sorcery spell, copy that spell (Primal Wellspring, the back face; three seats)",
+   "reads": "any"
+  },
+  {
+   "script": "spentToken", "card": "Thousand Moons Smithy // Barracks of the Thousand", "spell": "Hill Giant", "me": ["Mountain", "Mountain", "Mountain"], "other": ["Mountain", "Mountain", "Mountain", "Mountain"],
+   "variation": "spending rider: whenever you cast an artifact or creature spell using mana produced by ~, create a token (Barracks of the Thousand; three seats)",
+   "reads": "fixed"
+  },
+  {
+   "script": "spentDiscover", "card": "Brass's Tunnel-Grinder // Tecutlan, the Searing Rift", "spell": "Hill Giant", "mv": 4, "me": ["Mountain", "Mountain", "Mountain"], "other": ["Mountain", "Mountain", "Mountain", "Mountain"],
+   "variation": "spending rider: whenever you cast a permanent spell using mana produced by ~, discover X (Tecutlan, the Searing Rift; three seats)",
+   "reads": "fixed"
+  },
+  {
+   "script": "counterRider", "card": "Ojer Pakpatiq, Deepest Epoch // Temple of Cyclical Time", "spell": "Opt",
+   "variation": "rider: add {U}, then remove a time counter from this land (Temple of Cyclical Time, the back face)",
+   "reads": "fixed"
+  },
+  {
    "script": "hallRider",
    "variation": "spending rider: if that mana is spent on a creature spell, it gains haste (Hall of the Bandit Lord)",
    "reads": "fixed"
