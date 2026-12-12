@@ -954,7 +954,8 @@ function quantity0(g, n, ctx, dflt) {
   // with no card (ctx.couldntDiscardWho)
   if (/^for each opponent who can'?t$/.test(f.trim()) && ctx && ctx.couldntDiscardWho) return ctx.couldntDiscardWho.filter(h => h !== g).length;
   // P46: "1 life for each land card milled this way" (Dune Chanter): what the mill before it really took (ctx.milled)
-  { const mw = ctx && ctx.milled && /^(?:(\w+) life )?(?:for each|the number of) (?:([a-z ,-]+?) )?cards? milled this way$/.exec(f.trim());
+  // (T16: "for each creature card put into your graveyard this way" after "Mill four cards", Song of Blood: the same cards)
+  { const mw = ctx && ctx.milled && (/^(?:(\w+) life )?(?:for each|the number of) (?:([a-z ,-]+?) )?cards? milled this way$/.exec(f.trim()) || (ctx.milled.every(o => o.zone === 'graveyard' && (o.owner || o.home || g) === g) ? /^(?:(\w+) life )?(?:for each|the number of) (?:([a-z ,-]+?) )?cards? put into your graveyard this way$/.exec(f.trim()) : null));
     const RDI = mw && require('./read/discard'), fk = mw && mw[2] ? RDI.cardKind(mw[2]) : null;
     if (mw && (!mw[2] || fk)) { const per = mw[1] ? (WORD_NUM[mw[1]] || +mw[1]) : 1; return Number.isFinite(per) ? per * ctx.milled.filter(o => !fk || RDI.fits(o, fk)).length : null; } }
   // P18 (read/discard.js): "for each card discarded this way" (Recall), "for each card type among nonland cards discarded this way"
@@ -1196,6 +1197,23 @@ function evalRd(g, rd, ctx, src) {
       const vs = live.map(val), top = Math.max(...vs);
       return vs.filter(v => v === top).length === 1;
     }
+    case 'turn_when': return null;
+    case 'attacked_more_life': {   // T16 (Breena): the attacked opponent of this player's; true if another opponent has less life
+      const ev = (ctx && ctx.evt) || {}, h = ev.controller === 'you' ? ev.opp && ev.opp.game : ev.victim;
+      if (!h || h === g) return h === g ? false : undefined;
+      const others = g.livingOpps().map(p => p.game).filter(x => x && x !== h);
+      return others.some(x => h.you.life > x.you.life);
+    }
+    case 'none_attacked_you': {   // T16 (Firemane Commando): the attacking player's attackers (Game#attackPlan), none at this player
+      const ev = (ctx && ctx.evt) || {}, ag = ev.controller === 'you' ? g : ev.opp && ev.opp.game;
+      if (!ag || !ag.combat || !ag.attackPlan) return undefined;
+      return !(ag.combat.declared || []).some(o => { const p = ag.attackPlan.get(o); return !!p && p.game === g; });
+    }
+    case 'chosen_didnt_attack': { const p = ctx && ctx.chosenOpp; if (!p || !p.game) return undefined; return !g.attackedMeLast(p); }   // T16 (Faramir)
+    case 'spent_from': {   // T16 (read/branch.js): the spell, the event's (a cast trigger) or this one
+      const sp = (ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.spentKinds) ? ctx.evt.obj : ctx && ctx.src; if (!sp || !Array.isArray(sp.spentKinds)) return undefined;
+      return sp.spentKinds.filter(x => x && x[rd.kind]).length >= rd.n;
+    }   // T16: a delayed trigger effects.js runList makes; asked anywhere else it is not a true/false
     case 'inner': { if (!rd.cond) Object.defineProperty(rd, 'cond', { value: { text: rd.text }, enumerable: false }); return condition(g, rd.cond, ctx); }   // P33b: "Activate only if …"
     case 'spent_cmp': {   // P53c converge: the single target's mana value / power <= the colours of mana spent to cast this spell
       const sp = ctx && ctx.src; if (!sp || !Array.isArray(sp.spentAs)) return undefined;

@@ -56,8 +56,31 @@ const num = w => (WORD[w] != null ? WORD[w] : /^\d+$/.test(w || '') ? +w : null)
 // (an ability word before the condition is only a name: "Metalcraft — If you control three or more artifacts", 207.2c)
 const norm = t => lc(t).trim().replace(/[.,]$/, '').replace(/^(?!addendum\b)[a-z][a-z' -]*? — (?=if |as long as |unless |there |you )/, '');
 
+/** T16: the event of a "whenever <h> this turn" delayed trigger, or null (not read: the condition stays words). */
+function turnWhen(once, h, raw) {
+  // "Choose target opponent. Whenever a creature you control deals combat damage to that player this turn, …" (Great Train
+  // Heist): about the opponent the effect targets (effects.js announce picks it; the trigger hears only that player)
+  const tp = /^(a creature you control deals|one or more creatures you control deal) combat damage to that player$/.exec(h);
+  if (tp) { const rm = /^whenever (.+?) to that player this turn[.,]?$/i.exec(String(raw || '').trim()); return rm ? { k: 'turn_when', event: 'deal_combat_damage', head: 'Whenever ' + rm[1] + ' to a player', once: false, thatPlayer: true } : null; }
+  if (/\b(?:that|target|it|its|this|those|chosen|the)\b/.test(h)) return null;
+  let event = null;
+  if (once) { if (h === 'attack') event = 'you_attack'; }
+  else if (/^(?:a|an|another|one or more) [a-z ]+? (?:you control )?enters?$/.test(h)) event = 'etb';
+  else if (/^you cast (?:a|an) (?:[a-z]+ )?spell$/.test(h)) event = 'cast_spell';
+  else if (/^(?:a|an) (?:[a-z]+ )?(?:creature|[a-z]+ you control) attacks$/.test(h)) event = 'attack';
+  else if (/^(?:a|an|another) (?:[a-z]+ )?creature dies$/.test(h)) event = 'dies';
+  else if (h === 'you gain life') event = 'lifegain';
+  else if (/^(?:a creature you control deals|one or more creatures you control deal) combat damage to (?:a player|one or more players)$/.test(h)) event = 'deal_combat_damage';
+  const rm = /^(?:whenever|when you next) (.+?) this turn[.,]?$/i.exec(String(raw || '').trim());   // (the printed words: subtypes keep their capital)
+  return event && rm ? { k: 'turn_when', event, head: 'Whenever ' + (once ? 'you ' : '') + rm[1], once } : null;
+}
 // [pattern, builder(match, text) -> rd | null]. First match wins; a builder returning null passes on to the next.
 const READ = [
+  // T16: "Whenever a creature or enchantment you control enters this turn, draw a card" (Rite of Harmony), "When you next attack
+  // this turn, untap each creature you control" (All-Out Assault): a delayed triggered ability the effect makes (603.7c), for
+  // the rest of the turn (once, for "when you next"). runList makes it (effects.js turnWhen); its head is read by the trigger
+  // reader of its event, like any trigger. Not about one object ("that creature", "target creature"): those are bound.
+  [/^(whenever|when you next) (.+?) this turn$/, (m, t, raw) => turnWhen(m[1] !== 'whenever', m[2], raw)],
   // T10: "you may forage. If you do" / "you may collect evidence 4. If you do" / "… When you do": the keyword action is the
   // choice (701.61a, 701.59a); runList asks, performs it (engine2/sim/kwaction.js) and runs the rest only if it was done
   [/^you may (forage|collect evidence (\d+))(?:\. (if|when) you do)?$/, m => ({ k: 'kwact', act: m[1] === 'forage' ? 'forage' : 'evidence', n: m[2] ? +m[2] : null, when: m[3] === 'when', words: 'you may ' + m[1] })],
@@ -119,6 +142,9 @@ const READ = [
   [/^if this spell was cast from your hand$/, () => ({ k: 'cast_from', zone: 'hand' })],
   [/^if this spell was cast from your hand and you'?ve cast another spell named ([a-z0-9 ,'-]+) this game$/, m => ({ k: 'cast_from', zone: 'hand', named: m[1] })],   // T2: Approach of the Second Sun (Game#cast keeps castNames for the game)
   [/^if this spell was cast from anywhere other than your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true })],
+  // T16: "if the gift was promised and that creature isn't legendary" (Coiling Rebirth): a fact of how the spell was cast and a
+  // condition of its own, both read (an unread second half leaves the whole unread)
+  [/^if (the gift was promised|the gift wasn'?t promised) and (.+)$/, m => { const a = readText('if ' + m[1]), b = readText('if ' + m[2]); return a.k === 'paid' && b.k !== 'text' ? { k: 'and', parts: [a, b] } : null; }],
   [/^if you didn'?t cast it from your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true, own: true })],
   [/^(?:addendum — )?if you cast (?:this spell|it) during your main phase$/, () => ({ k: 'cast_main' })],   // (K8b: "if you cast it", Sentinel's Mark's enters trigger)
   [/^if you control a commander(?: as you cast this spell)?$/, () => ({ k: 'commander' })],
@@ -446,6 +472,19 @@ const READ_TAIL = [
   // T5: "If excess damage was dealt to a permanent this way, create that many …" (Bottle-Cap Blast): the damage step before
   // recorded it (effects.js dealOne: ctx.excessDealt); "that many" is that excess
   [/^if excess damage was dealt to a permanent this way$/, () => ({ k: 'excess_way' })],
+  // T16: "if three or more mana from creatures was spent to cast it" (Inga and Esika): the units the spell was paid with, by
+  // what made each (Game#settleSpent obj.spentKinds)
+  [/^if (\w+) or more mana from (creatures|artifacts) was spent to cast (?:it|that spell|this spell)$/, m => (num(m[1]) ? { k: 'spent_from', n: num(m[1]), kind: m[2] === 'creatures' ? 'creature' : 'artifact' } : null)],
+  // T16: "if that opponent has more life than another of your opponents" (Breena, the Demagogue): the opponent the attack is
+  // about (the attacked player) against the others
+  [/^if that opponent has more life than another of your opponents$/, () => ({ k: 'attacked_more_life' })],
+  // T16: "if none of those creatures attacked you" (Firemane Commando): the attacking player's declared attackers
+  [/^if none of those creatures attacked you$/, () => ({ k: 'none_attacked_you' })],
+  // T16: "you draw a card if they didn't attack you that turn" (Faramir): the opponent chosen before (ctx.chosenOpp), in the
+  // turn whose end step it is (Game#attackedMeLast)
+  [/^if they didn'?t attack you that turn$/, () => ({ k: 'chosen_didnt_attack' })],
+  // T16: after a fight, the other creature's excess (effects.js fight records it: The Last Agni Kai)
+  [/^if the creature (?:the|an) opponent controls is dealt excess damage this way$/, () => ({ k: 'excess_way' })],
   // T5: "If it's a card of the chosen type" (Gathering Stone): the card just looked at / revealed, of the creature type its source chose
   [/^if it'?s a card of the chosen (?:creature )?type$/, () => ({ k: 'last_chosen' })],
   // T5: "If the player is your opponent and has four or more cards in hand" (Fevered Visions: each player's end step)
@@ -1027,6 +1066,8 @@ function parse(def) {
       }
       if (e.condition) {
         words(e.condition);
+        // T16: a "whenever … this turn" delayed trigger is the effect's own flow (effects.js turnWhen), not a true/false
+        if (read(e.condition).k === 'turn_when' && !e.rdCond) { try { Object.defineProperty(e, 'rdCond', { value: 'turn_when', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         if (e.op === 'branch' && e.condition.text && !e.text && !insteadOf(e) && insteadInSentence(e)) INSTEAD.set(e, true);
         // A branch whose condition no reader understands: e.rd.unread, so the card lock keeps the card out of "verified"
         // (part words:branch). Non-enumerable, so effect matching / JSON never see it.

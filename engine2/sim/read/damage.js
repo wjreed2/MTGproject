@@ -487,6 +487,7 @@ function read(e, a, def, where, cl, bw, prev, hd) {
     // "…deals that much damage to each other opponent" (Kediss): every opponent but the one the event is about
     if (/\beach other opponent\b|\beach opponent other than (?:that player|that opponent|the defending player)\b/.test(toW)) { rd.to = 'each'; rd.each = { perms: null, players: 'opps_but_evt' }; }
     else if (/\beach opponent other than\b/.test(toW)) { rd.unread = 'each other opponent'; return rd; }
+    else if (/\beach opponent who discarded their hand this way$/.test(toW.trim()) && !o.all) { rd.to = 'each'; rd.each = { perms: null, players: 'opps_discarded' }; if (e.condition && /^who discarded their hand this way$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }   // T16 (Snort)
     else rd.to = 'each', rd.each = { perms: o.all ? Object.assign({}, o, { all: undefined }) : null, players: 'opps' };
     // the object of the effect is the source ("Target creature you control deals damage … to each other creature and each opponent")
     const em = !o.all && rd.each.players === 'opps' && /\bto each (other )?(creature|planeswalker|permanent)\b/.exec(toW);
