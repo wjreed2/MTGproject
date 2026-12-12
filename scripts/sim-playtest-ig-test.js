@@ -780,6 +780,20 @@ console.log('Jin Sakai, Ghost of Tsushima condition');
   check('…"It" after the mode\'s name is the attacker, not Jin', !me.hasKw(jn, 'double strike') && !me.hasKw(jn, 'double_strike'));
 }
 
+// ───────────────────────────── Wolverine condition ─────────────────────────────
+console.log('Wolverine, Best There Is condition');
+{
+  const { t, g, put } = pod([['Wolverine, Best There Is', 'Craw Wurm', 'Hill Giant'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0];
+  const w = put(me, 'Wolverine, Best There Is'), wurm = put(me, 'Craw Wurm');
+  const c = { text: 'if Wolverine dealt damage to another creature this turn' };
+  check('Wolverine: "if Wolverine dealt damage to another creature this turn" — none yet: false', F.condition(me, c, { src: w }) === false);
+  me.damageCreature(w, 1, wurm); resolveAll(t, me);
+  check('…damage dealt TO him: still false', F.condition(me, c, { src: w }) === false);
+  me.damageCreature(wurm, 1, w); resolveAll(t, me);
+  check('…he dealt damage to the Wurm: true', F.condition(me, c, { src: w }) === true);
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {

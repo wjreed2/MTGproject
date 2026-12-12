@@ -459,6 +459,7 @@ const READ_TAIL = [
   // not "enchanted creature" / "target creature")
   [/^as long as (?!(?:enchanted|equipped|target|that|another|each|a|an)\b)([a-z][a-z ,'-]*?) has an? ([a-z+\/0-9-]+) counter on (?:him|her|them)$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) ? { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: 1 } : null)],
   [/^as long as (?!(?:enchanted|equipped|target|that|another|each|a|an|this|it)\b)([a-z][a-z ,'-]*?) has (\w+) or more (?:([a-z+\/0-9-]+) )?counters on it$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) && num(m[2]) != null ? { k: 'counters', who: 'self', kind: m[3] || null, cmp: '>=', n: num(m[2]) } : null)],   // Vadmir, New Blood; Ezio (any counters)
+  [/^if (?!(?:enchanted|equipped|target|that|another|each|a|an|it)\b)([a-z][a-z ,'-]*?|this creature) dealt damage to another creature this turn$/, (m, t, raw) => (m[1] === 'this creature' || nameWord(m[1].split(' ')[0], raw) ? { k: 'hit_other' } : null)],   // Wolverine, Best There Is
   [/^if there are (\w+) or more cards exiled with (?:this \w+|~|it)$/, m => (num(m[1]) == null ? null : { k: 'exiled_n', n: num(m[1]) })],   // River Song's Diary
   [/^as long as (?:equipped|enchanted) creature is (un)?tapped$/, m => ({ k: 'host_tapped', neg: !!m[1] })],   // Sword of the Paruns
   [/^(?:as long as )?the top card of your library is (white|blue|black|red|green)$/, m => ({ k: 'top_colour', c: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],   // Vampire Nocturnus (its "as long as" lost)
