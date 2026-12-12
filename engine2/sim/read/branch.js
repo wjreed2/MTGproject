@@ -198,7 +198,7 @@ const READ = [
     return { k: 'control_or', n: num(m[1]), a: sg(m[2]), b: sg(m[3]) };
   }],
   [/^(?:activate only )?(?:if|as long as|when|whenever)?\s*you control (.+?)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1] })],
-  [/^if an opponent controls more lands than you$/, () => ({ k: 'opp_more', what: 'lands' })],
+  [/^(?:if|as long as) an opponent controls more lands than you$/, () => ({ k: 'opp_more', what: 'lands' })],   // T20: "as long as" (Verge Rangers)
   // ---- devotion (700.5): "As long as your devotion to white [and red] is less than five, ~ isn't a creature" (the Gods)
   [/^as long as your devotion to (white|blue|black|red|green)(?: and (white|blue|black|red|green))? is less than (\w+)\b/, m => (num(m[3]) == null ? null : { k: 'devotion', colors: [m[1], m[2]].filter(Boolean).map(c => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c]), cmp: '<', n: num(m[3]) })],
   // ---- life totals
@@ -207,6 +207,8 @@ const READ = [
   [/^if your life total is less than your starting life total$/, () => ({ k: 'life_start' })],
   [/^as long as you have at least (\d+) life more than your starting life total$/, m => ({ k: 'life_start', more: +m[1] })],
   // ---- this turn's history
+  // T20: "during any turn you attacked with a token" (Neyali, Suns' Vanguard): a token among this turn's declared attackers (Game#declare)
+  [/^if you attacked with (?:a|one or more) tokens? this turn$/, () => ({ k: 'turn', what: 'attacked_token' })],
   [/^(unless|if) you attacked(?: with (?:a|one or more) creatures?)? this turn$/, m => ({ k: 'turn', what: 'attacked', neg: m[1] === 'unless' })],
   // Insubordination: "unless that creature attacked this turn", on an Aura or Equipment: the permanent it is attached to
   [/^(unless|if) (?:that|enchanted|equipped) creature attacked this turn$/, m => ({ k: 'turn', what: 'host_attacked', neg: m[1] === 'unless' })],
@@ -233,6 +235,8 @@ const READ = [
   [/^if you (?:haven'?t|didn'?t) cast a spell this turn$/, () => ({ k: 'turn', what: 'no_spell' })],
   // P29: "if you've cast another spell this turn" (Sage of the Skies), "if you've cast two or more other spells this turn",
   // "if you've cast a noncreature spell this turn": the caster's own spells this turn (Game#cast castLog; the spell itself counts as cast)
+  // T20: "as long as you've cast a spell this turn" (Fortune Teller's Talent): the caster's own spells this turn, one or more
+  [/^(?:if|as long as) you'?ve cast a spell this turn$/, () => ({ k: 'turn', what: 'spells', n: 1 })],
   [/^(?:activate only )?if you'?ve cast another spell this turn$/, () => ({ k: 'turn', what: 'spells_other', n: 1 })],
   [/^(?:activate only )?if you'?ve cast an? ([a-z ]+?) spell this turn$/, m => ({ k: 'turn', what: 'cast_kind', kind: m[1] })],
   [/^(?:activate only )?if you created a token this turn$/, () => ({ k: 'turn', what: 'token' })],

@@ -1,0 +1,1100 @@
+{
+ "part": "t20",
+ "rows": [
+  {
+   "card": "Gilraen, D\u00fanedain Protector",
+   "variation": "modal mayElse: you may return it now (yes)",
+   "decks": {
+    "me": [
+     "Gilraen, D\u00fanedain Protector",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Gilraen, D\u00fanedain Protector",
+    "me:Hill Giant"
+   ],
+   "ans": {
+    "may": true
+   },
+   "aim": "me:Hill Giant",
+   "do": [
+    {
+     "activate": "me:Gilraen, D\u00fanedain Protector",
+     "pool": [
+      "C",
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "battlefield"
+    },
+    "ctrs": {
+     "me:Hill Giant": {
+      "vigilance": 0,
+      "lifelink": 0
+     }
+    },
+    "asked": [
+     "may"
+    ],
+    "skips": 0,
+    "askedCount": {
+     "may": 1
+    }
+   }
+  },
+  {
+   "card": "Gilraen, D\u00fanedain Protector",
+   "variation": "modal mayElse: no, it returns at the next end step with a vigilance and a lifelink counter",
+   "decks": {
+    "me": [
+     "Gilraen, D\u00fanedain Protector",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Gilraen, D\u00fanedain Protector",
+    "me:Hill Giant"
+   ],
+   "ans": {
+    "may": false
+   },
+   "aim": "me:Hill Giant",
+   "do": [
+    {
+     "activate": "me:Gilraen, D\u00fanedain Protector",
+     "pool": [
+      "C",
+      "C"
+     ]
+    },
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "battlefield"
+    },
+    "ctrs": {
+     "me:Hill Giant": {
+      "vigilance": 1,
+      "lifelink": 1
+     }
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Gilraen, D\u00fanedain Protector",
+   "variation": "modal mayElse: an AI seat that says no: exiled until the next end step",
+   "ai": true,
+   "decks": {
+    "op": [
+     "Gilraen, D\u00fanedain Protector",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:Gilraen, D\u00fanedain Protector",
+    "op:Hill Giant"
+   ],
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "aiMay": {
+      "op": false
+     }
+    },
+    {
+     "activate": "op:Gilraen, D\u00fanedain Protector",
+     "pool": [
+      "C",
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "exile"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Songbirds' Blessing",
+   "variation": "modal mayElse: the revealed Aura onto the battlefield (yes)",
+   "decks": {
+    "me": [
+     "Songbirds' Blessing",
+     "Hill Giant",
+     "Pacifism",
+     "Serra Angel",
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    [
+     "me:Songbirds' Blessing",
+     "battlefield",
+     "me:Hill Giant"
+    ]
+   ],
+   "ans": {
+    "may": true
+   },
+   "do": [
+    {
+     "top": {
+      "me": [
+       "Sol Ring",
+       "Serra Angel",
+       "Pacifism"
+      ]
+     }
+    },
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Hill Giant",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Pacifism": "battlefield",
+     "me:Serra Angel": "library"
+    },
+    "skips": 0,
+    "askedCount": {
+     "may": 1
+    }
+   }
+  },
+  {
+   "card": "Songbirds' Blessing",
+   "variation": "modal mayElse: no, the Aura into the hand (person)",
+   "decks": {
+    "me": [
+     "Songbirds' Blessing",
+     "Hill Giant",
+     "Pacifism",
+     "Serra Angel",
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    [
+     "me:Songbirds' Blessing",
+     "battlefield",
+     "me:Hill Giant"
+    ]
+   ],
+   "ans": {
+    "may": false
+   },
+   "do": [
+    {
+     "top": {
+      "me": [
+       "Sol Ring",
+       "Serra Angel",
+       "Pacifism"
+      ]
+     }
+    },
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Hill Giant",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Pacifism": "hand",
+     "me:Serra Angel": "library"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Unwanted Remake",
+   "variation": "look_at manifest_ctl: the destroyed creature's controller manifests dread (person casts; WHO: op, not op2 or me)",
+   "decks": {
+    "me": [
+     "Unwanted Remake",
+     "Divination"
+    ],
+    "op": [
+     "Hill Giant",
+     "Serra Angel",
+     "Sol Ring"
+    ],
+    "op2": [
+     "Divination",
+     "Lightning Bolt"
+    ]
+   },
+   "put": [
+    "op:Hill Giant"
+   ],
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "top": {
+      "op": [
+       "Serra Angel",
+       "Sol Ring"
+      ],
+      "me": [
+       "Divination"
+      ],
+      "op2": [
+       "Divination",
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Unwanted Remake"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "graveyard",
+     "me:Divination": "library",
+     "op2:Divination": "library",
+     "op2:Lightning Bolt": "library"
+    },
+    "log": [
+     "manifest a card"
+    ],
+    "skips": 0,
+    "notInLibrary": [
+     "op:Serra Angel",
+     "op:Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Unwanted Remake",
+   "variation": "look_at manifest_ctl: an AI seat destroys its own creature: it manifests dread itself",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Serra Angel",
+     "Sol Ring",
+     "Unwanted Remake"
+    ]
+   },
+   "put": [
+    "me:Hill Giant"
+   ],
+   "aim": "me:Hill Giant",
+   "do": [
+    {
+     "top": {
+      "me": [
+       "Serra Angel",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "cast": "me:Unwanted Remake"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "graveyard"
+    },
+    "skips": 0,
+    "notInLibrary": [
+     "me:Serra Angel",
+     "me:Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Fear of Impostors",
+   "variation": "look_at manifest_ctl: the countered spell's controller manifests dread",
+   "decks": {
+    "me": [
+     "Fear of Impostors",
+     "Divination"
+    ],
+    "op": [
+     "Divination",
+     "Serra Angel",
+     "Sol Ring"
+    ]
+   },
+   "do": [
+    {
+     "top": {
+      "op": [
+       "Serra Angel",
+       "Sol Ring"
+      ],
+      "me": [
+       "Divination"
+      ]
+     }
+    },
+    {
+     "cast": "op:Divination",
+     "hold": true
+    },
+    {
+     "cast": "me:Fear of Impostors",
+     "keepTurn": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Divination": "graveyard",
+     "me:Divination": "library"
+    },
+    "skips": 0,
+    "notInLibrary": [
+     "op:Serra Angel",
+     "op:Sol Ring"
+    ]
+   },
+   "aim": "op:Divination"
+  },
+  {
+   "card": "Stargaze",
+   "variation": "look_at top: twice X cards, X into the hand, the rest into the graveyard, lose X life",
+   "ai": false,
+   "decks": {
+    "me": [
+     "Stargaze",
+     "Hill Giant",
+     "Serra Angel",
+     "Sol Ring",
+     "Divination",
+     "Lightning Bolt"
+    ]
+   },
+   "do": [
+    {
+     "top": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Sol Ring",
+       "Divination",
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Stargaze",
+     "x": 2
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 38,
+     "op": 40
+    },
+    "zone": {
+     "me:Lightning Bolt": "library"
+    },
+    "inZones": {
+     "me": {
+      "hand": 2,
+      "graveyard": 3
+     }
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Stargaze",
+   "variation": "look_at top: twice X cards, X into the hand, the rest into the graveyard, lose X life (AI)",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Stargaze",
+     "Hill Giant",
+     "Serra Angel",
+     "Sol Ring",
+     "Divination",
+     "Lightning Bolt"
+    ]
+   },
+   "do": [
+    {
+     "top": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Sol Ring",
+       "Divination",
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Stargaze",
+     "x": 2
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 38,
+     "op": 40
+    },
+    "zone": {
+     "me:Lightning Bolt": "library"
+    },
+    "inZones": {
+     "me": {
+      "hand": 2,
+      "graveyard": 3
+     }
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Arvinox, the Mind Flail",
+   "variation": "play_from_zone permit (whole sentence): each opponent's bottom card, permanent spells only, mana as any color",
+   "decks": {
+    "me": [
+     "Arvinox, the Mind Flail"
+    ],
+    "op": [
+     "Serra Angel"
+    ],
+    "op2": [
+     "Lightning Bolt"
+    ]
+   },
+   "put": [
+    "me:Arvinox, the Mind Flail"
+   ],
+   "do": [
+    {
+     "bottom": {
+      "op": [
+       "Serra Angel"
+      ],
+      "op2": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Serra Angel": "exile",
+     "op2:Lightning Bolt": "exile"
+    },
+    "canPlay": {
+     "op:Serra Angel@me": true,
+     "op2:Lightning Bolt@me": false
+    },
+    "anyMana": true,
+    "skips": 0
+   }
+  },
+  {
+   "card": "Danitha, Benalia's Hope",
+   "variation": "reanimate hand_gy_attach: an Aura from the graveyard enters attached to Danitha (person, asked once)",
+   "decks": {
+    "me": [
+     "Danitha, Benalia's Hope",
+     "Rancor"
+    ]
+   },
+   "put": [
+    [
+     "me:Rancor",
+     "graveyard"
+    ]
+   ],
+   "ans": {
+    "may": true
+   },
+   "do": [
+    {
+     "cast": "me:Danitha, Benalia's Hope"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Rancor": "battlefield"
+    },
+    "attachedTo": {
+     "me:Rancor": "me:Danitha, Benalia's Hope"
+    },
+    "pt": {
+     "me:Danitha, Benalia's Hope": "6/4"
+    },
+    "skips": 0,
+    "askedCount": {
+     "may": 1
+    }
+   }
+  },
+  {
+   "card": "Danitha, Benalia's Hope",
+   "variation": "reanimate hand_gy_attach: an Equipment from the hand, attached to Danitha (AI)",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Danitha, Benalia's Hope",
+     "Bonesplitter"
+    ]
+   },
+   "put": [
+    [
+     "me:Bonesplitter",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Danitha, Benalia's Hope"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Bonesplitter": "battlefield"
+    },
+    "attachedTo": {
+     "me:Bonesplitter": "me:Danitha, Benalia's Hope"
+    },
+    "pt": {
+     "me:Danitha, Benalia's Hope": "6/4"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Danitha, Benalia's Hope",
+   "variation": "reanimate hand_gy_attach: the person declines; the Aura stays in the graveyard",
+   "decks": {
+    "me": [
+     "Danitha, Benalia's Hope",
+     "Rancor"
+    ]
+   },
+   "put": [
+    [
+     "me:Rancor",
+     "graveyard"
+    ]
+   ],
+   "ans": {
+    "may": false
+   },
+   "do": [
+    {
+     "cast": "me:Danitha, Benalia's Hope"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Rancor": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Patriarch's Bidding",
+   "variation": "each player chooses a creature type; each player returns their own creature cards of a type chosen (WHO: each to its owner)",
+   "decks": {
+    "me": [
+     "Patriarch's Bidding",
+     "Hill Giant"
+    ],
+    "op": [
+     "Llanowar Elves",
+     "Serra Angel"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    [
+     "me:Hill Giant",
+     "graveyard"
+    ],
+    [
+     "op:Llanowar Elves",
+     "graveyard"
+    ],
+    [
+     "op:Serra Angel",
+     "graveyard"
+    ],
+    [
+     "op2:Hill Giant",
+     "graveyard"
+    ]
+   ],
+   "ans": {
+    "word": "Giant"
+   },
+   "do": [
+    {
+     "aiType": {
+      "op": "elf",
+      "op2": "human"
+     }
+    },
+    {
+     "cast": "me:Patriarch's Bidding"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "battlefield",
+     "op:Llanowar Elves": "battlefield",
+     "op:Serra Angel": "graveyard",
+     "op2:Hill Giant": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Patriarch's Bidding",
+   "variation": "each player chooses (AI caster): a type nobody's cards have returns nothing",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Patriarch's Bidding",
+     "Hill Giant"
+    ],
+    "op": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    [
+     "me:Hill Giant",
+     "graveyard"
+    ],
+    [
+     "op:Serra Angel",
+     "graveyard"
+    ]
+   ],
+   "do": [
+    {
+     "aiType": {
+      "me": "elf",
+      "op": "elf",
+      "op2": "elf"
+     }
+    },
+    {
+     "cast": "me:Patriarch's Bidding"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "graveyard",
+     "op:Serra Angel": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Harsh Mercy",
+   "variation": "destroy all creatures that aren't of a type chosen this way (each player's choice counts)",
+   "decks": {
+    "me": [
+     "Harsh Mercy",
+     "Hill Giant"
+    ],
+    "op": [
+     "Llanowar Elves",
+     "Serra Angel"
+    ],
+    "op2": [
+     "Pacifism"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    "op:Llanowar Elves",
+    "op:Serra Angel"
+   ],
+   "ans": {
+    "word": "Giant"
+   },
+   "do": [
+    {
+     "aiType": {
+      "op": "elf",
+      "op2": "human"
+     }
+    },
+    {
+     "cast": "me:Harsh Mercy"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "battlefield",
+     "op:Llanowar Elves": "battlefield",
+     "op:Serra Angel": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Harsh Mercy",
+   "variation": "destroy all that aren't of a chosen type: an AI caster",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Harsh Mercy",
+     "Hill Giant"
+    ],
+    "op": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    "op:Serra Angel"
+   ],
+   "do": [
+    {
+     "aiType": {
+      "me": "giant",
+      "op": "elf",
+      "op2": "elf"
+     }
+    },
+    {
+     "cast": "me:Harsh Mercy"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "battlefield",
+     "op:Serra Angel": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Captain N'ghathrod",
+   "variation": "reanimate chooseStep: at your end step, an opponent's artifact or creature card put into their graveyard from their library this turn, onto the battlefield under your control",
+   "decks": {
+    "me": [
+     "Captain N'ghathrod"
+    ],
+    "op": [
+     "Hill Giant",
+     "Serra Angel"
+    ],
+    "op2": [
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    "me:Captain N'ghathrod",
+    [
+     "op:Serra Angel",
+     "hand"
+    ],
+    [
+     "op:Serra Angel",
+     "graveyard"
+    ]
+   ],
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "turn": "me",
+     "main1Put": [
+      [
+       "op:Hill Giant",
+       "graveyard"
+      ],
+      [
+       "op2:Sol Ring",
+       "graveyard"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "battlefield:me",
+     "op:Serra Angel": "graveyard",
+     "op2:Sol Ring": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Captain N'ghathrod",
+   "variation": "reanimate chooseStep: a card put into the graveyard from the hand is not a target (AI)",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Captain N'ghathrod"
+    ],
+    "op": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Captain N'ghathrod",
+    [
+     "op:Serra Angel",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "main1Put": [
+      [
+       "op:Serra Angel",
+       "graveyard"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Serra Angel": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Magewright's Stone",
+   "variation": "untap target creature that has an activated ability with {T} in its cost (an opponent's too)",
+   "decks": {
+    "me": [
+     "Magewright's Stone"
+    ],
+    "op": [
+     "Prodigal Sorcerer"
+    ]
+   },
+   "put": [
+    "me:Magewright's Stone",
+    "op:Prodigal Sorcerer"
+   ],
+   "tap": [
+    "op:Prodigal Sorcerer"
+   ],
+   "aim": "op:Prodigal Sorcerer",
+   "do": [
+    {
+     "activate": "me:Magewright's Stone",
+     "pool": [
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "op:Prodigal Sorcerer": false,
+     "me:Magewright's Stone": true
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Magewright's Stone",
+   "variation": "a creature without such an ability is not a legal target: not activatable (AI)",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Magewright's Stone",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Magewright's Stone",
+    "me:Hill Giant"
+   ],
+   "tap": [
+    "me:Hill Giant"
+   ],
+   "aim": "me:Hill Giant",
+   "do": [
+    {
+     "activate": "me:Magewright's Stone",
+     "pool": [
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "me:Hill Giant": true,
+     "me:Magewright's Stone": false
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Magewright's Stone",
+   "variation": "a mana ability with {T} counts (Llanowar Elves, AI)",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Magewright's Stone",
+     "Llanowar Elves"
+    ]
+   },
+   "put": [
+    "me:Magewright's Stone",
+    "me:Llanowar Elves"
+   ],
+   "tap": [
+    "me:Llanowar Elves"
+   ],
+   "aim": "me:Llanowar Elves",
+   "do": [
+    {
+     "activate": "me:Magewright's Stone",
+     "pool": [
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "me:Llanowar Elves": false
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Fangs of Kalonia",
+   "variation": "overload: a counter on each creature you control, then each one's +1/+1 counters doubled (opponents' untouched)",
+   "decks": {
+    "me": [
+     "Fangs of Kalonia",
+     "Hill Giant",
+     "Llanowar Elves"
+    ],
+    "op": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    "me:Llanowar Elves",
+    "op:Serra Angel"
+   ],
+   "do": [
+    {
+     "cast": "me:Fangs of Kalonia",
+     "mode": "overload"
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Hill Giant": 2,
+     "me:Llanowar Elves": 2,
+     "op:Serra Angel": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Fangs of Kalonia",
+   "variation": "cast for its mana cost: one target creature you control (AI)",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Fangs of Kalonia",
+     "Hill Giant",
+     "Llanowar Elves"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    "me:Llanowar Elves"
+   ],
+   "aim": "me:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Fangs of Kalonia"
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Hill Giant": 2,
+     "me:Llanowar Elves": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Collective Voyage",
+   "variation": "join forces: X is the total paid (caster pays 35), every player fetches 35 basics (AI)",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Collective Voyage",
+     "Forest",
+     "Forest",
+     "Forest",
+     "Forest",
+     "Forest",
+     "Forest",
+     "Forest"
+    ]
+   },
+   "put": [
+    "me:Forest",
+    "me:Forest",
+    "me:Forest",
+    "me:Forest"
+   ],
+   "do": [
+    {
+     "cast": "me:Collective Voyage"
+    }
+   ],
+   "expect": {
+    "skips": 0,
+    "inZones": {
+     "me": {
+      "library": 21
+     },
+     "op": {
+      "library": 25
+     },
+     "op2": {
+      "library": 25
+     }
+    }
+   }
+  }
+ ]
+}

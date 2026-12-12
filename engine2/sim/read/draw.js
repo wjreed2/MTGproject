@@ -264,7 +264,7 @@ function read(e, a, def, where, cl, bw, effs) {
     rd.form = 'to_hand'; rd.who = 'you'; rd.zone = e.zone_from || 'library';
     if (formula === 'the rest') rd.rest = true;                    // "put the rest into your hand": every card left
     if (/^all cards revealed this way$/.test(formula)) rd.rest = true;   // "put all cards revealed this way into your hand" (Treasure Hunt)
-    if (/^(?:then )?put (?:it|that card) into your hand\b/.test(t)) rd.anaphor = 'it';
+    if (/^(?:then |if you don'?t, )?put (?:it|that card) into your hand\b/.test(t)) rd.anaphor = 'it';   // T20: "If you don't, put it into your hand" (Songbirds' Blessing)
     return rd;
   }
 

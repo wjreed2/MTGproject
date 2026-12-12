@@ -209,6 +209,14 @@ function readAll(e, text, def) {
     const tk = o.findIndex(l => l.length === 1 && l[0] && l[0].op === 'create_token' && l[0].token && /spirit/i.test(String(l[0].token.name || '') + ' ' + String(l[0].token.types || '')) && (l[0].token.colors || []).join('') === 'W');
     if (pc >= 0 && tk >= 0 && pc !== tk) return { form: 'choice', modes: null, at: 'resolve', chooser: 'you', endure: true, diffNames };
   }
+  // T20: "You may <A>. If you don't, <B>." filed as two modes (Gilraen, Dúnedain Protector; Songbirds' Blessing): not modal,
+  // one "may" asked of the controller as it resolves (608.2d): yes runs the first option, no the second (rd.mayElse, pickModes)
+  if (!ws && n === 2) {
+    const o = e.modes.options.map(x => [].concat(x)), w0 = lc(o[0][0] && o[0][0].text).trim(), sw = lc(et || text);
+    const mm = /(?:^|\. )you may ([^.]+)\. if you don'?t, ([^.]+)\./.exec(sw);
+    if (mm && /^you may /.test(w0) && sw.includes(w0.replace(/\.$/, '')) && w0.replace(/^you may /, '').replace(/\.$/, '') === mm[1]
+      && (sw.match(/\byou may\b/g) || []).length === 1) return { form: 'choice', mayElse: true, mayWords: 'you may ' + mm[1], modes: null, at: 'resolve', chooser: 'you', diffNames };
+  }
   if (!ws) {
     // not a modal ability: an "A or B" choice, or another part's words
     const words = et || text;

@@ -121,6 +121,9 @@ function words(e, a) {
 function readWords(w, e, a, def) {
   const at = lc(a && a.text), t = w;
   let m;
+  // T20: "Each player chooses a creature type." of a spell (Harsh Mercy): the spell's choice, made by runList as it resolves
+  // (spellChoice each: src.chosenTypes); this data step is that choice
+  if (/^each player chooses a creature type\b/.test(t || at) && def && spellChoice(def) && spellChoice(def).each) return { form: 'spell_each' };
   // the effect is the "As this enters, choose …" replacement itself
   if (a && a.kind === 'replacement' && /^as (?:this|~|[a-z0-9 ,'-]+?) enters\b/.test(at.split(lc(def && def.name)).join('~'))) {
     const ch = enterChoices(def);
@@ -184,6 +187,8 @@ function spellChoice(def) {
   if (!def || !def.types || !(def.types.has('instant') || def.types.has('sorcery'))) return null;
   let m;
   if ((m = /^choose a number between (\d+) and (\d+)\./.exec(t))) return { kind: 'number', lo: +m[1], hi: +m[2] };
+  // T20: "Each player chooses a creature type." (Harsh Mercy, Patriarch's Bidding): each player, in turn order from the caster (each)
+  if (/^each player chooses a creature type\./.test(t)) return { kind: 'creature_type', each: true, spare: /\baren'?t of a type chosen this way\b/.test(t) };
   if (/(?:^|\. )choose a creature type\b/.test(t) && !/\bas [^.]*\benters\b/.test(t)) return { kind: 'creature_type', spare: /\b(?:aren'?t|isn'?t|not) of the chosen type\b/.test(t) };   // spare: a sweeper of the rest (Kindred Judgment, Raise the Palisade)
   return null;
 }

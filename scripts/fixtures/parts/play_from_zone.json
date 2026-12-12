@@ -5692,6 +5692,548 @@
      }
     }
    ]
+  },
+  {
+   "card": "Fortune Teller's Talent",
+   "variation": "top of the library, as long as you've cast a spell this turn (Class level 2)",
+   "text": "As long as you've cast a spell this turn, you may play cards from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Fortune Teller's Talent",
+     "level": 2
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "cast": "me:Sol Ring"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "top": [
+      "me:Island"
+     ]
+    },
+    {
+     "options": {
+      "me:Island": true
+     }
+    },
+    {
+     "play": "me:Island"
+    },
+    {
+     "landsPlayed": {
+      "me": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fortune Teller's Talent",
+   "variation": "top of the library, as long as: an AI seat, and level 1 gives nothing",
+   "text": "As long as you've cast a spell this turn, you may play cards from the top of your library.",
+   "steps": [
+    {
+     "turn": "op"
+    },
+    {
+     "put": "op:Fortune Teller's Talent",
+     "level": 2
+    },
+    {
+     "put": "me:Fortune Teller's Talent"
+    },
+    {
+     "top": [
+      "op:Hill Giant",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "options": {
+      "op:Hill Giant": false
+     }
+    },
+    {
+     "cast": "op:Sol Ring"
+    },
+    {
+     "options": {
+      "op:Hill Giant": true
+     }
+    },
+    {
+     "play": "op:Hill Giant"
+    },
+    {
+     "options": {
+      "me:Serra Angel": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Verge Rangers",
+   "variation": "top of the library, as long as an opponent controls more lands than you",
+   "text": "As long as an opponent controls more lands than you, you may play lands from the top of your library.",
+   "steps": [
+    {
+     "put": "me:Verge Rangers"
+    },
+    {
+     "top": [
+      "me:Island"
+     ]
+    },
+    {
+     "options": {
+      "me:Island": false
+     }
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "options": {
+      "me:Island": true
+     }
+    },
+    {
+     "play": "me:Island"
+    },
+    {
+     "landsPlayed": {
+      "me": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Neyali, Suns' Vanguard",
+   "variation": "exile: during any turn you attacked with a token, you may play that card",
+   "text": "Whenever one or more tokens you control attack a player, exile the top card of your library. During any turn you attacked with a token, you may play that card.",
+   "steps": [
+    {
+     "put": "me:Neyali, Suns' Vanguard"
+    },
+    {
+     "put": "me:Llanowar Elves",
+     "token": true
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "attack": [
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "zone": {
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "attack": [
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "put": "me:Grizzly Bears",
+     "token": true
+    },
+    {
+     "attack": [
+      "me:Grizzly Bears"
+     ]
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "zone": {
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Neyali, Suns' Vanguard",
+   "variation": "exile: during any turn you attacked with a token: an AI seat, not on another player's turn",
+   "text": "During any turn you attacked with a token, you may play that card.",
+   "steps": [
+    {
+     "turn": "op"
+    },
+    {
+     "put": "op:Neyali, Suns' Vanguard"
+    },
+    {
+     "put": "op:Llanowar Elves",
+     "token": true
+    },
+    {
+     "top": [
+      "op:Lightning Bolt"
+     ]
+    },
+    {
+     "attack": [
+      "op:Llanowar Elves"
+     ]
+    },
+    {
+     "zone": {
+      "op:Lightning Bolt": "exile"
+     }
+    },
+    {
+     "options": {
+      "op:Lightning Bolt": true
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "options": {
+      "op:Lightning Bolt": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sword of Hearth and Home",
+   "variation": "put both cards: the creature this ability exiled and the basic land its search found",
+   "text": "Whenever equipped creature deals combat damage to a player, exile up to one target creature you own, then search your library for a basic land card. Put both cards onto the battlefield under your control, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Sword of Hearth and Home"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "top": [
+      "me:Lightning Bolt",
+      "me:Plains"
+     ]
+    },
+    {
+     "fire": "me:Sword of Hearth and Home",
+     "event": "deal_combat_damage",
+     "opp": "op",
+     "aims": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Plains": "battlefield",
+      "me:Lightning Bolt": "library",
+      "op:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "permIs": {
+      "me:Hill Giant": {
+       "tapped": false,
+       "counters": {
+        "+1/+1": 0
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sword of Hearth and Home",
+   "variation": "put both cards: an opponent's creature is not 'a creature you own'; the land alone enters (AI seat)",
+   "text": "exile up to one target creature you own",
+   "steps": [
+    {
+     "turn": "op"
+    },
+    {
+     "put": "op:Sword of Hearth and Home"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "top": [
+      "op:Plains"
+     ]
+    },
+    {
+     "fire": "op:Sword of Hearth and Home",
+     "event": "deal_combat_damage",
+     "opp": "me",
+     "aims": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "op:Plains": "battlefield"
+     }
+    },
+    {
+     "permIs": {
+      "me:Hill Giant": {
+       "tapped": false,
+       "counters": {
+        "+1/+1": 1
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tinybones, Bauble Burglar",
+   "variation": "exile: cards you don't own with stash counters, during your turn, mana of any type",
+   "text": "Whenever an opponent discards a card, exile it from their graveyard with a stash counter on it. During your turn, you may play cards you don't own with stash counters on them from exile, and mana of any type can be spent to cast those spells.",
+   "steps": [
+    {
+     "put": "me:Tinybones, Bauble Burglar"
+    },
+    {
+     "put": "op:Serra Angel",
+     "zone": "graveyard"
+    },
+    {
+     "put": "op2:Command Tower",
+     "zone": "graveyard"
+    },
+    {
+     "fire": "me:Tinybones, Bauble Burglar",
+     "event": "discard",
+     "evtObj": "op:Serra Angel",
+     "controller": "opp"
+    },
+    {
+     "fire": "me:Tinybones, Bauble Burglar",
+     "event": "discard",
+     "evtObj": "op2:Command Tower",
+     "controller": "opp"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile",
+      "op2:Command Tower": "exile"
+     }
+    },
+    {
+     "options": {
+      "op:Serra Angel@me": true,
+      "op2:Command Tower@me": true
+     }
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "options": {
+      "op:Serra Angel@me": false
+     }
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "play": "op:Serra Angel",
+     "by": "me",
+     "colour": "C",
+     "pool": 5
+    }
+   ],
+   "seats": 3,
+   "human": "me"
+  },
+  {
+   "card": "Tinybones, Bauble Burglar",
+   "variation": "exile: a card without a stash counter, and an AI seat's own exiled card, are not offered",
+   "text": "you may play cards you don't own with stash counters on them from exile",
+   "steps": [
+    {
+     "turn": "op"
+    },
+    {
+     "put": "op:Tinybones, Bauble Burglar"
+    },
+    {
+     "put": "me:Hill Giant",
+     "zone": "exile"
+    },
+    {
+     "put": "op:Serra Angel",
+     "zone": "exile",
+     "counters": {
+      "stash": 1
+     }
+    },
+    {
+     "options": {
+      "me:Hill Giant@op": false,
+      "op:Serra Angel": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Scholar of New Horizons",
+   "variation": "searched card: onto the battlefield tapped if an opponent controls more lands, else into your hand",
+   "text": "Search your library for a Plains card and reveal it. If an opponent controls more lands than you, you may put that card onto the battlefield tapped. If you don't put the card onto the battlefield, put it into your hand. Then shuffle.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Scholar of New Horizons"
+    },
+    {
+     "put": "op2:Forest"
+    },
+    {
+     "top": [
+      "me:Plains"
+     ]
+    },
+    {
+     "activate": "me:Scholar of New Horizons"
+    },
+    {
+     "where": {
+      "me:Plains": "battlefield"
+     }
+    },
+    {
+     "permIs": {
+      "me:Plains": {
+       "tapped": true,
+       "counters": {}
+      },
+      "me:Scholar of New Horizons": {
+       "tapped": true,
+       "counters": {
+        "+1/+1": 0
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Scholar of New Horizons",
+   "variation": "searched card: no opponent with more lands, into your hand (AI seat)",
+   "text": "If you don't put the card onto the battlefield, put it into your hand.",
+   "steps": [
+    {
+     "turn": "op"
+    },
+    {
+     "put": "op:Scholar of New Horizons"
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "top": [
+      "op:Plains"
+     ]
+    },
+    {
+     "activate": "op:Scholar of New Horizons"
+    },
+    {
+     "where": {
+      "op:Plains": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Scholar of New Horizons",
+   "variation": "searched card: the person declines to put it onto the battlefield, so it goes to the hand",
+   "text": "you may put that card onto the battlefield tapped. If you don't put the card onto the battlefield, put it into your hand.",
+   "human": "me",
+   "answers": {
+    "may": false
+   },
+   "steps": [
+    {
+     "put": "me:Scholar of New Horizons"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "top": [
+      "me:Plains"
+     ]
+    },
+    {
+     "activate": "me:Scholar of New Horizons"
+    },
+    {
+     "where": {
+      "me:Plains": "hand"
+     }
+    }
+   ]
   }
  ]
 }

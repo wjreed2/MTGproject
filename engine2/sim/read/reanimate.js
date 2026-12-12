@@ -52,6 +52,8 @@ const RETURN_VERB = /\b(?:return|returns|put|puts|shuffle|shuffles)\b/;
 function clausesOf(at) {
   const body = lc(at).replace(/\([^)]*\)/g, '');
   const sents = body.split(/(?<=\.)\s+|(?<=\.")\s+(?=[a-z])|\s*•\s*|\n/).map(s => s.trim()).filter(Boolean);
+  // T20: "…, choose target <card> in <graveyard> [that …]. Put it onto the battlefield …" (Captain N'ghathrod): one clause
+  for (let i = 0; i + 1 < sents.length; i++) if (/(?:^|, )choose (?:up to \w+ )?target [^.]*\bgraveyard\b[^.]*\.$/.test(sents[i]) && /^(?:then )?(?:you may )?(?:put|return) (?:it|that card|them)\b/.test(sents[i + 1])) { sents.splice(i, 2, sents[i] + ' ' + sents[i + 1]); }
   const out = [];
   for (let s of sents) {
     s = s.replace(/^[ivx]+(?:, [ivx]+)* — /, '').replace(/^[+−-]?\d+: /, '').replace(/^[a-z' .-]+ — /, '').trim();
@@ -234,7 +236,7 @@ function grammar(rd, w) {
   // the trigger's head and an intervening "if" the data holds as the trigger / condition: not the sentence's own words
   s = s.replace(/^∞ — /, '');
   for (let i = 0; i < 3; i++) {
-    const h = /^(?:when|whenever|at the beginning of|at end of)\b[^"]*?, (?=(?:if|you|return|put|then|target|each|and)\b)/.exec(s);
+    const h = /^(?:when|whenever|at the beginning of|at end of)\b[^"]*?, (?=(?:if|you|return|put|then|target|each|and|choose)\b)/.exec(s);   // (T20: "choose target …" after the head, Captain N'ghathrod)
     if (h) { s = s.slice(h[0].length); continue; }
     const c = /^if (?!you do\b)[^,"]+, (?=(?:you|return|put|then|target|each|instead)\b)/.exec(s);
     if (c) { rd.condWords = c[0].slice(3, -2); s = s.slice(c[0].length); continue; }
@@ -256,6 +258,7 @@ function grammar(rd, w) {
   // chosen. Return each card chosen this way …" (Rejoin the Fight): the opponents choose, one card each
   { const r = /^(?:then )?starting with the next opponent in turn order, each opponent chooses an? (.+?) in your graveyard that hasn'?t been chosen\. return each card chosen this way (.+)$/.exec(s);
     if (r) { rd.oppChoose = true; s = 'return each ' + r[1] + ' from your graveyard ' + r[2]; } }
+  s = s.replace(/^each player chooses a creature type\. (?=each player returns\b)/, '');   // T20 (Patriarch's Bidding): the spell's choice (read/choose.js spellChoice each)
   s = s.replace(/^then (?=you |each |that )/, '');
   // the subject: "each player returns …", "that player returns …", "you return …"
   s = s.replace(/^(each player|that player|target player|each opponent|you) (?=(?:may )?(?:returns?|puts?|shuffles?)\b)/, (_, w) => { rd.who = w === 'you' ? 'you' : w.replace(' ', '_'); return ''; });
@@ -320,6 +323,12 @@ function classify(e, rd, w, at, def, a) {
   // the effect of a keyword's reminder text ("Unearth {5}{B}{B}{B} (… Return this card from your graveyard to the battlefield …)"):
   // the keyword does it (Game: unearth), not this op
   if (!w && a && def && def.keywords && def.keywords.has && ['unearth', 'dredge'].some(k => new RegExp('^' + k + '\\b').test(lc(a.text)) && def.keywords.has(k))) { rd.form = 'keyword'; return; }
+  // T20: "you may put an Aura or Equipment card from your hand or graveyard onto the battlefield attached to Danitha" (Danitha,
+  // Benalia's Hope): one card of those subtypes from either zone; an Aura enters attached to the source (303.4f: not targeted),
+  // an Equipment is attached by the data's attach step after it (read/attach.js self_host)
+  { const sn = lc(def && def.name).split(/,| \/\/ /)[0].trim(), hm = /^(you may )?put an? ([a-z]+)(?: or ([a-z]+))? card from your hand or graveyard onto the battlefield attached to (.+)$/.exec(w);
+    if (hm && sn && (hm[4] === sn || hm[4] === lc(def && def.name) || /^this (?:creature|permanent)$/.test(hm[4]))) {
+      rd.form = 'hand_gy_attach'; rd.may = !!hm[1]; rd.subs = [hm[2], hm[3]].filter(Boolean); rd.to = 'battlefield'; rd.control = 'you'; return; } }
   const why = grammar(rd, w);
   if (rd.toWords && rd.toWords !== 'shuffle' && rd.toWords !== 'bottom' && rd.toWords !== to && !(to === 'library' && rd.toWords === 'library')) {
     // the words say where it goes; the data's zone_to disagrees (a misfiled hand/battlefield): the words win

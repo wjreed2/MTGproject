@@ -237,6 +237,8 @@ function pickModes(g, e, ctx) {
   const legal0 = legalModes(g, e, ctx);
   const all = e.modes.options.map((_, i) => i);
   const legal = legal0 || all;
+  // T20: "You may A. If you don't, B" (read/modal.js mayElse): one yes / no of the controller's, as it resolves
+  if (rd.mayElse) { const yes = g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, rd.mayWords) !== false : true; g.note(`    ${yes ? 'does' : 'does not'}: ${rd.mayWords}`); const f0 = [].concat(e.modes.options[0])[0]; if (yes && f0 && ctx) { ctx.mayAsked = f0; ctx.mayAskedRd = f0.rd || null; ctx.mayYesFor = f0; ctx.mayYesSeat = g; } return [yes ? 0 : 1]; }
   const cnt = modeCount(g, e, ctx);
   if (!legal.length) { g.note(`    ${ctx.src && ctx.src.def ? ctx.src.def.name : 'it'}: no mode has a legal target`); return []; }
   const max = rd.repeat ? cnt.max : Math.min(cnt.max, legal.length), min = Math.min(cnt.min, max);
@@ -838,6 +840,7 @@ function counterItem(g, T, it, rd, ctx) {
     if (s && s.def && s.zone === 'battlefield') (ctx.counteredAb = ctx.counteredAb || []).push(s);   // P33h: "if a permanent's ability is countered this way"
     return true;
   }
+  if (it.g) ctx.counteredCtl = it.g;   // T20: "Its controller manifests dread" (Fear of Impostors): its controller, whoever that is
   if (it.g && it.g !== g) { ctx.thatController = it.g; ctx.removed = it.obj; }      // "its controller creates a 2/2 Bird" (Swan Song)
   const ok = T.counter(it, g, { dest: rd.dest, notCounter: !!rd.notCounter });
   // "If that spell is countered this way, …" (Memory Lapse, Dissipate, Remand): the card it was, where it went.
@@ -3607,7 +3610,8 @@ const OPS = {
       const f = rd.tgt || (e.target && e.target.object && (e.target.object.types || e.target.object.sub || e.target.object.or_self) ? e.target.object : null) || { types: ['creature'] };   // (P55c: or_self, The Millennium Calendar)
       let ts;
       const fm = Object.assign({}, f, { controller: null, all: false, up_to: null });
-      if (f.all) { if (ctx.announcing) return false; ts = g.bf.filter(o => total(o) > 0 && F.matches(g, fm, o, ctx.src)); }
+      if (rd.thisWay) { if (ctx.announcing) return false; ts = (ctx.counterPut || []).filter(o => o && o.zone === 'battlefield' && total(o) > 0); }   // T20: "each creature that had a +1/+1 counter put on it this way"
+      else if (f.all) { if (ctx.announcing) return false; ts = g.bf.filter(o => total(o) > 0 && F.matches(g, fm, o, ctx.src)); }
       else if (f.or_self && !f.types) { if (ctx.announcing) return false; ts = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : []; }
       else {
         // target(s), chosen as it goes on the stack: how many is the card's number, or as many as were paid for (strive)
@@ -5635,6 +5639,7 @@ const OPS = {
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'choice not read: ' + String(rd.unread).slice(0, 80)); }
     // "As this enters, choose …": made by Game#_entered (def.rdChoose) as it entered
     if (rd.form === 'enters') return true;
+    if (rd.form === 'spell_each') return !ctx.announcing && !!(ctx.src && ctx.src.chosenTypes);   // T20: runList made it (read/choose.js spellChoice each)
     // "…the basic land type of your choice" (Moonbow Illusionist): chosen as the ability resolves; the land it will change was picked when it went on the stack.
     if (rd.kind === 'basic_land_type') {
       if (ctx.announcing) return false;
@@ -6617,7 +6622,7 @@ function exileBy(g, e, ctx, rd) {
         }
         let mvSum = 0;
         for (let i = 0; i < n; i++) {
-          const c = lib[0]; if (!c) break;
+          const c = rd.bottom ? lib[lib.length - 1] : lib[0]; if (!c) break;   // T20: "the bottom card" (Arvinox)
           mvSum += c.def.mv || 0;
           if (h === g) { exileCard(g, c, rd); ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); }      // what this ability exiled (Bioplasm's "the exiled creature card")
           else { const p = g.borrow(h, c); if (p) { ctx.last.push(p); if (rd.faceDown) { p.exiledFaceDown = true; c.exiledFaceDown = true; } } ctx.borrowed = true; }
@@ -6999,6 +7004,12 @@ function peek(g, e, ctx) {
   if (rd.form === 'unread') { if (!ctx.announcing) g.skip(cardName(ctx), e.op + ' not read: ' + String(rd.unread).slice(0, 80)); return false; }
   if (rd.form === 'static' || rd.form === 'by') return false;        // information only / done by its own part
   if (rd.form === 'clash') { if (!ctx.announcing) g.clash(ctx); return !ctx.announcing; }   // P45b: Game#clash (701.30)
+  if (rd.form === 'manifest_ctl') {   // T20: "Its controller manifests dread" (Unwanted Remake, Fear of Impostors)
+    if (ctx.announcing) return false;
+    const h = ctx.thatController || (ctx.removed ? ctx.removed.home : null) || ctx.counteredCtl || null;
+    if (!h || h.eliminated) return skip(g, ctx, 'manifest dread: whose controller');
+    return manifestOf(h, e, ctx, { dread: true });
+  }
   if (rd.form === 'shuffle') { if (ctx.announcing) return false; const h = rd.whose === 'that' ? seatGame(g, thatSeat(g, e, ctx, {})) : g; if (!h) return false; h.shuffle(h.you.library); h.dirty(); return true; }
   if (rd.form === 'pick') return ctx.announcing ? false : pickLooked(g, e, Object.assign({}, rd, { form: rd.pick, may: rd.pickMay }), ctx);
   // the seats that reveal / look at their own cards (a target player is chosen as it goes on the stack)
@@ -7725,6 +7736,20 @@ function gyReturn(g, e, ctx) {
       ctx.last = [p]; g.note(`    return ${it.def.name} → battlefield under ${g.name}'s control`);
       return true;
     }
+    case 'hand_gy_attach': {
+      // T20 (Danitha, Benalia's Hope): an Aura or Equipment card from your hand or graveyard onto the battlefield attached to the source
+      if (ctx.announcing) return false;
+      const src = ctx.src, cands = g.you.hand.concat(g.you.graveyard).filter(o => rd.subs.some(s => (o.def.subLc || []).includes(s)) && (!o.def.isAura || (src && src.zone === 'battlefield')));
+      if (!cands.length) return false;
+      if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, rd.words || 'put an Aura or Equipment card onto the battlefield')) return false;
+      const o = ((g.pilot.chooseCards(g, cands, 1, 'battlefield') || []).filter(x => cands.includes(x)))[0];
+      if (!o) return false;
+      g.move(o, 'battlefield');
+      if (o.zone !== 'battlefield') return false;
+      if (o.def.isAura) { g._auraLand(o, { auraPick: { host: src } }); g.dirty(); }
+      g.note(`    put ${o.def.name} onto the battlefield${o.def.isAura ? ' attached to ' + src.def.name : ''}`);
+      ctx.last = [o]; return true;
+    }
     case 'blink': {
       // The second half of a blink: the cards the exile before it took, still in exile. "Under your control" never puts an
       // opponent's card onto your battlefield here (rd.mine: only your own come back).
@@ -7941,6 +7966,7 @@ function grant(g, o, rd, ctx, grp) {
   o.playTypes = rd.types || null;                                // "an instant or sorcery spell from among them" (Chandra, Hope's Beacon)
   o.playColors = rd.colors || null;                              // P15e: "red spells from among them" (Chandra, Dressed to Kill)
   o.playWhile = rd.whileSrc && ctx.src ? { src: ctx.src, entry: ctx.src.bfEntries || 0 } : null;
+  o.playWhen = rd.when ? { cond: rd.when, src: ctx.src || null } : null;   // T20: "during any turn you attacked with a token" (Neyali)
 }
 /** Cast spells now, during resolution (608.2g), without paying their mana costs: the best first, as many as allowed. */
 function castFreeNow(g, cands, max, opts) {
@@ -8204,6 +8230,8 @@ function putOf(g, e, ctx, rd, f) {
       if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
       return picks.length > 0;
     }
+    // T20: "put that card onto the battlefield" after a reveal-until: the one card it found, not every revealed permanent
+    if (rd.that && ctx.revealHits && ctx.revealHit !== undefined) { const o = ctx.revealHit; ctx.revealHit = null; if (!o || o.zone !== 'library' || !o.def.isPermanent) return false; g.move(o, 'battlefield', { tapped }); g.note(`    put onto the battlefield: ${o.def.name}`); ctx.revealed = ctx.revealed.filter(x => x.zone === 'library'); return o.zone === 'battlefield'; }
     const fx = e.n && e.n.kind === 'count' ? Object.assign({}, e.n.of, { zone: null, controller: null }) : f;
     let picks = ctx.revealed.filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, fx, o, ctx.src));
     // "You may reveal a creature card … from among them and put it onto the battlefield" (Loot): one of them, chosen.
@@ -8261,6 +8289,21 @@ function putOf(g, e, ctx, rd, f) {
     for (const o of picks) g.move(o, 'battlefield', { tapped });
     if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
     ctx.last = picks.filter(o => o.zone === 'battlefield');
+    return picks.length > 0;
+  }
+  if (rd.pool === 'revealed_hand') {
+    // T20 (Scholar of New Horizons): the card just searched for / revealed, still in this player's library, into the hand
+    const src = ctx.revealed || ctx.last || [], picks = src.filter(o => o.zone === 'library' && g.you.library.includes(o));
+    for (const o of picks) g.move(o, 'hand');
+    if (picks.length) g.note(`    put into hand: ${picks.map(o => o.def.name).join(', ')}`);
+    return picks.length > 0;
+  }
+  if (rd.pool === 'exiled_found') {
+    // T20 (Sword of Hearth and Home): the card this ability exiled (ctx.exiled) and the one its search found (still in the library)
+    const picks = (ctx.exiled || []).filter(o => o.zone === 'exile' && o.home === g).concat((ctx.last || []).filter(o => o.zone === 'library' && g.you.library.includes(o)));
+    for (const o of [...new Set(picks)]) g.move(o, 'battlefield', { tapped });
+    if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
+    if (rd.shuffle) { g.shuffle(g.you.library); g.dirty(); }
     return picks.length > 0;
   }
   if (rd.pool === 'exiled_way') {
@@ -10109,6 +10152,11 @@ function runList0(g, list, ctx) {
       // choice, made as it resolves (the pilot's, or the person's at a live table), kept on the spell for the filters.
       if (!ctx.announcing && ctx.src && !ctx.typeChosen && e.op !== 'choose' && ctx.src.def.rdSpellChoose && ctx.src.def.rdSpellChoose.kind === 'creature_type') {   // P48: read/choose.js spellChoice
         ctx.typeChosen = true;
+        if (ctx.src.def.rdSpellChoose.each) {   // T20: each player chooses one, in turn order from the caster (101.4)
+          const order = g.table ? g.table.orderFrom(g).filter(h => !h.eliminated) : [g], ts = [];
+          for (const h of order) { const c = h.pilot.chooseCreatureType ? h.pilot.chooseCreatureType(h, ctx.src, { spare: ctx.src.def.rdSpellChoose.spare }) : null; if (c) { ts.push(c); g.note(`    ${h.name} chooses ${c}`); } }
+          ctx.src.chosenTypes = [...new Set(ts)]; ctx.src.chosenType = null;
+        } else
         ctx.src.chosenType = g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, ctx.src, ctx.src.def.rdSpellChoose) : g.chosenType;
         if (ctx.src.chosenType) g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenType}`);
       }
@@ -10381,5 +10429,17 @@ for (const op of Object.keys(OPS)) {
   const w = function (g, e, ctx) { return ctx && ctx.announcing || !g || !g.enterTogether ? f.apply(this, arguments) : g.enterTogether(() => f.apply(this, arguments)); };
   for (const k of Object.keys(f)) w[k] = f[k];
   OPS[op] = w;
+}
+// T20: the permanents a put_counter effect put counters on (ctx.counterPut): "each creature that had a +1/+1 counter put on it
+// this way" (Fangs of Kalonia, read/put_counter.js thisWay), "each artifact that became a creature this way" reads its own step
+{ const pc0 = OPS.put_counter;
+  OPS.put_counter = function (g, e, ctx) {
+    if (ctx.announcing || (e.rd && e.rd.form === 'double')) return pc0.call(this, g, e, ctx);
+    const all = () => (g.table ? g.table.games : [g]).flatMap(h => h.bf);
+    const before = new Map(all().map(o => [o, Object.values(o.counters || {}).reduce((a, v) => a + (v || 0), 0)]));
+    const r = pc0.call(this, g, e, ctx);
+    ctx.counterPut = all().filter(o => { const n = Object.values(o.counters || {}).reduce((a, v) => a + (v || 0), 0); return n > (before.has(o) ? before.get(o) : 0); });
+    return r;
+  };
 }
 module.exports = { rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };

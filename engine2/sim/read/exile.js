@@ -218,7 +218,9 @@ function classify(e, rd, w, at, def, a) {
     const all = /^(?:then )?(?:you may )?exile all cards from (?:your|their|target (?:player|opponent)'?s|that player'?s|each (?:player|opponent)'?s) library$/.test(w) || undefined;
     // T6: "… until that player has exiled cards with total mana value 20 or greater" (Tasha's Hideous Laughter): `untilMv`, per player
     const um = /\buntil that player has exiled cards with total mana value (\d+) or greater\b/.exec(w + ' ' + lc(e.n && e.n.formula));
-    return set('library', Object.assign({ all, whose, untilNonland: /\buntil (?:you|they) exile a nonland card\b/.test(w) || /until they exile a nonland card/i.test(String((e.n && e.n.formula) || '')), look, pick: look ? 1 : null }, um ? { untilMv: +um[1] } : {}));
+    // T20: "exile the bottom card of each opponent's library" (Arvinox): from the bottom (rd.bottom)
+    const bottom = /\bthe bottom card of\b/.test(w) || undefined;
+    return set('library', Object.assign({ all, bottom, whose, untilNonland: /\buntil (?:you|they) exile a nonland card\b/.test(w) || /until they exile a nonland card/i.test(String((e.n && e.n.formula) || '')), look, pick: look ? 1 : null }, um ? { untilMv: +um[1] } : {}));
   }
 
   // a hand
