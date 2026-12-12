@@ -132,7 +132,7 @@ const READ = [
   // ---- facts of how the spell was cast
   [/^if (?:this (?:spell|creature)'?s|its) (freerunning|harmonize|impending|spectacle|surge|prowl) cost was paid$/, m => ({ k: 'paid', what: m[1] })],   // (K8b: spectacle, Rix Maadi Reveler: the permanent cast for it; POOLB: prowl, Morsel Theft)
   [/^(?:then )?if (?:this spell|it|this creature|[a-z][a-z' ,-]*?) (?:was|is) bargained$|^if it'?s bargained$/, () => ({ k: 'paid', what: 'bargained' })],
-  [/^(?:you may promise an opponent a gift as you cast this spell\. if you do|if the gift was promised|if the gift wasn'?t promised)$/, (m, t) => ({ k: 'paid', what: 'gift', neg: /wasn'?t/.test(t) })],
+  [/^(?:you may promise an opponent a gift as you cast this spell\. if you do|if the gift was promised|if the gift wasn'?t promised|if you promised a gift)$/, (m, t) => ({ k: 'paid', what: 'gift', neg: /wasn'?t/.test(t) })],
   [/^if (?:it|they|he|she|this (?:spell|creature)) (?:was|were) cast using web-slinging$/, () => ({ k: 'paid', what: 'web-slinging' })],   // POOLA (Spiders-Man, Heroic Horde)
   [/^([a-z]+) (?:was |is )?chosen$/, m => ({ k: 'named_mode', mode: m[1] })],   // POOLA: a Siege's "Sultai chosen" (the data's condition on its mode's record)
   [/^if (this spell'?s|its) madness cost was paid$/, () => ({ k: 'paid', what: 'madness' })],
@@ -141,7 +141,7 @@ const READ = [
   [/^if tribute (wasn'?t|was) paid$/, m => ({ k: 'paid', what: 'tribute', neg: /n/.test(m[1]) })],   // K5 tribute (702.104b): Game#_entered records obj.tributePaid
   [/^(unless|if) it escaped$/, m => ({ k: 'paid', what: 'escaped', neg: m[1] === 'unless' })],
   [/\bkicked\b/, (m, t) => ({ k: 'paid', what: 'kicked', neg: /\b(?:wasn'?t|was not|not) kicked\b|\bunkicked\b/.test(t) })],
-  [/^if this spell was cast from (?:a |your )?(graveyard|exile)$/, m => ({ k: 'cast_from', zone: m[1] })],
+  [/^if (?:this spell|it) was cast from (?:a |your )?(graveyard|exile)$/, m => ({ k: 'cast_from', zone: m[1] })],   // (Rocket-Powered Goblin Glider: "it", the permanent the spell became)
   [/^if this spell was cast from your hand$/, () => ({ k: 'cast_from', zone: 'hand' })],
   [/^if this spell was cast from your hand and you'?ve cast another spell named ([a-z0-9 ,'-]+) this game$/, m => ({ k: 'cast_from', zone: 'hand', named: m[1] })],   // T2: Approach of the Second Sun (Game#cast keeps castNames for the game)
   [/^if this spell was cast from anywhere other than your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true })],
@@ -671,6 +671,7 @@ const READ_TAIL = [
   // "as long as you've lost life this turn" (Essence Channeler): the controller lost any life this turn (Game#lostThisTurn)
   [/^as long as (?:it|this creature) attacked this turn$/, () => ({ k: 'turn', what: 'self_attacked', neg: false })],
   [/^if (?!(?:a|an|that|target|another|no)\b)([a-z][a-z ,'-]*?) attacked this combat$/, (m, t, raw) => (/^(?:it|this creature)$/.test(m[1]) || nameWord(m[1].split(' ')[0], raw) ? { k: 'turn', what: 'self_attacked', neg: false } : null)],   // Tolsimir (one combat a turn, as a rule)
+  [/^if (?!(?:a|an|that|target|another|no|it)\b)([a-z][a-z ,'-]*?) is still on the battlefield$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) ? { k: 'self_zone', name: m[1], zones: ['battlefield'] } : null)],   // Shirei
   [/^if (?!(?:a|an|that|target|another|no)\b)([a-z][a-z ,'-]*?) is in the command zone$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) ? { k: 'self_zone', name: m[1], zones: ['command'] } : null)],   // Oloro
   [/^if (?:it|this creature) dealt combat damage to a player this turn$/, () => ({ k: 'self_cdmg' })],   // Wave of Rats (Game cdmgTo)
   [/^if you'?ve cast a spell with mana value (\w+) or greater this turn$/, m => (num(m[1]) == null ? null : { k: 'mv_cast', n: num(m[1]) })],   // Rhino, Barreling Brute
