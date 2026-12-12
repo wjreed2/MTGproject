@@ -228,6 +228,10 @@ function read(e, a, def, where, ptext, prev) {
     if (mod.unread) { rd.unread = 'counter replacement ' + mod.unread; return rd; }
     rd.form = 'modify'; rd.mod = mod; return rd;
   }
+  // T92: the same replacement made by a spell or an ability for a while ("{4}{W}: Until end of turn, if you would put one or more +1/+1
+  // counters on a creature you control, put that many plus one ... instead", Prairie Dog): nothing makes it a replacement for the
+  // turn, and the handler put no counter (a play-only gap): unread
+  if (where !== 'replacement' && /\bif [a-z ]+ would (?:be )?(?:put|get)\b[^.]*\bcounters?\b[^.]*\binstead\b/.test(lc(text) + ' ' + aw) && /\b(twice|three times|that many plus|half that many)\b/.test(aw + ' ' + formula)) { rd.unread = 'counter replacement made for a while: ' + (text || at).slice(0, 120); return rd; }
   // ── stickers (Unfinity): "a sticker is not a counter" (123.1); they need the sticker sheets (103.2d), not modelled ──
   if (/\bstickers?\b/.test(t || aw) && !/\bcounters?\b/.test(lc(e.counter_kind))) { rd.unread = 'a sticker (123.1: not a counter; the sticker sheets of 103.2d are not modelled): ' + (t || aw).slice(0, 80); return rd; }
   // ── a Class's "Level N" ──
