@@ -16,5 +16,13 @@ const extra = {
   wurmPow7: c => { const { o, g } = c.bfRef('me:Craw Wurm'); const p = o && (o.home || g).chars(o).power; return { ok: p === 7, det: p }; },
   wurmPow6: c => { const { o, g } = c.bfRef('me:Craw Wurm'); const p = o && (o.home || g).chars(o).power; return { ok: p === 6, det: p }; },
   yetiDmg3: c => dmg(c, 'me:Karplusan Yeti', 3),
+  // T86: counters / Fish tokens per seat (who got them)
+  elvesNoCtr: c => { const { o } = c.bfRef('me:Llanowar Elves'); const n = o && (o.counters || {})['+1/+1'] || 0; return { ok: !!o && !n, det: n }; },
+  giant2NoCtr: c => { const { o } = c.bfRef('op2:Hill Giant'); const n = o && (o.counters || {})['+1/+1'] || 0; return { ok: !n, det: n }; },
+  wurmDmg2: c => dmg(c, 'me:Craw Wurm', 2),
+  giant2NoDmg: c => dmg(c, 'op2:Hill Giant', 0),
+  oneFish: c => { const f = c.t.games.slice(1).map(h => h.bf.filter(o => o.isToken && /fish/i.test(o.def.name) && o.tapped).length); return { ok: f.filter(Boolean).length === 1 && f.reduce((a, b) => a + b, 0) === 1, det: f }; },
+  meNoFish: c => { const n = c.t.games[0].bf.filter(o => o.isToken && /fish/i.test(o.def.name)).length; return { ok: !n, det: n }; },
+  noFish: c => { const n = c.t.games.reduce((a, h) => a + h.bf.filter(o => o.isToken && /fish/i.test(o.def.name)).length, 0); return { ok: !n, det: n }; },
 };
 process.exit(runTable(table, extra) ? 1 : 0);
