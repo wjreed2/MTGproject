@@ -1766,6 +1766,10 @@ function makePilot(options) {
     },
     /** "Put any number of / up to N … cards": the AI takes as many as chooseCards would (none is allowed; human.js asks). */
     chooseUpTo(g, cands, n, to) { return this.chooseCards(g, cands, n, to); },
+    /** T115 (Sylvan Library): which N cards drawn this turn to choose: the ones it wants least (each is paid for or put back). */
+    chooseDrawnBack(g, cands, n) { return this.chooseCards(g, cands, cands.length).slice(-n); },
+    /** T115: pay `life` to keep this card rather than put it on top of the library: only with plenty of life to spare. */
+    choosePayLifeKeep(g, o, life) { return g.you.life - life >= 20; },
     chooseCards(g, cands, n, to) {
       const want = o => !comboPlan(g) ? (to !== 'graveyard' ? pairWant(g, o.def) : 0) : comboWanted(g, o.def) ? 1000 + comboWant(g, o.def) : (to !== 'graveyard' && isHost(g, o.def) && o.zone !== 'battlefield' && !g.bf.some(x => isHost(g, x.def))) ? 900 : (to !== 'graveyard' && comboWant(g, o.def) > 0) ? 600 + comboWant(g, o.def) : 0;
       const score = o => want(o) + (o.def.isLand ? (to === 'battlefield' ? 75 : keepValue(g, o)) : keepValue(g, o) + (to === 'battlefield' ? o.def.mv * 3 : 0));

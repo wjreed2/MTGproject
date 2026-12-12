@@ -27,6 +27,7 @@ function headOf(text, def) {
   for (const l0 of String(text || '').split('\n')) {
     let l = lc(l0).trim().replace(/^(?:[^—|]*[—|]\s*)/, (m) => (/\bwhen(?:ever)?\b/.test(m) ? m : ''));
     for (const n of names(def)) l = l.split(n).join('~');
+    l = require('./compound_head').clause(l, /^draws? /) || l;   // T115: "whenever an opponent attacks …, draws …, or casts …"
     const m = /\bwhen(?:ever)? ([^,.]*?\bdraws? [^,.]+)/.exec(l);
     if (m) return m[1].replace(/^(?:this [a-z]+|~) enters and (?:whenever|when) /, '').trim();
   }
