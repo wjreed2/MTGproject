@@ -195,7 +195,8 @@ class Table {
   /** A fog this turn ({ key, except } | null), from the turn shields (prevent.js); setting it to null ends them. */
   get fog() { return PV.fogOf(this); }
   set fog(v) { if (!v && this.games && this.games[0]) PV.clear(this.games[0]); }
-  turnId() { return this.round + ':' + (this.active ? this.active.seat : -1); }
+  // T123: an extra turn of the same seat in the same round is a turn of its own (500.7): turnN counts turns as they begin
+  turnId() { return this.round + ':' + (this.active ? this.active.seat : -1) + ':' + (this.turnN || 0); }
   note(text) { if (this.opts.trace) this.log.push({ turn: this.round, phase: 'table', text }); }
 
   // An opponent as one seat sees another: the real numbers, read and written through.
@@ -292,12 +293,12 @@ class Table {
   /** One seat's event, shown to the others as an opponent's. */
   /** A creature was exiled from `game`'s side this turn ("the number of creatures exiled under your opponents' control this turn"). */
   noteExiled(game) {
-    const key = this.round + ':' + (this.active ? this.active.seat : '');
+    const key = this.turnId();
     if (this.exKey !== key) { this.exKey = key; this.exMap = new Map(); }
     this.exMap.set(game, (this.exMap.get(game) || 0) + 1);
   }
   exiledFromOthers(game) {
-    if (this.exKey !== this.round + ':' + (this.active ? this.active.seat : '') || !this.exMap) return 0;
+    if (this.exKey !== this.turnId() || !this.exMap) return 0;
     let n = 0; for (const [h, k] of this.exMap) if (h !== game) n += k;
     return n;
   }
@@ -842,8 +843,8 @@ class Table {
   }
   /** Counter a spell on the stack. Returns false if it cannot be countered. */
   /** A player discarded this turn ("if an opponent discarded a card this turn"). */
-  markDiscard(g) { const k = this.round + ':' + (this.active ? this.active.seat : -1); if (this.discardKey !== k) { this.discardKey = k; this.discarders = new Set(); } this.discarders.add(g.seat); }
-  discardedThisTurn(g, other) { const k = this.round + ':' + (this.active ? this.active.seat : -1); return this.discardKey === k && [...this.discarders].some(s => !other || s !== g.seat); }
+  markDiscard(g) { const k = this.turnId(); if (this.discardKey !== k) { this.discardKey = k; this.discarders = new Set(); } this.discarders.add(g.seat); }
+  discardedThisTurn(g, other) { const k = this.turnId(); return this.discardKey === k && [...this.discarders].some(s => !other || s !== g.seat); }
   /**
    * Counter a spell on the stack (701.6): it leaves the stack for its owner's graveyard, or where the counter's words send
    * it (`opts.dest`: exile, hand, top / bottom of the library, 'choice' = top or bottom, the counter's controller chooses).
@@ -1299,7 +1300,8 @@ class Table {
       if (!h && !g.eliminated && g.you.extraTurns > 0) h = g;
       if (!h) break;
       h.you.extraTurns--;
-      if (h !== this.active) { this.cleanup(); this._endCtl(); this._beginTurn(h); }
+      // (T123: an own extra turn too: the cleanup is everyone's (514.3a), and "until your next turn" / "this turn" end as it begins)
+      this.cleanup(); this._endCtl(); this._beginTurn(h);
       // "If an opponent would begin an extra turn, that player skips that turn instead" (Stranglehold, Ugin's Nexus: 614.10)
       const stop = this.games.find(x => !x.eliminated && x.bf.some(o => !o.neutered && (o.def.skipStatic || []).some(r => r.step === 'extra_turn' && (r.who === 'all' || x !== h))));
       if (stop) { h.note(`extra turn skipped (${stop.bf.find(o => (o.def.skipStatic || []).some(r => r.step === 'extra_turn')).def.name})`); continue; }
@@ -1343,7 +1345,7 @@ class Table {
     this.dayNightStep(this.active);
     { const was = this._turnIdNow; for (const v of this.games) { v.lostLastTurn = was && v.lossKey === was ? v.lossTurn : 0; v.crEnteredLast = was && v._tl && v._tl.k === was ? v._tl.entered.map(x => x.obj) : []; } }   // (+ Ephara: creatures that entered under each player's control last turn, Game#turnLog)   // P33d: "if you lost life last turn" (Game#markLoss)
     for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura) o.goad = null;
-    this.active = g; this._turnIdNow = this.turnId();
+    this.active = g; this.turnN = (this.turnN || 0) + 1; this._turnIdNow = this.turnId();
     this.monarchAtTurn = this.games.find(v => !v.eliminated && v.you.monarch) || null;   // P31i: "if you were the monarch as the turn began" (Knights of the Black Rose)
     if (this.castBans) this.castBans = this.castBans.filter(b => !(b.by === g && this.round >= b.round + 2) && !b.by.eliminated && !(b.turn && b.turn !== this.turnId()));
     g.you.protected = false;                                 // "protection from everything until your next turn" ends here

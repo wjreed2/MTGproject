@@ -2466,6 +2466,7 @@ const OPS = {
     const taken = [];
     games.forEach((h, i) => { for (const o of h.you.exile) if (!before[i].has(o) && o !== ctx.src) taken.push({ o, h, to: rd.form === 'hand' ? 'hand' : null }); });
     const src = ctx.src;
+    if (rd.until === 'monarch_opp') { if (taken.length && g.table) (g.table.monarchReturns = g.table.monarchReturns || []).push({ by: g, taken, src: src && src.def.name }); return did; }
     if (taken.length && src && src.zone === 'battlefield') src.exileUntil = (src.exileUntil || []).concat(taken);
     else for (const { o, h, to } of taken) h.move(o, to || (o.def.isPermanent ? 'battlefield' : 'hand'));
     return did;
@@ -6283,6 +6284,8 @@ const OPS = {
       h.skipNext = h.skipNext || {};
       if (rd.step === 'combat_now') h.skipNext.combat_now = g.table ? g.table.turnId() : h.turnKey;
       else h.skipNext[rd.step] = (h.skipNext[rd.step] || 0) + (rd.n || 1);
+      // T123: "all combat phases of their NEXT turn" made during that player's own turn is not this turn's (Game#_mainPhase reads allCombatNot)
+      if (rd.step === 'all_combat' && g.table && g.table.active === h) h.skipNext.allCombatNot = h.turnKey;
       g.note(`    ${h === g ? 'you skip' : h.name + ' skips'} ${rd.step === 'all_combat' ? 'every combat phase of the next turn' : rd.step === 'combat_now' ? 'the next combat phase this turn' : 'the next ' + (rd.n > 1 ? rd.n + ' ' : '') + rd.step + (rd.step === 'turn' ? '' : ' step')}`);
     }
     return hs.length > 0;
@@ -10898,8 +10901,9 @@ function runList0(g, list, ctx) {
     // Paradox Haze: "that player gets an additional upkeep step after this step".
     if (e.op === 'skip_step' && (e.rd || RSK.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def) || {}).form === 'extra_upkeep') {
       const ep = (ctx.src && ctx.src.enchantsPlayer) || g;
-      if (ctx.announcing || ep !== g) { ctx.prevDid = false; continue; }
-      g.note('    an additional upkeep step'); g.emit('upkeep');
+      // T123: the enchanted player's (another seat's when the Aura enchants an opponent): its upkeep event, heard table-wide
+      if (ctx.announcing || ep.eliminated || (g.table && g.table.active !== ep)) { ctx.prevDid = false; continue; }
+      g.note(`    ${ep === g ? 'an' : ep.name + ' gets an'} additional upkeep step`); ep.emit('upkeep');
       ctx.prevDid = true; any = true; continue;
     }
     // Bending: the data spells it several ways (a keyword on a counter effect, a granted ability, bare text).
