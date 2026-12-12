@@ -8821,6 +8821,7 @@ class Game {
       else damageStep(null);
     }
     // Decayed: sacrificed at end of combat once it has attacked.
+    for (const h of (this.table ? this.table.games : [this])) for (const o of h.bf) if (o.noCombatDmgEoc) { o.noCombatDmg = null; o.noCombatDmgEoc = false; }   // T97: "assigns no combat damage this combat" ends with the combat (511.3)
     { const fought = (this.table ? this.table.games : [this]).flatMap(h => h.bf.filter(o => o.attacking || (o.blocking && o.blocking === this.turnKey))); this.emit('end_combat', { controller: 'you', fought }); this.flush(); }   // P31f: "at end of combat" (511.1; read/trigger_turn_ends.js)
     for (const o of this.bf.slice()) if (o.attacking && this.hasKw(o, 'decayed')) { this.note(`    ${o.def.name} is sacrificed (decayed)`); this.sacrifice(o); }
     for (const o of this.bf) o.attacking = false;

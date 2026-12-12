@@ -103,6 +103,9 @@ function lineUnread(def, word, line) {
     if (kind === 'unless' && /\bpays?\b/i.test(words)) continue;
     if (/^(?:you do|they do|a player does|you don'?t|they don'?t|able)$/i.test(words)) continue;   // flow of the effect / "attacks each combat if able": not the word's condition
     if (/\bwould\b/i.test(words)) continue;   // "if this permanent would leave the battlefield": a replacement's event (read/replacement.js)
+    // T97: "You may play that card for as long as it remains exiled" (Valakut Exploration): a play permission's duration, read by
+    // read/play_from_zone.js (rd.dur 'exiled'), not a condition
+    if (kind === 'as long as' && /^(?:it|they|that card|those cards) remains? exiled$/i.test(words) && /\b(?:play|cast) (?:it|them|that card|those cards) for as long as\b/i.test(body)) continue;
     let t = (kind === 'activate only if' ? 'if' : kind) + ' ' + words.replace(/ and only (?:once\b.*|as a sorcery|during your turn)$/i, '');
     if (nameRe) t = t.replace(nameRe, 'this creature');
     if (!RB.isRead({ text: t })) return t;

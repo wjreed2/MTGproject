@@ -5763,7 +5763,7 @@ const OPS = {
       if (ctx.announcing) return false;
       const o = ctx.src;
       if (!o || o.zone !== 'battlefield') return false;
-      o.noCombatDmg = g.dmgKey(); g.note(`    ${o.def.name} assigns no combat damage this turn`);
+      o.noCombatDmg = g.dmgKey(); o.noCombatDmgEoc = !!rd.combat; g.note(`    ${o.def.name} assigns no combat damage this ${rd.combat ? 'combat' : 'turn'}`);
       return true;
     }
     // P54g: a requirement to attack ONE player (508.1d): "This creature attacks that player this combat if able" after "choose an
