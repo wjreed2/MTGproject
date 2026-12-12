@@ -5690,6 +5690,7 @@ class Game {
     if (mode === 'retrace' && (obj.zone !== 'graveyard' || !this.gyKw(obj, 'retrace') || !this.you.hand.some(o => o.def.isLand))) return null;
     if (mode === 'jumpstart' && (!RKW.kw(d, 'jump-start') || !this.you.hand.some(o => o !== obj))) return null;   // jump-start (702.133a, read/keyword.js): discard a card as well
     if (mode === 'mayhem' && !this.mayhemOk(obj)) return null;   // K6b: mayhem (702.191a)
+    if (mode === 'gyextra' && !this.gyExtraOk(obj)) return null;   // T108: "cast this card from your graveyard by <costs> in addition …"
     // P51b: printed delve / improvise / convoke pay as the keyword says; a line read/keyword.js leaves unread is about what
     // paid (Soulflayer, Ancient Imperiosaur), so the payment keeps its play (KEEP_PLAY_KW) and the card stays unverified
     const kwOn = k => d.keywords.has(k);
@@ -5940,6 +5941,55 @@ class Game {
       if (!ok) return false;
     }
     return true;
+  }
+  /**
+   * T108: "You may cast this card from your graveyard by <costs> in addition to paying its other costs" (read/cost.js castSelf
+   * extra, def.castSelfExtra): from our own graveyard only, and every extra cost payable now (601.2b, 119.4).
+   */
+  gyExtraOk(obj, given) {   // (T112: given = the parts of a permanent's grant, read/play_from_zone.js st.extra)
+    const parts = given || (obj && obj.def.castSelfExtra);
+    if (!parts || obj.zone !== 'graveyard' || obj.stolen) return false;
+    let life = 0, discard = 0, exile = 0;
+    for (const p of parts) {
+      if (p.k === 'life') life += p.n;
+      else if (p.k === 'discard') discard += p.n;
+      else if (p.k === 'sac') { if (this.gyExtraSacCands(p, obj).length < p.n) return false; }
+      else if (p.k === 'gy_exile') { exile += p.n; if (this.gyCostCands({ types: p.types }, obj).length < p.n) return false; }
+      else if (p.k === 'counters') { if (!this.counterPay(obj, p.rc)) return false; }
+      else { this.skip(obj.def.name, 'cast from the graveyard: cost not modelled: ' + p.k); return false; }
+    }
+    if (exile && this.you.graveyard.filter(o => o !== obj).length < exile) return false;
+    if (life && (this.you.life < life || this.lifeFrozen() || (this.table && this.table.costBanWhy(this, 'life')))) return false;
+    if (discard && this.you.hand.length < discard) return false;
+    return true;
+  }
+  /** T108: what may be sacrificed for a gyextra "sacrificing an artifact or creature" part. */
+  gyExtraSacCands(p, obj) {
+    return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o)
+      && !(this.table && this.isCreature(o) && this.table.costBanWhy(this, 'sac')));
+  }
+  /** T108: pay the gyextra costs as the spell is cast (601.2h); the controller chooses (the person is asked by the twins). */
+  payGyExtra(obj, given) {
+    const d = obj.def;
+    for (const p of given || d.castSelfExtra || []) {
+      if (p.k === 'life') { this.loseLife(p.n, { pay: true }); this.note(`    ${d.name}: pays ${p.n} life to cast it from the graveyard`); }
+      else if (p.k === 'discard') { const ds = (this.pilot.chooseDiscard(this, p.n, obj) || []).slice(0, p.n); for (const o of ds) this.discard(o); obj.discardedFor = ds; }
+      else if (p.k === 'sac') { const cands = this.gyExtraSacCands(p, obj), ps = (this.pilot.chooseSacrifice(this, cands, p.n, obj) || []).filter(o => cands.includes(o)).slice(0, p.n); for (const o of cands) { if (ps.length >= p.n) break; if (!ps.includes(o)) ps.push(o); } for (const o of ps) { obj.sacrificedFor = o; this.sacrifice(o); } }
+      else if (p.k === 'gy_exile') {
+        const cands = this.gyCostCands({ types: p.types }, obj), picks = (this.pilot.chooseExileFromGraveyard(this, cands, p.n) || []).filter(o => cands.includes(o)).slice(0, p.n);
+        for (const o of cands) { if (picks.length >= p.n) break; if (!picks.includes(o)) picks.push(o); }
+        this.note(`    ${d.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard to cast it`); for (const o of picks) this.move(o, 'exile'); obj.exiledFor = picks;
+      }
+      else if (p.k === 'counters') {
+        const rc = this.counterPay(obj, p.rc); if (!rc) continue;
+        const ok = k => rc.kinds ? rc.kinds.includes(k) : rc.kind === 'any' || k === rc.kind;
+        let plan = (this.pilot.chooseCostCounters ? this.pilot.chooseCostCounters(this, rc, obj) : null) || [];
+        plan = plan.filter(([o, k, m]) => rc.cands.includes(o) && o.zone === 'battlefield' && ok(k) && m > 0 && ((o.counters || {})[k] || 0) >= m);
+        if (plan.reduce((s, q) => s + q[2], 0) !== rc.n) plan = RA.counterPlan(rc);
+        for (const [o, k, m] of plan) { o.counters[k] -= m; this.note(`    removes ${m} ${k} counter${m === 1 ? '' : 's'} from ${o.def.name}`); }
+        if (plan.length) this.dirty();
+      }
+    }
   }
   /** Graveyard cards that may pay "exile a creature card from your graveyard" (read/cost.js rd.types). */
   gyCostCands(rd, obj) { return this.you.graveyard.filter(o => o !== obj && (!rd.types || rd.types.some(t => o.def.types.has(t)))); }
@@ -6195,12 +6245,16 @@ class Game {
     obj.striveTargets = striveCost(d) ? 1 + (info.strive || 0) : null;
     if (info.mode === 'retrace') { const land = this.pilot.chooseDiscard(this, 1, obj, { only: o => o.def.isLand }); for (const o of land) this.discard(o); }
     if (info.mode === 'jumpstart') { for (const o of this.pilot.chooseDiscard(this, 1, obj)) this.discard(o); info.exileAfter = true; }
+    if (info.mode === 'gyextra') this.payGyExtra(obj);   // T108
+    // T112: a permanent's grant "you may cast a <kind> spell from your graveyard by <costs> in addition …" (Game#castFromOptions
+    // marks the card as it is chosen; the costs are paid here, after the mana, 601.2g-h)
+    { const px = obj.gyExtraGrant; obj.gyExtraGrant = null; if (px && castFrom === 'graveyard') { if (this.gyExtraOk(obj, px.parts)) { this.note(`    ${px.src.def.name}: casting ${d.name} from the graveyard`); this.payGyExtra(obj, px.parts); } else this.skip(px.src.def.name, 'cast from the graveyard: the extra costs could not be paid as ' + d.name + ' was cast'); } }
     if (info.mode === 'command' || (COMMAND_MODES.has(info.mode) && castFrom === 'command')) { this.you.commanderCasts++; obj.cmdCasts = (obj.cmdCasts || 0) + 1; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
     obj.kicked = info.kicks || 0; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.offspringPaid = !!(d.opt && d.opt.offspring && info.offspring); obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0; if (castFrom === 'exile') obj.exileCasts = (obj.exileCasts || 0) + 1;   // ("until this card is cast from exile": effects.js mana_target)
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
     // effect coverage: "Kicker {G} (You may pay an additional {G} as you cast this spell.)" — that line is done here, when the kicker is paid
     if (COV.COV.on && info.kicks > 0) for (const rec of d.statics) if (/^kicker\b/i.test(String(rec.a.text || '').trim())) for (const e of rec.a.effects || []) if (e.op === 'cost_increase') COV.paid(e, this);
-    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.buyback ? ' with buyback (' + d.opt.buyback.text + ')' : ''}${info.entwine ? ' entwined (' + d.opt.entwine.text + ': all modes)' : ''}${info.replicate ? ' paying its replicate cost ' + info.replicate + '×' : ''}${obj.offspringPaid ? ' paying its offspring cost' : ''}${obj.squadPaid ? ' paying its squad cost ' + obj.squadPaid + '×' : ''}${obj.splicedWith ? ' with ' + obj.splicedWith.map(o => o.def.name).join(' and ') + ' spliced onto it' : ''}${obj.casualtyPaid ? ' (casualty paid)' : ''}${info.mode === 'fuse' ? ' fused (both halves)' : info.mode === 'awaken' ? ' for its awaken cost' : info.mode === 'free' ? (obj.paidAs ? '' : ' without paying its mana cost') : info.mode === 'overload' ? ' with overload' : info.mode === 'bestow' ? ' for its bestow cost (an Aura spell)' : info.mode === 'prototype' ? ' prototyped (' + d.basePower + '/' + d.baseToughness + ')' : info.mode === 'disturb' ? ' with disturb, from the graveyard (transformed)' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
+    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.buyback ? ' with buyback (' + d.opt.buyback.text + ')' : ''}${info.entwine ? ' entwined (' + d.opt.entwine.text + ': all modes)' : ''}${info.replicate ? ' paying its replicate cost ' + info.replicate + '×' : ''}${obj.offspringPaid ? ' paying its offspring cost' : ''}${obj.squadPaid ? ' paying its squad cost ' + obj.squadPaid + '×' : ''}${obj.splicedWith ? ' with ' + obj.splicedWith.map(o => o.def.name).join(' and ') + ' spliced onto it' : ''}${obj.casualtyPaid ? ' (casualty paid)' : ''}${info.mode === 'fuse' ? ' fused (both halves)' : info.mode === 'awaken' ? ' for its awaken cost' : info.mode === 'free' ? (obj.paidAs ? '' : ' without paying its mana cost') : info.mode === 'overload' ? ' with overload' : info.mode === 'bestow' ? ' for its bestow cost (an Aura spell)' : info.mode === 'prototype' ? ' prototyped (' + d.basePower + '/' + d.baseToughness + ')' : info.mode === 'disturb' ? ' with disturb, from the graveyard (transformed)' : info.mode === 'gyextra' ? ' from the graveyard (paying its extra costs)' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
     if (d.types.has('instant') || d.types.has('sorcery')) this.you.instSorcSpellsThisTurn = (this.you.instSorcSpellsThisTurn || 0) + 1;
@@ -7473,7 +7527,8 @@ class Game {
         if (!info) continue;
         if (k.exileAfter) info.exileAfter = true;                          // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess)
         if (k.life && (this.isHuman ? this.you.life < (o.def.mv || 0) : this.you.life <= o.def.mv + 8)) continue;   // (T29: the person may pay down to 0, 119.4; the AI keeps a margin)
-        out.push({ obj: o, info, mark: () => { if (key) src.used[key] = this.turnKey; if (k.hasteEot && o.def.isCreature) o.castHasteKey = this.turnKey; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } } });
+        if (k.extra && !this.gyExtraOk(o, k.extra)) continue;              // T112: "by <costs> in addition to paying its other costs": payable now
+        out.push({ obj: o, info, extra: k.extra || null, mark: () => { if (k.extra) o.gyExtraGrant = { parts: k.extra, src: k.src }; if (key) src.used[key] = this.turnKey; if (k.hasteEot && o.def.isCreature) o.castHasteKey = this.turnKey; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } } });
       }
     }
     // "You may cast target Zombie creature card from your graveyard this turn" (Zul Ashur): that card, this turn, for its cost.

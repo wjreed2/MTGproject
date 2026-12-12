@@ -2853,6 +2853,8 @@ const OPS = {
       // person is not offered to spare one)
       case 'target_opponents': players = seatsFrom((g.targetableOpps ? g.targetableOpps() : g.livingOpps()).map(p => p.game || p)); break;
       case 'any_player': players = seatsFrom(living()); break;
+      // T112: the players the lose_life before it chose on announcement (Priest of Forgotten Gods), rechecked now (608.2b)
+      case 'target_players_of': players = e.rdTpOf ? seatsFrom(((ctx.tpMulti && ctx.tpMulti.get(e.rdTpOf)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null)).filter(Boolean)) : []; if (!e.rdTpOf) g.skip(ctx.src ? ctx.src.def.name : 'sacrifice', 'sacrifice: whose players not found'); break;
       case 'defending': { const d = ctx.evt && ctx.evt.opp; players = d && d.game && !d.dead ? [d.game] : oppsFor(g, side(e, ctx, 'opp1')).map(p => p.game); break; }
       default: {                                                         // target / that / controller: the player the ability chose or is about
         // T26: "Return target nonland permanent to its owner's hand. Then that permanent's controller may sacrifice a land"

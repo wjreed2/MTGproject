@@ -483,6 +483,19 @@ function staticOf(w, at, dt) {
   { const XR = / if a spell cast this way would be put into (?:a|your) graveyard, exile it instead\.?$/;
     if (XR.test(t) && XR.test(at) && (m = /^(?:you may )?cast ([a-z]+(?: and [a-z]+)?) spells from your graveyard\.?$/.exec(t.replace(XR, ''))) && /^you may cast [a-z]+(?: and [a-z]+)? spells from your graveyard\.?$/.test(at.replace(XR, '')))
       return { kind: 'cast_from', zone: 'graveyard', words: m[1].split(' and '), exileAfter: true }; }
+  // T112: "Once during each of your turns, you may cast a <kind> spell from your graveyard by <costs> in addition to paying its
+  // other costs[. If a spell cast this way would be put into your graveyard, exile it instead.]" (Kotis, Exploration Broodship,
+  // Maestros Ascendancy): st.extra, the costs read/cost.js gyExtraParts reads (Game#castFromOptions: payable now, paid as the
+  // spell is cast). Any "spell from your graveyard by" sentence is this form's or nobody's (never the plain permission below).
+  if (/\bspell from your graveyard by\b/.test(at + ' ' + t)) {
+    const g = /^(once during each of your turns, )?you may cast (?:an?|one) ([a-z]+(?:(?:,| or| and) [a-z]+)*) spell from your graveyard by (.+?) in addition to paying its other costs\.?(?: if a spell cast this way would be put into (?:a|your) graveyard, exile it instead\.?)?$/.exec(at.replace(/^[^—|]*[—|] /, ''));
+    if (!g) return null;
+    const words = g[2].split(/,? or |, | and /).map(x => x.trim()).filter(Boolean);
+    if (!words.every(w => ['creature', 'permanent', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'].includes(w))) return null;
+    const extra = require('./cost').gyExtraParts(g[3]);
+    if (!extra || extra.unread) return null;
+    return { kind: 'cast_from', zone: 'graveyard', once: !!g[1], yourTurn: !!g[1], words, extra, exileAfter: /if a spell cast this way would be put into (?:a|your) graveyard, exile it instead/.test(at) };
+  }
   if ((m = /you may cast an? ([a-z]+)(?: (creature|permanent))? spell from your graveyard/.exec(t))) return { kind: 'cast_from', zone: 'graveyard', once: /once (during )?each/.test(at + ' ' + t), yourTurn: true, words: [m[1]] };
   if (/once during each of your turns, you may play a land or cast a permanent spell from among cards in your graveyard that were put there from your library this turn/.test(at + ' ' + t))
     return { kind: 'cast_from', zone: 'graveyard', once: true, yourTurn: true, lands: true, landsOwn: true, words: ['permanent'], milled: true };
