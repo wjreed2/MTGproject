@@ -420,6 +420,28 @@ console.log('Cemetery Protector');
   check('a creature spell: a 1/1 Human', !!w.info && tokens(me, 'Human').length === n0 + 1, [!!w.info, tokens(me).map(o => o.def.name)]);
   check('nothing flagged', !skipsOf(me, 'Cemetery Protector').length, skipsOf(me, 'Cemetery Protector'));
 }
+// ───────────── Bloodfire Enforcers / Blood Baron of Vizkopa / Anya: "an X card and a Y card are in your graveyard", "A and B", "less than half their starting life" (39, 11 Dec) ─────────────
+console.log('Bloodfire Enforcers / Blood Baron of Vizkopa / Anya');
+{
+  const { g, put } = pod([['Bloodfire Enforcers', 'Blood Baron of Vizkopa', 'Anya, Merciless Angel', 'Shock', 'Divination'], ['Hill Giant']]);
+  const me = g[0], op = g[1];
+  const e = put(me, 'Bloodfire Enforcers'), b = put(me, 'Blood Baron of Vizkopa'), a = put(me, 'Anya, Merciless Angel');
+  put(me, 'Shock', 'graveyard'); me.dirty();
+  check('only an instant in the graveyard: no first strike', !me.hasKw(e, 'first strike'));
+  put(me, 'Divination', 'graveyard'); me.dirty();
+  check('an instant and a sorcery: first strike and trample', me.hasKw(e, 'first strike') && me.hasKw(e, 'trample'));
+  me.you.life = 30; op.you.life = 11; me.dirty();
+  check('30 life, the opponent at 11: Blood Baron stays 4/4', pt(b) === '4/4', pt(b));
+  op.you.life = 10; me.dirty();
+  check('30 life, the opponent at 10: 10/10 flying', pt(b) === '10/10' && me.hasKw(b, 'flying'), pt(b));
+  me.you.life = 29; me.dirty();
+  check('29 life: 4/4 again', pt(b) === '4/4', pt(b));
+  op.you.life = 20; me.dirty();
+  check('the opponent at 20 (half of 40): Anya not indestructible', !me.hasKw(a, 'indestructible'));
+  op.you.life = 19; me.dirty();
+  check('the opponent at 19: Anya indestructible', me.hasKw(a, 'indestructible'));
+  for (const x of ['Bloodfire Enforcers', 'Blood Baron of Vizkopa', 'Anya, Merciless Angel']) check(x + ': no static condition flagged', !skipsOf(me, x).some(s => /condition/.test(s)), skipsOf(me, x));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {

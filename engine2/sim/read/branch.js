@@ -435,6 +435,11 @@ const READ_TAIL = [
   // your graveyard", "if seven or more land cards are in your graveyard", "if you have seven or more cards in your graveyard",
   // "unless there are seven or more cards in your graveyard" (Shoreline Looter)
   [/^if there(?: is|'s) an? ([a-z]+)(?: or ([a-z]+))? card in your graveyard$/, m => ({ k: 'gy_count', n: 1, words: [m[1], m[2]].filter(Boolean), or: true })],
+  [/^as long as an? ([a-z]+) card and an? ([a-z]+) card are in your graveyard$/, m => ({ k: 'gy_count', n: 1, words: [m[1], m[2]], each: true })],   // Bloodfire Enforcers
+  // "as long as you have 30 or more life and an opponent has 10 or less life" (Blood Baron of Vizkopa): both halves
+  [/^(?:if|as long as) (you have \w+ or more life) and (an opponent has \w+ or less life)$/, m => { const a = readText('if ' + m[1]), b = readText('if ' + m[2]); return a.k !== 'text' && b.k !== 'text' ? { k: 'both', parts: [a, b] } : null; }],
+  // "as long as an opponent's life total is less than half their starting life total" (Anya, Merciless Angel)
+  [/^(?:if|as long as) an opponent'?s life total is less than half their starting life total$/, () => ({ k: 'opp_half' })],
   [/^if there is an? ([a-z]+) card and an? ([a-z]+) card in your graveyard$/, m => ({ k: 'gy_count', n: 1, words: [m[1], m[2]], each: true })],
   [/^(if|unless) (?:there are |you have )?(\w+) or more (?:([a-z]+) )?cards (?:are )?in your graveyard$/, m => (num(m[2]) == null ? null : { k: 'gy_count', n: num(m[2]), words: m[3] ? [m[3]] : [], or: false, neg: m[1] === 'unless' })],
   [/^unless there are (\w+) or more mana values among cards in your graveyard$/, m => (num(m[1]) == null ? null : { k: 'gy_mvs', n: num(m[1]), neg: true })],

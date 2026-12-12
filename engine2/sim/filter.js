@@ -1272,6 +1272,8 @@ function evalRd(g, rd, ctx, src) {
       return ex.some(o => [...o.def.types].some(ty => it.def.types.has(ty)));
     }
     case 'never_dealt': return src ? !src.dealtKey : undefined;
+    case 'both': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.every(v => v === true) ? true : vs.some(v => v === false) ? false : undefined; }   // read/branch.js: "A and B"
+    case 'opp_half': return g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) * 2 < STARTING_LIFE);
     case 'either': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === true) ? true : vs.every(v => v === false) ? false : undefined; }   // read/branch.js: "A or B"
     case 'may': return true;
     case 'unique_most': {   // P25c (read/branch.js): one living player has more life / controls more of a kind than each other
