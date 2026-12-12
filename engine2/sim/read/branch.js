@@ -410,7 +410,7 @@ const READ_TAIL = [
   // it has exactly four +1/+1 counters on it" (Ayara's Oathsworn), "As long as this Equipment has four or more counters on it"
   // (Gavel of the Righteous), "if it had a death counter on it" (Bogardan Phoenix: as it last existed, 608.2h)
   [/^(?:then )?if there are no (?:more )?([a-z+\/0-9-]+) counters on (this [a-z]+|it)$/, m => ({ k: 'counters', who: 'self', kind: m[1], cmp: '=', n: 0 })],   // (All Hallow's Eve, Soul Echo: "it" is the permanent itself)
-  [/^if (this [a-z]+|the card) has no ([a-z+\/0-9-]+) counters on it$/, m => ({ k: 'counters', who: m[1] === 'the card' ? 'it' : 'self', kind: m[2], cmp: '=', n: 0 })],
+  [/^(?:if|as long as) (this [a-z]+|the card) has no ([a-z+\/0-9-]+) counters on it$/, m => ({ k: 'counters', who: m[1] === 'the card' ? 'it' : 'self', kind: m[2], cmp: '=', n: 0 })],
   [/^(?:then )?if (?:there are (\w+) or more ([a-z+\/0-9-]+) counters on (?:it|this [a-z]+)|(that creature|it) (has|had) (exactly )?(\w+)(?: or more)? ([a-z+\/0-9-]+) counters? on it)$/, m => {
     if (m[1]) return num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: num(m[1]) };
     const n = num(m[6]); if (n == null || m[7] === 'more') return null;
@@ -429,7 +429,13 @@ const READ_TAIL = [
   [/^(?:as long as )?an opponent has (\w+) or more poison counters$/, m => (num(m[1]) == null ? null : { k: 'opp_poison', n: num(m[1]) })],   // Zealot's Conviction
   [/^as long as an opponent is poisoned$/, () => ({ k: 'opp_poison', n: 1 })],   // Viridian Betrayers
   [/^as long as (?:it|this creature) has (flying|defender|haste|trample|vigilance|reach|deathtouch|lifelink|menace|first strike)$/, m => ({ k: 'self_kw', kw: m[1] })],   // Manor Gargoyle
-  [/^as long as its controller controls another creature$/, () => ({ k: 'host_ctl_other' })],   // Favorable Destiny
+  [/^as long as its controller controls (another creature|no other creatures)$/, m => ({ k: 'host_ctl_other', neg: /^no/.test(m[1]) })],   // Favorable Destiny, Predator's Gambit
+  [/^as long as an? ([a-z]+) card is in your graveyard$/, m => ({ k: 'gy_count', n: 1, words: [m[1]], or: true })],   // Vengeful Firebrand, Windwright Mage
+  [/^as long as (?:it|this creature) isn'?t attacking or blocking$/, () => ({ k: 'self_idle' })],   // Intrepid Ace
+  [/^unless (?:it|this creature) entered (?:the battlefield )?this turn$/, () => ({ k: 'turn', what: 'self_entered', who: 'self', neg: true })],   // Chaos Lord
+  [/^as long as a library has (\w+) or fewer cards in it$/, m => (num(m[1]) == null ? null : { k: 'lib_any', n: num(m[1]) })],   // Isleback Spawn
+  [/^as long as there are (\w+) or more cards in a single graveyard$/, m => (num(m[1]) == null ? null : { k: 'gy_any', n: num(m[1]) })],   // Swimmer in Nightmares
+  [/^as long as an opponent owns a card in exile$/, () => ({ k: 'opp_exile' })],   // Warden of the Beyond
   [/^as long as this [a-z]+ has (\w+) or more counters on it$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: null, cmp: '>=', n: num(m[1]) })],
   // Thassa's Oracle: "If X is greater than or equal to the number of cards in your library"; Mechanized Production: "if you
   // control eight or more artifacts with the same name as one another" (P26e)
@@ -504,7 +510,7 @@ const READ_TAIL = [
   // enter …" (Zhalfirin Decoy), "if you had an Angel or Berserker enter …" (Cleaving Reaper), "if an artifact entered …" (Fixer)
   // "as long as you had another creature enter the battlefield under your control this turn" (Saddled Rimestag, Bellowing Elk),
   // "as long as another creature entered the battlefield under your control this turn" (Bristlebane Outrider): not this one
-  [/^(?:if|as long as) (?:you had another creature enter|another creature entered) the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'entered', n: 1, kinds: ['creature'], other: true })],
+  [/^(?:if|as long as) (?:you had another ([a-z]+) enter|another ([a-z]+) entered) the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered', n: 1, kinds: [m[1] || m[2]], other: true })],   // (Swordsworn Cavalier: another Knight)
   [/^if (?:(\w+) or more ([a-z ,]+?)s|an? ([a-z ,]+?)) entered the battlefield under your control this turn$/, (m, t, raw) => entered(m[1] ? num(m[1]) : 1, m[2] || m[3], raw)],
   [/^if you had (?:(\w+) or more ([a-z ,]+?)s|an? ([a-z ,]+?)) enter the battlefield under your control this turn$/, (m, t, raw) => entered(m[1] ? num(m[1]) : 1, m[2] || m[3], raw)],
   // "if an opponent controls four or more lands" (Tectonic Edge), "if an opponent controls a creature with flying" (Groundling
