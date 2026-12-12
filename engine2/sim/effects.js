@@ -499,6 +499,41 @@ function copyTargets(g, item, cctx, effs, newT, spread, isCounter) {
   if (fresh.aim) cctx.aim = fresh.aim;
 }
 /**
+ * T72: `g` gains control of the spell `it` on the stack (Commandeer, Aethersnatch, Invert Polarity). The spell resolves as
+ * g's: "you" in its text is g, a permanent spell enters under g's control (608.3a). The card is still its owner's: it sits as
+ * a stand-in in g's hands (Game#borrow's way: obj.stolen, Game#move sends the card to its owner's zones when the stand-in
+ * leaves the stack for anywhere but the battlefield, and when the permanent leaves later). The player targets are seen from
+ * g ({ self } / { opp }); newT 'may': g may choose new targets for it (copyTargets, pilot.chooseNewTargets). A copy of a
+ * spell (no card) is not modelled: a gap.
+ */
+function stealSpell(g, it, newT) {
+  const from = it.g, card = it.obj;
+  if (it.copy || !card || card.isCopy) { g.skip(card ? card.def.name : '(kernel)', 'gain control of a copy of a spell: not modelled'); return false; }
+  const effs = it.effs || (card.def.statics || []).flatMap(r => r.a.effects || []);
+  const isCounter = effs.some(x => x && x.op === 'counter_spell');
+  const c2 = Object.assign({}, it.ctx || {});
+  const fake = Object.assign({}, it, { ctx: it.ctx || {} });
+  c2.stealing = true;
+  if (from === g) { copyTargets(g, fake, c2, effs, newT === 'may' ? 'may' : 'keep', new Set(), isCounter); c2.src = card; it.ctx = c2; it.resolve = () => g._resolveSpell(card, it.info || {}, c2); return true; }
+  // the card: the owner's own card back in its owner's hands, else a stand-in on g's side
+  let obj;
+  const owner = card.stolen ? card.stolen.from : from, real = card.stolen ? card.stolen.card : card;
+  if (card.stolen) { card.stolen = null; card.zone = 'gone'; }
+  if (owner === g) { obj = real; real.zone = 'stack'; }
+  else {
+    real.zone = 'limbo';
+    obj = g.newObj(real.frontDef || real.def, 'stack'); obj.def = card.def; obj.stolen = { from: owner, card: real, held: false };
+    for (const k of ['kicked', 'bargained', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'gift', 'giftTo', 'castFrom', 'frontDef', 'modePicks']) if (card[k] !== undefined) obj[k] = card[k];
+  }
+  c2.src = obj; c2.stealing = true;
+  copyTargets(g, fake, c2, effs, newT === 'may' ? 'may' : 'keep', new Set(), isCounter);
+  it.g = g; it.obj = obj; it.ctx = c2; it.label = obj.def.name;
+  it.resolve = () => g._resolveSpell(obj, it.info || {}, c2);
+  g.note(`    ${g.name} gains control of ${obj.def.name} (${from.name}'s spell)`);
+  if (g.table) g.table.epoch++;
+  return true;
+}
+/**
  * Copies of a spell on the stack (707.10): each a copy of the spell as it is (or last was) on the stack — modes, X, kicked
  * and the costs paid are copied — put on the stack under `g`'s control, not cast (no "whenever you cast" trigger, no storm
  * count; "cast or copy" ones do hear it). Its targets: the original's, or new ones (`opts.newTargets`, default 'may':
@@ -2870,7 +2905,9 @@ const OPS = {
     // "Counter that spell" (Boromir, Decree of Silence, Reality Smasher): the object of the event, not a target.
     if (rd.form === 'that') {
       if (ctx.announcing) return false;
-      const it = csEventItem(T, ctx);
+      // T72: "Choose target spell, then flip a coin. … If you lose the flip, counter that spell." (Invert Polarity): the spell the
+      // gain_control beside it targeted
+      const it = csEventItem(T, ctx) || [...(ctx.picked || new Map())].filter(([k]) => k && k.op === 'gain_control' && k.rd && k.rd.form === 'spell').map(([, v]) => (v || [])[0])[0] || null;
       if (!it || !T.stack.includes(it)) return false;
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'counter ' + (it.obj ? it.obj.def.name : it.label || 'that ability'))) return false;
       return counterItem(g, T, it, rd, ctx);
@@ -2989,6 +3026,22 @@ const OPS = {
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'gain_control: ' + rd.unread); }
     if (!T) return false;
     if (rd.form === 'aura') return false;                                         // Game#controlEnds reads def.rdSteal
+    // T72: "Gain control of target [noncreature] spell" (Commandeer, Aethersnatch, Invert Polarity): the spell is chosen as
+    // this is cast (601.2c) and still has to be on the stack and legal as this resolves (608.2b)
+    if (rd.form === 'spell') {
+      const fits = it => it && it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && it.obj !== ctx.src && it.ctx !== ctx && T.stack.includes(it)
+        && (rd.kind !== 'noncreature' || !it.obj.def.types.has('creature')) && (rd.kind !== 'instant or sorcery' || it.obj.def.types.has('instant') || it.obj.def.types.has('sorcery'));
+      if (ctx.announcing) {
+        const cs = T.stack.filter(fits);
+        let it = ctx.aim && fits(ctx.aim) ? ctx.aim : cs.length && g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, cs, ctx.src, 'Gain control of') : null;
+        if (!it || !cs.includes(it)) it = cs.slice().sort((x, y) => csValue(g, x) - csValue(g, y))[0] || null;   // a target is required (the least valuable)
+        if (it) ctx.picked.set(e, [it]);
+        return false;
+      }
+      const it = ((ctx.picked && ctx.picked.get(e)) || []).find(fits);
+      if (!it) return false;
+      return stealSpell(g, it, rd.newTargets);
+    }
     // T41: a blink's second half filed as gain_control (read/gain_control.js 'blink'): reanimate's own 'blink' return of the
     // cards the exile before it took (only your own come back: rd.mine)
     if (rd.form === 'blink') {
