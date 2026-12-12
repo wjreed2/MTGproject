@@ -59,7 +59,7 @@ function runRow(r) {
   const G = s => t.games[SEATS.indexOf(s)];
   if (r.human) G(r.human).isHuman = true;
   const nameIs = (o, name) => { const nm = (o.def || o).name; return nm === name || nm.split(' // ')[0] === name || (o.faceDown && (o.faceDown.def.name === name)); };
-  const split = s => { const i0 = s.indexOf(':'), seat = s.slice(0, i0), rest = s.slice(i0 + 1); /* a card name may hold a colon (Summon: …) */ const m = /#(\d+)$/.exec(rest); return { seat, g: G(seat), name: m ? rest.slice(0, m.index) : rest, k: m ? +m[1] - 1 : 0 }; };
+  const split = s => { const i0 = s.indexOf(':'), seat = i0 < 0 ? s : s.slice(0, i0), rest = i0 < 0 ? undefined : s.slice(i0 + 1); /* a card name may hold a colon (Summon: …); a bare seat ('op', an aim at a player) has no card */ const m = /#(\d+)$/.exec(rest); return { seat, g: G(seat), name: m ? rest.slice(0, m.index) : rest, k: m ? +m[1] - 1 : 0 }; };
   const bfRef = s => { const { g, name, k } = split(s); return { g, o: g.bf.concat(g.foreignBf ? g.foreignBf() : []).filter(o => nameIs(o, name) && (o.ownerCard ? true : (o.home || g) === g || true))[k] || null }; };
   // a card wherever it is, looked for in its owner's zones (and stand-ins of it elsewhere)
   const find = s => { const { g, name, k } = split(s); for (const z of ZONES) { const hit = (g.you[z === 'battlefield' ? 'battlefield' : z] || (z === 'battlefield' ? g.bf : [])).filter(o => nameIs(o, name)); if (hit[k]) return { o: hit[k], z }; } const bf = g.bf.filter(o => nameIs(o, name)); if (bf[k]) return { o: bf[k], z: 'battlefield' }; for (const h of t.games) { const f = h.bf.filter(o => nameIs(o, name) && o.ownerCard && o.ownerCard.h === g); if (f[k]) return { o: f[k], z: 'battlefield' }; } return null; };
