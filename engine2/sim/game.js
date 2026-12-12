@@ -928,7 +928,9 @@ class Game {
     out = own;
     for (const s of T.games) {
       if (s === this || s.eliminated) continue;
-      for (const k of s.rules()[kind]) if (k.attached ? !!k.src.attachedTo && this.bf.includes(k.src.attachedTo) : everyones(k.filter)) { if (out === own) out = own.slice(); out.push(k.attached ? k : Object.assign({}, k, { g: s })); }   // g: the source's player, whom 'you' / 'your opponents' in its filter mean (P24b)
+      // (T121: an Aura or Equipment of another player's on a creature of this player's that just died: its "When this creature
+      // dies" is the creature's, controlled by this player (113.8, 603.10a looks back); Game#_emit checks lastHost exactly)
+      for (const k of s.rules()[kind]) if (k.attached ? (!!k.src.attachedTo && this.bf.includes(k.src.attachedTo)) || (!k.src.attachedTo && !!k.src.lastHost && k.src.lastHost.home === this && k.src.lastHost.zone !== 'battlefield') : everyones(k.filter)) { if (out === own) out = own.slice(); out.push(k.attached ? k : Object.assign({}, k, { g: s })); }   // g: the source's player, whom 'you' / 'your opponents' in its filter mean (P24b)
     }
     return (this._xg[kind] = out);
   }
