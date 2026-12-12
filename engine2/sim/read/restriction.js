@@ -727,6 +727,9 @@ function read(e, a, def, where) {
     const i = a.effects.indexOf(e), one = (lc(at).match(/\btargets?\b/g) || []).length === 1;
     for (let j = i - 1; j >= 0 && i > 0; j--) { const p = a.effects[j]; if (p && p.target && p.target.n_targets && (one || !e.target.n_targets)) { Object.defineProperty(rd, 'pickOf', { value: p, enumerable: false }); if (!e._pickOf) Object.defineProperty(e, '_pickOf', { value: p, enumerable: false }); break; } }
   }
+  // T100: "Each creature dealt damage this way attacks this turn if able" (Aggravate): the creatures the damage before it in the
+  // same ability really damaged (effects.js dealOne ctx.dealtTo), not a filter (rd.dealtWay; effects.js restrictOnce)
+  if (/^(?:each|a|the) creatures? dealt damage this way$/.test(lc(ot).trim()) && a && Array.isArray(a.effects) && a.effects.slice(0, Math.max(0, a.effects.indexOf(e))).some(p => p && p.op === 'damage')) rd.dealtWay = true;
   // P22b: "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): the prevention part's reading (prevent.js
   // unprevForTurn); "The damage can't be prevented" is the damage effect's own (read/damage.js noPrevent)
   // T24: "If X is 5 or more, this spell can't be countered and the damage can't be prevented" (Banefire): the damage effect's

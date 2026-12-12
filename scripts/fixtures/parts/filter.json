@@ -43,7 +43,7 @@
 {"group": "attacked this turn", "card": "Relentless Assault", "op": "untap", "text": "attacked this turn", "read": true, "objs": [["Hill Giant", 0, {"attacked": true}, true], ["Elvish Mystic", 0, {}, false]]},
 {"group": "attacked this turn", "card": "Overpowering Attack", "op": "untap", "text": "attacked this turn", "read": true, "objs": [["Vampire Nighthawk", 0, {"attacked": true}, true], ["Ornithopter", 0, {}, false]]},
 {"group": "unread: marks the effect, never ignored", "card": "Tribal Forcemage", "op": "pump", "text": "creature type of your choice", "read": false},
-{"group": "unread: marks the effect, never ignored", "card": "Dead Before Sunrise", "op": "pump", "text": "outlaw", "read": false},
+{"group": "outlaw (700.15; T96: read)", "card": "Dead Before Sunrise", "op": "pump", "text": "outlaw", "read": true, "objs": [["Unliving Psychopath", 0, {}, true], ["Sculptor of Winter", 0, {}, true], ["Hill Giant", 0, {}, false]]},
 {"group": "unread: marks the effect, never ignored", "card": "Popular Entertainer", "op": "goad", "text": "damaged player", "read": false},
 {"group": "unread: alternatives each with its own qualifier", "card": "Paradox Surveyor", "op": "reveal", "text": "{x} in its mana cost", "read": false}
 ]}

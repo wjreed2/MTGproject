@@ -406,3 +406,223 @@ console.log('Craft (702.167): [cost], exile this and the materials from your per
   // Glyphbridge is not in k7d.js VERIFIED and stays flagged.
   check('Unstable Glyphbridge stays flagged (its last sentence is not implemented)', opp.castable(s1, 'hand') ? skipsOf(me, GB).some(r => /not yet verified/.test(r)) : true, skipsOf(me, GB));
 }
+console.log('T96: more station cards (Planets and Spacecraft played striation by striation)');
+{
+  const charge = (h, o, n) => { o.counters = Object.assign({}, o.counters, { charge: n }); h.dirty(); };
+  const srcOf = (h, o) => h.sources().filter(s => s.obj === o).map(s => s.units.length);
+  const gate = (h, n) => skipsOf(h, n).filter(r => !/not yet verified/.test(r));
+  const { t, g, put } = pod([['Uthros, Titanic Godcore', 'The Eternity Elevator', 'Sol Ring', 'Mind Stone', 'Ornithopter'], ['Raging Goblin'], ['Raging Goblin']]);
+  const me = g[0];
+  const ut = put(me, 'Uthros, Titanic Godcore');
+  check('Uthros, Titanic Godcore enters tapped; no gap of its own', ut.tapped && !gate(me, 'Uthros, Titanic Godcore').length, [ut.tapped, gate(me, 'Uthros, Titanic Godcore')]);
+  ut.tapped = false; me.dirty();
+  put(me, 'Sol Ring'); put(me, 'Mind Stone'); put(me, 'Ornithopter');
+  charge(me, ut, 11);
+  check('…at 11: only {T}: Add {U} (one mana)', JSON.stringify(srcOf(me, ut)) === '[1]', srcOf(me, ut));
+  charge(me, ut, 12);
+  const u12 = abil(ut, /for each artifact/) || (ut.def.manaAbilities || []).find(r => /for each artifact/.test(r.a.text || ''));
+  check('…at 12+: {U}, {T}: Add {U} for each artifact you control (three artifacts: a source of 3)', srcOf(me, ut).includes(3), srcOf(me, ut));
+  const el = put(me, 'The Eternity Elevator');
+  check('The Eternity Elevator at 0: {T}: Add {C}{C}{C}', Math.max(...srcOf(me, el)) === 3, srcOf(me, el));
+  charge(me, el, 20);
+  check('…at 20+: {T}: Add X mana of one colour, X = its charge counters (20)', srcOf(me, el).includes(20), srcOf(me, el));
+  void u12;
+}
+{
+  const charge = (h, o, n) => { o.counters = Object.assign({}, o.counters, { charge: n }); h.dirty(); };
+  const { t, g, put } = pod([['Adagia, Windswept Bastion', 'Sol Ring', 'Uthros Research Craft', 'Mind Stone', 'Ornithopter', 'Memnite'], ['Raging Goblin'], ['Raging Goblin']]);
+  const me = g[0];
+  const ad = put(me, 'Adagia, Windswept Bastion'); ad.tapped = false;
+  lands(me, put, 'Plains', 4); const sr = put(me, 'Sol Ring');
+  const cp = abil(ad, /copy of target artifact/);
+  check('Adagia at 11: the copy ability is not active', !me.activatable(ad, cp));
+  charge(me, ad, 12);
+  const info = me.activatable(ad, cp);
+  check('Adagia at 12+: {3}{W}, {T}: activatable as a sorcery', !!info);
+  if (info) { me.activate(ad, cp, info); me.flush(); }
+  const cop = me.bf.filter(o => o.isToken && /Sol Ring/.test(o.def.name));
+  check('…a token copy of Sol Ring, except it is legendary', cop.length === 1 && !!cop[0].def.isLegendary && !sr.def.isLegendary, cop.map(o => [o.def.name, o.def.isLegendary]));
+  // Uthros Research Craft: 3+ | whenever you cast an artifact spell, draw a card and put a charge counter on it; 12+ flying 0/8 +1/+0 per artifact
+  for (const o of me.bf) o.tapped = false;
+  const rc = put(me, 'Uthros Research Craft');
+  charge(me, rc, 2);
+  const h0 = me.you.hand.length; castFromHand(me, 'Ornithopter');
+  check('Uthros Research Craft at 2: casting Ornithopter draws nothing', me.you.hand.length === h0 && rc.counters.charge === 2, [me.you.hand.length - h0, rc.counters.charge]);
+  charge(me, rc, 3);
+  const h1 = me.you.hand.length; castFromHand(me, 'Memnite');
+  check('…at 3+: casting Memnite (an artifact spell) draws a card and adds a charge counter (4)', me.you.hand.length === h1 + 1 && rc.counters.charge === 4, [me.you.hand.length - h1, rc.counters.charge]);
+  check('…below 12 not a creature', !me.isCreature(rc));
+  charge(me, rc, 12);
+  const arts = me.bf.filter(o => o.def.types.has('artifact')).length;
+  check(`…at 12+: a flying artifact creature, 0/8 +1/+0 for each artifact you control (${arts})`, me.isCreature(rc) && me.hasKw(rc, 'flying') && me.chars(rc).power === arts && me.chars(rc).toughness === 8, me.chars(rc));
+}
+{
+  const charge = (h, o, n) => { o.counters = Object.assign({}, o.counters, { charge: n }); h.dirty(); };
+  const { t, g, put } = pod([['Susur Secundi, Void Altar', 'Craw Wurm', 'Hearthhull, the Worldseed'], ['Raging Goblin'], ['Raging Goblin']]);
+  const me = g[0], pOf = h => me.opps.find(p => p.game === h);
+  const su = put(me, 'Susur Secundi, Void Altar'); su.tapped = false;
+  lands(me, put, 'Swamp', 2); const cw = put(me, 'Craw Wurm');
+  const dr = abil(su, /Draw cards equal/);
+  check('Susur Secundi at 11: the sacrifice ability is not active', !me.activatable(su, dr));
+  charge(me, su, 12);
+  const info = me.activatable(su, dr); const h0 = me.you.hand.length, l0 = me.you.life;
+  if (info) { me.activate(su, dr, info); me.flush(); }
+  check('…at 12+: {1}{B}, {T}, pay 2 life, sacrifice Craw Wurm (power 6): draw six', !!info && cw.zone === 'graveyard' && me.you.life === l0 - 2 && me.you.hand.length === h0 + 6, [!!info, cw.zone, l0 - me.you.life, me.you.hand.length - h0]);
+  // Hearthhull: 2+ | {1}, {T}, sacrifice a land: draw two, one more land this turn; 8+ | creature; whenever you sacrifice a land, each opponent loses 2
+  for (const o of me.bf) o.tapped = false;
+  lands(me, put, 'Forest', 3);
+  const hh = put(me, 'Hearthhull, the Worldseed');
+  const sd = abil(hh, /Sacrifice a land/);
+  check('Hearthhull at 1: the land ability is not active', !me.activatable(hh, sd));
+  charge(me, hh, 2);
+  const ls = [pOf(g[1]).life, pOf(g[2]).life], h1 = me.you.hand.length, n1 = me.bf.filter(o => o.def.types.has('land')).length;
+  const i2 = me.activatable(hh, sd); if (i2) { me.activate(hh, sd, i2); me.flush(); }
+  check('…at 2+: {1}, {T}, sacrifice a land: draw two; at 2 (below 8+) no opponent loses life', !!i2 && me.you.hand.length === h1 + 2 && me.bf.filter(o => o.def.types.has('land')).length < n1 && pOf(g[1]).life === ls[0] && pOf(g[2]).life === ls[1], [!!i2, me.you.hand.length - h1, pOf(g[1]).life - ls[0]]);
+  charge(me, hh, 8); hh.tapped = false; for (const o of me.bf) o.tapped = false;
+  check('…at 8+: a 6/7 artifact creature with flying, vigilance and haste', me.isCreature(hh) && me.chars(hh).power === 6 && me.chars(hh).toughness === 7 && me.hasKw(hh, 'flying') && me.hasKw(hh, 'vigilance') && me.hasKw(hh, 'haste'));
+  const i3 = me.activatable(hh, sd); if (i3) { me.activate(hh, sd, i3); me.flush(); t.settle(); me.flush(); }
+  check('…at 8+: sacrificing a land makes each opponent lose 2 (both other seats)', !!i3 && pOf(g[1]).life === ls[0] - 2 && pOf(g[2]).life === ls[1] - 2, [!!i3, pOf(g[1]).life - ls[0], pOf(g[2]).life - ls[1]]);
+}
+{
+  const charge = (h, o, n) => { o.counters = Object.assign({}, o.counters, { charge: n }); h.dirty(); };
+  const kill = { chooseEnemyTargets: (g, c, n, why, legal) => (legal ? legal() : c).slice(0, n) };
+  const { t, g, put } = pod([['Dawnsire, Sunstar Dreadnought', 'Hill Giant'], ['Serra Angel'], ['Craw Wurm']], { pilot: [kill, {}, {}] });
+  const me = g[0];
+  const ds = put(me, 'Dawnsire, Sunstar Dreadnought'), hg = put(me, 'Hill Giant'), sa = put(g[1], 'Serra Angel');
+  charge(me, ds, 9);
+  attackWith(t, me, [[hg, g[2]]]);
+  check('Dawnsire at 9: attacking deals no damage', sa.zone === 'battlefield' && !sa.damage, [sa.zone, sa.damage]);
+  hg.tapped = false; hg.sick = false;
+  charge(me, ds, 10);
+  attackWith(t, me, [[hg, g[2]]]);
+  check('…at 10+: whenever you attack, 100 damage to up to one target creature (Serra Angel dies)', sa.zone === 'graveyard', [sa.zone, sa.damage]);
+  check('…below 20 not a creature; at 20+ a 20/20 flier', !me.isCreature(ds) && (charge(me, ds, 20), me.isCreature(ds) && me.chars(ds).power === 20 && me.hasKw(ds, 'flying')));
+}
+{
+  const charge = (h, o, n) => { o.counters = Object.assign({}, o.counters, { charge: n }); h.dirty(); };
+  const { t, g, put } = pod([['The Seriema', 'Isamaru, Hound of Konda', 'Hill Giant'], ['Raging Goblin'], ['Raging Goblin']]);
+  const me = g[0];
+  const h0 = me.you.hand.length;
+  const se = put(me, 'The Seriema');
+  check('The Seriema enters: a legendary creature card (Isamaru) from the library to the hand', me.you.hand.length === h0 + 1 && me.you.hand.some(o => o.def.name === 'Isamaru, Hound of Konda'), me.you.hand.map(o => o.def.name));
+  const is = put(me, 'Isamaru, Hound of Konda'), hg = put(me, 'Hill Giant');
+  is.tapped = true; hg.tapped = true; me.dirty();
+  check('…at 6: no creature, tapped Isamaru not indestructible', !me.isCreature(se) && !me.hasKw(is, 'indestructible'));
+  charge(me, se, 7);
+  check('…at 7+: a 5/5 flier; other TAPPED legendary creatures have indestructible (Isamaru), not Hill Giant (not legendary)', me.isCreature(se) && me.chars(se).power === 5 && me.hasKw(se, 'flying') && me.hasKw(is, 'indestructible') && !me.hasKw(hg, 'indestructible'));
+  is.tapped = false; me.dirty();
+  check('…untapped Isamaru is not indestructible; the Seriema itself (tapped) is not', !me.hasKw(is, 'indestructible') && (se.tapped = true, me.dirty(), !me.hasKw(se, 'indestructible')));
+}
+{
+  const charge = (h, o, n) => { o.counters = Object.assign({}, o.counters, { charge: n }); h.dirty(); };
+  const { t, g, put } = pod([['Inspirit, Flagship Vessel', 'Sol Ring', 'Hill Giant'], ['Raging Goblin'], ['Raging Goblin']]);
+  const me = g[0];
+  const iv = put(me, 'Inspirit, Flagship Vessel'), sr = put(me, 'Sol Ring'), hg = put(me, 'Hill Giant');
+  attackWith(t, me, [[hg, g[1]]]);
+  check('Inspirit at 0: no beginning-of-combat counter', !Object.values(sr.counters || {}).some(Boolean), sr.counters);
+  hg.tapped = false; charge(me, iv, 1);
+  attackWith(t, me, [[hg, g[1]]]);
+  const c = sr.counters || {};
+  check('…at 1+: at the beginning of combat on your turn, a +1/+1 counter or two charge counters on the other artifact (Sol Ring)', c['+1/+1'] === 1 || c.charge === 2, c);
+  check('…below 8 Sol Ring has no hexproof', !me.hasKw(sr, 'hexproof'));
+  charge(me, iv, 8);
+  check('…at 8+: a 5/5 flier; other artifacts you control have hexproof and indestructible, not Inspirit itself', me.isCreature(iv) && me.hasKw(iv, 'flying') && me.hasKw(sr, 'hexproof') && me.hasKw(sr, 'indestructible') && !me.hasKw(iv, 'hexproof'));
+}
+{
+  const charge = (h, o, n) => { o.counters = Object.assign({}, o.counters, { charge: n }); h.dirty(); };
+  const { t, g, put } = pod([['Exploration Broodship', 'Hill Giant'], ['Raging Goblin'], ['Raging Goblin']]);
+  const me = g[0];
+  const eb = put(me, 'Exploration Broodship');
+  const lim = () => me.landLimit ? me.landLimit() : (me.rules().extraLands || 0) + 1;
+  const l0 = lim();
+  charge(me, eb, 3);
+  check('Exploration Broodship at 3+: you may play an additional land on each of your turns', lim() === l0 + 1, [l0, lim()]);
+  charge(me, eb, 8);
+  check('…at 8+: a 4/4 flier', me.isCreature(eb) && me.chars(eb).power === 4 && me.hasKw(eb, 'flying'));
+  const hg = me.you.library.find(o => o.def.name === 'Hill Giant'); me.move(hg, 'graveyard');
+  lands(me, put, 'Mountain', 4);
+  check('…at 8+: Hill Giant can be cast from the graveyard (sacrificing a land in addition)', !!me.castable(hg, 'graveyard'));
+}
+
+console.log('T96: printed "hexproof from <quality>" (702.11d) on three seats');
+{
+  const E = require('../engine2/sim/effects');
+  const gate = (h, n) => skipsOf(h, n);
+  const prefer = name => ({ chooseEnemyTargets: (gg, c, n) => { const h = c.find(o => o.def && o.def.name === name); return h ? [h] : c.slice(0, n); } });
+  const { t, g, put } = pod([['General Ferrous Rokiric', 'Lightning Helix', 'Lightning Bolt', 'Elenda, Saint of Dusk', 'Breaker of Creation', 'Ornithopter', 'Sol Ring'], ['Lightning Bolt', 'Lightning Helix', 'Prodigal Pyromancer', 'Divination'], ['Hill Giant']], { pilot: [{}, prefer('General Ferrous Rokiric')] });
+  const me = g[0], op = g[1], pOf = h => me.opps.find(p => p.game === h);
+  const gf = put(me, 'General Ferrous Rokiric');
+  check('General Ferrous Rokiric: no gap (hexproof from monocolored is played)', !gate(me, 'General Ferrous Rokiric').length, gate(me, 'General Ferrous Rokiric'));
+  const bolt = put(op, 'Lightning Bolt', 'hand'), helix = put(op, 'Lightning Helix', 'hand');
+  bolt.zone = 'stack'; helix.zone = 'stack';
+  check("Rokiric: an opponent's mono-red Lightning Bolt can't target it; an opponent's multicoloured Lightning Helix can", E.hexFromBlocks(op, gf, bolt) && !E.hexFromBlocks(op, gf, helix));
+  const myBolt = put(me, 'Lightning Bolt', 'hand'); myBolt.zone = 'stack';
+  check('…my own mono-red spell can (hexproof only stops opponents)', !E.hexFromBlocks(me, gf, myBolt));
+  bolt.zone = 'hand'; helix.zone = 'hand'; myBolt.zone = 'hand';
+  lands(op, put, 'Mountain', 1); t.active = op; op.cast(bolt, op.castable(bolt, 'hand')); op.flush(); t.settle(); t.active = me;
+  check("…the opponent's AI casts Lightning Bolt: Rokiric is not hit", gf.zone === 'battlefield' && !gf.damage, [gf.zone, gf.damage]);
+  lands(me, put, 'Mountain', 2); lands(me, put, 'Plains', 2);
+  me.pilot.chooseEnemyTargets = (gg, c, n) => c.slice(0, n); me.pilot.chooseTargetPlayer = () => ({ opp: pOf(g[2]) });
+  castFromHand(me, 'Lightning Bolt'); t.settle(); me.flush();
+  check('Rokiric: casting a mono-coloured spell makes no Golem', !tokens(me, 'Golem').length);
+  castFromHand(me, 'Lightning Helix'); t.settle(); me.flush();
+  const gol = tokens(me, 'Golem');
+  check('…casting a multicoloured spell (Lightning Helix): a 4/4 red and white Golem artifact creature token', gol.length === 1 && me.chars(gol[0]).power === 4 && gol[0].def.types.has('artifact') && ['R', 'W'].every(c => (gol[0].def.colors || []).includes(c)), gol.map(o => [me.chars(o), o.def.colors]));
+  // Elenda: lifelink, hexproof from instants; +1/+1 and menace above the starting life total, +5/+5 more at 10 above
+  const el = put(me, 'Elenda, Saint of Dusk');
+  check('Elenda: no gap; lifelink', !gate(me, 'Elenda, Saint of Dusk').length && me.hasKw(el, 'lifelink'), gate(me, 'Elenda, Saint of Dusk'));
+  const div = put(op, 'Divination', 'hand'); helix.zone = 'stack'; div.zone = 'stack';
+  check("Elenda: an opponent's instant (Lightning Helix) can't target it; a sorcery (Divination) is no instant", E.hexFromBlocks(op, el, helix) && !E.hexFromBlocks(op, el, div));
+  helix.zone = 'hand'; div.zone = 'hand';
+  me.you.life = me.you.startLife || 40; me.dirty();
+  const start = me.you.life;
+  check('Elenda at the starting life total: 4/4, no menace', me.chars(el).power === 4 && !me.hasKw(el, 'menace'), me.chars(el));
+  me.gainLife(1); me.dirty();
+  check('…one above: 5/5 with menace', me.chars(el).power === 5 && me.chars(el).toughness === 5 && me.hasKw(el, 'menace'), me.chars(el));
+  me.gainLife(9); me.dirty();
+  check('…ten above: 10/10 with menace', me.chars(el).power === 10 && me.chars(el).toughness === 10, [me.you.life - start, me.chars(el)]);
+  // Breaker of Creation: when cast, 1 life per colourless permanent you control; hexproof from each colour; annihilator 2
+  put(me, 'Ornithopter'); put(me, 'Sol Ring');
+  for (const o of me.bf) o.tapped = false; lands(me, put, 'Swamp', 4);
+  const cl = me.bf.filter(o => !(o.def.colors || []).length).length;
+  const l0 = me.you.life;
+  const { info } = castFromHand(me, 'Breaker of Creation'); t.settle(); me.flush();
+  const br = named(me, 'Breaker of Creation')[0];
+  check(`Breaker of Creation cast: gain 1 life for each colourless permanent you control (${cl}, lands and artifacts)`, !!info && me.you.life - l0 === cl, [!!info, me.you.life - l0, cl]);
+  check('…no gap', !gate(me, 'Breaker of Creation').length, gate(me, 'Breaker of Creation'));
+  helix.zone = 'stack'; const pyro = put(op, 'Prodigal Pyromancer');
+  check("…hexproof from each colour: an opponent's Lightning Helix and red Prodigal Pyromancer's ability can't target it", E.hexFromBlocks(op, br, helix) && E.hexFromBlocks(op, br, pyro));
+  helix.zone = 'hand';
+  const n3 = g[2].bf.length; for (let i = 0; i < 3; i++) put(g[2], 'Mountain');
+  br.sick = false;
+  attackWith(t, me, [[br, g[2]]]);
+  check('…annihilator 2: the defending player (the third seat) sacrifices two permanents', g[2].bf.length === n3 + 1, [n3 + 3, g[2].bf.length]);
+}
+{
+  const E = require('../engine2/sim/effects');
+  const { t, g, put } = pod([['Volatile Stormdrake'], ['Hill Giant', 'Prodigal Pyromancer', 'Lightning Bolt'], ['Raging Goblin']], { pilot: [{ chooseEnemyTargets: (gg, c, n) => c.filter(o => o.def.name === 'Hill Giant').slice(0, n) }] });
+  const me = g[0], op = g[1];
+  const hg = put(op, 'Hill Giant'), pyro = put(op, 'Prodigal Pyromancer');
+  const vs = put(me, 'Volatile Stormdrake'); t.settle(); me.flush(); op.flush();
+  check('Volatile Stormdrake: no gap; flying', !skipsOf(me, 'Volatile Stormdrake').length && me.hasKw(vs, 'flying') || !skipsOf(op, 'Volatile Stormdrake').length, [skipsOf(me, 'Volatile Stormdrake'), skipsOf(op, 'Volatile Stormdrake')]);
+  const en = () => (me.you.pcounters || {}).energy || 0;
+  const mine = me.bf.find(o => o.def.name === 'Hill Giant'), gone = me.you.graveyard.concat(op.you.graveyard).some(o => o.def.name === 'Hill Giant');
+  check('…enters: control exchanged with the opponent\'s Hill Giant (the Stormdrake is theirs; the Giant mine, or sacrificed)', op.bf.some(o => o.def.name === 'Volatile Stormdrake') && !me.bf.some(o => o.def.name === 'Volatile Stormdrake') && !op.bf.some(o => o.def.name === 'Hill Giant') && (!!mine || gone), [op.bf.map(o => o.def.name), me.bf.map(o => o.def.name)]);
+  check('…{E}{E}{E}{E}, then sacrifice the Giant unless you pay {E} equal to its mana value (4): kept with 0 energy, or sacrificed with 4', (mine && en() === 0) || (gone && en() === 4), [!!mine, gone, en()]);
+  const vs2 = op.bf.find(o => o.def.name === 'Volatile Stormdrake'), py = op.bf.find(o => o.def.name === 'Prodigal Pyromancer');
+  const bolt = put(op, 'Lightning Bolt', 'hand'); bolt.zone = 'stack';
+  // its controller is now the opponent: MY sources are the opponents' to it
+  check("…hexproof from activated and triggered abilities: my Hill Giant (an ability's source) can't target it, my spell could; its new controller's own Pyromancer can", !!vs2 && (!mine || E.hexFromBlocks(me, vs2, mine)) && !E.hexFromBlocks(op, vs2, py));
+  bolt.zone = 'hand'; void vs;
+
+}
+{
+  // the other branch: a creature with mana value 6 (Craw Wurm) and 4 energy: it can't be paid for, it is sacrificed
+  const { t, g, put } = pod([['Volatile Stormdrake'], ['Craw Wurm'], ['Raging Goblin']], { pilot: [{ chooseEnemyTargets: (gg, c, n) => c.filter(o => o.def.name === 'Craw Wurm').slice(0, n) }] });
+  const me = g[0], op = g[1];
+  put(op, 'Craw Wurm'); put(me, 'Volatile Stormdrake'); t.settle(); me.flush();
+  const en = (me.you.pcounters || {}).energy || 0;
+  check('Volatile Stormdrake for Craw Wurm (mana value 6, 4 energy): the Wurm is sacrificed (to its owner\'s graveyard), the energy kept', !me.bf.some(o => o.def.name === 'Craw Wurm') && op.you.graveyard.some(o => o.def.name === 'Craw Wurm') && en === 4 && op.bf.some(o => o.def.name === 'Volatile Stormdrake'), [me.bf.map(o => o.def.name), op.you.graveyard.map(o => o.def.name), en]);
+}
+console.log(`\nK7d: ${passed} passed, ${failed} failed`);
+if (failed) process.exitCode = 1;
