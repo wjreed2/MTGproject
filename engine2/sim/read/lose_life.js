@@ -56,6 +56,13 @@ function read(e, a, def, where) {
     G.common(e, w, rd, at); if (rd.unread && !/^who: /.test(rd.unread)) return rd;
     delete rd.unread; rd.who = 'that'; rd.thatIs = 'attacker'; return rd;
   }
+  // T114: "defending player loses N life" on an attack trigger: the player the attacking creature attacks (effects.js thatSeat,
+  // rd.thatIs 'defending': F.defendingGame), never the event's other player (a forwarded attack's `opp` is the ATTACKING
+  // player: Spiteful Returned bestowed on an opponent's creature)
+  if (atkTrig && /^(?:and |then )?defending player loses (?:\w+|x) life$/.test(w.replace(/\.$/, ''))) {
+    G.common(e, w, rd, at); if (rd.unread && !/^who: /.test(rd.unread)) return rd;
+    delete rd.unread; rd.who = 'that'; rd.thatIs = 'defending'; return rd;
+  }
   if (atkTrig && !e.text && rd.dw === 'you' && /^you and the attacking player each\b[^.]*\blose (?:\w+|x) life\b/.test(w)
     && sibling(a, e, 'lose_life', x => /^(?:and |then )?the attacking player loses\b/.test(lc(x.text)))) { rd.who = 'you'; return rd; }
   G.common(e, w, rd, at);

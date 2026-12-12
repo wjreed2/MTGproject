@@ -804,8 +804,13 @@ function makePilot(options) {
   const enCreature = d => { const en = RKWp.enchantOf(d); return !!(en && en.alts && en.alts.some(a => a.type === 'creature')); };
   const shutsDown = d => d.isAura && enCreature(d) && (/enchanted creature [^.]*?(can'?t attack(?! you\b)|can'?t block|loses all (other )?abilities|doesn'?t untap)/i.test(d.text || '') || /enchanted permanent is a colou?rless land [^.]*loses all other card types and abilities/i.test(d.text || ''));   // not the Vows: "can't attack you"
   const landAuraHosts = (g, d) => g.bf.filter(o => g.isLandObj(o) && (d.enchantLand === 'land' || (d.enchantLand === 'basic land' ? o.def.supertypes.has('basic') : o.def.subLc.includes(d.enchantLand))) && !g.hasKw(o, 'shroud'));
-  /** The creature a bestowed Aura goes on: the commander, else the one with the most power (evasion first). */
-  const bestowPick = (g, aura) => (g.bestowHosts(aura).sort((a, b) => (b.isCommander ? 50 : 0) + (g.hasKw(b, 'flying') || g.hasKw(b, 'trample') ? 2 : 0) + g.chars(b).power - (a.isCommander ? 50 : 0) - (g.hasKw(a, 'flying') || g.hasKw(a, 'trample') ? 2 : 0) - g.chars(a).power)[0] || null);
+  /**
+   * The creature a bestowed Aura goes on: one of ours (the commander, else the one with the most power, evasion first); an
+   * Aura that takes control of what it enchants ("You control enchanted creature": def.rdSteal, Hypnotic Siren) goes on an
+   * opponent's creature instead.
+   */
+  const bestowWanted = (g, aura) => g.bestowHosts(aura).filter(o => ((o.home || g) === g) === !aura.def.rdSteal);
+  const bestowPick = (g, aura) => { const v = o => { const h = o.home || g; return (o.isCommander ? 50 : 0) + (h.hasKw(o, 'flying') || h.hasKw(o, 'trample') ? 2 : 0) + h.chars(o).power; }; return bestowWanted(g, aura).sort((a, b) => v(b) - v(a))[0] || null; };
   const wantsHost = d => enCreature(d) && !d.roles.has('spot_removal') && !d.roles.has('stax');
 
   // How much we want to keep / fetch a card (hand management, tutors, scry).
@@ -977,7 +982,7 @@ function makePilot(options) {
     for (const o of g.you.hand.concat(g.commander && g.commander.zone === 'command' ? [g.commander] : [])) {
       const bd = o.def.bestowDef;
       if (bd && !shutsDown(bd) && !/enchanted creature gets -/i.test(bd.text || '')) {
-        const pr = priority(g, o), info = pr > 0 && g.castable(o, 'bestow');
+        const pr = priority(g, o), info = pr > 0 && bestowWanted(g, Object.assign(Object.create(o), { def: bd })).length && g.castable(o, 'bestow');   // a host it wants
         if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) { const i = out.findIndex(x => x.obj === o); if (i >= 0) out.splice(i, 1); out.push({ obj: o, info, pr: pr + 2 }); }
       }
       if (o.def.protoDef && !out.some(x => x.obj === o)) {
@@ -1238,7 +1243,7 @@ function makePilot(options) {
   // or to fetch a land when short.
   function handAbilityOption(g) {
     for (const o of g.you.hand) {
-      for (const rec of o.def.handAbilities) {
+      for (const rec of g.handAbilitiesOf ? g.handAbilitiesOf(o) : o.def.handAbilities) {   // T114: granted cycling too
         const effs = rec.a.effects || [];
         const fetchesLand = effs.some(searchFindsLand);
         const short = landsInPlay(g) + g.you.hand.filter(x => x.def.isLand).length < 4;

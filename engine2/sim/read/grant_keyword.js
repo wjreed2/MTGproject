@@ -55,6 +55,7 @@ const GRANT_READ = new Set([
   // granted keyword triggers (Game#kwTrigRecs builds the same records cards.js keywordTriggers makes for a printed one),
   // crew (Game#crewOf), mobilize (k7c attacks), read ahead (Game#move, as the Saga enters)
   'annihilator', 'extort', 'evolve', 'crew', 'mobilize', 'read ahead',
+  'bloodthirst', // T114: granted bloodthirst N (Twins of Discord): its number in kwParam, read as the creature enters
   'fabricate',   // T37: granted fabricate N (Cayth: k7c.js entered, one trigger per granted instance, its N from kwParam)
   'islandwalk', 'swampwalk', 'forestwalk', 'mountainwalk', 'plainswalk', 'landwalk', 'desertwalk', 'nonbasic landwalk', 'snow landwalk', 'legendary landwalk',
 ]);
@@ -395,6 +396,30 @@ function read(e, a, def) {
     // Game#mayhemOk / castable mode 'mayhem' for a nonland card its controller discarded this turn, for its mana cost
     if (rd.kw === 'mayhem' && /^(?:[^—]{1,40}—\s*)?each nonland card in your graveyard has mayhem\. the mayhem cost is equal to its mana cost\.?$/i.test(wl)) { rd.form = 'gy_mayhem'; return (e.rd = rd); }
     if (rd.kw === 'ninjutsu' && (m = /^each creature card in your hand has ninjutsu ((?:\{[^}]+\})+)\.?$/i.exec(wl))) { rd.form = 'hand_ninjutsu'; rd.cost = m[1]; return (e.rd = rd); } }
+  // T114: keywords granted to cards in a hand / to a spell, read where they are used (never on a permanent):
+  { const wl = String((a && a.text) || at || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+    let m;
+    // "Each land card in your hand has cycling {R}" (Tectonic Reformation), "Each Sliver card in each player's hand has
+    // slivercycling {3}" (Homing Sliver): 'hand_cycling' (Game#grantedHandAbilities): `line` the keyword line the card gets,
+    // `allHands` when every player's hand is meant; which cards: the data's subject filter (e.target.object / applies_to)
+    if (/cycling$/.test(rd.kw) && kind === 'static' && (m = /^each ([a-z]+) card in (your|each player'?s) hand has ((?:[a-z]+)?cycling) ((?:\{[^}]+\})+)\.?$/.exec(wl)) && m[3] === rd.kw) {
+      rd.form = 'hand_cycling'; rd.line = m[3][0].toUpperCase() + m[3].slice(1) + ' ' + m[4].toUpperCase(); rd.cardWord = m[1]; rd.allHands = m[2] !== 'your'; return (e.rd = rd); }
+    // "Each enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost reduced by {4}." (Aminatou,
+    // Veil Piercer): 'hand_miracle' (Game#miracleGrant): `cardWord`, `cut` (generic mana taken off its mana cost)
+    if (rd.kw === 'miracle' && kind === 'static' && (m = /^each ([a-z]+) card in your hand has miracle\. its miracle cost is equal to its mana cost reduced by \{(\d+)\}\.?$/.exec(wl))) {
+      rd.form = 'hand_miracle'; rd.cardWord = m[1]; rd.cut = +m[2]; return (e.rd = rd); }
+    // "Whenever you cast a Vampire creature spell, it gains bloodthirst 3." (Bloodlord of Vaasgoth): the spell cast has it as
+    // it resolves and enters (effects spellGains, Game#_entered): 'spell_gains' with `n`
+    if (rd.kw === 'bloodthirst' && kind === 'triggered' && (m = /^whenever you cast an? [a-z ]*?spell, (?:it|that spell) gains bloodthirst (\d+)\.?$/.exec(wl))) {
+      rd.form = 'spell_gains'; rd.n = +m[1]; return (e.rd = rd); }
+    // "{T}: The next spell of the chosen type you cast this turn can be cast as though it had flash." (Progenitor's Icon):
+    // 'flash_turn' for the source's chosen creature type (effects.js: obj.chosenType)
+    if (rd.kw === 'flash' && kind !== 'static' && /(?:^|: )the next spell of the chosen type you cast this turn can be cast as though it had flash\.?$/.test(wl)) {
+      rd.form = 'flash_turn'; rd.until = 'eot'; rd.next = true; rd.chosenType = true; rd.spellType = null; return (e.rd = rd); }
+    // "If you cast a spell this way, you may cast it as though it had flash." after a top-of-library permission (Elsha of the
+    // Infinite): read with that permission (read/play_from_zone.js st.flashRider, Game#flashOk); nothing on a permanent
+    if (rd.kw === 'flash' && kind === 'static' && /\bfrom the top of your library\. if you cast a spell this way, you may cast it as though it had flash\.?$/.test(wl)) {
+      rd.form = 'read_elsewhere'; rd.where = 'play_from_zone flashRider'; return (e.rd = rd); } }
   if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }
@@ -419,7 +444,7 @@ function read(e, a, def) {
     if (!c) { rd.unread = 'outlast cost not read: ' + (param || at); return (e.rd = rd); }
     rd.n = c[1].toUpperCase().replace(/\s+/g, '');
   }
-  if (rd.kw === 'fabricate' || rd.kw === 'afflict' ||rd.kw === 'crew' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'renown' || rd.kw === 'frenzy') { const n = parseInt(param, 10);
+  if (rd.kw === 'bloodthirst' || rd.kw === 'fabricate' || rd.kw === 'afflict' ||rd.kw === 'crew' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'renown' || rd.kw === 'frenzy') { const n = parseInt(param, 10);
     // P1b: "Ulamog has annihilator X, where X is the number of +1/+1 counters on it", "Fumiko has bushido X, where X is the number
     // of attacking creatures": `nX` ('counters' | 'attacking'), counted by Game#kwParams as the instance triggers
     const wx = /^x$/i.test(String(param || '').trim()) || /\b(?:has|gains?) [a-z]+ X\b/.test(at) ? /\bwhere X is the number of (\+1\/\+1 counters on (?:it|him|her|this creature|~)|attacking creatures)(?!\w)/i.exec(at + ' ' + text) : null;

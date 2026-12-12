@@ -469,7 +469,7 @@ function makeHumanPilot(D) {
       return i == null ? null : { picks: [i], cost: { generic: cs[i].generic, pips: cs[i].pips.slice() } };
     },
     chooseAuraHost(g, aura) {
-      // A bestow Aura spell: one of their own creatures (the creatures castable() counted).
+      // A bestow Aura spell: any creature it can target, theirs or an opponent's (the creatures castable() counted).
       if (aura.def.bestowed) {
         const cands = g.bestowHosts(aura);
         if (cands.length <= 1) return cands[0] || null;
