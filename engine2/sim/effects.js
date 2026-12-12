@@ -5547,8 +5547,13 @@ const OPS = {
     // Tempting offer: "For each opponent who searches a library this way, …" — those who took the offer (search_library).
     let n = rd.form === 'tempted' ? (ctx.tempted || 0) : rd.among ? null : F.quantity(g, e.n, ctx, 1);
     if (rd.among) {
-      const pool = ctx[rd.among] || [];     // nothing revealed / milled / discarded this way: none to count
-      n = pool.filter(o => rd.kinds.every(k => (/^non/.test(k) ? !o.def.types.has(k.slice(3)) : o.def.types.has(k) || (o.def.subLc || []).includes(k)))).length;
+      // (T55: 'exiled': what the exile just before it exiled; its graveyard path keeps them in ctx.last, its library path in
+      // ctx.exiled; only the cards still in exile count; kept for the later counts of the same exile: ctx.rfeWay)
+      if (rd.among === 'exiled' && !(ctx.rfeWay && ctx.rfeWay.e === rd.exileEff)) ctx.rfeWay = { e: rd.exileEff, pool: [...new Set([].concat(ctx.exiled || [], ctx.last || []))].filter(o => o && o.zone === 'exile') };
+      const pool = rd.among === 'exiled' ? ctx.rfeWay.pool.filter(o => o.zone === 'exile') : ctx[rd.among] || [];     // nothing revealed / milled / discarded / exiled this way: none to count
+      const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+      const is = (o, k) => (/^non/.test(k) ? !is(o, k.slice(3)) : COL[k] ? (o.def.colors || []).includes(COL[k]) : o.def.types.has(k) || (o.def.subLc || []).includes(k));
+      n = pool.filter(o => rd.kinds.every(k => is(o, k)) && (!rd.anyOf || rd.anyOf.some(k => is(o, k)))).length;
     }
     if (n == null) return skip(g, ctx, 'repeat count: ' + ((e.n && e.n.formula) || e.text || ''));
     if (n > MAX_REPEAT) { skip(g, ctx, 'repeat count capped at ' + MAX_REPEAT); n = MAX_REPEAT; }

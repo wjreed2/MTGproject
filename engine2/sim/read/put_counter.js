@@ -335,7 +335,10 @@ function read(e, a, def, where, ptext, prev) {
     // T39: "… enters with eight revival counters on it if you cast it [from your hand]" (Nine-Lives Familiar, the Myojin):
     // only when it entered as a resolving spell it was cast as (effects.js: obj.wasCast / obj.castFromHand)
     { const ic = /\benters with [^.]*? counters? on it if you cast it( from your hand)?\.?$/.exec(aw); if (ic) rd.ifCast = ic[1] ? 'hand' : 'any'; }
-    if (/\benters? with your choice of\b/.test(aw)) rd.choiceKinds = (/your choice of (.+?) counter on it/.exec(aw) || [, ''])[1].split(/,? or |, /).map(s => s.replace(/^(?:a|an) /, '').trim()).filter(Boolean);
+    // (T55: not when the data made the choice a modal, one option per kind (Ferocious Tigorilla): the modal op asks; "a
+    // trample counter or a menace counter" names each kind with its own "counter")
+    const inModal = !!(a && (a.effects || []).some(x => x && x.op === 'modal' && x.modes && (x.modes.options || []).some(o => [].concat(o).includes(e))));
+    if (/\benters? with your choice of\b/.test(aw) && !inModal) rd.choiceKinds = (/your choice of (.+?) counter on it/.exec(aw) || [, ''])[1].split(/,? or |, /).map(s => s.replace(/^(?:a|an) /, '').replace(/ counter$/, '').trim()).filter(Boolean);
     return rd;
   }
   // ── "… return it to the battlefield with N <kind> counters on it" ──

@@ -194,11 +194,22 @@ function readWords(s, e, a, kind, def) {
   // T6: "for each hatchling counter on it" (Eumidian Hatchery): the counters on the source itself, as it last existed (the
   // data's count reads them: read/amount.js counters 'self'), no anaphor of the repeated effect
   if (/^[a-z+/0-9-]+ counters? on (?:it|this [a-z]+|~)$/.test(noun) && e.n && e.n.of && /^[a-z+/0-9-]+ counters? on (?:it|this [a-z]+|~)$/i.test(String(e.n.of.text || '').trim()) && !ANAPHOR.test(rest)) return { form: 'count' };
-  if (ANAPHOR.test(rest) || ANAPHOR.test(noun.replace(/^((?:non)?(?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|legendary|basic) )*cards? (?:revealed|milled|discarded) this way$/, ''))) return null;
+  // T55: also "for each artifact or land card exiled this way" (Canoptek Scarab Swarm), "for each blue card exiled this way"
+  // (Culmination of Studies): one kind or colour, or "A or B" (any of them: rd.anyOf); the cards the exile before it exiled
+  const KW = '(?:non)?(?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|legendary|basic|white|blue|black|red|green)';
+  const WAY = new RegExp('^((?:' + KW + ' )*|' + KW + ' or ' + KW + ' )cards? (revealed|milled|discarded|exiled) this way$');
+  if (ANAPHOR.test(rest) || ANAPHOR.test(noun.replace(WAY, ''))) return null;
   if (!e.n) return null;
-  // the count is of what an earlier effect of the ability revealed / milled / discarded (ctx.revealed …): rd.among, rd.kinds
-  const KW = '(?:non)?(?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|legendary|basic)';
-  if ((m = new RegExp('^((?:' + KW + ' )*)cards? (revealed|milled|discarded) this way$').exec(noun))) return { form: 'count', among: m[2], kinds: m[1].trim() ? m[1].trim().split(' ') : [] };
+  // the count is of what an earlier effect of the ability revealed / milled / discarded / exiled (ctx.revealed …): rd.among, rd.kinds
+  if ((m = WAY.exec(noun))) {
+    const ws = m[1].trim(), among = m[2];
+    // an exile count needs the exile to be the step just before it (effects.js counts what that exile exiled)
+    // (other such counts between them: Culmination of Studies' three); rd.exileEff is that exile
+    let ex = null;
+    if (among === 'exiled') { const L = (a && a.effects) || []; let i = L.indexOf(e) - 1; while (i >= 0 && L[i] && L[i].op === 'repeat_for_each' && /\bexiled this way\b/i.test(L[i].text || '')) i--; ex = i >= 0 && L[i] && L[i].op === 'exile' ? L[i] : null; if (!ex) return null; }
+    const r = / or /.test(ws) ? { form: 'count', among, kinds: [], anyOf: ws.split(' or ') } : { form: 'count', among, kinds: ws ? ws.split(' ') : [] };
+    if (ex) Object.defineProperty(r, 'exileEff', { value: ex, enumerable: false });
+    return r; }
   return { form: 'count' };
 }
 

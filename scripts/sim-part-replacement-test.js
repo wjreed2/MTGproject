@@ -35,13 +35,14 @@ const SEATS = ['me', 'op', 'op2'];
 // A scripted person (driver stand-in): answers by `what`, records every question.
 function stubD(answers, asked) {
   let stub = null;
-  const pick = (q, dflt) => { asked.push(q.what); return Object.prototype.hasOwnProperty.call(answers, q.what) ? answers[q.what] : dflt; };
+  const pick = (q, dflt) => { const w = q.what || q.kind; asked.push(w); return Object.prototype.hasOwnProperty.call(answers, w) ? answers[w] : dflt; };   // (T55: a modes menu has kind, no what)
   return (stub = {
     ref2pick: null,
     ref: o => (o && o.def ? o.def.name : o),
+    opt: o => ({ name: o && o.def ? o.def.name : String(o) }),
     yesno: q => !!pick(q, q.dflt),
     askNumber: q => { const v = pick(q, q.dflt); return Math.max(q.min, Math.min(q.max, +v)); },
-    ask: (q, map) => { const v = pick(q, null); return map(v == null ? q.default : { choose: [].concat(v) }); },
+    ask: (q, map) => { const v = pick(q, null); return map(v == null ? q.default : q.kind === 'modes' ? { modes: [].concat(v) } : { choose: [].concat(v) }); },
     choose: q => { const v = pick(q, null); if (v == null) return [].concat(q.dflt || []); return q.cands.filter(c => [].concat(v).some(x => x === (c.def ? c.def.name : c))); },
     chooseTargetPlayer: (g, ctx, e) => { const v = pick({ what: 'target_player' }, null); return v === 'me' || v == null ? { self: true } : { opp: g.opps.find(p => p.game.name === v) }; },
     chooseStack: () => null,
