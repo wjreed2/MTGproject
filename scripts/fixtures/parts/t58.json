@@ -1,0 +1,659 @@
+{
+ "part": "modal (T58: you may A. If you do, B. Otherwise / If you don't, C.)",
+ "rows": [
+  {
+   "card": "Ostrich-Horse",
+   "variation": "orElse: you may put a land from among the milled cards (yes, one is there): the land to hand, no counter",
+   "decks": {
+    "me": [
+     "Ostrich-Horse",
+     "Hill Giant x2",
+     "Hill Giant",
+     "Ornithopter",
+     "Kellan, the Kid"
+    ]
+   },
+   "put": [],
+   "ans": {
+    "may": true
+   },
+   "do": [
+    {
+     "top": {
+      "me": [
+       "Forest",
+       "Hill Giant",
+       "Ornithopter"
+      ]
+     }
+    },
+    {
+     "cast": "me:Ostrich-Horse"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Ostrich-Horse": "battlefield",
+     "me:Forest": "hand"
+    },
+    "ctr": {
+     "me:Ostrich-Horse": 0
+    },
+    "asked": [
+     "may"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Ostrich-Horse",
+   "variation": "orElse: yes, but no land among the milled cards: you did not, so the +1/+1 counter",
+   "decks": {
+    "me": [
+     "Ostrich-Horse",
+     "Hill Giant x2",
+     "Hill Giant",
+     "Ornithopter",
+     "Kellan, the Kid"
+    ]
+   },
+   "put": [],
+   "ans": {
+    "may": true
+   },
+   "do": [
+    {
+     "top": {
+      "me": [
+       "Hill Giant",
+       "Ornithopter",
+       "Kellan, the Kid"
+      ]
+     }
+    },
+    {
+     "cast": "me:Ostrich-Horse"
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Ostrich-Horse": 1
+    },
+    "skips": 0,
+    "log": [
+     "did not: you may put a land card"
+    ]
+   }
+  },
+  {
+   "card": "Ostrich-Horse",
+   "variation": "orElse: no (a land is there): the +1/+1 counter, the land stays milled",
+   "decks": {
+    "me": [
+     "Ostrich-Horse",
+     "Hill Giant x2",
+     "Hill Giant",
+     "Ornithopter",
+     "Kellan, the Kid"
+    ]
+   },
+   "put": [],
+   "ans": {
+    "may": false
+   },
+   "do": [
+    {
+     "top": {
+      "me": [
+       "Forest",
+       "Hill Giant",
+       "Ornithopter"
+      ]
+     }
+    },
+    {
+     "cast": "me:Ostrich-Horse"
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Ostrich-Horse": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Ostrich-Horse",
+   "variation": "orElse on an AI seat: yes, the land to hand, no counter",
+   "decks": {
+    "me": [
+     "Ostrich-Horse",
+     "Hill Giant x2",
+     "Hill Giant",
+     "Ornithopter",
+     "Kellan, the Kid"
+    ]
+   },
+   "put": [],
+   "ans": {},
+   "do": [
+    {
+     "top": {
+      "me": [
+       "Forest",
+       "Hill Giant",
+       "Ornithopter"
+      ]
+     }
+    },
+    {
+     "aiMay": {
+      "me": true
+     }
+    },
+    {
+     "cast": "me:Ostrich-Horse"
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Ostrich-Horse": 0
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Tomakul Scrapsmith",
+   "variation": "orElse: yes, an artifact among the milled cards: to hand, no counter",
+   "decks": {
+    "me": [
+     "Tomakul Scrapsmith",
+     "Ornithopter",
+     "Hill Giant x2",
+     "Hill Giant",
+     "Kellan, the Kid"
+    ]
+   },
+   "put": [],
+   "ans": {
+    "may": true
+   },
+   "do": [
+    {
+     "top": {
+      "me": [
+       "Ornithopter",
+       "Hill Giant",
+       "Kellan, the Kid"
+      ]
+     }
+    },
+    {
+     "cast": "me:Tomakul Scrapsmith"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Ornithopter": "hand"
+    },
+    "ctr": {
+     "me:Tomakul Scrapsmith": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Tomakul Scrapsmith",
+   "variation": "orElse: yes, no artifact milled: the +1/+1 counter",
+   "decks": {
+    "me": [
+     "Tomakul Scrapsmith",
+     "Hill Giant x3",
+     "Hill Giant",
+     "Ornithopter",
+     "Kellan, the Kid",
+     "Gutsplitter Gang"
+    ]
+   },
+   "put": [],
+   "ans": {
+    "may": true
+   },
+   "do": [
+    {
+     "top": {
+      "me": [
+       "Hill Giant",
+       "Kellan, the Kid",
+       "Gutsplitter Gang"
+      ]
+     }
+    },
+    {
+     "cast": "me:Tomakul Scrapsmith"
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Tomakul Scrapsmith": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Giant Opportunity",
+   "variation": "orElse (If you do / Otherwise): yes with no Food: you did not sacrifice two, so three Food tokens",
+   "decks": {
+    "me": [
+     "Giant Opportunity"
+    ]
+   },
+   "put": [],
+   "ans": {
+    "may": true
+   },
+   "do": [
+    {
+     "cast": "me:Giant Opportunity"
+    }
+   ],
+   "expect": {
+    "log": [
+     "Food"
+    ],
+    "noLog": [
+     "Giant 7/7"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Giant Opportunity",
+   "variation": "orElse: no: three Food tokens, then a second Giant Opportunity, yes: two Foods sacrificed, a 7/7 Giant",
+   "decks": {
+    "me": [
+     "Giant Opportunity x2"
+    ]
+   },
+   "put": [],
+   "ans": {
+    "may": {
+     "seq": [
+      false,
+      true
+     ]
+    }
+   },
+   "do": [
+    {
+     "cast": "me:Giant Opportunity"
+    },
+    {
+     "cast": "me:Giant Opportunity"
+    }
+   ],
+   "expect": {
+    "log": [
+     "Giant 7/7"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Insatiable Appetite",
+   "variation": "orElse with a target: no Food, yes: you did not, that creature (the target chosen on cast) gets +3/+3",
+   "decks": {
+    "me": [
+     "Insatiable Appetite",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Hill Giant"
+   ],
+   "ans": {
+    "may": true
+   },
+   "do": [
+    {
+     "cast": "me:Insatiable Appetite",
+     "aim": "me:Hill Giant"
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Hill Giant": "6/6"
+    },
+    "skips": 0
+   },
+   "aim": "me:Hill Giant"
+  },
+  {
+   "card": "Gutsplitter Gang",
+   "variation": "orElse (trigger): no: you lose 3 life",
+   "decks": {
+    "me": [
+     "Gutsplitter Gang"
+    ]
+   },
+   "put": [
+    "me:Gutsplitter Gang"
+   ],
+   "ans": {
+    "may": false
+   },
+   "do": [
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 37
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Gutsplitter Gang",
+   "variation": "orElse (trigger): yes: blight 2 on a creature you control, no life lost",
+   "decks": {
+    "me": [
+     "Gutsplitter Gang"
+    ]
+   },
+   "put": [
+    "me:Gutsplitter Gang"
+   ],
+   "ans": {
+    "may": true
+   },
+   "do": [
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 40
+    },
+    "ctrs": {
+     "me:Gutsplitter Gang": {
+      "-1/-1": 2
+     }
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Hakbal of the Surging Soul",
+   "variation": "orElse (attack trigger): yes with a land in hand: the land enters, no card drawn",
+   "decks": {
+    "me": [
+     "Hakbal of the Surging Soul",
+     "Forest",
+     "Hill Giant",
+     "Kellan, the Kid",
+     "Ornithopter"
+    ],
+    "op": []
+   },
+   "put": [
+    "me:Hakbal of the Surging Soul",
+    [
+     "me:Forest",
+     "hand"
+    ]
+   ],
+   "ans": {
+    "may": true
+   },
+   "do": [
+    {
+     "top": {
+      "me": [
+       "Hill Giant",
+       "Kellan, the Kid",
+       "Ornithopter"
+      ]
+     }
+    },
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Hakbal of the Surging Soul",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Forest": "battlefield"
+    }
+   }
+  },
+  {
+   "card": "Hakbal of the Surging Soul",
+   "variation": "orElse (attack trigger): yes with no land in hand: you did not, draw a card",
+   "decks": {
+    "me": [
+     "Hakbal of the Surging Soul",
+     "Hill Giant",
+     "Kellan, the Kid",
+     "Ornithopter"
+    ],
+    "op": []
+   },
+   "put": [
+    "me:Hakbal of the Surging Soul"
+   ],
+   "ans": {
+    "may": true
+   },
+   "do": [
+    {
+     "top": {
+      "me": [
+       "Hill Giant",
+       "Kellan, the Kid",
+       "Ornithopter"
+      ]
+     }
+    },
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Hakbal of the Surging Soul",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "log": [
+     "did not: you may put a land card from your hand"
+    ]
+   }
+  },
+  {
+   "card": "Cinder Marsh",
+   "variation": "add_mana freeze: '{T}: Add {B} or {R}. This land doesn't untap during your next untap step' paid for {B}: tapped, and still tapped after its controller's next untap step",
+   "decks": {
+    "me": [
+     "Cinder Marsh",
+     "Duress"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Cinder Marsh"
+   ],
+   "ans": {},
+   "do": [
+    {
+     "cast": "me:Duress",
+     "noMana": true
+    },
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "me:Cinder Marsh": true
+    },
+    "log": [
+     "Cinder Marsh doesn't untap during its controller's next untap step"
+    ],
+    "skips": 0
+   },
+   "aim": "player:op"
+  },
+  {
+   "card": "Cinder Marsh",
+   "variation": "add_mana freeze: '{T}: Add {B} or {R}. This land doesn't untap during your next untap step' paid for {B}: tapped, and still tapped after its controller's next untap step",
+   "decks": {
+    "me": [
+     "Cinder Marsh",
+     "Duress"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Cinder Marsh"
+   ],
+   "ans": {},
+   "do": [
+    {
+     "cast": "me:Duress",
+     "noMana": true
+    },
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "me:Cinder Marsh": true
+    },
+    "log": [
+     "Cinder Marsh doesn't untap during its controller's next untap step"
+    ],
+    "skips": 0
+   },
+   "ai": true,
+   "aim": "player:op"
+  },
+  {
+   "card": "Cinder Marsh",
+   "variation": "add_mana freeze: its {T}: Add {C} paid for {1}: no freeze, it untaps",
+   "decks": {
+    "me": [
+     "Cinder Marsh",
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    "me:Cinder Marsh"
+   ],
+   "ans": {},
+   "do": [
+    {
+     "cast": "me:Sol Ring",
+     "noMana": true
+    },
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Sol Ring": "battlefield"
+    },
+    "noLog": [
+     "Cinder Marsh doesn't untap"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Cloudcrest Lake",
+   "variation": "add_mana freeze: paid for {U} (Ponder): frozen through the next untap step",
+   "decks": {
+    "me": [
+     "Cloudcrest Lake",
+     "Ponder"
+    ]
+   },
+   "put": [
+    "me:Cloudcrest Lake"
+   ],
+   "ans": {},
+   "do": [
+    {
+     "cast": "me:Ponder",
+     "noMana": true
+    },
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "me:Cloudcrest Lake": true
+    },
+    "log": [
+     "Cloudcrest Lake doesn't untap"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Rootwater Depths",
+   "variation": "add_mana freeze: paid for {B} (Duress): frozen; the untap step after that one untaps it",
+   "decks": {
+    "me": [
+     "Rootwater Depths",
+     "Duress"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Rootwater Depths"
+   ],
+   "ans": {},
+   "do": [
+    {
+     "cast": "me:Duress",
+     "noMana": true
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "me:Rootwater Depths": false
+    },
+    "log": [
+     "Rootwater Depths doesn't untap"
+    ],
+    "skips": 0
+   },
+   "aim": "player:op"
+  }
+ ]
+}

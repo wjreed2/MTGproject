@@ -445,16 +445,20 @@ function plainRoll(e, a) {
   let r = e.rd; if (!r) { try { r = require('./roll_die').read(e, a, null); } catch (_) { r = null; } }
   return !!r && !r.unread && r.form === 'roll' && !r.keep && !(r.table || []).length;
 }
+const FREEZE_SELF = /^this (?:land|artifact|creature|permanent) doesn'?t untap during (?:your|its controller'?s) next untap step\.?$/i;
 function extras(a, rd) {
   let RB = null; try { RB = require('./branch'); } catch (_) { RB = null; }
   const txt = lc(a.text), branches = [], riders = [];
-  let unreadRider = null;
+  let unreadRider = null, freeze = false;
   const condOk = c => !c || (/^if\b/i.test(String(c.text || '').trim()) && !DELAYED.test(c.text || '') && !!RB && RB.isRead(c));
   const plain = e => RIDER_OPS.has(e.op) && !DELAYED.test(e.text || '') && condOk(e.condition) && !(e.op === 'lose_life' && /\bdeals? \d+ damage\b/.test(txt)) && !(e.op === 'roll_die' && !plainRoll(e, a));
   for (const e of a.effects || []) {
     if (!e || !e.op || e.op === 'add_mana' || e.op === 'damage' || e.op === 'choose' || e.op === 'modal') continue;
     if (e.op === 'restriction' && (rd.only || rd.noGeneric || rd.lasts || e.restriction_kind === 'mana_persists')) continue;
     if (e.op === 'branch' && rd.grant && rd.grant.branch === e) continue;
+    // T58: "This land doesn't untap during your next untap step." (Cinder Marsh, Rootwater Depths, Cloudcrest Lake): the source
+    // itself, frozen as it is tapped (rd.freeze; Game#manaTapped sets obj.frozen, as for Vorinclex's bonus)
+    if (e.op === 'restriction' && !e.condition && FREEZE_SELF.test(String(e.text || '').trim()) && FREEZE_SELF.test((txt.match(/[^.:]*doesn'?t untap during [^.]*\./) || [''])[0].trim())) { freeze = true; continue; }
     if (e.op === 'branch' && e.condition && (e.sub || []).length && e.sub.every(x => x && x.op === 'add_mana')) {
       if (RB && RB.flow(e.condition, 35)) continue;          // the counter form ("If it has a luck counter on it"): Game#sources reads it
       if (!condOk(e.condition)) { unreadRider = unreadRider || ('mana condition: ' + (e.condition.text || '')); continue; }
@@ -467,7 +471,7 @@ function extras(a, rd) {
     if (plain(e)) { riders.push(e); continue; }
     unreadRider = unreadRider || (e.op + ': ' + String(e.text || a.text || '').slice(0, 120));
   }
-  return { branches, riders, unreadRider };
+  return { branches, riders, unreadRider, freeze };
 }
 
 /** Read every add_mana effect of a card definition as it is loaded (cards.js castOptions). */
@@ -503,4 +507,4 @@ function parse(def) {
   }
 }
 
-module.exports = { bonusHead, ANY, COL, read, colours, kindOf, anyUnit, oneColour, count, units, produced, perRep, anyish, spend, isSpendOnly, spendSentence, persists, bonus, mult, isMultLine, isLandSameLine, addsMana, ability, parse };
+module.exports = { FREEZE_SELF, bonusHead, ANY, COL, read, colours, kindOf, anyUnit, oneColour, count, units, produced, perRep, anyish, spend, isSpendOnly, spendSentence, persists, bonus, mult, isMultLine, isLandSameLine, addsMana, ability, parse };
