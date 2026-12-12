@@ -3975,7 +3975,7 @@ const OPS = {
         const to = ts.find(o => o.zone === 'battlefield');
         if (!to) return false;
         const froms = rd.from === 'self' ? [ctx.src].filter(o => o && o !== to && o.zone === 'battlefield')
-          : g.bf.filter(o => o !== to && (!rd.among.types || rd.among.types.some(ty => g.chars(o).types.has(ty))) && (!rd.among.other || o !== ctx.src));
+          : g.bf.filter(o => o !== to && (!rd.among.types || rd.among.types.some(ty => ty === 'creature' ? g.isCreature(o) : o.def.types.has(ty))) && (!rd.among.other || o !== ctx.src));
         const moved = {};
         for (const o of froms) {
           const have = Object.entries(o.counters || {}).filter(([k, v]) => v > 0 && (!rd.kind || k === rd.kind));
@@ -9226,6 +9226,9 @@ function lifeOp(g, e, ctx) {
       if (!yes) { g.note(`    ${h ? h.name : 'opponent'} ${can ? 'does not pay' : "can't pay"} ${n} life`); return false; }
       if (n > 0) { if (h) h.loseLife(n, { pay: true }); else s.life -= n; g.note(`    ${h ? h.name : 'opponent'} pays ${n} life`); }
       ctx.amount = n;
+      // T85: "you may pay X life, where X is that spell's mana value. If you do, … put X +1/+1 counters" (G'raha Tia, Tymna):
+      // the X that follows is the X paid
+      { const ra = e.n && e.n.rda; if (ctx.x == null && ((ra && ra.x && ra.from === 'words') || /\bpay X life, where X is\b/i.test(ctx.abilityText || ''))) ctx.x = n; }
       return true;
     }
     case 'any_amount': {
@@ -9317,8 +9320,26 @@ function refQty(e, ctx) {
 const FOLLOW_OPS = new Set(['create_token', 'gain_life', 'search_library', 'lose_life']);
 // "…you may pay {1} and 3 life. If you do, …" in a triggered or activated ability.
 const MAY_PAY = /\b(?:you|its controller|that creature'?s controller) may pay ((?:\{[^}]+\})+)?(?: and )?(?:(\d+) life)?\.\s*(?:if|when) (?:you|they) do\b/i;
+// T85: "you may pay X life, where X is its power. If you do, draw X cards" (Mask of Griselbrand) with no pay effect of its own
+// in the data (only a branch on the words): X is the definition, paid as life (119.4), and the X that follows is that number.
+const MAY_PAY_XLIFE = /\byou may pay X life, where X is ([^.]+)\.\s*if you do\b/i;
+function mayPayXLife(g, ctx, list, m) {
+  const out = { at: m.index, paid: false };
+  const n = F.quantity(g, { kind: 'x', formula: 'X, where X is ' + m[1] }, ctx, null);
+  if (n == null || !Number.isFinite(n)) { skip(g, ctx, 'life amount: X, where X is ' + m[1]); return out; }
+  const can = n <= 0 || (g.you.life >= n && !g.lifeFrozen());
+  const yes = can && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: null, life: n }) : g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, 'pay ' + n + ' life') : g.you.life > n + 10);
+  if (!yes) { g.note(`    ${can ? 'does not pay' : "can't pay"} ${n} life`); return out; }
+  if (n > 0) g.loseLife(n, { pay: true });
+  g.note(`    pays ${n} life`);
+  ctx.x = n; out.paid = true;
+  return out;
+}
 function mayPay(g, ctx, list) {
   if (ctx.spell || !ctx.abilityText) return null;
+  { const mx = MAY_PAY_XLIFE.exec(ctx.abilityText);
+    const pays = es => (es || []).some(e => e && typeof e === 'object' && (e.op === 'lose_life' || e.op === 'pay_life' || pays([].concat(e.sub || [], e.then || [], e.else || []))));
+    if (mx && !pays(list)) return mayPayXLife(g, ctx, list, mx); }
   const m = MAY_PAY.exec(ctx.abilityText);
   if (!m || (!m[1] && !m[2])) return null;
   const out = { at: m.index, paid: false };
@@ -9950,7 +9971,9 @@ function thoseOp(g, e, ctx) {
   if (!ctx.those || ctx.removedAttackers) return e;            // (Illusionist's Gambit reads ctx.removedAttackers itself)
   const f = e.target.object;
   const c = Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: undefined, up_to: undefined, object: { types: f.types, all: true, among: ctx.those, amongAt: ctx.thoseAt } }) });
-  if (e.op === 'prevent_damage' && e.rd) Object.defineProperty(c, 'rd', { value: e.rd, enumerable: false, writable: true, configurable: true });   // its fields were read with the whole ability (read/prevent_damage.js)
+  // what the readers stamped on the effect (non-enumerable: e.rd, rdCond / rdDur "for as long as you control ~", rdBy …) goes
+  // with it: a copy without them re-reads nothing and its condition was a gap (T83: Shipbreaker Kraken's "those creatures don't untap")
+  for (const k of Object.getOwnPropertyNames(e)) { const d = Object.getOwnPropertyDescriptor(e, k); if (!d.enumerable && !(k in c)) Object.defineProperty(c, k, d); }
   return c;
 }
 /**
@@ -9977,6 +10000,15 @@ function turnWhen(g, e, ctx, rd) {
   return true;
 }
 function runList(g, list, ctx) { const tb = g.thatBound; try { return runList0(g, list, ctx); } finally { g.thatBound = tb; } }
+function thatAllBound(g, list, e, ctx) {
+  for (let i = list.indexOf(e) - 1; i >= 0; i--) { const k = list[i];
+    const p = (ctx.tpPick && ctx.tpPick.get(k)) || (ctx.anyPick && ctx.anyPick.get(k)) || (ctx.tpFollow && ctx.tpFollow.get(k)) || ((ctx.picked && ctx.picked.get(k)) || []).map(o => ({ obj: o }))[0];
+    if (!p) continue;
+    if (p.opp) return p.opp; if (p.self) return { game: g, self: true };
+    if (p.obj) { const h = p.obj.home || (g.table ? g.table.games.find(x => x.bf.includes(p.obj)) : null); return h ? (h === g ? { game: g, self: true } : g.opps.find(q => q.game === h) || { game: h }) : null; }
+  }
+  return (ctx.tpLast && (ctx.tpLast.opp || (ctx.tpLast.self ? { game: g, self: true } : null))) || g.thatOpp || null;
+}
 function runList0(g, list, ctx) {
   if (ctx.trigger && !ctx.announcing && list && list.length && list[0].op === 'sacrifice_forced' && list[0].rd && list[0].rd.form === 'braids') return braidsEnd(g, ctx, list);
   if (ctx.trigger && !ctx.announcing && list && list.length && WINTER.test(ctx.abilityText || '') && list[0].op === 'exile') return winterReturn(g);
@@ -10704,6 +10736,9 @@ function runList0(g, list, ctx) {
     // "That player" / "target player" on an Aura that enchants a player (a curse) is the enchanted player.
     g.thatOpp = pinOpp || thatOppOf(g, ctx);
     g.thatBound = g.thatOpp;   // RF3: the one player "that player controls" means (filter.js), restored as runList ends
+    // T83: "… and each creature that player [or that planeswalker's controller] controls" (read/filter.js thatAll): the player
+    // (or the planeswalker's controller) an earlier effect of this list targeted
+    if (e && e.target && e.target.object && e.target.object.thatCtl === 'all') { const b = thatAllBound(g, list, e, ctx); if (b) g.thatBound = b; }
     // Curse of Opulence: "Each opponent attacking that player does the same" — the attacker gets the Gold.
     if (e.op === 'create_token' && (RD_CT.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}).sameForAttackers) {
       const h = ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && ctx.evt.opp.game;

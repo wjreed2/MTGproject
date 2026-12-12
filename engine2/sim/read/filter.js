@@ -55,7 +55,7 @@ function combatOf(f, e, a) {
 // filter gets a test (f.pred, filter.js matches) that keeps the objects of the player the ability is about when one is bound
 // (g.thatBound: effects.js announce / runList); with none bound it passes every object, as before.
 const WHO_THAT = /\btarget (?:(?!opponent|player|sacrifices?|the|half)[a-z,'-]+ ){0,4}?(?:creature|permanent|artifact|enchantment|land|planeswalker|card|spell)s? (?:that player|that opponent|they) controls?\b/;   // (T72: 'that opponent', Karmic Justice)
-const thatPred = (g, o) => !(g.thatBound && !g.thatBound.dead && g.thatBound.game && (o.home || g) !== g.thatBound.game);
+const thatPred = (g, o, f) => (f && f.thatCtl === 'all' && !(g.thatBound && g.thatBound.game)) ? false : !(g.thatBound && !g.thatBound.dead && g.thatBound.game && (o.home || g) !== g.thatBound.game);   // (T83 'all': nobody bound, nothing)
 /** The effects of this list whose target is bound to one player's objects (the reading check asks this too). */
 function thatHits(effs, a) {
   const at = lc(a && a.text).replace(/\([^)]*\)/g, ' ');
@@ -72,8 +72,20 @@ function thatBound(effs, a) {
     if (!f.pred && !f.thatCtl) { try { f.thatCtl = true; } catch (_) {} }
   }
 }
+// T83: "… and each creature that player [or that planeswalker's controller] controls" (Lavalanche, Chandra's Fury): an ALL
+// object bound to the player an EARLIER effect of the ability targeted (or that planeswalker's controller). The data often
+// files it as every creature ('any' / no text): the filter gets thatCtl 'all' (filter.js matches: none when no player is
+// bound; effects.js runList binds the earlier pick).
+const ALL_THAT = /\b(?:each|all)\b[a-z ,'-]*?\bthat player(?: or that planeswalker's controller)? controls\b/;
+function thatAll(effs, a) {
+  if (/\bfor each (?:opponent|player)\b|\beach player\b/.test(lc(a && a.text))) return;   // (a player per round: not one earlier pick)
+  for (let i = 1; i < (effs || []).length; i++) { const e = effs[i], f = e && e.target && e.target.object;
+    if (!f || !f.all || f.thatCtl || e.target.n_targets) continue;
+    if (!ALL_THAT.test(lc(e.text)) && !ALL_THAT.test('each ' + lc(f.text))) continue;
+    try { f.thatCtl = 'all'; if (f.controller === 'any' || f.controller === 'opp') delete f.controller; } catch (_) {} }
+}
 function walk(effs, a) {
-  thatBound(effs, a);
+  thatBound(effs, a); thatAll(effs, a);
   for (const e of effs || []) {
     if (!e || typeof e !== 'object') continue;
     combatOf(e.target && e.target.object, e, a); combatOf(e.n && e.n.of, e, a);
