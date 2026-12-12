@@ -1079,6 +1079,20 @@ console.log('Taeko, the Patient Avalanche condition');
   check('…another creature is returned to hand: a +1/+1 counter', ctr(tk) === 1, ctr(tk));
 }
 
+// ───────────────────────────── Berg Strider condition ─────────────────────────────
+console.log('Berg Strider condition');
+{
+  const { t, g, put } = pod([['Hill Giant', 'Coral Merfolk'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0];
+  const o = put(me, 'Coral Merfolk');
+  const c = { text: 'If {S} was spent to cast this spell' };
+  o.spentSnow = [];
+  check('Berg Strider: no snow mana spent: false', F.condition(me, c, { src: o }) === false);
+  o.spentSnow = ['C'];
+  check('…colorless mana from a snow source (any {S}): true', F.condition(me, c, { src: o }) === true);
+  check('…Boreal Outrider\'s "of any of its colors" still wants a colour of the spell: false', F.condition(me, { text: "if {S} of any of that spell's colors was spent to cast it" }, { src: o }) === false);
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
