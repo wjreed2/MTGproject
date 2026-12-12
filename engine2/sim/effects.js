@@ -6947,6 +6947,8 @@ function untilTypeFits(d, u) {
   const ts = d && d.types; const has = t => !!(ts && (typeof ts.has === 'function' ? ts.has(t) : [].concat(ts).includes(t)));
   if (u.legendary && !d.isLegendary) return false;
   if (u.nonland && has('land')) return false;
+  if (u.mvMax != null && (d.mv || 0) > u.mvMax) return false;                     // T56: "with mana value 4 or less"
+  if (u.lessMv && !((d.mv || 0) < u.lessMvOf)) return false;                       // T56: "with lesser mana value" (than that spell)
   if (!u.any) return true;
   return u.any.some(t => (t === 'permanent' ? PERM_TYPES.some(has) : has(t)));
 }
@@ -7080,9 +7082,16 @@ function exileBy(g, e, ctx, rd) {
         const lead = g.livingOpps().slice().sort((a, b) => b.game.you.library.length - a.game.you.library.length)[0];
         if (lead && lead.game) ps.push(lead.game);
       }
-      const n = rd.untilNonland || rd.untilType ? 99 : rd.untilMv ? 999 : rd.all ? 1e6 : F.quantity(g, e.n, ctx, 1);
+      const n = rd.untilNonland || rd.untilType ? 1e6 : rd.untilMv ? 1e6 : rd.all ? 1e6 : F.quantity(g, e.n, ctx, 1);
       if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'exile amount: ' + ((e.n && e.n.formula) || rd.words));
-      ctx.last = [];
+      // T56: "until you exile X permanent cards" (the effect's amount) / "… with lesser mana value" (than the spell the trigger is about)
+      let ut = rd.untilType, want = 1;
+      if (ut && ut.count === 'x') { want = F.quantity(g, e.n, ctx, null); if (want == null || !Number.isFinite(want)) return skip(g, ctx, 'exile amount: ' + ((e.n && e.n.formula) || rd.words)); if (want <= 0) return false; }
+      else if (ut && ut.count) want = ut.count;
+      if (ut && ut.lessMv) { const sp = ctx.evt && (ctx.evt.obj || ctx.evt.spell); const mv = sp && sp.def ? sp.def.mv : null;
+        if (mv == null) return skip(g, ctx, 'exile until a card with lesser mana value: no spell to compare: ' + rd.words);
+        ut = Object.assign({}, ut, { lessMvOf: mv }); }
+      ctx.last = []; const hits = [];
       for (const h of ps) {
         const lib = h.you.library;
         if (rd.look) {
@@ -7095,18 +7104,19 @@ function exileBy(g, e, ctx, rd) {
           const p = g.borrow(h, best, 'quiet'); if (p) { ctx.last.push(p); if (rd.faceDown) { p.exiledFaceDown = true; best.exiledFaceDown = true; } }
           continue;
         }
-        let mvSum = 0;
+        let mvSum = 0, got = 0;
         for (let i = 0; i < n; i++) {
           const c = rd.bottom ? lib[lib.length - 1] : lib[0]; if (!c) break;   // T20: "the bottom card" (Arvinox)
           mvSum += c.def.mv || 0;
           if (h === g) { exileCard(g, c, rd); ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); }      // what this ability exiled (Bioplasm's "the exiled creature card")
           else { const p = g.borrow(h, c); if (p) { ctx.last.push(p); (ctx.exiledBorrowed = ctx.exiledBorrowed || []).push(p); if (rd.faceDown) { p.exiledFaceDown = true; c.exiledFaceDown = true; } } ctx.borrowed = true; }   // (T53: exiledBorrowed: read/tuck.js 'exiled' puts them back)
-          if (rd.untilType && untilTypeFits(c.def, rd.untilType)) { ctx.untilHit = h === g ? c : ctx.last[ctx.last.length - 1]; break; }   // T53: "until they exile an instant or sorcery card"
+          if (ut && untilTypeFits(c.def, ut)) { const hit = h === g ? c : ctx.last[ctx.last.length - 1]; hits.push(hit); if (!got++) ctx.untilHit = hit; if (got >= want) break; }   // T53: "until they exile an instant or sorcery card" (T56: or two / X such cards)
           if (rd.untilNonland && !c.def.isLand) { if (h === g) ctx.untilHit = c; break; }   // T40: the card it stopped on (read/bounce.js 'until_hit')
           if (rd.untilMv && mvSum >= rd.untilMv) break;
         }
       }
-      if (ctx.untilHit && ctx.last.includes(ctx.untilHit)) ctx.last = [ctx.untilHit].concat(ctx.last.filter(o => o !== ctx.untilHit));   // T40: "it" after an exile-until is the card it stopped on (filter.js itOf: ctx.last[0])
+      if (hits.length > 1) { ctx.untilHits = hits; ctx.last = hits.concat(ctx.last.filter(o => !hits.includes(o))); }   // T56: "those permanent cards" first
+      else if (ctx.untilHit && ctx.last.includes(ctx.untilHit)) ctx.last = [ctx.untilHit].concat(ctx.last.filter(o => o !== ctx.untilHit));   // T40: "it" after an exile-until is the card it stopped on (filter.js itOf: ctx.last[0])
       if (ctx.last.length) g.note(`    exile ${ctx.last.slice(0, 5).map(o => (rd.faceDown ? 'a card face down' : o.def.name + (o.stolen ? ' (' + o.stolen.from.name + ')' : ''))).join(', ')}${ctx.last.length > 5 ? '…' : ''}`);
       return ctx.last.length > 0;
     }
