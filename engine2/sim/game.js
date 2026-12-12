@@ -3071,7 +3071,7 @@ class Game {
         // Tenuous Truce: "When you attack enchanted opponent or a planeswalker they control or when they attack you or a planeswalker
         // you control": you attacking that player (an attack on their planeswalker is an attack on them in attackPlan), or that
         // player attacking you.
-        if (event === 'player_attacked' && TRUCE_ATTACK.test(rec.a.text || '')) {
+        if (event === 'player_attacked' && rdA0 && rdA0.form === 'truce') {   // T25: read/trigger_attack.js
           const ep = src.enchantsPlayer;
           if (!ep || ep === this) continue;
           if (evt.controller === 'you' ? !(evt.opp && evt.opp.game === ep) : !(evt.opp && evt.opp.game === ep && evt.victim === this)) continue;
@@ -5718,7 +5718,7 @@ class Game {
     { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean); }
     // A rider on the mana itself: "If that mana is spent on a creature spell, it gains haste" (read/add_mana.js ability().grant).
     obj.manaKw = null;
-    for (const src of new Set(obj.paidWith)) for (const rec of src.def.manaAbilities || []) { const gr = (RM.ability(rec.a) || {}).grant; if (gr && obj.def.types.has(gr.on)) (obj.manaKw = obj.manaKw || []).push(gr.kw); }
+    for (const src of new Set(obj.paidWith)) for (const rec of src.def.manaAbilities || []) { const gr = (RM.ability(rec.a) || {}).grant; if (gr && obj.def.types.has(gr.on) && (!gr.sub || (obj.def.subLc || []).includes(gr.sub))) (obj.manaKw = obj.manaKw || []).push(gr.kw); }
     obj.spentAs = info.mode === 'free' && !obj.paidAs ? [] : this.settleSpent(obj, info.plan, info.cost);     // "if {G} was spent to cast this spell" (filter.js)
     obj.phyLife = info.mode === 'free' && !obj.paidAs ? 0 : ((info.cost && info.cost.phy) || []).length;   // Phyrexian symbols paid with life (compleated, 702.150a)
     obj.castFrom = castFrom; obj.castMode = info.mode || 'hand'; obj.gainedKws = null;   // (T24: what a cast trigger gave the last cast: effects spellGains)

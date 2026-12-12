@@ -466,7 +466,7 @@ function matches(g, f, obj, src, ref, opts) {
       else if (t.startsWith('non')) { if (d.types.has(t.replace(/^non-?/, ''))) return false; ok = true; }
       else if (t === 'creature') ok = ok || (obj.zone === 'battlefield' ? g.isCreature(obj) : d.isCreature || !!offBfCreature(d));
       else if (t === 'land') ok = ok || d.isLand || (obj.zone === 'battlefield' && !!g.isLandObj && g.isLandObj(obj));
-      else ok = ok || d.types.has(t);
+      else ok = ok || d.types.has(t) || offBfTypes(g, obj).includes(t);
     }
     // RF3: "a creature or Vehicle" (Gastal Blockbuster, Gas Guzzler): the data files the type as creature only; a Vehicle
     // that is not a creature right now fits the words too
@@ -655,13 +655,15 @@ const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six:
  */
 function quantity(g, n, ctx, dflt) {
   const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
-  if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.count === 'counters' && rda.of === 'self'))) return quantity0(g, n, ctx, dflt);
+  if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && !rda.t22 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.count === 'counters' && rda.of === 'self'))) return quantity0(g, n, ctx, dflt);
   let v;
   const it = rda.base ? null : rda;                                     // the fields of the words themselves (no wrapper)
   // POOLA battlefront: "the number of opponents you attacked this turn": the opponents whose Game#attackedByTurn holds this
   // player's current turn (set as attackers are declared), not every opponent
   if (it && it.what === 'count' && it.count === 'players' && /^(?:each )?opponents? you attacked this turn$/.test(it.noun || '')) v = (g.table ? g.livingOpps() : g.opps.filter(o => !o.dead)).filter(p => p.game && p.game.attackedByTurn && p.game.attackedByTurn[g.seat] === g.turnSeq).length;
   else if (it && it.what === 'count' && it.count === 'players' && /^(?:each )?(?:opponents?|players?)(?: you have)?$/.test(it.noun || '')) v = /player/.test(it.noun) ? (g.table ? 1 + g.livingOpps().length : 1) : (g.table ? g.livingOpps().length : g.opps.filter(o => !o.dead).length);
+  else if (it && it.count === 'tpPerms') { const p = ctx && ctx.tpPick && ctx.tpPick.get(n), h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game); const of = n.of || {};   // T22: "the number of creatures target player controls" (Will of the Mardu: effects.js handCountKey)
+    const f2 = Object.assign({}, of, { controller: null, all: null, text: null }); v = !h || (p.opp && h.playerHexproof && h.playerHexproof()) ? 0 : h.bf.filter(o => matches(h, f2, o, ctx && ctx.src)).length; }   // (the filter's other words: "tapped creature", Scroll of Isildur)
   else if (it && it.what === 'carry' && it.t6) v = carried(ctx);   // T6: 'that many' filed as a count (Elder Brain)
   else if (it && it.what === 'carry' && it.step === 'counters_removed') v = ctx && ctx.removedCounters != null ? ctx.removedCounters : null;
   else if ((v = ownAmount(g, rda.base ? require('./read/amount').read({ kind: 'variable', formula: rda.base }) : rda, ctx)) !== undefined) { /* worked out from the fields */ }
@@ -766,6 +768,20 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'tpCards') { const h = p.self ? g : p.opp && p.opp.game; if (!h) return null; return h.you[r.zone].filter(o => !r.cardType || o.def.types.has(r.cardType)).length; }
     const opp = p.self ? null : p.opp; if (!opp) return 0;   // you are not attacked by your own creatures
     return g.bf.filter(o => o.attacking && g.isCreature(o) && g.attackPlan && g.attackPlan.get(o) === opp).length;
+  }
+  // T22 (read/amount.js t22 families)
+  if (r.t22) {
+    const all = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+    if (r.count === 'attackingYou') return all.reduce((k, h) => k + h.bf.filter(o => o.attacking && h.isCreature(o) && h.attackPlan && (p => p && (p.game === g || p === g))(h.attackPlan.get(o))).length, 0);
+    if (r.count === 'diedCounters') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o) return null; const cs = o.zone === 'battlefield' ? o.counters : o.lastCounters; return Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }
+    if (r.count === 'excessWay') return ctx && ctx.excessDealt != null ? ctx.excessDealt : 0;
+    if (r.count === 'toGyWay') return ctx && ctx.toGyWay != null ? ctx.toGyWay : 0;
+    if (r.count === 'enteredTurn') return g.turnLog('perm').filter(x => (!r.nontoken || !(x.obj && x.obj.isToken)) && r.types.some(t => x.def.types.has(t))).length;
+    if (r.count === 'oppsDealt') { const rs = (ctx && ctx.evt && ctx.evt.records) || []; const seen = new Set(); for (const x of rs) { const pl = x.to ? null : x.pl; const h = pl && (pl.game || pl); if (h && h !== g) seen.add(h); } return seen.size; }
+    if (r.count === 'oppsMoreHand') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hand.length > g.you.hand.length).length;
+    if (r.what === 'stat' && r.of === 'castSpell') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; if (r.stat === 'mv') return o.def.mv || 0; const ch = (o.home || g).chars ? (o.home || g).chars(o) : null; return Math.max(0, (ch ? ch[r.stat] : r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }
+    if (r.what === 'among' && r.among === 'gyWay') { const L = ((ctx && ctx.milled) || []).filter(o => o.zone === 'graveyard' && (!r.creature || o.def.types.has('creature'))); const vals = L.map(o => r.stat === 'mv' ? (o.def.mv || 0) : Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0)); return r.agg === 'total' ? vals.reduce((a, b) => a + b, 0) : vals.length ? Math.max(...vals) : 0; }
+    if (r.what === 'among' && r.among === 'attacking') { const vals = []; for (const h of all) for (const o of h.bf) if (o.attacking && h.isCreature(o) && !(r.other && src && o === src)) vals.push(h.chars(o)[r.stat]); return r.agg === 'total' ? vals.reduce((a, b) => a + Math.max(0, b), 0) : vals.length ? Math.max(0, ...vals) : 0; }
   }
   // T6: the Auras its controller controlled on the creature that died, as it last existed (Hateful Eidolon; trigger_leave.js snapshot)
   if (r.what === 'count' && r.count === 'diedAuras') { const o = ctx && ctx.evt && ctx.evt.obj, v = o && o.lki; return v && v.auraCtl ? v.auraCtl.filter(h => h === g).length : 0; }
@@ -1174,6 +1190,15 @@ function offBfCreature(d) {
  * Subtypes a card has beyond its printed ones: Hero of Bretagard's own ("as long as this creature has five or more
  * counters on it, it … is an Angel"), Grist's Insect off the battlefield, and Dune Chanter's Desert lands.
  */
+/** T22: card types an effect gives a card off the battlefield (Biotransference: your creature spells and cards are artifacts;
+ *  Encroaching Mycosynth: your permanent spells and nonland permanent cards): read/change_type.js rdOffTypes */
+function offBfTypes(g, obj) {
+  if (!obj || obj.zone === 'battlefield' || !obj.def) return [];
+  const d = obj.def, h = (obj.zone === 'stack' && obj.controller) || obj.home || g, out = [];
+  for (const x of (h && h.bf) || []) for (const ot of (x.def.rdOffTypes || [])) { if (x.faceDown || x.phasedOut) continue;
+    if (ot.of === 'creature' ? (d.isCreature || d.types.has('creature')) : (d.isPermanent && !d.isLand)) for (const t of ot.types) if (!out.includes(t)) out.push(t); }
+  return out;
+}
 function extraSubs(g, obj) {
   const d = obj.def, out = [];
   if (obj.zone !== 'battlefield' && offBfCreature(d)) out.push(offBfCreature(d).sub);
@@ -1185,6 +1210,8 @@ function extraSubs(g, obj) {
   { const yc = yourTurnCreature(d); if (yc && obj.zone === 'battlefield' && condition(obj.home || g, yc.cond, { src: obj }) === true) out.push(yc.sub); }
   // Dune Chanter: "… and land cards you own that aren't on the battlefield are Deserts" (read/change_type.js rdOffLands; on the battlefield layers.js has it)
   if (d.isLand && obj.zone !== 'battlefield') { const h = obj.home || g; for (const x of h.bf) if (x.def.rdOffLands && !x.faceDown) out.push(...x.def.rdOffLands); }
+  // T22: Arcane Adaptation: "… creature spells you control and creature cards you own that aren't on the battlefield" are the chosen type
+  if (d.isCreature && obj.zone !== 'battlefield') { const h = (obj.zone === 'stack' && obj.controller) || obj.home || g; for (const x of (h.bf || [])) if (x.def.rdOffChosen && !x.faceDown && !x.phasedOut && x.chosenType && !out.includes(lc(x.chosenType))) out.push(lc(x.chosenType)); }
   return out;
 }
 /** A permanent's creature/land subtypes as they are now: printed, less one a text change replaced (New Blood), plus the added ones. */
@@ -1371,6 +1398,9 @@ function evalRd(g, rd, ctx, src) {
     case 'control_colour': return g.bf.some(o => rd.cols.some(c => (o.def.colors || []).includes(c)));
     case 'control_kw': return g.bf.some(o => (rd.what === 'permanent' || g.isCreature(o)) && (rd.kw === 'flash' ? o.def.keywords.has('flash') : g.hasKw(o, rd.kw)));
     case 'snow_spent': { const o = evo || src; if (!o) return undefined; return (o.spentSnow || []).some(c => (o.def.colors || []).includes(c)); }
+    case 'colour_spent': { const o = (src && src.spentAs ? src : null) || evo || src; if (!o || !Array.isArray(o.spentAs)) return rd.neg ? true : false;   // (not cast: nothing was spent)
+      const used = new Set(), ok = rd.want.every(c => { const i = o.spentAs.findIndex((u, j) => !used.has(j) && String(u).includes(c)); if (i < 0) return false; used.add(i); return true; });
+      return rd.neg ? !ok : ok; }
     case 'mana_spent': { const o = evo || src; if (!o) return undefined; const ok = (o.manaSpent || 0) >= rd.n; return rd.neg ? !ok : ok; }
     case 'gy_count': {
       const one = (o, w) => w === 'permanent' ? o.def.isPermanent : w === 'historic' ? (o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'))
@@ -1568,7 +1598,10 @@ function evalRd(g, rd, ctx, src) {
     case 'is': {
       const o = rd.who === 'self' ? src : rd.who === 'host' ? src && src.attachedTo : itOf(g, ctx, src);
       if (!o) return rd.who === 'host' ? false : undefined;
-      const r = rd.alts.some(a => a.every(w => isWord(g, o, w))); return rd.neg ? !r : r;
+      // T22: a permanent that has just left the battlefield is read as it last existed there (608.2h: Infernal Vessel's "if it
+      // wasn't a Demon", a Demon by a resolved effect)
+      const lk = o.zone !== 'battlefield' && o.lki && o.lki.moves === o.moves ? o.lki : null;
+      const r = rd.alts.some(a => a.every(w => lk ? lkiWord(lk, w) : isWord(g, o, w))); return rd.neg ? !r : r;
     }
     case 'versus': {
       const opps = g.livingOpps().map(p => p.game).filter(Boolean); if (!opps.length) return undefined;
@@ -1645,6 +1678,23 @@ function itOf(g, ctx, src) {
   return src || null;
 }
 /** One word of "it's a(n) …": a colour, supertype, card type, "non…", token, or a subtype (a permanent's current ones). */
+/** T22: isWord on a last-known view (read/trigger_leave.js snapshot). */
+function lkiWord(v, w) {
+  const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+  if (/^non-?/.test(w) && w !== 'nonbasic') return !lkiWord(v, w.replace(/^non-?/, ''));
+  if (COL[w]) return (v.colours || []).includes(COL[w]);
+  if (w === 'colorless') return !(v.colours || []).length;
+  if (w === 'multicolored') return (v.colours || []).length > 1;
+  if (w === 'monocolored') return (v.colours || []).length === 1;
+  if (w === 'legendary' || w === 'basic' || w === 'snow') return !!(v.sup && v.sup.has(w));
+  if (w === 'nonbasic') return !(v.sup && v.sup.has('basic'));
+  if (w === 'token') return !!v.token;
+  if (w === 'permanent') return true;
+  if (w === 'creature') return !!v.creature;
+  if (w === 'land') return !!v.land;
+  if (v.types && v.types.has(w)) return true;
+  return (v.subs || []).includes(w);
+}
 function isWord(g, o, w) {
   const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
   if (/^non-?/.test(w) && w !== 'nonbasic') return !isWord(g, o, w.replace(/^non-?/, ''));
@@ -2132,4 +2182,4 @@ function countable(q) {
   });
   try { const v = quantity(any(), q, { src: any(), obj: any() }, null); return v != null; } catch (_) { return true; }
 }
-module.exports = { kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub };
+module.exports = { kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub, offBfTypes };

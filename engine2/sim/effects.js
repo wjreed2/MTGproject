@@ -697,7 +697,8 @@ function announce(g, list, ctx) {
         { const hk = handCountKey(e);
           const hurtOf = p => { const r = p.game ? p.game.you : p; return r.hurtKey === g.dmgKey() ? r.hurtN || 0 : 0; };   // (T6 Knollspine: the most damaged)
           const byHurt = hk && hk.of && /damage dealt this turn$/i.test(String(hk.of.text || ''));
-          const fuller = () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => byHurt ? hurtOf(b) - hurtOf(a) : b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; };
+          const byPerms = hk && hk.of && /^target (?:player|opponent) controls$/i.test(String(hk.of.text || '').trim());   // T22 (Will of the Mardu): the most creatures
+          const fuller = () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => byHurt ? hurtOf(b) - hurtOf(a) : byPerms ? b.game.bf.filter(o => b.game.isCreature(o)).length - a.game.bf.filter(o => a.game.isCreature(o)).length : b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; };
           // the effect's own "target opponent" is that same player (Rousing Refrain files it on the add_mana): one choice
           if (hk && !(ctx.tpPick && ctx.tpPick.has(hk))) { if (playerWho(e)) { chosenPlayer(g, e, ctx, fuller); ctx.tpPick.set(hk, ctx.tpPick.get(e)); } else chosenPlayer(g, hk, ctx, fuller); } }
         // "If target opponent has more cards in hand than you, draw cards equal to the difference" (Balance of Power): the
@@ -926,6 +927,8 @@ function handCountKey(e) {
   const n = e && e.n, of = n && n.kind === 'count' && n.of;
   // T6: "draw cards equal to the damage dealt to target opponent this turn" (Knollspine Dragon): that opponent is a target too
   if (of && /^target opponent, damage dealt this turn$/i.test(String(of.text || '').trim())) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_opponent' }, enumerable: false }); return n; }
+  // T22: "the number of creatures target player controls" (Will of the Mardu): that player is a target of its own
+  { const tm = of && /^target (player|opponent) controls$/i.exec(String(of.text || '').trim()); if (tm) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + tm[1].toLowerCase() }, enumerable: false }); return n; } }
   const fm = n && n.kind === 'variable' && /^for each card in target (opponent|player)'s hand$/i.exec(String(n.formula || '').trim());     // Rousing Refrain
   if (!fm && (!of || of.zone !== 'hand')) return null;
   const m = fm || /\bfor each (?:[a-z]+ )?cards? in target (opponent|player)'s hand\b/i.exec(String(e.text || ''));
@@ -2027,6 +2030,9 @@ function millOp(g, e, ctx) {
   return skip(g, ctx, 'mill: form ' + rd.form);
 }
 /** Cards from libraries into their owners' graveyards (not a mill: no "mills" trigger, 701.17a). ctx.milled keeps them. */
+// T22: a card's definition with the subtypes an effect gives it off the battlefield (filter.js extraSubs: Arcane Adaptation's chosen
+// type, Maskwood Nexus, Dune Chanter's Deserts), for readers that test the definition (read/search_library.js fits)
+function defNow(g, o) { const ex = o && o.zone !== 'battlefield' ? F.extraSubs(g, o) : []; return ex.length ? Object.assign(Object.create(o.def), { subLc: (o.def.subLc || []).concat(ex.filter(x => !(o.def.subLc || []).includes(x))) }) : o.def; }
 function toGraveyards(g, cards, ctx) {
   const done = [];
   const bs = new Map();
@@ -2034,6 +2040,7 @@ function toGraveyards(g, cards, ctx) {
   if (done.length) g.note(`    ${done.length} card${done.length === 1 ? '' : 's'} into the graveyard`);
   for (const h of new Set(done.map(o => o.home || null).filter(Boolean))) if (h !== g && h.flush) h.flush();
   ctx.milled = done; ctx.amount = done.length;
+  ctx.toGyWay = done.filter(o => o.zone === 'graveyard').length;   // T22: 'for each card put into your graveyard this way' (a replacement may have sent one elsewhere)
   return done.length > 0;
 }
 const PUMP = require('./read/pump');
@@ -2628,6 +2635,7 @@ const OPS = {
       case 'you': players = [g]; break;
       case 'each_player': players = seatsFrom(living()); break;
       // "Choose an opponent. You and that player each sacrifice a creature" (Infernal Offering): in turn order
+      case 'chosen_opp': { const p = g.table ? chooseOppNow(g, e, ctx) : null; players = seatsFrom(p && p.game ? [p.game] : []); break; }   // T25
       case 'you_and_chosen': { const p = g.table ? chooseOppNow(g, e, ctx) : null; players = seatsFrom([g].concat(p && p.game ? [p.game] : [])); break; }
       case 'each_opponent': case 'any_opp': players = seatsFrom(g.livingOpps().map(p => p.game)); break;
       // "Any number of target opponents each sacrifice …" (Will of the Abzan): every opponent that can be targeted (KNOWN GAP: the
@@ -3765,6 +3773,14 @@ const OPS = {
       for (const o of back) { (o.home || g).addCounter(o, kind, n, by); g.note(`    ${n > 1 ? n + ' ' : 'a '}${kind} counter${n > 1 ? 's' : ''} on ${o.def.name}`); }
       return back.length > 0;
     }
+    // T22: "Return target creature card … to the battlefield. Put a flying counter on it." (read/put_counter.js anaphor 'returned'):
+    // the card the return put onto the battlefield (ctx.last); none came back: nothing
+    if (rd.anaphor === 'returned') {
+      if (ctx.announcing) return false;
+      const back = [].concat(ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield');
+      for (const o of back) { (o.home || g).addCounter(o, kind, n, by); g.note(`    ${n !== 1 ? n + ' ' : 'a '}${kind} counter${n !== 1 ? 's' : ''} on ${o.def.name}`); }
+      return back.length > 0 && n > 0;
+    }
     // "Create a 0/0 … token and put X +1/+1 counters on it" (read/put_counter.js anaphor 'made'): the tokens just made (ctx.last).
     if (rd.anaphor === 'made') {
       if (ctx.announcing) return false;
@@ -4051,7 +4067,7 @@ const OPS = {
     if (rd.form === 'until') {
       const uenv = {};
       if (rd.find && rd.find.shareSac) { uenv.sacTypes = sacTypesOf(g, ctx); if (!uenv.sacTypes) { g.skip(cardName(ctx), 'search: no sacrificed creature on record'); return false; } }
-      const L = g.you.library, k = L.findIndex(o => RSL.fits(rd.find, o.def, uenv));
+      const L = g.you.library, k = L.findIndex(o => RSL.fits(rd.find, defNow(g, o), uenv));
       const seen = k < 0 ? L.slice() : L.slice(0, k + 1), hit = k < 0 ? null : L[k];
       if (seen.length) g.revealed(seen, 'library');
       g.note(`    reveals ${seen.length} card${seen.length === 1 ? '' : 's'}${hit ? ': ' + hit.def.name : ' (none fits)'}`);
@@ -4136,7 +4152,7 @@ const OPS = {
       if (rd.topN) pool = pool.slice(0, rd.topN);
       if (rd.zones.includes('graveyard')) pool = pool.concat(lib.you.graveyard);
       if (rd.zones.includes('hand')) pool = pool.concat(lib.you.hand);
-      let cands = pool.filter(o => RSL.fits(rd.find, o.def, env));
+      let cands = pool.filter(o => RSL.fits(rd.find, defNow(g, o), env));
       let n = rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n === 'amt' ? F.quantity(g, rd.nAmt, ctx, null) : rd.n;
       if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'search: how many'); continue; }
       if (rd.find.diffNames) { const seen = new Set(); cands = cands.filter(o => !seen.has(o.def.name) && seen.add(o.def.name)); }
@@ -4152,7 +4168,7 @@ const OPS = {
       } else if (rd.find.each) {
         // "a Forest card and a Plains card": one card for each description, never the same card twice
         picks = [];
-        for (const alts of rd.find.each) { const cs = cands.filter(o => !picks.includes(o) && RSL.fits(Array.isArray(alts) ? { alts } : alts, o.def, env)); picks = picks.concat([...new Set(ask(cs, 1, rd.upTo ? 0 : Math.min(1, cs.length)))].filter(o => cs.includes(o)).slice(0, 1)); }
+        for (const alts of rd.find.each) { const cs = cands.filter(o => !picks.includes(o) && RSL.fits(Array.isArray(alts) ? { alts } : alts, defNow(g, o), env)); picks = picks.concat([...new Set(ask(cs, 1, rd.upTo ? 0 : Math.min(1, cs.length)))].filter(o => cs.includes(o)).slice(0, 1)); }
       } else picks = ask(cands, Math.min(n, cands.length), must);
       picks = [...new Set(picks)].filter(o => cands.includes(o)).slice(0, n);
       // "with total mana value 6 or less" (Protean Hulk): what fits under the total, in the order chosen
@@ -4850,6 +4866,8 @@ const OPS = {
   extra_turn(g, e, ctx) {
     const rd = e.rd || RXT.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'extra turn: ' + String(rd.unread).slice(0, 80)); }
+    // T25: the gift's extra turn is given by gift.js give() (its record is removed by gift.js parse): never here
+    if (rd.form === 'gift') { if (ctx.announcing) return false; return skip(g, ctx, 'extra turn: the gift\'s turn outside the gift (gift.js)'); }
     // T15: an additional beginning phase (500.8) goes into the turn being taken, right after its current phase
     if (rd.form === 'beginning') {
       if (ctx.announcing) return false;
@@ -9297,7 +9315,11 @@ function runList0(g, list, ctx) {
         const k = Math.max(0, Math.min(max, g.pilot.chooseManaAmount ? g.pilot.chooseManaAmount(g, ctx.src, c, max, e) : 0) | 0);
         if (!k) { ctx.prevDid = false; continue; }
         g.pay(g.planPay(parseCost(('{' + c + '}').repeat(k)))); g.note(`    pays {${c}} × ${k}`);
-        const did = run(g, [Object.assign({}, e, { condition: null, n: { kind: 'fixed', value: k } })], ctx); ctx.prevDid = did; any = any || did; continue;
+        // T25: then the reflexive trigger (603.12) goes on the stack, its target chosen then, "that much" the amount paid
+        const what = String(ctx.abilityText || e.text || '').replace(/^.*?\bwhen (?:you|they|that player) do(?:es)?,\s*/i, '');
+        const eff = Object.assign({}, e, { condition: null, n: { kind: 'fixed', value: k } }); COV.alias(eff, e);
+        g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${what || 'its reflexive trigger'}`, { effects: [eff], carry: carryOf(ctx), evt: ctx.evt });
+        ctx.prevDid = true; any = true; continue;
       } }
     // Tempting offer whose offer is several effects ("Then each opponent may draw a card and create a 1/1 white Rabbit creature
     // token. For each opponent who does, …", Tempt with Bunnies): the effects for each opponent with "may", then the repeat read

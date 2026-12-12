@@ -504,6 +504,10 @@ function read(e, a, def, nested) {
   // (the emblem's static is handed to this reader as the ability: its whole sentence is Omniscience's, read/cost.js 'omni')
   if (/^(?:you may cast spells from your hand )?without paying their mana costs$/.test(own) && /^you may cast spells from your hand without paying their mana costs\.?$/.test(at)) { rd.form = 'by'; rd.by = 'cost_reduction'; return rd; }
   const isStatic = a && a.kind === 'static' && !nested;
+  // T28: "You may cast creature spells from your graveyard using their sneak abilities" (Ninja Teen, level 3; the sneak itself is
+  // granted by the sentence before it, cards.js def.gySneak): the graveyard sneak cast is Game#ninjutsuOptions' (702.190a, cast
+  // in the declare blockers step for the granted cost, returning an unblocked attacker; Class level gated, Game#active minLevel)
+  if (isStatic && def && def.gySneak && /^you may cast creature spells from your graveyard using their sneak abilities\.?$/.test(at) && (!own || /^using their sneak abilities$/.test(own))) { rd.form = 'by'; rd.by = 'keyword:sneak'; return rd; }
   // T20: "exile the bottom card of each opponent's library face down. For as long as those cards remain exiled, you may look at
   // them, you may cast permanent spells from among them, and you may spend mana as though it were mana of any color to cast
   // those spells" (Arvinox): the data keeps only the mana sentence here; the permission is the whole sentence's (its look_at is

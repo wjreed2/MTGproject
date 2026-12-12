@@ -268,6 +268,17 @@ console.log('Kavu Runner / Descendant of Kiyomaro');
   check('Descendant of Kiyomaro: more cards in hand than each opponent: +1/+2 (its lifegain trigger aside)', pd === '2/3' && pt(d) === '3/5', [pd, pt(d)]);
   check('nothing flagged', !skipsOf(me, 'Kavu Runner').length && !skipsOf(me, 'Descendant of Kiyomaro').length, [skipsOf(me, 'Kavu Runner'), skipsOf(me, 'Descendant of Kiyomaro')]);
 }
+// ───────────── Patagia Viper: "sacrifice it unless {U} was spent to cast it" (read/branch.js colour_spent) (38, 11 Dec) ─────────────
+console.log('Patagia Viper');
+for (const withIsland of [true, false]) {
+  const { t, g, put } = pod([['Patagia Viper'], ['Hill Giant']]);
+  const me = g[0];
+  lands(me, put, 'Forest', withIsland ? 3 : 4); if (withIsland) put(me, 'Island');
+  cast(t, me, put, 'Patagia Viper');
+  const on = me.bf.some(o => o.def.name === 'Patagia Viper');
+  check(withIsland ? 'paid with an Island among the lands: {U} was spent, it stays' : 'paid with Forests only: no {U} spent, it is sacrificed', on === withIsland && tokens(me, 'Snake').length === 2, [on, tokens(me, 'Snake').length]);
+  check('nothing flagged', !skipsOf(me, 'Patagia Viper').length, skipsOf(me, 'Patagia Viper'));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {

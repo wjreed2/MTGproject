@@ -16,6 +16,7 @@
 //   commander    "if you control a commander (as you cast this spell)" (903.3d)
 //   opp_cast_colour  an opponent has cast a spell of one of `cols` this turn; control_colour: you control a permanent of one
 //                of `cols`; control_kw: you control a permanent / creature (what) with keyword kw
+//   colour_spent want: the colours (one unit each) that were spent to cast it; neg: "unless"
 //   mana_spent   n: "if N or more mana was spent to cast it" (neg: "unless …")
 //   gy_count     your graveyard: n (none: no), words (card kinds, or: "and/or"): "seven or more cards", "three or more
 //                instant and/or sorcery cards", "no cards"
@@ -155,6 +156,9 @@ const READ = [
   [/^if you control an? (permanent|creature) with (flash|flying|haste|trample|deathtouch|lifelink|vigilance|reach|menace|defender)$/, m => ({ k: 'control_kw', what: m[1], kw: m[2] })],
   // P29: "if {S} of any of that spell's colors was spent to cast it" (Boreal Outrider): a snow source's mana of one of its colours
   [/^if \{s\} of any of (?:that spell'?s|its) colou?rs was spent to cast (?:it|that spell|this spell)$/, () => ({ k: 'snow_spent' })],
+  // "sacrifice it unless {G} was spent to cast it" (Plaxmanta, Patagia Viper, the Invasion 'unless' cycle): each colour from a unit
+  // of the cast's payment (Game#settleSpent obj.spentAs); neg: "unless"
+  [/^(if|unless) ((?:\{[wubrgc]\})+) was spent to cast (?:it|this spell|this creature)$/, m => ({ k: 'colour_spent', want: m[2].match(/[wubrgc]/g).map(c => c.toUpperCase()), neg: m[1] === 'unless' })],
   [/^(if|unless) (?:at least )?(\w+)(?: or more)? mana was spent to cast (?:it|that spell|this spell)$/, m => (num(m[2]) == null ? null : { k: 'mana_spent', n: num(m[2]), neg: m[1] === 'unless' })],
   // ---- what the card or creature is
   // "If it's a land card" (Coiling Oracle), "if it was a creature card", "if that card is a nonland card": the card this
@@ -441,6 +445,8 @@ const READ_TAIL = [
   [/^if you had (?:(\w+) or more ([a-z ,]+?)s|an? ([a-z ,]+?)) enter the battlefield under your control this turn$/, (m, t, raw) => entered(m[1] ? num(m[1]) : 1, m[2] || m[3], raw)],
   // "if an opponent controls four or more lands" (Tectonic Edge), "if an opponent controls a creature with flying" (Groundling
   // Pouncer): some opponent's permanents, counted as "you control …" is for yours
+  // T22: "If an opponent controls a Forest and you control an Island" (Submerge): both halves, each read on its own
+  [/^if (an opponent controls [a-z ]+?) and (you control [a-z ]+)$/, m => { const a = readText('if ' + m[1]), b = readText('if ' + m[2]); return a.k === 'text' || b.k === 'text' ? null : { k: 'and', parts: [a, b] }; }],
   [/^(?:if|as long as) an opponent controls (.+)$/, m => (/\bthat\b|same name|for each|more .* than|\byou\b/.test(m[1]) ? null : { k: 'opp_control', clause: m[1] })],   // ("as long as": Black Scarab)
   [/^(?:if|as long as) no opponent controls (.+)$/, m => (/\bthat\b|same name|for each|more .* than|\byou\b/.test(m[1]) ? null : { k: 'opp_control', clause: m[1], neg: true })],   // Kavu Runner, Skittish Kavu
   [/^(?:if|as long as) you have more cards in (?:your )?hand than each opponent$/, () => ({ k: 'hand_most' })],   // Descendant of Kiyomaro, Secretkeeper
@@ -942,7 +948,8 @@ const isDid = (cond, who) => { const rd = read(cond); return !!rd && rd.k === 'd
 /** A reflexive trigger (603.12): "when you do" / "when they do" / "when that player does", alone. */
 /** RF3: "you may pay {2}. When you do" as one condition (Halana, Kessig Ranger; Snaremaster Sprite): the payment, then a
  *  reflexive trigger (603.12). Mana (no X, no energy) and life only: { mana, life }; any other action: null. */
-const reflexPay = cond => { const m = cond && /^you may pay ((?:\{[^}]+\})+)(?: and (\d+) life)?\. when you do,?$/i.exec(norm(cond.text)); if (!m) return null;
+const reflexPay = cond => { { const a = cond && /^you may pay any amount of \{([wubrgc])\}\. when you do,?$/i.exec(norm(cond.text)); if (a) return { any: a[1].toUpperCase() }; }   // T25: Leyline Tyrant (effects.js flow 9)
+  const m = cond && /^you may pay ((?:\{[^}]+\})+)(?: and (\d+) life)?\. when you do,?$/i.exec(norm(cond.text)); if (!m) return null;
   if (/^(?:\{e\})+$/i.test(m[1]) && !m[2]) return { energy: m[1].length / 3 };            // energy (107.14): the player's counters
   if (/^\{x\}$/i.test(m[1]) && !m[2]) return { x: true };                                  // X chosen and paid as it resolves; X is the trigger's
   return !/\{(?:x|e)\}/i.test(m[1]) ? { mana: m[1].toUpperCase(), life: +m[2] || 0 } : null; };
