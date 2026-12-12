@@ -7046,7 +7046,9 @@ function tapPicks(g, e, ctx, rd, verb) {
       // cannot); "an opponent controls" / "you control" narrow it
       const legal = () => (rd.whose === 'opp' ? [] : g.bf).concat(rd.whose === 'you' ? [] : others())
         .filter(o => fits(o) && !(rd.other && o === ctx.src) && (!rd.untappedOnly || !o.tapped) && legalTarget(g, o, ctx));
-      const n = rd.xQty ? Math.max(0, F.quantity(g, e.n, ctx, 0) || 0) : rd.x ? Math.max(0, ctx.x || 0) : rd.n || 1;   // (xQty: Archipelagore)
+      const q = rd.xQty ? F.quantity(g, e.n, ctx, null) : null;   // T93: an X the amount reader cannot count is a gap, not 0 targets
+      if (rd.xQty && q == null) { g.skip(ctx.src ? ctx.src.def.name : 'tap', 'X not counted: ' + (e.n && e.n.formula || rd.words)); return []; }
+      const n = rd.xQty ? Math.max(0, q) : rd.x ? Math.max(0, ctx.x || 0) : rd.n || 1;   // (xQty: Archipelagore)
       return chosen(g, e, ctx, () => {
         const all = legal();
         if (!all.length || !n) return [];
@@ -7839,7 +7841,7 @@ function scryLike(g, e, ctx, away) {
     if (n <= 0) continue;                                                     // scry 0: no scry event (701.22b)
     if (rd.may && h.pilot && h.pilot.chooseMay && ctx.mayAsked !== e && !h.pilot.chooseMay(h, ctx, (h === g ? '' : h.name + ': ') + rd.words)) continue;
     const r = scryCards(h, n, away);
-    h.emit('scry_or_surveil', { kind: e.op, n, bottom: away === 'library' ? r.gone.length : 0, gone: r.gone.length });
+    h.emit('scry_or_surveil', Object.assign({ kind: e.op, n, bottom: away === 'library' ? r.gone.length : 0, gone: r.gone.length }, away === 'library' && r.gone.length ? { amount: r.gone.length } : {}));   // T93: amount = the cards put on the bottom ("exile that many": The Temporal Anchor, the only "that many" scry trigger)
     if (h !== g && h.flush) h.flush();
     any = true;
   }

@@ -77,7 +77,10 @@ function listOf(effs, out) {
 function cardFacts(def) {
   if (!def) return {};
   if (def._exileFacts) return def._exileFacts;
-  const dt = lc(def.text);
+  // (T93: the card's own name stands for "this permanent": "cards exiled with The Temporal Anchor", "exiled with Valgavoth")
+  const nm = lc(String(def.frontName || def.name || '').split(' // ')[0]), short = nm.split(',')[0].trim();
+  let dt = lc(def.text);
+  for (const x of [nm, short]) if (x && x.length > 2) dt = dt.split('exiled with ' + x).join('exiled with ~');
   const f = {
     // P53d: an Imprint card's exile is linked to it (607.2a) whatever its other lines call the card ("exiled with it", "the
     // exiled card's card types": Myr Welder, Mirror Golem)
@@ -222,7 +225,7 @@ function classify(e, rd, w, at, def, a) {
     const um = /\buntil (?:that player has exiled|they have exiled|you exile) cards with total mana value (\d+) or greater\b/.exec(w + ' ' + lc(e.n && e.n.formula));
     if (um && e.condition && /^until (?:that player has exiled|they have exiled|you exile) cards with total mana value \d+ or greater(?: this way)?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
     // T20: "exile the bottom card of each opponent's library" (Arvinox): from the bottom (rd.bottom)
-    const bottom = /\bthe bottom card of\b/.test(w) || undefined;
+    const bottom = /\bthe bottom card of\b|\bcards? from the bottom of\b/.test(w) || undefined;   // (T93: "exile that many cards from the bottom of your library", The Temporal Anchor)
     // T53: "… until they exile an instant or sorcery card" (Chaos Wand, Dazzling Sphinx, The Borg Queen, Venture Forth): exile
     // until a card of one of those types (`untilType`: { any: [types], legendary, nonland }); before, the data's amount (1) was
     // used and one card was exiled whatever it was
