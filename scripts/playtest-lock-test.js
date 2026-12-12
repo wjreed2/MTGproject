@@ -774,6 +774,20 @@ async function poolTests() {
     check(`${k}: a read one is plain keyword:${k}`, !L.partsOf(p).has('words:keyword:' + k) && L.partsOf(p).has('keyword:' + k), [...L.partsOf(p)]);
   }
 }
+// T39: a transforming card's back face and a prepare card's spell are played (Game#transform, Game#castPrepared): their
+// parts are the card's (an unread "as this transforms" replacement on the back face kept Sephiroth's emblem silent)
+{
+  const face = abilities => ({ name: 'Back', keywords: new Map(), abilities, restrictions: [], additional: [], alternative: [] });
+  const front = { name: 'Front', keywords: new Map(), restrictions: [], additional: [], alternative: [], abilities: [{ kind: 'triggered', trigger: { event: 'etb' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] };
+  const odd = { kind: 'replacement', replaces: { event: 'transforms' }, text: 'As this creature transforms into Back, it becomes a copy of a creature card exiled with it.', effects: [{ op: 'clone' }] };
+  check('T39: a back face\'s parts are the card\'s (words:replacement from an unread back-face replacement)', L.partsOf(Object.assign({}, front, { backDef: face([odd]) })).has('words:replacement') && !L.partsOf(front).has('words:replacement'), [...L.partsOf(Object.assign({}, front, { backDef: face([odd]) }))]);
+  check('T39: a prepared spell\'s parts are the card\'s', L.partsOf(Object.assign({}, front, { prepDef: face([{ kind: 'static', effects: [{ op: 'search_library', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Search your library for a card, put that card into your hand, then shuffle.' }] }]) })).has('search_library'));
+  // read/trigger_leave.js: a qualifier its last-known check does not test is unread, never ignored
+  const TL = require('../engine2/sim/read/trigger_leave');
+  const dies = t => TL.read({ a: { kind: 'triggered', trigger: { event: 'dies' }, text: t, effects: [] } }, { name: 'X' });
+  check('T39: "with power or toughness 1 or less" dies is read (Arnyn)', !dies('Whenever a creature you control with power or toughness 1 or less dies, you gain 1 life.').unread, dies('Whenever a creature you control with power or toughness 1 or less dies, you gain 1 life.'));
+  check('T39: "with power equal to its toughness" dies is read and tested', (r => !r.unread && JSON.stringify(r).includes('pEqT'))(dies('Whenever a creature you control with power equal to its toughness dies, you gain 1 life.')));
+}
 poolTests().catch(e => { failed++; console.log('FAIL the lock\'s sparring decks: ' + ((e && e.stack) || e)); }).then(() => {
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

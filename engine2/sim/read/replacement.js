@@ -178,6 +178,11 @@ function one(rec, def) {
   let m;
   // K4: "~ enters prepared" (722.3a): cards.js def.entersPrepared, Game#move (keyword.js SPECIAL.prepared)
   if (/^~ enters prepared$/.test(t) && def && def.layout === 'prepare') return { form: 'by', by: 'prepared', cls: { kind: 'read_elsewhere' } };
+  // T39: "As this creature transforms into <this face>, you get an emblem with "…"" (Super Nova): Game#transform runs the
+  // effects as this face turns up (no stack); each must be an emblem grant_ability reads. Other "as … transforms into"
+  // riders (choose an opponent, attach, become a copy) stay unread.
+  if (/^as ~ transforms into ~, you get an emblem with "[^"]+"$/.test(t) && effs.length && effs.every(e => { if (!e || e.op !== 'grant_ability') return false; let r = null; try { r = require('./grant_ability').read(e, a, def); } catch (_) { r = null; } return !!r && r.form === 'emblem' && !r.unread; }))
+    return { form: 'as_transform', cls: { kind: 'read_elsewhere' } };
   // damage prevented or redirected: the prevention reader's (def.rdPrev)
   if (PD.VERB.test(t) && /\bdamage\b/.test(t)) {
     const pe = effs.find(x => x.op === 'prevent_damage');

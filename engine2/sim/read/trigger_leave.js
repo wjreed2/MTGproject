@@ -87,6 +87,8 @@ function readSubject(subj, rd) {
   if (f.unread) return { unread: subj };
   rd.alts = f.alts; Object.assign(rd.adj, f.adj, p.adj);
   if (rd.adj.other) { rd.other = true; delete rd.adj.other; }
+  // T39: a qualifier lkiFits does not test would be ignored in play (the trigger fires for any object): unread instead
+  for (const x of [rd.adj].concat((rd.alts || []).map(y => y && y.adj).filter(Boolean))) if (Object.keys(x).some(k => x[k] != null && x[k] !== false && !LKI_ADJ.has(k))) return { unread: subj };
   if (f.whose === 'own') rd.owner = 'you'; else if (f.whose === 'opp_own') rd.owner = 'opp';
   else if (f.whose) { if (rd.whose && rd.whose !== f.whose) return { unread: subj }; rd.whose = f.whose; }
   if (f.whose === 'enchanted') return { unread: subj };
@@ -253,6 +255,8 @@ function viewOf(g, o, F) {
     colours: d.colors || [], kws: new Set(), power: d.basePower, toughness: d.baseToughness, counters: {}, faceDown: false, commander: !!o.isCommander, mv: d.mv || 0 };
 }
 const CARD_TYPES = new Set(['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent', 'kindred', 'tribal', 'instant', 'sorcery']);
+// T39: every qualifier lkiFits tests (keep in step with it)
+const LKI_ADJ = new Set(['token', 'card', 'legendary', 'snow', 'basic', 'historic', 'outlaw', 'commander', 'named', 'untapped', 'tapped', 'colours', 'notColours', 'colourless', 'multicolour', 'notTypes', 'notSubs', 'kws', 'notKws', 'mv', 'power', 'toughness', 'pt', 'tGtP', 'pEqT', 'powOrTough', 'basePT', 'basePower', 'counter', 'attacking', 'blocking', 'state', 'dealtBy', 'faceDown', 'chosenType']);
 function cmp(v, c) { return c.op === '>=' ? v >= c.n : c.op === '<=' ? v <= c.n : c.op === '>' ? v > c.n : c.op === '<' ? v < c.n : v === c.n; }
 function lkiFits(v, a, alts, src, g) {
   const isType = t => (t === 'permanent' ? !v.types.has('instant') && !v.types.has('sorcery') : t === 'creature' ? v.creature : t === 'land' ? v.land : v.types.has(t));
@@ -284,6 +288,11 @@ function lkiFits(v, a, alts, src, g) {
   if (a.toughness && !cmp(v.toughness || 0, a.toughness)) return false;
   if (a.pt && !(v.power === a.pt[0] && v.toughness === a.pt[1])) return false;
   if (a.tGtP && !(v.toughness > v.power)) return false;
+  // T39: qualifiers read/trigger_etb.js readFilter gives that this check once ignored (LKI_ADJ below makes any other loud)
+  if (a.pEqT && v.power !== v.toughness) return false;
+  if (a.powOrTough && !(cmp(v.power || 0, a.powOrTough) || cmp(v.toughness || 0, a.powOrTough))) return false;
+  if (a.basePT && !(v.def && v.def.basePower === a.basePT[0] && v.def.baseToughness === a.basePT[1])) return false;
+  if (a.basePower != null && !(v.def && v.def.basePower === a.basePower)) return false;
   if (a.counter && !(a.counter === 'any' ? Object.values(v.counters || {}).some(n => n > 0) : (v.counters || {})[a.counter] > 0)) return false;
   if (a.attacking && !v.attacking) return false;
   if (a.state === 'equipped' && !v.equipped) return false;

@@ -519,8 +519,16 @@ for (const who of ['AI', 'person']) {
   g.gainLife(1); resolveAll(t);
   check('  you gain life for the first time this turn: it becomes prepared', o.prepared === true, o.prepared);
 }
-for (const name of ['Skycoach Waypoint']) {
-  const v = defOf(name).rdKw.prepared; check(`${name}: a "becomes prepared" wording not read is unread (parked)`, !!(v && v.unread), v);
+{ // T39: "{3}, {T}: Target creature becomes prepared." is read now (read/grant_keyword.js rd.target; effects.js prepares the
+  // chosen creature, one with a prepare spell, 722.3a): the row that parked it is a played row
+  const SW = 'Skycoach Waypoint', LC = 'Leech Collector // Bloodletting';
+  check(`${SW}: "Target creature becomes prepared" is read (no longer parked)`, !(defOf(SW).rdKw.prepared || {}).unread, defOf(SW).rdKw.prepared);
+  const { t, g, put } = pod([SW, LC, 'Forest'], [], []);
+  const w = put(g, SW), lc = put(g, LC); lands(g, put, 'Forest', 3); resolveAll(t); lc.prepared = false;
+  const r = activate(g, w, /becomes prepared/i);
+  check(`${SW}: activated ({3}, {T}) (${r})`, r === true, r);
+  check(`${SW}: ${LC} became prepared`, lc.prepared === true, lc.prepared);
+  check(`${SW}: no gaps`, !(g.skips && g.skips.has(SW)), g.skips && [...g.skips.entries()]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
