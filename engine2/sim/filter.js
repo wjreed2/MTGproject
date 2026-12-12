@@ -1052,7 +1052,7 @@ function quantity0(g, n, ctx, dflt) {
     const evt = ctx && ctx.evt;
     let q;
     // Devotion: mana symbols of that colour among the costs of your permanents ("that color": your best one).
-    if ((q = /your devotion to (white|blue|black|red|green|that colou?r)/.exec(ft))) {
+    if ((q = /your devotion to (white|blue|black|red|green|that colou?r)/.exec(ft) || /^devotion to (white|blue|black|red|green)$/.exec(ft))) {   // T18: the data's bare 'devotion to green' (Renata)
       const dev = c => g.bf.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(p => p.includes(c)).length, 0);
       return /that/.test(q[1]) ? (ctx && ctx.chosenColor ? dev(ctx.chosenColor) : Math.max(0, ...['W', 'U', 'B', 'R', 'G'].map(dev))) : dev(DEVOTION[q[1]]);
     }

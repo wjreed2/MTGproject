@@ -473,6 +473,9 @@ function formOf(a, e, def) {
   if (/\bbecomes? the monarch\b/i.test(text)) return { form: 'monarch' };
   if (/\bbecomes? a coward\b/i.test(text)) return { form: 'coward' };
   if (/additional lands? this turn/i.test(text)) return { form: 'extra_land_turn' };
+  // T18 (606.3): "You may activate the loyalty abilities of planeswalkers you control twice this turn rather than only once" (Urza
+  // Assembles the Titans' chapter III): g.pwTwiceKey, read by Game#loyaltyOptions (the static "each turn" is restriction.js rdr.pwTwice)
+  if (/^you may activate the loyalty abilities of planeswalkers you control twice this turn rather than only once\.?$/i.test(text.trim())) return { form: 'pw_twice' };
   if (/^(then )?goad (target|each|all|up to|that|it\b|them\b)/i.test(text.trim())) return { form: 'goad' };
   if (gr && gr.kind === 'static' && sub.length && sub.every(x => (x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword) || restrictionKeywords(x, { text })) && !sub.some(x => x.condition)) return untilOf(e) === 'eot' && !e.condition && !/ and each other /i.test(String((obj && obj.text) || '')) ? { form: 'static_now' } : null;   // for good, or "unless …": not read
   const until = untilOf(e);

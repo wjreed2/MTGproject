@@ -115,6 +115,9 @@ const LOCKS = [
   // control can't have -1/-1 counters put on them." (Melira: its controller's). Game#putCounters asks Table#counterBanWhy.
   [/(?:^|\n|\. )counters can'?t be put on ((?:artifacts|creatures|enchantments|lands|planeswalkers)(?:(?:,|,? or) (?:artifacts|creatures|enchantments|lands|planeswalkers))*)\./i, m => ({ kind: 'no_counters', all: true, types: permTypes(m[1]), ckind: null, words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
   [/(?:^|\n|\. )creatures (your opponents control|you control) can'?t have (?:([+-]1\/[+-]1) )?counters put on them\./i, m => ({ kind: 'no_counters', you: /^you control/i.test(m[1]) || undefined, types: ['creature'], ckind: m[2] || null, words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
+  // T18 (122.1, 122.6): "Players can't get counters." (Solemnity: every player's): Game#givePlayerCounter and the direct poison
+  // paths (infect, toxic, poisonous) ask Game#playerCounterBan.
+  [/(?:^|\n|\. )players can'?t get counters\./i, m => ({ kind: 'no_player_counters', all: true, words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
   [/your opponents can'?t gain life/i, () => ({ kind: 'no_lifegain' })],
   [/players can'?t gain life/i, () => ({ kind: 'no_lifegain', all: true })],
   [/each opponent can'?t draw more than one card each turn/i, () => ({ kind: 'one_draw' })],
@@ -400,13 +403,20 @@ const NO_REGEN = /^(?:it|they|that creature|those creatures|the destroyed creatu
 const NO_REGEN_TURN = /^(?:it|that creature|this creature|target creature|those creatures|a creature dealt damage this way|the creature dealt damage)? ?can'?t be regenerated this turn\b/i;
 const noRegenIn = t => /\b(?:it|they|that creature|those creatures) can'?t be regenerated\b/i.test(String(t || ''));
 const untapsNot = t => /doesn'?t untap|don'?t untap/i.test(String(t || ''));
-const LOSE_KW = '(hexproof|indestructible|flying|trample|shroud|vigilance|reach|lifelink|deathtouch|menace|first strike|double strike|haste|defender|ward|shadow|flanking|infect)';
+const LOSE_KW = '(hexproof|indestructible|flying|trample|shroud|vigilance|reach|lifelink|deathtouch|menace|first strike|double strike|haste|defender|ward|shadow|flanking|infect|protection)';   // T18: protection (every 'protection from'; table.js protTexts honours ch.noProt)
 // P54d: 'loses' too (one creature: "That creature loses flying until end of turn", "This creature gets -2/+2 and loses flying")
-const LOSE_RE = new RegExp('^(?:[a-z ,/+0-9-]+ )?loses? ' + LOSE_KW + '((?:,? (?:and )?' + LOSE_KW + ')*)(?: until end of turn| until your next turn)?\\.?$', 'i');
+// T18: "... and can't have hexproof or shroud" (Arcane Lighthouse) after the loss: the same keywords, already kept off after every gain
+// until the loss ends (Game#chars mods loseKw), so it is the loss itself (loseKws checks the second list is within the first).
+const LOSE_RE = new RegExp('^(?:[a-z ,/+0-9-]+ )?loses? ' + LOSE_KW + '((?:,? (?:and )?' + LOSE_KW + ')*)(?: and can\'?t have(?: or gain)? ' + LOSE_KW + '((?:,? (?:or|and) ' + LOSE_KW + ')*))?(?: until end of turn| until your next turn)?\\.?$', 'i');
 // P54d: a static's loss ("Equipped creature gets +10/+10 and loses flying", "Creatures your opponents control lose flying and can't
 // have or gain flying"): pseudo-keywords lose:<kw> on what it applies to; Game#chars removes <kw> after every gain.
 const LOSE_ST = new RegExp('^(?:[a-z ,/+0-9-]+ )?loses? ' + LOSE_KW + '((?:,? (?:and )?' + LOSE_KW + ')*)(?: and can\'?t have or gain ' + LOSE_KW + ')?\\.?$', 'i');
-function loseKws(t, re) { const m = re.exec(String(t || '').trim()); return m ? (m[1] + ' ' + (m[2] || '')).toLowerCase().match(new RegExp(LOSE_KW, 'g')) : null; }
+function loseKws(t, re) {
+  const m = re.exec(String(t || '').trim()); if (!m) return null;
+  const lost = (m[1] + ' ' + (m[2] || '')).toLowerCase().match(new RegExp(LOSE_KW, 'g'));
+  if (re === LOSE_RE && m[3]) { const kept = (m[3] + ' ' + (m[4] || '')).toLowerCase().match(new RegExp(LOSE_KW, 'g')); if (!kept.every(k => lost.includes(k))) return null; }
+  return lost;
+}
 // Each entry: [kind test (null: any), pattern over the words (e.text, or a list of words), builder]. Order matters (the first wins),
 // exactly as OPS.restriction tried them.
 function onResolution(e, at, ot) {
@@ -426,8 +436,12 @@ function onResolution(e, at, ot) {
   if (/^it can'?t be blocked by creatures of that colou?r this turn\.?$/i.test(t)) return { form: 'no_block_colour' };
   if (/^(?:this creature|it|~) assigns no combat damage this turn\.?$/i.test(t)) return { form: 'no_combat_dmg' };
   // P54d: "That permanent loses indestructible until end of turn" (Rebel Salvo: the words filed on the object, none on the effect)
-  if (k === 'loses_abilities') { const l = loseKws(t || ot, LOSE_RE); if (l) return { form: 'lose_kw', loseKw: l }; }
+  if (k === 'loses_abilities' || (k === 'other' && /^lose /i.test(t))) { const l = loseKws(t || ot, LOSE_RE); if (l) return { form: 'lose_kw', loseKw: l }; }
   if (k === 'must_attack' && /^attacks during its controller'?s next combat phase if able\.?$/i.test(t)) return { form: 'attack_next_combat' };
+  // T18 (606.3): "You may activate the loyalty abilities of planeswalkers you control twice this turn rather than only once" (Urza
+  // Assembles the Titans' chapter III): Game#loyaltyOptions reads g.pwTwiceKey. The static ("each turn", Oath of Teferi) is the
+  // printed rule rdr.pwTwice.
+  if (/^you may activate the loyalty abilities of planeswalkers you control twice this turn rather than only once\.?$/i.test(t || at.replace(/^[iv]+ — /i, ''))) return { form: 'pw_twice' };
   // P54g: one player (508.1d): "<this creature / its name> attacks that player this combat if able" after "choose an opponent at
   // random" (not "... that this creature didn't attack": Territorial Hellkite), and "Target creature an opponent controls attacks
   // you this turn if able" (Alluring Siren). OPS.restriction form attack_at.
@@ -532,7 +546,10 @@ function onceOf(e, a, at, t, def) {
     case 'spend_only': return { form: 'spend_only' };
     case 'loses_abilities': { const l = loseKws(t, LOSE_RE); return l ? { form: 'lose_kw', loseKw: l } : { form: 'lose_kw', unread: t }; }
     // "Your opponents can't gain life this turn" (Roiling Vortex), "Target player can't gain life this turn"
-    case 'cant_gain_life': return (/\bcan'?t gain life\b/i.test(t || at) || (!(t || at).trim() && e.duration === 'eot')) && (!e.duration || e.duration === 'eot' || /this turn/i.test(t || at)) ? { form: 'life_ban' } : null;
+    // T18: "that player / they can't gain life for the rest of the game" (Stigma Lasher: the event's player; Screaming Nemesis: the
+    // player its damage was dealt to, ctx.dealtTo): Table lifeBans with turn 'game' (Game#noGain)
+    case 'cant_gain_life': if (/^(?:that player|they) can'?t gain life for the rest of the game\.?$/i.test(t.trim())) return { form: 'life_ban', game: true, that: true };
+      return (/\bcan'?t gain life\b/i.test(t || at) || (!(t || at).trim() && e.duration === 'eot')) && (!e.duration || e.duration === 'eot' || /this turn/i.test(t || at)) ? { form: 'life_ban' } : null;
     // "You can't lose life this turn" (Courageous Resolve), "Players can't lose life this turn" (Everybody Lives!): Table lossBans
     // with no words in hand (a spell's ability read without its text) the data's kind and duration say it
     case 'cant_lose_life': return (/\bcan'?t lose life\b/i.test(t || at) || (!(t || at).trim() && e.duration === 'eot')) && (!e.duration || e.duration === 'eot' || /this turn/i.test(t || at)) ? { form: 'loss_ban' } : null;
@@ -653,6 +670,7 @@ function readByPrinted(e, a, def) {
     if (r.maxHand != null && /maximum hand size is/.test(t)) return true;
     if (r.maxHandDelta && /^your maximum hand size is (?:reduced|increased) by \w+\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.keepsAura && /doesn'?t remove/.test(t)) return true;
+    if (r.pwTwice && /loyalty abilities of planeswalkers you control twice each turn/.test(t)) return true;
     if (r.landsUntapped && /enter untapped/.test(t)) return true;
     if ((r.noCountersSelf || r.noCountersEnchanted) && /can'?t have counters put on/.test(t)) return true;
     if (r.crewByToughness && /crews vehicles using its toughness/.test(t)) return true;
@@ -806,6 +824,9 @@ function printed(def) {
     // P54d: "Your maximum hand size is reduced / increased by N" (Thought Eater, Trusted Advisor): added after the set size (Game#maxHandSize)
     maxHandDelta: (re => { let n = 0, m; while ((m = re.exec(text))) { const k = NUM[m[2].toLowerCase()] != null ? NUM[m[2].toLowerCase()] : +m[2]; if (Number.isFinite(k)) n += m[1].toLowerCase() === 'reduced' ? -k : k; } return n || undefined; })(/(?:^|\n)your maximum hand size is (reduced|increased) by (\w+)\.(?:\n|$)/gi),
     maxHand: (m => (m ? (NUM[m[1].toLowerCase()] != null ? NUM[m[1].toLowerCase()] : /^\d+$/.test(m[1]) ? +m[1] : null) : null))(/\byour maximum hand size is (\w+)\b/i.exec(text)),
+    // T18 (606.3): Oath of Teferi, "You may activate the loyalty abilities of planeswalkers you control twice each turn rather than
+    // only once." (Game#loyaltyOptions)
+    pwTwice: /(?:^|\n|\. )you may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once\./i.test(text),
     // Flickering Ward: "This effect doesn't remove this Aura" (table.js protTexts, 704.5m).
     keepsAura: /this effect doesn'?t remove/i.test(text),
     // Spelunking: "Lands you control enter untapped" (Game#rules landsUntapped).
@@ -1279,6 +1300,15 @@ function otherCard(r, def) {
   if ([].concat(def && def.abilities || []).some(a => a && a.rdSpendText && lc(a.rdSpendText).replace(/\.$/, '').trim() === t)) return { form: 'by', by: 'add_mana' };
   // "You have no maximum hand size" (Game#noMaxHand reads the printed line).
   if (/^you have no maximum hand size$/.test(t)) return { form: 'no_max_hand' };
+  // T18: "This spell can't be copied" (See Double, Display of Power, Choreographed Sparks) and "This ability can't be copied [and X
+  // can't be 0]" (Gogo): effects.js copyStackSpell / copyStackAbility make no copy of it (noCopyOf). An ability's rule names the
+  // one ability whose words hold it (rd.abText, compared whole); "X can't be 0" of an ability's mana X is the activated part's.
+  { const m = /^this (spell|ability) can'?t be copied(?: and x can'?t be 0)?$/.exec(t);
+    if (m && m[1] === 'spell') return def && !def.isPermanent ? { form: 'no_copy', what: 'spell' } : { unread: text };
+    if (m) { const acts = [].concat(def && def.abilities || []).map(a => a && (a.a || a)).filter(a => a && a.kind === 'activated' && lc(a.text).includes(w));
+      const xOk = !/x can'?t be 0/.test(t) || acts.every(a => /\{x\}/.test(lc(String(a.text || '').split(':')[0])));
+      if (acts.length === 1 && xOk) return { form: 'no_copy', what: 'ability', abText: lc(acts[0].text) };
+      return { unread: text }; } }
   // "X can't be 0." (107.3, a rule of the X the card's own cost names). A spell with {X} in its mana cost: { form: 'x_min',
   // xMin: 1 }; Game#castable and legal.js (the person's seat, whose X may otherwise be 0) take the least X from xMinOf(def).
   // An activated ability with X in its cost: Game#activatable never takes X = 0 for a mana X or "sacrifice X" cost (the
@@ -1323,6 +1353,13 @@ const CARD_READ = {
   cast_timing: timingCard,
 };
 /** The least X a spell's caster may choose (0 unless the card says "X can't be 0": read as form 'x_min'). */
+/** T18: does a card's own rule forbid copying this stack item ("This spell / ability can't be copied": otherCard form no_copy)? */
+function noCopyOf(it) {
+  const d = it && (it.kind === 'spell' ? it.obj && it.obj.def : it.src && it.src.def);
+  if (!d) return false;
+  const abText = it.kind === 'ability' && it.ctx && it.ctx.rec && it.ctx.rec.a ? lc(it.ctx.rec.a.text) : null;
+  return (d.restrictions || []).some(r => r && (r.kind || 'other') === 'other' && (x => x.form === 'no_copy' && (x.what === 'spell' ? it.kind === 'spell' : it.kind === 'ability' && abText === x.abText))(cardRead(r, d)));
+}
 function xMinOf(def) { return (def && def.restrictions || []).some(r => r && (r.kind || 'other') === 'other' && cardRead(r, def).form === 'x_min') ? 1 : 0; }
 /** A static ability that is only a printed self-lure, "All creatures able to block this creature do so." (Nath's Elite): the data
  *  files it as a must_block restriction effect; cards.js moves it to the card's restrictions (mblkCard reads it). */
@@ -1378,4 +1415,4 @@ function rdr(def) { return def ? (def.rdr || (def.rdr = printed(def))) : null; }
 /** e.rd, read now if the effect was built after the card was loaded (a granted or runtime effect). */
 function of(e, a, where) { return (e.rd && (!a || !a.text || e.rd.key.indexOf('|' + String(a.text || '') + '|') >= 0)) ? e.rd : read(e, a || {}, null, where || 'spell'); }
 
-module.exports = { selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

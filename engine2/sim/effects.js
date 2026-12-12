@@ -501,6 +501,7 @@ function copyStackSpell(g, item, n, why, opts) {
   const T = g.table, orig = item.obj;
   let d = copyFace(orig.def);
   if (!n || n < 1) return false;
+  if (RS.noCopyOf(Object.assign({ kind: 'spell' }, item))) { g.note(`    ${orig.def.name} can't be copied: no copy`); return false; }   // T18: "This spell can't be copied"
   if (opts.except && opts.except.colour) d = Object.assign(Object.create(d), { colors: [opts.except.colour] });
   const twin = opts.noTwin ? 0 : g.bf.filter(o => !o.neutered && !o.phasedOut && o.def.rdTwin).length;
   n = Math.min(n + twin, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
@@ -562,6 +563,7 @@ function copyGains(g, t, gains) {
 /** Copies of an ability on the stack (707.10): same source, same effects, its targets kept or chosen again (copyTargets). */
 function copyStackAbility(g, it, n, newT) {
   const T = g.table;
+  if (RS.noCopyOf(it)) { g.note(`    ${it.src ? it.src.def.name + "'s ability" : 'that ability'} can't be copied: no copy`); return false; }   // T18 (Gogo)
   for (let i = 0; i < n; i++) {
     g.note(`    copy ${it.label || (it.src && it.src.def.name)}'s ability`);
     const c2 = Object.assign({}, it.ctx, { picked: null, announced: null, announcing: false, tpPick: null, tpLast: undefined, tpFollow: null, anyPick: null, pickMoves: null });
@@ -4348,6 +4350,7 @@ const OPS = {
         return true;
       }
       case 'extra_land_turn': return extraLandThisTurn(g, e, ctx);
+      case 'pw_twice': if (ctx.announcing) return false; g.pwTwiceKey = g.turnKey; g.note('    loyalty abilities may be activated twice this turn'); return true;   // T18 (Game#loyaltyOptions)
       case 'goad': return OPS.goad(g, e, ctx);   // goad filed as a grant
       // A granted static ability until end of turn ('Target creature gains "This creature can't be blocked" until end of
       // turn'): its effects, aimed where the grant is.
@@ -5457,6 +5460,7 @@ const OPS = {
       return on.length > 0;
     }
     if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban', 'loss_ban', 'land_ban'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
+    if (rd.form === 'pw_twice') { if (ctx.announcing) return false; g.pwTwiceKey = g.turnKey; g.note('    loyalty abilities may be activated twice this turn'); return true; }   // T18 (Game#loyaltyOptions)
     // A form that needs what the ability did before (a vow counter, a countered ability, removed attackers) and found none.
     if (rd.form) return false;
     if (rd.unread && !ctx.announcing) return skip(g, ctx, 'restriction (' + rd.k + ') not read: ' + String(rd.unread).slice(0, 70));
@@ -5932,9 +5936,12 @@ function restrictOnce(g, e, ctx, rd) {
     case 'life_ban': case 'loss_ban': {
       if (ctx.announcing || !g.table) return false;
       const T = g.table, who = e.target && e.target.who, list = rd.form === 'life_ban' ? 'lifeBans' : 'lossBans';
-      const seats = who === 'you' ? [g] : who === 'each_player' ? T.games.filter(x => !x.eliminated) : who === 'target_player' || who === 'target_opponent' ? [playerPickOf(g, e, ctx)].filter(Boolean) : g.livingOpps().map(p => p.game).filter(Boolean);
-      (T[list] = (T[list] || []).filter(b => b.turn === T.turnId())).push({ turn: T.turnId(), seats: new Set(seats.map(x => x.seat)), src: cardName(ctx) });
-      g.note(`    ${seats.map(x => x.name).join(', ')} can't ${rd.form === 'life_ban' ? 'gain' : 'lose'} life this turn`);
+      // T18 (rd.that): "they" = the players this ability's damage was dealt to (ctx.dealtTo), else the event's player
+      const thatSeats = () => { const d = (ctx.dealtTo || []).map(x => (x && x.you ? x : x && x.game)).filter(x => x && x.you); if (d.length) return [...new Set(d)]; const p = thatOppOf(g, ctx); return p && p.game ? [p.game] : []; };
+      const seats = rd.that ? thatSeats() : who === 'you' ? [g] : who === 'each_player' ? T.games.filter(x => !x.eliminated) : who === 'target_player' || who === 'target_opponent' ? [playerPickOf(g, e, ctx)].filter(Boolean) : g.livingOpps().map(p => p.game).filter(Boolean);
+      if (rd.that && !seats.length) return skip(g, ctx, "restriction: no player for 'that player / they'");
+      (T[list] = (T[list] || []).filter(b => b.turn === T.turnId() || b.turn === 'game')).push({ turn: rd.game ? 'game' : T.turnId(), seats: new Set(seats.map(x => x.seat)), src: cardName(ctx) });
+      g.note(`    ${seats.map(x => x.name).join(', ')} can't ${rd.form === 'life_ban' ? 'gain' : 'lose'} life ${rd.game ? 'for the rest of the game' : 'this turn'}`);
       return seats.length > 0;
     }
     // P54d: "Target player can't play lands this turn" (Turf Wound): Game#landBanWhy reads T.landBans
@@ -10494,4 +10501,4 @@ for (const op of Object.keys(OPS)) {
     return r;
   };
 }
-module.exports = { pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
+module.exports = { pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };

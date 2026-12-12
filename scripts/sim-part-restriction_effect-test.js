@@ -84,6 +84,9 @@ function runRow(r) {
   if (r.how === 'legend') return legendRow(r, tag);
   if (r.how === 'nowin') return nowinRow(r, tag);
   if (r.how === 'ctr') return ctrRow(r, tag);
+  if (r.how === 'pctr') return pctrRow(r, tag);
+  if (r.how === 'pw2') return pw2Row(r, tag);
+  if (r.how === 'gamegain') return gameGainRow(r, tag);
   if (r.how === 'hex') return hexRow(r, tag);
   const t = scene([r.card, r.victim, 'Prodigal Sorcerer']), [g, h] = t.games;
   if (r.how === 'aura' || r.how === 'aura_none' || r.how === 'haste') {
@@ -442,17 +445,19 @@ function loseRow(r, tag) {
   const dirty = () => { for (const x of t.games) x.dirty(); t.crossDirty = true; t.epoch = (t.epoch || 0) + 1; };
   const seatOf = v => v.home || t.games.find(x => x.bf.includes(v)) || h;
   const has = (v, kw) => seatOf(v).chars(v).keywords.has(kw);
-  for (const [i, v] of vs.entries()) check(`${tag}${v.def.name} has ${r.kw} before`, has(v, r.kw));
+  // T18: r.protFrom: a card (in seat 0's deck) the victims' protection stops; "loses protection" lets it through (table.js protTexts)
+  const pf = r.protFrom && g.you.library.find(x => x.def.name === r.protFrom), prot = v => require('../engine2/sim/table').protectedFrom(seatOf(v), v, pf);
+  for (const [i, v] of vs.entries()) check(`${tag}${v.def.name} has ${r.kw} before`, pf ? prot(v) : has(v, r.kw));
   let src = null;
   if (r.src === 'attach') { src = inHand(g, r.card); g.move(src, 'battlefield', { attachTo: vs[0] }); g.flush(); if (src.attachedTo !== vs[0]) src.attachedTo = vs[0]; dirty(); }
   else if (r.src === 'static') { src = put(g, r.card); dirty(); }
   else if (r.src === 'spell') { lands(g, 6, 'Mountain'); lands(g, 2, 'Plains'); const o = inHand(g, r.card), info = g.castable(o, 'hand'); check(`${tag}castable`, !!info); g.cast(o, info); t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); dirty(); }
   else if (r.src === 'act') { src = r.victims[0] === r.card ? vs[0] : put(g, r.card); lands(g, 6, 'Island'); const rec = src.def.activated[r.ab || 0], info = src.def.activated[r.ab || 0] && g.activatable(src, rec); check(`${tag}activatable`, !!info); g.activate(src, rec, info); t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); dirty(); }
   if (process.env.DBG) console.log(g.log.slice(-12).map(x => typeof x === 'string' ? x : JSON.stringify(x)).join('\n'), [...g.skips]);
-  for (const [i, v] of vs.entries()) { const want = r.loses[i]; if (v.zone !== 'battlefield') { check(`${tag}${v.def.name} still there`, false); continue; } check(`${tag}${v.def.name} (seat ${t.games.indexOf(seatOf(v))}) ${want ? 'loses' : 'keeps'} ${r.kw}`, has(v, r.kw) === !want); }
+  for (const [i, v] of vs.entries()) { const want = r.loses[i]; if (v.zone !== 'battlefield') { check(`${tag}${v.def.name} still there`, false); continue; } check(`${tag}${v.def.name} (seat ${t.games.indexOf(seatOf(v))}) ${want ? 'loses' : 'keeps'} ${r.kw}`, (pf ? prot(v) : has(v, r.kw)) === !want); }
   if (r.regrant) { const v = vs[r.loses.indexOf(true)]; seatOf(v).addMod(v, { kw: r.kw, until: 'eot' }); dirty(); check(`${tag}a later "gains ${r.kw}" does not bring it back (can't have or gain)`, !has(v, r.kw)); v.mods = (v.mods || []).filter(m => m.kw !== r.kw); dirty(); }
   if (r.src === 'attach' || r.src === 'static') { g.move(src, 'graveyard'); g.flush(); dirty(); check(`${tag}after ${r.card} leaves: ${r.kw} is back`, has(vs[0], r.kw)); }
-  else { t.cleanup(); dirty(); check(`${tag}next turn: ${r.kw} is back`, vs.every(v => v.zone !== 'battlefield' || has(v, r.kw))); }
+  else { t.cleanup(); dirty(); check(`${tag}next turn: ${r.kw} is back`, vs.every(v => v.zone !== 'battlefield' || (pf ? prot(v) : has(v, r.kw)))); }
 }
 
 // P54d restriction:cant_play_lands: "Players can't play lands" / "You can't play lands" (lock no_land) and "Target player can't
@@ -756,6 +761,58 @@ function ctrRow(r, tag) {
   check(`${tag}no ${r.ckind} counter on seats ${r.barred.join(',') || 'none'} of four`, JSON.stringify(barred) === JSON.stringify(r.barred), barred);
   const src = [].concat(...t.games.map(x => x.bf)).find(o => same(o, r.card)); (src.home || g).move(src, 'graveyard'); for (const x of t.games) x.flush(); t.epoch = (t.epoch || 0) + 1;
   if (r.barred.length) { const v = vs[r.barred[0]], before = (v.counters || {})[r.ckind] || 0; (v.home || g).addCounter(v, r.ckind, 1); check(`${tag}false: with ${r.card} gone, the counter is put`, ((v.counters || {})[r.ckind] || 0) === before + 1); }
+}
+// T18: "that player / they can't gain life for the rest of the game" (form life_ban, rd.game, rd.that; Table lifeBans turn 'game',
+// Game#noGain): r.card on seat 0 of three; r.how2 'dealt' deals 2 damage to it (Screaming Nemesis: it deals that much to another
+// target, the AI's pick), 'deals' has it deal 2 damage to seat 1 (Stigma Lasher's trigger). The seats that lost life can't gain
+// life now and on a later turn; every other seat can (WHO).
+function gameGainRow(r, tag) {
+  const t = scene([r.card, 'Hill Giant'], 3), [g, h, k] = t.games;
+  const o = put(g, r.card); for (const x of t.games) x.dirty();
+  for (const x of [h, k]) { for (const c of x.bf.filter(c => x.isCreature(c))) x.move(c, 'graveyard'); x.flush(); }   // nothing else to hit: a player
+  const l0 = t.games.map(x => x.you.life);
+  if (r.how2 === 'dealt') { g.damageCreature(o, 2, h.bf[0] || o); g.flush(); }
+  else { const opp = g.opps.find(p => p.game === h); g.damageOpp(opp, 2, { damage: true, src: o }); g.flush(); }
+  for (let i = 0; i < 3; i++) { for (const x of t.games) x.flush(); t.settle && t.settle(); if (t.resolveStack) t.resolveStack(); }
+  const hit = t.games.map((x, i) => x.you.life < l0[i] ? i : -1).filter(i => i >= 0);
+  check(`${tag}a player was dealt the damage`, hit.length === 1 && hit[0] !== 0, hit);
+  const gains = () => t.games.map(x => { const b = x.you.life; x.gainLife(3); const d = x.you.life - b; return d; });
+  const now = gains();
+  check(`${tag}WHO: the damaged seat gains no life, the others do`, now.every((d, i) => (hit.includes(i) ? d === 0 : d === 3)), now);
+  t.cleanup(); t.turnSeq = (t.turnSeq || 0) + 5; const real = t.turnId; t.turnId = () => 'much-later';
+  try { const later = gains(); check(`${tag}"for the rest of the game": still none on a later turn`, later.every((d, i) => (hit.includes(i) ? d === 0 : d === 3)), later); } finally { t.turnId = real; }
+}
+// T18 (606.3): "You may activate the loyalty abilities of planeswalkers you control twice each turn / this turn rather than only
+// once" (Oath of Teferi: printed rule rdr.pwTwice; Urza Assembles the Titans' chapter III: form pw_twice, g.pwTwiceKey). r.card on
+// seat 0 (r.src 'static') or its r.ch-th trigger resolved (r.src 'chapter'); Jace Beleren on seats 0 and 1: seat 0 may activate a
+// second time and not a third (Game#loyaltyOptions, the AI's and legal.js's list), seat 1 only once (WHO); r.card none: once.
+function pw2Row(r, tag) {
+  const t = scene([r.card || 'Sol Ring', 'Jace Beleren'], 3), [g, h] = t.games;
+  if (r.src === 'static') put(g, r.card);   // (before the planeswalkers: Oath of Teferi's own enter trigger exiles another permanent)
+  const pws = [g, h].map(x => { const o = put(x, 'Jace Beleren'); o.counters = { loyalty: 5 }; return o; });
+  if (r.src === 'chapter') { const o = put(g, r.card), rec = o.def.triggers[r.ch]; require('../engine2/sim/effects').run(g, rec.a.effects, { src: o, rec, abilityText: rec.a.text }); }
+  for (const x of t.games) x.dirty(); t.epoch = (t.epoch || 0) + 1;
+  const n = (x, o) => { let k = 0; for (let i = 0; i < 4; i++) { const opts = x.loyaltyOptions(o); if (!opts.length) break; x.activateLoyalty(o, opts.find(q => q.loyalty >= 0) || opts[0]); t.settle && t.settle(); k++; } return k; };
+  t.active = g; const a = n(g, pws[0]);
+  check(`${tag}seat 0 activates Jace ${r.twice ? 'twice' : 'once'} this turn`, a === (r.twice ? 2 : 1), a);
+  t.active = h; h.phase = 'main1'; const b = n(h, pws[1]);
+  check(`${tag}WHO: seat 1's Jace only once`, b === 1, b);
+  if (r.src === 'chapter') { g.turnKey = 'y6'; pws[0].used = {}; t.active = g; const c = n(g, pws[0]); check(`${tag}"this turn": once on a later turn`, c === 1, c); }
+}
+// T18: "Players can't get counters." (lock no_player_counters, Game#playerCounterBan): r.card on seat 0 of four; every seat is
+// given one r.ckind counter (Game#givePlayerCounter) and dealt 2 infect damage by the next seat (Game#damageOpp: poison counters,
+// 120.3b) and gets none; then the card leaves and both land (false).
+function pctrRow(r, tag) {
+  const t = scene([r.card], 4), [g] = t.games;
+  const src = put(g, r.card); for (const x of t.games) x.dirty(); t.epoch = (t.epoch || 0) + 1;
+  const got = () => t.games.map(x => ((x.you.pcounters || {})[r.ckind] || 0) + (x.you.poison || 0));
+  const hit = () => t.games.forEach((x, i) => { const y = t.games[(i + 1) % 4], opp = y.opps.find(p => p.game === x); x.givePlayerCounter(r.ckind, 1); if (opp) y.damageOpp(opp, 2, { damage: true, infect: true }); });
+  hit();
+  check(`${tag}no seat of four gets a counter (${r.ckind}, infect's poison)`, got().every(n => n === 0), got());
+  check(`${tag}the reason is the card's own words`, (t.games[2].playerCounterBan() || '').includes(r.card), t.games[2].playerCounterBan());
+  g.move(src, 'graveyard'); g.flush(); t.epoch = (t.epoch || 0) + 1;
+  hit();
+  check(`${tag}false: with ${r.card} gone, every seat gets them (1 ${r.ckind} + 2 poison)`, got().every(n => n === 3), got());
 }
 // P54k: "... can be the targets of spells and abilities [you control] as though they didn't have hexproof" (lock hex_ok,
 // Table#hexOk): r.card on seat 0 (or none), the hexproof creature on seat 1; which seats can target it (the AI's Murder
