@@ -175,6 +175,10 @@ function classifyStatic(rec, e) {
       return null;
     }
   }
+  // T112: "If a spell cast this way would be put into your graveyard, exile it instead" filed as an exile effect beside the
+  // permission it belongs to (Maestros Ascendancy): the permission's st.exileAfter does it (Game#castFromOptions)
+  if (e.op === 'exile' && /^if a spell cast this way would be put into your graveyard\.?$/i.test(String((e.condition && e.condition.text) || '').trim()) && /^exile it instead\.?$/i.test(String(e.text || '').trim())
+    && (a.effects || []).some(y => y && y.op === 'play_from_zone' && ((require('./read/play_from_zone').read(y, a, null) || {}).st || {}).exileAfter)) return { kind: 'moot' };
   // P15: a standing permission, read once by read/play_from_zone.js (rd.st); this only turns its words into tests
   if (e.op === 'play_from_zone') {
     const rd = require('./read/play_from_zone').read(e, a, null) || {};
