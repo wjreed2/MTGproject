@@ -262,6 +262,7 @@ function useGaps(def) {
   for (const u of sacCostGaps(def)) out.push(u);   // D17: a sacrifice cost naming more than is read
   for (const u of sourceGaps(def)) out.push(u);   // D10: a mana ability Game#sources drops
   for (const u of spellRestrictionGaps(def)) out.push(u);   // D12: a spell's restriction with no form
+  for (const u of permCastBanGaps(def)) out.push(u);   // T73: a permanent's "can't cast" static no table lock holds
   return out;
 }
 // D1c-b (DET4, D4c audit: Come Back Wrong's "If a creature card is put into a graveyard this way"): the step-result
@@ -336,6 +337,25 @@ function spellRestrictionGaps(def) {
   for (const a of def.abilities || []) if (a && a.kind !== 'mana') walk(a.effects, a);
   return out;
 }
+// T73 (Steel Golem, Brisela, Llawan, Marisi, Exclusion Ritual: played and nothing stopped the cast): a permanent's static
+// "can't cast" restriction reads as form cast_ban, which is the one-shot ban a resolving spell sets (effects.js restriction);
+// on a permanent it is honoured only by a Table lock (read/restriction.js LOCKS, Table#cantCastWhy). Game#audit skips nothing
+// for a static restriction that has a form, so such a card loaded clean and never barred a cast. A permanent's static
+// restriction read as cast_ban whose words no lock of the card holds -> words:restriction.
+function permCastBanGaps(def) {
+  const out = [];
+  if (!def || !def.isPermanent) return out;
+  let RS = null; try { RS = require('../engine2/sim/read/restriction'); } catch (_) { return out; }
+  let have = []; try { have = (RS.rdr(def).locks || []).map(l => l.kind); } catch (_) { have = []; }
+  for (const r of def.statics || []) { const a = r && (r.a || r); if (!a) continue;
+    for (const e of a.effects || []) { if (!e || e.op !== 'restriction') continue;
+      let rd = null; try { rd = RS.of(e, a, 'static'); } catch (_) { rd = null; }
+      if (!rd || rd.form !== 'cast_ban') continue;
+      const ks = RS.locksIn(a.text || '').map(l => l.kind);
+      if (!ks.length || !ks.every(k => have.includes(k))) out.push({ part: 'words:restriction', reason: "a permanent's \"can't cast\" rule no table lock holds: " + String(a.text || '').slice(0, 90) });
+    } }
+  return out;
+}
 // D10 (DET3, D4b audit: Cascading Cataracts, Skull of Ramos): Game#sources leaves out, without a word, (a) a mana ability whose
 // mana is no more than the mana it costs ("units.length <= input + inputPips.length": the net-zero filters, "{5}, {T}: Add five
 // mana in any combination of colors"), and (b) every mana ability of a permanent but one: its options are alternatives for ONE
@@ -387,6 +407,7 @@ function sourceGapsB(def, mana, parseCost) {
     if (e.op === 'restriction' && rm && (rm.only || rm.noGeneric || rm.lasts || e.restriction_kind === 'mana_persists')) continue;
     if ((e.op === 'branch' || e.op === 'restriction') && rm && rm.grant && rm.grant.branch === e) continue;   // (T23: Boseiju's restriction)
     if (e.op === 'restriction' && rm && rm.freeze && !e.condition && RMANA.FREEZE_SELF.test(String(e.text || '').trim())) continue;   // (T58: "This land doesn't untap during your next untap step": Game#manaTapped freezes it)
+    if (e.op === 'reveal' && rm && rm.revealHand) continue;   // (T76: Metalworker's reveal: Game#sources counts and reveals the cards)
     if (e.op === 'choose' && (a.effects || []).some(x => x && x.op === 'add_mana' && x.rd && x.rd.colours === 'choose')) continue;
     if (e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => o.length === 1 && o[0].op === 'add_mana')) continue;
     if (e.op === 'branch' && e.condition && (e.sub || []).length && e.sub.every(x => x.op === 'add_mana') && RBr && RBr.flow(e.condition, 35)) continue;

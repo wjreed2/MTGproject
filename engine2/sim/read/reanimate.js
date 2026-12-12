@@ -408,6 +408,9 @@ function classify(e, rd, w, at, def, a) {
   const anaph = rd.obj === 'that';
   if (rd.obj === 'self' || (f.or_self && !f.types && !f.sub && !f.text && rd.obj !== 'that')) {
     rd.form = 'self';
+    // T89: "exile this creature. Return this creature to the battlefield … at the beginning of the next end step" (Saltskitter):
+    // the card comes back from exile, not from a graveyard
+    if (e.zone_from === 'exile') { rd.gy = false; rd.selfZone = 'exile'; }
     return;
   }
   if (rd.obj === 'aura') { rd.form = 'aura'; rd.from = 'any'; return; }

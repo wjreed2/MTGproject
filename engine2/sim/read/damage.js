@@ -512,6 +512,8 @@ function read(e, a, def, where, cl, bw, prev, hd) {
     else if (/\band each opponent\b/.test(toW)) rd.each.players = 'opps';
   } else if (ref && !/\btarget\b/.test(toW.replace(/\bthat [a-z]+'?s controller\b/, ''))) {
     rd.to = 'player'; rd.player = ref;
+    // T83: "to that player and each creature that player controls" (Cerebral Eruption): the creatures are part of the words, not read
+    if (/\band (?:each|all) [a-z ,'-]*?(?:creature|planeswalker|permanent)s?\b/.test(toW)) { rd.unread = 'and each … that player controls: ' + toW.trim().slice(0, 60); return rd; }
     if (ref === 'ctl') rd.player = prev && prev.rd && prev.rd.to === 'aim' ? 'aim_ctl' : 'evt_ctl';
   } else if (/^choose target\b/.test(bw || own) && e.target && e.target.n_targets && /\bto that (?:creature|permanent|planeswalker)\b/.test(toW)) {
     // "Choose target creature or planeswalker. … deals that much damage to that permanent" (Galvanic Discharge): its own target

@@ -979,8 +979,8 @@ const playerWho = e => { const w = e && e.target && e.target.who; return w === '
 // it in the same ability already chose one (then it is "that player": announce's tpFollow).
 // a draw's own reading (read/draw.js) of who draws: several target players, a connive's creature, a chosen (not targeted) player
 const LIFE_TP = e => !!(e && ((e.op === 'gain_life' || e.op === 'lose_life') && e.rd && e.rd.who === 'target_players' || e.op === 'exile' && e.rd && e.rd.whose === 'target_players'));   // T71
-const drawAnnounces = e => !!(LIFE_TP(e) || e && (e.op === 'mill' && e.rd && e.rd.who === 'target_players') || e && e.op === 'search_library' && e.rd && e.rd.whose === 'aims' || e && e.op === 'draw' && e.rd && (e.rd.who === 'target_players' || (e.rd.form === 'connive' && /^targets?$/.test(e.rd.conniver || ''))));
-const drawNotPlayerTarget = e => !!(LIFE_TP(e) || e && e.op === 'mill' && e.rd && e.rd.who === 'target_players') || !!(e && e.op === 'search_library' && e.rd && e.rd.whose === 'aims') || !!(e && e.op === 'draw' && e.rd && e.rd.chooser !== 'other' && (e.rd.who === 'target_players' || e.rd.thatIs === 'chosen' || /^(?:chosen_opponent|chosen_player|you|each_player|each_opponent|each_other|that|controller|owner|opps_of|those)$/.test(e.rd.who || '') || (e.rd.form !== 'draw' && e.rd.form !== 'steal_draws')));
+const drawAnnounces = e => !!(LIFE_TP(e) || e && ((e.op === 'mill' || e.op === 'discard') && e.rd && e.rd.who === 'target_players') || e && e.op === 'search_library' && e.rd && e.rd.whose === 'aims' || e && e.op === 'draw' && e.rd && (e.rd.who === 'target_players' || (e.rd.form === 'connive' && /^targets?$/.test(e.rd.conniver || ''))));
+const drawNotPlayerTarget = e => !!(LIFE_TP(e) || e && (e.op === 'mill' || e.op === 'discard') && e.rd && e.rd.who === 'target_players') || !!(e && e.rdTpOf) || !!(e && e.op === 'search_library' && e.rd && e.rd.whose === 'aims') || !!(e && e.op === 'draw' && e.rd && e.rd.chooser !== 'other' && (e.rd.who === 'target_players' || e.rd.thatIs === 'chosen' || /^(?:chosen_opponent|chosen_player|you|each_player|each_opponent|each_other|that|controller|owner|opps_of|those)$/.test(e.rd.who || '') || (e.rd.form !== 'draw' && e.rd.form !== 'steal_draws')));
 // rf1: an effect with no words of its own in an ability whose words never say "target" ("Whenever an opponent draws a card, they
 // lose 2 life": the data files "they" as target_opponent) targets nobody (115.1); it is the event's player (thatSeat), even one
 // with hexproof (702.11b)
@@ -1252,9 +1252,13 @@ function moveFrom(g, e, ctx) {
   // (T6: "… onto Goldberry" / "onto this creature": no second target; the counters go onto the source, and "of each kind not on
   // Goldberry" is judged against it)
   const ontoSelf = !!(nx && nx.rd && nx.rd.form === 'move_to' && nx.rd.onto === 'self');
-  const toPicks = !ontoSelf && nx && ctx.picked && ctx.announced && ctx.announced.has(nx) ? ctx.picked.get(nx) || [] : null;
+  // T81: "… onto that creature" (Agent's Toolkit, Gatewatch Beacon): the trigger's creature, not a target (counterOnto 'evt'); before,
+  // the empty announced pick made every such move do nothing, silently
+  const ontoEvt = !!(nx && nx.rd && nx.rd.form === 'move_to' && nx.rd.onto === 'evt');
+  if (ontoEvt && !(ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield')) return false;
+  const toPicks = !ontoSelf && !ontoEvt && nx && ctx.picked && ctx.announced && ctx.announced.has(nx) ? ctx.picked.get(nx) || [] : null;
   if (toPicks && !toPicks.some(o => o.zone === 'battlefield' && legalTarget(g, o, ctx))) return false;
-  const to = ontoSelf ? ctx.src : toPicks && toPicks[0];
+  const to = ontoSelf ? ctx.src : ontoEvt ? ctx.evt.obj : toPicks && toPicks[0];
   const have = Object.entries(from.counters || {}).filter(([k, v]) => v > 0 && (!mv.kind || k === mv.kind));
   if (!have.length) return false;
   let plan;
@@ -1886,6 +1890,7 @@ function rummage(g, e, ctx, rd, kind) {
 const RDI = require('./read/discard');
 function discardOp(g, e, ctx) {
   const rd = e.rd && e.rd.form ? e.rd : RDI.readIn(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, ctx.src && ctx.src.def);
+  if (ctx.announcing && rd && rd.form !== 'unread' && rd.who === 'target_players') { announceTargetPlayers(g, e, ctx, rd); return false; }   // T75
   if (ctx.announcing) return false;                                  // a discard targets no object (player targets: chosenPlayer)
   if (!rd || rd.form === 'unread') return skip(g, ctx, 'discard not read: ' + ((rd && rd.unread) || e.text || ''));
   if (rd.form === 'by') return false;                               // connive / recruit / learn, a cost, a branch's "unless"
@@ -1903,6 +1908,7 @@ function discardSeats(g, e, ctx, rd) {
     case 'you': return [g];
     case 'each_player': return order(living());
     case 'each_opponent': return order(g.livingOpps().map(p => p.game));
+    case 'target_players': return order(((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null)));   // T75: chosen on announcement, rechecked now
     case 'couldnt': return order((ctx.couldntWho || []).filter(h => rd.couldntOpps ? h !== g : true));
     case 'defending': { const d = ctx.evt && ctx.evt.opp; return d && d.game && !d.dead ? [d.game] : oppsFor(g, 'opp1').map(p => p.game); }
     case 'controller': {                                               // the controller of the object the ability is about
@@ -3972,7 +3978,7 @@ const OPS = {
         const to = ts.find(o => o.zone === 'battlefield');
         if (!to) return false;
         const froms = rd.from === 'self' ? [ctx.src].filter(o => o && o !== to && o.zone === 'battlefield')
-          : g.bf.filter(o => o !== to && (!rd.among.types || rd.among.types.some(ty => g.chars(o).types.has(ty))) && (!rd.among.other || o !== ctx.src));
+          : g.bf.filter(o => o !== to && (!rd.among.types || rd.among.types.some(ty => ty === 'creature' ? g.isCreature(o) : o.def.types.has(ty))) && (!rd.among.other || o !== ctx.src));
         const moved = {};
         for (const o of froms) {
           const have = Object.entries(o.counters || {}).filter(([k, v]) => v > 0 && (!rd.kind || k === rd.kind));
@@ -4901,7 +4907,7 @@ const OPS = {
       // is rdKw.equip's. Gone, or no longer a legal target, and the ability does nothing.
       const src = ctx.src;
       const eq = src ? RKW.equipQualOf(src.def, ctx.equipText || e.text || (ctx.activated && /^equip\b/i.test(String(ctx.abilityText || '')) ? ctx.abilityText : null) || 'Equip') : null;   // (an equip announced without Game#activate's equipText: the ability's own words, 'Equip Wizard {1}')
-      const cands = eq ? g.bf.filter(o => g.isCreature(o) && o !== src && RKW.equipFits(g, eq, o) && legalTarget(g, o, { src })) : [];
+      const cands = eq ? g.bf.filter(o => o !== src && RKW.equipHost(g, eq, o) && legalTarget(g, o, { src })) : [];
       if (ctx.announcing) { chosen(g, e, ctx, () => (ctx.equipHost ? [ctx.equipHost] : cands.length ? g.pilot.chooseCreatures(g, cands.filter(o => o !== src.attachedTo), 1, 'attach', ctx).slice(0, 1) : [])); return false; }
       if (!wearable(src) || !eq) return false;
       // (the data gave some equips no target: then it is chosen now)
@@ -8482,7 +8488,7 @@ function gyReturn(g, e, ctx) {
       // "Return this card from your graveyard …": only while it is in a graveyard
       if (ctx.announcing) return false;
       const o = ctx.src;
-      if (!o || o.zone !== 'graveyard') return false;
+      if (!o || o.zone !== (rd.selfZone || 'graveyard')) return false;
       const owner = holderOf(g, o) || g;
       let flip = false;
       const nx = ctx.next;
@@ -9096,6 +9102,9 @@ function seatLose(g, s, n) { if (!(n > 0)) return 0; if (s === g) return g.loseL
  */
 function lifeSeats(g, e, ctx, rd, aimDefault) {
   const dw = rd.dw, w = e.target && e.target.who;
+  // T75: "any number of target players each mill a card and lose 1 life": the players the mill before it chose on announcement
+  // (read/mill.js sets e.rdTpOf), rechecked now
+  if (e.rdTpOf) return ((ctx.tpMulti && ctx.tpMulti.get(e.rdTpOf)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp)).filter(s => s && !s.dead);
   // rewritten by runList; not when the reading names the controller / owner of the object the effect is about (K8: the data's
   // invented target player on "that creature's controller loses 3 life" (Foolish Fate) went to the first opponent)
   if (w !== dw && (w === 'you' || (w === 'target_opponent' && rd.who !== 'controller' && rd.who !== 'owner'))) return w === 'you' ? [g] : oppsFor(g, 'opp1');
@@ -9223,6 +9232,9 @@ function lifeOp(g, e, ctx) {
       if (!yes) { g.note(`    ${h ? h.name : 'opponent'} ${can ? 'does not pay' : "can't pay"} ${n} life`); return false; }
       if (n > 0) { if (h) h.loseLife(n, { pay: true }); else s.life -= n; g.note(`    ${h ? h.name : 'opponent'} pays ${n} life`); }
       ctx.amount = n;
+      // T85: "you may pay X life, where X is that spell's mana value. If you do, … put X +1/+1 counters" (G'raha Tia, Tymna):
+      // the X that follows is the X paid
+      { const ra = e.n && e.n.rda; if (ctx.x == null && ((ra && ra.x && ra.from === 'words') || /\bpay X life, where X is\b/i.test(ctx.abilityText || ''))) ctx.x = n; }
       return true;
     }
     case 'any_amount': {
@@ -9314,8 +9326,26 @@ function refQty(e, ctx) {
 const FOLLOW_OPS = new Set(['create_token', 'gain_life', 'search_library', 'lose_life']);
 // "…you may pay {1} and 3 life. If you do, …" in a triggered or activated ability.
 const MAY_PAY = /\b(?:you|its controller|that creature'?s controller) may pay ((?:\{[^}]+\})+)?(?: and )?(?:(\d+) life)?\.\s*(?:if|when) (?:you|they) do\b/i;
+// T85: "you may pay X life, where X is its power. If you do, draw X cards" (Mask of Griselbrand) with no pay effect of its own
+// in the data (only a branch on the words): X is the definition, paid as life (119.4), and the X that follows is that number.
+const MAY_PAY_XLIFE = /\byou may pay X life, where X is ([^.]+)\.\s*if you do\b/i;
+function mayPayXLife(g, ctx, list, m) {
+  const out = { at: m.index, paid: false };
+  const n = F.quantity(g, { kind: 'x', formula: 'X, where X is ' + m[1] }, ctx, null);
+  if (n == null || !Number.isFinite(n)) { skip(g, ctx, 'life amount: X, where X is ' + m[1]); return out; }
+  const can = n <= 0 || (g.you.life >= n && !g.lifeFrozen());
+  const yes = can && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: null, life: n }) : g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, 'pay ' + n + ' life') : g.you.life > n + 10);
+  if (!yes) { g.note(`    ${can ? 'does not pay' : "can't pay"} ${n} life`); return out; }
+  if (n > 0) g.loseLife(n, { pay: true });
+  g.note(`    pays ${n} life`);
+  ctx.x = n; out.paid = true;
+  return out;
+}
 function mayPay(g, ctx, list) {
   if (ctx.spell || !ctx.abilityText) return null;
+  { const mx = MAY_PAY_XLIFE.exec(ctx.abilityText);
+    const pays = es => (es || []).some(e => e && typeof e === 'object' && (e.op === 'lose_life' || e.op === 'pay_life' || pays([].concat(e.sub || [], e.then || [], e.else || []))));
+    if (mx && !pays(list)) return mayPayXLife(g, ctx, list, mx); }
   const m = MAY_PAY.exec(ctx.abilityText);
   if (!m || (!m[1] && !m[2])) return null;
   const out = { at: m.index, paid: false };
@@ -9947,7 +9977,9 @@ function thoseOp(g, e, ctx) {
   if (!ctx.those || ctx.removedAttackers) return e;            // (Illusionist's Gambit reads ctx.removedAttackers itself)
   const f = e.target.object;
   const c = Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: undefined, up_to: undefined, object: { types: f.types, all: true, among: ctx.those, amongAt: ctx.thoseAt } }) });
-  if (e.op === 'prevent_damage' && e.rd) Object.defineProperty(c, 'rd', { value: e.rd, enumerable: false, writable: true, configurable: true });   // its fields were read with the whole ability (read/prevent_damage.js)
+  // what the readers stamped on the effect (non-enumerable: e.rd, rdCond / rdDur "for as long as you control ~", rdBy …) goes
+  // with it: a copy without them re-reads nothing and its condition was a gap (T83: Shipbreaker Kraken's "those creatures don't untap")
+  for (const k of Object.getOwnPropertyNames(e)) { const d = Object.getOwnPropertyDescriptor(e, k); if (!d.enumerable && !(k in c)) Object.defineProperty(c, k, d); }
   return c;
 }
 /**
@@ -9974,6 +10006,15 @@ function turnWhen(g, e, ctx, rd) {
   return true;
 }
 function runList(g, list, ctx) { const tb = g.thatBound; try { return runList0(g, list, ctx); } finally { g.thatBound = tb; } }
+function thatAllBound(g, list, e, ctx) {
+  for (let i = list.indexOf(e) - 1; i >= 0; i--) { const k = list[i];
+    const p = (ctx.tpPick && ctx.tpPick.get(k)) || (ctx.anyPick && ctx.anyPick.get(k)) || (ctx.tpFollow && ctx.tpFollow.get(k)) || ((ctx.picked && ctx.picked.get(k)) || []).map(o => ({ obj: o }))[0];
+    if (!p) continue;
+    if (p.opp) return p.opp; if (p.self) return { game: g, self: true };
+    if (p.obj) { const h = p.obj.home || (g.table ? g.table.games.find(x => x.bf.includes(p.obj)) : null); return h ? (h === g ? { game: g, self: true } : g.opps.find(q => q.game === h) || { game: h }) : null; }
+  }
+  return (ctx.tpLast && (ctx.tpLast.opp || (ctx.tpLast.self ? { game: g, self: true } : null))) || g.thatOpp || null;
+}
 function runList0(g, list, ctx) {
   if (ctx.trigger && !ctx.announcing && list && list.length && list[0].op === 'sacrifice_forced' && list[0].rd && list[0].rd.form === 'braids') return braidsEnd(g, ctx, list);
   if (ctx.trigger && !ctx.announcing && list && list.length && WINTER.test(ctx.abilityText || '') && list[0].op === 'exile') return winterReturn(g);
@@ -9992,6 +10033,17 @@ function runList0(g, list, ctx) {
     if (e && e.rdWatch && !ctx.announcing && !(ctx.watchSnap && ctx.watchSnap.list === list)) ctx.watchSnap = { list, seats: watchSnap(g) };
     if (ctx.replaceNext && ctx.replaceNext.from === e) { e = ctx.replaceNext.to; ctx.replaceNext = null; }
     if (wantThose && !ctx.announcing) { if (isThose(e)) e = thoseOp(g, e, ctx); else noteThose(g, e, ctx); }
+    // T86: an effect on "the creature you control" of a "those creatures" fight (read/fight.js stamps e.fightOwn): no target of
+    // its own; it acts on the fight's own target, which "it" of its condition also means (Hog-Monkey Rampage, Tail Swipe)
+    if (e && e.fightOwn) {
+      if (ctx.announcing) continue;
+      const k = FIGHT_OWN.get(e.fightOwn), mine = ((k && ctx.picked && ctx.picked.get(k)) || []).find(o => o && o.zone === 'battlefield' && g.isCreature(o) && legalTarget(g, o, ctx));
+      if (!mine) continue;                                         // the target is gone or illegal: nothing to act on (608.2b)
+      ctx.last = [mine];
+      if (!ctx.obj && !(ctx.evt && ctx.evt.obj)) ctx.obj = mine;   // "if it has power 4 or greater" (filter.js pt 'that': ctx.obj)
+      if (e.op !== 'branch') { const c = Object.assign({}, e, { target: Object.assign({}, e.target, { who: 'any', n_targets: undefined, up_to: undefined, object: { types: ['creature'], all: true, among: [mine], amongAt: new Map([[mine, mine.bfEntries || 0]]) } }) });
+        if (e.rd) Object.defineProperty(c, 'rd', { value: e.rd, enumerable: false, writable: true, configurable: true }); COV.alias(c, e); e = c; }
+    }
     // Expel the Interlopers: "Choose a number between 0 and 10." — chosen as the spell resolves, kept on the spell for the filter.
     { const cn = !ctx.announcing && ctx.src && ctx.src.chosenNumberKey !== ctx && ctx.spell && ctx.src.def.rdSpellChoose && ctx.src.def.rdSpellChoose.kind === 'number' ? ctx.src.def.rdSpellChoose : null;   // P48: read/choose.js spellChoice
       if (cn) { ctx.src.chosenNumberKey = ctx; ctx.src.chosenNumber = ctx.chosenNumber = g.pilot.chooseNumber ? g.pilot.chooseNumber(g, ctx.src, cn.lo, cn.hi, ctx) : cn.hi; g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenNumber}`); } }
@@ -10683,13 +10735,16 @@ function runList0(g, list, ctx) {
         const d1 = d0 ? runList(g, e.sub.slice(1), ctx) : false;
         ctx.prevDid = d0; any = any || d0 || d1; continue;
       }
-      if (!ctx.announcing && e.op !== 'modal' && e.op !== 'branch' && OPT.askedByRun(M) && ctx.mayAsked !== e) {
+      if (!ctx.announcing && ((e.op !== 'modal' && e.op !== 'branch') || (M && M.span === 'all')) && OPT.askedByRun(M) && ctx.mayAsked !== e) {
         const yes = g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, M.words) : g.pilot.chooseOptional ? !!g.pilot.chooseOptional(g, ctx, M, e) : true;
-        if (!yes) { g.note(`    ${g.name} declines: ${M.words}`); ctx.prevDid = false; continue; }
+        if (!yes) { g.note(`    ${g.name} declines: ${M.words}`); ctx.prevDid = false; if (M.span === 'all') break; continue; }   // (T81: the choice covers the whole ability)
         ctx.mayAsked = e; ctx.mayAskedRd = e.rd || null; ctx.mayYesFor = e; ctx.mayYesSeat = g; } }
     // "That player" / "target player" on an Aura that enchants a player (a curse) is the enchanted player.
     g.thatOpp = pinOpp || thatOppOf(g, ctx);
     g.thatBound = g.thatOpp;   // RF3: the one player "that player controls" means (filter.js), restored as runList ends
+    // T83: "… and each creature that player [or that planeswalker's controller] controls" (read/filter.js thatAll): the player
+    // (or the planeswalker's controller) an earlier effect of this list targeted
+    if (e && e.target && e.target.object && e.target.object.thatCtl === 'all') { const b = thatAllBound(g, list, e, ctx); if (b) g.thatBound = b; }
     // Curse of Opulence: "Each opponent attacking that player does the same" — the attacker gets the Gold.
     if (e.op === 'create_token' && (RD_CT.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}).sameForAttackers) {
       const h = ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && ctx.evt.opp.game;

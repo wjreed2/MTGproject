@@ -446,7 +446,7 @@ const READ_TAIL = [
   // the mana value of the object the ability is about: "If its mana value was 3 or less" (Fading Hope), "if that spell's mana
   // value is 5 or greater" (Prismari Pianist), "if it has mana value 3 or less" (Angrath), "if its mana value is odd" (Yennett)
   [/^(?:then )?if (its|that spell'?s|that permanent'?s|the card'?s|the exiled card'?s|the discovered card'?s|it has|it had|that spell has|that permanent had) mana value (?:is |was )?(?:(\w+) or (less|greater|fewer|more)|less than (\w+)|(odd|even))$/, m => {
-    const who = /spell/.test(m[1]) ? 'spell' : 'it';
+    const who = /spell/.test(m[1]) ? 'spell' : /exiled/.test(m[1]) ? 'exiled' : 'it';   // (T83: 'the exiled card' is what this ability exiled, not a token made after it)
     if (m[5]) return { k: 'mv', who, parity: m[5] };
     const n = num(m[2] || m[4]); if (n == null) return null;
     return { k: 'mv', who, cmp: m[4] ? '<' : /less|fewer/.test(m[3]) ? '<=' : '>=', n };
@@ -456,7 +456,7 @@ const READ_TAIL = [
   // enchantment isn't a creature" (Answered Prayers), "As long as enchanted permanent is a creature" (Gift of Wrath)
   [/^(?:if|as long as) (it'?s|it is|it was|it isn'?t|it wasn'?t|that (?:land|permanent|creature|artifact|spell|card) (?:is|was|isn'?t|wasn'?t)|this (?:creature|land|enchantment|permanent|artifact) (?:is|isn'?t)|the exiled card is|enchanted (?:permanent|creature) is|equipped creature is) (?:an? )?([a-z][a-z ,'-]*?)(?: (card|spell))?$/, (m, t, raw) => {
     const subj = m[1], words = isWords(m[2], raw); if (!words) return null;
-    const who = /^this /.test(subj) ? 'self' : /^(?:enchanted|equipped) /.test(subj) ? 'host' : 'it';
+    const who = /^this /.test(subj) ? 'self' : /^(?:enchanted|equipped) /.test(subj) ? 'host' : /^the exiled card/.test(subj) ? 'exiled' : 'it';
     return { k: 'is', who, alts: words, neg: /n'?t$/.test(subj.split(' ').pop()), card: !!m[3] };
   }],
   // comparisons with the other players: "if an opponent has more cards in hand than you" (Beza), "if an opponent controls more
