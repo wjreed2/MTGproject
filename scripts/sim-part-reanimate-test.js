@@ -23,6 +23,7 @@
 //   holdCast / respond: cast and leave it on the stack; move a card ("seat:Card" to a zone) in response; then resolve
 //   moveNow    { "seat:Card": "zone" }  move a card now (in response to a held spell)
 //   pick       { seat: ["Card", …] }    that seat's pilot picks these cards first when it chooses cards (chooseCards/chooseUpTo)
+//   activatable { "seat:Card": bool }   (T38) its k-th activated ability can (not) be activated now (pool: mana given)
 if (process.env.DBGF) require(process.env.DBGF);
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
@@ -170,6 +171,11 @@ function runRow(r) {
       if (!info) { check(`${tag}ability ${st.k || 0} of ${st.activate} can be activated`, false); g.you.pool.length = 0; continue; }
       if (st.x != null) info.x = st.x;
       g.activate(o, rec, info); g.you.pool.length = 0; settle();
+    } else if (st.activatable) {              // T38: { "seat:Card": bool } its k-th activated ability can (not) be activated now
+      for (const [k, want] of Object.entries(st.activatable)) { const { g, o } = bfRef(k); if (!o) { check(`${tag}${k} is on the battlefield`, false); continue; }
+        for (let i = 0; i < (st.pool || 8); i++) g.you.pool.push('WUBRG');
+        const can = !!g.activatable(o, o.def.activated[st.k || 0], st.x); g.you.pool.length = 0;
+        check(`${tag}ability ${st.k || 0} of ${k} can${want ? '' : 'not'} be activated`, can === want, can); }
     } else if (st.gain) {                     // T8: a life gain this turn (Game#gainLife: lifeGainTurn)
       for (const [seat, n] of Object.entries(st.gain)) G(seat).gainLife(n);
     } else if (st.fire) {
