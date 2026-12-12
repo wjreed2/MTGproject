@@ -347,13 +347,13 @@
   },
   {
    "card": "Hakbal of the Surging Soul",
-   "variation": "keyword:explore tail: an 'explores' wording no reader reads is unread and the lock keeps the card out of verified",
+   "variation": "keyword:explore: 'each Merfolk creature you control explores' (t62: each one that fits, in turn; the play rows are in explore.json)",
    "text": "",
    "steps": [
     {
      "expect": {
-      "keyword:explore unread": "kw:Hakbal of the Surging Soul:explore:unread",
-      "words:keyword:explore": "part:Hakbal of the Surging Soul:explore:has"
+      "keyword:explore read": "kw:Hakbal of the Surging Soul:explore:read",
+      "no words:keyword:explore": "part:Hakbal of the Surging Soul:explore:not"
      }
     }
    ]

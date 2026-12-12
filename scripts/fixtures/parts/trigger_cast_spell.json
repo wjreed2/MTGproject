@@ -2053,6 +2053,10 @@
 }
 ],
 "n": 1
-}
+},
+{"v": "expend N (the spell that spends the Nth mana this turn)", "card": "Trailtracker Scout", "s0": ["Trailtracker Scout"], "casts": [{"name": "Hill Giant"}, {"name": "Hill Giant"}], "n": 1},
+{"v": "expend N (the spell that spends the Nth mana this turn)", "card": "Trailtracker Scout", "s0": ["Trailtracker Scout"], "casts": [{"name": "Hill Giant"}, {"name": "Lightning Bolt", "target": "Hill Giant"}], "n": 0},
+{"v": "expend N (the spell that spends the Nth mana this turn)", "card": "Trailtracker Scout", "s0": ["Trailtracker Scout"], "casts": [{"name": "Hill Giant"}, {"name": "Hill Giant"}, {"name": "Hill Giant"}], "n": 1},
+{"v": "expend N: only your own spells' mana", "card": "Trailtracker Scout", "s0": ["Trailtracker Scout"], "active": 1, "casts": [{"name": "Hill Giant", "seat": 1}, {"name": "Hill Giant", "seat": 1}], "n": 0}
 ]
 }

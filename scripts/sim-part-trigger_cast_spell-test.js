@@ -86,7 +86,7 @@ console.log('reader: wordings');
   const t8 = R('Whenever you cast a spell with mana value 4 or greater, draw.');
   check('"with mana value 4 or greater" → mv >= 4', t8.adj.mv.op === '>=' && t8.adj.mv.n === 4, t8);
   const t9 = R('Whenever you expend 4, draw a card.');
-  check('"whenever you expend 4" (not a cast) → unread (a tail)', !!t9.unread, t9);
+  check('"whenever you expend 4" → read: rd.expend 4, your own spells only (fires on the spell that spends the 4th mana: table rows)', !t9.unread && t9.expend === 4 && t9.who === 'you', t9);
   check('Veyran: "If you casting or copying an instant or sorcery spell causes …" → doubling static', !!CS.extraOf('If you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.'));
 }
 

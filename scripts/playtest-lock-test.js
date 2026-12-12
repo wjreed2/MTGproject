@@ -178,7 +178,8 @@ console.log('card lock');
   // P29: a cast trigger whose head the reader leaves unread gives the card words:trigger:cast_spell; a read one does not
   { const cs = (text) => [...L.partsOf({ name: 'C', abilities: [{ kind: 'triggered', text, trigger: { event: 'cast_spell' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
     check('a read cast trigger: trigger:cast_spell only', cs('Whenever you cast a noncreature spell, draw a card.') === 'draw,trigger:cast_spell', cs('Whenever you cast a noncreature spell, draw a card.'));
-    check('an unread cast trigger head adds words:trigger:cast_spell', cs('Whenever you expend 4, draw a card.') === 'draw,trigger:cast_spell,words:trigger:cast_spell', cs('Whenever you expend 4, draw a card.')); }
+    check('an unread cast trigger head adds words:trigger:cast_spell', cs('Whenever you blorp a spell, draw a card.') === 'draw,trigger:cast_spell,words:trigger:cast_spell', cs('Whenever you blorp a spell, draw a card.'));
+    check('"whenever you expend 4" is read (rd.expend): trigger:cast_spell only', cs('Whenever you expend 4, draw a card.') === 'draw,trigger:cast_spell', cs('Whenever you expend 4, draw a card.')); }
   // P31: the same for the step triggers (upkeep, draw step, combat, end step), one reader per event; a keyword's line is not a head
   { const st = (ev, text) => [...L.partsOf({ name: 'C', abilities: [{ kind: 'triggered', text, trigger: { event: ev }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
     check('a read upkeep trigger: trigger:upkeep only', st('upkeep', "At the beginning of each opponent's upkeep, draw a card.") === 'draw,trigger:upkeep', st('upkeep', "At the beginning of each opponent's upkeep, draw a card."));
