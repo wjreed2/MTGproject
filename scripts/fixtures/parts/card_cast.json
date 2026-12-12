@@ -1277,6 +1277,20 @@
    "card": "Aclazotz, Deepest Betrayal",
    "how": "dies",
    "back": "Temple of the Dead"
-  }
+  },
+{"k": "cant_cast_static", "card": "Soulless Jailer", "v": "T93 WHO (3 seats): players can't cast noncreature spells from graveyards: an opponent (flashback)", "owner": "op", "actor": "me", "ok": false, "from": "graveyard", "how": "lock", "act": "cast"},
+{"k": "cant_cast_static", "card": "Soulless Jailer", "v": "T93 WHO (3 seats): binds its controller too", "owner": "op", "actor": "op", "ok": false, "from": "graveyard", "how": "lock", "act": "cast"},
+{"k": "cant_cast_static", "card": "Soulless Jailer", "v": "T93 WHO (3 seats): ... nor from exile, the other opponent", "owner": "op", "actor": "op2", "ok": false, "from": "exile", "how": "lock", "act": "cast"},
+{"k": "cant_cast_static", "card": "Soulless Jailer", "v": "T93 WHO (3 seats): from the hand is allowed", "owner": "op", "actor": "me", "ok": true, "how": "lock", "act": "cast"},
+{"k": "cant_cast_static", "card": "Marisi, Breaker of the Coil", "v": "T93 WHO (3 seats): opponents can't cast spells during combat (its controller's combat)", "owner": "op", "actor": "me", "turnOf": "op", "combat": true, "ok": false, "how": "lock", "act": "cast"},
+{"k": "cant_cast_static", "card": "Marisi, Breaker of the Coil", "v": "T93 WHO (3 seats): ... nor during another player's combat", "owner": "op", "actor": "op2", "turnOf": "me", "combat": true, "ok": false, "how": "lock", "act": "cast"},
+{"k": "cant_cast_static", "card": "Marisi, Breaker of the Coil", "v": "T93 WHO (3 seats): its controller is not bound", "owner": "op", "actor": "op", "turnOf": "me", "combat": true, "ok": true, "how": "lock", "act": "cast"},
+{"k": "cant_cast_static", "card": "Marisi, Breaker of the Coil", "v": "T93 WHO (3 seats): outside combat an opponent may", "owner": "op", "actor": "me", "ok": true, "how": "lock", "act": "cast"},
+{"k": "cant_cast_static", "card": "Lavinia, Azorius Renegade", "v": "T93 WHO (3 seats): mana value 3 with 2 lands: refused", "owner": "op", "actor": "me", "spell": "Divination", "lands": 2, "ok": false, "how": "lock", "act": "cast"},
+{"k": "cant_cast_static", "card": "Lavinia, Azorius Renegade", "v": "T93 WHO (3 seats): mana value 3 with 3 lands: allowed", "owner": "op", "actor": "me", "spell": "Divination", "lands": 3, "ok": true, "how": "lock", "act": "cast"},
+{"k": "cant_cast_static", "card": "Lavinia, Azorius Renegade", "v": "T93 WHO (3 seats): the other opponent with no land: Opt refused", "owner": "op", "actor": "op2", "ok": false, "how": "lock", "act": "cast"},
+{"k": "cant_cast_static", "card": "Lavinia, Azorius Renegade", "v": "T93 WHO (3 seats): creature spells are not bound", "owner": "op", "actor": "op2", "spell": "Hill Giant", "ok": true, "how": "lock", "act": "cast"},
+{"k": "cant_cast_static", "card": "Lavinia, Azorius Renegade", "v": "T93 WHO (3 seats): its controller is not bound", "owner": "op", "actor": "op", "spell": "Divination", "ok": true, "how": "lock", "act": "cast"},
+{"k": "cant_cast_static", "card": "Lavinia, Azorius Renegade", "v": "T93 X counts (202.3e): Blaze with 3 lands, X at most 2", "owner": "op", "actor": "me", "spell": "Blaze", "lands": 3, "ok": true, "x": 2, "how": "lock", "act": "cast"}
  ]
 }

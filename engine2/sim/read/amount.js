@@ -122,6 +122,7 @@ function STEP_NOUN(w, verb) {
 // a base's family (fields; no number yet)
 function family(s) {
   let m;
+  if (/^the number of cards looked at while scrying this way$/.test(s)) return { what: 'scryN' };   // T93: a scry trigger's own event (Elvish Mariner; effects.js emits scry_or_surveil with n)
   if (ENERGY.test(s)) return { what: 'fixed', value: s.length / 3, energy: true };
   if ((m = /^(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty)$/.exec(s))) return { what: 'fixed', value: num(m[1]) };
   if (s === 'x') return { what: 'x', from: 'paid' };

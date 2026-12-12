@@ -3162,7 +3162,7 @@ class Game {
           if (rdSc.unread) { this.skip(src.def.frontName || src.def.name, 'scry trigger not read: ' + rdSc.unread); continue; }
           if (evt.controller === 'opp' || !rdSc.kinds.includes(evt.kind)) continue;
           if (rdSc.bottom && !evt.bottom) continue;
-          if (!onBf && !(src.zone === 'command' && isEminence(rec))) continue;
+          if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;   // T93: a graveyard trigger (Blood Operative, Council's Deliberation) hears it from the graveyard
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
         // P30: a damage trigger ("deals combat damage", "deals damage", "is dealt damage") is decided only from damage batches
@@ -5598,6 +5598,9 @@ class Game {
       // "Sacrifice X Zombies, then …" (Empty the Laboratory): no more X than there are of them to sacrifice.
       { const sx = (d.abilities || []).flatMap(a => a.effects || []).find(e => e && e.op === 'sacrifice_forced' && e.n && e.n.kind === 'x' && e.target && e.target.who === 'you' && e.target.object);
         if (sx && !this.isHuman) { x = Math.min(x, F.select(this, sx.target.object, obj).length); if (x < xLo) return null; } }
+      // T93: a mana-value cap (Lavinia's mv_lands lock) counts X as chosen (202.3e): no more X than keeps the spell under it.
+      { const cap = this.table && this.table.mvCap ? this.table.mvCap(this, obj) : Infinity;
+        if (cap < Infinity) { x = Math.min(x, Math.floor((cap - (d.mv || 0)) / cost.x)); if (x < xLo) return null; } }
       cost.generic = Math.max(0, cost.generic + x * cost.x);
     }
     // Multikicker: as many kicks as the spare mana pays for; a card that is nothing unkicked waits for one.

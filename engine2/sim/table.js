@@ -494,6 +494,8 @@ class Table {
     }
     return null;
   }
+  /** T93: the highest mana value seat `g` may cast `obj` with under a mana-value lock (Lavinia: lands that player controls), or Infinity. */
+  mvCap(g, obj) { let cap = Infinity; for (const { l } of this.locksOn(g)) if (l.kind === 'mv_lands' && typesOk(obj.def, l.types)) cap = Math.min(cap, g.bf.filter(x => x.def && x.def.isLand).length); return cap; }
   /** Is seat `g` barred from casting this right now? (Grand Abolisher, Teferi, Void Winnower, Rule of Law, a split second spell.) */
   cantCast(g, obj) { return !!this.cantCastWhy(g, obj); }
   /** The plain reason seat `g` can't cast `obj` right now, or null (read/restriction.js locks; cast bans from resolved spells). */
@@ -503,7 +505,9 @@ class Table {
     const d = obj.def, ls = this.locksOn(g);
     for (const { l, s, o } of ls) {
       if (l.kind === 'silence' && this.active === s && s !== g) return `${o.def.name}: you can't cast spells during ${s.name}'s turn`;
-      if (l.kind === 'cast_from' && (l.notFrom ? obj.zone !== l.notFrom : l.from.includes(obj.zone))) return `${o.def.name}: you can't cast spells from ${l.notFrom ? 'anywhere other than your hand' : l.from.map(z => (z === 'library' ? 'libraries' : 'graveyards')).join(' or ')}`;   // T73
+      if (l.kind === 'cast_from' && (l.notFrom ? obj.zone !== l.notFrom : l.from.includes(obj.zone)) && typesOk(d, l.types)) return `${o.def.name}: you can't cast ${l.types && l.types.length ? l.types.join(' ') + ' ' : ''}spells from ${l.notFrom ? 'anywhere other than your hand' : l.from.map(z => (z === 'library' ? 'libraries' : z === 'exile' ? 'exile' : 'graveyards')).join(' or ')}`;   // T73 (T93: types, exile)
+      if (l.kind === 'no_combat_cast' && this.active && (this.active.combat || this.active.phase === 'combat')) return `${o.def.name}: you can't cast spells during combat`;   // T93
+      if (l.kind === 'mv_lands' && typesOk(d, l.types) && (d.mv || 0) > g.bf.filter(x => x.def && x.def.isLand).length) return `${o.def.name}: you can't cast noncreature spells with mana value greater than the number of lands you control`;   // T93
       if (l.kind === 'sorcery_only' && (this.active !== g || (this.depth || 0) > 0 || !!g.combat || g.phase === 'end')) return `${o.def.name}: you can cast spells only when you could cast a sorcery`;
       if (l.kind === 'no_even' && d.mv % 2 === 0) return `${o.def.name}: you can't cast spells with even mana values`;
       if (l.kind === 'no_cast_named' && o.chosenName && d.name === o.chosenName) return `${o.def.name}: spells named ${o.chosenName} can't be cast`;   // P48
