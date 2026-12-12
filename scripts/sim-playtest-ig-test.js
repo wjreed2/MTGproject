@@ -867,6 +867,21 @@ console.log('Ephara, God of the Polis condition');
   check('…a turn later, nothing new: false', F.condition(me, c, { src: eph }) === false);
 }
 
+// ───────────────────────────── Firkraag condition ─────────────────────────────
+console.log('Firkraag, Cunning Instigator condition');
+for (const goaded of [true, false]) {
+  const { t, g, put } = pod([['Firkraag, Cunning Instigator'], ['Hill Giant', 'Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0], op = g[1], op2 = g[2];
+  const fk = put(me, 'Firkraag, Cunning Instigator');
+  const hg = put(op, 'Hill Giant'); hg.sick = false;
+  if (goaded) hg.goad = { by: me, forever: true };
+  const h0 = me.you.hand.length;
+  attackWith(t, op, [[hg, op2]]);
+  const grew = ctr(fk, 'p1p1') === 1 || ((fk.counters || {})['+1/+1'] || 0) === 1, drew = me.you.hand.length - h0 === 1;
+  check(goaded ? 'Firkraag: a goaded Hill Giant hits another opponent — "if that creature had to attack this combat": a counter and a card'
+               : '…the Giant attacked of its own accord: nothing', goaded ? grew && drew : !grew && !drew, [fk.counters, me.you.hand.length - h0]);
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
