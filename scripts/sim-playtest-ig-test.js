@@ -1067,6 +1067,18 @@ console.log('Undercellar Sweep condition');
   t.initiative = null;
 }
 
+// ───────────────────────────── Taeko condition ─────────────────────────────
+console.log('Taeko, the Patient Avalanche condition');
+{
+  const { t, g, put } = pod([['Hill Giant', 'Taeko, the Patient Avalanche', 'Coral Merfolk', 'Craw Wurm'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0];
+  const tk = put(me, 'Taeko, the Patient Avalanche'), cm = put(me, 'Coral Merfolk'), cw = put(me, 'Craw Wurm');
+  me.destroy(cm); resolveAll(t, me);
+  check('Taeko: another creature dies — "if it didn\'t die": no counter', ctr(tk) === 0, ctr(tk));
+  me.move(cw, 'hand'); me.flush(); resolveAll(t, me);
+  check('…another creature is returned to hand: a +1/+1 counter', ctr(tk) === 1, ctr(tk));
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
