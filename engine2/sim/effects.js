@@ -1249,9 +1249,13 @@ function moveFrom(g, e, ctx) {
   // (T6: "… onto Goldberry" / "onto this creature": no second target; the counters go onto the source, and "of each kind not on
   // Goldberry" is judged against it)
   const ontoSelf = !!(nx && nx.rd && nx.rd.form === 'move_to' && nx.rd.onto === 'self');
-  const toPicks = !ontoSelf && nx && ctx.picked && ctx.announced && ctx.announced.has(nx) ? ctx.picked.get(nx) || [] : null;
+  // T81: "… onto that creature" (Agent's Toolkit, Gatewatch Beacon): the trigger's creature, not a target (counterOnto 'evt'); before,
+  // the empty announced pick made every such move do nothing, silently
+  const ontoEvt = !!(nx && nx.rd && nx.rd.form === 'move_to' && nx.rd.onto === 'evt');
+  if (ontoEvt && !(ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield')) return false;
+  const toPicks = !ontoSelf && !ontoEvt && nx && ctx.picked && ctx.announced && ctx.announced.has(nx) ? ctx.picked.get(nx) || [] : null;
   if (toPicks && !toPicks.some(o => o.zone === 'battlefield' && legalTarget(g, o, ctx))) return false;
-  const to = ontoSelf ? ctx.src : toPicks && toPicks[0];
+  const to = ontoSelf ? ctx.src : ontoEvt ? ctx.evt.obj : toPicks && toPicks[0];
   const have = Object.entries(from.counters || {}).filter(([k, v]) => v > 0 && (!mv.kind || k === mv.kind));
   if (!have.length) return false;
   let plan;
@@ -10672,9 +10676,9 @@ function runList0(g, list, ctx) {
         const d1 = d0 ? runList(g, e.sub.slice(1), ctx) : false;
         ctx.prevDid = d0; any = any || d0 || d1; continue;
       }
-      if (!ctx.announcing && e.op !== 'modal' && e.op !== 'branch' && OPT.askedByRun(M) && ctx.mayAsked !== e) {
+      if (!ctx.announcing && ((e.op !== 'modal' && e.op !== 'branch') || (M && M.span === 'all')) && OPT.askedByRun(M) && ctx.mayAsked !== e) {
         const yes = g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, M.words) : g.pilot.chooseOptional ? !!g.pilot.chooseOptional(g, ctx, M, e) : true;
-        if (!yes) { g.note(`    ${g.name} declines: ${M.words}`); ctx.prevDid = false; continue; }
+        if (!yes) { g.note(`    ${g.name} declines: ${M.words}`); ctx.prevDid = false; if (M.span === 'all') break; continue; }   // (T81: the choice covers the whole ability)
         ctx.mayAsked = e; ctx.mayAskedRd = e.rd || null; ctx.mayYesFor = e; ctx.mayYesSeat = g; } }
     // "That player" / "target player" on an Aura that enchants a player (a curse) is the enchanted player.
     g.thatOpp = pinOpp || thatOppOf(g, ctx);

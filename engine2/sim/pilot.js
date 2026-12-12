@@ -2553,6 +2553,10 @@ function makePilot(options) {
     chooseOptional(g, ctx, may, e) {
       if (!e || (may && may.ifDo)) return true;
       const E = require('./effects');
+      // T81: one choice over the whole ability (read/optional.js span 'all': "you may have it deal damage equal to its power to
+      // you and any target"): weigh every effect of it, not the first alone
+      const whole = ctx && ((ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a));
+      if (may && may.span === 'all' && whole && Array.isArray(whole.effects)) { let w = 0; try { w = E.estimate(g, whole.effects, ctx); } catch (_) { w = 0; } return w >= 0; }
       let v = 0; try { v = E.estimate(g, [e], ctx || {}); } catch (_) { v = 0; }
       if (v < 0) return false;
       const w = e.target && e.target.who, f = e.target && e.target.object;
