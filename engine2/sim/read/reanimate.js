@@ -251,6 +251,8 @@ function grammar(rd, w) {
   // an earlier step in the same sentence ("mill three cards, then you may return …", "destroy all creatures, then return …"):
   // that step is its own effect
   { const t = /^(?:[^,"]*?(?:mill|discard|exile|destroy|sacrifice|surveil|draw)[^,"]*?), then (?=(?:you may )?(?:return|put)\b)/.exec(s); if (t) s = s.slice(t[0].length); }
+  // (T40: "you gain 3 life and you may return up to one target creature card …" (Sword of Light and Shadow): the life is its own effect)
+  { const t = /^(?:you )?(?:gain|lose) (?:\d+|x) life and (?=(?:you may )?return\b)/.exec(s); if (t) s = s.slice(t[0].length); }
   // "choose [up to N] target <cards> in <graveyard>[ that …]. return it / them / the chosen card …": the choice is the object
   { const c = /^choose ((?:up to (?:one|two|three|four|\d+) |any number of )?target .+? (?:in|from) (?:your graveyard|graveyards|a graveyard|an opponent'?s graveyard)(?: that [^.]+)?)\. (?:then )?((?:you may )?(?:return|put) )(?:it|them|each of them|that card|those cards|the chosen cards?) (.+)$/.exec(s);
     if (c) { rd.chooseStep = true; s = c[2] + c[1].replace(/ in (your graveyard|graveyards|a graveyard|an opponent'?s graveyard)/, ' from $1') + ' ' + c[3]; } }

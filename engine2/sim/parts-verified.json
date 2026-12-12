@@ -373,7 +373,7 @@
     "unread_wordings_graveyard_returns_together": 221,
     "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:reanimate on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
   },
-  "return_from_gy": {"t38_note": "T38 (12 Dec): a trailing 'Activate only if / as / during ...' sentence the data left on the return's own words is the ability's activation condition (read/activated.js), not the return's (Metallurgic Summonings: row asserts not activatable with five artifacts, then all instants and sorceries to hand with six, a creature card stays).", 
+  "return_from_gy": {"t40_note": "T40 (12 Dec): 'you gain 3 life and you may return up to one target creature card from your graveyard' (Sword of Light and Shadow): read/reanimate.js drops a leading life step joined by 'and' (its own effect); reanimate.json row, three seats (an opponent's creature card stays, only your life changes).", "t38_note": "T38 (12 Dec): a trailing 'Activate only if / as / during ...' sentence the data left on the return's own words is the ability's activation condition (read/activated.js), not the return's (Metallurgic Summonings: row asserts not activatable with five artifacts, then all instants and sorceries to hand with six, a creature card stays).", 
     "test": "scripts/sim-part-reanimate-test.js",
     "reader": "engine2/sim/read/return_from_gy.js",
     "verified": "2026-12-09",
