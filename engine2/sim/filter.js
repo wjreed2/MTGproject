@@ -1379,6 +1379,7 @@ function evalRd(g, rd, ctx, src) {
     // P33h: "that player may pay {4}. If the player does" (effects.js runList asks the paying seat and records ctx.otherPaid);
     // "that player may pay {2}. If the player doesn't" (oppTax decided it before this is asked: reached only when not paid)
     case 'other_pays': return !!(ctx && ctx.otherPaid);
+    case 'any_pay': return true;   // (T31: paid by someone: effects.js runList passed the effect over before this)
     case 'opp_tax': return true;   // (paid: effects.js runList passed the effect over before this)
     case 'tax_may': return true;
     case 'died_way': return !!(ctx && ctx.died && ctx.died.length);
@@ -1440,6 +1441,7 @@ function evalRd(g, rd, ctx, src) {
     case 'gy_types': return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size >= rd.n;
     case 'gy_mvs': { const r = new Set(g.you.graveyard.map(o => o.def.mv || 0)).size >= rd.n; return rd.neg ? !r : r; }
     case 'opp_gy': return g.table ? g.livingOpps().some(p => p.game && p.game.you.graveyard.length >= rd.n) : false;
+    case 'pool': return (g.you.pool || []).length >= rd.n;   // T31 (Ozai): unspent mana, each unit in the pool
     case 'hand': return CMP[rd.cmp](g.you.hand.length, rd.n);
     case 'control_or': return g.bf.filter(o => o.def.subLc.includes(rd.a) || o.def.subLc.includes(rd.b)).length >= rd.n;
     case 'control': { const r = controlClause(g, rd.clause, src); return r == null ? undefined : rd.neg ? !r : r; }

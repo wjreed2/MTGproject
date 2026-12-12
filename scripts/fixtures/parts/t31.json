@@ -1,0 +1,865 @@
+{
+ "part": "T31: words:condition wordings (T27 continued), 12 Dec",
+ "rows": [
+  {
+   "card": "Sea Serpent",
+   "variation": "'can't attack unless defending player controls an Island' (702 / 508.1c; T31): WHO: attacks the opponent with an Island (op loses 5), never the one without (op2 untouched)",
+   "decks": {
+    "me": [
+     "Sea Serpent"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Island",
+    "me:Sea Serpent",
+    "op:Island"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Sea Serpent",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 35,
+     "op2": 40,
+     "me": 40
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Sea Serpent",
+   "variation": "the same, asked to attack the player without an Island: it does not attack (op2 untouched)",
+   "decks": {
+    "me": [
+     "Sea Serpent"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Island",
+    "me:Sea Serpent",
+    "op:Island"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Sea Serpent",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "op2": 40
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Sealock Monster",
+   "variation": "'can't attack unless defending player controls an Island', the data has the card rule AND a static (T31 condRule: the static is the card rule's): WHO: the person attacks the opponent with an Island (op loses 5), and the static grants no conditional keyword (no gap)",
+   "decks": {
+    "me": [
+     "Sealock Monster"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Sealock Monster",
+    "op:Island"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Sealock Monster",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 35,
+     "op2": 40,
+     "me": 40
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Kukemssa Serpent",
+   "variation": "static only in the data, AI seat: WHO: attacks only toward the opponent with an Island; asked at the other player it stays home (op2 untouched, no gap)",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Kukemssa Serpent"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Island",
+    "me:Kukemssa Serpent",
+    "op2:Island"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Kukemssa Serpent",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 40
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Kukemssa Serpent",
+   "variation": "static only in the data, AI seat: WHO: the opponent with an Island takes 4",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Kukemssa Serpent"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Island",
+    "me:Kukemssa Serpent",
+    "op2:Island"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Kukemssa Serpent",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 40,
+     "op2": 36
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Marjhan",
+   "variation": "static only in the data: no Island anywhere: it never attacks (no gap)",
+   "decks": {
+    "me": [
+     "Marjhan"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Island",
+    "me:Marjhan"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Marjhan",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 40,
+     "op2": 40
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Crown-Hunter Hireling",
+   "variation": "'can't attack unless defending player is the monarch' (card rule, T31: the static is the rule's): attacking a non-monarch is refused (op untouched)",
+   "decks": {
+    "me": [
+     "Crown-Hunter Hireling"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Crown-Hunter Hireling"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Crown-Hunter Hireling",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 40
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Rhystic Tutor",
+   "variation": "'Unless any player pays {2}' (T31 read/branch.js any_pay): WHO: nobody pays (op, op2 decline): the person's search happens",
+   "decks": {
+    "me": [
+     "Rhystic Tutor",
+     "Sol Ring"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:Island",
+    "op:Mountain",
+    "op2:Island",
+    "op2:Mountain"
+   ],
+   "ans": {
+    "search": "Sol Ring"
+   },
+   "do": [
+    {
+     "aiPay": {
+      "op": false,
+      "op2": false
+     }
+    },
+    {
+     "cast": "me:Rhystic Tutor"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Sol Ring": "hand",
+     "me:Rhystic Tutor": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Rhystic Tutor",
+   "variation": "WHO: the second opponent (op2) pays {2}: no search; op2's two lands are tapped, op's are not",
+   "decks": {
+    "me": [
+     "Rhystic Tutor",
+     "Sol Ring"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:Island",
+    "op:Mountain",
+    "op2:Island",
+    "op2:Mountain"
+   ],
+   "ans": {
+    "search": "Sol Ring"
+   },
+   "do": [
+    {
+     "aiPay": {
+      "op": false,
+      "op2": true
+     }
+    },
+    {
+     "cast": "me:Rhystic Tutor"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Sol Ring": "library",
+     "me:Rhystic Tutor": "graveyard"
+    },
+    "tapped": {
+     "op2:Island": true,
+     "op2:Mountain": true,
+     "op:Island": false,
+     "op:Mountain": false
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Wild Might",
+   "variation": "'gets an additional +4/+4 unless any player pays {2}': op pays: Hill Giant (3/3) is 4/4",
+   "decks": {
+    "me": [
+     "Wild Might",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    "op:Island",
+    "op:Mountain"
+   ],
+   "aim": "me:Hill Giant",
+   "do": [
+    {
+     "aiPay": {
+      "op": true,
+      "op2": false
+     }
+    },
+    {
+     "cast": "me:Wild Might"
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Hill Giant": "4/4"
+    },
+    "tapped": {
+     "op:Island": true
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Wild Might",
+   "variation": "nobody pays: 8/8",
+   "decks": {
+    "me": [
+     "Wild Might",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    "op:Island",
+    "op:Mountain"
+   ],
+   "aim": "me:Hill Giant",
+   "do": [
+    {
+     "aiPay": {
+      "op": false,
+      "op2": false
+     }
+    },
+    {
+     "cast": "me:Wild Might"
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Hill Giant": "8/8"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Nakaya Shade",
+   "variation": "activated '+1/+1 unless any player pays {2}': nobody pays: 2/2; then op pays on the second activation: still 2/2",
+   "decks": {
+    "me": [
+     "Nakaya Shade"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Nakaya Shade",
+    "op:Island",
+    "op:Mountain"
+   ],
+   "do": [
+    {
+     "aiPay": {
+      "op": false,
+      "op2": false
+     }
+    },
+    {
+     "activate": "me:Nakaya Shade",
+     "pool": [
+      "B"
+     ]
+    },
+    {
+     "aiPay": {
+      "op": true
+     }
+    },
+    {
+     "activate": "me:Nakaya Shade",
+     "pool": [
+      "B"
+     ]
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Nakaya Shade": "2/2"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Rhystic Shield",
+   "variation": "'additional +0/+2 unless any player pays {2}': op2 pays: Hill Giant 3/4 (not 3/6)",
+   "decks": {
+    "me": [
+     "Rhystic Shield",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    "op2:Island",
+    "op2:Mountain"
+   ],
+   "do": [
+    {
+     "aiPay": {
+      "op": false,
+      "op2": true
+     }
+    },
+    {
+     "cast": "me:Rhystic Shield"
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Hill Giant": "3/4"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Rhystic Tutor",
+   "variation": "an AI seat casts it: WHO: the person is asked to pay {2} (pay_unless) and pays: op finds nothing, the person's lands are tapped",
+   "decks": {
+    "me": [
+     "Hill Giant"
+    ],
+    "op": [
+     "Rhystic Tutor",
+     "Sol Ring"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Island",
+    "me:Mountain"
+   ],
+   "ans": {
+    "pay_unless": true
+   },
+   "do": [
+    {
+     "aiPay": {
+      "op2": false
+     }
+    },
+    {
+     "cast": "op:Rhystic Tutor"
+    }
+   ],
+   "expect": {
+    "asked": [
+     "pay_unless"
+    ],
+    "zone": {
+     "op:Rhystic Tutor": "graveyard"
+    },
+    "tapped": {
+     "me:Island": true,
+     "me:Mountain": true
+    },
+    "libSize": {
+     "op": 61
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Rhystic Tutor",
+   "variation": "an AI seat casts it: the person declines, op2 declines: op's search happens (a card leaves op's library)",
+   "decks": {
+    "me": [
+     "Hill Giant"
+    ],
+    "op": [
+     "Rhystic Tutor",
+     "Sol Ring"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Island",
+    "me:Mountain"
+   ],
+   "ans": {
+    "pay_unless": false
+   },
+   "do": [
+    {
+     "aiPay": {
+      "op2": false
+     }
+    },
+    {
+     "cast": "op:Rhystic Tutor"
+    }
+   ],
+   "expect": {
+    "asked": [
+     "pay_unless"
+    ],
+    "tapped": {
+     "me:Island": false
+    },
+    "libSize": {
+     "op": 60
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Icy Prison",
+   "variation": "upkeep 'sacrifice this enchantment unless any player pays {3}': op pays {3}: the Prison stays, op's Hill Giant stays exiled",
+   "decks": {
+    "me": [
+     "Icy Prison"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:Hill Giant",
+    "op:Island",
+    "op:Mountain",
+    "op:Swamp"
+   ],
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Icy Prison"
+    },
+    {
+     "aiPay": {
+      "op": true,
+      "op2": false
+     }
+    },
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Icy Prison": "battlefield",
+     "op:Hill Giant": "exile"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Icy Prison",
+   "variation": "nobody pays: the Prison is sacrificed and the exiled Hill Giant returns to op",
+   "decks": {
+    "me": [
+     "Icy Prison"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:Hill Giant",
+    "op:Island",
+    "op:Mountain",
+    "op:Swamp"
+   ],
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Icy Prison"
+    },
+    {
+     "aiPay": {
+      "op": false,
+      "op2": false
+     }
+    },
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Icy Prison": "graveyard",
+     "op:Hill Giant": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Ozai, the Phoenix King",
+   "variation": "'has flying and indestructible as long as you have six or more unspent mana' (T31 read/branch.js pool): WHO: op's six mana gives Ozai nothing; five of the controller's: nothing; six: both",
+   "decks": {
+    "me": [
+     "Ozai, the Phoenix King"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Ozai, the Phoenix King"
+   ],
+   "do": [
+    {
+     "pool": {
+      "op": [
+       "R",
+       "R",
+       "R",
+       "R",
+       "R",
+       "R"
+      ],
+      "me": [
+       "R",
+       "R",
+       "R",
+       "R",
+       "R"
+      ]
+     }
+    },
+    {
+     "noKwsNow": {
+      "me:Ozai, the Phoenix King": [
+       "flying",
+       "indestructible"
+      ]
+     }
+    },
+    {
+     "pool": {
+      "me": [
+       "R",
+       "R",
+       "R",
+       "R",
+       "R",
+       "U"
+      ]
+     }
+    },
+    {
+     "kwsNow": {
+      "me:Ozai, the Phoenix King": [
+       "flying",
+       "indestructible",
+       "trample",
+       "haste"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Ozai, the Phoenix King",
+   "variation": "AI seat: six unspent mana: Murder cast by op does not destroy it (indestructible)",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Ozai, the Phoenix King"
+    ],
+    "op": [
+     "Murder"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Ozai, the Phoenix King",
+    "op:Swamp",
+    "op:Swamp",
+    "op:Swamp"
+   ],
+   "aim": "me:Ozai, the Phoenix King",
+   "do": [
+    {
+     "pool": {
+      "me": [
+       "R",
+       "R",
+       "R",
+       "R",
+       "R",
+       "R"
+      ]
+     }
+    },
+    {
+     "cast": "op:Murder",
+     "aim": "me:Ozai, the Phoenix King"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Ozai, the Phoenix King": "battlefield",
+     "op:Murder": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Ozai, the Phoenix King",
+   "variation": "AI seat: no unspent mana: op's Murder destroys it",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Ozai, the Phoenix King"
+    ],
+    "op": [
+     "Murder"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Ozai, the Phoenix King",
+    "op:Swamp",
+    "op:Swamp",
+    "op:Swamp"
+   ],
+   "aim": "me:Ozai, the Phoenix King",
+   "do": [
+    {
+     "cast": "op:Murder",
+     "aim": "me:Ozai, the Phoenix King"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Ozai, the Phoenix King": "graveyard"
+    },
+    "skips": 0
+   }
+  }
+ ]
+}
