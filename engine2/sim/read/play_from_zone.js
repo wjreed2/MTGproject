@@ -169,10 +169,14 @@ function classify(e, rd, w, at, def, a) {
     } }
   // P15d: "Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield" (Show and
   // Tell): each player chooses one (in turn order from the active player), then all enter at once
-  { const ep = /^each player may put an? ([a-z]+(?:(?:,| or|, or) [a-z]+)*) card from their hand onto the battlefield$/.exec(w);
+  // T48: the same for "each other player" / "each opponent" (Hunted Wumpus, Charmed Griffin, Iwamori: `others`, the source's
+  // controller does not put), "any number of … cards" (Tempting Wurm: `anyNum`), "legendary creature card" (`legendary`), and
+  // the word order "onto the battlefield from their hand"
+  { const ep = /^(each player|each other player|each opponent) may put (an?|any number of) (legendary )?([a-z]+(?:(?:,| or|, or|, and\/or| and\/or) [a-z]+)*) (cards?) (?:from their hand onto the battlefield|onto the battlefield from their hand)$/.exec(w);
     const TY = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent'];
-    const tys = ep && ep[1].split(/,? or |, /);
-    if (ep && from === 'hand' && to === 'battlefield' && tys.every(x => TY.includes(x))) { rd.form = 'put'; rd.pool = 'each_hand'; rd.types = tys; return; } }
+    const tys = ep && ep[4].split(/,? or |,? and\/or |, /);
+    if (ep && from === 'hand' && to === 'battlefield' && tys.every(x => TY.includes(x)) && (ep[2] === 'any number of') === (ep[5] === 'cards')) {
+      rd.form = 'put'; rd.pool = 'each_hand'; rd.types = tys; rd.others = ep[1] !== 'each player'; rd.anyNum = ep[2] === 'any number of'; rd.legendary = !!ep[3]; return; } }
   // P15d: "When this creature leaves the battlefield, the exiled card's owner may cast that card without paying its mana cost"
   // (Spell Queller): no duration, so now, during resolution (608.2g), by its OWNER, from the cards exiled with the source
   if (from === 'exile' && (who === 'owner' || !who) && /^the exiled card'?s owner may cast (?:that card|it)( without paying its mana cost)?$/.test(w)) {
@@ -272,6 +276,12 @@ function classify(e, rd, w, at, def, a) {
     if (bm && to === 'battlefield' && /\bexile [^.]*, then search your library for [^.]*\. put both cards\b/.test(at)) { rd.form = 'put'; rd.pool = 'exiled_found'; rd.shuffle = !!bm[1]; return; } }
   { const pm = /^put (?:all|each|every) ([a-z ]*?)cards? exiled this way onto the battlefield( tapped)?\.?$/.exec(w);
     if (pm && from === 'exile' && to === 'battlefield') { rd.form = 'put'; rd.pool = 'exiled_way'; rd.tapped = !!pm[2]; return; } }
+  // T48: cards you own exiled with the source into your hand: "you may put a card you own exiled with this enchantment into
+  // your hand" (Endless Horizons: one, chosen), "return all cards you own exiled with this artifact to your hand" (Bottled
+  // Cloister), "If you do, put all other cards you own exiled with this artifact into your hand" (Moonring Mirror: not the
+  // cards this ability just exiled). Pool 'exiled_with_hand'; `all`, `other`
+  { const hm = /^(?:you may )?(?:put|return) (a|all|all other) cards? you own exiled with (?:this (?:artifact|creature|enchantment|permanent)|~) (?:into|to) your hand$/.exec(w);
+    if (hm && from === 'exile' && to === 'hand') { rd.form = 'put'; rd.pool = 'exiled_with_hand'; rd.all = hm[1] !== 'a'; rd.other = hm[1] === 'all other'; return; } }
   // P15c: a card exiled with the source put onto the battlefield under your control: "Put target creature card exiled with
   // The Darkness Crystal onto the battlefield tapped under your control" (targeted), "Put a creature card with mana value X
   // exiled with Ashiok …" (mvX), "Put a creature card exiled with Sisters of Stone Death …" (one, chosen), "choose a card at

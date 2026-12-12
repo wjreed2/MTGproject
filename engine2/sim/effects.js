@@ -8739,6 +8739,20 @@ function putOf(g, e, ctx, rd, f) {
     ctx.last = it.zone === 'battlefield' ? [it] : [];
     return it.zone === 'battlefield';
   }
+  if (rd.pool === 'exiled_with_hand') {
+    // T48 (Endless Horizons, Bottled Cloister, Moonring Mirror): cards you own exiled with the source into your hand; `other`:
+    // not the ones this ability just exiled; one chosen unless `all`
+    if (ctx.announcing) return false;
+    const just = new Set([].concat(ctx.exiled || [], ctx.last || []));
+    const c = g.you.exile.filter(o => o.exiledWith === ctx.src && !(rd.other && just.has(o)));
+    if (!c.length) return false;
+    const picks = rd.all ? c : ((g.pilot.chooseCards(g, c, 1, 'hand') || []).filter(o => c.includes(o)).slice(0, 1));
+    if (!picks.length) picks.push(c[0]);
+    for (const o of picks) g.move(o, 'hand');
+    g.note(`    put into hand from exile: ${picks.length} card${picks.length > 1 ? 's' : ''}`);
+    ctx.last = picks.filter(o => o.zone === 'hand');
+    return ctx.last.length > 0;
+  }
   if (rd.pool === 'self_hand') {
     // P15d: "Put this card from your hand onto the battlefield" (Talon Gates of Madara): the card the ability was activated from
     const o = ctx.src; if (!o || o.zone !== 'hand') return false;
@@ -8746,12 +8760,14 @@ function putOf(g, e, ctx, rd, f) {
   }
   if (rd.pool === 'each_hand') {
     // P15d: Show and Tell: each player in turn order chooses up to one card of those types from their hand; all enter at once
-    const order = g.table ? g.table.orderFrom(g.table.active) : [g], picks = [];
+    // T48: `others` each other player / each opponent (not the source's controller), `anyNum` any number each, `legendary`
+    const order = (g.table ? g.table.orderFrom(g.table.active) : [g]).filter(h => !rd.others || h !== g), picks = [];
     for (const h of order) {
-      const cands = h.you.hand.filter(o => rd.types.some(t => (t === 'permanent' ? o.def.isPermanent : o.def.types.has(t))));
+      const cands = h.you.hand.filter(o => rd.types.some(t => (t === 'permanent' ? o.def.isPermanent : o.def.types.has(t))) && (!rd.legendary || o.def.isLegendary));
       if (!cands.length) continue;
-      const one = ((h.pilot.chooseUpTo ? h.pilot.chooseUpTo(h, cands, 1, 'battlefield') : h.pilot.chooseCards(h, cands, 1, 'battlefield')) || []).filter(o => cands.includes(o))[0];
-      if (one) picks.push([h, one]);
+      const n = rd.anyNum ? cands.length : 1;
+      const got = ((h.pilot.chooseUpTo ? h.pilot.chooseUpTo(h, cands, n, 'battlefield') : h.pilot.chooseCards(h, cands, n, 'battlefield')) || []).filter(o => cands.includes(o)).slice(0, n);
+      for (const one of new Set(got)) picks.push([h, one]);
     }
     for (const [h, o] of picks) { h.note(`    ${h.name} puts ${o.def.name} onto the battlefield`); h.move(o, 'battlefield'); }
     return picks.length > 0;

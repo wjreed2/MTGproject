@@ -6409,6 +6409,395 @@
      "Hill Giant"
     ]
    }
+  },
+  {
+   "card": "Hunted Wumpus",
+   "variation": "each other player may put a creature card from their hand (three seats; not the controller)",
+   "seats": 3,
+   "text": "When this creature enters, each other player may put a creature card from their hand onto the battlefield.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ],
+      "op": [
+       "Atsushi, the Blazing Sky"
+      ],
+      "op2": [
+       "Courser of Kruphix",
+       "Opt"
+      ]
+     }
+    },
+    {
+     "put": "me:Hunted Wumpus"
+    },
+    {
+     "fire": "me:Hunted Wumpus"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "op:Atsushi, the Blazing Sky": "battlefield",
+      "op2:Courser of Kruphix": "battlefield",
+      "op2:Opt": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hunted Wumpus",
+   "variation": "the person on an opponent's seat may decline",
+   "seats": 3,
+   "human": "op",
+   "answers": {
+    "cards": []
+   },
+   "text": "When this creature enters, each other player may put a creature card from their hand onto the battlefield.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Atsushi, the Blazing Sky"
+      ],
+      "op2": [
+       "Courser of Kruphix"
+      ]
+     }
+    },
+    {
+     "put": "me:Hunted Wumpus"
+    },
+    {
+     "fire": "me:Hunted Wumpus"
+    },
+    {
+     "asked": {
+      "cards": true
+     }
+    },
+    {
+     "where": {
+      "op:Atsushi, the Blazing Sky": "hand",
+      "op2:Courser of Kruphix": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Iwamori of the Open Fist",
+   "variation": "each opponent may put a legendary creature card only (three seats)",
+   "seats": 3,
+   "text": "When Iwamori enters, each opponent may put a legendary creature card from their hand onto the battlefield.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Atsushi, the Blazing Sky"
+      ],
+      "op": [
+       "Hill Giant",
+       "Laelia, the Blade Reforged"
+      ],
+      "op2": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "put": "me:Iwamori of the Open Fist"
+    },
+    {
+     "fire": "me:Iwamori of the Open Fist"
+    },
+    {
+     "where": {
+      "me:Atsushi, the Blazing Sky": "hand",
+      "op:Laelia, the Blade Reforged": "battlefield",
+      "op:Hill Giant": "hand",
+      "op2:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Charmed Griffin",
+   "variation": "each other player may put an artifact or enchantment card (word order: onto the battlefield from their hand)",
+   "seats": 3,
+   "text": "When this creature enters, each other player may put an artifact or enchantment card onto the battlefield from their hand.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Sol Ring"
+      ],
+      "op": [
+       "Sol Ring",
+       "Hill Giant"
+      ],
+      "op2": [
+       "Future Sight"
+      ]
+     }
+    },
+    {
+     "put": "me:Charmed Griffin"
+    },
+    {
+     "fire": "me:Charmed Griffin"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "hand",
+      "op:Sol Ring": "battlefield",
+      "op:Hill Giant": "hand",
+      "op2:Future Sight": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tempting Wurm",
+   "variation": "each opponent may put any number of permanent cards (three seats)",
+   "seats": 3,
+   "text": "When this creature enters, each opponent may put any number of artifact, creature, enchantment, and/or land cards from their hand onto the battlefield.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ],
+      "op": [
+       "Sol Ring",
+       "Hill Giant",
+       "Command Tower",
+       "Opt"
+      ],
+      "op2": [
+       "Future Sight"
+      ]
+     }
+    },
+    {
+     "put": "me:Tempting Wurm"
+    },
+    {
+     "fire": "me:Tempting Wurm"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "op:Sol Ring": "battlefield",
+      "op:Hill Giant": "battlefield",
+      "op:Command Tower": "battlefield",
+      "op:Opt": "hand",
+      "op2:Future Sight": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tempting Wurm",
+   "variation": "the person on an opponent's seat chooses some of them",
+   "seats": 2,
+   "human": "op",
+   "answers": {
+    "cards": [
+     "Sol Ring"
+    ]
+   },
+   "text": "When this creature enters, each opponent may put any number of artifact, creature, enchantment, and/or land cards from their hand onto the battlefield.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Sol Ring",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "put": "me:Tempting Wurm"
+    },
+    {
+     "fire": "me:Tempting Wurm"
+    },
+    {
+     "asked": {
+      "cards": true
+     }
+    },
+    {
+     "where": {
+      "op:Sol Ring": "battlefield",
+      "op:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Endless Horizons",
+   "variation": "you may put one card you own exiled with this into your hand (chosen; not another player's card)",
+   "seats": 3,
+   "text": "At the beginning of your upkeep, you may put a card you own exiled with this enchantment into your hand.",
+   "steps": [
+    {
+     "put": "me:Endless Horizons"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Endless Horizons",
+      "me:Opt": "me:Endless Horizons",
+      "op:Sol Ring": "me:Endless Horizons"
+     }
+    },
+    {
+     "fire": "me:Endless Horizons",
+     "k": 1,
+     "pickCard": "Opt"
+    },
+    {
+     "where": {
+      "me:Opt": "hand",
+      "me:Hill Giant": "exile",
+      "op:Sol Ring": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Endless Horizons",
+   "variation": "declined: nothing moves",
+   "seats": 2,
+   "text": "At the beginning of your upkeep, you may put a card you own exiled with this enchantment into your hand.",
+   "steps": [
+    {
+     "put": "me:Endless Horizons"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Endless Horizons"
+     }
+    },
+    {
+     "fire": "me:Endless Horizons",
+     "k": 1,
+     "decline": true
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bottled Cloister",
+   "variation": "return all cards you own exiled with this to your hand, then draw (not another player's card)",
+   "seats": 3,
+   "text": "At the beginning of your upkeep, return all cards you own exiled with this artifact to your hand, then draw a card.",
+   "steps": [
+    {
+     "put": "me:Bottled Cloister"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Bottled Cloister",
+      "me:Opt": "me:Bottled Cloister",
+      "op:Sol Ring": "me:Bottled Cloister"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    },
+    {
+     "fire": "me:Bottled Cloister",
+     "k": 1
+    },
+    {
+     "where": {
+      "me:Opt": "hand",
+      "me:Hill Giant": "hand",
+      "op:Sol Ring": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 3,
+      "op:hand": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Moonring Mirror",
+   "variation": "if you exile your hand, put all OTHER cards you own exiled with this into your hand",
+   "seats": 2,
+   "text": "At the beginning of your upkeep, you may exile all cards from your hand face down. If you do, put all other cards you own exiled with this artifact into your hand.",
+   "steps": [
+    {
+     "put": "me:Moonring Mirror"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Moonring Mirror"
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Opt"
+      ]
+     }
+    },
+    {
+     "fire": "me:Moonring Mirror",
+     "k": 1
+    },
+    {
+     "where": {
+      "me:Opt": "exile",
+      "me:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Moonring Mirror",
+   "variation": "declined: nothing moves",
+   "seats": 2,
+   "text": "At the beginning of your upkeep, you may exile all cards from your hand face down. If you do, put all other cards you own exiled with this artifact into your hand.",
+   "steps": [
+    {
+     "put": "me:Moonring Mirror"
+    },
+    {
+     "exileWith": {
+      "me:Hill Giant": "me:Moonring Mirror"
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Opt"
+      ]
+     }
+    },
+    {
+     "fire": "me:Moonring Mirror",
+     "k": 1,
+     "decline": true
+    },
+    {
+     "where": {
+      "me:Opt": "hand",
+      "me:Hill Giant": "exile"
+     }
+    }
+   ]
   }
  ]
 }
