@@ -727,6 +727,9 @@ function quantity(g, n, ctx, dflt) {
   if (v == null || !Number.isFinite(v)) return v;
   if (rda.mult && rda.mult !== 1) v = rda.round === 'up' ? Math.ceil(v * rda.mult) : rda.round === 'down' ? Math.floor(v * rda.mult) : v * rda.mult;
   if (rda.plus) v += rda.plus;
+  // T110: an amount given by words ('put X counters …, where X is the number of …'): a later 'if X is N or more' of the same
+  // resolution reads it (the 'x' condition, when no X was paid)
+  if (ctx && typeof ctx === 'object' && !ctx.announcing && (n.kind === 'x' || n.kind === 'variable') && n.formula && !/^x$/i.test(String(n.formula).trim())) ctx.xWhere = Math.max(0, v);
   return Math.max(0, v);                                                // 107.1b
 }
 /**
@@ -980,6 +983,15 @@ function ppFits(h, o, nn, src) {
  * spells cast (spellsThisTurn / creatureSpellsThisTurn), creatures that died (Game#turnLog('died'): the controller's own),
  * opponents who lost life. 'player' is the player the effect is about (ctx.tpNow), else the event's player; none: null.
  */
+// T110: a turn record's entry against the words' noun (permanent, creature, artifact, nonland permanent, nontoken permanent, ...)
+function nounOk(noun, x) {
+  const ts = x.types || (x.def && x.def.types ? [...x.def.types] : []);
+  if (noun === 'permanent') return true;
+  if (noun === 'creature') return x.creature != null ? !!x.creature || ts.includes('creature') : ts.includes('creature');
+  if (noun === 'nonland permanent') return x.land != null ? !x.land : !ts.includes('land');
+  if (noun === 'nontoken permanent') return !x.token;
+  return ts.includes(noun);
+}
 function turnTally(g, r, ctx) {
   const all = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
   const opps = g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : [];
@@ -994,10 +1006,18 @@ function turnTally(g, r, ctx) {
     if (r.tally === 'discarded') return h.turnLog('discarded').length;   // P35e
     if (r.tally === 'spells') { const n = r.kind === 'creature' ? (h.you.creatureSpellsThisTurn || 0) : r.kind === 'noncreature' ? (h.you.spellsThisTurn || 0) - (h.you.creatureSpellsThisTurn || 0) : (h.you.spellsThisTurn || 0); return n; }
     if (r.tally === 'died' && !r.sub) return h.diedThisTurn || 0;
+    if (r.tally === 'sac') return h.turnLog('sac').filter(x => nounOk(r.noun, x)).length;   // T110
+    if (r.tally === 'sacTypes') return new Set([].concat(...h.turnLog('sac').map(x => x.types.filter(t => ['artifact', 'battle', 'creature', 'enchantment', 'land', 'planeswalker', 'kindred'].includes(t))))).size;
+    if (r.tally === 'left') return h.turnLog('left').filter(x => nounOk(r.noun, x)).length;
+    if (r.tally === 'p11put') return h.turnLog('p11put').filter(x => x.ctl === h).reduce((a, x) => a + x.n, 0);
+    if (r.tally === 'descended') return h.turnLog('gyPerm').length;
+    if (r.tally === 'gyBf') return h.turnLog('gyBf').filter(x => nounOk(r.noun, x)).length;
+    if (r.tally === 'gyFrom') return h.turnLog('gyNotBf').filter(x => r.zones.includes(x.from)).length;
     if (r.tally === 'died') return h.turnLog('died').filter(x => !r.sub || (x.def.subLc || []).includes(r.sub) || x.sub === r.sub).length;
     return 0;
   };
   if (r.tally === 'oppsLost') return opps.filter(h => h.lostThisTurn() > 0).length;
+  if (r.tally === 'playersLost') return all.filter(h => h.lostThisTurn() > 0).length;   // T110
   if (r.tally === 'oppsNcDmg') return g.oppNcDamageThisTurn ? g.oppNcDamageThisTurn() : 0;   // T6 (Chandra's Incinerator)
   if (r.tally === 'oppsDrew') return opps.filter(h => (h.you.drawnThisTurn || 0) >= r.min).length;   // T6 (Smuggler's Share)
   if (r.tally === 'oppsLands') return opps.filter(h => h.turnLog('perm').filter(x => x.def.isLand).length >= r.min).length;   // T6
@@ -1771,7 +1791,7 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'party': return partySize(g) === 4;
     case 'dungeon': if (rd.name) { const did = (g.dungeonsCompleted || []).some(n => n.toLowerCase() === rd.name); return rd.neg ? !did : did; } return (g.dungeonsDone || 0) > 0;
-    case 'x': return ctx && ctx.x != null ? CMP[rd.cmp](ctx.x, rd.n) : undefined;
+    case 'x': return ctx && ctx.x != null ? CMP[rd.cmp](ctx.x, rd.n) : ctx && ctx.xWhere != null ? CMP[rd.cmp](ctx.xWhere, rd.n) : undefined;   // T110: an X the ability defines by its words ('where X is …', filter.js quantity ctx.xWhere)
     case 'flip': {
       if (!ctx) return undefined;
       if (!ctx.coin) flipCoins(g, ctx, src);      // one flip (or "flip until you lose") per resolution; Krark's Thumb makes a win 3 in 4
