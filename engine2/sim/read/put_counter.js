@@ -168,8 +168,8 @@ function extraOf(raw) {
 
 // ptext: the words of the effect a sub-effect with none of its own belongs to ("If it's a Spirit, put a +1/+1 counter on it.",
 // Essence Flux: a branch whose put_counter has no text).
-function walk(effs, a, def, where, ptext) {
-  let prev = null;
+function walk(effs, a, def, where, ptext, before) {
+  let prev = before || null;   // T83: a branch's first effect follows the effect before the branch ("create a … token. Put a +1/+1 counter on it if …")
   for (const e of effs || []) {
     if (!e) continue;
     // K8 (Constrictor Sage): "Tap target creature an opponent controls and put a stun counter on it": the data's counter effect
@@ -177,9 +177,9 @@ function walk(effs, a, def, where, ptext) {
     if (e.op === 'put_counter' && !e.text && prev && prev.target && prev.target.n_targets === 1 && !prev.target.up_to && e.target && e.target.who === 'any' && !e.target.n_targets
       && JSON.stringify(e.target.object || null) === JSON.stringify(prev.target.object || null) && /\band put an? [^.]*?counters? on it\b/i.test(String((a && a.text) || ''))) e.target.n_targets = 1;
     if (e.op === 'put_counter') read(e, a, def, where, ptext, prev);
-    prev = e;
+    const before = prev; prev = e;
     const pt = e.text || ptext;
-    walk(e.sub, a, def, where, pt); walk([].concat(e.then || []), a, def, where, pt); walk([].concat(e.else || []), a, def, where, pt);
+    walk(e.sub, a, def, where, pt, e.op === 'branch' && e.condition && before && before.op === 'create_token' ? before : null); walk([].concat(e.then || []), a, def, where, pt); walk([].concat(e.else || []), a, def, where, pt);
     if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), a, def, where);
   }
 }
@@ -346,6 +346,9 @@ function read(e, a, def, where, ptext, prev) {
   // ── "Create a 0/0 … token and put X +1/+1 counters on it" (Fractal Anomaly, Paradox Zone): the token(s) the create_token
   // just before it made (ctx.last), not a target; put in the same resolution, before any state-based check (704.3) ──
   if (prev && prev.op === 'create_token' && !/\btarget\b/.test(t) && /\bcounters? on (?:it|them|each of them|that token|those tokens|the token|each of those tokens)\b/.test(t)) rd.anaphor = 'made';
+  // T83: no words of its own, in a branch right after the create_token ("Put a +1/+1 counter on it if the exiled card's mana value
+  // is 4 or greater", Summoner's Sending): the token just made, not a target among the tokens already there
+  else if (!t && ptext && prev && prev.op === 'create_token' && !/\btarget\b/.test(lc(norm(ptext))) && /^put an? [^.]*?counters? on (?:it|them)\b/.test(lc(norm(ptext)))) { rd.anaphor = 'made'; if (e.target && e.target.n_targets) { try { delete e.target.n_targets; } catch (_) {} } }
   // T22: "Return target creature card … to the battlefield. Put a flying counter on it." (Call a Surprise Witness): the card the
   // return just before it put onto the battlefield (ctx.last), not a target (the data files "it" as a filter of its own)
   if (prev && prev.op === 'reanimate' && obj && /^(?:it|that creature)$/i.test(String(obj.text || '').trim()) && !/\btarget\b/.test(t) && /\bcounters? on (?:it|that creature)\b/.test(t || lc(norm(ptext)) || aw)) rd.anaphor = 'returned';

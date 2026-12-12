@@ -225,7 +225,7 @@ function interpretText(text) {
   // RF3 (who, 115 / 601.2c): "that player controls" / "they control" is ONE player's: the player the ability is about when
   // there is one (g.thatBound: the trigger's player, the chosen / targeted player; effects.js announce and runList set it),
   // else any other player's (no player bound: a static, an AI estimate)
-  eat(/\b(that player controls|they control)\b/g, (g, o) => { const b = g.thatBound; if (b && !b.dead && b.game) return (o.home || g) === b.game;   // (g may be the object's own game: F.matches(o.home, ...), so the bound player decides alone)
+  eat(/\b(that player(?: or that planeswalker's controller)? controls|they control)\b/g, (g, o) => { const b = g.thatBound; if (b && !b.dead && b.game) return (o.home || g) === b.game;   // (g may be the object's own game: F.matches(o.home, ...), so the bound player decides alone)
     return g.isForeign ? g.isForeign(o) : !!o.oppOwned; });
   eat(/\b(an opponent controls|you don'?t control|your opponents control)\b/g, (g, o) => (g.isForeign ? g.isForeign(o) : !!o.oppOwned));
   eat(/\b(?:an? |another )?(?:creature|artifact) or vehicles?\b/g, null);   // RF3: the type gate in matches() reads it (creature, or a Vehicle)
@@ -456,7 +456,7 @@ let _lay = null; const LAYERS = () => _lay || (_lay = require('./layers'));
 function matches(g, f, obj, src, ref, opts) {
   LAYERS().fresh(g);
   if (f && f.pred && !f.pred(g, obj, src)) return false;          // a test a reader built (read/destroy.js mvMax)
-  if (f && f.thatCtl && !require('./read/filter').thatPred(g, obj)) return false;   // RF3 "that player controls" (read/filter.js thatBound)
+  if (f && f.thatCtl && !require('./read/filter').thatPred(g, obj, f)) return false;   // RF3 "that player controls" (read/filter.js thatBound)
   // a spell cast for less "if it targets a tapped creature" (Game#spellCost targetIf): only such a creature, while it is a spell
   if (src && src.targetIf && src.zone === 'stack' && obj && obj.zone === 'battlefield' && (src.targetIf.perm || (obj.home || g).isCreature(obj)) && !src.targetIf.fits(obj)) return false;   // (perm: a cost by target, any permanent)
   if (!f) return true;
@@ -1813,12 +1813,12 @@ function evalRd(g, rd, ctx, src) {
     // ---- P33 (the P7 tail)
     case 'mv': {
       // (T40: the source's own event is not "that spell": Breaching Dragonstorm's enters trigger means the card its exile found)
-      const o = rd.who === 'spell' ? ((evo && evo !== src ? evo : null) || itOf(g, ctx, src)) : itOf(g, ctx, src); if (!o) return undefined;
+      const o = rd.who === 'spell' ? ((evo && evo !== src ? evo : null) || itOf(g, ctx, src)) : rd.who === 'exiled' ? exiledOf(ctx) : itOf(g, ctx, src); if (!o) return rd.who === 'exiled' && ctx && (ctx.exiled || ctx.exiledWay) ? false : undefined;
       const v = o.def.mv || 0; return rd.parity ? (v % 2 === 1) === (rd.parity === 'odd') : CMP[rd.cmp](v, rd.n);
     }
     case 'is': {
-      const o = rd.who === 'self' ? src : rd.who === 'host' ? src && src.attachedTo : itOf(g, ctx, src);
-      if (!o) return rd.who === 'host' ? false : undefined;
+      const o = rd.who === 'self' ? src : rd.who === 'host' ? src && src.attachedTo : rd.who === 'exiled' ? exiledOf(ctx) : itOf(g, ctx, src);
+      if (!o) return rd.who === 'host' || (rd.who === 'exiled' && ctx && (ctx.exiled || ctx.exiledWay)) ? false : undefined;
       // T22: a permanent that has just left the battlefield is read as it last existed there (608.2h: Infernal Vessel's "if it
       // wasn't a Demon", a Demon by a resolved effect)
       const lk = o.zone !== 'battlefield' && o.lki && o.lki.moves === o.moves ? o.lki : null;
@@ -1893,6 +1893,8 @@ function evalRd(g, rd, ctx, src) {
 }
 /** P33: the object a condition's "it" / "that creature" / "that spell" is about: what the effect before it handled, the one
  *  object this ability targeted, the trigger's event object, the object a static covers; last the source itself. */
+/** T83: "the exiled card": the card this ability exiled (ctx.exiled, its last), else the object it is about. */
+function exiledOf(ctx) { const x = ctx && ((ctx.exiled && ctx.exiled.length && ctx.exiled) || ctx.exiledWay); return x && x.length ? x[x.length - 1] : (ctx && ctx.last && ctx.last[0] && ctx.last[0].zone === 'exile' ? ctx.last[0] : null); }
 function itOf(g, ctx, src) {
   if (ctx && ctx.last && ctx.last[0] && ctx.last[0].def) return ctx.last[0];
   if (ctx && ctx.picked) { const os = [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))]; if (os.length === 1) return os[0]; }

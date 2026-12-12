@@ -1447,13 +1447,11 @@
     {
      "cast": "me:Moonmist"
     },
+    {"logHas": {"me": "2 damage to op's Insectile Aberration"}, "why": "T83: Delver transformed (op's Insectile Aberration), then Ravager of the Fells' trigger, whose 'up to one target creature that player or that planeswalker's controller controls' is now read, dealt it 2 damage (it dies: 3/2)"},
     {
      "is": {
       "me:Huntmaster of the Fells": {
        "face": "Ravager of the Fells"
-      },
-      "op:Delver of Secrets": {
-       "face": "Insectile Aberration"
       },
       "me:Prodigal Sorcerer": {
        "name": "Prodigal Sorcerer",
