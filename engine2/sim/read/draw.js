@@ -334,6 +334,13 @@ function read(e, a, def, where, cl, bw, effs) {
   else if (/^as many cards as (?:they|you|that player) discarded(?: this way)?$/.test(formula)) rd.fromAmount = 'last';
   else if (e.n && e.n.kind === 'variable' && /^(?:that many|that many cards)(?: (?:plus|minus) (one|two|three|\d+))?$/.test(formula)) { rd.fromAmount = 'last'; const m = /(plus|minus) (\w+)$/.exec(formula); if (m) rd.plus = (m[1] === 'minus' ? -1 : 1) * numOf(m[2]); }   // P35: "that many cards minus one" (Dark Deal), each player's own count
   else if (amt && amt.fromAmount && named) { rd.fromAmount = 'last'; if (amt.plus) rd.plus = amt.plus; }
+  // T36: "Sacrifice X lands. For each land sacrificed this way, draw a card." (Nahiri's Lithoforming): the count of the
+  // sacrifice just before (ctx.amount), only when you sacrificed and you draw; any other shape stays unread
+  else if (/^for each [a-z ]+? sacrificed this way$/.test(formula)) {
+    const sib = (effs && siblings(e, effs)) || [], prev = sib[sib.indexOf(e) - 1];
+    if (rd.who === 'you' && prev && prev.op === 'sacrifice_forced' && prev.target && prev.target.who === 'you') rd.fromAmount = 'last';
+    else { rd.unread = 'draw amount: ' + formula.slice(0, 100); return rd; }
+  }
   // "Each player shuffles the cards from their hand into their library, then draws that many cards" (Molten Psyche): when the
   // data's shuffle before the draw lost its zone, the words name it: the whole hand
   if (rd.fromAmount && effs) {

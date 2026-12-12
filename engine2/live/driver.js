@@ -1113,13 +1113,18 @@ function makeDriver(c, port, hs) {
       for (const a of attackers) {
         const p = g.attackPlan && g.attackPlan.get(a), n = p ? T.attackTax(g, p.game) : 0;
         if (!n) { out.push(a); continue; }
-        const plan = L.payPlan(g, { generic: n, pips: [] }, null, s => s.obj !== a);
-        const who = D.S.who(p.game.seat);
-        if (!plan) { g.note(`  can't pay {${n}} for ${a.def.name} to attack ${p.game.name}`); g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
-        const yes = D.yesno({ what: 'attack_tax', card: a, kind: 'pay', amount: n, text: `${a.def.name} attacking ${who}: pay {${n}}? (no: it stays home)`, dflt: false });
+        // T34: a Phyrexian tax (Norn's Annex {W/P}): each pip {W} or 2 life, the person's choice (107.4f)
+        const full = T.attackTaxCost(g, p.game), nP = (full.phy || []).length, phy = require('../sim/mana').phyWay;
+        const ways = []; for (let k = 0; k <= nP; k++) { const c = phy(full, k); if (c.life && c.life >= g.you.life) continue; if (L.payPlan(g, c, null, s => s.obj !== a)) ways.push(k); }
+        const who = D.S.who(p.game.seat), txt = full.raw.replace(/\{(\w)\/P\}/g, '{$1/P}');
+        if (!ways.length) { g.note(`  can't pay ${txt} for ${a.def.name} to attack ${p.game.name}`); g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
+        const yes = D.yesno({ what: 'attack_tax', card: a, kind: 'pay', amount: n, text: `${a.def.name} attacking ${who}: pay ${txt}? (no: it stays home)`, dflt: false });
         if (!yes) { g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
+        const kMana = ways.length === 1 ? ways[0] : D.askNumber({ what: 'phyrexian', card: a, text: `${a.def.name}: how many Phyrexian symbols do you pay with mana (the rest 2 life each)?`, min: Math.min(...ways), max: Math.max(...ways), dflt: Math.max(...ways) });
+        const cost = phy(full, ways.includes(kMana) ? kMana : ways[0]), plan = L.payPlan(g, cost, null, s => s.obj !== a);
         g.pay(plan);
-        g.note(`  pay {${n}} for ${a.def.name} to attack ${p.game.name}`);
+        if (cost.life) g.loseLife(cost.life, { pay: true });
+        g.note(`  pay ${cost.generic ? '{' + cost.generic + '}' : ''}${cost.pips.map(c => '{' + c + '}').join('')}${cost.life ? ' and ' + cost.life + ' life' : ''} for ${a.def.name} to attack ${p.game.name}`);
         out.push(a);
       }
       D.exertStep(g, out);

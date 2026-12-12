@@ -5510,6 +5510,13 @@ const OPS = {
     }
     // Bident of Thassa: "Creatures your opponents control attack this turn if able" — each of theirs now, for this turn
     // (Game#forceGoaded sends it, at whoever its controller picks, the AI's or the person's).
+    if (rd.form === 'et_turn' && g.table) {   // T34 (Due Respect, Nahiri's Lithoforming): permanents entering this turn enter tapped
+      if (ctx.announcing) return false;
+      const T = g.table, k = T.turnId();
+      (T.etTurnRules = (T.etTurnRules || []).filter(x => x.key === k)).push({ key: k, types: rd.etTypes || null, by: rd.etMine ? g : null });
+      g.note(`    ${rd.etMine ? 'your ' : ''}${rd.etTypes ? rd.etTypes.join(' / ') + 's' : 'permanents'} enter tapped this turn`);
+      return true;
+    }
     if (rd.form === 'opps_attack_turn' && g.table) {
       if (ctx.announcing) return false;
       // a rule for this turn over those players' creatures, the ones that arrive later included (611.2c: it changes no characteristic)
@@ -8573,6 +8580,7 @@ function putOf(g, e, ctx, rd, f) {
 }
 function extraLandThisTurn(g, e, ctx, n) {
   if (n == null) n = RS.extraLandN(e.text);
+  if (n === 'x') n = ctx.x != null ? ctx.x : null;   // T36: "play X additional lands" (the spell's X)
   if (!n || ctx.announcing || !(ctx.spell || ctx.trigger || ctx.activated)) return false;
   g.you.landPlays += n; g.dirty();
   g.endStep.push(() => { g.you.landPlays -= n; });

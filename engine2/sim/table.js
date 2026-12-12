@@ -22,7 +22,7 @@ const { Game } = require('./game');
 const F = require('./filter');
 const PV = require('./prevent');
 const { makeOpponent } = require('./opponent');
-const { planPayment } = require('./mana');
+const { planPayment, parseCost } = require('./mana');
 const effects = require('./effects');
 
 const MAX_TRIGGERS = 20000;
@@ -563,7 +563,9 @@ class Table {
     return n;
   }
   /** Mana per creature seat `ag` must pay to attack seat `dg` (Propaganda, Ghostly Prison). */
-  attackTax(ag, dg) { let n = 0; for (const { l, s } of this.locksOn(ag)) if (l.kind === 'attack_tax' && s === dg) n += l.n; return n; }
+  attackTax(ag, dg) { let n = 0; for (const { l, s } of this.locksOn(ag)) if (l.kind === 'attack_tax' && s === dg) n += l.n + (l.phy || []).length; return n; }
+  /** T34: the tax per attacker as a cost: generic {N}s and Phyrexian pips (Norn's Annex {W/P}: Game#phyChoice, {W} or 2 life). */
+  attackTaxCost(ag, dg) { let s = ''; for (const { l, s: o } of this.locksOn(ag)) if (l.kind === 'attack_tax' && o === dg) { if (l.n) s += '{' + l.n + '}'; for (const c of l.phy || []) s += '{' + c + '/P}'; } return parseCost(s); }
   /**
    * T28: mana seat `dg` pays for each creature it blocks with (509.1d): Archangel of Tithes' "As long as this creature is
    * attacking, creatures can't block unless their controller pays {1} for each of those creatures" (lock block_tax, read/
@@ -642,10 +644,12 @@ class Table {
     for (const a of attackers) {
       const p = g.attackPlan && g.attackPlan.get(a), n = p ? this.attackTax(g, p.game) : 0;
       if (!n) { out.push(a); continue; }
-      const plan = planPayment({ generic: n, pips: [] }, g.you.pool, g.sourcesFor(null).filter(x => x.obj !== a));
+      const srcs = g.sourcesFor(null).filter(x => x.obj !== a), cost = g.phyChoice(this.attackTaxCost(g, p.game), a, c => planPayment(c, g.you.pool, srcs));
+      const plan = cost && planPayment(cost, g.you.pool, srcs);
       if (!plan) { g.attackPlan.delete(a); continue; }
       g.pay(plan);
-      g.note(`  pay {${n}} for ${a.def.name} to attack ${p.game.name}`);
+      if (cost.life) g.loseLife(cost.life, { pay: true });
+      g.note(`  pay ${cost.generic ? '{' + cost.generic + '}' : ''}${cost.pips.map(c => '{' + c + '}').join('')}${cost.life ? ' and ' + cost.life + ' life' : ''} for ${a.def.name} to attack ${p.game.name}`);
       out.push(a);
     }
     return out;

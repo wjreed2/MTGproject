@@ -181,6 +181,7 @@ function classify(e, rd, w, at, def, a) {
   // ── cast now, paid, chosen as the ability goes on the stack (Conduit of Worlds) ──
   if (from === 'graveyard' && CHOOSE_GY_CAST.test(at)) { rd.form = 'gy_choose_cast'; rd.permOnly = /\bnonland permanent card\b/.test(at); return; }
   if (/^you may play (?:an?|one|two|three|\d+) additional lands? this turn\.?$/.test(w)) { rd.form = 'extra_land'; const m = /play (an?|one|two|three|\d+) additional/.exec(w); rd.n = num(m[1]) || 1; return; }
+  if (/^you may play x additional lands this turn\.?$/.test(w)) { rd.form = 'extra_land'; rd.n = 'x'; return; }   // T36 (Nahiri's Lithoforming): the spell's X
   // ── manifest / cloak ──
   // P47: the data's spelled-out manifest / cloak reminder (Soul Summons, Whisperwood Elemental): "put the top card of your
   // library onto the battlefield face down as a 2/2 creature [with ward {2}]. Turn it face up any time for its mana cost …"
