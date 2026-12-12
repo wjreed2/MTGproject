@@ -1730,6 +1730,16 @@ function drawToHand(g, e, ctx, rd) {
     for (const o of picked) (o.home || g).move(o, 'hand');
     ctx.last = picked; return picked.length > 0;
   }
+  // T69: "Put that many cards from the top of your library into your hand" (Scroll Rack): the top cards, moved (not drawn, 121.1)
+  if (rd.top) {
+    if (ctx.announcing) return false;
+    const n = F.quantity(g, e.n, ctx, null);
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'put into your hand: amount ' + ((e.n && e.n.formula) || ''));
+    const cs = g.you.library.slice(0, Math.max(0, n));
+    for (const o of cs) g.move(o, 'hand');
+    if (cs.length) g.note(`    ${cs.length} card${cs.length === 1 ? '' : 's'} from the top of the library into the hand`);
+    return cs.length > 0;
+  }
   if (!ctx.revealed) return skip(g, ctx, 'put into your hand: no cards were looked at');
   let cands = ctx.revealed.filter(o => o.zone === 'library');
   let n;
@@ -7225,6 +7235,7 @@ function exileBy(g, e, ctx, rd) {
         if (rd.imprint && picks[0] && picks[0].zone === 'exile' && ctx.src) { ctx.src.imprinted = picks[0]; g.dirty(); }
       }
       ctx.amount = ctx.last.length;   // T6: "then they draw that many cards" (Elder Brain, Hex Magic): the cards exiled
+      if (ctx.last.length) ctx.exiled = (ctx.exiled || []).concat(ctx.last);   // T69: "the exiled cards" after it (Scroll Rack: read/tuck.js 'exiled')
       return ctx.last.length > 0;
     }
     case 'edict': {

@@ -24,6 +24,13 @@ function read(e, a, def, where) {
   const lm = /(?:^|\. |, |and |then )((?:up to one )?(?:each|all|target|that|the|defending|enchanted|its|their|they|[a-z ,'-]*?'s) ?[a-z' ]*?) loses? \w+ life\b/.exec(w);
   rd.who = (lm && G.subjectOf(lm[1].trim())) || G.dataWho(e);
   if (/^you may have\b/.test(w)) rd.may = true;
+  // T69: "Whenever you gain life this turn, each opponent loses that much life." (Vizkopa Guildmage) filed as a drain: runList makes
+  // the delayed trigger (read/branch.js turn_when, effects.js turnWhen); its effect, "each opponent loses that much life" (the life
+  // gained, the event's amount), is a loss with no gain (form 'lose')
+  { const own = lc(e.text).trim().replace(/\.$/, '');
+    const delayed = /^whenever you gain life this turn, each opponent loses that much life$/.test(own) && e.condition && require('./branch').read(e.condition).k === 'turn_when';
+    const fired = /^each opponent loses that much life$/.test(own) && !e.condition && /^whenever you gain life, each opponent loses that much life\.?$/.test(lc(at).trim());
+    if (delayed || fired) { rd.form = 'lose'; rd.who = 'opps'; delete rd.gain; return rd; } }
   if (/\bwhenever you gain life\b|\bthis turn, each opponent loses\b/.test(w)) { rd.unread = 'a delayed trigger: ' + w.slice(0, 60); return rd; }
   if (/\byou gain (?:life equal to the life lost this way|that much life|life equal to the total life lost)\b/.test(w)) rd.gain = 'lost';
   else if (!/\byou (?:draw a card and )?gain (?:\w+|x) life\b|\bgain (?:\w+|x) life\b/.test(w)) { rd.unread = 'drain gain: ' + w.slice(0, 60); return rd; }
