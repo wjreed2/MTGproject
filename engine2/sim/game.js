@@ -1051,7 +1051,7 @@ class Game {
           if ((k.ctl === 'you' && ctl !== h) || (k.ctl === 'opp' && ctl === h) || (k.other && o === obj) || (k.nontoken && obj.isToken)) continue;
           if (k.subs && !k.subs.some(sb => F.hasSub(ctl, obj, sb))) continue;
         }
-        cands.push(Object.assign(zone(k), { by: o, k }));
+        cands.push(Object.assign(zone(k), { by: o, k, h }));
       }
     }
     if (!cands.length) return null;
@@ -1083,7 +1083,8 @@ class Game {
     // T2: "If a nontoken creature would enter and it wasn't cast, exile it instead" (Containment Priest; def.rdReps.enterExile):
     // a creature card coming from anywhere but the stack (a spell that resolves was cast)
     if (to === 'battlefield' && ['hand', 'graveyard', 'exile', 'library', 'command'].includes(from) && this.table && obj.def && obj.def.types && obj.def.types.has('creature')) {
-      const pr = this.table.games.filter(h => !h.eliminated).flatMap(h => h.bf).find(o => o !== obj && !o.neutered && !o.phasedOut && o.def.rdReps && o.def.rdReps.enterExile && !(o.def.rdReps.enterExile.nontoken && obj.isToken));
+      const ext = this.table.enterExileTurn && this.table.enterExileTurn.key === this.table.turnId() && !(this.table.enterExileTurn.nontoken && obj.isToken) ? this.table.enterExileTurn : null;   // T92: a spell's, this turn
+      const pr = (ext && ext.src) || this.table.games.filter(h => !h.eliminated).flatMap(h => h.bf).find(o => o !== obj && !o.neutered && !o.phasedOut && o.def.rdReps && o.def.rdReps.enterExile && !(o.def.rdReps.enterExile.nontoken && obj.isToken));
       if (pr) { this.note(`    ${obj.def.name} is exiled instead of entering (${pr.def.name})`); return this.move(obj, 'exile', {}); }
     }
     // last known information (608.2h): its power and toughness as it last existed on the battlefield (Fling: "the sacrificed creature's power")
@@ -1169,10 +1170,15 @@ class Game {
     // "If a card or token would be put into your graveyard from anywhere, exile it instead" (Necrodominance), "…into a
     // graveyard…" (Rest in Peace), "If a card would be put into an opponent's graveyard…" (Leyline of the Void).
     const gz = to === 'graveyard' || (to === 'command' && askedTo === 'graveyard') ? this.gyReplace(obj, from, wasCreature, to === 'command') : null;
-    let gzCounter = null;
+    let gzCounter = null, riderNow = null;
     if (to === 'graveyard' && gz) {
       to = gz.to; comeback = null; gzCounter = gz.k && gz.k.counter && gz.to === 'exile' ? gz.k.counter : null;   // "… exile it with a void counter on it" (Dauthi)
       if (gz.to === 'library') opts = Object.assign({}, opts, gz.where === 'bottom' ? { bottom: true } : {}, { shuffleIn: gz.where === 'shuffle' });
+      // T92: the replacement's rider (read/replacement.js gy.rider): done by its controller now (Kalitas), or a reflexive trigger (Head of the Hunt)
+      if (gz.to === 'exile' && gz.k && gz.k.rider && gz.h && gz.k.riderEffects && gz.k.riderEffects.length) {
+        if (gz.k.rider === 'reflexive') gz.h.queueDelayed(gz.by, gz.k.riderText || gz.by.def.name, { effects: gz.k.riderEffects });
+        else riderNow = gz;
+      }
       this.note(`    ${obj.def.name} is ${gz.to === 'exile' ? 'exiled' : gz.to === 'hand' ? "returned to its owner's hand" : gz.where === 'shuffle' ? "shuffled into its owner's library" : 'put on the ' + gz.where + " of its owner's library"} instead${gz.by && gz.by !== obj ? ' (' + gz.by.def.name + ')' : ''}`);
     }
     // A commander that is exiled, or that would die while something exiles it instead, IS exiled first; its owner then
@@ -1246,6 +1252,7 @@ class Game {
       // A Wicked Role's "when this token is put into a graveyard from the battlefield" (111.10q): the token does reach the
       // graveyard before it ceases to exist (704.5d): its own trigger. (Other tokens' graveyard triggers are heard as "dies".)
       if (from === 'battlefield' && to === 'graveyard' && obj.def.role) for (const rec of obj.def.triggers) if (!obj.neutered && !leaveRead(rec, obj.def)) this.queue.push({ src: obj, rec, evt: { obj, controller: 'you', event: 'to_graveyard' } });   // (a head read/trigger_leave.js reads hears the token's 'dies' itself, P27)
+      if (riderNow) effects.run(riderNow.h, riderNow.k.riderEffects, { src: riderNow.by, abilityText: riderNow.k.riderText });   // T92 (a token exiled instead)
       return false;
     }
     if (to === 'battlefield' && from !== 'battlefield') obj.enterFrom = from;   // P33d: "if it entered from your graveyard" (with obj.leftGyOf)
@@ -1284,6 +1291,7 @@ class Game {
     }
     if (comeback && obj.zone === 'graveyard') this._queueComeback(obj, comeback, this, obj);
     if (from === 'graveyard') obj.gyLeft = (obj.gyLeft || 0) + 1;   // K1: a card that left the graveyard is a new object (400.7)
+    if (riderNow) effects.run(riderNow.h, riderNow.k.riderEffects, { src: riderNow.by, abilityText: riderNow.k.riderText });   // T92: Kalitas's token, with the exile (614.1a)
     return true;
   }
   /** K1: persist (702.79a) / undying (702.93a): the counter kind a creature dying now returns with, or null (read before
@@ -1650,7 +1658,7 @@ class Game {
     for (let i = 0; i < n; i++) {
       // "If you would draw a card, you may skip that draw instead", "…while you have no cards in hand, draw two cards
       // instead" (read/replacement.js def.rdReps.draw): each applies once to a draw (614.5: what it draws instead is `rep`)
-      if (this.phase !== 'setup' && !(opts && opts.rep)) { const dr = this.drawReplaced(); if (dr === 'skip') continue; if (dr) { this.draw(dr.n, Object.assign({}, opts, { raw: true, rep: true })); if (dr.lose) this.loseLife(dr.lose); continue; } }
+      if (this.phase !== 'setup' && !(opts && opts.rep)) { const dr = this.drawReplaced(!!(opts && opts.drawStep && i === 0)); if (dr === 'skip') continue; if (dr) { this.draw(dr.n, Object.assign({}, opts, { raw: true, rep: true })); if (dr.lose) this.loseLife(dr.lose); continue; } }
       if (oneDraw && this.you.drawnThisTurn >= 1) { this.note(`    (${oneDraw[0].o.def.name}: no more than one card each turn)`); return; }
       // "Until end of turn, if target player would draw a card, instead that player skips that draw and you draw a card"
       // (Plagiarize, read/draw.js 'steal_draws'): a replacement of each of this player's draws this turn (614.1a)
@@ -1808,12 +1816,13 @@ class Game {
    * A replacement of this draw (def.rdReps.draw: who, cond, may, effect): 'skip', { n, lose } (draw that many instead), or
    * null. "You may skip": the AI skips only a draw from an empty library; the person is asked (pilot.chooseReplacement).
    */
-  drawReplaced() {
+  drawReplaced(dsFirst) {
     for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) {
       const list = o.def.rdReps && o.def.rdReps.draw;
       if (!list || !list.length || o.neutered || o.phasedOut || o.faceDown) continue;
       for (const d of list) {
         if (d.who === 'you' && h !== this) continue;
+        if (d.who === 'opp' && h === this) continue;   // T92: an opponent's draws only (Notion Thief)
         if (d.effect === 'share') continue;   // T19: a whole draw of several cards (Game#draw)
         if (d.cond === 'no_hand' && this.you.hand.length) continue;
         if (d.cond === 'no_library' && this.you.library.length) continue;
@@ -1822,6 +1831,8 @@ class Game {
           this.note(`    ${this.name} skips a draw (${o.def.name})`);
           return 'skip';
         }
+        if (d.exceptDS && dsFirst) continue;   // "except the first one they draw in each of their draw steps"
+        if (d.effect === 'steal') { this.note(`    ${this.name} skips a draw: ${h.name} draws instead (${o.def.name})`); h.draw(1); if (h.flush) h.flush(); return 'skip'; }
         if (d.effect === 'draw') { this.note(`    ${o.def.name}: ${this.name} draws ${d.n} cards instead${d.lose ? ' and loses ' + d.lose + ' life' : ''}`); return { n: d.n, lose: d.lose || 0 }; }
       }
     }
@@ -1862,6 +1873,9 @@ class Game {
     if (this.bf.length >= this.capOf('permanents', MAX_PERMANENTS)) return capped('permanent cap reached (token not made)');
     // No cap on token copies that trigger themselves (Scute Swarm doubles: Will, 10 Dec); the permanent cap above still holds.
     const o = this.newObj(def, 'gone'); o.isToken = true;
+    // T92: "Until end of turn, if a creature would enter and it wasn't cast, exile it instead" (Hallowed Moonlight): a creature token is
+    // exiled instead and ceases to exist (111.7)
+    { const T = this.table, ext = T && T.enterExileTurn; if (ext && !ext.nontoken && ext.key === T.turnId() && def.types && def.types.has('creature')) { this.note(`    ${def.name} token is exiled instead of entering (${ext.src ? ext.src.def.name : 'a replacement'})`); return o; } }
     // The card that made it (the table shows that card's own token: Vren's Rat, not another set's 1/1 Rat).
     { const by = (this.table || this).runSrc; const bd = by && (by.frontDef || by.def); if (bd && bd.name && !bd.isToken) o.madeBy = bd.name; }
     this.you.battlefield.push(o); o.zone = 'battlefield'; this.dirty();
@@ -6453,9 +6467,10 @@ class Game {
       // 611.2a: made as the spell resolves, before its damage can kill; read/replacement.js die_exile). 'all': every creature
       // this turn (Game#move exileInstead); 'that' / 'this_way': each creature the spell deals damage to (effects.js dealOne)
       if (!fizzled && d.rdReps && d.rdReps.spellDie) for (const w of d.rdReps.spellDie) {
-        if (w.who === 'all') { const key = this.dmgKey(); for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) (h.exileInstead = h.exileInstead || []).push({ key, what: 'creature', caught: [] }); this.note('    this turn, creatures that would die are exiled instead'); }
+        if (w.who === 'all') { const key = this.dmgKey(); for (const h of this.table ? this.table.games.filter(x => !x.eliminated && !(w.opp && x === this)) : [this]) (h.exileInstead = h.exileInstead || []).push({ key, what: 'creature', caught: [] }); this.note(`    this turn, creatures${w.opp ? " this player's opponents control" : ''} that would die are exiled instead`); }
         else ctx.dieExile = true;
       }
+      if (!fizzled && d.rdReps && d.rdReps.enterExileTurn && this.table) { this.table.enterExileTurn = { key: this.table.turnId(), nontoken: d.rdReps.enterExileTurn.nontoken, src: obj }; this.note('    this turn, creatures that would enter without being cast are exiled instead'); }   // T92 (Hallowed Moonlight)
       if (!fizzled && d.rdReps && d.rdReps.gyTurn) { this.gyTurnKey = this.table ? this.table.turnId() : this.turnKey; this.gyTurnBy = obj; this.note(`    this turn, cards that would go to ${this.name}'s graveyard are exiled instead`); }   // T2 (read/replacement.js gy_turn)
       if (fizzled) this.note(`    ${d.name} fizzles (no legal target)`);
       else for (let i = 0; i < times && !this.over; i++) {

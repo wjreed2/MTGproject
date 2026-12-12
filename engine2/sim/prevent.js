@@ -277,6 +277,9 @@ function clear(g) { store(g).shields = []; }
 /** "Damage that would reduce your life total to less than N reduces it to N instead" (Worship, Ali from Cairo): the damage left. */
 function floor(pl, n) {
   if (!(n > 0) || !pl || !pl.bf) return n;
+  // T92: a spell's floor for this turn (Angel's Grace; effects.js prevent_damage)
+  const ft = pl.floorTurn;
+  if (ft && pl.table && ft.key === pl.table.turnId()) { const life = pl.you.life; if (life >= ft.floor && life - n < ft.floor) { pl.note(`    ${ft.src ? ft.src.def.name : 'a spell'}: the damage reduces ${pl.name}'s life total to ${ft.floor}`); n = life - ft.floor; } }
   for (const o of pl.bf) {
     const list = o.def.rdPrev;
     if (!list || o.neutered || o.phasedOut || o.faceDown) continue;
