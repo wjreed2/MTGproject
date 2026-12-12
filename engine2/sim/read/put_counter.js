@@ -349,6 +349,9 @@ function read(e, a, def, where, ptext, prev) {
   // T83: no words of its own, in a branch right after the create_token ("Put a +1/+1 counter on it if the exiled card's mana value
   // is 4 or greater", Summoner's Sending): the token just made, not a target among the tokens already there
   else if (!t && ptext && prev && prev.op === 'create_token' && !/\btarget\b/.test(lc(norm(ptext))) && /^put an? [^.]*?counters? on (?:it|them)\b/.test(lc(norm(ptext)))) { rd.anaphor = 'made'; if (e.target && e.target.n_targets) { try { delete e.target.n_targets; } catch (_) {} } }
+  // T85: the same with no words of its own, under a branch whose sentence says it ("If you do, create a 1/1 … Hero creature
+  // token and put X +1/+1 counters on it": G'raha Tia): the token made, never the source (it put them on G'raha)
+  else if (!t && !obj && prev && prev.op === 'create_token' && ptext && /\bcreate [^.]*\btokens?\b[^.]*\band put [^.]*\bcounters? on (?:it|them|that token|those tokens|each of them)\b/.test(lc(norm(ptext))) && !/\btarget\b/.test(lc(norm(ptext)))) rd.anaphor = 'made';
   // T22: "Return target creature card … to the battlefield. Put a flying counter on it." (Call a Surprise Witness): the card the
   // return just before it put onto the battlefield (ctx.last), not a target (the data files "it" as a filter of its own)
   if (prev && prev.op === 'reanimate' && obj && /^(?:it|that creature)$/i.test(String(obj.text || '').trim()) && !/\btarget\b/.test(t) && /\bcounters? on (?:it|that creature)\b/.test(t || lc(norm(ptext)) || aw)) rd.anaphor = 'returned';

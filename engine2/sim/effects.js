@@ -9216,6 +9216,9 @@ function lifeOp(g, e, ctx) {
       if (!yes) { g.note(`    ${h ? h.name : 'opponent'} ${can ? 'does not pay' : "can't pay"} ${n} life`); return false; }
       if (n > 0) { if (h) h.loseLife(n, { pay: true }); else s.life -= n; g.note(`    ${h ? h.name : 'opponent'} pays ${n} life`); }
       ctx.amount = n;
+      // T85: "you may pay X life, where X is that spell's mana value. If you do, … put X +1/+1 counters" (G'raha Tia, Tymna):
+      // the X that follows is the X paid
+      { const ra = e.n && e.n.rda; if (ctx.x == null && ((ra && ra.x && ra.from === 'words') || /\bpay X life, where X is\b/i.test(ctx.abilityText || ''))) ctx.x = n; }
       return true;
     }
     case 'any_amount': {
@@ -9307,8 +9310,26 @@ function refQty(e, ctx) {
 const FOLLOW_OPS = new Set(['create_token', 'gain_life', 'search_library', 'lose_life']);
 // "…you may pay {1} and 3 life. If you do, …" in a triggered or activated ability.
 const MAY_PAY = /\b(?:you|its controller|that creature'?s controller) may pay ((?:\{[^}]+\})+)?(?: and )?(?:(\d+) life)?\.\s*(?:if|when) (?:you|they) do\b/i;
+// T85: "you may pay X life, where X is its power. If you do, draw X cards" (Mask of Griselbrand) with no pay effect of its own
+// in the data (only a branch on the words): X is the definition, paid as life (119.4), and the X that follows is that number.
+const MAY_PAY_XLIFE = /\byou may pay X life, where X is ([^.]+)\.\s*if you do\b/i;
+function mayPayXLife(g, ctx, list, m) {
+  const out = { at: m.index, paid: false };
+  const n = F.quantity(g, { kind: 'x', formula: 'X, where X is ' + m[1] }, ctx, null);
+  if (n == null || !Number.isFinite(n)) { skip(g, ctx, 'life amount: X, where X is ' + m[1]); return out; }
+  const can = n <= 0 || (g.you.life >= n && !g.lifeFrozen());
+  const yes = can && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: null, life: n }) : g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, 'pay ' + n + ' life') : g.you.life > n + 10);
+  if (!yes) { g.note(`    ${can ? 'does not pay' : "can't pay"} ${n} life`); return out; }
+  if (n > 0) g.loseLife(n, { pay: true });
+  g.note(`    pays ${n} life`);
+  ctx.x = n; out.paid = true;
+  return out;
+}
 function mayPay(g, ctx, list) {
   if (ctx.spell || !ctx.abilityText) return null;
+  { const mx = MAY_PAY_XLIFE.exec(ctx.abilityText);
+    const pays = es => (es || []).some(e => e && typeof e === 'object' && (e.op === 'lose_life' || e.op === 'pay_life' || pays([].concat(e.sub || [], e.then || [], e.else || []))));
+    if (mx && !pays(list)) return mayPayXLife(g, ctx, list, mx); }
   const m = MAY_PAY.exec(ctx.abilityText);
   if (!m || (!m[1] && !m[2])) return null;
   const out = { at: m.index, paid: false };
