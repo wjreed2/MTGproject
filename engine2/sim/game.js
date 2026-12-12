@@ -4316,6 +4316,12 @@ class Game {
     const own = d.keywords.get('prowl');
     if (own && /\{/.test(own)) return own;
     for (const k of this.rules().grantProwl) if (d.subLc.includes(k.sub)) return k.cost;   // T18: read/grant_ability.js grant_prowl
+    // (a permanent whose data holds no static record for the sentence, only its words: read from them, as before T18)
+    for (const o of this.bf) {
+      if (o.neutered || o.phasedOut) continue;
+      const m = /\b([a-z]+) spells you cast have prowl (\{[^ .]+)/i.exec(o.def.text || '');
+      if (m && d.subLc.includes(m[1].toLowerCase().replace(/s$/, ''))) return m[2];
+    }
     return null;
   }
   /** Behold: from hand the least useful matching card; on the battlefield (when it must be exiled) only a token or a spare one. */
