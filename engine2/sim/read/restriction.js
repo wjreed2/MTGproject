@@ -846,7 +846,7 @@ function printed(def) {
     untapEnchanted: !hasK('cant_untap') && /enchanted (?:creature|permanent|artifact|land) doesn'?t untap during its controller'?s untap step/i.test(text),
     vow: /enchanted creature [^.]*can'?t attack you\b/i.test(text),
     // T33: Assault Suit, "Equipped creature … can't attack you or planeswalkers you control" (Game#mayAttackAt: the Equipment's controller)
-    vowEquip: /(?:^|\n)equipped creature [^.]*can'?t attack you\b/i.test(text),
+    vowEquip: /(?:^|\n)equipped creature [^.]*can'?t attack you\b/i.test(text) || undefined,
     noMaxHand: /\byou have no maximum hand size\b/i.test(noQuotes),
     noMaxHandAll: /(?:^|\n|\. )(?:players have|each player has) no maximum hand size\b/i.test(noQuotes),   // Anvil of Bogardan, Folio of Fancies: every player's
     // Platinum Emperion: "Your life total can't change." (Game#lifeFrozen, 119.7-119.8)
@@ -884,10 +884,10 @@ function printed(def) {
     noTransform: (m => (m ? { nonHuman: !!m[1], sub: m[2].toLowerCase().replace(/ves$/, 'f').replace(/s$/, '') } : null))(/(?:^|\n)(non-human )?([a-z]+) you control can'?t transform/i.exec(text)),
     // T33: Ancient Adamantoise, "Damage isn't removed from this creature during cleanup steps." (514.2: Table#cleanup, Game's own
     // cleanup keep its marked damage)
-    keepsDamage: new RegExp("(?:^|\\n)damage isn'?t removed from (?:this creature|" + name + ") during cleanup steps\\.?(?:$|\\n)", 'i').test(text),
+    keepsDamage: new RegExp("(?:^|\\n)damage isn'?t removed from (?:this creature|" + name + ") during cleanup steps\\.?(?:$|\\n)", 'i').test(text) || undefined,
     // T33: Fear of Sleep Paralysis, "Stun counters can't be removed from permanents your opponents control." (122.1d: Game#untap's
     // stun replacement leaves the counter and the permanent stays tapped)
-    stunStays: /(?:^|\n)stun counters can'?t be removed from permanents your opponents control\.?(?: \([^)]*\))?(?:$|\n)/i.test(text),
+    stunStays: /(?:^|\n)stun counters can'?t be removed from permanents your opponents control\.?(?: \([^)]*\))?(?:$|\n)/i.test(text) || undefined,
     // Weathered Sentinels: "can attack players who attacked you during their last turn as though it didn't have defender" (Game#mayAttackAt)
     defAttackers: /can attack players who attacked you during their last turn as though it didn'?t have defender/i.test(text),
     // Elvish Refueler: "During your turn, as long as you haven't activated an exhaust ability this turn, you may activate
