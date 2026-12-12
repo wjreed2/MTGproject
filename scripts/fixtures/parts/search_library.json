@@ -7172,6 +7172,217 @@
      }
     }
    ]
+  },
+  {
+   "card": "Scheming Symmetry",
+   "variation": "two target players each search their own library, shuffle, put the card on top (WHO: three seats, two opponents chosen)",
+   "text": "Choose two target players. Each of them searches their library for a card, then shuffles and puts that card on top.",
+   "seats": 3,
+   "decks": {
+    "op": [
+     "Lightning Bolt"
+    ],
+    "op2": [
+     "Counterspell"
+    ]
+   },
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "op": "Lightning Bolt",
+      "op2": "Counterspell"
+     }
+    },
+    {
+     "cast": "me:Scheming Symmetry",
+     "aimPlayers": [
+      "op",
+      "op2"
+     ]
+    },
+    {
+     "libTop": {
+      "op": [
+       "Lightning Bolt"
+      ],
+      "op2": [
+       "Counterspell"
+      ]
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "op2": true,
+      "me": false
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Scheming Symmetry",
+   "variation": "you and one opponent are the two target players: the third seat does not search (WHO: three seats)",
+   "text": "Choose two target players. Each of them searches their library for a card, then shuffles and puts that card on top.",
+   "seats": 3,
+   "decks": {
+    "op": [
+     "Lightning Bolt"
+    ],
+    "op2": [
+     "Counterspell"
+    ],
+    "me": [
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": "Llanowar Elves",
+      "op": "Lightning Bolt"
+     }
+    },
+    {
+     "cast": "me:Scheming Symmetry",
+     "aimPlayers": [
+      "me",
+      "op"
+     ]
+    },
+    {
+     "libTop": {
+      "me": [
+       "Llanowar Elves"
+      ],
+      "op": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "op2": false,
+      "me": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Planar Genesis",
+   "variation": "pick after 'if you don't' (modal or-else): a land is put onto the battlefield tapped, no card goes to hand",
+   "text": "Look at the top four cards of your library. You may put a land card from among them onto the battlefield tapped. If you don't, put a card from among them into your hand. Put the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "top": [
+      "me:Evolving Wilds",
+      "me:Lightning Bolt",
+      "me:Counterspell",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Planar Genesis",
+     "accept": true
+    },
+    {
+     "where": {
+      "me:Evolving Wilds": "battlefield",
+      "me:Lightning Bolt": "library",
+      "me:Counterspell": "library",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Evolving Wilds": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Planar Genesis",
+   "variation": "pick after 'if you don't': no land among them, the chosen card goes to hand, the rest to the bottom",
+   "text": "Look at the top four cards of your library. You may put a land card from among them onto the battlefield tapped. If you don't, put a card from among them into your hand. Put the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "top": [
+      "me:Lightning Bolt",
+      "me:Counterspell",
+      "me:Hill Giant",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "search": {
+      "me": "Counterspell"
+     }
+    },
+    {
+     "cast": "me:Planar Genesis"
+    },
+    {
+     "where": {
+      "me:Counterspell": "hand",
+      "me:Lightning Bolt": "library",
+      "me:Hill Giant": "library",
+      "me:Serra Angel": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Planar Genesis",
+   "variation": "pick after 'if you don't': the land is declined, a card goes to hand instead",
+   "text": "Look at the top four cards of your library. You may put a land card from among them onto the battlefield tapped. If you don't, put a card from among them into your hand. Put the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "top": [
+      "me:Evolving Wilds",
+      "me:Lightning Bolt",
+      "me:Counterspell",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "search": {
+      "me": "Lightning Bolt"
+     }
+    },
+    {
+     "cast": "me:Planar Genesis",
+     "decline": true
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "hand",
+      "me:Evolving Wilds": "library",
+      "me:Counterspell": "library",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
   }
  ]
 }
