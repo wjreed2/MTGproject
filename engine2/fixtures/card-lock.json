@@ -3464,11 +3464,6 @@
     "Murderous Rider": [
      "the deck check never saw this work: When this creature dies, put it on the bottom of its owner's library."
     ],
-    "On Wings of Gold": [
-     "the deck check never saw this work: Creatures you control that are Zombies and/or tokens get +1/+1 and have flying.",
-     "the deck check never saw this work: Whenever one or more cards leave your graveyard, create a 1/1 white Zombie creature token.",
-     "the engine can't yet do: Creatures you control that are Zombies and/or tokens get +1/+1 and have flying."
-    ],
     "Rhet-Tomb Mystic": [
      "the engine can't yet do: Each creature card in your hand has cycling {1}{U}."
     ]
