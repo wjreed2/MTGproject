@@ -968,6 +968,8 @@ console.log('P33g "if a creature you control has <keyword>" (Concerted Effort); 
   side('Concerted Effort, Serra Angel: flying', me, cf, { src: ce }, true); side('Concerted Effort, Serra Angel: vigilance', me, cv, { src: ce }, true); side('Concerted Effort, Serra Angel: trample', me, ct, { src: ce }, false);
   side('the same words for seat 1 (no flyer)', g[1], cf, { src: ce }, false);
   me.move(sa, 'graveyard'); side('Concerted Effort, the Angel died: switches off', me, cf, { src: ce }, false);
+  for (const t of ['unless you discard a land card', 'unless you sacrifice two lands', 'unless you return a non-Lair land you control to its owner\'s hand', 'unless you exile the top creature card of your graveyard'])
+    check(`"${t}" is read (unless_pick: the card lock counts it read; effects.js pays it)`, RB.isRead({ text: t }) && RB.read({ text: t }).k === 'unless_pick', RB.read({ text: t }));
   check('Concerted Effort\'s "has protection" (a family) is read (ctl_kw; the grant gives each quality: sim-playtest-ig-test.js)', RB.isRead(cp) && RB.read(cp).k === 'ctl_kw' && RB.read(cp).kw === 'protection', RB.read(cp));
   const ch = put(me, 'Charging Hooligan'), cr = condOf(ch, /Rat is attacking/), rat = put(me, 'Rat Colony'), gb = put(me, 'Grizzly Bears');
   side('Charging Hooligan, nothing attacking', me, cr, { src: ch }, false);

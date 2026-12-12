@@ -291,6 +291,27 @@ console.log('Zurgo and Ojutai');
   check('nothing flagged', !skipsOf(me, 'Zurgo and Ojutai').length, skipsOf(me, 'Zurgo and Ojutai'));
   t.active = me;
 }
+// ───────────── Brightspear Zealot: "as long as you've cast two or more spells this turn" (an "as long as" read as its "if") (38, 11 Dec) ─────────────
+console.log('Brightspear Zealot');
+{
+  const { g, put } = pod([['Brightspear Zealot'], ['Hill Giant']]);
+  const me = g[0];
+  const z = put(me, 'Brightspear Zealot'); me.you.spellsThisTurn = 1; me.dirty();
+  const p1 = pt(z); me.you.spellsThisTurn = 2; me.dirty();
+  check('one spell this turn: 2/4; two: +2/+0', p1 === '2/4' && pt(z) === '4/4', [p1, pt(z)]);
+  check('nothing flagged', !skipsOf(me, 'Brightspear Zealot').length, skipsOf(me, 'Brightspear Zealot'));
+}
+// ───────────── Bleed Dry / Ob Nixilis's Cruelty: "-X/-X. If that creature would die this turn, exile it instead" (39, 11 Dec) ─────────────
+for (const [spell, sw] of [['Bleed Dry', 4], ["Ob Nixilis's Cruelty", 3]]) {
+  console.log(spell);
+  const { t, g, put } = pod([[spell], ['Craw Wurm']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Swamp', sw);
+  const w = put(op, 'Craw Wurm');
+  cast(t, me, put, spell, w); resolveAll(t, me);
+  check('the creature it kills goes to exile, not the graveyard', op.you.exile.includes(w) && !op.you.graveyard.includes(w), [names(op.you.exile), names(op.you.graveyard)]);
+  check('nothing flagged', !skipsOf(me, spell).length, skipsOf(me, spell));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {

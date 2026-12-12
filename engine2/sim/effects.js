@@ -3328,7 +3328,7 @@ const OPS = {
     if (g.table && (t < 0 || p < 0) && p <= 0 && t <= 0) {
       const f = (e.target && e.target.object) || {}, any = Object.assign({}, f, { controller: null, all: null });
       const hit = o => (o.home || g).isCreature(o) && F.matches(g, any, o, ctx.src);
-      const put = o => (o.home || g).addMod(o, { p, t, until: rd.until, by: g });
+      const put = o => { if (rd.dieExile && !ctx.announcing) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; return (o.home || g).addMod(o, { p, t, until: rd.until, by: g }); };   // read/pump.js dieExile
       if (f.all) {
         if (ctx.announcing) return false;
         // "Creatures defending player controls" / "target opponent controls": that one player's.
@@ -3369,6 +3369,7 @@ const OPS = {
     const targets = ownTargets(g, e, ctx, { anyController: true });
     for (const o of targets) {
       const v = rd.perTarget && !ctx.announcing ? PUMP.amounts(rd, Math.max(0, (o.home || g).chars(o)[rd.perTarget])) : { p, t };   // "X is that creature's power"
+      if (rd.dieExile && !ctx.announcing) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey;   // read/pump.js: "if that creature would die this turn, exile it instead"
       (o.home || g).addMod(o, { p: v.p, t: v.t, until: rd.until, by: g });
     }
     return targets.length > 0;
@@ -3438,6 +3439,7 @@ const OPS = {
     // a keyword that is part of what a permanent becomes ("becomes a 3/3 creature with haste", read/change_type.js): that change gave it
     if (e.inShape) return ctx.announcing ? false : !!(ctx.shapeDid && ctx.shapeDid.size);
     if (rd.by === 'copy_spell') return false;                         // "The copy gains haste" (Choreographed Sparks): copyStackSpell
+    if (rd.form === 'spell_gains') return spellGains(g, ctx, rd.kw);   // T24: Taigam's "that spell gains rebound"
     const kw = rd.kw, until = rd.until;
     if (rd.form === 'goad') return OPS.goad(g, e, ctx);
     // "Regenerate target creature" filed as a keyword grant: a regeneration shield (701.19); its target is chosen on the stack
@@ -4261,8 +4263,10 @@ const OPS = {
       };
       // "put it into your hand or graveyard" (Dina's Guidance): the searcher chooses
       if (rd.to === 'choice' && picks.length) { const z = who.pilot.chooseZone ? who.pilot.chooseZone(who, picks[0], rd.choices, ctx.src) : rd.choices[0]; to = rd.choices.includes(z) ? z : rd.choices[0]; g.note(`    ${picks[0].def.name} → ${to}`); }
-      if (rd.to === 'split') { picks.slice(0, rd.split.n).forEach(o => put(o, rd.split.to, rd.split.tapped)); picks.slice(rd.split.n).forEach(o => put(o, rd.split.rest, rd.split.restTapped)); }
-      else if (to && to !== 'top' && to !== 'choice') for (const o of picks) put(o, to, !!rd.tapped);
+      // T27: "Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand." (read/search_library.js byType)
+      if (rd.to === 'byType') { for (const o of picks) put(o, o.def.types.has(rd.byType.type) ? 'battlefield' : 'hand', !!rd.byType.tapped); for (const x of ctx.byTypeClaimed || []) if (COV.COV.on) COV.paid(x, g); }
+      else if (rd.to === 'split') { picks.slice(0, rd.split.n).forEach(o => put(o, rd.split.to, rd.split.tapped)); picks.slice(rd.split.n).forEach(o => put(o, rd.split.rest, rd.split.restTapped)); }
+      else if (to && to !== 'top' && to !== 'choice' && to !== 'byType') for (const o of picks) put(o, to, !!rd.tapped);
       if (rd.shuffle) {
         const L = lib.you.library, keep = to === 'top' ? picks.filter(o => L.includes(o)) : [];
         for (const o of keep) L.splice(L.indexOf(o), 1);
@@ -4379,6 +4383,7 @@ const OPS = {
     const rd = GA.of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
     switch (rd.form) {
       case 'by': return false;                                        // a copy's own words (Choreographed Sparks: copyStackSpell)
+      case 'spell_gains': return spellGains(g, ctx, rd.kw);           // T24: Ojer Pakpatiq's "it gains rebound"
       // "Target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to
       // its mana cost" (Snapcaster Mage, Flashback): castable from there this turn (Game#hasFlashback), for its mana cost.
       case 'flashback': {
@@ -4438,7 +4443,14 @@ const OPS = {
         return true;
       }
       case 'extra_land_turn': return extraLandThisTurn(g, e, ctx);
-      case 'pw_twice': if (ctx.announcing) return false; g.pwTwiceKey = g.turnKey; g.note('    loyalty abilities may be activated twice this turn'); return true;   // T18 (Game#loyaltyOptions)
+      case 'pw_again': {   // T18 (The Chain Veil): one more loyalty activation this turn for each planeswalker you control now
+        if (ctx.announcing) return false;
+        const pws = g.bf.filter(o => o.def.types.has('planeswalker'));
+        for (const o of pws) { o.used = o.used || {}; const lk = g.loyKey(); const m = o.used.pwMore && o.used.pwMore.key === lk ? o.used.pwMore : (o.used.pwMore = { key: lk, n: 0 }); m.n++; }
+        if (pws.length) g.note(`    ${pws.map(o => o.def.name).join(', ')}: one more loyalty ability this turn`);
+        return pws.length > 0;
+      }
+      case 'pw_twice': if (ctx.announcing) return false; g.pwTwiceKey = g.loyKey(); g.note('    loyalty abilities may be activated twice this turn'); return true;   // T18 (Game#loyaltyOptions)
       case 'goad': return OPS.goad(g, e, ctx);   // goad filed as a grant
       // A granted static ability until end of turn ('Target creature gains "This creature can't be blocked" until end of
       // turn'): its effects, aimed where the grant is.
@@ -4584,7 +4596,7 @@ const OPS = {
         { const sd = side(e, ctx, 'you'); if (sd === 'opp1' || sd === 'opps') { const gr = require('./read/grant_ability'); for (const p of oppsFor(g, sd)) if (p && p.game) p.game.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], trigger: rd.how === 'trigger' ? { a: gr.grantedAbility(e, ctx.ability) } : null }, null); return true; } }
         if (side(e, ctx, 'you') !== 'you') break;
         if (/^you have no maximum hand size\.?$/i.test(String(rd.text || '').trim())) g.you.noMaxHand = true;   // (402.2: for good; Game you.noMaxHand)
-        g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], grant: rd.how === 'grant' ? e : null, trigger: rd.how === 'trigger' ? { a: require('./read/grant_ability').grantedAbility(e, ctx.ability) } : null }, rd.how === 'static' ? rd.statics || e.sub : null);   // effects: the emblem's own IR (coverage: Game#cast credits it when it is used)
+        g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], grant: rd.how === 'grant' ? (rd.grantE || e) : null, trigger: rd.how === 'trigger' ? { a: require('./read/grant_ability').grantedAbility(e, ctx.ability) } : null }, rd.how === 'static' ? rd.statics || e.sub : null);   // effects: the emblem's own IR (coverage: Game#cast credits it when it is used)
         return true;
       }
       // Tamiyo, Field Researcher's +1 (below: the wrapper that watches the two creatures).
@@ -5193,8 +5205,8 @@ const OPS = {
     for (const it of items) {
       if (it.kind === 'ability') { any = copyStackAbility(g, it, n, rd.newTargets) || any; continue; }
       const copiers = rd.copier === 'each_other' && T ? T.games.filter(h => h !== it.g && !h.eliminated) : [cp];
-      if (aiAims) { const f = aiAims[items.indexOf(it)]; any = copyStackSpell(cp, Object.assign({}, it, { g: cp, ctx: Object.assign({}, it.ctx, { picked: f.picked, announced: f.announced, tpPick: f.tpPick, anyPick: f.anyPick, tpLast: undefined }) }), n, null, { newTargets: 'keep', except: rd.except, gains: rd.gains }) || any; continue; }
-      for (const h of copiers) any = copyStackSpell(h, it, n, null, { newTargets: rd.newTargets, except: rd.except, aims, gains: rd.gains }) || any;
+      if (aiAims) { const f = aiAims[items.indexOf(it)]; any = copyStackSpell(cp, Object.assign({}, it, { g: cp, ctx: Object.assign({}, it.ctx, { picked: f.picked, announced: f.announced, tpPick: f.tpPick, anyPick: f.anyPick, tpLast: undefined }) }), n, null, { newTargets: 'keep', except: rd.except, gains: rd.gains || e._cpGains }) || any; continue; }
+      for (const h of copiers) any = copyStackSpell(h, it, n, null, { newTargets: rd.newTargets, except: rd.except, aims, gains: rd.gains || e._cpGains }) || any;
     }
     return any;
   },
@@ -5225,7 +5237,7 @@ const OPS = {
     if (!e.modes || !e.modes.options) return false;
     const rd = RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def);
     if (RMODAL.blocked(e)) return skip(g, ctx, 'modal wording not read: ' + String(rd.unread || '').slice(0, 80));
-    if (rd.form === 'by' && rd.first) return run(g, [].concat(e.modes.options[0]), ctx);   // T3: one search, its zone chosen after (Dina's Guidance)
+    if (rd.form === 'by' && rd.first) return run(g, [].concat(e.modes.options[0]), rd.punish ? Object.assign(Object.create(ctx), { punishEither: rd.punish }) : ctx);   // (T27: the life loss with its way out, read/modal.js rd.punish)   // T3: one search, its zone chosen after (Dina's Guidance)
     // chosen on announcement at a table (700.2a); otherwise now. The modes run in printed order (picks are sorted), each
     // with its own targets: one whose targets are all gone does nothing, the others still resolve (608.2b).
     let picks = ctx.modePicks && ctx.modePicks.get(e), lists = ctx.modeLists && ctx.modeLists.get(e);
@@ -5404,7 +5416,7 @@ const OPS = {
     const rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
     // "Damage can't be prevented this turn" (Skullcrack, Flaring Pain; 615.12): read/prevent_damage.js readUnprev, prevent.js
     if (rd.form === 'unprev') { if (ctx.announcing) return false; PV.unprevForTurn(g); g.note("    damage can't be prevented this turn"); return true; }
-    if (rd.form === 'by' && rd.by === 'damage') return false;   // another part plays these words (read/damage.js noPrevent)
+    if (rd.form === 'by' && (rd.by === 'damage' || rd.by === 'reanimate')) return false;   // another part plays these words (read/damage.js noPrevent; T24: read/reanimate.js leaveExile)
     // P23b: "… loses all abilities" (Merfolk Trickster, Abigale): a layer-6 change by timestamp (read/change_type.js loseShape,
     // layers.js); { part } when the change_type / set_pt effect of the same sentence carries the loss (it does it).
     if (rd.form === 'shape' && rd.shape) {
@@ -5644,7 +5656,7 @@ const OPS = {
       return on.length > 0;
     }
     if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban', 'loss_ban', 'land_ban'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
-    if (rd.form === 'pw_twice') { if (ctx.announcing) return false; g.pwTwiceKey = g.turnKey; g.note('    loyalty abilities may be activated twice this turn'); return true; }   // T18 (Game#loyaltyOptions)
+    if (rd.form === 'pw_twice') { if (ctx.announcing) return false; g.pwTwiceKey = g.loyKey(); g.note('    loyalty abilities may be activated twice this turn'); return true; }   // T18 (Game#loyaltyOptions)
     // A form that needs what the ability did before (a vow counter, a countered ability, removed attackers) and found none.
     if (rd.form) return false;
     if (rd.unread && !ctx.announcing) return skip(g, ctx, 'restriction (' + rd.k + ') not read: ' + String(rd.unread).slice(0, 70));
@@ -6635,6 +6647,10 @@ function tapPicks(g, e, ctx, rd, verb) {
     case 'own_choice': {                                                          // "you may tap two untapped creatures you control"
       if (ctx.announcing) return null;
       const cands = g.bf.filter(o => !o.tapped && o !== ctx.src && F.matches(g, Object.assign({}, rd.kind, { controller: null }), o, ctx.src));
+      if (rd.n === 'x') {                                                         // T27: "tap X untapped Myr you control": X is the number chosen (0 to all), then ctx.x
+        const picks = (g.isHuman ? g.pilot.chooseOwnTargets(g, cands, cands.length, { op: 'tap_cost', optional: true, src: ctx.src }) || [] : cands).filter(o => cands.includes(o));
+        ctx.x = picks.length; return picks;
+      }
       const n = rd.n === 'any' ? cands.length : rd.n;
       if (cands.length < n) return [];
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, rd.words || 'tap ' + n + ' untapped creatures you control')) return [];
@@ -8692,7 +8708,12 @@ function lifeOp(g, e, ctx) {
         if (rd.oppIf) { const ok = oppIfOk(g, s, rd.oppIf, ctx); if (ok == null) return skip(g, ctx, 'which players: nothing recorded to judge it by'); if (!ok) continue; }
         const n = lifeAmount(g, e, ctx, rd, s);
         if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
-        if (rd.unlessDiscard && s !== g && g.oppDiscardsInstead(s, rd.unlessDiscard, n)) continue;
+        if (rd.unlessEither || ctx.punishEither) {   // T27: either way out, that player chooses (Table#punishInstead)
+          const hg = s === g ? g : lifeGame(g, s);
+          if (!g.table || !hg) return skip(g, ctx, 'lose life unless they sacrifice or discard: no table seat for that player');
+          if (n > 0 && g.table.punishInstead(g, hg, n, rd.unlessEither || ctx.punishEither, ctx)) continue;
+        }
+        else if (rd.unlessDiscard && s !== g && g.oppDiscardsInstead(s, rd.unlessDiscard, n)) continue;
         if (rd.unlessSac && g.table && n > 0 && lifeGame(g, s) && g.table.sacInstead(g, g.opps.find(p => p.game === lifeGame(g, s)) || { game: lifeGame(g, s) }, rd.unlessSac.n === 'same' ? n : rd.unlessSac.n, rd.unlessSac.what, n, ctx)) continue;
         const k = seatLose(g, s, n); lost += k; if (n > 0) any = true;
       }
@@ -9091,7 +9112,10 @@ function dmgAims(g, e, rd, ctx, srcs) {
     const cands = legal().filter(lethal);
     picks = (g.pilot.chooseEnemyTargets(g, cands, Math.min(N, 99), 'damage', () => (g.isHuman ? permCands() : legal())) || []).slice(0, N).map(o => ({ obj: o }));
   } else if (g.pilot.chooseDamageTargets) {
-    picks = g.pilot.chooseDamageTargets(g, ctx, { aim: a, n: N, min, amount, divided: rd.divided, cands: (perms ? permCands().map(o => ({ obj: o })) : []).concat(players ? playerCands() : []), src }) || [];
+    // (T27: the amount each target is dealt, divided or not: "deals 2 damage to each of up to two targets" (Chandra, Hope's
+    // Beacon) aims at what that much kills; it was passed only for divided damage, so the AI never aimed at a creature. One target
+    // keeps the AI's old aim, the player: the sparring games and their tests are built on it)
+    picks = g.pilot.chooseDamageTargets(g, ctx, { aim: a, n: N, min, amount: amount != null ? amount : N > 1 ? dmgAmount(g, e, rd, ctx, src) : null, divided: rd.divided, cands: (perms ? permCands().map(o => ({ obj: o })) : []).concat(players ? playerCands() : []), src }) || [];
   }
   if (!T) return picks.map(p => ({ pick: p }));
   // record them, one key per target
@@ -9179,7 +9203,8 @@ function exPost(pre, d, ctx, g, src) {
 }
 function dealOne(g, src, p, n, rd, ctx) {
   if (!(n > 0) || !p) return 0;
-  const info = { src, damage: true, noPrevent: !!rd.noPrevent };
+  const xNow = ctx && (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid);
+  const info = { src, damage: true, noPrevent: !!rd.noPrevent || (rd.noPreventX != null && xNow >= rd.noPreventX) };   // T24: Banefire's X >= 5
   const by = src && ctx && src !== ctx.src && src.def ? src.def.name + ' deals ' : '';   // another object is the source (Ram Through's creature): say which
   const dealt = (who, d) => { if (d > 0 && ctx) (ctx.dealtTo = ctx.dealtTo || []).push(who); return d; };   // P33f: "if a player / a Dinosaur is dealt damage this way" (filter.js evalRd 'way')
   if (p.self) { if (g.eliminated) return 0; g.note(`    ${by}${n} damage to ${g.name}`); return dealt(g, g.damageYou(n, src, info)); }
@@ -9665,7 +9690,7 @@ function runList0(g, list, ctx) {
         // "Target creature gets +2/+2. If …, that creature gets +4/+4 instead" (Might of Old Krosa): the replacement, with no
         // target of its own, acts on what this one chose.
         const picks = ctx.picked && ctx.picked.get(e), one = nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0] : nx;
-        if (picks && picks.length && e.target && !one.target && one.op === e.op) {
+        if (picks && picks.length && e.target && (!one.target || (one.rd && one.rd.samePick)) && one.op === e.op) {   // (T27: "counter that spell instead": read/counter_spell.js samePick)
           const sub = Object.assign({}, one, { target: e.target }), rep = one === nx ? sub : Object.assign({}, nx, { sub: [sub] });
           ctx.picked.set(sub, picks); (ctx.announced = ctx.announced || new Set()).add(sub); ctx.replaceNext = { from: nx, to: rep };
           if (COV.COV.on) COV.alias(sub, one);
@@ -10568,6 +10593,17 @@ for (const op of ['draw', 'bounce']) { const f0 = OPS[op]; OPS[op] = function (g
     if (link) homes.forEach((h, i) => { for (const o of h.you.exile) if (!seen[i].has(o)) (ctx.src.linkedExile = ctx.src.linkedExile || []).push({ o, h, entry: ctx.src.bfEntries || 0, moves: o.moves || 0 }); });
     return r;
   }; }
+
+/** T24: a cast trigger's "it / that spell gains <kw>" (rebound: Taigam, Ojer Pakpatiq): the spell cast, while still on the stack,
+ *  has it (obj.gainedKws; Game#resolve's rebound). */
+function spellGains(g, ctx, kw) {
+  const sp = ctx.evt && ctx.evt.event === 'cast_spell' ? ctx.evt.obj : null;
+  if (ctx.announcing) return !!sp;
+  if (!sp || sp.zone !== 'stack' || sp.isCopy) return false;
+  (sp.gainedKws = sp.gainedKws || new Set()).add(kw);
+  g.note(`    ${sp.def.name} gains ${kw}`);
+  return true;
+}
 
 // P35f: "for each card exiled this way": every card this exile effect put into an exile zone (ctx.exiledWay, read by filter.js
 // quantity's step 'exiled'), whatever form the exile took (graveyards, library, hand, battlefield)

@@ -156,6 +156,9 @@ const READ = [
   [/^if you control an? (permanent|creature) with (flash|flying|haste|trample|deathtouch|lifelink|vigilance|reach|menace|defender)$/, m => ({ k: 'control_kw', what: m[1], kw: m[2] })],
   // P29: "if {S} of any of that spell's colors was spent to cast it" (Boreal Outrider): a snow source's mana of one of its colours
   [/^if \{s\} of any of (?:that spell'?s|its) colou?rs was spent to cast (?:it|that spell|this spell)$/, () => ({ k: 'snow_spent' })],
+  // "unless you sacrifice two lands / return a land you control to its owner's hand / discard a land card / exile a card from your
+  // graveyard" (unlessPick below): effects.js runList pays it or not before any evaluation; as a plain condition it holds (not paid)
+  [/^unless you (?:sacrifice|return|discard|exile) /, (m, t) => (unlessPick(t) ? { k: 'unless_pick' } : null)],
   // "sacrifice it unless {G} was spent to cast it" (Plaxmanta, Patagia Viper, the Invasion 'unless' cycle): each colour from a unit
   // of the cast's payment (Game#settleSpent obj.spentAs); neg: "unless"
   [/^(if|unless) ((?:\{[wubrgc]\})+) was spent to cast (?:it|this spell|this creature)$/, m => ({ k: 'colour_spent', want: m[2].match(/[wubrgc]/g).map(c => c.toUpperCase()), neg: m[1] === 'unless' })],
@@ -949,6 +952,12 @@ function readText(text) {
     if (!rd && /^activate only (?:if|as long as) /.test(t) && !WORDS.some(re => re.test(lt)) && !FLOW.some(([re, trim], i) => i !== 31 && re.test(trim ? raw.trim() : raw))) {
       const it = String(text).trim().replace(/^activate only /i, ''), inner = readText(it);
       if (inner.k !== 'text' || words({ text: it }).some(Boolean)) rd = { k: 'inner', text: it };
+    }
+    // a static's "as long as <state>" no pattern knows as such: the same state as "if <state>" asks (Brightspear Zealot "as long as
+    // you've cast two or more spells this turn", First-Time Flyer "as long as there's a Lesson card in your graveyard")
+    if (!rd && /^as long as /.test(t) && !WORDS.some(re => re.test(lt)) && !FLOW.some(([re, trim]) => re.test(trim ? raw.trim() : raw))) {
+      const r2 = readText('if ' + String(text).trim().replace(/^as long as /i, ''));
+      if (r2.k !== 'text' && r2.k !== 'that_pl') { rd = Object.assign({}, r2); delete rd.instead; }   // (not "defending player is …": an attack's, read by read/restriction.js condOf)
     }
   }
   rd = rd || { k: 'text' };

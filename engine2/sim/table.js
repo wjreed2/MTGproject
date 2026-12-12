@@ -380,6 +380,43 @@ class Table {
     viewer.note(`    ${og.name} sacrifices ${picks.map(o => o.def.name).join(', ')} instead of losing ${life} life`);
     return true;
   }
+  /**
+   * T27: "… loses N life unless they sacrifice a nonland permanent of their choice or discard a card" (read/lose_life.js
+   * rd.unlessEither): the player who would lose the life (og) chooses one way out it can take, or the life loss (the person
+   * is asked: human.js choosePunish). True when a way out was taken.
+   */
+  punishInstead(viewer, og, life, p, ctx) {
+    if (!og || og.eliminated || !p) return false;
+    // ("another nonland permanent", Torment of Venom: other than this and than the creature it targeted)
+    const src = ctx && ctx.src, kind = String((p.sac && p.sac.what) || 'permanent');
+    const cands = p.sac ? og.bf.filter(o => !o.phasedOut && !(p.sac.other && (o === src || (ctx && ctx.picked && [...ctx.picked.values()].flat().includes(o)))) && (kind === 'permanent' ? true : kind === 'nonland permanent' ? !(o.def.isLand || (og.isLandObj && og.isLandObj(o))) : kind === 'creature' ? og.isCreature(o) : o.def.types.has(kind))) : [];
+    const ways = ['life'];
+    if (cands.length >= ((p.sac && p.sac.n) || 1)) ways.push('sacrifice');
+    if (p.discard && og.you.hand.length >= p.discard) ways.push('discard');
+    if (ways.length === 1) return false;
+    // the AI: a spare permanent (a token, a cheap one), else a card when the table's policy would discard, else the life
+    // unless it is lethal (then any way out)
+    const spare = cands.filter(o => !o.isCommander && (o.isToken || (o.def.mv <= 2 && (!og.isCreature(o) || og.chars(o).power <= 1))));
+    const disc = ways.includes('discard') && !!this.policy.discardInstead(null, { hand: og.you.hand.length, life: og.you.life }, p.discard, life);
+    const dflt = ways.includes('sacrifice') && spare.length ? 'sacrifice' : disc ? 'discard' : og.you.life <= life ? ways[ways.length - 1] : 'life';
+    const pick = og.pilot.choosePunish ? og.pilot.choosePunish(og, ways, { life, sac: kind, other: !!(p.sac && p.sac.other), discard: p.discard, src }, dflt) : dflt;
+    if (pick === 'sacrifice') {
+      const n = (p.sac && p.sac.n) || 1, picks = og.pilot.chooseSacrifice(og, (spare.length >= n && !og.isHuman ? spare : cands), n).filter(o => cands.includes(o)).slice(0, n);
+      if (picks.length < n) return false;
+      for (const o of picks) og.sacrifice(o);
+      og.flush();
+      viewer.note(`    ${og.name} sacrifices ${picks.map(o => o.def.name).join(', ')} instead of losing ${life} life`);
+      return true;
+    }
+    if (pick === 'discard') {
+      const picks = og.pilot.chooseDiscard(og, p.discard).filter(o => og.you.hand.includes(o)).slice(0, p.discard);
+      if (picks.length < p.discard) return false;
+      for (const o of picks) og.discard(o);
+      viewer.note(`    ${og.name} discards ${picks.map(o => o.def.name).join(', ')} instead of losing ${life} life`);
+      return true;
+    }
+    return false;
+  }
   discardInstead(viewer, opp, cards, life) {
     const og = opp.game;
     if (og.you.hand.length < cards) return false;                     // nothing to discard: the life is lost

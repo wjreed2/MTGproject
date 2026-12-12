@@ -89,7 +89,7 @@ function payOf(ac, out, t) {
 }
 function additional(ac, def) {
   if (!ac) return { unread: '(none)' };
-  const t = trim(ac.text || ''), key = t + '|' + ac.kind + '|' + ac.n;
+  const t = trim(ac.alt || ac.text || ''), key = t + '|' + ac.kind + '|' + ac.n;   // (T27: one alternative of an "or" line reads as its own words)
   if (ac.rd && ac.rd._k === key) return ac.rd;
   const out = readAdd(ac, t, def);
   out.pay = payOf(ac, out, t);
@@ -118,6 +118,7 @@ function readAdd(ac, t, def) {
   if (REVEAL.test(t)) return { kind: 'reveal' };
   if (BEHOLD.test(t)) return { kind: 'behold' };
   if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
+  if (ac.alt && ac.kind === 'pay_mana') return { kind: 'pay_mana' };                            // T27: the mana way of an "or" line (Game#castable plans it)
   const p = plainAdd(ac, t);
   if (p) return p;
   return { unread: 'additional cost: ' + (t || ac.kind) };
@@ -520,8 +521,48 @@ function readIncrease(e, a, def) {
   return { unread: 'cost increase: ' + (text || at).slice(0, 160) };
 }
 /** cards.js buildDef: read every cost line and every cost effect of the def once. */
+/**
+ * T27: one additional cost line that is a choice joined by "or" ("sacrifice an artifact or discard a card", "pay {4} or
+ * sacrifice an artifact or creature", "sacrifice a creature, discard a card, or pay 4 life"): its alternatives
+ * [{ kind, n, what, mana, alt }] (kinds Game#addlPayable pays), or null when any piece is not one of those forms.
+ */
+const OR_TYPE = /^(creature|artifact|enchantment|land|planeswalker|permanent)$/;
+function orAlts(text) {
+  const t = trim(text).replace(ADD_HEAD, '').replace(/\.$/, '').toLowerCase();
+  if (!/\bor\b/.test(t)) return null;
+  const alts = [];
+  for (const b of t.split(/,\s*(?:or\s+)?|\s+or\s+/)) {
+    let m;
+    if ((m = /^sacrifice (a|an|one|two|three) (creature|artifact|enchantment|land|planeswalker|permanent)s?$/.exec(b))) alts.push({ kind: 'sacrifice', n: NUM_WORD[m[1]], what: { types: [m[2]], controller: 'you' }, alt: b });
+    else if (OR_TYPE.test(b) && alts.length && alts[alts.length - 1].kind === 'sacrifice') { const p = alts[alts.length - 1]; p.what.types.push(b); p.alt += ' or ' + b; }
+    else if ((m = /^discard (a|one|two|three) cards?$/.exec(b))) alts.push({ kind: 'discard', n: NUM_WORD[m[1]], alt: b });
+    else if ((m = /^pay (\d+) life$/.exec(b))) alts.push({ kind: 'pay_life', n: +m[1], alt: b });
+    else if ((m = /^pay ((?:\{[^}]+\})+)$/.exec(b))) alts.push({ kind: 'pay_mana', mana: m[1].toUpperCase(), alt: b });
+    else return null;
+  }
+  if (alts.length < 2 || alts.filter(a => a.kind === 'pay_mana').length > 1) return null;
+  if (alts.length === 2 && alts.some(a => a.kind === 'pay_mana') && alts.some(a => a.kind === 'pay_life')) return null;   // Redirect Lightning: Game addlGroups' own life-or-mana form
+  return alts;
+}
+/** The data's entries for one "or" line (the whole line, or its pieces filed apart: "…sacrifice a creature or pay {4}." + "or pay {4}") become one entry per alternative, all with the line's text (Game addlGroups groups them). */
+function mergeOr(def) {
+  const list = def.additional || [];
+  for (const ac of list) {
+    if (ac.alt) continue;
+    const alts = orAlts(ac.text);
+    if (!alts) continue;
+    const body = trim(ac.text).replace(ADD_HEAD, '').replace(/\.$/, '').toLowerCase();
+    const piece = x => { const s = trim(x.text).replace(ADD_HEAD, '').replace(/\.$/, '').replace(/^or\s+/i, '').toLowerCase(); return !!s && body.includes(s); };
+    const mine = list.filter(x => !x.alt && x.kind !== 'kicker' && piece(x));
+    if (!mine.includes(ac)) continue;
+    const made = alts.map(a => Object.assign({ n: null, what: null }, a, { text: ac.text }));
+    def.additional = list.filter(x => !mine.includes(x)).concat(made);
+    return mergeOr(def);
+  }
+}
 function parse(def) {
   if (!def) return;
+  mergeOr(def);
   for (const ac of def.additional || []) additional(ac, def);
   for (const al of def.alternative || []) alternative(al, def);
   const walk = (effs, a) => { for (const e of effs || []) { if (!e || !e.op) continue; if (e.op === 'cost_reduction' || e.op === 'cost_increase') read(e, a, def); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o), a); } };

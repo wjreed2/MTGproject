@@ -56,6 +56,7 @@
 const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 const lc = s => norm(s).toLowerCase();
+const DIE_EXILE = /^if (?:(?:that|the) creature(?: or planeswalker)?|it) would die this turn,?(?: exile it instead\.?)?$|^if an? (?:creature|permanent|creature or planeswalker) dealt damage this way would die this turn,?(?: exile it instead\.?)?$/;   // (T5: "a permanent", Spikefield Hazard, Chandra, Awakened Inferno: a creature or planeswalker, the ones that die)   // P33f: Anger of the Gods, Pillar of Flame
 const numOf = w => (w == null ? null : NUM[w] != null ? NUM[w] : /^\d+$/.test(w) ? +w : w === 'x' ? 'x' : null);
 
 // The ability's effect words: without its trigger head, activation cost or ability word.
@@ -160,7 +161,6 @@ function walkAbility(effs, text, a, def, where) {
  while (k < cl.length && used.has(k)) k++; if (k < cl.length) { used.add(k); e._cl = cl[k++]; } }
   // "If that creature would die this turn, exile it instead" right after it (Lava Coil): the damage marks what it hits; the
   // exile clause does nothing on its own (rdBy)
-  const DIE_EXILE = /^if (?:(?:that|the) creature(?: or planeswalker)?|it) would die this turn,?(?: exile it instead\.?)?$|^if an? (?:creature|permanent|creature or planeswalker) dealt damage this way would die this turn,?(?: exile it instead\.?)?$/;   // (T5: "a permanent", Spikefield Hazard, Chandra, Awakened Inferno: a creature or planeswalker, the ones that die)   // P33f: Anger of the Gods, Pillar of Flame
   const holders = [];
   const top = Array.isArray(effs) ? effs : effs ? [effs] : [];
   (function walk(xs) { xs = Array.isArray(xs) ? xs : xs ? [xs] : []; for (let i = 0; i < xs.length; i++) { const x = xs[i]; if (!x || typeof x !== 'object') continue; holders.push([x, xs, i]); walk(x.sub); walk(x.then); walk(x.else); if (x.modes && x.modes.options) for (const op of x.modes.options) walk(op); } })(top);
@@ -467,6 +467,8 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   // "…and the damage can't be prevented" in its own clause (Urza's Rage kicked), or "The damage can't be prevented." as the next
   // sentence (Combust, Volcano Hellion). ("Damage can't be prevented this turn" is a rule for the turn, not this damage.)
   if (/\b(?:the|this) damage can'?t be prevented\b/.test(W) || (cl && /^(?:the|this) damage can'?t be prevented\b/.test(cl.next))) rd.noPrevent = true;
+  // T24: "If X is 5 or more, … the damage can't be prevented" (Banefire): only with that X (effects dealOne)
+  { const bx = !rd.noPrevent && /\bdeals x damage\b/.test(at) && /\bif x is (\d+) or more, [^.]*\bthe damage can'?t be prevented\b/.exec(lc(def && def.text)); if (bx) rd.noPreventX = +bx[1]; }
   if (/\bdivided evenly\b/.test(W)) rd.divided = 'evenly';
   else if (/\bdivided as you choose\b/.test(W)) rd.divided = 'choose';
 
@@ -556,4 +558,4 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   return rd;
 }
 
-module.exports = { parse, read, clauses, body, sourceOf, playerRef, aimKindsOf, countOf };
+module.exports = { DIE_EXILE, parse, read, clauses, body, sourceOf, playerRef, aimKindsOf, countOf };

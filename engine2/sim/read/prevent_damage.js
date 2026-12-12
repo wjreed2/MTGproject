@@ -352,11 +352,31 @@ function parse(def) {
     for (const e of es) { const rd = read(e, a, def); if ((k === 'statics' || k === 'replacements') && def.isPermanent !== false && (rd.form === 'static' || rd.form === 'floor')) out.push(Object.assign({ rec }, rd)); }
     if (!es.length && k === 'replacements' && def.isPermanent !== false && VERB.test(norm(a.text, def)) && /\bdamage\b/.test(lc(a.text))) { const rd = readLine(a.text, def); if (rd && (rd.form === 'static' || rd.form === 'floor')) { out.push(Object.assign({ rec, line: true }, rd)); for (const x of listOf(a.effects, [])) if (x.op === 'damage' || x.op === 'remove_counter' || x.op === 'put_counter' || x.op === 'mill' || x.op === 'gain_life' || x.op === 'draw') { Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'prevent_damage' }, enumerable: false, writable: true, configurable: true }); if (!x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true }); } } }
   }
+  // T24: an Equipment / Aura's granted 'Prevent all damage that would be dealt to this creature.' (Caduceus, Staff of Hermes, "As long
+  // as you have 30 or more life, equipped creature … has \"Prevent all damage …\""): a standing shield on the host (to 'host'),
+  // while the grant's condition holds (cond 'life>=N', prevent.js condOk); read/grant_ability.js staticOf files it here
+  if (def.isPermanent !== false) for (const rec of def.statics || []) for (const e of listOf(rec.a && rec.a.effects, [])) {
+    const g = grantedShield(e); if (!g) continue;
+    const rd = readLine('prevent all damage that would be dealt to ' + g.host + '.', def);
+    if (rd && rd.form === 'static' && rd.to && rd.to.k === 'host') out.push(Object.assign({ rec, granted: true }, rd, { cond: g.cond }));
+  }
   // a spell's own effects (def.abilities): read with the whole ability, so "those permanents" finds the effect before it
   for (const a of def.abilities || []) if (a && a.effects) for (const e of listOf(a.effects, []).filter(x => x.op === 'prevent_damage')) if (!e.rd) read(e, a, def);
   def.rdPrev = out.length ? out : null;
   parseUnprev(def);
   return def;
+}
+
+/** T24: a static grant_ability of 'Prevent all damage that would be dealt to this creature.' to the enchanted / equipped creature,
+ *  plain or under 'as long as you have N or more life' → { host, cond } or null. */
+function grantedShield(e) {
+  if (!e || e.op !== 'grant_ability' || !e.granted || e.granted.kind !== 'static') return null;
+  if (!/^prevent all damage that would be dealt to this creature\.?$/.test(lc(e.text).trim())) return null;
+  const f = (e.target && e.target.object) || {}, hm = /^(enchanted|equipped) creature$/.exec(lc(f.text).trim());
+  if (!hm) return null;
+  const c = e.condition, crd = c && c.rd;
+  if (c && !(crd && crd.k === 'life' && crd.cmp === '>=' && crd.n > 0 && !crd.instead)) return null;
+  return { host: hm[0], cond: c ? 'life>=' + crd.n : null };
 }
 
 /** tools/p22/inventory.js: one dumped row read the same way. */
@@ -393,4 +413,4 @@ function parseUnprev(def) {
   return def;
 }
 
-module.exports = { readUnprev, parseUnprev, read, readLine, parse, readRow, norm, sentencesOf, readSentence, readTo, readFrom, VERB };
+module.exports = { grantedShield, readUnprev, parseUnprev, read, readLine, parse, readRow, norm, sentencesOf, readSentence, readTo, readFrom, VERB };

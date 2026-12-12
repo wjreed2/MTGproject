@@ -206,6 +206,10 @@ function parse(def) {
       e.rd = readOne(e, at);
       // inside "repeat for each" the repeat does the counting: the pump is its fixed amount, once per repetition
       if (inRepeat && e.rd.byEach) { e.rd.p = [e.rd.p[1], 0]; e.rd.t = [e.rd.t[1], 0]; e.rd.amount = false; e.rd.byEach = false; delete e.rd.n; }
+      // "Target creature gets -13/-13 until end of turn. If that creature would die this turn, exile it instead." (Bleed Dry,
+      // Ob Nixilis's Cruelty): the pump marks what it shrinks (o.exileIfDies), the same replacement read/damage.js gives a damage
+      const nx = es[es.indexOf(e) + 1];
+      if (nx && nx.op === 'exile' && nx.condition && require('./damage').DIE_EXILE.test(String(nx.condition.text || '').toLowerCase().trim())) { e.rd.dieExile = true; nx.rdBy = 'pump'; }
     }
     // Snowblind: the data split "X is A … otherwise X is B" into two pumps; the first, read from the ability's words, holds both
     // and the data's two conditions ("If that creature is attacking" / "Otherwise") are the reading's (xs.ifAttacking)

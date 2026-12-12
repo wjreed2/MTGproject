@@ -3035,6 +3035,8 @@ function makePilot(options) {
     chooseDiscardMvX(g, obj, mvs, dflt) { return dflt; },
     // T15: "loses N life unless they discard": the table's policy (Table#discardInstead) decides for the AI
     chooseDiscardInstead(g, cards, life, dflt) { return !!dflt; },
+    // T27: "loses N life unless they sacrifice a nonland permanent or discard a card": Table#punishInstead's choice ('life' | 'sacrifice' | 'discard')
+    choosePunish(g, ways, w, dflt) { return ways.includes(dflt) ? dflt : ways[0]; },
     chooseEnergyPay(g, have, ctx, w) {
       // a sweeper limited by the energy paid (Wrath of the Skies): the amount that takes most of the opponents' and least of its own
       if (w && w.mvWipe) { const F = require('./filter'); const all = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => F.matches(h, Object.assign({}, w.mvWipe, { all: false, controller: null }), o, null)));

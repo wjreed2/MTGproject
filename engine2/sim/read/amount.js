@@ -151,12 +151,13 @@ function family(s) {
   if (/^the number of creatures attacking them$/.test(s)) return { what: 'count', count: 'attackingThem', perPlayer: true, t6: true };
   // T21: 'the number of cards in your library' (Enter the Infinite); 'the number of creatures attacking you' (Arachnogenesis: any
   // opponent's creatures attacking the controller, not its planeswalkers); 'the highest life total among all players' (Sorin, Grim
-  // Nemesis; Arbiter of Knollridge: every living player's, you included); 'the greatest power among other attacking creatures'
-  // (Ghalta and Mavren: "other" than the token being made, which is not attacking yet: every attacking creature, Ghalta too)
+  // Nemesis; Arbiter of Knollridge: every living player's, you included); 'the greatest power among attacking creatures'
+  // (T27: Ghalta and Mavren's "other attacking creatures" is other than Ghalta, as its second mode's "each other attacking creature": T22's reading)
   if (/^the number of cards in your library$/.test(s)) return { what: 'count', count: 'libSize', whose: 'you' };
   if (/^the number of creatures attacking you$/.test(s)) return { what: 'count', count: 'attackingYou' };
   if (/^the highest life total among all players$/.test(s)) return { what: 'lifeMax' };
-  if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness) among (other )?attacking creatures$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: (m[3] || '') + 'attacking creatures', attacking: true };
+  // ("other attacking creatures": T22's reading below, other than the source)
+  if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness) among ()attacking creatures$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: 'attacking creatures', attacking: true };
   // T6: 'for each card drawn this way' (Struggle for Project Purity, Ancient Excavation): the cards the draw before it drew (ctx.drawnWay)
   if (/^for each cards? drawn this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };
   // T26: 'the number of cards in your library' (Enter the Infinite, Thassa's Oracle): counted as the effect resolves

@@ -1076,7 +1076,7 @@
   },
   {
    "card": "Ghalta and Mavren",
-   "variation": "amount: the greatest power among other attacking creatures (Ghalta itself attacks: 12)",
+   "variation": "amount: the greatest power among other attacking creatures: other than Ghalta itself (12/12, attacking): Hill Giant's 3",
    "decks": {
     "me": [
      "Ghalta and Mavren",
@@ -1104,7 +1104,7 @@
    ],
    "expect": {
     "pt": {
-     "me:Dinosaur": "12/12"
+     "me:Dinosaur": "3/3"
     },
     "skips": 0
    },
