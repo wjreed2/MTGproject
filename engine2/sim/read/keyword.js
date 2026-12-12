@@ -1191,7 +1191,11 @@ module.exports = { beholdMay, ingestTriggers, bargainLine, soulbondStatics, pair
 const TOKEN_WORD = { treasure: /\btreasures?\b/, food: /\bfoods?\b/, investigate: /\binvestigat\w*|\bclues?\b/, amass: /\bamass\w*|\barm(?:y|ies)\b/, incubate: /\bincubat\w*/ };
 const TOKEN_NOUN = { treasure: 'treasure', food: 'food', investigate: 'clue', amass: 'army', incubate: 'incubator' };
 const NUMWORD = '(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\\d+|that many|twice that many|another|any number of|a number of|one or more|each)';
-function tokenForms(name, s) {
+function tokenAbilityHas(def, fn) {
+  for (const k of ['statics', 'triggers', 'activated', 'manaAbilities', 'abilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && fn(a)) return true; }
+  return false;
+}
+function tokenForms(name, s, def) {
   const noun = TOKEN_NOUN[name], N = '(?:' + noun + '|' + noun.replace(/y$/, 'ie') + ')s?';
   const out = [];
   if (/\bif (?:you|an opponent|a player|one or more [a-z ]+) would (?:create|investigate)|\btokens? would be created\b|\bwould be put onto the battlefield\b/.test(s)) out.push('replace');
@@ -1218,8 +1222,11 @@ function tokenForms(name, s) {
   // T41: "Foods you control have "{T}: Add {G}."" (Night of the Sweets' Revenge, Ninja Pizza): a standing grant to the group,
   // read by read/grant_ability.js (its own unread keeps the card out); "Tap two untapped Foods you control: Add …" (The Cabbage
   // Merchant): an activated cost, read by read/activated.js (ACT-UNREAD otherwise)
-  if (!out.length && new RegExp('^' + N + ' you control have ["“].+["”]\\.?$').test(s)) out.push('grant');
-  if (!out.length && new RegExp('^tap (?:a|an|one|two|three|four|five|x|\\d+) untapped ' + N + ' you control: ').test(s)) out.push('cost_tap');
+  // Only where the card data holds that grant / that cost (a sentence no ability carries stays unread: the stub in playtest-lock-test).
+  { const g = new RegExp('^' + N + ' you control have ["“](.+)["”]\\.?$').exec(s);
+    if (!out.length && g && def && tokenAbilityHas(def, x => x.effects && x.effects.some(e => e && e.op === 'grant_ability' && String(e.text || '').toLowerCase().replace(/\.$/, '') === g[1].replace(/\.$/, '')))) out.push('grant'); }
+  { const c = new RegExp('^(tap (?:a|an|one|two|three|four|five|x|\\d+) untapped ' + N + ' you control): ').exec(s);
+    if (!out.length && c && def && tokenAbilityHas(def, x => x.cost && String(x.cost.other || '').toLowerCase() === c[1])) out.push('cost_tap'); }
   if (new RegExp('\\b(?:target|the|that|an?|your|each|another) ' + N + '\\b|\\b' + N + ' (?:you control|token)').test(s) && !out.length) out.push('refer');
   return out;
 }
@@ -1237,7 +1244,7 @@ for (const name of Object.keys(TOKEN_WORD)) {
     const ss = tokenSentences(def, name), forms = new Set(), amass = [], incubate = [];
     if (!ss.length) return def.kwStub ? { param: null, forms: [], n: 1 } : { unread: '(no sentence names the ' + TOKEN_NOUN[name] + ')' };
     for (const { s, raw } of ss) {
-      const fs = tokenForms(name, s);
+      const fs = tokenForms(name, s, def);
       if (!fs.length || fs.includes('refer')) return { unread: raw };
       for (const f of fs) forms.add(f);
       if (name === 'amass') for (const m of s.matchAll(/\bamass(?:es)? (?:([a-z]+) )?(\d+|x)\b/g)) amass.push({ n: m[2] === 'x' ? 'x' : +m[2], sub: m[1] ? m[1].replace(/s$/, '') : null });
