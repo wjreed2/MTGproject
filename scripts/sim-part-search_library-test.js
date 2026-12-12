@@ -110,6 +110,7 @@ function runRow(r) {
     if (decline) { P.chooseMay = () => false; }
     if (st.accept) { P.chooseMay = () => true; }
     if (st.aim && /^player:/.test(st.aim)) { const seat = st.aim.slice(7); const p = seat === SEATS[t.games.indexOf(g)] ? { self: true } : { opp: g.opps.find(q => q.game === G(seat)) }; P.chooseTargetPlayer = () => p; g.targetOpp = () => p.opp || g.opps[0]; }
+    if (st.aimPlayers) { const want = st.aimPlayers.map(x => (x === SEATS[t.games.indexOf(g)] ? 'self' : G(x))); P.chooseTargetPlayers = (gg, legal) => legal.filter(p => want.includes(p.self ? 'self' : p.opp && p.opp.game)); }
     if (st.modes) P.chooseModes = () => st.modes.slice();
     if (st.keep) { const ks = [].concat(st.keep).map(refOf); P.chooseKeepN = (gg, c) => c.filter(x => ks.includes(x)); P.chooseKeep = (gg, c) => c.find(x => ks.includes(x)) || c[0]; }
   };

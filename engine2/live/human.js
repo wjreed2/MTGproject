@@ -1088,6 +1088,16 @@ function makeHumanPilot(D) {
     chooseJoinForces(g, src, max, caster) {
       return D.askNumber({ what: 'join_forces', card: src, text: `${src ? src.def.name + ': ' : ''}join forces — pay how much mana? (0 to ${max}; every player gets X = the total paid)`, min: 0, max, dflt: ai.chooseJoinForces(g, src, max, caster) });
     },
+    chooseVote(g, src, v) {   // T69: a vote (701.38)
+      const dflt = ai.chooseVote(g, src, v), name = src ? src.def.name + ': ' : '';
+      if (v.kind === 'object') return D.choose({ what: 'vote', card: src, text: `${name}vote for a permanent`, cands: v.cands, min: 1, max: 1, dflt: [dflt].filter(Boolean) })[0] || dflt;
+      const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+      const i = D.pickOne({ card: src, text: `${name}vote for ${v.opts.join(' or ')}`, options: v.opts.map(cap), dflt: v.opts.indexOf(dflt) });
+      return v.opts[i] || dflt;
+    },
+    chooseVoteExtra(g, obj) {   // T69: "While voting, you may vote an additional time" (701.38d)
+      return D.yesno({ what: 'vote_extra', card: obj, text: `${obj.def.name}: vote an additional time?`, dflt: true });
+    },
     chooseParity(g, src, c) {   // P48c: "choose odd or even"
       const dflt = ai.chooseParity(g, src, c), opts = ['odd', 'even'];
       const i = D.pickOne({ card: src, text: `${src.def.name}: choose odd or even`, options: ['Odd', 'Even'], dflt: opts.indexOf(dflt) });

@@ -17,9 +17,6 @@
     "Phyrexian Swarmlord": [
      "the deck check never saw this work: At the beginning of your upkeep, create a 1/1 green Phyrexian Insect creature token with infect for each poison counter your opponents have."
     ],
-    "Teferi, Master of Time": [
-     "the engine can't yet do: You may activate loyalty abilities of Teferi on any player's turn any time you could cast an instant."
-    ],
     "Voidwing Hybrid": [
      "the deck check never saw this work: When you proliferate, return this card from your graveyard to your hand."
     ],
@@ -1911,9 +1908,6 @@
     ],
     "Semester's End": [
      "the deck check never saw this work: Each of them enters with an additional +1/+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker."
-    ],
-    "Teferi, Master of Time": [
-     "the engine can't yet do: You may activate loyalty abilities of Teferi on any player's turn any time you could cast an instant."
     ],
     "Teferi's Talent": [
      "the deck check never saw this work: Whenever you draw a card, put a loyalty counter on enchanted planeswalker."
