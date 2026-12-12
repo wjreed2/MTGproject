@@ -190,6 +190,7 @@ function classifyStatic(rec, e) {
     const rd = require('./read/play_from_zone').read(e, a, null) || {};
     const st = rd.st;
     if (rd.form === 'by' && rd.by === 'cast_self') return { kind: 'moot' };   // read at load: def.castSelfFrom
+    if (rd.form === 'by' && rd.by === 'cost:alternative') return { kind: 'moot' };   // T130: the Legates' restated free alternative cost (read/cost.js; Game#castable 'free_condition')
     if (!st) return null;
     if (st.kind !== 'cast_from') return Object.assign({}, st);
     const words = st.words;

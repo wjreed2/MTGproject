@@ -172,5 +172,109 @@ row('Isu, the person\'s seat: Snow-Covered Island on top is a land to play, a pl
   check(L + ': Snow-Covered Island offered', landOffered(H, 'me', 'Snow-Covered Island'));
 });
 
+// ── the Legates: "If an opponent controls a <land> and you control a <land>, you may cast this spell without paying its mana cost"
+// (the data's static restates the card's own alternative cost: read/cost.js 'free' with its condition) ─────────────────────
+const LEG = [['Deepwood Legate', 'Forest', 'Swamp'], ['Kyren Legate', 'Plains', 'Mountain'], ['Rushwood Legate', 'Island', 'Forest']];
+for (const [N, theirs, mine] of LEG) {
+  row(N + ' WHO (3 seats): free only when an OPPONENT controls a ' + theirs + ' and its caster controls a ' + mine + '; cast free with no mana', { me: [N, theirs, mine], op: [theirs, mine], op2: [theirs] }, true, (H, L) => {
+    H.put('me:' + N, 'hand'); const g = H.G('me'), o = g.you.hand.find(x => x.def.name === N);
+    check(L + ': no lands: not free', !g.castable(o, 'free_condition'));
+    H.put('me:' + mine);
+    check(L + ': only its own ' + mine + ': not free', !g.castable(o, 'free_condition'));
+    H.put('me:' + theirs);
+    check(L + ': its own ' + theirs + ' does not count (an opponent must control it)', !g.castable(o, 'free_condition'));
+    H.put('op2:' + theirs);
+    const info = g.castable(o, 'free_condition');
+    check(L + ': op2 controls a ' + theirs + ': free', !!info);
+    if (info) { g.cast(o, info); H.settle(); }
+    check(L + ': on the battlefield, no mana spent', inZone(H, 'me:' + N, 'battlefield') && g.you.pool.length === 0);
+    check(L + ': no gaps', H.skips().length === 0, H.skips());
+  });
+  row(N + ', the person\'s seat: offered free only while op controls a ' + theirs, { me: [N, mine], op: [theirs] }, false, (H, L) => {
+    H.put('me:' + N, 'hand'); H.put('me:' + mine);
+    const free = () => legal.legalActions(H.G('me')).some(a => a.type === 'cast' && a._ && a._.obj.def.name === N && /without paying/.test(a.label));
+    check(L + ': not offered free', !free());
+    H.put('op:' + theirs);
+    check(L + ': offered free', free());
+  });
+}
+
+// ── "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield [with two +1/+1
+// counters on it] instead" (Obstinate Baloth, Loxodon Smiter, Dodecapod: read/discard.js, Game#discard) ───────────────────
+row('Opponent-made discard WHO (3 seats): op casts Mind Rot at me: Baloth and Smiter enter under me; op2 untouched; me gains 4', { me: ['Obstinate Baloth', 'Loxodon Smiter'], op: ['Mind Rot'], op2: ['Hill Giant'] }, true, (H, L) => {
+  const g = H.G('me'); for (const o of g.you.hand.slice()) g.move(o, 'library');
+  H.put('me:Obstinate Baloth', 'hand'); H.put('me:Loxodon Smiter', 'hand'); H.put('op2:Hill Giant', 'hand');
+  const l0 = g.you.life;
+  check(L + ': Mind Rot cast', !!H.cast('op:Mind Rot', { aim: 'player:me' }));
+  check(L + ': Baloth and Smiter on me\'s battlefield, not the graveyard', inZone(H, 'me:Obstinate Baloth', 'battlefield') && inZone(H, 'me:Loxodon Smiter', 'battlefield') && !g.you.graveyard.some(o => o.def.isCreature), [H.bf('me'), H.z('me', 'graveyard')]);
+  check(L + ': nothing on op\'s battlefield', !inZone(H, 'op:Obstinate Baloth', 'battlefield'));
+  check(L + ': me gained 4 (Baloth entered)', g.you.life === l0 + 4, g.you.life);
+  check(L + ': op2 keeps its hand', inZone(H, 'op2:Hill Giant', 'hand'));
+});
+row('Opponent-made discard: Dodecapod enters with two +1/+1 counters; its owner\'s own discard puts it in the graveyard', { me: ['Dodecapod', 'Mind Rot'], op: ['Mind Rot', 'Dodecapod'] }, true, (H, L) => {
+  const g = H.G('me'); for (const o of g.you.hand.slice()) g.move(o, 'library');
+  H.put('me:Dodecapod', 'hand');
+  H.cast('op:Mind Rot', { aim: 'player:me' });
+  check(L + ': on the battlefield with two counters', inZone(H, 'me:Dodecapod', 'battlefield') && ctr(H, 'me:Dodecapod', '+1/+1') === 2, [H.bf('me'), ctr(H, 'me:Dodecapod', '+1/+1')]);
+  const op = H.G('op'); for (const o of op.you.hand.slice()) op.move(o, 'library');
+  H.put('op:Dodecapod', 'hand');
+  op.discard(op.you.hand.find(o => o.def.name === 'Dodecapod'), { by: op }); H.settle();
+  check(L + ': discarded by its own player: graveyard', inZone(H, 'op:Dodecapod', 'graveyard'));
+});
+
+// ── "You may look at [the] cards exiled with this <permanent>, and you may play lands and cast spells from among those cards"
+// (Colfenor's Plans, Kheru Mind-Eater: the exile_with permission) ────────────────────────────────────────────────────────
+row('Colfenor\'s Plans WHO (3 seats, person on me): the seven cards it exiled are playable by me only; Hill Giant cast from among them', { me: ['Colfenor\'s Plans', 'Hill Giant', 'Shock'], op: ['Hill Giant'], op2: ['Hill Giant'] }, false, (H, L) => {
+  top(H, 'me:Hill Giant');
+  H.put('me:Colfenor\'s Plans');
+  const g = H.G('me');
+  check(L + ': Hill Giant exiled with Colfenor\'s Plans', g.you.exile.some(o => o.def.name === 'Hill Giant' && o.exiledWith && o.exiledWith.def.name === 'Colfenor\'s Plans'), H.z('me', 'exile'));
+  check(L + ': offered to me', offered(H, 'me', 'Hill Giant', 'exile'));
+  check(L + ': op and op2 offered nothing from my exile', withTurn(H, 'op', x => { x.syncExiledWith(); return !x.you.exile.length; }) && withTurn(H, 'op2', x => { x.syncExiledWith(); return !x.you.exile.length; }));
+  const o = g.you.exile.find(x => x.def.name === 'Hill Giant');
+  withTurn(H, 'me', gg => { for (const m of POOL) gg.you.pool.push(m); const info = gg.castable(o, 'exile'); if (info) gg.cast(o, info); gg.you.pool.length = 0; H.settle(); });
+  check(L + ': Hill Giant cast from exile', inZone(H, 'me:Hill Giant', 'battlefield'));
+});
+row('Kheru Mind-Eater WHO (3 seats): op\'s Kheru hits me; me exiles a card from hand; op (not me, not op2) may cast it', { me: ['Shock'], op: ['Kheru Mind-Eater'], op2: ['Shock'] }, true, (H, L) => {
+  const g = H.G('me'); for (const o of g.you.hand.slice()) g.move(o, 'library');
+  H.put('op:Kheru Mind-Eater'); H.put('me:Shock', 'hand');
+  H.turn('op', { attack: [['op:Kheru Mind-Eater', 'me']] });
+  check(L + ': me exiled Shock with Kheru', g.you.exile.some(o => o.def.name === 'Shock' && o.exiledWith && o.exiledWith.def.name === 'Kheru Mind-Eater'), [H.z('me', 'exile'), H.z('me', 'hand'), H.G('me').you.life]);
+  const op = H.G('op'); op.syncExiledWith();
+  const sd = op.you.exile.find(o => o.def.name === 'Shock');
+  check(L + ': op may cast it', !!sd && !!op.exilePlayable(sd));
+  check(L + ': me may not (it is not exiled with a permanent of me\'s)', !g.exilePlayable(g.you.exile.find(o => o.def.name === 'Shock')));
+  const o2 = H.G('op2'); o2.syncExiledWith();
+  check(L + ': op2 has nothing', !o2.you.exile.some(o => o.def.name === 'Shock'));
+});
+
+// ── "Reveal the top N cards of your library. Put all <kind> cards revealed this way into your hand and the rest …" (Beast Hunt,
+// Lair Delve: the pick read by read/reveal.js, done by pickLooked) ────────────────────────────────────────────────────────
+row('Beast Hunt WHO (3 seats): op reveals op\'s top three: Hill Giant and Llanowar Elves to op\'s hand, Shock to op\'s graveyard; me and op2 untouched', { me: ['Hill Giant'], op: ['Beast Hunt', 'Hill Giant', 'Shock', 'Llanowar Elves'], op2: ['Hill Giant'] }, true, (H, L) => {
+  for (const s of ['op:Llanowar Elves', 'op:Shock', 'op:Hill Giant', 'me:Hill Giant', 'op2:Hill Giant']) top(H, s);
+  const lib = s => H.G(s).you.library.length, l0 = { me: lib('me'), op2: lib('op2') };
+  check(L + ': cast', !!H.cast('op:Beast Hunt'));
+  check(L + ': Hill Giant and Elves in op\'s hand', inZone(H, 'op:Hill Giant', 'hand') && inZone(H, 'op:Llanowar Elves', 'hand'), H.z('op', 'hand'));
+  check(L + ': Shock in op\'s graveyard', inZone(H, 'op:Shock', 'graveyard'), H.z('op', 'graveyard'));
+  check(L + ': me and op2 libraries untouched', lib('me') === l0.me && lib('op2') === l0.op2 && H.G('me').you.library[0].def.name === 'Hill Giant');
+  check(L + ': no gaps', H.skips().length === 0, H.skips());
+});
+row('Beast Hunt: no creature among the three: nothing to hand, all three to the graveyard', { op: ['Beast Hunt', 'Shock', 'Opt', 'Divination'] }, true, (H, L) => {
+  for (const s of ['op:Shock', 'op:Opt', 'op:Divination']) top(H, s);
+  H.cast('op:Beast Hunt');
+  check(L + ': nothing put into the hand', !['Shock', 'Opt', 'Divination'].some(n => inZone(H, 'op:' + n, 'hand')), H.z('op', 'hand'));
+  check(L + ': all three in the graveyard', ['Shock', 'Opt', 'Divination'].every(n => inZone(H, 'op:' + n, 'graveyard')));
+});
+row('Lair Delve (person on me): creature and land cards to the hand, the rest to the bottom; op and op2 untouched', { me: ['Lair Delve', 'Hill Giant', 'Shock', 'Swamp'], op: ['Hill Giant'], op2: ['Hill Giant'] }, false, (H, L) => {
+  top(H, 'me:Shock'); top(H, 'me:Hill Giant');
+  check(L + ': cast', !!H.cast('me:Lair Delve'));
+  check(L + ': Hill Giant in hand, Shock on the bottom', inZone(H, 'me:Hill Giant', 'hand') && H.G('me').you.library[H.G('me').you.library.length - 1].def.name === 'Shock', [H.z('me', 'hand')]);
+  top(H, 'me:Shock'); top(H, 'me:Swamp'); H.put('me:Lair Delve', 'hand');
+  H.G('me').move(H.G('me').you.graveyard.find(o => o.def.name === 'Lair Delve') || H.find('me:Lair Delve'), 'hand');
+  check(L + ': cast again', !!H.cast('me:Lair Delve'));
+  check(L + ': Swamp (a land) in hand', inZone(H, 'me:Swamp', 'hand'), H.z('me', 'hand'));
+  check(L + ': op and op2 hands untouched', !inZone(H, 'op:Shock', 'hand') && H.G('op').you.library.some(o => o.def.name === 'Hill Giant') && H.G('op2').you.library.some(o => o.def.name === 'Hill Giant'));
+});
+
 console.log(`sim-part-t130: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

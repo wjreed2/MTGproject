@@ -561,6 +561,11 @@ function staticOf(w, at, dt) {
   // with this enchantment" (Theater of Horrors): a condition read by read/branch.js, asked each time (Game#exilePlayable: when)
   // T82: "During your turn, as long as you've sacrificed a nontoken permanent this turn, you may play cards exiled with this
   // creature" (Evendo Brushrazer): the same, the condition read by read/branch.js
+  // T130: "You may look at [the] cards exiled with this <permanent>, and you may play lands and cast spells from among those cards"
+  // (Kheru Mind-Eater, Colfenor's Plans: the cards were exiled face down; the look is the look_at's): the same permission
+  const LOOK_HEAD = /^you may look at (?:the )?cards exiled with (this [a-z]+|~), and you may play lands and cast spells from among those cards\.?$/;
+  if (LOOK_HEAD.test(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.') && (!t || /^you may play lands and cast spells from among those cards\.?$/.test(t) || LOOK_HEAD.test(t)))
+    return { kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: true, words: null, anyMana: false, life: false };
   if ((m = /^(during your turn, )?(?:(if|as long as) ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
     && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(m[3] ? at2.replace(m[2] + ' ' + m[3] + ',', '') : at2)) {
     let when = null;
@@ -595,6 +600,21 @@ function read(e, a, def, nested) {
   if (!isStatic && /^you may spend mana as though it were mana of any colou?r to cast (?:those|these) spells$/.test(own)
     && /\bfor as long as those cards remain exiled, you may look at them, you may cast permanent spells from among them, and you may spend mana as though it were mana of any colou?r to cast those spells\b/.test(at)) {
     Object.assign(rd, { form: 'permit', verb: 'cast', dur: 'exiled', types: ['artifact', 'creature', 'enchantment', 'planeswalker', 'battle'], anyMana: true, from: 'exile' }); return rd; }
+  // T130: "Reveal the top N cards of your library. Put all <kind> cards revealed this way into your hand and the rest …" (Beast Hunt,
+  // Lair Delve; Mulch files the same words as a reveal): the pick from among the revealed cards is read/reveal.js's reading
+  // (rd.pk, form 'pick'; OPS.play_from_zone hands it to pickLooked like OPS.reveal)
+  if (!isStatic || (def && !def.isPermanent)) { const pm = /^put all ([a-z ]+?) cards? revealed this way into your hand$/.exec(own || '');
+    if (pm && a && (a.effects || []).some(y => y && y.op === 'reveal' && y !== e)) { const rv = require('./reveal').read({ op: 'reveal', text: e.text, target: e.target, zone_to: 'hand' }, a, def, own);
+      if (rv && rv.form === 'pick' && rv.pick === 'among' && rv.n === 'all' && rv.to === 'hand') { rd.form = 'reveal_pick'; rd.pk = Object.assign({}, rv); return rd; } } }
+  // T130: "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield [with two +1/+1
+  // counters on it] instead of putting it into your graveyard" (Obstinate Baloth, Loxodon Smiter, Dodecapod): the replacement is
+  // read by read/discard.js oppDiscardLine (def.rdDisc) and applied by Game#discard; the data's put here is that reading's
+  if (a && a.kind === 'replacement' && (!own || /^put it onto the battlefield\b.* instead of putting it into your graveyard$/.test(own)) && require('./discard').oppDiscardLine(at)) { rd.form = 'by'; rd.by = 'discard'; return rd; }
+  // T130: "If <condition>, you may cast this spell without paying its mana cost" (the Legates) is the card's own alternative cost,
+  // which the data files a second time as this static: read/cost.js alternative reads it (kind 'free' with its condition; Game
+  // checks the condition as the spell is cast), so this restatement is that reading's
+  if (isStatic && def && /^you may cast this spell without paying its mana cost$/.test(own || '') && /^if [^,]+, you may cast this spell without paying its mana cost\.?$/.test(at)
+    && (def.alternative || []).some(x => x && lc(x.text).replace(/\.$/, '') === at.replace(/\.$/, '') && (require('./cost').alternative(x, def) || {}).kind === 'free')) { rd.form = 'by'; rd.by = 'cost:alternative'; return rd; }
   // a standing permission first (a permanent's static), then the effect forms
   // T20: "As long as <condition>, you may play cards from the top of your library" (Fortune Teller's Talent, Verge Rangers): the
   // permission read without its head, the condition asked each time it is used (st.when: Game#castFromOptions, Game#topLand);
