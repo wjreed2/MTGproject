@@ -79,12 +79,29 @@ function readWords(s) {
   return Object.assign({ who, mutual: 'fight', may }, ownWords ? { ownWords } : {}, v);
 }
 
+// T63: "Choose target creature you control and target creature you don't control. [...] Then those creatures fight each
+// other." (Tail Swipe, Blizzard Brawl, Longstalk Brawl, Hog-Monkey Rampage, Malamet Battle Glyph): the two targets named
+// in the ability's first sentence are the fight's own target and its second target.
+function readThose(s, a) {
+  if (!/^(?:then )?those creatures fight each other$/.test(s)) return null;
+  const m = /^choose target ((?:[a-z]+ )*?)creature you control and (target creature (?:you don'?t control|an opponent controls))\./.exec(lc(a && a.text));
+  if (!m) return null;
+  // the other effects must be ones that are known to act on the fight's own target as "the creature you control" (pump,
+  // grant_keyword: rows in fight.json); a put_counter there (Hog-Monkey Rampage: "if it has power 4 or greater") did nothing,
+  // so the fight stays unread for those
+  const okOp = x => x && (x.op === 'fight' || ((x.op === 'pump' || x.op === 'grant_keyword') && x.target && x.target.who === 'you')
+    || (x.op === 'branch' && (x.sub || []).length && x.sub.every(okOp)));
+  if (!(a.effects || []).every(okOp)) return null;
+  const v = vsOf(m[2]); if (!v) return null;
+  return Object.assign({ who: 'target_own', mutual: 'fight', may: false, those: true }, m[1].trim() ? { ownWords: m[1].trim() } : {}, v);
+}
+
 function read(e, a, def) {
   if (!e || e.op !== 'fight') return null;
   const s = wordsOf(e, a, def);
   const key = s + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
-  const rd = (s && readWords(s)) || { unread: s || lc(a && a.text) || '(no words)' };
+  const rd = (s && (readWords(s) || readThose(s, a))) || { unread: s || lc(a && a.text) || '(no words)' };
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;

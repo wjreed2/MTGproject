@@ -169,7 +169,7 @@
   {
    "card": "Domri, Anarch of Bolas",
    "variation": "target_own vs not_yours (loyalty)",
-   "text": "\u22122: Target creature you control fights target creature you don't control.",
+   "text": "−2: Target creature you control fights target creature you don't control.",
    "steps": [
     {
      "put": "me:Domri, Anarch of Bolas",
@@ -255,7 +255,7 @@
   {
    "card": "Domri Rade",
    "variation": "target_own vs other",
-   "text": "\u22122: Target creature you control fights another target creature.",
+   "text": "−2: Target creature you control fights another target creature.",
    "steps": [
     {
      "put": "me:Domri Rade",
@@ -440,7 +440,7 @@
   {
    "card": "Apex Altisaur",
    "variation": "it vs not_yours, up to one (enrage)",
-   "text": "Enrage \u2014 Whenever this creature is dealt damage, it fights up to one target creature you don't control.",
+   "text": "Enrage — Whenever this creature is dealt damage, it fights up to one target creature you don't control.",
    "steps": [
     {
      "put": "op:Hill Giant"
@@ -832,15 +832,213 @@
   },
   {
    "card": "Tail Swipe",
-   "variation": "tail: unread",
-   "text": "Then those creatures fight each other.",
-   "steps": [],
-   "unreadOk": true
+   "variation": "T63 those creatures: the AI picks its biggest creature; the pump goes on that same creature",
+   "text": "Choose target creature you control and target creature you don't control. If you cast this spell during your main phase, the creature you control gets +1/+1 until end of turn. Then those creatures fight each other.",
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Tail Swipe"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "Craw Wurm is 7 power": "wurmPow7",
+      "Craw Wurm has 3 damage": "wurmDmg3"
+     }
+    }
+   ]
   },
   {
    "card": "Grim Contest",
    "variation": "tail: unread",
    "text": "Each of those creatures deals damage equal to its toughness to the other.",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Tail Swipe",
+   "variation": "T63 those creatures (both targets named first): main-phase +1/+1 on the creature you control, then it fights",
+   "text": "Choose target creature you control and target creature you don't control. If you cast this spell during your main phase, the creature you control gets +1/+1 until end of turn. Then those creatures fight each other.",
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Tail Swipe"
+    },
+    {
+     "asked": {
+      "targets": true
+     }
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "me:Craw Wurm": "battlefield",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant has 2 damage (Elves pumped to 2/2)": "giantDmg2",
+      "Craw Wurm untouched": "wurmNoDmg"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tail Swipe",
+   "variation": "T63 those creatures, three seats: the second target is the chosen opponent's creature only",
+   "text": "Then those creatures fight each other.",
+   "seats": 3,
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Tail Swipe"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "op2:Hill Giant": "battlefield",
+      "op:Craw Wurm": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "op2's Hill Giant has 2 damage": "giant2Dmg2",
+      "op's Craw Wurm untouched": "opWurmNoDmg"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blizzard Brawl",
+   "variation": "T63 those creatures: no three snow permanents, no +1/+0 and indestructible",
+   "text": "If you control three or more snow permanents, the creature you control gets +1/+0 and gains indestructible until end of turn. Then those creatures fight each other.",
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Blizzard Brawl"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant has 1 damage": "giantDmg1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blizzard Brawl",
+   "variation": "T63 those creatures: three snow permanents, the creature you control gets +1/+0 and indestructible, then fights",
+   "text": "If you control three or more snow permanents, the creature you control gets +1/+0 and gains indestructible until end of turn. Then those creatures fight each other.",
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Snow-Covered Forest#3"
+    },
+    {
+     "put": "me:Snow-Covered Forest"
+    },
+    {
+     "put": "me:Snow-Covered Forest"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Blizzard Brawl"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant has 2 damage": "giantDmg2",
+      "Craw Wurm untouched": "wurmNoDmg"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hog-Monkey Rampage",
+   "variation": "tail: unread (T63: its 'if it has power 4 or greater' +1/+1 counter on the creature you control did nothing, so the fight stays unread)",
+   "text": "Put a +1/+1 counter on the creature you control if it has power 4 or greater. Then those creatures fight each other.",
    "steps": [],
    "unreadOk": true
   }
