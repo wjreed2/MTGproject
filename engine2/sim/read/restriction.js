@@ -644,6 +644,9 @@ function read(e, a, def, where) {
   // Angel, Angel's Grace, Abyssal Persecutor, Everybody Lives!): read/cant_lose.js reads the whole sentence (rd.noWin, Table#cantWin);
   // read here only when that effect is read and stops the same win. A granted one (Cloudsteel Kirin) stays unread there and here.
   if (!rd.form && NO_WIN.test(lc(e.text).trim()) && a && sibOf(a, x => x.op === 'cant_lose' && !/"[^"]*can'?t win the game[^"]*"/i.test(String(def && def.text || '')) && (() => { const c = require('./cant_lose').read(Object.assign({}, x), a, def); return c && !c.unread && c.noWin === NO_WHO[NO_WIN.exec(lc(e.text).trim())[1]]; })())) { rd.form = 'by'; rd.by = 'cant_lose'; }
+  // T31: a conditional self rule the card-level entry reads (condRule above): Game#cardAttackWhy / Table#cardRules honour it,
+  // condition included; not a granted keyword
+  if (!rd.form && def && where === 'static' && e.condition && condRule(def, at)) { rd.form = 'by'; rd.by = 'card_rule'; rd.kws = null; rd.condRead = true; }
   const r = !rd.form && (onResolution(e, at, ot) || onceOf(e, a, at, String(e.text || at), def));
   if (r) { Object.assign(rd, r); if (where === 'static' && (rd.st || readByPrinted(e, a, def))) delete rd.unread; }   // a static is read by its class, not by a resolution form
   // P23b: "… loses all abilities" is a layer-6 change (613.1f): read/change_type.js loseShape, applied by layers.js
@@ -1416,8 +1419,28 @@ function walk(effs, a, def, where) {
     if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), a, def, where);
   }
 }
+// T31 (Sea Serpent, Kukemssa Serpent, Dreamwinder: "This creature can't attack unless defending player controls an Island"): the
+// data sometimes files a conditional self rule only as a static restriction, with no card-level entry; Game#cardAttackWhy /
+// Table#cardRules read the rule per defending player (508.1c), a granted keyword cannot (its condition has no defending player).
+// The static's sentence becomes the card-level entry when that entry's reader reads it with its condition (rd.atk / rd.blk .when).
+const SELF_RULE = /^this creature can'?t (attack|block)(?: or block)? (?:unless|if)\b/;
+function condRule(def, at) {
+  const t = lc(at).trim(); if (!SELF_RULE.test(t)) return null;
+  for (const r of def.restrictions || []) { if (lc(r.text).trim() !== t) continue; const rd = cardRead(r, def); if (rd && !rd.unread && ((rd.atk && rd.atk.when) || (rd.blk && rd.blk.when))) return r; }
+  return null;
+}
+function addCondRules(def) {
+  for (const a of def.abilities || []) {
+    if (!a || a.kind !== 'static' || !SELF_RULE.test(lc(a.text).trim())) continue;
+    const e = (a.effects || []).find(x => x && x.op === 'restriction' && (x.restriction_kind === 'cant_attack' || x.restriction_kind === 'cant_block') && x.condition);
+    if (!e || (def.restrictions || []).some(r => lc(r.text).trim() === lc(a.text).trim())) continue;
+    const r = { kind: e.restriction_kind, text: a.text }; const rd = cardRead(r, def);
+    if (rd && !rd.unread && ((rd.atk && rd.atk.when) || (rd.blk && rd.blk.when))) def.restrictions = (def.restrictions || []).concat(r);
+  }
+}
 function parse(def) {
   def.rdr = printed(def);
+  addCondRules(def);
   for (const r of def.restrictions || []) cardRead(r, def);         // P44: r.rd per card-level restriction (after def.rdr: some read it)
   const W = { activated: 'activated', triggers: 'triggered', statics: 'static', replacements: 'replacement', gyAbilities: 'activated', handAbilities: 'activated', loyaltyAbilities: 'activated', manaAbilities: 'mana' };
   const seen = new Set();

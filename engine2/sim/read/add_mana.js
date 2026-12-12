@@ -114,6 +114,9 @@ function read(e, words) {
   // T5: the data filed the ability's spend restriction as the add's condition ("Spend this mana only to cast a creature spell.",
   // Mudflat Village): it is the ability's (ability() reads it from the ability's words; Game#sources does not ask it)
   if (e && e.condition && isSpendOnly(e.condition.text) && /^(?:spend this mana only|this mana can'?t be spent)\b[^.]*\.?$/i.test(String(e.condition.text).trim())) rd.condRead = true;   // (T5: the condition IS the delay; effects.js runList's next_main path runs it and never asks it)
+  // T31: "Add one mana of that color unless any player pays {1}" (Rhystic Cave): a mana ability does not use the stack and
+  // Game#sources never asks a payment of other players; the condition reads (read/branch.js any_pay) only where runList asks it
+  if (e && e.condition && /^unless any player pays\b/i.test(String(e.condition.text || '').trim())) rd.unread = 'mana ability unless any player pays: ' + e.condition.text;
   rd.instead = /\binstead\b/.test(w) && !/\bit produces\b/.test(w);              // "…add three mana of that type instead"
   if (/this mana lasts until end of combat/.test(w)) rd.lasts = 'combat';
   else if (/until end of turn, you don'?t lose this mana/.test(w)) rd.lasts = 'turn';
