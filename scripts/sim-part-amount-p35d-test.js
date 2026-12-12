@@ -30,6 +30,8 @@ F("the number of cards that player has drawn this turn", { count: 'turn', tally:
 F('the number of creatures that died under your control this turn', { count: 'turn', tally: 'died', whose: 'you' });
 F('2 life for each Zubera that died this turn', { count: 'turn', tally: 'died', sub: 'zubera', mult: 2 });
 F('for each of your opponents who lost life this turn', { count: 'turn', tally: 'oppsLost' });
-ck('"one plus the number of other creatures you control" keeps its older reading (no this-turn wrapper)', !AMT.read({ kind: 'variable', formula: 'one plus the number of other creatures you control' }).plus);
+// (T47: the older reading dropped the 'one plus' (a silent wrong number); now the wrapper takes it, over the older count: its
+// value is checked in scripts/sim-part-amount-t47-test.js)
+{ const r = AMT.read({ kind: 'variable', formula: 'one plus the number of other creatures you control' }); ck('"one plus the number of other creatures you control": plus 1 over the older count (no this-turn wrapper)', r.plus === 1 && r.base === 'the number of other creatures you control' && !r.unread, r); }
 console.log(`\n${p} reading checks passed, ${f} failed`);
 process.exit(failed || f ? 1 : 0);
