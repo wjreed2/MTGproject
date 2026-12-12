@@ -169,6 +169,12 @@ function grantStatic(ch, rd, src) {
   // the number of a granted annihilator / crew / mobilize instance (Game#kwParamList)
   if (rd.n != null || rd.mobilize != null) { const kp = ch.kwParam || (ch.kwParam = {}); (kp[rd.kw] = kp[rd.kw] || []).push(rd.mobilize != null ? rd.mobilize : rd.n); }
 }
+/** T45: life every mana ability of this permanent costs on top of its own cost (read/cost.js scope 'self_mana'). */
+function manaLifeOf(d) {
+  if (d._manaLife !== undefined) return d._manaLife;
+  let n = 0; for (const r of d.statics || []) for (const e of ((r.a || r).effects || [])) if (e && e.op === 'cost_increase' && e.rd && e.rd.scope === 'self_mana') n += e.rd.life || 0;
+  Object.defineProperty(d, '_manaLife', { value: n, enumerable: false, configurable: true }); return n;
+}
 class Game {
   constructor(deck, opts) {
     this.opts = Object.assign({ maxTurns: 20, interaction: 'hold', trace: false, opponents: 'typical' }, opts);
@@ -4736,6 +4742,8 @@ class Game {
         if (sac) oneShot = true;
       }
       if (!options.length) continue;
+      { const ml = manaLifeOf(d);   // T45: "Mana abilities of this land cost an additional 1 life to activate" (Thran Portal)
+        if (ml) { if (this.you.life <= 12 + ml || (this.table && this.table.costBanWhy(this, 'life', true))) continue; for (const o of options) o.life = (o.life || 0) + ml; } }
       const choose = (opts, noAlts) => {
         if (!opts.length) return null;
         const every = opts;

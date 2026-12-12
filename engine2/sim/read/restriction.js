@@ -54,6 +54,9 @@ const LOCKS = [
   // T34: "unless their controller pays {W/P} for each of those creatures" (Norn's Annex): a Phyrexian pip per attacker (107.4f:
   // {W} or 2 life, the payer's choice; Table#attackTaxCost)
   [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{([wubrg])\/p\} for each\b/i, m => ({ kind: 'attack_tax', n: 0, phy: [m[1].toUpperCase()] })],
+  // T45: "unless their controller pays {X} for each of those creatures, where X is the number of enchantments you control"
+  // (Sphere of Safety): X counted on the lock owner's battlefield as each attack is declared (Table#attackTax xOf)
+  [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{x\} for each of those creatures, where x is the number of (artifacts|enchantments|creatures|lands|planeswalkers) you control\.?$/i, m => ({ kind: 'attack_tax', n: 0, xCount: m[1].toLowerCase().replace(/s$/, '') })],
   [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{(\d+)\}/i, (m, t) => ({ kind: 'attack_tax', n: +m[1], untapped: /as long as (this creature|[^.,]+) is untapped, creatures can'?t attack you/i.test(t) })],
   // T28: Archangel of Tithes, "As long as this creature is attacking, creatures can't block unless their controller pays {1} for
   // each of those creatures" (509.1d: a cost to block, each blocking creature's controller; Table#blockTax, Table#payBlockTax).
