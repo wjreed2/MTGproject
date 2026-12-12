@@ -822,6 +822,20 @@ console.log('Getaway Glamer condition');
   check("…an opponent's Craw Wurm (6 power) is bigger than the Giant: false", F.condition(me, c, { last: [hg] }) === false);
 }
 
+// ───────────────────────────── Koll condition ─────────────────────────────
+console.log('Koll, the Forgemaster condition');
+{
+  const { t, g, put } = pod([['Koll, the Forgemaster', 'Short Sword', 'Craw Wurm', 'Hill Giant'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0];
+  put(me, 'Koll, the Forgemaster');
+  const bear = put(me, 'Craw Wurm'), hg = put(me, 'Hill Giant'), sw = put(me, 'Short Sword');
+  sw.attachedTo = bear; me.dirty && me.dirty();
+  me.destroy(bear); resolveAll(t, me);
+  check('Koll: an equipped Craw Wurm dies — "if it was enchanted or equipped": back to its owner\'s hand', bear.zone === 'hand', bear.zone);
+  me.destroy(hg); resolveAll(t, me);
+  check('…a bare Hill Giant dies: stays in the graveyard', hg.zone === 'graveyard', hg.zone);
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
