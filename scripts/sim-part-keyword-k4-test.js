@@ -165,9 +165,11 @@ for (const [name, setup, want] of [
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 console.log('saddle (702.171): tap other creatures with total power N or more, as a sorcery; saddled until end of turn');
-for (const [name, need, riders] of [['District Mascot', 1, ['Grizzly Bears']], ['Bulwark Ox', 1, ['Grizzly Bears']], ['Seraphic Steed', 4, ['Grizzly Bears', 'Hill Giant']]]) {
+for (const [name, need, riders] of [['District Mascot', 1, ['Grizzly Bears']], ['Bulwark Ox', 1, ['Grizzly Bears']], ['Seraphic Steed', 4, ['Grizzly Bears', 'Hill Giant']], ['Trained Arynx', 2, ['Grizzly Bears']], ['Dracosaur Auxiliary', 3, ['Grizzly Bears', 'Hill Giant']]]) {
   const { t, g, put } = pod([name, 'Grizzly Bears', 'Hill Giant'], [], []);
   const m = put(g, name), rs = riders.map(r => put(g, r));
+  // T54: Trained Arynx / Dracosaur Auxiliary: the data's own "Saddle N" activated record goes (Game#saddle runs the keyword)
+  check(`${name}: no spelled-out "Saddle" activated copy`, !(m.def.activated || []).some(r => /^saddle\b/i.test(String(r.a.text || ''))), (m.def.activated || []).map(r => r.a.text));
   check(`${name}: saddle ${need} is read (Game#saddleOf)`, g.saddleOf(m) === need, g.saddleOf(m));
   const weak = need > 2 ? g.saddle(m, [rs[0]]) : null;
   if (need > 2) check(`${name}: riders with power ${g.crewPower(rs[0])} < ${need} are refused`, weak === false && !g.isSaddled(m));
@@ -334,12 +336,17 @@ for (const [spell, kind, key, setup] of [
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 console.log('power-up ("Power-up — cost: effect": activate each power-up ability only once; reduce the cost by its mana cost if it entered this turn)');
-for (const [name, cost, mc, n] of [['Serpent Specialist', 4, 1, 2], ['Loki Laufeyson', 5, 2, 2], ['Volcanic Villain', 6, 3, 2]]) {
+// T54: Molly Hayes / Extremis Elite / Bold Biochemist: the data files the reminder as the ability's cost words (cost.other):
+// it is the keyword's rule, not a cost to pay (read/activated.js leaves no unread)
+const LAND = { 'Serpent Specialist': 'Forest', 'Bold Biochemist': 'Island' };
+for (const [name, cost, mc, n] of [['Serpent Specialist', 4, 1, 2], ['Loki Laufeyson', 5, 2, 2], ['Volcanic Villain', 6, 3, 2], ['Molly Hayes, Runaway', 6, 3, 2], ['Extremis Elite', 5, 2, 2], ['Bold Biochemist', 6, 2, 1]]) {
   const v = defOf(name).rdKw['power-up'];
   check(`${name}: power-up read (${JSON.stringify(v)})`, v && !v.unread && v.n === 1, v);
+  { const d = defOf(name), r = d.activated.find(x => /^power-up/i.test(String(x.a.text || ''))); const ra = require('../engine2/sim/read/activated').read(r.a, d);
+    check(`${name}: the power-up's cost words are read (no unread; rd.powerup)`, !ra.unread && ra.powerup === true, ra.unread); }
   { // entered this turn: costs its printed cost less its mana cost
     const { t, g, put } = pod([name], [], []);
-    lands(g, put, name === 'Serpent Specialist' ? 'Forest' : 'Mountain', cost - mc);
+    lands(g, put, LAND[name] || 'Mountain', cost - mc);
     const o = put(g, name); o.enteredTid = t.turnId();
     const rec = o.def.activated.find(r => /^power-up/i.test(String(r.a.text || '')));
     const info = g.activatable(o, rec);
@@ -348,7 +355,7 @@ for (const [name, cost, mc, n] of [['Serpent Specialist', 4, 1, 2], ['Loki Laufe
     if (info) { g.activate(o, rec, info); resolveAll(t); }
     check(`${name}: ${n} +1/+1 counters; a second activation is refused`, ((o.counters || {})['+1/+1'] || 0) === n && !g.activatable(o, rec), o.counters);
     g.move(o, 'hand'); g.move(o, 'battlefield'); o.sick = false; g.flush(); o.enteredTid = 'earlier';
-    lands(g, put, name === 'Serpent Specialist' ? 'Forest' : 'Mountain', mc); for (const l of g.bf.filter(x => x.def.isLand)) l.tapped = false;
+    lands(g, put, LAND[name] || 'Mountain', mc); for (const l of g.bf.filter(x => x.def.isLand)) l.tapped = false;
     const i2 = g.activatable(o, rec);
     check(`${name}: a new object (left and came back, 400.7) may power up again; not entered this turn: the full ${cost}`, !!i2 && i2.cost.generic + i2.cost.pips.length === cost, i2 && i2.cost);
   }

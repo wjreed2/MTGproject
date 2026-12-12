@@ -3037,6 +3037,7 @@ function makePilot(options) {
       return best;
     },
     chooseDiscardX(g, obj, max, dflt) { return dflt; },
+    chooseRevealX(g, obj, max, dflt) { return dflt; },   // T54: "Reveal X <colour> cards from your hand": all of them
     chooseDiscardMvX(g, obj, mvs, dflt) { return dflt; },
     // T15: "loses N life unless they discard": the table's policy (Table#discardInstead) decides for the AI
     chooseDiscardInstead(g, cards, life, dflt) { return !!dflt; },
