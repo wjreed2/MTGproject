@@ -503,7 +503,7 @@ class Game {
       ch.power += pt.p; ch.toughness += pt.t;
     }
     ch.power += plusP; ch.toughness += plusT;
-    if (obj.mods) for (const m of obj.mods) { ch.power += m.p || 0; ch.toughness += m.t || 0; if (m.kw && !(blk && (m.ts || 0) < blk.ts)) { ch.keywords.add(m.kw); if (m.prot) (ch.prot = ch.prot || []).push(m.prot); if (m.n != null) { const kp = ch.kwParam || (ch.kwParam = {}); (kp[m.kw] = kp[m.kw] || []).push(m.n); } } }
+    if (obj.mods) for (const m of obj.mods) { ch.power += m.p || 0; ch.toughness += m.t || 0; if (m.kw && !(blk && (m.ts || 0) < blk.ts) && !(m.yourTurn && m.yourTurn.table && m.yourTurn.table.active !== m.yourTurn)) { ch.keywords.add(m.kw); if (m.prot) (ch.prot = ch.prot || []).push(m.prot); if (m.n != null) { const kp = ch.kwParam || (ch.kwParam = {}); (kp[m.kw] = kp[m.kw] || []).push(m.n); } } }
     // Switching power and toughness (layer 7d, 613.4d): after every other change; two switches cancel.
     if (obj.mods && obj.mods.filter(m => m.sw).length % 2) { const p0 = ch.power; ch.power = ch.toughness; ch.toughness = p0; ch.sw = true; }
     if (obj.mods) for (const m of obj.mods) if (m.loseKw) for (const k of m.loseKw) { ch.keywords.delete(k); if (k === 'protection') ch.noProt = true; }      // Shadowspear: lost after every gain (T18: protection, table.js protTexts)
@@ -1993,7 +1993,7 @@ class Game {
     for (const m of o.mods) if (gone(m) && m.undo) m.undo();
     o.mods = o.mods.filter(m => !gone(m));
   }
-  addMod(obj, mod) { if (mod && mod.ts == null) mod.ts = BLANK.stamp(this); { const T = this.table || this; if (mod && T._curWhile && !mod.while) Object.defineProperty(mod, 'while', { value: T._curWhile, enumerable: false }); }   // P33b: a duration's "while" (effects.js DUR_OPS) if (mod && mod.by) Object.defineProperty(mod, 'by', { value: mod.by, enumerable: false });   // whose effect (a Game): kept off JSON (a cycle)
+  addMod(obj, mod) { if (mod && mod.ts == null) mod.ts = BLANK.stamp(this); { const T = this.table || this; if (mod && T._curWhile && !mod.while) Object.defineProperty(mod, 'while', { value: T._curWhile, enumerable: false }); if (mod && T._curYourTurn && mod.kw && mod.yourTurn == null) Object.defineProperty(mod, 'yourTurn', { value: T._curYourTurn, enumerable: false }); }   // T32: a granted "During your turn, …" (effects.js static_now)   // P33b: a duration's "while" (effects.js DUR_OPS) if (mod && mod.by) Object.defineProperty(mod, 'by', { value: mod.by, enumerable: false });   // whose effect (a Game): kept off JSON (a cycle)
     (obj.mods = obj.mods || []).push(mod); this.dirty(); }
   /** Unearth granted to a creature card in this graveyard (Dregscape Sliver, Sedris: read/grant_keyword.js card_grant): its cost, or null. */
   unearthGrant(obj) { const rd = obj && obj.zone === 'graveyard' && obj.def.isCreature ? this.grantKwCard(obj, 'unearth') : null; return rd ? rd.cost : null; }
@@ -2137,7 +2137,7 @@ class Game {
    * "Your life total can't change" (Teferi's Protection, Perch Protection; 119.7-119.8): no life gained or lost, damage dealt to
    * you takes none, life can't be paid. `lifeLock` = the turnSeq it lasts through ("until your next turn").
    */
-  lifeFrozen() { return !!this.shielded || (this.lifeLock != null && (this.turnSeq || 0) <= this.lifeLock) || this._rdFlag('lifeFixed'); }   // + Platinum Emperion (printed, read/restriction.js)
+  lifeFrozen() { return !!this.shielded || (this.lifeLock != null && (this.turnSeq || 0) <= this.lifeLock) || (this.lifeLockEot != null && this.lifeLockEot === (this.table ? this.table.turnId() : 'solo')) || this._rdFlag('lifeFixed'); }   // + Platinum Emperion (printed, read/restriction.js)
   playerHexproof() { return !!(this.youHexproof && this.table && (this.youHexproof === 'next' || this.youHexproof === this.table.turnId())) || !!this.you.protected || this.playerShroud() || this.playerStatic('player_hexproof_static'); }   // protection from everything (702.16b) too
   /**
    * "You have shroud" (Solitary Confinement; 702.18a/b): while such a permanent of this player's is on the battlefield, the
@@ -5528,6 +5528,19 @@ class Game {
     while (!plan && escalate) { subCost(cost, d.opt.escalate.mana); escalate--; plan = this.planPay(cost, obj); }
     if (!plan && buyback) { subCost(cost, buyback); buyback = null; plan = this.planPay(cost, obj); }
     while (!plan && splice.length) { subCost(cost, splice.pop().def.splice.cost.mana); plan = this.planPay(cost, obj); }
+    // T32: the Defilers' "you may pay 2 life" (601.2f-h): each one takes one pip of its colour off a permanent spell of that colour.
+    // The AI pays when the spell can't be paid otherwise, or with life to spare (20 or more), never down to 10 or less; the person's
+    // seat takes it here only when the mana can't pay without it, and the live driver (castIntent) asks (info.defiler undoes it).
+    const defiler = [];
+    if (mode !== 'free') for (const of of this.defilerOffers(obj)) {
+      const i = Game.pipFor(cost.pips, of.colour); if (i < 0) continue;
+      const life = (cost.life || 0) + of.life;
+      if (this.lifeFrozen() || (this.table && this.table.costBanWhy(this, 'life')) || this.you.life < life || (!this.isHuman && this.you.life - life <= 10)) continue;
+      if (plan && (this.isHuman || this.you.life < 20)) continue;
+      const c2 = cloneCost(cost); c2.pips.splice(i, 1); c2.life = life;
+      const p2 = this.planPay(c2, obj);
+      if (p2) { cost.pips = c2.pips; cost.life = c2.life; plan = p2; defiler.push(of); }
+    }
     if (!plan) return null;
     // "costs {N} less if it targets a tapped creature": the cut is a choice; paid in full, any creature may be targeted
     // (spellCost targetIf). The AI's: pilot.wantsOptional 'full_cost'; the person's: asked in the driver (castIntent).
@@ -5543,8 +5556,21 @@ class Game {
       const plan2 = this.planPay(cost2, obj);
       if (plan2) lifeOr = { ac: orMana.ac, cost: cost2, plan: plan2 };
     }
-    return { cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, conspire, bargain, bargainPick, harmonizeTap, harmonizeCut };
+    return { defiler, cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, conspire, bargain, bargainPick, harmonizeTap, harmonizeCut };
   }
+  /** T32: the Defilers that offer `obj` a pip cut for life (read/cost.js defilerOf): { src, colour, life } per one this player controls,
+   *  for a permanent spell of its colour. */
+  defilerOffers(obj) {
+    const d = obj.def, out = [];
+    if (!d.isPermanent || d.isLand) return out;
+    for (const src of this.bf) { if (src.neutered || src.phasedOut) continue;
+      for (const rec of src.def.statics) { if (!(rec.a.effects || []).some(e => e.op === 'cost_reduction')) continue;
+        const df = RC.defilerOf(rec.a.text || ''); if (!df || !(d.colors || []).includes(df.colour) || !this.active(src, rec)) continue;
+        out.push({ src, colour: df.colour, life: df.life }); } }
+    return out;
+  }
+  /** The pip a cut of colour `c` takes: that colour's, else a hybrid / Phyrexian one that colour can pay; -1 if none. */
+  static pipFor(pips, c) { let i = pips.indexOf(c); if (i < 0) i = pips.findIndex(x => String(x).length > 1 && String(x).includes(c)); return i; }
   /** Freerunning (702.173a): was a player dealt combat damage this turn by an Assassin creature or a commander under our control? */
   freerunOk() { return this.freerunKey === this.turnKey; }
   /** Harmonize (702.180a): the untapped creatures we control that could be tapped for it (summoning sickness does not matter). */
@@ -7461,7 +7487,7 @@ class Game {
   loyKey() { return this.table && this.table.active && this.table.active !== this ? 'at:' + this.table.turnId() : this.turnKey; }
   /** T18: "You may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an
    *  instant" (an emblem's words, read by read/grant_ability.js instantLoyalty): legal.js offers them at instant speed. */
-  instantLoyalty() { return (this.emblems || []).some(em => GA.instantLoyalty(em.text)); }
+  instantLoyalty(obj) { return (this.emblems || []).some(em => GA.instantLoyalty(em.text)) || !!(obj && obj.def && !obj.neutered && RS.rdr(obj.def).selfInstantLoyalty); }   // T32: Teferi, Master of Time (its own)
   /** Loyalty abilities this planeswalker could use now (one per turn, at sorcery speed). */
   loyaltyOptions(obj) {
     const d = obj.def;

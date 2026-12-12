@@ -2687,6 +2687,18 @@ for (const full of [true, false]) {
   if (full) check('Luminous Rebuke (the person\'s), Hill Giant tapped: asked to pay the full {4}{W}; yes: Serra Angel can be targeted and is destroyed', !!fq && /\{4\}\{W\}/.test(fq.text || '') && names.includes('Serra Angel') && at(TT, 1, 'Serra Angel') === 'graveyard', [fq && fq.text, names, at(TT, 1, 'Serra Angel')]);
   else check('…no: {1}{W}, only the tapped Hill Giant is offered, and it is destroyed', !!fq && !names.includes('Serra Angel') && at(TT, 1, 'Hill Giant') === 'graveyard' && at(TT, 1, 'Serra Angel') === 'battlefield', [names, at(TT, 1, 'Hill Giant'), at(TT, 1, 'Serra Angel')]);
 }
+// T32: Defiler of Faith's "you may pay 2 life" (601.2f-h): the person is asked as the spell is cast; yes takes one {W} off
+for (const c of require('./fixtures/parts/t32-cards.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+for (const pay of [true, false]) {
+  let TT = null; const asks = [];
+  scenario(deckOf(['Defiler of Faith', 'Serra Angel'], 'Plains'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Defiler of Faith'], hand: ['Serra Angel'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Serra Angel' } }; },
+      ask(p) { asks.push(p); if (p.kind === 'yesno' && p.what === 'defiler_life') return { yes: pay }; return null; } }, { maxTurns: 1 });
+  const g = TT.games[0], q = asks.find(p => p.what === 'defiler_life'), tapped = g.bf.filter(o => o.def.name === 'Plains' && o.tapped).length;
+  if (pay) check('Defiler of Faith (the person\'s), Serra Angel: asked to pay 2 life for {W} less; yes: 38 life, four Plains tapped', !!q && /Defiler of Faith: pay 2 life/.test(q.text || '') && g.you.life === 38 && tapped === 4 && at(TT, 0, 'Serra Angel') === 'battlefield', [q && q.text, g.you.life, tapped, at(TT, 0, 'Serra Angel')]);
+  else check('…no: 40 life, five Plains tapped, Serra Angel cast', !!q && g.you.life === 40 && tapped === 5 && at(TT, 0, 'Serra Angel') === 'battlefield', [g.you.life, tapped, at(TT, 0, 'Serra Angel')]);
+}
 {
   // Treasure Cruise {7}{U} with one Island: the person exiles exactly the seven cards it names, keeping Llanowar Elves.
   let TT = null; const asks = [];
