@@ -19,4 +19,6 @@
 {"card":"Simic Initiate","variation":"the printed 'graft' line is read","steps":[{"expect":{"read":"kw:Simic Initiate:graft:read","no words part":"part:Simic Initiate:graft:not"}}]},
 {"card":"Cytospawn Shambler","variation":"the printed 'graft' line is read","steps":[{"expect":{"read":"kw:Cytospawn Shambler:graft:read","no words part":"part:Cytospawn Shambler:graft:not"}}]},
 {"card":"Vigean Hydropon","variation":"the printed 'graft' line is read","steps":[{"expect":{"read":"kw:Vigean Hydropon:graft:read","no words part":"part:Vigean Hydropon:graft:not"}}]},
-{"card":"Simic Basilisk","variation":"the printed 'graft' line is read","steps":[{"expect":{"read":"kw:Simic Basilisk:graft:read","no words part":"part:Simic Basilisk:graft:not"}}]}]}
+{"card":"Simic Basilisk","variation":"the printed 'graft' line is read","steps":[{"expect":{"read":"kw:Simic Basilisk:graft:read","no words part":"part:Simic Basilisk:graft:not"}}]},
+{"card":"Llanowar Reborn","seats":3,"variation":"T96 three seats: enters with a +1/+1 counter, moves it onto the creature that enters; no play gap","steps":[{"put":"me:Llanowar Reborn"},{"counters":{"me:Llanowar Reborn":{"+1/+1":1}}},{"cast":"me:Memnite"},{"counters":{"me:Llanowar Reborn":{"+1/+1":0},"me:Memnite":{"+1/+1":1}}},{"skipped":false}]}
+]}

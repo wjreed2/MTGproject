@@ -271,6 +271,11 @@ function interpretText(text) {
     eat(/\s*\(artifacts, legendaries, and sagas are historic\)/g, () => true);
     eat(/\b(?:that'?s|that is) not historic\b/g, (g, o) => !isH(o)); }
   eat(/\bhistoric\b/g, (g, o) => o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'));
+  // T96: "goaded creatures" (Bothersome Quasit): goaded now (Game#goad o.goad; an Aura's goad while it is attached; "equipped creature is goaded")
+  eat(/\bgoaded\b/g, (g, o) => (!!o.goad && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')));
+  // T96: "outlaw" (700.15: Assassins, Mercenaries, Pirates, Rogues, and Warlocks; Back in Town, Olivia, Opulent Outlaw), with its reminder
+  eat(/\s*\((?:assassins, mercenaries, pirates, rogues, and warlocks are outlaws)\)/g, () => true);
+  eat(/\boutlaws?\b/g, (g, o) => ['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'].some(w => (o.def.subLc || []).includes(w)));
   eat(/\bthat attacked this turn\b/g, (g, o) => o.attackedKey === g.turnKey);
   eat(/\bother attacking\b/g, (g, o, src, ref) => !!o.attacking && o !== (ref || src));
   // "attacking you or a planeswalker you control" (Soul Snare): an attacker whose controller sent it at this player.
@@ -369,9 +374,18 @@ function interpretText(text) {
   });                                                     // what is left of the cards just looked at          // who chooses, not what qualifies
   if (/\bwith toughness greater than its power\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.toughness > ch.power; }); rest = rest.replace(/\bwith toughness greater than its power\b/, ' '); }
   if (/\bwith power greater than its toughness\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.power > ch.toughness; }); rest = rest.replace(/\bwith power greater than its toughness\b/, ' '); }
+  // T96: "without flying or islandwalk" (Stormtide Leviathan: none of them), and a keyword left alone ("Creature spells with
+  // flying you cast cost {1} less", Warden of Evos Isle; "with" is a neutral word)
+  const KW96 = '(?:flying|haste|defender|reach|trample|vigilance|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|islandwalk|swampwalk|forestwalk|mountainwalk|plainswalk)';
+  { const reNo = new RegExp('\\bwithout (' + KW96 + '(?:,? (?:or|and) ' + KW96 + ')+)\\b', 'g'); let mm;
+    while ((mm = reNo.exec(rest))) { const ks = mm[1].split(/,? (?:or|and) /); preds.push((g, o, src, ref) => !ks.some(k => kwOf(g, o, k, ref))); }
+    rest = rest.replace(reNo, ' '); }
   const kwNo = /\bwithout (flying|haste|defender)\b/g;
   while ((m = kwNo.exec(key))) { const k = m[1]; preds.push((g, o, src, ref) => !kwOf(g, o, k, ref)); }
   rest = rest.replace(kwNo, ' ');
+  { const reKw = new RegExp('(?:^|\\s)(?:with )?(' + KW96 + ')(?=\\s|$)', 'g'); let mm;
+    while ((mm = reKw.exec(rest))) { const k = mm[1]; preds.push((g, o, src, ref) => kwOf(g, o, k, ref)); }
+    rest = rest.replace(reKw, ' '); }
   // "non-Vampire", "non-Human": not that subtype.
   const nonSub = [];
   rest = rest.replace(/\bnon-([a-z]+)\b/g, (m0, w) => { nonSub.push(w); return ' '; });
