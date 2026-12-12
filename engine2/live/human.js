@@ -213,6 +213,17 @@ function makeHumanPilot(D) {
     chooseAttackers(g) { return D.declareAttackers(g); },
     chooseDefender(g, a) { return (g.attackPlan && g.attackPlan.get(a)) || null; },
     chooseBlocks(g, attackers, info) { return D.declareBlocks(g, attackers, info); },
+    /**
+     * T28: a cost to block (509.1d, Archangel of Tithes: {n} for each blocking creature): pay it for the declared blockers, or
+     * none of them block. When the mana covers only some (driver declareBlocks refuses that declaration first), the offer is
+     * the ones it covers, in the order declared (the AI's answer, pilot chooseBlockTax).
+     */
+    chooseBlockTax(g, blockers, n, info) {
+      const can = ai.chooseBlockTax(g, blockers, n, info);
+      if (!can.length) return [];
+      const src = info && info.srcs && info.srcs.length ? info.srcs.map(o => o.def.name).filter((v, i, xs) => xs.indexOf(v) === i).join(', ') + ': p' : 'P';
+      return D.yesno({ what: 'block_tax', kind: 'pay', amount: n * can.length, card: info && info.srcs && info.srcs[0], text: `${src}ay {${n * can.length}} to block with ${can.map(o => o.def.name).join(', ')}? (no: ${can.length > 1 ? 'they do' : 'it does'} not block)`, dflt: true }) ? can : [];
+    },
     /** The person's creature blocks several attackers: how much of its damage each gets (510.1d); the last gets the rest. */
     chooseBlockSplit(g, blocker, attackers, power, dflt) {
       const out = []; let left = power;

@@ -113,6 +113,13 @@ function readHead(text, def, ev, keyword) {
   // wordings the older generic path in Game#_emit still decides (Tenuous Truce's player pair, Mangara's "attacks with creatures,
   // if two or more of those …", Mishra's "if … are attacking", Kestia's "an enchanted creature or enchantment creature"):
   // left to it (rd.legacy), and unread for the card lock, so those cards are never counted verified (parked in TAILS)
+  // T25: two of them are read (their play: Game#_emit, proven by scripts/sim-part-t25-test.js on three seats):
+  //   'truce'    "When you attack enchanted opponent or a planeswalker they control or when they attack you or a planeswalker
+  //              you control" (Tenuous Truce): player_attacked between you and the enchanted player only
+  //   'mangara'  "Whenever an opponent attacks with creatures" with the data's condition "if two or more of those creatures
+  //              are attacking you and/or planeswalkers you control" (read/branch.js 89, filter.js: once, on the first)
+  if (/^when you attack enchanted opponent or a planeswalker they control or when they attack you or a planeswalker you control$/.test(l.split(/,\s/)[0])) return { legacy: true, form: 'truce', n: 1, adj: {} };
+  if (/^whenever an opponent attacks with creatures, if two or more of those creatures are attacking you(?: and\/or planeswalkers you control)?,/.test(l)) return { legacy: true, form: 'mangara', n: 1, adj: {} };
   if (/^when you attack enchanted opponent or a planeswalker they control or when they attack you\b|^whenever an opponent attacks with creatures\b|^if .* (?:are|is) attacking\b|^whenever an enchanted creature or enchantment creature you control attacks\b/.test(l))
     return { legacy: true, unread: l.split(/,\s/)[0] };
   const rd = { n: 1, adj: {} };
