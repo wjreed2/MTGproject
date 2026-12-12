@@ -268,7 +268,7 @@ function interpretText(text) {
   // T2: "that's not historic (artifacts, legendaries, and Sagas are historic)" (Desynchronization): the reminder is words of
   // the rule (700.6), and "not" turns it round
   { const isH = o => o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga');
-    eat(/\s*\(artifacts, legendaries, and sagas are historic\)/g, () => true);
+    eat(/\s*\(artifacts, legendaries, and sagas(?: are historic)?\)/g, () => true);   // T105: "historic spells (artifacts, legendaries, and Sagas)" (Jhoira's Familiar)
     eat(/\b(?:that'?s|that is) not historic\b/g, (g, o) => !isH(o)); }
   eat(/\bhistoric\b/g, (g, o) => o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'));
   // T96: "goaded creatures" (Bothersome Quasit): goaded now (Game#goad o.goad; an Aura's goad while it is attached; "equipped creature is goaded")

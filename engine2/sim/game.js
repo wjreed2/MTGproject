@@ -712,8 +712,9 @@ class Game {
         if (STATIC_MOOT.has(e.op) || (e.op === 'restriction' && d.notCreatureWhile)) continue;
         if (e.op === 'attach' && /^enchant /i.test(String(e.text || rec.a.text || '').trim())) continue;     // what it enchants: chosen as it resolves
         if (e.op === 'cost_reduction' && !rec.a.applies_to && !(e.target && e.target.object) && (RC.read(e, rec.a, d).scope === 'spells' || RC.read(e, rec.a, d).scope === 'self')) continue;
-        if (e.op === 'cost_reduction' && RC.read(e, rec.a, d).by === 'free_once') continue;
-        if (e.op === 'cost_reduction' && RC.read(e, rec.a, d).scope === 'affinity' && RKW.kw(d, 'affinity')) continue;   // T100: the keyword's own record (read/keyword.js affinity, Game#castable)   // its "once each turn" is Game#freeOnceSrc's
+        if (e.op === 'cost_reduction' && RC.read(e, rec.a, d).by === 'free_once') continue;   // its "once each turn" is Game#freeOnceSrc's
+        if (e.op === 'cost_reduction' && RC.read(e, rec.a, d).by === 'monolith') continue;   // T105: its "once each turn" is Game#monolithKey's
+        if (e.op === 'cost_reduction' && RC.read(e, rec.a, d).scope === 'affinity' && RKW.kw(d, 'affinity')) continue;   // T100: the keyword's own record (read/keyword.js affinity, Game#castable)
         if (R.classifyStatic(rec, e)) continue;
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
@@ -4956,6 +4957,15 @@ class Game {
    * The AI: pilot.choosePhyrexian(g, obj, cost, ks) picks k among the ways that pay; a pilot without it (the person's seat
    * as actions are listed) takes the fewest mana, and the driver asks the person as they cast or activate.
    */
+  /** T105: "For each {B} in a cost, you may pay 2 life rather than pay that mana" (read/cost.js by 'life_pip') on a permanent of
+   *  ours: each plain pip of that colour in `cost` becomes a Phyrexian pip (mana or 2 life: phyChoice). Changes `cost`. */
+  lifePips(cost) {
+    const cs = new Set();
+    for (const o of this.bf) { if (o.neutered || o.faceDown || o.phasedOut) continue; for (const r of o.def.statics || []) for (const e of r.a.effects || []) if (e.op === 'cost_reduction') { const rd = RC.read(e, r.a, o.def); if (rd.by === 'life_pip') cs.add(rd.colour); } }
+    if (!cs.size) return cost;
+    for (let i = cost.pips.length - 1; i >= 0; i--) if (cs.has(cost.pips[i])) { const p = cost.pips.splice(i, 1)[0]; (cost.phy = cost.phy || []).push(p); cost.life = (cost.life || 0) + 2; }
+    return cost;
+  }
   phyChoice(cost, obj, plan) {
     const n = (cost.phy || []).length;
     if (!n) return cost;
@@ -5711,6 +5721,7 @@ class Game {
         if (this.planPay(c2, obj)) { convoke = cv2; convokePips = cp2; cost.pips = c2.pips; cost.generic = c2.generic; }
       }
     }
+    this.lifePips(cost);   // T105 (K'rrik)
     if (cost.phy && cost.phy.length) { const c2 = this.phyChoice(cost, obj, c => this.planPay(c, obj)); if (!c2) return null; Object.assign(cost, c2); }
     let plan = this.planPay(cost, obj);
     // Twobrid ({2/W}): each symbol its colour or {2} (107.4e); the colour while it pays, else {2} for as many as it takes.
@@ -7201,6 +7212,7 @@ class Game {
     { const sa = this.spendAnyFor('activate', obj.def, obj); if (sa) cost = SA.widen(cost, sa.anyType); }
     // Tapping the source for its own ability removes it as a mana source.
     const srcs = c.tap ? this.sourcesFor({ abilityOf: obj, rec }).filter(s => s.obj !== obj) : this.sourcesFor({ abilityOf: obj, rec });
+    cost = cloneCost(cost); this.lifePips(cost);   // T105 (K'rrik)
     if (cost.phy && cost.phy.length) { cost = this.phyChoice(cost, obj, k => planPayment(k, this.you.pool, srcs)); if (!cost) return null; }
     if (cost.life && c.life && cost.life + c.life >= this.you.life + (this.isHuman ? 1 : 0)) return null;
     let plan = planPayment(cost, this.you.pool, srcs);

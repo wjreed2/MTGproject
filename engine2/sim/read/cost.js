@@ -475,6 +475,9 @@ function readReduction(e, a, def) {
   // paying its mana cost": Obscuring Haze): read/cost.js alternative reads the line (Game#castable's free_condition)
   if (/\bwithout paying (?:its|this spell'?s) mana cost\b/i.test(text) && ((def && def.alternative) || []).some(al => { const r = alternative(al, def); return r && !r.unread && lc(al.text).replace(/\.$/, '').includes(lc(text).trim().replace(/\.$/, '')); })) return { scope: 'by', by: 'cost' };
   if (/^once each turn, you may pay \{0\} rather than pay the mana cost for a colorless spell you cast from your hand\.?$/i.test(trim(at))) return { scope: 'by', by: 'monolith' };
+  // T105: "For each {B} in a cost, you may pay 2 life rather than pay that mana." (K'rrik): each such symbol of every cost its
+  // controller pays (spells and abilities) becomes a Phyrexian symbol of that colour (Game#lifePips; hybrid symbols untouched)
+  { const q = /^for each \{([wubrg])\} in a cost, you may pay 2 life rather than pay that mana\.?$/i.exec(trim(at || text)); if (q && a.kind === 'static') return { scope: 'by', by: 'life_pip', colour: q[1].toUpperCase() }; }
   // T30: "Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast with mana value X or less, where X
   // is the number of time counters on this enchantment" (As Foretold, 1 card): once each turn PER SOURCE (Game#freeOnceSrc),
   // a spell its controller casts from hand or the command zone (commander tax is still owed, 903.8)
@@ -597,6 +600,9 @@ function readReduction(e, a, def) {
   if (/that targets?|for each target|opponents cast/i.test(text || at)) return { unread: 'reduction by target or for opponents: ' + (text || at).slice(0, 160) };
   // "{1} less … for each creature in your party" (Sea Gate Colossus): the data's count text names the party; 700.8 (filter.js partySize)
   if (e.n && e.n.kind === 'count' && e.n.of && /^party\b|\bin your party\b/i.test(String(e.n.of.text || ''))) out.party = true;
+  // T105: free words of the scope filter.js cannot read ("Unlock costs you pay", "cycling costs", "that share a card type with the
+  // exiled card") made F.matches skip at the table while the line counted read: unread here (read/filter.js qualifierUnread)
+  if (out.filter && out.filter.text && !out.cond && !out.nth && !out.party) { const qu = require('./filter').qualifierUnread(out.filter); if (qu) return { unread: 'cost reduction scope: ' + String(qu).slice(0, 120) }; }
   return out;
 }
 function readIncrease(e, a, def) {
