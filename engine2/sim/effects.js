@@ -940,8 +940,9 @@ const playerWho = e => { const w = e && e.target && e.target.who; return w === '
 // With no text of its own (older IR), "target_player" is the extractor's reading of "target player" — unless an effect before
 // it in the same ability already chose one (then it is "that player": announce's tpFollow).
 // a draw's own reading (read/draw.js) of who draws: several target players, a connive's creature, a chosen (not targeted) player
-const drawAnnounces = e => !!(e && (e.op === 'mill' && e.rd && e.rd.who === 'target_players') || e && e.op === 'draw' && e.rd && (e.rd.who === 'target_players' || (e.rd.form === 'connive' && /^targets?$/.test(e.rd.conniver || ''))));
-const drawNotPlayerTarget = e => !!(e && e.op === 'mill' && e.rd && e.rd.who === 'target_players') || !!(e && e.op === 'draw' && e.rd && e.rd.chooser !== 'other' && (e.rd.who === 'target_players' || e.rd.thatIs === 'chosen' || /^(?:chosen_opponent|chosen_player|you|each_player|each_opponent|each_other|that|controller|owner|opps_of|those)$/.test(e.rd.who || '') || (e.rd.form !== 'draw' && e.rd.form !== 'steal_draws')));
+const LIFE_TP = e => !!(e && ((e.op === 'gain_life' || e.op === 'lose_life') && e.rd && e.rd.who === 'target_players' || e.op === 'exile' && e.rd && e.rd.whose === 'target_players'));   // T71
+const drawAnnounces = e => !!(LIFE_TP(e) || e && (e.op === 'mill' && e.rd && e.rd.who === 'target_players') || e && e.op === 'draw' && e.rd && (e.rd.who === 'target_players' || (e.rd.form === 'connive' && /^targets?$/.test(e.rd.conniver || ''))));
+const drawNotPlayerTarget = e => !!(LIFE_TP(e) || e && e.op === 'mill' && e.rd && e.rd.who === 'target_players') || !!(e && e.op === 'draw' && e.rd && e.rd.chooser !== 'other' && (e.rd.who === 'target_players' || e.rd.thatIs === 'chosen' || /^(?:chosen_opponent|chosen_player|you|each_player|each_opponent|each_other|that|controller|owner|opps_of|those)$/.test(e.rd.who || '') || (e.rd.form !== 'draw' && e.rd.form !== 'steal_draws')));
 // rf1: an effect with no words of its own in an ability whose words never say "target" ("Whenever an opponent draws a card, they
 // lose 2 life": the data files "they" as target_opponent) targets nobody (115.1); it is the event's player (thatSeat), even one
 // with hexproof (702.11b)
@@ -1568,7 +1569,7 @@ function announceTargetPlayers(g, e, ctx, rd) {
   const max = c.any ? legal.length : Math.min(c.n || 1, legal.length), min = c.upTo || c.any ? 0 : max;
   const picks = g.pilot.chooseTargetPlayers ? g.pilot.chooseTargetPlayers(g, legal, min, max, ctx, e) : legal.slice(0, max);
   (ctx.tpMulti = ctx.tpMulti || new Map()).set(e, picks || []);
-  ctx.announced.add(e);
+  if (ctx.announced) ctx.announced.add(e);
 }
 /** How many cards one seat draws. null when the number cannot be known (a gap). */
 function drawCount(g, e, ctx, rd, seat) {
@@ -2016,7 +2017,11 @@ function millOp(g, e, ctx) {
     for (const s of seats) {
       const h = seatGame(g, s);
       const libN = h ? h.you.library.length : (s.library || 0);
-      let n = rd.half ? (rd.half === 'up' ? Math.ceil(libN / 2) : Math.floor(libN / 2)) : F.quantity(g, e.n, Object.assign(Object.create(ctx), h && h !== g ? { tpNow: { opp: s } } : {}), 1);
+      // T71: "each mill cards equal to the number of cards in their graveyard" (Riverchurn Monument): each player's own
+      // graveyard (it counted yours for every player)
+      const theirGy = /\bequal to the number of cards in their graveyards?\b/.test(rd.words || '') && e.n && e.n.kind === 'count' && e.n.of && e.n.of.zone === 'graveyard';
+      if (theirGy && !h) return skip(g, ctx, 'mill amount: their graveyard (no table seat)');
+      let n = theirGy ? h.you.graveyard.length : rd.half ? (rd.half === 'up' ? Math.ceil(libN / 2) : Math.floor(libN / 2)) : F.quantity(g, e.n, Object.assign(Object.create(ctx), h && h !== g ? { tpNow: { opp: s } } : {}), 1);
       if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'mill amount: ' + ((e.n && e.n.formula) || rd.words));
       n = Math.max(0, n);
       if (!n) { by.set(s, []); continue; }
@@ -6995,6 +7000,7 @@ function exilePlayers0(g, e, ctx, whose) {
   if (whose === 'you') return [g];
   if (whose === 'each_player') return [g].concat(living.map(p => p.game));
   if (whose === 'each_opponent') return living.map(p => p.game);
+  if (whose === 'target_players') { if (!ctx.tpMulti || !ctx.tpMulti.has(e)) announceTargetPlayers(g, e, ctx, e.rd || {}); return (ctx.tpMulti.get(e) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp.game)); }   // T71
   const tp = ctx.tpPick && ctx.tpPick.get(e);
   if (tp && tp.self) return [g];
   if (tp && tp.opp && !tp.opp.dead) return [tp.opp.game];
@@ -7158,6 +7164,7 @@ function exileBy(g, e, ctx, rd) {
       return ctx.last.length > 0;
     }
     case 'graveyard': {
+      if (rd.whose === 'target_players' && ctx.announcing) { announceTargetPlayers(g, e, ctx, rd); return false; }   // T71
       if (ctx.announcing) return false;
       const ff = Object.assign({}, f || {}, { zone: null, controller: null, all: null });
       if (rd.whose === 'you') {
@@ -8966,6 +8973,8 @@ function lifeSeats(g, e, ctx, rd, aimDefault) {
     case 'opps': return g.livingOpps();
     case 'all': return [g].concat(g.livingOpps());
     case 'aim': return aimDefault === 'you' ? [g] : oppsFor(g, 'opp1');
+    // T71: "any number of target players each lose 2 life" (Priest of Forgotten Gods): the players chosen as it went on the stack
+    case 'target_players': if (!ctx.tpMulti || !ctx.tpMulti.has(e)) announceTargetPlayers(g, e, ctx, rd); return (ctx.tpMulti.get(e) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp));
     case 'that': { const t = thatSeat(g, e, ctx, rd); return t ? [t] : []; }
     case 'controller': if (ctx.phantom && !ctx.removed && !ctx.thatController) return []; { const t = controllerSeat(g, ctx); return t ? [t] : []; }
     case 'owner': if (ctx.phantom && !ctx.removed && !ctx.thatController) return []; { const t = ownerSeat(g, ctx); return t ? [t] : []; }
@@ -9008,6 +9017,7 @@ function lifeOp(g, e, ctx) {
   const rd = rdLife(e, ctx);
   if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'life not read: ' + rd.unread);
   if (rd.form === 'replace' || rd.form === 'part') return false;           // Game#lifeAfter reads the mod; another effect does the rest
+  if (rd.who === 'target_players' && ctx.announcing) { announceTargetPlayers(g, e, ctx, rd); return false; }   // T71
   if (ctx.announcing) return false;
   const label = cardName(ctx) || 'life';
   // "you may …" is asked by runList (read/optional.js askedByRun) when the words start so; otherwise here

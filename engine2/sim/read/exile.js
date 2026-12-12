@@ -264,6 +264,11 @@ function classify(e, rd, w, at, def, a) {
 
   // a graveyard (not a target card)
   if (from === 'graveyard') {
+    // T71: "exile any number of target players' graveyards" (Thraben Charm, Stonespeaker Crystal, The Death of Gwen Stacy):
+    // several players chosen as it goes on the stack (effects.js announceTargetPlayers), each whole graveyard; it was one
+    // target player's (or, with the data's 'any', your own)
+    const tpm = /\b(any number of|(?:each of )?up to (two|three|four|\d+)|two|three) target (players|opponents)'? graveyards\b/.exec(w);
+    if (tpm) { const k = tpm[2] || (/^(two|three)$/.test(tpm[1]) ? tpm[1] : null); return set('graveyard', { whose: 'target_players', whole: true, count: { n: tpm[1] === 'any number of' ? null : ({ two: 2, three: 3, four: 4 })[k] || +k, upTo: !!tpm[2], any: tpm[1] === 'any number of', opps: tpm[3] === 'opponents', other: null } }); }
     const whose = who === 'each_player' || /\beach player\b|\ball graveyards\b/.test(w) ? 'each_player'
       : who === 'each_opponent' || /\beach opponent'?s graveyard\b/.test(w) ? 'each_opponent'
       : who === 'target_player' || who === 'target_opponent' || /\btarget (?:player|opponent)'?s graveyard\b/.test(w) ? 'target'
