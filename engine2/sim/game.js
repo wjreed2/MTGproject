@@ -3265,7 +3265,7 @@ class Game {
         if (event === 'cast_spell' && onBf && CS.extraFits(this, evt)) for (let i = this.rules().spellTrigExtra || 0; i > 0; i--) this.queue.push({ src, rec, evt });
         // Harmonic Prodigy, Wizard's Staff, Delney: this source's triggers happen again.
         if ((onBf || src.zone === 'stack') && this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {   // (P55d: a spell's own triggers, Echoes of Eternity; XT.srcFits)
-          if (x.f || x.attached) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
+          if (x.f || x.attached || x.selfOr) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
           if (!onBf || (x.another && x.src === src)) continue;
           if (F.matches(this, x.filter, src, x.src)) this.queue.push({ src, rec, evt });
         }
@@ -3860,7 +3860,7 @@ class Game {
           this.queue.push({ src, rec, evt });
           // Harmonic Prodigy, Wizard's Staff, Delney: this source's triggers happen again.
           if (this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {
-            if (x.f || x.attached) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
+            if (x.f || x.attached || x.selfOr) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
             if (x.another && x.src === src) continue;
             if (F.matches(this, x.filter, src, x.src)) this.queue.push({ src, rec, evt });
           }
@@ -3924,7 +3924,7 @@ class Game {
           evt.event = ev;
           this.queue.push({ src, rec, evt });
           if (this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {
-            if (x.f || x.attached) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
+            if (x.f || x.attached || x.selfOr) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
             if (x.another && x.src === src) continue;
             if (F.matches(this, x.filter, src, x.src)) this.queue.push({ src, rec, evt });
           }

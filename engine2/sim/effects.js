@@ -433,6 +433,8 @@ function copiableOf(o) {
   if (o.def.isBack || o.flipped) return copyFace(LAY.own(o));          // 712.9 / 710: a transformed or flipped permanent: the face that's up (P25b)
   return copyFace(o.frontDef || LAY.own(o));
 }
+function enchantsPlayerDef(d) { const en = d && d.isAura !== false ? require('./read/keyword').enchantOf(d) : null; return !!(en && en.player); }
+function enchantsOppDef(d) { const en = require('./read/keyword').enchantOf(d); return !!(en && en.opp); }
 function chosen(g, e, ctx, compute) {
   if (ctx.announcing) {
     let p = compute();
@@ -5004,6 +5006,45 @@ const OPS = {
       let any = false; for (const w of wear) any = put(w, host) || any;
       return any;
     }
+    if (rd.form === 'any_to') {
+      // T103 (read/attach.js 'any_to'): any number of its controller's Auras / Equipment (not targets: chosen as it resolves)
+      // onto a target permanent / creature / player, or the trigger's own object. Each goes only where it may legally be
+      // attached (an Equipment a creature, an Aura what its enchant line allows, a player only an Aura that enchants players);
+      // the rest stay where they are (701.3b). The target is checked again on resolution (608.2b).
+      const games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+      const pRef = h => (h === g ? { self: true } : { opp: g.livingOpps().find(p => p.game === h) });
+      const permOk = o => !!o && o.zone === 'battlefield' && !o.phasedOut && (rd.kind !== 'creature' || (o.home || g).isCreature(o)) && (rd.whose !== 'you' || (o.home || g) === g) && legalTarget(g, o, ctx);
+      const seatOk = h => rd.kind === 'permanent_or_player' && !!h && !h.eliminated && playerLegal(g, pRef(h), ctx.src);
+      let host = null;
+      if (rd.host === 'target') {
+        const choose = () => {
+          const perms = (rd.whose === 'you' ? g.bf : g.bf.concat(g.foreignBf())).filter(permOk), seats = games.filter(seatOk);
+          const pick = perms.length || seats.length ? g.pilot.chooseAttachHost(g, perms, seats, ctx.src) : null;
+          (ctx.anyTo = ctx.anyTo || new Map()).set(e, pick && (perms.includes(pick) || seats.includes(pick)) ? pick : null);
+        };
+        if (ctx.announcing) { if (!(ctx.anyTo && ctx.anyTo.has(e))) { choose(); if (ctx.announced) ctx.announced.add(e); } return false; }
+        if (!(ctx.anyTo && ctx.anyTo.has(e))) choose();
+        host = ctx.anyTo.get(e);
+        if (!host) { g.note('    attach: no permanent or player to attach to'); return false; }
+        if (host.you ? !seatOk(host) : !permOk(host)) { g.note(`    attach: ${host.you ? host.name || 'that player' : host.def.name} is no longer a legal target`); return false; }
+      } else {
+        if (ctx.announcing) return false;
+        const evo = ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : null;
+        host = rd.host === 'self' ? ctx.src : rd.host === 'that' ? evo : evo || (ctx.last || []).find(o => o && o.zone === 'battlefield') || ctx.src;
+        if (!host || host.zone !== 'battlefield') { g.note('    attach: the permanent is gone, nothing is attached'); return false; }
+      }
+      const kindOk = o => rd.wKinds.some(k => (k === 'equipment' ? o.def.isEquipment : o.def.isAura));
+      const can = w => (host.you ? !!w.def.isAura && enchantsPlayerDef(w.def) && w.enchantsPlayer !== host && (!enchantsOppDef(w.def) || host !== g) : w.attachedTo !== host && fits(w, host));
+      const cands = g.bf.filter(o => o.zone === 'battlefield' && o !== host && kindOk(o) && can(o));
+      if (!cands.length) return false;
+      const ws = g.pilot.chooseWearers(g, cands, Infinity, { src: ctx.src, min: 0, anyNumber: true, host }) || [];
+      let any = false;
+      for (const w of ws.filter(o => cands.includes(o) && o.zone === 'battlefield' && can(o))) {
+        if (host.you) { w.attachedTo = null; w.enchantsPlayer = host; w.ts = require('./blank').stamp(g); if (g.table) g.table.curses = true; g.dirty(); g.note(`    attach ${w.def.name} to ${host === g ? 'its controller' : host.name || 'an opponent'}`); any = true; }
+        else { if (w.enchantsPlayer) w.enchantsPlayer = null; any = put(w, host) || any; }
+      }
+      return any;
+    }
     if (rd.form === 'equip_to') {
       // two targets (Brass Squire): an Equipment you control, and the creature it goes onto; both chosen as it goes on the stack
       const wk = rd.wKey || (rd.wKey = Object.freeze({ op: 'attach', part: 'equipment' }));
@@ -7728,6 +7769,12 @@ function peek(g, e, ctx) {
       for (const h of seats) { show(h, h.you.hand.slice(), 'hand'); g.note(`    ${h === g ? '' : h.name + "'s "}hand ${rd.pub ? 'revealed' : 'looked at'}: ${h.you.hand.length} card${h.you.hand.length === 1 ? '' : 's'}`); }
       return seats.length > 0;
     }
+    case 'gy_random': {   // T103 (read/reveal.js): one card of that graveyard at random; what follows names it
+      const h = seats[0]; if (!h || !h.you.graveyard.length) { g.note('    no card in the graveyard to choose'); return false; }
+      const c = h.you.graveyard[Math.floor(h.rng() * h.you.graveyard.length)];
+      g.note(`    chooses ${c.def.name} at random from ${h === g ? 'its' : (h.name || 'that player') + "'s"} graveyard`); ctx.last = [c]; ctx.chosen = c;
+      return true;
+    }
     case 'hand_random': {
       const h = seats[0]; if (!h || !h.you.hand.length) return false;
       const c = h.you.hand[Math.floor(h.rng() * h.you.hand.length)];
@@ -8614,7 +8661,7 @@ function gyReturn(g, e, ctx) {
   else if (rd.form === 'this_way') pool = (ctx.wentToGy || []).filter(o => o.zone === 'graveyard' && (!rd.yours || g.you.graveyard.includes(o)));
   else pool = [].concat(...seats.map(h => h.you.graveyard));
   if (rd.milled) { const ev = ctx.evt && ctx.evt.batch && ctx.evt.batch.events; pool = pool.filter(o => (ctx.milled || (ev ? ev.map(x => x.obj) : [])).includes(o)); }   // (P46: in a "whenever one or more cards are put into your graveyard from your library" trigger, the cards of that event)
-  const ff = Object.assign({}, f, { text: rd.form === 'this_way' || rd.form === 'aura' ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });
+  const ff = Object.assign({}, f, { text: rd.form === 'this_way' || rd.form === 'aura' || rd.perSeat ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });
   const cands = pool.filter(o => o !== ctx.src && (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(o.home || holderOf(g, o) || g, ff, o, ctx.src, ctx.evt && ctx.evt.obj));
   let n = rd.n != null ? rd.n : (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
   // T96: "Return X target … cards" (Back in Town): the data's n_targets 1 is not the count, X is (0 returns none)
@@ -8639,6 +8686,9 @@ function gyReturn(g, e, ctx) {
       return out.slice(0, n);
     }
     if (rd.all) return cands.slice();
+    // T103 (Afterlife from the Loam): up to rd.perSeat targets in EACH player's graveyard, of rd.perSeatType (the target's words,
+    // "creature card in that player's graveyard", are these two fields: ff drops the text); each graveyard its own choice
+    if (rd.perSeat) return [].concat(...seats.map(h => { const c = cands.filter(o => h.you.graveyard.includes(o) && (!rd.perSeatType || o.def.types.has(rd.perSeatType))); return c.length ? ((g.pilot.chooseUpTo || g.pilot.chooseCards).call(g.pilot, g, c, Math.min(rd.perSeat, c.length), where) || []).filter(o => c.includes(o)).slice(0, rd.perSeat) : []; }));
     const k = Math.min(n, cands.length);
     return rd.upTo || rd.any ? (g.pilot.chooseUpTo || g.pilot.chooseCards).call(g.pilot, g, cands, k, where) : g.pilot.chooseCards(g, cands, k, where);
   };

@@ -13,6 +13,7 @@
 //                  `whose` ('you' only; another player's is unread)
 //        'hand'    a player's whole hand: `whose`
 //        'hand_random' "reveals a card at random from their hand": `whose` (the card is ctx.last for what follows)
+//        'gy_random' T103: "choose a card at random in your graveyard": `whose`; the card is ctx.chosen and ctx.last for what follows
 //        'from_hand' "(you may) reveal a <kind> card from your hand" as a condition ("If you do") or with "any number of":
 //                  `find`, `n` (number or 'any'), `may`
 //        'shown'   "reveal it / them / that card / those cards": what the effect before found or drew (ctx.last)
@@ -123,6 +124,9 @@ function classify(e, rd, w0, at, a, def) {
   let m;
   // "reveal it" / "reveal that card" / "reveal those cards": what the effect before found or drew
   if ((m = /^reveal (it|them|that card|those cards|the card|the cards)( and put (?:it|that card|them) into your hand)?$/.exec(w))) { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1]; return set('shown', { plural: /them|those|cards/.test(m[1]), toHand: !!m[2] && !(nx && nx.op === 'draw') }); }   // a draw filed after it puts the card (Sarinth Steelseeker)
+  // T103: "choose a card at random in your graveyard" (Deadbridge Chant): one card of that graveyard, at random (not a target);
+  // it is the card the rest of the ability names ("if it's a creature card, put it onto the battlefield": ctx.chosen / ctx.last)
+  if ((m = /^choose a card at random (?:in|from) (your|target player's|target opponent's|that player's) graveyard$/.exec(w))) return set('gy_random', { whose: WHOSE[m[1]], pub: true });
   // P45b: "Look at a card at random in target player's hand" (Urza's Bauble): only the looker sees it
   if ((m = /^look at a card at random in (target player's|target opponent's|that player's) hand$/.exec(w))) return set('hand_random', { whose: WHOSE[m[1]], pub: false });
   // "target opponent reveals a card at random from their hand"
