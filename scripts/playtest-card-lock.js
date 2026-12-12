@@ -815,11 +815,12 @@ async function catalog() {
   const [rows] = await db.query("SELECT name, edhrec_rank FROM scryfall_oracle_cards WHERE (legal_commander = 1 OR commander_legal = 1) AND type_line NOT LIKE 'Basic%' ORDER BY name");
   const rank = new Map(rows.map(r => [r.name, r.edhrec_rank || 99999]));
   let n = 0, allParts = 0, verified = 0, top = 0, topVerified = 0, noParts = 0;
-  const blocking = new Map();
+  const blocking = new Map(), failedChunks = [];
   for (let i = 0; i < rows.length; i += 400) {
     const chunk = rows.slice(i, i + 400).map(r => ({ name: r.name, qty: 1 }));
     let deck;
-    try { const snap = await snapshotDeck(db, { name: 'all', commander: chunk[0].name, cards: chunk }); deck = sim.loadDeck(Object.assign({}, snap, { cards: (snap.cards || []).filter(c => c.row && c.ir) })); } catch (_) { continue; }
+    try { const snap = await snapshotDeck(db, { name: 'all', commander: chunk[0].name, cards: chunk }); deck = sim.loadDeck(Object.assign({}, snap, { cards: (snap.cards || []).filter(c => c.row && c.ir) })); }
+    catch (e) { failedChunks.push(chunk.length); console.log(`CATALOGUE CHUNK FAILED: ${chunk[0].name}..${chunk[chunk.length - 1].name}: ${e && e.message}`); continue; }   // T51: never silent (a card that throws in loadDeck breaks every real deck holding it; tools/t51/chunks.js bisects to it)
     for (const d of deck.unique || []) {
       if (!d || d.noIR) continue;
       n++; const isTop = (rank.get(d.name) || 99999) <= 5000; if (isTop) top++;
@@ -834,6 +835,7 @@ async function catalog() {
   console.log(`${n} Commander-legal cards with card data; verified parts: ${vp.size ? [...vp].sort().join(', ') : 'none yet'}`);
   console.log(`every part verified: ${allParts} cards (${noParts} of them use no part at all: no abilities and no keywords)`);
   console.log(readingKnown ? `…and not flagged by the reading check = VERIFIED: ${verified} (${topVerified} of the ${top} most played)` : 'the reading check has not been run (engine2/fixtures/reading-flags.json is missing): no card counts as verified yet');
+  if (failedChunks.length) { console.log(`CATALOGUE INCOMPLETE: ${failedChunks.length} chunk(s), ${failedChunks.reduce((a, b) => a + b, 0)} cards not counted (see CATALOGUE CHUNK FAILED above)`); process.exitCode = 1; }
   if (global.__pairs) console.log('pairs of missing parts, by cards they would complete together: ' + [...global.__pairs].sort((a, b) => b[1] - a[1]).slice(0, +process.env.CATALOG_TOP || 15).map(([p, c]) => `${p} ${c}`).join(', '));
   console.log('parts that are the ONLY thing missing, by cards they would complete: ' + [...blocking].sort((a, b) => b[1] - a[1]).slice(0, +process.env.CATALOG_TOP || 15).map(([p, c]) => `${p} ${c}`).join(', '));
 }

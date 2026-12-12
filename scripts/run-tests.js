@@ -20,6 +20,7 @@ const path = require("path");
 
 const TESTS = [
   "engine-smoke-test.js",
+  "sim-part-t51-test.js",
   "sim-part-reflexive-test.js",
   "sim-part-reflexive-test.js scripts/fixtures/parts/who-chooses.json",
   "sim-part-reflexive-test.js scripts/fixtures/parts/who-t14.json",
