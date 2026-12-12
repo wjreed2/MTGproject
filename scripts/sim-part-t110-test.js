@@ -20,7 +20,8 @@ const check = (label, ok, detail) => { if (ok) passed++; else { failed++; consol
 const count = (H, seat, name) => H.G(seat).bf.filter(o => o.def.name === name).length;
 const row = (label, decks, body, opts) => {
   let H;
-  try { H = mk(decks, Object.assign({ ai: true, cards }, opts || {})); body(H, (l, ok, d) => check(label + ': ' + l, ok, d)); check(label + ': no gaps', H.skips().length === 0, H.skips()); }
+  // allow: gaps the row expects, exactly (Game#audit's own record of a printed keyword the row does not test)
+  try { H = mk(decks, Object.assign({ ai: true, cards }, opts || {})); body(H, (l, ok, d) => check(label + ': ' + l, ok, d)); const sk = H.skips().filter(x => !((opts && opts.allow) || []).includes(x)); check(label + ': no gaps', sk.length === 0, sk); }
   catch (e) { check(label + ': ran', false, e.stack.split('\n').slice(0, 4).join(' ')); }
 };
 const sac = (H, s) => { const { g, o } = H.ref(s); g.sacrifice(o); H.settle(); };
@@ -173,6 +174,48 @@ row('Reaper\'s Scythe — op2\'s Scythe on op2\'s turn counts only that turn\'s 
   H.turn('op2', { main1: () => { H.G('op2').loseLife(2); H.settle(); } });
   c('1 soul counter', H.ctr('op2:Reaper\'s Scythe', 'soul') === 1, H.ctr('op2:Reaper\'s Scythe', 'soul'));
 });
+
+// ---- granted afterlife N (read/grant_keyword.js GRANT_READ; Game: the instances it had as it left) ----
+const spirits = (H, seat) => H.G(seat).bf.filter(o => o.isToken && o.def.name === 'Spirit').length;
+row('Afterlife Insurance — my creatures gain afterlife 1: my creature that dies makes me a Spirit; op\'s creature that dies makes none', { me: ['Afterlife Insurance', 'Hill Giant'], op: ['Elite Vanguard'], op2: [] }, (H, c) => {
+  H.put('me:Hill Giant'); H.put('op:Elite Vanguard');
+  H.cast('me:Afterlife Insurance');
+  die(H, 'me:Hill Giant'); die(H, 'op:Elite Vanguard');
+  c('me has 1 Spirit', spirits(H, 'me') === 1, H.bf('me')); c('op has none', spirits(H, 'op') === 0, H.bf('op')); c('op2 has none', spirits(H, 'op2') === 0);
+});
+row('Afterlife Insurance — cast by op: op\'s creature makes op a Spirit; mine and op2\'s make none', { me: ['Hill Giant'], op: ['Afterlife Insurance', 'Elite Vanguard'], op2: ['Llanowar Elves'] }, (H, c) => {
+  H.put('me:Hill Giant'); H.put('op:Elite Vanguard'); H.put('op2:Llanowar Elves');
+  H.cast('op:Afterlife Insurance', { keepTurn: true });
+  die(H, 'me:Hill Giant'); die(H, 'op:Elite Vanguard'); die(H, 'op2:Llanowar Elves');
+  c('op has 1 Spirit', spirits(H, 'op') === 1, H.bf('op')); c('me has none', spirits(H, 'me') === 0); c('op2 has none', spirits(H, 'op2') === 0);
+});
+row('Afterlife Insurance — until end of turn: a creature that dies on a later turn makes nothing', { me: ['Afterlife Insurance', 'Hill Giant'], op: [], op2: [] }, (H, c) => {
+  H.put('me:Hill Giant');
+  H.turn('me', { main1: () => H.cast('me:Afterlife Insurance') });
+  H.turn('op', { main1: () => die(H, 'me:Hill Giant') });
+  c('me has no Spirit', spirits(H, 'me') === 0, H.bf('me'));
+});
+row('Afterlife Insurance — a creature with printed afterlife 1 (Indebted Spirit) gains another: it makes 2 Spirits', { me: ['Afterlife Insurance', 'Indebted Spirit'], op: [], op2: [] }, (H, c) => {
+  H.put('me:Indebted Spirit');
+  H.cast('me:Afterlife Insurance');
+  die(H, 'me:Indebted Spirit');
+  c('me has 2 Spirits', spirits(H, 'me') === 2, H.bf('me'));
+}, { allow: ['me Indebted Spirit: keyword: afterlife'] });
+row('Indebted Spirit (bestowed) — the enchanted creature has afterlife 1: it dies, its controller gets a Spirit; the Aura becomes a creature (no trigger of its own)', { me: ['Indebted Spirit', 'Hill Giant'], op: [], op2: [] }, (H, c) => {
+  H.put('me:Hill Giant');
+  H.cast('me:Indebted Spirit', { mode: 'bestow', aim: 'me:Hill Giant' });
+  c('attached to Hill Giant', (H.ref('me:Indebted Spirit').o || {}).attachedTo === H.ref('me:Hill Giant').o);
+  c('Hill Giant is 4/4', H.pt('me:Hill Giant') === '4/4', H.pt('me:Hill Giant'));
+  die(H, 'me:Hill Giant');
+  c('me has 1 Spirit', spirits(H, 'me') === 1, H.bf('me')); c('Indebted Spirit still on the battlefield', !!H.ref('me:Indebted Spirit').o);
+}, { allow: ['me Indebted Spirit: keyword: afterlife'] });
+row('Indebted Spirit (person: bestowed on my creature) — my creature and op2\'s die together: only I get a Spirit', { me: ['Indebted Spirit', 'Hill Giant'], op: [], op2: ['Elite Vanguard'] }, (H, c) => {
+  H.put('me:Hill Giant'); H.put('op2:Elite Vanguard');
+  H.cast('me:Indebted Spirit', { mode: 'bestow', aim: 'me:Hill Giant' });
+  c('attached to Hill Giant', (H.ref('me:Indebted Spirit').o || {}).attachedTo === H.ref('me:Hill Giant').o);
+  die(H, 'op2:Elite Vanguard'); die(H, 'me:Hill Giant');
+  c('me has 1 Spirit', spirits(H, 'me') === 1, H.bf('me')); c('op2 has none', spirits(H, 'op2') === 0, H.bf('op2')); c('op has none', spirits(H, 'op') === 0);
+}, { ai: false, allow: ['me Indebted Spirit: keyword: afterlife'] });
 
 console.log(`\nsim-part-t110: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

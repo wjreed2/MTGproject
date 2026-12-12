@@ -1140,7 +1140,7 @@ class Game {
     // Each zone change makes a new object (400.7): `moves` counts them. Last-known keywords, for "whenever a creature with
     // flying dies" (603.10): good while the card stays where it went (Game#hadKw).
     obj.moves = (obj.moves || 0) + 1;
-    if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj); obj.lastKw = new Set(lk.keywords); obj.lastPower = lk.power; obj.lastToughness = lk.toughness; obj.lastKwMove = obj.moves; obj.lki = TLV.snapshot(this, obj, F); }   // P27: what it was as it left (603.10a)
+    if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj); obj.lastKw = new Set(lk.keywords); obj.lastPower = lk.power; obj.lastToughness = lk.toughness; obj.lastKwMove = obj.moves; obj.lastAfterlife = lk.keywords.has('afterlife') ? this.kwParams(obj, 'afterlife') : null; obj.lki = TLV.snapshot(this, obj, F); }   // P27: what it was as it left (603.10a)
     // Leaving at the same time as others (a state-based check, a sweeper): they see each other leave (603.10a).
     { const T = this.table || this; if (obj.zone === 'battlefield' && to !== 'battlefield' && T.lookBack) T.lookBack.push({ obj, g: this }); }
     if (from === 'exile') { obj.onAdventure = false; obj.plotted = null; }
@@ -2847,6 +2847,13 @@ class Game {
       if (evt.obj.afterlifeAt === mv) { /* the same death emitted again: one trigger */ }
       else if (!r) this.skip(evt.obj.def.name, 'afterlife not read');
       else { evt.obj.afterlifeAt = mv; for (let i = 0; i < (r.n || 1); i++) this.queue.push({ src: evt.obj, rec: AFTERLIFE_REC, evt: { obj: evt.obj, n: r.param, controller: 'you', event: 'dies' } }); }
+    }
+    // T110: granted afterlife N (an Aura's or a spell's "has / gain afterlife 1"): the instances it had as it left the battlefield
+    // beyond its printed ones (Game#kwParams as it last existed, 603.10a), each its own trigger with its own number
+    if (event === 'dies' && evt.obj && !evt.fwd && evt.obj.lastAfterlife && evt.obj.lastKwMove === evt.obj.moves) {
+      const o = evt.obj, mv = evt.objMoves != null ? evt.objMoves : o.moves, r = o.def.keywords.has('afterlife') && !o.neutered ? RKW.kw(o.def, 'afterlife') : null;
+      const granted = o.lastAfterlife.slice(r ? r.n || 1 : 0);
+      if (granted.length && o.afterlifeGrantAt !== mv) { o.afterlifeGrantAt = mv; for (const n of granted) { if (typeof n === 'number') this.queue.push({ src: o, rec: AFTERLIFE_REC, evt: { obj: o, n, controller: 'you', event: 'dies' } }); else this.skip(o.def.name, 'granted afterlife: its number not read'); } }
     }
     if (event === 'dies' && evt.obj && evt.obj.whenDies) {
       const w = evt.obj.whenDies, now = this.table ? this.table.turnId() : this.turnKey; evt.obj.whenDies = null;
