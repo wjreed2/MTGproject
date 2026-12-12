@@ -1263,10 +1263,23 @@ for (const name of Object.keys(TOKEN_WORD)) {
 }
 /** Amass (701.47a) in an effect's words: { n: number | 'x', sub: 'orc' | null } or null. Read once per effect. */
 const AMASS_SEEN = new WeakMap();
-function amassOf(e) {
+// T88: an effect with no words of its own (Commence the Endgame: "Draw two cards, then amass Zombies X, where X is …" filed as
+// draw + "if you don't control an Army" branch + Army counters, none with a text) reads the ability's words, when they hold
+// exactly one amass and the effect is that amass's own shape (the Army counters or the no-Army branch).
+const AMASS_RE = /\bamass(?:es)? (?:([a-z]+) )?(\d+|x)\b/i;
+// (also the reminder text filed in its place: "If you don't control an Army, create a 0/0 black Orc Army creature token first." as a
+// branch or a create_token, then "Put two +1/+1 counters on an Army you control. It's also an Orc." (Dunland Crebain))
+function amassShape(e) {
+  if (/^amass$/i.test(String(e.keyword || ''))) return true;   // "II — Amass Goblins 1." filed as put_counter { keyword: 'Amass' } with no target
+  if (e.op === 'put_counter') { const o = e.target && e.target.object; return !!o && !o.all && (o.sub || []).some(x => /^army$/i.test(x)); }
+  const NOARMY = /^if you don'?t control an army\b/i;
+  return (e.op === 'branch' && NOARMY.test(String((e.condition && e.condition.text) || '').trim())) || ((e.op === 'branch' || e.op === 'create_token') && NOARMY.test(String(e.text || '').trim()));
+}
+function amassOf(e, a) {
   if (!e || typeof e !== 'object') return null;
   if (AMASS_SEEN.has(e)) return AMASS_SEEN.get(e);
-  const m = /\bamass (?:([a-z]+) )?(\d+|x)\b/i.exec(e.text || '');
+  const at = !AMASS_RE.test(e.text || '') && a && amassShape(e) && String(a.text || '').match(new RegExp(AMASS_RE.source, 'gi'));
+  const m = AMASS_RE.exec(e.text || '') || (at && at.length === 1 ? AMASS_RE.exec(at[0]) : null);
   const r = m ? { n: /x/i.test(m[2]) ? 'x' : +m[2], sub: m[1] ? m[1].toLowerCase().replace(/s$/, '') : null } : null;
   AMASS_SEEN.set(e, r);
   return r;
