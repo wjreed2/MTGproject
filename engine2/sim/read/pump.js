@@ -13,7 +13,7 @@
 //   n          the amount to count when the data gave the effect none (else e.n): "where X is …", "for each …", or the X paid
 //   double     null | { power, toughness, scope: 'each' | 'each_other' | 'one' } ("double the power [and toughness] of …",
 //              701.10e/f: it gets +X/+0 where X is its power)
-//   until      'eot' | 'permanent' | 'next_turn'
+//   until      'eot' | 'permanent' | 'next_turn' | 'combat' (until end of combat: Game#addMod)
 //   onePlayer  "creatures defending player / target opponent / target player controls": that one player's creatures
 //   targetWord the words say "target creature" (a shrink aimed at one creature)
 //   youControl the words say "you control"
@@ -29,6 +29,8 @@ const AURA_INSTEAD = /if (?:it'?s|this permanent is) an aura, enchanted creature
 const sgn = s => (s === '+' ? 1 : -1);
 
 function untilOf(e, words) {
+  // T80: "it gets +2/+0 until end of combat" (Murk Dwellers): ends as this combat ends, not at cleanup (Game#addMod 'combat')
+  if (/\buntil end of combat\b/i.test(String(e.text || '')) && !/\buntil end of turn\b/i.test(String(e.text || ''))) return 'combat';
   if (e.duration === 'permanent' || e.duration === 'while_condition') return 'permanent';
   if (e.duration === 'until_your_next_turn') return 'next_turn';
   if (!e.duration && /\buntil your next turn\b/i.test(words)) return 'next_turn';

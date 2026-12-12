@@ -407,16 +407,18 @@ function hexFromOf(h, x) {
 }
 /**
  * A delayed triggered ability made by this effect (Game#queueDelayed): `fn` runs as that trigger resolves. `when`: 'end' (the
- * next end step, whoever's turn it is), 'upkeep' (the next upkeep), 'combat' (end of this combat).
+ * next end step, whoever's turn it is), 'yourEnd' (this player's own next end step, T80), 'upkeep' (the next upkeep),
+ * 'yourUpkeep' (this player's own next upkeep), 'combat' (end of this combat).
  */
 function later(g, ctx, when, fn) {
-  const src = (ctx && ctx.src) || null, text = when === 'combat' ? 'At end of combat' : when === 'upkeep' ? 'At the beginning of the next upkeep' : 'At the beginning of the next end step';
+  const src = (ctx && ctx.src) || null, text = when === 'combat' ? 'At end of combat' : when === 'upkeep' ? 'At the beginning of the next upkeep' : when === 'yourUpkeep' ? 'At the beginning of your next upkeep' : when === 'yourEnd' ? 'At the beginning of your next end step' : 'At the beginning of the next end step';
   const f = g.delayed(fn, src, text);
   // "at end of combat": this combat's, whoever is attacking (a blocker's trigger is the defending player's; the combat is the active player's)
   const cg = g.combat ? g : (g.table && g.table.active && g.table.active.combat ? g.table.active : null);
   if (when === 'combat') (cg ? cg.afterCombat : ((g.table && g.table.active) || g).endStep).push(f);
   else if (when === 'upkeep') (g.table ? g.table.nextUpkeep : (g.atUpkeep = g.atUpkeep || [])).push(f);
   else if (when === 'yourUpkeep') (g.atUpkeep = g.atUpkeep || []).push(f);                 // "your next upkeep": this player's own (Game upkeep)
+  else if (when === 'yourEnd') g.endStep.push(f);                                           // T80: "your next end step": this player's own, not the turn's (made on another player's turn it waits for yours)
   else ((g.table && g.table.active) || g).endStep.push(f);
 }
 /** What a delayed trigger keeps of the effect that made it (the cards it exiled, what it made, X …): not its targets or flow. */
@@ -810,7 +812,7 @@ function announce(g, list, ctx) {
         // sentence as their text) is about the same target player, not a second one
         const same = playerTargeted(e, ctx) && e.text && ctx.tpPick ? es.slice(0, es.indexOf(e)).reverse().find(x => x.text === e.text && ctx.tpPick.has(x)) : null;
         if (same && !(ctx.tpPick.has(e))) (ctx.tpFollow = ctx.tpFollow || new Map()).set(e, ctx.tpPick.get(same));
-        else if (playerTargeted(e, ctx) && !(ctx.anyPick && ctx.anyPick.has(e)) && !(ctx.tpPick && ctx.tpPick.has(e))) {
+        else if ((playerTargeted(e, ctx) || restrictAllTp(e, ctx)) && !(ctx.anyPick && ctx.anyPick.has(e)) && !(ctx.tpPick && ctx.tpPick.has(e))) {
           // the effects after it about the same player ("…reveals their hand … That player discards that card")
           const rest = es.slice(es.indexOf(e) + 1), stop = rest.findIndex(x => TP_TEXT.test(x.text || '') && x.text !== e.text);
           ctx.tpChain = (stop < 0 ? rest : rest.slice(0, stop)).filter(x => playerWho(x)).map(x => x.op);
@@ -1004,6 +1006,9 @@ const drawNotPlayerTarget = e => !!(LIFE_TP(e) || e && (e.op === 'mill' || e.op 
 // lose 2 life": the data files "they" as target_opponent) targets nobody (115.1); it is the event's player (thatSeat), even one
 // with hexproof (702.11b)
 const wordsSayNoTarget = ctx => { const t = ctx && ((ctx.rec && ctx.rec.a && ctx.rec.a.text) || ctx.abilityText); return !!t && !/\btarget/i.test(String(t)); };
+// T80: "Creatures target opponent controls lose first strike …" (Quick Draw): a restriction on all of one player's permanents whose
+// own words leave out the "target opponent" the ability says (and no earlier effect chose a player): that player is its target
+const restrictAllTp = (e, ctx) => !!(e && e.op === 'restriction' && playerWho(e) && e.target.object && e.target.object.all && ctx && ctx.tpLast === undefined && TP_TEXT.test(String(ctxText(ctx))) && !TP_TEXT.test(e.text || ''));
 const playerTargeted = (e, ctx) => !!playerWho(e) && !drawNotPlayerTarget(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (!e.text && (!ctx || ctx.tpLast === undefined) && !wordsSayNoTarget(ctx)));
 // An opponent with hexproof (702.11b) is not a legal target of this player's spells and abilities, on choice or on resolution.
 const playerLegal = (g, p, src) => !!p && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() && !(src && g.playerProtFrom(src)) : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof(g) && !(src && p.opp.game.playerProtFrom(src)) && !(src && p.opp.game.playerHexFrom && p.opp.game.playerHexFrom(src)));   // protection from everything (702.16b), shroud (702.18): no target
@@ -2787,7 +2792,7 @@ const OPS = {
     };
     const timed = fn => {
       if (rd.when === 'now') return fn();
-      const w = rd.when === 'yourEnd' ? 'end' : rd.when === 'cleanup' ? 'end' : rd.when;
+      const w = rd.when === 'cleanup' ? 'end' : rd.when;   // T80: 'yourEnd' is this player's own end step (later), not the turn's
       later(g, ctx, w, () => { fn(); });
       return true;
     };
@@ -5275,9 +5280,12 @@ const OPS = {
           const land = pool.find(o => o.def.isLand);
           const spell = pool.filter(o => !o.def.isLand && g.pilot.priority(g, o) > 0 && (!rd.lifeCost || g.you.life > o.def.mv + 10)).sort((a, b) => b.def.mv - a.def.mv)[0];
           if (spell && rd.lifeCost) { const info = g.castable(spell, 'free'); if (info) { g.note(`    pay ${spell.def.mv} life`); g.loseLife(spell.def.mv); g.cast(spell, info); return true; } }
-          const one = spell || land;
-          if (one) { grant(g, one, Object.assign({}, rd, { dur: 'turn' }), ctx); return true; }
-          return false;
+          if (rd.lifeCost) { const one = spell || land; if (one) { grant(g, one, Object.assign({}, rd, { dur: rd.dur || 'turn' }), ctx); return true; } return false; }
+          // T80: "Until your next end step, you may play one of those cards" (Unlucky Witness, Flameskull): every one of them is
+          // playable for that long; playing one ends the rest (a play group, Game#cast / Game#playLand)
+          const grp = {}; for (const o of pool) grant(g, o, rd, ctx, grp);
+          g.note(`    may ${rd.verb || 'play'} one of ${pool.map(o => o.def.name).join(', ')} ${DUR_WORDS[rd.dur] || ''}`.trimEnd());
+          return true;
         }
         // "choose one of them. You may play that card this turn" (Party Thrasher): the chooser picks one
         if (rd.chooseOne && pool.length > 1) { const one = (g.pilot.chooseCards(g, pool, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the card you may play`) || []).filter(o => pool.includes(o))[0] || pool[0]; pool.splice(0, pool.length, one); }
@@ -6069,7 +6077,7 @@ const OPS = {
     if (rd.form === 'cast_ban_next' && g.table) {
       if (ctx.announcing) return false;
       const types = rd.types;
-      (g.table.castBans || (g.table.castBans = [])).push({ types, by: g, round: g.table.round, opps: rd.opps });
+      (g.table.castBans || (g.table.castBans = [])).push({ types, by: g, round: g.table.round, opps: rd.opps, ends: 'end', seq: g.turnSeq || 0 });   // T80: through this player's next turn (Table#_beginTurn), whatever the seat order
       g.note(`    ${rd.opps ? 'opponents' : 'players'} can't cast ${types.join(' or ')} spells until the end of ${g.name}'s next turn`);
       return true;
     }
@@ -6645,7 +6653,7 @@ function restrictOnce(g, e, ctx, rd) {
       const T = g.table, f = (e.target && e.target.object) || {}, who = e.target && e.target.who;
       const types = (f.types || []).map(t => String(t).toLowerCase()).filter(t => t !== 'spell' && t !== 'card');
       const ban = { types, by: g, round: T.round, opps: who !== 'each_player' && who !== 'you', only: who === 'you' ? g : who === 'target_opponent' || who === 'target_player' ? (playerPickOf(g, e, ctx) || null) : null, src: cardName(ctx) };
-      if (e.duration === 'until_your_next_turn') ban.round = T.round - 1;            // ends as your next turn begins
+      if (e.duration === 'until_your_next_turn') { ban.round = T.round - 1; ban.ends = 'start'; }   // ends as your next turn begins (T80: Table#_beginTurn, whatever the seat order)
       else if (!e.duration || e.duration === 'eot') ban.turn = T.turnId();
       else return skip(g, ctx, 'cast ban of this duration (' + e.duration + '): ' + text.slice(0, 60));
       if ((who === 'target_opponent' || who === 'target_player') && !ban.only) return false;
@@ -6732,6 +6740,14 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   }
   const any = Object.assign({}, f, { controller: null, all: null, text: sj.textTheirs ? null : sj.ftext != null ? sj.ftext : f.text });
   const theirs = f.controller === 'opp' || sj.theirs;
+  // T80: "Creatures target opponent controls attack this turn if able. During that player's next untap step, creatures they
+  // control don't untap" (Imaginary Threats, Incite War, Quick Draw): that one player's permanents, not every opponent's
+  if (f.all && playerWho(e) && g.table && !ctx.announcing) {
+    const pick = ctx.tpPick && ctx.tpPick.has(e) ? ctx.tpPick.get(e) : ctx.tpFollow && ctx.tpFollow.has(e) ? ctx.tpFollow.get(e) : undefined;
+    if (pick === undefined) { skip(g, ctx, 'restriction: the target player was not chosen: ' + (e.text || ctx.abilityText || '')); return []; }
+    const h = pick && (pick.self ? g : pick.opp && !pick.opp.dead ? pick.opp.game : null);
+    return h ? h.bf.filter(o => isC(o) && F.matches(g, any, o, ctx.src)) : [];
+  }
   if (f.all) {
     const mine = theirs ? [] : g.bf.filter(o => isC(o) && F.matches(g, any, o, ctx.src));
     const others = f.controller === 'you' || !g.table ? [] : g.foreignBf().filter(o => isC(o) && F.matches(g, any, o, ctx.src));
@@ -7305,7 +7321,7 @@ function exileBy(g, e, ctx, rd) {
       if (ctx.announcing) return false;
       const made = (ctx.last || []).filter(o => o && o.zone === 'battlefield' && (rd.what !== 'made_tokens' || o.isToken)).map(o => ({ o, at: o.bfEntries || 0 }));
       if (!made.length) return false;
-      later(g, ctx, rd.when === 'combat' ? 'combat' : rd.when === 'upkeep' ? 'upkeep' : 'end', () => { for (const { o, at } of made) if (o.zone === 'battlefield' && (o.bfEntries || 0) === at) { g.note(`    exile ${o.def.name}`); (o.home || g).move(o, 'exile', { commanderExile: true }); } });
+      later(g, ctx, rd.when === 'combat' ? 'combat' : rd.when === 'upkeep' || rd.when === 'yourUpkeep' || rd.when === 'yourEnd' ? rd.when : 'end', () => { for (const { o, at } of made) if (o.zone === 'battlefield' && (o.bfEntries || 0) === at) { g.note(`    exile ${o.def.name}`); (o.home || g).move(o, 'exile', { commanderExile: true }); } });
       return true;
     }
     case 'imprint': {
@@ -7599,13 +7615,13 @@ function removal(g, e, ctx, act) {
   // "Whenever a creature you control becomes blocked, you may return it to its owner's hand" (Grazilaxx, Cunning Evasion): "it"
   // is the creature the trigger is about (no target), even where the data filed a filter for it.
   // Gorgon Recluse: "…, destroy that creature at end of combat": a delayed trigger, for that object only (400.7).
-  { const m = f && ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj !== ctx.src && (xr ? (xr.anaphor && !xr.targets ? [xr.words, xr.when === 'combat' ? 'combat' : undefined, xr.when === 'end' ? 'end' : undefined] : null) : !/\btarget\b/i.test(ctx.abilityText || '') && /^(?:you may )?(?:destroy|exile|return) (?:it|that creature)\b( at end of combat)?\.?$|^(?:you may )?(?:destroy|exile|return) it\b/i.exec(String(e.text || '').trim()));
+  { const m = f && ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj !== ctx.src && (xr ? (xr.anaphor && !xr.targets ? [xr.words, xr.when === 'combat' ? 'combat' : undefined, xr.when === 'end' || xr.when === 'yourEnd' ? xr.when : undefined] : null) : !/\btarget\b/i.test(ctx.abilityText || '') && /^(?:you may )?(?:destroy|exile|return) (?:it|that creature)\b( at end of combat)?\.?$|^(?:you may )?(?:destroy|exile|return) it\b/i.exec(String(e.text || '').trim()));
     if (m) {
       if (ctx.announcing) return false;
       const o = ctx.evt.obj, at = ctx.evt.objEntry != null ? ctx.evt.objEntry : o.bfEntries || 0;
       const go = () => { if (o.zone !== 'battlefield' || (o.bfEntries || 0) !== at) return false; g.note(`    ${e.op} ${o.def.name}`); act(o, o.home && o.home !== g ? o.home : undefined); return true; };
       if (m[1]) { later(g, ctx, 'combat', go); return true; }
-      if (m[2]) { later(g, ctx, 'end', go); return true; }               // "destroy it at the beginning of the next end step" (read/destroy.js when 'end')
+      if (m[2]) { later(g, ctx, m[2] === 'yourEnd' ? 'yourEnd' : 'end', go); return true; }               // "destroy it at the beginning of the next end step" (read/destroy.js when 'end')
       return go();
     } }
   if (!f) return false;
@@ -10818,11 +10834,14 @@ function runList0(g, list, ctx) {
       ctx.prevDid = true; continue;
     }
     // ("When The Scarab God dies, return it to its owner's hand at the beginning of the next end step": OPS.bounce, read/bounce.js 'later')
-    { const dl = (e.condition && !(e.op === 'destroy' && rdDestroy(e, ctx).form === 'later') && !(e.op === 'bounce' && rdP20(e, ctx).form === 'later') && !(e.op === 'discard' && e.rd && e.rd.condRead) && RB.flow(e.condition, 30))
+    // (T80: an exile read as 'later' is OPS.exile's own delayed trigger, about what this ability made or brought back: the copy
+    // made here would lose its reading and exile nothing — Puppeteer Clique, Coalstoke Gearhulk)
+    const exLater = e.op === 'exile' && (RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}).form === 'later';
+    { const dl = exLater ? null : ((e.condition && !(e.op === 'destroy' && rdDestroy(e, ctx).form === 'later') && !(e.op === 'bounce' && rdP20(e, ctx).form === 'later') && !(e.op === 'discard' && e.rd && e.rd.condRead) && RB.flow(e.condition, 30))
         || (!e.condition && e.op !== 'branch' && e.op !== 'modal' && !(e.op === 'bounce' && rdP20(e, ctx).form === 'later') && !(e.rd && e.rd.gy) && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep), /i.exec(String(e.text || '').trim()))
-        || ((e.op === 'reanimate' || e.op === 'return_from_gy') && !e.condition && rdGy(e, ctx).delay === 'end' && rdGy(e, ctx).form !== 'blink' ? ['', 'the', 'end step'] : null)
+        || ((e.op === 'reanimate' || e.op === 'return_from_gy') && !e.condition && /^(?:end|yourEnd)$/.test(rdGy(e, ctx).delay || '') && rdGy(e, ctx).form !== 'blink' ? ['', rdGy(e, ctx).delay === 'yourEnd' ? 'your' : 'the', 'end step'] : null)
         || ((e.op === 'reanimate' || e.op === 'return_from_gy') && !e.condition && /upkeep/i.test(rdGy(e, ctx).delay || '') && rdGy(e, ctx).form !== 'blink' ? ['', rdGy(e, ctx).delay === 'yourUpkeep' ? 'your' : 'the', 'upkeep'] : null)   // P19: "at the beginning of your next upkeep" (Breathkeeper Seraph)   // P19: read/reanimate.js
-        || (e.op === 'draw' && e.rd && e.rd.delay ? ['', e.rd.delay.whose, e.rd.delay.when] : null);   // "…draw up to two cards at the beginning of the next turn's upkeep" (Arcane Denial: read/draw.js)
+        || (e.op === 'draw' && e.rd && e.rd.delay ? ['', e.rd.delay.whose, e.rd.delay.when] : null));   // "…draw up to two cards at the beginning of the next turn's upkeep" (Arcane Denial: read/draw.js)
       if (dl) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         const later = Object.assign({}, e, { condition: null, duration: e.condition ? e.duration : undefined, text: String(e.text || '').trim().replace(/^at the beginning of (?:the|your) next (?:end step|turn'?s upkeep|upkeep), (\w)/i, (m0, c) => c.toUpperCase()).replace(/\s*at the beginning of (?:the|your) next (?:end step|turn'?s upkeep|upkeep)/i, '') });

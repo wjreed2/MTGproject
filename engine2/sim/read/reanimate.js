@@ -117,7 +117,7 @@ const MODS = [
   [/^under (?:its|their) owners?'?'? control\b/, rd => { rd.control = 'owner'; }],
   [/^under (?:its|their) owner'?s'? control\b/, rd => { rd.control = 'owner'; }],
   [/^at the beginning of the next end step\b/, rd => { rd.delay = 'end'; }],
-  [/^at the beginning of your next end step\b/, rd => { rd.delay = 'end'; }],
+  [/^at the beginning of your next end step\b/, rd => { rd.delay = 'yourEnd'; }],   // T80: the controller's own end step
   [/^at the beginning of your next upkeep\b/, rd => { rd.delay = 'yourUpkeep'; }],   // Obzedat, Kaya, Breathkeeper Seraph, Nahiri's Resolve
   [/^at the beginning of the next upkeep\b/, rd => { rd.delay = 'upkeep'; }],
   [/^under (?:her|his) owner'?s control\b/, rd => { rd.control = 'owner'; }],   // Hellcat
@@ -237,7 +237,7 @@ function grammar(rd, w) {
   // ability's activation condition (read/activated.js reads it and marks the ability unread when it can't), not the return's words
   s = s.replace(/\. activate (?:this ability )?only (?:if|as|during|once)\b[^.]*$/, '');
   // a leading timing phrase: "at the beginning of the next end step, return …"
-  s = s.replace(/^at the beginning of (?:the|your) next end step, /, () => { rd.delay = 'end'; rd.leadDelay = true; return ''; });
+  s = s.replace(/^at the beginning of (the|your) next end step, /, (m0, w) => { rd.delay = w === 'your' ? 'yourEnd' : 'end'; rd.leadDelay = true; return ''; });
   s = s.replace(/^(?:you may (?:pay [^.]+?|sacrifice [^.]+?|exile [^.]+?)\. if you do, )/, () => { rd.paid = true; return ''; });
   // the trigger's head and an intervening "if" the data holds as the trigger / condition: not the sentence's own words
   s = s.replace(/^∞ — /, '');
