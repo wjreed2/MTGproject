@@ -366,6 +366,19 @@ SCRIPTS.spentDiscover = (r, label) => {
   check(`${label}: paid without it: no discover`, !!i2 && !/discover/.test(S2.g.log.slice(m0).map(l => l.text).join('\n')), logOf(S2).slice(-200));
 };
 
+// T67: "{T}: Add {U}. Remove a time counter from this land." (Temple of Cyclical Time): a remove_counter rider, from the source
+SCRIPTS.counterRider = (r, label) => {
+  const S = scene({ card: r.card, hand: [r.spell], seats: 3 });
+  S.g.transform(S.card); S.card.counters = { time: 3 }; S.card.tapped = false; S.g.dirty();
+  const sp = S.hand[0], info = S.g.castable(sp, 'hand'), uses = !!info && info.plan.tap.includes(S.card.id);
+  if (info) { S.g.cast(sp, info); settle(S.t); }
+  check(`${label}: ${r.spell} paid with ${S.card.def.name}'s {U}: one time counter removed (3 -> 2), the land tapped`, uses && sp.zone !== 'hand' && (S.card.counters.time || 0) === 2 && S.card.tapped, { uses, ctr: S.card.counters, zone: sp.zone });
+  const S2 = scene({ card: r.card, seats: 3 });
+  S2.g.transform(S2.card); S2.card.counters = { time: 1 }; S2.g.dirty();
+  const L = require('../engine2/live/legal'), why = L.tapForMana(S2.g, S2.card, 'U');
+  check(`${label}: tapped for mana with its last time counter: {U} floats, no time counters left`, why === null && sortU(S2.g.you.pool) === 'U' && !(S2.card.counters.time || 0), { why, pool: S2.g.you.pool, ctr: S2.card.counters });
+};
+
 SCRIPTS.imprinted = (r, label) => {
   const S = scene({ card: 'Chrome Mox', hand: ['Lightning Bolt', 'Esper Charm', 'Opt', 'Counterspell'] });
   const { g } = S;

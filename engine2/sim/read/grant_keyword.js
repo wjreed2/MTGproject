@@ -385,6 +385,16 @@ function read(e, a, def) {
   // T24: "Whenever you cast an instant or sorcery spell from your hand, [if …,] that spell gains rebound" (Taigam, Ojutai Master;
   // 702.88): the spell cast (the trigger's event object) has rebound as it resolves (effects spellGains, Game#resolve)
   if (rd.kw === 'rebound' && SPELL_GAINS.test(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').trim())) { rd.form = 'spell_gains'; return (e.rd = rd); }
+  // T67: "Spells you cast have ripple 4" (Thrumming Stone): each spell its controller casts has that ripple (Game#cast, beside the
+  // printed one; 702.60b: each instance triggers); "Each creature card in your hand has ninjutsu {2}{U}{B}" (Satoru Umezawa):
+  // Game#ninjutsuOptions offers it for every creature card in its controller's hand
+  { const wl = String((a && a.text) || at || '').replace(/\s*\([^)]*\)/g, '').trim();
+    let m;
+    if (rd.kw === 'ripple' && (m = /^spells you cast have ripple (\d+)\.?$/i.exec(wl))) { rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: null }; rd.n = +m[1]; return (e.rd = rd); }
+    // "Goblin Formula — Each nonland card in your graveyard has mayhem. The mayhem cost is equal to its mana cost." (Green Goblin):
+    // Game#mayhemOk / castable mode 'mayhem' for a nonland card its controller discarded this turn, for its mana cost
+    if (rd.kw === 'mayhem' && /^(?:[^—]{1,40}—\s*)?each nonland card in your graveyard has mayhem\. the mayhem cost is equal to its mana cost\.?$/i.test(wl)) { rd.form = 'gy_mayhem'; return (e.rd = rd); }
+    if (rd.kw === 'ninjutsu' && (m = /^each creature card in your hand has ninjutsu ((?:\{[^}]+\})+)\.?$/i.exec(wl))) { rd.form = 'hand_ninjutsu'; rd.cost = m[1]; return (e.rd = rd); } }
   if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }
