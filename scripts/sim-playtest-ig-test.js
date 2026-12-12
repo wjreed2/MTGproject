@@ -365,6 +365,18 @@ console.log('Solitary Camel / Sidewinder Naga');
   check('a Desert card in the graveyard: the same', me.hasKw(c, 'lifelink') && pt(n) === '4/2', pt(n));
   for (const x of ['Solitary Camel', 'Sidewinder Naga']) check(x + ': nothing flagged', !skipsOf(me, x).length, skipsOf(me, x));
 }
+// ───────────── "has hexproof as long as it hasn't dealt damage yet" (Karakyk Guardian, Palladia-Mors) (39, 11 Dec) ─────────────
+console.log('Karakyk Guardian / Palladia-Mors');
+{
+  const { t, g, put } = pod([['Karakyk Guardian', 'Palladia-Mors, the Ruiner'], ['Hill Giant']]);
+  const me = g[0], op = g[1];
+  const k = put(me, 'Karakyk Guardian'), p = put(me, 'Palladia-Mors, the Ruiner'); me.dirty();
+  check('fresh: hexproof', me.hasKw(k, 'hexproof') && me.hasKw(p, 'hexproof'));
+  const l0 = op.you.life;
+  attackWith(t, me, [[k, op]]); me.dirty();
+  check('the Guardian dealt combat damage: no hexproof; Palladia-Mors still has it', op.you.life < l0 && !me.hasKw(k, 'hexproof') && me.hasKw(p, 'hexproof'), [l0, op.you.life]);
+  for (const x of ['Karakyk Guardian', 'Palladia-Mors, the Ruiner']) check(x + ': nothing flagged', !skipsOf(me, x).length, skipsOf(me, x));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
