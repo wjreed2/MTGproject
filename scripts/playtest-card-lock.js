@@ -167,6 +167,9 @@ function useGaps(def) {
     if (e.op === 'counter_spell' || kwCost(c.text) || e.rdCond || (e.rd && e.rd.condRead)) return false;
     const tx = (e.text || '') + ' ' + c.text; if (UNLESS_OWN.some(r => r.test(tx)) || UM.test(String(c.text).trim())) return false;
     let f = null; try { f = RB.flow(c, 18); } catch (_) { f = null; } if (f) return false;
+    // (T27: "unless you return an untapped Island / discard a land card / sacrifice a Forest / exile a card from your graveyard":
+    // a cost of picked objects effects.js runList pays (read/branch.js unlessPick; sacrifice_forced.json plays them))
+    if (RB.unlessPick && RB.unlessPick(c.text)) return false;
     let r = null; try { r = RB.read(c); } catch (_) { r = null; } return !(r && r.k === 'other_sac'); };   // (T5: "unless they sacrifice a … of their choice": effects.js runList asks that player)
   // (a spell's cost_reduction / cost_increase is Game#costOf's, read by its own part: not run by effects.js run)
   const COST_OPS = new Set(['cost_reduction', 'cost_increase']);

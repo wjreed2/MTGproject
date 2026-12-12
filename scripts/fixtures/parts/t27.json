@@ -2155,6 +2155,165 @@
      "me:Rhoda, Geist Avenger": 0
     }
    }
+  },
+  {
+   "card": "Karoo",
+   "variation": "'sacrifice it unless you return a [untapped] <land> you control to its owner's hand' (read/branch.js unlessPick): an untapped Plains: it goes back to hand, Karoo stays",
+   "decks": {
+    "me": [
+     "Karoo",
+     "Plains"
+    ]
+   },
+   "put": [
+    "me:Plains",
+    "me:Karoo"
+   ],
+   "do": [],
+   "expect": {
+    "zone": {
+     "me:Karoo": "battlefield",
+     "me:Plains": "hand"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Karoo",
+   "variation": "'sacrifice it unless you return a [untapped] <land> you control to its owner's hand' (read/branch.js unlessPick): no Plains (an Island only): Karoo is sacrificed, the Island stays",
+   "decks": {
+    "me": [
+     "Karoo",
+     "Island"
+    ]
+   },
+   "put": [
+    "me:Island",
+    "me:Karoo"
+   ],
+   "do": [],
+   "expect": {
+    "zone": {
+     "me:Karoo": "graveyard",
+     "me:Island": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Coral Atoll",
+   "variation": "'sacrifice it unless you return a [untapped] <land> you control to its owner's hand' (read/branch.js unlessPick): an untapped Island returns",
+   "decks": {
+    "me": [
+     "Coral Atoll",
+     "Island"
+    ]
+   },
+   "put": [
+    "me:Island",
+    "me:Coral Atoll"
+   ],
+   "do": [],
+   "expect": {
+    "zone": {
+     "me:Coral Atoll": "battlefield",
+     "me:Island": "hand"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Coral Atoll",
+   "variation": "'sacrifice it unless you return a [untapped] <land> you control to its owner's hand' (read/branch.js unlessPick): WHO: an opponent's Island does not count",
+   "decks": {
+    "me": [
+     "Coral Atoll"
+    ],
+    "op": [
+     "Island"
+    ]
+   },
+   "put": [
+    "op:Island",
+    "me:Coral Atoll"
+   ],
+   "do": [],
+   "expect": {
+    "zone": {
+     "me:Coral Atoll": "graveyard",
+     "op:Island": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Crosis's Catacombs",
+   "variation": "'sacrifice it unless you return a [untapped] <land> you control to its owner's hand' (read/branch.js unlessPick): 'a non-Lair land': a Swamp returns",
+   "decks": {
+    "me": [
+     "Crosis's Catacombs",
+     "Swamp"
+    ]
+   },
+   "put": [
+    "me:Swamp",
+    "me:Crosis's Catacombs"
+   ],
+   "do": [],
+   "expect": {
+    "zone": {
+     "me:Crosis's Catacombs": "battlefield",
+     "me:Swamp": "hand"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Crosis's Catacombs",
+   "variation": "'sacrifice it unless you return a [untapped] <land> you control to its owner's hand' (read/branch.js unlessPick): 'a non-Lair land': only itself (a Lair): sacrificed",
+   "decks": {
+    "me": [
+     "Crosis's Catacombs"
+    ]
+   },
+   "put": [
+    "me:Crosis's Catacombs"
+   ],
+   "do": [],
+   "expect": {
+    "zone": {
+     "me:Crosis's Catacombs": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Living Tsunami",
+   "variation": "'sacrifice it unless you return a [untapped] <land> you control to its owner's hand' (read/branch.js unlessPick): upkeep, 'a land': the person returns a Forest",
+   "decks": {
+    "me": [
+     "Living Tsunami",
+     "Forest"
+    ]
+   },
+   "put": [
+    "me:Forest",
+    "me:Living Tsunami"
+   ],
+   "ans": {
+    "unless": true
+   },
+   "do": [
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Living Tsunami": "battlefield"
+    },
+    "skips": 0
+   }
   }
  ]
 }
