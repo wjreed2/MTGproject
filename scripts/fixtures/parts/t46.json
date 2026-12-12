@@ -1560,6 +1560,42 @@
     },
     "skips": 0
    }
+  },
+  {
+   "card": "Sarcophagus, Ship of the Dead",
+   "variation": "'Whenever a creature dies, if Sarcophagus isn't a creature, put a charge counter on it' (T46 self_alias: the card's own name read as 'this creature'): unstationed (not a creature), op's Hill Giant dies: one charge counter (its only gap is station's own audit note, not the condition)",
+   "decks": {
+    "me": [
+     "Sarcophagus, Ship of the Dead",
+     "Murder"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Sarcophagus, Ship of the Dead",
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "cast": "me:Murder",
+     "aim": "op:Hill Giant"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "graveyard"
+    },
+    "ctrs": {
+     "me:Sarcophagus, Ship of the Dead": {
+      "charge": 1
+     }
+    }
+   }
   }
  ]
 }

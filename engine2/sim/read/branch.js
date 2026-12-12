@@ -721,6 +721,20 @@ const READ_TAIL = [
   [/^if an? \+1\/\+1 counter was put on a permanent under your control this turn$/, () => ({ k: 'turn', what: 'p11_yours' })],
   // "Activate only if you control three or more lands with the same name" (Sceptre of Eternal Glory: the D1c acceptance card)
   [/^(?:activate only )?if you control (\w+) or more (artifact|creature|land|enchantment)s with the same name\.?$/, m => (num(m[1]) == null ? null : { k: 'same_name', n: num(m[1]), type: m[2] })],
+  // T46: this card by its own name, any condition its "this creature" form reads: "if Taigam attacked this turn" (Taigam, Ojutai
+  // Master) is "if this creature attacked this turn". The subject is the whole run of words capitalised in the printed words
+  // ("Cyclonus's" -> "this creature's"); only here at the tail (nothing else read it); filter.js evalRd 'self_alias' answers
+  // only when the source's own name starts with it (anything else stays a gap at use)
+  [/^(if|as long as|unless) (.+)$/, (m, t, raw) => {
+    const ws = m[2].split(' '), sub = [];
+    for (const w of ws) { const b = w.replace(/'s$/, ''); if (sub.length < 4 && /^[a-z][a-z-]*$/.test(b) && nameWord(b, raw)) { sub.push(w); if (b !== w) break; } else break; }
+    if (!sub.length || sub.length === ws.length || /^(?:it|he|she|they|this|that|you|your|an?|the|each|any|no|another|target|enchanted|equipped|there)$/.test(sub[0])) return null;
+    const poss = /'s$/.test(sub[sub.length - 1]), name = sub.join(' ').replace(/'s$/, '');
+    const text = m[1] + (poss ? " this creature's " : ' this creature ') + ws.slice(sub.length).join(' ');
+    let r; try { r = readText(text); } catch (_) { return null; }
+    if (!r || (r.k === 'text' && !WORDS.some(re => re.test(legacyNorm(text))))) return null;
+    return { k: 'self_alias', name, cond: { text } };
+  }],
 ];
 // "a Bird, Frog, Otter, or Rat" / "creature" / "Angel or Berserker" -> { k: 'turn', what: 'entered', n, kinds } (null: a word not read)
 function entered(n, phrase, raw) {

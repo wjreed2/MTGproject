@@ -1303,6 +1303,10 @@ function evalRd(g, rd, ctx, src) {
     case 'either': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === true) ? true : vs.every(v => v === false) ? false : undefined; }   // read/branch.js: "A or B"
     case 'both': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === false) ? false : vs.every(v => v === true) ? true : undefined; }   // T46: "during your turn, as long as …"
     // ---- T46 (read/branch.js, static shapes)
+    case 'self_alias': {   // T46: the card's own name as the subject: asked as "this creature" when the source is that card
+      const nm = lc(src && src.def && (src.def.frontName || src.def.name)); if (!src || !(nm === rd.name || nm.startsWith(rd.name + ' ') || nm.startsWith(rd.name + ','))) return undefined;
+      const r = condition(g, rd.cond, ctx); return r == null ? undefined : r;
+    }
     case 'not': { const r = condition(g, rd.of, ctx); return r == null ? undefined : !r; }   // game.js notCond: a static's "Otherwise"
     case 'common_colour': {   // the most common colour among all permanents, ties included (each permanent counts once per colour it has)
       const all = g.table ? g.table.games : [g], n = { W: 0, U: 0, B: 0, R: 0, G: 0 };
