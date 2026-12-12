@@ -10,6 +10,11 @@ const extra = {
   wurmNoDmg: c => dmg(c, 'me:Craw Wurm', 0),
   giantNoDmg: c => dmg(c, 'me:Hill Giant', 0),
   giantDmg1: c => dmg(c, 'op:Hill Giant', 1),
+  giantDmg2: c => dmg(c, 'op:Hill Giant', 2),
+  giant2Dmg2: c => dmg(c, 'op2:Hill Giant', 2),
+  opWurmNoDmg: c => dmg(c, 'op:Craw Wurm', 0),
+  wurmPow7: c => { const { o, g } = c.bfRef('me:Craw Wurm'); const p = o && (o.home || g).chars(o).power; return { ok: p === 7, det: p }; },
+  wurmPow6: c => { const { o, g } = c.bfRef('me:Craw Wurm'); const p = o && (o.home || g).chars(o).power; return { ok: p === 6, det: p }; },
   yetiDmg3: c => dmg(c, 'me:Karplusan Yeti', 3),
 };
 process.exit(runTable(table, extra) ? 1 : 0);
