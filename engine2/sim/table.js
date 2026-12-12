@@ -526,6 +526,50 @@ class Table {
   }
   /** Mana per creature seat `ag` must pay to attack seat `dg` (Propaganda, Ghostly Prison). */
   attackTax(ag, dg) { let n = 0; for (const { l, s } of this.locksOn(ag)) if (l.kind === 'attack_tax' && s === dg) n += l.n; return n; }
+  /**
+   * T28: mana seat `dg` pays for each creature it blocks with (509.1d): Archangel of Tithes' "As long as this creature is
+   * attacking, creatures can't block unless their controller pays {1} for each of those creatures" (lock block_tax, read/
+   * restriction.js), from every other seat's permanent that is attacking now. { n, srcs: [the permanents] }.
+   */
+  blockTaxOf(dg) {
+    let n = 0; const srcs = [];
+    for (const s of this.games) { if (s === dg || s.eliminated) continue; for (const o of s.bf) { if (o.neutered || o.faceDown || !o.attacking) continue; for (const l of locksOf(o.def)) if (l.kind === 'block_tax' && l.attacking) { n += l.n; srcs.push(o); } } }
+    return { n, srcs };
+  }
+  blockTax(dg) { return this.blockTaxOf(dg).n; }
+  /**
+   * T28: pay the block tax for a legal block plan [[attacker, blockers]] of `dg` (509.1d-f): the defending player chooses which
+   * blockers it pays for (pilot / human.js chooseBlockTax); a creature not paid for does not block; what that leaves illegal
+   * (menace, "can't block alone") is taken out too; then the total is paid at once (no partial payment). The plan kept.
+   */
+  payBlockTax(dg, ag, plan) {
+    const { n, srcs } = this.blockTaxOf(dg);
+    if (!n || !plan.length) return plan;
+    const all = [...new Set([].concat(...plan.map(p => p[1])))];
+    let keep = dg.pilot.chooseBlockTax ? dg.pilot.chooseBlockTax(dg, all, n, { attacker: ag, table: this, srcs }) : [];
+    keep = all.filter(b => (keep || []).includes(b));
+    const fix = () => {
+      let out = plan.map(([a, bl]) => [a, bl.filter(b => keep.includes(b))]).filter(([a, bl]) => bl.length && !this.blockSetWhy(ag, a, bl));
+      for (let guard = 0; guard < 20; guard++) {
+        const x = this.blockAllBad(dg, ag, [...new Set([].concat(...out.map(p => p[1])))]); if (!x) break;
+        out = out.map(([a, bl]) => [a, bl.filter(b => b !== x.b)]).filter(([a, bl]) => bl.length && !this.blockSetWhy(ag, a, bl));
+      }
+      return out;
+    };
+    const name = srcs.map(o => o.def.name).filter((v, i, xs) => xs.indexOf(v) === i).join(', ');
+    for (let guard = 0; guard < 40; guard++) {
+      const out = fix(), used = [...new Set([].concat(...out.map(p => p[1])))];
+      for (const b of all) if (!used.includes(b) && keep.includes(b)) keep = keep.filter(y => y !== b);
+      if (!used.length) { for (const b of all) dg.note(`  ${b.def.name} does not block: {${n}} not paid (${name})`); return []; }
+      const pp = planPayment({ generic: n * used.length, pips: [] }, dg.you.pool, dg.sourcesFor(null).filter(x => !used.includes(x.obj)));
+      if (!pp) { keep = keep.slice(0, -1); continue; }
+      dg.pay(pp); dg.dirty();
+      dg.note(`  pay {${n * used.length}} to block with ${used.map(b => b.def.name).join(', ')} (${name})`);
+      for (const b of all) if (!used.includes(b)) dg.note(`  ${b.def.name} does not block: {${n}} not paid (${name})`);
+      return out;
+    }
+    return [];
+  }
   /** Pay the attack taxes, attacker by attacker; a creature whose tax cannot be paid stays home. */
   /**
    * P54g: attack caps (read/restriction.js lock attack_cap): "No more than N creatures can attack [you] each combat". `plan`
@@ -1038,6 +1082,8 @@ class Table {
         for (const p of plan) p[1] = p[1].filter(o => o !== bad);
         for (let i = plan.length - 1; i >= 0; i--) if (!plan[i][1].length || this.blockSetWhy(ag, plan[i][0], plan[i][1])) plan.splice(i, 1);
       }
+      // T28: costs to block (509.1d-f, Archangel of Tithes): paid once the declaration is legal; unpaid blockers do not block
+      { const kept = this.payBlockTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
       for (const [att, legal] of plan) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; b.foughtTurn = this.turnId(); (b.blockingAtts = b.blockingAtts || []).push(att); b.blockSplit = null; } dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
     }
     return out;

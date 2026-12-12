@@ -1155,7 +1155,8 @@ function makeDriver(c, port, hs) {
       for (let tries = 0; tries < 4; tries++) {
         const ans = D.ask({ kind: 'blocks', source: ag.seat, attackers: attackers.map(a => Object.assign(D.opt(a), { from: ag.seat, target: D.attackTarget(ag, a), menace: ag.hasKw(a, 'menace') })),
           blockers: cands.map(o => D.opt(o)), legal, why, menace: attackers.filter(a => ag.hasKw(a, 'menace')).map(keyOf), suggested, error, default: { blocks: [] },
-          text: `${D.S.who(ag.seat)} attacks you with ${attackers.map(a => { const ch = ag.chars(a); return `${a.def.name} ${ch.power}/${ch.toughness}`; }).join(', ')}. Declare blockers${error ? ' — ' + error : ''}.` });
+          blockTax: T.blockTax(g) || undefined,
+          text: `${D.S.who(ag.seat)} attacks you with ${attackers.map(a => { const ch = ag.chars(a); return `${a.def.name} ${ch.power}/${ch.toughness}`; }).join(', ')}. Declare blockers${T.blockTax(g) ? ` (each blocker costs {${T.blockTax(g)}})` : ''}${error ? ' — ' + error : ''}.` });
         if (!ans || ans.default) return out;
         const errs = [], used = new Map(), plan = new Map();          // used: attackers each creature blocks (Table#blockCap)
         for (const b of ans.blocks || []) {
@@ -1177,6 +1178,9 @@ function makeDriver(c, port, hs) {
           if (bl.length) plan.set(a, (plan.get(a) || []).concat(bl));
         }
         if (one && [...plan.values()].reduce((n, x) => n + x.length, 0) > 1) errs.push(`only one creature can block each combat`);
+        // T28: a cost to block (509.1d, Archangel of Tithes; Table#blockTaxOf): a declaration the mana can't pay for is refused
+        { const tx = T.blockTaxOf(g), bl = [...new Set([].concat(...[...plan.values()]))];
+          if (tx.n && bl.length && !L.payPlan(g, { generic: tx.n * bl.length, pips: [] }, null, s => !bl.includes(s.obj))) errs.push(`blocking costs {${tx.n}} for each creature (${tx.srcs.map(o => o.def.name).filter((v, i, xs) => xs.indexOf(v) === i).join(', ')}): you can't pay {${tx.n * bl.length}} for ${bl.length}`); }
         { const w = T.blockAllWhy(g, ag, [...new Set([].concat(...[...plan.values()]))]); if (w) errs.push(w); }   // "can't block alone" … (Table#blockAllWhy)
         // "can't be blocked by more than N creatures" / "except by N or more creatures" (read/restriction.js 'blim:')
         for (const [a, bl] of plan) for (const k of ag.chars(a).keywords) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); if (rule === 'max_n' && bl.length > n) errs.push(`${a.def.name} can't be blocked by more than ${n} creature${n > 1 ? 's' : ''}`); if (rule === 'min_n' && bl.length < n) errs.push(`${a.def.name} can't be blocked except by ${n} or more creatures`); }

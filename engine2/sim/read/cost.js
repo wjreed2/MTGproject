@@ -496,6 +496,7 @@ function readIncrease(e, a, def) {
     if (aim) return { scope: 'target', who: 'opp', aim, n: q[2] ? +q[2] : 0, life: q[3] ? +q[3] : 0, kind: null }; }
   if (locks.some(l => l.kind === 'spell_tax')) return { scope: 'tax', by: 'restriction' };          // Thalia, Thorn of Amethyst: Table#spellTax
   if (locks.some(l => l.kind === 'attack_tax')) return { scope: 'attack', by: 'restriction' };      // Propaganda: Table#attackTax
+  if (locks.some(l => l.kind === 'block_tax')) return { scope: 'block', by: 'restriction' };        // T28 Archangel of Tithes: Table#blockTax
   if ((/^strive\b/i.test(at.trim()) || ((def && def.additional) || []).some(x => /^strive\b/i.test(String(x.text || '').trim()))) && /for each target beyond the first/i.test(both)) return { scope: 'strive', by: 'strive' };
   if (/^(?:multi)?kicker\b/i.test(at.trim()) || /^(?:multi)?kicker\b/i.test(text.trim())) return { scope: 'kicker', by: 'kicker' };
   return { unread: 'cost increase: ' + (text || at).slice(0, 160) };
