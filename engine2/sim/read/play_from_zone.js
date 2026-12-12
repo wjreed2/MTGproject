@@ -169,10 +169,14 @@ function classify(e, rd, w, at, def, a) {
     } }
   // P15d: "Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield" (Show and
   // Tell): each player chooses one (in turn order from the active player), then all enter at once
-  { const ep = /^each player may put an? ([a-z]+(?:(?:,| or|, or) [a-z]+)*) card from their hand onto the battlefield$/.exec(w);
+  // T48: the same for "each other player" / "each opponent" (Hunted Wumpus, Charmed Griffin, Iwamori: `others`, the source's
+  // controller does not put), "any number of … cards" (Tempting Wurm: `anyNum`), "legendary creature card" (`legendary`), and
+  // the word order "onto the battlefield from their hand"
+  { const ep = /^(each player|each other player|each opponent) may put (an?|any number of) (legendary )?([a-z]+(?:(?:,| or|, or|, and\/or| and\/or) [a-z]+)*) (cards?) (?:from their hand onto the battlefield|onto the battlefield from their hand)$/.exec(w);
     const TY = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent'];
-    const tys = ep && ep[1].split(/,? or |, /);
-    if (ep && from === 'hand' && to === 'battlefield' && tys.every(x => TY.includes(x))) { rd.form = 'put'; rd.pool = 'each_hand'; rd.types = tys; return; } }
+    const tys = ep && ep[4].split(/,? or |,? and\/or |, /);
+    if (ep && from === 'hand' && to === 'battlefield' && tys.every(x => TY.includes(x)) && (ep[2] === 'any number of') === (ep[5] === 'cards')) {
+      rd.form = 'put'; rd.pool = 'each_hand'; rd.types = tys; rd.others = ep[1] !== 'each player'; rd.anyNum = ep[2] === 'any number of'; rd.legendary = !!ep[3]; return; } }
   // P15d: "When this creature leaves the battlefield, the exiled card's owner may cast that card without paying its mana cost"
   // (Spell Queller): no duration, so now, during resolution (608.2g), by its OWNER, from the cards exiled with the source
   if (from === 'exile' && (who === 'owner' || !who) && /^the exiled card'?s owner may cast (?:that card|it)( without paying its mana cost)?$/.test(w)) {
