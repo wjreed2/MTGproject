@@ -7755,7 +7755,9 @@ function peek(g, e, ctx) {
       const shareOf = rd.share === 'evt' && ctx.evt && ctx.evt.obj ? new Set(F.subsOf(g, ctx.evt.obj)) : null;   // "that shares a creature type with it" (Heirloom Blade)
       const nm = rd.nameChosen ? ctx.chosenName || (ctx.src && ctx.src.chosenName) || null : null;   // P45b: "a card with the chosen name"
       if (rd.nameChosen && !nm) return skip(g, ctx, 'reveal until: no card name chosen');
-      const fit = o => (rd.nameChosen ? o.def.name === nm || o.def.name.split(' // ').includes(nm) : RRV.fits(rd.find, o.def)) && (!rd.share || (!!shareOf && (o.def.subLc || []).some(t => shareOf.has(t))));
+      const ct = rd.chosenType ? ctx.chosenType || (ctx.src && ctx.src.chosenType) || null : null;   // T97 (Kindred Summons)
+      if (rd.chosenType && !ct) return skip(g, ctx, 'reveal until: no creature type chosen');
+      const fit = o => (rd.nameChosen ? o.def.name === nm || o.def.name.split(' // ').includes(nm) : RRV.fits(rd.find, o.def)) && (!rd.share || (!!shareOf && (o.def.subLc || []).some(t => shareOf.has(t)))) && (!ct || (o.def.subLc || []).includes(String(ct).toLowerCase()) || (o.def.keywords && o.def.keywords.has && o.def.keywords.has('changeling')));
       if (want > 0) for (i = 0; i < lib.length; i++) { if (fit(lib[i])) { hits.push(lib[i]); if (hits.length >= want) break; } }
       ctx.revealed = want <= 0 ? [] : lib.slice(0, Math.min(i + 1, lib.length)); ctx.revealHits = hits;
       ctx.revealHit = want === 1 ? hits[0] || null : null;
@@ -8929,6 +8931,7 @@ function putOf(g, e, ctx, rd, f) {
       for (const o of picks) g.move(o, 'battlefield', { tapped });
       ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
       if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
+      if (rd.shuffleRest) { g.shuffle(g.you.library); ctx.revealed = []; g.note('    shuffles the rest into the library'); }   // T97: "then shuffle the rest of the revealed cards into your library"
       return picks.length > 0;
     }
     // T20: "put that card onto the battlefield" after a reveal-until: the one card it found, not every revealed permanent

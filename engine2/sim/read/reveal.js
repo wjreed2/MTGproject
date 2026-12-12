@@ -256,6 +256,13 @@ function classify(e, rd, w0, at, a, def) {
     if (want === 'x' && !e.n) return unread(w);
     return set('until', { whose: 'you', find: { alts: d.alts }, want, pub: true, shuffleFirst: /^shuffle/.test(w), share, hitTo });
   }
+  // T97: "until you reveal X creature cards of the chosen type, where X is the number of creatures you control of that type"
+  // (Kindred Summons): the type the choose before it chose (ctx.chosenType); X the amount's words (filter.js quantity)
+  if ((m = /^reveal cards from the top of your library until you reveal x ([a-z ]+?) cards? of the chosen type, where x is (.+)$/.exec(w))) {
+    const d = RSL.descOf(m[1]); const L = listOf(a && a.effects, []), i = L.indexOf(e);
+    if (!d || d.any || / and |,/.test(m[1]) || !L.slice(0, i).some(x => x.op === 'choose' && x.rd && x.rd.kind === 'creature_type' && !x.rd.unread)) return unread(w);
+    return set('until', { whose: 'you', find: { alts: d.alts }, want: 'words', wantWords: m[2], chosenType: true, pub: true });
+  }
   // "until you reveal a number of Zombie creature cards equal to the number of Zombies sacrificed this way" (Empty the
   // Laboratory): the number is the amount's words (`wantWords`, worked out by filter.js quantity)
   if ((m = /^reveal cards from the top of your library until you reveal a number of ([a-z ]+?) cards? equal to (.+)$/.exec(w))) {
