@@ -895,6 +895,32 @@ console.log('Bonecache Overseer condition');
   check('…a Food sacrificed this turn ("or if you\'ve sacrificed a Food"): true', F.condition(me, c, { src: bo }) === true);
 }
 
+// ───────────────────────────── Oathkeeper / Jason Bright conditions ─────────────────────────────
+console.log("Oathkeeper, Takeno's Daisho condition");
+{
+  const { t, g, put } = pod([["Oathkeeper, Takeno's Daisho", 'Devoted Retainer', 'Hill Giant', 'Craw Wurm'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0];
+  const ok = put(me, "Oathkeeper, Takeno's Daisho"), sam = put(me, 'Devoted Retainer'), hg = put(me, 'Hill Giant');
+  ok.attachedTo = sam; me.destroy(sam); resolveAll(t, me);
+  check('Oathkeeper: the equipped Samurai dies — "return that card to the battlefield … if it\'s a Samurai card": back', sam.zone === 'battlefield', sam.zone);
+  ok.attachedTo = hg; me.destroy(hg); resolveAll(t, me);
+  check('…the equipped Hill Giant (a Giant) dies: stays in the graveyard', hg.zone === 'graveyard', hg.zone);
+}
+console.log('Jason Bright, Glowing Prophet condition');
+{
+  const { t, g, put } = pod([['Jason Bright, Glowing Prophet', 'Walking Corpse', 'Hill Giant'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0];
+  put(me, 'Jason Bright, Glowing Prophet');
+  const gd = put(me, 'Walking Corpse');
+  let h0 = me.you.hand.length;
+  me.destroy(gd); resolveAll(t, me);
+  check('Jason Bright: a 2/2 Zombie at its base power dies — "if its power was different from its base power": no card', me.you.hand.length - h0 === 0 || (me.you.hand.length - h0 === 1 && me.you.hand.some(o => o.def.name !== 'Walking Corpse') && false), me.you.hand.length - h0);
+  const gd2 = put(me, 'Walking Corpse'); gd2.counters = Object.assign({}, gd2.counters, { '+1/+1': 1 }); me.dirty && me.dirty();
+  h0 = me.you.hand.length;
+  me.destroy(gd2); resolveAll(t, me);
+  check('…a Zombie with a +1/+1 counter (3 power, base 2) dies: a card', me.you.hand.length - h0 === 1, me.you.hand.length - h0);
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
