@@ -3361,6 +3361,7 @@ class Game {
       let crime = (objs || []).some(x => x && !x.kind && x.def && ((x.zone === 'battlefield' && (x.home || this) !== this) || (x.zone === 'graveyard' && (x.home || this) !== this)));
       if (!crime && ctx && ctx.tpPick) for (const p of ctx.tpPick.values()) if (p && p.opp) crime = true;
       if (!crime && ctx && ctx.picked) for (const xs of ctx.picked.values()) for (const p of xs || []) if (p && ((p.player && p.player !== this) || (p.def && (p.home || this) !== this && (p.zone === 'battlefield' || p.zone === 'graveyard')))) crime = true;
+      if (crime) this.crimeKey = this.table ? this.table.turnId() : this.turnKey;   // "as long as you've committed a crime this turn" (filter.js turn/crime)
       if (crime && this.listens('commits_crime')) this.emit('commits_crime', { controller: 'you', spell: spell || null });
     }       // ward (702.21): one trigger per instance, on the warded permanent's controller; sits on the same event as read/trigger_becomes_target.js
     if (!this.listens('becomes_target')) return;
