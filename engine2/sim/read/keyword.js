@@ -1995,7 +1995,13 @@ function partnersPlain(a, b) {
   const ra = kw(a, 'partner'), rb = kw(b, 'partner');
   return !!(ra && rb && !ra.with && !rb.with && (ra.variant || null) === (rb.variant || null) && a !== b);
 }
-Object.assign(module.exports, { walksOf, walkLand, walkBlocked, WALKS, protKnown, protQualities, protFrom, partnersPlain });
+/** T49: a lost walk ("loses forestwalk") also takes the data's umbrella 'landwalk' when every walk it stands for is lost (Shanodin
+ *  Dryads' forestwalk is held as landwalk {walks: [forestwalk]}). `lost`: the walk names removed. */
+function dropLostWalks(def, ch, lost) {
+  if (!lost.length || !ch.keywords.has('landwalk')) return;
+  const ws = walksOf(def, 'landwalk'); if (ws.length && ws.every(w => lost.includes(w.name))) ch.keywords.delete('landwalk');
+}
+Object.assign(module.exports, { walksOf, walkLand, walkBlocked, WALKS, dropLostWalks, protKnown, protQualities, protFrom, partnersPlain });
 // P51: devoid (702.114), changeling (702.73), crew N (702.122), echo (702.30), cumulative upkeep (702.24). Every wording
 // decision of these keywords is made here; cards.js / game.js read the fields only.
 //   devoid, changeling: plain ({ n })                 crew: { param: N, once: true|undefined } ("Activate only once each turn.")

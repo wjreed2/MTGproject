@@ -136,6 +136,9 @@ const LOCKS = [
   // T32 (606.3): "Players can't activate planeswalkers' loyalty abilities." (The Immortal Sun: every player's, its controller's
   // too). Game#loyaltyOptions asks Table#cantActivateWhy; legal.js offers none.
   [/(?:^|\n|\. )players can'?t activate (?:planeswalkers'? )?loyalty abilities(?: of planeswalkers)?\./i, m => ({ kind: 'no_loyalty', all: true, words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
+  // T49 (509.1b): "Creatures with flying can block only creatures with flying." (Dense Canopy, Chaosphere): every player's fliers
+  // (Table#canBlock / cantBlockWhy)
+  [/(?:^|\n|\. )creatures with flying can block only creatures with flying\./i, m => ({ kind: 'fly_block_fly', all: true, words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
   [/your opponents can'?t gain life/i, () => ({ kind: 'no_lifegain' })],
   [/players can'?t gain life/i, () => ({ kind: 'no_lifegain', all: true })],
   [/each opponent can'?t draw more than one card each turn/i, () => ({ kind: 'one_draw' })],
@@ -437,7 +440,7 @@ const NO_REGEN = /^(?:it|they|that creature|those creatures|the destroyed creatu
 const NO_REGEN_TURN = /^(?:it|that creature|this creature|target creature|those creatures|a creature dealt damage this way|the creature dealt damage)? ?can'?t be regenerated this turn\b/i;
 const noRegenIn = t => /\b(?:it|they|that creature|those creatures) can'?t be regenerated\b/i.test(String(t || ''));
 const untapsNot = t => /doesn'?t untap|don'?t untap/i.test(String(t || ''));
-const LOSE_KW = '(hexproof|indestructible|flying|trample|shroud|vigilance|reach|lifelink|deathtouch|menace|first strike|double strike|haste|defender|ward|shadow|flanking|infect|protection)';   // T18: protection (every 'protection from'; table.js protTexts honours ch.noProt)
+const LOSE_KW = '(hexproof|indestructible|flying|trample|shroud|vigilance|reach|lifelink|deathtouch|menace|first strike|double strike|haste|defender|ward|shadow|flanking|infect|protection|all landwalk abilities|(?:swamp|island|forest|mountain|plains|desert)walk)';   // T49: landwalks (Hammerheim's 'all landwalk abilities': every walk, read/keyword.js WALKS)   // T18: protection (every 'protection from'; table.js protTexts honours ch.noProt)
 // P54d: 'loses' too (one creature: "That creature loses flying until end of turn", "This creature gets -2/+2 and loses flying")
 // T18: "... and can't have hexproof or shroud" (Arcane Lighthouse) after the loss: the same keywords, already kept off after every gain
 // until the loss ends (Game#chars mods loseKw), so it is the loss itself (loseKws checks the second list is within the first).
@@ -448,6 +451,8 @@ const LOSE_ST = new RegExp('^(?:[a-z ,/+0-9-]+ )?loses? ' + LOSE_KW + '((?:,? (?
 function loseKws(t, re) {
   const m = re.exec(String(t || '').trim()); if (!m) return null;
   const lost = (m[1] + ' ' + (m[2] || '')).toLowerCase().match(new RegExp(LOSE_KW, 'g'));
+  const ix = lost.indexOf('all landwalk abilities');
+  if (ix >= 0) lost.splice(ix, 1, 'swampwalk', 'islandwalk', 'forestwalk', 'mountainwalk', 'plainswalk', 'desertwalk', 'nonbasic landwalk', 'snow landwalk', 'legendary landwalk', 'landwalk');
   if (re === LOSE_RE && m[3]) { const kept = (m[3] + ' ' + (m[4] || '')).toLowerCase().match(new RegExp(LOSE_KW, 'g')); if (!kept.every(k => lost.includes(k))) return null; }
   return lost;
 }
@@ -744,6 +749,8 @@ function readByPrinted(e, a, def) {
     if (r.unblockableSelf && /can'?t be blocked/.test(t)) return true;
     if (r.blockedPowerLe != null && /can'?t be blocked by creatures with power \d+ or less/.test(t)) return true;
     if (r.blockOnlyFliers && /can block only creatures with flying/.test(t)) return true;
+    if (r.blockOnlyFliersEnch && /^can block only creatures with flying$/.test(lc(e.text).trim()) && /^enchanted creature can block only creatures with flying\.?$/.test(at.trim())) return true;
+    if (r.enchAtk && /^enchanted creature\b/.test(at.trim()) && (r.enchAtk.onlyAlone ? /^can only attack alone$/ : /^can'?t attack alone$/).test(lc(e.text).trim())) return true;
     if ((r.uncounterable || (r.spellsUncounterable && !r.spellsUncounterable.unread)) && /can'?t be countered/.test(t)) return true;
     if ((r.untapSelf || r.untapEnchanted || r.untapGlobal) && /untap/.test(t)) return true;
     if (r.vow && /can'?t attack you/.test(t)) return true;
@@ -774,6 +781,8 @@ function readByPrinted(e, a, def) {
     if (r.noAttackAttached && /can'?t be attacked/.test(t)) return true;
   }
   // P44b: the same words read as the card's own blocking rule (def.restrictions, Table#cardBlockWhy)
+  // T49: "This creature can't attack alone / can only attack alone" read as the card's own rule (atkCard / otherCard: rd.atk alone)
+  if (def && /^can(?:'?t| only) attack alone$/.test(lc(e.text).trim()) && /^(?:this creature|~) can(?:'?t| only) attack alone\.?$/.test(at.trim()) && (def.restrictions || []).some(r => { const c = cardRead(r, def); return c && !c.unread && c.atk && c.atk.who === 'self' && (c.atk.alone || c.atk.onlyAlone); })) return true;
   if (def && (def.restrictions || []).some(r => (r.kind === 'cant_block' || r.kind === 'cant_be_blocked' || r.kind === 'cant_untap') && r.rd && !r.rd.unread && r.text && t.includes(lc(r.text).replace(/\.$/, '')))) return true;
   if (e.restriction_kind === 'spend_only' || /spend this mana only|can'?t be spent/.test(t)) return true;   // Game#sources reads spendOnly (mana)
   if (/isn'?t a creature/.test(t) && def && def.notCreatureWhile) return true;                                 // a god's devotion clause: Game#isCreature
@@ -886,6 +895,12 @@ function printed(def) {
     cantBlockSelf: !hasK('cant_block') && /can'?t block\b/i.test(text.replace(/\([^)]*\)/g, '').replace(SELF_STATE_TAX_G, '')) && !/can'?t block (creatures|more)/i.test(text),
     unblockableSelf: !hasK('cant_be_blocked') && !def.levelUp && /can'?t be blocked\.?(\n|$)/i.test(text),          // a leveler's is a level-gated keyword (k7e.js)
     blockedPowerLe: pw && !hasK('cant_be_blocked') ? +pw[1] : null,
+    // T49: "Enchanted creature can block only creatures with flying." (Stratus Walk, Air Bladder): the host (Table#canBlock)
+    blockOnlyFliersEnch: /(?:^|\n)enchanted creature can block only creatures with flying\.?(?:\n|$)/i.test(face) || undefined,
+    // T49 (508.1c): "This creature can only attack alone" (Master of Cruelties: its card rule, otherCard), "Enchanted creature
+    // [gets +N/+N and] can only attack alone / can't attack alone" (Errantry, Sightless Brawler bestowed): the host's whole
+    // declaration (Table#cardRules 'atk', Game#attackAllBad)
+    enchAtk: (m => (m ? (m[1] ? { who: 'enchanted', onlyAlone: true, text: m[0].trim() } : { who: 'enchanted', alone: true, text: m[0].trim() }) : undefined))(/(?:^|\n)enchanted creature (?:gets [+-]\d+\/[+-]\d+ and )?(?:(can only attack alone)|can'?t attack alone)\.?(?=\n|$)/i.exec(face)),
     blockOnlyFliers: !hasK('cant_block') && new RegExp('(?:^|\\n)(?:this creature|' + name + ') can block only creatures with flying\\.?(?:\\n|$)', 'i').test(face),
     cowards: /cowards can'?t block warriors/i.test(text),
     sidar: /creatures your opponents control without flying or reach can'?t block creatures with power 2 or less/i.test(text),
@@ -1380,6 +1395,7 @@ function otherCard(r, def) {
   const t = selfWords(w, def).replace(/^[a-z0-9' ]+ — /, '');
   if (!t) return { unread: text || '(no words)' };
   if (DECK_RULE.test(t)) return { form: 'deck' };
+  if (/^(?:this creature|~) can only attack alone$/.test(t)) return { form: 'only_alone', atk: { who: 'self', onlyAlone: true } };   // T49 (508.1c): Game#attackAllBad
   // P22b: "Combat damage can't be prevented", "Damage that would be dealt by this creature can't be prevented" (def.rdUnprev)
   { const u = require('./prevent_damage').readUnprev(text, def); if (u && u.dur === 'static') return { form: 'by', by: 'prevent_damage' }; }
   // A keyword's reminder text in the printed words: that keyword's part.
