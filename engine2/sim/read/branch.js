@@ -204,6 +204,8 @@ const READ = [
     const sg = w => w.replace(/ves$/, 'f').replace(/ies$/, 'y').replace(/s$/, '');
     return { k: 'control_or', n: num(m[1]), a: sg(m[2]), b: sg(m[3]) };
   }],
+  // "as long as you control a Desert or there is a Desert card in your graveyard" (Solitary Camel, Sidewinder Naga): either half
+  [/^(?:if|as long as) you control (an? [a-z]+) or there is (an? [a-z]+) card in your graveyard$/, m => { const a = readText('if you control ' + m[1]), b = readText('if there is ' + m[2] + ' card in your graveyard'); return a && b && a.k !== 'text' && b.k !== 'text' ? { k: 'either', parts: [a, b] } : null; }],
   [/^(?:activate only )?(?:if|as long as|when|whenever)?\s*you control (.+?)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1] })],
   // T31: "as long as you have six or more unspent mana" (Ozai, the Phoenix King): the mana in your pool now (filter.js: you.pool)
   [/^(?:if|as long as) you have (\w+) or more unspent mana$/, m => (num(m[1]) == null ? null : { k: 'pool', n: num(m[1]) })],
