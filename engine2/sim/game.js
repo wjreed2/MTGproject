@@ -1047,6 +1047,7 @@ class Game {
     opts = opts || {};
     const from = obj.zone;
     if (obj.discardKey) obj.discardKey = null;   // K6b: a new object (400.7); Game#discard stamps it again
+    if (to === 'exile' && from === 'battlefield' && this.table && this.trigTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be exiled (a triggered ability you control)`); return false; }   // T36 (The Master, Multiplied)
     if (obj.uncounterable && from === 'stack' && to !== 'stack') obj.uncounterable = false;   // T23: a spell's "can't be countered" ends with the spell (400.7)
     // P54k: "Creature cards in graveyards can't enter the battlefield" (Grafdigger's Cage) and the like: it stays where it is.
     if (to === 'battlefield' && from !== 'battlefield' && this.table && obj.def) { const w = this.table.enterBanWhy(this, obj, from); if (w) { this.note(`    ${obj.def.name} can't enter the battlefield (${w})`); return false; } }
@@ -1730,11 +1731,19 @@ class Game {
     for (const c of cards) this.emit('mill', { obj: c, batch, n: cards.length });
     return cards;
   }
-  sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) this.sacTurn.words.add(w); this.note(`sacrifice ${obj.def.name}`); this.move(obj, 'graveyard', { commanderChoice: true }); this.emit('sacrifice', { obj }); return true; }   // a commander: graveyard first, its owner chooses (903.9a)
+  /** T36 (The Master, Multiplied; def.rdSac.trigTokens): is this creature token of ours kept from a sacrifice or exile because a
+   *  triggered ability we control is what causes it (`trig`: the cause is known to be one; else the resolving stack item)? */
+  trigTokenSafe(obj, trig) {
+    if (!obj || !obj.isToken || obj.zone !== 'battlefield' || (obj.home && obj.home !== this) || !this.isCreature(obj)) return false;
+    if (!trig) { const it = this.table && this.table.resolving; if (!it || !it.trigger || it.g !== this) return false; }
+    return this.bf.some(o => o.def.rdSac && o.def.rdSac.trigTokens && !o.phased && !o.neutered && !o.faceDown);
+  }
+  sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (this.trigTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be sacrificed (a triggered ability you control)`); return false; } if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) this.sacTurn.words.add(w); this.note(`sacrifice ${obj.def.name}`); this.move(obj, 'graveyard', { commanderChoice: true }); this.emit('sacrifice', { obj }); return true; }   // a commander: graveyard first, its owner chooses (903.9a)
   /** Can't this permanent be sacrificed to an effect of `by`'s? (read/sacrifice_forced.js def.rdSac: "This artifact can't be
    * sacrificed"; "Spells and abilities your opponents control can't cause you to sacrifice permanents", Sigarda.) */
   sacProtected(obj, by) {
     if (obj.def.rdSac && obj.def.rdSac.self) return true;
+    if (this.trigTokenSafe(obj)) return true;   // T36: a triggered ability we control is resolving (The Master, Multiplied)
     for (const h of (this.table ? this.table.games : [this])) if (h.bf.some(e => e.attachedTo === obj && e.def.rdSac && e.def.rdSac.equipped && !e.phased && !e.neutered)) return true;   // T33: Assault Suit
     if (by && by !== this) for (const o of this.bf) if (o.def.rdSac && o.def.rdSac.fromOpps && !o.phased) return true;
     return false;
@@ -7985,6 +7994,7 @@ class Game {
   faceUpCost(obj) {
     const fd = obj.faceDown;
     if (!fd || obj.zone !== 'battlefield') return null;
+    if (this.faceUpBanned(obj)) return null;
     const m = morphOf(fd.def);
     if (m) return m;
     // A manifested or cloaked creature card: for its mana cost.
@@ -8009,8 +8019,23 @@ class Game {
    * Turn a face-down permanent face up (a special action: no stack, and it does not enter again). Megamorph
    * adds a +1/+1 counter; "as this is turned face up" replacements apply; "when this is turned face up" triggers.
    */
+  /** T36: a static "can't be turned face up" on any permanent (read/restriction.js rd.form 'faceup_ban'): Unable to Scream on
+   *  the face-down creature it enchants, Karlov Watchdog on its opponents' permanents during its controller's turn. */
+  faceUpBanned(obj) {
+    const T = this.table, games = T ? T.games.filter(h => !h.eliminated) : [this];
+    for (const h of games) for (const o of h.bf) {
+      if (o.neutered || o.faceDown || !(o.def.statics || []).length) continue;
+      for (const rec of o.def.statics) { const a = rec.a || rec;
+        for (const e of a.effects || []) { if (!e || e.op !== 'restriction') continue;
+          const rd = RS.of(e, a, 'static'), f = rd && rd.form === 'faceup_ban' && rd.faceUp; if (!f) continue;
+          if (f.enchanted && o.attachedTo === obj) return true;
+          if (f.opps && (obj.home || this) !== h && (!f.yourTurn || (T && T.active === h))) return true; } }
+    }
+    return false;
+  }
   turnFaceUp(obj, how) {
     if (!obj.faceDown || obj.zone !== 'battlefield') return false;
+    if (this.faceUpBanned(obj)) { this.note(`    it can't be turned face up`); return false; }
     const real = obj.faceDown.def;
     obj.faceDown = null; obj.def = real; obj.turnedUpKey = this.turnKey;
     this.dirty();
@@ -8797,7 +8822,7 @@ const MYRIAD_REC = { a: { kind: 'triggered', trigger: { event: 'attack', control
       if (!t) break;
       t.attacking = true; t.attackedKey = g.turnKey; if (g.combat) g.combat.attackers.push(t); if (g.attackPlan) g.attackPlan.set(t, p); g.noteDefending(t); made.push(t);
     }
-    if (made.length) { g.note(`    myriad: ${made.length} token cop${made.length > 1 ? 'ies' : 'y'} of ${o.def.name} attack the other opponents`); g.afterCombat.push(() => { for (const t of made) if (t.zone === 'battlefield') g.move(t, 'exile'); }); }
+    if (made.length) { g.note(`    myriad: ${made.length} token cop${made.length > 1 ? 'ies' : 'y'} of ${o.def.name} attack the other opponents`); g.afterCombat.push(() => { for (const t of made) if (t.zone === 'battlefield' && !(t.home || g).trigTokenSafe(t, true)) g.move(t, 'exile'); }); }   // T36: myriad's exile is a triggered ability (The Master, Multiplied)
     g.dirty();
   } };
 // Mentor (702.134a): "Whenever this creature attacks, put a +1/+1 counter on target attacking creature with lesser power."

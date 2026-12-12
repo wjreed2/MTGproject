@@ -1165,7 +1165,7 @@ function makeDriver(c, port, hs) {
         const ans = D.ask({ kind: 'blocks', source: ag.seat, attackers: attackers.map(a => Object.assign(D.opt(a), { from: ag.seat, target: D.attackTarget(ag, a), menace: ag.hasKw(a, 'menace') })),
           blockers: cands.map(o => D.opt(o)), legal, why, menace: attackers.filter(a => ag.hasKw(a, 'menace')).map(keyOf), suggested, error, default: { blocks: [] },
           blockTax: T.blockTax(g) || undefined,
-          text: `${D.S.who(ag.seat)} attacks you with ${attackers.map(a => { const ch = ag.chars(a); return `${a.def.name} ${ch.power}/${ch.toughness}`; }).join(', ')}. Declare blockers${T.blockTax(g) ? ` (each blocker costs {${T.blockTax(g)}})` : ''}${error ? ' — ' + error : ''}.` });
+          text: `${info.chooser ? 'You choose how ' + D.S.who(g.seat) + ' blocks (Odric). ' : ''}${D.S.who(ag.seat)} attacks ${info.chooser ? D.S.who(g.seat) : 'you'} with ${attackers.map(a => { const ch = ag.chars(a); return `${a.def.name} ${ch.power}/${ch.toughness}`; }).join(', ')}. Declare blockers${T.blockTax(g) ? ` (each blocker costs {${T.blockTax(g)}})` : ''}${error ? ' — ' + error : ''}.` });
         if (!ans || ans.default) return out;
         const errs = [], used = new Map(), plan = new Map();          // used: attackers each creature blocks (Table#blockCap)
         for (const b of ans.blocks || []) {
