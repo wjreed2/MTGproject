@@ -297,6 +297,21 @@ function mentorTargets(g, src) {
 }
 function RC_READ(e, ctx) { try { return require('./read/cost').read(e, (ctx.rec && ctx.rec.a) || { kind: ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell', text: ctx.abilityText || '' }, ctx.src && ctx.src.def); } catch (_) { return null; } }
 /** P54k: does hexproof stop seat `g` targeting `o` (Table#hexOk: Nowhere to Run, Glaring Spotlight lift it)? */
+/** 506.4: o is no longer an attacking or blocking creature (its combat's attackers, plan and blocks forget it). */
+function removeFromCombat(g, o) {
+  const T = g.table, ag = (T && T.fights && T.fights.ag) || (T && T.active) || g, c = ag && ag.combat;
+  if (o.attacking) {
+    o.attacking = false;
+    if (c) { c.attackers = (c.attackers || []).filter(x => x !== o); if (c.blockMap) c.blockMap.delete(o); }
+    if (ag.attackPlan) ag.attackPlan.delete(o); if (ag.walkerPlan) ag.walkerPlan.delete(o);
+  }
+  if (o.blocking) {
+    o.blocking = false;
+    if (c && c.blockMap) for (const [, b] of c.blockMap) if (b && b.blockers && b.blockers.includes(o)) b.blockers = b.blockers.filter(x => x !== o);   // the attacker stays blocked (509.1h)
+  }
+  (o.home || g).dirty(); if (ag && ag !== (o.home || g)) ag.dirty(); if (T) T.crossDirty = true;
+  g.note(`    ${o.def.name} is removed from combat`);
+}
 function hexBars(g, o) { return (o.home || g).hasKw(o, 'hexproof') && !(g.table && g.table.hexOk(g, o)); }
 function legalTarget(g, x, ctx) {
   if (x && x.kind) return !!g.table && g.table.stack.indexOf(x) >= 0;                // a spell on the stack
@@ -5248,6 +5263,33 @@ const OPS = {
       g.note(`    ${out.length} attacking creature${out.length === 1 ? '' : 's'} removed from combat`);
       ag.dirty(); g.table.crossDirty = true;
       return out.length > 0;
+    }
+    // "Remove target attacking [or blocking] creature from combat" / "remove enchanted creature / this creature from combat" (506.4):
+    // it stops being an attacking or blocking creature; a creature it blocked stays blocked (509.1h). Read/restriction.js rd.rc.
+    if (rd.form === 'remove_combat') {
+      if (rd.afterMay && ctx.prevDid === false && !ctx.announcing) return false;   // the "you may" before it was declined
+      const T = g.table;
+      const inCombat = o => !!o.attacking || (!!o.blocking && !!T && !!T.active && o.blocking === T.active.turnKey && !!T.active.combat);
+      let hit;
+      if (rd.rc === 'target') {
+        hit = chosen(g, e, ctx, () => {
+          const all = T ? T.games.flatMap(h => h.bf) : g.bf;
+          const cands = all.filter(o => (o.home || g).isCreature(o) && ((rd.att && o.attacking) || (rd.blk && inCombat(o) && !o.attacking)) && (!rd.own || (o.home || g) === g) && legalTarget(g, o, ctx));
+          if (!cands.length) return [];
+          if (g.isHuman) return g.pilot.chooseEnemyTargets(g, cands, 1, 'remove_combat') || [];   // the person: any legal target, any controller
+          const mine = cands.filter(o => (o.home || g) === g), theirs = cands.filter(o => (o.home || g) !== g);
+          // (the AI takes an opponent's creature out of a fight when it may, else its own)
+          return (theirs.length ? g.pilot.chooseEnemyTargets(g, theirs, 1, 'remove_combat') : g.pilot.chooseOwnTargets(g, mine, 1, 'remove_combat')) || [];
+        });
+      } else if (rd.rc === 'enchanted') hit = ctx.src && ctx.src.attachedTo ? [ctx.src.attachedTo] : [];
+      else if (rd.rc === 'event') hit = ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : [];
+      else hit = ctx.src ? [ctx.src] : [];
+      if (ctx.announcing) return false;
+      hit = (hit || []).filter(o => o && o.zone === 'battlefield' && inCombat(o));
+      if (!hit.length) { g.note('    nothing to remove from combat'); return false; }
+      for (const o of hit) removeFromCombat(g, o);
+      ctx.last = hit; if (rd.rc === 'target') ctx.aimed = hit.slice();   // ("… and untap it", Reconnaissance: read/untap.js 'aimed')
+      return true;
     }
     if (ctx.removedAttackers && rd.form === 'gambit') {
       if (ctx.announcing) return false;

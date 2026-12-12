@@ -88,6 +88,9 @@ function classify(e, rd, w0, at, a, def) {
   // "untap up to X lands, where X is the greatest power among those creatures" (Shriekwood Devourer): X is the effect's own
   // number (e.n, F.quantity), `xQty`
   if (/, where x is [^,]+$/.test(w) && e.n && (e.n.kind === 'variable' || e.n.kind === 'x') && e.n.formula) { w = w.replace(/, where x is [^,]+$/, ''); rd.xQty = true; }
+  // "Remove target attacking creature you control from combat and untap it" (Reconnaissance): the data's restriction effect is the
+  // removal (read/restriction.js remove_combat); this one untaps the creature it targeted
+  { const rm = /^remove target [a-z ]+ from combat and (untap it)$/.exec(w); if (rm && a && (a.effects || []).some(x => x !== e && x.op === 'restriction')) w = rm[1]; }
   if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bwhere x is\b|\bremove (?:it|them|that creature) from combat\b|\bgains? control\b|\bexchange\b/.test(w)) return unread(w);
   rd.needsPrev = /\bexile target [^.]*? and untap\b/.test(at);   // "Exile target … card from a graveyard and untap this creature"
   // this permanent

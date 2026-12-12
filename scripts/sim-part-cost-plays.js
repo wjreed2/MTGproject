@@ -752,6 +752,22 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     const i = g.activatable(lw, eq);
     check('Strong Back on Hill Giant ({3} less to equip the enchanted creature): equip for {0}, aimed at Hill Giant', !!i && i.cost.generic === 0 && i.extra.equipHost === hg, [i && i.cost, sk(g)]);
   }
+  // ── "The first creature / artifact spell you cast each turn costs {N} less" (read/cost.js cond; read/branch.js 172) ──────
+  console.log('a cut for the first spell of a kind each turn only');
+  for (const [card, kind, sp, full, cut, other] of [['Shadow in the Warp', 'creature', 'Hill Giant', '3R', '1R', 'Brainstorm'], ['Conduit of Ruin', 'creature', 'Hill Giant', '3R', '1R', 'Brainstorm'], ['Artificer Class', 'artifact', 'Mind Stone', '2', '1', 'Hill Giant']]) {
+    const { t, g, op, putIn, lands } = pod([card, sp, other, 'Ornithopter'], [sp]);
+    lands(g, 'Mountain', 4); lands(g, 'Island', 2);
+    putIn(g, card); const o = putIn(g, sp, 'hand'), ot = putIn(g, other, 'hand'); g.dirty();
+    check(`${card}: ${sp} as the first ${kind} spell this turn costs ${cut}`, cost(g.castable(o, 'hand')) === cut, [cost(g.castable(o, 'hand')), sk(g)]);
+    check(`${card}: ${other} (not a ${kind} spell) costs as printed`, cost(g.castable(ot, 'hand')) === (other === 'Brainstorm' ? '0U' : '3R'), cost(g.castable(ot, 'hand')));
+    castNow(g, ot); g.dirty();
+    check(`${card}: after a spell of another kind, still the first ${kind} spell: ${cut}`, cost(g.castable(o, 'hand')) === cut, cost(g.castable(o, 'hand')));
+    const first = putIn(g, 'Ornithopter', 'hand'); check(`${card}: Ornithopter (an artifact creature) is cast`, !!castNow(g, first)); g.dirty();
+    check(`${card}: after a ${kind} spell this turn, ${sp} costs ${full}`, cost(g.castable(o, 'hand')) === full, cost(g.castable(o, 'hand')));
+    // WHO: the other seat's spells are not cut (its own turn, its first ${kind} spell)
+    t.active = op; const oo = putIn(op, sp, 'hand'); lands(op, 'Mountain', 4); op.dirty();
+    check(`${card}: the other player's ${sp} costs ${full}`, cost(op.castable(oo, 'hand')) === full, cost(op.castable(oo, 'hand')));
+  }
   // ── "The second spell you cast each turn costs {1} less" (read/cost.js nth; you.spellsThisTurn) ──────────────────────
   console.log('a cut for the second spell of the turn only');
   {
