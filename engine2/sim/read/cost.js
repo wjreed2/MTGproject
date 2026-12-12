@@ -32,9 +32,13 @@ const STRIVE = /^(?:strive\b.*|this spell )costs? ((?:\{[^}]+\})+) more to cast 
 /** The kicker cost lines the kernel pays (Game#castable kickers / multikicker): mana only. */
 const KICK_MANA = /^(?:multi)?kicker\s*[—–-]?\s*((?:\{[^}]+\})+)(?:\s+and\/or\s+(?:\{[^}]+\})+)?\.?(?:\s*\(.*)?$|^((?:\{[^}]+\})+)$/i;
 /** Plain sacrifice / discard / life / tap forms Game#castable checks and Game#cast pays (one or N things, never X). */
-function plainAdd(ac, t) {
+function plainAdd(ac, t, def) {
   const k = ac.kind, body = t.replace(ADD_HEAD, '').replace(/\.$/, '');
   const count = () => { const m = /^(?:sacrifice|exile|return|discard)\s+(a|an|one|two|three|four|five|six)\b/i.exec(body); return m ? NUM_WORD[m[1].toLowerCase()] : null; };
+  // T135: "sacrifice X creatures / discard X cards [at random] / exile X [creature] cards from your graveyard / return X Swamps
+  // you control to their owner's hand" on a spell with no {X} in its mana cost: X is chosen as it is cast (601.2b) and that
+  // many are paid (601.2h; Game#cast payCostX). A mana {X} beside it (Aether Tide) is not this shape: unread.
+  { const cx = costX(k, body, ac, def); if (cx) return cx; }
   if (k === 'sacrifice') {
     if (/\bany number\b|\bx\b/i.test(body)) return { unread: 'sacrifice X / any number: ' + body };
     const n = ac.n || count();
@@ -55,6 +59,7 @@ function plainAdd(ac, t) {
     return { kind: 'return_hand', n: 1, types: ['land'] };
   }
   if (k === 'discard') {
+    { const m = /^discard (a|an|one|two|three) cards? at random$/i.exec(body); if (m) return { kind: 'discard', n: NUM_WORD[m[1].toLowerCase()], random: true }; }   // T135 (Acceptable Losses): the game's rng picks
     if (/at random/i.test(body)) return { unread: 'discard at random: ' + body };
     if (/\bx cards\b|\bany number\b/i.test(body)) return { unread: 'discard X: ' + body };
     if (/\byour hand\b/i.test(body)) return { unread: 'discard your hand: ' + body };
@@ -72,12 +77,22 @@ function plainAdd(ac, t) {
   }
   return null;
 }
+/** T135: an X cost line read as { kind: 'cost_x', verb, types, sub, random } (verb sacrifice | discard | exile_gy | return), else null. */
+function costX(k, body, ac, def) {
+  if (!def || !def.cost || def.cost.x) return null;
+  let m;
+  if (k === 'sacrifice' && (m = /^sacrifice x (creatures|lands|artifacts)$/i.exec(body))) return { kind: 'cost_x', verb: 'sacrifice', types: [m[1].toLowerCase().replace(/s$/, '')] };
+  if (k === 'discard' && (m = /^discard x cards( at random)?$/i.exec(body))) return { kind: 'cost_x', verb: 'discard', random: !!m[1] };
+  if (k === 'exile_from_graveyard' && (m = /^exile x (creature )?cards from your graveyard$/i.exec(body))) return { kind: 'cost_x', verb: 'exile_gy', types: m[1] ? ['creature'] : null };
+  if (k === 'return_to_hand' && (m = /^return x (\w+) you control to (?:its|their) owner'?s hand$/i.exec(body)) && LAND_SUB.test(m[1])) return { kind: 'cost_x', verb: 'return', types: ['land'], sub: landSub(m[1]) };
+  return null;
+}
 /**
  * What Game#castable / #cast do with the line (rd.pay): 'sacrifice' | 'discard' | 'pay_life' | 'tap_untapped' (paid as it
  * is cast), 'reveal' | 'behold', 'group' (a choice of two), 'none' (paid by its own keyword's path, or optional and not
  * paid), null (never cast). An unread line keeps the play it had (rd.pay) and is only kept out of "verified".
  */
-const PAYS = new Set(['sacrifice', 'discard', 'pay_life', 'tap_untapped', 'exile_gy', 'return_hand']);
+const PAYS = new Set(['sacrifice', 'discard', 'pay_life', 'tap_untapped', 'exile_gy', 'return_hand', 'cost_x']);
 function payOf(ac, out, t) {
   if (out.kind === 'life_or_mana') return 'group';
   if (out.kind === 'reveal' || out.kind === 'behold') return out.kind;
@@ -93,7 +108,7 @@ function additional(ac, def) {
   if (ac.rd && ac.rd._k === key) return ac.rd;
   const out = readAdd(ac, t, def);
   out.pay = payOf(ac, out, t);
-  if (out.n === undefined && PAYS.has(out.pay)) out.n = ac.n || 1;
+  if (out.n === undefined && PAYS.has(out.pay) && out.pay !== 'cost_x') out.n = ac.n || 1;
   hide(out, '_k', key);
   return hide(ac, 'rd', out);
 }
@@ -130,7 +145,7 @@ function readAdd(ac, t, def) {
     } }
   if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
   if (ac.alt && ac.kind === 'pay_mana') return { kind: 'pay_mana' };                            // T27: the mana way of an "or" line (Game#castable plans it)
-  const p = plainAdd(ac, t);
+  const p = plainAdd(ac, t, def);
   if (p) return p;
   return { unread: 'additional cost: ' + (t || ac.kind) };
 }
@@ -176,7 +191,9 @@ function payPart(p) {
   // only the filters read here: a part with any other (keywords, mana value, power …) is not offered
   // (T29: "… creatures you control with flying", Sephara: the one qualifier read here, kw)
   const kw = what.text && /^with flying$/i.test(trim(what.text)) ? 'flying' : null;
-  if (Object.keys(what).some(k => !['types', 'colors', 'token', 'sub', 'controller', 'other', 'zone', 'tapped'].includes(k) && !(k === 'text' && kw))) return null;
+  // T135: "return a basic land you control to its owner's hand" (the Borderposts): the one supertype read here
+  const basic = kind === 'return' && what.text && /^basic(?: land)?$/i.test(trim(what.text)) && (what.types || []).length === 1 && String(what.types[0]).toLowerCase() === 'land';
+  if (Object.keys(what).some(k => !['types', 'colors', 'token', 'sub', 'controller', 'other', 'zone', 'tapped'].includes(k) && !(k === 'text' && (kw || basic)))) return null;
   if (what.controller && what.controller !== 'you') return null;
   const colours = what.colors || [];
   if (colours.length > 1 || colours.some(c => !COLOUR_LETTERS.has(c))) return null;
@@ -186,7 +203,7 @@ function payPart(p) {
   const cw = colours[0] ? Object.keys(COLOUR_WORD).find(k => COLOUR_WORD[k] === colours[0]) + ' ' : '';
   const words = kind === 'life' ? `pay ${n} life` : kind === 'exile' ? `exile ${n > 1 ? n : 'a'} ${cw}card${n > 1 ? 's' : ''} from your hand`
     : `${kind === 'return' ? 'return' : kind} ${n > 1 ? n : 'a'} ${what.token === false ? 'nontoken ' : ''}${cw}${subs[0] || types.join(' ') || (kind === 'discard' ? 'other' : 'permanent')}${kind === 'discard' ? ' card' : ''}${n > 1 ? 's' : ''}${kind === 'return' ? ' to hand' : ''}`;
-  return { kind, n, colour: colours[0] || null, nontoken: what.token === false, sub: subs[0] ? String(subs[0]).toLowerCase() : null, types: types.length ? types : null, text: p.text || words, kw };
+  return { kind, n, colour: colours[0] || null, nontoken: what.token === false, sub: subs[0] ? String(subs[0]).toLowerCase() : null, types: types.length ? types : null, text: p.text || words, kw, basic: !!basic };
 }
 const RATHER = /^(?:(if [^,]+),\s*)?(?:you may\s+)?(.+?)\s+rather than pay(?:ing)? (?:this spell['’]?s|its) mana cost\.?$/i;
 // T29: "If you control a Forest, rather than pay this spell's mana cost, you may have an opponent gain 3 life." (Invigorate): the same, the clauses the other way round

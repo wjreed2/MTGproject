@@ -312,7 +312,7 @@ function substCondition(g, cond) {
 function substCands(g, obj, part) {
   const ok = o => (!part.creature || g.isCreature(o)) && (!part.types || part.types.every(t => o.def.types.has(t)))
     && (!part.colour || (o.def.colors || []).includes(part.colour)) && (!part.nontoken || !o.isToken)
-    && (!part.sub || o.def.subLc.includes(part.sub)) && (!part.kw || g.hasKw(o, part.kw));
+    && (!part.sub || o.def.subLc.includes(part.sub)) && (!part.kw || g.hasKw(o, part.kw)) && (!part.basic || !!(o.def.supertypes && o.def.supertypes.has('basic')));   // T135: a basic land
   switch (part.kind) {
     case 'sacrifice': return g.bf.filter(o => o !== obj && o.zone === 'battlefield' && ok(o));
     case 'exile': case 'discard': return g.you.hand.filter(o => o !== obj && ok(o));
