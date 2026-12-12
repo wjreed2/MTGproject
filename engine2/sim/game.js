@@ -5070,7 +5070,7 @@ class Game {
       // "…if <condition>": only when the condition can be read and holds.
       if (rd.cond) { const r = F.condition(this, rd.cond, { src: obj }); if (r !== true) { if (r === null) this.skip(d.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
       if (rd.cut) { cut += rd.cut.generic; pipCut.push(...rd.cut.pips); continue; }
-      let amt = rd.party ? F.partySize(this) : rd.allAttackers ? this.bf.concat(this.foreignBf()).filter(o => o.attacking && (o.home || this).isCreature(o)).length : F.quantity(this, e.n, { src: obj }, 1);
+      let amt = rd.sacWay ? (obj.sacAny || []).length : rd.party ? F.partySize(this) : rd.allAttackers ? this.bf.concat(this.foreignBf()).filter(o => o.attacking && (o.home || this).isCreature(o)).length : F.quantity(this, e.n, { src: obj }, 1);
       if (amt == null || !Number.isFinite(amt)) { this.skip(d.name, 'cost reduction amount: ' + String(e.text || rec.a.text || '').slice(0, 160)); continue; }
       if (rd.targetIf && obj.targetIf) obj.targetIfCut = { generic: amt * (rd.per || 1), pips: [] };
       cut += amt * (rd.per || 1);
@@ -5308,6 +5308,7 @@ class Game {
     for (const r of d.restrictions) if (r.kind === 'cast_only_if' && this.castOnlyIfWhy(r, obj)) return null;   // P44c: read/restriction.js onlyIfCard
     for (const r of d.restrictions) if (r.kind === 'cast_timing' && !this.castTimingOk(r)) return null;
     if (this.table && this.table.cantCast(this, obj)) return null;
+    if (!obj.sacAnyFixed) obj.sacAny = this.sacAnyPicks(obj, mode);   // T39: read/cost.js sac_any (the picks are made with the cost)
     const cost = this.spellCost(obj, mode);
     if (cost.life - 2 * (cost.phy || []).length >= this.you.life && cost.life) return null;
     if (cost.life - 2 * (cost.phy || []).length > 0 && this.table && this.table.costBanWhy(this, 'life')) return null;   // P54b: Karn's Sylex
@@ -5760,6 +5761,16 @@ class Game {
   }
   cast(obj, info, opts) {
     if (info.mode === 'faceup') return this.payFaceUp(info.opt);          // turning a face-down permanent up is not a spell
+    // T39: the person chooses what to sacrifice for a sac_any line (read/cost.js); the cost and payment are figured again
+    if (this.isHuman && obj.sacAny && this.pilot.chooseSacAny) {
+      const cands = this.sacAnyCands(obj) || [], max = obj.sacAny.length;
+      const picks = max ? (this.pilot.chooseSacAny(this, cands, obj) || []).filter(o => cands.includes(o)).slice(0, max) : [];
+      obj.sacAny = picks; obj.sacAnyFixed = true;
+      let again = null; try { again = this.castable(obj, info.mode); } finally { obj.sacAnyFixed = false; }
+      if (!again) { this.note(`    ${obj.def.name}: not enough sacrificed to pay for it`); obj.sacAny = null; return; }
+      info = Object.assign({}, info, { plan: again.plan, cost: again.cost });
+      obj.sacAny = picks;
+    }
     if (info.fullCost) obj.targetIf = null;   // paid in full: any target (spellCost targetIf)
     this.noteFlashCast(obj);
     const castFrom = obj.zone;   // hand, graveyard, library, exile, command — "whenever you cast a spell from your graveyard" cares
@@ -5943,6 +5954,7 @@ class Game {
         this.note(`    ${d.name}: pays ${String(ac.kind).replace(/_/g, ' ')} as its additional cost`);
       }
       const ard = RC.additional(ac, d);
+      if (ard.kind === 'sac_any') { const ps = (obj.sacAny || []).filter(o => o.zone === 'battlefield'); for (const o of ps) this.sacrifice(o); if (ps.length) this.note(`    ${d.name}: sacrifices ${ps.length} as its additional cost`); continue; }   // T39
       if (ard.pay === 'none') continue;
       const n = ard.n || ac.n || 1;
       if (ard.pay === 'exile_gy') { const cands = this.gyCostCands(ard, obj), picks = (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n); for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); } this.note(`    ${d.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard as its additional cost`); for (const o of picks) this.move(o, 'exile'); obj.exiledFor = picks; continue; }
@@ -6415,6 +6427,27 @@ class Game {
     this.note(`    casts a copy of ${cp.def.name} (paradigm)`);
     this.cast(cp, info);
     return true;
+  }
+  /**
+   * T39: "As an additional cost to cast this spell, you may sacrifice any number of …" with a cut for each one sacrificed
+   * (read/cost.js sac_any, Rottenmouth Viper): what would be sacrificed. The AI gives fodder (pilot chooseSacAny) and never
+   * more than the generic mana it saves; the person's seat is costed with every candidate (the most it could save) and asked
+   * as it is cast (Game#cast). Null when the card has no such line.
+   */
+  sacAnyCands(obj) {
+    const d = obj.def, ac = (d.additional || []).find(x => RC.additional(x, d).kind === 'sac_any');
+    if (!ac) return null;
+    const rd = RC.additional(ac, d);
+    return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && (!rd.nonland || !this.isLandObj(o)) && (!rd.types || rd.types.some(t => (t === 'creature' ? this.isCreature(o) : o.def.types.has(t)))) && !(this.table && this.isCreature(o) && this.table.costBanWhy(this, 'sac')));
+  }
+  sacAnyPicks(obj, mode) {
+    const cands = this.sacAnyCands(obj);
+    if (!cands) return null;
+    obj.sacAny = []; const c0 = this.spellCost(obj, mode);
+    let per = 1; for (const rec of obj.def.statics) for (const e of rec.a.effects || []) if (e.op === 'cost_reduction') { const rd = RC.read(e, rec.a, obj.def); if (rd.sacWay) per = rd.per || 1; }
+    const cap = Math.ceil((c0.generic || 0) / per);
+    const picks = this.isHuman ? cands.slice() : (this.pilot.chooseSacAny ? this.pilot.chooseSacAny(this, cands, obj) || [] : []).filter(o => cands.includes(o));
+    return picks.slice(0, cap);
   }
   /** A prepared creature casts a copy of the spell it carries, and stops being prepared. */
   castPrepared(obj) {
@@ -7980,6 +8013,8 @@ class Game {
     this.dirty();
     LAY.sync(this);
     this.note(`    transforms into ${obj.def.frontName && obj.shape ? obj.shape.def0.name : obj.def.name}`);
+    // T39: "As this creature transforms into <this face>, …" (read/replacement.js form as_transform): done as it turns up
+    for (const rec of obj.def.replacements || []) if (rec && rec.a && RR.read(rec, obj.def).form === 'as_transform') effects.run(h, rec.a.effects, { src: obj, ability: rec.a, abilityText: rec.a.text });
     this.audit(obj);
     this.emit('transforms', { obj });
     // "Whenever this creature enters or transforms into Huntmaster of the Fells": the face now up has an enters trigger that

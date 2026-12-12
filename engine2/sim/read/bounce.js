@@ -80,6 +80,9 @@ function classify(e, rd, w0, at, a, def) {
   if (/\ball cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~)(?!\w)/.test(w + ' ' + lc(f.text))) return set('exiled_with');
   if (e.zone_from === 'exile' && /\bthe exiled card\b/.test(w) && (/\bbeholds?\b|\bbehold\b/.test(at + ' ' + lc(def && def.text)) || !!(def && def.keywords && def.keywords.has && def.keywords.has('behold')))) return set('beheld');   // the behold is the card's cost, not this ability's
   if (e.zone_from === 'exile' && /^(?:return|put) the exiled cards? (?:to (?:its|their) owners?'?s? hands?|into (?:your|its owner'?s|their owners?'?) hands?)$/.test(w)) return set('exiled');
+  // T39: "Put the exiled card into your hand if it wasn't cast this way." (Beseech the Mirror): the card this ability exiled,
+  // if it is still in exile (a spell cast from there has left it; effects.js 'exiled' takes only cards still exiled)
+  if (e.zone_from === 'exile' && /^put the exiled card into your hand if it wasn'?t cast this way$/.test(w) && /\byou may cast the exiled card\b/.test(at)) return set('exiled');
   // a spell on the stack
   { const types = f.types || [];
     if (types.includes('spell') && /\bthat spell\b/.test(w + ' ' + lc(f.text))) return set('that_spell');

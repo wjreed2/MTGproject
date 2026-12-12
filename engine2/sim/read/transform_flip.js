@@ -60,6 +60,9 @@ function readOne(e, a, def) {
   const t = (a.text || '').length;
   const own = norm(e.text || '', def), whole = lc(a.text || '');
   for (const [re, by] of BY) if (re.test(own) || (!own && re.test(whole))) return { form: 'by', by, _t: t };
+  // T39: "This creature enters prepared." filed as a transform_flip holding its reminder (Emeritus of Woe): a prepare card's
+  // own designation as it enters (cards.js def.entersPrepared, Game#move; 722.3a)
+  if (def && def.prepDef && def.entersPrepared && /^(?:(?:~|this creature) )?enters prepared(?:$|:)/.test(own)) return { form: 'by', by: 'keyword', _t: t };
   // the instruction: the effect's own words, else the clause of the ability that says transform / convert / flip
   const cands = own ? [own] : [];
   for (const s of clauses(a.text)) { const c = norm(s, def); if (/\b(transform(?:ed)?|convert|flip|face up|face down)\b/.test(c)) cands.push(c); }

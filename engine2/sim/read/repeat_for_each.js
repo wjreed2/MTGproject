@@ -50,6 +50,8 @@ function wordsOf(e, a) {
   return ea.length === 1 ? ea[0] : '';
 }
 
+// the sub-effect's own reading (its reader may not have run yet at load)
+function subRd(x, a, def) { if (x.rd) return x.rd; const R = { lose_life: './lose_life' }[x.op]; if (!R) return null; try { return require(R).read(x, a, def); } catch (_) { return null; } }
 function readWords(s, e, a, kind, def) {
   let m;
   const sub = (e.sub || []).filter(Boolean), sub0 = sub[0];
@@ -171,7 +173,13 @@ function readWords(s, e, a, kind, def) {
   // did not, nor one a replacement exiled); each was that player's, so each controller makes the sub's number of tokens
   if (/^for each creature that died this way, that player creates\b/.test(s) && sub.length === 1 && sub0.op === 'create_token' && sub0.n && sub0.n.kind === 'fixed'
     && /\b(?:destroy|sacrifices?) all creatures (?:target|that) player controls\b/.test(lc(a && a.text))) return { form: 'removed_ctl_token', died: true, n: sub0.n.value };
-  // a plain count: "for each X, <effect>" / "<effect> for each X" / "<effect> N times"
+  // T39: "Then for each blight counter on it, each opponent loses 4 life unless that player sacrifices a nonland permanent of
+  // their choice or discards a card" (Rottenmouth Viper): the counters on the source (as for Eumidian Hatchery, below), each
+  // time a whole "each opponent … unless that player …" step: "that player" is the opponent of that step, asked each time
+  // (the sub's own "unless" reading: read/lose_life.js unlessEither / condRead)
+  if ((m = /^(?:then )?for each ([a-z+/0-9-]+ counters? on (?:it|this [a-z]+|~)), (each opponent [a-z0-9 ]+? unless that player [^,]+)$/.exec(s)) && sub.length === 1 && SAFE.has(sub0.op)
+    && sub0.target && sub0.target.who === 'each_opponent' && sub0.condition && (lr => !!lr && !lr.unread && !!(lr.unlessEither || lr.condRead))(subRd(sub0, a, def)) && e.n && /^for each [a-z+/0-9-]+ counters? on (?:it|this [a-z]+|~)$/i.test(String(e.n.formula || (e.n.of && e.n.of.text) || '').trim())) return { form: 'count', eachUnless: true };
+  // a plain count: "for each X, <effect>" / "<effect> N times"
   if (!sub.length || !sub.every(x => SAFE.has(x.op) && !x.condition)) return null;
   let rest = null, noun = null;
   if ((m = /^(?:then )?for each ([^,]+), (.+)$/.exec(s))) { noun = m[1]; rest = m[2]; }

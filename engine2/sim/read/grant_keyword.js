@@ -139,7 +139,9 @@ function read(e, a, def) {
   if ((rd.kw === 'landwalk' || rd.kw === 'protection') && !param && e.condition && new RegExp('^(?:if a creature you control has|the same is true for) ' + rd.kw + '\\.?$', 'i').test(norm(e.condition.text))) { rd.form = 'family'; return (e.rd = rd); }
   if (rd.kw === 'goad') { rd.form = 'goad'; return (e.rd = rd); }
   if (rd.kw === 'regenerate') { rd.form = 'regenerate'; rd.anyPermanent = !!(f && (f.types || []).length && !f.types.some(x => /^creature$/i.test(x))); return (e.rd = rd); }
-  if (rd.kw === 'prepared') { rd.form = 'prepared'; return (e.rd = rd); }
+  // T39: "Target creature becomes prepared." (Skycoach Waypoint): the designation on the chosen creature (effects.js; 722.3a:
+  // one with no prepare spell stays as it is)
+  if (rd.kw === 'prepared') { rd.form = 'prepared'; if (/^target creature becomes prepared\.?$/i.test(text) && f && (f.types || []).includes('creature') && e.target.n_targets === 1) rd.target = true; return (e.rd = rd); }
   if (rd.kw === 'protection' && /from everything/i.test(param || text) && (/\byou gain\b/i.test(text) || (!text && who === 'you' && !f))) { rd.form = 'player_protection'; return (e.rd = rd); }
   if ((rd.kw === 'hexproof' || rd.kw === 'shroud') && !param && who === 'you' && !f) {
     const words = text || at;

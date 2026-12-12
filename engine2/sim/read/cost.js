@@ -117,6 +117,15 @@ function readAdd(ac, t, def) {
   if (/^convoke\b|^improvise\b|^affinity\b|^emerge\b/i.test(t)) return { kind: 'keyword', kw: lt.split(/\W/)[0] };
   if (REVEAL.test(t)) return { kind: 'reveal' };
   if (BEHOLD.test(t)) return { kind: 'behold' };
+  // T39: "As an additional cost to cast this spell, you may sacrifice any number of nonland permanents." with "This spell costs
+  // {1} less to cast for each permanent sacrificed this way" (Rottenmouth Viper, Torgaar): the picks are made with the cost
+  // (601.2b, 601.2f; Game#castable sacAnyPicks, the person asked in Game#cast) and sacrificed as it is cast (601.2h)
+  { const sa = /^(?:as an additional cost to cast this spell, )?you may sacrifice any number of (nonland permanents|permanents|creatures|artifacts)\.?$/i.exec(t);
+    const SAC_CUT = /^\s*\{\d+\} less to cast for each (?:nonland )?(?:permanent|creature|artifact)s? sacrificed this way$/i;
+    if (sa && def && (def.statics || []).some(r => (r.a.effects || []).some(e => e && e.op === 'cost_reduction' && SAC_CUT.test((e.n && e.n.formula) || ''))) && !(def.additional || []).some(x => x !== ac && /\bsacrifice\b/i.test(x.text || ''))) {
+      const noun = sa[1].toLowerCase();
+      return { kind: 'sac_any', nonland: /^nonland/.test(noun), types: noun === 'creatures' ? ['creature'] : noun === 'artifacts' ? ['artifact'] : null };
+    } }
   if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
   if (ac.alt && ac.kind === 'pay_mana') return { kind: 'pay_mana' };                            // T27: the mana way of an "or" line (Game#castable plans it)
   const p = plainAdd(ac, t);
@@ -461,6 +470,9 @@ function readReduction(e, a, def) {
     else if (e.condition && e.condition.text && !/for each|where x is/i.test(e.condition.text)) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + e.condition.text.slice(0, 120) }; }
     const per = /^\s*\{(\d+)\} less[^.]*for each/i.exec((e.n && e.n.formula) || '');
     out.per = per ? +per[1] : 1;
+    // T39: "This spell costs {1} less to cast for each permanent sacrificed this way" (Rottenmouth Viper): the picks of its
+    // optional "sacrifice any number" line (additional kind sac_any; Game#spellCost counts obj.sacAny)
+    if (/^\s*\{\d+\} less to cast for each (?:nonland )?(?:permanent|creature|artifact)s? sacrificed this way$/i.test((e.n && e.n.formula) || '') && (def && def.additional || []).some(ac => additional(ac, def).kind === 'sac_any')) out.sacWay = true;
     if (e.n && e.n.kind === 'count' && e.n.of && /^party\b|\bin your party\b/i.test(String(e.n.of.text || ''))) out.party = true;   // Sea Gate Colossus (filter.js partySize, 700.8)
     // "for each attacking creature" with no controller named (Ancient Stone Idol): every player's attackers (Game#spellCost)
     if (e.n && e.n.kind === 'count' && e.n.of && !e.n.of.controller && /^attacking creatures?$/i.test(String(e.n.of.text || '').trim())) out.allAttackers = true;
