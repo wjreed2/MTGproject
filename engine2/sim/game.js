@@ -412,6 +412,7 @@ class Game {
       if (e.op !== 'pump') continue;
       const rd = e.rd && e.rd.key === 'each' ? e.rd : PUMP.of(e, ce.rec && ce.rec.a.text);    // read/pump.js
       if (rd.unread || rd.covered || rd.double || rd.switch || rd.colour || rd.crewBonus) continue;
+      if (rd.insteadBy && (ce.holder ? F.condition(this, rd.insteadBy.condition, { src: obj, obj }) : F.condition(sg, rd.insteadBy.condition, { src: ce.src, obj })) === true) continue;   // read/pump.js: replaced by an "instead" pump (So Tiny)
       let pt;
       if (rd.xs) { pt = PUMP.twoValues(sg, rd, { src: ce.src, obj, staticSrc: ce.src }, obj, ch.toughness); if (!pt) continue; }
       else { let k = 0; if (rd.amount) { k = F.quantity(this, rd.n || e.n, { src: obj, obj, staticSrc: ce.src }, null); if (k == null || !Number.isFinite(k)) continue; } pt = PUMP.amounts(rd, k); }

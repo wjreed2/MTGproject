@@ -205,6 +205,7 @@ const READ = [
     return { k: 'control_or', n: num(m[1]), a: sg(m[2]), b: sg(m[3]) };
   }],
   // "as long as you control a Desert or there is a Desert card in your graveyard" (Solitary Camel, Sidewinder Naga): either half
+  [/^(?:if|as long as) you control (an? [a-z ]+?) or an? ([a-z]+) entered the battlefield under your control this turn$/, m => { const a = readText('if you control ' + m[1]), b = m[2] === 'land' ? { k: 'turn', what: 'land_entered' } : readText('if a ' + m[2] + ' entered the battlefield under your control this turn'); return a.k !== 'text' && b.k !== 'text' ? { k: 'either', parts: [a, b] } : null; }],   // Earth Rumble Wrestlers
   [/^(?:activate only )?(?:if|as long as) you control (an? [a-z]+) or there is (an? [a-z]+) card in your graveyard$/, m => { const a = readText('if you control ' + m[1]), b = readText('if there is ' + m[2] + ' card in your graveyard'); return a && b && a.k !== 'text' && b.k !== 'text' ? { k: 'either', parts: [a, b] } : null; }],
   [/^(?:activate only )?(?:if|as long as|when|whenever)?\s*you control (.+?)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1] })],
   // T31: "as long as you have six or more unspent mana" (Ozai, the Phoenix King): the mana in your pool now (filter.js: you.pool)
@@ -429,6 +430,10 @@ const READ_TAIL = [
   [/^(?:as long as )?an opponent has (\w+) or more poison counters$/, m => (num(m[1]) == null ? null : { k: 'opp_poison', n: num(m[1]) })],   // Zealot's Conviction
   [/^as long as an opponent is poisoned$/, () => ({ k: 'opp_poison', n: 1 })],   // Viridian Betrayers
   [/^as long as (?:it|this creature) has (flying|defender|haste|trample|vigilance|reach|deathtouch|lifelink|menace|first strike)$/, m => ({ k: 'self_kw', kw: m[1] })],   // Manor Gargoyle
+  [/^(?:as long as )?(?:it|this creature) has (\w+) or fewer ([a-z+\/0-9-]+) counters on it$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: m[2], cmp: '<=', n: num(m[1]) })],   // Evolved Spinoderm
+  [/^as long as its controller has (\w+) or more cards in their graveyard$/, m => (num(m[1]) == null ? null : { k: 'host_gy', n: num(m[1]) })],   // So Tiny
+  [/^as long as another aura is attached to enchanted creature$/, () => ({ k: 'host_auras', cmp: '>=', n: 2 })],   // Face of Divinity (this Aura and another)
+  [/^(?:as long as )?this creature is enchanted by (exactly )?(\w+)(?: or more)? auras?$/, (m, t) => (num(m[2]) == null ? null : { k: 'self_auras', cmp: m[1] ? '=' : '>=', n: num(m[2]) })],   // Timber Paladin
   [/^as long as its controller controls (another creature|no other creatures)$/, m => ({ k: 'host_ctl_other', neg: /^no/.test(m[1]) })],   // Favorable Destiny, Predator's Gambit
   [/^as long as an? ([a-z]+) card is in your graveyard$/, m => ({ k: 'gy_count', n: 1, words: [m[1]], or: true })],   // Vengeful Firebrand, Windwright Mage
   [/^as long as (?:it|this creature) isn'?t attacking or blocking$/, () => ({ k: 'self_idle' })],   // Intrepid Ace
@@ -1005,6 +1010,17 @@ function readText(text) {
     if (!rd && /^as long as /.test(t) && !WORDS.some(re => re.test(lt)) && !FLOW.some(([re, trim]) => re.test(trim ? raw.trim() : raw))) {
       const r2 = readText('if ' + String(text).trim().replace(/^as long as /i, ''));
       if (r2.k !== 'text' && r2.k !== 'that_pl') { rd = Object.assign({}, r2); delete rd.instead; }   // (not "defending player is …": an attack's, read by read/restriction.js condOf)
+    }
+    // "During your turn, as long as Cloud is equipped" (Cloud, Planet's Champion): both
+    if (!rd && /^during your turn, (?:as long as|if) /.test(t)) { const r4 = readText(String(text).trim().replace(/^during your turn,\s*/i, '')); if (r4.k !== 'text' && r4.k !== 'that_pl') rd = { k: 'and', parts: [{ k: 'your_turn' }, r4] }; }
+    // "as long as it's blocking and you control a snow land" (Snow Devil): two states, each read on its own
+    if (!rd && /^(?:as long as|if) .+ (?:and|or) /.test(t) && !/\b(?:and\/or|either)\b/.test(t)) {
+      const s0 = String(text).trim(), pre = /^(as long as|if) /i.exec(s0)[0], body = s0.slice(pre.length), re = / (and|or) /gi;
+      let m;
+      while (!rd && (m = re.exec(body))) {
+        const a = readText(pre + body.slice(0, m.index)), b = readText(pre + body.slice(m.index + m[0].length));
+        if (a.k !== 'text' && b.k !== 'text' && a.k !== 'that_pl' && b.k !== 'that_pl') rd = { k: m[1].toLowerCase() === 'and' ? 'and' : 'either', parts: [a, b] };
+      }
     }
   }
   rd = rd || { k: 'text' };

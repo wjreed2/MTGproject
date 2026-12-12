@@ -1290,6 +1290,9 @@ function evalRd(g, rd, ctx, src) {
     case 'opp_poison': return g.livingOpps().some(p => ((p.game ? p.game.you.poison : p.poison) || 0) >= rd.n);
     case 'self_kw': return src ? (src.home || g).hasKw(src, rd.kw) : undefined;
     case 'host_ctl_other': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const hg = h.home || g; const r = hg.bf.some(o => o !== h && hg.isCreature(o)); return rd.neg ? !r : r; }
+    case 'host_gy': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; return (h.home || g).you.graveyard.length >= rd.n; }
+    case 'host_auras': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const n = (g.table ? g.table.games : [g]).reduce((s, x) => s + x.bf.filter(o => o.attachedTo === h && o.def.isAura).length, 0); return CMP[rd.cmp](n, rd.n); }
+    case 'self_auras': { if (!src) return undefined; const n = (g.table ? g.table.games : [g]).reduce((s, x) => s + x.bf.filter(o => o.attachedTo === src && o.def.isAura).length, 0); return CMP[rd.cmp](n, rd.n); }
     case 'self_idle': return src ? !src.attacking && !src.blocking : undefined;
     case 'lib_any': return (g.table ? g.table.games.filter(h => !h.dead) : [g]).some(h => h.you.library.length <= rd.n);
     case 'gy_any': return (g.table ? g.table.games : [g]).some(h => h.you.graveyard.length >= rd.n);

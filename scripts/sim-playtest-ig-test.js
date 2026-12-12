@@ -590,6 +590,39 @@ console.log('Intrepid Ace / Isleback Spawn / Swimmer / Warden of the Beyond / Ro
   check('another Knight entered: first strike', me.hasKw(c1, 'first strike'));
   for (const x of ['Intrepid Ace', 'Isleback Spawn', 'Swimmer in Nightmares', 'Warden of the Beyond', 'Roc Hatchling', "Predator's Gambit", 'Swordsworn Cavalier']) check(x + ': no condition flagged', !skipsOf(me, x).some(y => /condition/.test(y)), skipsOf(me, x));
 }
+// ───────────── Spinoderm / So Tiny / Face of Divinity / Timber Paladin / Snow Devil / Cloud / Earth Rumble Wrestlers (39, 12 Dec) ─────────────
+console.log('Evolved Spinoderm / So Tiny / Face of Divinity / Timber Paladin / Snow Devil / Cloud / Earth Rumble Wrestlers');
+{
+  const { t, g, put } = pod([['Evolved Spinoderm', 'So Tiny', 'Face of Divinity', 'Timber Paladin', 'Snow Devil', "Cloud, Planet's Champion", 'Earth Rumble Wrestlers', 'Bonesplitter', 'Savannah Lions', 'Hill Giant'], ['Hill Giant']]);
+  const me = g[0], op = g[1];
+  const sp = put(me, 'Evolved Spinoderm'); me.dirty();
+  check('Spinoderm with four oil counters: hexproof, no trample', ctr(sp, 'oil') === 4 && !me.hasKw(sp, 'trample') && me.hasKw(sp, 'hexproof'), ctr(sp, 'oil'));
+  sp.counters.oil = 2; me.dirty();
+  check('two: trample', me.hasKw(sp, 'trample'));
+  const hg = put(op, 'Hill Giant'), st = put(me, 'So Tiny'); st.attachedTo = hg; me.dirty();
+  check('So Tiny on a Giant, its controller\'s graveyard short: 1/3', pt(hg) === '1/3', pt(hg));
+  for (let i = 0; i < 7; i++) op.move(op.you.library[0], 'graveyard'); op.flush(); me.dirty();
+  check('seven cards in their graveyard: -6/-0 instead of -2/-0 (-3/3)', pt(hg) === '-3/3', pt(hg));
+  const tp = put(me, 'Timber Paladin'); me.dirty();
+  check('Timber Paladin with no Aura: 1/1', pt(tp) === '1/1', pt(tp));
+  const fd = put(me, 'Face of Divinity'); fd.attachedTo = tp; me.dirty();
+  check('one Aura (Face of Divinity, +2/+2): base 3/3, so 5/5; no first strike yet', pt(tp) === '5/5' && !me.hasKw(tp, 'first strike'), pt(tp));
+  const sd = put(me, 'Snow Devil'); sd.attachedTo = tp; me.dirty();
+  check('two Auras: base 5/5 (7/7) and vigilance; Face of Divinity gives first strike and lifelink', pt(tp) === '7/7' && me.hasKw(tp, 'vigilance') && me.hasKw(tp, 'first strike') && me.hasKw(tp, 'lifelink'), pt(tp));
+  const c = put(me, "Cloud, Planet's Champion"), bs = put(me, 'Bonesplitter'); me.dirty();
+  check('Cloud unequipped: no double strike', !me.hasKw(c, 'double strike'));
+  bs.attachedTo = c; me.dirty();
+  check('equipped on your turn: double strike', me.hasKw(c, 'double strike'));
+  t.active = op; me.dirty();
+  check('equipped on another turn: none', !me.hasKw(c, 'double strike'));
+  t.active = me;
+  me.turnLog('perm').length = 0; me.landEnteredKey = null;
+  const ew = put(me, 'Earth Rumble Wrestlers'); me.dirty();
+  check('no land creature, no land entered: Wrestlers 3/4', pt(ew) === '3/4', pt(ew));
+  put(me, 'Forest'); me.dirty();
+  check('a land entered this turn: 4/4 trample', pt(ew) === '4/4' && me.hasKw(ew, 'trample'), pt(ew));
+  for (const x of ['Evolved Spinoderm', 'So Tiny', 'Face of Divinity', 'Timber Paladin', "Cloud, Planet's Champion", 'Earth Rumble Wrestlers']) check(x + ': no condition flagged', !skipsOf(me, x).some(y => /condition/.test(y)), skipsOf(me, x));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {

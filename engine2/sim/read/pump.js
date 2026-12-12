@@ -222,6 +222,13 @@ function parse(def) {
   } };
   for (const k of ['statics', 'triggers', 'activated', 'loyaltyAbilities', 'handAbilities', 'gyAbilities', 'replacements']) for (const r of def[k] || []) if (r && r.a) walk(r.a.effects, r.a.text);
   for (const a of def.abilities || []) walk(a.effects, a.text);
+  // "Enchanted creature gets -2/-0. It gets -6/-0 instead as long as …" (So Tiny): the conditional static pump replaces the one
+  // before it while its condition holds (Game#_chars: rd.insteadBy)
+  const sts = (def.statics || []).map(r => r && r.a).filter(Boolean);
+  for (let i = 1; i < sts.length; i++) {
+    const e = (sts[i].effects || []).find(x => x && x.op === 'pump'), p = (sts[i - 1].effects || []).find(x => x && x.op === 'pump');
+    if (e && p && e.condition && !p.condition && e.rd && p.rd && /\binstead\b/i.test((e.text || '') + ' ' + (sts[i].text || ''))) Object.defineProperty(p.rd, 'insteadBy', { value: e, enumerable: false, configurable: true });
+  }
 }
 
 /**
