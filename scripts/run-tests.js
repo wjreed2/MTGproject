@@ -368,6 +368,7 @@ const TESTS = [
   "sim-part-t27-test.js scripts/fixtures/parts/t27.json",
   "sim-part-t25-test.js",
   "sim-part-t28-test.js",
+  "sim-part-t29-test.js",
   "sim-part-draw-test.js",
   "sim-part-restriction-test.js",
   "sim-part-card_restriction-test.js",

@@ -299,12 +299,13 @@ function substCondition(g, cond) {
 function substCands(g, obj, part) {
   const ok = o => (!part.creature || g.isCreature(o)) && (!part.types || part.types.every(t => o.def.types.has(t)))
     && (!part.colour || (o.def.colors || []).includes(part.colour)) && (!part.nontoken || !o.isToken)
-    && (!part.sub || o.def.subLc.includes(part.sub));
+    && (!part.sub || o.def.subLc.includes(part.sub)) && (!part.kw || g.hasKw(o, part.kw));
   switch (part.kind) {
     case 'sacrifice': return g.bf.filter(o => o !== obj && o.zone === 'battlefield' && ok(o));
     case 'exile': case 'discard': return g.you.hand.filter(o => o !== obj && ok(o));
     case 'return': return g.bf.filter(o => o.zone === 'battlefield' && ok(o));
     case 'tap': return g.bf.filter(o => o.zone === 'battlefield' && !o.tapped && ok(o));
+    case 'opp_gain': return g.table && g.livingOpps ? g.livingOpps().filter(p => p && p.game) : [];   // T29: the opponents who could gain the life (seat entries)
     default: return [];
   }
 }
