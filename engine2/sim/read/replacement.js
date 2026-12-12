@@ -268,7 +268,10 @@ function parse(def) {
   }
   // the opening-hand line, wherever the data filed it (a static ability on Gemstone Caverns; a card-level restriction of kind
   // 'other' on Leyline Axe, Leyline of Sanctity: read/restriction.js otherCard reads that entry as this part's, form 'by')
-  if (!out.openingHand) for (const a of [].concat(def.abilities || [], (def.restrictions || []).filter(r => r && (r.kind || 'other') === 'other'))) { if (!a || a.kind === 'replacement' || !/opening hand/i.test(a.text || '')) continue; for (const x of PD.norm(a.text, def).split('\n')) { const m = OPENING.exec(x.trim().replace(/\.$/, '')); if (m) out.openingHand = { notStarting: !!m[1], counter: m[3] || null, exileOne: !!m[4] }; } }
+  if (!out.openingHand) for (const a of [].concat(def.abilities || [], (def.restrictions || []).filter(r => r && (r.kind || 'other') === 'other'))) { if (!a || a.kind === 'replacement' || !/opening hand/i.test(a.text || '')) continue; for (const x of PD.norm(a.text, def).split('\n')) { const m = OPENING.exec(x.trim().replace(/\.$/, '')); if (m) { out.openingHand = { notStarting: !!m[1], counter: m[3] || null, exileOne: !!m[4] };
+    // T16: the data's own spelling of it in that record (Gemstone Caverns: a branch "If this card is in your opening hand and
+    // you're not the starting player" around the counter and the exile) is this reading's (Game#openingHandActions), never run
+    for (const e of a.effects || []) if (e && e.op === 'branch' && /opening hand/i.test((e.condition && e.condition.text) || '')) try { Object.defineProperty(e, 'rdBy', { value: 'opening_hand', configurable: true, enumerable: false, writable: true }); } catch (_) {} } } }
   def.rdReps = out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
   return def;
 }

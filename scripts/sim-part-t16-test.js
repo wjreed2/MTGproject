@@ -160,6 +160,12 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'nextturn') return x => { x.t.round++; for (const h of x.t.games) h.turnKey = 'y' + x.t.round; };
   // T16: expect "monarchis:<seat>|none"  who is the monarch
   if (kind === 'monarchis') return x => { const w = x.t.games.filter(h => h.you.monarch).map(h => x.SEATS[x.t.games.indexOf(h)]); return { ok: a === 'none' ? !w.length : w.length === 1 && w[0] === a, det: w }; };
+  // T16: expect "tokpt:<seat>:<Name>:<p>:<t>"  exactly one token of that name, with that power / toughness
+  if (kind === 'tokpt') return x => { const g = x.G(a), ts = g.bf.filter(o => o.isToken && o.def.name === b); const ch = ts[0] && g.chars(ts[0]); return { ok: ts.length === 1 && ch.power === +c && ch.toughness === +d, det: ts.length + (ch ? ' ' + ch.power + '/' + ch.toughness : '') }; };
+  // T16: run "opening:<seat>:start|notstart"  the seat's opening-hand actions after mulligans (Game#openingHandActions)
+  if (kind === 'opening') return x => { x.G(a).openingHandActions(b === 'start'); };
+  // T16: expect "pool:<seat>:<units>"  the seat's mana pool is exactly those units (joined, e.g. "RR"; "-" for empty)
+  if (kind === 'pool') return x => { const got = x.G(a).you.pool.slice().sort().join(''); const want = b === '-' ? '' : b.split('').sort().join(''); return { ok: got === want, det: got }; };
   return undefined;
 } });
 process.exit(runTable(table, extra) ? 1 : 0);

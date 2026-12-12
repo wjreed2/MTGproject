@@ -3158,6 +3158,7 @@ class Game {
     // a "this turn" trigger about one object ("Whenever that creature deals combat damage this turn", P24 turn_trigger bound):
     // only that object's events
     if (q.rec && q.rec.bound && !(q.evt && q.rec.bound.has(q.evt.obj))) return null;
+    if (q.rec && q.rec.boundOpp && !(q.evt && q.evt.opp && q.evt.opp.game === q.rec.boundOpp)) return null;   // T16: "… to that player" (Great Train Heist)
     const x = this._exertGate(q);
     if (x === false) return null;
     const { src, rec, evt } = x || q;
@@ -4692,6 +4693,10 @@ class Game {
     // P29: the units a snow source made ("if {S} of any of that spell's colors was spent to cast it", Boreal Outrider)
     { const snow = id => { const s = id != null && this.bf.find(o => o.id === id); return !!(s && s.def.supertypes && s.def.supertypes.has('snow')); };
       obj.spentSnow = units.map((x, i) => (snow(x.src) ? out[i] : null)).filter(Boolean); }
+    // T16: what each unit came from, as it was spent ("if three or more mana from creatures was spent to cast it", Inga and
+    // Esika): floating mana by the source legal.js recorded for it
+    { const fl = taken.slice(); obj.spentKinds = units.map(x => { let s = x.src != null ? this.bf.find(o => o.id === x.src) : null; if (!s && x.src == null) { const k = fl.findIndex(f => f.u === x.u); if (k >= 0) s = fl.splice(k, 1)[0].obj || null; }
+      return s && s.def ? { creature: s.zone === 'battlefield' ? this.isCreature(s) : !!s.def.isCreature, artifact: s.def.types.has('artifact') } : null; }); }
     return out;
   }
   /** The floating mana a payment spends, matched to where it was tapped from (legal.js tapForMana): those records, removed. */

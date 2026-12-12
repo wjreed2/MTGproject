@@ -594,7 +594,11 @@ function announce(g, list, ctx) {
     const walk = (es, depth) => {
       for (const e of es || []) {
         if (ctx.announced.has(e) || (e && e.rdBy)) continue;
-        if (e && e.rdCond === 'turn_when') continue;   // T16: the delayed trigger's own targets are chosen as it triggers (603.7c, 603.3d)
+        if (e && e.rdCond === 'turn_when') {   // T16: the delayed trigger's own targets are chosen as it triggers (603.7c, 603.3d)
+          // …but "Choose target opponent. Whenever … to that player this turn" targets the opponent now, as the spell is cast
+          if (RB.read(e.condition).thatPlayer && /^choose target opponent\. /i.test(String(e.text || '').trim()) && !(ctx.tpPick && ctx.tpPick.has(e))) { const o = g.targetOpp(); (ctx.tpPick = ctx.tpPick || new Map()).set(e, o ? { opp: o } : null); if (o) g.note(`    targeting ${o.game ? o.game.name : 'an opponent'}`); }
+          continue;
+        }
         if (e.op === 'modal' && e.rdUnless) { ctx.announced.add(e); walk(e.modes.options[0], depth + 1); continue; }   // Dwarven Scorcher: not modes (read/damage.js)
         if (e.op === 'modal' && e.rdOnly != null && e.modes && e.modes.options && e.modes.options[e.rdOnly]) { ctx.announced.add(e); walk(e.modes.options[e.rdOnly], depth + 1); continue; }   // Bandit's Talent: not modes (read/discard.js)
         if (e.op === 'modal' && e.modes && e.modes.options) {
@@ -2747,7 +2751,10 @@ const OPS = {
     const back = pw(o), fwd = pw(mine);
     g.note(`    ${mine.def.name} fights ${(o.home || g) !== g ? o.home.name + "'s " : ''}${o.def.name}`);
     // Both at once (701.14b): wither, infect, deathtouch and lifelink of each are read by Game#damageCreature.
-    (mine.home || g).damageCreature(o, fwd, mine);
+    // (T16: the excess damage the other creature is dealt, 120.4a: "If the creature the opponent controls is dealt excess damage
+    // this way", The Last Agni Kai: ctx.excessDealt, as a damage step records it)
+    const pre = exPre(o.home || g, o);
+    exPost(pre, (mine.home || g).damageCreature(o, fwd, mine), ctx, g, mine);
     (o.home || g).damageCreature(mine, back, o);
     g.dirty(); g.sba(); T.settle();
     return true;
@@ -6691,13 +6698,13 @@ function removal(g, e, ctx, act) {
     // Fell the Mighty: one creature is aimed at; every creature with greater power is destroyed (yours too).
     if (ctx.announcing) return false;
     const all = g.bf.filter(o => g.isCreature(o)).concat(T ? g.foreignBf().filter(o => (o.home || g).isCreature(o)) : []);
-    const legal = all.filter(o => !(o.home && o.home !== g && (hexBars(g, o) || o.home.hasKw(o, 'shroud'))));
+    const legal = all.filter(o => !(o.home && o.home !== g && (hexBars(g, o) || o.home.hasKw(o, 'shroud'))) && !(xr && xr.yours && (o.home || g) !== g));   // (T16 Mandate: a creature you control)
     if (!legal.length) return false;
-    const [aim] = g.pilot.chooseCreatures(g, legal, 1, 'power_floor', ctx);
+    const [aim] = g.pilot.chooseCreatures(g, legal, 1, xr && xr.below ? 'power_ceiling' : 'power_floor', ctx);
     if (!aim) return false;
     const floor = (aim.home || g).chars(aim).power;
-    const victims = all.filter(o => (o.home || g).chars(o).power > floor);
-    g.note(`    aimed at ${aim.def.name} (power ${floor}): ${victims.length} creature${victims.length === 1 ? '' : 's'} with greater power destroyed`);
+    const victims = all.filter(o => xr && xr.below ? (o.home || g).chars(o).power < floor : (o.home || g).chars(o).power > floor);
+    g.note(`    aimed at ${aim.def.name} (power ${floor}): ${victims.length} creature${victims.length === 1 ? '' : 's'} with ${xr && xr.below ? 'less' : 'greater'} power destroyed`);
     { const LB = T || g, own = !LB.lookBack; if (own) LB.lookBack = [];       // destroyed at the same time: each sees the others go (603.10a)
       try { for (const o of victims) act(o, g.ownerOf(o)); } finally { if (own) LB.lookBack = null; } }
     ctx.removedAll = (ctx.removedAll || []).concat(victims.filter(o => o.zone !== 'battlefield'));
@@ -8835,6 +8842,8 @@ function dealDamage(g, e, ctx) {
       if (ea.players === 'all' || ea.players === 'you') to.push({ pick: { self: true } });
       if (ea.players === 'all' || ea.players === 'opps' || ea.players === 'others') for (const p of g.livingOpps()) to.push({ pick: { opp: p } });
       if (ea.players === 'opps_but_evt') { const ex = ctx.evt && (ctx.evt.opp || (ctx.evt.victim && g.opps.find(p => p.game === ctx.evt.victim))); for (const p of g.livingOpps()) if (p !== ex) to.push({ pick: { opp: p } }); }   // Kediss: "each other opponent"
+      // T16: "each opponent who discarded their hand this way" (Snort): the discard before it recorded who (ctx.discardedBy)
+      if (ea.players === 'opps_discarded') { if (!ctx.discardedBy) return skip(g, ctx, 'damage: who discarded this way: nothing recorded'); for (const p of g.livingOpps()) if ((ctx.discardedBy.get(p.game) || []).length) to.push({ pick: { opp: p } }); }
       break;
     }
     case 'you': to = [{ pick: { self: true } }]; break;
@@ -8901,7 +8910,20 @@ function dealDamage(g, e, ctx) {
 
 /** Run an effect list. Returns true if anything happened. */
 // X for "mana value X" filters while this list runs: the spell's or ability's X, else its source's paid X.
+// T16: "At the beginning of your end step, choose an opponent. At the beginning of that player's next end step, <effects>"
+// (Faramir, Prince of Ithilien): the opponent is chosen now; the rest is a delayed trigger at that player's next end step
+// (603.7), with that player (ctx.chosenOpp) carried
+const LATER_CHOSEN = /^at the beginning of your end step, choose an opponent\. at the beginning of that player'?s next end step, /i;
+function laterChosen(g, list, ctx) {
+  const p = g.table && g.targetOpp ? g.targetOpp() : null;
+  if (!p || !p.game) return skip(g, ctx, 'choose an opponent: no opponent');
+  const h = p.game, src = ctx.src, text = String(ctx.abilityText || ''), carry = Object.assign(carryOf(ctx), { chosenOpp: p });
+  g.note(`    chooses ${h.name}; at the beginning of ${h.name}'s next end step: ${text.replace(LATER_CHOSEN, '').slice(0, 80)}`);
+  (h.endStep = h.endStep || []).push(() => { if (!g.eliminated && !g.over && src) g.queueDelayed(src, text, { effects: list, carry }); });
+  return true;
+}
 function run(g, list, ctx) {
+  if (ctx.trigger && !ctx.carried && !ctx.announcing && LATER_CHOSEN.test(String(ctx.abilityText || ''))) return laterChosen(g, list, ctx);
   const was = g._runX, holder = g.table || g, srcWas = holder.runSrc, defWas = g._runDef, ctxWas = holder.runCtx;
   holder.runCtx = ctx;                                              // P13b: "… and all permanents attached to creatures" sees what this resolution destroyed (filter.js)
   g._runX = ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid ? ctx.src.xPaid : (ctx.x != null ? ctx.x : was));
@@ -8961,7 +8983,7 @@ function thoseOp(g, e, ctx) {
  * P24 turn_trigger way): its head is read by the trigger reader of its event (read/trigger_<event>.js), its effect is this one.
  */
 function turnWhen(g, e, ctx, rd) {
-  const words = String(e.text || '').trim(), m = /^(?:whenever|when you next) .*? this turn, (.+)$/i.exec(words);
+  const words = String(e.text || '').trim(), m = /(?:^|\. )(?:whenever|when you next) .*? this turn, (.+)$/i.exec(words);
   const eff = Object.assign({}, e, { condition: null, text: m ? m[1].charAt(0).toUpperCase() + m[1].slice(1) : e.text });
   // the effect's words: its own, else the rest of the condition's sentence in the ability's (or the spell's) words
   let said = m ? m[1] : null;
@@ -8969,9 +8991,12 @@ function turnWhen(g, e, ctx, rd) {
     const tail = i >= 0 ? all.slice(i + String(e.condition.text).trim().length).replace(/^,\s*/, '') : ''; said = (/^[^.]*\.?/.exec(tail) || [''])[0].trim(); }
   if (!said) return skip(g, ctx, 'whenever … this turn: no words for its effect');
   const text = rd.head + ', ' + said;
+  // "… to that player": the opponent targeted as the spell was cast, still in the game (608.2b)
+  let boundOpp = null;
+  if (rd.thatPlayer) { const p = ctx.tpPick && ctx.tpPick.get(e); boundOpp = p && p.opp && !p.opp.dead && p.opp.game && !p.opp.game.eliminated ? p.opp.game : null; if (!boundOpp) return skip(g, ctx, 'whenever … to that player: no target opponent'); }
   const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot',
     trigger: { a: { kind: 'triggered', trigger: { event: rd.event, subject: { or_self: true }, controller_scope: /\byou\b/i.test(rd.head) ? 'you' : 'any' }, effects: [eff], text } } }, null);   // ("whenever a creature attacks / dies": anyone's)
-  const rec = em.obj.def.triggers[0]; rec.carry = carryOf(ctx);   // what the effect knew (Song of Blood's milled cards)
+  const rec = em.obj.def.triggers[0]; rec.carry = carryOf(ctx); if (boundOpp) rec.boundOpp = boundOpp;   // what the effect knew (Song of Blood's milled cards)
   if (rd.once) rec.once = true;
   return true;
 }

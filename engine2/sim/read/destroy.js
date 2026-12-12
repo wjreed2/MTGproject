@@ -156,6 +156,11 @@ function classify(e, rd, w0, at, def, a, own) {
   if (/\bexcept creatures chosen this way\b/.test(w + ' ' + lc(f.text))) return set('except_chosen');
   // Fell the Mighty
   if (f.all && /^with power greater than target creature'?s power$/.test(lc(f.text))) return set('power_floor');
+  // T16: "Choose target creature you control. Destroy all creatures with power less than that creature's power." (Mandate of
+  // Abaddon): the same, below the creature you chose (the data files the comparison as the condition and the filter's text)
+  if (f.all && /^choose target creature you control\. destroy all creatures with power less than that creature'?s power\.?$/.test(w) && /^(?:with )?power less than (?:that|the chosen) creature'?s power$/.test(lc(f.text))) {
+    const r = set('power_floor', { below: true, yours: true }); if (e.condition && /^power less than that creature'?s power$/i.test(String(e.condition.text || '').trim())) r.condRead = true; return r;
+  }
   // a replacement's "instead" is the replacement part's (rules.js), not a destroy that runs
   if (a && a.kind === 'replacement') return unread('replacement: ' + w);
   // a lead-in the flow reads ("if you do, …", "when you do, …", "then …"), and a condition the data holds as the effect's

@@ -56,6 +56,10 @@ const norm = t => lc(t).trim().replace(/[.,]$/, '').replace(/^(?!addendum\b)[a-z
 
 /** T16: the event of a "whenever <h> this turn" delayed trigger, or null (not read: the condition stays words). */
 function turnWhen(once, h, raw) {
+  // "Choose target opponent. Whenever a creature you control deals combat damage to that player this turn, …" (Great Train
+  // Heist): about the opponent the effect targets (effects.js announce picks it; the trigger hears only that player)
+  const tp = /^(a creature you control deals|one or more creatures you control deal) combat damage to that player$/.exec(h);
+  if (tp) { const rm = /^whenever (.+?) to that player this turn[.,]?$/i.exec(String(raw || '').trim()); return rm ? { k: 'turn_when', event: 'deal_combat_damage', head: 'Whenever ' + rm[1] + ' to a player', once: false, thatPlayer: true } : null; }
   if (/\b(?:that|target|it|its|this|those|chosen|the)\b/.test(h)) return null;
   let event = null;
   if (once) { if (h === 'attack') event = 'you_attack'; }
@@ -136,6 +140,9 @@ const READ = [
   [/^if this spell was cast from your hand$/, () => ({ k: 'cast_from', zone: 'hand' })],
   [/^if this spell was cast from your hand and you'?ve cast another spell named ([a-z0-9 ,'-]+) this game$/, m => ({ k: 'cast_from', zone: 'hand', named: m[1] })],   // T2: Approach of the Second Sun (Game#cast keeps castNames for the game)
   [/^if this spell was cast from anywhere other than your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true })],
+  // T16: "if the gift was promised and that creature isn't legendary" (Coiling Rebirth): a fact of how the spell was cast and a
+  // condition of its own, both read (an unread second half leaves the whole unread)
+  [/^if (the gift was promised|the gift wasn'?t promised) and (.+)$/, m => { const a = readText('if ' + m[1]), b = readText('if ' + m[2]); return a.k === 'paid' && b.k !== 'text' ? { k: 'and', parts: [a, b] } : null; }],
   [/^if you didn'?t cast it from your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true, own: true })],
   [/^(?:addendum — )?if you cast (?:this spell|it) during your main phase$/, () => ({ k: 'cast_main' })],   // (K8b: "if you cast it", Sentinel's Mark's enters trigger)
   [/^if you control a commander(?: as you cast this spell)?$/, () => ({ k: 'commander' })],
@@ -458,6 +465,19 @@ const READ_TAIL = [
   // T5: "If excess damage was dealt to a permanent this way, create that many …" (Bottle-Cap Blast): the damage step before
   // recorded it (effects.js dealOne: ctx.excessDealt); "that many" is that excess
   [/^if excess damage was dealt to a permanent this way$/, () => ({ k: 'excess_way' })],
+  // T16: "if three or more mana from creatures was spent to cast it" (Inga and Esika): the units the spell was paid with, by
+  // what made each (Game#settleSpent obj.spentKinds)
+  [/^if (\w+) or more mana from (creatures|artifacts) was spent to cast (?:it|that spell|this spell)$/, m => (num(m[1]) ? { k: 'spent_from', n: num(m[1]), kind: m[2] === 'creatures' ? 'creature' : 'artifact' } : null)],
+  // T16: "if that opponent has more life than another of your opponents" (Breena, the Demagogue): the opponent the attack is
+  // about (the attacked player) against the others
+  [/^if that opponent has more life than another of your opponents$/, () => ({ k: 'attacked_more_life' })],
+  // T16: "if none of those creatures attacked you" (Firemane Commando): the attacking player's declared attackers
+  [/^if none of those creatures attacked you$/, () => ({ k: 'none_attacked_you' })],
+  // T16: "you draw a card if they didn't attack you that turn" (Faramir): the opponent chosen before (ctx.chosenOpp), in the
+  // turn whose end step it is (Game#attackedMeLast)
+  [/^if they didn'?t attack you that turn$/, () => ({ k: 'chosen_didnt_attack' })],
+  // T16: after a fight, the other creature's excess (effects.js fight records it: The Last Agni Kai)
+  [/^if the creature (?:the|an) opponent controls is dealt excess damage this way$/, () => ({ k: 'excess_way' })],
   // T5: "If it's a card of the chosen type" (Gathering Stone): the card just looked at / revealed, of the creature type its source chose
   [/^if it'?s a card of the chosen (?:creature )?type$/, () => ({ k: 'last_chosen' })],
   // T5: "If the player is your opponent and has four or more cards in hand" (Fevered Visions: each player's end step)
