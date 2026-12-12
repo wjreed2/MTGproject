@@ -80,7 +80,16 @@ function read(rec, def) {
   try { Object.defineProperty(tr, 'rdState', { value: rd, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
   return rd;
 }
-function parse(def) { for (const rec of (def && def.triggers) || []) if (rec.a && rec.a.trigger && EVENTS.has(rec.a.trigger.event) && !rec.keyword) read(rec, def); }
+function parse(def) {
+  for (const rec of (def && def.triggers) || []) {
+    if (!rec.a || !rec.a.trigger || !EVENTS.has(rec.a.trigger.event) || rec.keyword) continue;
+    // T73: "When you unlock this door, …" filed as state_trigger (Mirror Room): the door's own trigger the etb reader reads
+    // (read/trigger_etb.js door: Game#unlock, and a door cast as the Room enters, 709.5h); the record is moved to that event
+    const t = lc(String(rec.a.text || '').split('\n')[0]).trim(), c = lc(rec.a.trigger.condition && rec.a.trigger.condition.text).trim().replace(/[.,]$/, '');
+    if (/^when you unlock this door, /.test(t) && (!c || c === 'when you unlock this door')) { rec.a.trigger.event = 'etb'; rec.a.trigger.subject = Object.assign({}, rec.a.trigger.subject, { or_self: true }); continue; }
+    read(rec, def);
+  }
+}
 /** Whether the event fits the reading (the event's name already matched rd.hear). */
 function fits(g, rd, evt, src) {
   if (rd.form === 'eoc') return EOC.fought(rd, evt, src);

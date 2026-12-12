@@ -449,6 +449,7 @@ class Table {
         if (o.neutered || o.faceDown) continue;
         if (l.enchanted) { if (o.enchantsPlayer === g) out.push({ l, s, o }); continue; }   // a Curse: only the enchanted player
         if (l.you) { if (s === g) out.push({ l, s, o }); continue; }                         // P44c: Moderation binds its controller only
+        if (l.attached && !o.attachedTo) continue;   // T73: "as long as this Equipment is attached to a creature" (read/restriction.js)
         if (s === g && !l.all) continue; if (l.untapped && o.tapped) continue; if (l.tapped && !o.tapped) continue; out.push({ l, s, o });
       }
     }
@@ -502,6 +503,7 @@ class Table {
     const d = obj.def, ls = this.locksOn(g);
     for (const { l, s, o } of ls) {
       if (l.kind === 'silence' && this.active === s && s !== g) return `${o.def.name}: you can't cast spells during ${s.name}'s turn`;
+      if (l.kind === 'cast_from' && (l.notFrom ? obj.zone !== l.notFrom : l.from.includes(obj.zone))) return `${o.def.name}: you can't cast spells from ${l.notFrom ? 'anywhere other than your hand' : l.from.map(z => (z === 'library' ? 'libraries' : 'graveyards')).join(' or ')}`;   // T73
       if (l.kind === 'sorcery_only' && (this.active !== g || (this.depth || 0) > 0 || !!g.combat || g.phase === 'end')) return `${o.def.name}: you can cast spells only when you could cast a sorcery`;
       if (l.kind === 'no_even' && d.mv % 2 === 0) return `${o.def.name}: you can't cast spells with even mana values`;
       if (l.kind === 'no_cast_named' && o.chosenName && d.name === o.chosenName) return `${o.def.name}: spells named ${o.chosenName} can't be cast`;   // P48

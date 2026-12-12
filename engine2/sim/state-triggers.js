@@ -40,6 +40,8 @@ function readState(rec, def) {
   let m;
   // "you control no Islands" / "you control no other creatures"
   if ((m = /^you control no (other )?([a-z]+)$/.exec(s))) { const k = kindTest(m[2]); if (!k) return null; const other = !!m[1]; return (g, src) => !g.bf.some(o => (!other || o !== src) && !o.phasedOut && k(g, o)); }
+  // T73: "you control seven or more Thrulls" (Endrek Sahr): how many of that kind you control
+  if ((m = /^you control (\w+) or more ([a-z]+)$/.exec(s))) { const n = num(m[1]), k = kindTest(m[2]); if (n == null || !k) return null; return g => g.bf.filter(o => !o.phasedOut && k(g, o)).length >= n; }
   // "there are no creatures on the battlefield"
   if ((m = /^there are no ([a-z]+) on the battlefield$/.exec(s))) { const k = kindTest(m[1]); if (!k) return null; return g => !all(g).some(o => !o.phasedOut && k(g, o)); }
   // "this creature's power is 7 or greater"

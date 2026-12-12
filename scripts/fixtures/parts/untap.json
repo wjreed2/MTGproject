@@ -1518,6 +1518,127 @@
      "skipped": false
     }
    ]
+  },
+  {
+   "card": "Hidden Strings",
+   "variation": "T73 each modal reads its own words (untap read); the card stays a known gap (Game K2_WRONG: same permanent twice, neither not offered)",
+   "text": "You may tap or untap target permanent, then you may tap or untap another target permanent.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "tap": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Hidden Strings",
+     "aim": "me:Hill Giant",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": false
+     }
+    },
+    {
+     "skipped": true
+    }
+   ]
+  },
+  {
+   "card": "Finale of Revelation",
+   "variation": "T73 untap up to five lands as one item of a series (X 10 or more)",
+   "text": "Draw X cards. If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Forest#2"
+    },
+    {
+     "tap": "me:Forest"
+    },
+    {
+     "tap": "me:Island"
+    },
+    {
+     "tap": "me:Plains"
+    },
+    {
+     "tap": "me:Swamp"
+    },
+    {
+     "tap": "me:Mountain"
+    },
+    {
+     "tap": "me:Forest#2"
+    },
+    {
+     "cast": "me:Finale of Revelation",
+     "x": 10,
+     "untapPick": [
+      "me:Forest",
+      "me:Island",
+      "me:Plains",
+      "me:Swamp",
+      "me:Mountain"
+     ]
+    },
+    {
+     "tapped": {
+      "me:Forest": false,
+      "me:Island": false,
+      "me:Plains": false,
+      "me:Swamp": false,
+      "me:Mountain": false,
+      "me:Forest#2": true
+     },
+     "why": "up to five: the sixth stays tapped"
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Finale of Revelation",
+   "variation": "T73 X below 10: the instead branch (and its untap) does not happen",
+   "text": "Draw X cards. If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "tap": "me:Forest"
+    },
+    {
+     "cast": "me:Finale of Revelation",
+     "x": 3
+    },
+    {
+     "tapped": {
+      "me:Forest": true
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
   }
  ]
 }
