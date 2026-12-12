@@ -277,6 +277,34 @@ for (const r of table.qualified) {
   check(`${r.eq}: the qualified equip goes onto ${fitsCmd ? 'the commander' : fitsTok ? 'a creature token' : r.fits}, and ${r.not} was never a choice`, !!info && e.attachedTo === fit && !seen.includes(plain), { info: !!info, on: e.attachedTo && e.attachedTo.def.name, seen: seen.map(o => o.def.name) });
 }
 
+console.log('equip planeswalker (T76, Luxior): onto a planeswalker you control, which then is a creature and not a planeswalker');
+{
+  const { t, g, op, put, lands } = pod(["Luxior, Giada's Gift", 'Jace Beleren', 'Hill Giant'], ['Chandra, Torch of Defiance']);
+  lands(g, BASICS, 2);
+  const jace = put(g, 'Jace Beleren'), giant = put(g, 'Hill Giant'), chandra = put(op, 'Chandra, Torch of Defiance');
+  const lux = put(g, "Luxior, Giada's Gift");
+  const pwRec = lux.def.activated.find(x => /^equip planeswalker/i.test(x.a.text || '')), crRec = lux.def.activated.find(x => /^equip \{3\}/i.test(x.a.text || ''));
+  check('Luxior: "Equip planeswalker {1}" is read (no words:keyword:equip)', !K.unreadOf(lux.def).some(([x]) => x === 'equip'), K.unreadOf(lux.def));
+  const offered = equipOffers(g, "Luxior, Giada's Gift");
+  check('Luxior: both equips offered to the person on their main phase', offered.length >= 2, offered.length);
+  const seen = []; g.pilot.chooseCreatures = (gg, c) => { seen.push(...c); return c.filter(o => o === jace); };
+  const avail0 = g.available(), loy0 = (jace.counters || {}).loyalty || 0;
+  const info = g.activatable(lux, pwRec);
+  if (info) { g.activate(lux, pwRec, info); resolveAll(t); }
+  check('Luxior: equip planeswalker offers only your own planeswalker (not Hill Giant, not the opponent\'s Chandra)', sameSet(seen, [jace]), seen.map(o => ref(g, o)));
+  check('Luxior: attached to Jace Beleren, {1} paid', lux.attachedTo === jace && avail0 - g.available() === 1, { on: lux.attachedTo && lux.attachedTo.def.name, paid: avail0 - g.available() });
+  const ch = g.chars(jace);
+  check(`Luxior: Jace is a creature, +1/+1 for each counter on it (${loy0} loyalty: ${ch.power}/${ch.toughness})`, g.isCreature(jace) && ch.power === loy0 && ch.toughness === loy0, { cr: g.isCreature(jace), p: ch.power, t: ch.toughness });
+  check('Luxior: chandra (the opponent\'s) is untouched', !g.isCreature(chandra) && !op.bf.some(o => o.attachedTo === chandra));
+  // "Equip {3}" is a creature equip: Hill Giant and the now-creature Jace are the choices; it moves to Hill Giant
+  lands(g, BASICS, 2);
+  const seen2 = []; g.pilot.chooseCreatures = (gg, c) => { seen2.push(...c); return c.filter(o => o === giant); };
+  const info2 = g.activatable(lux, crRec);
+  if (info2) { g.activate(lux, crRec, info2); resolveAll(t); }
+  check('Luxior: "Equip {3}" moves it to Hill Giant (creatures you control only)', lux.attachedTo === giant && !seen2.includes(chandra), { on: lux.attachedTo && lux.attachedTo.def.name, seen: seen2.map(o => ref(g, o)) });
+  check('Luxior: Jace is a planeswalker again, not a creature', !g.isCreature(jace) && jace.zone === 'battlefield');
+}
+
 console.log('tails: equip wordings left unread (the lock gives these cards words:keyword:equip)');
 for (const [card, k] of table.tails) {
   const d = defOf(card);

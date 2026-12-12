@@ -126,6 +126,29 @@ SCRIPTS.talisman = (r, label) => {
   check(`${label}: paying Opt ({U}) with it deals 1 damage to you`, life1 - S.g.you.life === 1, life1 - S.g.you.life);
 };
 
+// T76 Jeweled Amulet: "{1}, {T}: Put a charge counter on this artifact. Note the type of mana spent to pay this activation cost." /
+// "{T}, Remove a charge counter from this artifact: Add one mana of this artifact's last noted type."
+SCRIPTS.jeweled = (r, label) => {
+  for (const [land, want] of [['Island', 'U'], ['Mountain', 'R']]) {
+    const S = scene({ card: 'Jeweled Amulet', me: [land] });
+    const { g, card, t } = S;
+    check(`${label}: no charge counter, no noted type: no mana (${land})`, !(srcOf(g, card) || { units: [] }).units.length);
+    const rec = card.def.activated.find(x => /note the type/i.test(x.a.text || ''));
+    const info = g.activatable(card, rec);
+    check(`${label}: the {1} ability is activatable with one ${land}`, !!info);
+    if (!info) continue;
+    g.activate(card, rec, info); settle(t);
+    check(`${label}: a charge counter on it; {${want}} noted (paid with ${land})`, (card.counters || {}).charge === 1 && card.notedMana === want, { c: card.counters, noted: card.notedMana });
+    check(`${label}: "Activate only if there are no charge counters": not again`, (card.tapped = false, g.dirty(), !g.activatable(card, rec)));
+    const s = srcOf(g, card);
+    check(`${label}: it offers one {${want}} (the last noted type)`, !!s && sortU(s.units) === want, { s: s && s.units, sk: [...(g.skips.get(card.def.name) || [])] });
+    for (const l of g.bf) if (l.def.name === land) l.tapped = true; g.dirty();
+    const sp = S.g.you.hand.length;
+    g.you.pool = []; const plan = g.planPay({ generic: 0, pips: [want] });
+    check(`${label}: it pays {${want}}, removing its charge counter`, !!plan && (g.pay(plan), (card.counters || {}).charge === 0), { plan: !!plan, c: card.counters });
+  }
+};
+
 // Exotic Orchard family: what lands could produce, and nothing from lands that only ask the same question (106.7).
 SCRIPTS.couldOrchardLoop = (r, label) => {
   const S = scene({ card: 'Exotic Orchard', opp: ['Exotic Orchard'] });
