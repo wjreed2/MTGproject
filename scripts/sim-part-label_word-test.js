@@ -37,9 +37,9 @@ console.log('reader: which words are labels, and whether the lines under them ar
     ['Daily Bugle Building', 'smear campaign', 'read', 'an activated ability'],
     ['Commissar Severina Raine', 'leading from the front', 'read', 'an attack trigger'],
     ['Commissar Severina Raine', 'summary execution', 'read', 'an activated ability'],
-    ["Council's Judgment", 'will of the council', 'unread', 'voting (701.38) is not modelled'],
-    ['Expropriate', "council's dilemma", 'unread', 'voting'],
-    ["Selvala's Stampede", "council's dilemma", 'unread', 'voting'],
+    ["Council's Judgment", 'will of the council', 'read', 'an object vote (701.38, T69 read/vote.js: the play is in sim-part-vote-test.js)'],
+    ['Expropriate', "council's dilemma", 'unread', 'voting: "the voter" is not read (T69)'],
+    ["Selvala's Stampede", "council's dilemma", 'read', 'a choice vote (T69); its reveal is not'],
     ['Captain Mar-Vell, Space-Born', 'cosmic awareness', 'unread', 'the condition "an opponent has cast a spell this turn" is not read'],
     ['Gyruda, Doom of Depths', 'companion', 'not a label', 'companion has rules (702.139)'],
     ['Case of the Stashed Skeleton', 'solved', 'not a label', 'a Case is solved (719.3c)'],
@@ -55,6 +55,9 @@ console.log('reader: which words are labels, and whether the lines under them ar
     if (want === 'unread') check('…the lock gives it words:keyword:label word', ps.has('words:keyword:label word'), [...ps]);
     if (want === 'not a label' && w !== 'flying' && !AW.WORDS.includes(w)) check(`…the lock keeps keyword:${w}`, ps.has('keyword:' + w), [...ps]);
   }
+  // T69: a vote read whole, on a card the lock still holds back for another part: Selvala's reveal "until you reveal a creature
+  // card for each wild vote" is words:reveal
+  { const d = defOf("Selvala's Stampede"); check("Selvala's Stampede: the vote is read, the reveal is words:reveal (the lock, T69)", L.partsOf(d).has('keyword:label word') && L.partsOf(d).has('words:reveal'), [...L.partsOf(d)]); }
   // a label line that is read, on a card the lock still holds back for another part: Clamavus's amount is filed as a condition
   // ('for each +1/+1 counter on it'); Game#_chars cannot answer it (it records 'static condition') and pumps nothing
   { const d = defOf('Clamavus'); check('Clamavus: the label is read, the static condition is words:condition (the lock, T4)', L.partsOf(d).has('keyword:label word') && L.partsOf(d).has('words:condition'), [...L.partsOf(d)]); }
