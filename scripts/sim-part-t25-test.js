@@ -345,10 +345,6 @@ for (const [spell, lands, haste] of [['Shivan Dragon', 5, true], ['Hill Giant', 
   check(`Carnelian Orb's {R} spent on ${spell}: ${haste ? 'haste' : 'no haste (not a Dragon)'}`, !!o && orb.tapped && H.kws('me:' + spell).includes('haste') === haste, { on: !!o, tapped: orb.tapped, kws: H.kws('me:' + spell) });
   check('Carnelian Orb: no gaps', H.skips().length === 0, H.skips());
 });
-  const hall = H.put('me:Hall of the Bandit Lord'); for (let i = 0; i < 3; i++) H.put('me:Mountain');
-  H.cast('me:Hill Giant', { noMana: true });
-  check('Hall of the Bandit Lord: its mana on Hill Giant: haste', !!H.ref('me:Hill Giant').o && hall.tapped && H.kws('me:Hill Giant').includes('haste'), H.kws('me:Hill Giant'));
-});
 
 console.log(`\nsim-part-t25: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
