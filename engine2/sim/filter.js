@@ -1265,6 +1265,7 @@ const STARTING_LIFE = 40;
 function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
   switch (rd.k) {
+    case 'either': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === true) ? true : vs.every(v => v === false) ? false : undefined; }   // read/branch.js: "A or B"
     case 'may': return true;
     case 'unique_most': {   // P25c (read/branch.js): one living player has more life / controls more of a kind than each other
       const T = g.table, live = T ? T.games.filter(h => !h.eliminated) : [g];

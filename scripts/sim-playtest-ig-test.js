@@ -352,6 +352,19 @@ console.log('Omenport Vigilante / Slickshot Vault-Buster');
   t.active = me;
   for (const n of ['Omenport Vigilante', 'Slickshot Vault-Buster']) check(n + ': nothing flagged', !skipsOf(me, n).length, skipsOf(me, n));
 }
+// ───────────── "as long as you control a Desert or there is a Desert card in your graveyard" (Solitary Camel, Sidewinder Naga) (39, 11 Dec) ─────────────
+console.log('Solitary Camel / Sidewinder Naga');
+{
+  const { g, put } = pod([['Solitary Camel', 'Sidewinder Naga', 'Desert'], ['Hill Giant']]);
+  const me = g[0];
+  const c = put(me, 'Solitary Camel'), n = put(me, 'Sidewinder Naga'); me.dirty();
+  check('no Desert: no lifelink, Naga 3/2', !me.hasKw(c, 'lifelink') && pt(n) === '3/2' && !me.hasKw(n, 'trample'), pt(n));
+  const d = put(me, 'Desert'); me.dirty();
+  check('a Desert on the battlefield: lifelink, Naga 4/2 trample', me.hasKw(c, 'lifelink') && pt(n) === '4/2' && me.hasKw(n, 'trample'), pt(n));
+  me.move(d, 'graveyard'); me.flush(); me.dirty();
+  check('a Desert card in the graveyard: the same', me.hasKw(c, 'lifelink') && pt(n) === '4/2', pt(n));
+  for (const x of ['Solitary Camel', 'Sidewinder Naga']) check(x + ': nothing flagged', !skipsOf(me, x).length, skipsOf(me, x));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
