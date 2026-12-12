@@ -816,6 +816,9 @@ class Table {
   }
   /** "Can't be countered", on the card itself or granted by its controller's permanents (Destiny Spinner). */
   uncounterable(item, bySpell) {
+    // T99: "Spells and abilities can't be countered." (Spider-Punk): any player's permanent, any spell or ability
+    for (const h of this.games) if (!h.eliminated && h.bf.some(o => !o.neutered && !o.faceDown && RS.rdr(o.def).allUncounterable)) return true;
+    if (item.kind !== 'spell' || !item.obj) return false;
     const d = item.obj.def;
     // T36: "Spells you control can't be countered by blue or black spells this turn" (Autumn's Veil): only a spell of those colours
     { const u = item.g.uncounterableBy; if (u && u.key === this.turnId() && bySpell && bySpell.def && (bySpell.def.colors || []).some(c => u.colours.includes(c))) return true; }
@@ -1354,7 +1357,7 @@ class Table {
       if (v === g || v.eliminated) continue;
       v.turnKey = 'o' + g.seat + ':' + this.round; v._phase('opp');
       v.actingOpp = v.opps.find(p => p.game === g);
-      v.you.drawnThisTurn = 0; v.you.spellsThisTurn = 0; v.you.castLog = []; v.you.creatureSpellsThisTurn = 0; v.diedThisTurn = 0; v.attackedThisTurn = false; v.oppLossTurn = 0; v.tokensThisTurn = 0; v.lifeGainTurn = 0;
+      v.you.drawnThisTurn = 0; v.you.spellsThisTurn = 0; v.you.instSorcSpellsThisTurn = 0; v.you.castLog = []; v.you.creatureSpellsThisTurn = 0; v.diedThisTurn = 0; v.attackedThisTurn = false; v.oppLossTurn = 0; v.tokensThisTurn = 0; v.lifeGainTurn = 0;
     }
     g.actingOpp = null;
   }

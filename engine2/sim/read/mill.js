@@ -113,6 +113,13 @@ function classify(e, rd, w0, a, def) {
   // "if <condition>, that player mills ten cards instead" with the condition on the effect (Exhibition Tidecaller): runList
   // checks the condition and the "instead" (the plain mill beside it does not happen then)
   if ((e.condition || underBranch(a, e)) && (m0 = /^if [^,]+, (.+?) instead$/.exec(w)) && plain(m0[1])) return set('mill', Object.assign(plain(m0[1]), { instead: true }));
+  // T99: "Any number of target players each mill two cards. If you're the monarch, each of those players mills ten cards
+  // instead." (Court of Cunning): under the branch, the same target players (effects.js millSeats: the earlier mill's picks);
+  // runList skips the first mill when the branch's condition holds (608.2c, RB.insteadOf)
+  { const m1 = /^each of those players mills? (.+?) instead$/.exec(w);
+    const prev = m1 && underBranch(a, e) && listOf(a.effects, []).find(x => x !== e && x.op === 'mill' && x.rd && x.rd.who === 'target_players');
+    const pl = m1 && plain('each player mills ' + m1[1]);
+    if (prev && pl) { const r = set('mill', Object.assign(pl, { who: 'those_tp' })); Object.defineProperty(r, 'tpOf', { value: prev, enumerable: false, writable: true, configurable: true }); return r; } }
   // a replacement's "instead" (Court of Cunning's monarch line, the dredge-like riders): not this part's to do
   if (/\binstead\b/.test(w)) return unread(w);
   // "you may mill two cards", "target player mills three cards", "half their library, rounded down"; the one clause of a

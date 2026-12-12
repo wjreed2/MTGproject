@@ -52,7 +52,16 @@ function wordsOf(e, a, def) {
   const ss = norm(a && a.text).split(/(?<=\.)\s+|\n|\s*•\s*/).map(s => s.replace(/\.$/, '').trim())
     .map(s => s.replace(/^[^:"]*?:\s+/, m => (/[{}]|^[+−-]?\d|\b(?:sacrifice|discard|pay|tap|untap|exile|remove)\b/.test(m) ? '' : m)).replace(/^[a-z!' ]+ — /, '').replace(/^[ivx]+(?:, [ivx]+)* — /, ''))
     .filter(s => /\bfights?\b|\bfight\b/.test(s));
-  return ss.length === 1 ? ss[0] : own.replace(/^fights\b/, 'it fights');
+  // T99: the fight lives only in a quoted ability the card grants ('creatures you control gain "{1}: This creature fights target
+  // creature you don't control."': The Grand Evolution): that ability's own sentence, its cost aside (the granted ability, not
+  // the granting one, is what fights; it is read with its own words when it is activated)
+  if (!own && ss.length && ss.every(x => /["\u201c]/.test(x))) {
+    const outside = norm(a && a.text).replace(/["“][^"”]*["”]/g, ' ');
+    const qs = (norm(a && a.text).match(/["“][^"”]*["”]/g) || []).map(q => q.slice(1, -1).replace(/\.$/, '').trim()).filter(q => /\bfights?\b/.test(q));
+    if (!/\bfights?\b/.test(outside) && qs.length === 1) { const q = qs[0].replace(/^[^:]*:\s+/, m => (/[{}]/.test(m) ? '' : m)); if (!/[.:]/.test(q)) return q; }
+  }
+  if (ss.length === 1) return ss[0];
+  return own.replace(/^fights\b/, 'it fights');
 }
 
 function readWords(s) {
