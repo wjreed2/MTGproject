@@ -312,6 +312,20 @@ for (const [spell, sw] of [['Bleed Dry', 4], ["Ob Nixilis's Cruelty", 3]]) {
   check('the creature it kills goes to exile, not the graveyard', op.you.exile.includes(w) && !op.you.graveyard.includes(w), [names(op.you.exile), names(op.you.graveyard)]);
   check('nothing flagged', !skipsOf(me, spell).length, skipsOf(me, spell));
 }
+// ───────────── "as long as (you had) another creature enter(ed) the battlefield under your control this turn" (39, 11 Dec) ─────────────
+console.log('Saddled Rimestag / Bellowing Elk / Bristlebane Outrider');
+{
+  const { g, put } = pod([['Saddled Rimestag', 'Bellowing Elk', 'Bristlebane Outrider', 'Hill Giant'], ['Hill Giant']]);
+  const me = g[0];
+  const r = put(me, 'Saddled Rimestag'), e = put(me, 'Bellowing Elk'), b = put(me, 'Bristlebane Outrider');
+  me.turnLog('perm').length = 0; me.turnLog('perm').push({ def: r.def, obj: r }); me.dirty();
+  check('only the Rimestag entered: it stays 2/2 (not itself), the Elk has trample (another did)', pt(r) === '2/2' && me.hasKw(e, 'trample'), [pt(r), me.hasKw(e, 'trample')]);
+  me.turnLog('perm').length = 0; me.dirty();
+  check('nothing entered: the Elk has no trample, the Outrider is 3/5', !me.hasKw(e, 'trample') && pt(b) === '3/5', pt(b));
+  put(me, 'Hill Giant'); me.dirty();
+  check('another creature entered: Rimestag 4/4, Elk trample + indestructible, Outrider 5/5', pt(r) === '4/4' && me.hasKw(e, 'trample') && me.hasKw(e, 'indestructible') && pt(b) === '5/5', [pt(r), pt(b)]);
+  for (const n of ['Saddled Rimestag', 'Bellowing Elk', 'Bristlebane Outrider']) check(n + ': nothing flagged', !skipsOf(me, n).length, skipsOf(me, n));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
