@@ -4465,7 +4465,10 @@ const OPS = {
       }
       case 'static_now': {
         let did = false;
-        for (const x of e.sub) did = !!OPS[x.op](g, Object.assign({}, x, { target: e.target, duration: e.duration || x.duration, text: x.text || text }), ctx) || did;
+        const T = g.table || g, was = T._curYourTurn;
+        if (rd.yourTurn) T._curYourTurn = g;   // T32: "During your turn, …" (Restless Spire): the grants hold on g's turn only
+        try { for (const x of e.sub) did = !!OPS[x.op](g, Object.assign({}, x, { target: e.target, duration: e.duration || x.duration, text: x.text || text, condition: rd.yourTurn ? undefined : x.condition }), ctx) || did; }
+        finally { T._curYourTurn = was; }
         return did;
       }
       // "Until end of turn, whenever a creature you control with power 2 or less deals combat damage to a player, draw a card"
@@ -5445,6 +5448,7 @@ const OPS = {
     if (rd.form === 'life_lock') {
       if (ctx.announcing) return false;
       if (rd.unread) return skip(g, ctx, 'life total can\'t change for a duration other than until your next turn: not modelled');
+      if (rd.until === 'eot') { g.lifeLockEot = g.table ? g.table.turnId() : 'solo'; g.note(`    until end of turn, ${g.name}'s life total can't change`); return true; }   // T32 (Flare of Fortitude)
       if (g.lifeLock == null || g.lifeLock < (g.turnSeq || 0)) g.note(`    until ${g.name}'s next turn, ${g.name}'s life total can't change`);
       g.lifeLock = g.turnSeq || 0;
       return true;

@@ -278,6 +278,10 @@ function staticOf(a, e, def) {
   { const gm = !Object.keys(f).length && /\bemblem with "([a-z]+?)s you control have '/.exec(text);
     if (gm && SUBS().has(gm[1])) f = { sub: [gm[1].charAt(0).toUpperCase() + gm[1].slice(1)], controller: 'you', all: true }; }
   const types = (f.types || []).map(lc);
+  // T32: the card's own keyword filed as a grant with no target and no other words ("Changeling" on Changeling Wayfinder): the
+  // keyword's own part reads and plays it (def.keywords, cards.js KEYWORDS_MODELLED; changeling: def.changeling)
+  { const kw = lc(a.text).trim().replace(/\.$/, '');
+    if (!e.target && !a.applies_to && !e.text && def && def.keywords && def.keywords.has(kw) && lc(e.keyword) === kw && require('../cards').KEYWORDS_MODELLED.has(kw)) return { kind: 'own_keyword', kw }; }
   // "… has all activated abilities of …": def.inherits, Game#inheritFrom / grantedAbilities / manaRecs
   { const ih = def && inheritOf(a.text, def); if (ih) return { kind: 'inherit', inherit: ih }; }
   // "You may spend mana as though it were mana of any color [to …]" (Chromatic Orrery, Agatha's Soul Cauldron): read/spend_any.js,
@@ -535,6 +539,9 @@ function formOf(a, e, def) {
   // Assembles the Titans' chapter III): g.pwTwiceKey, read by Game#loyaltyOptions (the static "each turn" is restriction.js rdr.pwTwice)
   if (/^you may activate the loyalty abilities of planeswalkers you control twice this turn rather than only once\.?$/i.test(text.trim())) return { form: 'pw_twice' };
   if (/^(then )?goad (target|each|all|up to|that|it\b|them\b)/i.test(text.trim())) return { form: 'goad' };
+  // T32: 'becomes … with "During your turn, this creature has first strike."' (Restless Spire): keyword grants that hold during its
+  // controller's turn only (Game#addMod yourTurn, Game#chars)
+  if (gr && gr.kind === 'static' && sub.length && sub.every(x => x.op === 'grant_keyword' && x.keyword && x.condition && /^during your turn$/i.test(String(x.condition.text || '').trim())) && /^during your turn, (?:this creature|it) has [a-z ,]+\.?$/i.test(text.trim()) && untilOf(e) === 'eot' && !e.condition && obj && obj.or_self) return { form: 'static_now', yourTurn: true };
   if (gr && gr.kind === 'static' && sub.length && sub.every(x => (x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword) || restrictionKeywords(x, { text })) && !sub.some(x => x.condition)) return untilOf(e) === 'eot' && !e.condition && !/ and each other /i.test(String((obj && obj.text) || '')) ? { form: 'static_now' } : null;   // for good, or "unless …": not read
   const until = untilOf(e);
   { const m = /^whenever a creature you control (?:with power (\d+) or less )?deals combat damage to a player, .+$/i.exec(text.trim());

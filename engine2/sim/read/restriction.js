@@ -127,6 +127,9 @@ const LOCKS = [
   // T18 (122.1, 122.6): "Players can't get counters." (Solemnity: every player's): Game#givePlayerCounter and the direct poison
   // paths (infect, toxic, poisonous) ask Game#playerCounterBan.
   [/(?:^|\n|\. )players can'?t get counters\./i, m => ({ kind: 'no_player_counters', all: true, words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
+  // T32 (606.3): "Players can't activate planeswalkers' loyalty abilities." (The Immortal Sun: every player's, its controller's
+  // too). Game#loyaltyOptions asks Table#cantActivateWhy; legal.js offers none.
+  [/(?:^|\n|\. )players can'?t activate (?:planeswalkers'? )?loyalty abilities(?: of planeswalkers)?\./i, m => ({ kind: 'no_loyalty', all: true, words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
   [/your opponents can'?t gain life/i, () => ({ kind: 'no_lifegain' })],
   [/players can'?t gain life/i, () => ({ kind: 'no_lifegain', all: true })],
   [/each opponent can'?t draw more than one card each turn/i, () => ({ kind: 'one_draw' })],
@@ -455,7 +458,7 @@ function onResolution(e, at, ot) {
       if (/^you have no maximum hand size for the rest of the game$/.test(w)) return { form: 'nomax', until: 'game' };
       if (/^you have no maximum hand size until your next turn$/.test(w)) return { form: 'nomax', until: 'next_turn' }; }
   }
-  if (/\byour life total can'?t change\b/i.test(t) && who === 'you' && !(e.target && e.target.object)) return e.duration === 'until_your_next_turn' ? { form: 'life_lock' } : { form: 'life_lock', unread: t };
+  if (/\byour life total can'?t change\b/i.test(t) && who === 'you' && !(e.target && e.target.object)) return e.duration === 'until_your_next_turn' ? { form: 'life_lock' } : e.duration === 'eot' ? { form: 'life_lock', until: 'eot' } : { form: 'life_lock', unread: t };   // T32: "Until end of turn, …" (Flare of Fortitude)
   if (/^it can'?t be blocked by creatures of that colou?r this turn\.?$/i.test(t)) return { form: 'no_block_colour' };
   if (/^(?:this creature|it|~) assigns no combat damage this turn\.?$/i.test(t)) return { form: 'no_combat_dmg' };
   // P54d: "That permanent loses indestructible until end of turn" (Rebel Salvo: the words filed on the object, none on the effect)
@@ -871,6 +874,10 @@ function printed(def) {
     // T24 (Forge Anew): "During your turn, you may activate equip abilities any time you could cast an instant." (Game#equipFlashNow)
     // and Leonin Shikari's, on any turn ('any')
     equipFlash: (m => (m ? (m[1] ? 'turn' : 'any') : undefined))(/(?:^|\n|\. )(during your turn, )?you may activate equip abilities any time you could cast an instant\./i.exec(text)),
+    // T32 (Teferi, Master of Time; 606.3): "You may activate loyalty abilities of ~ on any player's turn any time you could cast an
+    // instant." Its own loyalty abilities only (Game#instantLoyalty(obj), live/legal.js); once a turn still holds (Game#loyKey).
+    selfInstantLoyalty: (() => { const short = String(def.name || '').split(/,| \/\/ /)[0].trim().toLowerCase();
+      const t = lc(def.text).split(short).join('~'); return /(?:^|\n|\. )you may activate loyalty abilities of (?:~|this planeswalker) on any player'?s turn any time you could cast an instant\./.test(t) || undefined; })(),
     pwTwice: /(?:^|\n|\. )you may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once\./i.test(text),
     // Flickering Ward: "This effect doesn't remove this Aura" (table.js protTexts, 704.5m).
     keepsAura: /this effect doesn'?t remove/i.test(text),
