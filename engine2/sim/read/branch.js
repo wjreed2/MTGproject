@@ -205,7 +205,7 @@ const READ = [
     return { k: 'control_or', n: num(m[1]), a: sg(m[2]), b: sg(m[3]) };
   }],
   // "as long as you control a Desert or there is a Desert card in your graveyard" (Solitary Camel, Sidewinder Naga): either half
-  [/^(?:if|as long as) you control (an? [a-z]+) or there is (an? [a-z]+) card in your graveyard$/, m => { const a = readText('if you control ' + m[1]), b = readText('if there is ' + m[2] + ' card in your graveyard'); return a && b && a.k !== 'text' && b.k !== 'text' ? { k: 'either', parts: [a, b] } : null; }],
+  [/^(?:activate only )?(?:if|as long as) you control (an? [a-z]+) or there is (an? [a-z]+) card in your graveyard$/, m => { const a = readText('if you control ' + m[1]), b = readText('if there is ' + m[2] + ' card in your graveyard'); return a && b && a.k !== 'text' && b.k !== 'text' ? { k: 'either', parts: [a, b] } : null; }],
   [/^(?:activate only )?(?:if|as long as|when|whenever)?\s*you control (.+?)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1] })],
   // T31: "as long as you have six or more unspent mana" (Ozai, the Phoenix King): the mana in your pool now (filter.js: you.pool)
   [/^(?:if|as long as) you have (\w+) or more unspent mana$/, m => (num(m[1]) == null ? null : { k: 'pool', n: num(m[1]) })],
@@ -423,6 +423,13 @@ const READ_TAIL = [
   [/^if there are (\w+) or more cards exiled with (?:this \w+|~|it)$/, m => (num(m[1]) == null ? null : { k: 'exiled_n', n: num(m[1]) })],   // River Song's Diary
   [/^as long as (?:equipped|enchanted) creature is (un)?tapped$/, m => ({ k: 'host_tapped', neg: !!m[1] })],   // Sword of the Paruns
   [/^(?:as long as )?the top card of your library is (white|blue|black|red|green)$/, m => ({ k: 'top_colour', c: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],   // Vampire Nocturnus (its "as long as" lost)
+  [/^(?:as long as )?(?:this creature|it) has (\w+) or more counters on it$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: null, cmp: '>=', n: num(m[1]) })],   // Warden of the Inner Sky (its "as long as" lost)
+  [/^(?:as long as|if) (?!(?:enchanted|equipped|target|that|another|each|a|an|this|it)\b)([a-z][a-z ,'-]*?|he|she) is equipped$|^if (?:he|she)'s equipped$/, (m, t, raw) => (!m[1] || /^(?:he|she)$/.test(m[1]) || nameWord(m[1].split(' ')[0], raw) ? { k: 'self_equipped' } : null)],   // Raksha Golden Cub, Whiplash
+  [/^as long as any player controls (an? .+)$/, m => ({ k: 'any_control', clause: m[1] })],   // Knight of Grace / Knight of Malice
+  [/^(?:as long as )?an opponent has (\w+) or more poison counters$/, m => (num(m[1]) == null ? null : { k: 'opp_poison', n: num(m[1]) })],   // Zealot's Conviction
+  [/^as long as an opponent is poisoned$/, () => ({ k: 'opp_poison', n: 1 })],   // Viridian Betrayers
+  [/^as long as (?:it|this creature) has (flying|defender|haste|trample|vigilance|reach|deathtouch|lifelink|menace|first strike)$/, m => ({ k: 'self_kw', kw: m[1] })],   // Manor Gargoyle
+  [/^as long as its controller controls another creature$/, () => ({ k: 'host_ctl_other' })],   // Favorable Destiny
   [/^as long as this [a-z]+ has (\w+) or more counters on it$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: null, cmp: '>=', n: num(m[1]) })],
   // Thassa's Oracle: "If X is greater than or equal to the number of cards in your library"; Mechanized Production: "if you
   // control eight or more artifacts with the same name as one another" (P26e)
