@@ -876,6 +876,34 @@
 "answers": {
 "pay_unless": true
 }
+},
+{
+"card": "Ian the Reckless",
+"variation": "T81 one may over two damage effects (to you and any target): the AI weighs both and takes it",
+"text": "Whenever Ian the Reckless attacks, if it's modified, you may have it deal damage equal to its power to you and any target.",
+"seats": 2,
+"steps": [
+{
+"put": "me:Ian the Reckless"
+},
+{
+"addCounters": {
+"me:Ian the Reckless": {
+"+1/+1": 1
+}
+}
+},
+{
+"fire": "me:Ian the Reckless",
+"aim": "op"
+},
+{
+"count": {
+"me:life": 37,
+"op:life": 37
+}
+}
+]
 }
 ]
 }
