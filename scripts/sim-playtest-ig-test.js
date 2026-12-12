@@ -794,6 +794,21 @@ console.log('Wolverine, Best There Is condition');
   check('…he dealt damage to the Wurm: true', F.condition(me, c, { src: w }) === true);
 }
 
+// ───────────────────────────── Nature's Chosen condition ─────────────────────────────
+console.log("Nature's Chosen condition");
+{
+  const { t, g, put } = pod([["Nature's Chosen", 'Savannah Lions', 'Grizzly Bears'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0];
+  const lion = put(me, 'Savannah Lions'), bear = put(me, 'Grizzly Bears'), nc = put(me, "Nature's Chosen");
+  const c = { text: 'Activate only if enchanted creature is white and untapped' };
+  nc.attachedTo = lion;
+  check('Nature\'s Chosen: on an untapped white creature — true', F.condition(me, c, { src: nc }) === true);
+  lion.tapped = true;
+  check('…tapped: false', F.condition(me, c, { src: nc }) === false);
+  nc.attachedTo = bear;
+  check('…on an untapped green creature: false', F.condition(me, c, { src: nc }) === false);
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
