@@ -376,7 +376,7 @@ function read(e, a, def, where, ptext, prev, effs) {
   // T25: the printed subtypes of a "<P/T> <colour> <Subtypes> artifact creature token" the data's type line lost ("create a 1/1
   // colorless Sculpture Treasure artifact creature token", Vraska, Soul of Stone: the data has "Artifact Creature — Treasure"):
   // the token has every subtype the words give it (111.4), in their order.
-  if (!rd.unread && tok && tok.types && /—/.test(tok.types) && tok.pt) {
+  if (!rd.unread && tok && tok.types && /—/.test(tok.types) && /^\d+\/\d+$/.test(String(tok.pt || '').trim())) {
     const COLW = '(?:white|blue|black|red|green|colorless)';
     const m = new RegExp('\\bcreates? (?:a|an|one|two|three|four|five|x|\\d+|that many) (?:tapped )?' + lc(tok.pt).replace('/', '\\/') + ' (?:' + COLW + '(?:,? (?:and )?' + COLW + ')* )?([a-z][a-z\' ]*?) ((?:legendary )?(?:snow )?(?:artifact |enchantment )*creature) tokens?\\b').exec(t || aw);
     if (m) {

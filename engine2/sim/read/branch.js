@@ -944,7 +944,8 @@ const isDid = (cond, who) => { const rd = read(cond); return !!rd && rd.k === 'd
 /** A reflexive trigger (603.12): "when you do" / "when they do" / "when that player does", alone. */
 /** RF3: "you may pay {2}. When you do" as one condition (Halana, Kessig Ranger; Snaremaster Sprite): the payment, then a
  *  reflexive trigger (603.12). Mana (no X, no energy) and life only: { mana, life }; any other action: null. */
-const reflexPay = cond => { const m = cond && /^you may pay ((?:\{[^}]+\})+)(?: and (\d+) life)?\. when you do,?$/i.exec(norm(cond.text)); if (!m) return null;
+const reflexPay = cond => { { const a = cond && /^you may pay any amount of \{([wubrgc])\}\. when you do,?$/i.exec(norm(cond.text)); if (a) return { any: a[1].toUpperCase() }; }   // T25: Leyline Tyrant (effects.js flow 9)
+  const m = cond && /^you may pay ((?:\{[^}]+\})+)(?: and (\d+) life)?\. when you do,?$/i.exec(norm(cond.text)); if (!m) return null;
   if (/^(?:\{e\})+$/i.test(m[1]) && !m[2]) return { energy: m[1].length / 3 };            // energy (107.14): the player's counters
   if (/^\{x\}$/i.test(m[1]) && !m[2]) return { x: true };                                  // X chosen and paid as it resolves; X is the trigger's
   return !/\{(?:x|e)\}/i.test(m[1]) ? { mana: m[1].toUpperCase(), life: +m[2] || 0 } : null; };

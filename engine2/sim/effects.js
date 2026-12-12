@@ -9297,7 +9297,11 @@ function runList0(g, list, ctx) {
         const k = Math.max(0, Math.min(max, g.pilot.chooseManaAmount ? g.pilot.chooseManaAmount(g, ctx.src, c, max, e) : 0) | 0);
         if (!k) { ctx.prevDid = false; continue; }
         g.pay(g.planPay(parseCost(('{' + c + '}').repeat(k)))); g.note(`    pays {${c}} × ${k}`);
-        const did = run(g, [Object.assign({}, e, { condition: null, n: { kind: 'fixed', value: k } })], ctx); ctx.prevDid = did; any = any || did; continue;
+        // T25: then the reflexive trigger (603.12) goes on the stack, its target chosen then, "that much" the amount paid
+        const what = String(ctx.abilityText || e.text || '').replace(/^.*?\bwhen (?:you|they|that player) do(?:es)?,\s*/i, '');
+        const eff = Object.assign({}, e, { condition: null, n: { kind: 'fixed', value: k } }); COV.alias(eff, e);
+        g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${what || 'its reflexive trigger'}`, { effects: [eff], carry: carryOf(ctx), evt: ctx.evt });
+        ctx.prevDid = true; any = true; continue;
       } }
     // Tempting offer whose offer is several effects ("Then each opponent may draw a card and create a 1/1 white Rabbit creature
     // token. For each opponent who does, …", Tempt with Bunnies): the effects for each opponent with "may", then the repeat read

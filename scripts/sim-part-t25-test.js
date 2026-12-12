@@ -223,5 +223,22 @@ for (const [forest, island, ok] of [[true, true, true], [false, true, false], [t
   if (ok) { H.aim(g, 'op:Hill Giant'); g.cast(o, info); H.settle(); check('Submerge (free): the target creature on top of its owner\'s library', H.G('op').you.library[0] && H.G('op').you.library[0].def.name === 'Hill Giant', H.G('op').you.library.slice(0, 2).map(x => x.def.name)); }
 });
 
+// ── Leyline Tyrant: "you may pay any amount of {R}. When you do, it deals that much damage to any target" (603.12) ──────────
+console.log('pay any amount of {R}, then a reflexive trigger: read/branch.js reflexPay any, effects.js flow 9');
+for (const [ai, k] of [[true, 3], [false, 2], [false, 0]]) row(`Leyline Tyrant ${ai} ${k}`, () => {
+  const H = mk({ me: ['Leyline Tyrant'], op: [], op2: [] }, { ai, cards });
+  const o = H.put('me:Leyline Tyrant'), g = H.G('me');
+  check('Leyline Tyrant: the condition read as a payment then a reflexive trigger', JSON.stringify(require('../engine2/sim/read/branch').reflexPay(o.def.triggers.map(r => r.a).find(a => /dies/.test(a.text)).effects[0].condition)) === '{"any":"R"}');
+  for (let i = 0; i < 3; i++) g.you.pool.push('R');
+  if (ai) g.pilot.chooseManaAmount = (gg, src, c, max) => Math.min(max, k); else H.ans.mana_amount = k;
+  H.aim(g, 'player:op2');
+  const life = ['me', 'op', 'op2'].map(s => H.G(s).you.life);
+  g.destroy(o); H.settle();
+  const d = ['me', 'op', 'op2'].map((s, i) => life[i] - H.G(s).you.life);
+  check(`Leyline Tyrant (${ai ? 'AI' : 'person'}) pays ${k}: seat 3 takes ${k}, the others none (WHO)`, d[0] === 0 && d[1] === 0 && d[2] === k, { d, asked: H.asked });
+  if (k) check('Leyline Tyrant: the damage is a reflexive trigger of its own (603.12), the target chosen then', H.log(/Leyline Tyrant triggers \(delayed\)/, 50).length === 1, H.log(/Leyline/, 10));
+  check('Leyline Tyrant: no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\nsim-part-t25: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
