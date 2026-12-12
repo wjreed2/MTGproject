@@ -144,7 +144,7 @@ function qualOf(q, find) {
   if (eat(/\s+(?:with a|that each have a) basic land type/)) find.basicType = true;
   // "with the same name as that creature" (Remembrance): the trigger's object (the handler's env.sameName; read() keeps
   // it only for a dies trigger)
-  if (eat(/\s+with the same name as (?:that (?:card|creature|artifact|enchantment|land|permanent|spell)|the exiled card)(?=$| )/)) find.sameName = 'that';
+  if (eat(/\s+with the same name as (?:that (?:card|creature|artifact|enchantment|land|permanent|spell)|the exiled card|the chosen card)(?=$| )/)) find.sameName = 'that';
   // "with that name" / "with the chosen name": the card name chosen before it (Memoricide; the handler's env.chosenName)
   if (eat(/\s+with (?:that|the chosen) name(?=$| )/)) find.nameOf = 'chosen';
   // "with flash" (Mystical Teachings), "with deathtouch, hexproof, reach, or trample" (Mwonvuli Beast Tracker), "with
@@ -482,7 +482,15 @@ function read(e, a, def, done) {
       const before = all.slice(0, all.indexOf(e));
       if (/^whenever [^,]*\bcreature\b[^,]*\bdies\b/.test(at)) rd.sameRef = 'evt';
       else if (before.some(x => ['exile', 'counter_spell', 'destroy'].includes(x.op))) rd.sameRef = perExiled ? 'all' : 'done';
-      else rd.unread = 'search qualifier: with the same name as that card (no record of that card)';
+      else {
+        // T50: "<player> reveals their hand. You choose a nonland card from it. Search that player's … same name as that card"
+        // (Shimian Specter, Lobotomy): read/reveal.js leaves the choice to this search (rd.rider); the searcher picks the card
+        // from that player's hand here (rd.handPick: the card's qualifier), then searches for its name
+        const rv = before.filter(x => x.op === 'reveal').pop(), rw = rv ? String(rv.text || at).toLowerCase() : '';
+        const hp = rv && rv.rd && rv.rd.form === 'hand' && rv.rd.rider === 'search_library' && /\byou choose (a|an) (nonland card|card other than a basic land card|card) from it\b/.exec(rw);
+        if (hp) { rd.sameRef = 'handPick'; rd.handPick = { nonland: hp[2] === 'nonland card', notBasicLand: hp[2] === 'card other than a basic land card' }; }
+        else rd.unread = 'search qualifier: with the same name as that card (no record of that card)';
+      }
     }
     // "Choose a nonland card name. Search …" with no choose step of its own in the data (Memoricide): the search chooses it
     if (!rd.unread && rd.find && rd.find.nameOf === 'chosen' && !all.some(x => x.op === 'choose' && x.choice === 'card_name')) {

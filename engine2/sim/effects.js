@@ -4298,7 +4298,12 @@ const OPS = {
       // "with the same name as that creature / card / spell": the trigger's object, or what the step before exiled, destroyed or
       // countered; "for each card exiled this way": each of them (env.sameNames)
       if (rd.find && rd.find.sameName) {
-        if (rd.sameRef === 'all') { env.sameNames = new Set(prior.filter(o => o && o.def).map(o => (o.frontDef || o.def).name)); if (!env.sameNames.size) { g.note('    nothing was exiled: nothing to search for'); continue; } }
+        if (rd.sameRef === 'handPick') {   // T50: the searcher chooses the card from that player's revealed hand (read/search_library.js rd.handPick)
+          const q = rd.handPick, pool = lib.you.hand.filter(o => o && o.def && !(q.nonland && o.def.isLand) && !(q.notBasicLand && o.def.isLand && o.def.supertypes && o.def.supertypes.has('basic')));
+          const pk = pool.length ? ((g.pilot.chooseFromHand ? g.pilot.chooseFromHand(g, lib, pool, 1, { src: ctx.src, forName: true }) : pool.slice(0, 1)) || [])[0] : null;
+          if (!pk) { g.note(`    no card chosen from ${lib.name}'s hand: nothing to search for`); continue; }
+          g.note(`    ${g.name} chooses ${pk.def.name} from ${lib.name}'s hand`); env.sameName = (pk.frontDef || pk.def).name;
+        } else if (rd.sameRef === 'all') { env.sameNames = new Set(prior.filter(o => o && o.def).map(o => (o.frontDef || o.def).name)); if (!env.sameNames.size) { g.note('    nothing was exiled: nothing to search for'); continue; } }
         else {
           if (!sameRef || !sameRef.def) { g.skip(cardName(ctx), 'search: no "that card" on record for the same name'); continue; }
           env.sameName = (sameRef.frontDef || sameRef.def).name;

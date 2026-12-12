@@ -499,6 +499,242 @@
    "ans": {
     "word": "Bird"
    }
+  },
+  {
+   "card": "Lobotomy",
+   "variation": "search 'same name as that card / the chosen card' after '<player> reveals their hand. You choose a <kind> card from it' (T50 handPick): target player op (two Hill Giants: hand and library); the person picks Hill Giant from op's hand; every Hill Giant op has in hand, graveyard and library is exiled; op2's is not (WHO, 3 seats)",
+   "decks": {
+    "me": [
+     "Lobotomy"
+    ],
+    "op": [
+     "Hill Giant x2",
+     "Llanowar Elves"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    [
+     "me:Lobotomy",
+     "hand"
+    ],
+    [
+     "op:Hill Giant",
+     "hand"
+    ],
+    [
+     "op:Llanowar Elves",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Lobotomy",
+     "aim": "player:op"
+    }
+   ],
+   "expect": {
+    "count": {
+     "op:Hill Giant@exile": 2,
+     "op:Hill Giant@hand": 0,
+     "op:Hill Giant@library": 0,
+     "op:Llanowar Elves@hand": 1,
+     "op2:Hill Giant@library": 1,
+     "op2:Hill Giant@exile": 0
+    },
+    "asked": [
+     "hand_pick:"
+    ],
+    "skips": 0
+   },
+   "ans": {
+    "hand_pick": "Hill Giant"
+   }
+  },
+  {
+   "card": "Lobotomy",
+   "variation": "search 'same name as that card / the chosen card' after '<player> reveals their hand. You choose a <kind> card from it' (T50 handPick): the person picks Llanowar Elves instead: only it is exiled",
+   "decks": {
+    "me": [
+     "Lobotomy"
+    ],
+    "op": [
+     "Hill Giant x2",
+     "Llanowar Elves"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    [
+     "me:Lobotomy",
+     "hand"
+    ],
+    [
+     "op:Hill Giant",
+     "hand"
+    ],
+    [
+     "op:Llanowar Elves",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Lobotomy",
+     "aim": "player:op"
+    }
+   ],
+   "expect": {
+    "count": {
+     "op:Hill Giant@exile": 0,
+     "op:Llanowar Elves@exile": 1,
+     "op:Hill Giant@hand": 1
+    },
+    "skips": 0
+   },
+   "ans": {
+    "hand_pick": "Llanowar Elves"
+   }
+  },
+  {
+   "card": "Lobotomy",
+   "variation": "search 'same name as that card / the chosen card' after '<player> reveals their hand. You choose a <kind> card from it' (T50 handPick): 'other than a basic land card': only a basic in hand, nothing is chosen, nothing exiled",
+   "decks": {
+    "me": [
+     "Lobotomy"
+    ],
+    "op": [
+     "Hill Giant x1",
+     "Forest x1"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    [
+     "me:Lobotomy",
+     "hand"
+    ],
+    [
+     "op:Forest",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Lobotomy",
+     "aim": "player:op"
+    }
+   ],
+   "expect": {
+    "count": {
+     "op:Forest@hand": 1,
+     "op:Forest@exile": 0,
+     "op:Hill Giant@exile": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Shimian Specter",
+   "variation": "search 'same name as that card / the chosen card' after '<player> reveals their hand. You choose a <kind> card from it' (T50 handPick): combat damage to op; the person picks the nonland Hill Giant; op's Hill Giants exiled, op2's kept (WHO)",
+   "decks": {
+    "me": [
+     "Shimian Specter"
+    ],
+    "op": [
+     "Hill Giant x2",
+     "Forest"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Shimian Specter",
+    [
+     "op:Hill Giant",
+     "hand"
+    ],
+    [
+     "op:Forest",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Shimian Specter",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "count": {
+     "op:Hill Giant@exile": 2,
+     "op:Hill Giant@hand": 0,
+     "op:Forest@hand": 1,
+     "op2:Hill Giant@exile": 0
+    },
+    "skips": 0
+   },
+   "ans": {
+    "hand_pick": "Hill Giant"
+   }
+  },
+  {
+   "card": "Shimian Specter",
+   "variation": "search 'same name as that card / the chosen card' after '<player> reveals their hand. You choose a <kind> card from it' (T50 handPick): the AI seat picks; a nonland card is exiled with every copy",
+   "decks": {
+    "me": [
+     "Shimian Specter"
+    ],
+    "op": [
+     "Hill Giant x2",
+     "Forest"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Shimian Specter",
+    [
+     "op:Hill Giant",
+     "hand"
+    ],
+    [
+     "op:Forest",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Shimian Specter",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "count": {
+     "op:Hill Giant@exile": 2,
+     "op:Forest@hand": 1
+    },
+    "skips": 0
+   },
+   "ai": true
   }
  ]
 }

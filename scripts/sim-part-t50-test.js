@@ -126,6 +126,7 @@ for (const r of table.rows) {
     for (const [s, n] of Object.entries(x.hand || {})) check(`${label}: ${s} has ${n} cards in hand`, H.G(s).you.hand.length === n, H.G(s).you.hand.map(o => o.def.name));
     for (const [s, v] of Object.entries(x.colors || {})) { const R = H.ref(s), cs = R.o ? ['W', 'U', 'B', 'R', 'G'].filter(c => (R.g.chars(R.o).colors || R.o.def.colors || []).includes(c)).join('') : null; check(`${label}: ${s} is ${v || 'colourless'}`, cs === v, cs); }   // T50
     { const F = require('../engine2/sim/filter'); for (const [k, neg] of [['subs', false], ['noSubs', true]]) for (const [s, ts] of Object.entries(x[k] || {})) { const R = H.ref(s), has = ts.map(t => !!R.o && F.hasSub(R.g, R.o, t)); check(`${label}: ${s} ${neg ? 'is none of' : 'is'} ${ts}`, has.every(h => h !== neg), has); } }   // T50
+    for (const [k, n] of Object.entries(x.count || {})) { const [sz, z] = k.split('@'), [seat, nm] = sz.split(':'), g = H.G(seat), m = (z === 'battlefield' ? g.bf : g.you[z]).filter(o => o.def.name === nm).length; check(`${label}: ${n} ${nm} in ${seat}'s ${z}`, m === n, m); }   // T50: count { "seat:Name@zone": n }
     if (x.skips != null) check(`${label}: ${x.skips} gaps`, H.skips().length === x.skips, H.skips());
     for (const re of x.log || []) check(`${label}: log /${re}/`, H.log(new RegExp(re), 400).length > 0);
     for (const re of x.noLog || []) check(`${label}: no log /${re}/`, H.log(new RegExp(re), 400).length === 0, H.log(new RegExp(re), 5));
