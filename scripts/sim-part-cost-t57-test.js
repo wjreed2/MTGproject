@@ -199,7 +199,9 @@ console.log('3. cast this card from your graveyard: the condition, and lines the
 {
   const { g, put } = pod(['Quilled Greatwurm', 'Sabin, Master Monk', 'Their Number Is Legion']);
   const qg = put(g, 'Quilled Greatwurm', 'graveyard'), sb = put(g, 'Sabin, Master Monk', 'graveyard'), tn = put(g, 'Their Number Is Legion', 'graveyard');
-  check('Quilled Greatwurm: "by removing six counters … in addition" is not run: not castable from the graveyard for its mana cost, words:cost:alternative', !g.castSelfOk(qg) && RC.unreadAlternative(qg.def));
+  // T108: the line is read now (castSelf extra; mode 'gyextra', rows in scripts/sim-part-t108-test.js): still never cast from
+  // the graveyard for its mana cost alone, and with no counters to remove not castable from there at all
+  check('Quilled Greatwurm: "by removing six counters … in addition" is read: not castable from the graveyard for its mana cost alone, nor with no counters to remove', !g.castSelfOk(qg) && !RC.unreadAlternative(qg.def) && !!qg.def.castSelfExtra && !g.gyExtraOk(qg));
   check('Sabin, Master Monk: "using its blitz ability" is not run: not cast from the graveyard for its mana cost, words:cost:alternative', !g.castSelfOk(sb) && RC.unreadAlternative(sb.def));
   check('Their Number Is Legion: plain line read and castable', g.castSelfOk(tn) && !RC.unreadAlternative(tn.def));
 }
