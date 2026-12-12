@@ -3856,7 +3856,7 @@ const OPS = {
     // that card"; suspend, 702.62): a card in exile has counters too (122.1)
     // T6: and "exile … card from that player's graveyard and put a page counter on it" (Tasha, the Witch Queen: the data names
     // the card in exile): the card the exile just before it exiled (ctx.last only: a repeat's earlier rounds are not "it")
-    const exIt = rd.form === 'put' && rd.kind && rd.kind !== 'time' && e.target && e.target.object && e.target.object.zone === 'exile';
+    const exIt = rd.form === 'put' && rd.kind && rd.kind !== 'time' && ((e.target && e.target.object && e.target.object.zone === 'exile') || rd.inExile);   // (T97: rd.inExile, Mari)
     if ((rd.kind === 'time' && (rd.form === 'put' || rd.form === 'with_return')) || exIt) {
       const cs = [...new Set([].concat(ctx.last || [], exIt ? [] : ctx.exiled || []))].filter(o => o && o.zone === 'exile');
       if (cs.length) {
@@ -4156,6 +4156,18 @@ const OPS = {
       if (have < n) { g.note(`    can't pay ${n} energy (has ${have})`); return false; }
       if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'you may pay ' + n + ' energy')) return false;
       pc.energy = have - n; g.note(`    pays ${n} energy`); g.dirty();
+      return true;
+    }
+    // T97: "remove a hit counter from a card that player owns in exile" (Mari): that player = the event's player (combat damage)
+    if (rd.form === 'exile_card') {
+      if (ctx.announcing) return false;
+      const ep = ctx.evt && (ctx.evt.opp || ctx.evt.player), h = rd.owner === 'that' && ep ? (ep.you ? ep : ep.game || null) : null;
+      if (!h) return skip(g, ctx, 'remove counters: no player for "that player": ' + (e.text || ''));
+      const cands = h.you.exile.filter(o => ((o.counters || {})[kind] || 0) > 0);
+      if (!cands.length) { g.note(`    no card ${h.name} owns in exile has a ${kind} counter`); return false; }
+      if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `remove a ${kind} counter from a card ${h.name} owns in exile`)) return false;
+      const o = cands.length === 1 ? cands[0] : ((g.pilot.chooseCards(g, cands, 1, 'remove_counter', `${ctx.src ? ctx.src.def.name + ': ' : ''}remove a ${kind} counter from which card?`) || []).find(x => cands.includes(x)) || cands[0]);
+      o.counters = Object.assign({}, o.counters); o.counters[kind] -= 1; g.note(`    removes a ${kind} counter from ${o.def.name} in exile`); g.dirty();
       return true;
     }
     if (rd.form === 'player') {

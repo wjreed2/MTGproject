@@ -386,6 +386,7 @@ function modOf(e, a, W, def) {
     else if (/\bdouble\b|\btwice\b/.test(amt)) mod.mult = 2;
     else if ((m = /that (?:much )?damage plus (\d+|one|two|three)\b/.exec(amt))) mod.add = numOf(m[1]);
     else if (/that much damage plus x, where x is [^.]*'s power/.test(amt)) mod.addPower = true;
+    else if ((m = /that much damage plus an amount of damage equal to the number of ([a-z+\/-]+) counters on (?:this (?:enchantment|artifact|creature|permanent)|~)(?: instead)?$/.exec(amt))) mod.addCtr = m[1];   // T97 (Fated Firepower)
     else return { unread: 'damage replacement amount: ' + amt.slice(0, 60) };
   } else return { unread: 'damage replacement: ' + t.slice(0, 70) };
   if (to == null) return { unread: 'damage replacement to: ' + t.slice(0, 70) };
