@@ -1025,6 +1025,15 @@ function makePilot(options) {
       if (mode === 'jumpstart' && !g.you.hand.some(x => keepValue(g, x) <= 3)) continue;
       add(o, mode);
     }
+    // T108: "You may cast this card from your graveyard by <costs> in addition to paying its other costs" (def.castSelfExtra):
+    // when the extra costs are spare: life well above the danger line, discards the hand can spare, sacrifices of a token or
+    // a cheap permanent (the counters and graveyard cards are paid as they come)
+    for (const o of g.you.graveyard) {
+      const ex = o.def.castSelfExtra; if (!ex || o.def.isLand) continue;
+      const spare = ex.every(p => p.k === 'life' ? g.you.life - p.n >= 15 : p.k === 'discard' ? g.you.hand.filter(x => keepValue(g, x) <= 3).length >= p.n
+        : p.k === 'sac' ? g.gyExtraSacCands(p, o).some(x => x.isToken || (!x.isCommander && (x.def.mv || 0) <= 2)) : true);
+      if (spare) add(o, 'gyextra');
+    }
     if (g.syncExiledWith) g.syncExiledWith();
     for (const o of g.you.exile) if (!o.def.isLand && g.exilePlayable(o)) add(o, 'exile');
     for (const c of g.castFromOptions()) { const pr = priority(g, c.obj); if (pr > 0 && !(reserve && avail - c.info.cost.generic - c.info.cost.pips.length < reserve)) out.push({ obj: c.obj, info: c.info, pr: pr + 3, mark: c.mark }); }

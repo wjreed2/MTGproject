@@ -227,7 +227,8 @@ function buildDef(entry) {
   // Reminder text does not count: "(You may cast this card from your graveyard for its flashback cost…)" is flashback, with its own cost and exile.
   // T57: read/cost.js castSelf reads the whole line (a condition, a cost in addition or instead, "using its … ability"): a tail
   // it cannot run leaves the card not castable from there (was: castable for its mana cost whatever the line said).
-  { const cs = require('./read/cost').castSelf(def); def.castSelfFrom = cs && cs.zones ? cs.zones : null; def.castSelfCond = cs && cs.cond ? cs.cond : null; }
+  { const cs = require('./read/cost').castSelf(def); def.castSelfFrom = cs && cs.zones && !cs.extra ? cs.zones : null; def.castSelfCond = cs && cs.cond ? cs.cond : null;
+    def.castSelfExtra = cs && cs.extra ? cs.extra : null; }   // T108: "by <costs> in addition to …": castable mode 'gyextra' only
   def.backDef = null;
   const TWO_HALVES = def.layout === 'split' || def.layout === 'adventure';   // either half may be cast: split cards, Rooms, adventures
   if (face && def.otherFaces.length && (def.layout === 'transform' || def.layout === 'modal_dfc' || TWO_HALVES) && !entry.isBack) {
