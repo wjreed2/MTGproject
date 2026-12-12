@@ -230,6 +230,9 @@ function classify(e, rd, w, at, def, a) {
     // card it stopped on stays in exile, the rest go back and that library is shuffled (`shuffleRest`)
     const shuffleRest = /, then shuffles the rest into their library$/.test(w) || undefined;
     const untilType = untilTypeOf(shuffleRest ? w.replace(/, then shuffles the rest into their library$/, '') : w);
+    // (held back, T56: reading it changes Wand of Wonder, whose "up to X" from its d20 table is not read either (play_from_zone
+    // max 99), and the card lock refuses the change on edhrec-mrhouse-dice; it keeps its old reading until that X is read)
+    if (shuffleRest && HOLD_SHUFFLE_REST) return set('library', { all, bottom, whose, untilNonland: false, look, pick: look ? 1 : null, heldBack: 'shuffle_rest' });
     if (shuffleRest && !untilType) { rd.unread = 'until: ' + w; return set('unread'); }
     if (shuffleRest) return set('library', { all, bottom, whose, untilNonland: false, untilType, shuffleRest, look: null, pick: null });
     // T56: the condition the data filed is the until clause itself (Codie): read here, not a gate
@@ -343,6 +346,7 @@ function untilUnread(w, rd, e) {
   if (/\btop x cards\b/.test(w) && !(e && e.n && typeof e.n === 'object' && (e.n.formula || e.n.kind === 'x' || e.n.of))) return 'top x: ' + w;
   return null;
 }
+const HOLD_SHUFFLE_REST = true;   // T56: see 'held back' above
 const UNTIL_TYPES = ['instant', 'sorcery', 'creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent'];
 /** "until you / they exile a legendary card / an instant, sorcery, or creature card / a nonland permanent card" (the end of the
  * words): { any: [types] | null, legendary, nonland }, or null when the words hold anything else */
