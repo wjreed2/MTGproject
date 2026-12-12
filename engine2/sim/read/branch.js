@@ -979,6 +979,8 @@ function readText(text) {
       const it = String(text).trim().replace(/^activate only /i, ''), inner = readText(it);
       if (inner.k !== 'text' || words({ text: it }).some(Boolean)) rd = { k: 'inner', text: it };
     }
+    // a static's condition with its "as long as" lost (Butcher's Cleaver: "equipped creature is a Human"): read with it
+    if (!rd && /^(?:equipped|enchanted) (?:creature|permanent) is /.test(t)) { const r3 = readText('as long as ' + String(text).trim()); if (r3.k !== 'text') rd = r3; }
     // a static's "as long as <state>" no pattern knows as such: the same state as "if <state>" asks (Brightspear Zealot "as long as
     // you've cast two or more spells this turn", First-Time Flyer "as long as there's a Lesson card in your graveyard")
     if (!rd && /^as long as /.test(t) && !WORDS.some(re => re.test(lt)) && !FLOW.some(([re, trim]) => re.test(trim ? raw.trim() : raw))) {
