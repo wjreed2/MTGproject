@@ -259,7 +259,15 @@ function read(e, a, def, where, cl, bw, effs) {
   }
 
   // ── not a draw: chosen cards put into the hand ──
-  if (/\bseparates? (?:those cards|them|the revealed cards) into two piles\b/.test(kwWords) || /\bpiles?\b/.test(formula + ' ' + t)) { rd.form = 'piles'; return rd; }
+  if (/\bseparates? (?:those cards|them|the revealed cards) into two piles\b/.test(kwWords) || /\bpiles?\b/.test(formula + ' ' + t)) { rd.form = 'piles'; rd.who = 'you';
+    // T19: "An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard"
+    // (Fact or Fiction): effects.js drawPiles asks the separating opponent and you (rd.shape 'fof'); other pile wordings keep
+    // the old one-sided split and stay flagged by the reading check
+    if (/\ban opponent separates (?:those cards|them|the revealed cards) into two piles\. put one pile into your hand and the other into your graveyard\b/.test(lc(at))) rd.shape = 'fof';
+    return rd; }
+  // T19: a wordless draw after "look at the top card of your library. If it's a <kind> card, you may reveal it and put it into
+  // your hand" (Sarinth Steelseeker): that card, put into the hand, not drawn
+  if (!t && e.n && e.n.kind === 'fixed' && e.n.value === 1 && /\blook at the top card of your library\. if it'?s an? [a-z ]+? card, you may reveal it and put it into your hand\b/.test(lc(at))) { rd.form = 'to_hand'; rd.who = 'you'; rd.zone = 'library'; rd.anaphor = 'it'; rd.afterReveal = true; return rd; }
   if (e.zone_from === 'library' || e.zone_from === 'exile' || TO_HAND.test(t) || /^(?:the rest|one pile|that pile)$/.test(formula)) {
     rd.form = 'to_hand'; rd.who = 'you'; rd.zone = e.zone_from || 'library';
     if (formula === 'the rest') rd.rest = true;                    // "put the rest into your hand": every card left

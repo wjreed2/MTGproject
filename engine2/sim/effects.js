@@ -43,6 +43,15 @@ const cardName = ctx => (ctx.src ? (ctx.src.def.frontName || ctx.src.def.name) :
  * pile is as poor as possible (every split tried, valued with your own pilot's card values); you take the
  * better pile.
  */
+/** T19: the pile split that leaves `forG` (who chooses) the least: one pile (the AI separator's, pilot.chooseSeparatePiles). */
+function pileSplit(forG, cards) {
+  const v = cards.map(o => Math.max(0.1, (forG.pilot.cardValue ? forG.pilot.cardValue(forG, o) : 1) || 0.1));
+  let best = null;
+  for (let mask = 0; mask < (1 << cards.length); mask++) { let a = 0, b = 0; for (let i = 0; i < cards.length; i++) if (mask & (1 << i)) a += v[i]; else b += v[i]; const take = Math.max(a, b); if (!best || take < best.take) best = { mask, take }; }
+  return cards.filter((_, i) => !!(best.mask & (1 << i)));
+}
+/** T19: the value of a pile for its chooser (pilot.choosePile). */
+function pileValue(g, cs) { return cs.reduce((n, o) => n + Math.max(0.1, (g.pilot.cardValue ? g.pilot.cardValue(g, o) : 1) || 0.1), 0); }
 function factOrFiction(g, cards) {
   const v = cards.map(o => Math.max(0.1, (g.pilot.cardValue ? g.pilot.cardValue(g, o) : 1) || 0.1));
   let best = null;
@@ -1652,6 +1661,7 @@ function drawOp(g, e, ctx) {
 /** "…Put that card / N of them into your hand" (121.1: not a draw): from the cards an earlier look, reveal or mill picked. */
 function drawToHand(g, e, ctx, rd) {
   if (ctx.announcing) return false;
+  if (rd.afterReveal && ctx.prevDid === false) return false;   // T19: "you may reveal it and put it into your hand": not revealed, not put
   if (rd.anaphor === 'it' && ctx.revealHit !== undefined && ctx.revealed) {
     const o = ctx.revealHit; ctx.revealHit = null;
     if (!o || o.zone !== 'library') return false;
@@ -1685,7 +1695,21 @@ function drawPiles(g, e, ctx, rd) {
   if (ctx.announcing) return false;
   const cands = (ctx.revealed || []).filter(o => o.zone === 'library');
   if (!cands.length) return false;
-  const picked = factOrFiction(g, cands);
+  // T19 (Fact or Fiction): "An opponent separates those cards into two piles": you choose the opponent (the person is
+  // asked), that player separates them (pilot.chooseSeparatePiles; a person opponent is asked), then you choose the pile to
+  // put into your hand (pilot.choosePile; the person is asked). Goldfish (no table): the AI split of old.
+  let picked;
+  const opps = g.table && rd.shape === 'fof' ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+  if (opps.length) {
+    const sep = (opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, 'separates the cards into two piles') : opps[0]) || opps[0];
+    const h = sep.game;
+    let pa = h.pilot.chooseSeparatePiles ? h.pilot.chooseSeparatePiles(h, cands, g, ctx.src) : null;
+    if (!Array.isArray(pa)) pa = [];
+    pa = cands.filter(o => pa.includes(o)); const pb = cands.filter(o => !pa.includes(o));
+    const k = g.pilot.choosePile ? g.pilot.choosePile(g, pa, pb, ctx.src) : 0;
+    picked = k === 1 ? pb : pa;
+    g.note(`    ${h.name} separates: ${pa.map(o => o.def.name).join(', ') || 'nothing'} | ${pb.map(o => o.def.name).join(', ') || 'nothing'}; ${g.name} takes ${picked.map(o => o.def.name).join(', ') || 'nothing'}`);
+  } else picked = factOrFiction(g, cands);
   for (const o of picked) g.move(o, 'hand');
   ctx.last = picked; ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
   return picked.length > 0;
@@ -10442,4 +10466,4 @@ for (const op of Object.keys(OPS)) {
     return r;
   };
 }
-module.exports = { rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
+module.exports = { pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };

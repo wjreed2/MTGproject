@@ -1167,6 +1167,15 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose ${up ? 'up to ' : ''}${k} to keep (the rest are ${(opts && opts.verb) || 'destroyed'})`, cands: cs, min: up ? 0 : k, max: k, dflt: ai.chooseKeepN(g, cs, n, src, opts), source: src });
     },
     /** T19: "They put two +1/+1 counters on a creature they control" (Gluntch): the person picks one of their creatures. */
+    /** T19: the person separates an opponent's revealed cards into two piles (Fact or Fiction): the cards of the first pile. */
+    chooseSeparatePiles(g, cards, forG, src) {
+      return D.choose({ what: 'pile', text: `${src ? src.def.name + ': ' : ''}separate these cards into two piles for ${forG.name}: choose the cards of the first pile (the rest are the second)`, cands: cards, min: 0, max: cards.length, dflt: ai.chooseSeparatePiles(g, cards, forG, src), source: src }) || [];
+    },
+    /** T19: the person chooses the pile to put into their hand. */
+    choosePile(g, a, b, src) {
+      const nm = p => p.map(o => o.def.name).join(', ') || 'nothing';
+      return D.pickOne({ what: 'pile', card: src, text: `${src ? src.def.name + ': ' : ''}put which pile into your hand?`, options: ['Pile 1: ' + nm(a), 'Pile 2: ' + nm(b)], dflt: ai.choosePile(g, a, b, src) });
+    },
     chooseCounterHome(g, cs, n, kind, src) {
       if (cs.length <= 1) return cs[0] || null;
       return D.choose({ what: 'counter_home', text: `${src ? src.def.name + ': c' : 'C'}hoose a creature you control to put ${n} ${kind} counter${n === 1 ? '' : 's'} on`, cands: cs, min: 1, max: 1, dflt: [ai.chooseCounterHome(g, cs, n, kind, src)], source: src })[0] || ai.chooseCounterHome(g, cs, n, kind, src);
