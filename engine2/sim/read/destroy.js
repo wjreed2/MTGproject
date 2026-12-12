@@ -218,6 +218,12 @@ function classify(e, rd, w0, at, def, a, own) {
     if (me && !f.mv_cmp && !/equal to/.test(lc(f.text))) { const AM = require('./amount').read({ kind: 'variable', formula: me[1] });
       if (!AM || AM.unread) return unread(w);
       rd.mvEq = me[1]; w = w.slice(0, me.index); } }
+  // T53: "destroy up to X target nonblack creatures, where X is the number of verse counters on this enchantment" (Vile Requiem,
+  // Rumbling Crescendo, Serra's Liturgy): the number of targets is the data's amount (e.n kind 'x' with that formula), counted by
+  // read/amount.js (P35) as the ability is put on the stack; the words go once the amount reads them
+  { const mx = /^(destroy up to x target [^,]+), where x is (the number of [a-z0-9+\/ -]+?)(?:\. (?:they|it) can'?t be regenerated)?$/.exec(w);
+    if (mx && e.n && e.n.kind === 'x' && lc(e.n.formula) === mx[2] && e.target && e.target.up_to) { const AM = require('./amount').read({ kind: 'variable', formula: mx[2] });
+      if (AM && !AM.unread) { rd.nX = mx[2]; w = w.replace(', where x is ' + mx[2], ''); } } }
   // P13c: "destroy all creatures target player / target opponent controls" (Rain of Daggers, Mogg Infestation): only the
   // chosen player's (runList ctx.tpNow); the handler reads tpWhose and records a gap when no player was chosen
   if (f.all && (who === 'target_player' || who === 'target_opponent') && /\btarget (?:player|opponent) controls\b/.test(w)) {
