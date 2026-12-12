@@ -2930,6 +2930,8 @@ const OPS = {
       // gain_control beside it targeted
       const it = csEventItem(T, ctx) || [...(ctx.picked || new Map())].filter(([k]) => k && k.op === 'gain_control' && k.rd && k.rd.form === 'spell').map(([, v]) => (v || [])[0])[0] || null;
       if (!it || !T.stack.includes(it)) return false;
+      // T93: "if it has the same mana value as the revealed card" (Counterbalance; X counts on the stack, 202.3e)
+      if (rd.onlyIf && rd.onlyIf.mvRevealed) { const rv = (ctx.revealed || [])[0]; if (!rv) return skip(g, ctx, 'counter: no card was revealed'); if (it.kind !== 'spell' || !it.obj) return false; const mv = (it.obj.def.mv || 0) + (it.obj.castX || 0); if (mv !== (rv.def.mv || 0)) { g.note(`    ${it.obj.def.name} is not countered (mana value ${mv}, ${rv.def.name} ${rv.def.mv || 0})`); return false; } }
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'counter ' + (it.obj ? it.obj.def.name : it.label || 'that ability'))) return false;
       return counterItem(g, T, it, rd, ctx);
     }
@@ -7113,7 +7115,9 @@ function tapPicks(g, e, ctx, rd, verb) {
       const ofP = rd.ofPlayer === 'defending' ? (g._runDef !== undefined ? g._runDef : F.defendingGame(g, ctx.src, ctx.evt && ctx.evt.obj)) : undefined;   // ('that player controls' is the filter's own: read/filter.js thatBound)
       const legal = () => (rd.whose === 'opp' ? [] : g.bf).concat(rd.whose === 'you' ? [] : others())
         .filter(o => fits(o) && !(rd.other && o === ctx.src) && (!rd.untappedOnly || !o.tapped) && (ofP === undefined || (!!ofP && ofP !== 'many' && (o.home || g) === ofP)) && legalTarget(g, o, ctx));
-      const n = rd.xQty ? Math.max(0, F.quantity(g, e.n, ctx, 0) || 0) : rd.x ? Math.max(0, ctx.x || 0) : rd.n || 1;   // (xQty: Archipelagore)
+      const q = rd.xQty ? F.quantity(g, e.n, ctx, null) : null;   // T93: an X the amount reader cannot count is a gap, not 0 targets
+      if (rd.xQty && q == null) { g.skip(ctx.src ? ctx.src.def.name : 'tap', 'X not counted: ' + (e.n && e.n.formula || rd.words)); return []; }
+      const n = rd.xQty ? Math.max(0, q) : rd.x ? Math.max(0, ctx.x || 0) : rd.n || 1;   // (xQty: Archipelagore)
       return chosen(g, e, ctx, () => {
         const all = legal();
         if (!all.length || !n) return [];
@@ -7912,7 +7916,7 @@ function scryLike(g, e, ctx, away) {
     if (n <= 0) continue;                                                     // scry 0: no scry event (701.22b)
     if (rd.may && h.pilot && h.pilot.chooseMay && ctx.mayAsked !== e && !h.pilot.chooseMay(h, ctx, (h === g ? '' : h.name + ': ') + rd.words)) continue;
     const r = scryCards(h, n, away);
-    h.emit('scry_or_surveil', { kind: e.op, n, bottom: away === 'library' ? r.gone.length : 0, gone: r.gone.length });
+    h.emit('scry_or_surveil', Object.assign({ kind: e.op, n, bottom: away === 'library' ? r.gone.length : 0, gone: r.gone.length }, away === 'library' && r.gone.length ? { amount: r.gone.length } : {}));   // T93: amount = the cards put on the bottom ("exile that many": The Temporal Anchor, the only "that many" scry trigger)
     if (h !== g && h.flush) h.flush();
     any = true;
   }

@@ -780,6 +780,10 @@ function finishDef(def) {
     // T15: "At the beginning of each of your postcombat main phases, …" filed as a static (Sphinx of the Second Sun): a main
     // phase trigger (read/trigger_main_phase.js), not a static (a static would never do it)
     if (a.kind === 'static' && !a.trigger && /^at the beginning of each of your (?:(?:pre|post)combat )?main phases?, /i.test(String(a.text || '').trim())) { a.kind = 'triggered'; a.trigger = { event: 'turn_begins', controller_scope: 'you', condition: null }; }
+    // T93: "Whenever you expend N, ..." filed under gains_ability_word_bonus (Wandertale Mentor, Roughshod Duo, Bark-Knuckle
+    // Boxer): you expend N as you spend your Nth total mana to cast spells in a turn: a cast_spell trigger (read/trigger_cast_spell.js
+    // rd.expend, Game#cast evt.expend), whose restating condition that reader claims.
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'gains_ability_word_bonus' && /^whenever you expend \d+, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'cast_spell', subject: null, controller_scope: 'you', rdAwb: undefined });
     // T29: "Whenever you activate an ability, if it isn't a mana ability, …" / "Whenever an ability of equipped creature is
     // activated, …" filed as a static (Rings of Brighthearth, Illusionist's Bracers, Battlemage's Bracers): an activates_ability
     // trigger (read/trigger_activates_ability.js), not a static (a static never does it; it only recorded a gap when tried)
@@ -793,7 +797,7 @@ function finishDef(def) {
         const s0 = e.op === 'branch' && e.condition === null && (e.sub || []).length === 1 ? e.sub[0] : null, pm = s0 && /^you may pay ((?:\{[^}]+\})+)\. if you do, (copy that ability\b.*)$/i.exec(String(s0.text || ''));
         if (pm) { e.condition = { text: 'you may pay ' + pm[1] }; s0.text = pm[2].replace(/^c/, 'C'); }
       } }
-    if (a.kind === 'triggered' && a.trigger && /\b(return|put) this card from your graveyard\b/i.test(a.text || '')) { rec.gy = true; def.hasGyTrigger = true; }
+    if (a.kind === 'triggered' && a.trigger && /\b(return|put|exile) this card from your graveyard\b/i.test(a.text || '')) { rec.gy = true; def.hasGyTrigger = true; }   // T93: exile too (Council's Deliberation, Kozilek's Return, Ugin's Binding)
     // "Enchantment creatures" is both types at once, not either.
     // (a modal ability's modes too: "target artifact creature you control" in Mirage Mockery's first mode)
     const flatE = list => (list || []).flatMap(e => [e].concat(e.modes && e.modes.options ? e.modes.options.flatMap(flatE) : [], e.sub ? flatE(e.sub) : []));
