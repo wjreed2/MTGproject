@@ -35,8 +35,8 @@
 //                                                             part verified (and pass the reading check)
 // Needs the local database (card rows and card data). Opponents in the card pass are the ones a house deck's own
 // verdict uses (lib/playtest/decks.js housePoolSnapshots all: every house deck the static pass reads; the card pass
-// takes the first three by name). A deck's process reads only those three (decks.js housePoolFirst: the same snapshots,
-// without reading the other house decks, which was a third of every deck's time); --whole-pool reads them all as before.
+// takes the first three by name). The lock seats a PINNED three (decks.js LOCK_SPARRING, lockSparring; Will 12 Dec) so a
+// reader change cannot swap a sparring deck and shift every deck's games; --whole-pool reads them all as before.
 
 const fs = require('fs');
 const os = require('os');
@@ -799,7 +799,7 @@ async function childDeck(spec) {
     const snap = await snapshotDeck(db, { name: deck.name, commander: deck.commander, cards: deck.cards });
     quiet();
     const PD = require('../lib/playtest/decks');
-    const spar = (!has('whole-pool') && await PD.housePoolFirst(db, require('../lib/playtest/card-pass').SPARRING_SEATS)) || await PD.housePoolSnapshots(db, { all: true });
+    const spar = has('whole-pool') ? await PD.housePoolSnapshots(db, { all: true }) : await PD.lockSparring(db);   // pinned (decks.js LOCK_SPARRING): throws if one cannot be seated
     const r = lockSnapshot(snap, deck, spar);
     r.name = spec.startsWith('owner:') ? deck.name : spec;
     process.stdout.write('\n@@LOCK@@' + JSON.stringify(r) + '\n');
