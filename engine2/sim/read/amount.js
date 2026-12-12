@@ -63,6 +63,9 @@ function unwrap(s) {
     if ((m = /^(\d+|two|three|four|five) (for each [a-z -]+? (?:discarded|tapped|revealed|exiled) this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // P35f: "3 for each card exiled this way" (Crypt Incursion: the per-card number)
     if ((m = /^(\d+|one|two|three|four|five) plus (the number of .+ this turn)$/.exec(s))) { f.plus += num(m[1]); s = m[2]; continue; }   // P35d: "2 plus the number of …" (Thunder Salvo)
     if ((m = /^(\d+|one|two|three|four|five) plus (the (?:sacrificed|discarded) [a-z]+'?s? (?:power|toughness|mana value))$/.exec(s))) { f.plus += num(m[1]); s = m[2]; continue; }
+    // T47: '3 plus the number of artifacts you control' (Welding Sparks), 'one plus the number of …': the older branches read the
+    // count and lost the number (3 plus 2 artifacts was 2)
+    if ((m = /^(\d+|one|two|three|four|five|six|seven|eight|nine|ten) plus (?!an? )(.+)$/.exec(s)) && !/\bplus\b/.test(m[2])) { f.plus += num(m[1]); s = m[2]; continue; }
     if ((m = /^(?:a|one) card (for each .+)$/.exec(s))) { s = m[1]; continue; }   // T6: 'a card for each card type among cards discarded this way' (Kefka): one card per thing counted   // P35e: '1 plus the sacrificed creature's mana value'
     if ((m = /^(.+?) (plus|minus) (\d+|one|two|three|four|five)$/.exec(s))) { f.plus += (m[2] === 'minus' ? -1 : 1) * num(m[3]); s = m[1]; continue; }
     break;
@@ -298,7 +301,20 @@ function readOf(n) {
   if (n.kind === 'x' && core(words) === 'x') return { what: 'x', from: 'paid', words };
   if (!words) return n.kind === 'x' ? { what: 'x', from: 'paid' } : { what: 'special', unread: '(no words)' };
   const s = core(words);
+  // T47: '<count> plus <count>' (Ajani, Strength of the Pride; Hobbit's Sting; War Report): the sum; read only when each part is
+  // read by a family of its own (the older branches read 'the number of creatures you control' out of the whole and dropped
+  // the rest: a silent wrong number); otherwise unread
+  { const sm = /^(the number of .+?|its power|its toughness|[a-z]+'s power) plus (the number of .+|its toughness|its power)$/.exec(s);
+    if (sm && !/\bplus\b/.test(sm[1]) && !/\bplus\b/.test(sm[2])) {
+      const parts = [sm[1], sm[2]].map(sumPart);
+      const out = { what: 'sum', parts, words };
+      if (n.kind === 'x') { out.x = true; out.from = 'words'; }
+      if (parts.some(p => !p || p.unread)) out.unread = words;
+      return out;
+    } }
   const w = unwrap(s);
+  // T47: a qualified count of cards in your graveyard / hand is read here before the older branches (they counted every card)
+  if (/^(?:for each|the number of) (?!cards?\b).+? cards? in your (?:graveyard|hand)$|^(?:for each|the number of) other .+? you control$/.test(w.base)) { const pp = ppRead(s, words, n.kind === 'x'); if (pp) return pp; }
   const fam = family(w.base);
   const out = Object.assign({}, fam, { words });
   if (n.kind === 'x') { out.x = true; out.from = 'words'; }
@@ -321,7 +337,7 @@ function readOf(n) {
 // controller of the creature the ability targets, else of the event's). Wrapped as usual ("2 life for each …", "… minus 4"),
 // and "N minus <count>" (The Rack: 3 minus the cards in their hand, never below 0, 107.1b).
 const PP_COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
-const PP_WORDS = new Set(['basic', 'nonbasic', 'legendary', 'nonlegendary', 'nontoken', 'token', 'tapped', 'untapped', 'attacking', 'creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'permanent', 'battle', 'nonland', 'noncreature', 'nonartifact', 'nonenchantment']);
+const PP_WORDS = new Set(['basic', 'nonbasic', 'legendary', 'nonlegendary', 'nontoken', 'token', 'tapped', 'untapped', 'attacking', 'creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'permanent', 'battle', 'nonland', 'noncreature', 'nonartifact', 'nonenchantment', 'instant', 'sorcery']);
 let PP_SUBS = null;
 const PP_KW = /\s+with (flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect|hexproof|indestructible)$/;
 function ppNoun(w) {
@@ -330,6 +346,14 @@ function ppNoun(w) {
   const m = /^((?:white|blue|black|red|green)(?:(?:,| and\/or| or|, and\/or|, or)+ (?:white|blue|black|red|green))*) (.+)$/.exec(w);
   if (m) { cols = m[1].split(/,| and\/or | or |\s+/).map(x => x.trim()).filter(x => PP_COL[x]).map(x => PP_COL[x]); rest = m[2]; }
   PP_SUBS = PP_SUBS || new Set(require('../subtypes.json'));
+  // 'instant and sorcery', 'artifact and/or enchantment', 'Elf or Warrior': one word each, any of them (cards with either)
+  if (/ (?:and\/or|or|and) /.test(rest)) {
+    const alts = rest.split(/,? (?:and\/or|or|and) |, /).map(x => x.trim());
+    const one = x => (PP_WORDS.has(x) || PP_SUBS.has(x) ? x : x.replace(/ves$/, 'f').replace(/ies$/, 'y').replace(/s$/, ''));
+    const ws = alts.map(one);
+    if (alts.length < 2 || ws.some(x => /\s/.test(x) || !(PP_WORDS.has(x) || PP_SUBS.has(x)))) return null;
+    return { cols, words: [], alts: ws, kw };
+  }
   const words = rest.split(/\s+/).map(x => (PP_WORDS.has(x) || PP_SUBS.has(x) ? x : x.replace(/ves$/, 'f').replace(/ies$/, 'y').replace(/s$/, '')));
   if (!words.length || !words.every(x => PP_WORDS.has(x) || PP_SUBS.has(x))) return null;
   return { cols, words, kw };
@@ -347,11 +371,29 @@ function ppFamily(s) {
     const nn = ppNoun(m[1] + ' ' + m[2]); if (!nn || !nn.kw) return null;
     return { what: 'count', count: 'pp', zone: 'battlefield', who: 'you', noun: m[1] + ' ' + m[2], nn };
   }
+  // '<kind> cards in your graveyard / hand' (Combustion Technique's Lesson cards): quantity's older branch counted every card there
+  // 'other <noun> you control' (Boss's Chauffeur: the older branch counted the entering creature itself)
+  if ((m = /^(?:for each|the number of) other (.+?) you control$/.exec(s))) {
+    const nn = ppNoun(m[1]); if (!nn) return null;
+    return { what: 'count', count: 'pp', zone: 'battlefield', who: 'you', other: true, noun: m[1], nn };
+  }
+  if ((m = /^(?:for each|the number of) (?!cards?\b)(.+?) cards? in your (graveyard|hand)$/.exec(s))) {
+    const nn = ppNoun(m[1]); if (!nn || nn.kw) return null;
+    return { what: 'count', count: 'pp', zone: m[2], who: 'you', noun: m[1], nn };
+  }
   if ((m = /^(?:for each|the number of) (?:([a-z]+) )?cards? in their (hand|graveyard|library)$/.exec(s))) {
     if (m[1] && !PP_CARD.has(m[1])) return null;
     return { what: 'count', count: 'pp', zone: m[2], who: 'player', perPlayer: true, cardType: m[1] || null };
   }
   return null;
+}
+// T47: one part of a sum: a count of '<noun> you control' / '<noun> on the battlefield' (ppNoun), else a family read/amount.js
+// reads by itself (OWN); null: not read
+function sumPart(p) {
+  let m;
+  if ((m = /^the number of (other )?(.+?) (you control|on the battlefield)$/.exec(p))) { const nn = ppNoun(m[2]); if (nn) return { what: 'count', count: 'pp', zone: 'battlefield', who: m[3] === 'you control' ? 'you' : 'all', other: !!m[1], nn }; }
+  const r = readOf({ kind: 'variable', formula: p });
+  return r && !r.unread && OWN.some(f => f(r)) && r.what !== 'special' ? r : null;
 }
 // T47: more bases read only where nothing above reads them:
 //   'counters on <a name> / her / him' (Bebop, Savanti Romero, Nardole, Jadzia): the counters on the source itself
@@ -423,7 +465,7 @@ const OWN = [
   r => r.what === 'stat' && ['died', 'exiledWay', 'thatPerm', 'theyExiled'].includes(r.of),   // T6
   r => r.what === 'count' && (r.count === 'oppMax' || (r.count === 'step' && r.step === 'drawn') || r.count === 'attackingThem'),   // T6
   r => r.what === 'pow2',   // T6
-  r => (r.what === 'count' && (r.count === 'pp' || r.count === 'named' || r.count === 'distinct')) || r.what === 'colours',   // T47 (filter.js ownAmount)
+  r => (r.what === 'count' && (r.count === 'pp' || r.count === 'named' || r.count === 'distinct')) || r.what === 'colours' || (r.what === 'sum' && !r.unread),   // T47 (filter.js ownAmount)
   r => !!r.t22,   // T22 (filter.js ownAmount)
   r => r.what === 'lifeMax' || (r.what === 'count' && (r.count === 'libSize' || r.count === 'attackingYou')) || (r.what === 'among' && r.attacking),   // T21
   r => r.what === 'castMv',   // T6
