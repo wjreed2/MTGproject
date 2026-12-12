@@ -134,6 +134,15 @@ function scopeOf(subj, e, a, def) {
 
 const ODD = /\b(copy|text box|text of|instances|named|name|prepared|solved|suspected|saddled|harness|day|night|level|sticker|choice of|(?<!(?:creature type|colou?r|basic land type) of )your choice|of the chosen|chosen (?!type|creature type|basic land type|color)|same is true|spells|cards|exchange|mana value|aura with|enchant |monstrous|renowned|goaded|phased|face|door|locked|crewed|bestowed|tapped|untapped|attacking|blocking)\b/;
 
+/** T30: the condition of the branch whose sub list holds effect e (searched through the ability's effects). */
+function parentCond(list, e) {
+  for (const x of list || []) {
+    if (!x) continue;
+    if (x.op === 'branch' && Array.isArray(x.sub) && x.sub.includes(e)) return x.condition || null;
+    for (const k of ['sub', 'then', 'else']) if (x[k]) { const r = parentCond([].concat(x[k]), e); if (r) return r; }
+  }
+  return null;
+}
 /**
  * Read one clause. `e` is the effect (its data names the subtypes: a word the data does not name is not guessed at),
  * `a` the ability, `def` the card. Returns { scope, dur, sp } or null.
@@ -148,6 +157,10 @@ function readClause(c0, quotes, e, a, def, whole) {
   if (/^[^"]{0,120}?: /.test(c) && !/^[^:]*\b(becomes?|is|are)\b[^:]*:/.test(c)) c = c.replace(/^[^"]{0,120}?: /, '');
   c = c.replace(/^when(?:ever)? [^,]+(?:, [^,]+)*?, (?:or|and) [^,]+, /, '');     // P23b: a head with a list ("an instant, sorcery, or Wizard spell")
   for (let i = 0; i < 3; i++) c = c.replace(/^(?:when(?:ever)? [^,]+|at the beginning of [^,]+|if you do|then|instead), /, '').replace(/^then /, '');
+  // T30: the condition of the branch this effect sits in ("If X is 6 or more, those permanents are 4/4 creatures …", Dance of
+  // the Manse): the branch checks it (read/branch.js), only when that reading holds it
+  { const pc = e && a && parentCond(a.effects, e); const w = pc && pc.text ? 'if ' + lc(pc.text).replace(/^if /, '').replace(/[.,]+$/, '').trim() + ', ' : null;
+    if (w && c.startsWith(w) && require('./branch').isRead(pc)) c = c.slice(w.length); }
   // P23b: the trigger's intervening "if" (603.4), which the card data keeps as the trigger's condition and Game checks
   // ("When an opponent casts a creature spell, if this permanent is an enchantment, it becomes a 4/4 Giant creature")
   { const tc = a && a.trigger && a.trigger.condition; const w = tc && tc.text ? 'if ' + lc(tc.text).replace(/^if /, '').replace(/[.,]+$/, '').trim() + ', ' : null;
@@ -160,6 +173,8 @@ function readClause(c0, quotes, e, a, def, whole) {
   c = c.replace(/\byou may have (.+?) become\b/, (m, x) => { sp.may = true; return x + ' becomes'; });
   // P23b: "this creature's base power and toughness become 4/1" is "this creature has base power and toughness 4/1"
   c = c.replace(/^(.+?)'s base power and (?:base )?toughness (?:becomes?|are) (\d+|x)\/(\d+|x)\b(?! or \d)/, '$1 has base power and toughness $2/$3');
+  // T30: "this creature's base power becomes equal to the number of Towns you control" (PuPu UFO): one side, a counted value
+  c = c.replace(/^(.+?)'s base (power|toughness) becomes equal to (the number of [^,.]+)/, '$1 has base $2 equal to $3');
   // "target attacking Vampire that isn't a Demon becomes …": the subject's own "isn't" is the filter's (the card data has it)
   c = c.replace(/ that (?:isn't|aren't|is not|are not) an? ([a-z]+)(?= (?:becomes?|has|have|is|are|loses?|gains?)\b)/, ' non$1');
   let lead = '';
@@ -199,6 +214,7 @@ function readClause(c0, quotes, e, a, def, whole) {
   const ptv = x => (x === 'x' ? 'x' : +x);
   if ((m = /\b(?:with|has|have|and) base power and (?:base )?toughness (\d+|x)\/(\d+|x)\b/.exec(rest)) || (m = /^(?:has|have) base power and (?:base )?toughness (\d+|x)\/(\d+|x)\b/.exec(rest))) { sp.pt = { p: ptv(m[1]), t: ptv(m[2]) }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /\b(?:with|has|have|and) (?:base )?power and (?:base )?toughness each equal to (its mana value|the number of [^,.]+?)(?= until| in addition|,| and (?:has|have|gains?|loses?|is|it)\b|$)/.exec(rest))) { sp.pt = { p: { q: m[1] }, t: { q: m[1] } }; touched = true; rest = rest.replace(m[0], ' '); }
+  else if ((m = /^(?:has|have) base (power|toughness) equal to (the number of [^,.]+?)(?= until|,|$)/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: { q: m[2] }, t: null } : { p: null, t: { q: m[2] } }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /\b(?:has|have) base (power|toughness) (\d+)\b/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: +m[2], t: null } : { p: null, t: +m[2] }; touched = true; rest = rest.replace(m[0], ' '); }
   // the description after "becomes" / "is" / "are"
   const dm = /\b(becomes?|is also|are also|is|are) (?:an? |the )?((?:(?!in addition|with\b|until\b|for as long|named\b|instead\b|and (?:has|have|gains?|loses?|is|it|they|can't|gets?)\b)[^,.;])+)/.exec(rest);
