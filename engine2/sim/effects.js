@@ -9985,6 +9985,17 @@ function runList0(g, list, ctx) {
     if (e && e.rdWatch && !ctx.announcing && !(ctx.watchSnap && ctx.watchSnap.list === list)) ctx.watchSnap = { list, seats: watchSnap(g) };
     if (ctx.replaceNext && ctx.replaceNext.from === e) { e = ctx.replaceNext.to; ctx.replaceNext = null; }
     if (wantThose && !ctx.announcing) { if (isThose(e)) e = thoseOp(g, e, ctx); else noteThose(g, e, ctx); }
+    // T86: an effect on "the creature you control" of a "those creatures" fight (read/fight.js stamps e.fightOwn): no target of
+    // its own; it acts on the fight's own target, which "it" of its condition also means (Hog-Monkey Rampage, Tail Swipe)
+    if (e && e.fightOwn) {
+      if (ctx.announcing) continue;
+      const k = FIGHT_OWN.get(e.fightOwn), mine = ((k && ctx.picked && ctx.picked.get(k)) || []).find(o => o && o.zone === 'battlefield' && g.isCreature(o) && legalTarget(g, o, ctx));
+      if (!mine) continue;                                         // the target is gone or illegal: nothing to act on (608.2b)
+      ctx.last = [mine];
+      if (!ctx.obj && !(ctx.evt && ctx.evt.obj)) ctx.obj = mine;   // "if it has power 4 or greater" (filter.js pt 'that': ctx.obj)
+      if (e.op !== 'branch') { const c = Object.assign({}, e, { target: Object.assign({}, e.target, { who: 'any', n_targets: undefined, up_to: undefined, object: { types: ['creature'], all: true, among: [mine], amongAt: new Map([[mine, mine.bfEntries || 0]]) } }) });
+        if (e.rd) Object.defineProperty(c, 'rd', { value: e.rd, enumerable: false, writable: true, configurable: true }); COV.alias(c, e); e = c; }
+    }
     // Expel the Interlopers: "Choose a number between 0 and 10." — chosen as the spell resolves, kept on the spell for the filter.
     { const cn = !ctx.announcing && ctx.src && ctx.src.chosenNumberKey !== ctx && ctx.spell && ctx.src.def.rdSpellChoose && ctx.src.def.rdSpellChoose.kind === 'number' ? ctx.src.def.rdSpellChoose : null;   // P48: read/choose.js spellChoice
       if (cn) { ctx.src.chosenNumberKey = ctx; ctx.src.chosenNumber = ctx.chosenNumber = g.pilot.chooseNumber ? g.pilot.chooseNumber(g, ctx.src, cn.lo, cn.hi, ctx) : cn.hi; g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenNumber}`); } }
