@@ -46,6 +46,25 @@ function uncSpec(q) {
 const staticLines = text => String(text || '').split('\n').filter(l => !/^[^"]*?:\s/.test(l.replace(/^[^—]*— /, '')) && !/^(when|whenever|at)\b/i.test(l.trim())).join('\n');
 const spellTypes = s => lc(s).split(/\s+|,/).filter(w => /^(non)?(creature|artifact|enchantment|instant|sorcery|planeswalker)$/.test(w));
 
+const TAX_RE = /(?:^|\n)([a-z ,]+?) spells( you cast| your opponents cast)?( with mana value (\d+) or greater)? cost ((?:\{[0-9WUBRG]\})+) more to cast\.?(?=$|\n)/i;
+function TAX_GROUPS(m, t) {
+  if (LOCKS.some(([re, fn]) => re !== TAX_RE && (() => { const x = re.exec(t); const l = x && fn(x, t); return l && l.kind === 'spell_tax'; })())) return null;
+  const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, groups = [];
+  for (const g of lc(m[1]).split(/ spells,? (?:and|or) /)) {
+    const out = { colors: [], types: [] };
+    for (const w of g.split(/[\s,]+/).filter(x => x && x !== 'and' && x !== 'or')) {
+      if (CW[w]) out.colors.push(CW[w]);
+      else if (/^(non)?(creature|artifact|enchantment|instant|sorcery|planeswalker)$/.test(w)) out.types.push(w);
+      else return null;
+    }
+    groups.push(out);
+  }
+  const n = [...m[5].matchAll(/\{(\d+)\}/g)].reduce((a, x) => a + +x[1], 0), pips = [...m[5].matchAll(/\{([WUBRG])\}/g)].map(x => x[1]);
+  const l = { kind: 'spell_tax', n, pips, types: [], groups };
+  if (m[4]) l.mvMin = +m[4];
+  if (m[2] === ' you cast') l.you = true; else if (!m[2]) l.all = true;
+  return l;
+}
 // ── table-wide rules a permanent's printed words set (Table#locksOn) ───────────────────────────────────────────────
 // [pattern, builder(match, text)]: kind, all (binds its controller too), and the kind's own fields.
 const LOCKS = [
@@ -69,6 +88,12 @@ const LOCKS = [
   [/(?:^|\n)spells your opponents cast from graveyards or from exile cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], from: ['graveyard', 'exile'] })],
   [/(?:^|\n)((?:[a-z]+(?:,? and [a-z]+)? )?)spells your opponents cast cost \{(\d+)\} more/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]) })],
   [/(?:^|\n)((?:[a-z]+ )?)spells cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]), all: true })],
+  // T57: spell taxes by colour / type groups, caster and mana value, generic or coloured ("White spells you cast cost {W} more to
+  // cast" (the Leeches), "Artifact, instant, and sorcery spells your opponents cast cost {1} more" (Dovin), "Red creature spells
+  // and green creature spells cost {1} more" (High Seas), "Noncreature spells your opponents cast with mana value 4 or greater
+  // cost {2} more" (Reidane)): groups [{ colors, types }] any-of (Table#spellTax / #spellTaxPips). Only a whole sentence the
+  // lines above do not read.
+  [TAX_RE, (m, t) => TAX_GROUPS(m, t)],
   // Thalia, Heretic Cathar: "Creatures and nonbasic lands your opponents control enter tapped" (one lock, both kinds: landsNonbasic).
   [/((?:artifacts and )?creatures)( and nonbasic lands)? your opponents control enter (?:the battlefield )?tapped/i, m => ({ kind: 'enter_tapped', types: /artifact/i.test(m[1]) ? ['artifact', 'creature'] : ['creature'], landsNonbasic: !!m[2] })],
   // Archon of Emeria: "Nonbasic lands your opponents control enter tapped." (Game#move)

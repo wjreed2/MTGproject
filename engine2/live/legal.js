@@ -195,7 +195,7 @@ function castCandidates(g) {
     if (!o.def.isLand && g.mayhemOk && g.mayhemOk(o)) add(o, 'mayhem');   // K6b: mayhem (702.191a), discarded this turn
     // Disturb: the back face, transformed, for the disturb cost.
     if (o.def.backDef && (o.def.alternative || []).some(a => a.name === 'disturb')) add(o, 'disturb', { def: o.def.backDef });
-    if (o.def.castSelfFrom && o.def.castSelfFrom.includes('graveyard') && !o.def.isLand) add(o, 'hand');
+    if (!o.def.isLand && g.castSelfOk(o)) add(o, 'hand');   // T57: its condition too
     const back = o.def.backDef;
     if (back && back.keywords.has('aftermath')) add(o, 'back', { exileAfter: true });
   }
@@ -206,7 +206,7 @@ function castCandidates(g) {
     if (o.def.isLand) continue;
     if (g.exilePlayable(o)) add(o, 'exile');   // (a warped card too: Game#exilePlayable, K4)
     if (o.onAdventure) add(o, 'hand');
-    if (o.def.castSelfFrom && o.def.castSelfFrom.includes('exile') && !o.stolen) add(o, 'hand');
+    if (g.castSelfOk(o)) add(o, 'hand');
   }
   quietly(g, () => { for (const c of g.castFromOptions()) add(c.obj, c.info && c.info.mode === 'free' ? 'free' : c.info && c.info.mode === 'back' ? 'back' : 'hand', { mark: c.mark, permit: c }); });
   return out;

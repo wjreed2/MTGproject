@@ -156,6 +156,15 @@ function turnDetail(table, g) {
   };
 }
 
+// T57 (read/restriction.js TAX_GROUPS): a spell tax's colour / type groups (any one group: any of its colours and any of its
+// types) and its "with mana value N or greater"
+function taxFits(l, obj) {
+  const d = obj.def;
+  if (l.mvMin != null && (d.mv || 0) < l.mvMin) return false;
+  if (!l.groups) return true;
+  const cs = d.colors || [];
+  return l.groups.some(gr => (!gr.colors.length || gr.colors.some(c => cs.includes(c))) && (!gr.types.length || gr.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))));
+}
 class Table {
   /** seats: [{ deck, pilot, name }] in turn order. opts: { rng, maxTurns, trace }. */
   constructor(seats, opts) {
@@ -562,9 +571,22 @@ class Table {
       if (l.from && !l.from.includes(obj.zone)) continue;               // "cast from graveyards or from exile" (asked before it moves)
       const d = obj.def, ts = l.types;
       if (ts.length && !ts.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))) continue;
+      if (!taxFits(l, obj)) continue;
       n += l.n;
     }
     return n;
+  }
+  /** T57: the coloured symbols spell taxes add ("White spells you cast cost {W} more to cast", the Leeches). */
+  spellTaxPips(g, obj) {
+    const out = [];
+    for (const { l, s } of this.locksOn(g)) {
+      if (l.kind !== 'spell_tax' || !(l.pips || []).length || !taxFits(l, obj)) continue;
+      if (l.onTurn === 'lock' && this.active !== s) continue;
+      if (l.onTurn === 'not_caster' && this.active === g) continue;
+      if (l.from && !l.from.includes(obj.zone)) continue;
+      out.push(...l.pips);
+    }
+    return out;
   }
   /** Mana per creature seat `ag` must pay to attack seat `dg` (Propaganda, Ghostly Prison). */
   attackTax(ag, dg) { let n = 0; for (const { l, s, o } of this.locksOn(ag)) if (l.kind === 'attack_tax' && s === dg) n += l.n + this.taxX(l, s, o) + (l.phy || []).length; return n; }
