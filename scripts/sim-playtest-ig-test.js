@@ -442,6 +442,17 @@ console.log('Bloodfire Enforcers / Blood Baron of Vizkopa / Anya');
   check('the opponent at 19: Anya indestructible', me.hasKw(a, 'indestructible'));
   for (const x of ['Bloodfire Enforcers', 'Blood Baron of Vizkopa', 'Anya, Merciless Angel']) check(x + ': no static condition flagged', !skipsOf(me, x).some(s => /condition/.test(s)), skipsOf(me, x));
 }
+// ───────────── Angelic Voices: "as long as you control no nonartifact, nonwhite creatures" (39, 11 Dec) ─────────────
+console.log('Angelic Voices');
+{
+  const { g, put } = pod([['Angelic Voices', 'Savannah Lions', 'Ornithopter', 'Hill Giant'], ['Hill Giant']]);
+  const me = g[0];
+  const l = put(me, 'Savannah Lions'), o = put(me, 'Ornithopter'); put(me, 'Angelic Voices'); me.dirty();
+  check('a white creature and an artifact creature: +1/+1 (Lions 3/2, Ornithopter 1/3)', pt(l) === '3/2' && pt(o) === '1/3', [pt(l), pt(o)]);
+  put(me, 'Hill Giant'); me.dirty();
+  check('a red nonartifact creature too: no bonus', pt(l) === '2/1' && pt(o) === '0/2', [pt(l), pt(o)]);
+  check('nothing flagged', !skipsOf(me, 'Angelic Voices').length, skipsOf(me, 'Angelic Voices'));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
