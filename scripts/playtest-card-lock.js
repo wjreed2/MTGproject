@@ -674,7 +674,7 @@ function partsOne(def) {
     if ((a.effects || []).some(e => e && e.op === 'add_mana')) { let rm = null; try { rm = RMANA.ability(a); } catch (_) { rm = null; } if (rm && rm.only && (rm.only.unread || rm.only.unreadAbility)) out.add('words:add_mana'); }
     const before = out.size;
     cur = a; walk(a.effects);
-    if (out.size === before && !(a.effects || []).length && a.kind !== 'triggered' && a.kind !== 'activated' && a.kind !== 'replacement') out.add('words:' + (a.kind || 'ability'));
+    if (out.size === before && !(a.effects || []).length && a.kind !== 'triggered' && a.kind !== 'activated' && a.kind !== 'replacement' && !(a.kind === 'static' && require('../engine2/sim/read/restriction').selfStaticRead(a.text, def))) out.add('words:' + (a.kind || 'ability'));
   }
   for (const r of (def && def.restrictions) || []) {
     out.add('restriction:' + ((r && r.kind) || 'other'));

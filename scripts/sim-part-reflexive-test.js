@@ -15,6 +15,7 @@
 //          { toGy: "seat:Card", active: "seat", newTurn: n }: the card goes from its library to its graveyard on that seat's turn (t14)
 //          (turn: main1Cast "seat:Card" + main1Aim: cast in main 1 of that turn, an "until end of turn" spell; the turn's aim is set again after)  { gainLife: { seat: n } }  { activate: "seat:Card", k, pool: [mana] }
 //   t22: expect offers { "seat:Card|mode": bool } with offersPool [mana]; tapAt ["seat:Card"]; expect subs { "seat:Card": [subtypes it has] }, types { "seat:Card": [exactly its card types, of artifact/creature/land/enchantment/planeswalker] }; ctrAt { "seat:Card": n } (+1/+1 counters to start with, ctrAtKind), { attacking: [["seat:Card", "seat"]] } (creatures already attacking, then the step's cast), cast x / modes / keepTurn, activate loyalty: true
+//   t60: backAt ["seat:Card"] (its back face / second Room door before the steps); step { playLand: "seat:Card", back: true }; expect tapped { "seat:Card": bool }
 //   t41: faceDownAt ["seat:Card"] (manifested before the steps); expect faceDown { "seat:Card": bool }
 //   poison { seat: n }, lifeAt { seat: n }, top { seat: [cards, top first] } (t19: before the steps); table.cards: the card file under fixtures/parts (t19)
 //   expect: poison { seat: n } (t19), zone { "seat:Card": zone }, n { "seat:zone": count } (t14), life { seat: n }, ctr { "seat:Card": n } (ctrKind), pt { "seat:Card": "p/t" } and
@@ -49,6 +50,7 @@ for (const r of table.rows) {
     for (const [sx, n] of Object.entries(r.lifeAt || {})) H.G(sx).you.life = n;   // t19: life to start with
     for (const [sx, ns] of Object.entries(r.top || {})) { const g = H.G(sx), top = ns.map(n => H.find(sx + ':' + n, ['library', 'hand'])); for (const o of top) if (o.zone !== 'library') g.move(o, 'library'); g.you.library = top.concat(g.you.library.filter(o => !top.includes(o))); }   // t19: the top of a library, in order
     if (r.aim) H.aim(H.G('me'), r.aim);
+    for (const sx of r.backAt || []) { const { g, o } = H.ref(sx); o.frontDef = o.def; o.def = o.def.backDef; g.dirty(); }   // t60: on the battlefield as its back face / second door (a Room cast as that door)
     for (const sx of r.tapAt || []) { const { g, o } = H.ref(sx); o.tapped = true; g.dirty(); }   // t22: tapped to start with
     for (const sx of r.faceDownAt || []) { const { g, o } = H.ref(sx); g.putFaceDown(o, 'manifest'); g.dirty(); }   // t41: face down to start with (a 2/2 manifest)
     for (const [sx, n] of Object.entries(r.ctrAt || {})) { const { g, o } = H.ref(sx); o.counters = Object.assign({}, o.counters, { [r.ctrAtKind || '+1/+1']: n }); g.dirty(); }   // t22: counters to start with
@@ -69,6 +71,7 @@ for (const r of table.rows) {
         if (st.active) H.t.active = H.G(st.active);
         H.put(st.toGy, 'graveyard');
       }
+      else if (st.playLand) { const g = H.G(st.playLand.split(':')[0]), o = H.find(st.playLand, ['hand']); const was = H.t.active; H.t.active = g; g.playLand(o, { back: !!st.back }); H.settle(); H.t.active = was; }   // t60: a land played from hand (back: an MDFC's land face)
       else if (st.gainLife) { for (const [s, n] of Object.entries(st.gainLife)) H.G(s).gainLife(n); H.settle(); }
       else if (st.turn) {
         if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim);
@@ -83,6 +86,7 @@ for (const r of table.rows) {
     for (const [s, n] of Object.entries(x.poison || {})) check(`${label}: ${s} poison ${n}`, (H.G(s).you.poison || 0) === n, H.G(s).you.poison);   // t19
     for (const [s, n] of Object.entries(x.ctr || {})) check(`${label}: ${s} ${x.ctrKind || '+1/+1'} counters ${n}`, H.ctr(s, x.ctrKind) === n, H.ctr(s, x.ctrKind));
     for (const [s, v] of Object.entries(x.faceDown || {})) { const { o } = H.ref(s); check(`${label}: ${s} face ${v ? 'down' : 'up'}`, !!o && !!o.faceDown === v, o ? !!o.faceDown : 'gone'); }   // t41
+    for (const [s, v] of Object.entries(x.tapped || {})) { const { o } = H.ref(s); check(`${label}: ${s} ${v ? 'tapped' : 'untapped'}`, !!o && !!o.tapped === v, o ? !!o.tapped : 'gone'); }   // t60
     for (const [s, v] of Object.entries(x.pt || {})) check(`${label}: ${s} is ${v}`, H.pt(s) === v, H.pt(s));
     for (const [k, want] of Object.entries(x.offers || {})) { const [s, mode] = k.split('|'), g = H.G(s.split(':')[0]), o = H.find(s, ['hand']); const was = H.t.active; H.t.active = g; for (const m of x.offersPool || []) g.you.pool.push(m);   // t22: the person is offered that cast (live/legal.js castCandidates), with only offersPool in the pool
       const ok = !!o && require('../engine2/live/legal').castCandidates(g).some(m => (m.obj || m.o || m.card) === o && m.mode === mode); g.you.pool.length = 0; H.t.active = was; check(`${label}: ${k} offered ${want}`, ok === want, ok); }

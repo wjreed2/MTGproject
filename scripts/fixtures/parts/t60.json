@@ -1,0 +1,313 @@
+{
+ "part": "t60: top-5000 words:static (self rules read from the text elsewhere) and others",
+ "note": "T60, 12 Dec. Three seats where WHO matters.",
+ "cards": "t60-cards.json",
+ "rows": [
+  {
+   "card": "Simic Guildgate",
+   "variation": "This land enters tapped (an effectless static record): it enters tapped",
+   "decks": {
+    "me": [
+     "Simic Guildgate"
+    ],
+    "op": [],
+    "op2": []
+   },
+   "put": [
+    "me:Simic Guildgate"
+   ],
+   "expect": {
+    "tapped": {
+     "me:Simic Guildgate": true
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Grand Coliseum",
+   "variation": "This land enters tapped (AI seat)",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Grand Coliseum"
+    ],
+    "op": [],
+    "op2": []
+   },
+   "put": [
+    "me:Grand Coliseum"
+   ],
+   "expect": {
+    "tapped": {
+     "me:Grand Coliseum": true
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Gríma, Saruman's Footman",
+   "variation": "hits op: op exiles until an instant (Divination); I cast it free (draw 2); Hill Giant goes to the bottom of op's library; op2 untouched",
+   "decks": {
+    "me": [
+     "Gríma, Saruman's Footman"
+    ],
+    "op": [
+     "Hill Giant",
+     "Divination"
+    ],
+    "op2": [
+     "Lightning Bolt"
+    ]
+   },
+   "put": [
+    "me:Gríma, Saruman's Footman"
+   ],
+   "top": {
+    "op": [
+     "Hill Giant",
+     "Divination"
+    ],
+    "op2": [
+     "Lightning Bolt"
+    ]
+   },
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Gríma, Saruman's Footman",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 39,
+     "op2": 40,
+     "me": 40
+    },
+    "zone": {
+     "op:Divination": "graveyard",
+     "op:Hill Giant": "library",
+     "op2:Lightning Bolt": "library"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Sink into Stupor // Soporific Springs",
+   "variation": "land face: I pay 3 life, it enters untapped; opponents' life untouched",
+   "decks": {
+    "me": [
+     "Sink into Stupor // Soporific Springs"
+    ],
+    "op": [],
+    "op2": []
+   },
+   "put": [
+    [
+     "me:Sink into Stupor // Soporific Springs",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "playLand": "me:Sink into Stupor // Soporific Springs",
+     "back": true
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 37,
+     "op": 40,
+     "op2": 40
+    },
+    "tapped": {
+     "me:Soporific Springs": false
+    },
+    "skips": 0
+   },
+   "ans": {
+    "pay_life_untapped": true
+   }
+  },
+  {
+   "card": "Sink into Stupor // Soporific Springs",
+   "variation": "land face: I decline, it enters tapped, no life paid",
+   "decks": {
+    "me": [
+     "Sink into Stupor // Soporific Springs"
+    ],
+    "op": [],
+    "op2": []
+   },
+   "put": [
+    [
+     "me:Sink into Stupor // Soporific Springs",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "playLand": "me:Sink into Stupor // Soporific Springs",
+     "back": true
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 40,
+     "op": 40,
+     "op2": 40
+    },
+    "tapped": {
+     "me:Soporific Springs": true
+    },
+    "skips": 0
+   },
+   "ans": {
+    "pay_life_untapped": false
+   }
+  },
+  {
+   "card": "Razorgrass Ambush // Razorgrass Field",
+   "variation": "land face (AI seat at 40 life): pays 3, enters untapped",
+   "decks": {
+    "me": [
+     "Razorgrass Ambush // Razorgrass Field"
+    ],
+    "op": [],
+    "op2": []
+   },
+   "put": [
+    [
+     "me:Razorgrass Ambush // Razorgrass Field",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "playLand": "me:Razorgrass Ambush // Razorgrass Field",
+     "back": true
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 37,
+     "op": 40,
+     "op2": 40
+    },
+    "tapped": {
+     "me:Razorgrass Field": false
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Razorgrass Ambush // Razorgrass Field",
+   "variation": "land face: I decline, enters tapped",
+   "decks": {
+    "me": [
+     "Razorgrass Ambush // Razorgrass Field"
+    ],
+    "op": [],
+    "op2": []
+   },
+   "put": [
+    [
+     "me:Razorgrass Ambush // Razorgrass Field",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "playLand": "me:Razorgrass Ambush // Razorgrass Field",
+     "back": true
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 40,
+     "op": 40,
+     "op2": 40
+    },
+    "tapped": {
+     "me:Razorgrass Field": true
+    },
+    "skips": 0
+   },
+   "ans": {
+    "pay_life_untapped": false
+   }
+  },
+  {
+   "card": "Dazzling Theater // Prop Room",
+   "variation": "Prop Room door: during op's untap step my tapped creatures untap; op2's tapped creature (not mine) stays tapped",
+   "decks": {
+    "me": [
+     "Dazzling Theater // Prop Room",
+     "Hill Giant"
+    ],
+    "op": [],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Dazzling Theater // Prop Room",
+    "me:Hill Giant",
+    "op2:Hill Giant"
+   ],
+   "backAt": [
+    "me:Dazzling Theater // Prop Room"
+   ],
+   "tapAt": [
+    "me:Hill Giant",
+    "op2:Hill Giant"
+   ],
+   "do": [
+    {
+     "turn": "op"
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "me:Hill Giant": false,
+     "op2:Hill Giant": true
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Dazzling Theater // Prop Room",
+   "variation": "Dazzling Theater door only (Prop Room locked): my tapped creature stays tapped in op's untap step",
+   "decks": {
+    "me": [
+     "Dazzling Theater // Prop Room",
+     "Hill Giant"
+    ],
+    "op": [],
+    "op2": []
+   },
+   "put": [
+    "me:Dazzling Theater // Prop Room",
+    "me:Hill Giant"
+   ],
+   "tapAt": [
+    "me:Hill Giant"
+   ],
+   "do": [
+    {
+     "turn": "op"
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "me:Hill Giant": true
+    }
+   }
+  }
+ ]
+}

@@ -70,6 +70,8 @@ function classify(e, rd, w0, at, a, def) {
       if (/^(?:enchanted|equipped) (?:creature|land|permanent|artifact) has "untap this (?:creature|land|permanent|artifact) during (?:each other player'?s|each opponent'?s) untap steps?\.?"$/.test(w)) return set('step', { step: { who: wh, what: 'attached' } });
       if (/^all\b/.test(what) && / you control$/.test(what) && (f.types || f.sub || f.colors || f.text)) return set('step', { step: { who: wh, what: Object.assign({}, f, { controller: null, all: undefined }) } });
       if (/^all (permanents|artifacts|creatures|lands) you control$/.test(what)) return set('step', { step: { who: wh, what: { types: [RegExp.$1.replace(/s$/, '')] } } });
+      // T60: "each creature you control" is the same set (Prop Room)
+      { const ea = /^each (permanent|artifact|creature|land) you control$/.exec(what); if (ea) return set('step', { step: { who: wh, what: { types: [ea[1]] } } }); }
       return unread(w);
     } }
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '').replace(/^if [^,]+, (?=(?:you may )?untap\b)/, '');

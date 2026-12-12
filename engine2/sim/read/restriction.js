@@ -822,6 +822,20 @@ const ET_REVEAL = /reveal an? ([a-z]+)(?:(?:,| or|, or) (?:an? )?([a-z]+))?(?:(?
  * lands, enters tapped if that many or more) | 'may_tapped' | 'not_your_turn' | 'early_turn' (n) | 'opp_lands' (n) | 'player_life' (n) | 'cond' (cond: a condition's words for the condition reader) |
  * 'unread' }.
  */
+// T60: a static ability record the data holds with no effects whose whole sentence is a self rule the engine reads from the card
+// text elsewhere: "This land enters tapped [unless …]" (Game#_entersTapped, etCard), "<name> / This creature can't be blocked."
+// (rdr.unblockableSelf, Table#canBlock), "This spell can't be countered." (rdr.uncounterable, Table#uncounterable). The lock
+// (playtest-card-lock.js partsOne) does not give such a record the part words:static.
+function selfStaticRead(text, def) {
+  const t = selfWords(String(text || '').replace(/\s*\([^)]*\)\s*$/, ''), def).trim().replace(/\.$/, '');
+  if (!t || /[.;]/.test(t)) return false;
+  // the same sentence filed as a card-level restriction (def.restrictions): that entry's own part reads it (words:restriction:<kind> if not)
+  if ((def && def.restrictions || []).some(r => r && lc(r.text).trim() === lc(text).trim())) return true;
+  if (/^(?:~|this creature) can'?t be blocked$/.test(t)) return !!rdr(def).unblockableSelf;
+  if (/^(?:this spell|~) can'?t be countered$/.test(t)) return !!rdr(def).uncounterable;
+  if (/^(?:this [a-z]+|~) enters? (?:the battlefield )?tapped\b/.test(t)) { const r = etCard({ text }, def); return !!(r && r.self && !r.unread && r.form !== 'unread'); }
+  return false;
+}
 function entersTappedForm(text, defText) {
   const t = lc(/^if you don'?t\b/i.test(String(text || '').trim()) ? (defText || text) : text);
   let m = ET_REVEAL.exec(t);
@@ -1584,4 +1598,4 @@ function rdr(def) { return def ? (def.rdr || (def.rdr = printed(def))) : null; }
 /** e.rd, read now if the effect was built after the card was loaded (a granted or runtime effect). */
 function of(e, a, where) { return (e.rd && (!a || !a.text || e.rd.key.indexOf('|' + String(a.text || '') + '|') >= 0)) ? e.rd : read(e, a || {}, null, where || 'spell'); }
 
-module.exports = { noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
