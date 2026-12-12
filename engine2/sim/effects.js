@@ -3261,7 +3261,7 @@ const OPS = {
     if (g.table && (t < 0 || p < 0) && p <= 0 && t <= 0) {
       const f = (e.target && e.target.object) || {}, any = Object.assign({}, f, { controller: null, all: null });
       const hit = o => (o.home || g).isCreature(o) && F.matches(g, any, o, ctx.src);
-      const put = o => (o.home || g).addMod(o, { p, t, until: rd.until, by: g });
+      const put = o => { if (rd.dieExile && !ctx.announcing) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; return (o.home || g).addMod(o, { p, t, until: rd.until, by: g }); };   // read/pump.js dieExile
       if (f.all) {
         if (ctx.announcing) return false;
         // "Creatures defending player controls" / "target opponent controls": that one player's.
@@ -3302,6 +3302,7 @@ const OPS = {
     const targets = ownTargets(g, e, ctx, { anyController: true });
     for (const o of targets) {
       const v = rd.perTarget && !ctx.announcing ? PUMP.amounts(rd, Math.max(0, (o.home || g).chars(o)[rd.perTarget])) : { p, t };   // "X is that creature's power"
+      if (rd.dieExile && !ctx.announcing) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey;   // read/pump.js: "if that creature would die this turn, exile it instead"
       (o.home || g).addMod(o, { p: v.p, t: v.t, until: rd.until, by: g });
     }
     return targets.length > 0;
