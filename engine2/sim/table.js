@@ -450,6 +450,7 @@ class Table {
         if (o.neutered || o.faceDown) continue;
         if (l.enchanted) { if (o.enchantsPlayer === g) out.push({ l, s, o }); continue; }   // a Curse: only the enchanted player
         if (l.you) { if (s === g) out.push({ l, s, o }); continue; }                         // P44c: Moderation binds its controller only
+        if (l.enchCtl) { const at = o.attachedTo; if (at && this.games.some(x => x === g && x.bf.includes(at))) out.push({ l, s, o }); continue; }   // T129: Brand of Ill Omen
         if (l.attached && !o.attachedTo) continue;   // T73: "as long as this Equipment is attached to a creature" (read/restriction.js)
         if (s === g && !l.all) continue; if (l.untapped && o.tapped) continue; if (l.tapped && !o.tapped) continue; out.push({ l, s, o });
       }
@@ -496,7 +497,7 @@ class Table {
     return null;
   }
   /** T93: the highest mana value seat `g` may cast `obj` with under a mana-value lock (Lavinia: lands that player controls), or Infinity. */
-  mvCap(g, obj) { let cap = Infinity; for (const { l } of this.locksOn(g)) if (l.kind === 'mv_lands' && typesOk(obj.def, l.types)) cap = Math.min(cap, g.bf.filter(x => x.def && x.def.isLand).length); return cap; }
+  mvCap(g, obj) { let cap = Infinity; for (const { l } of this.locksOn(g)) { if (l.kind === 'mv_lands' && typesOk(obj.def, l.types)) cap = Math.min(cap, g.bf.filter(x => x.def && x.def.isLand).length); if (l.kind === 'no_cast_spec' && l.mvGe && typesOk(obj.def, l.types) && (!l.colors.length || l.colors.every(c => (obj.def.colors || []).includes(c)))) cap = Math.min(cap, l.mvGe - 1); } return cap; }
   /** Is seat `g` barred from casting this right now? (Grand Abolisher, Teferi, Void Winnower, Rule of Law, a split second spell.) */
   cantCast(g, obj) { return !!this.cantCastWhy(g, obj); }
   /** The plain reason seat `g` can't cast `obj` right now, or null (read/restriction.js locks; cast bans from resolved spells). */
@@ -513,6 +514,9 @@ class Table {
       if (l.kind === 'no_even' && d.mv % 2 === 0) return `${o.def.name}: you can't cast spells with even mana values`;
       if (l.kind === 'no_cast_named' && o.chosenName && d.name === o.chosenName) return `${o.def.name}: spells named ${o.chosenName} can't be cast`;   // P48
       if (l.kind === 'no_cast_chosen_type' && o.chosenCardType && d.types.has(o.chosenCardType)) return `${o.def.name}: ${o.chosenCardType} spells can't be cast`;   // P48b
+      if (l.kind === 'no_cast_xcost' && typesOk(d, l.types) && (!l.colors.length || l.colors.every(c => (d.colors || []).includes(c))) && d.cost && d.cost.x) return `${o.def.name}: ${l.types.join(' ')}${l.types.length ? ' ' : ''}spells with {X} in their mana costs can't be cast`;   // T129 (Gaddock Teeg)
+      if (l.kind === 'no_cast_spec' && typesOk(d, l.types) && (!l.colors.length || l.colors.every(c => (d.colors || []).includes(c))) && (l.mvGe ? (d.mv || 0) >= l.mvGe : l.xCost ? !!(d.cost && d.cost.x) : true)) return `${o.def.name}: ${[l.colors.map(c => ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[c]).join(' '), l.types.join(' ')].filter(Boolean).join(' ')}${l.colors.length || l.types.length ? ' ' : ''}spells${l.mvGe ? ' with mana value ' + l.mvGe + ' or greater' : l.xCost ? ' with {X} in their mana costs' : ''} can't be cast`;   // T129
+      if (l.kind === 'no_cast_exiled_name' && this.games.some(h => h.you.exile.some(c => (c.exiledWith === o || o.imprinted === c) && c.def && c.def.name === d.name))) return `${o.def.name}: spells with the same name as a card exiled with it can't be cast`;   // T129
       if (l.kind === 'max_one' && typesOk(d, l.types) && g.castsThisTurn(x => typesOk(x, l.types)) >= 1) return `${o.def.name}: you can't cast more than one ${l.types.length ? l.types.join(' ').replace(/^non/, 'non') + ' ' : ''}spell each turn`;
     }
     // Single Combat, Silence, Ranger-Captain of Eos: a ban for a while, not a permanent's rule.

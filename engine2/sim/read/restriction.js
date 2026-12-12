@@ -222,7 +222,33 @@ const LOCKS = [
   [/(?:^|\n|\. )spells with the chosen name can'?t be cast\./i, () => ({ kind: 'no_cast_named', all: true })],
   // P48b: the card type chosen as it entered (obj.chosenCardType): Archon of Valor's Reach
   [/(?:^|\n|\. )players can'?t cast spells of the chosen type\./i, () => ({ kind: 'no_cast_chosen_type', all: true })],
+  // T129: a standing cast ban on a kind of spell: "You can't cast creature spells." (Steel Golem, Grid Monitor: its controller),
+  // "Your opponents can't cast blue creature spells." (Llawan), "Players can't cast ...", "Enchanted creature's controller can't
+  // cast creature spells." (Brand of Ill Omen: the player who controls the enchanted creature), "Noncreature spells with mana
+  // value 4 or greater can't be cast." (Gaddock Teeg: every player; X counts as chosen, Table#mvCap) and "... spells with {X} in
+  // their mana costs can't be cast". Table#cantCastWhy. A word the spec cannot read gives no lock.
+  [/(?:^|\n|\. )(you|your opponents|players|each opponent|enchanted creature'?s controller) can'?t cast ((?:[a-z]+ )*?)spells\.(?:$|\n| )/i, m => castSpec(m[2], { who: m[1] })],
+  [/(?:^|\n|\. )((?:[a-z]+ )*?)spells with mana value (\d+) or greater can'?t be cast\.(?:$|\n| )/i, m => castSpec(m[1], { who: 'players', mvGe: +m[2] })],
+  [/(?:^|\n|\. )((?:[a-z]+ )*?)spells with \{x\} in their mana costs can'?t be cast\.(?:$|\n| )/i, m => (l => l && Object.assign(l, { kind: 'no_cast_xcost' }))(castSpec(m[1], { who: 'players', xCost: true }))],
+  // T129: "Your opponents / Players can't cast spells with the same name as the exiled card / a card exiled with <this>"
+  // (Ixalan's Binding, Ashiok's Erasure, Exclusion Ritual, Godsend, Circu): the names of the cards exiled with this permanent
+  // (obj.exiledWith / imprinted), now. Table#cantCastWhy.
+  [/(?:^|\n|\. )(your opponents|players) can'?t cast spells with the same name as (?:the exiled card|a card exiled with [^.\n]+)\.(?:$|\n| )/i, m => ({ kind: 'no_cast_exiled_name', all: /^players/i.test(m[1]) || undefined })],
 ];
+// T129: the spell kind of a cast-ban lock ("blue creature", "noncreature", ""): { kind: 'no_cast_spec', colors, types, mvGe, xCost }
+// plus who it binds (you: its controller; all: every player; ench_ctl: the enchanted creature's controller; else its opponents).
+function castSpec(words, o) {
+  const colors = [], types = [];
+  for (const w of lc(words).trim().split(/\s+/).filter(Boolean)) {
+    if (COLOUR_W[w]) colors.push(COLOUR_W[w]);
+    else if (/^(?:non)?(?:creature|artifact|enchantment|instant|sorcery|planeswalker|land|battle|legendary)$/.test(w)) types.push(w);
+    else return null;
+  }
+  const who = lc(o.who), l = { kind: 'no_cast_spec', colors, types };
+  if (o.mvGe) l.mvGe = o.mvGe; if (o.xCost) l.xCost = true;
+  if (who === 'you') l.you = true; else if (who === 'players') l.all = true; else if (/^enchanted/.test(who)) l.enchCtl = true;
+  return l;
+}
 /** P54h: the creatures a "can't attack you" lock binds, in words: a spec (fitsSpec), or null (unread). */
 function attackerSpec(w) {
   w = lc(w).trim(); let m;
@@ -1206,7 +1232,7 @@ function lockCard(r, def) {
   }
   const text = String(r.text || ''), t = lc(text).trim();
   // (an attack tax's own "unless their controller pays {N} [for each of those creatures]" is the lock's words, not a condition)
-  if (/\b(?:as long as|if|unless|during combat|this way|with the same name)\b/.test(t.replace(/\bunless (?:its|their) controller pays \{\d+\}(?: for each of those creatures)?/, ''))) return { unread: text };
+  if (/\b(?:as long as|if|unless|during combat|this way|with the same name)\b/.test(t.replace(/^(?:your opponents|players) can'?t cast spells with the same name as (?:the exiled card|a card exiled with [^.]+)\.?$/, '').replace(/\bunless (?:its|their) controller pays \{\d+\}(?: for each of those creatures)?/, ''))) return { unread: text };
   const ls = locksIn(text), have = (rdr(def).locks || []).map(l => l.kind);
   if (!ls.length || !ls.every(l => have.includes(l.kind))) return { unread: text };
   return { form: 'lock', locks: ls.map(l => l.kind) };
@@ -1497,6 +1523,7 @@ function otherCard(r, def) {
   const par = (String(def && def.text || '').match(/\([^)]*\)/g) || []).map(p => lc(p));
   if (par.some(p => p.includes(lc(text).replace(/\.$/, '').trim()))) return { form: 'by', by: 'keyword' };
   if (ONLY_IF_ADDL.test(t)) return addlCopy(text, def) ? { form: 'by', by: 'cost' } : { unread: text };
+  if (require('./destroy').riderAbility(r, def)) return { form: 'by', by: 'destroy' };   // T129: the destroy's "can't be regenerated" rider
   if ((def && def.alternative || []).some(ac => lc(ac.text).trim().replace(/\.$/, '') === lc(text).trim().replace(/\.$/, ''))) return { form: 'by', by: 'cost' };
   // A keyword line ("Trample", "Madness {1}", "Escape—{3}{W}{W}, …", "Split second"): the keyword's own part.
   { const kws = def && def.keywords && def.keywords.keys ? [...def.keywords.keys()].map(k => lc(k)) : [];
@@ -1599,7 +1626,25 @@ function actDup(r, def) {
   const abil = [].concat(def && def.abilities || []).map(a => a && (a.a || a)).filter(a => a && (a.kind === 'activated' || (a.kind === 'mana' && a.cost)));
   const fits = (tt, p) => p === 'as a sorcery' ? tt.sorcery : p === 'during your turn' ? tt.yourTurn : p === 'once each turn' ? tt.onceTurn
     : /^if /.test(p) ? (tt.conds || []).some(c => lc(c).replace(/\.$/, '').trim() === p) : false;
-  return abil.some(a => { if (lc(a.text).includes(t)) return false; const rd = RA.read(a, def); return rd && !rd.unread && rd.t && parts.every(p => fits(rd.t, p)); });
+  // T129: any timing read/activated.js timing() reads whole ("during your turn, before attackers are declared", "during your
+  // upkeep", "during an opponent's upkeep", "during combat and only if <cond>"): every field it sets must be on the ability's
+  // own rd.t (Game#activatable enforces rd.t), and its conditions must be among the ability's.
+  const tw = RA.timing('Activate only ' + m[1] + '.');
+  const cl = c => lc(c).replace(/\.$/, '').trim();
+  const same = tt => !tw.unread && Object.entries(tw.t).some(([k, v]) => Array.isArray(v) ? v.length : v) && Object.entries(tw.t).every(([k, v]) => (k === 'conds' ? v.every(c => (tt.conds || []).some(x => cl(x) === cl(c))) : !v || tt[k] === v));
+  return abil.some(a => { if (lc(a.text).includes(t)) return false; const rd = RA.read(a, def); return rd && !rd.unread && rd.t && (parts.every(p => fits(rd.t, p)) || same(rd.t)); });
+}
+// T129: an entry that is only one of the card's keyword lines ("Aftermath" on an aftermath half, "Start your engines!", "Champion
+// an Elemental", "Strive — This spell costs {1}{U} more ..."): that keyword's own part reads it (any kind the data gave it). A
+// keyword with words after its name counts only where its own reader reads them (champion's quality, strive's cost).
+function kwLine(r, def) {
+  const kws = def && def.keywords && def.keywords.keys ? [...def.keywords.keys()].map(x => lc(x)) : [];
+  if (!kws.length) return null;
+  const w = lc(r && r.text).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, '');
+  if (kws.includes(w)) return w;
+  if (/^champion an? [a-z]+$/.test(w) && kws.includes('champion')) { const rc = require('./keyword').kw1(def, 'champion'); const q = rc && rc.param && rc.param.subs && rc.param.subs.length === 1 && Object.keys(rc.param).length === 1 ? lc(rc.param.subs[0]) : null; if (q && w === 'champion ' + (/^[aeiou]/.test(q) ? 'an ' : 'a ') + q) return 'champion'; }
+  if (/^strive — this spell costs (?:\{[^}]+\})+ more to cast for each target beyond the first$/.test(w) && kws.includes('strive')) { const c = require('./ability_word').striveOf(def); if (c && w.includes(lc(c) + ' more')) return 'strive'; }
+  return null;
 }
 /** Read one card-level restriction entry: r.rd. */
 function cardRead(r, def) {
@@ -1607,7 +1652,11 @@ function cardRead(r, def) {
   const key = (r.kind || '') + '|' + (r.text || '');
   if (r.rd && r.rd.key === key && r.rd.k) return r.rd;
   const k = r.kind || 'other', fn = CARD_READ[k];
-  const rd = Object.assign({ key, k }, (k === 'other' || k === 'cast_timing') && actDup(r, def) ? { form: 'by', by: 'activated', timing: null } : fn ? fn(r, def) : { unread: 'kind not read: ' + (r.text || '') });
+  const kl = kwLine(r, def);
+  // T129: "You may choose not to untap this <permanent> during your untap step" filed as an entry (cant_untap / other): the
+  // printed flag def.rdr.mayNotUntap holds the same sentence (Game#untapStep asks pilot.chooseKeepTapped).
+  const mnu = /^you may choose not to untap\b[^.]* during your untap step\.?$/i.test(String(r.text || '').trim()) && rdr(def).mayNotUntap;
+  const rd = Object.assign({ key, k }, kl ? { form: 'by', by: 'keyword:' + kl } : mnu ? { form: 'by', by: 'printed' } : (k === 'other' || k === 'cast_timing') && actDup(r, def) ? { form: 'by', by: 'activated', timing: null } : fn ? fn(r, def) : { unread: 'kind not read: ' + (r.text || '') });
   Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false });
   return rd;
 }

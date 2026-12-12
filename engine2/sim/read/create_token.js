@@ -378,6 +378,8 @@ function read(e, a, def, where, ptext, prev, effs) {
   if (/^(?:then )?for each opponent, (?:you )?create\b/.test(sentence)) rd.perOpp = true;
   // ── who: "the exiled card's owner creates …" (Skyclave Apparition): the owner of the card exiled with this permanent ──
   if (/^the exiled card'?s owner creates\b/.test(t)) rd.who = 'exiled_owner';
+  // T129: "For each creature exiled / destroyed this way, its controller creates …" (Hour of Need): each removed object's controller
+  else if (/^for each (?:nontoken )?(?:creature|permanent|artifact|enchantment)s? (?:exiled|destroyed) this way, its controller creates\b/.test(sentence) && /^for each (?:nontoken )?[a-z]+ (?:exiled|destroyed) this way$/i.test(norm(e.n && e.n.formula))) rd.who = 'removed_ctl';
   // T19: "Then choose a third player to create two Treasure tokens" (Gluntch): a player the controller chooses (not a target;
   // "second / third": one not chosen before by this ability)
   else if (/^(?:then )?choose a (?:(second|third) )?player to create\b/.test(t)) { rd.who = 'chosen_player'; rd.distinct = /^(?:then )?choose a (?:second|third) /.test(t) || undefined; }
