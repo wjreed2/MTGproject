@@ -9058,6 +9058,7 @@ function takeInitiative(g, ctx) {
 // Its abilities are read in combat (game.js combatPhase, table.js canBlock).
 function ringTempts(g) {
   g.ringLevel = Math.min(4, (g.ringLevel || 0) + 1);
+  g.ringTempted = (g.ringTempted || 0) + 1;   // T96: "the Ring has tempted you N or more times this game" (uncapped)
   const cands = g.bf.filter(o => g.isCreature(o));
   const pick = g.pilot.chooseRingBearer ? g.pilot.chooseRingBearer(g, cands) : cands[0];
   g.ringBearer = pick || null;
@@ -10522,6 +10523,17 @@ function runList0(g, list, ctx) {
     // Satya: "At the beginning of the next end step, sacrifice that token unless you pay an amount of {E} equal to its mana value."
     if (e.condition && !!RB.flow(e.condition, 21)) {
       const made = (ctx.copyTokens || []).slice(), sac = /sacrifice/i.test((ctx.abilityText || '') + ' ' + JSON.stringify(e.sub || []));
+      // T96: "exchange control of this creature and target creature …, then sacrifice that creature unless you pay an amount of {E}
+      // equal to its mana value" (Volatile Stormdrake): now, about the creature the effect before gave you (ctx.last), not later
+      if (!made.length && /^sacrifice/.test(e.op || '')) {
+        if (ctx.announcing) continue;
+        const o = (ctx.last || []).filter(x => x && x !== ctx.src && x.zone === 'battlefield' && (x.home || g) === g).pop();
+        if (!o) { ctx.prevDid = false; continue; }
+        const pc = g.you.pcounters = g.you.pcounters || {}, need = o.def.mv || 0;
+        if ((pc.energy || 0) >= need && (!g.pilot.keepTokenForEnergy || g.pilot.keepTokenForEnergy(g, o, need))) { pc.energy -= need; g.note(`    pays ${need} energy to keep ${o.def.name}`); ctx.prevDid = false; }
+        else { any = g.sacrifice(o) || any; ctx.prevDid = true; }
+        continue;
+      }
       if (made.length) later(g, ctx, 'end', () => { for (const o of made) { if (o.zone !== 'battlefield') continue; const pc = g.you.pcounters = g.you.pcounters || {}, need = o.def.mv || 0;
         if ((pc.energy || 0) >= need && g.pilot.keepTokenForEnergy && g.pilot.keepTokenForEnergy(g, o, need)) { pc.energy -= need; g.note(`    pays ${need} energy to keep ${o.def.name}`); }
         else if (sac) g.sacrifice(o); else g.move(o, 'exile'); } });

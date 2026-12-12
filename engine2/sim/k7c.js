@@ -209,6 +209,10 @@ const VERIFIED = new Set([
   "Ainok Bond-Kin", "Abzan Falconer", "Mer-Ek Nightblade", "Abzan Battle Priest", "Tuskguard Captain", "Longshot Squad", "Envoy of the Ancestors",
   "Herald of Anafenza", "Salt Road Patrol", "Disowned Ancestor",
   "Voice of Victory", "Dragonback Lancer", "Shock Brigade", "Dalkovan Packbeasts", "Nightblade Brigade", "Avenger of the Fallen", "Venerated Stormsinger", "Stadium Headliner",
+  // T96: scripts/sim-playtest-k7c-test.js (three seats)
+  "Alphinaud Leveilleur", "Pippin, Warden of Isengard", "Brallin, Skyshark Rider", "Frodo, Adventurous Hobbit", "Toothy, Imaginary Friend",
+  "Coruscation Mage", "Starscape Cleric", "Tender Wildguide", "Zurgo Stormrender", "Bone-Cairn Butcher", "Archpriest of Shadows", "Guardian Scalelord",
+  "Galadhrim Brigade", "Marionette Master",
 ]);
 const KEYS = ['fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with'];
 function audit(def) {

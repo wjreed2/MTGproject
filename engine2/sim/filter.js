@@ -1723,6 +1723,7 @@ function evalRd(g, rd, ctx, src) {
       return undefined;
     }
     case 'your_turn': return rd.neg ? !myTurn(g) : myTurn(g);
+    case 'ring_tempted': return (g.ringTempted || 0) >= rd.n && (rd.bearer !== 'self' || (!!src && g.ringBearer === src && src.zone === 'battlefield'));   // T96 (read/branch.js)
     case 'attacked_you': return (g.table ? g.table.games : [g]).some(h => h !== g && h.attackPlan && h.bf.some(o => o.attacking && (p => !!p && p.game === g)(h.attackPlan.get(o))));
     case 'monarch': if (rd.who === 'none') return !(g.table ? g.table.games : [g]).some(h => !h.dead && h.you.monarch); return rd.who === 'opp' ? (g.opps || []).some(p => p.game && !p.dead && p.game.you.monarch) : rd.who === 'not_you' ? !g.you.monarch : !!g.you.monarch;
     case 'story': { const b = g.storyCheck ? g.storyCheck() : !!g.you.story; return rd.neg ? !b : b; }   // T10 storied: an enduring story (Game#storyCheck)
@@ -1999,6 +2000,8 @@ function condition(g, cond, ctx) {
   // ("if it was kicked" is the spell's kicker, read below: Roost of Drakes)
   { const tm = !!!W(9) && W(10);
     // (after a blink — Splash Portal — it is the permanent that came back, as it is now; nothing came back: it is none of them)
+    // T96: "if it was attacking" / "if that creature is blocking": combat state, not a type (the one that left: last known)
+    if (tm && ctx && /^(?:attacking|blocking)$/.test(tm[1])) { const o = (ctx.last && ctx.last[0]) || (ctx.aimed && ctx.aimed[0]) || (ctx.evt && ctx.evt.obj) || ctx.obj || null; if (!o) return false; const on = o.zone === 'battlefield'; return tm[1] === 'attacking' ? (on ? !!o.attacking : !!o.lastAttacking) : (on ? !!o.blocking : !!o.lastBlocking); }
     if (tm && ctx && ctx.blinked) { const o = ctx.blinked.find(x => x.zone === 'battlefield'); if (!o) return false; const ws = tm[1].split(/,? (?:or|and) |, /).map(w => w.replace(/^an? /, '').trim()); return ws.some(w => hasSub(o.home || g, o, w) || o.def.types.has(w)); }
     if (tm && ctx) { const o = (ctx.last && ctx.last[0]) || (ctx.aimed && ctx.aimed[0]) || (ctx.evt && ctx.evt.obj) || null; if (o && o.def) { const ws = tm[1].split(/,? (?:or|and) |, /).map(w => w.replace(/^an? /, '').trim()); return ws.some(w => o.def.subLc.includes(w) || o.def.types.has(w)); } } }
   // "As long as it's equipped" (Merry, Esquire of Rohan): the source wears an Equipment.
