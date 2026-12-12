@@ -333,14 +333,32 @@
   },
   {
    "card": "Emrakul, the Promised End",
-   "variation": "tail: unread",
-   "text": "",
+   "variation": "after_control (T42): after the controlled turn, that player takes an extra turn (not before it; the third seat takes none)",
+   "text": "When you cast this spell, you gain control of target opponent during that player's next turn. After that turn, that player takes an extra turn.",
    "steps": [
     {
-     "put": "me:Emrakul, the Promised End"
+     "cast": "me:Emrakul, the Promised End",
+     "aim": "player:op2"
+    },
+    {
+     "expect": {
+      "extras:op2:0": "extras:op2:0",
+      "extras:op:0": "extras:op:0",
+      "extras:me:0": "extras:me:0"
+     }
+    },
+    {
+     "run": "turn:op2"
+    },
+    {
+     "expect": {
+      "seq:op2,op2": "seq:op2,op2",
+      "extras:op2:0": "extras:op2:0",
+      "extras:op:0": "extras:op:0"
+     }
     }
    ],
-   "unreadOk": true
+   "seats": 3
   },
   {
    "card": "Sage of Hours",

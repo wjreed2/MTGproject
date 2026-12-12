@@ -966,6 +966,7 @@ function handCountKey(e) {
   if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + m[1].toLowerCase() }, enumerable: false });
   return n;
 }
+const TC_STAND = new WeakMap();   // T42: gain_control 'turn' with the data's who not a player's: the stand-in effect chosenPlayer keys on
 function chosenPlayer(g, e, ctx, ai) {
   if (ctx.tpPick && ctx.tpPick.has(e)) return ctx.tpPick.get(e);
   if (!g.table || !ctx.announcing) return undefined;
@@ -2953,6 +2954,23 @@ const OPS = {
       const sh = { op: 'reanimate', zone_from: 'exile', target: { who: 'you' }, text: e.text };
       Object.defineProperty(sh, 'rd', { value: { gy: true, form: 'blink', to: 'battlefield', mine: true, control: 'you', obj: 'that', key: '' }, enumerable: false, writable: true, configurable: true });
       return OPS.reanimate(g, sh, ctx);
+    }
+    // T42, CR 722: "You control target player during that player's next turn": the player chosen on the stack (chosenPlayer;
+    // gone or no longer legal on resolution: runList leaves it out); Table#_ctlTurn hands that turn's decisions to g's pilot
+    if (rd.form === 'turn') {
+      let h = null;
+      if (ctx.tpNow && !ctx.announcing) h = ctx.tpNow.self ? g : ctx.tpNow.opp && !ctx.tpNow.opp.dead ? ctx.tpNow.opp.game : null;
+      else {
+        // the words say which player may be targeted (the data may file it as who 'any': Sorin Markov): one stand-in per effect
+        let ew = e;
+        if (playerWho(e) !== rd.who) { ew = TC_STAND.get(e); if (!ew) { ew = Object.assign({}, e, { target: Object.assign({}, e.target, { who: rd.who, object: null }) }); TC_STAND.set(e, ew); } }
+        const p = chosenPlayer(g, ew, ctx); if (ctx.announcing) return false;
+        h = p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null);
+      }
+      if (!h || h.eliminated) return false;
+      ctx.turnCtl = T.controlNextTurn(h, g);
+      g.note(`    ${h === g ? 'you control your own next turn (nothing changes)' : 'you will control ' + h.name + ' during their next turn'}`);
+      return true;
     }
     const src = ctx.src;
     // how long: until end of turn, while the source stays (under your control / on the battlefield / tapped), or for good
@@ -5080,6 +5098,14 @@ const OPS = {
   extra_turn(g, e, ctx) {
     const rd = e.rd || RXT.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'extra turn: ' + String(rd.unread).slice(0, 80)); }
+    // T42: "After that turn, that player takes an extra turn" (Emrakul): after the turn the gain_control before it controls
+    if (rd.form === 'after_control') {
+      if (ctx.announcing) return false;
+      if (!ctx.turnCtl) return skip(g, ctx, 'extra turn: no controlled turn for "after that turn"');
+      ctx.turnCtl.afterExtra += rd.n || 1;
+      g.note(`    after that turn, ${ctx.turnCtl.target.name} takes an extra turn`);
+      return true;
+    }
     // T25: the gift's extra turn is given by gift.js give() (its record is removed by gift.js parse): never here
     if (rd.form === 'gift') { if (ctx.announcing) return false; return skip(g, ctx, 'extra turn: the gift\'s turn outside the gift (gift.js)'); }
     // T15: an additional beginning phase (500.8) goes into the turn being taken, right after its current phase

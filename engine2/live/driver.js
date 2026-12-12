@@ -81,7 +81,7 @@ class LiveTable extends Table {
   eliminate(g, reason) {
     super.eliminate(g, reason);
     // Without playOn, the person being out ends the playtest; with it (the default) the AI seats play on.
-    if (g.isHuman && g.eliminated && !this.over && !this.D.opts.playOn) { this.over = true; this.reason = 'you are out (' + reason + ')'; for (const x of this.games) x.over = true; }
+    if (g.personSeat && g.eliminated && !this.over && !this.D.opts.playOn) { this.over = true; this.reason = 'you are out (' + reason + ')'; for (const x of this.games) x.over = true; }
   }
   payTax(viewer, opp, n, info) {
     if (opp && opp.game && opp.game.isHuman && this.D.S.live) return this.D.askPay(viewer, opp, n, info || {});
@@ -162,7 +162,7 @@ function playLive(config, port) {
       sk.call(this, name, reason);
       if (this.quiet) return;
       D.unreadAdd('skip', this, name, reason);
-      if (!this.isHuman && /\bcap\b|capped/.test(reason)) D.capNote(this, name, reason);
+      if (!this.personSeat && /\bcap\b|capped/.test(reason)) D.capNote(this, name, reason);
     };
     // A library shuffled during the game: an op, so the table shuffles that library where everyone sees it.
     const shuf = g.shuffle;
@@ -220,7 +220,7 @@ function playLive(config, port) {
       if (!D.S.live) D.start();
       setup.call(this); delete this.setup;
       D.S.sync();
-      D.S.push({ type: 'say', seat: this.seat, raw: 'keeps', text: `${D.S.who(this.seat)} ${this.isHuman ? 'keep' : 'keeps'} ${this.you.hand.length} cards${this.stats.mulligans ? ' (' + this.stats.mulligans + ' mulligan' + (this.stats.mulligans === 1 ? '' : 's') + ')' : ''}`, weight: 0 });
+      D.S.push({ type: 'say', seat: this.seat, raw: 'keeps', text: `${D.S.who(this.seat)} ${this.personSeat ? 'keep' : 'keeps'} ${this.you.hand.length} cards${this.stats.mulligans ? ' (' + this.stats.mulligans + ' mulligan' + (this.stats.mulligans === 1 ? '' : 's') + ')' : ''}`, weight: 0 });
       D.S.flush();
     };
   }
@@ -250,8 +250,8 @@ function makeDriver(c, port, hs) {
     start() {
       const S = D.S, T = D.T;
       S.absorb(); S.live = true;
-      S.push({ type: 'game_start', seat: null, text: `Playtest: ${T.games.map(g => (g.isHuman ? 'you (' + g.name + ')' : g.name)).join(', ')}`,
-        seats: T.games.map(g => ({ seat: g.seat, name: g.name, human: !!g.isHuman, life: g.you.life, hand: g.you.hand.length, library: g.you.library.length,
+      S.push({ type: 'game_start', seat: null, text: `Playtest: ${T.games.map(g => (g.personSeat ? 'you (' + g.name + ')' : g.name)).join(', ')}`,
+        seats: T.games.map(g => ({ seat: g.seat, name: g.name, human: !!g.personSeat, life: g.you.life, hand: g.you.hand.length, library: g.you.library.length,
           commander: g.you.command.map(o => ({ key: keyOf(o), name: o.def.name })) })) });
       S.flush();
     },
@@ -1261,7 +1261,7 @@ function makeDriver(c, port, hs) {
       const list = D.attackList(ag);
       if (!list.length) return;
       D.declared.set(ag, new Map(list.map(x => [x.card.key, x.target ? x.target.key : null])));
-      S.push({ type: 'attack', seat: ag.seat, attackers: list, text: `${S.who(ag.seat)} ${ag.isHuman ? 'attack' : 'attacks'}: ${D.attackSummary(ag)}` });
+      S.push({ type: 'attack', seat: ag.seat, attackers: list, text: `${S.who(ag.seat)} ${ag.personSeat ? 'attack' : 'attacks'}: ${D.attackSummary(ag)}` });
       S.flush();
     },
     /** At blocks: re-state the attack only if it changed since it was declared (an attacker added, or sent elsewhere). */
@@ -1273,7 +1273,7 @@ function makeDriver(c, port, hs) {
       const changed = list.some(x => !was.has(x.card.key) || was.get(x.card.key) !== (x.target ? x.target.key : null));
       if (!changed || !list.length) return;
       D.declared.set(ag, new Map(list.map(x => [x.card.key, x.target ? x.target.key : null])));
-      S.push({ type: 'attack', seat: ag.seat, attackers: list, update: true, text: `${S.who(ag.seat)} ${ag.isHuman ? 'attack' : 'attacks'}: ${D.attackSummary(ag, assigned)}` });
+      S.push({ type: 'attack', seat: ag.seat, attackers: list, update: true, text: `${S.who(ag.seat)} ${ag.personSeat ? 'attack' : 'attacks'}: ${D.attackSummary(ag, assigned)}` });
       S.flush();
     },
     blocksOp(ag, assignments, blocks) {
@@ -1284,7 +1284,7 @@ function makeDriver(c, port, hs) {
       for (const dg of defenders) {
         const bs = [...blocks].filter(([, b]) => b.dg === dg).map(([a, b]) => ({ attacker: D.ref(a), blockers: b.blockers.map(D.ref) }));
         S.push({ type: 'blocks', seat: dg.seat, attacker: ag.seat, blocks: bs, weight: bs.length ? 3 : 1,
-          text: bs.length ? `${S.who(dg.seat)} ${dg.isHuman ? 'block' : 'blocks'}: ${bs.map(b => `${b.attacker.name} ← ${b.blockers.map(x => x.name).join(' + ')}`).join('; ')}` : `${S.who(dg.seat)} ${dg.isHuman ? 'do' : 'does'} not block` });
+          text: bs.length ? `${S.who(dg.seat)} ${dg.personSeat ? 'block' : 'blocks'}: ${bs.map(b => `${b.attacker.name} ← ${b.blockers.map(x => x.name).join(' + ')}`).join('; ')}` : `${S.who(dg.seat)} ${dg.personSeat ? 'do' : 'does'} not block` });
       }
       S.flush();
     },
@@ -1370,7 +1370,7 @@ function makeDriver(c, port, hs) {
       item.resolve = () => {
         // what is resolving, so a plain card choice it asks for can say whose ability asks (human.js chooseCards)
         const was = D.resolving; D.resolving = item;
-        let r; try { r = item.g && item.g.isHuman && S.live ? D.resolveHuman(item, orig) : orig(); } finally { D.resolving = was; }
+        let r; try { r = item.g && item.g.personSeat && S.live ? D.resolveHuman(item, orig) : orig(); } finally { D.resolving = was; }
         if (S.live && item.kind !== 'spell') D.abilityOp(item, 'resolve');
         return r;
       };
@@ -1670,7 +1670,7 @@ function makeDriver(c, port, hs) {
     /** The person moved, tapped or put counters on an AI seat's card. The table is the truth: the engine follows. */
     aiCard(ev, anyCard) {
       const S = D.S, o = D.findAny(ev.key || (ev.card && ev.card.key));
-      if (!o || o.kind || (!anyCard && o.home && o.home.isHuman && !o.stolen)) return;
+      if (!o || o.kind || (!anyCard && o.home && o.home.personSeat && !o.stolen)) return;
       const g = D.T.games.find(x => ZONES.some(z => x.you[z].includes(o))) || o.home;
       if (!g || g.eliminated) return;
       S.sync();

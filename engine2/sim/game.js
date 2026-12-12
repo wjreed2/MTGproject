@@ -170,6 +170,17 @@ function grantStatic(ch, rd, src) {
   if (rd.n != null || rd.mobilize != null) { const kp = ch.kwParam || (ch.kwParam = {}); (kp[rd.kw] = kp[rd.kw] || []).push(rd.mobilize != null ? rd.mobilize : rd.n); }
 }
 class Game {
+  // CR 722 (T42): "You control target player during that player's next turn" (Mindslaver). While this seat's turn is controlled
+  // (Table#_ctlTurn sets turnCtl = { by }), every decision the engine hands this seat's pilot is made by the controller's
+  // pilot (the person's prompts when the controller is the person's seat), still for this seat's own cards and resources
+  // (CR 722). It ends with that turn, or when the controller leaves the game (800.4a).
+  get pilot() { const c = this.turnCtl; return c && !c.by.eliminated ? c.by._pilot : this._pilot; }
+  set pilot(v) { this._pilot = v; }
+  /** Are this seat's decisions the person's right now (their own seat, or a seat the person controls this turn)? */
+  get isHuman() { const c = this.turnCtl; return !!(c && !c.by.eliminated ? c.by._person : this._person); }
+  set isHuman(v) { this._person = !!v; }
+  /** Is this the person's own seat (whoever is making its decisions this turn)? */
+  get personSeat() { return !!this._person; }
   constructor(deck, opts) {
     this.opts = Object.assign({ maxTurns: 20, interaction: 'hold', trace: false, opponents: 'typical' }, opts);
     // Who sits across the table: null = silent goldfish opponents; otherwise a policy (opponent.js).
@@ -2133,6 +2144,8 @@ class Game {
     return !!o.playableUntil && o.playableUntil >= this.turnSeq && (!o.playTurn || !this.table || o.playTurn === this.table.turnId());
   }
   targetOpp() {
+    // T42 (CR 722): the person controls this seat's turn: "target opponent" is theirs to say (live/driver.js chooseOpponent)
+    { const c = this.turnCtl; if (c && !c.by.eliminated && c.by.live && !(this.thatOpp && !this.thatOpp.dead)) return c.by.live.chooseOpponent(this); }
     // While a target is being chosen (effects.chosenPlayer sets tpTargeting): only an opponent who can be targeted (702.11b).
     if (this.tpTargeting) {
       if (this.thatOpp && !this.thatOpp.dead && !this.thatOpp.game.playerHexproof(this)) return this.thatOpp;
@@ -6726,7 +6739,7 @@ class Game {
       // named (Kyscu Drake: "…and a creature named Spitting Drake") this one is paid in addition to it.
       case 'sac_self': if (p.paidHere || (c.sacrifice && !rd.sacSelf)) X({ sacSelfToo: true }); break;
       // a granted ability's cost that names the permanent giving it ("{T}, Sacrifice Blazing Torch: …", "Unattach Heartseeker")
-      case 'sac_granter': case 'unattach_granter': { const gr = rec.granter; if (!gr || gr.zone !== 'battlefield' || (p.k === 'unattach_granter' && gr.attachedTo !== obj)) return null; X(p.k === 'sac_granter' ? { sacGranter: gr } : { unattachGranter: gr }); break; }
+      case 'sac_granter': case 'unattach_granter': case 'exile_granter': { const gr = rec.granter; if (!gr || gr.zone !== 'battlefield' || (p.k === 'unattach_granter' && gr.attachedTo !== obj)) return null; X(p.k === 'sac_granter' ? { sacGranter: gr } : p.k === 'exile_granter' ? { exileGranter: gr } : { unattachGranter: gr }); break; }
       case 'sac_n': {
         const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o) && !((c.tap || p.f.other) && o === obj));
         if (cands.length < p.n) return null;
@@ -6996,6 +7009,7 @@ class Game {
   }
   /** rd.cut's amount now: {N} times the count ("for each …"), or {N} when its condition holds ("if …", "during your turn"). */
   abilityCutOf(obj, cut) {
+    if (cut.power) return obj.zone === 'battlefield' && this.isCreature(obj) ? Math.max(0, this.chars(obj).power) : 0;   // T42: "where X is this creature's power"
     if (cut.yourTurn) return (this.table ? this.table.active === this : this.phase !== 'opp') ? cut.n : 0;
     if (!cut.each && !cut.cond) return cut.n;
     if (cut.pc) return cut.n * ((this.you.pcounters || {})[cut.pc] || 0);
@@ -7158,6 +7172,7 @@ class Game {
     }
     if (ex && ex.sacSelfToo) this.sacrifice(obj);
     if (ex && ex.sacGranter && ex.sacGranter.zone === 'battlefield') (ex.sacGranter.home || this).sacrifice(ex.sacGranter);
+    if (ex && ex.exileGranter && ex.exileGranter.zone === 'battlefield') { (ex.exileGranter.home || this).move(ex.exileGranter, 'exile'); this.note(`    ${ex.exileGranter.def.name} is exiled (cost)`); }
     if (ex && ex.unattachGranter) { ex.unattachGranter.attachedTo = null; this.note(`    ${ex.unattachGranter.def.name} is unattached`); this.dirty(); }
     if (info.sac) for (const o of (info.selfSac ? [obj] : this.pilot.chooseSacrifice(this, info.sac, 1, obj))) { sacd = o; this.sacrifice(o); }
     if (ex0 && ex0.craftSpec) {
