@@ -4,6 +4,8 @@
 // the ability's controller; "while voting, you may vote an additional time" (701.38d); the tally read by "for each <opt> vote"
 // (read/amount.js 'votes'), "if <opt> gets more votes [or the vote is tied]" (read/branch.js 'votes') and "each permanent with
 // the most votes or tied for most votes" (filter.js); the person's seat is asked; a vote the reader does not know is a gap.
+// Also T69's other single-card features: Vizkopa Guildmage's "whenever you gain life this turn, each opponent loses that much
+// life" (read/drain.js form 'lose' under a turn_when delayed trigger) and Scroll Rack (read/draw.js top, read/tuck.js 'exiled').
 // Table: scripts/fixtures/parts/vote.json; cards: scripts/fixtures/parts/vote-cards.json (no DB).
 
 const sim = require('../engine2/sim');
@@ -35,7 +37,7 @@ function stubD(answers, asked) {
 }
 function scene(r) {
   const asked = [];
-  const seats = [r.me || [], r.op || [], r.op2 || []].map((names, i) => ({ deck: sim.loadDeck(deckOf([].concat(i === 0 && r.card ? [r.card] : [], names, (r.board || {})[['me', 'op', 'op2'][i]] || []))), name: ['me', 'op', 'op2'][i],
+  const seats = [r.me || [], r.op || [], r.op2 || []].map((names, i) => ({ deck: sim.loadDeck(deckOf([].concat(i === 0 && r.card ? [r.card] : [], names, (r.board || {})[['me', 'op', 'op2'][i]] || [], i === 0 ? r.hand || [] : []))), name: ['me', 'op', 'op2'][i],
     pilot: i === 0 && r.person ? makeHumanPilot(stubD(r.answers || {}, asked)) : sim.makePilot({ interaction: 'fire' }) }));
   const t = new Table(seats, { rng: sim.mulberry32(7), trace: true });
   for (const x of t.games) { x.turn = 5; x.turnSeq = 5; x.turnKey = 'y5'; x.phase = 'main1'; x.you.drawnThisTurn = 1; }
@@ -70,6 +72,13 @@ function runRow(r) {
     if (!info) return;
     g.cast(o, info); if (t.settle) t.settle();
   } else if (r.how === 'enters') { put(g, r.card); if (t.settle) t.settle(); }
+  else if (r.how === 'activate') {   // the card's ability number r.idx, then each life gain in r.gains (the seat gains it)
+    lands(g, 10); for (const n of r.hand || []) { const c = find(g, n); g.move(c, 'hand'); g.flush(); }
+    const o = put(g, r.card); const rec = o.def.activated[r.idx];
+    const info = g.activatable(o, rec); check(`${tag}activatable`, !!info); if (!info) return;
+    g.activate(o, rec, info); if (t.settle) t.settle();
+    for (const n of r.gains || []) { g.gainLife(n); g.flush(); }
+  }
   const votes = notes.filter(s => / votes for /.test(s)).map(s => s.trim());
   if (r.votes) check(`${tag}votes ${JSON.stringify(r.votes)}`, JSON.stringify(votes) === JSON.stringify(r.votes), votes);
   for (const [k, w] of Object.entries(r.want || {})) {
@@ -77,6 +86,9 @@ function runRow(r) {
     if (w.life != null) check(`${tag}${k} life ${w.life}`, G.you.life - b.life === w.life, G.you.life - b.life);
     if (w.hand != null) check(`${tag}${k} hand ${w.hand >= 0 ? '+' : ''}${w.hand}`, G.you.hand.length - b.hand === w.hand, G.you.hand.length - b.hand);
     if (w.extra != null) check(`${tag}${k} extra turns ${w.extra}`, (G.you.extraTurns || 0) - b.extra === w.extra, G.you.extraTurns);
+    if (w.top) { const got = G.you.library.slice(0, w.top.length).map(o => o.def.name).sort(); check(`${tag}${k}'s library top ${w.top.length}: ${w.top.join(', ')}`, JSON.stringify(got) === JSON.stringify(w.top.slice().sort()), got); }
+    if (w.exile != null) check(`${tag}${k} exile ${w.exile}`, G.you.exile.length === w.exile, G.you.exile.length);
+    if (w.handHas) check(`${tag}${k}'s hand holds none of ${w.handHas.not.join(', ')}`, !G.you.hand.some(o => w.handHas.not.includes(o.def.name)), G.you.hand.map(o => o.def.name));
     for (const [n, c] of Object.entries(w.bf || {})) check(`${tag}${k} has ${c} ${n}`, count(G, n) === c, count(G, n));
     for (const [n, c] of Object.entries(w.counters || {})) { const o = G.bf.find(x => x.def.name === n); check(`${tag}${k}'s ${n} has ${c} +1/+1 counters`, !!o && ((o.counters || {})['+1/+1'] || 0) === c, o && o.counters); }
   }

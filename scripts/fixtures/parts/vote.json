@@ -36,6 +36,10 @@
   { "v": "for each vote", "card": "Orchard Elemental", "how": "enters", "note": "two counters per sprout vote, 3 life per harvest vote",
     "votes": ["me votes for sprout", "op votes for harvest", "op2 votes for harvest"],
     "want": { "me": { "life": 6, "counters": { "Orchard Elemental": 2 } }, "op": { "life": 0 }, "op2": { "life": 0 } } },
+  { "v": "delayed lifegain", "card": "Vizkopa Guildmage", "how": "activate", "idx": 1, "gains": [3, 2], "note": "each gain this turn: each opponent loses that much",
+    "votes": [], "want": { "me": { "life": 5 }, "op": { "life": -5 }, "op2": { "life": -5 } } },
+  { "v": "exile face down, then on top", "card": "Scroll Rack", "how": "activate", "idx": 0, "hand": ["Lightning Bolt", "Counterspell", "Serra Angel"], "note": "the hand exiled face down, as many from the top into the hand, the exiled cards on top (hand +3: the three put in hand before, still three after)",
+    "votes": [], "want": { "me": { "hand": 3, "exile": 0, "top": ["Lightning Bolt", "Counterspell", "Serra Angel"], "handHas": { "not": ["Lightning Bolt", "Counterspell", "Serra Angel"] } }, "op": { "exile": 0 } } },
   { "v": "gap", "card": "Expropriate", "how": "cast", "note": "unread: votes are not cast, nothing happens", "skip": "vote not read",
     "votes": [], "want": { "me": { "extra": 0 } } }
   ] }

@@ -152,6 +152,17 @@ function readHead(text, def, ev) {
   }
   // "whenever your commander is put into the command zone from anywhere" (Myth Unbound): the commander leaving for the command zone
   if (/^whenever your commander is put into the command zone(?: from anywhere)?$/.test(head)) { rd.hear = ['ltb', 'to_command']; rd.toCommand = true; rd.alts = [{ noun: 'permanent', all: [] }]; rd.adj.commander = true; rd.whose = 'you'; return rd; }
+  // T72: "whenever a spell or ability an opponent controls destroys a noncreature permanent you control" (Karmic Justice): a
+  // permanent of yours destroyed while an opponent's spell or ability resolves (Game#destroy -> evt.destroyedBy); "that
+  // opponent" in the effect is the destroyer (Game#_triggerCtx)
+  m = /^whenever a spell or ability an opponent controls destroys (an? [a-z ]+?) you control$/.exec(head);
+  if (m) {
+    rd.hear = ['ltb']; rd.byOpp = true;
+    const r = readSubject(m[1], rd);
+    if (r.unread || (rd.whose && rd.whose !== 'you')) return { unread: head.slice(0, 120) };
+    rd.whose = 'you';
+    return rd;
+  }
   m = VERB.exec(head);
   if (!m) return { unread: head.slice(0, 120) };
   let subj = m[1].replace(/^(when|whenever) /, ''); const verb = m[2]; let tail = m[5] || '';
@@ -324,6 +335,7 @@ function fits(g, rd, evt, src, F, event) {
   const G = mine ? g : ((evt.opp && evt.opp.game) || g);
   if (rd.who) { if (rd.who === 'you' && !mine) return false; if (rd.who === 'opp' && mine) return false; }
   if (rd.withoutDying && evt.to === 'graveyard') return false;
+  if (rd.byOpp && !(mine && evt.destroyedBy && evt.destroyedBy !== g)) return false;   // T72: destroyed by an opponent's spell or ability
   if (rd.toHand && evt.to !== 'hand') return false;
   if (event === 'to_command' ? !rd.toCommand : (rd.toCommand && evt.to !== 'command')) return false;   // to_command (a commander moved from the graveyard / exile) only for this form
   if (rd.self || (rd.orSelf && o === src)) {

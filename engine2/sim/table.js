@@ -795,6 +795,13 @@ class Table {
         const was = this.resolving; this.resolving = item;   // P31f: what is resolving (Game#shuffle: "a spell or ability causes")
         this.resolveOpen = (this.resolveOpen || 0) + 1;      // 704.3: no state-based actions while it resolves (Game#sba, settle wait)
         try { item.resolve(); } finally { this.resolving = was; this.resolveOpen--; }
+        // "End the turn" (723.1, OPS.skip_step 'end_turn'): out of the turn's steps to its cleanup (Game#yourTurn catches it)
+        if (this.endTurnReq && !this.resolveOpen) {
+          const r = this.endTurnReq; this.endTurnReq = null; const err = Object.assign(new Error('end the turn'), { endTurn: r, item });
+          if (this.inTurn) throw err;
+          // no Game#yourTurn running (a cast outside the turn loop, as part tests do): end it here, nothing to unwind
+          (this.active || r.by)._endTheTurn(err); break;
+        }
         if (!this.resolveOpen && this.sbaWanted) { this.sbaWanted = false; for (const h of this.games) if (!h.eliminated) { h.dirty(); h.sba(); } this.settle(); }
         this.holder = null;                                  // the active player gets priority next
       }

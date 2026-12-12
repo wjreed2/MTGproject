@@ -54,7 +54,7 @@ function combatOf(f, e, a) {
 // trigger's player, the player chosen or targeted); the data's filter says only 'opp' (every opponent's at a table). The
 // filter gets a test (f.pred, filter.js matches) that keeps the objects of the player the ability is about when one is bound
 // (g.thatBound: effects.js announce / runList); with none bound it passes every object, as before.
-const WHO_THAT = /\btarget (?:(?!opponent|player|sacrifices?|the|half)[a-z,'-]+ ){0,4}?(?:creature|permanent|artifact|enchantment|land|planeswalker|card|spell)s? (?:that player|they) controls?\b/;
+const WHO_THAT = /\btarget (?:(?!opponent|player|sacrifices?|the|half)[a-z,'-]+ ){0,4}?(?:creature|permanent|artifact|enchantment|land|planeswalker|card|spell)s? (?:that player|that opponent|they) controls?\b/;   // (T72: 'that opponent', Karmic Justice)
 const thatPred = (g, o) => !(g.thatBound && !g.thatBound.dead && g.thatBound.game && (o.home || g) !== g.thatBound.game);
 /** The effects of this list whose target is bound to one player's objects (the reading check asks this too). */
 function thatHits(effs, a) {
@@ -62,7 +62,7 @@ function thatHits(effs, a) {
   if (/\bfor each (?:opponent|player)\b/.test(at)) return [];
   // ("up to that many target permanents that player controls": Cephalid Constable, a count with no n_targets)
   const tg = (effs || []).filter(e => e && e.target && e.target.object && (e.target.n_targets || e.target.up_to) && e.target.object.zone !== 'graveyard');
-  return tg.filter(e => { const own = lc(e.text); return (own ? WHO_THAT.test(own) : tg.length === 1 && (at.match(new RegExp(WHO_THAT.source, 'g')) || []).length === 1) && !/\b(?:that player|they) controls?\b/.test(lc(e.target.object.text)); });
+  return tg.filter(e => { const own = lc(e.text); return (own ? WHO_THAT.test(own) : tg.length === 1 && (at.match(new RegExp(WHO_THAT.source, 'g')) || []).length === 1) && !/\b(?:that player|that opponent|they) controls?\b/.test(lc(e.target.object.text)); });
 }
 function thatBound(effs, a) {
   for (const e of thatHits(effs, a)) {

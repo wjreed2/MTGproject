@@ -273,6 +273,7 @@ function read(e, a, def, where, cl, bw, effs) {
   if (!t && e.n && e.n.kind === 'fixed' && e.n.value === 1 && /\blook at the top card of your library\. if it'?s an? [a-z ]+? card, you may reveal it and put it into your hand\b/.test(lc(at))) { rd.form = 'to_hand'; rd.who = 'you'; rd.zone = 'library'; rd.anaphor = 'it'; rd.afterReveal = true; return rd; }
   if (e.zone_from === 'library' || e.zone_from === 'exile' || TO_HAND.test(t) || /^(?:the rest|one pile|that pile)$/.test(formula)) {
     rd.form = 'to_hand'; rd.who = 'you'; rd.zone = e.zone_from || 'library';
+    if (/^put that many cards from the top of your library into your hand$/.test(t) && e.n && /^that many$/i.test(String(e.n.formula || '').trim())) rd.top = true;   // T69 (Scroll Rack): the top cards, not looked at first
     if (formula === 'the rest') rd.rest = true;                    // "put the rest into your hand": every card left
     if (/^all cards revealed this way$/.test(formula)) rd.rest = true;   // "put all cards revealed this way into your hand" (Treasure Hunt)
     if (/^(?:then |if you don'?t, )?put (?:it|that card) into your hand\b/.test(t)) rd.anaphor = 'it';   // T20: "If you don't, put it into your hand" (Songbirds' Blessing)

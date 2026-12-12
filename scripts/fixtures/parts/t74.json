@@ -1,0 +1,7 @@
+{
+ "part": "t74",
+ "cards": "t74-cards.json",
+ "rows": [
+  {"card": "Strixhaven Stadium", "variation": "remove them all and that player loses the game: the damaged opponent, not the other", "decks": {"me": ["Strixhaven Stadium", "Savannah Lions"], "op": [], "op2": []}, "put": ["me:Strixhaven Stadium", "me:Savannah Lions"], "ctrAt": {"me:Strixhaven Stadium": 9}, "ctrAtKind": "point", "do": [{"turn": "me", "attack": [["me:Savannah Lions", "op2"]]}], "expect": {"ctr": {"me:Strixhaven Stadium": 0}, "ctrKind": "point", "life": {"op2": 38, "op": 40}, "log": ["removes 10 point counters from Strixhaven Stadium", "op2 loses the game \\(Strixhaven"], "noLog": ["\\bop loses the game", "me loses the game"], "skips": 0}}
+ ]
+}

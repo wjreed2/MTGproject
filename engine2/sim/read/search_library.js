@@ -537,6 +537,15 @@ function parse(def) {
     // (inBy: modes another reading runs as ONE search, Dina's Guidance: the zone stays the searcher's choice)
     const walk = (effs, dn, inMode, inBy) => { for (const e of effs || []) { if (!e) continue; if (e.op === 'search_library') { e.rd = read(e, a, def, dn); if (inMode && !inBy && e.rd.to === 'choice' && e.rd.choices.includes(e.zone_to)) e.rd = Object.assign({}, e.rd, { to: e.zone_to, byMode: true }); } walk(e.sub, dn, inMode, inBy); if (e.then) walk([].concat(e.then), dn, inMode, inBy); if (e.else) walk([].concat(e.else), dn, inMode, inBy); if (e.modes && e.modes.options) { const by = require('./modal').read(e, a, def); for (const o of e.modes.options) walk([].concat(o), new Set(dn), true, !!(by && by.form === 'by' && by.first)); } } };
     walk(a.effects, done, false);
+    // T70: a pick whose data condition only restates it ("reveal a historic card (artifact, legendary, or Saga) from among
+    // them": Monumental Henge): the pick reads those words, so the condition is this reading's own (rd.condRead)
+    const restated = effs => { for (const e of effs || []) { if (!e) continue;
+      if (e.op === 'search_library' && e.condition && e.rd && !e.rd.unread && e.rd.form === 'among' && e.rd.find && e.rd.find.alts) {
+        const m = /^(?:you may )?(reveal )?(?:a|an|one) ([a-z' -]+?) card from among (?:them|those cards)$/.exec(lc(String(e.condition.text || '').replace(/\([^)]*\)/g, ' ')));
+        const d = m && !!m[1] === !!e.rd.reveal ? descOf(m[2]) : null;
+        if (d && d.alts && JSON.stringify(d.alts) === JSON.stringify(e.rd.find.alts)) e.rd.condRead = true; }
+      restated(e.sub); if (e.then) restated([].concat(e.then)); if (e.else) restated([].concat(e.else)); } };
+    restated(a.effects);
     // T70: "You may A. If you don't, put a card from among them into your hand." (Planar Genesis) filed as two modes that
     // read/modal.js reads as one may with its "or else" (rd.orElse, OPS.modal runs option 1 only when A was not done): the
     // "if you don't" is the modal's, the pick after it is this part's

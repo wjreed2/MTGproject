@@ -401,6 +401,64 @@
      }
     }
    ]
+  },
+  {
+   "card": "Satoru Umezawa",
+   "variation": "T67 granted: 'Each creature card in your hand has ninjutsu {2}{U}{B}' (Satoru Umezawa): a creature card with no ninjutsu of its own (Hill Giant) swaps in for the unblocked Raging Goblin; op takes Hill Giant's 3 and Satoru's 2, op2 nothing (3 seats)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Raging Goblin"
+    },
+    {
+     "put": "me:Satoru Umezawa"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "run": "ninja:me:Hill Giant"
+    },
+    {
+     "expect": {
+      "the Goblin returned to hand": "zone:me:Raging Goblin:hand",
+      "Hill Giant entered": "zone:me:Hill Giant:battlefield",
+      "Satoru stays": "zone:me:Satoru Umezawa:battlefield",
+      "op took 3 + 2": "life:op:35",
+      "op2 untouched": "life:op2:40"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hill Giant",
+   "variation": "T67 granted: without Satoru Umezawa a creature card with no ninjutsu is never offered",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Raging Goblin"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "run": "noninja:me:Hill Giant"
+    },
+    {
+     "expect": {
+      "Hill Giant still in hand": "zone:me:Hill Giant:hand",
+      "op took the Goblin's 1": "life:op:39"
+     }
+    }
+   ]
   }
  ]
 }

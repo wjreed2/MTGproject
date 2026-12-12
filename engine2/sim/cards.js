@@ -116,6 +116,27 @@ function catalogFace(row, face, entry) {
 // into your hand." (Risen Reef, Traveling Botanist): the data files the second sentence INSIDE the first one's branch, so a
 // nonland card did nothing. When the inner "If you don't …" is its own sentence in the outer branch's text, it is lifted
 // out to follow the branch: the outer condition being false leaves prevDid false, and "if you don't" then applies.
+// T67: "{T}: Add {R}. When that mana is spent to cast a red instant or sorcery spell, copy that spell ..." (Pyromancer's Goggles,
+// Primal Wellspring): the data keeps the spent-mana trigger inside the mana ability, where Game#sources passes over it. The data
+// files the same shape on Lapis Orb of Dragonkind / Path of Ancestry as a cast_spell trigger beside the mana ability; this makes
+// these that shape (read/trigger_cast_spell.js paidBySrc: the source's own mana paid for the spell). Only "to cast <spell
+// words>": "a spell or activate an ability" (Sunken Palace) is left as it is (the lock keeps it unverified).
+const SPENT_HEAD = /^when(?:ever)? (?:that mana is spent|you spend this mana) to cast (?!.*\bactivate\b)(.+)$/i;
+function splitSpentRider(abilities) {
+  const out = [];
+  for (const a of abilities || []) {
+    const effs = (a && a.kind === 'mana' && a.effects) || [];
+    const cond = effs.map(e => e && e.op !== 'add_mana' && e.condition && String(e.condition.text || '').trim().replace(/[.,]$/, '')).find(t => t && SPENT_HEAD.test(t));
+    const at = cond ? String(a.text || '').indexOf(cond) : -1;
+    if (!cond || at < 0 || !effs.some(e => e && e.op === 'add_mana')) { out.push(a); continue; }
+    const rider = effs.filter(e => e && e.op !== 'add_mana' && e.condition && String(e.condition.text || '').trim().replace(/[.,]$/, '') === cond);
+    if (effs.some(e => e && e.op !== 'add_mana' && !rider.includes(e))) { out.push(a); continue; }
+    out.push(Object.assign({}, a, { text: String(a.text).slice(0, at).trim(), effects: effs.filter(e => !rider.includes(e)) }));
+    out.push({ kind: 'triggered', trigger: { event: 'cast_spell', controller_scope: 'you', subject: { controller: 'you' }, condition: { text: cond } },
+      text: String(a.text).slice(at).trim(), effects: rider.map(e => Object.assign({}, e, { condition: null })) });
+  }
+  return out;
+}
 function hoistIfYouDont(abilities) {
   const fix = (list, whole) => {
     let out = null;
@@ -177,7 +198,7 @@ function buildDef(entry) {
       }
     }
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
-    def.abilities = hoistIfYouDont(face.abilities || []);
+    def.abilities = hoistIfYouDont(splitSpentRider(face.abilities || []));
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];

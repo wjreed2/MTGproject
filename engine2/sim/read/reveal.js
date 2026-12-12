@@ -84,6 +84,9 @@ function classify(e, rd, w0, at, a, def) {
   // the search reveals what it finds (701.23a; read/search_library.js rd.reveal); explore reveals its own card (701.44a)
   if (/\bsearch(?:es)? (?:your|their|its owner's|target player's|that player's) library\b/.test(w) || (/^reveal (?:it|them|that card|those cards)\b/.test(w) && /\bsearch (?:your|their) library\b/.test(at) && !/\btop\b/.test(w))) return set('by', { by: 'search' });
   if (/\bexplores?\b/.test(w)) return set('by', { by: 'explore' });
+  // T69: "Then look at the exiled cards and put them on top of your library in any order" (Scroll Rack): the cards its own exile
+  // took from the hand face down; the one who orders them (read/tuck.js 'exiled', order 'any') sees them: nothing of its own
+  if (/^look at the exiled cards$/.test(w) && /\bexile any number of cards from your hand face down\b[^]*\bthen look at the exiled cards and put them on top of your library in any order\b/.test(lc(at))) return set('by', { by: 'tuck' });
   // P45b: clash (701.30): "clash with an opponent" (with or without its reminder) / "each clashing player reveals the top card
   // of their library, then puts it on top or bottom": Game#clash; the clash's other sentences filed as their own effects
   // (choose "Clash with an opponent.", tuck "each clashing player puts that card on …") are this one's (claimed)

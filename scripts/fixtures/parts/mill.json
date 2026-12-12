@@ -1667,6 +1667,7 @@
      "skipped": false
     }
    ]
-  }
- ]
+  },
+{"card": "Riverchurn Monument", "variation": "T71 'each mill cards equal to the number of cards in their graveyard': each player's own count (it used yours for everyone); three seats: op 3 cards in graveyard mills 3, op2 with none mills 0, you are not chosen", "seats": 3, "steps": [{"library": {"op": 20, "op2": 20, "me": 20}}, {"graveyard": ["op:Hill Giant", "op:Divination", "op:Llanowar Elves", "me:Grizzly Bears"]}, {"put": "me:Riverchurn Monument"}, {"activate": "me:Riverchurn Monument", "k": 1}, {"count": {"op:library": 14, "op2:library": 20, "me:library": 19}}], "text": "Exhaust — {2}{U}{U}, {T}: Any number of target players each mill cards equal to the number of cards in their graveyard."}
+]
 }

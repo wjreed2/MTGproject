@@ -55,7 +55,11 @@ function castObj(t, G, c, cs) {
   if (cs.x != null) info.x = cs.x;
   const opts = {};
   if (cs.target) opts.target = cs.targetObj;
-  G.cast(c, info, opts); settle(t);
+  // an Aura spell's target is its host, chosen by the pilot (chooseAuraHost does not read opts.target): the row's target
+  const P = G.pilot, own = Object.prototype.hasOwnProperty.call(P, 'chooseAuraHost'), h0 = P.chooseAuraHost;
+  if (cs.target && c.def.isAura) P.chooseAuraHost = () => cs.targetObj;
+  try { G.cast(c, info, opts); } finally { if (cs.target && c.def.isAura) { if (own) P.chooseAuraHost = h0; else delete P.chooseAuraHost; } }
+  settle(t);
   return true;
 }
 

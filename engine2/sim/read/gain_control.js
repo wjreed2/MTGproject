@@ -72,6 +72,13 @@ function readWords(s0, at, def) {
   // put any number of land cards that player owns from exile onto the battlefield under your control" (Oblivion Sower): of the
   // cards the exile before it exiled (ctx.last), not a target
   if ((m = /^put (a|an|any number of) (creature|land|artifact|enchantment|permanent) cards? (?:from among them|that player owns from exile) onto the battlefield under your control$/.exec(s))) return { form: 'put_exiled', n: m[1] === 'any number of' ? 'any' : 1, kind: m[2], may, dur: 'perm' };
+  // T72: a spell on the stack changes controller (Commandeer, Aethersnatch; Invert Polarity's "that spell" is the target its
+  // flip's other branch counters): effects.js stealSpell; "you may choose new targets for it" (the sentence after, or the
+  // data's own choose effect: read/choose.js 'by') is the new controller's choice (707.10c's way, copyTargets)
+  if ((m = /^(?:if you win the flip, )?gain control of (target|that) (noncreature |instant or sorcery )?spell(?:(?:\.| and) you may choose new targets for it)?$/.exec(s))) {
+    if (m[1] === 'that' && !/^choose target spell\b/.test(lc(def && def.text))) return null;
+    return { form: 'spell', kind: (m[2] || '').trim() || null, newTargets: /\byou may choose new targets for it\b/.test(s + ab) ? 'may' : 'keep', dur: 'perm' };
+  }
   // the Aura's own static
   if ((m = /^you control enchanted (creature|permanent|land|artifact|planeswalker|enchantment|artifact creature)$/.exec(s))) return { form: 'aura', dur: 'enchanted', kind: m[1] };
   // Twist Allegiance
