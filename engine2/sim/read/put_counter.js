@@ -209,6 +209,9 @@ function read(e, a, def, where, ptext, prev) {
   // the return; the return puts them on as it enters (read/reanimate.js rd.fewer; effects.js withCountersOf: the number it had
   // as it last left the battlefield, minus one)
   if (prev && prev.op === 'reanimate' && formula === 'one fewer' && !text && kind && new RegExp('\\bwith one fewer ' + kind.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + ' counters? on (?:it|him|her)\\b').test(lc(norm(prev.text)))) { rd.form = 'with_return'; rd.fewer = true; return rd; }
+  // T97: "exile it with a hit counter on it" (Mari, the Killing Quill): the data's counter step after the exile, no target: the
+  // card that exile just exiled (effects.js exIt, ctx.last)
+  if (prev && prev.op === 'exile' && !text && kind && !obj && new RegExp('\\bexile (?:it|that card|that creature) with an? ' + kind.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + ' counter on it\\b').test(aw)) rd.inExile = true;
   // K8b: "… on each creature target player controls" runs as Contagion Engine's (effects.js wideCounterTargets: target.object
   // all, the player chosen as it goes on the stack). Where the data gives the player but no object (Requisition Raid) the
   // object is the sentence's; any other shape of it is unread (it would put nothing anywhere)

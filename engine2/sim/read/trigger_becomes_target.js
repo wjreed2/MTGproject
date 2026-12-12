@@ -193,4 +193,15 @@ function synth(g, src, rec, F) {
   return { h, ev: 'becomes_target', payload: Object.assign({ obj, player, controller: 'you', entry, log: [entry] }, entry) };
 }
 
-module.exports = { read, parse, fits, firstFits, readHead, synth };
+/** T97: the missing "becomes the target" half of "whenever ~ attacks or becomes the target of a spell [an opponent controls]"
+ *  (Tectonic Giant: the data holds only the attack trigger; Goldspan Dragon has both). A copy of the attack record. */
+function missingTargetHalf(a, abilities) {
+  if (!a || a.kind !== 'triggered' || !a.trigger || a.trigger.event !== 'attack' || !(a.trigger.subject && a.trigger.subject.or_self)) return null;
+  const t = String(a.text || '').replace(/^[^—,]*— (?=whenever\b)/i, '').trim().toLowerCase();
+  if (!/^whenever [^,]+? attacks or becomes the target of a spell(?: an opponent controls)?, /.test(t)) return null;
+  if ((abilities || []).some(b => b && b !== a && b.kind === 'triggered' && b.trigger && b.trigger.event === 'becomes_target' && String(b.text || '').trim() === String(a.text || '').trim())) return null;
+  const c = JSON.parse(JSON.stringify(a));
+  c.trigger = { event: 'becomes_target', subject: { or_self: true }, controller_scope: 'any' };
+  return c;
+}
+module.exports = { missingTargetHalf, read, parse, fits, firstFits, readHead, synth };

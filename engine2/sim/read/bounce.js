@@ -123,6 +123,19 @@ function classify(e, rd, w0, at, a, def) {
   // later: "return it / that creature to its owner's hand at the beginning of the next end step / at end of combat"
   // (Greasefang: "… at the beginning of your next end step"; Hellkite Courser: "return it to the command zone …", `to`)
   // "At the beginning of the next end step, return those creatures to their owner's hand" (Random Encounter): the time leads
+  // T97: "Return this artifact to its owner's hand at the beginning of the next end step" (Rakalite), the granted "{2}{U}{U}:
+  // Return Sakashima the Impostor to its owner's hand at the beginning of the next end step." (the data keeps only the time as
+  // the effect's words, the return of the source itself in the ability's): a delayed trigger (603.7) for this object
+  { const nm = lc(String((def && def.name) || '').split(' // ')[0]).trim();
+    const self = x => (nm.length >= 3 ? x.split(nm).join('~') : x);
+    const SELF = /^return (?:this (?:creature|artifact|enchantment|permanent)|~) to its owner'?s hand at (end of combat|the beginning of the next end step)$/;
+    let sm = SELF.exec(self(w));
+    if (!sm && !cond && /^at (?:end of combat|the beginning of the next end step)$/.test(rd.own || '') && f.or_self && e.zone_to === 'hand') {
+      const m2 = /\breturn (?:this (?:creature|artifact|enchantment|permanent)|~) to its owner'?s hand at (end of combat|the beginning of the next end step)\b/.exec(self(at));
+      if (m2 && 'at ' + m2[1] === rd.own) sm = m2;
+    }
+    if (sm) return set('later', { when: /combat/.test(sm[1]) ? 'combat' : 'end', of: 'self', condRead: false, anaphor: null, plural: false });
+  }
   let lead = null;
   { const t = /^at (end of combat|the beginning of (?:the|your) next end step), (?=(?:you may )?return\b)/.exec(w); if (t && !cond) { lead = t[1]; w = w.slice(t[0].length); } }
   { const m = /^(?:you may )?return (it|that creature|that card|that permanent|those creatures|them|that token)(?: to (?:its|their) owners?'?s? hands?| to your hand| to the command zone)?(?: at (end of combat|the beginning of (?:the|your) next end step))?$/.exec(w);

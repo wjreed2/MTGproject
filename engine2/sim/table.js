@@ -1029,6 +1029,7 @@ class Table {
       if (!this.ruleOn(x, att, ag, blockers[0] && blockers[0].home)) continue;
       if (x.min && blockers.length < x.min) return `${att.def.name}: ${text}`;
       if (x.max && blockers.length > x.max) return `${att.def.name}: ${text}`;
+      if (x.allDef) { const dg = blockers[0].home, mine = dg ? dg.bf.filter(o => dg.isCreature(o)) : []; if (mine.some(o => !blockers.includes(o))) return `${att.def.name}: ${text}`; }   // T97: every creature defending player controls blocks it
     }
     return '';
   }

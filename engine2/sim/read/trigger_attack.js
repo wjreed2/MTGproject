@@ -136,7 +136,7 @@ function readHead(text, def, ev, keyword) {
   // K5: "whenever ~ attacks while you control a creature with power 4 or greater", "whenever an opponent attacks you while
   // you're the monarch": a condition on the trigger (an intervening one: checked as it triggers), read by read/branch.js
   else if ((m = /^(.*\battacks?(?: you)?) while (.+)$/.exec(head))) { const c = 'if ' + m[2].replace(/^you have the most life or are tied for most life$/, 'you have the most life or are tied for the most life'); if (!require('./branch').isRead({ text: c })) return { unread: head }; rd.whileCond = c; head = m[1]; }
-  if ((m = /^(.*\battacks?) or (enters?|blocks?|dies|becomes the target of a spell)$/.exec(head))) {
+  if ((m = /^(.*\battacks?) or (enters?|blocks?|dies|becomes the target of a spell(?: an opponent controls)?)$/.exec(head))) {
     rd.pair = /^enter/.test(m[2]) ? 'etb' : /^block/.test(m[2]) ? 'block' : m[2] === 'dies' ? 'dies' : 'becomes_target'; head = m[1];
   } else if ((m = /^(when(?:ever)? .+?) (?:enters?|blocks?) or (attacks?)$/.exec(head))) { rd.pair = 'etb'; head = m[1] + ' ' + m[2]; }
   // "and isn't blocked": the unblocked event (509.1h)

@@ -41,6 +41,9 @@ function readWords(s, e) {
   const may = /^you may /.test(s);
   const n0 = energyN(s);
   if (n0) return { form: 'energy', n: n0 };
+  // T97: "remove a hit counter from a card that player owns in exile" (Mari, the Killing Quill's granted trigger): one card of that
+  // player's in exile with a counter of that kind, chosen as it resolves (not a target); "that player" = the player the event names
+  if ((m = new RegExp('^remove (?:a|an|one) ' + KIND + ' counter from a card that player owns in exile$').exec(s))) return { form: 'exile_card', kind: m[1], n: 1, owner: 'that', ownQual: true };
   if ((m = /^(target opponent|target player|each opponent) loses all (?:([a-z]+) )?counters$/.exec(s))) return { form: 'player', who: m[1].replace(/ /g, '_'), kind: m[2] || null, n: 'all' };
   // "remove all counters from target creature" / "remove up to three counters from target permanent" (no kind named)
   if ((m = new RegExp('^remove (up to )?' + NW + ' counters? from (' + TGT + ')$').exec(s))) return { form: 'any_kind', from: 'target', n: m[2] === 'x' ? 'x' : num(m[2]), upTo: !!m[1] || /^up to one /.test(m[3]) };

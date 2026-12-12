@@ -548,6 +548,11 @@ function onResolution(e, at, ot) {
   if (/\byour life total can'?t change\b/i.test(t) && who === 'you' && !(e.target && e.target.object)) return e.duration === 'until_your_next_turn' ? { form: 'life_lock' } : e.duration === 'eot' ? { form: 'life_lock', until: 'eot' } : { form: 'life_lock', unread: t };   // T32: "Until end of turn, …" (Flare of Fortitude)
   if (/^it can'?t be blocked by creatures of that colou?r this turn\.?$/i.test(t)) return { form: 'no_block_colour' };
   if (/^(?:this creature|it|~) assigns no combat damage this turn\.?$/i.test(t)) return { form: 'no_combat_dmg' };
+  // T97: "This creature assigns no combat damage this combat" (Master of Cruelties; 510.1, ends with the combat phase, 511.3):
+  // the data keeps only the predicate; the ability's own words must name this creature as the one assigning
+  { const cm = /^(?:(?:this creature|it|~) )?assigns no combat damage this (turn|combat)\.?$/i.exec(t);
+    if (cm && /(?:^|[.:] )(?:this creature|it|~) assigns no combat damage this (?:turn|combat)\b/i.test(String(at || '')))
+      return lc(cm[1]) === 'combat' ? { form: 'no_combat_dmg', combat: true } : { form: 'no_combat_dmg' }; }
   // P54d: "That permanent loses indestructible until end of turn" (Rebel Salvo: the words filed on the object, none on the effect)
   if (k === 'loses_abilities' || (k === 'other' && /^lose /i.test(t))) { const l = loseKws(t || ot, LOSE_RE); if (l) return { form: 'lose_kw', loseKw: l }; }
   if (k === 'must_attack' && /^attacks during its controller'?s next combat phase if able\.?$/i.test(t)) return { form: 'attack_next_combat' };
@@ -1307,6 +1312,9 @@ function attCard(r, def) {
     return { unread: r.text };
   }
   let body = t.replace(new RegExp('^' + SUBJ + ' '), ''), when = null;
+  // T97 (509.1b-c): "can't be blocked unless all creatures defending player controls block it" (Tromokratis): a block of it is
+  // legal only when every creature that player controls blocks it (Table#blockSetWhy)
+  if (/^can'?t be blocked unless all creatures defending player controls block it$/.test(body)) return { form: 'all_def', att: { who, allDef: true } };
   if (/^can'?t block and can'?t be blocked$/.test(body)) return { form: 'never', att: { who, never: true } };
   if ((m = /^can'?t block or be blocked by (.+)$/.exec(body))) { const s = specOf(m[1]); return s ? { form: 'not', att: { who, not: s } } : { unread: r.text }; }
   if ((m = /^(can'?t be blocked(?: by [^,]+?| except by [^,]+?)?) (as long as|if|unless) (.+)$/.exec(body))) {
@@ -1606,12 +1614,21 @@ function walk(effs, a, def, where) {
 // Table#cardRules read the rule per defending player (508.1c), a granted keyword cannot (its condition has no defending player).
 // The static's sentence becomes the card-level entry when that entry's reader reads it with its condition (rd.atk / rd.blk .when).
 const SELF_RULE = /^this creature can'?t (attack|block)(?: or block)? (?:unless|if)\b/;
+// T97: the static "~ can't be blocked unless all creatures defending player controls block it" is the card-level rule above
+const ALL_DEF = /^(?:this creature|~) can'?t be blocked unless all creatures defending player controls block it\.?$/;
+const selfName = (def, at) => { const t = lc(at).trim(), first = lc(String((def && def.name) || '').split(' // ')[0]).split(/[ ,]/)[0]; return first && t.indexOf(first + ' can') === 0 ? '~' + t.slice(first.length) : t; };
 function condRule(def, at) {
+  if (ALL_DEF.test(selfName(def, at))) { for (const r of def.restrictions || []) { if (lc(r.text).trim() !== lc(at).trim()) continue; const rd = cardRead(r, def); if (rd && !rd.unread && rd.att && rd.att.allDef) return r; } return null; }
   const t = lc(at).trim(); if (!SELF_RULE.test(t)) return null;
   for (const r of def.restrictions || []) { if (lc(r.text).trim() !== t) continue; const rd = cardRead(r, def); if (rd && !rd.unread && ((rd.atk && rd.atk.when) || (rd.blk && rd.blk.when))) return r; }
   return null;
 }
 function addCondRules(def) {
+  for (const a of def.abilities || []) {
+    if (a && a.kind === 'static' && ALL_DEF.test(selfName(def, a.text)) && (a.effects || []).some(x => x && x.op === 'restriction' && x.restriction_kind === 'cant_be_blocked') && !(def.restrictions || []).some(r => lc(r.text).trim() === lc(a.text).trim())) {
+      const r = { kind: 'cant_be_blocked', text: a.text }; const rd = cardRead(r, def); if (rd && !rd.unread && rd.att && rd.att.allDef) def.restrictions = (def.restrictions || []).concat(r);
+    }
+  }
   for (const a of def.abilities || []) {
     if (!a || a.kind !== 'static' || !SELF_RULE.test(lc(a.text).trim())) continue;
     const e = (a.effects || []).find(x => x && x.op === 'restriction' && (x.restriction_kind === 'cant_attack' || x.restriction_kind === 'cant_block') && x.condition);

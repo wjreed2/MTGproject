@@ -3327,6 +3327,98 @@
    "k": "cant_be_blocked",
    "form": "not",
    "how": "read"
+  },
+  {
+   "card": "Tromokratis",
+   "k": "cant_be_blocked",
+   "form": "all_def",
+   "me": [
+    "Savannah Lions",
+    "Hill Giant"
+   ],
+   "op": [
+    "Tromokratis"
+   ],
+   "v": "can't be blocked unless all creatures defending player controls block it: one of two blocks",
+   "how": "set",
+   "set": [
+    [
+     "Tromokratis",
+     [
+      "Savannah Lions"
+     ]
+    ]
+   ],
+   "ok": false,
+   "why": "all creatures",
+   "aiOut": [
+    "Savannah Lions"
+   ]
+  },
+  {
+   "card": "Tromokratis",
+   "k": "cant_be_blocked",
+   "form": "all_def",
+   "me": [
+    "Savannah Lions",
+    "Hill Giant"
+   ],
+   "op": [
+    "Tromokratis"
+   ],
+   "v": "can't be blocked unless all creatures defending player controls block it: both block",
+   "how": "set",
+   "set": [
+    [
+     "Tromokratis",
+     [
+      "Savannah Lions",
+      "Hill Giant"
+     ]
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "card": "Tromokratis",
+   "k": "cant_be_blocked",
+   "form": "all_def",
+   "me": [
+    "Savannah Lions",
+    "Hill Giant"
+   ],
+   "op": [
+    "Tromokratis"
+   ],
+   "v": "can't be blocked unless all creatures defending player controls block it: a tapped creature still counts",
+   "how": "set",
+   "tap": [
+    "Hill Giant"
+   ],
+   "set": [
+    [
+     "Tromokratis",
+     [
+      "Savannah Lions"
+     ]
+    ]
+   ],
+   "ok": false,
+   "why": "all creatures"
+  },
+  {
+   "card": "Tromokratis",
+   "k": "cant_be_blocked",
+   "form": "all_def",
+   "me": [
+    "Savannah Lions",
+    "Hill Giant"
+   ],
+   "op": [
+    "Tromokratis"
+   ],
+   "v": "can't be blocked unless all creatures defending player controls block it",
+   "how": "read"
   }
  ]
 }

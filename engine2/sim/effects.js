@@ -2349,7 +2349,7 @@ const OPS = {
     // what an earlier effect returned to the battlefield (Greasefang) or made
     if (rd.form === 'later' || rd.form === 'revived') {
       if (ctx.announcing) return false;
-      const objs = rd.of === 'revived' || rd.form === 'revived' ? (ctx.revived || []) : rd.of === 'made' ? (ctx.last || []) : [ctx.evt && ctx.evt.obj].filter(Boolean);
+      const objs = rd.of === 'revived' || rd.form === 'revived' ? (ctx.revived || []) : rd.of === 'made' ? (ctx.last || []) : rd.of === 'self' ? [ctx.src].filter(o => o && o.zone === 'battlefield') : [ctx.evt && ctx.evt.obj].filter(Boolean);   // T97: 'self' (Rakalite, Sakashima's granted ability)
       const games = g.table ? g.table.games : [g];
       const keep = objs.filter(o => o && o.zone !== 'gone').map(o => ({ o, zone: o.zone, moves: o.moves || 0 }));
       if (!keep.length) return false;
@@ -3888,7 +3888,7 @@ const OPS = {
     // that card"; suspend, 702.62): a card in exile has counters too (122.1)
     // T6: and "exile … card from that player's graveyard and put a page counter on it" (Tasha, the Witch Queen: the data names
     // the card in exile): the card the exile just before it exiled (ctx.last only: a repeat's earlier rounds are not "it")
-    const exIt = rd.form === 'put' && rd.kind && rd.kind !== 'time' && e.target && e.target.object && e.target.object.zone === 'exile';
+    const exIt = rd.form === 'put' && rd.kind && rd.kind !== 'time' && ((e.target && e.target.object && e.target.object.zone === 'exile') || rd.inExile);   // (T97: rd.inExile, Mari)
     if ((rd.kind === 'time' && (rd.form === 'put' || rd.form === 'with_return')) || exIt) {
       const cs = [...new Set([].concat(ctx.last || [], exIt ? [] : ctx.exiled || []))].filter(o => o && o.zone === 'exile');
       if (cs.length) {
@@ -4197,6 +4197,18 @@ const OPS = {
       if (have < n) { g.note(`    can't pay ${n} energy (has ${have})`); return false; }
       if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'you may pay ' + n + ' energy')) return false;
       pc.energy = have - n; g.note(`    pays ${n} energy`); g.dirty();
+      return true;
+    }
+    // T97: "remove a hit counter from a card that player owns in exile" (Mari): that player = the event's player (combat damage)
+    if (rd.form === 'exile_card') {
+      if (ctx.announcing) return false;
+      const ep = ctx.evt && (ctx.evt.opp || ctx.evt.player), h = rd.owner === 'that' && ep ? (ep.you ? ep : ep.game || null) : null;
+      if (!h) return skip(g, ctx, 'remove counters: no player for "that player": ' + (e.text || ''));
+      const cands = h.you.exile.filter(o => ((o.counters || {})[kind] || 0) > 0);
+      if (!cands.length) { g.note(`    no card ${h.name} owns in exile has a ${kind} counter`); return false; }
+      if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `remove a ${kind} counter from a card ${h.name} owns in exile`)) return false;
+      const o = cands.length === 1 ? cands[0] : ((g.pilot.chooseCards(g, cands, 1, 'remove_counter', `${ctx.src ? ctx.src.def.name + ': ' : ''}remove a ${kind} counter from which card?`) || []).find(x => cands.includes(x)) || cands[0]);
+      o.counters = Object.assign({}, o.counters); o.counters[kind] -= 1; g.note(`    removes a ${kind} counter from ${o.def.name} in exile`); g.dirty();
       return true;
     }
     if (rd.form === 'player') {
@@ -5868,7 +5880,7 @@ const OPS = {
       if (ctx.announcing) return false;
       const o = ctx.src;
       if (!o || o.zone !== 'battlefield') return false;
-      o.noCombatDmg = g.dmgKey(); g.note(`    ${o.def.name} assigns no combat damage this turn`);
+      o.noCombatDmg = g.dmgKey(); o.noCombatDmgEoc = !!rd.combat; g.note(`    ${o.def.name} assigns no combat damage this ${rd.combat ? 'combat' : 'turn'}`);
       return true;
     }
     // P54g: a requirement to attack ONE player (508.1d): "This creature attacks that player this combat if able" after "choose an
@@ -7873,7 +7885,9 @@ function peek(g, e, ctx) {
       const shareOf = rd.share === 'evt' && ctx.evt && ctx.evt.obj ? new Set(F.subsOf(g, ctx.evt.obj)) : null;   // "that shares a creature type with it" (Heirloom Blade)
       const nm = rd.nameChosen ? ctx.chosenName || (ctx.src && ctx.src.chosenName) || null : null;   // P45b: "a card with the chosen name"
       if (rd.nameChosen && !nm) return skip(g, ctx, 'reveal until: no card name chosen');
-      const fit = o => (rd.nameChosen ? o.def.name === nm || o.def.name.split(' // ').includes(nm) : RRV.fits(rd.find, o.def)) && (!rd.share || (!!shareOf && (o.def.subLc || []).some(t => shareOf.has(t))));
+      const ct = rd.chosenType ? ctx.chosenType || (ctx.src && ctx.src.chosenType) || null : null;   // T97 (Kindred Summons)
+      if (rd.chosenType && !ct) return skip(g, ctx, 'reveal until: no creature type chosen');
+      const fit = o => (rd.nameChosen ? o.def.name === nm || o.def.name.split(' // ').includes(nm) : RRV.fits(rd.find, o.def)) && (!rd.share || (!!shareOf && (o.def.subLc || []).some(t => shareOf.has(t)))) && (!ct || (o.def.subLc || []).includes(String(ct).toLowerCase()) || (o.def.keywords && o.def.keywords.has && o.def.keywords.has('changeling')));
       if (want > 0) for (i = 0; i < lib.length; i++) { if (fit(lib[i])) { hits.push(lib[i]); if (hits.length >= want) break; } }
       ctx.revealed = want <= 0 ? [] : lib.slice(0, Math.min(i + 1, lib.length)); ctx.revealHits = hits;
       ctx.revealHit = want === 1 ? hits[0] || null : null;
@@ -9055,6 +9069,7 @@ function putOf(g, e, ctx, rd, f) {
       for (const o of picks) g.move(o, 'battlefield', { tapped });
       ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
       if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
+      if (rd.shuffleRest) { g.shuffle(g.you.library); ctx.revealed = []; g.note('    shuffles the rest into the library'); }   // T97: "then shuffle the rest of the revealed cards into your library"
       return picks.length > 0;
     }
     // T20: "put that card onto the battlefield" after a reveal-until: the one card it found, not every revealed permanent

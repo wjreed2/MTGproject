@@ -162,6 +162,9 @@ function classify(e, rd, w, at, def, a) {
   if (/^exile x target creatures$/.test(w) || /(?:^|\.\s+)its controller manifests the top card of their library(?:\.|$)/m.test(at)) return set('x_creatures');
 
   // the trigger's card in a graveyard / this card in its graveyard ("exile it")
+  // T97: "exile it with a hit counter on it" (Mari, the Killing Quill): the counter is the data's put_counter after this effect
+  { const ct = / with an? ([a-z+\/-]+) counter on it$/.exec(w), L = ct && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
+    if (ct && nx && nx.op === 'put_counter' && lc(nx.counter_kind || (nx.rd && nx.rd.kind) || '') === ct[1]) w = w.slice(0, ct.index); }
   if (/^(?:you may )?exile (?:it|that card|that creature)(?: from (?:your|its owner'?s|their) graveyard)?$/.test(w) && from !== 'library' && from !== 'hand' && from !== 'stack') {
     if (f.or_self) return set('it', { it: 'self', alsoBattlefield: true });
     return set('it', { it: 'event', anaphor: 'it' });
