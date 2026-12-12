@@ -563,6 +563,9 @@ function controlClause(g, clause, src) {
     let notOwn = false;
     if ((m = / (?:that )?you don'?t own$/.exec(t))) { notOwn = true; t = t.slice(0, m.index); }   // T20: "three or more permanents you don't own" (Arvinox)
     if ((m = / with an? counter on it$/.exec(t))) { ctr = true; t = t.slice(0, m.index); }   // P33g: "a creature with a counter on it" (Celestial Regulator)
+    // T46: "a creature with a +1/+1 counter on it" (Starport Security), "a permanent with an oil counter on it" (Oil-Gorger
+    // Troll), "a creature with three or more level counters on it" (Champion's Drake): counters of that kind
+    else if ((m = / with (an?|\w+ or more) ([a-z+\/0-9-]+) counters? on it$/.exec(t)) && (/^an?$/.test(m[1]) || num(m[1].split(' ')[0]) != null)) { ctr = { kind: m[2], n: /^an?$/.test(m[1]) ? 1 : num(m[1].split(' ')[0]) }; t = t.slice(0, m.index); }
     if ((m = / with (flying|haste|trample|deathtouch|lifelink|defender|vigilance|menace|reach|decayed)$/.exec(t))) { kw = m[1]; t = t.slice(0, m.index); }
     // "no nonartifact, nonwhite creatures" (Angelic Voices): a run of non- words describes one kind, not alternatives
     t = t.replace(/^(?:non-?[a-z]+, )+(?=non-?[a-z]+ )/, s => s.replace(/, /g, ' '));
@@ -576,6 +579,7 @@ function controlClause(g, clause, src) {
       for (let i = 0; i < words.length && ok; i++) {
         const w = words[i], sing = w.replace(/s$/, '');
         if (w === 'basic') preds.push(o => o.def.supertypes.has('basic'));
+        else if (w === 'nonbasic') preds.push(o => !o.def.supertypes.has('basic'));   // T46: "a nonbasic land" (Skyshroud Elite)
         else if (w === 'legendary') preds.push(o => o.def.isLegendary);
         else if (w === 'snow') preds.push(o => !!(o.def.supertypes && o.def.supertypes.has('snow')));   // P44c: Blizzard
         else if (COLOUR_OF[w]) preds.push(o => (o.def.colors || []).includes(COLOUR_OF[w]));   // P33b: "two or more black permanents" (Leechridden Swamp)
@@ -603,7 +607,7 @@ function controlClause(g, clause, src) {
     let objs = g.bf.filter(o => (!other || o !== src) && tests.some(tf => tf(o)));
     if (pw) objs = objs.filter(o => g.isCreature(o) && cmp(g.chars(o)[pw.stat || 'power'], pw));
     if (kw) objs = objs.filter(o => g.hasKw(o, kw));
-    if (ctr) objs = objs.filter(o => Object.values(o.counters || {}).some(v => v > 0));
+    if (ctr) objs = objs.filter(o => ctr === true ? Object.values(o.counters || {}).some(v => v > 0) : ((o.counters || {})[ctr.kind] || 0) >= ctr.n);
     if (notOwn) objs = objs.filter(o => !!o.stolen);
     const count = distinct === 'power' ? new Set(objs.filter(o => g.isCreature(o)).map(o => g.chars(o).power)).size : distinct ? new Set(objs.map(o => o.def.name)).size : objs.length;
     if (!cmp(count, { op, n })) return false;
@@ -1300,6 +1304,28 @@ function evalRd(g, rd, ctx, src) {
     case 'never_dealt': return src ? !src.dealtKey : undefined;
     case 'opp_half': return g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) * 2 < STARTING_LIFE);
     case 'either': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === true) ? true : vs.every(v => v === false) ? false : undefined; }   // read/branch.js: "A or B"
+    case 'both': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === false) ? false : vs.every(v => v === true) ? true : undefined; }   // T46: "during your turn, as long as …"
+    // ---- T46 (read/branch.js, static shapes)
+    case 'self_alias': {   // T46: the card's own name as the subject: asked as "this creature" when the source is that card
+      const nm = lc(src && src.def && (src.def.frontName || src.def.name)); if (!src || !(nm === rd.name || nm.startsWith(rd.name + ' ') || nm.startsWith(rd.name + ','))) return undefined;
+      const r = condition(g, rd.cond, ctx); return r == null ? undefined : r;
+    }
+    case 'not': { const r = condition(g, rd.of, ctx); return r == null ? undefined : !r; }   // game.js notCond: a static's "Otherwise"
+    case 'common_colour': {   // the most common colour among all permanents, ties included (each permanent counts once per colour it has)
+      const all = g.table ? g.table.games : [g], n = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+      for (const h of all) for (const o of h.bf) if (o.zone === 'battlefield' && !o.phasedOut) for (const c of new Set(h.chars(o).colors || o.def.colors || [])) if (n[c] != null) n[c]++;
+      const top = Math.max(...Object.values(n)), most = Object.keys(n).filter(c => n[c] === top && top > 0);
+      if (!rd.host) return most.includes(rd.c);
+      const o = src && src.attachedTo; if (!o) return src ? !!rd.neg : undefined;   // (no enchanted creature: the Aura's effect has nothing to apply to)
+      const own = (o.home || g).chars(o).colors || o.def.colors || [], r = own.some(c => most.includes(c));
+      return rd.neg ? !r : r;
+    }
+    case 'zone_any': {   // a graveyard / library of any player ("a single graveyard"); host: the enchanted permanent's controller's
+      const live = (g.table ? g.table.games : [g]).filter(h => !h.eliminated && !h.dead);
+      const hs = rd.host ? (src && src.attachedTo ? [src.attachedTo.home || g] : null) : live;
+      if (!hs) return src ? false : undefined;
+      return hs.some(h => CMP[rd.cmp](h.you[rd.zone].length, rd.n));
+    }
     case 'may': return true;
     case 'unique_most': {   // P25c (read/branch.js): one living player has more life / controls more of a kind than each other
       const T = g.table, live = T ? T.games.filter(h => !h.eliminated) : [g];
@@ -1629,6 +1655,7 @@ function evalRd(g, rd, ctx, src) {
       if (rd.is === 'monarch') return !!h.you.monarch;
       if (rd.spells0) return (h.you.spellsThisTurn || 0) === 0;   // P33d (Impatience)
       if (rd.is === 'poisoned') return (h.you.poison || p.poison || 0) > 0;
+      if (rd.clause) { const r = controlClause(h, rd.clause, null); return r == null ? undefined : r; }   // T46
       if (rd.has) { const r = h.bf.some(o => o.def.types.has(rd.has) || hasSub(h, o, rd.has)); return rd.neg ? !r : r; }
       const stat = x => rd.stat === 'hand' ? x.you.hand.length : rd.stat === 'life' ? x.you.life : rd.stat === 'lands' ? x.bf.filter(o => o.def.isLand).length : x.bf.filter(o => x.isCreature(o)).length;
       if (rd.more === 'you') return stat(h) > stat(g);
