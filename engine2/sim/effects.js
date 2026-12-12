@@ -7751,6 +7751,12 @@ function peek(g, e, ctx) {
       for (const h of seats) { show(h, h.you.hand.slice(), 'hand'); g.note(`    ${h === g ? '' : h.name + "'s "}hand ${rd.pub ? 'revealed' : 'looked at'}: ${h.you.hand.length} card${h.you.hand.length === 1 ? '' : 's'}`); }
       return seats.length > 0;
     }
+    case 'gy_random': {   // T103 (read/reveal.js): one card of that graveyard at random; what follows names it
+      const h = seats[0]; if (!h || !h.you.graveyard.length) { g.note('    no card in the graveyard to choose'); return false; }
+      const c = h.you.graveyard[Math.floor(h.rng() * h.you.graveyard.length)];
+      g.note(`    chooses ${c.def.name} at random from ${h === g ? 'its' : (h.name || 'that player') + "'s"} graveyard`); ctx.last = [c]; ctx.chosen = c;
+      return true;
+    }
     case 'hand_random': {
       const h = seats[0]; if (!h || !h.you.hand.length) return false;
       const c = h.you.hand[Math.floor(h.rng() * h.you.hand.length)];

@@ -16,6 +16,8 @@
 //          (turn: main1Cast "seat:Card" + main1Aim: cast in main 1 of that turn, an "until end of turn" spell; the turn's aim is set again after)  { gainLife: { seat: n } }  { activate: "seat:Card", k, pool: [mana], x (t60) }
 //   t22: expect offers { "seat:Card|mode": bool } with offersPool [mana]; tapAt ["seat:Card"]; expect subs { "seat:Card": [subtypes it has] }, types { "seat:Card": [exactly its card types, of artifact/creature/land/enchantment/planeswalker] }; ctrAt { "seat:Card": n } (+1/+1 counters to start with, ctrAtKind), { attacking: [["seat:Card", "seat"]] } (creatures already attacking, then the step's cast), cast x / modes / keepTurn, activate loyalty: true
 //   t60: backAt ["seat:Card"] (its back face / second Room door before the steps); step { playLand: "seat:Card", back: true }; expect tapped / goaded { "seat:Card": bool }
+//   t103: turn step blocks { "me:Blocker": "seat:Attacker" }: the person's blocks (a person-seat row)
+//   t103: gyOnly { seat: [cards] } (after the puts: every other card of that graveyard back to the library)
 //   t103: curseAt { "seat:Aura": "seat" } (an Aura that enchants that player, before the steps)
 //   t41: faceDownAt ["seat:Card"] (manifested before the steps); expect faceDown { "seat:Card": bool }
 //   poison { seat: n }, lifeAt { seat: n }, top { seat: [cards, top first] } (t19: before the steps); table.cards: the card file under fixtures/parts (t19)
@@ -54,6 +56,7 @@ for (const r of table.rows) {
     for (const sx of r.backAt || []) { const { g, o } = H.ref(sx); o.frontDef = o.def; o.def = o.def.backDef; g.dirty(); }   // t60: on the battlefield as its back face / second door (a Room cast as that door)
     for (const sx of r.tapAt || []) { const { g, o } = H.ref(sx); o.tapped = true; g.dirty(); }   // t22: tapped to start with
     for (const sx of r.faceDownAt || []) { const { g, o } = H.ref(sx); g.putFaceDown(o, 'manifest'); g.dirty(); }   // t41: face down to start with (a 2/2 manifest)
+    for (const [sx, ns] of Object.entries(r.gyOnly || {})) { const g = H.G(sx); for (const o of g.you.graveyard.slice()) if (!ns.includes(o.def.name)) g.move(o, 'library'); g.dirty(); }   // t103: that graveyard holds only these (the cards an enters mill put there go back to the library)
     for (const [sx, seat] of Object.entries(r.curseAt || {})) { const { g, o } = H.ref(sx); o.attachedTo = null; o.enchantsPlayer = H.G(seat); if (H.t) H.t.curses = true; g.dirty(); }   // t103: an Aura enchanting that player to start with
     for (const [sx, n] of Object.entries(r.ctrAt || {})) { const { g, o } = H.ref(sx); o.counters = Object.assign({}, o.counters, { [r.ctrAtKind || '+1/+1']: n }); g.dirty(); }   // t22: counters to start with
     const seen = {};
@@ -77,7 +80,7 @@ for (const r of table.rows) {
       else if (st.gainLife) { for (const [s, n] of Object.entries(st.gainLife)) H.G(s).gainLife(n); H.settle(); }
       else if (st.turn) {
         if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim);
-        H.turn(st.turn, { attack: st.attack, main1: st.crew ? () => { const v = H.ref(st.crew).o; v.crewedKey = H.G(st.crew.split(':')[0]).turnKey; H.G(st.crew.split(':')[0]).dirty(); } : st.main1Cast ? () => { H.cast(st.main1Cast, { aim: st.main1Aim }); if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim); } : undefined, main2: () => { for (const s of Object.keys((r.expect || {}).kws || {})) seen[s] = H.kws(s); } });
+        H.turn(st.turn, { attack: st.attack, main1: st.crew ? () => { const v = H.ref(st.crew).o; v.crewedKey = H.G(st.crew.split(':')[0]).turnKey; H.G(st.crew.split(':')[0]).dirty(); } : st.main1Cast ? () => { H.cast(st.main1Cast, { aim: st.main1Aim }); if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim); } : undefined, main2: () => { for (const s of Object.keys((r.expect || {}).kws || {})) seen[s] = H.kws(s); } }, st.blocks ? { me: { blocks: st.blocks } } : undefined);   // t103: blocks { "me:Blocker": "seat:Attacker" } (the person's seat blocks)
       }
     }
     const x = r.expect || {};

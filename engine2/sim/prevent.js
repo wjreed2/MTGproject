@@ -200,6 +200,16 @@ function rider(g, sh, take, src, rec) {
     else for (const p of h.livingOpps()) { if (p.game) p.game.mill(k); else p.library -= k; h.checkOpp(p); }
   }
   else if (t.k === 'damage') { const c = src ? ctlOf(g, src) : null; if (c && o) deal(g, { pl: c }, take, o, {}); }
+  else if (t.k === 'reflex_damage') {
+    // T103: "When damage is prevented this way, ~ deals that much damage to any other target": a reflexive trigger of the
+    // permanent's controller (603.12) with the card's own damage effect, that much fixed; its target is chosen on the stack
+    const x = o && sh.rd.rec && (sh.rd.rec.a.effects || []).find(e => e && e.op === 'damage');
+    if (!x || !o) return;
+    const words = `this creature deals ${take} damage to any ${t.other ? 'other ' : ''}target`;
+    const dmg = Object.assign({}, x, { n: { kind: 'fixed', value: take }, text: words });
+    require('./coverage').alias(dmg, x);
+    h.queueDelayed(o, `${o.def.name} — when damage is prevented this way, it deals ${take} damage to any ${t.other ? 'other ' : ''}target`, { effects: [dmg] });
+  }
   else if (t.k === 'exile_top') { for (let i = 0; i < take && h.you.library.length; i++) h.move(h.you.library[0], 'exile'); }
 }
 // the order the AI applies them in: a standing "all" first (nothing is used up), then partial ones, then pools
