@@ -229,7 +229,7 @@ function modeCount(g, e, ctx) {
 }
 /** "Each mode must target a different player" (rd.diffPlayer): the players its modes can target (opponents only when every mode targets an opponent). */
 function diffPlayers(g, e, ctx) {
-  const opps = (g.livingOpps ? g.livingOpps() : []).filter(o => !o.game || !o.game.playerHexproof || !o.game.playerHexproof());
+  const opps = (g.livingOpps ? g.livingOpps() : []).filter(o => !o.game || !o.game.playerHexproof || !o.game.playerHexproof(g));
   const oppOnly = e.modes.options.every(o => o.some(x => x && x.target && x.target.who === 'target_opponent') && !o.some(x => x && x.target && x.target.who === 'target_player'));
   return opps.map(o => ({ opp: o })).concat(oppOnly || (g.playerShroud && g.playerShroud()) ? [] : [{ self: true }]);
 }
@@ -359,6 +359,9 @@ function hexFromBlocks(g, x, src) {
  * rd.tgt, fields only). `src` = the spell (on the stack) or the ability's source; its controller is `g`.
  */
 function cardTgtBlocks(g, x, src) {
+  // T36: "<creatures / permanents> you control can't be the targets of blue or black spells this turn" (Table#tgtTurnRules)
+  if (x && src && src.def && src.zone === 'stack' && x.zone === 'battlefield') { const xh0 = x.home || g, T = xh0.table, cols = src.def.colors || [];
+    if (T && T.tgtTurnRules && T.tgtTurnRules.some(r => r.key === T.turnId() && r.by === xh0 && (!r.opps || g !== xh0) && (!r.types || r.types.some(t => (t === 'creature' ? xh0.isCreature(x) : x.def.types.has(t)))) && r.colours.some(c => cols.includes(c)))) return true; }
   if (!x || !src || !src.def || x.zone !== 'battlefield' || x.neutered || !(x.def.restrictions || []).length) return false;
   const RS = require('./read/restriction'), xh = x.home || g, spell = src.zone === 'stack';
   for (const r of x.def.restrictions) {
@@ -880,7 +883,7 @@ function counterItem(g, T, it, rd, ctx) {
   }
   if (it.g) ctx.counteredCtl = it.g;   // T20: "Its controller manifests dread" (Fear of Impostors): its controller, whoever that is
   if (it.g && it.g !== g) { ctx.thatController = it.g; ctx.removed = it.obj; }      // "its controller creates a 2/2 Bird" (Swan Song)
-  const ok = T.counter(it, g, { dest: rd.dest, notCounter: !!rd.notCounter });
+  const ok = T.counter(it, g, { dest: rd.dest, notCounter: !!rd.notCounter, bySpell: ctx.spell && ctx.src && ctx.src.zone === 'stack' ? ctx.src : null });
   // "If that spell is countered this way, …" (Memory Lapse, Dissipate, Remand): the card it was, where it went.
   if (ok && !it.copy && it.obj) ctx.countered = { obj: it.obj, g: it.g };
   return ok;
@@ -943,7 +946,7 @@ const drawNotPlayerTarget = e => !!(e && e.op === 'mill' && e.rd && e.rd.who ===
 const wordsSayNoTarget = ctx => { const t = ctx && ((ctx.rec && ctx.rec.a && ctx.rec.a.text) || ctx.abilityText); return !!t && !/\btarget/i.test(String(t)); };
 const playerTargeted = (e, ctx) => !!playerWho(e) && !drawNotPlayerTarget(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (!e.text && (!ctx || ctx.tpLast === undefined) && !wordsSayNoTarget(ctx)));
 // An opponent with hexproof (702.11b) is not a legal target of this player's spells and abilities, on choice or on resolution.
-const playerLegal = (g, p, src) => !!p && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() && !(src && g.playerProtFrom(src)) : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof() && !(src && p.opp.game.playerProtFrom(src)) && !(src && p.opp.game.playerHexFrom && p.opp.game.playerHexFrom(src)));   // protection from everything (702.16b), shroud (702.18): no target
+const playerLegal = (g, p, src) => !!p && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() && !(src && g.playerProtFrom(src)) : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof(g) && !(src && p.opp.game.playerProtFrom(src)) && !(src && p.opp.game.playerHexFrom && p.opp.game.playerHexFrom(src)));   // protection from everything (702.16b), shroud (702.18): no target
 /** The player an effect targets: chosen on announce (`ai` gives the AI's pick), read back on resolution. */
 /**
  * "…for each card in target opponent's / target player's hand": the amount's player is a target of its own (chosen as the
@@ -1078,7 +1081,7 @@ function aimKinds(e) {
 /** Words that allow players and permanents alike ("any target", "target creature or player", or an IR any-target with no words). */
 const anyWords = k => /\bany (?:other )?target\b|\btarget (?:creature|player|opponent|planeswalker|battle)(?:,? or )/i.test(String(k.text || '') + ' ' + String((k.target && k.target.object && k.target.object.text) || '') + (k.target && k.target.who === 'any' && !k.target.object ? ' any target' : ''));
 /** Players the controller `ig` of a spell may target with it: living, and (an opponent) without hexproof. */
-function playerCands(ig, k) { return ig.table.games.filter(h => !h.eliminated && (h === ig ? k.players === 'all' && !h.playerShroud() : !h.playerHexproof())).map(h => ({ player: h })); }
+function playerCands(ig, k) { return ig.table.games.filter(h => !h.eliminated && (h === ig ? k.players === 'all' && !h.playerShroud() : !h.playerHexproof(ig))).map(h => ({ player: h })); }
 /** Each target of the stack item that could change: { k, was, cands } (cands: other legal targets for that spell). */
 function retargetAims(g, it) {
   const c = it.ctx || {}, ig = it.g, T = g.table, out = [];
@@ -5514,6 +5517,42 @@ const OPS = {
     }
     // Bident of Thassa: "Creatures your opponents control attack this turn if able" — each of theirs now, for this turn
     // (Game#forceGoaded sends it, at whoever its controller picks, the AI's or the person's).
+    if ((rd.form === 'tgt_turn' || rd.form === 'et_turn' || (rd.form === 'uncounterable' && rd.byColours !== undefined)) && rd.unread) return ctx.announcing ? false : skip(g, ctx, 'restriction not read: ' + rd.unread);   // T36
+    if (rd.form === 'hex_ok_turn') {   // T36 (Detection Tower): hexproof does not stop your spells and abilities this turn
+      if (ctx.announcing) return false;
+      if (!g.table) return skip(g, ctx, 'hexproof lifted: no table');
+      const T = g.table; (T.hexOkTurns = (T.hexOkTurns || []).filter(r => r.key === T.turnId())).push({ key: T.turnId(), by: g });
+      g.note(`    until end of turn, hexproof doesn't stop ${g.name}'s spells and abilities`);
+      return true;
+    }
+    if (rd.form === 'block_chooser') {   // T36 (Odric, Master Tactician): this combat's blocks are declared by you
+      if (ctx.announcing) return false;
+      if (!g.table) return skip(g, ctx, 'you choose how creatures block: no table');
+      g.table.blockChooser = { key: g.table.turnId(), by: g };
+      g.note(`    ${g.name} chooses which creatures block this combat and how`);
+      return true;
+    }
+    if (rd.form === 'adapt_free') {   // T36 (Biomancer's Familiar): the target's next adapt this turn ignores its +1/+1 counters
+      const hit = restrictionTargets(g, e, ctx, false, false);
+      if (ctx.announcing) return false;
+      if (!g.table) return skip(g, ctx, 'adapt as though no counters: no table');
+      for (const o of hit) { o.adaptFree = g.table.turnId(); g.note(`    the next time ${o.def.name} adapts this turn, it adapts as though it had no +1/+1 counters`); }
+      return hit.length > 0;
+    }
+    if (rd.form === 'tgt_turn' && g.table) {   // T36 (Autumn's Veil, Display of Dominance): your permanents can't be the targets of <colour> spells this turn
+      if (ctx.announcing) return false;
+      const T = g.table, k = T.turnId();
+      (T.tgtTurnRules = (T.tgtTurnRules || []).filter(x => x.key === k)).push({ key: k, by: g, types: rd.tgtTypes || null, colours: rd.colours, opps: !!rd.opps });
+      g.note(`    your ${rd.tgtTypes ? 'creatures' : 'permanents'} can't be the targets of ${rd.colours.join(' or ')} spells${rd.opps ? ' your opponents control' : ''} this turn`);
+      return true;
+    }
+    if (rd.form === 'et_turn' && g.table) {   // T34 (Due Respect, Nahiri's Lithoforming): permanents entering this turn enter tapped
+      if (ctx.announcing) return false;
+      const T = g.table, k = T.turnId();
+      (T.etTurnRules = (T.etTurnRules || []).filter(x => x.key === k)).push({ key: k, types: rd.etTypes || null, by: rd.etMine ? g : null });
+      g.note(`    ${rd.etMine ? 'your ' : ''}${rd.etTypes ? rd.etTypes.join(' / ') + 's' : 'permanents'} enter tapped this turn`);
+      return true;
+    }
     if (rd.form === 'opps_attack_turn' && g.table) {
       if (ctx.announcing) return false;
       // a rule for this turn over those players' creatures, the ones that arrive later included (611.2c: it changes no characteristic)
@@ -6124,6 +6163,7 @@ function restrictOnce(g, e, ctx, rd) {
       if (ctx.announcing) return false;
       const sp = ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'stack' ? ctx.evt.obj : null;
       if (sp && rd.thatSpell) { sp.uncounterable = true; return true; }
+      if (rd.byColours) { if (g.table) { g.uncounterableBy = { key: g.table.turnId(), colours: rd.byColours }; g.note(`    your spells can't be countered by ${rd.byColours.join(' or ')} spells this turn`); } return !!g.table; }   // T36 (Autumn's Veil)
       if (g.table) g.uncounterableKey = g.table.turnId();
       return true;
     }
@@ -6192,6 +6232,15 @@ function playerPickOf(g, e, ctx) {
   return (g.targetOpp() || {}).game || null;
 }
 /** What a one-shot restriction lands on: your own creatures for a benefit, the other players' for a hindrance. */
+/** T36: an adapt (its "no +1/+1 counters on it" condition, on the counter or its branch) by a creature marked this turn by Biomancer's
+ *  Familiar: its "no +1/+1 counters" test is true, once (701.46a; the mark is used up). */
+function adaptFreeNow(g, e, ctx) {
+  const s = ctx && ctx.src, T = g.table;
+  if (!s || !T || s.adaptFree !== T.turnId() || ctx.announcing) return false;
+  // adapt N (701.46a): the condition read/keyword.js actions gives (or the data's branch) inside an ability that says "adapt N"
+  if (!/\badapt \d+\b/i.test(String(ctx.abilityText || '')) || !/\bno \+1\/\+1 counters? on it\b/i.test(String((e.condition && e.condition.text) || ''))) return false;
+  s.adaptFree = null; return true;
+}
 function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   const f = (e.target && e.target.object) || null;
   const sj = RS.of(e, { text: ctx.abilityText }).subject;
@@ -8577,6 +8626,7 @@ function putOf(g, e, ctx, rd, f) {
 }
 function extraLandThisTurn(g, e, ctx, n) {
   if (n == null) n = RS.extraLandN(e.text);
+  if (n === 'x') n = ctx.x != null ? ctx.x : null;   // T36: "play X additional lands" (the spell's X)
   if (!n || ctx.announcing || !(ctx.spell || ctx.trigger || ctx.activated)) return false;
   g.you.landPlays += n; g.dirty();
   g.endStep.push(() => { g.you.landPlays -= n; });
@@ -10131,6 +10181,7 @@ function runList0(g, list, ctx) {
       // "Otherwise" is the other arm of the condition just before it.
       const otherwise = RB.isOtherwise(e.condition);
       const r = ctx.mayPay && ctx.mayPay.paid && RB.isDid(e.condition, ['you', 'they']) ? true
+        : adaptFreeNow(g, e, ctx) ? true   // T36: Biomancer's Familiar's mark (rd.form 'adapt_free'): this adapt as though no counters
         : otherwise ? (ctx.lastCond == null ? null : !ctx.lastCond) : F.condition(g, e.condition, ctx);
       if (!otherwise) ctx.lastCond = r;
       if (r === null) { g.skip(cardName(ctx), 'condition: ' + e.condition.text); ctx.prevDid = false; continue; }
