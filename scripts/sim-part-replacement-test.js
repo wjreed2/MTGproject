@@ -137,6 +137,8 @@ function runRow(r) {
       const [seat, name] = st.top.split(':'), g = G(seat), c = g.you.library.find(x => nameIs(x, name));
       if (!c) throw new Error('not in library: ' + st.top);
       g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(c);
+    } else if (st.speed) {   // T75: { speed: { seat: n } } a player's speed (702.179)
+      for (const [seat, n] of Object.entries(st.speed)) { G(seat).speed = n; G(seat).dirty(); }
     } else if (st.life) {
       for (const [seat, n] of Object.entries(st.life)) G(seat).you.life = n;
     } else if (st.cast) {

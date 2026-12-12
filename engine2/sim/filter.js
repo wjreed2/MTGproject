@@ -686,7 +686,7 @@ const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six:
  */
 function quantity(g, n, ctx, dflt) {
   const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
-  if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && !rda.t22 && !rda.t26 && !rda.t47 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.count === 'counters' && rda.of === 'self'))) return quantity0(g, n, ctx, dflt);
+  if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && !rda.t22 && !rda.t26 && !rda.t47 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.count === 'counters' && (rda.of === 'self' || rda.of === 'host')))) return quantity0(g, n, ctx, dflt);
   let v;
   const it = rda.base ? null : rda;                                     // the fields of the words themselves (no wrapper)
   // POOLA battlefront: "the number of opponents you attacked this turn": the opponents whose Game#attackedByTurn holds this
@@ -725,7 +725,8 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'votes') { const V = ctx && ctx.votes; return V ? (V.counts[r.opt] || 0) : null; }   // T69: the ability's own vote (effects.js runVote)   // P35b: 700.8
   // P35b: "for each creature destroyed this way": what the step before it really removed (ctx.removedAll), of that noun
   if (r.what === 'count' && r.count === 'step' && r.step === 'removed') { if (!ctx || !ctx.removedAll) return null; return ctx.removedAll.filter(o => r.noun === 'permanent' || (r.noun === 'nonland permanent' ? !o.def.isLand : r.noun === 'creature' ? (o.def.isCreature || (o.lki && o.lki.types && o.lki.types.includes && o.lki.types.includes('creature'))) : o.def.types.has(r.noun))).length; }
-  if (r.what === 'fixed' && (r.upTo || r.energy || r.counterWords)) return r.value;   // (T47 counterWords: 'a +1/+1 counter')
+  if (r.what === 'fixed' && (r.upTo || r.energy || r.counterWords || r.typeWords)) return r.value;   // (T76 typeWords: Jeweled Amulet's type filed as the amount)
+    // (T47 counterWords: 'a +1/+1 counter')
   if (r.what === 'count' && r.count === 'turn') return turnTally(g, r, ctx);   // P35d
   // P35e: what the step before it did (its own record; none: the step did not run, null = a gap)
   if (r.what === 'count' && r.count === 'step' && r.kindF) {
@@ -892,7 +893,8 @@ function ownAmount(g, r, ctx) {
   }
   // T6: 'for each card drawn this way': what the draw before it drew (effects.js drawOp ctx.drawnWay); no draw ran: none
   if (r.what === 'count' && r.count === 'step' && r.step === 'drawn') return ctx && ctx.drawnWay != null ? ctx.drawnWay : 0;
-  if (r.what === 'count' && r.count === 'counters' && r.of === 'self') { const o = (ctx && ctx.staticSrc) || src; if (!o) return null; const cs = o.zone !== 'battlefield' && o.lastCounters ? o.lastCounters : o.counters; return r.kind ? ((cs || {})[r.kind] || 0) : Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }   // as it last existed (608.2h)
+  if (r.what === 'count' && r.count === 'counters' && (r.of === 'self' || r.of === 'host')) { const o0 = (ctx && ctx.staticSrc) || src, o = r.of === 'host' ? o0 && o0.attachedTo : o0;   // T76: 'host': the permanent the source is attached to
+  if (!o) return null; const cs = o.zone !== 'battlefield' && o.lastCounters ? o.lastCounters : o.counters; return r.kind ? ((cs || {})[r.kind] || 0) : Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }   // as it last existed (608.2h)
   // "Elenda's power": the source itself, as it last existed on the battlefield once it has left (608.2h, 113.7a)
   if (r.what === 'stat' && r.of === 'self' && r.named) { if (!src) return null; const h = src.home || g; if (src.zone === 'battlefield') return h.chars(src)[r.stat]; const v = require('./read/trigger_leave').viewOf(h, src, module.exports); return v ? v[r.stat] : null; }
   if (r.what === 'among' && require('./read/amount').AMONG.test(r.among)) {

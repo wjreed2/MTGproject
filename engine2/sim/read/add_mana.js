@@ -53,6 +53,7 @@ const KINDS = [
   [/choose a colou?r of a permanent you control/, () => ({ colours: 'among', among: { zone: 'battlefield' } })],
   [/a colou?r of a card in your graveyard/, () => ({ colours: 'among', among: { zone: 'graveyard' } })],
   [/any (colou?r|type) that an? (basic land|land|gate) (you|an opponent) controls? could produce/, m => ({ colours: 'could_produce', what: m[1].startsWith('type') ? 'type' : 'color', of: m[2] === 'basic land' ? 'basic' : m[2], whose: m[3] === 'you' ? 'you' : 'opp' })],
+  [/\bthis (?:artifact|permanent)'s last noted type\b/, () => ({ colours: 'noted' })],   // T76: Jeweled Amulet (Game#activate notes obj.notedMana)
   [/\bany type that (?:land|permanent|creature|artifact token) produced\b/, () => ({ colours: 'type' })],
   [/enters(?: the battlefield)?, choose a colou?r[\s\S]*\bchosen colou?r\b/, () => ({ colours: 'chosen' })],             // chosen as it entered (Coldsteel Heart)
   [/\bchoose a colou?r\b/, () => ({ colours: 'choose', oneColour: true })],
@@ -165,6 +166,7 @@ function units(rd, n, env) {
     case 'identity': once = [id]; break;
     case 'choose': once = [ANY]; break;
     case 'chosen': { const c = env.chosen || ''; const u = set((rd.orFixed || '') + c); if (!u) return []; once = [u]; break; }
+    case 'noted': { const u = set(env.noted); if (!u) return []; once = [u]; break; }   // T76
     case 'imprinted': { const u = set(env.imprinted); if (!u) return []; once = [u]; break; }
     case 'own_colours': { const u = set(String(env.own || '').replace(/C/g, '')); if (!u) return []; once = [u]; break; }
     case 'among': { const u = set(String(env.among || '').replace(/C/g, '')); if (!u) return []; once = [u]; break; }
@@ -422,6 +424,7 @@ function ability(a) {
   const noGeneric = !!sentence && /^this mana can'?t be spent to pay generic mana costs\.?$/i.test(String(sentence).trim());
   const out = { only: sentence && !noGeneric ? spend(sentence) : null, onlyText: sentence, lasts, grant, rider: /\b(?:when(?:ever)?|if) you spend this mana\b|\b(?:that|this) mana is spent\b/i.test(txt) };
   if (noGeneric) out.noGeneric = true;
+  { const rh = revealHand(txt); if (rh) out.revealHand = rh; }
   Object.assign(out, extras(a, out));
   try { a.rdMana = out; } catch (_) { /* frozen */ }
   return out;
@@ -448,6 +451,24 @@ function plainRoll(e, a) {
   return !!r && !r.unread && r.form === 'roll' && !r.keep && !(r.table || []).length;
 }
 const FREEZE_SELF = /^this (?:land|artifact|creature|permanent) doesn'?t untap during (?:your|its controller'?s) next untap step\.?$/i;
+// T76: "{T}: Reveal any number of artifact cards in your hand. Add {C}{C} for each card revealed this way." (Metalworker,
+// Sacellum Godspeaker): { words, units: ['C','C'], types: [...], minPower }. Game#sources makes the mana for as many matching
+// cards as are in the hand (revealing more than needed costs nothing: the planner spends only what it uses) and reveals them.
+const REVEAL_HAND = /^\{T\}: reveal any number of ((artifact|creature|land|enchantment|instant|sorcery|legendary) cards?(?: with power (\d+) or greater)?) (?:in|from) your hand\. add ((?:\{[WUBRGC]\})+) for each card revealed this way\.?$/i;
+function revealHand(txt) {
+  const m = REVEAL_HAND.exec(String(txt || '').trim());
+  if (!m) return null;
+  return { words: m[1].toLowerCase(), type: m[2].toLowerCase(), minPower: m[3] != null ? +m[3] : null, units: m[4].match(/[WUBRGC]/g) };
+}
+/** T76: the cards in `hand` (game objects) a revealHand reading counts. */
+function revealHandCards(rh, hand) {
+  return (hand || []).filter(o => { const d = o.def; if (!d) return false;
+    const typed = rh.type === 'legendary' ? !!(d.supertypes && d.supertypes.has('legendary')) : d.types.has(rh.type);
+    return typed && (rh.minPower == null || (d.types.has('creature') && Number(d.basePower) >= rh.minPower)); });
+}
+/** T76: "Note the type of mana spent to pay this activation cost" (Jeweled Amulet): Game#activate keeps it as obj.notedMana. */
+const NOTES_MANA = /\bnote the type of mana spent to pay this activation cost\b/i;
+function notesMana(text) { return NOTES_MANA.test(String(text || '')); }
 function extras(a, rd) {
   let RB = null; try { RB = require('./branch'); } catch (_) { RB = null; }
   const txt = lc(a.text), branches = [], riders = [];
@@ -509,4 +530,4 @@ function parse(def) {
   }
 }
 
-module.exports = { FREEZE_SELF, bonusHead, ANY, COL, read, colours, kindOf, anyUnit, oneColour, count, units, produced, perRep, anyish, spend, isSpendOnly, spendSentence, persists, bonus, mult, isMultLine, isLandSameLine, addsMana, ability, parse };
+module.exports = { FREEZE_SELF, bonusHead, ANY, COL, read, colours, kindOf, anyUnit, oneColour, count, units, produced, perRep, anyish, spend, isSpendOnly, spendSentence, persists, bonus, mult, isMultLine, isLandSameLine, addsMana, ability, parse, revealHand, revealHandCards, notesMana };

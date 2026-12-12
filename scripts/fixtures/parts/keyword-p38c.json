@@ -107,6 +107,6 @@
   {"eq": "Unstable Molecule Suit", "fits": "commander", "not": "Hill Giant", "qual": "commander"}
  ],
  "tails": [
-  ["Transmogrant's Crown", "equip"], ["Bloodthorn Flail", "equip"], ["Gavel of the Righteous", "equip"], ["Luxior, Giada's Gift", "equip"], ["Hand of Vecna", "equip"]
+  ["Transmogrant's Crown", "equip"], ["Bloodthorn Flail", "equip"], ["Gavel of the Righteous", "equip"], ["Hand of Vecna", "equip"]
  ]
 }

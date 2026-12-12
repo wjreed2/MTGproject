@@ -1037,10 +1037,194 @@
   },
   {
    "card": "Hog-Monkey Rampage",
-   "variation": "tail: unread (T63: its 'if it has power 4 or greater' +1/+1 counter on the creature you control did nothing, so the fight stays unread)",
+   "variation": "T86 those creatures + put_counter: power 4 or greater, the +1/+1 counter goes on the fight's own target (one target, not a second pick), then it fights",
    "text": "Put a +1/+1 counter on the creature you control if it has power 4 or greater. Then those creatures fight each other.",
-   "steps": [],
-   "unreadOk": true
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Craw Wurm",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Hog-Monkey Rampage"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "me:Llanowar Elves": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "Craw Wurm is 7 power (the counter)": "wurmPow7",
+      "Craw Wurm has 3 damage": "wurmDmg3",
+      "Elves got no counter": "elvesNoCtr"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Hog-Monkey Rampage",
+   "variation": "T86 those creatures + put_counter: power under 4, no counter on it or on anything else, it still fights",
+   "text": "Put a +1/+1 counter on the creature you control if it has power 4 or greater. Then those creatures fight each other.",
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Hog-Monkey Rampage"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant has 1 damage": "giantDmg1",
+      "Craw Wurm got no counter": "wurmPow6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hog-Monkey Rampage",
+   "variation": "T86 three seats: the AI caster's counter goes on its own creature; only the creature it fought is dealt damage, the other opponent's is untouched",
+   "text": "Put a +1/+1 counter on the creature you control if it has power 4 or greater. Then those creatures fight each other.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Hog-Monkey Rampage"
+    },
+    {
+     "where": {
+      "op:Gray Ogre": "graveyard",
+      "op2:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "Craw Wurm is 7 power": "wurmPow7",
+      "Craw Wurm has 2 damage": "wurmDmg2",
+      "op2's Giant untouched": "giant2NoDmg",
+      "op2's Giant got no counter": "giant2NoCtr"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Longstalk Brawl",
+   "variation": "T86 those creatures + put_counter 'if the gift was promised', three seats: the promised opponent gets the tapped Fish, the counter goes on the fight's own target",
+   "text": "Put a +1/+1 counter on the creature you control if the gift was promised. Then those creatures fight each other.",
+   "seats": 3,
+   "human": "me",
+   "answers": {
+    "gift": true,
+    "targets": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "cast": "me:Longstalk Brawl"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "op2:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "op2's Hill Giant has 2 damage (Elves 2/2)": "giant2Dmg2",
+      "Craw Wurm got no counter": "wurmPow6",
+      "exactly one opponent has a tapped Fish": "oneFish",
+      "the caster has no Fish": "meNoFish"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Longstalk Brawl",
+   "variation": "T86 no gift: no Fish, no counter, the creatures fight",
+   "text": "Put a +1/+1 counter on the creature you control if the gift was promised. Then those creatures fight each other.",
+   "human": "me",
+   "answers": {
+    "gift": false,
+    "targets": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Longstalk Brawl"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant has 1 damage": "giantDmg1",
+      "no Fish anywhere": "noFish"
+     }
+    }
+   ]
   }
  ]
 }
