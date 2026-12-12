@@ -1156,7 +1156,8 @@ const UNLESS_COST = /^unless you (?:discard (?:a|an|one|two|three) cards?|pay (?
 function unlessPick(text) {
   const t = lc(text).trim().replace(/[.,]$/, '');
   const NUM = w => (w === 'a' || w === 'an' || w === 'another' ? 1 : num(w));
-  const kind = w => { const x = w.replace(/s$/, ''); if (['land', 'creature', 'artifact', 'enchantment', 'permanent'].includes(x)) return { type: x }; if (require('./filter').isSub(x)) return { sub: x }; return null; };
+  const kind = w => { const x = w === 'plains' ? w : w.replace(/s$/, '');   // (T27: Karoo's "untapped Plains")
+  if (['land', 'creature', 'artifact', 'enchantment', 'permanent'].includes(x)) return { type: x }; if (require('./filter').isSub(x)) return { sub: x }; return null; };
   let m;
   if ((m = /^unless you sacrifice (a|an|another|one|two|three|four|\d+) (untapped )?([a-z]+)$/.exec(t))) {
     const k = kind(m[3]), n = NUM(m[1]); if (!k || !n) return null;
