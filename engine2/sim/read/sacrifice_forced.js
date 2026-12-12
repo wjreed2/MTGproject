@@ -393,6 +393,9 @@ const PROTECT = [
   [/^(?:this (?:artifact|creature|permanent|enchantment|land)|~) can'?t be sacrificed\.?$/, () => ({ self: true })],
   [/\bcan'?t be sacrificed\b/, (s, nm) => (nm && [nm, short(nm)].some(x => x && new RegExp('^' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b[^."]*\\bcan\'?t be sacrificed\\b').test(s)) ? { self: true } : null)],
   [/^spells and abilities your opponents control can'?t cause you to sacrifice permanents\.?$/, () => ({ fromOpps: true })],
+  // T33: Assault Suit, "Equipped creature gets +2/+2, has haste, can't attack you …, and can't be sacrificed" (Game#sacProtected:
+  // the creature this Equipment is attached to)
+  [/^equipped creature\b[^."]*\bcan'?t be sacrificed$/, () => ({ equipped: true })],
 ];
 function protectOf(def) {
   const out = {};
