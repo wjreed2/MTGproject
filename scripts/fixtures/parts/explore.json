@@ -841,6 +841,8 @@
      }
     }
    ]
-  }
- ]
+  },
+  {"card": "Hakbal of the Surging Soul", "variation": "each Merfolk creature you control explores (three seats): its controller's Merfolk each explore; not op's Merfolk, not a non-Merfolk", "text": "each Merfolk creature you control explores.", "seats": 3, "steps": [{"put": "me:Hakbal of the Surging Soul"}, {"put": "me:Merfolk Branchwalker"}, {"put": "me:Gray Ogre"}, {"put": "op:Merfolk Branchwalker"}, {"put": "op2:Jadelight Ranger"}, {"top": "me:Craw Wurm"}, {"run": "eff:me:Hakbal of the Surging Soul:explore"}, {"counters": {"me:Hakbal of the Surging Soul": {"+1/+1": 1}, "me:Merfolk Branchwalker": {"+1/+1": 1}, "me:Gray Ogre": {"+1/+1": 0}, "op:Merfolk Branchwalker": {"+1/+1": 0}, "op2:Jadelight Ranger": {"+1/+1": 0}}}]},
+  {"card": "Hakbal of the Surging Soul", "variation": "each Merfolk creature you control explores: a land on top goes to hand (701.44a), the next Merfolk reveals the next card", "text": "each Merfolk creature you control explores.", "seats": 3, "steps": [{"put": "me:Hakbal of the Surging Soul"}, {"top": "me:Forest"}, {"run": "eff:me:Hakbal of the Surging Soul:explore"}, {"expect": {"the land went to hand": "zone:me:Forest:hand"}}, {"counters": {"me:Hakbal of the Surging Soul": {"+1/+1": 0}}}]}
+]
 }

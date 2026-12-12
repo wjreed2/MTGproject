@@ -3520,6 +3520,12 @@ const OPS = {
     const rd = RXP.read(e) || {};                                      // P26e: read/explore.js
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'explore: ' + String(rd.unread).slice(0, 80)); }
     let who;
+    if (rd.who === 'each') {   // "each Merfolk creature you control explores": the ones there now, each in turn (701.44)
+      if (ctx.announcing) return false;
+      const all = g.bf.filter(o => g.isCreature(o) && (!rd.sub || F.hasSub(g, o, rd.sub)));
+      for (const o of all) if (o.zone === 'battlefield' && !g.over) OPS.explore(g, Object.assign({}, e, { rd: { who: 'self', times: rd.times } }), Object.assign({}, ctx, { src: o }));
+      return true;
+    }
     if (rd.who === 'target') {
       who = chosen(g, e, ctx, () => { const c = g.bf.filter(o => g.isCreature(o) && F.matches(g, e.target.object, o, ctx.src)); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'explore', ctx) : []; })[0];
       if (ctx.announcing || !who) return false;
