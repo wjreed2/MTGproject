@@ -231,7 +231,7 @@ function searchWords(s, rd, e) {
   const find = desc.any ? {} : { alts: desc.alts };
   // "up to X basic land cards, where X is the number of lands you control" (Boundless Realms, Nightmare Incursion, Traverse
   // the Outlands): X is the data's amount (e.n, F.quantity), for the wordings it is known to count
-  { const wx = /^,? where x is (the number of (?:[a-z]+ )?[a-z]+ you control|the number of cards in your hand|the greatest power among creatures you control)$/.exec((f[5] || '').trim());
+  { const wx = /^,? where x is (the number of (?:[a-z]+ )?[a-z]+ you control|the number of cards in your hand|the greatest power among creatures you control|the total amount of mana paid this way)$/.exec((f[5] || '').trim());
     if (wx && f[2] === 'x' && e.n && e.n.kind) { rd.n = 'data'; f[5] = ''; }
     // any other "where X is …" read by read/amount.js (Rampant Rejuvenator: "this creature's power"): counted as it resolves
     const wy = !wx && f[2] === 'x' && /^,? where x is ([a-z0-9 ,'-]+?)$/.exec((f[5] || '').trim());
@@ -459,6 +459,9 @@ function read(e, a, def, done) {
     delete rd._sib; delete rd._sibPre;
     // "Then each player who searched a library this way shuffles" (Tempt with Discovery): each search there is followed by its shuffle
     if (!rd.unread && /\beach player who searched a library this way shuffles\b/.test(at)) rd.shuffle = true;
+    // T20: the found card stays in the library for the "if" sentences after it, and the ability ends "Then shuffle." (Scholar of
+    // New Horizons): the shuffle is this search's (the later steps take the found card itself, wherever it is in the library)
+    if (!rd.unread && rd.to == null && !rd.shuffle && /\. then shuffle\.?$/.test(at) && (at.match(/\bsearch\b/g) || []).length === 1) rd.shuffle = true;
     // "For each creature you control, … the same name as that creature" (Doubling Chant): one search per creature, not read
     if (!rd.unread && rd.find && rd.find.sameName && !perExiled && /\bfor each\b[^.]*\bsame name as that\b/.test(at)) rd.unread = 'search qualifier: the same name as each of several';
     // your graveyard, hand, and/or library: the library is always searched (the handler pools all three), so "If you search
