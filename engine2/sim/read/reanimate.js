@@ -382,9 +382,17 @@ function classify(e, rd, w, at, def, a) {
   // T8: an amount read/amount.js reads (Guardian Scalelord "this creature's power", Moseo "the amount of life you gained this
   // turn"): rd.xAmt, counted as targets are chosen and again on resolution (effects.js announce / run set g._runX from it)
   // (only when the data's target holds the "mana value X" words the filter caps it with: Rodolf Duskbringer's does not)
-  if (!why && rd.xWords && /\bmana value x\b/.test(lc(e.target && e.target.object && e.target.object.text || '')) && !/\{x\}/i.test(String((a && a.cost && a.cost.mana) || ''))) {
+  // T59: the data dropped the "mana value X or less" words off the target (Rodolf Duskbringer, Astelli Reclaimer) while the
+  // sentence's object holds them: the reading puts the cap back on the target, so the filter caps by X (else it caps nothing)
+  const tObj = e.target && e.target.object;
+  const capLost = !why && rd.xWords && tObj && !/\bmana value x\b/.test(lc(tObj.text || '')) && /\bmana value x or less\b/.test(lc(rd.what || ''));
+  if (!why && rd.xWords && (capLost || /\bmana value x\b/.test(lc(tObj && tObj.text || ''))) && !/\{x\}/i.test(String((a && a.cost && a.cost.mana) || ''))) {
     const xm = /\bwhere x is ([a-z0-9 ~'{}-]+?)(?:\.|$)/.exec(w), A = require('./amount'), r = xm && A.read({ kind: 'variable', formula: xm[1] });
-    if (r && !r.unread && r.what !== 'special' && (r.what === 'stat' || /^the amount of life you gained this turn$/.test(xm[1]))) rd.xAmt = { kind: 'variable', formula: xm[1] };
+    // T59: one more amount the counter counts: "the amount of mana spent to cast this creature" (Game#settleSpent manaSpent,
+    // filter.js quantity). Not "the number of modified creatures you control" (Unforgiving One): F.quantity cannot count it
+    const okAmt = r && !r.unread && r.what !== 'special' && (r.what === 'stat' || /^the amount of life you gained this turn$/.test(xm[1]) ||
+      /^the amount of mana spent to cast this creature$/.test(xm[1]));
+    if (okAmt) { rd.xAmt = { kind: 'variable', formula: xm[1] }; if (capLost) tObj.text = (tObj.text ? tObj.text + ' ' : '') + 'mana value X or less'; }
   }
   if (!why && !rd.xAmt && rd.xWords && /\bmana value x\b/.test(lc(rd.what || '') + ' ' + lc(e.target && e.target.object && e.target.object.text || '')) && /\bwhere x is\b/.test(w) && !/\{x\}/i.test(String((a && a.cost && a.cost.mana) || ''))) { rd.form = 'unread'; rd.unread = 'mana value X where X is an amount (not a paid X): ' + w.slice(0, 120); return; }
   if (!why && rd.condWords && !e.condition && !(PARENT.get(e) && PARENT.get(e).condition) && !(a && (a.condition || (a.trigger && a.trigger.condition)))) rd.form = 'unread', rd.unread = 'a condition the data does not hold: ' + rd.condWords;

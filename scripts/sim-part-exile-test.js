@@ -185,6 +185,8 @@ function runRow(r) {
     } else if (st.leave) {
       const { g, o } = bfRef(st.leave); if (!o) { check(`${tag}${st.leave} is on the battlefield`, false); continue; }
       (o.home || g).move(o, st.to || 'graveyard'); settle();
+    } else if (st.die) {                     // T59: { "seat": n }: that seat's next die roll comes up n (its d20: rollDiceN reads g.rng)
+      for (const [seat, n] of Object.entries(st.die)) { const g = G(seat), was = g.rng; let once = true; g.rng = function () { if (once) { once = false; return (n - 0.5) / 20; } return was.apply(this, arguments); }; }
     } else if (st.sba) { for (const g of t.games) if (!g.eliminated) g.sba(); settle(); }
     else if (st.mark) {
       for (const k of [].concat(st.mark)) { const [seat, what] = k.split(':'); marks[k] = what === 'life' ? G(seat).you.life : G(seat).you[what].length; }

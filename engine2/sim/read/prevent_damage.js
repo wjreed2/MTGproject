@@ -72,6 +72,10 @@ function readFrom(s) {
   if (s === 'instant or sorcery spell') return { spell: true, types: ['instant', 'sorcery'] };
   if (s === '~' || s === 'it') return { self: true };
   if (s === 'enchanted creature' || s === 'equipped creature') return { host: true };
+  // T59: "target spell" / "target instant or sorcery spell" (Hallow, Shieldmage Elder, Dromoka's Command, Hidden Retreat): a spell on
+  // the stack chosen as the shield is announced (effects.js OPS.prevent_damage f.spell)
+  if (s === 'target spell') return { target: true, spell: true };
+  if (s === 'target instant or sorcery spell') return { target: true, spell: true, types: ['instant', 'sorcery'] };
   if ((m = /^target (.+?)$/.exec(s))) { const w = m[1].replace('attacking or blocking', 'in_combat').split(' '), noun = w.pop(); if ((noun === 'creature' || noun === 'permanent') && w.every(a => COL[a] || ADJ.has(a))) return { target: true, what: noun, adj: w }; return undefined; }
   if (s === 'that creature') return { that: true };
   if (s === 'creature of your choice') return { chosen: true, creature: true };

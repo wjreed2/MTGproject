@@ -882,9 +882,9 @@ function makeHumanPilot(D) {
       return D.yesno({ what: 'pay_unless', card: i.src || i.spell, text: `${i.src ? i.src.def.name + ': p' : 'P'}ay {${n}}? (${what})`, dflt: a === undefined ? true : !!a });
     },
     /** "When this creature enters, counter target spell": which spell on the stack. */
-    chooseStackSpell(g, items, src) {
-      const dflt = ai.chooseStackSpell(g, items), list = items.map(it => ({ obj: it.obj, g: it.g, it }));
-      const pick = D.chooseStack(list, null, `${src ? src.def.name + ': c' : 'C'}ounter which spell? (${items.map(it => it.label || it.obj.def.name).join(', ')})`);
+    chooseStackSpell(g, items, src, verb) {   // (T59: verb, another target-spell question: "Prevent the damage of")
+      const dflt = verb ? items.filter(x => x.g !== g).pop() || null : ai.chooseStackSpell(g, items), list = items.map(it => ({ obj: it.obj, g: it.g, it }));
+      const pick = D.chooseStack(list, null, verb ? `${src ? src.def.name + ': ' : ''}${verb} which spell? (${items.map(it => it.label || it.obj.def.name).join(', ')})` : `${src ? src.def.name + ': c' : 'C'}ounter which spell? (${items.map(it => it.label || it.obj.def.name).join(', ')})`);
       return (pick && pick.it) || dflt;
     },
     /** A copy "may choose new targets" (707.10c): choose them (each prompt defaults to the original's), or keep them all. */

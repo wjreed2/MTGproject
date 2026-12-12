@@ -346,7 +346,7 @@ function untilUnread(w, rd, e) {
   if (/\btop x cards\b/.test(w) && !(e && e.n && typeof e.n === 'object' && (e.n.formula || e.n.kind === 'x' || e.n.of))) return 'top x: ' + w;
   return null;
 }
-const HOLD_SHUFFLE_REST = true;   // T56: see 'held back' above
+const HOLD_SHUFFLE_REST = false;   // T56: see 'held back' above (T59: off, the d20's X is read: play_from_zone rd.max 'x')
 const UNTIL_TYPES = ['instant', 'sorcery', 'creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent'];
 /** "until you / they exile a legendary card / an instant, sorcery, or creature card / a nonland permanent card" (the end of the
  * words): { any: [types] | null, legendary, nonland }, or null when the words hold anything else */
