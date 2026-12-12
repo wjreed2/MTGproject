@@ -2037,7 +2037,10 @@ function millOp(g, e, ctx) {
       cards = [];
       for (const s of millSeats(g, e, ctx, rd) || []) {
         const h = seatGame(g, s); if (!h) continue;
-        const lib = h.you.library, at = lib.findIndex(c => c.def.isLand), k = at < 0 ? lib.length : at + 1;
+        // T50: until the `lands`-th land card (rd.lands; 'x': the spell's X), else the first
+        const want = rd.lands === 'x' ? Math.max(0, F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : (rd.lands || 1), lib = h.you.library;
+        let at = -1; for (let i = 0, seen = 0; i < lib.length && want > 0; i++) if (lib[i].def.isLand && ++seen === want) { at = i; break; }
+        const k = want <= 0 ? 0 : at < 0 ? lib.length : at + 1;
         const xs = lib.slice(0, k); if (xs.length) h.revealed(xs, 'library'); cards.push(...xs);
       }
     }

@@ -118,11 +118,15 @@ function classify(e, rd, w0, a, def) {
   const p = plain(w) || (c ? plain(c) : null);
   if (p) return set(p.form, p);
   // "<who> reveals cards from the top of their library until they reveal a land card, then puts those cards into their graveyard"
-  if (/^(?:then )?puts? those cards into (?:their|your) graveyard$/.test(w) && e.n && /^until (?:they|you) reveal a land card$/.test(lc(e.n.formula))) {
-    const who = whoOf(lc(revealSubject(a)) || '') || ({ target_player: 'target_player', target_opponent: 'target_opponent', each_opponent: 'each_opponent', each_player: 'each_player', controller: 'controller', you: 'you' })[(e.target && e.target.who) || ''];
-    if (!who) return unread(w);
-    return set('until', { who, until: 'land' });
-  }
+  // T50: "until they reveal X / four land cards" (Mind Grind, Mirko Vosk): `lands` is how many land cards end it ('x': the spell's X);
+  // "then puts all cards revealed this way into their graveyard" (Mind Grind) is the same mill
+  { const um = /^until (?:they|you) reveal (a|x|two|three|four|five) land cards?$/.exec(lc(e.n && e.n.formula)) || (/^(?:then )?puts? all cards revealed this way into (?:their|your) graveyard$/.test(w) ? /\breveals? cards from the top of (?:their|your) library until (?:they|you) reveal (a|x|two|three|four|five) land cards?(?:,|\.|$)/.exec(lc(a && a.text)) : null);
+    if (um && /^(?:then )?puts? (?:those cards|all cards revealed this way) into (?:their|your) graveyard$/.test(w)) {
+      const who = whoOf(lc(revealSubject(a)) || '') || ({ target_player: 'target_player', target_opponent: 'target_opponent', each_opponent: 'each_opponent', each_player: 'each_player', controller: 'controller', you: 'you' })[(e.target && e.target.who) || ''];
+      if (!who) return unread(w);
+      const lands = um[1] === 'x' ? 'x' : ({ a: 1, two: 2, three: 3, four: 4, five: 5 })[um[1]];
+      return set('until', lands === 1 ? { who, until: 'land' } : { who, until: 'land', lands });
+    } }
   // the looked-at / revealed cards left in the library ("otherwise, you may put it into your graveyard" under its branch)
   if (e.condition || underBranch(a, e)) w = w.replace(/^(?:otherwise|if [^,]+), /, '');
   w = w.replace(/^(?:that player|the player|they) puts /, 'put ').replace(/^puts /, 'put ').replace(/^put (?:one|two|a card|up to (?:one|two)) of (?:them|those cards) into your hand and (?=the rest |the other )/, 'put ');

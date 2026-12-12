@@ -735,6 +735,290 @@
     "skips": 0
    },
    "ai": true
+  },
+  {
+   "card": "Mind Grind",
+   "variation": "reveal until they reveal X / four land cards, then those cards into their graveyard: the mill beside it does it (T50 read/mill.js lands): X=2, each opponent: both opponents mill through their second land; the caster does not (WHO)",
+   "decks": {
+    "me": [
+     "Mind Grind",
+     "Hill Giant",
+     "Forest"
+    ],
+    "op": [
+     "Hill Giant",
+     "Forest",
+     "Llanowar Elves",
+     "Island",
+     "Swamp",
+     "Mountain",
+     "Grizzly Bears"
+    ],
+    "op2": [
+     "Hill Giant",
+     "Forest",
+     "Llanowar Elves",
+     "Island",
+     "Swamp",
+     "Mountain",
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    [
+     "me:Mind Grind",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "top": {
+      "op": [
+       "Hill Giant",
+       "Forest",
+       "Llanowar Elves",
+       "Island",
+       "Swamp"
+      ],
+      "op2": [
+       "Hill Giant",
+       "Forest",
+       "Llanowar Elves",
+       "Island",
+       "Swamp"
+      ],
+      "me": [
+       "Hill Giant",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mind Grind",
+     "x": 2
+    }
+   ],
+   "expect": {
+    "count": {
+     "op:Hill Giant@graveyard": 1,
+     "op:Island@graveyard": 1,
+     "op:Swamp@graveyard": 0,
+     "op2:Island@graveyard": 1,
+     "me:Hill Giant@library": 1,
+     "op2:Swamp@graveyard": 0,
+     "op:Llanowar Elves@graveyard": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Mind Grind",
+   "variation": "reveal until they reveal X / four land cards, then those cards into their graveyard: the mill beside it does it (T50 read/mill.js lands): X=1 stops at the first land",
+   "decks": {
+    "me": [
+     "Mind Grind"
+    ],
+    "op": [
+     "Hill Giant",
+     "Forest",
+     "Llanowar Elves",
+     "Island",
+     "Swamp",
+     "Mountain",
+     "Grizzly Bears"
+    ],
+    "op2": [
+     "Hill Giant",
+     "Forest",
+     "Llanowar Elves",
+     "Island",
+     "Swamp",
+     "Mountain",
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    [
+     "me:Mind Grind",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "top": {
+      "op": [
+       "Hill Giant",
+       "Forest",
+       "Llanowar Elves",
+       "Island",
+       "Swamp"
+      ],
+      "op2": [
+       "Forest",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mind Grind",
+     "x": 1
+    }
+   ],
+   "expect": {
+    "count": {
+     "op:Hill Giant@graveyard": 1,
+     "op:Forest@graveyard": 1,
+     "op:Llanowar Elves@library": 1,
+     "op2:Forest@graveyard": 1,
+     "op2:Hill Giant@library": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Mirko Vosk, Mind Drinker",
+   "variation": "reveal until they reveal X / four land cards, then those cards into their graveyard: the mill beside it does it (T50 read/mill.js lands): four land cards, the player it damaged (op) only (WHO: op2 untouched)",
+   "decks": {
+    "me": [
+     "Mirko Vosk, Mind Drinker"
+    ],
+    "op": [
+     "Hill Giant",
+     "Forest",
+     "Llanowar Elves",
+     "Island",
+     "Swamp",
+     "Mountain",
+     "Grizzly Bears"
+    ],
+    "op2": [
+     "Hill Giant",
+     "Forest",
+     "Llanowar Elves",
+     "Island",
+     "Swamp",
+     "Mountain",
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Mirko Vosk, Mind Drinker"
+   ],
+   "do": [
+    {
+     "top": {
+      "op": [
+       "Hill Giant",
+       "Forest",
+       "Llanowar Elves",
+       "Island",
+       "Swamp",
+       "Mountain",
+       "Grizzly Bears"
+      ],
+      "op2": [
+       "Hill Giant",
+       "Forest",
+       "Llanowar Elves",
+       "Island",
+       "Swamp",
+       "Mountain",
+       "Grizzly Bears"
+      ]
+     }
+    },
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Mirko Vosk, Mind Drinker",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "count": {
+     "op:Hill Giant@graveyard": 1,
+     "op:Mountain@graveyard": 1,
+     "op:Grizzly Bears@library": 1,
+     "op2:Hill Giant@library": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Mirko Vosk, Mind Drinker",
+   "variation": "reveal until they reveal X / four land cards, then those cards into their graveyard: the mill beside it does it (T50 read/mill.js lands): attacking op2 instead: op2 mills, op does not",
+   "decks": {
+    "me": [
+     "Mirko Vosk, Mind Drinker"
+    ],
+    "op": [
+     "Hill Giant",
+     "Forest",
+     "Llanowar Elves",
+     "Island",
+     "Swamp",
+     "Mountain",
+     "Grizzly Bears"
+    ],
+    "op2": [
+     "Hill Giant",
+     "Forest",
+     "Llanowar Elves",
+     "Island",
+     "Swamp",
+     "Mountain",
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Mirko Vosk, Mind Drinker"
+   ],
+   "do": [
+    {
+     "top": {
+      "op": [
+       "Hill Giant",
+       "Forest",
+       "Llanowar Elves",
+       "Island",
+       "Swamp",
+       "Mountain",
+       "Grizzly Bears"
+      ],
+      "op2": [
+       "Hill Giant",
+       "Forest",
+       "Llanowar Elves",
+       "Island",
+       "Swamp",
+       "Mountain",
+       "Grizzly Bears"
+      ]
+     }
+    },
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Mirko Vosk, Mind Drinker",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "count": {
+     "op2:Hill Giant@graveyard": 1,
+     "op2:Mountain@graveyard": 1,
+     "op2:Grizzly Bears@library": 1,
+     "op:Hill Giant@library": 1
+    },
+    "skips": 0
+   },
+   "ai": true
   }
  ]
 }

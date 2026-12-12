@@ -104,6 +104,12 @@ function classify(e, rd, w0, at, a, def) {
   // "each opponent reveals cards … until they reveal a land card, then puts those cards into their graveyard": the mill
   // filed beside it does it (effects.js mill, Consuming Aberration)
   if (/^(?:each opponent|target player|target opponent|its controller) reveals cards from the top of their library until they reveal a land card(?:, then puts those cards into their graveyard)?$/.test(w) && listOf(a && a.effects, []).some(x => x.op === 'mill')) return set('by', { by: 'mill' });
+  // T50: "… until they reveal X / four land cards" and "that player reveals …" (Mind Grind, Mirko Vosk): only when the mill
+  // beside it reads the same until (read/mill.js lands)
+  if (/^(?:each opponent|target player|target opponent|its controller|that player) reveals cards from the top of their library until they reveal (?:a land card|(?:x|two|three|four|five) land cards)$/.test(w)) {
+    const ml = listOf(a && a.effects, []).find(x => x.op === 'mill'); let mr = null; try { mr = ml ? require('./mill').read(ml, a, def) : null; } catch (_) { mr = null; }
+    if (mr && mr.form === 'until') return set('by', { by: 'mill' });
+  }
   // "As this land enters, you may reveal an Elemental card from your hand. If you don't, it enters tapped": the enters-tapped
   // condition game.js reads (read/restriction.js entersTapped 'reveal')
   if (/^as (?:this [a-z]+|~) enters(?: the battlefield)?, (?:you may )?reveal\b/.test(w)) return set('by', { by: 'cost' });
