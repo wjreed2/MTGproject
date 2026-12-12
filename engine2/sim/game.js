@@ -2573,9 +2573,9 @@ class Game {
         // Bestow (702.103f): attached to nothing, or to something that is no longer a creature, it is unattached and
         // stops being bestowed — an enchantment creature again, still on the battlefield (not put into a graveyard).
         if (d.bestowed) { const h = o.attachedTo, hh = h && (h.home || this); if (!h || h.zone !== 'battlefield' || !hh.isCreature(h)) { o.attachedTo = null; o.def = d.formBase; this.note(`    ${d.name} is no longer attached: it is a creature again (bestow)`); this.dirty(); changed = true; continue; } }
-        // 704.5m: an Aura whose host has left goes to the graveyard. (An Aura put onto the battlefield without being cast
+        // 704.5m: an Aura whose host has left goes to the graveyard, whatever its enchant line (T109: Animate Dead, once on a creature, too). (An Aura put onto the battlefield without being cast
         // is not attached to anything here — 303.4f is not modelled — and stays, inert, as before.)
-        if (d.isAura && (o.attachedTo ? o.attachedTo.zone !== 'battlefield' : !!o.lastHost) && d.auraNeedsHost && !(o.pacifies && o.pacifies.zone === 'battlefield') && !(o.goads && o.goads.zone === 'battlefield') && !o.enchantsPlayer && !o.enchantsCard) { this.move(o, 'graveyard'); changed = true; continue; }
+        if (d.isAura && (o.attachedTo ? o.attachedTo.zone !== 'battlefield' : !!o.lastHost) && (d.auraNeedsHost || (!o.attachedTo && !!o.lastHost)) && !(o.pacifies && o.pacifies.zone === 'battlefield') && !(o.goads && o.goads.zone === 'battlefield') && !o.enchantsPlayer && !(o.enchantsCard && !o.lastHost)) { this.move(o, 'graveyard'); changed = true; continue; }
         if (o.pacifies && o.pacifies.zone !== 'battlefield') { this.move(o, 'graveyard'); changed = true; continue; }
         // 704.5m: an Aura attached to an object its enchant line no longer allows (a creature that stopped being one, a
         // creature "you control" now someone else's, an "Enchant tapped creature" whose creature untapped …) goes to its
