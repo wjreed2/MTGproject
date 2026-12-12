@@ -588,7 +588,8 @@ function defineX(def) {
     const head = t.split(/:/)[0];
     if (/:/.test(t) && /\bX\b/.test(head)) continue;                       // "Sacrifice X …:", "−X:", "remove X counters:"
     if (/\badditional cost\b[^.]*\bX\b/i.test(t) || /\{X\}/.test(t)) continue;
-    if (/\bpays? X\b/i.test(t)) continue;                                      // "you may pay X life, where X is …": the payment's X (ctx.x)
+    if (/\bpays? X\b/i.test(t)) continue;
+    if (/\bwhen you do\b/i.test(t)) continue;                                  // a reflexive trigger carries its X (ctx.x: Minsc & Boo)                                      // "you may pay X life, where X is …": the payment's X (ctx.x)
     const fix = e => {
       for (const key of AMOUNT_KEYS) { const n = e[key]; if (!n || typeof n !== 'object') continue;
         const f = n.formula == null ? '' : String(n.formula).trim();
