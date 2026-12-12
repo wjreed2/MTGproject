@@ -503,6 +503,26 @@ console.log("Shardmage's Rescue / Sword of the Paruns / Vadmir / Vampire Nocturn
   check('a black card on top: 5/4 flying', pt(n) === '5/4' && me.hasKw(n, 'flying'), [pt(n), me.you.library[0].def.name]);
   for (const x of ["Shardmage's Rescue", 'Sword of the Paruns', 'Vadmir, New Blood', 'Vampire Nocturnus']) check(x + ': no condition flagged', !skipsOf(me, x).some(y => /condition/.test(y)), skipsOf(me, x));
 }
+// ───────────── Path of Bravery / Ezio / Gimli: static conditions (39, 12 Dec) ─────────────
+console.log('Path of Bravery / Ezio, Brash Novice / Gimli, Mournful Avenger');
+{
+  const { g, put } = pod([['Path of Bravery', 'Ezio, Brash Novice', 'Gimli, Mournful Avenger', 'Savannah Lions', 'Hill Giant'], ['Hill Giant']]);
+  const me = g[0];
+  const l = put(me, 'Savannah Lions'); put(me, 'Path of Bravery'); me.you.life = 40; me.dirty();
+  check('40 life (the starting total): Lions 3/2', pt(l) === '3/2', pt(l));
+  me.you.life = 39; me.dirty();
+  check('39 life: 2/1', pt(l) === '2/1', pt(l));
+  me.you.life = 40;
+  const e = put(me, 'Ezio, Brash Novice'); e.counters = Object.assign({}, e.counters, { '+1/+1': 1 }); me.dirty();
+  check('Ezio with one counter: no first strike', !me.hasKw(e, 'first strike'));
+  e.counters['+1/+1'] = 2; me.dirty();
+  check('two counters: first strike', me.hasKw(e, 'first strike'));
+  const gm = put(me, 'Gimli, Mournful Avenger'), h = put(me, 'Hill Giant'); me.dirty();
+  check('no creature died: Gimli not indestructible', !me.hasKw(gm, 'indestructible'));
+  me.move(l, 'graveyard'); me.move(h, 'graveyard'); me.flush(); me.dirty();
+  check('two of your creatures died this turn: indestructible', me.hasKw(gm, 'indestructible'));
+  for (const x of ['Path of Bravery', 'Ezio, Brash Novice', 'Gimli, Mournful Avenger']) check(x + ': no condition flagged', !skipsOf(me, x).some(y => /condition/.test(y)), skipsOf(me, x));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
