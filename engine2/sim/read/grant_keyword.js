@@ -55,6 +55,7 @@ const GRANT_READ = new Set([
   // granted keyword triggers (Game#kwTrigRecs builds the same records cards.js keywordTriggers makes for a printed one),
   // crew (Game#crewOf), mobilize (k7c attacks), read ahead (Game#move, as the Saga enters)
   'annihilator', 'extort', 'evolve', 'crew', 'mobilize', 'read ahead',
+  'fabricate',   // T37: granted fabricate N (Cayth: k7c.js entered, one trigger per granted instance, its N from kwParam)
   'islandwalk', 'swampwalk', 'forestwalk', 'mountainwalk', 'plainswalk', 'landwalk', 'desertwalk', 'nonbasic landwalk', 'snow landwalk', 'legendary landwalk',
 ]);
 const ALIAS = { "can't be blocked": 'unblockable', 'cant be blocked': 'unblockable' };
@@ -405,7 +406,7 @@ function read(e, a, def) {
     if (!c) { rd.unread = 'outlast cost not read: ' + (param || at); return (e.rd = rd); }
     rd.n = c[1].toUpperCase().replace(/\s+/g, '');
   }
-  if (rd.kw === 'afflict' ||rd.kw === 'crew' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'renown' || rd.kw === 'frenzy') { const n = parseInt(param, 10);
+  if (rd.kw === 'fabricate' || rd.kw === 'afflict' ||rd.kw === 'crew' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'renown' || rd.kw === 'frenzy') { const n = parseInt(param, 10);
     // P1b: "Ulamog has annihilator X, where X is the number of +1/+1 counters on it", "Fumiko has bushido X, where X is the number
     // of attacking creatures": `nX` ('counters' | 'attacking'), counted by Game#kwParams as the instance triggers
     const wx = /^x$/i.test(String(param || '').trim()) || /\b(?:has|gains?) [a-z]+ X\b/.test(at) ? /\bwhere X is the number of (\+1\/\+1 counters on (?:it|him|her|this creature|~)|attacking creatures)(?!\w)/i.exec(at + ' ' + text) : null;

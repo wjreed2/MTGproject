@@ -707,7 +707,7 @@ function refiledSpellKw(e, a, def, k) {
   const RGK = require('./grant_keyword');
   const c = Object.assign({}, e, { op: 'grant_keyword' }); delete c.rd;
   const r = RGK.read(c, a, def);
-  if (!r || r.unread || r.form !== 'spell_kw') return false;
+  if (!r || r.unread || (r.form !== 'spell_kw' && !(r.kw === 'fabricate' && r.n != null))) return false;   // (T37: 'Other nontoken creatures you control have fabricate 1', Cayth: a keyword grant to permanents)
   e.op = 'grant_keyword'; delete e.rd; RGK.read(e, a, def);
   return true;
 }

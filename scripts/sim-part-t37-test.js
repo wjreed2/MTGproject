@@ -196,5 +196,36 @@ for (const ai of [false, true]) row(`Kaya, Orzhov Usurper -5 (${ai ? 'AI' : 'per
   check('Kaya -5: no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("granted fabricate (Other nontoken creatures you control have fabricate 1): read/grant_ability.js refiled to read/grant_keyword.js fabricate (k7c.js entered)");
+const fab = (H, seat, name) => (H.ctr(seat + ':' + name) || 0) + H.bf(seat).filter(x => /^Servo/.test(x)).length;
+for (const ai of [false, true]) row(`Cayth (${ai ? 'AI' : 'person'}): Hill Giant enters and fabricates 1 (a +1/+1 counter on it or one Servo)`, () => {
+  const H = mk({ me: ['Cayth, Famed Mechanist', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  H.put('me:Cayth, Famed Mechanist');
+  const servo0 = H.bf('me').filter(x => /^Servo/.test(x)).length, cay0 = H.ctr('me:Cayth, Famed Mechanist') || 0;
+  H.cast('me:Hill Giant');
+  const servos = H.bf('me').filter(x => /^Servo/.test(x)).length - servo0;
+  check('Cayth: exactly one fabricate 1 for Hill Giant', (H.ctr('me:Hill Giant') || 0) + servos === 1, [H.ctr('me:Hill Giant'), H.bf('me')]);
+  check('Cayth: Cayth itself got nothing more', (H.ctr('me:Cayth, Famed Mechanist') || 0) === cay0, H.ctr('me:Cayth, Famed Mechanist'));
+  check('Cayth: no gaps', H.skips().length === 0, H.skips());
+});
+row('Cayth cast: its own fabricate 1 only (the grant is for OTHER creatures)', () => {
+  const H = mk({ me: ['Cayth, Famed Mechanist'], op: [], op2: [] }, { ai: true, cards });
+  H.cast('me:Cayth, Famed Mechanist');
+  check('Cayth: one fabricate 1 for itself', fab(H, 'me', 'Cayth, Famed Mechanist') === 1, [H.ctr('me:Cayth, Famed Mechanist'), H.bf('me')]);
+  check('Cayth (own): no gaps', H.skips().length === 0, H.skips());
+});
+row("Cayth: an opponent's creature does not fabricate (WHO: 'creatures you control')", () => {
+  const H = mk({ me: ['Cayth, Famed Mechanist'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Cayth, Famed Mechanist');
+  H.cast('op:Hill Giant');
+  check("Cayth: the opponent's Hill Giant has no counter and the opponent no Servo", fab(H, 'op', 'Hill Giant') === 0, H.bf('op'));
+});
+row('Cayth: a token creature does not fabricate (nontoken)', () => {
+  const H = mk({ me: ['Cayth, Famed Mechanist', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const c = H.put('me:Cayth, Famed Mechanist'); const n0 = H.G('me').bf.length;
+  const g = H.G('me'); g.createToken(require('../engine2/sim/cards').copyFace(H.def('Hill Giant')), {}); H.settle();
+  check('Cayth: the token got no fabricate trigger (no counter on it, no Servo)', H.skips().length === 0 && g.bf.length === n0 + 1 && !g.bf.some(o => o.isToken && o.counters && o.counters['+1/+1']), [H.bf('me'), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
