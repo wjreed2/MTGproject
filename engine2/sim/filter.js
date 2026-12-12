@@ -269,6 +269,9 @@ function interpretText(text) {
   eat(/\bthat attacked this turn\b/g, (g, o) => o.attackedKey === g.turnKey);
   eat(/\bother attacking\b/g, (g, o, src, ref) => !!o.attacking && o !== (ref || src));
   // "attacking you or a planeswalker you control" (Soul Snare): an attacker whose controller sent it at this player.
+  // T40: "each other creature that's attacking one of your opponents" (Martial Impetus): attacking a player who is your opponent
+  // (an attack on a planeswalker is in walkerPlan: not that player)
+  eat(/\b(?:that'?s )?attacking (?:one of your opponents|an opponent)\b/g, (g, o) => { const h = o.home || g; const p = o.attacking && h.attackPlan && h.attackPlan.get(o); return !!p && !!p.game && p.game !== g && !(h.walkerPlan && h.walkerPlan.get && h.walkerPlan.get(o)); });
   eat(/\b(?:that'?s )?attacking you(?: or a planeswalker you control)?\b/g, (g, o) => { const h = o.home || g; const p = o.attacking && h.attackPlan && h.attackPlan.get(o); return !!p && (p.game === g); });
   // T2: "creatures attacking this combat" (Rabble Rousing): attacking (an attacker is attacking only in this combat, 506.4)
   eat(/\battacking this combat\b/g, (g, o) => !!o.attacking);

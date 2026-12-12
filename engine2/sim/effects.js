@@ -3392,7 +3392,7 @@ const OPS = {
     // A shrink ("gets -2/-2", "-X/-X"): it is aimed at the creatures it would hurt, opponents' included.
     if (g.table && (t < 0 || p < 0) && p <= 0 && t <= 0) {
       const f = (e.target && e.target.object) || {}, any = Object.assign({}, f, { controller: null, all: null });
-      const hit = o => (o.home || g).isCreature(o) && F.matches(g, any, o, ctx.src);
+      const hit = o => (o.home || g).isCreature(o) && F.matches(g, any, o, ctx.src) && !(rd.otherHost && ctx.src && o === ctx.src.attachedTo);
       const put = o => { if (rd.dieExile && !ctx.announcing) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; return (o.home || g).addMod(o, { p, t, until: rd.until, by: g }); };   // read/pump.js dieExile
       if (f.all) {
         if (ctx.announcing) return false;
@@ -3424,14 +3424,14 @@ const OPS = {
     { const f = (e.target && e.target.object) || {};
       if (g.table && f.all && !f.controller && e.target.who === 'any' && !rd.youControl) {
         if (ctx.announcing) return false;
-        const fl = Object.assign({}, f, { all: null }), hit = o => (o.home || g).isCreature(o) && F.matches(g, fl, o, ctx.src);
+        const fl = Object.assign({}, f, { all: null }), hit = o => (o.home || g).isCreature(o) && F.matches(g, fl, o, ctx.src) && !(rd.otherHost && ctx.src && o === ctx.src.attachedTo);
         const all = g.bf.filter(hit).concat(g.foreignBf().filter(hit));
         for (const o of all) (o.home || g).addMod(o, { p, t, until: rd.until, by: g });
         if (all.length) g.note(`    ${all.length} creature${all.length > 1 ? 's' : ''} get ${p >= 0 ? '+' : ''}${p}/${t >= 0 ? '+' : ''}${t}`);
         return all.length > 0;
       } }
     // "target creature" with no controller named: the person is offered every creature on the table (115.1)
-    const targets = ownTargets(g, e, ctx, { anyController: true });
+    const targets = ownTargets(g, e, ctx, { anyController: true }).filter(o => !(rd.otherHost && !ctx.announcing && ctx.src && o === ctx.src.attachedTo));   // T40: read/pump.js otherHost
     for (const o of targets) {
       const v = rd.perTarget && !ctx.announcing ? PUMP.amounts(rd, Math.max(0, (o.home || g).chars(o)[rd.perTarget])) : { p, t };   // "X is that creature's power"
       if (rd.dieExile && !ctx.announcing) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey;   // read/pump.js: "if that creature would die this turn, exile it instead"
