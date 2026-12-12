@@ -414,6 +414,9 @@ const READ_TAIL = [
     const n = num(m[6]); if (n == null || m[7] === 'more') return null;
     return { k: 'counters', who: 'it', kind: m[7], cmp: m[5] ? '=' : '>=', n, had: m[4] === 'had' };
   }],
+  // "as long as Captain America has a shield counter on him": the permanent named by its own name (a capitalised name, so
+  // not "enchanted creature" / "target creature")
+  [/^as long as (?!(?:enchanted|equipped|target|that|another|each|a|an)\b)([a-z][a-z ,'-]*?) has an? ([a-z+\/0-9-]+) counter on (?:him|her|them)$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) ? { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: 1 } : null)],
   [/^as long as this [a-z]+ has (\w+) or more counters on it$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: null, cmp: '>=', n: num(m[1]) })],
   // Thassa's Oracle: "If X is greater than or equal to the number of cards in your library"; Mechanized Production: "if you
   // control eight or more artifacts with the same name as one another" (P26e)

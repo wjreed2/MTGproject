@@ -453,6 +453,17 @@ console.log('Angelic Voices');
   check('a red nonartifact creature too: no bonus', pt(l) === '2/1' && pt(o) === '0/2', [pt(l), pt(o)]);
   check('nothing flagged', !skipsOf(me, 'Angelic Voices').length, skipsOf(me, 'Angelic Voices'));
 }
+// ───────────── Captain America: "as long as Captain America has a shield counter on him" (39, 11 Dec) ─────────────
+console.log('Captain America, Super-Soldier');
+{
+  const { g, put } = pod([['Captain America, Super-Soldier', 'Spider-Man, Brooklyn Visionary'], ['Hill Giant']]);
+  const me = g[0];
+  const c = put(me, 'Captain America, Super-Soldier'), s = put(me, 'Spider-Man, Brooklyn Visionary'); me.dirty();
+  check('he enters with a shield counter: the other Hero has hexproof', ctr(c, 'shield') === 1 && me.hasKw(s, 'hexproof'), [ctr(c, 'shield')]);
+  c.counters.shield = 0; me.dirty();
+  check('no shield counter: no hexproof', !me.hasKw(s, 'hexproof'));
+  check('nothing flagged', !skipsOf(me, 'Captain America, Super-Soldier').some(x => /condition/.test(x)), skipsOf(me, 'Captain America, Super-Soldier'));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
