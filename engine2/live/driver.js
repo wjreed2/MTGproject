@@ -675,6 +675,17 @@ function makeDriver(c, port, hs) {
           if (optFull) { cost.generic = cf.generic; cost.pips = cf.pips; if (cf.life) cost.life = cf.life; }
         }
       }
+      // T32: the Defilers' "you may pay 2 life" (Game#defilerOffers): castable took a cut only when the mana needed it; undo it, then
+      // ask about each (ev.defiler: answers given up front)
+      for (const of of base.defiler || []) { cost.pips.push(of.colour); cost.life = Math.max(0, (cost.life || 0) - of.life); if (!cost.life) delete cost.life; }
+      if (a.mode !== 'free') for (const of of g.defilerOffers(obj)) {
+        const i = g.constructor.pipFor(cost.pips, of.colour); if (i < 0) continue;
+        const life = (cost.life || 0) + of.life;
+        if (g.lifeFrozen() || g.you.life < life || (D.T && D.T.costBanWhy && D.T.costBanWhy(g, 'life'))) continue;
+        const sym = '{' + of.colour + '}';
+        const yes = ev.defiler != null ? !!ev.defiler : D.yesno({ what: 'defiler_life', card: obj, text: `${of.src.def.name}: pay ${of.life} life as an additional cost so ${def.name} costs ${sym} less?`, dflt: false });
+        if (yes) { cost.pips.splice(i, 1); cost.life = life; }
+      }
       const tappedForCost = new Set(payImp.concat(payConv));
       const exclude = sac || bargainPick || harmonizeTap || tappedForCost.size ? s => s.obj !== sac && s.obj !== bargainPick && s.obj !== harmonizeTap && !tappedForCost.has(s.obj) : null;
       if ((cost.phy || []).length) { const c2 = D.askPhy(g, ev, obj, cost, exclude); if (!c2) return null; Object.assign(cost, c2); }

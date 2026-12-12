@@ -510,7 +510,7 @@ function legalActions(g, opts) {
         x: info.extra && info.extra.gyExile && info.extra.gyExile.x ? { min: 0, max: info.x || 0 } : info.x ? { min: 1, max: info.x } : undefined, _: { kind: 'ability', obj, rec, info } });
     }
     // Loyalty abilities: one per turn, at sorcery speed.
-    if ((sorcery || (g.instantLoyalty && g.instantLoyalty())) && obj.def.loyaltyAbilities.length) for (const rec of quietly(g, () => g.loyaltyOptions(obj))) {   // T18: Teferi's emblem, instant speed
+    if ((sorcery || (g.instantLoyalty && g.instantLoyalty(obj))) && obj.def.loyaltyAbilities.length) for (const rec of quietly(g, () => g.loyaltyOptions(obj))) {   // T18: Teferi's emblem, instant speed
       out.push({ id: 'act:' + keyOf(obj) + '#L' + (Number.isFinite(rec.loyalty) ? rec.loyalty : 'X') + ':' + obj.def.loyaltyAbilities.indexOf(rec), type: 'activate', card: card(obj), ability: 'L' + obj.def.loyaltyAbilities.indexOf(rec), label: `${obj.def.name} (${Number.isFinite(rec.loyalty) ? (rec.loyalty > 0 ? '+' : '') + rec.loyalty : '−X'}): ${String(rec.a.text || '').replace(/^[−+-]?(?:\d+|X):\s*/, '').slice(0, 70)}`, cost: (Number.isFinite(rec.loyalty) ? (rec.loyalty > 0 ? '+' : '') + rec.loyalty : '−X') + ' loyalty', speed: 'sorcery', _: { kind: 'loyalty', obj, rec } });
     }
     // Crew: tap creatures with enough power (instant speed).

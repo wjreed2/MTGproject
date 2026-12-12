@@ -157,10 +157,6 @@
     "Emeria, the Sky Ruin": [
      "the deck check never saw this work: At the beginning of your upkeep, if you control seven or more Plains, you may return target creature card from your graveyard to the battlefield."
     ],
-    "Flare of Fortitude": [
-     "the deck check never saw this work: Until end of turn, your life total can't change, and permanents you control gain hexproof and indestructible.",
-     "the engine can't yet do: Until end of turn, your life total can't change, and permanents you control gain hexproof and indestructible."
-    ],
     "Gisela, the Broken Blade": [
      "the deck check never saw this work: At the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares.",
      "the engine can't yet do: At the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares."
@@ -861,8 +857,7 @@
      "the deck check never saw this work: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, draw a card."
     ],
     "Fear of Sleep Paralysis": [
-     "the deck check never saw this work: Eerie — Whenever this creature or another enchantment you control enters and whenever you fully unlock a Room, tap up to one target creature and put a stun counter on it.",
-     "the engine can't yet do: Stun counters can't be removed from permanents your opponents control."
+     "the deck check never saw this work: Eerie — Whenever this creature or another enchantment you control enters and whenever you fully unlock a Room, tap up to one target creature and put a stun counter on it."
     ],
     "Funeral Room // Awakening Hall": [
      "the deck check never saw this work: When you unlock this door, return all creature cards from your graveyard to the battlefield."

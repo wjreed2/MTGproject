@@ -392,8 +392,15 @@ function freeSibling(e, a) {
   if (at.cond && !/^if you do$/i.test(String(at.cond.text || '').trim())) return null;
   return (at.list.find(free) || (at.cond ? (a.effects || []).find(free) : null)) || null;
 }
+// T32: the Defilers (Defiler of Faith / Dreams / Flesh / Instinct / Vigor; 601.2f-h): "As an additional cost to cast <colour>
+// permanent spells, you may pay 2 life. Those spells cost {C} less to cast if you paid life this way. This effect reduces only
+// the amount of <colour> mana you pay." Game#defilerOffers; the AI's choice in Game#_castable, the person's in the live driver.
+const DEFILER = /^as an additional cost to cast (white|blue|black|red|green) permanent spells, you may pay (\d+) life\. those spells cost \{([WUBRG])\} less to cast if you paid life this way\. this effect reduces only the amount of \1 mana you pay\.?$/i;
+const COLOUR_OF = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+function defilerOf(at) { const m = DEFILER.exec(trim(at).replace(/\s+/g, ' ')); return m && COLOUR_OF[lc(m[1])] === m[3].toUpperCase() ? { scope: 'defiler', colour: m[3].toUpperCase(), life: +m[2] } : null; }
 function readReduction(e, a, def) {
   const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
+  if (a.kind === 'static') { const df = defilerOf(at); if (df) return df; }
   if (KARI_ZEV.test(text.trim())) return { scope: 'by', by: 'play_from_zone', mv: +KARI_ZEV.exec(text.trim())[1] };
   // T30: "If you cast a spell this way, you may spend mana as though it were mana of any color to cast it" split from the
   // play_from_zone effect of the same ability (Brainstealer Dragon): that effect's permission carries it (rd.anyMana).
@@ -520,6 +527,7 @@ function readReduction(e, a, def) {
 }
 function readIncrease(e, a, def) {
   const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
+  if (a.kind === 'static' && defilerOf(at) && /^you may pay \d+ life\.?$/i.test(trim(text))) return { scope: 'by', by: 'defiler' };   // T32: Defiler of Flesh's life half (the reduction's reading pays it)
   let RS = null; try { RS = require('./restriction'); } catch (_) { RS = null; }
   const locks = RS ? RS.locksIn(at || text) : [];
   { const q = a.kind === 'static' && TARGET_TAX.exec(trim(at || text)), aim = q && aimOf(q[1], def);
@@ -588,4 +596,4 @@ function parse(def) {
 /** The card lock: an additional / alternative cost line this reader leaves unread. */
 const unreadAdditional = def => ((def && def.additional) || []).some(ac => !!additional(ac, def).unread);
 const unreadAlternative = def => ((def && def.alternative) || []).some(a => !!alternative(a, def).unread);
-module.exports = { otherManaAlt, aimOf, aimFits, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };
+module.exports = { defilerOf, otherManaAlt, aimOf, aimFits, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };
