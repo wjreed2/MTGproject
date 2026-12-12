@@ -78,7 +78,7 @@ function classify(e, rd, w0, at, a, def) {
   // T73: an untap with no words of its own whose clause is a series of several actions ("If X is 10 or more, instead shuffle
   // your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size …", Finale of
   // Revelation): its own item of the series (the other items are the other effects of the ability)
-  if (!rd.own && !/^(?:you may )?untap\b/.test(w)) {
+  if (!rd.own && !/^(?:you may )?untap\b/.test(w) && !/"/.test(w)) {
     const items = w.split(/, (?:and |then )?/), us = items.filter(s => /^untap\b/.test(s));
     if (items.length >= 3 && us.length === 1 && !/\b(?:it|them|that|those)\b/.test(us[0])) w = us[0];
   }
