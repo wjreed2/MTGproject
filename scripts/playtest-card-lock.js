@@ -337,6 +337,9 @@ function scopeGaps(def, g, F) {
     if (!(f.types || []).length && !ft) continue;
     if (/^(?:this \w+|it|~)(?!\w)/i.test(String(a.text || '').trim()) || new RegExp('^' + nm.split(',')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(String(a.text || '').trim())) continue;   // its own "enters tapped"
     let locks = []; try { locks = RS.locksIn(a.text || '').filter(l => l.kind === 'enter_tapped'); } catch (_) { locks = []; }
+    // T115: the rider of a graveyard permission ("If you cast a spell this way, that artifact enters tapped", Edgar) read by that
+    // permission (read/replacement.js form 'by' play_from_zone) and not among the permanent's own enters-tapped forms
+    if (!locks.length) { let byPz = false; try { const rec = (def.replacements || []).find(r => (r.a || r) === a); const rr = rec && require('../engine2/sim/read/replacement').read(rec, def); byPz = !!(rr && !rr.unread && rr.form === 'by' && rr.by === 'play_from_zone') && !(RS.rdr(def).entersTapped || []).length; } catch (_) { byPz = false; } if (byPz) continue; }
     if (!locks.length) { out.push({ part: 'words:filter', reason: 'replacement scope read as its own enters tapped: ' + a.text }); break; }
     let t = null; try { t = ft ? (f.rdq || F.interpretText(f.text)) : null; } catch (_) { t = null; }
     if (t && t.words.length && t.words.some(w => !F.subWord(g, w))) { out.push({ part: 'words:filter', reason: 'replacement scope: ' + f.text }); break; }

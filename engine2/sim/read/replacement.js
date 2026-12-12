@@ -269,6 +269,9 @@ function one(rec, def) {
   // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess, Dissident Mage): the permission's own
   // exile-after (read/play_from_zone.js st.exileAfter; Game#cast exiles it)
   if (/^if a spell cast this way would be put into your graveyard, exile it instead$/.test(t) && def && (def.abilities || []).some(x => x && x.kind !== 'replacement' && (x.effects || []).some(y => y && y.op === 'play_from_zone' && y.rd && y.rd.st && y.rd.st.exileAfter))) return { form: 'by', by: 'play_from_zone', cls: { kind: 'read_elsewhere' } };
+  // T115: "If you cast a spell this way, that <kind> enters tapped" (Edgar, Master Machinist): the permission's own rider
+  // (read/play_from_zone.js st.entersTapped; Game#_entered taps it)
+  if (/^if you cast a spell this way, that [a-z]+ enters(?: the battlefield)? tapped$/.test(t) && def && (def.abilities || []).some(x => x && x.kind !== 'replacement' && (x.effects || []).some(y => y && y.op === 'play_from_zone' && y.rd && y.rd.st && y.rd.st.entersTapped))) return { form: 'by', by: 'play_from_zone', cls: { kind: 'read_elsewhere' } };
   // "If a card would be put into your graveyard from anywhere this turn, exile that card instead" (Yawgmoth's Will, Gaea's Will):
   // a spell's, made as it resolves, for the rest of the turn (Game#cast gyTurnKey; Game#gyReplace)
   if (/^if a card would be put into your graveyard from anywhere this turn, exile (?:that card|it) instead$/.test(t) && def && def.isPermanent === false) return { form: 'gy_turn', cls: { kind: 'read_elsewhere' } };

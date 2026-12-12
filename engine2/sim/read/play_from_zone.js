@@ -492,7 +492,15 @@ function staticOf(w, at, dt) {
     if (!extra || extra.unread) return null;
     return { kind: 'cast_from', zone: 'graveyard', once: !!g[1], yourTurn: !!g[1], words, extra, exileAfter: /if a spell cast this way would be put into (?:a|your) graveyard, exile it instead/.test(at) };
   }
-  if ((m = /you may cast an? ([a-z]+)(?: (creature|permanent))? spell from your graveyard/.exec(t))) return { kind: 'cast_from', zone: 'graveyard', once: /once (during )?each/.test(at + ' ' + t), yourTurn: true, words: [m[1]] };
+  if ((m = /you may cast an? ([a-z]+)(?: (creature|permanent))? spell from your graveyard/.exec(t))) {
+    // T115: the rider "If you cast a spell this way, that <kind> enters tapped." (Edgar, Master Machinist), its own sentence in
+    // the card's text: st.entersTapped (Game#castFromOptions stamps the cast object, Game#_entered taps it). Any other rider on
+    // what was cast this way leaves the permission unread (never a free permission without its rider).
+    const ET = /(?:^|[.\n] *)if you cast a spell this way, that ([a-z]+) enters(?: the battlefield)? tapped\.?(?=$|[\n ])/;
+    const et = ET.exec(dt || ''), rest = String(dt || '').replace(ET, ' ');
+    if (/\bif you cast [^.]* this way\b/.test(rest) || (et && et[1] !== m[1])) return null;
+    return Object.assign({ kind: 'cast_from', zone: 'graveyard', once: /once (during )?each/.test(at + ' ' + t), yourTurn: true, words: [m[1]] }, et ? { entersTapped: true } : {});
+  }
   if (/once during each of your turns, you may play a land or cast a permanent spell from among cards in your graveyard that were put there from your library this turn/.test(at + ' ' + t))
     return { kind: 'cast_from', zone: 'graveyard', once: true, yourTurn: true, lands: true, landsOwn: true, words: ['permanent'], milled: true };
   if (/cast a permanent spell of each permanent type from your graveyard/.test(at + ' ' + t)) return { kind: 'cast_from', zone: 'graveyard', perType: true, yourTurn: true, lands: true, words: ['permanent'] };
