@@ -2553,6 +2553,10 @@ function makePilot(options) {
     chooseOptional(g, ctx, may, e) {
       if (!e || (may && may.ifDo)) return true;
       const E = require('./effects');
+      // T81: one choice over the whole ability (read/optional.js span 'all': "you may have it deal damage equal to its power to
+      // you and any target"): weigh every effect of it, not the first alone
+      const whole = ctx && ((ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a));
+      if (may && may.span === 'all' && whole && Array.isArray(whole.effects)) { let w = 0; try { w = E.estimate(g, whole.effects, ctx); } catch (_) { w = 0; } return w >= 0; }
       let v = 0; try { v = E.estimate(g, [e], ctx || {}); } catch (_) { v = 0; }
       if (v < 0) return false;
       const w = e.target && e.target.who, f = e.target && e.target.object;
@@ -3029,7 +3033,7 @@ function makePilot(options) {
      * smallest hand; "any number" or "up to": only itself. */
     chooseTargetPlayers(g, legal, min, max, ctx, e) {
       const self = legal.filter(p => p.self), opps = legal.filter(p => p.opp).sort((a, b) => (a.opp.game ? a.opp.game.you.hand.length : a.opp.hand || 0) - (b.opp.game ? b.opp.game.you.hand.length : b.opp.hand || 0));
-      if (e && (e.op === 'mill' || e.op === 'lose_life' || e.op === 'exile')) return opps.slice(0, max);   // T71: "… each lose 2 life": the opponents   // P46: "any number of target players each mill …": the opponents
+      if (e && (e.op === 'mill' || e.op === 'discard' || e.op === 'lose_life' || e.op === 'exile')) return opps.slice(0, max);   // P46: "any number of target players each mill …" (T75: and discard; T71: lose life, exile): the opponents
       const out = self.slice(0, Math.min(1, max));
       for (const p of opps) if (out.length < min) out.push(p);
       return out.slice(0, max);
