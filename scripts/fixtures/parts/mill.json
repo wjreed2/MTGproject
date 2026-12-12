@@ -1667,6 +1667,7 @@
      "skipped": false
     }
    ]
-  }
- ]
+  },
+{"card": "Tinybones Joins Up", "variation": "T75 any number of target players each mill a card and lose 1 life: the same players lose the life, not you (three seats)", "text": "Whenever a legendary creature you control enters, any number of target players each mill a card and lose 1 life.", "seats": 3, "steps": [{"put": "me:Tinybones Joins Up"}, {"mark": ["op:library", "op2:library", "me:life", "op:life", "op2:life"]}, {"cast": "me:Isamaru, Hound of Konda"}, {"count": {"op:library": "-1", "op2:library": "-1", "me:life": "+0", "op:life": "-1", "op2:life": "-1"}}, {"skipped": false}]}
+]
 }

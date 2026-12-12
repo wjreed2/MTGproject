@@ -940,8 +940,8 @@ const playerWho = e => { const w = e && e.target && e.target.who; return w === '
 // With no text of its own (older IR), "target_player" is the extractor's reading of "target player" — unless an effect before
 // it in the same ability already chose one (then it is "that player": announce's tpFollow).
 // a draw's own reading (read/draw.js) of who draws: several target players, a connive's creature, a chosen (not targeted) player
-const drawAnnounces = e => !!(e && (e.op === 'mill' && e.rd && e.rd.who === 'target_players') || e && e.op === 'draw' && e.rd && (e.rd.who === 'target_players' || (e.rd.form === 'connive' && /^targets?$/.test(e.rd.conniver || ''))));
-const drawNotPlayerTarget = e => !!(e && e.op === 'mill' && e.rd && e.rd.who === 'target_players') || !!(e && e.op === 'draw' && e.rd && e.rd.chooser !== 'other' && (e.rd.who === 'target_players' || e.rd.thatIs === 'chosen' || /^(?:chosen_opponent|chosen_player|you|each_player|each_opponent|each_other|that|controller|owner|opps_of|those)$/.test(e.rd.who || '') || (e.rd.form !== 'draw' && e.rd.form !== 'steal_draws')));
+const drawAnnounces = e => !!(e && ((e.op === 'mill' || e.op === 'discard') && e.rd && e.rd.who === 'target_players') || e && e.op === 'draw' && e.rd && (e.rd.who === 'target_players' || (e.rd.form === 'connive' && /^targets?$/.test(e.rd.conniver || ''))));
+const drawNotPlayerTarget = e => !!(e && (e.op === 'mill' || e.op === 'discard') && e.rd && e.rd.who === 'target_players') || !!(e && e.rdTpOf) || !!(e && e.op === 'draw' && e.rd && e.rd.chooser !== 'other' && (e.rd.who === 'target_players' || e.rd.thatIs === 'chosen' || /^(?:chosen_opponent|chosen_player|you|each_player|each_opponent|each_other|that|controller|owner|opps_of|those)$/.test(e.rd.who || '') || (e.rd.form !== 'draw' && e.rd.form !== 'steal_draws')));
 // rf1: an effect with no words of its own in an ability whose words never say "target" ("Whenever an opponent draws a card, they
 // lose 2 life": the data files "they" as target_opponent) targets nobody (115.1); it is the event's player (thatSeat), even one
 // with hexproof (702.11b)
@@ -1837,6 +1837,7 @@ function rummage(g, e, ctx, rd, kind) {
 const RDI = require('./read/discard');
 function discardOp(g, e, ctx) {
   const rd = e.rd && e.rd.form ? e.rd : RDI.readIn(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, ctx.src && ctx.src.def);
+  if (ctx.announcing && rd && rd.form !== 'unread' && rd.who === 'target_players') { announceTargetPlayers(g, e, ctx, rd); return false; }   // T75
   if (ctx.announcing) return false;                                  // a discard targets no object (player targets: chosenPlayer)
   if (!rd || rd.form === 'unread') return skip(g, ctx, 'discard not read: ' + ((rd && rd.unread) || e.text || ''));
   if (rd.form === 'by') return false;                               // connive / recruit / learn, a cost, a branch's "unless"
@@ -1854,6 +1855,7 @@ function discardSeats(g, e, ctx, rd) {
     case 'you': return [g];
     case 'each_player': return order(living());
     case 'each_opponent': return order(g.livingOpps().map(p => p.game));
+    case 'target_players': return order(((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null)));   // T75: chosen on announcement, rechecked now
     case 'couldnt': return order((ctx.couldntWho || []).filter(h => rd.couldntOpps ? h !== g : true));
     case 'defending': { const d = ctx.evt && ctx.evt.opp; return d && d.game && !d.dead ? [d.game] : oppsFor(g, 'opp1').map(p => p.game); }
     case 'controller': {                                               // the controller of the object the ability is about
@@ -8958,6 +8960,9 @@ function seatLose(g, s, n) { if (!(n > 0)) return 0; if (s === g) return g.loseL
  */
 function lifeSeats(g, e, ctx, rd, aimDefault) {
   const dw = rd.dw, w = e.target && e.target.who;
+  // T75: "any number of target players each mill a card and lose 1 life": the players the mill before it chose on announcement
+  // (read/mill.js sets e.rdTpOf), rechecked now
+  if (e.rdTpOf) return ((ctx.tpMulti && ctx.tpMulti.get(e.rdTpOf)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp)).filter(s => s && !s.dead);
   // rewritten by runList; not when the reading names the controller / owner of the object the effect is about (K8: the data's
   // invented target player on "that creature's controller loses 3 life" (Foolish Fate) went to the first opponent)
   if (w !== dw && (w === 'you' || (w === 'target_opponent' && rd.who !== 'controller' && rd.who !== 'owner'))) return w === 'you' ? [g] : oppsFor(g, 'opp1');

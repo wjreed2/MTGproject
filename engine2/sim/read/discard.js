@@ -141,6 +141,9 @@ const WHO = [
   [/^each player on your team (may )?discards? /, 'you'],          // no team games here: your team is you (810 only)
   [/^each player (may )?discards? /, 'each_player'],
   [/^(?:each opponent|each other player|each of your opponents) (may )?discards? /, 'each_opponent'],
+  // T75: "any number of target players each discard …" (Tinybones Joins Up, Cabal Conditioning): chosen as it goes on the stack
+  // (effects.js announceTargetPlayers, as for mill and draw); rd.count below
+  [/^any number of target (?:players|opponents) each (may )?discards? /, 'target_players'],
   [/^target player (may )?discards? /, 'target_player'],
   [/^target opponent (may )?discards? /, 'target_opponent'],
   [/^(?:that player|they|the player|that opponent|the chosen player|that attacking player|that player or that planeswalker'?s controller) (may )?discards? /, 'that_player'],
@@ -319,6 +322,7 @@ function classify(e, rd, w0, at, def, a) {
   }
   if (!who && /^those players each discard /.test(w) && /\beach opponent\b/.test(at)) { who = 'each_opponent'; rest = w.replace(/^those players each discard /, ''); }
   if (!who) return unread(w);
+  if (who === 'target_players') rd.count = { any: true, opps: /^any number of target opponents\b/.test(w) };
   // the data names the player "that player" means for a trigger about each player (Necrogen Mists: "At the beginning of each
   // player's upkeep, that player discards a card"; Bottomless Pit) — that player, never every player
   if (who === 'couldnt' && !/\bwho can'?t\b/.test(at)) return unread(w);
