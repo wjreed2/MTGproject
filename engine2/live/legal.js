@@ -830,6 +830,22 @@ function tapForMana(g, obj, colour, ability) {
   if (s.life) g.loseLife(s.life);
   if (s.extra) s.extra();
   if (s.oneShot) g.sacrifice(obj); else if (!s.noTap) obj.tapped = true;
+  // T34: "A player of your choice adds {C}" / "Choose a player. That player adds …" (read/add_mana.js rd.to 'chosen'): the
+  // person chooses who gets it (any player, 605.1a: no target); another player gets the mana unnarrowed (they choose its colour)
+  const toChosen = rec => ((rec && (rec.a || rec).effects) || []).some(e => e && e.op === 'add_mana' && e.rd && e.rd.to === 'chosen');
+  const mrecs = obj.def.manaAbilities || [];
+  if (mrecs.length && mrecs.every(toChosen) && g.table && g.pilot.choosePlayerFor) {
+    const seats = [g].concat(g.livingOpps()), who = g.pilot.choosePlayerFor(g, seats, 'adds the mana', { src: obj });
+    const h = who && who !== g && who.game && !who.game.eliminated ? who.game : null;
+    if (h) {
+      const raw = s.units.slice();
+      h.you.pool = h.you.pool.concat(raw);
+      g.note(`tap ${obj.def.name} for mana: ${h.name} adds ${raw.map(u => (u.length > 1 ? '{' + u.split('').join('/') + '}' : '{' + u + '}')).join('')}`);
+      if (!s.oneShot) g.manaTapped(s);
+      g.dirty(); h.dirty();
+      return null;
+    }
+  }
   g.you.pool = g.you.pool.concat(units);
   if (s.riders && g.manaRiders) g.manaRiders([s]);
   g.you.floatSrc = (g.you.floatSrc || []).concat(units.map(u => ({ u, obj })));     // where floating mana came from (Game#settleSpent)
