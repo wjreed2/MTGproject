@@ -1747,6 +1747,325 @@
     },
     "skips": 0
    }
+  },
+  {
+   "card": "Scrap Trawler",
+   "variation": "trigger head 'this creature dies or another artifact you control is put into a graveyard from the battlefield' (read/trigger_leave.js): Mind Stone (mv 2) destroyed: returns Sol Ring (mv 1), not Scrap Trawler-sized cards",
+   "decks": {
+    "me": [
+     "Scrap Trawler",
+     "Mind Stone",
+     "Sol Ring",
+     "Shatter",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Scrap Trawler",
+    "me:Mind Stone",
+    [
+     "me:Sol Ring",
+     "graveyard"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Shatter",
+     "aim": "me:Mind Stone"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Mind Stone": "graveyard",
+     "me:Sol Ring": "hand",
+     "me:Scrap Trawler": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Scrap Trawler",
+   "variation": "trigger head 'this creature dies or another artifact you control is put into a graveyard from the battlefield' (read/trigger_leave.js): Scrap Trawler itself dies (mv 3): returns Mind Stone (mv 2)",
+   "decks": {
+    "me": [
+     "Scrap Trawler",
+     "Mind Stone",
+     "Doom Blade"
+    ]
+   },
+   "put": [
+    "me:Scrap Trawler",
+    [
+     "me:Mind Stone",
+     "graveyard"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Doom Blade",
+     "aim": "me:Scrap Trawler"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Scrap Trawler": "graveyard",
+     "me:Mind Stone": "hand"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Scrap Trawler",
+   "variation": "trigger head 'this creature dies or another artifact you control is put into a graveyard from the battlefield' (read/trigger_leave.js): lesser only: Sol Ring (mv 1) destroyed, only a mv-2 artifact in the graveyard: nothing returns",
+   "decks": {
+    "me": [
+     "Scrap Trawler",
+     "Mind Stone",
+     "Sol Ring",
+     "Shatter"
+    ]
+   },
+   "put": [
+    "me:Scrap Trawler",
+    "me:Sol Ring",
+    [
+     "me:Mind Stone",
+     "graveyard"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Shatter",
+     "aim": "me:Sol Ring"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Sol Ring": "graveyard",
+     "me:Mind Stone": "graveyard"
+    }
+   }
+  },
+  {
+   "card": "Scrap Trawler",
+   "variation": "trigger head 'this creature dies or another artifact you control is put into a graveyard from the battlefield' (read/trigger_leave.js): WHO: an opponent's artifact destroyed does not trigger it",
+   "decks": {
+    "me": [
+     "Scrap Trawler",
+     "Ornithopter",
+     "Shatter"
+    ],
+    "op": [
+     "Mind Stone"
+    ]
+   },
+   "put": [
+    "me:Scrap Trawler",
+    "op:Mind Stone",
+    [
+     "me:Ornithopter",
+     "graveyard"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Shatter",
+     "aim": "op:Mind Stone"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Mind Stone": "graveyard",
+     "me:Ornithopter": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Myr Battlesphere",
+   "variation": "'you may tap X untapped Myr you control. If you do, +X/+0 and X damage to the player it's attacking' (read/tap.js n 'x'): the person taps all four Myr: 8 combat + 4 to op; op2 untouched",
+   "decks": {
+    "me": [
+     "Myr Battlesphere"
+    ]
+   },
+   "put": [
+    "me:Myr Battlesphere"
+   ],
+   "ans": {
+    "targets": [
+     "Myr"
+    ]
+   },
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Myr Battlesphere",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 28,
+     "op2": 40,
+     "me": 40
+    },
+    "bfCount": {
+     "me:Myr": 4
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Myr Battlesphere",
+   "variation": "'you may tap X untapped Myr you control. If you do, +X/+0 and X damage to the player it's attacking' (read/tap.js n 'x'): the person taps none: X=0, 4 combat damage only",
+   "decks": {
+    "me": [
+     "Myr Battlesphere"
+    ]
+   },
+   "put": [
+    "me:Myr Battlesphere"
+   ],
+   "ans": {
+    "targets": []
+   },
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Myr Battlesphere",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 36
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Myr Battlesphere",
+   "variation": "'you may tap X untapped Myr you control. If you do, +X/+0 and X damage to the player it's attacking' (read/tap.js n 'x'): AI seat attacking the person taps its four Myr: the person takes 12",
+   "decks": {
+    "op": [
+     "Myr Battlesphere"
+    ]
+   },
+   "put": [
+    "op:Myr Battlesphere"
+   ],
+   "do": [
+    {
+     "turn": "op",
+     "attack": [
+      [
+       "op:Myr Battlesphere",
+       "me"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 28,
+     "op2": 40
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Archdruid's Charm",
+   "variation": "search: 'put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand' (read/search_library.js byType): the person finds Hill Giant: into the hand",
+   "decks": {
+    "me": [
+     "Archdruid's Charm",
+     "Hill Giant",
+     "Forest"
+    ]
+   },
+   "ans": {
+    "search": "Hill Giant"
+   },
+   "do": [
+    {
+     "cast": "me:Archdruid's Charm",
+     "modes": [
+      0
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "hand",
+     "me:Archdruid's Charm": "graveyard"
+    },
+    "log": [
+     "reveals?|Hill Giant"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Archdruid's Charm",
+   "variation": "search: 'put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand' (read/search_library.js byType): the person finds a Forest: onto the battlefield tapped",
+   "decks": {
+    "me": [
+     "Archdruid's Charm",
+     "Hill Giant",
+     "Forest"
+    ]
+   },
+   "ans": {
+    "search": "Forest"
+   },
+   "do": [
+    {
+     "cast": "me:Archdruid's Charm",
+     "modes": [
+      0
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Forest": "battlefield"
+    },
+    "tapped": {
+     "me:Forest": true
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Archdruid's Charm",
+   "variation": "search: 'put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand' (read/search_library.js byType): AI seat: the found card goes by its type; one card only",
+   "decks": {
+    "op": [
+     "Archdruid's Charm",
+     "Craw Wurm"
+    ]
+   },
+   "ai": true,
+   "do": [
+    {
+     "cast": "op:Archdruid's Charm",
+     "modes": [
+      0
+     ]
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
   }
  ]
 }

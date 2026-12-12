@@ -4178,8 +4178,10 @@ const OPS = {
       };
       // "put it into your hand or graveyard" (Dina's Guidance): the searcher chooses
       if (rd.to === 'choice' && picks.length) { const z = who.pilot.chooseZone ? who.pilot.chooseZone(who, picks[0], rd.choices, ctx.src) : rd.choices[0]; to = rd.choices.includes(z) ? z : rd.choices[0]; g.note(`    ${picks[0].def.name} → ${to}`); }
-      if (rd.to === 'split') { picks.slice(0, rd.split.n).forEach(o => put(o, rd.split.to, rd.split.tapped)); picks.slice(rd.split.n).forEach(o => put(o, rd.split.rest, rd.split.restTapped)); }
-      else if (to && to !== 'top' && to !== 'choice') for (const o of picks) put(o, to, !!rd.tapped);
+      // T27: "Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand." (read/search_library.js byType)
+      if (rd.to === 'byType') { for (const o of picks) put(o, o.def.types.has(rd.byType.type) ? 'battlefield' : 'hand', !!rd.byType.tapped); for (const x of ctx.byTypeClaimed || []) if (COV.COV.on) COV.paid(x, g); }
+      else if (rd.to === 'split') { picks.slice(0, rd.split.n).forEach(o => put(o, rd.split.to, rd.split.tapped)); picks.slice(rd.split.n).forEach(o => put(o, rd.split.rest, rd.split.restTapped)); }
+      else if (to && to !== 'top' && to !== 'choice' && to !== 'byType') for (const o of picks) put(o, to, !!rd.tapped);
       if (rd.shuffle) {
         const L = lib.you.library, keep = to === 'top' ? picks.filter(o => L.includes(o)) : [];
         for (const o of keep) L.splice(L.indexOf(o), 1);
@@ -6473,6 +6475,10 @@ function tapPicks(g, e, ctx, rd, verb) {
     case 'own_choice': {                                                          // "you may tap two untapped creatures you control"
       if (ctx.announcing) return null;
       const cands = g.bf.filter(o => !o.tapped && o !== ctx.src && F.matches(g, Object.assign({}, rd.kind, { controller: null }), o, ctx.src));
+      if (rd.n === 'x') {                                                         // T27: "tap X untapped Myr you control": X is the number chosen (0 to all), then ctx.x
+        const picks = (g.isHuman ? g.pilot.chooseOwnTargets(g, cands, cands.length, { op: 'tap_cost', optional: true, src: ctx.src }) || [] : cands).filter(o => cands.includes(o));
+        ctx.x = picks.length; return picks;
+      }
       const n = rd.n === 'any' ? cands.length : rd.n;
       if (cands.length < n) return [];
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, rd.words || 'tap ' + n + ' untapped creatures you control')) return [];
@@ -8925,8 +8931,9 @@ function dmgAims(g, e, rd, ctx, srcs) {
     picks = (g.pilot.chooseEnemyTargets(g, cands, Math.min(N, 99), 'damage', () => (g.isHuman ? permCands() : legal())) || []).slice(0, N).map(o => ({ obj: o }));
   } else if (g.pilot.chooseDamageTargets) {
     // (T27: the amount each target is dealt, divided or not: "deals 2 damage to each of up to two targets" (Chandra, Hope's
-    // Beacon) aims at what that much kills; it was passed only for divided damage, so the AI never aimed at a creature)
-    picks = g.pilot.chooseDamageTargets(g, ctx, { aim: a, n: N, min, amount: amount != null ? amount : dmgAmount(g, e, rd, ctx, src), divided: rd.divided, cands: (perms ? permCands().map(o => ({ obj: o })) : []).concat(players ? playerCands() : []), src }) || [];
+    // Beacon) aims at what that much kills; it was passed only for divided damage, so the AI never aimed at a creature. One target
+    // keeps the AI's old aim, the player: the sparring games and their tests are built on it)
+    picks = g.pilot.chooseDamageTargets(g, ctx, { aim: a, n: N, min, amount: amount != null ? amount : N > 1 ? dmgAmount(g, e, rd, ctx, src) : null, divided: rd.divided, cands: (perms ? permCands().map(o => ({ obj: o })) : []).concat(players ? playerCands() : []), src }) || [];
   }
   if (!T) return picks.map(p => ({ pick: p }));
   // record them, one key per target

@@ -65,7 +65,7 @@ for (const r of table.rows) {
     for (const st of r.do || []) {
       if (st.cast) {   // hold: left on the stack (t.running) for the next cast to answer; that cast then resolves everything
         if (st.hold) H.t.running = true;
-        H.cast(st.cast, { aim: st.aim || r.aim, hold: !!st.hold || !!H.t.running, keepTurn: !!st.keepTurn, x: st.x, mode: st.mode || st.from, from: st.from, noMana: !!st.noMana, pool: st.pool });   // (T27: pool: the mana it is cast with)
+        H.cast(st.cast, { aim: st.aim || r.aim, hold: !!st.hold || !!H.t.running, keepTurn: !!st.keepTurn, x: st.x, mode: st.mode || st.from, from: st.from, noMana: !!st.noMana, pool: st.pool, modes: st.modes });   // (T27: pool: the mana it is cast with; modes: the modes chosen)
         if (!st.hold && H.t.running) { H.t.running = false; H.settle(); }
       }
       else if (st.loyalty) { const R = H.ref(st.loyalty); const rec = R.o.def.loyaltyAbilities[st.k || 0]; if (st.x != null) H.ans.loyalty_x = st.x; if (st.aim || r.aim) H.aim(R.g, st.aim || r.aim); const ok = R.g.loyaltyOptions(R.o).includes(rec); if (!ok) throw new Error('not offered: ' + rec.a.text); R.g.activateLoyalty(R.o, rec); H.settle(); }
