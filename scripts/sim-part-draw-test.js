@@ -102,7 +102,8 @@ function runRow(r) {
       if (o.targetPlayers) { const ps = o.targetPlayers.map(s => playerOf(g, s)); P.chooseTargetPlayers = (gg, legal) => legal.filter(l => ps.some(p => (p.self && l.self) || (p.opp && l.opp === p.opp))); }
       if (o.namedOpp) P.chooseNamedOpp = (gg, opps) => opps.find(p => p.game === G(o.namedOpp)) || opps[0];
       if (o.modes) P.chooseModes = () => o.modes.slice();
-      if (o.choosePlayer) P.choosePlayerFor = (gg, ps) => ps.find(p => (o.choosePlayer === seat ? p === gg : p.game === G(o.choosePlayer))) || ps[0];
+      // (t19: a list answers one choice each: Gluntch chooses a player for the counters, then a second for the draw)
+      if (o.choosePlayer) { const seq = [].concat(o.choosePlayer); P.choosePlayerFor = (gg, ps) => { const c = seq.length > 1 ? seq.shift() : seq[0]; return ps.find(p => (c === seat ? p === gg : p.game === G(c))) || ps[0]; }; }
     }
   };
   for (const st of r.steps) {

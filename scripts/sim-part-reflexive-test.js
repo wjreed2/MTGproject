@@ -14,14 +14,15 @@
 //          { activate, granted: true, k, pool }: the k-th ability granted to it (t14)
 //          { toGy: "seat:Card", active: "seat", newTurn: n }: the card goes from its library to its graveyard on that seat's turn (t14)
 //          (turn: main1Cast "seat:Card" + main1Aim: cast in main 1 of that turn, an "until end of turn" spell; the turn's aim is set again after)  { gainLife: { seat: n } }  { activate: "seat:Card", k, pool: [mana] }
-//   expect: zone { "seat:Card": zone }, n { "seat:zone": count } (t14), life { seat: n }, ctr { "seat:Card": n } (ctrKind), pt { "seat:Card": "p/t" } and
+//   poison { seat: n }, lifeAt { seat: n } (t19: counters / life before the steps); table.cards: the card file under fixtures/parts (t19)
+//   expect: poison { seat: n } (t19), zone { "seat:Card": zone }, n { "seat:zone": count } (t14), life { seat: n }, ctr { "seat:Card": n } (ctrKind), pt { "seat:Card": "p/t" } and
 //   kws { "seat:Card": [...] } (seen in the main phase after combat of a turn step), asked [ordered question prefixes],
 //   notAsked [prefixes], skips 0, log [regex sources that must appear], noLog [regex sources that must not]
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
 const tablePath = process.argv[2] ? path.resolve(process.argv[2]) : path.join(__dirname, 'fixtures/parts/reflexive.json');
 const table = require(tablePath);
-const cards = require(path.join(__dirname, 'fixtures/parts/reflexive-cards.json')).cards;
+const cards = require(path.join(__dirname, 'fixtures/parts', table.cards || 'reflexive-cards.json')).cards;   // t19: a table may name its own card file
 
 let passed = 0, failed = 0;
 const check = (label, ok, detail) => { if (ok) passed++; else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ' — ' + JSON.stringify(detail) : ''}`); } };
@@ -42,6 +43,8 @@ for (const r of table.rows) {
     H = mk(r.decks, { ai: !!r.ai, cards, seed: r.seed });
     for (const p of r.put || []) { const [s, z] = [].concat(p); H.put(s, z); }
     Object.assign(H.ans, r.ans || {});
+    for (const [sx, n] of Object.entries(r.poison || {})) H.G(sx).you.poison = n;   // t19: poison counters to start with
+    for (const [sx, n] of Object.entries(r.lifeAt || {})) H.G(sx).you.life = n;   // t19: life to start with
     if (r.aim) H.aim(H.G('me'), r.aim);
     const seen = {};
     for (const st of r.do || []) {
@@ -68,6 +71,7 @@ for (const r of table.rows) {
     for (const [s, z] of Object.entries(x.zone || {})) check(`${label}: ${s} in ${z}`, zoneOf(H, s) === z, zoneOf(H, s));
     for (const [s, n] of Object.entries(x.n || {})) { const [seat, z] = s.split(':'); const k = z === 'battlefield' ? H.G(seat).bf.length : H.G(seat).you[z].length; check(`${label}: ${s} holds ${n}`, k === n, k); }   // t14: cards in a seat's zone
     for (const [s, n] of Object.entries(x.life || {})) check(`${label}: ${s} life ${n}`, H.G(s).you.life === n, H.G(s).you.life);
+    for (const [s, n] of Object.entries(x.poison || {})) check(`${label}: ${s} poison ${n}`, (H.G(s).you.poison || 0) === n, H.G(s).you.poison);   // t19
     for (const [s, n] of Object.entries(x.ctr || {})) check(`${label}: ${s} ${x.ctrKind || '+1/+1'} counters ${n}`, H.ctr(s, x.ctrKind) === n, H.ctr(s, x.ctrKind));
     for (const [s, v] of Object.entries(x.pt || {})) check(`${label}: ${s} is ${v}`, H.pt(s) === v, H.pt(s));
     for (const [s, ks] of Object.entries(x.kws || {})) check(`${label}: ${s} has ${ks}`, ks.every(k => (seen[s] || []).includes(k)), seen[s]);

@@ -149,6 +149,9 @@ const GY = [
 const DRAW = [
   [/^if you would draw a card, you may skip that draw instead$/, () => ({ who: 'you', cond: null, may: true, effect: 'skip' })],
   [/^if a player would draw a card, that player skips that draw instead$/, () => ({ who: 'any', cond: null, may: false, effect: 'skip' })],
+  // T19: "If an opponent would draw two or more cards, instead you and that player each draw a card" (Alms Collector): the whole
+  // draw of N >= 2 cards is replaced (Game#draw, effect 'share'; each draw of one card is not)
+  [/^if an opponent would draw (two|three|\d+) or more cards, instead you and that player each draw a card$/, m => (num(m[1]) ? { who: 'opp', min: num(m[1]), may: false, effect: 'share' } : null)],
   [/^if you would draw a card while your library has no cards in it, skip that draw instead$/, () => ({ who: 'you', cond: 'no_library', may: false, effect: 'skip' })],
   [/^if you would draw a card while you have no cards in hand, draw (\w+) cards instead$/, m => (num(m[1]) ? { who: 'you', cond: 'no_hand', may: false, effect: 'draw', n: num(m[1]), lose: 0 } : null)],
   [/^if you would draw a card while you have no cards in hand, instead you draw (\w+) cards and you lose (\w+) life$/, m => (num(m[1]) && num(m[2]) ? { who: 'you', cond: 'no_hand', may: false, effect: 'draw', n: num(m[1]), lose: num(m[2]) } : null)],

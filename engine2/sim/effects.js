@@ -1452,6 +1452,19 @@ function attackedSeats(g, ctx) {
   if (!out.size && ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead) out.add(ctx.evt.opp);
   return [...out];
 }
+/** T19: "Choose a player …" / "Choose a second player to draw a card. Then choose a third player to …" (Gluntch): not a
+ *  target (115.1); the controller chooses as it resolves (pilot.choosePlayerFor, the person is asked). "A second / third
+ *  player" (distinct) is a player not chosen before by this ability (ctx.chosenSeats); none left: nobody. A seat: g or an
+ *  opponent record (its .game). */
+function chosenSeat(g, ctx, distinct, why) {
+  const was = ctx.chosenSeats || (ctx.chosenSeats = []);
+  const ps = apnap(g, [g].concat(g.livingOpps())).filter(s => !distinct || !was.includes(s));
+  if (!ps.length) { g.note(`    no other player to choose (${why})`); return null; }
+  let s = g.pilot.choosePlayerFor ? g.pilot.choosePlayerFor(g, ps, why, ctx) : ps[0];
+  if (!ps.includes(s)) s = ps[0];
+  was.push(s);
+  return s;
+}
 /** Who draws (rd.who), as seats. Several target players (rd.who 'target_players') were chosen as it went on the stack. */
 function drawSeats(g, e, ctx, rd) {
   const pick = ctx.tpPick && ctx.tpPick.has(e) ? ctx.tpPick.get(e) : ctx.tpFollow && ctx.tpFollow.has(e) ? ctx.tpFollow.get(e) : undefined;
@@ -1477,7 +1490,7 @@ function drawSeats(g, e, ctx, rd) {
       return apnap(g, [g].concat(also.filter(s => s !== g)));
     }
     case 'chosen_opponent': { const o = g.livingOpps(); if (!o.length) return []; return one(g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, o, 'draws a card') : o[0]); }
-    case 'chosen_player': { const ps = all(); return one(g.pilot.choosePlayerFor ? g.pilot.choosePlayerFor(g, ps, 'draws a card', ctx) : g); }
+    case 'chosen_player': return one(chosenSeat(g, ctx, rd.distinct, 'draws a card'));
     case 'target_players': return ((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp));
   }
   return null;
@@ -3112,12 +3125,18 @@ const OPS = {
       const h = link.h;
       if (h !== g) return OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' }, rd: Object.assign({}, rd, { who: null, key: rd.key + '|owner' }) }), Object.assign(Object.create(ctx), { exiledCard: exiled }));
     }
+    if (rd.who === 'chosen_player' && !ctx.chosenMaker) {   // T19: "choose a third player to create …" (Gluntch): on that player's battlefield
+      if (ctx.announcing) return false;
+      const s = chosenSeat(g, ctx, rd.distinct, 'creates ' + ((tok && tok.name) || 'the') + ' tokens'), h = s === g ? g : s && s.game;
+      if (!h || h.eliminated) return false;
+      return OPS.create_token(h, e, Object.assign(Object.create(ctx), { chosenMaker: h }));
+    }
     if (rd.who === 'enchanted') {   // "enchanted opponent creates …" (Overencumbered): on that player's battlefield
       const ep = ctx.src && ctx.src.enchantsPlayer, h = ep && (ep.game || ep);
       if (!h || h.eliminated) return false;
       if (h !== g) return OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' }, rd: Object.assign({}, rd, { who: null, key: rd.key + '|enchanted' }) }), ctx);
     }
-    const sd = rd.who === 'exiled_owner' || rd.perOpp || rd.youMake ? 'you' : side(e, ctx, 'you');
+    const sd = rd.who === 'exiled_owner' || rd.perOpp || rd.youMake || (rd.who === 'chosen_player' && ctx.chosenMaker === g) ? 'you' : side(e, ctx, 'you');
     let n = F.quantity(g, rd.n || e.n, ctx, 1);
     if (rd.perOpp && n != null) n *= g.livingOpps().length;              // one for each opponent (Adeline)
     if (n == null && rd.die) n = 1 + Math.floor(g.rng() * rd.die);      // "equal to the result" with no roll before it: roll it
@@ -3540,6 +3559,17 @@ const OPS = {
     }
     // "Each player puts a vow counter on a creature they control and sacrifices the rest" (Promise of Loyalty):
     // each player's own pilot (or the person) picks the one it keeps; ctx.vowed is what the next clauses read.
+    if (rd.form === 'chosen_puts') {   // T19 (read/put_counter.js): a chosen player puts them on a creature they control
+      if (ctx.announcing) return false;
+      const s = chosenSeat(g, ctx, false, `puts ${kind} counters on a creature they control`), h = s === g ? g : s && s.game;
+      if (!h || h.eliminated) return false;
+      const n = F.quantity(g, e.n, ctx, 1) || 0, cs = h.bf.filter(o => h.isCreature(o) && !o.phasedOut);
+      const o = cs.length ? (h.pilot.chooseCounterHome ? h.pilot.chooseCounterHome(h, cs, n, kind, ctx.src) : cs[0]) : null;
+      if (!o || n <= 0) { g.note(`    ${h.name} has no creature for the counters`); return false; }
+      h.addCounter(o, kind, n, { by: h }); g.note(`    ${h.name} puts ${n} ${kind} counter${n === 1 ? '' : 's'} on ${o.def.name}`);
+      if (g.table) g.table.crossDirty = true;
+      return true;
+    }
     if (rd.form === 'vow' && g.table) {
       if (ctx.announcing) return false;
       ctx.vowed = [];
@@ -3668,6 +3698,12 @@ const OPS = {
     // Counters a player gets (energy, experience, poison, rad, ticket): on the player (Game#givePlayerCounter), whoever it is.
     if (rd.form === 'player') {
       if (ctx.announcing) return false;
+      // T19: the damage source's controller (read/put_counter.js 'source_ctl'): that seat, whoever it is
+      if (rd.players === 'source_ctl') {
+        const sc = ctx.evt && ctx.evt.sourceCtl;
+        if (!sc || !sc.givePlayerCounter) return skip(g, ctx, 'no damage source controller for: ' + (e.text || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || ''));
+        return !sc.eliminated && sc.givePlayerCounter(kind, n, by) > 0;
+      }
       const dflt = rd.players === 'each_opponent' ? 'opps' : rd.players === 'each_player' ? 'all' : rd.players === 'you' ? 'you' : 'opp1';
       const s = rd.players === 'you' && !(e.target && e.target.who && e.target.who !== 'you') ? 'you' : side(e, ctx, dflt);
       let any = false;

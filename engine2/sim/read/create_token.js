@@ -359,6 +359,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   if (/^(?:then )?for each opponent, (?:you )?create\b/.test(sentence)) rd.perOpp = true;
   // ── who: "the exiled card's owner creates …" (Skyclave Apparition): the owner of the card exiled with this permanent ──
   if (/^the exiled card'?s owner creates\b/.test(t)) rd.who = 'exiled_owner';
+  // T19: "Then choose a third player to create two Treasure tokens" (Gluntch): a player the controller chooses (not a target;
+  // "second / third": one not chosen before by this ability)
+  else if (/^(?:then )?choose a (?:(second|third) )?player to create\b/.test(t)) { rd.who = 'chosen_player'; rd.distinct = /^(?:then )?choose a (?:second|third) /.test(t) || undefined; }
   // "enchanted opponent creates a Clue token, a Food token, and a Junk token" (Overencumbered): the player this Aura enchants
   else if (/^enchanted (?:opponent|player) creates\b/.test(t) || /^enchanted (?:opponent|player)$/.test(String((e.target && e.target.object && e.target.object.text) || '').toLowerCase())) rd.who = 'enchanted';
   // ── how many: "X, the number of …" (the data keeps the X in front): the amount itself ──
