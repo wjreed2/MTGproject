@@ -121,6 +121,8 @@ function read(e, a, def, cl) {
   const f0 = (e.target && e.target.object) || null;
   const key = own + '|' + at.length + '|' + ((e.target && e.target.who) || '') + '|' + JSON.stringify(f0 || null).length + '|' + String((e.condition && e.condition.text) || '').length + '|' + JSON.stringify(e.n || null);
   if (e.rd && (e.rd.key === key || (e.rd.form && e.rd.own === own && own))) return e.rd;
+  // T82: words another part's reader plays (read/copy_permanent.js: the quoted ability of a token copy's exception, Electroduplicate)
+  if (e.rdBy) { e.rd = { key, own, words: own, form: 'by', by: e.rdBy }; return e.rd; }
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;

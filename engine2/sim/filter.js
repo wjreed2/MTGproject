@@ -277,6 +277,9 @@ function interpretText(text) {
   // T40: "each other creature that's attacking one of your opponents" (Martial Impetus): attacking a player who is your opponent
   // (an attack on a planeswalker is in walkerPlan: not that player)
   eat(/\b(?:that'?s )?attacking (?:one of your opponents|an opponent)\b/g, (g, o) => { const h = o.home || g; const p = o.attacking && h.attackPlan && h.attackPlan.get(o); return !!p && !!p.game && p.game !== g && !(h.walkerPlan && h.walkerPlan.get && h.walkerPlan.get(o)); });
+  // T82: "target nontoken creature that's attacking that player" (Echoing Assault): attacking the one player the ability is
+  // about (g.thatBound: the trigger's attacked player); with no player bound, none (never any attacker)
+  eat(/\b(?:that'?s )?attacking that player\b/g, (g, o) => { const b = g.thatBound, h = o.home || g; const p = o.attacking && h.attackPlan && h.attackPlan.get(o); return !!(b && !b.dead && b.game && p && p.game === b.game && !(h.walkerPlan && h.walkerPlan.get && h.walkerPlan.get(o))); });
   eat(/\b(?:that'?s )?attacking you(?: or a planeswalker you control)?\b/g, (g, o) => { const h = o.home || g; const p = o.attacking && h.attackPlan && h.attackPlan.get(o); return !!p && (p.game === g); });
   // T2: "creatures attacking this combat" (Rabble Rousing): attacking (an attacker is attacking only in this combat, 506.4)
   eat(/\battacking this combat\b/g, (g, o) => !!o.attacking);
@@ -1706,7 +1709,7 @@ function evalRd(g, rd, ctx, src) {
         case 'p11_yours': return g.p11Key === g.dmgKey();
         case 'gy_bf': { const fit = x => rd.kinds.some(w => (w === 'creature' ? x.creature : x.def.types.has(w))); return (rd.any && g.table ? g.table.games : [g]).some(h => h.turnLog('gyBf').some(fit)); }
         case 'gy_not_bf': return g.turnLog('gyNotBf').length >= rd.n;
-        case 'sacrificed': return !!(g.sacTurn && g.sacTurn.key === g.turnKey && (g.sacTurn.words.has(rd.word) || rd.word === 'permanent'));
+        case 'sacrificed': { const ws = g.sacTurn && g.sacTurn.key === g.turnKey ? (rd.nontoken ? g.sacTurn.nontoken : g.sacTurn.words) : null; return !!(ws && (ws.has(rd.word) || (rd.word === 'permanent' && ws.size > 0))); }
         // ---- P33g
         case 'was_blocked': case 'fought': {   // Game#dispatchBlocks (blockedKey on the attacker, blockingKey on the blocker); o.attackedKey
           const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return rd.who === 'it' ? false : undefined;

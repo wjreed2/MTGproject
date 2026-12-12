@@ -1271,6 +1271,67 @@
      "skipped": false
     }
    ]
+  },
+  {
+   "card": "Lithoform Engine",
+   "seats": 3,
+   "variation": "T82 'copy target permanent spell you control' filed as copy_permanent: a spell copy that becomes a token (608.3f), yours",
+   "text": "{4}, {T}: Copy target permanent spell you control. (The copy becomes a token.)",
+   "steps": [
+    {
+     "put": "me:Lithoform Engine"
+    },
+    {
+     "stack": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Lithoform Engine",
+     "k": 2,
+     "aimStack": "me:Hill Giant"
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:Hill Giant": 2,
+      "op:Hill Giant": 0,
+      "op2:Hill Giant": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Lithoform Engine",
+   "seats": 3,
+   "variation": "T82 'you control': an opponent's permanent spell is not a target: the ability can't be activated, no copy for anyone",
+   "text": "{4}, {T}: Copy target permanent spell you control. (The copy becomes a token.)",
+   "steps": [
+    {
+     "put": "me:Lithoform Engine"
+    },
+    {
+     "stack": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Lithoform Engine",
+     "k": 2,
+     "refused": true
+    },
+    {
+     "resolve": true
+    },
+    {
+     "count": {
+      "me:Hill Giant": 0,
+      "op:Hill Giant": 1,
+      "op2:Hill Giant": 0
+     }
+    }
+   ]
   }
  ]
 }

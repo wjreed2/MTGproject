@@ -18,7 +18,7 @@
 //   "act:<seat>:<Name>:<n>" / "trig:…" it has n activated / triggered abilities (T11: "except it has this ability")
 //   "fdCopy:<seat>"                   <seat> controls a copy of its face-down permanent: a nameless 2/2 with no abilities, face up
 // Steps "run": "transform:<seat>:<Name>" transforms it; "faceDown:<seat>:<Name>" turns it face down (manifest);
-// "flush" settles.
+// "rng:<r1>,<r2>,..." fixes every seat's next random draws (the last repeats; a d20 rolls 1 + floor(r * 20)); "flush" settles.
 const { runTable } = require('./sim-part-p26-run');
 const table = require(process.argv[2] ? require('path').resolve(process.argv[2]) : './fixtures/parts/copy.json');
 const extra = new Proxy({}, { get: (_, k) => {
@@ -44,6 +44,7 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'transform') return c => { const { g, o } = at(c, p[1], p[2]); (o.home || g).transform(o); };
   if (kind === 'faceDown') return c => { const { g, o } = at(c, p[1], p[2]); (o.home || g).putFaceDown(o, 'manifest'); };
   if (kind === 'attacked') return c => { const { g, o } = at(c, p[1], p[2]); o.attackedKey = (o.home || g).turnKey; };   // T11: it attacked this turn
+  if (kind === 'rng') return c => { const seq = p[1].split(',').map(Number); for (const h of c.t.games) h.rng = () => (seq.length > 1 ? seq.shift() : seq[0]); };   // T91: the next random draws (a die: 1 + floor(r * sides)), the last repeats
   if (kind === 'flush') return () => {};
   return undefined;
 } });
