@@ -156,6 +156,8 @@ console.log('reading check: rules from the P42 audit');
   check('rf1: "an opponent" (no event player named) is still flagged (Baleful Mastery)', codes([ab(BM, [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'target_opponent' }, text: 'an opponent draws a card' }], 'spell')], BM) === 'target_invented');
   const VC = '{T}: A player of your choice adds {C}.';
   check('rf1: an activated ability is still flagged (Victory Chimes)', codes([ab(VC, [{ op: 'add_mana', target: { who: 'target_player' } }], 'activated')], VC) === 'target_invented');
+  // t34: with its mana read (rd.to 'chosen'), the player of your choice is chosen, not an invented target
+  check('t34: "a player of your choice adds {C}" read is not an invented target (Victory Chimes)', codes([ab(VC, [{ op: 'add_mana', mana: '{C}', target: { who: 'target_player' }, text: 'A player of your choice adds {C}.' }], 'activated')], VC) === '');
   const MS = 'Whenever a creature an opponent controls dies, that player loses 1 life.';
   check('rf1: the same words in a static ability are still flagged', codes([ab(MS, [{ op: 'lose_life', n: { kind: 'fixed', value: 1 }, target: { who: 'target_opponent' } }], 'static')], MS) === 'target_invented');
   check('a player the words do target is not', codes([ab('Target opponent loses 2 life.', [{ op: 'lose_life', n: { kind: 'fixed', value: 2 }, target: { who: 'target_opponent', n_targets: 1 }, text: 'Target opponent loses 2 life.' }])], 'Target opponent loses 2 life.') === '');
