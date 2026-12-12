@@ -59,10 +59,6 @@
     "Kirol, Attentive First-Year": [
      "the deck check never saw this work: Tap two untapped creatures you control: Copy target triggered ability you control."
     ],
-    "Neyali, Suns' Vanguard": [
-     "the deck check never saw this work: During any turn you attacked with a token, you may play that card.",
-     "the engine can't yet do: During any turn you attacked with a token, you may play that card."
-    ],
     "Orzhov Advokist": [
      "the deck check never saw this work: If a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn."
     ],
@@ -1368,10 +1364,7 @@
      "the deck check never saw this work: • Return target Saga card from your graveyard to your hand."
     ],
     "Scholar of New Horizons": [
-     "the deck check never saw this work: If an opponent controls more lands than you, you may put that card onto the battlefield tapped.",
-     "the deck check never saw this work: If you don't put the card onto the battlefield, put it into your hand.",
-     "the deck check never saw this work: {T}, Remove a counter from a permanent you control: Search your library for a Plains card and reveal it.",
-     "the engine can't yet do: {T}, Remove a counter from a permanent you control: Search your library for a Plains card and reveal it."
+     "the deck check never saw this work: If an opponent controls more lands than you, you may put that card onto the battlefield tapped."
     ],
     "Season of Renewal": [
      "the deck check never saw this work: • Return target enchantment card from your graveyard to your hand."
@@ -1624,10 +1617,7 @@
      "the deck check never saw this work: • Return target Saga card from your graveyard to your hand."
     ],
     "Scholar of New Horizons": [
-     "the deck check never saw this work: If an opponent controls more lands than you, you may put that card onto the battlefield tapped.",
-     "the deck check never saw this work: If you don't put the card onto the battlefield, put it into your hand.",
-     "the deck check never saw this work: {T}, Remove a counter from a permanent you control: Search your library for a Plains card and reveal it.",
-     "the engine can't yet do: {T}, Remove a counter from a permanent you control: Search your library for a Plains card and reveal it."
+     "the deck check never saw this work: If an opponent controls more lands than you, you may put that card onto the battlefield tapped."
     ],
     "Scroll of Isildur": [
      "the deck check never saw this work: II — Tap up to two target creatures.",
@@ -2644,9 +2634,7 @@
      "the deck check never saw this work: Whenever a Sliver creature you control becomes the target of a spell or ability an opponent controls, counter that spell or ability unless its controller pays {2}."
     ],
     "Harsh Mercy": [
-     "the deck check never saw this work: Each player chooses a creature type.",
-     "the engine can't yet do: Destroy all creatures that aren't of a type chosen this way.",
-     "the engine can't yet do: Each player chooses a creature type."
+     "the deck check never saw this work: Each player chooses a creature type."
     ],
     "Herald's Horn": [
      "the deck check never saw this work: If it's a creature card of the chosen type, you may reveal it and put it into your hand."
