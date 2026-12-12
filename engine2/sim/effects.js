@@ -6020,6 +6020,17 @@ const OPS = {
   skip_step(g, e, ctx) {
     const rd = e.rd || RSK.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'skip_step: ' + String(rd.unread).slice(0, 80)); }
+    // "End the turn" (723.1, T68): asked for here, done by Table#run once this spell or ability has finished resolving (the
+    // rest of it still happens: Glorious End's delayed trigger); the spell itself is exiled (723.1a). Without a table there is
+    // no stack to end it from: a gap.
+    if (rd.form === 'end_turn') {
+      if (ctx.announcing) return false;
+      if (!g.table) return skip(g, ctx, 'skip_step: end the turn (no table)');
+      if (rd.yourTurn && g.table.active !== g) return false;
+      g.table.endTurnReq = { by: g }; ctx.selfExile = true;
+      g.note('    ends the turn');
+      return true;
+    }
     if (rd.form !== 'next') return false;                    // a permanent's rule (Game#skipsStep) or Paradox Haze (runList)
     let hs = [];
     if (ctx.tpNow && !ctx.announcing) { const p = ctx.tpNow, h = p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null; if (h) hs = [h]; }   // runList: the player chosen on the stack

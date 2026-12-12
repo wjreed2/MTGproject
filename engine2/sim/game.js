@@ -8359,6 +8359,40 @@ class Game {
     this.dirty();
   }
   yourTurn(extra) {
+    // "End the turn" (723.1, T68): Table#run throws once the spell or ability that said it has resolved; the turn goes
+    // straight to its cleanup step (no end step: its triggers do not happen, a "next end step" waits for the next one).
+    try { this._turnSteps(extra); } catch (err) { if (!err || !err.endTurn) throw err; this._endTheTurn(err); }
+    if (!this.over) {
+      this.cleanupHand();
+      this.sacLateFlash();
+      for (const o of this.bf) { if (!keepsDamage(o)) o.damage = 0; this.expireMods(o, m => m.until === 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; } }
+      LAY.endTurn(this);                                           // "until end of turn" shapes end with the turn (514.2)
+      for (const o of this.you.exile.slice()) if (o.playableUntil && o.playableUntil <= this.turnSeq) o.playableUntil = 0;
+      this.dirty(); this.flush();
+    }
+    this.emptyPool();
+    this._endTurnStats();
+  }
+  /**
+   * 723.1a-b: every object on the stack is exiled (the one that ended the turn too), state-based actions are checked, no
+   * triggered ability is put on the stack; the phase or step being played stops (combat with it).
+   */
+  _endTheTurn(err) {
+    const T = this.table, it = err.item;
+    if (T) {
+      const items = T.stack.slice(); if (it && !items.includes(it)) items.push(it);
+      T.stack.length = 0; T.holder = null; T.fights = null;
+      for (const x of items) if (x.kind === 'spell' && !x.copy && x.obj && x.obj.zone === 'stack') x.g.move(x.obj, 'exile');   // (the resolving one: ctx.selfExile)
+      for (const h of T.games) h.queue.length = 0;
+      for (const h of T.games) if (!h.eliminated) { h.combat = null; h.dirty(); h.sba(); }
+      for (const h of T.living()) if (h.you.life <= 0) T.eliminate(h, 'life total reached 0');
+      for (const h of T.games) h.queue.length = 0;
+    }
+    this.combat = null; this.phaseQ = null;
+    this.note(`    the turn ends${err.endTurn && err.endTurn.by ? ' (' + err.endTurn.by.name + ')' : ''}: the stack is exiled`);
+    this._phase('end');
+  }
+  _turnSteps(extra) {
     this.turnSeq = (this.turnSeq || 0) + 1; this.turnKey = 'y' + this.turnSeq; this.extraTurnNow = !!extra;
     this.turnDamage = 0; this.turnCasts = 0; this.turnMana = 0;
     this._phase('untap');
@@ -8388,7 +8422,7 @@ class Game {
     if (this.skipsStep('draw')) this.note('draw step skipped');
     else { this.emit('draw_step'); this.draw(1, { drawStep: true }); }
     this.flush();
-    if (this.over) return this._endTurnStats();
+    if (this.over) return;
     this.phaseQ = ['combat', 'main2'];                                           // the phases after main 1 (500.8); extra ones go in as main 1 makes them
     this._phase('main1');
     this.runAtMain(false);                                                       // "…at the beginning of your next main phase" (Mana Drain)
@@ -8422,15 +8456,7 @@ class Game {
       if (this.you.monarch && !this.over) { this.note('    monarch: draw a card'); this.draw(1); this.flush(); }
       this.runAt(this.endStep);
       this.flush();
-      this.cleanupHand();
-      this.sacLateFlash();
-      for (const o of this.bf) { if (!keepsDamage(o)) o.damage = 0; this.expireMods(o, m => m.until === 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; } }
-      LAY.endTurn(this);                                           // "until end of turn" shapes end with the turn (514.2)
-      for (const o of this.you.exile.slice()) if (o.playableUntil && o.playableUntil <= this.turnSeq) o.playableUntil = 0;
-      this.dirty(); this.flush();
     }
-    this.emptyPool();
-    this._endTurnStats();
   }
   _endTurnStats() {
     const t = this.turn - 1, s = this.stats;
