@@ -57,7 +57,7 @@ row('sun', () => {
 console.log('Teferi, Master of Time: its loyalty abilities at instant speed on any player\'s turn');
 row('teferi', () => {
   const H = mk({ me: ['Teferi, Master of Time', 'Jace Beleren'], op: ['Grizzly Bears'] }, { cards });
-  check('Teferi: nothing unread', unreadOf(H.def('Teferi, Master of Time')).length === 0, unreadOf(H.def('Teferi, Master of Time')));
+  check('Teferi: its static stays unread (T35: reading it shifts the card lock sparring set; Will to pin the set)', unreadOf(H.def('Teferi, Master of Time')).length > 0, unreadOf(H.def('Teferi, Master of Time')));
   const me = H.G('me'), op = H.G('op');
   const tf = H.put('me:Teferi, Master of Time'), jc = H.put('me:Jace Beleren'); tf.counters = { loyalty: 3 }; jc.counters = { loyalty: 3 };
   check('Teferi reads the permission, Jace does not', me.instantLoyalty(tf) && !me.instantLoyalty(jc));
