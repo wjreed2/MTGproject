@@ -968,7 +968,7 @@ console.log('P33g "if a creature you control has <keyword>" (Concerted Effort); 
   side('Concerted Effort, Serra Angel: flying', me, cf, { src: ce }, true); side('Concerted Effort, Serra Angel: vigilance', me, cv, { src: ce }, true); side('Concerted Effort, Serra Angel: trample', me, ct, { src: ce }, false);
   side('the same words for seat 1 (no flyer)', g[1], cf, { src: ce }, false);
   me.move(sa, 'graveyard'); side('Concerted Effort, the Angel died: switches off', me, cf, { src: ce }, false);
-  check('Concerted Effort\'s "has protection" (a family) stays unread', !RB.isRead(cp) || RB.read(cp).k === 'text');
+  check('Concerted Effort\'s "has protection" (a family) is read (ctl_kw; the grant gives each quality: sim-playtest-ig-test.js)', RB.isRead(cp) && RB.read(cp).k === 'ctl_kw' && RB.read(cp).kw === 'protection', RB.read(cp));
   const ch = put(me, 'Charging Hooligan'), cr = condOf(ch, /Rat is attacking/), rat = put(me, 'Rat Colony'), gb = put(me, 'Grizzly Bears');
   side('Charging Hooligan, nothing attacking', me, cr, { src: ch }, false);
   gb.attacking = true; ch.attacking = true; side('Charging Hooligan, Hooligan and Bears attacking', me, cr, { src: ch }, false);

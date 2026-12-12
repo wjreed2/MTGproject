@@ -3453,6 +3453,14 @@ const OPS = {
       return targets.length > 0 || !!rd.playerToo;
     } else if (rd.form === 'toxic') mod = { kw, toxicN: rd.toxicN, until };      // toxic instances add up (Game#toxicTotal)
     else if (rd.form === 'ward') mod = { kw, until, ward: rd.ward, wardText: e.text || '' };   // ward keeps its cost (ward.js instances)
+    else if (rd.form === 'family') {
+      // "The same is true for … landwalk, protection" (Concerted Effort): each landwalk / protection quality a creature you control has
+      const have = new Set(); for (const o of g.bf) if (o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o)) for (const x of F.kwFamily(g, o, kw)) have.add(x);
+      const mods = [...have].map(x => (kw === 'landwalk' ? { kw: x, until } : { kw: 'protection', prot: x, until }));
+      for (const o of targets) for (const m of mods) (o.home || g).addMod(o, Object.assign({}, m));
+      if (targets.length && mods.length) g.note(`    ${targets.length > 3 ? targets.length + ' permanents' : targets.map(o => o.def.name).join(', ')} gain${targets.length === 1 ? 's' : ''} ${mods.map(m => m.prot ? 'protection ' + m.prot : m.kw).join(', ')}${until === 'eot' ? ' until end of turn' : ''}`);
+      return targets.length > 0 && mods.length > 0;
+    }
     else mod = { kw, until };
     // the number of a granted annihilator / crew, or mobilize's X ('power'): read by Game#kwParams / crewOf / k7c attacks
     if (rd.n != null) mod.n = rd.n; else if (rd.mobilize != null) mod.n = rd.mobilize;

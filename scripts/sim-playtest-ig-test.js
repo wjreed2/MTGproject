@@ -230,6 +230,17 @@ console.log('On Wings of Gold');
   check('a creature that is neither does not', pt(hg) === '3/3' && !fl(hg), [pt(hg), fl(hg)]);
   check('nothing flagged', !skipsOf(me, 'On Wings of Gold').length, skipsOf(me, 'On Wings of Gold'));
 }
+// ───────────── Concerted Effort: "The same is true for … landwalk, protection, …" (keyword families) (38, 11 Dec) ─────────────
+console.log('Concerted Effort');
+{
+  const { t, g, put } = pod([['Concerted Effort', 'White Knight', 'Zodiac Monkey', 'Hill Giant'], ['Hill Giant']]);
+  const me = g[0];
+  put(me, 'Concerted Effort'); put(me, 'White Knight'); put(me, 'Zodiac Monkey'); const hg = put(me, 'Hill Giant');
+  t.active = me; me.emit('upkeep'); t.settle(); me.flush(); t.settle();
+  check('at the upkeep a creature without them gains first strike (the plain keyword), forestwalk (a landwalk) and protection from black', me.hasKw(hg, 'first strike') && me.hasKw(hg, 'forestwalk') && (me.chars(hg).prot || []).includes('from black'), [me.hasKw(hg, 'first strike'), me.hasKw(hg, 'forestwalk'), me.chars(hg).prot]);
+  check('…not flying (no creature of yours has it)', !me.hasKw(hg, 'flying'));
+  check('nothing flagged', !skipsOf(me, 'Concerted Effort').length, skipsOf(me, 'Concerted Effort'));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
