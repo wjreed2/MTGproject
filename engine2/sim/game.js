@@ -3510,7 +3510,9 @@ class Game {
   /** Strive: what its extra targets could be — the first "any number of target" effect's candidates worth it. */
   striveCands(obj) {
     const e = (obj.def.statics || []).flatMap(r => (r.a && r.a.effects) || []).find(x => x.target && x.target.object && !x.target.object.all);
-    if (!e) return [];
+    // T29: damage to "any number of targets" (Fireball): each opponent and each creature or planeswalker an opponent controls
+    if (!e) { const d = (obj.def.statics || []).flatMap(r => (r.a && r.a.effects) || []).find(x => x.op === 'damage' && x.rd && x.rd.aim && x.rd.aim.n === 'any');
+      return d ? (this.livingOpps ? this.livingOpps() : []).map(p => ({ opp: p })).concat(this.foreignBf().filter(o => this.isCreature(o) || o.def.types.has('planeswalker'))) : []; }
     const f = Object.assign({}, e.target.object, { controller: null, all: false });
     const mine = /^(put_counter|pump|grant_keyword|untap|regenerate|protect)$/.test(e.op);
     let cs = (mine ? this.bf : this.foreignBf()).filter(o => F.matches(this, f, o, obj));
@@ -5732,6 +5734,7 @@ class Game {
     // A cost paid in place of the mana cost that is not mana (the AI's: pilot.js pitchCast; the person's is paid by the
     // live driver before this): each part is paid now, as the spell is cast.
     for (const { part, objs } of info.substPay || []) for (const o of objs) {
+      if (part.kind === 'opp_gain') { if (o && o.game && !o.game.eliminated) { this.note(`${o.game.name} gains ${part.life} life instead of a mana cost being paid`); o.game.gainLife(part.life); } continue; }   // T29 (Invigorate)
       if (part.kind === 'sacrifice' && o.zone === 'battlefield') { this.note(`sacrifice ${o.def.name} instead of paying a mana cost`); this.sacrifice(o); }
       else if (part.kind === 'exile' && o.zone === 'hand') { this.note(`exile ${o.def.name} from hand instead of paying a mana cost`); this.move(o, 'exile'); }
       else if (part.kind === 'return' && o.zone === 'battlefield') { this.note(`return ${o.def.name} to hand instead of paying a mana cost`); this.move(o, 'hand'); }
@@ -7052,7 +7055,7 @@ class Game {
         const info = this.castable(o, k.life ? 'free' : 'hand');
         if (!info) continue;
         if (k.exileAfter) info.exileAfter = true;                          // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess)
-        if (k.life && this.you.life <= o.def.mv + 8) continue;
+        if (k.life && (this.isHuman ? this.you.life < (o.def.mv || 0) : this.you.life <= o.def.mv + 8)) continue;   // (T29: the person may pay down to 0, 119.4; the AI keeps a margin)
         out.push({ obj: o, info, mark: () => { if (key) src.used[key] = this.turnKey; if (k.hasteEot && o.def.isCreature) o.castHasteKey = this.turnKey; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } } });
       }
     }

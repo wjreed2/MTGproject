@@ -48,6 +48,9 @@ function readHead(h) {
   // cycling: the discard Game#activateFromHand makes (read the cycle half of "when you cycle this card and when this creature dies")
   if (/^when you cycle (?:this card|~)(?: and when [a-z ~]+ dies)?$/.test(h)) return { hear: 'discard', who: 'you', self: true };
   if ((x = /^whenever (you|a player|an opponent) cycles? (?:a|another) card$/.exec(h))) return { hear: 'discard', who: x[1] === 'you' ? 'you' : x[1] === 'a player' ? 'any' : 'opp', self: false };
+  // T29: "whenever an ability of equipped / enchanted creature is activated" (Illusionist's Bracers): whoever activates it, the
+  // creature this permanent is attached to is its source
+  if (/^whenever an ability of (?:equipped|enchanted) creature is activated$/.test(h)) return { hear: 'activates_ability', who: 'any', kinds: null, noMana: false, noTap: false, src: { enchanted: true } };
   x = /^whenever (you|an opponent|a player) activates? (.+)$/.exec(h);
   if (!x) return { unread: h };
   const rd = { hear: 'activates_ability', who: x[1] === 'you' ? 'you' : x[1] === 'a player' ? 'any' : 'opp', kinds: null, noMana: false, noTap: false, src: null };

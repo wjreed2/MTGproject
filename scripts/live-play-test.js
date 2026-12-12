@@ -1378,6 +1378,23 @@ for (const respond of ['able', 'stops']) {
   check('…the picked card is exiled, the other stays, and 1 life is paid (40 - 1 + 2)', at(T, 0, 'Test Blue B') === 'exile' && at(T, 0, 'Test Blue A') === 'hand' && T.games[0].you.life === 41, { b: at(T, 0, 'Test Blue B'), a: at(T, 0, 'Test Blue A'), life: T.games[0].you.life });
 }
 {
+  // T29: "If you control a Forest, rather than pay this spell's mana cost, you may have an opponent gain 3 life." (Invigorate's
+  // structured form): offered with a Forest and no mana; the opponent gains the life, the person's creature gets +4/+4
+  const inv = made({ name: 'Test Invigorate', types: ['instant'], cost: '{2}{G}', colors: ['G'], abilities: [{ kind: 'static', effects: [{ op: 'pump', pump: { p: 4, t: 4 }, target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, duration: 'eot' }], text: 'Target creature gets +4/+4 until end of turn.' }] });
+  inv.ir.faces[0].costs.alternative = [{ name: 'substitute_cost', condition: { text: 'If you control a Forest' }, pay: [{ kind: 'other', n: 3, text: 'have an opponent gain 3 life' }], text: "If you control a Forest, rather than pay this spell's mana cost, you may have an opponent gain 3 life." }];
+  const runInv = land => {
+    let legal = null;
+    const { T } = scenario(deckOf([inv, 'brute'], land), deckOf([], 'Island'),
+      { 0: { battlefield: [land, 'Test Brute'], hand: ['Test Invigorate'] }, 1: {} },
+      { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.phase === 'main1' && ctx.round === 1 && !A.r) { A.r = 1; legal = ctx.legal.filter(x => x.card.name === 'Test Invigorate'); const s = legal.find(x => x.mode === 'subst'); return s ? { type: 'cast', id: s.id } : null; } return null; } }, { maxTurns: 1 });
+    return { legal, T };
+  };
+  const no = runInv('Island');
+  check('Invigorate-style "have an opponent gain 3 life": not offered without a Forest', Array.isArray(no.legal) && !no.legal.some(x => x.mode === 'subst'), no.legal);
+  const yes = runInv('Forest');
+  check('…offered with a Forest; cast, the opponent gains 3 life and the caster none', (yes.legal || []).some(x => x.mode === 'subst') && yes.T.games[1].you.life === 43 && yes.T.games[0].you.life === 40, { legal: yes.legal, life: yes.T.games.map(g => g.you.life) });
+}
+{
   // A substitute cost the engine does not read ("discard an Island card and another card") is never offered, never free.
   const foil = made({ name: 'Test Foil', types: ['instant'], cost: '{2}{U}{U}', colors: ['U'], abilities: [{ kind: 'static', effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'You gain 1 life.' }] });
   foil.ir.faces[0].costs.alternative = [{ cost: null, name: 'free_condition', text: "You may discard an Island card and another card rather than pay this spell's mana cost.", condition: null }];

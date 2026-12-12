@@ -79,6 +79,8 @@ function pitchCast(g, o) {
   const keep = c => (c.isCommander ? 100 : 0) + (c.def.isLand ? (g.bf.filter(x => x.def.isLand).length < 5 ? 6 : 1) : 2 + (c.def.mv || 0)) + (c.isToken ? -3 : 0);
   for (const part of sb.parts) {
     if (part.kind === 'life') continue;
+    // T29: an opponent gains the life (Invigorate): the one least worth worrying about, the lowest life
+    if (part.kind === 'opp_gain') { const ps = L.substCands(g, o, part); if (part.each) { substPay.push({ part, objs: ps }); continue; } if (!ps.length) return null; substPay.push({ part, objs: [ps.slice().sort((x, y) => x.game.you.life - y.game.you.life)[0]] }); continue; }
     const cands = L.substCands(g, o, part).filter(c => !used.has(c)).sort((x, y) => keep(x) - keep(y));
     if (cands.length < part.n) return null;
     const objs = cands.slice(0, part.n);
@@ -2251,6 +2253,8 @@ function makePilot(options) {
         const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b && b[1] > 0 ? b[0] : opts[0];
       }
       for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);
+      // T29: "destroy all permanents of the chosen type" (Season of Gathering): what it costs the opponents less what it costs us
+      if (how && how.wipe) { for (const o of g.bf) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) - 1); return [...n].sort((a, b) => b[1] - a[1])[0][0]; }
       if (n.has('creature')) n.set('creature', n.get('creature') + 0.5);
       const best = [...n].sort((a, b) => b[1] - a[1])[0];
       return best && best[1] >= 1 ? best[0] : (opts.includes('instant') ? 'instant' : opts[0]);
@@ -3491,4 +3495,4 @@ function makePilot(options) {
   };
 }
 
-module.exports = { makePilot, PARAM_DEFAULTS, PARAM_CANDIDATES };
+module.exports = { makePilot, PARAM_DEFAULTS, PARAM_CANDIDATES, pitchCast };

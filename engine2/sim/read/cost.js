@@ -153,13 +153,18 @@ function substPart(t) {
 const PAY_KIND = { sacrifice: 'sacrifice', exile_from_hand: 'exile', return_to_hand: 'return', discard: 'discard', tap_untapped: 'tap', pay_life: 'life' };
 const COLOUR_LETTERS = new Set(['W', 'U', 'B', 'R', 'G']);
 function payPart(p) {
+  // T29: "have an opponent gain 3 life" (Invigorate): the caster chooses an opponent, who gains that much life as the cost is paid
+  // ("have each other player gain 6 life", Reverent Silence, Skyshroud Cutter: every other player, no choice; each)
+  { const m = p && p.kind === 'other' && /^have (an opponent|each other player) gain (\d+) life$/i.exec(trim(p.text || '')); if (m) { const each = /each/i.test(m[1]); return { kind: 'opp_gain', n: each ? 0 : 1, each, life: +m[2], text: trim(p.text) }; } }
   const kind = p && PAY_KIND[p.kind];
   if (!kind) return null;
   const n = p.n == null ? 1 : +p.n;
   if (!(n >= 1 && n <= 8)) return null;
   const what = p.what || {};
   // only the filters read here: a part with any other (keywords, mana value, power …) is not offered
-  if (Object.keys(what).some(k => !['types', 'colors', 'token', 'sub', 'controller', 'other', 'zone', 'tapped'].includes(k))) return null;
+  // (T29: "… creatures you control with flying", Sephara: the one qualifier read here, kw)
+  const kw = what.text && /^with flying$/i.test(trim(what.text)) ? 'flying' : null;
+  if (Object.keys(what).some(k => !['types', 'colors', 'token', 'sub', 'controller', 'other', 'zone', 'tapped'].includes(k) && !(k === 'text' && kw))) return null;
   if (what.controller && what.controller !== 'you') return null;
   const colours = what.colors || [];
   if (colours.length > 1 || colours.some(c => !COLOUR_LETTERS.has(c))) return null;
@@ -169,9 +174,11 @@ function payPart(p) {
   const cw = colours[0] ? Object.keys(COLOUR_WORD).find(k => COLOUR_WORD[k] === colours[0]) + ' ' : '';
   const words = kind === 'life' ? `pay ${n} life` : kind === 'exile' ? `exile ${n > 1 ? n : 'a'} ${cw}card${n > 1 ? 's' : ''} from your hand`
     : `${kind === 'return' ? 'return' : kind} ${n > 1 ? n : 'a'} ${what.token === false ? 'nontoken ' : ''}${cw}${subs[0] || types.join(' ') || (kind === 'discard' ? 'other' : 'permanent')}${kind === 'discard' ? ' card' : ''}${n > 1 ? 's' : ''}${kind === 'return' ? ' to hand' : ''}`;
-  return { kind, n, colour: colours[0] || null, nontoken: what.token === false, sub: subs[0] ? String(subs[0]).toLowerCase() : null, types: types.length ? types : null, text: p.text || words };
+  return { kind, n, colour: colours[0] || null, nontoken: what.token === false, sub: subs[0] ? String(subs[0]).toLowerCase() : null, types: types.length ? types : null, text: p.text || words, kw };
 }
 const RATHER = /^(?:(if [^,]+),\s*)?(?:you may\s+)?(.+?)\s+rather than pay(?:ing)? (?:this spell['’]?s|its) mana cost\.?$/i;
+// T29: "If you control a Forest, rather than pay this spell's mana cost, you may have an opponent gain 3 life." (Invigorate): the same, the clauses the other way round
+const RATHER_FIRST = /^(if [^,]+),\s*rather than pay (?:this spell['’]?s|its) mana cost,\s*you may (.+?)\.?$/i;
 /** The conditions of a cost paid instead (legal.js substCondition / altCondition read them at the table). */
 const COND_READ = [/^if it'?s (?:not )?your turn$/, /^if you attacked this turn$/, /^if (?:exactly one|one or more|two or more|three or more|four or more|five or more) creatures? (?:is|are) attacking$/,
   /^if an? (?:white|blue|black|red|green) creature (?:with flying )?is attacking$/, /^if an opponent cast (?:two|three|four) or more spells this turn$/, /^if you control an? (?:plains|island|swamp|mountain|forest)$/, /^if you control a commander$/];
@@ -190,7 +197,7 @@ function substOfAlt(a) {
   if (a.name !== 'free_condition' && a.name !== 'other' && a.name !== 'substitute_cost') return null;
   if (a.name === 'substitute_cost' && Array.isArray(a.pay)) {
     if (!a.pay.length) return null;                                 // a Trap's mana cost ('alt') or a free cast ('free')
-    const tm = RATHER.exec(trim(a.text || ''));
+    const tm = RATHER.exec(trim(a.text || '')) || RATHER_FIRST.exec(trim(a.text || ''));
     if (!tm || (a.zone_cast_from && a.zone_cast_from !== 'hand')) return { unread: 'cost paid instead: ' + trim(a.text) };
     const mana = String(a.cost || '').trim();
     if (mana && !/^(\{[^}]+\})+$/.test(mana)) return { unread: 'cost paid instead: ' + trim(a.text) };
@@ -502,8 +509,14 @@ function readIncrease(e, a, def) {
   if (locks.some(l => l.kind === 'spell_tax')) return { scope: 'tax', by: 'restriction' };          // Thalia, Thorn of Amethyst: Table#spellTax
   if (locks.some(l => l.kind === 'attack_tax')) return { scope: 'attack', by: 'restriction' };      // Propaganda: Table#attackTax
   if (locks.some(l => l.kind === 'block_tax')) return { scope: 'block', by: 'restriction' };        // T28 Archangel of Tithes: Table#blockTax
+  // T29: "This spell costs {1} more to cast for each target beyond the first." with no strive word (Fireball): the same cost
+  if (/^this spell costs? (?:\{[^}]+\})+ more to cast for each target beyond the first\.?$/i.test(trim(at || text))) return { scope: 'strive', by: 'strive' };
   if ((/^strive\b/i.test(at.trim()) || ((def && def.additional) || []).some(x => /^strive\b/i.test(String(x.text || '').trim()))) && /for each target beyond the first/i.test(both)) return { scope: 'strive', by: 'strive' };
   if (/^(?:multi)?kicker\b/i.test(at.trim()) || /^(?:multi)?kicker\b/i.test(text.trim())) return { scope: 'kicker', by: 'kicker' };
+  // T29: "You may play lands and cast spells from the top of your library. If you cast a spell this way, pay life equal to its
+  // mana value rather than pay its mana cost." (Bolas's Citadel): the life is the permission's (read/play_from_zone.js
+  // cast_from life; Game#castFromOptions pays it as the spell is cast)
+  if (/^if you cast a spell this way, pay life equal to its mana value rather than pay(?:ing)? its mana cost\.?$/i.test(trim(text)) && /\bcast spells from the top of your library\b/i.test(at)) return { scope: 'by', by: 'play_from_zone' };
   return { unread: 'cost increase: ' + (text || at).slice(0, 160) };
 }
 /** cards.js buildDef: read every cost line and every cost effect of the def once. */

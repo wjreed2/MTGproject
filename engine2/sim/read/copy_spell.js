@@ -123,6 +123,9 @@ function classify(e, rd, w0, a, def) {
   // the condition the data kept as the effect's own words ("When you next cast …, copy …", "If this spell was cast from a
   // graveyard, copy that spell twice instead"): it is the effect's condition (e.condition), read by runList
   if (/^(?:when|if|whenever) [^,]+, (?:instead )?/.test(w) && e.condition && e.condition.text) w = w.replace(/^(?:when|if|whenever) [^,]+, /, '');
+  // T29: "… they may pay {2}. If they don't, you may copy that spell" (Wandering Archaic): the payment and its "if they don't" are
+  // the branch's the data put this under (its condition); the copy is ours
+  if (/^if they don'?t, /.test(w) && a && (a.effects || []).some(b => b && b.op === 'branch' && (b.sub || []).includes(e) && /\bmay pay (?:\{[^}]+\})+\. if they don'?t$/i.test(String((b.condition && b.condition.text) || '').trim()))) w = w.replace(/^if they don'?t, /, '');
   w = w.replace(/^(?:then|and|and then),? /, '').replace(/^instead /, '').replace(/ instead$/, '');
   if (/^you may /.test(w)) { rd.may = true; w = w.replace(/^you may /, ''); }
   // T26: "That player may copy this spell" (Chain of Smog: the target player), "If the player does, they may copy this spell"

@@ -432,6 +432,9 @@ function makeDriver(c, port, hs) {
         for (const part of sb.parts) {
           if (part.kind === 'life') continue;
           const cands = L.substCands(g, obj, part).filter(o => !used.has(o));
+          // T29: "have an opponent gain 3 life" (Invigorate): which opponent, the caster's choice
+          if (part.kind === 'opp_gain' && part.each) { subst.push({ part, objs: cands }); continue; }
+          if (part.kind === 'opp_gain' && cands.length) { const p = g.pilot.choosePlayerFor(g, cands, `gains ${part.life} life (${def.name}'s cost)`, { src: obj }); subst.push({ part, objs: [cands.includes(p) ? p : cands[0]] }); continue; }
           if (cands.length < part.n) { D.refuse(L.whyNotCast(g, obj, 'subst') || `${def.name}: you cannot ${part.text} now`, ev); return null; }
           // default: the least worth losing (tokens and lands aside, the smallest mana value)
           const dflt = cands.slice().sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0)).slice(0, part.n);
@@ -756,6 +759,7 @@ function makeDriver(c, port, hs) {
     },
     /** One part of a cost paid instead of the mana cost (life is in the cast's own cost). */
     paySubst(g, spell, part, objs) {
+      if (part.kind === 'opp_gain') { for (const p of objs) if (p && p.game && !p.game.eliminated) { g.note(`${p.game.name} gains ${part.life} life instead of a mana cost being paid`); p.game.gainLife(part.life); } return; }
       for (const o of objs) {
         if (part.kind === 'sacrifice' && o.zone === 'battlefield') { g.note(`sacrifice ${o.def.name} instead of paying a mana cost`); g.sacrifice(o); }
         else if (part.kind === 'exile' && o.zone === 'hand') { g.note(`exile ${o.def.name} from hand instead of paying a mana cost`); g.move(o, 'exile'); }

@@ -57,6 +57,14 @@ function readWords(s, e, a, kind, def) {
   if (e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && sub.length === 1 && sub0.op === 'pump' && sub0.pump) return { form: 'shares_type' };
   if (e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim())) return { form: 'tempted' };
   if (!s) return null;
+  // T29 (Demonic Junker): "for each player, destroy up to one target creature that player controls": one destroy with a target
+  // per player, all chosen as it goes on the stack (read/destroy.js form per_player, Dismantling Wave's), run once
+  if (/^for each (?:player|opponent), destroy up to one target [a-z ]+? that player controls$/.test(s) && sub.length === 1 && sub0.op === 'destroy' && !sub0.text && sub0.target && sub0.target.up_to && sub0.target.n_targets === 1) return { form: 'once' };
+  // T29 (Inventory Management): "For each Aura and Equipment you control, you may attach it to a creature you control": each
+  // such permanent its controller controls as it resolves, one at a time, onto a creature of theirs they choose (or none: may);
+  // run as read/attach.js form 'made_to_yours' for each (701.3: an Aura only where it could enchant, an Equipment a creature)
+  if ((m = /^for each (aura|equipment|aura and equipment|equipment and aura) you control, (you may )?attach it to a creature you control$/.exec(s)) && (!sub.length || (sub.length === 1 && sub0.op === 'attach' && /^(?:you may )?attach it to a creature you control\.?$/i.test(String(sub0.text || '').trim()))))
+    return { form: 'attach_each', kinds: m[1].split(' and '), may: !!m[2] };
   // T23 (Kefka, Dancing Mad): "Then each player who owns a spell you cast this way loses life equal to its mana value": the
   // spells the free cast before it cast (effects.js castFreeNow records ctx.castWay: each with its owner), one loss per spell
   if (/^(?:then )?each player who owns a spell you cast this way loses life equal to its mana value$/.test(s) && !sub.some(x => x.op !== 'lose_life')) return { form: 'cast_way_loss' };
