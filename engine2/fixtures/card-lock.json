@@ -180,9 +180,6 @@
      "the deck check never saw this work: Until end of turn, your life total can't change, and permanents you control gain hexproof and indestructible.",
      "the engine can't yet do: Until end of turn, your life total can't change, and permanents you control gain hexproof and indestructible."
     ],
-    "Folk Hero": [
-     "the engine can't yet do: Commander creatures you own have \"Whenever you cast a spell that shares a creature type with this creature, draw a card. This ability triggers only once each turn.\""
-    ],
     "Gisela, the Broken Blade": [
      "the deck check never saw this work: At the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares.",
      "the engine can't yet do: At the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares."
@@ -294,9 +291,6 @@
   "edhrec-hakbal-explore": {
    "hash": "156d28120e47e3a7a45ffa10a06b8f7171c91761",
    "problems": {
-    "Deeproot Historian": [
-     "the engine can't yet do: Merfolk and Druid cards in your graveyard have retrace."
-    ],
     "Deeproot Pilgrimage": [
      "the deck check never saw this work: Whenever one or more nontoken Merfolk you control become tapped, create a 1/1 blue Merfolk creature token with hexproof.",
      "the engine can't yet do: Whenever one or more nontoken Merfolk you control become tapped, create a 1/1 blue Merfolk creature token with hexproof."
@@ -1342,17 +1336,11 @@
     "Marionette Master": [
      "the engine can't yet do: Fabricate 3 (When this creature enters, put three +1/+1 counters on it or create three 1/1 colorless Servo artifact creature tokens.) Whenever an artifact you control is put into a graveyard from the battlefield, target opponent loses life equal to this creature's power."
     ],
-    "Passionate Archaeologist": [
-     "the engine can't yet do: Commander creatures you own have \"Whenever you cast a spell from exile, this creature deals damage equal to that spell's mana value to target opponent.\""
-    ],
     "Rain of Riches": [
      "the engine can't yet do: The first spell you cast each turn that mana from a Treasure was spent to cast has cascade."
     ],
     "Spinerock Knoll": [
      "the deck check never saw this work: {R}, {T}: You may play the exiled card without paying its mana cost if an opponent was dealt 7 or more damage this turn."
-    ],
-    "Theater of Horrors": [
-     "the engine can't yet do: {3}{R}: This enchantment deals 1 damage to target opponent or planeswalker."
     ],
     "Wild-Magic Sorcerer": [
      "the engine can't yet do: The first spell you cast from exile each turn has cascade."
@@ -1570,9 +1558,6 @@
     ],
     "Primevals' Glorious Rebirth": [
      "the deck check never saw this work: Return all legendary permanent cards from your graveyard to the battlefield."
-    ],
-    "Selvala, Heart of the Wilds": [
-     "the deck check never saw this work: Whenever another creature enters, its controller may draw a card if its power is greater than each other creature's power."
     ]
    }
   },
@@ -2986,9 +2971,6 @@
     "Firja's Retribution": [
      "the deck check never saw this work: II — Until end of turn, Angels you control gain \"{T}: Destroy target creature with power less than this creature's power.\""
     ],
-    "Folk Hero": [
-     "the engine can't yet do: Commander creatures you own have \"Whenever you cast a spell that shares a creature type with this creature, draw a card. This ability triggers only once each turn.\""
-    ],
     "Glorious Protector": [
      "the deck check never saw this work: When this creature enters, you may exile any number of non-Angel creatures you control until this creature leaves the battlefield."
     ],
@@ -3373,9 +3355,6 @@
     "Ravener": [
      "the deck check never saw this work: When this creature enters, target creature attacks target opponent this turn if able.",
      "the engine can't yet do: When this creature enters, target creature attacks target opponent this turn if able."
-    ],
-    "Shadow in the Warp": [
-     "the engine can't yet do: The first creature spell you cast each turn costs {2} less to cast."
     ],
     "The First Tyrannic War": [
      "the deck check never saw this work: I — You may put a creature card from your hand onto the battlefield.",
