@@ -7344,7 +7344,8 @@ class Game {
     const have = (obj.counters || {}).loyalty || 0;
     const out = [];
     for (const rec of d.loyaltyAbilities) {
-      if (!Number.isFinite(rec.loyalty)) { this.skip(d.frontName || d.name, 'loyalty ability with an X cost'); continue; }
+      // T21: "−X": any X from 0 to its loyalty (606.4: a cost of removing more counters than it has can't be paid); "+X" is none printed
+      if (!Number.isFinite(rec.loyalty)) { if (rec.loyaltyX !== -1) { this.skip(d.frontName || d.name, 'loyalty ability with an X cost'); continue; } if (rec.a.cost && rec.a.cost.sacrifice && !this.loyaltyFodder(obj, rec)) continue; out.push(rec); continue; }
       // "−2: Sacrifice an artifact. If you do, …": needs something to sacrifice that is worth less than what comes back.
       if (rec.a.cost && rec.a.cost.sacrifice && !this.loyaltyFodder(obj, rec)) continue;
       if (have + rec.loyalty >= 0) out.push(rec);
@@ -7370,8 +7371,11 @@ class Game {
     const effs = (a && a.effects) || [];
     this.emit('activates_ability', { obj, kind: kind || null, mana: effs.length > 0 && effs.every(e => e.op === 'add_mana'), tap: !!(a && a.cost && a.cost.tap), controller: 'you' });
   }
-  activateLoyalty(obj, rec) {
+  activateLoyalty(obj, rec, opts) {
     this.exercise(obj.def);
+    // T21: "−X": X chosen as the cost is paid (601.2b, 602.2b), 0 to the loyalty it has; the effects read it as the paid X (ctx.x)
+    let xLoy = null;
+    if (rec.loyaltyX === -1) { const have = Math.max(0, (obj.counters || {}).loyalty || 0); let n = opts && opts.x != null ? +opts.x : this.pilot.chooseLoyaltyX ? +this.pilot.chooseLoyaltyX(this, obj, rec, have) : have; n = Math.max(0, Math.min(have, Number.isFinite(n) ? Math.floor(n) : 0)); xLoy = n; rec = Object.assign({}, rec, { loyalty: -n }); }
     obj.used = obj.used || {}; if (obj.used.pw === this.turnKey) obj.used.pw2 = this.turnKey; obj.used.pw = this.turnKey; this.loyaltyKey = this.turnKey;
     const c = obj.counters = obj.counters || {};
     // a +N cost puts loyalty counters as a cost (counter replacements that say "an effect" do not apply: Doubling Season);
@@ -7382,6 +7386,7 @@ class Game {
     // "Whenever you activate a loyalty ability" (Ajani Unrelenting): it triggers as the ability is activated
     this.emit('activates_ability', { obj, loyalty: true, kind: 'loyalty', controller: 'you' }); this.flush();
     const ctx = { src: obj, activated: true, abilityText: rec.a.text || '' };
+    if (xLoy != null) { ctx.x = xLoy; ctx.xChosen = true; this.note(`    X = ${xLoy}`); }
     if (rec.a.cost && rec.a.cost.sacrifice) {
       const fodder = this.loyaltyFodder(obj, rec);
       if (fodder) { this.sacrifice(fodder); ctx.mayPay = { paid: true }; ctx.sacrificed = fodder; }

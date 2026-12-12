@@ -41,6 +41,8 @@ function interpretText(text) {
       rest = rest.replace(re, ' '); } }
   // P51b: "each creature that convoked it / this spell" (Venerated Loxodon, Zephyr Singer): the creatures Game#cast tapped for
   // convoke (obj.convokedWith), not the artifacts improvise tapped (702.51c)
+  // T21: "that's one or more colors" / "that are one or more colors" (Ugin, the Spirit Dragon; Ugin, the Ineffable): colored (105.2)
+  eat(/\b(?:that's|that is|that are) one or more colou?rs\b/g, (g, o) => (o.def.colors || []).length > 0);
   eat(/\b(?:that|which) convoked (?:it|this spell|this creature)\b/g, (g, o, src) => !!(src && src.convokedWith && src.convokedWith.includes(o)));
   // P13b (shared qualifiers, read before the older eats that would take 'blocking' / 'blocked' / 'attached to' alone):
   { const turnOf = g => (g.table ? g.table.turnId() : g.turnKey);
@@ -765,6 +767,15 @@ function ownAmount(g, r, ctx) {
     const opp = p.self ? null : p.opp; if (!opp) return 0;   // you are not attacked by your own creatures
     return g.bf.filter(o => o.attacking && g.isCreature(o) && g.attackPlan && g.attackPlan.get(o) === opp).length;
   }
+  // T21: the controller's library; creatures attacking the controller (an opponent's attack plan names this seat); the
+  // highest life total of the living players; the attacking creatures (only the active player attacks)
+  if (r.what === 'count' && r.count === 'libSize') return g.you.library.length;
+  if (r.what === 'count' && r.count === 'attackingYou') return (g.table ? g.table.games : [g]).filter(h => h !== g && !h.eliminated).reduce((k, h) => k + h.bf.filter(o => o.attacking && h.isCreature(o) && h.attackPlan && h.attackPlan.get(o) && h.attackPlan.get(o).game === g).length, 0);
+  if (r.what === 'lifeMax') return Math.max(...(g.table ? g.table.games.filter(h => !h.eliminated) : [g]).map(h => h.you.life));
+  if (r.what === 'among' && r.attacking) {
+    const vals = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.attacking && h.isCreature(o)).map(o => Math.max(0, h.chars(o)[r.stat])));
+    return r.agg === 'total' ? vals.reduce((a, b) => a + b, 0) : vals.length ? (r.agg === 'least' ? Math.min(...vals) : Math.max(...vals)) : 0;
+  }
   // T6: the Auras its controller controlled on the creature that died, as it last existed (Hateful Eidolon; trigger_leave.js snapshot)
   if (r.what === 'count' && r.count === 'diedAuras') { const o = ctx && ctx.evt && ctx.evt.obj, v = o && o.lki; return v && v.auraCtl ? v.auraCtl.filter(h => h === g).length : 0; }
   if (r.what === 'count' && r.count === 'oppsHand') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hand.length <= r.max).length;
@@ -1412,6 +1423,7 @@ function evalRd(g, rd, ctx, src) {
         case 'player_lost':                                   // any player, you included
           return g.table ? [g].concat(g.livingOpps().map(p => p.game).filter(Boolean)).some(x => x.lostThisTurn() >= rd.n) : (g.lostThisTurn() >= rd.n || g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= rd.n));
         case 'lost_none': return g.lostThisTurn() === 0;
+        case 'you_lost': return g.lostThisTurn() >= (rd.n || 1);   // T21 (Essence Channeler)
         case 'no_spell': return g.you.spellsThisTurn === 0;
         case 'spells_other': return (g.you.spellsThisTurn || 0) >= rd.n + (ctx && ctx.beforeCast ? 0 : 1);       // P29: the spell this is about is one of them
         case 'cast_kind': { const CS = require('./read/trigger_cast_spell'), f = CS.readSpellWords(rd.kind); if (f.unread) return undefined;

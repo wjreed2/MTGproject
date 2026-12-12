@@ -309,6 +309,8 @@ const READ = [
   // permanent was an artifact" (Foundry Helix): the permanent sacrificed to pay for this (an activation's cost: ctx.sacrificed;
   // a spell's additional cost: the spell's sacrificedFor), as it last existed on the battlefield (its card's types)
   [/^if the sacrificed (creature|permanent) was (?:an? )?([a-z]+)$/, m => { const kind = require('./discard').cardKind(m[2]); return kind ? { k: 'sac_was', kind } : null; }],
+  // T21: "as long as K-9 is untapped" (the card's own name, with a digit or a hyphen: WORDS' dash guard would take the tail's copy)
+  [/^as long as ([a-z][a-z0-9' ,-]*?) is (attacking|blocking|tapped|untapped)$/, m => (/^(?:it|this|that|enchanted|equipped)\b/.test(m[1]) ? null : { k: 'state_named', name: m[1], what: m[2] })],
 ];
 // P33: the P7 tail. Read only when nothing above and no WORDS / FLOW pattern knows the words, so a wording any listed part
 // reads today keeps its reading. (1) New patterns over state the game already tracks.
@@ -379,7 +381,9 @@ const READ_TAIL = [
   [/^(?:at the beginning of your upkeep, )?if you control (\w+) or more (artifact|creature|land|enchantment)s with the same name as one another$/, m => (num(m[1]) == null ? null : { k: 'same_name', n: num(m[1]), type: m[2] })],
   // life totals
   [/^if you have at least (\d+) life more than your starting life total$/, m => ({ k: 'life_start', more: +m[1] })],
-  [/^if your life total is greater than your starting life total$/, () => ({ k: 'life_start', more: 1 })],
+  [/^(?:if|as long as) your life total is greater than your starting life total$/, () => ({ k: 'life_start', more: 1 })],
+  // T21 (Elenda, Saint of Dusk): "as long as your life total is at least 10 greater than your starting life total"
+  [/^(?:if|as long as) your life total is at least (\w+) greater than your starting life total$/, m => (num(m[1]) == null ? null : { k: 'life_start', more: num(m[1]) })],
   [/^(?:if )?your life total is less than or equal to half your starting life total$/, () => ({ k: 'life_half' })],
   [/^if you have exactly (\w+) life$/, m => (num(m[1]) == null ? null : { k: 'life', cmp: '=', n: num(m[1]) })],
   [/^if your life total is (\w+) or less$/, m => (num(m[1]) == null ? null : { k: 'life', cmp: '<=', n: num(m[1]) })],
@@ -445,7 +449,8 @@ const READ_TAIL = [
   // the source named by its own name, as the activated reader lower-cases it: "if kitsa's power is 3 or greater", "if gerrard
   // capashen is attacking": the ability's own permanent (filter.js checks the name is the source's)
   [/^if ([a-z][a-z' ,-]*?)'s (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt_named', name: m[1], stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
-  [/^if ([a-z][a-z' ,-]*?) is (attacking|blocking|tapped|untapped)$/, m => (/^(?:it|this|that|enchanted|equipped)\b/.test(m[1]) ? null : { k: 'state_named', name: m[1], what: m[2] })],
+  // (T21: "as long as K-9 is untapped": a static's own condition; a name with digits)
+  [/^(?:if|as long as) ([a-z][a-z0-9' ,-]*?) is (attacking|blocking|tapped|untapped)$/, m => (/^(?:it|this|that|enchanted|equipped)\b/.test(m[1]) ? null : { k: 'state_named', name: m[1], what: m[2] })],
   // "if this creature is attacking or blocking" (Sawback Manticore), "if this creature is blocked" (Cinder Crawler)
   [/^if this creature is attacking or blocking$/, () => ({ k: 'state', who: 'self', what: 'in_combat' })],
   [/^if this creature is blocked$/, () => ({ k: 'state', who: 'self', what: 'blocked' })],
@@ -538,6 +543,10 @@ const READ_TAIL = [
   [/^if you didn'?t attack with a creature this turn$/, () => ({ k: 'turn', what: 'attacked', neg: true })],
   [/^if no creatures attacked this turn$/, () => ({ k: 'turn', what: 'any_attacked', neg: true })],
   [/^if this creature (did|didn'?t) attack this turn$/, m => ({ k: 'turn', what: 'self_attacked', neg: m[1] !== 'did' })],
+  // T21: "as long as it attacked this turn" (Agent Frank Horrigan: a static of its own), "if you've lost life this turn" /
+  // "as long as you've lost life this turn" (Essence Channeler): the controller lost any life this turn (Game#lostThisTurn)
+  [/^as long as (?:it|this creature) attacked this turn$/, () => ({ k: 'turn', what: 'self_attacked', neg: false })],
+  [/^(?:if|as long as) you(?:'ve| have)? lost life this turn$/, () => ({ k: 'turn', what: 'you_lost', n: 1 })],
   [/^if you discarded a card this turn$/, () => ({ k: 'turn', what: 'you_discarded' })],
   [/^if you didn'?t play a land this turn$/, () => ({ k: 'turn', what: 'land_played', neg: true })],
   [/^if this creature was dealt damage this turn$/, () => ({ k: 'turn', what: 'hurt', who: 'self' })],
