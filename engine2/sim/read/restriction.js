@@ -51,6 +51,9 @@ const spellTypes = s => lc(s).split(/\s+|,/).filter(w => /^(non)?(creature|artif
 const LOCKS = [
   [/your opponents can'?t cast spells during your turn|during your turn, your opponents can'?t cast spells/i, (m, t) => ({ kind: 'silence', acts: /during your turn, your opponents can'?t cast spells or activate abilities of ([a-z, ]+?)(?:\.|$)/i.test(t) ? permTypes(/activate abilities of ([a-z, ]+?)(?:\.|$)/i.exec(t)[1]) : null })],
   [/each opponent can cast spells only any time they could cast a sorcery/i, () => ({ kind: 'sorcery_only' })],
+  // T34: "unless their controller pays {W/P} for each of those creatures" (Norn's Annex): a Phyrexian pip per attacker (107.4f:
+  // {W} or 2 life, the payer's choice; Table#attackTaxCost)
+  [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{([wubrg])\/p\} for each\b/i, m => ({ kind: 'attack_tax', n: 0, phy: [m[1].toUpperCase()] })],
   [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{(\d+)\}/i, (m, t) => ({ kind: 'attack_tax', n: +m[1], untapped: /as long as (this creature|[^.,]+) is untapped, creatures can'?t attack you/i.test(t) })],
   // T28: Archangel of Tithes, "As long as this creature is attacking, creatures can't block unless their controller pays {1} for
   // each of those creatures" (509.1d: a cost to block, each blocking creature's controller; Table#blockTax, Table#payBlockTax).
@@ -262,7 +265,9 @@ function kwsFor(e, a) {
   if (k === 'other' && /^(?:it |enchanted (?:creature|permanent) )?can'?t (crew vehicles|transform)\.?$/.test(t.trim()) && /can'?t attack, block, or (?:crew vehicles|transform)\b/.test(lc(a && a.text))) return [/transform/.test(t) ? 'cant_transform' : 'cant_crew'];
   switch (k) {
     // P54e: the data keeps only the tail ("by artifact creatures", "this combat"): the ability's words say the rest
-    case 'cant_be_blocked': { const aw = lc(a && a.text); if (/^(?:this|that) combat\.?$/.test(t.trim()) && /can'?t be blocked (?:this|that) combat\b/.test(aw)) return ['unblockable'];
+    // T34: "that creature can't be blocked by creatures your opponents control" (Rikku): only an opponent ever blocks your
+    // creature (506.2, 509.1a), so it is unblockable
+    case 'cant_be_blocked': { const aw = lc(a && a.text); if (/^(?:(?:that creature|it|this creature) )?can'?t be blocked by creatures your opponents control(?: this turn)?\.?$/.test(t.trim())) return ['unblockable']; if (/^(?:this|that) combat\.?$/.test(t.trim()) && /can'?t be blocked (?:this|that) combat\b/.test(aw)) return ['unblockable'];
       return !t || KW_RE.cant_be_blocked.test(t) ? ['unblockable'] : blockLimit(t) ? [blockLimit(t)] : /^by /.test(t.trim()) && blockLimit(aw) ? [blockLimit(aw)] : null; }
     case 'cant_block': return !t || KW_RE.cant_block.test(t) ? ['cant_block'] : null;
     case 'cant_attack': return !t || KW_RE.cant_attack.test(t) ? ['cant_attack'] : null;
@@ -448,6 +453,40 @@ function loseKws(t, re) {
 function onResolution(e, at, ot) {
   const t = String(e.text || '').trim(), k = e.restriction_kind, who = e.target && e.target.who;
   let m;
+  // T34: "Permanents enter tapped this turn." (Due Respect), "Lands you control enter tapped this turn." (Nahiri's Lithoforming):
+  // a rule for the rest of the turn (Table#etTurnRules, Game#move as a permanent enters; 614.1c / 611.2c: later arrivals too)
+  if (k === 'enters_tapped' && e.duration === 'eot') {
+    const ss = String(t || at || '').split(/(?<=\.)\s+|\n/).map(x => x.trim().toLowerCase()).filter(x => /\benter (?:the battlefield )?tapped this turn\.?$/.test(x));
+    if (ss.length === 1) { const em = /^(permanents|lands you control|creatures you control|permanents you control)\s+enter (?:the battlefield )?tapped this turn\.?$/.exec(ss[0]);
+      return em ? { form: 'et_turn', etTypes: /^lands/.test(em[1]) ? ['land'] : /^creatures/.test(em[1]) ? ['creature'] : null, etMine: /you control/.test(em[1]) } : { form: 'et_turn', unread: ss[0] }; }
+  }
+  // T36: "Spells you control can't be countered by blue or black spells this turn" (Autumn's Veil): Table#uncounterable with
+  // the countering spell's colours (an ability, or a spell of another colour, still counters)
+  if (k === 'cant_be_countered' && e.duration === 'eot' && /^by (?:[a-z]+ or )?[a-z]+ spells$/.test(t.toLowerCase())) {
+    const s = String(at || '').toLowerCase().split(/(?<=\.)\s+|\n|,? and /).map(x => x.trim()).find(x => /can'?t be countered by/.test(x)) || '';
+    const cm = /^spells you control can'?t be countered by (white|blue|black|red|green)(?: or (white|blue|black|red|green))? spells this turn\.?$/.exec(s);
+    return cm ? { form: 'uncounterable', byColours: [COLW[cm[1]]].concat(cm[2] ? [COLW[cm[2]]] : []) } : { form: 'uncounterable', byColours: null, unread: s || t };
+  }
+  // T36: "creatures you control can't be the targets of blue or black spells [your opponents control] this turn" (Autumn's
+  // Veil, Display of Dominance): a rule for the rest of the turn on every such permanent, later arrivals too (Table#tgtTurnRules,
+  // effects.js cardTgtBlocks). Uncoloured forms ("spells or abilities your opponents control") stay the hexproof grant.
+  if (k === 'cant_be_targeted' && e.duration === 'eot' && /\b(?:white|blue|black|red|green)\b/.test(t.toLowerCase())) {
+    const s = String(at || '').toLowerCase().split(/(?<=\.)\s+|\n|,? and /).map(x => x.trim().replace(/^•\s*/, '')).find(x => /can'?t be the targets? of/.test(x)) || '';
+    const cm = /^(creatures|permanents) you control can'?t be the targets? of (white|blue|black|red|green)(?: or (white|blue|black|red|green))? spells( your opponents control)? this turn\.?$/.exec(s);
+    return cm ? { form: 'tgt_turn', tgtTypes: cm[1] === 'creatures' ? ['creature'] : null, colours: [COLW[cm[2]]].concat(cm[3] ? [COLW[cm[3]]] : []), opps: !!cm[4] } : { form: 'tgt_turn', unread: s || t };
+  }
+  // T36: "The next time target creature adapts this turn, it adapts as though it had no +1/+1 counters on it." (Biomancer's
+  // Familiar): a mark on the target for this turn; the next adapt's "no +1/+1 counters" test is true once (effects.js runList)
+  // T36: "Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells and
+  // abilities you control as though they didn't have hexproof." (Detection Tower): Table#hexOkTurn for the rest of the turn
+  if (/^can be the targets of spells and abilities you control as though they didn'?t have hexproof\.?$/i.test(t)) {
+    const w = String(at || '').toLowerCase().replace(/^[^:]*:\s*/, '').trim();
+    return /^until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells and abilities you control as though they didn'?t have hexproof\.?$/.test(w) ? { form: 'hex_ok_turn' } : null;
+  }
+  if (/^the next time target creature adapts this turn, it adapts as though it had no \+1\/\+1 counters on it\.?$/i.test(t) && e.target && e.target.n_targets === 1) return { form: 'adapt_free' };
+  // T36: "you choose which creatures block this combat and how those creatures block" (Odric, Master Tactician; 509.1 as
+  // changed by the effect): Table#blockChooser, used by Table#declareBlocks for this combat's block declaration
+  if (/^you choose which creatures block this combat and how those creatures block\.?$/i.test(t)) return { form: 'block_chooser' };
   if (/\byou get an emblem with "you have no maximum hand size\.?"/i.test(t) && who === 'you') return { form: 'emblem_nomax' };
   // A spell's "You have no maximum hand size for the rest of the game" / "until your next turn" (Wisdom of Ages, Praetor's
   // Counsel, Sea Gate Restoration; Enter the Infinite, Deep Space Scan; 402.2): Game#noMaxHand through rd.until. The data
@@ -661,6 +700,14 @@ function read(e, a, def, where) {
   // T31: a conditional self rule the card-level entry reads (condRule above): Game#cardAttackWhy / Table#cardRules honour it,
   // condition included; not a granted keyword
   if (!rd.form && def && where === 'static' && e.condition && condRule(def, at)) { rd.form = 'by'; rd.by = 'card_rule'; rd.kws = null; rd.condRead = true; }
+  // T36: "As long as enchanted creature is face down, it can't be turned face up" (Unable to Scream), "Permanents your
+  // opponents control can't be turned face up during your turn" (Karlov Watchdog): Game#faceUpBanned (every way of turning it up)
+  if (!rd.form && where === 'static' && /^(?:it )?can'?t be turned face up$/.test(lc(e.text).trim())) {
+    const w = lc(at).trim().replace(/\.$/, '');
+    if (/^as long as enchanted creature is face down, it can'?t be turned face up$/.test(w)) { rd.form = 'faceup_ban'; rd.faceUp = { enchanted: true }; rd.condRead = true; }
+    else if (/^permanents your opponents control can'?t be turned face up during your turn$/.test(w)) { rd.form = 'faceup_ban'; rd.faceUp = { opps: true, yourTurn: true }; }
+    else rd.unread = 'face-up ban: ' + w;
+  }
   const r = !rd.form && (onResolution(e, at, ot) || onceOf(e, a, at, String(e.text || at), def));
   if (r) { Object.assign(rd, r); if (where === 'static' && (rd.st || readByPrinted(e, a, def))) delete rd.unread; }   // a static is read by its class, not by a resolution form
   // P23b: "… loses all abilities" is a layer-6 change (613.1f): read/change_type.js loseShape, applied by layers.js
@@ -673,7 +720,7 @@ function read(e, a, def, where) {
   } else if (!isStatic && !rd.unread && !rd.form && !readByPrinted(e, a, def)) rd.unread = (e.text || at).slice(0, 140) || '(no words)';
   // "This artifact can't be sacrificed" / "Spells and abilities your opponents control can't cause you to sacrifice
   // permanents": read by read/sacrifice_forced.js (def.rdSac, Game#sacProtected)
-  if (rd.unread && e.restriction_kind === 'cant_be_sacrificed' && require('./sacrifice_forced').protectLine(e.text || at, def)) { delete rd.unread; rd.form = 'by'; rd.by = 'sacrifice_forced'; }
+  if (rd.unread && e.restriction_kind === 'cant_be_sacrificed' && (require('./sacrifice_forced').protectLine(e.text || at, def) || (at && require('./sacrifice_forced').protectLine(at, def)))) { delete rd.unread; rd.form = 'by'; rd.by = 'sacrifice_forced'; }   // T36: the data's paraphrase ('these tokens'), then the printed line
   // "Players may spend mana as though it were mana of any color" (Mycosynth Lattice), "You can spend mana of any type to cast
   // creature spells" (Vizier of the Menagerie): read/spend_any.js, Game#spendAnyFor
   if (rd.unread && where === 'static') { const sp = require('./spend_any').read(e.text || at); if (sp && !sp.unread) { delete rd.unread; rd.form = 'spend_any'; Object.defineProperty(rd, 'spend', { value: sp, enumerable: false, writable: true, configurable: true }); } }
@@ -1208,7 +1255,7 @@ function atkCard(r, def) {
   // "Defender" / "Defender, flying" filed as a restriction: the keyword's own part (Game#cantAttackWhy reads the keyword).
   if (/^defender(?:,|$)/.test(t) && kws.has('defender')) return { form: 'by', by: 'keyword' };
   // Propaganda, Collective Restraint: an attack tax on the players attacking you (Table#attackTax reads the card's lock).
-  if (/^creatures can'?t attack you unless their controller pays\b/.test(t)) {
+  if (/^creatures can'?t attack you (?:or planeswalkers you control )?unless their controller pays\b/.test(t)) {
     const lk = locksIn(r.text).find(l => l.kind === 'attack_tax');
     return lk ? { form: 'by', by: 'attack_tax' } : { unread: r.text };
   }

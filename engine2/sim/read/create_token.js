@@ -368,6 +368,10 @@ function read(e, a, def, where, ptext, prev, effs) {
   // T19: "Then choose a third player to create two Treasure tokens" (Gluntch): a player the controller chooses (not a target;
   // "second / third": one not chosen before by this ability)
   else if (/^(?:then )?choose a (?:(second|third) )?player to create\b/.test(t)) { rd.who = 'chosen_player'; rd.distinct = /^(?:then )?choose a (?:second|third) /.test(t) || undefined; }
+  // T34: "Choose an opponent. You and that player each create …" (Sylvan Offering): the data splits it into your token and a
+  // word-less twin at target_opponent; the twin is the opponent chosen as it resolves (effects.js chooseOppNow: not a target,
+  // each "Choose an opponent." its own choice), on that player's battlefield
+  else if (!t && (e.target && e.target.who) === 'target_opponent' && (() => { const p = prev; return !!p && p.op === 'create_token' && /^choose an opponent\. you and that player each create\b/.test(lc(norm(p.text))) && JSON.stringify(p.token || null) === JSON.stringify(tok); })()) rd.who = 'chosen_opp';
   // "enchanted opponent creates a Clue token, a Food token, and a Junk token" (Overencumbered): the player this Aura enchants
   else if (/^enchanted (?:opponent|player) creates\b/.test(t) || /^enchanted (?:opponent|player)$/.test(String((e.target && e.target.object && e.target.object.text) || '').toLowerCase())) rd.who = 'enchanted';
   // ── how many: "X, the number of …" (the data keeps the X in front): the amount itself ──

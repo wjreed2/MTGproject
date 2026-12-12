@@ -1047,6 +1047,7 @@ class Game {
     opts = opts || {};
     const from = obj.zone;
     if (obj.discardKey) obj.discardKey = null;   // K6b: a new object (400.7); Game#discard stamps it again
+    if (to === 'exile' && from === 'battlefield' && this.table && this.trigTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be exiled (a triggered ability you control)`); return false; }   // T36 (The Master, Multiplied)
     if (obj.uncounterable && from === 'stack' && to !== 'stack') obj.uncounterable = false;   // T23: a spell's "can't be countered" ends with the spell (400.7)
     // P54k: "Creature cards in graveyards can't enter the battlefield" (Grafdigger's Cage) and the like: it stays where it is.
     if (to === 'battlefield' && from !== 'battlefield' && this.table && obj.def) { const w = this.table.enterBanWhy(this, obj, from); if (w) { this.note(`    ${obj.def.name} can't enter the battlefield (${w})`); return false; } }
@@ -1379,6 +1380,7 @@ class Game {
     // "enters tapped", an opponent's lock and an effect's "put it onto the battlefield tapped" (P44).
     const untapLand = obj.def.isLand && (this.rules().landsUntapped || (this.rules().landsUntappedSubs || []).some(x => F.hasSub(this, obj, x)));
     obj.tapped = !untapLand && (!!opts.tapped || this._entersTapped(obj));
+    if (!obj.tapped && !untapLand && this.table && this.table.etTurnRules) { const k = this.table.turnId(); if (this.table.etTurnRules.some(x => x.key === k && (!x.by || x.by === this) && (!x.types || x.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t)))))) obj.tapped = true; }   // T34: "… enter tapped this turn"
     if (!obj.tapped && !untapLand && this.table) { const et = this.table.locked(this, 'enter_tapped'); if (et && et.some(x => x.o !== obj && (!x.l.nonbasic || !obj.def.supertypes.has('basic')) && (!x.l.snow || obj.def.supertypes.has('snow')) && (!x.l.notSub || !F.hasSub(this, obj, x.l.notSub)) && (!x.l.notType || !obj.def.types.has(x.l.notType)) && (x.l.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))) || (x.l.landsNonbasic && obj.def.isLand && !obj.def.supertypes.has('basic'))))) obj.tapped = true; }
     if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
     // Everything it enters with is one counter event (614.1c, 122.6): gathered here and put once, below (Game#putCounters),
@@ -1729,11 +1731,19 @@ class Game {
     for (const c of cards) this.emit('mill', { obj: c, batch, n: cards.length });
     return cards;
   }
-  sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) this.sacTurn.words.add(w); this.note(`sacrifice ${obj.def.name}`); this.move(obj, 'graveyard', { commanderChoice: true }); this.emit('sacrifice', { obj }); return true; }   // a commander: graveyard first, its owner chooses (903.9a)
+  /** T36 (The Master, Multiplied; def.rdSac.trigTokens): is this creature token of ours kept from a sacrifice or exile because a
+   *  triggered ability we control is what causes it (`trig`: the cause is known to be one; else the resolving stack item)? */
+  trigTokenSafe(obj, trig) {
+    if (!obj || !obj.isToken || obj.zone !== 'battlefield' || (obj.home && obj.home !== this) || !this.isCreature(obj)) return false;
+    if (!trig) { const it = this.table && this.table.resolving; if (!it || !it.trigger || it.g !== this) return false; }
+    return this.bf.some(o => o.def.rdSac && o.def.rdSac.trigTokens && !o.phased && !o.neutered && !o.faceDown);
+  }
+  sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (this.trigTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be sacrificed (a triggered ability you control)`); return false; } if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) this.sacTurn.words.add(w); this.note(`sacrifice ${obj.def.name}`); this.move(obj, 'graveyard', { commanderChoice: true }); this.emit('sacrifice', { obj }); return true; }   // a commander: graveyard first, its owner chooses (903.9a)
   /** Can't this permanent be sacrificed to an effect of `by`'s? (read/sacrifice_forced.js def.rdSac: "This artifact can't be
    * sacrificed"; "Spells and abilities your opponents control can't cause you to sacrifice permanents", Sigarda.) */
   sacProtected(obj, by) {
     if (obj.def.rdSac && obj.def.rdSac.self) return true;
+    if (this.trigTokenSafe(obj)) return true;   // T36: a triggered ability we control is resolving (The Master, Multiplied)
     for (const h of (this.table ? this.table.games : [this])) if (h.bf.some(e => e.attachedTo === obj && e.def.rdSac && e.def.rdSac.equipped && !e.phased && !e.neutered)) return true;   // T33: Assault Suit
     if (by && by !== this) for (const o of this.bf) if (o.def.rdSac && o.def.rdSac.fromOpps && !o.phased) return true;
     return false;
@@ -2124,8 +2134,8 @@ class Game {
   targetOpp() {
     // While a target is being chosen (effects.chosenPlayer sets tpTargeting): only an opponent who can be targeted (702.11b).
     if (this.tpTargeting) {
-      if (this.thatOpp && !this.thatOpp.dead && !this.thatOpp.game.playerHexproof()) return this.thatOpp;
-      let best = null; for (const o of this.opps) if (!o.dead && !o.game.playerHexproof() && (!best || o.life < best.life)) best = o; return best;
+      if (this.thatOpp && !this.thatOpp.dead && !this.thatOpp.game.playerHexproof(this)) return this.thatOpp;
+      let best = null; for (const o of this.opps) if (!o.dead && !o.game.playerHexproof(this) && (!best || o.life < best.life)) best = o; return best;
     }
     return this.thatOpp && !this.thatOpp.dead ? this.thatOpp : this.focusOpp();
   }
@@ -2138,7 +2148,8 @@ class Game {
    * you takes none, life can't be paid. `lifeLock` = the turnSeq it lasts through ("until your next turn").
    */
   lifeFrozen() { return !!this.shielded || (this.lifeLock != null && (this.turnSeq || 0) <= this.lifeLock) || (this.lifeLockEot != null && this.lifeLockEot === (this.table ? this.table.turnId() : 'solo')) || this._rdFlag('lifeFixed'); }   // + Platinum Emperion (printed, read/restriction.js)
-  playerHexproof() { return !!(this.youHexproof && this.table && (this.youHexproof === 'next' || this.youHexproof === this.table.turnId())) || !!this.you.protected || this.playerShroud() || this.playerStatic('player_hexproof_static'); }   // protection from everything (702.16b) too
+  playerHexproof(by) { if (by && by !== this && this.table && this.table.hexOkTurn(by) && !this.you.protected && !this.playerShroud()) return false;   // T36: Detection Tower (Table#hexOkTurn) lifts hexproof for `by`
+    return !!(this.youHexproof && this.table && (this.youHexproof === 'next' || this.youHexproof === this.table.turnId())) || !!this.you.protected || this.playerShroud() || this.playerStatic('player_hexproof_static'); }   // protection from everything (702.16b) too
   /**
    * "You have shroud" (Solitary Confinement; 702.18a/b): while such a permanent of this player's is on the battlefield, the
    * player can't be the target of spells or abilities at all — their opponents' (playerHexproof) nor their own (the
@@ -2179,7 +2190,7 @@ class Game {
     return false;
   }
   /** The opponents this player may target now (an opponent with hexproof is not one). */
-  targetableOpps() { return this.livingOpps().filter(p => !p.game.playerHexproof()); }
+  targetableOpps() { return this.livingOpps().filter(p => !p.game.playerHexproof(this)); }
   /** An opponent draws cards (their draw step, or one of your effects). */
   oppDraw(opp, n, info) {
     if (!opp || opp.dead || n <= 0) return;
@@ -6862,7 +6873,7 @@ class Game {
       X({ equipBase: base, equipHosts: hosts, equipHost: best });
       cost.generic = this.equipHostCost(base, rd, best).generic;
     }
-    { const gc = this.groupAbilityCut(obj, 1); if (gc && cost.generic + cost.pips.length > 1) cost.generic = Math.max(0, cost.generic - Math.min(gc, cost.generic + cost.pips.length - 1)); }   // (Training Grounds: never below one mana)
+    { const gc = this.groupAbilityCut(obj, 1, isManaAbility(a)); if (gc && cost.generic + cost.pips.length > 1) cost.generic = Math.max(0, cost.generic - Math.min(gc, cost.generic + cost.pips.length - 1)); }   // (Training Grounds: never below one mana)
     { const g0 = this.groupAbilityCut(obj, 0); if (g0) cost.generic = Math.max(0, cost.generic - g0); }   // (Blossoming Tortoise: no floor, generic only)
     const gyX = extra && extra.gyExile && extra.gyExile.x ? extra.gyExile : null;    // "Exile X cards from your graveyard"
     if (cost.x) {
@@ -7551,7 +7562,9 @@ class Game {
     const ctx = { src: obj, activated: true, abilityText: rec.a.text || '' };
     if (xLoy != null) { ctx.x = xLoy; ctx.xChosen = true; this.note(`    X = ${xLoy}`); }
     if (rec.a.cost && rec.a.cost.sacrifice) {
-      const fodder = this.loyaltyFodder(obj, rec);
+      let fodder = this.loyaltyFodder(obj, rec);
+      // T34: the person chooses what they sacrifice (any creature the words allow, not only the AI's cheapest)
+      if (fodder && this.isHuman && this.pilot.chooseSacrifice) { const f = Object.assign({}, rec.a.cost.sacrifice, { controller: null }), cands = this.bf.filter(o => o !== obj && F.matches(this, f, o, obj)); if (cands.length > 1) { const pick = [].concat(this.pilot.chooseSacrifice(this, cands, 1, obj) || [])[0]; if (cands.includes(pick)) fodder = pick; } }
       if (fodder) { this.sacrifice(fodder); ctx.mayPay = { paid: true }; ctx.sacrificed = fodder; }
     }
     this._ability(obj, obj.def.name, rec.a.effects, ctx);
@@ -7562,16 +7575,16 @@ class Game {
   /** "Discard this card: …" (cycling and its variants, channel). Returns { plan, cost } or null. */
   /** "Ninjutsu / equip abilities you activate cost {1} less": the total cut for that kind of ability. */
   /** "Activated abilities of creatures [you control] cost {N} less" (read/cost.js by 'group'): the cut for this object's ability, any seat's. */
-  groupAbilityCut(obj, floor) {
+  groupAbilityCut(obj, floor, isMana) {
     // the cuts of this floor (1: "can't reduce the mana in that cost to less than one mana"; 0: none) that fit this permanent
     let n = 0;
-    const fits = t => (t === 'creature' ? this.isCreature(obj) : t === 'land' ? this.isLandObj(obj) : obj.def.types.has(t));
+    const fits = t => (t === 'any' ? true : t === 'creature' ? this.isCreature(obj) : t === 'land' ? this.isLandObj(obj) : obj.def.types.has(t));   // T36 'any': Zirda
     for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) {
       if (o.neutered) continue;
       for (const r of o.def.statics) for (const e of r.a.effects || []) {
         if (e.op !== 'cost_reduction') continue;
         const rd = RC.read(e, r.a, o.def);
-        if (rd.by === 'group' && (!rd.mine || h === this) && (rd.floor || 0) === (floor == null ? 1 : floor) && (rd.types || ['creature']).some(fits)) n += rd.n;
+        if (rd.by === 'group' && (!rd.mine || h === this) && (rd.floor || 0) === (floor == null ? 1 : floor) && (rd.types || ['creature']).some(fits) && !(isMana && (rd.types || []).includes('any'))) n += rd.n;   // T36: Zirda's 'that aren't mana abilities'
       }
     }
     return n;
@@ -8008,6 +8021,7 @@ class Game {
   faceUpCost(obj) {
     const fd = obj.faceDown;
     if (!fd || obj.zone !== 'battlefield') return null;
+    if (this.faceUpBanned(obj)) return null;
     const m = morphOf(fd.def);
     if (m) return m;
     // A manifested or cloaked creature card: for its mana cost.
@@ -8032,8 +8046,23 @@ class Game {
    * Turn a face-down permanent face up (a special action: no stack, and it does not enter again). Megamorph
    * adds a +1/+1 counter; "as this is turned face up" replacements apply; "when this is turned face up" triggers.
    */
+  /** T36: a static "can't be turned face up" on any permanent (read/restriction.js rd.form 'faceup_ban'): Unable to Scream on
+   *  the face-down creature it enchants, Karlov Watchdog on its opponents' permanents during its controller's turn. */
+  faceUpBanned(obj) {
+    const T = this.table, games = T ? T.games.filter(h => !h.eliminated) : [this];
+    for (const h of games) for (const o of h.bf) {
+      if (o.neutered || o.faceDown || !(o.def.statics || []).length) continue;
+      for (const rec of o.def.statics) { const a = rec.a || rec;
+        for (const e of a.effects || []) { if (!e || e.op !== 'restriction') continue;
+          const rd = RS.of(e, a, 'static'), f = rd && rd.form === 'faceup_ban' && rd.faceUp; if (!f) continue;
+          if (f.enchanted && o.attachedTo === obj) return true;
+          if (f.opps && (obj.home || this) !== h && (!f.yourTurn || (T && T.active === h))) return true; } }
+    }
+    return false;
+  }
   turnFaceUp(obj, how) {
     if (!obj.faceDown || obj.zone !== 'battlefield') return false;
+    if (this.faceUpBanned(obj)) { this.note(`    it can't be turned face up`); return false; }
     const real = obj.faceDown.def;
     obj.faceDown = null; obj.def = real; obj.turnedUpKey = this.turnKey;
     this.dirty();
@@ -8820,7 +8849,7 @@ const MYRIAD_REC = { a: { kind: 'triggered', trigger: { event: 'attack', control
       if (!t) break;
       t.attacking = true; t.attackedKey = g.turnKey; if (g.combat) g.combat.attackers.push(t); if (g.attackPlan) g.attackPlan.set(t, p); g.noteDefending(t); made.push(t);
     }
-    if (made.length) { g.note(`    myriad: ${made.length} token cop${made.length > 1 ? 'ies' : 'y'} of ${o.def.name} attack the other opponents`); g.afterCombat.push(() => { for (const t of made) if (t.zone === 'battlefield') g.move(t, 'exile'); }); }
+    if (made.length) { g.note(`    myriad: ${made.length} token cop${made.length > 1 ? 'ies' : 'y'} of ${o.def.name} attack the other opponents`); g.afterCombat.push(() => { for (const t of made) if (t.zone === 'battlefield' && !(t.home || g).trigTokenSafe(t, true)) g.move(t, 'exile'); }); }   // T36: myriad's exile is a triggered ability (The Master, Multiplied)
     g.dirty();
   } };
 // Mentor (702.134a): "Whenever this creature attacks, put a +1/+1 counter on target attacking creature with lesser power."

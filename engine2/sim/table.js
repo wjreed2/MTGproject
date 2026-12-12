@@ -22,7 +22,7 @@ const { Game } = require('./game');
 const F = require('./filter');
 const PV = require('./prevent');
 const { makeOpponent } = require('./opponent');
-const { planPayment } = require('./mana');
+const { planPayment, parseCost } = require('./mana');
 const effects = require('./effects');
 
 const MAX_TRIGGERS = 20000;
@@ -467,7 +467,10 @@ class Table {
     return null;
   }
   /** P54k: may seat `g`'s spells and abilities target `x` though it has hexproof (lock hex_ok on x's controller)? */
-  hexOk(g, x) { const xh = x.home || g; return this.locksOn(xh).some(({ l, s }) => l.kind === 'hex_ok' && (!l.mine || s === g)); }
+  hexOk(g, x) { const xh = x.home || g; return (xh !== g && xh.isCreature(x) && this.hexOkTurn(g)) || this.locksOn(xh).some(({ l, s }) => l.kind === 'hex_ok' && (!l.mine || s === g)); }
+  /** T36: "Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells and
+   *  abilities you control as though they didn't have hexproof" (Detection Tower; read/restriction.js form hex_ok_turn) for `g`. */
+  hexOkTurn(g) { return !!(this.hexOkTurns && this.hexOkTurns.some(r => r.key === this.turnId() && r.by === g)); }
   locked(g, kind) { const ls = this.locksOn(g); if (!ls.length) return null; const f = ls.filter(x => x.l.kind === kind); return f.length ? f : null; }
   /**
    * Split second (702.61a): the topmost spell on the stack with split second (a copy of one has it too, 707.10), or null.
@@ -564,7 +567,9 @@ class Table {
     return n;
   }
   /** Mana per creature seat `ag` must pay to attack seat `dg` (Propaganda, Ghostly Prison). */
-  attackTax(ag, dg) { let n = 0; for (const { l, s } of this.locksOn(ag)) if (l.kind === 'attack_tax' && s === dg) n += l.n; return n; }
+  attackTax(ag, dg) { let n = 0; for (const { l, s } of this.locksOn(ag)) if (l.kind === 'attack_tax' && s === dg) n += l.n + (l.phy || []).length; return n; }
+  /** T34: the tax per attacker as a cost: generic {N}s and Phyrexian pips (Norn's Annex {W/P}: Game#phyChoice, {W} or 2 life). */
+  attackTaxCost(ag, dg) { let s = ''; for (const { l, s: o } of this.locksOn(ag)) if (l.kind === 'attack_tax' && o === dg) { if (l.n) s += '{' + l.n + '}'; for (const c of l.phy || []) s += '{' + c + '/P}'; } return parseCost(s); }
   /**
    * T28: mana seat `dg` pays for each creature it blocks with (509.1d): Archangel of Tithes' "As long as this creature is
    * attacking, creatures can't block unless their controller pays {1} for each of those creatures" (lock block_tax, read/
@@ -643,10 +648,12 @@ class Table {
     for (const a of attackers) {
       const p = g.attackPlan && g.attackPlan.get(a), n = p ? this.attackTax(g, p.game) : 0;
       if (!n) { out.push(a); continue; }
-      const plan = planPayment({ generic: n, pips: [] }, g.you.pool, g.sourcesFor(null).filter(x => x.obj !== a));
+      const srcs = g.sourcesFor(null).filter(x => x.obj !== a), cost = g.phyChoice(this.attackTaxCost(g, p.game), a, c => planPayment(c, g.you.pool, srcs));
+      const plan = cost && planPayment(cost, g.you.pool, srcs);
       if (!plan) { g.attackPlan.delete(a); continue; }
       g.pay(plan);
-      g.note(`  pay {${n}} for ${a.def.name} to attack ${p.game.name}`);
+      if (cost.life) g.loseLife(cost.life, { pay: true });
+      g.note(`  pay ${cost.generic ? '{' + cost.generic + '}' : ''}${cost.pips.map(c => '{' + c + '}').join('')}${cost.life ? ' and ' + cost.life + ' life' : ''} for ${a.def.name} to attack ${p.game.name}`);
       out.push(a);
     }
     return out;
@@ -770,8 +777,10 @@ class Table {
     } finally { this.running = false; this.holder = null; }
   }
   /** "Can't be countered", on the card itself or granted by its controller's permanents (Destiny Spinner). */
-  uncounterable(item) {
+  uncounterable(item, bySpell) {
     const d = item.obj.def;
+    // T36: "Spells you control can't be countered by blue or black spells this turn" (Autumn's Veil): only a spell of those colours
+    { const u = item.g.uncounterableBy; if (u && u.key === this.turnId() && bySpell && bySpell.def && (bySpell.def.colors || []).some(c => u.colours.includes(c))) return true; }
     if (item.obj.uncounterable || (item.g.uncounterableKey && item.g.uncounterableKey === this.turnId())) return true;   // a v7 one-shot cant_be_countered
     if (RS.rdr(d).uncounterable) return true;
     for (const o of item.g.bf) {
@@ -809,7 +818,7 @@ class Table {
     const i = this.stack.indexOf(item);
     if (i < 0 || item.kind !== 'spell') return false;
     const g = item.g, obj = item.obj, nc = !!(opts && opts.notCounter);
-    if (!nc && this.uncounterable(item)) { (by || g).note(`    ${obj.def.name} can't be countered`); return false; }
+    if (!nc && this.uncounterable(item, opts && opts.bySpell)) { (by || g).note(`    ${obj.def.name} can't be countered`); return false; }
     this.stack.splice(i, 1);
     g.note(`    ${obj.def.name} is ${nc ? 'exiled' : 'countered'}`);
     if (by && !nc) by._emit('countered_spell', { obj, controller: 'you' });
@@ -1071,11 +1080,18 @@ class Table {
   }
   declareBlocks(ag, assignments) {
     const out = new Map();
+    try { return this._declareBlocks(ag, assignments, out); } finally { if (this.blockChooser && this.blockChooser.by === ag) this.blockChooser = null; }   // T36: one combat
+  }
+  _declareBlocks(ag, assignments, out) {
     const byDef = new Map();
     for (const [att, opp] of assignments) { if (!opp || opp.dead) continue; if (!byDef.has(opp.game)) byDef.set(opp.game, []); byDef.get(opp.game).push(att); }
     for (const [dg, atts] of byDef) {
       const cmd = new Map(atts.map(a => [a, a.isCommander ? (ag.opps.find(p => p.game === dg).cmdDmg || 0) : null]));
-      const blocks = dg.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd });
+      // T36: "you choose which creatures block this combat and how" (Odric; Table#blockChooser): the attacking player declares the
+      // defender's blocks. The AI declares none; the person is asked for each defending player. Requirements below still apply.
+      const bc = this.blockChooser && this.blockChooser.key === this.turnId() && this.blockChooser.by === ag ? ag : null;
+      const blocks = bc ? (ag.isHuman && ag.pilot.chooseBlocks ? ag.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd, chooser: ag }) : new Map()) : dg.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd });
+      if (bc) dg.note(`  ${ag.name} chooses how ${dg.name}'s creatures block`);
       let one = !!this.locked(dg, 'one_blocker');                    // Silent Arbiter: one blocker each combat, for anyone
       // Block requirements (509.1c): a creature of the defender's that must block blocks if it can (the pilot's choice is kept
       // where it already blocks; else the first attacker it can block).
