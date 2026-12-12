@@ -299,6 +299,9 @@ function grammar(rd, w) {
   obj = obj.replace(/\s+under your control$/, () => { rd.control = 'you'; return ''; });
   if (!objectOf(rd, obj)) return 'object: ' + obj;
   after = eatMods(rd, after);
+  // T101: "return it to your hand unless target opponent pays 3 life" (Athreos, God of Passage): the opponent's choice is the
+  // condition's (read/branch.js other_sac with life; effects.js runList asks that opponent before the return)
+  if (/^unless target opponent pays \w+ life$/.test(after) && ((require('./branch').read({ text: after }) || {}).k === 'other_sac')) after = '';
   if (after) return 'after: ' + after;
   if (rd.controlUnread) return 'after: under their control';
   return null;

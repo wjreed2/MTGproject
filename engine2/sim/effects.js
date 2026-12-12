@@ -10389,7 +10389,7 @@ function runList0(g, list, ctx) {
         const opp = tgt || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp : null);
         if (!opp || !g.table) { skip(g, ctx, 'unless they sacrifice: no opponent the ability is about'); ctx.prevDid = false; continue; }
         const amt = os.life != null ? os.life : (F.quantity(g, e.n, ctx, 0) || 0);
-        if (g.table.sacInstead(g, opp, os.n, os.what, amt, ctx)) { ctx.prevDid = false; continue; }
+        if (os.n > 0 && g.table.sacInstead(g, opp, os.n, os.what, amt, ctx)) { ctx.prevDid = false; continue; }   // (T101: n 0, life only: Athreos)
         if (os.life != null) {
           const og = opp.game, L = os.life;
           const pay = og && !og.eliminated && og.you.life > L && (og.isHuman ? !!(og.pilot.chooseMay && og.pilot.chooseMay(og, { src: ctx.src }, `you may pay ${L} life so ${g.name} doesn't get this`)) : og.you.life > 10 + L);
