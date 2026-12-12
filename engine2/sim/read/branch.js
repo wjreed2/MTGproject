@@ -443,7 +443,9 @@ const READ_TAIL = [
   // Pouncer): some opponent's permanents, counted as "you control …" is for yours
   // T22: "If an opponent controls a Forest and you control an Island" (Submerge): both halves, each read on its own
   [/^if (an opponent controls [a-z ]+?) and (you control [a-z ]+)$/, m => { const a = readText('if ' + m[1]), b = readText('if ' + m[2]); return a.k === 'text' || b.k === 'text' ? null : { k: 'and', parts: [a, b] }; }],
-  [/^if an opponent controls (.+)$/, m => (/\bthat\b|same name|for each|more .* than|\byou\b/.test(m[1]) ? null : { k: 'opp_control', clause: m[1] })],
+  [/^(?:if|as long as) an opponent controls (.+)$/, m => (/\bthat\b|same name|for each|more .* than|\byou\b/.test(m[1]) ? null : { k: 'opp_control', clause: m[1] })],   // ("as long as": Black Scarab)
+  [/^(?:if|as long as) no opponent controls (.+)$/, m => (/\bthat\b|same name|for each|more .* than|\byou\b/.test(m[1]) ? null : { k: 'opp_control', clause: m[1], neg: true })],   // Kavu Runner, Skittish Kavu
+  [/^(?:if|as long as) you have more cards in (?:your )?hand than each opponent$/, () => ({ k: 'hand_most' })],   // Descendant of Kiyomaro, Secretkeeper
   // the source named by its own name, as the activated reader lower-cases it: "if kitsa's power is 3 or greater", "if gerrard
   // capashen is attacking": the ability's own permanent (filter.js checks the name is the source's)
   [/^if ([a-z][a-z' ,-]*?)'s (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt_named', name: m[1], stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
