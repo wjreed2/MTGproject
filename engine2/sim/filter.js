@@ -1285,6 +1285,11 @@ function evalRd(g, rd, ctx, src) {
     case 'exiled_n': { if (!src) return undefined; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src).length >= rd.n; }
     case 'host_tapped': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; return rd.neg ? !h.tapped : !!h.tapped; }
     case 'top_colour': { const c = g.you.library[0]; return !!c && (c.def.colors || []).includes(rd.c); }
+    case 'self_equipped': return src ? (src.home || g).bf.some(o => o.attachedTo === src && o.def.isEquipment) : undefined;
+    case 'any_control': { let any = false; for (const h of (g.table ? g.table.games : [g])) { const r = controlClause(h, rd.clause, src); if (r == null) return undefined; if (r) any = true; } return any; }
+    case 'opp_poison': return g.livingOpps().some(p => ((p.game ? p.game.you.poison : p.poison) || 0) >= rd.n);
+    case 'self_kw': return src ? (src.home || g).hasKw(src, rd.kw) : undefined;
+    case 'host_ctl_other': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const hg = h.home || g; return hg.bf.some(o => o !== h && hg.isCreature(o)); }
     case 'never_dealt': return src ? !src.dealtKey : undefined;
     case 'opp_half': return g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) * 2 < STARTING_LIFE);
     case 'either': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === true) ? true : vs.every(v => v === false) ? false : undefined; }   // read/branch.js: "A or B"

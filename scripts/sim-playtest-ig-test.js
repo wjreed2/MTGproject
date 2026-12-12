@@ -523,6 +523,37 @@ console.log('Path of Bravery / Ezio, Brash Novice / Gimli, Mournful Avenger');
   check('two of your creatures died this turn: indestructible', me.hasKw(gm, 'indestructible'));
   for (const x of ['Path of Bravery', 'Ezio, Brash Novice', 'Gimli, Mournful Avenger']) check(x + ': no condition flagged', !skipsOf(me, x).some(y => /condition/.test(y)), skipsOf(me, x));
 }
+// ───────────── Warden of the Inner Sky / Raksha / Knight of Grace / Viridian Betrayers / Manor Gargoyle / Favorable Destiny (39, 12 Dec) ─────────────
+console.log('Warden / Raksha / Knight of Grace / Viridian Betrayers / Manor Gargoyle / Favorable Destiny');
+{
+  const { g, put } = pod([['Warden of the Inner Sky', 'Raksha Golden Cub', 'Knight of Grace', 'Viridian Betrayers', 'Manor Gargoyle', 'Favorable Destiny', 'Bonesplitter', 'Savannah Lions', 'Bleed Dry'], ['Hill Giant', 'Vampire Nocturnus']]);
+  const me = g[0], op = g[1];
+  const w = put(me, 'Warden of the Inner Sky'); w.counters = Object.assign({}, w.counters, { '+1/+1': 2 }); me.dirty();
+  check('Warden with two counters: no flying', !me.hasKw(w, 'flying'));
+  w.counters['+1/+1'] = 3; me.dirty();
+  check('three: flying and vigilance', me.hasKw(w, 'flying') && me.hasKw(w, 'vigilance'));
+  const r = put(me, 'Raksha Golden Cub'), l = put(me, 'Savannah Lions'); me.dirty();
+  check('Raksha unequipped: Lions 2/1', pt(l) === '2/1', pt(l));
+  const b = put(me, 'Bonesplitter'); b.attachedTo = r; me.dirty();
+  check('Raksha equipped: Cats +2/+2 and double strike (Lions 4/3)', pt(l) === '4/3' && me.hasKw(l, 'double strike'), pt(l));
+  me.move(b, 'graveyard'); me.flush();
+  const k = put(me, 'Knight of Grace'); me.dirty();
+  check('no black permanent: Knight 2/2', pt(k) === '2/2', pt(k));
+  const vn = put(op, 'Vampire Nocturnus'); me.dirty();
+  check('an opponent controls a black permanent: 3/2', pt(k) === '3/2', pt(k));
+  op.move(vn, 'graveyard'); op.flush();
+  const v = put(me, 'Viridian Betrayers'); me.dirty();
+  check('no opponent poisoned: no infect', !me.hasKw(v, 'infect'));
+  op.you.poison = 1; me.dirty();
+  check('an opponent with a poison counter: infect', me.hasKw(v, 'infect'));
+  const mg = put(me, 'Manor Gargoyle'); me.dirty();
+  check('Manor Gargoyle with defender: indestructible', me.hasKw(mg, 'indestructible'));
+  const f = put(me, 'Favorable Destiny'); f.attachedTo = l; me.dirty();
+  check('Favorable Destiny on the Lions, other creatures around: shroud', me.hasKw(l, 'shroud'));
+  for (const o of me.bf.filter(o => o !== l && me.isCreature(o))) me.move(o, 'graveyard'); me.flush(); me.dirty();
+  check('the Lions alone: no shroud', !me.hasKw(l, 'shroud'));
+  for (const x of ['Warden of the Inner Sky', 'Raksha Golden Cub', 'Knight of Grace', 'Viridian Betrayers', 'Manor Gargoyle', 'Favorable Destiny']) check(x + ': no condition flagged', !skipsOf(me, x).some(y => /condition/.test(y)), skipsOf(me, x));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
