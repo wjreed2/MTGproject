@@ -167,6 +167,10 @@ function structured(a, e, f, def) {
       if (rc.unread || rc.self || rc.kw || rc.alias || rc.copyWatch || rc.pair || rc.who !== 'you') return null;
       return { kind: 'grant_trigger', filter, attached, event: 'cast_spell', holder: true, cast: true, condition: cond, rec };
     }
+    // T52: "Whenever you draw a card, this creature gets +1/+1 and gains flying until end of turn" (Diviner's Wand): each card
+    // its holder's controller draws, heard by every permanent that has it (the plain head only: no "your second card", no
+    // "an opponent draws")
+    if (gr.event === 'draw' && /^whenever you draw a card, /.test(qt)) return { kind: 'grant_trigger', filter, attached, event: 'draw', holder: true, condition: cond, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: { event: 'draw', controller_scope: 'you' }, effects: sub, text: quoted(e.text || a.text) } } };
     if (PLAYER_EVENTS.has(gr.event)) return { kind: 'grant_trigger', filter, attached, event: gr.event, holder: true, condition: cond, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: { event: gr.event, controller_scope: 'you' }, effects: sub, text: quoted(e.text || a.text) } } };
     return null;
   }
@@ -332,12 +336,18 @@ function staticOf(a, e, def) {
     // Panharmonicon's family is read by read/trigger_etb.js extraOf (what enters, whose).
     if (/entering(?: the battlefield)?(?: under your control)?(?: or leaving the battlefield)? causes a triggered ability of a permanent you control to trigger/.test(ct)) { const x = require('./trigger_etb').extraOf(ct); return x && !x.unread ? x : null; }
   }
+  // T52: "This creature enters prepared." filed as an ability grant (Cheerful Osteomancer; 722.3a): Game#move prepares it as it
+  // enters (cards.js def.entersPrepared), only a card with a prepare spell; the grant gives nothing more
+  if (def && def.prepDef && def.entersPrepared && /^prepared$/.test(lc(e.keyword).trim()) && /^(?:this creature|~) enters prepared\.?$/.test(lc(e.text).trim())) return { kind: 'enters_prepared' };
   if (types.length === 1 && types[0] === 'land' && /\{t\}: add one mana of any colou?r/.test(text)) return { kind: 'lantern' };
   if ((f.sub || []).map(lc).includes('treasure') && /add two mana of any one colou?r/.test(text)) return { kind: 'treasure_double' };
   // Nothing a sorcery-speed pilot with no blockers to face can use.
   // standing combat permissions, as keyword flags on what has them (Game#continuous): "Enchanted creature can block any
   // number of creatures" (Entangler), "Enchanted Wall can attack as though it didn't have defender" (Animate Wall)
-  { const ks = !e.condition && combatKws(lc(e.text)); if (ks) return { kind: 'combat_kws', kws: ks }; }
+  // T52: under "As long as …" on the permanent itself (Platypus-Bear: "As long as there is a Lesson card in your graveyard, this
+  // creature can attack as though it didn't have defender"): Game#rules files the flags with the condition, which the
+  // condition reader answers (unread there: the lock's words:condition, and no flag)
+  { const ks = (!e.condition || (e.target && e.target.object && e.target.object.or_self && !e.target.object.types && !e.target.object.text)) && combatKws(lc(e.text)); if (ks) return { kind: 'combat_kws', kws: ks, condition: e.condition || null }; }
   // "You may cast [artifact / Aura and Equipment / historic / colorless] spells as though they had flash" (Leyline of
   // Anticipation, Sigarda's Aid, Raff Capashen), "Any player may cast Sliver spells …" (Quick Sliver), "The first creature
   // spell you cast each turn … can be cast as though it had flash" (Radagast): a cast permission (Game#flashOk)
@@ -470,6 +480,10 @@ function formOf(a, e, def) {
   const text = String(e.text || ''), at = String((a && a.text) || ''), gr = e.granted, sub = e.sub || [];
   const obj = (e.target && e.target.object) || null;
   const kw = lc(e.keyword).trim();
+  // T52: "this creature / it becomes prepared" filed as an ability grant with the keyword Prepared (Eccentric Pestfinder,
+  // Encouraging Aviator, Striding Shotcaller; 722.3a): the source becomes prepared (effects.js prepareSelf), only a card with
+  // a prepare spell (def.prepDef)
+  if (/^prepared$/.test(kw) && def && def.prepDef && /^(?:it|this creature|~) becomes prepared\.?$/i.test(text.trim()) && (!obj || (obj.or_self && !obj.types && !obj.text))) return { form: 'prepare_self' };
   if (DRAW_WATCH.test(text.trim()) && obj) return { form: 'draw_watch', n: (e.target && e.target.n_targets) || 2 };
   // T37: a trigger's "until your next turn, if a source would deal damage to that player or a permanent that player controls, it
   // deals double that damage instead" (Lightning, Army of One's stagger): a damage replacement held by this player until their
@@ -494,6 +508,11 @@ function formOf(a, e, def) {
   // combat damage equal to its toughness rather than its power" (Bill the Pony), "can block any number of creatures" /
   // "… up to two additional creatures this turn" (Give No Ground, Yare).
   { const ks = combatKws(text); if (ks && !(gr && gr.kind !== 'static') && untilOf(e) === 'eot' && !e.condition) return { form: 'kw_now', kws: ks }; }
+  // T52: "This creature loses <keyword> until end of turn" (Tidewater Minion, Shoal Serpent: an activated or triggered ability
+  // of the permanent itself, 702.3 defender among them): the keyword is gone until the turn ends (a loseKw mod, applied after
+  // every gain), the permanent's own only
+  { const lm = /^(?:this creature|it) loses ([a-z ]+?) until end of turn\.?$/.exec(lc(text).trim());
+    if (lm && (!obj || (obj.or_self && !obj.types && !obj.text)) && !e.condition && !gr && require('../cards').KEYWORDS_MODELLED.has(lm[1])) return { form: 'lose_self', kws: [lm[1]] }; }
   // 'You get an emblem with "…"' (114.1): the quoted ability is the emblem's, an object in the command zone for the rest of
   // the game. Read: the two the kernel reads from the emblem's words, and a static ability whose effects are pumps and
   // keyword grants over a group ("Creatures you control get +2/+2 and have flying"): the emblem is a standing source.

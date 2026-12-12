@@ -23,7 +23,7 @@
 //   gain     { me: 3 } life gained;  upkeep / endStep: "me";  turn: "op" (the next turn begins, that seat's)
 //   mark     ["me:life", "me:hand", "me:library", "me:graveyard"] then  count { "me:life": -1, "me:hand": +1,
 //            "me:bf:Treasure": 2 (permanents of that name), "me:Card.power" / ".toughness" / ".tapped" /
-//            ".counters.+1/+1", "me:Card.kw.flying" (1/0), "me:emblems": 1 }  (marked keys are differences)
+//            ".counters.+1/+1", ".prepared" (1/0), "me:Card.kw.flying" (1/0), "me:emblems": 1 }  (marked keys are differences)
 //   where    { "me:Card": "battlefield" | "graveyard" | "hand" | "exile" | "library" }
 //   stack    [{ by: "op", src: "op:Card", text: "words" }] what is on the stack now, top first (use after hold)
 //   loyalty  { on: "me:Walker", text: "words", aim } a loyalty ability;  freeze: true — what triggers next stays on the stack
@@ -134,13 +134,14 @@ function runRow(r) {
     if (what === 'landPlays') return g.landPlays();
     if (['hand', 'library', 'graveyard', 'exile'].includes(what)) return g.you[what].length;
     if (/^bf:/.test(what)) return g.bf.filter(o => nameIs(o, what.slice(3)) && (o.home || g) === g).length;
-    const m = /^(.*?)\.(power|toughness|tapped|attacking|damage|counters\.(.+)|kw\.(.+))$/.exec(what);
+    const m = /^(.*?)\.(power|toughness|tapped|attacking|damage|prepared|counters\.(.+)|kw\.(.+))$/.exec(what);
     if (m) {
       const { o } = bfRef(seat + ':' + m[1]); if (!o) return null;
       const h = o.home || g;
       if (m[2] === 'power' || m[2] === 'toughness') return h.chars(o)[m[2]];
       if (m[2] === 'tapped') return o.tapped ? 1 : 0;
       if (m[2] === 'attacking') return o.attacking ? 1 : 0;
+      if (m[2] === 'prepared') return o.prepared ? 1 : 0;   // T52 (722.3a)
       if (m[2] === 'damage') return o.damage || 0;   // T24 (damage marked now)
       if (m[3]) return (o.counters || {})[m[3]] || 0;
       if (m[4]) return h.hasKw(o, m[4]) ? 1 : 0;
