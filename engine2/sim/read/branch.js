@@ -233,7 +233,7 @@ const READ = [
   // K8 celebration: "if / as long as two or more nonland permanents entered the battlefield under your control this turn"
   [/^(?:if|as long as) (\w+) or more nonland permanents entered the battlefield under your control this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'entered', n: num(m[1]), kinds: ['nonland permanent'] })],
   // K8 infusion: "as long as you gained life this turn" (Thornfist Striker), "unless you gained life this turn" (Tragedy Feaster)
-  [/^(if|as long as|unless) you gained life this turn$/, m => ({ k: 'turn', what: 'gained', n: 1, neg: m[1] === 'unless' })],
+  [/^(if|as long as|unless) (?:you|your team) gained life this turn$/,   /* (Regna: a team of one in a free-for-all pod) */ m => ({ k: 'turn', what: 'gained', n: 1, neg: m[1] === 'unless' })],
   [/^if you(?:'ve)? gained (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'gained', n: num(m[1]) })],
   // T5: "if you've drawn more than one card this turn" (Proft's Eidetic Memory): at least that many plus one
   [/^if you'?ve drawn more than (\w+) cards? this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'drawn', n: num(m[1]) + 1 })],
@@ -468,6 +468,7 @@ const READ_TAIL = [
   [/^as long as there are (\w+) or more different kinds of counters among creatures you control$/, m => (num(m[1]) == null ? null : { k: 'ctr_kinds', n: num(m[1]) })],   // Hundred-Battle Veteran
   [/^as long as you own a card in exile that has an adventure$/, () => ({ k: 'exile_adventure' })],   // Howling Galefang
   [/^as long as an equipment named (.+) is attached to a creature you control$/, m => ({ k: 'eq_named', name: m[1] })],   // Bride's Gown / Groom's Finery
+  [/^if an opponent cast an? ([a-z]+)(?: (?:and\/or|or) ([a-z]+))? spell this turn$/, m => { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }; return C[m[1]] && (!m[2] || C[m[2]]) ? { k: 'opp_cast_colour', colors: [C[m[1]], C[m[2]]].filter(Boolean) } : null; }],   // Sandstalker Moloch
   [/^if you cycled (\w+) or more cards this turn$/, m => (num(m[1]) == null ? null : { k: 'cycled', n: num(m[1]) })],   // Spellpyre Phoenix (Game dTurn.cycles)
   [/^(?:if|as long as) your devotion to ([a-z]+)(?: and ([a-z]+))? is (\w+) or greater$/, m => { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }; return C[m[1]] && (!m[2] || C[m[2]]) && num(m[3]) != null ? { k: 'devotion', colors: [C[m[1]], C[m[2]]].filter(Boolean), cmp: '>=', n: num(m[3]) } : null; }],   // March of the Canonized (the same kind as Theros's gods)
   [/^if it'?s the (second|third) creature spell you cast this turn$/, m => ({ k: 'nth_creature_spell', n: m[1] === 'second' ? 2 : 3 })],   // Vengevine

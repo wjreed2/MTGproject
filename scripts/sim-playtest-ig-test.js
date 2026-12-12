@@ -663,6 +663,21 @@ console.log('Vengevine / Littjara Kinseekers');
   check('Kinseekers with two Cats (it is every type): a +1/+1 counter', ctr(k.o) === 1, ctr(k.o));
   for (const x of ['Vengevine', 'Littjara Kinseekers']) check(x + ': no condition flagged', !skipsOf(me, x).some(y => /condition/.test(y)), skipsOf(me, x));
 }
+// ───────────── "if an opponent cast a blue and/or black spell this turn" (Sandstalker Moloch) / "if your team gained life this turn" (Regna) (39, 12 Dec) ─────────────
+console.log('Sandstalker Moloch / Regna conditions');
+{
+  const { t, g, put } = pod([['Hill Giant'], ['Divination', 'Craw Wurm']]);
+  const me = g[0], op = g[1];
+  const moloch = { text: 'if an opponent cast a blue and/or black spell this turn' }, regna = { text: 'if your team gained life this turn' };
+  lands(op, put, 'Island', 6); lands(op, put, 'Forest', 6);
+  cast(t, op, put, 'Craw Wurm', null, { keepActive: true }); resolveAll(t, op);
+  check('the opponent cast a green spell: no', F.condition(me, moloch, { src: null }) === false, F.condition(me, moloch, { src: null }));
+  const dv = cast(t, op, put, 'Divination', null, { keepActive: true }); resolveAll(t, op);
+  check('…then a blue one: yes', !!dv.info && F.condition(me, moloch, { src: null }) === true, [!!dv.info, F.condition(me, moloch, { src: null })]);
+  check('Regna: no life gained yet: no', F.condition(me, regna, { src: null }) === false);
+  me.gainLife(2); me.flush();
+  check('after gaining life: yes', F.condition(me, regna, { src: null }) === true);
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
