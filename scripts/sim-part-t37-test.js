@@ -180,5 +180,21 @@ row("Not of This World: Murder aimed at an OPPONENT's Ancient Brontodon (WHO: 'a
   g.you.pool.length = 0;
 });
 
+console.log("damage equal to the number of cards that player owns in exile: read/amount.js tpCards zone exile (the target player, ctx.tpNow)");
+for (const ai of [false, true]) row(`Kaya, Orzhov Usurper -5 (${ai ? 'AI' : 'person'}): 3 damage to the target opponent who owns 3 cards in exile, Kaya's controller gains 3 (WHO: not the other opponent's exile)`, () => {
+  const H = mk({ me: ['Kaya, Orzhov Usurper'], op: ['Hill Giant', 'Murder', 'Pacifism'], op2: ['Shivan Dragon', 'Ancient Brontodon', 'Sol Ring', 'Mind Stone', 'Burnished Hart'] }, { ai, cards });
+  const k = H.put('me:Kaya, Orzhov Usurper'); k.counters = Object.assign({}, k.counters || {}, { loyalty: 6 });
+  for (const n of ['Hill Giant', 'Murder', 'Pacifism']) H.put('op:' + n, 'exile');
+  for (const n of ['Shivan Dragon', 'Ancient Brontodon', 'Sol Ring', 'Mind Stone', 'Burnished Hart']) H.put('op2:' + n, 'exile');
+  const l = ['me', 'op', 'op2'].map(s => H.G(s).you.life);
+  if (!ai) H.ans.target_player = 'op';
+  const r = H.activate('me:Kaya, Orzhov Usurper', 2, { loyalty: true, aim: 'player:op' });
+  check('Kaya -5: activated', r === true, r);
+  check('Kaya -5: the target opponent lost 3', H.G('op').you.life === l[1] - 3, H.life());
+  check('Kaya -5: the other opponent lost nothing', H.G('op2').you.life === l[2], H.life());
+  check('Kaya -5: Kaya\'s controller gained 3', H.G('me').you.life === l[0] + 3, H.life());
+  check('Kaya -5: no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

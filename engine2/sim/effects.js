@@ -9421,7 +9421,7 @@ function dealDamage(g, e, ctx) {
       }
     }
   });
-  if (!perPlayer && ctx.amount == null) ctx.amount = total;
+  if (perPlayer || ctx.amount == null) ctx.amount = total;   // (T37: a per-player amount (Kaya's -5, 'cards that player owns in exile'): 'that much' after it is what was dealt)
   ctx.dmgDid = any;
   g.dirty(); if (T) T.settle();
   return any;
