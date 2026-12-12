@@ -1183,6 +1183,16 @@ function subsOf(g, obj) {
   if (obj.zone !== 'battlefield' && d.isCreature && !d.changeling) { const h = obj.home || g; if (h.bf && h.bf.some(x => x.def.rdOffCreatures && !x.faceDown && !x.phasedOut)) return require('./cards').everyType(base.concat(ex)); }
   return ex.length ? base.concat(ex) : base;
 }
+/** The landwalks (forestwalk, …) or protection qualities ("from black") a permanent has now: Concerted Effort's "landwalk" / "protection". */
+function kwFamily(g, o, fam) {
+  const ch = g.chars(o), out = new Set();
+  if (fam === 'landwalk') { for (const k of ch.keywords) if (/walk$/.test(k) && k !== 'landwalk') out.add(k); }
+  else if (ch.keywords.has('protection')) {
+    if (!o.neutered && o.def.keywords.get('protection')) out.add(String(o.def.keywords.get('protection')));
+    for (const q of ch.prot || []) out.add(/^from /.test(String(q)) ? String(q) : 'from ' + q);
+  }
+  return [...out];
+}
 function hasSub(g, obj, s) { return subsOf(g, obj).includes(s); }
 /** "You control a commander" (903.3): any player's commander on the battlefield under your control (a borrowed one too). */
 function controlsCommander(g) {
@@ -1237,7 +1247,7 @@ function evalRd(g, rd, ctx, src) {
       return all.some(([h, o]) => h === g && h.chars(o).power === top);
     }
     case 'sub_attacking': return (g.table ? g.table.games : [g]).some(h => h.bf.some(o => o.attacking && h.isCreature(o) && hasSub(h, o, rd.sub)));
-    case 'ctl_kw': return g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && g.hasKw(o, rd.kw));
+    case 'ctl_kw': return g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && (rd.kw === 'landwalk' ? kwFamily(g, o, 'landwalk').length > 0 : g.hasKw(o, rd.kw)));
     case 'lk_blocking': {   // the object as it last existed on the battlefield (603.10a: a dies trigger's creature)
       const o = (ctx && ctx.evt && ctx.evt.obj) || src; if (!o) return false;
       const b = o.zone === 'battlefield' ? !!o.blocking : !!(o.lki && o.lki.blocking);
@@ -2106,4 +2116,4 @@ function countable(q) {
   });
   try { const v = quantity(any(), q, { src: any(), obj: any() }, null); return v != null; } catch (_) { return true; }
 }
-module.exports = { whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub };
+module.exports = { kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub };
