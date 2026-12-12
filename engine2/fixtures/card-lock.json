@@ -214,10 +214,6 @@
      "the deck check never saw this work: You may put a permanent card from among them onto the battlefield.",
      "the engine can't yet do: You may put a permanent card from among them onto the battlefield."
     ],
-    "Morbid Curiosity": [
-     "the deck check never saw this work: Draw cards equal to the mana value of the sacrificed permanent.",
-     "the engine can't yet do: Draw cards equal to the mana value of the sacrificed permanent."
-    ],
     "N'Yami-Class Mother Ship": [
      "the deck check never saw this work: If you don't put it onto the battlefield, put it into your hand."
     ],
@@ -943,9 +939,6 @@
     ],
     "Bloodchief Ascension": [
      "the deck check never saw this work: Whenever a card is put into an opponent's graveyard from anywhere, if this enchantment has three or more quest counters on it, you may have that player lose 2 life."
-    ],
-    "Hancock, Ghoulish Mayor": [
-     "the engine can't yet do: Each other creature you control that's a Zombie or Mutant gets +X/+X, where X is the number of counters on Hancock."
     ],
     "Infesting Radroach": [
      "the deck check never saw this work: Whenever an opponent mills a nonland card, if this creature is in your graveyard, you may return it to your hand."
@@ -3291,10 +3284,6 @@
      "the deck check never saw this work: Whenever you win a coin flip, create two tapped Treasure tokens.",
      "the engine can't yet do: Whenever a Vehicle you control deals combat damage to a player, flip a coin.",
      "the engine can't yet do: Whenever you win a coin flip, create two tapped Treasure tokens."
-    ],
-    "Shadow, Mysterious Assassin": [
-     "the deck check never saw this work: If you do, draw two cards and each opponent loses life equal to the mana value of the sacrificed permanent.",
-     "the engine can't yet do: If you do, draw two cards and each opponent loses life equal to the mana value of the sacrificed permanent."
     ],
     "Snort": [
      "the deck check never saw this work: Each player may discard their hand and draw five cards.",

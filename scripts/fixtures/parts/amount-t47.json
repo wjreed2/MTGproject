@@ -1,0 +1,1772 @@
+{
+ "part": "amount",
+ "ops": [
+  "lose_life",
+  "gain_life",
+  "damage",
+  "draw",
+  "put_counter"
+ ],
+ "cards": "./fixtures/parts/t47-cards.json",
+ "rows": [
+  {
+   "card": "Stronghold Discipline",
+   "variation": "they control: each player loses 1 life per creature THEY control (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Sol Ring"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Stronghold Discipline"
+    },
+    {
+     "count": {
+      "me:life": "-1",
+      "op:life": "-2",
+      "op2:life": "-0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stronghold Discipline",
+   "variation": "they control, on the person's seat: the caster's own creatures count for the caster only",
+   "seats": 3,
+   "human": "me",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Stronghold Discipline"
+    },
+    {
+     "count": {
+      "me:life": "-2",
+      "op:life": "-0",
+      "op2:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Emissary of Despair",
+   "variation": "they control: the player dealt damage loses 1 per artifact THEY control, not another opponent's (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Emissary of Despair"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "put": "op2:Sol Ring"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Emissary of Despair",
+     "opp": "op",
+     "event": "deal_combat_damage"
+    },
+    {
+     "count": {
+      "me:life": "-0",
+      "op:life": "-2",
+      "op2:life": "-0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Emissary of Despair",
+   "variation": "they control: the other opponent dealt damage, with no artifacts: loses none",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Emissary of Despair"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Emissary of Despair",
+     "opp": "op2",
+     "event": "deal_combat_damage"
+    },
+    {
+     "count": {
+      "op:life": "-0",
+      "op2:life": "-0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Iron Maiden",
+   "variation": "cards in their hand minus 4: six cards -> 2 damage to that player only (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Iron Maiden"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Llanowar Elves",
+       "Ornithopter",
+       "Sol Ring",
+       "Hill Giant",
+       "Wastes",
+       "Command Tower"
+      ],
+      "op2": [
+       "Llanowar Elves",
+       "Ornithopter",
+       "Sol Ring",
+       "Hill Giant",
+       "Wastes",
+       "Command Tower"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Iron Maiden",
+     "opp": "op",
+     "event": "upkeep",
+     "controller": "opp"
+    },
+    {
+     "count": {
+      "me:life": "-0",
+      "op:life": "-2",
+      "op2:life": "-0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Iron Maiden",
+   "variation": "cards in their hand minus 4: three cards -> no damage (below 0 is 0, 107.1b)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Iron Maiden"
+    },
+    {
+     "handCards": {
+      "op2": [
+       "Llanowar Elves",
+       "Ornithopter",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Iron Maiden",
+     "opp": "op2",
+     "event": "upkeep",
+     "controller": "opp"
+    },
+    {
+     "count": {
+      "op2:life": "-0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Viseling",
+   "variation": "cards in their hand minus 4: five cards -> 1 damage (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Viseling"
+    },
+    {
+     "handCards": {
+      "op2": [
+       "Llanowar Elves",
+       "Ornithopter",
+       "Sol Ring",
+       "Hill Giant",
+       "Wastes"
+      ],
+      "op": [
+       "Llanowar Elves",
+       "Ornithopter",
+       "Sol Ring",
+       "Hill Giant",
+       "Wastes"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Viseling",
+     "opp": "op2",
+     "event": "upkeep",
+     "controller": "opp"
+    },
+    {
+     "count": {
+      "me:life": "-0",
+      "op:life": "-0",
+      "op2:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "The Rack",
+   "variation": "3 minus the cards in their hand: one card -> 2 damage (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:The Rack"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:The Rack",
+     "opp": "op",
+     "event": "upkeep",
+     "controller": "opp"
+    },
+    {
+     "count": {
+      "me:life": "-0",
+      "op:life": "-2",
+      "op2:life": "-0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "The Rack",
+   "variation": "3 minus the cards in their hand: four cards -> no damage (107.1b)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:The Rack"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Sol Ring",
+       "Wastes",
+       "Hill Giant",
+       "Ornithopter"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "fire": "me:The Rack",
+     "opp": "op",
+     "event": "upkeep",
+     "controller": "opp"
+    },
+    {
+     "count": {
+      "op:life": "-0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wheel of Torture",
+   "variation": "3 minus the cards in their hand: empty hand -> 3 damage (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Wheel of Torture"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Sol Ring",
+       "Wastes"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Wheel of Torture",
+     "opp": "op2",
+     "event": "upkeep",
+     "controller": "opp"
+    },
+    {
+     "count": {
+      "me:life": "-0",
+      "op:life": "-0",
+      "op2:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Origin of Black Widow",
+   "variation": "creature card in their graveyard: each opponent loses 1 per creature card in ITS OWN graveyard (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Origin of Black Widow"
+    },
+    {
+     "graveyard": [
+      "me:Llanowar Elves",
+      "op:Llanowar Elves",
+      "op:Hill Giant",
+      "op:Sol Ring",
+      "op2:Hill Giant"
+     ]
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Origin of Black Widow",
+     "k": 2
+    },
+    {
+     "count": {
+      "me:life": "-0",
+      "op:life": "-2",
+      "op2:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Laquatus's Creativity",
+   "variation": "cards in their hand: target player draws that many, then discards that many (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Sol Ring",
+       "Wastes",
+       "Hill Giant"
+      ],
+      "op2": [
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:graveyard",
+      "op2:hand",
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Laquatus's Creativity",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": 3,
+      "op:graveyard": "+3",
+      "op2:hand": "+0",
+      "me:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Weight of Spires",
+   "variation": "that creature's controller controls: its controller's nonbasic lands, not the caster's (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Command Tower"
+    },
+    {
+     "put": "op:Wastes"
+    },
+    {
+     "put": "me:Command Tower"
+    },
+    {
+     "put": "op2:Command Tower"
+    },
+    {
+     "cast": "me:Weight of Spires",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "Hill Giant has 1 damage": "dmg"
+     },
+     "dmg": {
+      "op:Hill Giant": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Incite Rebellion",
+   "variation": "they control: each player and their creatures take damage equal to the creatures THEY control (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Incite Rebellion"
+    },
+    {
+     "count": {
+      "me:life": "-1",
+      "op:life": "-2",
+      "op2:life": "-0",
+      "me:Llanowar Elves": 0,
+      "op:Ornithopter": 0
+     }
+    },
+    {
+     "expect": {
+      "Hill Giant has 2 damage": "dmg"
+     },
+     "dmg": {
+      "op:Hill Giant": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Savanti Romero, Time's Exile",
+   "variation": "counters on <its name>: one counter put, then 3 counters in all -> draw 3, lose 3 (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Savanti Romero, Time's Exile",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:life",
+      "op:life",
+      "op:hand",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Savanti Romero, Time's Exile"
+    },
+    {
+     "count": {
+      "me:hand": "+3",
+      "me:life": "-3",
+      "op:life": "-0",
+      "op:hand": "+0",
+      "op2:life": "-0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Savanti Romero, Time's Exile",
+   "variation": "counters on <its name>, on the person's seat: no counters before -> draw 1, lose 1",
+   "human": "me",
+   "steps": [
+    {
+     "put": "me:Savanti Romero, Time's Exile"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:life"
+     ]
+    },
+    {
+     "fire": "me:Savanti Romero, Time's Exile"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "me:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bebop, Skull & Crossbones",
+   "variation": "counters on <its name> filed as a count: two counters of two kinds -> may draw 2, lose 2 (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Bebop, Skull & Crossbones",
+     "counters": {
+      "+1/+1": 1,
+      "shield": 1
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Bebop, Skull & Crossbones",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:hand": "+2",
+      "me:life": "-2",
+      "op:life": "-0",
+      "op2:life": "-0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jadzia Dax, Living Legacy",
+   "variation": "counters on her: a +1/+1 counter, then {G} for each counter (2 in all)",
+   "steps": [
+    {
+     "put": "me:Jadzia Dax, Living Legacy",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "fire": "me:Jadzia Dax, Living Legacy"
+    },
+    {
+     "expect": {
+      "two {G} in the pool": "pool"
+     },
+     "pool": {
+      "me": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Storm, Queen of Wakanda",
+   "variation": "her power: 4 damage kills the 4/4 flyer attacking you (3 seats WHO: the other opponent's flyer untouched)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Storm, Queen of Wakanda"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "attack": "op:Serra Angel"
+    },
+    {
+     "fire": "me:Storm, Queen of Wakanda",
+     "k": 1,
+     "evtObj": "op:Serra Angel",
+     "controller": "opp",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "op:Serra Angel": 0,
+      "op2:Serra Angel": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Storm, Queen of Wakanda",
+   "variation": "her power after a +2/+0 pump: 6 damage kills a 4/6 flyer (4 would not)",
+   "steps": [
+    {
+     "put": "me:Storm, Queen of Wakanda"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "mod": {
+      "me:Storm, Queen of Wakanda": {
+       "p": 2
+      },
+      "op:Serra Angel": {
+       "t": 2
+      }
+     }
+    },
+    {
+     "attack": "op:Serra Angel"
+    },
+    {
+     "fire": "me:Storm, Queen of Wakanda",
+     "k": 1,
+     "evtObj": "op:Serra Angel",
+     "controller": "opp",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "op:Serra Angel": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Take Inventory",
+   "variation": "cards named <N> in your graveyard: two there -> draw 1 then 2 (not the opponent's copies)",
+   "seats": 3,
+   "decks": {
+    "op": [
+     "Take Inventory"
+    ]
+   },
+   "steps": [
+    {
+     "graveyard": [
+      "me:Take Inventory#2",
+      "me:Take Inventory#3",
+      "op:Take Inventory"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "me:Take Inventory"
+    },
+    {
+     "count": {
+      "me:hand": "+3",
+      "op:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goblin Gathering",
+   "variation": "two plus cards named <N> in your graveyard: one there -> 3 Goblins",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Goblin Gathering#2"
+     ]
+    },
+    {
+     "cast": "me:Goblin Gathering"
+    },
+    {
+     "count": {
+      "me:Goblin Token": 3,
+      "op:Goblin Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goblin Gathering",
+   "variation": "two plus none: 2 Goblins",
+   "human": "me",
+   "steps": [
+    {
+     "cast": "me:Goblin Gathering"
+    },
+    {
+     "count": {
+      "me:Goblin Token": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Life Burst",
+   "variation": "cards named <N> in EACH graveyard (yours and an opponent's): target opponent gains 4 + 8 (3 seats WHO)",
+   "seats": 3,
+   "decks": {
+    "op2": [
+     "Life Burst"
+    ]
+   },
+   "steps": [
+    {
+     "graveyard": [
+      "me:Life Burst#2",
+      "op2:Life Burst"
+     ]
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Life Burst",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:life": "+0",
+      "op:life": "+12",
+      "op2:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cleric of the Forward Order",
+   "variation": "creatures you control named <N>: itself and one more -> gain 4 (an opponent's copy not counted)",
+   "seats": 3,
+   "decks": {
+    "op": [
+     "Cleric of the Forward Order"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Cleric of the Forward Order#2"
+    },
+    {
+     "put": "op:Cleric of the Forward Order"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Cleric of the Forward Order"
+    },
+    {
+     "count": {
+      "me:life": "+4",
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Morbid Curiosity",
+   "variation": "the mana value of the sacrificed permanent: Hill Giant (4) -> draw 4",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Morbid Curiosity"
+    },
+    {
+     "count": {
+      "me:hand": "+4",
+      "me:Hill Giant": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Morbid Curiosity",
+   "variation": "the mana value of the sacrificed permanent: Sol Ring (1) -> draw 1, on the person's seat",
+   "human": "me",
+   "answers": {
+    "sacrifice": "Sol Ring"
+   },
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Morbid Curiosity"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "me:Sol Ring": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Shadow, Mysterious Assassin",
+   "variation": "the mana value of the sacrificed permanent: Hill Giant -> each opponent loses 4, you draw 2 (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Shadow, Mysterious Assassin"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life",
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Shadow, Mysterious Assassin",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:life": "-0",
+      "op:life": "-4",
+      "op2:life": "-4",
+      "me:hand": "+2",
+      "me:Hill Giant": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Inscription of Insight",
+   "variation": "cards in their hand (token X/X): target player creates an X/X, X = THEIR hand (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Sol Ring",
+       "Wastes",
+       "Hill Giant"
+      ],
+      "op2": [
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "cast": "me:Inscription of Insight",
+     "modes": [
+      2
+     ],
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:Illusion Token": 1,
+      "me:Illusion Token": 0,
+      "op2:Illusion Token": 0
+     }
+    },
+    {
+     "expect": {
+      "the Illusion is 3/3": "tokPT"
+     },
+     "tokPT": {
+      "op": "Illusion 3/3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kujar Seedsculptor",
+   "variation": "'a +1/+1 counter': one, on the creature it targets (3 seats: an opponent's creature untouched)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Kujar Seedsculptor",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "counters": {
+      "me:Hill Giant": {
+       "+1/+1": 1
+      },
+      "op:Hill Giant": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gnarled Effigy",
+   "variation": "'a -1/-1 counter': one on the target, an opponent's creature",
+   "steps": [
+    {
+     "put": "me:Gnarled Effigy"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Gnarled Effigy",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "counters": {
+      "op:Hill Giant": {
+       "-1/-1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spike Worker",
+   "variation": "'a +1/+1 counter' moved by its ability: the target gets one, the Worker (entered with two) keeps one",
+   "steps": [
+    {
+     "put": "me:Spike Worker"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Spike Worker",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "counters": {
+      "me:Hill Giant": {
+       "+1/+1": 1
+      },
+      "me:Spike Worker": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Magma Mine",
+   "variation": "'a pressure counter': one per activation, then damage equal to them",
+   "steps": [
+    {
+     "put": "me:Magma Mine"
+    },
+    {
+     "activate": "me:Magma Mine"
+    },
+    {
+     "activate": "me:Magma Mine"
+    },
+    {
+     "counters": {
+      "me:Magma Mine": {
+       "pressure": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Suq'Ata Assassin",
+   "variation": "'a poison counter' on the defending player only (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Suq'Ata Assassin"
+    },
+    {
+     "attack": "me:Suq'Ata Assassin"
+    },
+    {
+     "fire": "me:Suq'Ata Assassin",
+     "opp": "op"
+    },
+    {
+     "expect": {
+      "op has 1 poison counter, op2 and me none": "poison"
+     },
+     "poison": {
+      "op": 1,
+      "op2": 0,
+      "me": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Smokestack",
+   "variation": "'a soot counter': you may put one (the person says yes)",
+   "human": "me",
+   "answers": {
+    "may": true
+   },
+   "steps": [
+    {
+     "put": "me:Smokestack"
+    },
+    {
+     "fire": "me:Smokestack"
+    },
+    {
+     "counters": {
+      "me:Smokestack": {
+       "soot": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Golden Ratio",
+   "variation": "each different power among creatures you control: powers 1, 3, 3 -> 2 cards (an opponent's creature not counted)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Watchwolf"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "me:Golden Ratio"
+    },
+    {
+     "count": {
+      "me:hand": "+2",
+      "op:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Golden Ratio",
+   "variation": "each different power, on the person's seat: none -> no card",
+   "human": "me",
+   "steps": [
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Golden Ratio"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lunar Insight",
+   "variation": "each different mana value among NONLAND permanents you control: Sol Ring 1, Elves 1, Hill Giant 4 (lands not counted) -> 2",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Command Tower"
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Lunar Insight"
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wildvine Pummeler",
+   "variation": "cost {1} less for each color among permanents you control: G and W (Watchwolf) -> 2 less",
+   "steps": [
+    {
+     "put": "me:Watchwolf"
+    },
+    {
+     "put": "op:Lightning Helix",
+     "zone": "hand"
+    },
+    {
+     "expect": {
+      "costs 2 less (5 generic)": "costGen"
+     },
+     "costGen": {
+      "card": "me:Wildvine Pummeler",
+      "generic": 4
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wildvine Pummeler",
+   "variation": "cost less for each color: an opponent's multicolored permanent not counted",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Watchwolf"
+    },
+    {
+     "put": "op2:Watchwolf"
+    },
+    {
+     "expect": {
+      "no reduction (6 generic)": "costGen"
+     },
+     "costGen": {
+      "card": "me:Wildvine Pummeler",
+      "generic": 6
+     }
+    }
+   ]
+  },
+  {
+   "card": "Loot, the Key to Everything",
+   "variation": "card types among OTHER nonland permanents you control: artifact (Sol Ring), creature (Hill Giant) -> exile top 2",
+   "steps": [
+    {
+     "put": "me:Loot, the Key to Everything"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Command Tower"
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "fire": "me:Loot, the Key to Everything"
+    },
+    {
+     "count": {
+      "me:exile": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Allied Strategies",
+   "variation": "basic land types among lands THEY control: target opponent with Forest, Island draws 2 (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Forest"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "op2:Forest"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Allied Strategies",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "op:hand": "+2",
+      "op2:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Collapsing Borders",
+   "variation": "basic land types among lands they control: that player gains 1 per type (2), then 3 damage (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Collapsing Borders"
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "op:Command Tower"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Collapsing Borders",
+     "opp": "op",
+     "event": "upkeep",
+     "controller": "opp"
+    },
+    {
+     "count": {
+      "me:life": "-0",
+      "op:life": "-1",
+      "op2:life": "-0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mana Cannons",
+   "variation": "the number of colors that spell is: Esper Charm (3) -> 3 damage to the target (3 seats: the other opponent's Angel untouched)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Mana Cannons"
+    },
+    {
+     "put": "me:Esper Charm",
+     "zone": "hand"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Serra Angel"
+    },
+    {
+     "run": "anyAim",
+     "anyAim": {
+      "me": "op:Hill Giant"
+     }
+    },
+    {
+     "fire": "me:Mana Cannons",
+     "evtObj": "me:Esper Charm"
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0,
+      "op2:Serra Angel": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Crystal, Inhuman Princess",
+   "variation": "the number of colors that spell is: Lightning Helix (2) -> 2 damage to each opponent (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Crystal, Inhuman Princess"
+    },
+    {
+     "put": "me:Lightning Helix",
+     "zone": "hand"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Crystal, Inhuman Princess",
+     "evtObj": "me:Lightning Helix"
+    },
+    {
+     "count": {
+      "me:life": "-0",
+      "op:life": "-2",
+      "op2:life": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ancient Cornucopia",
+   "variation": "1 for each of that spell's colors: Esper Charm -> gain 3",
+   "steps": [
+    {
+     "put": "me:Ancient Cornucopia"
+    },
+    {
+     "put": "me:Esper Charm",
+     "zone": "hand"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "fire": "me:Ancient Cornucopia",
+     "evtObj": "me:Esper Charm"
+    },
+    {
+     "count": {
+      "me:life": "+3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Breathe Your Last",
+   "variation": "1 for each of its colors: destroys Watchwolf (green, white) -> gain 2 (the caster, 3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Watchwolf"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Breathe Your Last",
+     "aim": "op:Watchwolf"
+    },
+    {
+     "count": {
+      "op:Watchwolf": 0,
+      "me:life": "+2",
+      "op:life": "+0",
+      "op2:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bighorner Rancher",
+   "variation": "greatest toughness among OTHER creatures you control (no 'the'): Hill Giant 3 -> gain 3 (its own 5 not counted)",
+   "steps": [
+    {
+     "put": "me:Bighorner Rancher"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "activate": "me:Bighorner Rancher",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:life": "+3",
+      "me:Bighorner Rancher": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Aven Gagglemaster",
+   "variation": "2 for each creature you control with flying: itself and Ornithopter -> gain 4 (an opponent's flyer not counted)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Ornithopter"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Aven Gagglemaster"
+    },
+    {
+     "count": {
+      "me:life": "+4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Welding Sparks",
+   "variation": "3 plus the number of artifacts you control: 2 artifacts -> 5 kills a 6/4 Craw Wurm (the older reading dealt 2)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Ornithopter"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "op2:Sol Ring"
+    },
+    {
+     "cast": "me:Welding Sparks",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "count": {
+      "op:Craw Wurm": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Welding Sparks",
+   "variation": "3 plus none: 3 damage does not kill the 6/4 (an opponent's artifacts not counted)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "op2:Sol Ring"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Welding Sparks",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "count": {
+      "op:Craw Wurm": 1
+     }
+    },
+    {
+     "expect": {
+      "3 damage": "dmg"
+     },
+     "dmg": {
+      "op:Craw Wurm": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "War Report",
+   "variation": "creatures on the battlefield plus artifacts on the battlefield: every player's (Ornithopter is both: counted twice) -> gain 5 (3 seats WHO)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Ornithopter"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Sol Ring"
+    },
+    {
+     "put": "op2:Llanowar Elves"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:War Report"
+    },
+    {
+     "count": {
+      "me:life": "+5",
+      "op:life": "+0",
+      "op2:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dauntless Dourbark",
+   "variation": "Forests you control plus Treefolk you control: 2 Forests + itself -> 3/3 (an opponent's Forest not counted)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest#2"
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "put": "me:Dauntless Dourbark"
+    },
+    {
+     "expect": {
+      "it is 3/3": "pt"
+     },
+     "pt": {
+      "me:Dauntless Dourbark": "3/3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Allosaurus Rider",
+   "variation": "1 plus the number of lands you control: 2 lands -> 3/3",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Wastes"
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "put": "me:Allosaurus Rider"
+    },
+    {
+     "expect": {
+      "it is 3/3": "pt"
+     },
+     "pt": {
+      "me:Allosaurus Rider": "3/3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Boss's Chauffeur",
+   "variation": "enters with one plus the number of OTHER creatures you control: two others -> 3 counters (itself not counted; an opponent's creature not counted)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Boss's Chauffeur"
+    },
+    {
+     "counters": {
+      "me:Boss's Chauffeur": {
+       "+1/+1": 3
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Boss's Chauffeur",
+   "variation": "one plus no other creatures -> 1 counter",
+   "steps": [
+    {
+     "put": "me:Boss's Chauffeur"
+    },
+    {
+     "counters": {
+      "me:Boss's Chauffeur": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
