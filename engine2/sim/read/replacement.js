@@ -88,6 +88,7 @@ function classify(rec) {
     if (effs.length && effs.every(x => x.op === 'restriction' && x.restriction_kind === 'enters_tapped') && RS.lockKinds(a.text || '').includes('enter_tapped')) return { kind: 'read_elsewhere' };   // Table lock enter_tapped (Authority of the Consuls)
     if (/^if an opponent would mill one or more cards, they mill (?:twice that many cards|that many cards plus \w+) instead$/.test(t1)) return { kind: 'read_elsewhere' };   // read/mill.js def.rdMillRep (Bruvac, The Water Crystal)
     if (/^if (?:a player|an opponent) would begin an extra turn, that player skips that turn instead$/.test(t1)) return { kind: 'read_elsewhere' };   // read/skip_step.js skip_extra (Stranglehold)
+    if (effs.length && effs.every(x => x.op === 'search_library') && effs.every(x => { let r = null; try { r = require('./search_library').read(x, a, null); } catch (_) { r = null; } return r && r.form === 'replace' && !r.unread; })) return { kind: 'read_elsewhere' };   // read/search_library.js 'replace' (Aven Mindcensor; effects.js search pool)
     return null;
   }
   // "As Morophon enters, choose a creature type": the deck's own tribe is assumed chosen (run.loadDeck chosenType).
