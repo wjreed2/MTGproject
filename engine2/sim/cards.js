@@ -742,6 +742,9 @@ function finishDef(def) {
   // Ninja Teen: "Creature cards in your graveyard have sneak {3}{B}. You may cast creature spells from your graveyard using their sneak abilities."
   { const gs = /creature cards in your graveyard have sneak ((?:\{[^}]+\})+)/i.exec(def.text || ''); def.gySneak = gs ? { cost: parseCost(gs[1]) } : null; }
   let level = 0;                                     // Class enchantments: abilities after "Level N" need that level
+  // T88: an amass effect with no words of its own reads its ability's (read/keyword.js amassOf, cached on the effect)
+  { const RK = require('./read/keyword'), walkA = (a, es) => { for (const e of es || []) { if (e && typeof e === 'object') RK.amassOf(e, a); if (e && e.sub) walkA(a, e.sub); } };
+    for (const a of def.abilities) if (a && /\bamass/i.test(String(a.text || ''))) walkA(a, a.effects); }
   def.abilities.forEach((a, idx) => {
     const rec = { a, idx };
     // "Sacrifice this creature" filed as an unread cost (Caustic Caterpillar, Seal of Cleansing): the sacrifice-itself cost
@@ -1348,6 +1351,8 @@ function tokenAbilities(text) {
   take(/this token (?:saddles mounts and )?crews vehicles(?: and saddles mounts)? as though its power were \d+ greater\.?/i, m => ({ kind: 'static', effects: [{ op: 'pump', duration: 'permanent', text: m[0].trim() }] }));
   // T87: "This token can't be blocked." (the 'unblockable' keyword Table#canBlock honours, read/restriction.js kwsFor)
   take(/this token can'?t be blocked\.?(?=\s|$)/i, m => ({ kind: 'static', effects: [{ op: 'restriction', restriction_kind: 'cant_be_blocked', text: m[0].trim() }] }));
+  // T88: "When this token enters, it deals N damage to any target." (Outlaws' Merriment's Human Warrior with haste)
+  take(/when this (?:token|creature) enters, it deals (\d+) damage to any target\.?/i, m => ({ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'any', n_targets: 1 } }] }));
   take(/when this (?:token|creature) dies, it deals (\d+) damage to any target\.?/i, m => ({ kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'any', n_targets: 1 } }] }));
   // "When this token dies, create a 6/6 blue Whale creature token with "When this token dies, create …"" (Reef Worm's chain):
   // the new token's own text (any depth of quotes) is kept as its abilities_text and read the same way when it is made.
@@ -1373,6 +1378,12 @@ function tokenAbilities(text) {
   // Map (111.10l): "{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery."
   take(/\{1\}, \{T\}, sacrifice this (?:token|artifact): target creature you control explores\. activate only as a sorcery\.?/i, () => ({ kind: 'activated', cost: { mana: '{1}', tap: true, sacrifice: { or_self: true } },
     effects: [{ op: 'explore', who: 'target', times: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 }, text: 'Target creature you control explores.' }], text: MAP_TEXT }));
+  // T88: "This token can't attack or block alone." a card rule (tokenDef pushes it to def.restrictions; Game#attackAllBad /
+  // Table#blockAllBad read it); "This token can block only creatures with flying." the blocking rules read from the text
+  // T88: "At the beginning of the end step, sacrifice this token." (Ball Lightning's shape in the card data)
+  take(/at the beginning of the end step, sacrifice this (?:token|creature|permanent)\.?/i, m => ({ kind: 'triggered', trigger: { event: 'end_step', controller_scope: 'any' }, effects: [{ op: 'sacrifice_forced', target: { who: 'you', object: { or_self: true } }, text: 'sacrifice this token' }] }));
+  take(/this token can'?t attack or block alone\.?/i, () => null);
+  take(/this token can block only creatures with flying\.?/i, () => null);
   take(/this token can'?t block\.?/i, () => null);                                         // read from the text by the blocking rules
   take(/(?:this token|[a-z' ,-]+?)'?s power and toughness are each equal to [^.]+\.?/i, () => null);   // starPT (Beau's: named)
   take(/\btoxic \d+\b/i, () => null);
@@ -1391,6 +1402,19 @@ const PREDEF_TOKENS = {
   blood: { types: 'Artifact — Blood', text: '{1}, {T}, Discard a card, Sacrifice this token: Draw a card.',
     abilities: [{ kind: 'activated', cost: { mana: '{1}', tap: true, discard: 1, sacrifice: { or_self: true } }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: '{1}, {T}, Discard a card, Sacrifice this token: Draw a card.' }] },
 };
+// T88: a token's words without its keyword items ("Flying. Whenever this token attacks, …" -> "Whenever this token attacks, …";
+// "Flanking, protection from white, haste" -> "flanking"): '' when every item is a keyword the token has. Protection from a
+// quality is the token's text (table.js protTexts reads it); toxic / firebending N are kwParams'; ward {N} only when read.
+function kwRest(text, def) {
+  const items = TOKEN_KEYWORDS.map(k => k.replace(/ /g, '\\s+')).concat(['protection from (?:white|blue|black|red|green|everything|artifacts|creatures)(?:,? (?:and )?from (?:white|blue|black|red|green|artifacts|creatures))*', 'toxic \\d+', 'firebending \\d+'], def.keywords.has('ward') ? ['ward \\{[^}]+\\}'] : []);
+  const re = new RegExp('(^|[.;,\\n]\\s*|\\band\\s+)(?:it has |has |with )?(?:' + items.join('|') + ')(?=\\s*(?:[.;,\\n]|\\band\\b|$))', 'gi');
+  // (an Aura's / Equipment's "gets +1/+1 and has trample" and a copy's "with vigilance and menace" keep their keywords: whole)
+  if (/\b(?:enchanted|equipped) creature\b|^copy of\b/i.test(String(text || '').trim())) return String(text).trim();
+  let t = String(text || '').replace(/\([^)]*\)/g, ' ').trim(), prev;
+  do { prev = t; t = t.replace(re, '$1'); } while (t !== prev);
+  t = t.replace(/^(?:[\s.,;]|and\b)+/i, '').replace(/(?:[\s,;]|\band)+$/i, '').replace(/([.;,])(?:\s*[.;,])+/g, '$1').trim();
+  return /^[\s.,;"“”]*$/.test(t) ? '' : t;
+}
 function tokenDef(spec) {
   if (spec && /^map$/i.test(String(spec.name || '').trim()) && spec.abilities_text !== MAP_TEXT) spec = Object.assign({}, spec, { types: spec.types || 'Artifact — Map', abilities_text: MAP_TEXT });
   { const pd = spec && !spec.abilities_text && !spec.pt && PREDEF_TOKENS[String(spec.name || '').trim().toLowerCase()];
@@ -1419,6 +1443,21 @@ function tokenDef(spec) {
     if (cg && cg.trigger) tokAbs = [{ kind: 'triggered', trigger: Object.assign({}, cg.trigger, cg.holder ? {} : { subject: { or_self: true } }), effects: cg.effects, text: kwFree }];
     else if (cg && cg.cost) tokAbs = [{ kind: 'activated', cost: cg.cost, effects: cg.effects, text: kwFree }];
   }
+  // T88: keywords with other words: the words without the keyword items are built the same way, or are the token's
+  // unbuilt text (Game#audit skips it as the token is made; the card lock's tokenTextGaps)
+  let kwUnbuilt = null;
+  if (!tokAbs && spec.abilities_text && !spec._predefAbilities) {
+    const rem = kwRest(spec.abilities_text, def);
+    if (!rem) tokAbs = [];
+    else if (def.keywords.size) {
+      let ab = tokenAbilities(rem);
+      if (!ab && !/\n/.test(rem)) { const kwFree = rem.replace(/^["“]|["”]\.?$/g, '').trim(), cg = require('./rules').compileGranted(kwFree);
+        if (cg && cg.trigger) ab = [{ kind: 'triggered', trigger: Object.assign({}, cg.trigger, cg.holder ? {} : { subject: { or_self: true } }), effects: cg.effects, text: kwFree }];
+        else if (cg && cg.cost) ab = [{ kind: 'activated', cost: cg.cost, effects: cg.effects, text: kwFree }]; }
+      if (ab) tokAbs = ab; else kwUnbuilt = rem;
+    }
+  }
+  if (/\bthis token can'?t attack or block alone\b/i.test(spec.abilities_text || '')) def.restrictions.push({ text: "This creature can't attack alone." }, { text: "This creature can't block alone." });   // (one rule each: read/restriction.js cardRead reads one side per line)
   if (tokAbs && tokAbs.length) def.abilities = tokAbs;
   if (spec._predefAbilities) def.abilities = spec._predefAbilities.map(a => JSON.parse(JSON.stringify(a)));
   { const tx = /\btoxic (\d+)\b/i.exec(spec.abilities_text || ''); if (tx) def.keywords.set('toxic', tx[1]); }
@@ -1430,7 +1469,7 @@ function tokenDef(spec) {
     def.tokenMana = { units: null, oneShot: true };      // one mana of any colour (the kernel: Game#sources)
   } else if (spec.abilities_text && !tokAbs && !def.keywords.size && !/^\s*$/.test(spec.abilities_text)) {
     def.unmodelledText = spec.abilities_text;
-  }
+  } else if (kwUnbuilt && !(def.tokenMana)) def.unmodelledText = kwUnbuilt;
   // Volo's Journal: "Hexproof. Whenever you cast a creature spell, note one of its creature types …" — the noting is Game#cast's.
   if (def.unmodelledText && /^(?:hexproof\.\s*)?whenever you cast a creature spell, note one of its creature types that hasn'?t been noted for [^.]+\.$/i.test(String(def.unmodelledText).trim())) def.unmodelledText = null;
   tokenCache.set(key, def);
