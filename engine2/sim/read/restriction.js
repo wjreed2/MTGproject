@@ -792,6 +792,7 @@ function readByPrinted(e, a, def) {
     if (r.maxHand != null && /maximum hand size is/.test(t)) return true;
     if (r.maxHandDelta && /^your maximum hand size is (?:reduced|increased) by \w+\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.keepsAura && /doesn'?t remove/.test(t)) return true;
+    if (r.selfInstantLoyalty && /loyalty abilities may be activated on any player'?s turn at instant speed|activate loyalty abilities of .* on any player'?s turn/.test(t)) return true;
     if (r.pwTwice && /loyalty abilities of planeswalkers you control twice each turn/.test(t)) return true;
     if (r.equipFlash && /activate equip abilities any time you could cast an instant/.test(t)) return true;
     if (r.landsUntapped && /enter untapped/.test(t)) return true;
