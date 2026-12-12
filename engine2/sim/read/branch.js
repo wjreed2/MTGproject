@@ -78,12 +78,16 @@ function turnWhen(once, h, raw) {
 // [pattern, builder(match, text) -> rd | null]. First match wins; a builder returning null passes on to the next.
 // T46: a text a WORDS pattern already reads (filter.js answers it by the pattern's index): a new READ entry leaves it alone
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
+const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage']);   // T55
 const READ = [
   // T16: "Whenever a creature or enchantment you control enters this turn, draw a card" (Rite of Harmony), "When you next attack
   // this turn, untap each creature you control" (All-Out Assault): a delayed triggered ability the effect makes (603.7c), for
   // the rest of the turn (once, for "when you next"). runList makes it (effects.js turnWhen); its head is read by the trigger
   // reader of its event, like any trigger. Not about one object ("that creature", "target creature"): those are bound.
   [/^(whenever|when you next) (.+?) this turn$/, (m, t, raw) => turnWhen(m[1] !== 'whenever', m[2], raw)],
+  // T55: "{1}: The next time you would draw a card this turn, <effect> instead" (the Words of … cycle): a one-shot replacement
+  // of its controller's next draw this turn (614.1a); runList makes it (effects.js nextDraw), Game#draw applies it once
+  [/^the next time you would draw a card this turn$/, () => ({ k: 'next_draw' })],
   // T10: "you may forage. If you do" / "you may collect evidence 4. If you do" / "… When you do": the keyword action is the
   // choice (701.61a, 701.59a); runList asks, performs it (engine2/sim/kwaction.js) and runs the rest only if it was done
   [/^you may (forage|collect evidence (\d+))(?:\. (if|when) you do)?$/, m => ({ k: 'kwact', act: m[1] === 'forage' ? 'forage' : 'evidence', n: m[2] ? +m[2] : null, when: m[3] === 'when', words: 'you may ' + m[1] })],
@@ -1260,6 +1264,8 @@ function parse(def) {
       if (e.condition) {
         words(e.condition);
         // T16: a "whenever … this turn" delayed trigger is the effect's own flow (effects.js turnWhen), not a true/false
+        // (only effects whose play in Game#draw's place is table-tested: Words of Wind's each-player bounce returned one permanent)
+        if (read(e.condition).k === 'next_draw' && !e.rdCond && NEXT_DRAW_OPS.has(e.op)) { try { Object.defineProperty(e, 'rdCond', { value: 'next_draw', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         if (read(e.condition).k === 'turn_when' && !e.rdCond) { try { Object.defineProperty(e, 'rdCond', { value: 'turn_when', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         if (e.op === 'branch' && e.condition.text && !e.text && !insteadOf(e) && insteadInSentence(e)) INSTEAD.set(e, true);
         // A branch whose condition no reader understands: e.rd.unread, so the card lock keeps the card out of "verified"

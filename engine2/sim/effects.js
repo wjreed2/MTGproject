@@ -652,6 +652,7 @@ function announce(g, list, ctx) {
     const walk = (es, depth) => {
       for (const e of es || []) {
         if (ctx.announced.has(e) || (e && e.rdBy)) continue;
+        if (e && e.rdCond === 'next_draw') continue;   // T55: the replacement's targets are chosen as it applies, at the draw
         if (e && e.rdCond === 'turn_when') {   // T16: the delayed trigger's own targets are chosen as it triggers (603.7c, 603.3d)
           // …but "Choose target opponent. Whenever … to that player this turn" targets the opponent now, as the spell is cast
           if (RB.read(e.condition).thatPlayer && /^choose target opponent\. /i.test(String(e.text || '').trim()) && !(ctx.tpPick && ctx.tpPick.has(e))) { const o = g.targetOpp(); (ctx.tpPick = ctx.tpPick || new Map()).set(e, o ? { opp: o } : null); if (o) g.note(`    targeting ${o.game ? o.game.name : 'an opponent'}`); }
@@ -5564,8 +5565,13 @@ const OPS = {
     // Tempting offer: "For each opponent who searches a library this way, …" — those who took the offer (search_library).
     let n = rd.form === 'tempted' ? (ctx.tempted || 0) : rd.among ? null : F.quantity(g, e.n, ctx, 1);
     if (rd.among) {
-      const pool = ctx[rd.among] || [];     // nothing revealed / milled / discarded this way: none to count
-      n = pool.filter(o => rd.kinds.every(k => (/^non/.test(k) ? !o.def.types.has(k.slice(3)) : o.def.types.has(k) || (o.def.subLc || []).includes(k)))).length;
+      // (T55: 'exiled': what the exile just before it exiled; its graveyard path keeps them in ctx.last, its library path in
+      // ctx.exiled; only the cards still in exile count; kept for the later counts of the same exile: ctx.rfeWay)
+      if (rd.among === 'exiled' && !(ctx.rfeWay && ctx.rfeWay.e === rd.exileEff)) ctx.rfeWay = { e: rd.exileEff, pool: [...new Set([].concat(ctx.exiled || [], ctx.last || []))].filter(o => o && o.zone === 'exile') };
+      const pool = rd.among === 'exiled' ? ctx.rfeWay.pool.filter(o => o.zone === 'exile') : ctx[rd.among] || [];     // nothing revealed / milled / discarded / exiled this way: none to count
+      const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+      const is = (o, k) => (/^non/.test(k) ? !is(o, k.slice(3)) : COL[k] ? (o.def.colors || []).includes(COL[k]) : o.def.types.has(k) || (o.def.subLc || []).includes(k));
+      n = pool.filter(o => rd.kinds.every(k => is(o, k)) && (!rd.anyOf || rd.anyOf.some(k => is(o, k)))).length;
     }
     if (n == null) return skip(g, ctx, 'repeat count: ' + ((e.n && e.n.formula) || e.text || ''));
     if (n > MAX_REPEAT) { skip(g, ctx, 'repeat count capped at ' + MAX_REPEAT); n = MAX_REPEAT; }
@@ -10405,6 +10411,15 @@ function runList0(g, list, ctx) {
     }
     // T16: "Whenever <event> this turn, <effect>" / "When you next attack this turn, <effect>" (read/branch.js turn_when): the
     // effect makes a delayed triggered ability (603.7c) of its controller's for the rest of the turn; nothing happens now.
+    // T55: "The next time you would draw a card this turn, <effect> instead" (read/branch.js next_draw): a one-shot replacement
+    // of this player's next draw this turn (Game#draw runs the effect in its place, its targets chosen then); nothing now
+    if (e.condition && e.rdCond === 'next_draw' && ctx.nextDrawApply !== e) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      (g.nextDrawReps = g.nextDrawReps || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, e, src: ctx.src, abilityText: ctx.abilityText });
+      g.note(`    the next time ${g.name} would draw a card this turn: ${String(e.text || e.op).replace(/^the next time you would draw a card this turn, /i, '')}`);
+      ctx.prevDid = true; any = true;
+      continue;
+    }
     if (e.condition && RB.read(e.condition).k === 'turn_when') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       ctx.prevDid = turnWhen(g, e, ctx, RB.read(e.condition)); any = any || ctx.prevDid;

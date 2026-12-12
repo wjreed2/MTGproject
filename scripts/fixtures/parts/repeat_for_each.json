@@ -7,7 +7,7 @@
   {
    "card": "Freyalise, Llanowar's Fury",
    "variation": "count: <effect> for each X (no words of its own; loyalty)",
-   "text": "\u22126: Draw a card for each green creature you control.",
+   "text": "−6: Draw a card for each green creature you control.",
    "steps": [
     {
      "put": "me:Freyalise, Llanowar's Fury",
@@ -161,7 +161,7 @@
   {
    "card": "Vraska, Regal Gorgon",
    "variation": "count: for each X, put a counter on each creature you control",
-   "text": "\u221210: For each creature card in your graveyard, put a +1/+1 counter on each creature you control.",
+   "text": "−10: For each creature card in your graveyard, put a +1/+1 counter on each creature you control.",
    "steps": [
     {
      "put": "me:Vraska, Regal Gorgon",
@@ -795,7 +795,7 @@
   {
    "card": "Liliana, Death Mage",
    "variation": "count: target opponent loses N for each card in THEIR graveyard (that player's, three seats)",
-   "text": "\u22127: Target opponent loses 2 life for each creature card in their graveyard.",
+   "text": "−7: Target opponent loses 2 life for each creature card in their graveyard.",
    "steps": [
     {
      "put": "me:Liliana, Death Mage",
@@ -1240,6 +1240,170 @@
       "op:Hill Giant": "graveyard",
       "op2:Craw Wurm": "graveyard",
       "op2:Goblin Piker": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Release to Memory",
+   "variation": "count: for each creature card exiled this way (the exile before it; three seats)",
+   "text": "Exile target opponent's graveyard. For each creature card exiled this way, create a 1/1 colorless Spirit creature token.",
+   "seats": 3,
+   "steps": [
+    {
+     "graveyard": [
+      "op:Hill Giant",
+      "op:Craw Wurm",
+      "op:Sol Ring",
+      "op2:Goblin Piker"
+     ]
+    },
+    {
+     "cast": "me:Release to Memory",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op:Craw Wurm": "exile",
+      "op:Sol Ring": "exile",
+      "op2:Goblin Piker": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:Spirit Token": 2,
+      "op:Spirit Token": 0,
+      "op2:Spirit Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Canoptek Scarab Swarm",
+   "variation": "count: for each artifact or land card exiled this way (either kind, counted once)",
+   "text": "When this creature enters, exile target player's graveyard. For each artifact or land card exiled this way, create a 1/1 colorless Insect artifact creature token with flying.",
+   "seats": 3,
+   "steps": [
+    {
+     "graveyard": [
+      "op2:Sol Ring",
+      "op2:Mountain",
+      "op2:Ornithopter",
+      "op2:Hill Giant",
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "put": "me:Canoptek Scarab Swarm"
+    },
+    {
+     "fire": "me:Canoptek Scarab Swarm",
+     "aim": "player:op2"
+    },
+    {
+     "where": {
+      "op2:Sol Ring": "exile",
+      "op2:Hill Giant": "exile",
+      "op:Craw Wurm": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:Insect Token": 3,
+      "op2:Insect Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Culmination of Studies",
+   "variation": "count: for each <colour> / land card exiled this way (three counts of one exile; three seats)",
+   "text": "Exile the top X cards of your library. For each land card exiled this way, create a Treasure token. For each blue card exiled this way, draw a card. For each red card exiled this way, Culmination of Studies deals 1 damage to each opponent.",
+   "seats": 3,
+   "steps": [
+    {
+     "top": [
+      "me:Lightning Bolt",
+      "me:Hill Giant",
+      "me:Brine Elemental",
+      "me:Mountain"
+     ]
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:life",
+      "op2:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Culmination of Studies",
+     "x": 4
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "exile",
+      "me:Brine Elemental": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:Treasure Token": 1,
+      "me:hand": "+1",
+      "op:life": "-2",
+      "op2:life": "-2",
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Graveyard Trespasser // Graveyard Glutton",
+   "variation": "count: for each creature card exiled this way, a drain (the back face; three seats: each opponent loses, you gain)",
+   "text": "Whenever Graveyard Glutton enters or attacks, exile up to two target cards from graveyards. For each creature card exiled this way, each opponent loses 1 life and you gain 1 life.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Graveyard Trespasser"
+    },
+    {
+     "run": "transformGlutton"
+    },
+    {
+     "graveyard": [
+      "op:Hill Giant",
+      "op2:Craw Wurm",
+      "op2:Sol Ring"
+     ]
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Graveyard Glutton",
+     "aims": [
+      "op:Hill Giant",
+      "op2:Craw Wurm"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op2:Craw Wurm": "exile",
+      "op2:Sol Ring": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+2",
+      "op:life": "-2",
+      "op2:life": "-2"
      }
     }
    ]

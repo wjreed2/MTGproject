@@ -1659,6 +1659,19 @@ class Game {
         const st = this.drawSteals[this.drawSteals.length - 1];
         if (st && st.by !== this) { this.note(`    ${this.name} skips a draw: ${st.by.name} draws instead (${st.src ? st.src.def.name : 'replacement'})`); st.by.draw(1); if (st.by !== this && st.by.flush) st.by.flush(); continue; }
       }
+      // T55: "The next time you would draw a card this turn, <effect> instead" (the Words of … cycle; effects.js nextDraw): the
+      // first such replacement made this turn, used up (614.1a; 616.1: in the order they were made); the draw does not happen
+      if (this.phase !== 'setup' && this.nextDrawReps && this.nextDrawReps.length) {
+        const now = this.table ? this.table.turnId() : this.turnKey;
+        this.nextDrawReps = this.nextDrawReps.filter(x => x.turn === now);
+        const nd = this.nextDrawReps.shift();
+        if (nd) {
+          this.note(`    ${this.name} would draw a card: ${nd.src ? nd.src.def.name : 'a replacement'} instead`);
+          effects.run(this, [nd.e], { src: nd.src, abilityText: nd.abilityText, nextDrawApply: nd.e });
+          if (this.flush) this.flush();
+          continue;
+        }
+      }
       // Dredge N: instead of drawing, mill N and return the card from the graveyard to hand.
       if (this.phase !== 'setup' && !(opts && opts.silent) && this.pilot.wantsDredge) {
         // (K6: N from read/keyword.js rdKw.dredge; 702.52b: at least N cards in the library. Unread: never dredged.)
