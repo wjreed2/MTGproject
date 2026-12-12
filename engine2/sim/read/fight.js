@@ -89,7 +89,7 @@ function readThose(s, a) {
   // the other effects must be ones that are known to act on the fight's own target as "the creature you control" (pump,
   // grant_keyword: rows in fight.json); a put_counter there (Hog-Monkey Rampage: "if it has power 4 or greater") did nothing,
   // so the fight stays unread for those
-  const okOp = x => x && (x.op === 'fight' || ((x.op === 'pump' || x.op === 'grant_keyword') && x.target && x.target.who === 'you')
+  const okOp = x => x && (x.op === 'fight' || ((x.op === 'pump' || x.op === 'grant_keyword' || x.op === 'put_counter') && x.target && (x.target.who === 'you' || (x.target.object && x.target.object.controller === 'you')))
     || (x.op === 'branch' && (x.sub || []).length && x.sub.every(okOp)));
   if (!(a.effects || []).every(okOp)) return null;
   const v = vsOf(m[2]); if (!v) return null;
@@ -112,7 +112,13 @@ function parse(def) {
   const { listOf } = require('./clauses');
   for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
-    for (const e of listOf(a.effects, [])) if (e.op === 'fight') read(e, a, def);
+    for (const e of listOf(a.effects, [])) if (e.op === 'fight') {
+      const rd = read(e, a, def);
+      // T86: the effects before a "those creatures" fight act on the creature you control that the fight names as its own
+      // target (one target, chosen once: effects.js runList follows e.fightOwn to the fight's own pick)
+      if (rd && rd.those) { const stamp = x => { if (!x || x === e) return; if (x.op === 'branch') (x.sub || []).forEach(stamp); Object.defineProperty(x, 'fightOwn', { value: e, enumerable: false, writable: true, configurable: true }); };
+        listOf(a.effects, []).forEach(stamp); }
+    }
   }
   return def;
 }

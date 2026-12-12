@@ -102,6 +102,9 @@ function classify(e, rd, w0, a, def) {
   // dredge's reminder filed as a mill ("you may mill two cards instead", Moldervine Cloak): the keyword dredge does it (Game#draw)
   if (/^you may mill (?:a card|\w+ cards) instead$/.test(w) && def && def.keywords && def.keywords.has && def.keywords.has('dredge')) return set('by', { by: 'dredge' });
   // "any number of target players each mill …" (Singularity Rupture, Court of Cunning): chosen as it goes on the stack
+  // T75: "… each mill a card and lose 1 life" (Tinybones Joins Up): the lose_life after it in the ability is those same players
+  // (effects.js lifeSeats follows the mill's picks)
+  if ((m0 = /^any number of target players each (mill .+?) and lose (?:\d+|one|two|three) life$/.exec(w)) && plain(m0[1]) && a && Array.isArray(a.effects) && (i => i >= 0 && a.effects[i + 1] && a.effects[i + 1].op === 'lose_life' && !!Object.defineProperty(a.effects[i + 1], 'rdTpOf', { value: e, enumerable: false, configurable: true, writable: true }))(a.effects.indexOf(e))) return set('mill', Object.assign(plain(m0[1]), { who: 'target_players', count: { any: true } }));
   if ((m0 = /^any number of target players each (mill .+)$/.exec(w)) && plain(m0[1])) return set('mill', Object.assign(plain(m0[1]), { who: 'target_players', count: { any: true } }));
   // "reveal the top card of your library. if it's a land card, put it into your graveyard and repeat this process" (Countryside Crusher)
   if (/^put it into your graveyard and repeat this process$/.test(w) && /reveal the top card of your library\. if it'?s a land card, put it into your graveyard and repeat this process/.test(lc(a && a.text))) return set('repeat_land');

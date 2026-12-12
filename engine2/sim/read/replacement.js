@@ -127,6 +127,9 @@ function classify(rec) {
     if (ev === 'draw' && e.op === 'draw' && effs.length === 1 && k && /instead/.test(ct)) {
       if (/except the first (one|card) you draw (in|during) each of your draw steps/.test(ct)) return { kind: 'draw_instead', n: k, firstEachTurn: /the first time you would draw a card each turn/.test(ct) };
       if (/^if you would draw a card, draw (two|three|\d+) cards instead\.?$/.test(lc(a.text).trim())) return { kind: 'draw_instead', n: k, all: true };
+      // T75: "Max speed — If you would draw a card, draw two cards instead" (Vnwxt): the same, only while its controller's speed
+      // is 4 (702.178a; Game#rules skips it below 4, as for damage_mod)
+      if (/^max speed\s*[—–-]\s*if you would draw a card, draw (two|three|\d+) cards instead\.?$/.test(lc(a.text).trim()) && /^max speed$/i.test((e.condition && e.condition.text) || '')) return { kind: 'draw_instead', n: k, all: true, maxSpeed: true };
     }
   }
   // Underrealm Lich: "If you would draw a card, instead look at the top three cards of your library, then put one into your hand and the rest into your graveyard."
