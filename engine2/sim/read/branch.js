@@ -1065,9 +1065,10 @@ function readText(text) {
     }
     // "During your turn, as long as Cloud is equipped" (Cloud, Planet's Champion): both
     if (!rd && /^during your turn, (?:as long as|if) /.test(t)) { const r4 = readText(String(text).trim().replace(/^during your turn,\s*/i, '')); if (r4.k !== 'text' && r4.k !== 'that_pl') rd = { k: 'and', parts: [{ k: 'your_turn' }, r4] }; }
-    // "as long as it's blocking and you control a snow land" (Snow Devil): two states, each read on its own
+    // "as long as it's blocking and you control a snow land" (Snow Devil): two states, each read on its own (t is norm(text),
+    // which drops an ability word: s0 drops it too, "Corrupted — if its controller has …" Anoint with Affliction)
     if (!rd && /^(?:as long as|if) .+ (?:and|or) /.test(t) && !/\b(?:and\/or|either)\b/.test(t)) {
-      const s0 = String(text).trim(), pre = /^(as long as|if) /i.exec(s0)[0], body = s0.slice(pre.length), re = / (and|or) /gi;
+      const s0 = String(text).trim().replace(/^(?!addendum\b)[a-z][a-z' -]*? — (?=if |as long as )/i, ''), pre = /^(as long as|if) /i.exec(s0)[0], body = s0.slice(pre.length), re = / (and|or) /gi;
       let m;
       while (!rd && (m = re.exec(body))) {
         const a = readText(pre + body.slice(0, m.index)), b = readText(pre + body.slice(m.index + m[0].length));
