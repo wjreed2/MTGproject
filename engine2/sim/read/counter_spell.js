@@ -149,7 +149,10 @@ function classify(e, rd, w0, a) {
   if (/^counter that spell instead(?: if [^,]+)?$/.test(w) && e.target) return set('target', { samePick: true, spells: [spellAlt('')], abilities: null });
   // the event's object: "counter that spell", "counter it", "counter that spell or ability"
   { const u = unlessOf(w, rd); if (!u.ok) return unread(u.why);
+    // T93: "counter that spell if it has the same mana value as the revealed card" (Counterbalance): checked on resolution
+    let sameRev = false; { const w1 = u.w.trim().replace(/ if it has the same mana value as the revealed card$/, ''); if (w1 !== u.w.trim()) { sameRev = true; u.w = w1; } }
     const m = /^counter (that spell or ability|that spell|that ability|it|this spell)$/.exec(u.w.trim());
+    if (m && sameRev) { if (m[1] !== 'that spell') return unread(w); return set('that', { spells: [spellAlt('')], abilities: null, onlyIf: { mvRevealed: true } }); }
     if (m) { if (m[1] === 'this spell') return unread(w); return set('that', { spells: /spell|^it$/.test(m[1]) ? [spellAlt('')] : null, abilities: /ability|^it$/.test(m[1]) ? { activated: true, triggered: true, from: null } : null }); }
     w = u.w.trim(); }
   // "…, where X is <amount>" (Spellstutter Sprite): X counted as it is checked

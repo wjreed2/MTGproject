@@ -75,6 +75,15 @@ const LOCKS = [
   // "Your opponents can't cast spells from anywhere other than their hands" (Drannith Magistrate: opponents, commanders too)
   [/(?:^|\n|\. )players can'?t cast spells from (graveyards|libraries)(?: or (graveyards|libraries))?\.?(?:$|\n)/i, m => ({ kind: 'cast_from', from: [m[1], m[2]].filter(Boolean).map(z => lc(z) === 'libraries' ? 'library' : 'graveyard'), all: true })],
   [/(?:^|\n|\. )your opponents can'?t cast spells from anywhere other than their hands\.?(?:$|\n)/i, () => ({ kind: 'cast_from', notFrom: 'hand' })],
+  // T93: "Players can't cast noncreature spells from graveyards or exile" (Soulless Jailer): the zone lock with a spell-type
+  // filter (typesOk) and exile as a zone.
+  [/(?:^|\n|\. )players can'?t cast (noncreature |creature )spells from (graveyards|libraries|exile)(?: or (graveyards|libraries|exile))?\.?(?:$|\n)/i, m => ({ kind: 'cast_from', types: [lc(m[1]).trim()], from: [m[2], m[3]].filter(Boolean).map(z => ({ libraries: 'library', graveyards: 'graveyard', exile: 'exile' })[lc(z)]), all: true })],
+  // T93: "Your opponents can't cast spells during combat" (Marisi), "Players can't cast spells during combat" (Basandra): no
+  // casting while the active player is in a combat phase (506.1). Table#cantCastWhy.
+  [/(?:^|\n|\. )(your opponents|players) can'?t cast spells during combat\.?(?:$|\n)/i, m => ({ kind: 'no_combat_cast', all: /^players/i.test(m[1]) || undefined })],
+  // T93: "Each opponent can't cast noncreature spells with mana value greater than the number of lands that player controls"
+  // (Lavinia): counted on the caster's own battlefield as the spell is cast.
+  [/(?:^|\n|\. )each opponent can'?t cast noncreature spells with mana value greater than the number of lands that player controls\.?(?:$|\n)/i, () => ({ kind: 'mv_lands', types: ['noncreature'] })],
   // T34: "unless their controller pays {W/P} for each of those creatures" (Norn's Annex): a Phyrexian pip per attacker (107.4f:
   // {W} or 2 life, the payer's choice; Table#attackTaxCost)
   [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{([wubrg])\/p\} for each\b/i, m => ({ kind: 'attack_tax', n: 0, phy: [m[1].toUpperCase()] })],
