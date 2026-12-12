@@ -239,6 +239,9 @@ function read(rec, def) {
   // A door ("When you unlock this door") is not an entering (709.5): it is the room's own event, not read here.
   if (/^when you unlock this door\b/i.test(String(rec.a.text || '').replace(/^[^—]{1,60}—\s*/, ''))) rd = { self: true, door: true, n: 1, adj: {} };   // 709.5h: also when the Room enters with this door unlocked (cast as it)
   // "As this creature enters, …" is a replacement (614.12), not a trigger.
+  // The data glued the card's "As this enchantment enters, choose a creature type." line (read/choose.js enterChoices, its own
+  // line) onto the trigger after it (Molten Echoes): the trigger is the line after.
+  else if (/^as (?:this [a-z]+|~) enters, choose [^\n]*\n\s*when/i.test(String(rec.a.text || '').trim())) rd = readHead(String(rec.a.text).trim().replace(/^[^\n]*\n\s*/, ''), def);
   else if (/^as (?:this [a-z]+|~) enters\b/i.test(String(rec.a.text || '').trim())) rd = { unread: 'as this enters (a replacement, 614.12)' };
   else rd = readHead(rec.a.text, def);
   if (!rd.unread) {

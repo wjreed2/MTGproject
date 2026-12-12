@@ -125,6 +125,9 @@
   { "card": "Unnatural Growth", "v": "beginning of each combat: another player's combat too", "ev": "begin_combat", "src": "op", "op": ["Unnatural Growth"], "me": ["Hill Giant"], "atk": [["Hill Giant", "op"]], "want": 1 },
   { "card": "Angelic Skirmisher", "v": "beginning of each combat: your own", "ev": "begin_combat", "me": ["Angelic Skirmisher", "Hill Giant"], "atk": [["Hill Giant", "op"]], "want": 1 },
   {"card": "Alacrian Jaguar", "v": "attacks while saddled (saddled this turn by Hill Giant)", "me": ["Alacrian Jaguar", "Hill Giant"], "saddle": ["Alacrian Jaguar", ["Hill Giant"]], "atk": [["Alacrian Jaguar", "op"]], "want": 1},
-  {"card": "Alacrian Jaguar", "v": "attacks while saddled: not saddled, no trigger", "me": ["Alacrian Jaguar", "Hill Giant"], "atk": [["Alacrian Jaguar", "op"]], "want": 0}
+  {"card": "Alacrian Jaguar", "v": "attacks while saddled: not saddled, no trigger", "me": ["Alacrian Jaguar", "Hill Giant"], "atk": [["Alacrian Jaguar", "op"]], "want": 0},
+  {"card": "Giggling Skitterspike", "v": "attacks, blocks, or becomes the target: it blocks op's attacker (three seats)", "seats": 3, "me": ["Giggling Skitterspike"], "op": ["Hill Giant"], "by": "op", "atk": [["Hill Giant", "me"]], "blocks": [["Giggling Skitterspike", "Hill Giant"]], "ev": "block", "want": 1},
+  {"card": "Giggling Skitterspike", "v": "attacks, blocks, or becomes the target: op attacks op2, it does not block, no trigger", "seats": 3, "me": ["Giggling Skitterspike"], "op": ["Hill Giant"], "by": "op", "atk": [["Hill Giant", "op2"]], "want": 0},
+  {"card": "Giggling Skitterspike", "v": "attacks, blocks, or becomes the target: it attacks, the attack record only", "seats": 3, "me": ["Giggling Skitterspike"], "atk": [["Giggling Skitterspike", "op2"]], "ev": "attack", "want": 1}
 ]
 }

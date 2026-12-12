@@ -164,6 +164,16 @@ console.log('table: the defending player is fixed as the trigger goes on the sta
   check('… and the controller gains 1 for each trigger', d[0] >= 2 - 0 && count(hb) === 2, { d, n: count(hb) });
 }
 
+console.log('table: Giggling Skitterspike blocks: it deals damage equal to its power to EACH opponent (three seats)');
+{
+  const c = pod([['Giggling Skitterspike'], ['Hill Giant'], []]); const { t, G } = c;
+  const gs = c.put(G[0], 'Giggling Skitterspike'), hg = c.put(G[1], 'Hill Giant'); settle(t);
+  const life0 = G.map(x => x.you.life), pw = G[0].chars(gs).power;
+  seen = []; combat(t, G[1], [[hg, G[0]]], [[gs, hg]], 0);
+  const d = G.map((x, i) => x.you.life - life0[i]);
+  check('blocking: op -' + pw + ' and op2 -' + pw + ' (each opponent), its controller 0', pw > 0 && d[0] === 0 && d[1] === -pw && d[2] === -pw && count(gs, null, 'block') === 1, { d, pw });
+}
+
 console.log('table: the order of the person\'s simultaneous triggers (their seat orders them: pilot.orderTriggers, human.js twin)');
 {
   const run = rev => {

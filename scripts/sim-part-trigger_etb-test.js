@@ -265,5 +265,26 @@ console.log('your own simultaneous triggers: their order is asked of their contr
   check('the person\'s seat (engine2/live/human.js) answers orderTriggers with a prompt', /orderTriggers\(g, queue\)\s*\{\s*D\.orderTriggers/.test(src) && !!human, 'human.js orderTriggers');
 }
 
+console.log('Molten Echoes: the "As this enchantment enters, choose a creature type." line glued onto its trigger (three seats)');
+{
+  const mk = l => sim.loadDeck(deckOf(l));
+  const pil = () => Object.assign(sim.makePilot({ interaction: 'fire' }), { chooseCreatureType: () => 'Elf' });
+  const t = new Table([['Molten Echoes', 'Llanowar Elves', 'Grizzly Bears'], ['Llanowar Elves'], ['Llanowar Elves']].map((l, i) => ({ deck: mk(l), name: 'P' + (i + 1), pilot: pil() })), { rng: sim.mulberry32(7), trace: true });
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = t.games[0];
+  const [g, o, o2] = t.games;
+  const find = (G, n) => ['library', 'hand', 'command'].map(z => G.you[z].find(x => x.def.name === n)).find(Boolean);
+  const me = find(g, 'Molten Echoes'); g.move(me, 'battlefield'); settle(t);
+  check('it chose a creature type as it entered (Elf)', me.chosenType === 'Elf', me.chosenType);
+  const elves = () => g.bf.filter(x => x.def.name === 'Llanowar Elves');
+  seen.length = 0; g.move(find(g, 'Llanowar Elves'), 'battlefield'); settle(t);
+  const tok = elves().find(x => x.isToken);
+  check('its controller\'s nontoken Elf enters: 1 trigger, a token copy of it with haste', count(me) === 1 && elves().length === 2 && !!tok && g.hasKw(tok, 'haste'), { n: count(me), elves: elves().length });
+  seen.length = 0; o.move(find(o, 'Llanowar Elves'), 'battlefield'); o2.move(find(o2, 'Llanowar Elves'), 'battlefield'); settle(t);
+  check('an opponent\'s Elf enters (op, op2): no trigger, no token for anyone', count(me) === 0 && o.bf.filter(x => x.isToken).length === 0 && o2.bf.filter(x => x.isToken).length === 0 && elves().length === 2, { n: count(me) });
+  seen.length = 0; g.move(find(g, 'Grizzly Bears'), 'battlefield'); settle(t);
+  check('its controller\'s Bear (not the chosen type) enters: no trigger', count(me) === 0, { n: count(me) });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
