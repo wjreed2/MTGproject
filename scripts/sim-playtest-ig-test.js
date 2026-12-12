@@ -1034,6 +1034,20 @@ console.log('Laboratory Drudge condition');
   check('…a spell cast from the graveyard: true', F.condition(me, c, {}) === true);
 }
 
+// ───────────────────────────── Cavernous Maw condition ─────────────────────────────
+console.log('Cavernous Maw condition');
+{
+  const { t, g, put } = pod([['Hill Giant', 'Cavernous Maw', 'Echoing Deeps x3'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0];
+  const maw = put(me, 'Cavernous Maw');
+  const c = { text: 'Activate only if the number of other Caves you control plus the number of Cave cards in your graveyard is three or greater' };
+  check('Cavernous Maw: itself alone (it is not "other"): false', F.condition(me, c, { src: maw }) === false);
+  put(me, 'Echoing Deeps'); put(me, 'Echoing Deeps', 'graveyard');
+  check('…one other Cave in play and one in the graveyard (2): false', F.condition(me, c, { src: maw }) === false);
+  put(me, 'Echoing Deeps', 'graveyard');
+  check('…and a second in the graveyard (3): true', F.condition(me, c, { src: maw }) === true);
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
