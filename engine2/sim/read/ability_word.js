@@ -314,8 +314,9 @@ function labelOf(def, k) {
       if (!modalHolds(body)) { unread = w + ': no modal record for the mode: ' + body.slice(0, 80); break; }
       continue;
     }
-    // 701.38 voting: no engine path counts votes ("each player votes for …", "the most votes"): a silent wrong card otherwise
-    if (/\bvot(?:e|es|ed|ing)\b/i.test(body)) { unread = w + ': voting is not modelled: ' + body.slice(0, 80); break; }
+    // 701.38 voting: read/vote.js reads the vote and every use of it; anything else about votes is a silent wrong card otherwise
+    // T69: a vote read whole by read/vote.js (effects.js voteAt casts it); any other voting words stay a gap
+    if (/\bvot(?:e|es|ed|ing)\b/i.test(body)) { const V = require('./vote').of(body); if (!V || V.unread) { unread = w + ': voting is not modelled: ' + (V && V.unread ? V.unread : body).slice(0, 80); break; } }
     const u = lineUnread(def, w, line);   // every condition in the line read by read/branch.js
     if (u) { unread = w + ': ' + u; break; }
     const key = normKey(body);
