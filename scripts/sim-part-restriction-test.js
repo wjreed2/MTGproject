@@ -244,12 +244,17 @@ S.no_max_hand = (tag, r) => {
   const P = pod(r.decks); const { t, G, put } = P;
   for (const p of r.puts || []) put(p.ref, p.zone, p);
   const g = G(r.castRef.split(':')[0]), o = put(r.castRef, 'hand');
+  // libN (T23, Enter the Infinite: "Draw cards equal to the number of cards in your library, then put a card from your hand on
+  // top of your library"): the caster's library is cut to N cards first (the rest exiled), so the hand it gives is known: N - 1
+  if (r.libN != null) { while (g.you.library.length > r.libN) { g.move(g.you.library[g.you.library.length - 1], 'exile'); } g.flush(); }
+  const h0 = g.you.hand.length - 1;
   check(`${tag}${o.def.name} is cast`, !!cast(t, g, o));
-  const fill = h => { while (h.you.hand.length < 10 && h.you.library.length) { h.move(h.you.library[0], 'hand'); h.flush(); } };
-  for (const s of ['me', 'op']) { const h = G(s); fill(h); const n = h.cleanupHand().length; const want = s === 'me' ? 0 : 3; check(`${tag}${s} with 10 cards discards ${want} at cleanup`, n === want, n); }
+  if (r.libN != null) { check(`${tag}it drew the whole library and put one back: hand ${h0 + r.libN - 1}, library 1`, g.you.hand.length === h0 + r.libN - 1 && g.you.library.length === 1, [g.you.hand.length, g.you.library.length]); }
+  const fill = h => { if (h === g && r.libN != null) return; while (h.you.hand.length < 10 && h.you.library.length) { h.move(h.you.library[0], 'hand'); h.flush(); } };
+  for (const s of ['me', 'op']) { const h = G(s); fill(h); const n = h.cleanupHand().length; const want = s === 'me' ? 0 : 3; check(`${tag}${s} with ${h.you.hand.length + n} cards discards ${want} at cleanup`, n === want, n); }
   if (r.after) {
     nextTurn(t, g); fill(g);
-    const n = g.cleanupHand().length, want = r.dur === 'game' ? 0 : 3;
+    const n = g.cleanupHand().length, want = r.dur === 'game' ? 0 : r.libN != null ? Math.max(0, h0 + r.libN - 1 - 7) : 3;   // (libN: N - 1 in hand; nextTurn stops at the upkeep, before the draw)
     check(`${tag}after ${g.name}'s next turn begins, 10 cards at cleanup discard ${want}`, n === want, n);
   }
 };

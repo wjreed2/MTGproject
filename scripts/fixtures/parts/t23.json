@@ -1311,6 +1311,1249 @@
     "skips": 0
    },
    "ai": true
+  },
+  {
+   "card": "Boseiju, Who Shelters All",
+   "variation": "if that mana is spent on an instant or sorcery spell, that spell can't be countered: Divination paid with Boseiju's {C} resolves through op's Counterspell",
+   "decks": {
+    "me": [
+     "Boseiju, Who Shelters All",
+     "Divination"
+    ],
+    "op": [
+     "Counterspell"
+    ]
+   },
+   "put": [
+    "me:Boseiju, Who Shelters All",
+    "me:Island",
+    "me:Island"
+   ],
+   "do": [
+    {
+     "untapNow": [
+      "me:Boseiju, Who Shelters All"
+     ]
+    },
+    {
+     "respondWith": {
+      "seat": "op",
+      "card": "Counterspell",
+      "aim": "me:Divination"
+     }
+    },
+    {
+     "cast": "me:Divination",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Divination": "graveyard"
+    },
+    "hand": {
+     "me": 2
+    },
+    "life": {
+     "me": 38
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Boseiju, Who Shelters All",
+   "variation": "control: the same Divination paid without Boseiju is countered",
+   "decks": {
+    "me": [
+     "Divination"
+    ],
+    "op": [
+     "Counterspell"
+    ]
+   },
+   "put": [
+    "me:Island",
+    "me:Island",
+    "me:Island"
+   ],
+   "do": [
+    {
+     "respondWith": {
+      "seat": "op",
+      "card": "Counterspell",
+      "aim": "me:Divination"
+     }
+    },
+    {
+     "cast": "me:Divination",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Divination": "graveyard"
+    },
+    "hand": {
+     "me": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Boseiju, Who Shelters All",
+   "variation": "Boseiju's mana spent on a creature spell (Hill Giant): it can be countered",
+   "decks": {
+    "me": [
+     "Boseiju, Who Shelters All",
+     "Hill Giant"
+    ],
+    "op": [
+     "Counterspell"
+    ]
+   },
+   "put": [
+    "me:Boseiju, Who Shelters All",
+    "me:Mountain",
+    "me:Mountain",
+    "me:Mountain"
+   ],
+   "do": [
+    {
+     "untapNow": [
+      "me:Boseiju, Who Shelters All"
+     ]
+    },
+    {
+     "respondWith": {
+      "seat": "op",
+      "card": "Counterspell",
+      "aim": "me:Hill Giant"
+     }
+    },
+    {
+     "cast": "me:Hill Giant",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Fire Lord Azula",
+   "variation": "whenever you cast a spell while ~ is attacking: Opt is copied (two cards drawn)",
+   "decks": {
+    "me": [
+     "Fire Lord Azula",
+     "Opt"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Fire Lord Azula"
+   ],
+   "do": [
+    {
+     "attacking": [
+      [
+       "me:Fire Lord Azula",
+       "op"
+      ]
+     ]
+    },
+    {
+     "cast": "me:Opt"
+    }
+   ],
+   "expect": {
+    "hand": {
+     "me": 2
+    },
+    "skips": 0
+   },
+   "ans": {
+    "yesno": false
+   }
+  },
+  {
+   "card": "Fire Lord Azula",
+   "variation": "not attacking: no copy (one card drawn)",
+   "decks": {
+    "me": [
+     "Fire Lord Azula",
+     "Opt"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Fire Lord Azula"
+   ],
+   "do": [
+    {
+     "cast": "me:Opt"
+    }
+   ],
+   "expect": {
+    "hand": {
+     "me": 1
+    },
+    "skips": 0
+   },
+   "ans": {
+    "yesno": false
+   }
+  },
+  {
+   "card": "Fire Lord Azula",
+   "variation": "who: an opponent's spell while Azula attacks is not copied (you cast only)",
+   "decks": {
+    "me": [
+     "Fire Lord Azula"
+    ],
+    "op": [
+     "Opt"
+    ]
+   },
+   "put": [
+    "me:Fire Lord Azula"
+   ],
+   "do": [
+    {
+     "attacking": [
+      [
+       "me:Fire Lord Azula",
+       "op"
+      ]
+     ]
+    },
+    {
+     "cast": "op:Opt"
+    }
+   ],
+   "expect": {
+    "hand": {
+     "op": 1,
+     "me": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Fire Lord Azula",
+   "variation": "AI seat: its Azula attacking, its Divination copied (four cards)",
+   "decks": {
+    "op": [
+     "Fire Lord Azula",
+     "Divination"
+    ],
+    "me": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:Fire Lord Azula"
+   ],
+   "do": [
+    {
+     "attacking": [
+      [
+       "op:Fire Lord Azula",
+       "me"
+      ]
+     ]
+    },
+    {
+     "cast": "op:Divination"
+    }
+   ],
+   "expect": {
+    "hand": {
+     "op": 4
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Preacher of the Schism",
+   "variation": "attacks while you have the most life or are tied: all at 40, it attacks op: draws a card and loses 1 life (and op, tied for most, gives a Vampire)",
+   "decks": {
+    "me": [
+     "Preacher of the Schism"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Preacher of the Schism"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Preacher of the Schism",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 39
+    },
+    "hand": {
+     "me": 2
+    },
+    "bfCount": {
+     "me:Vampire": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Preacher of the Schism",
+   "variation": "not the most life (op2 has more): no card, no life lost; attacking op2 (most life) still makes the Vampire",
+   "decks": {
+    "me": [
+     "Preacher of the Schism"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Preacher of the Schism"
+   ],
+   "do": [
+    {
+     "gainLife": {
+      "op2": 5
+     }
+    },
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Preacher of the Schism",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 40
+    },
+    "hand": {
+     "me": 1
+    },
+    "bfCount": {
+     "me:Vampire": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Preacher of the Schism",
+   "variation": "AI seat: its Preacher at 45 life (the most) attacks: it draws and loses 1",
+   "decks": {
+    "op": [
+     "Preacher of the Schism"
+    ],
+    "me": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:Preacher of the Schism"
+   ],
+   "do": [
+    {
+     "gainLife": {
+      "op": 5
+     }
+    },
+    {
+     "turn": "op",
+     "attack": [
+      [
+       "op:Preacher of the Schism",
+       "me"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 44
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Verity Circle",
+   "variation": "becomes tapped, if it isn't being declared as an attacker: the Circle taps op's Hill Giant: the person may draw (yes: one card)",
+   "decks": {
+    "me": [
+     "Verity Circle"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Verity Circle",
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "activate": "me:Verity Circle",
+     "k": 0,
+     "pool": [
+      "U",
+      "C",
+      "C",
+      "C",
+      "C"
+     ],
+     "aim": "op:Hill Giant"
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "op:Hill Giant": true
+    },
+    "hand": {
+     "me": 1
+    },
+    "skips": 0
+   },
+   "ans": {
+    "may_draw": true,
+    "yesno": true
+   }
+  },
+  {
+   "card": "Verity Circle",
+   "variation": "declared as an attacker: op's Hill Giant attacks the person and taps: no draw",
+   "decks": {
+    "me": [
+     "Verity Circle"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Verity Circle",
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "turn": "op"
+    }
+   ],
+   "expect": {
+    "hand": {
+     "me": 0
+    },
+    "skips": 0
+   },
+   "ans": {
+    "may_draw": true,
+    "yesno": true
+   }
+  },
+  {
+   "card": "Cartographer's Hawk",
+   "variation": "deals combat damage to a player who controls more lands than you: op has two lands, the person none: Hawk returns to hand and a Plains is put onto the battlefield tapped",
+   "decks": {
+    "me": [
+     "Cartographer's Hawk"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Cartographer's Hawk",
+    "op:Forest",
+    "op:Forest"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Cartographer's Hawk",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Cartographer's Hawk": "hand"
+    },
+    "bfCount": {
+     "me:Plains": 1
+    },
+    "life": {
+     "op": 38
+    },
+    "skips": 0
+   },
+   "ans": {
+    "yesno": true,
+    "may_search": true,
+    "search": "Plains"
+   }
+  },
+  {
+   "card": "Cartographer's Hawk",
+   "variation": "not more lands (op has none): nothing happens",
+   "decks": {
+    "me": [
+     "Cartographer's Hawk"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Cartographer's Hawk",
+    "me:Plains"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Cartographer's Hawk",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Cartographer's Hawk": "battlefield"
+    },
+    "life": {
+     "op": 38
+    },
+    "skips": 0
+   },
+   "ans": {
+    "yesno": true
+   }
+  },
+  {
+   "card": "Cartographer's Hawk",
+   "variation": "who: the damaged player (op2 with three lands), not another (op with none)",
+   "decks": {
+    "me": [
+     "Cartographer's Hawk"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Cartographer's Hawk",
+    "op2:Forest",
+    "op2:Forest",
+    "op2:Forest",
+    "me:Plains"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Cartographer's Hawk",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Cartographer's Hawk": "hand"
+    },
+    "life": {
+     "op2": 38
+    },
+    "skips": 0
+   },
+   "ans": {
+    "yesno": true,
+    "may_search": false
+   }
+  },
+  {
+   "card": "Pollywog Prodigy",
+   "variation": "an opponent's noncreature spell with mana value less than its power (3 with Bonesplitter): op's Opt (1): the person draws",
+   "decks": {
+    "me": [
+     "Pollywog Prodigy",
+     "Bonesplitter"
+    ],
+    "op": [
+     "Opt"
+    ]
+   },
+   "put": [
+    "me:Pollywog Prodigy",
+    [
+     "me:Bonesplitter",
+     "battlefield",
+     "me:Pollywog Prodigy"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "op:Opt"
+    }
+   ],
+   "expect": {
+    "hand": {
+     "me": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Pollywog Prodigy",
+   "variation": "mana value not less than its power: op's Divination (3) against power 3: no draw",
+   "decks": {
+    "me": [
+     "Pollywog Prodigy",
+     "Bonesplitter"
+    ],
+    "op": [
+     "Divination"
+    ]
+   },
+   "put": [
+    "me:Pollywog Prodigy",
+    [
+     "me:Bonesplitter",
+     "battlefield",
+     "me:Pollywog Prodigy"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "op:Divination"
+    }
+   ],
+   "expect": {
+    "hand": {
+     "me": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Pollywog Prodigy",
+   "variation": "who: the controller's own Opt does not trigger it (an opponent casts)",
+   "decks": {
+    "me": [
+     "Pollywog Prodigy",
+     "Bonesplitter",
+     "Opt"
+    ]
+   },
+   "put": [
+    "me:Pollywog Prodigy",
+    [
+     "me:Bonesplitter",
+     "battlefield",
+     "me:Pollywog Prodigy"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Opt"
+    }
+   ],
+   "expect": {
+    "hand": {
+     "me": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Pollywog Prodigy",
+   "variation": "AI seat's Prodigy: the person's Opt makes the AI draw",
+   "decks": {
+    "op": [
+     "Pollywog Prodigy",
+     "Bonesplitter"
+    ],
+    "me": [
+     "Opt"
+    ]
+   },
+   "put": [
+    "op:Pollywog Prodigy",
+    [
+     "op:Bonesplitter",
+     "battlefield",
+     "op:Pollywog Prodigy"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Opt"
+    }
+   ],
+   "expect": {
+    "hand": {
+     "op": 1
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Vigor",
+   "variation": "damage to another creature you control is prevented: the person's Lightning Bolt on their own Hill Giant: no damage, three +1/+1 counters",
+   "decks": {
+    "me": [
+     "Vigor",
+     "Hill Giant",
+     "Lightning Bolt"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Vigor",
+    "me:Hill Giant"
+   ],
+   "do": [
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "me:Hill Giant"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "battlefield"
+    },
+    "ctr": {
+     "me:Hill Giant": 3
+    },
+    "damage": {
+     "me:Hill Giant": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Vigor",
+   "variation": "Vigor itself is not covered (another): Lightning Bolt on Vigor deals 3",
+   "decks": {
+    "me": [
+     "Vigor",
+     "Lightning Bolt"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Vigor"
+   ],
+   "do": [
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "me:Vigor"
+    }
+   ],
+   "expect": {
+    "damage": {
+     "me:Vigor": 3
+    },
+    "ctr": {
+     "me:Vigor": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Vigor",
+   "variation": "who: an opponent's creature is not covered: the person's Bolt kills op's Hill Giant... (3 damage, no counters)",
+   "decks": {
+    "me": [
+     "Vigor",
+     "Lightning Bolt"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Vigor",
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "op:Hill Giant"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "graveyard"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Vigor",
+   "variation": "AI seat's Vigor: the other seat's Flame Slash on the AI's Serra Angel becomes four counters, the Angel lives",
+   "decks": {
+    "op": [
+     "Vigor",
+     "Serra Angel"
+    ],
+    "me": [
+     "Flame Slash"
+    ]
+   },
+   "put": [
+    "op:Vigor",
+    "op:Serra Angel"
+   ],
+   "do": [
+    {
+     "cast": "me:Flame Slash",
+     "aim": "op:Serra Angel"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Serra Angel": "battlefield"
+    },
+    "ctr": {
+     "op:Serra Angel": 4
+    },
+    "damage": {
+     "op:Serra Angel": 0
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Mox Diamond",
+   "variation": "if it would enter, you may discard a land card instead: the person says yes and picks Evolving Wilds (Forest stays in hand)",
+   "decks": {
+    "me": [
+     "Mox Diamond",
+     "Evolving Wilds"
+    ]
+   },
+   "put": [
+    [
+     "me:Forest",
+     "hand"
+    ],
+    [
+     "me:Evolving Wilds",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Mox Diamond"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Mox Diamond": "battlefield",
+     "me:Evolving Wilds": "graveyard",
+     "me:Forest": "hand"
+    },
+    "asked": [
+     "may"
+    ],
+    "skips": 0
+   },
+   "ans": {
+    "may": true,
+    "yesno": true,
+    "discard": "Evolving Wilds"
+   }
+  },
+  {
+   "card": "Mox Diamond",
+   "variation": "the person says no: Mox Diamond goes to the graveyard, no land discarded",
+   "decks": {
+    "me": [
+     "Mox Diamond"
+    ]
+   },
+   "put": [
+    [
+     "me:Forest",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Mox Diamond"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Mox Diamond": "graveyard",
+     "me:Forest": "hand"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "may": false,
+    "yesno": false
+   }
+  },
+  {
+   "card": "Mox Diamond",
+   "variation": "no land card in hand: it goes to the graveyard",
+   "decks": {
+    "me": [
+     "Mox Diamond",
+     "Opt"
+    ]
+   },
+   "put": [
+    [
+     "me:Opt",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "me:Mox Diamond"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Mox Diamond": "graveyard",
+     "me:Opt": "hand"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "may": true,
+    "yesno": true
+   }
+  },
+  {
+   "card": "Mox Diamond",
+   "variation": "AI seat: discards its basic land, the Mox enters",
+   "decks": {
+    "op": [
+     "Mox Diamond",
+     "Evolving Wilds"
+    ]
+   },
+   "put": [
+    [
+     "op:Forest",
+     "hand"
+    ],
+    [
+     "op:Evolving Wilds",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "op:Mox Diamond"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Mox Diamond": "battlefield",
+     "op:Evolving Wilds": "hand"
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Goldspan Dragon",
+   "variation": "becomes the target of a spell: Treasure; Treasures you control make two mana of one colour: Treasure + Island pay Divination ({2}{U})",
+   "decks": {
+    "me": [
+     "Goldspan Dragon",
+     "Giant Growth",
+     "Divination"
+    ]
+   },
+   "put": [
+    "me:Goldspan Dragon",
+    "me:Island"
+   ],
+   "do": [
+    {
+     "cast": "me:Giant Growth",
+     "aim": "me:Goldspan Dragon"
+    },
+    {
+     "cast": "me:Divination",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Divination": "graveyard"
+    },
+    "bfCount": {
+     "me:Treasure": 0
+    },
+    "hand": {
+     "me": 2
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Goldspan Dragon",
+   "variation": "attacks: a Treasure",
+   "decks": {
+    "me": [
+     "Goldspan Dragon"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Goldspan Dragon"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Goldspan Dragon",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "bfCount": {
+     "me:Treasure": 1
+    },
+    "life": {
+     "op": 36
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Goldspan Dragon",
+   "variation": "AI seat: its own Giant Growth on its Dragon makes a Treasure; Treasure + Island pay Divination",
+   "decks": {
+    "op": [
+     "Goldspan Dragon",
+     "Giant Growth",
+     "Divination"
+    ],
+    "me": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:Goldspan Dragon",
+    "op:Island"
+   ],
+   "do": [
+    {
+     "cast": "op:Giant Growth",
+     "aim": "op:Goldspan Dragon"
+    },
+    {
+     "cast": "op:Divination",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Divination": "graveyard"
+    },
+    "bfCount": {
+     "op:Treasure": 0
+    },
+    "hand": {
+     "op": 2
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Steel Hellkite",
+   "variation": "{X}: destroy each nonland permanent with mana value X whose controller was dealt combat damage by it this turn: X=1 after hitting op: op's Llanowar Elves dies, op2's Llanowar Elves and op's Hill Giant stay",
+   "decks": {
+    "me": [
+     "Steel Hellkite"
+    ],
+    "op": [
+     "Llanowar Elves",
+     "Hill Giant"
+    ],
+    "op2": [
+     "Llanowar Elves"
+    ]
+   },
+   "put": [
+    "me:Steel Hellkite",
+    "op:Llanowar Elves",
+    "op:Hill Giant",
+    "op2:Llanowar Elves"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Steel Hellkite",
+       "op"
+      ]
+     ],
+     "main2Act": {
+      "card": "me:Steel Hellkite",
+      "k": 1,
+      "x": 1,
+      "pool": [
+       "C"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Llanowar Elves": "graveyard",
+     "op2:Llanowar Elves": "battlefield",
+     "op:Hill Giant": "battlefield"
+    },
+    "life": {
+     "op": 35
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Steel Hellkite",
+   "variation": "X=4: op's Hill Giant (mana value 4) dies; nobody else's permanents",
+   "decks": {
+    "me": [
+     "Steel Hellkite",
+     "Serra Angel"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Steel Hellkite",
+    "me:Serra Angel",
+    "op:Hill Giant",
+    "op2:Hill Giant"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Steel Hellkite",
+       "op"
+      ]
+     ],
+     "main2Act": {
+      "card": "me:Steel Hellkite",
+      "k": 1,
+      "x": 4,
+      "pool": [
+       "C",
+       "C",
+       "C",
+       "C"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "graveyard",
+     "op2:Hill Giant": "battlefield",
+     "me:Serra Angel": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Steel Hellkite",
+   "variation": "no combat damage dealt this turn: X=1 destroys nothing",
+   "decks": {
+    "me": [
+     "Steel Hellkite"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ]
+   },
+   "put": [
+    "me:Steel Hellkite",
+    "op:Llanowar Elves"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "main2Act": {
+      "card": "me:Steel Hellkite",
+      "k": 1,
+      "x": 1,
+      "pool": [
+       "C"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Llanowar Elves": "battlefield"
+    },
+    "skips": 0
+   }
   }
  ]
 }

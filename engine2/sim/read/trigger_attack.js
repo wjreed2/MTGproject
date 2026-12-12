@@ -204,7 +204,8 @@ function read(rec, def) {
     const h = lc(String(rec.a.text || '').replace(/\s*\([^)]*\)/g, '')).split(/,\s/)[0];
     const hw = new Set(h.split(/[\s,—]+/));
     if (v.saddled && /^while saddled$/.test(c)) v.condRead = true;
-    if (v.whileCond && /^while /.test(c) && v.whileCond.endsWith(c.slice(6))) v.condRead = true;   // K5: the data's copy of the head's "while …" (read into rd.whileCond)
+    { const nt = x => String(x).replace(/\btied for the most life\b/, 'tied for most life');   // (T23: the head's copy says "the most life" for the reader)
+      if (v.whileCond && /^while /.test(c) && nt(v.whileCond).endsWith(nt(c.slice(6)))) v.condRead = true; }   // K5: the data's copy of the head's "while …" (read into rd.whileCond)
     if (c && !/^(?:if|as long as|unless|only|during|while)\b/.test(c) && (h.includes(c) || c.split(/\s+/).every(w => hw.has(w) || /^(?:a|an|the|it|this|creature)$/.test(w)))) v.condRead = true;
   }
   // "attacks while <condition>" is a condition (P33): the head reads only when the data files it as the trigger's condition

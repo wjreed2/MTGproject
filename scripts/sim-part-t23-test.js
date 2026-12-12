@@ -6,6 +6,7 @@
 //       { setLevel: { "seat:Class": n } } (the Class's level, as its level-up abilities leave it)
 //       { energy: { seat: n } } (that player gets n energy, through Game#givePlayerCounter), { tryActivate: "seat:Card", k, pool, can: bool }
 //       (activated now: checks whether it could be), { cast, noMana: true } (paid from the seat's own sources, no free pool)
+//       { turn, main2Act: { card, k, x, pool } } (activated in main 2 of that turn), { untapNow: ["seat:Card"] }, { respondWith: { seat, card, aim } } (that seat casts the card in answer to the next spell)
 // Table: scripts/fixtures/parts/t23.json; card rows + IR: scripts/fixtures/parts/t23-cards.json.
 // (T21's header:) Part test T21 (the parts T21 finished for the top-5000 push, 11-12 Dec; the runner is T20's, plus
 //   do: { loyalty: "seat:Walker", k: <index among its loyalty abilities>, x: <X for a person's "−X"> } (activated on that seat),
@@ -70,6 +71,8 @@ for (const r of table.rows) {
       else if (st.loyalty) { const R = H.ref(st.loyalty); const rec = R.o.def.loyaltyAbilities[st.k || 0]; if (st.x != null) H.ans.loyalty_x = st.x; if (st.aim || r.aim) H.aim(R.g, st.aim || r.aim); const ok = R.g.loyaltyOptions(R.o).includes(rec); if (!ok) throw new Error('not offered: ' + rec.a.text); R.g.activateLoyalty(R.o, rec); H.settle(); }
       else if (st.energy) { for (const [seat, n] of Object.entries(st.energy)) H.G(seat).givePlayerCounter('energy', n); H.settle(); }
       else if (st.tryActivate) { const ok = H.activate(st.tryActivate, st.k || 0, { aim: st.aim || r.aim, pool: st.pool }); check(`${label}: ${st.tryActivate} ${st.can ? 'can' : 'cannot'} be activated`, !!ok === !!st.can, ok); }
+      else if (st.untapNow) { for (const c of st.untapNow) { const R = H.ref(c); if (R.o) { R.o.tapped = false; R.g.dirty(); } } }
+      else if (st.respondWith) { H.respondWith(st.respondWith.seat, st.respondWith.card, { aim: st.respondWith.aim }); }
       else if (st.active) { H.t.active = H.G(st.active); for (const x of H.t.games) x.dirty(); }
       else if (st.kwsNow) { for (const [c, ks] of Object.entries(st.kwsNow)) { const has = H.kws(c); check(`${label}: ${c} has ${ks} now`, ks.every(k => (has || []).includes(k)), has); } }
       else if (st.noKwsNow) { for (const [c, ks] of Object.entries(st.noKwsNow)) { const has = H.kws(c); check(`${label}: ${c} has none of ${ks} now`, !ks.some(k => (has || []).includes(k)), has); } }
@@ -86,7 +89,7 @@ for (const r of table.rows) {
       else if (st.gainLife) { for (const [s, n] of Object.entries(st.gainLife)) H.G(s).gainLife(n); H.settle(); }
       else if (st.turn) {
         if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim);
-        H.turn(st.turn, { attack: st.attack, main1: st.main1Put ? () => { for (const p of st.main1Put) { const [c, z] = [].concat(p); H.put(c, z); } } : st.crew ? () => { const v = H.ref(st.crew).o; v.crewedKey = H.G(st.crew.split(':')[0]).turnKey; H.G(st.crew.split(':')[0]).dirty(); } : st.main1Cast ? () => { H.cast(st.main1Cast, { aim: st.main1Aim }); if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim); } : undefined, main2: () => { for (const s of Object.keys((r.expect || {}).kws || {})) seen[s] = H.kws(s); } });
+        H.turn(st.turn, { attack: st.attack, main1: st.main1Put ? () => { for (const p of st.main1Put) { const [c, z] = [].concat(p); H.put(c, z); } } : st.crew ? () => { const v = H.ref(st.crew).o; v.crewedKey = H.G(st.crew.split(':')[0]).turnKey; H.G(st.crew.split(':')[0]).dirty(); } : st.main1Cast ? () => { H.cast(st.main1Cast, { aim: st.main1Aim }); if (st.aim || r.aim) H.aim(H.G(st.turn), st.aim || r.aim); } : undefined, main2: () => { if (st.main2Act) { const m = st.main2Act; H.activate(m.card, m.k || 0, { x: m.x, pool: m.pool, keepTurn: true }); } for (const s of Object.keys((r.expect || {}).kws || {})) seen[s] = H.kws(s); } });
       }
     }
     const x = r.expect || {};

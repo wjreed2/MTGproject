@@ -252,6 +252,14 @@ const READ = [
   [/^if (?:at least one |an? )([a-z ,-]+?) card (?:is|was) milled this way$/, m => (require('./discard').cardKind(m[1]) ? { k: 'milled', kind: m[1] } : null)],
   [/^if you discarded an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card(?: this way)?$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],
   // ---- whose turn, designations
+  // T23 (Verity Circle, Rhoda): "if it isn't being declared as an attacker": the becomes_tapped event was not the tap of the
+  // attack declaration (Game#declare passes declared to Game#tappedNow)
+  [/^if (?:it|that creature) (is|isn'?t) being declared as an attacker$/, m => ({ k: 'tap_declared', neg: m[1] !== 'is' })],
+  // T23 (Preacher of the Schism): "while you have the most life or are tied for most life": no living player has more
+  [/^(?:if|while|as long as) you have the most life or are tied for (?:the )?most life$/, () => ({ k: 'most_life' })],
+  // T23 (Syr Vondam, Sunstar Exemplar): "When ~ dies or is put into exile while its power is 4 or greater": the creature as it
+  // last existed on the battlefield (603.10a, Game#move lastPower), or as it is while still there
+  [/^while its power is (\w+) or (greater|less)$/, m => (num(m[1]) == null ? null : { k: 'lk_power', n: num(m[1]), op: m[2] === 'less' ? '<=' : '>=' })],
   // T23 (Dowsing Dagger): "while equipped" as the data's condition of "Equipped creature gets +2/+1": this Equipment is attached
   [/^while (?:equipped|attached)$/, () => ({ k: 'src_attached' })],
   // T23 (Izzet Generatorium): "Activate only if you've paid or lost four or more {E} this turn" (Game#energyLostNow)

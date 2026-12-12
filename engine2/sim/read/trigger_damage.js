@@ -49,6 +49,8 @@ function selector(phrase, def, role) {
   if (/^(you|your)$/.test(p)) return pl((g, src, x) => x === g);
   if (/^(an opponent|opponents|your opponents|each opponent|one of your opponents|another player|defending player)$/.test(p)) { if (/^(opponents|your opponents)$/.test(p)) plural = true; return pl((g, src, x) => x !== g); }
   if (/^(a player|players)$/.test(p)) return pl(() => true);
+  // T23 (Cartographer's Hawk): "a player who controls more lands than you"
+  if (/^(?:a player|an opponent) who controls more lands than you$/.test(p)) { const lands = h => (h && h.bf ? h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand).length : 0); return pl((g, src, x) => x !== g && lands(x.game || x) > lands(g)); }
   if (/^enchanted player$/.test(p)) return pl((g, src, x) => !!src.enchantsPlayer && x === src.enchantsPlayer);
   const faces = [def.name, def.frontName].filter(Boolean).flatMap(n => String(n).split(' // '));   // P30: either face's name
   const names = faces.concat(faces.map(n => n.split(',')[0])).filter(Boolean).map(lc).map(n => n.replace(/^the /, ''));

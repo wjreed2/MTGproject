@@ -128,6 +128,9 @@ function interpretText(text) {
   // P30 Witch-king of Angmar: "a creature of their choice that dealt combat damage to you this turn" (you: the source's controller;
   // Game#noteDealt keeps the players each source hit in combat this turn)
   eat(/\b(?:of their choice )?that dealt combat damage to you this turn\b/g, (g, o, src) => { const k = g.table ? g.table.turnId() : g.turnKey, me = src && (src.home || g); return !!(o.cdmgTo && o.cdmgTo.key === k && me && o.cdmgTo.to.has(me)); });   // Wand of Orcus: the subject of a deal_combat_damage trigger restating its event
+  // T23 (Steel Hellkite): "each nonland permanent … whose controller was dealt combat damage by this creature this turn": the
+  // players the source hit in combat this turn (Game#noteDealt cdmgTo), the permanent's controller among them
+  eat(/\bwhose controller was dealt combat damage by (?:this creature|~) this turn\b/g, (g, o, src) => { const k = g.table ? g.table.turnId() : g.turnKey, c = o.home || g; return !!(src && src.cdmgTo && src.cdmgTo.key === k && [...src.cdmgTo.to].some(p => p === c || p.game === c)); });
   eat(/\b(?:from )?among the cards milled this way\b/g, null);
   eat(/\bput into a graveyard this way\b/g, null);
   eat(/\bwith power greater than or equal to the chosen number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.home || g).chars(o).power >= src.chosenNumber);   // Expel the Interlopers
@@ -1275,6 +1278,12 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'sub_attacking': return (g.table ? g.table.games : [g]).some(h => h.bf.some(o => o.attacking && h.isCreature(o) && hasSub(h, o, rd.sub)));
     case 'ctl_kw': return g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && (rd.kw === 'landwalk' ? kwFamily(g, o, 'landwalk').length > 0 : g.hasKw(o, rd.kw)));
+    case 'tap_declared': { if (!ctx || !ctx.evt || ctx.evt.event !== 'becomes_tapped' && !ctx.evt.obj) return undefined; const d = !!ctx.evt.declared; return rd.neg ? !d : d; }   // T23
+    case 'most_life': { const T = g.table, live = T ? T.games.filter(h => !h.eliminated) : [g]; return live.every(h => h.you.life <= g.you.life); }   // T23
+    case 'lk_power': {   // T23 (read/branch.js): the event's object (else the source) as it last existed on the battlefield
+      const o = (ctx && ctx.evt && ctx.evt.obj) || src; if (!o) return undefined;
+      const p = o.zone === 'battlefield' ? (o.home || g).chars(o).power : o.lastPower; if (p == null) return undefined;
+      return rd.op === '<=' ? p <= rd.n : p >= rd.n; }
     case 'lk_blocking': {   // the object as it last existed on the battlefield (603.10a: a dies trigger's creature)
       const o = (ctx && ctx.evt && ctx.evt.obj) || src; if (!o) return false;
       const b = o.zone === 'battlefield' ? !!o.blocking : !!(o.lki && o.lki.blocking);

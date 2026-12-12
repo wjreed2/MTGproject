@@ -192,6 +192,10 @@ const TAILS = [
   [/ during their turn$/, rd => { rd.during = 'their_turn'; }],
   [/ during combat$/, rd => { rd.during = 'combat'; }],
   [/ this turn$/, rd => { rd.thisTurn = true; }],
+  // T23 (Fire Lord Azula): "whenever you cast a spell while ~ is attacking": the trigger's own permanent is attacking as it is cast
+  [/ while (?:~|this creature) is attacking$/, rd => { rd.srcAttacking = true; }],
+  // T23 (Pollywog Prodigy): "a noncreature spell with mana value less than this creature's power": the source's power now
+  [/ with mana value (less|greater) than (?:this creature'?s|~'?s) power$/, (rd, m) => { rd.mvVsPower = m[1] === 'less' ? '<' : '>'; }],
   // "a spell that shares a creature type with this creature" (Folk Hero's granted trigger): the trigger's source, as it is now
   [/ that shares a creature type with (?:this creature|~)$/, rd => { rd.adj.sharesSrc = true; }],
 ];
@@ -282,6 +286,8 @@ function condRestated(rd, cond, head) {
   if (rd.nth && /^(?:your|their|a player casts their|an opponent casts their) (?:first|second|third|fourth|fifth)\b.*\b(?:each turn|in a turn|during [a-z' ]+)$/.test(c)) return true;
   if (rd.nth && /\bother than (?:your|their|the) first\b/.test(c)) return true;
   if (rd.paidBySrc && /\bmana (?:is )?spent to cast\b|\bspend this mana\b/.test(c)) return true;
+  if (rd.srcAttacking && /^while (?:~|this creature|[a-z0-9' ,-]+) is attacking$/.test(c)) return true;   // T23
+  if (rd.mvVsPower && /^with mana value (?:less|greater) than (?:this creature'?s|~'?s|[a-z0-9' ,-]+'s) power$/.test(c)) return true;   // T23
   if (rd.from && /^(?:if you cast it )?from (?:anywhere other than )?(?:your|their|a) (?:hand|graveyard)$/.test(c)) return true;
   if (rd.during && /^during (?:your turn|an opponent'?s turn|combat|their turn|your main phase)$/.test(c)) return true;
   return false;
@@ -397,6 +403,8 @@ function fits(g, rd, evt, src, F) {
     if (!nthOk(caster, rd, evt, src, F)) return false;
   }
   if (rd.paidBySrc && !(o.paidWith || []).includes(src)) return false;      // its own mana paid for the spell
+  if (rd.srcAttacking && !(src && src.zone === 'battlefield' && src.attacking)) return false;   // T23
+  if (rd.mvVsPower) { if (!src || src.zone !== 'battlefield') return false; const p = (src.home || g).chars(src).power, mv = o.def.mv || 0; if (rd.mvVsPower === '<' ? !(mv < p) : !(mv > p)) return false; }   // T23
   if (rd.from) {
     const fr = evt.from || 'hand';
     if (rd.from === 'not_hand' ? fr === 'hand' || evt.copy : rd.from === 'not_exile' ? fr === 'exile' : fr !== rd.from) return false;
