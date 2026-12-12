@@ -908,6 +908,7 @@ class Table {
     if (a.has('flying') && !b.has('flying') && !b.has('reach')) return false;
     // "This creature can block only creatures with flying." (Departed Soulkeeper, Cloud Sprite)
     if (!a.has('flying') && RS.rdr(blocker.def).blockOnlyFliers) return false;
+    if (!a.has('flying') && this.onlyFliersWhy(dg, blocker)) return false;   // T49: Dense Canopy / Chaosphere, Stratus Walk's host
     // Sidar Kondo: "Creatures your opponents control without flying or reach can't block creatures with power 2 or less."
     if (!b.has('flying') && !b.has('reach') && ag.chars(attacker).power <= 2 && ag._rdFlag('sidar')) return false;
     if (a.has('horsemanship') && !b.has('horsemanship')) return false;           // 702.31b
@@ -930,8 +931,17 @@ class Table {
     const ls = this.locked(dg, 'no_block_yours');
     return (ls && ls.find(x => x.s === ag && !x.o.phasedOut && RS.fitsSpec(x.l.spec, dg, b, null, null, { src: x.o, s: x.s }))) || null;
   }
+  /** T49 (509.1b): why blocker `b` (dg's) may block only creatures with flying: a "creatures with flying can block only creatures
+   *  with flying" lock (Dense Canopy, Chaosphere: every player's fliers) or an Aura on it (Stratus Walk, Air Bladder); '' if none. */
+  onlyFliersWhy(dg, b) {
+    const lk = dg.chars(b).keywords.has('flying') && this.locked(dg, 'fly_block_fly');
+    if (lk) return `${lk[0].o.def.name}: ${lk[0].l.words}`;
+    for (const h of this.games) for (const x of h.bf) if (x.attachedTo === b && !x.neutered && RS.rdr(x.def).blockOnlyFliersEnch) return `${x.def.name}: enchanted creature can block only creatures with flying`;
+    return '';
+  }
   cantBlockWhy(dg, b, ag, a) {
     const A = ag.chars(a).keywords, B = dg.chars(b).keywords;
+    if (!A.has('flying')) { const w = this.onlyFliersWhy(dg, b); if (w) return ` (${w})`; }
     if (A.has('flying') && !B.has('flying') && !B.has('reach')) return ' (it has flying)';
     for (const k of ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidate']) if (A.has(k) && (k === 'unblockable' || !this.canBlock(dg, b, ag, a))) return ` (${k === 'unblockable' ? "it can't be blocked" : k})`;
     { const w = RKW.walkBlocked(dg, a.def, A, this.walkOk(dg)); if (w) return ` (${w})`; }
@@ -1011,6 +1021,8 @@ class Table {
     };
     take(o, 'self');
     for (const g of this.games) for (const a of g.bf) if (a !== o && (a.attachedTo === o || a.pacifies === o)) take(a, 'enchanted');
+    // T49: an Aura's printed "enchanted creature can only attack alone / can't attack alone" with no card rule in the data (Errantry)
+    if (side === 'atk') for (const g of this.games) for (const a of g.bf) if (a !== o && a.attachedTo === o && !a.neutered) { const x = RS.rdr(a.def).enchAtk; if (x) out.push({ x, src: a, text: x.text.replace(/\.$/, '') }); }
     return out;
   }
   /** Is a rule switched on now (x.when; fields only)? `o` the creature it binds, `og` its controller, `vg` the other side's player. */

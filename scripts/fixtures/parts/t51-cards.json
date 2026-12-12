@@ -1,0 +1,143 @@
+{
+ "cards": [
+  {
+   "name": "Anoint with Affliction",
+   "row": {
+    "oracle_id": "402c3afe-7041-41a3-8fcd-64a060c12d4a",
+    "name": "Anoint with Affliction",
+    "type_line": "Instant",
+    "oracle_text": "Exile target creature if it has mana value 3 or less.\nCorrupted \u2014 Exile that creature instead if its controller has three or more poison counters.",
+    "mana_cost": "{1}{B}",
+    "cmc": 2,
+    "power": null,
+    "toughness": null,
+    "loyalty": null,
+    "keywords_json": [
+     "Corrupted"
+    ],
+    "layout": "normal",
+    "produced_mana_json": [],
+    "color_identity_json": [
+     "B"
+    ],
+    "faces_json": null
+   },
+   "ir": {
+    "ir_version": 1,
+    "vocab_version": 3,
+    "oracle_id": "402c3afe-7041-41a3-8fcd-64a060c12d4a",
+    "name": "Anoint with Affliction",
+    "layout": "normal",
+    "faces": [
+     {
+      "face_name": "Anoint with Affliction",
+      "types": {
+       "super": [],
+       "card": [
+        "Instant"
+       ],
+       "sub": []
+      },
+      "mana_cost": "{1}{B}",
+      "mana_value": 2,
+      "colors": [
+       "B"
+      ],
+      "pt": null,
+      "loyalty": null,
+      "defense": null,
+      "costs": {
+       "additional": [],
+       "alternative": []
+      },
+      "keywords": [
+       {
+        "name": "Corrupted",
+        "param": null
+       }
+      ],
+      "abilities": [
+       {
+        "kind": "static",
+        "effects": [
+         {
+          "op": "branch",
+          "condition": {
+           "text": "if it has mana value 3 or less"
+          },
+          "sub": [
+           {
+            "op": "exile",
+            "target": {
+             "who": "any",
+             "object": {
+              "types": [
+               "creature"
+              ]
+             },
+             "n_targets": 1
+            }
+           }
+          ],
+          "text": "Exile target creature if it has mana value 3 or less."
+         },
+         {
+          "op": "branch",
+          "condition": {
+           "text": "Corrupted \u2014 if its controller has three or more poison counters"
+          },
+          "sub": [
+           {
+            "op": "exile",
+            "target": {
+             "who": "any",
+             "object": {
+              "types": [
+               "creature"
+              ]
+             },
+             "n_targets": 1
+            }
+           }
+          ],
+          "text": "Corrupted \u2014 Exile that creature instead if its controller has three or more poison counters."
+         }
+        ],
+        "text": "Exile target creature if it has mana value 3 or less.\nCorrupted \u2014 Exile that creature instead if its controller has three or more poison counters."
+       }
+      ],
+      "restrictions": [],
+      "cdf": null
+     }
+    ],
+    "provides": [
+     {
+      "axis": "removal.spot",
+      "param": "exile",
+      "rate": "once",
+      "weight": 3
+     }
+    ],
+    "needs": [
+     {
+      "axis": "counters.poison",
+      "param": null,
+      "criticality": "helps",
+      "weight": 2
+     }
+    ],
+    "roles": [
+     "spot_removal"
+    ],
+    "anti": [],
+    "wincon": null,
+    "tribal": {
+     "types": [],
+     "lord_of": []
+    },
+    "power_level_hint": 2,
+    "confidence": 0.92
+   }
+  }
+ ]
+}

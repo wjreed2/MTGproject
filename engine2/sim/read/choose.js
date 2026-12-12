@@ -143,7 +143,19 @@ function readWords(w, e, a, def) {
   // T11: "Choose up to one target creature, then airbend all other creatures." (Avatar's Wrath): the target is the one the
   // airbend spares (exile rd.spare reads ctx.chosenSpare)
   if (/^choose up to one target creature, then airbend all other creatures\.?$/.test(t || (at.split(/\n/)[0] || '').trim()) && e.target && e.target.n_targets && e.target.up_to) return { form: 'spare_pick' };
+  // T50: "<X> becomes the color / creature type of your choice [until end of turn]" (Kavu Chameleon, Mistform Wall, Distorting
+  // Lens): the change_type beside it makes the choice as it resolves (sp.chosenC / sp.chosen 'pick', effects.js shapeOp asks the
+  // pilot or the person). Only when that change is read whole: a scope with words of its own ("any number of target creatures")
+  // stays unread here.
+  if (/\bbecomes? the (?:colou?r|creature type) of your choice\b/.test(t || at) && a && Array.isArray(a.effects)) {
+    const sib = a.effects.find(x => x && x.op === 'change_type' && x.rd && !x.rd.unread && x.rd.sp && (x.rd.sp.chosenC === 'pick' || x.rd.sp.chosen === 'pick'));
+    const kindOk = sib && (/creature type/.test(t || at) ? sib.rd.sp.chosen === 'pick' : sib.rd.sp.chosenC === 'pick');
+    if (kindOk && !(sib.rd.scope && sib.rd.scope.filter && sib.rd.scope.filter.text)) return { form: 'by', by: 'change_type' };
+  }
   if (/change the target of target instant or sorcery spell with a single target to this creature/.test(t)) return { form: 'to_self' };
+  // T50: "change the target of target spell that targets only a single creature to this creature" (Muck Drubb): any spell (an
+  // Aura spell too), not optional (must)
+  if (/^change the target of target spell that targets only a single creature to (?:this creature|~)$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'to_self', anySpell: true, must: true };
   if ((m = /^(?:\+ ?\{[^}]+\}(?:\{[^}]+\})* — )?(you may )?(?:change the target of|choose new targets for) target (spell or ability|spell|instant or sorcery spell)( with a single target)?$/.exec(t))) return { form: 'retarget', kind: m[2], single: !!m[3], may: !!m[1] };   // (T11: a spree mode's "+ {1} —", Return the Favor)
   // T11: "Change a target of target spell or ability to this creature." (Spellskite): one of its targets becomes this, if this
   // is a legal target for it (115.7d); otherwise nothing changes
@@ -211,6 +223,17 @@ function parse(def) {
   return def;
 }
 
+// T50: castOptions reads the choices before read/change_type.js has read its sentences; an "of your choice" choice whose
+// change_type sibling makes the pick is read again once change_type has (cards.js, right after change_type.parse).
+function afterShape(def) {
+  if (!def) return def;
+  for (const k of ['statics', 'triggers', 'activated', 'replacements', 'loyaltyAbilities', 'manaAbilities', 'gyAbilities', 'handAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec);
+    for (const e of (a && a.effects) || []) if (e && e.op === 'choose' && e.rd && e.rd.unread && /\bof your choice\b/.test(String(e.rd.unread))) { e.rd = null; read(e, a, def); }
+  }
+  return def;
+}
+
 /** The lock's parts for a card's enter choices (scripts/playtest-card-lock.js partsOf): 'choose', and 'words:choose' when unread. */
 function cardParts(def) {
   const ch = enterChoices(def);
@@ -231,4 +254,4 @@ function nameFits(rd, d) {
   return true;
 }
 
-module.exports = { read, parse, phrase, namedModes, enterChoices, cardParts, spellChoice, nameFits, CARD_TYPES, COLOUR };
+module.exports = { read, parse, afterShape, phrase, namedModes, enterChoices, cardParts, spellChoice, nameFits, CARD_TYPES, COLOUR };

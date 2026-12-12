@@ -2037,7 +2037,10 @@ function millOp(g, e, ctx) {
       cards = [];
       for (const s of millSeats(g, e, ctx, rd) || []) {
         const h = seatGame(g, s); if (!h) continue;
-        const lib = h.you.library, at = lib.findIndex(c => c.def.isLand), k = at < 0 ? lib.length : at + 1;
+        // T50: until the `lands`-th land card (rd.lands; 'x': the spell's X), else the first
+        const want = rd.lands === 'x' ? Math.max(0, F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : (rd.lands || 1), lib = h.you.library;
+        let at = -1; for (let i = 0, seen = 0; i < lib.length && want > 0; i++) if (lib[i].def.isLand && ++seen === want) { at = i; break; }
+        const k = want <= 0 ? 0 : at < 0 ? lib.length : at + 1;
         const xs = lib.slice(0, k); if (xs.length) h.revealed(xs, 'library'); cards.push(...xs);
       }
     }
@@ -4311,7 +4314,12 @@ const OPS = {
       // "with the same name as that creature / card / spell": the trigger's object, or what the step before exiled, destroyed or
       // countered; "for each card exiled this way": each of them (env.sameNames)
       if (rd.find && rd.find.sameName) {
-        if (rd.sameRef === 'all') { env.sameNames = new Set(prior.filter(o => o && o.def).map(o => (o.frontDef || o.def).name)); if (!env.sameNames.size) { g.note('    nothing was exiled: nothing to search for'); continue; } }
+        if (rd.sameRef === 'handPick') {   // T50: the searcher chooses the card from that player's revealed hand (read/search_library.js rd.handPick)
+          const q = rd.handPick, pool = lib.you.hand.filter(o => o && o.def && !(q.nonland && o.def.isLand) && !(q.notBasicLand && o.def.isLand && o.def.supertypes && o.def.supertypes.has('basic')));
+          const pk = pool.length ? ((g.pilot.chooseFromHand ? g.pilot.chooseFromHand(g, lib, pool, 1, { src: ctx.src, forName: true }) : pool.slice(0, 1)) || [])[0] : null;
+          if (!pk) { g.note(`    no card chosen from ${lib.name}'s hand: nothing to search for`); continue; }
+          g.note(`    ${g.name} chooses ${pk.def.name} from ${lib.name}'s hand`); env.sameName = (pk.frontDef || pk.def).name;
+        } else if (rd.sameRef === 'all') { env.sameNames = new Set(prior.filter(o => o && o.def).map(o => (o.frontDef || o.def).name)); if (!env.sameNames.size) { g.note('    nothing was exiled: nothing to search for'); continue; } }
         else {
           if (!sameRef || !sameRef.def) { g.skip(cardName(ctx), 'search: no "that card" on record for the same name'); continue; }
           env.sameName = (sameRef.frontDef || sameRef.def).name;
@@ -6038,6 +6046,7 @@ const OPS = {
     // P48: the reader's form (read/choose.js e.rd); no words are read here.
     const rd = e.rd || RCH.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'choice not read: ' + String(rd.unread).slice(0, 80)); }
+    if (rd.form === 'by') return false;   // T50: another part's code makes this choice (change_type's 'of your choice')
     // "As this enters, choose …": made by Game#_entered (def.rdChoose) as it entered
     if (rd.form === 'enters') return true;
     if (rd.form === 'spell_each') return !ctx.announcing && !!(ctx.src && ctx.src.chosenTypes);   // T20: runList made it (read/choose.js spellChoice each)
@@ -6054,18 +6063,19 @@ const OPS = {
     if (rd.form === 'to_self') {
       if (!g.table || !ctx.src || ctx.src.zone !== 'battlefield') return false;
       const me = ctx.src;
-      const items = g.table.stack.filter(it => it.kind === 'spell' && !it.obj.def.isPermanent && it.ctx && it.ctx.picked && (() => {
+      const items = g.table.stack.filter(it => it.kind === 'spell' && (rd.anySpell || !it.obj.def.isPermanent) && it.ctx && it.ctx.picked && (() => {
         const xs = [...it.ctx.picked.values()].flat().filter(Boolean);
         return xs.length === 1 && !xs[0].kind && xs[0] !== me && xs[0].zone === 'battlefield' && (xs[0].home || it.g).isCreature(xs[0]);
       })());
       // The spell is the trigger's target, chosen as it goes on the stack; whether to change its target, on resolution.
-      const [aimed] = chosen(g, e, ctx, () => { const p = items.length ? (g.pilot.chooseRedirectItem ? g.pilot.chooseRedirectItem(g, items, me) : g.pilot.chooseRedirect ? g.pilot.chooseRedirect(g, items, me) : null) : null; return p ? [p] : []; });
+      const [aimed] = chosen(g, e, ctx, () => { const p = items.length ? (g.pilot.chooseRedirectItem ? g.pilot.chooseRedirectItem(g, items, me) : g.pilot.chooseRedirect ? g.pilot.chooseRedirect(g, items, me) : null) || (rd.must ? items[0] : null) : null; return p ? [p] : []; });   // (T50 must: a target is required when one exists, 603.3d)
       if (ctx.announcing) return false;
       const was = ctx.announced && ctx.announced.has(e);
       if (was && (!aimed || !items.includes(aimed))) return false;
-      const it = g.pilot.chooseRedirect ? g.pilot.chooseRedirect(g, was ? [aimed] : items, me) : null;
+      // T50: "change the target … to this creature" with no "you may" (Muck Drubb): the spell aimed at as it went on the stack, not asked again
+      const it = rd.must ? (was ? aimed : items.length ? ((g.pilot.chooseRedirectItem ? g.pilot.chooseRedirectItem(g, items, me) : null) || items[0]) : null) : g.pilot.chooseRedirect ? g.pilot.chooseRedirect(g, was ? [aimed] : items, me) : null;
       if (!it) return false;
-      for (const [k, xs] of it.ctx.picked) if (xs.length === 1 && !xs[0].kind) { it.ctx.picked.set(k, [me]); const ap = it.ctx.anyPick && it.ctx.anyPick.get(k); if (ap && ap.obj === xs[0]) it.ctx.anyPick.set(k, Object.assign({}, ap, { obj: me }));   // a live 'any target' pick
+      for (const [k, xs] of it.ctx.picked) if (xs.length === 1 && !xs[0].kind) { it.ctx.picked.set(k, [me]); if (it.ctx.auraPick && it.ctx.auraPick.host === xs[0]) it.ctx.auraPick = Object.assign({}, it.ctx.auraPick, { host: me });   /* T50: an Aura spell enchants what it now targets */ const ap = it.ctx.anyPick && it.ctx.anyPick.get(k); if (ap && ap.obj === xs[0]) it.ctx.anyPick.set(k, Object.assign({}, ap, { obj: me }));   // a live 'any target' pick
         g.note(`    ${it.obj.def.name} now targets ${me.def.name} (was ${xs[0].def.name})`); }
       return true;
     }
@@ -8729,6 +8739,20 @@ function putOf(g, e, ctx, rd, f) {
     ctx.last = it.zone === 'battlefield' ? [it] : [];
     return it.zone === 'battlefield';
   }
+  if (rd.pool === 'exiled_with_hand') {
+    // T48 (Endless Horizons, Bottled Cloister, Moonring Mirror): cards you own exiled with the source into your hand; `other`:
+    // not the ones this ability just exiled; one chosen unless `all`
+    if (ctx.announcing) return false;
+    const just = new Set([].concat(ctx.exiled || [], ctx.last || []));
+    const c = g.you.exile.filter(o => o.exiledWith === ctx.src && !(rd.other && just.has(o)));
+    if (!c.length) return false;
+    const picks = rd.all ? c : ((g.pilot.chooseCards(g, c, 1, 'hand') || []).filter(o => c.includes(o)).slice(0, 1));
+    if (!picks.length) picks.push(c[0]);
+    for (const o of picks) g.move(o, 'hand');
+    g.note(`    put into hand from exile: ${picks.length} card${picks.length > 1 ? 's' : ''}`);
+    ctx.last = picks.filter(o => o.zone === 'hand');
+    return ctx.last.length > 0;
+  }
   if (rd.pool === 'self_hand') {
     // P15d: "Put this card from your hand onto the battlefield" (Talon Gates of Madara): the card the ability was activated from
     const o = ctx.src; if (!o || o.zone !== 'hand') return false;
@@ -8736,12 +8760,14 @@ function putOf(g, e, ctx, rd, f) {
   }
   if (rd.pool === 'each_hand') {
     // P15d: Show and Tell: each player in turn order chooses up to one card of those types from their hand; all enter at once
-    const order = g.table ? g.table.orderFrom(g.table.active) : [g], picks = [];
+    // T48: `others` each other player / each opponent (not the source's controller), `anyNum` any number each, `legendary`
+    const order = (g.table ? g.table.orderFrom(g.table.active) : [g]).filter(h => !rd.others || h !== g), picks = [];
     for (const h of order) {
-      const cands = h.you.hand.filter(o => rd.types.some(t => (t === 'permanent' ? o.def.isPermanent : o.def.types.has(t))));
+      const cands = h.you.hand.filter(o => rd.types.some(t => (t === 'permanent' ? o.def.isPermanent : o.def.types.has(t))) && (!rd.legendary || o.def.isLegendary));
       if (!cands.length) continue;
-      const one = ((h.pilot.chooseUpTo ? h.pilot.chooseUpTo(h, cands, 1, 'battlefield') : h.pilot.chooseCards(h, cands, 1, 'battlefield')) || []).filter(o => cands.includes(o))[0];
-      if (one) picks.push([h, one]);
+      const n = rd.anyNum ? cands.length : 1;
+      const got = ((h.pilot.chooseUpTo ? h.pilot.chooseUpTo(h, cands, n, 'battlefield') : h.pilot.chooseCards(h, cands, n, 'battlefield')) || []).filter(o => cands.includes(o)).slice(0, n);
+      for (const one of new Set(got)) picks.push([h, one]);
     }
     for (const [h, o] of picks) { h.note(`    ${h.name} puts ${o.def.name} onto the battlefield`); h.move(o, 'battlefield'); }
     return picks.length > 0;
