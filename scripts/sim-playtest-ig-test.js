@@ -882,6 +882,19 @@ for (const goaded of [true, false]) {
                : '…the Giant attacked of its own accord: nothing', goaded ? grew && drew : !grew && !drew, [fk.counters, me.you.hand.length - h0]);
 }
 
+// ───────────────────────────── Bonecache Overseer condition ─────────────────────────────
+console.log('Bonecache Overseer condition');
+{
+  const { t, g, put } = pod([['Bonecache Overseer'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0];
+  const bo = put(me, 'Bonecache Overseer');
+  const c = { text: "Activate only if three or more cards left your graveyard this turn or if you've sacrificed a Food this turn" };
+  check('Bonecache Overseer: neither half: false', F.condition(me, c, { src: bo }) === false);
+  const food = me.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Food', types: 'Artifact — Food' }), {});
+  me.sacrifice(food); me.flush();
+  check('…a Food sacrificed this turn ("or if you\'ve sacrificed a Food"): true', F.condition(me, c, { src: bo }) === true);
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {

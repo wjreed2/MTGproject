@@ -1097,7 +1097,7 @@ function readText(text) {
       const s0 = String(text).trim().replace(/^(?!addendum\b)[a-z][a-z' -]*? — (?=if |as long as )/i, ''), pre = /^(as long as|if) /i.exec(s0)[0], body = s0.slice(pre.length), re = / (and|or) /gi;
       let m;
       while (!rd && (m = re.exec(body))) {
-        const a = readText(pre + body.slice(0, m.index)), b = readText(pre + body.slice(m.index + m[0].length));
+        const a = readText(pre + body.slice(0, m.index)), b = readText(pre + body.slice(m.index + m[0].length).replace(/^(?:if|as long as) /i, ''));   /* "… or if you've sacrificed a Food" (Bonecache Overseer) */
         if (a.k !== 'text' && b.k !== 'text' && a.k !== 'that_pl' && b.k !== 'that_pl') rd = { k: m[1].toLowerCase() === 'and' ? 'and' : 'either', parts: [a, b] };
       }
     }
