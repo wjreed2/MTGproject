@@ -4779,7 +4779,7 @@ class Game {
         if (units.length <= input + inputPips.length && rm.rider && !rm.grant) continue;
         if (rm.unreadRider) this.skip(d.name, 'mana ability: ' + rm.unreadRider);
         if (rm.noGeneric) units = units.map(u => (u.includes(M.NO_GENERIC) ? u : u + M.NO_GENERIC));   // T40 (read/add_mana.js rd.noGeneric)
-        options.push({ units, filter: units.length <= input + inputPips.length, sac: !!sac, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, extra: extra || null, noTap: !!extra && !cost.tap, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null });
+        options.push({ units, filter: units.length <= input + inputPips.length, sac: !!sac, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, extra: extra || null, noTap: !!extra && !cost.tap, freeze: !!rm.freeze, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null });
         if (sac) oneShot = true;
       }
       if (!options.length) continue;
@@ -4793,7 +4793,7 @@ class Game {
           if (!opts.length) return { id: obj.id, obj, units: [], input: 0, inputPips: [], life: 0, oneShot: false, alts: every.map(o => choose([o], true)) };
         }
         let pick, raw = null;
-        if (opts.every(o => o.units.length === 1 && !o.input && !o.extra && !o.riders && (!o.sac || opts.length === 1) && (o.life || 0) === (o.pain || 0))) {
+        if (opts.every(o => o.units.length === 1 && !o.input && !o.extra && !o.riders && !o.freeze && (!o.sac || opts.length === 1) && (o.life || 0) === (o.pain || 0))) {   // (T58: a freezing ability is its own option: Cinder Marsh's {C} first, {B} or {R} as the alt)
           // one mana of any of these colours; "{T}: Add {U} or {B}. This artifact deals 1 damage to you" (painlands, Talismans):
           // the damage only when a colour only that ability makes is spent (Game#pay reads what each unit paid)
           const freeOpts = opts.filter(o => !o.pain), sore = opts.filter(o => o.pain);
@@ -4830,7 +4830,7 @@ class Game {
           if (base && pick.units.filter(u => u === base).length > 1) { const all = pick.units.slice(); linked = { colours: base, build: c => all.map(u => (u === base ? c : u)) }; pick = Object.assign({}, pick, { units: linked.build(base[0]) }); }
         }
         const entry = { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, pain: pick.painOpts ? pick.life : pick.pain || 0, hurts: pick.hurts || null, painOpts: pick.painOpts || null, freeColours: pick.freeColours || '', oneShot: !!pick.sac, extra: pick.extra || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
-          bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze), mult: mult > 1 && !pick.input && !pick.sac && !pick.noTap ? mult : 1, linked, riders: pick.riders || null };
+          bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze) || !!pick.freeze, mult: mult > 1 && !pick.input && !pick.sac && !pick.noTap ? mult : 1, linked, riders: pick.riders || null };
         // (P9c) The permanent's other mana abilities, one per tap like this one (605.1a: each is its own ability): offered as
         // alternatives (`alts`) the payment planner tries when the first does not pay (Game#_planPay, legal.js payPlan), each
         // with its own costs (life, a counter, a sacrifice: oneShot) and riders. The person names one by its colour

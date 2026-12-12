@@ -5419,6 +5419,15 @@ const OPS = {
     }
     if (!picks) { picks = pickModes(g, e, ctx); lists = modeLists(e, picks); }
     if (!lists) lists = modeLists(e, picks);
+    // T58: "You may A. If you do, B. Otherwise / If you don't, C." (rd.orElse): A did nothing, so you did not: C
+    if (rd.orElse && !ctx.announcing && picks.length === 1 && picks[0] === 0) {
+      const o0 = [].concat(e.modes.options[0]), o1 = [].concat(e.modes.options[1]);
+      if (run(g, [o0[0]], ctx)) return (o0.length > 1 ? run(g, o0.slice(1), ctx) : false) || true;
+      g.note(`    did not: ${rd.mayWords}`);
+      const from = o0.find(x => ctx.picked && ctx.picked.has(x)), to = o1.find(x => x && x.target && x.target.n_targets && !(ctx.picked && ctx.picked.has(x)));
+      if (from && to) { ctx.picked.set(to, ctx.picked.get(from)); if (ctx.announced) ctx.announced.add(to); }
+      return run(g, o1, ctx);
+    }
     let did = false;
     for (const l of lists) did = run(g, l, ctx) || did;
     return did;
