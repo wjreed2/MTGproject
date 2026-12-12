@@ -2506,10 +2506,6 @@
   "precon-daretti-artifacts": {
    "hash": "97306d3b7ca96b85efb63f113759a549436020c7",
    "problems": {
-    "Arcane Lighthouse": [
-     "the deck check never saw this work: {1}, {T}: Until end of turn, creatures your opponents control lose hexproof and shroud and can't have hexproof or shroud.",
-     "the engine can't yet do: {1}, {T}: Until end of turn, creatures your opponents control lose hexproof and shroud and can't have hexproof or shroud."
-    ],
     "Bitter Feud": [
      "the engine can't yet do: As this enchantment enters, choose two players.",
      "the engine can't yet do: As this enchantment enters, choose two players. If a source controlled by one of the chosen players would deal damage to the other chosen player or a permanent that player controls, that source deals double that damage to that player or permanent instead."

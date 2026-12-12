@@ -2289,6 +2289,16 @@
    "victim": "Kappa Cannoneer",
    "ward": "on",
    "note": "false: Spotlight leaves ward"
-  }
- ]
-}
+  },
+{"v":"lose_eot_opps (an activation: permanents your opponents control lose <keywords> until end of turn)","card":"Shadowspear","how":"lose","src":"act","ab":0,"kw":"hexproof","seats":3,"victims":["Slippery Bogle","Slippery Bogle","Slippery Bogle"],"on":[0,1,2],"loses":[false,true,true]},
+{"v":"lose_eot_opps (an activation: permanents your opponents control lose <keywords> until end of turn)","card":"Shay Cormac","how":"lose","src":"act","kw":"hexproof","seats":3,"victims":["Slippery Bogle","Slippery Bogle","Slippery Bogle"],"on":[0,1,2],"loses":[false,true,true]},
+{"v":"lose_eot_opps (an activation: permanents your opponents control lose <keywords> until end of turn)","card":"Shay Cormac","note":"protection: every 'protection from'","how":"lose","src":"act","kw":"protection","protFrom":"Murder","seats":3,"victims":["White Knight","White Knight","White Knight"],"on":[0,1,2],"loses":[false,true,true]},
+{"v":"lose_eot_opps (an activation: permanents your opponents control lose <keywords> until end of turn)","card":"Arcane Lighthouse","note":"and can't have hexproof or shroud","how":"lose","src":"act","ab":0,"kw":"hexproof","seats":3,"victims":["Slippery Bogle","Slippery Bogle","Slippery Bogle"],"on":[0,1,2],"loses":[false,true,true],"regrant":true},
+{"v":"no_player_counters (players can't get counters)","card":"Solemnity","how":"pctr","ckind":"energy"},
+{"v":"no_player_counters (players can't get counters)","card":"Solemnity","how":"pctr","ckind":"experience"},
+{"v":"pw_twice (loyalty abilities twice each turn / this turn)","card":"Oath of Teferi","how":"pw2","src":"static","twice":true},
+{"v":"pw_twice (loyalty abilities twice each turn / this turn)","card":"Urza Assembles the Titans","how":"pw2","src":"chapter","ch":2,"twice":true},
+{"v":"pw_twice (loyalty abilities twice each turn / this turn)","card":null,"note":"false: no such card, once","how":"pw2","src":"none","twice":false},
+{"v":"life_ban for the rest of the game (that player / they)","card":"Screaming Nemesis","how":"gamegain","how2":"dealt"},
+{"v":"life_ban for the rest of the game (that player / they)","card":"Stigma Lasher","how":"gamegain","how2":"deals"}
+]}

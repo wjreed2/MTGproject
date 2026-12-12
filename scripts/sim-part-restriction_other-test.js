@@ -121,6 +121,26 @@ function runRow(r) {
     for (const [name, want] of Object.entries(r.spells)) { const o = inHand(g, name); const got = !!g.castable(o, 'hand'); check(`${tag}${name} ${want ? 'can' : "can't"} be cast with its mana`, got === want, got); }
     return;
   }
+  if (r.how === 'nocopy') {
+    // "This spell / ability can't be copied" (form no_copy): a copy effect makes no copy of it (effects.js copyStackSpell /
+    // copyStackAbility); a spell or ability without the rule (r.control) is copied as before. The copier is the other seat (h).
+    const E = require('../engine2/sim/effects');
+    const item = name => {
+      const o = inHand(g, name);
+      if (o.def.isCreature && (o.def.activated || []).length) {   // an ability: the creature's first activated ability, on the stack
+        S.put(g, name); const rec = o.def.activated[0];
+        const it = { kind: 'ability', g, src: o, label: name, effs: rec.a.effects, ctx: { rec, src: o, picked: new Map() } }; t.stack.push(it); return it;
+      }
+      g.move(o, 'stack'); const it = { kind: 'spell', g, obj: o, label: name, ctx: { picked: new Map() }, effs: [] }; t.stack.push(it); return it;
+    };
+    for (const [name, want] of [[r.card, false], [r.control, true]]) {
+      const it = item(name), n0 = t.stack.length;
+      const got = it.kind === 'spell' ? E.copyStackSpell(h, it, 1, 'test') : E.copyStackAbility(h, it, 1, 'may');
+      check(`${tag}${name} ${want ? 'is copied (no such rule)' : "can't be copied: no copy is made"}`, !!got === want && (t.stack.length - n0) === (want ? 1 : 0), { got, n: t.stack.length - n0 });
+      t.stack.length = 0;
+    }
+    return;
+  }
   if (r.how === 'tax') {
     // an attack tax (Table#attackTax): {N} per creature the active player's opponent (h) attacks the card's controller (g) with
     const got = t.attackTax(h, g), own = t.attackTax(g, h);

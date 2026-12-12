@@ -1711,6 +1711,8 @@
      }
     }
    ]
-  }
- ]
-}
+  },
+{"card":"Renata, Called to the Hunt","variation":"characteristic-defining: power or toughness equal to your devotion to a colour (604.3, 700.5)","text":"Renata's power is equal to your devotion to green.","steps":[{"put":"me:Renata, Called to the Hunt"},{"is":{"me:Renata, Called to the Hunt":{"pt":"2/3"}}},{"put":"me:Llanowar Elves"},{"is":{"me:Renata, Called to the Hunt":{"pt":"3/3"}}},{"put":"op:Elvish Archdruid"},{"is":{"me:Renata, Called to the Hunt":{"pt":"3/3"}}}]},
+{"card":"Tymaret, Chosen from Death","variation":"characteristic-defining: power or toughness equal to your devotion to a colour (604.3, 700.5)","text":"Tymaret's toughness is equal to your devotion to black.","steps":[{"put":"me:Tymaret, Chosen from Death"},{"is":{"me:Tymaret, Chosen from Death":{"pt":"2/2"}}},{"put":"me:Erebos, God of the Dead"},{"is":{"me:Tymaret, Chosen from Death":{"pt":"2/3"}}},{"put":"op:Erebos, God of the Dead"},{"is":{"me:Tymaret, Chosen from Death":{"pt":"2/3"}}}]},
+{"card":"Daxos, Blessed by the Sun","variation":"characteristic-defining: power or toughness equal to your devotion to a colour (604.3, 700.5)","text":"Daxos's toughness is equal to your devotion to white.","steps":[{"put":"me:Daxos, Blessed by the Sun"},{"is":{"me:Daxos, Blessed by the Sun":{"pt":"2/2"}}},{"put":"me:Serra Angel"},{"is":{"me:Daxos, Blessed by the Sun":{"pt":"2/4"}}},{"put":"op:Serra Angel"},{"is":{"me:Daxos, Blessed by the Sun":{"pt":"2/4"}}}]}
+]}
