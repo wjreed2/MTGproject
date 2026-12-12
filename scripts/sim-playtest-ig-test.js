@@ -971,6 +971,39 @@ console.log('Avengers Assemble! / Deepway Navigator conditions');
   check('…three Merfolk attacked: Deepway true', F.condition(me, { text: 'As long as you attacked with three or more Merfolk this turn' }, {}) === true);
 }
 
+// ───────────────────────────── Nemesis Phoenix condition ─────────────────────────────
+console.log('Nemesis Phoenix condition');
+{
+  const { t, g, put } = pod([['Hill Giant', 'Coral Merfolk x2'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0], op = g[1], op2 = g[2];
+  const [a, b] = [put(me, 'Coral Merfolk'), put(me, 'Coral Merfolk')];
+  const c = { text: "Activate only if you're attacking two or more opponents" };
+  check('Nemesis Phoenix: not in combat: false', F.condition(me, c, {}) === false);
+  const saved = me.combat;
+  a.defending = { game: op }; b.defending = { game: op };
+  me.combat = { attackers: [a, b], declared: [a, b] };
+  check('…both attackers at one opponent: false', F.condition(me, c, {}) === false);
+  b.defending = { game: op2 };
+  check('…one at each of two opponents: true', F.condition(me, c, {}) === true);
+  me.combat = saved; a.defending = b.defending = null;
+}
+
+// ───────────────────────────── Mirkwood Trapper condition ─────────────────────────────
+console.log('Mirkwood Trapper condition');
+{
+  const { t, g, put } = pod([['Mirkwood Trapper'], ['Hill Giant', 'Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0], op = g[1], op2 = g[2];
+  const mt = put(me, 'Mirkwood Trapper');
+  const hg = put(op, 'Hill Giant');
+  const c = { text: "if they aren't attacking you" }, ctx = { src: mt, evt: { opp: { game: op } } };
+  const saved = op.combat;
+  hg.defending = { game: op2 }; op.combat = { attackers: [hg], declared: [hg] };
+  check('Mirkwood Trapper: "if they aren\'t attacking you" — the attacker is at another player: true', F.condition(me, c, ctx) === true);
+  hg.defending = { game: me };
+  check('…the attacker is at the Trapper\'s controller: false', F.condition(me, c, ctx) === false);
+  op.combat = saved; hg.defending = null;
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {

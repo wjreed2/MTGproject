@@ -1507,6 +1507,8 @@ function evalRd(g, rd, ctx, src) {
     case 'cr_entered_last': return g.table ? (g.crEnteredLast || []).some(o => !rd.other || o !== src) : undefined;   // Table#_beginTurn
     case 'had_to_atk': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const h = o.home || g; return !!h.mustAttackNow(o); }
     case 'atk_sub': { const l = g.attackersKey === g.turnKey ? g.attackersList || [] : []; return l.filter(o => (o.def.subLc || []).includes(rd.sub) || (o.def.changeling)).length >= rd.n; }   // Game: attackersList
+    case 'not_atk_you': { const ag = (ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.table && g.table.active) || null; if (!ag || ag === g) return undefined; const c = ag.combat; if (!c) return undefined; return !(c.declared || c.attackers || []).some(o => o.defending && o.defending.game === g); }
+    case 'atk_opps': { const c = g.combat; if (!c) return false; return new Set((c.attackers || []).filter(o => o.zone === 'battlefield' && o.defending && o.defending.game).map(o => o.defending.game)).size >= rd.n; }   // the players being attacked
     case 'played_from': { const pf = g.playFrom && g.playFrom.k === g.dmgKey() ? [...g.playFrom.zones] : []; const r = rd.zone ? pf.includes(rd.zone) : pf.some(z => z !== rd.notZone); return rd.neg ? !r : r; }   // Game#notePlayFrom
     case 'class_lvl': { const o = (ctx && ctx.staticSrc) || src; return o ? (o.level || 1) >= rd.n : undefined; }   // a Class at that level or higher
     case 'lki_ctr': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) return undefined; return Object.values(v.counters || {}).some(n => n > 0); }   // TLV.snapshot

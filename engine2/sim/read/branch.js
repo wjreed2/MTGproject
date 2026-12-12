@@ -178,6 +178,8 @@ const READ = [
   [/^if it had (?:a counter|counters|one or more counters) on it$/, () => ({ k: 'lki_ctr' })],   // Leader's Talent: as it last existed
   [/^level (\d+); (if .+)$/, (m, t, raw) => { const r = readText(String(raw).replace(/^level \d+;\s*/i, '')); return r.k === 'text' ? null : { k: 'and', parts: [{ k: 'class_lvl', n: +m[1] }, r] }; }],   // a Class level's trigger, its level filed with the condition (Leader's Talent)
   [/^(?:as long as|if) you attacked with (an?|\w+ or more) ([a-z]+) this turn$/, m => { const n = /^an?$/.test(m[1]) ? 1 : num(m[1].split(' ')[0]); if (n == null || /^(?:creatures?|tokens?|nontoken|artifacts?)$/.test(m[2])) return null; return { k: 'atk_sub', n, sub: m[2] === 'merfolk' ? 'merfolk' : m[2].replace(/(?<=o)es$|s$/, '') }; }],   // Avengers Assemble! (a Hero), Deepway Navigator (three or more Merfolk)
+  [/^if they aren'?t attacking you$/, () => ({ k: 'not_atk_you' })],   // Mirkwood Trapper: the attacking player's attackers, none at you
+  [/^activate only if you'?re attacking (\w+) or more opponents$/, m => (num(m[1]) == null ? null : { k: 'atk_opps', n: num(m[1]) })],   // Nemesis Phoenix
   [/^if you didn'?t play a card from exile this turn$/, () => ({ k: 'played_from', zone: 'exile', neg: true })],   // Visions of Phyrexia
   [/^if you'?ve played a land or cast a spell this turn from anywhere other than your hand$/, () => ({ k: 'played_from', notZone: 'hand' })],   // Spider-Man 2099
   [/^if its power was different from its base power$/, () => ({ k: 'lki_pow_diff' })],   // Jason Bright: as it last existed
