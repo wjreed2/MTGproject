@@ -204,7 +204,9 @@ function buildDef(entry) {
   finishDef(def);
   // The other face of a transforming or modal double-faced card, as a def of its own.
   // Reminder text does not count: "(You may cast this card from your graveyard for its flashback cost…)" is flashback, with its own cost and exile.
-  { const own = String(def.text || '').replace(/\([^)]*\)/g, ' '); const cs = /you may cast (?:this card|[^.]{0,40}) from your graveyard( or from exile)?/i.exec(own); def.castSelfFrom = cs && /you may cast this card from your graveyard/i.test(own) ? (cs[1] ? ['graveyard', 'exile'] : ['graveyard']) : null; }
+  // T57: read/cost.js castSelf reads the whole line (a condition, a cost in addition or instead, "using its … ability"): a tail
+  // it cannot run leaves the card not castable from there (was: castable for its mana cost whatever the line said).
+  { const cs = require('./read/cost').castSelf(def); def.castSelfFrom = cs && cs.zones ? cs.zones : null; def.castSelfCond = cs && cs.cond ? cs.cond : null; }
   def.backDef = null;
   const TWO_HALVES = def.layout === 'split' || def.layout === 'adventure';   // either half may be cast: split cards, Rooms, adventures
   if (face && def.otherFaces.length && (def.layout === 'transform' || def.layout === 'modal_dfc' || TWO_HALVES) && !entry.isBack) {
