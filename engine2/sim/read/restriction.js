@@ -652,7 +652,10 @@ function onceOf(e, a, at, t, def) {
   if (kws && kws.includes('lure_all') && e.target && e.target.object && e.target.object.all && /\bblock (?:this creature|~)(?!\w)/.test(lc(t + ' ' + at))) return { form: 'kw', harm: false, lureOne: 'self' };   // Mortipede
   if (kws) return { form: 'kw', harm: !kws.some(k => /^lure_/.test(k)) && (kws.includes('cant_block') || kws.includes('cant_attack') || kws.includes('must_block') || kws.some(k => /^no_activate/.test(k))) };
   switch (k) {
-    case 'cant_untap': return {
+    // T123: "can't untap more than <N> <kind>" is a cap the untap step reads from the printed rules (rdr.untapCaps), never a
+    // freeze of everything the effect names; a wording the printed reader missed stays unread.
+    case 'cant_untap': if (/\buntap more than\b/i.test(t + ' ' + at)) return def && (rdr(def).untapCaps || []).length ? { form: 'by', by: 'untapCaps' } : null;
+      return {
       form: 'untap',
       // "Tap target creature. It doesn't untap during its controller's next untap step": the tap already froze it.
       tapFreeze: /\btap\b/i.test(at) && /(doesn'?t|don'?t) untap/i.test(at) && !/^(this|~)(?!\w)/i.test(t.trim()),
@@ -985,6 +988,10 @@ function printed(def) {
     // P44c: a card whose data files the rule as cant_untap is read by untapCard (Game#_untapLocks); these words-only flags are
     // for cards without such an entry.
     untapGlobal: glob && !hasK('cant_untap') ? glob[1].toLowerCase() : null,
+    // T123 (502.3): "Players / Your opponents / You can't untap more than <N> [nonbasic] <kind> during their / your untap
+    // step(s)" (Static Orb, Winter Orb, Smoke, Damping Field, Mungha Wurm), optionally "As long as this <type> is untapped, ...":
+    // Game#untapStep lets the untapping player choose which N of that kind untap (pilot.chooseUntapCapped).
+    untapCaps: untapCapsOf(noQuotes),
     untapSelf: !hasK('cant_untap') && /(?:^|\n|\. )(?:this [a-z]+|~|it) doesn'?t untap during your untap step/i.test(text),
     untapEnchanted: !hasK('cant_untap') && /enchanted (?:creature|permanent|artifact|land) doesn'?t untap during its controller'?s untap step/i.test(text),
     vow: /enchanted creature [^.]*can'?t attack you\b/i.test(text),
@@ -1158,6 +1165,13 @@ function onlyIfCard(r, def) {
 // counter on it) }. Game#_untapLocks reads the fields only (502.3). "… doesn't untap during your NEXT untap step" is the words
 // of an ability's effect (Tranquil Garden, Wavecrash Triton: read by that effect: form 'by'); "You may choose not to untap" and
 // conditions the condition reader leaves are unread.
+const CAP_N = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+function untapCapsOf(text) {
+  const out = [];
+  const re = /(?:^|\n|\. )(as long as (?:this [a-z]+|~) is untapped, )?(players|your opponents|you) can'?t untap more than (one|two|three|four|five) (nonbasic )?(permanent|land|creature|artifact)s? during (?:their|your) untap steps?\.?(?=\n|$)/gi;
+  let m; while ((m = re.exec(text))) out.push({ whileUntapped: !!m[1], who: { players: 'all', 'your opponents': 'opps', you: 'you' }[m[2].toLowerCase()], n: CAP_N[m[3].toLowerCase()], nonbasic: !!m[4], kind: m[5].toLowerCase() });
+  return out.length ? out : undefined;
+}
 function untapCard(r, def) {
   const t = cleanBlk(r, def); let m;
   const w = lc(r.text).replace(/\.$/, '').trim();

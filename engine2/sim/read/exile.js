@@ -125,6 +125,9 @@ function classify(e, rd, w, at, def, a) {
   const cn = nm.length > 2 ? cond.split(nm).join('this').split(nm1.length > 2 ? nm1 : '\u0000').join('this') : cond;   // (T5: the condition names the card too: Abdel Adrian)
   rd.until = /\buntil (?:this|~|that|the|enchanted|equipped)(?!\w)[a-z' ,]*? leaves the battlefield\b/.test(wn) || /^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cn) ? 'leaves' : null;
   if (/^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cn)) rd.condRead = true;     // the data filed the duration as a condition
+  // T123 (724): "exile target creature an opponent controls until an opponent becomes the monarch" (Palace Jailer): back when
+  // any opponent of the exiling player becomes the monarch (Game#becomeMonarch, table.monarchReturns)
+  if (!rd.until && [wn, cn].some(x => /\buntil an opponent becomes the monarch$/.test(x))) { rd.until = 'monarch_opp'; if (/^until an opponent becomes the monarch$/.test(cn)) rd.condRead = true; }
   rd.marks = !!facts.marks;
   rd.link = facts.link || null;
   rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b/.test(w);

@@ -5161,6 +5161,9 @@ class Game {
     for (const p of this.opps || []) if (p.game) p.game.you.monarch = false;
     this.you.monarch = true;
     this.note('    you become the monarch');
+    // T123: "… until an opponent becomes the monarch" (Palace Jailer, read/exile.js until 'monarch_opp'): back under the owner's control
+    if (this.table && this.table.monarchReturns) { const due = this.table.monarchReturns.filter(r => r.by !== this); this.table.monarchReturns = this.table.monarchReturns.filter(r => r.by === this);
+      for (const r of due) for (const { o, h, to } of r.taken) if (o.zone === 'exile' && !h.eliminated) { h.move(o, to || (o.def.isPermanent ? 'battlefield' : 'hand')); h.note(`    ${o.def.name} returns (an opponent of ${r.by.name} became the monarch)`); } }
     this.emit('becomes_monarch', { controller: 'you' });   // P31i: "whenever you / an opponent become(s) the monarch" (forwarded)
   }
   /** Waterbend, earthbend, firebend or airbend: counted per turn, and an event of its own. */
@@ -7676,6 +7679,28 @@ class Game {
     }
   }
   /**
+   * T123 (502.3): "Players can't untap more than <N> <kind> during their untap steps" (Static Orb, Winter Orb, Smoke, Mungha
+   * Wurm; read/restriction.js rdr.untapCaps, fields only): of the permanents about to untap, this player chooses which N of
+   * that kind untap (pilot.chooseUntapCapped); the rest stay tapped. "As long as this artifact is untapped": the source's
+   * state as the step begins. Returns the Set held tapped.
+   */
+  _untapCapHeld(cands) {
+    const out = new Set();
+    for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const src of h.bf) {
+      if (src.neutered || src.faceDown || src.phasedOut) continue;
+      for (const c of RS.rdr(src.def).untapCaps || []) {
+        if (c.whileUntapped && src.tapped) continue;
+        if (c.who === 'opps' ? h === this : c.who === 'you' ? h !== this : false) continue;
+        const fit = cands.filter(o => !out.has(o) && (c.kind === 'permanent' || (c.kind === 'creature' ? this.isCreature(o) : c.kind === 'land' ? (o.def.isLand || (this.isLandObj && this.isLandObj(o))) : o.def.types.has(c.kind))) && !(c.nonbasic && o.def.supertypes && o.def.supertypes.has('basic')));
+        if (fit.length <= c.n) continue;
+        const pick = new Set(((this.pilot && this.pilot.chooseUntapCapped && this.pilot.chooseUntapCapped(this, fit, c.n, src)) || fit.slice(0, c.n)).filter(o => fit.includes(o)).slice(0, c.n));
+        for (const o of fit) if (!pick.has(o)) out.add(o);
+        this.note(`    ${src.def.name}: ${this.name} untaps only ${c.n} ${c.kind}${c.n === 1 ? '' : 's'}`);
+      }
+    }
+    return out;
+  }
+  /**
    * The untap step (502.3): other players' "untap during each other player's untap step" first (Game#_othersUntap), then
    * this player's permanents untap, except a frozen one ("doesn't untap during its controller's next untap step": it
    * thaws instead) or one a lock holds; a stun counter is removed instead of untapping (Game#untappedNow).
@@ -7686,7 +7711,8 @@ class Game {
     // P54d: "You may choose not to untap this <permanent> during your untap step" (read/restriction.js printed mayNotUntap): the controller chooses
     const kept = new Set(this.bf.filter(o => o.tapped && !o.frozen && !held0(o) && !o.neutered && !o.faceDown && RS.rdr(o.def).mayNotUntap && this.pilot && this.pilot.chooseKeepTapped && this.pilot.chooseKeepTapped(this, o)));
     for (const o of kept) this.note(`    ${o.def.name} stays tapped (its controller chose not to untap it)`);
-    const held = o => held0(o) || kept.has(o);
+    const capHeld = this._untapCapHeld(this.bf.filter(o => o.tapped && !o.frozen && !held0(o) && !kept.has(o)));
+    const held = o => held0(o) || kept.has(o) || capHeld.has(o);
     const was = this.bf.filter(o => o.tapped && !o.frozen && !held(o));
     for (const o of this.bf) { if (o.frozen) { o.frozen = false; o.exerted = false; } else if (!(o.tapped && held(o))) o.tapped = false; o.sick = false; }
     this.endNextTurnMods();
@@ -8687,7 +8713,7 @@ class Game {
     if (this.paradigms) this.flush();
     this.pilot.mainPhase(this); this.flush();
     if (this.pilot.saddle && !this.over) { this.pilot.saddle(this); this.flush(); }   // P28: Saddle, as a sorcery, before combat
-    if (this.skipNext && this.skipNext.all_combat > 0) { this.skipNext.all_combat--; this.noCombatKey = this.turnKey; }
+    if (this.skipNext && this.skipNext.all_combat > 0 && this.skipNext.allCombatNot !== this.turnKey) { this.skipNext.all_combat--; this.noCombatKey = this.turnKey; }
     // The phases after the first main phase (500.8): additional phases go in right after the phase that made them
     // (Game#addPhases), the most recently made first; an additional main phase is a postcombat main phase (505.1a).
     let ci = 0, n = 0;
