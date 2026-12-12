@@ -11009,20 +11009,25 @@ function runList0(g, list, ctx) {
     }
     // Amass N: put N +1/+1 counters on an Army you control; without one, make a 0/0 Army first.
     { const amBranch = e.op === 'branch' && !!RB.flow(e.condition, 32);      // "amass Slivers 2" split into "if you don't control an Army, create a 0/0" + the counters
-      const am = e.op !== 'modal' && (e.op !== 'branch' || amBranch) && require('./read/keyword').amassOf(e);   // P49: { n, sub } read once
+      const am = e.op !== 'modal' && (e.op !== 'branch' || amBranch) && require('./read/keyword').amassOf(e, ctx.rec && ctx.rec.a);   // P49: { n, sub } read once
       if (am) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
-        const n = am.n === 'x' ? (ctx.x || 0) : am.n;
+        // "amass Zombies X, where X is the number of cards in your hand": X is the effect's count (the counters' n), not the cast X
+        const nq = ((amBranch || e.op === 'create_token') && ctx.next && ctx.next.op === 'put_counter' ? ctx.next : e).n;
+        const n = am.n === 'x' ? (nq && nq.kind && nq.kind !== 'x' ? (F.quantity(g, nq, ctx, 0) || 0) : (ctx.x || 0)) : am.n;
         let army = g.bf.find(o => F.hasSub(g, o, 'army'));
         // "amass Zombies 1" filed as the counters, then "if you don't control an Army, create a 0/0" after it: one keyword
         // action (701.47a), done here; the branch is the Army this made, if it made one.
         const nb = !amBranch && ctx.next && ctx.next.op === 'branch' && !!RB.flow(ctx.next.condition, 33) ? ctx.next : null;
         if (nb) { ctx.skipNext = true; if (!army) { COV.paid(nb, g); for (const x of nb.sub || []) COV.paid(x, g); } }
+        // T102: the deck check sees the parts this one action did (the no-Army branch's token, the counters line after it)
+        if (!army && amBranch && COV.COV.on) for (const x of e.sub || []) COV.paid(x, g);
+        if (n > 0 && (amBranch || e.op === 'create_token') && ctx.next && ctx.next.op === 'put_counter' && COV.COV.on) COV.paid(ctx.next, g);
         if (!army) { const kind = am.sub ? am.sub.charAt(0).toUpperCase() + am.sub.slice(1) : 'Zombie'; army = g.createToken(tokenDef({ name: kind + ' Army', types: 'Creature — ' + kind + ' Army', pt: '0/0', colors: ['B'] })); }
         if (army && n > 0) { g.addCounter(army, '+1/+1', n); g.note(`    amass ${n}: Army is ${g.chars(army).power}/${g.chars(army).toughness}`); }
         // "If it isn't a [subtype], it becomes a [subtype] in addition to its other types" (701.47a: amass Orcs on a Zombie Army)
         if (army && am.sub) { const sub = am.sub; if (!F.hasSub(g, army, sub)) { army.addedSubs = (army.addedSubs || []).concat([{ sub, entry: army.bfEntries || 0 }]); g.dirty(); g.note(`    the Army is also ${/^[aeiou]/.test(sub) ? 'an' : 'a'} ${sub}`); } }
-        if (amBranch && ctx.next && ctx.next.op === 'put_counter') ctx.skipNext = true;
+        if ((amBranch || e.op === 'create_token') && ctx.next && ctx.next.op === 'put_counter') ctx.skipNext = true;   // (T88: the reminder's create_token, then its counters)
         ctx.amassed = army || null;   // "…where X is the amassed Army's power" (Foray of Orcs: read/damage.js statOf 'amassed')
         ctx.prevDid = !!army; any = any || !!army; continue;
       } }
