@@ -31,6 +31,21 @@ const extra = {
     const hit = all.find(m => Object.entries(st.want).every(([k, v]) => m[k] === v));
     return { ok: !!hit, det: all.map(m => m.who + '/' + m.gates + (m.upTo != null ? ' upTo ' + m.upTo : '') + (m.any ? ' any' : '')).join('; ') };
   },
+  // T81: what the choice changed (or did not)
+  //   { expect: { label: 'state' }, card: 'seat:Card', power, toughness, tapped, creature, attachedTo, kw: { name, has } }   (fields not named are not checked)
+  //   { expect: { label: 'pool' }, seat, n }   the seat's mana pool holds n mana
+//   { expect: { label: 'moved' }, from, to }  one counter went from `from` (four before) onto `to`
+  state(c, st) {
+    const o = c.refOf(st.card); if (!o) return { ok: false, det: 'gone' };
+    const h = o.home || c.G(st.card.split(':')[0]), ch = h.chars(o);
+    const got = { power: ch.power, toughness: ch.toughness, tapped: !!o.tapped, creature: !!h.isCreature(o), attachedTo: o.attachedTo ? o.attachedTo.def.name : null };
+    if (st.kw) got.kw = !!h.hasKw(o, st.kw.name);
+    const want = Object.assign({}, st); for (const k of ['expect', 'card']) delete want[k];
+    const ok = Object.entries(want).every(([k, v]) => k === 'kw' ? got.kw === v.has : got[k] === v);
+    return { ok, det: got };
+  },
+  moved(c, st) { const a = c.refOf(st.from), b = c.refOf(st.to); const n = o => Object.values((o && o.counters) || {}).reduce((x, y) => x + y, 0); return { ok: n(a) === 3 && n(b) === 1, det: [a && a.counters, b && b.counters] }; },   // (Agent's Toolkit enters with four)
+  pool(c, st) { const g = c.G(st.seat); return { ok: g.you.pool.length === st.n, det: g.you.pool.join(',') }; },
   stack(c, st) { return { ok: c.t.stack.length === st.n, det: c.t.stack.length }; },
 };
 process.exit(runTable(Object.assign({ cards: './fixtures/parts/p37-cards.json' }, table), extra) ? 1 : 0);

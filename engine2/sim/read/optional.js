@@ -123,10 +123,49 @@ function parse(def) {
     for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a);
     if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o), a);
   } };
-  for (const a of (def && def.abilities) || []) if (a) walk(a.effects, a);
+  const abil = new Set();
+  for (const a of (def && def.abilities) || []) if (a) { walk(a.effects, a); abil.add(a); }
   for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities']) {
-    for (const r of (def && def[k]) || []) { const a = r && (r.a || r); if (a && a.effects) walk(a.effects, a); }
+    for (const r of (def && def[k]) || []) { const a = r && (r.a || r); if (a && a.effects) { walk(a.effects, a); abil.add(a); } }
   }
+  for (const a of abil) lostMay(a);
+}
+
+/**
+ * T81: an ability whose words say "you may …" while no effect of it carries the choice (the may sits in the ability's words and
+ * the data split its sentence over several effects: "you may have target creature get +2/+0 and gain deathtouch", "you may move
+ * a counter from this artifact onto that creature", "you may add {C}{C}"). Before, every effect ran as if forced, and the
+ * person was never asked. One sentence that starts with the choice: the first effect carries it with span 'all' (runList asks
+ * once; no, the whole ability does nothing). Anything else: unread (the lock keeps the card out of "verified").
+ */
+const HANDLED_MAY = /\bmay (?:cast|play|exert|activate|choose new targets|change the targets?|spend|be\b|have (?:this|~|it|[a-z' ,-]+?) enter|put (?:a|an|one|that|it|the|those)\b[^.]*?\bonto the battlefield\b|search\b|reveal\b|pay\b|sacrifice\b|discard\b|draw\b|return\b|repeat\b)/;
+function hasMayField(effs) {
+  for (const e of effs || []) {
+    if (!e || typeof e !== 'object') continue;
+    const m = e.rdMay; if (m && !m.reminder) return true;
+    const rd = e.rd; if (rd && typeof rd === 'object' && (rd.may || rd.youMay || rd.mayElse || rd.mayCaster || rd.mayShuffle || rd.mayWords || (rd.sp && rd.sp.may))) return true;
+    if (e.may || /\bmay\b/i.test(String((e.condition && e.condition.text) || ''))) return true;
+    if (hasMayField(e.sub) || hasMayField(e.then && [].concat(e.then)) || hasMayField(e.else && [].concat(e.else))) return true;
+    if (e.modes && Array.isArray(e.modes.options) && e.modes.options.some(o => hasMayField([].concat(o)))) return true;
+  }
+  return false;
+}
+function lostMay(a) {
+  if (!a || !Array.isArray(a.effects) || !a.effects.length || !['triggered', 'activated', 'loyalty'].includes(a.kind)) return;
+  const at = lc(a.text);
+  if (!/\bmay\b/.test(at) || HANDLED_MAY.test(at) || /\b(?:any player|only [a-z ]+?) may\b/.test(at) || hasMayField(a.effects)) return;
+  const e0 = a.effects[0];
+  if (!e0 || typeof e0 !== 'object') return;
+  let head = at.replace(/^[^—.:]{1,40}\s—\s*/, '');
+  if (a.kind === 'triggered') head = head.replace(/^(?:whenever|when|at the beginning of)\b[^,]*,\s*(?:if [^,]*,\s*)?/, '');
+  else head = head.replace(/^[^:"]*:\s*/, '');
+  // later sentences that only ride on the choice: declining it leaves them nothing to do
+  const RIDER = /^(?:(?:if|when) (?:you|they) do\b|if you (?:win|lose) the flip\b|this mana\b|it's still a land\b)/;
+  const sents = head.split(/\.\s+/);
+  const one = /^you may [^.]+/.test(head) && sents.slice(1).every(x => RIDER.test(x));
+  const m = one && !(e0.op === 'branch' && e0.condition) ? { who: 'you', gates: 'effect', words: sents[0].replace(/\.$/, ''), verb: (/^you may ((?:have )?[a-z']+)/.exec(head) || [])[1] || '', ifDo: sents.length > 1 && /^(?:if|when) (?:you|they) do\b/.test(sents[1]), ifDont: false, span: 'all' }
+    : { unread: 'may not placed on an effect: ' + head.slice(0, 100), words: head };
+  Object.defineProperty(e0, 'rdMay', { value: m, enumerable: false, configurable: true, writable: true });
 }
 
 /** The field of an effect (read now when the effect was built at run time). */
@@ -144,7 +183,7 @@ function of(e, a, def) {
  */
 const OWN_VERB = /^(?:pay|draw|discard|sacrifice|cast|play)\b/;
 function askedByRun(m) {
-  return !!m && !m.unread && !m.implied && m.who === 'you' && (m.gates === 'effect') && !OWN_VERB.test(m.verb || '');
+  return !!m && !m.unread && !m.implied && m.who === 'you' && (m.gates === 'effect') && (m.span === 'all' || !OWN_VERB.test(m.verb || ''));
 }
 
 module.exports = { read, parse, of, wordsOf, askedByRun };

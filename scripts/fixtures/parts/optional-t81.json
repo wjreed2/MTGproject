@@ -1,0 +1,881 @@
+{
+"part": "optional",
+"ops": [],
+"rows": [
+{
+"card": "Anarchist",
+"variation": "T81 (one 'you may' over a whole ability split into several effects): whole effect, person declines",
+"text": "When this creature enters, you may return target sorcery card from your graveyard to your hand.",
+"steps": [
+{
+"graveyard": "me:Divination"
+},
+{
+"put": "me:Anarchist"
+},
+{
+"fire": "me:Anarchist"
+},
+{
+"asked": {
+"may": true
+}
+},
+{
+"where": {
+"me:Divination": "graveyard"
+}
+}
+],
+"human": "me",
+"answers": {
+"may": false
+}
+},
+{
+"card": "Anarchist",
+"variation": "T81 (one 'you may' over a whole ability split into several effects): whole effect, person accepts",
+"text": "(same)",
+"steps": [
+{
+"graveyard": "me:Divination"
+},
+{
+"put": "me:Anarchist"
+},
+{
+"fire": "me:Anarchist"
+},
+{
+"asked": {
+"may": true
+}
+},
+{
+"where": {
+"me:Divination": "hand"
+}
+}
+],
+"human": "me",
+"answers": {
+"may": true
+}
+},
+{
+"card": "Painsmith",
+"variation": "T81 (one 'you may' over a whole ability split into several effects): pump + keyword, person declines: neither",
+"text": "Whenever you cast an artifact spell, you may have target creature get +2/+0 and gain deathtouch until end of turn.",
+"steps": [
+{
+"put": "me:Llanowar Elves"
+},
+{
+"put": "me:Painsmith"
+},
+{
+"fire": "me:Painsmith",
+"aim": "me:Llanowar Elves"
+},
+{
+"asked": {
+"may": true
+}
+},
+{
+"expect": {
+"what the choice changed": "state"
+},
+"card": "me:Llanowar Elves",
+"power": 1,
+"kw": {
+"name": "deathtouch",
+"has": false
+}
+}
+],
+"human": "me",
+"answers": {
+"may": false,
+"targets": "Llanowar Elves"
+}
+},
+{
+"card": "Painsmith",
+"variation": "T81 (one 'you may' over a whole ability split into several effects): pump + keyword, person accepts: both",
+"text": "(same)",
+"steps": [
+{
+"put": "me:Llanowar Elves"
+},
+{
+"put": "me:Painsmith"
+},
+{
+"fire": "me:Painsmith",
+"aim": "me:Llanowar Elves"
+},
+{
+"asked": {
+"may": true
+}
+},
+{
+"expect": {
+"what the choice changed": "state"
+},
+"card": "me:Llanowar Elves",
+"power": 3,
+"kw": {
+"name": "deathtouch",
+"has": true
+}
+}
+],
+"human": "me",
+"answers": {
+"may": true,
+"targets": "Llanowar Elves"
+}
+},
+{
+"card": "Painsmith",
+"variation": "T81 (one 'you may' over a whole ability split into several effects): pump + keyword, AI takes it on its own creature",
+"text": "(same)",
+"steps": [
+{
+"put": "me:Llanowar Elves"
+},
+{
+"put": "me:Painsmith"
+},
+{
+"fire": "me:Painsmith",
+"aim": "me:Llanowar Elves"
+},
+{
+"expect": {
+"what the choice changed": "state"
+},
+"card": "me:Llanowar Elves",
+"power": 3,
+"kw": {
+"name": "deathtouch",
+"has": true
+}
+}
+]
+},
+{
+"card": "Resilient Khenra",
+"variation": "T81 (one 'you may' over a whole ability split into several effects): pump, person declines",
+"text": "When this creature enters, you may have target creature get +X/+X until end of turn, where X is this creature's power.",
+"steps": [
+{
+"put": "me:Llanowar Elves"
+},
+{
+"put": "me:Resilient Khenra"
+},
+{
+"fire": "me:Resilient Khenra",
+"aim": "me:Llanowar Elves"
+},
+{
+"asked": {
+"may": true
+}
+},
+{
+"expect": {
+"what the choice changed": "state"
+},
+"card": "me:Llanowar Elves",
+"power": 1,
+"toughness": 1
+}
+],
+"human": "me",
+"answers": {
+"may": false,
+"targets": "Llanowar Elves"
+}
+},
+{
+"card": "Resilient Khenra",
+"variation": "T81 (one 'you may' over a whole ability split into several effects): pump, person accepts",
+"text": "(same)",
+"steps": [
+{
+"put": "me:Llanowar Elves"
+},
+{
+"put": "me:Resilient Khenra"
+},
+{
+"fire": "me:Resilient Khenra",
+"aim": "me:Llanowar Elves"
+},
+{
+"asked": {
+"may": true
+}
+},
+{
+"expect": {
+"what the choice changed": "state"
+},
+"card": "me:Llanowar Elves",
+"power": 3,
+"toughness": 3
+}
+],
+"human": "me",
+"answers": {
+"may": true,
+"targets": "Llanowar Elves"
+}
+},
+{
+"card": "Kinscaer Harpoonist",
+"variation": "T81 (one 'you may' over a whole ability split into several effects): lose flying, person declines",
+"text": "Whenever this creature attacks, you may have target creature lose flying until end of turn.",
+"steps": [
+{
+"put": "op:Serra Angel"
+},
+{
+"put": "me:Kinscaer Harpoonist"
+},
+{
+"fire": "me:Kinscaer Harpoonist",
+"aim": "op:Serra Angel"
+},
+{
+"asked": {
+"may": true
+}
+},
+{
+"expect": {
+"what the choice changed": "state"
+},
+"card": "op:Serra Angel",
+"kw": {
+"name": "flying",
+"has": true
+}
+}
+],
+"human": "me",
+"answers": {
+"may": false,
+"targets": "Serra Angel"
+}
+},
+{
+"card": "Kinscaer Harpoonist",
+"variation": "T81 (one 'you may' over a whole ability split into several effects): lose flying, person accepts",
+"text": "(same)",
+"steps": [
+{
+"put": "op:Serra Angel"
+},
+{
+"put": "me:Kinscaer Harpoonist"
+},
+{
+"fire": "me:Kinscaer Harpoonist",
+"aim": "op:Serra Angel"
+},
+{
+"asked": {
+"may": true
+}
+},
+{
+"expect": {
+"what the choice changed": "state"
+},
+"card": "op:Serra Angel",
+"kw": {
+"name": "flying",
+"has": false
+}
+}
+],
+"human": "me",
+"answers": {
+"may": true,
+"targets": "Serra Angel"
+}
+},
+{
+"card": "Tidal Force",
+"variation": "T81 (one 'you may' over a whole ability split into several effects): tap or untap (a mode choice under the may), person declines: neither",
+"text": "At the beginning of each upkeep, you may tap or untap target permanent.",
+"steps": [
+{
+"put": "op:Serra Angel"
+},
+{
+"put": "me:Tidal Force"
+},
+{
+"fire": "me:Tidal Force",
+"aim": "op:Serra Angel"
+},
+{
+"asked": {
+"may": true
+}
+},
+{
+"expect": {
+"what the choice changed": "state"
+},
+"card": "op:Serra Angel",
+"tapped": false
+}
+],
+"human": "me",
+"answers": {
+"may": false,
+"targets": "Serra Angel"
+}
+},
+{
+"card": "Thran Turbine",
+"variation": "T81 (one 'you may' over a whole ability split into several effects): add mana + its rider, person declines: no mana",
+"text": "At the beginning of your upkeep, you may add {C}{C}. This mana can't be spent to cast spells.",
+"steps": [
+{
+"put": "me:Thran Turbine"
+},
+{
+"fire": "me:Thran Turbine"
+},
+{
+"asked": {
+"may": true
+}
+},
+{
+"expect": {
+"no mana": "pool"
+},
+"seat": "me",
+"n": 0
+}
+],
+"human": "me",
+"answers": {
+"may": false
+}
+},
+{
+"card": "Thran Turbine",
+"variation": "T81 (one 'you may' over a whole ability split into several effects): add mana + its rider, person accepts",
+"text": "(same)",
+"steps": [
+{
+"put": "me:Thran Turbine"
+},
+{
+"fire": "me:Thran Turbine"
+},
+{
+"asked": {
+"may": true
+}
+},
+{
+"expect": {
+"two mana": "pool"
+},
+"seat": "me",
+"n": 2
+}
+],
+"human": "me",
+"answers": {
+"may": true
+}
+},
+{
+"card": "Kor Outfitter",
+"variation": "T81 (one 'you may' over a whole ability split into several effects): attach, person declines",
+"text": "When this creature enters, you may attach target Equipment you control to target creature you control.",
+"steps": [
+{
+"put": "me:Bonesplitter"
+},
+{
+"put": "me:Llanowar Elves"
+},
+{
+"put": "me:Kor Outfitter"
+},
+{
+"fire": "me:Kor Outfitter"
+},
+{
+"asked": {
+"may": true
+}
+},
+{
+"expect": {
+"what the choice changed": "state"
+},
+"card": "me:Bonesplitter",
+"attachedTo": null
+}
+],
+"human": "me",
+"answers": {
+"may": false
+}
+},
+{
+"card": "Hazoret's Favor",
+"variation": "T81 (one 'you may' over a whole ability split into several effects): may + if you do: person declines, nothing (no pump, no delayed sacrifice)",
+"text": "At the beginning of combat on your turn, you may have target creature you control get +2/+0 and gain haste until end of turn. If you do, sacrifice it at the beginning of the next end step.",
+"steps": [
+{
+"put": "me:Llanowar Elves"
+},
+{
+"put": "me:Hazoret's Favor"
+},
+{
+"fire": "me:Hazoret's Favor",
+"aim": "me:Llanowar Elves"
+},
+{
+"asked": {
+"may": true
+}
+},
+{
+"expect": {
+"what the choice changed": "state"
+},
+"card": "me:Llanowar Elves",
+"power": 1,
+"kw": {
+"name": "haste",
+"has": false
+}
+}
+],
+"human": "me",
+"answers": {
+"may": false,
+"targets": "Llanowar Elves"
+}
+},
+{
+"card": "Wall of Resurgence",
+"variation": "T81 (one 'you may' over a whole ability split into several effects): may + if you do: person declines, the land stays a land",
+"text": "When this creature enters, you may put three +1/+1 counters on target land you control. If you do, that land becomes a 0/0 Elemental creature with haste that's still a land.",
+"steps": [
+{
+"put": "me:Forest"
+},
+{
+"put": "me:Wall of Resurgence"
+},
+{
+"fire": "me:Wall of Resurgence",
+"aim": "me:Forest"
+},
+{
+"asked": {
+"may": true
+}
+},
+{
+"expect": {
+"what the choice changed": "state"
+},
+"card": "me:Forest",
+"creature": false
+},
+{
+"counters": {
+"me:Forest": {}
+}
+}
+],
+"human": "me",
+"answers": {
+"may": false,
+"targets": "Forest"
+}
+},
+{
+"card": "Agent's Toolkit",
+"variation": "T81 (one 'you may' over a whole ability split into several effects): move a counter onto that creature: person declines",
+"text": "Whenever a creature you control enters, you may move a counter from this artifact onto that creature.",
+"steps": [
+{
+"put": "me:Llanowar Elves"
+},
+{
+"put": "me:Agent's Toolkit"
+},
+{
+"fire": "me:Agent's Toolkit",
+"evtObj": "me:Llanowar Elves"
+},
+{
+"asked": {
+"may": true
+}
+},
+{
+"counters": {
+"me:Agent's Toolkit": {
+"+1/+1": 1,
+"flying": 1,
+"deathtouch": 1,
+"shield": 1
+},
+"me:Llanowar Elves": {}
+}
+}
+],
+"human": "me",
+"answers": {
+"may": false
+}
+},
+{
+"card": "Agent's Toolkit",
+"variation": "T81 (one 'you may' over a whole ability split into several effects): move a counter onto that creature (the trigger's creature, not a target): AI moves one",
+"text": "(same)",
+"steps": [
+{
+"put": "me:Llanowar Elves"
+},
+{
+"put": "me:Agent's Toolkit"
+},
+{
+"fire": "me:Agent's Toolkit",
+"evtObj": "me:Llanowar Elves"
+},
+{
+"expect": {
+"one counter moved onto the Elves": "moved"
+},
+"from": "me:Agent's Toolkit",
+"to": "me:Llanowar Elves"
+}
+]
+},
+{
+"card": "Kwain, Itinerant Meddler",
+"variation": "T81 (another player's choice: that player decides): each player may draw: the person on another seat declines, the AI seats draw",
+"text": "{T}: Each player may draw a card, then each player who drew a card this way gains 1 life.",
+"seats": 3,
+"steps": [
+{
+"put": "me:Kwain, Itinerant Meddler"
+},
+{
+"mark": [
+"me:hand",
+"op:hand",
+"op2:hand"
+]
+},
+{
+"activate": "me:Kwain, Itinerant Meddler"
+},
+{
+"askedAny": true
+},
+{
+"count": {
+"op:hand": "0",
+"me:hand": "1",
+"op2:hand": "1",
+"op:life": 40,
+"me:life": 41
+}
+}
+],
+"human": "op",
+"answers": {
+"may_draw": false,
+"may": false
+}
+},
+{
+"card": "Kwain, Itinerant Meddler",
+"variation": "T81 (another player's choice: that player decides): each player may draw: the person on another seat accepts",
+"text": "(same)",
+"seats": 3,
+"steps": [
+{
+"put": "me:Kwain, Itinerant Meddler"
+},
+{
+"mark": [
+"op:hand"
+]
+},
+{
+"activate": "me:Kwain, Itinerant Meddler"
+},
+{
+"askedAny": true
+},
+{
+"count": {
+"op:hand": "1",
+"op:life": 41
+}
+}
+],
+"human": "op",
+"answers": {
+"may_draw": true,
+"may": true
+}
+},
+{
+"card": "Fecundity",
+"variation": "T81 (another player's choice: that player decides): that creature's controller may draw: its controller (the person, not Fecundity's controller) declines",
+"text": "Whenever a creature dies, that creature's controller may draw a card.",
+"seats": 3,
+"steps": [
+{
+"put": "me:Fecundity"
+},
+{
+"put": "op:Llanowar Elves"
+},
+{
+"mark": [
+"op:hand",
+"me:hand"
+]
+},
+{
+"fire": "me:Fecundity",
+"evtObj": "op:Llanowar Elves",
+"controller": "opp",
+"opp": "op"
+},
+{
+"askedAny": true
+},
+{
+"count": {
+"op:hand": "0",
+"me:hand": "0"
+}
+}
+],
+"human": "op",
+"answers": {
+"may_draw": false,
+"may": false
+}
+},
+{
+"card": "Fecundity",
+"variation": "T81 (another player's choice: that player decides): that creature's controller may draw: its controller accepts",
+"text": "(same)",
+"seats": 3,
+"steps": [
+{
+"put": "me:Fecundity"
+},
+{
+"put": "op:Llanowar Elves"
+},
+{
+"mark": [
+"op:hand",
+"me:hand"
+]
+},
+{
+"fire": "me:Fecundity",
+"evtObj": "op:Llanowar Elves",
+"controller": "opp",
+"opp": "op"
+},
+{
+"askedAny": true
+},
+{
+"count": {
+"op:hand": "1",
+"me:hand": "0"
+}
+}
+],
+"human": "op",
+"answers": {
+"may_draw": true,
+"may": true
+}
+},
+{
+"card": "Veteran Explorer",
+"variation": "T81 (another player's choice: that player decides): each player may search: the person on another seat declines, its library is untouched",
+"text": "When this creature dies, each player may search their library for up to two basic land cards, put them onto the battlefield, then shuffle.",
+"seats": 3,
+"steps": [
+{
+"put": "me:Veteran Explorer"
+},
+{
+"mark": [
+"op:library",
+"me:library"
+]
+},
+{
+"fire": "me:Veteran Explorer"
+},
+{
+"askedAny": true
+},
+{
+"count": {
+"op:library": "0",
+"me:library": "-2"
+}
+}
+],
+"human": "op",
+"answers": {
+"may": false,
+"search": []
+}
+},
+{
+"card": "Rhystic Study",
+"variation": "T81 unless that player pays: the person (the caster) declines to pay, Rhystic's controller draws",
+"text": "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.",
+"seats": 2,
+"steps": [
+{
+"put": "me:Rhystic Study"
+},
+{
+"put": "op:Forest"
+},
+{
+"mark": [
+"me:hand"
+]
+},
+{
+"fire": "me:Rhystic Study",
+"controller": "opp",
+"opp": "op"
+},
+{
+"asked": {
+"pay_unless": true
+}
+},
+{
+"count": {
+"me:hand": "1"
+}
+}
+],
+"human": "op",
+"answers": {
+"pay_unless": false
+}
+},
+{
+"card": "Hypnotic Specter",
+"variation": "T81 at random: the discarding person is not asked which card",
+"text": "Whenever this creature deals damage to an opponent, that player discards a card at random.",
+"seats": 2,
+"steps": [
+{
+"put": "me:Hypnotic Specter"
+},
+{
+"handCards": {
+"op": [
+"Divination",
+"Shock"
+]
+}
+},
+{
+"mark": [
+"op:hand"
+]
+},
+{
+"fire": "me:Hypnotic Specter",
+"controller": "opp",
+"opp": "op"
+},
+{
+"asked": {
+"discard": false
+}
+},
+{
+"count": {
+"op:hand": "-1"
+}
+}
+],
+"human": "op",
+"answers": {}
+},
+{
+"card": "Rhystic Study",
+"variation": "T81 unless that player pays: the person pays {1}, no draw",
+"text": "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.",
+"seats": 2,
+"steps": [
+{
+"put": "me:Rhystic Study"
+},
+{
+"put": "op:Forest"
+},
+{
+"mark": [
+"me:hand"
+]
+},
+{
+"fire": "me:Rhystic Study",
+"controller": "opp",
+"opp": "op"
+},
+{
+"asked": {
+"pay_unless": true
+}
+},
+{
+"count": {
+"me:hand": "0"
+}
+}
+],
+"human": "op",
+"answers": {
+"pay_unless": true
+}
+}
+]
+}
