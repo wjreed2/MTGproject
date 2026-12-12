@@ -328,8 +328,13 @@ function read(e, a, def, where, ptext, prev, effs) {
       const sm = ex && /\bits power is equal to the total power of those creatures, its toughness is equal to the total toughness of those creatures,? (?:and )?/.exec(ex);
       if (sm) { ex = ex.replace(sm[0], '').trim(); sumPT = true; }
     }
+    // T40: "a copy of a non-Saga token you control" (Summon: Good King Mog XII): one of your tokens, chosen as it resolves
+    // ('your_token'; `not`: a type or subtype it must not have)
+    let notW = null;
+    if (!of) { const m = /^(?:an? )?(?:non-?([a-z]+) )?token you control$/.exec(what.trim()); if (m) { of = 'your_token'; notW = m[1] || null; } }
     if (!of) { rd.unread = 'copy of: ' + what.slice(0, 80); return rd; }
     rd.copy = { of, except: ex ? exceptOf(ex) : null };
+    if (notW) rd.copy.not = notW;
     if (sumPT) rd.copy.except = Object.assign(rd.copy.except || {}, { sumPT: true });
     if (rd.copy.except && rd.copy.except.unread) { rd.unread = rd.copy.except.unread; return rd; }
     if (tok && /^half/.test(lc(tok.pt))) rd.copy.except = Object.assign(rd.copy.except || {}, { half: true });

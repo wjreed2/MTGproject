@@ -7662,6 +7662,10 @@ function tokenCopies(g, e, rd, ctx) {
         const picks = g.livingOpps().map(p => { const cs = p.game ? p.game.bf.filter(o => p.game.isCreature(o)) : []; return cs.length ? (g.pilot.chooseCreatures(g, cs, 1, 'copy', ctx) || []).filter(o => cs.includes(o))[0] || cs[0] : null; }).filter(Boolean);
         ctx.copyPool = picks;
         return picks.length ? (g.pilot.chooseCreatures(g, picks, 1, 'copy', ctx) || []).filter(o => picks.includes(o))[0] || picks[0] : null; })()
+      : c.of === 'your_token' ? (() => {   // T40: one of your tokens (not one with the word c.not: "non-Saga"), chosen as it resolves
+        const no = o => !!c.not && (o.def.types.has(c.not) || F.hasSub(g, o, c.not));
+        const cs = g.bf.filter(o => o.isToken && !no(o));
+        return cs.length > 1 ? (g.pilot.chooseCards(g, cs, 1, 'copy', 'Choose a token to copy') || []).filter(o => cs.includes(o))[0] || cs[0] : cs[0] || null; })()
       : c.of === 'those' ? ctx.copyOrig || (ctx.picked && (ctx.picked.get(e) || [])[0]) || null : null;
   }
   if (!orig) { g.note('    nothing to copy'); return false; }
