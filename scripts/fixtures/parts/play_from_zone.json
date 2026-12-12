@@ -6288,6 +6288,127 @@
      "Serra Angel"
     ]
    }
+  },
+  {
+   "card": "Outrageous Robbery",
+   "variation": "T33: a spell's 'If you cast a spell this way, you may spend mana as though it were mana of any type to cast it' (the cost_reduction split carried by the permission, read/cost.js); WHO: the target opponent's cards, played by you",
+   "text": "Target opponent exiles the top X cards of their library face down. You may look at and play those cards for as long as they remain exiled. If you cast a spell this way, you may spend mana as though it were mana of any type to cast it.",
+   "steps": [
+    {
+     "top": [
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "mark": [
+      "op:exile"
+     ]
+    },
+    {
+     "cast": "me:Outrageous Robbery",
+     "aim": "player:op",
+     "x": 2
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile"
+     }
+    },
+    {
+     "count": {
+      "op:exile": "+2"
+     }
+    },
+    {
+     "faceDown": {
+      "op:Serra Angel": true
+     }
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me"
+     }
+    },
+    {
+     "play": "op:Serra Angel",
+     "by": "me",
+     "colour": "R",
+     "pool": 5
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1,
+      "op:exile": "+1"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Rakdos, the Muscle",
+   "variation": "T33: a trigger's 'mana of any type can be spent to cast those spells' (the cost_reduction split carried by the permission); sacrificing Hill Giant (mana value 4) exiles four from the target player",
+   "text": "Whenever you sacrifice another creature, exile cards equal to its mana value from the top of target player's library. Until your next end step, you may play those cards, and mana of any type can be spent to cast those spells.",
+   "steps": [
+    {
+     "put": "me:Rakdos, the Muscle"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "top": [
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "mark": [
+      "op:exile"
+     ]
+    },
+    {
+     "activate": "me:Rakdos, the Muscle",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "op:Serra Angel": "exile"
+     }
+    },
+    {
+     "count": {
+      "op:exile": "+4"
+     }
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me"
+     }
+    },
+    {
+     "play": "op:Serra Angel",
+     "by": "me",
+     "colour": "B",
+     "pool": 5
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel"
+    ],
+    "me": [
+     "Hill Giant"
+    ]
+   }
   }
  ]
 }

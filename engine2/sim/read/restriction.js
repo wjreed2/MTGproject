@@ -680,6 +680,7 @@ function readByPrinted(e, a, def) {
     if ((r.uncounterable || (r.spellsUncounterable && !r.spellsUncounterable.unread)) && /can'?t be countered/.test(t)) return true;
     if ((r.untapSelf || r.untapEnchanted || r.untapGlobal) && /untap/.test(t)) return true;
     if (r.vow && /can'?t attack you/.test(t)) return true;
+    if (r.vowEquip && /equipped creature [^.]*can'?t attack you/.test(t)) return true;
     if ((r.noMaxHand || r.noMaxHandAll) && /no maximum hand size/.test(t)) return true;
     if (r.lifeFixed && /life total can'?t change/.test(t)) return true;
     if (r.byToughness && /combat damage equal to its toughness/.test(t)) return true;
@@ -698,6 +699,8 @@ function readByPrinted(e, a, def) {
     if ((r.noCountersSelf || r.noCountersEnchanted) && /can'?t have counters put on/.test(t)) return true;
     if (r.crewByToughness && /crews vehicles using its toughness/.test(t)) return true;
     if (r.noTransform && /can'?t transform/.test(t)) return true;
+    if (r.keepsDamage && /^damage isn'?t removed from [^.]+ during cleanup steps\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
+    if (r.stunStays && /^stun counters can'?t be removed from permanents your opponents control\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.defAttackers && /attacked you during their last turn/.test(t)) return true;
     if (r.exhaustAgain && /exhaust abilities as though/.test(t)) return true;
     if (def.isPermanent !== false && [e.text, a && a.text].some(x => { const u = require('./prevent_damage').readUnprev(x || '', def); return u && u.dur === 'static'; })) return true;   // def.rdUnprev (P22b)
@@ -831,6 +834,8 @@ function printed(def) {
     untapSelf: !hasK('cant_untap') && /(?:^|\n|\. )(?:this [a-z]+|~|it) doesn'?t untap during your untap step/i.test(text),
     untapEnchanted: !hasK('cant_untap') && /enchanted (?:creature|permanent|artifact|land) doesn'?t untap during its controller'?s untap step/i.test(text),
     vow: /enchanted creature [^.]*can'?t attack you\b/i.test(text),
+    // T33: Assault Suit, "Equipped creature … can't attack you or planeswalkers you control" (Game#mayAttackAt: the Equipment's controller)
+    vowEquip: /(?:^|\n)equipped creature [^.]*can'?t attack you\b/i.test(text),
     noMaxHand: /\byou have no maximum hand size\b/i.test(noQuotes),
     noMaxHandAll: /(?:^|\n|\. )(?:players have|each player has) no maximum hand size\b/i.test(noQuotes),   // Anvil of Bogardan, Folio of Fancies: every player's
     // Platinum Emperion: "Your life total can't change." (Game#lifeFrozen, 119.7-119.8)
@@ -866,6 +871,12 @@ function printed(def) {
     crewByToughness: /crews vehicles using its toughness rather than its power/i.test(text),
     // Immerwolf: "Non-Human Werewolves you control can't transform." (Game#transform)
     noTransform: (m => (m ? { nonHuman: !!m[1], sub: m[2].toLowerCase().replace(/ves$/, 'f').replace(/s$/, '') } : null))(/(?:^|\n)(non-human )?([a-z]+) you control can'?t transform/i.exec(text)),
+    // T33: Ancient Adamantoise, "Damage isn't removed from this creature during cleanup steps." (514.2: Table#cleanup, Game's own
+    // cleanup keep its marked damage)
+    keepsDamage: new RegExp("(?:^|\\n)damage isn'?t removed from (?:this creature|" + name + ") during cleanup steps\\.?(?:$|\\n)", 'i').test(text),
+    // T33: Fear of Sleep Paralysis, "Stun counters can't be removed from permanents your opponents control." (122.1d: Game#untap's
+    // stun replacement leaves the counter and the permanent stays tapped)
+    stunStays: /(?:^|\n)stun counters can'?t be removed from permanents your opponents control\.?(?: \([^)]*\))?(?:$|\n)/i.test(text),
     // Weathered Sentinels: "can attack players who attacked you during their last turn as though it didn't have defender" (Game#mayAttackAt)
     defAttackers: /can attack players who attacked you during their last turn as though it didn'?t have defender/i.test(text),
     // Elvish Refueler: "During your turn, as long as you haven't activated an exhaust ability this turn, you may activate
