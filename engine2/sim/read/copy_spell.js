@@ -8,7 +8,7 @@
 //          'noop'      a piece of the sentence filed on its own ("You may choose new targets for the copies."): its
 //                      meaning is on the copy effects beside it (newTargets)
 //          'cast_copy' the card exiled with this permanent is copied and the copy cast without paying its mana cost
-//                      (`of` 'exiled_with', `free`; Isochron Scepter)
+//                      (`of` 'exiled_with', `free`; Isochron Scepter; `all`: each card exiled with it, Arcane Bombardment)
 //          'by'        another part does it (`by`: 'cast_copy' = "copy it, and you may cast the copy" of a card in exile or a
 //                      graveyard: the cast is the next clause's (play_from_zone / Game#castCopyOf); 'splice' / 'prepared' /
 //                      'cipher' = that mechanic's own code)
@@ -27,7 +27,8 @@
 //          target, each copy targeting a different one)
 //   newTargets  'may' ("you may choose new targets for the copy": the copier may change any, all or none, each new one
 //          legal, 707.10c) | 'keep' (the copy has the same targets)
-//   copier 'you' | 'each_other' (each other player copies it, Hive Mind: other than the spell's controller)
+//   copier 'you' | 'each_other' (each other player copies it, Hive Mind: other than the spell's controller) | 'that' ("that
+//          player may copy this spell": `thatIs` 'target_player' | 'removed_controller' (of the permanent it removed); T26)
 //   may    "you may copy"; once ("do this only once each turn"); except { notLegendary, colour }
 //   unread the words, when not understood
 //
@@ -122,6 +123,16 @@ function classify(e, rd, w0, a, def) {
   if (/^(?:when|if|whenever) [^,]+, (?:instead )?/.test(w) && e.condition && e.condition.text) w = w.replace(/^(?:when|if|whenever) [^,]+, /, '');
   w = w.replace(/^(?:then|and|and then),? /, '').replace(/^instead /, '').replace(/ instead$/, '');
   if (/^you may /.test(w)) { rd.may = true; w = w.replace(/^you may /, ''); }
+  // T26: "That player may copy this spell" (Chain of Smog: the target player), "If the player does, they may copy this spell"
+  // (Chain of Vapor: the player the step before named, who did it): that player copies it and chooses the copy's new target
+  // which player is read from the sentences before it: "Target player …. That player may copy" ('target_player'); "Return /
+  // Destroy / Exile target … . Then that permanent's controller may sacrifice …. If the player does, they may copy"
+  // ('removed_controller'); any other player stays unread
+  else if (/^that player may copy this spell$/.test(w) || (/^they may copy this spell$/.test(w) && /^if the player does$/.test(lc(e.condition && e.condition.text).replace(/[.,]$/, '').trim()))) {
+    const thatIs = /^target player [^.]*\. that player may copy this spell\b/.test(at) ? 'target_player'
+      : /^(?:return|destroy|exile) target [^.]*\. then that (?:permanent|creature)'s controller may sacrifice [^.]*\. if the player does, they may copy this spell\b/.test(at) ? 'removed_controller' : null;
+    if (!thatIs) return unread(w0);
+    rd.may = true; rd.copier = 'that'; rd.thatIs = thatIs; w = w.replace(/^(?:that player|they) may /, ''); }
   // "except it isn't legendary [if the spell is legendary]", "except that the copy is red"
   { let m;
     if ((m = /,? except (?:that )?(?:it|the copy) (?:isn'?t|is not) legendary(?: if the spell is legendary)?$/.exec(w)) || (m = /^except (?:that )?(?:it|the copy) (?:isn'?t|is not) legendary(?: if the spell is legendary)?$/.exec(w))) { rd.except = { notLegendary: true }; w = w.slice(0, m.index).trim(); }
@@ -240,6 +251,17 @@ function walkAbility(a, def) {
       Object.defineProperty(nx, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
     } else if (/^(?:you may )?copy the exiled card$/.test(w)) { e.rd.form = 'unread'; e.rd.unread = 'cast a copy: ' + w + (said ? '; ' + said : ''); }
     // (other "copy it, and you may cast the copy" wordings: the cast is play_from_zone's, form 'by' as read)
+  }
+  // T26: "Then copy each card exiled with this enchantment. You may cast any number of the copies without paying their mana
+  // costs." (Arcane Bombardment): every card exiled with this permanent is copied, and each copy may be cast (form
+  // 'cast_copy', of 'exiled_with', all); the cast clause is this one's (rdDone)
+  for (const e of es) {
+    const i = list.indexOf(e), nx = i >= 0 ? list[i + 1] : null;
+    const w = lc(e.text || '').replace(/\.$/, '');
+    if (!/^(?:then )?copy each card exiled with this (?:enchantment|artifact|creature|permanent)$/.test(w) || !nx || nx.op !== 'play_from_zone') continue;
+    if (!/^you may cast any number of the copies without paying their mana costs\.?$/.test(lc(nx.text || ''))) continue;
+    e.rd.form = 'cast_copy'; e.rd.of = 'exiled_with'; e.rd.free = true; e.rd.all = true; delete e.rd.unread; delete e.rd.by;
+    Object.defineProperty(nx, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
   }
 }
 

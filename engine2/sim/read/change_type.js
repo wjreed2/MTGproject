@@ -190,6 +190,9 @@ function readClause(c0, quotes, e, a, def, whole) {
   if ((m = /\b(?:and )?loses? all (other )?creature types\b/.exec(rest))) { sp.loseCreatureTypes = m[1] ? 'other' : true; touched = true; rest = rest.replace(m[0], ' '); }
   if ((m = /\b(?:isn't|aren't|is not|are not) (?:an? )?(creature|planeswalker|land|artifact|enchantment)s?\b/.exec(rest)) || (m = /, not an? (creature|planeswalker|land|artifact|enchantment)\b/.exec(rest))) { (sp.loseTypes = sp.loseTypes || []).push(m[1]); touched = true; rest = rest.replace(m[0], ' '); }
   if ((m = /\b(?:is|are|becomes?) (?:every|all) creature types?\b|\bgains? all creature types\b|\b(?:with|and) all creature types\b/.exec(rest))) { sp.everyCreature = true; touched = true; rest = rest.replace(m[0], ' '); }
+  // T22: "This land is every nonbasic land type" (Planar Nexus): each nonbasic land type, beside its own (no mana ability: 305.7 is
+  // about basic land types only)
+  if ((m = /\b(?:is|are) every nonbasic land type\b/.exec(rest))) { sp.subs = { add: [...LAND_SUBS].filter(x => !BASIC.includes(x)), kind: 'land' }; touched = true; rest = rest.replace(m[0], ' '); }
   if ((m = /\b(?:is|are|becomes?) every basic land type\b/.exec(rest))) { sp.subs = { add: BASIC.slice(), kind: 'land' }; touched = true; rest = rest.replace(m[0], ' '); if (!addition) return null; }
   if ((m = /\b(?:is|are|becomes?) all colors\b/.exec(rest))) { sp.colors = { set: ['W', 'U', 'B', 'R', 'G'] }; touched = true; rest = rest.replace(m[0], ' '); }
   // base power and toughness (613.4b)
@@ -306,7 +309,8 @@ function readAbility(a, def) {
     // 'crew') and a station striation's "it's an artifact creature at N+" (k7d.js: Game#isCreature reads def.stationCreatureAt)
     { const at = String(a.text || '').trim(), bt = (e.becomes && e.becomes.types) || [];
       if (/^crew \d+(?:\.?\s*activate only once each turn\.?)?$/i.test(at) && def && def.keywords && def.keywords.has('crew')) { put(e, { form: 'by', by: 'crew', _t: (a.text || '').length }); continue; }
-      if (/^\d+\+ \|/.test(at) && !own && def && def.keywords && def.keywords.has('station') && bt.includes('creature') && e.becomes.in_addition) { put(e, { form: 'by', by: 'station', _t: (a.text || '').length }); continue; } }
+      if ((/^\d+\+ \|/.test(at) || /^station$/i.test(at)) && !own && def && def.keywords && def.keywords.has('station') && bt.includes('creature') && e.becomes.in_addition)   // T22: or filed under the bare keyword line (the reminder's "It's an artifact creature at N+")
+      { put(e, { form: 'by', by: 'station', _t: (a.text || '').length }); continue; } }
     const by = BY.find(([re]) => re.test(own));
     const byWhole = BY.find(([re]) => re.test(lc(a.text)));
     if (by && !/\b(becomes? an?|is an?|are) [a-z0-9/ ]*\b(creature|artifact|land|enchantment)\b/.test(own)) { put(e, { form: 'by', by: by[1], _t: (a.text || '').length }); continue; }
@@ -315,14 +319,32 @@ function readAbility(a, def) {
     const ownS = /^(it|they|that)('s|'re| is| are) still\b/.test(own) ? '' : own;
     const order = [];
     if (ownS) { const key = ownS.replace(/\s+/g, ' ').slice(0, 40); sents.forEach((s, i) => { if (lc(s).replace(/\s+/g, ' ').includes(key)) order.push(i); }); }
-    sents.forEach((s, i) => { if (!order.includes(i) && VERB.test(lc(s)) && !/^(it|they|that)('s|'re| is| are) still\b/i.test(s)) order.push(i); });
+    sents.forEach((s, i) => { if (!order.includes(i) && (VERB.test(lc(s)) || /^(?:it|they)'(?:s|re) (?:an? )?[a-z]+s? in addition to (?:its|their) other\b/i.test(s)) && !/^(it|they|that)('s|'re| is| are) still\b/i.test(s)) order.push(i); });   // T22: "It's a Phyrexian in addition to its other types" (no verb word)
     // "The same is true for creature spells you control and creature cards you own that aren't on the battlefield": the cards
     // elsewhere, said of the change the sentence before makes. Read where that change is "every creature type" (the field
     // rdOffCreatures; filter.js gives those cards the types); any other is not read.
+    // T22: the "same is true" sentence as an ability of its own (Arcane Adaptation): the static change of the ability before it
+    // T22: Encroaching Mycosynth: "The same is true for permanent spells you control and nonland permanent cards you own that aren't on the battlefield."
+    if (sents.length === 1 && /^the same is true for permanent spells you control and nonland permanent cards you own that aren't on the battlefield\.?$/i.test(sents[0].trim()) && def) {
+      const prevs = []; for (const rec of def.statics || []) { if (rec.a === a) break; walk((rec.a && rec.a.effects) || [], x => { if (OPS.has(x.op) && x.rd && x.rd.form === 'shape') prevs.push(x); }); }
+      const first = prevs[prevs.length - 1], sp = first && first.rd.sp;
+      if (first && first.rd.dur.k === 'static' && first.rd.scope.k === 'each' && first.rd.scope.whose === 'you' && JSON.stringify((sp.types || {}).add) === '["artifact"]' && !sp.subs) { sp.offBfTypes = { types: ['artifact'], of: 'nonland' }; put(e, { form: 'part', of: first, _t: T }); continue; }
+    }
+    if (sents.length === 1 && /^the same is true for creature spells you control and creature cards you own that aren't on the battlefield\.?$/i.test(sents[0].trim()) && def && !sibs.some(x => x !== e && x.rd && x.rd.form === 'shape')) {
+      const prevs = []; for (const rec of def.statics || []) { if (rec.a === a) break; walk((rec.a && rec.a.effects) || [], x => { if (OPS.has(x.op) && x.rd && x.rd.form === 'shape') prevs.push(x); }); }
+      const first = prevs[prevs.length - 1], sp = first && first.rd.sp, okScope = first && first.rd.dur.k === 'static' && first.rd.scope.k === 'each' && first.rd.scope.whose === 'you' && JSON.stringify((first.rd.scope.filter || {}).types) === '["creature"]';
+      if (okScope && sp.everyCreature) { sp.offBfCreatures = true; put(e, { form: 'part', of: first, _t: T }); continue; }
+      if (okScope && sp.subs && (sp.subs.add || []).length === 1 && sp.subs.add[0] === '$type' && !sp.types) { sp.offBfChosen = true; put(e, { form: 'part', of: first, _t: T }); continue; }
+      if (okScope && JSON.stringify((sp.types || {}).add) === '["artifact"]' && !sp.subs) { sp.offBfTypes = { types: ['artifact'], of: 'creature' }; put(e, { form: 'part', of: first, _t: T }); continue; }
+    }
     if (e.target && e.target.object && /aren't on the battlefield/.test(lc(e.target.object.text || '')) && !ownS) {
       const first = sibs.find(x => x !== e && x.rd && x.rd.form === 'shape');
       const same = sents.some(s => /^the same is true for creature spells you control and creature cards you own that aren't on the battlefield\.?$/.test(lc(s).trim()));
       if (first && same && first.rd.sp.everyCreature && first.rd.dur.k === 'static' && first.rd.scope.k === 'each' && first.rd.scope.whose === 'you') { first.rd.sp.offBfCreatures = true; put(e, { form: 'part', of: first, _t: T }); }
+      // T22: "Creatures you control are the chosen type in addition to their other types. The same is true for …" (Arcane
+      // Adaptation): the chosen creature type for those cards too (filter.js extraSubs, rdOffChosen)
+      else if (first && same && JSON.stringify((first.rd.sp.types || {}).add) === '["artifact"]' && !first.rd.sp.subs && first.rd.dur.k === 'static' && first.rd.scope.k === 'each' && first.rd.scope.whose === 'you') { first.rd.sp.offBfTypes = { types: ['artifact'], of: 'creature' }; put(e, { form: 'part', of: first, _t: T }); }   // T22 (Biotransference)
+      else if (first && same && first.rd.sp.subs && (first.rd.sp.subs.add || []).length === 1 && first.rd.sp.subs.add[0] === '$type' && first.rd.dur.k === 'static' && first.rd.scope.k === 'each' && first.rd.scope.whose === 'you' && JSON.stringify((first.rd.scope.filter || {}).types) === '["creature"]') { first.rd.sp.offBfChosen = true; put(e, { form: 'part', of: first, _t: T }); }
       else put(e, { unread: 'cards that are not on the battlefield: ' + String(e.target.object.text).slice(0, 90), _t: T });
       continue;
     }
@@ -337,6 +359,9 @@ function readAbility(a, def) {
       if (sents[idx + 1] && /^(it|that|they)('s|'re| is| are) still\b/i.test(sents[idx + 1])) c = c.replace(/[.]+$/, '') + ', ' + sents[idx + 1];
       if (used.has(idx)) { const first = used.get(idx); if (first.rd && first.rd.form === 'shape') { put(e, { form: 'part', of: first, _t: T }); done = true; break; } continue; }
       const offBf = /\s+and land cards you own that aren'?t on the battlefield\b/i.exec(c); if (offBf) c = c.replace(offBf[0], '');
+      // T22: "Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types" (Swift Reconfiguration): the
+      // crew is the grant_keyword effect beside it (the same words); the type change is this one
+      { const cm = /\s+with crew (\d+)(?= and\b|[.,]|$)/i.exec(c); if (cm && sibs.some(x => x.op === 'grant_keyword' && lc(x.keyword) === 'crew' && String(x.keyword_param != null ? x.keyword_param : (x.rd && x.rd.n)) === cm[1])) c = c.replace(cm[0], ''); }
       // "… has base power and toughness 7/7 and can't be blocked by creatures with power 2 or less" (Wrecking Ball Arm): the
       // half that the card data holds as a restriction of its own, with those very words, is that effect's to read
       for (const x of sibs) { if (x === e || x.op !== 'restriction' || !x.text) continue; const t = lc(x.text).replace(/[.]+$/, '').trim(), i = t.length > 8 ? lc(c).indexOf(t) : -1; if (i > 0 && /(?:,? and|,)\s*$/.test(c.slice(0, i))) c = (c.slice(0, i).replace(/(?:,? and|,)\s*$/, '') + c.slice(i + t.length)).trim(); }
@@ -420,6 +445,8 @@ function parse(def) {
     for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) { const ls = e && e.op === 'restriction' ? loseShape(e, rec.a, d) : null; if (ls && !ls.part && ls.dur.k === 'static') st.push({ rec, e, rd: Object.assign({ form: 'shape' }, ls), cond: e.condition || null }); }
     { const ol = st.filter(x => x.rd.sp.offBfLands && x.rd.sp.subs && x.rd.sp.subs.add).flatMap(x => x.rd.sp.subs.add); Object.defineProperty(d, 'rdOffLands', { value: ol.length ? ol : null, enumerable: false, writable: true, configurable: true }); }
     Object.defineProperty(d, 'rdOffCreatures', { value: st.some(x => x.rd.sp.offBfCreatures), enumerable: false, writable: true, configurable: true });
+    { const ot = st.map(x => x.rd.sp.offBfTypes).filter(Boolean); Object.defineProperty(d, 'rdOffTypes', { value: ot.length ? ot : null, enumerable: false, writable: true, configurable: true }); }   // T22
+    Object.defineProperty(d, 'rdOffChosen', { value: st.some(x => x.rd.sp.offBfChosen), enumerable: false, writable: true, configurable: true });   // T22 (Arcane Adaptation)
     for (const x of d.rdShape || []) if (x.levelPT) st.push(x);   // a leveler's striation P/T boxes (k7e.js, read earlier by read/keyword.js)
     Object.defineProperty(d, 'rdShape', { value: st.length ? st : null, enumerable: false, writable: true, configurable: true });
   }

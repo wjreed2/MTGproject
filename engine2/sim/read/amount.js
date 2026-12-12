@@ -151,6 +151,29 @@ function family(s) {
   if (/^the number of creatures attacking them$/.test(s)) return { what: 'count', count: 'attackingThem', perPlayer: true, t6: true };
   // T6: 'for each card drawn this way' (Struggle for Project Purity, Ancient Excavation): the cards the draw before it drew (ctx.drawnWay)
   if (/^for each cards? drawn this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };
+  // T26: 'the number of cards in your library' (Enter the Infinite, Thassa's Oracle): counted as the effect resolves
+  if (/^the number of cards in your library$/.test(s)) return { what: 'count', count: 'libYou', t26: true };
+  // T26: 'for each {S} spent to cast this spell' (Search for Glory, Tundra Fumarole): the mana from snow sources spent on it
+  // (Game#cast obj.spentSnow, one entry per unit)
+  if (/^for each \{s\} spent to cast this spell$/.test(s)) return { what: 'count', count: 'snowSpent', t26: true };
+  // T22: 'the number of creatures attacking you' (Arachnogenesis): every creature whose controller attacks this player with it
+  if (/^the number of creatures attacking you$/.test(s)) return { what: 'count', count: 'attackingYou', t22: true };
+  // T22: 'the number of counters it had on it' (Felisa: "whenever a nontoken creature you control dies"): the dies event's
+  // creature as it last existed (608.2h; Game#move lastCounters), every kind
+  if (/^the number of counters it had on it$/.test(s)) return { what: 'count', count: 'diedCounters', t22: true };
+  // T22: 'the amount of excess damage dealt to that creature this way' (Hell to Pay): what the damage before it dealt beyond
+  // lethal (120.4a; effects.js ctx.excessDealt)
+  if (/^(?:the amount of )?(?:the )?excess damage dealt to (?:that|the) creature this way$/.test(s)) return { what: 'count', count: 'excessWay', t22: true };
+  // T22: 'for each card put into your graveyard this way' (Dihada: "put … into your hand and the rest into your graveyard"):
+  // the cards the step before it put there (ctx.toGyWay)
+  if (/^for each card put into your graveyard this way$/.test(s)) return { what: 'count', count: 'toGyWay', t22: true };
+  // T22: 'the greatest power among creature cards put into your graveyard this way' (Discerning Taste): the cards the step
+  // before really put there (effects.js toGraveyards ctx.milled), as they are in the graveyard
+  if ((m = /^the (greatest|total) (power|toughness|mana value) among (creature )?cards put into your graveyard this way$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'gyWay', creature: !!m[3], t22: true };
+  // T22: 'the mana value of that spell' (Ovika: "whenever you cast a noncreature spell"): the cast event's spell
+  if ((m = /^the (mana value|power|toughness) of that spell$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'castSpell', t22: true };
+  // T22: 'the greatest power among other attacking creatures' (Ghalta and Mavren): every attacking creature but the source
+  if ((m = /^the (greatest|highest|total) (power|toughness) among (other )?attacking creatures$/.exec(s))) return { what: 'among', agg: m[1] === 'total' ? 'total' : 'greatest', stat: STAT[m[2]], among: 'attacking', other: !!m[3], t22: true };
   if ((m = /^(.+?) (power|toughness|mana value)$/.exec(s)) && whoOf(m[1].trim())) { const of = whoOf(m[1].trim()); return { what: 'stat', stat: STAT[m[2]], of, lki: of !== 'target' }; }
   // "Elenda's power": the card's own name (no article, not a player, not a group)
   if ((m = /^([a-z0-9][a-z0-9 ,.-]*)'s (power|toughness)$/.exec(s)) && !/^(?:each|target|another|an?|the|that|those|this|defending|attacking|equipped|enchanted|its|their|your|his|her)\b/.test(m[1])) return { what: 'stat', stat: STAT[m[2]], of: 'self', named: true, lki: true };
@@ -230,6 +253,17 @@ function readOf(n) {
     // T6: 'for each opponent who has one or fewer cards in hand' (Bandit's Talent), filed as a count of the opponents' with that text
     { const oh = /^(one|two|three|four|five|\d+) or fewer cards in hand$/i.exec(String(of.text || '').trim());
       if (oh && of.controller === 'opp') return { what: 'count', count: 'oppsHand', max: num(oh[1].toLowerCase()), words: of.text, t6: true }; }
+    // T22: "a number of Food tokens equal to the number of nontoken creatures you had enter the battlefield under your control
+    // this turn" (Gyome): the turn's own record of permanents that entered under your control (Game#move turnLog('perm'))
+    if (/^had enter(?:ed)? the battlefield under your control this turn$/i.test(String(of.text || '').trim()) && (of.types || []).length) return { what: 'count', count: 'enteredTurn', types: of.types.map(t => String(t).toLowerCase()), nontoken: of.token === false, words: of.text, t22: true };
+    // T22: "a Treasure token for each opponent dealt damage" (Malcolm: "whenever one or more Pirates you control deal damage to
+    // your opponents"): the opponents the trigger's damage reached (damage-events.js evt.records)
+    if (/^opponents? dealt damage$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsDealt', words: of.text, t22: true };
+    // T22: "investigate once for each opponent who has more cards in hand than you" (Wojek Investigator)
+    if (/^(?:who )?has more cards in hand than you$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsMoreHand', words: of.text, t22: true };
+    // T22: "equal to the number of creatures target player controls" (Will of the Mardu): that player, a target of its own
+    // (effects.js handCountKey; chosen as the spell goes on the stack), counted by filter.js quantity0
+    if (/^target (?:player|opponent) controls$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'tpPerms', words: of.text, t22: true };
     if (/^(?:creatures? )?in your party$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'party', whose: 'you', words: of.text };   // P35b: "for each creature in your party" filed as a count
     if (/^(?:each )?opponents?$/i.test(String(of.text || '').trim()) && !(of.types || []).length) return { what: 'count', count: 'players', whose: 'opp', noun: 'opponent' };   // "for each opponent" filed as a count
     const RF = require('./filter'), q = of.text ? RF.read(of) : null;
@@ -271,6 +305,7 @@ const OWN = [
   r => r.what === 'stat' && ['died', 'exiledWay', 'thatPerm', 'theyExiled'].includes(r.of),   // T6
   r => r.what === 'count' && (r.count === 'oppMax' || (r.count === 'step' && r.step === 'drawn') || r.count === 'attackingThem'),   // T6
   r => r.what === 'pow2',   // T6
+  r => !!r.t22,   // T22 (filter.js ownAmount)
   r => r.what === 'castMv',   // T6
   r => r.what === 'endeavor',   // T6 (Reckless Endeavor)
   r => r.what === 'stillExiled',   // T6 (Dragonhawk)

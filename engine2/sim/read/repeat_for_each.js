@@ -115,6 +115,14 @@ function readWords(s, e, a, kind, def) {
   // "those creatures" are all the creatures taken
   { const m = /^(for each opponent, gain control of (?:up to one )?target [a-z -]+? that player controls(?: with mana value \d+ or less)?(?: until end of turn| for as long as [a-z ~]+)?)(?:\.|$)/.exec(s);
     if (m && sub0.op === 'gain_control' && sub.slice(1).every(x => x && /^(?:untap|grant_keyword|pump)$/.test(x.op))) return { form: 'lead', subText: m[1] }; }
+  // T26: "for each opponent, create a 1/1 red Goblin creature token that's tapped and attacking that player" (Ainok Strike
+  // Leader) filed as a repeat around the token: the token part makes one per opponent, each attacking its own opponent
+  // (read/create_token.js perOpp, attacking 'each_opp', as Adeline's): the sub runs once
+  if (sub.length === 1 && sub0.op === 'create_token' && !sub0.condition && /^(?:then )?for each opponent, create (?:an?|one) [^.]*?\btokens? that'?s tapped and attacking that player$/.test(s)) {
+    const ct = require('./create_token').read(sub0, a, def);
+    // (the token's own words lost "for each opponent": they are this sentence's)
+    if (ct && !ct.unread && ct.tapped && (ct.attacking === 'src' || ct.attacking === 'each_opp') && !ct.who) { ct.perOpp = true; ct.attacking = 'each_opp'; return { form: 'once' }; }
+  }
   // "Put a +1/+1 counter on each attacking creature you control" filed as a repeat over the creatures: one effect, once
   if (sub.length === 1 && !/\bfor each\b|\btimes\b|\brepeat\b/.test(s) && /^(?:then )?put an? [+-]\d\/[+-]\d counter on each [a-z ]+$/.test(s) && SAFE.has(sub0.op)) return { form: 'once' };
   // T6: "Whenever one or more tokens your opponents control enter, for each of them, create a tapped token that's a copy of it"
