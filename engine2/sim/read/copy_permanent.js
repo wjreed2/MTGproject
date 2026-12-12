@@ -219,6 +219,16 @@ function read(e, a, def, where, ptext, prev, effs) {
   if (/\btokens? (?:that'?s|that are|which is) (?:a |an )?(?:tapped (?:and attacking )?)?cop(?:y|ies) of\b|\btoken cop(?:y|ies)\b|\bcopy of (?:it|that|this)\b/.test(t || aw) || (!t && /\bcreates? .*\bcop(?:y|ies)\b/.test(aw))) {
     const sh = Object.assign({}, e, { op: 'create_token' });
     delete sh.rd;
+    // T82: "Create a token that's a copy of target creature you control, except it has haste and "At the beginning of the end
+    // step, sacrifice this token."" (Electroduplicate) with the exception filed as the effects after this one (a grant_keyword,
+    // a sacrifice_forced of the quoted words): the whole sentence is this copy's (707.9b: the exception is part of the copy),
+    // the quoted ability's effect is read here
+    let exSibs = null;
+    { const full = String((a && a.text) || ''), first = (/^(?:[^".]|"[^"]*")*\.?/.exec(full) || [''])[0], fl = lc(first);
+      if (t && !/\bexcept\b/.test(t) && fl.startsWith(t + ', except ') && /"[^"]*"/.test(first)) {
+        const later = (effs || []).slice((effs || []).indexOf(e) + 1), qs = (first.match(/"[^"]*"/g) || []).map(q => lc(q).replace(/^"|[.]?"$/g, ''));
+        exSibs = later.filter(x => x && x.op === 'sacrifice_forced' && qs.some(q => lc(x.text || '').includes(q)));   // (its keyword, filed as a grant_keyword on the token, is that part's)
+        if (exSibs.some(x => x.op === 'sacrifice_forced')) sh.text = first; else exSibs = null; } }
     let r = null;
     try { r = CT.read(sh, a, def, where, ptext, prev, (effs || []).map(x => (x === e ? sh : x))); } catch (err) { return unread('token copy: ' + err.message); }
     if (!r) return unread('token copy: ' + (t || aw));
@@ -226,6 +236,9 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (r.unread) return unread(r.unread);
     if (r.form !== 'copy' || !r.copy) return unread('token copy: ' + (t || aw));
     rd.form = 'token'; rd.copy = r.copy;
+    if (exSibs) { if (!rd.copy.except || !(rd.copy.except.abilities || []).length) return unread('token copy, exception: ' + sh.text);
+      for (const x of exSibs) { Object.defineProperty(x, 'rdBy', { value: 'copy_permanent', enumerable: false, writable: true, configurable: true });
+        Object.defineProperty(x, 'rd', { value: { form: 'by', by: 'copy_permanent', key: 'copy-except' }, enumerable: false, writable: true, configurable: true }); } }
     // a die result "1—14 | Create … a copy of that creature" (Delina): the creature the roll's ability targeted
     if (rd.copy.of === 'chosen' && /^\d+—\d+ \|/.test(t)) rd.rollTarget = true;
     // "Choose target enchantment you control …. Create a token that's a copy of it" (Yenna): "it" is that target

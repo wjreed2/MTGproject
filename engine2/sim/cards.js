@@ -1355,6 +1355,10 @@ function tokenAbilities(text) {
   // Map (111.10l): "{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery."
   take(/\{1\}, \{T\}, sacrifice this (?:token|artifact): target creature you control explores\. activate only as a sorcery\.?/i, () => ({ kind: 'activated', cost: { mana: '{1}', tap: true, sacrifice: { or_self: true } },
     effects: [{ op: 'explore', who: 'target', times: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 }, text: 'Target creature you control explores.' }], text: MAP_TEXT }));
+  // T82: "At the beginning of the end step, sacrifice / exile this token / permanent" (a token copy's exception: Electroduplicate, Heat
+  // Shimmer, Minion Reflector, Chandra, Flameshaper): each end step, any player's (Ball Lightning's trigger)
+  take(/at the beginning of the end step, sacrifice this (?:token|permanent|creature)\.?/i, () => ({ kind: 'triggered', trigger: { event: 'end_step', controller_scope: 'any' }, effects: [{ op: 'sacrifice_forced', target: { who: 'you', object: { or_self: true } } }] }));
+  take(/at the beginning of the end step, exile this (?:token|permanent|creature)\.?/i, () => ({ kind: 'triggered', trigger: { event: 'end_step', controller_scope: 'any' }, effects: [{ op: 'exile', zone_from: 'battlefield', zone_to: 'exile', target: { who: 'you', object: { or_self: true } }, text: 'exile this token' }] }));   // (Heat Shimmer, Twinflame's kin)
   take(/this token can'?t block\.?/i, () => null);                                         // read from the text by the blocking rules
   take(/(?:this token|[a-z' ,-]+?)'?s power and toughness are each equal to [^.]+\.?/i, () => null);   // starPT (Beau's: named)
   take(/\btoxic \d+\b/i, () => null);

@@ -163,6 +163,8 @@ function runRow(r) {
       const rec = o.def.triggers[st.k || 0];
       const evt = Object.assign({ obj: st.evtObj ? refOf(st.evtObj) : o, controller: st.controller || 'you' }, st.opp ? { opp: g.opps.find(p => p.game === G(st.opp)) } : {}, st.event ? { event: st.event } : {});
       g.queue.push({ src: o, rec, evt }); settle();
+    } else if (st.endStepEvent) {           // T82: that seat's end step begins (the end_step event every seat hears: "at the beginning of the end step" abilities)
+      const g = G(st.endStepEvent), was = t.active; t.active = g; g.phase = 'end'; g.emit('end_step'); settle(); t.active = was;
     } else if (st.endStep) {
       const g = G(st.endStep); t.active = g; g.runAt(g.endStep); settle(); if (process.env.LOG) console.log('    stack after end step:', t.stack.length, t.running, g.queue.length);
     } else if (st.leave) {
