@@ -666,7 +666,7 @@ const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six:
  */
 function quantity(g, n, ctx, dflt) {
   const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
-  if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && !rda.t22 && !rda.t26 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.count === 'counters' && rda.of === 'self'))) return quantity0(g, n, ctx, dflt);
+  if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && !rda.t22 && !rda.t26 && !rda.t47 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.count === 'counters' && rda.of === 'self'))) return quantity0(g, n, ctx, dflt);
   let v;
   const it = rda.base ? null : rda;                                     // the fields of the words themselves (no wrapper)
   // POOLA battlefront: "the number of opponents you attacked this turn": the opponents whose Game#attackedByTurn holds this
@@ -704,7 +704,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'party') return partySize(g);   // P35b: 700.8
   // P35b: "for each creature destroyed this way": what the step before it really removed (ctx.removedAll), of that noun
   if (r.what === 'count' && r.count === 'step' && r.step === 'removed') { if (!ctx || !ctx.removedAll) return null; return ctx.removedAll.filter(o => r.noun === 'permanent' || (r.noun === 'nonland permanent' ? !o.def.isLand : r.noun === 'creature' ? (o.def.isCreature || (o.lki && o.lki.types && o.lki.types.includes && o.lki.types.includes('creature'))) : o.def.types.has(r.noun))).length; }
-  if (r.what === 'fixed' && (r.upTo || r.energy)) return r.value;
+  if (r.what === 'fixed' && (r.upTo || r.energy || r.counterWords)) return r.value;   // (T47 counterWords: 'a +1/+1 counter')
   if (r.what === 'count' && r.count === 'turn') return turnTally(g, r, ctx);   // P35d
   // P35e: what the step before it did (its own record; none: the step did not run, null = a gap)
   if (r.what === 'count' && r.count === 'step' && r.kindF) {
@@ -789,11 +789,34 @@ function ownAmount(g, r, ctx) {
       if (!o && ctx && ctx.evt) o = ctx.evt.obj;
       if (!o || !o.def) return null;
       h = o.zone === 'battlefield' ? (o.home || g) : (o.lki && o.lki.g) || o.home || null;
-    } else { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; }
+    } else if (r.who === 'you') h = g;
+    else { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; }
     if (!h) return null;
     if (h.eliminated) return 0;
     if (r.zone !== 'battlefield') return h.you[r.zone].filter(o => !r.cardType || o.def.types.has(r.cardType)).length;
     return h.bf.filter(o => ppFits(h, o, r.nn, src)).length;
+  }
+  // T47: the distinct values among permanents (ppFamily nouns): mana values, powers, colours, card types, basic land types
+  if (r.what === 'count' && r.count === 'distinct') {
+    let h = g; if (r.who !== 'you') { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; }
+    if (!h) return null;
+    const os = h.bf.filter(o => !(r.other && o === src) && ppFits(h, o, r.nn, src)), vs = new Set();
+    for (const o of os) {
+      if (r.key === 'mv') vs.add(o.def.mv || 0);
+      else if (r.key === 'power' || r.key === 'toughness') { if (h.isCreature(o)) vs.add(h.chars(o)[r.key]); }
+      else if (r.key === 'colour') for (const c of o.def.colors || []) vs.add(c);
+      else if (r.key === 'type') for (const t of o.def.types) { if (['artifact', 'battle', 'creature', 'enchantment', 'land', 'planeswalker', 'kindred'].includes(t)) vs.add(t); }
+      else for (const st of subsOf(h, o)) { if (BASIC_TYPES.has(st)) vs.add(st); }
+    }
+    return vs.size;
+  }
+  // T47: the colours of the cast event's spell, or of the permanent the step before took (as it last existed)
+  if (r.what === 'colours') {
+    let o = null;
+    if (r.of === 'castSpell') o = ctx && ctx.evt && ctx.evt.obj;
+    else { o = ctx && (ctx.removed || (ctx.removedAll && ctx.removedAll[ctx.removedAll.length - 1]) || (ctx.last && ctx.last[0])); if (!o && ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || [])[0]; if (x && x.def) { o = x; break; } } }
+    if (!o || !o.def) return null;
+    return new Set((o.def.colors || []).filter(c => 'WUBRG'.includes(c))).size;
   }
   // T47: cards / permanents with a name ('cards named Life Burst in each graveyard', 'creatures you control named …')
   if (r.what === 'count' && r.count === 'named') {
@@ -860,6 +883,7 @@ function ownAmount(g, r, ctx) {
 function ppFits(h, o, nn, src) {
   if (!nn) return false;
   if (nn.cols && !nn.cols.some(c => (o.def.colors || []).includes(c))) return false;
+  if (nn.kw && !kwOf(h, o, nn.kw)) return false;
   return nn.words.every(w => {
     if (w === 'permanent') return true;
     if (w === 'creature') return h.isCreature(o);

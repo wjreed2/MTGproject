@@ -286,6 +286,12 @@ function readOf(n) {
     const RF = require('./filter'), q = of.text ? RF.read(of) : null;
     const out = { what: 'count', count: of.zone && of.zone !== 'battlefield' ? 'cards' : 'permanents', zone: of.zone || 'battlefield', whose: of.controller || (of.all ? 'each' : 'you'), words: of.text || (of.types || []).join(' ') };
     if (q && q.unread) out.unread = of.text;
+    // T47: a distinct-values count filed as a count ('each color among permanents you control', 'basic land types among lands
+    // you control'): read by moreFamily, counted by filter.js ownAmount (t47: not the filter path)
+    if (out.unread || (of.text && /\bamong\b/i.test(of.text) && /^(?:each |the number of )?(?:different )?(?:mana values?|powers?|colou?rs?|card types?|basic land types?) among\b/i.test(String(of.text).trim()))) {
+      const mf = moreFamily(core(String(of.text)));
+      if (mf && (mf.count === 'distinct' || mf.count === 'named')) return Object.assign(mf, { words: of.text, t47: true });
+    }
     return out;
   }
   const words = String(n.formula || '').trim();
@@ -317,14 +323,16 @@ function readOf(n) {
 const PP_COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 const PP_WORDS = new Set(['basic', 'nonbasic', 'legendary', 'nonlegendary', 'nontoken', 'token', 'tapped', 'untapped', 'attacking', 'creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'permanent', 'battle', 'nonland', 'noncreature', 'nonartifact', 'nonenchantment']);
 let PP_SUBS = null;
+const PP_KW = /\s+with (flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect|hexproof|indestructible)$/;
 function ppNoun(w) {
-  let cols = null, rest = w;
+  let cols = null, rest = w, kw = null;
+  const km = PP_KW.exec(rest); if (km) { kw = km[1]; rest = rest.slice(0, km.index); }
   const m = /^((?:white|blue|black|red|green)(?:(?:,| and\/or| or|, and\/or|, or)+ (?:white|blue|black|red|green))*) (.+)$/.exec(w);
   if (m) { cols = m[1].split(/,| and\/or | or |\s+/).map(x => x.trim()).filter(x => PP_COL[x]).map(x => PP_COL[x]); rest = m[2]; }
   PP_SUBS = PP_SUBS || new Set(require('../subtypes.json'));
   const words = rest.split(/\s+/).map(x => (PP_WORDS.has(x) || PP_SUBS.has(x) ? x : x.replace(/ves$/, 'f').replace(/ies$/, 'y').replace(/s$/, '')));
   if (!words.length || !words.every(x => PP_WORDS.has(x) || PP_SUBS.has(x))) return null;
-  return { cols, words };
+  return { cols, words, kw };
 }
 const PP_CARD = new Set(['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'instant', 'sorcery', 'battle']);
 function ppFamily(s) {
@@ -333,6 +341,11 @@ function ppFamily(s) {
     const nn = ppNoun(m[1]); if (!nn) return null;
     const thatCtl = /creature's/.test(m[2]);
     return { what: 'count', count: 'pp', zone: 'battlefield', who: thatCtl ? 'thatCtl' : 'player', perPlayer: !thatCtl, noun: m[1], nn };
+  }
+  // '<noun> you control with flying' (Aven Gagglemaster): the plain '<noun> you control' is read by the older families
+  if ((m = /^(?:for each|the number of) (.+?) you control (with [a-z ]+)$/.exec(s))) {
+    const nn = ppNoun(m[1] + ' ' + m[2]); if (!nn || !nn.kw) return null;
+    return { what: 'count', count: 'pp', zone: 'battlefield', who: 'you', noun: m[1] + ' ' + m[2], nn };
   }
   if ((m = /^(?:for each|the number of) (?:([a-z]+) )?cards? in their (hand|graveyard|library)$/.exec(s))) {
     if (m[1] && !PP_CARD.has(m[1])) return null;
@@ -351,6 +364,22 @@ function moreFamily(s) {
   let m;
   if ((m = /^(?:for each|the number of) (?:([a-z+/0-9-]+) )?counters? on ([a-z0-9][a-z0-9 ,.'-]*)$/.exec(s)) && (/^(?:her|him)$/.test(m[2]) || !PRONOUN_OR_GROUP.test(m[2])) && m[1] !== 'counter')
     return { what: 'count', count: 'counters', of: 'self', kind: m[1] || null, lki: true, named: true };
+  // 'a +1/+1 counter', 'a soot counter', 'two poison counters' (the data's words for put_counter's number): that many
+  if ((m = /^(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) ([a-z][a-z-]*|[+-]\d+\/[+-]\d+) counters?$/.exec(s)) && m[2] !== 'additional' && m[2] !== 'more') return { what: 'fixed', value: num(m[1]), counterWords: true };
+  // 'each different mana value / power among …', 'each color among …', 'card types among …', 'basic land types among lands
+  // they control' (Lunar Insight, Golden Ratio, Wildvine Pummeler, Loot, Allied Strategies): the distinct values among them
+  if ((m = /^(?:the number of |for )?(?:each )?(?:different )?(mana values?|powers?|toughness(?:es)?|colou?rs?|card types?|basic land types?) among (other )?(.+?) (you|they) control$/.exec(s))) {
+    const nn = ppNoun(m[3]); if (!nn) return null;
+    const key = /^mana/.test(m[1]) ? 'mv' : /^power/.test(m[1]) ? 'power' : /^tough/.test(m[1]) ? 'toughness' : /^colou?r/.test(m[1]) ? 'colour' : /^card/.test(m[1]) ? 'type' : 'basic';
+    if ((key === 'mv' || key === 'power' || key === 'toughness') && !/\bdifferent\b/.test(s)) return null;   // ('the mana value among' is no count)
+    return { what: 'count', count: 'distinct', key, other: !!m[2], nn, who: m[4] === 'you' ? 'you' : 'player', perPlayer: m[4] !== 'you' };
+  }
+  // 'the number of colors that spell is', '1 for each of that spell's colors' (the cast event's spell), '1 for each of its
+  // colors' after a destroy (the permanent it took, as it last existed)
+  if (/^(?:the number of colou?rs that spell is|that spell'?s colou?rs|(?:1 |one )?for each of that spell'?s colou?rs)$/.test(s)) return { what: 'colours', of: 'castSpell' };
+  if (/^(?:1 |one )?for each of its colou?rs$/.test(s)) return { what: 'colours', of: 'thatPerm' };
+  // 'greatest power among creatures you control' written without 'the' (Bighorner Rancher)
+  if (/^(?:greatest|highest|least|lowest|total) (?:power|toughness|mana value) among /.test(s)) { const f = family('the ' + s); if (f.what === 'among' && AMONG.test(f.among)) return f; }
   if ((m = /^(?:his|her) (power|toughness)$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'self', named: true, lki: true };
   if ((m = /^(?:for each|the number of) (?:(creature|land|artifact|instant|sorcery|enchantment) )?cards? named (.+?) in (your|each|all) graveyards?$/.exec(s)))
     return { what: 'count', count: 'named', zone: 'graveyard', whose: m[3] === 'your' ? 'you' : 'each', cardType: m[1] || null, name: m[2] };
@@ -366,6 +395,8 @@ function ppRead(s, words, isX) {
   if (nm) { mult *= -1; plus += num(nm[1]); base = nm[2]; }
   const np = /^(\d+|one|two|three|four|five|six|seven|eight|nine|ten) plus (.+)$/.exec(base);
   if (np) { plus += num(np[1]); base = np[2]; }
+  const nf = /^(\d+|two|three|four|five) (for each .+)$/.exec(base);   // '2 for each creature you control with flying'
+  if (nf) { mult *= num(nf[1]); base = nf[2]; }
   const fam = ppFamily(base) || moreFamily(base); if (!fam) return null;
   const out = Object.assign({}, fam, { words });
   if (isX) { out.x = true; out.from = 'words'; }
@@ -392,7 +423,7 @@ const OWN = [
   r => r.what === 'stat' && ['died', 'exiledWay', 'thatPerm', 'theyExiled'].includes(r.of),   // T6
   r => r.what === 'count' && (r.count === 'oppMax' || (r.count === 'step' && r.step === 'drawn') || r.count === 'attackingThem'),   // T6
   r => r.what === 'pow2',   // T6
-  r => r.what === 'count' && (r.count === 'pp' || r.count === 'named'),   // T47 (filter.js ownAmount)
+  r => (r.what === 'count' && (r.count === 'pp' || r.count === 'named' || r.count === 'distinct')) || r.what === 'colours',   // T47 (filter.js ownAmount)
   r => !!r.t22,   // T22 (filter.js ownAmount)
   r => r.what === 'lifeMax' || (r.what === 'count' && (r.count === 'libSize' || r.count === 'attackingYou')) || (r.what === 'among' && r.attacking),   // T21
   r => r.what === 'castMv',   // T6
