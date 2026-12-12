@@ -5085,7 +5085,7 @@ const OPS = {
     if (!e.modes || !e.modes.options) return false;
     const rd = RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def);
     if (RMODAL.blocked(e)) return skip(g, ctx, 'modal wording not read: ' + String(rd.unread || '').slice(0, 80));
-    if (rd.form === 'by' && rd.first) return run(g, [].concat(e.modes.options[0]), ctx);   // T3: one search, its zone chosen after (Dina's Guidance)
+    if (rd.form === 'by' && rd.first) return run(g, [].concat(e.modes.options[0]), rd.punish ? Object.assign(Object.create(ctx), { punishEither: rd.punish }) : ctx);   // (T27: the life loss with its way out, read/modal.js rd.punish)   // T3: one search, its zone chosen after (Dina's Guidance)
     // chosen on announcement at a table (700.2a); otherwise now. The modes run in printed order (picks are sorted), each
     // with its own targets: one whose targets are all gone does nothing, the others still resolve (608.2b).
     let picks = ctx.modePicks && ctx.modePicks.get(e), lists = ctx.modeLists && ctx.modeLists.get(e);
@@ -8522,7 +8522,12 @@ function lifeOp(g, e, ctx) {
         if (rd.oppIf) { const ok = oppIfOk(g, s, rd.oppIf, ctx); if (ok == null) return skip(g, ctx, 'which players: nothing recorded to judge it by'); if (!ok) continue; }
         const n = lifeAmount(g, e, ctx, rd, s);
         if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
-        if (rd.unlessDiscard && s !== g && g.oppDiscardsInstead(s, rd.unlessDiscard, n)) continue;
+        if (rd.unlessEither || ctx.punishEither) {   // T27: either way out, that player chooses (Table#punishInstead)
+          const hg = s === g ? g : lifeGame(g, s);
+          if (!g.table || !hg) return skip(g, ctx, 'lose life unless they sacrifice or discard: no table seat for that player');
+          if (n > 0 && g.table.punishInstead(g, hg, n, rd.unlessEither || ctx.punishEither, ctx)) continue;
+        }
+        else if (rd.unlessDiscard && s !== g && g.oppDiscardsInstead(s, rd.unlessDiscard, n)) continue;
         if (rd.unlessSac && g.table && n > 0 && lifeGame(g, s) && g.table.sacInstead(g, g.opps.find(p => p.game === lifeGame(g, s)) || { game: lifeGame(g, s) }, rd.unlessSac.n === 'same' ? n : rd.unlessSac.n, rd.unlessSac.what, n, ctx)) continue;
         const k = seatLose(g, s, n); lost += k; if (n > 0) any = true;
       }
@@ -8919,7 +8924,9 @@ function dmgAims(g, e, rd, ctx, srcs) {
     const cands = legal().filter(lethal);
     picks = (g.pilot.chooseEnemyTargets(g, cands, Math.min(N, 99), 'damage', () => (g.isHuman ? permCands() : legal())) || []).slice(0, N).map(o => ({ obj: o }));
   } else if (g.pilot.chooseDamageTargets) {
-    picks = g.pilot.chooseDamageTargets(g, ctx, { aim: a, n: N, min, amount, divided: rd.divided, cands: (perms ? permCands().map(o => ({ obj: o })) : []).concat(players ? playerCands() : []), src }) || [];
+    // (T27: the amount each target is dealt, divided or not: "deals 2 damage to each of up to two targets" (Chandra, Hope's
+    // Beacon) aims at what that much kills; it was passed only for divided damage, so the AI never aimed at a creature)
+    picks = g.pilot.chooseDamageTargets(g, ctx, { aim: a, n: N, min, amount: amount != null ? amount : dmgAmount(g, e, rd, ctx, src), divided: rd.divided, cands: (perms ? permCands().map(o => ({ obj: o })) : []).concat(players ? playerCands() : []), src }) || [];
   }
   if (!T) return picks.map(p => ({ pick: p }));
   // record them, one key per target
@@ -9489,7 +9496,7 @@ function runList0(g, list, ctx) {
         // "Target creature gets +2/+2. If …, that creature gets +4/+4 instead" (Might of Old Krosa): the replacement, with no
         // target of its own, acts on what this one chose.
         const picks = ctx.picked && ctx.picked.get(e), one = nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0] : nx;
-        if (picks && picks.length && e.target && !one.target && one.op === e.op) {
+        if (picks && picks.length && e.target && (!one.target || (one.rd && one.rd.samePick)) && one.op === e.op) {   // (T27: "counter that spell instead": read/counter_spell.js samePick)
           const sub = Object.assign({}, one, { target: e.target }), rep = one === nx ? sub : Object.assign({}, nx, { sub: [sub] });
           ctx.picked.set(sub, picks); (ctx.announced = ctx.announced || new Set()).add(sub); ctx.replaceNext = { from: nx, to: rep };
           if (COV.COV.on) COV.alias(sub, one);

@@ -217,6 +217,14 @@ function readAll(e, text, def) {
     if (mm && /^you may /.test(w0) && sw.includes(w0.replace(/\.$/, '')) && w0.replace(/^you may /, '').replace(/\.$/, '') === mm[1]
       && (sw.match(/\byou may\b/g) || []).length === 1) return { form: 'choice', mayElse: true, mayWords: 'you may ' + mm[1], modes: null, at: 'resolve', chooser: 'you', diffNames };
   }
+  // T27: "Each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card"
+  // filed as three modes (Torment of Hailfire, Nicol Bolas, the Deceiver): not modal; the life loss, each player choosing
+  // a way out (effects.js lose_life with rd.punish: Table#punishInstead)
+  if (!ws && n === 3) {
+    const o = e.modes.options.map(x => [].concat(x)), w = lc(et || text);
+    const m = /\bloses? \d+ life unless (?:they|that player) sacrifices? (?:a|an) (nonland permanent|permanent)(?: of their choice)? or discards? (?:a|one) cards?\b/.exec(w);
+    if (m && o.every(l => l.length === 1 && l[0]) && o[0][0].op === 'lose_life' && o[1][0].op === 'sacrifice_forced' && o[2][0].op === 'discard') return { form: 'by', first: true, punish: { sac: { n: 1, what: m[1], other: false }, discard: 1 }, modes: null };
+  }
   if (!ws) {
     // not a modal ability: an "A or B" choice, or another part's words
     const words = et || text;

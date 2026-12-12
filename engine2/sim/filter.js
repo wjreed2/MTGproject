@@ -1638,7 +1638,8 @@ function evalRd(g, rd, ctx, src) {
     case 'land_types': return ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => g.bf.some(o => o.def.isLand && hasSub(g, o, t))).length >= rd.n;
     case 'total': return g.bf.filter(o => g.isCreature(o)).reduce((k, o) => k + Math.max(0, g.chars(o)[rd.stat]), 0) >= rd.n;
     case 'opp_poison': { const r = g.livingOpps().some(p => (p.poison || 0) >= rd.n); return rd.neg ? !r : r; }   // P53b corrupted
-    case 'poison': { const o = itOf(g, ctx, src), h = (o && o.home) || null; if (!h) return undefined; return (h.you.poison || 0) >= rd.n; }
+    case 'poison': { const it = ctx && ctx.picked && [...ctx.picked.values()].flat().find(x => x && x.kind === 'spell' && x.g && x.obj);   // T27: "its controller" of a targeted spell (Bring the Ending): the stack item's player
+      const o = itOf(g, ctx, src), h = it ? it.g : (o && o.home) || null; if (!h) return undefined; return (h.you.poison || 0) >= rd.n; }
     case 'has_kw': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; const r = o.zone === 'battlefield' ? (o.home || g).hasKw(o, rd.kw) : !!(o.def.keywords && o.def.keywords.has(rd.kw)); return rd.neg ? !r : r; }
     case 'state': {
       if (rd.neg && rd.what !== 'suspected') { const r = evalRd(g, Object.assign({}, rd, { neg: false }), ctx, src); return r == null ? r : !r; }   // T23 ("unless it's attacking or blocking")
@@ -1702,7 +1703,9 @@ function condition(g, cond, ctx) {
   const src = ctx && ctx.src;
   const metric = lc(cond.metric).replace(/\s+/g, '');
   const mm = /^([a-z0-9_+\/]+)(>=|<=|==|=|>|<)(\d+)$/.exec(metric);
-  if (mm) { const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
+  // (T27: the data's metric counts the caster's own; a reading that names another player ("if its controller has three or
+  // more poison counters", Bring the Ending) is evaluated from its words)
+  if (mm && !(RB.read(cond) && RB.read(cond).k === 'poison')) { const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   { const rd = RB.read(cond); if (rd && rd.k !== 'text') { const r = evalRd(g, rd, ctx, src); if (r !== undefined) return r; } }
   // The rest of the wordings: read/branch.js matched each of its WORDS patterns once (RB.words); W(i) is pattern i's match.
   const W = i => RB.words(cond)[i];

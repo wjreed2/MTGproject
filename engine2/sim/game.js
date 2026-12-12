@@ -5700,7 +5700,11 @@ class Game {
         const dflt = this.addlCheapest(ok, obj);
         addlPick = ok.length > 1 && this.pilot.chooseAdditionalCost ? this.pilot.chooseAdditionalCost(this, obj, ok, dflt) || dflt : dflt || grp.find(ac => ac.kind === 'pay_mana');
         if (addlPick && addlPick.kind === 'pay_mana' && info.lifeOr) info = Object.assign({}, info, { cost: info.lifeOr.cost, plan: info.lifeOr.plan });
-        if (addlPick) this.note(`    ${d.name}: pays ${addlPick.kind === 'pay_mana' ? addlPick.mana : addlPick.n + ' life'} as its additional cost`);
+        if (addlPick) this.note(`    ${d.name}: pays ${addlPick.kind === 'pay_mana' ? addlPick.mana : addlPick.kind === 'pay_life' ? addlPick.n + ' life' : String(addlPick.alt || addlPick.kind).replace(/_/g, ' ')} as its additional cost`);
+      } else if (grp) {                                     // T27: cast without paying its mana cost: the additional cost is still paid (601.2f), a way that is not mana
+        const ok = grp.filter(ac => ac.kind !== 'pay_mana' && this.addlPayable(ac, obj)), dflt = this.addlCheapest(ok, obj);
+        addlPick = ok.length > 1 && this.pilot.chooseAdditionalCost ? this.pilot.chooseAdditionalCost(this, obj, ok, dflt) || dflt : dflt;
+        if (!addlPick) this.skip(d.name, 'additional cost with a mana way, cast without paying its mana cost: the mana way not paid');
       } }
     let pre = null;
     const exileEffect = this.table && effects.creatureExileEffect(d);
@@ -5808,8 +5812,11 @@ class Game {
       } }
     for (const grp of addlGroups(d)) {
       let ac = grp[0];
-      if (grp.some(x => x.kind === 'pay_mana')) { if (addlPick && addlPick.kind === 'pay_life') this.loseLife(addlPick.n, { pay: true }); continue; }
-      if (grp.length > 1) {
+      if (grp.some(x => x.kind === 'pay_mana')) {
+        if (!addlPick || addlPick.kind === 'pay_mana' || !grp.includes(addlPick)) continue;
+        if (addlPick.kind === 'pay_life' && !addlPick.alt) { this.loseLife(addlPick.n, { pay: true }); continue; }
+        ac = addlPick;                                    // T27: "sacrifice a creature or pay {4}": the way that is not mana, paid below
+      } else if (grp.length > 1) {
         const ok = grp.filter(x => this.addlPayable(x, obj));
         const dflt = this.addlCheapest(ok, obj);
         ac = ok.length > 1 && this.pilot.chooseAdditionalCost ? this.pilot.chooseAdditionalCost(this, obj, ok, dflt) || dflt : dflt;
@@ -6756,7 +6763,8 @@ class Game {
       if (gyX && this.pilot.chooseGyX) x = this.pilot.chooseGyX(this, obj, a, x, gyX);
       if (extra && extra.discardMvX) { const fit = extra.discardMvX.mvs.filter(k => k <= x && k >= 1); x = fit.length ? fit[0] : 0; extra.discardMvX.st.x = x; extra.discardMvX.fixed = true; }   // T15: {X} and a discarded card of mana value X (Knollspine)
       if (extra && extra.lifeX) x = this.lifeFrozen() ? 0 : Math.min(x, this.isHuman ? this.you.life : this.you.life - 10);   // T15: "Pay X life" (119.4)
-      if (x < (gyX && !this.pilot.chooseGyX ? 0 : 1)) return null; cost.generic += x * cost.x;
+      // (T27: X may be 0 (107.3; Steel Hellkite's X=0 takes the tokens): the person's seat may choose it; the AI never activates for nothing)
+      if (x < (gyX && !this.pilot.chooseGyX ? 0 : this.isHuman ? 0 : 1)) return null; cost.generic += x * cost.x;
     }
     else if (gyX) { x = gyX.cands.length; if (this.pilot.chooseGyX) { x = this.pilot.chooseGyX(this, obj, a, x, gyX); if (!(x >= 1)) return null; } }
     // (P11b) "Tap X untapped …": with an {X} in the mana cost too (Necron Overlord) the same X, no more than there are to tap
