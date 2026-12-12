@@ -235,6 +235,28 @@ for (const n of ['Swiftfoot Boots', 'Skullclamp', 'Bonesplitter']) {
   check(`${n}: with no creature to equip, it is not activatable and the person's seat says why ("${legal.whyNotAbility(g, e, rec)}")`, !g.activatable(e, rec) && /no other creature/.test(legal.whyNotAbility(g, e, rec) || ''));
 }
 
+{ // T20 (was a tail, read by T15's counter costs): Sigil of Distinction, "Equip—Remove a charge counter from this Equipment";
+  // "Equipped creature gets +1/+1 for each charge counter on this Equipment": the cost is paid from its own counters, only
+  // onto a creature its controller controls, and not at all once the counters are gone
+  const { t, g, op, put, lands } = pod(['Sigil of Distinction', 'Hill Giant', 'Troll Ascetic'], ['Memnite']);
+  lands(g, BASICS, 2);
+  const A = put(g, 'Hill Giant'), B = put(g, 'Troll Ascetic'), theirs = put(op, 'Memnite'), e = put(g, 'Sigil of Distinction');
+  g.addCounter(e, 'charge', 2); g.flush();
+  const rec = (e.def.activated || []).find(x => isEquipRec(x));
+  check('Sigil of Distinction: equip is read (not unread)', !K.unreadOf(e.def).some(([k]) => k === 'equip'), K.unreadOf(e.def));
+  const seen = []; g.pilot.chooseCreatures = (gg, c) => { seen.push(...c); return c.filter(o => o === A); };
+  const p0 = g.chars(A).power; let info = rec && g.activatable(e, rec);
+  check('Sigil of Distinction: equip can be activated with charge counters on it', !!info);
+  if (info) { g.activate(e, rec, info); resolveAll(t); }
+  check('Sigil of Distinction: equipped to Hill Giant, one charge counter removed as the cost', e.attachedTo === A && (e.counters.charge || 0) === 1, { on: e.attachedTo && e.attachedTo.def.name, c: e.counters });
+  check('Sigil of Distinction: Hill Giant gets +1/+1 for the one counter left', g.chars(A).power === p0 + 1, [p0, g.chars(A).power]);
+  check('Sigil of Distinction: the opponent\'s Memnite is never offered (WHO: a creature you control)', !seen.includes(theirs), seen.map(o => o.def.name));
+  g.pilot.chooseCreatures = (gg, c) => c.filter(o => o === B);
+  info = g.activatable(e, rec); if (info) { g.activate(e, rec, info); resolveAll(t); }
+  check('Sigil of Distinction: moved to Troll Ascetic with the last counter; Hill Giant back to its own power', e.attachedTo === B && (e.counters.charge || 0) === 0 && g.chars(A).power === p0, { on: e.attachedTo && e.attachedTo.def.name, c: e.counters });
+  check('Sigil of Distinction: no charge counter left, equip can\'t be activated', !g.activatable(e, rec));
+}
+
 console.log('equip: the qualifier ("Equip legendary creature", "Equip <subtype>", "Equip creature token", "Equip commander")');
 for (const r of table.qualified) {
   const fitsCmd = r.fits === 'commander', fitsTok = r.fits === 'token';
