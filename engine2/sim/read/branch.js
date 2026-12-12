@@ -622,7 +622,7 @@ const READ_TAIL = [
   // player controls more lands than each other player" (Rivalry), "if that player controls more creatures than you" (Keeper
   // of the Accord), "if that player controls a Plains" (Spiritual Sanctuary), "if that player is the monarch" (M'Baku),
   // "if defending player is poisoned" (Septic Rats), "if defending player controls no Walls" (Siege Dragon)
-  [/^if (that|defending) player has (\w+) or (fewer|less) (cards in hand|life)$/, m => (num(m[2]) == null ? null : { k: 'that_pl', who: m[1], stat: STAT[m[4]], cmp: '<=', n: num(m[2]) })],
+  [/^if (that|defending) player has (\w+) or (fewer|less|more) (cards in hand|life)$/, m => (num(m[2]) == null ? null : { k: 'that_pl', who: m[1], stat: STAT[m[4]], cmp: m[3] === 'more' ? '>=' : '<=', n: num(m[2]) })],   // (T79: 'or more' too: Misers' Cage, Ebony Owl Netsuke)
   [/^if (that|defending) player controls more (lands|creatures) than (you|each other player)$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: m[3] === 'you' ? 'you' : 'each' })],
   // T5: "if that player has more cards in hand / more life than each other player" (Battle Angels of Tyr)
   // T5: "Mogis deals 2 damage to that player unless they sacrifice a creature of their choice" (Mogis, God of Slaughter): the
