@@ -117,6 +117,10 @@ function read(e, words) {
   // T31: "Add one mana of that color unless any player pays {1}" (Rhystic Cave): a mana ability does not use the stack and
   // Game#sources never asks a payment of other players; the condition reads (read/branch.js any_pay) only where runList asks it
   if (e && e.condition && /^unless any player pays\b/i.test(String(e.condition.text || '').trim())) rd.unread = 'mana ability unless any player pays: ' + e.condition.text;
+  // T34: "A player of your choice adds {C}" (Victory Chimes), "Choose a player. That player adds …" (Valleymaker, Spectral
+  // Searchlight): the controller chooses who gets the mana as the ability resolves (no target, 605.1a: still a mana ability).
+  // Paying your own costs you choose yourself (Game#sources); tapped by hand (live/legal.js tapForMana) the person is asked.
+  if (/(?:^|[.:] )(?:a player of your choice adds|choose a player\. that player adds)\b/.test(w)) rd.to = 'chosen';   // (set only when so: other readings unchanged)
   rd.instead = /\binstead\b/.test(w) && !/\bit produces\b/.test(w);              // "…add three mana of that type instead"
   if (/this mana lasts until end of combat/.test(w)) rd.lasts = 'combat';
   else if (/until end of turn, you don'?t lose this mana/.test(w)) rd.lasts = 'turn';
