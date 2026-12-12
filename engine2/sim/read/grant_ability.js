@@ -427,6 +427,8 @@ function combatKws(text) {
   return out;
 }
 // a turn trigger's head whose whose-ness is in the words: whose events it hears (Game#_emit controller_scope)
+// T30: "whenever a Kraken, Leviathan, Merfolk, Octopus, or Serpent attacks": any player's creature of those kinds (no "you control")
+const ATTACK_HEAD = /^whenever an? [a-z]+(?:, [a-z]+)*,? (?:or [a-z]+ )?attacks,/i;
 const SCOPE_HEAD = /^whenever (a player|an opponent|a creature an opponent controls|you) /i;
 /** "Creatures you control get +N/+N[ and have <keyword>[ and <keyword>]]." → the pump and keyword effects, or null. */
 function groupStatic(words) {
@@ -465,6 +467,14 @@ function formOf(a, e, def) {
   const obj = (e.target && e.target.object) || null;
   const kw = lc(e.keyword).trim();
   if (DRAW_WATCH.test(text.trim()) && obj) return { form: 'draw_watch', n: (e.target && e.target.n_targets) || 2 };
+  // T30: the quoted ability of a clone's "enter as a copy of …, except it has "…"" (Estrid's Invocation's upkeep flicker): part
+  // of the copy's copiable values (707.9a), built by Game#_entered from the clone's except.abilities (read/copy_permanent.js);
+  // only where the clone reading holds these words, so nothing is claimed that the copy will not get
+  if (a && a.kind === 'replacement' && /\bas a copy of\b[^"]*\bexcept\b[^"]*\bit has "/i.test(at)) {
+    const nq = s => lc(s).replace(/[.\s]+$/, '').replace(/\s+/g, ' ').trim();
+    const cl = (a.effects || []).find(x => x && x.op === 'clone'), ex = cl && cl.rd && cl.rd.except;
+    if (ex && (ex.abilities || []).some(q => nq(q) === nq(text))) return { form: 'clone_except', by: 'copy_permanent' };
+  }
   // T24: "Whenever you cast an instant spell from your hand, it gains rebound" (Ojer Pakpatiq, filed as an ability grant; 702.88):
   // the spell cast has rebound as it resolves (effects spellGains, Game#resolve)
   if (/^(?:it|that spell) gains rebound\.?$/i.test(text.trim()) && require('./grant_keyword').SPELL_GAINS.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim())) return { form: 'spell_gains', kw: 'rebound' };
@@ -554,7 +564,7 @@ function formOf(a, e, def) {
     let m = /^(until end of turn|this turn|until your next turn),? (whenever .+)$/i.exec(t0) || /^(whenever [^,]+?) this turn(, .+)$/i.exec(t0);
     // the duration only in the ability's words ("II, III — Until end of turn, whenever a Kraken … attacks, draw a card.", Summon:
     // Leviathan; the effect's words begin at "whenever")
-    if (!m && /^whenever /i.test(t0) && e.duration === 'eot') { const lw = new RegExp('(until end of turn|this turn|until your next turn),? ' + t0.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').exec(at); if (lw && SCOPE_HEAD.test(t0) && !OBJECT_EVENTS[gr.event]) m = [t0, lw[1], t0]; }   // (block and combat events: Game#dispatchBlocks / damage batches, which an emblem is not heard by)
+    if (!m && /^whenever /i.test(t0) && e.duration === 'eot') { const lw = new RegExp('(until end of turn|this turn|until your next turn),? ' + t0.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').exec(at); if (lw && ((SCOPE_HEAD.test(t0) && !OBJECT_EVENTS[gr.event]) || (gr.event === 'attack' && ATTACK_HEAD.test(t0)))) m = [t0, lw[1], t0]; }   // T30: an emblem hears attacks (Game#_emit rdA)   // T30: attack triggers are heard by an emblem (Game#_emit rdA)   // (block and combat events: Game#dispatchBlocks / damage batches, which an emblem is not heard by)
     if (m) {
       const lead = /^whenever/i.test(m[1]) ? null : lc(m[1]), head = lead ? m[2] : m[1] + m[2];
       const hd = head.split(',')[0];
@@ -570,7 +580,7 @@ function formOf(a, e, def) {
       {
         // the data names the creature the trigger is about "the entering creature": the event's object, as the effects read it
         for (const x of sub) { const o = x.target && x.target.object; if (o && /^the entering (creature|permanent|land|artifact)$/i.test(String(o.text || '').trim())) o.text = 'the ' + RegExp.$1.toLowerCase() + ' that entered'; }
-        const sc = SCOPE_HEAD.exec(head), scope = !sc ? null : /opponent/i.test(sc[1]) ? 'opponent' : /player/i.test(sc[1]) ? 'any' : null;
+        const sc = SCOPE_HEAD.exec(head), scope = !sc ? (gr.event === 'attack' && ATTACK_HEAD.test(head) && !/\byou control\b/i.test(head.split(',').slice(-2).join(',')) ? 'any' : null) : /opponent/i.test(sc[1]) ? 'opponent' : /player/i.test(sc[1]) ? 'any' : null;
         return Object.assign({ form: 'turn_trigger', head: head.charAt(0).toUpperCase() + head.slice(1), event: gr.event, until: lead === 'until your next turn' ? 'next_turn' : 'eot' }, scope ? { scope } : {});
       }
     }
@@ -704,4 +714,12 @@ function parse(def) {
   return def;
 }
 
-module.exports = { instantLoyalty, read, of, parse, quoted, staticOf, formOf, abilityOf, grantedAbility, EMBLEMS_READ, DRAW_WATCH };
+/** T30: read fresh copies of granted trigger records (rd dropped) over a stand-in card that holds only them, as readGranted does. */
+function readStandIn(def, recs) {
+  const mini = Object.create(def);
+  for (const k of LISTS) mini[k] = [];
+  mini.triggers = recs; mini.abilities = recs.map(r => r.a);
+  for (const r of SUB_READERS) { try { require('./' + r).parse(mini); } catch (err) { if (process.env.GA_DEBUG) console.log('readStandIn', r, def.name, err.message); } }
+  return recs;
+}
+module.exports = { instantLoyalty, read, of, parse, quoted, staticOf, formOf, abilityOf, grantedAbility, readStandIn, EMBLEMS_READ, DRAW_WATCH };

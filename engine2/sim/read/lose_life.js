@@ -46,6 +46,9 @@ function read(e, a, def, where) {
   }
   G.common(e, w, rd, at);
   if (rd.unread) return rd;
+  // T30: "Whenever a nonland permanent an opponent owns enters the battlefield under your control, they lose life …" (Brainstealer
+  // Dragon): "they" is that permanent's owner, not the trigger's controller
+  if (rd.who === 'that' && /^(?:they|he or she)\b/.test(w) && a && a.trigger && /\ban opponent owns\b/i.test(String((a.trigger.subject && a.trigger.subject.text) || ''))) rd.who = 'owner';
   const p = G.partOfLife(f, at) || G.partOfLife(w, at); if (p) { if (p.unread) { rd.unread = p.unread; return rd; } Object.assign(rd, p); }
   // T27: "… loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card" (Perforating
   // Artist, Starseer Mentor, Torment of Scarabs): either way out, the player who would lose the life chooses (Table#punishInstead).
