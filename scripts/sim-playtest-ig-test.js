@@ -279,6 +279,18 @@ for (const withIsland of [true, false]) {
   check(withIsland ? 'paid with an Island among the lands: {U} was spent, it stays' : 'paid with Forests only: no {U} spent, it is sacrificed', on === withIsland && tokens(me, 'Snake').length === 2, [on, tokens(me, 'Snake').length]);
   check('nothing flagged', !skipsOf(me, 'Patagia Viper').length, skipsOf(me, 'Patagia Viper'));
 }
+// ───────────── Zurgo and Ojutai: "has hexproof as long as it entered this turn" (38, 11 Dec) ─────────────
+console.log('Zurgo and Ojutai');
+{
+  const { t, g, put } = pod([['Zurgo and Ojutai'], ['Hill Giant']]);
+  const me = g[0], op = g[1];
+  t.active = me; const z = put(me, 'Zurgo and Ojutai'); me.dirty();
+  check('the turn it entered: hexproof', me.hasKw(z, 'hexproof'));
+  t.active = op; me.dirty();
+  check('another turn: no hexproof', !me.hasKw(z, 'hexproof'));
+  check('nothing flagged', !skipsOf(me, 'Zurgo and Ojutai').length, skipsOf(me, 'Zurgo and Ojutai'));
+  t.active = me;
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
