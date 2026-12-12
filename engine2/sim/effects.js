@@ -9497,6 +9497,34 @@ function runList0(g, list, ctx) {
         else if (cands.length) { const [o] = g.pilot.chooseSacrifice(g, cands, 1, ctx.src); if (o) { o.tapped = true; g.dirty(); if (g.tappedNow) g.tappedNow([o]); g.note(`    taps ${o.def.name}`); paid = true; } }
         if (paid) { ctx.prevDid = false; continue; }
       }
+      // "unless you sacrifice two lands / return a land you control to its owner's hand / discard a land card / exile a card
+      // from your graveyard" (read/branch.js unlessPick): pick that many of them; the person picks (human.js chooseUnless w.pick)
+      const up = !um && !ut && RB.unlessPick(e.condition.text);
+      if (up) {
+        if (ctx.announcing) { ctx.prevDid = false; continue; }
+        unlessDone = true;
+        const fits = o => (!up.type || (up.type === 'permanent' ? true : up.type === 'creature' ? (o.zone === 'battlefield' ? g.isCreature(o) : o.def.types.has('creature')) : up.type === 'land' ? o.def.isLand : o.def.types.has(up.type)))
+          && (!up.sub || (o.zone === 'battlefield' ? F.hasSub(g, o, up.sub) : (o.def.subLc || []).includes(up.sub)))
+          && (!up.notSub || !(o.def.subLc || []).includes(up.notSub)) && (!up.untapped || !o.tapped);
+        const gy = g.you.graveyard;
+        const cands = up.act === 'discard' ? g.you.hand.filter(fits)
+          : up.act === 'exile_gy' ? (up.top ? (gy.length && fits(gy[gy.length - 1]) ? [gy[gy.length - 1]] : []) : gy.filter(fits))
+          : g.bf.filter(o => o.zone === 'battlefield' && o !== ctx.src && fits(o));   // (never the permanent that asks: "another" or not)
+        let picks = null;
+        if (cands.length >= up.n) {
+          if (g.pilot.chooseUnless) picks = g.pilot.chooseUnless(g, ctx, { pick: up, cands, text: e.condition.text }) || null;
+          else picks = up.act === 'sacrifice' || up.act === 'return' ? g.pilot.chooseSacrifice(g, cands, up.n, ctx.src) : cands.slice().sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0)).slice(0, up.n);
+        }
+        if (picks && picks.length >= up.n) {
+          for (const o of picks.slice(0, up.n)) {
+            if (up.act === 'sacrifice') { g.note(`    sacrifices ${o.def.name}`); g.sacrifice(o); }
+            else if (up.act === 'return') { g.note(`    returns ${o.def.name} to hand`); g.move(o, 'hand'); }
+            else if (up.act === 'discard') g.discard(o);
+            else { g.note(`    exiles ${o.def.name} from the graveyard`); g.move(o, 'exile'); }
+          }
+          g.dirty(); ctx.prevDid = false; continue;
+        }
+      }
       if (um && e.condition) {
         unlessDone = true;
         let paid = false;

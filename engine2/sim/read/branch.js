@@ -1046,4 +1046,31 @@ function parse(def) {
 }
 
 const UNLESS_COST = /^unless you (?:discard (?:a|an|one|two|three) cards?|pay (?:\{[^}]+\})+|pay \d+ life|sacrifice an? (?:land|creature|artifact|enchantment|permanent))$/i;
-module.exports = { UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, reflexPay, reflexPayEff, reflexAct, reflexSplit, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };
+/**
+ * "unless you sacrifice two lands / another creature / a Forest", "unless you return a land / an untapped Island / a non-Lair
+ * land / another creature you control to its owner's hand", "unless you discard a land card", "unless you exile a card from
+ * your graveyard / the top creature card of your graveyard" (Cosmic Larva, Rogue Elephant, Apocalypse Demon, Tragic Lesson,
+ * Coral Atoll, Crosis's Catacombs, Quickling, Fallow Wurm, Rotting Giant, Barrow Ghoul): a cost of picked objects. null when the
+ * words are not one of these. { act: sacrifice | return | discard | exile_gy, n, type, sub, other, untapped, notSub, top }
+ * (effects.js runList pays it; the person picks: human.js chooseUnless w.pick)
+ */
+function unlessPick(text) {
+  const t = lc(text).trim().replace(/[.,]$/, '');
+  const NUM = w => (w === 'a' || w === 'an' || w === 'another' ? 1 : num(w));
+  const kind = w => { const x = w.replace(/s$/, ''); if (['land', 'creature', 'artifact', 'enchantment', 'permanent'].includes(x)) return { type: x }; if (require('./filter').isSub(x)) return { sub: x }; return null; };
+  let m;
+  if ((m = /^unless you sacrifice (a|an|another|one|two|three|four|\d+) (untapped )?([a-z]+)$/.exec(t))) {
+    const k = kind(m[3]), n = NUM(m[1]); if (!k || !n) return null;
+    return Object.assign({ act: 'sacrifice', n, other: m[1] === 'another', untapped: !!m[2] }, k);
+  }
+  if ((m = /^unless you return (a|an|another) (untapped )?(non-([a-z]+) )?([a-z]+) you control to its owner'?s hand$/.exec(t))) {
+    const k = kind(m[5]); if (!k) return null;
+    if (m[4] && !require('./filter').isSub(m[4])) return null;
+    return Object.assign({ act: 'return', n: 1, other: m[1] === 'another', untapped: !!m[2], notSub: m[4] || null }, k);
+  }
+  if ((m = /^unless you discard (a|an) (land|creature|artifact|instant|sorcery|enchantment) card$/.exec(t))) return { act: 'discard', n: 1, type: m[2] };
+  if (/^unless you exile a card from your graveyard$/.test(t)) return { act: 'exile_gy', n: 1 };
+  if ((m = /^unless you exile the top (creature )?card of your graveyard$/.exec(t))) return { act: 'exile_gy', n: 1, top: true, type: m[1] ? 'creature' : null };
+  return null;
+}
+module.exports = { unlessPick, UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, reflexPay, reflexPayEff, reflexAct, reflexSplit, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };
