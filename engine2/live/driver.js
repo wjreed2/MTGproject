@@ -1561,7 +1561,7 @@ function makeDriver(c, port, hs) {
       const fit = o => { if (!w.filter || k.players) return true; const any = Object.assign({}, w.filter, { controller: null }); try { return L.quietly(g, () => F.matches(g, any, o, ctx && ctx.src)); } catch (_) { return true; } };
       if (k.creatures || k.walkers || k.battles) for (const h of D.T.games) if (!h.eliminated) for (const o of h.bf) {
         const ok = (k.creatures && h.isCreature(o)) || (k.walkers && o.def.types.has('planeswalker')) || (k.battles && o.def.types.has('battle'));
-        if (!ok || (theirs && h === g) || (mine && h !== g) || !fit(o)) continue;
+        if (!ok || (theirs && h === g) || (mine && h !== g) || !fit(o) || (w.exclude && o === w.exclude)) continue;   // T106: "any other target": not the source
         if (h !== g && ((h.hasKw(o, 'hexproof') && !(g.table && g.table.hexOk(g, o))) || h.hasKw(o, 'shroud') || h.hasKw(o, 'protection'))) continue;
         if (h === g && h.hasKw(o, 'shroud')) continue;
         perms.push(Object.assign(D.opt(o), { _: { obj: o } }));

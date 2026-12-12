@@ -2598,7 +2598,10 @@ class Game {
         }
         // 704.5q: +1/+1 and -1/-1 counters on the same permanent: N of each are removed, N the smaller number.
         { const c = o.counters; if (c && c['+1/+1'] > 0 && c['-1/-1'] > 0) { const k = Math.min(c['+1/+1'], c['-1/-1']); c['+1/+1'] -= k; c['-1/-1'] -= k; this.dirty(); changed = true; } }
-        if (d.types.has('battle') && o.counters && o.counters.defense != null && o.counters.defense <= 0) { this.note(`    ${d.name} has no defense counters left`); this.move(o, 'graveyard'); changed = true; continue; }   // 704.5v
+        // T106 (310.11b): a Siege has "When the last defense counter is removed from this permanent, exile it, then you may cast
+        // it transformed without paying its mana cost"; while that trigger waits it is not put into the graveyard (310.7).
+        if (d.types.has('battle') && o.counters && o.counters.defense != null && o.counters.defense <= 0 && !o.siegeDefeated && d.backDef && F.hasSub(this, o, 'siege')) { o.siegeDefeated = true; this.siegeTrigger(o); continue; }
+        if (d.types.has('battle') && o.counters && o.counters.defense != null && o.counters.defense <= 0 && !o.siegeDefeated) { this.note(`    ${d.name} has no defense counters left`); this.move(o, 'graveyard'); changed = true; continue; }   // 704.5v
         if (d.isPlaneswalker && o.counters && o.counters.loyalty != null && o.counters.loyalty <= 0) { this.note(`    ${d.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
       }
       return changed;
@@ -2685,6 +2688,22 @@ class Game {
    * ability-counter can counter it; it fizzles if its targets are gone. `body`: { effects, carry (what the effect that made it
    * knew: ctx.last, the cards exiled …), evt } or { run(ctx) } for an engine-made one.
    */
+  /** T106: a defeated Siege's intrinsic trigger (310.11b): exile it, then its controller may cast it transformed for free. */
+  siegeTrigger(o) {
+    this.note(`    ${o.def.name} has no defense counters left (defeated)`);
+    this.queueDelayed(o, 'When the last defense counter is removed from this permanent, exile it, then you may cast it transformed without paying its mana cost.', { run: () => {
+      o.siegeDefeated = false;
+      if (o.zone !== 'battlefield') return;
+      if (!(o.counters && o.counters.defense > 0)) {} else return;     // defense counters put back on it before it resolved: nothing (it was not exiled)
+      this.move(o, 'exile');
+      if (o.zone !== 'exile' || !o.def.backDef) return;
+      const front = o.def; o.def = front.backDef;
+      let info = null; try { info = this.castable(o, 'free'); } finally { o.def = front; }
+      if (!info) { this.skip(front.name, 'a defeated Siege: its back face could not be cast'); return; }
+      if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: o }, `cast ${front.backDef.name} (${front.name} transformed) without paying its mana cost`)) return;
+      info.transformed = true; this.cast(o, info);
+    } });
+  }
   queueDelayed(src, text, body) {
     const rec = { a: { kind: 'triggered', trigger: { event: 'delayed' }, effects: body.effects || [], text: text || 'delayed trigger' }, idx: 'delayed', granted: true, delayed: true };
     if (body.run) rec.run = (g, ctx) => body.run(ctx);
@@ -5977,6 +5996,7 @@ class Game {
     else if (info.mode === 'bestow' && obj.def.bestowDef) obj.def = obj.def.bestowDef;
     else if (info.mode === 'prototype' && obj.def.protoDef) obj.def = obj.def.protoDef;
     else if (info.mode === 'disturb' && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
+    else if (info.transformed && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }   // T106: a defeated Siege cast transformed (310.11b)
     else if (info.mode === 'fuse' && obj.def.fuseDef) obj.def = obj.def.fuseDef;          // both halves as one spell (702.102)
     else if (info.mode === 'awaken' && obj.def.awakenDef) obj.def = obj.def.awakenDef;    // the awaken clause is part of the spell (702.113)
     // Splice (702.47b): the spliced cards are revealed and stay in hand; their rules text is added to the spell after its

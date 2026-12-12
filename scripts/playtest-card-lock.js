@@ -125,6 +125,10 @@ const STATIC_FILTER_OPS = new Set(['pump', 'grant_keyword', 'set_pt']);
 /** The use-time gaps a card's data shows: [{ part, reason }] (reason = the words Game#skip records in play). */
 function useGaps(def) {
   const out = [];
+  // T106 (silent, permanent types): a battle can be attacked (310.8b) and a Siege is defeated that way, but the engine's combat
+  // has no battle to attack (attackPlan holds players, walkerPlan planeswalkers): a Siege's back face is reached only by damage
+  // spells. Every battle card is therefore played wrongly with no gap in play: kept out of verified until combat attacks battles.
+  if (def && def.types && def.types.has && def.types.has('battle')) out.push({ part: 'words:battle', reason: 'battle: attacking a battle (310.8b) is not modelled' });
   if (!def || !(def.abilities || []).length) return out;
   const F = require('../engine2/sim/filter');
   let g; try { g = useGame(); } catch (_) { return out; }
