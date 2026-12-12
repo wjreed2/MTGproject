@@ -647,6 +647,22 @@ console.log("Gray Harbor Merfolk / Hundred-Battle Veteran / Howling Galefang / B
   check('the Finery on another creature: Lions 4/3 first strike, Giant deathtouch', pt(l) === '4/3' && me.hasKw(l, 'first strike') && me.hasKw(h, 'deathtouch'), pt(l));
   for (const x of ['Gray Harbor Merfolk', 'Hundred-Battle Veteran', 'Howling Galefang', "Bride's Gown", "Groom's Finery"]) check(x + ': no condition flagged', !skipsOf(me, x).some(y => /condition/.test(y)), skipsOf(me, x));
 }
+// ───────────── Vengevine "second creature spell" / Littjara Kinseekers "three or more creatures that share a creature type" (39, 12 Dec) ─────────────
+console.log('Vengevine / Littjara Kinseekers');
+{
+  const { t, g, put } = pod([['Vengevine', 'Littjara Kinseekers', 'Savannah Lions x2', 'Hill Giant'], ['Hill Giant']]);
+  const me = g[0];
+  me.pilot.yesno = () => true; me.pilot.chooseYesNo = () => true;
+  lands(me, put, 'Plains', 4); lands(me, put, 'Island', 4); lands(me, put, 'Mountain', 4);
+  const v = put(me, 'Vengevine', 'graveyard');
+  cast(t, me, put, 'Savannah Lions'); resolveAll(t, me);
+  check('one creature spell: Vengevine stays in the graveyard', v.zone === 'graveyard', v.zone);
+  cast(t, me, put, 'Savannah Lions'); resolveAll(t, me);
+  check('the second creature spell: Vengevine returns', v.zone === 'battlefield', v.zone);
+  const k = cast(t, me, put, 'Littjara Kinseekers'); resolveAll(t, me);
+  check('Kinseekers with two Cats (it is every type): a +1/+1 counter', ctr(k.o) === 1, ctr(k.o));
+  for (const x of ['Vengevine', 'Littjara Kinseekers']) check(x + ': no condition flagged', !skipsOf(me, x).some(y => /condition/.test(y)), skipsOf(me, x));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
