@@ -169,6 +169,8 @@ const SQUAD_REC = { a: { kind: 'triggered', trigger: { event: 'etb', controller_
 function entered(g, obj) {
   const d = obj.def, evt = n => ({ obj, controller: 'you', event: 'etb', entries: obj.bfEntries || 0, n });
   if (d.fabricate && !obj.neutered && g.hasKw(obj, 'fabricate')) g.queue.push({ src: obj, rec: FABRICATE_REC, evt: evt(d.fabricate) });
+  // T37: granted fabricate instances (Cayth, Famed Mechanist's 'Other nontoken creatures you control have fabricate 1'): one trigger each (702.123b)
+  if (!obj.neutered) for (const v of ((g.chars(obj).kwParam || {}).fabricate || [])) { if (typeof v === 'number' && v > 0) g.queue.push({ src: obj, rec: FABRICATE_REC, evt: evt(v) }); else g.skip(d.name, 'granted fabricate: its number not read'); }
   // 702.175a / 702.157a: an intervening "if" — paid as this object was cast (a later blink is a new object: nothing paid).
   if (obj.offspringPaid && !obj.neutered) g.queue.push({ src: obj, rec: OFFSPRING_REC, evt: evt(1) });
   if (obj.squadPaid > 0 && !obj.neutered) g.queue.push({ src: obj, rec: SQUAD_REC, evt: evt(obj.squadPaid) });
@@ -192,6 +194,7 @@ function attacks(g, o) {
 const VERIFIED = new Set([
   // fabricate
   "Visionary Augmenter", "Angel of Invention", "Maulfist Squad", "Ambitious Aetherborn", "Marionette Apprentice", "Peema Outrider", "Weaponcraft Enthusiast", "Glint-Sleeve Artisan", "Iron League Steed", "Propeller Pioneer", "Highspire Artisan", "Accomplished Automaton", "Elegant Edgecrafters",
+  "Cayth, Famed Mechanist",   // T37: its own fabricate and the one it grants: scripts/sim-part-t37-test.js
   // squad
   "Imperial Hullbreachers", "Wasteland Raider", "Ruthless Radrat", "Thrill-Kill Disciple", "Ultramarines Honour Guard", "Powder Ganger", "Sicarian Infiltrator",
   // offspring

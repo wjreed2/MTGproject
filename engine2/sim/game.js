@@ -112,7 +112,7 @@ const RETURN_ALT = new Set(['web-slinging', 'beam me up']);   // POOLA: read/key
 const K2_ALT = new Set(['dash', 'blitz', 'overload', 'escape']);   // K2: their costs from read/keyword.js k2Cost (Game#spellCost); unread: the data's (play kept, the lock keeps the card out)   // P50: their costs from read/keyword.js (Game#spellCost)
 const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend', 'madness', 'miracle', 'overload', 'mutate', 'foretell', 'bestow', 'awaken']);
 // Ways to cast a card that a commander may use from the command zone (the commander tax is owed on each).
-const COMMAND_MODES = new Set(['command', 'mutate', 'bestow', 'prototype', 'freerunning', 'impending']);
+const COMMAND_MODES = new Set(['command', 'granted', 'mutate', 'bestow', 'prototype', 'freerunning', 'impending']);
 // Overload: every "target" becomes "each".
 const overloaded = effs => (effs || []).map(e => { if (!(e.target && e.target.object && e.target.n_targets)) return e; const c = Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: null, up_to: false, object: Object.assign({}, e.target.object, { all: true }) }) }); if (e.op === 'damage') delete c.rd; return c; });   // T3: damage re-reads its "each" form (its cached rd is the one-target reading)
 const MAX_PERMANENTS = 300, MAX_TRIGGERS_PER_FLUSH = 20000;
@@ -3476,6 +3476,31 @@ class Game {
    * be cast for {0}: obj's mana value is at most the source's counters of its kind, and obj is the best such spell (the
    * highest mana value the pilot would cast, from hand or the command zone), so the once-a-turn use is not wasted.
    */
+  /**
+   * T37: the alternative costs permanents of ours give the spells we cast (read/cost.js by 'granted'; 118.9, 601.2b): Fist of
+   * Suns' {W}{U}{B}{R}{G}, Demon of Fate's Design's life equal to the mana value (once during each of our turns, per source).
+   * [{ src, cost, once }] for this card from the hand or the command zone (commander tax added, 903.8). Never forced: the
+   * caster picks mode 'granted' (Game#castable) or not.
+   */
+  grantedAlts(obj) {
+    const d = obj && obj.def;
+    if (!d || d.isLand || (obj.zone !== 'hand' && obj.zone !== 'command')) return [];
+    const out = [];
+    for (const o of this.bf) for (const r of o.def.statics || []) {
+      for (const e of (r.a && r.a.effects) || []) {
+        if (!e || e.op !== 'cost_reduction') continue;
+        const rk = RC.read(e, r.a, o.def);
+        if (!rk || rk.by !== 'granted' || !this.active(o, r)) continue;
+        if (rk.kinds && !(rk.kinds.types.every(t => d.types.has(t)) && rk.kinds.subs.every(x => (d.subLc || []).includes(x) || (d.subLc || []).includes(x.replace(/s$/, '')) || !!d.changeling))) continue;
+        if (rk.handOnly && obj.zone !== 'hand') continue;
+        if (rk.once && (o.grantKey === this.turnKey || (this.table && this.table.active !== this))) continue;
+        const cost = rk.life === 'mv' ? Object.assign(parseCost(''), { life: d.mv || 0 }) : parseCost(rk.mana);
+        if (obj.zone === 'command') cost.generic += 2 * (this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts);
+        out.push({ src: o, cost, once: !!rk.once });
+      }
+    }
+    return out;
+  }
   freeOnceSrc(obj) {
     const d = obj.def;
     if (!d || d.isLand || d.noCost || !(d.mv > 0) || (obj.zone !== 'hand' && obj.zone !== 'command')) return null;
@@ -4942,6 +4967,7 @@ class Game {
     // "Whenever you tap this land for mana, target opponent creates a 1/1 Spirit" (Forbidden Orchard), Manabarbs, War's Toll:
     // a trigger that adds no mana is an ordinary triggered ability (605.1b), on the stack when a player next gets priority.
     // (Those that add mana are the source's manaBonus, cards.js; an unread one is flagged by Game#audit.)
+    if (s.obj) this.noteActTypes(s.obj, true, s.input || 0);   // T37: a mana ability activated (Tezzeret's first ability each turn)
     if (s.obj && this.listens('tapped_for_mana')) this.emit('tapped_for_mana', { obj: s.obj, controller: 'you' });
     // a mana ability the permanent gained itself (Urza's Saga's "{T}: Add {C}") produced this mana: coverage sees its effect run
     if (COV.COV.on && s.gainedRec) for (const e of s.gainedRec.a.effects || []) COV.paid(e, this);
@@ -5063,6 +5089,13 @@ class Game {
       if (rd.scope !== 'self' && !(rd.unread && /this spell costs/i.test((e.text || '') + ' ' + (rec.a.text || '')))) continue;
       if (rd.unread) { this.skip(d.name, rd.unread); continue; }
       // "…if it targets a tapped creature": while an opponent's such creature is there; the spell then must target one
+      if (rd.targetIf && rd.targetIf.stackPower != null) {   // T37 (Not of This World): a stack item that targets a creature of ours with power N or more
+        const N = rd.targetIf.stackPower, mineBig = o => o && o.zone === 'battlefield' && (o.home || this) === this && this.isCreature(o) && this.chars(o).power >= N;
+        const stack = x => !!x && x !== obj && effects.itemTargets(x).objs.some(mineBig);
+        const any = !!this.table && this.table.stack.some(x => x.obj !== obj && stack(x));
+        obj.targetIf = any && !obj.payFull ? { fits: () => true, stack } : null; if (!any || obj.payFull) continue;
+        obj.targetIfCut = rd.cut ? { generic: rd.cut.generic, pips: rd.cut.pips.slice() } : null;
+      } else
       if (rd.targetIf) { const aim = typeof rd.targetIf === 'object' ? rd.targetIf.aim : null;   // "if it targets a legendary creature" (Price of Fame): anyone's
         const fits = aim ? (o => RC.aimFits(aim, o, this, obj, this)) : (o => this.isCreature(o) && (rd.targetIf === 'tapped' ? o.tapped : !!o.attacking)); const any = (aim ? this.bf.concat(this.foreignBf()) : this.foreignBf()).some(o => o.zone === 'battlefield' && fits(o)); obj.targetIf = any && !obj.payFull ? { fits } : null; if (!any) continue;
         // the cut is a choice (601.2f): paid in full, any target will do (Game#_castable fullCost; the person: driver castIntent)
@@ -5252,6 +5285,17 @@ class Game {
       if (F.condition(this, { text: alt.condition.text }, { src: obj }) !== true) return null;
       const r = this.castable(obj, 'free');
       return r ? Object.assign(r, { mode: 'free_condition' }) : null;
+    }
+    // T37: an alternative cost given by a permanent of ours (Game#grantedAlts): the spell cast for that cost instead of its
+    // mana cost; taxes and reductions still apply (601.2f), X is 0 (107.3b)
+    if (mode === 'granted') {
+      for (const gr of this.grantedAlts(obj)) {
+        const was = obj.paidAs; obj.paidAs = gr.cost;
+        let r;
+        try { r = this.castable(obj, 'free'); } finally { obj.paidAs = was; }
+        if (r) return Object.assign(r, { mode: 'granted', grant: gr });
+      }
+      return null;
     }
     const exileEffect = this.table && effects.creatureExileEffect(d);
     if (exileEffect && exileEffect.n?.kind !== 'x' && !effects.exileCreatureTargets(this, obj, true).length) return null;
@@ -5763,6 +5807,7 @@ class Game {
     if (info.fullCost) obj.targetIf = null;   // paid in full: any target (spellCost targetIf)
     this.noteFlashCast(obj);
     const castFrom = obj.zone;   // hand, graveyard, library, exile, command — "whenever you cast a spell from your graveyard" cares
+    if (info.mode === 'granted' && info.grant) { if (info.grant.once) info.grant.src.grantKey = this.turnKey; this.note(`    ${info.grant.src.def.name}: ${obj.def.name} cast for ${info.grant.cost.life ? info.grant.cost.life + ' life' : info.grant.cost.raw || 'its other cost'} rather than its mana cost`); }
     const realName = obj.def.name;
     if (info.mode === 'facedown') this.putFaceDown(obj, info.morph);
     if (castFrom === 'hand' && (info.mode === 'hand' || info.mode == null) && info.cost.generic + info.cost.pips.length === 0 && obj.def.mv > 0 && this.monolithKey !== this.turnKey && isColourless(obj.def) && this.bf.some(o => monolith(o.def))) { this.monolithKey = this.turnKey; this.note(`    Darksteel Monolith: ${obj.def.name} for {0}`); }
@@ -6931,6 +6976,7 @@ class Game {
   returnLandCands() { return this.bf.filter(o => o.zone === 'battlefield' && this.isLandObj(o)); }
   activate(obj, rec, info) {
     this.exercise(obj.def);
+    this.noteActTypes(obj, false, 0);   // T37 (Tezzeret's first ability each turn)
     const a = rec.a, c = a.cost || {}, rd = RA.read(a, obj.def);
     obj.used = obj.used || {};
     obj.used['a' + rec.idx] = this.turnKey;
@@ -7575,6 +7621,21 @@ class Game {
   /** "Discard this card: …" (cycling and its variants, channel). Returns { plan, cost } or null. */
   /** "Ninjutsu / equip abilities you activate cost {1} less": the total cut for that kind of ability. */
   /** "Activated abilities of creatures [you control] cost {N} less" (read/cost.js by 'group'): the cut for this object's ability, any seat's. */
+  /** T37: the permanent types (artifact, creature, land, …) of ours with an activated ability activated this turn, mana abilities included. */
+  actTypesNow() {
+    const now = this.table ? this.table.turnId() : this.turnKey;
+    if (!this.actTypes || this.actTypes.key !== now) this.actTypes = { key: now, types: new Set() };
+    return this.actTypes.types;
+  }
+  /** T37: an ability of `obj` was activated: its types go into actTypesNow (a first-ability cut, if any, is used up). */
+  noteActTypes(obj, isMana, generic) {
+    if (!obj || !obj.def || obj.zone !== 'battlefield') return;
+    const set = this.actTypesNow(), ts = ['artifact', 'creature', 'land', 'planeswalker', 'enchantment'].filter(t => (t === 'creature' ? this.isCreature(obj) : t === 'land' ? this.isLandObj(obj) : obj.def.types.has(t)));
+    // a mana ability with generic mana in its cost that is the first of its type this turn: its cost was not cut (a gap, never silent)
+    if (isMana && generic > 0 && ts.some(t => !set.has(t)) && this.bf.some(o => !o.neutered && o.def.statics.some(r => (r.a.effects || []).some(e => { if (e.op !== 'cost_reduction') return false; const rd = RC.read(e, r.a, o.def); return rd.first && rd.types.some(t => ts.includes(t) && !set.has(t)); }))))
+      this.skip(obj.def.name, 'the first activated ability each turn cost cut not applied to a mana ability');
+    for (const t of ts) set.add(t);
+  }
   groupAbilityCut(obj, floor, isMana) {
     // the cuts of this floor (1: "can't reduce the mana in that cost to less than one mana"; 0: none) that fit this permanent
     let n = 0;
@@ -7584,6 +7645,7 @@ class Game {
       for (const r of o.def.statics) for (const e of r.a.effects || []) {
         if (e.op !== 'cost_reduction') continue;
         const rd = RC.read(e, r.a, o.def);
+        if (rd.first && (h !== this || isMana || (rd.types || []).some(t => this.actTypesNow().has(t)))) continue;   // T37: Tezzeret's first ability each turn (not a mana ability's cost: Game#manaTapped says so)
         if (rd.by === 'group' && (!rd.mine || h === this) && (rd.floor || 0) === (floor == null ? 1 : floor) && (rd.types || ['creature']).some(fits) && !(isMana && (rd.types || []).includes('any'))) n += rd.n;   // T36: Zirda's 'that aren't mana abilities'
       }
     }

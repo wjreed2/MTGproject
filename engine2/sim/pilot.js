@@ -57,6 +57,11 @@ function keepVal(g, o) {
 function handCast(g, o) {
   if (o && o.zone === 'hand' && o.def && (o.def.alternative || []).some(a => a.name === 'free_condition')) { const free = g.castable(o, 'free_condition'); if (free) return free; }
   const paid = g.castable(o, 'hand');
+  // T37: an alternative cost a permanent of ours gives (Fist of Suns, Demon of Fate's Design: Game#grantedAlts): taken when
+  // the mana cost can't be paid, or when it is the cheaper (mana) / the life leaves a margin
+  const gr = o && o.zone === 'hand' && g.grantedAlts && g.grantedAlts(o).length ? g.castable(o, 'granted') : null;
+  if (gr) { const life = gr.cost.life || 0, safe = !life || g.you.life - life > 10;
+    if (safe && (!paid || (life ? (o.def.mv || 0) >= 3 : gr.cost.generic + gr.cost.pips.length < paid.cost.generic + paid.cost.pips.length))) return gr; }
   return paid || pitchCast(g, o);
 }
 /**
@@ -3497,4 +3502,4 @@ function makePilot(options) {
   };
 }
 
-module.exports = { makePilot, PARAM_DEFAULTS, PARAM_CANDIDATES, pitchCast };
+module.exports = { makePilot, PARAM_DEFAULTS, PARAM_CANDIDATES, pitchCast, handCast };

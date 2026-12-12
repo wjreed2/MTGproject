@@ -775,6 +775,7 @@ function announce(g, list, ctx) {
  * colours the target names, and its "non…" words ("noncreature").
  */
 function counterFits(e, it, g, ctx) {
+  { const sp = ctx && ctx.src; if (sp && sp.zone === 'stack' && sp.targetIf && sp.targetIf.stack && !sp.targetIf.stack(it)) return false; }   // T37: cast for less 'if it targets a spell or ability that targets …' (Game#spellCost)
   if (e && e.op === 'counter_spell') return csFits(RD_CS.read(e, null, null), it, g, ctx);
   if (!it || it.kind !== 'spell' || !it.obj || !it.obj.def) return true;
   const f = (e.target && e.target.object) || {}, d = it.obj.def;
@@ -4395,6 +4396,14 @@ const OPS = {
     switch (rd.form) {
       case 'by': return false;                                        // a copy's own words (Choreographed Sparks: copyStackSpell)
       case 'spell_gains': return spellGains(g, ctx, rd.kw);           // T24: Ojer Pakpatiq's "it gains rebound"
+      case 'that_damage_mod': {   // T37 (Lightning's stagger): damage to that player and their permanents doubled until your next turn
+        if (ctx.announcing) return false;
+        const that = (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (ctx.evt && ctx.evt.to && ctx.evt.to.you ? ctx.evt.to : null);
+        if (!that) return skip(g, ctx, 'damage replacement: no player for "that player"');
+        (g.turnDamageMods = g.turnDamageMods || []).push(Object.assign({}, rd.mod, { obj: ctx.src || null, temp: true, until: 'next', seq: g.turnSeq || 0, that }));
+        g.note(`    ${cardName(ctx)}: damage to ${that.name} and their permanents is doubled until ${g.name}'s next turn`);
+        return true;
+      }
       // "Target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to
       // its mana cost" (Snapcaster Mage, Flashback): castable from there this turn (Game#hasFlashback), for its mana cost.
       case 'flashback': {
@@ -6112,6 +6121,13 @@ const OPS = {
   // Kari Zev's Expertise: "You may cast a spell with mana value 2 or less from your hand without paying its mana cost",
   // filed as a cost reduction in a spell: the free cast, as the play permission reads it.
   cost_reduction(g, e, ctx) {
+    if (e.rd && e.rd.by === 'play_free') {   // (the reading cost.js parse made with the whole ability; RC_READ's stand-in has no effects)   // T37 (Ignite the Future): the cards this resolution's permission gave are free to play
+      if (ctx.announcing) return false;
+      const objs = (ctx.granted || []).filter(o => o && o.zone === 'exile');
+      for (const o of objs) o.playFree = true;
+      if (objs.length) g.note(`    ${objs.map(o => o.def.name).join(', ')}: may be played without paying ${objs.length > 1 ? 'their mana costs' : 'its mana cost'}`);
+      return objs.length > 0;
+    }
     { const rd = RC_READ(e, ctx);
       if (rd && rd.scope === 'turn') {   // (read/cost.js: the next spell / spells of a kind, this turn)
         if (ctx.announcing) return false;
@@ -8265,6 +8281,7 @@ function grant(g, o, rd, ctx, grp) {
   o.playGroup = grp || null;
   if (rd.anyMana) o.anyMana = true;
   o.playFree = !!rd.free;
+  if (ctx) (ctx.granted = ctx.granted || []).push(o);   // T37: what this resolution let be played (read/cost.js by play_free)
   o.playVerb = rd.verb === 'cast' ? 'cast' : 'play';            // "you may cast that card": not a land
   o.playTypes = rd.types || null;                                // "an instant or sorcery spell from among them" (Chandra, Hope's Beacon)
   o.playColors = rd.colors || null;                              // P15e: "red spells from among them" (Chandra, Dressed to Kill)
@@ -9412,7 +9429,7 @@ function dealDamage(g, e, ctx) {
       }
     }
   });
-  if (!perPlayer && ctx.amount == null) ctx.amount = total;
+  if (perPlayer || ctx.amount == null) ctx.amount = total;   // (T37: a per-player amount (Kaya's -5, 'cards that player owns in exile'): 'that much' after it is what was dealt)
   ctx.dmgDid = any;
   g.dirty(); if (T) T.settle();
   return any;
