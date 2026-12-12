@@ -333,5 +333,22 @@ row('All-Fates Scroll', () => {
   check('All-Fates Scroll: no gaps', H.skips().length === 0, H.skips());
 });
 
+// ── a mana rider with a subtype: "If that mana is spent on a Dragon creature spell, it gains haste" (read/add_mana.js grant.sub) ──
+console.log('mana spent on a <subtype> creature spell: read/add_mana.js');
+for (const [spell, lands, haste] of [['Shivan Dragon', 5, true], ['Hill Giant', 3, false]]) row('Carnelian Orb ' + spell, () => {
+  const H = mk({ me: ['Carnelian Orb of Dragonkind', 'Shivan Dragon', 'Hill Giant', 'Mountain x6'], op: [], op2: [] }, { ai: true, cards });
+  const orb = H.put('me:Carnelian Orb of Dragonkind'); for (let i = 0; i < lands; i++) H.put('me:Mountain');
+  const gr = require('../engine2/sim/read/add_mana').ability(orb.def.manaAbilities[0].a).grant;
+  check('Carnelian Orb: the rider read (creature, dragon, haste)', !!gr && gr.on === 'creature' && gr.sub === 'dragon' && gr.kw === 'haste', gr);
+  H.cast('me:' + spell, { noMana: true });
+  const o = H.ref('me:' + spell).o;
+  check(`Carnelian Orb's {R} spent on ${spell}: ${haste ? 'haste' : 'no haste (not a Dragon)'}`, !!o && orb.tapped && H.kws('me:' + spell).includes('haste') === haste, { on: !!o, tapped: orb.tapped, kws: H.kws('me:' + spell) });
+  check('Carnelian Orb: no gaps', H.skips().length === 0, H.skips());
+});
+  const hall = H.put('me:Hall of the Bandit Lord'); for (let i = 0; i < 3; i++) H.put('me:Mountain');
+  H.cast('me:Hill Giant', { noMana: true });
+  check('Hall of the Bandit Lord: its mana on Hill Giant: haste', !!H.ref('me:Hill Giant').o && hall.tapped && H.kws('me:Hill Giant').includes('haste'), H.kws('me:Hill Giant'));
+});
+
 console.log(`\nsim-part-t25: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
