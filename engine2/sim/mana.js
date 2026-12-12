@@ -52,22 +52,39 @@ function parseProduced(mana, n, identity, anyUnit) { return require('./read/add_
 const NO_GENERIC = 'n';
 const unitPays = (unit, pip) => { for (const c of pip) if (unit.includes(c)) return true; return false; };
 // Narrow units first, so flexible mana is kept for later pips.
-// T119: a {S} pip (107.4h) takes one unit made by a snow permanent; floating mana (whose source is not kept) is accepted.
-const snowUnit = x => !x.src || !!(x.src.obj && x.src.obj.def && x.src.obj.def.supertypes && x.src.obj.def.supertypes.has('snow'));
-const flex = u => (u === 'C' ? 0 : u.length);
+// T119: a {S} pip (107.4h) takes one unit made by a snow permanent; T122: floating mana only when its unit says it was (tagUnit).
+// T122: floating mana keeps where it came from: a unit in the pool is a plain colour string, or (tagUnit) a String object
+// with a record: `only` (106.6: "Spend this mana only to …": a test (g, spendOn) -> bool; spendOn is the spell, or
+// { abilityOf, rec } for an ability's cost), `snow` (made by a snow source, 107.4h: it may pay {S}), `grant` (a rider for the
+// spell it pays for: "that spell can't be countered") and `from` (the permanent that made it). A unit with no record stays a
+// plain string. planPayment spends a unit with `only` only where its `poolOk` says so (no poolOk: never).
+const isSnowObj = o => !!(o && o.def && o.def.supertypes && o.def.supertypes.has('snow'));
+function tagUnit(u, rec) {
+  if (!rec || !(rec.only || rec.snow || rec.grant)) return u;
+  const t = new String(String(u));
+  if (rec.only) t.only = rec.only;
+  if (rec.snow) t.snow = true;
+  if (rec.grant) t.grant = rec.grant;
+  if (rec.from) t.from = rec.from;
+  return t;
+}
+/** The record a unit made by source entry `s` (Game#sources) carries into the pool: its restriction, snow, rider. */
+const srcRec = s => (s ? { only: s.only || null, snow: isSnowObj(s.obj), grant: s.grant || null, from: s.obj || null } : null);
+const snowUnit = x => (x.src ? isSnowObj(x.src.obj) : !!(x.u && x.u.snow));
+const flex = u => (String(u) === 'C' ? 0 : u.length);
 
 /**
  * Plan a payment. `pool` is floating units; `sources` is [{ id, units, oneShot }] of
  * untapped mana sources (tapping one yields ALL its units). Returns null if unpayable,
  * else { tap: [source ids], poolAfter: [units left floating] }.
  */
-function planPayment(cost, pool, sources) {
+function planPayment(cost, pool, sources, poolOk) {
   // Sources with an input cost (Signets: "{1}, {T}: Add {B}{R}") add that much generic to
   // the bill when they are tapped; iterate until the bill covers the inputs of what is used.
   let extra = 0, extraPips = [];
   for (let iter = 0; iter < 6; iter++) {
     const c = extra || extraPips.length ? { generic: cost.generic + extra, pips: cost.pips.concat(extraPips) } : cost;
-    const r = planOnce(c, pool, sources);
+    const r = planOnce(c, pool, sources, poolOk);
     if (!r) return null;
     const usedSrc = sources.filter(s => r.tap.includes(s.id));
     const need = usedSrc.reduce((n, s) => n + (s.input || 0), 0);
@@ -82,8 +99,11 @@ function planPayment(cost, pool, sources) {
   return null;
 }
 
-function planOnce(cost, pool, sources) {
+function planOnce(cost, pool, sources, poolOk) {
   const need = cost.generic + cost.pips.length;
+  // T122: floating mana with a spending restriction pays only what its restriction allows (kept in the pool otherwise)
+  const kept = pool.filter(u => u && u.only && !(poolOk && poolOk(u)));
+  if (kept.length) pool = pool.filter(u => !kept.includes(u));
   let have = pool.length;
   for (const s of sources) have += s.units.length;
   if (have < need) return null;
@@ -128,14 +148,15 @@ function planOnce(cost, pool, sources) {
   take(() => true);
   if (generic > 0) return null;
 
-  const poolAfter = [];
-  units.forEach((x, i) => { if (!spent[i] && (!x.src || used.has(x.src))) poolAfter.push(x.u); });
+  // T122: what a tapped source makes beyond the payment floats with its record (restriction, snow, rider)
+  const poolAfter = kept.slice();
+  units.forEach((x, i) => { if (!spent[i] && (!x.src || used.has(x.src))) poolAfter.push(x.src ? tagUnit(x.u, srcRec(x.src)) : x.u); });
   // What was spent, unit by unit, as the colours each could have been (a pip's unit only as that pip's colours):
   // "if {G} was spent to cast this spell", "if at least three red mana was spent".
   // spentUnits: each unit spent, with the pip it paid (null: generic) and its source id (null: floating mana). Game#cast
   // settles each into the one colour it was spent as (Game#settleSpent).
   const spentUnits = [];
-  units.forEach((x, i) => { if (spent[i]) spentUnits.push({ u: x.u, pip: owner[i] !== -1 ? pips[owner[i]] : null, src: x.src ? x.src.id : null }); });
+  units.forEach((x, i) => { if (spent[i]) spentUnits.push({ u: x.u, pip: owner[i] !== -1 ? pips[owner[i]] : null, src: x.src ? x.src.id : null, grant: (x.src ? x.src.grant : x.u && x.u.grant) || null }); });   // T122: grant = the unit's rider
   return { tap: [...used].map(s => s.id), poolAfter, spentUnits };
 }
 
@@ -178,4 +199,4 @@ function costsFor(def, cost) {
   return out;
 }
 
-module.exports = { NO_GENERIC, COLORS, parseCost, cloneCost, phyWay, twoWay, parseProduced, planPayment, unitPays, spentNeeds, costsFor };
+module.exports = { tagUnit, srcRec, isSnowObj, NO_GENERIC, COLORS, parseCost, cloneCost, phyWay, twoWay, parseProduced, planPayment, unitPays, spentNeeds, costsFor };

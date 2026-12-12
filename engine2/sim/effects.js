@@ -13,7 +13,22 @@ const F = require('./filter');
 const PV = require('./prevent');
 const PD = require('./read/prevent_damage');
 const RG = require('./read/regenerate');
-const { parseCost } = require('./mana');
+const { parseCost, tagUnit, isSnowObj } = require('./mana');
+/** T122: the record mana added by effect `e` keeps in the pool (mana.js tagUnit): its ability's "Spend this mana only …" (106.6;
+ *  a restriction read/add_mana.js leaves unread records the gap and lets the mana pay for nothing) and a snow source (107.4h). */
+function poolRec(g, e, ctx) {
+  const src = ctx && ctx.src, a = (ctx && ctx.ability) || (ctx && ctx.rec && ctx.rec.a) || (src && src.def && (src.def.abilities || []).find(x => (x.effects || []).includes(e))) || null;
+  let rm = null; try { rm = a ? RM.ability(a) : null; } catch (_) { rm = null; }
+  let sp = rm && rm.only;
+  if (!sp && e && RM.isSpendOnly(e.text) && RM.spendSentence(e.text)) sp = RM.spend(RM.spendSentence(e.text));
+  let only = null;
+  if (sp) {
+    if (sp.unread) { g.skip(src && src.def ? src.def.name : 'mana', 'spend restriction not read: ' + sp.unread); only = () => false; }
+    else only = g.spendOnly(sp, src);
+  }
+  const snow = src && src.zone === 'battlefield' && isSnowObj(src);
+  return only || snow ? { only, snow, grant: (rm && rm.grant) || null, from: src || null } : null;
+}
 const { tokenDef, copyFace } = require('./cards');
 const R = require('./rules');
 const RS = require('./read/restriction');   // P8: restriction wordings read once (e.rd)
@@ -4393,6 +4408,9 @@ const OPS = {
       for (let i = 0; i < units.length; i++) units[i] = c;
       g.note(`    ${units.length} mana of one colour: {${c}}`);
     }
+    // T122: the mana keeps its spending restriction ("Spend this mana only to cast spells", Klauth; "This mana can't be spent to
+    // cast nonartifact spells", Karn, Legacy Reforged) and whether a snow permanent made it (107.4h) in the pool (mana.js tagUnit)
+    { const rec = poolRec(g, e, ctx); if (rec) for (let i = 0; i < units.length; i++) units[i] = tagUnit(units[i], rec); if (rec && rec.only && ctx) ctx.manaOnly = true; }
     for (const u of units) g.you.pool.push(u);
     // T115: "if you haven't added mana with this ability this turn" (Carpet of Flowers; filter.js 'ability_mana_none'): which
     // ability of this object added mana, on which turn
@@ -6664,6 +6682,9 @@ function restrictOnce(g, e, ctx, rd) {
       return true;
     }
     case 'spend_only':
+      // T122: the add before it put the mana into the pool with this restriction (OPS.add_mana poolRec: ctx.manaOnly)
+      if (ctx.announcing) return false;
+      if (ctx.manaOnly) return true;
       return skip(g, ctx, 'spend-only rider on mana a spell or ability adds: the mana is not restricted');
     case 'lose_kw': {
       // "Permanents your opponents control lose hexproof and indestructible until end of turn" (Shadowspear): named keywords only
@@ -10210,6 +10231,7 @@ function runList0(g, list, ctx) {
       if (n == null || !Number.isFinite(n)) { skip(g, ctx, 'mana amount: ' + ((e.n && e.n.formula) || e.text || '')); continue; }
       const units = g.manaUnits(ctx.src, e, Math.min(n, 500), ctx.abilityText);
       if (!units) { skip(g, ctx, 'mana type: ' + ((e.rd && e.rd.unread) || e.mana)); continue; }
+      { const rec = poolRec(g, e, ctx); if (rec) for (let i = 0; i < units.length; i++) units[i] = tagUnit(units[i], rec); if (rec && rec.only) ctx.manaOnly = true; }   // T122
       (g.atMain = g.atMain || []).push({ key: g.turnKey, f: g.delayed(() => { for (const u of units) g.you.pool.push(u); g.dirty(); g.note(`    ${cardName(ctx)}: add ${units.map(u => '{' + u + '}').join('')}`); }, ctx.src || null, 'At the beginning of your next main phase') });
       g.note(`    at the beginning of your next main phase: ${units.length} mana`);
       ctx.prevDid = true; any = true; continue;

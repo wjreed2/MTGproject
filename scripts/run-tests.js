@@ -500,6 +500,7 @@ const TESTS = [
   "sim-part-cost-test.js scripts/fixtures/parts/cost.json",
   "sim-part-cost-t57-test.js scripts/fixtures/parts/cost-t57.json",
   "sim-part-t119-test.js",
+  "sim-part-t122-test.js",
 ];
 
 // Started first, so the longest scripts overlap with everything else instead of running last.

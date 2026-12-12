@@ -419,6 +419,9 @@ function ability(a) {
     grant = { on: om[1].toLowerCase(), on2: om[2] ? om[2].toLowerCase() : null, kw: 'uncounterable', branch: e };
     try { Object.defineProperty(e, 'rdBy', { value: 'add_mana', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }
   }
+  // T122: "Spend this mana only to cast a legendary spell, and that spell can't be countered" (Delighted Halfling, Cavern of Souls):
+  // the rider goes with the mana (Game#cast: every spell it pays for; the restriction already says which spells may take it)
+  if (!grant && sentence && /,? and (?:that spell|it) can'?t be countered\.?$/i.test(String(sentence).trim())) grant = { any: true, kw: 'uncounterable' };
   // T40: "This mana can't be spent to pay generic mana costs" (Jegantha, the Wellspring) limits what part of a cost it pays, not
   // which spell: rd.noGeneric (Game#sources marks each unit with NO_GENERIC; mana.js never spends such a unit on generic).
   const noGeneric = !!sentence && /^this mana can'?t be spent to pay generic mana costs\.?$/i.test(String(sentence).trim());
