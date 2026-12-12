@@ -8365,7 +8365,9 @@ class Game {
   yourTurn(extra) {
     // "End the turn" (723.1, T68): Table#run throws once the spell or ability that said it has resolved; the turn goes
     // straight to its cleanup step (no end step: its triggers do not happen, a "next end step" waits for the next one).
+    const T0 = this.table; if (T0) T0.inTurn = (T0.inTurn || 0) + 1;
     try { this._turnSteps(extra); } catch (err) { if (!err || !err.endTurn) throw err; this._endTheTurn(err); }
+    finally { if (T0) T0.inTurn--; }
     if (!this.over) {
       this.cleanupHand();
       this.sacLateFlash();
