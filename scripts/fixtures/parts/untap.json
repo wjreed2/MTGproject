@@ -819,6 +819,144 @@
   },
   {
    "card": "Seedborn Muse",
+   "variation": "untap during each other player's untap step: only its controller's permanents (who, three seats)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Seedborn Muse"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "tap": [
+      "me:Hill Giant",
+      "op2:Hill Giant"
+     ]
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "me:Hill Giant": false,
+      "op2:Hill Giant": true
+     }
+    }
+   ],
+   "text": "Untap all permanents you control during each other player's untap step."
+  },
+  {
+   "card": "Murkfiend Liege",
+   "variation": "untap during each other player's untap step: only its controller's permanents (who, three seats)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Murkfiend Liege"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op2:Llanowar Elves"
+    },
+    {
+     "tap": [
+      "me:Llanowar Elves",
+      "op2:Llanowar Elves"
+     ]
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "me:Llanowar Elves": false,
+      "op2:Llanowar Elves": true
+     }
+    }
+   ],
+   "text": "Untap all green and/or blue creatures you control during each other player's untap step."
+  },
+  {
+   "card": "Unwinding Clock",
+   "variation": "untap during each other player's untap step: only its controller's permanents (who, three seats)",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Unwinding Clock"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "op2:Sol Ring"
+    },
+    {
+     "tap": [
+      "me:Sol Ring",
+      "op2:Sol Ring"
+     ]
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "me:Sol Ring": false,
+      "op2:Sol Ring": true
+     }
+    }
+   ],
+   "text": "Untap all artifacts you control during each other player's untap step."
+  },
+  {
+   "card": "Drumbellower",
+   "variation": "untap during each other player's untap step: only its controller's permanents (who, three seats)",
+   "text": "Untap all creatures you control during each other player's untap step.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Drumbellower"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "op2:Hill Giant"
+    },
+    {
+     "tap": [
+      "me:Drumbellower",
+      "me:Hill Giant",
+      "me:Sol Ring",
+      "op2:Hill Giant"
+     ]
+    },
+    {
+     "untapStep": "op"
+    },
+    {
+     "tapped": {
+      "me:Drumbellower": false,
+      "me:Hill Giant": false,
+      "me:Sol Ring": true,
+      "op2:Hill Giant": true
+     }
+    },
+    {
+     "stackCount": 0
+    }
+   ]
+  },
+  {
+   "card": "Seedborn Muse",
    "variation": "not during its controller's own untap step (frozen stays)",
    "text": "Untap all permanents you control during each other player's untap step.",
    "steps": [
