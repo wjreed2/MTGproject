@@ -175,9 +175,6 @@
     "Aerial Surveyor": [
      "the deck check never saw this work: Whenever this Vehicle attacks, if defending player controls more lands than you, search your library for a basic Plains card, put it onto the battlefield tapped, then shuffle."
     ],
-    "Born to Drive": [
-     "the deck check never saw this work: Channel — {2}{W}, Discard this card: Create two 1/1 colorless Pilot creature tokens with \"This token crews Vehicles as though its power were 2 greater.\""
-    ],
     "Cybership": [
      "the deck check never saw this work: Whenever this Vehicle deals combat damage to a player, put the top two cards of that player's library onto the battlefield face down under your control."
     ],
@@ -217,15 +214,8 @@
      "the deck check never saw this work: If it's an instant or sorcery card, put a +1/+1 counter on this creature.",
      "the deck check never saw this work: {T}: Search your library for a card, put it into your graveyard, then shuffle."
     ],
-    "Reckoner Bankbuster": [
-     "the deck check never saw this work: Then if there are no charge counters on this Vehicle, create a Treasure token and a 1/1 colorless Pilot creature token with \"This token crews Vehicles as though its power were 2 greater.\"",
-     "the deck check never saw this work: {2}, {T}, Remove a charge counter from this Vehicle: Draw a card."
-    ],
     "Rite of Oblivion": [
      "the deck check never saw this work: Flashback {2}{W}{B} (You may cast this card from your graveyard for its flashback cost and any additional costs. Then exile it.)"
-    ],
-    "Valor's Flagship": [
-     "the deck check never saw this work: When you cycle this card, create X 1/1 colorless Pilot creature tokens with \"This token saddles Mounts and crews Vehicles as though its power were 2 greater.\""
     ]
    }
   },
@@ -253,9 +243,6 @@
     "Deeproot Pilgrimage": [
      "the deck check never saw this work: Whenever one or more nontoken Merfolk you control become tapped, create a 1/1 blue Merfolk creature token with hexproof.",
      "the engine can't yet do: Whenever one or more nontoken Merfolk you control become tapped, create a 1/1 blue Merfolk creature token with hexproof."
-    ],
-    "Deeproot Waters": [
-     "the deck check never saw this work: Whenever you cast a Merfolk spell, create a 1/1 blue Merfolk creature token with hexproof."
     ],
     "Hakbal of the Surging Soul": [
      "the deck check never saw this work: If you don't, draw a card."
@@ -291,7 +278,6 @@
      "the engine can't yet do: {3}{R/W}{R/W}: Creatures your opponents control block this turn if able, and you choose how those creatures block."
     ],
     "Firebender Ascension": [
-     "the deck check never saw this work: When this enchantment enters, create a 2/2 red Soldier creature token with firebending 1.",
      "the deck check never saw this work: Whenever a creature you control attacking causes a triggered ability of that creature to trigger, put a quest counter on this enchantment.",
      "the engine can't yet do: Whenever a creature you control attacking causes a triggered ability of that creature to trigger, put a quest counter on this enchantment."
     ],
@@ -642,9 +628,6 @@
     ],
     "Lonis, Cryptozoologist": [
      "the deck check never saw this work: {T}, Sacrifice X Clues: Target opponent reveals the top X cards of their library."
-    ],
-    "Mutagen Man, Living Ooze": [
-     "the deck check never saw this work: When Mutagen Man enters, create X Mutagen tokens."
     ],
     "Proft's Eidetic Memory": [
      "the deck check never saw this work: At the beginning of combat on your turn, if you've drawn more than one card this turn, put X +1/+1 counters on target creature you control, where X is the number of cards you've drawn this turn minus one."
@@ -1308,9 +1291,6 @@
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, amass Orcs 3.",
      "the engine can't yet do: Whenever this creature deals combat damage to a player, amass Orcs 3."
     ],
-    "Gothmog, Morgul Lieutenant": [
-     "the deck check never saw this work: When Gothmog enters, amass Orcs 1."
-    ],
     "In the Darkness Bind Them": [
      "the deck check never saw this work: IV — For each opponent, gain control of up to one target creature that player controls until end of turn."
     ],
@@ -1342,7 +1322,6 @@
      "the deck check never saw this work: Counter target spell. Amass Orcs 1."
     ],
     "Sauron, Lord of the Rings": [
-     "the deck check never saw this work: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield.",
      "the deck check never saw this work: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield. Trample Whenever a commander an opponent controls dies, the Ring tempts you.",
      "the deck check never saw this work: Whenever a commander an opponent controls dies, the Ring tempts you.",
      "the engine can't yet do: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield. Trample Whenever a commander an opponent controls dies, the Ring tempts you."
@@ -1370,9 +1349,6 @@
     ],
     "The Mouth of Sauron": [
      "the deck check never saw this work: When The Mouth of Sauron enters, target player mills three cards. Then amass Orcs X, where X is the number of instant and sorcery cards in that player's graveyard."
-    ],
-    "Treason of Isengard": [
-     "the deck check never saw this work: Put up to one target instant or sorcery card from your graveyard on top of your library. Amass Orcs 2."
     ]
    }
   },
@@ -1479,7 +1455,6 @@
      "the engine can't yet do: As long as you control five or more modified creatures, this creature gets +5/+5 and has trample."
     ],
     "Kiora Bests the Sea God": [
-     "the deck check never saw this work: I — Create an 8/8 blue Kraken creature token with hexproof.",
      "the deck check never saw this work: III — Gain control of target permanent an opponent controls."
     ],
     "Narci, Fable Singer": [
@@ -1535,6 +1510,7 @@
      "the engine can't yet do: Whenever this creature attacks, defending player chooses a nonland card in your graveyard."
     ],
     "There and Back Again": [
+     "the deck check never saw this work: III — Create Smaug, a legendary 6/6 red Dragon creature token with flying, haste, and \"When Smaug dies, create fourteen Treasure tokens.\"",
      "the deck check never saw this work: The Ring tempts you."
     ],
     "Tom Bombadil": [
@@ -2418,9 +2394,6 @@
     "Herald's Horn": [
      "the deck check never saw this work: If it's a creature card of the chosen type, you may reveal it and put it into your hand."
     ],
-    "Lazotep Sliver": [
-     "the deck check never saw this work: Sliver creatures you control have afflict 2. Whenever a nontoken Sliver you control dies, amass Slivers 2."
-    ],
     "Rukarumel, Biologist": [
      "the engine can't yet do: Slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types."
     ]
@@ -2645,9 +2618,6 @@
     ],
     "Mobilizer Mech": [
      "the engine can't yet do: Whenever this Vehicle becomes crewed, up to one other target Vehicle you control becomes an artifact creature until end of turn."
-    ],
-    "Prodigy's Prototype": [
-     "the deck check never saw this work: Whenever one or more Vehicles you control attack, create a 1/1 colorless Pilot creature token with \"This token crews Vehicles as though its power were 2 greater.\""
     ]
    }
   },
@@ -3176,6 +3146,7 @@
      "the deck check never saw this work: Put all creature cards from all graveyards onto the battlefield under your control."
     ],
     "Setzer, Wandering Gambler": [
+     "the deck check never saw this work: When Setzer enters, create The Blackjack, a legendary 3/3 colorless Vehicle artifact token with flying and crew 2.",
      "the deck check never saw this work: Whenever a Vehicle you control deals combat damage to a player, flip a coin.",
      "the deck check never saw this work: Whenever you win a coin flip, create two tapped Treasure tokens.",
      "the engine can't yet do: Whenever a Vehicle you control deals combat damage to a player, flip a coin.",
