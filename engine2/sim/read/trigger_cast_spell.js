@@ -198,6 +198,9 @@ const TAILS = [
   [/ with mana value (less|greater) than (?:this creature'?s|~'?s) power$/, (rd, m) => { rd.mvVsPower = m[1] === 'less' ? '<' : '>'; }],
   // "a spell that shares a creature type with this creature" (Folk Hero's granted trigger): the trigger's source, as it is now
   [/ that shares a creature type with (?:this creature|~)$/, rd => { rd.adj.sharesSrc = true; }],
+  // T67 (Tecutlan, the Searing Rift; Barracks of the Thousand): "whenever you cast a permanent spell using mana produced by ~": the
+  // trigger's own permanent's mana paid for the spell (obj.paidWith, as "when you spend this mana to cast")
+  [/ using mana (?:produced by|from) (?:~|this (?:land|artifact|creature|permanent))$/, rd => { rd.paidBySrc = true; }],
 ];
 const WHO = [[/^you$/, 'you'], [/^an opponent$/, 'opp'], [/^each opponent$/, 'opp'], [/^a player$/, 'any'], [/^another player$/, 'other'],
   [/^enchanted player$/, 'enchanted'], [/^the chosen player$/, 'chosen']];
@@ -286,6 +289,7 @@ function condRestated(rd, cond, head) {
   if (rd.nth && /^(?:your|their|a player casts their|an opponent casts their) (?:first|second|third|fourth|fifth)\b.*\b(?:each turn|in a turn|during [a-z' ]+)$/.test(c)) return true;
   if (rd.nth && /\bother than (?:your|their|the) first\b/.test(c)) return true;
   if (rd.paidBySrc && /\bmana (?:is )?spent to cast\b|\bspend this mana\b/.test(c)) return true;
+  if (rd.paidBySrc && /^using mana (?:produced by|from) /.test(c) && head && / using mana (?:produced by|from) (?:~|this [a-z]+)$/.test(head)) return true;   // T67
   if (rd.srcAttacking && /^while (?:~|this creature|[a-z0-9' ,-]+) is attacking$/.test(c)) return true;   // T23
   if (rd.mvVsPower && /^with mana value (?:less|greater) than (?:this creature'?s|~'?s|[a-z0-9' ,-]+'s) power$/.test(c)) return true;   // T23
   if (rd.from && /^(?:if you cast it )?from (?:anywhere other than )?(?:your|their|a) (?:hand|graveyard)$/.test(c)) return true;

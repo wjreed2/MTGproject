@@ -300,6 +300,72 @@ SCRIPTS.hallRider = (r, label) => {
   check(`${label}: spent on a noncreature spell (Sol Ring): nothing gains haste`, !!i2 && ring.zone === 'battlefield' && !S2.g.hasKw(ring, 'haste'));
 };
 
+// T67: the spent-mana trigger the data keeps inside the mana ability (cards.js splitSpentRider -> a cast trigger, paidBySrc):
+// "When that mana is spent to cast a red instant or sorcery spell, copy that spell" (Pyromancer's Goggles, Primal Wellspring),
+// and "Whenever you cast <spell> using mana produced by ~" (Barracks of the Thousand, Tecutlan). Three seats: the copy and the
+// token are the source's controller's; the other two seats get nothing but the damage aimed at them.
+SCRIPTS.spentCopy = (r, label) => {
+  const lifeOf = S => S.t.games.map(x => x.you.life);
+  // (a) the source's mana pays the spell: one copy, controlled by the source's controller
+  const S = scene({ card: r.card, hand: [r.spell], me: r.me || [], seats: 3 });
+  if (r.flip) S.g.transform(S.card);
+  const sp = S.hand[0], l0 = lifeOf(S), d0 = S.g.you.hand.length, h0 = S.t.games.map(x => x.you.hand.length);
+  const info = S.g.castable(sp, 'hand'), uses = !!info && info.plan.tap.includes(S.card.id);
+  if (info) { S.g.cast(sp, info); settle(S.t); }
+  const l1 = lifeOf(S), lost = l0.map((v, i) => v - l1[i]);
+  if (r.dmg) check(`${label}: ${r.spell} paid with ${r.card}'s mana is copied: ${r.dmg * 2} damage to the opponents, none to its controller (seat 0)`, uses && lost[0] === 0 && lost[1] + lost[2] === r.dmg * 2, { uses, lost });
+  if (r.draws) check(`${label}: ${r.spell} paid with ${r.card}'s mana is copied: its controller draws ${r.draws * 2}, nobody else`, uses && S.g.you.hand.length - (d0 - 1) === r.draws * 2 && S.t.games.slice(1).every(x => x.you.hand.length === h0[S.t.games.indexOf(x)]), { uses, hand: S.g.you.hand.length - (d0 - 1) });
+  // (b) another source pays the same spell: no copy
+  const S2 = scene({ card: r.card, hand: [r.spell], me: r.other, seats: 3 });
+  if (r.flip) S2.g.transform(S2.card);
+  S2.card.tapped = true; S2.g.dirty();
+  const sp2 = S2.hand[0], m0 = lifeOf(S2), e0 = S2.g.you.hand.length, i2 = S2.g.castable(sp2, 'hand');
+  if (i2) { S2.g.cast(sp2, i2); settle(S2.t); }
+  const lost2 = m0.map((v, i) => v - lifeOf(S2)[i]);
+  check(`${label}: ${r.spell} paid by ${r.other[0]} instead: not copied`, !!i2 && (r.dmg ? lost2[1] + lost2[2] === r.dmg : S2.g.you.hand.length - (e0 - 1) === r.draws), { lost2, hand: S2.g.you.hand.length - (e0 - 1) });
+  // (c) the source's mana on a spell the words leave out: not copied
+  if (r.not) {
+    const S3 = scene({ card: r.card, hand: [r.not], me: r.notMe || [], seats: 3 });
+    if (r.flip) S3.g.transform(S3.card);
+    const c3 = S3.hand[0], i3 = S3.g.castable(c3, 'hand'), u3 = !!i3 && i3.plan.tap.includes(S3.card.id);
+    if (i3) { S3.g.cast(c3, i3); settle(S3.t); }
+    check(`${label}: its mana spent on ${r.not} (not ${r.what}): no copy`, u3 && S3.g.bf.filter(o => o.def.name === r.not).length === 1 && !S3.t.stack.length, { u3, n: S3.g.bf.filter(o => o.def.name === r.not).length });
+  }
+};
+SCRIPTS.spentToken = (r, label) => {
+  const tokens = S => S.t.games.map(x => x.bf.filter(o => o.isToken && /Gnome/.test(o.def.name)).length);
+  const S = scene({ card: r.card, hand: [r.spell], me: r.me, seats: 3 });
+  S.g.transform(S.card);
+  const t0 = tokens(S), sp = S.hand[0], info = S.g.castable(sp, 'hand'), uses = !!info && info.plan.tap.includes(S.card.id);
+  if (info) { S.g.cast(sp, info); settle(S.t); }
+  const t1 = tokens(S).map((v, i) => v - t0[i]);
+  check(`${label}: ${r.spell} cast with ${S.card.def.name}'s mana: one Gnome Soldier, on seat 0 only`, uses && t1[0] === 1 && t1[1] === 0 && t1[2] === 0, { uses, t1 });
+  // another source pays: nothing
+  const S2 = scene({ card: r.card, hand: [r.spell], me: r.other, seats: 3 });
+  S2.g.transform(S2.card); S2.card.tapped = true; S2.g.dirty();
+  const u0 = tokens(S2), i2 = S2.g.castable(S2.hand[0], 'hand'); if (i2) { S2.g.cast(S2.hand[0], i2); settle(S2.t); }
+  check(`${label}: ${r.spell} paid without it: no token`, !!i2 && tokens(S2).every((v, i) => v === u0[i]), tokens(S2));
+  // the opponent casting the same kind of spell: nothing ("whenever YOU cast")
+  const S3 = scene({ card: r.card, oppHand: [r.spell], opp: r.other, seats: 3 });
+  S3.g.transform(S3.card);
+  const w0 = tokens(S3), oc = S3.op.you.hand.find(o => o.def.name === r.spell); S3.t.active = S3.op; for (const x of S3.t.games) x.phase = 'main1';
+  const i3 = S3.op.castable(oc, 'hand'); if (i3) { S3.op.cast(oc, i3); settle(S3.t); }
+  check(`${label}: an opponent casts ${r.spell}: no token for anyone`, !!i3 && tokens(S3).every((v, i) => v === w0[i]), tokens(S3));
+};
+SCRIPTS.spentDiscover = (r, label) => {
+  const logOf = S => S.g.log.map(l => l.text).join('\n');
+  const S = scene({ card: r.card, hand: [r.spell], me: r.me, seats: 3 });
+  S.g.transform(S.card);
+  const n0 = S.g.log.length, sp = S.hand[0], info = S.g.castable(sp, 'hand'), uses = !!info && info.plan.tap.includes(S.card.id);
+  if (info) { S.g.cast(sp, info); settle(S.t); }
+  const mine = S.g.log.slice(n0).map(l => l.text).join('\n');
+  check(`${label}: ${r.spell} (mana value ${r.mv}) cast with Tecutlan's mana: its controller discovers ${r.mv}; no other seat triggers`, uses && /Tecutlan, the Searing Rift triggers \(cast_spell\)/.test(mine) && new RegExp('discover ' + r.mv + '\\b').test(mine) && S.t.games.slice(1).every(x => !x.log.some(l => /discover/.test(l.text) && x.log !== S.g.log)), { uses, mine: mine.slice(0, 300) });
+  const S2 = scene({ card: r.card, hand: [r.spell], me: r.other, seats: 3 });
+  S2.g.transform(S2.card); S2.card.tapped = true; S2.g.dirty();
+  const m0 = S2.g.log.length, i2 = S2.g.castable(S2.hand[0], 'hand'); if (i2) { S2.g.cast(S2.hand[0], i2); settle(S2.t); }
+  check(`${label}: paid without it: no discover`, !!i2 && !/discover/.test(S2.g.log.slice(m0).map(l => l.text).join('\n')), logOf(S2).slice(-200));
+};
+
 SCRIPTS.imprinted = (r, label) => {
   const S = scene({ card: 'Chrome Mox', hand: ['Lightning Bolt', 'Esper Charm', 'Opt', 'Counterspell'] });
   const { g } = S;
