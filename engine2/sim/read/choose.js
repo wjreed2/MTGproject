@@ -155,6 +155,9 @@ function readWords(w, e, a, def) {
     if (r && (r.kind === 'opponent' || r.kind === 'player')) return { form: 'player', kind: r.kind };
     if (r && r.kind !== 'basic_land_type') return Object.assign({ form: 'value' }, r); }
   if ((m = /^(?:you may )?choose (target opponent|target player)$/.exec(t))) return { form: 'player', kind: m[1] === 'target player' ? 'player' : 'opponent', target: true };
+  // T41: "Whenever a player casts …, choose another target player." (The Lord of Pain): a target player other than the event's
+  // player (the caster); only where the trigger's event names one
+  if (/^choose another target player$/.test(t) && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'cast_spell' && e.target && e.target.who === 'target_player') return { form: 'player', kind: 'player', target: true, another: 'evt_player' };
   // no words of its own: the ability's "Choose a color. …" sentence (the data gave the effect only e.choice)
   if (!lc(e.text).trim()) {
     const lead = /(?:^|[.:,]\s*|\n)(?:you may )?choose (a colou?r|a creature type(?: other than [a-z-]+)?|a (?:nonland |creature |land |nonbasic land )?card name|a card type|a number between \d+ and \d+)(?:\.|,| and\b)/.exec(at);

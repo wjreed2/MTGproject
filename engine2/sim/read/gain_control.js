@@ -195,6 +195,13 @@ function read(e, a, def, clause) {
   // the duration the data copied into the effect's condition ("for as long as this creature remains on the battlefield"):
   // read here, so the generic condition gate leaves it alone
   if (rd && rd.dur && rd.dur !== 'perm' && e.condition && /^(?:for as long as|until end of turn)\b/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+  // T41: "Exile another target permanent you own, then return it to the battlefield under your control" (Aminatou): the data
+  // files the return as gain_control; it is a blink's second half (effects.js hands it to reanimate's 'blink'), read only right
+  // after an exile of a card you own (so "under your control" is its owner's)
+  if (!rd && /^(?:then )?return (?:it|that card|them|those cards) to the battlefield under your control\.?$/.test(s) && a && Array.isArray(a.effects)) {
+    const i = a.effects.indexOf(e), pv = i > 0 ? a.effects[i - 1] : null;
+    if (pv && pv.op === 'exile' && /\byou own\b/.test(lc(pv.text))) rd = { form: 'blink' };
+  }
   rd = rd || { unread: s || at || '(no words)' };
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
