@@ -4371,6 +4371,9 @@ const OPS = {
     if (rd.form === 'part') return !ctx.announcing && !!ctx.searchDid;     // read and done with the search sentence before it
     if (rd.whose === 'aims' && ctx.announcing) { announceTargetPlayers(g, e, ctx, { count: { n: rd.tpN } }); return false; }
     if (rd.form === 'replace' || ctx.announcing) return false;
+    // T101: a later "search … for up to three … instead of two" under a condition (read/search_library.js insteadOfN, Nissa's
+    // Pilgrimage's spell mastery, another static line of the spell): with that condition true this search is replaced by it
+    if (rd.replacedBy && F.condition(g, rd.replacedBy, ctx) === true) { g.note('    (searches for more instead)'); return false; }
     if (rd.form === 'by') return OPS.play_from_zone(g, Object.assign({}, e, { op: 'play_from_zone', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' } }), ctx);
     if (rd.form === 'shuffle') { if (rd.ifSearched && !ctx.searched) return false; g.shuffle(g.you.library); g.note('    shuffles the library'); g.dirty(); return true; }
     if (rd.form === 'among' || rd.form === 'that' || rd.form === 'rest') return pickLooked(g, e, rd, ctx);

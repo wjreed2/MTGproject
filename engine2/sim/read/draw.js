@@ -208,6 +208,7 @@ function read(e, a, def, where, cl, bw, effs) {
   if (!e || e.op !== 'draw') return null;
   const text = norm(e.text), at = norm(a && a.text);
   const key = text + '|' + JSON.stringify(e.n || null) + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_from || '') + '|' + at.length;
+  if (e.rdBy === 'search_library') return (e.rd = { key, form: 'by', by: e.rdBy, who: null, may: false, n: null });   // T101: a search's split did it (read/search_library.js)
   if (e.rd && e.rd.key === key) return e.rd;
   where = where || (a && a.kind) || '';
   if (cl === undefined) {                        // read lazily: the ability's other draws decide which clause is this one's
