@@ -926,7 +926,7 @@ function ppFits(h, o, nn, src) {
   if (nn.kw && !kwOf(h, o, nn.kw)) return false;
   if (nn.alts && !nn.alts.some(w => ppFits(h, o, { words: [w] }, src))) return false;
   return nn.words.every(w => {
-    if (w === 'permanent') return true;
+    if (w === 'permanent') return o.zone === 'battlefield' || ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'].some(t => o.def.types.has(t));   // T85: a permanent CARD (110.4b) in a graveyard / hand is not an instant or sorcery
     if (w === 'creature') return o.zone === 'battlefield' ? h.isCreature(o) : o.def.types.has('creature');
     if (w === 'land') return !!o.def.isLand || o.def.types.has('land');
     if (w === 'token') return !!o.isToken;
