@@ -759,6 +759,27 @@ console.log('Coalition Victory condition');
   me.move(me.bf.find(o => o.def.name === 'Isleback Spawn'), 'graveyard'); me.flush();
   check('no blue creature: no', C() === false);
 }
+// ───────────────────────────── Jin Sakai condition ─────────────────────────────
+console.log('Jin Sakai, Ghost of Tsushima condition');
+{
+  const { t, g, put } = pod([['Jin Sakai, Ghost of Tsushima', 'Hill Giant'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0], op = g[1];
+  const j = put(me, 'Jin Sakai, Ghost of Tsushima'), h = put(me, 'Hill Giant');
+  j.sick = h.sick = false;
+  const got = o => me.hasKw(o, 'double_strike') || me.hasKw(o, 'double strike') || !!o.unblockable || me.hasKw(o, 'unblockable') || skipsOf(me, o).length > 0;
+  attackWith(t, me, [[j, op], [h, op]]);
+  const both = got(j) || got(h);
+  check('…two creatures attacking the same player: no mode chosen', !both, [got(j), got(h)]);
+}
+{
+  const { t, g, put } = pod([['Jin Sakai, Ghost of Tsushima', 'Hill Giant'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0], op = g[1];
+  const h = put(me, 'Hill Giant'), jn = put(me, 'Jin Sakai, Ghost of Tsushima'); h.sick = false;
+  attackWith(t, me, [[h, op]]);
+  check('…Hill Giant attacks alone: Standoff or Ghost', me.hasKw(h, 'double_strike') || me.hasKw(h, 'double strike') || !!h.unblockable || me.hasKw(h, 'unblockable') || skipsOf(me, h).length > 0, [me.hasKw(h,'double_strike'), h.unblockable]);
+  check('…"It" after the mode\'s name is the attacker, not Jin', !me.hasKw(jn, 'double strike') && !me.hasKw(jn, 'double_strike'));
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {

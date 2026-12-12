@@ -132,7 +132,8 @@ function read(e, a, def) {
   if (/\b(it|that token|those tokens|the token|except it)\b/i.test(text) || (/^that creature gains\b/i.test(text) && (!f || /^that creature$/i.test(norm(f.text))))) rd.lastRef = true;
   if (!f && /^(it|return it|they|return them)\b/i.test(text)) rd.revived = true;
   // "It …" / "That creature …" with no "target": the object an earlier clause targeted, when there was one (effects.js isAnaphor)
-  if (/^(it|that creature)\b/i.test(text) && !/\btarget\b/i.test(text)) rd.anaphor = true;
+  // (a mode's name first, "Standoff — It gains double strike", Jin Sakai: the words after it)
+  if (/^(it|that creature)\b/i.test(text.replace(/^[a-z][a-z' -]* — /i, '')) && !/\btarget\b/i.test(text)) rd.anaphor = true;
   if (!f && !text && /\btarget creature gets [^.]*? and gains [a-z ]+ until end of turn\b/i.test(at)) rd.afterPump = true;
 
   // "… gain flying until end of turn if a creature you control has flying. The same is true for … landwalk, protection, …"
