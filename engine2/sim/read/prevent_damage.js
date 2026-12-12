@@ -172,6 +172,9 @@ function readThen(r) {
   if (/^each opponent mills that many cards$/.test(r)) return { k: 'mill', who: 'each_opponent', mult: 1 };
   if (/^exile that many cards from the top of your library$/.test(r) || /^exile cards from the top of your library equal to the damage prevented this way$/.test(r)) return { k: 'exile_top' };
   if (/^if damage is prevented this way, ~ deals that much damage to that source's controller$/.test(r)) return { k: 'damage', who: 'source_ctl' };
+  // T115: "For each 1 damage prevented this way, create a 2/1 … creature token with flying" (Inkshield): the ability's own
+  // create_token effect, that many tokens, made as the damage is prevented (prevent.js rider; not a trigger)
+  if (/^for each 1 damage prevented this way, create an? [^.]*\btokens?\b[^.]*$/.test(r)) return { k: 'create_token', n: 'that' };
   // T103: "When damage is prevented this way, ~ deals that much damage to any [other] target" (Phyrexian Vindicator): a
   // reflexive trigger (603.12), its target chosen as it goes on the stack (prevent.js rider queues it)
   if ((m = /^when damage is prevented this way, ~ deals that much damage to any (other )?target$/.exec(r))) return { k: 'reflex_damage', other: !!m[1] };
@@ -332,6 +335,8 @@ function read(e, a, def) {
   if (!rd.unread && e.target && e.target.object && typeof e.target.object.text === 'string' && e.target.object.text.includes(';')) e.target.object.text = e.target.object.text.split(';')[0].trim();
   rd.key = key;
   if (rd.then && a && Array.isArray(a.effects)) for (const x of listOf(a.effects, [])) if (x !== e && (x.op === 'remove_counter' || x.op === 'put_counter' || x.op === 'gain_life' || x.op === 'draw' || x.op === 'mill') && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true });
+  // T115: the token rider's create_token is the shield's (rd.then.eff), never run by itself
+  if (rd.then && rd.then.k === 'create_token' && a && Array.isArray(a.effects)) { const xs = listOf(a.effects, []).filter(x => x !== e && x.op === 'create_token' && !x.rdBy); if (xs.length === 1) { Object.defineProperty(xs[0], 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true }); Object.defineProperty(rd.then, 'eff', { value: xs[0], enumerable: false, writable: true }); } else { rd.unread = 'token rider: ' + ((pick && pick.x) || own); rd.form = 'unread'; } }
   // T5 (Deflecting Palm): the data files the "then" as a branch "If damage is prevented this way" around the damage; rd.then is it
   if (rd.then && rd.then.k === 'damage' && a && Array.isArray(a.effects)) for (const x of listOf(a.effects, [])) if (x !== e && x.op === 'branch' && !x.rdBy && x.condition && /^if damage is prevented this way$/i.test(String(x.condition.text || '').trim()) && (x.sub || []).length === 1 && x.sub[0].op === 'damage') Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true });
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });

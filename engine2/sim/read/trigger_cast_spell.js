@@ -222,12 +222,13 @@ function headLine(text, def) {
 // "whenever you cast an Aura, Equipment, or Vehicle spell, draw a card": the head runs to the comma after the list
 function cutHead(l) { const ps = l.split(/,\s/); let k = 0; for (let j = 1; j <= 3 && j < ps.length; j++) if (/^or (?:an? )?[a-z'-]+(?: [a-z'-]+)? spells?\b/.test(ps[j]) && ps.slice(1, j).every(p => /^(?:an? )?[a-z'-]+$/.test(p))) { k = j; break; }
   return (k ? ps.slice(0, k).join(', ') + ', ' + ps[k] : ps[0]).replace(/[.:]$/, '').trim(); }
-function headOf(text, def) { let l = headLine(text, def); for (const n of names(def)) l = l.replace(new RegExp('(^|\\s)' + esc(n) + '(?![a-z])', 'g'), '$1~'); return cutHead(l); }
+function headOf(text, def) { let l = headLine(text, def); for (const n of names(def)) l = l.replace(new RegExp('(^|\\s)' + esc(n) + '(?![a-z])', 'g'), '$1~'); l = require('./compound_head').clause(l, /^casts? /) || l; return cutHead(l); }
 function readHead(text, def) {
   let l = headLine(text, def);
   // a keyword's own trigger ("Storm", "Ripple 4", "Extort", "Cascade (When you cast this spell, …)")
   { const k = Object.keys(KW).find(k => l === k || new RegExp('^' + k + '(?:\\s+\\d+)?\\s*(?:\\(|$|,)').test(l)); if (k && KW[k]) { const v = KW[k]; return Object.assign({ kw: k, who: 'you' }, v, { alts: v.alts ? v.alts.map(a => Object.assign({}, a)) : undefined, adj: Object.assign({}, v.adj || {}) }); } }
   for (const n of names(def)) l = l.replace(new RegExp('(^|\\s)' + esc(n) + '(?![a-z])', 'g'), '$1~');
+  l = require('./compound_head').clause(l, /^casts? /) || l;   // T115: "whenever an opponent attacks …, draws …, or casts …"
   let head = cutHead(l);
   const rd = { adj: {} };
   // "when this creature enters and whenever you cast …", "at the beginning of your upkeep and whenever you cast …"

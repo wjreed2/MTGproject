@@ -13,6 +13,7 @@
 //           'evt'       the permanent the trigger is about ("Whenever ... another Spirit you control becomes the target of a
 //                       spell, it phases out")
 //           'pair'      "this creature and that creature phase out" (the source and the event's other creature)
+//           'proliferated'  any number of the permanents you control the proliferate before it put counters on (T115)
 //   until   'source_leaves'  "phases out until this enchantment / ~ leaves the battlefield" (it phases in when the source
 //                            leaves, not before: Game#phaseIns); tapIn: "Tap that creature as it phases in this way"
 //   unread  the words, when not understood (the handler records a gap and does nothing): phasing in, choices of type,
@@ -45,6 +46,10 @@ function readWords(e, s, def, a) {
   const body = s.replace(/^[^:"]*:\s*/, '').replace(/^[•\-\s]+/, '').replace(/^(?:whenever|when|at) [^,]*, /, '').replace(/^(?:then )?/, '');
   const subj = body.replace(/ phases? out.*$/, '').replace(/^.*, (?=[^,]*$)/, (x) => (/\b(?:artifact|creature|or)\b,? ?$/.test(x) ? x : '')).trim();
   const rd = {};
+  // T115: "Proliferate, then choose any number of permanents you control that had a counter put on them this way. Those
+  // permanents phase out." (Ripples of Potential): the permanents of yours the proliferate before it gave counters (effects.js
+  // proliferate ctx.proliferated), any number of them chosen as it resolves
+  if (/^choose any number of permanents you control that had a counter put on them this way\. those permanents phase out$/.test(body) && a && (a.effects || []).some(x => x && x.op === 'proliferate' && (a.effects || []).indexOf(x) < (a.effects || []).indexOf(e))) return { what: 'proliferated', whose: 'you' };
   for (const re of UNREAD) if (re.test(body)) return { unread: s };
   if (/\bcan'?t phase in\b/.test(at)) return { unread: s + " (can't phase in)" };
   const tail = body.replace(/^.*? phases? out/, '');

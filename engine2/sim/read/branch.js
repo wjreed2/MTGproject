@@ -277,6 +277,7 @@ const READ = [
   [/^if a player lost (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'player_lost', n: num(m[1]) })],
   [/^if you (?:didn'?t|haven'?t) (?:lose|lost) life this turn$/, () => ({ k: 'turn', what: 'lost_none' })],
   [/^if you (?:haven'?t|didn'?t) cast a spell this turn$/, () => ({ k: 'turn', what: 'no_spell' })],
+  [/^if you haven'?t added mana with this ability this turn$/, () => ({ k: 'turn', what: 'ability_mana_none' })],   // T115 (Carpet of Flowers)
   // P29: "if you've cast another spell this turn" (Sage of the Skies), "if you've cast two or more other spells this turn",
   // "if you've cast a noncreature spell this turn": the caster's own spells this turn (Game#cast castLog; the spell itself counts as cast)
   // T20: "as long as you've cast a spell this turn" (Fortune Teller's Talent): the caster's own spells this turn, one or more
