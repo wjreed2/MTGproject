@@ -48,6 +48,9 @@ function readWords(s, def, a) {
   if (/^equip\b/.test(s) || (a && a.rd && a.rd.equip)) return { form: 'equip', may };
   // K8b: reconfigure's other half, "unattach from a creature" (702.151a; cards.js reconfigureAbilities)
   if (/^reconfigure: unattach$/.test(s)) return { form: 'unattach_self' };
+  // T26: "You may unattach an Equipment from a creature you control. If you do, tap that creature …" (Akiri): an Equipment
+  // of yours attached to a creature of yours, chosen as it resolves (not a target); that creature is "that creature" (ctx.last)
+  if (/^unattach an equipment from a creature you control$/.test(s)) return { form: 'unattach_choose', may };
   // reconfigure: attach to target creature you control (the unattach half is the keyword's own)
   if (/^reconfigure\b/.test(s)) return { form: 'target', wearer: 'self', whose: 'you', kind: 'creature', may };
   // "attach that Equipment to target creature you control" (Hammer of Nazahn): the trigger's Equipment

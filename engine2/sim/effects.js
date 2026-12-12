@@ -3508,7 +3508,12 @@ const OPS = {
     if (rd.form === 'prepared') return prepareSelf(g, ctx);
     // Who: what this ability just made ("That token gains haste"), the creature the pump before it targeted, or the
     // effect's own target / subject (ownTargets).
-    const made = rd.lastRef && !(rd.anaphor && ctx.aimed && ctx.aimed.length) && ctx.last && ctx.last.length;
+    // T26: "it gains …" in an ability whose words target nothing (Akiri: "tap that creature and it gains indestructible"): the
+    // data's target is invented; "it" is what the step before acted on, never a choice
+    const abT = (ctx.rec && ctx.rec.a && ctx.rec.a.text) || ctx.abilityText || '';
+    const noAim = rd.lastRef && rd.anaphor && !!abT && !/\btarget\b/i.test(String(abT)) && /^(?:and )?it gains\b/i.test(String(e.text || '').trim());
+    if (noAim && ctx.announcing) return false;
+    const made = rd.lastRef && (noAim || !(rd.anaphor && ctx.aimed && ctx.aimed.length)) && ctx.last && ctx.last.length;
     const targets = made ? ctx.last.filter(o => o.zone === 'battlefield')
       : (rd.afterPump || (rd.anaphor && !e.target)) && ctx.aimed && ctx.aimed.length ? chosen(g, e, ctx, () => ctx.aimed.filter(o => o.zone === 'battlefield'))
       : ownTargets(g, e, ctx, Object.assign(permWide(e) ? { creatures: false } : {}, { anyController: true }));
@@ -4612,6 +4617,18 @@ const OPS = {
       if (!w || w.zone !== 'battlefield' || !w.attachedTo) return false;
       g.note(`    ${w.def.name} becomes unattached from ${w.attachedTo.def.name}`);
       w.attachedTo = null; w.ts = require('./blank').stamp(g); g.dirty();
+      return true;
+    }
+    // T26 (Akiri): "unattach an Equipment from a creature you control": the controller chooses one (the person is asked)
+    if (rd.form === 'unattach_choose') {
+      if (ctx.announcing) return false;
+      const eqs = g.bf.filter(o => o.zone === 'battlefield' && (o.def.isEquipment || o.def.types.has('equipment')) && o.attachedTo && o.attachedTo.zone === 'battlefield' && (o.attachedTo.home || g) === g && g.isCreature(o.attachedTo));
+      if (!eqs.length) return false;
+      const w = eqs.length === 1 ? eqs[0] : (g.pilot.chooseCards(g, eqs, 1, 'unattach', `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose an Equipment to unattach`) || []).filter(o => eqs.includes(o))[0] || eqs[0];
+      const host = w.attachedTo;
+      g.note(`    ${w.def.name} becomes unattached from ${host.def.name}`);
+      w.attachedTo = null; w.ts = require('./blank').stamp(g); g.dirty();
+      ctx.last = [host];
       return true;
     }
     if (rd.form === 'target') {
@@ -6493,7 +6510,10 @@ function tapPicks(g, e, ctx, rd, verb) {
   switch (rd.form) {
     case 'self': if (ctx.announcing) return null; return onBf(ctx.src) ? [ctx.src] : [];
     case 'attached': if (ctx.announcing) return null; return ctx.src && onBf(ctx.src.attachedTo) ? [ctx.src.attachedTo] : ctx.src && onBf(ctx.src.pacifies) ? [ctx.src.pacifies] : [];   // (an opponent's creature an Aura shut down: Game's Pacifism path, Ringing Strike Mastery)
-    case 'event': { if (ctx.announcing) return null; const o = ctx.evt && ctx.evt.obj; return onBf(o) && (ctx.evt.objEntry == null || (o.bfEntries || 0) === ctx.evt.objEntry) ? [o] : []; }
+    case 'event': { if (ctx.announcing) return null;
+      // T26: an activated ability's "that creature" with no event: the one creature the step before acted on (Akiri)
+      if (!ctx.evt && !ctx.trigger) { const l = ctx.last && ctx.last.length === 1 ? ctx.last[0] : null; return onBf(l) ? [l] : []; }
+      const o = ctx.evt && ctx.evt.obj; return onBf(o) && (ctx.evt.objEntry == null || (o.bfEntries || 0) === ctx.evt.objEntry) ? [o] : []; }
     case 'aimed': if (ctx.announcing) return null; return ((ctx.aimed && ctx.aimed.length) ? ctx.aimed : g.aimedBy(ctx)).filter(o => onBf(o) && legalTarget(g, o, ctx));   // (K8b: a spell's earlier target, Code of Constraint: ctx.picked when nothing set ctx.aimed)
     case 'made': if (ctx.announcing) return null; return (ctx.last || []).filter(onBf);
     case 'those': {

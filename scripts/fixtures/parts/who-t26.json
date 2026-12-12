@@ -1190,6 +1190,232 @@
 },
 "skips": 0
 }
+},
+{
+"card": "Akiri, Fearless Voyager",
+"decks": {
+"me": [
+"Akiri, Fearless Voyager",
+"Bonesplitter",
+"Short Sword",
+"Raging Goblin",
+"Llanowar Elves"
+],
+"op": [
+"Hill Giant"
+],
+"op2": []
+},
+"put": [
+"me:Akiri, Fearless Voyager",
+"me:Bonesplitter",
+"me:Short Sword",
+"me:Raging Goblin",
+"me:Llanowar Elves",
+"op:Hill Giant"
+],
+"variation": "Bonesplitter on my Goblin: unattached, the Goblin tapped and indestructible",
+"do": [
+{
+"activate": "me:Bonesplitter",
+"aim": "me:Raging Goblin",
+"pool": [
+"C"
+]
+},
+{
+"activate": "me:Akiri, Fearless Voyager",
+"pool": [
+"W"
+]
+}
+],
+"expect": {
+"kws": {
+"me:Raging Goblin": [
+"indestructible"
+]
+},
+"log": [
+"Bonesplitter becomes unattached from Raging Goblin",
+"tap Raging Goblin"
+],
+"noLog": [
+"Akiri, Fearless Voyager gains indestructible"
+],
+"notAsked": [
+"targets: Akiri"
+],
+"skips": 0
+}
+},
+{
+"card": "Akiri, Fearless Voyager",
+"decks": {
+"me": [
+"Akiri, Fearless Voyager",
+"Bonesplitter",
+"Short Sword",
+"Raging Goblin",
+"Llanowar Elves"
+],
+"op": [
+"Hill Giant"
+],
+"op2": []
+},
+"put": [
+"me:Akiri, Fearless Voyager",
+"me:Bonesplitter",
+"me:Short Sword",
+"me:Raging Goblin",
+"me:Llanowar Elves",
+"op:Hill Giant"
+],
+"variation": "two Equipment on two creatures: I choose Short Sword (on the Elves)",
+"ans": {
+"cards": "Short Sword"
+},
+"do": [
+{
+"activate": "me:Bonesplitter",
+"aim": "me:Raging Goblin",
+"pool": [
+"C"
+]
+},
+{
+"activate": "me:Short Sword",
+"aim": "me:Llanowar Elves",
+"pool": [
+"C"
+]
+},
+{
+"activate": "me:Akiri, Fearless Voyager",
+"pool": [
+"W"
+]
+}
+],
+"expect": {
+"kws": {
+"me:Llanowar Elves": [
+"indestructible"
+]
+},
+"log": [
+"Short Sword becomes unattached from Llanowar Elves",
+"tap Llanowar Elves"
+],
+"noLog": [
+"Bonesplitter becomes unattached",
+"Raging Goblin gains indestructible"
+],
+"asked": [
+"may: Akiri",
+"cards: Akiri, Fearless Voyager: choose an Equipment"
+],
+"skips": 0
+}
+},
+{
+"card": "Akiri, Fearless Voyager",
+"decks": {
+"me": [
+"Akiri, Fearless Voyager",
+"Bonesplitter",
+"Short Sword",
+"Raging Goblin",
+"Llanowar Elves"
+],
+"op": [
+"Hill Giant"
+],
+"op2": []
+},
+"put": [
+"me:Akiri, Fearless Voyager",
+"me:Bonesplitter",
+"me:Short Sword",
+"me:Raging Goblin",
+"me:Llanowar Elves",
+"op:Hill Giant"
+],
+"variation": "I decline: nothing unattached, nothing tapped",
+"ans": {
+"may": false
+},
+"do": [
+{
+"activate": "me:Bonesplitter",
+"aim": "me:Raging Goblin",
+"pool": [
+"C"
+]
+},
+{
+"activate": "me:Akiri, Fearless Voyager",
+"pool": [
+"W"
+]
+}
+],
+"expect": {
+"log": [
+"me declines"
+],
+"noLog": [
+"becomes unattached",
+"gains indestructible"
+],
+"skips": 0
+}
+},
+{
+"card": "Akiri, Fearless Voyager",
+"variation": "AI op activates it",
+"ai": true,
+"decks": {
+"me": [],
+"op": [
+"Akiri, Fearless Voyager",
+"Bonesplitter",
+"Raging Goblin"
+],
+"op2": []
+},
+"put": [
+"op:Akiri, Fearless Voyager",
+"op:Bonesplitter",
+"op:Raging Goblin"
+],
+"do": [
+{
+"activate": "op:Bonesplitter",
+"aim": "op:Raging Goblin",
+"pool": [
+"C"
+]
+},
+{
+"activate": "op:Akiri, Fearless Voyager",
+"pool": [
+"W"
+]
+}
+],
+"expect": {
+"kws": {
+"op:Raging Goblin": [
+"indestructible"
+]
+},
+"log": [
+"Bonesplitter becomes unattached from Raging Goblin"
+],
+"skips": 0
+}
 }
 ]
 }
