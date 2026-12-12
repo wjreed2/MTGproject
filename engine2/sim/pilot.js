@@ -1455,6 +1455,19 @@ function makePilot(options) {
         for (const c of use) { g.walkerPlan.set(c.a, w); if (c.p !== p) { c.p = p; plan.set(c.a, p); } mine.splice(mine.indexOf(c), 1); }
       }
     }
+    // 5. T113 (310.8b): battles of our own (a defeated Siege is ours to cast transformed): spare attackers headed at a player who
+    //    is not dying this turn defeat it instead when together they can, smallest first; its protector is the defending player.
+    if (ex('battle') && g.battlesToAttack) for (const { b, p } of g.battlesToAttack().filter(x => x.b.home === g || g.bf.includes(x.b)).sort((x, y) => x.b.counters.defense - y.b.counters.defense)) {
+      if (!survivors.includes(p)) continue;
+      // the protector's untapped creatures may block (blocked damage is lost): it is enough only if what they cannot stop is
+      const bls = blockersOf.get(p), stoppable = c => bls.some(bl => T.canBlock(p.game, bl, g, c.a));
+      const free = cand.filter(c => !c.a.isCommander && !g.walkerPlan.has(c.a) && (c.p === p || c.p.life > total * 2)).sort((x, y) => (stoppable(x) ? 1 : 0) - (stoppable(y) ? 1 : 0) || dmg(x.a) - dmg(y.a));
+      const through = us => { const st = us.filter(stoppable).map(c => dmg(c.a)).sort((x, y) => y - x); return us.reduce((n, c) => n + dmg(c.a), 0) - st.slice(0, bls.length).reduce((n, v) => n + v, 0); };
+      const use = [];
+      for (const c of free) { if (through(use) >= b.counters.defense) break; use.push(c); }
+      if (!use.length || through(use) < b.counters.defense) continue;
+      for (const c of use) { g.walkerPlan.set(c.a, b); if (c.p !== p) { c.p = p; plan.set(c.a, p); } }
+    }
     return all.filter(a => plan.has(a));
   }
 
@@ -2637,6 +2650,8 @@ function makePilot(options) {
     /** K5 tribute (702.104a): the opponent to name: the one with the most life (the likeliest to pay). */
     /** Demonstrate (POOLA): the opponent who also copies the spell: the one furthest behind (least life, then fewest permanents). */
     chooseDemonstrateOpp(g, obj, opps) { return opps.slice().sort((a, b) => a.game.you.life - b.game.you.life || a.game.bf.length - b.game.bf.length)[0] || null; },
+    /** T113 (310.11a): the opponent to protect a Siege we cast: the one with the least to block with. */
+    chooseProtector(g, obj, opps) { const pw = p => p.game.bf.filter(o => p.game.isCreature(o)).reduce((n, o) => n + Math.max(0, p.game.chars(o).power), 0); return opps.slice().sort((a, b) => pw(a) - pw(b) || b.game.you.life - a.game.you.life)[0] || null; },
     chooseTributeOpp(g, obj, opps) { return opps.slice().sort((a, b) => b.game.you.life - a.game.you.life)[0] || null; },
     /** K5 tribute (702.104a), asked of the opponent named: put N +1/+1 counters on `obj` (its controller's game `og`)? The AI
      *  pays up to 3 counters whenever the "if tribute wasn't paid" trigger does its owner any good (effects.estimate > 0),

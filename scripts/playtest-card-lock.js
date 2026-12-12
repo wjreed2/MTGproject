@@ -145,7 +145,20 @@ function tokenTextGaps(def) {
 }
 function useGaps(def) {
   const out = [];
+  // T106 flagged every battle (words:battle) while combat could not attack one; T113 models it (Game#battlesToAttack: a protector
+  // chosen as it enters, attacked by any player but its protector, blocked by the protector, defense removed by combat damage),
+  // scripts/sim-part-t113-test.js: battles are judged by their own parts again.
   if (!def || !(def.abilities || []).length) return out;
+  // T113 (silent until the token acts: Invasion of Kylem's Valor's Reach Tag Team): a token made with an ability its maker cannot
+  // build (cards.js tokenDef unmodelledText) records "token ability: …" only once that token exists in play (Game#_refresh), so
+  // the card pass and --catalog never saw it: words:create_token. (After a part reader read the effect: e.rd form 'make'.)
+  { const { tokenDef } = require('../engine2/sim/cards'), seen = new Set();
+    const walkT = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
+      if (e.op === 'create_token' && e.rd && e.rd.form === 'make' && !e.rd.unread && !e.rd.everyBasic) { const tok = e.rd.token || e.token; let td = null; try { td = tok ? tokenDef(tok) : null; } catch (_) { td = null; }
+        if (td && td.unmodelledText && !seen.has(td.unmodelledText)) { seen.add(td.unmodelledText); out.push({ part: 'words:create_token', reason: 'token ability: ' + td.unmodelledText }); } }
+      for (const k of ['sub', 'then', 'else']) if (e[k]) walkT([].concat(e[k]));
+      if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walkT([].concat(o)); } };
+    for (const a of def.abilities) if (a) walkT(a.effects); }
   const F = require('../engine2/sim/filter');
   let g; try { g = useGame(); } catch (_) { return out; }
   const obj = { def, zone: 'battlefield', id: -1, counters: {}, owner: g, controller: g, home: g };

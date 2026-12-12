@@ -677,7 +677,8 @@ class Table {
   payAttackTax(g, attackers) {
     const out = [];
     for (const a of attackers) {
-      const p = g.attackPlan && g.attackPlan.get(a), n = p ? this.attackTax(g, p.game) : 0;
+      // T113: a creature attacking a battle is not attacking its protector (a tax on attacking a player does not apply)
+      const w = g.walkerPlan && g.walkerPlan.get(a), p = g.attackPlan && g.attackPlan.get(a), n = p && !(w && w.def.types.has('battle')) ? this.attackTax(g, p.game) : 0;
       if (!n) { out.push(a); continue; }
       const srcs = g.sourcesFor(null).filter(x => x.obj !== a), cost = g.phyChoice(this.attackTaxCost(g, p.game), a, c => planPayment(c, g.you.pool, srcs));
       const plan = cost && planPayment(cost, g.you.pool, srcs);

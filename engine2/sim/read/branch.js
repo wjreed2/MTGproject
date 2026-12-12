@@ -80,6 +80,9 @@ function turnWhen(once, h, raw) {
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage']);   // T55
 const READ = [
+  // T113: "if a permanent was put into a graveyard from the battlefield this turn" (Ashen Reaper): the gy_bf reading of READ_TAIL
+  // for any permanent. Here, not in READ_TAIL: WORDS 108 ("if a <word>", a capture for 107) matches it and would keep it from the tail.
+  [/^if a permanent was put into (your|a) graveyard from the battlefield this turn$/, m => ({ k: 'turn', what: 'gy_bf', kinds: ['permanent'], any: m[1] === 'a' })],
   // T96: "if Frodo is your Ring-bearer and the Ring has tempted you two or more times this game" (effects.js ringTempts keeps
   // g.ringTempted, uncapped; g.ringBearer); "if the Ring has tempted you N or more times this game" alone
   [/^if (?:this creature|[a-z][a-z' ,-]*?) is your ring-bearer and the ring has tempted you (\w+) or more times this game$/, m => (num(m[1]) == null ? null : { k: 'ring_tempted', bearer: 'self', n: num(m[1]) })],

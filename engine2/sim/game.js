@@ -1518,6 +1518,8 @@ class Game {
     // A planeswalker enters with its printed loyalty (306.5b): counters put on as it enters.
     // A battle enters with its printed defense (310.4b): damage dealt to it removes them (120.3h)
     if (d.types.has('battle') && d.defense != null && parseInt(d.defense, 10) > 0) entAdd('defense', parseInt(d.defense, 10));
+    // T113 (310.11a): as a Siege enters, its controller chooses an opponent to protect it (the battle's protector, 310.8)
+    if (d.types.has('battle')) this.chooseProtectorFor(obj);
     // Compleated (702.150a): two fewer for each Phyrexian symbol paid with life as it was cast (read/keyword.js rd).
     const phyCut = obj.phyLife && require('./read/keyword').kw(d, 'compleated') && !obj.neutered ? 2 * obj.phyLife : 0; obj.phyLife = 0;
     if (phyCut) this.note(`    compleated: ${d.name} enters with ${phyCut} fewer loyalty`);
@@ -2610,7 +2612,16 @@ class Game {
         }
         // 704.5q: +1/+1 and -1/-1 counters on the same permanent: N of each are removed, N the smaller number.
         { const c = o.counters; if (c && c['+1/+1'] > 0 && c['-1/-1'] > 0) { const k = Math.min(c['+1/+1'], c['-1/-1']); c['+1/+1'] -= k; c['-1/-1'] -= k; this.dirty(); changed = true; } }
-        if (d.types.has('battle') && o.counters && o.counters.defense != null && o.counters.defense <= 0) { this.note(`    ${d.name} has no defense counters left`); this.move(o, 'graveyard'); changed = true; continue; }   // 704.5v
+        // T106 (310.11b): a Siege has "When the last defense counter is removed from this permanent, exile it, then you may cast
+        // it transformed without paying its mana cost"; while that trigger waits it is not put into the graveyard (310.7).
+        // T113 (704.5w/x): a battle not being attacked whose protector is gone, or a Siege protected by its own controller, gets a new
+        // protector chosen by its controller (an opponent for a Siege); with none to choose it is put into its owner's graveyard.
+        if (d.types.has('battle') && !o.siegeDefeated && this.table && !this.battleAttacked(o) && (!o.protector || o.protector.eliminated || !this.livingOpps().some(p => p.game === o.protector))) {
+          o.protector = null; this.chooseProtectorFor(o);
+          if (!o.protector) { this.note(`    ${d.name} has no protector (704.5w)`); this.move(o, 'graveyard'); changed = true; continue; }
+        }
+        if (d.types.has('battle') && o.counters && o.counters.defense != null && o.counters.defense <= 0 && !o.siegeDefeated && d.backDef && F.hasSub(this, o, 'siege')) { o.siegeDefeated = true; this.siegeTrigger(o); continue; }
+        if (d.types.has('battle') && o.counters && o.counters.defense != null && o.counters.defense <= 0 && !o.siegeDefeated) { this.note(`    ${d.name} has no defense counters left`); this.move(o, 'graveyard'); changed = true; continue; }   // 704.5v
         if (d.isPlaneswalker && o.counters && o.counters.loyalty != null && o.counters.loyalty <= 0) { this.note(`    ${d.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
       }
       return changed;
@@ -2697,6 +2708,22 @@ class Game {
    * ability-counter can counter it; it fizzles if its targets are gone. `body`: { effects, carry (what the effect that made it
    * knew: ctx.last, the cards exiled …), evt } or { run(ctx) } for an engine-made one.
    */
+  /** T106: a defeated Siege's intrinsic trigger (310.11b): exile it, then its controller may cast it transformed for free. */
+  siegeTrigger(o) {
+    this.note(`    ${o.def.name} has no defense counters left (defeated)`);
+    this.queueDelayed(o, 'When the last defense counter is removed from this permanent, exile it, then you may cast it transformed without paying its mana cost.', { run: () => {
+      o.siegeDefeated = false;
+      if (o.zone !== 'battlefield') return;
+      if (!(o.counters && o.counters.defense > 0)) {} else return;     // defense counters put back on it before it resolved: nothing (it was not exiled)
+      this.move(o, 'exile');
+      if (o.zone !== 'exile' || !o.def.backDef) return;
+      const front = o.def; o.def = front.backDef;
+      let info = null; try { info = this.castable(o, 'free'); } finally { o.def = front; }
+      if (!info) { this.skip(front.name, 'a defeated Siege: its back face could not be cast'); return; }
+      if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: o }, `cast ${front.backDef.name} (${front.name} transformed) without paying its mana cost`)) return;
+      info.transformed = true; this.cast(o, info);
+    } });
+  }
   queueDelayed(src, text, body) {
     const rec = { a: { kind: 'triggered', trigger: { event: 'delayed' }, effects: body.effects || [], text: text || 'delayed trigger' }, idx: 'delayed', granted: true, delayed: true };
     if (body.run) rec.run = (g, ctx) => body.run(ctx);
@@ -4251,6 +4278,7 @@ class Game {
   lockAttackWhy(o, p, w) {
     const T = this.table, vg = p && (p.game || null);
     if (!T || !T.locked || !vg) return '';
+    if (w && w.def && w.def.types.has('battle')) return '';   // T113: attacking a battle it protects is not attacking that player or a planeswalker of theirs
     for (const x of T.locked(this, 'no_attack_you') || []) {
       if (x.s !== vg || (w && !x.l.pw) || (x.l.monarch && !(x.s.you && x.s.you.monarch))) continue;
       if (RS.fitsSpec(x.l.spec, this, o, null, null, { src: x.o, s: x.s })) return `${x.o.def.name}: ${x.l.words}`;
@@ -4373,6 +4401,26 @@ class Game {
     return this.hasKw(o, 'must_attack');
   }
   /** May this planeswalker be attacked? (The Aetherspark: not while it is attached to a creature.) */
+  /** T113 (310.11a): the opponent who protects battle `o` as it enters (asked of its controller), or none with no opponent. */
+  chooseProtectorFor(o) {
+    if (!this.table) return;
+    const opps = this.livingOpps().filter(p => p.game && !p.game.eliminated);
+    if (!opps.length) return;
+    const pick = opps.length === 1 ? opps[0] : (this.pilot.chooseProtector && this.pilot.chooseProtector(this, o, opps)) || opps[0];
+    o.protector = (opps.includes(pick) ? pick : opps[0]).game;
+    this.note(`    ${o.def.name}: ${o.protector.name} protects it`);
+  }
+  /** T113: is battle `o` attacked in the combat now (some table seat's walkerPlan holds it)? */
+  battleAttacked(o) { return !!this.table && this.table.games.some(h => h.combat && h.walkerPlan && [...h.walkerPlan.values()].includes(o)); }
+  /** T113 (310.8b, 508.1b): may this player's creatures attack battle `o`? Any player but its protector, while it has defense. */
+  attackableBattle(o) { return !!(o && o.zone === 'battlefield' && o.def.types.has('battle') && o.protector && o.protector !== this && !o.protector.eliminated && o.counters && o.counters.defense > 0); }
+  /** T113: the battles this player may attack, with the opp entry of each one's protector (the defending player, 506.2): [{ b, p }]. */
+  battlesToAttack() {
+    if (!this.table) return [];
+    const out = [];
+    for (const p of this.livingOpps()) for (const h of this.table.games) if (!h.eliminated) for (const b of h.bf) if (b.protector === p.game && this.attackableBattle(b)) out.push({ b, p });
+    return out;
+  }
   attackable(w) { return !!(w && w.def.isPlaneswalker && w.counters && w.counters.loyalty > 0 && !(RS.rdr(w.def).noAttackAttached && w.attachedTo && !w.neutered)); }
   /** Illusionist's Gambit: this combat, the creature attacks if able, and not the player who cast it. */
   gambitNow(o) { const gb = o.gambit; return gb && gb.turn === this.turnKey && this.combat && this.combat.index === gb.idx ? gb : null; }
@@ -4422,7 +4470,7 @@ class Game {
       if (!pick) continue;
       if (!out.includes(o)) out.push(o);
       const cur = this.attackPlan.get(o);
-      if (!cur || cur.dead || (cur.game === by && others.length)) this.attackPlan.set(o, pick);
+      if (!cur || cur.dead || (cur.game === by && others.length)) { this.attackPlan.set(o, pick); if (this.walkerPlan) this.walkerPlan.delete(o); }
     }
     if (out.length > attackers.length) this.note(`    forced: ${out.length - attackers.length} creature${out.length - attackers.length > 1 ? 's' : ''} must attack`);
     return out;
@@ -6065,6 +6113,7 @@ class Game {
     else if (info.mode === 'bestow' && obj.def.bestowDef) obj.def = obj.def.bestowDef;
     else if (info.mode === 'prototype' && obj.def.protoDef) obj.def = obj.def.protoDef;
     else if (info.mode === 'disturb' && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
+    else if (info.transformed && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }   // T106: a defeated Siege cast transformed (310.11b)
     else if (info.mode === 'fuse' && obj.def.fuseDef) obj.def = obj.def.fuseDef;          // both halves as one spell (702.102)
     else if (info.mode === 'awaken' && obj.def.awakenDef) obj.def = obj.def.awakenDef;    // the awaken clause is part of the spell (702.113)
     // Splice (702.47b): the spliced cards are revealed and stay in hand; their rules text is added to the spell after its
@@ -8926,16 +8975,19 @@ class Game {
         else if (only) { if (!hitsNow) continue; parts = [[dmg, only]]; }
         else { const p = dmg / (ch.keywords.has('double strike') ? 2 : 1); parts = ch.keywords.has('double strike') ? [[p, 'first'], [p, 'regular']] : [[p, ch.keywords.has('first strike') ? 'first' : 'regular']]; }
         // Sent at a planeswalker rather than its controller: the damage comes off its loyalty.
+        // T113: sent at a battle, the damage removes its defense counters (120.3h); a battle that has left combat is dealt none (506.4).
         const walker = dmg > 0 && this.walkerPlan && this.walkerPlan.get(o);
-        if (walker && walker.zone === 'battlefield' && walker.home && walker.counters && walker.counters.loyalty > 0) {
+        const ck = walker && walker.def.types.has('battle') ? 'defense' : 'loyalty';
+        if (walker && ck === 'defense' && !(walker.zone === 'battlefield' && walker.counters && walker.counters.defense > 0)) continue;
+        if (walker && walker.zone === 'battlefield' && walker.home && walker.counters && walker.counters[ck] > 0) {
           for (const [n0, step] of parts) {
-            if (!(walker.zone === 'battlefield' && walker.counters.loyalty > 0) || !(n0 > 0)) continue;
+            if (!(walker.zone === 'battlefield' && walker.counters[ck] > 0) || !(n0 > 0)) continue;
             const n = this.modDamage(PV.apply(this, n0, o, { obj: walker }, { combat: true }), o, { combat: true, perm: true, obj: walker });
             if (!(n > 0)) continue;
             if ((walker.home || this).shieldCounter(walker, 'damage')) continue;       // a shield counter (122.1c)
             this.noteDealt(o, walker, null, n, true, step);
-            walker.counters.loyalty -= n; this.noteDamage(walker, o);
-            this.note(`    ${o.def.name} hits ${walker.home.name}'s ${walker.def.name} for ${n} (loyalty ${Math.max(0, walker.counters.loyalty)})`);
+            walker.counters[ck] -= n; this.noteDamage(walker, o);
+            this.note(`    ${o.def.name} hits ${walker.home.name}'s ${walker.def.name} for ${n} (${ck} ${Math.max(0, walker.counters[ck])})`);
             walker.home.dirty(); walker.home.sba();
             if (ch.keywords.has('lifelink')) this.linkGain(o, n, step);
           }
