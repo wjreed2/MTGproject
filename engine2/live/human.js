@@ -892,6 +892,7 @@ function makeHumanPilot(D) {
       const ic = (item && item.ctx) || {}, names = [];
       for (const xs of (ic.picked ? ic.picked.values() : [])) for (const x of xs || []) names.push(x.kind ? (x.obj ? x.obj.def.name : x.label || 'an ability') : x.def ? x.def.name : '');
       const nm = (item && item.obj && item.obj.def.name) || (item && item.label) || 'it';
+      if (ctx && ctx.stealing) return D.yesno({ what: 'new_targets', card: copy, text: `${nm}: choose new targets for it?${names.length ? ' (no: it keeps ' + names.filter(Boolean).join(', ') + ')' : ''}`, dflt: true });   // T72: a spell whose control you gained
       return D.yesno({ what: 'new_targets', card: copy, text: `Copy of ${nm}: choose new targets for the copy?${names.length ? ' (no: it keeps ' + names.filter(Boolean).join(', ') + ')' : ''}`, dflt: true });
     },
     /** "Copy target … spell you control" (Double Major, Twinning Staff): which spell on the stack is copied. */

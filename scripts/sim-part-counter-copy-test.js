@@ -23,11 +23,12 @@
 //   spells    { seat: n }            spells cast this turn (the storm count)
 //   imprint   { "seat:Holder": "seat:Card" }  the card exiled and imprinted on the permanent
 //   counterIs { "seat:Card": { kind: n } }  that many counters of that kind on it
+//   rng       { seat: v }        that seat's random numbers are all v (a coin flip: v < 0.5 wins)
 
 if (process.env.DBGF) require(process.env.DBGF);
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
-const RDS = { counter_spell: require('../engine2/sim/read/counter_spell'), copy_spell: require('../engine2/sim/read/copy_spell') };
+const RDS = { counter_spell: require('../engine2/sim/read/counter_spell'), copy_spell: require('../engine2/sim/read/copy_spell'), gain_control: require('../engine2/sim/read/gain_control') };   // (T72: gain_control_spell.json, control of a spell)
 const { makeHumanPilot } = require('../engine2/live/human');
 const fx = require('./fixtures/parts/counter_copy-cards.json').cards;
 const table = require(process.argv[2] ? require('path').resolve(process.argv[2]) : './fixtures/parts/counter_spell.json');
@@ -240,6 +241,7 @@ function runRow(r) {
     } else if (st.mod) { for (const [k, m] of Object.entries(st.mod)) { const { g, o } = bfRef(k); (o.home || g).addMod(o, Object.assign({ until: 'eot' }, m)); }
     } else if (st.attack) { for (const k of [].concat(st.attack)) { const { o } = bfRef(k); o.attacking = true; o.tapped = true; }
     } else if ('skipped' in st) { const got = t.games.flatMap(h => [...(h.skips || new Map())].filter(([n]) => n === r.card || n === r.card.split(' // ')[0]).flatMap(([, v]) => [...v])); check(`${tag}${st.skipped ? 'a gap is' : 'no gap is'} recorded`, st.skipped ? got.length > 0 : !got.length, got);
+    } else if (st.rng) { for (const [seat, v] of Object.entries(st.rng)) G(seat).rng = () => v;
     } else if (st.sba) { for (const g of t.games) if (!g.eliminated) g.sba(); settle(); }
     else if (st.mark) {
       for (const k of [].concat(st.mark)) { const [seat, what] = k.split(':'); marks[k] = what === 'life' ? G(seat).you.life : G(seat).you[what].length; }

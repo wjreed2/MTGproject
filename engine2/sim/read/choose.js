@@ -152,6 +152,12 @@ function readWords(w, e, a, def) {
     const kindOk = sib && (/creature type/.test(t || at) ? sib.rd.sp.chosen === 'pick' : sib.rd.sp.chosenC === 'pick');
     if (kindOk && !(sib.rd.scope && sib.rd.scope.filter && sib.rd.scope.filter.text)) return { form: 'by', by: 'change_type' };
   }
+  // T72: "You may choose new targets for it." after "Gain control of target … spell." (Commandeer): the gain_control's own
+  // reading asks it (read/gain_control.js form 'spell', newTargets 'may'; effects.js stealSpell)
+  if (/^you may choose new targets for it$/.test(t) && a && Array.isArray(a.effects) && /\bgain control of target (?:[a-z]+ )?spell\b/.test(at)) {
+    const sib = a.effects.find(x => x && x.op === 'gain_control');
+    if (sib && require('./gain_control').read(sib, a, def, null) && sib.rd.form === 'spell' && sib.rd.newTargets === 'may') return { form: 'by', by: 'gain_control' };
+  }
   if (/change the target of target instant or sorcery spell with a single target to this creature/.test(t)) return { form: 'to_self' };
   // T50: "change the target of target spell that targets only a single creature to this creature" (Muck Drubb): any spell (an
   // Aura spell too), not optional (must)

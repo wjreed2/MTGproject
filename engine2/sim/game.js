@@ -5395,7 +5395,8 @@ class Game {
       // one's counter mode is checked with its modes (legalModes)
       // (several counters: "counter target creature spell … if the gift was promised, instead counter target spell" (Long
       // River's Pull): any one of them with something to aim at will do)
-      const css = [], walkC = es => { for (const e of es || []) if (e) { if (e.op === 'counter_spell') css.push(e); else if (e.op === 'branch') walkC(e.sub); } };
+      // (T72: "counter that spell" is no target of its own; Invert Polarity's target is its gain_control's, form 'spell')
+      const css = [], walkC = es => { for (const e of es || []) if (e) { if ((e.op === 'counter_spell' && !(e.rd && e.rd.form === 'that')) || (e.op === 'gain_control' && e.rd && e.rd.form === 'spell')) css.push(e); else if (e.op === 'branch') walkC(e.sub); } };
       for (const r of d.statics) walkC(r.a.effects);
       if (css.length && !css.some(e => this.targetsAvailable([e], obj))) return null; }
     if (d.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') { if (!d.alternative.some(a => a.name === 'suspend') && !d.splice) this.skip(d.name, 'no mana cost (special cast only) — never cast'); return null; }
@@ -5791,6 +5792,12 @@ class Game {
       if (e.op === 'counter_spell' && e.rd && e.rd.form === 'target') {
         if (e.rd.upTo || !this.table) continue;
         if (!this.table.stack.some(it => it.obj !== obj && (it.kind !== 'spell' || (it.obj && it.obj.zone === 'stack')) && effects.counterFits(e, it, this))) return false;
+        continue;
+      }
+      // T72: "gain control of target spell" (read/gain_control.js form 'spell'): a spell on the stack other than this one
+      if (e.op === 'gain_control' && e.rd && e.rd.form === 'spell') {
+        if (!this.table) continue;
+        if (!this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj !== obj && it.obj.zone === 'stack' && (e.rd.kind !== 'noncreature' || !it.obj.def.types.has('creature')))) return false;
         continue;
       }
       const f = e.target && e.target.object;
