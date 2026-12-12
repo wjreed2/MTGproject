@@ -37,7 +37,7 @@ function stubD(answers, asked) {
 function pod(names, opts) {
   opts = opts || {};
   const asked = [];
-  const seats = [names, opts.opp || []].map((l, i) => ({ deck: sim.loadDeck(deckOf(l, i === 0 ? opts.cmd : null)), name: 'P' + (i + 1), pilot: i === 0 && opts.human ? makeHumanPilot(stubD(opts.human, asked)) : sim.makePilot({ interaction: 'fire' }) }));
+  const seats = [names, opts.opp || []].concat(opts.opp2 ? [opts.opp2] : []).map((l, i) => ({ deck: sim.loadDeck(deckOf(l, i === 0 ? opts.cmd : null)), name: 'P' + (i + 1), pilot: i === 0 && opts.human ? makeHumanPilot(stubD(opts.human, asked)) : sim.makePilot({ interaction: 'fire' }) }));
   const t = new Table(seats, { rng: sim.mulberry32(7), trace: true });
   if (opts.human) { t.games[0].isHuman = true; t.games[0].asked = asked; }
   for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
@@ -549,6 +549,74 @@ console.log('T15: an X paid in energy ("Pay X {E}"), life ("Pay X life" with {X}
     g.activate(o, rec, info); settle(t);
     const n = human ? 1 : h0;
     check(`  X=${n}: ${n} discarded, the top ${n} of the opponent's library exiled (and played from exile)`, g.you.graveyard.filter(x => ['Opt', 'Memnite'].includes(x.def.name)).length >= n && op.you.library.length === lib0 - n && (t.log || []).some(l => new RegExp('exile .*\\(P2\\)').test(l.text)), { gy: g.you.graveyard.map(x => x.def.name), lib: lib0 - op.you.library.length, asked: g.asked, log: (t.log || []).slice(-8).map(l => l.text), skips: [...g.skips.entries()].map(([k, v]) => k + ': ' + [...v].join('; ')) });
+  }
+}
+
+console.log('T54: "Reveal X <colour> cards from your hand" (the Martyrs): X cards of that colour shown as the cost (0 allowed), the effect reads X');
+for (const human of [false, true]) {
+  // Martyr of Sands: "{1}, Reveal X white cards from your hand, Sacrifice this creature: You gain three times X life."
+  const { t, g, put, lands } = pod(['Martyr of Sands', 'Alms', 'Silvercoat Lion', 'Lightning Bolt'], human ? { human: { reveal_x: 1 } } : {});
+  lands(1, 'Plains'); const o = put('Martyr of Sands'); for (const n of ['Alms', 'Silvercoat Lion', 'Lightning Bolt']) put(n, 'hand');
+  const rec = o.def.activated[0], rd = RA.read(rec.a, o.def);
+  if (!human) check('Martyr of Sands: "Reveal X white cards from your hand" read', !rd.unread && rd.parts.some(p => p.k === 'reveal_x' && p.colour === 'W'), rd.unread);
+  const info = quiet(g, () => g.activatable(o, rec));
+  check(`  ${human ? 'the person' : 'the AI'}: offered`, !!info, why(g, o, rec));
+  if (!info) continue;
+  const life0 = g.you.life, h0 = g.you.hand.length;
+  g.activate(o, rec, info); settle(t);
+  const n = human ? 1 : 2;   // two white cards in hand (Lightning Bolt is red); the person said 1
+  check(`  X=${n}: gains ${3 * n} life, the revealed cards stay in hand, Martyr sacrificed${human ? '; the person was asked X' : ''}`, g.you.life === life0 + 3 * n && g.you.hand.length === h0 && o.zone === 'graveyard' && (!human || g.asked.includes('reveal_x')), { life: g.you.life - life0, hand: g.you.hand.length - h0, zone: o.zone, asked: g.asked });
+}
+{ // Martyr of Spores: "{1}, Reveal X green cards …: Target creature gets +X/+X until end of turn." (a black card does not count)
+  const { t, g, put, lands } = pod(['Martyr of Spores', 'Llanowar Elves', 'Grizzly Bears', 'Alms']);
+  lands(1); const o = put('Martyr of Spores'); const hg = put('Hill Giant'); for (const n of ['Llanowar Elves', 'Grizzly Bears', 'Alms']) put(n, 'hand');
+  const rec = o.def.activated[0]; const info = quiet(g, () => g.activatable(o, rec));
+  check('Martyr of Spores: offered; X is the green cards in hand (2)', !!info && info.extra && info.extra.revealX && info.extra.revealX.max === 2, info && info.extra);
+  if (info) { g.activate(o, rec, info); settle(t); const ch = g.chars(hg); check('  Hill Giant (3/3) is 5/5 until end of turn', ch.power === 5 && ch.toughness === 5, { p: ch.power, t: ch.toughness }); }
+}
+{ // Martyr of Ashes: "{2}, Reveal X red cards …: This creature deals X damage to each creature without flying."; no red card: X = 0
+  const { t, g, put, lands } = pod(['Martyr of Ashes', 'Lightning Bolt', 'Alms'], { opp: ['Hill Giant', 'Ornithopter'] });
+  lands(2, 'Mountain'); const o = put('Martyr of Ashes'); put('Lightning Bolt', 'hand'); put('Alms', 'hand');
+  const op = t.games[1]; const ob = ['library', 'hand'].map(z => op.you[z].find(x => x.def.name === 'Hill Giant')).find(Boolean); op.move(ob, 'battlefield'); const of = ['library', 'hand'].map(z => op.you[z].find(x => x.def.name === 'Ornithopter')).find(Boolean); op.move(of, 'battlefield'); op.flush();
+  const rec = o.def.activated[0]; const info = quiet(g, () => g.activatable(o, rec));
+  if (info) { g.activate(o, rec, info); settle(t); }
+  check('Martyr of Ashes: X=1 (one red card): 1 damage to the opponent\'s Hill Giant, none to the flying Ornithopter', !!info && ob.damage === 1 && !(of.damage), { info: !!info, bears: ob.damage, thopter: of.damage, zone: ob.zone });
+}
+
+console.log('T54: processors: "Put a card an opponent owns from exile into that player\'s graveyard" (three seats: WHO)');
+{
+  const exileIn = (h, name) => { const c = ['library', 'hand'].map(z => h.you[z].find(x => x.def.name === name)).find(Boolean); h.move(c, 'exile'); h.flush(); return c; };
+  for (const human of [false, true]) {
+    const { t, g, put, lands } = pod(['Oracle of Dust', 'Opt'], Object.assign({ opp: ['Hill Giant'], opp2: ['Memnite'] }, human ? { human: { process: 'Memnite' } } : {}));
+    lands(2, 'Island'); const o = put('Oracle of Dust'); const mine = exileIn(g, 'Opt');
+    const [op, op2] = [t.games[1], t.games[2]];
+    const rec = o.def.activated[0], rd = RA.read(rec.a, o.def);
+    if (!human) {
+      check('Oracle of Dust: the processor cost is read', !rd.unread && rd.parts.some(p => p.k === 'process_opp'), rd.unread);
+      check('  only my own card in exile: not offered (a card an OPPONENT owns)', !can(g, o, rec) && /opponent owns in exile/.test(why(g, o, rec) || ''), why(g, o, rec));
+    }
+    const hg = exileIn(op, 'Hill Giant'), mn = exileIn(op2, 'Memnite');
+    const info = quiet(g, () => g.activatable(o, rec));
+    check(`  ${human ? 'the person' : 'the AI'}: offered with cards in two opponents' exile`, !!info, why(g, o, rec));
+    if (!info) continue;
+    const gy0 = g.you.graveyard.length;
+    g.activate(o, rec, info); settle(t);
+    const moved = human ? mn : [hg, mn].find(c => c.zone === 'graveyard');
+    const other = moved === hg ? mn : hg, ownerOf = c => (c === hg ? op : op2);
+    check(`  ${human ? 'the person chose Memnite (second opponent)' : 'the AI processed one'}: it is in ITS OWNER's graveyard, the other opponent's card stays exiled, my Opt stays exiled; then draw + discard`,
+      !!moved && moved.zone === 'graveyard' && ownerOf(moved).you.graveyard.includes(moved) && !g.you.graveyard.includes(moved) && other.zone === 'exile' && mine.zone === 'exile' && g.you.graveyard.length === gy0 + 1 && (!human || g.asked.includes('process')),
+      { hg: hg.zone, mn: mn.zone, mine: mine.zone, gy: g.you.graveyard.length - gy0, asked: g.asked });
+  }
+  { // Void Attendant: the Scion token; Cryptic Cruiser: tap target creature
+    const { t, g, put, lands } = pod(['Void Attendant', 'Cryptic Cruiser'], { opp: ['Hill Giant', 'Memnite', 'Opt'] });
+    lands(2); lands(3, 'Island'); const va = put('Void Attendant'), cc = put('Cryptic Cruiser'); const op = t.games[1];
+    exileIn(op, 'Memnite'); exileIn(op, 'Opt'); const hg = ['library', 'hand'].map(z => op.you[z].find(x => x.def.name === 'Hill Giant')).find(Boolean); op.move(hg, 'battlefield'); op.flush(); hg.tapped = false;
+    const i1 = quiet(g, () => g.activatable(va, va.def.activated[0])); const n0 = g.bf.filter(x => x.isToken).length;
+    if (i1) { g.activate(va, va.def.activated[0], i1); settle(t); }
+    check('Void Attendant: an Eldrazi Scion token; one opponent card processed', !!i1 && g.bf.filter(x => x.isToken && /Scion/.test(x.def.name)).length === n0 + 1 && op.you.graveyard.filter(x => ['Memnite', 'Opt'].includes(x.def.name)).length === 1, { i1: !!i1, gy: op.you.graveyard.map(x => x.def.name) });
+    const i2 = quiet(g, () => g.activatable(cc, cc.def.activated[0]));
+    if (i2) { g.activate(cc, cc.def.activated[0], i2); settle(t); }
+    check('Cryptic Cruiser: the opponent\'s Hill Giant tapped; the last exiled card processed', !!i2 && hg.tapped && op.you.exile.filter(x => ['Memnite', 'Opt'].includes(x.def.name)).length === 0, { i2: !!i2, tapped: hg.tapped });
   }
 }
 

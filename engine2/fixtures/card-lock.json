@@ -183,7 +183,6 @@
    "hash": "88668c032dcee62e6ac067a9b78a3feb811d7239",
    "problems": {
     "Aerial Surveyor": [
-     "the deck check never saw this work: Crew 2",
      "the deck check never saw this work: Whenever this Vehicle attacks, if defending player controls more lands than you, search your library for a basic Plains card, put it onto the battlefield tapped, then shuffle."
     ],
     "Born to Drive": [
@@ -437,8 +436,7 @@
     ],
     "Master of Cruelties": [
      "the deck check never saw this work: This creature assigns no combat damage this combat.",
-     "the engine can't yet do: This creature assigns no combat damage this combat.",
-     "the engine can't yet do: This creature can only attack alone."
+     "the engine can't yet do: This creature assigns no combat damage this combat."
     ],
     "Rakdos, Patron of Chaos": [
      "the deck check never saw this work: At the beginning of your end step, target opponent may sacrifice two nonland, nontoken permanents of their choice."
@@ -2695,7 +2693,6 @@
    "hash": "81a4d48248bcccb159d4d9a5e12bc012f48a9c5f",
    "problems": {
     "Aerial Surveyor": [
-     "the deck check never saw this work: Crew 2",
      "the deck check never saw this work: Whenever this Vehicle attacks, if defending player controls more lands than you, search your library for a basic Plains card, put it onto the battlefield tapped, then shuffle."
     ],
     "Armed and Armored": [
@@ -3513,8 +3510,7 @@
     ],
     "Master of Cruelties": [
      "the deck check never saw this work: This creature assigns no combat damage this combat.",
-     "the engine can't yet do: This creature assigns no combat damage this combat.",
-     "the engine can't yet do: This creature can only attack alone."
+     "the engine can't yet do: This creature assigns no combat damage this combat."
     ],
     "Rakdos Joins Up": [
      "the deck check never saw this work: Whenever a legendary creature you control dies, Rakdos Joins Up deals damage equal to that creature's power to target opponent."
@@ -3825,9 +3821,6 @@
     ],
     "Scute Swarm": [
      "the deck check never saw this work: Landfall — Whenever a land you control enters, create a 1/1 green Insect creature token."
-    ],
-    "Skybox Ferry": [
-     "the deck check never saw this work: Crew 2 (Tap any number of creatures you control with total power 2 or more: This Vehicle becomes an artifact creature until end of turn.)"
     ],
     "Titania, Voice of Gaea": [
      "the deck check never saw this work: At the beginning of your upkeep, if there are four or more land cards in your graveyard and you both own and control Titania, Voice of Gaea and a land named Argoth, Sanctum of Nature, exile them, then meld them into Titania, Gaea Incarnate.",

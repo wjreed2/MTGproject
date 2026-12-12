@@ -929,6 +929,17 @@ function keywordTriggers(def) {
   // record offered on the battlefield; Royal Warden: a graveyard ability beside the keyword's): Game#graveyardKeywordOptions runs
   // the printed keyword (702.84a), so the copies are dropped
   if (kw.has('unearth') && !def.kwStub) { const ue = /^unearth\b/i; kwOwnCopies(def, ue); for (const z of ['activated', 'gyAbilities', 'alternative']) if (def[z]) def[z] = def[z].filter(r => !ue.test(String(((r && r.a) || r || {}).text || '').trim())); }
+  // T54: the data's own spelled-out "Crew N" / "Saddle N" ACTIVATED record (Thundersteel Colossus, Trained Arynx: "Tap any number
+  // of creatures you control with total power N or more", unread as a cost): Game#crew / #saddle run the printed keyword
+  // (702.122a, 702.171a), so the copy goes, only when the keyword reads and its N is the record's
+  for (const k of ['crew', 'saddle']) if (kw.has(k) && !def.kwStub) {
+    let r = null; try { r = require('./read/keyword').kw1(def, k); } catch (_) { r = null; }
+    const n = r && !r.unread ? +r.param : NaN;
+    if (!Number.isFinite(n) || n < 1) continue;
+    const re = new RegExp('^' + k + ' ' + n + '(?!\\d)(?:\\s*\\([^)]*\\))?\\s*$', 'i');
+    if (def.activated) def.activated = def.activated.filter(x => !re.test(String(((x && x.a) || x || {}).text || '').trim()));
+    (def.abilities || []).forEach((a, i) => { if (a && a.kind === 'activated' && re.test(String(a.text || '').trim())) (def.rdKwSwap || (def.rdKwSwap = new Map())).set(i, null); });
+  }
   // Amplify N (POOLA, 702.38a): Game#_entered reveals and counts; the data's own 'Amplify N' replacement goes.
   if (kw.has('amplify')) kwOwnCopies(def, /^amplify\b/i);
   // Ripple N (POOLA, 702.60a): Game#cast (Game#ripple); the data's own 'Ripple N' cast trigger goes.
