@@ -3449,7 +3449,8 @@ const OPS = {
       if (h !== g) return OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' }, rd: Object.assign({}, rd, { who: null, key: rd.key + '|enchanted' }) }), ctx);
     }
     const sd = rd.who === 'exiled_owner' || rd.perOpp || rd.youMake || ((rd.who === 'chosen_player' || rd.who === 'chosen_opp') && ctx.chosenMaker === g) ? 'you' : side(e, ctx, 'you');
-    let n = F.quantity(g, rd.n || e.n, ctx, 1);
+    let n = rd.tpAmount ? (() => { const tp = ctx.tpPick && ctx.tpPick.get(e); if (!tp) return null; if (tp.opp && (tp.opp.dead || !tp.opp.game || tp.opp.game.eliminated)) return 0; return F.quantity(g, rd.n || e.n, Object.assign(Object.create(ctx), { tpNow: tp }), 1); })()   // T95 (Curious Herd): X counted for the target player
+      : F.quantity(g, rd.n || e.n, ctx, 1);
     if (rd.perOpp && n != null) n *= g.livingOpps().length;              // one for each opponent (Adeline)
     if (n == null && rd.die) n = 1 + Math.floor(g.rng() * rd.die);      // "equal to the result" with no roll before it: roll it
     if (sd !== 'you') {

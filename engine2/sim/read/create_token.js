@@ -278,9 +278,13 @@ function read(e, a, def, where, ptext, prev, effs) {
   // T22: "Create a number of … tokens equal to the number of creatures target player controls" (Will of the Mardu): the target
   // player is the amount's (effects.js handCountKey); you create them
   if (/^target_(?:player|opponent)$/.test((e.target && e.target.who) || '') && /^create\b/.test(t) && /\bequal to the number of [a-z ]+ target (?:player|opponent) controls\b/.test(t)) rd.youMake = true;
-  // T79: "Choose target opponent. You create X … tokens, where X is the number of artifacts that player controls" (Curious Herd:
-  // the opponent got them, X counted every opponent's): a target player only the amount uses is not modelled here: unread
-  if (/^target_(?:player|opponent)$/.test((e.target && e.target.who) || '') && /^choose target (?:player|opponent)\. you create\b/.test(t)) { rd.unread = 'you create, counted for the target player: ' + t.slice(0, 80); return rd; }
+  // T79/T95: "Choose target opponent. You create X … tokens, where X is the number of <noun> that player controls" (Curious Herd:
+  // the opponent got them, X counted every opponent's): you make them, X counted on the target player's battlefield
+  // (effects.js create_token: rd.tpAmount sets ctx.tpNow to the announced player); any other amount wording stays unread
+  if (/^target_(?:player|opponent)$/.test((e.target && e.target.who) || '') && /^choose target (?:player|opponent)\. you create\b/.test(t)) {
+    if (!/^choose target (?:player|opponent)\. you create x [^.]*?tokens?, where x is the number of [a-z ]+ that player controls\.?$/.test(t)) { rd.unread = 'you create, counted for the target player: ' + t.slice(0, 80); return rd; }
+    rd.youMake = rd.tpAmount = true;
+  }
   if (e.condition && /^each opponent attacking that player does the same\.?$/i.test(String(e.condition.text || '').trim()) && /^whenever enchanted player is attacked\b/.test(aw)) rd.sameForAttackers = rd.condRead = true;
   // T5: "Each player who controls an artifact or enchantment creates …" (Fade from History): only those players (runList
   // checks each seat's battlefield as it resolves); the clause is its own condition
