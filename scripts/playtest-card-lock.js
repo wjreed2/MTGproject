@@ -380,7 +380,7 @@ function sourceGapsB(def, mana, parseCost) {
     // read with the ability (a.rdMana): the spend restriction ("Spend this mana only …", "can't be spent to pay generic"), "you
     // don't lose this mana" (lasts), "If that mana is spent on a creature spell, it gains haste" (grant: Game#cast reads it),
     // and Nykthos' "Choose a color" (an add_mana read as colours 'choose': Game#sources builds perColour)
-    if (e.op === 'restriction' && rm && (rm.only || rm.lasts || e.restriction_kind === 'mana_persists')) continue;
+    if (e.op === 'restriction' && rm && (rm.only || rm.noGeneric || rm.lasts || e.restriction_kind === 'mana_persists')) continue;
     if ((e.op === 'branch' || e.op === 'restriction') && rm && rm.grant && rm.grant.branch === e) continue;   // (T23: Boseiju's restriction)
     if (e.op === 'choose' && (a.effects || []).some(x => x && x.op === 'add_mana' && x.rd && x.rd.colours === 'choose')) continue;
     if (e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => o.length === 1 && o[0].op === 'add_mana')) continue;

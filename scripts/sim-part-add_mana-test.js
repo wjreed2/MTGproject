@@ -392,6 +392,7 @@ SCRIPTS.rider = (r, label) => {
   const d = lifeOf(S.t).map((v, i) => v - life0[i]);
   if (r.lifeDelta) check(`${label}: life changes ${JSON.stringify(r.lifeDelta)} (seats me, op${r.seats === 3 ? ', op2' : ''})`, JSON.stringify(d) === JSON.stringify(r.lifeDelta), d);
   if (r.counter) check(`${label}: ${r.counter[1]} ${r.counter[0]} counter(s) on it`, ((S.card.counters || {})[r.counter[0]] || 0) === r.counter[1], S.card.counters);
+  if (r.counterRange) { const k = (S.card.counters || {})[r.counterRange[0]] || 0; check(`${label}: ${r.counterRange[1]} to ${r.counterRange[2]} ${r.counterRange[0]} counters on it (the roll's result)`, k >= r.counterRange[1] && k <= r.counterRange[2], S.card.counters); }
   if (r.drew != null) check(`${label}: draws ${r.drew}`, S.g.you.hand.length - (hand0 - 1) === r.drew, S.g.you.hand.length - (hand0 - 1));
   if (r.zone) check(`${label}: it is then in the ${r.zone}`, S.card.zone === r.zone, S.card.zone);
 };
