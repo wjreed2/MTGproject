@@ -371,7 +371,7 @@ class Game {
         const rk = e.op === 'restriction' ? R.restrictionKeywords(e, a) : null;
         if (rk) { for (const kw of rk) out.push({ src, e: { op: 'grant_keyword', keyword: kw, condition: unlessCond(e.condition) }, filter, self: !filter, cross: !!filter && (everyones(filter) || attachedAway(this, src, filter)) }); continue; }
         // standing combat permissions (read/grant_ability.js combatKws): keyword flags on what the grant names
-        if (e.op === 'grant_ability' && (GA.of(e, a, src.def).st || {}).kind === 'combat_kws') { for (const kw of GA.of(e, a, src.def).st.kws) out.push({ src, e: { op: 'grant_keyword', keyword: kw }, filter, self: !filter, cross: !!filter && (everyones(filter) || attachedAway(this, src, filter)) }); continue; }
+        if (e.op === 'grant_ability' && (GA.of(e, a, src.def).st || {}).kind === 'combat_kws') { for (const kw of GA.of(e, a, src.def).st.kws) out.push({ src, e: { op: 'grant_keyword', keyword: kw, condition: GA.of(e, a, src.def).st.condition || undefined }, filter, self: !filter, cross: !!filter && (everyones(filter) || attachedAway(this, src, filter)) }); continue; }
         // v7: a granted static ability ('All Slivers have "This creature gets +1/+1 as long as you control a Swamp."'): the grantees have it.
         if (e.op === 'grant_ability' && (GA.of(e, a, src.def).st || {}).kind === 'grant_static') {
           // The permanent that has the static is its source: "you" in it is that permanent's controller and "this creature"

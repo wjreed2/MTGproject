@@ -4598,6 +4598,15 @@ const OPS = {
         for (const x of e._kwNow) { did = !!OPS.grant_keyword(g, x, ctx) || did; if (ctx.announcing) break; }   // (one target, announced once)
         return did;
       }
+      case 'prepare_self': return prepareSelf(g, ctx);   // T52: "this creature becomes prepared" filed as a grant (read/grant_ability.js)
+      case 'lose_self': {   // T52 (read/grant_ability.js): "This creature loses defender until end of turn"
+        if (ctx.announcing) return false;
+        const o = ctx.src;
+        if (!o || o.zone !== 'battlefield') return skip(g, ctx, 'loses ' + rd.kws.join(' and ') + ': the permanent is gone');
+        (o.home || g).addMod(o, { loseKw: rd.kws, until: 'eot' });
+        g.note(`    ${o.def.name} loses ${rd.kws.join(' and ')} until end of turn`);
+        return true;
+      }
       case 'static_now': {
         let did = false;
         const T = g.table || g, was = T._curYourTurn;
