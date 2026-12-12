@@ -1141,7 +1141,7 @@ class Game {
     // Each zone change makes a new object (400.7): `moves` counts them. Last-known keywords, for "whenever a creature with
     // flying dies" (603.10): good while the card stays where it went (Game#hadKw).
     obj.moves = (obj.moves || 0) + 1;
-    if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj); obj.lastKw = new Set(lk.keywords); obj.lastPower = lk.power; obj.lastToughness = lk.toughness; obj.lastKwMove = obj.moves; obj.lki = TLV.snapshot(this, obj, F); }   // P27: what it was as it left (603.10a)
+    if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj); obj.lastKw = new Set(lk.keywords); obj.lastPower = lk.power; obj.lastToughness = lk.toughness; obj.lastKwMove = obj.moves; obj.lastAfterlife = lk.keywords.has('afterlife') ? this.kwParams(obj, 'afterlife') : null; obj.lki = TLV.snapshot(this, obj, F); }   // P27: what it was as it left (603.10a)
     // Leaving at the same time as others (a state-based check, a sweeper): they see each other leave (603.10a).
     { const T = this.table || this; if (obj.zone === 'battlefield' && to !== 'battlefield' && T.lookBack) T.lookBack.push({ obj, g: this }); }
     if (from === 'exile') { obj.onAdventure = false; obj.plotted = null; }
@@ -1236,6 +1236,7 @@ class Game {
       obj.level = 0; obj.wasCast = false; obj.sneakPaid = false; obj.castFromHand = false; obj.crewedKey = null; obj.unlocked = false;
       if (wasCreature && to === 'graveyard') { this.diedThisTurn++; this.turnLog('died').push({ def: obj.def, obj, token: !!obj.isToken, sub: obj.lastAnimSub0 || null }); }
       if (to === 'hand') this.toHandKey = this.turnKey;
+      this.turnLog('left').push({ def: backLeft || obj.def, creature: !!wasCreature, land: !!((backLeft || obj.def).types && (backLeft || obj.def).types.has('land')) });   // T110: 'creatures that left the battlefield under your control this turn'
       this.leftKey = this.turnKey;                                               // P53 revolt: a permanent left the battlefield under your control this turn
       if (this.table) this.table.leftAny = this.table.turnId(); else this.leftAny = this.turnKey;   // any permanent left the battlefield this turn (Sarevok)
       if (!((backLeft || obj.def).types && (backLeft || obj.def).types.has('land'))) { if (this.table) this.table.leftNonland = this.table.turnId(); else this.leftNonland = this.turnKey; }   // P53c void: a nonland permanent left the battlefield this turn (anyone's)
@@ -1272,7 +1273,7 @@ class Game {
     else this.you[to].push(obj);
     if (gzCounter && to === 'exile') obj.counters = Object.assign({}, obj.counters, { [gzCounter]: 1 });
     if (to === 'graveyard' && obj.def.isPermanent && !obj.isToken && !obj.isCopy) this.turnLog('gyPerm').push({ def: obj.def });
-    if (to === 'graveyard') this.turnLog(from === 'battlefield' ? 'gyBf' : 'gyNotBf').push({ def: obj.def, creature: !!(wasCreature || obj.def.isCreature) });   // P33d: "an enchantment was put into your graveyard from the battlefield this turn" (Kami of Transience), "three or more cards … from anywhere other than the battlefield" (Dimir Strandcatcher)   // P33d: "if you descended this turn" (a permanent card put into your graveyard)
+    if (to === 'graveyard') this.turnLog(from === 'battlefield' ? 'gyBf' : 'gyNotBf').push({ def: obj.def, creature: !!(wasCreature || obj.def.isCreature), from });   // P33d: "an enchantment was put into your graveyard from the battlefield this turn" (Kami of Transience), "three or more cards … from anywhere other than the battlefield" (Dimir Strandcatcher)   // P33d: "if you descended this turn" (a permanent card put into your graveyard)
     if (to === 'graveyard') { if (this.gyInKey !== this.turnKey) { this.gyInKey = this.turnKey; this.gyInTurn = 0; } this.gyInTurn++; }
     if (to === 'graveyard' && this._gyBatch && from === 'library' && !this._gyBatch.mill) this._gyBatch.events.push({ event: 'to_graveyard', obj });
     if (to === 'graveyard' && this._gyWatch !== false) this.emit('to_graveyard', this._gyBatch && from === 'library' ? { obj, from, batch: this._gyBatch } : { obj, from });   // (P46: the cards one action puts there from a library share a batch)
@@ -1808,7 +1809,7 @@ class Game {
     if (!trig) { const it = this.table && this.table.resolving; if (!it || !it.trigger || it.g !== this) return false; }
     return this.bf.some(o => o.def.rdSac && o.def.rdSac.trigTokens && !o.phased && !o.neutered && !o.faceDown);
   }
-  sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (this.trigTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be sacrificed (a triggered ability you control)`); return false; } if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) { this.sacTurn.words.add(w); if (!obj.isToken) (this.sacTurn.nontoken = this.sacTurn.nontoken || new Set()).add(w); } this.note(`sacrifice ${obj.def.name}`); this.move(obj, 'graveyard', { commanderChoice: true }); this.emit('sacrifice', { obj }); return true; }   // a commander: graveyard first, its owner chooses (903.9a)
+  sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (this.trigTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be sacrificed (a triggered ability you control)`); return false; } if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) { this.sacTurn.words.add(w); if (!obj.isToken) (this.sacTurn.nontoken = this.sacTurn.nontoken || new Set()).add(w); } this.note(`sacrifice ${obj.def.name}`); { const ctl = (this.table ? this.table.games : [this]).find(h => h.bf.includes(obj)) || this; ctl.turnLog('sac').push({ def: obj.def, token: !!obj.isToken, types: [...(this.isCreature(obj) ? new Set([...obj.def.types, 'creature']) : obj.def.types)] }); }   /* T110: 'permanents you've sacrificed this turn' (the player who controlled it; every seat's turn) */ this.move(obj, 'graveyard', { commanderChoice: true }); this.emit('sacrifice', { obj }); return true; }   // a commander: graveyard first, its owner chooses (903.9a)
   /** Can't this permanent be sacrificed to an effect of `by`'s? (read/sacrifice_forced.js def.rdSac: "This artifact can't be
    * sacrificed"; "Spells and abilities your opponents control can't cause you to sacrifice permanents", Sigarda.) */
   sacProtected(obj, by) {
@@ -1948,6 +1949,7 @@ class Game {
     if (Object.keys(put).length) { this.dirty(); if (this.table) this.table.crossDirty = true; if (this.isCreature(obj) && by.dmgKey) by.ctrCreatureKey = by.dmgKey(); if (put['+1/+1']) this.p11Key = this.dmgKey(); if (by.dmgKey) { const k = by.dmgKey(); if (this.isCreature(obj) && put['+1/+1']) by.p11ByKey = k; const was = obj.ctrPut && obj.ctrPut.by === by && obj.ctrPut.key === k ? obj.ctrPut : null; obj.ctrPut = { by, key: k, p11: !!put['+1/+1'] || !!(was && was.p11) }; } }   // (Sigardian Paladin, Fractal Tender, Beast: who put counters, this turn)   // (p11Key: "a +1/+1 counter was put on a permanent under your control this turn", Fairgrounds Trumpeter)   // P33d: "if you put a counter on a creature this turn"
     // one event per kind (kind-named triggers hear theirs); `bundle` is the whole event, `first` marks its first kind so a
     // "one or more counters" trigger (read/put_counter.js: trigger.rdOnce) triggers once for it (Aragorn's ruling)
+    if (put['+1/+1'] && this.isCreature(obj) && by.turnLog) by.turnLog('p11put').push({ n: put['+1/+1'], ctl: this, obj });   // T110: '+1/+1 counters you've put on creatures under your control this turn' (the player putting them)
     Object.keys(put).forEach((kind, i) => this.emit('counter_placed', { obj, kind, amount: put[kind], bundle: put, first: i === 0, by }));
     return put;
   }
@@ -2695,7 +2697,7 @@ class Game {
     for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && !o.tapped) (o.home && o.home.you ? o.home : this).emit('becomes_untapped', Object.assign({ obj: o, controller: 'you' }, extra || {}));
   }
   /** What entered and what died under your control during the current turn (whoever's turn it is). */
-  turnLog(kind) { const k = this.table ? this.table.turnId() : this.turnKey; if (!this._tl || this._tl.k !== k) this._tl = { k, died: [], entered: [], perm: [], leftGy: [], gyPerm: [], gyBf: [], gyNotBf: [], discarded: [] }; return this._tl[kind]; }
+  turnLog(kind) { const k = this.table ? this.table.turnId() : this.turnKey; if (!this._tl || this._tl.k !== k) this._tl = { k, died: [], entered: [], perm: [], leftGy: [], gyPerm: [], gyBf: [], gyNotBf: [], discarded: [], sac: [], left: [], p11put: [] }; return this._tl[kind]; }
   /** Does any trigger at the table wait for this event? (Cheap gate for events most games never use.) */
   listens(ev) {
     // From the decks' cards, once a game (tokens and granted triggers aside: none use these events).
@@ -2881,6 +2883,13 @@ class Game {
       if (evt.obj.afterlifeAt === mv) { /* the same death emitted again: one trigger */ }
       else if (!r) this.skip(evt.obj.def.name, 'afterlife not read');
       else { evt.obj.afterlifeAt = mv; for (let i = 0; i < (r.n || 1); i++) this.queue.push({ src: evt.obj, rec: AFTERLIFE_REC, evt: { obj: evt.obj, n: r.param, controller: 'you', event: 'dies' } }); }
+    }
+    // T110: granted afterlife N (an Aura's or a spell's "has / gain afterlife 1"): the instances it had as it left the battlefield
+    // beyond its printed ones (Game#kwParams as it last existed, 603.10a), each its own trigger with its own number
+    if (event === 'dies' && evt.obj && !evt.fwd && evt.obj.lastAfterlife && evt.obj.lastKwMove === evt.obj.moves) {
+      const o = evt.obj, mv = evt.objMoves != null ? evt.objMoves : o.moves, r = o.def.keywords.has('afterlife') && !o.neutered ? RKW.kw(o.def, 'afterlife') : null;
+      const granted = o.lastAfterlife.slice(r ? r.n || 1 : 0);
+      if (granted.length && o.afterlifeGrantAt !== mv) { o.afterlifeGrantAt = mv; for (const n of granted) { if (typeof n === 'number') this.queue.push({ src: o, rec: AFTERLIFE_REC, evt: { obj: o, n, controller: 'you', event: 'dies' } }); else this.skip(o.def.name, 'granted afterlife: its number not read'); } }
     }
     if (event === 'dies' && evt.obj && evt.obj.whenDies) {
       const w = evt.obj.whenDies, now = this.table ? this.table.turnId() : this.turnKey; evt.obj.whenDies = null;

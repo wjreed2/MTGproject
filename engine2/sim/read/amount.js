@@ -105,6 +105,7 @@ function turnTally(s) {
   if ((m = new RegExp('^(?:for each|the number of) (other )?(noncreature |creature )?spells? ' + TP_WHO + ' (?:have |has )?cast this turn$').exec(s)) && whoTurn(m[3]) !== 'opps') return { what: 'count', count: 'turn', tally: 'spells', kind: m[2] ? m[2].trim() : null, other: !!m[1], whose: whoTurn(m[3]) };
   if ((m = /^(?:for each|the number of) (creatures?|zubera) that died (under your control )?this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'died', sub: /^creature/.test(m[1]) ? null : m[1], whose: m[2] ? 'you' : 'each' };
   if ((m = new RegExp('^(?:for each|the number of) cards? ' + TP_WHO + ' (?:have |has |had )?discarded this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'discarded', whose: whoTurn(m[1]) };   // P35e (Game#discard: turnLog 'discarded')
+  if (/^for each (?:each )?player who lost life this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'playersLost', whose: 'each' };   // T110: every player, you too
   if (/^for each (?:of your opponents|opponent) who lost life this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'oppsLost', whose: 'opps' };
   // T6: "the total amount of noncombat damage dealt to your opponents this turn" (Chandra's Incinerator; Game#damageOpp ncHurtN)
   if (/^(?:x is )?the total amount of noncombat damage dealt to your opponents this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'oppsNcDmg', whose: 'opps' };
@@ -112,6 +113,19 @@ function turnTally(s) {
   // control this turn" (Smuggler's Share): the opponents whose own tally this turn is that high (drawnThisTurn; turnLog 'perm')
   if ((m = /^for each opponent who drew (one|two|three|four|five|\d+) or more cards this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'oppsDrew', min: num(m[1]), whose: 'opps' };
   if ((m = /^for each opponent who had (one|two|three|four|five|\d+) or more lands enter the battlefield under their control this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'oppsLands', min: num(m[1]), whose: 'opps' };
+  // T110: turn tallies kept per seat per turn (Game#turnLog, keyed by the table's turn: every seat's turn starts fresh).
+  // 'sac': permanents of a type sacrificed (Game#sacrifice; whose 'you' = you sacrificed them, 'each' = anyone);
+  // 'sacTypes': card types among them; 'left': permanents / creatures that left the battlefield under that player's control;
+  // 'p11put': +1/+1 counters you put on creatures you control; 'descended': permanent cards put into your graveyard (from
+  // anywhere); 'gyBf': cards of a type put into any graveyard from the battlefield; 'gyFrom': cards put into your graveyard from the named zones.
+  const TYPE = '(permanents?|creatures?|artifacts?|enchantments?|lands?|nonland permanents?|nontoken permanents?)';
+  if ((m = new RegExp('^(?:for each|the number of) ' + TYPE + " (you'?ve |you have )?sacrificed this turn$").exec(s))) return { what: 'count', count: 'turn', tally: 'sac', noun: m[1].replace(/s$/, ''), whose: m[2] ? 'you' : 'each' };
+  if ((m = /^for each card type among permanents you'?ve sacrificed this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'sacTypes', whose: 'you' };
+  if ((m = new RegExp('^(?:for each|the number of) ' + TYPE + ' that left the battlefield (under your control )?this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'left', noun: m[1].replace(/s$/, ''), whose: m[2] ? 'you' : 'each' };
+  if (/^(?:for each|the number of) \+1\/\+1 counters? you'?ve put on creatures (?:under your control|you control) this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'p11put', whose: 'you' };
+  if (/^the number of times you(?:'ve| have)? descended this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'descended', whose: 'you' };
+  if ((m = new RegExp('^(?:for each|the number of) ' + TYPE + ' (?:that (?:were|was) )?put into (?:graveyards|a graveyard) from the battlefield this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'gyBf', noun: m[1].replace(/s$/, ''), whose: 'each' };
+  if ((m = /^(?:for each|the number of) cards? (?:that (?:were|was) )?put into your graveyard from your (hand|library)(?: or (?:your )?(hand|library))? this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'gyFrom', zones: [m[1], m[2]].filter(Boolean), whose: 'you' };
   return null;
 }
 
@@ -266,6 +280,8 @@ function readOf(n) {
     { const fc = of.text && /\bthis way$/i.test(String(of.text).trim()) ? family(core('for each ' + String(of.text).trim())) : null; if (fc) return Object.assign(fc, { words: of.text }); }
     // T6: 'creature that died this turn' filed as a count (Blood for the Blood God!: "{1} less for each creature that died this
     // turn"): the turn's own record (count 'turn', every player's creatures)
+    // T110: 'died under your control this turn' filed with types ['creature'] (Body Count): the type is the noun of the words
+    { const t1 = of.text && (of.types || []).length === 1 && /^(?:died|left the battlefield|sacrificed)\b.*\bthis turn$/i.test(String(of.text).trim()) ? turnTally(core('for each ' + of.types[0] + ' that ' + String(of.text).trim().toLowerCase())) : null; if (t1 && (t1.whose !== 'you' || of.controller === 'you')) return Object.assign(t1, { words: of.text, t6: true }); }
     { const ft = of.text && /\bthis turn$/i.test(String(of.text).trim()) && !(of.types || []).length ? turnTally(core('for each ' + String(of.text).trim().toLowerCase())) : null; if (ft) return Object.assign(ft, { words: of.text, t6: true }); }
     // T6: 'that many' filed as a count (Elder Brain: "exile all cards from that player's hand, then they draw that many cards"): the step before's number
     if (/^that many$/i.test(String(of.text || '').trim())) return { what: 'carry', words: of.text, t6: true };
