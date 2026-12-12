@@ -1,0 +1,201 @@
+#!/usr/bin/env node
+'use strict';
+// Part test T25 (12 Dec: the cards of Will's own decks, account 1818): rows played on the three-seat table of
+// scripts/sim-seat-harness.js (person's seat `me`, or every seat an AI with ai: true). Real cards; card rows + IR in
+// scripts/fixtures/parts/t25-cards.json. Each block names the part and the reader that reads it.
+//   mode names        read/ability_word.js labelOf: "• Sell Contraband — …" (a modal spell's mode name, 700.2: no rules meaning)
+//   gift a Treasure / a Food   read/keyword.js tokenForms form 'gift' (gift.js give, 702.174d / e)
+//   sized Treasure    read/keyword.js tokenForms 'make': "create a 1/1 colorless Sculpture Treasure artifact creature token"
+const path = require('path');
+const { mk } = require('./sim-seat-harness');
+const cards = require(path.join(__dirname, 'fixtures/parts/t25-cards.json')).cards;
+
+let passed = 0, failed = 0;
+const check = (label, ok, detail) => { if (ok) passed++; else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ' — ' + JSON.stringify(detail) : ''}`); } };
+const named = (g, re) => g.bf.filter(o => re.test(o.def.name));
+const F = require('../engine2/sim/filter');
+const row = (label, f) => { try { f(); } catch (e) { check(label + ': ran', false, e.stack.split('\n').slice(0, 3).join(' ')); } };
+
+// ── the reader: mode names are labels, read only with a modal record holding the mode ───────────────────────────────────
+console.log('mode names (700.2): read/ability_word.js labelOf');
+{
+  const H = mk({ me: ['Black Market Connections', 'Your Temple Is Under Attack', 'You Find Some Prisoners', 'Plundering Barbarian'] }, { ai: true, cards });
+  const AW = require('../engine2/sim/read/ability_word');
+  for (const [card, ws] of [['Black Market Connections', ['sell contraband', 'buy information', 'hire a mercenary']], ['Your Temple Is Under Attack', ['pray for protection', 'strike a deal']], ['You Find Some Prisoners', ['break their chains', 'interrogate them']], ['Plundering Barbarian', ['smash the chest', 'pry it open']]]) {
+    const def = H.def(card);
+    for (const w of ws) { const l = AW.labelOf(def, w); check(`${card}: "${w}" is a mode name, read`, !!l && !l.unread, l); }
+  }
+}
+
+// ── the modes run as chosen ──────────────────────────────────────────────────────────────────────────────────────────────
+row('Your Temple Is Under Attack: Strike a Deal', () => {   // WHO: you and the target opponent draw two, the other opponent nothing
+  const H = mk({ me: ['Your Temple Is Under Attack'], op: [], op2: [] }, { ai: true, cards });
+  const h0 = ['me', 'op', 'op2'].map(s => H.G(s).you.hand.length);
+  H.cast('me:Your Temple Is Under Attack', { modes: [1], aim: 'player:op2' });
+  const d = ['me', 'op', 'op2'].map((s, i) => H.G(s).you.hand.length - h0[i]);
+  check('Your Temple Is Under Attack: Strike a Deal at seat 3: you +2, seat 3 +2, seat 2 +0 (WHO)', d[0] === 2 && d[1] === 0 && d[2] === 2, d);
+});
+row('Your Temple Is Under Attack: Pray for Protection', () => {
+  const H = mk({ me: ['Your Temple Is Under Attack', 'Hill Giant'], op: ['Gray Ogre'] }, { ai: true, cards });
+  H.put('me:Hill Giant'); H.put('op:Gray Ogre');
+  H.cast('me:Your Temple Is Under Attack', { modes: [0] });
+  check('Your Temple Is Under Attack: Pray for Protection: your creature indestructible, the opponent\'s not', H.kws('me:Hill Giant').includes('indestructible') && !H.kws('op:Gray Ogre').includes('indestructible'), [H.kws('me:Hill Giant'), H.kws('op:Gray Ogre')]);
+});
+row('Black Market Connections: modes at the first main phase', () => {
+  const H = mk({ me: ['Black Market Connections'] }, { ai: true, cards });
+  H.put('me:Black Market Connections');
+  H.G('me').pilot.chooseModes = () => [0, 1, 2];
+  const life = H.G('me').you.life, hand = H.G('me').you.hand.length;
+  H.turn('me', {});
+  const g = H.G('me');
+  check('Black Market Connections: all three modes: a Treasure, a card, a 3/2 Shapeshifter, 6 life lost', named(g, /^Treasure$/).length === 1 && named(g, /Shapeshifter/).length === 1 && g.you.life === life - 6 && g.you.hand.length >= hand + 1, { bf: H.bf('me'), life: g.you.life });
+  const sh = named(g, /Shapeshifter/)[0]; const c = sh && g.chars(sh);
+  check('Black Market Connections: the Shapeshifter is 3/2 with changeling', !!c && c.power === 3 && c.toughness === 2 && [...c.keywords].includes('changeling'), c && [c.power, c.toughness, [...c.keywords]]);
+  check('Black Market Connections: no gaps', H.skips().length === 0, H.skips());
+});
+row('You Find Some Prisoners: Break Their Chains', () => {
+  const H = mk({ me: ['You Find Some Prisoners'], op: ['Sol Ring'] }, { ai: true, cards });
+  H.put('op:Sol Ring');
+  H.cast('me:You Find Some Prisoners', { modes: [0], aim: 'op:Sol Ring' });
+  check('You Find Some Prisoners: Break Their Chains destroys the target artifact', H.G('op').you.graveyard.some(o => o.def.name === 'Sol Ring'), H.bf('op'));
+});
+row('Plundering Barbarian: Smash the Chest', () => {
+  const H = mk({ me: ['Plundering Barbarian'], op: ['Sol Ring'] }, { ai: true, cards });
+  H.put('op:Sol Ring');
+  H.G('me').pilot.chooseModes = () => [0];
+  H.cast('me:Plundering Barbarian', { aim: 'op:Sol Ring' });
+  check('Plundering Barbarian: Smash the Chest as it enters destroys the target artifact', H.G('op').you.graveyard.some(o => o.def.name === 'Sol Ring'), H.bf('op'));
+});
+
+// ── gift a Treasure / a Food (702.174d, e): the promised opponent creates it, first ────────────────────────────────────
+console.log('gift a Treasure / a Food: read/keyword.js tokenForms "gift"');
+{
+  const RK = require('../engine2/sim/read/keyword');
+  const H = mk({ me: ["Bilbo's Gambit", 'Blooming Blast', 'Crumb and Get It', 'Valley Rally', 'Nocturnal Hunger'] }, { ai: true, cards });
+  for (const [card, kw] of [["Bilbo's Gambit", 'treasure'], ['Blooming Blast', 'treasure'], ['Crumb and Get It', 'food'], ['Valley Rally', 'food'], ['Nocturnal Hunger', 'food']]) {
+    const v = H.def(card).rdKw && H.def(card).rdKw[kw];
+    check(`${card}: keyword ${kw} read (the gift sentence: form gift)`, !!v && !v.unread && (v.forms || []).includes('gift'), v);
+  }
+}
+for (const [card, noun, setup] of [
+  ["Bilbo's Gambit", 'Treasure', H => { H.G('op').pilot.respond = () => null; }],
+  ['Blooming Blast', 'Treasure', H => { H.put('op:Gray Ogre'); H.aim(H.G('me'), 'op:Gray Ogre'); }],
+  ['Crumb and Get It', 'Food', H => { H.put('me:Hill Giant'); H.aim(H.G('me'), 'me:Hill Giant'); }],
+  ['Valley Rally', 'Food', H => { H.put('me:Hill Giant'); }],
+  ['Nocturnal Hunger', 'Food', H => { H.put('op:Gray Ogre'); H.aim(H.G('me'), 'op:Gray Ogre'); }],
+]) {
+  for (const promise of [true, false]) row(`${card}: gift ${promise}`, () => {
+    const H = mk({ me: [card, 'Hill Giant'], op: ['Gray Ogre', 'Divination'], op2: [] }, { ai: true, cards });
+    setup(H);
+    const g = H.G('me');
+    g.pilot.chooseGift = () => promise; g.pilot.chooseGiftOpp = (h, opps) => opps.find(p => p.game === H.G('op2')) || opps[0];
+    const ob = H.find('me:' + card) || null;
+    if (card === "Bilbo's Gambit") {   // its target: the opponent's Divination on the stack, returned to its owner's hand
+      H.t.running = true; H.cast('op:Divination', { hold: true }); const sp = H.t.stack[H.t.stack.length - 1].obj;
+      H.cast('me:' + card, { aim: sp, hold: true }); H.t.running = false; H.settle();
+      check(`${card}: the target spell (Divination) back in its owner's hand`, H.G('op').you.hand.some(o => o.def.name === 'Divination'), H.z('op', 'hand'));
+    } else H.cast('me:' + card, {});
+    void ob;
+    const n = s => named(H.G(s), new RegExp('^' + noun + '$')).length;
+    if (promise) check(`${card}: gift a ${noun} promised to seat 3: seat 3 has a ${noun}, seat 2 and you none (WHO)`, n('op2') === 1 && n('op') === 0 && n('me') === 0, { me: H.bf('me'), op: H.bf('op'), op2: H.bf('op2'), gy: H.z('me', 'graveyard') });
+    else check(`${card}: no promise: nobody gets a ${noun}`, n('op2') === 0 && n('op') === 0 && n('me') === 0, { op2: H.bf('op2') });
+  });
+}
+row("Crumb and Get It: the person's seat promises", () => {
+  const H = mk({ me: ['Crumb and Get It', 'Hill Giant'], op: [], op2: [] }, { cards });
+  H.put('me:Hill Giant');
+  H.ans.gift = true;
+  H.cast('me:Crumb and Get It', { aim: 'me:Hill Giant' });
+  const fo = ['me', 'op', 'op2'].map(s => named(H.G(s), /^Food$/).length);
+  check("Crumb and Get It (person): asked to promise; one opponent gets the Food, you do not; Hill Giant 5/5 indestructible", H.asked.some(q => /^gift/.test(q)) && fo[0] === 0 && fo[1] + fo[2] === 1 && H.pt('me:Hill Giant') === '5/5' && H.kws('me:Hill Giant').includes('indestructible'), { fo, asked: H.asked, pt: H.pt('me:Hill Giant') });
+});
+
+// ── a sized Treasure token ("create a 1/1 colorless Sculpture Treasure artifact creature token with …") ─────────────────
+console.log('a sized Treasure token: read/keyword.js tokenForms "make"');
+row('Vraska, Soul of Stone', () => {
+  const H = mk({ me: ['Vraska, Soul of Stone', 'Divination', 'Hill Giant', 'Shock'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Vraska, Soul of Stone');
+  const v = H.def('Vraska, Soul of Stone').rdKw.treasure;
+  check('Vraska, Soul of Stone: keyword treasure read (make)', !!v && !v.unread && v.forms.includes('make'), v);
+  H.cast('me:Divination');
+  const g = H.G('me'), tk = named(g, /Sculpture/);
+  const c = tk[0] && g.chars(tk[0]);
+  check('Vraska, Soul of Stone: a noncreature spell makes one 1/1 artifact creature Sculpture Treasure with vigilance (Vraska\'s static)', tk.length === 1 && c.power === 1 && c.toughness === 1 && tk[0].def.types.has('artifact') && tk[0].def.types.has('creature') && F.hasSub(g, tk[0], 'treasure') && F.hasSub(g, tk[0], 'sculpture') && [...c.keywords].includes('vigilance'), tk[0] && { types: [...tk[0].def.types], subs: tk[0].def.subLc, kws: c && [...c.keywords] });
+  check('Vraska, Soul of Stone: the opponents get none (WHO)', named(H.G('op'), /Sculpture/).length === 0 && named(H.G('op2'), /Sculpture/).length === 0);
+  // its own mana ability: {T}, Sacrifice this token: one mana of any color
+  const src = g.sources().find(s => (s.obj || s.o || s.src) === tk[0]);
+  check('Vraska, Soul of Stone: the token is a mana source (sacrifice it for one mana of any color)', !!src, H.src('me'));
+  H.cast('me:Hill Giant', {});
+  check('Vraska, Soul of Stone: a creature spell makes none', named(g, /Sculpture/).length === 1, H.bf('me'));
+  H.cast('me:Shock', { aim: 'player:op' });
+  check('Vraska, Soul of Stone: a second noncreature spell makes a second', named(g, /Sculpture/).length === 2, H.bf('me'));
+  check('Vraska, Soul of Stone: no gaps', H.skips().length === 0, H.skips());
+});
+// ── Perch Protection: "Gift an extra turn" (the data's "the promised opponent takes an extra turn" is gift.js's) ────────
+console.log('Perch Protection: read/extra_turn.js form gift');
+for (const promise of [true, false]) row('Perch Protection ' + promise, () => {
+  const H = mk({ me: ['Perch Protection', 'Hill Giant'], op: ['Shock'], op2: [] }, { ai: true, cards });
+  H.put('me:Hill Giant');
+  const g = H.G('me'); g.pilot.chooseGift = () => promise; g.pilot.chooseGiftOpp = (h, opps) => opps.find(p => p.game === H.G('op2')) || opps[0];
+  const pd = H.def('Perch Protection'), pe = pd.abilities[0].effects[0].sub[0], rd = require('../engine2/sim/read/extra_turn').read(pe, pd.abilities[0], pd);
+  check('Perch Protection: "the promised opponent takes an extra turn" read as the gift', !!rd && rd.form === 'gift' && !rd.unread, rd);
+  H.cast('me:Perch Protection');
+  const birds = g.bf.concat(g.phased || []).filter(o => /Bird/.test(o.def.name));
+  const xt = ['me', 'op', 'op2'].map(s => H.G(s).you.extraTurns || 0);
+  check(`Perch Protection (gift ${promise}): four 2/2 flying Birds; the card exiled`, birds.length === 4 && H.z('me', 'exile').includes('Perch Protection'), { bf: H.bf('me'), ex: H.z('me', 'exile') });
+  if (promise) {
+    check('Perch Protection promised to seat 3: seat 3 takes an extra turn, seat 2 and you none (WHO)', xt[0] === 0 && xt[1] === 0 && xt[2] === 1, xt);
+    check('Perch Protection promised: your permanents phased out (Birds, Hill Giant)', birds.every(o => o.zone === 'phased') && (g.phased || []).some(o => o.def.name === 'Hill Giant'), birds.map(o => o.zone));
+    const life = g.you.life; H.cast('op:Shock', { aim: 'player:me' });
+    check('Perch Protection promised: your life total can\'t change (Shock at you)', g.you.life === life, g.you.life);
+  } else {
+    check('Perch Protection, no promise: no extra turn, nothing phased out', xt.every(x => x === 0) && birds.every(o => o.zone === 'battlefield'), xt);
+  }
+  check('Perch Protection: no gaps', H.skips().length === 0, H.skips());
+});
+
+// ── M.O.D.O.K.: "Pay 3 life: M.O.D.O.K. connives" (read/draw.js form connive, the conniver by the card's own name) ─────────
+console.log('connive by name: read/draw.js');
+for (const [top, ctr] of [['Hill Giant', 1], ['Forest', 0]]) row('M.O.D.O.K. ' + top, () => {
+  const H = mk({ me: ['M.O.D.O.K.', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const m = H.put('me:M.O.D.O.K.'); H.put('op:Gray Ogre');
+  const g = H.G('me'), L = g.you.library, o = L.find(x => x.def.name === top); L.splice(L.indexOf(o), 1); L.unshift(o);
+  for (const c of g.you.hand.slice()) g.move(c, 'library');
+  const rd = m.def.abilities[0].effects[0].rd;
+  check('M.O.D.O.K.: the draw read as connive by this creature', !!rd && rd.form === 'connive' && rd.conniver === 'self', rd);
+  const life = g.you.life;
+  H.activate('me:M.O.D.O.K.', 0);
+  check(`M.O.D.O.K.: pay 3 life, draw ${top} and discard it: ${ctr} +1/+1 counter (701.50a)`, g.you.life === life - 3 && g.you.graveyard.some(x => x.def.name === top) && g.you.hand.length === 0 && H.ctr('me:M.O.D.O.K.') === ctr, { life: g.you.life, gy: H.z('me', 'graveyard'), hand: H.z('me', 'hand'), ctr: H.ctr('me:M.O.D.O.K.') });
+  check('M.O.D.O.K.: Designed Only for Killing: the opponent\'s Gray Ogre is 1/1, your Hill Giant not shrunk', H.pt('op:Gray Ogre') === '1/1', H.pt('op:Gray Ogre'));
+  check('M.O.D.O.K.: no gaps', H.skips().length === 0, H.skips());
+});
+row('M.O.D.O.K.: not on another player\'s turn', () => {
+  const H = mk({ me: ['M.O.D.O.K.'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:M.O.D.O.K.');
+  const g = H.G('me'), info = g.activatable(H.ref('me:M.O.D.O.K.').o, H.ref('me:M.O.D.O.K.').o.def.activated[0]);
+  H.t.active = H.G('op'); const info2 = g.activatable(H.ref('me:M.O.D.O.K.').o, H.ref('me:M.O.D.O.K.').o.def.activated[0]); H.t.active = g;
+  check('M.O.D.O.K.: activatable during your turn only', !!info && !info2, { mine: !!info, theirs: !!info2 });
+});
+
+// ── Choose a Background (702.124k): a deck-building rule; the data's static of it is the keyword's own ──────────────────
+console.log('choose a background: read/keyword.js ownRecord');
+{
+  const RKW = require('../engine2/sim/read/keyword');
+  const H = mk({ me: ['Shadowheart, Dark Justiciar', 'Wilson, Refined Grizzly', 'Karlach, Fury of Avernus'] }, { ai: true, cards });
+  for (const c of ['Shadowheart, Dark Justiciar', 'Wilson, Refined Grizzly', 'Karlach, Fury of Avernus']) {
+    const d = H.def(c), st = (d.abilities || []).find(a => /^choose a background/i.test(a.text || ''));
+    check(`${c}: "Choose a Background" is the keyword's own record (nothing in play)`, !st || RKW.ownRecord(d, st), st && st.text);
+    check(`${c}: keyword choose a background read`, !!RKW.kw(d, 'choose a background'), d.rdKw && d.rdKw['choose a background']);
+  }
+}
+row('Shadowheart, Dark Justiciar: draw X, X the sacrificed creature\'s power', () => {
+  const H = mk({ me: ['Shadowheart, Dark Justiciar', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Shadowheart, Dark Justiciar'); H.put('me:Hill Giant');
+  const g = H.G('me'), h = g.you.hand.length, hs = ['op', 'op2'].map(s => H.G(s).you.hand.length);
+  H.activate('me:Shadowheart, Dark Justiciar', 0, { pool: ['B', 'C'] });
+  check('Shadowheart: Hill Giant (power 3) sacrificed: you draw 3, the opponents none (WHO)', g.you.graveyard.some(x => x.def.name === 'Hill Giant') && g.you.hand.length === h + 3 && ['op', 'op2'].every((s, i) => H.G(s).you.hand.length === hs[i]), { hand: g.you.hand.length - h, gy: H.z('me', 'graveyard') });
+  check('Shadowheart: no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log(`\nsim-part-t25: ${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

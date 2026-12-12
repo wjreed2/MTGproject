@@ -4838,6 +4838,8 @@ const OPS = {
   extra_turn(g, e, ctx) {
     const rd = e.rd || RXT.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'extra turn: ' + String(rd.unread).slice(0, 80)); }
+    // T25: the gift's extra turn is given by gift.js give() (its record is removed by gift.js parse): never here
+    if (rd.form === 'gift') { if (ctx.announcing) return false; return skip(g, ctx, 'extra turn: the gift\'s turn outside the gift (gift.js)'); }
     // T15: an additional beginning phase (500.8) goes into the turn being taken, right after its current phase
     if (rd.form === 'beginning') {
       if (ctx.announcing) return false;

@@ -19,6 +19,9 @@ const VERB = /\bextra turns?\b|\badditional (?:upkeep|beginning|end|combat)\b/;
 function readWords(s, e) {
   let m;
   s = s.replace(/^then /, '').replace(/^if [^,]*, /, '').replace(/^.*\band (?=(?:you )?take an extra turn\b)/, '').trim();
+  // T25: "the promised opponent takes an extra turn after this one": the data's copy of "Gift an extra turn" (702.174g); gift.js
+  // parse removes that record and give() gives the turn to the opponent chosen as the spell was cast (Perch Protection)
+  if (/^the promised opponent takes an extra turn after this one$/.test(s)) return { form: 'gift', who: 'promised', n: 1 };
   if ((m = /^(?:(you|target player|target opponent) )?takes? (an|one|two|three|four|five|\d+) extra turns? after this one(?: for each .+)?$/.exec(s))) {
     const who = !m[1] || m[1] === 'you' ? 'you' : m[1] === 'target player' ? 'target_player' : 'target_opponent';
     if (/ for each /.test(s)) return null;   // counted from coin flips / counters removed: those parts' words
