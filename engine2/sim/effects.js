@@ -4804,7 +4804,7 @@ const OPS = {
       // is rdKw.equip's. Gone, or no longer a legal target, and the ability does nothing.
       const src = ctx.src;
       const eq = src ? RKW.equipQualOf(src.def, ctx.equipText || e.text || (ctx.activated && /^equip\b/i.test(String(ctx.abilityText || '')) ? ctx.abilityText : null) || 'Equip') : null;   // (an equip announced without Game#activate's equipText: the ability's own words, 'Equip Wizard {1}')
-      const cands = eq ? g.bf.filter(o => g.isCreature(o) && o !== src && RKW.equipFits(g, eq, o) && legalTarget(g, o, { src })) : [];
+      const cands = eq ? g.bf.filter(o => o !== src && RKW.equipHost(g, eq, o) && legalTarget(g, o, { src })) : [];
       if (ctx.announcing) { chosen(g, e, ctx, () => (ctx.equipHost ? [ctx.equipHost] : cands.length ? g.pilot.chooseCreatures(g, cands.filter(o => o !== src.attachedTo), 1, 'attach', ctx).slice(0, 1) : [])); return false; }
       if (!wearable(src) || !eq) return false;
       // (the data gave some equips no target: then it is chosen now)

@@ -387,6 +387,7 @@ function sourceGapsB(def, mana, parseCost) {
     if (e.op === 'restriction' && rm && (rm.only || rm.noGeneric || rm.lasts || e.restriction_kind === 'mana_persists')) continue;
     if ((e.op === 'branch' || e.op === 'restriction') && rm && rm.grant && rm.grant.branch === e) continue;   // (T23: Boseiju's restriction)
     if (e.op === 'restriction' && rm && rm.freeze && !e.condition && RMANA.FREEZE_SELF.test(String(e.text || '').trim())) continue;   // (T58: "This land doesn't untap during your next untap step": Game#manaTapped freezes it)
+    if (e.op === 'reveal' && rm && rm.revealHand) continue;   // (T76: Metalworker's reveal: Game#sources counts and reveals the cards)
     if (e.op === 'choose' && (a.effects || []).some(x => x && x.op === 'add_mana' && x.rd && x.rd.colours === 'choose')) continue;
     if (e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => o.length === 1 && o[0].op === 'add_mana')) continue;
     if (e.op === 'branch' && e.condition && (e.sub || []).length && e.sub.every(x => x.op === 'add_mana') && RBr && RBr.flow(e.condition, 35)) continue;
