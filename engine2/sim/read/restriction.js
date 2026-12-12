@@ -1136,6 +1136,13 @@ function timingCard(r, def) {
   const text = String(r.text || ''), t = selfWords(text, def).replace(/\s*\([^)]*\)/g, '').trim();
   const tm = timingOf(text);
   if (tm) return tm.unread ? { timing: null, unread: text } : { form: 'cast', timing: tm };
+  // T129: "You may cast this spell as though it had flash if <state>" / "If <state>, you may cast this spell as though it had
+  // flash" / "This spell has flash as long as <state>" (Illusion Spinners, Crashing Tide, Graveyard Shift): a state the branch
+  // reader evaluates (Game#flashOk, F.condition as it is cast). A condition on the spell's own choices (its targets, X) is unread.
+  { const w = lc(text).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, '');
+    const m = /^you may cast this spell as though it had flash if (.+)$/.exec(w) || /^if (.+), you may cast this spell as though it had flash$/.exec(w) || /^this spell has flash as long as (.+)$/.exec(w);
+    if (m && !/\b(?:it targets|targets|x is|this spell|it'?s cast)\b/.test(m[1])) { const B = require('./branch'), c = { text: 'if ' + m[1] }; if (B.isRead(c) && B.read(c).k !== 'text') return { form: 'flash_if', timing: null, flashCond: c.text }; }
+    if (m) return { timing: null, unread: text }; }
   // Jace Reawakened, Serra Avenger: "You can't cast ~ during your first, second, or third turns of the game."
   if (/^you can'?t cast ~ during your first, second, or third turns of the game\.?$/.test(t)) return { form: 'cast', timing: { turn: null, when: null, step: null, attacked: false, notEarly: 3 } };
   if (ACT_TIMING.test(t)) {

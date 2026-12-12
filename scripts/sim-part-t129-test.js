@@ -240,5 +240,25 @@ row('Nikya of the Old Ways: its controller can\'t cast noncreature spells; creat
   check(L + ': d can cast Divination', canCast(H, d + ':Divination'));
 });
 
+// "You may cast this spell as though it had flash if <state>" / "This spell has flash as long as <state>" (Game#flashOk)
+// (Game#flashOk is where the person's seat is offered a spell at instant speed: live/legal.js instantSpell)
+const offTurn = (H, s, name) => { const g = H.G(s), ob = H.find(s + ':' + name, ['hand']) || H.put(s + ':' + name, 'hand'); return !!g.flashOk(ob.def, ob); };
+row('Illusion Spinners: flash only while its caster controls a Faerie (a Faerie of another seat does not count)', (H, a, d, e, L) => {
+  at(H, d, 'main1');
+  check(L + ': on d\'s turn, no Faerie: not castable', !offTurn(H, a, 'Illusion Spinners'));
+  H.put(d + ':Spellstutter Sprite'); at(H, d, 'main1');
+  check(L + ': d\'s Faerie does not count', !offTurn(H, a, 'Illusion Spinners'));
+  H.put(a + ':Spellstutter Sprite'); at(H, d, 'main1');
+  check(L + ': with its own Faerie: castable on d\'s turn', offTurn(H, a, 'Illusion Spinners'));
+  at(H, a, 'main1'); check(L + ': and on its own turn', offTurn(H, a, 'Illusion Spinners'));
+  noGap(H, L);
+});
+row('Crashing Tide: flash as long as its caster controls a Merfolk', (H, a, d, e, L) => {
+  H.put(e + ':Hill Giant'); at(H, e, 'main1');
+  check(L + ': no Merfolk, e\'s turn: not castable', !offTurn(H, a, 'Crashing Tide'));
+  H.put(a + ':Merfolk Looter'); at(H, e, 'main1');
+  check(L + ': with a Merfolk: castable on e\'s turn', offTurn(H, a, 'Crashing Tide'));
+});
+
 console.log(`sim-part-t129: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
