@@ -12,7 +12,7 @@
 //
 // Nothing here changes the game except `tapForMana` and the payment helpers.
 
-const { parseCost, cloneCost, planPayment, costsFor } = require('../sim/mana');
+const M = require('../sim/mana'); const { parseCost, cloneCost, planPayment, costsFor } = M;
 const { keyOf } = require('./stream');
 const F = require('../sim/filter');
 const { creatureExileEffect, exileCreatureTargets, spellOnly } = require('../sim/effects');
@@ -615,7 +615,7 @@ const COLOR_NAME = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green', C:
 /** Why the mana is not there: "needs {2}{U}{U}; you have 3 mana (no blue source untapped)". */
 function manaReason(g, cost, spendOn) {
   const srcs = g.sourcesFor(spendOn || null), have = g.available(spendOn || null), need = cost.generic + cost.pips.length;
-  const units = g.you.pool.concat(srcs.flatMap(s => s.units));
+  const units = (g.poolFor ? g.poolFor(spendOn || null) : g.you.pool).concat(srcs.flatMap(s => s.units));
   const missing = [...new Set(cost.pips.filter(p => !units.some(u => [...p].some(c => u.includes(c)))).flatMap(p => [...p]))];
   const short = need > have ? `you have ${have} mana available` : missing.length ? `no ${missing.map(c => COLOR_NAME[c] || c).join(' or ')} source untapped` : 'the colours do not work out';
   return `needs ${costText(cost)}; ${short}`;
@@ -798,17 +798,18 @@ function whyNotAbility(g, obj, rec) {
  */
 function payPlan(g, cost, spendOn, srcFilter) {
   let srcs = g.sourcesFor(spendOn || null);
+  const ok = g.poolOk ? g.poolOk(spendOn || null) : undefined;   // T122: restricted floating mana pays only what it may
   if (!(srcFilter && srcFilter.allowHand)) srcs = srcs.filter(s => !s.handCard);   // (P11b) a Spirit Guide in hand pays only when the person names it
   if (srcFilter) srcs = srcs.filter(srcFilter);
   // A spell whose effect depends on the mana spent on it (adamant, "if {G} was spent"): a payment that meets it, when one does.
   let base = null;
   // The sources are chosen to meet it; the colour each unit is spent as is still the person's (Game#settleSpent asks).
   if (spendOn && spendOn.def) for (const c2 of costsFor(spendOn.def, cost)) {
-    const strong = planPayment(c2, g.you.pool, srcs);
-    if (strong) { base = planPayment(cost, g.you.pool, srcs.filter(s => strong.tap.includes(s.id))) || strong; srcs = srcs.filter(s => strong.tap.includes(s.id)); break; }
+    const strong = planPayment(c2, g.you.pool, srcs, ok);
+    if (strong) { base = planPayment(cost, g.you.pool, srcs.filter(s => strong.tap.includes(s.id)), ok) || strong; srcs = srcs.filter(s => strong.tap.includes(s.id)); break; }
   }
-  if (!base) base = planPayment(cost, g.you.pool, srcs);
-  if (!base) base = g.planAlts ? g.planAlts(cost, srcs, s2 => planPayment(cost, g.you.pool, s2)) : null;   // (P9c) another mana ability of a source
+  if (!base) base = planPayment(cost, g.you.pool, srcs, ok);
+  if (!base) base = g.planAlts ? g.planAlts(cost, srcs, s2 => planPayment(cost, g.you.pool, s2, ok)) : null;   // (P9c) another mana ability of a source
   if (!base) return null;
   if (base.alt) return base;
   const others = g.you.hand.filter(o => o !== spendOn && !o.def.isLand && o.def.cost);
@@ -821,7 +822,7 @@ function payPlan(g, cost, spendOn, srcFilter) {
   };
   let best = base, bestScore = score(base);
   for (const id of base.tap) {
-    const alt = planPayment(cost, g.you.pool, srcs.filter(s => s.id !== id));
+    const alt = planPayment(cost, g.you.pool, srcs.filter(s => s.id !== id), ok);
     if (!alt) continue;
     const sc = score(alt);
     if (sc > bestScore) { best = alt; bestScore = sc; }
@@ -835,10 +836,14 @@ function tapForMana(g, obj, colour, ability) {
   if (!s || obj.zone !== 'battlefield') return `${obj.def.name} is not a mana source you can tap now`;
   // (P9c) A permanent with more than one mana ability (Game#sources `alts`): the person names one by its number (0 = the
   // first offered), or by a colour only another of them makes (Vivid Creek's "remove a charge counter: any color").
-  if (s.alts && s.alts.length) {
-    const all = [s].concat(s.alts), makes = (x, c) => x.units.some(u => u.includes(c)) || !!(x.linked && x.linked.colours.includes(c));
+  // T122: a mana ability whose mana has a spending restriction (Game#sources `limited`: Cavern of Souls, Delighted Halfling, Ancient
+  // Ziggurat) is one of them too, offered after the others: its mana goes into the pool with the restriction (mana.js tagUnit).
+  const lim = (s.limited || []).map(l => l.own).filter(x => x && x.only && x.units.length);
+  if ((s.alts && s.alts.length) || lim.length) {
+    const all = (s.units.length ? [s] : []).concat(s.alts || [], lim), makes = (x, c) => x.units.some(u => u.includes(c)) || !!(x.linked && x.linked.colours.includes(c));
     if (ability != null && all[+ability]) s = all[+ability];
     else if (colour && !makes(s, String(colour).toUpperCase())) s = all.find(x => !(x.input || 0) && !(x.inputPips || []).length && makes(x, String(colour).toUpperCase())) || s;
+    if (!s.units.length && all.length) s = all[0];
   }
   if ((s.input || 0) || (s.inputPips || []).length) return `${obj.def.name} needs mana put into it: the engine uses it when you pay`;
   if (!s.units.length) return `${obj.def.name} makes mana only for certain spells: the engine uses it when you pay for one`;
@@ -855,7 +860,7 @@ function tapForMana(g, obj, colour, ability) {
     const seats = [g].concat(g.livingOpps()), who = g.pilot.choosePlayerFor(g, seats, 'adds the mana', { src: obj });
     const h = who && who !== g && who.game && !who.game.eliminated ? who.game : null;
     if (h) {
-      const raw = s.units.slice();
+      const raw = s.units.map(u => M.tagUnit(u, M.srcRec(s)));   // T122: its restriction / snow go with it
       h.you.pool = h.you.pool.concat(raw);
       g.note(`tap ${obj.def.name} for mana: ${h.name} adds ${raw.map(u => (u.length > 1 ? '{' + u.split('').join('/') + '}' : '{' + u + '}')).join('')}`);
       if (!s.oneShot) g.manaTapped(s);
@@ -863,6 +868,7 @@ function tapForMana(g, obj, colour, ability) {
       return null;
     }
   }
+  units = units.map(u => M.tagUnit(u, M.srcRec(s)));   // T122: the mana keeps its restriction, snow source and rider in the pool
   g.you.pool = g.you.pool.concat(units);
   if (s.riders && g.manaRiders) g.manaRiders([s]);
   g.you.floatSrc = (g.you.floatSrc || []).concat(units.map(u => ({ u, obj })));     // where floating mana came from (Game#settleSpent)
