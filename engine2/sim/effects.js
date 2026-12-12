@@ -4462,6 +4462,10 @@ const OPS = {
       if (rd.from === 'exile' && o.zone !== 'exile') return false;
       const h = o.home || g;
       if (o.frontDef) { o.def = o.frontDef; o.frontDef = null; }
+      if (rd.front) {   // T66: "return it to the battlefield (front face up)": the card as itself, under its owner's control
+        h.move(o, 'battlefield'); if (o.zone !== 'battlefield') return false;
+        g.note(`    ${o.def.name} returns front face up`); ctx.last = [o]; return true;
+      }
       if (!o.def.backDef || o.def.layout !== 'transform') return false;
       const back = o.def.backDef; o.frontDef = o.def; o.def = back;
       h.move(o, 'battlefield'); if (o.zone !== 'battlefield') { if (o.frontDef) { o.def = o.frontDef; o.frontDef = null; } return false; }

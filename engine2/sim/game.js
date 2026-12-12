@@ -5290,10 +5290,13 @@ class Game {
     if (mode === 'back') {                                       // the other face of a modal double-faced card
       if (!obj.def.backDef || obj.frontDef) return null;
       const front = obj.def;
+      // T66: aftermath (702.127a): that half only from its owner's graveyard, and exiled as it leaves the stack
+      const after = !!(front.backDef.keywords && front.backDef.keywords.has('aftermath'));
+      if (after && (obj.zone !== 'graveyard' || !this.you.graveyard.includes(obj))) return null;
       obj.def = front.backDef;
       const r = this.castable(obj, 'hand');
       obj.def = front;
-      return r ? Object.assign(r, { mode: 'back' }) : null;
+      return r ? Object.assign(r, { mode: 'back' }, after ? { exileAfter: true } : {}) : null;
     }
     // Morph / megamorph / disguise: face down from hand for {3}, as a 2/2 creature spell with no name or mana cost.
     if (mode === 'facedown') {
