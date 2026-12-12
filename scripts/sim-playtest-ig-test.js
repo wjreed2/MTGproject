@@ -745,6 +745,20 @@ console.log("Warrior's Resolve condition");
   me.putCounters(h, { '+1/+1': 1 }, { by: me });
   check('it has one now: yes', C() === true);
 }
+// ───────────── Coalition Victory: "if you control a land of each basic land type and a creature of each color" (39, 12 Dec) ─────────────
+console.log('Coalition Victory condition');
+{
+  const { g, put } = pod([['Savannah Lions', 'Hill Giant', 'Craw Wurm', 'Vampire Nocturnus', 'Isleback Spawn'], ['Hill Giant']]);
+  const me = g[0];
+  const C = () => F.condition(me, { text: 'if you control a land of each basic land type and a creature of each color' }, { src: null });
+  for (const n of ['Plains', 'Island', 'Swamp', 'Mountain']) put(me, n);
+  for (const n of ['Savannah Lions', 'Hill Giant', 'Craw Wurm', 'Vampire Nocturnus', 'Isleback Spawn']) put(me, n);
+  check('no Forest: no', C() === false);
+  const f = put(me, 'Forest');
+  check('every basic land type and every colour: yes', C() === true);
+  me.move(me.bf.find(o => o.def.name === 'Isleback Spawn'), 'graveyard'); me.flush();
+  check('no blue creature: no', C() === false);
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
