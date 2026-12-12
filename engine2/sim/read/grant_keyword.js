@@ -228,7 +228,20 @@ function read(e, a, def) {
   // person (the AI casts at sorcery speed anyway). Not a keyword on a permanent: the static path grants nothing.
   if (rd.kw === 'flash' && kind === 'static') {
     const m = /\byou may cast ([a-z ]*?)spells as though they had flash\b/i.exec(at);
-    if (m) { rd.form = 'cast_flash'; rd.spellType = m[1].trim().toLowerCase() || null; return (e.rd = rd); }
+    if (m) {
+      rd.form = 'cast_flash'; rd.spellType = m[1].trim().toLowerCase() || null;
+      // T121: several kinds ("legendary spells and artifact spells", Gandalf the White; "Ally spells and artifact spells"): each
+      // word a card type, supertype, colorless / historic or a subtype (Game#flashOk spellTypes, any of them); a phrase that is
+      // not such a list was matched to no card at all: unread, never a permission for nothing
+      if (rd.spellType && / /.test(rd.spellType)) {
+        const ws = rd.spellType.replace(/ spells and /g, ' and ').split(' and ').map(w => w.trim());
+        const SUBS = new Set(require('../subtypes.json').map(x => String(x).toLowerCase()));
+        const ok = w => ['creature', 'noncreature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'colorless', 'historic', 'legendary'].includes(w) || SUBS.has(w);
+        if (ws.length > 1 && ws.every(ok)) { rd.spellTypes = ws; rd.spellType = ws[0]; }
+        else rd.unread = 'flash for these spells not read: ' + rd.spellType;
+      }
+      return (e.rd = rd);
+    }
   }
   // "You may cast [creature] spells this turn as though they had flash" (Alchemist's Refuge): a cast permission for this
   // turn (Game#flashOk); `spellType` the one card type it is limited to, or null for any spell
@@ -409,6 +422,11 @@ function read(e, a, def) {
     // Veil Piercer): 'hand_miracle' (Game#miracleGrant): `cardWord`, `cut` (generic mana taken off its mana cost)
     if (rd.kw === 'miracle' && kind === 'static' && (m = /^each ([a-z]+) card in your hand has miracle\. its miracle cost is equal to its mana cost reduced by \{(\d+)\}\.?$/.exec(wl))) {
       rd.form = 'hand_miracle'; rd.cardWord = m[1]; rd.cut = +m[2]; return (e.rd = rd); }
+    // T121: a fixed miracle cost: "Each instant and sorcery card in your hand has miracle {2}" (Lorehold, the Historian),
+    // "Nonland cards in your hand have miracle {0}" (Molecule Man): `cardWord` (the words, any of them), `cost`
+    if (rd.kw === 'miracle' && kind === 'static' && (m = /^(?:each )?([a-z]+(?: and [a-z]+)?) cards? in your hand ha(?:s|ve) miracle ((?:\{[^}]+\})+)\.?$/.exec(wl))) {
+      const ws = m[1].split(' and ');
+      if (ws.every(w => w === 'nonland' || ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'land'].includes(w))) { rd.form = 'hand_miracle'; rd.cardWord = ws; rd.cut = 0; rd.cost = m[2].toUpperCase(); return (e.rd = rd); } }
     // "Whenever you cast a Vampire creature spell, it gains bloodthirst 3." (Bloodlord of Vaasgoth): the spell cast has it as
     // it resolves and enters (effects spellGains, Game#_entered): 'spell_gains' with `n`
     if (rd.kw === 'bloodthirst' && kind === 'triggered' && (m = /^whenever you cast an? [a-z ]*?spell, (?:it|that spell) gains bloodthirst (\d+)\.?$/.exec(wl))) {

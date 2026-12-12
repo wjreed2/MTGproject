@@ -352,6 +352,10 @@ function staticOf(a, e, def) {
   // Anticipation, Sigarda's Aid, Raff Capashen), "Any player may cast Sliver spells …" (Quick Sliver), "The first creature
   // spell you cast each turn … can be cast as though it had flash" (Radagast): a cast permission (Game#flashOk)
   { const cf = castFlashOf(lc(a.text)) || (!/\b(as long as|if|during)\b/.test(lc(a.text)) && castFlashOf(lc(e.text))); if (cf) return cf; }   // (Kianne's "as long as its power is even": not read)
+  // T121: Aluren's flash, one permission with its free cast (read/restriction.js lock 'aluren', Game#spellCost): a cast permission
+  // for creature spells up to that mana value, any player, only while that table rule holds and only for a spell cast that way
+  { const al = /^any player may cast creature spells with mana value (\d+) or less without paying their mana costs and as though they had flash\.?$/.exec(lc(a.text).trim());
+    if (al && /^as though they had flash$/.test(lc(e.text).trim())) return { kind: 'cast_flash', spellTypes: ['creature'], anyPlayer: true, firstEachTurn: false, mvMax: +al[1], withLock: 'aluren' }; }
   if (/as though (it|they) had flash|any time you could cast an instant|can block an additional creature|have "?ward|has "?ward/.test(text)) return { kind: 'moot' };
   if (/nontoken creatures you control are forest lands in addition/.test(text)) return { kind: 'creature_forests' };   // Ashaya
   m = /each land is an? (plains|island|swamp|mountain|forest) in addition/.exec(text);
@@ -415,7 +419,7 @@ const FLASH_TYPES = new Set(['creature', 'noncreature', 'artifact', 'enchantment
 let _SUBS = null; const SUBS = () => _SUBS || (_SUBS = new Set(require('../subtypes.json').map(x => String(x).toLowerCase())));
 /** A standing permission to cast spells as though they had flash → { kind: 'cast_flash', spellTypes, anyPlayer, firstEachTurn } or null. */
 function castFlashOf(t) {
-  t = String(t || '').trim().replace(/\.$/, '');
+  t = String(t || '').trim().replace(/\.$/, '').replace(/^((?:any player|you) may cast [a-z]+) spells and ([a-z]+) spells as though/, '$1 and $2 spells as though');   // T121: "Dragon spells and artifact spells" (Renari)
   let m = /^(any player|you) may cast (?:([a-z]+(?: and [a-z]+)*) )?spells as though they had flash$/.exec(t), first = false;
   if (!m) { m = /^the first ([a-z]+) spell you cast each turn costs \{\d+\} less to cast and can be cast as though it had flash$/.exec(t); if (m) { m = [m[0], 'you', m[1]]; first = true; } }
   if (!m) return null;
@@ -733,7 +737,7 @@ function refiledSpellKw(e, a, def, k) {
   const RGK = require('./grant_keyword');
   const c = Object.assign({}, e, { op: 'grant_keyword' }); delete c.rd;
   const r = RGK.read(c, a, def);
-  if (!r || r.unread || (r.form !== 'spell_kw' && !(r.kw === 'fabricate' && r.n != null))) return false;   // (T37: 'Other nontoken creatures you control have fabricate 1', Cayth: a keyword grant to permanents)
+  if (!r || r.unread || (r.form !== 'spell_kw' && r.form !== 'hand_cycling' && r.form !== 'hand_miracle' && !(r.kw === 'fabricate' && r.n != null))) return false;   // (T37: 'Other nontoken creatures you control have fabricate 1', Cayth: a keyword grant to permanents)
   e.op = 'grant_keyword'; delete e.rd; RGK.read(e, a, def);
   return true;
 }

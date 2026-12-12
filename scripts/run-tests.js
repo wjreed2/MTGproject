@@ -216,6 +216,7 @@ const TESTS = [
   "sim-part-t104-test.js",
   "sim-part-t110-test.js",
   "sim-part-t114-test.js",
+  "sim-part-t121-test.js",
   "sim-part-t100-test.js",
   "sim-part-reveal-test.js",   // P45 reveal + look_at
   "sim-part-mill-test.js scripts/fixtures/parts/mill.json",   // P46 mill, scry, surveil

@@ -928,7 +928,9 @@ class Game {
     out = own;
     for (const s of T.games) {
       if (s === this || s.eliminated) continue;
-      for (const k of s.rules()[kind]) if (k.attached ? !!k.src.attachedTo && this.bf.includes(k.src.attachedTo) : everyones(k.filter)) { if (out === own) out = own.slice(); out.push(k.attached ? k : Object.assign({}, k, { g: s })); }   // g: the source's player, whom 'you' / 'your opponents' in its filter mean (P24b)
+      // (T121: an Aura or Equipment of another player's on a creature of this player's that just died: its "When this creature
+      // dies" is the creature's, controlled by this player (113.8, 603.10a looks back); Game#_emit checks lastHost exactly)
+      for (const k of s.rules()[kind]) if (k.attached ? (!!k.src.attachedTo && this.bf.includes(k.src.attachedTo)) || (!k.src.attachedTo && !!k.src.lastHost && k.src.lastHost.home === this && k.src.lastHost.zone !== 'battlefield') : everyones(k.filter)) { if (out === own) out = own.slice(); out.push(k.attached ? k : Object.assign({}, k, { g: s })); }   // g: the source's player, whom 'you' / 'your opponents' in its filter mean (P24b)
     }
     return (this._xg[kind] = out);
   }
@@ -4137,10 +4139,15 @@ class Game {
       // (or filed as a granted ability: read/grant_ability.js st 'cast_flash', spellTypes any of several words)
       const rd = e.op === 'grant_keyword' && e.rd && e.rd.form === 'cast_flash' ? e.rd : e.op === 'grant_ability' && e.rd && !e.rd.unread && e.rd.st && e.rd.st.kind === 'cast_flash' ? e.rd.st : null;
       if (!rd || !(mine || rd.anyPlayer) || !this.active(o, r)) continue;
-      const fit = w => (w === 'creature' ? def.isCreature : w === 'noncreature' ? !def.isCreature : w === 'colorless' ? !(def.colors || []).length : w === 'historic' ? !!def.isLegendary || def.types.has('artifact') || (def.subLc || []).includes('saga') : def.types.has(w) || (def.subLc || []).includes(w));
+      const fit = w => (w === 'creature' ? def.isCreature : w === 'legendary' ? !!def.isLegendary : w === 'noncreature' ? !def.isCreature : w === 'colorless' ? !(def.colors || []).length : w === 'historic' ? !!def.isLegendary || def.types.has('artifact') || (def.subLc || []).includes('saga') : def.types.has(w) || (def.subLc || []).includes(w));
       const ws = rd.spellTypes || (rd.spellType ? [rd.spellType] : null), w = ws ? ws[0] : null;
       if (ws && !ws.some(fit)) continue;
       if (rd.enchant && !new RegExp('\\benchant ' + rd.enchant + '\\b', 'i').test(def.text || '')) continue;
+      // T121: "Any player may cast creature spells with mana value 3 or less without paying their mana costs and as though they
+      // had flash" (read/grant_ability.js st.mvMax, st.withLock): one permission, so only a spell cast that free way (the
+      // table rule Game#spellCost applies to a card cast from hand or the command zone)
+      if (rd.mvMax != null && !((def.mv || 0) <= rd.mvMax)) continue;
+      if (rd.withLock && !(obj && (obj.zone === 'hand' || obj.zone === 'command') && this.table && this.table.locked(this, rd.withLock))) continue;
       if (rd.youOwn && obj && obj.home && obj.home !== this) continue;   // P1b: "cards you own" (Teferi, Mage of Zhalfir): not a card of another's cast from exile
       if (rd.firstEachTurn && (this.castKinds || {})[(w || 'spell') + ':' + now]) continue;
       return true;
@@ -5251,7 +5258,7 @@ class Game {
       if (alt && K2_ALT.has(mode)) { const kc = RKW.k2Cost(d, mode); if (kc) base = parseCost(kc.mana); }
       if (alt && P50_ALT.has(mode) && d.keywords.has(mode)) { const ac = RKW.altCost(d, mode); if (ac) base = parseCost(ac.mana);
         if (ac && ac.cut === 'commanderMv') { const mv = Math.max(0, ...[this.commander, this.commander2].filter(c => c && (c.zone === 'battlefield' || c.zone === 'command')).map(c => c.def.mv || 0)); base = Object.assign({}, base, { generic: Math.max(0, base.generic - mv), pips: base.pips.slice() }); } } }   // (unread: Game#castable refuses)   // granted flashback / escape: its mana cost or the grant's   // granted flashback: its mana cost
-    if (mode === 'miracle' && !d.alternative.some(a => a.name === 'miracle')) { const mg = this.miracleGrant(obj); if (mg) { base = cloneCost(d.cost); base.generic = Math.max(0, base.generic - mg.cut); } }   // T114: its mana cost reduced by {N}
+    if (mode === 'miracle' && !d.alternative.some(a => a.name === 'miracle')) { const mg = this.miracleGrant(obj); if (mg && mg.cost) base = parseCost(mg.cost); else if (mg) { base = cloneCost(d.cost); base.generic = Math.max(0, base.generic - mg.cut); } }   // T114: its mana cost reduced by {N}
     if (mode === 'mutate') { const ru = RKW.kw(d, 'mutate'); if (ru && ru.cost) base = parseCost(ru.cost); }   // K6b: the cost read/keyword.js reads
     if (mode === 'mayhem') { const rm = RKW.kw(d, 'mayhem'); base = rm && rm.cost ? parseCost(rm.cost) : this.grantedMayhem() ? cloneCost(d.cost) : parseCost(rm && rm.cost); }   // T67: granted (Green Goblin): its mana cost
     if (RETURN_ALT.has(mode)) { const rr = RKW.kw(d, mode); base = parseCost(rr && !rr.unread && rr.cost); }   // POOLA   // K6b: the cost read/keyword.js reads
@@ -8342,7 +8349,7 @@ class Game {
     for (const src of this.bf) if (!src.neutered && !src.blank && !src.phasedOut) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
       if (e.op !== 'grant_keyword') continue;
       const rd = RD_GK.read(e, rec.a, src.def);
-      if (rd.form === 'hand_miracle' && this.active(src, rec) && cardWordFits(obj.def, rd.cardWord)) return { cut: rd.cut, src };
+      if (rd.form === 'hand_miracle' && this.active(src, rec) && cardWordFits(obj.def, rd.cardWord)) return { cut: rd.cut, cost: rd.cost || null, src };   // T121: a fixed miracle cost ("has miracle {2}")
     }
     return null;
   }
@@ -9158,8 +9165,10 @@ function disturbFace(obj) {
  */
 /** T114: does a card fit the one word a hand grant names ("each land card", "each Sliver card", "each enchantment card")? */
 function cardWordFits(d, w) {
+  if (Array.isArray(w)) return w.some(x => cardWordFits(d, x));   // T121: "each instant and sorcery card": any of the words
   if (!d || !w) return false;
   if (w === 'nonland') return !d.isLand;
+  if (w === 'historic') return !!d.isLegendary || !!(d.types && d.types.has('artifact')) || (d.subLc || []).includes('saga');   // T121: Jo Grant (700.6)
   if (d.types && d.types.has(w)) return true;
   return (d.subLc || []).includes(w) || (d.keywords && d.keywords.has('changeling') && !['land', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'creature'].includes(w));
 }
