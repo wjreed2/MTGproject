@@ -28,7 +28,7 @@
 if (process.env.DBGF) require(process.env.DBGF);
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
-const RDS = { counter_spell: require('../engine2/sim/read/counter_spell'), copy_spell: require('../engine2/sim/read/copy_spell'), gain_control: require('../engine2/sim/read/gain_control') };   // (T72: gain_control_spell.json, control of a spell)
+const RDS = { counter_spell: require('../engine2/sim/read/counter_spell'), copy_spell: require('../engine2/sim/read/copy_spell'), gain_control: require('../engine2/sim/read/gain_control'), destroy: require('../engine2/sim/read/destroy') };   // (T72: gain_control_spell.json, control of a spell)
 const { makeHumanPilot } = require('../engine2/live/human');
 const fx = require('./fixtures/parts/counter_copy-cards.json').cards;
 const table = require(process.argv[2] ? require('path').resolve(process.argv[2]) : './fixtures/parts/counter_spell.json');
