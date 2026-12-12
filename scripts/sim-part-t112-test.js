@@ -132,5 +132,41 @@ row('Maestros Ascendancy, the person\'s seat: picks the creature; Lightning Bolt
   check(L + ': Bolt exiled', inZone(H, 'me:Lightning Bolt', 'exile'));
 });
 
+// ── "Any number of target players each lose 2 life and sacrifice a creature of their choice" (Priest of Forgotten Gods):
+// the sacrifice is by the players the lose_life chose on announcement (read/sacrifice_forced.js target_players_of) ──────
+const PR = 'Priest of Forgotten Gods';
+const nCre = (H, seat) => H.G(seat).bf.filter(o => o.def.isCreature).length;
+row('Priest of Forgotten Gods WHO (3 seats): op targets only op2: op2 loses 2 and sacrifices; me untouched; op adds BB and draws', { me: ['Hill Giant'], op: [PR, 'Llanowar Elves', 'Savannah Lions'], op2: ['Hill Giant', 'Grizzly Bears'] }, true, (H, L) => {
+  for (const s of ['op:' + PR, 'op:Llanowar Elves', 'op:Savannah Lions', 'me:Hill Giant', 'op2:Hill Giant']) H.put(s);
+  const op = H.G('op'), op2 = H.G('op2');
+  op.pilot.chooseTargetPlayers = (g, legal) => legal.filter(p => p.opp && p.opp.game === op2);
+  op.pilot.chooseSacrifice = (g, c, n) => c.filter(o => o.def.name !== PR).slice(0, n);
+  const life = { me: H.G('me').you.life, op: op.you.life, op2: op2.you.life }, hand = op.you.hand.length, meC = nCre(H, 'me');
+  const r = H.activate('op:' + PR, 0);
+  check(L + ': activated', r === true);
+  check(L + ': op paid two other creatures', inZone(H, 'op:Llanowar Elves', 'graveyard') && inZone(H, 'op:Savannah Lions', 'graveyard'));
+  check(L + ': op2 lost 2 and sacrificed Hill Giant', op2.you.life === life.op2 - 2 && inZone(H, 'op2:Hill Giant', 'graveyard'), [op2.you.life, H.bf('op2')]);
+  check(L + ': me untouched', H.G('me').you.life === life.me && nCre(H, 'me') === meC);
+  check(L + ': op lost no life and drew one', op.you.life === life.op && op.you.hand.length === hand + 1);
+  check(L + ': no gaps', H.skips().length === 0, H.skips());
+});
+row('Priest of Forgotten Gods: targets me and op2: both lose 2 and each sacrifices; nobody chosen, nobody sacrifices', { me: ['Hill Giant'], op: [PR, 'Llanowar Elves', 'Savannah Lions', 'Grizzly Bears'], op2: ['Hill Giant'] }, true, (H, L) => {
+  for (const s of ['op:' + PR, 'op:Llanowar Elves', 'op:Savannah Lions', 'me:Hill Giant', 'op2:Hill Giant']) H.put(s);
+  const op = H.G('op'); op.pilot.chooseSacrifice = (g, c, n) => c.filter(o => o.def.name !== PR).slice(0, n);
+  op.pilot.chooseTargetPlayers = (g, legal) => legal.filter(p => p.opp);
+  const l0 = H.G('me').you.life, l2 = H.G('op2').you.life;
+  check(L + ': activated', H.activate('op:' + PR, 0) === true);
+  check(L + ': me and op2 lost 2 and sacrificed', H.G('me').you.life === l0 - 2 && H.G('op2').you.life === l2 - 2 && inZone(H, 'me:Hill Giant', 'graveyard') && inZone(H, 'op2:Hill Giant', 'graveyard'));
+});
+row('Priest of Forgotten Gods, the person\'s seat: picks only op; op sacrifices, op2 does not', { me: [PR, 'Llanowar Elves', 'Savannah Lions'], op: ['Hill Giant'], op2: ['Hill Giant'] }, false, (H, L) => {
+  for (const s of ['me:' + PR, 'me:Llanowar Elves', 'me:Savannah Lions', 'op:Hill Giant', 'op2:Hill Giant']) H.put(s);
+  H.ans.sacrifice = ['Llanowar Elves', 'Savannah Lions'];
+  H.ans.targets = { seq: [['player:' + H.G('op').seat]] };
+  const l1 = H.G('op').you.life, l2 = H.G('op2').you.life;
+  check(L + ': activated', H.activate('me:' + PR, 0) === true);
+  check(L + ': op lost 2 and sacrificed', H.G('op').you.life === l1 - 2 && inZone(H, 'op:Hill Giant', 'graveyard'), [H.life(), H.asked.filter(q => /target/.test(q))]);
+  check(L + ': op2 untouched', H.G('op2').you.life === l2 && inZone(H, 'op2:Hill Giant', 'battlefield'));
+});
+
 console.log(`sim-part-t112: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
