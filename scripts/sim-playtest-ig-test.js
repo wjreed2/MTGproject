@@ -623,6 +623,30 @@ console.log('Evolved Spinoderm / So Tiny / Face of Divinity / Timber Paladin / S
   check('a land entered this turn: 4/4 trample', pt(ew) === '4/4' && me.hasKw(ew, 'trample'), pt(ew));
   for (const x of ['Evolved Spinoderm', 'So Tiny', 'Face of Divinity', 'Timber Paladin', "Cloud, Planet's Champion", 'Earth Rumble Wrestlers']) check(x + ': no condition flagged', !skipsOf(me, x).some(y => /condition/.test(y)), skipsOf(me, x));
 }
+// ───────────── Gray Harbor Merfolk / Hundred-Battle Veteran / Howling Galefang / Bride's Gown + Groom's Finery (39, 12 Dec) ─────────────
+console.log("Gray Harbor Merfolk / Hundred-Battle Veteran / Howling Galefang / Bride's Gown");
+{
+  const { g, put } = pod([['Gray Harbor Merfolk', 'Hundred-Battle Veteran', 'Howling Galefang', "Bride's Gown", "Groom's Finery", 'Bonecrusher Giant', 'Savannah Lions', 'Hill Giant'], ['Hill Giant']]);
+  const me = g[0];
+  const m = put(me, 'Gray Harbor Merfolk'); me.dirty();
+  check('no commander out: Merfolk 0/3', pt(m) === '0/3', pt(m));
+  const cmd = put(me, 'Grizzly Bears'); cmd.isCommander = true; me.dirty();
+  check('your creature commander out: 2/3', pt(m) === '2/3', pt(m));
+  const v = put(me, 'Hundred-Battle Veteran'), l = put(me, 'Savannah Lions'), h = put(me, 'Hill Giant');
+  v.counters = { '+1/+1': 1 }; l.counters = { shield: 1 }; me.dirty();
+  check('two kinds of counters: Veteran 5/3 (its own counter)', pt(v) === '5/3', pt(v));
+  h.counters = { stun: 1 }; me.dirty();
+  check('three kinds: +2/+4 (7/7)', pt(v) === '7/7', pt(v));
+  const gf = put(me, 'Howling Galefang'); me.dirty();
+  check('no Adventure card in exile: no haste', !me.hasKw(gf, 'haste'));
+  put(me, 'Bonecrusher Giant', 'exile'); me.dirty();
+  check('an Adventure card you own in exile: haste', me.hasKw(gf, 'haste'));
+  const bg = put(me, "Bride's Gown"); bg.attachedTo = l; me.dirty();
+  check('the Gown alone: Lions 4/1, no first strike', pt(l) === '4/1' && !me.hasKw(l, 'first strike'), pt(l));
+  const gr = put(me, "Groom's Finery"); gr.attachedTo = h; me.dirty();
+  check('the Finery on another creature: Lions 4/3 first strike, Giant deathtouch', pt(l) === '4/3' && me.hasKw(l, 'first strike') && me.hasKw(h, 'deathtouch'), pt(l));
+  for (const x of ['Gray Harbor Merfolk', 'Hundred-Battle Veteran', 'Howling Galefang', "Bride's Gown", "Groom's Finery"]) check(x + ': no condition flagged', !skipsOf(me, x).some(y => /condition/.test(y)), skipsOf(me, x));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {

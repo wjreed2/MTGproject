@@ -1297,6 +1297,10 @@ function evalRd(g, rd, ctx, src) {
     case 'host_gy': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; return (h.home || g).you.graveyard.length >= rd.n; }
     case 'host_auras': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const n = (g.table ? g.table.games : [g]).reduce((s, x) => s + x.bf.filter(o => o.attachedTo === h && o.def.isAura).length, 0); return CMP[rd.cmp](n, rd.n); }
     case 'self_auras': { if (!src) return undefined; const n = (g.table ? g.table.games : [g]).reduce((s, x) => s + x.bf.filter(o => o.attachedTo === src && o.def.isAura).length, 0); return CMP[rd.cmp](n, rd.n); }
+    case 'ctl_commander': return g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.isCommander || !!(o.stolen && o.stolen.card && o.stolen.card.isCommander)) && rd.types.some(ty => ty === 'creature' ? g.isCreature(o) : o.def.types.has(ty)));
+    case 'ctr_kinds': return new Set(g.bf.filter(o => g.isCreature(o)).flatMap(o => Object.entries(o.counters || {}).filter(([, v]) => v > 0).map(([k]) => k))).size >= rd.n;
+    case 'exile_adventure': return g.you.exile.some(o => o.def.layout === 'adventure');   // a player's exile holds the cards they own
+    case 'eq_named': return g.bf.some(o => o.def.isEquipment && lc(o.def.name) === rd.name && o.attachedTo && g.isCreature(o.attachedTo) && (o.attachedTo.home || g) === g);
     case 'self_idle': return src ? !src.attacking && !src.blocking : undefined;
     case 'lib_any': return (g.table ? g.table.games.filter(h => !h.dead) : [g]).some(h => h.you.library.length <= rd.n);
     case 'gy_any': return (g.table ? g.table.games : [g]).some(h => h.you.graveyard.length >= rd.n);
