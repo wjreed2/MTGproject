@@ -278,6 +278,13 @@ function classify(e, rd, w, at, def, a) {
     const chooser = !whole && /^(?:then )?(?:target player|target opponent|that player) exiles (?:a|an|one|two|three|x|up to (?:one|two|three|x)) [^.]*?\bfrom (?:their|his or her) graveyard\b/.test(w) ? 'owner' : undefined;
     // T26: "exile a card at random from your graveyard" (Arcane Bombardment, Kefka, Tersa): chosen at random, by nobody
     const random = !whole && /\bexile (?:an? |one |two |three )?[^.]*?\bat random from\b[^.]*\bgraveyards?\b/.test(w) || undefined;
+    // T70: "exile a nonland card at random from your graveyard" (Wondrous Crucible): the filter's words keep "at random"; the
+    // qualifier is the rest ("nonland card"), read here (rd.qual: the handler matches with these words, rd.ownQual)
+    if (random && /\bat random$/.test(lc(f.text))) {
+      const qt = lc(f.text).replace(/\s*\bat random$/, '').trim(), q = qt ? require('./filter').qualifierUnread(Object.assign({}, f, { text: qt })) : null;
+      if (q) { rd.unread = 'qualifier: ' + q; return set('unread'); }
+      rd.qual = qt || null; rd.ownQual = true;
+    }
     return set('graveyard', Object.assign(chooser ? { whose, whole, chooser } : { whose, whole }, random ? { random } : {}));
   }
 

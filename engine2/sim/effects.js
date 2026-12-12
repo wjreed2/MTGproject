@@ -940,8 +940,8 @@ const playerWho = e => { const w = e && e.target && e.target.who; return w === '
 // With no text of its own (older IR), "target_player" is the extractor's reading of "target player" — unless an effect before
 // it in the same ability already chose one (then it is "that player": announce's tpFollow).
 // a draw's own reading (read/draw.js) of who draws: several target players, a connive's creature, a chosen (not targeted) player
-const drawAnnounces = e => !!(e && (e.op === 'mill' && e.rd && e.rd.who === 'target_players') || e && e.op === 'draw' && e.rd && (e.rd.who === 'target_players' || (e.rd.form === 'connive' && /^targets?$/.test(e.rd.conniver || ''))));
-const drawNotPlayerTarget = e => !!(e && e.op === 'mill' && e.rd && e.rd.who === 'target_players') || !!(e && e.op === 'draw' && e.rd && e.rd.chooser !== 'other' && (e.rd.who === 'target_players' || e.rd.thatIs === 'chosen' || /^(?:chosen_opponent|chosen_player|you|each_player|each_opponent|each_other|that|controller|owner|opps_of|those)$/.test(e.rd.who || '') || (e.rd.form !== 'draw' && e.rd.form !== 'steal_draws')));
+const drawAnnounces = e => !!(e && (e.op === 'mill' && e.rd && e.rd.who === 'target_players') || e && e.op === 'search_library' && e.rd && e.rd.whose === 'aims' || e && e.op === 'draw' && e.rd && (e.rd.who === 'target_players' || (e.rd.form === 'connive' && /^targets?$/.test(e.rd.conniver || ''))));
+const drawNotPlayerTarget = e => !!(e && e.op === 'mill' && e.rd && e.rd.who === 'target_players') || !!(e && e.op === 'search_library' && e.rd && e.rd.whose === 'aims') || !!(e && e.op === 'draw' && e.rd && e.rd.chooser !== 'other' && (e.rd.who === 'target_players' || e.rd.thatIs === 'chosen' || /^(?:chosen_opponent|chosen_player|you|each_player|each_opponent|each_other|that|controller|owner|opps_of|those)$/.test(e.rd.who || '') || (e.rd.form !== 'draw' && e.rd.form !== 'steal_draws')));
 // rf1: an effect with no words of its own in an ability whose words never say "target" ("Whenever an opponent draws a card, they
 // lose 2 life": the data files "they" as target_opponent) targets nobody (115.1); it is the event's player (thatSeat), even one
 // with hexproof (702.11b)
@@ -4274,6 +4274,7 @@ const OPS = {
     const rd = e.rd || RSL.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'search: ' + rd.unread);
     if (rd.form === 'part') return !ctx.announcing && !!ctx.searchDid;     // read and done with the search sentence before it
+    if (rd.whose === 'aims' && ctx.announcing) { announceTargetPlayers(g, e, ctx, { count: { n: rd.tpN } }); return false; }
     if (rd.form === 'replace' || ctx.announcing) return false;
     if (rd.form === 'by') return OPS.play_from_zone(g, Object.assign({}, e, { op: 'play_from_zone', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' } }), ctx);
     if (rd.form === 'shuffle') { if (rd.ifSearched && !ctx.searched) return false; g.shuffle(g.you.library); g.note('    shuffles the library'); g.dirty(); return true; }
@@ -4301,6 +4302,7 @@ const OPS = {
     if (rd.whose === 'you') libs = [g];
     else if (rd.whose === 'each') libs = apnap(games);
     else if (rd.whose === 'opps') libs = apnap(games.filter(h => h !== g));
+    else if (rd.whose === 'aims') libs = apnap(((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null)).filter(h => h && !h.eliminated));
     else if (rd.whose === 'aim') {
       const tp = ctx.tpNow, s = side(e, ctx, 'opp1');
       const h = tp ? (tp.self ? g : tp.opp && !tp.opp.dead && tp.opp.game) : s === 'you' ? g : (oppsFor(g, s)[0] || {}).game;
@@ -7159,7 +7161,7 @@ function exileBy(g, e, ctx, rd) {
     }
     case 'graveyard': {
       if (ctx.announcing) return false;
-      const ff = Object.assign({}, f || {}, { zone: null, controller: null, all: null });
+      const ff = Object.assign({}, f || {}, { zone: null, controller: null, all: null }, rd.ownQual && 'qual' in rd ? { text: rd.qual } : {});
       if (rd.whose === 'you') {
         const cands = g.you.graveyard.filter(o => o !== ctx.src && F.matches(g, ff, o, ctx.src));
         const n = rd.whole ? cands.length : Math.min(cands.length, (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1);
@@ -8523,6 +8525,10 @@ function castFreeNow(g, cands, max, opts) {
   const order = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv);
   for (const o of order) {
     if (n >= max || g.over) break;
+    // T70: "Copy it. You may cast the copy" of a PERMANENT card (Wondrous Crucible; 707.10f: the copy of a permanent spell becomes a
+    // token): the copy is cast (Game#castCopyOf asks whether), the card itself stays where it is. (An instant or sorcery is
+    // still cast itself and exiled after: the same outcome.)
+    if (opts && opts.copy && o.def.isPermanent) { if (g.castCopyOf(o, opts.copy)) { n++; if (opts.record) opts.record.push(o); } continue; }
     if (g.pilot.mayCast ? !g.pilot.mayCast(g, o, 'free') : (!(opts && opts.force) && g.pilot.priority(g, o) <= 0)) continue;
     const info = g.castable(o, 'free');
     if (!info) continue;
@@ -8634,7 +8640,7 @@ function castNow(g, e, ctx, rd, ff) {
       ctx.castWay = []; const rec = [];
       let maxN = rd.max;   // T59: "up to X" (read/play_from_zone.js rd.max 'x'): the X this ability set (a die's table: ctx.x)
       if (maxN === 'x') { maxN = ctx.x != null ? ctx.x : g._runX; if (maxN == null) return skip(g, ctx, 'free cast: up to X, no X known'); }
-      const k = castFreeNow(g, cands, maxN, { exileAfter: rd.copyAfter || rd.exileAfter, record: rec });
+      const k = castFreeNow(g, cands, maxN, { exileAfter: rd.copyAfter || rd.exileAfter, record: rec, copy: rd.copyAfter ? cardName(ctx) : null });
       for (const o of rec) ctx.castWay.push({ obj: o, owner: (o.stolen && o.stolen.from) || (o.ownerCard && o.ownerCard.h) || o.owner || g, mv: o.def.mv || 0 });
       return k > 0;
     }

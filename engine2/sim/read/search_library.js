@@ -15,7 +15,7 @@
 //            'part'     the words were read with the search sentence before it (done there)
 //   whose    whose library: 'you' | 'aim' (the target player / opponent chosen as it went on the stack) | 'each' (each
 //            player, their own) | 'opps' (each opponent, their own) | 'controller' (its controller / owner: of the permanent
-//            the ability acted on) | 'that' (that player: the one the event or the earlier part is about)
+//            the ability acted on) | 'aims' (each of rd.tpN target players, their own) | 'that' (that player: the one the event or the earlier part is about)
 //   searcher 'owner' (the library's owner searches it) | 'you' (you search another player's library: Bribery, Praetor's Grasp)
 //   may      the searcher may choose not to search (701.23g: and may search even when the rest is impossible)
 //   zones    ['library'] or ['library', 'graveyard'] ("library and/or graveyard")
@@ -158,7 +158,7 @@ function qualOf(q, find) {
 }
 
 // ---------------------------------------------------------------------------------------------------- the search sentence
-const WHO_RE = /^(?:then )?(?:(you|each player|each opponent|each other player|target player|target opponent|that player|its controller|its owner|their controller|that creature's controller|that land's controller|they|he or she) )?(may )?(?:search|searches) /;
+const WHO_RE = /^(?:then )?(?:(you|target players|each player|each opponent|each other player|target player|target opponent|that player|its controller|its owner|their controller|that creature's controller|that land's controller|they|he or she) )?(may )?(?:search|searches) /;
 const ZONE_RE = /^(your|their|his or her|its controller's|its owner's|target player's|target opponent's|that player's|an opponent's|each player's|each opponent's) (library and\/or graveyard|graveyard and\/or library|library and graveyard|library|graveyard, hand, and library|graveyard, hand, and\/or library|hand and library|graveyard and library|graveyard|hand)\b/;
 const COUNT = '(up to )?(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|x|any number of|all|that many|\\d+)';
 const FIND_RE = new RegExp('^for ' + COUNT + ' (?:(.*?) )??(cards?)(.*?)(?=(?:,|\\.)? (?:and )?(?:then )?(?:reveal|put|puts|exile|exiles|shuffle|shuffles|cast|attach)\\b|, then|\\.|$)');
@@ -186,7 +186,7 @@ function searchWords(s, rd, e) {
   if (whoseW === 'your') { rd.whose = subj === 'you' ? 'you' : null; rd.searcher = 'owner'; }
   else if (/^(?:their|his or her)$/.test(whoseW)) {
     rd.searcher = 'owner';
-    rd.whose = { 'each player': 'each', 'each opponent': 'opps', 'each other player': 'opps', 'target player': 'aim', 'target opponent': 'aim', 'that player': 'that', 'its controller': 'controller', "that creature's controller": 'controller', "that land's controller": 'controller', 'its owner': 'controller', 'their controller': 'controller', they: 'that', 'he or she': 'that' }[subj] || null;
+    rd.whose = { 'target players': rd.tpN ? 'aims' : null, 'each player': 'each', 'each opponent': 'opps', 'each other player': 'opps', 'target player': 'aim', 'target opponent': 'aim', 'that player': 'that', 'its controller': 'controller', "that creature's controller": 'controller', "that land's controller": 'controller', 'its owner': 'controller', 'their controller': 'controller', they: 'that', 'he or she': 'that' }[subj] || null;
   } else if (subj === 'you' && /^(?:target player's|target opponent's)$/.test(whoseW)) { rd.whose = 'aim'; rd.searcher = 'you'; }
   else if (subj === 'you' && /^(?:its controller's|its owner's)$/.test(whoseW)) { rd.whose = 'controller'; rd.searcher = 'you'; }
   else if (subj === 'you' && whoseW === "that player's") { rd.whose = 'that'; rd.searcher = 'you'; }
@@ -427,8 +427,12 @@ function read(e, a, def, done) {
   // "For each card exiled this way, search that player's graveyard, hand, and library for … the same name as that card" (Reap
   // Intellect): every card the step before exiled names what may be found
   const perExiled = /^for each card exiled this way, /.test(s);
+  // T70: "Choose two target players. Each of them searches their library …" (Scheming Symmetry): whose 'aims', the players
+  // chosen as it went on the stack (601.2c; rd.tpN of them), each searching their own library
+  { const tp = /^each of them (?=(?:may )?searches )/.test(s) && /\bchoose (two|three|four) target players\. each of them (?:may )?searches\b/.exec(at);
+    if (tp) { rd.tpN = numOf(tp[1]); s = s.replace(/^each of them /, 'target players '); } }
   // the sentence of another op that this effect continues ("Destroy target land. Its controller may search …"): only from the search on
-  if (!/^(?:then )?(?:you |each player |each opponent |each other player |target player |target opponent |that player |its controller |its owner |their controller |that creature's controller |that land's controller |they |he or she )?(?:may )?search/.test(s)) {
+  if (!/^(?:then )?(?:you |target players |each player |each opponent |each other player |target player |target opponent |that player |its controller |its owner |their controller |that creature's controller |that land's controller |they |he or she )?(?:may )?search/.test(s)) {
     const k = s.search(/\b(?:then )?(?:you |each player |each opponent |each other player |target player |target opponent |that player |its controller |its owner |their controller |that creature's controller |that land's controller |they |he or she )?(?:may )?(?:search|searches) (?:your|their|his|its|target|that|an|each|the top)\b/);
     // "that player loses 3 life, searches their library" (Maralen of the Mornsong), "target player gains 2 life, then searches
     // their library" (Restorative Technique): the subject of the sentence searches
@@ -533,6 +537,16 @@ function parse(def) {
     // (inBy: modes another reading runs as ONE search, Dina's Guidance: the zone stays the searcher's choice)
     const walk = (effs, dn, inMode, inBy) => { for (const e of effs || []) { if (!e) continue; if (e.op === 'search_library') { e.rd = read(e, a, def, dn); if (inMode && !inBy && e.rd.to === 'choice' && e.rd.choices.includes(e.zone_to)) e.rd = Object.assign({}, e.rd, { to: e.zone_to, byMode: true }); } walk(e.sub, dn, inMode, inBy); if (e.then) walk([].concat(e.then), dn, inMode, inBy); if (e.else) walk([].concat(e.else), dn, inMode, inBy); if (e.modes && e.modes.options) { const by = require('./modal').read(e, a, def); for (const o of e.modes.options) walk([].concat(o), new Set(dn), true, !!(by && by.form === 'by' && by.first)); } } };
     walk(a.effects, done, false);
+    // T70: "You may A. If you don't, put a card from among them into your hand." (Planar Genesis) filed as two modes that
+    // read/modal.js reads as one may with its "or else" (rd.orElse, OPS.modal runs option 1 only when A was not done): the
+    // "if you don't" is the modal's, the pick after it is this part's
+    const orElse = effs => { for (const e of effs || []) { if (!e) continue;
+      if (e.modes && e.modes.options && e.modes.options.length === 2) { const m = require('./modal').read(e, a, def), o1 = [].concat(e.modes.options[1]);
+        if (m && m.orElse && o1[0] && o1[0].op === 'search_library' && o1[0].rd && /^pick: (?:if you don'?t|otherwise), /.test(o1[0].rd.unread || '')) {
+          const w = strip(clean(o1[0].text, def)).replace(/^(?:if you don'?t|otherwise), /, ''), rd = pickWords(w, { key: o1[0].rd.key, form: 'search' });
+          if (!rd.unread) { rd.orElse = true; o1[0].rd = rd; } } }
+      orElse(e.sub); if (e.then) orElse([].concat(e.then)); if (e.else) orElse([].concat(e.else)); } };
+    orElse(a.effects);
     // T27: the branch the data files after a by-type search ("if it's a land card" + "put it onto the battlefield"): done by the search
     const claim = list => { (list || []).forEach((e, i) => { if (!e) return; if (e.op === 'search_library' && e.rd && e.rd.to === 'byType') { const b = list[i + 1];
         if (b && b.op === 'branch' && new RegExp("^if it'?s an? " + e.rd.byType.type + ' card$', 'i').test(String((b.condition && b.condition.text) || '').trim()) && (b.sub || []).length === 1 && b.sub[0].op === 'play_from_zone')
