@@ -488,7 +488,9 @@ function read(e, a, def, where, cl, bw, prev, hd) {
     rd.to = 'each'; rd.each = { perms: { types: tm[1] === 'permanent' ? [] : [tm[1]], all: true, text: q || undefined }, players: null, ofAim: m[2] === 'opponent' ? 'opps' : 'all' };
   } else if (rd.from === 'each_src' && /^\s*to its (?:controller|owner)$/.test(toW)) { rd.to = 'player'; rd.player = 'src_ctl'; }   // Rakdos Charm: each to its own controller
   else if (who === 'you' || /^ ?(?:to )?you$|\bdamage to you\b/.test(toW) && !/\byou and\b|\bto you or\b/.test(toW)) rd.to = 'you';
-  else if (who === 'each_opponent' || (/\bto each opponent\b|\band each opponent\b/.test(toW) && !o.all)) {
+  // (T47, Viseling / Iron Maiden: "at the beginning of each opponent's upkeep, … deals X damage to that player" is the event's
+  // player, not each opponent, whatever the data's who says; as Sulfuric Vortex below)
+  else if ((who === 'each_opponent' && !(ref === 'evt' && /^\s*to that player(?:,|$)/.test(toW))) || (/\bto each opponent\b|\band each opponent\b/.test(toW) && !o.all)) {
     // "…deals that much damage to each other opponent" (Kediss): every opponent but the one the event is about
     if (/\beach other opponent\b|\beach opponent other than (?:that player|that opponent|the defending player)\b/.test(toW)) { rd.to = 'each'; rd.each = { perms: null, players: 'opps_but_evt' }; }
     else if (/\beach opponent other than\b/.test(toW)) { rd.unread = 'each other opponent'; return rd; }
