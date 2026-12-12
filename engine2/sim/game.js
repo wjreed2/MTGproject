@@ -5949,7 +5949,7 @@ class Game {
     for (const src of new Set(obj.paidWith)) for (const rec of src.def.manaAbilities || []) { const gr = (RM.ability(rec.a) || {}).grant; if (gr && (obj.def.types.has(gr.on) || (gr.on2 && obj.def.types.has(gr.on2))) && (!gr.sub || (obj.def.subLc || []).includes(gr.sub))) { if (gr.kw === 'uncounterable') { obj.uncounterable = true; this.note(`    ${obj.def.name} can't be countered (${src.def.name}'s mana)`); } else (obj.manaKw = obj.manaKw || []).push(gr.kw); } }   // T23 two types / uncounterable; T25 a subtype
     obj.spentAs = info.mode === 'free' && !obj.paidAs ? [] : this.settleSpent(obj, info.plan, info.cost);     // "if {G} was spent to cast this spell" (filter.js)
     obj.phyLife = info.mode === 'free' && !obj.paidAs ? 0 : ((info.cost && info.cost.phy) || []).length;   // Phyrexian symbols paid with life (compleated, 702.150a)
-    this.notePlayFrom(castFrom);
+    this.notePlayFrom(castFrom, true);
     obj.castFrom = castFrom; obj.castMode = info.mode || 'hand'; obj.gainedKws = null;   // (T24: what a cast trigger gave the last cast: effects spellGains)
     if ((info.mode === 'warp' || info.liveMode === 'warp') && !obj.castCopy) { if (this.table) this.table.warped = this.table.turnId(); else this.warped = this.turnKey; }   // P53c void: a spell was warped this turn
     obj.castInMain = (!this.table || this.table.active === this) && /^main/.test(this.phase || '');   // addendum (filter.js)
@@ -6596,7 +6596,7 @@ class Game {
     return [...out];
   }
   /** The zones this player played a card from this turn (a land played or a spell cast): Visions of Phyrexia, Spider-Man 2099. */
-  notePlayFrom(z) { const k = this.dmgKey(); if (!this.playFrom || this.playFrom.k !== k) this.playFrom = { k, zones: new Set() }; this.playFrom.zones.add(z); }
+  notePlayFrom(z, cast) { const k = this.dmgKey(); if (!this.playFrom || this.playFrom.k !== k) this.playFrom = { k, zones: new Set(), cast: new Set() }; this.playFrom.zones.add(z); if (cast) this.playFrom.cast.add(z); }
   playLand(obj, opts) {
     // A modal double-faced card played as its land face.
     if (opts && opts.back && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
@@ -7077,6 +7077,7 @@ class Game {
   activate(obj, rec, info) {
     this.exercise(obj.def);
     this.noteActTypes(obj, false, 0);   // T37 (Tezzeret's first ability each turn)
+    if (obj.zone === 'graveyard') this.gyActKey = this.dmgKey();   // Laboratory Drudge: an ability of a card in a graveyard activated this turn
     const a = rec.a, c = a.cost || {}, rd = RA.read(a, obj.def);
     obj.used = obj.used || {};
     obj.used['a' + rec.idx] = this.turnKey;

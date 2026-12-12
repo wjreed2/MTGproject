@@ -1021,6 +1021,19 @@ console.log('Crimson Honor Guard / Skullcage conditions');
   }
 }
 
+// ───────────────────────────── Laboratory Drudge condition ─────────────────────────────
+console.log('Laboratory Drudge condition');
+{
+  const { t, g, put } = pod([['Hill Giant', 'Forest'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0];
+  const c = { text: "if you've cast a spell from a graveyard or activated an ability of a card in a graveyard this turn" };
+  check('Laboratory Drudge: nothing from a graveyard: false', F.condition(me, c, {}) === false);
+  const f = put(me, 'Forest', 'graveyard'); me.playLand(f); me.flush();
+  check('…a land played from the graveyard is no spell cast: false', f.zone === 'battlefield' && F.condition(me, c, {}) === false, f.zone);
+  me.notePlayFrom('graveyard', true);
+  check('…a spell cast from the graveyard: true', F.condition(me, c, {}) === true);
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
