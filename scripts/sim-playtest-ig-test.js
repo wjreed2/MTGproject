@@ -946,6 +946,31 @@ console.log('Visions of Phyrexia / Spider-Man 2099 conditions');
   check('…a land played from exile: Visions false, Spider-Man true', i.zone === 'battlefield' && F.condition(me, vis, {}) === false && F.condition(me, spd, {}) === true, i.zone);
 }
 
+// ───────────────────────────── attacked-with-a-kind conditions ─────────────────────────────
+console.log('Avengers Assemble! / Deepway Navigator conditions');
+{
+  const { t, g, put } = pod([['Hill Giant', 'Coral Merfolk x3', 'Skyward Spider'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0], op = g[1];
+  const dn = { text: 'As long as you attacked with three or more Merfolk this turn' };
+  const av = { text: 'if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn' };
+  const ms = [put(me, 'Coral Merfolk'), put(me, 'Coral Merfolk'), put(me, 'Coral Merfolk')]; const hg = put(me, 'Hill Giant');
+  for (const o of ms.concat(hg)) o.sick = false;
+  check('no attack yet: Deepway false', F.condition(me, dn, {}) === false);
+  attackWith(t, me, [[ms[0], op], [ms[1], op], [hg, op]]);
+  check('…two Merfolk and a Giant attacked: Deepway still false', F.condition(me, dn, {}) === false);
+  check('…no Hero attacked or entered: Avengers false', F.condition(me, av, {}) === false);
+  put(me, 'Skyward Spider');
+  check('…a Hero entered under your control: Avengers true', F.condition(me, av, {}) === true);
+}
+{
+  const { t, g, put } = pod([['Hill Giant', 'Coral Merfolk x3'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0], op = g[1];
+  const ms = [put(me, 'Coral Merfolk'), put(me, 'Coral Merfolk'), put(me, 'Coral Merfolk')];
+  for (const o of ms) o.sick = false;
+  attackWith(t, me, ms.map(o => [o, op]));
+  check('…three Merfolk attacked: Deepway true', F.condition(me, { text: 'As long as you attacked with three or more Merfolk this turn' }, {}) === true);
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {

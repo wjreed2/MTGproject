@@ -177,6 +177,7 @@ const READ = [
   [/^if (?:it'?s|it was|that card is|it is) an? ([a-z]+) card$/, m => ({ k: 'card_type', sub: m[1] })],   // Oathkeeper, Takeno's Daisho: "if it's a Samurai card" (a subtype; the card types above)
   [/^if it had (?:a counter|counters|one or more counters) on it$/, () => ({ k: 'lki_ctr' })],   // Leader's Talent: as it last existed
   [/^level (\d+); (if .+)$/, (m, t, raw) => { const r = readText(String(raw).replace(/^level \d+;\s*/i, '')); return r.k === 'text' ? null : { k: 'and', parts: [{ k: 'class_lvl', n: +m[1] }, r] }; }],   // a Class level's trigger, its level filed with the condition (Leader's Talent)
+  [/^(?:as long as|if) you attacked with (an?|\w+ or more) ([a-z]+) this turn$/, m => { const n = /^an?$/.test(m[1]) ? 1 : num(m[1].split(' ')[0]); if (n == null || /^(?:creatures?|tokens?|nontoken|artifacts?)$/.test(m[2])) return null; return { k: 'atk_sub', n, sub: m[2] === 'merfolk' ? 'merfolk' : m[2].replace(/(?<=o)es$|s$/, '') }; }],   // Avengers Assemble! (a Hero), Deepway Navigator (three or more Merfolk)
   [/^if you didn'?t play a card from exile this turn$/, () => ({ k: 'played_from', zone: 'exile', neg: true })],   // Visions of Phyrexia
   [/^if you'?ve played a land or cast a spell this turn from anywhere other than your hand$/, () => ({ k: 'played_from', notZone: 'hand' })],   // Spider-Man 2099
   [/^if its power was different from its base power$/, () => ({ k: 'lki_pow_diff' })],   // Jason Bright: as it last existed
@@ -341,6 +342,7 @@ const READ = [
   // P33b: exact wordings an older catch-all (WORDS 108, "if a …") would otherwise hold: "if a Bird, Frog, Otter, or Rat entered
   // the battlefield under your control this turn" (Lilypad Village), "if a non-Skeleton creature died under your control this
   // turn" (Cult Conscript), "if a card left your graveyard this turn" (Essence Anchor)
+  [/^if an? ([a-z]+) entered the battlefield under your control this turn$/, (m, t, raw) => entered(1, m[1], raw)],   // one kind (Avengers Assemble!'s second half)
   [/^(?:activate only )?if an? ([a-z]+(?:, [a-z]+)*,? or [a-z]+) entered the battlefield under your control this turn$/, (m, t, raw) => entered(1, m[1], raw)],
   [/^(?:activate only )?if an? non-?([a-z]+) creature died under your control this turn$/, m => ({ k: 'turn', what: 'died_yours_non', sub: m[1] })],
   [/^(?:activate only )?if (?:a card|(\w+) or more cards) left your graveyard this turn$/, m => (m[1] && num(m[1]) == null ? null : { k: 'turn', what: 'left_gy', n: m[1] ? num(m[1]) : 1 })],

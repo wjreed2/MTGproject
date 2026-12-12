@@ -8573,6 +8573,7 @@ class Game {
       this.note(`attack with ${summarise(attackers.map(o => o.def.name))}`);
       this.attackedThisTurn = true;
       if (attackers.some(o => o.isToken)) this.attackedTokenKey = this.turnKey;   // T20: "during any turn you attacked with a token" (Neyali)
+      this.attackersList = (this.attackersKey === this.turnKey ? this.attackersList || [] : []).concat(attackers);   // (Avengers Assemble!, Deepway Navigator: which creatures)
       this.attackersTurn = (this.attackersKey === this.turnKey ? this.attackersTurn : 0) + attackers.length; this.attackersKey = this.turnKey;
       // Battle cry (702.91), mentor (702.134), training (702.149): "whenever this creature attacks" — each declared attacker,
       // once per instance. Queued before the cards' own attack triggers, so they resolve after them (Hero of Bladehold's
