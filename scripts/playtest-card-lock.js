@@ -222,6 +222,14 @@ function useGaps(def) {
   for (const rec of (def.isPermanent ? def.statics : null) || []) {
     const a = rec && rec.a; if (!a) continue;
     for (const e of a.effects || []) {
+      // T23 (Tromokratis: "can't be blocked unless all creatures defending player controls block it"): a static restriction read
+      // as a keyword (rd.kws) under an "unless" condition: Game#audit asks the condition's positive form ("as long as …") and
+      // records a gap when nothing reads it; the same probe here
+      if (e && e.op === 'restriction' && e.condition && /^\s*unless\s/i.test(e.condition.text || '') && !(e.rd && e.rd.condRead)) {
+        let rr = null; try { rr = require('../engine2/sim/read/restriction').of(e, a, 'static'); } catch (_) { rr = null; }
+        const neg = { text: 'as long as ' + String(e.condition.text).trim().replace(/^unless\s+/i, '') };
+        if (rr && rr.kws && (nul(neg, { obj }) || pnul(neg, {}))) out.push({ part: 'words:condition', reason: 'static condition not read: ' + e.condition.text });
+      }
       if (!e || !STATIC_FILTER_OPS.has(e.op)) continue;   // the effects Game#continuous matches against the filter (permanents; not spells, not a soulbond pair)
       // T4 (label-word table: Clamavus 'for each +1/+1 counter on it' filed as a condition, K-9 'As long as K-9 is untapped'):
       // Game#_chars asks a layer effect's own condition through filter.condition with { src, obj }; null there records

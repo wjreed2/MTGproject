@@ -5336,12 +5336,20 @@ const OPS = {
       g.note(`    the opponents' creatures attack this turn if able`);
       return seats.length > 0;
     }
+    // T23 (The Second Doctor): each opponent the draw before recorded can't attack this player (or its permanents) during
+    // that opponent's next turn (their turnKey then: 'y' + the next turnSeq; Game#mayAttackAt)
+    if (rd.form === 'bar_next') {
+      if (ctx.announcing) return false;
+      const hs = (ctx.drewWho || []).filter(h => h && h !== g && h.you && !h.eliminated);
+      for (const h of hs) { h.attackBar = (h.attackBar || []).filter(b => b.turn === h.turnKey || b.next).concat({ by: g, turn: 'y' + ((h.turnSeq || 0) + 1), next: true }); g.note(`    ${h.name} can't attack ${g.name} during their next turn`); }
+      return hs.length > 0;
+    }
     // Sandswirl Wanderglyph: "they can't attack you or planeswalkers you control this turn" — the opponent whose spell
     // triggered it (Game#mayAttackAt reads attackBar).
     if (rd.form === 'attack_bar' && ctx.evt && ctx.evt.opp) {
       const h = ctx.evt.opp.game;
       if (ctx.announcing || !h) return false;
-      h.attackBar = (h.attackBar || []).filter(b => b.turn === h.turnKey).concat({ by: g, turn: h.turnKey });
+      h.attackBar = (h.attackBar || []).filter(b => b.turn === h.turnKey || b.next).concat({ by: g, turn: h.turnKey });
       g.note(`    ${h.name} can't attack ${g.name} this turn`);
       return true;
     }

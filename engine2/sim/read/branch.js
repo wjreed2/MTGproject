@@ -239,6 +239,8 @@ const READ = [
   [/^(?:if|as long as) you'?ve cast a spell this turn$/, () => ({ k: 'turn', what: 'spells', n: 1 })],
   [/^(?:activate only )?if you'?ve cast another spell this turn$/, () => ({ k: 'turn', what: 'spells_other', n: 1 })],
   [/^(?:activate only )?if you'?ve cast an? ([a-z ]+?) spell this turn$/, m => ({ k: 'turn', what: 'cast_kind', kind: m[1] })],
+  // T23: "As long as you've cast two or more noncreature spells this turn" (Lyse Hext): N or more of that kind (castLog)
+  [/^(?:activate only )?(?:if|as long as) you'?ve cast (\w+) or more ([a-z]+) spells this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'cast_kind', kind: m[2], n: num(m[1]) })],
   [/^(?:activate only )?if you created a token this turn$/, () => ({ k: 'turn', what: 'token' })],
   [/^if you had a land enter the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'land_entered' })],
   [/^if you sacrificed an? ([a-z]+) this turn$/, m => ({ k: 'turn', what: 'sacrificed', word: m[1] })],
@@ -250,6 +252,17 @@ const READ = [
   [/^if (?:at least one |an? )([a-z ,-]+?) card (?:is|was) milled this way$/, m => (require('./discard').cardKind(m[1]) ? { k: 'milled', kind: m[1] } : null)],
   [/^if you discarded an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card(?: this way)?$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],
   // ---- whose turn, designations
+  // T23 (Dowsing Dagger): "while equipped" as the data's condition of "Equipped creature gets +2/+1": this Equipment is attached
+  [/^while (?:equipped|attached)$/, () => ({ k: 'src_attached' })],
+  // T23 (Izzet Generatorium): "Activate only if you've paid or lost four or more {E} this turn" (Game#energyLostNow)
+  [/^(?:activate only )?if you'?ve paid or lost (\w+) or more \{e\} this turn$/, m => (num(m[1]) == null ? null : { k: 'energy_lost', n: num(m[1]) })],
+  // T23 (Wild-Magic Sorcerer): "the first spell you cast from exile each turn" as the condition of a spell grant: not a gate but
+  // the spells it covers, read by the grant itself (read/grant_keyword.js spell_kw `spell.first`, Game#spellFits); filter.js
+  // answers it only for a source whose grant read it that way
+  [/^the first spell you cast(?: from (?:exile|your hand|your graveyard))? each turn$/, () => ({ k: 'first_spell_scope' })],
+  // T23 (Blacksmith's Talent): "During your turn; Class is level 3" — a Class level's static (Game#active gates it by
+  // rec.minLevel) with its own condition: the level as well (the permanent's level now), then the condition's own words
+  [/^(.+); class is level (\d+)(?: or higher)?$/, m => (readText(m[1]).k === 'text' ? null : { k: 'with_level', text: m[1], n: +m[2] })],
   [/^(?:during|as long as it'?s|if it'?s) your turn$/, () => ({ k: 'your_turn' })],
   [/^unless it'?s your turn$/, () => ({ k: 'your_turn', neg: true })],
   [/^if (?:a creature|one or more creatures) (?:is|are) attacking you$/, () => ({ k: 'attacked_you' })],   // Heroic Return's cost: an attacker sent at you (planeswalkers aside)
@@ -453,6 +466,8 @@ const READ_TAIL = [
   [/^(?:if|as long as) ([a-z][a-z0-9' ,-]*?) is (attacking|blocking|tapped|untapped)$/, m => (/^(?:it|this|that|enchanted|equipped)\b/.test(m[1]) ? null : { k: 'state_named', name: m[1], what: m[2] })],
   // "if this creature is attacking or blocking" (Sawback Manticore), "if this creature is blocked" (Cinder Crawler)
   [/^if this creature is attacking or blocking$/, () => ({ k: 'state', who: 'self', what: 'in_combat' })],
+  // T23: "Tromokratis has hexproof unless it's attacking or blocking": the permanent itself, negated
+  [/^unless (?:it'?s|it is|this creature is) (attacking or blocking|attacking|blocking)$/, m => ({ k: 'state', who: 'self', what: m[1] === 'attacking or blocking' ? 'in_combat' : m[1], neg: true })],
   [/^if this creature is blocked$/, () => ({ k: 'state', who: 'self', what: 'blocked' })],
   // "if this card is suspended" (Greater Gargadon, 702.62b), "if you own a card in exile" (Dreadlight Monstrosity)
   [/^if this card is suspended$/, () => ({ k: 'self_suspended' })],

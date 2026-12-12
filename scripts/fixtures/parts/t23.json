@@ -1,0 +1,971 @@
+{
+ "part": "t23",
+ "rows": [
+  {
+   "card": "Lyse Hext",
+   "variation": "cast-count condition: one noncreature spell cast this turn: no double strike yet; the second gives it",
+   "decks": {
+    "me": [
+     "Lyse Hext",
+     "Opt",
+     "Ponder"
+    ]
+   },
+   "put": [
+    "me:Lyse Hext"
+   ],
+   "do": [
+    {
+     "cast": "me:Opt"
+    },
+    {
+     "noKwsNow": {
+      "me:Lyse Hext": [
+       "double strike"
+      ]
+     }
+    },
+    {
+     "cast": "me:Ponder"
+    },
+    {
+     "kwsNow": {
+      "me:Lyse Hext": [
+       "double strike"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Lyse Hext",
+   "variation": "cast-count condition: a creature spell does not count (noncreature only)",
+   "decks": {
+    "me": [
+     "Lyse Hext",
+     "Opt",
+     "Elvish Mystic"
+    ]
+   },
+   "put": [
+    "me:Lyse Hext"
+   ],
+   "do": [
+    {
+     "cast": "me:Opt"
+    },
+    {
+     "cast": "me:Elvish Mystic"
+    },
+    {
+     "noKwsNow": {
+      "me:Lyse Hext": [
+       "double strike"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Lyse Hext",
+   "variation": "cast-count condition: the spells of ANOTHER player do not count (who: the controller's own casts), AI seat",
+   "decks": {
+    "op": [
+     "Lyse Hext"
+    ],
+    "me": [
+     "Opt",
+     "Ponder"
+    ],
+    "op2": [
+     "Opt",
+     "Ponder"
+    ]
+   },
+   "put": [
+    "op:Lyse Hext"
+   ],
+   "do": [
+    {
+     "cast": "me:Opt"
+    },
+    {
+     "cast": "me:Ponder"
+    },
+    {
+     "cast": "op2:Opt"
+    },
+    {
+     "cast": "op2:Ponder"
+    },
+    {
+     "noKwsNow": {
+      "op:Lyse Hext": [
+       "double strike"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Blacksmith's Talent",
+   "variation": "During your turn; Class is level 3: level 3, its controller's turn: equipped creature has double strike and haste",
+   "decks": {
+    "me": [
+     "Blacksmith's Talent",
+     "Hill Giant",
+     "Bonesplitter"
+    ]
+   },
+   "put": [
+    "me:Blacksmith's Talent",
+    "me:Hill Giant",
+    [
+     "me:Bonesplitter",
+     "battlefield",
+     "me:Hill Giant"
+    ]
+   ],
+   "do": [
+    {
+     "active": "me"
+    },
+    {
+     "activate": "me:Blacksmith's Talent",
+     "k": 0,
+     "pool": [
+      "R",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "activate": "me:Blacksmith's Talent",
+     "k": 1,
+     "pool": [
+      "R",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "kwsNow": {
+      "me:Hill Giant": [
+       "double strike",
+       "haste"
+      ]
+     }
+    },
+    {
+     "active": "op"
+    },
+    {
+     "noKwsNow": {
+      "me:Hill Giant": [
+       "double strike",
+       "haste"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Blacksmith's Talent",
+   "variation": "During your turn; Class is level 3: at level 2 the creature has neither",
+   "decks": {
+    "me": [
+     "Blacksmith's Talent",
+     "Hill Giant",
+     "Bonesplitter"
+    ]
+   },
+   "put": [
+    "me:Blacksmith's Talent",
+    "me:Hill Giant",
+    [
+     "me:Bonesplitter",
+     "battlefield",
+     "me:Hill Giant"
+    ]
+   ],
+   "do": [
+    {
+     "active": "me"
+    },
+    {
+     "activate": "me:Blacksmith's Talent",
+     "k": 0,
+     "pool": [
+      "R",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "noKwsNow": {
+      "me:Hill Giant": [
+       "double strike",
+       "haste"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Blacksmith's Talent",
+   "variation": "During your turn; Class is level 3: an unequipped creature gets nothing",
+   "decks": {
+    "me": [
+     "Blacksmith's Talent",
+     "Hill Giant",
+     "Grizzly Bears",
+     "Bonesplitter"
+    ]
+   },
+   "put": [
+    "me:Blacksmith's Talent",
+    "me:Hill Giant",
+    [
+     "me:Bonesplitter",
+     "battlefield",
+     "me:Hill Giant"
+    ]
+   ],
+   "do": [
+    {
+     "active": "me"
+    },
+    {
+     "activate": "me:Blacksmith's Talent",
+     "k": 0,
+     "pool": [
+      "R",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "activate": "me:Blacksmith's Talent",
+     "k": 1,
+     "pool": [
+      "R",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "kwsNow": {
+      "me:Hill Giant": [
+       "double strike"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Wild-Magic Sorcerer",
+   "variation": "the first spell you cast from exile each turn has cascade: Bloodbraid's cascade casts Divination from exile, which cascades into Opt",
+   "decks": {
+    "me": [
+     "Wild-Magic Sorcerer",
+     "Bloodbraid Elf",
+     "Divination",
+     "Opt"
+    ]
+   },
+   "put": [
+    "me:Wild-Magic Sorcerer"
+   ],
+   "do": [
+    {
+     "top": {
+      "me": [
+       "Divination",
+       "Opt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Bloodbraid Elf"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Divination": "graveyard",
+     "me:Opt": "graveyard"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "may_cast": true,
+    "yesno": true
+   }
+  },
+  {
+   "card": "Wild-Magic Sorcerer",
+   "variation": "control: without the Sorcerer, Divination (cast from exile) has no cascade: Opt stays in the library",
+   "decks": {
+    "me": [
+     "Bloodbraid Elf",
+     "Divination",
+     "Opt"
+    ]
+   },
+   "do": [
+    {
+     "top": {
+      "me": [
+       "Divination",
+       "Opt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Bloodbraid Elf"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Divination": "graveyard",
+     "me:Opt": "hand"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "may_cast": true,
+    "yesno": true
+   }
+  },
+  {
+   "card": "Wild-Magic Sorcerer",
+   "variation": "a spell cast from the HAND does not get cascade (the first from exile only)",
+   "decks": {
+    "me": [
+     "Wild-Magic Sorcerer",
+     "Divination",
+     "Opt"
+    ]
+   },
+   "put": [
+    "me:Wild-Magic Sorcerer"
+   ],
+   "do": [
+    {
+     "top": {
+      "me": [
+       "Opt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Divination"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Divination": "graveyard"
+    },
+    "hand": {
+     "me": 2
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Izzet Generatorium",
+   "variation": "activation condition (paid or lost {E} this turn): none paid yet: refused; after Aetherworks Marvel pays six: it draws",
+   "decks": {
+    "me": [
+     "Izzet Generatorium",
+     "Aetherworks Marvel"
+    ]
+   },
+   "put": [
+    "me:Izzet Generatorium",
+    "me:Aetherworks Marvel"
+   ],
+   "do": [
+    {
+     "energy": {
+      "me": 6
+     }
+    },
+    {
+     "tryActivate": "me:Izzet Generatorium",
+     "can": false
+    },
+    {
+     "activate": "me:Aetherworks Marvel"
+    },
+    {
+     "tryActivate": "me:Izzet Generatorium",
+     "can": true
+    }
+   ],
+   "expect": {
+    "hand": {
+     "me": 1
+    },
+    "skips": 0
+   },
+   "ans": {
+    "may_cast": false,
+    "yesno": false
+   }
+  },
+  {
+   "card": "Izzet Generatorium",
+   "variation": "activation condition: Longtusk Cub's {E}{E} paid twice (four this turn): it draws",
+   "decks": {
+    "me": [
+     "Izzet Generatorium",
+     "Longtusk Cub"
+    ]
+   },
+   "put": [
+    "me:Izzet Generatorium",
+    "me:Longtusk Cub"
+   ],
+   "do": [
+    {
+     "energy": {
+      "me": 4
+     }
+    },
+    {
+     "activate": "me:Longtusk Cub"
+    },
+    {
+     "tryActivate": "me:Izzet Generatorium",
+     "can": false
+    },
+    {
+     "activate": "me:Longtusk Cub"
+    },
+    {
+     "tryActivate": "me:Izzet Generatorium",
+     "can": true
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Longtusk Cub": 2
+    },
+    "hand": {
+     "me": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Izzet Generatorium",
+   "variation": "activation condition: Bristling Hydra pays {E}{E}{E} (three: refused), an AI seat",
+   "decks": {
+    "op": [
+     "Izzet Generatorium",
+     "Bristling Hydra"
+    ]
+   },
+   "put": [
+    "op:Izzet Generatorium",
+    "op:Bristling Hydra"
+   ],
+   "do": [
+    {
+     "energy": {
+      "op": 4
+     }
+    },
+    {
+     "activate": "op:Bristling Hydra"
+    },
+    {
+     "tryActivate": "op:Izzet Generatorium",
+     "can": false
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "op:Bristling Hydra": 1
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Izzet Generatorium",
+   "variation": "activation condition: the count is per turn: four paid in an earlier turn do not open it on a later turn",
+   "decks": {
+    "me": [
+     "Izzet Generatorium",
+     "Longtusk Cub"
+    ]
+   },
+   "put": [
+    "me:Izzet Generatorium",
+    "me:Longtusk Cub"
+   ],
+   "do": [
+    {
+     "energy": {
+      "me": 4
+     }
+    },
+    {
+     "activate": "me:Longtusk Cub"
+    },
+    {
+     "activate": "me:Longtusk Cub"
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "tryActivate": "me:Izzet Generatorium",
+     "can": false
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Izzet Generatorium",
+   "variation": "activation condition, who: ANOTHER player paying six {E} does not count for the Generatorium's controller",
+   "decks": {
+    "me": [
+     "Izzet Generatorium"
+    ],
+    "op": [
+     "Aetherworks Marvel"
+    ]
+   },
+   "put": [
+    "me:Izzet Generatorium",
+    "op:Aetherworks Marvel"
+   ],
+   "do": [
+    {
+     "energy": {
+      "op": 6
+     }
+    },
+    {
+     "activate": "op:Aetherworks Marvel"
+    },
+    {
+     "tryActivate": "me:Izzet Generatorium",
+     "can": false
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Dowsing Dagger",
+   "variation": "while equipped: attached, the equipped creature gets +2/+1; ETB: the TARGET opponent (op) creates two 0/2 Plants, nobody else",
+   "decks": {
+    "me": [
+     "Dowsing Dagger // Lost Vale",
+     "Hill Giant"
+    ],
+    "op": [
+     "Serra Angel"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Hill Giant"
+   ],
+   "do": [
+    {
+     "cast": "me:Dowsing Dagger",
+     "aim": "player:op"
+    },
+    {
+     "activate": "me:Dowsing Dagger",
+     "k": 0,
+     "pool": [
+      "C",
+      "C"
+     ],
+     "aim": "me:Hill Giant"
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Hill Giant": "5/4"
+    },
+    "bfCount": {
+     "op:Plant": 2,
+     "op2:Plant": 0,
+     "me:Plant": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Dowsing Dagger",
+   "variation": "while equipped: not attached, nothing gets +2/+1",
+   "decks": {
+    "me": [
+     "Dowsing Dagger // Lost Vale",
+     "Hill Giant"
+    ],
+    "op": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    "me:Dowsing Dagger"
+   ],
+   "expect": {
+    "pt": {
+     "me:Hill Giant": "3/3"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Dowsing Dagger",
+   "variation": "ETB who, AI seat: the AI's Dagger gives the Plants to an opponent (the person), never to itself",
+   "decks": {
+    "op": [
+     "Dowsing Dagger // Lost Vale"
+    ],
+    "me": [
+     "Hill Giant"
+    ]
+   },
+   "do": [
+    {
+     "cast": "op:Dowsing Dagger"
+    }
+   ],
+   "expect": {
+    "bfCount": {
+     "op:Plant": 0
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Improvisation Capstone",
+   "variation": "until total mana value 4 or greater: Opt (1) and Divination (3) are exiled and cast free; Lightning Bolt below stays in the library",
+   "decks": {
+    "me": [
+     "Improvisation Capstone",
+     "Opt",
+     "Divination",
+     "Lightning Bolt"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "do": [
+    {
+     "top": {
+      "me": [
+       "Opt",
+       "Divination",
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Improvisation Capstone"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Opt": "graveyard",
+     "me:Divination": "graveyard",
+     "me:Lightning Bolt": "hand"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "may_cast": true,
+    "yesno": true,
+    "cast_free": true
+   }
+  },
+  {
+   "card": "Improvisation Capstone",
+   "variation": "until total mana value 4 or greater: Hill Giant (4) alone is enough: the next card stays",
+   "decks": {
+    "me": [
+     "Improvisation Capstone",
+     "Hill Giant",
+     "Opt"
+    ]
+   },
+   "do": [
+    {
+     "top": {
+      "me": [
+       "Hill Giant",
+       "Opt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Improvisation Capstone"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "battlefield",
+     "me:Opt": "library"
+    },
+    "skips": 0
+   },
+   "ans": {
+    "may_cast": true,
+    "yesno": true,
+    "cast_free": true
+   }
+  },
+  {
+   "card": "Improvisation Capstone",
+   "variation": "lands count 0 toward the total: Forest, Shock (1), Divination (3), AI seat",
+   "decks": {
+    "op": [
+     "Improvisation Capstone",
+     "Shock",
+     "Divination",
+     "Serra Angel"
+    ]
+   },
+   "do": [
+    {
+     "top": {
+      "op": [
+       "Forest",
+       "Shock",
+       "Divination",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "op:Improvisation Capstone"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Shock": "graveyard",
+     "op:Divination": "graveyard"
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "The Second Doctor",
+   "variation": "each opponent who does (drew): the person drew at the AI's end step: on their next turn their Hill Giant can't attack the Doctor's controller",
+   "decks": {
+    "op": [
+     "The Second Doctor"
+    ],
+    "me": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:The Second Doctor",
+    "me:Hill Giant"
+   ],
+   "do": [
+    {
+     "turn": "op"
+    },
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Hill Giant",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 40
+    },
+    "hand": {
+     "me": 2
+    },
+    "skips": 0
+   },
+   "ans": {
+    "may_draw": true,
+    "yesno": true
+   }
+  },
+  {
+   "card": "The Second Doctor",
+   "variation": "each opponent who does: the person declined to draw: their Hill Giant attacks the Doctor's controller as usual",
+   "decks": {
+    "op": [
+     "The Second Doctor"
+    ],
+    "me": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:The Second Doctor",
+    "me:Hill Giant"
+   ],
+   "do": [
+    {
+     "turn": "op"
+    },
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Hill Giant",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 37
+    },
+    "hand": {
+     "me": 1
+    },
+    "skips": 0
+   },
+   "ans": {
+    "may_draw": false,
+    "yesno": false
+   }
+  },
+  {
+   "card": "The Second Doctor",
+   "variation": "each opponent who does, who: barred from attacking the Doctor's controller only; the other opponent (op2) can still be attacked",
+   "decks": {
+    "op": [
+     "The Second Doctor"
+    ],
+    "me": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Serra Angel"
+    ]
+   },
+   "put": [
+    "op:The Second Doctor",
+    "me:Hill Giant"
+   ],
+   "do": [
+    {
+     "turn": "op"
+    },
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Hill Giant",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "op2": 37,
+     "op": 40
+    },
+    "skips": 0
+   },
+   "ans": {
+    "may_draw": true,
+    "yesno": true
+   }
+  },
+  {
+   "card": "The Second Doctor",
+   "variation": "each opponent who does: only during THEIR NEXT turn: a turn later the person attacks the controller again",
+   "decks": {
+    "op": [
+     "The Second Doctor"
+    ],
+    "me": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:The Second Doctor",
+    "me:Hill Giant"
+   ],
+   "do": [
+    {
+     "turn": "op"
+    },
+    {
+     "turn": "me"
+    },
+    {
+     "turn": "op2"
+    },
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Hill Giant",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 37
+    },
+    "skips": 0
+   },
+   "ans": {
+    "may_draw": false,
+    "yesno": false
+   }
+  }
+ ]
+}

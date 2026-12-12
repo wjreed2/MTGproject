@@ -1254,6 +1254,10 @@ function evalRd(g, rd, ctx, src) {
       const sp = (ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.spentKinds) ? ctx.evt.obj : ctx && ctx.src; if (!sp || !Array.isArray(sp.spentKinds)) return undefined;
       return sp.spentKinds.filter(x => x && x[rd.kind]).length >= rd.n;
     }   // T16: a delayed trigger effects.js runList makes; asked anywhere else it is not a true/false
+    case 'first_spell_scope': return src && src.def && (src.def.statics || []).some(r => ((r && r.a && r.a.effects) || []).some(e => e && e.rd && e.rd.form === 'spell_kw' && e.rd.spell && e.rd.spell.first)) ? true : undefined;   // T23
+    case 'src_attached': return !!(src && src.zone === 'battlefield' && src.attachedTo && src.attachedTo.zone === 'battlefield');   // T23
+    case 'energy_lost': return g.energyLostNow() >= rd.n;   // T23
+    case 'with_level': { if (!src || (src.level || 1) < rd.n) return false; if (!rd.cond) Object.defineProperty(rd, 'cond', { value: { text: rd.text }, enumerable: false }); return condition(g, rd.cond, ctx); }   // T23 (read/branch.js)
     case 'inner': { if (!rd.cond) Object.defineProperty(rd, 'cond', { value: { text: rd.text }, enumerable: false }); return condition(g, rd.cond, ctx); }   // P33b: "Activate only if …"
     case 'spent_cmp': {   // P53c converge: the single target's mana value / power <= the colours of mana spent to cast this spell
       const sp = ctx && ctx.src; if (!sp || !Array.isArray(sp.spentAs)) return undefined;
@@ -1427,7 +1431,7 @@ function evalRd(g, rd, ctx, src) {
         case 'no_spell': return g.you.spellsThisTurn === 0;
         case 'spells_other': return (g.you.spellsThisTurn || 0) >= rd.n + (ctx && ctx.beforeCast ? 0 : 1);       // P29: the spell this is about is one of them
         case 'cast_kind': { const CS = require('./read/trigger_cast_spell'), f = CS.readSpellWords(rd.kind); if (f.unread) return undefined;
-          return (g.you.castLog || []).some(e => e.def && CS.spellFits(g, f, { def: e.def, kicked: e.kicked }, null, null)); }
+          return (g.you.castLog || []).filter(e => e.def && CS.spellFits(g, f, { def: e.def, kicked: e.kicked }, null, null)).length >= (rd.n || 1); }
         case 'token': return (g.tokensThisTurn || 0) > 0;
         // P33: bloodthirst's record of damage to each opponent this turn (Game#oppDamagedThisTurn); a creature's (o.hurtKey)
         case 'opp_dealt': { const r = g.oppDamagedThisTurn(); return rd.neg ? !r : r; }
@@ -1625,6 +1629,7 @@ function evalRd(g, rd, ctx, src) {
     case 'poison': { const o = itOf(g, ctx, src), h = (o && o.home) || null; if (!h) return undefined; return (h.you.poison || 0) >= rd.n; }
     case 'has_kw': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; const r = o.zone === 'battlefield' ? (o.home || g).hasKw(o, rd.kw) : !!(o.def.keywords && o.def.keywords.has(rd.kw)); return rd.neg ? !r : r; }
     case 'state': {
+      if (rd.neg && rd.what !== 'suspected') { const r = evalRd(g, Object.assign({}, rd, { neg: false }), ctx, src); return r == null ? r : !r; }   // T23 ("unless it's attacking or blocking")
       const o = rd.who === 'self' ? src : rd.who === 'host' ? src && src.attachedTo : itOf(g, ctx, src); if (!o) return rd.who === 'host' ? false : undefined;
       if (o.zone !== 'battlefield') return false;
       const h = o.home || g, all = h.table ? h.table.games : [h];

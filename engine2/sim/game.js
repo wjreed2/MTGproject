@@ -187,6 +187,17 @@ class Game {
     this.you = { life: START_LIFE, library: [], hand: [], battlefield: [], graveyard: [], exile: [], command: [],
       pool: [], landsPlayed: 0, landPlays: 1, commanderCasts: 0, extraTurns: 0, spellsThisTurn: 0,
       monarch: false, blessing: false, drawnThisTurn: 0 };
+    // T23: energy paid or lost this turn ("Activate only if you've paid or lost four or more {E} this turn": Izzet
+    // Generatorium; 107.14). Every site that pays or removes energy writes you.pcounters.energy: each drop is counted for this
+    // turn (energyLostNow). The object is made once and kept (code holds `pc = you.pcounters = you.pcounters || {}`); another
+    // object assigned is copied into a fresh tracked one.
+    { const me = this; const wrap = o => { if (o && o.__trk) return o; const w = {}; let e = 0;
+        Object.defineProperty(w, '__trk', { value: true, enumerable: false });
+        Object.defineProperty(w, 'energy', { enumerable: true, configurable: true, get() { return e; },
+          set(v) { v = +v || 0; if (v < e) { const k = me.table ? me.table.turnId() : me.turnKey; if (me.energyLostKey !== k) { me.energyLostKey = k; me.energyLost = 0; } me.energyLost += e - v; } e = v; } });
+        for (const [k, v] of Object.entries(o || {})) w[k] = v; return w; };
+      let pc = wrap({});
+      Object.defineProperty(this.you, 'pcounters', { enumerable: true, configurable: true, get() { return pc; }, set(v) { pc = wrap(v); } }); }
     // "You have no maximum hand size" (402.2): while a permanent you control says so (Reliquary Tower, Triskaidekaphile — a
     // static ability, gone when it leaves or loses its abilities), or for good once something sets it (an emblem).
     { const me = this; let set = false;
@@ -220,6 +231,8 @@ class Game {
     return { id: ++this.uid, home: this, def, zone, tapped: false, sick: false, counters: null, damage: 0, mods: null,
       attachedTo: null, isToken: !!def.isToken, isCommander: false, attacking: false, used: null, playableUntil: 0 };
   }
+  /** T23: energy this player paid or lost this turn (the you.pcounters tracker above). */
+  energyLostNow() { const k = this.table ? this.table.turnId() : this.turnKey; return this.energyLostKey === k ? this.energyLost || 0 : 0; }
   dirty() { this.epoch++; if (this.table) this.table.epoch++; }
   note(text) { if (this.opts.trace) this.log.push({ turn: this.turn, phase: this.phase, text: this.tag ? this.tag + text : text }); }
   // ── at a table of real players (table.js) ────────────────────────────────
