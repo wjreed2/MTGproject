@@ -196,6 +196,7 @@ const TESTS = [
   "sim-part-goad-test.js scripts/fixtures/parts/goad.json",
   "sim-part-attach-test.js scripts/fixtures/parts/attach.json",
   "sim-part-gain_control-test.js scripts/fixtures/parts/gain_control.json",
+  "sim-part-turn-control-test.js",
   "sim-part-copy-test.js scripts/fixtures/parts/copy.json",
   "sim-part-copy-test.js scripts/fixtures/parts/t11-choose.json",
   "sim-part-copy-test.js scripts/fixtures/parts/t11-destroy.json",

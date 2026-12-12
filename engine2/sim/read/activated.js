@@ -33,6 +33,7 @@
  *   (equip's qualifier — "Equip commander {3}", "Equip legendary creature {3}", "Equip Halfling {1}" — is read/keyword.js rdKw.equip)
  *   rd.aimAttacking { own }                 the ability's one target is an attacking creature (needs one now, 601.2c)
  *   rd.cut { n, each, cond, colours }       "This ability costs {1} less to activate for each …" / "… if …"
+ *          { power }                         "… costs {X} less to activate, where X is this creature's power" (T42)
  *   rd.elsewhere 'crew' | 'face_up' | 'level' | 'loyalty' | 'hand' | 'graveyard' | 'ninjutsu' | 'equip'
  *               an ability the engine runs through its own keyword path (not through Game#activatable)
  *   rd.unread   the words not understood (the ability can't be activated; the lock keeps the card unverified)
@@ -82,6 +83,7 @@ function costPart(p, selfName) {
   // (P24) a granted ability's cost naming the permanent that gives it (read/grant_ability.js abilityOf words it so)
   if (/^sacrifice the granting permanent$/.test(String(p).trim())) return { k: 'sac_granter' };
   if (/^unattach the granting permanent$/.test(String(p).trim())) return { k: 'unattach_granter' };
+  if (/^exile the granting permanent$/.test(String(p).trim())) return { k: 'exile_granter' };   // T42: The Dominion Bracelet
   const s = p.toLowerCase().replace(/[.]+$/, '').trim();
   let m;
   if (!s) return { k: 'none' };
@@ -287,6 +289,9 @@ function counterCost(spec, selfName) {
 // (rf1: "… for each Equipment you control. Activate only as a sorcery." — a sentence after it on the same line ends it too)
 const CUT = /\bthis ability costs \{(\d+)\} less to activate(?: (for each [^.]+?|if [^.]+?|during your turn))?(?:\.?(?:$|\n|\s{2})|\.(?=\s+activate only\b))/i;
 function cutOf(line) {
+  // T42: "This ability costs {X} less to activate, where X is this creature's power" (The Dominion Bracelet's granted ability):
+  // the power of the permanent that has the ability (Game#abilityCutOf)
+  if (/\bthis ability costs \{x\} less to activate, where x is this creature's power\b/i.test(String(line || ''))) return { power: true };
   const m = CUT.exec(String(line || '').replace(/\s*\([^()]*\)/g, ''));   // (rf1) reminder text after it: Voldaren Estate's Blood token
   if (!m) return null;
   const tail = (m[2] || '').toLowerCase();

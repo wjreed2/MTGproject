@@ -10,7 +10,8 @@
 //   who    'you' | 'target_player' | 'target_opponent'
 //   n      a number ("for each coin that comes up heads", "that many", "for each five counters" are unread: counted elsewhere)
 //   unread the words, when not understood (the handler records a gap and does nothing): additional beginning phases and
-//          end steps, votes, "after that turn, that player takes an extra turn" (Emrakul), Timesifter.
+//          end steps, votes, Timesifter.
+//   form 'after_control' "after that turn, that player takes an extra turn" (Emrakul): after the controlled turn (T42)
 
 const { lc, num, sentences } = require('./clauses');
 
@@ -22,6 +23,9 @@ function readWords(s, e) {
   // T25: "the promised opponent takes an extra turn after this one": the data's copy of "Gift an extra turn" (702.174g); gift.js
   // parse removes that record and give() gives the turn to the opponent chosen as the spell was cast (Perch Protection)
   if (/^the promised opponent takes an extra turn after this one$/.test(s)) return { form: 'gift', who: 'promised', n: 1 };
+  // T42: "After that turn, that player takes an extra turn." (Emrakul, the Promised End): after the turn of theirs an earlier
+  // effect of the same ability controls (OPS.extra_turn: ctx.turnCtl, Table#_ctlTurn)
+  if (/^after that turn, that player takes an extra turn$/.test(s)) return { form: 'after_control', who: 'that', n: 1 };
   if ((m = /^(?:(you|target player|target opponent) )?takes? (an|one|two|three|four|five|\d+) extra turns? after this one(?: for each .+)?$/.exec(s))) {
     const who = !m[1] || m[1] === 'you' ? 'you' : m[1] === 'target player' ? 'target_player' : 'target_opponent';
     if (/ for each /.test(s)) return null;   // counted from coin flips / counters removed: those parts' words

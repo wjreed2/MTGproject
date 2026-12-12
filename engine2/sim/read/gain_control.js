@@ -14,6 +14,8 @@
 //                     artifact and target …"
 //          'random'   "choose a creature at random. you gain control of that creature" (any controller's; no target)
 //          'swap_all' "you and target opponent each gain control of all creatures the other controls" (Twist Allegiance)
+//          'turn'     "you control target player during that player's next turn" (CR 722: Mindslaver; who 'target_player' |
+//                     'target_opponent'): a player, not a permanent (Table#controlNextTurn)
 //   dur    'eot' (until end of turn) | 'source' (for as long as you control ~) | 'src_tapped' (for as long as ~ remains
 //          tapped) | 'enchanted' (form aura) | 'perm'
 //   whose  'any' | 'opp' (an opponent controls / you don't control) | 'target_opp' ("target opponent controls")
@@ -60,6 +62,10 @@ function readWords(s0, at, def) {
   const ab = ' ' + lc(at) + ' ' + (spell ? lc(def.text) : '') + ' ';
   const untap = /\buntap (?:that creature|that permanent|it|those creatures|them|target creature)\b/.test(ab) || /^untap target [a-z ]+ and gain control/.test(s);
   const haste = /\b(?:it|that creature|they|those creatures|the creature) gains? haste\b|\band it gains haste\b|gain haste\b/.test(ab);
+  // T42, CR 722: "you control target player during that player's next turn" (Mindslaver, Sorin Markov), "you gain control of
+  // target opponent during that player's next turn" (Emrakul, the Promised End), "you control target opponent during their
+  // next turn" (The Dominion Bracelet's granted ability): that player's next turn is made by your decisions (Table#controlNextTurn)
+  if ((m = /^(?:you )?(?:gain )?control (?:of )?(target player|target opponent) during (?:that player's|their) next turn$/.exec(s))) return { form: 'turn', who: m[1] === 'target player' ? 'target_player' : 'target_opponent', dur: 'turn' };
   // "Choose a creature at random. You gain control of that creature until end of turn." (The Nipton Lottery): no target
   if ((m = /^choose a (creature|permanent) at random\. you gain control of that (?:creature|permanent)( until end of turn)?$/.exec(s))) return { form: 'random', noun: m[1], dur: m[2] ? 'eot' : 'perm', untap, haste };
   // T26: "then put a creature card from among them onto the battlefield under your control" (Lord of the Void), "then you may

@@ -63,7 +63,7 @@ class HumanGame extends Game {
     return super._triggerCtx(q);
   }
   /** The person said whether to exert as the creature attacked (driver exertStep): not the AI's choice (Game._exertGate). */
-  _exertGate(q) { return exertGate(this, q); }
+  _exertGate(q) { return this.isHuman ? exertGate(this, q) : super._exertGate(q); }   // (T42: an AI controls this turn: its choice)
   _ability(src, label, effs, ctx) { const was = this.liveSrc; this.liveSrc = src; try { return super._ability(src, label, effs, ctx); } finally { this.liveSrc = was; } }
   /**
    * A second legendary permanent of the same name may be cast (the legend rule then lets the person keep one); the
@@ -78,6 +78,7 @@ class HumanGame extends Game {
   }
   /** "Target opponent" / "target player": the person says which (once per spell or ability). */
   targetOpp() {
+    if (!this.isHuman) return super.targetOpp();             // T42: another player controls this turn (CR 722): theirs to choose
     if (this.thatOpp && !this.thatOpp.dead) return this.thatOpp;
     return this.live ? this.live.chooseOpponent(this) : super.targetOpp();
   }
