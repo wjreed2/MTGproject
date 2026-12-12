@@ -100,6 +100,16 @@ function classify(e, rd, w0, at, a, def) {
   // T2: "For each attacking creature, its owner puts it on their choice of the top or bottom of their library" (Aetherspouts):
   // all of them (the filter is the data's), each owner choosing for each of theirs
   if (f.all && /^for each [a-z ]+?, its owner puts it on their choice of the top or bottom of their library$/.test(w)) w = 'its owner puts each on their choice of the top or bottom of their library';
+  // T53: "(Then) [that player puts | they put] the exiled cards that weren't cast this way / not cast this way on the bottom
+  // of that / their / your library in a random order" after an exile from the top of a library and a cast from among them
+  // (Chaos Wand, Collected Conjuring, Dazzling Sphinx): the cards this ability exiled that are
+  // still in exile (a card cast this way has left exile; form 'exiled' moves only those still there), each into its owner's
+  // library (400.3); in a random order nobody chooses, so who "puts" them changes nothing
+  if (EXILED_NOT_CAST.test(w) && sibling(a, e, 'exile') && sibling(a, e, 'play_from_zone')) return set('exiled', { pos: 'bottom', order: 'random' });
+  // T53: "Choose up to three target cards in graveyards. The owners of those cards shuffle them into their libraries" (Turn the
+  // Earth, Those Old Scientists): targets in any graveyard, each shuffled into its owner's library
+  if (e.zone_from === 'graveyard' && e.target && e.target.n_targets && /^(?:choose (?:up to )?\w+ target cards? in graveyards\. )?the owners? of (?:those|that|the) cards? shuffles? (?:them|it) into their librar(?:y|ies)$/.test(w))
+    return set('graveyard', { n: e.target.n_targets, who: 'any', targeted: true, fromAny: true, pos: 'shuffle', upTo: !!e.target.up_to });
   if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bwhere x is\b|\bpiles?\b|\bnot cast\b|\bweren'?t cast\b|\bthat (?:player|opponent) puts\b|\beach opponent\b|\bexcept\b|\bshares?\b|\bmilled\b/.test(w)) return unread(w);
   // "Shuffle this creature and target creature with a stun counter on it into their owners' libraries" (Floodpits Drowner):
   // the data splits one clause in two; the second piece ("and target creature … into their owners' libraries") takes the
@@ -118,8 +128,9 @@ function classify(e, rd, w0, at, a, def) {
   if (!rd.pos) return unread(w);
   // T2: this spell by its own name ("Shuffle Beacon of Immortality into its owner's library", "put Approach of the Second Sun
   // into its owner's library seventh from the top"): the spell itself as it finishes resolving (Game#cast reads rd.pos / nth)
-  { const m = /^(?:put|shuffle) (.+?) into its owner'?s library(?: (?:second|third|fourth|fifth|sixth|seventh) from the top)?$/.exec(w); if (m && isSpellDef(def) && selfName(m[1], def)) return set('self_spell'); }
+  { const m = /^(?:put|shuffle) (.+?) (?:into|on the bottom of|on top of) its owner'?s library(?: (?:second|third|fourth|fifth|sixth|seventh) from the top)?$/.exec(w); if (m && isSpellDef(def) && selfName(m[1], def)) return set('self_spell'); }
 
+  // (T53: "on the bottom of its owner's library" too: Spell Crumple, Sanguine Sacrament)
   // the rest of the cards looked at / revealed
   if (/\b(?:the rest|the others?|the other cards?|all other cards revealed this way|the revealed cards|those cards|the remaining cards|all the cards revealed this way|the cards revealed this way)\b/.test(w)
       || /^the rest$/.test(lc(f.text)) || (e.zone_from === 'library' && !f.types)) {
@@ -176,7 +187,7 @@ function classify(e, rd, w0, at, a, def) {
   // (the dies half too: "it" in a trigger on this object dying / being exiled is the card in its new zone, which removal()
   // never finds on the battlefield: the God-Eternals did nothing, silently)
   { const ev = a && a.trigger && a.trigger.event;
-    if ((ev === 'dies' || ev === 'exiled') && f.or_self && !f.types && !f.sub && selfTrigger(a) && /^(?:you may )?(?:put|shuffle) it into its owner'?s library\b/.test(w)) return set('self_gy', { zone: ev === 'dies' ? 'graveyard' : 'exile' }); }
+    if ((ev === 'dies' || ev === 'exiled') && ((f.or_self && !f.types && !f.sub) || !(e.target && e.target.object)) && selfTrigger(a) && /^(?:you may )?(?:put|shuffle) (?:it|him|her) (?:into|on the bottom of|on top of) (?:its|his|her) owner'?s library\b/.test(w)) return set('self_gy', { zone: ev === 'dies' ? 'graveyard' : 'exile' }); }
   if (e.zone_from === 'exile' || /\bexiled\b/.test(w)) {
     if (/^(?:put|shuffle) (?:the exiled cards?|all cards exiled with (?:this|~)[a-z ]*?)(?: (?:on the bottom of|into) (?:your|its owner'?s|their owners?'?) librar(?:y|ies))?(?: in a random order)?$/.test(w)
       || /^(?:put|shuffle) (?:the exiled cards?|all cards exiled with [a-z ~]+?) (?:on the bottom|into)/.test(w)) return set('exiled');
@@ -203,6 +214,9 @@ function classify(e, rd, w0, at, a, def) {
   return unread(w);
 }
 
+const EXILED_NOT_CAST = /^(?:(?:that player|they) puts? )?(?:put )?the exiled cards (?:that weren'?t|not) cast this way on the bottom of (?:that|their|your) library in a random order$/;
+/** Does the ability hold another effect of this op (before this one)? */
+const sibling = (a, e, op) => !!(a && Array.isArray(a.effects) && a.effects.some(x => x && x !== e && x.op === op));
 const SPELL_TYPES = ['creature', 'planeswalker', 'instant', 'sorcery', 'artifact', 'enchantment', 'battle', 'noncreature'];
 const STEP_EVENTS = /^(?:upkeep|draw_step|begin_combat|end_step|precombat_main|postcombat_main|end_combat)$/;
 const isSpellDef = def => !!(def && def.types && typeof def.types.has === 'function' && (def.types.has('instant') || def.types.has('sorcery')));

@@ -3391,6 +3391,159 @@
      "skipped": false
     }
    ]
+  },
+  {
+   "card": "Vile Requiem",
+   "seats": 3,
+   "variation": "T53 up to X targets, where X is the number of <kind> counters on this permanent",
+   "text": "{1}{B}, Sacrifice this enchantment: Destroy up to X target nonblack creatures, where X is the number of verse counters on this enchantment. They can't be regenerated.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op2:Gray Ogre"
+    },
+    {
+     "put": "me:Vile Requiem",
+     "counters": {
+      "verse": 2
+     }
+    },
+    {
+     "activate": "me:Vile Requiem",
+     "aims": [
+      "op:Hill Giant",
+      "op:Serra Angel",
+      "op2:Gray Ogre"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "graveyard",
+      "op2:Gray Ogre": "battlefield",
+      "me:Vile Requiem": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Rumbling Crescendo",
+   "variation": "T53 up to X targets, where X is the number of <kind> counters on this permanent",
+   "text": "At the beginning of your upkeep, you may put a verse counter on this enchantment. {R}, Sacrifice this enchantment: Destroy up to X target lands, where X is the number of verse counters on this enchantment.",
+   "steps": [
+    {
+     "put": "op:Darksteel Relic"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "put": "me:Rumbling Crescendo",
+     "counters": {
+      "verse": 1
+     }
+    },
+    {
+     "activate": "me:Rumbling Crescendo",
+     "k": 0,
+     "aims": [
+      "op:Island"
+     ]
+    },
+    {
+     "where": {
+      "op:Darksteel Relic": "battlefield",
+      "me:Rumbling Crescendo": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:graveyard": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Serra's Liturgy",
+   "variation": "T53 up to X targets, where X is the number of <kind> counters on this permanent",
+   "text": "{W}, Sacrifice this enchantment: Destroy up to X target artifacts and/or enchantments, where X is the number of verse counters on this enchantment.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Darksteel Relic"
+    },
+    {
+     "put": "op:Wild Growth",
+     "attach": "op:Island"
+    },
+    {
+     "put": "me:Serra's Liturgy",
+     "counters": {
+      "verse": 2
+     }
+    },
+    {
+     "activate": "me:Serra's Liturgy",
+     "aims": [
+      "op:Sol Ring",
+      "op:Wild Growth",
+      "op:Darksteel Relic"
+     ]
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard",
+      "op:Wild Growth": "graveyard",
+      "op:Darksteel Relic": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Rumbling Crescendo",
+   "variation": "T53 up to X targets where X is 0: nothing is destroyed",
+   "text": "{R}, Sacrifice this enchantment: Destroy up to X target lands, where X is the number of verse counters on this enchantment.",
+   "steps": [
+    {
+     "put": "op:Darksteel Relic"
+    },
+    {
+     "put": "me:Rumbling Crescendo"
+    },
+    {
+     "activate": "me:Rumbling Crescendo",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Rumbling Crescendo": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:graveyard": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
   }
  ]
 }
