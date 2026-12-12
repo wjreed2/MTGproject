@@ -77,7 +77,7 @@ function runRow(r) {
   const settle = () => { for (let i = 0; i < 4; i++) { for (const x of t.games) x.flush(); t.settle(); if (t.run) t.run(); } };
   const drawsSeen = new Map(t.games.map(g => [g, 0]));
   for (const g of t.games) { const e0 = g.emit.bind(g); g.emit = (ev, evt) => { if (ev === 'draw' && !(evt && evt.controller === 'opp')) drawsSeen.set(g, drawsSeen.get(g) + 1); return e0(ev, evt); }; }
-  const marks = {};
+  const marks = {}; let heldStack = false;
   const aimPilot = (g, st) => {
     const aims = [].concat(st.aim || []);
     const objs = aims.filter(a => !/^player:/.test(a)).map(a => bfRef(a).o);
@@ -159,7 +159,13 @@ function runRow(r) {
         P.respond = (v, w) => { if (!done && w.stack.length && go.o.zone === 'battlefield') { done = true; go.g.move(go.o, 'graveyard'); } return r0 ? r0.call(P, v, w) : null; };
       }
       g.cast(o, info); g.you.pool.length = 0;
+      if (heldStack) { heldStack = false; t.running = false; }   // T59: stackSpell's spell resolves after this one
       settle(); if (!st.keepActive) t.active = was;
+    } else if (st.stackSpell) {            // T59: an opponent's spell cast and left on the stack (for a later activation to aim at)
+      const [os] = st.stackSpell.split(':'), og = G(os), sp = put(st.stackSpell, 'hand'); aimPilot(og, st);
+      for (let i = 0; i < 12; i++) og.you.pool.push('WUBRG');
+      const oi = og.castable(sp, 'hand'); if (!oi) { check(`${tag}${st.stackSpell} can be cast`, false); continue; }
+      const wa = t.active; t.active = og; t.running = true; og.cast(sp, oi); og.you.pool.length = 0; t.active = wa; heldStack = true;   // (held: nobody resolves it until the next cast / activation is on the stack)
     } else if (st.payWith) {               // pay a mana cost with that source alone (its mana ability resolves)
       const { g } = bfRef(st.payWith); const plan = g.planPay(Object.assign({ generic: 0, pips: [] }, st.cost || { generic: 1 }));
       if (!plan) { check(`${tag}${st.payWith} can pay`, false); continue; }
@@ -182,7 +188,7 @@ function runRow(r) {
       const info = g.activatable(o, rec, st.x);
       if (!info) { check(`${tag}ability ${st.k || 0} of ${st.activate} can be activated`, false); continue; }
       if (st.x != null) info.x = st.x;
-      g.activate(o, rec, info); settle();
+      g.activate(o, rec, info); if (heldStack) { heldStack = false; t.running = false; } settle();
     } else if (st.fire) {
       const { g, o } = bfRef(st.fire);
       aimPilot(g, st);
