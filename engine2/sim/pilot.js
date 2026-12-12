@@ -1975,7 +1975,16 @@ function makePilot(options) {
       if (c && c.prefer) { const sg = c.prefer === 'fewest_creatures' ? 1 : -1; return opps.slice().sort((a, b) => sg * (crs(a) - crs(b)) || a.game.you.life - b.game.you.life)[0] || seats[0] || null; }
       return opps.sort((a, b) => a.game.you.life - b.game.you.life)[0] || seats[0] || null; },
     // P25c: target Equipment / Auras to attach ("any number of target Equipment"): the AI moves its own, unattached ones first
-    chooseWearers(g, cands, n, info) { const c = cands.filter(o => (o.home || g) === g); const free = c.filter(o => !o.attachedTo).concat(c.filter(o => o.attachedTo)); return free.slice(0, n === Infinity ? free.length : n); },
+    /** T103: "attach any number of Auras and Equipment you control to target permanent or player" (Ardenn): its own creature
+     *  that can attack with the most power (a voltron), else its own creature with the most power, else nobody worth it (itself). */
+    chooseAttachHost(g, perms, seats) {
+      const mine = perms.filter(o => (o.home || g) === g && g.isCreature(o)).sort((a, b) => (+(!a.tapped && !a.sick) - +(!b.tapped && !b.sick)) || (g.chars(a).power - g.chars(b).power)).reverse();
+      return mine[0] || (seats.includes(g) ? g : perms.find(o => (o.home || g) === g) || seats[0] || perms[0] || null);
+    },
+    chooseWearers(g, cands, n, info) { const c = cands.filter(o => (o.home || g) === g);
+      // T103 anyNumber (chosen as it resolves, onto info.host): onto its own creature, every Equipment and every Aura that is
+      // not on an opponent's permanent (a Pacifism it controls stays where it is); onto anything else, nothing.
+      if (info && info.anyNumber) { const h = info.host; if (!h || h.you || (h.home || g) !== g || !g.isCreature(h)) return []; return c.filter(o => o.def.isEquipment || !o.attachedTo || (o.attachedTo.home || g) === g); } const free = c.filter(o => !o.attachedTo).concat(c.filter(o => o.attachedTo)); return free.slice(0, n === Infinity ? free.length : n); },
     // P25c: players tied for a rule ("the player with the lowest life total … you choose one of them", Loxodon Peacekeeper)
     // gain control of o: keep it if you are among them, else the opponent with the most life
     chooseTiedPlayer(g, seats) { return seats.includes(g) ? g : seats.slice().sort((a, b) => b.game.you.life - a.game.you.life)[0] || null; },

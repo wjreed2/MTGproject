@@ -430,6 +430,8 @@ function copiableOf(o) {
   if (o.def.isBack || o.flipped) return copyFace(LAY.own(o));          // 712.9 / 710: a transformed or flipped permanent: the face that's up (P25b)
   return copyFace(o.frontDef || LAY.own(o));
 }
+function enchantsPlayerDef(d) { const en = d && d.isAura !== false ? require('./read/keyword').enchantOf(d) : null; return !!(en && en.player); }
+function enchantsOppDef(d) { const en = require('./read/keyword').enchantOf(d); return !!(en && en.opp); }
 function chosen(g, e, ctx, compute) {
   if (ctx.announcing) {
     let p = compute();
@@ -4974,6 +4976,45 @@ const OPS = {
       if (!wear.length) return false;
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${wear.map(o => o.def.name).join(', ')} to ${host.def.name}`)) return false;
       let any = false; for (const w of wear) any = put(w, host) || any;
+      return any;
+    }
+    if (rd.form === 'any_to') {
+      // T103 (read/attach.js 'any_to'): any number of its controller's Auras / Equipment (not targets: chosen as it resolves)
+      // onto a target permanent / creature / player, or the trigger's own object. Each goes only where it may legally be
+      // attached (an Equipment a creature, an Aura what its enchant line allows, a player only an Aura that enchants players);
+      // the rest stay where they are (701.3b). The target is checked again on resolution (608.2b).
+      const games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+      const pRef = h => (h === g ? { self: true } : { opp: g.livingOpps().find(p => p.game === h) });
+      const permOk = o => !!o && o.zone === 'battlefield' && !o.phasedOut && (rd.kind !== 'creature' || (o.home || g).isCreature(o)) && (rd.whose !== 'you' || (o.home || g) === g) && legalTarget(g, o, ctx);
+      const seatOk = h => rd.kind === 'permanent_or_player' && !!h && !h.eliminated && playerLegal(g, pRef(h), ctx.src);
+      let host = null;
+      if (rd.host === 'target') {
+        const choose = () => {
+          const perms = (rd.whose === 'you' ? g.bf : g.bf.concat(g.foreignBf())).filter(permOk), seats = games.filter(seatOk);
+          const pick = perms.length || seats.length ? g.pilot.chooseAttachHost(g, perms, seats, ctx.src) : null;
+          (ctx.anyTo = ctx.anyTo || new Map()).set(e, pick && (perms.includes(pick) || seats.includes(pick)) ? pick : null);
+        };
+        if (ctx.announcing) { if (!(ctx.anyTo && ctx.anyTo.has(e))) { choose(); if (ctx.announced) ctx.announced.add(e); } return false; }
+        if (!(ctx.anyTo && ctx.anyTo.has(e))) choose();
+        host = ctx.anyTo.get(e);
+        if (!host) { g.note('    attach: no permanent or player to attach to'); return false; }
+        if (host.you ? !seatOk(host) : !permOk(host)) { g.note(`    attach: ${host.you ? host.name || 'that player' : host.def.name} is no longer a legal target`); return false; }
+      } else {
+        if (ctx.announcing) return false;
+        const evo = ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : null;
+        host = rd.host === 'self' ? ctx.src : rd.host === 'that' ? evo : evo || (ctx.last || []).find(o => o && o.zone === 'battlefield') || ctx.src;
+        if (!host || host.zone !== 'battlefield') { g.note('    attach: the permanent is gone, nothing is attached'); return false; }
+      }
+      const kindOk = o => rd.wKinds.some(k => (k === 'equipment' ? o.def.isEquipment : o.def.isAura));
+      const can = w => (host.you ? !!w.def.isAura && enchantsPlayerDef(w.def) && w.enchantsPlayer !== host && (!enchantsOppDef(w.def) || host !== g) : w.attachedTo !== host && fits(w, host));
+      const cands = g.bf.filter(o => o.zone === 'battlefield' && o !== host && kindOk(o) && can(o));
+      if (!cands.length) return false;
+      const ws = g.pilot.chooseWearers(g, cands, Infinity, { src: ctx.src, min: 0, anyNumber: true, host }) || [];
+      let any = false;
+      for (const w of ws.filter(o => cands.includes(o) && o.zone === 'battlefield' && can(o))) {
+        if (host.you) { w.attachedTo = null; w.enchantsPlayer = host; w.ts = require('./blank').stamp(g); if (g.table) g.table.curses = true; g.dirty(); g.note(`    attach ${w.def.name} to ${host === g ? 'its controller' : host.name || 'an opponent'}`); any = true; }
+        else { if (w.enchantsPlayer) w.enchantsPlayer = null; any = put(w, host) || any; }
+      }
       return any;
     }
     if (rd.form === 'equip_to') {

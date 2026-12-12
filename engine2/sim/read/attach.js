@@ -58,6 +58,16 @@ function readWords(s, def, a) {
   // "attach [up to one] target Equipment you control to [up to one] target creature you control" (Brass Squire, Kor
   // Outfitter, Blacksmith's Talent): two targets, the Equipment and the creature (form 'equip_to')
   if ((m = /^attach (up to one )?target equipment you control to (up to one )?target creature( you control)?$/.exec(s))) return { form: 'equip_to', upToW: !!m[1], upTo: !!m[2], whose: m[3] ? 'you' : 'any', may };
+  // T103: "[you may] attach any number of Auras and Equipment you control to target permanent or player / target creature you
+  // control / it" (Ardenn, Beatrix, Heavenly Blademaster): the wearers are NOT targets: its controller chooses any number of
+  // its own as it resolves (pilot.chooseWearers, anyNumber); the host is a target (kind creature | permanent | permanent or
+  // player) or the trigger's own object. A player can wear only an Aura that enchants players; one that can't go there stays
+  // (701.3b). form 'any_to': wKinds, host 'target' | 'self' | 'it' | 'that', kind, whose
+  if ((m = /^attach any number of (auras and equipment|equipment and auras|auras|equipment) you control to (?:target (creature|permanent|permanent or player)( you control)?|(it|that creature|~|this creature))$/.exec(s))) {
+    const host = m[4] ? (m[4] === 'that creature' ? 'that' : m[4] === 'it' ? 'it' : 'self') : 'target';
+    if (host !== 'target' && !(a && a.kind === 'triggered')) return null;   // (a spell's "it" is a chosen object no field holds: Armed and Armored)
+    return { form: 'any_to', wKinds: m[1].replace(/s\b/g, '').split(' and '), host, kind: m[2] ? m[2].replace(/ /g, '_') : 'creature', whose: m[3] ? 'you' : 'any', may };
+  }
   // P25c, the general form of it: the wearers are targets ("[up to one | any number of] target Equipment / Aura / Aura or
   // Equipment [you control]"), the host a target ("target [attacking] creature [you control]") or named ("it", "that
   // creature", "~", "this creature", "her") (Codsworth, Magnetic Theft, Aura Finesse, Raubahn, Weapons Vendor, Amy Rose,

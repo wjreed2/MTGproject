@@ -8,7 +8,7 @@
 //   who        (scripts/fixtures/parts/who-chooses.json) "target … that player controls" offers only that player's objects;
 //              "target player exiles a card from their graveyard": that player chooses.
 // Table: scripts/fixtures/parts/reflexive.json (or argv[2]); card rows + IR: scripts/fixtures/parts/reflexive-cards.json.
-// A row: { card, variation, ai, decks: { me, op, op2 }, put: ["seat:Card" | ["seat:Card", zone]], ans: { what: answer },
+// A row: { card, variation, ai, decks: { me, op, op2 }, put: ["seat:Card" | ["seat:Card", zone] | ["seat:Aura/Equipment", "battlefield", "seat:host"]], ans: { what: answer },
 //   aim: "seat:Card" | "player:seat", do: [step], expect }
 //   steps: { cast: "seat:Card", aim }  { turn: "seat", attack: [[a, d]], crew: "seat:Vehicle" (crewed in main 1) }
 //          { activate, granted: true, k, pool }: the k-th ability granted to it (t14)
@@ -16,6 +16,7 @@
 //          (turn: main1Cast "seat:Card" + main1Aim: cast in main 1 of that turn, an "until end of turn" spell; the turn's aim is set again after)  { gainLife: { seat: n } }  { activate: "seat:Card", k, pool: [mana], x (t60) }
 //   t22: expect offers { "seat:Card|mode": bool } with offersPool [mana]; tapAt ["seat:Card"]; expect subs { "seat:Card": [subtypes it has] }, types { "seat:Card": [exactly its card types, of artifact/creature/land/enchantment/planeswalker] }; ctrAt { "seat:Card": n } (+1/+1 counters to start with, ctrAtKind), { attacking: [["seat:Card", "seat"]] } (creatures already attacking, then the step's cast), cast x / modes / keepTurn, activate loyalty: true
 //   t60: backAt ["seat:Card"] (its back face / second Room door before the steps); step { playLand: "seat:Card", back: true }; expect tapped / goaded { "seat:Card": bool }
+//   t103: curseAt { "seat:Aura": "seat" } (an Aura that enchants that player, before the steps)
 //   t41: faceDownAt ["seat:Card"] (manifested before the steps); expect faceDown { "seat:Card": bool }
 //   poison { seat: n }, lifeAt { seat: n }, top { seat: [cards, top first] } (t19: before the steps); table.cards: the card file under fixtures/parts (t19)
 //   expect: poison { seat: n } (t19), zone { "seat:Card": zone }, n { "seat:zone": count } (t14), life { seat: n }, ctr { "seat:Card": n } (ctrKind), pt { "seat:Card": "p/t" } and
@@ -44,7 +45,7 @@ for (const r of table.rows) {
   let H;
   try {
     H = mk(r.decks, { ai: !!r.ai, cards, seed: r.seed });
-    for (const p of r.put || []) { const [s, z] = [].concat(p); H.put(s, z); }
+    for (const p of r.put || []) { const [s, z, on] = [].concat(p); H.put(s, z, on ? { attachTo: H.ref(on).o } : undefined); }   // t103: ["seat:Equipment", "battlefield", "seat:Creature"]: put attached to it
     Object.assign(H.ans, r.ans || {});
     for (const [sx, n] of Object.entries(r.poison || {})) H.G(sx).you.poison = n;   // t19: poison counters to start with
     for (const [sx, n] of Object.entries(r.lifeAt || {})) H.G(sx).you.life = n;   // t19: life to start with
@@ -53,6 +54,7 @@ for (const r of table.rows) {
     for (const sx of r.backAt || []) { const { g, o } = H.ref(sx); o.frontDef = o.def; o.def = o.def.backDef; g.dirty(); }   // t60: on the battlefield as its back face / second door (a Room cast as that door)
     for (const sx of r.tapAt || []) { const { g, o } = H.ref(sx); o.tapped = true; g.dirty(); }   // t22: tapped to start with
     for (const sx of r.faceDownAt || []) { const { g, o } = H.ref(sx); g.putFaceDown(o, 'manifest'); g.dirty(); }   // t41: face down to start with (a 2/2 manifest)
+    for (const [sx, seat] of Object.entries(r.curseAt || {})) { const { g, o } = H.ref(sx); o.attachedTo = null; o.enchantsPlayer = H.G(seat); if (H.t) H.t.curses = true; g.dirty(); }   // t103: an Aura enchanting that player to start with
     for (const [sx, n] of Object.entries(r.ctrAt || {})) { const { g, o } = H.ref(sx); o.counters = Object.assign({}, o.counters, { [r.ctrAtKind || '+1/+1']: n }); g.dirty(); }   // t22: counters to start with
     const seen = {};
     for (const st of r.do || []) {
