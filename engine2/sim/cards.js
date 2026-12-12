@@ -1305,7 +1305,7 @@ function keywordTriggers(def) {
   }
 }
 
-const TOKEN_KEYWORDS = ['changeling', 'decayed', 'hexproof', 'shroud', 'flying', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'indestructible',
+const TOKEN_KEYWORDS = ['changeling', 'decayed', 'hexproof', 'shroud', 'firebending', 'flying', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'indestructible',
   'trample', 'menace', 'reach', 'first strike', 'deathtouch', 'prowess', 'battle cry', 'mentor', 'training',
   'islandwalk', 'swampwalk', 'mountainwalk', 'forestwalk', 'plainswalk'];   // landwalk (702.14): Chasm Skulker's Squids
 const tokenCache = new Map();
@@ -1376,6 +1376,8 @@ function tokenAbilities(text) {
   take(/this token can'?t block\.?/i, () => null);                                         // read from the text by the blocking rules
   take(/(?:this token|[a-z' ,-]+?)'?s power and toughness are each equal to [^.]+\.?/i, () => null);   // starPT (Beau's: named)
   take(/\btoxic \d+\b/i, () => null);
+  take(/\bfirebending \d+\b/i, () => null);                                                  // T87: the keyword (Game#kwParams reads its N)
+  take(/^(?:enters )?tapped(?: and attacking(?: that (?:player|opponent))?)?\.?$/i, () => null);   // T87: read/create_token.js rd.tapped / rd.attacking
   rest = rest.replace(/[\s."“”]+/g, '');
   return rest ? null : out;
 }

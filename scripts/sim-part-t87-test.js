@@ -153,5 +153,34 @@ run('Fish', () => {
   check(`${label}: no gaps`, !H.skips().length, H.skips());
 });
 
+// From Under the Floorboards: the token words "enters tapped" (read/create_token.js rd.tapped), both the cast and the madness branch
+run('Floorboards', () => {
+  const label = 'From Under the Floorboards';
+  const H = mk({ me: ['From Under the Floorboards'], op: [], op2: [] }, { cards, ai: true });
+  H.cast('me:From Under the Floorboards');
+  const z = H.G('me').bf.filter(o => o.isToken && o.def.name === 'Zombie');
+  check(`${label}: three tapped 2/2 Zombies, 3 life`, z.length === 3 && z.every(o => o.tapped) && H.G('me').you.life === 43, { bf: H.bf('me'), life: H.G('me').you.life });
+  check(`${label}: no gaps`, !H.skips().length, H.skips());
+  const rd = require('../engine2/sim/read/create_token');
+  const effs = []; const walk = es => { for (const e of es || []) { if (!e) continue; if (e.op === 'create_token') effs.push(e); walk(e.sub); walk([].concat(e.then || [])); walk([].concat(e.else || [])); } };
+  for (const a of H.def('From Under the Floorboards').abilities) walk(a.effects);
+  check(`${label}: every create (the madness X one too) is tapped`, effs.length >= 2 && effs.every(e => rd.read(e, {}, null).tapped), effs.map(e => e.rd && e.rd.tapped));
+  untouched(H, label);
+});
+
+// Firebender Ascension: its Soldier has firebending 1 ({R} when it attacks)
+run('Firebending token', () => {
+  const label = 'Firebender Ascension Soldier';
+  const H = mk({ me: ['Firebender Ascension'], op: [], op2: [] }, { cards, ai: true });
+  H.put('me:Firebender Ascension');
+  const s = tok(H, 'me', 'Soldier');
+  check(`${label}: a Soldier with firebending`, !!s && (s.home || H.G('me')).hasKw(s, 'firebending') && !s.def.unmodelledText, s && H.kws('me:Soldier'));
+  check(`${label}: firebending 1`, s && JSON.stringify(H.G('me').kwParams(s, 'firebending')) === '[1]', s && H.G('me').kwParams(s, 'firebending'));
+  s.sick = false;
+  H.turn('me', { attack: [['me:Soldier', 'op']] });
+  check(`${label}: attacked, 2 damage`, H.G('op').you.life === 38, H.life());
+  check(`${label}: firebending added {R}`, H.log(/firebending 1: add \{R\}/).length === 1, H.log(/firebend/));
+});
+
 console.log(`\nsim-part-t87: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
