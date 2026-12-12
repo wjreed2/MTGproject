@@ -559,6 +559,8 @@ function controlClause(g, clause, src) {
     if ((m = / (?:that )?you don'?t own$/.exec(t))) { notOwn = true; t = t.slice(0, m.index); }   // T20: "three or more permanents you don't own" (Arvinox)
     if ((m = / with an? counter on it$/.exec(t))) { ctr = true; t = t.slice(0, m.index); }   // P33g: "a creature with a counter on it" (Celestial Regulator)
     if ((m = / with (flying|haste|trample|deathtouch|lifelink|defender|vigilance|menace|reach|decayed)$/.exec(t))) { kw = m[1]; t = t.slice(0, m.index); }
+    // "no nonartifact, nonwhite creatures" (Angelic Voices): a run of non- words describes one kind, not alternatives
+    t = t.replace(/^(?:non-?[a-z]+, )+(?=non-?[a-z]+ )/, s => s.replace(/, /g, ' '));
     // Alternatives: "a Swamp or a Mountain", "a Demon or Devil".
     const alts = t.split(/\s+or\s+(?:an? )?|,\s*(?:or\s+)?(?:an? )?/).map(w => w.trim()).filter(Boolean);
     const tests = [];
@@ -582,6 +584,10 @@ function controlClause(g, clause, src) {
         else if (/^\d+\/\d+$/.test(w)) { const [pp, tt] = w.split('/').map(Number); preds.push(o => g.isCreature(o) && g.chars(o).power === pp && g.chars(o).toughness === tt); }   // P44d: Lovestruck Beast "a 1/1 creature"
         else if (CARD_TYPES.has(sing)) preds.push(sing === 'permanent' ? () => true : sing === 'token' ? o => !!o.isToken : sing === 'creature' ? o => g.isCreature(o) : o => o.def.types.has(sing));
         else if (subWord(g, w)) { const sw = subWord(g, w); preds.push(o => o.def.subLc.includes(sw) || o.def.subLc.some(x => x.split(' ').includes(sw))); }   // (P9c) "urza's tower" held as one: Urza's and Tower
+        else if (/^non-?[a-z]/.test(w) && (() => { const b = w.replace(/^non-?/, '').replace(/s$/, ''); return COLOUR_OF[b] || (CARD_TYPES.has(b) && b !== 'permanent') || subWord(g, b); })()) {   // "nonartifact, nonwhite creatures" (Angelic Voices)
+          const b = w.replace(/^non-?/, '').replace(/s$/, '');
+          preds.push(COLOUR_OF[b] ? o => !(o.def.colors || []).includes(COLOUR_OF[b]) : CARD_TYPES.has(b) ? (b === 'creature' ? o => !g.isCreature(o) : b === 'token' ? o => !o.isToken : o => !o.def.types.has(b)) : (sw => o => !o.def.subLc.includes(sw))(subWord(g, b)));
+        }
         else ok = false;
       }
       // Not types or subtypes: a card name ("Urza's Mine").
@@ -1272,7 +1278,6 @@ function evalRd(g, rd, ctx, src) {
       return ex.some(o => [...o.def.types].some(ty => it.def.types.has(ty)));
     }
     case 'never_dealt': return src ? !src.dealtKey : undefined;
-    case 'both': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.every(v => v === true) ? true : vs.some(v => v === false) ? false : undefined; }   // read/branch.js: "A and B"
     case 'opp_half': return g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) * 2 < STARTING_LIFE);
     case 'either': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === true) ? true : vs.every(v => v === false) ? false : undefined; }   // read/branch.js: "A or B"
     case 'may': return true;

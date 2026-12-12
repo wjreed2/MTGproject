@@ -437,7 +437,7 @@ const READ_TAIL = [
   [/^if there(?: is|'s) an? ([a-z]+)(?: or ([a-z]+))? card in your graveyard$/, m => ({ k: 'gy_count', n: 1, words: [m[1], m[2]].filter(Boolean), or: true })],
   [/^as long as an? ([a-z]+) card and an? ([a-z]+) card are in your graveyard$/, m => ({ k: 'gy_count', n: 1, words: [m[1], m[2]], each: true })],   // Bloodfire Enforcers
   // "as long as you have 30 or more life and an opponent has 10 or less life" (Blood Baron of Vizkopa): both halves
-  [/^(?:if|as long as) (you have \w+ or more life) and (an opponent has \w+ or less life)$/, m => { const a = readText('if ' + m[1]), b = readText('if ' + m[2]); return a.k !== 'text' && b.k !== 'text' ? { k: 'both', parts: [a, b] } : null; }],
+  [/^(?:if|as long as) (you have \w+ or more life) and (an opponent has \w+ or less life)$/, m => { const a = readText('if ' + m[1]), b = readText('if ' + m[2]); return a.k !== 'text' && b.k !== 'text' ? { k: 'and', parts: [a, b] } : null; }],
   // "as long as an opponent's life total is less than half their starting life total" (Anya, Merciless Angel)
   [/^(?:if|as long as) an opponent'?s life total is less than half their starting life total$/, () => ({ k: 'opp_half' })],
   [/^if there is an? ([a-z]+) card and an? ([a-z]+) card in your graveyard$/, m => ({ k: 'gy_count', n: 1, words: [m[1], m[2]], each: true })],
