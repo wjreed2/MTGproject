@@ -397,10 +397,11 @@ function ability(a) {
   let grant = null;
   // (T23: "If that mana is spent on an instant or sorcery spell, that spell can't be countered", Boseiju, Who Shelters All: kw
   //  'uncounterable', Game#cast sets the spell's own obj.uncounterable; `on` may name two types)
-  for (const e of effs) if (e && e.op === 'branch' && e.condition && /^if that mana is spent on an? (creature|artifact|instant|sorcery|enchantment)(?: or (instant|sorcery))? spell$/i.test(String(e.condition.text || '').trim()) && (e.sub || []).length === 1
+  // (T25: a subtype too ("a Dragon creature spell", Carnelian Orb of Dragonkind): `sub`)
+  for (const e of effs) if (e && e.op === 'branch' && e.condition && /^if that mana is spent on an? (?:([a-z]+) )?(creature|artifact|instant|sorcery|enchantment)(?: or (instant|sorcery))? spell$/i.test(String(e.condition.text || '').trim()) && (e.sub || []).length === 1
     && ((e.sub[0].op === 'grant_keyword' && ((e.sub[0].rd && e.sub[0].rd.kw) || e.sub[0].keyword)) || (e.sub[0].op === 'restriction' && /^(?:that spell|it) can'?t be countered\.?$/i.test(String(e.sub[0].text || '').trim())))) {
-    const om = /spent on an? ([a-z]+)(?: or ([a-z]+))? spell/i.exec(e.condition.text);
-    grant = { on: om[1].toLowerCase(), on2: om[2] ? om[2].toLowerCase() : null, kw: e.sub[0].op === 'restriction' ? 'uncounterable' : lc((e.sub[0].rd && e.sub[0].rd.kw) || e.sub[0].keyword), branch: e };
+    const om = /spent on an? (?:([a-z]+) )?(creature|artifact|instant|sorcery|enchantment)(?: or ([a-z]+))? spell/i.exec(e.condition.text);
+    grant = { on: om[2].toLowerCase(), on2: om[3] ? om[3].toLowerCase() : null, sub: om[1] ? om[1].toLowerCase() : null, kw: e.sub[0].op === 'restriction' ? 'uncounterable' : lc((e.sub[0].rd && e.sub[0].rd.kw) || e.sub[0].keyword), branch: e };
     try { Object.defineProperty(e, 'rdBy', { value: 'add_mana', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }   // K5: the branch is this rider (the lock passes it; Game#cast runs it)
   }
   // (T23) the same rider filed as the restriction itself under the condition (Boseiju, Who Shelters All)

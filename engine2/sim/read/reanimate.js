@@ -411,6 +411,9 @@ function classify(e, rd, w, at, def, a) {
   // P31j (D14): "it" in a trigger whose own intervening if keeps this card in your graveyard ("At the beginning of your upkeep, if
   // this card is in your graveyard, you may pay {1}{B}{B}. If you do, return it to your hand", Pyre Zombie) is this card
   if (anaph && selfInGy(a)) { rd.form = 'self'; rd.obj = 'self'; return; }
+  // T22 (detector): "For each player, choose up to one target creature card in that player's graveyard. Put those cards onto the
+  // battlefield" (Afterlife from the Loam): one target per player, chosen as it is cast; not the event's card. No form reads it.
+  if (anaph && /^(?:return|put) those cards\b/.test(w) && /\bfor each player, choose up to (?:one|two|\w+) target [a-z ]*cards? in that player's graveyard\b/.test(at)) { rd.form = 'unread'; rd.unread = 'one target in each player\'s graveyard: ' + w.slice(0, 100); return; }
   if (anaph) { rd.form = 'evt'; return; }
   rd.form = 'pick';
   if (rd.from === 'any' || rd.from === 'opp') { if (rd.control == null) rd.control = 'you'; }

@@ -275,6 +275,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   // controller's (the data files it as 'controller', which on an opponent's attack would be the attacked player); the rider
   // "Each opponent attacking that player does the same." is its own condition (runList: rd.sameForAttackers)
   if ((e.target && e.target.who) === 'controller' && /^create\b/.test(t) && /^whenever enchanted player is attacked\b/.test(aw)) rd.youMake = true;
+  // T22: "Create a number of … tokens equal to the number of creatures target player controls" (Will of the Mardu): the target
+  // player is the amount's (effects.js handCountKey); you create them
+  if (/^target_(?:player|opponent)$/.test((e.target && e.target.who) || '') && /^create\b/.test(t) && /\bequal to the number of [a-z ]+ target (?:player|opponent) controls\b/.test(t)) rd.youMake = true;
   if (e.condition && /^each opponent attacking that player does the same\.?$/i.test(String(e.condition.text || '').trim()) && /^whenever enchanted player is attacked\b/.test(aw)) rd.sameForAttackers = rd.condRead = true;
   // T5: "Each player who controls an artifact or enchantment creates …" (Fade from History): only those players (runList
   // checks each seat's battlefield as it resolves); the clause is its own condition
@@ -370,6 +373,17 @@ function read(e, a, def, where, ptext, prev, effs) {
   { const die = /roll a d(\d+)\b/.exec(t || aw); if (die && /equal to the result/.test(lc(e.n && e.n.formula) + ' ' + (t || aw))) rd.die = +die[1]; }
   // ── made, then gone: "Exile them at the beginning of the next end step" (Elemental Mastery) ──
   { const lv = leaveOf(e, aw, effs); if (lv && lv.unread) rd.unread = lv.unread; else if (lv) rd.leave = lv; }
+  // T25: the printed subtypes of a "<P/T> <colour> <Subtypes> artifact creature token" the data's type line lost ("create a 1/1
+  // colorless Sculpture Treasure artifact creature token", Vraska, Soul of Stone: the data has "Artifact Creature — Treasure"):
+  // the token has every subtype the words give it (111.4), in their order.
+  if (!rd.unread && tok && tok.types && /—/.test(tok.types) && /^\d+\/\d+$/.test(String(tok.pt || '').trim())) {
+    const COLW = '(?:white|blue|black|red|green|colorless)';
+    const m = new RegExp('\\bcreates? (?:a|an|one|two|three|four|five|x|\\d+|that many) (?:tapped )?' + lc(tok.pt).replace('/', '\\/') + ' (?:' + COLW + '(?:,? (?:and )?' + COLW + ')* )?([a-z][a-z\' ]*?) ((?:legendary )?(?:snow )?(?:artifact |enchantment )*creature) tokens?\\b').exec(t || aw);
+    if (m) {
+      const words = m[1].split(' ').filter(Boolean), [head, sub] = tok.types.split(/\s*—\s*/), have = lc(sub).split(/\s+/).filter(Boolean);
+      if (words.length > 1 && have.every(w => words.includes(w)) && words.some(w => !have.includes(w))) rd.token = Object.assign({}, tok, { types: head + ' — ' + words.map(cap).join(' ') });
+    }
+  }
   return rd;
 }
 

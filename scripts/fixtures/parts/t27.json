@@ -2066,6 +2066,95 @@
    "expect": {
     "skips": 0
    }
+  },
+  {
+   "card": "Rhoda, Geist Avenger",
+   "variation": "tap trigger 'if it isn't being declared as an attacker' (T23 read/branch.js): an opponent's creature tapped by a spell: a +1/+1 counter",
+   "decks": {
+    "me": [
+     "Rhoda, Geist Avenger",
+     "Pressure Point"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Rhoda, Geist Avenger",
+    "op:Hill Giant"
+   ],
+   "aim": "op:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Pressure Point"
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Rhoda, Geist Avenger": 1
+    },
+    "tapped": {
+     "op:Hill Giant": true
+    }
+   }
+  },
+  {
+   "card": "Rhoda, Geist Avenger",
+   "variation": "tap trigger 'if it isn't being declared as an attacker' (T23 read/branch.js): an opponent's creature tapped as it is declared as an attacker: no counter",
+   "decks": {
+    "me": [
+     "Rhoda, Geist Avenger"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Rhoda, Geist Avenger",
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "turn": "op",
+     "attack": [
+      [
+       "op:Hill Giant",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Rhoda, Geist Avenger": 0
+    }
+   }
+  },
+  {
+   "card": "Rhoda, Geist Avenger",
+   "variation": "tap trigger 'if it isn't being declared as an attacker' (T23 read/branch.js): WHO: the controller's own creature tapped by a spell: no counter",
+   "decks": {
+    "me": [
+     "Rhoda, Geist Avenger",
+     "Pressure Point",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Rhoda, Geist Avenger",
+    "me:Hill Giant"
+   ],
+   "aim": "me:Hill Giant",
+   "do": [
+    {
+     "cast": "me:Pressure Point"
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Rhoda, Geist Avenger": 0
+    }
+   }
   }
  ]
 }

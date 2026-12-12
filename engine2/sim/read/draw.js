@@ -235,10 +235,13 @@ function read(e, a, def, where, cl, bw, effs) {
 
   // ── keyword actions ──
   const kwWords = [t, bw].join(' | ');
-  const cm = CONNIVE.exec(t) || (!cl && CONNIVE.exec(bw));
+  // T25: the card's own name as the conniver, read as "this creature" (a name with periods, "M.O.D.O.K. connives", is no
+  // subject word)
+  const selfName = (x) => { const nm = lc(def && String(def.name || '').split(' // ')[0]); return nm && nm.length >= 3 && /[^a-z0-9 ,'-]/.test(nm) ? String(x).split(nm).join('this creature') : x; };
+  const cm = CONNIVE.exec(selfName(t)) || ((!cl || /^connives?$/.test(t)) && CONNIVE.exec(selfName(bw)));   // T25: the data's bare "connives": the ability's words say who
   if (cm || (e.keyword && /^connive$/i.test(e.keyword)) || /^connive\b/.test(t)) {
     rd.form = 'connive';
-    const m = cm || CONNIVE.exec(bw) || [];
+    const m = cm || CONNIVE.exec(selfName(bw)) || [];
     if (m[1]) rd.may = true;
     rd.conniver = conniverOf(m[2] || '', def) || (e.target && e.target.object && e.target.object.or_self ? 'self' : e.target && e.target.n_targets ? 'target' : null);
     if (!rd.conniver) { rd.unread = 'what connives: ' + (m[0] || t || bw).slice(0, 80); return rd; }

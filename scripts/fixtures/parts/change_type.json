@@ -4012,7 +4012,7 @@
   },
   {
    "card": "Arcane Adaptation",
-   "variation": "tail: the chosen type",
+   "variation": "the chosen type, on the battlefield (off the battlefield: who-t22.json, T22)",
    "text": "Creatures you control are the chosen type in addition to their other types.",
    "steps": [
     {
@@ -4030,8 +4030,7 @@
       }
      }
     }
-   ],
-   "tail": true
+   ]
   }
  ]
 }

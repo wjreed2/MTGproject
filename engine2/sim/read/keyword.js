@@ -1084,6 +1084,9 @@ function ownRecord(def, a) {
   if (def && def.keywords && def.keywords.has && def.keywords.has('cumulative upkeep') && a && a.kind === 'triggered' && /^cumulative upkeep\b/i.test(String(a.text || '').trim()) && kw(def, 'cumulative upkeep')) return true;
   // POOLB: the data's static spelled out from the 'Doctor's companion' line (a deck-building rule, 702.124m: run.js pairs them)
   if (def && def.keywords && def.keywords.has && def.keywords.has("doctor's companion") && a && a.kind === 'static' && /^doctor's companion\b/i.test(String(a.text || '').trim()) && kw(def, "doctor's companion")) return true;
+  // T25: the data's static spelled out from the 'Choose a Background' line (a deck-building rule, 702.124k: nothing in play;
+  // keyword:choose a background), Shadowheart, Dark Justiciar
+  if (def && def.keywords && def.keywords.has && def.keywords.has('choose a background') && a && a.kind === 'static' && !(a.effects || []).length && /^choose a background\.?$/i.test(String(a.text || '').trim()) && kw(def, 'choose a background')) return true;
   // T10: the data's own 'Companion — <condition>' line (a static restriction; cards.js drops it, keyword:companion)
   if (def && def.keywords && def.keywords.has && def.keywords.has('companion') && a && /^companion\s*[\u2014-]/i.test(String(a.text || '').trim()) && kw(def, 'companion')) return true;
   // T4: the data's own 'Provoke' trigger (Deftblade Elite: untap + restriction, both unread); cards.js keywordTriggers runs the rule's
@@ -1192,6 +1195,12 @@ function tokenForms(name, s) {
   if (/\bif (?:you|an opponent|a player|one or more [a-z ]+) would (?:create|investigate)|\btokens? would be created\b|\bwould be put onto the battlefield\b/.test(s)) out.push('replace');
   if (new RegExp('^whenever (?:you|a player|an opponent|one or more players?) sacrifices? (?:a|an|one or more|another|your first)? ?(?:nontoken )?(?:artifact|permanent|' + N + ')').test(s)) out.push('sac_trigger');
   if (new RegExp('\\bcreates? ' + NUMWORD + '?\\s?(?:tapped )?(?:[a-z ,]+ )?' + N + '(?: tokens?)?\\b').test(s) || new RegExp('\\b' + N + ' tokens?\\b').test(s) && /\bcreates?\b/.test(s)) out.push('make');
+  // T25: a token of the kind with a size and more types ("create a 1/1 colorless Sculpture Treasure artifact creature token
+  // with \"{T}, Sacrifice this token: …\"", Vraska, Soul of Stone): create_token's own (its tokenDef reads the types and the
+  // quoted ability)
+  else if (new RegExp('\\bcreates? ' + NUMWORD + '?\\s?(?:tapped )?\\d+/\\d+ (?:[a-z ,]+ )?' + N + ' (?:artifact )?(?:creature )?tokens?\\b').test(s)) out.push('make');
+  // T25: "Gift a Treasure" / "Gift a Food" (702.174e / 702.174d): the gift part's (gift.js give: the promised opponent creates it)
+  if (new RegExp('^gift an? ' + noun + '$').test(s.replace(/\.$/, '')) && require('../gift').kindOf(noun)) out.push('gift');
   if (name === 'investigate' && /\binvestigates?\b(?: (?:once|twice|three times|x times|that many times|for each\b[^.]*))?/.test(s)) out.push('make');
   if (name === 'amass' && /\bamass(?:es)? (?:[a-z]+ )?(?:\d+|x)\b/.test(s)) out.push('make');
   if (name === 'incubate' && /\bincubates? (?:\d+|x)\b/.test(s)) out.push('make');

@@ -22,7 +22,7 @@
 //   who      'you' | 'each_player' | 'each_opponent' | 'target_player' | 'target_opponent' | 'that_player' (the player the
 //            ability is about: its chosen player, the trigger's player) | 'defending' | 'controller' (the controller of the
 //            object named, "that creature's controller") | 'source_ctl' (a damage source's controller, Phyrexian Obliterator)
-//            | 'any_opp' ("any opponent may", first who does) | 'any_player' | 'you_and_chosen' (you and the opponent "Choose an opponent." named)
+//            | 'any_opp' ("any opponent may", first who does) | 'any_player' | 'you_and_chosen' (you and the opponent "Choose an opponent." named) | 'chosen_opp' (that opponent alone)
 //   may      the player may decline ("you may sacrifice", "target opponent may sacrifice")
 //   n        how many: a number, or null when the data's `e.n` is the amount (X, "that many", "for each …"); `any` "any
 //            number of"; `half` 'up' | 'down' ("half the creatures they control, rounded up")
@@ -248,6 +248,7 @@ function classify(e, rd, w0, at, def, a) {
   ];
   let who = null, rest = null;
   for (const [re, k] of WHO) { const m = re.exec(w); if (m) { who = k; rd.may = !!m[1]; rest = w.slice(m[0].length); break; } }
+  if (who === 'that_player' && /^choose an opponent\. (?:that player|they|that opponent) /.test(String(rd.own || ''))) who = 'chosen_opp';   // T25: "Choose an opponent. That player sacrifices" (Myrkul's Edict): chosen as it resolves
   // "sacrifice it" with no words at all: the data's own fields
   if (!who && !w) {
     if (f0 && f0.or_self && !f0.types && !f0.sub && !f0.text) return set('self', { who: 'you' });

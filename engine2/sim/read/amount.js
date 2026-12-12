@@ -151,14 +151,35 @@ function family(s) {
   if (/^the number of creatures attacking them$/.test(s)) return { what: 'count', count: 'attackingThem', perPlayer: true, t6: true };
   // T21: 'the number of cards in your library' (Enter the Infinite); 'the number of creatures attacking you' (Arachnogenesis: any
   // opponent's creatures attacking the controller, not its planeswalkers); 'the highest life total among all players' (Sorin, Grim
-  // Nemesis; Arbiter of Knollridge: every living player's, you included); 'the greatest power among other attacking creatures'
-  // (Ghalta and Mavren: "other" than the token being made, which is not attacking yet: every attacking creature, Ghalta too)
+  // Nemesis; Arbiter of Knollridge: every living player's, you included); 'the greatest power among attacking creatures'
+  // (T27: Ghalta and Mavren's "other attacking creatures" is other than Ghalta, as its second mode's "each other attacking creature": T22's reading)
   if (/^the number of cards in your library$/.test(s)) return { what: 'count', count: 'libSize', whose: 'you' };
   if (/^the number of creatures attacking you$/.test(s)) return { what: 'count', count: 'attackingYou' };
   if (/^the highest life total among all players$/.test(s)) return { what: 'lifeMax' };
-  if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness) among (other )?attacking creatures$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: (m[3] || '') + 'attacking creatures', attacking: true };
+  if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness) among ()attacking creatures$/.exec(s)))   // ("other attacking creatures": T22's reading below, other than the source) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: (m[3] || '') + 'attacking creatures', attacking: true };
   // T6: 'for each card drawn this way' (Struggle for Project Purity, Ancient Excavation): the cards the draw before it drew (ctx.drawnWay)
   if (/^for each cards? drawn this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };
+  // T22: 'the number of creatures attacking you' (Arachnogenesis): every creature whose controller attacks this player with it
+  if (/^the number of creatures attacking you$/.test(s)) return { what: 'count', count: 'attackingYou', t22: true };
+  // T25: "the number of differently named lands you control" (All-Fates Scroll; K5's strange new worlds): the distinct names among
+  // your lands (filter.js quantity, the data's of.text 'differently named lands you control')
+  if (/^(?:the number of |for each )?differently named lands you control$/.test(s)) return { what: 'count', count: 'namedLands', whose: 'you', t25: true };
+  // T22: 'the number of counters it had on it' (Felisa: "whenever a nontoken creature you control dies"): the dies event's
+  // creature as it last existed (608.2h; Game#move lastCounters), every kind
+  if (/^the number of counters it had on it$/.test(s)) return { what: 'count', count: 'diedCounters', t22: true };
+  // T22: 'the amount of excess damage dealt to that creature this way' (Hell to Pay): what the damage before it dealt beyond
+  // lethal (120.4a; effects.js ctx.excessDealt)
+  if (/^(?:the amount of )?(?:the )?excess damage dealt to (?:that|the) creature this way$/.test(s)) return { what: 'count', count: 'excessWay', t22: true };
+  // T22: 'for each card put into your graveyard this way' (Dihada: "put … into your hand and the rest into your graveyard"):
+  // the cards the step before it put there (ctx.toGyWay)
+  if (/^for each card put into your graveyard this way$/.test(s)) return { what: 'count', count: 'toGyWay', t22: true };
+  // T22: 'the greatest power among creature cards put into your graveyard this way' (Discerning Taste): the cards the step
+  // before really put there (effects.js toGraveyards ctx.milled), as they are in the graveyard
+  if ((m = /^the (greatest|total) (power|toughness|mana value) among (creature )?cards put into your graveyard this way$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'gyWay', creature: !!m[3], t22: true };
+  // T22: 'the mana value of that spell' (Ovika: "whenever you cast a noncreature spell"): the cast event's spell
+  if ((m = /^the (mana value|power|toughness) of that spell$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'castSpell', t22: true };
+  // T22: 'the greatest power among other attacking creatures' (Ghalta and Mavren): every attacking creature but the source
+  if ((m = /^the (greatest|highest|total) (power|toughness) among (other )?attacking creatures$/.exec(s))) return { what: 'among', agg: m[1] === 'total' ? 'total' : 'greatest', stat: STAT[m[2]], among: 'attacking', other: !!m[3], t22: true };
   if ((m = /^(.+?) (power|toughness|mana value)$/.exec(s)) && whoOf(m[1].trim())) { const of = whoOf(m[1].trim()); return { what: 'stat', stat: STAT[m[2]], of, lki: of !== 'target' }; }
   // "Elenda's power": the card's own name (no article, not a player, not a group)
   if ((m = /^([a-z0-9][a-z0-9 ,.-]*)'s (power|toughness)$/.exec(s)) && !/^(?:each|target|another|an?|the|that|those|this|defending|attacking|equipped|enchanted|its|their|your|his|her)\b/.test(m[1])) return { what: 'stat', stat: STAT[m[2]], of: 'self', named: true, lki: true };
@@ -214,6 +235,7 @@ function readOf(n) {
   if (n.kind === 'count') {
     const of = n.of || {};
     { const fc = of.text && family(core(of.text)); if (fc && fc.what === 'count' && fc.count === 'counters' && fc.of === 'self') return Object.assign(fc, { words: of.text }); }   // "ribbon counters on this creature" filed as a count
+    if (/^differently named lands you control$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'namedLands', whose: 'you', words: of.text };   // T25: All-Fates Scroll (filter.js quantity)
     // P35c: "each opponent who can't discard a card" filed as a count: the players the step before found unable (ctx.couldntDiscardWho / couldntWho)
     if (/^(?:each )?(?:opponents?|players?) who can'?t\b/i.test(String(of.text || '').trim())) return { what: 'carry', step: 'couldnt', words: of.text };
     // P35c: "card types among cards in your graveyard" / "charge counters on it" filed as a count: the family reads them, not the filter
@@ -238,6 +260,17 @@ function readOf(n) {
     // T6: 'for each opponent who has one or fewer cards in hand' (Bandit's Talent), filed as a count of the opponents' with that text
     { const oh = /^(one|two|three|four|five|\d+) or fewer cards in hand$/i.exec(String(of.text || '').trim());
       if (oh && of.controller === 'opp') return { what: 'count', count: 'oppsHand', max: num(oh[1].toLowerCase()), words: of.text, t6: true }; }
+    // T22: "a number of Food tokens equal to the number of nontoken creatures you had enter the battlefield under your control
+    // this turn" (Gyome): the turn's own record of permanents that entered under your control (Game#move turnLog('perm'))
+    if (/^had enter(?:ed)? the battlefield under your control this turn$/i.test(String(of.text || '').trim()) && (of.types || []).length) return { what: 'count', count: 'enteredTurn', types: of.types.map(t => String(t).toLowerCase()), nontoken: of.token === false, words: of.text, t22: true };
+    // T22: "a Treasure token for each opponent dealt damage" (Malcolm: "whenever one or more Pirates you control deal damage to
+    // your opponents"): the opponents the trigger's damage reached (damage-events.js evt.records)
+    if (/^opponents? dealt damage$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsDealt', words: of.text, t22: true };
+    // T22: "investigate once for each opponent who has more cards in hand than you" (Wojek Investigator)
+    if (/^(?:who )?has more cards in hand than you$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsMoreHand', words: of.text, t22: true };
+    // T22: "equal to the number of creatures target player controls" (Will of the Mardu): that player, a target of its own
+    // (effects.js handCountKey; chosen as the spell goes on the stack), counted by filter.js quantity0
+    if (/^target (?:player|opponent) controls$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'tpPerms', words: of.text, t22: true };
     if (/^(?:creatures? )?in your party$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'party', whose: 'you', words: of.text };   // P35b: "for each creature in your party" filed as a count
     if (/^(?:each )?opponents?$/i.test(String(of.text || '').trim()) && !(of.types || []).length) return { what: 'count', count: 'players', whose: 'opp', noun: 'opponent' };   // "for each opponent" filed as a count
     const RF = require('./filter'), q = of.text ? RF.read(of) : null;
@@ -279,6 +312,7 @@ const OWN = [
   r => r.what === 'stat' && ['died', 'exiledWay', 'thatPerm', 'theyExiled'].includes(r.of),   // T6
   r => r.what === 'count' && (r.count === 'oppMax' || (r.count === 'step' && r.step === 'drawn') || r.count === 'attackingThem'),   // T6
   r => r.what === 'pow2',   // T6
+  r => !!r.t22,   // T22 (filter.js ownAmount)
   r => r.what === 'lifeMax' || (r.what === 'count' && (r.count === 'libSize' || r.count === 'attackingYou')) || (r.what === 'among' && r.attacking),   // T21
   r => r.what === 'castMv',   // T6
   r => r.what === 'endeavor',   // T6 (Reckless Endeavor)
