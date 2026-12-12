@@ -63,9 +63,12 @@ function readWords(s, def, a) {
   // creature", "~", "this creature", "her") (Codsworth, Magnetic Theft, Aura Finesse, Raubahn, Weapons Vendor, Amy Rose,
   // Armory Automaton, Super-Soldier Serum, Kemba, Sokka, Kazuul's Toll Collector). wKinds, wWhose, wN (Infinity: any
   // number), upToW; host 'target' (whose, hq qualifier) | 'self' | 'that' | 'it'
-  if ((m = /^attach (up to one |any number of )?target (equipment|aura|aura or equipment)( you control)? to (?:(up to one )?target (attacking )?creature( you control)?|(it|that creature|~|this creature|him|her))$/.exec(s))) {
+  // T65: "target Aura or Equipment attached to a creature you control" (Halvar, God of Battle): a wearer of anyone's, on a
+  // creature of yours (wOn 'your_creature')
+  if ((m = /^attach (up to one |any number of )?target (equipment|aura|aura or equipment)( you control| attached to a creature you control)? to (?:(up to one )?target (attacking )?creature( you control)?|(it|that creature|~|this creature|him|her))$/.exec(s))) {
     const host = m[7] ? (m[7] === 'that creature' ? 'that' : m[7] === 'it' ? 'it' : 'self') : 'target';
-    return { form: 'equip_to', wKinds: m[2].split(' or '), wWhose: m[3] ? 'you' : 'any', wN: m[1] === 'any number of ' ? Infinity : 1, upToW: !!m[1], host, upTo: !!m[4], whose: m[6] ? 'you' : 'any', hq: m[5] ? 'attacking' : null, may, gen: true };
+    const on = m[3] === ' attached to a creature you control';
+    return { form: 'equip_to', wKinds: m[2].split(' or '), wWhose: m[3] && !on ? 'you' : 'any', wOn: on ? 'your_creature' : null, wN: m[1] === 'any number of ' ? Infinity : 1, upToW: !!m[1], host, upTo: !!m[4], whose: m[6] ? 'you' : 'any', hq: m[5] ? 'attacking' : null, may, gen: true };
   }
   // "you may attach an Equipment you control to it" (Nahiri, the Lithomancer; Goldwardens' Gambit): no target; the creature
   // the ability made or named (form 'eq_to_host')

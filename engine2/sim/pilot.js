@@ -2745,6 +2745,28 @@ function makePilot(options) {
     },
     /** Join forces: the player who cast it pays everything it can; another seat pays nothing (it would feed everyone). */
     chooseJoinForces(g, src, max, caster) { return g === caster ? max : 0; },
+    /** T69: a vote (701.38; effects.js voteAt). A choice: each option scored by what its sentences do (harm, cards, things); the
+     *  caster votes for the most, another seat for the least. An object: the caster's opponents' best permanent (highest mana
+     *  value), another seat avoids its own permanents and votes for the caster's or another player's. */
+    chooseVote(g, src, v) {
+      const me = g === v.caster;
+      if (v.kind === 'object') {
+        const pool = v.cands.filter(o => (o.home || g) !== g), list = pool.length ? pool : v.cands;
+        const notCaster = me ? list : (list.filter(o => (o.home || g) === v.caster).length ? list.filter(o => (o.home || g) === v.caster) : list);
+        return notCaster.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0];
+      }
+      const t = String(v.text || '').toLowerCase(), esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const score = o => { let sc = 0; for (const sen of t.split(/(?<=\.)\s+/)) if (new RegExp('\\b(?:' + esc(o) + ') (?:vote|gets more votes)').test(sen)) {
+        if (/\b(?:destroy|sacrifices?|loses?|discards?|damage|extra turn|gain control|exile)\b/.test(sen)) sc += 3;
+        if (/\bdraws?\b/.test(sen)) sc += 2;
+        if (/\b(?:treasures?|tokens?|counters?|life|investigate|search)\b/.test(sen)) sc += 1; }
+        if (/\bor the vote is tied\b/.test(t) && new RegExp('\\b' + esc(o) + ' gets more votes or the vote is tied').test(t)) sc += 0.5;
+        return sc; };
+      const sorted = v.opts.slice().sort((a, b) => score(b) - score(a));
+      return me ? sorted[0] : sorted[sorted.length - 1];
+    },
+    /** T69: "While voting, you may vote an additional time": yes. */
+    chooseVoteExtra() { return true; },
     /** P48c: "choose odd or even" (read/choose.js kind 'parity'). own (Ashling's Prerogative: that quality gets haste): the parity of
      *  most of our creature cards; otherwise (Twins of Discord: can't block, Lavabrink Venturer: protection, Gollum: their spells)
      *  the parity of most of the opponents' permanents, their creatures when the choice stops blockers. */
