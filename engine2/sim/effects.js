@@ -3525,7 +3525,9 @@ const OPS = {
       if (ctx.announcing || !who) return false;
     } else {
       if (ctx.announcing) return false;
-      who = rd.who === 'evt' ? ctx.evt && ctx.evt.obj : ctx.src;
+      // T63 'it': the creature an earlier effect of the ability targeted (Seasoned Dungeoneer); gone or illegal: it does not explore
+      if (rd.who === 'it') { who = (ctx.aimed || []).find(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o)); if (!who) { g.note('    no creature to explore'); return false; } }
+      else who = rd.who === 'evt' ? ctx.evt && ctx.evt.obj : ctx.src;
       if (!who) return skip(g, ctx, 'explore: no exploring creature on record');
     }
     const n = rd.times === 'x' ? F.quantity(g, { kind: 'x' }, ctx, 1) : rd.times;

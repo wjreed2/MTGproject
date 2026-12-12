@@ -9148,7 +9148,7 @@ const ACTION_VERIFIED = new Set(['Merfolk Branchwalker', 'Jadelight Ranger', 'Ja
   'Lurking Chupacabra', 'Nicanzil, Current Conductor', 'Path of Discovery', 'Captain Kathryn Janeway', 'Enter the Unknown', "Miner's Guidewing",
   'Seeker of Sunlight', 'River Herald Scout', 'Pathfinding Axejaw', "Ixalli's Diviner", "Queen's Agent", "Tishana's Wayfinder", 'Siren Lookout',
   "Seekers' Squire", "Kinjalli's Dawnrunner", 'River Herald Guide', 'Brazen Buccaneers', 'Sunrise Seeker', 'Emissary of Sunrise', 'Cenote Scout',
-  'Dire Fleet Interloper',
+  'Dire Fleet Interloper', 'Seasoned Dungeoneer',   // (T63: scripts/fixtures/parts/explore.json, the targeted creature explores)
   'Silumgar Butcher', 'Sidisi, Undead Vizier', 'Vulturous Aven', 'Skull Skaab', 'Rakshasa Gravecaller', 'Colonel Autumn', 'Henry Wu, InGen Geneticist',
   'Qarsi Sadist', 'Fell Stinger', 'Minister of Pain', 'Stitched Assistant', "Sidisi's Faithful", 'Loathsome Curator', 'Rot-Tide Gargantua', 'Repository Skaab',
   'Archivist of Oghma', 'Wan Shi Tong, Librarian', 'Ob Nixilis, Unshackled']);
