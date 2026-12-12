@@ -2096,7 +2096,7 @@ class Game {
   addMod(obj, mod) { if (mod && mod.ts == null) mod.ts = BLANK.stamp(this); { const T = this.table || this; if (mod && T._curWhile && !mod.while) Object.defineProperty(mod, 'while', { value: T._curWhile, enumerable: false }); if (mod && T._curYourTurn && mod.kw && mod.yourTurn == null) Object.defineProperty(mod, 'yourTurn', { value: T._curYourTurn, enumerable: false }); }   // T32: a granted "During your turn, …" (effects.js static_now)   // P33b: a duration's "while" (effects.js DUR_OPS) if (mod && mod.by) Object.defineProperty(mod, 'by', { value: mod.by, enumerable: false });   // whose effect (a Game): kept off JSON (a cycle)
     (obj.mods = obj.mods || []).push(mod); this.dirty(); }
   /** Unearth granted to a creature card in this graveyard (Dregscape Sliver, Sedris: read/grant_keyword.js card_grant): its cost, or null. */
-  unearthGrant(obj) { const rd = obj && obj.zone === 'graveyard' && obj.def.isCreature ? this.grantKwCard(obj, 'unearth') : null; return rd ? rd.cost : null; }
+  unearthGrant(obj) { const rd = obj && obj.zone === 'graveyard' && obj.def.isPermanent ? this.grantKwCard(obj, 'unearth') : null; return rd ? rd.cost : null; }   // (702.84a: any permanent card; T133 Mishra's artifact cards)
 
   /** Can this graveyard card be cast with flashback: its own, or granted this turn (Snapcaster Mage, effects grant_ability)? */
   /**
@@ -8225,7 +8225,7 @@ class Game {
       if ((kind === 'encore' || kind === 'embalm') && obj.def.keywords.has(kind)) { const kc = RKW.k2Cost(obj.def, kind); if (kc) p = kc.mana; }   // K2: its printed cost, read/keyword.js (unread: the data's; the lock keeps the card out)
       if (!p && kind === 'unearth') p = this.unearthGrant(obj);
       if (!p && kind === 'encore' && grantEnc.length && obj.def.isCreature && grantEnc.some(t => obj.def.subLc.includes(t))) p = '{' + Math.max(0, obj.def.mv) + '}';
-      if (!p || !obj.def.isCreature || !/\{/.test(p)) continue;
+      if (!p || !(obj.def.isCreature || (kind === 'unearth' && obj.def.isPermanent)) || !/\{/.test(p)) continue;   // (T133: unearth returns any permanent card, 702.84a)
       const cost = parseCost(p), plan = cost.x ? null : this.planPay(cost);
       if (plan) out.push(Object.assign({ obj, kind, cost, plan }, parts && parts.length ? { parts } : {}));
     }

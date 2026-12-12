@@ -905,8 +905,12 @@ function wardRecords(def) {
       return true;
     });
   }
-  for (const r of def.statics) if ((r.a.effects || []).some(e => e.op === 'grant_ability' && W.isWard(e)))
+  for (const r of def.statics) if ((r.a.effects || []).some(e => e.op === 'grant_ability' && W.isWard(e))) {
+    const was = r.a;
     r.a = Object.assign({}, r.a, { effects: r.a.effects.map(e => (e.op === 'grant_ability' && W.isWard(e) ? Object.assign({}, e, { op: 'grant_keyword', keyword: 'ward' }) : e)) });
+    // T133: the card's ability list is what the lock reads (partsOf): the same record there, or the old grant_ability stays visible
+    const ai = (def.abilities || []).indexOf(was); if (ai >= 0) def.abilities[ai] = r.a;
+  }
   const pr = W.printed(def);
   if (pr.length) { if (!def.keywords.has('ward')) def.keywords.set('ward', pr[0].text); }
   else if (def.keywords.has('ward') && String(def.faceText || def.text || '').trim() && !def.isToken) def.keywords.delete('ward');

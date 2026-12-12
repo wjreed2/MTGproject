@@ -733,11 +733,16 @@ function readGranted(e, a, def) {
  * granted ward; only when that reader reads it whole.
  */
 function refiledSpellKw(e, a, def, k) {
-  if (k !== 'statics' || !e.keyword || a.kind !== 'static') return false;
+  if (!e.keyword) return false;
+  // T133: an ability that resolves, "The next creature spell you cast this turn has cascade" (Sloppity Bilepiper), "the next
+  // spell you cast this turn has convoke" (Flockchaser Phantom): the grant_keyword reader's spell_next (Game#spellGrantsNow)
+  const resolves = (k === 'activated' || k === 'triggers') && (a.kind === 'activated' || a.kind === 'triggered');
+  if (!resolves && (k !== 'statics' || a.kind !== 'static')) return false;
   const RGK = require('./grant_keyword');
   const c = Object.assign({}, e, { op: 'grant_keyword' }); delete c.rd;
   const r = RGK.read(c, a, def);
-  if (!r || r.unread || (r.form !== 'spell_kw' && r.form !== 'hand_cycling' && r.form !== 'hand_miracle' && !(r.kw === 'fabricate' && r.n != null))) return false;   // (T37: 'Other nontoken creatures you control have fabricate 1', Cayth: a keyword grant to permanents)
+  if (!r || r.unread) return false;
+  if (resolves ? r.form !== 'spell_next' : (r.form !== 'spell_kw' && !(r.form === 'card_grant' && r.kw === 'unearth') && r.form !== 'hand_cycling' && r.form !== 'hand_miracle' && !(r.kw === 'fabricate' && r.n != null))) return false;   // (T37: 'Other nontoken creatures you control have fabricate 1', Cayth: a keyword grant to permanents)
   e.op = 'grant_keyword'; delete e.rd; RGK.read(e, a, def);
   return true;
 }

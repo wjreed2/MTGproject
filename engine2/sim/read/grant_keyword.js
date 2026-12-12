@@ -287,7 +287,10 @@ function read(e, a, def) {
   }
   // Unearth granted to graveyard cards: "Each Sliver creature card in your graveyard has unearth {2}" (Dregscape Sliver),
   // "Each creature card in your graveyard has unearth {2}{B}" (Sedris): `cost`; read by Game#unearthGrant.
-  if (rd.kw === 'unearth' && kind === 'static' && /\bcreature cards? in your graveyard ha(?:s|ve) unearth\b/i.test(at)) {
+  // T133: any card kind the data's filter names ("Each artifact card in your graveyard has unearth {1}{B}{R}", Mishra, Tamer of
+  // Mak Fawa; "Each creature card in your graveyard that's a Cleric, Rogue, Warrior, and/or Wizard has unearth {1}{B}", Solemn
+  // Doomguide): unearth returns the card, whatever permanent it is (702.84a); Game#grantKwCard matches the filter
+  if (rd.kw === 'unearth' && kind === 'static' && /\b(?:creature|artifact|permanent|[a-z]+ creature) cards? in your graveyard(?: that's an? [a-z ,/]+?)? ha(?:s|ve) unearth\b/i.test(at)) {
     const c = /^((?:\{[^}]+\})+)$/.exec(String(param || '').replace(/\s+/g, '')) || /\bunearth\s*((?:\{[^}]+\})+)/i.exec(at);
     if (!c) { rd.unread = 'granted unearth: cost not read: ' + at; return (e.rd = rd); }
     rd.form = 'card_grant'; rd.zone = 'graveyard'; rd.cost = c[1].toUpperCase(); return (e.rd = rd);
@@ -362,6 +365,12 @@ function read(e, a, def) {
       // T23 (Wild-Magic Sorcerer): the data's condition "the first spell you cast from exile each turn" is this same reading (Game#spellKwCount)
       if (e.condition && /^the first spell you cast(?: from (?:exile|your hand|your graveyard))? each turn$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
       return (e.rd = rd);
+    }
+    // T133: "the next instant spell and the next sorcery spell you cast this turn each have cascade" (Smoldering Stagecoach): one
+    // spell_next entry per "the next …" (Game#spellGrantsNow uses each up by the first spell that fits it)
+    if (kind !== 'static' && (m = /\b(the next (?:non)?(?:creature|artifact|enchantment|instant|sorcery) spell(?: and the next (?:non)?(?:creature|artifact|enchantment|instant|sorcery) spell)+) you cast this turn each have ([a-z]+)\b/.exec(la)) && m[2] === K) {
+      const spells = m[1].split(/ and (?=the next )/).map(p => { const w = /^the next (non)?([a-z]+) spell$/.exec(p); return { type: w[1] ? null : w[2], non: w[1] ? w[2] : null, from: null }; });
+      rd.form = 'spell_next'; rd.spell = spells[0]; rd.spells = spells; return (e.rd = rd);
     }
     if (kind !== 'static' && (m = /\bthe next (?:(non)?(creature|artifact|enchantment|instant or sorcery|instant|sorcery) )?spell you cast this turn has ([a-z]+)\b/.exec(la)) && m[3] === K) {
       const w = m[2] === 'instant or sorcery' ? 'instant and sorcery' : m[2];   // spellFits: "a and b" is either
