@@ -241,6 +241,33 @@ console.log('Concerted Effort');
   check('…not flying (no creature of yours has it)', !me.hasKw(hg, 'flying'));
   check('nothing flagged', !skipsOf(me, 'Concerted Effort').length, skipsOf(me, 'Concerted Effort'));
 }
+// ───────────── Bant Sureblade: "as long as you control another multicolored permanent" (38, 11 Dec) ─────────────
+console.log('Bant Sureblade');
+{
+  const { g, put } = pod([['Bant Sureblade', 'Esper Stormblade', 'Hill Giant'], ['Hill Giant']]);
+  const me = g[0];
+  const b = put(me, 'Bant Sureblade'); put(me, 'Hill Giant'); me.dirty();
+  check('with only a monocolored creature besides it: 2/1, no first strike', pt(b) === '2/1' && !me.hasKw(b, 'first strike'), [pt(b), me.hasKw(b, 'first strike')]);
+  put(me, 'Esper Stormblade'); me.dirty();
+  check('with another multicolored permanent: +1/+1 and first strike', pt(b) === '3/2' && me.hasKw(b, 'first strike'), [pt(b), me.hasKw(b, 'first strike')]);
+  check('nothing flagged', !skipsOf(me, 'Bant Sureblade').length, skipsOf(me, 'Bant Sureblade'));
+}
+// ───────────── "as long as no opponent controls a white or blue creature" (Kavu Runner), "as long as you have more cards in hand
+// than each opponent" (Descendant of Kiyomaro) (38, 11 Dec) ─────────────
+console.log('Kavu Runner / Descendant of Kiyomaro');
+{
+  const { g, put } = pod([['Kavu Runner', 'Descendant of Kiyomaro', 'Hill Giant'], ['Savannah Lions', 'Hill Giant']]);
+  const me = g[0], op = g[1];
+  const k = put(me, 'Kavu Runner'), d = put(me, 'Descendant of Kiyomaro'); me.dirty();
+  check('Kavu Runner: no opponent controls a white or blue creature: haste', me.hasKw(k, 'haste'));
+  put(op, 'Savannah Lions'); me.dirty();
+  check('…an opponent controls a white creature: no haste', !me.hasKw(k, 'haste'));
+  const pd = pt(d);
+  for (let i = 0; i < 3; i++) put(me, 'Hill Giant', 'hand');
+  me.dirty();
+  check('Descendant of Kiyomaro: more cards in hand than each opponent: +1/+2 (its lifegain trigger aside)', pd === '2/3' && pt(d) === '3/5', [pd, pt(d)]);
+  check('nothing flagged', !skipsOf(me, 'Kavu Runner').length && !skipsOf(me, 'Descendant of Kiyomaro').length, [skipsOf(me, 'Kavu Runner'), skipsOf(me, 'Descendant of Kiyomaro')]);
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
