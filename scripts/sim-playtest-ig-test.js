@@ -674,9 +674,27 @@ console.log('Sandstalker Moloch / Regna conditions');
   check('the opponent cast a green spell: no', F.condition(me, moloch, { src: null }) === false, F.condition(me, moloch, { src: null }));
   const dv = cast(t, op, put, 'Divination', null, { keepActive: true }); resolveAll(t, op);
   check('…then a blue one: yes', !!dv.info && F.condition(me, moloch, { src: null }) === true, [!!dv.info, F.condition(me, moloch, { src: null })]);
+  check('the older wording "if an opponent has cast a blue or black spell this turn" reads the same record', F.condition(me, { text: 'if an opponent has cast a blue or black spell this turn' }, { src: null }) === true);
   check('Regna: no life gained yet: no', F.condition(me, regna, { src: null }) === false);
   me.gainLife(2); me.flush();
   check('after gaining life: yes', F.condition(me, regna, { src: null }) === true);
+}
+// ───────────── Sigardian Paladin / Beast / Fractal Tender: counters you put this turn (39, 12 Dec) ─────────────
+console.log('Sigardian Paladin / Beast, Erudite Aerialist / Fractal Tender');
+{
+  const { t, g, put } = pod([['Sigardian Paladin', 'Beast, Erudite Aerialist', 'Fractal Tender', 'Savannah Lions'], ['Hill Giant']]);
+  const me = g[0], op = g[1];
+  const sp = put(me, 'Sigardian Paladin'), b = put(me, 'Beast, Erudite Aerialist'), ft = put(me, 'Fractal Tender'), l = put(me, 'Savannah Lions'); me.dirty();
+  const tender = { text: 'if you put a counter on this creature this turn' };
+  check('no counters put: Paladin no trample, Beast no flying, Tender condition false', !me.hasKw(sp, 'trample') && !me.hasKw(b, 'flying') && F.condition(me, tender, { src: ft }) === false);
+  me.putCounters(l, { '+1/+1': 1 }, { by: me }); me.dirty();
+  check('a +1/+1 counter on the Lions: Paladin trample and lifelink; Beast still no flying', me.hasKw(sp, 'trample') && me.hasKw(sp, 'lifelink') && !me.hasKw(b, 'flying'));
+  me.putCounters(b, { '+1/+1': 1 }, { by: me }); me.putCounters(ft, { shield: 1 }, { by: me }); me.dirty();
+  check('on Beast: flying; a counter on the Tender: its condition true', me.hasKw(b, 'flying') && F.condition(me, tender, { src: ft }) === true);
+  t.active = op; me.dirty();
+  check('another turn: gone', !me.hasKw(sp, 'trample') && !me.hasKw(b, 'flying') && F.condition(me, tender, { src: ft }) === false);
+  t.active = me;
+  for (const x of ['Sigardian Paladin', 'Beast, Erudite Aerialist', 'Fractal Tender']) check(x + ': no condition flagged', !skipsOf(me, x).some(y => /condition/.test(y)), skipsOf(me, x));
 }
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');

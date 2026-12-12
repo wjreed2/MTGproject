@@ -468,7 +468,7 @@ const READ_TAIL = [
   [/^as long as there are (\w+) or more different kinds of counters among creatures you control$/, m => (num(m[1]) == null ? null : { k: 'ctr_kinds', n: num(m[1]) })],   // Hundred-Battle Veteran
   [/^as long as you own a card in exile that has an adventure$/, () => ({ k: 'exile_adventure' })],   // Howling Galefang
   [/^as long as an equipment named (.+) is attached to a creature you control$/, m => ({ k: 'eq_named', name: m[1] })],   // Bride's Gown / Groom's Finery
-  [/^if an opponent cast an? ([a-z]+)(?: (?:and\/or|or) ([a-z]+))? spell this turn$/, m => { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }; return C[m[1]] && (!m[2] || C[m[2]]) ? { k: 'opp_cast_colour', colors: [C[m[1]], C[m[2]]].filter(Boolean) } : null; }],   // Sandstalker Moloch
+  [/^if an opponent cast an? ([a-z]+)(?: (?:and\/or|or) ([a-z]+))? spell this turn$/, m => { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }; return C[m[1]] && (!m[2] || C[m[2]]) ? { k: 'opp_cast_colour', cols: [C[m[1]], C[m[2]]].filter(Boolean) } : null; }],   // Sandstalker Moloch (the existing kind: Game castKinds)
   [/^if you cycled (\w+) or more cards this turn$/, m => (num(m[1]) == null ? null : { k: 'cycled', n: num(m[1]) })],   // Spellpyre Phoenix (Game dTurn.cycles)
   [/^(?:if|as long as) your devotion to ([a-z]+)(?: and ([a-z]+))? is (\w+) or greater$/, m => { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }; return C[m[1]] && (!m[2] || C[m[2]]) && num(m[3]) != null ? { k: 'devotion', colors: [C[m[1]], C[m[2]]].filter(Boolean), cmp: '>=', n: num(m[3]) } : null; }],   // March of the Canonized (the same kind as Theros's gods)
   [/^if it'?s the (second|third) creature spell you cast this turn$/, m => ({ k: 'nth_creature_spell', n: m[1] === 'second' ? 2 : 3 })],   // Vengevine
@@ -698,6 +698,8 @@ const READ_TAIL = [
   [/^if that player had another land enter the battlefield under their control this turn$/, () => ({ k: 'turn', what: 'that_pl_land2' })],
   [/^if this creature dealt damage to an opponent this turn$/, () => ({ k: 'turn', what: 'self_hit_opp' })],
   [/^if you put a counter on a creature this turn$/, () => ({ k: 'turn', what: 'ctr_creature' })],
+  [/^(?:as long as )?you'?ve put one or more \+1\/\+1 counters on a creature this turn$/, () => ({ k: 'p11_by' })],   // Sigardian Paladin
+  [/^(?:if|as long as) you(?:'ve)? put (a counter|one or more \+1\/\+1 counters) on (?!(?:a|an|target|another|each)\b)([a-z][a-z ,'-]*?) this turn$/, (m, t, raw) => (/^(?:this creature|it)$/.test(m[2]) || nameWord(m[2].split(' ')[0], raw) ? { k: 'ctr_put_self', p11: /\+1/.test(m[1]) } : null)],   // Fractal Tender, Beast
   // how the object came: "if it entered from your graveyard or you cast it from your graveyard" (Prized Amalgam, Grist), "if
   // that creature entered from a graveyard or you cast it from a graveyard" (Breathless Knight), "if it wasn't cast" (Preston,
   // the Vanisher), "if he was cast" (Anti-Venom: the creature itself)
