@@ -319,6 +319,20 @@ function readOf(n) {
       if (parts.some(p => !p || p.unread)) out.unread = words;
       return out;
     } }
+  // T85: "for each land you control and each land card in your graveyard" (Multani), "each other Zombie you control and each
+  // Zombie card in your graveyard" (Unbreathing Horde): the sum of both counts (the older branches counted the first only);
+  // read only when each part is read by a family of its own, else unread
+  { const am = /^(?:\+(\d+)\/\+\1 )?(?:for )?each (.+?) and each (.+)$/.exec(s);
+    if (am && !/\b(?:and|or|plus|minus)\b/.test(am[2]) && /\b(?:you control|on the battlefield|in your graveyard|in your hand|in all graveyards)$/.test(am[2]) && /\b(?:you control|on the battlefield|in your graveyard|in your hand|in all graveyards)$/.test(am[3])) {
+      const parts = [am[2], am[3]].map(x => sumPart('the number of ' + x.replace(/\bcard in\b/, 'cards in')));
+      const out = { what: 'sum', parts, words, t85: true };
+      if (am[1] && +am[1] !== 1) out.mult = +am[1];
+      if (n.kind === 'x') { out.x = true; out.from = 'words'; }
+      if (parts.some(p => !p || p.unread)) out.unread = words;
+      return out;
+    } }
+  // T85: "it gets +X/+X …, where X is the difference between its power and toughness" (Doran, Besieged by Time): that creature's
+  if (/^the difference between its power and toughness$/.test(s)) return Object.assign({ what: 'diff', of: 'ptGap', words }, n.kind === 'x' ? { x: true, from: 'words' } : {});
   const w = unwrap(s);
   // T47: a qualified count of cards in your graveyard / hand is read here before the older branches (they counted every card)
   if (/^(?:for each|the number of) (?!cards?\b).+? cards? in your (?:graveyard|hand)$|^(?:for each|the number of) other .+? you control$/.test(w.base)) { const pp = ppRead(s, words, n.kind === 'x'); if (pp) return pp; }
@@ -481,7 +495,7 @@ const OWN = [
   r => r.what === 'endeavor',   // T6 (Reckless Endeavor)
   r => r.what === 'stillExiled',   // T6 (Dragonhawk)
   r => /^for each card in target (?:opponent|player)'s hand$/.test(core(r.words || '')),   // T6: Rousing Refrain (effects.js handCountKey: the player is a target, chosen on the stack; filter.js quantity0)
-  r => r.what === 'diff' && (r.of === 'spentMv' || r.of === 'powerGap' || r.of === 'baseGap'),   // T6
+  r => r.what === 'diff' && (r.of === 'spentMv' || r.of === 'powerGap' || r.of === 'baseGap' || r.of === 'ptGap'),   // T6 (T85 ptGap)
   r => r.what === 'among' && /^creatures? sacrificed this way$/.test(r.among || ''),   // T6 (Shadowgrange Archfiend)
   r => r.what === 'among' && AMONG.test(r.among),
   r => /^(?:for each|the number of) colou?rs? of mana spent to cast (?:it|that spell|this spell)$/.test(r.base || core(r.words || '')),   // the payment's colours (Game#settleSpent obj.spentAs)

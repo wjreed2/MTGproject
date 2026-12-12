@@ -13,6 +13,9 @@ const table = require('./fixtures/parts/amount-t85.json');
 const extra = {
   dmgWurm2: c => { const { o } = c.bfRef('op:Craw Wurm'); return { ok: !!o && o.damage === 2, det: o ? o.damage : 'gone' }; },
   heroThree: c => { const g = c.G('me'); const h = g.bf.find(o => o.isToken && o.def.name === 'Hero'); return { ok: !!h && (h.counters || {})['+1/+1'] === 3, det: h ? h.counters : 'no Hero' }; },
+  hordeGone: c => { const g = c.G('me'); const o = g.bf.find(x => x.def.name === 'Unbreathing Horde'); return { ok: !o, det: o ? o.counters : 'gone' }; },
+  multani33: c => { const { g, o } = c.bfRef("me:Multani, Yavimaya's Avatar"); const ch = o && g.chars(o); return { ok: !!ch && ch.power === 3 && ch.toughness === 3, det: ch && [ch.power, ch.toughness] }; },
+  wurm86: c => { const { g, o } = c.bfRef('me:Craw Wurm'); const ch = o && g.chars(o); return { ok: !!ch && ch.power === 8 && ch.toughness === 6, det: ch && [ch.power, ch.toughness] }; },
   grahaBare: c => { const { o } = c.bfRef("me:G'raha Tia, Scion Reborn"); const n = o ? Object.values(o.counters || {}).reduce((a, b) => a + b, 0) : -1; return { ok: n === 0, det: o && o.counters }; },
 };
 let failed = runTable(table, extra);
