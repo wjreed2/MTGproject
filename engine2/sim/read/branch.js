@@ -76,6 +76,8 @@ function turnWhen(once, h, raw) {
   return event && rm ? { k: 'turn_when', event, head: 'Whenever ' + (once ? 'you ' : '') + rm[1], once } : null;
 }
 // [pattern, builder(match, text) -> rd | null]. First match wins; a builder returning null passes on to the next.
+// T46: a text a WORDS pattern already reads (filter.js answers it by the pattern's index): a new READ entry leaves it alone
+const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const READ = [
   // T16: "Whenever a creature or enchantment you control enters this turn, draw a card" (Rite of Harmony), "When you next attack
   // this turn, untap each creature you control" (All-Out Assault): a delayed triggered ability the effect makes (603.7c), for
@@ -353,6 +355,34 @@ const READ = [
   [/^if the sacrificed (creature|permanent) was (?:an? )?([a-z]+)$/, m => { const kind = require('./discard').cardKind(m[2]); return kind ? { k: 'sac_was', kind } : null; }],
   // T21: "as long as K-9 is untapped" (the card's own name, with a digit or a hyphen: WORDS' dash guard would take the tail's copy)
   [/^as long as ([a-z][a-z0-9' ,-]*?) is (attacking|blocking|tapped|untapped)$/, m => (/^(?:it|this|that|enchanted|equipped)\b/.test(m[1]) ? null : { k: 'state_named', name: m[1], what: m[2] })],
+  // T46 (words:condition, static shapes). Counters on this permanent, the "as long as" kept or lost: "As long as this creature
+  // has no shell counters on it" (Roc Hatchling), "as long as it has two or fewer oil counters on it" (Evolved Spinoderm: a
+  // static's "it" is the permanent itself), "this creature has no +1/+1 counters on it" (adapt: Skitter Eel), "this creature
+  // has three or more counters on it" (Warden of the Inner Sky). Never "if it has": a trigger's "it" is the event's object.
+  [/^(?:as long as (?:this [a-z]+|it)|this [a-z]+) has (no|an?|one or more|(\w+) or (more|fewer)|exactly (\w+)) (?:([a-z+\/0-9-]+) )?counters? on it$/, (m, t, raw) => {
+    if (oldWords(raw)) return null;   // already read by a WORDS pattern (filter.js evaluates it there): left as it was
+    let cmp = '>=', n = 1;
+    if (m[1] === 'no') { cmp = '='; n = 0; } else if (m[2]) { n = num(m[2]); cmp = m[3] === 'more' ? '>=' : '<='; } else if (m[4]) { n = num(m[4]); cmp = '='; }
+    return n == null ? null : { k: 'counters', who: 'self', kind: m[5] || null, cmp, n };
+  }],
+  // "as long as blue is the most common color among all permanents or is tied for most common" (Zanam / Sulam / Goham / Halam /
+  // Ruham Djinn); "unless it shares a color with the most common color among all permanents or a color tied for most common"
+  // (Heroic Defiance: "it" is the enchanted creature). Counted over every permanent on the battlefield (colourless ones add none)
+  [/^(?:as long as )?(white|blue|black|red|green) is the most common colou?r among all permanents or is tied for most common$/, m => ({ k: 'common_colour', c: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],
+  [/^unless (?:it|enchanted creature) shares a colou?r with the most common colou?r among all permanents or a colou?r tied for most common$/, () => ({ k: 'common_colour', host: true, neg: true })],
+  // "as long as a Warrior card is in your graveyard" (Vengeful Firebrand), "as long as an artifact card is in your graveyard"
+  [/^as long as an? ([a-z]+) card is in your graveyard$/, m => ({ k: 'gy_count', n: 1, words: [m[1]], or: true })],
+  // graveyards and libraries of any player: "as long as there are ten or more cards in a single graveyard" (Swimmer in
+  // Nightmares), "as long as a library has twenty or fewer cards in it" (Isleback Spawn), "as long as its controller has seven
+  // or more cards in their graveyard" (So Tiny: an Aura; "its controller" is the enchanted permanent's controller)
+  [/^as long as there are (\w+) or more cards in a single graveyard$/, m => (num(m[1]) == null ? null : { k: 'zone_any', zone: 'graveyard', cmp: '>=', n: num(m[1]) })],
+  [/^as long as a library has (\w+) or (fewer|more) cards in it$/, m => (num(m[1]) == null ? null : { k: 'zone_any', zone: 'library', cmp: m[2] === 'fewer' ? '<=' : '>=', n: num(m[1]) })],
+  [/^as long as its controller has (\w+) or more cards in their graveyard$/, m => (num(m[1]) == null ? null : { k: 'zone_any', zone: 'graveyard', cmp: '>=', n: num(m[1]), host: true })],
+  // two conditions together: "during your turn, as long as Cloud is equipped" (Cloud, Planet's Champion)
+  [/^during your turn, as long as .+$/, (m, t, raw) => { const b = readText(String(raw).trim().replace(/^during your turn,\s*/i, '')); return b && b.k !== 'text' ? { k: 'both', parts: [{ k: 'your_turn' }, b] } : null; }],
+  // T46: what the player controls, more than one word: "if defending player controls no black permanents" (Spectral Force),
+  // "no black nontoken permanents" (Spectral Bears), "no Glimmer creatures" (Fear of the Dark): the filter part's controlClause
+  [/^if (that|defending) player controls ((?:an?|no) [a-z]+(?:,? [a-z]+)+)$/, (m, t, raw) => (oldWords(raw) || /\bthat\b|same name|for each|more .* than|\byou\b/.test(m[2]) ? null : { k: 'that_pl', who: m[1], clause: m[2] })],
 ];
 // P33: the P7 tail. Read only when nothing above and no WORDS / FLOW pattern knows the words, so a wording any listed part
 // reads today keeps its reading. (1) New patterns over state the game already tracks.

@@ -234,6 +234,10 @@ function useGaps(def) {
         if (rr && rr.kws && (nul(neg, { obj }) || pnul(neg, {}))) out.push({ part: 'words:condition', reason: 'static condition not read: ' + e.condition.text });
       }
       if (!e || !STATIC_FILTER_OPS.has(e.op)) continue;   // the effects Game#continuous matches against the filter (permanents; not spells, not a soulbond pair)
+      // T46 (So Tiny: "-2/-0. It gets -6/-0 instead as long as …" gave -8/-0): a conditional static effect that replaces an earlier
+      // one ("instead") is played as a replacement only for pumps (read/pump.js rd.replacedBy, Game#continuous); any other op
+      // adds to what it should replace, silently
+      if (e.condition && e.condition.text && e.op !== 'pump' && /\binstead\b/i.test(String(e.text || '') + ' ' + String(a.text || ''))) out.push({ part: 'words:condition', reason: 'static "instead" not replaced: ' + e.condition.text });
       // T4 (label-word table: Clamavus 'for each +1/+1 counter on it' filed as a condition, K-9 'As long as K-9 is untapped'):
       // Game#_chars asks a layer effect's own condition through filter.condition with { src, obj }; null there records
       // 'static condition: …' / 'grant_keyword: condition not read' in play and the effect does nothing. Asked on both probes.
