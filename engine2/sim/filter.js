@@ -935,6 +935,12 @@ function ownAmount(g, r, ctx) {
   if (!o) return null; const cs = o.zone !== 'battlefield' && o.lastCounters ? o.lastCounters : o.counters; return r.kind ? ((cs || {})[r.kind] || 0) : Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }   // as it last existed (608.2h)
   // "Elenda's power": the source itself, as it last existed on the battlefield once it has left (608.2h, 113.7a)
   if (r.what === 'stat' && r.of === 'self' && r.named) { if (!src) return null; const h = src.home || g; if (src.zone === 'battlefield') return h.chars(src)[r.stat]; const v = require('./read/trigger_leave').viewOf(h, src, module.exports); return v ? v[r.stat] : null; }
+  // T101: "… among creatures you controlled as you cast this spell": the values Game#cast recorded (obj.castCreatures); a spell not
+  // cast (a copy, put onto the stack) had none
+  if (r.what === 'among' && r.among === 'creatures you controlled as you cast this spell') {
+    const L = (src && src.castCreatures) || [], vals = L.map(x => x[r.stat]).filter(x => x != null);
+    return r.agg === 'total' ? vals.reduce((a, b) => a + Math.max(0, b), 0) : vals.length ? (r.agg === 'least' ? Math.min(...vals) : Math.max(0, ...vals)) : 0;
+  }
   if (r.what === 'among' && require('./read/amount').AMONG.test(r.among)) {
     const m = /^(other )?(.+?) you control$/.exec(r.among); const objs = phraseObjs(g, m[2], src);
     if (!objs) return undefined;                                         // words the phrase reader does not know: the older branches ("non-Human creatures")
