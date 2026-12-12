@@ -295,6 +295,8 @@ function makeHumanPilot(D) {
       if (n <= 0 || !pool.length) return [];
       const up = !!(opts && (opts.may || opts.upTo));
       if (!up && forced(pool, n)) return pool.slice(0, n);
+      // T50: a card picked for its name ("Search that player's graveyard, hand, and library for all cards with the same name as that card")
+      if (opts && opts.forName) return D.choose({ what: 'hand_pick', purpose: 'their_name', text: `${opts.src ? opts.src.def.name + ': c' : 'C'}hoose a card from ${owner === g ? 'your' : owner.name + "'s"} hand: cards with its name are searched for`, cands: pool, min: 1, max: 1, dflt: ai.chooseFromHand(g, owner, pool, n, opts), private: true });
       return D.choose({ what: 'discard_pick', purpose: 'their_discard', text: `${opts && opts.src ? opts.src.def.name + ': c' : 'C'}hoose ${up ? 'up to ' : ''}${n === 1 ? 'a card' : n + ' cards'} from ${owner === g ? 'your' : owner.name + "'s"} hand for ${owner === g ? 'you' : 'them'} to discard`, cands: pool, min: up ? 0 : n, max: n, dflt: ai.chooseFromHand(g, owner, pool, n, opts), private: true });
     },
     /** "Reveals three cards from their hand" (Blackmail): which ones the person shows. */
