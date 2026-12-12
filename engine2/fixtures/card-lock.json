@@ -197,7 +197,6 @@
      "the deck check never saw this work: Whenever this Vehicle deals combat damage to a player, put the top two cards of that player's library onto the battlefield face down under your control."
     ],
     "Demonic Junker": [
-     "the deck check never saw this work: If a creature you controlled was destroyed this way, put two +1/+1 counters on this Vehicle.",
      "the deck check never saw this work: When this Vehicle enters, for each player, destroy up to one target creature that player controls."
     ],
     "Dispatch": [
@@ -328,8 +327,7 @@
     ],
     "Mardu Siegebreaker": [
      "the deck check never saw this work: When this creature enters, exile up to one other target creature you control until this creature leaves the battlefield.",
-     "the deck check never saw this work: Whenever this creature attacks, for each opponent, create a tapped token that's a copy of the exiled card attacking that opponent.",
-     "the engine can't yet do: Whenever this creature attacks, for each opponent, create a tapped token that's a copy of the exiled card attacking that opponent."
+     "the deck check never saw this work: Whenever this creature attacks, for each opponent, create a tapped token that's a copy of the exiled card attacking that opponent."
     ],
     "Mishra, Claimed by Gix": [
      "the deck check never saw this work: If Mishra, Claimed by Gix and a creature named Phyrexian Dragon Engine are attacking, and you both own and control them, exile them, then meld them into Mishra, Lost to Phyrexia."
@@ -494,11 +492,8 @@
     ],
     "Wandering Archaic": [
      "the deck check never saw this work: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order.",
-     "the deck check never saw this work: If they don't, you may copy that spell.",
-     "the deck check never saw this work: You may choose new targets for the copy.",
      "the engine can't yet do: Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card from among them.",
-     "the engine can't yet do: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order.",
-     "the engine can't yet do: If they don't, you may copy that spell."
+     "the engine can't yet do: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order."
     ]
    }
   },
@@ -1534,10 +1529,6 @@
      "the engine can't yet do: Choose a counter on target permanent or suspended card.",
      "the engine can't yet do: Remove that counter from that permanent or card or put another of those counters on it."
     ],
-    "Dance of the Manse": [
-     "the deck check never saw this work: If X is 6 or more, those permanents are 4/4 creatures in addition to their other types.",
-     "the engine can't yet do: If X is 6 or more, those permanents are 4/4 creatures in addition to their other types."
-    ],
     "Elspeth Conquers Death": [
      "the deck check never saw this work: II — Noncreature spells your opponents cast cost {2} more to cast until your next turn."
     ],
@@ -2101,9 +2092,6 @@
   "obeka-upkeep": {
    "hash": "91e104e72d247dd5171d4d051501140f373cc3df",
    "problems": {
-    "As Foretold": [
-     "the engine can't yet do: Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast with mana value X or less, where X is the number of time counters on this enchantment."
-    ],
     "Bonehoard Dracosaur": [
      "the deck check never saw this work: At the beginning of your upkeep, exile the top two cards of your library.",
      "the deck check never saw this work: If you exiled a land card this way, create a 3/1 red Dinosaur creature token.",
@@ -2766,10 +2754,6 @@
      "the engine can't yet do: Attach any number of Equipment you control to it.",
      "the engine can't yet do: Choose a Dwarf you control."
     ],
-    "Dance of the Manse": [
-     "the deck check never saw this work: If X is 6 or more, those permanents are 4/4 creatures in addition to their other types.",
-     "the engine can't yet do: If X is 6 or more, those permanents are 4/4 creatures in addition to their other types."
-    ],
     "Dispatch": [
      "the deck check never saw this work: Metalcraft — If you control three or more artifacts, exile that creature.",
      "the deck check never saw this work: Tap target creature."
@@ -3140,7 +3124,6 @@
     ],
     "Phantom Steed": [
      "the deck check never saw this work: Sacrifice that token at end of combat.",
-     "the deck check never saw this work: Whenever this creature attacks, create a tapped and attacking token that's a copy of the exiled card, except it's an Illusion in addition to its other types.",
      "the engine can't yet do: Sacrifice that token at end of combat."
     ],
     "Revivify": [
@@ -3786,9 +3769,6 @@
   "weak-rev-theft": {
    "hash": "c4d65f8405aecfbfba93f098f26182c1ba50cba2",
    "problems": {
-    "Bolas's Citadel": [
-     "the deck check never saw this work: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
-    ],
     "Brainstealer Dragon": [
      "the deck check never saw this work: If you cast a spell this way, you may spend mana as though it were mana of any color to cast it."
     ],
