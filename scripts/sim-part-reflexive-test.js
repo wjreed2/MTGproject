@@ -14,7 +14,7 @@
 //          { activate, granted: true, k, pool }: the k-th ability granted to it (t14)
 //          { toGy: "seat:Card", active: "seat", newTurn: n }: the card goes from its library to its graveyard on that seat's turn (t14)
 //          (turn: main1Cast "seat:Card" + main1Aim: cast in main 1 of that turn, an "until end of turn" spell; the turn's aim is set again after)  { gainLife: { seat: n } }  { activate: "seat:Card", k, pool: [mana] }
-//   poison { seat: n }, lifeAt { seat: n } (t19: counters / life before the steps); table.cards: the card file under fixtures/parts (t19)
+//   poison { seat: n }, lifeAt { seat: n }, top { seat: [cards, top first] } (t19: before the steps); table.cards: the card file under fixtures/parts (t19)
 //   expect: poison { seat: n } (t19), zone { "seat:Card": zone }, n { "seat:zone": count } (t14), life { seat: n }, ctr { "seat:Card": n } (ctrKind), pt { "seat:Card": "p/t" } and
 //   kws { "seat:Card": [...] } (seen in the main phase after combat of a turn step), asked [ordered question prefixes],
 //   notAsked [prefixes], skips 0, log [regex sources that must appear], noLog [regex sources that must not]
@@ -45,6 +45,7 @@ for (const r of table.rows) {
     Object.assign(H.ans, r.ans || {});
     for (const [sx, n] of Object.entries(r.poison || {})) H.G(sx).you.poison = n;   // t19: poison counters to start with
     for (const [sx, n] of Object.entries(r.lifeAt || {})) H.G(sx).you.life = n;   // t19: life to start with
+    for (const [sx, ns] of Object.entries(r.top || {})) { const g = H.G(sx), top = ns.map(n => H.find(sx + ':' + n, ['library', 'hand'])); for (const o of top) if (o.zone !== 'library') g.move(o, 'library'); g.you.library = top.concat(g.you.library.filter(o => !top.includes(o))); }   // t19: the top of a library, in order
     if (r.aim) H.aim(H.G('me'), r.aim);
     const seen = {};
     for (const st of r.do || []) {

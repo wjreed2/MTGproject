@@ -385,4 +385,15 @@ function lockOf(text) {
   return { kind: 'no_etb_trig', f: { alts: f.alts, adj: f.adj }, dies: !!m[2], oppsOnly: !!m[3] };
 }
 
-module.exports = { KWS, read, parse, fits, groupCount, objFits, readFilter, extraOf, extraFits, lockOf, LOCK_RE, EXTRA_RE };
+// T19: "Whenever ~ enters or attacks, …" filed as ONE trigger (etb) with no attack record beside it (Kefka, Court Mage,
+// Graveyard Trespasser): the missing half, the same ability on its own attack (cards.js adds it; the reading check asks).
+function missingAttackHalf(a, abilities) {
+  if (!a || a.kind !== 'triggered' || !a.trigger || a.trigger.event !== 'etb' || !(a.trigger.subject && a.trigger.subject.or_self)) return null;
+  const t = String(a.text || '').replace(/^[^—]*— /, '').trim().toLowerCase();
+  if (!/^when(?:ever)? [^,]+? enters or attacks, /.test(t)) return null;
+  if ((abilities || []).some(b => b && b !== a && b.kind === 'triggered' && b.trigger && b.trigger.event === 'attack' && String(b.text || '').trim() === String(a.text || '').trim())) return null;
+  const c = JSON.parse(JSON.stringify(a));
+  c.trigger = Object.assign({}, c.trigger, { event: 'attack', subject: { or_self: true } });
+  return c;
+}
+module.exports = { missingAttackHalf, KWS, read, parse, fits, groupCount, objFits, readFilter, extraOf, extraFits, lockOf, LOCK_RE, EXTRA_RE };

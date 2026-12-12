@@ -175,7 +175,7 @@ const RA = require(path.join(ROOT, 'engine2', 'sim', 'read', 'activated'));
 function drawMoves(e, a, face, oracle) {
   try { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'draw')).read(JSON.parse(JSON.stringify(e)), a && JSON.parse(JSON.stringify(a)), { name: face && face.face_name, text: oracle || '' });
     const w = String(e.text || (a && a.text) || '').toLowerCase();   // into YOUR hand: drawToHand moves to the controller's hand
-    return !!rd && !rd.unread && (rd.form === 'to_hand' || rd.form === 'piles') && rd.who === 'you' && /\binto your hand\b/.test(w) && !/\b(?:their|its owner's|that player's) hand\b/.test(w); } catch (_) { return false; }
+    return !!rd && !rd.unread && (rd.form === 'to_hand' || (rd.form === 'piles' && rd.shape === 'fof')) && rd.who === 'you' && /\binto your hand\b/.test(w) && !/\b(?:their|its owner's|that player's) hand\b/.test(w); } catch (_) { return false; }
 }
 // t14 (11 Dec), trigger_event: two wordings the engine reads from the words, whatever the data's event says.
 //  - "Whenever <you | an opponent | a player> plays a land" filed as landfall: read/trigger_landfall.js reads it as `played`
@@ -218,6 +218,9 @@ const RSF = require(path.join(ROOT, 'engine2', 'sim', 'read', 'sacrifice_forced'
 // does the same." (Curse of Opulence): the data files the second sentence as a trigger of its own; Game#emit's
 // player_attacked event runs it for the attack and read/create_token.js rd.sameForAttackers gives the token to each attacking
 // opponent. Proven: scripts/fixtures/parts/who-t19.json (three seats: an opponent attacks, you attack).
+// t19: "enters or attacks" with the attack half missing from the data: cards.js adds it (read/trigger_etb.js missingAttackHalf).
+// Proven: scripts/fixtures/parts/who-t19.json (Kefka, Court Mage attacks: each player discards, you draw).
+const TETB = require(path.join(ROOT, 'engine2', 'sim', 'read', 'trigger_etb'));
 function curseRider(a) {
   if (!/^each opponent attacking that player does the same\.?$/i.test(String(a.text || '').trim())) return false;
   try { const b = JSON.parse(JSON.stringify(a)); return (b.effects || []).length > 0 && b.effects.every(x => { const rd = x.op === 'create_token' ? RCT.read(x, b, {}) : null; return !!rd && !rd.unread && rd.sameForAttackers; }); } catch (_) { return false; }
@@ -574,7 +577,7 @@ function checkFace(face, oracle, kwNames) {
     // half a trigger: "whenever ~ attacks or becomes the target of a spell" filed as one event, with no second ability
     const two = /^(?:[^—]*—\s*)?(?:when|whenever) [^,]*?\b(attacks|blocks|enters|dies|becomes blocked|becomes tapped) or (becomes the target|attacks|blocks|dies|enters|is put into)/.exec(al.trim());
     const headOf = x => String((x && x.text) || '').toLowerCase().replace(/^[^—]*—\s*(?=when)/, '').split(',')[0];
-    if (a.kind === 'triggered' && two && abilities.filter(b => b && b.kind === 'triggered' && headOf(b) === headOf(a)).length < 2) W('trigger_half', `"${two[1]} or ${two[2]}", but the data has one trigger (${ev}): ${at.trim().slice(0, 90)}`);
+    if (a.kind === 'triggered' && two && abilities.filter(b => b && b.kind === 'triggered' && headOf(b) === headOf(a)).length < 2 && !TETB.missingAttackHalf(a, abilities)) W('trigger_half', `"${two[1]} or ${two[2]}", but the data has one trigger (${ev}): ${at.trim().slice(0, 90)}`);
     // half an effect: a type the words give that the data never changes
     if (/\bbecomes? (?:a|an) (?:\d+\/\d+ |x\/x )?[a-z ,]*\bcreature\b|\bin addition to its other (?:creature )?types\b/.test(al) && !/\bcopy\b/.test(al) && !/\bearthbend/.test(al) && !all.some(e => ['change_type', 'animate', 'clone', 'copy_permanent', 'transform_flip'].includes(e.op) || e.becomes || /\bbecomes?\b|\bin addition to its other\b/i.test(e.text || '')) && !ctShape(all, a)) { cur = all[0] || null; W('effect_lost', `the words change a type, no effect of the data does: ${at.trim().slice(0, 90)}`); }
   }
