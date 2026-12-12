@@ -604,7 +604,7 @@ function announce(g, list, ctx) {
   // Sigil of Sleep) is chosen among THAT player's objects (filter.js reads g.thatBound), as runList does on resolution
   g.thatBound = thatOppOf(g, ctx);
   // X known as it is put on the stack (Fabrication Foundry: the total mana value exiled) reads in target filters ("mana value X or less")
-  if (ctx.x != null && ctx.x !== 0) g._runX = ctx.x;
+  if (ctx.x != null && (ctx.x !== 0 || ctx.xChosen)) g._runX = ctx.x;   // (T15: an X of 0 chosen for a cost is still X)
   else { const xa = xAmtOf(g, list, ctx); if (xa != null) g._runX = xa; }   // T8: "mana value X or less, where X is this creature's power" (read/reanimate.js rd.xAmt)
   try {
     // Modes are chosen, and every target in the chosen modes and in "then…" clauses is picked, as the spell is cast.
@@ -4331,7 +4331,7 @@ const OPS = {
       // (Subira): the player has the trigger until the turn ends (Game#emit untilEotWhen).
       case 'turn_trigger': {
         // "Until end of turn, whenever target creature deals damage" (Spiritualize): the creature, a target of this spell
-        if (rd.bound === 'target') { const tg = chosen(g, e, ctx, () => { const c = g.bf.filter(o => g.isCreature(o) && legalTarget(g, o, ctx)); return c.length ? (g.pilot.chooseOwnTargets(g, c, 1) || []).slice(0, 1) : []; }); if (ctx.announcing) return false; ctx.boundTo = tg; }
+        if (rd.bound === 'target') { const tg = chosen(g, e, ctx, () => { const c = g.bf.filter(o => g.isCreature(o) && legalTarget(g, o, ctx)); return c.length ? (g.pilot.chooseOwnTargets(g, c, 1, { op: 'grant_ability', src: ctx.src }) || []).slice(0, 1) : []; }); if (ctx.announcing) return false; ctx.boundTo = tg; }
         if (ctx.announcing) return false;
         if (rd.bound !== 'target' && !rd.scope && side(e, ctx, 'you') !== 'you') break;   // (a scoped head, "whenever a player …": the caster's trigger, whoever the data names)   // (bound to a target: the target is the creature watched)
         // bound to one creature: the target of this effect, or the creature an earlier part chose ("that creature")
@@ -4802,6 +4802,14 @@ const OPS = {
   extra_turn(g, e, ctx) {
     const rd = e.rd || RXT.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'extra turn: ' + String(rd.unread).slice(0, 80)); }
+    // T15: an additional beginning phase (500.8) goes into the turn being taken, right after its current phase
+    if (rd.form === 'beginning') {
+      if (ctx.announcing) return false;
+      const act = (g.table && g.table.active) || g;
+      if (!act.addPhases(Array(Math.min(rd.n || 1, 5)).fill('beginning'))) return skip(g, ctx, 'additional beginning phase: outside the turn\'s phases');
+      g.note(`    an additional beginning phase after this phase${act !== g ? ' (' + act.name + '\'s turn)' : ''}`);
+      return true;
+    }
     let h = g;
     if (ctx.tpNow && !ctx.announcing) h = ctx.tpNow.self ? g : ctx.tpNow.opp && !ctx.tpNow.opp.dead ? ctx.tpNow.opp.game : null;   // runList: the player chosen on the stack
     else if (rd.who !== 'you') {
@@ -9066,7 +9074,7 @@ function run(g, list, ctx) {
   if (ctx.trigger && !ctx.carried && !ctx.announcing && LATER_CHOSEN.test(String(ctx.abilityText || ''))) return laterChosen(g, list, ctx);
   const was = g._runX, holder = g.table || g, srcWas = holder.runSrc, defWas = g._runDef, ctxWas = holder.runCtx;
   holder.runCtx = ctx;                                              // P13b: "… and all permanents attached to creatures" sees what this resolution destroyed (filter.js)
-  g._runX = ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid ? ctx.src.xPaid : (ctx.x != null ? ctx.x : was));
+  g._runX = ctx.x != null && (ctx.x !== 0 || ctx.xChosen) ? ctx.x : (ctx.src && ctx.src.xPaid ? ctx.src.xPaid : (ctx.x != null ? ctx.x : was));
   if (ctx.x == null) { const xa = xAmtOf(g, list, ctx); if (xa != null) g._runX = xa; }   // T8: an X that is an amount, counted again on resolution
   if (ctx.src && ctx.src.def) holder.runSrc = ctx.src;            // the card whose effect is running: tokens made now remember it (Game#createToken)
   pinDefending(g, ctx);

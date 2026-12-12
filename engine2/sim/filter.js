@@ -1,4 +1,11 @@
 'use strict';
+// T15: the X of the ability being announced or resolved belongs to its controller's seat (Game#_runX); a target among another
+// seat's permanents is matched with that seat's Game (HELIOS One: "Destroy target nonland permanent with mana value X")
+function srcRunX(g, src) {
+  const T = g && g.table; if (!T || !src) return null;
+  for (const G of T.games) if (G !== g && G._runX != null && (G.bf.includes(src) || ['graveyard', 'hand', 'exile', 'library', 'command'].some(z => (G.you[z] || []).includes(src)))) return G._runX;
+  return null;
+}
 // Whose turn it is: at a table the active player; a lone goldfish game marks the other turns with phase 'opp'.
 const myTurn = g => (g.table ? g.table.active === g : g.phase !== 'opp');
 // Creatures that died this turn, any player's (each seat counts its own; every seat resets at the start of each turn).
@@ -286,7 +293,7 @@ function interpretText(text) {
   // (X still to be paid — effects announce, "you may pay {X}. If you do, … with mana value X": g._xOpen, any card X could be)
   // "with mana value X or less" / "with mana value X": X of the spell or ability resolving (or the kicker X its source was cast with).
   eat(/\b(?:with )?(power|toughness) x or less\b(?!,? where)/g, (g, o, src) => { const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : src && src.paidX != null ? src.paidX : null); if (x == null) return false; const w = /toughness x or less/.test(key) ? 'toughness' : 'power'; return (g.chars ? g.chars(o)[w] : o.def[w]) <= x; });   // Zero Point Ballad
-  eat(/\b(?:each )?with mana value x( or less)?\b|\bmana value x( or less)?\b/g, (g, o, src) => { if (g._xOpen != null) return o.def.mv <= g._xOpen; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : null); if (x == null) return false; return /or less/.test(key) ? o.def.mv <= x : o.def.mv === x; });
+  eat(/\b(?:each )?with mana value x( or less)?\b|\bmana value x( or less)?\b/g, (g, o, src) => { if (g._xOpen != null) return o.def.mv <= g._xOpen; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : srcRunX(g, src)); if (x == null) return false; return /or less/.test(key) ? o.def.mv <= x : o.def.mv === x; });
   // T8: "with mana value X or less …, where X is this creature's power" (Guardian Scalelord, Julian Bashir, Unforgiving One):
   // X is counted by the effect's reader (read/reanimate.js rd.xAmt -> effects.js g._runX); the clause itself filters nothing
   if (/\bmana value x or less\b/.test(key)) eat(/,? where x is [a-z0-9 ~'{}+-]+$/g, () => true);

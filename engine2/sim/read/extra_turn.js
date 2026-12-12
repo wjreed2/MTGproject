@@ -24,6 +24,9 @@ function readWords(s, e) {
     if (/ for each /.test(s)) return null;   // counted from coin flips / counters removed: those parts' words
     return { form: 'turn', who, n: num(m[2]) };
   }
+  // T15: "there is an additional beginning phase after this phase" (Sphinx / Shadow of the Second Sun, 500.8): untap, upkeep
+  // and draw steps right after the current phase of the turn being taken (the reminder in parentheses is not a rule)
+  if (/^there is an additional beginning phase after this phase$/.test(s.replace(/\s*\([^)]*\)/g, '').trim())) return { form: 'beginning', who: 'active', n: 1 };
   if (/^you get an additional upkeep step after this step$/.test(s)) return { form: 'upkeep', who: 'you', n: 1 };
   // Obeka: "you get that many additional upkeep steps after this phase" (that many: the data's count, the damage dealt);
   // they come right after the current phase (500.8, Game#addPhases)
