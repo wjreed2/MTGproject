@@ -6122,7 +6122,11 @@ class Game {
     if (info.mode === 'exile' && obj.playGroup) { for (const o of this.you.exile) if (o.playGroup === obj.playGroup) o.playableUntil = 0; obj.playGroup = null; }   // "a creature spell from among them": one
     if (d.types.has('instant')) { if (this._instKey !== this.turnKey) { this._instKey = this.turnKey; this._instN = 0; } this._instN++; }
     const aimed = pre && pre.picked ? [...pre.picked.values()].flat().filter(x => x && !x.kind) : [];
-    this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: aimed, castLog: this.you.castLog.slice() });
+    // Expend N (702.?, OTJ/BLB): the total mana spent to CAST spells this turn; the event carries [before, after] so "whenever
+    // you expend 4" fires once, on the spell that spends the fourth mana (read/trigger_cast_spell.js rd.expend).
+    if (this.expendKey !== this.turnKey) { this.expendKey = this.turnKey; this.expendSpent = 0; }
+    const expend = [this.expendSpent, (this.expendSpent += obj.manaSpent || 0)];
+    this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: aimed, castLog: this.you.castLog.slice(), expend });
     // Volo's Journal: "Whenever you cast a creature spell, note one of its creature types that hasn't been noted" — kept on the Journal.
     // A triggered ability: it goes on the stack above the spell and the type is chosen as it resolves.
     if (d.isCreature) for (const j of this.bf) if (/note one of its creature types that hasn'?t been noted for/i.test(j.def.text || '')) {
