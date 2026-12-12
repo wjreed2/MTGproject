@@ -317,7 +317,12 @@ function buildDef(entry) {
     let k = null; try { k = tc && tc.text ? (require('./read/branch').read(tc) || {}).k : null; } catch (_) { k = null; }
     if (k === 'self_in_gy') { rec.gy = true; def.hasGyTrigger = true; continue; }
     if (ev === 'dies' || ev === 'ltb' || ev === 'to_graveyard' || ev === 'put_into_graveyard') continue;
-    if ((a.effects || []).some(e => (e.op === 'reanimate' || e.op === 'return_from_gy') && e.rd && e.rd.form === 'self' && e.rd.gy && e.rd.obj === 'self')) { rec.gy = true; def.hasGyTrigger = true; }
+    // T89: "exile this creature. Return this creature to the battlefield at the beginning of the next end step" (Saltskitter),
+    // "sacrifice it, then return it": the ability moved the card itself first, so it triggers on the battlefield, not there.
+    const effs = a.effects || [];
+    const ri = effs.findIndex(e => (e.op === 'reanimate' || e.op === 'return_from_gy') && e.rd && e.rd.form === 'self' && e.rd.gy && e.rd.obj === 'self');
+    const movedSelf = ri > 0 && effs.slice(0, ri).some(e => e && e.rd && ((e.op === 'exile' && e.rd.it === 'self') || (e.op === 'bounce' && e.rd.self) || ((e.op === 'sacrifice' || e.op === 'sacrifice_forced') && e.rd.form === 'self')));
+    if (ri >= 0 && !movedSelf) { rec.gy = true; def.hasGyTrigger = true; }
   }
   require('./read/prevent_damage').parse(def);  // P22: every prevention / redirection wording (how much, to whom, from which sources, what follows), read once (e.rd, def.rdPrev)
   require('./read/regenerate').parse(def);      // P22: which permanent a regeneration shield goes on (e.rd)
