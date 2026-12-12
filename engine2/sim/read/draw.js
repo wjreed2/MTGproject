@@ -302,6 +302,13 @@ function read(e, a, def, where, cl, bw, effs) {
     const m = /(?:^|[.,] )(that player|each player|each opponent|its controller|its owner) [a-z]+s\b[^.]*?,? then draws\b/.exec(lc(at));
     if (m) w = whoOf(m[1]);
   }
+  // T79: "At the beginning of each player's upkeep, that player loses 2 life and draws two cards" (Seizan): an elided subject
+  // after "and" / "then" is the sentence's own, whatever player the data gave the split-off draw (it gave each_player: every
+  // player drew)
+  if (!w && /^draws\b/.test(words.trim()) && (dataWho === 'each_player' || dataWho === 'each_opponent')) {
+    const m = pre.trim() ? /^(that player|each player|each opponent|target player|target opponent) (?!draws\b)[a-z]+s\b[^.]*?,? (?:and|then)$/.exec(lc(pre).trim()) : /(?:^|[.,] )(that player|each player|each opponent|target player|target opponent) (?!draws\b)[a-z]+s\b[^.]*?,? (?:and|then) draws\b/.exec(lc(at));
+    if (m) { const w2 = whoOf(m[1]); if (w2) w = w2; }
+  }
   if (w === undefined) { rd.unread = 'who draws: ' + (pre + ' ' + words).trim().slice(0, 100); return rd; }
   rd.who = (w && w.who) || (dataWho === 'any' ? 'you' : dataWho);
   for (const k of ['whoDid', 'also', 'count', 'of', 'fewest', 'upToOne', 'other', 'distinct']) if (w && w[k] != null) rd[k] = w[k];
