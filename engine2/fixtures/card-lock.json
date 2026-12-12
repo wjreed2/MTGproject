@@ -1858,9 +1858,6 @@
     "Basalt Monolith": [
      "the deck check never saw this work: {3}: Untap this artifact."
     ],
-    "Darksteel Monolith": [
-     "the engine can't yet do: Once each turn, you may pay {0} rather than pay the mana cost for a colorless spell you cast from your hand."
-    ],
     "Emrakul, the Promised End": [
      "the engine can't yet do: This spell costs {1} less to cast for each card type among cards in your graveyard."
     ],
@@ -1887,9 +1884,6 @@
      "the deck check never saw this work: −3: Destroy target permanent that's one or more colors.",
      "the engine can't yet do: +1: Exile the top card of your library face down and look at it.",
      "the engine can't yet do: When that token leaves the battlefield, put the exiled card into your hand."
-    ],
-    "Ugin, the Spirit Dragon": [
-     "the deck check never saw this work: −10: You gain 7 life, draw seven cards, then put up to seven permanent cards from your hand onto the battlefield."
     ],
     "Ugin's Labyrinth": [
      "the deck check never saw this work: {T}: Return the exiled card to its owner's hand."
@@ -2085,9 +2079,6 @@
     ],
     "Hedonist's Trove": [
      "the engine can't yet do: You may play lands from among cards exiled with this enchantment."
-    ],
-    "K'rrik, Son of Yawgmoth": [
-     "the engine can't yet do: For each {B} in a cost, you may pay 2 life rather than pay that mana."
     ],
     "Murderous Compulsion": [
      "the deck check never saw this work: Destroy target tapped creature."
