@@ -136,6 +136,14 @@ function readWords(w, e, a, def) {
   // "While voting, you may vote an additional time" (701.38d, read/vote.js extraOf): nothing of their own to do
   if (/\beach (?:player|opponent) (?:secretly )?votes for\b/.test(t) && a && require('./vote').of(a.text) && !require('./vote').of(a.text).unread) return { form: 'vote' };
   if (/^you (?:may vote an additional time|get an additional vote)$/.test(t)) return { form: 'vote_extra' };
+  // T138: "At the beginning of combat on your turn, choose an opponent at random. <This creature> attacks that player this
+  // combat if able" (Raving Dead, Ruhan of the Fomori, Knight Rampager): the random pick is the next effect's, the must_attack
+  // restriction read as attack_at 'random_opp' (effects.js picks among its controller's living opponents with the game's rng)
+  if (/^choose an opponent at random$/.test(t) && a && Array.isArray(a.effects)) {
+    const i = a.effects.indexOf(e), nx = i >= 0 ? a.effects[i + 1] : null;
+    const r = nx && nx.op === 'restriction' ? require('./restriction').of(nx, a) : null;
+    if (r && r.form === 'attack_at' && r.attackAt === 'random_opp') return { form: 'by', by: 'attack_at' };
+  }
   // T11: "Each player chooses a creature or planeswalker they control, then sacrifices the rest" (Single Combat): the choice is
   // the next effect's, sacrifice_forced form 'rest' (it keeps one of each player's, chosen by that player)
   if (/^each player chooses an? [a-z]+(?: or [a-z]+)? they control$/.test(t) && a && Array.isArray(a.effects)) {

@@ -145,6 +145,9 @@ function qualOf(q, find) {
   // "with the same name as that creature" (Remembrance): the trigger's object (the handler's env.sameName; read() keeps
   // it only for a dies trigger)
   if (eat(/\s+with the same name as (?:that (?:card|creature|artifact|enchantment|land|permanent|spell)|the exiled card|the chosen card)(?=$| )/)) find.sameName = 'that';
+  // T138: "with the same name as target [nontoken] creature" (Pack Hunt, Mask of the Mimic, Bifurcate): a creature on the
+  // battlefield the spell targets as it is cast (effects.js search_library rd.sameRef 'target'; rechecked on resolution)
+  else if ((m = eat(/\s+with the same name as target (nontoken )?creature(?=$| )/))) { find.sameName = 'target'; find.sameNontoken = !!m[1]; }
   // "with that name" / "with the chosen name": the card name chosen before it (Memoricide; the handler's env.chosenName)
   if (eat(/\s+with (?:that|the chosen) name(?=$| )/)) find.nameOf = 'chosen';
   // "with flash" (Mystical Teachings), "with deathtouch, hexproof, reach, or trample" (Mwonvuli Beast Tracker), "with
@@ -515,7 +518,8 @@ function read(e, a, def, done) {
     // Intellect: 'all'). A card revealed from hand (Infernal Tutor) is not on record: unread.
     if (!rd.unread && rd.find && rd.find.sameName) {
       const before = all.slice(0, all.indexOf(e));
-      if (/^whenever [^,]*\bcreature\b[^,]*\bdies\b/.test(at)) rd.sameRef = 'evt';
+      if (rd.find.sameName === 'target') rd.sameRef = 'target';
+      else if (/^whenever [^,]*\bcreature\b[^,]*\bdies\b/.test(at)) rd.sameRef = 'evt';
       else if (before.some(x => ['exile', 'counter_spell', 'destroy'].includes(x.op))) rd.sameRef = perExiled ? 'all' : 'done';
       else {
         // T50: "<player> reveals their hand. You choose a nonland card from it. Search that player's … same name as that card"

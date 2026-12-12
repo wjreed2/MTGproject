@@ -4435,6 +4435,20 @@ const OPS = {
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'search: ' + rd.unread);
     if (rd.form === 'part') return !ctx.announcing && !!ctx.searchDid;     // read and done with the search sentence before it
     if (rd.whose === 'aims' && ctx.announcing) { announceTargetPlayers(g, e, ctx, { count: { n: rd.tpN } }); return false; }
+    // T138: "a card with the same name as target [nontoken] creature" (Pack Hunt, Mask of the Mimic, Bifurcate): the creature is
+    // targeted as the spell is cast (any player's; the searcher prefers one whose name is in its library) and rechecked now
+    if (rd.sameRef === 'target' && rd.form !== 'replace') {
+      const [o] = chosen(g, e, ctx, () => {
+        const cands = g.bf.concat(g.foreignBf()).filter(x => !x.phasedOut && (x.home || g).isCreature(x) && !(rd.find.sameNontoken && x.isToken) && legalTarget(g, x, ctx));
+        if (!cands.length) return [];
+        const inLib = x => g.you.library.some(c => (c.frontDef || c.def).name === (x.frontDef || x.def).name);
+        const sorted = cands.filter(inLib).concat(cands.filter(x => !inLib(x)));
+        return (g.pilot.chooseCreatures(g, sorted, 1, 'search_name', ctx) || []).filter(x => cands.includes(x)).slice(0, 1);
+      });
+      if (ctx.announcing) return false;
+      if (!o || o.zone !== 'battlefield' || !(o.home || g).isCreature(o)) { g.note('    the target creature is gone: nothing to search for'); return false; }
+      ctx.sameTarget = o;
+    }
     if (rd.form === 'replace' || ctx.announcing) return false;
     // T101: a later "search … for up to three … instead of two" under a condition (read/search_library.js insteadOfN, Nissa's
     // Pilgrimage's spell mastery, another static line of the spell): with that condition true this search is replaced by it
@@ -4484,7 +4498,7 @@ const OPS = {
     } else return skip(g, ctx, 'search: whose library');
     // "that card" of a same-name search (read/search_library.js rd.sameRef), taken before this search's own ctx.last
     const prior = (ctx.last || []).slice();
-    const sameRef = rd.sameRef === 'evt' ? ctx.evt && ctx.evt.obj : rd.sameRef === 'done' ? ctx.removed || (ctx.countered && ctx.countered.obj) || prior[0] : null;
+    const sameRef = rd.sameRef === 'target' ? ctx.sameTarget : rd.sameRef === 'evt' ? ctx.evt && ctx.evt.obj : rd.sameRef === 'done' ? ctx.removed || (ctx.countered && ctx.countered.obj) || prior[0] : null;
     ctx.last = []; let did = false, searchers = 0;
     for (const lib of libs) {
       const who = rd.searcher === 'you' ? g : lib;
