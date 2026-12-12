@@ -730,6 +730,7 @@ class Game {
           else if (k.kind === 'cast_from') { const cf = Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k); r.castFrom.push(cf); if (k.lands && k.zone === 'library') { if (k.when) (r.topLandWhen = r.topLandWhen || []).push(cf); else if (k.landTest) (r.topLandTests = r.topLandTests || []).push(k.landTest); else r.landsFromTop = true; } if (k.lands && k.zone === 'graveyard') { if (k.landsOwn) (r.gyLandPerms = r.gyLandPerms || []).push(cf); else r.landsFromGraveyard = true; } }
           else if (k.kind === 'grant_trigger') r.grantTriggers.push(Object.assign({ src: obj }, k));
           else if (k.kind === 'gy_kw') (r.gyKws || (r.gyKws = [])).push(Object.assign({ src: obj }, k));   // T17: Game#gyKw
+          else if (k.kind === 'grant_enters') (r.grantEnters || (r.grantEnters = [])).push({ src: obj, which: k.which });   // T24: Game#entersExtras (Master Chef)
           else if (k.kind === 'grant_prowl') r.grantProwl.push(Object.assign({ src: obj }, k));   // T18: Game#prowlCost
           else if (k.kind === 'grant_nomax') r.grantNoMax.push(Object.assign({ src: obj }, k));   // T18: Game#noMaxHand (Nerd Rage)
           else if (k.kind === 'grant_activated') r.grantActivated.push(Object.assign({ src: obj, idx: 'g' + obj.id + ':' + rec.idx }, k));
@@ -844,7 +845,7 @@ class Game {
     }
     // a standing grant to a group of your permanents (Game#rules reads it as a static of the emblem)
     if (em.grant) {
-      const name = 'Emblem (' + (em.from || '') + ')', rec = { emblem: true, a: { kind: 'static', effects: [em.grant], text: em.text }, idx: 'emblem:' + ((this.emblems || []).length) };
+      const name = 'Emblem (' + (em.from || '') + ')', rec = { emblem: true, a: { kind: 'static', effects: [].concat(em.grant), text: em.text }, idx: 'emblem:' + ((this.emblems || []).length) };
       em.obj = { id: 'em' + this.name + ':' + ((this.emblems || []).length), emblem: true, grantSrc: true, zone: 'command', home: this, ts: BLANK.stamp ? BLANK.stamp(this) : 0, counters: {},
         def: { name, frontName: name, text: em.text, statics: [rec], triggers: [], activated: [], manaAbilities: [], replacements: [], keywords: new Map(), types: new Set(), subtypes: [], subLc: [], colors: [], isPermanent: false } };
     }
@@ -1920,6 +1921,15 @@ class Game {
         let q; try { q = F.quantity(this, { kind: 'variable', formula: x.per ? 'for each ' + (already ? x.per.replace(/ already control$/, ' control') : x.per) : x.equal || 'x' }, { src, obj, evt: { obj } }, 1); } finally { if (at >= 0) this.bf.splice(at, 0, obj); } if (q == null) { this.skip(src.def.name, 'entering counters: ' + (x.per || x.equal || 'X')); continue; } n = x.per ? q * (x.n === 'x' ? 1 : x.n) : q; }
       if (x.asSub) out.push({ obj: src, kind: x.kind, n: 0, asSub: x.asSub });     // "and as a Mutant": whatever the number
       if (n > 0) out.push({ obj: src, kind: x.kind, n });
+    }
+    // T24: abilities granted to the commander creatures this player owns (Master Chef): "This creature enters with an additional
+    // +1/+1 counter on it" (the commander entering, 614.12: it has the ability as it enters) and "Other creatures you control
+    // enter with …" (each such commander on the battlefield, one each)
+    for (const { src, which } of this.rules().grantEnters || []) {
+      if (src.neutered || src === obj) continue;
+      const mine = c => !!c && (c === this.commander || c === this.commander2);
+      if (which === 'self' && mine(obj) && obj.def.isCreature) out.push({ obj: src, kind: '+1/+1', n: 1 });
+      if (which === 'other' && obj.def.isCreature) for (const c of this.bf) if (c !== obj && mine(c) && this.isCreature(c)) out.push({ obj: src, kind: '+1/+1', n: 1 });
     }
     return out;
   }
@@ -5705,7 +5715,7 @@ class Game {
     for (const src of new Set(obj.paidWith)) for (const rec of src.def.manaAbilities || []) { const gr = (RM.ability(rec.a) || {}).grant; if (gr && obj.def.types.has(gr.on)) (obj.manaKw = obj.manaKw || []).push(gr.kw); }
     obj.spentAs = info.mode === 'free' && !obj.paidAs ? [] : this.settleSpent(obj, info.plan, info.cost);     // "if {G} was spent to cast this spell" (filter.js)
     obj.phyLife = info.mode === 'free' && !obj.paidAs ? 0 : ((info.cost && info.cost.phy) || []).length;   // Phyrexian symbols paid with life (compleated, 702.150a)
-    obj.castFrom = castFrom; obj.castMode = info.mode || 'hand';
+    obj.castFrom = castFrom; obj.castMode = info.mode || 'hand'; obj.gainedKws = null;   // (T24: what a cast trigger gave the last cast: effects spellGains)
     if ((info.mode === 'warp' || info.liveMode === 'warp') && !obj.castCopy) { if (this.table) this.table.warped = this.table.turnId(); else this.warped = this.turnKey; }   // P53c void: a spell was warped this turn
     obj.castInMain = (!this.table || this.table.active === this) && /^main/.test(this.phase || '');   // addendum (filter.js)
     this.exercise(d);
@@ -6182,7 +6192,7 @@ class Game {
       // without paying its mana cost (pilot.mayCast: the person is asked). Not cast (declined, or no legal way): it stays in
       // exile (702.88a). Printed (read/keyword.js rdKw.rebound) or granted ("spells you cast from your hand have rebound":
       // read/grant_keyword.js spell_kw); instances are redundant (702.88b). A copy is not cast from a hand.
-      const rebound = !fizzled && obj.castFrom === 'hand' && obj.zone === 'stack' && !obj.isCopy && !obj.castCopy && (!!RKW.kw(d, 'rebound') || this.spellKwCount(obj, 'rebound', 'hand', true) > 0);
+      const rebound = !fizzled && obj.castFrom === 'hand' && obj.zone === 'stack' && !obj.isCopy && !obj.castCopy && (!!RKW.kw(d, 'rebound') || !!(obj.gainedKws && obj.gainedKws.has('rebound')) || this.spellKwCount(obj, 'rebound', 'hand', true) > 0);
       if (rebound) { this.move(obj, 'exile'); this.note(`    ${d.name} is exiled (rebound)`); (this.atUpkeep = this.atUpkeep || []).push(this.delayed(() => { if (obj.zone !== 'exile') return; const ri = this.castable(obj, 'free'); if (!ri || !this.targetsAvailable(d.statics.flatMap(r => (r.a && r.a.effects) || []), obj)) { this.note(`${d.name} cannot be cast (rebound): it stays in exile`); return; }   /* 601.2c: no legal target, no cast */ if (this.pilot.mayCast ? this.pilot.mayCast(this, obj, 'free') : this.pilot.priority(this, obj) > 0) { this.note(`${d.name} rebounds`); obj.castFree = true; this.cast(obj, ri); } else this.note(`${d.name} is not cast (rebound): it stays in exile`); }, obj, 'Rebound — at the beginning of your next upkeep, you may cast it from exile')); }
       // Epic (702.50a, POOLA): for the rest of the game its controller can't cast spells (Table#cantCastWhy); at the beginning of
       // each of their upkeeps, a copy of the spell, except for its epic ability (a copy has none here: isCopy), its targets new.

@@ -33,6 +33,9 @@
 //   tap ["me:Card"] tapped by hand;  untapStep "me" — that seat's untap step;  counter { "me:Card": { "+1/+1": 2 } } counters put on a permanent
 //   permit   "me:Card" — the card (put in exile first) may be cast from exile this turn (then cast with mode: "exile")
 //   flash    { "me:Card": true | false } the card in hand may (not) be cast as though it had flash (person's seat: offered)
+//   life     { "me": 20 } set that seat's life total (harness);  count "me:Card.damage": damage marked on it now
+//   commander "me" that seat's commander enters from the command zone (counts name it by its card name)
+//   gyPlay   { "me:Card": true | false | "exileAfter" } that graveyard card may (not) be played now (Game#gyLands / Game#castFromOptions)
 //   nomax    { "me": true } that seat has no maximum hand size now (Game#noMaxHand)
 //   skips    { "me": "Card" } no gap was recorded for that card;  castable { "me:Card": "flashback" | false }
 const sim = require('../engine2/sim');
@@ -131,13 +134,14 @@ function runRow(r) {
     if (what === 'landPlays') return g.landPlays();
     if (['hand', 'library', 'graveyard', 'exile'].includes(what)) return g.you[what].length;
     if (/^bf:/.test(what)) return g.bf.filter(o => nameIs(o, what.slice(3)) && (o.home || g) === g).length;
-    const m = /^(.*?)\.(power|toughness|tapped|attacking|counters\.(.+)|kw\.(.+))$/.exec(what);
+    const m = /^(.*?)\.(power|toughness|tapped|attacking|damage|counters\.(.+)|kw\.(.+))$/.exec(what);
     if (m) {
       const { o } = bfRef(seat + ':' + m[1]); if (!o) return null;
       const h = o.home || g;
       if (m[2] === 'power' || m[2] === 'toughness') return h.chars(o)[m[2]];
       if (m[2] === 'tapped') return o.tapped ? 1 : 0;
       if (m[2] === 'attacking') return o.attacking ? 1 : 0;
+      if (m[2] === 'damage') return o.damage || 0;   // T24 (damage marked now)
       if (m[3]) return (o.counters || {})[m[3]] || 0;
       if (m[4]) return h.hasKw(o, m[4]) ? 1 : 0;
     }
@@ -278,6 +282,7 @@ function runRow(r) {
     } else if (st.kill) { const { g, o } = bfRef(st.kill); if (!o) { check(`${tag}${st.kill} is on the battlefield`, false); continue; } (o.home || g).destroy(o); settle();
     } else if (st.leave) { const { g, o } = bfRef(st.leave); if (!o) { check(`${tag}${st.leave} is on the battlefield`, false); continue; } (o.home || g).move(o, st.to || 'graveyard'); settle();
     } else if (st.move) { const { o } = bfRef(st.move.card), host = bfRef(st.move.attach).o; o.attachedTo = host; if (o.lastHost) o.lastHost = null; for (const x of t.games) x.dirty(); if (t.epoch != null) t.epoch++; settle();
+    } else if (st.life) { for (const [seat, n] of Object.entries(st.life)) { G(seat).you.life = n; G(seat).dirty(); }   // T24: a life total set by the harness
     } else if (st.gain) { for (const [seat, n] of Object.entries(st.gain)) { G(seat).gainLife(n); } settle();
     } else if (st.upkeep) { const g = G(st.upkeep); t.active = g; if (t.nextUpkeep && t.nextUpkeep.length) g.runAt(t.nextUpkeep); if (g.atUpkeep && g.atUpkeep.length) g.runAt(g.atUpkeep); g.emit('upkeep'); settle();
     } else if (st.endStep) { const g = G(st.endStep); t.active = g; g._phase && g._phase('end'); g.emit('end_step'); settle(); g.runAt(g.endStep); settle();
@@ -317,6 +322,14 @@ function runRow(r) {
       for (const [seat, name] of Object.entries(st.skips)) { const all = t.games.flatMap(g => [...((g.skips && g.skips.get(name)) || [])]); check(`${tag}no gap recorded for ${name}`, all.length === 0, all); }
     } else if (st.castable) {
       for (const [k, mode0] of Object.entries(st.castable)) { const not = /^!/.test(mode0 || ''), mode = not ? mode0.slice(1) : mode0; const { g, o } = anyRef(k); for (let i = 0; i < 10; i++) g.you.pool.push('WUBRG'); const was = t.active; if (!st.keepActive) t.active = g; const info = o && (mode ? g.castable(o, mode) : (g.castable(o, 'flashback') || null)); g.you.pool.length = 0; t.active = was; check(`${tag}${k} ${not ? "can't be cast with " + mode : mode ? 'can be cast with ' + mode : "can't be cast from there"}`, mode && !not ? !!info : !info, !!info); }
+    } else if (st.commander) {   // T24: "me" — that seat's commander (the command-zone object) enters the battlefield
+      const g = G(st.commander); if (!g.commander) throw new Error('no commander'); g.move(g.commander, 'battlefield'); g.commander.sick = false; settle();
+    } else if (st.gyPlay) {   // T24: { "me:Card": true | false | "exileAfter" } that graveyard card may (not) be played now: a land (Game#gyLands), a spell (Game#castFromOptions)
+      for (const [k, want] of Object.entries(st.gyPlay)) { const { g, o, zone } = anyRef(k); if (!o || zone !== 'graveyard') { check(`${tag}${k} is in the graveyard`, false, zone); continue; }
+        for (let i = 0; i < 10; i++) g.you.pool.push('WUBRG'); const was = t.active; t.active = g; g.phase = 'main1';
+        const opt = o.def.isLand ? null : g.castFromOptions().find(x => x.obj === o), ok = o.def.isLand ? [...g.gyLands()].includes(o) : !!opt; g.you.pool.length = 0; t.active = was;
+        check(`${tag}${k} ${want ? 'may' : 'may not'} be played from the graveyard now`, ok === !!want, ok);
+        if (want === 'exileAfter') check(`${tag}${k} cast this way is exiled instead of going to the graveyard`, !!(opt && opt.info.exileAfter)); }
     } else if (st.flash) {
       // may the card in hand be cast as though it had flash (Game#flashOk); on the person's seat, is it offered at instant speed
       for (const [k, want] of Object.entries(st.flash)) {

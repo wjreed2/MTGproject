@@ -291,6 +291,14 @@ function staticOf(a, e, def) {
   // player's protection, read by Game#playerProtFrom (no damage from what an opponent controls, no target, no enchanting)
   { const pm = !Object.keys(f).length && e.target && e.target.who === 'you' && lc(e.keyword) === 'protection' && /^you have protection from (each of your opponents)\.?$/.exec(lc(e.text || a.text).trim());
     if (pm) return { kind: 'player_prot', prot: pm[1] }; }
+  // T24: 'equipped creature has "Prevent all damage that would be dealt to this creature."' (Caduceus): a standing shield on the
+  // host, read by read/prevent_damage.js grantedShield (def.rdPrev, prevent.js)
+  if (require('./prevent_damage').grantedShield(e)) return { kind: 'grant_prevent', attached: true };   // (played by prevent.js standing, not Game#rules)
+  // T24: 'Commander creatures you own have "This creature enters with an additional +1/+1 counter on it" and "Other creatures you
+  // control enter with an additional +1/+1 counter on them."' (Master Chef): Game#entersExtras reads rules().grantEnters
+  if (/^commander creatures you own$/.test(lc(f.text).trim())) { const q = lc(e.text).trim();
+    if (/^this creature enters with an additional \+1\/\+1 counter on it\.?$/.test(q)) return { kind: 'grant_enters', which: 'self' };
+    if (/^other creatures you control enter with an additional \+1\/\+1 counter on them\.?$/.test(q)) return { kind: 'grant_enters', which: 'other' }; }
   // T18: an Aura / Equipment's 'Enchanted creature has "You have no maximum hand size"' (Nerd Rage): the host's controller has
   // none while it is attached (Game#noMaxHand asks grants('grantNoMax'))
   if (/^you have no maximum hand size\.?$/.test(lc(e.text).trim()) && /^(?:enchanted|equipped) creature$/.test(lc(f.text).trim())) return { kind: 'grant_nomax', attached: true };
@@ -440,12 +448,26 @@ const DRAW_WATCH = /^whenever either of those creatures deals combat damage, you
 /** A granted mana ability's sacrifice cost is the permanent itself ("Sacrifice this land / artifact / creature"): Game#sources
  *  pays it as a printed one (an option apart, oneShot). Any other sacrifice is an outlet the granted ability does not get. */
 const sacThis = (ab, text) => /^\{t\}, sacrifice this (?:land|artifact|creature|permanent|token)$|^sacrifice this (?:land|artifact|creature|permanent|token)$/.test(lc(String(text || '').split(':')[0]).trim()) && (!ab.cost.sacrifice || typeof ab.cost.sacrifice !== 'object' || !(ab.cost.sacrifice.types || ab.cost.sacrifice.sub) || /^this\b/i.test(ab.cost.sacrifice.text || ''));
+/** T24: an emblem's 'You may [play lands and ]cast <kinds> spells from your graveyard[. If a spell cast this way …, exile it
+ *  instead]' → the play_from_zone statics it is (lands_from_graveyard, cast_from graveyard), or null. */
+function emblemGyPerms(text) {
+  const t = String(text || '').trim(), lm = /^you may play lands and (cast .*)$/i.exec(t);
+  const parts = lm ? ['You may play lands from your graveyard.', 'You may ' + lm[1]] : [t];
+  const R = require('../rules'), out = [];
+  for (const x of parts) { const e2 = { op: 'play_from_zone', text: x }, k = R.classifyStatic({ a: { kind: 'static', effects: [e2], text: x } }, e2);
+    if (!k || !((k.kind === 'cast_from' && k.zone === 'graveyard' && !k.once) || (k.kind === 'lands_from_graveyard' && !k.once))) return null;
+    out.push({ op: 'play_from_zone', text: x }); }
+  return out;
+}
 /** A grant_ability effect that resolves → { form, … } or null (unread). */
 function formOf(a, e, def) {
   const text = String(e.text || ''), at = String((a && a.text) || ''), gr = e.granted, sub = e.sub || [];
   const obj = (e.target && e.target.object) || null;
   const kw = lc(e.keyword).trim();
   if (DRAW_WATCH.test(text.trim()) && obj) return { form: 'draw_watch', n: (e.target && e.target.n_targets) || 2 };
+  // T24: "Whenever you cast an instant spell from your hand, it gains rebound" (Ojer Pakpatiq, filed as an ability grant; 702.88):
+  // the spell cast has rebound as it resolves (effects spellGains, Game#resolve)
+  if (/^(?:it|that spell) gains rebound\.?$/i.test(text.trim()) && require('./grant_keyword').SPELL_GAINS.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim())) return { form: 'spell_gains', kw: 'rebound' };
   // Combat permissions granted until end of turn, given as the keyword flags combat reads (Game#defenderMayAttack,
   // Game#combatPower, Table#blockLimit): "can attack this turn as though it didn't have defender" (Walking Wall), "assigns
   // combat damage equal to its toughness rather than its power" (Bill the Pony), "can block any number of creatures" /
@@ -481,6 +503,11 @@ function formOf(a, e, def) {
       if (gr && gr.kind === 'triggered' && gr.event && gr.event !== 'activates_ability' && sub.length) return { form: 'emblem', text: em[1], how: 'trigger' };
       // a standing grant to a group of your permanents ("Islands you control have '{T}: Draw a card.'": Mu Yanling, Koth, Arlinn)
       if (!toOpp) { let st2 = null; try { st2 = staticOf(a, e, def); } catch (_) { st2 = null; } if (st2 && /^grant_(activated|mana|trigger)$/.test(st2.kind) && !st2.attached) return { form: 'emblem', text: em[1], how: 'grant' }; }
+      // T24: a standing permission to play from your graveyard ('You get an emblem with "You may play lands and cast permanent
+      // spells from your graveyard."': Wrenn and Realmbreaker; "You may cast instant and sorcery spells from your graveyard. If a
+      // spell cast this way …, exile it instead": Jaya Ballard): the emblem holds read/play_from_zone.js's standing permissions
+      // (rules.js classifyStatic: lands from the graveyard, cast_from graveyard), Game#rules reads them as its statics
+      if (!toOpp) { const ps = emblemGyPerms(em[1]); if (ps) return { form: 'emblem', text: em[1], how: 'grant', grantE: ps }; }
       return null;
     } }
   if (kw === 'flashback' && obj && obj.zone === 'graveyard' && /equal to its mana cost/i.test(text + ' ' + (e.keyword_param || '') + ' ' + at)) return { form: 'flashback', targeted: /\btarget\b/i.test(text) };

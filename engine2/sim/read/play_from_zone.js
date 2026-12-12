@@ -453,6 +453,11 @@ function staticOf(w, at, dt) {
   // subtypes, as its type allows (the lands are their own effect); no rider in the sentence
   if ((m = /^(?:you may )?(?:play lands and )?cast ([a-z]+(?: and [a-z]+)?) spells from your graveyard\.?$/.exec(t)) && /^you may (?:play lands and )?cast [a-z]+(?: and [a-z]+)? spells from your graveyard\.?$/.test(at))
     return { kind: 'cast_from', zone: 'graveyard', words: m[1].split(' and ') };
+  // T24: the same with Kess's rider, "If a spell cast this way would be put into your graveyard, exile it instead" (Jaya Ballard's
+  // emblem): st.exileAfter (Game#castFromOptions)
+  { const XR = / if a spell cast this way would be put into (?:a|your) graveyard, exile it instead\.?$/;
+    if (XR.test(t) && XR.test(at) && (m = /^(?:you may )?cast ([a-z]+(?: and [a-z]+)?) spells from your graveyard\.?$/.exec(t.replace(XR, ''))) && /^you may cast [a-z]+(?: and [a-z]+)? spells from your graveyard\.?$/.test(at.replace(XR, '')))
+      return { kind: 'cast_from', zone: 'graveyard', words: m[1].split(' and '), exileAfter: true }; }
   if ((m = /you may cast an? ([a-z]+)(?: (creature|permanent))? spell from your graveyard/.exec(t))) return { kind: 'cast_from', zone: 'graveyard', once: /once (during )?each/.test(at + ' ' + t), yourTurn: true, words: [m[1]] };
   if (/once during each of your turns, you may play a land or cast a permanent spell from among cards in your graveyard that were put there from your library this turn/.test(at + ' ' + t))
     return { kind: 'cast_from', zone: 'graveyard', once: true, yourTurn: true, lands: true, landsOwn: true, words: ['permanent'], milled: true };
