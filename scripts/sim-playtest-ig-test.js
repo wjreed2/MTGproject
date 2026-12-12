@@ -809,6 +809,19 @@ console.log("Nature's Chosen condition");
   check('…on an untapped green creature: false', F.condition(me, c, { src: nc }) === false);
 }
 
+// ───────────────────────────── Getaway Glamer condition ─────────────────────────────
+console.log('Getaway Glamer condition');
+{
+  const { t, g, put } = pod([['Hill Giant', 'Grizzly Bears'], ['Craw Wurm'], ['Grizzly Bears']]);
+  const me = g[0], op = g[1];
+  const hg = put(me, 'Hill Giant'), bear = put(me, 'Grizzly Bears');
+  const c = { text: 'if no other creature has greater power' };
+  check('Getaway Glamer: "if no other creature has greater power" — Hill Giant, the biggest: true', F.condition(me, c, { last: [hg] }) === true);
+  check('…Grizzly Bears, smaller than the Giant: false', F.condition(me, c, { last: [bear] }) === false);
+  put(op, 'Craw Wurm');
+  check("…an opponent's Craw Wurm (6 power) is bigger than the Giant: false", F.condition(me, c, { last: [hg] }) === false);
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
