@@ -568,6 +568,8 @@ function controlClause(g, clause, src) {
         else if (w === 'snow') preds.push(o => !!(o.def.supertypes && o.def.supertypes.has('snow')));   // P44c: Blizzard
         else if (COLOUR_OF[w]) preds.push(o => (o.def.colors || []).includes(COLOUR_OF[w]));   // P33b: "two or more black permanents" (Leechridden Swamp)
         else if (w === 'colorless') preds.push(o => !(o.def.colors || []).length);             // P33b: "another colorless creature" (Skitterskin)
+        else if (w === 'multicolored') preds.push(o => (o.def.colors || []).length > 1);         // "another multicolored permanent" (Bant Sureblade, Naya Hushblade)
+        else if (w === 'monocolored') preds.push(o => (o.def.colors || []).length === 1);
         else if (w === 'nontoken') preds.push(o => !o.isToken);
         else if (w === 'attacking') preds.push(o => !!o.attacking);
         else if (w === 'untapped') preds.push(o => !o.tapped);
@@ -1583,7 +1585,8 @@ function evalRd(g, rd, ctx, src) {
       return rd.parity ? (n % 2 === 0) === (rd.parity === 'even') : CMP[rd.cmp](n, rd.n);
     }
     // ---- P33b
-    case 'opp_control': { const opps = g.livingOpps().map(p => p.game).filter(Boolean); if (!opps.length) return false; const rs = opps.map(h => controlClause(h, rd.clause, null)); return rs.some(r => r === true) ? true : rs.some(r => r == null) ? undefined : false; }
+    case 'opp_control': { const opps = g.livingOpps().map(p => p.game).filter(Boolean); if (!opps.length) return !!rd.neg; const rs = opps.map(h => controlClause(h, rd.clause, null)); const r = rs.some(r => r === true) ? true : rs.some(r => r == null) ? undefined : false; return r == null ? r : rd.neg ? !r : r; }
+    case 'hand_most': { const opps = g.livingOpps().map(p => p.game).filter(Boolean); return opps.every(h => g.you.hand.length > h.you.hand.length); }
     case 'pt_named': case 'state_named': {
       // the source by its own name (the whole name, or the part before the comma)
       const nm = lc(src && src.def && src.def.name); if (!src || !(nm === rd.name || nm.split(',')[0] === rd.name || nm.split(' // ')[0] === rd.name)) return undefined;

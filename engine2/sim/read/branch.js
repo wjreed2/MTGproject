@@ -441,7 +441,9 @@ const READ_TAIL = [
   [/^if you had (?:(\w+) or more ([a-z ,]+?)s|an? ([a-z ,]+?)) enter the battlefield under your control this turn$/, (m, t, raw) => entered(m[1] ? num(m[1]) : 1, m[2] || m[3], raw)],
   // "if an opponent controls four or more lands" (Tectonic Edge), "if an opponent controls a creature with flying" (Groundling
   // Pouncer): some opponent's permanents, counted as "you control …" is for yours
-  [/^if an opponent controls (.+)$/, m => (/\bthat\b|same name|for each|more .* than|\byou\b/.test(m[1]) ? null : { k: 'opp_control', clause: m[1] })],
+  [/^(?:if|as long as) an opponent controls (.+)$/, m => (/\bthat\b|same name|for each|more .* than|\byou\b/.test(m[1]) ? null : { k: 'opp_control', clause: m[1] })],   // ("as long as": Black Scarab)
+  [/^(?:if|as long as) no opponent controls (.+)$/, m => (/\bthat\b|same name|for each|more .* than|\byou\b/.test(m[1]) ? null : { k: 'opp_control', clause: m[1], neg: true })],   // Kavu Runner, Skittish Kavu
+  [/^(?:if|as long as) you have more cards in (?:your )?hand than each opponent$/, () => ({ k: 'hand_most' })],   // Descendant of Kiyomaro, Secretkeeper
   // the source named by its own name, as the activated reader lower-cases it: "if kitsa's power is 3 or greater", "if gerrard
   // capashen is attacking": the ability's own permanent (filter.js checks the name is the source's)
   [/^if ([a-z][a-z' ,-]*?)'s (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt_named', name: m[1], stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
