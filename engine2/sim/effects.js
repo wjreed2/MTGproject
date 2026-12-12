@@ -4850,7 +4850,8 @@ const OPS = {
       const wk = rd.wKey || (rd.wKey = Object.freeze({ op: 'attach', part: 'wearer' }));
       const kindOk = o => rd.wKinds.some(k => (k === 'equipment' ? o.def.isEquipment : o.def.isAura));
       const wPool = rd.wWhose === 'you' ? g.bf : g.bf.concat(g.foreignBf());
-      const wc = () => wPool.filter(o => o.zone === 'battlefield' && kindOk(o) && legalTarget(g, o, ctx));
+      const onOk = o => rd.wOn !== 'your_creature' || !!(o.attachedTo && o.attachedTo.zone === 'battlefield' && (o.attachedTo.home || g) === g && g.isCreature(o.attachedTo));   // T65 (Halvar)
+      const wc = () => wPool.filter(o => o.zone === 'battlefield' && kindOk(o) && onOk(o) && legalTarget(g, o, ctx));
       const named = () => {
         if (rd.host === 'self') return ctx.src && ctx.src.zone === 'battlefield' ? ctx.src : null;
         const last = (ctx.last || []).find(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o));
