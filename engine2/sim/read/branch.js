@@ -797,7 +797,7 @@ const WORDS = [
   /^if (?:it'?s|it was|that card is|it is) an? (non)?(creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent)(?: card)?$/,   // 115
   /^if it'?s not a token$/,   // 116
   /^if it'?s a token$/,   // 117
-  /^if it'?s modified$/,   // 118
+  /^(?:if|as long as) (?:it'?s|this creature is|~ is) modified$/,   // 118 (Obstinate Gargoyle, Skyward Spider: "has flying as long as it's modified")
   /^if it had no counters on it$/,   // 119
   /^if it had (?:one or more )?counters on it$/,   // 120
   /^if it'?s not an? ([a-z]+)$/,   // 121

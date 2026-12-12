@@ -326,6 +326,17 @@ console.log('Saddled Rimestag / Bellowing Elk / Bristlebane Outrider');
   check('another creature entered: Rimestag 4/4, Elk trample + indestructible, Outrider 5/5', pt(r) === '4/4' && me.hasKw(e, 'trample') && me.hasKw(e, 'indestructible') && pt(b) === '5/5', [pt(r), pt(b)]);
   for (const n of ['Saddled Rimestag', 'Bellowing Elk', 'Bristlebane Outrider']) check(n + ': nothing flagged', !skipsOf(me, n).length, skipsOf(me, n));
 }
+// ───────────── "has flying as long as it's modified" (Obstinate Gargoyle, Skyward Spider) (39, 11 Dec) ─────────────
+console.log('Obstinate Gargoyle / Skyward Spider');
+{
+  const { g, put } = pod([['Obstinate Gargoyle', 'Skyward Spider'], ['Hill Giant']]);
+  const me = g[0];
+  const a = put(me, 'Obstinate Gargoyle'), b = put(me, 'Skyward Spider'); me.dirty();
+  check('unmodified: no flying', !me.hasKw(a, 'flying') && !me.hasKw(b, 'flying'));
+  a.counters = Object.assign({}, a.counters, { '+1/+1': 1 }); b.counters = Object.assign({}, b.counters, { '+1/+1': 1 }); me.dirty();
+  check('with a counter: flying', me.hasKw(a, 'flying') && me.hasKw(b, 'flying'));
+  for (const n of ['Obstinate Gargoyle', 'Skyward Spider']) check(n + ': nothing flagged', !skipsOf(me, n).length, skipsOf(me, n));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
