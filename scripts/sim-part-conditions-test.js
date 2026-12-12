@@ -970,6 +970,7 @@ console.log('P33g "if a creature you control has <keyword>" (Concerted Effort); 
   me.move(sa, 'graveyard'); side('Concerted Effort, the Angel died: switches off', me, cf, { src: ce }, false);
   for (const t of ['unless you discard a land card', 'unless you sacrifice two lands', 'unless you return a non-Lair land you control to its owner\'s hand', 'unless you exile the top creature card of your graveyard'])
     check(`"${t}" is read (unless_pick: the card lock counts it read; effects.js pays it)`, RB.isRead({ text: t }) && RB.read({ text: t }).k === 'unless_pick', RB.read({ text: t }));
+  check('"if there are cards exiled with it" (Evercoat Ursine) and "four or more cards exiled with this artifact" (River Song\'s Diary) are read', RB.isRead({ text: 'if there are cards exiled with it' }) && RB.read({ text: 'if there are four or more cards exiled with this artifact' }).k === 'exiled_n', RB.read({ text: 'if there are four or more cards exiled with this artifact' }));
   check('Concerted Effort\'s "has protection" (a family) is read (ctl_kw; the grant gives each quality: sim-playtest-ig-test.js)', RB.isRead(cp) && RB.read(cp).k === 'ctl_kw' && RB.read(cp).kw === 'protection', RB.read(cp));
   const ch = put(me, 'Charging Hooligan'), cr = condOf(ch, /Rat is attacking/), rat = put(me, 'Rat Colony'), gb = put(me, 'Grizzly Bears');
   side('Charging Hooligan, nothing attacking', me, cr, { src: ch }, false);

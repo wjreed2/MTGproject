@@ -417,6 +417,10 @@ const READ_TAIL = [
   // "as long as Captain America has a shield counter on him": the permanent named by its own name (a capitalised name, so
   // not "enchanted creature" / "target creature")
   [/^as long as (?!(?:enchanted|equipped|target|that|another|each|a|an)\b)([a-z][a-z ,'-]*?) has an? ([a-z+\/0-9-]+) counter on (?:him|her|them)$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) ? { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: 1 } : null)],
+  [/^as long as (?!(?:enchanted|equipped|target|that|another|each|a|an|this|it)\b)([a-z][a-z ,'-]*?) has (\w+) or more ([a-z+\/0-9-]+) counters on it$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) && num(m[2]) != null ? { k: 'counters', who: 'self', kind: m[3], cmp: '>=', n: num(m[2]) } : null)],   // Vadmir, New Blood
+  [/^if there are (\w+) or more cards exiled with (?:this \w+|~|it)$/, m => (num(m[1]) == null ? null : { k: 'exiled_n', n: num(m[1]) })],   // River Song's Diary
+  [/^as long as (?:equipped|enchanted) creature is (un)?tapped$/, m => ({ k: 'host_tapped', neg: !!m[1] })],   // Sword of the Paruns
+  [/^(?:as long as )?the top card of your library is (white|blue|black|red|green)$/, m => ({ k: 'top_colour', c: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],   // Vampire Nocturnus (its "as long as" lost)
   [/^as long as this [a-z]+ has (\w+) or more counters on it$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: null, cmp: '>=', n: num(m[1]) })],
   // Thassa's Oracle: "If X is greater than or equal to the number of cards in your library"; Mechanized Production: "if you
   // control eight or more artifacts with the same name as one another" (P26e)
@@ -614,7 +618,7 @@ const READ_TAIL = [
   [/^if you were dealt (\w+) or more damage this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'you_hurt', n: num(m[1]) })],
   [/^if you gained (or|and) lost life this turn$/, m => ({ k: 'turn', what: 'gain_loss', both: m[1] === 'and' })],
   [/^if you'?ve cast (\w+) or more instant and sorcery spells this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'inst_sorc', n: num(m[1]) })],
-  [/^as long as (?:it|this creature) entered (?:the battlefield )?this turn$/, () => ({ k: 'turn', what: 'self_entered', who: 'self' })],   // a static of its own (Zurgo and Ojutai, Thrasta)
+  [/^as long as (?:it|this [a-z]+) entered (?:the battlefield )?this turn$/, () => ({ k: 'turn', what: 'self_entered', who: 'self' })],   // a static of its own (Zurgo and Ojutai, Thrasta)
   [/^if (this (?:creature|land|artifact|permanent)|that creature|[a-z][a-z'-]*) (entered|didn'?t enter the battlefield) this turn$/, (m, t, raw) => {
     const plain = /^(this|that) creature$|^this (?:land|artifact|permanent)$/.test(m[1]);   // (T5: "this land", Mirrex)
     if (!plain && (/^(it|that|this|a|an)$/.test(m[1]) || !nameWord(m[1], raw))) return null;   // a name: capitalised in the printed words
@@ -813,7 +817,7 @@ const WORDS = [
   /^if a ([a-z]+)/,   // 108
   /^if that spell would be put into (your|a) graveyard(, exile it instead)?$/,   // 109
   /^from anywhere other than their hand$/,   // 110
-  /^if (?:there are (?:one or more )?cards|a card is) exiled with (?:this \w+|~)$/,   // 111
+  /^if (?:there are (?:one or more )?cards|a card is) exiled with (?:this \w+|~|it)$/,   // 111 (Evercoat Ursine: "with it")
   /postcombat main phase|(first|precombat) main phase|^whenever you proliferate$|^when you proliferate$|^whenever you attack\b/,   // 112
   /^if it'?s (white|blue|black|red|green)$/,   // 113
   /^if it'?s attacking$/,   // 114
@@ -979,6 +983,8 @@ function readText(text) {
       const it = String(text).trim().replace(/^activate only /i, ''), inner = readText(it);
       if (inner.k !== 'text' || words({ text: it }).some(Boolean)) rd = { k: 'inner', text: it };
     }
+    // a static's condition with its "as long as" lost (Butcher's Cleaver: "equipped creature is a Human"): read with it
+    if (!rd && /^(?:equipped|enchanted) (?:creature|permanent) is /.test(t)) { const r3 = readText('as long as ' + String(text).trim()); if (r3.k !== 'text') rd = r3; }
     // a static's "as long as <state>" no pattern knows as such: the same state as "if <state>" asks (Brightspear Zealot "as long as
     // you've cast two or more spells this turn", First-Time Flyer "as long as there's a Lesson card in your graveyard")
     if (!rd && /^as long as /.test(t) && !WORDS.some(re => re.test(lt)) && !FLOW.some(([re, trim]) => re.test(trim ? raw.trim() : raw))) {

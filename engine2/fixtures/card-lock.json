@@ -658,10 +658,6 @@
     "Retether": [
      "the deck check never saw this work: Only creatures can be enchanted this way."
     ],
-    "Shardmage's Rescue": [
-     "the deck check never saw this work: As long as this Aura entered this turn, enchanted creature has hexproof.",
-     "the engine can't yet do: As long as this Aura entered this turn, enchanted creature has hexproof."
-    ],
     "Single Combat": [
      "the deck check never saw this work: Each player chooses a creature or planeswalker they control, then sacrifices the rest."
     ],

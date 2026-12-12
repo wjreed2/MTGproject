@@ -571,7 +571,7 @@ const Q_OPS = new Set(['draw', 'discard', 'mill', 'create_token', 'put_counter',
 const RAM = require('../engine2/sim/read/amount');
 // the part reader's own amount fields (its handler counts these itself, before or instead of filter.quantity)
 const Q_FORMS = new Set(['hand', 'double', 'excess', 'those_counters', 'move_to', 'looked', 'piles', 'pile', 'until', 'energy', 'half', 'set', 'becomes', 'any_amount']);   // (T6: any_amount, read/lose_life.js: the payer names it, effects.js lifeOp; Necrodominance)
-const Q_OWN = ['diff', 'half', 'fromAmount', 'amount', 'which', 'dblKinds', 'by', 'die', 'upTo', 'until', 'pile', 'everyBasic', 'untilNonland', 'anyNumber', 'nX', 'untilMv'];   // (T6 untilMv: read/exile.js, Tasha's Hideous Laughter)
+const Q_OWN = ['diff', 'half', 'fromAmount', 'amount', 'which', 'dblKinds', 'by', 'die', 'upTo', 'until', 'pile', 'everyBasic', 'untilNonland', 'anyNumber', 'nX', 'untilMv', 'fewer'];   // (T6 untilMv: read/exile.js, Tasha's Hideous Laughter; T39 fewer: read/put_counter.js, effects.js withCountersOf counts it)
 const Q_OP_FORMS = { exile: new Set(['library']) };   // exile counts with filter.quantity only from the top of a library
 function qtyGaps(def) {
   const out = [];
@@ -618,8 +618,16 @@ function qtyGaps(def) {
   return out;
 }
 const ROPT = require('../engine2/sim/read/optional');   // P37: an optional effect ("you may", "up to N", "any number of") uses the part optional
-/** The parts a card definition uses (see the header). */
+/** The parts a card definition uses (see the header). T39: with its other face's (a transforming card's back face, 712) and
+ *  its prepared spell's (722.3): both are played (Game#transform, Game#castPrepared) and coverage indexes them
+ *  (engine2/sim/coverage.js index), so a part only they use (Super Nova's "as this transforms" replacement) keeps the card
+ *  from verified like any other. */
 function partsOf(def) {
+  const out = partsOne(def);
+  for (const d of [def && def.backDef, def && def.prepDef]) if (d && d !== def && d.abilities) for (const p of partsOne(d)) out.add(p);
+  return out;
+}
+function partsOne(def) {
   const out = new Set();
   let cur = null;
   const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue; out.add(e.op); { const om = ROPT.of(e, cur, def); if (om) { out.add('optional'); if (om.unread) out.add('words:optional'); } } if (e.op === 'branch' && e.rdBy) continue; /* K5: a branch another reader does (read/damage.js dieExile: "if that creature would die this turn, exile it instead"); effects.js skips it */ if (!e.rdBy && unreadBy(e, cur, def)) out.add('words:' + e.op); /* T23: an effect another reader does (e.rdBy; effects.js runList skips it: Vigor's counters, read/prevent_damage.js) is not its own op's wording */ if (e.op === 'branch' && e.condition && e.condition.text && !RB.isRead(e.condition)) out.add('words:condition'); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };

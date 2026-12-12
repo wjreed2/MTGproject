@@ -350,6 +350,10 @@ function classify(e, rd, w, at, def, a) {
         if (rd.mvCap && e.condition && /^mana value x or less$/.test(lc(e.condition.text))) rd.condRead = true;
         if (rd.mvCap) return;
       }
+      // T39: "you may cast the exiled card without paying its mana cost if that spell's mana value is 4 or less" (Beseech the
+      // Mirror): the one card just exiled, a fixed cap (the data's condition restates it)
+      { const fc = /^you may cast (?:the exiled card|that card|it) without paying its mana cost if (?:that spell'?s|its) mana value is (\d+) or less$/.exec(w);
+        if (rd.form === 'cast_now' && fc && (!e.condition || /^(?:if )?(?:that spell'?s|its) mana value is \d+ or less$/.test(lc(e.condition.text)))) { rd.max = 1; rd.mvCap = 'fixed'; rd.mvMax = +fc[1]; if (e.condition) rd.condRead = true; return; } }
       if (/mana value (?:x|less than or equal to)|if (?:that spell'?s|its) mana value/.test(w)) { rd.form = 'unread'; rd.unread = 'free cast, mana value cap: ' + w; }
       return;
     }

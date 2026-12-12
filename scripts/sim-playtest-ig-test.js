@@ -464,6 +464,45 @@ console.log('Captain America, Super-Soldier');
   check('no shield counter: no hexproof', !me.hasKw(s, 'hexproof'));
   check('nothing flagged', !skipsOf(me, 'Captain America, Super-Soldier').some(x => /condition/.test(x)), skipsOf(me, 'Captain America, Super-Soldier'));
 }
+// ───────────── Butcher's Cleaver: "As long as equipped creature is a Human, it has lifelink" (the data lost the "as long as") (39, 11 Dec) ─────────────
+console.log("Butcher's Cleaver");
+{
+  const { g, put } = pod([["Butcher's Cleaver", 'Spider-Man, Brooklyn Visionary', 'Savannah Lions'], ['Hill Giant']]);
+  const me = g[0];
+  const h = put(me, 'Spider-Man, Brooklyn Visionary'), l = put(me, 'Savannah Lions'), c = put(me, "Butcher's Cleaver");
+  c.attachedTo = l; me.dirty();
+  check('on the Lions (a Cat): no lifelink', !me.hasKw(l, 'lifelink'));
+  c.attachedTo = h; me.dirty();
+  check('on a Human: lifelink', me.hasKw(h, 'lifelink'));
+  check('nothing flagged', !skipsOf(me, "Butcher's Cleaver").some(x => /condition/.test(x)), skipsOf(me, "Butcher's Cleaver"));
+}
+// ───────────── Shardmage's Rescue / Sword of the Paruns / Vadmir / Vampire Nocturnus: static conditions (39, 12 Dec) ─────────────
+console.log("Shardmage's Rescue / Sword of the Paruns / Vadmir / Vampire Nocturnus");
+{
+  const { t, g, put } = pod([["Shardmage's Rescue", 'Sword of the Paruns', 'Vadmir, New Blood', 'Vampire Nocturnus', 'Savannah Lions', 'Hill Giant', 'Bleed Dry'], ['Hill Giant']]);
+  const me = g[0], op = g[1];
+  const l = put(me, 'Savannah Lions');
+  const r = put(me, "Shardmage's Rescue"); r.attachedTo = l; me.dirty();
+  check('Rescue the turn it entered: hexproof', me.hasKw(l, 'hexproof'));
+  t.active = op; me.dirty();
+  check('another turn: no hexproof', !me.hasKw(l, 'hexproof'));
+  t.active = me; me.move(r, 'graveyard'); me.flush();
+  const s = put(me, 'Sword of the Paruns'); s.attachedTo = l; me.dirty();
+  check('Sword on an untapped creature: untapped creatures +0/+2 (Lions 2/3)', pt(l) === '2/3', pt(l));
+  l.tapped = true; me.dirty();
+  check('tapped: tapped creatures +2/+0 (Lions 4/1)', pt(l) === '4/1', pt(l));
+  l.tapped = false; me.move(s, 'graveyard'); me.flush();
+  const v = put(me, 'Vadmir, New Blood'); v.counters = Object.assign({}, v.counters, { '+1/+1': 3 }); me.dirty();
+  check('Vadmir with three counters: no menace', !me.hasKw(v, 'menace'));
+  v.counters['+1/+1'] = 4; me.dirty();
+  check('four: menace and lifelink', me.hasKw(v, 'menace') && me.hasKw(v, 'lifelink'));
+  const n = put(me, 'Vampire Nocturnus');
+  toTop(me, 'Hill Giant'); me.dirty();
+  check('a red card on top: Nocturnus 3/3', pt(n) === '3/3', pt(n));
+  toTop(me, 'Bleed Dry'); me.dirty();
+  check('a black card on top: 5/4 flying', pt(n) === '5/4' && me.hasKw(n, 'flying'), [pt(n), me.you.library[0].def.name]);
+  for (const x of ["Shardmage's Rescue", 'Sword of the Paruns', 'Vadmir, New Blood', 'Vampire Nocturnus']) check(x + ': no condition flagged', !skipsOf(me, x).some(y => /condition/.test(y)), skipsOf(me, x));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {

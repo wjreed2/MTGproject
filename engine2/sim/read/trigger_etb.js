@@ -84,7 +84,9 @@ function readFilter(s0) {
   const post = [];
   for (;;) {
     let m;
-    if ((m = /\s+with (power|toughness|mana value) (\d+|x) or (greater|less)$/.exec(s))) { out.adj[m[1] === 'mana value' ? 'mv' : m[1]] = { op: m[3] === 'greater' ? '>=' : '<=', n: +m[2] }; }
+    // T39: "with power or toughness 1 or less" (Arnyn, Deathbloom Botanist): either one fits
+    if ((m = /\s+with power or toughness (\d+) or (greater|less)$/.exec(s))) out.adj.powOrTough = { op: m[2] === 'greater' ? '>=' : '<=', n: +m[1] };
+    else if ((m = /\s+with (power|toughness|mana value) (\d+|x) or (greater|less)$/.exec(s))) { out.adj[m[1] === 'mana value' ? 'mv' : m[1]] = { op: m[3] === 'greater' ? '>=' : '<=', n: +m[2] }; }
     else if ((m = /\s+with (power|toughness|mana value) (\d+) or (greater|less) and (power|toughness|mana value) (\d+) or (greater|less)$/.exec(s))) return { unread: s0 };
     else if ((m = /\s+with toughness greater than its power$/.exec(s))) out.adj.tGtP = true;
     else if ((m = /\s+with power equal to its toughness$/.exec(s))) out.adj.pEqT = true;
@@ -298,13 +300,14 @@ function objFits1(G, rd, o, src, F) {
   if (a.mv && !cmp(d.mv || 0, a.mv)) return false;
   if (a.basePT && !(d.basePower === a.basePT[0] && d.baseToughness === a.basePT[1])) return false;
   if (a.basePower != null && d.basePower !== a.basePower) return false;
-  if (a.power || a.toughness || a.tGtP || a.pEqT || a.pt) {
+  if (a.power || a.toughness || a.tGtP || a.pEqT || a.pt || a.powOrTough) {
     if (!G.isCreature(o)) return false;
     const ch = G.chars(o);
     if (a.power && !cmp(ch.power, a.power)) return false;
     if (a.toughness && !cmp(ch.toughness, a.toughness)) return false;
     if (a.tGtP && !(ch.toughness > ch.power)) return false;
     if (a.pEqT && ch.power !== ch.toughness) return false;
+    if (a.powOrTough && !(cmp(ch.power, a.powOrTough) || cmp(ch.toughness, a.powOrTough))) return false;
     if (a.pt && !(ch.power === a.pt[0] && ch.toughness === a.pt[1])) return false;
   }
   if (a.chosenType && !(src && src.chosenType && isSub(lc(src.chosenType)))) return false;

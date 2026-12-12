@@ -128,6 +128,9 @@ const MODS = [
   // with_return) puts them on as it enters; the words only say so.
   // When no put_counter op follows (Gilraen's "with a vigilance counter and a lifelink counter on it", The War in Heaven's
   // necrodermis counter), the words are the counters: rd.counters { kind: n }.
+  // T39: "with one fewer revival counter on it" (Nine-Lives Familiar): the number it had as it last left the battlefield, minus
+  // one (effects.js withCountersOf; the put_counter after it is read/put_counter.js with_return fewer)
+  [/^with one fewer ([a-z0-9+/\-]+) counters? on (?:it|him|her)\b/, (rd, m) => { rd.withCounters = true; rd.fewer = m[1]; }],
   [/^with (a|an|one|two|three|four|five|x|\d+) (?:additional )?([a-z0-9+/\-]+) counters?(?:,? and (a|an|one|two|three|\d+) ([a-z0-9+/\-]+) counters?)? on (?:it|them|each of them|him|her)\b/, (rd, m) => {
     rd.withCounters = true; const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }; const c = {};
     if (m[1] !== 'x') c[m[2]] = NUM[m[1]] || +m[1];
