@@ -391,6 +391,35 @@ console.log('Goblin Caves / Goblin Shrine');
   check('and the Shrine on it too: 3/3', pt(gp) === '3/3', pt(gp));
   for (const x of ['Goblin Caves', 'Goblin Shrine']) check(x + ': nothing flagged', !skipsOf(me, x).length, skipsOf(me, x));
 }
+// ───────────── "Attacking Elves you control have deathtouch" / "Attacking non-Human creatures you control get +1/+0 and have trample" (39, 11 Dec) ─────────────
+console.log('Elderfang Venom / Ferocity of the Wilds');
+{
+  const { g, put } = pod([['Elderfang Venom', 'Ferocity of the Wilds', 'Llanowar Elves'], ['Hill Giant']]);
+  const me = g[0];
+  const e = put(me, 'Llanowar Elves'), h = put(me, 'Grizzly Bears'); put(me, 'Elderfang Venom'); put(me, 'Ferocity of the Wilds'); me.dirty();
+  check('not attacking: no deathtouch, no trample, 1/1 and 2/2', !me.hasKw(e, 'deathtouch') && !me.hasKw(h, 'trample') && pt(e) === '1/1' && pt(h) === '2/2', [pt(e), pt(h)]);
+  e.attacking = true; h.attacking = true; me.dirty();
+  check('attacking: the Elf has deathtouch, the Bear does not; both +1/+0 and trample', me.hasKw(e, 'deathtouch') && !me.hasKw(h, 'deathtouch') && me.hasKw(e, 'trample') && me.hasKw(h, 'trample') && pt(e) === '2/1' && pt(h) === '3/2', [pt(e), pt(h)]);
+  e.attacking = h.attacking = false;
+  for (const x of ['Elderfang Venom', 'Ferocity of the Wilds']) check(x + ': nothing flagged', !skipsOf(me, x).length, skipsOf(me, x));
+}
+// ───────────── "if it shares a card type with the exiled card" (Cemetery Protector) (39, 11 Dec) ─────────────
+console.log('Cemetery Protector');
+{
+  const { t, g, put } = pod([['Cemetery Protector', 'Hill Giant', 'Divination', 'Craw Wurm'], ['Hill Giant']]);
+  const me = g[0];
+  lands(me, put, 'Island', 3); lands(me, put, 'Forest', 7); lands(me, put, 'Plains', 4);
+  put(me, 'Hill Giant', 'graveyard');
+  const c = cast(t, me, put, 'Cemetery Protector'); resolveAll(t, me);
+  const ex = me.you.exile.find(o => o.def.name === 'Hill Giant');
+  check('its enters ability exiled the Hill Giant, linked to it', !!ex && ex.exiledWith === c.o, names(me.you.exile));
+  const n0 = tokens(me, 'Human').length;
+  cast(t, me, put, 'Divination'); resolveAll(t, me);
+  check('a sorcery (no shared type): no Human', tokens(me, 'Human').length === n0, tokens(me).length);
+  const w = cast(t, me, put, 'Craw Wurm'); resolveAll(t, me);
+  check('a creature spell: a 1/1 Human', !!w.info && tokens(me, 'Human').length === n0 + 1, [!!w.info, tokens(me).map(o => o.def.name)]);
+  check('nothing flagged', !skipsOf(me, 'Cemetery Protector').length, skipsOf(me, 'Cemetery Protector'));
+}
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {
