@@ -966,6 +966,351 @@
     "may_draw": false,
     "yesno": false
    }
+  },
+  {
+   "card": "Gilded Goose",
+   "variation": "sacrifice a <kind> for mana (Food): Goose taps and sacrifices its Food to pay for Llanowar Elves (no other mana)",
+   "decks": {
+    "me": [
+     "Gilded Goose",
+     "Llanowar Elves"
+    ]
+   },
+   "put": [
+    "me:Gilded Goose"
+   ],
+   "do": [
+    {
+     "cast": "me:Llanowar Elves",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Llanowar Elves": "battlefield"
+    },
+    "bfCount": {
+     "me:Food": 0
+    },
+    "tapped": {
+     "me:Gilded Goose": true
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Gilded Goose",
+   "variation": "sacrifice a <kind> for mana: no Food, no mana: Elves can't be cast",
+   "decks": {
+    "me": [
+     "Gilded Goose",
+     "Llanowar Elves"
+    ]
+   },
+   "do": [
+    {
+     "cast": "me:Llanowar Elves",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Llanowar Elves": "hand"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Gilded Goose",
+   "variation": "sacrifice a <kind> for mana, AI seat: the AI's Goose pays with its Food",
+   "decks": {
+    "op": [
+     "Gilded Goose",
+     "Llanowar Elves"
+    ]
+   },
+   "put": [
+    "op:Gilded Goose"
+   ],
+   "do": [
+    {
+     "cast": "op:Llanowar Elves",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Llanowar Elves": "battlefield"
+    },
+    "bfCount": {
+     "op:Food": 0
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Krark-Clan Ironworks",
+   "variation": "sacrifice an artifact for {C}{C}: the person picks Ornithopter (Memnite stays) to cast Bonesplitter",
+   "decks": {
+    "me": [
+     "Krark-Clan Ironworks",
+     "Ornithopter",
+     "Memnite",
+     "Bonesplitter"
+    ]
+   },
+   "put": [
+    "me:Krark-Clan Ironworks",
+    "me:Ornithopter",
+    "me:Memnite"
+   ],
+   "do": [
+    {
+     "cast": "me:Bonesplitter",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Bonesplitter": "battlefield",
+     "me:Ornithopter": "graveyard",
+     "me:Memnite": "battlefield",
+     "me:Krark-Clan Ironworks": "battlefield"
+    },
+    "asked": [
+     "sacrifice"
+    ],
+    "skips": 0
+   },
+   "ans": {
+    "sacrifice": "Ornithopter"
+   }
+  },
+  {
+   "card": "Krark-Clan Ironworks",
+   "variation": "sacrifice an artifact, AI seat: never its own Ironworks; Bonesplitter cast with Memnite",
+   "decks": {
+    "op": [
+     "Krark-Clan Ironworks",
+     "Memnite",
+     "Bonesplitter"
+    ]
+   },
+   "put": [
+    "op:Krark-Clan Ironworks",
+    "op:Memnite"
+   ],
+   "do": [
+    {
+     "cast": "op:Bonesplitter",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Bonesplitter": "battlefield",
+     "op:Memnite": "graveyard",
+     "op:Krark-Clan Ironworks": "battlefield"
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Orcish Lumberjack",
+   "variation": "sacrifice a Forest: three mana of red and/or green; with the Mountain, Hill Giant ({3}{R}) is cast",
+   "decks": {
+    "me": [
+     "Orcish Lumberjack",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Orcish Lumberjack",
+    "me:Forest",
+    "me:Mountain"
+   ],
+   "do": [
+    {
+     "cast": "me:Hill Giant",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "battlefield"
+    },
+    "bfCount": {
+     "me:Forest": 0,
+     "me:Mountain": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Orcish Lumberjack",
+   "variation": "sacrifice a Forest, AI seat: the same payment",
+   "decks": {
+    "op": [
+     "Orcish Lumberjack",
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:Orcish Lumberjack",
+    "op:Forest",
+    "op:Mountain"
+   ],
+   "do": [
+    {
+     "cast": "op:Hill Giant",
+     "noMana": true
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "battlefield"
+    },
+    "bfCount": {
+     "op:Forest": 0
+    },
+    "skips": 0
+   },
+   "ai": true
+  },
+  {
+   "card": "Kefka, Dancing Mad",
+   "variation": "each player who owns a spell you cast this way loses life equal to its mana value (who: op owns Divination, 3; op2 owns Opt, 1; the caster none)",
+   "decks": {
+    "me": [
+     "Kefka, Dancing Mad"
+    ],
+    "op": [
+     "Divination"
+    ],
+    "op2": [
+     "Opt"
+    ]
+   },
+   "put": [
+    "me:Kefka, Dancing Mad",
+    [
+     "op:Divination",
+     "graveyard"
+    ],
+    [
+     "op2:Opt",
+     "graveyard"
+    ]
+   ],
+   "do": [
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 37,
+     "op2": 39,
+     "me": 40
+    },
+    "skips": 0
+   },
+   "ans": {
+    "may_cast": true,
+    "yesno": true,
+    "cast_free": true
+   }
+  },
+  {
+   "card": "Kefka, Dancing Mad",
+   "variation": "cast none of them: nobody loses life",
+   "decks": {
+    "me": [
+     "Kefka, Dancing Mad"
+    ],
+    "op": [
+     "Divination"
+    ],
+    "op2": [
+     "Opt"
+    ]
+   },
+   "put": [
+    "me:Kefka, Dancing Mad",
+    [
+     "op:Divination",
+     "graveyard"
+    ],
+    [
+     "op2:Opt",
+     "graveyard"
+    ]
+   ],
+   "do": [
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "life": {
+     "op": 40,
+     "op2": 40,
+     "me": 40
+    },
+    "skips": 0
+   },
+   "ans": {
+    "may_cast": false,
+    "yesno": false,
+    "cast_free": false
+   }
+  },
+  {
+   "card": "Kefka, Dancing Mad",
+   "variation": "AI seat's Kefka casts the person's Divination and op2's Opt: the person loses 3, op2 loses 1, Kefka's controller nothing",
+   "decks": {
+    "op": [
+     "Kefka, Dancing Mad"
+    ],
+    "me": [
+     "Divination"
+    ],
+    "op2": [
+     "Opt"
+    ]
+   },
+   "put": [
+    "op:Kefka, Dancing Mad",
+    [
+     "me:Divination",
+     "graveyard"
+    ],
+    [
+     "op2:Opt",
+     "graveyard"
+    ]
+   ],
+   "do": [
+    {
+     "aiMay": {
+      "op": true
+     }
+    },
+    {
+     "turn": "op"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 37,
+     "op2": 39,
+     "op": 40
+    },
+    "skips": 0
+   },
+   "ai": true
   }
  ]
 }

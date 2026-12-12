@@ -4524,8 +4524,19 @@ class Game {
         if (cost.discard || cost.untap_symbol || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
         const input = mc ? mc.generic : 0, inputPips = mc ? mc.pips : [];
         if (cost.life && (this.you.life <= 12 + cost.life || (this.table && this.table.costBanWhy(this, 'life', true)))) continue;
-        const sac = cost.sacrifice;
-        if (sac && (sac.types || sac.sub) && !/^this\b/i.test(sac.text || '') && !/\bsacrifice this\b/i.test(rec.a.text || '')) continue;   // a sacrifice outlet: used through sacOutlets(), not as a plain mana source
+        let sac = cost.sacrifice;
+        if (sac && (sac.types || sac.sub) && !/^this\b/i.test(sac.text || '') && !/\bsacrifice this\b/i.test(rec.a.text || '')) {
+          // T23: "Sacrifice an artifact: Add {C}{C}" (Krark-Clan Ironworks), "{T}, Sacrifice a Food: Add one mana of any color" (Gilded
+          // Goose), "{T}, Sacrifice a Forest: Add three mana …" (Orcish Lumberjack): a permanent of that kind is the cost, chosen as the
+          // mana is used (the AI: pilot.chooseSacrifice, never its commander or the source itself; the person: asked). A creature or
+          // "permanent" outlet stays sacOutlets()' (the sacrifice engine).
+          if (extra || !require('./read/words_only').sacFodder(rec.a)) continue;
+          const fod = () => this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(this, Object.assign({}, sac, { controller: null }), o, obj) && (this.isHuman || (o !== obj && !o.isCommander)));
+          if (!fod().length) continue;
+          const kind = String(sac.text || [].concat(sac.sub || [], sac.types || []).join(' ')).replace(/^an? /i, '');
+          extra = () => { const cs = fod(); const [o] = cs.length ? this.pilot.chooseSacrifice(this, cs, 1, obj) || [] : []; if (o) { this.note(`    ${d.name}: sacrifices ${o.def.name}`); this.sacrifice(o); } else this.skip(d.name, 'mana ability: no ' + kind + ' left to sacrifice'); };
+          sac = null;
+        }
         // "{0}: Add X mana … Activate only during your turn and only once each turn." (Vivi Ornitier): no tap, once a turn.
         if (!cost.tap && !sac && !extra && rec.a.activation_limit === 'once_each_turn' && (!mc || mc.mv === 0)) {
           if (obj.manaOnceKey === this.turnKey) continue;

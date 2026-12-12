@@ -5,7 +5,7 @@
 //       has all of them), { noKwsNow: { "seat:Card": [kws] } } (has none of them now), { cast, from: zone, mode } (cast from that zone),
 //       { setLevel: { "seat:Class": n } } (the Class's level, as its level-up abilities leave it)
 //       { energy: { seat: n } } (that player gets n energy, through Game#givePlayerCounter), { tryActivate: "seat:Card", k, pool, can: bool }
-//       (activated now: checks whether it could be)
+//       (activated now: checks whether it could be), { cast, noMana: true } (paid from the seat's own sources, no free pool)
 // Table: scripts/fixtures/parts/t23.json; card rows + IR: scripts/fixtures/parts/t23-cards.json.
 // (T21's header:) Part test T21 (the parts T21 finished for the top-5000 push, 11-12 Dec; the runner is T20's, plus
 //   do: { loyalty: "seat:Walker", k: <index among its loyalty abilities>, x: <X for a person's "−X"> } (activated on that seat),
@@ -64,7 +64,7 @@ for (const r of table.rows) {
     for (const st of r.do || []) {
       if (st.cast) {   // hold: left on the stack (t.running) for the next cast to answer; that cast then resolves everything
         if (st.hold) H.t.running = true;
-        H.cast(st.cast, { aim: st.aim || r.aim, hold: !!st.hold || !!H.t.running, keepTurn: !!st.keepTurn, x: st.x, mode: st.mode || st.from, from: st.from });
+        H.cast(st.cast, { aim: st.aim || r.aim, hold: !!st.hold || !!H.t.running, keepTurn: !!st.keepTurn, x: st.x, mode: st.mode || st.from, from: st.from, noMana: !!st.noMana });
         if (!st.hold && H.t.running) { H.t.running = false; H.settle(); }
       }
       else if (st.loyalty) { const R = H.ref(st.loyalty); const rec = R.o.def.loyaltyAbilities[st.k || 0]; if (st.x != null) H.ans.loyalty_x = st.x; if (st.aim || r.aim) H.aim(R.g, st.aim || r.aim); const ok = R.g.loyaltyOptions(R.o).includes(rec); if (!ok) throw new Error('not offered: ' + rec.a.text); R.g.activateLoyalty(R.o, rec); H.settle(); }

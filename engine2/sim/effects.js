@@ -5122,6 +5122,13 @@ const OPS = {
     // the forms runList acts on itself (shares_type, colour_counter, removed_ctl_token) never reach here
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
     const sub0 = (e.sub || [])[0];
+    if (rd.form === 'cast_way_loss') {                                            // T23: Kefka, Dancing Mad
+      if (ctx.announcing) return false;
+      if (!ctx.castWay) return skip(g, ctx, 'repeat_for_each: no spells cast this way were recorded');
+      let did = false;
+      for (const c of ctx.castWay) { const h = c.owner && c.owner.you ? c.owner : g; if (h.eliminated || !c.mv) continue; g.note(`    ${h.name} loses ${c.mv} life (${c.obj.def.name})`); h.loseLife(c.mv, { by: g }); did = true; }
+      return did;
+    }
     if (rd.form === 'lead') return run(g, leadSubs(e), ctx);                      // P25b: the first sub reads "for each opponent" itself
     if (rd.form === 'base_gap') {                                                 // T6: Sovereign Okinec Ahau
       if (ctx.announcing) return false;
@@ -8029,6 +8036,7 @@ function castFreeNow(g, cands, max, opts) {
     if (opts && opts.exileAfter) info.exileAfter = true;
     o.castFree = true;
     g.cast(o, info); n++;
+    if (opts && opts.record) opts.record.push(o);   // T23: the spells cast this way (ctx.castWay)
   }
   return n;
 }
@@ -8127,7 +8135,11 @@ function castNow(g, e, ctx, rd, ff) {
       if (rd.oppChooses) { const worst = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv)[0]; cands = cands.filter(o => o !== worst); }
       // P15d: "with mana value X or less" (Villainous Wealth's X, Kotis's damage)
       if (rd.mvCap) { const cap = mvCapOf(rd, ctx); if (cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')'); cands = cands.filter(o => o.def.mv <= cap); }
-      return castFreeNow(g, cands, rd.max, { exileAfter: rd.copyAfter || rd.exileAfter }) > 0;
+      // (T23: each spell cast this way, with its owner: "each player who owns a spell you cast this way", Kefka, Dancing Mad)
+      ctx.castWay = []; const rec = [];
+      const k = castFreeNow(g, cands, rd.max, { exileAfter: rd.copyAfter || rd.exileAfter, record: rec });
+      for (const o of rec) ctx.castWay.push({ obj: o, owner: (o.stolen && o.stolen.from) || (o.ownerCard && o.ownerCard.h) || o.owner || g, mv: o.def.mv || 0 });
+      return k > 0;
     }
     case 'opp_hand': {
       // "Look at that player's hand. You may cast a spell from among those cards without paying its mana cost."
