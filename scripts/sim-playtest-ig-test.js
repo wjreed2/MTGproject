@@ -1004,6 +1004,23 @@ console.log('Mirkwood Trapper condition');
   op.combat = saved; hg.defending = null;
 }
 
+// ───────────────────────────── "unless they …" conditions ─────────────────────────────
+console.log('Crimson Honor Guard / Skullcage conditions');
+{
+  const { t, g, put } = pod([['Hill Giant'], ['Grizzly Bears', 'Forest x5'], ['Grizzly Bears']]);
+  const me = g[0], op = g[1];
+  const ctx = { evt: { opp: { game: op } } };
+  const chg = { text: 'unless they control a commander' }, sk = { text: 'unless they have exactly three or exactly four cards in hand' };
+  check('Crimson Honor Guard: the player controls no commander: the damage is dealt (true)', F.condition(me, chg, ctx) === true, op.bf.map(o => o.def.name));
+  const cmd = put(op, 'Grizzly Bears');
+  check('…their commander on the battlefield: no damage (false)', cmd.isCommander === true && F.condition(me, chg, ctx) === false, cmd.isCommander);
+  for (const o of op.you.hand.slice()) op.move(o, 'library');
+  for (const [n, want] of [[2, true], [3, false], [4, false], [5, true]]) {
+    while (op.you.hand.length < n) op.move(op.you.library[0], 'hand');
+    check(`Skullcage: ${n} cards in hand — ${want ? 'damage' : 'none'}`, F.condition(me, sk, ctx) === want, op.you.hand.length);
+  }
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {

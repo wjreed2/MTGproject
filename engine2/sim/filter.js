@@ -1754,6 +1754,12 @@ function evalRd(g, rd, ctx, src) {
       if (x > 0 && ctx) ctx.amount = x;
       return x > 0;
     }
+    case 'pl_unless': {   // "unless they …": the player the trigger is about (an opponent's step, or yours on your own turn)
+      const ev = (ctx && ctx.evt) || {}, p = ev.opp || ev.player, h = p ? (p.game || (p.you ? p : null)) : (myTurn(g) ? g : null);
+      if (!h) return undefined;
+      const r = rd.cmdr ? h.bf.some(o => o.isCommander) : rd.hand ? rd.hand.includes(h.you.hand.length) : undefined;
+      return r === undefined ? undefined : rd.neg ? !r : r;
+    }
     case 'that_pl': {
       const ev = (ctx && ctx.evt) || {};
       const p = rd.who === 'defending' ? ((src && g.attackPlan && g.attackPlan.get(src)) || ev.opp || ev.defender) : (ev.opp || ev.player);
