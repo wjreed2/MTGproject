@@ -1768,6 +1768,287 @@
      "skipped": false
     }
    ]
+  },
+  {
+   "card": "Spell Crumple",
+   "variation": "T53 this spell by its own name, on the bottom of its owner's library",
+   "text": "Counter target spell. If that spell is countered this way, put it on the bottom of its owner's library instead of into that player's graveyard. Put Spell Crumple on the bottom of its owner's library.",
+   "steps": [
+    {
+     "cast": "me:Spell Crumple",
+     "counterOpp": "op:Lightning Bolt"
+    },
+    {
+     "libAt": {
+      "me:Spell Crumple": -1,
+      "op:Lightning Bolt": -1
+     }
+    },
+    {
+     "where": {
+      "me:Spell Crumple": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Sanguine Sacrament",
+   "variation": "T53 this spell by its own name, on the bottom of its owner's library",
+   "text": "You gain twice X life. Put Sanguine Sacrament on the bottom of its owner's library.",
+   "steps": [
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Sanguine Sacrament",
+     "x": 2
+    },
+    {
+     "count": {
+      "me:life": "+4"
+     }
+    },
+    {
+     "libAt": {
+      "me:Sanguine Sacrament": -1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Collected Conjuring",
+   "variation": "T53 the exiled cards not cast this way, on the bottom in a random order",
+   "text": "Exile the top six cards of your library. You may cast up to two sorcery spells with mana value 3 or less from among them without paying their mana costs. Put the exiled cards not cast this way on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "top": [
+      "me:Divination",
+      "me:Hill Giant",
+      "me:Lightning Bolt",
+      "me:Opt",
+      "me:Island",
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "cast": "me:Collected Conjuring"
+    },
+    {
+     "where": {
+      "me:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:exile": "+0"
+     }
+    },
+    {
+     "nearBottom": {
+      "me": 5,
+      "cards": [
+       "Hill Giant",
+       "Lightning Bolt",
+       "Opt"
+      ]
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Chaos Wand",
+   "seats": 3,
+   "variation": "T53 the exiled cards that weren't cast this way, on the bottom of THAT (the target opponent's) library",
+   "text": "{4}, {T}: Target opponent exiles cards from the top of their library until they exile an instant or sorcery card. You may cast that card without paying its mana cost. Then put the exiled cards that weren't cast this way on the bottom of that library in a random order.",
+   "steps": [
+    {
+     "put": "me:Chaos Wand"
+    },
+    {
+     "top": [
+      "op:Hill Giant",
+      "op:Divination"
+     ]
+    },
+    {
+     "top": [
+      "op2:Hill Giant",
+      "op2:Divination"
+     ]
+    },
+    {
+     "mark": [
+      "op:exile",
+      "me:hand",
+      "op:hand",
+      "op2:library"
+     ]
+    },
+    {
+     "activate": "me:Chaos Wand",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard",
+      "op2:Divination": "library"
+     }
+    },
+    {
+     "count": {
+      "op:exile": "+0",
+      "me:hand": "+2",
+      "op:hand": "+0",
+      "op2:library": "+0"
+     }
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": -1,
+      "op2:Hill Giant": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Dazzling Sphinx",
+   "seats": 3,
+   "variation": "T53 that player puts the exiled cards that weren't cast this way on the bottom of their library",
+   "text": "Whenever this creature deals combat damage to a player, that player exiles cards from the top of their library until they exile an instant or sorcery card. You may cast that card without paying its mana cost. Then that player puts the exiled cards that weren't cast this way on the bottom of their library in a random order.",
+   "steps": [
+    {
+     "put": "me:Dazzling Sphinx"
+    },
+    {
+     "top": [
+      "op2:Hill Giant",
+      "op2:Divination"
+     ]
+    },
+    {
+     "top": [
+      "op:Hill Giant",
+      "op:Divination"
+     ]
+    },
+    {
+     "mark": [
+      "op2:exile",
+      "me:hand",
+      "op:library"
+     ]
+    },
+    {
+     "fire": "me:Dazzling Sphinx",
+     "opp": "op2"
+    },
+    {
+     "where": {
+      "op2:Divination": "graveyard",
+      "op:Divination": "library"
+     }
+    },
+    {
+     "count": {
+      "op2:exile": "+0",
+      "me:hand": "+2",
+      "op:library": "+0"
+     }
+    },
+    {
+     "libAt": {
+      "op2:Hill Giant": -1,
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Turn the Earth",
+   "seats": 3,
+   "variation": "T53 up to N target cards in graveyards, their owners shuffle them in",
+   "text": "Choose up to three target cards in graveyards. The owners of those cards shuffle them into their libraries. You gain 2 life.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Hill Giant",
+      "op2:Divination",
+      "me:Rampant Growth"
+     ]
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:graveyard",
+      "op2:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Turn the Earth",
+     "aims": [
+      "op:Hill Giant",
+      "op2:Divination"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "library",
+      "op2:Divination": "library",
+      "me:Rampant Growth": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+2",
+      "op:graveyard": "-1",
+      "op2:graveyard": "-1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "The Spot, Living Portal",
+   "variation": "T53 this card that died, on the bottom of its owner's library (him / his)",
+   "text": "When The Spot dies, put him on the bottom of his owner's library. If you do, return the exiled cards to their owners' hands.",
+   "steps": [
+    {
+     "put": "me:The Spot, Living Portal"
+    },
+    {
+     "leave": "me:The Spot, Living Portal",
+     "to": "graveyard"
+    },
+    {
+     "libAt": {
+      "me:The Spot, Living Portal": -1
+     }
+    }
+   ]
   }
  ]
 }

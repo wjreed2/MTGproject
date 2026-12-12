@@ -2488,6 +2488,14 @@ const OPS = {
       const cards = (ctx.exiled && ctx.exiled.length ? ctx.exiled : games.flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src)));
       const by = new Map();
       for (const o of cards) { const h = games.find(x => x.you.exile.includes(o)); if (h) { if (!by.has(h)) by.set(h, []); by.get(h).push(o); } }
+      // T53: another player's cards this ability exiled (Game#borrow: a stand-in here, the card in its owner's exile); one cast
+      // this way has left exile (its stand-in is no longer held)
+      for (const p of ctx.exiledBorrowed || []) {
+        if (!p.stolen || !p.stolen.held || p.zone !== 'exile') continue;
+        const { from: h, card } = p.stolen; if (card.zone !== 'exile' || !h.you.exile.includes(card)) continue;
+        const i = g.you.exile.indexOf(p); if (i >= 0) g.you.exile.splice(i, 1); p.zone = 'gone'; p.stolen.held = false;
+        if (!by.has(h)) by.set(h, []); by.get(h).push(card);
+      }
       for (const [h, cs] of by) { if (rd.pos === 'shuffle') { for (const o of cs) h.move(o, 'library'); h.shuffle(h.you.library); } else place(h, cs, rd.pos, rd.order || 'any'); }
       return by.size > 0;
     }
@@ -6942,6 +6950,17 @@ function tapUntap(g, e, ctx, rd, picks, verb) {
 }
 function rdDestroy(e, ctx) { return e.rd && e.rd.form ? e.rd : (RD_DE.read(e, ctx && ctx.rec ? ctx.rec.a : null, ctx && ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '(no words)') }); }
 // A card goes to exile face down (406.3): only its owner's controller of the effect may look at it; leaving exile turns it up.
+// T53: read/exile.js untilType: does this card fit "an instant or sorcery card" / "a legendary card" / "a nonland permanent card"?
+const PERM_TYPES = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'];
+function untilTypeFits(d, u) {
+  const ts = d && d.types; const has = t => !!(ts && (typeof ts.has === 'function' ? ts.has(t) : [].concat(ts).includes(t)));
+  if (u.legendary && !d.isLegendary) return false;
+  if (u.nonland && has('land')) return false;
+  if (u.mvMax != null && (d.mv || 0) > u.mvMax) return false;                     // T56: "with mana value 4 or less"
+  if (u.lessMv && !((d.mv || 0) < u.lessMvOf)) return false;                       // T56: "with lesser mana value" (than that spell)
+  if (!u.any) return true;
+  return u.any.some(t => (t === 'permanent' ? PERM_TYPES.some(has) : has(t)));
+}
 function exileCard(h, c, rd, opts) {
   const ok = h.move(c, 'exile', opts);
   if (rd && rd.faceDown && c.zone === 'exile') c.exiledFaceDown = true;
@@ -7072,9 +7091,16 @@ function exileBy(g, e, ctx, rd) {
         const lead = g.livingOpps().slice().sort((a, b) => b.game.you.library.length - a.game.you.library.length)[0];
         if (lead && lead.game) ps.push(lead.game);
       }
-      const n = rd.untilNonland ? 99 : rd.untilMv ? 999 : rd.all ? 1e6 : F.quantity(g, e.n, ctx, 1);
+      const n = rd.untilNonland || rd.untilType ? 1e6 : rd.untilMv ? 1e6 : rd.all ? 1e6 : F.quantity(g, e.n, ctx, 1);
       if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'exile amount: ' + ((e.n && e.n.formula) || rd.words));
-      ctx.last = [];
+      // T56: "until you exile X permanent cards" (the effect's amount) / "… with lesser mana value" (than the spell the trigger is about)
+      let ut = rd.untilType, want = 1;
+      if (ut && ut.count === 'x') { want = F.quantity(g, e.n, ctx, null); if (want == null || !Number.isFinite(want)) return skip(g, ctx, 'exile amount: ' + ((e.n && e.n.formula) || rd.words)); if (want <= 0) return false; }
+      else if (ut && ut.count) want = ut.count;
+      if (ut && ut.lessMv) { const sp = ctx.evt && (ctx.evt.obj || ctx.evt.spell); const mv = sp && sp.def ? sp.def.mv : null;
+        if (mv == null) return skip(g, ctx, 'exile until a card with lesser mana value: no spell to compare: ' + rd.words);
+        ut = Object.assign({}, ut, { lessMvOf: mv }); }
+      ctx.last = []; const hits = [];
       for (const h of ps) {
         const lib = h.you.library;
         if (rd.look) {
@@ -7087,17 +7113,25 @@ function exileBy(g, e, ctx, rd) {
           const p = g.borrow(h, best, 'quiet'); if (p) { ctx.last.push(p); if (rd.faceDown) { p.exiledFaceDown = true; best.exiledFaceDown = true; } }
           continue;
         }
-        let mvSum = 0;
+        if (rd.shuffleRest && ut) {   // T56 (Wand of Wonder): the card it stops on stays exiled; the rest go back, shuffled (none: all back)
+          const c = lib.find(x => untilTypeFits(x.def, ut));
+          if (c) { if (h === g) { exileCard(g, c, rd); ctx.last.push(c); hits.push(c); ctx.untilHit = c; } else { const p = g.borrow(h, c); if (p) { ctx.last.push(p); hits.push(p); ctx.untilHit = p; (ctx.exiledBorrowed = ctx.exiledBorrowed || []).push(p); } ctx.borrowed = true; } }
+          h.shuffle(lib);
+          continue;
+        }
+        let mvSum = 0, got = 0;
         for (let i = 0; i < n; i++) {
           const c = rd.bottom ? lib[lib.length - 1] : lib[0]; if (!c) break;   // T20: "the bottom card" (Arvinox)
           mvSum += c.def.mv || 0;
           if (h === g) { exileCard(g, c, rd); ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); }      // what this ability exiled (Bioplasm's "the exiled creature card")
-          else { const p = g.borrow(h, c); if (p) { ctx.last.push(p); if (rd.faceDown) { p.exiledFaceDown = true; c.exiledFaceDown = true; } } ctx.borrowed = true; }
+          else { const p = g.borrow(h, c); if (p) { ctx.last.push(p); (ctx.exiledBorrowed = ctx.exiledBorrowed || []).push(p); if (rd.faceDown) { p.exiledFaceDown = true; c.exiledFaceDown = true; } } ctx.borrowed = true; }   // (T53: exiledBorrowed: read/tuck.js 'exiled' puts them back)
+          if (ut && untilTypeFits(c.def, ut)) { const hit = h === g ? c : ctx.last[ctx.last.length - 1]; hits.push(hit); if (!got++) ctx.untilHit = hit; if (got >= want) break; }   // T53: "until they exile an instant or sorcery card" (T56: or two / X such cards)
           if (rd.untilNonland && !c.def.isLand) { if (h === g) ctx.untilHit = c; break; }   // T40: the card it stopped on (read/bounce.js 'until_hit')
           if (rd.untilMv && mvSum >= rd.untilMv) break;
         }
       }
-      if (ctx.untilHit && ctx.last.includes(ctx.untilHit)) ctx.last = [ctx.untilHit].concat(ctx.last.filter(o => o !== ctx.untilHit));   // T40: "it" after an exile-until is the card it stopped on (filter.js itOf: ctx.last[0])
+      if (hits.length > 1) { ctx.untilHits = hits; ctx.last = hits.concat(ctx.last.filter(o => !hits.includes(o))); }   // T56: "those permanent cards" first
+      else if (ctx.untilHit && ctx.last.includes(ctx.untilHit)) ctx.last = [ctx.untilHit].concat(ctx.last.filter(o => o !== ctx.untilHit));   // T40: "it" after an exile-until is the card it stopped on (filter.js itOf: ctx.last[0])
       if (ctx.last.length) g.note(`    exile ${ctx.last.slice(0, 5).map(o => (rd.faceDown ? 'a card face down' : o.def.name + (o.stolen ? ' (' + o.stolen.from.name + ')' : ''))).join(', ')}${ctx.last.length > 5 ? '…' : ''}`);
       return ctx.last.length > 0;
     }
@@ -7385,7 +7419,11 @@ function removal(g, e, ctx, act) {
   const picks = chosen(g, e, ctx, () => {
     const cands = g.foreignBf().filter(o => F.matches(g, anyone, o, ctx.src) && !hexBars(g, o) && !g.hasKw(o, 'shroud') && !(e.op === 'destroy' && g.hasKw(o, 'indestructible')));
     // "Exile X target creatures": X of them.
-    const xT = e.n && e.n.kind === 'x' && (xr ? !!xr.xTargets : /\bx target\b/i.test(e.text || '')) ? Math.max(1, ctx.x || 0) : 0;
+    // (T53: "up to X target …, where X is the number of verse counters on this enchantment": read/destroy.js nX, counted by
+    // F.quantity on the data's amount; the source sacrificed as the cost is counted as it last existed)
+    const xN = xr && xr.nX ? F.quantity(g, { kind: 'variable', formula: xr.nX }, ctx, 0) : null;
+    if (xN === 0) return [];
+    const xT = xN != null ? xN : e.n && e.n.kind === 'x' && (xr ? !!xr.xTargets : /\bx target\b/i.test(e.text || '')) ? Math.max(1, ctx.x || 0) : 0;
     // Every legal target, the caster's own permanents too unless it says an opponent's (a pilot that offers the
     // choice to a person shows them all; the AI pilot picks among the opponents' as before).
     const legal = theirsOnly ? null : () => cands.concat(g.bf.filter(o => !g.hasKw(o, 'shroud') && F.matches(g, anyone, o, ctx.src)));
@@ -8566,6 +8604,7 @@ function castNow(g, e, ctx, rd, ff) {
         g.cast(o, info); return true;
       }
       // "An opponent chooses a nonland card exiled this way. You may cast … the other cards": they take the best one away.
+      if (rd.one) cands = cands.slice(0, 1);   // T53: "that card": the one card (after an exile-until, the card it stopped on: ctx.last[0])
       if (rd.oppChooses) { const worst = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv)[0]; cands = cands.filter(o => o !== worst); }
       // P15d: "with mana value X or less" (Villainous Wealth's X, Kotis's damage)
       if (rd.mvCap) { const cap = mvCapOf(rd, ctx); if (cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')'); cands = cands.filter(o => o.def.mv <= cap); }

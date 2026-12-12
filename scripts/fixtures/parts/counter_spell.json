@@ -1407,14 +1407,15 @@
     },
     {
      "libBottom": {
-      "op": "Hill Giant"
+      "op": "Hill Giant",
+      "me": "Spell Crumple"
      }
     },
     {
-     "skipped": true
+     "skipped": false
     }
    ],
-   "note": "\"Put Spell Crumple on the bottom of its owner's library\" is the tuck part's (a tail): the gap is recorded"
+   "note": "T53: \"Put Spell Crumple on the bottom of its owner's library\" is read (read/tuck.js self_spell, pos bottom): both cards on the bottom, no gap"
   },
   {
    "card": "Hinder",
