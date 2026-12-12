@@ -850,6 +850,23 @@ console.log('Faerie Fencing condition');
   check('…Faerie Seer on the battlefield: true', F.condition(me, c, { src: ff }) === true);
 }
 
+// ───────────────────────────── Ephara condition ─────────────────────────────
+console.log('Ephara, God of the Polis condition');
+{
+  const { t, g, put } = pod([['Ephara, God of the Polis', 'Hill Giant'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0];
+  const c = { text: 'if you had another creature enter the battlefield under your control last turn' };
+  const step = x => { x.turnKey = (x.turnKey || 0) + 1; t.turnSeq = (t.turnSeq || 0) + 1; t._beginTurn(x); };
+  step(me);
+  const eph = put(me, 'Ephara, God of the Polis');
+  step(g[1]);
+  check('Ephara: only Ephara herself entered last turn: false', F.condition(me, c, { src: eph }) === false, t.turnId && t.turnId());
+  step(me); put(me, 'Hill Giant'); step(g[1]);
+  check('…Hill Giant entered last turn: true', F.condition(me, c, { src: eph }) === true);
+  step(g[2]);
+  check('…a turn later, nothing new: false', F.condition(me, c, { src: eph }) === false);
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {

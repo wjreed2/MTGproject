@@ -1504,6 +1504,7 @@ function evalRd(g, rd, ctx, src) {
     case 'first_combat_yours': return !!g.combat && g.combat.index === 0 && (g.table ? g.table.active === g : true);
     case 'opp_highest': return ctx && ctx.oppHighest ? ctx.oppHighest.length > 0 : undefined;                                   // effects.js roll_die 'each'
     case 'no_suspend': { const o = [].concat((ctx && ctx.last) || [], (ctx && ctx.exiled) || []).find(x => x && x.zone === 'exile'); return o ? !(o.home || g).hasSuspend(o) : undefined; }
+    case 'cr_entered_last': return g.table ? (g.crEnteredLast || []).some(o => !rd.other || o !== src) : undefined;   // Table#_beginTurn
     case 'lost_last_turn': return g.table ? (rd.opp ? g.livingOpps().some(p => p.game && (p.game.lostLastTurn || 0) > 0) : (g.lostLastTurn || 0) > 0) : undefined;   // P33d (Table#_beginTurn)
     case 'perm_parity': { const n = (g.table ? g.table.games : [g]).filter(h => !h.dead).reduce((k, h) => k + h.bf.length, 0); return (n % 2 === 0) === (rd.parity === 'even'); }
     case 'opp_ctr_none': return g.livingOpps().every(p => !p.game || !p.game.bf.some(o => ((o.counters || {})[rd.kind] || 0) > 0));

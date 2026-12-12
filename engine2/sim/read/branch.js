@@ -714,6 +714,7 @@ const READ_TAIL = [
   [/^if you descended this turn$/, () => ({ k: 'turn', what: 'descended' })],
   [/^if (\w+) or more damage was dealt to (it|this creature) this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'dmg_amt', who: m[2] === 'it' ? 'it' : 'self', n: num(m[1]) })],
   [/^if (that creature|it) was dealt excess damage this turn$/, () => ({ k: 'turn', what: 'excess' })],
+  [/^if you had (another )?creatures? enter the battlefield under your control last turn$/, m => ({ k: 'cr_entered_last', other: !!m[1] })],   // Ephara, God of the Polis
   [/^if you lost life last turn$/, () => ({ k: 'lost_last_turn' })],
   [/^if you'?ve cast both a creature spell and a noncreature spell this turn$/, () => ({ k: 'turn', what: 'crea_noncrea' })],
   [/^if that player had another land enter the battlefield under their control this turn$/, () => ({ k: 'turn', what: 'that_pl_land2' })],
