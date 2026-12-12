@@ -1222,6 +1222,7 @@ class Game {
       if (wasCreature && to === 'graveyard') { this.diedThisTurn++; this.turnLog('died').push({ def: obj.def, obj, token: !!obj.isToken, sub: obj.lastAnimSub0 || null }); }
       if (to === 'hand') this.toHandKey = this.turnKey;
       this.leftKey = this.turnKey;                                               // P53 revolt: a permanent left the battlefield under your control this turn
+      if (this.table) this.table.leftAny = this.table.turnId(); else this.leftAny = this.turnKey;   // any permanent left the battlefield this turn (Sarevok)
       if (!((backLeft || obj.def).types && (backLeft || obj.def).types.has('land'))) { if (this.table) this.table.leftNonland = this.table.turnId(); else this.leftNonland = this.turnKey; }   // P53c void: a nonland permanent left the battlefield this turn (anyone's)
       if (obj.neutered && !obj.neutered.aura) obj.neutered = null;               // a new object: what Curious Colossus did is gone
       // "…until this creature leaves the battlefield" (Deep-Cavern Bat): what it held goes back to its owner's hand.
