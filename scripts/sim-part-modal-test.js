@@ -580,6 +580,23 @@ for (const [name, costs] of [['Fire Magic', '{0} {2} {5}'], ['Thunder Magic', '{
   check('Cloud\'s Limit Break with 2 mana: tier 1 ({0}): destroys the tapped Hill Giant', !!info && JSON.stringify(info.spree.picks) === '[0]' && giant.zone === 'graveyard', { info: !!info, zone: giant.zone });
 }
 {
+  // T74: Tifa's Limit Break {G}: the data's own copies of the tier costs ("Somersault — {0}", filed as kickers) are the tiers'
+  // costs (read/cost.js kind 'tiered'), not unread kickers. Each tier forced by its index: the cost added once, its words done.
+  for (const [tier, mana, pt, generic] of [[0, 1, '5/5', 0], [1, 3, '6/6', 2], [2, 8, '9/9', 6]]) {
+    const p = pod(["Tifa's Limit Break", 'Hill Giant'], []); const giant = p.put('Hill Giant');
+    p.g.pilot.chooseSpree = (gg, o, e) => { const c = gg.spreeCosts(o.def, e)[tier]; return { picks: [tier], cost: { generic: c.generic, pips: c.pips.slice() } }; };
+    const o = p.put("Tifa's Limit Break", 'hand'); p.pool(mana);
+    const add = o.def.additional.map(r => require('../engine2/sim/read/cost').additional(r.a || r, o.def)).map(r => r.kind || r.unread);
+    const info = p.g.castable(o, 'hand'); if (info) { p.g.cast(o, info); p.settle(); }
+    const c = p.g.chars(giant);
+    check(`Tifa's Limit Break tier ${tier + 1} with ${mana} mana: its records read as tiered (${add}); +${generic} generic; the Hill Giant ${pt}`, add.every(k => k === 'tiered') && !!info && JSON.stringify(info.spree.picks) === JSON.stringify([tier]) && info.cost.generic === generic && c.power + '/' + c.toughness === pt && !(p.g.skips.get("Tifa's Limit Break") || new Set()).size, { add, info: !!info, g: info && info.cost.generic, pt: c.power + '/' + c.toughness });
+  }
+  { const p = pod(["Tifa's Limit Break", 'Hill Giant'], []); p.put('Hill Giant');
+    p.g.pilot.chooseSpree = (gg, o, e) => { const c = gg.spreeCosts(o.def, e)[2]; return { picks: [2], cost: { generic: c.generic, pips: c.pips.slice() } }; };
+    const o = p.put("Tifa's Limit Break", 'hand'); p.pool(7);
+    check("Tifa's Limit Break: Final Heaven ({6}{G} more) with only 7 mana cannot be cast", !p.g.castable(o, 'hand')); }
+}
+{
   // the person's seat: the tier asked once, as it is cast (one pick); the AI's pick is the default
   const H = require('../engine2/live/human');
   const P = H.makeHumanPilot({ opt: o => ({ name: o.def.name }), ask: (q, done) => done({}) });

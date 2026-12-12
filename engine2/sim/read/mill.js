@@ -141,6 +141,12 @@ function classify(e, rd, w0, a, def) {
   if (/^an opponent separates those cards into two piles\. put one pile into your hand and the other into your graveyard$/.test(w)) return set('looked', { which: 'rest', may: false });
   // Valakut Exploration: "put them into their owner's graveyard" about the cards exiled with this permanent
   if (e.zone_from === 'exile' && /^put (?:them|those cards) into their owners?'?s?'? graveyards?$/.test(w) && /\bexiled with (?:this \w+|~)(?!\w)/.test(lc(a && a.text))) return set('exiled');
+  // T74: "put all creature cards revealed this way into your graveyard" after a reveal-until (Old Stickfingers): the cards the
+  // reveal stopped on (ctx.revealHits); the rest go where the next effect says
+  if (/^put all [a-z ]+? cards revealed this way into your graveyard,?$/.test(w) && listOf(a && a.effects, []).some(x => x.op === 'reveal' && x !== e)) return set('looked', { which: 'hits', may: false });
+  // T74: "put a card exiled with this artifact into its owner's graveyard" (Currency Converter): ONE of the cards its own exile
+  // marked, its controller choosing; that card is "it" for what follows ("If it's a land card", ctx.last)
+  if (/^put a card exiled with (?:this \w+|~) into its owner'?s graveyard$/.test(w)) return set('exiled', { one: true });
   return unread(w);
 }
 
