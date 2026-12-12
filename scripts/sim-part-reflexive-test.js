@@ -14,6 +14,7 @@
 //          { activate, granted: true, k, pool }: the k-th ability granted to it (t14)
 //          { toGy: "seat:Card", active: "seat", newTurn: n }: the card goes from its library to its graveyard on that seat's turn (t14)
 //          (turn: main1Cast "seat:Card" + main1Aim: cast in main 1 of that turn, an "until end of turn" spell; the turn's aim is set again after)  { gainLife: { seat: n } }  { activate: "seat:Card", k, pool: [mana] }
+//   t22: expect subs { "seat:Card": [subtypes it has] }, types { "seat:Card": [exactly its card types, of artifact/creature/land/enchantment/planeswalker] }; ctrAt { "seat:Card": n } (+1/+1 counters to start with, ctrAtKind), { attacking: [["seat:Card", "seat"]] } (creatures already attacking, then the step's cast), cast x / modes / keepTurn, activate loyalty: true
 //   poison { seat: n }, lifeAt { seat: n }, top { seat: [cards, top first] } (t19: before the steps); table.cards: the card file under fixtures/parts (t19)
 //   expect: poison { seat: n } (t19), zone { "seat:Card": zone }, n { "seat:zone": count } (t14), life { seat: n }, ctr { "seat:Card": n } (ctrKind), pt { "seat:Card": "p/t" } and
 //   kws { "seat:Card": [...] } (seen in the main phase after combat of a turn step), asked [ordered question prefixes],
@@ -47,15 +48,19 @@ for (const r of table.rows) {
     for (const [sx, n] of Object.entries(r.lifeAt || {})) H.G(sx).you.life = n;   // t19: life to start with
     for (const [sx, ns] of Object.entries(r.top || {})) { const g = H.G(sx), top = ns.map(n => H.find(sx + ':' + n, ['library', 'hand'])); for (const o of top) if (o.zone !== 'library') g.move(o, 'library'); g.you.library = top.concat(g.you.library.filter(o => !top.includes(o))); }   // t19: the top of a library, in order
     if (r.aim) H.aim(H.G('me'), r.aim);
+    for (const [sx, n] of Object.entries(r.ctrAt || {})) { const { g, o } = H.ref(sx); o.counters = Object.assign({}, o.counters, { [r.ctrAtKind || '+1/+1']: n }); g.dirty(); }   // t22: counters to start with
     const seen = {};
     for (const st of r.do || []) {
-      if (st.cast) H.cast(st.cast, { aim: st.aim || r.aim });
+      if (st.attacking) {   // t22: creatures already attacking (a cast during combat): [["seat:Card", "defending seat"]]
+        for (const [a, d] of st.attacking) { const { g, o } = H.ref(a); o.attacking = true; g.attackPlan = g.attackPlan || new Map(); g.attackPlan.set(o, g.opps.find(p => p.game === H.G(d))); g.dirty(); }
+      }
+      if (st.cast) H.cast(st.cast, { aim: st.aim || r.aim, x: st.x, modes: st.modes, keepTurn: st.keepTurn });
       else if (st.activate && st.granted) {   // t14: an ability another permanent grants it (Game#grantedAbilities)
         const { g, o } = H.ref(st.activate), rec = g.grantedAbilities(o)[st.k || 0];
         H.aim(g, st.aim || r.aim); const was = H.t.active; H.t.active = g; for (const m of st.pool || []) g.you.pool.push(m);
         const info = rec && g.activatable(o, rec); if (info) { g.activate(o, rec, info); g.you.pool.length = 0; H.settle(); } else check(`${label}: ${st.activate} can activate its granted ability`, false); H.t.active = was;
       }
-      else if (st.activate) H.activate(st.activate, st.k || 0, { aim: st.aim || r.aim, pool: st.pool });
+      else if (st.activate) H.activate(st.activate, st.k || 0, { aim: st.aim || r.aim, pool: st.pool, loyalty: st.loyalty });   // t22: loyalty
       else if (st.toGy) {   // t14: a card put into its owner's graveyard straight from the library ("from anywhere"), on `active`'s turn; newTurn: a later turn
         if (st.newTurn) for (const g of H.t.games) g.turnKey = 't14-' + st.newTurn;
         if (st.active) H.t.active = H.G(st.active);
@@ -75,6 +80,8 @@ for (const r of table.rows) {
     for (const [s, n] of Object.entries(x.poison || {})) check(`${label}: ${s} poison ${n}`, (H.G(s).you.poison || 0) === n, H.G(s).you.poison);   // t19
     for (const [s, n] of Object.entries(x.ctr || {})) check(`${label}: ${s} ${x.ctrKind || '+1/+1'} counters ${n}`, H.ctr(s, x.ctrKind) === n, H.ctr(s, x.ctrKind));
     for (const [s, v] of Object.entries(x.pt || {})) check(`${label}: ${s} is ${v}`, H.pt(s) === v, H.pt(s));
+    for (const [s, ss] of Object.entries(x.subs || {})) { const { g, o } = H.ref(s); const have = o ? require('../engine2/sim/filter').subsOf(o.home || g, o) : 'gone'; check(`${label}: ${s} has subtypes ${ss}`, o && ss.every(k => have.includes(k)), have); }   // t22
+    for (const [s, ts] of Object.entries(x.types || {})) { const { g, o } = H.ref(s); const h = o && (o.home || g); const have = o ? ['artifact', 'creature', 'land', 'enchantment', 'planeswalker'].filter(k => (h.chars(o), k === 'creature' ? h.isCreature(o) : o.def.types.has(k))) : 'gone'; check(`${label}: ${s} is ${ts}`, o && JSON.stringify(have) === JSON.stringify(ts), have); }   // t22: exactly these card types
     for (const [s, ks] of Object.entries(x.kws || {})) check(`${label}: ${s} has ${ks}`, ks.every(k => (seen[s] || []).includes(k)), seen[s]);
     if (x.asked) { let i = 0; for (const q of H.asked) if (i < x.asked.length && q.startsWith(x.asked[i])) i++; check(`${label}: asked in order ${x.asked.join(' > ')}`, i === x.asked.length, H.asked); }
     for (const q of x.notAsked || []) check(`${label}: not asked ${q}`, !H.asked.some(a => a.startsWith(q)), H.asked);

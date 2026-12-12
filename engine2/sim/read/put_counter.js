@@ -335,6 +335,9 @@ function read(e, a, def, where, ptext, prev) {
   // ── "Create a 0/0 … token and put X +1/+1 counters on it" (Fractal Anomaly, Paradox Zone): the token(s) the create_token
   // just before it made (ctx.last), not a target; put in the same resolution, before any state-based check (704.3) ──
   if (prev && prev.op === 'create_token' && !/\btarget\b/.test(t) && /\bcounters? on (?:it|them|each of them|that token|those tokens|the token|each of those tokens)\b/.test(t)) rd.anaphor = 'made';
+  // T22: "Return target creature card … to the battlefield. Put a flying counter on it." (Call a Surprise Witness): the card the
+  // return just before it put onto the battlefield (ctx.last), not a target (the data files "it" as a filter of its own)
+  if (prev && prev.op === 'reanimate' && obj && /^(?:it|that creature)$/i.test(String(obj.text || '').trim()) && !/\btarget\b/.test(t) && /\bcounters? on (?:it|that creature)\b/.test(t || lc(norm(ptext)) || aw)) rd.anaphor = 'returned';
   // ── a blink's own counter: "If it's a Spirit, put a +1/+1 counter on it" ──
   if (!obj && !rd.anaphor && /\bcounters? on (?:it|that creature|that permanent|them)\b/.test(t || lc(norm(ptext)))) rd.anaphor = 'blinked';
   // ── "distribute N counters among …" ──
