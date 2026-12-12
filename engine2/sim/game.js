@@ -5131,7 +5131,7 @@ class Game {
         obj.targetIfCut = rd.cut ? { generic: rd.cut.generic, pips: rd.cut.pips.slice() } : null;
       } else
       if (rd.targetIf) { const aim = typeof rd.targetIf === 'object' ? rd.targetIf.aim : null;   // "if it targets a legendary creature" (Price of Fame): anyone's
-        const fits = aim ? (o => RC.aimFits(aim, o, this, obj, this)) : (o => this.isCreature(o) && (rd.targetIf === 'tapped' ? o.tapped : !!o.attacking)); const any = (aim ? this.bf.concat(this.foreignBf()) : this.foreignBf()).some(o => o.zone === 'battlefield' && fits(o)); obj.targetIf = any && !obj.payFull ? { fits } : null; if (!any) continue;
+        const fits = aim ? (o => RC.aimFits(aim, o, this, obj, this)) : (o => this.isCreature(o) && (rd.targetIf === 'tapped' ? o.tapped : !!o.attacking)); const any = (aim ? this.bf.concat(this.foreignBf()) : this.foreignBf()).some(o => o.zone === 'battlefield' && fits(o)); obj.targetIf = any && !obj.payFull ? { fits, perm: !!aim && !(aim.types.length === 1 && aim.types[0] === 'creature') } : null; if (!any) continue;   // (T57: an aim at any permanent kind: filter.js lets noncreatures through)
         // the cut is a choice (601.2f): paid in full, any target will do (Game#_castable fullCost; the person: driver castIntent)
         if (obj.payFull) continue; obj.targetIfCut = rd.cut ? { generic: rd.cut.generic, pips: rd.cut.pips.slice() } : null; }   // (set each time its cost is figured: a later cast without one clears it)
       // "…if <condition>": only when the condition can be read and holds.
@@ -5183,6 +5183,7 @@ class Game {
     }
     // Cost increases go on before reductions, and any reduction left for X applies once its amount is chosen (601.2f).
     const generic = cost.generic + (this.table ? this.table.spellTax(this, obj) : 0) - cut;
+    if (this.table) cost.pips.push(...this.table.spellTaxPips(this, obj));   // T57: coloured taxes (the Leeches)
     cost.generic = cost.x ? generic : Math.max(0, generic);
     // each coloured symbol off one pip of that colour (a hybrid pip that can be paid with it), if there is one; else nothing
     for (const p of pipCut) { let i = cost.pips.indexOf(p); if (i < 0) i = cost.pips.findIndex(x => x.length > 1 && x.includes(p)); if (i >= 0) cost.pips.splice(i, 1); }
@@ -7350,13 +7351,21 @@ class Game {
     }
     // "You may cast this card from your graveyard (or from exile)."
     for (const o of this.you.graveyard.concat(this.you.exile)) {
-      if (!o.def.castSelfFrom || !o.def.castSelfFrom.includes(o.zone) || o.stolen) continue;
+      if (!this.castSelfOk(o)) continue;
       const info = this.castable(o, 'hand');
       if (info) out.push({ obj: o, info, mark: null });
     }
     return out;
   }
 
+  /** T57: may this card be cast from where it is by its own "You may cast this card from your graveyard [or from exile] [if …]"? */
+  castSelfOk(o) {
+    if (!o || !o.def.castSelfFrom || !o.def.castSelfFrom.includes(o.zone) || o.stolen) return false;
+    if (!o.def.castSelfCond) return true;
+    const r = F.condition(this, o.def.castSelfCond, { src: o });
+    if (r === null) this.skip(o.def.name, 'condition: ' + o.def.castSelfCond.text);
+    return r === true;
+  }
   /**
    * What stays tapped in this player's untap step: "This artifact doesn't untap during your untap step" (Mana Vault,
    * Basalt Monolith), "Enchanted creature doesn't untap during its controller's untap step", and table-wide locks such

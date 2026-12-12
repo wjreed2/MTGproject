@@ -270,6 +270,8 @@ function readAlt(a, def) {
   }
   if (freeAlt(a)) return freeCondRead(a) ? { kind: 'free', cond: (a.condition && a.condition.text) || null } : { unread: 'free cast condition: ' + ((a.condition && a.condition.text) || t) };
   if (manaAlt(a)) return !a.condition || freeCondRead(a) ? { kind: 'alt_mana', cost: trim(a.cost), cond: (a.condition && a.condition.text) || null } : { unread: 'condition: ' + a.condition.text };
+  // T57: the card's own "You may cast this card from your graveyard [if …]" line (castSelf: def.castSelfFrom, Game#castSelfOk)
+  if (/^you may cast this card from your graveyard\b/i.test(t)) { const cs = castSelf(def); if (cs && cs.zones && !/\b(?:by|rather than|in addition)\b/i.test(t)) return { kind: 'cast_self' }; }
   if (/^you may begin the game with/i.test(t)) return { kind: 'opening' };                 // a Leyline: Game#openingHandActions
   if (/^you may cast the [a-z]+ later from exile/i.test(t)) return { kind: 'keyword', kw: 'omen' };   // an adventure / omen card's reminder
   // T3: the data's other spellings of an Adventure card's reminder (715.3d: cast the Adventure, then the card from exile):
@@ -341,15 +343,31 @@ function aimOf(words, def) {
   const w = lc(trim(words)).replace(/\.$/, ''), nm = lc((def && def.name) || '');
   if (/^this (?:creature|permanent|artifact|enchantment|planeswalker)$/.test(w) || w === '~' || (nm && (w === nm || w === nm.split(',')[0]))) return { self: true };
   if (w === 'enchanted creature') return { host: 'enchanted' };
-  const m = /^(?:a|an|one or more) (.+?)( you control)?$/.exec(w);
+  // T57: qualifiers on the aim ("a tapped permanent", "an attacking or tapped creature", "a blue permanent you don't control",
+  // "a creature with flying", "a creature you control with a +1/+1 counter on it", "a permanent with mana value 1",
+  // "an attacking nontoken creature", "a Mount or Vehicle you control"): each kind of word is any-of, the kinds all hold.
+  const m = /^(?:a|an|one or more) (.+?)( you control| you don't control| an opponent controls)?((?: with (?:flying|a \+1\/\+1 counter on it|mana value \d+(?: or (?:less|greater))?))*)$/.exec(w);
   if (!m) return null;
-  const out = { types: [], subs: [], legendary: null, commander: false, ctl: m[2] ? 'you' : null };
+  const out = { types: [], subs: [], legendary: null, commander: false, ctl: m[2] === ' you control' ? 'you' : m[2] ? 'opp' : null };
+  const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
   for (const x of m[1].split(/\s+/)) {
+    if (x === 'or' || x === 'and/or') continue;
     if (x === 'legendary') out.legendary = true;
     else if (/^commanders?$/.test(x)) out.commander = true;
+    else if (/^(?:tapped|untapped|attacking|blocking)$/.test(x)) (out.states = out.states || []).push(x);
+    else if (x === 'token' || x === 'tokens') out.token = true;
+    else if (x === 'nontoken') out.token = false;
+    else if (CW[x]) (out.colors = out.colors || []).push(CW[x]);
     else if (AIM_TYPES.includes(x.replace(/s$/, ''))) { if (x.replace(/s$/, '') !== 'permanent') out.types.push(x.replace(/s$/, '')); }
     else if (subOk(x)) out.subs.push(x.replace(/s$/, ''));
     else return null;
+  }
+  { const ws = m[1].split(/\s+/), kind = x => (AIM_TYPES.includes(x.replace(/s$/, '')) ? 't' : /^(?:tapped|untapped|attacking|blocking)$/.test(x) ? 's' : CW[x] ? 'c' : 'o');
+    for (let i = 0; i < ws.length; i++) if (ws[i] === 'or' && (i === 0 || i === ws.length - 1 || kind(ws[i - 1]) !== kind(ws[i + 1]))) return null; }   // ("a creature or Vehicle": an or across kinds is not read)
+  for (const q of (m[3] || '').split(' with ').filter(Boolean)) {
+    if (q === 'flying') out.kw = 'flying';
+    else if (/^a \+1\/\+1 counter on it$/.test(q)) out.p1 = true;
+    else { const v = /^mana value (\d+)(?: or (less|greater))?$/.exec(q); out.mv = { n: +v[1], cmp: v[2] || 'eq' }; }
   }
   return out;
 }
@@ -364,6 +382,13 @@ function aimFits(aim, o, h, src, s) {
   if (aim.legendary && !o.def.isLegendary) return false;
   if (aim.types.length && !aim.types.some(t => (t === 'creature' ? home.isCreature(o) : o.def.types.has(t)))) return false;
   if (aim.subs.length && !aim.subs.some(x => (o.def.subLc || []).includes(x) || !!o.def.changeling)) return false;
+  if (aim.ctl === 'opp' && home === s) return false;
+  if (aim.states && !aim.states.some(st => (st === 'tapped' ? !!o.tapped : st === 'untapped' ? !o.tapped : st === 'attacking' ? !!o.attacking : (!!o.blocking && !!h.table && !!h.table.active && o.blocking === h.table.active.turnKey && !!h.table.active.combat)))) return false;
+  if (aim.token != null && !!o.isToken !== aim.token) return false;
+  if (aim.colors) { const cs = (home.chars ? home.chars(o).colors : null) || o.def.colors || []; if (!aim.colors.some(c => cs.includes(c))) return false; }
+  if (aim.kw && !(home.hasKw ? home.hasKw(o, aim.kw) : false)) return false;
+  if (aim.p1 && !((o.counters && o.counters['+1/+1']) > 0)) return false;
+  if (aim.mv) { const v = o.def.mv || 0; if (aim.mv.cmp === 'eq' ? v !== aim.mv.n : aim.mv.cmp === 'less' ? v > aim.mv.n : v < aim.mv.n) return false; }
   return true;
 }
 /** Does the spell aim at permanents at all ("target creature", "target artifact or enchantment"), not only players or spells? */
@@ -459,11 +484,14 @@ function readReduction(e, a, def) {
     const perEach = /\bfor each\b/i.test(((e.n && e.n.formula) || '') + ' ' + text + ' ' + at);
     if (cs && perEach) return { unread: 'coloured cost reduction for each: ' + (text || at).slice(0, 160) };
     if (cs) out.cut = cs;
+    // T57: a generic cut the data gives no amount for (Whack, Torch Breath, Roadside Blowout: no e.n, no e.mana) was counted
+    // as {1} (Game#spellCost's quantity default; e.mana "{3}" was never read on this path): the data's {N}, else the words'
+    if (!cs && !e.n && !perEach) { const gm = /^\{(\d+)\}$/.exec(String(e.mana || '').trim()) || (!e.mana && /\bthis spell costs \{(\d+)\} less to cast\b/i.exec(text || at)); if (gm) out.cut = { generic: +gm[1], pips: [] }; }
     // "This spell costs {3} less to cast if it targets a tapped / an attacking creature" (Luminous Rebuke, Ephara's Dispersal):
     // the cut holds while such a creature can be targeted, and then the spell must target one (Game#spellCost targetIf,
     // effects.js legalTarget)
     const ti = e.condition && /^if it targets an? (tapped|attacking) creature\.?$/i.exec(String(e.condition.text || '').trim());
-    const ta = !ti && !/^if it targets a spell or ability\b/i.test(String((e.condition && e.condition.text) || '').trim()) && e.condition && /^if it targets (an? [a-z ]+?)\.?$/i.exec(String(e.condition.text || '').trim());
+    const ta = !ti && !/^if it targets a spell or ability\b/i.test(String((e.condition && e.condition.text) || '').trim()) && e.condition && /^if it targets (an? [a-z0-9 +/']+?)\.?$/i.exec(String(e.condition.text || '').trim());
     const tAim = ta && aimOf(ta[1], def);
     // T37: "This spell costs {7} less to cast if it targets a spell or ability that targets a creature you control with power 7 or
     // greater" (Not of This World): while such a stack item is there, and the spell must then target one (Game#spellCost targetIf
@@ -644,7 +672,26 @@ function parse(def) {
   const walk = (effs, a) => { for (const e of effs || []) { if (!e || !e.op) continue; if (e.op === 'cost_reduction' || e.op === 'cost_increase') { const r = read(e, a, def); onceTurnCond(e, r); } for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o), a); } };
   for (const a of def.abilities || []) if (a) walk(a.effects, a);
 }
+/**
+ * T57: "You may cast this card from your graveyard [or from exile] …" in the card's own words (reminder text and quoted granted
+ * text left out): { zones, cond } (cards.js def.castSelfFrom / def.castSelfCond; Game#castSelfOk), null when there is no such
+ * line. A tail the reader cannot run (a
+ * condition it cannot read, a cost paid in addition or instead) is { unread }: the card is NOT castable from there (it used to
+ * be cast for its mana cost alone, whatever the line said: Gravecrawler with no Zombie, Quilled Greatwurm with no counters
+ * removed; "using its blitz ability" cast for its mana cost) and the lock gives it words:cost:alternative.
+ */
+function castSelf(def) {
+  const own = String((def && def.text) || '').replace(/\([^)]*\)/g, ' ').replace(/"[^"]*"/g, ' ');
+  const m = /you may cast this card from your graveyard( or from exile)?([^.\n]*)\.?/i.exec(own);
+  if (!m) return null;
+  const zones = m[1] ? ['graveyard', 'exile'] : ['graveyard'], tail = trim(m[2]).replace(/^,\s*/, '');
+  if (!tail || /^but not from anywhere else$/i.test(tail)) return { zones, cond: null };
+  if (/^using its [a-z-]+ ability$/i.test(tail)) return { unread: 'cast from the graveyard with a keyword: ' + tail };   // (no keyword is offered from the graveyard yet: Game#castable / legal.js)
+  const c = /^(?:if|as long as) (.+)$/i.exec(tail);
+  if (c && condRead({ text: tail })) return { zones, cond: { text: tail } };
+  return { unread: 'cast this card from your graveyard ' + tail };
+}
 /** The card lock: an additional / alternative cost line this reader leaves unread. */
 const unreadAdditional = def => ((def && def.additional) || []).some(ac => !!additional(ac, def).unread);
-const unreadAlternative = def => ((def && def.alternative) || []).some(a => !!alternative(a, def).unread);
-module.exports = { defilerOf, otherManaAlt, aimOf, aimFits, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };
+const unreadAlternative = def => ((def && def.alternative) || []).some(a => !!alternative(a, def).unread) || !!(castSelf(def) || {}).unread;
+module.exports = { castSelf, defilerOf, otherManaAlt, aimOf, aimFits, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };
