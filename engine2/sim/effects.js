@@ -8640,7 +8640,7 @@ function gyReturn(g, e, ctx) {
   else if (rd.form === 'this_way') pool = (ctx.wentToGy || []).filter(o => o.zone === 'graveyard' && (!rd.yours || g.you.graveyard.includes(o)));
   else pool = [].concat(...seats.map(h => h.you.graveyard));
   if (rd.milled) { const ev = ctx.evt && ctx.evt.batch && ctx.evt.batch.events; pool = pool.filter(o => (ctx.milled || (ev ? ev.map(x => x.obj) : [])).includes(o)); }   // (P46: in a "whenever one or more cards are put into your graveyard from your library" trigger, the cards of that event)
-  const ff = Object.assign({}, f, { text: rd.form === 'this_way' || rd.form === 'aura' ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });
+  const ff = Object.assign({}, f, { text: rd.form === 'this_way' || rd.form === 'aura' || rd.perSeat ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });
   const cands = pool.filter(o => o !== ctx.src && (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(o.home || holderOf(g, o) || g, ff, o, ctx.src, ctx.evt && ctx.evt.obj));
   let n = rd.n != null ? rd.n : (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
   if (rd.n == null && /^return that many /.test(rd.words || "") && typeof ctx.amount === "number") n = ctx.amount;   // T3: "that many" is the step before's count, 0 included (Lich-Knights' Conquest)
@@ -8663,6 +8663,9 @@ function gyReturn(g, e, ctx) {
       return out.slice(0, n);
     }
     if (rd.all) return cands.slice();
+    // T103 (Afterlife from the Loam): up to rd.perSeat targets in EACH player's graveyard, of rd.perSeatType (the target's words,
+    // "creature card in that player's graveyard", are these two fields: ff drops the text); each graveyard its own choice
+    if (rd.perSeat) return [].concat(...seats.map(h => { const c = cands.filter(o => h.you.graveyard.includes(o) && (!rd.perSeatType || o.def.types.has(rd.perSeatType))); return c.length ? ((g.pilot.chooseUpTo || g.pilot.chooseCards).call(g.pilot, g, c, Math.min(rd.perSeat, c.length), where) || []).filter(o => c.includes(o)).slice(0, rd.perSeat) : []; }));
     const k = Math.min(n, cands.length);
     return rd.upTo || rd.any ? (g.pilot.chooseUpTo || g.pilot.chooseCards).call(g.pilot, g, cands, k, where) : g.pilot.chooseCards(g, cands, k, where);
   };

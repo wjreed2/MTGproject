@@ -432,7 +432,11 @@ function classify(e, rd, w, at, def, a) {
   if (anaph && selfInGy(a)) { rd.form = 'self'; rd.obj = 'self'; return; }
   // T22 (detector): "For each player, choose up to one target creature card in that player's graveyard. Put those cards onto the
   // battlefield" (Afterlife from the Loam): one target per player, chosen as it is cast; not the event's card. No form reads it.
-  if (anaph && /^(?:return|put) those cards\b/.test(w) && /\bfor each player, choose up to (?:one|two|\w+) target [a-z ]*cards? in that player's graveyard\b/.test(at)) { rd.form = 'unread'; rd.unread = 'one target in each player\'s graveyard: ' + w.slice(0, 100); return; }
+  // T103: read: rd.perSeat (up to N targets in each player's graveyard, of rd.perSeatType), chosen as it goes on the stack (form 'pick',
+  // targeted, from 'any'); "under your control" from the words
+  { const pm = anaph && /^(?:return|put) those cards\b/.test(w) && /\bfor each player, choose up to (one|two|three) target ([a-z]+ )?cards? in that player's graveyard\b/.exec(at);
+    if (pm) { if (!/^put those cards onto the battlefield under your control$/.test(w)) { rd.form = 'unread'; rd.unread = 'one target in each player\'s graveyard: ' + w.slice(0, 100); return; }
+      Object.assign(rd, { form: 'pick', from: 'any', targeted: true, upTo: true, perSeat: { one: 1, two: 2, three: 3 }[pm[1]], perSeatType: pm[2] ? pm[2].trim() : null, to: 'battlefield', control: 'you', n: null }); return; } }
   if (anaph) { rd.form = 'evt'; return; }
   rd.form = 'pick';
   if (rd.from === 'any' || rd.from === 'opp') { if (rd.control == null) rd.control = 'you'; }
