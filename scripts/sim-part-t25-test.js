@@ -240,5 +240,98 @@ for (const [ai, k] of [[true, 3], [false, 2], [false, 0]]) row(`Leyline Tyrant $
   check('Leyline Tyrant: no gaps', H.skips().length === 0, H.skips());
 });
 
+// ── "Choose an opponent. … that player …": a chosen player, never a target (115.1): a hexproof opponent can be chosen ──────
+console.log('choose an opponent: that player (read/draw.js thatIs chosen, read/untap.js, read/sacrifice_forced.js)');
+for (const ai of [true, false]) row('Intellectual Offering ' + ai, () => {
+  const H = mk({ me: ['Intellectual Offering', 'Hill Giant'], op: ['Gray Ogre'], op2: ['Leyline of Sanctity', 'Hill Giant'] }, { ai, cards });
+  H.put('me:Hill Giant'); H.put('op:Gray Ogre'); H.put('op2:Leyline of Sanctity'); H.put('op2:Hill Giant');
+  for (const s of ['me:Hill Giant', 'op:Gray Ogre', 'op2:Hill Giant']) { H.ref(s).o.tapped = true; H.ref(s).g.dirty(); }
+  const g = H.G('me');
+  H.aim(g, 'player:op2'); if (!ai) H.ans['targets:player'] = 'player:op2';
+  g.pilot.chooseNamedOpp = undefined;
+  const h0 = ['me', 'op', 'op2'].map(s => H.G(s).you.hand.length);
+  H.cast('me:Intellectual Offering');
+  const d = ['me', 'op', 'op2'].map((s, i) => H.G(s).you.hand.length - h0[i]);
+  const who = d[1] === 3 ? 'op' : d[2] === 3 ? 'op2' : null;
+  check(`Intellectual Offering (${ai ? 'AI' : 'person'}): you draw 3 and exactly one opponent draws 3 (the other none)`, d[0] === 3 && !!who && d[1] + d[2] === 3, d);
+  check(`Intellectual Offering (${ai ? 'AI' : 'person'}): your Hill Giant untapped; the chosen opponent's untapped (one opponent's), the other's still tapped`, !H.ref('me:Hill Giant').o.tapped && (H.ref('op:Gray Ogre').o.tapped !== H.ref('op2:Hill Giant').o.tapped), [H.ref('op:Gray Ogre').o.tapped, H.ref('op2:Hill Giant').o.tapped]);
+  check('Intellectual Offering: no gaps', H.skips().length === 0, H.skips());
+});
+row('Intellectual Offering: a hexproof opponent (Leyline of Sanctity) can be chosen (no target)', () => {
+  const H = mk({ me: ['Intellectual Offering'], op: [], op2: ['Leyline of Sanctity'] }, { ai: true, cards });
+  H.put('op2:Leyline of Sanctity');
+  const g = H.G('me'); g.pilot.chooseNamedOpp = (gg, opps) => opps.find(p => p.game === H.G('op2'));
+  H.aim(g, 'player:op2');
+  const h0 = H.G('op2').you.hand.length; H.cast('me:Intellectual Offering');
+  check('Intellectual Offering: seat 3 with hexproof draws 3 (chosen, not targeted)', H.G('op2').you.hand.length - h0 === 3, { d: H.G('op2').you.hand.length - h0, skips: H.skips() });
+});
+
+for (const [seed, pick, want] of [[7, 'op2', [true, false]], [7, 'op', [false, true]], [8, 'op', [false, true]], [1, null, [false, false]]]) row(`Myrkul's Edict ${seed} ${pick}`, () => {
+  // seed 7 / 8: the d20 rolls 1 / 4 ("Choose an opponent. That player sacrifices"); seed 1 rolls 13 ("Each opponent sacrifices")
+  const H = mk({ me: ["Myrkul's Edict"], op: ['Gray Ogre', 'Leyline of Sanctity'], op2: ['Hill Giant'] }, { ai: true, cards, seed });
+  H.put('op:Gray Ogre'); H.put('op:Leyline of Sanctity'); H.put('op2:Hill Giant');
+  const g = H.G('me'); if (pick) { H.aim(g, 'player:' + pick); g.pilot.chooseNamedOpp = (gg, opps) => opps.find(p => p.game === H.G(pick)); }
+  H.cast("me:Myrkul's Edict");
+  const kept = [!!H.ref('op:Gray Ogre').o, !!H.ref('op2:Hill Giant').o];
+  check(`Myrkul's Edict (${H.log(/rolled/, 1)[0].trim()}): ${pick ? 'the chosen opponent (' + pick + (pick === 'op' ? ', hexproof' : '') + ') sacrifices, the other does not (WHO)' : 'each opponent sacrifices'}`, JSON.stringify(kept) === JSON.stringify(want), kept);
+  check("Myrkul's Edict: no gaps", H.skips().length === 0, H.skips());
+});
+
+// ── attack heads read/trigger_attack.js left to Game#_emit, now read: 'truce' and 'mangara' ─────────────────────────────
+console.log('attack heads: Tenuous Truce (truce), Mangara (mangara)');
+const truce = () => {
+  const H = mk({ me: ['Tenuous Truce', 'Hill Giant'], op: ['Gray Ogre'], op2: ['Hill Giant'] }, { ai: true, cards });
+  H.put('me:Hill Giant'); H.put('op:Gray Ogre'); H.put('op2:Hill Giant');
+  const tr = H.cast('me:Tenuous Truce');
+  const E = ['op', 'op2'].find(s => H.G(s) === tr.enchantsPlayer), O = E === 'op' ? 'op2' : 'op';
+  return { H, tr, E, O, at: s => s === 'op' ? 'op:Gray Ogre' : s + ':Hill Giant' };
+};
+row('Tenuous Truce: read', () => {
+  const { H, tr } = truce();
+  const r = tr.def.triggers.find(x => /attack/.test(x.a.text));
+  const v = require('../engine2/sim/read/trigger_attack').read(r, tr.def);
+  check('Tenuous Truce: the attack head read (truce), not unread', !!v && v.form === 'truce' && !v.unread, v);
+  void H;
+});
+row('Tenuous Truce: end step draws', () => {
+  const { H, E, O } = truce();
+  const h0 = ['me', E, O].map(s => H.G(s).you.hand.length);
+  H.turn(E, {});
+  const d = ['me', E, O].map((s, i) => H.G(s).you.hand.length - h0[i]);
+  check(`Tenuous Truce: at the enchanted opponent's (${E}) end step you and that player draw (WHO: the other opponent not)`, d[0] === 1 && d[1] === 2 && d[2] === 0, d);   // (that player: + their own draw step)
+});
+for (const [who, vs, gone] of [['me', 'E', true], ['me', 'O', false], ['E', 'me', true], ['O', 'me', false]]) row(`Tenuous Truce: ${who} attacks ${vs}`, () => {
+  const { H, tr, E, O, at } = truce();
+  const s = { me: 'me', E, O }, a = s[who], d = s[vs];
+  H.turn(a, { attack: [[a === 'me' ? 'me:Hill Giant' : at(a), d]] });
+  check(`Tenuous Truce: ${who === 'me' ? 'you attack' : (who === 'E' ? 'the enchanted opponent' : 'the other opponent') + ' attacks'} ${vs === 'me' ? 'you' : vs === 'E' ? 'the enchanted opponent' : 'the other opponent'}: ${gone ? 'sacrificed' : 'stays'}`, (tr.zone !== 'battlefield') === gone, { z: tr.zone, E, log: H.log(/Truce|attack/i, 6) });
+  check('Tenuous Truce: no gaps', H.skips().length === 0, H.skips());
+});
+for (const [plan, n] of [[[['op:Gray Ogre', 'me'], ['op:Hill Giant', 'me']], 1], [[['op:Gray Ogre', 'me'], ['op:Hill Giant', 'op2']], 0], [[['op:Gray Ogre', 'op2'], ['op:Hill Giant', 'op2']], 0], [[['op:Gray Ogre', 'me'], ['op:Hill Giant', 'me'], ['op:Grizzly Bears', 'me']], 1]]) row('Mangara ' + JSON.stringify(plan), () => {
+  const H = mk({ me: ['Mangara, the Diplomat'], op: ['Gray Ogre', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const m = H.put('me:Mangara, the Diplomat'); H.put('op:Gray Ogre'); H.put('op:Hill Giant');
+  if (plan.length === 3) { const b = H.G('op').you.command.find(o => o.def.name === 'Grizzly Bears'); H.G('op').move(b, 'battlefield'); b.sick = false; H.settle(); }
+  const v = require('../engine2/sim/read/trigger_attack').read(m.def.triggers.find(x => /attacks/.test(x.a.text)), m.def);
+  check('Mangara: the head read (mangara)', !!v && v.form === 'mangara' && !v.unread, v);
+  const h0 = H.G('me').you.hand.length, h2 = H.G('op2').you.hand.length;
+  H.turn('op', { attack: plan });
+  check(`Mangara: ${plan.filter(x => x[1] === 'me').length} attacking you, ${plan.filter(x => x[1] === 'op2').length} the other opponent: you draw ${n} (the other opponent none)`, H.G('me').you.hand.length - h0 === n && H.G('op2').you.hand.length === h2, { d: H.G('me').you.hand.length - h0 });
+  check('Mangara: no gaps', H.skips().length === 0, H.skips());
+});
+
+// ── "the number of differently named lands you control" (read/amount.js count namedLands; filter.js quantity) ─────────────
+console.log('differently named lands: read/amount.js');
+row('All-Fates Scroll', () => {
+  const H = mk({ me: ['All-Fates Scroll'], op: [], op2: [] }, { ai: true, cards });
+  const o = H.put('me:All-Fates Scroll'); for (const l of ['Forest', 'Forest', 'Island', 'Swamp']) H.put('me:' + l);
+  H.put('op:Plains'); H.put('op:Mountain');
+  const rd = require('../engine2/sim/read/amount').read(o.def.activated[0].a.effects[0].n);
+  check('All-Fates Scroll: the amount read (namedLands)', !!rd && rd.count === 'namedLands' && !rd.unread, rd);
+  const g = H.G('me'), h = g.you.hand.length;
+  H.activate('me:All-Fates Scroll', 0, { pool: ['C', 'C', 'C', 'C', 'C', 'C', 'C'] });
+  check('All-Fates Scroll: Forest, Forest, Island, Swamp (the opponent\'s Plains, Mountain not yours): draw 3; the Scroll sacrificed', g.you.hand.length - h === 3 && g.you.graveyard.some(x => x.def.name === 'All-Fates Scroll'), { d: g.you.hand.length - h, gy: H.z('me', 'graveyard') });
+  check('All-Fates Scroll: no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\nsim-part-t25: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

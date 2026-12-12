@@ -235,7 +235,23 @@ const RDRAW = require(path.join(ROOT, 'engine2', 'sim', 'read', 'draw'));
 function chosenPlayer(e, a) {
   try { const b = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e), x = i >= 0 ? b.effects[i] : JSON.parse(JSON.stringify(e));
     const rd = e.op === 'draw' ? RDRAW.read(x, b, {}) : e.op === 'put_counter' ? RPC.read(x, b, {}, a.kind) : e.op === 'create_token' ? RCT.read(x, b, {}) : null;
-    return !!rd && !rd.unread && (rd.who === 'chosen_player' || rd.form === 'chosen_puts'); } catch (_) { return false; }
+    if (!!rd && !rd.unread && (rd.who === 'chosen_player' || rd.form === 'chosen_puts')) return true;
+    return chosenOpp(e, a, b, x); } catch (_) { return false; }
+}
+// t25 (12 Dec), target_invented: "Choose an opponent. You and that player each draw three cards. … Untap all nonland
+// permanents you control and all nonland permanents that player controls." (Intellectual Offering), "Choose an opponent. That
+// player sacrifices a creature of their choice." (Myrkul's Edict): the readers read the player as chosen as it resolves (read/draw.js
+// thatIs 'chosen'; read/untap.js whose 'opp' with no "target" in the ability; read/sacrifice_forced.js who 'chosen_opp':
+// effects.js chooseOppNow), never a target. Only when the ability's words choose an opponent and say no "target". Proven:
+// scripts/sim-part-t25-test.js (three seats: one opponent only; a hexproof opponent chosen).
+const RUNT = require(path.join(ROOT, 'engine2', 'sim', 'read', 'untap'));
+function chosenOpp(e, a, b, x) {
+  const at = String((a && a.text) || '').toLowerCase();
+  if (!/\bchoose an opponent\b/.test(at) || /\btarget\b/.test(at)) return false;
+  if (e.op === 'draw') { const rd = RDRAW.read(x, b, {}); return !!rd && !rd.unread && rd.thatIs === 'chosen'; }
+  if (e.op === 'untap') { const rd = RUNT.read(x, b, {}); return !!rd && !rd.unread && rd.whose === 'opp'; }
+  if (e.op === 'sacrifice_forced') { const rd = RSF.read(x, b, {}); return !!rd && !rd.unread && rd.who === 'chosen_opp'; }
+  return false;
 }
 function ctExiledOwner(e, a) {
   try { const b = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e), x = i >= 0 ? b.effects[i] : JSON.parse(JSON.stringify(e));

@@ -3042,7 +3042,7 @@ class Game {
         // Tenuous Truce: "When you attack enchanted opponent or a planeswalker they control or when they attack you or a planeswalker
         // you control": you attacking that player (an attack on their planeswalker is an attack on them in attackPlan), or that
         // player attacking you.
-        if (event === 'player_attacked' && TRUCE_ATTACK.test(rec.a.text || '')) {
+        if (event === 'player_attacked' && rdA0 && rdA0.form === 'truce') {   // T25: read/trigger_attack.js
           const ep = src.enchantsPlayer;
           if (!ep || ep === this) continue;
           if (evt.controller === 'you' ? !(evt.opp && evt.opp.game === ep) : !(evt.opp && evt.opp.game === ep && evt.victim === this)) continue;

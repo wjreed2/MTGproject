@@ -153,6 +153,9 @@ function family(s) {
   if (/^for each cards? drawn this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };
   // T22: 'the number of creatures attacking you' (Arachnogenesis): every creature whose controller attacks this player with it
   if (/^the number of creatures attacking you$/.test(s)) return { what: 'count', count: 'attackingYou', t22: true };
+  // T25: "the number of differently named lands you control" (All-Fates Scroll; K5's strange new worlds): the distinct names among
+  // your lands (filter.js quantity, the data's of.text 'differently named lands you control')
+  if (/^(?:the number of |for each )?differently named lands you control$/.test(s)) return { what: 'count', count: 'namedLands', whose: 'you', t25: true };
   // T22: 'the number of counters it had on it' (Felisa: "whenever a nontoken creature you control dies"): the dies event's
   // creature as it last existed (608.2h; Game#move lastCounters), every kind
   if (/^the number of counters it had on it$/.test(s)) return { what: 'count', count: 'diedCounters', t22: true };
@@ -224,6 +227,7 @@ function readOf(n) {
   if (n.kind === 'count') {
     const of = n.of || {};
     { const fc = of.text && family(core(of.text)); if (fc && fc.what === 'count' && fc.count === 'counters' && fc.of === 'self') return Object.assign(fc, { words: of.text }); }   // "ribbon counters on this creature" filed as a count
+    if (/^differently named lands you control$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'namedLands', whose: 'you', words: of.text };   // T25: All-Fates Scroll (filter.js quantity)
     // P35c: "each opponent who can't discard a card" filed as a count: the players the step before found unable (ctx.couldntDiscardWho / couldntWho)
     if (/^(?:each )?(?:opponents?|players?) who can'?t\b/i.test(String(of.text || '').trim())) return { what: 'carry', step: 'couldnt', words: of.text };
     // P35c: "card types among cards in your graveyard" / "charge counters on it" filed as a count: the family reads them, not the filter

@@ -2633,6 +2633,7 @@ const OPS = {
       case 'you': players = [g]; break;
       case 'each_player': players = seatsFrom(living()); break;
       // "Choose an opponent. You and that player each sacrifice a creature" (Infernal Offering): in turn order
+      case 'chosen_opp': { const p = g.table ? chooseOppNow(g, e, ctx) : null; players = seatsFrom(p && p.game ? [p.game] : []); break; }   // T25
       case 'you_and_chosen': { const p = g.table ? chooseOppNow(g, e, ctx) : null; players = seatsFrom([g].concat(p && p.game ? [p.game] : [])); break; }
       case 'each_opponent': case 'any_opp': players = seatsFrom(g.livingOpps().map(p => p.game)); break;
       // "Any number of target opponents each sacrifice …" (Will of the Abzan): every opponent that can be targeted (KNOWN GAP: the
