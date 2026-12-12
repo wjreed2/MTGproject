@@ -2134,8 +2134,8 @@ class Game {
   targetOpp() {
     // While a target is being chosen (effects.chosenPlayer sets tpTargeting): only an opponent who can be targeted (702.11b).
     if (this.tpTargeting) {
-      if (this.thatOpp && !this.thatOpp.dead && !this.thatOpp.game.playerHexproof()) return this.thatOpp;
-      let best = null; for (const o of this.opps) if (!o.dead && !o.game.playerHexproof() && (!best || o.life < best.life)) best = o; return best;
+      if (this.thatOpp && !this.thatOpp.dead && !this.thatOpp.game.playerHexproof(this)) return this.thatOpp;
+      let best = null; for (const o of this.opps) if (!o.dead && !o.game.playerHexproof(this) && (!best || o.life < best.life)) best = o; return best;
     }
     return this.thatOpp && !this.thatOpp.dead ? this.thatOpp : this.focusOpp();
   }
@@ -2148,7 +2148,8 @@ class Game {
    * you takes none, life can't be paid. `lifeLock` = the turnSeq it lasts through ("until your next turn").
    */
   lifeFrozen() { return !!this.shielded || (this.lifeLock != null && (this.turnSeq || 0) <= this.lifeLock) || this._rdFlag('lifeFixed'); }   // + Platinum Emperion (printed, read/restriction.js)
-  playerHexproof() { return !!(this.youHexproof && this.table && (this.youHexproof === 'next' || this.youHexproof === this.table.turnId())) || !!this.you.protected || this.playerShroud() || this.playerStatic('player_hexproof_static'); }   // protection from everything (702.16b) too
+  playerHexproof(by) { if (by && by !== this && this.table && this.table.hexOkTurn(by) && !this.you.protected && !this.playerShroud()) return false;   // T36: Detection Tower (Table#hexOkTurn) lifts hexproof for `by`
+    return !!(this.youHexproof && this.table && (this.youHexproof === 'next' || this.youHexproof === this.table.turnId())) || !!this.you.protected || this.playerShroud() || this.playerStatic('player_hexproof_static'); }   // protection from everything (702.16b) too
   /**
    * "You have shroud" (Solitary Confinement; 702.18a/b): while such a permanent of this player's is on the battlefield, the
    * player can't be the target of spells or abilities at all — their opponents' (playerHexproof) nor their own (the
@@ -2189,7 +2190,7 @@ class Game {
     return false;
   }
   /** The opponents this player may target now (an opponent with hexproof is not one). */
-  targetableOpps() { return this.livingOpps().filter(p => !p.game.playerHexproof()); }
+  targetableOpps() { return this.livingOpps().filter(p => !p.game.playerHexproof(this)); }
   /** An opponent draws cards (their draw step, or one of your effects). */
   oppDraw(opp, n, info) {
     if (!opp || opp.dead || n <= 0) return;
@@ -6846,7 +6847,7 @@ class Game {
       X({ equipBase: base, equipHosts: hosts, equipHost: best });
       cost.generic = this.equipHostCost(base, rd, best).generic;
     }
-    { const gc = this.groupAbilityCut(obj, 1); if (gc && cost.generic + cost.pips.length > 1) cost.generic = Math.max(0, cost.generic - Math.min(gc, cost.generic + cost.pips.length - 1)); }   // (Training Grounds: never below one mana)
+    { const gc = this.groupAbilityCut(obj, 1, isManaAbility(a)); if (gc && cost.generic + cost.pips.length > 1) cost.generic = Math.max(0, cost.generic - Math.min(gc, cost.generic + cost.pips.length - 1)); }   // (Training Grounds: never below one mana)
     { const g0 = this.groupAbilityCut(obj, 0); if (g0) cost.generic = Math.max(0, cost.generic - g0); }   // (Blossoming Tortoise: no floor, generic only)
     const gyX = extra && extra.gyExile && extra.gyExile.x ? extra.gyExile : null;    // "Exile X cards from your graveyard"
     if (cost.x) {
@@ -7548,16 +7549,16 @@ class Game {
   /** "Discard this card: …" (cycling and its variants, channel). Returns { plan, cost } or null. */
   /** "Ninjutsu / equip abilities you activate cost {1} less": the total cut for that kind of ability. */
   /** "Activated abilities of creatures [you control] cost {N} less" (read/cost.js by 'group'): the cut for this object's ability, any seat's. */
-  groupAbilityCut(obj, floor) {
+  groupAbilityCut(obj, floor, isMana) {
     // the cuts of this floor (1: "can't reduce the mana in that cost to less than one mana"; 0: none) that fit this permanent
     let n = 0;
-    const fits = t => (t === 'creature' ? this.isCreature(obj) : t === 'land' ? this.isLandObj(obj) : obj.def.types.has(t));
+    const fits = t => (t === 'any' ? true : t === 'creature' ? this.isCreature(obj) : t === 'land' ? this.isLandObj(obj) : obj.def.types.has(t));   // T36 'any': Zirda
     for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) {
       if (o.neutered) continue;
       for (const r of o.def.statics) for (const e of r.a.effects || []) {
         if (e.op !== 'cost_reduction') continue;
         const rd = RC.read(e, r.a, o.def);
-        if (rd.by === 'group' && (!rd.mine || h === this) && (rd.floor || 0) === (floor == null ? 1 : floor) && (rd.types || ['creature']).some(fits)) n += rd.n;
+        if (rd.by === 'group' && (!rd.mine || h === this) && (rd.floor || 0) === (floor == null ? 1 : floor) && (rd.types || ['creature']).some(fits) && !(isMana && (rd.types || []).includes('any'))) n += rd.n;   // T36: Zirda's 'that aren't mana abilities'
       }
     }
     return n;

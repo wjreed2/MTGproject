@@ -229,7 +229,7 @@ function modeCount(g, e, ctx) {
 }
 /** "Each mode must target a different player" (rd.diffPlayer): the players its modes can target (opponents only when every mode targets an opponent). */
 function diffPlayers(g, e, ctx) {
-  const opps = (g.livingOpps ? g.livingOpps() : []).filter(o => !o.game || !o.game.playerHexproof || !o.game.playerHexproof());
+  const opps = (g.livingOpps ? g.livingOpps() : []).filter(o => !o.game || !o.game.playerHexproof || !o.game.playerHexproof(g));
   const oppOnly = e.modes.options.every(o => o.some(x => x && x.target && x.target.who === 'target_opponent') && !o.some(x => x && x.target && x.target.who === 'target_player'));
   return opps.map(o => ({ opp: o })).concat(oppOnly || (g.playerShroud && g.playerShroud()) ? [] : [{ self: true }]);
 }
@@ -946,7 +946,7 @@ const drawNotPlayerTarget = e => !!(e && e.op === 'mill' && e.rd && e.rd.who ===
 const wordsSayNoTarget = ctx => { const t = ctx && ((ctx.rec && ctx.rec.a && ctx.rec.a.text) || ctx.abilityText); return !!t && !/\btarget/i.test(String(t)); };
 const playerTargeted = (e, ctx) => !!playerWho(e) && !drawNotPlayerTarget(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (!e.text && (!ctx || ctx.tpLast === undefined) && !wordsSayNoTarget(ctx)));
 // An opponent with hexproof (702.11b) is not a legal target of this player's spells and abilities, on choice or on resolution.
-const playerLegal = (g, p, src) => !!p && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() && !(src && g.playerProtFrom(src)) : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof() && !(src && p.opp.game.playerProtFrom(src)) && !(src && p.opp.game.playerHexFrom && p.opp.game.playerHexFrom(src)));   // protection from everything (702.16b), shroud (702.18): no target
+const playerLegal = (g, p, src) => !!p && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() && !(src && g.playerProtFrom(src)) : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof(g) && !(src && p.opp.game.playerProtFrom(src)) && !(src && p.opp.game.playerHexFrom && p.opp.game.playerHexFrom(src)));   // protection from everything (702.16b), shroud (702.18): no target
 /** The player an effect targets: chosen on announce (`ai` gives the AI's pick), read back on resolution. */
 /**
  * "…for each card in target opponent's / target player's hand": the amount's player is a target of its own (chosen as the
@@ -1081,7 +1081,7 @@ function aimKinds(e) {
 /** Words that allow players and permanents alike ("any target", "target creature or player", or an IR any-target with no words). */
 const anyWords = k => /\bany (?:other )?target\b|\btarget (?:creature|player|opponent|planeswalker|battle)(?:,? or )/i.test(String(k.text || '') + ' ' + String((k.target && k.target.object && k.target.object.text) || '') + (k.target && k.target.who === 'any' && !k.target.object ? ' any target' : ''));
 /** Players the controller `ig` of a spell may target with it: living, and (an opponent) without hexproof. */
-function playerCands(ig, k) { return ig.table.games.filter(h => !h.eliminated && (h === ig ? k.players === 'all' && !h.playerShroud() : !h.playerHexproof())).map(h => ({ player: h })); }
+function playerCands(ig, k) { return ig.table.games.filter(h => !h.eliminated && (h === ig ? k.players === 'all' && !h.playerShroud() : !h.playerHexproof(ig))).map(h => ({ player: h })); }
 /** Each target of the stack item that could change: { k, was, cands } (cands: other legal targets for that spell). */
 function retargetAims(g, it) {
   const c = it.ctx || {}, ig = it.g, T = g.table, out = [];
@@ -5514,6 +5514,13 @@ const OPS = {
     // Bident of Thassa: "Creatures your opponents control attack this turn if able" — each of theirs now, for this turn
     // (Game#forceGoaded sends it, at whoever its controller picks, the AI's or the person's).
     if ((rd.form === 'tgt_turn' || rd.form === 'et_turn' || (rd.form === 'uncounterable' && rd.byColours !== undefined)) && rd.unread) return ctx.announcing ? false : skip(g, ctx, 'restriction not read: ' + rd.unread);   // T36
+    if (rd.form === 'hex_ok_turn') {   // T36 (Detection Tower): hexproof does not stop your spells and abilities this turn
+      if (ctx.announcing) return false;
+      if (!g.table) return skip(g, ctx, 'hexproof lifted: no table');
+      const T = g.table; (T.hexOkTurns = (T.hexOkTurns || []).filter(r => r.key === T.turnId())).push({ key: T.turnId(), by: g });
+      g.note(`    until end of turn, hexproof doesn't stop ${g.name}'s spells and abilities`);
+      return true;
+    }
     if (rd.form === 'block_chooser') {   // T36 (Odric, Master Tactician): this combat's blocks are declared by you
       if (ctx.announcing) return false;
       if (!g.table) return skip(g, ctx, 'you choose how creatures block: no table');

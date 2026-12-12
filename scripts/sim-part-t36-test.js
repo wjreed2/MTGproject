@@ -264,5 +264,39 @@ row('Odric (person): the person declares the opponent\'s blocks (WHO: the attack
   check('Odric (person): the opponent lost 3+2+1 = 6 (Hill Giant blocked)', H.G('op').you.life === l0 - 6, H.life());
 });
 
+// ── Zirda: "Abilities you activate that aren't mana abilities cost {2} less to activate" (at least one mana) ─────────────────
+console.log('ability cost cut, any of yours: read/cost.js by group types any (Game#groupAbilityCut)');
+row('Zirda: your Evolution Witness adapts for {G}; an opponent\'s still costs {1}{G} (WHO)', () => {
+  const H = mk({ me: ['Zirda, the Dawnwaker', 'Evolution Witness'], op: ['Evolution Witness'], op2: [] }, { cards });
+  H.put('me:Zirda, the Dawnwaker'); H.put('me:Evolution Witness'); H.put('op:Evolution Witness');
+  check('Zirda: your adapt with only {G}', !!H.activate('me:Evolution Witness', 0, { pool: ['G'] }) && H.ctr('me:Evolution Witness') === 2, H.ctr('me:Evolution Witness'));
+  check('Zirda: the opponent\'s adapt can\'t be paid with only {G}', !H.activate('op:Evolution Witness', 0, { pool: ['G'] }) && H.ctr('op:Evolution Witness') === 0, H.ctr('op:Evolution Witness'));
+  check('Zirda: no gaps', H.skips().length === 0, H.skips());
+});
+
+// ── Detection Tower: hexproof lifted for your spells and abilities until end of turn ──────────────────────────────────────
+console.log('hexproof lifted for the turn: read/restriction.js onResolution hex_ok_turn (Table#hexOkTurn: hexOk, Game#playerHexproof(by))');
+row('Detection Tower: after it, your Doom Blade kills a hexproof creature and your Mind Rot targets a hexproof opponent', () => {
+  const H = mk({ me: ['Detection Tower', 'Doom Blade', 'Mind Rot'], op: ['Gladecover Scout', 'Leyline of Sanctity', 'Forest', 'Plains'], op2: [] }, { cards });
+  H.put('me:Detection Tower'); H.put('op:Gladecover Scout'); H.put('op:Leyline of Sanctity'); H.put('op:Forest', 'hand'); H.put('op:Plains', 'hand');
+  H.activate('me:Detection Tower', 0, { pool: ['C'] });
+  H.cast('me:Doom Blade', { aim: 'op:Gladecover Scout', keepTurn: true });
+  check('Detection Tower: Doom Blade killed the hexproof Gladecover Scout', !obj(H, 'op:Gladecover Scout'), H.bf('op'));
+  H.ans.target_player = 'op';
+  H.cast('me:Mind Rot', { keepTurn: true });
+  check('Detection Tower: Mind Rot targeted the opponent with Leyline of Sanctity: two cards discarded', H.G('op').you.hand.length === 0 && ['Forest', 'Plains'].every(n => H.z('op', 'graveyard').includes(n)), [H.z('op', 'hand'), H.z('op', 'graveyard'), H.asked]);
+  check('Detection Tower: no gaps', H.skips().length === 0, H.skips());
+});
+row('Detection Tower: only your spells (WHO: another opponent still can\'t target the hexproof creature); it ends with the turn', () => {
+  const H = mk({ me: ['Detection Tower', 'Doom Blade'], op: ['Gladecover Scout'], op2: ['Doom Blade'] }, { ai: true, cards });
+  H.put('me:Detection Tower'); H.put('op:Gladecover Scout');
+  H.activate('me:Detection Tower', 0, { pool: ['C'], keepTurn: true });
+  H.cast('op2:Doom Blade', { aim: 'op:Gladecover Scout', keepTurn: true });
+  check('Detection Tower: the other opponent\'s Doom Blade could not kill the Scout', !!obj(H, 'op:Gladecover Scout'), H.bf('op'));
+  H.turn('op2', {});
+  H.cast('me:Doom Blade', { aim: 'op:Gladecover Scout' });
+  check('Detection Tower: next turn your Doom Blade can\'t target it either', !!obj(H, 'op:Gladecover Scout'), H.bf('op'));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

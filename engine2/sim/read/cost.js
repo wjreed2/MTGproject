@@ -479,6 +479,10 @@ function readReduction(e, a, def) {
   // records the first equip of the turn (forgeTid) or of your turn (forgeKey)
   { const q = /^(?:as long as ([^,]+), )?you may pay \{0\} rather than pay the equip cost of the first equip ability you activate (each turn|during each of your turns)\.?$/i.exec(trim(at).replace(/\s+/g, ' '));
     if (q && (!q[1] || (e.condition && condRead(e.condition)))) return { scope: 'ability', by: 'equip_free', each: lc(q[2]) === 'each turn', cond: !!q[1] }; }
+  // T36: "Abilities you activate that aren't mana abilities cost {2} less to activate. This effect can't reduce the mana in that
+  // cost to less than one mana." (Zirda, the Dawnwaker): Game#groupAbilityCut with any permanent's (or card's) ability of yours
+  { const z = /^abilities you activate that aren'?t mana abilities cost \{(\d+)\} less to activate\.? this effect can'?t reduce the mana in that cost to less than one mana\.?$/i.exec(trim(at || text).replace(/\s+/g, ' '));
+    if (z) return { scope: 'ability', by: 'group', types: ['any'], mine: true, n: +z[1], floor: 1 }; }
   if (/abilities you activate|equip cost|activated abilities|to activate/i.test(both)) return { unread: 'ability cost reduction: ' + (text || at).slice(0, 160) };
   if (/rather than pay (?:its|the) mana cost|foretell|without paying/i.test(both)) return { unread: 'another way to cast: ' + (text || at).slice(0, 160) };
   { const q = a.kind === 'static' && TARGET_CUT.exec(trim(at || text));

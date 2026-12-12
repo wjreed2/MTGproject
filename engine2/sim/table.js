@@ -467,7 +467,10 @@ class Table {
     return null;
   }
   /** P54k: may seat `g`'s spells and abilities target `x` though it has hexproof (lock hex_ok on x's controller)? */
-  hexOk(g, x) { const xh = x.home || g; return this.locksOn(xh).some(({ l, s }) => l.kind === 'hex_ok' && (!l.mine || s === g)); }
+  hexOk(g, x) { const xh = x.home || g; return (xh !== g && xh.isCreature(x) && this.hexOkTurn(g)) || this.locksOn(xh).some(({ l, s }) => l.kind === 'hex_ok' && (!l.mine || s === g)); }
+  /** T36: "Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells and
+   *  abilities you control as though they didn't have hexproof" (Detection Tower; read/restriction.js form hex_ok_turn) for `g`. */
+  hexOkTurn(g) { return !!(this.hexOkTurns && this.hexOkTurns.some(r => r.key === this.turnId() && r.by === g)); }
   locked(g, kind) { const ls = this.locksOn(g); if (!ls.length) return null; const f = ls.filter(x => x.l.kind === kind); return f.length ? f : null; }
   /**
    * Split second (702.61a): the topmost spell on the stack with split second (a copy of one has it too, 707.10), or null.

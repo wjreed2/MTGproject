@@ -474,6 +474,12 @@ function onResolution(e, at, ot) {
   }
   // T36: "The next time target creature adapts this turn, it adapts as though it had no +1/+1 counters on it." (Biomancer's
   // Familiar): a mark on the target for this turn; the next adapt's "no +1/+1 counters" test is true once (effects.js runList)
+  // T36: "Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells and
+  // abilities you control as though they didn't have hexproof." (Detection Tower): Table#hexOkTurn for the rest of the turn
+  if (/^can be the targets of spells and abilities you control as though they didn'?t have hexproof\.?$/i.test(t)) {
+    const w = String(at || '').toLowerCase().replace(/^[^:]*:\s*/, '').trim();
+    return /^until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells and abilities you control as though they didn'?t have hexproof\.?$/.test(w) ? { form: 'hex_ok_turn' } : null;
+  }
   if (/^the next time target creature adapts this turn, it adapts as though it had no \+1\/\+1 counters on it\.?$/i.test(t) && e.target && e.target.n_targets === 1) return { form: 'adapt_free' };
   // T36: "you choose which creatures block this combat and how those creatures block" (Odric, Master Tactician; 509.1 as
   // changed by the effect): Table#blockChooser, used by Table#declareBlocks for this combat's block declaration
