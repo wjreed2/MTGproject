@@ -2312,7 +2312,7 @@ class Game {
     this.turnDamage += n;
     // "Whenever <a player> loses life": the losing player's event (forwarded to the other seats as an opponent's: Table#forward);
     // a goldfish opponent has no seat of its own, so its loss is heard here
-    if (!(info && info.infect) && lost > 0) { if (opp.game) opp.game.emit('lifeloss', { amount: lost, nth: opp.game.lifeNth('loss') }); else this.emit('lifeloss', { controller: 'opp', amount: lost, opp, nth: 1 }); }
+    if (!(info && info.infect) && lost > 0) { if (opp.game) opp.game.emit('lifeloss', { amount: lost, nth: opp.game.lifeNth('loss'), lifeBatch: this.lifeBatch() }); else this.emit('lifeloss', { controller: 'opp', amount: lost, opp, nth: 1, lifeBatch: this.lifeBatch() }); }
     if (info && info.damage && kw.has('lifelink') && n > 0) (info.src && info.src.home && info.src.home.you ? info.src.home : this).linkGain(info.src, n, info.step);
     this.checkOpp(opp);
     return n;
@@ -2410,7 +2410,7 @@ class Game {
     if (!(n > 0)) return 0;
     const k = info && info.replaced ? (this.noLoss() ? 0 : this.lifeAfter('loss', n).n) : this.lossFor(n, info);
     if (!(k > 0)) return 0;
-    this.markLoss(k); this.you.life -= k; this.emit('lifeloss', { amount: k, paid: !!(info && info.pay), nth: this.lifeNth('loss') });
+    this.markLoss(k); this.you.life -= k; this.emit('lifeloss', { amount: k, paid: !!(info && info.pay), nth: this.lifeNth('loss'), lifeBatch: info && info.pay ? null : this.lifeBatch() });
     if (!this.table && this.you.life <= 0) this.lose('life total reached 0');
     return k;
   }
@@ -2973,6 +2973,7 @@ class Game {
           if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
           if (!TLIFE.fits(this, rdF, evt, src, F, event)) continue;
           if (tr.once_each_turn && !rdF.first && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+          if (rdF.batch && evt.lifeBatch != null && this.queue.some(q => q.src === src && q.rec === rec && q.evt && q.evt.lifeBatch === evt.lifeBatch)) continue;   // T66: once per event (603.2c)
         }
         // P31d: a discard trigger decides from its reading only (read/trigger_discard.js): whose discard, cycled or not, made by an
         // opponent's spell or ability, the card itself or another, what kind of card, N or more of one batch, the first this turn.
@@ -3794,6 +3795,10 @@ class Game {
     if (src && !to && pl) { const k = this.table ? this.table.turnId() : this.turnKey; if (!src.dmgTo || src.dmgTo.key !== k) src.dmgTo = { key: k, to: new Set() }; src.dmgTo.to.add(pl); }
     if (T.dmgOpen) T.dmgOpen.push(r); else this.dispatchDamage([r]);
   }
+  /** T66: which event a life loss belongs to (603.2c, "whenever one or more opponents lose life" triggers once per event): the
+   *  damage being dealt at the same time (Game#dmgBatch), else the effect resolving now (effects.js runList: Table#effSeq);
+   *  null = an event of its own. */
+  lifeBatch() { const T = this.table || this; if (T.dmgOpen) return T.dmgOpen; return T.resolving && T.effSeq ? 'e' + T.effSeq : null; }
   /** Run fn as one damage event: what it deals is dealt at the same time (one OPS call; one combat damage step). */
   dmgBatch(fn) {
     const T = this.table || this;
@@ -5309,10 +5314,13 @@ class Game {
     if (mode === 'back') {                                       // the other face of a modal double-faced card
       if (!obj.def.backDef || obj.frontDef) return null;
       const front = obj.def;
+      // T66: aftermath (702.127a): that half only from its owner's graveyard, and exiled as it leaves the stack
+      const after = !!(front.backDef.keywords && front.backDef.keywords.has('aftermath'));
+      if (after && (obj.zone !== 'graveyard' || !this.you.graveyard.includes(obj))) return null;
       obj.def = front.backDef;
       const r = this.castable(obj, 'hand');
       obj.def = front;
-      return r ? Object.assign(r, { mode: 'back' }) : null;
+      return r ? Object.assign(r, { mode: 'back' }, after ? { exileAfter: true } : {}) : null;
     }
     // Morph / megamorph / disguise: face down from hand for {3}, as a 2/2 creature spell with no name or mana cost.
     if (mode === 'facedown') {
