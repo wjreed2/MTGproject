@@ -83,6 +83,9 @@ const LOCKS = [
   // counts the creatures attacking its controller), "No more than two creatures can attack each combat" (Caverns of Despair:
   // every player). Table#attackCapWhy (the person) / Table#capAttackers (the AI).
   [/(?:^|\n|\. )no more than (two|three|four|five|\d+) creatures can attack (you )?each combat\.?(?:$|\n)/i, m => ({ kind: 'attack_cap', n: NUM[m[1].toLowerCase()] || +m[1], atYou: !!m[2], all: !m[2] })],
+  // T33: Mirri, Weatherlight Duelist, "As long as Mirri is tapped, no more than one creature can attack you each combat" (the cap
+  // above, only while the permanent is tapped: Table#locksOn)
+  [/(?:^|\n)as long as [^,.\n]+ is tapped, no more than (one|two|three|four|five|\d+) creatures? can attack you each combat\.?(?:$|\n)/i, m => ({ kind: 'attack_cap', n: NUM[m[1].toLowerCase()] || +m[1], atYou: true, all: false, tapped: true })],
   [/no more than one creature can block each combat/i, () => ({ kind: 'one_blocker', all: true })],
   // P54h: "<creatures> can't attack you [or planeswalkers you control]." (Blazing Archon, Sandwurm Convergence, Reverence, Form of
   // the Dragon, Teferi's Moat, Elephant Grass's black line, Combat Calligrapher, Eriette; Queen Mother Ramonda "as long as you're
@@ -200,6 +203,14 @@ function oneSpellTypes(w) { const t = lc(w).trim(); if (!t) return []; return [t
 // state (untapped / attacking, Table#locksOn, Table#blockTax), so these "As long as" lines are locks; the block tax is about
 // other creatures, never this one's own "can't block".
 const SELF_STATE_TAX = /^as long as (?:this creature|~) is (?:untapped, creatures can'?t attack you\b|attacking, creatures can'?t block unless (?:its|their) controller pays\b)/i;
+// T33: "As long as <this permanent> is tapped, no more than one creature can attack you each combat" (Mirri, Weatherlight Duelist):
+// the subject is the permanent itself (its name, its first name, "this creature", ~)
+function selfTappedCap(x, def) {
+  const m = /^as long as ([^,.]+) is tapped, no more than \w+ creatures? can attack you each combat\.?$/i.exec(x);
+  if (!m) return false;
+  const nm = String((def && def.name) || '').split(' // ')[0].toLowerCase(), subj = m[1].toLowerCase();
+  return subj === 'this creature' || subj === '~' || subj === nm || (!!nm && subj === nm.split(',')[0].trim());
+}
 const SELF_STATE_TAX_G = /as long as (?:this creature|~) is attacking, creatures can'?t block unless (?:its|their) controller pays \{\d+\} for each of those creatures\.?/gi;
 function locksIn(text) { const out = [], t = String(text || ''); if (!t) return out; for (const [re, fn] of LOCKS) { const m = re.exec(t); const l = m && fn(m, t); if (l) out.push(l); } return out.filter((l, i) => !out.slice(0, i).some(x => x.kind === l.kind && !!x.all === !!l.all && !!x.enchanted === !!l.enchanted)); }
 // A line's table rules read a restriction of kind k: a "can't attack you" lock reads only the attack half (Storm, Windrider's
@@ -683,6 +694,7 @@ function readByPrinted(e, a, def) {
     if ((r.uncounterable || (r.spellsUncounterable && !r.spellsUncounterable.unread)) && /can'?t be countered/.test(t)) return true;
     if ((r.untapSelf || r.untapEnchanted || r.untapGlobal) && /untap/.test(t)) return true;
     if (r.vow && /can'?t attack you/.test(t)) return true;
+    if (r.vowEquip && /equipped creature [^.]*can'?t attack you/.test(t)) return true;
     if ((r.noMaxHand || r.noMaxHandAll) && /no maximum hand size/.test(t)) return true;
     if (r.lifeFixed && /life total can'?t change/.test(t)) return true;
     if (r.byToughness && /combat damage equal to its toughness/.test(t)) return true;
@@ -701,6 +713,8 @@ function readByPrinted(e, a, def) {
     if ((r.noCountersSelf || r.noCountersEnchanted) && /can'?t have counters put on/.test(t)) return true;
     if (r.crewByToughness && /crews vehicles using its toughness/.test(t)) return true;
     if (r.noTransform && /can'?t transform/.test(t)) return true;
+    if (r.keepsDamage && /^damage isn'?t removed from [^.]+ during cleanup steps\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
+    if (r.stunStays && /^stun counters can'?t be removed from permanents your opponents control\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.defAttackers && /attacked you during their last turn/.test(t)) return true;
     if (r.exhaustAgain && /exhaust abilities as though/.test(t)) return true;
     if (def.isPermanent !== false && [e.text, a && a.text].some(x => { const u = require('./prevent_damage').readUnprev(x || '', def); return u && u.dur === 'static'; })) return true;   // def.rdUnprev (P22b)
@@ -811,7 +825,7 @@ function printed(def) {
   return {
     mayNotUntap: mnu || undefined,
     // (a sentence under "As long as …" is a conditional lock: not read here, so Conqueror's Flail no longer silences opponents unequipped)
-    locks: locksIn((staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')).split(/\n|(?<=\.) /).filter(x => (!/^as long as\b/i.test(x.trim()) || /^as long as you'?re the monarch, [^.]* can'?t attack you\b/i.test(x.trim()) || SELF_STATE_TAX.test(x.trim()))).join('\n')),
+    locks: locksIn((staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')).split(/\n|(?<=\.) /).filter(x => (!/^as long as\b/i.test(x.trim()) || /^as long as you'?re the monarch, [^.]* can'?t attack you\b/i.test(x.trim()) || SELF_STATE_TAX.test(x.trim()) || selfTappedCap(x.trim(), def))).join('\n')),
     // P44b: a card whose data files its blocking rule (def.restrictions cant_block / cant_be_blocked) is read by blkCard /
     // attCard and Table#cardBlockWhy; these words-only flags are for cards without such an entry ("can't block unless …"
     // was read as never blocking: Goblin Goon, Felhide Brawler).
@@ -834,6 +848,8 @@ function printed(def) {
     untapSelf: !hasK('cant_untap') && /(?:^|\n|\. )(?:this [a-z]+|~|it) doesn'?t untap during your untap step/i.test(text),
     untapEnchanted: !hasK('cant_untap') && /enchanted (?:creature|permanent|artifact|land) doesn'?t untap during its controller'?s untap step/i.test(text),
     vow: /enchanted creature [^.]*can'?t attack you\b/i.test(text),
+    // T33: Assault Suit, "Equipped creature … can't attack you or planeswalkers you control" (Game#mayAttackAt: the Equipment's controller)
+    vowEquip: /(?:^|\n)equipped creature [^.]*can'?t attack you\b/i.test(text) || undefined,
     noMaxHand: /\byou have no maximum hand size\b/i.test(noQuotes),
     noMaxHandAll: /(?:^|\n|\. )(?:players have|each player has) no maximum hand size\b/i.test(noQuotes),   // Anvil of Bogardan, Folio of Fancies: every player's
     // Platinum Emperion: "Your life total can't change." (Game#lifeFrozen, 119.7-119.8)
@@ -869,6 +885,12 @@ function printed(def) {
     crewByToughness: /crews vehicles using its toughness rather than its power/i.test(text),
     // Immerwolf: "Non-Human Werewolves you control can't transform." (Game#transform)
     noTransform: (m => (m ? { nonHuman: !!m[1], sub: m[2].toLowerCase().replace(/ves$/, 'f').replace(/s$/, '') } : null))(/(?:^|\n)(non-human )?([a-z]+) you control can'?t transform/i.exec(text)),
+    // T33: Ancient Adamantoise, "Damage isn't removed from this creature during cleanup steps." (514.2: Table#cleanup, Game's own
+    // cleanup keep its marked damage)
+    keepsDamage: new RegExp("(?:^|\\n)damage isn'?t removed from (?:this creature|" + name + ") during cleanup steps\\.?(?:$|\\n)", 'i').test(text) || undefined,
+    // T33: Fear of Sleep Paralysis, "Stun counters can't be removed from permanents your opponents control." (122.1d: Game#untap's
+    // stun replacement leaves the counter and the permanent stays tapped)
+    stunStays: /(?:^|\n)stun counters can'?t be removed from permanents your opponents control\.?(?: \([^)]*\))?(?:$|\n)/i.test(text) || undefined,
     // Weathered Sentinels: "can attack players who attacked you during their last turn as though it didn't have defender" (Game#mayAttackAt)
     defAttackers: /can attack players who attacked you during their last turn as though it didn'?t have defender/i.test(text),
     // Elvish Refueler: "During your turn, as long as you haven't activated an exhaust ability this turn, you may activate

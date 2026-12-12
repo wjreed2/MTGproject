@@ -26,6 +26,7 @@ function restrictionWordsOnly(e, a, def) {
   if (!/can'?t attack you\b/i.test(words)) return null;
   if (RS.locksIn(a && a.text).length) return null;                                       // a table rule (Elephant Grass's tax)
   if (def && def.isAura) { let r = null; try { r = RS.rdr(def); } catch (_) { r = null; } if (r && r.vow) return null; }   // Vow of Duty: Game#mayAttackAt
+  if (def && !def.isAura) { let r = null; try { r = RS.rdr(def); } catch (_) { r = null; } if (r && r.vowEquip) return null; }   // T33: Assault Suit (Equipment): Game#mayAttackAt
   return { part: 'words:restriction', reason: "static restriction (cant_attack) held only in words, no rule applies: " + String((a && a.text) || e.text || '').slice(0, 90) };
 }
 /** (b) a granted mana ability with a sacrifice cost. */

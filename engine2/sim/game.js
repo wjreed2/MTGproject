@@ -68,6 +68,8 @@ const PD = require('./read/prevent_damage');
 const RR = require('./read/replacement');   // P22: replacement abilities read once (a.rdRep, def.rdReps)
 const RD_GK = require('./read/grant_keyword');
 const RS = require('./read/restriction');
+// T33: "Damage isn't removed from this creature during cleanup steps" (Ancient Adamantoise, def.rdr.keepsDamage; 514.2)
+const keepsDamage = o => !!(o && !o.neutered && !o.faceDown && o.def && RS.rdr(o.def).keepsDamage);
 const SA = require('./read/spend_any');   // T1: "spend mana as though it were mana of any color" (Game#spendAnyFor)
 const RDI = require('./read/discard');   // P18: discards (Game#discard: madness, an opponent's discard replaced)
 const RL = require('./read/gain_life');   // P14: life replacements read once (e.rd.mod: twice, plus N, none, lose instead)
@@ -1732,6 +1734,7 @@ class Game {
    * sacrificed"; "Spells and abilities your opponents control can't cause you to sacrifice permanents", Sigarda.) */
   sacProtected(obj, by) {
     if (obj.def.rdSac && obj.def.rdSac.self) return true;
+    for (const h of (this.table ? this.table.games : [this])) if (h.bf.some(e => e.attachedTo === obj && e.def.rdSac && e.def.rdSac.equipped && !e.phased && !e.neutered)) return true;   // T33: Assault Suit
     if (by && by !== this) for (const o of this.bf) if (o.def.rdSac && o.def.rdSac.fromOpps && !o.phased) return true;
     return false;
   }
@@ -2580,7 +2583,10 @@ class Game {
     // from it." Every untap calls this right after untapping, so the permanent stays tapped and nothing triggers.
     list = [].concat(list).filter(o => {
       if (!o || o.zone !== 'battlefield' || o.tapped || !o.counters || !(o.counters.stun > 0)) return true;
-      o.tapped = true; o.counters.stun--; (o.home || this).dirty(); this.note(`    ${o.def.name} stays tapped: a stun counter is removed`);
+      // T33: "Stun counters can't be removed from permanents your opponents control" (Fear of Sleep Paralysis, def.rdr.stunStays):
+      // the counter stays and so does the tap (the card's reminder: "They won't untap if they have stun counters").
+      const ctl = o.home || this, T = this.table, keep = T && T.games.some(h => h !== ctl && !h.eliminated && h.bf.some(x => !x.neutered && !x.faceDown && RS.rdr(x.def).stunStays));
+      o.tapped = true; if (!keep) o.counters.stun--; ctl.dirty(); this.note(`    ${o.def.name} stays tapped: ${keep ? 'its stun counter can\'t be removed' : 'a stun counter is removed'}`);
       return false;
     });
     if (!this.listens('becomes_untapped')) return;
@@ -4099,6 +4105,7 @@ class Game {
     if (p && this.attackBar && this.attackBar.some(b => b.by === p.game && b.turn === this.turnKey)) return false;   // Sandswirl Wanderglyph
     // A Vow (Vow of Duty): an Aura of that player's on it says it can't attack them.
     if (p && p.game && p.game.bf.some(x => x.attachedTo === o && x.def.isAura && !x.neutered && RS.rdr(x.def).vow)) return false;
+    if (p && p.game && p.game.bf.some(x => x.attachedTo === o && !x.def.isAura && !x.neutered && !x.phased && RS.rdr(x.def).vowEquip)) return false;   // T33: Assault Suit
     if (p && this.cardAttackWhy(o, p)) return false;                           // P44d: "can't attack unless defending player controls an Island" …
     if (p && this.lockAttackWhy(o, p, w)) return false;                        // P54h: "Creatures with flying can't attack you"
     return true;
@@ -8172,7 +8179,7 @@ class Game {
       this.flush();
       this.cleanupHand();
       this.sacLateFlash();
-      for (const o of this.bf) { o.damage = 0; this.expireMods(o, m => m.until === 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; } }
+      for (const o of this.bf) { if (!keepsDamage(o)) o.damage = 0; this.expireMods(o, m => m.until === 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; } }
       LAY.endTurn(this);                                           // "until end of turn" shapes end with the turn (514.2)
       for (const o of this.you.exile.slice()) if (o.playableUntil && o.playableUntil <= this.turnSeq) o.playableUntil = 0;
       this.dirty(); this.flush();
