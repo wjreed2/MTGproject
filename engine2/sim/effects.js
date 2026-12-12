@@ -6007,6 +6007,16 @@ const OPS = {
     if (!g.table) return false;                 // a goldfish takes no damage
     const rd = pvRead(e, ctx);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'damage prevention not read: ' + String(rd.unread).slice(0, 80));
+    // T92: a spell's "Until end of turn, damage that would reduce your life total to less than 1 reduces it to 1 instead" (Angel's
+    // Grace): the floor for this turn (prevent.js floor reads g.floorTurn). Any other standing rule made by a SPELL did nothing and
+    // said nothing (a permanent's is read by prevent.js from def.rdPrev): a gap now.
+    if (rd.form === 'floor' && rd.dur === 'turn' && !rd.cond && ctx.src && ctx.src.def && ctx.src.def.isPermanent === false) {
+      if (ctx.announcing) return false;
+      g.floorTurn = { key: g.table.turnId(), floor: rd.floor, src: ctx.src };
+      g.note(`    until end of turn, damage can't reduce ${g.name}'s life total below ${rd.floor}`);
+      return true;
+    }
+    if (rd.form !== 'shield' && ctx.src && ctx.src.def && ctx.src.def.isPermanent === false) return ctx.announcing ? false : skip(g, ctx, 'damage prevention rule made by a spell not played: ' + String(e.text || rd.form).slice(0, 80));
     if (rd.form !== 'shield') return false;     // a standing rule: prevent.js reads it from the permanent
     const sh = { rd, h: g, obj: ctx.src || null };
     const t = rd.to, f = rd.from || {};
