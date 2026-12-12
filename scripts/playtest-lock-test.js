@@ -727,6 +727,14 @@ async function poolTests() {
     check('…as new objects each call (a deck\'s process shares nothing)', first[0] !== whole[0] && first[0].cards !== whole[0].cards);
     check('…reading only the decks up to the third readable one (four of seven)', asked === 4, asked);
     for (const n of [1, 2, 4, 6]) { const got = await D.housePoolFirst(db, n); let ok = !!got; try { assert.deepStrictEqual(got, whole.slice(0, n)); } catch (_) { ok = false; } check(`the first ${n}: the whole pool's first ${n}`, ok, got && got.map(s => s.slug)); }
+    // the lock seats a PINNED list (decks.js lockSparring): the same snapshots by slug, and a pinned deck that cannot be seated throws
+    let pinned = null; try { pinned = await D.lockSparring(db, ['weak-f', 'b', 'c']); } catch (_) { /* checked below */ }
+    let pinSame = !!pinned; try { assert.deepStrictEqual(pinned, first); } catch (_) { pinSame = false; }
+    check('pinned sparring: the very snapshots the first three by name are, weak mark and all', pinSame, pinned && pinned.map(s => s.slug));
+    const throws = async slugs => { try { await D.lockSparring(db, slugs); return false; } catch (_) { return true; } };
+    check('pinned sparring: a pinned deck the static pass cannot read throws (no fallback)', await throws(['b', 'd']));
+    check('pinned sparring: a pinned deck file that is missing throws', await throws(['b', 'no-such-deck']));
+    check('pinned sparring: the lock\'s list is the three fixed decks', D.LOCK_SPARRING.join(',') === 'edhrec-animpakal-gnomes,chulane-blink,edgar-vampires', D.LOCK_SPARRING);
     check('more seats than readable decks: not told this way (the caller reads the whole pool)', await D.housePoolFirst(db, 7) === null);
     broken = true;
     check('a database that fails: not told this way either', await D.housePoolFirst(db, 3) === null);
