@@ -229,6 +229,15 @@ function damageMod(e, a) {
   try { const b = JSON.parse(JSON.stringify(a)), x = b.effects[(a.effects || []).indexOf(e)];
     const rd = RDMG.read(x, b, {}, 'replacement', null, String(a.text || '').toLowerCase(), null, ''); return !!rd && !rd.unread && rd.form === 'replace' && !!rd.mod; } catch (_) { return false; }
 }
+// t14 (11 Dec), target_invented: "it deals that much damage to the chosen player" with "As this creature enters, choose a
+// player" on the card: read/damage.js reads the player as 'chosen' (the player chosen as it entered, Game#_entered; never a
+// target: the chosen player with hexproof still takes it). Proven: scripts/fixtures/parts/who-t14.json (Stuffy Doll, person
+// and AI; Saskia the Unyielding).
+function damageChosen(e, a, face, oracle) {
+  if (!e || e.op !== 'damage' || !/\bas (?:this|~|[a-z ,'-]+?) enters(?: the battlefield)?, choose (?:a player|an opponent)\b/.test(String(oracle || '').toLowerCase())) return false;
+  try { const b = JSON.parse(JSON.stringify(a)), x = b.effects[(a.effects || []).indexOf(e)];
+    const rd = RDMG.read(x, b, { name: face && face.face_name }, 'triggers'); return !!rd && !rd.unread && rd.player === 'chosen'; } catch (_) { return false; }
+}
 /** Check one face: { wrong: [{code, detail}], nofield: [{code, detail}] }. */
 // D3 (DET): the clause words that say who an effect is done to / by, against target.who (see checkFace).
 const WHO_OTHER = /^(?:then\s+)?(that opponent|that player|its owner|its controller|(?:the|that) (?:exiled |sacrificed |destroyed |returned )?(?:card|creature|permanent|spell)'s (?:owner|controller)|the attacking player|(?:the )?defending player|each opponent)\b(?!'s)/;
@@ -510,7 +519,7 @@ function checkFace(face, oracle, kwNames) {
     if (a.kind === 'triggered' && ev === 'draw' && /\bconnives?\b/.test(al) && !/\bdraws?\b/.test(al)) W('trigger_event', `draw, but the words say "connives": ${at.trim().slice(0, 90)}`);
     if (a.kind === 'triggered' && ev && !['saga_chapter'].includes(ev) && !kwLine && !/^\s*to solve\b/.test(al) && !/\b(?:when|whenever|at the beginning|at end|at the end|after)\b/.test(al) && !untapStep(a)) W('trigger_event', `a triggered ability (${ev}), but the words have no "when", "whenever" or "at": ${at.trim().slice(0, 90)}`);
     // a target the words never name
-    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !eventPlayer(a, e) && !eventFollow(a, e, all) && !giveChosen(e, a) && !damageMod(e, a))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
+    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !eventPlayer(a, e) && !eventFollow(a, e, all) && !giveChosen(e, a) && !damageMod(e, a) && !damageChosen(e, a, face, oracle))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
     // half a trigger: "whenever ~ attacks or becomes the target of a spell" filed as one event, with no second ability
     const two = /^(?:[^—]*—\s*)?(?:when|whenever) [^,]*?\b(attacks|blocks|enters|dies|becomes blocked|becomes tapped) or (becomes the target|attacks|blocks|dies|enters|is put into)/.exec(al.trim());
     const headOf = x => String((x && x.text) || '').toLowerCase().replace(/^[^—]*—\s*(?=when)/, '').split(',')[0];

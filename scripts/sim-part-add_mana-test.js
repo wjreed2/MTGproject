@@ -184,6 +184,7 @@ SCRIPTS.landBonus = (r, label) => {
   const S = scene({ card: r.card2, me: r.me, opp: r.opp || [], chosen: r.chosen });
   const host = S.g.bf.find(o => o.def.name === r.land);
   if (r.attach) { S.card.attachedTo = host; S.g.dirty(); }
+  if (r.monarch != null) { S.g.you.monarch = !!r.monarch; S.g.dirty(); }   // T14: Regal Behemoth's "while you're the monarch" (it makes you the monarch as it enters: false takes it away)
   const s = srcOf(S.g, host);
   check(`${label}: tapping ${r.land} offers ${r.units}`, !!s && sortU(s.units) === r.units, s && sortU(s.units));
   if (r.oppLand) { const os = S.op.sources().find(x => x.obj.def.name === r.oppLand); check(`${label}: an opponent's ${r.oppLand} offers ${r.oppUnits}`, !!os && sortU(os.units) === r.oppUnits, os && sortU(os.units)); }

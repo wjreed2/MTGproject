@@ -172,6 +172,12 @@ console.log('reading check: rules from the P42 audit');
   // t14: a damage replacement read by read/damage.js as a mod: its target_opponent is never used (Fiendish Duo)
   const FD = 'If a source would deal damage to an opponent, it deals double that damage to that player instead.';
   check('t14: a damage replacement read as a mod is not an invented target (Fiendish Duo)', codes([ab(FD, [{ op: 'damage', n: { kind: 'variable', formula: 'double that damage' }, target: { who: 'target_opponent', n_targets: 1 } }], 'replacement')], FD) === '');
+  // t14: "to the chosen player" with "As this creature enters, choose a player" on the card (Stuffy Doll): read as the chosen
+  // player, not flagged; the same words with no choice on the card still are
+  const SD = 'Whenever this creature is dealt damage, it deals that much damage to the chosen player.';
+  const sd = [ab(SD, [{ op: 'damage', n: { kind: 'variable', formula: 'that much damage' }, target: { who: 'target_player', n_targets: 1 }, text: 'it deals that much damage to the chosen player' }], 'triggered', { trigger: { event: 'dealt_damage' } })];
+  check('t14: damage to the chosen player of an "as this enters, choose a player" card (Stuffy Doll)', !codes(sd, 'As this creature enters, choose a player.\n' + SD).split(',').includes('target_invented'));
+  check('t14: …still flagged with no choice on the card', codes(sd, SD) === 'target_invented');
   // half an effect
   const IN = '{1}: This land becomes a 1/1 Phyrexian Blinkmoth artifact creature with flying and infect until end of turn.';
   // t14: a set_pt alone, read whole by read/change_type.js in its "becomes" sentence (types, subtypes, keywords): not flagged

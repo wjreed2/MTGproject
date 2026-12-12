@@ -28,6 +28,10 @@
 //   stack    [{ by: "op", src: "op:Card", text: "words" }] what is on the stack now, top first (use after hold)
 //   loyalty  { on: "me:Walker", text: "words", aim } a loyalty ability;  freeze: true — what triggers next stays on the stack
 //   ready    "me:Token" — untapped and no longer summoning sick
+//   draw "me" — that seat draws a card (dredge replaces it);  castable { "me:Card": "!retrace" } — NOT castable that way;
+//   castable with keepActive: true — whoever's turn it is stays ("during your turn");
+//   tap ["me:Card"] tapped by hand;  untapStep "me" — that seat's untap step;  counter { "me:Card": { "+1/+1": 2 } } counters put on a permanent
+//   permit   "me:Card" — the card (put in exile first) may be cast from exile this turn (then cast with mode: "exile")
 //   flash    { "me:Card": true | false } the card in hand may (not) be cast as though it had flash (person's seat: offered)
 //   skips    { "me": "Card" } no gap was recorded for that card;  castable { "me:Card": "flashback" | false }
 const sim = require('../engine2/sim');
@@ -171,7 +175,7 @@ function runRow(r) {
     } else if (st.cast) {
       const [seat] = split(st.cast), g = G(seat);
       aimPilot(g, st);
-      const o = anyRef(st.cast).zone === (st.mode === 'flashback' ? 'graveyard' : st.mode === 'exile' ? 'exile' : 'hand') ? anyRef(st.cast).o : put(st.cast, 'hand');
+      const o = anyRef(st.cast).zone === (st.mode === 'flashback' || st.mode === 'retrace' ? 'graveyard' : st.mode === 'exile' ? 'exile' : 'hand') ? anyRef(st.cast).o : put(st.cast, 'hand');
       const was = t.active; if (!st.notActive) t.active = g;
       if (!st.free) { for (let i = 0; i < 12; i++) g.you.pool.push('WUBRG'); g.you.pool.push('C', 'C'); }
       const info = g.castable(o, st.mode || 'hand');
@@ -228,6 +232,12 @@ function runRow(r) {
       const rec = h.loyaltyOptions(o).find(x => lcq(x.a.text).includes(lcq(a.text)));
       if (!rec) { check(`${tag}${a.on} can use "${a.text}"`, false, h.loyaltyOptions(o).map(x => String(x.a.text).slice(0, 40))); t.active = was; continue; }
       h.activateLoyalty(o, rec); settle(); t.active = was;
+    } else if (st.tap) { for (const k of [].concat(st.tap)) { const { g, o } = bfRef(k); if (o) { o.tapped = true; (o.home || g).dirty(); } }
+    } else if (st.draw) { const g = G(st.draw); g.draw(1); settle();
+    } else if (st.untapStep) { const g = G(st.untapStep); t.active = g; g.untapStep(); settle();
+    } else if (st.counter) { for (const [k, cs] of Object.entries(st.counter)) { const { g, o } = bfRef(k); if (!o) { check(`${tag}${k} is on the battlefield`, false); continue; } for (const [kind, n] of Object.entries(cs)) (o.home || g).addCounter(o, kind, n); } settle();
+    } else if (st.permit) {   // "me:Card" in exile may be played this turn (the permission a "you may cast it" effect gives)
+      const { g, o, zone } = anyRef(st.permit); if (!o || zone !== 'exile') { check(`${tag}${st.permit} is in exile`, false, zone); continue; } o.playableUntil = g.turnSeq;
     } else if (st.freeze) { t.running = true;
     } else if (st.ready) { for (const k of [].concat(st.ready)) { const { g, o } = bfRef(k); if (o) { o.sick = false; o.tapped = false; (o.home || g).dirty(); } }
     } else if (st.has) {
@@ -304,7 +314,7 @@ function runRow(r) {
     } else if (st.skips) {
       for (const [seat, name] of Object.entries(st.skips)) { const all = t.games.flatMap(g => [...((g.skips && g.skips.get(name)) || [])]); check(`${tag}no gap recorded for ${name}`, all.length === 0, all); }
     } else if (st.castable) {
-      for (const [k, mode] of Object.entries(st.castable)) { const { g, o } = anyRef(k); for (let i = 0; i < 10; i++) g.you.pool.push('WUBRG'); const was = t.active; t.active = g; const info = o && (mode ? g.castable(o, mode) : (g.castable(o, 'flashback') || null)); g.you.pool.length = 0; t.active = was; check(`${tag}${k} ${mode ? 'can be cast with ' + mode : "can't be cast from there"}`, mode ? !!info : !info, !!info); }
+      for (const [k, mode0] of Object.entries(st.castable)) { const not = /^!/.test(mode0 || ''), mode = not ? mode0.slice(1) : mode0; const { g, o } = anyRef(k); for (let i = 0; i < 10; i++) g.you.pool.push('WUBRG'); const was = t.active; if (!st.keepActive) t.active = g; const info = o && (mode ? g.castable(o, mode) : (g.castable(o, 'flashback') || null)); g.you.pool.length = 0; t.active = was; check(`${tag}${k} ${not ? "can't be cast with " + mode : mode ? 'can be cast with ' + mode : "can't be cast from there"}`, mode && !not ? !!info : !info, !!info); }
     } else if (st.flash) {
       // may the card in hand be cast as though it had flash (Game#flashOk); on the person's seat, is it offered at instant speed
       for (const [k, want] of Object.entries(st.flash)) {
