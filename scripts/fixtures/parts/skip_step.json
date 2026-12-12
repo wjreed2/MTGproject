@@ -376,7 +376,7 @@
   {
    "card": "Dovin, Architect of Law",
    "variation": "next: that player (target opponent of the loyalty ability)",
-   "text": "−9: Tap all permanents target opponent controls. That player skips their next untap step.",
+   "text": "\u22129: Tap all permanents target opponent controls. That player skips their next untap step.",
    "steps": [
     {
      "put": "me:Dovin, Architect of Law",
@@ -748,25 +748,115 @@
   },
   {
    "card": "Sundial of the Infinite",
-   "variation": "tail: unread (end the turn, extra-turn replacement, choice)",
-   "text": "",
+   "seats": 3,
+   "variation": "end_turn: read and played with no gap recorded; an eot pump ends with the turn",
+   "text": "{1}, {T}: End the turn. Activate only during your turn.",
    "steps": [
     {
      "put": "me:Sundial of the Infinite"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "run": "playturn:me",
+     "during": [
+      {
+       "cast": "me:Giant Growth",
+       "aim": "me:Hill Giant"
+      },
+      {
+       "activate": "me:Sundial of the Infinite"
+      }
+     ]
+    },
+    {
+     "skipped": false
+    },
+    {
+     "expect": {
+      "said:me:the turn ends": "said:me:the turn ends",
+      "noevent:me:end_step": "noevent:me:end_step"
+     }
+    },
+    {
+     "where": {
+      "me:Giant Growth": "graveyard"
+     }
+    },
+    {
+     "expect": {
+      "power:me:Hill Giant:3": "power:me:Hill Giant:3"
+     }
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Time Stop",
-   "variation": "tail: unread (end the turn, extra-turn replacement, choice)",
-   "text": "",
+   "seats": 3,
+   "variation": "end_turn: cast on an opponent's turn: THAT player's turn ends and only they discard (WHO)",
+   "text": "End the turn.",
    "steps": [
     {
-     "put": "me:Time Stop"
+     "handCards": {
+      "me": [
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island"
+      ],
+      "op": [
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island"
+      ],
+      "op2": [
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island"
+      ]
+     }
+    },
+    {
+     "run": "playturn:op",
+     "during": [
+      {
+       "cast": "me:Time Stop"
+      }
+     ]
+    },
+    {
+     "where": {
+      "me:Time Stop": "exile"
+     }
+    },
+    {
+     "expect": {
+      "said:op:the turn ends": "said:op:the turn ends",
+      "noevent:op:end_step": "noevent:op:end_step",
+      "hand:op:7": "hand:op:7",
+      "hand:me:9": "hand:me:9",
+      "hand:op2:9": "hand:op2:9"
+     }
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Fatespinner",
@@ -778,6 +868,327 @@
     }
    ],
    "unreadOk": true
+  },
+  {
+   "card": "Sundial of the Infinite",
+   "seats": 3,
+   "variation": "end_turn: end the turn (723.1): straight to the cleanup step, no end step; the active player discards to seven",
+   "steps": [
+    {
+     "put": "me:Sundial of the Infinite"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island"
+      ],
+      "op": [
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island"
+      ]
+     }
+    },
+    {
+     "run": "playturn:me",
+     "during": [
+      {
+       "activate": "me:Sundial of the Infinite"
+      }
+     ]
+    },
+    {
+     "expect": {
+      "said:me:the turn ends": "said:me:the turn ends",
+      "noevent:me:end_step": "noevent:me:end_step",
+      "hand:me:7": "hand:me:7",
+      "hand:op:9": "hand:op:9",
+      "out:me:no": "out:me:no"
+     }
+    },
+    {
+     "where": {
+      "me:Sundial of the Infinite": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Time Stop",
+   "seats": 3,
+   "variation": "end_turn: cast by another player on the active player's turn: every spell on the stack is exiled (this one too); only the active player discards (WHO)",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island"
+      ],
+      "op2": [
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island"
+      ]
+     }
+    },
+    {
+     "run": "playturn:me",
+     "during": [
+      {
+       "cast": "me:Giant Growth",
+       "hold": true,
+       "aim": "me:Hill Giant"
+      },
+      {
+       "cast": "op2:Time Stop"
+      }
+     ]
+    },
+    {
+     "where": {
+      "me:Giant Growth": "exile",
+      "op2:Time Stop": "exile"
+     }
+    },
+    {
+     "expect": {
+      "said:me:the turn ends": "said:me:the turn ends",
+      "noevent:me:end_step": "noevent:me:end_step",
+      "hand:me:7": "hand:me:7",
+      "hand:op2:9": "hand:op2:9"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Glorious End",
+   "seats": 3,
+   "variation": "end_turn: the rest of the spell still happens (a delayed trigger at the next end step: the player loses then, not the others)",
+   "steps": [
+    {
+     "run": "playturn:me",
+     "during": [
+      {
+       "cast": "me:Glorious End"
+      }
+     ]
+    },
+    {
+     "where": {
+      "me:Glorious End": "exile"
+     }
+    },
+    {
+     "expect": {
+      "said:me:the turn ends": "said:me:the turn ends",
+      "noevent:me:end_step": "noevent:me:end_step",
+      "out:me:no": "out:me:no"
+     }
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "run": "turn:op2"
+    },
+    {
+     "expect": {
+      "out:me:no": "out:me:no",
+      "out:op:no": "out:op:no",
+      "out:op2:no": "out:op2:no"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "out:me:yes": "out:me:yes",
+      "out:op:no": "out:op:no",
+      "out:op2:no": "out:op2:no"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ultima",
+   "seats": 3,
+   "variation": "end_turn: after another effect of the same spell (destroy all artifacts and creatures, then end the turn)",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "run": "playturn:me",
+     "during": [
+      {
+       "cast": "me:Ultima"
+      }
+     ]
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "op:Hill Giant": "graveyard",
+      "me:Ultima": "exile"
+     }
+    },
+    {
+     "expect": {
+      "said:me:the turn ends": "said:me:the turn ends",
+      "noevent:me:end_step": "noevent:me:end_step"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hurkyl's Final Meditation",
+   "seats": 3,
+   "variation": "end_turn: after another effect of the same spell (return all nonland permanents)",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "run": "playturn:me",
+     "during": [
+      {
+       "cast": "me:Hurkyl's Final Meditation"
+      }
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand",
+      "me:Hurkyl's Final Meditation": "exile"
+     }
+    },
+    {
+     "expect": {
+      "said:me:the turn ends": "said:me:the turn ends",
+      "noevent:me:end_step": "noevent:me:end_step"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Discontinuity",
+   "seats": 3,
+   "variation": "end_turn: cast by another player on the active player's turn: it is the active player's turn that ends, only they discard (WHO)",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island"
+      ],
+      "op": [
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island",
+       "Island"
+      ]
+     }
+    },
+    {
+     "run": "playturn:me",
+     "during": [
+      {
+       "cast": "op:Discontinuity"
+      }
+     ]
+    },
+    {
+     "where": {
+      "op:Discontinuity": "exile"
+     }
+    },
+    {
+     "expect": {
+      "said:me:the turn ends": "said:me:the turn ends",
+      "noevent:me:end_step": "noevent:me:end_step",
+      "hand:me:7": "hand:me:7",
+      "hand:op:9": "hand:op:9"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Day's Undoing",
+   "seats": 3,
+   "variation": "end_turn: \"if it's your turn, end the turn\" (the branch holds the condition)",
+   "steps": [
+    {
+     "run": "playturn:me",
+     "during": [
+      {
+       "cast": "me:Day's Undoing"
+      }
+     ]
+    },
+    {
+     "where": {
+      "me:Day's Undoing": "exile"
+     }
+    },
+    {
+     "expect": {
+      "said:me:the turn ends": "said:me:the turn ends",
+      "noevent:me:end_step": "noevent:me:end_step",
+      "hand:me:7": "hand:me:7",
+      "hand:op:7": "hand:op:7",
+      "hand:op2:7": "hand:op2:7"
+     }
+    }
+   ]
   }
  ]
 }

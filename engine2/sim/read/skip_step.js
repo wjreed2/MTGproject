@@ -7,11 +7,13 @@
 //                     made: the player's next turn)
 //          'static'   a permanent's rule: "skip your draw step" (rd.who 'you'), "players skip their untap steps" (rd.who 'all')
 //          'extra_upkeep'  "that player gets an additional upkeep step after this step" (Paradox Haze, filed here)
+//          'end_turn' "end the turn" (723, T68): Sundial of the Infinite, Time Stop, Ultima ("if it's your turn, end the turn":
+//                     the branch holds the condition). Table#run ends the turn once the spell or ability has resolved.
 //   step   'untap' | 'upkeep' | 'draw' | 'combat' (the next combat phase) | 'all_combat' (every combat phase of the next turn)
 //          | 'combat_now' (the next combat phase this turn) | 'turn'
 //   who    'you' | 'target_player' | 'target_opponent' | 'each_opponent' | 'that_player' | 'all'
 //   n      how many (a number)
-//   unread the words, when not understood (the handler records a gap and does nothing): "end the turn" (723), extra-turn
+//   unread the words, when not understood (the handler records a gap and does nothing): "may end the turn" (Obeka), extra-turn
 //          replacements ("skips that turn instead"), draw replacements, choices (Fatespinner), conditions.
 
 const { lc, num, assign, sentences } = require('./clauses');
@@ -30,6 +32,7 @@ function readWords(s, kind, e) {
   }
   // a replacement (614.10): "if a player / an opponent would begin an extra turn, that player skips that turn instead"
   if ((m = /^if (a player|an opponent) would begin an extra turn, that player skips that turn instead$/.exec(s))) return { form: 'skip_extra', who: m[1] === 'a player' ? 'all' : 'opp' };
+  if ((m = /^(if it'?s your turn, )?end the turn$/.exec(s))) return m[1] ? { form: 'end_turn', yourTurn: true } : { form: 'end_turn' };   // (the condition: a branch, read again by the handler)
   if (/^skip the untap step of that turn$/.test(s)) return { form: 'next', who: 'you', step: 'untap', n: 1 };
   if ((m = /^(?:(.*?) )?skips? (?:their|your) next (?:(two|three|four|five|\d+) )?(untap step|upkeep|draw step|combat phase|turn)s?( this turn)?$/.exec(s))) {
     const who = WHO.find(([re]) => re.test(m[1] || '')); if (!who) return null;

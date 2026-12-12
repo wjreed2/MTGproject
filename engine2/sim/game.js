@@ -1797,7 +1797,11 @@ class Game {
     if (this.umbraSave(obj, regen)) return false;                                // umbra armor (702.89a)
     if (regen && this.regenerate(obj)) return false;
     if (!regen && obj.dmgShield && obj.dmgShield.n > 0 && this.regenerate(obj)) return false;   // Pyramids: not regeneration, so "can't be regenerated" doesn't stop it
-    this.move(obj, 'graveyard', { commanderChoice: true }); return true;   // a commander: its owner may move it to the command zone (903.9a)
+    // T72: who destroyed it, for "whenever a spell or ability an opponent controls destroys …" (Karmic Justice): the controller
+    // of the spell or ability resolving now (Table#resolving); a state-based destruction has none (Game#_emit evt.destroyedBy)
+    obj.destroyedByNow = (this.table && this.table.resolving && this.table.resolving.g) || null;
+    try { this.move(obj, 'graveyard', { commanderChoice: true }); } finally { obj.destroyedByNow = null; }
+    return true;   // a commander: its owner may move it to the command zone (903.9a)
   }
   /**
    * A replacement of this draw (def.rdReps.draw: who, cond, may, effect): 'skip', { n, lose } (draw that many instead), or
@@ -2800,6 +2804,7 @@ class Game {
     if (event === 'dies' && payload && payload.obj && this.etbLocked(payload.obj, true)) return;      // Hushbringer: "or dying"
     const evt = payload || {};
     evt.event = event; evt.controller = evt.controller || 'you';
+    if ((event === 'ltb' || event === 'dies') && evt.obj && evt.obj.destroyedByNow && evt.destroyedBy == null) evt.destroyedBy = evt.obj.destroyedByNow;   // T72 (Game#destroy)
     // P27: things leaving at the same time (603.10a; Table/Game lookBack): one batch, for "one or more" / "two or more" heads
     if (LEAVE_EVTS.has(event) && evt.obj && evt.objMoves == null) evt.objMoves = evt.obj.moves;   // P27: "return it" finds this object only (400.7)
     if (LEAVE_EVTS.has(event) && evt.obj && !evt.fwd) { const T1 = this.table || this; if (T1.lookBack) { evt.batch = T1.lookBack; (T1.lookBack.events = T1.lookBack.events || []).push({ obj: evt.obj, event, g: this, to: evt.to, from: evt.from }); } }
@@ -3348,6 +3353,8 @@ class Game {
     if (x === false) return null;
     const { src, rec, evt } = x || q;
     const ctx = { src, evt, trigger: true, abilityText: rec.a.text || '', triggerRec: rec };
+    // T72: "… an opponent controls destroys …, … that opponent …" (Karmic Justice): that opponent is the destroyer (read/trigger_leave.js byOpp)
+    if (evt && evt.destroyedBy && rec.a.trigger && rec.a.trigger.rdLeave && rec.a.trigger.rdLeave.byOpp) ctx.evt = Object.assign({}, evt, { opp: this.opps.find(p => p.game === evt.destroyedBy) || evt.opp });
     // P31d: "whenever you discard one or more cards ... that many": the batch's count of that kind, as it is now (the whole batch)
     if (evt && evt.dBatch && rec.a.trigger.rdDiscard && rec.a.trigger.rdDiscard.some) ctx.evt = Object.assign({}, evt, { amount: TDIS.batchCount(rec.a.trigger.rdDiscard, evt) });
     if (evt && evt.tkBatch && rec.a.trigger.rdTok && rec.a.trigger.rdTok.n !== 1) ctx.evt = Object.assign({}, evt, { amount: P31F.token_created.batchCount(this, rec.a.trigger.rdTok, evt) });   // P31f: "that many" tokens of the batch
@@ -3981,6 +3988,18 @@ class Game {
       if (one) return n;
     }
     return n;
+  }
+  /** T67: the number of each instance of a numbered keyword this player's statics give the spell `obj` ("Spells you cast have
+   *  ripple 4", Thrumming Stone: [4]). */
+  spellKwParams(obj, kw, from) {
+    const out = [];
+    for (const src of this.bf) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue;
+      const rd = RD_GK.read(e, rec.a, src.def);
+      if (rd.form !== 'spell_kw' || rd.kw !== kw || !(rd.n > 0) || src.neutered || src.blank || !this.active(src, rec)) continue;
+      if (this.spellFits(obj, rd.spell, from)) out.push(rd.n);
+    }
+    return out;
   }
   /** Does the spell `obj` (cast from `from`) fit a spell grant's `spell` ({ type, non, sub, commander, mvMin, from, first })? */
   spellFits(obj, sp, from) {
@@ -5086,7 +5105,7 @@ class Game {
       if (alt && P50_ALT.has(mode) && d.keywords.has(mode)) { const ac = RKW.altCost(d, mode); if (ac) base = parseCost(ac.mana);
         if (ac && ac.cut === 'commanderMv') { const mv = Math.max(0, ...[this.commander, this.commander2].filter(c => c && (c.zone === 'battlefield' || c.zone === 'command')).map(c => c.def.mv || 0)); base = Object.assign({}, base, { generic: Math.max(0, base.generic - mv), pips: base.pips.slice() }); } } }   // (unread: Game#castable refuses)   // granted flashback / escape: its mana cost or the grant's   // granted flashback: its mana cost
     if (mode === 'mutate') { const ru = RKW.kw(d, 'mutate'); if (ru && ru.cost) base = parseCost(ru.cost); }   // K6b: the cost read/keyword.js reads
-    if (mode === 'mayhem') { const rm = RKW.kw(d, 'mayhem'); base = parseCost(rm && rm.cost); }
+    if (mode === 'mayhem') { const rm = RKW.kw(d, 'mayhem'); base = rm && rm.cost ? parseCost(rm.cost) : this.grantedMayhem() ? cloneCost(d.cost) : parseCost(rm && rm.cost); }   // T67: granted (Green Goblin): its mana cost
     if (RETURN_ALT.has(mode)) { const rr = RKW.kw(d, mode); base = parseCost(rr && !rr.unread && rr.cost); }   // POOLA   // K6b: the cost read/keyword.js reads
     if (mode === 'free') base = obj.paidAs || parseCost('');                    // a cost the game names (a prepared spell, sneak): taxes and reductions below still apply
     if (mode === 'harmonize' || mode === 'freerunning') base = parseCost(d[mode] || '');      // K7b: paid rather than its mana cost
@@ -5395,7 +5414,8 @@ class Game {
       // one's counter mode is checked with its modes (legalModes)
       // (several counters: "counter target creature spell … if the gift was promised, instead counter target spell" (Long
       // River's Pull): any one of them with something to aim at will do)
-      const css = [], walkC = es => { for (const e of es || []) if (e) { if (e.op === 'counter_spell') css.push(e); else if (e.op === 'branch') walkC(e.sub); } };
+      // (T72: "counter that spell" is no target of its own; Invert Polarity's target is its gain_control's, form 'spell')
+      const css = [], walkC = es => { for (const e of es || []) if (e) { if ((e.op === 'counter_spell' && !(e.rd && e.rd.form === 'that')) || (e.op === 'gain_control' && e.rd && e.rd.form === 'spell')) css.push(e); else if (e.op === 'branch') walkC(e.sub); } };
       for (const r of d.statics) walkC(r.a.effects);
       if (css.length && !css.some(e => this.targetsAvailable([e], obj))) return null; }
     if (d.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') { if (!d.alternative.some(a => a.name === 'suspend') && !d.splice) this.skip(d.name, 'no mana cost (special cast only) — never cast'); return null; }
@@ -5793,6 +5813,12 @@ class Game {
         if (!this.table.stack.some(it => it.obj !== obj && (it.kind !== 'spell' || (it.obj && it.obj.zone === 'stack')) && effects.counterFits(e, it, this))) return false;
         continue;
       }
+      // T72: "gain control of target spell" (read/gain_control.js form 'spell'): a spell on the stack other than this one
+      if (e.op === 'gain_control' && e.rd && e.rd.form === 'spell') {
+        if (!this.table) continue;
+        if (!this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj !== obj && it.obj.zone === 'stack' && (e.rd.kind !== 'noncreature' || !it.obj.def.types.has('creature')))) return false;
+        continue;
+      }
       const f = e.target && e.target.object;
       if (!f || !e.target.n_targets || e.target.up_to || f.all || f.or_self || !/\btarget\b/i.test(String(e.text || (o2 && o2.words) || f.text || 'target'))) continue;
       const tys = f.types || [];
@@ -6148,6 +6174,7 @@ class Game {
     // Ripple N (702.60a, POOLA): as it is cast (like cascade here, at once): its controller may reveal the top N cards, may
     // cast any with the same name without paying their mana costs, and puts the rest on the bottom (Game#ripple).
     { const rr = !info.copy ? RKW.kw(d, 'ripple') : null; if (rr && rr.param > 0) for (let i = 0; i < (rr.n || 1) && !this.over; i++) this.ripple(obj, rr.param); }
+    if (!info.copy) for (const n of this.spellKwParams(obj, 'ripple', castFrom)) if (!this.over) this.ripple(obj, n);   // T67: "Spells you cast have ripple 4" (Thrumming Stone; 702.60b each instance)
     { const n = cascadeCount(d) + this.spellKwCount(obj, 'cascade', castFrom) + this.spellGrantsNow(obj, 'cascade', castFrom); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });
     this.casting = null;
@@ -8044,20 +8071,37 @@ class Game {
   mayhemOk(obj) {
     if (!obj || obj.zone !== 'graveyard' || !this.you.graveyard.includes(obj) || obj.def.isLand) return false;
     const r = RKW.kw(obj.def, 'mayhem');
-    return !!(r && r.cost) && obj.discardKey === (this.table ? this.table.turnId() : this.turnKey);
+    return (!!(r && r.cost) || this.grantedMayhem()) && obj.discardKey === (this.table ? this.table.turnId() : this.turnKey);
+  }
+  /** T67: does a static of this player's give each nonland card in their graveyard mayhem for its mana cost (Green Goblin)? */
+  grantedMayhem() {
+    for (const src of this.bf) if (!src.neutered && !src.blank) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op === 'grant_keyword' && RD_GK.read(e, rec.a, src.def).form === 'gy_mayhem' && this.active(src, rec)) return true;
+    }
+    return false;
   }
   ninjutsuOptions() {
     if (!this.combat || !this.combat.attackers.length || (this.table && this.table.splitSecond())) return [];
     const cands = this.you.hand.filter(o => o.def.ninjutsu);
+    // T67: "Each creature card in your hand has ninjutsu {2}{U}{B}" (Satoru Umezawa; read/grant_keyword.js form 'hand_ninjutsu'):
+    // one more ninjutsu ability for each creature card in hand (a card with its own has both: each is offered)
+    const granted = [];
+    for (const src of this.bf) if (!src.neutered && !src.blank) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue; const rd = RD_GK.read(e, rec.a, src.def);
+      if (rd.form === 'hand_ninjutsu' && rd.cost && this.active(src, rec)) granted.push(parseCost(rd.cost));
+    }
+    const extra = [];
+    if (granted.length) for (const o of this.you.hand) if (o.def.isCreature) for (const gc of granted) extra.push({ obj: o, base: gc });
     if (this.commander && this.commander.zone === 'command' && this.commander.def.ninjutsu && this.commander.def.ninjutsu.commander) cands.push(this.commander);
     // Ninja Teen at level 3: creature cards in your graveyard have sneak, castable from there.
     const gyS = this.bf.find(o => o.def.gySneak && !o.neutered && (o.level || 1) >= 3);
     if (gyS) for (const o of this.you.graveyard) if (o.def.isCreature) cands.push(o);
     const out = [];
-    for (const obj of cands) {
+    for (const it of cands.map(obj => ({ obj })).concat(extra)) {
+      const obj = it.obj;
       if (obj.def.isLegendary && this.bf.some(o => o.def.name === obj.def.name)) continue;
-      const base = obj.zone === 'graveyard' ? gyS.def.gySneak.cost : obj.def.ninjutsu.cost;
-      const sneak = obj.zone === 'graveyard' || !!obj.def.ninjutsu.sneak;
+      const base = it.base || (obj.zone === 'graveyard' ? gyS.def.gySneak.cost : obj.def.ninjutsu.cost);
+      const sneak = !it.base && (obj.zone === 'graveyard' || !!obj.def.ninjutsu.sneak);
       // Sneak casts the card (a spell: what taxes or cheapens spells applies); ninjutsu is an activated ability.
       let cost;
       if (sneak) cost = this.namedCost(obj, base); else { cost = cloneCost(base); cost.generic = Math.max(0, cost.generic - this.abilityCut('ninjutsu')); }
@@ -8363,6 +8407,42 @@ class Game {
     this.dirty();
   }
   yourTurn(extra) {
+    // "End the turn" (723.1, T68): Table#run throws once the spell or ability that said it has resolved; the turn goes
+    // straight to its cleanup step (no end step: its triggers do not happen, a "next end step" waits for the next one).
+    const T0 = this.table; if (T0) T0.inTurn = (T0.inTurn || 0) + 1;
+    try { this._turnSteps(extra); } catch (err) { if (!err || !err.endTurn) throw err; this._endTheTurn(err); }
+    finally { if (T0) T0.inTurn--; }
+    if (!this.over) {
+      this.cleanupHand();
+      this.sacLateFlash();
+      for (const o of this.bf) { if (!keepsDamage(o)) o.damage = 0; this.expireMods(o, m => m.until === 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; } }
+      LAY.endTurn(this);                                           // "until end of turn" shapes end with the turn (514.2)
+      for (const o of this.you.exile.slice()) if (o.playableUntil && o.playableUntil <= this.turnSeq) o.playableUntil = 0;
+      this.dirty(); this.flush();
+    }
+    this.emptyPool();
+    this._endTurnStats();
+  }
+  /**
+   * 723.1a-b: every object on the stack is exiled (the one that ended the turn too), state-based actions are checked, no
+   * triggered ability is put on the stack; the phase or step being played stops (combat with it).
+   */
+  _endTheTurn(err) {
+    const T = this.table, it = err.item;
+    if (T) {
+      const items = T.stack.slice(); if (it && !items.includes(it)) items.push(it);
+      T.stack.length = 0; T.holder = null; T.fights = null;
+      for (const x of items) if (x.kind === 'spell' && !x.copy && x.obj && x.obj.zone === 'stack') x.g.move(x.obj, 'exile');   // (the resolving one: ctx.selfExile)
+      for (const h of T.games) h.queue.length = 0;
+      for (const h of T.games) if (!h.eliminated) { h.combat = null; h.dirty(); h.sba(); }
+      for (const h of T.living()) if (h.you.life <= 0) T.eliminate(h, 'life total reached 0');
+      for (const h of T.games) h.queue.length = 0;
+    }
+    this.combat = null; this.phaseQ = null;
+    this.note(`    the turn ends${err.endTurn && err.endTurn.by ? ' (' + err.endTurn.by.name + ')' : ''}: the stack is exiled`);
+    this._phase('end');
+  }
+  _turnSteps(extra) {
     this.turnSeq = (this.turnSeq || 0) + 1; this.turnKey = 'y' + this.turnSeq; this.extraTurnNow = !!extra;
     this.turnDamage = 0; this.turnCasts = 0; this.turnMana = 0;
     this._phase('untap');
@@ -8392,7 +8472,7 @@ class Game {
     if (this.skipsStep('draw')) this.note('draw step skipped');
     else { this.emit('draw_step'); this.draw(1, { drawStep: true }); }
     this.flush();
-    if (this.over) return this._endTurnStats();
+    if (this.over) return;
     this.phaseQ = ['combat', 'main2'];                                           // the phases after main 1 (500.8); extra ones go in as main 1 makes them
     this._phase('main1');
     this.runAtMain(false);                                                       // "…at the beginning of your next main phase" (Mana Drain)
@@ -8426,15 +8506,7 @@ class Game {
       if (this.you.monarch && !this.over) { this.note('    monarch: draw a card'); this.draw(1); this.flush(); }
       this.runAt(this.endStep);
       this.flush();
-      this.cleanupHand();
-      this.sacLateFlash();
-      for (const o of this.bf) { if (!keepsDamage(o)) o.damage = 0; this.expireMods(o, m => m.until === 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; } }
-      LAY.endTurn(this);                                           // "until end of turn" shapes end with the turn (514.2)
-      for (const o of this.you.exile.slice()) if (o.playableUntil && o.playableUntil <= this.turnSeq) o.playableUntil = 0;
-      this.dirty(); this.flush();
     }
-    this.emptyPool();
-    this._endTurnStats();
   }
   _endTurnStats() {
     const t = this.turn - 1, s = this.stats;

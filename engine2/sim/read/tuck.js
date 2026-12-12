@@ -106,6 +106,9 @@ function classify(e, rd, w0, at, a, def) {
   // still in exile (a card cast this way has left exile; form 'exiled' moves only those still there), each into its owner's
   // library (400.3); in a random order nobody chooses, so who "puts" them changes nothing
   if (EXILED_NOT_CAST.test(w) && sibling(a, e, 'exile') && sibling(a, e, 'play_from_zone')) return set('exiled', { pos: 'bottom', order: 'random' });
+  // T69: "Exile any number of cards from your hand face down. … Then look at the exiled cards and put them on top of your library
+  // in any order" (Scroll Rack): the cards this ability exiled (ctx.exiled), in the order their owner chooses (form 'exiled')
+  if (/^put them on top of your library in any order$/.test(w) && sibling(a, e, 'exile') && /\bexile any number of cards from your hand face down\b[^]*\bthen look at the exiled cards and put them\b/.test(at)) return set('exiled', { pos: 'top', order: 'any' });
   // T56: "Put the rest / each other card exiled this way / the other cards exiled this way on the bottom of your library in a
   // random order" after an exile UNTIL a card (Jodah, Codie, Invasion of Alara) and a cast from among them, nothing looked at
   // or revealed: the rest are the cards this ability exiled still in exile (form 'exiled'); read before as 'rest' (cards still
