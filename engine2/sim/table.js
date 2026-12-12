@@ -440,7 +440,7 @@ class Table {
         if (o.neutered || o.faceDown) continue;
         if (l.enchanted) { if (o.enchantsPlayer === g) out.push({ l, s, o }); continue; }   // a Curse: only the enchanted player
         if (l.you) { if (s === g) out.push({ l, s, o }); continue; }                         // P44c: Moderation binds its controller only
-        if (s === g && !l.all) continue; if (l.untapped && o.tapped) continue; out.push({ l, s, o });
+        if (s === g && !l.all) continue; if (l.untapped && o.tapped) continue; if (l.tapped && !o.tapped) continue; out.push({ l, s, o });
       }
     }
     this._lk.by.set(g, out);

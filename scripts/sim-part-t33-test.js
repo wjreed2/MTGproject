@@ -112,5 +112,31 @@ row('Assault Suit: can\'t be sacrificed', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+// ── Mirri, Weatherlight Duelist: "As long as Mirri is tapped, no more than one creature can attack you each combat" ─────────
+// read/restriction.js LOCKS attack_cap with tapped (rdr.locks via selfTappedCap; Table#locksOn, Table#capAttackers)
+console.log('Mirri: an attack cap while tapped (read/restriction.js attack_cap tapped)');
+for (const tapped of [true, false]) row('Mirri tapped ' + tapped, () => {
+  const H = mk({ me: ['Mirri, Weatherlight Duelist'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const m = H.put('me:Mirri, Weatherlight Duelist'); H.put('op:Hill Giant'); H.put('op:Gray Ogre');
+  m.tapped = tapped; H.t.games.forEach(g => g.dirty());
+  H.G('me').pilot.chooseBlocks = () => new Map();
+  H.turn('op', { attack: [['op:Hill Giant', 'me'], ['op:Gray Ogre', 'me']] });
+  const life = ['me', 'op', 'op2'].map(x => H.G(x).you.life);
+  if (tapped) check('Mirri tapped: seat 2 sends both at you; only one may (Hill Giant, 3), the other goes at seat 3 (Gray Ogre, 2) (WHO)', life[0] === 37 && life[2] === 38, life);
+  else check('Mirri untapped: both attack you (5)', life[0] === 35 && life[2] === 40, life);
+  check('Mirri: no gaps', H.skips().length === 0, H.skips());
+});
+row('Mirri: the person\'s seat may not declare two attackers at Mirri\'s controller', () => {
+  const H = mk({ me: ['Hill Giant', 'Gray Ogre'], op: ['Mirri, Weatherlight Duelist'], op2: [] }, { cards });
+  const m = H.put('op:Mirri, Weatherlight Duelist'); m.tapped = true; H.put('me:Hill Giant'); H.put('me:Gray Ogre');
+  const g = H.G('me'), at = g.opps.find(q => q.game === H.G('op')), at2 = g.opps.find(q => q.game === H.G('op2'));
+  const hg = H.ref('me:Hill Giant').o, go = H.ref('me:Gray Ogre').o;
+  H.t.games.forEach(x => x.dirty());
+  check('Mirri tapped: two at its controller is refused', !!H.t.attackCapWhy(g, new Map([[hg, at], [go, at]])), H.t.attackCapWhy(g, new Map([[hg, at], [go, at]])));
+  check('Mirri tapped: one at its controller and one at seat 3 is allowed', !H.t.attackCapWhy(g, new Map([[hg, at], [go, at2]])));
+  m.tapped = false; H.t.games.forEach(x => x.dirty()); H.t.epoch = (H.t.epoch || 0) + 1;
+  check('Mirri untapped: two at its controller is allowed', !H.t.attackCapWhy(g, new Map([[hg, at], [go, at]])));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -83,6 +83,9 @@ const LOCKS = [
   // counts the creatures attacking its controller), "No more than two creatures can attack each combat" (Caverns of Despair:
   // every player). Table#attackCapWhy (the person) / Table#capAttackers (the AI).
   [/(?:^|\n|\. )no more than (two|three|four|five|\d+) creatures can attack (you )?each combat\.?(?:$|\n)/i, m => ({ kind: 'attack_cap', n: NUM[m[1].toLowerCase()] || +m[1], atYou: !!m[2], all: !m[2] })],
+  // T33: Mirri, Weatherlight Duelist, "As long as Mirri is tapped, no more than one creature can attack you each combat" (the cap
+  // above, only while the permanent is tapped: Table#locksOn)
+  [/(?:^|\n)as long as [^,.\n]+ is tapped, no more than (one|two|three|four|five|\d+) creatures? can attack you each combat\.?(?:$|\n)/i, m => ({ kind: 'attack_cap', n: NUM[m[1].toLowerCase()] || +m[1], atYou: true, all: false, tapped: true })],
   [/no more than one creature can block each combat/i, () => ({ kind: 'one_blocker', all: true })],
   // P54h: "<creatures> can't attack you [or planeswalkers you control]." (Blazing Archon, Sandwurm Convergence, Reverence, Form of
   // the Dragon, Teferi's Moat, Elephant Grass's black line, Combat Calligrapher, Eriette; Queen Mother Ramonda "as long as you're
@@ -200,6 +203,14 @@ function oneSpellTypes(w) { const t = lc(w).trim(); if (!t) return []; return [t
 // state (untapped / attacking, Table#locksOn, Table#blockTax), so these "As long as" lines are locks; the block tax is about
 // other creatures, never this one's own "can't block".
 const SELF_STATE_TAX = /^as long as (?:this creature|~) is (?:untapped, creatures can'?t attack you\b|attacking, creatures can'?t block unless (?:its|their) controller pays\b)/i;
+// T33: "As long as <this permanent> is tapped, no more than one creature can attack you each combat" (Mirri, Weatherlight Duelist):
+// the subject is the permanent itself (its name, its first name, "this creature", ~)
+function selfTappedCap(x, def) {
+  const m = /^as long as ([^,.]+) is tapped, no more than \w+ creatures? can attack you each combat\.?$/i.exec(x);
+  if (!m) return false;
+  const nm = String((def && def.name) || '').split(' // ')[0].toLowerCase(), subj = m[1].toLowerCase();
+  return subj === 'this creature' || subj === '~' || subj === nm || (!!nm && subj === nm.split(',')[0].trim());
+}
 const SELF_STATE_TAX_G = /as long as (?:this creature|~) is attacking, creatures can'?t block unless (?:its|their) controller pays \{\d+\} for each of those creatures\.?/gi;
 function locksIn(text) { const out = [], t = String(text || ''); if (!t) return out; for (const [re, fn] of LOCKS) { const m = re.exec(t); const l = m && fn(m, t); if (l) out.push(l); } return out.filter((l, i) => !out.slice(0, i).some(x => x.kind === l.kind && !!x.all === !!l.all && !!x.enchanted === !!l.enchanted)); }
 // A line's table rules read a restriction of kind k: a "can't attack you" lock reads only the attack half (Storm, Windrider's
@@ -811,7 +822,7 @@ function printed(def) {
   return {
     mayNotUntap: mnu || undefined,
     // (a sentence under "As long as …" is a conditional lock: not read here, so Conqueror's Flail no longer silences opponents unequipped)
-    locks: locksIn((staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')).split(/\n|(?<=\.) /).filter(x => (!/^as long as\b/i.test(x.trim()) || /^as long as you'?re the monarch, [^.]* can'?t attack you\b/i.test(x.trim()) || SELF_STATE_TAX.test(x.trim()))).join('\n')),
+    locks: locksIn((staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')).split(/\n|(?<=\.) /).filter(x => (!/^as long as\b/i.test(x.trim()) || /^as long as you'?re the monarch, [^.]* can'?t attack you\b/i.test(x.trim()) || SELF_STATE_TAX.test(x.trim()) || selfTappedCap(x.trim(), def))).join('\n')),
     // P44b: a card whose data files its blocking rule (def.restrictions cant_block / cant_be_blocked) is read by blkCard /
     // attCard and Table#cardBlockWhy; these words-only flags are for cards without such an entry ("can't block unless …"
     // was read as never blocking: Goblin Goon, Felhide Brawler).
