@@ -56,8 +56,31 @@ const num = w => (WORD[w] != null ? WORD[w] : /^\d+$/.test(w || '') ? +w : null)
 // (an ability word before the condition is only a name: "Metalcraft — If you control three or more artifacts", 207.2c)
 const norm = t => lc(t).trim().replace(/[.,]$/, '').replace(/^(?!addendum\b)[a-z][a-z' -]*? — (?=if |as long as |unless |there |you )/, '');
 
+/** T16: the event of a "whenever <h> this turn" delayed trigger, or null (not read: the condition stays words). */
+function turnWhen(once, h, raw) {
+  // "Choose target opponent. Whenever a creature you control deals combat damage to that player this turn, …" (Great Train
+  // Heist): about the opponent the effect targets (effects.js announce picks it; the trigger hears only that player)
+  const tp = /^(a creature you control deals|one or more creatures you control deal) combat damage to that player$/.exec(h);
+  if (tp) { const rm = /^whenever (.+?) to that player this turn[.,]?$/i.exec(String(raw || '').trim()); return rm ? { k: 'turn_when', event: 'deal_combat_damage', head: 'Whenever ' + rm[1] + ' to a player', once: false, thatPlayer: true } : null; }
+  if (/\b(?:that|target|it|its|this|those|chosen|the)\b/.test(h)) return null;
+  let event = null;
+  if (once) { if (h === 'attack') event = 'you_attack'; }
+  else if (/^(?:a|an|another|one or more) [a-z ]+? (?:you control )?enters?$/.test(h)) event = 'etb';
+  else if (/^you cast (?:a|an) (?:[a-z]+ )?spell$/.test(h)) event = 'cast_spell';
+  else if (/^(?:a|an) (?:[a-z]+ )?(?:creature|[a-z]+ you control) attacks$/.test(h)) event = 'attack';
+  else if (/^(?:a|an|another) (?:[a-z]+ )?creature dies$/.test(h)) event = 'dies';
+  else if (h === 'you gain life') event = 'lifegain';
+  else if (/^(?:a creature you control deals|one or more creatures you control deal) combat damage to (?:a player|one or more players)$/.test(h)) event = 'deal_combat_damage';
+  const rm = /^(?:whenever|when you next) (.+?) this turn[.,]?$/i.exec(String(raw || '').trim());   // (the printed words: subtypes keep their capital)
+  return event && rm ? { k: 'turn_when', event, head: 'Whenever ' + (once ? 'you ' : '') + rm[1], once } : null;
+}
 // [pattern, builder(match, text) -> rd | null]. First match wins; a builder returning null passes on to the next.
 const READ = [
+  // T16: "Whenever a creature or enchantment you control enters this turn, draw a card" (Rite of Harmony), "When you next attack
+  // this turn, untap each creature you control" (All-Out Assault): a delayed triggered ability the effect makes (603.7c), for
+  // the rest of the turn (once, for "when you next"). runList makes it (effects.js turnWhen); its head is read by the trigger
+  // reader of its event, like any trigger. Not about one object ("that creature", "target creature"): those are bound.
+  [/^(whenever|when you next) (.+?) this turn$/, (m, t, raw) => turnWhen(m[1] !== 'whenever', m[2], raw)],
   // T10: "you may forage. If you do" / "you may collect evidence 4. If you do" / "… When you do": the keyword action is the
   // choice (701.61a, 701.59a); runList asks, performs it (engine2/sim/kwaction.js) and runs the rest only if it was done
   [/^you may (forage|collect evidence (\d+))(?:\. (if|when) you do)?$/, m => ({ k: 'kwact', act: m[1] === 'forage' ? 'forage' : 'evidence', n: m[2] ? +m[2] : null, when: m[3] === 'when', words: 'you may ' + m[1] })],
@@ -119,6 +142,9 @@ const READ = [
   [/^if this spell was cast from your hand$/, () => ({ k: 'cast_from', zone: 'hand' })],
   [/^if this spell was cast from your hand and you'?ve cast another spell named ([a-z0-9 ,'-]+) this game$/, m => ({ k: 'cast_from', zone: 'hand', named: m[1] })],   // T2: Approach of the Second Sun (Game#cast keeps castNames for the game)
   [/^if this spell was cast from anywhere other than your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true })],
+  // T16: "if the gift was promised and that creature isn't legendary" (Coiling Rebirth): a fact of how the spell was cast and a
+  // condition of its own, both read (an unread second half leaves the whole unread)
+  [/^if (the gift was promised|the gift wasn'?t promised) and (.+)$/, m => { const a = readText('if ' + m[1]), b = readText('if ' + m[2]); return a.k === 'paid' && b.k !== 'text' ? { k: 'and', parts: [a, b] } : null; }],
   [/^if you didn'?t cast it from your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true, own: true })],
   [/^(?:addendum — )?if you cast (?:this spell|it) during your main phase$/, () => ({ k: 'cast_main' })],   // (K8b: "if you cast it", Sentinel's Mark's enters trigger)
   [/^if you control a commander(?: as you cast this spell)?$/, () => ({ k: 'commander' })],
@@ -172,7 +198,7 @@ const READ = [
     return { k: 'control_or', n: num(m[1]), a: sg(m[2]), b: sg(m[3]) };
   }],
   [/^(?:activate only )?(?:if|as long as|when|whenever)?\s*you control (.+?)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1] })],
-  [/^if an opponent controls more lands than you$/, () => ({ k: 'opp_more', what: 'lands' })],
+  [/^(?:if|as long as) an opponent controls more lands than you$/, () => ({ k: 'opp_more', what: 'lands' })],   // T20: "as long as" (Verge Rangers)
   // ---- devotion (700.5): "As long as your devotion to white [and red] is less than five, ~ isn't a creature" (the Gods)
   [/^as long as your devotion to (white|blue|black|red|green)(?: and (white|blue|black|red|green))? is less than (\w+)\b/, m => (num(m[3]) == null ? null : { k: 'devotion', colors: [m[1], m[2]].filter(Boolean).map(c => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c]), cmp: '<', n: num(m[3]) })],
   // ---- life totals
@@ -181,6 +207,8 @@ const READ = [
   [/^if your life total is less than your starting life total$/, () => ({ k: 'life_start' })],
   [/^as long as you have at least (\d+) life more than your starting life total$/, m => ({ k: 'life_start', more: +m[1] })],
   // ---- this turn's history
+  // T20: "during any turn you attacked with a token" (Neyali, Suns' Vanguard): a token among this turn's declared attackers (Game#declare)
+  [/^if you attacked with (?:a|one or more) tokens? this turn$/, () => ({ k: 'turn', what: 'attacked_token' })],
   [/^(unless|if) you attacked(?: with (?:a|one or more) creatures?)? this turn$/, m => ({ k: 'turn', what: 'attacked', neg: m[1] === 'unless' })],
   // Insubordination: "unless that creature attacked this turn", on an Aura or Equipment: the permanent it is attached to
   [/^(unless|if) (?:that|enchanted|equipped) creature attacked this turn$/, m => ({ k: 'turn', what: 'host_attacked', neg: m[1] === 'unless' })],
@@ -207,6 +235,8 @@ const READ = [
   [/^if you (?:haven'?t|didn'?t) cast a spell this turn$/, () => ({ k: 'turn', what: 'no_spell' })],
   // P29: "if you've cast another spell this turn" (Sage of the Skies), "if you've cast two or more other spells this turn",
   // "if you've cast a noncreature spell this turn": the caster's own spells this turn (Game#cast castLog; the spell itself counts as cast)
+  // T20: "as long as you've cast a spell this turn" (Fortune Teller's Talent): the caster's own spells this turn, one or more
+  [/^(?:if|as long as) you'?ve cast a spell this turn$/, () => ({ k: 'turn', what: 'spells', n: 1 })],
   [/^(?:activate only )?if you'?ve cast another spell this turn$/, () => ({ k: 'turn', what: 'spells_other', n: 1 })],
   [/^(?:activate only )?if you'?ve cast an? ([a-z ]+?) spell this turn$/, m => ({ k: 'turn', what: 'cast_kind', kind: m[1] })],
   [/^(?:activate only )?if you created a token this turn$/, () => ({ k: 'turn', what: 'token' })],
@@ -255,7 +285,7 @@ const READ = [
   [/^if there are (\w+) or more cards in exile$/, m => (num(m[1]) == null ? null : { k: 'exile_count', n: num(m[1]) })],  // P33g: "if a creature you control has first strike" (Odric, Lunarch Marshal; Concerted Effort; WORDS 108 holds it); protection / landwalk name
   // a family and stay unread. Odric's "The same is true for flying" is NOT read here: the same words on Animus of Predation,
   // Cairn Wanderer and Soulflayer mean another condition (the cards exiled with it / in graveyards), so the words alone can't say
-  [/^if a creature you control has (flying|fear|first strike|double strike|trample|vigilance|deathtouch|haste|hexproof|indestructible|lifelink|menace|reach|skulk|shroud)$/, m => ({ k: 'ctl_kw', kw: m[1] })],
+  [/^if a creature you control has (flying|fear|first strike|double strike|trample|vigilance|deathtouch|haste|hexproof|indestructible|lifelink|menace|reach|skulk|shroud|landwalk|protection)$/, m => ({ k: 'ctl_kw', kw: m[1] })],
   // P33g: "If a Rat is attacking" (Charging Hooligan): an attacking creature of that subtype, any player's (WORDS 108 holds it)
   [/^if an? ([a-z]+) is attacking$/, (m, t, raw) => (nameWord(m[1], raw) ? { k: 'sub_attacking', sub: m[1] } : null)],
   // P33h 'this way' records (WORDS 49 held these words, F.condition answered null): "If a permanent's ability is countered this
@@ -446,6 +476,19 @@ const READ_TAIL = [
   // T5: "If excess damage was dealt to a permanent this way, create that many …" (Bottle-Cap Blast): the damage step before
   // recorded it (effects.js dealOne: ctx.excessDealt); "that many" is that excess
   [/^if excess damage was dealt to a permanent this way$/, () => ({ k: 'excess_way' })],
+  // T16: "if three or more mana from creatures was spent to cast it" (Inga and Esika): the units the spell was paid with, by
+  // what made each (Game#settleSpent obj.spentKinds)
+  [/^if (\w+) or more mana from (creatures|artifacts) was spent to cast (?:it|that spell|this spell)$/, m => (num(m[1]) ? { k: 'spent_from', n: num(m[1]), kind: m[2] === 'creatures' ? 'creature' : 'artifact' } : null)],
+  // T16: "if that opponent has more life than another of your opponents" (Breena, the Demagogue): the opponent the attack is
+  // about (the attacked player) against the others
+  [/^if that opponent has more life than another of your opponents$/, () => ({ k: 'attacked_more_life' })],
+  // T16: "if none of those creatures attacked you" (Firemane Commando): the attacking player's declared attackers
+  [/^if none of those creatures attacked you$/, () => ({ k: 'none_attacked_you' })],
+  // T16: "you draw a card if they didn't attack you that turn" (Faramir): the opponent chosen before (ctx.chosenOpp), in the
+  // turn whose end step it is (Game#attackedMeLast)
+  [/^if they didn'?t attack you that turn$/, () => ({ k: 'chosen_didnt_attack' })],
+  // T16: after a fight, the other creature's excess (effects.js fight records it: The Last Agni Kai)
+  [/^if the creature (?:the|an) opponent controls is dealt excess damage this way$/, () => ({ k: 'excess_way' })],
   // T5: "If it's a card of the chosen type" (Gathering Stone): the card just looked at / revealed, of the creature type its source chose
   [/^if it'?s a card of the chosen (?:creature )?type$/, () => ({ k: 'last_chosen' })],
   // T5: "If the player is your opponent and has four or more cards in hand" (Fevered Visions: each player's end step)
@@ -954,7 +997,7 @@ const REFLEX_VERB = {
   roll_die: /\broll/, sacrifice_forced: /\bsacrific/, exile: /\bexile/, mill: /\bmill/, put_counter: /\bput\b[^.]*\bcounters?\b|\bdistribute\b/,
   draw: /\bdraws?\b/, create_token: /\bcreates?\b/, tap: /\btap\b/, discard: /\bdiscard/, surveil: /\bsurveil/, destroy: /\bdestroy/,
   damage: /\bdeals?\b[^.]*\bdamage\b/, reanimate: /\breturn\b|\bput\b[^.]*\bonto the battlefield\b/, play_from_zone: /\bcast\b|\bplay\b/, return_from_gy: /\breturn\b/, bounce: /\breturn\b/, pump: /\bgets?\b/,
-  grant_keyword: /\bgains?\b/, lose_life: /\bloses?\b/, gain_life: /\bgains?\b[^.]*\blife\b/, remove_counter: /\bremove/, search_library: /\bsearch/,
+  restriction: /\bcan(?:'|no)t (?:be blocked|block)\b/, grant_keyword: /\bgains?\b/, lose_life: /\bloses?\b/, gain_life: /\bgains?\b[^.]*\blife\b/, remove_counter: /\bremove/, search_library: /\bsearch/,
 };
 const WHEN_DO = /\bwhen (?:you|they|that player) do(?:es)?,/;
 const hasReflexMark = effs => (effs || []).some(function m(x) { return !!x && ((x.condition && (isReflexive(x.condition) || reflexPay(x.condition) || /\bwhen (?:you|they|that player) do/i.test(x.condition.text || ''))) || (x.op === 'branch' && /\bwhen (?:you|they|that player) do/i.test(x.text || '')) || (Array.isArray(x.sub) && x.sub.some(m))); });
@@ -1027,6 +1070,8 @@ function parse(def) {
       }
       if (e.condition) {
         words(e.condition);
+        // T16: a "whenever … this turn" delayed trigger is the effect's own flow (effects.js turnWhen), not a true/false
+        if (read(e.condition).k === 'turn_when' && !e.rdCond) { try { Object.defineProperty(e, 'rdCond', { value: 'turn_when', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         if (e.op === 'branch' && e.condition.text && !e.text && !insteadOf(e) && insteadInSentence(e)) INSTEAD.set(e, true);
         // A branch whose condition no reader understands: e.rd.unread, so the card lock keeps the card out of "verified"
         // (part words:branch). Non-enumerable, so effect matching / JSON never see it.
@@ -1046,4 +1091,31 @@ function parse(def) {
 }
 
 const UNLESS_COST = /^unless you (?:discard (?:a|an|one|two|three) cards?|pay (?:\{[^}]+\})+|pay \d+ life|sacrifice an? (?:land|creature|artifact|enchantment|permanent))$/i;
-module.exports = { UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, reflexPay, reflexPayEff, reflexAct, reflexSplit, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };
+/**
+ * "unless you sacrifice two lands / another creature / a Forest", "unless you return a land / an untapped Island / a non-Lair
+ * land / another creature you control to its owner's hand", "unless you discard a land card", "unless you exile a card from
+ * your graveyard / the top creature card of your graveyard" (Cosmic Larva, Rogue Elephant, Apocalypse Demon, Tragic Lesson,
+ * Coral Atoll, Crosis's Catacombs, Quickling, Fallow Wurm, Rotting Giant, Barrow Ghoul): a cost of picked objects. null when the
+ * words are not one of these. { act: sacrifice | return | discard | exile_gy, n, type, sub, other, untapped, notSub, top }
+ * (effects.js runList pays it; the person picks: human.js chooseUnless w.pick)
+ */
+function unlessPick(text) {
+  const t = lc(text).trim().replace(/[.,]$/, '');
+  const NUM = w => (w === 'a' || w === 'an' || w === 'another' ? 1 : num(w));
+  const kind = w => { const x = w.replace(/s$/, ''); if (['land', 'creature', 'artifact', 'enchantment', 'permanent'].includes(x)) return { type: x }; if (require('./filter').isSub(x)) return { sub: x }; return null; };
+  let m;
+  if ((m = /^unless you sacrifice (a|an|another|one|two|three|four|\d+) (untapped )?([a-z]+)$/.exec(t))) {
+    const k = kind(m[3]), n = NUM(m[1]); if (!k || !n) return null;
+    return Object.assign({ act: 'sacrifice', n, other: m[1] === 'another', untapped: !!m[2] }, k);
+  }
+  if ((m = /^unless you return (a|an|another) (untapped )?(non-([a-z]+) )?([a-z]+) you control to its owner'?s hand$/.exec(t))) {
+    const k = kind(m[5]); if (!k) return null;
+    if (m[4] && !require('./filter').isSub(m[4])) return null;
+    return Object.assign({ act: 'return', n: 1, other: m[1] === 'another', untapped: !!m[2], notSub: m[4] || null }, k);
+  }
+  if ((m = /^unless you discard (a|an) (land|creature|artifact|instant|sorcery|enchantment) card$/.exec(t))) return { act: 'discard', n: 1, type: m[2] };
+  if (/^unless you exile a card from your graveyard$/.test(t)) return { act: 'exile_gy', n: 1 };
+  if ((m = /^unless you exile the top (creature )?card of your graveyard$/.exec(t))) return { act: 'exile_gy', n: 1, top: true, type: m[1] ? 'creature' : null };
+  return null;
+}
+module.exports = { unlessPick, UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, reflexPay, reflexPayEff, reflexAct, reflexSplit, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };

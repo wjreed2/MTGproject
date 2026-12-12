@@ -116,7 +116,7 @@ function whoOf(pre) {
   if (/^each player$|^all players$|^players each$|^each of those players$/.test(p)) return { who: 'each_player' };
   if (/^each opponent$|^your opponents each$/.test(p)) return { who: 'each_opponent' };
   if (/^an opponent$|^an opponent of your choice$|^the chosen opponent$/.test(p)) return { who: 'chosen_opponent' };
-  if (/^choose a (?:second |third )?player to$/.test(p)) return { who: 'chosen_player' };
+  if (/^choose a (?:second |third )?player to$/.test(p)) return { who: 'chosen_player', distinct: /^choose a (?:second|third) /.test(p) || undefined };   // t19: a different player
   { const m = /^(?:(any number of|up to (one|two|three|\d+)|(two|three|\d+)|another) )?target (players?|opponents?)(?: other than (that player|you))?(?: each)?$/.exec(p);
     if (m) { if (!m[1] && /s$/.test(m[4])) return undefined;
       if (!m[1] || m[2] === 'one' || m[1] === 'another') return { who: /^opponent/.test(m[4]) ? 'target_opponent' : 'target_player', upToOne: m[2] === 'one' || undefined, other: m[1] === 'another' || undefined };
@@ -259,12 +259,20 @@ function read(e, a, def, where, cl, bw, effs) {
   }
 
   // ── not a draw: chosen cards put into the hand ──
-  if (/\bseparates? (?:those cards|them|the revealed cards) into two piles\b/.test(kwWords) || /\bpiles?\b/.test(formula + ' ' + t)) { rd.form = 'piles'; return rd; }
+  if (/\bseparates? (?:those cards|them|the revealed cards) into two piles\b/.test(kwWords) || /\bpiles?\b/.test(formula + ' ' + t)) { rd.form = 'piles'; rd.who = 'you';
+    // T19: "An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard"
+    // (Fact or Fiction): effects.js drawPiles asks the separating opponent and you (rd.shape 'fof'); other pile wordings keep
+    // the old one-sided split and stay flagged by the reading check
+    if (/\ban opponent separates (?:those cards|them|the revealed cards) into two piles\. put one pile into your hand and the other into your graveyard\b/.test(lc(at))) rd.shape = 'fof';
+    return rd; }
+  // T19: a wordless draw after "look at the top card of your library. If it's a <kind> card, you may reveal it and put it into
+  // your hand" (Sarinth Steelseeker): that card, put into the hand, not drawn
+  if (!t && e.n && e.n.kind === 'fixed' && e.n.value === 1 && /\blook at the top card of your library\. if it'?s an? [a-z ]+? card, you may reveal it and put it into your hand\b/.test(lc(at))) { rd.form = 'to_hand'; rd.who = 'you'; rd.zone = 'library'; rd.anaphor = 'it'; rd.afterReveal = true; return rd; }
   if (e.zone_from === 'library' || e.zone_from === 'exile' || TO_HAND.test(t) || /^(?:the rest|one pile|that pile)$/.test(formula)) {
     rd.form = 'to_hand'; rd.who = 'you'; rd.zone = e.zone_from || 'library';
     if (formula === 'the rest') rd.rest = true;                    // "put the rest into your hand": every card left
     if (/^all cards revealed this way$/.test(formula)) rd.rest = true;   // "put all cards revealed this way into your hand" (Treasure Hunt)
-    if (/^(?:then )?put (?:it|that card) into your hand\b/.test(t)) rd.anaphor = 'it';
+    if (/^(?:then |if you don'?t, )?put (?:it|that card) into your hand\b/.test(t)) rd.anaphor = 'it';   // T20: "If you don't, put it into your hand" (Songbirds' Blessing)
     return rd;
   }
 
@@ -291,7 +299,7 @@ function read(e, a, def, where, cl, bw, effs) {
   }
   if (w === undefined) { rd.unread = 'who draws: ' + (pre + ' ' + words).trim().slice(0, 100); return rd; }
   rd.who = (w && w.who) || (dataWho === 'any' ? 'you' : dataWho);
-  for (const k of ['whoDid', 'also', 'count', 'of', 'fewest', 'upToOne', 'other']) if (w && w[k] != null) rd[k] = w[k];
+  for (const k of ['whoDid', 'also', 'count', 'of', 'fewest', 'upToOne', 'other', 'distinct']) if (w && w[k] != null) rd[k] = w[k];
   // the two halves of a "you and <that player> each draw" the data split in two
   if (rd.who === 'you_and' && cl && cl.half === 'you') { rd.who = 'you'; delete rd.also; }
   else if (rd.who === 'you_and' && cl && cl.half === 'other') { rd.who = rd.also === 'target' ? (dataWho === 'target_opponent' ? 'target_opponent' : 'target_player') : rd.also; delete rd.also; }
@@ -355,6 +363,12 @@ function read(e, a, def, where, cl, bw, effs) {
     const m = nx && nx.op === 'gain_life' && /\bfor each card less than (\w+) (?:a player|they|you) draws? this way\b/.exec(lc(nx.text) + ' ' + lc(nx.n && nx.n.formula));
     const lm = m && /\bgains? (\w+) life\b|\b(\w+) life for each\b/.exec(lc(nx.text) + ' ' + lc(nx.n && nx.n.formula));
     if (m && lm && numOf(m[1]) != null && numOf(lm[1] || lm[2]) != null) { rd.shortfall = { k: numOf(m[1]), life: numOf(lm[1] || lm[2]) }; nx.rdBy = 'draw'; rd.covers = (rd.covers || []).concat(nx); }
+  }
+  // T16: "Each player may discard their hand and draw seven cards" (Ruin Grinder, Snort): the draw is part of the same choice,
+  // so only each player who discarded draws (whoDid 'discarded': the discard before it is watched)
+  if (!rd.whoDid && (rd.who === 'each_player' || rd.who === 'each_opponent') && effs && /^(?:and )?draws? /.test(lc(e.text).trim())) {
+    const sib = siblings(e, effs) || [], pv = sib[sib.indexOf(e) - 1];
+    if (pv && pv.op === 'discard' && /^each (?:player|opponent) may discard their hands?$/.test(lc(pv.text).trim().replace(/\.$/, ''))) rd.whoDid = 'discarded cards';
   }
   // The condition the data filed for "each player who …" or "if … more / fewer cards … the difference" is this reading's own
   // (whoDid, diff): the handler applies it (condRead), and a branch holding only this draw under it is passed through (rdCond)

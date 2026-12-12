@@ -728,6 +728,7 @@ function costPartWhy(g, obj, rec, rd) {
     if ((p.k === 'mill' || p.k === 'exile_top') && g.you.library.length < n) return `${name}'s ability needs ${n} card${s} in your library`;
     if (p.k === 'energy' && ((g.you.pcounters || {}).energy || 0) < n) return `you don't have ${n} energy to pay for ${name}'s ability`;
     if (p.k === 'exile_own' && g.bf.filter(o => (!p.another || o !== obj) && RA.fits(g, F, p.f, o)).length < n) return `${name}'s ability needs ${p.another ? 'another' : 'a'} ${RA.fwords(p.f, 1)} you control to exile`;
+    if (p.k === 'blight' && !g.bf.some(o => g.isCreature(o))) return `${name}'s ability needs a creature you control to blight ${n}`;
     if (p.k === 'discard_named' && !g.you.hand.some(o => o !== obj && o.def.name === obj.def.name)) return `${name}'s ability needs another card named ${name} in your hand to discard`;
     if (p.k === 'hand_top' && g.you.hand.length < n) return `${name}'s ability needs a card in your hand to put on top of your library`;
     if (p.k === 'life_half' && g.lifeFrozen() && g.you.life > 0) return `${name}'s ability costs half your life and your life total can't change`;

@@ -206,9 +206,13 @@ function classify(e, rd, w, at, def, a) {
     else if (/\bthis card\b/.test(w + ' ' + at) && !/\bcard from your hand\b/.test(w)) { rd.form = 'unread'; rd.unread = 'this card from hand: ' + (w || at); }
     return;
   }
+  // T20: "If you don't put the card onto the battlefield, put it into your hand" (Scholar of New Horizons): the searched /
+  // revealed card still in the library goes to its owner's hand (the branch's "if you don't" is the step before's: ctx.prevDid)
+  if (from === 'library' && to === 'hand' && !w && /\bif you don'?t put (?:the|that) card onto the battlefield, put it into your hand\b/.test(at)) { rd.form = 'put'; rd.pool = 'revealed_hand'; return; }
   if (from === 'library' && to === 'battlefield') {
     rd.form = 'put'; rd.pool = 'revealed'; rd.tapped = /\bonto the battlefield tapped\b/.test(w);
     rd.hits = /^put (?:those cards|them) onto the battlefield\b/.test(w);
+    rd.that = /^(?:you may )?put that card onto the battlefield\b/.test(w);   // T20: the one card a reveal-until found (Songbirds' Blessing)
     rd.oneAmong = /\b(?:you may (?:reveal|put) )?(?:a|an|one|up to one) [a-z ]*?card\b[^.]*\bfrom among them\b/.test(w);
     return;
   }
@@ -257,6 +261,11 @@ function classify(e, rd, w, at, def, a) {
     if (am && (from === 'exile' || from === 'graveyard') && to === 'battlefield' && tys.every(x => TY.includes(x))) {
       rd.form = 'put'; rd.pool = 'among'; rd.zone = from; rd.types = tys; rd.anyNum = am[2] !== 'all'; rd.tapped = !!am[4]; return; } }
   if (from === 'exile' && to === 'battlefield' && /^return (those cards|them|it|that card|the exiled cards?)\b/.test(w)) { rd.form = 'return'; rd.ifExiled = true; return; }
+  // T20: "exile up to one target creature you own, then search your library for a basic land card. Put both cards onto the
+  // battlefield under your control, then shuffle" (Sword of Hearth and Home): the card this ability exiled and the card its
+  // search found (it stays in the library: search rd.to null)
+  { const bm = /^put both cards onto the battlefield(?: under your control)?(, then shuffle)?$/.exec(w);
+    if (bm && to === 'battlefield' && /\bexile [^.]*, then search your library for [^.]*\. put both cards\b/.test(at)) { rd.form = 'put'; rd.pool = 'exiled_found'; rd.shuffle = !!bm[1]; return; } }
   { const pm = /^put (?:all|each|every) ([a-z ]*?)cards? exiled this way onto the battlefield( tapped)?\.?$/.exec(w);
     if (pm && from === 'exile' && to === 'battlefield') { rd.form = 'put'; rd.pool = 'exiled_way'; rd.tapped = !!pm[2]; return; } }
   // P15c: a card exiled with the source put onto the battlefield under your control: "Put target creature card exiled with
@@ -381,6 +390,10 @@ function classify(e, rd, w, at, def, a) {
     // until this source's next exile ends it (untilNext)
     if (/^you may (?:play|cast) (?:it|that card) until you exile another card with (?:this [a-z]+|~)$/.test(w)) { rd.dur = 'exiled'; rd.untilNext = true; return; }
     if (/for as long as you control (?:this|~|it\b)|for as long as [^.,]*? remains on the battlefield/.test(w)) rd.whileSrc = true;
+    // T20: "During any turn you attacked with a token, you may play that card" (Neyali, Suns' Vanguard): for as long as it is
+    // exiled, on each turn the condition holds (rd.when, asked by Game#exilePlayable)
+    { const dm = /^during any turn you attacked with an? ([a-z]+), you may play (?:that card|it)$/.exec(w);
+      if (dm && !rd.dur) { const RB = require('./branch'), c = RB.read({ text: 'if you attacked with a ' + dm[1] + ' this turn' }); if (c && !c.unread && c.k !== 'text') { rd.dur = 'exiled'; rd.when = { text: 'if you attacked with a ' + dm[1] + ' this turn' }; return; } } }
     if (!rd.dur) { rd.form = 'unread'; rd.unread = 'permission with no duration: ' + w; return; }
     if (/\bowner may\b|\bits owner\b/.test(w)) { rd.form = 'unread'; rd.unread = 'the owner may play it: ' + w; return; }
     if (/\bfor \{[^}]*\}(?: rather than)?|\brather than (?:paying )?its mana cost\b/.test(w)) { rd.form = 'unread'; rd.unread = 'permission with another cost: ' + w; return; }
@@ -433,6 +446,8 @@ function staticOf(w, at, dt) {
     if (words.some(x => !/^[a-z]+$/.test(x))) return null;
     return { kind: 'cast_from', zone: 'library', lands: !!m[1], words };
   }
+  // T20: "you may play cards from the top of your library" (Fortune Teller's Talent): lands and spells, any of them
+  if (/^you may play cards from the top of your library\.?$/.test(t)) return { kind: 'cast_from', zone: 'library', lands: true, words: null };
   if ((m = /you may (play lands and )?cast spells from the top of your library/.exec(t))) return { kind: 'cast_from', zone: 'library', lands: !!m[1], words: null, life: /pay life equal to its mana value rather than/.test(at + ' ' + t) };
   // P15e: "You may [play lands and] cast Insect spells from your graveyard" (Zask): any number, each a card of those types or
   // subtypes, as its type allows (the lands are their own effect); no rider in the sentence
@@ -449,6 +464,11 @@ function staticOf(w, at, dt) {
     return { kind: 'cast_from', zone: 'graveyard', once: !!m[1], yourTurn: !!m[1], words: m[2].split(/,? or |, | and /).map(x => x.trim()).filter(Boolean), mvMax: m[4] ? +m[4] : null,
       exileAfter: /if a spell cast this way would be put into (?:a|your) graveyard, exile it instead/.test(at + ' ' + dt) };
   }
+  // T20: "During your turn, you may play cards you don't own with stash counters on them from exile, and mana of any type can
+  // be spent to cast those spells" (Tinybones, Bauble Burglar): any other player's exiled card with that counter (Game#syncExiledWith
+  // borrows it, Game#exilePlayable)
+  if ((m = /^(during your turn, )?you may play cards you don'?t own with ([a-z]+) counters on them from exile(, and mana of any type can be spent to cast those spells)?\.?$/.exec(at.split(/\.(?: |$)/)[0] + '.')) && t === (m[0].replace(/^during your turn, /, '').replace(/\.$/, '')))
+    return { kind: 'cast_from', zone: 'exile_counter', counter: m[2], notOwn: true, yourTurn: !!m[1], lands: true, words: null, anyMana: !!m[3] };
   // "You may play lands and cast spells from among cards exiled with this creature" (Nightveil Specter), "you may play cards
   // exiled with Valgavoth" (during your turn), "and you may spend mana as though it were mana of any color to cast those spells"
   // P15c: "If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost" (Valgavoth): `life`
@@ -479,7 +499,22 @@ function read(e, a, def, nested) {
   // (the emblem's static is handed to this reader as the ability: its whole sentence is Omniscience's, read/cost.js 'omni')
   if (/^(?:you may cast spells from your hand )?without paying their mana costs$/.test(own) && /^you may cast spells from your hand without paying their mana costs\.?$/.test(at)) { rd.form = 'by'; rd.by = 'cost_reduction'; return rd; }
   const isStatic = a && a.kind === 'static' && !nested;
+  // T20: "exile the bottom card of each opponent's library face down. For as long as those cards remain exiled, you may look at
+  // them, you may cast permanent spells from among them, and you may spend mana as though it were mana of any color to cast
+  // those spells" (Arvinox): the data keeps only the mana sentence here; the permission is the whole sentence's (its look_at is
+  // information, read/reveal.js)
+  if (!isStatic && /^you may spend mana as though it were mana of any colou?r to cast (?:those|these) spells$/.test(own)
+    && /\bfor as long as those cards remain exiled, you may look at them, you may cast permanent spells from among them, and you may spend mana as though it were mana of any colou?r to cast those spells\b/.test(at)) {
+    Object.assign(rd, { form: 'permit', verb: 'cast', dur: 'exiled', types: ['artifact', 'creature', 'enchantment', 'planeswalker', 'battle'], anyMana: true, from: 'exile' }); return rd; }
   // a standing permission first (a permanent's static), then the effect forms
+  // T20: "As long as <condition>, you may play cards from the top of your library" (Fortune Teller's Talent, Verge Rangers): the
+  // permission read without its head, the condition asked each time it is used (st.when: Game#castFromOptions, Game#topLand);
+  // the data's condition (a Class's "Level 2; " before it: Game#active's minLevel) is read here when branch.js reads it
+  // (k 'text': filter.js answers it; the lock still asks the data's condition, so condRead only for the conditions branch.js names)
+  if (isStatic) { const cm = /^(as long as [^,]+), (you may [^.]*)/.exec(at), ct = lc(e.condition && e.condition.text).replace(/^level \d+; /, '');
+    if (cm && (!ct || ct === cm[1]) && (!own || own === cm[2])) { const RB = require('./branch'), c = RB.read({ text: cm[1] }); let st = c && !c.unread ? staticOf(cm[2], cm[2], lc(def && def.text)) : null;
+      if (st && st.kind === 'lands_from_top') st = { kind: 'cast_from', zone: 'library', lands: true, words: [] };
+      if (st && st.kind === 'cast_from' && st.zone === 'library') { rd.form = 'static'; rd.st = Object.assign({}, st, { when: { text: cm[1] } }); rd.from = e.zone_from || null; if (e.condition && c.k !== 'text') rd.condRead = true; return rd; } } }
   if (isStatic) { const st = staticOf(own, at, lc(def && def.text)); if (st) { rd.form = 'static'; rd.st = st; rd.from = e.zone_from || null; return rd; } }
   if (isStatic && (/^you may play lands from the top of your library\.?$/.test(own || at) || /you may play lands from the top of your library\.?$/.test(at) && !own)) { rd.form = 'static'; rd.st = { kind: 'lands_from_top' }; return rd; }
   if (isStatic && /^you may play a land from your graveyard$/.test(own)) { rd.form = 'static'; rd.st = { kind: 'lands_from_graveyard', once: true }; return rd; }

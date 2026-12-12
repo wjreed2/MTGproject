@@ -58,6 +58,13 @@ function read(e, a, def, cl) {
   const words = clean(VERB[e.op].test(own) || !cl || (own && /\bthe rest\b/.test(own)) ? own : cl, def).replace(/\.$/, '');
   const rd = { key, own, words, form: null, pub: e.op === 'reveal' };
   e.rd = rd;
+  // T20: "Destroy target creature. Its controller manifests dread." (Unwanted Remake), "counter target spell. Its controller
+  // manifests dread." (Fear of Impostors): the data's look_at holds the keyword action (701.62); the controller of the object
+  // the step before removed (ctx.thatController) manifests dread
+  // T20 (Arvinox): "For as long as those cards remain exiled, you may look at them, you may cast …": looking at one's own
+  // permission's cards is information (the cast permission is the play_from_zone after it, read/play_from_zone.js)
+  if (e.op === 'look_at' && !own && /\bfor as long as those cards remain exiled, you may look at them, you may cast permanent spells from among them\b/.test(at)) { rd.form = 'static'; rd.what = 'exiled_look'; return rd; }
+  if (e.op === 'look_at' && /^its controller manifests dread\b/.test(own) && /\b(?:destroy|counter|exile) target [a-z ]+\. its controller manifests dread\b/.test(at)) { rd.form = 'manifest_ctl'; return rd; }
   classify(e, rd, words, at, a, def);
   return rd;
 }
@@ -186,6 +193,8 @@ function classify(e, rd, w0, at, a, def) {
       if (whose !== 'you' && whose !== 'each' && extra.toHand) return unread(w);
       return set('top', Object.assign({ whose, n }, extra));
     } }
+  // T20: "Look at twice X cards from the top of your library" (Stargaze): the effect's own amount (e.n 'twice X', filter.js quantity)
+  if (/^(?:reveal|look at) twice x cards from the top of your library$/.test(w) && e.n && /^twice x$/i.test(String(e.n.formula || '').trim())) return set('top', { whose: 'you', n: null });
   if ((m = /^(reveal|look at) that many cards from the top of your library$/.exec(w))) { if (!e.n) return unread(w); return set('top', { whose: 'you', n: null }); }
   // P45b: another player reveals until (Polymorph, Proteus Staff, Transmogrify, Shape Anew): whose library, and what the
   // effects after it do with the card found ("The player puts that card onto the battlefield") and with the rest ("then

@@ -124,6 +124,7 @@ for (const r of runs(table.flanking)) {
 function comeback(k, r) {
   const ck = k === 'persist' ? '-1/-1' : '+1/+1';
   { const { t, g, notes } = pod(r.card, r.human ? () => null : null);
+    for (const w of [].concat(r.with || [])) put(g, w);   // (a creature its own enters ability needs: Demonlord of Ashmouth sacrifices one)
     const o = put(g, r.card), p0 = pt(o);
     g.destroy(o); settle(t);
     const back = r.returnsTo === 'opponent' ? t.games.slice(1).map(h => onBf(h, r.card)).find(Boolean) : onBf(g, r.card), died = p0[1] + (k === 'persist' ? -1 : 1) <= 0;

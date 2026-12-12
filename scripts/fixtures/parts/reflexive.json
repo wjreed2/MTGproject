@@ -702,6 +702,97 @@
    }
   },
   {
+   "card": "Smoke Bomb",
+   "decks": {
+    "me": [
+     "Smoke Bomb",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Smoke Bomb",
+    "me:Hill Giant",
+    "op:Hill Giant"
+   ],
+   "aim": "me:Hill Giant",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Hill Giant",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Smoke Bomb": "graveyard",
+     "me:Hill Giant": "battlefield"
+    },
+    "life": {
+     "op": 37
+    },
+    "log": [
+     "sacrifice Smoke Bomb",
+     "Smoke Bomb triggers .delayed.",
+     "Hill Giant: unblockable"
+    ],
+    "skips": 0
+   },
+   "variation": "no condition in the data: sacrifice, then target creature can't be blocked (the reflexive trigger after the sacrifice)"
+  },
+  {
+   "card": "Smoke Bomb",
+   "decks": {
+    "me": [
+     "Smoke Bomb",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Smoke Bomb",
+    "me:Hill Giant",
+    "op:Hill Giant"
+   ],
+   "aim": "me:Hill Giant",
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Hill Giant",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Smoke Bomb": "graveyard",
+     "me:Hill Giant": "battlefield"
+    },
+    "life": {
+     "op": 37
+    },
+    "log": [
+     "sacrifice Smoke Bomb",
+     "Smoke Bomb triggers .delayed.",
+     "Hill Giant: unblockable"
+    ],
+    "skips": 0
+   },
+   "variation": "no condition in the data: sacrifice, then target creature can't be blocked (the reflexive trigger after the sacrifice)",
+   "ai": true
+  },
+  {
    "card": "Gastal Blockbuster",
    "variation": "'sacrifice a creature or Vehicle': a creature, then destroy target artifact",
    "decks": {

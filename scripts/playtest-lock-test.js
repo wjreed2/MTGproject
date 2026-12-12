@@ -36,7 +36,8 @@ console.log('card lock');
     check('D1b: a read trigger condition is no gap', !L.partsOf(trg('if you control an artifact')).has('words:condition') && !L.partsOf(trg(null)).has('words:condition'), L.useGaps(trg('if you control an artifact')));
     check('D1b: a Saga chapter is not asked (Game#_lore runs it)', !L.useGaps(trg('chapter I', 'saga_chapter')).length);
     const st = (text, name) => { const a = { kind: 'static', text: 'Creatures you control ' + text + ' get +1/+1.', applies_to: { types: ['creature'], controller: 'you', all: true, text }, effects: [{ op: 'pump', pump: { p: 1, t: 1 }, duration: 'while_condition' }] }; return { name: name || 'W', isPermanent: true, types: new Set(['enchantment']), keywords: new Map(), abilities: [a], triggers: [], statics: [{ a, idx: 0 }] }; };
-    check('D1b: a static filter whose words name no subtype is words:filter', L.partsOf(st('that are Zombies and/or tokens')).has('words:filter'), L.useGaps(st('that are Zombies and/or tokens')));
+    check('D1b: a static filter whose words name no subtype is words:filter', L.partsOf(st('that share a creature type with the exiled card')).has('words:filter'), L.useGaps(st('that share a creature type with the exiled card')));   // ('that are Zombies and/or tokens' is read since On Wings of Gold, 38 11 Dec)
+    check('D1b: "that are Zombies and/or tokens" is read (On Wings of Gold)', !L.partsOf(st('that are Zombies and/or tokens')).has('words:filter'), L.useGaps(st('that are Zombies and/or tokens')));
     check('D1b: a read static filter is no gap', !L.partsOf(st('Zombies')).has('words:filter') && !L.partsOf(st('with flying')).has('words:filter'), L.useGaps(st('with flying')));
     // T4: a layer effect's own condition filter.condition cannot answer (Clamavus 'for each +1/+1 counter on it' filed as a
     // condition): Game#_chars records it and applies nothing, so words:condition; a read one, and a level band, are not

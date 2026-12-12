@@ -652,6 +652,188 @@
    "reads": "type"
   },
   {
+   "script": "landBonus",
+   "card2": "Kinnan, Bonder Prodigy",
+   "me": [
+    "Sol Ring",
+    "Forest"
+   ],
+   "land": "Sol Ring",
+   "units": "C,C,C",
+   "variation": "whenever you tap a nonland permanent for mana: one more of the type it made (Kinnan)",
+   "reads": "type"
+  },
+  {
+   "script": "landBonus",
+   "card2": "Kinnan, Bonder Prodigy",
+   "me": [
+    "Sol Ring",
+    "Forest"
+   ],
+   "land": "Forest",
+   "units": "G",
+   "variation": "whenever you tap a nonland permanent for mana: not a land (Kinnan)",
+   "reads": "type"
+  },
+  {
+   "script": "landBonus",
+   "card2": "Forsaken Monument",
+   "me": [
+    "Sol Ring",
+    "Forest"
+   ],
+   "land": "Sol Ring",
+   "units": "C,C,C",
+   "variation": "whenever you tap a permanent for {C}: an additional {C} (Forsaken Monument)",
+   "reads": "fixed"
+  },
+  {
+   "script": "landBonus",
+   "card2": "Forsaken Monument",
+   "me": [
+    "Sol Ring",
+    "Forest"
+   ],
+   "land": "Forest",
+   "units": "G",
+   "variation": "whenever you tap a permanent for {C}: not for {G} (Forsaken Monument)",
+   "reads": "fixed"
+  },
+  {
+   "script": "landBonus",
+   "card2": "Regal Behemoth",
+   "me": [
+    "Forest"
+   ],
+   "land": "Forest",
+   "units": "G,WUBRG",
+   "variation": "whenever you tap a land for mana while you're the monarch: an additional one of any colour (Regal Behemoth, the monarch)",
+   "reads": "any",
+   "monarch": true
+  },
+  {
+   "script": "landBonus",
+   "card2": "Regal Behemoth",
+   "me": [
+    "Forest"
+   ],
+   "land": "Forest",
+   "units": "G",
+   "variation": "whenever you tap a land for mana while you're the monarch: not when you are not the monarch (Regal Behemoth, another player took the monarchy)",
+   "reads": "any",
+   "monarch": false
+  },
+  {
+   "script": "landBonus",
+   "card2": "Gauntlet of Power",
+   "me": [
+    "Forest",
+    "Island"
+   ],
+   "land": "Forest",
+   "units": "G,G",
+   "variation": "whenever a basic land is tapped for mana of the chosen colour: its controller adds one more (Gauntlet of Power, green)",
+   "reads": "chosen",
+   "chosen": "G",
+   "opp": [
+    "Forest"
+   ],
+   "oppLand": "Forest",
+   "oppUnits": "G,G"
+  },
+  {
+   "script": "landBonus",
+   "card2": "Gauntlet of Power",
+   "me": [
+    "Forest",
+    "Island"
+   ],
+   "land": "Island",
+   "units": "U",
+   "variation": "whenever a basic land is tapped for mana of the chosen colour: not another colour (Gauntlet of Power, green)",
+   "reads": "chosen",
+   "chosen": "G"
+  },
+  {
+   "script": "landBonus",
+   "card2": "Caged Sun",
+   "me": [
+    "Forest",
+    "Island"
+   ],
+   "land": "Forest",
+   "units": "G,G",
+   "variation": "whenever a land's ability causes you to add mana of the chosen colour: one more (Caged Sun, green; yours only)",
+   "reads": "chosen",
+   "chosen": "G",
+   "opp": [
+    "Forest"
+   ],
+   "oppLand": "Forest",
+   "oppUnits": "G"
+  },
+  {
+   "script": "landBonus",
+   "card2": "Caged Sun",
+   "me": [
+    "Forest",
+    "Island"
+   ],
+   "land": "Island",
+   "units": "U",
+   "variation": "whenever a land's ability causes you to add mana of the chosen colour: not another colour (Caged Sun)",
+   "reads": "chosen",
+   "chosen": "G"
+  },
+  {
+   "script": "landBonus",
+   "card2": "Leyline of Abundance",
+   "me": [
+    "Elvish Mystic",
+    "Forest"
+   ],
+   "land": "Elvish Mystic",
+   "units": "G,G",
+   "variation": "whenever you tap a creature for mana: an additional {G} (Leyline of Abundance)",
+   "reads": "fixed"
+  },
+  {
+   "script": "landBonus",
+   "card2": "Leyline of Abundance",
+   "me": [
+    "Elvish Mystic",
+    "Forest"
+   ],
+   "land": "Forest",
+   "units": "G",
+   "variation": "whenever you tap a creature for mana: not a land (Leyline of Abundance)",
+   "reads": "fixed"
+  },
+  {
+   "script": "landBonus",
+   "card2": "Badgermole Cub",
+   "me": [
+    "Elvish Mystic",
+    "Forest"
+   ],
+   "land": "Elvish Mystic",
+   "units": "G,G",
+   "variation": "whenever you tap a creature for mana: an additional {G} (Badgermole Cub)",
+   "reads": "fixed"
+  },
+  {
+   "script": "landBonus",
+   "card2": "Kinnan, Bonder Prodigy",
+   "me": [
+    "Elvish Mystic",
+    "Forest"
+   ],
+   "land": "Elvish Mystic",
+   "units": "G,G",
+   "variation": "whenever you tap a nonland permanent for mana: a creature is one (Kinnan)",
+   "reads": "type"
+  },
+  {
    "script": "refrain",
    "variation": "mana that lasts: until end of turn, you don't lose this mana (Rousing Refrain)",
    "reads": "fixed"

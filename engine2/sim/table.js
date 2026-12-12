@@ -382,7 +382,10 @@ class Table {
   }
   discardInstead(viewer, opp, cards, life) {
     const og = opp.game;
-    if (!this.policy.discardInstead(null, { hand: og.you.hand.length, life: og.you.life }, cards, life)) return false;
+    if (og.you.hand.length < cards) return false;                     // nothing to discard: the life is lost
+    // T15: the player who would lose the life chooses (the person is asked: human.js chooseDiscardInstead)
+    const ai = !!this.policy.discardInstead(null, { hand: og.you.hand.length, life: og.you.life }, cards, life);
+    if (!(og.pilot.chooseDiscardInstead ? og.pilot.chooseDiscardInstead(og, cards, life, ai) : ai)) return false;
     for (const o of og.pilot.chooseDiscard(og, cards)) og.discard(o);
     return true;
   }

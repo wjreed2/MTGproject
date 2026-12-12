@@ -128,7 +128,7 @@
   { "card": "Sightless Ghoul" },
   { "card": "Evernight Shade" },
   { "card": "Hound of Griselbrand" },
-  { "card": "Demonlord of Ashmouth" },
+  { "card": "Demonlord of Ashmouth", "with": ["Hill Giant", "Memnite"], "why": "its enters ability exiles it unless you sacrifice another creature: one for the first entry, one when it returns" },
   { "card": "Howlgeist" },
   { "card": "Vengeful Vampire" },
   { "card": "Stormbound Geist" },

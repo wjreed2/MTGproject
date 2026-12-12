@@ -1756,7 +1756,7 @@
     {
      "pilot": {
       "me": {
-       "choosePlayer": "op"
+       "choosePlayer": ["me", "op"]
       }
      }
     },

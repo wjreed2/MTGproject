@@ -132,6 +132,9 @@ function read(e, a, def) {
   if (/^(it|that creature)\b/i.test(text) && !/\btarget\b/i.test(text)) rd.anaphor = true;
   if (!f && !text && /\btarget creature gets [^.]*? and gains [a-z ]+ until end of turn\b/i.test(at)) rd.afterPump = true;
 
+  // "… gain flying until end of turn if a creature you control has flying. The same is true for … landwalk, protection, …"
+  // (Concerted Effort): every landwalk / every protection quality a creature you control has (effects.js form 'family')
+  if ((rd.kw === 'landwalk' || rd.kw === 'protection') && !param && e.condition && new RegExp('^(?:if a creature you control has|the same is true for) ' + rd.kw + '\\.?$', 'i').test(norm(e.condition.text))) { rd.form = 'family'; return (e.rd = rd); }
   if (rd.kw === 'goad') { rd.form = 'goad'; return (e.rd = rd); }
   if (rd.kw === 'regenerate') { rd.form = 'regenerate'; rd.anyPermanent = !!(f && (f.types || []).length && !f.types.some(x => /^creature$/i.test(x))); return (e.rd = rd); }
   if (rd.kw === 'prepared') { rd.form = 'prepared'; return (e.rd = rd); }
