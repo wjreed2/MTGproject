@@ -1853,7 +1853,7 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'main_phase': { const r = myTurn(g) && /^main/.test(g.phase || ''); return rd.neg ? !r : r; }
     case 'combat_phase': { const a = g.table ? g.table.active : g; return !!a && /combat|attack|block|damage/.test(a.phase || ''); }
-    case 'initiative': return g.table ? g.table.initiative === g : !!g.initiative;
+    case 'initiative': { if (!g.table) return !!g.initiative; const I = g.table.initiative; if (I === g) return true; if (!rd.orAttacked || !I) return false; const c = g.combat; return !!c && (c.attackers || []).some(o => o.defending && o.defending.game === I); }   // (Undercellar Sweep: or a player you're attacking)
     case 'land_types': return ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => g.bf.some(o => o.def.isLand && hasSub(g, o, t))).length >= rd.n;
     case 'total': return g.bf.filter(o => g.isCreature(o)).reduce((k, o) => k + Math.max(0, g.chars(o)[rd.stat]), 0) >= rd.n;
     case 'opp_poison': { const r = g.livingOpps().some(p => (p.poison || 0) >= rd.n); return rd.neg ? !r : r; }   // P53b corrupted

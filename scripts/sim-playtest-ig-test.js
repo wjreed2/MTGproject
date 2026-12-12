@@ -1048,6 +1048,25 @@ console.log('Cavernous Maw condition');
   check('…and a second in the graveyard (3): true', F.condition(me, c, { src: maw }) === true);
 }
 
+// ───────────────────────────── Undercellar Sweep condition ─────────────────────────────
+console.log('Undercellar Sweep condition');
+{
+  const { t, g, put } = pod([['Hill Giant', 'Coral Merfolk'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0], op = g[1], op2 = g[2];
+  const a = put(me, 'Coral Merfolk');
+  const c = { text: "if you or a player you're attacking has the initiative" };
+  const saved = me.combat;
+  t.initiative = op;
+  check('Undercellar Sweep: an opponent has the initiative, no combat: false', F.condition(me, c, {}) === false);
+  a.defending = { game: op2 }; me.combat = { attackers: [a], declared: [a] };
+  check('…attacking a different opponent: false', F.condition(me, c, {}) === false);
+  a.defending = { game: op };
+  check('…attacking the player with the initiative: true', F.condition(me, c, {}) === true);
+  me.combat = saved; a.defending = null; t.initiative = me;
+  check('…you have it: true', F.condition(me, c, {}) === true);
+  t.initiative = null;
+}
+
 // ───────────────────────────── Curse of Opulence ─────────────────────────────
 console.log('Curse of Opulence');
 {

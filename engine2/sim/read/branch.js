@@ -541,6 +541,7 @@ const READ_TAIL = [
   [/^if it isn'?t your main phase$/, () => ({ k: 'main_phase', neg: true })],
   [/^if it'?s a combat phase$/, () => ({ k: 'combat_phase' })],
   [/^if you have the initiative$/, () => ({ k: 'initiative' })],
+  [/^if you or a player you'?re attacking has the initiative$/, () => ({ k: 'initiative', orAttacked: true })],   // Undercellar Sweep
   [/^then if you control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1] })],
   [/^then if an opponent controls more lands than you$/, () => ({ k: 'opp_more', what: 'lands' })],
   [/^if there are (\w+) (?:or more )?basic land types among lands you control$/, m => (num(m[1]) == null ? null : { k: 'land_types', n: num(m[1]) })],
