@@ -1019,6 +1019,144 @@
     "skips": 0
    },
    "ai": true
+  },
+  {
+   "card": "Muck Drubb",
+   "variation": "choose 'change the target of target spell that targets only a single creature to this creature' (T50 to_self anySpell, must: no question): op's Murder at my Hill Giant now destroys Muck Drubb; Hill Giant unhurt; not asked 'may'",
+   "decks": {
+    "me": [
+     "Muck Drubb",
+     "Hill Giant"
+    ],
+    "op": [
+     "Murder",
+     "Pacifism"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    [
+     "me:Muck Drubb",
+     "hand"
+    ],
+    [
+     "op:Murder",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "op:Murder",
+     "aim": "me:Hill Giant",
+     "hold": true
+    },
+    {
+     "cast": "me:Muck Drubb"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "battlefield",
+     "me:Muck Drubb": "graveyard"
+    },
+    "notAsked": [
+     "may:"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Muck Drubb",
+   "variation": "choose 'change the target of target spell that targets only a single creature to this creature' (T50 to_self anySpell, must: no question): an Aura spell (Pacifism) at op2's Grizzly Bears now enchants Muck Drubb (WHO: another player's creature)",
+   "decks": {
+    "me": [
+     "Muck Drubb",
+     "Hill Giant"
+    ],
+    "op": [
+     "Murder",
+     "Pacifism"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "op2:Grizzly Bears",
+    [
+     "me:Muck Drubb",
+     "hand"
+    ],
+    [
+     "op:Pacifism",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "op:Pacifism",
+     "aim": "op2:Grizzly Bears",
+     "hold": true
+    },
+    {
+     "cast": "me:Muck Drubb"
+    }
+   ],
+   "expect": {
+    "attachedTo": {
+     "op:Pacifism": "me:Muck Drubb"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Muck Drubb",
+   "variation": "choose 'change the target of target spell that targets only a single creature to this creature' (T50 to_self anySpell, must: no question): the AI seat; the Murder aimed at its Hill Giant goes to Muck Drubb",
+   "decks": {
+    "me": [
+     "Muck Drubb",
+     "Hill Giant"
+    ],
+    "op": [
+     "Murder",
+     "Pacifism"
+    ],
+    "op2": [
+     "Grizzly Bears"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    [
+     "me:Muck Drubb",
+     "hand"
+    ],
+    [
+     "op:Murder",
+     "hand"
+    ]
+   ],
+   "do": [
+    {
+     "cast": "op:Murder",
+     "aim": "me:Hill Giant",
+     "hold": true
+    },
+    {
+     "cast": "me:Muck Drubb"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Hill Giant": "battlefield",
+     "me:Muck Drubb": "graveyard"
+    },
+    "skips": 0
+   },
+   "ai": true
   }
  ]
 }

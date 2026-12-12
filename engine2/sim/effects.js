@@ -6063,18 +6063,19 @@ const OPS = {
     if (rd.form === 'to_self') {
       if (!g.table || !ctx.src || ctx.src.zone !== 'battlefield') return false;
       const me = ctx.src;
-      const items = g.table.stack.filter(it => it.kind === 'spell' && !it.obj.def.isPermanent && it.ctx && it.ctx.picked && (() => {
+      const items = g.table.stack.filter(it => it.kind === 'spell' && (rd.anySpell || !it.obj.def.isPermanent) && it.ctx && it.ctx.picked && (() => {
         const xs = [...it.ctx.picked.values()].flat().filter(Boolean);
         return xs.length === 1 && !xs[0].kind && xs[0] !== me && xs[0].zone === 'battlefield' && (xs[0].home || it.g).isCreature(xs[0]);
       })());
       // The spell is the trigger's target, chosen as it goes on the stack; whether to change its target, on resolution.
-      const [aimed] = chosen(g, e, ctx, () => { const p = items.length ? (g.pilot.chooseRedirectItem ? g.pilot.chooseRedirectItem(g, items, me) : g.pilot.chooseRedirect ? g.pilot.chooseRedirect(g, items, me) : null) : null; return p ? [p] : []; });
+      const [aimed] = chosen(g, e, ctx, () => { const p = items.length ? (g.pilot.chooseRedirectItem ? g.pilot.chooseRedirectItem(g, items, me) : g.pilot.chooseRedirect ? g.pilot.chooseRedirect(g, items, me) : null) || (rd.must ? items[0] : null) : null; return p ? [p] : []; });   // (T50 must: a target is required when one exists, 603.3d)
       if (ctx.announcing) return false;
       const was = ctx.announced && ctx.announced.has(e);
       if (was && (!aimed || !items.includes(aimed))) return false;
-      const it = g.pilot.chooseRedirect ? g.pilot.chooseRedirect(g, was ? [aimed] : items, me) : null;
+      // T50: "change the target … to this creature" with no "you may" (Muck Drubb): the spell aimed at as it went on the stack, not asked again
+      const it = rd.must ? (was ? aimed : items.length ? ((g.pilot.chooseRedirectItem ? g.pilot.chooseRedirectItem(g, items, me) : null) || items[0]) : null) : g.pilot.chooseRedirect ? g.pilot.chooseRedirect(g, was ? [aimed] : items, me) : null;
       if (!it) return false;
-      for (const [k, xs] of it.ctx.picked) if (xs.length === 1 && !xs[0].kind) { it.ctx.picked.set(k, [me]); const ap = it.ctx.anyPick && it.ctx.anyPick.get(k); if (ap && ap.obj === xs[0]) it.ctx.anyPick.set(k, Object.assign({}, ap, { obj: me }));   // a live 'any target' pick
+      for (const [k, xs] of it.ctx.picked) if (xs.length === 1 && !xs[0].kind) { it.ctx.picked.set(k, [me]); if (it.ctx.auraPick && it.ctx.auraPick.host === xs[0]) it.ctx.auraPick = Object.assign({}, it.ctx.auraPick, { host: me });   /* T50: an Aura spell enchants what it now targets */ const ap = it.ctx.anyPick && it.ctx.anyPick.get(k); if (ap && ap.obj === xs[0]) it.ctx.anyPick.set(k, Object.assign({}, ap, { obj: me }));   // a live 'any target' pick
         g.note(`    ${it.obj.def.name} now targets ${me.def.name} (was ${xs[0].def.name})`); }
       return true;
     }

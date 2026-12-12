@@ -153,6 +153,9 @@ function readWords(w, e, a, def) {
     if (kindOk && !(sib.rd.scope && sib.rd.scope.filter && sib.rd.scope.filter.text)) return { form: 'by', by: 'change_type' };
   }
   if (/change the target of target instant or sorcery spell with a single target to this creature/.test(t)) return { form: 'to_self' };
+  // T50: "change the target of target spell that targets only a single creature to this creature" (Muck Drubb): any spell (an
+  // Aura spell too), not optional (must)
+  if (/^change the target of target spell that targets only a single creature to (?:this creature|~)$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'to_self', anySpell: true, must: true };
   if ((m = /^(?:\+ ?\{[^}]+\}(?:\{[^}]+\})* — )?(you may )?(?:change the target of|choose new targets for) target (spell or ability|spell|instant or sorcery spell)( with a single target)?$/.exec(t))) return { form: 'retarget', kind: m[2], single: !!m[3], may: !!m[1] };   // (T11: a spree mode's "+ {1} —", Return the Favor)
   // T11: "Change a target of target spell or ability to this creature." (Spellskite): one of its targets becomes this, if this
   // is a legal target for it (115.7d); otherwise nothing changes
