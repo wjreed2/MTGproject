@@ -916,6 +916,12 @@ function readText(text) {
       const it = String(text).trim().replace(/^activate only /i, ''), inner = readText(it);
       if (inner.k !== 'text' || words({ text: it }).some(Boolean)) rd = { k: 'inner', text: it };
     }
+    // a static's "as long as <state>" no pattern knows as such: the same state as "if <state>" asks (Brightspear Zealot "as long as
+    // you've cast two or more spells this turn", First-Time Flyer "as long as there's a Lesson card in your graveyard")
+    if (!rd && /^as long as /.test(t) && !WORDS.some(re => re.test(lt)) && !FLOW.some(([re, trim]) => re.test(trim ? raw.trim() : raw))) {
+      const r2 = readText('if ' + String(text).trim().replace(/^as long as /i, ''));
+      if (r2.k !== 'text' && r2.k !== 'that_pl') { rd = Object.assign({}, r2); delete rd.instead; }   // (not "defending player is …": an attack's, read by read/restriction.js condOf)
+    }
   }
   rd = rd || { k: 'text' };
   rd.instead = /\binstead\b/.test(t);
