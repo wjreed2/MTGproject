@@ -1,0 +1,627 @@
+{
+"part": "t41: top-5000 words:* (choose another target player, ...)",
+"note": "T41, 12 Dec. Three seats; each row asserts which seat got the effect.",
+"cards": "t41-cards.json",
+"rows": [
+{
+"card": "The Lord of Pain",
+"variation": "op casts its first spell; I choose op2: op2 takes 3, op and I take none",
+"decks": {
+"me": [
+"The Lord of Pain"
+],
+"op": [
+"Divination"
+],
+"op2": []
+},
+"put": [
+"me:The Lord of Pain",
+[
+"op:Divination",
+"hand"
+]
+],
+"ans": {
+"target_player": "op2"
+},
+"do": [
+{
+"cast": "op:Divination"
+}
+],
+"expect": {
+"life": {
+"me": 40,
+"op": 40,
+"op2": 37
+},
+"asked": [
+"target_player"
+],
+"skips": 0
+}
+},
+{
+"card": "The Lord of Pain",
+"variation": "op casts; I try to choose op, the caster (not another player): not legal, op2 takes 3",
+"decks": {
+"me": [
+"The Lord of Pain"
+],
+"op": [
+"Divination"
+],
+"op2": []
+},
+"put": [
+"me:The Lord of Pain",
+[
+"op:Divination",
+"hand"
+]
+],
+"ans": {
+"target_player": "op"
+},
+"do": [
+{
+"cast": "op:Divination"
+}
+],
+"expect": {
+"life": {
+"me": 40,
+"op": 40,
+"op2": 37
+},
+"skips": 0
+}
+},
+{
+"card": "The Lord of Pain",
+"variation": "I (AI) cast my first spell: another player, never me; aimed at op: op takes 3",
+"ai": true,
+"decks": {
+"me": [
+"The Lord of Pain",
+"Divination"
+],
+"op": [],
+"op2": []
+},
+"put": [
+"me:The Lord of Pain",
+[
+"me:Divination",
+"hand"
+]
+],
+"aim": "player:op",
+"do": [
+{
+"cast": "me:Divination"
+}
+],
+"expect": {
+"life": {
+"me": 40,
+"op": 37,
+"op2": 40
+},
+"skips": 0
+}
+},
+{
+"card": "The Lord of Pain",
+"variation": "op2 casts two spells in a turn: only the first triggers (Opt, 1 damage to op)",
+"decks": {
+"me": [
+"The Lord of Pain"
+],
+"op": [],
+"op2": [
+"Opt",
+"Divination"
+]
+},
+"put": [
+"me:The Lord of Pain",
+[
+"op2:Opt",
+"hand"
+],
+[
+"op2:Divination",
+"hand"
+]
+],
+"ans": {
+"target_player": "op"
+},
+"do": [
+{
+"cast": "op2:Opt",
+"keepTurn": true
+},
+{
+"cast": "op2:Divination",
+"keepTurn": true
+}
+],
+"expect": {
+"life": {
+"me": 40,
+"op": 39,
+"op2": 40
+},
+"skips": 0
+}
+},
+{
+"card": "Primal Amulet // Primal Wellspring",
+"variation": "fourth charge counter: I remove them and it transforms into Primal Wellspring (a land)",
+"decks": {
+"me": [
+"Primal Amulet // Primal Wellspring",
+"Opt"
+],
+"op": [],
+"op2": []
+},
+"put": [
+"me:Primal Amulet // Primal Wellspring",
+[
+"me:Opt",
+"hand"
+]
+],
+"ctrAt": {
+"me:Primal Amulet // Primal Wellspring": 3
+},
+"ctrAtKind": "charge",
+"ans": {
+"may": true
+},
+"do": [
+{
+"cast": "me:Opt"
+}
+],
+"expect": {
+"types": {
+"me:Primal Wellspring": [
+"land"
+]
+},
+"asked": [
+"may"
+],
+"skips": 0,
+"ctrKind": "charge",
+"ctr": {
+"me:Primal Wellspring": 0
+}
+}
+},
+{
+"card": "Primal Amulet // Primal Wellspring",
+"variation": "fourth charge counter: I decline: the counters stay and it does not transform",
+"decks": {
+"me": [
+"Primal Amulet // Primal Wellspring",
+"Opt"
+],
+"op": [],
+"op2": []
+},
+"put": [
+"me:Primal Amulet // Primal Wellspring",
+[
+"me:Opt",
+"hand"
+]
+],
+"ctrAt": {
+"me:Primal Amulet // Primal Wellspring": 3
+},
+"ctrAtKind": "charge",
+"ans": {
+"may": false
+},
+"do": [
+{
+"cast": "me:Opt"
+}
+],
+"expect": {
+"ctr": {
+"me:Primal Amulet // Primal Wellspring": 4
+},
+"ctrKind": "charge",
+"types": {
+"me:Primal Amulet // Primal Wellspring": [
+"artifact"
+]
+},
+"skips": 0
+}
+},
+{
+"card": "Primal Amulet // Primal Wellspring",
+"variation": "AI seat: fourth counter, removes them and transforms",
+"ai": true,
+"decks": {
+"me": [
+"Primal Amulet // Primal Wellspring",
+"Opt"
+],
+"op": [],
+"op2": []
+},
+"put": [
+"me:Primal Amulet // Primal Wellspring",
+[
+"me:Opt",
+"hand"
+]
+],
+"ctrAt": {
+"me:Primal Amulet // Primal Wellspring": 3
+},
+"ctrAtKind": "charge",
+"ans": {},
+"do": [
+{
+"cast": "me:Opt"
+}
+],
+"expect": {
+"types": {
+"me:Primal Wellspring": [
+"land"
+]
+},
+"skips": 0
+}
+},
+{
+"card": "Ugin's Mastery",
+"variation": "I attack with power 6 (Craw Wurm): I turn my face-down creature face up (Hill Giant 3/3)",
+"decks": {
+"me": [
+"Ugin's Mastery",
+"Craw Wurm",
+"Hill Giant",
+"Grizzly Bears"
+],
+"op": [],
+"op2": []
+},
+"put": [
+"me:Ugin's Mastery",
+"me:Craw Wurm",
+"me:Hill Giant"
+],
+"faceDownAt": [
+"me:Hill Giant"
+],
+"ans": {
+"may": true
+},
+"do": [
+{
+"turn": "me",
+"attack": [
+[
+"me:Craw Wurm",
+"op"
+]
+]
+}
+],
+"expect": {
+"faceDown": {
+"me:Hill Giant": false
+},
+"pt": {
+"me:Hill Giant": "3/3"
+},
+"skips": 0
+}
+},
+{
+"card": "Ugin's Mastery",
+"variation": "I attack with power 6 and decline: it stays a face-down 2/2",
+"decks": {
+"me": [
+"Ugin's Mastery",
+"Craw Wurm",
+"Hill Giant",
+"Grizzly Bears"
+],
+"op": [],
+"op2": []
+},
+"put": [
+"me:Ugin's Mastery",
+"me:Craw Wurm",
+"me:Hill Giant"
+],
+"faceDownAt": [
+"me:Hill Giant"
+],
+"ans": {
+"may": false
+},
+"do": [
+{
+"turn": "me",
+"attack": [
+[
+"me:Craw Wurm",
+"op"
+]
+]
+}
+],
+"expect": {
+"faceDown": {
+"me:Hill Giant": true
+},
+"pt": {
+"me:Hill Giant": "2/2"
+},
+"skips": 0
+}
+},
+{
+"card": "Ugin's Mastery",
+"variation": "AI seat attacks with power 6: turns it face up",
+"decks": {
+"me": [
+"Ugin's Mastery",
+"Craw Wurm",
+"Hill Giant",
+"Grizzly Bears"
+],
+"op": [],
+"op2": []
+},
+"put": [
+"me:Ugin's Mastery",
+"me:Craw Wurm",
+"me:Hill Giant"
+],
+"faceDownAt": [
+"me:Hill Giant"
+],
+"ans": {},
+"do": [
+{
+"turn": "me",
+"attack": [
+[
+"me:Craw Wurm",
+"op"
+]
+]
+}
+],
+"expect": {
+"faceDown": {
+"me:Hill Giant": false
+},
+"skips": 0
+},
+"ai": true
+},
+{
+"card": "Aminatou, the Fateshifter",
+"variation": "-1 (person seat): op's Hill Giant (not mine) stays; my Elvish Visionary is exiled and returned, its enters trigger draws again",
+"decks": {
+"me": [
+"Aminatou, the Fateshifter",
+"Elvish Visionary",
+"Island",
+"Island",
+"Island"
+],
+"op": [
+"Hill Giant"
+],
+"op2": []
+},
+"put": [
+"me:Aminatou, the Fateshifter",
+"me:Elvish Visionary",
+"op:Hill Giant"
+],
+"do": [
+{
+"activate": "me:Aminatou, the Fateshifter",
+"k": 1,
+"loyalty": true
+}
+],
+"expect": {
+"zone": {
+"me:Elvish Visionary": "battlefield",
+"op:Hill Giant": "battlefield"
+},
+"n": {
+"me:hand": 2,
+"me:exile": 0
+},
+"skips": 0
+}
+},
+{
+"card": "Aminatou, the Fateshifter",
+"variation": "AI seat -1: never op's Hill Giant (not its own); its Elvish Visionary comes back and draws again",
+"decks": {
+"me": [
+"Aminatou, the Fateshifter",
+"Elvish Visionary",
+"Island",
+"Island",
+"Island"
+],
+"op": [
+"Hill Giant"
+],
+"op2": []
+},
+"put": [
+"me:Aminatou, the Fateshifter",
+"me:Elvish Visionary",
+"op:Hill Giant"
+],
+"do": [
+{
+"activate": "me:Aminatou, the Fateshifter",
+"k": 1,
+"loyalty": true
+}
+],
+"expect": {
+"zone": {
+"me:Elvish Visionary": "battlefield",
+"op:Hill Giant": "battlefield"
+},
+"n": {
+"me:hand": 2,
+"me:exile": 0
+},
+"skips": 0
+},
+"ai": true
+},
+{
+"card": "Night of the Sweets' Revenge",
+"variation": "enters: a Food; Foods have '{T}: Add {G}': Llanowar Elves cast with the Food's mana alone",
+"decks": {
+"me": [
+"Night of the Sweets' Revenge",
+"Llanowar Elves"
+],
+"op": [],
+"op2": []
+},
+"put": [
+"me:Night of the Sweets' Revenge",
+[
+"me:Llanowar Elves",
+"hand"
+]
+],
+"do": [
+{
+"cast": "me:Llanowar Elves",
+"noMana": true
+}
+],
+"expect": {
+"zone": {
+"me:Llanowar Elves": "battlefield"
+},
+"n": {
+"me:battlefield": 3
+},
+"log": [
+"Food"
+],
+"skips": 0
+}
+},
+{
+"card": "Ninja Pizza",
+"variation": "Foods have '{T}, Sacrifice this artifact: Add one mana of any color': Opt ({U}) cast with a Food, the Food is gone",
+"decks": {
+"me": [
+"Ninja Pizza",
+"Opt",
+"Night of the Sweets' Revenge"
+],
+"op": [],
+"op2": []
+},
+"put": [
+"me:Night of the Sweets' Revenge",
+"me:Ninja Pizza",
+[
+"me:Opt",
+"hand"
+]
+],
+"do": [
+{
+"cast": "me:Opt",
+"noMana": true
+}
+],
+"expect": {
+"zone": {
+"me:Opt": "graveyard"
+},
+"n": {
+"me:battlefield": 2
+},
+"skips": 0
+}
+},
+{
+"card": "The Cabbage Merchant",
+"variation": "op casts two noncreature spells: I get two Foods (not op, not op2); tapping both pays for my Opt",
+"decks": {
+"me": [
+"The Cabbage Merchant",
+"Opt"
+],
+"op": [
+"Divination",
+"Opt"
+],
+"op2": []
+},
+"put": [
+"me:The Cabbage Merchant",
+[
+"me:Opt",
+"hand"
+],
+[
+"op:Divination",
+"hand"
+],
+[
+"op:Opt",
+"hand"
+]
+],
+"do": [
+{
+"cast": "op:Opt"
+},
+{
+"cast": "op:Divination"
+},
+{
+"cast": "me:Opt",
+"noMana": true
+}
+],
+"expect": {
+"zone": {
+"me:Opt": "graveyard"
+},
+"n": {
+"me:battlefield": 3,
+"op:battlefield": 0,
+"op2:battlefield": 0
+},
+"skips": 0
+}
+}
+]
+}

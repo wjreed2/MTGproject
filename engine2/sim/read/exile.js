@@ -288,6 +288,7 @@ function classify(e, rd, w, at, def, a) {
 // The next effect of the same list returns the card at once ("exile …, then return it to the battlefield"): a blink.
 function blinkAfter(e, list) {
   const i = list.indexOf(e), nx = i >= 0 ? list[i + 1] : null;
+  if (nx && nx.op === 'gain_control' && !nx.condition && /^(?:then )?return (?:it|that card|them|those cards) to the battlefield under your control\.?$/i.test(String(nx.text || '').trim())) return true;   // T41: read/gain_control.js 'blink'
   return !!(nx && nx.op === 'reanimate' && nx.zone_from === 'exile' && !nx.condition && !/\bat the beginning of\b/i.test(nx.text || ''));
 }
 

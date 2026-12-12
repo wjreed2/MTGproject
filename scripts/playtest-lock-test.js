@@ -623,6 +623,13 @@ console.log('reading check');
   check('create a Treasure token is plain keyword:treasure', !L.partsOf(plain).has('words:keyword:treasure') && L.partsOf(plain).has('keyword:treasure'), [...L.partsOf(plain)]);
   check('"Armies you control have trample" is words:keyword:amass', L.partsOf(am).has('words:keyword:amass'), [...L.partsOf(am)]);
   check('so only the plain one is verified', L.cleanState(odd, new Set(['keyword:treasure']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:treasure']), new Set(), true) === 'verified');
+  // T41: a Food grant / a tap-Foods cost is the keyword's only where the card data holds that grant_ability / that cost
+  const fg = { name: 'Test Pizza', keywords: new Map([['food', null]]), text: 'Foods you control have "{T}: Add {G}."', abilities: [{ kind: 'static', effects: [{ op: 'grant_ability', text: '{T}: Add {G}.' }] }] };
+  const fn = { name: 'Test Pizza2', keywords: new Map([['food', null]]), text: 'Foods you control have "{T}: Add {G}."', abilities: [] };
+  const ft = { name: 'Test Cabbage', keywords: new Map([['food', null]]), text: 'Tap two untapped Foods you control: Add one mana of any color.', abilities: [{ kind: 'mana', cost: { other: 'Tap two untapped Foods you control' }, effects: [{ op: 'add_mana' }] }] };
+  check('T41: a Food grant the data holds as grant_ability is the keyword\'s', !L.partsOf(fg).has('words:keyword:food'), [...L.partsOf(fg)]);
+  check('T41: the same sentence with no grant_ability stays words:keyword:food', L.partsOf(fn).has('words:keyword:food'), [...L.partsOf(fn)]);
+  check('T41: "Tap two untapped Foods you control:" held as the cost is the keyword\'s', !L.partsOf(ft).has('words:keyword:food'), [...L.partsOf(ft)]);
 }
 {
   console.log('P40: a keyword whose words read/keyword.js leaves unread (plot with no plot cost, backup granting a static) gives words:keyword:<name>');
