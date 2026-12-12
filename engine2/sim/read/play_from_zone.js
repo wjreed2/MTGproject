@@ -502,11 +502,13 @@ function staticOf(w, at, dt) {
   const life = LIFE_RIDER.test(at), at2 = at.replace(LIFE_RIDER, '');
   // T8: "During your turn, if an opponent lost life this turn, you may play lands and cast spells from among cards exiled
   // with this enchantment" (Theater of Horrors): a condition read by read/branch.js, asked each time (Game#exilePlayable: when)
-  if ((m = /^(during your turn, )?(?:if ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
-    && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(at2)) {
+  // T82: "During your turn, as long as you've sacrificed a nontoken permanent this turn, you may play cards exiled with this
+  // creature" (Evendo Brushrazer): the same, the condition read by read/branch.js
+  if ((m = /^(during your turn, )?(?:(if|as long as) ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
+    && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(m[3] ? at2.replace(m[2] + ' ' + m[3] + ',', '') : at2)) {
     let when = null;
-    if (m[2]) { const RB = require('./branch'), c = RB.read({ text: 'if ' + m[2] }); if (!c || c.k === 'text' || c.unread) return null; when = { text: 'if ' + m[2] }; }
-    return Object.assign({ kind: 'cast_from', zone: 'exile_with', yourTurn: !!m[1], lands: /^play/.test(m[3]), words: null, anyMana: ANY_MANA.test(at2), life }, when ? { when } : {});
+    if (m[3]) { const ct = m[2] + ' ' + m[3], RB = require('./branch'), c = RB.read({ text: ct }); if (!c || c.k === 'text' || c.unread) return null; when = { text: ct }; }
+    return Object.assign({ kind: 'cast_from', zone: 'exile_with', yourTurn: !!m[1], lands: /^play/.test(m[4]), words: null, anyMana: ANY_MANA.test(at2), life }, when ? { when } : {});
   }
   return null;
 }

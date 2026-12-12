@@ -302,6 +302,10 @@ const TWIN = /^if you would copy a spell one or more times, instead copy it that
 const WATCH = /^whenever you copy an? (instant |instant or sorcery )?spell$/;
 
 function parse(def) {
+  // T82: "Copy target permanent spell you control. (The copy becomes a token.)" (Lithoform Engine) filed as copy_permanent: a
+  // spell copy (707.10, 608.3f), this part's (re-filed before the readers run, once)
+  for (const k of ['activated', 'triggers', 'statics', 'loyaltyAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r);
+    for (const e of (a && a.effects) || []) if (e && e.op === 'copy_permanent' && /^copy target (?:[a-z]+ )?permanent spell(?: you control)?\.?$/i.test(String(e.text || '').trim())) { e.op = 'copy_spell'; delete e.rd; } }
   for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities', 'cmdAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walkAbility(a, def); }
   // Twinning Staff's replacement and Kalamax's "whenever you copy" trigger
   def.rdTwin = String(def.text || '').split('\n').some(l => TWIN.test(lc(l)));
