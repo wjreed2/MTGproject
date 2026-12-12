@@ -8601,7 +8601,9 @@ function castNow(g, e, ctx, rd, ff) {
       if (rd.mvCap) { const cap = mvCapOf(rd, ctx); if (cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')'); cands = cands.filter(o => o.def.mv <= cap); }
       // (T23: each spell cast this way, with its owner: "each player who owns a spell you cast this way", Kefka, Dancing Mad)
       ctx.castWay = []; const rec = [];
-      const k = castFreeNow(g, cands, rd.max, { exileAfter: rd.copyAfter || rd.exileAfter, record: rec });
+      let maxN = rd.max;   // T59: "up to X" (read/play_from_zone.js rd.max 'x'): the X this ability set (a die's table: ctx.x)
+      if (maxN === 'x') { maxN = ctx.x != null ? ctx.x : g._runX; if (maxN == null) return skip(g, ctx, 'free cast: up to X, no X known'); }
+      const k = castFreeNow(g, cands, maxN, { exileAfter: rd.copyAfter || rd.exileAfter, record: rec });
       for (const o of rec) ctx.castWay.push({ obj: o, owner: (o.stolen && o.stolen.from) || (o.ownerCard && o.ownerCard.h) || o.owner || g, mv: o.def.mv || 0 });
       return k > 0;
     }
