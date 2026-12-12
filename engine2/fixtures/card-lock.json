@@ -268,16 +268,13 @@
      "the deck check never saw this work: Whenever you cast a Merfolk spell, create a 1/1 blue Merfolk creature token with hexproof."
     ],
     "Hakbal of the Surging Soul": [
-     "the deck check never saw this work: At the beginning of combat on your turn, each Merfolk creature you control explores.",
-     "the deck check never saw this work: At the beginning of combat on your turn, each Merfolk creature you control explores. Whenever Hakbal attacks, you may put a land card from your hand onto the battlefield. If you don't, draw a card.",
-     "the engine can't yet do: At the beginning of combat on your turn, each Merfolk creature you control explores.",
+     "the deck check never saw this work: If you don't, draw a card.",
      "the engine can't yet do: At the beginning of combat on your turn, each Merfolk creature you control explores. Whenever Hakbal attacks, you may put a land card from your hand onto the battlefield. If you don't, draw a card."
     ],
     "Kumena, Tyrant of Orazca": [
      "the deck check never saw this work: Tap five untapped Merfolk you control: Put a +1/+1 counter on each Merfolk you control."
     ],
     "Nicanzil, Current Conductor": [
-     "the deck check never saw this work: Whenever a creature you control explores a land card, you may put a land card from your hand onto the battlefield tapped.",
      "the deck check never saw this work: Whenever a creature you control explores a nonland card, put a +1/+1 counter on Nicanzil."
     ],
     "Ripples of Potential": [
@@ -2288,8 +2285,8 @@
    "hash": "f27b8392e3b16d103fa1b770c368d88066838f67",
    "problems": {
     "Aradesh, the Founder": [
-     "the deck check never saw this work: Whenever a creature you control attacks, if it enlisted a creature this combat, the creature that attacked gains double strike until end of turn.",
-     "the engine can't yet do: Whenever a creature you control attacks, if it enlisted a creature this combat, the creature that attacked gains double strike until end of turn."
+     "the deck check never saw this work: If that creature's power is 4 or greater, draw a card.",
+     "the deck check never saw this work: Whenever a creature you control attacks, if it enlisted a creature this combat, the creature that attacked gains double strike until end of turn."
     ],
     "Battle of Hoover Dam": [
      "the deck check never saw this work: • Legion — Whenever a creature you control dies, put two +1/+1 counters on target creature you control."
@@ -2365,7 +2362,6 @@
      "the deck check never saw this work: {W}, {T}: You may play the exiled card without paying its mana cost if you attacked with three or more creatures this turn."
     ],
     "Yes Man, Personal Securitron": [
-     "the deck check never saw this work: When they do, you draw two cards and put a quest counter on Yes Man.",
      "the deck check never saw this work: Wild Card — When Yes Man leaves the battlefield, its owner creates a tapped 1/1 white Soldier creature token for each quest counter on it."
     ]
    }
@@ -2784,12 +2780,6 @@
     ],
     "Order of Whiteclay": [
      "the deck check never saw this work: {1}{W}{W}, {Q}: Return target creature card with mana value 3 or less from your graveyard to the battlefield."
-    ],
-    "Seasoned Dungeoneer": [
-     "the deck check never saw this work: When this creature enters, you take the initiative. Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn. It explores.",
-     "the deck check never saw this work: Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn.",
-     "the engine can't yet do: When this creature enters, you take the initiative. Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn. It explores.",
-     "the engine can't yet do: Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn."
     ],
     "Solemn Doomguide": [
      "the engine can't yet do: Each creature card in your graveyard that's a Cleric, Rogue, Warrior, and/or Wizard has unearth {1}{B}."
