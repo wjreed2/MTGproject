@@ -119,6 +119,8 @@ function runRow(r) {
     } else if (st.combat) {
       // { combat: "me:Hill Giant", as: "attacking" | "blocking" | null }: the creature's combat state, for statics that read it
       const { g, o } = bfRef(st.combat); o.attacking = st.as === 'attacking' ? (o.attacking || true) : null; o.blocking = st.as === 'blocking' ? t.active.turnKey : null; if (st.as && !t.active.combat) t.active.combat = { attackers: [], blocked: new Map() }; for (const x of t.games) x.dirty(); if (t.epoch != null) t.epoch++;
+      // T40: { at: "<seat>" }: the attacker attacks that player (attackPlan), for "attacking one of your opponents"
+      if (st.at && st.as === 'attacking') { const { g, o } = bfRef(st.combat); const p = g.opps.find(q => q.game === G(st.at)); if (p) { g.attackPlan = g.attackPlan || new Map(); g.attackPlan.set(o, p); } }
     } else if (st.top) {
       const [seat, name] = st.top.split(':'), g = G(seat), c = g.you.library.find(x => x.def.name === name);
       if (!c) throw new Error('not in library: ' + st.top);

@@ -107,6 +107,7 @@ function runRow(r) {
     if (st.untapPick) P.chooseUntap = (gg, c, n) => c.filter(x => [].concat(st.untapPick).some(k => refOf(k) === x)).slice(0, n);
     if ('tapOrUntap' in st) P.chooseTapOrUntap = () => st.tapOrUntap;
     if ('may' in st) P.chooseMay = () => !!st.may;
+    if ('mayCast' in st) P.mayCast = () => !!st.mayCast;   // T40: "you may cast it" (effects.js castNow asks pilot.mayCast)
     if (st.keep) { const ks = [].concat(st.keep).map(refOf); P.chooseKeepN = (gg, c) => c.filter(x => ks.includes(x)); P.chooseKeep = (gg, c) => c.find(x => ks.includes(x)) || c[0]; }
   };
   for (const st of r.steps) {

@@ -1666,6 +1666,52 @@
   {
    "script": "xOnly",
    "variation": "T8 spending restriction: only on costs that contain {X}, spells and abilities (Elementalist's Palette, Rosheen Meanderer)"
+  },
+  {
+   "card": "Jegantha, the Wellspring",
+   "variation": "spend restriction: can't be spent to pay generic mana costs (coloured pips only)",
+   "reads": "noGeneric",
+   "kind": "units",
+   "hand": [
+    "Lightning Bolt",
+    "Boros Charm",
+    "Sol Ring",
+    "Hill Giant"
+   ],
+   "expect": {
+    "units": "nB,nG,nR,nU,nW",
+    "pays": [
+     "Lightning Bolt",
+     "Boros Charm"
+    ],
+    "notPays": [
+     "Sol Ring",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "script": "rider",
+   "card": "Vexing Puzzlebox",
+   "variation": "a rider as the mana is made: Vexing Puzzlebox rolls a d20; its 'whenever you roll' trigger puts that many charge counters",
+   "scene": {
+    "card": "Vexing Puzzlebox",
+    "hand": [
+     "Opt"
+    ]
+   },
+   "spell": "Opt",
+   "seats": 3,
+   "lifeDelta": [
+    0,
+    0,
+    0
+   ],
+   "counterRange": [
+    "charge",
+    1,
+    20
+   ]
   }
  ]
 }

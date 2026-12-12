@@ -255,9 +255,11 @@ function interpretText(text) {
   // T2: "all creatures … except for Krakens, Leviathans, Octopuses, and Serpents" (Whelming Wave): none of those subtypes;
   // every word must be a known subtype (a word that is not stays unread)
   { const m = /\bexcept for ((?:[a-z]+, )*[a-z]+,? (?:and|or) [a-z]+|[a-z]+)$/.exec(rest);
-    const one = w => [w, w.replace(/s$/, ''), w.replace(/es$/, ''), w.replace(/ves$/, 'f')].find(x => ALL_SUBS.has(x));
+    // (T40: a card type among them, "except for Giants, Wizards, and lands" (Cyclone Summoner): 'type:<t>')
+    const TY = { lands: 'land', artifacts: 'artifact', enchantments: 'enchantment', planeswalkers: 'planeswalker', battles: 'battle' };
+    const one = w => (TY[w] ? 'type:' + TY[w] : [w, w.replace(/s$/, ''), w.replace(/es$/, ''), w.replace(/ves$/, 'f')].find(x => ALL_SUBS.has(x)));
     const ws = m && m[1].split(/,? (?:and|or) |, /).map(one);
-    if (ws && ws.every(Boolean)) eat(/\bexcept for (?:(?:[a-z]+, )*[a-z]+,? (?:and|or) [a-z]+|[a-z]+)$/, (g, o) => !ws.some(w => (o.def.subLc || []).includes(w))); }
+    if (ws && ws.every(Boolean)) eat(/\bexcept for (?:(?:[a-z]+, )*[a-z]+,? (?:and|or) [a-z]+|[a-z]+)$/, (g, o) => !ws.some(w => (/^type:/.test(w) ? o.def.types.has(w.slice(5)) : (o.def.subLc || []).includes(w)))); }
   // T2: "that's not historic (artifacts, legendaries, and Sagas are historic)" (Desynchronization): the reminder is words of
   // the rule (700.6), and "not" turns it round
   { const isH = o => o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga');
@@ -267,6 +269,9 @@ function interpretText(text) {
   eat(/\bthat attacked this turn\b/g, (g, o) => o.attackedKey === g.turnKey);
   eat(/\bother attacking\b/g, (g, o, src, ref) => !!o.attacking && o !== (ref || src));
   // "attacking you or a planeswalker you control" (Soul Snare): an attacker whose controller sent it at this player.
+  // T40: "each other creature that's attacking one of your opponents" (Martial Impetus): attacking a player who is your opponent
+  // (an attack on a planeswalker is in walkerPlan: not that player)
+  eat(/\b(?:that'?s )?attacking (?:one of your opponents|an opponent)\b/g, (g, o) => { const h = o.home || g; const p = o.attacking && h.attackPlan && h.attackPlan.get(o); return !!p && !!p.game && p.game !== g && !(h.walkerPlan && h.walkerPlan.get && h.walkerPlan.get(o)); });
   eat(/\b(?:that'?s )?attacking you(?: or a planeswalker you control)?\b/g, (g, o) => { const h = o.home || g; const p = o.attacking && h.attackPlan && h.attackPlan.get(o); return !!p && (p.game === g); });
   // T2: "creatures attacking this combat" (Rabble Rousing): attacking (an attacker is attacking only in this combat, 506.4)
   eat(/\battacking this combat\b/g, (g, o) => !!o.attacking);
@@ -1643,7 +1648,8 @@ function evalRd(g, rd, ctx, src) {
     case 'pt_is': { const o = itOf(g, ctx, src); if (!o) return undefined; const c = (o.home || g).chars(o); return c.power === rd.p && c.toughness === rd.t; }
     // ---- P33 (the P7 tail)
     case 'mv': {
-      const o = rd.who === 'spell' ? (evo || itOf(g, ctx, src)) : itOf(g, ctx, src); if (!o) return undefined;
+      // (T40: the source's own event is not "that spell": Breaching Dragonstorm's enters trigger means the card its exile found)
+      const o = rd.who === 'spell' ? ((evo && evo !== src ? evo : null) || itOf(g, ctx, src)) : itOf(g, ctx, src); if (!o) return undefined;
       const v = o.def.mv || 0; return rd.parity ? (v % 2 === 1) === (rd.parity === 'odd') : CMP[rd.cmp](v, rd.n);
     }
     case 'is': {

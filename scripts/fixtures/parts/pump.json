@@ -2696,6 +2696,70 @@
      "why": "a third counter: it keeps updating:"
     }
    ]
+  },
+  {
+   "card": "Martial Impetus",
+   "seats": 3,
+   "variation": "T40 each other creature that's attacking one of your opponents (an attacker on an opponent: yes; not attacking: no; the enchanted creature itself: no)",
+   "text": "Whenever enchanted creature attacks, each other creature that's attacking one of your opponents gets +1/+1 until end of turn.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Martial Impetus",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "put": "me:Air Elemental"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "combat": "me:Hill Giant",
+     "as": "attacking",
+     "at": "op"
+    },
+    {
+     "combat": "me:Serra Angel",
+     "as": "attacking",
+     "at": "op"
+    },
+    {
+     "combat": "me:Air Elemental",
+     "as": "attacking",
+     "at": "op2"
+    },
+    {
+     "fire": "me:Martial Impetus",
+     "k": 0,
+     "evtObj": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Serra Angel": "5/5",
+      "me:Air Elemental": "5/5",
+      "me:Llanowar Elves": "1/1",
+      "me:Hill Giant": "4/4"
+     },
+     "why": "attacking either opponent: +1/+1; not attacking or the enchanted creature: no trigger bonus"
+    }
+   ],
+   "decks": {
+    "me": [
+     "Martial Impetus",
+     "Hill Giant",
+     "Serra Angel",
+     "Air Elemental",
+     "Llanowar Elves"
+    ],
+    "op": [],
+    "op2": []
+   }
   }
  ]
 }

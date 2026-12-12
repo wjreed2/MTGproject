@@ -2286,6 +2286,16 @@ const OPS = {
       if (!item) return false;
       return bounceSpell(g, T, item);
     }
+    // T40: the card an "exile … until you exile a nonland card" stopped on, into its owner's hand if it is still in exile
+    // (cast, it has left: nothing to do). Not found: a gap, never a guess.
+    if (rd.form === 'until_hit') {
+      if (ctx.announcing) return false;
+      const c = ctx.untilHit;
+      if (!c) return skip(g, ctx, 'bounce: no card exiled to put into the hand: ' + (rd.words || ''));
+      if (c.zone !== 'exile' || !g.you.exile.includes(c)) return false;
+      g.move(c, 'hand'); g.note(`    into the hand: ${c.def.name}`); ctx.last = [c];
+      return true;
+    }
     // "Put one of them / that card into your hand": from the cards just looked at or revealed (121.1: not a draw)
     if (rd.form === 'pick') {
       if (ctx.announcing) return false;
@@ -2600,6 +2610,27 @@ const OPS = {
     if (rd && rd.form === 'that' && rd.of === 'target' && !rd.oneOf && e.target && e.target.object && /\btarget\b/i.test(e.text || '') && !(ctx.picked && [...ctx.picked].some(([k, v]) => k !== e && [].concat(v || []).length))) {
       const f = e.target.object;
       chosen(g, e, ctx, () => { const c = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf).filter(o => F.matches(o.home || g, f, o, ctx.src) && legalTarget(g, o, ctx)); return (g.pilot.chooseEnemyTargets(g, c.filter(o => g.isForeign(o)), 1, 'sacrifice', () => c) || []).filter(o => c.includes(o)).slice(0, 1); });
+    }
+    // T40: piles (Liliana of the Veil): the target player is chosen on announcement; you separate all their permanents into two
+    // piles (pilot.chooseSeparatePiles, the person asked), they choose the pile they sacrifice (pilot.choosePile 'sacrifice')
+    if (rd && rd.form === 'piles') {
+      const p = chosenPlayer(g, e, ctx);
+      if (ctx.announcing) return false;
+      const h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game && !p.opp.game.eliminated ? p.opp.game : null);
+      if (!h) return false;
+      const cands = h.bf.slice();
+      let pa = g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cands, h, ctx.src) : null;
+      if (!Array.isArray(pa)) pa = [];
+      pa = cands.filter(o => pa.includes(o)); const pb = cands.filter(o => !pa.includes(o));
+      const k = h.pilot.choosePile ? h.pilot.choosePile(h, pa, pb, ctx.src, 'sacrifice') : 0;
+      const lose = k === 1 ? pb : pa;
+      g.note(`    ${g.name} separates ${h.name}'s permanents: ${pa.map(o => o.def.name).join(', ') || 'nothing'} | ${pb.map(o => o.def.name).join(', ') || 'nothing'}; ${h.name} sacrifices ${lose.map(o => o.def.name).join(', ') || 'nothing'}`);
+      const LB = g.table || g, own = !LB.lookBack; if (own) LB.lookBack = [];
+      const gone = [];
+      try { for (const o of lose) if (o.zone === 'battlefield' && !h.sacProtected(o, g) && h.sacrifice(o)) gone.push(o); } finally { if (own) LB.lookBack = null; }
+      if (g.table) g.table.settle(); else g.sba();
+      ctx.amount = gone.length; ctx.sacrificedAll = gone.slice();
+      return gone.length > 0;
     }
     if (ctx.announcing) return false;                                  // a sacrifice targets no permanent (player targets: chosenPlayer)
     if (!rd || rd.form === 'unread') return skip(g, ctx, 'sacrifice not read: ' + ((rd && rd.unread) || e.text || ''));
@@ -3369,7 +3400,7 @@ const OPS = {
     // A shrink ("gets -2/-2", "-X/-X"): it is aimed at the creatures it would hurt, opponents' included.
     if (g.table && (t < 0 || p < 0) && p <= 0 && t <= 0) {
       const f = (e.target && e.target.object) || {}, any = Object.assign({}, f, { controller: null, all: null });
-      const hit = o => (o.home || g).isCreature(o) && F.matches(g, any, o, ctx.src);
+      const hit = o => (o.home || g).isCreature(o) && F.matches(g, any, o, ctx.src) && !(rd.otherHost && ctx.src && o === ctx.src.attachedTo);
       const put = o => { if (rd.dieExile && !ctx.announcing) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; return (o.home || g).addMod(o, { p, t, until: rd.until, by: g }); };   // read/pump.js dieExile
       if (f.all) {
         if (ctx.announcing) return false;
@@ -3401,14 +3432,14 @@ const OPS = {
     { const f = (e.target && e.target.object) || {};
       if (g.table && f.all && !f.controller && e.target.who === 'any' && !rd.youControl) {
         if (ctx.announcing) return false;
-        const fl = Object.assign({}, f, { all: null }), hit = o => (o.home || g).isCreature(o) && F.matches(g, fl, o, ctx.src);
+        const fl = Object.assign({}, f, { all: null }), hit = o => (o.home || g).isCreature(o) && F.matches(g, fl, o, ctx.src) && !(rd.otherHost && ctx.src && o === ctx.src.attachedTo);
         const all = g.bf.filter(hit).concat(g.foreignBf().filter(hit));
         for (const o of all) (o.home || g).addMod(o, { p, t, until: rd.until, by: g });
         if (all.length) g.note(`    ${all.length} creature${all.length > 1 ? 's' : ''} get ${p >= 0 ? '+' : ''}${p}/${t >= 0 ? '+' : ''}${t}`);
         return all.length > 0;
       } }
     // "target creature" with no controller named: the person is offered every creature on the table (115.1)
-    const targets = ownTargets(g, e, ctx, { anyController: true });
+    const targets = ownTargets(g, e, ctx, { anyController: true }).filter(o => !(rd.otherHost && !ctx.announcing && ctx.src && o === ctx.src.attachedTo));   // T40: read/pump.js otherHost
     for (const o of targets) {
       const v = rd.perTarget && !ctx.announcing ? PUMP.amounts(rd, Math.max(0, (o.home || g).chars(o)[rd.perTarget])) : { p, t };   // "X is that creature's power"
       if (rd.dieExile && !ctx.announcing) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey;   // read/pump.js: "if that creature would die this turn, exile it instead"
@@ -6995,10 +7026,11 @@ function exileBy(g, e, ctx, rd) {
           mvSum += c.def.mv || 0;
           if (h === g) { exileCard(g, c, rd); ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); }      // what this ability exiled (Bioplasm's "the exiled creature card")
           else { const p = g.borrow(h, c); if (p) { ctx.last.push(p); if (rd.faceDown) { p.exiledFaceDown = true; c.exiledFaceDown = true; } } ctx.borrowed = true; }
-          if (rd.untilNonland && !c.def.isLand) break;
+          if (rd.untilNonland && !c.def.isLand) { if (h === g) ctx.untilHit = c; break; }   // T40: the card it stopped on (read/bounce.js 'until_hit')
           if (rd.untilMv && mvSum >= rd.untilMv) break;
         }
       }
+      if (ctx.untilHit && ctx.last.includes(ctx.untilHit)) ctx.last = [ctx.untilHit].concat(ctx.last.filter(o => o !== ctx.untilHit));   // T40: "it" after an exile-until is the card it stopped on (filter.js itOf: ctx.last[0])
       if (ctx.last.length) g.note(`    exile ${ctx.last.slice(0, 5).map(o => (rd.faceDown ? 'a card face down' : o.def.name + (o.stolen ? ' (' + o.stolen.from.name + ')' : ''))).join(', ')}${ctx.last.length > 5 ? '…' : ''}`);
       return ctx.last.length > 0;
     }
@@ -7687,6 +7719,10 @@ function tokenCopies(g, e, rd, ctx) {
         const picks = g.livingOpps().map(p => { const cs = p.game ? p.game.bf.filter(o => p.game.isCreature(o)) : []; return cs.length ? (g.pilot.chooseCreatures(g, cs, 1, 'copy', ctx) || []).filter(o => cs.includes(o))[0] || cs[0] : null; }).filter(Boolean);
         ctx.copyPool = picks;
         return picks.length ? (g.pilot.chooseCreatures(g, picks, 1, 'copy', ctx) || []).filter(o => picks.includes(o))[0] || picks[0] : null; })()
+      : c.of === 'your_token' ? (() => {   // T40: one of your tokens (not one with the word c.not: "non-Saga"), chosen as it resolves
+        const no = o => !!c.not && (o.def.types.has(c.not) || F.hasSub(g, o, c.not));
+        const cs = g.bf.filter(o => o.isToken && !no(o));
+        return cs.length > 1 ? (g.pilot.chooseCards(g, cs, 1, 'copy', 'Choose a token to copy') || []).filter(o => cs.includes(o))[0] || cs[0] : cs[0] || null; })()
       : c.of === 'those' ? ctx.copyOrig || (ctx.picked && (ctx.picked.get(e) || [])[0]) || null : null;
   }
   if (!orig) { g.note('    nothing to copy'); return false; }
