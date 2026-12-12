@@ -1270,6 +1270,24 @@ function reflexSplit(a) {
   }
   return -1;
 }
+/** T126: "When this creature enters, you may sacrifice an artifact." and "When you do, put a +1/+1 counter on target creature …"
+ *  filed as TWO triggered abilities, the second on its own event (any sacrifice: Selfcraft Mechan, Shrapnel Slinger): one ability
+ *  whose "When you do" part is its reflexive trigger (603.12). Joined only when reflexSplit reads the joined ability (the verb of
+ *  the "you may" sentence is the first ability's last effect, the words after "When you do" the second's first effect).
+ *  Returns the joined ability for abilities[i] (the "When you do" one), else null. */
+function joinWhenYouDoAt(abilities, i) {
+  const b = abilities && abilities[i], a = i > 0 ? abilities[i - 1] : null;
+  if (!a || !b || b.kind !== 'triggered' || a.kind !== 'triggered' || !/^when (?:you|they) do,/i.test(String(b.text || '').trim())) return null;
+  if (!/\byou may [^.]+\.$/i.test(String(a.text || '').trim()) || /\bwhen (?:you|they) do\b/i.test(String(a.text || ''))) return null;
+  if (!Array.isArray(a.effects) || !a.effects.length || !Array.isArray(b.effects) || !b.effects.length) return null;
+  const j = Object.assign({}, a, { text: String(a.text).trim() + ' ' + String(b.text).trim(), effects: a.effects.concat(b.effects) });
+  return reflexSplit(j) === a.effects.length ? j : null;
+}
+function joinWhenYouDo(abilities) {
+  const out = [];
+  for (let i = 0; i < (abilities || []).length; i++) { const j = joinWhenYouDoAt(abilities, i); if (j && out.length && out[out.length - 1] === abilities[i - 1]) out[out.length - 1] = j; else out.push(abilities[i]); }
+  return out;
+}
 function parse(def) {
   let ab = null;
   // K8 (Deluge Virtuoso): a branch the data gave no words of its own ("If five or more mana was spent …, this creature gets +2/+2
@@ -1381,4 +1399,4 @@ function unlessPick(text) {
   if ((m = /^unless you exile the top (creature )?card of your graveyard$/.exec(t))) return { act: 'exile_gy', n: 1, top: true, type: m[1] ? 'creature' : null };
   return null;
 }
-module.exports = { reflexCost, unlessPick, UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, reflexPay, reflexPayEff, reflexAct, reflexSplit, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };
+module.exports = { joinWhenYouDo, joinWhenYouDoAt, reflexCost, unlessPick, UNLESS_COST, durOf, durations, DUR_OPS, read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, reflexPay, reflexPayEff, reflexAct, reflexSplit, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };

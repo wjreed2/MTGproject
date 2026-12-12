@@ -60,7 +60,7 @@ for (const ai of [false, true]) row(`Spellbook Vendor${ai ? ' (AI)' : ''}`, () =
 });
 
 console.log('the attacked player: read/damage.js player attacked');
-for (const n of ['Scorch Spitter', 'Cavalcade of Calamity']) row(n, () => {
+for (const n of ['Scorch Spitter', 'Cavalcade of Calamity', 'Raid Bombardment']) row(n, () => {
   const H = mk({ me: [n, 'Llanowar Elves'], op: ['Leyline of Sanctity'], op2: ['Jace Beleren'] }, { cards });
   H.put('me:' + n); H.put('me:Llanowar Elves'); H.put('op:Leyline of Sanctity'); H.put('op2:Jace Beleren');
   H.turn('me', { attack: [[n === 'Scorch Spitter' ? 'me:Scorch Spitter' : 'me:Llanowar Elves', 'op']] });
@@ -199,6 +199,27 @@ row('Sapphire Dragon: scry 2 when it blocks and when it attacks', () => {
   H.turn('me', { attack: [['me:Sapphire Dragon', 'op']] });
   check('Sapphire Dragon: attacking, scry 2 again (two in all)', asked(H).filter(q => /^scry: Scry 2/.test(q)).length === 2, asked(H));
   check('Sapphire Dragon: no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('a "When you do" filed as its own trigger: read/branch.js joinWhenYouDo');
+for (const yes of [true, false]) row(`Shrapnel Slinger, person ${yes ? 'sacrifices' : 'declines'}`, () => {
+  const H = mk({ me: ['Shrapnel Slinger', 'Llanowar Elves'], op: ['Ornithopter'], op2: ['Sol Ring'] }, { cards });
+  H.put('me:Llanowar Elves'); H.put('op:Ornithopter'); H.put('op2:Sol Ring'); H.ans.may = yes; H.ans.sacrifice = 'Llanowar Elves'; H.ans.targets = 'Ornithopter';
+  H.cast('me:Shrapnel Slinger', {});
+  const q = asked(H), i = q.findIndex(x => /^sacrifice: /.test(x)), k = q.findIndex(x => /^targets: /.test(x));
+  if (yes) {
+    check('Shrapnel Slinger: the creature is sacrificed before the target is chosen (603.12)', i >= 0 && k > i, q);
+    check('Shrapnel Slinger: Elves sacrificed, op\'s Ornithopter destroyed, op2\'s Sol Ring kept (WHO: the chosen opponent\'s artifact)', !H.bf('me').includes('Llanowar Elves') && !H.bf('op').includes('Ornithopter') && H.bf('op2').includes('Sol Ring'), [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  } else check('Shrapnel Slinger: declined: no sacrifice, no target asked, nothing destroyed', i < 0 && k < 0 && H.bf('op').includes('Ornithopter') && H.bf('me').includes('Llanowar Elves'), q);
+  check('Shrapnel Slinger: no gaps', H.skips().length === 0, H.skips());
+});
+row('Selfcraft Mechan: sacrifice an artifact, then a counter on the target and a card', () => {
+  const H = mk({ me: ['Selfcraft Mechan', 'Sol Ring', 'Memnite'], op: ['Hill Giant'], op2: [] }, { cards });
+  H.put('me:Sol Ring'); H.put('me:Memnite'); H.ans.may = true; H.ans.sacrifice = 'Sol Ring'; H.ans.targets = 'Memnite';
+  H.cast('me:Selfcraft Mechan', {});
+  check('Selfcraft Mechan: Sol Ring sacrificed, Memnite gets the counter, you draw one; op nothing', !H.bf('me').includes('Sol Ring') && H.ctr('me:Memnite') === 1 && JSON.stringify(hands(H)) === '[1,0,0]', [H.bf('me'), H.ctr('me:Memnite'), hands(H)]);
+  check('Selfcraft Mechan: one trigger only (no second one on the sacrifice event)', H.log(/Selfcraft Mechan triggers/).length === 2, H.log(/Selfcraft Mechan triggers/));
+  check('Selfcraft Mechan: no gaps', H.skips().length === 0, H.skips());
 });
 
 console.log(`${passed} passed, ${failed} failed`);
