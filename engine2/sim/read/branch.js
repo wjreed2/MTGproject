@@ -216,6 +216,7 @@ const READ = [
   [/you have (\w+) or (more|less) life$/, m => (num(m[1]) == null ? null : { k: 'life', cmp: m[2] === 'more' ? '>=' : '<=', n: num(m[1]) })],
   [/^as long as an opponent has (\w+) or less life$/, m => (num(m[1]) == null ? null : { k: 'opp_life', n: num(m[1]) })],
   [/^if your life total is less than your starting life total$/, () => ({ k: 'life_start' })],
+  [/^as long as your life total is greater than or equal to your starting life total$/, () => ({ k: 'life_start', more: 0 })],   // Path of Bravery
   [/^as long as you have at least (\d+) life more than your starting life total$/, m => ({ k: 'life_start', more: +m[1] })],
   // ---- this turn's history
   // T20: "during any turn you attacked with a token" (Neyali, Suns' Vanguard): a token among this turn's declared attackers (Game#declare)
@@ -224,6 +225,7 @@ const READ = [
   // Insubordination: "unless that creature attacked this turn", on an Aura or Equipment: the permanent it is attached to
   [/^(unless|if) (?:that|enchanted|equipped) creature attacked this turn$/, m => ({ k: 'turn', what: 'host_attacked', neg: m[1] === 'unless' })],
   [/^(?:activate only )?if a creature died this turn$/, () => ({ k: 'turn', what: 'died', n: 1 })],
+  [/^(?:if|as long as) (\w+) or more creatures died under your control this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'died', n: num(m[1]), mine: true })],   // Gimli, Mournful Avenger
   [/^if (\w+) or more creatures died this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'died', n: num(m[1]) })],
   // K8 celebration: "if / as long as two or more nonland permanents entered the battlefield under your control this turn"
   [/^(?:if|as long as) (\w+) or more nonland permanents entered the battlefield under your control this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'entered', n: num(m[1]), kinds: ['nonland permanent'] })],
@@ -417,7 +419,7 @@ const READ_TAIL = [
   // "as long as Captain America has a shield counter on him": the permanent named by its own name (a capitalised name, so
   // not "enchanted creature" / "target creature")
   [/^as long as (?!(?:enchanted|equipped|target|that|another|each|a|an)\b)([a-z][a-z ,'-]*?) has an? ([a-z+\/0-9-]+) counter on (?:him|her|them)$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) ? { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: 1 } : null)],
-  [/^as long as (?!(?:enchanted|equipped|target|that|another|each|a|an|this|it)\b)([a-z][a-z ,'-]*?) has (\w+) or more ([a-z+\/0-9-]+) counters on it$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) && num(m[2]) != null ? { k: 'counters', who: 'self', kind: m[3], cmp: '>=', n: num(m[2]) } : null)],   // Vadmir, New Blood
+  [/^as long as (?!(?:enchanted|equipped|target|that|another|each|a|an|this|it)\b)([a-z][a-z ,'-]*?) has (\w+) or more (?:([a-z+\/0-9-]+) )?counters on it$/, (m, t, raw) => (nameWord(m[1].split(' ')[0], raw) && num(m[2]) != null ? { k: 'counters', who: 'self', kind: m[3] || null, cmp: '>=', n: num(m[2]) } : null)],   // Vadmir, New Blood; Ezio (any counters)
   [/^if there are (\w+) or more cards exiled with (?:this \w+|~|it)$/, m => (num(m[1]) == null ? null : { k: 'exiled_n', n: num(m[1]) })],   // River Song's Diary
   [/^as long as (?:equipped|enchanted) creature is (un)?tapped$/, m => ({ k: 'host_tapped', neg: !!m[1] })],   // Sword of the Paruns
   [/^(?:as long as )?the top card of your library is (white|blue|black|red|green)$/, m => ({ k: 'top_colour', c: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],   // Vampire Nocturnus (its "as long as" lost)
