@@ -74,6 +74,18 @@ function readWords(s, e, a, kind, def) {
     if (prior.length === sub.length && prior.every((x, j) => x && x.op === sub[j].op && x.text)) {
       const r = { form: 'again', times: m[1] === 'x' ? 'x' : ({ one: 1, two: 2, three: 3 })[m[1]] || +m[1] };
       Object.defineProperty(r, 'prior', { value: prior, enumerable: false }); return r; } }
+  // T176 (Tainted Pact): "<exile the top card of your library>. <You may put that card into your hand unless it has the same name
+  // as another card exiled this way>. Repeat this process until you put a card into your hand or you exile two cards with the
+  // same name, whichever comes first." The two steps before it are the process: claimed (rdBy, runList skips them) and run
+  // here as one loop (form 'until_kept', rd.prior)
+  if (/^repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first$/.test(s) && a && !sub.length) {
+    const list = (a.effects || []), i = list.indexOf(e), p0 = list[i - 2], p1 = list[i - 1], b = p1 && (p1.sub || [])[0];
+    if (i === 2 && p0 && p0.op === 'exile' && /^exile the top card of your library\.?$/i.test(String(p0.text || '').trim())
+      && p1.op === 'branch' && /^unless it has the same name as another card exiled this way$/i.test(String(p1.condition && p1.condition.text || '').trim())
+      && (p1.sub || []).length === 1 && b.op === 'bounce' && b.zone_from === 'exile' && b.zone_to === 'hand' && /^you may put that card into your hand unless it has the same name as another card exiled this way\.?$/i.test(String(p1.text || '').trim())) {
+      for (const x of [p0, p1, b]) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
+      try { Object.defineProperty(b, 'rd', { value: { key: 'by|repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, configurable: true, writable: true }); } catch (_) {}
+      return { form: 'until_kept', may: true }; } }
   // T29 (Inventory Management): "For each Aura and Equipment you control, you may attach it to a creature you control": each
   // such permanent its controller controls as it resolves, one at a time, onto a creature of theirs they choose (or none: may);
   // run as read/attach.js form 'made_to_yours' for each (701.3: an Aura only where it could enchant, an Equipment a creature)

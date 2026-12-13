@@ -2634,6 +2634,8 @@ function makePilot(options) {
       return [];
     },
     /** T6: "You may repeat this process any number of times" (Ad Nauseam): once more while there is a card to take and life to spare. */
+    /** T176: "you may put that card into your hand" in an exile-until loop (Tainted Pact): a nonland card, or a land while the hand has none. */
+    chooseKeepExiled(g, c) { return !c.def.types.has('land') || !g.you.hand.some(o => o.def.types.has('land')); },
     chooseRepeat(g, ctx) { return g.you.library.length > 0 && g.you.life > 12 && g.you.hand.length < 12; },
     /**
      * T6: Reckless Endeavor's two d12: true = a is the damage to each creature (b the Treasures), false = the other way. The

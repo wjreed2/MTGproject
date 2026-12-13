@@ -5870,6 +5870,20 @@ const OPS = {
       for (let i = 0; i < k && !g.over; i++) { g.note(`    repeat (${i + 1} of ${k})`); const c = Object.create(ctx); c.picked = new Map(); c.announced = new Set(); c.last = []; did = run(g, rd.prior, c) || did; }
       return did;
     }
+    if (rd.form === 'until_kept') {                                              // T176: Tainted Pact
+      // exile the top card; a card with the same name as another card exiled this way ends it (not kept); otherwise its
+      // controller may put it into their hand, which ends it; else again (an empty library ends it too)
+      if (ctx.announcing) return false;
+      const names = new Set(); let did = false;
+      for (let k = 0; k < 2000 && !g.over && g.you.library.length; k++) {
+        const c = g.you.library[0]; g.move(c, 'exile'); did = true;
+        const nm = c.def.name;
+        if (names.has(nm)) { g.note(`    ${nm}: a second card with that name exiled this way: stop`); break; }
+        names.add(nm);
+        if (c.zone === 'exile' && g.pilot.chooseKeepExiled && g.pilot.chooseKeepExiled(g, c, ctx)) { g.move(c, 'hand'); break; }
+      }
+      return did;
+    }
     if (rd.form === 'attach_each') {                                             // T29: Inventory Management
       if (ctx.announcing) return false;
       const ws = g.bf.filter(o => o.zone === 'battlefield' && !g.isForeign(o) && rd.kinds.some(k => (k === 'aura' ? o.def.isAura : (o.def.isEquipment || o.def.types.has('equipment')))));
