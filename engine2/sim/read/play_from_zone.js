@@ -731,6 +731,26 @@ function walk(effs, a, def, nested) {
     walk(e.sub, a, def, inner); walk([].concat(e.then || []), a, def, inner); walk([].concat(e.else || []), a, def, inner);
     if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), a, def, inner);
   }
+  wayExileRider(effs);
+}
+// T194: "If a spell cast this way would be put into your graveyard, exile it instead" filed as its own effect (an exile, or a
+// branch holding one) beside the permission it qualifies (Jaya Ballard's emblem, Radiant Scrollwielder, Finale of Promise):
+// the permission carries it (rd.exileAfter / rd.st.exileAfter: Game#cast exiles that spell instead), and the rider effect is
+// that reading's (rdBy). Only a permission in the same list whose own reading can carry it: a cast-now / graveyard form that
+// already set exileAfter from the ability's words, a standing graveyard permission with st.exileAfter, or a permit to cast the
+// cards just exiled (effects.js grant: o.playExileAfter, kept to that object).
+const WAY_GY = /^if a spell cast this way would be put into your graveyard$/;
+function wayExileRider(effs) {
+  const list = (effs || []).filter(x => x && typeof x === 'object');
+  for (const x of list) {
+    if (!x.condition || !WAY_GY.test(lc(x.condition.text).trim().replace(/[.,]$/, ''))) continue;
+    const body = x.op === 'exile' ? [x] : x.op === 'branch' ? [].concat(x.sub || []) : [];
+    if (body.length !== 1 || body[0].op !== 'exile' || !/(?:^|, )exile it instead\.?"?$/.test(lc(x.text || (x.rd && x.rd.words) || '').trim())) continue;
+    const p = list.find(y => y !== x && y.op === 'play_from_zone' && y.rd && ((y.rd.st && y.rd.st.kind === 'cast_from' && y.rd.st.zone === 'graveyard' && y.rd.st.exileAfter) || (y.rd.exileAfter && ['cast_now', 'gy_target', 'gy_one_turn'].includes(y.rd.form)) || (y.rd.form === 'permit' && y.rd.verb === 'cast' && !y.rd.owner)));
+    if (!p) continue;
+    if (p.rd.form === 'permit') p.rd.exileAfter = true;
+    try { Object.defineProperty(x, 'rdBy', { value: 'play_from_zone', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }
+  }
 }
 function parse(def) {
   for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities', 'cmdAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walk(a.effects, a, def); }

@@ -531,6 +531,12 @@ function readReduction(e, a, def) {
     if (q) return { scope: 'by', by: 'free_once', counter: lc(q[1]) }; }
   if (/any player may cast creature spells with mana value 3 or less without paying their mana costs/i.test(at)) return { scope: 'by', by: 'restriction' };
   if (/^affinity for /i.test(both.trim()) || /^affinity for /i.test(at.trim())) return { scope: 'affinity' };   // the keyword's count (Game#spellCost)
+  // T194: the Visions cycle's "This spell costs {X} less to cast this way, where X is the greatest mana value of a commander you
+  // own …" is the flashback line's own cut (read/keyword.js flashback cut 'commanderMv', Game#spellCost): never a second cut
+  if (a.kind === 'static' && /^this spell costs \{x\} less to cast this way, where x is the greatest mana value of a commander you own on the battlefield or in the command zone\.?$/i.test(trim(at)) && def && def.keywords && def.keywords.has && def.keywords.has('flashback')) {
+    let fb = null; try { fb = require('./keyword').kw1(def, 'flashback'); } catch (_) { fb = null; }
+    if (fb && fb.cut === 'commanderMv') return { scope: 'by', by: 'keyword:flashback' };
+  }
   if (/this spell costs/i.test(both)) {
     const out = { scope: 'self' };
     const cs = cutSymbols(e, at);
