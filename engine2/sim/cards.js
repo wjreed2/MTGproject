@@ -317,6 +317,7 @@ function buildDef(entry) {
     const tc = a.trigger.condition;
     let k = null; try { k = tc && tc.text ? (require('./read/branch').read(tc) || {}).k : null; } catch (_) { k = null; }
     if (k === 'self_in_gy') { rec.gy = true; def.hasGyTrigger = true; continue; }
+    if (k === 'self_in_exile') { rec.ex = true; def.hasExTrigger = true; continue; }   // T178: "if this card is exiled" (Senu): it works from exile only
     if (ev === 'dies' || ev === 'ltb' || ev === 'to_graveyard' || ev === 'put_into_graveyard') continue;
     // T89: "exile this creature. Return this creature to the battlefield at the beginning of the next end step" (Saltskitter),
     // "sacrifice it, then return it": the ability moved the card itself first, so it triggers on the battlefield, not there.
