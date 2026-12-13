@@ -197,19 +197,24 @@
    }
   },
   {
-   "variation": "additional, unread (tail): at random / X cards / any number",
+   "variation": "additional: discard a card at random (T135, played in sim-part-t135-test)",
    "card": "Acceptable Losses",
    "line": "additional",
    "want": {
-    "unread": true
+    "kind": "discard",
+    "n": 1,
+    "random": true,
+    "pay": "discard"
    }
   },
   {
-   "variation": "additional, unread (tail): at random / X cards / any number",
+   "variation": "additional: discard X cards, X chosen as cast (T135, played in sim-part-t135-test)",
    "card": "Firestorm",
    "line": "additional",
    "want": {
-    "unread": true
+    "kind": "cost_x",
+    "verb": "discard",
+    "pay": "cost_x"
    }
   },
   {

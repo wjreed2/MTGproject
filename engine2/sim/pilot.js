@@ -3110,6 +3110,8 @@ function makePilot(options) {
       return best;
     },
     chooseDiscardX(g, obj, max, dflt) { return dflt; },
+    /** T135: X of a spell's X additional cost ("discard X cards", "sacrifice X lands"): verb discard | exile_gy | return | sacrifice. */
+    chooseCostX(g, obj, verb, max, dflt) { return dflt; },
     chooseRevealX(g, obj, max, dflt) { return dflt; },   // T54: "Reveal X <colour> cards from your hand": all of them
     chooseDiscardMvX(g, obj, mvs, dflt) { return dflt; },
     // T15: "loses N life unless they discard": the table's policy (Table#discardInstead) decides for the AI
