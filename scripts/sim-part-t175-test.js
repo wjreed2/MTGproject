@@ -85,6 +85,20 @@ const ROWS = [
     H.cast(d + ':Lightning Bolt', { aim: a + ':Hill Giant' }); H.cast(d + ':Lightning Bolt', { aim: a + ':Hill Giant' });
     return 'on ' + (w && w.attachedTo && w.attachedTo.def.name) + ' indestructible ' + H.kws(a + ':Hill Giant').includes('indestructible') + ' giant ' + (H.ref(a + ':Hill Giant').o ? 'alive' : 'dead'); },
     () => 'on Hill Giant indestructible true giant alive'],
+  // The Black Gate: "{1}{B}, {T}: Choose a player with the most life or tied for most life. Target creature can't be blocked by
+  // creatures that player controls this turn."
+  ['The Black Gate: the player with the most life (not the other opponent) can\'t block the caster\'s Hill Giant this turn; next turn they can', (H, a, d, e) => {
+    H.put(a + ':The Black Gate'); H.put(a + ':Hill Giant'); H.put(d + ':Serra Angel'); H.put(e + ':Wind Drake');
+    H.G(a).you.life = 30; H.G(d).you.life = 35; H.G(e).you.life = 20;
+    H.activate(a + ':The Black Gate', 0, { pool: ['C', 'B'], aim: a + ':Hill Giant' });
+    const T = H.t, gi = H.ref(a + ':Hill Giant').o, cb = s => T.canBlock(H.G(s), H.ref(s + (s === d ? ':Serra Angel' : ':Wind Drake')).o, H.G(a), gi);
+    const r0 = d + ' ' + cb(d) + ' ' + e + ' ' + cb(e); H.turn(d, {}); return r0 + ' | next turn ' + d + ' ' + cb(d); },
+    (a, d, e) => d + ' false ' + e + ' true | next turn ' + d + ' true'],
+  ['The Black Gate: the caster alone at the top of life chooses itself: opponents\' creatures still block', (H, a, d, e) => {
+    H.put(a + ':The Black Gate'); H.put(a + ':Hill Giant'); H.put(d + ':Serra Angel'); H.G(a).you.life = 50;
+    H.activate(a + ':The Black Gate', 0, { pool: ['C', 'B'], aim: a + ':Hill Giant' });
+    return 'blocks ' + H.t.canBlock(H.G(d), H.ref(d + ':Serra Angel').o, H.G(a), H.ref(a + ':Hill Giant').o); },
+    () => 'blocks true'],
 ];
 const PERSON = [
   ['Desperate Ritual (person): I splice it onto Lava Spike and get {R}{R}{R}', () => {
@@ -121,6 +135,13 @@ PERSON.push(['Timely Ward (person) in my main phase: I choose my Hill Giant (not
   H.ans.aura_host = 'Hill Giant'; const tw = H.cast('me:Timely Ward');
   return 'on ' + (tw && tw.attachedTo && tw.attachedTo.def.name) + ' asked ' + H.asked.filter(q => /^aura_host/.test(q)).length;
 }, 'on Hill Giant asked 1']);
+PERSON.push(['The Black Gate (person): op and op2 tied at 40, I choose op2; my Hill Giant can\'t be blocked by op2\'s creatures, op\'s still can', () => {
+  const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards }); H.put('me:The Black Gate'); H.put('me:Hill Giant'); H.put('op:Serra Angel'); H.put('op2:Wind Drake'); H.G('me').you.life = 30;
+  H.ans.targets = 'player:' + H.G('op2').seat;
+  H.activate('me:The Black Gate', 0, { pool: ['C', 'B'], aim: 'me:Hill Giant' });
+  const T = H.t, gi = H.ref('me:Hill Giant').o;
+  return 'asked ' + H.asked.filter(q => /The Black Gate: choose an opponent \{op \| op2\}/.test(q)).length + ' op ' + T.canBlock(H.G('op'), H.ref('op:Serra Angel').o, H.G('me'), gi) + ' op2 ' + T.canBlock(H.G('op2'), H.ref('op2:Wind Drake').o, H.G('me'), gi) + (H.skips().length ? ' SKIP ' + H.skips().join('; ') : '');
+}, 'asked 1 op true op2 false']);
 const only = process.env.ROW;
 let fails = 0, n = 0;
 for (const [name, act, want] of ROWS) {

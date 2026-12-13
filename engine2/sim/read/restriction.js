@@ -607,6 +607,9 @@ function onResolution(e, at, ot) {
   // Lion): the source's own standing prevention shield is off this turn (prevent.js standing reads o.prevLostKey)
   if (k === 'loses_abilities' && /^loses "prevent all damage that would be dealt to (?:this creature|~)\.?"\.?$/i.test(t) && /\buntil end of turn\b/i.test(at)) return { form: 'lose_prev' };
   if (/^it can'?t be blocked by creatures of that colou?r this turn\.?$/i.test(t)) return { form: 'no_block_colour' };
+  // T175: "Choose a player with the most life or tied for most life. Target creature can't be blocked by creatures that player
+  // controls this turn." (The Black Gate): the player read/choose.js 'player_most_life' chose (ctx.chosenPlayer); Table#canBlock
+  if (/^can'?t be blocked by creatures that player controls this turn\.?$/i.test(t) && /\bchoose a player with the most life or tied for most life\. target creature can'?t be blocked\b/i.test(at)) return { form: 'no_block_player' };
   if (/^(?:this creature|it|~) assigns no combat damage this turn\.?$/i.test(t)) return { form: 'no_combat_dmg' };
   // T97: "This creature assigns no combat damage this combat" (Master of Cruelties; 510.1, ends with the combat phase, 511.3):
   // the data keeps only the predicate; the ability's own words must name this creature as the one assigning

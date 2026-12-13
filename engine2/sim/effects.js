@@ -6080,6 +6080,23 @@ const OPS = {
       if (hit.length) { g.note(`    ${hit[0].def.name} can't be blocked by ${COLOUR_WORD[ctx.chosenColor]} creatures this turn`); if (g.table) g.table.crossDirty = true; }
       return hit.length > 0;
     }
+    // T175: "Target creature can't be blocked by creatures that player controls this turn" (The Black Gate): the chosen player's
+    if (rd.form === 'no_block_player') {
+      // its own "Target creature", chosen as the ability goes on the stack (the AI: its own creature, the person: any creature)
+      const picks = chosen(g, e, ctx, () => {
+        const T = g.table, all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf;
+        const cands = all.filter(o => (o.home || g).isCreature(o) && legalTarget(g, o, ctx)); if (!cands.length) return [];
+        if (g.isHuman) return g.pilot.chooseEnemyTargets(g, cands, 1, 'unblockable') || [];
+        const mine = cands.filter(o => (o.home || g) === g);
+        return g.pilot.chooseOwnTargets(g, mine.length ? mine : cands, 1, 'unblockable') || [];
+      });
+      if (ctx.announcing) return false;
+      const hit = (picks || []).filter(o => o.zone === 'battlefield');
+      if (!ctx.chosenGame) return skip(g, ctx, 'no player was chosen: ' + e.text);
+      for (const o of hit) (o.home || g).addMod(o, { noBlockBy: ctx.chosenGame, until: 'eot' });
+      if (hit.length) { g.note(`    ${hit[0].def.name} can't be blocked by creatures ${ctx.chosenGame.name} controls this turn`); if (g.table) g.table.crossDirty = true; }
+      return hit.length > 0;
+    }
     // T158 (509.1h): "Target unblocked attacking creature becomes blocked" / "Attacking creatures become blocked": an entry with
     // no blocker in the attacking player's block map (Game#combatPhase reads it for damage: none unless trample, Table#duel).
     // A "becomes blocked" trigger of that creature is not dispatched with no blocker: recorded as a gap.
@@ -6687,6 +6704,18 @@ const OPS = {
       if (!p) { g.note('    no legal target player'); return false; }   // 603.3d: it had no legal target
       if (p.opp && (p.opp.dead || (p.opp.game && p.opp.game.eliminated))) return false;   // gone from the game: nothing to deal damage to
       ctx.chosenPlayer = p.self ? g : p.opp;
+      return true;
+    }
+    // T175: "Choose a player with the most life or tied for most life" (The Black Gate): as it resolves, among the players with
+    // the most life; the AI takes an opponent among them, the person is asked among the tied opponents (themselves only when alone at the top)
+    if (rd.form === 'player_most_life') {
+      if (ctx.announcing) return false;
+      const all = [g].concat(g.table ? g.table.games.filter(h => h !== g && !h.eliminated) : []), top = Math.max(...all.map(h => h.you.life));
+      const tied = all.filter(h => h.you.life === top), opps = g.livingOpps().filter(p => p.game && tied.includes(p.game));
+      let pick = !opps.length ? g : opps.length === 1 ? opps[0].game : null;
+      if (!pick) { const p = g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, cardName(ctx)) || opps[0] : opps[0]; pick = (p && p.game) || opps[0].game; }
+      ctx.chosenPlayer = pick === g ? g : g.opps.find(p => p.game === pick); ctx.chosenGame = pick;
+      g.note(`    ${cardName(ctx)}: chooses ${pick.name} (${top} life)`);
       return true;
     }
     if (rd.form === 'player') return true;           // "choose an opponent / target player": the later effects read it (chosenOppEffect, chosenPlayer)

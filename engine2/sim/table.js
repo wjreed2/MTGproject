@@ -984,7 +984,8 @@ class Table {
     if (blocker.suspected) return false;                                   // suspected: menace, and can't block
     if (blocker.coward && F.hasSub(ag, attacker, 'warrior') && ag.bf.some(o => RS.rdr(o.def).cowards)) return false;
     if (protectedFrom(ag, attacker, blocker)) return false;
-    if ((attacker.mods || []).some(m => m.noBlockColor && (blocker.def.colors || []).includes(m.noBlockColor))) return false;   // Skrelv: "can't be blocked by creatures of that color"
+    if ((attacker.mods || []).some(m => m.noBlockColor && (blocker.def.colors || []).includes(m.noBlockColor))) return false;
+    if ((attacker.mods || []).some(m => m.noBlockBy && m.noBlockBy === dg)) return false;   // T175: The Black Gate's chosen player   // Skrelv: "can't be blocked by creatures of that color"
     if (ag.ringBearer === attacker && ag.ringLevel >= 1 && dg.chars(blocker).power > ag.chars(attacker).power) return false;   // the Ring, level 1
     if (RS.rdr(blocker.def).cantBlockSelf) return false;
     if (this.cardBlockWhy(dg, blocker, ag, attacker)) return false;          // the cards' own blocking rules (P44b)

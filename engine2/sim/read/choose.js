@@ -188,6 +188,8 @@ function readWords(w, e, a, def) {
   // T11: "Change a target of target spell or ability to this creature." (Spellskite): one of its targets becomes this, if this
   // is a legal target for it (115.7d); otherwise nothing changes
   if ((m = /^change a target of target (spell or ability|spell|instant or sorcery spell) to (?:this creature|~)$/.exec(t.split(lc(def && def.name)).join('~')))) return { form: 'retarget', kind: m[1], single: false, may: false, toSelf: true };
+  // T175: "Choose a player with the most life or tied for most life." (The Black Gate): chosen as it resolves (not a target)
+  if (/^choose a player with the most life or tied for most life$/.test(t)) return { form: 'player_most_life' };
   if ((m = /^for each player, choose a creature with power (\d+) or less that player controls$/.exec(t))) return { form: 'spared', power: +m[1] };
   if (/\bthe ring tempts you\b/.test(t + ' ' + at) && /ring-bearer|ring tempts you/.test(t)) return { form: 'ring' };
   // "Choose a color. …" / "you may choose a color" / "Choose a creature type other than Wall." (resolution)
