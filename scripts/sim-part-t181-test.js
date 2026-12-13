@@ -231,5 +231,34 @@ row('Yuna, Grand Summoner: another permanent of hers with counters dies: put tha
   } catch (err) { check(L + ': ran', false, err.stack.split('\n').slice(0, 3).join(' ')); }
 }
 
+// a shape's own quoted mana ability (read/change_type.js sp.mana) is not a second grant (Ultima)
+const ultAttack = (H, s) => { const u = H.ref(s + ':Ultima, Origin of Oblivion').o, rec = u.def.triggers.find(r => r.a.trigger && r.a.trigger.event === 'attack');
+  const was = H.t.active; H.t.active = H.G(s); require('../engine2/sim/effects').run(H.G(s), rec.a.effects, { src: u, rec, trigger: true }); H.settle(); H.t.active = was; };
+const blighted = H => H.t.games.flatMap(g => g.bf.filter(o => ((o.counters || {}).blight || 0) > 0).map(o => ({ g, o })));
+row('Ultima, Origin of Oblivion: a blight counter on target land: it loses its land types and abilities and has "{T}: Add {C}"', (H, a, d, e, L) => {
+  H.put(a + ':Ultima, Origin of Oblivion'); H.put(a + ':Forest'); H.put(d + ':Island'); H.put(e + ':Swamp');
+  ultAttack(H, a);
+  const b = blighted(H);
+  check(L + ': exactly one land has a blight counter', b.length === 1, H.bf(d));
+  const { g, o } = b[0] || {};
+  if (o) {
+    check(L + ': it has no basic land type left', !['forest', 'island', 'swamp'].some(t => F.hasSub(g, o, t)) && o.def.types.has('land'), [...F.subsOf(g, o)]);
+    const src = g.sources().find(z => z.obj === o);
+    check(L + ': it taps for {C} only', !!src && src.units.length >= 1 && src.units.every(u => String(u) === 'C' || (Array.isArray(u) && u.join() === 'C')), src && src.units);
+  }
+  noGap(H, L);
+});
+{
+  const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards }); const L = 'Ultima [person, my own Forest]';
+  try {
+    H.put('me:Ultima, Origin of Oblivion'); const fo = H.put('me:Forest'); H.put('op:Island');
+    H.ans.targets = ['Forest']; ultAttack(H, 'me');
+    check(L + ': my Forest has the blight counter', ((fo.counters || {}).blight || 0) === 1, fo.counters);
+    const src = H.G('me').sources().find(z => z.obj === fo);
+    check(L + ': it makes {C}{C} (its {C} plus Ultima\'s additional {C})', !!src && JSON.stringify(src.units).split('C').length - 1 === 2, src && src.units);
+    noGap(H, L);
+  } catch (err) { check(L + ': ran', false, err.stack.split('\n').slice(0, 3).join(' ')); }
+}
+
 console.log(`\nsim-part-t181: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
