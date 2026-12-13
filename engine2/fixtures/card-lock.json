@@ -562,9 +562,6 @@
     "Greenhouse // Rickety Gazebo": [
      "the deck check never saw this work: When you unlock this door, mill four cards, then return up to two permanent cards from among them to your hand."
     ],
-    "Inquisitive Glimmer": [
-     "the engine can't yet do: Unlock costs you pay cost {1} less."
-    ],
     "Keys to the House": [
      "the deck check never saw this work: {3}, {T}, Sacrifice this artifact: Lock or unlock a door of target Room you control."
     ],
@@ -1655,9 +1652,6 @@
     "Coveted Jewel": [
      "the deck check never saw this work: Untap it."
     ],
-    "Duplicant": [
-     "the engine can't yet do: As long as a card exiled with this creature is a creature card, this creature has the power, toughness, and creature types of the last creature card exiled with it."
-    ],
     "Moira and Teshar": [
      "the deck check never saw this work: If it would leave the battlefield, exile it instead of putting it anywhere else."
     ],
@@ -1787,7 +1781,6 @@
      "the engine can't yet do: As this enchantment enters, choose two players. If a source controlled by one of the chosen players would deal damage to the other chosen player or a permanent that player controls, that source deals double that damage to that player or permanent instead."
     ],
     "Goblin Welder": [
-     "the deck check never saw this work: If both targets are still legal as this ability resolves, that player simultaneously sacrifices the artifact and returns the artifact card to the battlefield.",
      "the deck check never saw this work: {T}: Choose target artifact a player controls and target artifact card in that player's graveyard."
     ],
     "Impact Resonance": [
@@ -2285,9 +2278,6 @@
     "Coveted Jewel": [
      "the deck check never saw this work: Untap it."
     ],
-    "Duplicant": [
-     "the engine can't yet do: As long as a card exiled with this creature is a creature card, this creature has the power, toughness, and creature types of the last creature card exiled with it."
-    ],
     "Echo Storm": [
      "the deck check never saw this work: When you cast this spell, copy it for each time you've cast your commander from the command zone this game."
     ],
@@ -2514,10 +2504,6 @@
     ],
     "Gau, Feral Youth": [
      "the deck check never saw this work: At the beginning of each end step, if a card left your graveyard this turn, Gau deals damage equal to its power to each opponent."
-    ],
-    "Gogo, Mysterious Mime": [
-     "the deck check never saw this work: If you do, Gogo and that creature each get +2/+0 and gain haste until end of turn and attack this turn if able.",
-     "the engine can't yet do: If you do, Gogo and that creature each get +2/+0 and gain haste until end of turn and attack this turn if able."
     ],
     "Interceptor, Shadow's Hound": [
      "the deck check never saw this work: Whenever you attack with one or more legendary creatures, you may pay {2}{B}."
