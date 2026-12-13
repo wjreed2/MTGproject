@@ -119,7 +119,7 @@ function classify(e, rd, w0, at, def, a, own) {
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   rd.may = /^(?:then )?you may (?:\w+ )?destroy\b/.test(w) || /^(?:then )?you may destroy\b/.test(own);
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of (?:other )?target\b/.test(w);
-  rd.noRegen = NO_REGEN.test(w) || RIDER_ONLY.test(own) || /;? ?(?:it|they|that creature)? ?can'?t be regenerated$/.test(lc(f.text));
+  rd.noRegen = !!e.noRegenCard || NO_REGEN.test(w) || RIDER_ONLY.test(own) || /;? ?(?:it|they|that creature)? ?can'?t be regenerated$/.test(lc(f.text));
   rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b/.test(w);
   rd.theirs = f.controller === 'opp' || /\bopponent|you don'?t control\b/.test(lc(f.text));
   rd.targets = /\btarget\b/.test(at);
@@ -313,8 +313,23 @@ function walkAbility(a, def) {
   }
 }
 
+// T129: "It / They can't be regenerated." filed as a card-level restriction (Pillage, Shatterstorm, Consume the Meek, Wave of
+// Terror) instead of the next effect: the rider belongs to the ability whose printed sentence comes right before it. Its destroy
+// effects get e.noRegenCard (classify reads it into rd.noRegen). Returns that ability, or null.
+function riderAbility(r, def) {
+  const rt = lc(r && r.text).trim();
+  if (!def || !RIDER_ONLY.test(rt)) return null;
+  const txt = lc(def.text).replace(/\s+/g, ' ');
+  const abil = [].concat(def.abilities || []).map(a => a && (a.a || a)).filter(a => a && (a.effects || []).some(e => e && e.op === 'destroy'));
+  const hits = abil.filter(a => { const at = lc(a.text).trim().replace(/\.?$/, '.'); return at.length > 1 && (txt.includes(at + ' ' + rt.replace(/\.?$/, '')) || at.includes('. ' + rt.replace(/\.?$/, ''))); });
+  return hits.length === 1 ? hits[0] : null;
+}
+function markCardRider(def) {
+  for (const r of def.restrictions || []) { const a = riderAbility(r, def); if (!a) continue; for (const e of a.effects || []) if (e && e.op === 'destroy') { e.noRegenCard = true; if (e.rd) e.rd.noRegen = true; } }
+}
 function parse(def) {
+  markCardRider(def);
   for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walkAbility(a, def); }
 }
 
-module.exports = { parse, read, clausesOf, NO_REGEN, RIDER_ONLY };
+module.exports = { parse, read, clausesOf, NO_REGEN, RIDER_ONLY, riderAbility };

@@ -250,7 +250,8 @@ function lineUnread(def, word, line) {
  * parameter (Twinflame). Returns the cost per extra target ('{2}{G}') or null. Game striveCost / castable pay it. */
 function striveOf(def) {
   if (!def) return null;
-  const texts = (def.additional || []).map(x => String(x.text || '')).concat((def.statics || []).map(r => String((r.a && r.a.text) || '')));
+  // (T129: or the line filed as a card-level restriction, Hour of Need / Nature's Panoply)
+  const texts = (def.additional || []).map(x => String(x.text || '')).concat((def.statics || []).map(r => String((r.a && r.a.text) || '')), (def.restrictions || []).map(r => String((r && r.text) || '')));
   for (const t of texts) { const m = /^(?:strive\b.*?|this spell )costs? ((?:\{[^}]+\})+) more to cast for each target beyond the first/i.exec(t.trim()); if (m) return m[1]; }   // (T29: Fireball has the same cost with no strive word)
   const kp = def.keywords && def.keywords.get && String(def.keywords.get('strive') || '').trim();
   return kp && /^(?:\{[^}]+\})+$/.test(kp) ? kp : null;
