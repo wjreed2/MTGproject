@@ -65,6 +65,7 @@ const ANY_MANA = /mana of any type|as though it were mana of any colou?r|as thou
 // How long a permission lasts, from its words.
 function durOf(w, at, e) {
   const t = w + ' ' + at;
+  if (/until end of combat on your next turn/.test(t)) return null;   // T80: Brazen Cannonade: no such duration modelled (callers leave it unread)
   if (/for as long as (?:it|they|that card|those cards|each one|the exiled cards?) remains? exiled|while (?:it'?s|they'?re|each one is) exiled|for as long as that card remains exiled/.test(w)) return 'exiled';
   if (/until the end of your next turn|until end of your next turn/.test(w)) return 'next_turn';
   if (/until your next end step/.test(w)) return 'next_end_step';
@@ -381,7 +382,7 @@ function classify(e, rd, w, at, def, a) {
     // P15e: "You may cast red spells from among them this turn" (Chandra, Dressed to Kill): those cards of that colour (`colors`)
     { const cs = /^you may cast (white|blue|black|red|green) spells from among (?:them|those (?:exiled )?cards|the exiled cards) this turn$/.exec(w);
       if (cs) { rd.form = 'permit'; rd.verb = 'cast'; rd.dur = 'turn'; rd.colors = [{ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cs[1]]]; return; } }
-    if (/pay life equal to its mana value rather than/.test(at) || /play one of those cards/.test(w)) { rd.form = 'permit_one'; rd.lifeCost = /pay life equal to its mana value/.test(at); return; }
+    if (/pay life equal to its mana value rather than/.test(at) || /play one of those cards/.test(w)) { rd.form = 'permit_one'; rd.lifeCost = /pay life equal to its mana value/.test(at); rd.dur = durOf(w, rd.lifeCost ? at : '', e) || 'turn'; return; }   // T80: "Until your next end step, you may play one of those cards" (Unlucky Witness): its own duration
     // "…then choose one of them. You may play that card this turn." (Party Thrasher, You Find Some Prisoners): one of them
     if (/^(?:if you do, exile [^.]*, then )?choose one of them\b/.test(w) || (/^choose one of them\.?$/.test(w))) {
       const rest = /choose one of them\.\s*(.*)$/.exec(w) || /choose one of them\. ([^]*)$/.exec(at);
@@ -440,11 +441,15 @@ function topQualified(t, at) {
   // T8: "If you cast a creature spell this way, it gains haste until end of turn" (Thundermane Dragon): st.hasteEot (Game#castFromOptions)
   const HASTE_RIDER = /\s*if you cast a creature spell this way, it gains haste until end of turn\.?/;
   const hasteEot = HASTE_RIDER.test(at);
-  if (/\bif you cast [^.]* this way\b/.test(at.replace(HASTE_RIDER, ' '))) return { unread: 'rider' };   // any other rider on what was cast this way: not read
+  // T114: "If you cast a spell this way, you may cast it as though it had flash" (Elsha of the Infinite): st.flashRider (Game#flashOk)
+  const FLASH_RIDER = /\s*if you cast a spell this way, you may cast it as though it had flash\.?/;
+  const flashRider = FLASH_RIDER.test(at);
+  if (/\bif you cast [^.]* this way\b/.test(at.replace(HASTE_RIDER, ' ').replace(FLASH_RIDER, ' '))) return { unread: 'rider' };   // any other rider on what was cast this way: not read
   const words = m[4] ? m[4].split(/,? or |,? and |, |\/| and\/or /).map(x => x.trim()).filter(Boolean) : null;
   if (words && words.some(x => !/^[a-z]+$/.test(x))) return null;
   const st = { kind: 'cast_from', zone: 'library', lands: !!m[2], words: words && words.length ? words : null };
   if (hasteEot) st.hasteEot = true;
+  if (flashRider) st.flashRider = true;
   if (m[1]) st.once = true;
   if (m[3]) st.landWords = ['historic'];
   const q = m[5].trim();

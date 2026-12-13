@@ -152,10 +152,10 @@ function classify(e, rd, w, at, def, a) {
 
   // delayed: what the ability just made / brought back, at the next end step or end of combat
   { const m = /^(?:at the beginning of (?:the|your) next end step, )?exile (that token|those tokens|the token|the tokens|it|them|that creature|those creatures|that card|those cards)(?: at (the beginning of the next end step|end of combat|the beginning of your next end step))?(?: or if it would leave the battlefield)?$/.exec(w);
-    if (m && (m[2] || /^at the beginning of/.test(w))) return set('later', { what: /token/.test(m[1]) ? 'made_tokens' : 'last', when: m[2] === 'end of combat' ? 'combat' : 'end' });
+    if (m && (m[2] || /^at the beginning of/.test(w))) return set('later', { what: /token/.test(m[1]) ? 'made_tokens' : 'last', when: m[2] === 'end of combat' ? 'combat' : /\byour next end step\b/.test(w) ? 'yourEnd' : 'end', condRead: /^at (?:the beginning of (?:the|your) next end step|end of combat)$/.test(cond) || undefined });   // T80 (and the data's condition restating the timing: Coalstoke Gearhulk): "your next end step" is the controller's own
     // the timing filed as the effect's condition ("Sacrifice / exile them at the beginning of the next end step")
-    const c = /^at the beginning of (?:the|your) next (end step|upkeep)$/.exec(cond);
-    if (m && c) return set('later', { what: /token/.test(m[1]) ? 'made_tokens' : 'last', when: c[1] === 'upkeep' ? 'upkeep' : 'end', condRead: true }); }
+    const c = /^at the beginning of (the|your) next (end step|upkeep)$/.exec(cond);
+    if (m && c) return set('later', { what: /token/.test(m[1]) ? 'made_tokens' : 'last', when: c[1] === 'your' ? (c[2] === 'upkeep' ? 'yourUpkeep' : 'yourEnd') : (c[2] === 'upkeep' ? 'upkeep' : 'end'), condRead: true }); }
 
   if (/^imprint\b[^.]*exile target land you control/.test(at)) return set('imprint', { from: 'battlefield' });
   if (/\bairbend\b/.test(w) || e.keyword === 'airbend') return set('airbend', { spare: /choose up to one target creature, then/.test(w) });

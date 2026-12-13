@@ -215,6 +215,8 @@ const TESTS = [
   "sim-part-t96-test.js scripts/fixtures/parts/t96.json",
   "sim-part-t104-test.js",
   "sim-part-t110-test.js",
+  "sim-part-t114-test.js",
+  "sim-part-t121-test.js",
   "sim-part-t100-test.js",
   "sim-part-reveal-test.js",   // P45 reveal + look_at
   "sim-part-mill-test.js scripts/fixtures/parts/mill.json",   // P46 mill, scry, surveil
@@ -498,6 +500,7 @@ const TESTS = [
   "sim-part-pitch-cost-ai-test.js",
   "sim-part-replacement-test.js",
   "sim-part-replacement-test.js scripts/fixtures/parts/t92.json",
+  "sim-part-durations-test.js",
   "sim-part-grant_ability-test.js",
   "sim-part-cost-test.js scripts/fixtures/parts/cost.json",
   "sim-part-cost-t57-test.js scripts/fixtures/parts/cost-t57.json",

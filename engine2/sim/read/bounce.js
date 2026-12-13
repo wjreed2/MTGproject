@@ -148,7 +148,7 @@ function classify(e, rd, w0, at, a, def) {
     if (m && (m[2] || c)) {
       const before = at.slice(0, Math.max(0, at.indexOf(w.slice(0, 12))));
       const of = ONTO.test(before) ? 'revived' : /\bcreate\b/.test(before) ? 'made' : 'event';
-      return set('later', { when: /combat/.test(m[2] || c[1]) ? 'combat' : 'end', of, condRead: !!c, anaphor: 'it', plural: /those|them/.test(m[1]) });
+      return set('later', { when: /combat/.test(m[2] || c[1]) ? 'combat' : /\byour next end step\b/.test(m[2] || c[1]) ? 'yourEnd' : 'end', of, condRead: !!c, anaphor: 'it', plural: /those|them/.test(m[1]) });
     }
     if (toCmd) return unread(w);
     if (m && ONTO.test(at.slice(0, Math.max(0, at.indexOf(w.slice(0, 12))))) && !/\btarget\b/.test(w)) return set('revived', { anaphor: 'it' });
