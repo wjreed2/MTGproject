@@ -3044,9 +3044,6 @@
     "Lost Monarch of Ifnir": [
      "the deck check never saw this work: At the beginning of your second main phase, if a player was dealt combat damage by a Zombie this turn, mill three cards, then you may return a creature card from your graveyard to your hand.",
      "the engine can't yet do: At the beginning of your second main phase, if a player was dealt combat damage by a Zombie this turn, mill three cards, then you may return a creature card from your graveyard to your hand."
-    ],
-    "Rhet-Tomb Mystic": [
-     "the engine can't yet do: Each creature card in your hand has cycling {1}{U}."
     ]
    }
   },
@@ -3151,9 +3148,6 @@
     "Selective Obliteration": [
      "the deck check never saw this work: Each player chooses a color.",
      "the engine can't yet do: Then exile each permanent unless it's colorless or it's only the color its controller chose."
-    ],
-    "Twins of Discord": [
-     "the engine can't yet do: Whenever you attack, choose odd or even. Creatures with mana value of that quality can't block this turn. Each other colorless creature you control has bloodthirst 2."
     ],
     "Ugin, the Ineffable": [
      "the deck check never saw this work: When that token leaves the battlefield, put the exiled card into your hand.",
