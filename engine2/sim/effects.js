@@ -10396,6 +10396,31 @@ function runList0(g, list, ctx) {
     // replacement on each creature it dealt damage to (o.exileIfDies): that is this clause done (Lava Coil, Betrayer's Bargain)
     if (e && e.rdBy === 'damage' && covFr && (ctx.damaged || []).some(o => o && o.exileIfDies != null)) COV.credit();
     if (e && e.rdBy) continue;                                   // done by the connive / recruit before it (read/draw.js)
+    // T171: "At the beginning of the next end step, if any of those cards remain exiled, return them to their owners' graveyards"
+    // (Mnemonic Betrayal), "… put them into your graveyard, then create a 0/1 … Eldrazi Spawn creature token for each card put into
+    // your graveyard this way" (Glimpse the Impossible): a delayed trigger (603.7) about the cards this ability exiled (ctx.exiled);
+    // one that left exile meanwhile is a new object (400.7) and stays where it is. Each goes to its owner's graveyard.
+    if (e && e.op === 'branch' && e.rdRemain) {
+      if (ctx.announcing) continue;
+      const games = g.table ? g.table.games : [g];
+      // (a card of another player's exiled for this player to cast is held there, a stand-in in this player's exile: Game#borrow)
+      const exd = ctx.exiled && ctx.exiled.length ? ctx.exiled : ctx.exiledWay && ctx.exiledWay.length ? ctx.exiledWay : (ctx.last || []).filter(o => o && o.zone === 'exile');
+      const real = [...new Set(exd.map(o => (o && o.stolen && o.stolen.card) || o))];
+      const those = real.filter(o => o && o.zone === 'exile').map(o => ({ o, h: games.find(h => h.you.exile.includes(o)) }));
+      const mark = {}; for (const x of those) x.o.remainOf = mark;   // (Game#move clears it as the card leaves exile)
+      const toks = (e.sub || []).slice(1), src = ctx.src, carry = carryOf(ctx), text = String(e.text || e.condition.text || '').trim();
+      later(g, ctx, 'end', () => {
+        if (g.eliminated || g.over) return;
+        const left = those.filter(x => x.h && x.o.zone === 'exile' && x.h.you.exile.includes(x.o) && x.o.remainOf === mark);
+        if (!left.length) { g.note('    ' + text.slice(0, 60) + ': none of those cards remain exiled'); return; }
+        for (const x of left) { x.h.move(x.o, 'graveyard'); for (const h of games) for (const sn of h.you.exile.filter(y => y.stolen && y.stolen.card === x.o)) { h._remove(sn); sn.zone = 'gone'; } }
+        const n = left.filter(x => x.o.zone === 'graveyard').length;
+        g.note(`    ${n} exiled card(s) put into their owners' graveyards`);
+        const c2 = Object.assign({}, carry, { src, announcing: false, picked: new Map(), announced: new Set() });
+        for (const t of toks) for (let i = 0; i < n; i++) OPS.create_token(g, Object.assign({}, t, { n: { kind: 'fixed', value: 1 }, text: String(t.text || '').replace(/\s*for each card put into (?:your|a|their) graveyards? this way$/i, '') }), c2);
+      });
+      ctx.prevDid = true; any = true; continue;
+    }
     // "Each player who discarded / sacrificed … this way draws" (read/draw.js rdWatch): every seat as the first such op starts
     if (e && e.rdWatch && !ctx.announcing && !(ctx.watchSnap && ctx.watchSnap.list === list)) ctx.watchSnap = { list, seats: watchSnap(g) };
     if (ctx.replaceNext && ctx.replaceNext.from === e) { e = ctx.replaceNext.to; ctx.replaceNext = null; }
