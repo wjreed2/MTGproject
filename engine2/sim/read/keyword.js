@@ -2604,6 +2604,17 @@ for (const k of ['sneak', 'mayhem']) if (!DONE.includes(k)) DONE.push(k);
     // a record with no words, only the keyword's cost (Leonardo, Big Brother: {W}): that keyword's
     if (!t && a && a.cost && def && def.keywords && def.keywords.has) for (const k of ['sneak', 'mayhem']) { const r = def.keywords.has(k) && kw(def, k); if (r && r.cost && String(r.cost).toUpperCase().replace(/\s/g, '') === String(a.cost).toUpperCase().replace(/\s/g, '')) return k; }
     return k6a(a, def); }; }
+// T145: a keyword's reminder text the data files as its own alternative-cost record, on a card whose keyword this reader
+// reads (the keyword plays it): web-slinging (702.188a, same cost) and morph / megamorph / disguise (702.37c / 702.168a:
+// face down for {3} as a 2/2 creature [with ward {2}]). Any other wording stays unread.
+{ const k6b = module.exports.k6AltKeyword;
+  const norm = s => String(s || '').toUpperCase().replace(/\s/g, '');
+  module.exports.k6AltKeyword = (a, def) => { const t = String((a && a.text) || '').trim().replace(/\.$/, '');
+    let m = /^you may cast this spell for ((?:\{[^}]+\})+) if you also return a tapped creature you control to its owner's hand$/i.exec(t);
+    if (m) { const r = kw(def, 'web-slinging'); if (r && !r.unread && !r.notPrinted && norm(r.cost) === norm(m[1])) return 'web-slinging'; }
+    m = /^you may cast this card face down (?:as a 2\/2 creature for \{3\}|for \{3\} as a 2\/2 creature)( with ward \{2\})?(?:\. turn it face up any time for its (morph|megamorph|disguise) cost)?$/i.exec(t);
+    if (m && def) { const r = module.exports.faceUpKw(def); if (r && r.cost && (!m[2] || r.kind === m[2].toLowerCase()) && (!!m[1] === (r.kind === 'disguise'))) return r.kind; }
+    return k6b(a, def); }; }
 // K6b: mutate (702.140): "Mutate {cost}" read here (kwCost); Game#castable / #spellCost mode 'mutate' use it (unread: never
 // cast that way); the target (pilot.chooseMutateHost) and over / under (pilot.chooseMutateOnTop) are the controller's.
 SPECIAL.mutate = (def, lines) => { const r = kwCost(def, lines, 'mutate');

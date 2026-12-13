@@ -100,6 +100,11 @@ function classify(e, rd, w0, at, a, def) {
   // "Remove target attacking creature you control from combat and untap it" (Reconnaissance): the data's restriction effect is the
   // removal (read/restriction.js remove_combat); this one untaps the creature it targeted
   { const rm = /^remove target [a-z ]+ from combat and (untap it)$/.exec(w); if (rm && a && (a.effects || []).some(x => x !== e && x.op === 'restriction')) w = rm[1]; }
+  // T145: "untap this creature / target attacking creature … and remove it from combat" (Shakedown Heavy, Thaumatic Compass):
+  // the data's restriction effect read as remove_combat is the removal; this one untaps
+  { const rm = /^(untap (?:this creature|target [a-z ]+)) and remove it from combat$/.exec(w);
+    if (rm) { const sib = []; const walk = l => { for (const x of l || []) { if (!x || x === e) continue; if (x.op === 'restriction' && /\bremove (?:it|this creature) from combat\b/i.test(String(x.text || '') + ' ' + String((x.rd && x.rd.key) || ''))) sib.push(x); for (const k of ['sub', 'then', 'else']) if (x[k]) walk([].concat(x[k])); } };
+      walk(a && a.effects); w = rm[1]; if (!sib.length) rd.removeCombat = true; } }   // (no restriction effect: this one removes it too, effects.js tapUntap)
   if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bwhere x is\b|\bremove (?:it|them|that creature) from combat\b|\bgains? control\b|\bexchange\b/.test(w)) return unread(w);
   rd.needsPrev = /\bexile target [^.]*? and untap\b/.test(at);   // "Exile target … card from a graveyard and untap this creature"
   // this permanent
@@ -151,6 +156,8 @@ function classify(e, rd, w0, at, a, def) {
     const whose = f.controller === 'opp' || /\b(?:an opponent|your opponents) controls?\b|\byou don'?t control\b/.test(w) ? 'opp' : f.controller === 'you' || /\byou control\b/.test(w) ? 'you' : 'any';
     if (!f.types && !f.sub && !f.text && !nounOf(w)) return unread(w);
     if (/,|\band\b/.test(w) && /\btarget\b.*\btarget\b/.test(w)) return unread(w);   // "up to one target artifact, up to one target creature, and …"
+    // T145: "target attacking creature" with no 'attacking' in the data's filter (Thaumatic Compass): only an attacker
+    if (/\btarget attacking (?:creature|permanent)\b/.test(w) && f.types && !/\battacking\b/.test(lc(f.text))) return set('target', { whose, filter: Object.assign({}, f, { text: ((f.text ? f.text + ' ' : '') + 'attacking').trim() }) });
     return set('target', { whose, filter: f.types || f.sub || f.text ? null : nounOf(w) });
   }
   return unread(w);

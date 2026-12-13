@@ -108,6 +108,10 @@ function readSpec(rec, def) {
   h = h.replace(/\bthis (vehicle|token)\b/g, 'this creature');
   // the damage head runs on to its 'deals' (Giggling Skitterspike: "…becomes the target of a spell, it deals damage …"): the head ends at the comma
   h = h.replace(/^(.+? (?:attacks or blocks or becomes the target of a spell|attacks or blocks|blocks or becomes blocked)), (?:it|this creature|[a-z]+) (?:deals?|dealt)\b.*$/, '$1');
+  // T148: any block head whose effect says "deal" / "dealt" (headOf runs on to it: "this creature becomes blocked by a creature,
+  // it deals 2 damage to that creature", "…becomes blocked, you may have it deal …", "…blocks, prevent all combat damage that
+  // would be dealt …"): the head ends at its first comma (a head with its own comma was rewritten above)
+  if (/, .*\bdeal/.test(h)) h = h.replace(/^([^,]*? (?:blocks or becomes blocked|becomes blocked|become blocked|blocks|block|attacks or blocks)(?: [^,]+)?), .*$/, '$1');
   const m = /^(.+?) (attacks or blocks or becomes the target of a spell|attacks or blocks|attack or block|blocks or becomes blocked|becomes blocked|become blocked|blocks|block)(?: (.+))?$/.exec(h);
   if (!m) return null;
   // the card's name, or the start of it ("Jedit Ojanen" for Jedit Ojanen of Efrava)

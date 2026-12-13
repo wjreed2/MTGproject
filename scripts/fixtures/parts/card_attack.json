@@ -415,6 +415,7 @@
    "form": "cond",
    "how": "atk",
    "me": [
+    "Snow-Covered Forest",
     "Ronom Serpent"
    ],
    "op": [
@@ -431,6 +432,7 @@
    "form": "cond",
    "how": "atk",
    "me": [
+    "Snow-Covered Forest",
     "Ronom Serpent"
    ],
    "op": [
@@ -445,6 +447,7 @@
    "k": "cant_attack",
    "how": "atk",
    "me": [
+    "Snow-Covered Forest",
     "Ronom Serpent"
    ],
    "op": [
