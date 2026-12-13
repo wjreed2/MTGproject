@@ -66,6 +66,10 @@ function mk(decks, opts) {
     if (/^player:/.test(aim)) { const p = playerOf(g, aim.slice(7)); P.chooseTargetPlayer = () => p; g.targetOpp = () => p.opp || g.opps[0]; P.chooseAnyTarget = undefined; return; }
     const o = typeof aim === 'string' ? (ref(aim).o || H.find(aim)) : aim;
     const one = c => (o && c.includes(o) ? [o] : c.slice(0, 1));
+    // T166: one target of any kind ("deals 3 damage to any target": Lightning Bolt, Shock) goes through chooseDamageTargets,
+    // where the AI keeps its aim at the player; an aimed permanent among the candidates is taken instead.
+    if (!P._dmgT0) P._dmgT0 = P.chooseDamageTargets;
+    P.chooseDamageTargets = (gg, ctx, spec) => { const hit = o && spec.n === 1 && (spec.cands || []).find(p => p.obj === o); return hit ? [hit] : P._dmgT0 ? P._dmgT0.call(P, gg, ctx, spec) : []; };
     P.chooseOwnTargets = (gg, c) => one(c); P.chooseEnemyTargets = (gg, c, n, why, legal) => one(legal ? legal() : c); P.chooseCreatures = (gg, c, n) => (o && c.includes(o) ? [o] : c.slice(0, n || 1));
   };
   H.cast = (s, o) => {
