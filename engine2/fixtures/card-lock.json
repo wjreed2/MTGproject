@@ -1033,9 +1033,6 @@
      "the deck check never saw this work: I, II — Put a +1/+1 counter on target creature or Vehicle you control.",
      "the deck check never saw this work: It gains vigilance until end of turn."
     ],
-    "The Binding of the Titans": [
-     "the deck check never saw this work: For each creature card exiled this way, you gain 1 life."
-    ],
     "The Fall of Lord Konda": [
      "the deck check never saw this work: II — Each player gains control of all permanents they own.",
      "the deck check never saw this work: When this creature dies, draw a card."
@@ -1557,11 +1554,7 @@
     ],
     "The Eternal Wanderer": [
      "the deck check never saw this work: Return that card to the battlefield under its owner's control at the beginning of that player's next end step.",
-     "the deck check never saw this work: −4: For each player, choose a creature that player controls.",
-     "the engine can't yet do: Each player sacrifices all creatures they control not chosen this way.",
-     "the engine can't yet do: No more than one creature can attack The Eternal Wanderer each combat.",
-     "the engine can't yet do: Return that card to the battlefield under its owner's control at the beginning of that player's next end step.",
-     "the engine can't yet do: −4: For each player, choose a creature that player controls."
+     "the engine can't yet do: Return that card to the battlefield under its owner's control at the beginning of that player's next end step."
     ],
     "Vronos, Masked Inquisitor": [
      "the deck check never saw this work: −2: For each opponent, return up to one target nonland permanent that player controls to its owner's hand.",
@@ -1726,9 +1719,6 @@
      "the deck check never saw this work: An opponent separates those cards into two piles.",
      "the deck check never saw this work: Put all cards from the pile of your choice onto the battlefield under your control and the rest into their owners' graveyards.",
      "the engine can't yet do: An opponent separates those cards into two piles."
-    ],
-    "Chainer, Nightmare Adept": [
-     "the deck check never saw this work: Whenever a nontoken creature you control enters, if you didn't cast it from your hand, it gains haste until your next turn."
     ],
     "Faith of the Devoted": [
      "the deck check never saw this work: If you do, each opponent loses 2 life and you gain 2 life.",
@@ -1981,12 +1971,6 @@
     "Colfenor's Urn": [
      "the deck check never saw this work: At the beginning of the end step, if three or more cards have been exiled with this artifact, sacrifice it.",
      "the engine can't yet do: At the beginning of the end step, if three or more cards have been exiled with this artifact, sacrifice it."
-    ],
-    "Felothar the Steadfast": [
-     "the deck check never saw this work: {3}, {T}, Sacrifice another creature: Draw cards equal to the sacrificed creature's toughness, then discard cards equal to its power."
-    ],
-    "Jaws of Defeat": [
-     "the deck check never saw this work: Whenever a creature you control enters, target opponent loses life equal to the difference between that creature's power and its toughness."
     ],
     "Protector of the Wastes": [
      "the deck check never saw this work: When this creature enters or becomes monstrous, exile up to two target artifacts and/or enchantments controlled by different players.",
@@ -2703,11 +2687,6 @@
      "the deck check never saw this work: If you cast a creature spell this way, it gains haste and \"At the beginning of the end step, sacrifice this creature.\" Activate only as a sorcery.",
      "the deck check never saw this work: Sketch and Lore — {2}{R}, {T}: Target opponent exiles cards from the top of their library until they exile an instant, sorcery, or creature card.",
      "the engine can't yet do: If you cast a creature spell this way, it gains haste and \"At the beginning of the end step, sacrifice this creature.\" Activate only as a sorcery."
-    ],
-    "Tragic Arrogance": [
-     "the deck check never saw this work: For each player, you choose from among the permanents that player controls an artifact, a creature, an enchantment, and a planeswalker.",
-     "the engine can't yet do: For each player, you choose from among the permanents that player controls an artifact, a creature, an enchantment, and a planeswalker.",
-     "the engine can't yet do: For each player, you choose from among the permanents that player controls an artifact, a creature, an enchantment, and a planeswalker. Then each player sacrifices all other nonland permanents they control."
     ]
    }
   },

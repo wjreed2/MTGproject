@@ -366,7 +366,9 @@ function readOf(n) {
       return out;
     } }
   // T85: "it gets +X/+X …, where X is the difference between its power and toughness" (Doran, Besieged by Time): that creature's
-  if (/^the difference between its power and toughness$/.test(s)) return Object.assign({ what: 'diff', of: 'ptGap', words }, n.kind === 'x' ? { x: true, from: 'words' } : {});
+  // T173: "the difference between that creature's power and its toughness" (Jaws of Defeat: read as nothing, lost 0): the same
+  // gap of the event's creature (filter.js ptGap reads ctx.evt.obj first)
+  if (/^the difference between (?:its|that creature's) power and (?:its )?toughness$/.test(s)) return Object.assign({ what: 'diff', of: 'ptGap', words }, n.kind === 'x' ? { x: true, from: 'words' } : {});
   const w = unwrap(s);
   // T47: a qualified count of cards in your graveyard / hand is read here before the older branches (they counted every card)
   if (/^(?:for each|the number of) (?!cards?\b).+? cards? in your (?:graveyard|hand)$|^(?:for each|the number of) other .+? you control$/.test(w.base)) { const pp = ppRead(s, words, n.kind === 'x'); if (pp) return pp; }
@@ -576,6 +578,14 @@ function parse(def) {
     const pp = ppRead(core(m[1].replace(/that opponent controls$/, 'that player controls')), m[1], false);
     e.n.rda = pp ? Object.assign(pp, { lock: r.lock, t47: true }) : Object.assign({}, r, { unread: m[1] });
   });
+  // T173: "Put a +1/+1 counter on this creature for each creature card exiled this way" filed as a count with no words (types,
+  // zone exile: Malanthrope counted creature cards in its controller's exile, 0): the effect's own words, what the step before
+  // it did (P35e/P35f step 'exiled' / 'revealed' / 'discarded' / 'milled', of that kind)
+  each(def, (e, r, k) => {
+    if (k !== 'n' || !r || r.what !== 'count' || r.count === 'step' || !e.n || e.n.kind !== 'count' || (e.n.of && e.n.of.text)) return;
+    const m = /\bfor each ([a-z -]+?) (?:discarded|revealed|exiled|milled) this way\b/.exec(lc(e.text)); if (!m) return;
+    const fc = family(core(m[0])); if (fc && fc.what === 'count' && fc.count === 'step') e.n.rda = Object.assign(fc, { words: m[0], lock: r.lock, t173: true });
+  });
   // P35f: a replacement's "for each card revealed / exiled this way" ("As this creature enters, you may reveal …. It enters with
   // a counter for each card revealed this way", Arsenal Thresher): the reveal is another replacement with no shared record: unread
   // and so is a cost reduction's (the exile is a cost paid before any record: March of Otherworldly Light) and a mana
@@ -602,6 +612,12 @@ function parse(def) {
   // creature equal to the difference" (Sovereign Okinec Ahau): that creature's power minus its base power (ctx.eachObj)
   if (/\bfor each creature you control with power greater than that creature's base power, put a number of \+1\/\+1 counters on that creature equal to the difference\b/.test(t))
     each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && e.op === 'put_counter' && /^(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'diff', of: 'baseGap', words: e.n.formula, lock: r.lock }; });
+  // T173: "Draw cards equal to the sacrificed creature's toughness, then discard cards equal to its power" (Felothar the
+  // Steadfast: "its" was the source's own power): in one ability whose sentence names "the sacrificed <noun>'s <stat>", a later
+  // "its <stat>" in that sentence is the sacrificed permanent's too (filter.js stat of 'sacrificed', as it last existed)
+  for (const k of KINDS) for (const rec of def[k] || []) { const a = rec && (rec.a || rec); if (!a || !a.effects) continue;
+    if (!/\bthe sacrificed (?:creature|permanent|artifact)'s (?:power|toughness|mana value)\b[^.]*\bits (?:power|toughness|mana value)\b/i.test(String(a.text || ''))) continue;
+    walk(a.effects, 'resolve', (e, r, kk) => { if (kk === 'n' && r && r.what === 'stat' && r.of === 'it' && /^(?:equal to )?its (?:power|toughness|mana value)$/.test(lc(e.n.formula).trim())) e.n.rda = Object.assign({}, r, { of: 'sacrificed', t173: true }); }); }
   // T6: "Roll two d12 and choose one result. ~ deals damage equal to that result to each creature. Then create a number of
   // Treasure tokens equal to the other result." (Reckless Endeavor): two d12 rolled as the damage is worked out, its controller
   // chooses which is the damage (pilot.chooseEndeavor), the Treasures are the other (filter.js ctx.endeavor)

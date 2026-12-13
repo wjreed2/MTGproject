@@ -879,8 +879,24 @@ function actions(def) {
     }
     // populate (701.36a) filed as "Create a token that's a copy of a creature token you control" (Xavier Sal): the action
     if (def.keywords.has('populate') && ACT_RE.populate.test(txt)) walkEffs(a.effects, e => { if (e.op === 'copy_permanent' && !e.keyword && /^create a token that'?s a copy of a creature token you control\.?$/i.test(String(e.text || '').trim())) { e.keyword = 'Populate'; delete e.rd; } });
+    // T172: endure N (701.63a: put N +1/+1 counters on it or create an N/N white Spirit creature token, chosen as it resolves)
+    // the data holds as ONE +1/+1 put_counter (Warden of the Grove: no Spirit, no choice): written as the two options read/modal.js
+    // reads as an endure choice (the Spirit's X/X is the put_counter's own "where X is" words). Only one endure in the line.
+    if (def.keywords.has('endure')) {
+      const em = /\bendures? (\d+|x)\b/i.exec(txt);
+      const ms = [], pcs = []; walkEffs(a.effects, e => { if (e.op === 'modal') ms.push(e); if (e.op === 'put_counter') pcs.push(e); });
+      if (em && !ms.length && pcs.length === 1 && pcs[0].counter_kind === '+1/+1' && /\bendures? (?:\d+|x)\b/i.test(String(pcs[0].text || '')) && !/\bendures?\b[^.]*\bendures?\b/i.test(txt)) {
+        const pc = pcs[0], N = em[1].toLowerCase();
+        const nOk = N === 'x' ? !!(pc.n && (pc.n.kind === 'variable' || pc.n.kind === 'x')) : !!(pc.n && pc.n.kind === 'fixed' && pc.n.value === +N);
+        const swap = list => { for (let i = 0; list && i < list.length; i++) { const e = list[i]; if (!e) continue; if (e === pc) {
+          const tok = { op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Spirit', types: 'Creature — Spirit', colors: ['W'], pt: N === 'x' ? 'X/X' : N + '/' + N }, target: { who: 'you' }, text: pc.text };
+          delete pc.rd; list[i] = { op: 'modal', text: pc.text, modes: { choose: 1, options: [[pc], [tok]] } }; return true; }
+          if (swap(e.sub)) return true; } return false; };
+        if (nOk) swap(a.effects);
+      }
+    }
   }
-  if (def.rdKw) for (const k of ['bolster', 'support', 'adapt', 'populate']) delete def.rdKw[k];   // read again with the shapes written
+  if (def.rdKw) for (const k of ['bolster', 'support', 'adapt', 'populate', 'endure']) delete def.rdKw[k];   // read again with the shapes written
   return def;
 }
 function recsNaming(def, name) {
