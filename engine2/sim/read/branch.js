@@ -80,6 +80,11 @@ function turnWhen(once, h, raw) {
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage']);   // T55
 const READ = [
+  // T174: "If the {1}{B} cost was paid" (the Masteries): the spell was cast for that alternative cost (Game#cast obj.altPaid)
+  [/^if the ((?:\{[^}]+\})+) cost was paid$/, m => ({ k: 'alt_paid', cost: m[1] })],
+  // T174: "If it's a creature card that shares a creature type with a creature you control" (Descendants' Path: the card revealed;
+  // its type, and any creature you control, changeling sharing every type)
+  [/^if it'?s an? (creature|[a-z]+ creature) card that shares a creature type with a creature you control$/, m => ({ k: 'shares_ctype', yours: true, type: m[1].split(' ')[0] })],
   // T152: "If it's a creature card of the chosen type" (Herald's Horn): READ_TAIL's last_chosen and a creature card. Here: WORDS 186
   // ("if it's a creature card") matches its first half and kept it from the tail, so "of the chosen type" was never asked.
   [/^if it'?s a creature card of the chosen (?:creature )?type$/, () => ({ k: 'last_chosen', creature: true })],

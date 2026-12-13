@@ -1867,6 +1867,13 @@ function makePilot(options) {
     chooseExileFromHand(g, cands, n) {
       return cands.slice().sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n);
     },
+    /** T177 (Aminatou's Augury): a spell of several card types cast with "one spell of each card type" permissions uses up ONE
+     * of its types, the caster's choice: the type that leaves the most of the other cards still castable (`others`: the other
+     * cards of the group, `slots`: the types still unused). */
+    chooseSlotType(g, obj, types, others, slots) {
+      const left = t => others.filter(o => [...o.def.types].some(x => x !== t && slots.has(x))).length;
+      return types.slice().sort((a, b) => left(b) - left(a))[0];
+    },
     /** T10 forage (701.61a) when both ways are open: 'exile' (three graveyard cards) unless the graveyard holds a card worth
      * keeping there (flashback, a graveyard ability) among its three least worth, then 'food'. */
     chooseForage(g, foods, src) {
@@ -2634,6 +2641,10 @@ function makePilot(options) {
       return [];
     },
     /** T6: "You may repeat this process any number of times" (Ad Nauseam): once more while there is a card to take and life to spare. */
+    /** T176: "you may put that card into your hand" in an exile-until loop (Tainted Pact): a nonland card, or a land while the hand has none. */
+    chooseKeepExiled(g, c) { return !c.def.types.has('land') || !g.you.hand.some(o => o.def.types.has('land')); },
+    /** T176: "may discard a card. If they don't, they lose N life" (Professor Onyx): the card it misses least, unless life is plentiful and the hand is short. */
+    chooseDiscardOrLife(g, n) { if (!g.you.hand.length) return null; if (g.you.life - n > 15 && g.you.hand.length <= 2) return null; return this.chooseDiscard(g, 1)[0] || null; },
     chooseRepeat(g, ctx) { return g.you.library.length > 0 && g.you.life > 12 && g.you.hand.length < 12; },
     /**
      * T6: Reckless Endeavor's two d12: true = a is the damage to each creature (b the Treasures), false = the other way. The

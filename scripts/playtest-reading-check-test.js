@@ -153,7 +153,10 @@ console.log('reading check: rules from the P42 audit');
   // t14: read/gain_control.js reads "an opponent gains control of it" (give, chosen_opp): chosen as it resolves, not flagged
   check('t14: "an opponent gains control of it" is chosen, not an invented target (Akroan Horse)', codes([ab(AH, [{ op: 'gain_control', target: { who: 'target_opponent' }, text: 'an opponent gains control of it' }], 'triggered', { trigger: { event: 'etb' } })], AH) === '');
   const BM = 'If the {1}{B} cost was paid, an opponent draws a card.';
-  check('rf1: "an opponent" (no event player named) is still flagged (Baleful Mastery)', codes([ab(BM, [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'target_opponent' }, text: 'an opponent draws a card' }], 'spell')], BM) === 'target_invented');
+  // T174: read/draw.js reads "an opponent draws a card" as who 'chosen_opponent': effects.js picks the opponent as it resolves
+  // (pilot.chooseNamedOpp; the person is asked), never a target, so a hexproof opponent can be chosen. Proven in play:
+  // scripts/sim-part-t174-test.js (Baleful Mastery: three seats, the chosen opponent draws, the other does not; the person picks).
+  check('t174: "an opponent draws a card" is chosen as it resolves, not an invented target (Baleful Mastery)', codes([ab(BM, [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'target_opponent' }, text: 'an opponent draws a card' }], 'spell')], BM) === '');
   const VC = '{T}: A player of your choice adds {C}.';
   check('rf1: an activated ability is still flagged (Victory Chimes)', codes([ab(VC, [{ op: 'add_mana', target: { who: 'target_player' } }], 'activated')], VC) === 'target_invented');
   // t34: with its mana read (rd.to 'chosen'), the player of your choice is chosen, not an invented target
