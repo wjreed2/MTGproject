@@ -191,6 +191,14 @@ function readWords(w, e, a, def) {
   // T175: "Choose a player with the most life or tied for most life." (The Black Gate): chosen as it resolves (not a target)
   if (/^choose a player with the most life or tied for most life$/.test(t)) return { form: 'player_most_life' };
   if ((m = /^for each player, choose a creature with power (\d+) or less that player controls$/.exec(t))) return { form: 'spared', power: +m[1] };
+  // T179: "For each player, choose a creature that player controls" (The Eternal Wanderer) / "For each player, you choose from
+  // among the permanents that player controls an artifact, a creature, an enchantment, and a planeswalker" (Tragic Arrogance):
+  // the caster chooses for every player, one permanent of each kind (ctx.spared; the sacrifice after it reads it: form 'spared_rest')
+  if (/^for each player, choose a creature that player controls$/.test(t)) return { form: 'spared', power: null, kinds: ['creature'] };
+  if ((m = /^for each player, you choose from among the permanents that player controls (an? [a-z, ]+)$/.exec(t))) {
+    const kinds = m[1].split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.replace(/^an?\s+/, '').trim()).filter(Boolean);
+    if (kinds.length && kinds.every(k => ['artifact', 'creature', 'enchantment', 'planeswalker', 'battle', 'land'].includes(k))) return { form: 'spared', power: null, kinds };
+  }
   if (/\bthe ring tempts you\b/.test(t + ' ' + at) && /ring-bearer|ring tempts you/.test(t)) return { form: 'ring' };
   // "Choose a color. …" / "you may choose a color" / "Choose a creature type other than Wall." (resolution)
   { const s = /^(?:then )?(?:you may )?choose (.+)$/.exec(t); const r = s ? phrase(s[1]) : null;

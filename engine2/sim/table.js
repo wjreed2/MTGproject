@@ -711,9 +711,11 @@ class Table {
    * P54g: attack caps (read/restriction.js lock attack_cap): "No more than N creatures can attack [you] each combat". `plan`
    * Map(attacker -> the opp entry it attacks). The first cap the declaration breaks, in the card's words, or ''.
    */
-  attackCapWhy(g, plan) {
+  attackCapWhy(g, plan, walkers) {
+    const wk = walkers || g.walkerPlan || new Map();   // T179: attacker -> the planeswalker / battle it attacks
     for (const x0 of (this.locked(g, 'attack_cap') || []).concat(this.locked(g, 'one_attacker') || [])) {
       const x = x0.l.kind === 'one_attacker' ? { s: x0.s, o: x0.o, l: { n: 1, all: true } } : x0;
+      if (x.l.atSelf) { const k = [...plan.keys()].filter(a => wk.get(a) === x.o).length; if (k > x.l.n) return `no more than ${x.l.n} creature can attack ${x.o.def.name} each combat`; continue; }
       const n = x.l.atYou ? [...plan.values()].filter(p => p && p.game === x.s).length : plan.size;
       if (n > x.l.n) return `no more than ${x.l.n} creature${x.l.n === 1 ? '' : 's'} can attack ${x.l.atYou ? (x.s.name || 'that player') : ''} each combat (${x.o.def.name})`.replace('  ', ' ');
     }
@@ -726,6 +728,9 @@ class Table {
     let out = attackers.slice().sort((a, b) => g.chars(b).power - g.chars(a).power);
     const plan = () => new Map(out.map(o => [o, g.attackPlan && g.attackPlan.get(o)]));
     for (let guard = 0; guard < 40 && this.attackCapWhy(g, plan()); guard++) {
+      // T179: too many at a capped planeswalker: the extra one attacks its controller instead
+      const ws = caps.find(x => x.l.atSelf && out.filter(a => g.walkerPlan && g.walkerPlan.get(a) === x.o).length > x.l.n);
+      if (ws) { const o = out.filter(a => g.walkerPlan.get(a) === ws.o).pop(); g.walkerPlan.delete(o); g.note(`    ${o.def.name} attacks the player instead: no more than ${ws.l.n} creature can attack ${ws.o.def.name}`); continue; }
       const pl = plan(), over = caps.find(x => x.l.atYou && [...pl.values()].filter(p => p && p.game === x.s).length > x.l.n);
       const o = over ? out.filter(a => pl.get(a) && pl.get(a).game === over.s).pop() : out[out.length - 1];
       const alt = over && g.livingOpps().find(q => q.game !== over.s && g.mayAttackAt(o, q) && !caps.some(x => x.l.atYou && x.s === q.game && [...pl.values()].filter(p => p && p.game === q.game).length + 1 > x.l.n));
