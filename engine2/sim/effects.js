@@ -459,9 +459,51 @@ function copiableOf(o) {
 }
 function enchantsPlayerDef(d) { const en = d && d.isAura !== false ? require('./read/keyword').enchantOf(d) : null; return !!(en && en.player); }
 function enchantsOppDef(d) { const en = require('./read/keyword').enchantOf(d); return !!(en && en.opp); }
+/**
+ * T162: the flagbearer rule (Standard Bearer; read/restriction.js form 'flagbearer'): while a player chooses the targets of a
+ * spell or ability they control, they must choose at least one Flagbearer on the battlefield if able, when an opponent controls
+ * a permanent with that rule. flagRuleOn(g): is `g` under it now? isFlag(o): is the permanent a Flagbearer?
+ */
+function defFlagRule(d) {
+  if (!d) return false; if (d._flagRule !== undefined) return d._flagRule;
+  let on = false;
+  for (const r of d.statics || []) for (const x of ((r && (r.a || r).effects) || [])) if (x && x.op === 'restriction') { const rd = x.rd || RS.read(x, r.a || r, d, 'static'); if (rd && rd.form === 'flagbearer' && !rd.unread) on = true; }
+  Object.defineProperty(d, '_flagRule', { value: on, writable: true, configurable: true, enumerable: false });
+  return on;
+}
+function flagRuleOn(g) {
+  const T = g && g.table; if (!T) return false;
+  return T.games.some(s => s !== g && !s.eliminated && s.bf.some(o => !o.neutered && !o.faceDown && defFlagRule(o.def)));
+}
+function isFlag(o, g) { return !!(o && o.def && o.zone === 'battlefield' && F.hasSub(o.home || g, o, 'flagbearer')); }
+function flagsNow(g) { return (g.table ? g.table.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(isFlag); }
 function chosen(g, e, ctx, compute) {
   if (ctx.announcing) {
-    let p = compute();
+    let p = null, p0 = null;
+    // T162: under the flagbearer rule, chosen first with every permanent but the Flagbearers hidden (as hexproof and shroud: no
+    // legal target); a choice with a Flagbearer in it stands. Else the choice is made as usual (the person's first answer
+    // stands: not asked twice), and a target list with no Flagbearer in it, while a Flagbearer fits the target's own words and
+    // is a legal target, gets one in place of its last (an AI chooser that only looks at its own creatures: a pump)
+    const flagOn = !!(ctx.src && isTargeted(e) && flagRuleOn(g) && flagsNow(g).length);
+    if (flagOn) {
+      const hide = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(x => !isFlag(x, g));
+      for (const x of hide) x._hexHide = true;
+      try { p0 = compute(); } finally { for (const x of hide) delete x._hexHide; }
+      if (p0 && p0.some(x => isFlag(x, g))) { p = p0; g.note(`    must target a Flagbearer: ${p.filter(x => isFlag(x, g)).map(x => x.def.name).join(', ')}`); }
+    }
+    if (!p) p = flagOn && g.isHuman && p0 && p0.length ? p0 : compute();
+    if (flagOn && p && p.length && !p.some(x => isFlag(x, g))) {
+      const f = (e.target && e.target.object) || {};
+      const fl = flagsNow(g).filter(o => !p.includes(o) && legalTarget(g, o, ctx) && (!f.controller || (f.controller === 'you' ? !g.isForeign(o) : f.controller === 'opp' ? g.isForeign(o) : true))
+        && F.matches(o.home || g, Object.assign({}, f, { controller: null, all: null }), o, ctx.src));
+      if (fl.length) {
+        let k = null;
+        if (g.isHuman && g.pilot.chooseEnemyTargets) k = ([].concat(g.pilot.chooseEnemyTargets(g, fl, 1, 'must target a Flagbearer', () => fl) || [])).find(o => fl.includes(o)) || null;
+        if (!k) k = fl.slice().sort((x, y) => (g.isForeign(y) ? 1 : 0) - (g.isForeign(x) ? 1 : 0))[0];
+        p = p.slice(); p[p.length - 1] = k; if (ctx.aimed) ctx.aimed = p.slice();
+        g.note(`    must target a Flagbearer: ${k.def.name}`);
+      }
+    }
     // Hexproof from <colour> (702.11d): a permanent it protects is no legal choice for this spell or ability. Chosen again with
     // every such permanent hidden as hexproof for the choice (Game#hasKw reads _hexHide), so the chooser picks a legal one.
     // (P44d: and a permanent whose printed "can't be the target of …" stops this one: cardTgtBlocks)
@@ -2839,6 +2881,9 @@ const OPS = {
       const o = ctx.src;
       if (!o || o.zone !== 'battlefield') return false;
       const moves = o.moves || 0;
+      // T162: "This Aura's controller sacrifices it, then draws two cards" (Soul Ransom): that controller stays "its controller"
+      // for the rest of the ability once the source has left (controllerSeat reads ctx.thatController)
+      if (rd.who === 'controller' && !ctx.thatController) ctx.thatController = o.home || g;
       return timed(() => { if (o.zone !== 'battlefield' || (o.moves || 0) !== moves) return false; const h = o.home || g; return can(h, o) && doAll([[h, [o]]]).length > 0; });
     }
     // ---- an object an anaphor names ----
@@ -7437,6 +7482,9 @@ function tapUntap(g, e, ctx, rd, picks, verb) {
   if (verb === 'tap' || rd.toggle) ctx.tappedWay = tapped.slice();   // P35e: 'for each creature tapped this way'
   for (const o of tapped) (o.home || g).tappedNow([o]);
   for (const o of untapped) (o.home || g).untappedNow([o]);
+  // T162 (silent fault, by class): "untap all attacking creatures and goad them" (Take the Bait): the anaphor in the same
+  // sentence is what this untap picked (the goad read ctx.last and found nothing: it goaded no creature)
+  if (!rd.removeCombat && /\b(?:and|then) [a-z]+ (?:them|it|those creatures)\b/.test(String(rd.words || ''))) ctx.last = picks.filter(o => o && o.zone === 'battlefield');
   if (verb === 'untap' && rd.removeCombat) { for (const o of picks) if (o && o.zone === 'battlefield' && o.attacking) { removeFromCombat(g, o); did = true; } ctx.last = picks.filter(o => o && o.zone === 'battlefield'); }   // (as remove_combat does: "Gain control of that creature", Disharmony)   // T145: "untap it and remove it from combat" (read/untap.js removeCombat)
   // T160: "Untap all attacking creatures and goad them" (Take the Bait): "them" is every creature the clause named, tapped
   // or not (the goad found no ctx.last and goaded nothing)
@@ -9511,6 +9559,7 @@ function lifeAmount(g, e, ctx, rd, s) {
   if (rd.amount === 'half' || rd.amount === 'third') { const v = lifeOf(g, s) / (rd.amount === 'half' ? 2 : 3); return Math.max(0, rd.up ? Math.ceil(v) : Math.floor(v)); }
   if (rd.amount === 'life') return Math.max(0, lifeOf(g, s));
   if (rd.amount === 'lost_way') return ctx.lifeLost || 0;
+  if (rd.cap === 'victim') return ctx.dealtCapN || 0;   // T162: Drain Life: the damage dealt, each recipient's part capped (dealOne)
   // "…equal to the number of creatures they controlled that were destroyed this way" (Deadly Tempest): each player's own count
   if (e.n && e.n.kind === 'destroyed_way' && e.n.perPlayer) return F.quantity(g, e.n, Object.assign(Object.create(ctx), { diedFor: lifeGame(g, s) }), 0) || 0;
   let n = ctx.removed && !ctx.trigger ? refQty(e, ctx) : null;     // "Its controller gains life equal to its power" (Swords): as it last existed
@@ -10006,6 +10055,18 @@ function dmgAims(g, e, rd, ctx, srcs) {
     picks = g.pilot.chooseDamageTargets(g, ctx, { aim: a, n: N, min, amount: amount != null ? amount : N > 1 ? dmgAmount(g, e, rd, ctx, src) : null, divided: rd.divided, cands: (perms ? permCands().map(o => ({ obj: o })) : []).concat(players ? playerCands() : []), src }) || [];
   }
   if (!T) return picks.map(p => ({ pick: p }));
+  // T162: the flagbearer rule (flagRuleOn): a damage target list with no Flagbearer in it, while one is a legal target, gets one
+  // (the person chooses which; the AI an opponent's first): the only target, or in place of the last
+  if (ctx.announcing && perms && picks.filter(Boolean).length && !picks.some(p => p && p.obj && isFlag(p.obj, g)) && flagRuleOn(g)) {
+    const fl = permCands().filter(o => isFlag(o, g));
+    if (fl.length) {
+      let f = null;
+      if (g.isHuman && g.pilot.chooseEnemyTargets) f = ([].concat(g.pilot.chooseEnemyTargets(g, fl, 1, 'damage: must target a Flagbearer', () => fl) || [])).find(o => fl.includes(o)) || null;
+      if (!f) f = fl.slice().sort((x, y) => (g.isForeign(y) ? 1 : 0) - (g.isForeign(x) ? 1 : 0))[0];
+      picks = picks.filter(Boolean); picks[Math.min(picks.length, N) - 1] = { obj: f };
+      g.note(`    must target a Flagbearer: ${f.def.name}`);
+    }
+  }
   // record them, one key per target
   picks = picks.filter(Boolean).slice(0, N);
   // P36: a target the words require (not "up to") must be chosen while one is legal (601.2c, 603.3d): Flametongue Kavu with
@@ -10097,7 +10158,11 @@ function dealOne(g, src, p, n, rd, ctx) {
   const xNow = ctx && (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid);
   const info = { src, damage: true, noPrevent: !!rd.noPrevent || (rd.noPreventX != null && xNow >= rd.noPreventX) };   // T24: Banefire's X >= 5
   const by = src && ctx && src !== ctx.src && src.def ? src.def.name + ' deals ' : '';   // another object is the source (Ram Through's creature): say which
-  const dealt = (who, d) => { if (d > 0 && ctx) (ctx.dealtTo = ctx.dealtTo || []).push(who); return d; };   // P33f: "if a player / a Dinosaur is dealt damage this way" (filter.js evalRd 'way')
+  // T162: "you gain life equal to the damage dealt, but not more life than the player's life total before the damage was dealt,
+  // the planeswalker's loyalty before the damage was dealt, or the creature's toughness" (Drain Life): ctx.dealtCapN adds, per
+  // recipient, the damage dealt capped by that recipient's life / loyalty before it, or its toughness (read/gain_life.js rd.cap)
+  const capOf = p.self ? Math.max(0, g.you.life) : p.opp ? Math.max(0, lifeOf(g, p.opp)) : p.obj ? ((p.obj.home || g).isCreature(p.obj) ? Math.max(0, (p.obj.home || g).chars(p.obj).toughness) : p.obj.def.isPlaneswalker ? Math.max(0, (p.obj.counters || {}).loyalty || 0) : 0) : 0;
+  const dealt = (who, d) => { if (d > 0 && ctx) { (ctx.dealtTo = ctx.dealtTo || []).push(who); ctx.dealtCapN = (ctx.dealtCapN || 0) + Math.min(d, capOf); } return d; };   // P33f: "if a player / a Dinosaur is dealt damage this way" (filter.js evalRd 'way')
   if (p.self) { if (g.eliminated) return 0; g.note(`    ${by}${n} damage to ${g.name}`); return dealt(g, g.damageYou(n, src, info)); }
   if (p.opp) { if (p.opp.dead) return 0; return dealt(p.opp, g.damageOpp(p.opp, n, info)); }
   const o = p.obj, h = o && (o.home || g);
@@ -10216,7 +10281,7 @@ function dealDamage(g, e, ctx) {
   const perPlayer = rd.handOf === 'pl' || e.n && (/\bthey control\b|\bthat player\b|\btheir hand\b|\bthey exiled\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || '')) || !!(e.n.rda && e.n.rda.perPlayer && e.n.rda.t47));   // (T79: a wordless count read from the effect's words, read/amount.js parse: Mjölnir)
   ctx.dmgFrom = srcs;
   let total = 0, any = false;
-  ctx.damaged = []; ctx.dealtTo = []; ctx.excessDealt = 0;
+  ctx.damaged = []; ctx.dealtTo = []; ctx.excessDealt = 0; ctx.dealtCapN = 0;
   g.dmgBatch(() => {
     for (const src of srcs) {
       const base = perPlayer ? null : dmgAmount(g, e, rd, ctx, src);

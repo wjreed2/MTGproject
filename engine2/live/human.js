@@ -225,6 +225,13 @@ function makeHumanPilot(D) {
       const src = info && info.srcs && info.srcs.length ? info.srcs.map(o => o.def.name).filter((v, i, xs) => xs.indexOf(v) === i).join(', ') + ': p' : 'P';
       return D.yesno({ what: 'block_tax', kind: 'pay', amount: n * can.length, card: info && info.srcs && info.srcs[0], text: `${src}ay {${n * can.length}} to block with ${can.map(o => o.def.name).join(', ')}? (no: ${can.length > 1 ? 'they do' : 'it does'} not block)`, dflt: true }) ? can : [];
     },
+    /**
+     * T162: a blocker's own tax to block (Table#payBlockSelfTax; "This creature can't attack or block unless you pay {N}", Qal
+     * Sisma Behemoth): asked per blocker like the attack tax (driver payAttackTax); no: it does not block.
+     */
+    payBlockSelfTax(g, b, n) {
+      return !!D.yesno({ what: 'block_tax', kind: 'pay', amount: n, card: b, text: `${b.def.name} blocking: pay {${n}}? (no: it does not block)`, dflt: true });
+    },
     /** The person's creature blocks several attackers: how much of its damage each gets (510.1d); the last gets the rest. */
     chooseBlockSplit(g, blocker, attackers, power, dflt) {
       const out = []; let left = power;
