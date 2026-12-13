@@ -147,8 +147,20 @@ const GA = require('./read/grant_ability');
 function classifyReplacement(rec) { return require('./read/replacement').read(rec, null).cls || null; }
 
 /** Classify one effect of a static ability → { kind, … } | null. */
+// T189: is `ge` (a grant_ability effect) the "If you do, it gains …" rider of a standing permission filed beside it as modes
+// (read/modal.js form 'by' play_from_zone with st.gains: Serra Paragon)?
+function gainOf(a, ge) {
+  if (!ge || ge.op !== 'grant_ability' || !/^if you do$/i.test(String((ge.condition && ge.condition.text) || '').trim())) return false;
+  const gst = GA.of(ge, a).st;
+  if (!gst || gst.kind !== 'grant_trigger' || !gst.rec || !/^the permanent played or cast this way$/i.test(String((gst.filter && gst.filter.text) || ''))) return false;
+  return (a.effects || []).some(y => { if (!y || y.op !== 'modal') return false; let r = null; try { r = require('./read/modal').read(y, a, null); } catch (_) { return false; }
+    return !!(r && r.form === 'by' && r.by === 'play_from_zone' && r.st && r.st.gains && lc(r.st.gains) === lc(String(ge.text || '')).replace(/\.$/, '')); });
+}
 function classifyStatic(rec, e) {
   const a = rec.a;
+  // T189: the ability granted "if you do" to what a standing permission beside it played or cast (Serra Paragon): that
+  // permission's (st.gainRec below; Game#_entered), never a standing grant of its own
+  if (e.op === 'grant_ability' && gainOf(a, e)) return { kind: 'moot' };
   if (e.op === 'grant_ability') return GA.of(e, a).st || null;   // P24: read once (read/grant_ability.js)
   if (e.op === 'choose' && e.rd && e.rd.form === 'vote_extra') return { kind: 'read_elsewhere' };   // T69: 701.38d, effects.js voteAt (read/vote.js extraOf)
   const text = lc(e.text) + ' ' + lc(a.text);
@@ -217,6 +229,8 @@ function classifyStatic(rec, e) {
     if (rd.form === 'by' && rd.by === 'cost:alternative') return { kind: 'moot' };   // T130: the Legates' restated free alternative cost (read/cost.js; Game#castable 'free_condition')
     if (!st) return null;
     if (st.kind !== 'cast_from') return Object.assign({}, st);
+    let gainRec = null;
+    if (st.gains) { const ge = (a.effects || []).find(y => y && y.op === 'grant_ability' && gainOf(a, y)); gainRec = ge && ((GA.of(ge, a).st || {}).rec || null); if (!gainRec) return null; }
     const words = st.words;
     const hist = d => !!(d.isLegendary || d.types.has('artifact') || (d.subtypes || []).includes('Saga'));
     const typeTest = d => !words || words.some(w => /^non(creature|land|artifact|enchantment)$/.test(w) ? !d.types.has(w.slice(3)) : w === 'permanent' ? d.isPermanent : w === 'colorless' ? !(d.colors || []).length : w === 'historic' ? hist(d) : w === 'snow' ? !!(d.supertypes && d.supertypes.has('snow')) : (d.types.has(w) || d.subLc.includes(w) || d.types.has(w.replace(/s$/, '')) || d.subLc.includes(w.replace(/s$/, ''))));
@@ -226,7 +240,7 @@ function classifyStatic(rec, e) {
     // P15b: "of the chosen type" (Realmwalker): the source's chosen creature type (a changeling is every type)
     const objTest = st.milled ? (o, g) => o.fromLibKey === g.turnKey : st.landSub ? o => o.def.subLc.includes(st.landSub) : st.chosen ? (o, g, src) => { const t = src && src.chosenType; return !!t && (o.def.subLc.includes(String(t).toLowerCase()) || !!o.def.changeling); } : null;
     const landTest = st.landWords ? d => st.landWords.every(w => w === 'historic' ? hist(d) : w === 'snow' ? !!(d.supertypes && d.supertypes.has('snow')) : d.subLc.includes(w)) : null;
-    return Object.assign({}, st, { test: d => (!words || words.length > 0) && typeTest(d) && mvOk(d), objTest, landTest });
+    return Object.assign({}, st, { test: d => (!words || words.length > 0) && typeTest(d) && mvOk(d), objTest, landTest }, gainRec ? { gainRec } : {});
   }
   return null;
 }
