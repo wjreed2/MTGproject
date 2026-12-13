@@ -4810,7 +4810,8 @@ class Game {
     const out = c.sources = [];
     const rules = this.rules();
     // "If you tap a permanent for mana, it produces twice / three times as much" (Mana Reflection, Nyxbloom Ancient).
-    const mult = this.bf.reduce((m, o) => m * (o.def.manaMult || 1), 1);
+    const multAll = this.bf.reduce((m, o) => m * (o.def.manaMult || 1), 1);
+    const multB = this.bf.reduce((m, o) => m * (o.def.manaMultBasic || 1), 1);   // basic lands only (Virtue of Strength)
     for (const obj of this.bf) {
       const d = obj.def;
       if (this.table && this.table.cantActivateWhy(this, obj)) continue;   // its mana abilities can't be activated either (605.1a; T119: a Treasure under Collector Ouphe too)
@@ -5003,6 +5004,7 @@ class Game {
         if (rules.lantern && d.isLand && pick.units.length === 1) pick = { units: [RM.ANY], input: pick.input, inputPips: pick.inputPips, life: pick.life, pain: pick.pain, hurts: pick.hurts };
         // Tapped for mana: Mana Reflection / Nyxbloom multiply what it makes; Utopia Sprawl, Mirari's Wake, Mana Flare… add theirs.
         let bonus = null, linked = null;
+        const mult = multAll * (d.isLand && d.supertypes && d.supertypes.has('basic') ? multB : 1);
         if (!pick.input && !pick.sac && !pick.noTap && pick.units.length) {
           const made = pick.units;
           bonus = this.manaBonusFor(obj, made);

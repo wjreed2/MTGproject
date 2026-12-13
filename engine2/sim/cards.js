@@ -862,6 +862,7 @@ function finishDef(def) {
     def.triggers = def.triggers.filter(r => r !== rec);
   }
   def.manaMult = require('./read/add_mana').mult(def);
+  def.manaMultBasic = require('./read/add_mana').multBasic(def);   // "If you tap a basic land for mana" (Virtue of Strength)
   // Rows whose IR lost the trigger: the printed line alone (Mirari's Wake, Zendikar Resurgent).
   if (!def.manaBonus.length) for (const line of String(def.text || '').split('\n')) {
     if (!require('./read/add_mana').isLandSameLine(line)) continue;

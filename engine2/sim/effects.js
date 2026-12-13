@@ -2947,6 +2947,13 @@ const OPS = {
       }
       return doAll(plans).length > 0;
     }
+    // ---- T179: "Each player sacrifices all other nonland permanents they control" / "... all creatures they control not chosen
+    // this way" after "For each player, (you) choose ..." (Tragic Arrogance, The Eternal Wanderer): what is kept is ctx.spared ----
+    if (rd.form === 'spared_rest') {
+      if (!ctx.spared) { skip(g, ctx, 'sacrifice: nothing was chosen to keep: ' + (e.text || rd.words)); return false; }
+      const plans = seatsFrom(living()).map(h => [h, h.bf.filter(o => F.matches(h, Object.assign({}, rd.f, { controller: null }), o, ctx.src) && !ctx.spared.includes(o) && can(h, o))]);
+      return doAll(plans).length > 0;
+    }
     // ---- "Each blocking creature is sacrificed by its controller" ----
     if (rd.form === 'each_ctl') {
       const plans = seatsFrom(living()).map(h => [h, h.bf.filter(x => F.matches(h, rd.f, x, ctx.src) && can(h, x))]);
@@ -6641,10 +6648,11 @@ const OPS = {
     { if (rd.form === 'spared' && g.table) {
         if (ctx.announcing) return false;
         ctx.spared = [];
-        for (const h of [g].concat(g.livingOpps().map(p => p.game))) {
-          const cands = h.bf.filter(o => h.isCreature(o) && h.chars(o).power <= rd.power);
+        // (T179: rd.kinds, one permanent of each kind per player, each a different one; Glyphbridge: one creature, power cap)
+        for (const h of [g].concat(g.livingOpps().map(p => p.game))) for (const k of rd.kinds || ['creature']) {
+          const cands = h.bf.filter(o => !ctx.spared.includes(o) && (k === 'creature' ? h.isCreature(o) : o.def.types.has(k)) && (rd.power == null || (h.isCreature(o) && h.chars(o).power <= rd.power)));
           if (!cands.length) continue;
-          const pick = g.pilot.chooseSpared ? g.pilot.chooseSpared(g, h, cands, ctx.src) : cands[0];
+          const pick = g.pilot.chooseSpared ? g.pilot.chooseSpared(g, h, cands, ctx.src, rd.kinds ? k : undefined) : cands[0];
           if (pick) { ctx.spared.push(pick); g.note(`    ${h.name}'s ${pick.def.name} is chosen`); }
         }
         return true;
