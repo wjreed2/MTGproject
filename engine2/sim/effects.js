@@ -9187,7 +9187,7 @@ function castNow(g, e, ctx, rd, ff) {
       const pw = rd.pwCap && ctx.src ? g.chars(ctx.src).power : null;
       const cap = rd.mvCap ? mvCapOf(rd, ctx) : null;
       if (rd.mvCap && cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')');
-      return castFreeNow(g, seen.filter(o => !o.def.isLand && (rd.mvCap === 'evt_mv' || F.matches(g, ff, o, ctx.src)) && (pw == null || o.def.mv <= pw) && (cap == null || o.def.mv <= cap)), rd.max) > 0;
+      return castFreeNow(g, seen.filter(o => !o.def.isLand && (rd.mvCap === 'evt_mv' || F.matches(g, ff, o, ctx.src)) && (pw == null || o.def.mv <= pw) && (cap == null || (rd.mvEq ? (o.def.mv || 0) === cap : o.def.mv <= cap))), rd.max) > 0;   // (T174 mvEq: the same mana value)
     }
     case 'last': {
       let cands = (ctx.last || []).filter(o => o && (o.zone === 'exile' || o.zone === 'library'));

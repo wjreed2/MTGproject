@@ -253,6 +253,11 @@ function classify(e, rd, w, at, def, a) {
   // among cards revealed this way without paying its mana cost" (Sunbird's Invocation): pool seen, capped at the cast spell's
   if (from === 'library' && rd.free && /^you may cast an? spell with mana value x or less from among cards revealed this way without paying its mana cost$/.test(w) && /where x is that spell'?s mana value/.test(at)) {
     rd.form = 'cast_now'; rd.pool = 'seen'; rd.max = 1; rd.mvCap = 'evt_mv'; return; }
+  // T174: "Whenever an opponent casts a spell, you may reveal the top card of your library. If you do, you may cast that card
+  // without paying its mana cost if the two spells have the same mana value" (Powerbalance): the card revealed, only at exactly
+  // the cast spell's mana value (rd.mvEq; the data's condition restates it)
+  if (from === 'library' && rd.free && /^you may cast (?:that card|it) without paying its mana cost if the two spells have the same mana value$/.test(w) && /\breveal the top card of your library\b/.test(at) && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'cast_spell') {
+    rd.form = 'cast_now'; rd.pool = 'seen'; rd.max = 1; rd.mvCap = 'evt_mv'; rd.mvEq = true; if (e.condition && /^if the two spells have the same mana value$/.test(lc(e.condition.text))) rd.condRead = true; return; }
   if (from === 'library' && rd.free && /from among them/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'seen'; rd.max = /\bany number of\b/.test(w) ? Infinity : 1;
     rd.pwCap = /mana value less than or equal to [^.]*?'s power/.test(at);

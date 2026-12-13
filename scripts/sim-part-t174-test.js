@@ -8,6 +8,8 @@
 //   Baleful Mastery: "You may pay {1}{B} rather than pay this spell's mana cost. If the {1}{B} cost was paid, an opponent draws a
 //     card." (read/cost.js otherManaAlt with no condition, live/legal.js altInfo altCost -> Game#cast obj.altPaid, read/branch.js
 //     alt_paid, read/draw.js chosen_opponent: chosen as it resolves, not a target)
+//   Powerbalance: "Whenever an opponent casts a spell, you may reveal the top card of your library. If you do, you may cast that
+//     card without paying its mana cost if the two spells have the same mana value." (read/play_from_zone.js seen, mvEq)
 // Rows: scripts/fixtures/parts/t174-cards.json.
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
@@ -53,7 +55,7 @@ const gaps = (h, n) => [...(h.skips.get(n) || [])];
 const partsOf = n => { const d = sim.loadDeck(deckOf([n])).unique.find(x => x.name === n); return [...L.partsOf(d)].filter(p => /^words:/.test(p)); };
 
 const LG = require('../engine2/live/legal');
-for (const n of ["Descendants' Path", 'Baleful Mastery']) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
+for (const n of ["Descendants' Path", 'Baleful Mastery', 'Powerbalance']) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
 
 // ── Descendants' Path ──
 console.log("Descendants' Path: my upkeep, reveal the top card; a creature sharing a type with a creature I control may be cast free; else it goes to the bottom");
@@ -131,6 +133,37 @@ for (const pickSeat of [1, 2]) {
   g[0].pilot.chooseEnemyTargets = (gg, c) => [c.includes(wurm) ? wurm : c[0]]; g[0].pilot.chooseNamedOpp = (gg, opps) => opps.find(p => p.game === g[1]);
   g[0].cast(o, LG.altInfo(g[0], o, 'alt')); settle();
   check('Baleful Mastery: an opponent with hexproof (Leyline of Sanctity) is chosen and draws: not a target', g[1].you.hand.length === h1 + 1 && wurm.zone === 'exile', { d: g[1].you.hand.length - h1 });
+}
+
+// ── Powerbalance ──
+const castBy = (h, settle, put, name) => { h.you.pool.length = 0; for (let i = 0; i < 6; i++) h.you.pool.push('WUBRG'); const o = h.you.hand.find(x => x.def.name === name) || put(h, name, 'hand'); const info = h.castable(o, 'hand'); if (info) { h.cast(o, info); settle(); } h.you.pool.length = 0; return o; };
+console.log('Powerbalance: an opponent casts a spell; I may reveal my top card and cast it free if the mana values match');
+for (const seat of [0, 1, 2]) {
+  for (const [topName, same] of [['Divination', true], ['Lightning Bolt', false]]) {
+    const { g, t, settle, put, top } = pod([['Powerbalance'], ['Powerbalance'], ['Powerbalance']], { active: (seat + 1) % 3 });
+    const me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3];
+    put(me, 'Powerbalance'); put(op2, 'Powerbalance');
+    const c = top(me, topName), o2c = top(op2, 'Lightning Bolt'), oc = top(op, 'Divination');
+    const hands = g.map(x => x.you.hand.length);
+    castBy(op, settle, put, 'Divination'); settle();
+    if (same) check(`seat ${seat} (me): op casts Divination (3); my revealed Divination (3) is cast free: in my graveyard, I drew 2`, c.zone === 'graveyard' && me.you.graveyard.includes(c) && me.you.hand.length === hands[me.seat] + 2, { z: c.zone, d: me.you.hand.length - hands[me.seat] });
+    else check(`seat ${seat} (me): op casts Divination (3); my revealed Lightning Bolt (1) is not cast and stays on top`, c.zone === 'library' && me.you.library[0] === c);
+    check(`seat ${seat} (op2): op2's Powerbalance also hears op's spell; its Lightning Bolt (1) is not cast, stays on top`, o2c.zone === 'library' && op2.you.library[0] === o2c);
+    check(`seat ${seat} (op): op's own spell does not trigger anything for op; op drew 2 from Divination`, op.you.hand.length === hands[op.seat] + 2, op.you.hand.length - hands[op.seat]);
+    check(`seat ${seat}: no gap on Powerbalance`, !gaps(me, 'Powerbalance').length && !gaps(op2, 'Powerbalance').length, gaps(me, 'Powerbalance'));
+  }
+  { // my own spell does not trigger my Powerbalance
+    const { g, settle, put, top } = pod([['Powerbalance'], ['Powerbalance'], ['Powerbalance']], { active: seat });
+    const me = g[seat]; put(me, 'Powerbalance'); const c = top(me, 'Lightning Bolt');
+    castBy(me, settle, put, 'Raging Goblin'); settle();
+    check(`seat ${seat}: my own Raging Goblin (1) does not trigger my Powerbalance: my Lightning Bolt (1) stays on top`, c.zone === 'library' && me.you.library[0] === c, { z: c.zone });
+  }
+}
+for (const [reveal, cast] of [[true, true], [true, false], [false, false]]) {
+  const { g, settle, put, top, asked } = pod([['Powerbalance'], ['Powerbalance'], []], { human: { may_cast: cast, may: reveal, reveal: reveal, yesno: reveal }, active: 1 });
+  put(g[0], 'Powerbalance'); const c = top(g[0], 'Divination');
+  castBy(g[1], settle, put, 'Divination'); settle();
+  check(`person's seat: reveal ${reveal}, cast ${cast}: ${cast ? 'Divination cast free' : 'not cast, stays on top'}`, asked.length > 0 && (cast ? c.zone === 'graveyard' : c.zone === 'library' && g[0].you.library[0] === c), { z: c.zone, asked: asked.map(q => q.what + ':' + (q.text || '')) });
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
