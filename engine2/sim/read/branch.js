@@ -374,6 +374,8 @@ const READ = [
   [/^(?:activate only )?if an? ([a-z]+(?:, [a-z]+)*,? or [a-z]+) entered the battlefield under your control this turn$/, (m, t, raw) => entered(1, m[1], raw)],
   [/^(?:activate only )?if an? non-?([a-z]+) creature died under your control this turn$/, m => ({ k: 'turn', what: 'died_yours_non', sub: m[1] })],
   [/^(?:activate only )?if (?:a card|(\w+) or more cards) left your graveyard this turn$/, m => (m[1] && num(m[1]) == null ? null : { k: 'turn', what: 'left_gy', n: m[1] ? num(m[1]) : 1 })],
+  // T167: "If a graveyard has twenty or more cards in it" (Visions of Beyond): any player's graveyard, not the caster's (the data's metric)
+  [/^if a graveyard has (\w+) or more cards in it$/, m => (num(m[1]) == null ? null : { k: 'any_gy', n: num(m[1]) })],
   [/^if there are (\w+) or more cards in exile$/, m => (num(m[1]) == null ? null : { k: 'exile_count', n: num(m[1]) })],  // P33g: "if a creature you control has first strike" (Odric, Lunarch Marshal; Concerted Effort; WORDS 108 holds it); protection / landwalk name
   // a family and stay unread. Odric's "The same is true for flying" is NOT read here: the same words on Animus of Predation,
   // Cairn Wanderer and Soulflayer mean another condition (the cards exiled with it / in graveyards), so the words alone can't say
