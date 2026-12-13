@@ -271,6 +271,15 @@ function pickModes(g, e, ctx) {
   const all = e.modes.options.map((_, i) => i);
   const legal = legal0 || all;
   // T20: "You may A. If you don't, B" (read/modal.js mayElse): one yes / no of the controller's, as it resolves
+  // T184: punisher, chooser 'target' (read/modal.js): the targeted opponent decides; no legal opponent, no choice: B
+  if (rd.mayElse && rd.chooser === 'target') {
+    const tp = [].concat(...e.modes.options.map(o => [].concat(o))).map(x => ctx && ctx.tpPick && ctx.tpPick.get(x)).find(p => p && p.opp);
+    const ch = tp && !tp.opp.dead && tp.opp.game && !tp.opp.game.eliminated && playerLegal(g, tp, ctx.src) ? tp.opp.game : null;
+    const n = F.quantity(g, [].concat(e.modes.options[0])[0].n, ctx, 1) || 1;
+    const yes = !!(ch && ch.pilot.letOppDraw && ch.pilot.letOppDraw(ch, seatOfGame(ch, g), n, ctx));
+    g.note(`    ${ch ? ch.name : 'no opponent'} ${yes ? 'lets' : 'does not let'} ${g.name} ${rd.mayWords.replace(/^have you /, '')}`);
+    return [yes ? 0 : 1];
+  }
   if (rd.mayElse) { const yes = g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, rd.mayWords) !== false : true; g.note(`    ${yes ? 'does' : 'does not'}: ${rd.mayWords}`); const f0 = [].concat(e.modes.options[0])[0]; if (yes && f0 && ctx) { ctx.mayAsked = f0; ctx.mayAskedRd = f0.rd || null; ctx.mayYesFor = f0; ctx.mayYesSeat = g; } return [yes ? 0 : 1]; }
   const cnt = modeCount(g, e, ctx);
   if (!legal.length) { g.note(`    ${ctx.src && ctx.src.def ? ctx.src.def.name : 'it'}: no mode has a legal target`); return []; }
@@ -4081,12 +4090,15 @@ const OPS = {
       for (const h of [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean)) {
         const cs = h.bf.filter(o => h.isCreature(o));
         if (!cs.length) continue;
-        const keep = h.pilot.chooseKeep ? h.pilot.chooseKeep(h, cs, ctx.src) : cs[0];
+        // T184 (rd.may, Agitator Ant): each player chooses whether to, as it resolves (608.2d)
+        if (rd.may && h.pilot.chooseMay && h.pilot.chooseMay(h, ctx, 'put ' + (F.quantity(g, e.n, ctx, 1) || 1) + ' ' + kind + ' counter(s) on a creature you control') === false) { g.note(`    ${h.name} does not put counters`); continue; }
+        const keep = rd.may ? ((h.pilot.chooseCreatures(h, cs, 1, 'counter', ctx) || []).find(o => cs.includes(o)) || cs[0]) : h.pilot.chooseKeep ? h.pilot.chooseKeep(h, cs, ctx.src) : cs[0];
         if (!keep) continue;
         h.addCounter(keep, kind, F.quantity(g, e.n, ctx, 1) || 1, { by: h }); ctx.vowed.push(keep);
         g.note(`    ${h.name} puts a ${kind} counter on ${keep.def.name}`);
       }
       g.table.crossDirty = true;
+      if (rd.may) ctx.last = ctx.vowed.slice();   // T184: "goad each creature that had counters put on it this way" (read/goad.js 'it')
       return ctx.vowed.length > 0;
     }
     // "Double the number of +1/+1 counters on each creature you control" / "…of each kind of counter on target creature":

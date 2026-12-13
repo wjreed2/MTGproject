@@ -206,6 +206,9 @@ function family(s) {
   if (/^for each card put into your graveyard this way$/.test(s)) return { what: 'count', count: 'toGyWay', t22: true };
   // T22: 'the greatest power among creature cards put into your graveyard this way' (Discerning Taste): the cards the step
   // before really put there (effects.js toGraveyards ctx.milled), as they are in the graveyard
+  // T184: "the total mana value of those cards" after a mill (Combustible Gearhulk): the cards the mill took (ctx.milled, as
+  // they last existed, 608.2h); with no mill before it filter.js gives null (a gap)
+  if (/^the total mana value of those cards$/.test(s)) return { what: 'among', agg: 'total', stat: 'mv', among: 'milledThose', t22: true };
   if ((m = /^the (greatest|total) (power|toughness|mana value) among (creature )?cards put into your graveyard this way$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'gyWay', creature: !!m[3], t22: true };
   // T22: 'the mana value of that spell' (Ovika: "whenever you cast a noncreature spell"): the cast event's spell
   if ((m = /^the (mana value|power|toughness) of that spell$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'castSpell', t22: true };
@@ -576,6 +579,9 @@ function parse(def) {
     const pp = ppRead(core(m[1].replace(/that opponent controls$/, 'that player controls')), m[1], false);
     e.n.rda = pp ? Object.assign(pp, { lock: r.lock, t47: true }) : Object.assign({}, r, { unread: m[1] });
   });
+  // T184: "the total mana value of those cards" is the milled cards only where the card says "mill N cards, then …" before it
+  // (Combustible Gearhulk); anywhere else (Command the Dreadhorde's targets) it stays unread
+  each(def, (e, r, k) => { if (r && r.among === 'milledThose' && !r.unread && !/\bmill (?:a|one|two|three|four|five|x|\d+) cards?, then [^.]*\btotal mana value of those cards\b/.test(t)) r.unread = 'the total mana value of those cards'; });
   // T173: "Put a +1/+1 counter on this creature for each creature card exiled this way" filed as a count with no words (types,
   // zone exile: Malanthrope counted creature cards in its controller's exile, 0): the effect's own words, what the step before
   // it did (P35e/P35f step 'exiled' / 'revealed' / 'discarded' / 'milled', of that kind)
