@@ -8582,6 +8582,41 @@ function copyPermanent(g, e, ctx) {
     if (them.length) g.note(`    ${them.length} ${rd.scope.token ? 'tokens' : 'creatures'} become copies of ${orig.def.name}${rd.until === 'eot' ? ' until end of turn' : ''}`);
     return them.length > 0;
   }
+  if (rd.form === 'become_target') {
+    // T178 (Saheeli, Sublime Artificer): both targets chosen on the stack; the first becomes a copy of the second (707.2, its
+    // exception 707.9b) until end of turn. Either target illegal as it resolves: no copy (608.2b).
+    const fits = (o, w) => !o.phasedOut && (!w.you || !g.isForeign(o)) && w.types.some(t => t === 'permanent' || (t === 'creature' ? (o.home || g).isCreature(o) : o.def.types.has(t))) && legalTarget(g, o, ctx);
+    const pool = () => g.bf.concat(g.foreignBf());
+    const picks = chosen(g, e, ctx, () => {
+      const ca = pool().filter(o => fits(o, rd.first)); if (!ca.length) return [];
+      let a;
+      if (g.isHuman) a = (g.pilot.chooseCreatures(g, ca, 1, 'copy_into', ctx) || []).find(o => ca.includes(o));
+      else { const cb0 = pool().filter(o => fits(o, rd.second)); const best = (g.pilot.chooseCreatures(g, cb0, 1, 'copy', Object.assign({}, ctx, { copyTarget: true })) || [])[0]; a = ca.filter(o => o !== best).sort((x, y) => (x.isToken ? 0 : 1) - (y.isToken ? 0 : 1) || (x.def.mv || 0) - (y.def.mv || 0))[0]; }
+      if (!a) return [];
+      const cb = pool().filter(o => o !== a && fits(o, rd.second)); if (!cb.length) return [];
+      ctx.copyTarget = true; let b; try { b = (g.pilot.chooseCreatures(g, cb, 1, 'copy', ctx) || []).find(o => cb.includes(o)); } finally { ctx.copyTarget = false; }
+      return b ? [a, b] : [];
+    });
+    if (ctx.announcing) return false;
+    const all = (ctx.picked && ctx.picked.get(e)) || picks;
+    if (all.length !== 2 || !picks.includes(all[0]) || !picks.includes(all[1]) || all[0].zone !== 'battlefield' || all[1].zone !== 'battlefield') return false;
+    const [self, orig] = all;
+    becomeCopy(g, self, orig, rd, ctx);
+    g.note(`    ${(self.frontDef || self.def).name} becomes a copy of ${orig.def.name}${rd.until === 'eot' ? ' until end of turn' : ''}`);
+    return true;
+  }
+  if (rd.form === 'next_enter') {
+    // T178 (Mystic Reflection): the target chosen on the stack; as it resolves, the next entering event this turn of rd.types is
+    // replaced (Game#_entered). Its copiable values are taken as they enter, or as it last existed if it has left (608.2h).
+    const f = (e.target && e.target.object) || {};
+    const picks = chosen(g, e, ctx, () => { const cands = g.bf.concat(g.foreignBf()).filter(o => !o.phasedOut && (o.home || g).isCreature(o) && F.matches(o.home || g, Object.assign({}, f, { other: false, controller: null }), o, ctx.src) && legalTarget(g, o, ctx)); if (!cands.length) return []; ctx.copyTarget = true; try { return (g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, 1); } finally { ctx.copyTarget = false; } });
+    if (ctx.announcing) return false;
+    const orig = picks[0];
+    if (!orig || orig.zone !== 'battlefield' || !g.table) return false;
+    g.table.nextEnterCopy = { tid: g.table.turnId(), orig, base: copiableOf(orig), types: rd.types, batch: null, by: g };
+    g.note(`    the next ${rd.types.join(' or ')} to enter this turn will be copies of ${orig.def.name}`);
+    return true;
+  }
   if (rd.form === 'become') {
     // "This creature becomes a copy of [another] target creature [until end of turn][, except its name is ~ and it has this
     // ability]" (707.2 on itself; 707.9b: the exception is part of it). Its own card comes back when the copy ends (cleanup).

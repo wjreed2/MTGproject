@@ -1370,10 +1370,21 @@ class Game {
     }
     if (obj.def.entersPrepared) obj.prepared = true;
     // "You may have this enter as a copy of a creature you control": it is that card while it stays.
+    // T178: "The next time one or more creatures or planeswalkers enter this turn, they enter as copies of the chosen creature"
+    // (Mystic Reflection, effects.js Table#nextEnterCopy): every one of those types entering in that one event (Table#settleSeq)
+    { const nx = this.table && this.table.nextEnterCopy;
+      if (nx && nx.tid !== this.table.turnId()) this.table.nextEnterCopy = null;
+      else if (nx && !obj.frontDef && (nx.batch == null || nx.batch === (this.table.settleSeq || 0)) && nx.types.some(t => (t === 'creature' ? !!obj.def.isCreature : obj.def.types.has(t)))) {
+        nx.batch = this.table.settleSeq || 0;
+        const o2 = nx.orig, base = o2.zone === 'battlefield' ? copyFace(o2.blank && o2.blank.def0 ? o2.blank.def0 : o2.frontDef && !o2.def.isBack && !o2.cloneOf ? o2.frontDef : LAY.own(o2)) : nx.base;
+        obj.frontDef = obj.def; obj.cloneOf = base; obj.def = base;
+        this.note(`    ${obj.frontDef.name} enters as a copy of ${base.name}`);
+      } }
     if (!obj.frontDef && !obj.isToken) for (const rec of obj.def.replacements) {
       const k = R.classifyReplacement(rec);
       if (!k || k.kind !== 'clone') continue;
-      const pool = k.whose === 'opp' ? this.foreignBf() : k.whose === 'any' ? this.bf.concat(this.foreignBf()) : this.bf;
+      const pool = k.gy ? (k.gy === 'you' || !this.table ? this.you.graveyard : [].concat(...[this].concat(this.table.games.filter(h => h !== this && !h.eliminated)).map(h => h.you.graveyard)))   // T178: "any land card in a graveyard" (Echoing Deeps)
+        : k.whose === 'opp' ? this.foreignBf() : k.whose === 'any' ? this.bf.concat(this.foreignBf()) : this.bf;
       const landsToo = (k.filter.types || []).includes('land');   // Copy Land: a land is what it copies (P25b)
       const fit = o => o !== obj && nonOk(o) && (landsToo || !o.def.isLand) && !o.oppOwned && F.matches(o.home || this, Object.assign({}, k.filter, { controller: null, other: false }), o, obj) && (k.notLegendary || k.vehicleCrew || !o.def.isLegendary);
       // The rules' choice ("any creature on the battlefield": a land creature, a legendary one, a token — no target, so
@@ -1405,6 +1416,9 @@ class Game {
       if (k.kw && k.kw.some(w => w !== 'haste' && !obj.def.keywords.has(w))) { const d0 = obj.def, key = '_kw' + k.kw.join('_'); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { keywords: new Map([...d0.keywords, ...k.kw.map(w => [w, null])]) })); }
       if (k.counters) for (const c of k.counters) if (c.when === 'creature' ? obj.def.types.has('creature') : obj.def.types.has(c.when)) { opts = Object.assign({}, opts, { putCounters: Object.assign({}, opts.putCounters || {}, { [c.kind]: ((opts.putCounters || {})[c.kind] || 0) + 1 }) }); }
       if (k.tapped) opts = Object.assign({}, opts, { tapped: true });
+      // T178: "except it has vanishing 3 if that creature doesn't have vanishing" (Flesh Duplicate): the keyword, its triggers
+      // (cards.js keywordTriggerRecs) and its N time counters as it enters (702.63a), only when the copy lacks vanishing
+      if (k.kwIfNot && !obj.def.keywords.has(k.kwIfNot.kw)) { const d0 = obj.def, w = k.kwIfNot, nd = Object.create(d0); nd.keywords = new Map([...d0.keywords, [w.kw, String(w.n)]]); nd.triggers = (d0.triggers || []).concat(keywordTriggerRecs(w.kw, w.n).map((r, i) => Object.assign({}, r, { idx: 'kwx' + i }))); nd.entersWith = Object.assign({}, d0.entersWith || {}, { time: ((d0.entersWith || {}).time || 0) + w.n }); obj.def = nd; }
       // "except it has Sakashima's other abilities": the copier's own abilities other than this replacement stay (707.9b)
       if (k.keepOwn) { const me0 = obj.frontDef, d0 = obj.def, nd = Object.create(d0); for (const f of ['triggers', 'activated', 'statics']) nd[f] = (d0[f] || []).concat(me0[f] || []); nd.replacements = (d0.replacements || []).concat((me0.replacements || []).filter(r => r !== rec)); nd.keywords = new Map([...d0.keywords, ...me0.keywords]); obj.def = nd; }
       if (k.pt) { const d0 = obj.def, key = '_pt' + k.pt.join('/'); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { basePower: k.pt[0], baseToughness: k.pt[1], hasPT: true, starPT: null })); }   // "except it's 7/7"

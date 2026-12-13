@@ -1156,7 +1156,7 @@ function etCard(r, def) {
     const out = { self: true, form: f.kind, f };
     if (f.kind === 'unread') out.unread = text;
     else if (f.kind === 'cond' && !require('./branch').isRead({ text: f.cond })) out.unread = text;
-    else if (f.kind === 'may_tapped' && /\bas a copy\b/.test(t)) out.unread = text;    // Echoing Deeps: a clone choice
+    else if (f.kind === 'may_tapped' && /\bas a copy\b/.test(t)) { const cr = require('./copy_permanent').enterOf(text, def); if (!cr || cr.unread || !cr.tapped) out.unread = text; else { out.form = 'by'; out.by = 'clone'; } }    // Echoing Deeps: a clone choice; T178: tapped only as the copy (Game#_entered k.tapped), read by read/copy_permanent.js
     return out;
   }
   // The words of a keyword's reminder (sneak: "It enters tapped and attacking") or of an effect the card's abilities hold ("put
