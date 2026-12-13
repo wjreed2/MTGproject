@@ -1913,6 +1913,14 @@ function makePilot(options) {
       return picks;
     },
     /** Oko's −5 exchanges two targets with different controller and type rules. */
+    // T187: Goblin Welder's pair (a permanent a player controls + a card in that player's graveyard): on its own side the
+    // cheapest permanent for the dearest card worth more; on an opponent's the dearest permanent for their cheapest card worth less
+    chooseSwapPair(g, perms, cardsOf, src) {
+      let best = null, gain = 0;
+      for (const o of perms) { if (o === src) continue; const mine = (o.home || g) === g, pv = o.def.mv || 0;
+        for (const c of cardsOf(o)) { const d = mine ? (c.def.mv || 0) - pv : pv - (c.def.mv || 0); if (d > gain) { gain = d; best = [o, c]; } } }
+      return best || [];
+    },
     chooseOkoExchange(g, own, opposing, src) {
       const a = this.chooseOwnTargets(g, own, 1, { op: 'gain_control', src });
       const b = this.chooseEnemyTargets(g, opposing, 1, 'gain_control');
@@ -2665,6 +2673,8 @@ function makePilot(options) {
     },
     /** "Sacrifice any number of creatures" as an effect (P16): only what costs nothing to lose (tokens with power 1 or less). */
     // (lands: every one: "sacrifice any number of lands. Search for up to that many land cards", Scapeshift)
+    // T187: "you may exile any number of <colour> cards from your hand" (the March cycle): the AI keeps its cards and pays in full
+    chooseExileHandAny(g, cands, src) { return []; },
     chooseSacAny(g, cands, src) { if (cands.length && cands.every(o => o.def.isLand)) return cands.slice(); return cands.filter(o => o !== src && !o.isCommander && o.isToken && (!g.isCreature(o) || g.chars(o).power <= 1)); },
     /** K5 soulbond (702.95a): the creature to pair `src` with (cands: the unpaired creatures the trigger allows), or null.
      *  The AI pairs with the creature with the most power (both share the bonus). */

@@ -313,6 +313,8 @@ function classify(e, rd, w, at, def, a) {
   const f = (e.target && e.target.object) || {};
   const ft = lc(f.text);
 
+  // T187: Goblin Welder's swap: the return is done with the sacrifice, at once (read/sacrifice_forced.js SWAP, effects.js 'swap')
+  if (e.op === 'reanimate' && require('./sacrifice_forced').SWAP.test(String(at || '').replace(/\s+/g, ' ').trim())) { rd.form = 'by'; rd.by = 'sacrifice_forced'; return; }
   // ── forms decided by what the sentence refers to ──
   if (ft === 'enchanted creature card') { rd.form = 'aura'; rd.from = 'any'; rd.control = 'you'; return; }
   if (e.zone_from === 'exile' && /\bcards they exiled this way\b/.test(w)) { rd.form = 'each_exiled'; return; }

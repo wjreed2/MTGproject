@@ -144,6 +144,20 @@ function readAdd(ac, t, def) {
       const noun = sa[1].toLowerCase();
       return { kind: 'sac_any', nonland: /^nonland/.test(noun), types: noun === 'creatures' ? ['creature'] : noun === 'artifacts' ? ['artifact'] : null };
     } }
+  // T187: "As an additional cost to cast this spell, you may exile any number of <colour> cards from your hand. This spell costs
+  // {N} less to cast for each card exiled this way." (the March cycle): the picks are made with the cost (601.2b, 601.2f; the
+  // same path as sac_any: Game#sacAnyCands / sacAnyPicks, the person asked in Game#cast) and exiled as it is cast (601.2h).
+  // The cut is the line's own sentence or a static cost_reduction "for each card exiled this way" (read: exWay); neither: unread.
+  { const xa = /^(?:as an additional cost to cast this spell, )?you may exile any number of (white|blue|black|red|green) cards from your hand(?:\. this spell costs \{(\d+)\} less to cast for each card exiled this way)?\.?$/i.exec(t.replace(/\s+/g, ' ').trim());
+    if (xa) {
+      const EX_CUT = /^\s*\{(\d+)\} less to cast for each card exiled this way\.?$/i;
+      const st = def && (def.statics || []).map(r => (r.a.effects || []).find(e => e && e.op === 'cost_reduction' && EX_CUT.test((e.n && e.n.formula) || ''))).find(Boolean);
+      const SENT = /this spell costs \{(\d+)\} less to cast for each card exiled this way/i;
+      const said = def && [t].concat((def.statics || []).map(r => r.a.text || '')).map(x => SENT.exec(x)).find(Boolean);   // (the data may keep the cut only in the static's words: March of Burgeoning Life)
+      const per = st ? +EX_CUT.exec(st.n.formula)[1] : xa[2] ? +xa[2] : said ? +said[1] : null;
+      if (per == null) return { unread: 'optional additional cost (no cut read): ' + t };
+      return { kind: 'sac_any', exileHand: true, colour: COLOUR_OF[xa[1].toLowerCase()], per, ownCut: !st };
+    } }
   if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
   if (ac.alt && ac.kind === 'pay_mana') return { kind: 'pay_mana' };                            // T27: the mana way of an "or" line (Game#castable plans it)
   const p = plainAdd(ac, t, def);
@@ -555,6 +569,7 @@ function readReduction(e, a, def) {
     // T39: "This spell costs {1} less to cast for each permanent sacrificed this way" (Rottenmouth Viper): the picks of its
     // optional "sacrifice any number" line (additional kind sac_any; Game#spellCost counts obj.sacAny)
     if (/^\s*\{\d+\} less to cast for each (?:nonland )?(?:permanent|creature|artifact)s? sacrificed this way$/i.test((e.n && e.n.formula) || '') && (def && def.additional || []).some(ac => additional(ac, def).kind === 'sac_any')) out.sacWay = true;
+    if (/^\s*\{\d+\} less to cast for each card exiled this way\.?$/i.test((e.n && e.n.formula) || '') && (def && def.additional || []).some(ac => additional(ac, def).exileHand)) out.sacWay = true;   // T187 (the March cycle)
     if (e.n && e.n.kind === 'count' && e.n.of && /^party\b|\bin your party\b/i.test(String(e.n.of.text || ''))) out.party = true;   // Sea Gate Colossus (filter.js partySize, 700.8)
     // "for each attacking creature" with no controller named (Ancient Stone Idol): every player's attackers (Game#spellCost)
     if (e.n && e.n.kind === 'count' && e.n.of && !e.n.of.controller && /^attacking creatures?$/i.test(String(e.n.of.text || '').trim())) out.allAttackers = true;

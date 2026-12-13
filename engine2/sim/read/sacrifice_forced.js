@@ -114,6 +114,7 @@ const BY_KEYWORD = [
   [/\bbargain\b/, 'bargain'], [/\bdevour\b/, 'devour'], [/\bprototype\b/, 'prototype'],
 ];
 
+const SWAP = /^(?:[^:"]*:\s+)?choose target (artifact|creature|enchantment|permanent) a player controls and target \1 card in that player'?s graveyard\. if both targets are still legal as this ability resolves, that player simultaneously sacrifices the \1 and returns the \1 card to the battlefield\.?$/;
 function read(e, a, def, cl) {
   if (!e || e.op !== 'sacrifice_forced') return null;
   const own = lc(e.text).replace(/\.$/, '');
@@ -143,6 +144,10 @@ function classify(e, rd, w0, at, def, a) {
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   rd.when = 'now';
 
+  // T187: "Choose target artifact a player controls and target artifact card in that player's graveyard. If both targets are
+  // still legal as this ability resolves, that player simultaneously sacrifices the artifact and returns the artifact card to the
+  // battlefield." (Goblin Welder): both targets this effect's own (effects.js 'swap'); the reanimate beside it is this one's
+  { const m = SWAP.exec(at.replace(/\s+/g, ' ').trim()); if (m) return set('swap', { type: m[1] }); }
   // Braids, Arisen Nightmare (effects.js braidsEnd reads the whole ability)
   if (/each opponent may sacrifice a permanent (?:of their choice )?that shares a card type with it/.test(at)) return set('braids');
   // T40: "Separate all permanents target player controls into two piles. That player sacrifices all permanents in the pile of
@@ -464,4 +469,4 @@ function protectLine(text, def) {
   return PROTECT.some(([re, fn]) => re.test(s) && !!fn(s, nm));
 }
 
-module.exports = { parse, read, clausesOf, nounFilter, protectOf, protectLine };
+module.exports = { SWAP, parse, read, clausesOf, nounFilter, protectOf, protectLine };
