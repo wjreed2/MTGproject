@@ -164,10 +164,6 @@
   "edhrec-hakbal-explore": {
    "hash": "156d28120e47e3a7a45ffa10a06b8f7171c91761",
    "problems": {
-    "Deeproot Pilgrimage": [
-     "the deck check never saw this work: Whenever one or more nontoken Merfolk you control become tapped, create a 1/1 blue Merfolk creature token with hexproof.",
-     "the engine can't yet do: Whenever one or more nontoken Merfolk you control become tapped, create a 1/1 blue Merfolk creature token with hexproof."
-    ],
     "Nicanzil, Current Conductor": [
      "the deck check never saw this work: Whenever a creature you control explores a nonland card, put a +1/+1 counter on Nicanzil."
     ],
@@ -183,10 +179,6 @@
     "Brutal Hordechief": [
      "the deck check never saw this work: {3}{R/W}{R/W}: Creatures your opponents control block this turn if able, and you choose how those creatures block.",
      "the engine can't yet do: {3}{R/W}{R/W}: Creatures your opponents control block this turn if able, and you choose how those creatures block."
-    ],
-    "Firebender Ascension": [
-     "the deck check never saw this work: Whenever a creature you control attacking causes a triggered ability of that creature to trigger, put a quest counter on this enchantment.",
-     "the engine can't yet do: Whenever a creature you control attacking causes a triggered ability of that creature to trigger, put a quest counter on this enchantment."
     ],
     "Mardu Siegebreaker": [
      "the deck check never saw this work: When this creature enters, exile up to one other target creature you control until this creature leaves the battlefield.",
@@ -1512,10 +1504,6 @@
     "Repeated Reverberation": [
      "the deck check never saw this work: You may choose new targets for the copies.",
      "the engine can't yet do: When you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn, copy that spell or ability twice."
-    ],
-    "Saheeli, Sublime Artificer": [
-     "the deck check never saw this work: −2: Target artifact you control becomes a copy of another target artifact or creature you control until end of turn, except it's an artifact in addition to its other types.",
-     "the engine can't yet do: −2: Target artifact you control becomes a copy of another target artifact or creature you control until end of turn, except it's an artifact in addition to its other types."
     ],
     "Sarkhan the Masterless": [
      "the deck check never saw this work: +1: Until end of turn, each planeswalker you control becomes a 4/4 red Dragon creature and gains flying.",
