@@ -481,6 +481,9 @@ function turnCutWords(e, text) {
 function readReduction(e, a, def) {
   const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
   if (a.kind === 'static') { const df = defilerOf(at); if (df) return df; }
+  // T200: "Unlock costs you pay cost {1} less." (Inquisitive Glimmer): a cut on unlocking a Room's door (709.5), not on a spell.
+  // Game#unlockOptions takes it off the locked door's generic mana.
+  { const ul = a.kind === 'static' && /^unlock costs you pay cost \{(\d+)\} less\.?$/i.exec(trim(text)); if (ul) return { scope: 'unlock', generic: +ul[1] }; }
   // T178: "If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost" beside a turn-long
   // top-of-library permission (Gwenom): that permission's (read/play_from_zone.js top_turn rd.life)
   if (/^pay life equal to its mana value rather than pay its mana cost\.?$/i.test(trim(text)) && a.kind !== 'static') { const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects); if (pz.some(x => { const r = require('./play_from_zone').read(x, a, def); return r && r.form === 'top_turn' && r.life; })) return { scope: 'by', by: 'play_from_zone', life: true }; }

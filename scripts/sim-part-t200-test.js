@@ -5,6 +5,8 @@
 //    without paying its mana cost" is its own branch: the plain permission before it ("You may play that card for as long as
 //    it remains exiled, and mana of any type can be spent to cast it") is paid, not free (read/play_from_zone.js atFree).
 //    Court of Locthwain: before, every card it exiled could be cast for nothing, monarch or not (silent fault).
+//  - "Unlock costs you pay cost {1} less" (read/cost.js scope 'unlock', Game#unlockOptions): off a Room door's generic mana,
+//    only the controller's own unlocks. Inquisitive Glimmer: before, unread.
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a), d the opponent it targets.
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -60,6 +62,25 @@ row('Court of Locthwain, d the monarch, no mana: Hill Giant stays exiled', (H, a
 });
 // (No person-seat row for Court: its only choice is "target opponent", which the person's seat asks through
 // live/driver.js chooseOpponent (engine2/live/human.js targetOpp); the seat harness has no live driver.)
+
+// -- Inquisitive Glimmer: a's Locker Room door ({4}{U}) unlocks for four mana; d's Glimmer does not help a --
+const unlockWith = (H, a, n) => { const g = H.G(a); g.you.pool.length = 0; for (let i = 0; i < n; i++) g.you.pool.push('U'); const u = g.unlockOptions()[0]; return u || null; };
+row('Inquisitive Glimmer: a unlocks Locker Room for {3}{U}; all four mana spent; the Room is whole', (H, a, d, e, L) => {
+  const r = H.put(a + ':Bottomless Pool // Locker Room'); H.put(a + ':Inquisitive Glimmer');
+  const g = H.G(a), u = unlockWith(H, a, 4);
+  check(L + ': unlockable with four mana, cost {3}{U}', !!u && u.cost.generic === 3 && u.cost.pips.length === 1, u && u.cost);
+  if (u) { g.phase = 'main1'; H.t.active = g; g.unlock(u); H.settle(); }
+  check(L + ': the door is unlocked, the pool is empty', r.unlocked === true && g.you.pool.length === 0, [r.unlocked, g.you.pool]);
+  check(L + ': the permanent now has both doors (Locker Room\'s combat-damage draw trigger)', (r.def.triggers || []).some(t => /combat damage/.test(t.a.text || '')), r.def.name);
+  noGap(H, L);
+});
+row('Inquisitive Glimmer on d\'s side: a\'s door still costs {4}{U} (four mana is not enough, five is)', (H, a, d, e, L) => {
+  H.put(a + ':Bottomless Pool // Locker Room'); H.put(d + ':Inquisitive Glimmer');
+  check(L + ': not unlockable with four', !unlockWith(H, a, 4));
+  const u = unlockWith(H, a, 5);
+  check(L + ': unlockable with five at {4}{U}', !!u && u.cost.generic === 4, u && u.cost);
+  H.G(a).you.pool.length = 0; noGap(H, L);
+});
 
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

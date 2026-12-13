@@ -8115,15 +8115,18 @@ class Game {
       if (obj.frontDef && !obj.frontDef.isRoom) continue;
       const locked = obj.frontDef ? obj.frontDef : obj.def.backDef;
       if (!locked) continue;
-      const plan = this.planPay(locked.cost);
-      if (plan) out.push({ obj, locked, plan });
+      // T200: "Unlock costs you pay cost {N} less" (read/cost.js scope 'unlock'): off the door's generic mana
+      let cut = 0; for (const s of this.bf) for (const r of s.def.statics || []) for (const e of (r.a.effects || [])) if (e.op === 'cost_reduction') { const rk = RC.read(e, r.a, s.def); if (rk && rk.scope === 'unlock') cut += rk.generic || 0; }
+      const cost = cut ? Object.assign({}, locked.cost, { generic: Math.max(0, (locked.cost.generic || 0) - cut) }) : locked.cost;
+      const plan = this.planPay(cost);
+      if (plan) out.push({ obj, locked, plan, cost });
     }
     return out;
   }
   unlock(o) {
     const { obj, locked } = o, front = obj.frontDef || obj.def;
     this.note(`unlock ${locked.name} (${front.name})`);
-    this.pay(o.plan); this.turnMana += locked.cost.generic + locked.cost.pips.length;
+    const cost = o.cost || locked.cost; this.pay(o.plan); this.turnMana += cost.generic + cost.pips.length;
     obj.frontDef = front; obj.def = front.bothDef; obj.unlocked = true; this.dirty();
     this.emit('room_unlocked', { obj, controller: 'you' });   // P53c: "whenever you fully unlock a Room" (eerie; 709.5: its last door)
     // "When you unlock this door": the newly opened half's own enters-triggers.
