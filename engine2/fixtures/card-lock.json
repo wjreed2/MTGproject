@@ -836,8 +836,7 @@
    "problems": {
     "Auspicious Starrix": [
      "the deck check never saw this work: Put those permanent cards onto the battlefield.",
-     "the deck check never saw this work: Whenever this creature mutates, exile cards from the top of your library until you exile X permanent cards, where X is the number of times this creature has mutated.",
-     "the engine can't yet do: Put those permanent cards onto the battlefield."
+     "the deck check never saw this work: Whenever this creature mutates, exile cards from the top of your library until you exile X permanent cards, where X is the number of times this creature has mutated."
     ],
     "Insatiable Hemophage": [
      "the deck check never saw this work: Whenever this creature mutates, each opponent loses X life and you gain X life, where X is the number of times this creature has mutated."
@@ -1556,8 +1555,7 @@
      "the deck check never saw this work: Add {R} for each card in target opponent's hand."
     ],
     "Suspended Sentence": [
-     "the deck check never saw this work: Destroy target creature an opponent controls.",
-     "the deck check never saw this work: Exile Suspended Sentence with three time counters on it."
+     "the deck check never saw this work: Destroy target creature an opponent controls."
     ]
    }
   },
@@ -1638,8 +1636,7 @@
      "the deck check never saw this work: {3}{B}{B}, Exile this card from your graveyard: Return up to three target creature cards from your graveyard to your hand."
     ],
     "Wildfire Devils": [
-     "the deck check never saw this work: Copy that card.",
-     "the deck check never saw this work: You may cast the copy without paying its mana cost."
+     "the deck check never saw this work: Copy that card."
     ]
    }
   },
@@ -2575,11 +2572,6 @@
   "precon-winter-delirium": {
    "hash": "2c35382226c34c27b7300ae2367d7db6c758b303",
    "problems": {
-    "Convert to Slime": [
-     "the deck check never saw this work: Delirium — Then if there are four or more card types among cards in your graveyard, create an X/X green Ooze creature token, where X is the total mana value of permanents destroyed this way.",
-     "the deck check never saw this work: Destroy up to one target artifact, up to one target creature, and up to one target enchantment.",
-     "the engine can't yet do: Delirium — Then if there are four or more card types among cards in your graveyard, create an X/X green Ooze creature token, where X is the total mana value of permanents destroyed this way."
-    ],
     "Crawling Sensation": [
      "the deck check never saw this work: Whenever one or more land cards are put into your graveyard from anywhere for the first time each turn, create a 1/1 green Insect creature token."
     ],
