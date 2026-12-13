@@ -363,13 +363,15 @@ function bonus(def, a) {
   return sp;
 }
 /** "If you tap a permanent for mana, it produces twice / three times as much of that mana instead": the factor (1 = none). */
-function mult(def) {
+function mult(def, what = 'permanent') {
   let k = 1;
-  for (const m of String((def && def.text) || '').matchAll(/if you tap a permanent for mana, it produces (twice|three times) as much of that mana instead/gi)) k *= m[1].toLowerCase() === 'twice' ? 2 : 3;
+  for (const m of String((def && def.text) || '').matchAll(/if you tap a (permanent|basic land) for mana, it produces (twice|three times) as much of that mana instead/gi)) if (m[1].toLowerCase() === what) k *= m[2].toLowerCase() === 'twice' ? 2 : 3;
   return k;
 }
+/** The same for "If you tap a basic land for mana, ..." (Virtue of Strength): only a basic land's mana is multiplied. */
+const multBasic = def => mult(def, 'basic land');
 /** The replacement sentence mult() reads (rules.js files it as read elsewhere). */
-const isMultLine = text => /^if you tap a permanent for mana, it produces (twice|three times) as much of that mana instead\.?$/.test(lc(text).trim());
+const isMultLine = text => /^if you tap a (?:permanent|basic land) for mana, it produces (twice|three times) as much of that mana instead\.?$/.test(lc(text).trim());
 /** The printed "Whenever you tap a land for mana, add one mana of any type that land produced" line (rows whose data lost it). */
 const isLandSameLine = line => /^whenever (you tap a land|a player taps a land) for mana, (that player )?adds? (one|an additional) mana of any type that land produced\.?$/i.test(String(line || '').trim());
 /** Does a tapped-for-mana trigger's text say it adds mana (so one not read as a rider is a gap, not an ordinary trigger)? */
@@ -533,4 +535,4 @@ function parse(def) {
   }
 }
 
-module.exports = { FREEZE_SELF, bonusHead, ANY, COL, read, colours, kindOf, anyUnit, oneColour, count, units, produced, perRep, anyish, spend, isSpendOnly, spendSentence, persists, bonus, mult, isMultLine, isLandSameLine, addsMana, ability, parse, revealHand, revealHandCards, notesMana };
+module.exports = { FREEZE_SELF, bonusHead, ANY, COL, read, colours, kindOf, anyUnit, oneColour, count, units, produced, perRep, anyish, spend, isSpendOnly, spendSentence, persists, bonus, mult, multBasic, isMultLine, isLandSameLine, addsMana, ability, parse, revealHand, revealHandCards, notesMana };

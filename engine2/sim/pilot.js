@@ -2879,7 +2879,7 @@ function makePilot(options) {
       mine.sort((a, b) => ((a.tapped ? 1 : 0) - (b.tapped ? 1 : 0)) || ((a.sick ? 1 : 0) - (b.sick ? 1 : 0)));
       return mine.slice(0, n);
     },
-    /** Unstable Glyphbridge: which creature of `h`'s survives — your best, an opponent's least. */
+    /** Unstable Glyphbridge, The Eternal Wanderer, Tragic Arrogance (T179: any kind): which permanent of `h`'s survives — your best, an opponent's least. */
     chooseSpared(g, h, cands) {
       if (h === g) return this.chooseKeep(g, cands);
       return cands.slice().sort((a, b) => threat(g, a) - threat(g, b))[0] || null;
@@ -3096,6 +3096,9 @@ function makePilot(options) {
     /** T19: "They put two +1/+1 counters on a creature they control" (Gluntch): which of its creatures gets them (the best). */
     /** T19: "An opponent separates those cards into two piles" (Fact or Fiction): the split that leaves the chooser least. */
     chooseSeparatePiles(g, cards, forG, src) { return require('./effects').pileSplit(forG, cards); },
+    /** T172: "Target opponent chooses N of those cards. Put the chosen cards into your <zone> …" (Gifts Ungiven, Intuition): the
+     *  cards that serve forG least: its worst N when they go to its hand, its best N when they go elsewhere (graveyard). */
+    chooseForOther(g, cards, n, forG, to, src) { const ranked = forG.pilot.chooseCards(forG, cards.slice(), cards.length, 'hand') || cards.slice(); return to === 'hand' ? ranked.slice(-n) : ranked.slice(0, n); },
     /** T19: which pile goes to the hand: 0 or 1, the more valuable. */
     choosePile(g, a, b, src, purpose) { const E = require('./effects'); const more = E.pileValue(g, b) > E.pileValue(g, a) ? 1 : 0; return purpose === 'sacrifice' ? 1 - more : more; },   // T40: 'sacrifice': the pile worth less
     chooseCounterHome(g, cs, n, kind, src) { return cs.length ? this.chooseKeep(g, cs) : null; },

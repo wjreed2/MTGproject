@@ -2947,6 +2947,13 @@ const OPS = {
       }
       return doAll(plans).length > 0;
     }
+    // ---- T179: "Each player sacrifices all other nonland permanents they control" / "... all creatures they control not chosen
+    // this way" after "For each player, (you) choose ..." (Tragic Arrogance, The Eternal Wanderer): what is kept is ctx.spared ----
+    if (rd.form === 'spared_rest') {
+      if (!ctx.spared) { skip(g, ctx, 'sacrifice: nothing was chosen to keep: ' + (e.text || rd.words)); return false; }
+      const plans = seatsFrom(living()).map(h => [h, h.bf.filter(o => F.matches(h, Object.assign({}, rd.f, { controller: null }), o, ctx.src) && !ctx.spared.includes(o) && can(h, o))]);
+      return doAll(plans).length > 0;
+    }
     // ---- "Each blocking creature is sacrificed by its controller" ----
     if (rd.form === 'each_ctl') {
       const plans = seatsFrom(living()).map(h => [h, h.bf.filter(x => F.matches(h, rd.f, x, ctx.src) && can(h, x))]);
@@ -4699,7 +4706,21 @@ const OPS = {
       // T27: "Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand." (read/search_library.js byType)
       if (rd.to === 'byType') { for (const o of picks) put(o, o.def.types.has(rd.byType.type) ? 'battlefield' : 'hand', !!rd.byType.tapped); for (const x of ctx.byTypeClaimed || []) if (COV.COV.on) COV.paid(x, g); }
       else if (rd.to === 'split') { picks.slice(0, rd.split.n).forEach(o => put(o, rd.split.to, rd.split.tapped)); picks.slice(rd.split.n).forEach(o => put(o, rd.split.rest, rd.split.restTapped)); }
-      else if (to && to !== 'top' && to !== 'choice' && to !== 'byType') for (const o of picks) put(o, to, !!rd.tapped);
+      else if (rd.to === 'oppSplit') {
+        // T172 (Gifts Ungiven, Intuition): the target opponent chosen on casting chooses N of the revealed cards (all of them
+        // when fewer were found); those go to rd.oppSplit.chosen, the rest to rd.oppSplit.rest
+        const pk = ctx.tpPick && rd.oppEff ? ctx.tpPick.get(rd.oppEff) : null, ch = pk && pk.opp && !pk.opp.dead ? seatGame(g, pk.opp) : null;
+        if (!ch || ch === g || ch.eliminated) { if (picks.length) g.skip(cardName(ctx), 'search: no target opponent to choose among the found cards'); }
+        else {
+          const k = Math.min(rd.oppSplit.n, picks.length);
+          let pickd = k >= picks.length ? picks.slice() : (ch.pilot.chooseForOther ? ch.pilot.chooseForOther(ch, picks.slice(), k, who, rd.oppSplit.chosen, ctx.src) : picks.slice(0, k)) || [];
+          pickd = [...new Set(pickd)].filter(o => picks.includes(o)).slice(0, k);
+          for (const o of picks) if (pickd.length < k && !pickd.includes(o)) pickd.push(o);
+          if (picks.length) g.note(`    ${ch.name} chooses ${pickd.map(o => o.def.name).join(', ') || 'nothing'} (to ${rd.oppSplit.chosen}); the rest to ${rd.oppSplit.rest}`);
+          for (const o of picks) put(o, pickd.includes(o) ? rd.oppSplit.chosen : rd.oppSplit.rest, false);
+        }
+      }
+      else if (to && to !== 'top' && to !== 'choice' && to !== 'byType' && to !== 'oppSplit') for (const o of picks) put(o, to, !!rd.tapped);
       if (rd.shuffle) {
         const L = lib.you.library, keep = to === 'top' ? picks.filter(o => L.includes(o)) : [];
         for (const o of keep) L.splice(L.indexOf(o), 1);
@@ -6670,10 +6691,11 @@ const OPS = {
     { if (rd.form === 'spared' && g.table) {
         if (ctx.announcing) return false;
         ctx.spared = [];
-        for (const h of [g].concat(g.livingOpps().map(p => p.game))) {
-          const cands = h.bf.filter(o => h.isCreature(o) && h.chars(o).power <= rd.power);
+        // (T179: rd.kinds, one permanent of each kind per player, each a different one; Glyphbridge: one creature, power cap)
+        for (const h of [g].concat(g.livingOpps().map(p => p.game))) for (const k of rd.kinds || ['creature']) {
+          const cands = h.bf.filter(o => !ctx.spared.includes(o) && (k === 'creature' ? h.isCreature(o) : o.def.types.has(k)) && (rd.power == null || (h.isCreature(o) && h.chars(o).power <= rd.power)));
           if (!cands.length) continue;
-          const pick = g.pilot.chooseSpared ? g.pilot.chooseSpared(g, h, cands, ctx.src) : cands[0];
+          const pick = g.pilot.chooseSpared ? g.pilot.chooseSpared(g, h, cands, ctx.src, rd.kinds ? k : undefined) : cands[0];
           if (pick) { ctx.spared.push(pick); g.note(`    ${h.name}'s ${pick.def.name} is chosen`); }
         }
         return true;

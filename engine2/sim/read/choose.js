@@ -189,6 +189,14 @@ function readWords(w, e, a, def) {
   // is a legal target for it (115.7d); otherwise nothing changes
   if ((m = /^change a target of target (spell or ability|spell|instant or sorcery spell) to (?:this creature|~)$/.exec(t.split(lc(def && def.name)).join('~')))) return { form: 'retarget', kind: m[1], single: false, may: false, toSelf: true };
   if ((m = /^for each player, choose a creature with power (\d+) or less that player controls$/.exec(t))) return { form: 'spared', power: +m[1] };
+  // T179: "For each player, choose a creature that player controls" (The Eternal Wanderer) / "For each player, you choose from
+  // among the permanents that player controls an artifact, a creature, an enchantment, and a planeswalker" (Tragic Arrogance):
+  // the caster chooses for every player, one permanent of each kind (ctx.spared; the sacrifice after it reads it: form 'spared_rest')
+  if (/^for each player, choose a creature that player controls$/.test(t)) return { form: 'spared', power: null, kinds: ['creature'] };
+  if ((m = /^for each player, you choose from among the permanents that player controls (an? [a-z, ]+)$/.exec(t))) {
+    const kinds = m[1].split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.replace(/^an?\s+/, '').trim()).filter(Boolean);
+    if (kinds.length && kinds.every(k => ['artifact', 'creature', 'enchantment', 'planeswalker', 'battle', 'land'].includes(k))) return { form: 'spared', power: null, kinds };
+  }
   if (/\bthe ring tempts you\b/.test(t + ' ' + at) && /ring-bearer|ring tempts you/.test(t)) return { form: 'ring' };
   // "Choose a color. …" / "you may choose a color" / "Choose a creature type other than Wall." (resolution)
   { const s = /^(?:then )?(?:you may )?choose (.+)$/.exec(t); const r = s ? phrase(s[1]) : null;
@@ -211,6 +219,7 @@ function readWords(w, e, a, def) {
 function read(e, a, def) {
   if (!e || e.op !== 'choose') return null;
   const w = words(e, a), key = w + '|' + lc(a && a.text) + '|' + (e.choice || '') + '|' + ((a && a.kind) || '');
+  if (e.rdBy === 'search_library') { if (!(e.rd && e.rd.key === key && e.rd.form === 'by')) e.rd = { key, form: 'by', by: 'search_library' }; return e.rd; }   // T172: the search's oppSplit makes this choice (read after an earlier unread pass)
   if (e.rd && e.rd.key === key) return e.rd;
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }   // P45b: read/reveal.js read these words (a clash)
   const rd = Object.assign(readWords(w, e, a, def), { key });

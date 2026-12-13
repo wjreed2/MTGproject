@@ -157,6 +157,14 @@ function classify(e, rd, w0, at, def, a) {
   // a replacement's "instead" (rules.js) is not a sacrifice that runs
   if (a && a.kind === 'replacement') return unread('replacement: ' + (w || at));
 
+  // T179: "Each player sacrifices all other nonland permanents they control" / "Each player sacrifices all creatures they control
+  // not chosen this way" after a "For each player, (you) choose ..." in the same ability (read/choose.js form 'spared'): the
+  // choice is the keep (effects.js ctx.spared)
+  { const m = /^(?:then )?each player sacrifices all (other nonland permanents|creatures) they control( not chosen this way)?$/.exec(w);
+    if (m && (m[1] === 'creatures') === !!m[2] && a && (a.effects || []).some(x => x && x !== e && x.op === 'choose' && /^for each player, (?:you )?choose\b/i.test(String(x.text || '').trim())
+      && (require('./choose').read(x, a, def) || {}).form === 'spared'))
+      return set('spared_rest', { who: 'each_player', f: m[2] ? { types: ['creature'] } : { types: ['permanent'], text: 'nonland' } });
+  }
   // ---- "… then sacrifices the rest" (each chooser keeps something, the rest of the kind goes) ----
   { const src = /\bthe rest\b|\ball other creatures they control\b/.test(w) ? (/\bchooses?\b/.test(w) ? w : at) : null;
     const n = e.n && e.n.formula && /^the rest$/i.test(String(e.n.formula).trim());

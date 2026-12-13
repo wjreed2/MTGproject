@@ -329,6 +329,9 @@ function interpretText(text) {
     eat(/\bwithout mana value of (?:the chosen|that) quality(?: \(odd or even\))?/g, (g, o, src) => { const v = par(o, src); return v == null ? none(g, src) : v === false; });
     eat(/\b(?:with )?mana value of (?:the chosen|that) quality(?: \(odd or even\))?/g, (g, o, src) => { const v = par(o, src); return v == null ? none(g, src) : v === true; }); }
   eat(/\bwith the chosen name\b|\bwith that name\b|\bnamed the chosen name\b/g, (g, o, src) => !!(src && src.chosenName) && o.def.name === src.chosenName);   // P48: read/choose.js (obj.chosenName)
+  // T172: "that share(s) a card type with the exiled card" (Semblance Anvil's imprint): a card exiled with the source (obj.exiledWith)
+  // shares one of its card types; none exiled with it: no match
+  eat(/\bthat shares? a card type with the exiled card\b/g, (g, o, src) => !!src && !!o && !!o.def && (g && g.table ? g.table.games : [g]).some(h => h && h.you.exile.some(x => x.exiledWith === src && [...x.def.types].some(ty => o.def.types.has(ty)))));
   eat(/\bof the chosen colou?r\b|\bchosen colou?r\b/g, (g, o, src) => (src && src.chosenColor ? o.def.colors.includes(src.chosenColor) : o.def.colors.some(c => g.identity.includes(c))));
   let m;
   // (X still to be paid — effects announce, "you may pay {X}. If you do, … with mana value X": g._xOpen, any card X could be)
@@ -1698,7 +1701,9 @@ function evalRd(g, rd, ctx, src) {
       return undefined;
     }
     case 'cast_from': {
-      if (rd.own) return !(src && src.castFromHand);
+      // T173: "Whenever a nontoken creature you control enters, if you didn't cast it from your hand" (Chainer): "it" is the
+      // entering creature (the event's object), not the source; a self "when this enters" trigger has the source as that object
+      if (rd.own) { const eo = ctx && ctx.evt && ctx.evt.obj && typeof ctx.evt.obj === 'object' && ctx.evt.obj.def ? ctx.evt.obj : src; return !(eo && eo.castFromHand); }
       const o = ctx && ctx.src; if (!o) return undefined;
       // (T2: "and you've cast another spell named <name> this game": this player's casts of that name this game, this one aside)
       if (rd.named) { const n = ((g.you.castNames || {})[rd.named] || 0) - (String(o.def && o.def.name).toLowerCase() === rd.named ? 1 : 0); if (o.castFrom !== 'hand' || n < 1) return false; return true; }

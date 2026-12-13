@@ -189,6 +189,9 @@ function readHead(text, def, ev) {
     let x;
     if ((x = /^ or (?:is|are) put into exile(?: from the battlefield)?/.exec(tail))) rd.orExile = true;
     else if ((x = /^ during combat\b/.exec(tail))) rd.during = 'combat';
+    // T179: "When ~ dies or is put into exile while its power is 4 or greater" (Syr Vondam): the data's condition (read/branch.js
+    // lk_power, the object as it last existed) is checked by Game; read() requires that condition
+    else if ((x = /^ while its power is \w+ or (?:greater|less)\b/.exec(tail))) rd.whilePower = true;
     else if ((x = /^ during your turn\b/.exec(tail))) rd.during = 'your_turn';
     else if ((x = /^ during an opponent'?s turn\b/.exec(tail))) rd.during = 'opp_turn';
     else if ((x = /^ without dying\b/.exec(tail)) && rd.hear[0] === 'ltb') rd.withoutDying = true;
@@ -228,8 +231,9 @@ function read(rec, def) {
   if (!rd.unread && !rd.kw && !rd.delayed) {
     rd.condRead = condRestated(rd, tr.condition);
     // the data copies a piece of the head into the condition ("is put into a graveyard from the battlefield", "without dying")
-    { const c = lc(tr.condition && tr.condition.text).trim().replace(/[.,]$/, ''); if (c && !rd.condRead && !/^(?:if|unless|as long as|only)\b/.test(c) && lc(String(rec.a.text || '').split(/,\s/)[0]).includes(c)) rd.condRead = true; }
+    { const c = lc(tr.condition && tr.condition.text).trim().replace(/[.,]$/, ''); if (c && !rd.condRead && !/^(?:if|unless|as long as|only|while)\b/.test(c) && lc(String(rec.a.text || '').split(/,\s/)[0]).includes(c)) rd.condRead = true; }
   }
+  if (rd.whilePower && !/^while its power is \w+ or (?:greater|less)\.?$/i.test(String((tr.condition && tr.condition.text) || '').trim())) rd = { unread: 'while its power: no condition in the data' };
   Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
   Object.defineProperty(tr, KEY, { value: rd, enumerable: false, configurable: true, writable: true });
   return rd;

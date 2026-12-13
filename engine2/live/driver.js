@@ -1099,10 +1099,10 @@ function makeDriver(c, port, hs) {
         // P54g: "attacks that player / you this combat if able" (Game#attackAtNow): at that player, not another (508.1d)
         for (const [o, d] of picks) { const at = g.attackAtNow ? g.attackAtNow(o) : null; if (at && (!d._.opp || d._.opp.game !== at.game || d._.walker)) errs.push(`${o.def.name} must attack ${at.name || at.game.name} this ${o.attackAt.combat != null ? 'combat' : 'turn'} if able (${o.attackAt.by})`); }
         // P54g: "No more than N creatures can attack [you] each combat" (Table#attackCapWhy, the card's words)
-        const capPlan = new Map([...picks].map(([o, d]) => [o, d._.opp])), capW = D.T.attackCapWhy ? D.T.attackCapWhy(g, capPlan) : '';
+        const capPlan = new Map([...picks].map(([o, d]) => [o, d._.opp])), capWk = new Map([...picks].filter(([o, d]) => d._.walker).map(([o, d]) => [o, d._.walker])), capW = D.T.attackCapWhy ? D.T.attackCapWhy(g, capPlan, capWk) : '';
         if (capW) errs.push(capW);
         // A creature that must attack this combat and can (goad, "attacks each combat if able"; 508.1d) must be in the declaration.
-        for (const o of able) if (!picks.has(o) && g.mustAttackNow(o) && !(picks.size && D.T.locked(g, 'one_attacker')) && !(D.T.attackCapWhy && D.T.attackCapWhy(g, new Map([...capPlan, [o, null]])))) errs.push(`${o.def.name} must attack this combat if able`);
+        for (const o of able) if (!picks.has(o) && g.mustAttackNow(o) && !(picks.size && D.T.locked(g, 'one_attacker')) && !(D.T.attackCapWhy && D.T.attackCapWhy(g, new Map([...capPlan, [o, null]]), capWk))) errs.push(`${o.def.name} must attack this combat if able`);
         // P44d: "can't attack alone", "unless at least two other creatures attack" … (Game#attackAllBad, 508.1c); Ekundu Cyclops
         { const bad = picks.size ? g.attackAllBad([...picks.keys()]) : null; if (bad) errs.push(bad.why); }
         if (picks.size) for (const o of able) if (!picks.has(o) && g.cardMust(o).some(x => x.ifOther) && !(D.T.locked(g, 'one_attacker'))) errs.push(`${o.def.name} must attack: a creature you control attacks`);

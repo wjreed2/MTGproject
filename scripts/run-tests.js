@@ -31,6 +31,7 @@ const TESTS = [
   "sim-part-t158-test.js",
   "sim-part-t169-test.js",
   "sim-part-t178-test.js",
+  "sim-part-t179-test.js",
   "sim-part-t162-test.js",
   "sim-part-t130-test.js",
   "sim-part-reflexive-test.js",
@@ -537,6 +538,8 @@ const TESTS = [
   "sim-part-t147-test.js",
   "sim-part-t168-test.js",
   "sim-part-t146-test.js",
+  "sim-part-t172-test.js",
+  "sim-part-t173-test.js",
 ];
 
 // Started first, so the longest scripts overlap with everything else instead of running last.

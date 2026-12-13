@@ -1155,8 +1155,9 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'targets', purpose, text: `${src ? src.def.name + ': c' : 'C'}hoose ${info && info.upTo ? 'up to ' : ''}${n === 1 ? 'one permanent' : n + ' permanents'} ${info && info.animate ? 'to become a creature' : 'to change'}`, cands, min, max: n, dflt: ai.chooseShapeTargets(g, cands, n, info || {}), source: src });
     },
     /** Unstable Glyphbridge: which creature of that player's survives. */
-    chooseSpared(g, h, cands, src) {
-      return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose ${h === g ? 'your' : h.name + "'s"} creature that survives (power 2 or less)`, cands, min: 1, max: 1, dflt: [ai.chooseSpared(g, h, cands)], source: src })[0] || ai.chooseSpared(g, h, cands);
+    chooseSpared(g, h, cands, src, kind) {   // (T179: kind = the permanent type chosen; Glyphbridge passes none: a creature with power 2 or less)
+      const what = kind ? (/^[aeiou]/.test(kind) ? 'an ' : 'a ') + kind : 'creature';
+      return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose ${kind ? what + ' of ' + (h === g ? 'yours' : h.name + "'s") : (h === g ? 'your' : h.name + "'s") + ' creature'} that survives${kind ? '' : ' (power 2 or less)'}`, cands, min: 1, max: 1, dflt: [ai.chooseSpared(g, h, cands, src, kind)], source: src })[0] || ai.chooseSpared(g, h, cands, src, kind);
     },
     /** "Each player chooses a creature they control" (Divine Reckoning, Promise of Loyalty): the one you keep; the rest go. */
     /** Slaughter the Strong: the creatures the person keeps, total power at most `cap` (asked again if over; then the AI's pick). */
@@ -1241,6 +1242,10 @@ function makeHumanPilot(D) {
     },
     /** T19: "They put two +1/+1 counters on a creature they control" (Gluntch): the person picks one of their creatures. */
     /** T19: the person separates an opponent's revealed cards into two piles (Fact or Fiction): the cards of the first pile. */
+    /** T172: the person, as the target opponent, chooses N of another player's found cards (Gifts Ungiven, Intuition). */
+    chooseForOther(g, cards, n, forG, to, src) {
+      return D.choose({ what: 'cards', text: `${src ? src.def.name + ': ' : ''}choose ${n} of ${forG.name}'s cards: they go to ${forG.name}'s ${to}, the rest to the other zone`, cands: cards, min: n, max: n, dflt: ai.chooseForOther(g, cards, n, forG, to, src), source: src }) || [];
+    },
     chooseSeparatePiles(g, cards, forG, src) {
       return D.choose({ what: 'pile', text: `${src ? src.def.name + ': ' : ''}separate these cards into two piles for ${forG.name}: choose the cards of the first pile (the rest are the second)`, cands: cards, min: 0, max: cards.length, dflt: ai.chooseSeparatePiles(g, cards, forG, src), source: src }) || [];
     },
