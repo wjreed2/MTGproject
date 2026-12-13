@@ -1458,7 +1458,10 @@ function subsOf(g, obj) {
   LAYERS().fresh(g);
   const lt = obj.mods && obj.zone === 'battlefield' ? obj.mods.find(m => m.landType) : null;
   if (lt && obj.def.isLand) return [lt.landType];                 // 305.7: it is the chosen basic land type and no other land type
-  const d = obj.def, sw = obj.subSwap, base = sw ? d.subLc.filter(s => s !== sw.from) : d.subLc, ex = extraSubs(g, obj);
+  const d = obj.def, sw = obj.subSwap, ex = extraSubs(g, obj);
+  let base = sw ? d.subLc.filter(s => s !== sw.from) : d.subLc;
+  // T195 (Duplicant, read/set_pt.js rdImprint): the creature types of the last creature card exiled with it, and "still a <type>"
+  if (d.rdImprint && obj.zone === 'battlefield' && g.lastImprinted) { const im = g.lastImprinted(obj); if (im) base = im.def.subLc.concat(d.rdImprint.still && !im.def.subLc.includes(d.rdImprint.still) ? [d.rdImprint.still] : []); }
   // Maskwood Nexus: "The same is true for … creature cards you own that aren't on the battlefield" (read/change_type.js rdOffCreatures)
   if (obj.zone !== 'battlefield' && d.isCreature && !d.changeling) { const h = obj.home || g; if (h.bf && h.bf.some(x => x.def.rdOffCreatures && !x.faceDown && !x.phasedOut)) return require('./cards').everyType(base.concat(ex)); }
   return ex.length ? base.concat(ex) : base;

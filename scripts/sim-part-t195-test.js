@@ -5,6 +5,9 @@
 //    attack requirement (effects.js selfAndThat, read/pump.js selfAndThat): the source and the creature the ability's earlier
 //    effect chose, both. Gogo, Mysterious Mime: before, the pump was unread, haste went to Gogo only and only the copied
 //    creature had to attack.
+//  - Imprint's "this creature has the power, toughness, and creature types of the last creature card exiled with it. It's still
+//    a <type>" while a creature card exiled with it is there (read/set_pt.js 'imprint', Game#_chars / lastImprinted, filter.js
+//    subsOf; effects.js exiledSeq orders "the last"). Duplicant: before, the static was unread (a 2/4 Shapeshifter always).
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a); a person-seat row for the "may".
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -65,6 +68,35 @@ person('Gogo, person accepts: each must-attack creature asks whom it attacks; 3 
   check(L + ': op lost 6', l0 - H.G('op').you.life === 6, [l0, H.G('op').you.life]);
   check(L + ': op2 untouched', H.G('op2').you.life === o2);
   check(L + ': both tapped', go.tapped && el.tapped);
+  noGap(H, L);
+});
+
+// -- Duplicant: enters, may exile target nontoken creature; then its size and creature types --
+row('Duplicant exiles d\'s Serra Angel: a 4/4 Angel Shapeshifter; e\'s Angel untouched', (H, a, d, e, L) => {
+  const sa = H.put(d + ':Serra Angel'), se = H.put(e + ':Serra Angel');
+  const du = H.cast(a + ':Duplicant', { aim: d + ':Serra Angel' });
+  const F = require('../engine2/sim/filter');
+  check(L + ': d\'s Angel exiled with it', sa.zone === 'exile' && sa.exiledWith === du);
+  check(L + ': e\'s Angel stays', se.zone === 'battlefield');
+  check(L + ': Duplicant is 4/4', H.pt(a + ':Duplicant') === '4/4', H.pt(a + ':Duplicant'));
+  check(L + ': Angel and still Shapeshifter', JSON.stringify(F.subsOf(H.G(a), du).slice().sort()) === '["angel","shapeshifter"]', F.subsOf(H.G(a), du));
+  noGap(H, L);
+});
+person('Duplicant, person declines the exile: a 2/4 Shapeshifter, the Angel stays', (H, L) => {
+  H.ans = { may: false };
+  const sa = H.put('op:Serra Angel');
+  H.cast('me:Duplicant', { aim: 'op:Serra Angel' });
+  check(L + ': the may was asked', H.asked.some(q => /^may: Duplicant/.test(q)), H.asked);
+  check(L + ': Angel stays', sa.zone === 'battlefield');
+  check(L + ': Duplicant 2/4', H.pt('me:Duplicant') === '2/4', H.pt('me:Duplicant'));
+  noGap(H, L);
+});
+person('Duplicant, person exiles the Angel: 4/4', (H, L) => {
+  H.ans = { may: true, targets: 'Serra Angel' };
+  const sa = H.put('op:Serra Angel');
+  H.cast('me:Duplicant');
+  check(L + ': Angel exiled', sa.zone === 'exile');
+  check(L + ': Duplicant 4/4', H.pt('me:Duplicant') === '4/4', H.pt('me:Duplicant'));
   noGap(H, L);
 });
 

@@ -36,6 +36,15 @@ function early(e, a, def) {
   if (PUMP.doubling && PUMP.doubling(e)) { put(e, { form: 'by', by: 'pump', _t: t }); return true; }
   const own = lc(e.text || ''), whole = lc(a.text || '');
   if (/\bsticker\b/.test(own) || /^(\{[^}]+\})+ — \d+\/\d+$/.test(whole.trim())) { put(e, { form: 'by', by: 'sticker', _t: t }); return true; }
+  // T195 (Duplicant, 607.2a imprint): "As long as a card exiled with this creature is a creature card, this creature has the power,
+  // toughness, and creature types of the last creature card exiled with it. It's still a Shapeshifter." Layers 4 and 7b, while a
+  // creature card exiled with it is there (Game#_chars, filter.js subsOf: def.rdImprint)
+  { const nm = def ? lc(def.name).split(' // ')[0] : '', o2 = nm ? own.split(nm).join('~') : own, c = lc((e.condition && e.condition.text) || '');
+    const IMP = /^(?:~|this creature) has the power, toughness, and creature types of the last creature card exiled with (?:it|~|this creature)\.(?: it'?s still an? ([a-z]+)\.)?$/;
+    const m = IMP.exec(o2.trim());
+    if (m && (!c || /^as long as a card exiled with (?:~|this creature) is a creature card$/.test(c.split(nm || '\u0000').join('~').trim()))) {
+      put(e, { form: 'by', by: 'imprint', still: m[1] || null, condRead: true, _t: t }); return true;   // (parse: def.rdImprint)
+    } }
   if (/^level \d|^\d+\+? \|/m.test(whole) && !own) { put(e, { form: 'by', by: 'keyword', _t: t }); return true; }      // level up / station boxes (k7d, k7e)
   // a characteristic-defining ability: the card's own static sentence about its own size
   if (a.kind === 'static' || a.kind === 'cda') {
@@ -67,6 +76,9 @@ function parse(def) {
     let cda = null;
     for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'set_pt' && e.rd && e.rd.form === 'cda') { cda = cda || { p: null, t: null, plus: 0, tPlus: 0, rec, e }; if (e.rd.p) { cda.p = e.rd.p; cda.plus = e.rd.plus; } if (e.rd.t) { cda.t = e.rd.t; cda.tPlus = e.rd.tPlus; if (!e.rd.p) cda.plusT = e.rd.plus; } }
     Object.defineProperty(d, 'rdCda', { value: cda, enumerable: false, writable: true, configurable: true });
+    let imp = null;
+    for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'set_pt' && e.rd && e.rd.by === 'imprint') imp = { still: e.rd.still };
+    Object.defineProperty(d, 'rdImprint', { value: imp, enumerable: false, writable: true, configurable: true });   // T195 (Duplicant)
   }
 }
 function read(e, a, def) { return require('./change_type').read(e, a, def); }

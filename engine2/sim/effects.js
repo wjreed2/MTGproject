@@ -1471,6 +1471,7 @@ function wideCounterTargets(g, e, ctx, kind, isPT) {
  * of two, the source by its name (or "~" / "this creature") and the creature an earlier effect of the ability chose. Both, in
  * that order; null when the words are not that subject or nothing was chosen.
  */
+let EXILED_SEQ = 0;   // T195: o.exiledSeq
 function selfAndThat(g, e, ctx) {
   const src = ctx && ctx.src; if (!src || src.zone !== 'battlefield') return null;
   const f = e.target && e.target.object;
@@ -12001,7 +12002,7 @@ for (const op of ['draw', 'bounce']) { const f0 = OPS[op]; OPS[op] = function (g
     const bfCtl = !ctx.announcing && g.table ? new Map(g.table.games.flatMap(h => h.bf.map(o => [o, h]))) : null, had = new Set(ctx.removedAll || []);
     const r = exile0.call(this, g, e, ctx);
     if (bfCtl) for (const [o, h] of bfCtl) if (o.zone !== 'battlefield' && !had.has(o) && !(ctx.removedAll || []).includes(o)) (ctx.removedCtls = ctx.removedCtls || []).push(h);
-    if (marks) for (const h of seats) for (const o of h.you.exile) if (!before.has(o)) o.exiledWith = ctx.src;
+    if (marks) for (const h of seats) for (const o of h.you.exile) if (!before.has(o)) { o.exiledWith = ctx.src; o.exiledSeq = ++EXILED_SEQ; }   // T195: the order, for "the last … exiled with it" (Game#lastImprinted)
     if (link) homes.forEach((h, i) => { for (const o of h.you.exile) if (!seen[i].has(o)) (ctx.src.linkedExile = ctx.src.linkedExile || []).push({ o, h, entry: ctx.src.bfEntries || 0, moves: o.moves || 0 }); });
     return r;
   }; }

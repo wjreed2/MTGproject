@@ -486,6 +486,7 @@ class Game {
       c.chars.delete(obj.id);
       if (COV.COV.on && obj.zone === 'battlefield') COV.staticHit(obj, cd.rec, this);
     }
+    if (d.rdImprint && obj.zone === 'battlefield') { const ex = this.lastImprinted(obj); if (ex) { ch.power = ex.def.basePower || 0; ch.toughness = ex.def.baseToughness || 0; } }   // T195: read/set_pt.js (Duplicant)
     if (obj.earthbent && !d.isCreature) { ch.power = 0; ch.toughness = 0; ch.keywords.add('haste'); }
     // a leveler's striation P/T box (711.2a, layer 7b): a static shape of its own (k7e.js def.rdShape), applied by LAY.basePT below
     if (obj.setT != null) ch.toughness = obj.setT;
@@ -543,6 +544,12 @@ class Game {
     // Archetype of Aggression (an opponent's): "Creatures your opponents control lose trample and can't have or gain trample."
     if (ch.keywords.has('trample') && this.table && this.livingOpps().some(p => p.game && p.game.bf.some(x => !x.neutered && (x.def._noTrample !== undefined ? x.def._noTrample : (x.def._noTrample = /creatures your opponents control lose trample and can'?t have or gain trample/i.test(x.def.text || '')))))) ch.keywords.delete('trample');
     return ch;
+  }
+  /** T195: the last creature card exiled with `obj` that is still in exile (o.exiledSeq, effects.js), or null. */
+  lastImprinted(obj) {
+    let best = null;
+    for (const h of this.table ? this.table.games : [this]) for (const c of h.you.exile) if (c.exiledWith === obj && c.def.isCreature && (!best || (c.exiledSeq || 0) > (best.exiledSeq || 0))) best = c;
+    return best;
   }
   hasKw(obj, kw) { return ((kw === 'hexproof' || kw === 'shroud') && obj._hexHide === true) || this.chars(obj).keywords.has(kw); }
   /**
