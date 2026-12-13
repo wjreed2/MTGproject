@@ -155,6 +155,7 @@ function useGaps(def) {
   { const { tokenDef } = require('../engine2/sim/cards'), seen = new Set();
     // (T178: a read Role is made from roles.js roleDef, as tokenTextGaps already says: never from the spec's words)
     const walkT = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
+      // (T181: a read Role is made from roles.js roleDef, the CR's own text, never from the spec's words: as tokenTextGaps)
       if (e.op === 'create_token' && e.rd && e.rd.form === 'make' && !e.rd.unread && !e.rd.everyBasic && !(e.rd.role && !e.rd.role.unread && require('../engine2/sim/roles').KINDS.includes(e.rd.role.kind))) { const tok = e.rd.token || e.token; let td = null; try { td = tok ? tokenDef(tok) : null; } catch (_) { td = null; }
         if (td && td.unmodelledText && !seen.has(td.unmodelledText)) { seen.add(td.unmodelledText); out.push({ part: 'words:create_token', reason: 'token ability: ' + td.unmodelledText }); } }
       for (const k of ['sub', 'then', 'else']) if (e[k]) walkT([].concat(e[k]));

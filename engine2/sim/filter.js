@@ -58,6 +58,9 @@ function interpretText(text) {
     // controller, this turn (Game#noteDealt keeps o.dmgTo; combat damage too, 120.1)
     eat(/\b(?:that |which )?dealt damage to you this turn\b/g, (g, o, src) => { const me = src && (src.home || g); return !!(me && o.dmgTo && o.dmgTo.key === turnOf(g) && o.dmgTo.to.has(me)); });
     // P13c: "Curses attached to you" (Witchbane Orb): an Aura enchanting the source's controller (Game obj.enchantsPlayer, 303.4)
+    // T181: "nonland permanents you own and control" (Yorion, Sky Nomad): controlled by the source's controller AND owned by
+    // them (not a permanent of another player's it has gained control of: Game marks those o.stolen); "you own" alone stays neutral
+    eat(/\byou (?:both )?own and control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) === me && !o.stolen; });
     eat(/\battached to you\b/g, (g, o, src) => { const me = (src && src.home) || g; return !!o.enchantsPlayer && o.enchantsPlayer === me; });
     // "Creatures you control that are Zombies and/or tokens" (On Wings of Gold): of that subtype, or a token (either)
     { const zm = /\bthat are ([a-z]+?)s and\/or tokens\b/.exec(rest);
@@ -575,7 +578,7 @@ function subWord(g, w) {
 // "a Swamp or a Mountain" → true/false, or null when a word in it is not understood.
 const CARD_TYPES = new Set(['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'permanent', 'token']);
 const COLOUR_OF = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
-function controlClause(g, clause, src) {
+function controlClause(g, clause, src, not) {
   const parts = clause.split(/\s+and\s+(?=an? |\d|one |two |three |four |five |six |seven |eight |nine |ten |at least |no )/);
   for (const part of parts) {
     let t = part.trim().replace(/\.$/, '');
@@ -645,7 +648,7 @@ function controlClause(g, clause, src) {
       if (!ok) { const nm = a.replace(/^an? /, ''), sp = nm.replace(/-/g, ' '); if (!g.knownNames || !(g.knownNames.has(nm) || g.knownNames.has(sp))) return null; tests.push(o => lc(o.def.name) === nm || lc(o.def.name) === sp); }
       else tests.push(o => preds.every(p => p(o)));
     }
-    let objs = g.bf.filter(o => (!other || o !== src) && tests.some(tf => tf(o)));
+    let objs = g.bf.filter(o => (!other || o !== src) && o !== not && tests.some(tf => tf(o)));
     if (pw) objs = objs.filter(o => g.isCreature(o) && cmp(g.chars(o)[pw.stat || 'power'], pw));
     if (kw) objs = objs.filter(o => g.hasKw(o, kw));
     if (ctr) objs = objs.filter(o => ctr === true ? Object.values(o.counters || {}).some(v => v > 0) : ((o.counters || {})[ctr.kind] || 0) >= ctr.n);
@@ -1749,7 +1752,11 @@ function evalRd(g, rd, ctx, src) {
     case 'pool': return (g.you.pool || []).length >= rd.n;   // T31 (Ozai): unspent mana, each unit in the pool
     case 'hand': return CMP[rd.cmp](g.you.hand.length, rd.n);
     case 'control_or': return g.bf.filter(o => o.def.subLc.includes(rd.a) || o.def.subLc.includes(rd.b)).length >= rd.n;
-    case 'control': { const r = controlClause(g, rd.clause, src); return r == null ? undefined : rd.neg ? !r : r; }
+    case 'control': {
+      // T186 (rd.notThat): "other than that creature": the object the ability acted on (its target: when that target is gone the
+      // ability did nothing, 608.2b), excluded too; with no such object there is nothing more to exclude
+      let not = null; if (rd.notThat) { not = (ctx && ctx.last && [].concat(ctx.last).find(o => o && o.def)) || null; if (!not && ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || []).find(o => o && o.def); if (x) { not = x; break; } } }
+      const r = controlClause(g, rd.clause, src, not); return r == null ? undefined : rd.neg ? !r : r; }
     case 'and': { let all = true; for (const p of rd.parts) { const v = evalRd(g, p, ctx, src); if (v == null) return undefined; if (!v) all = false; } return all; }   // T5 (read/branch.js: a Siege mode + its own "if")
     case 'spent_gt_power': { const o = evo; if (!o || o.manaSpent == null || !src) return undefined; return o.manaSpent > (src.home || g).chars(src).power; }   // T5 (Liberator)
     case 'opp_more': { const mine = g.bf.filter(o => o.def.isLand).length; return g.livingOpps().some(p => p.lands > mine); }

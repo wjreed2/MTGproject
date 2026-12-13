@@ -91,6 +91,11 @@ function read(rec, def) {
   // artifact has twenty or more charge counters on it"): state-triggers.js reads the state, Game#stateTriggers checks it
   // after every state-based-action check; never heard as a counter event (hear null)
   const STR = require('../state-triggers');
+  // T181: "Whenever the Ring tempts you, …" the data files under counter_placed (Sauron, the Dark Lord): Game hears it as its
+  // alias ring_tempts (game.js aliasOf: a foreign reading is passed by); read/trigger_state_trigger.js reads that head (form
+  // 'ring'). Only the plain head: a chosen-bearer rider ("if you chose a creature other than …") stays unread here.
+  if (/^the ring tempts you$/.test(h || '')) { let S = null; try { S = require('./trigger_state_trigger').read(rec, def); } catch (_) { S = null; }
+    if (S && S.form === 'ring' && !S.bearer && !S.unread && !(tr.condition && tr.condition.text && !/^whenever the ring tempts you$/i.test(String(tr.condition.text).trim()))) { const r0 = { form: 'ring', foreign: true, hear: null, condRead: true }; Object.defineProperty(r0, 'key', { value: key, enumerable: false, configurable: true }); Object.defineProperty(tr, 'rdCtr', { value: r0, enumerable: false, configurable: true, writable: true }); return r0; } }
   const rd = FOREIGN.test(h || '') && STR.read(rec, def || { name: '' }) ? (STR.condRead(rec) ? { form: 'state', hear: null, condRead: true } : { unread: 'condition: ' + lc(tr.condition && tr.condition.text) }) : readHead(h, def);
   if (rd.form === 'state') { Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true }); Object.defineProperty(tr, 'rdCtr', { value: rd, enumerable: false, configurable: true, writable: true }); return rd; }
   const c = tr.condition && tr.condition.text;
