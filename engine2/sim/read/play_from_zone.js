@@ -93,7 +93,10 @@ function classify(e, rd, w, at, def, a) {
   rd.from = from; rd.to = to;
   // (T37: a later "If <condition>, you may play cards this way without paying their mana costs" is a conditional rider, read by
   // read/cost.js by play_free (Ignite the Future): not this permission's own words, so not free here)
-  const atFree = String(at).replace(/(?:^|\.\s+)if [^.]*, you may (?:play|cast) [^.]*\bthis way without paying [^.]*\.?/g, '.');
+  // (T200: the same for "If you're the monarch, until end of turn, you may cast a spell from among cards exiled with this
+  // enchantment without paying its mana cost": a later conditional sentence of its own, filed as its own branch (Court of
+  // Locthwain); before, the plain "You may play that card for as long as it remains exiled" was read free)
+  const atFree = String(at).replace(/(?:^|\.\s+)if [^.]*, you may (?:play|cast) [^.]*\bthis way without paying [^.]*\.?/g, '.').replace(/(?:^|\.\s+)if [^.,]*, until end of turn, you may cast [^.]*\bwithout paying [^.]*\.?/g, '.');
   rd.free = FREE.test(w) || (FREE.test(atFree) && /\b(?:cast|play)\b/.test(w) && !/\bmay cast\b[^.]*\bfor\b/.test(w));
   rd.anyMana = ANY_MANA.test(at);
   rd.verb = /\bplay\b/.test(w) ? 'play' : 'cast';
