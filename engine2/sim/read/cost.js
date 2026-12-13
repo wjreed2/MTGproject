@@ -255,7 +255,9 @@ function freeAlt(a) {
 }
 /** T22: "You may pay {B} rather than pay this spell's mana cost if there are thirteen or more creatures on the battlefield"
  *  (Blasphemous Edict): the data's 'other' alternative, a mana cost with its condition written after. */
-function otherManaAlt(a) { const cost = trim(a.cost || ''); return a.name === 'other' && /^(\{[^}]+\})+$/.test(cost) && !/^\{0\}$/.test(cost) && !!(a.condition && a.condition.text) && /^you may pay (?:\{[^}]+\})+ rather than pay this spell'?s mana cost if /i.test(trim(a.text || '').replace(/’/g, "'")); }
+function otherManaAlt(a) { const cost = trim(a.cost || ''); if (a.name === 'other' && /^(\{[^}]+\})+$/.test(cost) && !/^\{0\}$/.test(cost) && !(a.condition && a.condition.text) && /^you may pay (?:\{[^}]+\})+ rather than pay this spell'?s mana cost\.?$/i.test(trim(a.text || '').replace(/’/g, "'"))) return true;   // T174: no condition (Baleful Mastery, the Bringers)
+  return otherManaAlt0(a); }
+function otherManaAlt0(a) { const cost = trim(a.cost || ''); return a.name === 'other' && /^(\{[^}]+\})+$/.test(cost) && !/^\{0\}$/.test(cost) && !!(a.condition && a.condition.text) && /^you may pay (?:\{[^}]+\})+ rather than pay this spell'?s mana cost if /i.test(trim(a.text || '').replace(/’/g, "'")); }
 /** A Trap-like mana cost paid instead ("If …, you may pay {U} rather than pay this spell's mana cost"). */
 function manaAlt(a) {
   const cost = trim(a.cost || '');

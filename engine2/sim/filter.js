@@ -1596,7 +1596,17 @@ function evalRd(g, rd, ctx, src) {
       const h = o.home || g, i = (h.you.castLog || []).findIndex(e => e.def === o.def);
       return i >= 0 && i + 1 === rd.n;
     }
+    case 'alt_paid': { const o = src; return !!(o && o.altPaid && o.altPaid === rd.cost); }   // T174 (Game#cast obj.altPaid)
     case 'shares_ctype': {   // kinship: the card it is about shares a creature type with this creature (changeling: every type)
+      if (rd.yours) {   // T174: shares one with any creature you control (Descendants' Path)
+        const o = itOf(g, ctx, src); if (!o) return undefined;
+        if (!o.def.isCreature || (rd.type !== 'creature' && !o.def.types.has(rd.type))) return false;
+        const ch = x => !!(x.def.keywords && x.def.keywords.has('changeling'));
+        const mine = g.you.battlefield.filter(x => x !== o && g.isCreature(x));
+        if (!mine.length) return false;
+        const a = ch(o) ? 'all' : (o.def.subLc || []);
+        return mine.some(x => { const b = ch(x) ? 'all' : subsOf(g, x); if (a === 'all') return b === 'all' || b.length > 0; if (b === 'all') return a.length > 0; return a.some(t => b.includes(t)); });
+      }
       const o = itOf(g, ctx, src); if (!o || !src || o === src) return o ? false : undefined;
       const ct = (x, sub) => !!(x.def.isCreature || x.def.types.has('kindred') || x.def.types.has('tribal')) && (x.def.keywords && x.def.keywords.has('changeling') ? 'all' : sub);
       const a = ct(o, (o.def.subLc || []).slice()), b = ct(src, src.zone === 'battlefield' ? subsOf(src.home || g, src) : (src.def.subLc || []).slice());
@@ -1672,6 +1682,7 @@ function evalRd(g, rd, ctx, src) {
         : rd.v === 'exiled' ? (ctx.exiled || ctx.removedAll ? (ctx.exiled || []).concat((ctx.removedAll || []).filter(o => o.zone === 'exile' && !(ctx.exiled || []).includes(o))) : ctx.exiledWay && ctx.exiledWay.length ? ctx.exiledWay : null)   // (T18: an exile form that records only exiledWay, Agatha's Soul Cauldron's target card from a graveyard)
         : rd.v === 'revealed' ? ctx.revealed : rd.v === 'sacrificed' ? ctx.sacrificedAll : rd.v === 'damaged' ? ctx.dealtTo
         : rd.v === 'countered_ab' ? ctx.counteredAb : rd.v === 'entered' ? ctx.enteredWay
+        : rd.v === 'returned' ? (ctx.removedAll || ctx.last ? [...new Set([].concat(ctx.removedAll || [], ctx.last || []))].filter(o => o && o.def && o.zone === 'hand' && !(rd.other && o === (src || ctx.src))) : null)   // T171 (Arid Archway)
         : rd.v === 'put' ? (ctx.enteredWay || ctx.putWay || ctx.last ? [].concat(ctx.enteredWay || ctx.putWay || ctx.last).filter(o => o && o.def && o.zone === 'battlefield') : null) : null;   // T97: "is put onto the battlefield this way"    // P33h: the permanents whose abilities the counter before countered
       if (!rec) return ctx.prevDid === false ? false : undefined;   // the step did nothing; no record at all: unread at use
       const RDI = require('./read/discard');

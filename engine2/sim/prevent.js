@@ -266,6 +266,7 @@ function apply(g, n, src, rec, info) {
     g.note(`    ${take === n ? 'the' : take} damage to ${nameOf(g, rec)} is prevented${sh.obj && sh.obj.def ? ' (' + sh.obj.def.name + ')' : ''}`);
     n -= take;
     rider(g, sh, take, src, rec);
+    if (rec.pl && !rec.obj && rec.pl.emit) rec.pl.emit('damage_prevented', { controller: 'you', amount: take, src });   // T171: "Whenever damage that would be dealt to you is prevented" (Selfless Squire)
   }
   return n;
 }

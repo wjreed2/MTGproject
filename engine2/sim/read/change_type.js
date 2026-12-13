@@ -319,6 +319,9 @@ function readAbility(a, def) {
     { const T0 = (a.text || '').length, sib0 = []; walk(a.effects, x => sib0.push(x)); let m0;
       // Animate Dead: the return and the attach beside it are that change
       if (/^it loses "enchant creature card in a graveyard" and gains "enchant creature put onto the battlefield with (?:this aura|~)\.?"$/.test(own) && sib0.some(x => x.op === 'reanimate')) { put(e, { form: 'by', by: 'aura_swap', _t: T0 }); continue; }
+      // Necromancy: "it becomes an Aura with "enchant creature put onto the battlefield with <this card>."" beside the return and
+      // an "attach this enchantment to it": the attach (read/attach.js asAura) is that change
+      if (/^it becomes an aura with "enchant creature put onto the battlefield with [^"]+\.?"$/.test(own) && sib0.some(x => x.op === 'reanimate') && sib0.some(x => x.op === 'attach' && /^attach this enchantment to it\b/i.test(String(x.text || '').trim()))) { put(e, { form: 'by', by: 'aura_swap', _t: T0 }); continue; }
       // New Blood: one creature type of the creature just taken is replaced on its type line (612)
       if ((m0 = /^change the text of (?:that creature|it) by replacing all instances of one creature type with ([a-z]+)$/.exec(own))) { put(e, { form: 'text_change', to: m0[1], _t: T0 }); continue; }
       // Moonbow Illusionist: the basic land type chosen as the ability resolves (the `choose` effect beside it), 305.7
