@@ -152,5 +152,43 @@ person('Go-Shintai of Hidden Cruelty: the person pays {1}; Elves is the only leg
   noGap(H, L);
 });
 
-console.log(`sim-part-t201: ${passed} passed, ${failed} failed`);
+// -- Adventurous Impulse: "… You may reveal a creature or land card from among them and put it into your hand. Put the rest on the bottom …" --
+const stack3 = (H, s, names) => { const lib = H.G(s).you.library, top = names.map(nm => lib.find(x => x.def.name === nm)); for (const c of top) lib.splice(lib.indexOf(c), 1); lib.unshift(...top); return lib; };
+row('Adventurous Impulse: one of Hill Giant / Island to hand, the other two on the bottom', (H, a, d, e, L) => {
+  const lib = stack3(H, a, ['Hill Giant', 'Island', 'Lightning Bolt']); H.G(a).move(H.find(a + ':Adventurous Impulse'), 'hand'); const n0 = lib.length;
+  H.cast(a + ':Adventurous Impulse', {});
+  const hand = H.z(a, 'hand');
+  check(L + ': a creature or land to hand', hand.length === 1 && /^(Hill Giant|Island)$/.test(hand[0]), hand);
+  check(L + ': the other two on the bottom', lib.length === n0 - 1 && lib.slice(-2).map(x => x.def.name).includes('Lightning Bolt'), lib.slice(-2).map(x => x.def.name));
+  check(L + ': d and e hands empty', H.z(d, 'hand').length === 0 && H.z(e, 'hand').length === 0);
+  noGap(H, L);
+});
+person('Adventurous Impulse: the person picks Hill Giant', (H, L) => {
+  const lib = stack3(H, 'me', ['Hill Giant', 'Island', 'Lightning Bolt']);
+  H.ans.search = 'Hill Giant';
+  H.cast('me:Adventurous Impulse', {});
+  check(L + ': Hill Giant in hand', H.z('me', 'hand').join() === 'Hill Giant', [H.z('me', 'hand'), H.asked]);
+  check(L + ': Island and Lightning Bolt on the bottom', lib.slice(-2).map(x => x.def.name).sort().join() === 'Island,Lightning Bolt', lib.slice(-2).map(x => x.def.name));
+  noGap(H, L);
+});
+// -- Lantern of Insight: "{T}, Sacrifice this artifact: Target player shuffles." --
+const order = (H, s) => H.G(s).you.library.map(x => x.def.name).join();
+row("Lantern of Insight: d's library shuffled; a's and e's untouched", (H, a, d, e, L) => {
+  H.put(a + ':Lantern of Insight'); const la = order(H, a), ld = order(H, d), le = order(H, e), nd = H.G(d).you.library.length;
+  check(L + ': activated', H.activate(a + ':Lantern of Insight', 0, { aim: 'player:' + d }) === true);
+  check(L + ': d shuffled, nothing lost', order(H, d) !== ld && H.G(d).you.library.length === nd, H.log(/shuffle/, 2));
+  check(L + ': a and e not shuffled', order(H, a) === la && order(H, e) === le);
+  check(L + ': Lantern sacrificed', H.z(a, 'graveyard').includes('Lantern of Insight'));
+  noGap(H, L);
+});
+person('Lantern of Insight: the person targets op2', (H, L) => {
+  H.put('me:Lantern of Insight'); const l2 = order(H, 'op2'), l1 = order(H, 'op');
+  H.ans.target_player = 'op2';
+  H.activate('me:Lantern of Insight');
+  check(L + ': asked for a target player', H.asked.some(q => /^target_player/.test(q)), H.asked);
+  check(L + ': op2 shuffled, op not', order(H, 'op2') !== l2 && order(H, 'op') === l1);
+  noGap(H, L);
+});
+
+console.log(`sim-part-t201:${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

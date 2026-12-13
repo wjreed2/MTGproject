@@ -4602,6 +4602,14 @@ const OPS = {
       if (!o || o.zone !== 'battlefield' || !(o.home || g).isCreature(o)) { g.note('    the target creature is gone: nothing to search for'); return false; }
       ctx.sameTarget = o;
     }
+    // T201: "Target player shuffles." (Lantern of Insight): the player chosen as it goes on the stack, still a legal target
+    if (rd.form === 'shuffle' && rd.tp) {
+      const p = g.table ? chosenPlayer(g, e, ctx) : { self: true };
+      if (ctx.announcing) return false;
+      const h = p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null);
+      if (!h || !playerLegal(g, p, ctx.src)) { g.note('    the target player is gone or no longer a legal target'); return false; }
+      h.shuffle(h.you.library); h.dirty(); g.note(`    ${h.name} shuffles the library`); return true;
+    }
     if (rd.form === 'replace' || ctx.announcing) return false;
     // T101: a later "search … for up to three … instead of two" under a condition (read/search_library.js insteadOfN, Nissa's
     // Pilgrimage's spell mastery, another static line of the spell): with that condition true this search is replaced by it
