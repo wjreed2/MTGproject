@@ -60,6 +60,9 @@ function classify(rec) {
   if (e.op === 'put_counter' && effs.every(x => x.op === 'put_counter') && effs.every(x => { const rd = RPC.read(x, a, null, 'replacement'); return rd && !rd.unread && (rd.form === 'modify' || rd.form === 'enters_extra'); })) return { kind: 'counter_rd' };
   // "If you would lose unspent mana, that mana becomes colorless instead" (Kruphix; Omnath, Locus of All: black): read/add_mana.js persists().
   if (ev === 'lose_unspent_mana' || /would lose unspent mana/.test(text)) { const p = RM.persists(text, 'mana_persists'); return p && p.into ? { kind: 'mana_persists', colors: null, into: p.into } : null; }
+  // T169: "the first time you would create one or more tokens each turn, you may instead create … copies of equipped creature /
+  // enchanted permanent" (read/copy_permanent.js form 'first_tokens'): Game#rules tokenCopyFirst, effects.js makeTokens
+  if (effs.length === 1 && e.op === 'copy_permanent') { let r = null; try { r = require('./copy_permanent').read(e, a, null); } catch (_) { r = null; } if (r && r.form === 'first_tokens' && !r.unread) return { kind: 'token_copy_first', hostCreature: r.hostCreature }; }
   // Token replacements (Doubling Season, Ojer Taq, Chatterfang, Academy Manufactor, Draconic Visitor …) are read by
   // read/create_token.js (rd.form 'modify', rd.mod); Game#rules collects them, effects.js makeTokens applies them.
   if (e.op === 'create_token' || (!effs.length && /\btokens? would be created\b|\bwould create\b[^,]*\btokens?\b/.test(text))) {

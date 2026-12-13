@@ -8279,6 +8279,20 @@ function makeTokens(g, def, n, rd, ctx, base) {
     if (!x) break; seen.add(x);
     g.note(`    ${def.name} token${n > 1 ? 's' : ''} become${n > 1 ? '' : 's'} ${x.token.name}`); def = tokenDef(x.token);
   }
+  // T169 (614.1a): "the first time you would create one or more tokens each turn, you may instead create that many tokens that are
+  // copies of equipped creature / enchanted permanent" (Game#rules tokenCopyFirst): only the turn's first creation is offered
+  if (n > 0 && (rules.tokenCopyFirst || []).length && g.tokFirstKey !== g.turnKey) {
+    for (const f of rules.tokenCopyFirst) {
+      const host = f.obj.attachedTo;
+      if (!host || host.zone !== 'battlefield' || (f.hostCreature && !(host.home || g).isCreature(host))) continue;
+      const cd = copiableOf(host), worth = (cd.mv || 0) > (def.mv || 0) || (cd.hasPT && (!def.hasPT || (cd.basePower || 0) + (cd.baseToughness || 0) > (def.basePower || 0) + (def.baseToughness || 0)));
+      const ask = `${f.obj.def.name}: create copies of ${host.def.name} instead of ${def.name}`;
+      const yes = g.pilot && g.pilot.chooseMay ? g.pilot.chooseMay(g, Object.assign({}, ctx, { mayWorth: worth }), ask) : worth;
+      if (!yes) break;
+      g.note(`    ${def.name} token${n > 1 ? 's' : ''} become${n > 1 ? '' : 's'} cop${n > 1 ? 'ies' : 'y'} of ${host.def.name} (${f.obj.def.name})`);
+      def = cd; break;
+    }
+  }
   n *= g.tokenMultFor(def);
   if (n > MAX_TOKENS_PER_EFFECT) { n = MAX_TOKENS_PER_EFFECT; g.skip(cardName(ctx), 'token count capped at ' + MAX_TOKENS_PER_EFFECT); }
   const attacking = rd.attacking && g.combat ? rd.attacking : null;
