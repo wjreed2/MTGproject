@@ -7777,7 +7777,8 @@ function removal(g, e, ctx, act) {
 function pickLooked(g, e, rd, ctx) {
   const looked = (ctx.revealed || (ctx.last && ctx.last.length && ctx.last.every(o => o.zone === 'library') ? ctx.last : null) || []).filter(o => o.zone === 'library' && g.you.library.includes(o));
   let picks = [];
-  if (rd.form === 'that') {
+  if (rd.form === 'that' && rd.hits) picks = (ctx.revealHits || []).filter(o => looked.includes(o));   // T138: "put those land cards …": every card the reveal-until found
+  else if (rd.form === 'that') {
     const c = ctx.revealHit && looked.includes(ctx.revealHit) ? ctx.revealHit : looked.length === 1 ? looked[0] : null;
     if (!c) return false;
     if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, { src: ctx.src }, 'put ' + c.def.name + (rd.to === 'hand' ? ' into your hand' : ' onto the battlefield'))) picks = [];

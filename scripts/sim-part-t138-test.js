@@ -185,5 +185,53 @@ for (const [owner, victim, ai] of [['me', 'op2', false], ['op', 'me', true], ['o
   });
 }
 
+// ── "reveal cards from the top of your library until you reveal two land cards. Put those land cards onto the battlefield tapped
+// and the rest on the bottom of your library in a random order" (read/search_library.js pickWords 'that' hits) ──
+for (const card of ['Skyserpent Seeker', 'U.S.S. Voyager, Lone Wanderer']) for (const owner of SEATS) {
+  const d = { me: ['Opt', 'Shock'], op: ['Opt', 'Shock'], op2: ['Opt', 'Shock'] }; d[owner] = d[owner].concat([card, 'Lightning Bolt']);
+  row(`${card} WHO (${owner}'s): two lands from ${owner}'s library onto ${owner}'s battlefield tapped, the rest to ${owner}'s bottom`, d, owner !== 'me', (H, L) => {
+    const lib = H.G(owner).you.library;
+    const order = ['Opt', 'Forest', 'Shock', 'Island', 'Lightning Bolt'].map(n => { const o = lib.find(x => x.def.name === n); lib.splice(lib.indexOf(o), 1); return o; });
+    lib.unshift(...order);
+    const others = SEATS.filter(s => s !== owner), o0 = Object.fromEntries(others.map(s => [s, H.z(s, 'library').join() + '|' + H.bf(s).join()]));
+    const lands0 = H.G(owner).bf.filter(o => o.def.isLand).length;
+    if (card === 'Skyserpent Seeker') { H.put(owner + ':' + card); H.activate(owner + ':' + card, 0, { pool: ['C', 'C', 'C', 'C'] }); }
+    else { H.put(owner + ':' + card, 'hand'); H.cast(owner + ':' + card); }
+    const bf = H.G(owner).bf, nl = bf.filter(o => o.def.isLand);
+    check(L + ': Forest and Island entered, tapped', ['Forest', 'Island'].every(n => bf.some(o => o.def.name === n && o.tapped)) && nl.length === lands0 + 2, H.bf(owner));
+    const z = H.z(owner, 'library');
+    check(L + ': Opt and Shock on the bottom', z.slice(-2).sort().join() === 'Opt,Shock', z.slice(-3));
+    check(L + ': Lightning Bolt (after the second land) now on top', z[0] === 'Lightning Bolt', z.slice(0, 2));
+    for (const s of others) check(L + `: ${s} untouched`, H.z(s, 'library').join() + '|' + H.bf(s).join() === o0[s]);
+    if (card === 'Skyserpent Seeker') check(L + ': +1/+1 counter', H.ctr(owner + ':' + card) === 1);
+    const gaps = H.skips().filter(x => !/K7d keyword \(station\)/.test(x));   // (station's own load note, keyword:station's part)
+    check(L + ': no gaps', gaps.length === 0, gaps);
+  });
+}
+
+// ── "Target opponent / player reveals their hand. You choose a [nonland] card from it. That player discards that card." (read/
+// choose.js form 'by' discard: the discard's caster pick from that player's revealed hand) ──
+for (const card of ['Coercion', 'Unmask']) for (const [caster, victim, ai] of [['me', 'op', false], ['op', 'op2', true], ['op2', 'me', true]]) {
+  const d = { me: ['Opt', 'Shock', 'Forest'], op: ['Opt', 'Shock', 'Forest'], op2: ['Opt', 'Shock', 'Forest'] }; d[caster] = d[caster].concat([card]);
+  row(`${card} WHO (${caster} at ${victim}): ${caster} chooses, ${victim} discards; the third seat untouched`, d, ai, (H, L) => {
+    for (const n of ['Opt', 'Shock', 'Forest']) H.put(victim + ':' + n, 'hand');
+    const third = SEATS.find(s => s !== caster && s !== victim); for (const n of ['Opt', 'Shock']) H.put(third + ':' + n, 'hand');
+    H.put(caster + ':' + card, 'hand');
+    const pickName = card === 'Unmask' ? 'Shock' : 'Forest';
+    if (!ai) { H.ans.target_player = victim; H.aimPlayer = null; }
+    const want = pickName;
+    for (const s of SEATS) { if (!ai && s === 'me') continue; const g = H.G(s); g.pilot.chooseFromHand = (gg, owner, pool, n) => pool.filter(o => o.def.name === want).slice(0, n).concat(pool.filter(o => o.def.name !== want)).slice(0, n); }
+    if (!ai) H.ans.cards = [want];
+    H.cast(caster + ':' + card, { aim: 'player:' + victim });
+    const hand = H.z(victim, 'hand'), gy = H.z(victim, 'graveyard');
+    check(L + `: ${victim} discarded one card`, hand.length === 2 && gy.length === 1, { hand, gy });
+    if (card === 'Unmask') check(L + ': not a land (nonland)', gy[0] !== 'Forest', gy);
+    check(L + `: ${third}'s hand untouched`, H.z(third, 'hand').length === 2, H.z(third, 'hand'));
+    check(L + `: ${caster} discarded nothing`, !H.z(caster, 'graveyard').some(n => n !== card), H.z(caster, 'graveyard'));
+    if (!ai) check(L + ': the person (the caster) was asked for the card, from op\'s hand', H.asked.some(q => /Opt/.test(q) && /Shock/.test(q)), H.asked.slice(-4));
+    check(L + ': no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
 console.log(`sim-part-t138: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

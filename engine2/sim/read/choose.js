@@ -136,6 +136,16 @@ function readWords(w, e, a, def) {
   // "While voting, you may vote an additional time" (701.38d, read/vote.js extraOf): nothing of their own to do
   if (/\beach (?:player|opponent) (?:secretly )?votes for\b/.test(t) && a && require('./vote').of(a.text) && !require('./vote').of(a.text).unread) return { form: 'vote' };
   if (/^you (?:may vote an additional time|get an additional vote)$/.test(t)) return { form: 'vote_extra' };
+  // T138: "Target opponent reveals their hand. You choose a [nonland] card from it. That player discards that card." (Coercion,
+  // Unmask): the choice is the discard's after it (read/discard.js rd.caster: you choose, from that player's revealed hand;
+  // rd.cf the kind), filed here as its own sentence
+  { const cm = /^you choose (a|an) (nonland )?card from it$/.exec(t);
+    if (cm && a && Array.isArray(a.effects)) {
+      const i = a.effects.indexOf(e), nx = i >= 0 ? a.effects[i + 1] : null, pv = i > 0 ? a.effects[i - 1] : null;
+      let dr = null; try { dr = nx && nx.op === 'discard' ? require('./discard').read(nx, a, def) : null; } catch (_) { dr = null; }
+      const nonland = !!(dr && dr.cf && (dr.cf.notTypes || []).includes('land'));
+      if (pv && pv.op === 'reveal' && dr && !dr.unread && dr.caster && dr.n === 1 && nonland === !!cm[2] && (!dr.cf || nonland && Object.keys(dr.cf).length === 1)) return { form: 'by', by: 'discard' };
+    } }
   // T138: "At the beginning of combat on your turn, choose an opponent at random. <This creature> attacks that player this
   // combat if able" (Raving Dead, Ruhan of the Fomori, Knight Rampager): the random pick is the next effect's, the must_attack
   // restriction read as attack_at 'random_opp' (effects.js picks among its controller's living opponents with the game's rng)

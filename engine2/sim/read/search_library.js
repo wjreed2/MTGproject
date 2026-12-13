@@ -326,6 +326,14 @@ function pickWords(s, rd) {
   }
   if (/^(?:you may )?shuffle your library$/.test(s)) { rd.form = 'shuffle'; return rd; }
   if (/^if you search your library this way, shuffle$/.test(s)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
+  // T138: "Reveal cards from the top of your library until you reveal two land cards. Put those land cards onto the battlefield
+  // tapped and the rest on the bottom of your library in a random order" (Skyserpent Seeker, U.S.S. Voyager): the cards the
+  // reveal-until found (ctx.revealHits), all of them (form 'that', hits)
+  if ((m = /^(?:then )?put those ([a-z]+) cards (into your hand|onto the battlefield(?: tapped)?)( and the rest on the bottom of your library in (?:a random|any) order)?$/.exec(s))) {
+    const d = descOf(m[1]);
+    if (d && !d.any) { rd.form = 'that'; rd.hits = true; const z = zoneOf(m[2]); rd.to = z.to; rd.tapped = !!z.tapped; rd.may = false;
+      rd.rest = m[3] ? (/random/.test(m[3]) ? 'bottom_random' : 'bottom_any') : null; return rd; }
+  }
   if ((m = /^(?:then )?(?:and )?(?:you may )?put (?:that card|it) (into your hand|onto the battlefield(?: tapped)?)( and the rest on the bottom of your library in (?:a random|any) order)?$/.exec(s))) {
     rd.form = 'that'; const z = zoneOf(m[1]); rd.to = z.to; rd.tapped = !!z.tapped; rd.may = /you may/.test(s);
     rd.rest = m[2] ? (/random/.test(m[2]) ? 'bottom_random' : 'bottom_any') : null; return rd;
