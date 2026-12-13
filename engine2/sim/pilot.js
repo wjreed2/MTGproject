@@ -830,6 +830,7 @@ function makePilot(options) {
     if (held(g, obj)) return 35;                                // a response: worth keeping though never cast in a main phase
     const pr = priority(g, obj);
     if (pr <= 0) return 1;
+    if (obj.zone === 'battlefield') return pr;                  // T160: a permanent already in play is not waiting on mana (Single Combat kept Hill Giant over Serra Angel)
     return pr - Math.max(0, d.mv - (lands + 2)) * 6;            // cards we cannot cast soon are worth less
   }
 

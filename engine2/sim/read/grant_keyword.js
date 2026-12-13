@@ -134,6 +134,10 @@ function read(e, a, def) {
 
   // Who: the thing this ability just made ("That token gains haste", "Create a token … It gains haste")
   if (/\b(it|that token|those tokens|the token|except it)\b/i.test(text) || (/^that creature gains\b/i.test(text) && (!f || /^that creature$/i.test(norm(f.text))))) rd.lastRef = true;
+  // T152: no words of its own and the data's object is "the created token(s)" (Windcrag Siege: "create a 1/1 red Goblin creature
+  // token. It gains lifelink and haste"): what the ability just made. Before, a token of that subtype was a target chosen as the
+  // trigger went on the stack, before the token existed: nothing gained the keyword.
+  if (!text && f && /^the created tokens?$/i.test(norm(f.text))) rd.lastRef = true;
   if (!f && /^(it|return it|they|return them)\b/i.test(text)) rd.revived = true;
   // "It …" / "That creature …" with no "target": the object an earlier clause targeted, when there was one (effects.js isAnaphor)
   // (a mode's name first, "Standoff — It gains double strike", Jin Sakai: the words after it)

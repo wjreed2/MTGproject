@@ -1230,7 +1230,10 @@ function setRetarget(g, pick) {
   if (!isPlayerAim(to)) ig.becameTargets([to], it.kind === 'spell' ? it.obj : null, c);   // the new target becomes a target of that spell or ability
 }
 /** "Permanents you control gain hexproof" (Surge of Salvation): every permanent of the filter, not only creatures. */
-const permWide = e => { const f = e && e.target && e.target.object; return !!(f && f.all && (f.types || []).map(x => String(x).toLowerCase()).includes('permanent')); };
+// T156: also a TARGETED keyword grant whose object names only noncreature permanent types ("Target permanent gains hexproof and
+// indestructible", Blacksmith's Skill): a Sol Ring is a legal target, and the grant must land on it (before, creatures only: nothing)
+const permWide = e => { const f = e && e.target && e.target.object; const ts = ((f && f.types) || []).map(x => String(x).toLowerCase());
+  return !!(f && ts.length && (f.all ? ts.includes('permanent') : !ts.includes('creature') && ts.every(x => /^(permanent|artifact|enchantment|land|planeswalker|battle)$/.test(x)))); };
 /**
  * Where put_counter's counters go, for the forms whose "on what" the reader named (rd.onto): this permanent, the permanent
  * the trigger is about, what the effect before it targeted or made, or targets (chosen on the stack: a move's "second
@@ -1435,6 +1438,10 @@ function ownTargets(g, e, ctx, opts) {
   // "Equipped creature gets +2/+2 until end of turn" with no object in the data (Umezawa's Jitte): the creature it is on.
   if (!f && /^(?:equipped|enchanted) creature\b/i.test(String(e.text || '').trim()) && ctx.src && ctx.src.zone === 'battlefield')
     return untargeted(ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' && (ctx.src.attachedTo.home || g).isCreature(ctx.src.attachedTo) ? [ctx.src.attachedTo] : []);
+  // T152: "Creatures you control get +1/+0 until end of turn" with no object in the data (Castle Embereth): every creature you
+  // control ("Other creatures you control": not the source). Before, the bare path below fell back to the source (a land): nothing.
+  if (!f && /^(other )?creatures you control (?:get|gain|have)\b/i.test(String(e.text || '').trim()))
+    return untargeted(pool().filter(o => !(/^other\b/i.test(String(e.text).trim()) && o === ctx.src)));
   if (bare) {
     // "it gets…" — the object the trigger is about, else the source itself.
     if (!f && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && ctx.evt.obj !== ctx.src && (!creatureOnly || g.isCreature(ctx.evt.obj))
@@ -6182,6 +6189,15 @@ const OPS = {
         for (const o of ctx.vowed) o.vowAgainst = { by: g, counter: vc[1].toLowerCase() };
         return ctx.vowed.length > 0;
       } }
+    // T160: "If a player does, creatures that player controls can't attack you or planeswalkers you control until your next
+    // turn" (Orzhov Advokist): every player who put the counters is barred, creatures entering later too, until this
+    // player's next turn begins (Game#mayAttackAt vowBar). Before, nothing held it (a silent no-op).
+    if (rd.form === 'vow' && ctx.vowed && g.table && rd.dur === 'next_turn' && /^if a player does$/i.test(String((e.condition && e.condition.text) || '').trim())) {
+      if (ctx.announcing) return false;
+      const seq = g.turnSeq || 0;
+      for (const h of new Set(ctx.vowed.map(o => g.table.games.find(v => v.bf.includes(o)) || null).filter(Boolean))) if (h !== g) (h.vowBar = (h.vowBar || []).filter(b => (b.by.turnSeq || 0) === b.seq)).push({ by: g, seq });
+      return ctx.vowed.length > 0;
+    }
     if (rd.form === 'goad') return OPS.goad(g, e, ctx);   // pre-v7 goad as a restriction
     // "Players can't cast creature or planeswalker spells until the end of your next turn" (Single Combat).
     if (rd.form === 'cast_ban_next' && g.table) {
@@ -7392,6 +7408,9 @@ function tapUntap(g, e, ctx, rd, picks, verb) {
   for (const o of tapped) (o.home || g).tappedNow([o]);
   for (const o of untapped) (o.home || g).untappedNow([o]);
   if (verb === 'untap' && rd.removeCombat) { for (const o of picks) if (o && o.zone === 'battlefield' && o.attacking) { removeFromCombat(g, o); did = true; } ctx.last = picks.filter(o => o && o.zone === 'battlefield'); }   // (as remove_combat does: "Gain control of that creature", Disharmony)   // T145: "untap it and remove it from combat" (read/untap.js removeCombat)
+  // T160: "Untap all attacking creatures and goad them" (Take the Bait): "them" is every creature the clause named, tapped
+  // or not (the goad found no ctx.last and goaded nothing)
+  if (!rd.removeCombat && / and [a-z]+ (?:them|it)\b/.test(String(rd.words || ''))) ctx.last = picks.filter(o => o && o.zone === 'battlefield');
   if (tapped.length) g.note(`    tap ${tapped.slice(0, 4).map(o => (o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name).join(', ')}${tapped.length > 4 ? ' and ' + (tapped.length - 4) + ' more' : ''}${freeze ? ' (stays tapped through the next untap)' : ''}`);
   if (untapped.length) g.note(`    untap ${untapped.slice(0, 4).map(o => (o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name).join(', ')}${untapped.length > 4 ? ' and ' + (untapped.length - 4) + ' more' : ''}`);
   return did || (freeze && picks.length > 0);
