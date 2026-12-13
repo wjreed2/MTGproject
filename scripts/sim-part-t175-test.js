@@ -99,6 +99,14 @@ const ROWS = [
     H.activate(a + ':The Black Gate', 0, { pool: ['C', 'B'], aim: a + ':Hill Giant' });
     return 'blocks ' + H.t.canBlock(H.G(d), H.ref(d + ':Serra Angel').o, H.G(a), H.ref(a + ':Hill Giant').o); },
     () => 'blocks true'],
+  // Ezuri's Predation: "For each creature your opponents control, create a 4/4 green Phyrexian Beast creature token. Each of those
+  // tokens fights a different one of those creatures."
+  ['Ezuri\'s Predation: three opposing creatures (two seats), three Beasts; Giant and Angel die, the Dragon lives; the caster\'s own Drake is not fought', (H, a, d, e) => {
+    H.put(d + ':Hill Giant'); H.put(d + ':Serra Angel'); H.put(e + ':Shivan Dragon'); H.put(a + ':Wind Drake');
+    const nl = s => H.bf(s).filter(n => !/^(?:Forest|Plains|Island|Swamp|Mountain)/.test(n)).join(',');
+    H.cast(a + ":Ezuri's Predation");
+    return a + ' ' + nl(a) + ' | ' + d + ' ' + nl(d) + ' | ' + e + ' ' + nl(e) + ' dragon damage ' + (H.ref(e + ':Shivan Dragon').o || {}).damage; },
+    (a, d, e) => a + ' Wind Drake,Phyrexian Beast | ' + d + '  | ' + e + ' Shivan Dragon dragon damage 4'],
 ];
 const PERSON = [
   ['Desperate Ritual (person): I splice it onto Lava Spike and get {R}{R}{R}', () => {

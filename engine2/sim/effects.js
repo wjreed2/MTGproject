@@ -3112,6 +3112,7 @@ const OPS = {
     if (!T) return false;
     const rd = fightOf(e, ctx);
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'fight: ' + rd.unread); }
+    if (rd.form === 'by') return false;   // T175: done by the effect that holds it (repeat_for_each 'token_fight_each')
     const pw = o => Math.max(0, (o.home || g).chars(o).power);
     const isCr = o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o);
     const own = g.bf.filter(o => g.isCreature(o));
@@ -5871,6 +5872,19 @@ const OPS = {
     // the forms runList acts on itself (shares_type, colour_counter, removed_ctl_token) never reach here
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
     const sub0 = (e.sub || [])[0];
+    if (rd.form === 'token_fight_each') {                                         // T175: Ezuri's Predation
+      if (ctx.announcing) return false;
+      const foes = g.livingOpps().flatMap(p => (p.game ? p.game.bf.filter(o => p.game.isCreature(o)) : []));
+      const made = [];
+      for (let i = 0; i < foes.length; i++) { const had = new Set(g.bf); OPS.create_token(g, sub0, ctx); made.push(g.bf.filter(o => !had.has(o) && o.isToken && g.isCreature(o))); }
+      // each token fights a different one of those creatures (701.14): a token of each batch with the creature it was made for
+      const pw = o => Math.max(0, (o.home || g).chars(o).power), on = o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o);
+      let n = 0;
+      for (let i = 0; i < foes.length; i++) { const t = made[i][0], f = foes[i]; if (!on(t) || !on(f)) continue;
+        const fwd = pw(t), back = pw(f); g.note(`    ${t.def.name} fights ${f.home && f.home !== g ? f.home.name + "'s " : ''}${f.def.name}`);
+        (t.home || g).damageCreature(f, fwd, t); (f.home || g).damageCreature(t, back, f); n++; }
+      g.dirty(); return made.some(x => x.length) || n > 0;
+    }
     if (rd.form === 'again') {                                                   // T29: Another Round
       if (ctx.announcing) return false;
       const k = rd.times === 'x' ? Math.max(0, ctx.x != null ? ctx.x : (ctx.src && ctx.src.xPaid) || 0) : rd.times;
