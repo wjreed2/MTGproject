@@ -315,6 +315,32 @@ function notATarget(e, a) {
   } catch (_) { return false; }
   return false;
 }
+// T170 (12 Dec), target_invented:
+//  - a granted trigger 'Whenever this creature deals [combat] damage to a player / an opponent, that player …' (an Aura's or a
+//    spell's / loyalty ability's quoted ability: Helm of the Ghastlord, Driven // Despair, Vraska, Scheming Gorgon): the granted
+//    ability is a triggered ability once it is on the creature (read/grant_ability.js st.kind 'grant_trigger'), and "that
+//    player" is the player its event names, as rf1 reads for a printed trigger. Only when the quoted head is that damage event
+//    and the effect's clause names that player (no each / chosen player).
+//  - "<each opponent / that player> faces a villainous choice — A, or B" (701.56; read/modal.js form 'villain'): each player
+//    facing it chooses as it resolves and is "that player" / "that opponent" in the option (effects.js modal 'villain'); never
+//    a target (Missy, Dr. Eggman). Only when the reader reads the modal as 'villain'.
+//  Proven: scripts/sim-part-t170-test.js (three seats: only the damaged / facing player discards, takes the damage, loses).
+const GRANT_DMG_HEAD = /^(?:when|whenever) (?:this creature|enchanted creature|equipped creature|it) deals (?:combat )?damage to (?:a player|an opponent)\b,\s*(.*)$/;
+function grantedEventPlayer(e, a) {
+  for (const gr of deep(a.effects || [])) {
+    if (!gr || gr.op !== 'grant_ability' || !gr.granted || gr.granted.kind !== 'triggered' || !deep(gr.sub || []).includes(e)) continue;
+    const m = GRANT_DMG_HEAD.exec(String(gr.text || '').toLowerCase().trim());
+    if (m && /^(?:that player|they)\b/.test(m[1]) && !/\beach (?:opponent|player)\b|\bchooses? (?:an? )?(?:opponent|player)\b|\btarget\b/.test(m[1])) return true;
+  }
+  return false;
+}
+const RMOD = require(path.join(ROOT, 'engine2', 'sim', 'read', 'modal'));
+function villainFace(e, a) {
+  try {
+    const b = JSON.parse(JSON.stringify(a));
+    return (a.effects || []).some((m, i) => m && m.op === 'modal' && m.modes && (m === e || deep([].concat(...m.modes.options.map(o => [].concat(o)))).includes(e)) && (() => { const rd = RMOD.read(b.effects[i], b, {}); return !!rd && rd.form === 'villain'; })());
+  } catch (_) { return false; }
+}
 // t33 (12 Dec), effect_type: "If you cast a spell this way, you may spend mana as though it were mana of any type to cast it"
 // / "mana of any type can be spent to cast those spells" filed as a cost_reduction: read/cost.js reads it as the rider of the
 // same ability's play_from_zone permission (rd.anyMana; Game#spendAnyFor at cast time, 609.4b), not a cut. Only when that
@@ -706,7 +732,7 @@ function checkFace(face, oracle, kwNames) {
     if (a.kind === 'triggered' && ev === 'draw' && /\bconnives?\b/.test(al) && !/\bdraws?\b/.test(al)) W('trigger_event', `draw, but the words say "connives": ${at.trim().slice(0, 90)}`);
     if (a.kind === 'triggered' && ev && !['saga_chapter'].includes(ev) && !kwLine && !/^\s*to solve\b/.test(al) && !/\b(?:when|whenever|at the beginning|at end|at the end|after)\b/.test(al) && !untapStep(a) && !curseRider(a)) W('trigger_event', `a triggered ability (${ev}), but the words have no "when", "whenever" or "at": ${at.trim().slice(0, 90)}`);
     // a target the words never name
-    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !eventPlayer(a, e) && !eventFollow(a, e, all) && !giveChosen(e, a) && !chosenPlayer(e, a) && !wholeRead(a) && !damageMod(e, a) && !damageChosen(e, a, face, oracle) && !damageAttacked(e, a, face) && !notATarget(e, a))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
+    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !eventPlayer(a, e) && !eventFollow(a, e, all) && !giveChosen(e, a) && !chosenPlayer(e, a) && !wholeRead(a) && !damageMod(e, a) && !damageChosen(e, a, face, oracle) && !damageAttacked(e, a, face) && !notATarget(e, a) && !grantedEventPlayer(e, a) && !villainFace(e, a))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
     // half a trigger: "whenever ~ attacks or becomes the target of a spell" filed as one event, with no second ability
     const two = /^(?:[^—]*—\s*)?(?:when|whenever) [^,]*?\b(attacks|blocks|enters|dies|becomes blocked|becomes tapped) or (becomes the target|attacks|blocks|dies|enters|is put into)/.exec(al.trim());
     const headOf = x => String((x && x.text) || '').toLowerCase().replace(/^[^—]*—\s*(?=when)/, '').split(',')[0];
