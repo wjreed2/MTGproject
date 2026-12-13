@@ -174,6 +174,13 @@ function structured(a, e, f, def) {
     if (PLAYER_EVENTS.has(gr.event)) return { kind: 'grant_trigger', filter, attached, event: gr.event, holder: true, condition: cond, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: { event: gr.event, controller_scope: 'you' }, effects: sub, text: quoted(e.text || a.text) } } };
     return null;
   }
+  // T133: 'Enchanted planeswalker has "[+1]: …"' (Rowan's / Elspeth's / Liliana's Talent): a loyalty ability (606) of the
+  // planeswalker the Aura is on: its cost is the loyalty change, its effects the data's own (Game#loyaltyAbilitiesOf)
+  if (gr.kind === 'activated' && /^enchanted planeswalker has "?\[[+−-]\d+\]: /.test(lc(a.text || '').trim()) && /^[+−-]\d+$/.test(String(gr.cost_other || '').trim()) && !gr.cost_mana && !gr.cost_tap) {
+    if (e.condition || sub.some(x => x.op === 'grant_ability')) return null;   // (an emblem inside the granted ability: Teferi's Talent, not read)
+    const m = /^([+−-])(\d+)$/.exec(String(gr.cost_other).trim()), n = (m[1] === '+' ? 1 : -1) * +m[2];
+    return { kind: 'grant_loyalty', attached: true, loyalty: n, a: { kind: 'activated', cost: {}, effects: sub, text: quoted(e.text || a.text) } };
+  }
   if (gr.kind === 'activated' || gr.kind === 'mana') {
     const other = lc(gr.cost_other).trim();
     const sac = /^sacrifice (this|it)\b/.test(other);
@@ -733,11 +740,19 @@ function readGranted(e, a, def) {
  * granted ward; only when that reader reads it whole.
  */
 function refiledSpellKw(e, a, def, k) {
-  if (k !== 'statics' || !e.keyword || a.kind !== 'static') return false;
+  if (!e.keyword) return false;
+  // T133: an ability that resolves, "The next creature spell you cast this turn has cascade" (Sloppity Bilepiper), "the next
+  // spell you cast this turn has convoke" (Flockchaser Phantom): the grant_keyword reader's spell_next (Game#spellGrantsNow)
+  const resolves = (k === 'activated' || k === 'triggers') && (a.kind === 'activated' || a.kind === 'triggered');
+  if (!resolves && (k !== 'statics' || a.kind !== 'static')) return false;
   const RGK = require('./grant_keyword');
   const c = Object.assign({}, e, { op: 'grant_keyword' }); delete c.rd;
   const r = RGK.read(c, a, def);
-  if (!r || r.unread || (r.form !== 'spell_kw' && r.form !== 'hand_cycling' && r.form !== 'hand_miracle' && !(r.kw === 'fabricate' && r.n != null))) return false;   // (T37: 'Other nontoken creatures you control have fabricate 1', Cayth: a keyword grant to permanents)
+  if (!r || r.unread) return false;
+  // T133: a plain keyword grant to permanents filed as grant_ability ("All Sliver creatures have provoke": Hunter Sliver), only
+  // where this reader leaves it unread (nothing it reads changes hands) and the keyword reader reads it whole with a subject
+  const plainKw = !resolves && r.form === 'plain' && !!(e.target && e.target.object && e.target.object.all) && (() => { const c2 = Object.assign({}, e); delete c2.rd; let mine = null; try { mine = read(c2, a, def, k); } catch (_) { mine = null; } return !!(mine && mine.unread && !mine.parked); })();
+  if (resolves ? r.form !== 'spell_next' : (r.form !== 'spell_kw' && !plainKw && !(r.form === 'card_grant' && r.kw === 'unearth') && r.form !== 'hand_cycling' && r.form !== 'hand_miracle' && !(r.kw === 'fabricate' && r.n != null))) return false;   // (T37: 'Other nontoken creatures you control have fabricate 1', Cayth: a keyword grant to permanents)
   e.op = 'grant_keyword'; delete e.rd; RGK.read(e, a, def);
   return true;
 }
