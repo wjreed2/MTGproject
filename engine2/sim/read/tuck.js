@@ -67,6 +67,10 @@ function classify(e, rd, w0, at, a, def) {
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
   if (/^if that spell is countered this way\b/.test(cond) || / instead of into (?:that player'?s|its owner'?s|their|his or her) graveyard$/.test(w)) { const p = posOf(w, e); return set('by', Object.assign({ by: 'counter' }, p || { pos: null })); }
+  // T174: "If you don't cast it, put it on the bottom of your library" after "reveal / look at the top card of your library"
+  // (Descendants' Path): the data gave no words; the one card seen, if it is still in the library (form 'rest')
+  { const m = /\bif you don'?t (?:cast|play) (?:it|that card), put (?:it|that card) on (?:the )?(bottom|top) of your library\b/.exec(at);
+    if (!own0(e) && m && /\b(?:reveal|look at) the top card of your library\b/.test(at) && sibling(a, e, 'reveal')) return set('rest', { pos: m[1], n: 1, order: null, words: m[0] }); }
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '');
   if (/^if [^,]+, (?:instead )?(?:you may )?(?:put|shuffle)\b/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }

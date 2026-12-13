@@ -186,8 +186,10 @@ function classifyStatic(rec, e) {
     && (e.op === 'put_counter' || (e.sub || e.then ? [].concat(e.sub || [], e.then || []).every(y => y && y.op === 'put_counter') : true))
     && (a.effects || []).some(y => y && y.op === 'play_from_zone' && ((require('./read/play_from_zone').read(y, a, null) || {}).st || {}).castCounters)) return { kind: 'moot' };
   // P15: a standing permission, read once by read/play_from_zone.js (rd.st); this only turns its words into tests
-  if (e.op === 'play_from_zone') {
-    const rd = require('./read/play_from_zone').read(e, a, null) || {};
+  // T177: a standing permission the data filed as modes (One with the Multiverse: read/modal.js form 'by', rd.st)
+  const mst = e.op === 'modal' ? (() => { try { const r = require('./read/modal').read(e, a, null); return r && r.form === 'by' && r.by === 'play_from_zone' ? r.st : null; } catch (_) { return null; } })() : null;
+  if (e.op === 'play_from_zone' || mst) {
+    const rd = mst ? { st: mst } : require('./read/play_from_zone').read(e, a, null) || {};
     const st = rd.st;
     if (rd.form === 'by' && rd.by === 'cast_self') return { kind: 'moot' };   // read at load: def.castSelfFrom
     if (rd.form === 'by' && rd.by === 'cost:alternative') return { kind: 'moot' };   // T130: the Legates' restated free alternative cost (read/cost.js; Game#castable 'free_condition')

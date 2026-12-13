@@ -4126,6 +4126,9 @@ class Game {
     // T133: "the first instant or sorcery spell you cast each turn": no other spell of that kind cast before it this turn
     if (sp.firstKind) { const base = Object.assign({}, sp, { firstKind: false }); if ((this.you.castLog || []).some(c => c.obj !== obj && c.def && this.spellFits({ def: c.def, zone: c.from }, base, c.from))) return false; }
     if (sp.mvMin != null && !((d.mv || 0) >= sp.mvMin)) return false;
+    // T180: "the first spell you cast each turn that mana from a Treasure was spent to cast": this one was paid with a Treasure's
+    // mana (obj.paidWith, Game#cast) and no earlier spell this turn was
+    if (sp.treasureFirst) { const tr = o => !!(o && (o.paidWith || []).some(s => s && s.def && (s.def.subLc || []).includes('treasure'))); if (!tr(obj) || (this.you.castLog || []).some(c => c.obj && c.obj !== obj && tr(c.obj))) return false; }
     // "the first spell you cast [from exile] each turn": this one (already counted in this turn's casts) is the first
     if (sp.first && (this.you.castLog || []).filter(c => !sp.from || c.from === sp.from).length !== 1) return false;
     return true;
@@ -6306,6 +6309,7 @@ class Game {
     obj.castFrom = castFrom; obj.castMode = info.mode || 'hand'; obj.gainedKws = null; obj.gainedKwN = null;   // (T24: what a cast trigger gave the last cast: effects spellGains)
     if ((info.mode === 'warp' || info.liveMode === 'warp') && !obj.castCopy) { if (this.table) this.table.warped = this.table.turnId(); else this.warped = this.turnKey; }   // P53c void: a spell was warped this turn
     obj.castInMain = (!this.table || this.table.active === this) && /^main/.test(this.phase || '');   // addendum (filter.js)
+    obj.altPaid = info.liveMode === 'alt' && info.altCost && !obj.castCopy ? info.altCost.toLowerCase() : null;   // T174: "If the {1}{B} cost was paid" (filter.js alt_paid)
     this.exercise(d);
     if (info.mode === 'mutate') { const hs = this.mutateHosts(obj); obj.mutateOnto = hs.length ? this.pilot.chooseMutateHost(this, hs, obj) || hs[0] : null; if (obj.mutateOnto) this.note(`    mutating onto ${obj.mutateOnto.def.name}`); }   // K6b: the target is the controller's choice (702.140a)
     // A cost paid in place of the mana cost that is not mana (the AI's: pilot.js pitchCast; the person's is paid by the
@@ -6481,7 +6485,17 @@ class Game {
     }
     if (info.mode === 'exile' && obj.playLife) { obj.playLife = false; if (d.mv) { this.note(`    pay ${d.mv} life`); this.loseLife(d.mv, { pay: true }); } }   // Valgavoth: life rather than its mana cost
     if (info.mode === 'exile') obj.playableUntil = 0;                         // the permission is used up: it cannot be cast from exile again
-    if (info.mode === 'exile' && obj.playGroup) { for (const o of this.you.exile) if (o.playGroup === obj.playGroup) o.playableUntil = 0; obj.playGroup = null; }   // "a creature spell from among them": one
+    if (info.mode === 'exile' && obj.playGroup && obj.playGroup.slots) {
+      // T177 (Aminatou's Augury): "for each nonland card type, you may cast a spell of that type": the spell uses up one of its
+      // types still unused (its caster's choice); a card of the group none of whose types is left can no longer be cast
+      const grp = obj.playGroup, sl = grp.slots, mine = [...d.types].filter(t => sl.has(t));
+      const others = this.you.exile.filter(o => o !== obj && o.playGroup === grp && o.playableUntil > 0);
+      const t = mine.length > 1 && this.pilot.chooseSlotType ? this.pilot.chooseSlotType(this, obj, mine, others, sl) : mine[0];
+      if (t) { sl.delete(t); this.note(`    cast as the ${t} spell`); }
+      for (const o of others) if (![...o.def.types].some(x => sl.has(x))) o.playableUntil = 0;
+      obj.playGroup = null;
+    }
+    else if (info.mode === 'exile' && obj.playGroup) { for (const o of this.you.exile) if (o.playGroup === obj.playGroup) o.playableUntil = 0; obj.playGroup = null; }   // "a creature spell from among them": one
     if (d.types.has('instant')) { if (this._instKey !== this.turnKey) { this._instKey = this.turnKey; this._instN = 0; } this._instN++; }
     const aimed = pre && pre.picked ? [...pre.picked.values()].flat().filter(x => x && !x.kind) : [];
     // Expend N (702.?, OTJ/BLB): the total mana spent to CAST spells this turn; the event carries [before, after] so "whenever
@@ -7726,13 +7740,13 @@ class Game {
       if (k.yourTurn && this.phase === 'opp') continue;
       if (k.zone === 'exile_with' || k.zone === 'exile_counter') continue;   // Game#exilePlayable offers those
       if (k.when && F.condition(this, k.when, { src: k.src }) !== true) continue;   // T20: "as long as you've cast a spell this turn" (Fortune Teller's Talent)
-      const pool = k.zone === 'library' ? (top ? [top] : []) : this.you.graveyard;
+      const pool = k.zone === 'library' ? (top ? [top] : []) : k.zone === 'hand' ? this.you.hand : k.zone === 'hand_top' ? this.you.hand.concat(top ? [top] : []) : this.you.graveyard;   // (T177: 'hand' / 'hand_top' free once a turn)
       for (const o of pool) {
         if (o.def.isLand || !k.test(o.def) || (k.objTest && !k.objTest(o, this, k.src))) continue;
         const keys = k.perType ? [...o.def.types].filter(t => PERMANENT_TYPE_SET.has(t)).map(t => 'cf' + k.id + ':' + t) : k.once ? ['cf' + k.id] : [];
         const key = keys.find(x => src.used[x] !== this.turnKey);
         if (keys.length && !key) continue;
-        const info = this.castable(o, k.life ? 'free' : 'hand');
+        const info = this.castable(o, k.life || k.free ? 'free' : 'hand');
         if (!info) continue;
         if (k.exileAfter) info.exileAfter = true;                          // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess)
         if (k.life && (this.isHuman ? this.you.life < (o.def.mv || 0) : this.you.life <= o.def.mv + 8)) continue;   // (T29: the person may pay down to 0, 119.4; the AI keeps a margin)
@@ -9144,7 +9158,15 @@ class Game {
       const blocks = this.table ? this.table.declareBlocks(this, assign) : null;
       // 509.1h / 509.2: each attacking creature no creature blocks is unblocked — "whenever this creature attacks and isn't
       // blocked" (Necrite, Floral Spuzzem) triggers as blockers are declared.
-      if (!this.over) for (const o of this.combat.attackers) if (o.zone === 'battlefield' && o.attacking && !(blocks && blocks.has(o))) this.emit('unblocked', { obj: o, opp: (this.attackPlan && this.attackPlan.get(o)) || undefined });
+      if (!this.over) for (const o of this.combat.attackers) if (o.zone === 'battlefield' && o.attacking && !(blocks && blocks.has(o))) {
+        const opp = (this.attackPlan && this.attackPlan.get(o)) || undefined;
+        this.emit('unblocked', { obj: o, opp });
+        // T180: the defending player hears it too, as an opponent's attacker attacking them (read/trigger_attack.js whose 'opp' at
+        // 'you': "Whenever one or more creatures an opponent controls attack you and aren't blocked", Coveted Jewel); not a
+        // planeswalker's controller (the attacker attacks the planeswalker)
+        const D = opp && opp.game;
+        if (this.table && D && D !== this && !D.eliminated && !(this.walkerPlan && this.walkerPlan.get(o))) D.emit('unblocked', { obj: o, controller: 'opp', opp: D.opps.find(p => p.game === this), victim: D, fwd: true });
+      }
       if (!blocks && !this.over) this.flush();
       if (blocks && !this.over) {
         // Afflict N (702.130a): "Whenever this creature becomes blocked, defending player loses N life."

@@ -141,7 +141,8 @@ console.log('the reader');
   const w = r('Wild-Magic Sorcerer');
   check('Wild-Magic Sorcerer: the first spell cast from exile each turn', w.some(x => x.form === 'spell_kw' && x.spell.first && x.spell.from === 'exile'), w);
   const rr = r('Rain of Riches');
-  check('Rain of Riches (mana from a Treasure spent): left unread, never guessed', rr.some(x => x.kw === 'cascade' && /^spells granted cascade/.test(x.unread || '')), rr);
+  // T180: read now (spell_kw treasureFirst: the first spell each turn paid with a Treasure's mana); played on three seats in scripts/sim-part-t180-test.js
+  check('Rain of Riches (mana from a Treasure spent): read as cascade for the first Treasure-paid spell each turn, nothing unread', rr.some(x => x.kw === 'cascade' && x.form === 'spell_kw' && x.spell && x.spell.treasureFirst && !x.unread) && !rr.some(x => x.unread), rr);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
