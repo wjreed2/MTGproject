@@ -1700,7 +1700,9 @@ function evalRd(g, rd, ctx, src) {
       return undefined;
     }
     case 'cast_from': {
-      if (rd.own) return !(src && src.castFromHand);
+      // T173: "Whenever a nontoken creature you control enters, if you didn't cast it from your hand" (Chainer): "it" is the
+      // entering creature (the event's object), not the source; a self "when this enters" trigger has the source as that object
+      if (rd.own) { const eo = ctx && ctx.evt && ctx.evt.obj && typeof ctx.evt.obj === 'object' && ctx.evt.obj.def ? ctx.evt.obj : src; return !(eo && eo.castFromHand); }
       const o = ctx && ctx.src; if (!o) return undefined;
       // (T2: "and you've cast another spell named <name> this game": this player's casts of that name this game, this one aside)
       if (rd.named) { const n = ((g.you.castNames || {})[rd.named] || 0) - (String(o.def && o.def.name).toLowerCase() === rd.named ? 1 : 0); if (o.castFrom !== 'hand' || n < 1) return false; return true; }
