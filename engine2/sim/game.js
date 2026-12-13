@@ -6488,6 +6488,13 @@ class Game {
     // you expend 4" fires once, on the spell that spends the fourth mana (read/trigger_cast_spell.js rd.expend).
     if (this.expendKey !== this.turnKey) { this.expendKey = this.turnKey; this.expendSpent = 0; }
     const expend = [this.expendSpent, (this.expendSpent += obj.manaSpent || 0)];
+    // T181: "when you next cast a <type> spell this turn, that creature enters with N additional counters" (read/put_counter.js
+    // next_cast; effects.js put_counter): the first such spell this turn takes every waiting one; it enters with them (_entered)
+    if (this.nextCastCounters && this.nextCastCounters.length) {
+      const fits = w => w.key === this.turnKey && (w.type === 'permanent' ? d.isPermanent : w.type === 'noncreature' ? !d.types.has('creature') : d.types.has(w.type));
+      const take = this.nextCastCounters.filter(fits); this.nextCastCounters = this.nextCastCounters.filter(w => w.key === this.turnKey && !take.includes(w));
+      if (take.length) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : {}); for (const w of take) c[w.kind] = (c[w.kind] || 0) + w.n; obj.castCounters = { key: this.turnKey, c, src: take.map(w => w.src).join(', ') }; }
+    }
     this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: aimed, castLog: this.you.castLog.slice(), expend });
     // Volo's Journal: "Whenever you cast a creature spell, note one of its creature types that hasn't been noted" — kept on the Journal.
     // A triggered ability: it goes on the stack above the spell and the type is chosen as it resolves.

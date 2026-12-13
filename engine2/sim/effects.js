@@ -4010,6 +4010,12 @@ const OPS = {
     const by = { by: g };
     // Counter replacements and "enters with an additional counter" change other counter events (Game#putCounters).
     if (rd.form === 'modify' || rd.form === 'enters_extra') return false;
+    // T181: "when you next cast a <type> spell this turn, that creature enters with N additional counters" (read/put_counter.js
+    // next_cast): set up now; Game#cast marks the next such spell of this player this turn (obj.castCounters)
+    if (rd.form === 'next_cast') { if (ctx.announcing) return false;
+      // the delayed cast trigger firing (runList set it up from the data's "When you next cast …" condition, 603.7): that spell
+      const sp = ctx.evt && ctx.evt.obj; if (sp && sp.zone === 'stack' && sp.def) { const c = Object.assign({}, sp.castCounters && sp.castCounters.key === g.turnKey ? sp.castCounters.c : {}); c[rd.kind] = (c[rd.kind] || 0) + rd.n; sp.castCounters = { key: g.turnKey, c, src: (ctx.src && ctx.src.def.name) || '' }; g.note(`    ${sp.def.name} will enter with ${rd.n} additional ${rd.kind} counter${rd.n === 1 ? '' : 's'}`); return true; }
+      (g.nextCastCounters = g.nextCastCounters || []).push({ key: g.turnKey, type: rd.spellType, kind: rd.kind, n: rd.n, src: (ctx.src && ctx.src.def.name) || '' }); g.note(`    when ${g.name} next casts a ${rd.spellType} spell this turn, it enters with ${rd.n} additional ${rd.kind} counter${rd.n === 1 ? '' : 's'}`); return true; }
     // Keyword actions whose own code puts the counters (amass / earthbend in runList, incubate in create_token, speed in game.js).
     if (rd.form === 'keyword') return false;
     // Time counters on the card this ability just exiled ("exile it with three time counters on it", "put two time counters on

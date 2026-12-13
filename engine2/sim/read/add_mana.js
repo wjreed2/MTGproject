@@ -479,7 +479,9 @@ function extras(a, rd) {
   const txt = lc(a.text), branches = [], riders = [];
   let unreadRider = null, freeze = false;
   const condOk = c => !c || (/^if\b/i.test(String(c.text || '').trim()) && !DELAYED.test(c.text || '') && !!RB && RB.isRead(c));
-  const plain = e => RIDER_OPS.has(e.op) && !DELAYED.test(e.text || '') && condOk(e.condition) && !(e.op === 'lose_life' && /\bdeals? \d+ damage\b/.test(txt)) && !(e.op === 'roll_die' && !plainRoll(e, a));
+  // (T181: "When you next cast a creature spell this turn, that creature enters with … counters" is set up at once: read/put_counter.js next_cast)
+  const nextCast = e => { if (e.op !== 'put_counter') return false; const r = require('./put_counter').read(e, a, null) || {}; return r.form === 'next_cast' && (!e.condition || !!r.condRead); };
+  const plain = e => RIDER_OPS.has(e.op) && (nextCast(e) || (!DELAYED.test(e.text || '') && condOk(e.condition))) && !(e.op === 'lose_life' && /\bdeals? \d+ damage\b/.test(txt)) && !(e.op === 'roll_die' && !plainRoll(e, a));
   for (const e of a.effects || []) {
     if (!e || !e.op || e.op === 'add_mana' || e.op === 'damage' || e.op === 'choose' || e.op === 'modal') continue;
     if (e.op === 'restriction' && (rd.only || rd.noGeneric || rd.lasts || e.restriction_kind === 'mana_persists')) continue;

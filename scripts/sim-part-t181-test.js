@@ -4,6 +4,15 @@
 //  - filter.js: "<permanents> you (both) own and control" (Yorion, Sky Nomad): controlled by the source's controller and owned
 //    by them; a permanent it has gained control of (o.stolen) and its own permanent another player controls are not offered.
 //    read/exile.js youOwn no longer takes "you own and control" (that branch also offered your stolen-away permanents).
+//  - read/change_type.js: "If the token isn't a creature, it becomes a 2/2 Robot Villain creature in addition to its other types"
+//    (Ultron): the token just made; the set_pt part shares the read condition.
+//  - lock useGaps: a read Role is made from roles.js, its spec's words are no token gap (Monstrous Rage, Royal Treatment).
+//  - rules.js compileGranted: token triggers "Whenever you draw a card" / "Whenever a land you control enters", "put a loyalty
+//    counter on each <Sub> you control", "create fourteen Treasure tokens"; cards.js tokenDef: a token's own name means itself
+//    (Smaug), symbols whose braces the data lost restored, a land token's manland ability (Mutable Explorer).
+//  - read/put_counter.js next_cast: "When you next cast a creature spell this turn, that creature enters with N additional
+//    +1/+1 counters on it" (Yuna's mana ability rider, Summon: Fenrir); read/amount.js "that number of +1/+1 counters" after
+//    "if it had one or more counters on it" (Yuna).
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e.
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -178,6 +187,49 @@ row('Mutable Explorer: a tapped Mutavault token: a land with "{T}: Add {C}" and 
   H.t.active = was;
   noGap(H, L);
 });
+
+// "When you next cast a creature spell this turn, that creature enters with N additional +1/+1 counters on it": a delayed
+// trigger set up at once (read/put_counter.js next_cast), also as a mana ability's rider (read/add_mana.js)
+row('Yuna, Grand Summoner: tapping her for mana makes the next creature spell this turn enter with two additional +1/+1 counters', (H, a, d, e, L) => {
+  for (let i = 0; i < 3; i++) H.put(a + ':Island');
+  const y = H.put(a + ':Yuna, Grand Summoner'); H.G(a).dirty();
+  check(L + ': Hill Giant cast with Yuna\'s red and three Islands', !!H.cast(a + ':Hill Giant', { noMana: true }));
+  check(L + ': Yuna tapped', y.tapped, H.bf(a));
+  check(L + ': Hill Giant entered with two +1/+1 counters (5/5)', H.ctr(a + ':Hill Giant') === 2 && H.pt(a + ':Hill Giant') === '5/5', [H.ctr(a + ':Hill Giant'), H.pt(a + ':Hill Giant')]);
+  H.cast(a + ':Raging Goblin');
+  check(L + ': the next creature spell gets none (only the next one)', H.ctr(a + ':Raging Goblin') === 0, H.ctr(a + ':Raging Goblin'));
+  noGap(H, L);
+});
+row('Summon: Fenrir II: the next creature spell this turn enters with an additional +1/+1 counter; another player\'s spell gets none', (H, a, d, e, L) => {
+  const s0 = H.put(a + ':Summon: Fenrir'); const rec = s0.def.triggers.find(r => /next cast a creature/i.test(r.a.text || ''));
+  const was = H.t.active; H.t.active = H.G(a); require('../engine2/sim/effects').run(H.G(a), rec.a.effects, { src: s0 }); H.settle(); H.t.active = was;
+  H.cast(d + ':Raging Goblin');
+  check(L + ': d\'s creature spell gets none', H.ctr(d + ':Raging Goblin') === 0, H.ctr(d + ':Raging Goblin'));
+  H.cast(a + ':Hill Giant');
+  check(L + ': a\'s Hill Giant enters with one +1/+1 counter', H.ctr(a + ':Hill Giant') === 1, H.ctr(a + ':Hill Giant'));
+  noGap(H, L);
+});
+row('Yuna, Grand Summoner: another permanent of hers with counters dies: put that many +1/+1 counters on target creature', (H, a, d, e, L) => {
+  H.put(a + ':Yuna, Grand Summoner'); const gi = H.put(a + ':Hill Giant'); gi.counters = { '+1/+1': 2, 'charge': 1 }; H.G(a).dirty();
+  const gob = H.put(a + ':Raging Goblin'); H.put(d + ':Ornithopter');
+  H.G(a).move(gi, 'graveyard'); H.settle();
+  const on = ['Yuna, Grand Summoner', 'Raging Goblin'].map(n => H.ctr(a + ':' + n));
+  check(L + ': three +1/+1 counters (it had three counters) on one of a\'s creatures', on[0] + on[1] === 3 && (on[0] === 3 || on[1] === 3), on);
+  check(L + ': d\'s Ornithopter got none', H.ctr(d + ':Ornithopter') === 0, H.ctr(d + ':Ornithopter'));
+  H.G(a).move(gob, 'graveyard'); H.settle();
+  check(L + ': a creature with no counters dies: nothing', H.ctr(a + ':Yuna, Grand Summoner') === on[0], H.ctr(a + ':Yuna, Grand Summoner'));
+  noGap(H, L);
+});
+{
+  const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards }); const L = 'Yuna dies-trigger [person]';
+  try {
+    H.put('me:Yuna, Grand Summoner'); const gi = H.put('me:Hill Giant'); gi.counters = { '+1/+1': 2 }; H.G('me').dirty(); H.put('op:Ornithopter');
+    H.ans.targets = ['Ornithopter']; H.ans.may = true;
+    H.G('me').move(gi, 'graveyard'); H.settle();
+    check(L + ': my choice of target, op\'s Ornithopter, gets two +1/+1 counters', H.ctr('op:Ornithopter') === 2 && H.ctr('me:Yuna, Grand Summoner') === 0, [H.ctr('op:Ornithopter'), H.asked]);
+    noGap(H, L);
+  } catch (err) { check(L + ': ran', false, err.stack.split('\n').slice(0, 3).join(' ')); }
+}
 
 console.log(`\nsim-part-t181: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
