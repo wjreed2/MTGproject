@@ -260,5 +260,31 @@ row('Ultima, Origin of Oblivion: a blight counter on target land: it loses its l
   } catch (err) { check(L + ': ran', false, err.stack.split('\n').slice(0, 3).join(' ')); }
 }
 
+// "Whenever an Army you control deals combat damage" is the trigger's subject, not the amass keyword's; "Whenever the Ring
+// tempts you" filed under counter_placed is heard as ring_tempts (read/trigger_counter_placed.js, read/trigger_state_trigger.js)
+row('Sauron, the Dark Lord: an opponent casts a spell: amass Orcs 1; the Ring tempts him: he may discard his hand and draw four', (H, a, d, e, L) => {
+  H.put(a + ':Sauron, the Dark Lord'); H.put(e + ':Hill Giant');
+  H.cast(d + ':Raging Goblin');
+  const army = H.G(a).bf.filter(o => o.isToken && F.hasSub(H.G(a), o, 'army'));
+  check(L + ': d cast a spell: an Orc Army with one +1/+1 counter', army.length === 1 && F.hasSub(H.G(a), army[0], 'orc') && ((army[0].counters || {})['+1/+1'] || 0) === 1, H.bf(a));
+  H.cast(a + ':Ornithopter');
+  check(L + ': a\'s own spell: no amass', H.G(a).bf.filter(o => o.isToken).length === 1 && ((army[0].counters || {})['+1/+1'] || 0) === 1, army[0] && army[0].counters);
+  for (const n of ['Lightning Bolt', 'Sol Ring']) { const o = H.find(a + ':' + n); if (o && o.zone !== 'hand') H.G(a).move(o, 'hand'); }
+  const handN = H.G(a).you.hand.length, libN = H.G(a).you.library.length;
+  const was = H.t.active; H.t.active = H.G(a); require('../engine2/sim/effects').ringTempts(H.G(a)); H.settle(); H.t.active = was;
+  check(L + ': the Ring tempted a: hand discarded, four drawn', H.G(a).you.hand.length === 4 && H.G(a).you.library.length === libN - 4 && H.z(a, 'graveyard').includes('Lightning Bolt'), [handN, H.G(a).you.hand.length, H.z(a, 'graveyard')]);
+  noGap(H, L);
+});
+{
+  const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards }); const L = 'Sauron [person declines]';
+  try {
+    H.put('me:Sauron, the Dark Lord'); H.G('me').move(H.find('me:Lightning Bolt'), 'hand');
+    const hand0 = H.z('me', 'hand').slice(); H.ans.may = false; H.ans.yesno = false;
+    require('../engine2/sim/effects').ringTempts(H.G('me')); H.settle();
+    check(L + ': the person was asked and declined: hand kept', H.asked.some(q => /discard your hand/i.test(q)) && JSON.stringify(H.z('me', 'hand')) === JSON.stringify(hand0), [H.asked, H.z('me', 'hand')]);
+    noGap(H, L);
+  } catch (err) { check(L + ': ran', false, err.stack.split('\n').slice(0, 3).join(' ')); }
+}
+
 console.log(`\nsim-part-t181: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
