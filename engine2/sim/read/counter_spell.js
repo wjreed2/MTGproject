@@ -18,7 +18,7 @@
 //   aimsAt    ["you", "creature", "creature_you", "permanent_you", "player", "planeswalker"]: "spell that targets …" (any one)
 //   onlyIf    { mv, colours } checked on resolution: "counter target spell if its mana value is 2 or less", "if it's blue"
 //   may       "you may counter"
-//   unless    { mana: number | 'x' | 'power', per: 'gy_you' | 'artifacts_you' | 'creatures_you' | 'domain' | null,
+//   unless    { mana: number | 'x' | 'power' | 'mv' (the countered spell's mana value), per: 'gy_you' | 'artifacts_you' | 'creatures_you' | 'domain' | null,
 //               q: an amount (read/amount.js) "mana equal to <amount>" / "plus an additional {k} for each …" (qk: k) }
 //             (the controller of the countered spell or ability may pay; "for each" multiplies the mana by the count)
 //   mv.n      may also be { q: amount } ("with mana value X or less, where X is the number of Faeries you control")
@@ -121,6 +121,13 @@ function unlessOf(w, rd) {
   else if ((mm = /^\{(\d+)\} for each (.+)$/.exec(u)) && PER[mm[2]]) rd.unless = { mana: +mm[1], per: PER[mm[2]] };
   else if ((mm = /^\{(\d+)\} plus an additional \{(\d+)\} for each (.+)$/.exec(u)) && amountOk('for each ' + mm[3])) rd.unless = { mana: +mm[1], per: null, q: amt('for each ' + mm[3]), qk: +mm[2] };
   else if ((mm = /^mana equal to (.+)$/.exec(u)) && amountOk(mm[1])) rd.unless = { mana: 0, per: null, q: amt(mm[1]), qk: 1 };
+  // T143: "{X}, where X is its mana value" (the countered spell's, X included: Rethink, In the Eye of Chaos), "{X}, where X is
+  // <amount>" (Spell Rupture) and "{1} for each <noun>" (Oppressive Will, Ixidor's Will, Rites of Refusal): the
+  // amount read/amount.js counts, on the counter's controller's side ("this way" = the steps before it in the ability)
+  else if (/^\{x\}, where x is (?:its|that spell'?s) mana value$/.test(u)) rd.unless = { mana: 'mv', per: null };
+  else if ((mm = /^\{x\}, where x is (.+)$/.exec(u)) && !/\b(?:its|it|that spell|the spell|that player|they|their)\b/.test(mm[1]) && amountOk(mm[1])) rd.unless = { mana: 0, per: null, q: amt(mm[1]), qk: 1 };
+  // (not a colour-word noun or "revealed this way": filter.js quantity has no count for those words and gives null = 0)
+  else if ((mm = /^\{(\d+)\} for each (.+)$/.exec(u)) && !/\b(?:its|it|that spell|the spell|that player|they|their)\b/.test(mm[2]) && !/^(?:white|blue|black|red|green|colorless|multicolored) |\brevealed\b/.test(mm[2]) && amountOk('for each ' + mm[2])) rd.unless = { mana: 0, per: null, q: amt('for each ' + mm[2]), qk: +mm[1] };
   else return { w: rest, ok: false, why: 'unless ' + u };
   return { w: rest, ok: true };
 }
