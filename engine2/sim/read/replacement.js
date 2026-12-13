@@ -104,6 +104,10 @@ function classify(rec) {
   if (effs.length && effs.every(x => x.op === 'restriction' && x.restriction_kind === 'enters_tapped') && RS.lockKinds(a.text || '').includes('enter_tapped')) return { kind: 'read_elsewhere' };
   if (ev === 'etb' && scope && (scope.types || []).map(lc).join() === 'land' && /lands you control enter untapped/.test(text)) return { kind: 'lands_untapped' };
   if (/^if you would proliferate, proliferate twice instead/.test(lc(a.text))) return { kind: 'proliferate_mult', k: 2 };
+  // T190 (Abundance): "If you would draw a card, you may instead choose land or nonland and reveal cards from the top of your library
+  // until you reveal a card of the chosen kind. Put that card into your hand and put all other cards revealed this way on the bottom
+  // of your library in any order." (Game#draw: pilot.chooseDrawKind; not a draw, 614.6)
+  if (ABUNDANCE.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { kind: 'draw_kind' };
   // "You may have this enter as a copy of …" / "As this enters, you may have it become a copy of …": read by
   // read/copy_permanent.js (P25b, form 'enter'); Game#_entered applies it. Unread: not classified (a gap).
   if (ev === 'etb' && (e.op === 'clone' || e.op === 'copy_permanent')) {
@@ -301,8 +305,11 @@ function one(rec, def) {
 }
 
 /** Every replacement ability of a card, read once; def.rdRep = what Game reads for a permanent of this card. */
+const ABUNDANCE = /^if you would draw a card, you may instead choose land or nonland and reveal cards from the top of your library until you reveal a card of the chosen kind\. put that card into your hand and put all other cards revealed this way on the bottom of your library in any order\.?$/;
 function parse(def) {
   if (!def) return def;
+  // T190: the effects the data filed under Abundance's replacement (an unread modal) are this replacement's (Game#draw)
+  for (const rec of def.replacements || []) if (rec && rec.a && ABUNDANCE.test(lc(rec.a.text).trim().replace(/\s+/g, ' '))) { const mark = es => { for (const e of es || []) { if (!e || typeof e !== 'object') continue; if (Array.isArray(e)) { mark(e); continue; } if (e.op) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); for (const k of ['sub', 'then', 'else']) if (e[k]) mark([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) mark(e.modes.options); } }; mark(rec.a.effects); }
   const out = { gy: [], draw: [], regenAuto: false, enterCost: null, day: false, openingHand: null };
   for (const rec of def.replacements || []) {
     const rd = read(rec, def);

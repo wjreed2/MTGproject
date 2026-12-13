@@ -109,6 +109,11 @@ function classify(e, rd, w0, at, a, def) {
   { const rm = /^((?:you may )?untap (?:it|~|this creature|target [a-z ]+)) and remove it from combat$/.exec(w);
     if (rm) { const sib = []; const walk = l => { for (const x of l || []) { if (!x || x === e) continue; if (x.op === 'restriction' && /\bremove (?:it|this creature) from combat\b/i.test(String(x.text || '') + ' ' + String((x.rd && x.rd.key) || ''))) sib.push(x); for (const k of ['sub', 'then', 'else']) if (x[k]) walk([].concat(x[k])); } };
       walk(a && a.effects); w = rm[1]; if (!sib.length) rd.removeCombat = true; } }   // (no restriction effect: this one removes it too, effects.js tapUntap)
+  // T190: "that player gains control of ~, untaps it, and puts a +1/+1 counter on it" (Alexios, Deimos of Kosmos): the control is
+  // the gain_control effect beside it (its own reader, of 'self'); this one untaps the permanent itself, whoever controls it now
+  { const nm = def && def.name ? lc(String(def.name).split(' // ')[0]) : '', sh = nm.split(',')[0];
+    const w2 = nm ? w.split(nm).join('~').replace(sh ? new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g') : /\u0000/, '~') : w;
+    if (/^(?:that player|you|target player|target opponent) gains? control of (?:~|this creature), untaps? it(?:, and [^,]+|, [^,]+)?$/.test(w2) && a && (a.effects || []).some(x => x !== e && x.op === 'gain_control' && x.rd && x.rd.of === 'self')) return set('self'); }
   if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bwhere x is\b|\bremove (?:it|them|that creature) from combat\b|\bgains? control\b|\bexchange\b/.test(w)) return unread(w);
   rd.needsPrev = /\bexile target [^.]*? and untap\b/.test(at);   // "Exile target … card from a graveyard and untap this creature"
   // this permanent

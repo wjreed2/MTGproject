@@ -147,7 +147,7 @@ function classify(e, rd, w0, at, def, a, own) {
   // permanents." (Fall of the First Civilization), "Each player chooses six lands they control. Destroy all other
   // permanents." (Urza's Sylex): what is kept is chosen, everything else of the kind is destroyed
   { const src = /\bthe rest\b|\bdestroy all other\b/.test(w) && /\bchooses?\b/.test(w) ? w : at;
-    const m = /\b(each player|you)? ?chooses? (up to )?(a|an|one|two|three|four|five|six|seven|\d+) ([a-z ]+?)(?: they control)?\. (?:then )?destroy (?:the rest|all other ([a-z ]+?))(?:\.|$)/.exec(src);
+    const m = /\b(each player|you)? ?chooses? (up to )?(a|an|one|two|three|four|five|six|seven|\d+) ([a-z ]+?)(?: they control)?(?:\.|,) (?:then )?destroy (?:the rest|all other ([a-z ]+?))(?:\.|$)/.exec(src);   // (T190: ", then destroy the rest", Mount Doom)
     if (m && (/\bthe rest\b|\ball other\b/.test(w))) {
       const keep = nounFilter(m[4]), kill = m[5] ? nounFilter(m[5]) : keep;
       if (!keep || !kill) return unread(w);

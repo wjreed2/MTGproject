@@ -37,7 +37,7 @@ function readWords(s, xOk) {
   s = s.replace(/^(goad (?:up to one )?target creature[a-z' ]*?) and put .+$/, '$1');
   // "goad each creature that had a double strike counter / counters put on it this way": the creatures the counter effect
   // before it acted on (its target, or each player's choice)
-  if (/^(?:.*?,? then )?goad each creature that had an? [a-z0-9+/ -]+ counter put on it this way$/.test(s)) return { form: 'it', whose: 'any', may, forever };
+  if (/^(?:.*?,? then )?goad each creature that had (?:an? [a-z0-9+/ -]+ counter|counters) put on it this way$/.test(s)) return { form: 'it', whose: 'any', may, forever };
   // the Aura's or Equipment's host
   if ((m = /^(enchanted|equipped) creature\b(?:[^.]*?,)?(?:[^.]*? and)? is goaded$/.exec(s))) return { form: 'host', attach: m[1], whose: 'any', forever: false };
   if (/^the tokens? (?:are|is) goaded for the rest of the game$/.test(s)) return { form: 'tokens', whose: 'any', forever: true };

@@ -192,6 +192,7 @@ function freeFromCondition(e, a, face, oracle) {
 function drawMoves(e, a, face, oracle) {
   try { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'draw')).read(JSON.parse(JSON.stringify(e)), a && JSON.parse(JSON.stringify(a)), { name: face && face.face_name, text: oracle || '' });
     const w = String(e.text || (a && a.text) || '').toLowerCase();   // into YOUR hand: drawToHand moves to the controller's hand
+    if (rd && !rd.unread && rd.form === 'by' && rd.by === 'reveal') return true;   // T175: the reveal that holds it puts them into the hand, not a draw (read/reveal.js each_top_pick)
     return !!rd && !rd.unread && (rd.form === 'to_hand' || (rd.form === 'piles' && rd.shape === 'fof')) && rd.who === 'you' && /\binto your hand\b/.test(w) && !/\b(?:their|its owner's|that player's) hand\b/.test(w); } catch (_) { return false; }
 }
 // t14 (11 Dec), trigger_event: two wordings the engine reads from the words, whatever the data's event says.

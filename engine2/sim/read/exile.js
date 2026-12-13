@@ -196,7 +196,9 @@ function classify(e, rd, w, at, def, a) {
   // trigger's own spell, from the stack (form 'evt_spell'); the counters are the data's put_counter after this effect
   if (/^(?:then )?exile the spell you cast$/.test(w) && a && a.trigger && a.trigger.event === 'cast_spell') return set('evt_spell');
   // a spell on the stack
-  if ((f.types || []).length && f.types.every(t => t === 'spell')) return set('spell');
+  // T190: "Exile target spell. It becomes plotted." (Aven Interrupter): its owner may cast it as a sorcery on a later turn without
+  // paying its mana cost (702.170d; effects.js exile 'spell' rd.plot -> Game#plot)
+  if ((f.types || []).length && f.types.every(t => t === 'spell')) return set('spell', /^exile target [a-z ]*spell\. it becomes plotted$/.test(w) ? { plot: true } : {});
   if (from === 'stack' || (f.named && isSpellCard && lc(f.named) === lc(def.name)) || (isSpellCard && (w === 'exile ' + lc(def.name) || w === 'exile ' + lc(String(def.name).split(' // ')[0]) || /^(?:then )?exile this spell$/.test(w))))
     return set('self_spell');
 

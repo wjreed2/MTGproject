@@ -331,6 +331,7 @@ function basePT(h, o) {
     if (v == null || typeof v === 'number') return v;
     if (v.q) {
       if (/^its mana value$/.test(v.q)) return s.def0.mv || 0;
+      if (v.cda) src = o;   // T190: the creature's own characteristic-defining ability ("This creature's power and toughness are each equal to …"): its controller's count
       const sh = (src && src.home) || h;
       const n = FLT().quantity(sh, { kind: 'variable', formula: v.q }, { src: src || o, obj: o }, null);
       if (n == null || !Number.isFinite(n)) { h.skip((src || o).def.frontName || (src || o).def.name, 'set_pt: amount not read: ' + v.q); return null; }

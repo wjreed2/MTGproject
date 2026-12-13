@@ -152,6 +152,8 @@ const plain = name => (def, lines) => {
 };
 const MANA = /^(?:\{[^}x]+\})+$/i;
 /** "Squad {2}", "Squad—{1}, Discard a card.", "Offspring {1}{R}", "Outlast {W}", "Plot {2}{U}": the cost words after the name. */
+/** T190: a card with no plot cost whose ability exiles a spell that "becomes plotted" (Aven Interrupter; read/exile.js rd.plot). */
+function plotByExile(def) { return [].concat((def && def.abilities) || []).some(a => a && (a.effects || []).some(e => e && e.op === 'exile' && /^exile target [a-z ]*spell\. it becomes plotted\.?$/i.test(String(e.text || '').trim()))); }
 function costOf(def, lines, name, manaOnly) {
   const p = String(def.keywords.get(name) || '').trim();
   let words = null, line = null;
@@ -243,7 +245,7 @@ const SPECIAL = {
   squad: (def, lines) => costOf(def, lines, 'squad', false),
   offspring: (def, lines) => costOf(def, lines, 'offspring', false),
   outlast: (def, lines) => costOf(def, lines, 'outlast', true),   // the printed one; "… have outlast {2}" is granted (grant_keyword, P41)
-  plot: (def, lines) => costOf(def, lines, 'plot', true),
+  plot: (def, lines) => { const c = costOf(def, lines, 'plot', true); return c.unread && plotByExile(def) ? { param: null, restriction: null, cost: null, n: 1, by: 'exile' } : c; },   // (T190: no plot cost; "exile target spell. It becomes plotted.")
   'partner with'(def, lines) {
     const p = String(def.keywords.get('partner with') || '').trim();
     const l = lines.find(x => /^partner with\s+\S/i.test(x));
@@ -1201,7 +1203,7 @@ function coloursSpent(obj) {
   return new Set(obj.spentAs.filter(c => /^[WUBRG]$/.test(c))).size;
 }
 
-module.exports = { beholdMay, ingestTriggers, bargainLine, soulbondStatics, pairedMate, exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, equipHost, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
+module.exports = { plotByExile, beholdMay, ingestTriggers, bargainLine, soulbondStatics, pairedMate, exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, equipHost, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
 
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1251,6 +1253,9 @@ function tokenForms(name, s, def) {
   // Only where the card data holds that grant / that cost (a sentence no ability carries stays unread: the stub in playtest-lock-test).
   { const g = new RegExp('^' + N + ' you control have ["“](.+)["”]\\.?$').exec(s);
     if (!out.length && g && def && tokenAbilityHas(def, x => x.effects && x.effects.some(e => e && e.op === 'grant_ability' && String(e.text || '').toLowerCase().replace(/\.$/, '') === g[1].replace(/\.$/, '')))) out.push('grant'); }
+  // T190: "Foods you control have all activated abilities of all creature cards exiled with this creature" (Hazel's Brewmaster): the
+  // holders of an inherit (read/grant_ability.js inheritOf holders.sub), only where that reading holds
+  if (!out.length && new RegExp('^' + N + ' you control have all activated abilities of ').test(s) && def && def.inherits && def.inherits.holders && def.inherits.holders.sub === noun) out.push('grant');
   { const c = new RegExp('^(tap (?:a|an|one|two|three|four|five|x|\\d+) untapped ' + N + ' you control): ').exec(s);
     if (!out.length && c && def && tokenAbilityHas(def, x => x.cost && String(x.cost.other || '').toLowerCase() === c[1])) out.push('cost_tap'); }
   // T181: a trigger head about the kind ("Whenever an Army you control deals combat damage to a player", Sauron, the Dark Lord):
@@ -1701,7 +1706,9 @@ function walkBlocked(dg, def, kws, ok) {
 const PROT_Q = [/^(?:white|blue|black|red|green)$/, /^(?:everything|creatures|artifacts|enchantments|instants|sorceries|planeswalkers|lands|battles|multicolored|monocolored|colorless|each color|all colors|snow|arcane)$/,
   /^mana value \d+ or (?:less|greater)$/, /^(?:odd|even) mana values$/, /^non-[a-z]+ creatures$/, /^(?:legendary|[a-z]+) creatures$/, /^[a-z-]+$/];
 const PROT_NOT = new Set(['spells', 'permanents', 'players', 'abilities', 'tokens', 'sources']);
-function protKnown(q) { return !PROT_NOT.has(q) && PROT_Q.some(re => re.test(q)); }
+// T190: "from spells" (a spell on the stack) and "from permanents that were cast this turn" (Emrakul, the World Anew): table.js protHits
+const PROT_SPECIAL = new Set(['spells', 'permanents that were cast this turn']);
+function protKnown(q) { return PROT_SPECIAL.has(q) || (!PROT_NOT.has(q) && PROT_Q.some(re => re.test(q))); }
 /** "protection from black and from red" → ['black', 'red'], or null when a quality is not known. */
 function protQualities(words) {
   const qs = String(words).toLowerCase().replace(/\.$/, '').split(/,?\s*(?:and\s+)?from\s+/).map(s => s.trim()).filter(Boolean);
@@ -1825,7 +1832,7 @@ function discRead(a, def) {
   const es = regenEffects(a.effects, []), t = String(a.text || '').replace(/\([^)]*\)/g, ' ');
   if (/\b(?:that player|each player|target player|they) discovers?\b/i.test(t)) return false;   // ("you may discover" is asked by runList: read/optional.js)
   const RPZ = require('./play_from_zone');
-  const disc = es.filter(e => !e.rdBy && (e.op === 'play_from_zone' && RPZ.of(e, a, def).by === 'discover') || (e.op === 'search_library' && e.rd && e.rd.form === 'discover') || (e.op === 'exile' && (require('./exile').read(e, a, def) || {}).runs));
+  const disc = es.filter(e => !e.rdBy && (e.op === 'play_from_zone' && RPZ.of(e, a, def).by === 'discover') || (e.op === 'search_library' && e.rd && e.rd.form === 'discover') || (e.op === 'exile' && (require('./exile').read(e, a, def) || {}).runs) || (e.op === 'reveal' && (require('./reveal').read(e, a, def) || {}).form === 'discover'));   // (T175: filed as a reveal, Hit the Mother Lode)
   if (disc.length) return disc.every(e => { const rd = e.rd || {}; if (rd.unread) return false; if (rd.n !== 'x') return Number.isFinite(rd.n); if (rd.nOf) return true; const x = require('./amount').read(e.n || {}); return !!(x && !x.unread && x.what !== 'probe'); });
   return false;
 }
@@ -1835,7 +1842,10 @@ SPECIAL.discover = (def) => {
     const a = rec && (rec.a || rec); if (!a) continue;
     const t = String(a.text || '').replace(/\([^)]*\)/g, ' ');
     if (!DISC_WORD.test(t)) continue;
-    if (/\bdiscover(?:ed)? card\b|\bdiscover again\b/i.test(t) || !discRead(a, def)) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
+    // (T175: "If the discovered card's mana value is less than N, … equal to the difference": the amount read/amount.js reads
+    // as discoverGap, effects.js discover keeps ctx.discovered)
+    const gapRead = /\bif the discovered card'?s mana value is less than \d+, [^.]*\bequal to the difference\b/i.test(t) && (function has(es) { return (es || []).some(e => e && ((e.n && /^(?:equal to )?the difference$/i.test(String(e.n.formula || '').trim())) || has([].concat(e.sub || [], e.then || [], e.else || [])))); })(a.effects);   // the same words read/amount.js reads as discoverGap (that reader may run after this one)
+    if ((/\bdiscover(?:ed)? card\b|\bdiscover again\b/i.test(t) && !gapRead) || !discRead(a, def)) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
     n++;
   }
   if (n) return { param: null, restriction: null, cost: null, n };
@@ -2539,9 +2549,10 @@ function overloadWhy(def) {
   return bad.length ? 'overload: the each form of ' + bad.join(' / ') + ' is not proven' : null;
 }
 module.exports.overloadWhy = overloadWhy;
-// Splice (702.47a): the spliced text is the card's statics added to the host (Game#cast splicedDef). A spliced card whose own
-// effect is a mana ability's "Add …" (Desperate Ritual) adds nothing on the host (the K2 table): unread, words:keyword:splice.
-function spliceWhy(def) { for (const r of def.statics || []) for (const e of (r.a && r.a.effects) || []) if (e && e.op === 'add_mana') return 'splice: a spliced "' + String(e.text || r.a.text || 'Add').slice(0, 60) + '" adds no mana on the host'; return null; }
+// Splice (702.47a): the spliced text is the card's statics added to the host (Game#cast splicedDef). T175: a spliced "Add
+// {R}{R}{R}." (Desperate Ritual) runs as the host's effect and adds the mana (sim-playtest-k3-test.js, sim-part-t175-test.js
+// rows at three seats), so it is no longer held unread.
+function spliceWhy(def) { return null; }
 for (const k of K2_KW) { DONE.push(k); SPECIAL[k] = k2Read(k); if (k === 'splice') { const b1 = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = b1(def, lines), why = !r.unread && !r.notPrinted && spliceWhy(def); return why ? { unread: why } : r; }; } if (k === 'overload') { const b0 = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = b0(def, lines), why = !r.unread && !r.notPrinted && overloadWhy(def); return why ? { unread: why } : r; }; } if (k === 'disturb') { const base = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = base(def, lines), why = !r.unread && !r.notPrinted && disturbFaceUnread(def.backDef); return why ? { unread: why } : r; }; } module.exports.KEEP_PLAY_KW.add(k); }
 /** K2: the read cost of one of these keywords, { mana, parts, exileN?, onto? }, or null (absent, unread, or not the card's own). */
 module.exports.k2Cost = function (def, name) { const r = kw(def, name); return r && !r.notPrinted && r.cost ? { mana: r.cost, parts: r.parts || [], exileN: r.exileN, onto: r.onto, words: r.words } : null; };

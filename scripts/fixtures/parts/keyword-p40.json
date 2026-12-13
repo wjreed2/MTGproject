@@ -34,7 +34,7 @@
   { "card": "Railway Brawler", "kw": "plot", "want": { "cost": "{3}{G}" } },
   { "card": "Outcaster Trailblazer", "kw": "plot", "want": { "cost": "{2}{G}" } },
   { "card": "Highway Robbery", "kw": "plot", "want": { "cost": "{1}{R}" } },
-  { "card": "Aven Interrupter", "kw": "plot", "unread": true },
+  { "card": "Aven Interrupter", "kw": "plot", "want": { "by": "exile", "cost": null } },
   { "card": "Skarrgan Hellkite", "kw": "riot", "want": { "n": 1 } },
   { "card": "Ravager Wurm", "kw": "riot", "want": { "n": 1 } },
   { "card": "Arcbound Slasher", "kw": "riot", "want": { "n": 1 } },

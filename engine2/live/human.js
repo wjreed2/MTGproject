@@ -1260,6 +1260,15 @@ function makeHumanPilot(D) {
       const i = D.pickOne({ card: o, what: 'time_travel', text: `Time travel: ${o.def.name} (${(o.counters || {}).time || 0} time counter${((o.counters || {}).time || 0) === 1 ? '' : 's'}${o.zone === 'exile' ? ', suspended' : ''})`, options: ['Add a time counter', 'Remove a time counter', 'Leave it'], dflt: opts.indexOf(dflt) });
       return opts[i] === undefined ? dflt : opts[i];
     },
+    chooseRevealHandTop(g, hand, top, src) {   // T190 (Eladamri, Korvecdal): a card in hand, or null for the top card of the library
+      const r = D.choose({ what: 'reveal_hand_top', text: `${src ? src.def.name + ': ' : ''}reveal a card from your hand (none chosen: the top card of your library)`, cands: hand, min: 0, max: 1, private: true, dflt: [].concat((ai.chooseRevealHandTop && ai.chooseRevealHandTop(g, hand, top, src)) || []) });
+      return [].concat(r || [])[0] || null;
+    },
+    chooseDrawKind(g, src) {   // T190 (Abundance)
+      const d = ai.chooseDrawKind ? ai.chooseDrawKind(g, src) : null, opts = ['Draw the card', 'Land', 'Nonland'];
+      const i = D.pickOne({ what: 'draw_kind', card: src, text: `${src ? src.def.name + ': ' : ''}instead of drawing, choose land or nonland and reveal until one?`, options: opts, dflt: d === 'land' ? 1 : d === 'nonland' ? 2 : 0 });
+      return i === 1 ? 'land' : i === 2 ? 'nonland' : null;
+    },
     chooseKeepN(g, cs, n, src, opts) {
       const up = !!(opts && opts.upTo), k = Math.min(n, cs.length);
       return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose ${up ? 'up to ' : ''}${k} to keep (the rest are ${(opts && opts.verb) || 'destroyed'})`, cands: cs, min: up ? 0 : k, max: k, dflt: ai.chooseKeepN(g, cs, n, src, opts), source: src });

@@ -610,6 +610,9 @@ function onResolution(e, at, ot) {
   // Lion): the source's own standing prevention shield is off this turn (prevent.js standing reads o.prevLostKey)
   if (k === 'loses_abilities' && /^loses "prevent all damage that would be dealt to (?:this creature|~)\.?"\.?$/i.test(t) && /\buntil end of turn\b/i.test(at)) return { form: 'lose_prev' };
   if (/^it can'?t be blocked by creatures of that colou?r this turn\.?$/i.test(t)) return { form: 'no_block_colour' };
+  // T175: "Choose a player with the most life or tied for most life. Target creature can't be blocked by creatures that player
+  // controls this turn." (The Black Gate): the player read/choose.js 'player_most_life' chose (ctx.chosenPlayer); Table#canBlock
+  if (/^can'?t be blocked by creatures that player controls this turn\.?$/i.test(t) && /\bchoose a player with the most life or tied for most life\. target creature can'?t be blocked\b/i.test(at)) return { form: 'no_block_player' };
   if (/^(?:this creature|it|~) assigns no combat damage this turn\.?$/i.test(t)) return { form: 'no_combat_dmg' };
   // T97: "This creature assigns no combat damage this combat" (Master of Cruelties; 510.1, ends with the combat phase, 511.3):
   // the data keeps only the predicate; the ability's own words must name this creature as the one assigning
@@ -1191,6 +1194,9 @@ function timingCard(r, def) {
   // reader evaluates (Game#flashOk, F.condition as it is cast). A condition on the spell's own choices (its targets, X) is unread.
   { const w = lc(text).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, '');
     const m = /^you may cast this spell as though it had flash if (.+)$/.exec(w) || /^if (.+), you may cast this spell as though it had flash$/.exec(w) || /^this spell has flash as long as (.+)$/.exec(w);
+    // T175: "… as though it had flash if it targets a commander" on an Aura (Timely Ward): Game#flashOk asks whether a commander
+    // could be its target; cast at instant speed, its target is only a commander (Game#enchantHosts with obj.flashOnly)
+    if (m && /^it targets a commander$/.test(m[1]) && def && (def.subLc || []).includes('aura')) return { form: 'flash_if', timing: null, flashTarget: 'commander' };
     if (m && !/\b(?:it targets|targets|x is|this spell|it'?s cast)\b/.test(m[1])) { const B = require('./branch'), c = { text: 'if ' + m[1] }; if (B.isRead(c) && B.read(c).k !== 'text') return { form: 'flash_if', timing: null, flashCond: c.text }; }
     if (m) return { timing: null, unread: text }; }
   // Jace Reawakened, Serra Avenger: "You can't cast ~ during your first, second, or third turns of the game."
@@ -1738,6 +1744,9 @@ function cardRead(r, def) {
   // T158: Well of Knowledge's "Any player may activate this ability but only during their draw step" is filed as cast_timing
   if (k === 'cast_timing' && /^any player may activate this ability\b/i.test(String(r.text || '').trim()) && require('./any_activate').ofDef(def)) { const rd = { key, k, form: 'by', by: 'any_activate' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
   let rd = Object.assign({ key, k }, (k === 'other' || k === 'cast_timing') && actDup(r, def) ? { form: 'by', by: 'activated', timing: null } : fn ? fn(r, def) : { unread: 'kind not read: ' + (r.text || '') });
+  // T190: one sentence of rules about the permanent itself, filed once per kind ("Alexios attacks each combat if able, can't be
+  // sacrificed, and can't attack its owner."): each entry reads its own clause, only when every clause is read by its kind
+  if (rd.unread) { const sl = selfListRead(r, def, k); if (sl) rd = Object.assign({ key, k }, sl); }
   // (only where the kind's own reader leaves it unread: a reading it already has stays as it was)
   if (rd.unread && (kl || mnu)) rd = Object.assign({ key, k }, kl ? { form: 'by', by: 'keyword:' + kl } : { form: 'by', by: 'printed' });
   // T150: an entry of another kind whose whole sentence is a table lock the card's printed rules hold (Razorjaw Oni's cant_block
@@ -1748,6 +1757,24 @@ function cardRead(r, def) {
   if (rd.unread) { const gx = genCard(r, def); if (gx) rd = Object.assign({ key, k }, gx); }
   Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false });
   return rd;
+}
+// T190: the clauses of a self list ("~ attacks each combat if able, can't be sacrificed, and can't attack its owner") and the entry
+// kind each one belongs to; null when it is not such a list or a clause has no kind here
+const SELF_CLAUSE = [[/^attacks each combat if able$/, 'must_attack'], [/^can'?t attack\b/, 'cant_attack'], [/^can'?t block\b/, 'cant_block'], [/^can'?t be sacrificed$/, 'sac']];
+function selfListRead(r, def, k) {
+  if (!def || !r || !r.text) return null;
+  let t = lc(r.text).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, '');
+  const first = lc(String(def.name || '').split(' // ')[0]).split(/[ ,]/)[0];
+  t = selfWords(t, def); if (first && t.indexOf(first + ' ') === 0) t = '~' + t.slice(first.length);
+  const m = /^(?:~|this creature) (.+)$/.exec(t); if (!m) return null;
+  const parts = m[1].split(/,? and |, /).map(x => x.trim()).filter(Boolean); if (parts.length < 2) return null;
+  const kinds = parts.map(c => (SELF_CLAUSE.find(([re]) => re.test(c)) || [])[1]); if (kinds.some(x => !x)) return null;
+  const has = kd => kd === 'sac' ? !!require('./sacrifice_forced').protectLine(r.text, def) : (def.restrictions || []).some(x => x && x.kind === kd && x.text === r.text);
+  if (!kinds.every(has)) return null;
+  const mine = k === 'other' || k === 'cant_be_sacrificed' ? 'sac' : k; const i = kinds.indexOf(mine); if (i < 0) return null;
+  if (mine === 'sac') return { form: 'by', by: 'sacrifice_forced' };
+  const fn = CARD_READ[k]; const one = fn && fn({ kind: k, text: '~ ' + parts[i] + '.' }, def);
+  return one && !one.unread ? one : null;
 }
 const COLX = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 /**

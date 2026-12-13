@@ -322,7 +322,10 @@ function read(e, a, def, where, ptext, prev) {
     if (/(?:^| )choose a kind of counter on a creature you control\. put a counter of that kind on each other creature you control\b/.test(w) && !(e.counter_kind && e.counter_kind !== 'chosen')) { rd.form = 'another_kind'; rd.scope = 'each_other'; return rd; }   // (K8b: not the ability's other effect, Contractual Safeguard's shield counter)
     if (/^put a counter of that kind on either of those tokens$/.test(t)) { rd.form = 'another_kind'; rd.scope = 'pets'; return rd; } }
   // ── Promise of Loyalty: each player puts a vow counter on a creature they control ──
-  if (who === 'each_player' && /^a creature they control$/.test(lc(obj && obj.text))) { rd.form = 'vow'; return rd; }
+  if (who === 'each_player' && /^a creature they control$/.test(lc(obj && obj.text))) { rd.form = 'vow'; if (/\beach player may put\b/.test(t || aw)) rd.may = true; return rd; }   // (T184: Orzhov Advokist's "each player may")
+  // T184: "each player may put two +1/+1 counters on a creature they control" (Agitator Ant): the same, each player choosing
+  // whether to (rd.may; the data folds "each player may" into the object's words)
+  if (who === 'each_player' && /^a creature they control; each player may$/.test(lc(obj && obj.text)) && /\beach player may put\b/.test(t || aw)) { rd.form = 'vow'; rd.may = true; rd.ownQual = true; return rd; }
   // T19: "Choose a player. They put two +1/+1 counters on a creature they control." (Gluntch): the controller chooses a player
   // (not a target), that player chooses one of their creatures (not a target) and puts the counters on it.
   if (/^choose a player\. they put (?:a|an|one|two|three|four|five|x|\d+) [^ ]+ counters? on a creature they control$/.test(t)) { rd.form = 'chosen_puts'; return rd; }

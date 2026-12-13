@@ -26,12 +26,15 @@ function read(text) {
     if (TYPES.has(w)) return Object.assign(out, { scope: { kind: 'spells', types: [w] } });
     if (/^[a-z]+$/.test(w) && w !== 'spells') return Object.assign(out, { scope: { kind: 'spells', sub: [w] } });   // "Case spells"
   }
+  // T190 (Drana and Linvala): "to activate those abilities" after "… has all activated abilities of …": the inherited ones of the
+  // permanent that says it (fits: rec.granted on that permanent)
+  if (/^activate those abilities$/.test(rest)) return Object.assign(out, { scope: { kind: 'inherited' } });
   if (/^activate abilities of creatures you control$/.test(rest)) return Object.assign(out, { scope: { kind: 'abilities', of: 'creatures_you_control' } });
   return { unread: String(text || '') };
 }
 /** Does the reading let this cost be paid with any mana: how 'cast' (def: the spell) or 'activate' (obj: the permanent whose
  *  ability it is, ctl: its controller's game, g: the payer). */
-function fits(sp, how, def, obj, g) {
+function fits(sp, how, def, obj, g, src, rec) {
   if (!sp || sp.unread) return false;
   const sc = sp.scope || {};
   if (sc.kind === 'all') return true;
@@ -41,6 +44,7 @@ function fits(sp, how, def, obj, g) {
     if (sc.sub) return sc.sub.every(s => (def.subLc || []).includes(s) || (def.subLc || []).includes(s.replace(/s$/, '')));
     return false;
   }
+  if (sc.kind === 'inherited') return how === 'activate' && !!obj && obj === src && !!(rec && rec.granted && rec.from);
   if (sc.kind === 'abilities') return how === 'activate' && !!obj && (obj.home || g) === g && g.isCreature(obj);
   return false;
 }

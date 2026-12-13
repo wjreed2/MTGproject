@@ -260,6 +260,12 @@ function inheritOf(at, def) {
   // (Agatha's Soul Cauldron): the holders are those creatures, not the source (Game#inheritSources)
   { const hm = /^creatures you control with \+1\/\+1 counters on them have all activated abilities of all creature cards exiled with ~$/.exec(t);
     if (hm) return { zone: 'exile', whats: ['creature'], holders: { whose: 'you', types: ['creature'], counter: '+1/+1' } }; }
+  // T190: "Foods you control have all activated abilities of all creature cards exiled with this creature" (Hazel's Brewmaster): the
+  // holders are the permanents of that subtype you control (Game#inheritSources h.sub)
+  { const hs = /^([a-z]+)s you control have all activated abilities of all creature cards exiled with (?:~|this creature)$/.exec(t);
+    if (hs && SUBS().has(hs[1])) return { zone: 'exile', whats: ['creature'], holders: { whose: 'you', types: [], sub: hs[1] } }; }
+  // T190 (Drana and Linvala): the spend-any sentence after it is the restriction effect's own (read/spend_any.js, Game#spendAnyFor)
+  t = t.replace(/\. you may spend mana as though it were mana of any colou?r to activate those abilities$/, '');
   let m = /^(?:as long as (.+?), )?(?:this (?:creature|artifact|permanent)|it|~) has all activated abilities of (.+)$/.exec(t);
   if (!m) return null;
   const cond = m[1] || null, src = m[2];
@@ -276,6 +282,7 @@ function inheritOf(at, def) {
   if (src === 'the exiled card') return { zone: 'exile', whats: null };
   if (src === "creatures you control that don't have the same name as this creature") return { zone: 'battlefield', whats: ['creature'], whose: 'you', notSameName: true };
   if (src === 'each other creature with a +1/+1 counter on it') return { zone: 'battlefield', whats: ['creature'], whose: 'any', other: true, counter: '+1/+1' };
+  if (src === 'all creatures your opponents control') return { zone: 'battlefield', whats: ['creature'], whose: 'opp' };   // T190: Drana and Linvala (Game#inheritFrom: the opponents' creatures)
   if (src === 'all legendary creatures you control') return { zone: 'battlefield', whats: ['creature'], whose: 'you', legendary: true, other: true };
   return null;
 }
@@ -701,6 +708,9 @@ function read(e, a, def, where) {
   a = a || {};
   const key = String(e.text || '') + '|' + String(a.text || '').length + '|' + (where || '') + '|' + ((def && def.name) || '');
   if (e.rd && (e.rd.key === key || !where || e.rd.by === 'copy_spell')) return e.rd;   // (a copy's own words: read/copy_spell.js)
+  // T190: words that are part of what a permanent becomes (read/change_type.js marks it inShape: a quoted characteristic-defining
+  // P/T, layers.js applies it as the shape's size)
+  if (e.inShape) { const rd = { key, standing: false, st: null, form: 'in_shape', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // A static ability of a permanent stands while the permanent does; everything else resolves (a spell's effects are
   // filed as a static ability of the card too).
   const standing = (where === 'statics' || (!where && a.kind === 'static')) && !!def && !!def.isPermanent;

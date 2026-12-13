@@ -76,6 +76,10 @@ function protHits(g, w, from, fc, obj) {
   // "from the chosen player" (True-Name Nemesis; Game#chars writes 'seat:<name>'): anything that player controls (702.16j)
   { const m = /^seat:(.+)$/i.exec(w); if (m) { const c = ctl(from); return !!c && String(c.name).toLowerCase() === m[1].toLowerCase(); } }
   // "from noncreature permanents" (Wild Ogre Bupkis), "from creatures with two or more creature types" (Notorious Sliver War)
+  // T190 (Emrakul, the World Anew): "from spells" — a spell on the stack (its damage, its targets; an ability is not a spell);
+  // "from permanents that were cast this turn" — a permanent that entered from the stack this turn (its wasCast, enteredTid)
+  if (w === 'spells') return from.zone === 'stack';
+  if (/^permanents that were cast this turn$/.test(w)) { const fh = (from.home || g); return from.zone === 'battlefield' && !!from.wasCast && from.enteredTid === (fh.table ? fh.table.turnId() : fh.turnKey); }
   if (/^noncreature permanents$/.test(w)) return !from.def.isCreature && !!from.def.isPermanent && from.zone === 'battlefield';
   if (/^creatures with two or more creature types$/.test(w)) return !!from.def.isCreature && (from.def.subLc || []).length >= 2;
   { const m = /^non-([a-z]+) creatures$/.exec(w); if (m) return !!from.def.isCreature && !(from.def.subLc || []).includes(m[1]); }
@@ -1004,7 +1008,8 @@ class Table {
     if (blocker.suspected) return false;                                   // suspected: menace, and can't block
     if (blocker.coward && F.hasSub(ag, attacker, 'warrior') && ag.bf.some(o => RS.rdr(o.def).cowards)) return false;
     if (protectedFrom(ag, attacker, blocker)) return false;
-    if ((attacker.mods || []).some(m => m.noBlockColor && (blocker.def.colors || []).includes(m.noBlockColor))) return false;   // Skrelv: "can't be blocked by creatures of that color"
+    if ((attacker.mods || []).some(m => m.noBlockColor && (blocker.def.colors || []).includes(m.noBlockColor))) return false;
+    if ((attacker.mods || []).some(m => m.noBlockBy && m.noBlockBy === dg)) return false;   // T175: The Black Gate's chosen player   // Skrelv: "can't be blocked by creatures of that color"
     if (ag.ringBearer === attacker && ag.ringLevel >= 1 && dg.chars(blocker).power > ag.chars(attacker).power) return false;   // the Ring, level 1
     if (RS.rdr(blocker.def).cantBlockSelf) return false;
     if (this.cardBlockWhy(dg, blocker, ag, attacker)) return false;          // the cards' own blocking rules (P44b)
@@ -1369,11 +1374,11 @@ class Table {
     const unshield = (h, o, k) => { if (k > 0 && o.counters && o.counters.shield > 0) { o.counters.shield = Math.max(0, o.counters.shield - k); h.note(`    ${o.def.name}: the combat damage is prevented and a shield counter is removed`); } };
     unshield(ag, att, a.shUsed); for (const x of bs) unshield(dg, x.b, x.shUsed);
     ag.markDamage(att, a.dmg - (att.damage || 0), null);
-    ag.markDamage(att, a.wc, { counters: true });
+    ag.markDamage(att, a.wc, { counters: true, by: dg });   // the blockers' controller puts them (122.6a)
     if (a.dt) att.deathtouched = true;
     for (const x of bs) {
       dg.markDamage(x.b, x.dmg - (x.b.damage || 0), null);
-      dg.markDamage(x.b, x.wc, { counters: true });
+      dg.markDamage(x.b, x.wc, { counters: true, by: ag });
       if (x.dt) x.b.deathtouched = true;
     }
     ag.dirty(); dg.dirty();

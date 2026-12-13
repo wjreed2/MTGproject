@@ -58,6 +58,10 @@ function readHead(h, def) {
   // T159: "whenever you get one or more {E} [during your turn]" (Aether Revolt, Brotherhood Scribe): energy is a player's counter
   // (122.1); Game#givePlayerCounter emits 'energy' on the seat that got it with evt.amount (that much)
   { const em = /^you get one or more \{e\}( during your turn)?$/.exec(h); if (em) return Object.assign({ hear: 'energy', who: 'you' }, em[1] ? { yourTurn: true } : {}); }
+  // T175: "Whenever you put one or more counters on a permanent or player" (All Will Be One): once per counter event on a
+  // permanent (counter_placed, put by this player) and once per player-counter event (Game#givePlayerCounter emits
+  // 'player_counter' on the seat that put them), evt.amount the counters put
+  if (/^you put one or more counters on a permanent or player$/.test(h)) return { hear: 'counter_placed', who: 'you', kind: null, orPlayer: true };
   if (FOREIGN.test(h)) return { unread: h, foreign: true };
   if (/^you proliferate$/.test(h)) return { hear: 'proliferated', who: 'you' };
   let m, rd = { hear: 'counter_placed', kind: null, who: null };
@@ -119,6 +123,7 @@ function parse(def) {
 // ---------------------------------------------------------------------------------------------------- deciding (fields only)
 /** G: the trigger's controller; evt.controller 'you' = the permanent is G's, 'opp' = evt.opp.game's. */
 function fits(G, rd, evt, src, F, event) {
+  if (rd.orPlayer && event === 'player_counter') return evt.by === G && evt.amount > 0;
   if (event !== rd.hear) return false;
   if (rd.hear === 'proliferated') return evt.controller !== 'opp';
   if (rd.hear === 'energy') return evt.controller !== 'opp' && (!rd.yourTurn || (G.table ? G.table.active === G : true));
@@ -160,8 +165,9 @@ function synth(g, src, rec, F) {
   let h = g, o = null;
   if (rd.self) o = src;
   else {
+    // no subj ("a permanent or player"): any permanent, as fits() reads it
     const seats = rd.theirOwn || (rd.subj && rd.subj.whose === 'opp') ? [opp] : rd.subj && rd.subj.whose === 'you' ? [g] : [g, opp];
-    for (const s of seats.filter(Boolean)) { o = s.bf.find(x => x !== src && require('./trigger_etb').objFits(s, rd.subj, x, src, F)); if (o) { h = s; break; } }
+    for (const s of seats.filter(Boolean)) { o = s.bf.find(x => x !== src && (!rd.subj || require('./trigger_etb').objFits(s, rd.subj, x, src, F))); if (o) { h = s; break; } }
   }
   if (!o) return null;
   h = o.home || h;
