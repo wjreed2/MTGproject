@@ -209,6 +209,10 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    creature. exile those tokens at the beginning of the next end step" (Hate Mirage): one copy of each target ──
   { const h = /^choose up to (one|two|three|\d+) target ([a-z' ]+?)\. for each of (?:those creatures|them), create a token that'?s a copy of (?:that creature|it)(?:\. exile (?:those tokens|them) at the beginning of the next end step)?$/.exec(t);
     if (h && e.target && e.target.n_targets) { rd.form = 'token'; rd.multi = NUM[h[1]] || +h[1] || (h[1] === 'one' ? 1 : null); rd.copy = { of: 'target', except: null }; if (/exile (?:those tokens|them) at the beginning of the next end step/.test(t)) rd.copy.leave = { act: 'exile', when: 'end', unless: null }; rd.tapped = false; rd.attacking = null; return rd; } }
+  // ── T184: strive (207.2c): "Choose any number of target creatures you control. For each of them, create a token that's a copy
+  //    of that creature" (Twinflame): as many targets as were paid for (ctx.src.striveTargets, Game#castable / the person's count) ──
+  { const h = /^choose any number of target ([a-z' ]+?)\. for each of (?:those creatures|them), create a token that'?s a copy of (?:that creature|it)$/.exec(t);
+    if (h && e.target && e.target.object && def && require('./ability_word').striveOf(def)) { rd.form = 'token'; rd.multi = 'strive'; rd.copy = { of: 'target', except: null }; rd.tapped = false; rd.attacking = null; return rd; } }
   // ── T38: "For each of X target permanents, create X tokens that are copies of that permanent" (Doppelgang): exactly X targets
   //    (601.2c), X copies of each (create_token's count, e.n) ──
   { const m = /^for each of x target (permanent|creature|artifact)s, create x tokens that are copies of that \1$/.exec(t);

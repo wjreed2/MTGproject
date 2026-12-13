@@ -285,6 +285,12 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (!/^choose target (?:player|opponent)\. you create x [^.]*?tokens?, where x is the number of [a-z ]+ that player controls\.?$/.test(t)) { rd.unread = 'you create, counted for the target player: ' + t.slice(0, 80); return rd; }
     rd.youMake = rd.tpAmount = true;
   }
+  // T184: strive (207.2c) "Choose any number of target opponents. Create X … tokens, where X is the number of <noun> those
+  //    opponents control" (Call the Coppercoats): as many opponents as were paid for (effects.js announceTargetPlayers, ctx.tpMulti);
+  //    you make them; X is the sum of each still-legal opponent's count (rd.n read per player as "that player controls")
+  { const sm = /^target_opponent$/.test((e.target && e.target.who) || '') && e.target.up_to && e.target.n_targets == null && def && require('./ability_word').striveOf(def)
+      && /(?:^|\. )choose any number of target opponents\b/.test(aw) && /^create x [^.]*?tokens?, where x is the number of ([a-z ]+) those opponents control\.?$/.exec(t);
+    if (sm) { rd.youMake = rd.tpStrive = true; rd.n = { kind: 'variable', formula: 'the number of ' + sm[1] + ' that player controls' }; } }
   if (e.condition && /^each opponent attacking that player does the same\.?$/i.test(String(e.condition.text || '').trim()) && /^whenever enchanted player is attacked\b/.test(aw)) rd.sameForAttackers = rd.condRead = true;
   // T5: "Each player who controls an artifact or enchantment creates …" (Fade from History): only those players (runList
   // checks each seat's battlefield as it resolves); the clause is its own condition

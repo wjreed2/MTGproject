@@ -861,7 +861,7 @@ function announce(g, list, ctx) {
         // sentence as their text) is about the same target player, not a second one
         const same = playerTargeted(e, ctx) && e.text && ctx.tpPick ? es.slice(0, es.indexOf(e)).reverse().find(x => x.text === e.text && ctx.tpPick.has(x)) : null;
         if (same && !(ctx.tpPick.has(e))) (ctx.tpFollow = ctx.tpFollow || new Map()).set(e, ctx.tpPick.get(same));
-        else if ((playerTargeted(e, ctx) || restrictAllTp(e, ctx)) && !(ctx.anyPick && ctx.anyPick.has(e)) && !(ctx.tpPick && ctx.tpPick.has(e))) {
+        else if ((playerTargeted(e, ctx) || restrictAllTp(e, ctx)) && !(ctx.anyPick && ctx.anyPick.has(e)) && !(ctx.tpPick && ctx.tpPick.has(e)) && !(ctx.tpMulti && ctx.tpMulti.has(e))) {
           // the effects after it about the same player ("…reveals their hand … That player discards that card")
           const rest = es.slice(es.indexOf(e) + 1), stop = rest.findIndex(x => TP_TEXT.test(x.text || '') && x.text !== e.text);
           ctx.tpChain = (stop < 0 ? rest : rest.slice(0, stop)).filter(x => playerWho(x)).map(x => x.op);
@@ -3568,6 +3568,8 @@ const OPS = {
       }
       case 'copy': return tokenCopies(g, e, rd, ctx);
     }
+    // T184 (read/create_token.js tpStrive): the opponents paid for by strive, chosen as it goes on the stack
+    if (rd.tpStrive && ctx.announcing) { announceTargetPlayers(g, e, ctx, { count: { n: Math.max(1, (ctx.src && ctx.src.striveTargets) || 1), opps: true } }); return false; }
     if (ctx.announcing) return false;
     // the card exiled with this permanent (Skyclave Apparition: its owner, its mana value)
     const link = rd.who === 'exiled_owner' || (rd.pt && rd.pt.x === 'exiled_mv') ? ((ctx.src && ctx.src.linkedExile) || []).filter(x => x.o.zone === 'exile' && (x.o.moves || 0) === x.moves).pop() || null : null;
@@ -3603,7 +3605,10 @@ const OPS = {
       if (h !== g) return OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' }, rd: Object.assign({}, rd, { who: null, key: rd.key + '|enchanted' }) }), ctx);
     }
     const sd = rd.who === 'exiled_owner' || rd.perOpp || rd.youMake || ((rd.who === 'chosen_player' || rd.who === 'chosen_opp') && ctx.chosenMaker === g) ? 'you' : side(e, ctx, 'you');
-    let n = rd.tpAmount ? (() => { const tp = ctx.tpPick && ctx.tpPick.get(e); if (!tp) return null; if (tp.opp && (tp.opp.dead || !tp.opp.game || tp.opp.game.eliminated)) return 0; return F.quantity(g, rd.n || e.n, Object.assign(Object.create(ctx), { tpNow: tp }), 1); })()   // T95 (Curious Herd): X counted for the target player
+    // T184: X summed over the strive opponents still legal
+    let n = rd.tpStrive ? (() => { const ps = ((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => p.opp && !p.opp.dead && p.opp.game && !p.opp.game.eliminated && playerLegal(g, p, ctx.src)); if (!ps.length) return null;
+        let k = 0; for (const p of ps) { const v = F.quantity(g, rd.n, Object.assign(Object.create(ctx), { tpNow: p }), 0); if (v == null) return null; k += v; } return k; })()
+      : rd.tpAmount ? (() => { const tp = ctx.tpPick && ctx.tpPick.get(e); if (!tp) return null; if (tp.opp && (tp.opp.dead || !tp.opp.game || tp.opp.game.eliminated)) return 0; return F.quantity(g, rd.n || e.n, Object.assign(Object.create(ctx), { tpNow: tp }), 1); })()   // T95 (Curious Herd): X counted for the target player
       : F.quantity(g, rd.n || e.n, ctx, 1);
     if (rd.perOpp && n != null) n *= g.livingOpps().length;              // one for each opponent (Adeline)
     if (n == null && rd.die) n = 1 + Math.floor(g.rng() * rd.die);      // "equal to the result" with no roll before it: roll it
@@ -8617,7 +8622,7 @@ function copyPermanent(g, e, ctx) {
     // "Choose up to two target creatures you don't control. For each of those creatures, create a token that's a copy" (Hate Mirage)
     const f = (e.target && e.target.object) || {};
     // T38: "For each of X target permanents" (Doppelgang, read/copy_permanent.js multi 'x', exact): exactly X targets (601.2c)
-    const nT = rd.multi === 'x' ? Math.max(0, F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : rd.multi;
+    const nT = rd.multi === 'x' ? Math.max(0, F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : rd.multi === 'strive' ? Math.max(1, (ctx.src && ctx.src.striveTargets) || 1) : rd.multi;
     const picks = chosen(g, e, ctx, () => { const cands = g.bf.concat(g.foreignBf()).filter(o => (f.controller !== 'opp' || g.isForeign(o)) && (f.controller !== 'you' || !g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, ctx)); ctx.copyTarget = true; try { const p = (g.pilot.chooseCreatures(g, cands, nT, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, nT); if (rd.exact) for (const o of cands) { if (p.length >= nT) break; if (!p.includes(o)) p.push(o); } return p; } finally { ctx.copyTarget = false; } });
     if (ctx.announcing || !picks.length) return false;
     const made = [];
@@ -11876,7 +11881,7 @@ for (const op of ['reanimate', 'return_from_gy', 'gain_control']) {
     const role = ROLES.roleOf(e, ctx);   // P40b: read/create_token.js rd.role
     if (role) return ROLES.create(g, e, ctx, role, RH);
     // (a token "that's a copy of target creature" — Rite of Replication — has a target too: copy_permanent picks it now)
-    if (ctx.announcing) { const rd = RD_CT.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def); if (!(rd && rd.form === 'copy' && rd.copy && rd.copy.of === 'target')) return false; }
+    if (ctx.announcing) { const rd = RD_CT.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def); if (!(rd && ((rd.form === 'copy' && rd.copy && rd.copy.of === 'target') || rd.tpStrive))) return false; }   // (T184: strive's opponents)
     // T175: the ability's own "When that token leaves the battlefield, …" (read/trigger_leave.js rd.delayed 'token_ltb'): a
     // delayed trigger on each token made here (603.7c: it exists only for that object), carrying what the ability exiled
     const links = !ctx.announcing && ctx.src && ctx.src.def && ctx.abilityText ? (ctx.src.def.triggers || []).filter(r => { if (!r || !r.a || !TLV_RD.EVENTS.has(r.a.trigger && r.a.trigger.event)) return false; const rd = TLV_RD.read(r, ctx.src.def); return rd && rd.delayed === 'token_ltb' && String(ctx.abilityText).toLowerCase().includes(String(r.a.text || '').toLowerCase().trim()); }) : [];

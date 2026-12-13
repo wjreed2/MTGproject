@@ -164,8 +164,9 @@ function lineUnread(def, word, line) {
   if (word === 'strive' && !(striveOf(def) && STRIVE.test(body))) return 'strive: ' + body.slice(0, 80);
   if (word === 'strive') {   // the targets paid for: only the ops that count ctx.src.striveTargets (effects.js removal, put_counter)
     const tgt = [].concat(...(def.abilities || []).filter(a => a.kind === 'static' || a.kind === 'spell').map(a => a.effects || [])).find(e => e && e.op !== 'cost_increase' && e.target && e.target.object && !e.target.object.all);
-    if (!tgt) return 'strive: no targeted effect';
-    if (!STRIVE_OPS.has(tgt.op)) return 'strive: ' + tgt.op + ' does not count the targets paid for';
+    const tpS = [].concat(...(def.abilities || []).map(a => a.effects || [])).some(e => e && e.op === 'create_token' && e.rd && e.rd.tpStrive);   // T184: opponents paid for (Call the Coppercoats)
+    if (!tgt && !tpS) return 'strive: no targeted effect';
+    if (tgt && !STRIVE_OPS.has(tgt.op) && !(tgt.op === 'clone' && tgt.rd && tgt.rd.multi === 'strive')) return 'strive: ' + tgt.op + ' does not count the targets paid for';
   }
   // P53d channel (207.2c): "Channel — {cost}, Discard this card: …" is an activated ability that works from the hand (cards.js
   // def.handAbilities; read/activated.js rd.zone 'hand', its "This ability costs {1} less …" rd.cut; Game#handActivatable)

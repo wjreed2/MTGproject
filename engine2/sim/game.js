@@ -3794,10 +3794,12 @@ class Game {
   striveCands(obj) {
     const e = (obj.def.statics || []).flatMap(r => (r.a && r.a.effects) || []).find(x => x.target && x.target.object && !x.target.object.all);
     // T29: damage to "any number of targets" (Fireball): each opponent and each creature or planeswalker an opponent controls
+    // T184: strive over "any number of target opponents" (Call the Coppercoats): each living opponent
+    if (!e && (obj.def.statics || []).some(r => ((r.a && r.a.effects) || []).some(x => x.target && x.target.who === 'target_opponent' && x.target.up_to && x.target.n_targets == null))) return this.livingOpps().map(p => ({ opp: p }));
     if (!e) { const d = (obj.def.statics || []).flatMap(r => (r.a && r.a.effects) || []).find(x => x.op === 'damage' && x.rd && x.rd.aim && x.rd.aim.n === 'any');
       return d ? (this.livingOpps ? this.livingOpps() : []).map(p => ({ opp: p })).concat(this.foreignBf().filter(o => this.isCreature(o) || o.def.types.has('planeswalker'))) : []; }
     const f = Object.assign({}, e.target.object, { controller: null, all: false });
-    const mine = /^(put_counter|pump|grant_keyword|untap|regenerate|protect)$/.test(e.op);
+    const mine = /^(put_counter|pump|grant_keyword|untap|regenerate|protect)$/.test(e.op) || e.target.object.controller === 'you';   // (T184: "target creatures you control", Twinflame)
     let cs = (mine ? this.bf : this.foreignBf()).filter(o => F.matches(this, f, o, obj));
     if (/^double the number of \+1\/\+1 counters/i.test(String((e.n && e.n.formula) || '').trim())) cs = cs.filter(o => ((o.counters || {})['+1/+1'] || 0) > 0);
     return cs;
