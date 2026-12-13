@@ -1143,7 +1143,7 @@ const esc = s => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function selfWords(text, def) {
   let t = lc(text).trim();
   const full = lc(String((def && def.name) || '').split(' // ')[0]), short = full.split(',')[0];
-  if (full) t = t.replace(new RegExp('\\b' + esc(full) + '\\b', 'g'), '~');
+  if (full) t = t.replace(new RegExp('(?<!non-)\\b' + esc(full) + '\\b', 'g'), '~');   // (T194: "non-Spirit" on a token named Spirit is the subtype, never ~)
   if (short && short !== full) t = t.replace(new RegExp('^' + esc(short) + '\\b'), '~');
   return t;
 }
@@ -1321,7 +1321,7 @@ const QUAL_WORD = [
   [/^creatures with greater power$/, () => ({ powerVs: '>' })],
   [/^creatures with power greater than (?:this creature|~)'s power$/, () => ({ powerVs: '>' })],
   [/^creatures with (flying|reach|horsemanship|defender|haste)$/, m => ({ kw: m[1] })],
-  [/^non-(wall|human) creatures$/, m => ({ nonSub: m[1] })],
+  [/^non-([a-z]+) creatures$/, m => ({ nonSub: subOf(m[1]) || NaN })],   // (T194: any subtype: "non-Spirit creatures", Hei Bai's token)
   [/^creature tokens$|^tokens$/, () => ({ token: true })],
   [/^legendary creatures$/, () => ({ legendary: true })],
   [/^(artifact|enchantment) creatures$/, m => ({ type: m[1] })],

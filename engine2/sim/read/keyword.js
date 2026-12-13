@@ -2083,6 +2083,10 @@ SPECIAL['cumulative upkeep'] = (def, lines) => {
     const t = l.trim();
     let m = /^cumulative upkeep\s*((?:\{[^}x]+\})+)\.?$/i.exec(t);
     if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), n: 1 };
+    // T194: "Cumulative upkeep {W} or {U}" (Jötun Owl Keeper, Krovikan Whispers, Arctic Nishoba, Earthen Goo): each payment is one
+    // of the two, a hybrid pip (mana.js parseCost '{W/U}')
+    m = /^cumulative upkeep\s*\{([wubrg])\} or \{([wubrg])\}\.?$/i.exec(t);
+    if (m) return { param: null, restriction: null, cost: '{' + m[1].toUpperCase() + '/' + m[2].toUpperCase() + '}', n: 1 };
     m = /^cumulative upkeep\s*[—–-]\s*pay (\d+) life\.?$/i.exec(t);
     if (m) return { param: null, restriction: null, cost: null, life: +m[1], n: 1 };
     // T192: a payment that is an action, once for each age counter (702.24a; cards.js keywordTriggers pays it): act 'sac'
@@ -2093,6 +2097,12 @@ SPECIAL['cumulative upkeep'] = (def, lines) => {
     if (/^discard a card$/i.test(pay)) return { param: null, restriction: null, cost: null, act: 'discard', n: 1 };
     if ((m = /^an opponent gains (\d+) life$/i.exec(pay))) return { param: null, restriction: null, cost: null, act: 'opp_life', num: +m[1], n: 1 };
     if (/^put a -1\/-1 counter on (?:this creature|this permanent|it)$/i.test(pay)) return { param: null, restriction: null, cost: null, act: 'self_m1', n: 1 };
+    // T194: 'draw' (Psychic Vortex), 'add' (Braid of Fire: one fixed mana symbol, into its controller's pool), 'exile_top'
+    // (Thought Lash: the top card of your library, exiled), 'coin' (Karplusan Minotaur: a coin flipped, filter.js flipCoins)
+    if (/^draw a card$/i.test(pay)) return { param: null, restriction: null, cost: null, act: 'draw', n: 1 };
+    if ((m = /^add \{([wubrgc])\}$/i.exec(pay))) return { param: null, restriction: null, cost: null, act: 'add', colour: m[1].toUpperCase(), n: 1 };
+    if (/^exile the top card of your library$/i.test(pay)) return { param: null, restriction: null, cost: null, act: 'exile_top', n: 1 };
+    if (/^flip a coin$/i.test(pay)) return { param: null, restriction: null, cost: null, act: 'coin', n: 1 };
   }
   const p = String(def.keywords.get('cumulative upkeep') || '').trim();
   if ((def.kwStub || unnamed(lines, /^cumulative upkeep\b/i)) && MANA.test(p)) return { param: null, restriction: null, cost: p.toUpperCase(), n: 1 };
