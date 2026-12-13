@@ -423,6 +423,7 @@ function aimsAtPermanents(def) {
   return hide(def, '_aimsPerm', /\btarget (?!player|opponent|spell|card|activated|triggered|ability)/.test(t) || !!def.isAura);
 }
 const TARGET_TAX = /^spells your opponents cast that target (.+?) cost (?:\{(\d+)\} more|an additional (\d+) life) to cast\.?$/i;
+const ABILITY_TAX = /^abilities your opponents activate that target (.+?) cost \{(\d+)\} more to activate\.?$/i;
 const TARGET_CUT = /^(?:([a-z]+) )?spells you cast that target (.+?) cost \{(\d+)\} less to cast\.?$/i;
 
 function read(e, a, def) {
@@ -680,6 +681,11 @@ function readIncrease(e, a, def) {
   const locks = RS ? RS.locksIn(at || text) : [];
   { const q = a.kind === 'static' && TARGET_TAX.exec(trim(at || text)), aim = q && aimOf(q[1], def);
     if (aim) return { scope: 'target', who: 'opp', aim, n: q[2] ? +q[2] : 0, life: q[3] ? +q[3] : 0, kind: null }; }
+  // T188: "Abilities your opponents activate that target a Merfolk you control cost {2} more to activate." (Kopala, Warden of
+  // Waves): the same tax on an opponent's activated ability (602.2b, 601.2f): Game#abilityTargetTax; unless it is paid the ability
+  // may not target what it names (Game#activate obj.abTargetAvoid, filter.js matches)
+  { const q = a.kind === 'static' && ABILITY_TAX.exec(trim(at || text)), aim = q && aimOf(q[1], def);
+    if (aim) return { scope: 'target', who: 'opp', aim, n: +q[2], life: 0, kind: null, ability: true }; }
   if (locks.some(l => l.kind === 'spell_tax')) return { scope: 'tax', by: 'restriction' };          // Thalia, Thorn of Amethyst: Table#spellTax
   if (locks.some(l => l.kind === 'attack_tax')) return { scope: 'attack', by: 'restriction' };      // Propaganda: Table#attackTax
   if (locks.some(l => l.kind === 'block_tax')) return { scope: 'block', by: 'restriction' };        // T28 Archangel of Tithes: Table#blockTax
