@@ -518,6 +518,12 @@ function castOptions(def, entry) {
   attackingSubjectCond(def);
   enterChoiceBranch(def);
   mayHaveYouDrawBranch(def);
+  // T187: "As an additional cost to cast this spell, you may sacrifice one or more creatures. When you do, copy this spell for each
+  // creature sacrificed this way." (Plumb the Forbidden): the copies are the cost line's own (read/cost.js sac_any copyEach,
+  // Game#cast), so the reflexive branch the data files among the spell's effects is dropped, never run as it resolves
+  if ((def.additional || []).some(ac => /^(?:as an additional cost to cast this spell, )?you may sacrifice one or more creatures\.?$/i.test(String(ac.text || '').trim())))
+    for (const a of def.abilities || []) if (a && a.kind === 'static' && Array.isArray(a.effects) && /when you do, copy this spell for each creature sacrificed this way/i.test(String(a.text || '')))
+      a.effects = a.effects.filter(e => !(e && e.op === 'branch' && /^when you do, copy this spell for each creature sacrificed this way\.?$/i.test(String(e.text || '').trim())));
   altKeywordOptions(def);
   // K2: the data's copy of a read escape / blitz cost part filed as an additional cost of every cast ("Exile four other cards
   // from your graveyard." on Chainweb Aracnir): it is the keyword's own (Game#castable 'escape' pays it), never a cost of the

@@ -362,6 +362,13 @@ function makeHumanPilot(D) {
       if (min && cands.length === 1) return cands.slice();
       return D.choose({ what: 'targets', purpose: info && info.op, text: `${info && info.src ? info.src.def.name + ': c' : 'C'}hoose ${max === 1 ? 'one of your permanents' : 'up to ' + max + ' of your permanents'}${info && info.op ? ' ' + purposeWord(info.op) : ''}`, cands, min, max, dflt: ai.chooseOwnTargets(g, cands, max, info || {}), source: info && info.src });
     },
+    chooseSwapPair(g, perms, cardsOf, src) {   // T187 (Goblin Welder): the permanent first, then a card from its controller's graveyard
+      if (!perms.length) return [];
+      const p = this.chooseEnemyTargets(g, perms, 1, 'sacrifice')[0]; if (!p) return [];
+      const cs = cardsOf(p); if (!cs.length) return [];
+      const c = cs.length === 1 ? cs[0] : (D.choose({ what: 'swap_card', text: `${src ? src.def.name + ': c' : 'C'}hoose a card in ${(p.home || g).name}'s graveyard to return`, cands: cs, min: 1, max: 1, dflt: [cs[0]], source: src }) || [])[0];
+      return c ? [p, c] : [];
+    },
     chooseOkoExchange(g, own, opposing, src) {
       if (!own.length || !opposing.length) return [];
       const a = this.chooseOwnTargets(g, own, 1, { op: 'gain_control', src });
@@ -1227,6 +1234,10 @@ function makeHumanPilot(D) {
       return dflt;
     },
     /** "Sacrifice any number of …" as an effect (P16): the person picks any of them, or none. */
+    chooseExileHandAny(g, cands, src) {   // T187: the March cycle's optional cost (Game#cast), each card cuts the cost
+      if (!cands.length) return [];
+      return D.choose({ what: 'exile', text: `${src ? src.def.name + ': e' : 'E'}xile any number of cards from your hand (or none)`, cands, min: 0, max: cands.length, dflt: ai.chooseExileHandAny(g, cands, src), source: src, suggest: false }) || [];
+    },
     chooseSacAny(g, cands, src) {
       if (!cands.length) return [];
       return D.choose({ what: 'sacrifice', text: `${src ? src.def.name + ': s' : 'S'}acrifice any number (or none)`, cands, min: 0, max: cands.length, dflt: ai.chooseSacAny(g, cands, src), source: src, suggest: false }) || [];

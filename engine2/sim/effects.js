@@ -2838,6 +2838,31 @@ const OPS = {
   sacrifice_forced(g, e, ctx) {
     // P16: every wording is read once by read/sacrifice_forced.js (e.rd); this handler reads its fields only.
     const rd = e.rd && e.rd.form ? e.rd : RSF.read(e, (ctx.rec && ctx.rec.a) || null, ctx.src && ctx.src.def, ctx.effText ? undefined : null);
+    // T187: Goblin Welder (read/sacrifice_forced.js 'swap'): target <type> a player controls + target <type> card in THAT player's
+    // graveyard, both chosen as it goes on the stack (pilot.chooseSwapPair, the person asked). On resolution both must still be
+    // legal (the permanent still that type under that player, the card still in that graveyard): then that player sacrifices the
+    // one and returns the other at the same moment (the returned card never sees the sacrifice); else nothing happens.
+    if (rd && rd.form === 'swap') {
+      const ty = rd.type, seats = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+      const permOk = o => o && o.zone === 'battlefield' && (ty === 'permanent' || F.matches(o.home || g, { types: [ty] }, o, ctx.src));
+      const cardOk = (c, h) => c && c.zone === 'graveyard' && h.you.graveyard.includes(c) && (ty === 'permanent' ? [...c.def.types].some(t => PERM_TYPES.includes(t)) : c.def.types.has(ty));
+      const two = chosen(g, e, ctx, () => {
+        const perms = seats.flatMap(h => h.bf.filter(o => permOk(o) && legalTarget(g, o, ctx) && h.you.graveyard.some(c => cardOk(c, h))));
+        const cardsOf = o => { const h = o.home || g; return h.you.graveyard.filter(c => cardOk(c, h)); };
+        const p = g.pilot.chooseSwapPair ? g.pilot.chooseSwapPair(g, perms, cardsOf, ctx.src) || [] : [];
+        return p.length === 2 && perms.includes(p[0]) && cardsOf(p[0]).includes(p[1]) ? p : [];
+      });
+      if (ctx.announcing) return false;
+      const [P, C] = ctx.announced && ctx.announced.has(e) ? (ctx.picked.get(e) || []) : two;
+      if (!P || !C) return false;
+      const h = P.home || g;
+      if (!legalTarget(g, P, ctx) || !permOk(P) || !legalTarget(g, C, ctx) || !cardOk(C, h)) { g.note(`    ${ctx.src ? ctx.src.def.name : 'swap'}: a target is no longer legal, nothing happens`); return false; }
+      // (each part done as far as it can be: a permanent that can't be sacrificed stays, the card still returns)
+      h.note(`    ${h.name} sacrifices ${P.def.name} and returns ${C.def.name} to the battlefield at the same time`);
+      if (!h.sacProtected(P, g)) h.sacrifice(P);
+      h.move(C, 'battlefield'); ctx.last = C.zone === 'battlefield' ? [C] : [];
+      return true;
+    }
     // "Choose two target creatures controlled by the same player. That player sacrifices one of them" (Incriminate, Barrin's
     // Spite): the two targets are this effect's own when nothing before it chose them
     if (rd && rd.oneOf && !(ctx.picked && [...ctx.picked].some(([k, v]) => k !== e && [].concat(v || []).length > 1))) {
@@ -11406,14 +11431,10 @@ function runList0(g, list, ctx) {
     }
     if (ctx.skipChosen && e.condition && !!RB.flow(e.condition, 19)) { ctx.skipChosen = false; continue; }
     // Goblin Welder: swap an artifact you control for a better one in your graveyard.
+    // "If both targets are still legal as this ability resolves" (Goblin Welder): the targeted effect inside checks both targets
+    // itself (T187: sacrifice_forced 'swap'; the old untargeted own-side swap is gone). Run on announce too, so they are chosen.
     if (e.op === 'branch' && e.condition && !!RB.flow(e.condition, 20)) {
-      const art = o => o.def.types.has('artifact');
-      const back = g.you.graveyard.filter(art).sort((x, y) => y.def.mv - x.def.mv)[0];
-      const out = g.bf.filter(o => art(o) && o !== ctx.src).sort((x, y) => (x.def.isToken ? -1 : x.def.mv) - (y.def.isToken ? -1 : y.def.mv))[0];
-      if (back && out && back.def.mv >= (out.def.isToken ? 0 : out.def.mv) + 2) {
-        g.note(`    swap ${out.def.name} for ${back.def.name} from the graveyard`);
-        g.sacrifice(out); g.move(back, 'battlefield'); any = true; ctx.prevDid = true;
-      } else ctx.prevDid = false;
+      const r = run(g, e.sub || [], ctx); if (!ctx.announcing) { any = any || !!r; ctx.prevDid = !!r; }
       continue;
     }
     // Satya: "At the beginning of the next end step, sacrifice that token unless you pay an amount of {E} equal to its mana value."

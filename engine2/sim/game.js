@@ -5506,6 +5506,8 @@ class Game {
       if (ra) cut += (ra.n || 1) * this.bf.filter(o => RKW.affinityCounts(this, F, o, ra)).length;
       else this.skip(d.name, 'affinity: wording not read');
     }
+    // T187: a March's cut held in its own additional-cost line (no static cost_reduction for it): {N} for each card picked
+    if (obj.sacAny && obj.sacAny.length) for (const ac of d.additional || []) { const ard = RC.additional(ac, d); if (ard.exileHand && ard.ownCut) cut += obj.sacAny.length * ard.per; }
     // Cost increases go on before reductions, and any reduction left for X applies once its amount is chosen (601.2f).
     const generic = cost.generic + (this.table ? this.table.spellTax(this, obj) : 0) - cut;
     if (this.table) cost.pips.push(...this.table.spellTaxPips(this, obj));   // T57: coloured taxes (the Leeches)
@@ -6301,7 +6303,8 @@ class Game {
     // T39: the person chooses what to sacrifice for a sac_any line (read/cost.js); the cost and payment are figured again
     if (this.isHuman && obj.sacAny && this.pilot.chooseSacAny) {
       const cands = this.sacAnyCands(obj) || [], max = obj.sacAny.length;
-      const picks = max ? (this.pilot.chooseSacAny(this, cands, obj) || []).filter(o => cands.includes(o)).slice(0, max) : [];
+      const exH = (obj.def.additional || []).some(x => RC.additional(x, obj.def).exileHand);   // T187: exile from hand (the March cycle)
+      const picks = max ? ((exH && this.pilot.chooseExileHandAny ? this.pilot.chooseExileHandAny(this, cands, obj) : this.pilot.chooseSacAny(this, cands, obj)) || []).filter(o => cands.includes(o)).slice(0, max) : [];
       obj.sacAny = picks; obj.sacAnyFixed = true;
       let again = null; try { again = this.castable(obj, info.mode); } finally { obj.sacAnyFixed = false; }
       if (!again) { this.note(`    ${obj.def.name}: not enough sacrificed to pay for it`); obj.sacAny = null; return; }
@@ -6454,7 +6457,7 @@ class Game {
     if (info.squad && d.opt && d.opt.squad) this.payOptParts(d.opt.squad, obj, info.squad, `${d.name} (squad)`);
     for (const o of obj.splicedWith || []) { this.note(`    reveals ${o.def.name} from hand and splices it onto ${d.name} (${o.def.splice.cost.text}); it stays in hand`); this.payOptParts(o.def.splice.cost, obj, 1, `${o.def.name} (splice)`); }
     // Casualty (702.153a): the creature is sacrificed as a cost (its power checked now: power N or greater).
-    obj.casualtyPaid = false; obj.casualtyX = 0;
+    obj.casualtyPaid = false; obj.casualtyX = 0; obj.sacCopies = 0;
     // Conspire (702.78a, K8b): the two creatures are tapped as the cost is paid
     obj.conspired = 0;
     if (info.conspire && this.hasConspire(obj, d)) {
@@ -6514,7 +6517,8 @@ class Game {
         this.note(`    ${d.name}: pays ${String(ac.kind).replace(/_/g, ' ')} as its additional cost`);
       }
       const ard = RC.additional(ac, d);
-      if (ard.kind === 'sac_any') { const ps = (obj.sacAny || []).filter(o => o.zone === 'battlefield'); for (const o of ps) this.sacrifice(o); if (ps.length) this.note(`    ${d.name}: sacrifices ${ps.length} as its additional cost`); continue; }   // T39
+      if (ard.kind === 'sac_any' && ard.exileHand) { const ps = (obj.sacAny || []).filter(o => o.zone === 'hand' && this.you.hand.includes(o)); for (const o of ps) this.move(o, 'exile'); if (ps.length) this.note(`    ${d.name}: exiles ${ps.map(o => o.def.name).join(', ')} from hand as its additional cost`); continue; }   // T187
+      if (ard.kind === 'sac_any') { const ps = (obj.sacAny || []).filter(o => o.zone === 'battlefield'); for (const o of ps) this.sacrifice(o); if (ard.copyEach) obj.sacCopies = ps.filter(o => o.zone !== 'battlefield').length; if (ps.length) this.note(`    ${d.name}: sacrifices ${ps.length} as its additional cost`); continue; }   // T39
       if (ard.pay === 'none') continue;
       const n = ard.n || ac.n || 1;
       if (ard.pay === 'exile_gy') { const cands = this.gyCostCands(ard, obj), picks = (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n); for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); } this.note(`    ${d.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard as its additional cost`); for (const o of picks) this.move(o, 'exile'); obj.exiledFor = picks; continue; }
@@ -6683,6 +6687,7 @@ class Game {
       } });
       // Conspire (702.78a): "When you do, copy it and you may choose a new target for the copy" (a trigger above the spell)
       if (obj.conspired) this.queueDelayed(obj, `Conspire — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'conspire') });
+      if (obj.sacCopies) { const n = obj.sacCopies; this.queueDelayed(obj, `${d.name} — copy it for each creature sacrificed (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'sacrificed') }); }   // T187
       if (obj.casualtyPaid) { const X = obj.casualtyX; this.queueDelayed(obj, `Casualty — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'casualty', (d.casualty || {}).obx ? { tokenDef: td => casualtyXDef(td, X) } : null) }); }
       this.flush();
       return;
@@ -7041,6 +7046,7 @@ class Game {
     const d = obj.def, ac = (d.additional || []).find(x => RC.additional(x, d).kind === 'sac_any');
     if (!ac) return null;
     const rd = RC.additional(ac, d);
+    if (rd.exileHand) return this.you.hand.filter(o => o !== obj && (o.def.colors || []).includes(rd.colour));   // T187 (the March cycle)
     return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && (!rd.nonland || !this.isLandObj(o)) && (!rd.types || rd.types.some(t => (t === 'creature' ? this.isCreature(o) : o.def.types.has(t)))) && !(this.table && this.isCreature(o) && this.table.costBanWhy(this, 'sac')));
   }
   sacAnyPicks(obj, mode) {
@@ -7048,8 +7054,11 @@ class Game {
     if (!cands) return null;
     obj.sacAny = []; const c0 = this.spellCost(obj, mode);
     let per = 1; for (const rec of obj.def.statics) for (const e of rec.a.effects || []) if (e.op === 'cost_reduction') { const rd = RC.read(e, rec.a, obj.def); if (rd.sacWay) per = rd.per || 1; }
-    const cap = Math.ceil((c0.generic || 0) / per);
-    const picks = this.isHuman ? cands.slice() : (this.pilot.chooseSacAny ? this.pilot.chooseSacAny(this, cands, obj) || [] : []).filter(o => cands.includes(o));
+    { const ac = (obj.def.additional || []).find(x => RC.additional(x, obj.def).exileHand); if (ac) per = RC.additional(ac, obj.def).per || per; }
+    const cpE = (obj.def.additional || []).some(x => RC.additional(x, obj.def).copyEach);   // T187: no cut, a copy each
+    const cap = c0.x || cpE ? cands.length : Math.ceil((c0.generic || 0) / per);   // (T187: with an {X} the cut goes on to X: 601.2f)
+    const exH = (obj.def.additional || []).some(x => RC.additional(x, obj.def).exileHand), pick = exH ? this.pilot.chooseExileHandAny : this.pilot.chooseSacAny;
+    const picks = this.isHuman ? cands.slice() : (pick ? pick.call(this.pilot, this, cands, obj) || [] : []).filter(o => cands.includes(o));
     return picks.slice(0, cap);
   }
   /** A prepared creature casts a copy of the spell it carries, and stops being prepared. */
