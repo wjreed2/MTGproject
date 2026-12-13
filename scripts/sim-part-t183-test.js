@@ -9,6 +9,8 @@
 //     cast this way would be put into a graveyard, exile it instead." (read/play_from_zone.js gy_one_turn anyGy + exileAfter;
 //     Game#castFromOptions lists every graveyard; Game#cast borrows another player's card as it is cast; live/legal.js passes
 //     the permission's exileAfter to the person's cast)
+//   Demonic Counsel: delirium "instead search your library for any card, put it into your hand, then shuffle" (read/ability_word.js:
+//     a search's own "then shuffle" is not a second step the data lost)
 // Rows: scripts/fixtures/parts/t183-cards.json.
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
@@ -61,7 +63,7 @@ const EF = require('../engine2/sim/effects');
 const LG = require('../engine2/live/legal');
 const clearLands = g => { for (const x of g) for (const o of x.bf.slice()) if (o.def.isLand) x.move(o, 'graveyard'); };
 
-for (const n of ['Opal Palace', 'Urabrask // The Great Work']) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
+for (const n of ['Opal Palace', 'Urabrask // The Great Work', 'Demonic Counsel']) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
 
 // ── Opal Palace ──
 console.log('Opal Palace: its coloured mana spent on your commander -> +1/+1 counters = command-zone casts (this one included)');
@@ -129,6 +131,35 @@ for (const seat of [0, 1, 2]) {
   check('person seat: op\'s Lightning Bolt is offered from op\'s graveyard with exileAfter', cc.length === 1 && cc[0].exileAfter === true, cc.map(m => [m.mode, m.exileAfter]));
   const info = me.castable(bolt, 'hand'); if (info) { info.exileAfter = cc.length && cc[0].exileAfter; me.cast(bolt, info); } settle();
   check('person seat: cast, Bolt ends in op\'s exile', bolt.zone === 'exile' && op.you.exile.includes(bolt), bolt.zone);
+}
+
+// ── Demonic Counsel ──
+console.log('Demonic Counsel: a Demon card; with four card types in MY graveyard, instead any card (one search, not two)');
+for (const seat of [0, 1, 2]) for (const [mineGy, oppGy, demon, want, tag] of [
+  [[], ['Lightning Bolt', 'Divination', 'Craw Wurm', 'Forest'], true, 'Lord of the Pit', 'op has four types, I have none: a Demon'],
+  [['Lightning Bolt', 'Divination', 'Craw Wurm', 'Forest'], [], true, 'Forest', 'delirium: any card (the AI takes a land), not the Demon as well'],
+  [['Lightning Bolt', 'Divination', 'Craw Wurm', 'Forest'], [], false, 'Forest', 'delirium, no Demon in the library: still a card'],
+  [['Lightning Bolt', 'Divination', 'Craw Wurm'], [], true, 'Lord of the Pit', 'three types only: a Demon']]) {
+  const { g, settle, put } = pod([0, 1, 2].map(() => ['Demonic Counsel', 'Lord of the Pit', 'Lightning Bolt', 'Divination', 'Craw Wurm', 'Ornithopter']), { active: seat });
+  const me = g[seat], op = g[(seat + 1) % 3];
+  for (const n of mineGy) put(me, n, 'graveyard'); for (const n of oppGy) put(op, n, 'graveyard');
+  if (!demon) me.move(me.you.library.find(o => o.def.name === 'Lord of the Pit'), 'exile');
+  for (let i = 0; i < 3; i++) put(me, 'Swamp');
+  const c = put(me, 'Demonic Counsel', 'hand'); const hand0 = me.you.hand.length - 1, lib0 = me.you.library.length, oh = g.map(x => x.you.hand.length);
+  me.cast(c, me.castable(c, 'hand')); settle();
+  const got = me.you.hand.slice(hand0).map(o => o.def.name), tg = `seat ${seat} ${tag}`;
+  check(`${tg}: exactly one card found (${want})`, got.length === 1 && got[0] === want && me.you.library.length === lib0 - 1, [got, me.you.library.length - lib0]);
+  check(`${tg}: no other seat's hand changes; no gap`, g.every((x, i) => x === me || x.you.hand.length === oh[i]) && !gaps(me, 'Demonic Counsel').length, gaps(me, 'Demonic Counsel'));
+}
+for (const dl of [true, false]) { // the person searches: with delirium every card is offered, without only the Demon
+  const pickName = dl ? 'Ornithopter' : 'Lord of the Pit';
+  const { g, settle, put, asked } = pod([0, 1, 2].map(() => ['Demonic Counsel', 'Lord of the Pit', 'Lightning Bolt', 'Divination', 'Craw Wurm', 'Ornithopter']), { human: { search: o => o.def && o.def.name === pickName } });
+  const me = g[0]; if (dl) for (const n of ['Lightning Bolt', 'Divination', 'Craw Wurm', 'Forest']) put(me, n, 'graveyard');
+  for (let i = 0; i < 3; i++) put(me, 'Swamp'); const c = put(me, 'Demonic Counsel', 'hand');
+  me.cast(c, me.castable(c, 'hand')); settle();
+  const q = asked.filter(x => x.what === 'search');
+  check(`person seat, ${dl ? 'delirium' : 'no delirium'}: one search, offered ${dl ? 'the whole library' : 'only Lord of the Pit'}; takes ${pickName}`,
+    q.length === 1 && (dl ? q[0].cands.length > 1 && q[0].cands.some(o => o.def.name === 'Ornithopter') : q[0].cands.length === 1 && q[0].cands[0].def.name === 'Lord of the Pit') && me.you.hand.length === 1 && me.you.hand[0].def.name === pickName, [q.map(x => x.cands.length), me.you.hand.map(o => o.def.name)]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
