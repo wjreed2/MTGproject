@@ -10,6 +10,9 @@
 //    after an exile-until is form 'exiled' (the cards are in exile; form 'rest' looked in the library and did nothing).
 //  - read/exile.js self_spell timeCtr: "Exile Inspiring Refrain with three time counters on it" (the Refrains, Venture Forth, Arc
 //    Blade): the spell exiles itself suspended again. SILENT FAULT: it was form 'permanent' and the card went to the graveyard.
+//  - "this way" counts: read/amount.js count 'handWay' "for each card returned to your hand this way" (Paradoxical Outcome: the
+//    cards a bounce put into this player's hand, effects.js OPS.bounce wrapper ctx.handWay); STEP_NOUN tapped of one subtype
+//    "for each Gate tapped this way" (Guild Summit).
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e.
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -110,5 +113,37 @@ row('Inspiring Refrain: draws 2, is exiled with 3 time counters, suspended; afte
   check(L + ': cast off suspend: a drew 2 more, exiled again with 3 time counters', g.you.hand.length === h1 + 2 && r.zone === 'exile' && r.counters.time === 3, [g.you.hand.length - h1, r.zone, r.counters]);
   noGap(H, L);
 });
+// "this way" counts
+row('Paradoxical Outcome: returns Sol Ring and Mind Stone to a\'s hand, a draws 2; d and e draw none', (H, a, d, e, L) => {
+  const g = H.G(a); H.put(a + ':Sol Ring'); H.put(a + ':Mind Stone'); H.put(d + ':Hill Giant');
+  H.put(a + ':Paradoxical Outcome', 'hand');
+  const P = g.pilot; P.chooseOwnTargets = (gg, c) => c.filter(o => /Sol Ring|Mind Stone/.test(o.def.name)); P.chooseUpTo = (gg, c) => c.filter(o => /Sol Ring|Mind Stone/.test(o.def.name));
+  const lib0 = g.you.library.length, ld = H.G(d).you.library.length, le = H.G(e).you.library.length;
+  check(L + ': cast', !!H.cast(a + ':Paradoxical Outcome'));
+  check(L + ': Sol Ring and Mind Stone in a\'s hand', H.z(a, 'hand').includes('Sol Ring') && H.z(a, 'hand').includes('Mind Stone'), H.z(a, 'hand'));
+  check(L + ': a drew 2, d and e none', lib0 - g.you.library.length === 2 && H.G(d).you.library.length === ld && H.G(e).you.library.length === le, [lib0 - g.you.library.length]);
+  check(L + ': d\'s Hill Giant untouched', onBf(H, d, 'Hill Giant'));
+  noGap(H, L);
+});
+row('Paradoxical Outcome: a stolen permanent goes to its owner\'s hand and is not counted (only cards returned to a\'s hand)', (H, a, d, e, L) => {
+  const g = H.G(a); H.put(a + ':Sol Ring'); const hg = H.put(d + ':Mind Stone'); g.takeControl(hg, {}); H.settle();
+  H.put(a + ':Paradoxical Outcome', 'hand');
+  const P = g.pilot; P.chooseOwnTargets = (gg, c) => c; P.chooseUpTo = (gg, c) => c;
+  const lib0 = g.you.library.length;
+  check(L + ': cast', !!H.cast(a + ':Paradoxical Outcome'));
+  check(L + ': Mind Stone back in d\'s hand', H.z(d, 'hand').includes('Mind Stone'), [H.z(d, 'hand'), H.bf(a)]);
+  check(L + ': a drew 1 (Sol Ring only)', lib0 - g.you.library.length === 1, lib0 - g.you.library.length);
+});
+row('Guild Summit: enters, a taps its two Gates (not a Mountain, not d\'s Gate) and draws 2', (H, a, d, e, L) => {
+  const g = H.G(a); H.put(a + ':Gond Gate'); H.put(a + ':Gruul Guildgate'); H.put(a + ':Mountain'); H.put(d + ':Gond Gate'); H.put(a + ':Guild Summit', 'hand');
+  const lib0 = g.you.library.length, ld = H.G(d).you.library.length;
+  const gs = H.put(a + ':Guild Summit'); const isGate = o => (o.def.subtypes || []).some(x => /^gate$/i.test(x));
+  if (!g.bf.some(o => isGate(o) && o.tapped)) fire(H, a, gs, /^When this enchantment enters/);   // the harness's put may already run the enter trigger
+  const gates = g.bf.filter(isGate);
+  check(L + ': both Gates tapped, Mountain untapped, d\'s Gond Gate untapped', gates.length === 2 && gates.every(o => o.tapped) && !g.bf.find(o => o.def.name === 'Mountain').tapped && !H.G(d).bf.find(o => o.def.name === 'Gond Gate').tapped, [H.bf(a), H.bf(d)]);
+  check(L + ': a drew 2, d none', lib0 - g.you.library.length === 2 && H.G(d).you.library.length === ld, lib0 - g.you.library.length);
+  noGap(H, L);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

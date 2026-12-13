@@ -11986,6 +11986,14 @@ for (const op of require('./read/branch').DUR_OPS) { const f0 = OPS[op]; OPS[op]
 // T183: "Create a … token. When that token leaves the battlefield, <effect>." (Ugin, the Ineffable): the data files the second
 // sentence as a trigger of the card (read/trigger_leave.js rd.delayed 'token', never fired from the card); the ability that made
 // the token links it to each token it made (o.whenLeaves; Game#_emit 'ltb' queues it, with what this ability exiled as "the exiled card")
+// T203: "Draw a card for each card returned to your hand this way" (Paradoxical Outcome): the cards a bounce put into this
+// player's hand (ctx.handWay; read/amount.js count 'handWay'), whichever bounce path ran
+{ const b0 = OPS.bounce; OPS.bounce = function (g, e, ctx) {
+  if (ctx.announcing) return b0.call(this, g, e, ctx);
+  const before = new Set(g.you.hand); const r = b0.call(this, g, e, ctx);
+  ctx.handWay = (ctx.handWay || []).concat(g.you.hand.filter(o => !before.has(o)));
+  return r;
+}; }
 { const f0 = OPS.create_token; OPS.create_token = function (g, e, ctx) {
   const r = f0.call(this, g, e, ctx);
   if (ctx && !ctx.announcing && ctx.src && ctx.src.def && /\bwhen that token leaves the battlefield, /i.test(String(ctx.abilityText || ''))) {
