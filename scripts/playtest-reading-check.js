@@ -142,6 +142,17 @@ function eventPlayer(a, e) {
   const body = bodyOf((e && e.text) || a.text), all = bodyOf(a.text);   // the effect's clause; the whole ability after its head
   return EVENT_PLAYER.test(body) && !/\beach (?:opponent|player)\b|\bchooses? (?:an? )?(?:opponent|player)\b|\bof your choice\b/.test(body + ' ' + all);
 }
+// T200 (13 Dec), target_invented: an effect inside a granted triggered ability (an emblem or a grant_ability whose granted
+// kind is triggered: "You get an emblem with \"Whenever an opponent is dealt combat damage ..., they lose life ...\"") that
+// its reader reads as the granted trigger's event player (rd.who 'that'). The granted trigger's own words say who, as
+// eventPlayer does for a printed trigger. Lolth, Spider Queen (the emblem is played by scripts/sim-part-t191-test.js).
+const RLL = require(path.join(ROOT, 'engine2', 'sim', 'read', 'lose_life'));
+function grantedEventPlayer(e, a) {
+  if (!e || e.op !== 'lose_life') return false;
+  const g = deep((a && a.effects) || []).find(x => x && x.op === 'grant_ability' && x.granted && x.granted.kind === 'triggered' && deep([].concat(x.sub || [])).includes(e));
+  if (!g || !eventPlayer({ kind: 'triggered', trigger: g.granted, text: g.text }, null)) return false;
+  try { const rd = RLL.read(JSON.parse(JSON.stringify(e)), { kind: 'triggered', text: g.text }, {}); return !!rd && !rd.unread && rd.who === 'that'; } catch (_) { return false; }
+}
 // t14 (11 Dec), target_invented:
 //  - "that player" said once, then "it" / "their" ("look at the top card of that player's library, then exile it face down"):
 //    the later effect of the same triggered ability, with no "target" in the ability, is the same player: the engine never
@@ -707,7 +718,7 @@ function checkFace(face, oracle, kwNames) {
     if (a.kind === 'triggered' && ev === 'draw' && /\bconnives?\b/.test(al) && !/\bdraws?\b/.test(al)) W('trigger_event', `draw, but the words say "connives": ${at.trim().slice(0, 90)}`);
     if (a.kind === 'triggered' && ev && !['saga_chapter'].includes(ev) && !kwLine && !/^\s*to solve\b/.test(al) && !/\b(?:when|whenever|at the beginning|at end|at the end|after)\b/.test(al) && !untapStep(a) && !curseRider(a)) W('trigger_event', `a triggered ability (${ev}), but the words have no "when", "whenever" or "at": ${at.trim().slice(0, 90)}`);
     // a target the words never name
-    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !eventPlayer(a, e) && !eventFollow(a, e, all) && !giveChosen(e, a) && !chosenPlayer(e, a) && !wholeRead(a) && !damageMod(e, a) && !damageChosen(e, a, face, oracle) && !damageAttacked(e, a, face) && !notATarget(e, a))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
+    if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !eventPlayer(a, e) && !grantedEventPlayer(e, a) && !eventFollow(a, e, all) && !giveChosen(e, a) && !chosenPlayer(e, a) && !wholeRead(a) && !damageMod(e, a) && !damageChosen(e, a, face, oracle) && !damageAttacked(e, a, face) && !notATarget(e, a))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
     // half a trigger: "whenever ~ attacks or becomes the target of a spell" filed as one event, with no second ability
     const two = /^(?:[^—]*—\s*)?(?:when|whenever) [^,]*?\b(attacks|blocks|enters|dies|becomes blocked|becomes tapped) or (becomes the target|attacks|blocks|dies|enters|is put into)/.exec(al.trim());
     const headOf = x => String((x && x.text) || '').toLowerCase().replace(/^[^—]*—\s*(?=when)/, '').split(',')[0];

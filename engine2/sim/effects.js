@@ -1050,7 +1050,8 @@ function fizzles(g, ctx) {
 const TP_TEXT = /\btarget (?:player|opponent)s?\b/i;
 // The ops whose "target player" the AI points at itself (side(e, ctx, 'you') reads target_player as you): the rest at an opponent.
 const PLAYER_SELF_OPS = new Set(['partner_with', 'draw', 'gain_life', 'search_library', 'create_token', 'extra_turn', 'win_game', 'become_monarch', 'take_initiative',
-  'untap', 'scry', 'surveil', 'add_mana', 'play_from_zone', 'grant_ability', 'investigate', 'proliferate', 'venture', 'look_at', 'reveal', 'tuck']);
+  'untap', 'scry', 'surveil', 'add_mana', 'play_from_zone', 'grant_ability', 'investigate', 'proliferate', 'venture', 'look_at', 'reveal', 'tuck',
+  'copy_permanent']);   // (T195: "target player creates a token that's a copy of …", Echocasting Symposium)
 // …but one "target player" the ability also makes discard, sacrifice, lose permanents … is an opponent (Thoughtseize: reveal, then
 // discard). Life is not counted: "target player draws two cards and loses 2 life" (Sign in Blood) is the AI's own draw.
 const PLAYER_HARM_OPS = new Set(['discard', 'sacrifice_forced', 'destroy', 'exile', 'bounce', 'tap', 'gain_control', 'skip_step', 'lose_game', 'restriction', 'goad', 'put_counter']);
@@ -1475,7 +1476,26 @@ function wideCounterTargets(g, e, ctx, kind, isPT) {
   });
   return ctx.announcing ? [] : ts.filter(o => o.zone === 'battlefield' && legalTarget(g, o, ctx));
 }
+/**
+ * T195: "Gogo and that creature each get +2/+0 and gain haste … and attack this turn if able" (Gogo, Mysterious Mime): a subject
+ * of two, the source by its name (or "~" / "this creature") and the creature an earlier effect of the ability chose. Both, in
+ * that order; null when the words are not that subject or nothing was chosen.
+ */
+let EXILED_SEQ = 0;   // T195: o.exiledSeq
+function selfAndThat(g, e, ctx) {
+  const src = ctx && ctx.src; if (!src || src.zone !== 'battlefield') return null;
+  const f = e.target && e.target.object;
+  const words = String((f && f.text) || e.text || '').trim();
+  const full = String((src.ownDef || src.def).name || '').split(' // ')[0], short = full.split(',')[0];
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!new RegExp('^(?:~|this creature|' + esc(full) + '|' + esc(short) + ') and that (?:creature|permanent)\\b', 'i').test(words)) return null;
+  const pk = ctx.picked ? [...ctx.picked.entries()].filter(([k]) => k !== e).flatMap(([, v]) => [].concat(v || [])) : [];
+  const that = [].concat(ctx.aimed || [], pk).filter(o => o && o.def && o !== src && o.zone === 'battlefield' && (o.home || g).isCreature(o));
+  if (!that.length) return null;
+  return [src].concat(that.filter((o, i, a) => a.indexOf(o) === i).slice(0, 1));
+}
 function ownTargets(g, e, ctx, opts) {
+  { const both = ctx && !ctx.announcing ? selfAndThat(g, e, ctx) : null; if (both) return both; }   // T195
   const f = e.target && e.target.object;
   const who = e.target && e.target.who;
   const creatureOnly = !opts || opts.creatures !== false;
@@ -7198,6 +7218,7 @@ function adaptFreeNow(g, e, ctx) {
   s.adaptFree = null; return true;
 }
 function restrictionTargets(g, e, ctx, harm, anyPermanent) {
+  { const both = ctx && !ctx.announcing ? selfAndThat(g, e, ctx) : null; if (both) return both; }   // T195 (selfAndThat)
   const f = (e.target && e.target.object) || null;
   const sj = RS.of(e, { text: ctx.abilityText }).subject;
   const isC = o => anyPermanent || (o.home || g).isCreature(o);
@@ -12139,7 +12160,7 @@ for (const op of ['draw', 'bounce']) { const f0 = OPS[op]; OPS[op] = function (g
     const bfCtl = !ctx.announcing && g.table ? new Map(g.table.games.flatMap(h => h.bf.map(o => [o, h]))) : null, had = new Set(ctx.removedAll || []);
     const r = exile0.call(this, g, e, ctx);
     if (bfCtl) for (const [o, h] of bfCtl) if (o.zone !== 'battlefield' && !had.has(o) && !(ctx.removedAll || []).includes(o)) (ctx.removedCtls = ctx.removedCtls || []).push(h);
-    if (marks) for (const h of seats) for (const o of h.you.exile) if (!before.has(o)) o.exiledWith = ctx.src;
+    if (marks) for (const h of seats) for (const o of h.you.exile) if (!before.has(o)) { o.exiledWith = ctx.src; o.exiledSeq = ++EXILED_SEQ; }   // T195: the order, for "the last … exiled with it" (Game#lastImprinted)
     if (link) homes.forEach((h, i) => { for (const o of h.you.exile) if (!seen[i].has(o)) (ctx.src.linkedExile = ctx.src.linkedExile || []).push({ o, h, entry: ctx.src.bfEntries || 0, moves: o.moves || 0 }); });
     return r;
   }; }

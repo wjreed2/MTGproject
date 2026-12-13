@@ -52,7 +52,7 @@
 
 const lc = s => String(s == null ? '' : s).toLowerCase();
 const WORD = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
-  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, twenty: 20 };
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, twenty: 20, thirty: 30 };
 const num = w => (WORD[w] != null ? WORD[w] : /^\d+$/.test(w || '') ? +w : null);
 // (an ability word before the condition is only a name: "Metalcraft — If you control three or more artifacts", 207.2c)
 const norm = t => lc(t).trim().replace(/[.,]$/, '').replace(/^(?!addendum\b)[a-z][a-z' -]*? — (?=if |as long as |unless |there |you )/, '');
@@ -536,6 +536,7 @@ const READ_TAIL = [
   [/^(?:as long as )?this creature is enchanted by (exactly )?(\w+)(?: or more)? auras?$/, (m, t) => (num(m[2]) == null ? null : { k: 'self_auras', cmp: m[1] ? '=' : '>=', n: num(m[2]) })],   // Timber Paladin
   [/^as long as you control a commander that'?s an? ([a-z]+)(?: or (?:an? )?([a-z]+))?$/, m => ({ k: 'ctl_commander', types: [m[1], m[2]].filter(Boolean) })],   // Gray Harbor Merfolk
   [/^as long as there are (\w+) or more different kinds of counters among creatures you control$/, m => (num(m[1]) == null ? null : { k: 'ctr_kinds', n: num(m[1]) })],   // Hundred-Battle Veteran
+  [/^if there are (\w+) or more counters among ((?:artifacts|creatures|enchantments|lands|planeswalkers|permanents)(?:,? (?:and|or) (?:artifacts|creatures|enchantments|lands|planeswalkers|permanents))?) you control$/, m => (num(m[1]) == null ? null : { k: 'ctr_total', n: num(m[1]), types: m[2].split(/,? (?:and|or) /).map(w => w.replace(/s$/, '')) })],   // T195: Lux Artillery (every kind of counter, each permanent once)
   [/^as long as you own a card in exile that has an adventure$/, () => ({ k: 'exile_adventure' })],   // Howling Galefang
   [/^as long as an equipment named (.+) is attached to a creature you control$/, m => ({ k: 'eq_named', name: m[1] })],   // Bride's Gown / Groom's Finery
   [/^if an opponent cast an? ([a-z]+)(?: (?:and\/or|or) ([a-z]+))? spell this turn$/, m => { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }; return C[m[1]] && (!m[2] || C[m[2]]) ? { k: 'opp_cast_colour', cols: [C[m[1]], C[m[2]]].filter(Boolean) } : null; }],   // Sandstalker Moloch (the existing kind: Game castKinds)

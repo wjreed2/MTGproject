@@ -487,6 +487,7 @@ class Game {
       c.chars.delete(obj.id);
       if (COV.COV.on && obj.zone === 'battlefield') COV.staticHit(obj, cd.rec, this);
     }
+    if (d.rdImprint && obj.zone === 'battlefield') { const ex = this.lastImprinted(obj); if (ex) { ch.power = ex.def.basePower || 0; ch.toughness = ex.def.baseToughness || 0; } }   // T195: read/set_pt.js (Duplicant)
     if (obj.earthbent && !d.isCreature) { ch.power = 0; ch.toughness = 0; ch.keywords.add('haste'); }
     // a leveler's striation P/T box (711.2a, layer 7b): a static shape of its own (k7e.js def.rdShape), applied by LAY.basePT below
     if (obj.setT != null) ch.toughness = obj.setT;
@@ -544,6 +545,12 @@ class Game {
     // Archetype of Aggression (an opponent's): "Creatures your opponents control lose trample and can't have or gain trample."
     if (ch.keywords.has('trample') && this.table && this.livingOpps().some(p => p.game && p.game.bf.some(x => !x.neutered && (x.def._noTrample !== undefined ? x.def._noTrample : (x.def._noTrample = /creatures your opponents control lose trample and can'?t have or gain trample/i.test(x.def.text || '')))))) ch.keywords.delete('trample');
     return ch;
+  }
+  /** T195: the last creature card exiled with `obj` that is still in exile (o.exiledSeq, effects.js), or null. */
+  lastImprinted(obj) {
+    let best = null;
+    for (const h of this.table ? this.table.games : [this]) for (const c of h.you.exile) if (c.exiledWith === obj && c.def.isCreature && (!best || (c.exiledSeq || 0) > (best.exiledSeq || 0))) best = c;
+    return best;
   }
   hasKw(obj, kw) { return ((kw === 'hexproof' || kw === 'shroud') && obj._hexHide === true) || this.chars(obj).keywords.has(kw); }
   /**
@@ -1489,8 +1496,11 @@ class Game {
     if (obj.def.modular) entAdd('+1/+1', obj.def.modular);     // modular N: enters with N +1/+1 counters (122.6: they are "put" on it)
     // Sunburst (702.44a-c): a +1/+1 counter (entering as a creature) or a charge counter for each colour of mana spent to cast it,
     // per instance; 0 when it was not cast or cast without paying mana (702.44b). The count: read/keyword.js coloursSpent.
-    if (obj.def.sunburst && !obj.neutered) {
-      const X = RKW.coloursSpent(obj) * obj.def.sunburst, kind = this.isCreature(obj) ? '+1/+1' : 'charge';
+    // T195: and an instance its spell gained (Lux Artillery: "Whenever you cast an artifact creature spell, it gains sunburst";
+    // obj.gainedKwN, only when this object is that spell's next one)
+    const sbGained = (obj.gainedKwN || []).filter(gk => gk.kw === 'sunburst' && gk.moves + 1 === (obj.moves || 0)).length;
+    if ((obj.def.sunburst || sbGained) && !obj.neutered) {
+      const X = RKW.coloursSpent(obj) * ((obj.def.sunburst || 0) + sbGained), kind = this.isCreature(obj) ? '+1/+1' : 'charge';
       entAdd(kind, X); this.note(`    sunburst: ${obj.def.name} enters with ${X} ${kind} counter${X === 1 ? '' : 's'}`);
     }
     // Ravenous (702.156a): it enters with X +1/+1 counters (X as cast; 0 otherwise, 107.3m); "When this permanent enters, if X
@@ -8168,15 +8178,18 @@ class Game {
       if (obj.frontDef && !obj.frontDef.isRoom) continue;
       const locked = obj.frontDef ? obj.frontDef : obj.def.backDef;
       if (!locked) continue;
-      const plan = this.planPay(locked.cost);
-      if (plan) out.push({ obj, locked, plan });
+      // T200: "Unlock costs you pay cost {N} less" (read/cost.js scope 'unlock'): off the door's generic mana
+      let cut = 0; for (const s of this.bf) for (const r of s.def.statics || []) for (const e of (r.a.effects || [])) if (e.op === 'cost_reduction') { const rk = RC.read(e, r.a, s.def); if (rk && rk.scope === 'unlock') cut += rk.generic || 0; }
+      const cost = cut ? Object.assign({}, locked.cost, { generic: Math.max(0, (locked.cost.generic || 0) - cut) }) : locked.cost;
+      const plan = this.planPay(cost);
+      if (plan) out.push({ obj, locked, plan, cost });
     }
     return out;
   }
   unlock(o) {
     const { obj, locked } = o, front = obj.frontDef || obj.def;
     this.note(`unlock ${locked.name} (${front.name})`);
-    this.pay(o.plan); this.turnMana += locked.cost.generic + locked.cost.pips.length;
+    const cost = o.cost || locked.cost; this.pay(o.plan); this.turnMana += cost.generic + cost.pips.length;
     obj.frontDef = front; obj.def = front.bothDef; obj.unlocked = true; this.dirty();
     this.emit('room_unlocked', { obj, controller: 'you' });   // P53c: "whenever you fully unlock a Room" (eerie; 709.5: its last door)
     // "When you unlock this door": the newly opened half's own enters-triggers.

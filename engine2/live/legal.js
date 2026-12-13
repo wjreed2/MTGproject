@@ -549,7 +549,7 @@ function legalActions(g, opts) {
     }
   }
   // Rooms: unlock a door (sorcery speed).
-  if (sorcery) for (const u of quietly(g, () => g.unlockOptions())) out.push({ id: 'act:' + keyOf(u.obj) + '#unlock', type: 'activate', card: card(u.obj), ability: 'unlock', label: `Unlock ${u.locked.name}`, cost: costText(u.locked.cost), speed: 'sorcery', _: { kind: 'unlock', u } });
+  if (sorcery) for (const u of quietly(g, () => g.unlockOptions())) out.push({ id: 'act:' + keyOf(u.obj) + '#unlock', type: 'activate', card: card(u.obj), ability: 'unlock', label: `Unlock ${u.locked.name}`, cost: costText(u.cost || u.locked.cost), speed: 'sorcery', _: { kind: 'unlock', u } });
   // Abilities from the hand (cycling, channel) and the graveyard.
   for (const obj of split ? [] : g.you.hand) {
     for (const rec of g.handAbilitiesOf ? g.handAbilitiesOf(obj) : obj.def.handAbilities) {   // T114: granted cycling too

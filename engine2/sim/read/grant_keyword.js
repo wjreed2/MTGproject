@@ -517,6 +517,10 @@ function read(e, a, def) {
     // it resolves and enters (effects spellGains, Game#_entered): 'spell_gains' with `n`
     if (rd.kw === 'bloodthirst' && kind === 'triggered' && (m = /^whenever you cast an? [a-z ]*?spell, (?:it|that spell) gains bloodthirst (\d+)\.?$/.exec(wl))) {
       rd.form = 'spell_gains'; rd.n = +m[1]; return (e.rd = rd); }
+    // T195: "Whenever you cast an artifact creature spell, it gains sunburst." (Lux Artillery): one instance on the spell, counted as
+    // it enters (Game#_entered: obj.gainedKwN)
+    if (rd.kw === 'sunburst' && kind === 'triggered' && /^whenever you cast an? [a-z ]*?spell, (?:it|that spell) gains sunburst\.?$/.test(wl)) {
+      rd.form = 'spell_gains'; rd.n = 1; return (e.rd = rd); }
     // "{T}: The next spell of the chosen type you cast this turn can be cast as though it had flash." (Progenitor's Icon):
     // 'flash_turn' for the source's chosen creature type (effects.js: obj.chosenType)
     if (rd.kw === 'flash' && kind !== 'static' && /(?:^|: )the next spell of the chosen type you cast this turn can be cast as though it had flash\.?$/.test(wl)) {
