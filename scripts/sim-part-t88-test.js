@@ -147,7 +147,11 @@ run('Toby', () => {
   const et = d('Haste, When this token enters, it deals 1 damage to any target.');
   check("enters-damage built (Outlaws' Merriment)", !et.unmodelledText && et.triggers.length === 1 && et.triggers[0].a.trigger.event === 'etb', et.unmodelledText);
   const eq = d('Equipped creature gets +1/+1 and has vigilance, trample, and haste. Equip {2}');
-  check('equipment words keep their keywords: whole text unbuilt', eq.unmodelledText === 'Equipped creature gets +1/+1 and has vigilance, trample, and haste. Equip {2}', eq.unmodelledText);
+  // T199: built now as an Equipment card's statics (cards.js tokenAbilities): +1/+1, three granted keywords, equip {2}; the token itself has none of them
+  const eqS = (eq.statics || []).flatMap(r => r.a.effects || []), eqA = eq.activated || [];
+  check('equipment words built: pump +1/+1 and grants vigilance, trample, haste to the equipped creature, equip {2}, none its own',
+    !eq.unmodelledText && eqS.some(e => e.op === 'pump' && e.pump.p === 1 && e.pump.t === 1) && ['Vigilance', 'Trample', 'Haste'].every(k => eqS.some(e => e.op === 'grant_keyword' && e.keyword === k && /equipped creature/.test(e.target.object.text)))
+      && eqA.some(r => r.a.cost && r.a.cost.mana === '{2}' && r.a.effects[0].op === 'attach') && !['vigilance', 'trample', 'haste'].some(k => eq.keywords.has(k)), [eq.unmodelledText, eqS.map(e => e.op + (e.keyword || '')), [...eq.keywords.keys()]]);
 }
 // Sparkspitter's Elemental is sacrificed at the end step
 run('Sparkspitter', () => {
