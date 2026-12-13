@@ -511,7 +511,11 @@ function read(e, a, def) {
   if ((rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'frenzy' || rd.kw === 'afflict') && new RegExp('^' + rd.kw + ' \\d+(?:\\s*\\(.*\\))?$', 'i').test(at.trim())) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
   // "enter as a copy …, except it has vanishing 3 if that creature doesn't have vanishing" (Flesh Duplicate): the copy's
   // exception, with its number and its condition, is not read here
-  if (rd.kw === 'vanishing' && /\bas a copy of\b/i.test(at)) { rd.unread = 'vanishing as a copy\'s exception: not read'; return (e.rd = rd); }
+  if (rd.kw === 'vanishing' && /\bas a copy of\b/i.test(at)) {
+    const line = at.split('\n').find(l => /\bas a copy of\b/i.test(l)) || at, cr = require('./copy_permanent').enterOf(line);
+    if (cr && !cr.unread && cr.except && cr.except.kwIfNot && cr.except.kwIfNot.kw === 'vanishing') { rd.form = 'read_elsewhere'; rd.where = 'clone'; return (e.rd = rd); }   // T178: read/copy_permanent.js except.kwIfNot, Game#_entered
+    rd.unread = 'vanishing as a copy\'s exception: not read'; return (e.rd = rd);
+  }
   // Equip [cost] granted to Equipment (Astor "Equipment you control have equip {1}"): rd.n = the cost, kept in kwParam;
   // Game#grantedAbilities builds the ability. Making other things Equipment first (Blood / Clue tokens, The Irencrag) is not read.
   if (rd.kw === 'equip') {

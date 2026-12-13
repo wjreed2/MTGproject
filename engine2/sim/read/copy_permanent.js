@@ -54,7 +54,11 @@ function enterOf(text, def) {
   // less than or equal to the amount of mana spent to cast this creature" (Mockingbird): Game#_entered's candidates
   { const pm = / with power (\d+) or greater$/.exec(wh); if (pm) { rd.powerMin = +pm[1]; wh = wh.slice(0, pm.index); } }
   if (/ with mana value less than or equal to the amount of mana spent to cast (?:this creature|~)$/.test(wh)) { rd.mvSpent = true; wh = wh.replace(/ with mana value less than or equal to the amount of mana spent to cast (?:this creature|~)$/, ''); }
+  // T178: "any land card in a graveyard" (Echoing Deeps): a CARD in a graveyard is copied (707.2: its copiable values); rd.gy
+  // 'any' | 'you' names which graveyards Game#_entered offers
+  { const g = / card in (a|your) graveyard$/.exec(wh); if (g) { rd.gy = g[1] === 'your' ? 'you' : 'any'; wh = wh.slice(0, g.index); } }
   const w = /^(?:a|an|any|another) ((?:non[a-z]+ )*)((?:[a-z]+(?:, | or |, or ))*[a-z]+) ?(on the battlefield|you control|an opponent controls)?$/.exec(wh);
+  if (rd.gy && w && w[3]) return Object.assign(rd, { unread: 'enter as a copy of: ' + what.slice(0, 80) });
   if (!w || !w[2].split(/, or |, | or /).every(x => TYPES.has(x))) return Object.assign(rd, { unread: 'enter as a copy of: ' + what.slice(0, 80) });
   const ts = w[2].split(/, or |, | or /), CARD = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker'];
   rd.filter = ts.includes('permanent') ? { types: ['permanent'] } : Object.assign({ types: ts.filter(x => CARD.includes(x)) }, ts.some(x => !CARD.includes(x)) ? { sub: ts.filter(x => !CARD.includes(x)).map(x => x.charAt(0).toUpperCase() + x.slice(1)) } : {});
@@ -90,6 +94,9 @@ function exceptEnter(x, def) {
   // T2: "his name is …" (Chameleon), an elided subject after a comma ("it isn't legendary, is an artifact …, and has myriad":
   // Auton Soldier)
   t = t.replace(/^(?:his|her) name is /, 'its name is ').replace(/, (?=(?:is|has) )/g, ', it ');
+  // T178: "it has vanishing 3 if that creature doesn't have vanishing" (Flesh Duplicate): the keyword with its number, only when
+  // the copied creature lacks it (Game#_entered kwIfNot: the keyword's triggers and its time counters as it enters)
+  { const v = /^it has (vanishing) (\d+) if that creature doesn'?t have \1$/.exec(t); if (v) { out.kwIfNot = { kw: v[1], n: +v[2] }; return out; } }
   // "it has "…": the quoted ability is the copy's (copies.js took it off the card as def.cloneGrants)
   const r = CT.exceptOf(t);
   if (r.unread) return r;
@@ -124,6 +131,12 @@ function read(e, a, def, where, ptext, prev, effs) {
     return rd;
   }
   if (/\benters? (?:tapped )?as a copy of\b/.test(t || aw)) return unread('enter as a copy (not a replacement of this card): ' + (t || aw));
+  // ── T178: "Choose target nonlegendary creature. The next time one or more creatures or planeswalkers enter this turn, they
+  //    enter as copies of the chosen creature." (Mystic Reflection; 614.1c, 707.2): form 'next_enter', rd.types what entering is
+  //    replaced; the condition is this sentence's own timing (condRead). effects.js copyPermanent sets Table#nextEnterCopy,
+  //    Game#_entered applies it to everything entering in that one event (Table#settleSeq batch) ──
+  { const ne = /^choose target ((?:non[a-z]+ )?creature)\. the next time one or more ((?:creatures|planeswalkers|artifacts|enchantments)(?:(?:,| or|, or) (?:creatures|planeswalkers|artifacts|enchantments))*) enter this turn, they enter as copies of the chosen creature$/.exec(t);
+    if (ne && e.target && e.target.n_targets === 1) { rd.form = 'next_enter'; rd.types = ne[2].split(/, or |, | or /).map(x => x.replace(/s$/, '')); rd.condRead = true; return rd; } }
   // ── populate (701.36a) ──
   { const p = /^(?:then )?populate(?: (once|twice|two times|three times|\d+ times|n times|x times))?\b/.exec(t) || (!t && /^(?:then )?populate(?: (once|twice|two times|three times|\d+ times|x times))?\.?$/.exec(aw)) || (String(e.keyword || '').toLowerCase() === 'populate' ? [] : null);
     if (p) {
@@ -141,6 +154,17 @@ function read(e, a, def, where, ptext, prev, effs) {
       rd.form = 'become'; rd.may = /^you may\b/.test(bt); rd.other = !!b[2]; rd.until = b[5] ? 'eot' : null;
       if (b[6]) { const parts = b[6].split(/,? and (?=it has |its name )/);
         for (const x of parts) { if (/^its name is [a-z0-9' ,-]+$/.test(x)) rd.keepName = true; else if (/^it has this ability$/.test(x)) rd.thisAbility = true; else return unread('becomes a copy, except: ' + x); } }
+      return rd;
+    } }
+  // ── T178: "Target artifact you control becomes a copy of another target artifact or creature you control until end of turn,
+  //    except it's an artifact in addition to its other types" (Saheeli, Sublime Artificer; 707.2, 707.9b): two targets, the
+  //    first becomes a copy of the second: form 'become_target' (first { types, you }, second { types, you }, until, except) ──
+  { const bt = /^target ((?:non[a-z]+ )?[a-z]+)( you control)? becomes a copy of another target ((?:[a-z]+(?:, | or |, or ))*[a-z]+)( you control)?( until end of turn)?(?:, except (.+))?$/.exec(t);
+    if (bt && e.target && e.target.n_targets === 1) {
+      const ty = x => x.split(/, or |, | or /), ok = x => ['artifact', 'creature', 'enchantment', 'land', 'permanent'].includes(x);
+      if (!ok(bt[1]) || !ty(bt[3]).every(ok)) return unread('becomes a copy of another target: ' + t);
+      rd.form = 'become_target'; rd.first = { types: [bt[1]], you: !!bt[2] }; rd.second = { types: ty(bt[3]), you: !!bt[4] }; rd.until = bt[5] ? 'eot' : null;
+      if (bt[6]) { const x = CT.exceptOf(bt[6]); if (x.unread || Object.keys(x).some(k => !['addTypes', 'notLegendary', 'kw'].includes(k))) return unread('becomes a copy, except: ' + bt[6]); rd.except = x; }
       return rd;
     } }
   // ── T11: the wider "becomes a copy" family (707.2 on itself): the ability's own words when the effect has none (Thespian's

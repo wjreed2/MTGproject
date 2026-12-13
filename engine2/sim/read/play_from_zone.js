@@ -132,6 +132,12 @@ function classify(e, rd, w, at, def, a) {
   // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will, Magus of the Will, Gaea's
   // Will): every card there this turn, lands with the land play, spells for their costs as their types allow (gy_turn_all)
   if (from === 'graveyard' && /^until end of turn, you may play lands and cast spells from your graveyard\.?$/.test(w)) { rd.form = 'gy_turn_all'; rd.dur = 'turn'; return; }
+  // T178: "Whenever ~ attacks, until end of turn, you may look at the top card of your library any time and you may play cards from
+  // the top of your library. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost."
+  // (Gwenom, Remorseless): a permission for the rest of the turn (form 'top_turn', Game#rules castFrom via g.topTurn; `life`:
+  // spells cast this way are paid with life, 119.4; the "pay life" sibling is this one's: read/cost.js 'by')
+  if (from === 'library' && /^you may play cards from the top of your library$/.test(w) && /\buntil end of turn, you may look at the top card of your library any time and you may play cards from the top of your library\b/.test(at)) {
+    rd.form = 'top_turn'; rd.dur = 'turn'; rd.lands = true; rd.life = /\bif you cast a spell this way, pay life equal to its mana value rather than pay its mana cost\b/.test(at); return; }
   // P15e: "You may cast it without paying its mana cost if it's an instant or sorcery spell" (Galvanoth): the top card of your
   // library looked at, now (608.2g), free, of those types only
   { const tc = /(?:^|\. )you may cast it without paying its mana cost if it'?s an? ([a-z]+(?: or [a-z]+)?) spell\.?$/.exec(at);
@@ -188,6 +194,8 @@ function classify(e, rd, w, at, def, a) {
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }
+  // T178: "if this card is exiled, put it onto the battlefield [tapped and] attacking" (Senu): the trigger's own card, from exile
+  if (from === 'exile' && f.or_self && a && a.kind === 'triggered' && /^put (?:it|this card) onto the battlefield( tapped)?(?: and)?( attacking)?$/.test(w) && /\bif this card is (?:exiled|in exile)\b/.test(at)) { const m = /^put (?:it|this card) onto the battlefield( tapped)?(?: and)?( attacking)?$/.exec(w); rd.form = 'put'; rd.pool = 'self_exile'; rd.tapped = !!m[1]; if (m[2]) rd.attacking = 'src'; return; }
   if (/\bcommander\b/.test(w) && /from the command zone/.test(w)) { rd.form = 'commander'; rd.put = /onto the battlefield/.test(w); rd.haste = /\bhaste\b/.test(at); rd.backEnd = /return it to the command zone/.test(at); return; }
   // ── cast now, paid, chosen as the ability goes on the stack (Conduit of Worlds) ──
   if (from === 'graveyard' && CHOOSE_GY_CAST.test(at)) { rd.form = 'gy_choose_cast'; rd.permOnly = /\bnonland permanent card\b/.test(at); return; }

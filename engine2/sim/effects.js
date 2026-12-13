@@ -5521,6 +5521,14 @@ const OPS = {
         g.note(`    may ${rd.verb} ${pool.map(o => o.def.name).join(', ')} from the graveyard this turn`);
         return true;
       }
+      case 'top_turn': {
+        // T178 (Gwenom): until end of turn, play cards from the top of your library (spells paid with life when rd.life)
+        if (ctx.announcing) return false;
+        g.topTurn = { key: g.table ? g.table.turnId() : g.turnKey, life: !!rd.life, lands: !!rd.lands, src: ctx.src };
+        g.dirty();
+        g.note(`    until end of turn, may play cards from the top of the library${rd.life ? ' (spells paid with life)' : ''}`);
+        return true;
+      }
       case 'gy_turn_all': {
         // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will): this turn
         if (ctx.announcing) return false;
@@ -5707,7 +5715,7 @@ const OPS = {
       if (ctx.announcing || !ctx.src) return false;
       // of 'exiled_with': the card exiled with this permanent; of 'last': one the earlier clause exiled, each cast once
       const done = ctx.castCopied || (ctx.castCopied = new Set());
-      const ex = rd.of === 'last' ? (ctx.last || []).filter(o => o && o.zone === 'exile' && !done.has(o)) : (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || ctx.src.imprinted === o);
+      const ex = rd.of === 'carried' ? (ctx.carried ? (ctx.exiled || []).filter(o => o && o.zone === 'exile') : []) : rd.of === 'last' ? (ctx.last || []).filter(o => o && o.zone === 'exile' && !done.has(o)) : (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || ctx.src.imprinted === o);
       if (rd.all) { let any = false; for (const c of ex) { if (g.over) break; done.add(c); any = g.castCopyOf(c, ctx.src.def.name) || any; } if (!ex.length) g.note('    no exiled card: nothing to copy'); return any; }   // T26 (Arcane Bombardment): each one, each copy cast or not
       const card = ex.length > 1 ? (g.pilot.chooseCards(g, ex, 1, 'copy') || [])[0] || ex[0] : ex[0];
       if (!card) { g.note('    no exiled card: nothing to copy'); return false; }
@@ -5715,6 +5723,18 @@ const OPS = {
       return g.castCopyOf(card, ctx.src.def.name);
     }
     if (rd.form === 'unread') { if (!ctx.announcing) g.skip(cardName(ctx), 'copy: ' + String(rd.unread).slice(0, 90)); return false; }
+    // T178 (Bonus Round): "until end of turn, whenever a player casts an instant or sorcery spell, that player copies it": a delayed
+    // trigger of this spell's controller for the rest of the turn (603.7c, an emblem-like source), heard on every player's casts
+    if (rd.form === 'turn_watch') {
+      if (ctx.announcing) return false;
+      const kind = rd.kinds.join(' or ');
+      const text = 'Whenever a player casts an ' + kind + ' spell, that player copies it and may choose new targets for the copy.';
+      const eff = { op: 'copy_spell', target: { who: 'any' }, text: 'That player copies it and may choose new targets for the copy.' };
+      const a = { kind: 'triggered', trigger: { event: 'cast_spell', subject: { types: rd.kinds.slice() }, controller_scope: 'any' }, effects: [eff], text, rdTurnWatch: true };
+      g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot', trigger: { a } }, null);
+      g.note('    until end of turn, each ' + kind + ' spell a player casts is copied by that player');
+      return true;
+    }
     // T151: "copy the next instant or sorcery spell you cast this turn when you cast it" (read/copy_spell.js form 'next'): a
     // delayed triggered ability for the rest of the turn, used once (603.7c), the turn-long trigger source turnWhen makes
     if (rd.form === 'next') {
@@ -5753,7 +5773,9 @@ const OPS = {
         // (no table, no stack: a goldfish game's spell being cast is the event's object, still on the stack)
         let it = !T ? (ev.obj && ev.obj.zone === 'stack' ? { kind: 'spell', g, obj: ev.obj, ctx: {} } : null) : T.stack.find(x => (ev.obj && x.obj === ev.obj && x.kind === 'spell') || (ev.itemCtx && x.ctx === ev.itemCtx));
         // an ability just activated (Rings of Brighthearth, Illusionist's Bracers): the newest ability of that source on the stack
-        if (!it && rd.abilities && T) it = T.stack.slice().reverse().find(x => x.kind === 'ability' && x.g === g && !x.manaAbility && (!ev.obj || x.src === ev.obj) && x.ctx !== ctx);
+        // T178: "copy that ability" of a trigger the watcher heard (Firebender Ascension, evt.watch): that trigger on the stack only
+        if (!it && T && ev.watch) it = T.stack.slice().reverse().find(x => x.kind === 'ability' && x.q && x.q.rec === ev.watch.rec && x.q.src === ev.watch.src) || null;
+        else if (!it && rd.abilities && T) it = T.stack.slice().reverse().find(x => x.kind === 'ability' && x.g === g && !x.manaAbility && (!ev.obj || x.src === ev.obj) && x.ctx !== ctx);
         if (it && cpFits(Object.assign({}, rd, { ctl: null }), it, g)) items = [it];
       }
     }
@@ -5786,6 +5808,7 @@ const OPS = {
     // T26 copier 'that': the player the spell named (its target player, or the controller of the permanent it removed: Chain
     // of Vapor's "that permanent's controller ... If the player does, they may copy this spell"); that player is asked
     let cp = g;
+    if (rd.copier === 'caster') { cp = items[0] && items[0].g; if (!cp || cp.eliminated) return false; }   // T178: the player who cast it (Bonus Round)
     if (rd.copier === 'that') {
       const tp = (ctx.tpPick && [...ctx.tpPick.values()].filter(Boolean).pop()) || ctx.tpLast;   // (a copy's: its own target player)
       cp = rd.thatIs === 'removed_controller' ? ctx.thatController || null : rd.thatIs === 'target_player' ? (tp && tp.self ? g : tp && tp.opp && tp.opp.game ? tp.opp.game : null) : null;
@@ -7768,13 +7791,24 @@ function exileBy(g, e, ctx, rd) {
       });
       if (ctx.announcing) return false;
       ctx.last = [];
-      for (const c of picks) { const h = games.find(x => x.you.graveyard.includes(c)); if (!h) continue; exileCard(h, c, rd); if (c.zone === 'exile') { ctx.last.push(c); g.note(`    exile ${c.def.name} from ${h.name}'s graveyard`); } }
+      for (const c of picks) { const h = games.find(x => x.you.graveyard.includes(c)); if (!h) continue; exileCard(h, c, rd); if (c.zone === 'exile') { ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); g.note(`    exile ${c.def.name} from ${h.name}'s graveyard`); } }   // T178: what this ability exiled ("the exiled card")
       return ctx.last.length > 0;
     }
     case 'self_spell':
       // This instant or sorcery exiles itself as it resolves.
       if (ctx.announcing) return false;
       ctx.selfExile = true; return true;
+    case 'evt_spell': {
+      // T178 (Taigam): the spell the cast trigger is about leaves the stack for exile, if it is still there (not a counter, 701.6)
+      if (ctx.announcing) return false;
+      const T = g.table, ev = ctx.evt && ctx.evt.obj, item = T && ev ? T.stack.find(x => x.kind === 'spell' && x.obj === ev && !x.copy) : null;
+      if (!item || !item.obj || item.obj.zone !== 'stack') { g.note('    the spell is no longer on the stack: nothing exiled'); return false; }
+      T.stack.splice(T.stack.indexOf(item), 1);
+      const h = item.g || g;
+      h.move(item.obj, 'exile', { commanderExile: true }); ctx.last = [item.obj]; (ctx.exiled = ctx.exiled || []).push(item.obj);
+      g.note(`    exile ${h === g ? '' : h.name + "'s "}${item.obj.def.name} from the stack`);
+      return item.obj.zone === 'exile';
+    }
     case 'spell': {
       // "Exile target spell": chosen as counter_spell chooses a spell; on resolution the card leaves the stack for exile.
       // Not a counter (701.6): a spell that can't be countered is still exiled, and "if countered" never applies.
@@ -8784,6 +8818,41 @@ function copyPermanent(g, e, ctx) {
     if (them.length) g.note(`    ${them.length} ${rd.scope.token ? 'tokens' : 'creatures'} become copies of ${orig.def.name}${rd.until === 'eot' ? ' until end of turn' : ''}`);
     return them.length > 0;
   }
+  if (rd.form === 'become_target') {
+    // T178 (Saheeli, Sublime Artificer): both targets chosen on the stack; the first becomes a copy of the second (707.2, its
+    // exception 707.9b) until end of turn. Either target illegal as it resolves: no copy (608.2b).
+    const fits = (o, w) => !o.phasedOut && (!w.you || !g.isForeign(o)) && w.types.some(t => t === 'permanent' || (t === 'creature' ? (o.home || g).isCreature(o) : o.def.types.has(t))) && legalTarget(g, o, ctx);
+    const pool = () => g.bf.concat(g.foreignBf());
+    const picks = chosen(g, e, ctx, () => {
+      const ca = pool().filter(o => fits(o, rd.first)); if (!ca.length) return [];
+      let a;
+      if (g.isHuman) a = (g.pilot.chooseCreatures(g, ca, 1, 'copy_into', ctx) || []).find(o => ca.includes(o));
+      else { const cb0 = pool().filter(o => fits(o, rd.second)); const best = (g.pilot.chooseCreatures(g, cb0, 1, 'copy', Object.assign({}, ctx, { copyTarget: true })) || [])[0]; a = ca.filter(o => o !== best).sort((x, y) => (x.isToken ? 0 : 1) - (y.isToken ? 0 : 1) || (x.def.mv || 0) - (y.def.mv || 0))[0]; }
+      if (!a) return [];
+      const cb = pool().filter(o => o !== a && fits(o, rd.second)); if (!cb.length) return [];
+      ctx.copyTarget = true; let b; try { b = (g.pilot.chooseCreatures(g, cb, 1, 'copy', ctx) || []).find(o => cb.includes(o)); } finally { ctx.copyTarget = false; }
+      return b ? [a, b] : [];
+    });
+    if (ctx.announcing) return false;
+    const all = (ctx.picked && ctx.picked.get(e)) || picks;
+    if (all.length !== 2 || !picks.includes(all[0]) || !picks.includes(all[1]) || all[0].zone !== 'battlefield' || all[1].zone !== 'battlefield') return false;
+    const [self, orig] = all;
+    becomeCopy(g, self, orig, rd, ctx);
+    g.note(`    ${(self.frontDef || self.def).name} becomes a copy of ${orig.def.name}${rd.until === 'eot' ? ' until end of turn' : ''}`);
+    return true;
+  }
+  if (rd.form === 'next_enter') {
+    // T178 (Mystic Reflection): the target chosen on the stack; as it resolves, the next entering event this turn of rd.types is
+    // replaced (Game#_entered). Its copiable values are taken as they enter, or as it last existed if it has left (608.2h).
+    const f = (e.target && e.target.object) || {};
+    const picks = chosen(g, e, ctx, () => { const cands = g.bf.concat(g.foreignBf()).filter(o => !o.phasedOut && (o.home || g).isCreature(o) && F.matches(o.home || g, Object.assign({}, f, { other: false, controller: null }), o, ctx.src) && legalTarget(g, o, ctx)); if (!cands.length) return []; ctx.copyTarget = true; try { return (g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, 1); } finally { ctx.copyTarget = false; } });
+    if (ctx.announcing) return false;
+    const orig = picks[0];
+    if (!orig || orig.zone !== 'battlefield' || !g.table) return false;
+    g.table.nextEnterCopy = { tid: g.table.turnId(), orig, base: copiableOf(orig), types: rd.types, batch: null, by: g };
+    g.note(`    the next ${rd.types.join(' or ')} to enter this turn will be copies of ${orig.def.name}`);
+    return true;
+  }
   if (rd.form === 'become') {
     // "This creature becomes a copy of [another] target creature [until end of turn][, except its name is ~ and it has this
     // ability]" (707.2 on itself; 707.9b: the exception is part of it). Its own card comes back when the copy ends (cleanup).
@@ -9678,6 +9747,16 @@ function putOf(g, e, ctx, rd, f) {
     if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
     if (rd.shuffle) { g.shuffle(g.you.library); g.dirty(); }
     return picks.length > 0;
+  }
+  if (rd.pool === 'self_exile') {
+    // T178 (Senu): the trigger's own card, still in exile, onto the battlefield [attacking: 508.4, never declared]
+    const o = ctx.src;
+    if (!o || o.zone !== 'exile' || !g.you.exile.includes(o)) return false;
+    g.move(o, 'battlefield', { tapped });
+    if (o.zone !== 'battlefield') return false;
+    g.note(`    put ${o.def.name} onto the battlefield${rd.attacking ? ' attacking' : ''}`);
+    if (rd.attacking && g.combat && g.isCreature(o)) attackAs(g, o, null, ctx);
+    return true;
   }
   if (rd.pool === 'exiled_way') {
     // "Put all permanent cards exiled this way onto the battlefield" (Deep Space 9): only the cards this effect exiled.
