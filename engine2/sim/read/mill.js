@@ -166,11 +166,16 @@ function revealSubject(a) {
   return m ? (m[1] || 'you') : null;
 }
 
+const OPP_SPLIT = /\bsearch your library for [^.]*\breveal them\. target opponent chooses (?:one|two|three|four|five)(?: of (?:them|those cards))?\. put (?:the chosen cards?|that card) into your (?:hand|graveyard) and the rest into your (?:hand|graveyard)\./;
 function read(e, a, def, cl) {
   if (!e || e.op !== 'mill') return null;
   const own = lc(e.text).replace(/\.$/, '');
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + lc(e.n && e.n.formula) + '|' + lc(e.condition && e.condition.text);
   if (e.rd && e.rd.key === key) return e.rd;
+  // T172: the zones of "Target opponent chooses two of those cards. Put the chosen cards into your graveyard and the rest …"
+  // are a search's (read/search_library.js rd.to 'oppSplit'), also for the copy of the effect runList makes (no e.rd)
+  // (a copy of the effect has no rdBy and the ability passed with it no effects: the ability's words then)
+  if (e.rdBy === 'search_library' || (/^(?:target opponent chooses|(?:and )?the rest into your)\b/.test(own) && OPP_SPLIT.test(lc(a && a.text)))) return { key, form: 'by', by: 'search_library' };
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     const m = assign(a, 'mill', /\bmills?\b|\binto (?:your|their|that player's) graveyard\b/);
     const got = m.get(e);
