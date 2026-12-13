@@ -6245,7 +6245,7 @@ const OPS = {
       if (on.length) { g.note(`    ${on[0].def.name} must block ${att.def.name} this turn if able`); if (g.table) g.table.crossDirty = true; }
       return on.length > 0;
     }
-    if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban', 'loss_ban', 'land_ban'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
+    if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban', 'loss_ban', 'land_ban', 'act_ban'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
     if (rd.form === 'pw_twice') { if (ctx.announcing) return false; g.pwTwiceKey = g.loyKey(); g.note('    loyalty abilities may be activated twice this turn'); return true; }   // T18 (Game#loyaltyOptions)
     // A form that needs what the ability did before (a vow counter, a countered ability, removed attackers) and found none.
     if (rd.form) return false;
@@ -6784,6 +6784,17 @@ function restrictOnce(g, e, ctx, rd) {
       (T[list] = (T[list] || []).filter(b => b.turn === T.turnId() || b.turn === 'game')).push({ turn: rd.game ? 'game' : T.turnId(), seats: new Set(seats.map(x => x.seat)), src: cardName(ctx) });
       g.note(`    ${seats.map(x => x.name).join(', ')} can't ${rd.form === 'life_ban' ? 'gain' : 'lose'} life ${rd.game ? 'for the rest of the game' : 'this turn'}`);
       return seats.length > 0;
+    }
+    // T155: "that player can't activate abilities that aren't mana abilities" this turn (Abeyance): T.actBans, on the player the
+    // ability's target-player pick names (the cast ban before it in the same sentence), else this effect's own pick
+    case 'act_ban': {
+      if (ctx.announcing || !g.table) return false;
+      const T = g.table, pk = ctx.tpPick ? [...ctx.tpPick.values()].find(v => v && (v.self || v.opp)) : null;
+      const p = pk ? (pk.self ? g : pk.opp.game) : playerPickOf(g, e, ctx);
+      if (!p) return false;
+      (T.actBans = (T.actBans || []).filter(b => b.turn === T.turnId())).push({ turn: T.turnId(), seat: p.seat, nonmana: !!rd.nonmana, src: cardName(ctx) });
+      g.note(`    ${p.name} can't activate abilities that aren't mana abilities this turn`);
+      return true;
     }
     // P54d: "Target player can't play lands this turn" (Turf Wound): Game#landBanWhy reads T.landBans
     case 'land_ban': {

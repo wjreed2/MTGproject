@@ -466,6 +466,7 @@ class Table {
         if (l.enchanted) { if (o.enchantsPlayer === g) out.push({ l, s, o }); continue; }   // a Curse: only the enchanted player
         if (l.you) { if (s === g) out.push({ l, s, o }); continue; }                         // P44c: Moderation binds its controller only
         if (l.enchCtl) { const at = o.attachedTo; if (at && this.games.some(x => x === g && x.bf.includes(at))) out.push({ l, s, o }); continue; }   // T129: Brand of Ill Omen
+        if (l.whileAttacking) continue;   // T150: Table#cantCastWhy asks it directly (attacking changes without an epoch bump)
         if (l.attached && !o.attachedTo) continue;   // T73: "as long as this Equipment is attached to a creature" (read/restriction.js)
         if (s === g && !l.all) continue; if (l.untapped && o.tapped) continue; if (l.tapped && !o.tapped) continue; out.push({ l, s, o });
       }
@@ -520,10 +521,13 @@ class Table {
     { const ss = this.splitSecond(); if (ss) return `${ss.obj.def.name} has split second: no spells while it is on the stack`; }
     if (g.epicLock) return 'epic: you can\'t cast spells for the rest of the game';   // (POOLA, 702.50a)
     const d = obj.def, ls = this.locksOn(g);
+    // T150: Wardscale Dragon, "As long as this creature is attacking, defending player can't cast spells" (508.5a: the player it attacks)
+    for (const s of this.games) if (!s.eliminated && s !== g) for (const o of s.bf) if (o.attacking && o.defending && o.defending.game === g && !o.neutered && !o.faceDown && locksOf(o.def).some(l => l.kind === 'no_cast_defending')) return `${o.def.name}: you can't cast spells while it attacks you`;
     for (const { l, s, o } of ls) {
       if (l.kind === 'silence' && this.active === s && s !== g) return `${o.def.name}: you can't cast spells during ${s.name}'s turn`;
       if (l.kind === 'cast_from' && (l.notFrom ? obj.zone !== l.notFrom : l.from.includes(obj.zone)) && typesOk(d, l.types)) return `${o.def.name}: you can't cast ${l.types && l.types.length ? l.types.join(' ') + ' ' : ''}spells from ${l.notFrom ? 'anywhere other than your hand' : l.from.map(z => (z === 'library' ? 'libraries' : z === 'exile' ? 'exile' : 'graveyards')).join(' or ')}`;   // T73 (T93: types, exile)
-      if (l.kind === 'no_combat_cast' && this.active && (this.active.combat || this.active.phase === 'combat')) return `${o.def.name}: you can't cast spells during combat`;   // T93
+      if (l.kind === 'no_combat_cast' && typesOk(d, l.types) && this.active && (this.active.combat || this.active.phase === 'combat')) return `${o.def.name}: you can't cast ${l.types && l.types.length ? l.types.join(' ') + ' ' : ''}spells during combat`;   // T93 (T150: types, Hand to Hand)
+      if (l.kind === 'own_turn' && this.active && this.active !== g) return `${o.def.name}: you can cast spells only during your own turn`;   // T150 (Dosan, City of Solitude)
       if (l.kind === 'mv_lands' && typesOk(d, l.types) && (d.mv || 0) > g.bf.filter(x => x.def && x.def.isLand).length) return `${o.def.name}: you can't cast noncreature spells with mana value greater than the number of lands you control`;   // T93
       if (l.kind === 'sorcery_only' && (this.active !== g || (this.depth || 0) > 0 || !!g.combat || g.phase === 'end')) return `${o.def.name}: you can cast spells only when you could cast a sorcery`;
       if (l.kind === 'no_even' && d.mv % 2 === 0) return `${o.def.name}: you can't cast spells with even mana values`;
@@ -549,6 +553,7 @@ class Table {
    * abilities are activated abilities too (605.1a).
    */
   cantActivateWhy(g, obj, a) {
+    { const w = this.playerActBanWhy(g, a); if (w) return w; }
     { const w = this.actBanWhy(g, obj, a); if (w) return w; }
     const ls = this.locksOn(g); if (!ls.length || !obj || !obj.def) return null;
     const h = obj.home || g, is = t => (t === 'creature' ? h.isCreature(obj) : t === 'land' ? obj.def.isLand : obj.def.types.has(t));
@@ -556,8 +561,23 @@ class Table {
       if (l.kind === 'no_loyalty' && a && obj.def.loyaltyAbilities && obj.def.loyaltyAbilities.some(r => r.a === a)) return `${o.def.name}: ${l.words}`;   // T32 (The Immortal Sun)
       if (l.kind === 'no_activate' && l.types.some(is)) return `${o.def.name}: activated abilities of ${l.types.map(t => t + 's').join(' and ')}${l.all ? '' : ' your opponents control'} can't be activated`;
       if (l.kind === 'no_activate_named' && o.chosenName && obj.def.name === o.chosenName && !(l.nonmana && (!a || a.kind === 'mana'))) return `${o.def.name}: activated abilities of sources named ${o.chosenName} can't be activated${l.nonmana ? ' unless they are mana abilities' : ''}`;   // P48
+      if (l.kind === 'own_turn' && l.acts && this.active && this.active !== g) return `${o.def.name}: you can activate abilities only during your own turn`;   // T150 (City of Solitude; mana abilities too, 605.1a)
+      if (l.kind === 'no_combat_cast' && l.acts === 'nonmana' && a && !require('./cards').isManaAbility(a) && this.active && (this.active.combat || this.active.phase === 'combat')) return `${o.def.name}: you can't activate abilities that aren't mana abilities during combat`;   // T150 (Hand to Hand)
       if (l.kind === 'silence' && l.acts && this.active === s && s !== g && l.acts.some(is)) return `${o.def.name}: you can't activate abilities of ${l.acts.map(t => t + 's').join(', ')} during ${s.name}'s turn`;
     }
+    return null;
+  }
+  /** T150: why seat `g` can't activate abilities of card `obj` in the zone it is in (lock actsFrom: "activate abilities of cards in
+   *  graveyards", Ashes of the Abhorrent), or null. Battlefield permanents are cantActivateWhy's. */
+  /** T155: a player's activation ban this turn (Abeyance: T.actBans, effects.js act_ban); `a` none = a mana ability. */
+  playerActBanWhy(g, a, notMana) {
+    for (const b of this.actBans || []) if (b.turn === this.turnId() && b.seat === g.seat && !(b.nonmana && !notMana && (!a || require('./cards').isManaAbility(a)))) return `${b.src}: ${g.name} can't activate abilities that aren't mana abilities this turn`;
+    return null;
+  }
+  zoneActBanWhy(g, obj) {
+    if (!obj || !obj.zone) return null;
+    { const w = this.playerActBanWhy(g, null, true); if (w) return w; }   // T155: an ability from hand / graveyard is never a mana ability here
+    for (const { l, o } of this.locksOn(g)) if (l.actsFrom && l.actsFrom === obj.zone) return `${o.def.name}: you can't activate abilities of cards in ${obj.zone === 'graveyard' ? 'graveyards' : obj.zone}`;
     return null;
   }
   /**
@@ -664,6 +684,28 @@ class Table {
     }
     return [];
   }
+  /**
+   * T155: each blocker's own tax to block (read/restriction.js selfTaxOf: "This creature can't attack or block unless you pay
+   * {2}"), a cost of the declaration (509.1d): blocker by blocker the defending player pays it (pilot.payUnless where it has
+   * one, else whenever it can) or the creature does not block; what that leaves illegal is taken out too. The plan kept.
+   */
+  payBlockSelfTax(dg, ag, plan) {
+    const all = [...new Set([].concat(...plan.map(p => p[1])))].filter(b => RS.selfTaxOf(b.def, 'blk', b) > 0);
+    if (!all.length) return plan;
+    const drop = new Set();
+    for (const b of all) {
+      const n = RS.selfTaxOf(b.def, 'blk', b), pp = planPayment({ generic: n, pips: [] }, dg.you.pool, dg.sourcesFor(null).filter(x => x.obj !== b));
+      const want = pp && (dg.pilot.payBlockSelfTax ? dg.pilot.payBlockSelfTax(dg, b, n) !== false : true);
+      if (!want) { drop.add(b); dg.note(`  ${b.def.name} does not block: {${n}} not paid (its own rule)`); continue; }
+      dg.pay(pp); dg.dirty(); dg.note(`  pay {${n}} to block with ${b.def.name} (its own rule)`);
+    }
+    let out = plan.map(([a, bl]) => [a, bl.filter(b => !drop.has(b))]).filter(([a, bl]) => bl.length && !this.blockSetWhy(ag, a, bl));
+    for (let guard = 0; guard < 20; guard++) {
+      const x = this.blockAllBad(dg, ag, [...new Set([].concat(...out.map(p => p[1])))]); if (!x) break;
+      out = out.map(([a, bl]) => [a, bl.filter(b => b !== x.b)]).filter(([a, bl]) => bl.length && !this.blockSetWhy(ag, a, bl));
+    }
+    return out;
+  }
   /** Pay the attack taxes, attacker by attacker; a creature whose tax cannot be paid stays home. */
   /**
    * P54g: attack caps (read/restriction.js lock attack_cap): "No more than N creatures can attack [you] each combat". `plan`
@@ -698,10 +740,13 @@ class Table {
     for (const a of attackers) {
       // T113: a creature attacking a battle is not attacking its protector (a tax on attacking a player does not apply)
       const w = g.walkerPlan && g.walkerPlan.get(a), p = g.attackPlan && g.attackPlan.get(a), n = p && !(w && w.def.types.has('battle')) ? this.attackTax(g, p.game) : 0;
-      if (!n) { out.push(a); continue; }
-      const srcs = g.sourcesFor(null).filter(x => x.obj !== a), cost = g.phyChoice(this.attackTaxCost(g, p.game), a, c => planPayment(c, g.you.pool, srcs));
+      // T155: the creature's own "can't attack unless you pay {N} [for each +1/+1 counter on it]" (read/restriction.js selfTaxOf)
+      const self = p ? RS.selfTaxOf(a.def, 'atk', a) : 0;
+      if (!n && !self) { out.push(a); continue; }
+      const srcs = g.sourcesFor(null).filter(x => x.obj !== a), withSelf = c => c && self ? Object.assign({}, c, { generic: (c.generic || 0) + self }) : c;
+      const cost = withSelf(n ? g.phyChoice(this.attackTaxCost(g, p.game), a, c => planPayment(withSelf(c), g.you.pool, srcs)) : { generic: 0, pips: [] });
       const plan = cost && planPayment(cost, g.you.pool, srcs);
-      if (!plan) { g.attackPlan.delete(a); continue; }
+      if (!plan) { if (self) g.note(`  ${a.def.name} does not attack: {${self}} not paid (its own rule)`); g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
       g.pay(plan);
       if (cost.life) g.loseLife(cost.life, { pay: true });
       g.note(`  pay ${cost.generic ? '{' + cost.generic + '}' : ''}${cost.pips.map(c => '{' + c + '}').join('')}${cost.life ? ' and ' + cost.life + ' life' : ''} for ${a.def.name} to attack ${p.game.name}`);
@@ -922,6 +967,7 @@ class Table {
   canBlock(dg, blocker, ag, attacker) {
     if (blocker.tapped || !dg.isCreature(blocker) || blocker.zone !== 'battlefield') return false;
     if (blocker.def.mv % 2 === 0 && this.locked(dg, 'no_even_block')) return false;
+    if (this.noBlockAll(dg, blocker)) return false;                 // T150: "Black creatures can't block" (Razorjaw Oni)
     if (this.noBlockYours(dg, blocker, ag)) return false;          // P54i: "Creatures with flying can't block creatures you control"
     { const pb = this.locked(dg, 'power_block'); if (pb && pb.some(x => x.s === ag && !x.o.neutered && !x.o.phasedOut && dg.chars(blocker).power < x.s.chars(x.o).power)) return false; }
     const a = ag.chars(attacker).keywords, b = dg.chars(blocker).keywords;
@@ -987,6 +1033,11 @@ class Table {
     const ls = this.locked(dg, 'no_block_yours');
     return (ls && ls.find(x => x.s === ag && !x.o.phasedOut && RS.fitsSpec(x.l.spec, dg, b, null, null, { src: x.o, s: x.s }))) || null;
   }
+  /** T150: the "<colour> creatures can't block" lock (any seat's) that stops `b` (dg's) blocking at all, or null. */
+  noBlockAll(dg, b) {
+    const ls = this.locked(dg, 'no_block_all');
+    return (ls && ls.find(x => !x.o.phasedOut && RS.fitsSpec(x.l.spec, dg, b, null, null, { src: x.o, s: x.s }))) || null;
+  }
   /** T49 (509.1b): why blocker `b` (dg's) may block only creatures with flying: a "creatures with flying can block only creatures
    *  with flying" lock (Dense Canopy, Chaosphere: every player's fliers) or an Aura on it (Stratus Walk, Air Bladder); '' if none. */
   onlyFliersWhy(dg, b) {
@@ -1002,6 +1053,7 @@ class Table {
     for (const k of ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidate']) if (A.has(k) && (k === 'unblockable' || !this.canBlock(dg, b, ag, a))) return ` (${k === 'unblockable' ? "it can't be blocked" : k})`;
     { const w = RKW.walkBlocked(dg, a.def, A, this.walkOk(dg)); if (w) return ` (${w})`; }
     if (b.tapped) return ' (tapped)';
+    { const x = this.noBlockAll(dg, b); if (x) return ` (${x.o.def.name}: ${x.l.words})`; }
     { const x = this.noBlockYours(dg, b, ag); if (x) return ` (${x.o.def.name}: ${x.l.words})`; }
     { const w = this.cardBlockWhy(dg, b, ag, a); if (w) return ` (${w})`; }
     if (B.has('cant_block') || RS.rdr(b.def).cantBlockSelf || b.pacified) return " (it can't block)";
@@ -1211,6 +1263,8 @@ class Table {
       }
       // T28: costs to block (509.1d-f, Archangel of Tithes): paid once the declaration is legal; unpaid blockers do not block
       { const kept = this.payBlockTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
+      // T155: a blocker's own "can't block unless you pay {N} [for each +1/+1 counter on it]" (Qal Sisma Behemoth, Myr Prototype)
+      { const kept = this.payBlockSelfTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
       for (const [att, legal] of plan) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; b.foughtTurn = this.turnId(); (b.blockingAtts = b.blockingAtts || []).push(att); b.blockSplit = null; } dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
     }
     return out;

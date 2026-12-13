@@ -234,6 +234,9 @@ function gainWords(e, a, def, rd, w, f, at) {
   if (rd.unread) return rd;
   const p = partOfLife(f, at); if (p) { if (p.unread) rd.unread = p.unread; else Object.assign(rd, p); }
   if (/\bgains? no life\b/.test(w)) rd.unread = 'gains no life: ' + w.slice(0, 50);
+  // T155: "You gain life equal to the damage dealt, but not more life than the player's life total / the creature's toughness"
+  // (Drain Life, Soul Burn): the cap is not modelled (the handler would gain the full amount)
+  if (!rd.unread && /\bgains? life equal to [^.]*\bbut not more\b/.test(lc(at))) rd.unread = 'life gain cap: ' + lc(at).slice(lc(at).indexOf('but not more'), lc(at).indexOf('but not more') + 60);
   return rd;
 }
 function setWords(e, rd, w, f) {
