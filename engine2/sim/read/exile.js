@@ -195,6 +195,11 @@ function classify(e, rd, w, at, def, a) {
   // T178: "copy it, then exile the spell you cast [with four time counters on it]" (Taigam, Master Opportunist): the cast
   // trigger's own spell, from the stack (form 'evt_spell'); the counters are the data's put_counter after this effect
   if (/^(?:then )?exile the spell you cast$/.test(w) && a && a.trigger && a.trigger.event === 'cast_spell') return set('evt_spell');
+  // T203: "Exile Inspiring Refrain with three time counters on it" (the Refrain cycle, Venture Forth, Arc Blade): this suspend
+  // instant or sorcery exiles itself as it resolves, with that many time counters (Game: ctx.selfExileTime), so it is
+  // suspended again (702.62b); it went to the graveyard before (form 'permanent' found nothing)
+  { const tm = /^exile (.+?) with (one|two|three|four|five|six|\d+) time counters? on it$/.exec(w);
+    if (tm && isSpellCard && (tm[1] === 'this spell' || tm[1] === lc(def.name) || tm[1] === lc(String(def.name).split(' // ')[0]))) return set('self_spell', { timeCtr: num(tm[2]) }); }
   // a spell on the stack
   if ((f.types || []).length && f.types.every(t => t === 'spell')) return set('spell');
   if (from === 'stack' || (f.named && isSpellCard && lc(f.named) === lc(def.name)) || (isSpellCard && (w === 'exile ' + lc(def.name) || w === 'exile ' + lc(String(def.name).split(' // ')[0]) || /^(?:then )?exile this spell$/.test(w))))

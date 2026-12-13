@@ -7749,7 +7749,7 @@ function exileBy(g, e, ctx, rd) {
     case 'self_spell':
       // This instant or sorcery exiles itself as it resolves.
       if (ctx.announcing) return false;
-      ctx.selfExile = true; return true;
+      ctx.selfExile = true; if (rd.timeCtr) ctx.selfExileTime = rd.timeCtr; return true;   // (T203: "with three time counters on it")
     case 'evt_spell': {
       // T178 (Taigam): the spell the cast trigger is about leaves the stack for exile, if it is still there (not a counter, 701.6)
       if (ctx.announcing) return false;
@@ -9345,6 +9345,18 @@ function mvCapOf(rd, ctx) {
   if (rd.mvCap === 'evt_mv') { const o = ctx.evt && (ctx.evt.spell || ctx.evt.obj); return o && o.def ? (o.def.mv || 0) + (o.xPaid || 0) * ((o.def.cost && o.def.cost.x) || 0) : null; }
   return rd.mvMax != null ? rd.mvMax : null;
 }
+/** Cast a card now paying life / energy equal to its mana value, or discarding a card, instead of its mana cost (Bismuth
+ *  Mindrender, Amped Raptor, The Infamous Cruelclaw, Anrakyr). */
+function altPayCast(g, rd, o) {
+  if (!o) return false;
+  const n = o.def.mv || 0, pc = g.you.pcounters || {}, can = rd.altPay === 'life' ? g.you.life - n > 0 : rd.altPay === 'discard' ? g.you.hand.length > 1 || (g.you.hand.length > 0 && !g.you.hand.includes(o)) : (pc.energy || 0) >= n;
+  if (!can || (g.pilot.mayCast ? !g.pilot.mayCast(g, o, rd.altPay) : g.pilot.priority(g, o) <= 0 || (rd.altPay === 'life' && g.you.life <= n + 8))) return false;
+  const info = g.castable(o, 'free'); if (!info) return false;
+  if (rd.altPay === 'life') { g.note(`    pay ${n} life`); g.loseLife(n); }
+  else if (rd.altPay === 'discard') { const d = (g.pilot.chooseDiscard(g, 1, o) || []).filter(x => g.you.hand.includes(x) && x !== o)[0] || g.you.hand.find(x => x !== o); g.note(`    discard ${d.def.name}`); g.discard(d); }   // P15d: Cruelclaw
+  else { pc.energy -= n; g.note(`    pay ${n} energy`); }
+  g.cast(o, info); return true;
+}
 function castNow(g, e, ctx, rd, ff) {
   // "you may cast target instant card from your graveyard …" (Torrential Gearhulk, Dreadhorde Arcanist, Memory Plunder): the
   // card is the target, chosen as the spell or ability goes on the stack (601.2c / 603.3d) and still there on resolution
@@ -9382,6 +9394,13 @@ function castNow(g, e, ctx, rd, ff) {
       const cap = rd.mvCap === 'x' ? (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid) : rd.mvCap === 'damage' ? ctx.evt && ctx.evt.amount : rd.mvMax;
       if (rd.mvCap && cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')');
       return castFreeNow(g, g.you.hand.filter(o => (!rd.nc || !o.def.isCreature) && (cap == null || o.def.mv <= cap) && F.matches(g, ff, o, ctx.src)), rd.max || 1) > 0; }
+    case 'zones': {
+      // T203 (Anrakyr): one card of those types from your hand and/or graveyard, paid with life
+      const cs = rd.zones.flatMap(z => g.you[z]).filter(o => o !== ctx.src && !o.def.isLand && (!rd.types || rd.types.some(t => o.def.types.has(t))) && F.matches(g, ff, o, ctx.src) && (o.def.mv || 0) < g.you.life);
+      if (!cs.length) return false;
+      const pick = g.pilot.chooseAnyTarget && g.table ? (g.pilot.chooseCards(g, cs, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a card to cast (pay life)`) || [])[0] : cs.filter(o => g.pilot.priority(g, o) > 0).sort((a, b) => b.def.mv - a.def.mv)[0];
+      return !!(pick && cs.includes(pick)) && altPayCast(g, rd, pick);
+    }
     case 'evt_gy': {
       // P15d: "Whenever you discard a nonland card, you may cast it from your graveyard" (Oskar): the discarded card, if still there
       const o = ctx.evt && ctx.evt.obj;
@@ -9408,17 +9427,7 @@ function castNow(g, e, ctx, rd, ff) {
       // another player's card ("that player exiles cards from the top of their library …": Bismuth Mindrender): cast through a stand-in
       cands = cands.map(o => (o.home && o.home !== g && o.zone === 'exile' ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
       if (!rd.free) { const o = cands.find(x => !x.def.isLand); return !!(o && castPaidNow(g, o, rd, ctx)); }
-      if (rd.altPay) {
-        // paying life / energy equal to its mana value instead of its mana cost (Bismuth Mindrender, Amped Raptor)
-        const o = cands.find(x => !x.def.isLand); if (!o) return false;
-        const n = o.def.mv || 0, pc = g.you.pcounters || {}, can = rd.altPay === 'life' ? g.you.life - n > 0 : rd.altPay === 'discard' ? g.you.hand.length > 0 : (pc.energy || 0) >= n;
-        if (!can || (g.pilot.mayCast ? !g.pilot.mayCast(g, o, rd.altPay) : g.pilot.priority(g, o) <= 0 || (rd.altPay === 'life' && g.you.life <= n + 8))) return false;
-        const info = g.castable(o, 'free'); if (!info) return false;
-        if (rd.altPay === 'life') { g.note(`    pay ${n} life`); g.loseLife(n); }
-        else if (rd.altPay === 'discard') { const d = (g.pilot.chooseDiscard(g, 1, o) || []).filter(x => g.you.hand.includes(x))[0] || g.you.hand[0]; g.note(`    discard ${d.def.name}`); g.discard(d); }   // P15d: Cruelclaw
-        else { pc.energy -= n; g.note(`    pay ${n} energy`); }
-        g.cast(o, info); return true;
-      }
+      if (rd.altPay) return altPayCast(g, rd, cands.find(x => !x.def.isLand));
       // "An opponent chooses a nonland card exiled this way. You may cast … the other cards": they take the best one away.
       if (rd.one) cands = cands.slice(0, 1);   // T53: "that card": the one card (after an exile-until, the card it stopped on: ctx.last[0])
       if (rd.oppChooses) { const worst = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv)[0]; cands = cands.filter(o => o !== worst); }
@@ -9668,14 +9677,36 @@ function putOf(g, e, ctx, rd, f) {
     // P15d: "Put all artifact cards from among them onto the battlefield" (Tezzeret), "You may put any number of creature and/or
     // land cards from among them …" (Xenagos), "… land cards … tapped" from the cards just milled (Rampant Frogantua)
     const src = [].concat(rd.zone === 'graveyard' ? (ctx.milled || ctx.last || []) : (ctx.last || []));
-    const cands = src.filter(o => o && o.zone === rd.zone && (o.home || g) === g && rd.types.some(t => (t === 'permanent' ? o.def.isPermanent : o.def.types.has(t))));
+    const kindOf = (o, t) => (t === 'permanent' ? o.def.isPermanent : o.def.types.has(t) || (o.def.subtypes || []).some(s => String(s).toLowerCase() === t));
+    const cands = src.filter(o => o && o.zone === rd.zone && (o.home || g) === g && rd.types.some(t => kindOf(o, t)));
     if (!cands.length) return false;
+    if (rd.slots) {
+      // T203: "a Saga card and/or a land card" (Eivor): up to one card for each kind, chosen one kind at a time
+      const picks = [];
+      for (const t of rd.slots) {
+        const cs = cands.filter(o => kindOf(o, t) && !picks.includes(o));
+        const p = cs.length ? ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cs, 1, 'battlefield') : g.pilot.chooseCards(g, cs, 1, 'battlefield')) || []).find(o => cs.includes(o)) : null;
+        if (p) picks.push(p);
+      }
+      for (const o of picks) g.move(o, 'battlefield', { tapped });
+      if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
+      ctx.last = picks.filter(o => o.zone === 'battlefield');
+      return picks.length > 0;
+    }
     const k = rd.one ? 1 : cands.length;   // T177: "you may put a land card from among them": up to one
     const picks = (rd.anyNum ? (g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, k, 'battlefield') : g.pilot.chooseCards(g, cands, k, 'battlefield')) || [] : cands).filter(o => cands.includes(o)).slice(0, k);
     for (const o of picks) g.move(o, 'battlefield', { tapped });
     if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
     ctx.last = picks.filter(o => o.zone === 'battlefield');
     return picks.length > 0;
+  }
+  if (rd.pool === 'until_hit') {
+    // T203 (Venture Forth): the card an exile-until stopped on, from exile onto the battlefield
+    const c = ctx.untilHit;
+    if (!c || c.zone !== 'exile' || !g.you.exile.includes(c)) return false;
+    g.move(c, 'battlefield', { tapped }); g.note(`    put ${c.def.name} onto the battlefield`);
+    ctx.last = c.zone === 'battlefield' ? [c] : [];
+    return c.zone === 'battlefield';
   }
   if (rd.pool === 'revealed_hand') {
     // T20 (Scholar of New Horizons): the card just searched for / revealed, still in this player's library, into the hand
