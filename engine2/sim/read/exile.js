@@ -120,6 +120,10 @@ function read(e, a, def, cl) {
 }
 
 function classify(e, rd, w, at, def, a) {
+  // T189: "exile it and you gain 2 life" as one clause for an exile with no words of its own (Serra Paragon's granted trigger):
+  // the exile is "exile it"; the life gain is the gain_life effect right after it in the same ability
+  { const m = /^((?:you may )?exile (?:it|that card)) and you gain (?:\d+|x) life$/.exec(w), L = m && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
+    if (m && !lc(e.text) && nx && nx.op === 'gain_life') w = m[1]; }
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
   // T167: "exile target player's graveyard" filed with no zone (Grey Host Reinforcements): the whole graveyard, not a permanent
   const from = e.zone_from || f.zone || (/^exile (?:target (?:player|opponent)|that player|each opponent)'?s? graveyards?$/.test(w) ? 'graveyard' : null);
@@ -180,6 +184,9 @@ function classify(e, rd, w, at, def, a) {
     if (ct && nx && nx.op === 'put_counter' && lc(nx.counter_kind || (nx.rd && nx.rd.kind) || '') === ct[1]) w = w.slice(0, ct.index); }
   if (/^(?:you may )?exile (?:it|that card|that creature)(?: from (?:your|its owner'?s|their) graveyard)?$/.test(w) && from !== 'library' && from !== 'hand' && from !== 'stack') {
     if (f.or_self) return set('it', { it: 'self', alsoBattlefield: true });
+    // T189: a trigger about this permanent alone ("When this permanent is put into a graveyard from the battlefield, exile it"):
+    // "it" is this card (the event's object is the source itself, which form 'event' leaves alone)
+    { const sj = a && a.trigger && a.trigger.subject; if (sj && sj.or_self && Object.keys(sj).every(k => k === 'or_self') && /^(?:dies|put_into_graveyard|to_graveyard)$/.test(String(a.trigger.event || ''))) return set('it', { it: 'self', alsoBattlefield: true }); }
     return set('it', { it: 'event', anaphor: 'it' });
   }
   if (/^(?:you may )?exile (?:this card|this creature)(?: from (?:your|its owner'?s) graveyard)?$/.test(w) && f.or_self) return set('it', { it: 'self', alsoBattlefield: true });
