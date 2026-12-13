@@ -8463,6 +8463,8 @@ class Game {
     // T15: "{1}{W}, Blight 2: Return this card from your graveyard to your hand" (Evershrike's Gift): a creature of yours pays
     let blight = null;
     { const bp = (rd.parts || []).find(p => p.k === 'blight'); if (bp) { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o)); if (!(this.isHuman ? cands : cands.filter(o => this.chars(o).toughness - (o.damage || 0) > bp.n)).length) return null; blight = { n: bp.n, cands }; } }
+    // T198: a target card in a graveyard (Sandman's "and target land card"): none there, it can't be activated (602.2b), as on the battlefield
+    { const a = rec.a; if ((a.effects || []).some(e => e.target && e.target.n_targets && !e.target.up_to && e.target.object && !e.target.object.all && (e.target.object.zone === 'graveyard' || e.zone_from === 'graveyard') && RA.saysTarget(e) && !/\bX\b/.test(JSON.stringify(e.target.object))) && !this.targetsAvailable(a.effects, obj)) return null; }
     const plan = this.planPay(cost, { abilityOf: obj, rec });   // T122: an ability's cost (restricted floating mana that may pay it)
     return plan ? { plan, cost, exileCands, sacCands, sacNs, retOwn, blight } : null;
   }

@@ -152,7 +152,12 @@ function family(s) {
   if (/^(?:up to )?that (?:many|much)(?: [a-z+/ -]+)?$|^that damage$|^the (?:damage|life) (?:dealt|lost|gained|prevented) this way$|^(?:the )?damage dealt this way$/.test(s)) return { what: 'carry' };
   // T6: "where X is the amount of damage those creatures dealt to that player" (Quartzwood Crasher: "whenever one or more creatures
   // you control with trample deal combat damage to a player"): the event's own amount (damage-events.js: those creatures' sum, per player)
-  if (/^the amount of damage those creatures dealt to that player$/.test(s)) return { what: 'carry' };
+  if (/^the amount of damage (?:those creatures|this creature) dealt to that player$/.test(s)) return { what: 'carry' };   // (T198: Venerable Warsinger, the combat-damage event's amount)
+  if (/^the greatest power among creature cards exiled this way$/.test(s)) return { what: 'wayAmt', k: 'exiledMaxPow' };   // T198 (filter.js)
+  if (/^for each card of the chosen colou?r exiled this way$/.test(s)) return { what: 'wayAmt', k: 'exiledChosen' };
+  if (/^the total mana value of permanents destroyed this way$/.test(s)) return { what: 'wayAmt', k: 'destroyedMv' };
+  if (/^for each spell and ability countered this way$/.test(s)) return { what: 'wayAmt', k: 'counteredN' };
+  if (/^the amount of \{s\} spent to cast this spell$/.test(s)) return { what: 'count', count: 'snowSpent', t26: true };   // T198: Blood on the Snow (Game: obj.spentSnow)
   // T6: what an earlier step or the event took, as it last existed (608.2h): 'the power of the creature that died' (Death's
   // Presence: the dies event's creature), 'the power of the creature exiled this way' (Astarion's Thirst: the exile before it),
   // 'that enchantment's / artifact's mana value' (Aura Mutation, Artifact Mutation: the permanent the destroy before it took)
@@ -533,6 +538,8 @@ const OWN = [
   r => !!r.t22,   // T22 (filter.js ownAmount)
   r => r.what === 'lifeMax' || (r.what === 'count' && (r.count === 'libSize' || r.count === 'attackingYou')) || (r.what === 'among' && r.attacking),   // T21
   r => r.what === 'castMv',   // T6
+  r => r.what === 'wayAmt',   // T198 (filter.js ownAmount)
+  r => r.what === 'count' && r.count === 'snowSpent' && !!r.t26,   // T198: the snow mana spent on the spell (filter.js obj.spentSnow)
   r => r.what === 'endeavor',   // T6 (Reckless Endeavor)
   r => r.what === 'stillExiled',   // T6 (Dragonhawk)
   r => /^for each card in target (?:opponent|player)'s hand$/.test(core(r.words || '')),   // T6: Rousing Refrain (effects.js handCountKey: the player is a target, chosen on the stack; filter.js quantity0)
