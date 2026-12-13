@@ -269,10 +269,6 @@
     "Angelic Arbiter": [
      "the engine can't yet do: Each opponent who cast a spell this turn can't attack with creatures."
     ],
-    "Drana and Linvala": [
-     "the engine can't yet do: Drana and Linvala has all activated abilities of all creatures your opponents control.",
-     "the engine can't yet do: You may spend mana as though it were mana of any color to activate those abilities."
-    ],
     "Valgavoth, Terror Eater": [
      "the engine can't yet do: If a card you didn't control would be put into an opponent's graveyard from anywhere, exile it instead.",
      "the engine can't yet do: If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost."
@@ -292,9 +288,7 @@
      "the engine can't yet do: Then draw half X cards, rounded down."
     ],
     "Wandering Archaic": [
-     "the deck check never saw this work: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order.",
-     "the engine can't yet do: Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card from among them.",
-     "the engine can't yet do: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order."
+     "the deck check never saw this work: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order."
     ]
    }
   },
@@ -470,12 +464,6 @@
      "the deck check never saw this work: {3}, {T} or {U}, {T}: Return target creature to its owner's hand unless its controller pays {1}.",
      "the engine can't yet do: {3}, {T} or {U}, {T}: Return target creature to its owner's hand unless its controller pays {1}."
     ],
-    "Hit the Mother Lode": [
-     "the deck check never saw this work: If the discovered card's mana value is less than 10, create a number of tapped Treasure tokens equal to the difference.",
-     "the engine can't yet do: Discover 10.",
-     "the engine can't yet do: Discover 10. If the discovered card's mana value is less than 10, create a number of tapped Treasure tokens equal to the difference.",
-     "the engine can't yet do: If the discovered card's mana value is less than 10, create a number of tapped Treasure tokens equal to the difference."
-    ],
     "Koma, Cosmos Serpent": [
      "the deck check never saw this work: Sacrifice another Serpent: Choose one —",
      "the engine can't yet do: Its activated abilities can't be activated this turn."
@@ -506,10 +494,6 @@
   "edhrec-marchesa-monarch": {
    "hash": "4fe1d1e9d629f54c9ebdaaf682a32d2eb5fbf540",
    "problems": {
-    "Alexios, Deimos of Kosmos": [
-     "the deck check never saw this work: At the beginning of each player's upkeep, that player gains control of Alexios, untaps it, and puts a +1/+1 counter on it.",
-     "the engine can't yet do: At the beginning of each player's upkeep, that player gains control of Alexios, untaps it, and puts a +1/+1 counter on it."
-    ],
     "Archon of Coronation": [
      "the engine can't yet do: As long as you're the monarch, damage doesn't cause you to lose life."
     ],
@@ -1022,8 +1006,7 @@
      "the engine can't yet do: When this enchantment enters and whenever an Army you control attacks, amass Orcs 1."
     ],
     "Mount Doom": [
-     "the deck check never saw this work: {5}{B}{R}, {T}, Sacrifice Mount Doom and a legendary artifact: Choose up to two creatures, then destroy the rest.",
-     "the engine can't yet do: {5}{B}{R}, {T}, Sacrifice Mount Doom and a legendary artifact: Choose up to two creatures, then destroy the rest."
+     "the deck check never saw this work: {5}{B}{R}, {T}, Sacrifice Mount Doom and a legendary artifact: Choose up to two creatures, then destroy the rest."
     ],
     "One Ring to Rule Them All": [
      "the deck check never saw this work: I — The Ring tempts you, then each player mills cards equal to your Ring-bearer's power."
@@ -1051,12 +1034,6 @@
      "the engine can't yet do: Amass Orcs X. Mill X cards. You may cast an instant or sorcery spell with mana value X or less from among them without paying its mana cost. Flashback—{3}{U}{R}, Exile X cards from your graveyard.",
      "the engine can't yet do: You may cast an instant or sorcery spell with mana value X or less from among them without paying its mana cost."
     ],
-    "The Black Gate": [
-     "the deck check never saw this work: Target creature can't be blocked by creatures that player controls this turn.",
-     "the deck check never saw this work: {1}{B}, {T}: Choose a player with the most life or tied for most life.",
-     "the engine can't yet do: Target creature can't be blocked by creatures that player controls this turn.",
-     "the engine can't yet do: {1}{B}, {T}: Choose a player with the most life or tied for most life."
-    ],
     "The Mouth of Sauron": [
      "the deck check never saw this work: When The Mouth of Sauron enters, target player mills three cards. Then amass Orcs X, where X is the number of instant and sorcery cards in that player's graveyard."
     ]
@@ -1074,10 +1051,6 @@
     "Emiel the Blessed": [
      "the deck check never saw this work: If it's a Unicorn, put two +1/+1 counters on it instead.",
      "the deck check never saw this work: Whenever another creature you control enters, you may pay {G/W}."
-    ],
-    "Mount Doom": [
-     "the deck check never saw this work: {5}{B}{R}, {T}, Sacrifice Mount Doom and a legendary artifact: Choose up to two creatures, then destroy the rest.",
-     "the engine can't yet do: {5}{B}{R}, {T}, Sacrifice Mount Doom and a legendary artifact: Choose up to two creatures, then destroy the rest."
     ],
     "Nicol Bolas, Dragon-God": [
      "the deck check never saw this work: +1: You draw a card.",
@@ -1109,10 +1082,8 @@
      "the engine can't yet do: Round up each time."
     ],
     "Tergrid, God of Fright": [
-     "the deck check never saw this work: Whenever an opponent sacrifices a nontoken permanent or discards a permanent card, you may put that card from a graveyard onto the battlefield under your control.",
      "the deck check never saw this work: {3}{B}: Untap Tergrid's Lantern.",
-     "the deck check never saw this work: {T}: Target player loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card.",
-     "the engine can't yet do: Whenever an opponent sacrifices a nontoken permanent or discards a permanent card, you may put that card from a graveyard onto the battlefield under your control."
+     "the deck check never saw this work: {T}: Target player loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card."
     ]
    }
   },
@@ -1521,9 +1492,7 @@
     "Wandering Archaic": [
      "the deck check never saw this work: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order.",
      "the deck check never saw this work: If they don't, you may copy that spell.",
-     "the deck check never saw this work: You may choose new targets for the copy.",
-     "the engine can't yet do: Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card from among them.",
-     "the engine can't yet do: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order."
+     "the deck check never saw this work: You may choose new targets for the copy."
     ]
    }
   },
@@ -2171,11 +2140,6 @@
   "precon-nelly-goad": {
    "hash": "00769dd224f855a237cdcfe252e7e7811144f7a7",
    "problems": {
-    "Agitator Ant": [
-     "the deck check never saw this work: At the beginning of your end step, each player may put two +1/+1 counters on a creature they control.",
-     "the engine can't yet do: At the beginning of your end step, each player may put two +1/+1 counters on a creature they control.",
-     "the engine can't yet do: Goad each creature that had counters put on it this way."
-    ],
     "Anya, Merciless Angel": [
      "the engine can't yet do: Anya gets +3/+3 for each opponent whose life total is less than half their starting life total."
     ],
@@ -2423,9 +2387,6 @@
   "precon-swarmlord-tyranids": {
    "hash": "372053a0bed12b85b9a50036e9db17beac117b98",
    "problems": {
-    "Abundance": [
-     "the engine can't yet do: If you would draw a card, you may instead choose land or nonland and reveal cards from the top of your library until you reveal a card of the chosen kind."
-    ],
     "Clamavus": [
      "the deck check never saw this work: Proclamator Hailer — Each creature you control gets +1/+1 for each +1/+1 counter on it.",
      "the engine can't yet do: Proclamator Hailer — Each creature you control gets +1/+1 for each +1/+1 counter on it."
@@ -2547,8 +2508,7 @@
      "the engine can't yet do: {3}{W}, {T}, Exile two creature cards from your graveyard, Sacrifice this artifact: An opponent chooses one of the exiled cards."
     ],
     "Combustible Gearhulk": [
-     "the deck check never saw this work: When this creature enters, target opponent may have you draw three cards.",
-     "the engine can't yet do: If the player doesn't, you mill three cards, then this creature deals damage to that player equal to the total mana value of those cards."
+     "the deck check never saw this work: When this creature enters, target opponent may have you draw three cards."
     ],
     "Demolition Field": [
      "the deck check never saw this work: That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle."
@@ -2583,7 +2543,6 @@
      "the engine can't yet do: Then if a noncreature card was discarded this way, put a +1/+1 counter on each Moogle you control."
     ],
     "Setzer, Wandering Gambler": [
-     "the deck check never saw this work: When Setzer enters, create The Blackjack, a legendary 3/3 colorless Vehicle artifact token with flying and crew 2.",
      "the deck check never saw this work: Whenever a Vehicle you control deals combat damage to a player, flip a coin.",
      "the deck check never saw this work: Whenever you win a coin flip, create two tapped Treasure tokens.",
      "the engine can't yet do: Whenever a Vehicle you control deals combat damage to a player, flip a coin.",
@@ -3042,8 +3001,7 @@
      "the engine can't yet do: To solve — You control seven or more lands."
     ],
     "Druid Class": [
-     "the deck check never saw this work: When this Class becomes level 3, target land you control becomes a creature with haste and \"This creature's power and toughness are each equal to the number of lands you control.\" It's still a land.",
-     "the engine can't yet do: When this Class becomes level 3, target land you control becomes a creature with haste and \"This creature's power and toughness are each equal to the number of lands you control.\" It's still a land."
+     "the deck check never saw this work: When this Class becomes level 3, target land you control becomes a creature with haste and \"This creature's power and toughness are each equal to the number of lands you control.\" It's still a land."
     ],
     "Duel for Dominance": [
      "the deck check never saw this work: Then the chosen creatures fight each other.",
@@ -3124,9 +3082,7 @@
      "the deck check never saw this work: Then draw a card for each opponent who lost life this turn."
     ],
     "Lim-Dûl's Vault": [
-     "the deck check never saw this work: As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order, then look at the top five cards of your library.",
-     "the deck check never saw this work: Then shuffle and put the last cards you looked at this way on top in any order.",
-     "the engine can't yet do: As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order, then look at the top five cards of your library."
+     "the deck check never saw this work: As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order, then look at the top five cards of your library."
     ],
     "Skullsnatcher": [
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, exile up to two target cards from that player's graveyard."
@@ -3158,11 +3114,7 @@
      "the engine can't yet do: They gain haste until end of turn."
     ],
     "Twinflame": [
-     "the deck check never saw this work: Choose any number of target creatures you control.",
-     "the deck check never saw this work: Exile those tokens at the beginning of the next end step.",
-     "the deck check never saw this work: For each of them, create a token that's a copy of that creature, except it has haste.",
-     "the deck check never saw this work: Strive — This spell costs {2}{R} more to cast for each target beyond the first.",
-     "the engine can't yet do: Choose any number of target creatures you control."
+     "the deck check never saw this work: Strive — This spell costs {2}{R} more to cast for each target beyond the first."
     ]
    }
   }
