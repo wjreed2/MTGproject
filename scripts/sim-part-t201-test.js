@@ -190,5 +190,33 @@ person('Lantern of Insight: the person targets op2', (H, L) => {
   noGap(H, L);
 });
 
-console.log(`sim-part-t201:${passed} passed, ${failed} failed`);
+// -- The Wandering Emperor: "As long as The Wandering Emperor entered this turn, you may activate her loyalty abilities any time you could cast an instant." --
+const LG = require('../engine2/live/legal');
+person('The Wandering Emperor: entered on op\'s turn: her abilities offered then (not Jace\'s); a turn later not', (H, L) => {
+  const me = H.G('me'), op = H.G('op'); H.t.active = op; op.phase = 'main1'; me.phase = 'main1';
+  const em = H.put('me:The Wandering Emperor'); em.counters = { loyalty: 3 }; const jc = H.put('me:Jace Beleren'); jc.counters = { loyalty: 3 };
+  check(L + ': the permission is hers only', me.instantLoyalty(em) && !me.instantLoyalty(jc));
+  const acts = LG.legalActions(me).filter(x => x.type === 'activate').map(x => x.label);
+  check(L + ': offered on op\'s turn', acts.filter(x => /The Wandering Emperor \(/.test(x)).length === 3 && !acts.some(x => /Jace/.test(x)), acts);
+  me.activateLoyalty(em, em.def.loyaltyAbilities.find(r => r.loyalty === -1)); H.settle();
+  check(L + ': -1 made a Samurai, loyalty 2', H.bf('me').includes('Samurai') && em.counters.loyalty === 2, [H.bf('me'), em.counters]);
+  check(L + ': op and op2 got no Samurai', !H.bf('op').includes('Samurai') && !H.bf('op2').includes('Samurai'));
+  H.t.active = me; H.turn('op2', {}); H.t.active = op; op.phase = 'main1';
+  check(L + ': a later turn: not offered on op\'s turn', !me.instantLoyalty(em) && !LG.legalActions(me).some(x => /The Wandering Emperor \(/.test(x.label || '')));
+  noGap(H, L);
+});
+// -- Bladehold War-Whip: "Equip abilities you activate of other Equipment cost {1} less to activate." --
+row('Bladehold War-Whip: Bonesplitter\'s equip {1} costs {0}; its own equip {3}{R}{W} is not cut; no cut for d or e', (H, a, d, e, L) => {
+  const g = H.G(a); H.put(a + ':Bladehold War-Whip'); H.put(a + ':Bonesplitter'); H.put(a + ':Hill Giant');
+  g.phase = 'main1'; H.t.active = g;
+  const eq = o => o.def.activated.find(r => /^Equip/i.test(r.a.text));
+  const bs = H.ref(a + ':Bonesplitter').o, ww = H.ref(a + ':Bladehold War-Whip').o;
+  const ib = g.activatable(bs, eq(bs)); check(L + ': Bonesplitter equip costs nothing', !!ib && ib.cost.generic === 0, ib && ib.cost);
+  g.you.pool.push('R', 'W', 'C', 'C'); check(L + ': War-Whip equip not payable with four mana', !g.activatable(ww, eq(ww)));
+  g.you.pool.push('C'); const iw = g.activatable(ww, eq(ww)); check(L + ': … payable with five (generic 3)', !!iw && iw.cost.generic === 3, iw && iw.cost); g.you.pool.length = 0;
+  check(L + ': no cut for d or e', H.G(d).abilityCut('equip') === 0 && H.G(e).abilityCut('equip') === 0);
+  noGap(H, L);
+});
+
+console.log(`sim-part-t201: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

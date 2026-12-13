@@ -897,6 +897,7 @@ function readByPrinted(e, a, def) {
     if (r.maxHandDelta && /^your maximum hand size is (?:reduced|increased) by \w+\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.keepsAura && /doesn'?t remove/.test(t)) return true;
     if (r.selfInstantLoyalty && /loyalty abilities may be activated on any player'?s turn at instant speed|activate loyalty abilities of .* on any player'?s turn/.test(t)) return true;
+    if (r.selfInstantLoyalty === 'entered' && /^you may activate (?:her|his|its|their) loyalty abilities any time you could cast an instant\.?$/.test(lc(e.text).trim())) return true;   // T201
     if (r.pwTwice && /loyalty abilities of planeswalkers you control twice each turn/.test(t)) return true;
     if (r.equipFlash && /activate equip abilities any time you could cast an instant/.test(t)) return true;
     if (r.landsUntapped && /enter untapped/.test(t)) return true;
@@ -1101,7 +1102,10 @@ function printed(def) {
     // T32 (Teferi, Master of Time; 606.3): "You may activate loyalty abilities of ~ on any player's turn any time you could cast an
     // instant." Its own loyalty abilities only (Game#instantLoyalty(obj), live/legal.js); once a turn still holds (Game#loyKey).
     selfInstantLoyalty: (() => { const short = String(def.name || '').split(/,| \/\/ /)[0].trim().toLowerCase();
-      const t = lc(def.text).split(short).join('~'); return /(?:^|\n|\. )you may activate loyalty abilities of (?:~|this planeswalker) on any player'?s turn any time you could cast an instant\./.test(t) || undefined; })(),
+      const t = lc(def.text).split(short).join('~');
+      // T201: "As long as ~ entered this turn, you may activate her loyalty abilities any time you could cast an instant." (The Wandering Emperor): 'entered'
+      if (/(?:^|\n|\. )as long as (?:~|this planeswalker) entered this turn, you may activate (?:her|his|its|their) loyalty abilities any time you could cast an instant\./.test(t)) return 'entered';
+      return /(?:^|\n|\. )you may activate loyalty abilities of (?:~|this planeswalker) on any player'?s turn any time you could cast an instant\./.test(t) || undefined; })(),
     pwTwice: /(?:^|\n|\. )you may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once\./i.test(text),
     // Flickering Ward: "This effect doesn't remove this Aura" (table.js protTexts, 704.5m).
     keepsAura: /this effect doesn'?t remove/i.test(text),
