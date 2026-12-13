@@ -1808,6 +1808,7 @@ function drawOp(g, e, ctx) {
   if (rd.unread) return skip(g, ctx, 'draw not read: ' + rd.unread);
   switch (rd.form) {
     case 'replace': return false;                                    // a replacement's own words: rules.js applies it to a draw
+    case 'by': if (rd.by === 'reveal') return false; break;          // T175: read/reveal.js each_top_pick puts them into hand (Explore the Vastlands)
     case 'lesson': if (!ctx.announcing) g.note('    no Lesson card outside the game to reveal'); return false;
     case 'piles': return drawPiles(g, e, ctx, rd);
     case 'to_hand': return drawToHand(g, e, ctx, rd);
@@ -3112,6 +3113,7 @@ const OPS = {
     if (!T) return false;
     const rd = fightOf(e, ctx);
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'fight: ' + rd.unread); }
+    if (rd.form === 'by') return false;   // T175: done by the effect that holds it (repeat_for_each 'token_fight_each')
     const pw = o => Math.max(0, (o.home || g).chars(o).power);
     const isCr = o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o);
     const own = g.bf.filter(o => g.isCreature(o));
@@ -4699,7 +4701,21 @@ const OPS = {
       // T27: "Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand." (read/search_library.js byType)
       if (rd.to === 'byType') { for (const o of picks) put(o, o.def.types.has(rd.byType.type) ? 'battlefield' : 'hand', !!rd.byType.tapped); for (const x of ctx.byTypeClaimed || []) if (COV.COV.on) COV.paid(x, g); }
       else if (rd.to === 'split') { picks.slice(0, rd.split.n).forEach(o => put(o, rd.split.to, rd.split.tapped)); picks.slice(rd.split.n).forEach(o => put(o, rd.split.rest, rd.split.restTapped)); }
-      else if (to && to !== 'top' && to !== 'choice' && to !== 'byType') for (const o of picks) put(o, to, !!rd.tapped);
+      else if (rd.to === 'oppSplit') {
+        // T172 (Gifts Ungiven, Intuition): the target opponent chosen on casting chooses N of the revealed cards (all of them
+        // when fewer were found); those go to rd.oppSplit.chosen, the rest to rd.oppSplit.rest
+        const pk = ctx.tpPick && rd.oppEff ? ctx.tpPick.get(rd.oppEff) : null, ch = pk && pk.opp && !pk.opp.dead ? seatGame(g, pk.opp) : null;
+        if (!ch || ch === g || ch.eliminated) { if (picks.length) g.skip(cardName(ctx), 'search: no target opponent to choose among the found cards'); }
+        else {
+          const k = Math.min(rd.oppSplit.n, picks.length);
+          let pickd = k >= picks.length ? picks.slice() : (ch.pilot.chooseForOther ? ch.pilot.chooseForOther(ch, picks.slice(), k, who, rd.oppSplit.chosen, ctx.src) : picks.slice(0, k)) || [];
+          pickd = [...new Set(pickd)].filter(o => picks.includes(o)).slice(0, k);
+          for (const o of picks) if (pickd.length < k && !pickd.includes(o)) pickd.push(o);
+          if (picks.length) g.note(`    ${ch.name} chooses ${pickd.map(o => o.def.name).join(', ') || 'nothing'} (to ${rd.oppSplit.chosen}); the rest to ${rd.oppSplit.rest}`);
+          for (const o of picks) put(o, pickd.includes(o) ? rd.oppSplit.chosen : rd.oppSplit.rest, false);
+        }
+      }
+      else if (to && to !== 'top' && to !== 'choice' && to !== 'byType' && to !== 'oppSplit') for (const o of picks) put(o, to, !!rd.tapped);
       if (rd.shuffle) {
         const L = lib.you.library, keep = to === 'top' ? picks.filter(o => L.includes(o)) : [];
         for (const o of keep) L.splice(L.indexOf(o), 1);
@@ -5863,6 +5879,19 @@ const OPS = {
     // the forms runList acts on itself (shares_type, colour_counter, removed_ctl_token) never reach here
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
     const sub0 = (e.sub || [])[0];
+    if (rd.form === 'token_fight_each') {                                         // T175: Ezuri's Predation
+      if (ctx.announcing) return false;
+      const foes = g.livingOpps().flatMap(p => (p.game ? p.game.bf.filter(o => p.game.isCreature(o)) : []));
+      const made = [];
+      for (let i = 0; i < foes.length; i++) { const had = new Set(g.bf); OPS.create_token(g, sub0, ctx); made.push(g.bf.filter(o => !had.has(o) && o.isToken && g.isCreature(o))); }
+      // each token fights a different one of those creatures (701.14): a token of each batch with the creature it was made for
+      const pw = o => Math.max(0, (o.home || g).chars(o).power), on = o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o);
+      let n = 0;
+      for (let i = 0; i < foes.length; i++) { const t = made[i][0], f = foes[i]; if (!on(t) || !on(f)) continue;
+        const fwd = pw(t), back = pw(f); g.note(`    ${t.def.name} fights ${f.home && f.home !== g ? f.home.name + "'s " : ''}${f.def.name}`);
+        (t.home || g).damageCreature(f, fwd, t); (f.home || g).damageCreature(t, back, f); n++; }
+      g.dirty(); return made.some(x => x.length) || n > 0;
+    }
     if (rd.form === 'again') {                                                   // T29: Another Round
       if (ctx.announcing) return false;
       const k = rd.times === 'x' ? Math.max(0, ctx.x != null ? ctx.x : (ctx.src && ctx.src.xPaid) || 0) : rd.times;
@@ -6070,6 +6099,23 @@ const OPS = {
       if (!ctx.chosenColor) return skip(g, ctx, 'no colour was chosen: ' + e.text);
       for (const o of hit) (o.home || g).addMod(o, { noBlockColor: ctx.chosenColor, until: 'eot' });
       if (hit.length) { g.note(`    ${hit[0].def.name} can't be blocked by ${COLOUR_WORD[ctx.chosenColor]} creatures this turn`); if (g.table) g.table.crossDirty = true; }
+      return hit.length > 0;
+    }
+    // T175: "Target creature can't be blocked by creatures that player controls this turn" (The Black Gate): the chosen player's
+    if (rd.form === 'no_block_player') {
+      // its own "Target creature", chosen as the ability goes on the stack (the AI: its own creature, the person: any creature)
+      const picks = chosen(g, e, ctx, () => {
+        const T = g.table, all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf;
+        const cands = all.filter(o => (o.home || g).isCreature(o) && legalTarget(g, o, ctx)); if (!cands.length) return [];
+        if (g.isHuman) return g.pilot.chooseEnemyTargets(g, cands, 1, 'unblockable') || [];
+        const mine = cands.filter(o => (o.home || g) === g);
+        return g.pilot.chooseOwnTargets(g, mine.length ? mine : cands, 1, 'unblockable') || [];
+      });
+      if (ctx.announcing) return false;
+      const hit = (picks || []).filter(o => o.zone === 'battlefield');
+      if (!ctx.chosenGame) return skip(g, ctx, 'no player was chosen: ' + e.text);
+      for (const o of hit) (o.home || g).addMod(o, { noBlockBy: ctx.chosenGame, until: 'eot' });
+      if (hit.length) { g.note(`    ${hit[0].def.name} can't be blocked by creatures ${ctx.chosenGame.name} controls this turn`); if (g.table) g.table.crossDirty = true; }
       return hit.length > 0;
     }
     // T158 (509.1h): "Target unblocked attacking creature becomes blocked" / "Attacking creatures become blocked": an entry with
@@ -6679,6 +6725,18 @@ const OPS = {
       if (!p) { g.note('    no legal target player'); return false; }   // 603.3d: it had no legal target
       if (p.opp && (p.opp.dead || (p.opp.game && p.opp.game.eliminated))) return false;   // gone from the game: nothing to deal damage to
       ctx.chosenPlayer = p.self ? g : p.opp;
+      return true;
+    }
+    // T175: "Choose a player with the most life or tied for most life" (The Black Gate): as it resolves, among the players with
+    // the most life; the AI takes an opponent among them, the person is asked among the tied opponents (themselves only when alone at the top)
+    if (rd.form === 'player_most_life') {
+      if (ctx.announcing) return false;
+      const all = [g].concat(g.table ? g.table.games.filter(h => h !== g && !h.eliminated) : []), top = Math.max(...all.map(h => h.you.life));
+      const tied = all.filter(h => h.you.life === top), opps = g.livingOpps().filter(p => p.game && tied.includes(p.game));
+      let pick = !opps.length ? g : opps.length === 1 ? opps[0].game : null;
+      if (!pick) { const p = g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, cardName(ctx)) || opps[0] : opps[0]; pick = (p && p.game) || opps[0].game; }
+      ctx.chosenPlayer = pick === g ? g : g.opps.find(p => p.game === pick); ctx.chosenGame = pick;
+      g.note(`    ${cardName(ctx)}: chooses ${pick.name} (${top} life)`);
       return true;
     }
     if (rd.form === 'player') return true;           // "choose an opponent / target player": the later effects read it (chosenOppEffect, chosenPlayer)
@@ -8084,6 +8142,30 @@ function peek(g, e, ctx) {
   }
   if (rd.form === 'shuffle') { if (ctx.announcing) return false; const h = rd.whose === 'that' ? seatGame(g, thatSeat(g, e, ctx, {})) : g; if (!h) return false; h.shuffle(h.you.library); h.dirty(); return true; }
   if (rd.form === 'pick') return ctx.announcing ? false : pickLooked(g, e, Object.assign({}, rd, { form: rd.pick, may: rd.pickMay }), ctx);
+  // T175 (Explore the Vastlands): each player, in turn order from the active player, looks at the top N of their library, may
+  // reveal up to one card of each kind, puts those into their hand and the rest on the bottom in a random order
+  if (rd.form === 'each_top_pick') {
+    if (ctx.announcing) return false;
+    const T = g.table, all = T ? T.games.filter(h => !h.eliminated) : [g], at = T ? Math.max(0, all.indexOf(T.active)) : 0;
+    for (const h of all.slice(at).concat(all.slice(0, at))) {
+      const top = h.you.library.slice(0, rd.n); if (!top.length) continue;
+      h.looked(top, 'library', h);
+      const got = [];
+      for (const kinds of rd.kinds) {
+        const cands = top.filter(o => !got.includes(o) && kinds.some(k => o.def.types.has(k)));
+        if (!cands.length) continue;
+        const pick = (h.pilot.chooseCards ? h.pilot.chooseCards(h, cands, 1, null, `${cardName(ctx)}: reveal a ${kinds.join(' or ')} card to put into your hand (or none)`, { min: 0 }) || [] : cands.slice(0, 1)).filter(o => cands.includes(o)).slice(0, 1);
+        got.push(...pick);
+      }
+      if (got.length) { h.revealed(got, 'library'); for (const o of got) h.move(o, 'hand'); }
+      const rest = top.filter(o => !got.includes(o) && h.you.library.includes(o)), L = h.you.library;
+      for (const o of rest) L.splice(L.indexOf(o), 1);
+      for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(h.rng() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+      L.push(...rest); h.dirty();
+      g.note(`    ${h.name} reveals ${got.map(o => o.def.name).join(' and ') || 'nothing'} and puts ${rest.length} on the bottom`);
+    }
+    return true;
+  }
   // the seats that reveal / look at their own cards (a target player is chosen as it goes on the stack)
   const seats = rd.whose && rd.whose !== 'you' ? (drawSeats(g, e, ctx, { who: { aim: e.target && e.target.who === 'target_opponent' ? 'target_opponent' : 'target_player', that: 'that', each: 'each_player', opps: 'each_opponent', owner: 'owner' }[rd.whose] }) || []).map(s => seatGame(g, s)).filter(h => h && !h.eliminated) : [g];
   if (ctx.announcing) return false;
@@ -11764,14 +11846,25 @@ for (const op of ['reanimate', 'return_from_gy', 'gain_control']) {
 // Role tokens (roles.js, CR 111.10j): "create a Monster Role token attached to target creature you control" — the creature is
 // chosen as the spell or ability goes on the stack (the token's own target, or the "attach" clause the card data split off,
 // which then does nothing of its own). Other tokens are made on resolution only.
-{ const ROLES = require('./roles'), RH = { cardName, chosen, isTargeted, legalTarget };
+{ const ROLES = require('./roles'), RH = { cardName, chosen, isTargeted, legalTarget }, TLV_RD = require('./read/trigger_leave');
   const c0 = OPS.create_token, a0 = OPS.attach;
   OPS.create_token = function (g, e, ctx) {
     const role = ROLES.roleOf(e, ctx);   // P40b: read/create_token.js rd.role
     if (role) return ROLES.create(g, e, ctx, role, RH);
     // (a token "that's a copy of target creature" — Rite of Replication — has a target too: copy_permanent picks it now)
     if (ctx.announcing) { const rd = RD_CT.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def); if (!(rd && rd.form === 'copy' && rd.copy && rd.copy.of === 'target')) return false; }
-    return c0.call(this, g, e, ctx);
+    // T175: the ability's own "When that token leaves the battlefield, …" (read/trigger_leave.js rd.delayed 'token_ltb'): a
+    // delayed trigger on each token made here (603.7c: it exists only for that object), carrying what the ability exiled
+    const links = !ctx.announcing && ctx.src && ctx.src.def && ctx.abilityText ? (ctx.src.def.triggers || []).filter(r => { if (!r || !r.a || !TLV_RD.EVENTS.has(r.a.trigger && r.a.trigger.event)) return false; const rd = TLV_RD.read(r, ctx.src.def); return rd && rd.delayed === 'token_ltb' && String(ctx.abilityText).toLowerCase().includes(String(r.a.text || '').toLowerCase().trim()); }) : [];
+    if (!links.length) return c0.call(this, g, e, ctx);
+    const had = new Set(g.bf);
+    const out = c0.call(this, g, e, ctx);
+    const made = g.bf.filter(o => !had.has(o) && o.isToken);
+    for (const r of links) for (const tok of made) {
+      const src = ctx.src, carry = carryOf(ctx), text = String(r.a.text || '').trim();
+      (tok.whenLeaves = tok.whenLeaves || []).push(left => { if (g.eliminated || g.over) return; g.queueDelayed(src, text, { effects: r.a.effects || [], carry: Object.assign({}, carry, { last: [left] }), evt: { obj: left } }); });
+    }
+    return out;
   };
   OPS.attach = function (g, e, ctx) { if ((ctx.roleAttach && ctx.roleAttach.has(e)) || (e.rd && e.rd.form === 'role')) return !!ctx.roleMade; return a0.call(this, g, e, ctx); };
 }

@@ -405,6 +405,7 @@ function read(e, a, def, done) {
   const key = [own, at.length, e.target && e.target.who, e.zone_to || ''].join('|');
   if (e.rd && e.rd.key === key) return e.rd;
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }   // P45b: read/reveal.js read these words as the reveal's
+  if (e.rdBy === 'search_library') { e.rd = { key, form: 'part' }; return e.rd; }       // T172: an earlier search read these words (oppSplit)
   const rd = { key, form: 'search' };
   const ss = sentences(at);
   // Aven Mindcensor: a replacement of every search an opponent makes (701.23f)
@@ -558,7 +559,23 @@ function read(e, a, def, done) {
     }
     // the found cards stay where they are and a later sentence has someone choose among them (Gifts Ungiven, Intuition): not read
     { const later = ss.slice(i + 1).filter(x => !/^choose an? [a-z, ]*card name\.?$/.test(x));   // (Memoricide's name is chosen before the search)
-      if (!rd.unread && later.some(x => /\bchooses?\b|\bthe chosen cards?\b/.test(x))) rd.unread = 'a player chooses among the found cards: ' + (later.find(x => /\bchooses?\b/.test(x)) || '').slice(0, 50); }
+      // T172: "Target opponent chooses N [of those cards]. Put the chosen cards / that card into your <zone> and the rest into
+      // your <other zone>. Then shuffle." (Gifts Ungiven, Intuition): the found cards are revealed, the target opponent (chosen
+      // as the spell is cast: the data's sibling effect that names target_opponent holds that pick) chooses N of them as it
+      // resolves, and they go where the words say (rd.to 'oppSplit'); the data's own steps for the choice and the two zones
+      // (a choose, a mill, a second search "put that card into your hand") are this search's (rdBy) and do nothing themselves
+      const os = !rd.unread && rd.to == null && rd.reveal && i >= 0 && /^target opponent chooses (one|two|three|four|five)(?: of (?:them|those cards))?\. put (?:the chosen cards?|that card) into your (hand|graveyard) and the rest into your (hand|graveyard)\.(?: then shuffle\.?)?$/.exec(later.join(' '));
+      const oe = os && os[2] !== os[3] && (() => { const xs = []; const fl = ys => { for (const y of ys || []) if (y) { xs.push(y); fl(y.sub); } }; fl(a && a.effects); return xs; })();
+      const tgt = oe && oe.filter(x => x !== e && x.target && x.target.who === 'target_opponent');
+      if (tgt && tgt.length === 1 && oe.filter(x => x !== e && !['reveal', 'choose', 'mill', 'search_library'].includes(x.op)).length === 0) {
+        rd.to = 'oppSplit'; rd.oppSplit = { n: numOf(os[1]), chosen: os[2], rest: os[3] }; rd.shuffle = true;
+        Object.defineProperty(rd, 'oppEff', { value: tgt[0], configurable: true, writable: true, enumerable: false });
+        // (the effect that holds the target opponent keeps no rdBy: announce skips rdBy effects, and that player is chosen there)
+        for (const x of oe) if (x !== e && x.op !== 'reveal') {
+          if (x !== tgt[0]) Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false });
+          if (x.op === 'mill' || x.op === 'choose') x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' };   // (read before this search)
+        }
+      } else if (!rd.unread && later.some(x => /\bchooses?\b|\bthe chosen cards?\b/.test(x))) rd.unread = 'a player chooses among the found cards: ' + (later.find(x => /\bchooses?\b/.test(x)) || '').slice(0, 50); }
     return dataSane(rd, e);
   }
   if (done && done.has(i) && i >= 0) { rd.form = 'part'; return rd; }

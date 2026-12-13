@@ -1992,6 +1992,9 @@ class Game {
     else { const pc = this.you.pcounters = this.you.pcounters || {}; pc[kind] = (pc[kind] || 0) + n; }
     this.dirty();
     this.note(`    ${this.name} gets ${n} ${kind} counter${n > 1 ? 's' : ''}`);
+    // T175: "whenever you put one or more counters on a permanent or player" (All Will Be One; read/trigger_counter_placed.js
+    // orPlayer): heard on the seat that put them (opts.by, else this player)
+    { const by = opts.by && opts.by.emit ? opts.by : opts.by && opts.by.by && opts.by.by.emit ? opts.by.by : this; by.emit('player_counter', { player: this, kind, amount: n, by, controller: 'you' }); }
     if (kind === 'energy') this.emit('energy', { controller: 'you', amount: n });   // T159: "whenever you get one or more {E}" (read/trigger_counter_placed.js hear 'energy')
     if (kind === 'poison' && this.you.poison >= 10 && this.table) this.table.eliminate(this, '10 poison counters');
     return n;
@@ -2366,7 +2369,7 @@ class Game {
     // The hit itself is said before what it causes (life lost, lifelink, the player going out): the live table's op order.
     if (info && info.combat && n > 0 && this.onCombatHit) this.onCombatHit(opp, n, info);
     let lost = n;
-    if (info && info.infect) { if (!(opp.game && opp.game.playerCounterBan())) opp.poison += n; }
+    if (info && info.infect) { if (!(opp.game && opp.game.playerCounterBan())) { opp.poison += n; this.emit('player_counter', { player: opp.game, kind: 'poison', amount: n, by: this, controller: 'you' }); } }   // (T175: the infect source's controller puts them: All Will Be One)
     else {
       lost = opp.game ? opp.game.lossFor(n) : this.goldfishLoss(n);
       if (lost > 0) { opp.life -= lost; this.oppLossTurn += lost; opp.lostTurn = (opp.lostKey === this.turnKey ? opp.lostTurn : 0) + lost; opp.lostKey = this.turnKey; }
@@ -2512,7 +2515,19 @@ class Game {
         if (this.queue.some(q => q.src === src && q.rec === rec) || (this.table && this.table.stack.some(it => it.q && it.q.src === src && it.q.rec === rec))) continue;
         if (st(this, src)) this.queue.push({ src, rec, evt: { obj: src, controller: 'you', event: 'state_trigger' } });
       }
+      this.unattachCheck(src);
     }
+  }
+  /** T175: "Whenever this Equipment becomes unattached from a permanent" (read/trigger_state_trigger.js form 'unattach'): the host
+   *  it was last seen on (src.eqHost) is not the one it is on now; `left`: the Equipment is leaving the battlefield attached. */
+  unattachRecs(src) { return (src.def.triggers || []).filter(rec => rec.a && rec.a.trigger && rec.a.trigger.event === 'state_trigger' && !rec.keyword && P31F.state_trigger.read(rec, src.def).form === 'unattach'); }
+  unattachCheck(src, left) {
+    if (!src.eqHost && !src.attachedTo) return;
+    const now = left ? null : src.attachedTo || null, was = src.eqHost || (left ? src.attachedTo : null) || null;
+    src.eqHost = now;
+    if (!was || was === now) return;
+    const recs = this.unattachRecs(src);
+    for (const rec of recs) if (!(rec.a.trigger.rdState.creature && !(was.home || this).isCreature(was))) this.queue.push({ src, rec, evt: { obj: was, eq: src, controller: (was.home || this) === this ? 'you' : 'opp', event: 'unattached' } });
   }
   /**
    * One check of the state-based actions (704.3): everything it puts into a graveyard leaves at the same time, so each
@@ -2925,6 +2940,9 @@ class Game {
       const granted = o.lastAfterlife.slice(r ? r.n || 1 : 0);
       if (granted.length && o.afterlifeGrantAt !== mv) { o.afterlifeGrantAt = mv; for (const n of granted) { if (typeof n === 'number') this.queue.push({ src: o, rec: AFTERLIFE_REC, evt: { obj: o, n, controller: 'you', event: 'dies' } }); else this.skip(o.def.name, 'granted afterlife: its number not read'); } }
     }
+    // T175: "When that token leaves the battlefield, …" (effects.js create_token: obj.whenLeaves), once, as it leaves
+    if (event === 'ltb' && evt.obj && !evt.fwd && (evt.obj.eqHost || evt.obj.attachedTo) && evt.obj.def && this.unattachRecs(evt.obj).length) this.unattachCheck(evt.obj, true);   // T175: an Equipment leaving attached becomes unattached
+    if (event === 'ltb' && evt.obj && evt.obj.whenLeaves && !evt.fwd) { const w = evt.obj.whenLeaves; evt.obj.whenLeaves = null; for (const fn of w) fn(evt.obj); }
     if (event === 'dies' && evt.obj && evt.obj.whenDies) {
       const w = evt.obj.whenDies, now = this.table ? this.table.turnId() : this.turnKey; evt.obj.whenDies = null;
       for (const d of w) if (d.turn === now) d.fn(evt.obj);
@@ -3200,12 +3218,15 @@ class Game {
         const rdV0 = TLV.EVENTS.has(tr.event) && !rec.keyword ? TLV.read(rec, src.def) : null, rdV = rdV0 && !rdV0.kw ? rdV0 : null;
         if (rdV) {
           const event = event0 === 'put_into_graveyard' ? 'to_graveyard' : event0;    // (the card pass emits the data's event name)
-          if (!LEAVE_EVTS.has(event) || !evt.obj) continue;
+          // T175: "… sacrifices a nontoken permanent or discards a permanent card" (Tergrid): the discard half (rd.orDiscard)
+          const discHalf = rdV.orDiscard && event === 'discard' && !rdV.unread;
+          if (discHalf) { if (!onBf || !evt.obj || !evt.obj.def || !evt.obj.def.isPermanent || (rdV.who === 'opp' ? evt.controller !== 'opp' : rdV.who === 'you' ? evt.controller === 'opp' : false)) continue; }
+          else if (!LEAVE_EVTS.has(event) || !evt.obj) continue;
           if (rdV.unread) { this.skip(src.def.frontName || src.def.name, 'leaving trigger not read: ' + rdV.unread); continue; }
           if (rdV.delayed) continue;                                      // "when that creature dies this turn": effects.js whenDies
           if (rdV.later) continue;                                        // "whenever a creature dies this turn": only as armed (Game#armLater)
           if (!onBf && evt.obj !== src && !(rec.gy && src.zone === 'graveyard') && !src.emblem) continue;   // off the battlefield: only its own leaving (T16: an emblem's / a turn trigger's: any)
-          if (!TLV.fits(this, rdV, evt, src, F, event)) continue;
+          if (!discHalf && !TLV.fits(this, rdV, evt, src, F, event)) continue;
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
           const batch = evt.batch;
           // "Whenever one or more … die": once for things leaving together (603.2c), unless the effect counts them.
@@ -3862,7 +3883,7 @@ class Game {
     hurt(this.you, this.dmgKey(), n);
     if (src) src.dealtKey = this.dmgKey();
     const kw = this.srcKw(src);
-    if (kw.has('infect')) { if (this.playerCounterBan()) return n; this.you.poison = (this.you.poison || 0) + n; this.dirty(); this.note(`    ${this.name} gets ${n} poison counter${n > 1 ? 's' : ''}`); }
+    if (kw.has('infect')) { if (this.playerCounterBan()) return n; this.you.poison = (this.you.poison || 0) + n; this.dirty(); this.note(`    ${this.name} gets ${n} poison counter${n > 1 ? 's' : ''}`); const sc = (src && src.home) || this; sc.emit('player_counter', { player: this, kind: 'poison', amount: n, by: sc, controller: 'you' }); }
     else this.loseLife(n);
     if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).linkGain(src, n, info && info.step);
     return n;
@@ -4150,6 +4171,7 @@ class Game {
     if ((this.flashTurn || []).some(f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === now) && t(f))) return true;
     // T129: the same filed as the card's cast_timing entry (read/restriction.js timingCard form 'flash_if')
     for (const r of def.restrictions || []) { if (r.kind !== 'cast_timing') continue; const rd = RS.cardRead(r, def); if (!rd || rd.form !== 'flash_if') continue;
+      if (rd.flashTarget === 'commander') { if (obj && this.enchantHosts(obj).some(o => o.isCommander)) return true; continue; }   // T175 (Timely Ward)
       let ok = null; try { ok = F.condition(this, { text: rd.flashCond }, { src: obj || null }); } catch (_) { ok = null; }
       if (ok === true) return true; if (ok === null) this.skip(def.name, 'flash condition: ' + rd.flashCond); }
     // the card's own "You may cast this spell as though it had flash [if …]" (read/grant_keyword.js 'self_flash')
@@ -6470,7 +6492,12 @@ class Game {
         pre = { src: obj, x: info.x, spell: true, want: (opts && opts.target) || null, aim: (opts && opts.aim) || null };
         if (!d.isPermanent && info.mode !== 'overload') { this.wantTarget = pre.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); this.wantTarget = null; }
         // An Aura spell targets what it will enchant: a permanent, a player, or a card in a graveyard.
-        else if (d.isAura) this._auraTarget(obj, pre);
+        else if (d.isAura) {
+          // T175: cast as though it had flash only because it targets a commander (Timely Ward): then only a commander
+          const T = this.table, slow = !(T.active === this && (this.phase === 'main1' || this.phase === 'main2') && !T.stack.length && !this.combat);
+          if (slow && !d.types.has('instant') && !RKW.hasFlash(d) && (d.restrictions || []).some(r => r.kind === 'cast_timing' && (RS.cardRead(r, d) || {}).flashTarget === 'commander') && !(this.flashTurn || []).some(f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === T.turnId()))) obj.flashOnly = 'commander';
+          try { this._auraTarget(obj, pre); } finally { obj.flashOnly = null; }
+        }
       }
       this.casting = { obj, ctx: pre };
     }
@@ -6586,7 +6613,7 @@ class Game {
     const rd = RKW.enchantOf(aura.def);
     if (!rd || rd.player) return [];
     if (rd.card) return [this].concat(this.table ? this.livingOpps().map(p => p.game).filter(Boolean) : []).flatMap(h => h.you.graveyard).filter(o => this.enchantOk(aura, o, opts));
-    return this.bf.concat(this.foreignBf()).filter(o => this.enchantOk(aura, o, opts));
+    return this.bf.concat(this.foreignBf()).filter(o => this.enchantOk(aura, o, opts) && (aura.flashOnly !== 'commander' || o.isCommander));
   }
   _auraTarget(obj, pre) {
     const d = obj.def;
@@ -9218,7 +9245,7 @@ class Game {
           // infect, lifelink: Game#damageOpp reads them from the source; toxic only if damage was dealt (702.164c)
           const n = this.damageOpp(opp, n0, { combat: true, damage: true, src: o, commander: o.isCommander, step });
           if (!(n > 0)) continue;
-          if (toxic && !opp.dead && !(opp.game && opp.game.playerCounterBan())) { opp.poison += parseInt(toxic, 10) || 1; this.checkOpp(opp); }
+          if (toxic && !opp.dead && !(opp.game && opp.game.playerCounterBan())) { opp.poison += parseInt(toxic, 10) || 1; this.emit('player_counter', { player: opp.game, kind: 'poison', amount: parseInt(toxic, 10) || 1, by: this, controller: 'you' }); this.checkOpp(opp); }
           hits.push([o, n, opp]);
           // Freerunning (702.173a): a player was dealt combat damage this turn by an Assassin creature or a commander we control.
           if (F.hasSub(this, o, 'assassin') || o.isCommander || (o.stolen && o.stolen.card && o.stolen.card.isCommander)) this.freerunKey = this.turnKey;
@@ -9729,7 +9756,7 @@ function restatedCond(rec) {
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
 // Every event Game#emit / #_emit is called with (keep in step), plus those read another way: saga chapters
 // (Game#addCounter), "deals damage" / "is dealt damage" (Game#dispatchDamage, damage-events.js).
-const KERNEL_EVENTS = new Set(['outlast', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
+const KERNEL_EVENTS = new Set(['outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
   'combat_damage_to_you', 'counter_placed', 'countered_spell', 'creature_card_gy', 'creature_leaves_gy', 'daynight', 'deal_combat_damage',
   'connives', 'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',

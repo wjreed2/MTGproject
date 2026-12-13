@@ -210,6 +210,8 @@ function read(e, a, def, where, cl, bw, effs) {
   const key = text + '|' + JSON.stringify(e.n || null) + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_from || '') + '|' + at.length;
   if (e.rdBy === 'search_library') return (e.rd = { key, form: 'by', by: e.rdBy, who: null, may: false, n: null });   // T101: a search's split did it (read/search_library.js)
   if (e.rd && e.rd.key === key) return e.rd;
+  // T175: "Each player puts the cards they revealed this way into their hand" (Explore the Vastlands): read/reveal.js each_top_pick does it
+  if (/^each player puts the cards they revealed this way into their hand$/.test(text.toLowerCase().replace(/\.$/, '')) && require('./reveal').VASTLANDS.test(at.toLowerCase())) return (e.rd = { key, form: 'by', by: 'reveal', who: null, may: false, n: null });
   where = where || (a && a.kind) || '';
   if (cl === undefined) {                        // read lazily: the ability's other draws decide which clause is this one's
     const list = drawsOf(a ? a.effects : [], [], []);

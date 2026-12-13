@@ -879,8 +879,24 @@ function actions(def) {
     }
     // populate (701.36a) filed as "Create a token that's a copy of a creature token you control" (Xavier Sal): the action
     if (def.keywords.has('populate') && ACT_RE.populate.test(txt)) walkEffs(a.effects, e => { if (e.op === 'copy_permanent' && !e.keyword && /^create a token that'?s a copy of a creature token you control\.?$/i.test(String(e.text || '').trim())) { e.keyword = 'Populate'; delete e.rd; } });
+    // T172: endure N (701.63a: put N +1/+1 counters on it or create an N/N white Spirit creature token, chosen as it resolves)
+    // the data holds as ONE +1/+1 put_counter (Warden of the Grove: no Spirit, no choice): written as the two options read/modal.js
+    // reads as an endure choice (the Spirit's X/X is the put_counter's own "where X is" words). Only one endure in the line.
+    if (def.keywords.has('endure')) {
+      const em = /\bendures? (\d+|x)\b/i.exec(txt);
+      const ms = [], pcs = []; walkEffs(a.effects, e => { if (e.op === 'modal') ms.push(e); if (e.op === 'put_counter') pcs.push(e); });
+      if (em && !ms.length && pcs.length === 1 && pcs[0].counter_kind === '+1/+1' && /\bendures? (?:\d+|x)\b/i.test(String(pcs[0].text || '')) && !/\bendures?\b[^.]*\bendures?\b/i.test(txt)) {
+        const pc = pcs[0], N = em[1].toLowerCase();
+        const nOk = N === 'x' ? !!(pc.n && (pc.n.kind === 'variable' || pc.n.kind === 'x')) : !!(pc.n && pc.n.kind === 'fixed' && pc.n.value === +N);
+        const swap = list => { for (let i = 0; list && i < list.length; i++) { const e = list[i]; if (!e) continue; if (e === pc) {
+          const tok = { op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Spirit', types: 'Creature — Spirit', colors: ['W'], pt: N === 'x' ? 'X/X' : N + '/' + N }, target: { who: 'you' }, text: pc.text };
+          delete pc.rd; list[i] = { op: 'modal', text: pc.text, modes: { choose: 1, options: [[pc], [tok]] } }; return true; }
+          if (swap(e.sub)) return true; } return false; };
+        if (nOk) swap(a.effects);
+      }
+    }
   }
-  if (def.rdKw) for (const k of ['bolster', 'support', 'adapt', 'populate']) delete def.rdKw[k];   // read again with the shapes written
+  if (def.rdKw) for (const k of ['bolster', 'support', 'adapt', 'populate', 'endure']) delete def.rdKw[k];   // read again with the shapes written
   return def;
 }
 function recsNaming(def, name) {
@@ -2491,9 +2507,10 @@ function overloadWhy(def) {
   return bad.length ? 'overload: the each form of ' + bad.join(' / ') + ' is not proven' : null;
 }
 module.exports.overloadWhy = overloadWhy;
-// Splice (702.47a): the spliced text is the card's statics added to the host (Game#cast splicedDef). A spliced card whose own
-// effect is a mana ability's "Add …" (Desperate Ritual) adds nothing on the host (the K2 table): unread, words:keyword:splice.
-function spliceWhy(def) { for (const r of def.statics || []) for (const e of (r.a && r.a.effects) || []) if (e && e.op === 'add_mana') return 'splice: a spliced "' + String(e.text || r.a.text || 'Add').slice(0, 60) + '" adds no mana on the host'; return null; }
+// Splice (702.47a): the spliced text is the card's statics added to the host (Game#cast splicedDef). T175: a spliced "Add
+// {R}{R}{R}." (Desperate Ritual) runs as the host's effect and adds the mana (sim-playtest-k3-test.js, sim-part-t175-test.js
+// rows at three seats), so it is no longer held unread.
+function spliceWhy(def) { return null; }
 for (const k of K2_KW) { DONE.push(k); SPECIAL[k] = k2Read(k); if (k === 'splice') { const b1 = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = b1(def, lines), why = !r.unread && !r.notPrinted && spliceWhy(def); return why ? { unread: why } : r; }; } if (k === 'overload') { const b0 = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = b0(def, lines), why = !r.unread && !r.notPrinted && overloadWhy(def); return why ? { unread: why } : r; }; } if (k === 'disturb') { const base = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = base(def, lines), why = !r.unread && !r.notPrinted && disturbFaceUnread(def.backDef); return why ? { unread: why } : r; }; } module.exports.KEEP_PLAY_KW.add(k); }
 /** K2: the read cost of one of these keywords, { mana, parts, exileN?, onto? }, or null (absent, unread, or not the card's own). */
 module.exports.k2Cost = function (def, name) { const r = kw(def, name); return r && !r.notPrinted && r.cost ? { mana: r.cost, parts: r.parts || [], exileN: r.exileN, onto: r.onto, words: r.words } : null; };

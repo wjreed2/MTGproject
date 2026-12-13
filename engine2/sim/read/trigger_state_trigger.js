@@ -71,6 +71,14 @@ function readEvent(t, cond, def) {
   // T171: "Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature" (Selfless
   // Squire): each shield's prevention of damage to this player (prevent.js apply emits damage_prevented; evt.amount = that many)
   if (/^whenever damage that would be dealt to you is prevented, /.test(t) && (!cond || /^(?:whenever )?damage that would be dealt to you is prevented$/.test(cond))) return { form: 'prevented', hear: 'damage_prevented', condRead: true };
+  // T175: "Whenever this Equipment becomes unattached from a permanent, sacrifice that permanent" (Grafted Exoskeleton, Grafted
+  // Wargear, Stitcher's Graft): Game#stateTriggers sees the Equipment's host change (re-equipped, unattached, the host gone) and
+  // Game#_emit 'ltb' the Equipment leaving while attached; evt.obj is the permanent it left (read/sacrifice_forced.js 'that')
+  if ((m = /^whenever (this equipment|~|[a-z' ,-]+?) becomes unattached from an? (permanent|creature), /.exec(t)) && (m[1] === 'this equipment' || m[1] === '~' || selfWord(m[1], def))) {
+    const c = cond.replace(/^whenever /, '');
+    if (c && !/^(?:this equipment|~|[a-z' ,-]+?) becomes unattached from an? (?:permanent|creature)$/.test(c)) return { unread: 'condition: ' + cond, foreign: true };
+    return { form: 'unattach', hear: null, creature: m[2] === 'creature', condRead: true };
+  }
   return null;
 }
 function read(rec, def) {

@@ -132,6 +132,9 @@ function readHead(text, def, ev) {
     let s = m[3], x;
     if ((x = /^(.+?) during (your|an opponent'?s) turn$/.exec(s))) { rd.during = x[2] === 'your' ? 'your_turn' : 'opp_turn'; s = x[1]; }
     if ((x = /^(.+?) while casting a spell with emerge$/.exec(s))) return { unread: head };
+    // T175: "whenever an opponent sacrifices a nontoken permanent or discards a permanent card" (Tergrid): the discard half is
+    // heard as the 'discard' event (Game#_emit, rd.orDiscard: a permanent card that player discarded)
+    if ((x = /^(.+?) or discards a permanent card$/.exec(s)) && rd.who !== 'any') { rd.orDiscard = 'permanent'; rd.hear = ['sacrifice', 'discard']; s = x[1]; }
     if (/^(?:this [a-z]+|~|it)$/.test(s)) { rd.self = true; return rd; }
     if ((x = /^(this [a-z]+|~) or (another .+)$/.exec(s))) { rd.orSelf = true; s = x[2]; }
     const r = readSubject(s, rd);
@@ -173,6 +176,9 @@ function readHead(text, def, ev) {
   if (/^this creature enters(?: the battlefield)? or the creature it haunts$/.test(subj)) subj = 'the creature it haunts';   // its enters half is its own etb record
   if (/^the creature (?:it|this card) haunts$/.test(subj)) return /^(dies|die)$/.test(verb) && !tail.trim() && def && def.keywords && def.keywords.has && def.keywords.has('haunt') ? { haunt: true, hear: [] } : { unread: head };   // keyword:haunt (POOLA): Game#hauntDies queues it from exile, never heard here
   if (/^(?:that creature|that permanent|it)$/.test(subj) && /^ this turn$/.test(tail)) { rd.delayed = true; rd.hear = ['dies']; return rd; }
+  // T175: "When that token leaves the battlefield, put the exiled card into your hand" (Ugin, the Ineffable): a delayed trigger
+  // (603.7) the ability that made the token creates, about that token only (effects.js create_token arms it: obj.whenLeaves)
+  if (/^(?:that token|the token)$/.test(subj) && /leave/.test(verb) && !tail.trim()) { rd.delayed = 'token_ltb'; rd.hear = ['ltb']; return rd; }
   if (/^(dies|die)$/.test(verb)) rd.hear = ['dies'];
   else if (/leave/.test(verb)) rd.hear = ['ltb'];
   else {

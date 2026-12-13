@@ -122,7 +122,10 @@ function lineUnread(def, word, line) {
     const br = [];
     const walk = es => { for (const e of es || []) { if (!e) continue; if (e.op === 'branch' && lc(e.text || '').includes(lc(body).slice(0, 30))) br.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); } };
     for (const a of def.abilities || []) walk(a && a.effects);
-    if (br.length && br.every(e => [].concat(e.sub || []).length < 2)) return 'instead … then: a step missing in the data: ' + body.slice(0, 80);
+    // (T175: "instead search your library for any card, put it into your hand, then shuffle" (Demonic Counsel): the "then"
+    // step is the search's own shuffle, held on the one search effect as rd.shuffle, not a step of its own)
+    const shuffleOnly = e => { const sub = [].concat(e.sub || []); return sub.length === 1 && sub[0] && sub[0].op === 'search_library' && sub[0].rd && sub[0].rd.shuffle && !sub[0].rd.unread && /\binstead\b[^.]*,? then shuffle(?: your library)?\.?$/i.test(String(e.text || '').trim()); };
+    if (br.length && br.every(e => [].concat(e.sub || []).length < 2 && !shuffleOnly(e))) return 'instead … then: a step missing in the data: ' + body.slice(0, 80);
   }
   // heroic: "Whenever you cast a spell that targets ~": the cast trigger's (or the becomes-target trigger's) head reader
   if (word === 'heroic') {
