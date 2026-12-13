@@ -549,9 +549,10 @@ function makeDriver(c, port, hs) {
         } }
       // Casualty N (702.153): sacrifice a creature with power N or greater as it is cast to copy it (or none).
       let casualty = null;
-      if (def.casualty) {
+      const casu = g.casualtyOf(obj, def);   // printed or granted (T133)
+      if (casu) {
         const cands = g.casualtyCands(obj, def);
-        const n = def.casualty.n;
+        const n = casu.n;
         if (ev.casualty != null && ev.casualty !== false) {
           const named = g.bf.find(o => D.refMatches(o, ev.casualty));
           if (!named || !cands.includes(named)) { D.refuse(`${def.name}: casualty ${n} needs a creature you control with power ${n === 'X' ? '0' : n} or greater${named ? ` (${named.def.name} has power ${g.isCreature(named) ? g.chars(named).power : 'none'})` : ''}`, ev); return null; }
@@ -563,7 +564,7 @@ function makeDriver(c, port, hs) {
       // Conspire (702.78a, K8b): tap two untapped creatures you control sharing a color with it to copy it (or none). Intent
       // field `conspire`: [card, card], or false.
       let conspire = null;
-      if (require('../sim/read/keyword').kw(def, 'conspire')) {
+      if (g.hasConspire(obj, def)) {   // printed or granted (T133)
         const cands = g.conspireCands(obj, def);
         if (Array.isArray(ev.conspire)) {
           const named = ev.conspire.map(r => cands.find(o => D.refMatches(o, r)) || null);

@@ -179,21 +179,29 @@ function classifyStatic(rec, e) {
   // permission it belongs to (Maestros Ascendancy): the permission's st.exileAfter does it (Game#castFromOptions)
   if (e.op === 'exile' && /^if a spell cast this way would be put into your graveyard\.?$/i.test(String((e.condition && e.condition.text) || '').trim()) && /^exile it instead\.?$/i.test(String(e.text || '').trim())
     && (a.effects || []).some(y => y && y.op === 'play_from_zone' && ((require('./read/play_from_zone').read(y, a, null) || {}).st || {}).exileAfter)) return { kind: 'moot' };
+  // T130: the counter rider "[If you cast a spell this way, ]that <kind> enters with a finality / an additional +1/+1 counter on it"
+  // filed as a put_counter (or a branch holding one) beside the permission it belongs to (Overflow Submatrix, Mikey & Don): the
+  // permission's st.castCounters does it (Game#castFromOptions stamps the cast spell, Game#_entered puts the counter)
+  if ((e.op === 'put_counter' || e.op === 'branch') && /^(?:if you cast an? (?:[a-z]+ )?spell this way, )?that [a-z]+(?: [a-z]+)? enters with an? (?:additional )?(?:finality|\+1\/\+1|shield) counter on it\.?$/i.test(String(e.text || '').trim())
+    && (e.op === 'put_counter' || (e.sub || e.then ? [].concat(e.sub || [], e.then || []).every(y => y && y.op === 'put_counter') : true))
+    && (a.effects || []).some(y => y && y.op === 'play_from_zone' && ((require('./read/play_from_zone').read(y, a, null) || {}).st || {}).castCounters)) return { kind: 'moot' };
   // P15: a standing permission, read once by read/play_from_zone.js (rd.st); this only turns its words into tests
   if (e.op === 'play_from_zone') {
     const rd = require('./read/play_from_zone').read(e, a, null) || {};
     const st = rd.st;
     if (rd.form === 'by' && rd.by === 'cast_self') return { kind: 'moot' };   // read at load: def.castSelfFrom
+    if (rd.form === 'by' && rd.by === 'cost:alternative') return { kind: 'moot' };   // T130: the Legates' restated free alternative cost (read/cost.js; Game#castable 'free_condition')
     if (!st) return null;
     if (st.kind !== 'cast_from') return Object.assign({}, st);
     const words = st.words;
     const hist = d => !!(d.isLegendary || d.types.has('artifact') || (d.subtypes || []).includes('Saga'));
-    const typeTest = d => !words || words.some(w => /^non(creature|land|artifact|enchantment)$/.test(w) ? !d.types.has(w.slice(3)) : w === 'permanent' ? d.isPermanent : w === 'colorless' ? !(d.colors || []).length : w === 'historic' ? hist(d) : (d.types.has(w) || d.subLc.includes(w) || d.types.has(w.replace(/s$/, '')) || d.subLc.includes(w.replace(/s$/, ''))));
+    const typeTest = d => !words || words.some(w => /^non(creature|land|artifact|enchantment)$/.test(w) ? !d.types.has(w.slice(3)) : w === 'permanent' ? d.isPermanent : w === 'colorless' ? !(d.colors || []).length : w === 'historic' ? hist(d) : w === 'snow' ? !!(d.supertypes && d.supertypes.has('snow')) : (d.types.has(w) || d.subLc.includes(w) || d.types.has(w.replace(/s$/, '')) || d.subLc.includes(w.replace(/s$/, ''))));
     const cmp = (v, c) => (c.op === '>=' ? v >= c.n : v <= c.n);
-    const mvOk = d => (st.mvMax == null || (d.mv || 0) <= st.mvMax) && (!st.mvCmp || cmp(d.mv || 0, st.mvCmp)) && (!st.powCmp || (d.basePower != null && cmp(d.basePower, st.powCmp))) && (!st.kws || st.kws.some(k => d.keywords && d.keywords.has(k)));
+    const mvOk = d => (st.mvMax == null || (d.mv || 0) <= st.mvMax) && (!st.mvCmp || cmp(d.mv || 0, st.mvCmp)) && (!st.powCmp || (d.basePower != null && cmp(d.basePower, st.powCmp))) && (!st.kws || st.kws.some(k => d.keywords && d.keywords.has(k)))
+      && (!st.also || d.types.has(st.also)) && (st.ptMax == null || (d.basePower != null && d.basePower <= st.ptMax) || (d.baseToughness != null && d.baseToughness <= st.ptMax));   // T130: "an artifact creature spell" (both), "with power or toughness N or less" (Leonardo)
     // P15b: "of the chosen type" (Realmwalker): the source's chosen creature type (a changeling is every type)
     const objTest = st.milled ? (o, g) => o.fromLibKey === g.turnKey : st.landSub ? o => o.def.subLc.includes(st.landSub) : st.chosen ? (o, g, src) => { const t = src && src.chosenType; return !!t && (o.def.subLc.includes(String(t).toLowerCase()) || !!o.def.changeling); } : null;
-    const landTest = st.landWords ? d => st.landWords.every(w => w === 'historic' ? hist(d) : d.subLc.includes(w)) : null;
+    const landTest = st.landWords ? d => st.landWords.every(w => w === 'historic' ? hist(d) : w === 'snow' ? !!(d.supertypes && d.supertypes.has('snow')) : d.subLc.includes(w)) : null;
     return Object.assign({}, st, { test: d => (!words || words.length > 0) && typeTest(d) && mvOk(d), objTest, landTest });
   }
   return null;

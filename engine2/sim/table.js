@@ -195,7 +195,8 @@ class Table {
   /** A fog this turn ({ key, except } | null), from the turn shields (prevent.js); setting it to null ends them. */
   get fog() { return PV.fogOf(this); }
   set fog(v) { if (!v && this.games && this.games[0]) PV.clear(this.games[0]); }
-  turnId() { return this.round + ':' + (this.active ? this.active.seat : -1); }
+  // T123: an extra turn is a turn of its own (500.7): turnX numbers the extra turns taken after a round's seat turn (0: the turn itself)
+  turnId() { return this.round + ':' + (this.active ? this.active.seat : -1) + (this.turnX ? 'x' + this.turnX : ''); }
   note(text) { if (this.opts.trace) this.log.push({ turn: this.round, phase: 'table', text }); }
 
   // An opponent as one seat sees another: the real numbers, read and written through.
@@ -292,12 +293,12 @@ class Table {
   /** One seat's event, shown to the others as an opponent's. */
   /** A creature was exiled from `game`'s side this turn ("the number of creatures exiled under your opponents' control this turn"). */
   noteExiled(game) {
-    const key = this.round + ':' + (this.active ? this.active.seat : '');
+    const key = this.turnId();
     if (this.exKey !== key) { this.exKey = key; this.exMap = new Map(); }
     this.exMap.set(game, (this.exMap.get(game) || 0) + 1);
   }
   exiledFromOthers(game) {
-    if (this.exKey !== this.round + ':' + (this.active ? this.active.seat : '') || !this.exMap) return 0;
+    if (this.exKey !== this.turnId() || !this.exMap) return 0;
     let n = 0; for (const [h, k] of this.exMap) if (h !== game) n += k;
     return n;
   }
@@ -449,6 +450,7 @@ class Table {
         if (o.neutered || o.faceDown) continue;
         if (l.enchanted) { if (o.enchantsPlayer === g) out.push({ l, s, o }); continue; }   // a Curse: only the enchanted player
         if (l.you) { if (s === g) out.push({ l, s, o }); continue; }                         // P44c: Moderation binds its controller only
+        if (l.enchCtl) { const at = o.attachedTo; if (at && this.games.some(x => x === g && x.bf.includes(at))) out.push({ l, s, o }); continue; }   // T129: Brand of Ill Omen
         if (l.attached && !o.attachedTo) continue;   // T73: "as long as this Equipment is attached to a creature" (read/restriction.js)
         if (s === g && !l.all) continue; if (l.untapped && o.tapped) continue; if (l.tapped && !o.tapped) continue; out.push({ l, s, o });
       }
@@ -495,7 +497,7 @@ class Table {
     return null;
   }
   /** T93: the highest mana value seat `g` may cast `obj` with under a mana-value lock (Lavinia: lands that player controls), or Infinity. */
-  mvCap(g, obj) { let cap = Infinity; for (const { l } of this.locksOn(g)) if (l.kind === 'mv_lands' && typesOk(obj.def, l.types)) cap = Math.min(cap, g.bf.filter(x => x.def && x.def.isLand).length); return cap; }
+  mvCap(g, obj) { let cap = Infinity; for (const { l } of this.locksOn(g)) { if (l.kind === 'mv_lands' && typesOk(obj.def, l.types)) cap = Math.min(cap, g.bf.filter(x => x.def && x.def.isLand).length); if (l.kind === 'no_cast_spec' && l.mvGe && typesOk(obj.def, l.types) && (!l.colors.length || l.colors.every(c => (obj.def.colors || []).includes(c)))) cap = Math.min(cap, l.mvGe - 1); } return cap; }
   /** Is seat `g` barred from casting this right now? (Grand Abolisher, Teferi, Void Winnower, Rule of Law, a split second spell.) */
   cantCast(g, obj) { return !!this.cantCastWhy(g, obj); }
   /** The plain reason seat `g` can't cast `obj` right now, or null (read/restriction.js locks; cast bans from resolved spells). */
@@ -512,6 +514,9 @@ class Table {
       if (l.kind === 'no_even' && d.mv % 2 === 0) return `${o.def.name}: you can't cast spells with even mana values`;
       if (l.kind === 'no_cast_named' && o.chosenName && d.name === o.chosenName) return `${o.def.name}: spells named ${o.chosenName} can't be cast`;   // P48
       if (l.kind === 'no_cast_chosen_type' && o.chosenCardType && d.types.has(o.chosenCardType)) return `${o.def.name}: ${o.chosenCardType} spells can't be cast`;   // P48b
+      if (l.kind === 'no_cast_xcost' && typesOk(d, l.types) && (!l.colors.length || l.colors.every(c => (d.colors || []).includes(c))) && d.cost && d.cost.x) return `${o.def.name}: ${l.types.join(' ')}${l.types.length ? ' ' : ''}spells with {X} in their mana costs can't be cast`;   // T129 (Gaddock Teeg)
+      if (l.kind === 'no_cast_spec' && typesOk(d, l.types) && (!l.colors.length || l.colors.every(c => (d.colors || []).includes(c))) && (l.mvGe ? (d.mv || 0) >= l.mvGe : l.xCost ? !!(d.cost && d.cost.x) : true)) return `${o.def.name}: ${[l.colors.map(c => ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[c]).join(' '), l.types.join(' ')].filter(Boolean).join(' ')}${l.colors.length || l.types.length ? ' ' : ''}spells${l.mvGe ? ' with mana value ' + l.mvGe + ' or greater' : l.xCost ? ' with {X} in their mana costs' : ''} can't be cast`;   // T129
+      if (l.kind === 'no_cast_exiled_name' && this.games.some(h => h.you.exile.some(c => (c.exiledWith === o || o.imprinted === c) && c.def && c.def.name === d.name))) return `${o.def.name}: spells with the same name as a card exiled with it can't be cast`;   // T129
       if (l.kind === 'max_one' && typesOk(d, l.types) && g.castsThisTurn(x => typesOk(x, l.types)) >= 1) return `${o.def.name}: you can't cast more than one ${l.types.length ? l.types.join(' ').replace(/^non/, 'non') + ' ' : ''}spell each turn`;
     }
     // Single Combat, Silence, Ranger-Captain of Eos: a ban for a while, not a permanent's rule.
@@ -843,8 +848,8 @@ class Table {
   }
   /** Counter a spell on the stack. Returns false if it cannot be countered. */
   /** A player discarded this turn ("if an opponent discarded a card this turn"). */
-  markDiscard(g) { const k = this.round + ':' + (this.active ? this.active.seat : -1); if (this.discardKey !== k) { this.discardKey = k; this.discarders = new Set(); } this.discarders.add(g.seat); }
-  discardedThisTurn(g, other) { const k = this.round + ':' + (this.active ? this.active.seat : -1); return this.discardKey === k && [...this.discarders].some(s => !other || s !== g.seat); }
+  markDiscard(g) { const k = this.turnId(); if (this.discardKey !== k) { this.discardKey = k; this.discarders = new Set(); } this.discarders.add(g.seat); }
+  discardedThisTurn(g, other) { const k = this.turnId(); return this.discardKey === k && [...this.discarders].some(s => !other || s !== g.seat); }
   /**
    * Counter a spell on the stack (701.6): it leaves the stack for its owner's graveyard, or where the counter's words send
    * it (`opts.dest`: exile, hand, top / bottom of the library, 'choice' = top or bottom, the counter's controller chooses).
@@ -998,6 +1003,7 @@ class Table {
   /** How many attackers this creature may block (509.1a): one, plus "can block an additional creature" (Iona's Blessing), or any number. */
   blockCap(dg, b) {
     let n = 1;
+    if (!b.neutered && !b.faceDown && RS.rdr(b.def).blockAnySelf) return Infinity;   // T129: its own printed rule
     for (const k of dg.chars(b).keywords) { if (k === 'block_any') return Infinity; const m = /^extra_block:(\d+)$/.exec(k); if (m) n += +m[1]; }
     return n;
   }
@@ -1301,7 +1307,8 @@ class Table {
       if (!h && !g.eliminated && g.you.extraTurns > 0) h = g;
       if (!h) break;
       h.you.extraTurns--;
-      if (h !== this.active) { this.cleanup(); this._endCtl(); this._beginTurn(h); }
+      // (T123: an own extra turn too: the cleanup is everyone's (514.3a), and "until your next turn" / "this turn" end as it begins)
+      this.cleanup(); this._endCtl(); this._beginTurn(h, true);
       // "If an opponent would begin an extra turn, that player skips that turn instead" (Stranglehold, Ugin's Nexus: 614.10)
       const stop = this.games.find(x => !x.eliminated && x.bf.some(o => !o.neutered && (o.def.skipStatic || []).some(r => r.step === 'extra_turn' && (r.who === 'all' || x !== h))));
       if (stop) { h.note(`extra turn skipped (${stop.bf.find(o => (o.def.skipStatic || []).some(r => r.step === 'extra_turn')).def.name})`); continue; }
@@ -1341,11 +1348,11 @@ class Table {
     if (h.turnCtl) { h.note(`${h.name}'s turn is no longer controlled by ${h.turnCtl.by.name}`); h.turnCtl = null; }
   }
   /** A player's turn begins at the table: day/night, goad and cast bans wear off, the other seats see it as an opponent's turn. */
-  _beginTurn(g) {
+  _beginTurn(g, extra) {
     this.dayNightStep(this.active);
     { const was = this._turnIdNow; for (const v of this.games) { v.lostLastTurn = was && v.lossKey === was ? v.lossTurn : 0; v.crEnteredLast = was && v._tl && v._tl.k === was ? v._tl.entered.map(x => x.obj) : []; } }   // (+ Ephara: creatures that entered under each player's control last turn, Game#turnLog)   // P33d: "if you lost life last turn" (Game#markLoss)
     for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura) o.goad = null;
-    this.active = g; this._turnIdNow = this.turnId();
+    this.active = g; this.turnX = extra ? (this.turnX || 0) + 1 : 0; this._turnIdNow = this.turnId();
     this.monarchAtTurn = this.games.find(v => !v.eliminated && v.you.monarch) || null;   // P31i: "if you were the monarch as the turn began" (Knights of the Black Rose)
     if (this.castBans) this.castBans = this.castBans.filter(b => !(b.ends === 'start' ? b.by === g : b.ends === 'end' ? (b.by.turnSeq || 0) > b.seq : b.by === g && this.round >= b.round + 2) && !b.by.eliminated && !(b.turn && b.turn !== this.turnId()));   // T80: 'start' ends as its maker's next turn begins, 'end' once that turn is over (turnSeq), not by rounds (seat order)
     g.you.protected = false;                                 // "protection from everything until your next turn" ends here

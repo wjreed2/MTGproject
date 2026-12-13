@@ -1662,6 +1662,11 @@ function makePilot(options) {
       const kills = (block.blockers || []).filter(b => b.zone === 'battlefield' && dg && p >= Math.max(1, dg.chars(b).toughness - (b.damage || 0)) && (b.def.mv || 0) >= 3);
       return !kills.length;
     },
+    /** T123: "can't untap more than N <kind>" (Static Orb, Smoke): which N untap. Lands first (mana), then the biggest creatures. */
+    chooseUntapCapped(g, cands, n) {
+      const v = o => (o.def.isLand ? 100 : 0) + (g.isCreature(o) ? 10 + Math.max(0, g.chars(o).power) : 0) + ((o.def.activated || []).length ? 5 : 0);
+      return cands.slice().sort((a, b) => v(b) - v(a)).slice(0, n);
+    },
     chooseKeepTapped(g, obj) {
       const holds = n => { if (!n.stolen || !n.stolen.while) return false; const was = obj.tapped; obj.tapped = false; let r; try { r = n.stolen.while(); } finally { obj.tapped = was; } return !r; };
       return g.bf.some(holds);
@@ -1979,7 +1984,7 @@ function makePilot(options) {
       return ok.length >= 2 ? ok.slice(0, 2) : null;
     },
     chooseCasualty(g, obj, cands) {
-      const d = obj.def, c = d.casualty;
+      const d = obj.def, c = g.casualtyOf ? g.casualtyOf(obj, d) : d.casualty;   // (T133: granted casualty too)
       if (!c) return null;
       const effs = d.statics.flatMap(r => r.a.effects || []);
       if (effs.some(e => e.op === 'counter_spell') && !(g.table && g.table.stack.filter(it => it.kind === 'spell' && it.g !== g).length > 1)) return null;

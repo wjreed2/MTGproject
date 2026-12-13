@@ -24,6 +24,9 @@ const TESTS = [
   "sim-part-t108-test.js",
   "sim-part-t112-test.js",
   "sim-part-t115-test.js",
+  "sim-part-t123-test.js",
+  "sim-part-t129-test.js",
+  "sim-part-t130-test.js",
   "sim-part-reflexive-test.js",
   "sim-part-reflexive-test.js scripts/fixtures/parts/who-chooses.json",
   "sim-part-reflexive-test.js scripts/fixtures/parts/who-t14.json",
@@ -506,6 +509,7 @@ const TESTS = [
   "sim-part-cost-t57-test.js scripts/fixtures/parts/cost-t57.json",
   "sim-part-t119-test.js",
   "sim-part-t122-test.js",
+  "sim-part-t133-test.js",
   "sim-part-t143-test.js",
 ];
 

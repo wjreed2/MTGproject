@@ -56,6 +56,7 @@ const GRANT_READ = new Set([
   // crew (Game#crewOf), mobilize (k7c attacks), read ahead (Game#move, as the Saga enters)
   'annihilator', 'extort', 'evolve', 'crew', 'mobilize', 'read ahead',
   'afterlife',   // T110: granted afterlife N (Game: the dies event reads the instances it had as it left, obj.lastAfterlife)
+  'provoke',     // T133: granted provoke (Hunter Sliver: Game#kwTrigRecs builds the same trigger cards.js makes for a printed one)
   'bloodthirst', // T114: granted bloodthirst N (Twins of Discord): its number in kwParam, read as the creature enters
   'fabricate',   // T37: granted fabricate N (Cayth: k7c.js entered, one trigger per granted instance, its N from kwParam)
   'islandwalk', 'swampwalk', 'forestwalk', 'mountainwalk', 'plainswalk', 'landwalk', 'desertwalk', 'nonbasic landwalk', 'snow landwalk', 'legendary landwalk',
@@ -100,6 +101,7 @@ function protQuality(words) {
   return parts.length && parts.every(known) ? { prot: 'from ' + parts.join(' and from ') } : null;
 }
 
+const lc0 = x => String(x || '').toLowerCase();
 function read(e, a, def) {
   if (!e || e.op !== 'grant_keyword') return null;
   if (e.rd) return e.rd;
@@ -136,7 +138,10 @@ function read(e, a, def) {
   // "It …" / "That creature …" with no "target": the object an earlier clause targeted, when there was one (effects.js isAnaphor)
   // (a mode's name first, "Standoff — It gains double strike", Jin Sakai: the words after it)
   if (/^(it|that creature)\b/i.test(text.replace(/^[a-z][a-z' -]* — /i, '')) && !/\btarget\b/i.test(text)) rd.anaphor = true;
-  if (!f && !text && /\btarget creature gets [^.]*? and gains [a-z ]+ until end of turn\b/i.test(at)) rd.afterPump = true;
+  // (T133: the data's words being only this keyword's piece of the clause, "gains first strike" / "and trample" (Rowan's Talent's
+  // granted +1), are no subject of their own: the same clause)
+  const kwPiece = !!text && /^(?:and )?(?:gains? )?[a-z ]+$/i.test(text.trim()) && !/\b(?:it|its|that|this|those|target|creatures?|each|all|you|they)\b/i.test(text) && lc0(text).replace(/^(?:and )?(?:gains? )?/, '').replace(/ until end of turn\.?$/, '').trim() === String(rd.kw || '').toLowerCase();
+  if (!f && (!text || kwPiece) && /\btarget creature gets [^.]*? and gains [a-z ]+ until end of turn\b/i.test(at)) rd.afterPump = true;
 
   // "… gain flying until end of turn if a creature you control has flying. The same is true for … landwalk, protection, …"
   // (Concerted Effort): every landwalk / every protection quality a creature you control has (effects.js form 'family')
@@ -257,6 +262,9 @@ function read(e, a, def) {
     const m = /^(?:(non)?(creature|artifact|enchantment|instant|sorcery|instant and sorcery) )?spells you cast(?: from (exile|your graveyard|your hand))? have (convoke|improvise|delve)\.?$/i.exec(at.replace(/\s*\(.*$/, ''));
     // "Multicolored spells you cast have convoke" (Fallaji Wayfarer), "Legendary creature spells you cast have convoke" (We Ride at Dawn)
     const m2 = !m && /^(multicolou?red|legendary creature) spells you cast have (convoke|improvise)\b/i.exec(at.replace(/\s*\(.*$/, ''));
+    // T133: "The first nonartifact spell you cast each turn has improvise" (The Fifteenth Doctor): spell.firstKind (Game#spellFits)
+    const m3 = !m && !m2 && /^the first (non)?(creature|artifact|enchantment|instant|sorcery|instant or sorcery)? ?spell you cast each turn has (convoke|improvise|delve)\.?$/i.exec(at.replace(/\s*\(.*$/, '').trim());
+    if (m3 && m3[3].toLowerCase() === rd.kw) { const ty = m3[2] ? m3[2].toLowerCase().replace(' or ', ' and ') : null; rd.form = 'spell_kw'; rd.spell = { type: m3[1] ? null : ty, non: m3[1] ? ty : null, from: null, firstKind: true }; return (e.rd = rd); }
     if (m2) { rd.form = 'spell_kw'; rd.spell = /^multi/i.test(m2[1]) ? { type: null, non: null, from: null, multi: true } : { type: 'creature', non: null, from: null, legendary: true }; return (e.rd = rd); }
     if (!m) { rd.unread = 'spells granted ' + rd.kw + ': ' + at; return (e.rd = rd); }
     rd.form = 'spell_kw'; const ty = m[2] ? m[2].toLowerCase() : null; rd.spell = { type: m[1] ? null : ty, non: m[1] ? ty : null, from: m[3] ? m[3].toLowerCase().replace(/^your /, '') : null };
@@ -288,7 +296,10 @@ function read(e, a, def) {
   }
   // Unearth granted to graveyard cards: "Each Sliver creature card in your graveyard has unearth {2}" (Dregscape Sliver),
   // "Each creature card in your graveyard has unearth {2}{B}" (Sedris): `cost`; read by Game#unearthGrant.
-  if (rd.kw === 'unearth' && kind === 'static' && /\bcreature cards? in your graveyard ha(?:s|ve) unearth\b/i.test(at)) {
+  // T133: any card kind the data's filter names ("Each artifact card in your graveyard has unearth {1}{B}{R}", Mishra, Tamer of
+  // Mak Fawa; "Each creature card in your graveyard that's a Cleric, Rogue, Warrior, and/or Wizard has unearth {1}{B}", Solemn
+  // Doomguide): unearth returns the card, whatever permanent it is (702.84a); Game#grantKwCard matches the filter
+  if (rd.kw === 'unearth' && kind === 'static' && /\b(?:creature|artifact|permanent|[a-z]+ creature) cards? in your graveyard(?: that's an? [a-z ,/]+?)? ha(?:s|ve) unearth\b/i.test(at)) {
     const c = /^((?:\{[^}]+\})+)$/.exec(String(param || '').replace(/\s+/g, '')) || /\bunearth\s*((?:\{[^}]+\})+)/i.exec(at);
     if (!c) { rd.unread = 'granted unearth: cost not read: ' + at; return (e.rd = rd); }
     rd.form = 'card_grant'; rd.zone = 'graveyard'; rd.cost = c[1].toUpperCase(); return (e.rd = rd);
@@ -307,6 +318,43 @@ function read(e, a, def) {
   }
   // "Each Sliver spell you cast has replicate. The replicate cost is equal to its mana cost" (Hatchery Sliver: Game#replicateSpec)
   if (rd.kw === 'replicate' && kind === 'static' && /\beach sliver spell you cast has replicate\b/i.test(at)) { rd.form = 'card_grant'; rd.zone = 'stack'; return (e.rd = rd); }
+  // T133: casualty granted to the first spell of a kind each turn (702.153a): "The first instant or sorcery spell you cast each
+  // turn has casualty 2" (Anhelo), "The first nonlegendary artifact spell you cast each turn has casualty 2" (Ashad): form
+  // 'spell_kw', rd.n, spell.firstKind (Game#spellFits: no other spell of that kind before it this turn; Game#casualtyOf)
+  if (rd.kw === 'casualty' && kind === 'static') {
+    const la = String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+    const m = /^the first (nonlegendary )?(instant or sorcery|instant|sorcery|creature|artifact|enchantment)? ?spell you cast each turn has casualty (\d+)\.?$/.exec(la);
+    if (m) {
+      rd.form = 'spell_kw'; rd.n = +m[3]; rd.spell = { type: m[2] === 'instant or sorcery' ? 'instant and sorcery' : m[2] || null, non: null, sub: null, from: null, firstKind: true };
+      if (m[1]) rd.spell.nonLegendary = true;
+      // the data's condition "The first … spell you cast each turn" is this same reading (spell.firstKind), not a gate: it is the
+      // grant's own (as read/grant_ability.js structured() drops Dionus' "during your turn" from its granted trigger's effects)
+      if (e.condition && /^the first (?:nonlegendary )?(?:instant or sorcery|instant|sorcery|creature|artifact|enchantment)? ?spell you cast each turn$/i.test(String(e.condition.text || '').trim())) { rd.condRead = true; rd.condText = e.condition.text; e.condition = null; }
+      return (e.rd = rd);
+    }
+  }
+  // T133: conspire granted to spells (702.78a): "Each noncreature spell you cast has conspire" (Raiding Schemes), "Each red or
+  // green instant or sorcery spell you cast has conspire" (Wort), "Each noncreature spell you cast from exile has conspire"
+  // (Rassilon): form 'spell_kw' (Game#hasConspire)
+  if (rd.kw === 'conspire' && kind === 'static') {
+    const la = String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+    const CL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+    const m = /^each (?:(white|blue|black|red|green)(?: or (white|blue|black|red|green))? )?(non)?(instant or sorcery|instant|sorcery|creature|artifact|enchantment)? ?spell you cast(?: from (exile|your hand|your graveyard))? has conspire\.?$/.exec(la);
+    if (m && (m[4] || m[3] == null)) {
+      const ty = m[4] === 'instant or sorcery' ? 'instant and sorcery' : m[4] || null;
+      rd.form = 'spell_kw'; rd.spell = { type: m[3] ? null : ty, non: m[3] ? ty : null, sub: null, from: m[5] ? m[5].replace(/^your /, '') : null };
+      if (m[1]) rd.spell.colors = [CL[m[1]]].concat(m[2] ? [CL[m[2]]] : []);
+      return (e.rd = rd);
+    }
+  }
+  // T133: "Each instant and sorcery spell you cast has replicate. The replicate cost is equal to its mana cost." (Djinn
+  // Illuminatus), "Science Teacher — Each Saga spell you cast has replicate. …" (Ian Chesterton): form 'spell_kw'
+  // (Game#replicateSpec: the spell's own mana cost, 702.56a)
+  if (rd.kw === 'replicate' && kind === 'static') {
+    const la = String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().replace(/^[^—"]{1,40}— /, '');
+    const m = /^each (instant and sorcery|instant|sorcery|creature|artifact|enchantment|saga) spell you cast has replicate\. the replicate cost is equal to its mana cost\.?$/.exec(la);
+    if (m) { const sub = m[1] === 'saga'; rd.form = 'spell_kw'; rd.spell = { type: sub ? null : m[1], non: null, sub: sub ? 'saga' : null, from: null }; return (e.rd = rd); }
+  }
   if (rd.kw === 'warp' && kind === 'static' && f && f.zone === 'hand' && /^(\{[^}]+\})+$/.test(param)) { rd.form = 'card_grant'; rd.zone = 'hand'; rd.cost = param; return (e.rd = rd); }
   // "Suspect it / target creature / enchanted creature" (701.60; the data files it as a keyword grant: Barbed Servitor, Caught
   // Red-Handed, Convenient Target): a designation (menace, can't block) on the creature, until it is no longer suspected
@@ -363,6 +411,12 @@ function read(e, a, def) {
       // T23 (Wild-Magic Sorcerer): the data's condition "the first spell you cast from exile each turn" is this same reading (Game#spellKwCount)
       if (e.condition && /^the first spell you cast(?: from (?:exile|your hand|your graveyard))? each turn$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
       return (e.rd = rd);
+    }
+    // T133: "the next instant spell and the next sorcery spell you cast this turn each have cascade" (Smoldering Stagecoach): one
+    // spell_next entry per "the next …" (Game#spellGrantsNow uses each up by the first spell that fits it)
+    if (kind !== 'static' && (m = /\b(the next (?:non)?(?:creature|artifact|enchantment|instant|sorcery) spell(?: and the next (?:non)?(?:creature|artifact|enchantment|instant|sorcery) spell)+) you cast this turn each have ([a-z]+)\b/.exec(la)) && m[2] === K) {
+      const spells = m[1].split(/ and (?=the next )/).map(p => { const w = /^the next (non)?([a-z]+) spell$/.exec(p); return { type: w[1] ? null : w[2], non: w[1] ? w[2] : null, from: null }; });
+      rd.form = 'spell_next'; rd.spell = spells[0]; rd.spells = spells; return (e.rd = rd);
     }
     if (kind !== 'static' && (m = /\bthe next (?:(non)?(creature|artifact|enchantment|instant or sorcery|instant|sorcery) )?spell you cast this turn has ([a-z]+)\b/.exec(la)) && m[3] === K) {
       const w = m[2] === 'instant or sorcery' ? 'instant and sorcery' : m[2];   // spellFits: "a and b" is either

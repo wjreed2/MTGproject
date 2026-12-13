@@ -396,6 +396,7 @@ function cardTgtBlocks(g, x, src) {
     if (t.colours && !t.colours.some(c => cols.includes(c))) continue;
     if (t.nonColour && cols.includes(t.nonColour)) continue;
     if (t.type && !(src.def.types && src.def.types.has(t.type))) continue;
+    if (t.sub && !(src.def.subLc || []).includes(t.sub)) continue;   // T129: "Aura spells"
     if (t.when) { const T = xh._rulesT ? xh._rulesT() : null; if (T && !T.ruleOn(t, x, xh, null)) continue; }
     return true;
   }
@@ -2491,6 +2492,7 @@ const OPS = {
     const taken = [];
     games.forEach((h, i) => { for (const o of h.you.exile) if (!before[i].has(o) && o !== ctx.src) taken.push({ o, h, to: rd.form === 'hand' ? 'hand' : null }); });
     const src = ctx.src;
+    if (rd.until === 'monarch_opp') { if (taken.length && g.table) (g.table.monarchReturns = g.table.monarchReturns || []).push({ by: g, taken, src: src && src.def.name }); return did; }
     if (taken.length && src && src.zone === 'battlefield') src.exileUntil = (src.exileUntil || []).concat(taken);
     else for (const { o, h, to } of taken) h.move(o, to || (o.def.isPermanent ? 'battlefield' : 'hand'));
     return did;
@@ -3495,6 +3497,15 @@ const OPS = {
       const p = g.table ? chooseOppNow(g, e, ctx) : null, h = p && p.game;
       if (!h || h.eliminated) return false;
       return OPS.create_token(h, e, Object.assign(Object.create(ctx), { chosenMaker: h }));
+    }
+    // T129: "For each creature exiled this way, its controller creates …" (Hour of Need) filed as one create_token: one token
+    // for the controller of EACH removed object, as it was removed (ctx.removedCtls), not all of them for the last one.
+    if (rd.who === 'removed_ctl' && !ctx.removedMaker) {
+      const ctls = ctx.exiledControllers || ctx.removedCtls || [];
+      let made = 0;
+      for (const h of ctls) if (h && !h.eliminated && OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' }, n: { kind: 'fixed', value: 1 }, rd: Object.assign({}, rd, { n: null, key: rd.key + '|ctl' }) }), Object.assign(Object.create(ctx), { removedMaker: h }))) made++;
+      if (!ctls.length) g.skip(cardName(ctx), 'create_token: no removed object for "its controller creates"');
+      return made > 0;
     }
     if (rd.who === 'enchanted') {   // "enchanted opponent creates …" (Overencumbered): on that player's battlefield
       const ep = ctx.src && ctx.src.enchantsPlayer, h = ep && (ep.game || ep);
@@ -5206,6 +5217,7 @@ const OPS = {
   },
   play_from_zone(g, e, ctx) {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
+    if (rd.form === 'reveal_pick') return ctx.announcing ? false : pickLooked(g, e, Object.assign({}, rd.pk, { form: rd.pk.pick, may: rd.pk.pickMay }), ctx);   // T130: "put all <kind> cards revealed this way into your hand" (read/reveal.js)
     const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
     const ff = Object.assign({}, f, { text: null });
     const from = e.zone_from, to = e.zone_to;
@@ -6330,6 +6342,8 @@ const OPS = {
       h.skipNext = h.skipNext || {};
       if (rd.step === 'combat_now') h.skipNext.combat_now = g.table ? g.table.turnId() : h.turnKey;
       else h.skipNext[rd.step] = (h.skipNext[rd.step] || 0) + (rd.n || 1);
+      // T123: "all combat phases of their NEXT turn" made during that player's own turn is not this turn's (Game#_mainPhase reads allCombatNot)
+      if (rd.step === 'all_combat' && g.table && g.table.active === h) h.skipNext.allCombatNot = h.turnKey;
       g.note(`    ${h === g ? 'you skip' : h.name + ' skips'} ${rd.step === 'all_combat' ? 'every combat phase of the next turn' : rd.step === 'combat_now' ? 'the next combat phase this turn' : 'the next ' + (rd.n > 1 ? rd.n + ' ' : '') + rd.step + (rd.step === 'turn' ? '' : ' step')}`);
     }
     return hs.length > 0;
@@ -7726,7 +7740,7 @@ function removal(g, e, ctx, act) {
       return g.pilot.chooseCreatures(g, cands, n, optional ? 'permanent_optional' : 'permanent', ctx, e.op);
     });
     // "Its controller creates a 3/3 Beast" (Beast Within): runList / side() follow the removed permanent's controller
-    for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); act(o, g.isForeign(o) ? o.home : undefined); }
+    for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g); act(o, g.isForeign(o) ? o.home : undefined); }
     return picks.length > 0;
   }
   if (f.controller === 'you' || youOwn) {                                   // blink / self-bounce: your own permanent
@@ -7742,7 +7756,7 @@ function removal(g, e, ctx, act) {
     const max = e.target && e.target.n_targets ? e.target.n_targets : (ctx.src && ctx.src.striveTargets) ? Math.min(ctx.src.striveTargets, cands.length) : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);   // P53c strive: as many targets as were paid for
     const picks = chosen(g, e, ctx, () => g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src }));
     // "Its controller creates a 3/3 Beast" (Beast Within): runList / side() follow the removed permanent's controller
-    for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); act(o, g.isForeign(o) ? o.home : undefined); }
+    for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g); act(o, g.isForeign(o) ? o.home : undefined); }
     return picks.length > 0;
   }
   if (!T) return false;                                                     // goldfish: nothing of the opponents' to hit
@@ -7764,7 +7778,7 @@ function removal(g, e, ctx, act) {
   for (const o of picks) {
     const ok = e.op === 'destroy' ? !g.hasKw(o, 'indestructible') : true;
     g.note(`    ${e.op} ${o.home.name}'s ${o.def.name}${ok ? '' : ' — it is indestructible'}`);
-    ctx.thatController = o.home; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o);
+    ctx.thatController = o.home; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g);
     act(o, o.home); did = true;
   }
   if (did) T.settle();
@@ -10975,8 +10989,9 @@ function runList0(g, list, ctx) {
     // Paradox Haze: "that player gets an additional upkeep step after this step".
     if (e.op === 'skip_step' && (e.rd || RSK.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def) || {}).form === 'extra_upkeep') {
       const ep = (ctx.src && ctx.src.enchantsPlayer) || g;
-      if (ctx.announcing || ep !== g) { ctx.prevDid = false; continue; }
-      g.note('    an additional upkeep step'); g.emit('upkeep');
+      // T123: the enchanted player's (another seat's when the Aura enchants an opponent): its upkeep event, heard table-wide
+      if (ctx.announcing || ep.eliminated || (g.table && g.table.active !== ep)) { ctx.prevDid = false; continue; }
+      g.note(`    ${ep === g ? 'an' : ep.name + ' gets an'} additional upkeep step`); ep.emit('upkeep');
       ctx.prevDid = true; any = true; continue;
     }
     // Bending: the data spells it several ways (a keyword on a counter effect, a granted ability, bare text).
@@ -11243,7 +11258,7 @@ function runList0(g, list, ctx) {
     // "Destroy target … an opponent controls. That player may search their library …" (Boseiju, Who Endures): "that player" is
     // the controller of the permanent just destroyed, filed as who 'target_opponent'.
     const thatPlayer = e.target && e.target.who === 'target_opponent' && /^that player\b/i.test(String(e.text || '').trim()) && ctx.removed;
-    if (h && h !== g && fn && FOLLOW_OPS.has(e.op) && e.target && (e.target.who === 'controller' || e.target.who === 'owner' || thatPlayer)) {
+    if (h && h !== g && fn && FOLLOW_OPS.has(e.op) && e.target && (e.target.who === 'controller' || e.target.who === 'owner' || thatPlayer) && !(e.op === 'create_token' && e.rd && e.rd.who === 'removed_ctl')) {   // (T129: removed_ctl makes one per removed object's controller itself)
       if (!h.eliminated) did = !!fn(h, Object.assign({}, e, { target: Object.assign({}, e.target, { who: 'you' }) }), { src: ctx.src, evt: { obj: ctx.removed }, removed: ctx.removed, removedAll: ctx.removedAll, died: ctx.died, x: ctx.x, phantom: false, rec: ctx.rec, abilityText: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) || undefined, picked: ctx.picked });   // the ability's own words (a reader re-reading the copy needs them: Saw in Half's copies)
     }
     else if (!fn && e.op === 'set_pt' && (did = setPT(g, e, ctx)) !== null) did = !!did;
@@ -11398,7 +11413,10 @@ for (const op of ['draw', 'bounce']) { const f0 = OPS[op]; OPS[op] = function (g
     // Skyclave Apparition: the card its enters ability exiled is the one whose owner its leaves ability gives the Illusion.
     const link = !ctx.announcing && ctx.trigger && ctx.src && ctx.src.zone === 'battlefield' && !!xr.link;
     const homes = link ? (g.table ? g.table.games : [g]) : [], seen = link ? homes.map(h => new Set(h.you.exile)) : null;
+    // T129: the controller of each permanent this exile removed, as it was (ctx.removedCtls: "its controller creates", read/create_token.js removed_ctl)
+    const bfCtl = !ctx.announcing && g.table ? new Map(g.table.games.flatMap(h => h.bf.map(o => [o, h]))) : null, had = new Set(ctx.removedAll || []);
     const r = exile0.call(this, g, e, ctx);
+    if (bfCtl) for (const [o, h] of bfCtl) if (o.zone !== 'battlefield' && !had.has(o) && !(ctx.removedAll || []).includes(o)) (ctx.removedCtls = ctx.removedCtls || []).push(h);
     if (marks) for (const h of seats) for (const o of h.you.exile) if (!before.has(o)) o.exiledWith = ctx.src;
     if (link) homes.forEach((h, i) => { for (const o of h.you.exile) if (!seen[i].has(o)) (ctx.src.linkedExile = ctx.src.linkedExile || []).push({ o, h, entry: ctx.src.bfEntries || 0, moves: o.moves || 0 }); });
     return r;
