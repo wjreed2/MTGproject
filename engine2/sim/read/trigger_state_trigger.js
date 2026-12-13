@@ -68,6 +68,14 @@ function readEvent(t, cond, def) {
   if (/^whenever you roll a die's highest natural result, /.test(t)) return { form: 'dice', hear: 'die_roll', highest: true, condRead: true };
   if ((m = /^whenever (you|a player) wins? a coin flip, /.exec(t))) return { form: 'coin', hear: 'coin_flip', who: m[1] === 'you' ? 'you' : 'any', condRead: true };
   if (/^whenever you complete a dungeon, /.test(t)) return { form: 'dungeon', hear: 'dungeon_completed', condRead: true };
+  // T175: "Whenever this Equipment becomes unattached from a permanent, sacrifice that permanent" (Grafted Exoskeleton, Grafted
+  // Wargear, Stitcher's Graft): Game#stateTriggers sees the Equipment's host change (re-equipped, unattached, the host gone) and
+  // Game#_emit 'ltb' the Equipment leaving while attached; evt.obj is the permanent it left (read/sacrifice_forced.js 'that')
+  if ((m = /^whenever (this equipment|~|[a-z' ,-]+?) becomes unattached from an? (permanent|creature), /.exec(t)) && (m[1] === 'this equipment' || m[1] === '~' || selfWord(m[1], def))) {
+    const c = cond.replace(/^whenever /, '');
+    if (c && !/^(?:this equipment|~|[a-z' ,-]+?) becomes unattached from an? (?:permanent|creature)$/.test(c)) return { unread: 'condition: ' + cond, foreign: true };
+    return { form: 'unattach', hear: null, creature: m[2] === 'creature', condRead: true };
+  }
   return null;
 }
 function read(rec, def) {

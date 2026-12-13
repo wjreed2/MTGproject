@@ -51,6 +51,34 @@ const ROWS = [
     H.put(a + ':Ugin, the Ineffable'); const mine = !!H.cast(a + ':Sol Ring', { pool: [] }), theirs = !!H.cast(d + ':Sol Ring', { pool: [] });
     return 'mine ' + mine + ' theirs ' + theirs; },
     () => 'mine true theirs false'],
+  // All Will Be One: "Whenever you put one or more counters on a permanent or player, this enchantment deals that much damage to
+  // target opponent, creature an opponent controls, or planeswalker an opponent controls."
+  ['All Will Be One: a +1/+1 counter on my creature (1), {E} I get (1): 1 damage each time to the target opponent; an opponent\'s counters do not trigger it', (H, a, d) => {
+    H.put(a + ':All Will Be One'); H.put(a + ':Hill Giant'); H.aim(H.G(a), 'player:' + d);
+    H.cast(a + ':Battlegrowth', { aim: a + ':Hill Giant' }); const r1 = H.life(); H.put(a + ':Aether Hub'); const r2 = H.life();
+    H.put(d + ':Hill Giant'); H.cast(d + ':Battlegrowth', { aim: d + ':Hill Giant' });
+    return r1 + ' | ' + r2 + ' | ' + H.life(); },
+    (a, d) => { const L = n => S.map(s => s + '=' + (s === d ? 40 - n : 40)).join(' '); return L(1) + ' | ' + L(2) + ' | ' + L(2); }],
+  ['All Will Be One: my infect attacker gives the defending player a poison counter: 1 damage to the target opponent', (H, a, d, e) => {
+    H.put(a + ':All Will Be One'); H.put(a + ':Glistener Elf'); H.aim(H.G(a), 'player:' + e);
+    H.turn(a, { attack: [[a + ':Glistener Elf', d]] });
+    return 'poison ' + d + '=' + (H.G(d).you.poison || 0) + ' | ' + H.life(); },
+    (a, d, e) => 'poison ' + d + '=1 | ' + S.map(s => s + '=' + (s === e ? 39 : 40)).join(' ')],
+  // Grafted Exoskeleton: "Equipped creature gets +2/+2 and has infect. Whenever this Equipment becomes unattached from a permanent,
+  // sacrifice that permanent. Equip {2}"
+  ['Grafted Exoskeleton: equipped Giant 5/5 infect; re-equipped to the Angel, the Giant is sacrificed; the Exoskeleton destroyed, the Angel is sacrificed; other seats\' creatures stay', (H, a, d) => {
+    H.put(a + ':Hill Giant'); H.put(a + ':Serra Angel'); H.put(d + ':Hill Giant'); const ex = H.put(a + ':Grafted Exoskeleton'); H.G(a).phase = 'main1';
+    H.activate(a + ':Grafted Exoskeleton', 0, { pool: ['C', 'C'], aim: a + ':Hill Giant' }); const r0 = (ex.attachedTo && ex.attachedTo.def.name) + ' ' + H.pt(a + ':Hill Giant') + ' ' + H.kws(a + ':Hill Giant').includes('infect');
+    H.activate(a + ':Grafted Exoskeleton', 0, { pool: ['C', 'C'], aim: a + ':Serra Angel' }); const r1 = (ex.attachedTo && ex.attachedTo.def.name) + ' giant ' + (H.ref(a + ':Hill Giant').o ? 'here' : 'gone');
+    H.G(a).move(ex, 'graveyard'); H.settle();
+    return r0 + ' | ' + r1 + ' | angel ' + (H.ref(a + ':Serra Angel').o ? 'here' : 'gone') + ' | ' + d + ' giant ' + (H.ref(d + ':Hill Giant').o ? 'here' : 'gone'); },
+    (a, d) => 'Hill Giant 5/5 true | Serra Angel giant gone | angel gone | ' + d + ' giant here'],
+  // Stitcher's Graft: "... Whenever this Equipment becomes unattached from a permanent, sacrifice that permanent." (the same rule, by name in its text)
+  ['Stitcher\'s Graft: equipped Giant 6/6; the Graft destroyed, the Giant is sacrificed', (H, a) => {
+    H.put(a + ':Hill Giant'); const ex = H.put(a + ":Stitcher's Graft"); H.G(a).phase = 'main1';
+    H.activate(a + ":Stitcher's Graft", 0, { pool: ['C', 'C'], aim: a + ':Hill Giant' }); const r0 = H.pt(a + ':Hill Giant');
+    H.G(a).move(ex, 'graveyard'); H.settle(); return r0 + ' giant ' + (H.ref(a + ':Hill Giant').o ? 'here' : 'gone'); },
+    () => '6/6 giant gone'],
 ];
 const PERSON = [
   ['Desperate Ritual (person): I splice it onto Lava Spike and get {R}{R}{R}', () => {
@@ -68,6 +96,11 @@ PERSON.push(['Demonic Counsel (person) with delirium: I choose Shivan Dragon', (
   H.cast('me:Demonic Counsel');
   return 'hand ' + H.z('me', 'hand').join(',') + ' lib ' + H.G('me').you.library.length + (H.skips().length ? ' SKIP ' + H.skips().join('; ') : '') + ' | ' + H.asked.filter(q => /Shivan/.test(q)).length;
 }, 'hand Shivan Dragon lib 2 | 1']);
+PERSON.push(['All Will Be One (person): my counter; I am asked for the target and pick op2\'s Hill Giant (3 counters: 3 damage)', () => {
+  const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards }); H.put('me:All Will Be One'); const giant = H.put('op2:Hill Giant'); H.put('me:Serra Angel');
+  H.aimObj = giant; const g = H.G('me'); g.addCounter(H.ref('me:Serra Angel').o, '+1/+1', 3, { by: g }); H.settle();
+  return 'giant ' + giant.zone + ' ' + H.life() + ' asked ' + H.asked.filter(q => /All Will Be One|damage|target/i.test(q)).length + (H.skips().length ? ' SKIP ' + H.skips().join('; ') : '');
+}, 'giant graveyard me=40 op=40 op2=40 asked 1']);
 const only = process.env.ROW;
 let fails = 0, n = 0;
 for (const [name, act, want] of ROWS) {

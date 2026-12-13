@@ -58,6 +58,10 @@ function readHead(h, def) {
   // T159: "whenever you get one or more {E} [during your turn]" (Aether Revolt, Brotherhood Scribe): energy is a player's counter
   // (122.1); Game#givePlayerCounter emits 'energy' on the seat that got it with evt.amount (that much)
   { const em = /^you get one or more \{e\}( during your turn)?$/.exec(h); if (em) return Object.assign({ hear: 'energy', who: 'you' }, em[1] ? { yourTurn: true } : {}); }
+  // T175: "Whenever you put one or more counters on a permanent or player" (All Will Be One): once per counter event on a
+  // permanent (counter_placed, put by this player) and once per player-counter event (Game#givePlayerCounter emits
+  // 'player_counter' on the seat that put them), evt.amount the counters put
+  if (/^you put one or more counters on a permanent or player$/.test(h)) return { hear: 'counter_placed', who: 'you', kind: null, orPlayer: true };
   if (FOREIGN.test(h)) return { unread: h, foreign: true };
   if (/^you proliferate$/.test(h)) return { hear: 'proliferated', who: 'you' };
   let m, rd = { hear: 'counter_placed', kind: null, who: null };
@@ -114,6 +118,7 @@ function parse(def) {
 // ---------------------------------------------------------------------------------------------------- deciding (fields only)
 /** G: the trigger's controller; evt.controller 'you' = the permanent is G's, 'opp' = evt.opp.game's. */
 function fits(G, rd, evt, src, F, event) {
+  if (rd.orPlayer && event === 'player_counter') return evt.by === G && evt.amount > 0;
   if (event !== rd.hear) return false;
   if (rd.hear === 'proliferated') return evt.controller !== 'opp';
   if (rd.hear === 'energy') return evt.controller !== 'opp' && (!rd.yourTurn || (G.table ? G.table.active === G : true));
