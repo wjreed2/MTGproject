@@ -476,7 +476,10 @@ const READ_TAIL = [
   [/^(?:if|as long as) (it'?s|it is|it was|it isn'?t|it wasn'?t|that (?:land|permanent|creature|artifact|spell|card) (?:is|was|isn'?t|wasn'?t)|this (?:creature|land|enchantment|permanent|artifact) (?:is|isn'?t)|the exiled card is|enchanted (?:permanent|creature) is|equipped creature is) (?:an? )?([a-z][a-z ,'-]*?)(?: (card|spell))?$/, (m, t, raw) => {
     const subj = m[1], words = isWords(m[2], raw); if (!words) return null;
     const who = /^this /.test(subj) ? 'self' : /^(?:enchanted|equipped) /.test(subj) ? 'host' : /^the exiled card/.test(subj) ? 'exiled' : 'it';
-    return { k: 'is', who, alts: words, neg: /n'?t$/.test(subj.split(' ').pop()), card: !!m[3] };
+    // T165: "If that land is a Plains" (Emeria Shepherd): the object of that type the ability is about (the land that entered),
+    // not the card it targeted
+    const of = (/^that (land|creature|artifact) /.exec(subj) || [])[1];
+    return Object.assign({ k: 'is', who, alts: words, neg: /n'?t$/.test(subj.split(' ').pop()), card: !!m[3] }, of ? { of } : {});
   }],
   // comparisons with the other players: "if an opponent has more cards in hand than you" (Beza), "if an opponent controls more
   // creatures than you" (Sunset Revelry), "if you have more life than an opponent" (Feudkiller's Verdict), "if you control more

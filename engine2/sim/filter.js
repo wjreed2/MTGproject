@@ -1923,7 +1923,9 @@ function evalRd(g, rd, ctx, src) {
       const v = o.def.mv || 0; return rd.parity ? (v % 2 === 1) === (rd.parity === 'odd') : CMP[rd.cmp](v, rd.n);
     }
     case 'is': {
-      const o = rd.who === 'self' ? src : rd.who === 'host' ? src && src.attachedTo : rd.who === 'exiled' ? exiledOf(ctx) : itOf(g, ctx, src);
+      let o = rd.who === 'self' ? src : rd.who === 'host' ? src && src.attachedTo : rd.who === 'exiled' ? exiledOf(ctx) : itOf(g, ctx, src);
+      // T165: "that land is …": the candidate of that type (the event's land when the ability targeted a nonland card)
+      if (rd.of && o && o.def && !o.def.types.has(rd.of)) { const alt = [ctx && ctx.evt && ctx.evt.obj, ctx && ctx.obj].find(x => x && x.def && x.def.types.has(rd.of)); if (alt) o = alt; }
       if (!o) return rd.who === 'host' || (rd.who === 'exiled' && ctx && (ctx.exiled || ctx.exiledWay)) ? false : undefined;
       // T22: a permanent that has just left the battlefield is read as it last existed there (608.2h: Infernal Vessel's "if it
       // wasn't a Demon", a Demon by a resolved effect)

@@ -209,6 +209,8 @@ function classify(e, rd, w, at, def, a) {
     const upTo = /\bup to (two|three|four|five|seven|\d+)\b/.exec(w);
     rd.form = 'put'; rd.pool = 'hand'; rd.anyNum = /\bany number of\b/.test(w); rd.k = upTo ? (num(upTo[1]) || ({ seven: 7 })[upTo[1]]) : 1; rd.upTo = !!upTo;
     rd.tapped = /\btapped\b/.test(w) || /onto the battlefield tapped/.test(at);
+    // T165: "... onto the battlefield tapped and attacking [that opponent]" (Kaalia of the Vast): it joins the combat (508.4)
+    if (/\bonto the battlefield tapped and attacking\b/.test(w)) rd.attacking = 'src';
     // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): the source itself (pool self_hand)
     if (/^(?:\{[^}]*\}: )?put this card from your hand onto the battlefield\.?$/.test(w || at) && f.or_self && a && a.kind === 'activated') { rd.pool = 'self_hand'; return; }
     if (/\b(?:each player|each opponent|who received)\b/.test(w)) { rd.form = 'unread'; rd.unread = 'each player puts: ' + w; }

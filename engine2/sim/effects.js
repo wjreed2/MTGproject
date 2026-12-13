@@ -1233,7 +1233,8 @@ function setRetarget(g, pick) {
 // T156: also a TARGETED keyword grant whose object names only noncreature permanent types ("Target permanent gains hexproof and
 // indestructible", Blacksmith's Skill): a Sol Ring is a legal target, and the grant must land on it (before, creatures only: nothing)
 const permWide = e => { const f = e && e.target && e.target.object; const ts = ((f && f.types) || []).map(x => String(x).toLowerCase());
-  return !!(f && ts.length && (f.all ? ts.includes('permanent') : !ts.includes('creature') && ts.every(x => /^(permanent|artifact|enchantment|land|planeswalker|battle)$/.test(x)))); };
+  return !!(f && ts.length && (f.all ? ts.includes('permanent') : ts.some(x => /^(permanent|artifact|enchantment|land|planeswalker|battle)$/.test(x)) && ts.every(x => /^(creature|permanent|artifact|enchantment|land|planeswalker|battle)$/.test(x)))); };
+// (T165: "Target artifact or creature gains indestructible" (Reroute Systems): a noncreature artifact is a legal target too)
 /**
  * Where put_counter's counters go, for the forms whose "on what" the reader named (rd.onto): this permanent, the permanent
  * the trigger is about, what the effect before it targeted or made, or targets (chosen on the stack: a move's "second
@@ -7411,6 +7412,9 @@ function tapUntap(g, e, ctx, rd, picks, verb) {
   // T160: "Untap all attacking creatures and goad them" (Take the Bait): "them" is every creature the clause named, tapped
   // or not (the goad found no ctx.last and goaded nothing)
   if (!rd.removeCombat && / and [a-z]+ (?:them|it)\b/.test(String(rd.words || ''))) ctx.last = picks.filter(o => o && o.zone === 'battlefield');
+  // T165: "Untap target creature. It gets +1/+0 and gains indestructible until end of turn" (Moment of Valor): the next
+  // sentence's "it" is the creature this one targeted (ctx.aimed, as an anaphor reads it; the pump did nothing)
+  else if (!rd.removeCombat && isTargeted(e) && /^it\b/i.test(String((ctx.next && ctx.next.text) || '').trim()) && !(ctx.aimed && ctx.aimed.length)) ctx.aimed = picks.filter(o => o && o.zone === 'battlefield');
   if (tapped.length) g.note(`    tap ${tapped.slice(0, 4).map(o => (o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name).join(', ')}${tapped.length > 4 ? ' and ' + (tapped.length - 4) + ' more' : ''}${freeze ? ' (stays tapped through the next untap)' : ''}`);
   if (untapped.length) g.note(`    untap ${untapped.slice(0, 4).map(o => (o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name).join(', ')}${untapped.length > 4 ? ' and ' + (untapped.length - 4) + ' more' : ''}`);
   return did || (freeze && picks.length > 0);
@@ -8231,6 +8235,11 @@ function makeTokens(g, def, n, rd, ctx, base) {
 }
 /** A token put onto the battlefield attacking (508.4): attacking the player its source attacks (or the attacked player of the
  * event); `each` (an index) = one per living opponent, attacking that player. */
+// T165: "return target … card from your graveyard to your hand. If …, you may return that … card to the battlefield instead"
+// (Emeria Shepherd): the replacement moves the card the first one targeted (its own target is the anaphor "that … card")
+function SAME_GY_CARD(e, one) {
+  return e.op === 'return_from_gy' && one.op === 'reanimate' && !!(one.target && one.target.object && /^that\b/i.test(String(one.target.object.text || '')));
+}
 function attackAs(g, o, each, ctx) {
   o.attacking = true; g.combat.attackers.push(o);
   if (!g.attackPlan) return;
@@ -9259,6 +9268,7 @@ function putOf(g, e, ctx, rd, f) {
       g.note(`    put ${pick.def.name} onto the battlefield`);
       pick.putBy = ctx.src;                         // "if it wasn't put onto the battlefield with this ability" (Kodama of the East Tree)
       g.move(pick, 'battlefield', { tapped });
+      if (rd.attacking && g.combat && pick.zone === 'battlefield' && g.isCreature(pick)) attackAs(g, pick, null, ctx);   // T165 (508.4)
     }
     ctx.last = picks.filter(o => o.zone === 'battlefield');   // "That creature gains haste. Sacrifice the creature at the beginning of the next end step." (Sneak Attack)
     return true;
@@ -10610,8 +10620,8 @@ function runList0(g, list, ctx) {
         // "Target creature gets +2/+2. If …, that creature gets +4/+4 instead" (Might of Old Krosa): the replacement, with no
         // target of its own, acts on what this one chose.
         const picks = ctx.picked && ctx.picked.get(e), one = nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0] : nx;
-        if (picks && picks.length && e.target && (!one.target || (one.rd && one.rd.samePick)) && one.op === e.op) {   // (T27: "counter that spell instead": read/counter_spell.js samePick)
-          const sub = Object.assign({}, one, { target: e.target }), rep = one === nx ? sub : Object.assign({}, nx, { sub: [sub] });
+        if (picks && picks.length && e.target && (!one.target || (one.rd && one.rd.samePick) || SAME_GY_CARD(e, one)) && (one.op === e.op || SAME_GY_CARD(e, one))) {   // (T27: "counter that spell instead": read/counter_spell.js samePick)
+          const sub = Object.assign({}, one, { target: e.target }, SAME_GY_CARD(e, one) ? { rd: Object.assign({}, rdGy(one, ctx), { form: 'pick' }) } : {}), rep = one === nx ? sub : Object.assign({}, nx, { sub: [sub] });
           ctx.picked.set(sub, picks); (ctx.announced = ctx.announced || new Set()).add(sub); ctx.replaceNext = { from: nx, to: rep };
           if (COV.COV.on) COV.alias(sub, one);
         }
