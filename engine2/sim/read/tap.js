@@ -80,11 +80,18 @@ function classify(e, rd, w0, at, a, def) {
   // one target per opponent, each among that opponent's permanents (eachOpp; effects.js tapPicks)
   { const m = /^for each opponent, (tap up to one target (?:untapped )?(?:artifact or creature|creature or land|nonland permanent|permanent|artifact|creature|land)) that (?:player|opponent) controls$/.exec(w);
     if (m && nounOf(m[1])) return set('target', { whose: 'opp', eachOpp: true, upTo: true, n: 1, filter: nounOf(m[1]) }); }
+  // T147: "tap this creature unless you pay 1 life / {3} / {E} / sacrifice another creature" (Carnophage, Heavyweight Demolisher,
+  // Electrozoa, Apocalypse Demon): the effect's condition is that "unless" and effects.js run pays it (UNLESS_COST / unlessPick,
+  // the controller's choice) before the tap; the tap itself is the words before it
+  { const B = require('./branch'), cond = lc(e.condition && e.condition.text).replace(/\.$/, ''), um = / unless you [^,]+$/.exec(w);
+    if (um && cond && cond === um[0].trim() && (B.UNLESS_COST.test(cond) || B.unlessPick(cond))) { w = w.slice(0, um.index).replace(/^at the beginning of [^,]+, /, ''); rd.unlessRun = true; } }
   if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bpiles?\b|\bwhere x is\b|\bactivates? a mana ability\b|\bdidn'?t attack\b|\bhas the greatest\b/.test(w)) return unread(w);
   // "you may tap N untapped <kind> you control" (no target): an optional choice of your own as it resolves
-  { const m = /^(?:you may )?tap (\w+|any number of) untapped ([a-z ,/]+?) you control$/.exec(w);
+  // (T147: "another untapped Merfolk you control" / "two other untapped creatures you control", Meanders Guide, Gravelgill
+  // Scoundrel, Tidal Terror: never this permanent, which own_choice never offers)
+  { const m = /^(?:you may )?tap (\w+|any number of|another)(?: other)? untapped ([a-z ,/]+?) you control$/.exec(w);
     if (m && !/\btarget\b/.test(m[0])) {
-      const n = m[1] === 'any number of' ? 'any' : m[1] === 'x' ? 'x' : num(m[1]);   // (T27: "you may tap X untapped Myr you control", Myr Battlesphere: X is how many are tapped, ctx.x)
+      const n = m[1] === 'any number of' ? 'any' : m[1] === 'x' ? 'x' : m[1] === 'another' ? 1 : num(m[1]);   // (T27: "you may tap X untapped Myr you control", Myr Battlesphere: X is how many are tapped, ctx.x)
       if (n == null) return unread(w);
       const kind = m[2].replace(/s$/, '').replace(/ies$/, 'y');
       const filt = { creature: { types: ['creature'] }, artifact: { types: ['artifact'] }, land: { types: ['land'] }, 'artifacts and/or creature': { types: ['artifact', 'creature'] }, 'artifact and/or creature': { types: ['artifact', 'creature'] } }[kind]
