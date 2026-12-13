@@ -240,6 +240,8 @@ function interpretText(text) {
   // else any other player's (no player bound: a static, an AI estimate)
   eat(/\b(that player(?: or that planeswalker's controller)? controls|they control)\b/g, (g, o) => { const b = g.thatBound; if (b && !b.dead && b.game) return (o.home || g) === b.game;   // (g may be the object's own game: F.matches(o.home, ...), so the bound player decides alone)
     return g.isForeign ? g.isForeign(o) : !!o.oppOwned; });
+  // T199: "each permanent you control but don't own" (Staff of Eden, The Horus Heresy): on your battlefield, taken from its owner
+  eat(/\byou control but don'?t own\b/g, (g, o) => o.zone === 'battlefield' && (g.bf || []).includes(o) && !!o.stolen);   // (Game#takeControl: the taken permanent's stand-in, o.stolen)
   eat(/\b(an opponent controls|you don'?t control|your opponents control)\b/g, (g, o) => (g.isForeign ? g.isForeign(o) : !!o.oppOwned));
   eat(/\b(?:an? |another )?(?:creature|artifact) or vehicles?\b/g, null);   // RF3: the type gate in matches() reads it (creature, or a Vehicle)
   eat(/\bnon-?legendary\b/g, (g, o) => !o.def.isLegendary);

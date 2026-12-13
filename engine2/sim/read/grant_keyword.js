@@ -278,6 +278,10 @@ function read(e, a, def) {
   if ((rd.kw === 'lifelink' || rd.kw === 'deathtouch') && kind === 'static') {
     const m = /^(?:(white|blue|black|red|green) )?(instant and sorcery|instant|sorcery) spells you control have (lifelink|deathtouch)\.?$/i.exec(at.replace(/\s*\(.*$/, '').trim());
     if (m && m[3].toLowerCase() === rd.kw) { rd.form = 'spell_kw'; rd.spell = { type: m[2].toLowerCase(), non: null, from: null }; if (m[1]) rd.spell.colors = [{ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1].toLowerCase()]]; return (e.rd = rd); }
+    // T199: "<Lesson|Arcane|Trap|Adventure> spells you control have lifelink" (Lo and Li: the data splits "Noble creatures ... and
+    // Lesson spells ..." into two grants; the spell half was 'plain', permanents only, so the Lesson never had lifelink): spell.sub
+    const ms = !m && /^(lesson|arcane|trap|adventure|omen|chorus) spells you control have (lifelink|deathtouch)\.?$/i.exec(text.replace(/\s*\(.*$/, '').trim());
+    if (ms && ms[2].toLowerCase() === rd.kw) { rd.form = 'spell_kw'; rd.spell = { type: null, non: null, sub: ms[1].toLowerCase(), from: null }; return (e.rd = rd); }
   }
   if ((rd.kw === 'convoke' || rd.kw === 'improvise' || rd.kw === 'delve') && kind === 'static') {
     const m = /^(?:(non)?(creature|artifact|enchantment|instant|sorcery|instant and sorcery) )?spells you cast(?: from (exile|your graveyard|your hand))? have (convoke|improvise|delve)\.?$/i.exec(at.replace(/\s*\(.*$/, ''));
@@ -574,6 +578,9 @@ function read(e, a, def) {
       if (sm && !/^(creature|permanent|land|artifact)$/i.test(sm[2])) rd.subject = { sub: sm[2][0].toUpperCase() + sm[2].slice(1).toLowerCase() };
     }
   }
+  // T199 detector: a static grant to SPELLS left 'plain' gives the keyword to permanents only (Lo and Li's Lesson half was counted
+  // verified that way): the effect's own words name spells as its subject and no spell form above read it
+  if (rd.form === 'plain' && kind === 'static' && /^(?:[a-z]+ )*?spells you (?:control|cast) (?:have|has)\b/i.test(text)) rd.unread = 'keyword granted to spells, read as permanents: ' + text;
   return (e.rd = rd);
 }
 
