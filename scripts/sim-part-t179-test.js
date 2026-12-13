@@ -9,6 +9,8 @@
 //    permanents they control" / "all creatures they control not chosen this way". The caster chooses (pilot / human chooseSpared).
 //  - read/restriction.js lock attack_cap atSelf: "No more than one creature can attack <this permanent> each combat"
 //    (Table#attackCapWhy counts attackers at that permanent; capAttackers sends the extra one at the player).
+//  - read/trigger_leave.js + trigger_exiled.js: "When ~ dies or is put into exile while its power is 4 or greater" (Syr Vondam):
+//    the head's tail is the data's lk_power condition, checked by Game on the object as it last existed.
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e.
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -103,6 +105,49 @@ row('The Eternal Wanderer: at most one creature attacks it each combat; the seco
   check(L + ': e attacks d with two: allowed', T.attackCapWhy(E, new Map([[g2, opD], [r2, opD]]), new Map()) === '');
   noGap(H, L);
 });
+
+// Syr Vondam: another creature of yours dies or is exiled -> +1/+1 counter and 1 life; it dies / is exiled with power >= 4 -> destroy
+row('Syr Vondam: grows when another creature of its controller dies or is exiled; leaving with power 4+ destroys a nonland permanent, with power 3 nothing', (H, a, d, e, L) => {
+  const v = H.put(a + ':Syr Vondam, Sunstar Exemplar'), gob = H.put(a + ':Raging Goblin'), hg = H.put(a + ':Hill Giant');
+  H.put(d + ':Hill Giant'); H.put(e + ':Raging Goblin');
+  const life0 = H.G(a).you.life;
+  H.G(a).destroy(gob); H.settle();
+  check(L + ': Goblin died: one counter, +1 life', H.ctr(a + ':Syr Vondam, Sunstar Exemplar') === 1 && H.G(a).you.life === life0 + 1, [H.ctr(a + ':Syr Vondam, Sunstar Exemplar'), H.life()]);
+  H.G(a).move(hg, 'exile'); H.settle();
+  check(L + ': Hill Giant exiled: two counters, +2 life', H.ctr(a + ':Syr Vondam, Sunstar Exemplar') === 2 && H.G(a).you.life === life0 + 2, [H.ctr(a + ':Syr Vondam, Sunstar Exemplar'), H.life()]);
+  H.G(e).destroy(H.ref(e + ':Raging Goblin').o); H.settle();
+  check(L + ': e\'s creature dying does not grow it', H.ctr(a + ':Syr Vondam, Sunstar Exemplar') === 2 && H.G(a).you.life === life0 + 2);
+  check(L + ': power 4', H.pt(a + ':Syr Vondam, Sunstar Exemplar') === '4/4', H.pt(a + ':Syr Vondam, Sunstar Exemplar'));
+  H.G(a).destroy(v); H.settle();
+  check(L + ': died with power 4: d\'s Hill Giant destroyed', !H.bf(d).includes('Hill Giant') && H.z(d, 'graveyard').includes('Hill Giant'), [H.bf(d), H.bf(e)]);
+  noGap(H, L);
+});
+row('Syr Vondam: exiled with power 4+ destroys; dies with power 2 does nothing', (H, a, d, e, L) => {
+  const v = H.put(a + ':Syr Vondam, Sunstar Exemplar'); v.counters = Object.assign({}, v.counters, { '+1/+1': 2 }); H.G(a).dirty();
+  H.put(d + ':Hill Giant'); H.put(e + ':Hill Giant');
+  H.G(a).move(v, 'exile'); H.settle();
+  const gone = [d, e].filter(s => !H.bf(s).includes('Hill Giant'));
+  check(L + ': exiled with power 4: one opposing Hill Giant destroyed', gone.length === 1, [H.bf(d), H.bf(e)]);
+  noGap(H, L);
+  const H2 = mk({ me: ALL, op: ALL, op2: ALL }, { ai: true, cards });
+  const v2 = H2.put(a + ':Syr Vondam, Sunstar Exemplar'); H2.put(d + ':Hill Giant'); H2.put(e + ':Hill Giant');
+  H2.G(a).destroy(v2); H2.settle();
+  check(L + ': died with power 2: nothing destroyed', H2.bf(d).includes('Hill Giant') && H2.bf(e).includes('Hill Giant'), [H2.bf(d), H2.bf(e)]);
+  noGap(H2, L + ' (power 2)');
+});
+
+{
+  const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards }); const L = 'Syr Vondam [person]';
+  try {
+    const v = H.put('me:Syr Vondam, Sunstar Exemplar'); v.counters = Object.assign({}, v.counters, { '+1/+1': 2 }); H.G('me').dirty();
+    H.put('op:Hill Giant'); H.put('op2:Raging Goblin');
+    H.ans.targets = 'Raging Goblin';
+    H.G('me').destroy(v); H.settle();
+    check(L + ': the person was asked for the target', H.asked.some(q => /Raging Goblin/.test(q) && /Hill Giant/.test(q)), H.asked);
+    check(L + ': op2\'s Raging Goblin destroyed (my choice), op\'s Hill Giant stays', !H.bf('op2').includes('Raging Goblin') && H.bf('op').includes('Hill Giant'), [H.bf('op'), H.bf('op2')]);
+    noGap(H, L);
+  } catch (err) { check(L + ': ran', false, err.stack.split('\n').slice(0, 3).join(' ')); }
+}
 
 console.log(`sim-part-t179: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
