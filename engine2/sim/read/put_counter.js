@@ -206,6 +206,12 @@ function read(e, a, def, where, ptext, prev) {
   let obj = (e.target && e.target.object) || null;
   const formula = lc(e.n && e.n.formula);
   where = where || (a && a.kind === 'replacement' ? 'replacement' : '');
+  // T181: "When you next cast a creature spell this turn, that creature enters with two additional +1/+1 counters on it" (Yuna,
+  // Grand Summoner's mana ability, Summon: Fenrir, Kumano Faces Kakkazan): a delayed trigger on your next spell of that kind this
+  // turn (603.7); the spell is marked and enters with them (effects.js put_counter, Game#cast nextCastCounters, Game#_entered)
+  { const NW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+    const m = /^when you next cast an? (creature|artifact|enchantment|noncreature|permanent) spell this turn, (?:that creature|that permanent|it) enters with (an|a|one|two|three|four|five) additional (\+1\/\+1|[a-z]+) counters? on it$/.exec(t);
+    if (m) { rd.form = 'next_cast'; rd.spellType = m[1]; rd.n = NW[m[2]]; rd.kind = m[3]; if (e.condition && /^when you next cast an? [a-z]+ spell this turn$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; return rd; } }   // (the data's condition: the head restated)
   // T39: "return it to the battlefield with one fewer <kind> counter on it" (Nine-Lives Familiar): the data's counter step after
   // the return; the return puts them on as it enters (read/reanimate.js rd.fewer; effects.js withCountersOf: the number it had
   // as it last left the battlefield, minus one)

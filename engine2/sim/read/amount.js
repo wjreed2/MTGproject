@@ -197,7 +197,9 @@ function family(s) {
   if (/^(?:the number of |for each )?differently named lands you control$/.test(s)) return { what: 'count', count: 'namedLands', whose: 'you', t25: true };
   // T22: 'the number of counters it had on it' (Felisa: "whenever a nontoken creature you control dies"): the dies event's
   // creature as it last existed (608.2h; Game#move lastCounters), every kind
-  if (/^the number of counters it had on it$/.test(s)) return { what: 'count', count: 'diedCounters', t22: true };
+  // (T181: "if it had one or more counters on it, you may put that number of +1/+1 counters on target creature", Yuna, Grand
+  // Summoner: the data's formula names the counters put, "that number" is the number it had, every kind)
+  if (/^the number of counters it had on it$/.test(s) || /^that number of \+1\/\+1 counters$/.test(s)) return { what: 'count', count: 'diedCounters', t22: true };
   // T22: 'the amount of excess damage dealt to that creature this way' (Hell to Pay): what the damage before it dealt beyond
   // lethal (120.4a; effects.js ctx.excessDealt)
   if (/^(?:the amount of )?(?:the )?excess damage dealt to (?:that|the) creature this way$/.test(s)) return { what: 'count', count: 'excessWay', t22: true };
