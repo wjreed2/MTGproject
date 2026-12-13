@@ -81,6 +81,18 @@ const LOCKS = [
   // T93: "Your opponents can't cast spells during combat" (Marisi), "Players can't cast spells during combat" (Basandra): no
   // casting while the active player is in a combat phase (506.1). Table#cantCastWhy.
   [/(?:^|\n|\. )(your opponents|players) can'?t cast spells during combat\.?(?:$|\n)/i, m => ({ kind: 'no_combat_cast', all: /^players/i.test(m[1]) || undefined })],
+  // T150: "During combat, players can't cast instant spells or activate abilities that aren't mana abilities." (Hand to Hand):
+  // the combat lock above for a kind of spell (types) and, with the second half, non-mana activations (Table#cantActivateWhy).
+  [/(?:^|\n|\. )during combat, (your opponents|players) can'?t cast ((?:instant |creature |noncreature |sorcery )?)spells( or activate abilities that aren'?t mana abilities)?\.?(?:$|\n)/i, m => ({ kind: 'no_combat_cast', all: /^players/i.test(m[1]) || undefined, types: m[2] ? [lc(m[2]).trim()] : undefined, acts: m[3] ? 'nonmana' : undefined })],
+  // T150: "Players can cast spells [and activate abilities] only during their own turns." (Dosan the Falling Leaf, City of
+  // Solitude): no casting (and no activating, mana abilities included: 605.1a) while another player is the active player.
+  // T150: "As long as this creature is attacking, defending player can't cast spells." (Wardscale Dragon): binds only the player
+  // this permanent attacks while it attacks (508.5a; Table#cantCastWhy asks it directly, never through the locksOn cache).
+  [/(?:^|\n)as long as (?:this creature|~) is attacking, defending player can'?t cast spells\.?(?:$|\n)/i, () => ({ kind: 'no_cast_defending', whileAttacking: true })],
+  [/(?:^|\n|\. )players can cast spells( and activate abilities)? only during their own turns\.?(?:$|\n)/i, m => ({ kind: 'own_turn', all: true, acts: !!m[1] || undefined })],
+  // T150: "Players can't cast spells from graveyards or activate abilities of cards in graveyards." (Ashes of the Abhorrent): the
+  // zone lock (cast_from) plus activations of cards in that zone (Table#zoneActBanWhy).
+  [/(?:^|\n|\. )players can'?t cast spells from graveyards or activate abilities of cards in graveyards\.?(?:$|\n)/i, () => ({ kind: 'cast_from', from: ['graveyard'], all: true, actsFrom: 'graveyard' })],
   // T93: "Each opponent can't cast noncreature spells with mana value greater than the number of lands that player controls"
   // (Lavinia): counted on the caster's own battlefield as the spell is cast.
   [/(?:^|\n|\. )each opponent can'?t cast noncreature spells with mana value greater than the number of lands that player controls\.?(?:$|\n)/i, () => ({ kind: 'mv_lands', types: ['noncreature'] })],
@@ -143,6 +155,9 @@ const LOCKS = [
   // (attackerSpec) when they would block an attacker the card's controller controls. Table#canBlock / cantBlockWhy. A line
   // with an "unless" (Heat Wave's nonblue line) does not match and stays unread.
   [/(?:^|\n|\. )([a-z0-9 ,']+?) can'?t (?:attack you (?:or planeswalkers you control )?or )?block creatures you control\.(?:$|\n| )/i, m => { const spec = attackerSpec(m[1]); return spec ? { kind: 'no_block_yours', spec, words: m[0].replace(/^(?:\n|\. )/, '').trim() } : null; }],
+  // T150: "<colour> creatures can't block." (Razorjaw Oni: every player's creatures that fit, its own too): Table#canBlock /
+  // cantBlockWhy. Only a colour or non-colour subject (a bare "Creatures can't block." is read as a granted keyword: Bedlam).
+  [/(?:^|\n|\. )((?:white|blue|black|red|green|non(?:white|blue|black|red|green)) creatures) can'?t block\.(?:$|\n| )/i, m => { const spec = attackerSpec(m[1]); return spec ? { kind: 'no_block_all', all: true, spec, words: m[0].replace(/^(?:\n|\. )/, '').trim() } : null; }],
   // P54j: "Creatures with islandwalk can be blocked as though they didn't have islandwalk" (Undertow, Gosta Dirk, Lord Magnus's two
   // lines, Great Wall, Quagmire, Crevasse, Deadfall, Ur-Drago) and "Creatures with landwalk abilities can be blocked as though they
   // didn't have those abilities" (Staff of the Ages): every player's blocks ignore that landwalk (Table#walkOk, read/keyword.js
@@ -986,7 +1001,7 @@ function printed(def) {
     mayNotUntap: mnu || undefined,
     // (a sentence under "As long as …" is a conditional lock: not read here, so Conqueror's Flail no longer silences opponents unequipped)
     locks: (() => { const lines = (staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')).split(/\n|(?<=\.) /);
-      const ls = locksIn(lines.filter(x => (!/^as long as\b/i.test(x.trim()) || /^as long as you'?re the monarch, [^.]* can'?t attack you\b/i.test(x.trim()) || SELF_STATE_TAX.test(x.trim()) || selfTappedCap(x.trim(), def))).join('\n'));
+      const ls = locksIn(lines.filter(x => (!/^as long as\b/i.test(x.trim()) || /^as long as you'?re the monarch, [^.]* can'?t attack you\b/i.test(x.trim()) || /^as long as (?:this creature|~) is attacking, defending player can'?t cast spells\.?$/i.test(x.trim()) || SELF_STATE_TAX.test(x.trim()) || selfTappedCap(x.trim(), def))).join('\n'));
       // T73: "As long as this Equipment is attached to a creature, <lock>" (Conqueror's Flail): the lock with `attached`, which
       // Table#locksOn applies only while the Equipment is attached
       for (const x of lines) if (ATTACHED_LOCK.test(x.trim())) for (const l of locksIn(x.trim().replace(ATTACHED_LOCK, ''))) ls.push(Object.assign({}, l, { attached: true }));
@@ -1244,7 +1259,8 @@ function lockCard(r, def) {
   }
   const text = String(r.text || ''), t = lc(text).trim();
   // (an attack tax's own "unless their controller pays {N} [for each of those creatures]" is the lock's words, not a condition)
-  if (/\b(?:as long as|if|unless|during combat|this way|with the same name)\b/.test(t.replace(/^(?:your opponents|players) can'?t cast spells with the same name as (?:the exiled card|a card exiled with [^.]+)\.?$/, '').replace(/\bunless (?:its|their) controller pays \{\d+\}(?: for each of those creatures)?/, ''))) return { unread: text };
+  // (T150: a whole "… during combat" lock sentence is the lock's words, not a condition: Basandra, Hand to Hand)
+  if (/\b(?:as long as|if|unless|during combat|this way|with the same name)\b/.test(t.replace(/^as long as this creature is attacking, defending player can'?t cast spells\.?$/, '').replace(/^(?:(?:your opponents|players) can'?t cast spells during combat|during combat, (?:your opponents|players) can'?t cast (?:[a-z]+ )?spells(?: or activate abilities that aren'?t mana abilities)?)\.?$/, '').replace(/^(?:your opponents|players) can'?t cast spells with the same name as (?:the exiled card|a card exiled with [^.]+)\.?$/, '').replace(/\bunless (?:its|their) controller pays \{\d+\}(?: for each of those creatures)?/, ''))) return { unread: text };
   const ls = locksIn(text), have = (rdr(def).locks || []).map(l => l.kind);
   if (!ls.length || !ls.every(l => have.includes(l.kind))) return { unread: text };
   return { form: 'lock', locks: ls.map(l => l.kind) };
@@ -1678,6 +1694,10 @@ function cardRead(r, def) {
   let rd = Object.assign({ key, k }, (k === 'other' || k === 'cast_timing') && actDup(r, def) ? { form: 'by', by: 'activated', timing: null } : fn ? fn(r, def) : { unread: 'kind not read: ' + (r.text || '') });
   // (only where the kind's own reader leaves it unread: a reading it already has stays as it was)
   if (rd.unread && (kl || mnu)) rd = Object.assign({ key, k }, kl ? { form: 'by', by: 'keyword:' + kl } : { form: 'by', by: 'printed' });
+  // T150: an entry of another kind whose whole sentence is a table lock the card's printed rules hold (Razorjaw Oni's cant_block
+  // "Black creatures can't block."): read as that lock (lockCard), only where the kind's own reader leaves it unread
+  if (rd.unread && k !== 'players_cant' && k !== 'max_one_spell' && def && def.rdr) {   // (def.rdr built: printed() itself reads entries)
+  const lk = lockCard(r, def); if (lk && !lk.unread) rd = Object.assign({ key, k }, lk); }
   Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false });
   return rd;
 }

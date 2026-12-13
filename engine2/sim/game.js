@@ -8233,6 +8233,7 @@ class Game {
     const rd = RA.read(rec.a, obj.def);
     if (obj.zone !== (rd.zone === 'command' ? 'command' : 'graveyard') || (this.table && this.table.splitSecond())) return null;    // split second (702.61a)
     if (rd.zone === 'command' && obj.home !== undefined && obj.stolen) return null;
+    if (this.table && this.table.zoneActBanWhy(this, obj)) return null;   // T150: Ashes of the Abhorrent (lock actsFrom)
     if (RKW.maxSpeedOff(this, obj.def, rec)) return null;   // K6b: max speed, from the graveyard too (702.178b)
     if (rd.unread) { this.skip(obj.def.name, 'ability cost not modelled: ' + rd.unread); return null; }
     // "Activate only as a sorcery" (Renew, Kheru Goldkeeper), "only during your upkeep", "only once each turn": as on the battlefield.
@@ -8297,6 +8298,7 @@ class Game {
     const grantEnc = [];
     for (const src of this.bf) { const m = /each ([a-z]+) creature card in your graveyard has encore \{?x\}?, where x is its mana value/i.exec(src.def.text || ''); if (m) grantEnc.push(m[1].toLowerCase()); }
     for (const obj of this.you.graveyard) for (const kind of ['unearth', 'encore', 'eternalize', 'embalm']) {
+      if (this.table && this.table.zoneActBanWhy(this, obj)) break;   // T150: activated abilities of cards in graveyards (lock actsFrom)
       let p = obj.def.keywords.get(kind);
       if (kind === 'unearth' && obj.def.keywords.has('unearth')) { const ur = RKW.kw(obj.def, 'unearth'); p = ur ? ur.cost : null; }   // P50: its printed cost, read/keyword.js (unread: never)
       let parts = null;
