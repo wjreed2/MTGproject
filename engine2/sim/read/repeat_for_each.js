@@ -59,6 +59,12 @@ function readWords(s, e, a, kind, def) {
   if (e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && sub.length === 1 && sub0.op === 'pump' && sub0.pump) return { form: 'shares_type' };
   if (e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim())) return { form: 'tempted' };
   if (!s) return null;
+  // T190 (Lim-Dûl's Vault): "As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in
+  // any order, then look at the top five cards of your library." after "Look at the top five cards of your library.": a loop the
+  // controller stops (effects.js 'pay_look'); its steps are run here, the data's sub is not
+  if ((m = /^as many times as you choose, you may pay (\w+) life, put those cards on the bottom of your library in any order, then look at the top (\w+) cards of your library$/.exec(s)) && a && (a.effects || []).some(x => x && x.op === 'look_at' && x !== e)) {
+    const N = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }, life = N[m[1]] || +m[1], n = N[m[2]] || +m[2];
+    if (life > 0 && n > 0) return { form: 'pay_look', life, n }; }
   // T29 (Demonic Junker): "for each player, destroy up to one target creature that player controls": one destroy with a target
   // per player, all chosen as it goes on the stack (read/destroy.js form per_player, Dismantling Wave's), run once
   if (/^for each (?:player|opponent), destroy up to one target [a-z ]+? that player controls$/.test(s) && sub.length === 1 && sub0.op === 'destroy' && !sub0.text && sub0.target && sub0.target.up_to && sub0.target.n_targets === 1) return { form: 'once' };

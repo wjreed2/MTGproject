@@ -608,7 +608,7 @@ class Game {
       if (KEYWORDS_SPELLED.has(k)) { if (!keywordSpelled(d, k)) this.skip(name, 'keyword: ' + k); continue; }   // run from the card data's own ability (cards.js)
       // Plot with no plot cost of its own: a card that makes others plotted ("it becomes plotted"); those read are in PLOT_READ.
       if (k === 'monstrosity' && !d.monstrosityRead) { this.skip(name, 'keyword: monstrosity (' + (d.monstrosityRead === false ? 'the ability\'s other words are not read' : 'no Monstrosity ability read') + ')'); continue; }
-      if (k === 'plot' && !d.plot) { if (!PLOT_READ.has(d.name)) this.skip(name, 'keyword: plot (makes a card plotted in a way not modelled)'); continue; }
+      if (k === 'plot' && !d.plot) { if (!PLOT_READ.has(d.name) && !RKW.plotByExile(d)) this.skip(name, 'keyword: plot (makes a card plotted in a way not modelled)'); continue; }
       if (k === 'hexproof from' && require('./read/keyword').hexFrom(d).length) continue;   // T96: read (read/keyword.js) and played by effects.js hexFromBlocks
       // T96: K5/K6b keywords whose printed line read/keyword.js reads (an unread one is recorded above) and the kernel plays:
       // transmute (transmuteRecords' hand ability), graft (Game#_entered), mayhem (Game#mayhemOk / #castable)

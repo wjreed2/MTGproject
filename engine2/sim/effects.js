@@ -2674,6 +2674,16 @@ const OPS = {
       return any;
     }
     // "Shuffle Blue Sun's Zenith into its owner's library": the spell itself, as it finishes resolving (cast, ctx.selfTuck)
+    if (rd.form === 'looked_last') {                                               // T190: Lim-Dûl's Vault
+      if (ctx.announcing) return false;
+      const lib = g.you.library, cs = [].concat(ctx.last || []).filter(o => o && lib.includes(o));
+      for (const o of cs) lib.splice(lib.indexOf(o), 1);
+      g.shuffle(lib);
+      let ord = cs; if (cs.length > 1 && g.pilot.chooseOrder) { const o = g.pilot.chooseOrder(g, cs.slice(), 'library_top'); if (o && o.length === cs.length && o.every(x => cs.includes(x))) ord = o; }
+      lib.unshift(...ord);
+      g.note(`    shuffles, then puts the ${cs.length} cards looked at last on top`);
+      return true;
+    }
     if (rd.form === 'self_spell') { if (ctx.spell && ctx.src && ctx.src.zone === 'stack') { ctx.selfTuck = { pos: rd.pos, nth: rd.nth }; return true; } return false; }
     // "When Vigor is put into a graveyard from anywhere, shuffle it into its owner's library": the card, if it is still there
     if (rd.form === 'self_gy') {
@@ -4861,6 +4871,7 @@ const OPS = {
     const text = e.text || '';
     const rd = GA.of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
     switch (rd.form) {
+      case 'in_shape': return ctx.announcing ? false : !!(ctx.shapeDid && ctx.shapeDid.size);   // T190: part of a change_type shape (layers.js)
       case 'by': return false;                                        // a copy's own words (Choreographed Sparks: copyStackSpell)
       case 'spell_gains': return spellGains(g, ctx, rd.kw, rd.n);     // T24: Ojer Pakpatiq's "it gains rebound"
       case 'card_suspend': {                                          // T171: Delay's "it gains suspend" (read/grant_ability.js)
@@ -5927,6 +5938,23 @@ const OPS = {
     // the forms runList acts on itself (shares_type, colour_counter, removed_ctl_token) never reach here
     if (rd.form === 'by') { if (ctx.announcing) return false; return skip(g, ctx, 'repeat_for_each read by ' + rd.by + ': not run here'); }
     const sub0 = (e.sub || [])[0];
+    if (rd.form === 'pay_look') {                                                 // T190: Lim-Dûl's Vault
+      if (ctx.announcing) return false;
+      // each time: pay the life (119.4: only with that much life), the cards seen go to the bottom (any order), look at the next
+      // ones. The controller stops (pilot.chooseMay; the AI: until it sees a nonland card it can cast, at most once per pass of
+      // the library, and never below 6 life)
+      const lib = g.you.library; let looked = [].concat(ctx.last || []).filter(o => o && lib.includes(o)), times = 0;
+      const castableSoon = cs => cs.some(o => !o.def.isLand && (o.def.mv || 0) <= g.bf.filter(x => x.def.isLand).length + 1);
+      const want = () => g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, `pay ${rd.life} life, put the ${looked.length} cards on the bottom and look at the next ${rd.n}`) : (!castableSoon(looked) && g.you.life - rd.life >= 6);
+      while (looked.length && g.you.life >= rd.life && times * rd.n < lib.length && want()) {
+        times++; g.note(`    pay ${rd.life} life`); g.loseLife(rd.life);
+        for (const o of looked) g.move(o, 'library', { bottom: true });
+        looked = lib.slice(0, rd.n); g.looked(looked, 'library', g);
+      }
+      ctx.last = looked; ctx.amount = times;
+      g.note(`    pays ${rd.life} life ${times} time${times === 1 ? '' : 's'}; the last ${looked.length} cards looked at kept`);
+      return true;
+    }
     if (rd.form === 'token_fight_each') {                                         // T175: Ezuri's Predation
       if (ctx.announcing) return false;
       const foes = g.livingOpps().flatMap(p => (p.game ? p.game.bf.filter(o => p.game.isCreature(o)) : []));
@@ -7219,7 +7247,8 @@ function shapeOp(g, e, ctx, rdOver) {
   const lock = v => {
     if (v == null || typeof v === 'number') return v;
     if (v === 'x') return Math.max(0, ctx.x != null ? ctx.x : (src && src.xPaid) || 0);
-    if (v.q) { if (/^its mana value$/.test(v.q)) return v; const n = F.quantity(g, { kind: 'variable', formula: v.q }, ctx, null); return n == null || !Number.isFinite(n) ? NaN : n; }
+    if (v.q) { if (/^its mana value$/.test(v.q) || v.cda) return v;   // (T190: a quoted characteristic-defining size counts as it applies, 604.3)
+      const n = F.quantity(g, { kind: 'variable', formula: v.q }, ctx, null); return n == null || !Number.isFinite(n) ? NaN : n; }
     return NaN;
   };
   let one = sp;
@@ -7796,6 +7825,7 @@ function exileBy(g, e, ctx, rd) {
       if (item.copy || item.obj.isCopy) { g.note(`    ${item.obj.def.name} (a copy) is exiled and ceases to exist`); return true; }
       h.move(item.obj, 'exile', { commanderExile: true }); ctx.last = [item.obj]; ctx.removed = item.obj; ctx.thatController = h;
       g.note(`    exile ${h === g ? '' : h.name + "'s "}${item.obj.def.name} from the stack`);
+      if (rd.plot && item.obj.zone === 'exile') (item.obj.home || h).plot(item.obj, ctx.src && ctx.src.def.name);   // T190: "It becomes plotted." (Aven Interrupter)
       return true;
     }
     case 'library': {

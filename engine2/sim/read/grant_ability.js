@@ -691,6 +691,9 @@ function read(e, a, def, where) {
   a = a || {};
   const key = String(e.text || '') + '|' + String(a.text || '').length + '|' + (where || '') + '|' + ((def && def.name) || '');
   if (e.rd && (e.rd.key === key || !where || e.rd.by === 'copy_spell')) return e.rd;   // (a copy's own words: read/copy_spell.js)
+  // T190: words that are part of what a permanent becomes (read/change_type.js marks it inShape: a quoted characteristic-defining
+  // P/T, layers.js applies it as the shape's size)
+  if (e.inShape) { const rd = { key, standing: false, st: null, form: 'in_shape', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // A static ability of a permanent stands while the permanent does; everything else resolves (a spell's effects are
   // filed as a static ability of the card too).
   const standing = (where === 'statics' || (!where && a.kind === 'static')) && !!def && !!def.isPermanent;

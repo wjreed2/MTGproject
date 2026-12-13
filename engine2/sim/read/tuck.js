@@ -66,6 +66,9 @@ function classify(e, rd, w0, at, a, def) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // T190: "Then shuffle and put the last cards you looked at this way on top in any order." (Lim-Dûl's Vault): the cards the look
+  // (and the repeat's looks, read/repeat_for_each.js 'pay_look') saw last (ctx.last): the library shuffled, then they go on top
+  if (/^(?:then )?shuffle and put the last cards you looked at this way on top(?: of your library)? in any order$/.test(w) && a && (a.effects || []).some(x => x && x.op === 'look_at')) return set('looked_last', { pos: 'top', order: 'any' });
   if (/^the rest on the bottom of their library in a random order$/.test(w) && require('./reveal').VASTLANDS.test(lc(at).replace(/\s+/g, ' '))) return set('by', { by: 'reveal' });   // T175: Explore the Vastlands (read/reveal.js each_top_pick)
   if (/^if that spell is countered this way\b/.test(cond) || / instead of into (?:that player'?s|its owner'?s|their|his or her) graveyard$/.test(w)) { const p = posOf(w, e); return set('by', Object.assign({ by: 'counter' }, p || { pos: null })); }
   // T174: "If you don't cast it, put it on the bottom of your library" after "reveal / look at the top card of your library"

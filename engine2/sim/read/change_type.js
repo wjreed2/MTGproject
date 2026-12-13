@@ -44,9 +44,11 @@ function singular(w, known) {
 function sentences(text) {
   const quotes = [];
   let t = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/[“”]/g, '"');
-  t = t.replace(/"[^"]*"/g, q => { quotes.push(q.slice(1, -1)); return 'Q' + (quotes.length - 1); });
+  // (T190: a quote that ends its own sentence ("… with haste and "This creature's … you control." It's still a land.") ends the
+  // outer one too: the next capitalised word starts a new sentence)
+  t = t.replace(/"[^"]*"/g, q => { quotes.push(q.slice(1, -1)); return 'Q' + (quotes.length - 1) + (/[.!]$/.test(q.slice(1, -1).trim()) ? '\u0001' : ''); });
   const out = [];
-  for (const line of t.split(/\n+/)) for (const s of line.split(/(?<=[.!])\s+(?=[A-Z0-9{+−\-"Q])/)) { const x = s.replace(/\s+/g, ' ').trim(); if (x) out.push(x); }
+  for (const line of t.split(/\n+/)) for (const s of line.split(/(?<=[.!\u0001])\s+(?=[A-Z0-9{+−\-"Q])/)) { const x = s.replace(/\u0001/g, '').replace(/\s+/g, ' ').trim(); if (x) out.push(x); }
   return { list: out, quotes };
 }
 
@@ -391,13 +393,21 @@ function readAbility(a, def) {
       // half that the card data holds as a restriction of its own, with those very words, is that effect's to read
       for (const x of sibs) { if (x === e || x.op !== 'restriction' || !x.text) continue; const t = lc(x.text).replace(/[.]+$/, '').trim(), i = t.length > 8 ? lc(c).indexOf(t) : -1; if (i > 0 && /(?:,? and|,)\s*$/.test(c.slice(0, i))) c = (c.slice(0, i).replace(/(?:,? and|,)\s*$/, '') + c.slice(i + t.length)).trim(); }
       // an odd word in what the sentence DOES is not ours; in whom it is about (the filter, the card data's) or in "where X is …" it is
-      { const lcC = lc(c).replace(/q\d+/g, ' ').replace(/^[a-z' ]{3,30} — /, '').replace(e.condition ? /^as long as [^,]+, / : /^\u0000/, '').replace(/, where x is [^.]+/, ' ').replace(/power and (?:base )?toughness each equal to its mana value/, 'power and toughness each equal to that').replace(/ named [^,.]+\.?$/, ' '), vm = / (?:becomes?|is|are|has|have|loses?|gains?)\b/.exec(lcC.replace(/ that (?:isn't|aren't|is not|are not) an? [a-z]+/, ''));
+      { const lcC = lc(c).replace(/q\d+/g, ' ').replace(a && a.kind === 'triggered' ? /^when(?:ever)? [^,]+, (?=target |each |all |it |~ |this )/ : /^\u0000/, '').replace(/^[a-z' ]{3,30} — /, '').replace(e.condition ? /^as long as [^,]+, / : /^\u0000/, '').replace(/, where x is [^.]+/, ' ').replace(/power and (?:base )?toughness each equal to its mana value/, 'power and toughness each equal to that').replace(/ named [^,.]+\.?$/, ' '), vm = / (?:becomes?|is|are|has|have|loses?|gains?)\b/.exec(lcC.replace(/ that (?:isn't|aren't|is not|are not) an? [a-z]+/, ''));
         const pred = vm && /\b(target|each|all|creatures|lands|permanents|artifacts)\b/.test(lcC.slice(0, vm.index)) ? lcC.slice(lcC.indexOf(vm[0])) : lcC;
         if (ODD.test(pred)) { firstWords = firstWords || c; continue; } }
       let r = null;
       try { r = readClause(c, quotes, pickData(e, list), a, def, sents.length === 1 ? a.text : (/^until /i.test(sents[idx]) ? sents[idx] : "")); } catch (err) { if (process.env.RD_DEBUG) console.error(err); r = null; }
       if (!r) { firstWords = firstWords || c; continue; }
       used.set(idx, e);
+      // T190: a quoted characteristic-defining P/T ("becomes a creature with haste and "This creature's power and toughness are
+      // each equal to the number of lands you control."", Druid Class): the size of what it becomes (layers.js counts it as it
+      // applies; 604.3 / 613.4a); the grant_ability effect the data files beside it for those words is this change's
+      if (r.sp.quoted && !r.sp.pt && ((r.sp.types || {}).add || []).includes('creature')) for (const q of r.sp.quoted.slice()) {
+        const qm = /^this creature's power and toughness are each equal to (the number of [a-z ]+?)\.?$/i.exec(String(q).trim()); if (!qm) continue;
+        const gx = sibs.find(x => x.op === 'grant_ability' && lc(x.text || '').replace(/[.]+$/, '').trim() === lc(q).replace(/[.]+$/, '').trim()); if (!gx) continue;
+        r.sp.pt = { p: { q: lc(qm[1]), cda: true }, t: { q: lc(qm[1]), cda: true } }; r.sp.quoted = r.sp.quoted.filter(x => x !== q); if (!r.sp.quoted.length) r.sp.quoted = null;
+        Object.defineProperty(gx, 'inShape', { value: true, enumerable: false, writable: true, configurable: true }); }
       if (r.sp.quoted && !sibs.some(x => x.op === 'grant_ability')) { put(e, { unread: 'gives an ability in quotes: ' + c.slice(0, 90), _t: T }); done = true; break; }   // grant_ability's (P24)
       r.sp.quoted = null;
       // the keywords of "… creature with haste" are part of the change (its duration, its timestamp): the grant_keyword effects
