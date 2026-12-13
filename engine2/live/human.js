@@ -794,6 +794,7 @@ function makeHumanPilot(D) {
         g.loseLife(w.life);
         return true;
       }
+      if (w.words) return D.yesno({ what: 'unless', card: ctx && ctx.src, text: `${name}: ${w.words}? (otherwise it is sacrificed)`, dflt: true });   // T192: cumulative upkeep's action (cards.js)
       return false;
     },
     chooseAnyTarget(g, ctx, w) { return D.chooseAnyTarget(g, ctx, w); },

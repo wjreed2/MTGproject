@@ -502,9 +502,20 @@ function mayHaveYouDrawBranch(def) {
     });
   }
 }
+// T194: "Attacking tokens you control have flying." (Starry-Eyed Skyrider) filed with the whole subject as the grant's condition
+// ("attacking tokens you control", which filter.condition cannot answer): the condition is the object's state "Attacking", as
+// Elderfang Venom's data has it (Game#_chars asks it of each object; the subject's other words are the static's filter)
+function attackingSubjectCond(def) {
+  for (const a of def.abilities || []) {
+    const m = a && a.kind === 'static' && Array.isArray(a.effects) && /^attacking ([a-z ]+?) you control (?:have|has|gain|gains)\b/i.exec(String(a.text || '').trim());
+    if (!m) continue;
+    a.effects = a.effects.map(e => (e && e.op === 'grant_keyword' && e.condition && String(e.condition.text || '').trim().toLowerCase() === 'attacking ' + m[1].toLowerCase() + ' you control' ? Object.assign({}, e, { condition: Object.assign({}, e.condition, { text: 'Attacking' }) }) : e));
+  }
+}
 function castOptions(def, entry) {
   def.opt = {};
   spreeBranches(def);
+  attackingSubjectCond(def);
   enterChoiceBranch(def);
   mayHaveYouDrawBranch(def);
   altKeywordOptions(def);
@@ -1367,6 +1378,62 @@ function keywordTriggers(def) {
         if (yes) { g.loseLife(life, { pay: true }); g.note(`    pay ${life} life (cumulative upkeep) for ${s.def.name}`); } else { g.note('    cumulative upkeep not paid'); g.sacrifice(s); }
         return;
       }
+      // T192: an action paid once for each age counter (read/keyword.js act). The person is asked (human.js chooseUnless: the
+      // pick, the discard, or yes/no with w.words); the AI pays while it is cheap. Not paid (or not payable): sacrificed.
+      if (rc && rc.act) {
+        const n = c.age || 0, P = g.isHuman && g.pilot.chooseUnless ? g.pilot : null, ctx1 = { src: s };
+        const unpaid = () => { g.note('    cumulative upkeep not paid'); g.sacrifice(s); };
+        if (rc.act === 'sac') {
+          const is = o => rc.kind === 'permanent' || (rc.kind === 'creature' ? g.isCreature(o) : rc.kind === 'land' ? !!o.def.isLand : o.def.types.has(rc.kind));
+          const cands = g.bf.filter(o => o.zone === 'battlefield' && is(o));
+          let picks = null;
+          if (cands.length >= n) {
+            if (P) picks = P.chooseUnless(g, ctx1, { pick: { act: 'sacrifice', n }, cands, text: `unless you sacrifice ${n} ${rc.kind}${n > 1 ? 's' : ''}` });
+            else { const others = cands.filter(o => o !== s); if (others.length >= n && n <= 2) picks = (g.pilot.chooseSacrifice(g, others, n, s) || []).filter(o => others.includes(o)).slice(0, n); }
+          }
+          if (!picks || picks.length < n) return unpaid();
+          for (const o of picks) { g.note(`    sacrifices ${o.def.name} (cumulative upkeep)`); g.sacrifice(o); }
+          return;
+        }
+        if (rc.act === 'discard') {
+          if (g.you.hand.length < n) return unpaid();
+          if (P) { if (!P.chooseUnless(g, ctx1, { discard: n, text: `unless you discard ${n} card${n > 1 ? 's' : ''}, sacrifice it` })) unpaid(); return; }   // (human.js discards)
+          if (n > 2) return unpaid();
+          for (const o of (g.pilot.chooseDiscard(g, n, s) || []).filter(o => o.zone === 'hand').slice(0, n)) { g.note(`    discards ${o.def.name} (cumulative upkeep)`); g.discard(o); }
+          return;
+        }
+        if (rc.act === 'self_m1') {
+          const yes = P ? P.chooseUnless(g, ctx1, { words: `put ${n} -1/-1 counter${n > 1 ? 's' : ''} on it`, text: '' }) : g.chars(s).toughness - n >= 1;
+          if (!yes) return unpaid();
+          g.addCounter(s, '-1/-1', n); g.dirty(); g.note(`    ${s.def.name}: ${n} -1/-1 counter${n > 1 ? 's' : ''} (cumulative upkeep)`);
+          return;
+        }
+        // T194: draw / add mana / exile the top card / flip a coin, once for each age counter. A payment needs what it uses
+        // (cards in the library to exile); drawing from an empty library is allowed (704.5b). The AI keeps it while cheap.
+        if (rc.act === 'draw' || rc.act === 'add' || rc.act === 'exile_top' || rc.act === 'coin') {
+          const what = rc.act === 'draw' ? `draw ${n} card${n > 1 ? 's' : ''}` : rc.act === 'add' ? 'add ' + Array(n).fill('{' + rc.colour + '}').join('') : rc.act === 'exile_top' ? `exile the top ${n} card${n > 1 ? 's' : ''} of your library` : `flip ${n} coin${n > 1 ? 's' : ''}`;
+          if (rc.act === 'exile_top' && g.you.library.length < n) return unpaid();
+          const yes = P ? P.chooseUnless(g, ctx1, { words: what, text: '' }) : rc.act === 'draw' ? n <= 2 && g.you.library.length > n + 5 : rc.act === 'exile_top' ? n <= 3 && g.you.library.length > n + 10 : true;
+          if (!yes) return unpaid();
+          if (rc.act === 'draw') { g.draw(n); g.note(`    draws ${n} (cumulative upkeep)`); }
+          else if (rc.act === 'add') { for (let i = 0; i < n; i++) g.you.pool.push(rc.colour); g.note(`    adds ${what.slice(4)} (cumulative upkeep)`); }
+          else if (rc.act === 'exile_top') { for (let i = 0; i < n; i++) { const o = g.you.library[0]; if (o) g.move(o, 'exile'); } g.note(`    exiles the top ${n} (cumulative upkeep)`); }
+          else for (let i = 0; i < n; i++) require('./filter').flipCoins(g, {}, s);
+          return;
+        }
+        if (rc.act === 'opp_life') {
+          const opps = g.livingOpps();
+          const yes = opps.length && (P ? P.chooseUnless(g, ctx1, { words: `have an opponent gain ${rc.num} life, ${n} time${n > 1 ? 's' : ''}`, text: '' }) : n * rc.num <= 4);
+          if (!yes) return unpaid();
+          for (let i = 0; i < n; i++) {   // each payment: an opponent of your choice
+            const live = g.livingOpps(); if (!live.length) break;
+            const p = (g.pilot.choosePlayerFor ? g.pilot.choosePlayerFor(g, live, `gains ${rc.num} life`, ctx1) : null) || live[0];
+            (p.game || p).gainLife(rc.num); g.note(`    ${p.game ? p.game.name : 'an opponent'} gains ${rc.num} life (cumulative upkeep)`);
+          }
+          return;
+        }
+        return unpaid();
+      }
       const total = { generic: each.generic * c.age, pips: [], mv: each.mv * c.age };
       for (let i = 0; i < c.age; i++) total.pips.push(...each.pips);
       // Kept while it is cheap: up to two mana a turn.
@@ -1481,7 +1548,7 @@ const PREDEF_TOKENS = {
 // "Flanking, protection from white, haste" -> "flanking"): '' when every item is a keyword the token has. Protection from a
 // quality is the token's text (table.js protTexts reads it); toxic / firebending N are kwParams'; ward {N} only when read.
 function kwRest(text, def) {
-  const items = TOKEN_KEYWORDS.map(k => k.replace(/ /g, '\\s+')).concat(['protection from (?:white|blue|black|red|green|everything|artifacts|creatures)(?:,? (?:and )?from (?:white|blue|black|red|green|artifacts|creatures))*', 'toxic \\d+', 'firebending \\d+'], def.keywords.has('ward') ? ['ward \\{[^}]+\\}'] : []);
+  const items = TOKEN_KEYWORDS.map(k => k.replace(/ /g, '\\s+')).concat(['protection from (?:white|blue|black|red|green|everything|artifacts|creatures)(?:,? (?:and )?from (?:white|blue|black|red|green|artifacts|creatures))*', 'toxic \\d+', 'firebending \\d+'], def.keywords.has('crew') ? ['crew \\d+'] : [], def.keywords.has('ward') ? ['ward \\{[^}]+\\}'] : []);
   const re = new RegExp('(^|[.;,\\n]\\s*|\\band\\s+)(?:it has |has |with )?(?:' + items.join('|') + ')(?=\\s*(?:[.;,\\n]|\\band\\b|$))', 'gi');
   // (an Aura's / Equipment's "gets +1/+1 and has trample" and a copy's "with vigilance and menace" keep their keywords: whole)
   if (/\b(?:enchanted|equipped) creature\b|^copy of\b/i.test(String(text || '').trim())) return String(text).trim();
@@ -1524,6 +1591,9 @@ function tokenDef(spec) {
     colors: spec.colors || [], keywords: new Map(TOKEN_KEYWORDS.filter(k => text.includes(k)).map(k => [k, null])),
     abilities: [], restrictions: [], additional: [], alternative: [], otherFaces: [], ...tl,
   };
+  // T192: crew N (702.122) as one of the token's keyword items ("flying, crew 3"; a Vehicle token "with crew 1"): Game#crew
+  // runs it from def.crew (finishDef; read/keyword.js reads the item)
+  { const cr = /(?:^|[,;]\s*|\band\s+)crew (\d+)\.?\s*(?=[,;]|$)/i.exec(String(spec.abilities_text || '').replace(/\([^)]*\)/g, '').trim()); if (cr && /\bvehicle\b/i.test(spec.types || '')) def.keywords.set('crew', cr[1]); }
   let tokAbs = spec.abilities_text ? tokenAbilities(spec.abilities_text) : [];
   // One triggered or activated ability in the granted-ability grammar ("Whenever you cast a noncreature spell,
   // this token deals 1 damage to each opponent."): compiled from its text.
@@ -1547,6 +1617,10 @@ function tokenDef(spec) {
       if (ab) tokAbs = ab; else kwUnbuilt = rem;
     }
   }
+  // T194: "This token can't block or be blocked by non-Spirit creatures." (Realm of Koh, Hei Bai, Lost in the Spirit World): the
+  // two rules of the sentence as the card entries read/restriction.js blkCard / attCard read (Table#canBlock)
+  { const nb = /^this token can'?t block or be blocked by (non-[a-z]+ creatures)\.?$/i.exec(String(spec.abilities_text || '').trim());
+    if (nb && !tokAbs) { const t1 = "This creature can't block or be blocked by " + nb[1] + '.'; def.restrictions.push({ kind: 'cant_block', text: t1 }, { kind: 'cant_be_blocked', text: t1 }); tokAbs = []; } }
   if (/\bthis token can'?t attack or block alone\b/i.test(spec.abilities_text || '')) def.restrictions.push({ text: "This creature can't attack alone." }, { text: "This creature can't block alone." });   // (one rule each: read/restriction.js cardRead reads one side per line)
   if (tokAbs && tokAbs.length) def.abilities = tokAbs;
   if (spec._predefAbilities) def.abilities = spec._predefAbilities.map(a => JSON.parse(JSON.stringify(a)));
