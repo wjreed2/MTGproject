@@ -107,6 +107,19 @@ const ROWS = [
     H.cast(a + ":Ezuri's Predation");
     return a + ' ' + nl(a) + ' | ' + d + ' ' + nl(d) + ' | ' + e + ' ' + nl(e) + ' dragon damage ' + (H.ref(e + ':Shivan Dragon').o || {}).damage; },
     (a, d, e) => a + ' Wind Drake,Phyrexian Beast | ' + d + '  | ' + e + ' Shivan Dragon dragon damage 4'],
+  // Tergrid, God of Fright: "Whenever an opponent sacrifices a nontoken permanent or discards a permanent card, you may put that
+  // card from a graveyard onto the battlefield under your control."
+  ['Tergrid: an opponent sacrifices Hill Giant to my Diabolic Edict, then discards Sol Ring and Lightning Bolt to Mind Rot: Giant and Sol Ring are mine, the Bolt stays', (H, a, d) => {
+    H.put(a + ':Tergrid, God of Fright'); H.put(d + ':Hill Giant'); H.cast(a + ':Diabolic Edict', { aim: 'player:' + d });
+    const r1 = 'giant ' + (H.ref(a + ':Hill Giant').o ? 'mine' : 'not mine');
+    H.G(d).you.hand = []; H.put(d + ':Sol Ring', 'hand'); H.put(d + ':Lightning Bolt', 'hand'); H.cast(a + ':Mind Rot', { aim: 'player:' + d });
+    return r1 + ' | sol ring ' + (H.ref(a + ':Sol Ring').o ? 'mine' : 'not mine') + ' bolt in ' + d + ' graveyard ' + H.z(d, 'graveyard').includes('Lightning Bolt'); },
+    (a, d) => 'giant mine | sol ring mine bolt in ' + d + ' graveyard true'],
+  ['Tergrid: the controller\'s own sacrifice and discard do not trigger it', (H, a, d) => {
+    H.put(a + ':Tergrid, God of Fright'); H.put(a + ':Hill Giant'); H.cast(d + ':Diabolic Edict', { aim: 'player:' + a });
+    H.G(a).you.hand = []; H.put(a + ':Sol Ring', 'hand'); H.cast(d + ':Mind Rot', { aim: 'player:' + a });
+    return 'giant ' + H.G(a).you.graveyard.some(o => o.def.name === 'Hill Giant') + ' sol ring ' + H.G(a).you.graveyard.some(o => o.def.name === 'Sol Ring') + ' ' + H.bf(d).filter(n => /Giant|Sol Ring/.test(n)).length; },
+    () => 'giant true sol ring true 0'],
 ];
 const PERSON = [
   ['Desperate Ritual (person): I splice it onto Lava Spike and get {R}{R}{R}', () => {
@@ -150,6 +163,11 @@ PERSON.push(['The Black Gate (person): op and op2 tied at 40, I choose op2; my H
   const T = H.t, gi = H.ref('me:Hill Giant').o;
   return 'asked ' + H.asked.filter(q => /The Black Gate: choose an opponent \{op \| op2\}/.test(q)).length + ' op ' + T.canBlock(H.G('op'), H.ref('op:Serra Angel').o, H.G('me'), gi) + ' op2 ' + T.canBlock(H.G('op2'), H.ref('op2:Wind Drake').o, H.G('me'), gi) + (H.skips().length ? ' SKIP ' + H.skips().join('; ') : '');
 }, 'asked 1 op true op2 false']);
+PERSON.push(['Tergrid (person): op sacrifices Hill Giant to my Edict; I am asked and decline: it stays in op\'s graveyard', () => {
+  const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards }); H.put('me:Tergrid, God of Fright'); H.put('op:Hill Giant'); H.ans.yesno = false; H.ans.may = false; H.ans.reanimate = false;
+  H.cast('me:Diabolic Edict', { aim: 'player:op' });
+  return 'giant in op graveyard ' + H.z('op', 'graveyard').includes('Hill Giant') + ' asked ' + H.asked.filter(q => /Tergrid|Hill Giant/.test(q)).length + (H.skips().length ? ' SKIP ' + H.skips().join('; ') : '');
+}, 'giant in op graveyard true asked 1']);
 const only = process.env.ROW;
 let fails = 0, n = 0;
 for (const [name, act, want] of ROWS) {

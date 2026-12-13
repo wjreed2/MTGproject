@@ -3217,12 +3217,15 @@ class Game {
         const rdV0 = TLV.EVENTS.has(tr.event) && !rec.keyword ? TLV.read(rec, src.def) : null, rdV = rdV0 && !rdV0.kw ? rdV0 : null;
         if (rdV) {
           const event = event0 === 'put_into_graveyard' ? 'to_graveyard' : event0;    // (the card pass emits the data's event name)
-          if (!LEAVE_EVTS.has(event) || !evt.obj) continue;
+          // T175: "… sacrifices a nontoken permanent or discards a permanent card" (Tergrid): the discard half (rd.orDiscard)
+          const discHalf = rdV.orDiscard && event === 'discard' && !rdV.unread;
+          if (discHalf) { if (!onBf || !evt.obj || !evt.obj.def || !evt.obj.def.isPermanent || (rdV.who === 'opp' ? evt.controller !== 'opp' : rdV.who === 'you' ? evt.controller === 'opp' : false)) continue; }
+          else if (!LEAVE_EVTS.has(event) || !evt.obj) continue;
           if (rdV.unread) { this.skip(src.def.frontName || src.def.name, 'leaving trigger not read: ' + rdV.unread); continue; }
           if (rdV.delayed) continue;                                      // "when that creature dies this turn": effects.js whenDies
           if (rdV.later) continue;                                        // "whenever a creature dies this turn": only as armed (Game#armLater)
           if (!onBf && evt.obj !== src && !(rec.gy && src.zone === 'graveyard') && !src.emblem) continue;   // off the battlefield: only its own leaving (T16: an emblem's / a turn trigger's: any)
-          if (!TLV.fits(this, rdV, evt, src, F, event)) continue;
+          if (!discHalf && !TLV.fits(this, rdV, evt, src, F, event)) continue;
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
           const batch = evt.batch;
           // "Whenever one or more … die": once for things leaving together (603.2c), unless the effect counts them.
