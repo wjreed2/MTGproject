@@ -24,6 +24,8 @@
 //    your library. If you cast a spell this way, pay life equal to its mana value" (Game#rules castFrom via g.topTurn): Gwenom.
 //  - a trigger that works from exile ("if this card is exiled": read/branch.js self_in_exile, cards.js rec.ex, Game#_refresh) and
 //    read/play_from_zone.js pool 'self_exile' ("put it onto the battlefield attacking"): Senu, Keen-Eyed Protector.
+//  - rules.js compileGranted (token text: landfall / draw holders, a loyalty counter on each <Sub> you control); lock useGaps:
+//    a read Role is roles.js's; read/trigger_tap.js 'one or more nontoken <X> become tapped' (once per batch).
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e; person-seat
 // rows (me human) where the rules give a choice.
 const path = require('path');
@@ -295,6 +297,38 @@ row('Senu: not for a nonlegendary attacker, not while on the battlefield, not fo
   H2.turn(a, { attack: [[a + ':Isamaru, Hound of Konda', d]] });
   check(L + ': on the battlefield (not exiled): nothing', s2.zone === 'battlefield' && !s2.attacking && H2.G(d).you.life === 38, [s2.attacking, H2.G(d).you.life]);
   noGap(H, L); noGap(H2, L + ' (on the battlefield)');
+});
+// ── token abilities in the granted grammar (rules.js compileGranted): landfall / draw holders, "each Garruk you control"; Roles ──
+row('Token abilities: Chocobo Racetrack Bird, Teferi Spirit, Garruk Wolf; Monstrous Rage Role; only my own seat', (H, a, d, e, L) => {
+  H.put(a + ':Chocobo Racetrack'); H.put(a + ':Forest');
+  check(L + ': Bird 2/2 made', H.pt(a + ':Bird') === '2/2', H.pt(a + ':Bird'));
+  H.put(a + ':Plains');
+  check(L + ': my land: Bird 3/2 (and a second Bird)', H.pt(a + ':Bird') === '3/2' && H.G(a).bf.filter(o => o.isToken && o.def.name === 'Bird').length === 2, H.pt(a + ':Bird'));
+  H.put(d + ':Forest');
+  check(L + ': d\'s land: no Bird for d, mine unchanged', !H.G(d).bf.some(o => o.def.name === 'Bird') && H.pt(a + ':Bird') === '3/2');
+  H.put(a + ':Teferi, Temporal Pilgrim'); H.activate(a + ':Teferi, Temporal Pilgrim', 1, { loyalty: true });
+  const sp = H.G(a).bf.find(o => o.def.name === 'Spirit'); H.G(a).draw(1); H.settle();
+  check(L + ': I draw: Spirit gets a +1/+1 counter', !!sp && (sp.counters || {})['+1/+1'] === 1, sp && sp.counters);
+  H.G(d).draw(1); H.settle();
+  check(L + ': d draws: no counter', !!sp && (sp.counters || {})['+1/+1'] === 1);
+  H.put(a + ':Garruk, Cursed Huntsman'); const gk = H.ref(a + ':Garruk, Cursed Huntsman').o;
+  H.activate(a + ':Garruk, Cursed Huntsman', 0, { loyalty: true }); const l0 = gk.counters.loyalty;
+  H.G(a).destroy(H.G(a).bf.find(o => o.def.name === 'Wolf')); H.settle();
+  check(L + ': a Wolf dies: Garruk +1 loyalty', gk.counters.loyalty === l0 + 1, [l0, gk.counters.loyalty]);
+  const hg = H.put(a + ':Hill Giant'); H.cast(a + ':Monstrous Rage', { aim: hg });
+  check(L + ': Monstrous Rage: 6/4 trample', H.pt(a + ':Hill Giant') === '6/4' && H.kws(a + ':Hill Giant').includes('trample'), H.pt(a + ':Hill Giant'));
+  noGap(H, L);
+});
+row('Deeproot Pilgrimage: two nontoken Merfolk tapped together make one Merfolk; a token Merfolk or d\'s Merfolk make none', (H, a, d, e, L) => {
+  H.put(a + ':Deeproot Pilgrimage'); H.put(a + ':Merfolk Looter'); H.put(a + ':Silvergill Adept');
+  const toks = () => H.G(a).bf.filter(o => o.isToken && o.def.name === 'Merfolk');
+  const ms = H.G(a).bf.filter(o => /Looter|Adept/.test(o.def.name)); for (const o of ms) o.tapped = true; H.G(a).tappedNow(ms); H.settle();
+  check(L + ': one token', toks().length === 1, toks().length);
+  const t1 = toks()[0]; if (t1) { t1.tapped = true; H.G(a).tappedNow([t1]); H.settle(); }
+  check(L + ': token tapped: none', toks().length === 1);
+  H.put(d + ':Merfolk Looter'); const dm = H.ref(d + ':Merfolk Looter').o; dm.tapped = true; H.G(d).tappedNow([dm]); H.settle();
+  check(L + ': d\'s Merfolk: none', toks().length === 1 && !H.G(d).bf.some(o => o.isToken));
+  noGap(H, L);
 });
 person('Echoing Deeps: the person is offered the land cards of every graveyard and may decline', (H, L) => {
   H.G('op').move(H.find('op:Ancient Tomb'), 'graveyard'); H.G('op2').move(H.find('op2:Hill Giant'), 'graveyard');
