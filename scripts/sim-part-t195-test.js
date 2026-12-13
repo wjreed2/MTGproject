@@ -14,6 +14,9 @@
 //  - "Exile all creatures except those that share a creature type with a creature that convoked this spell" (read/exile.js
 //    convokeShare puts the exception on the filter; filter.js reads it with the spell's convokedWith; read/keyword.js counts
 //    convoke's line read). Everything Comes to Dust: before, convoke was unread (the exile would have taken every creature).
+//  - Paradigm's reminder filed as an alternative cost is the keyword's own line (read/cost.js KW_LINE; Game#castParadigm runs
+//    it), and "target player creates a token that's a copy of …" is the AI's own (effects.js PLAYER_SELF_OPS copy_permanent;
+//    before, the AI gave the copy to an opponent). Echocasting Symposium.
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a); a person-seat row for the "may".
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -148,6 +151,29 @@ person('Everything Comes to Dust, person convokes with Grizzly Bears and Llanowa
   check(L + ': convoked by both', sp && sp.convokedWith && sp.convokedWith.length === 2, sp && (sp.convokedWith || []).map(o => o.def.name));
   check(L + ': the Angel exiled', da.zone === 'exile');
   check(L + ': Bears and Elves stay at every seat', [ab, ae, db, ee].every(o => o.zone === 'battlefield'), [ab, ae, db, ee].map(o => o.zone));
+  noGap(H, L);
+});
+
+// -- Echocasting Symposium --
+const angels = (H, s) => H.G(s).bf.filter(o => o.def.name === 'Serra Angel').length;
+row('Echocasting Symposium: a copies its own Serra Angel (a 2nd Angel at a only), exiled; next turn the paradigm copy makes a 3rd', (H, a, d, e, L) => {
+  H.put(a + ':Serra Angel');
+  const sp = H.cast(a + ':Echocasting Symposium', { aim: a + ':Serra Angel' });
+  check(L + ': a has 2 Angels, d and e none', angels(H, a) === 2 && angels(H, d) === 0 && angels(H, e) === 0, [a, d, e].map(s => angels(H, s)));
+  check(L + ': the spell is exiled (paradigm)', sp && sp.zone === 'exile');
+  H.turn(a, {});
+  check(L + ': first main phase: the copy cast, 3 Angels at a', angels(H, a) === 3 && angels(H, d) === 0 && angels(H, e) === 0, [a, d, e].map(s => angels(H, s)));
+  check(L + ': the card stays in exile', sp.zone === 'exile');
+  noGap(H, L);
+});
+person('Echocasting Symposium, person targets op: op gets the token copy of my Angel; next turn the copy is declined', (H, L) => {
+  H.ans = { target_player: 'op', may_cast: false };
+  H.put('me:Serra Angel');
+  H.cast('me:Echocasting Symposium', { aim: 'me:Serra Angel' });
+  check(L + ': op has the Angel token, I keep mine', angels(H, 'op') === 1 && angels(H, 'me') === 1 && H.G('op').bf.find(o => o.def.name === 'Serra Angel').isToken, [angels(H, 'me'), angels(H, 'op')]);
+  H.turn('me', {});
+  check(L + ': the paradigm copy was offered', H.asked.some(q => /^may_cast: Cast Echocasting Symposium/.test(q)), H.asked);
+  check(L + ': declined: no new Angel', angels(H, 'me') === 1 && angels(H, 'op') === 1, [angels(H, 'me'), angels(H, 'op')]);
   noGap(H, L);
 });
 
