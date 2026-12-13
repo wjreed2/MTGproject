@@ -53,6 +53,8 @@ function interpretText(text) {
   { const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
     const lm = /,? as long as it is (?:an? )?(creature|artifact|land|enchantment|white|blue|black|red|green)$/.exec(rest);
     if (lm) { const w = lm[1]; eat(/,? as long as it is (?:an? )?(?:creature|artifact|land|enchantment|white|blue|black|red|green)$/, (g, o) => (CW[w] ? (o.def.colors || []).includes(CW[w]) : w === 'creature' ? (o.zone === 'battlefield' ? (o.home || g).isCreature(o) : !!o.def.isCreature) : o.def.types.has(w))); } }
+  // T195 (Everything Comes to Dust, read/exile.js convokeShare): src is the spell; its convokedWith (Game#cast) as they were paid
+  eat(/\bexcept those that share a creature type with a creature that convoked this spell\b/g, (g, o, src) => { const cv = (src && src.convokedWith) || [], os = subsOf(o.home || g, o); return !cv.some(c => { const cs = subsOf(c.home || g, c); return !!os.length && !!cs.length && (!!o.def.changeling || !!c.def.changeling || os.some(t => cs.includes(t))); }); });   // 702.73a
   eat(/\b(?:that|which) convoked (?:it|this spell|this creature)\b/g, (g, o, src) => !!(src && src.convokedWith && src.convokedWith.includes(o)));
   // P13b (shared qualifiers, read before the older eats that would take 'blocking' / 'blocked' / 'attached to' alone):
   { const turnOf = g => (g.table ? g.table.turnId() : g.turnKey);
@@ -1458,7 +1460,10 @@ function subsOf(g, obj) {
   LAYERS().fresh(g);
   const lt = obj.mods && obj.zone === 'battlefield' ? obj.mods.find(m => m.landType) : null;
   if (lt && obj.def.isLand) return [lt.landType];                 // 305.7: it is the chosen basic land type and no other land type
-  const d = obj.def, sw = obj.subSwap, base = sw ? d.subLc.filter(s => s !== sw.from) : d.subLc, ex = extraSubs(g, obj);
+  const d = obj.def, sw = obj.subSwap, ex = extraSubs(g, obj);
+  let base = sw ? d.subLc.filter(s => s !== sw.from) : d.subLc;
+  // T195 (Duplicant, read/set_pt.js rdImprint): the creature types of the last creature card exiled with it, and "still a <type>"
+  if (d.rdImprint && obj.zone === 'battlefield' && g.lastImprinted) { const im = g.lastImprinted(obj); if (im) base = im.def.subLc.concat(d.rdImprint.still && !im.def.subLc.includes(d.rdImprint.still) ? [d.rdImprint.still] : []); }
   // Maskwood Nexus: "The same is true for … creature cards you own that aren't on the battlefield" (read/change_type.js rdOffCreatures)
   if (obj.zone !== 'battlefield' && d.isCreature && !d.changeling) { const h = obj.home || g; if (h.bf && h.bf.some(x => x.def.rdOffCreatures && !x.faceDown && !x.phasedOut)) return require('./cards').everyType(base.concat(ex)); }
   return ex.length ? base.concat(ex) : base;
@@ -1510,6 +1515,7 @@ function evalRd(g, rd, ctx, src) {
     case 'self_auras': { if (!src) return undefined; const n = (g.table ? g.table.games : [g]).reduce((s, x) => s + x.bf.filter(o => o.attachedTo === src && o.def.isAura).length, 0); return CMP[rd.cmp](n, rd.n); }
     case 'ctl_commander': return g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.isCommander || !!(o.stolen && o.stolen.card && o.stolen.card.isCommander)) && rd.types.some(ty => ty === 'creature' ? g.isCreature(o) : o.def.types.has(ty)));
     case 'ctr_kinds': return new Set(g.bf.filter(o => g.isCreature(o)).flatMap(o => Object.entries(o.counters || {}).filter(([, v]) => v > 0).map(([k]) => k))).size >= rd.n;
+    case 'ctr_total': return g.bf.filter(o => rd.types.some(t => t === 'permanent' || (t === 'creature' ? g.isCreature(o) : (g.chars(o).types || o.def.types).has(t)))).reduce((n, o) => n + Object.values(o.counters || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0), 0) >= rd.n;   // T195 (read/branch.js)
     case 'exile_adventure': return g.you.exile.some(o => o.def.layout === 'adventure');   // a player's exile holds the cards they own
     case 'eq_named': return g.bf.some(o => o.def.isEquipment && lc(o.def.name) === rd.name && o.attachedTo && g.isCreature(o.attachedTo) && (o.attachedTo.home || g) === g);
     case 'p11_by': return g.p11ByKey === g.dmgKey();

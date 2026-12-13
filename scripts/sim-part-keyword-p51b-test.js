@@ -66,7 +66,12 @@ const tapped = (g, n) => g.bf.filter(o => o.def.name === n && o.tapped).length;
   for (const [n, k, ok] of READ) { const r = rd(n, k); check(`read: ${n} — ${k}${r && r.param ? ' for ' + r.param : ''}`, r && !r.unread && ok(r), r); }
   // what paid, referred back to: read only as a put_counter on ALL the creatures that convoked it (Venerated Loxodon) or "…connives"
   check('read: Venerated Loxodon / Lethal Scheme ("each creature that convoked it / this spell") are read', !rd('Venerated Loxodon', 'convoke').unread && !rd('Lethal Scheme', 'convoke').unread);
-  for (const [n, k] of [['Ancient Imperiosaur', 'convoke'], ['Everything Comes to Dust', 'convoke'], ['Zephyr Singer', 'convoke'], ['Soulflayer', 'delve']])
+  // T195: Everything Comes to Dust's "except those that share a creature type with a creature that convoked this spell" is read
+  // (read/exile.js convokeShare; played three seats in sim-part-t195-test.js)
+  { const r = rd('Everything Comes to Dust', 'convoke'), u = d.unique.find(x => x.name === 'Everything Comes to Dust');
+    const ex = u.abilities.flatMap(a => a.effects || []).find(e => e.op === 'exile' && /convoked this spell/i.test(e.text || ''));
+    check('read: Everything Comes to Dust — convoke read, the exile\'s exception on its filter', r && !r.unread && !!ex && require('../engine2/sim/read/exile').convokeShare(ex), r); }
+  for (const [n, k] of [['Ancient Imperiosaur', 'convoke'], ['Zephyr Singer', 'convoke'], ['Soulflayer', 'delve']])
     check(`read: ${n} — its line about what paid is not played: ${k} unread (a tail; the card is never verified)`, !!rd(n, k).unread, rd(n, k));
   check('read: "Affinity for widgets" (no such subtype) is unread', RKW.affinityOf('widgets') === null && RKW.affinityOf('green artifacts') === null);
 }

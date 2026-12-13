@@ -93,8 +93,17 @@ function cardFacts(def) {
   return f;
 }
 
+const CONVOKE_SHARE_TEXT = 'except those that share a creature type with a creature that convoked this spell';
+function convokeShare(e) {
+  const o = e && e.op === 'exile' && e.target && e.target.object;
+  return !!o && !!o.all && JSON.stringify(o.types || []) === '["creature"]' && (!o.text || o.text === CONVOKE_SHARE_TEXT) && /^exile all creatures except those that share a creature type with a creature that convoked this spell\.?$/i.test(String(e.text || '').trim());
+}
 function read(e, a, def, cl) {
   if (!e || e.op !== 'exile') return null;
+  // T195 (Everything Comes to Dust): "Exile all creatures except those that share a creature type with a creature that convoked
+  // this spell": the exception the data left in the words only goes on the filter (filter.js reads it with the spell's
+  // convokedWith; read/keyword.js convoke counts the line read)
+  if (convokeShare(e) && !e.target.object.text) e.target = Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { text: CONVOKE_SHARE_TEXT }) });
   const own = lc(e.text).replace(/\.$/, '');
   const at = lc(a && a.text);
   const key = own + '|' + at.length + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_from || '') + '|' + String((e.condition && e.condition.text) || '').length;
@@ -399,4 +408,4 @@ function untilTypeOf(w) {
   if (!any.length && !legendary && count === 1 && mvMax == null && !lessMv) return null;   // ("a nonland card": untilNonland)
   return Object.assign({ any: any.length ? any : null, legendary, nonland }, count !== 1 ? { count } : {}, mvMax != null ? { mvMax } : {}, lessMv ? { lessMv } : {});
 }
-module.exports = { parse, read, cardFacts, clausesOf, untilUnread };
+module.exports = { convokeShare, parse, read, cardFacts, clausesOf, untilUnread };

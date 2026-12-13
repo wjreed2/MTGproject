@@ -2201,6 +2201,7 @@ function convokedRefsRead(def, lines) {
   const effs = effectsOf(def);
   for (const l of refs) {
     if (/\beach creature that convoked this spell connives\b/i.test(l)) continue;
+    if (/\bexile all creatures except those that share a creature type with a creature that convoked this spell\b/i.test(l) && effs.some(e => require('./exile').convokeShare(e))) continue;   // T195: read/exile.js, filter.js
     const ok = /\bput an? [a-z0-9+\/ ]+ counters? on each creature that convoked it\.?$/i.test(l) && effs.some(e => e.op === 'put_counter' && e.target && e.target.object && e.target.object.all && /that convoked it/i.test(e.target.object.text || ''));
     if (!ok) return l;
   }
