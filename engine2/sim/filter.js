@@ -63,6 +63,9 @@ function interpretText(text) {
     // T181: "nonland permanents you own and control" (Yorion, Sky Nomad): controlled by the source's controller AND owned by
     // them (not a permanent of another player's it has gained control of: Game marks those o.stolen); "you own" alone stays neutral
     eat(/\byou (?:both )?own and control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) === me && !o.stolen; });
+    // T194: "creatures enchanted player controls" (Curse of Death's Hold, Overwhelming Splendor): controlled by the player the
+    // source Aura enchants (Game obj.enchantsPlayer, 303.4); an Aura enchanting no player matches nothing
+    eat(/\benchanted player controls\b/g, (g, o, src) => !!(src && src.enchantsPlayer) && (o.home || g) === src.enchantsPlayer);
     eat(/\battached to you\b/g, (g, o, src) => { const me = (src && src.home) || g; return !!o.enchantsPlayer && o.enchantsPlayer === me; });
     // "Creatures you control that are Zombies and/or tokens" (On Wings of Gold): of that subtype, or a token (either)
     { const zm = /\bthat are ([a-z]+?)s and\/or tokens\b/.exec(rest);

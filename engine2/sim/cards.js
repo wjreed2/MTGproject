@@ -1397,6 +1397,19 @@ function keywordTriggers(def) {
           g.addCounter(s, '-1/-1', n); g.dirty(); g.note(`    ${s.def.name}: ${n} -1/-1 counter${n > 1 ? 's' : ''} (cumulative upkeep)`);
           return;
         }
+        // T194: draw / add mana / exile the top card / flip a coin, once for each age counter. A payment needs what it uses
+        // (cards in the library to exile); drawing from an empty library is allowed (704.5b). The AI keeps it while cheap.
+        if (rc.act === 'draw' || rc.act === 'add' || rc.act === 'exile_top' || rc.act === 'coin') {
+          const what = rc.act === 'draw' ? `draw ${n} card${n > 1 ? 's' : ''}` : rc.act === 'add' ? 'add ' + Array(n).fill('{' + rc.colour + '}').join('') : rc.act === 'exile_top' ? `exile the top ${n} card${n > 1 ? 's' : ''} of your library` : `flip ${n} coin${n > 1 ? 's' : ''}`;
+          if (rc.act === 'exile_top' && g.you.library.length < n) return unpaid();
+          const yes = P ? P.chooseUnless(g, ctx1, { words: what, text: '' }) : rc.act === 'draw' ? n <= 2 && g.you.library.length > n + 5 : rc.act === 'exile_top' ? n <= 3 && g.you.library.length > n + 10 : true;
+          if (!yes) return unpaid();
+          if (rc.act === 'draw') { g.draw(n); g.note(`    draws ${n} (cumulative upkeep)`); }
+          else if (rc.act === 'add') { for (let i = 0; i < n; i++) g.you.pool.push(rc.colour); g.note(`    adds ${what.slice(4)} (cumulative upkeep)`); }
+          else if (rc.act === 'exile_top') { for (let i = 0; i < n; i++) { const o = g.you.library[0]; if (o) g.move(o, 'exile'); } g.note(`    exiles the top ${n} (cumulative upkeep)`); }
+          else for (let i = 0; i < n; i++) require('./filter').flipCoins(g, {}, s);
+          return;
+        }
         if (rc.act === 'opp_life') {
           const opps = g.livingOpps();
           const yes = opps.length && (P ? P.chooseUnless(g, ctx1, { words: `have an opponent gain ${rc.num} life, ${n} time${n > 1 ? 's' : ''}`, text: '' }) : n * rc.num <= 4);
@@ -1593,6 +1606,10 @@ function tokenDef(spec) {
       if (ab) tokAbs = ab; else kwUnbuilt = rem;
     }
   }
+  // T194: "This token can't block or be blocked by non-Spirit creatures." (Realm of Koh, Hei Bai, Lost in the Spirit World): the
+  // two rules of the sentence as the card entries read/restriction.js blkCard / attCard read (Table#canBlock)
+  { const nb = /^this token can'?t block or be blocked by (non-[a-z]+ creatures)\.?$/i.exec(String(spec.abilities_text || '').trim());
+    if (nb && !tokAbs) { const t1 = "This creature can't block or be blocked by " + nb[1] + '.'; def.restrictions.push({ kind: 'cant_block', text: t1 }, { kind: 'cant_be_blocked', text: t1 }); tokAbs = []; } }
   if (/\bthis token can'?t attack or block alone\b/i.test(spec.abilities_text || '')) def.restrictions.push({ text: "This creature can't attack alone." }, { text: "This creature can't block alone." });   // (one rule each: read/restriction.js cardRead reads one side per line)
   if (tokAbs && tokAbs.length) def.abilities = tokAbs;
   if (spec._predefAbilities) def.abilities = spec._predefAbilities.map(a => JSON.parse(JSON.stringify(a)));

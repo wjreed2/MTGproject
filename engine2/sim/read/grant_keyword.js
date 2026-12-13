@@ -269,6 +269,13 @@ function read(e, a, def) {
   // "Creature spells you cast have convoke" (Dazzling Theater), "Noncreature spells you cast from exile have convoke" (Party
   // Thrasher), "Nonartifact spells you cast have improvise" (Inspiring Statuary): a grant to spells (Game#spellKw): `spell`
   // = { type, non, from }
+  // T194: "[Red ]Instant and sorcery spells you control have lifelink / deathtouch" (Radiant Scrollwielder, Soulfire Grand Master,
+  // Pestilent Spirit, Firesong and Sunspeaker): the spells' damage keyword (Game#srcKw asks Game#spellKw while it is a spell).
+  // It was form 'plain' before, which gives keywords to permanents only: the spells never had it.
+  if ((rd.kw === 'lifelink' || rd.kw === 'deathtouch') && kind === 'static') {
+    const m = /^(?:(white|blue|black|red|green) )?(instant and sorcery|instant|sorcery) spells you control have (lifelink|deathtouch)\.?$/i.exec(at.replace(/\s*\(.*$/, '').trim());
+    if (m && m[3].toLowerCase() === rd.kw) { rd.form = 'spell_kw'; rd.spell = { type: m[2].toLowerCase(), non: null, from: null }; if (m[1]) rd.spell.colors = [{ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1].toLowerCase()]]; return (e.rd = rd); }
+  }
   if ((rd.kw === 'convoke' || rd.kw === 'improvise' || rd.kw === 'delve') && kind === 'static') {
     const m = /^(?:(non)?(creature|artifact|enchantment|instant|sorcery|instant and sorcery) )?spells you cast(?: from (exile|your graveyard|your hand))? have (convoke|improvise|delve)\.?$/i.exec(at.replace(/\s*\(.*$/, ''));
     // "Multicolored spells you cast have convoke" (Fallaji Wayfarer), "Legendary creature spells you cast have convoke" (We Ride at Dawn)
@@ -386,7 +393,11 @@ function read(e, a, def) {
     // the cards an earlier "if you do" exiled ("Each card exiled this way that doesn't have suspend gains suspend": Sinister
     // Concierge, The Wedding of River Song): runList does not reach this effect after that branch yet: unread, never guessed
     if (/\b(?:each card|cards) exiled this way\b/i.test(text || at)) { rd.unread = 'suspend granted to the cards exiled this way: ' + (text || at); return (e.rd = rd); }
-    rd.form = 'card_suspend'; return (e.rd = rd);
+    rd.form = 'card_suspend';
+    // T194: "If it doesn't have suspend, it gains suspend" (The Eleventh Doctor, The Parting of the Ways): a card that already has
+    // suspend keeps it (Game#hasSuspend either way), so the condition is this grant's own reading (as read/grant_ability.js says)
+    if (e.condition && /^if (?:it|that card) doesn'?t have suspend$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+    return (e.rd = rd);
   }
   // Cascade granted to spells (702.85c: each grant is its own instance; P41). A static: form 'spell_kw', `spell` = { type,
   // non, sub, commander, mvMin, from, first } (Game#spellKwCount: "Sliver spells you cast have cascade", "Commander spells you
