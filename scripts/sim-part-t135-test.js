@@ -22,7 +22,7 @@ const bfn = (H, a) => H.G(a).bf.map(o => o.def.name).sort().join('/');
 const life0 = H => ({ me: H.G('me').you.life, op: H.G('op').you.life, op2: H.G('op2').you.life });
 const lifeD = (H, a, L0) => { const d = NX[a], e = NX[d]; return 'dl ' + [a, d, e].map(s => H.G(s).you.life - L0[s]).join(','); };
 const others = (H, a) => S.filter(s => s !== a).map(s => 'h' + H.G(s).you.hand.length).join(',');
-const X = (H, a, n) => { H.G(a).pilot.chooseCostX = (g, o, verb, max) => Math.min(n, max); };
+const X = (H, a, n) => { H.G(a).pilot.chooseSpellCostX = (g, o, verb, max) => Math.min(n, max); };
 // an answer cast by the caster when the next seat casts Divination: 'cannot' or what it paid and what was countered
 const resp = (H, a, d, card, pre) => { const g = H.G(a); emptyHand(H, a); emptyHand(H, d); if (pre) pre(); const o = hand(H, a, card); let used = false, got = 'noresp';
   H.resp[a] = (gg, v) => { if (used || !v.top || v.top.g === gg) return null; used = true; pool(gg, 'UUC'); const i = gg.castable(o, 'hand'); got = i ? 'cast' : 'cannot'; if (!i) gg.you.pool.length = 0; return i ? { obj: o, info: i } : null; };
@@ -73,7 +73,7 @@ for (const [name, act, want] of ROWS) {
     if (got !== want) { fails++; console.log(`FAIL ${name} [caster ${a}]\n  want: ${want}\n  got:  ${got}`); }
   }
 }
-// The person's seat: asked for X (human.js chooseCostX), the answer is paid.
+// The person's seat: asked for X (human.js chooseSpellCostX), the answer is paid.
 {
   const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards });
   emptyHand(H, 'me'); for (const n of ['Opt', 'Brainstorm', 'Divination']) hand(H, 'me', n);

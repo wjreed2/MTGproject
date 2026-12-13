@@ -6124,7 +6124,7 @@ class Game {
   payCostX(rd, obj, info) {
     const cands = this.costXCands(rd, obj), max = cands.length, name = obj.def.name;
     const dflt = rd.verb === 'exile_gy' ? max : Math.min(max, rd.verb === 'sacrifice' ? 1 : 2);
-    let n = this.pilot.chooseCostX ? +this.pilot.chooseCostX(this, obj, rd.verb, max, dflt) : dflt;
+    let n = this.pilot.chooseSpellCostX ? +this.pilot.chooseSpellCostX(this, obj, rd.verb, max, dflt) : dflt;
     n = Math.max(0, Math.min(max, Number.isFinite(n) ? n : dflt));
     let picks = [];
     if (n && rd.verb === 'discard' && rd.random) { const h = cands.slice(); for (let j = 0; j < n; j++) picks.push(h.splice(Math.floor(this.rng() * h.length), 1)[0]); }
