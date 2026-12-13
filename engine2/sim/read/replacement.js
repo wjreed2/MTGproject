@@ -225,8 +225,11 @@ function one(rec, def) {
   for (const [re, f] of DRAW) if ((m = re.exec(t))) { const draw = f(m); if (draw) return { form: 'draw', draw, cls: { kind: 'read_elsewhere' } }; }
   // P22b: "if a creature [dealt damage this way / by ~ this turn] / that creature would die [this turn], exile it instead"
   // T92: "if a creature an opponent controls would die this turn, exile it instead" (Malicious Eclipse): 'all', opponents' only
-  if ((m = /^if (a creature|a creature an opponent controls|that creature|a creature dealt damage this way|a creature dealt damage by ~ this turn) would die( this turn)?, exile it instead$/.exec(t))) {
-    const spell = !!def && def.isPermanent === false, who = /by ~/.test(m[1]) ? 'by_self' : /this way/.test(m[1]) ? 'this_way' : /^that/.test(m[1]) ? 'that' : 'all';
+  // T147: "that creature or planeswalker" (Blitz of the Thunder-Raptor, Bouncer's Beatdown), "a permanent dealt damage this way"
+  // (Underworld Fires), a spell's "a permanent dealt damage by ~" (Torch the Tower: the spell's own damage, as "this way"); only
+  // creatures and planeswalkers can be dealt lethal damage, and effects.js dealOne marks both
+  if ((m = /^if (a creature|a creature an opponent controls|that creature|that creature or planeswalker|a (?:creature|permanent) dealt damage this way|a creature dealt damage by ~ this turn|a permanent dealt damage by ~) would die( this turn)?, exile it instead$/.exec(t))) {
+    const spell = !!def && def.isPermanent === false, who = /by ~/.test(m[1]) ? (spell && m[2] ? 'this_way' : /^a permanent/.test(m[1]) ? null : 'by_self') : /this way/.test(m[1]) ? 'this_way' : /^that/.test(m[1]) ? 'that' : 'all';
     if (who === 'by_self' ? !m[2] && !spell : m[2] && spell) return { form: 'die_exile', dieExile: Object.assign({ who }, / an opponent controls$/.test(m[1]) ? { opp: true } : {}), cls: { kind: 'read_elsewhere' } };
   }
   if (/^if ~ would be destroyed, regenerate it$/.test(t)) return { form: 'regen_auto', cls: { kind: 'read_elsewhere' } };

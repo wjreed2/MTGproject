@@ -100,9 +100,13 @@ function classify(e, rd, w0, at, a, def) {
   // "Remove target attacking creature you control from combat and untap it" (Reconnaissance): the data's restriction effect is the
   // removal (read/restriction.js remove_combat); this one untaps the creature it targeted
   { const rm = /^remove target [a-z ]+ from combat and (untap it)$/.exec(w); if (rm && a && (a.effects || []).some(x => x !== e && x.op === 'restriction')) w = rm[1]; }
-  // T145: "untap this creature / target attacking creature … and remove it from combat" (Shakedown Heavy, Thaumatic Compass):
+  // T147: "At the beginning of each player's upkeep, that player untaps a land they control" (Hokori, Rising Waters): one of the
+  // active player's lands, that player's choice (rd.byActive; effects.js tapPicks 'some')
+  if (/^that player untaps a land they control$/.test(w) && /^at the beginning of each player'?s upkeep, /.test(at)) return set('some', { n: 1, upTo: false, kind: KIND.land, byActive: true });
+  // T145: "untap this creature / target attacking creature … and remove it from combat" (Shakedown Heavy, Thaumatic Compass;
+  // T147/T164: "you may untap it / ~", the Gustcloaks):
   // the data's restriction effect read as remove_combat is the removal; this one untaps
-  { const rm = /^(untap (?:this creature|target [a-z ]+)) and remove it from combat$/.exec(w);
+  { const rm = /^((?:you may )?untap (?:it|~|this creature|target [a-z ]+)) and remove it from combat$/.exec(w);
     if (rm) { const sib = []; const walk = l => { for (const x of l || []) { if (!x || x === e) continue; if (x.op === 'restriction' && /\bremove (?:it|this creature) from combat\b/i.test(String(x.text || '') + ' ' + String((x.rd && x.rd.key) || ''))) sib.push(x); for (const k of ['sub', 'then', 'else']) if (x[k]) walk([].concat(x[k])); } };
       walk(a && a.effects); w = rm[1]; if (!sib.length) rd.removeCombat = true; } }   // (no restriction effect: this one removes it too, effects.js tapUntap)
   if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bwhere x is\b|\bremove (?:it|them|that creature) from combat\b|\bgains? control\b|\bexchange\b/.test(w)) return unread(w);
