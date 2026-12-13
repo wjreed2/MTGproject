@@ -1735,6 +1735,7 @@ function announceTargetPlayers(g, e, ctx, rd) {
   if (ctx.announced) ctx.announced.add(e);
 }
 /** How many cards one seat draws. null when the number cannot be known (a gap). */
+const perPlayerAmt = q => { if (!q || typeof q !== 'object' || q.kind === 'fixed') return false; let r = null; try { r = require('./read/amount').read(q); } catch (_) { r = null; } return !!(r && r.what === 'cmdMv' && r.perPlayer); };
 function drawCount(g, e, ctx, rd, seat) {
   const h = seatGame(g, seat) || g, hand = x => (x && x.you ? x.you.hand.length : (x && x.hand) || 0);
   if (rd.diff) {
@@ -1749,6 +1750,7 @@ function drawCount(g, e, ctx, rd, seat) {
   if (rd.fromAmount === 'most') return ctx.amountBy ? Math.max(0, ...ctx.amountBy.values()) : (Number.isFinite(ctx.amount) ? ctx.amount : 0);
   if (rd.fromAmount === 'last' && ctx.amountBy && ctx.amountBy.has(seat)) n = ctx.amountBy.get(seat);
   else if (rd.fromAmount === 'last' && Number.isFinite(ctx.amount)) n = ctx.amount;
+  else if (perPlayerAmt(rd.n || e.n) && h !== null) n = F.quantity(g, rd.n || e.n, Object.assign(Object.create(ctx), { tpNow: h === g ? { self: true } : { opp: (g.opps || []).find(p => p.game === h) || null } }), 1);   // T194: 'a commander they own' per seat
   else n = F.quantity(g, rd.n || e.n, ctx, 1);
   if (n == null || !Number.isFinite(n)) return null;
   return Math.max(0, n + (rd.plus || 0));
@@ -9318,6 +9320,7 @@ function grant(g, o, rd, ctx, grp) {
   o.playGroup = grp || null;
   if (rd.anyMana) o.anyMana = true;
   o.playFree = !!rd.free;
+  o.playExileAfter = !!rd.exileAfter;                          // T194: "If a spell cast this way would be put into your graveyard, exile it instead" (Game#cast)
   if (ctx) (ctx.granted = ctx.granted || []).push(o);   // T37: what this resolution let be played (read/cost.js by play_free)
   o.playVerb = rd.verb === 'cast' ? 'cast' : 'play';            // "you may cast that card": not a land
   o.playTypes = rd.types || null;                                // "an instant or sorcery spell from among them" (Chandra, Hope's Beacon)

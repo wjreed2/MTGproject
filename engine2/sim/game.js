@@ -107,6 +107,7 @@ const { makeOpponent } = require('./opponent');
 
 const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
 const EMPTY_KW = new Set();
+const SPELL_DMG_KW = ['lifelink', 'deathtouch'];   // T194: damage keywords a static can give spells (Game#srcKw)
 const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'decayed', 'exalted', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'shadow', 'trample', 'vigilance']);   // 122.1b
 const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
 const PERMANENT_TYPE_SET = new Set(['artifact', 'creature', 'enchantment', 'planeswalker', 'battle']);
@@ -3510,6 +3511,8 @@ class Game {
     if (evt && evt.destroyedBy && rec.a.trigger && rec.a.trigger.rdLeave && rec.a.trigger.rdLeave.byOpp) ctx.evt = Object.assign({}, evt, { opp: this.opps.find(p => p.game === evt.destroyedBy) || evt.opp });
     // P31d: "whenever you discard one or more cards ... that many": the batch's count of that kind, as it is now (the whole batch)
     if (evt && evt.dBatch && rec.a.trigger.rdDiscard && rec.a.trigger.rdDiscard.some) ctx.evt = Object.assign({}, evt, { amount: TDIS.batchCount(rec.a.trigger.rdDiscard, evt) });
+    // T194: "… for each card discarded this way" in that trigger (Captain Howler) is the batch's cards (filter.js reads ctx.discarded): it counted 0 before
+    if (evt && evt.dBatch && rec.a.trigger.rdDiscard && rec.a.trigger.rdDiscard.some && Array.isArray(evt.dBatch.objs)) ctx.discarded = evt.dBatch.objs.slice();
     if (evt && evt.tkBatch && rec.a.trigger.rdTok && rec.a.trigger.rdTok.n !== 1) ctx.evt = Object.assign({}, evt, { amount: P31F.token_created.batchCount(this, rec.a.trigger.rdTok, evt) });   // P31f: "that many" tokens of the batch
     { const dt = rec.a.trigger.event === 'state_trigger' && rec.a.trigger.rdState ? P31F.state_trigger.diceTotal(rec.a.trigger.rdState, evt) : null; if (dt != null) { ctx.evt = Object.assign({}, evt, { amount: dt }); ctx.dice = [dt]; } }   // P31i: "one or more dice ... the result" = the roll's total
     if (evt && evt.monstrousX != null) ctx.x = evt.monstrousX;        // "when it becomes monstrous": X is the monstrosity X (701.37b)
@@ -3834,6 +3837,10 @@ class Game {
   srcKw(src) {
     if (!src || !src.def) return EMPTY_KW;
     if (src.zone === 'battlefield' && !src.oppOwned) return (src.home || this).chars(src).keywords;
+    // T194: a spell's damage keywords its controller's statics give it ("Instant and sorcery spells you control have lifelink /
+    // deathtouch": read/grant_keyword.js spell_kw; Radiant Scrollwielder, Pestilent Spirit, Soulfire Grand Master)
+    if (src.zone === 'stack' && src.def.types && !src.def.isPermanent) { const h = src.home && src.home.you ? src.home : this, add = SPELL_DMG_KW.filter(k => !(src.def.keywords || EMPTY_KW).has(k) && h.spellKw(src, k));
+      if (add.length) return new Set([...(src.def.keywords || EMPTY_KW).keys(), ...add]); }
     return src.def.keywords || EMPTY_KW;
   }
   /**
@@ -6551,6 +6558,7 @@ class Game {
       this.casting = { obj, ctx: pre };
     }
     if (info.mode === 'exile' && obj.playLife) { obj.playLife = false; if (d.mv) { this.note(`    pay ${d.mv} life`); this.loseLife(d.mv, { pay: true }); } }   // Valgavoth: life rather than its mana cost
+    if (info.mode === 'exile' && obj.playExileAfter) { info.exileAfter = true; obj.playExileAfter = false; }   // T194: the permission's own rider (effects.js grant)
     if (info.mode === 'exile') obj.playableUntil = 0;                         // the permission is used up: it cannot be cast from exile again
     if (info.mode === 'exile' && obj.playGroup && obj.playGroup.slots) {
       // T177 (Aminatou's Augury): "for each nonland card type, you may cast a spell of that type": the spell uses up one of its
@@ -9848,7 +9856,7 @@ function restatedCond(rec) {
   if (rec._restated !== undefined) return rec._restated;
   if (require('./read/trigger_gains_ability_word_bonus').unlocksRoom(rec)) return (rec._restated = true);   // P53c eerie: the condition is the head (heard as room_unlocked)
   // A damage trigger's condition that only repeats its head ("combat damage", "deals damage to an opponent"): read by damage-events.js.
-  { const ev = rec.a.trigger && rec.a.trigger.event; if (DMG_EVENTS.has(ev)) { const sp = DE.spec(rec, { name: '' }); if (sp && DE.condRead(rec, sp)) return (rec._restated = true); } }
+  { const ev = rec.a.trigger && rec.a.trigger.event; if (DMG_EVENTS.has(ev)) { const sp = DE.spec(rec, { name: '' }); if (sp && (DE.condRead(rec, sp) || (sp.later && sp.condRead))) return (rec._restated = true); } }   // (T194: a delayed head's own "this turn", read/trigger_damage.js sp.later)
   { const ev = rec.a.trigger && rec.a.trigger.event; if ((ev === 'block' || ev === 'becomes_blocked') && BE.condRead(rec)) return (rec._restated = true); }
   { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'state_trigger' && ST.read(rec, { name: '' }) && ST.condRead(rec)) return (rec._restated = true); }
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim().toLowerCase().replace(/[.,]$/, '');

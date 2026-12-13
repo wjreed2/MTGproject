@@ -646,8 +646,9 @@ function qtyGaps(def) {
   const ask = (q, a) => nullOn(g => { const obj = { def, zone: 'battlefield', id: -1, counters: {}, owner: g, controller: g, home: g };
     // (T47: a count of the player the effect is about, read/amount.js ppFamily: in play the effect names that player, ctx.tpNow /
     // the event's; the probe gives it one, the controller)
+    // (T194: also read/amount.js cmdMv "a commander they own": effects.js drawCount gives it each seat as tpNow)
     let pp = null; try { pp = RAM.read(q); } catch (_) { pp = null; }
-    return F.quantity(g, q, Object.assign({ src: obj, x: 1, amount: 1, evt: { amount: 1, obj }, discarded: [], removedAll: [], died: [], activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '' }, pp && pp.count === 'pp' && pp.perPlayer ? { tpNow: { self: true } } : {}), null); });
+    return F.quantity(g, q, Object.assign({ src: obj, x: 1, amount: 1, evt: { amount: 1, obj }, discarded: [], removedAll: [], died: [], activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '' }, pp && pp.perPlayer && (pp.count === 'pp' || pp.what === 'cmdMv') ? { tpNow: { self: true } } : {}), null); });
   const seen = new Set();
   const hit = (q, a, what) => { const k = what + '|' + JSON.stringify(q); if (seen.has(k)) return; seen.add(k); if (ask(q, a)) out.push({ part: 'words:quantity', reason: what }); };
   // D15 (DET5, D4d audit: Hellhole Rats "that card's mana value", ctx.discarded an array read as a card): an amount whose
