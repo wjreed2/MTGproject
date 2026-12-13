@@ -173,6 +173,27 @@
     "Saruman's Trickery": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: counters the opponent's Serra Angel and amasses a 1/1 Orc Army for me." },
     "Orcish Medicine": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: my Giant gains the chosen keyword (lifelink) and a 1/1 Orc Army is amassed for me." },
     "Enslaved Dwarf": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: sacrificed: the black Lord of the Pit gets +1/+0 and first strike." },
-    "Queen Marchesa": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: enters: I become the monarch; at my upkeep an Assassin only while an opponent is the monarch." }
+    "Queen Marchesa": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: enters: I become the monarch; at my upkeep an Assassin only while an opponent is the monarch." },
+    "Ring of Valkas": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: a red wearer gets the upkeep counter, a green one not (fixed here: \"if it's red\" asked about the colorless Ring, filter.js W(113))." },
+    "Ring of Evos Isle": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: a blue wearer gets the upkeep counter, a red one not (same fix)." },
+    "Ring of Xathrid": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: a black wearer gets the upkeep counter, a red one not (same fix)." },
+    "Murderous Compulsion": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: destroys the tapped Giant, the untapped Angel stays." },
+    "Squee, Goblin Nabob": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: returns from my graveyard to my hand at my upkeep." },
+    "Resonating Lute": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: draws only with seven or more cards in hand (six: not activatable)." },
+    "Sea Gate Wreckage": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: draws with an empty hand, not with one card." },
+    "Basalt Monolith": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: {3} untaps it." },
+    "Staff of Domination": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: {1} untaps it." },
+    "Palace Siege": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: Dragons: each opponent loses 2, I gain 2 at my upkeep; Khans: my creature card returns, no drain." },
+    "Warmonger Hellkite": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: {1}{R} in combat: both attackers +1/+0, 10 to the defending opponent only." },
+    "Grey Host Reinforcements": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: the target player's graveyard exiled, two counters for its two creature cards, my graveyard kept (fixed here: the zoneless \"exile target player's graveyard\" was read as exiling a permanent, read/exile.js)." },
+    "Weathered Wayfarer": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: an opponent with more lands: a land card to my hand; equal lands: not activatable." },
+    "Visions of Beyond": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: one card; three once an opponent's graveyard has twenty (fixed here: the metric counted only my graveyard, read/branch.js any_gy)." },
+    "Coiling Oracle": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: a nonland top card goes to my hand." },
+    "Dusk // Dawn": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: Dawn from the graveyard returns the power 2 or less creature cards, the Giant stays, Dawn is exiled." },
+    "Keeper of the Accord": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: a Soldier at the end step of the opponent with more creatures than me, none at the other's." },
+    "Primal Empathy": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: my creature the biggest: a card; otherwise a +1/+1 counter on my creature." },
+    "Rupture Spire": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: paid with an untapped Plains it stays; nothing to pay with, sacrificed." },
+    "Dormant Volcano": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: my untapped Mountain returns to hand; with none, it is sacrificed." },
+    "Clout of the Dominus": { "test": "scripts/sim-part-t167-test.js", "why": "T167: at three seats: a red creature gets +1/+1 and haste, a green one nothing." }
   }
 }

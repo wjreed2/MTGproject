@@ -1961,6 +1961,7 @@ function evalRd(g, rd, ctx, src) {
     case 'own_exile': return g.you.exile.length > 0;
     case 'self_zone': { const nm = lc(src && src.def && src.def.name); if (!src || !(nm === rd.name || nm.split(',')[0] === rd.name)) return undefined; return rd.zones.includes(src.zone) && (rd.zones.includes('battlefield') && src.zone === 'battlefield' ? (src.home || g) === g : true); }
     case 'any_hand_empty': return (g.table ? g.table.games.filter(h => !h.over && !h.dead) : [g]).some(h => h.you.hand.length === 0);
+    case 'any_gy': return (g.table ? g.table.games : [g]).some(h => h.you.graveyard.length >= rd.n);   // T167: any player's graveyard
     case 'exile_count': return (g.table ? g.table.games : [g]).reduce((k, h) => k + h.you.exile.length, 0) >= rd.n;
     case 'x_library': {   // Thassa's Oracle (devotion as X)
       if (ctx && ctx.x != null) return ctx.x >= g.you.library.length;
@@ -2069,7 +2070,7 @@ function condition(g, cond, ctx) {
   const mm = /^([a-z0-9_+\/]+)(>=|<=|==|=|>|<)(\d+)$/.exec(metric);
   // (T27: the data's metric counts the caster's own; a reading that names another player ("if its controller has three or
   // more poison counters", Bring the Ending) is evaluated from its words)
-  if (mm && !(RB.read(cond) && (RB.read(cond).k === 'poison' || RB.read(cond).k === 'that_pl'))) {   // (T79: the metric counts the caster's own hand / life; 'that player has …' is another player's (Davriel, Misers' Cage))
+  if (mm && !(RB.read(cond) && (RB.read(cond).k === 'poison' || RB.read(cond).k === 'that_pl' || RB.read(cond).k === 'any_gy'))) {   // (T79: the metric counts the caster's own hand / life; 'that player has …' is another player's (Davriel, Misers' Cage))
     const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   { const rd = RB.read(cond); if (rd && rd.k !== 'text') { const r = evalRd(g, rd, ctx, src); if (r !== undefined) return r; } }
   // The rest of the wordings: read/branch.js matched each of its WORDS patterns once (RB.words); W(i) is pattern i's match.

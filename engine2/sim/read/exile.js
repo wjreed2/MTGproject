@@ -112,7 +112,8 @@ function read(e, a, def, cl) {
 
 function classify(e, rd, w, at, def, a) {
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
-  const from = e.zone_from || f.zone || null;
+  // T167: "exile target player's graveyard" filed with no zone (Grey Host Reinforcements): the whole graveyard, not a permanent
+  const from = e.zone_from || f.zone || (/^exile (?:target (?:player|opponent)|that player|each opponent)'?s? graveyards?$/.test(w) ? 'graveyard' : null);
   const facts = cardFacts(def);
   const cond = lc(e.condition && e.condition.text);
   const isSpellCard = !!(def && def.types && def.types.has && (def.types.has('instant') || def.types.has('sorcery')));
