@@ -11529,7 +11529,8 @@ function runList0(g, list, ctx) {
     // Discover N: exile from the top until a nonland card with mana value N or less; cast it free (or take it), the rest go to the bottom.
     { const dm = (e.op === 'play_from_zone' && RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).by === 'discover' && e.rd)
         || (e.op === 'search_library' && e.rd && e.rd.form === 'discover' && e.rd)   // "Discover 4." filed as a search (read/search_library.js)
-        || (e.op === 'exile' && e.rd && e.rd.by === 'discover' && e.rd.runs && e.rd);   // K4: the three steps spelled out (read/exile.js)
+        || (e.op === 'exile' && e.rd && e.rd.by === 'discover' && e.rd.runs && e.rd)   // K4: the three steps spelled out (read/exile.js)
+        || (e.op === 'reveal' && (e.rd || RRV.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def) || {}).form === 'discover' && (e.rd || RRV.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)));   // T175: "Discover 10" filed as a reveal (read/reveal.js)
       if (dm) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         let n = dm.n === 'x' ? F.quantity(g, e.n, ctx, null) : dm.n;
@@ -11541,6 +11542,7 @@ function runList0(g, list, ctx) {
           const info = (g.pilot.mayCast ? g.pilot.mayCast(g, hit, 'free') : g.pilot.priority(g, hit) > 0) ? g.castable(hit, 'free') : null;
           g.note(`    discover ${n}: ${hit.def.name}`);
           if (info) { hit.castFree = true; g.cast(hit, info); } else g.move(hit, 'hand');
+          ctx.discovered = hit; ctx.last = [hit];   // T175: "the discovered card" (Hit the Mother Lode: its mana value, the difference)
         }
         // 701.57a: then the rest go to the bottom in a random order
         const rest = seen.filter(c => c.zone === 'exile');

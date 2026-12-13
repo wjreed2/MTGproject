@@ -588,6 +588,10 @@ function parse(def) {
   // permanent the static applies to, not the Equipment (filter.js quantity: of 'host', the source's attachedTo)
   for (const rec of def.statics || []) { const a = rec && (rec.a || rec); if (!a || !/^(?:equipped|enchanted) (?:creature|permanent)$/i.test(String((a.applies_to || {}).text || '').trim())) continue;
     for (const e of a.effects || []) { if (!e || e.op !== 'pump' || !e.n) continue; const r = read(e.n); if (r && r.what === 'count' && r.count === 'counters' && r.of === 'self' && /\bcounters? on it$/i.test(String(r.words || ''))) r.of = 'host'; } }
+  // T175: "Discover 10. If the discovered card's mana value is less than 10, create a number of tapped Treasure tokens equal to the
+  // difference." (Hit the Mother Lode): N minus the discovered card's mana value (effects.js discover: ctx.discovered)
+  { const dm = /\bdiscover (\d+)\. if the discovered card'?s mana value is less than (\d+), [^.]*\bequal to the difference\b/.exec(t);
+    if (dm && dm[1] === dm[2]) each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && /^(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'diff', of: 'discoverGap', n: +dm[1], words: e.n.formula, lock: r.lock }; }); }
   // T6: "if the amount of mana spent to cast it was less than its mana value, target opponent loses life equal to the difference"
   // (Ancient Cellarspawn): the spell's mana value minus the mana spent on it (the trigger's spell, Game#settleSpent manaSpent)
   if (/\bif the amount of mana spent to cast it was less than its mana value\b[^.]*\bequal to the difference\b/.test(t))

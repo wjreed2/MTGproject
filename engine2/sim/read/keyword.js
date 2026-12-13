@@ -1820,7 +1820,7 @@ function discRead(a, def) {
   const es = regenEffects(a.effects, []), t = String(a.text || '').replace(/\([^)]*\)/g, ' ');
   if (/\b(?:that player|each player|target player|they) discovers?\b/i.test(t)) return false;   // ("you may discover" is asked by runList: read/optional.js)
   const RPZ = require('./play_from_zone');
-  const disc = es.filter(e => !e.rdBy && (e.op === 'play_from_zone' && RPZ.of(e, a, def).by === 'discover') || (e.op === 'search_library' && e.rd && e.rd.form === 'discover') || (e.op === 'exile' && (require('./exile').read(e, a, def) || {}).runs));
+  const disc = es.filter(e => !e.rdBy && (e.op === 'play_from_zone' && RPZ.of(e, a, def).by === 'discover') || (e.op === 'search_library' && e.rd && e.rd.form === 'discover') || (e.op === 'exile' && (require('./exile').read(e, a, def) || {}).runs) || (e.op === 'reveal' && (require('./reveal').read(e, a, def) || {}).form === 'discover'));   // (T175: filed as a reveal, Hit the Mother Lode)
   if (disc.length) return disc.every(e => { const rd = e.rd || {}; if (rd.unread) return false; if (rd.n !== 'x') return Number.isFinite(rd.n); if (rd.nOf) return true; const x = require('./amount').read(e.n || {}); return !!(x && !x.unread && x.what !== 'probe'); });
   return false;
 }
@@ -1830,7 +1830,10 @@ SPECIAL.discover = (def) => {
     const a = rec && (rec.a || rec); if (!a) continue;
     const t = String(a.text || '').replace(/\([^)]*\)/g, ' ');
     if (!DISC_WORD.test(t)) continue;
-    if (/\bdiscover(?:ed)? card\b|\bdiscover again\b/i.test(t) || !discRead(a, def)) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
+    // (T175: "If the discovered card's mana value is less than N, … equal to the difference": the amount read/amount.js reads
+    // as discoverGap, effects.js discover keeps ctx.discovered)
+    const gapRead = /\bif the discovered card'?s mana value is less than \d+, [^.]*\bequal to the difference\b/i.test(t) && (function has(es) { return (es || []).some(e => e && ((e.n && /^(?:equal to )?the difference$/i.test(String(e.n.formula || '').trim())) || has([].concat(e.sub || [], e.then || [], e.else || [])))); })(a.effects);   // the same words read/amount.js reads as discoverGap (that reader may run after this one)
+    if ((/\bdiscover(?:ed)? card\b|\bdiscover again\b/i.test(t) && !gapRead) || !discRead(a, def)) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
     n++;
   }
   if (n) return { param: null, restriction: null, cost: null, n };

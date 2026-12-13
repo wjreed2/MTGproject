@@ -823,6 +823,7 @@ function ownAmount(g, r, ctx) {
     return Math.max(0, v || 0);
   }
   // T6: the spell's mana value minus the mana spent to cast it (Ancient Cellarspawn; never below 0)
+  if (r.what === 'diff' && r.of === 'discoverGap') { const o = ctx && ctx.discovered; if (!o || !o.def) return null; return Math.max(0, (r.n || 0) - (o.def.mv || 0)); }   // T175: Hit the Mother Lode
   if (r.what === 'diff' && r.of === 'spentMv') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; return Math.max(0, (o.def.mv || 0) - (o.manaSpent || 0)); }
   // T6: the creature's power minus its base power (Sovereign Okinec Ahau: the repeat's creature, ctx.eachObj)
   // T85: the difference between its power and toughness (Doran: the attacking or blocking creature the trigger is about, else the source)
