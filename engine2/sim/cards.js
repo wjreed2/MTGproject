@@ -1367,6 +1367,49 @@ function keywordTriggers(def) {
         if (yes) { g.loseLife(life, { pay: true }); g.note(`    pay ${life} life (cumulative upkeep) for ${s.def.name}`); } else { g.note('    cumulative upkeep not paid'); g.sacrifice(s); }
         return;
       }
+      // T192: an action paid once for each age counter (read/keyword.js act). The person is asked (human.js chooseUnless: the
+      // pick, the discard, or yes/no with w.words); the AI pays while it is cheap. Not paid (or not payable): sacrificed.
+      if (rc && rc.act) {
+        const n = c.age || 0, P = g.isHuman && g.pilot.chooseUnless ? g.pilot : null, ctx1 = { src: s };
+        const unpaid = () => { g.note('    cumulative upkeep not paid'); g.sacrifice(s); };
+        if (rc.act === 'sac') {
+          const is = o => rc.kind === 'permanent' || (rc.kind === 'creature' ? g.isCreature(o) : rc.kind === 'land' ? !!o.def.isLand : o.def.types.has(rc.kind));
+          const cands = g.bf.filter(o => o.zone === 'battlefield' && is(o));
+          let picks = null;
+          if (cands.length >= n) {
+            if (P) picks = P.chooseUnless(g, ctx1, { pick: { act: 'sacrifice', n }, cands, text: `unless you sacrifice ${n} ${rc.kind}${n > 1 ? 's' : ''}` });
+            else { const others = cands.filter(o => o !== s); if (others.length >= n && n <= 2) picks = (g.pilot.chooseSacrifice(g, others, n, s) || []).filter(o => others.includes(o)).slice(0, n); }
+          }
+          if (!picks || picks.length < n) return unpaid();
+          for (const o of picks) { g.note(`    sacrifices ${o.def.name} (cumulative upkeep)`); g.sacrifice(o); }
+          return;
+        }
+        if (rc.act === 'discard') {
+          if (g.you.hand.length < n) return unpaid();
+          if (P) { if (!P.chooseUnless(g, ctx1, { discard: n, text: `unless you discard ${n} card${n > 1 ? 's' : ''}, sacrifice it` })) unpaid(); return; }   // (human.js discards)
+          if (n > 2) return unpaid();
+          for (const o of (g.pilot.chooseDiscard(g, n, s) || []).filter(o => o.zone === 'hand').slice(0, n)) { g.note(`    discards ${o.def.name} (cumulative upkeep)`); g.discard(o); }
+          return;
+        }
+        if (rc.act === 'self_m1') {
+          const yes = P ? P.chooseUnless(g, ctx1, { words: `put ${n} -1/-1 counter${n > 1 ? 's' : ''} on it`, text: '' }) : g.chars(s).toughness - n >= 1;
+          if (!yes) return unpaid();
+          g.addCounter(s, '-1/-1', n); g.dirty(); g.note(`    ${s.def.name}: ${n} -1/-1 counter${n > 1 ? 's' : ''} (cumulative upkeep)`);
+          return;
+        }
+        if (rc.act === 'opp_life') {
+          const opps = g.livingOpps();
+          const yes = opps.length && (P ? P.chooseUnless(g, ctx1, { words: `have an opponent gain ${rc.num} life, ${n} time${n > 1 ? 's' : ''}`, text: '' }) : n * rc.num <= 4);
+          if (!yes) return unpaid();
+          for (let i = 0; i < n; i++) {   // each payment: an opponent of your choice
+            const live = g.livingOpps(); if (!live.length) break;
+            const p = (g.pilot.choosePlayerFor ? g.pilot.choosePlayerFor(g, live, `gains ${rc.num} life`, ctx1) : null) || live[0];
+            (p.game || p).gainLife(rc.num); g.note(`    ${p.game ? p.game.name : 'an opponent'} gains ${rc.num} life (cumulative upkeep)`);
+          }
+          return;
+        }
+        return unpaid();
+      }
       const total = { generic: each.generic * c.age, pips: [], mv: each.mv * c.age };
       for (let i = 0; i < c.age; i++) total.pips.push(...each.pips);
       // Kept while it is cheap: up to two mana a turn.
@@ -1481,7 +1524,7 @@ const PREDEF_TOKENS = {
 // "Flanking, protection from white, haste" -> "flanking"): '' when every item is a keyword the token has. Protection from a
 // quality is the token's text (table.js protTexts reads it); toxic / firebending N are kwParams'; ward {N} only when read.
 function kwRest(text, def) {
-  const items = TOKEN_KEYWORDS.map(k => k.replace(/ /g, '\\s+')).concat(['protection from (?:white|blue|black|red|green|everything|artifacts|creatures)(?:,? (?:and )?from (?:white|blue|black|red|green|artifacts|creatures))*', 'toxic \\d+', 'firebending \\d+'], def.keywords.has('ward') ? ['ward \\{[^}]+\\}'] : []);
+  const items = TOKEN_KEYWORDS.map(k => k.replace(/ /g, '\\s+')).concat(['protection from (?:white|blue|black|red|green|everything|artifacts|creatures)(?:,? (?:and )?from (?:white|blue|black|red|green|artifacts|creatures))*', 'toxic \\d+', 'firebending \\d+'], def.keywords.has('crew') ? ['crew \\d+'] : [], def.keywords.has('ward') ? ['ward \\{[^}]+\\}'] : []);
   const re = new RegExp('(^|[.;,\\n]\\s*|\\band\\s+)(?:it has |has |with )?(?:' + items.join('|') + ')(?=\\s*(?:[.;,\\n]|\\band\\b|$))', 'gi');
   // (an Aura's / Equipment's "gets +1/+1 and has trample" and a copy's "with vigilance and menace" keep their keywords: whole)
   if (/\b(?:enchanted|equipped) creature\b|^copy of\b/i.test(String(text || '').trim())) return String(text).trim();
@@ -1524,6 +1567,9 @@ function tokenDef(spec) {
     colors: spec.colors || [], keywords: new Map(TOKEN_KEYWORDS.filter(k => text.includes(k)).map(k => [k, null])),
     abilities: [], restrictions: [], additional: [], alternative: [], otherFaces: [], ...tl,
   };
+  // T192: crew N (702.122) as one of the token's keyword items ("flying, crew 3"; a Vehicle token "with crew 1"): Game#crew
+  // runs it from def.crew (finishDef; read/keyword.js reads the item)
+  { const cr = /(?:^|[,;]\s*|\band\s+)crew (\d+)\.?\s*(?=[,;]|$)/i.exec(String(spec.abilities_text || '').replace(/\([^)]*\)/g, '').trim()); if (cr && /\bvehicle\b/i.test(spec.types || '')) def.keywords.set('crew', cr[1]); }
   let tokAbs = spec.abilities_text ? tokenAbilities(spec.abilities_text) : [];
   // One triggered or activated ability in the granted-ability grammar ("Whenever you cast a noncreature spell,
   // this token deals 1 damage to each opponent."): compiled from its text.
