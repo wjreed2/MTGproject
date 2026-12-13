@@ -1070,7 +1070,8 @@ function quantity0(g, n, ctx, dflt) {
   if (n.kind === 'x' && !(ctx && ctx.x != null) && !n.formula && ctx && ctx.src && ctx.src.paidX != null) return ctx.src.paidX;
   // "Bolster X, where X is the number of cards in your hand" (Sunbringer's Touch): with no {X} to pay, X is the formula.
   // Likewise an activated ability with no {X} in its cost ("Sacrifice another creature: Draw X cards, where X is that creature's power").
-  const noXCost = !!(n.formula && ctx && ((ctx.spell && ctx.src && ctx.src.def && ctx.src.def.cost && !ctx.src.def.cost.x)
+  // (T138: not when the cost chose X another way, "Sacrifice X Clues": ctx.xChosen)
+  const noXCost = !!(n.formula && ctx && !ctx.xChosen && ((ctx.spell && ctx.src && ctx.src.def && ctx.src.def.cost && !ctx.src.def.cost.x)
     || (ctx.activated && ctx.abilityText && /:/.test(ctx.abilityText) && !/\{x\}/i.test(String(ctx.abilityText).split(':')[0]))));
   if (n.kind === 'x' && !noXCost && !(n.formula && !(ctx && ctx.x != null))) return ctx && ctx.x != null ? ctx.x : null;   // "X, where X is …" falls through to the formula
   if (n.kind === 'count') {

@@ -2496,7 +2496,7 @@ const OPS = {
     if (rd.form === 'spell' || (rd.form === 'spell_or_permanent' && (ctx.announcing && !ctx.aim && g.table ? true : isSpellPick()))) {
       const T = g.table;
       if (!T) return false;
-      const fits = it => it.kind === 'spell' && it.obj && it.obj !== ctx.src && counterFits(e, it) && (!rd.spellTypes || rd.spellTypes.some(t => t === 'noncreature' ? !it.obj.def.types.has('creature') : it.obj.def.types.has(t))) && !(rd.nonland && it.obj.def.types.has('land'));
+      const fits = it => it.kind === 'spell' && it.obj && it.obj !== ctx.src && (rd.permTypes ? true : counterFits(e, it)) && (!rd.spellTypes || rd.spellTypes.some(t => t === 'noncreature' ? !it.obj.def.types.has('creature') : it.obj.def.types.has(t))) && !(rd.nonland && it.obj.def.types.has('land')) && !(rd.colours && !rd.colours.some(c => (it.obj.def.colors || []).includes(c)));
       if (ctx.announcing) {
         if (ctx.aim && ctx.aim.kind === 'spell') { if (fits(ctx.aim)) ctx.picked.set(e, [ctx.aim]); return false; }
         const cands = T.stack.filter(it => fits(it) && (rd.form === 'spell' || it.g !== g));
@@ -2535,6 +2535,15 @@ const OPS = {
       if (!h) return false;
       const L = h.you.library; L.splice(L.indexOf(c), 1); if (rd.pos === 'top') L.unshift(c); else L.push(c); h.dirty();
       g.note(`    ${g.name} puts the card on the ${rd.pos} of ${h.name}'s library`); ctx.revealed = null; return true;
+    }
+    // T138: the rest of the cards revealed from another player's library (Lonis): that library, in a random order, its owner's
+    if (rd.form === 'rest' && rd.lib === 'revealed') {
+      const h = (g.table ? g.table.games : [g]).find(x => (ctx.revealed || []).some(o => x.you.library.includes(o)));
+      if (!h) return false;
+      const L = h.you.library, rest = ctx.revealed.filter(o => L.includes(o)); h.shuffle(rest);
+      for (const o of rest) L.splice(L.indexOf(o), 1);
+      L.push(...rest); h.dirty();
+      h.note(`    ${h.name} puts the rest (${rest.length}) on the bottom of their library in a random order`); ctx.revealed = null; return rest.length > 0;
     }
     if (rd.form === 'rest') {
       if (!ctx.revealed) return false;

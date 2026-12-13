@@ -114,5 +114,76 @@ row('Bifurcate: a token is no legal target (nontoken)', { me: ['Bifurcate', 'Lla
   check(L + ': nothing put onto the battlefield', H.z('me', 'battlefield').filter(x => x === 'Llanowar Elves').length === 1, H.z('me', 'battlefield'));
 });
 
+// ── tuck: "the owner of target spell or <kind> puts it on their choice of the top or bottom of their library" (read/tuck.js
+// spell_or_permanent, pos 'choice', chooser 'owner'): the OWNER chooses, the card goes to the owner's library ──
+const TK = [['Sudden Setback', 'Sol Ring', 'Lightning Bolt'], ['Swat Away', 'Llanowar Elves', 'Divination'], ['Aether Gust', 'Llanowar Elves', 'Lightning Bolt']];
+for (const [card, perm, spell] of TK) {
+  for (const [caster, owner, ai, top] of [['me', 'op', true, true], ['op', 'op2', true, false], ['op2', 'me', false, false], ['op', 'me', false, true]]) {
+    const d = { me: [perm, spell, 'Forest'], op: [perm, spell, 'Forest'], op2: [perm, spell, 'Forest'] }; d[caster] = d[caster].concat([card]);
+    row(`${card} WHO (${caster} at ${owner}'s ${perm}): ${owner} puts it on the ${top ? 'top' : 'bottom'} of ${owner}'s library`, d, ai, (H, L) => {
+      const o = H.put(owner + ':' + perm); H.put(caster + ':' + card, 'hand');
+      const libs0 = Object.fromEntries(SEATS.map(s => [s, H.z(s, 'library').length]));
+      if (owner === 'me' && !ai) H.ans.tuck = top; else H.G(owner).pilot.tuckOnTop = () => top;
+      H.cast(caster + ':' + card, { aim: o });
+      const lib = H.z(owner, 'library');
+      check(L + `: ${perm} in ${owner}'s library, ${top ? 'top' : 'bottom'}`, (top ? lib[0] : lib[lib.length - 1]) === perm, [lib[0], lib[lib.length - 1]]);
+      check(L + `: off the battlefield`, !H.z(owner, 'battlefield').includes(perm), H.bf(owner));
+      for (const s of SEATS.filter(x => x !== owner)) check(L + `: ${s}'s library size unchanged`, H.z(s, 'library').length === libs0[s], H.z(s, 'library').length);
+      if (owner === 'me' && !ai) check(L + ': the owner (the person) was asked top or bottom', H.asked.some(q => /tuck/.test(q)), H.asked.slice(-4));
+      check(L + ': no gaps', H.skips().length === 0, H.skips());
+    });
+  }
+  row(`${card}: a spell on the stack goes to its owner's library (op's ${spell}, cast by me)`, { me: [card], op: [spell, 'Forest'], op2: ['Forest'] }, true, (H, L) => {
+    H.put('me:' + card, 'hand'); H.put('op:' + spell, 'hand');
+    H.t.running = true; H.cast('op:' + spell, { aim: 'player:op2', hold: true });
+    H.G('op').pilot.tuckOnTop = () => false;
+    const it = H.t.stack.find(x => x.obj && x.obj.def.name === spell);
+    H.cast('me:' + card, { aim: it, hold: true, keepTurn: true }); H.t.running = false; H.settle();
+    const lib = H.z('op', 'library');
+    check(L + `: ${spell} on the bottom of op's library`, lib[lib.length - 1] === spell, lib.slice(-2));
+    check(L + ': op2 took no damage', H.G('op2').you.life === 40, H.life());
+    check(L + ': no gaps', H.skips().length === 0, H.skips());
+  });
+}
+row('Sudden Setback: a land is no legal target (nonland)', { me: ['Sudden Setback'], op: ['Forest'], op2: ['Forest'] }, true, (H, L) => {
+  const f = H.put('op:Forest'); H.put('me:Sudden Setback', 'hand'); H.cast('me:Sudden Setback', { aim: f });
+  check(L + ': the land stays', H.z('op', 'battlefield').includes('Forest'), H.bf('op'));
+});
+row('Aether Gust: a blue/colourless permanent is no legal target (red or green)', { me: ['Aether Gust'], op: ['Sol Ring'], op2: ['Forest'] }, true, (H, L) => {
+  const f = H.put('op:Sol Ring'); H.put('me:Aether Gust', 'hand'); H.cast('me:Aether Gust', { aim: f });
+  check(L + ': Sol Ring stays', H.z('op', 'battlefield').includes('Sol Ring'), H.bf('op'));
+});
+
+row('Swat Away: a noncreature permanent is no legal target (spell or creature)', { me: ['Swat Away'], op: ['Sol Ring'], op2: ['Forest'] }, true, (H, L) => {
+  const f = H.put('op:Sol Ring'); H.put('me:Swat Away', 'hand'); H.cast('me:Swat Away', { aim: f });
+  check(L + ': Sol Ring stays', H.z('op', 'battlefield').includes('Sol Ring'), H.bf('op'));
+});
+
+// ── tuck 'rest' from another player's library: "Target opponent reveals the top X cards of their library. You may put a nonland
+// permanent card with mana value X or less from among them onto the battlefield under your control. That player puts the rest
+// on the bottom of their library in a random order." (read/tuck.js form 'rest', lib 'revealed') ──
+const LO = 'Lonis, Cryptozoologist';
+for (const [owner, victim, ai] of [['me', 'op2', false], ['op', 'me', true], ['op2', 'op', true]]) {
+  const d = { me: ['Sol Ring', 'Forest'], op: ['Sol Ring', 'Forest'], op2: ['Sol Ring', 'Forest'] }; d[owner] = d[owner].concat([LO, 'Llanowar Elves x3']);
+  row(`${LO} WHO (${owner}'s, at ${victim}): ${victim}'s top cards revealed, Sol Ring to ${owner}, the rest to the bottom of ${victim}'s library`, d, ai, (H, L) => {
+    H.put(owner + ':' + LO); for (let i = 0; i < 2; i++) H.put(owner + ':Llanowar Elves');
+    check(L + ': two Clues', H.z(owner, 'battlefield').filter(x => x === 'Clue').length === 2, H.bf(owner));
+    const lib = H.G(victim).you.library, sr = lib.find(x => x.def.name === 'Sol Ring'), fo = lib.find(x => x.def.name === 'Forest');
+    lib.splice(lib.indexOf(sr), 1); lib.splice(lib.indexOf(fo), 1); lib.unshift(fo, sr);
+    const n0 = lib.length, third = lib[2];
+    const others = SEATS.filter(s => s !== victim && s !== owner), o0 = Object.fromEntries(others.map(s => [s, H.z(s, 'library').join()]));
+    // (the person's "target opponent" is live.chooseOpponent, human.js targetOpp: the live table's prompt; here its answer)
+    if (!ai) { const me = H.G('me'); me.targetOpp = () => me.opps.find(p => p.game === H.G(victim)); H.ans.yesno = true; }
+    const r = H.activate(owner + ':' + LO, 0, { aim: 'player:' + victim, x: 2 });
+    check(L + ': activated', r === true, r);
+    check(L + `: Sol Ring onto ${owner}'s battlefield`, H.G(owner).bf.some(o => o.def.name === 'Sol Ring' && H.G(victim).you.library.indexOf(o) < 0), H.bf(owner));
+    const lib2 = H.z(victim, 'library');
+    check(L + `: Forest on the bottom of ${victim}'s library`, lib2[lib2.length - 1] === 'Forest' && lib2.length === n0 - 1, lib2.slice(-2));
+    check(L + `: ${victim}'s third card now on top`, H.G(victim).you.library[0] === third, lib2.slice(0, 2));
+    for (const s of others) check(L + `: ${s}'s library untouched`, H.z(s, 'library').join() === o0[s]);
+    check(L + ': no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
 console.log(`sim-part-t138: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

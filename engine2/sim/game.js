@@ -1083,6 +1083,13 @@ class Game {
   move(obj, to, opts) {
     opts = opts || {};
     const from = obj.zone;
+    // T138: a card in ANOTHER player's library / graveyard / hand put onto this player's battlefield ("put … from among them onto
+    // the battlefield under your control", Lonis): it leaves its owner's zone and enters here as that owner's card (Game#borrow's
+    // stand-in, which goes home to its owner's zones when it leaves); before, it stayed in the owner's zone as well
+    if (to === 'battlefield' && this.table && (from === 'library' || from === 'graveyard' || from === 'hand') && !(this.you[from] || []).includes(obj)) {
+      const h = this.table.games.find(x => x !== this && (x.you[from] || []).includes(obj));
+      if (h) { const p = this.borrow(h, obj, 'quiet'); return p ? this.move(p, to, opts) : false; }
+    }
     if (obj.discardKey) obj.discardKey = null;   // K6b: a new object (400.7); Game#discard stamps it again
     if (to === 'exile' && from === 'battlefield' && this.table && this.trigTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be exiled (a triggered ability you control)`); return false; }   // T36 (The Master, Multiplied)
     if (obj.uncounterable && from === 'stack' && to !== 'stack') obj.uncounterable = false;   // T23: a spell's "can't be countered" ends with the spell (400.7)
@@ -7156,7 +7163,13 @@ class Game {
         // "Sacrifice X artifacts: Return target creature card with power X or less from your graveyard" (Ruthless Technomancer):
         // X is the power of the creature worth bringing back (never 0), paid with that many.
         const kind = p.kind;
-        const cands = this.bf.filter(o => o !== obj && (kind === 'creature' ? this.isCreature(o) : kind === 'land' ? o.def.isLand : o.def.types.has(kind)));
+        // (T138: a subtype too, "Sacrifice X Clues" (Lonis, Cryptozoologist); and X is the creature card's power only for an
+        // ability that returns one: otherwise any X from 1 to the number it can sacrifice, the AI's default all of them)
+        const cands = this.bf.filter(o => o !== obj && (kind === 'creature' ? this.isCreature(o) : kind === 'land' ? o.def.isLand : o.def.types.has(kind) || F.hasSub(this, o, kind)));
+        if (!(a.effects || []).some(e => e && (e.op === 'reanimate' || e.op === 'return_from_gy'))) {
+          if (!cands.length) return null;
+          X({ sacX: cands, sacKind: kind, sacXDflt: cands.length, sacXMax: cands.length }); c = Object.assign({}, c, { sacrifice: null }); break;
+        }
         const fits = this.you.graveyard.filter(o => o.def.isCreature && Math.max(1, o.def.basePower || 0) <= cands.length).sort((x, y) => (y.def.mv - x.def.mv) || ((x.def.basePower || 0) - (y.def.basePower || 0)));
         if (!fits.length) return null;
         X({ sacX: cands, sacKind: kind, sacXDflt: Math.max(1, fits[0].def.basePower || 0), sacXMax: cands.length });
@@ -7486,7 +7499,7 @@ class Game {
     if (info.extra && info.extra.lifeX && info.x > 0) this.loseLife(info.x, { pay: true });
     if (info.extra && info.extra.sacX) {
       const ex = info.extra, n = this.pilot.chooseSacX ? this.pilot.chooseSacX(this, obj, ex) : ex.sacXDflt;
-      info.x = Math.max(1, Math.min(ex.sacXMax, n || ex.sacXDflt));
+      info.x = Math.max(1, Math.min(ex.sacXMax, n || ex.sacXDflt)); info.xChosen = true;   // (T138: X is chosen as the cost is paid)
       const gone = this.pilot.chooseSacrifice(this, ex.sacX.filter(o => o.zone === 'battlefield'), info.x, obj);
       for (const o of gone) this.sacrifice(o);
       this.note(`    sacrifices ${gone.length} ${ex.sacKind}${gone.length === 1 ? '' : 's'} (X=${info.x})`);
