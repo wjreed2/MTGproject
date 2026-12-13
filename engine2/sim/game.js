@@ -778,6 +778,7 @@ class Game {
           else if (k.kind === 'treasure_double') r.treasureDouble = true;
           else if (k.kind === 'trigger_extra') r.triggerExtra.push(k);
           else if (k.kind === 'attack_trigger_extra') { if (k.whose === 'you') r.attackTrigExtra = (r.attackTrigExtra || 0) + 1; else r.attackTrigExtraAny = (r.attackTrigExtraAny || 0) + 1; }   // P55d: Wulfgar 'a creature you control attacking' / Isshin 'a creature attacking'
+          else if (k.kind === 'cdmg_trigger_extra') { if (k.whose === 'you') r.cdmgTrigExtra = (r.cdmgTrigExtra || 0) + 1; else r.cdmgTrigExtraAny = (r.cdmgTrigExtraAny || 0) + 1; }   // T191: Felix Five-Boots
           else if (k.kind === 'spell_trigger_extra') r.spellTrigExtra = (r.spellTrigExtra || 0) + 1;
           else if (k.kind === 'src_trigger_extra') (r.srcTrigExtra || (r.srcTrigExtra = [])).push(Object.assign({ src: obj }, k));
           else if (k.kind === 'land_type') r.landUnits.push(...(k.units || [k.unit]));      // (read/grant_ability.js: a land type filed as an ability grant)
@@ -3368,6 +3369,7 @@ class Game {
         if (rec.once) { if (rec.fired) continue; rec.fired = true; }     // T16: "when you next … this turn": it triggers only once (603.7c)
         this.queue.push({ src, rec, evt });
         if (rdCt) for (let i = TCTR.times(rdCt, evt); i > 1; i--) this.queue.push({ src, rec, evt });   // P31e: 'a +1/+1 counter is put': once per counter
+        if (event === 'deal_combat_damage' && onBf && evt.opp && evt.obj) for (let i = (evt.controller !== 'opp' ? this.rules().cdmgTrigExtra || 0 : 0) + (this.rules().cdmgTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });   // T191: Felix Five-Boots (read/extra_trigger.js cdmg_trigger_extra)
         if ((event === 'attack' || event === 'you_attack') && onBf) for (let i = (evt.controller !== 'opp' ? this.rules().attackTrigExtra || 0 : 0) + (this.rules().attackTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });
         // T178: "Whenever a creature you control attacking causes a triggered ability of that creature to trigger" (Firebender
         // Ascension, read/trigger_attack.js watch): once for each trigger instance of your attacking creature its attack caused
@@ -3976,6 +3978,11 @@ class Game {
         for (const evt of DE.instances(this, src, rec, b)) {
           evt.event = ev;
           this.queue.push({ src, rec, evt });
+          // T191: Felix Five-Boots: a creature (you control) dealing combat damage to a player set this trigger off (603.2d)
+          if (this.bf.includes(src) && (evt.records || []).some(r => r.combat && !r.to && r.pl && r.src && this.isCreature(r.src))) {
+            const mine = evt.records.some(r => r.combat && !r.to && r.pl && r.srcCtl === this && r.src && this.isCreature(r.src));
+            for (let i = (mine ? this.rules().cdmgTrigExtra || 0 : 0) + (this.rules().cdmgTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });
+          }
           // Harmonic Prodigy, Wizard's Staff, Delney: this source's triggers happen again.
           if (this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {
             if (x.f || x.attached || x.selfOr) { if (XT.srcFits(this, x, src, F)) this.queue.push({ src, rec, evt }); continue; }   // P55d: read/extra_trigger.js
@@ -9347,7 +9354,7 @@ class Game {
       for (const [o, amount, opp] of hits) this.emit('deal_combat_damage', { obj: o, amount, opp });
       // Poisonous N (702.70a): "Whenever this creature deals combat damage to a player, that player gets N poison counters."
       // One trigger per instance (printed or granted: Virulent Sliver, Snake Cult Initiation), each with its own N.
-      for (const [o, , opp] of hits) for (const n of this.kwParams(o, 'poisonous')) this.queue.push({ src: o, rec: POISONOUS_REC, evt: { obj: o, n, opp, controller: 'you', event: 'deal_combat_damage' } });
+      for (const [o, , opp] of hits) for (const n of this.kwParams(o, 'poisonous')) for (let i = 1 + (this.rules().cdmgTrigExtra || 0) + (this.rules().cdmgTrigExtraAny || 0); i > 0; i--) this.queue.push({ src: o, rec: POISONOUS_REC, evt: { obj: o, n, opp, controller: 'you', event: 'deal_combat_damage' } });   // (T191: Felix doubles it too)
       // "Whenever combat damage is dealt to you" (Risona): each player hit, once for this damage step
       { const hitG = [...new Set(hits.map(h => h[2] && h[2].game).filter(Boolean))];
         for (const v of hitG) if (!v.eliminated) { const me = v.opps.find(p => p.game === this); v.emit('combat_damage_to_you', { controller: 'opp', opp: me, victim: v, fwd: true, amount: hits.filter(h => h[2] && h[2].game === v).reduce((n, h) => n + h[1], 0) }); } }

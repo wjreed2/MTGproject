@@ -4407,6 +4407,11 @@ const OPS = {
       if (ctx.announcing) return false;
       if (rd.from === 'self') objs = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : (ctx.src && rd.kind === 'time' && ctx.src.zone === 'exile' ? [ctx.src] : []);
       else if (rd.from === 'each') { const tf = (e.target && e.target.object) || {}; const T = g.table; const all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf; objs = all.filter(o => (tf.controller !== 'you' || (o.home || g) === g) && F.matches(o.home || g, Object.assign({}, tf, { controller: null, all: null, types: tf.types && tf.types.length ? tf.types : null }), o, ctx.src)); }
+      else if (rd.from === 'each_any') {   // T191 (Garnet): any number of its controller's <noun>s that have such a counter
+        const nounOk = o => o.def.types.has(rd.noun) || F.hasSub(g, o, rd.noun);
+        const cands = g.bf.filter(o => (o.home || g) === g && !o.phasedOut && nounOk(o) && ((o.counters || {})[rd.kind] || 0) > 0);
+        objs = cands.length ? ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, cands.length) : cands) || []).filter(o => cands.includes(o)) : [];
+      }
       else objs = ownTargets(g, e, ctx, { creatures: false });
     }
     const n = amount();
@@ -10701,6 +10706,25 @@ function turnWhen(g, e, ctx, rd) {
   if (rd.once) rec.once = true;
   return true;
 }
+/**
+ * T193: an optional payment made one of two ways ("you may sacrifice an artifact or discard a card"): `ways` from
+ * read/optional.js payEither. The controller chooses a way it can pay and what to pay with, or none (pilot.choosePayEither;
+ * the person is asked, live/human.js). Returns the index of the way paid, or -1.
+ */
+function payEither(g, ctx, ways) {
+  const src = ctx && ctx.src;
+  const opts = ways.map(w => Object.assign({}, w, { cands: w.act === 'sacrifice'
+    ? g.bf.filter(o => !(o.home && o.home !== g) && (!w.types.length || w.types.some(t => F.matches(g, { types: [t] }, o, src))))
+    : g.you.hand.filter(o => !w.types.length || w.types.some(t => o.def.types.has(t))) }));
+  if (!opts.some(w => w.cands.length)) { g.note(`    ${g.name} has nothing to ${ways.map(w => w.act + ' (' + w.kind + ')').join(' or ')}`); return -1; }
+  const pick = g.pilot.choosePayEither ? g.pilot.choosePayEither(g, opts, src) : null;
+  const k = pick ? pick.way : -1, o = pick && pick.obj;
+  if (k < 0 || !opts[k] || !opts[k].cands.includes(o)) { g.note(`    ${g.name} declines: ${ways.map(w => w.act + ' ' + w.kind).join(' or ')}`); return -1; }
+  if (opts[k].act === 'sacrifice') { if (!g.sacrifice(o)) return -1; }
+  else { g.note(`    discards ${o.def.name}`); g.discard(o); }
+  if (g.table) g.table.settle(); else if (g.sba) g.sba();
+  return k;
+}
 function runList(g, list, ctx) { const tb = g.thatBound; try { return runList0(g, list, ctx); } finally { g.thatBound = tb; } }
 function thatAllBound(g, list, e, ctx) {
   for (let i = list.indexOf(e) - 1; i >= 0; i--) { const k = list[i];
@@ -11459,7 +11483,22 @@ function runList0(g, list, ctx) {
       }
     }
     ctx.mayYesFor = ctx.mayPre && ctx.mayPre === e ? e : null;
+    // T193: "You may sacrifice an artifact or discard a card. If you do, …" filed as two modes (read/modal.js 'pay_either'):
+    // one optional payment either way, asked as it resolves (608.2d); declined or nothing to pay, the steps after it that
+    // ride on it do not happen (608.2c); paid, the chosen option's own later steps run, then the rest of the list
+    if (e.op === 'modal' && e.rd && e.rd.form === 'pay_either' && !ctx.announcing) {
+      const k = payEither(g, ctx, e.rd.ways);
+      if (k < 0) { ctx.prevDid = false; break; }
+      const rest = [].concat(e.modes.options[k] || []).slice(1);
+      if (rest.length) runList(g, rest, ctx);
+      ctx.prevDid = true; any = true; continue;
+    }
     { const M = OPT.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
+      // T193: the same payment as one effect's "you may" (Contract Hero's pump): paid, the effect runs; else it does not
+      if (M && M.payEither && !M.unread && !M.implied && !ctx.announcing && e.op !== 'modal' && e.op !== 'branch' && ctx.mayAsked !== e) {   // (askedByRun leaves a 'sacrifice' verb to its own op: here the op is another's)
+        if (payEither(g, ctx, M.payEither) < 0) { ctx.prevDid = false; if (M.span === 'all') break; continue; }
+        ctx.mayAsked = e; ctx.mayAskedRd = e.rd || null; ctx.mayYesFor = e; ctx.mayYesSeat = g;
+      }
       // "You may sacrifice a land. If you do, search …" filed as one branch whose first step is the optional one (Springbloom
       // Druid): asked once; no, nothing happens; yes, the first step is done, and the rest only if it was (608.2c)
       if (e.op === 'branch' && !ctx.announcing && (!e.condition || (RB.read(e.condition) || {}).k === 'may' && !RB.flow(e.condition, 13)) && Array.isArray(e.sub) && e.sub.length >= 2 && M && !M.unread && !M.implied

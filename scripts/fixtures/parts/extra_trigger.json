@@ -1097,15 +1097,15 @@
   },
   {
    "card": "Felix Five-Boots",
-   "variation": "tail: unread, the lock gives words:extra_trigger",
+   "variation": "T191: read ('a creature you control dealing combat damage to a player causes ...'): no words:extra_trigger, filed as cdmg_trigger_extra (played on three seats in scripts/sim-part-t191-test.js)",
    "steps": [
     {
      "expect": {
-      "words:extra_trigger": "wpart:Felix Five-Boots:extra_trigger:has"
+      "no words": "wpart:Felix Five-Boots:extra_trigger:not",
+      "cdmg_trigger_extra": "xt:Felix Five-Boots:cdmg_trigger_extra"
      }
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Sanctum of All",
