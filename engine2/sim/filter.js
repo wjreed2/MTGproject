@@ -945,6 +945,7 @@ function ownAmount(g, r, ctx) {
   if (r.t22) {
     const all = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
     if (r.count === 'attackingYou') return all.reduce((k, h) => k + h.bf.filter(o => o.attacking && h.isCreature(o) && h.attackPlan && (p => p && (p.game === g || p === g))(h.attackPlan.get(o))).length, 0);
+    if (r.count === 'beingAttacked') { const T = g.table, ag = g.combat ? g : T && T.active && T.active.combat ? T.active : null; if (!ag) return 0; return new Set(ag.combat.attackers.filter(o => o.zone === 'battlefield' && o.attacking && o.defending && o.defending.game && !(ag.walkerPlan && ag.walkerPlan.has(o))).map(o => o.defending.game)).size; }   // T201
     if (r.count === 'moreThanYou') { const k = h => h.bf.filter(o => o.zone === 'battlefield' && (r.noun === 'creature' ? h.isCreature(o) : o.def.types.has(r.noun))).length; const mine = k(g); return all.filter(h => h !== g && k(h) >= mine + r.by).length; }   // T201
     if (r.count === 'diedCounters') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o) return null; const cs = o.zone === 'battlefield' ? o.counters : o.lastCounters; return Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }
     if (r.count === 'excessWay') return ctx && ctx.excessDealt != null ? ctx.excessDealt : 0;

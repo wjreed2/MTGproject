@@ -9,6 +9,12 @@
 //    Canny Acquisitor: a card of another player's cast from exile).
 //  - read/gain_control.js: a spree mode's own cost line ("+ {2} — Exchange control of two target creatures", Shifting Grift);
 //    "exchange control of two target <kind>" with no other words: pilot.chooseExchangeTwo (human twin asks for both targets).
+//  - read/search_library.js: "Target player shuffles." (Lantern of Insight: the player chosen on the stack); a pick's "Put the
+//    rest on the bottom …" glued to it by the data (Adventurous Impulse).
+//  - read/restriction.js 'entered': The Wandering Emperor's loyalty abilities at instant speed the turn she entered
+//    (Game#instantLoyalty, live/legal.js); read/activated.js othersCuts other: equip cuts of OTHER Equipment (Bladehold War-Whip).
+//  - read/amount.js 'beingAttacked': "the number of players being attacked" (Pack Attack: was null; Commander Liara Portyr), and a
+//    turn cut's "{X} …, where X is …" fixes X for the rest of the ability (107.3: Liara's "Exile the top X cards").
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e; person-seat
 // rows (me human) where the rules give a choice.
 const path = require('path');
@@ -215,6 +221,42 @@ row('Bladehold War-Whip: Bonesplitter\'s equip {1} costs {0}; its own equip {3}{
   g.you.pool.push('R', 'W', 'C', 'C'); check(L + ': War-Whip equip not payable with four mana', !g.activatable(ww, eq(ww)));
   g.you.pool.push('C'); const iw = g.activatable(ww, eq(ww)); check(L + ': … payable with five (generic 3)', !!iw && iw.cost.generic === 3, iw && iw.cost); g.you.pool.length = 0;
   check(L + ': no cut for d or e', H.G(d).abilityCut('equip') === 0 && H.G(e).abilityCut('equip') === 0);
+  noGap(H, L);
+});
+
+// -- Commander Liara Portyr: "Whenever you attack, spells you cast from exile this turn cost {X} less to cast, where X is the number of players being attacked. Exile the top X cards …" --
+row('Commander Liara Portyr: attacking d and e: X = 2, two cards exiled; attacking d alone: X = 1', (H, a, d, e, L) => {
+  const g = H.G(a); H.put(a + ':Commander Liara Portyr'); H.put(a + ':Hill Giant'); H.put(a + ':Gray Ogre');
+  const n0 = g.you.library.length;
+  H.turn(a, { attack: [[a + ':Hill Giant', d], [a + ':Gray Ogre', e]] });
+  check(L + ': two cards exiled from the top', g.you.exile.length === 2 && n0 - g.you.library.length === 3, [g.you.exile.map(o => o.def.name), n0 - g.you.library.length]);
+  check(L + ': a turn cut of 2 for spells cast from exile', (g.turnCuts || []).some(c => c.fromExile && c.n === 2), g.turnCuts);
+  check(L + ': d and e exiled nothing', H.G(d).you.exile.length === 0 && H.G(e).you.exile.length === 0);
+  noGap(H, L);
+});
+row('Commander Liara Portyr: both attackers at d: one card exiled, cut 1', (H, a, d, e, L) => {
+  const g = H.G(a); H.put(a + ':Commander Liara Portyr'); H.put(a + ':Hill Giant'); H.put(a + ':Gray Ogre');
+  H.turn(a, { attack: [[a + ':Hill Giant', d], [a + ':Gray Ogre', d]] });
+  check(L + ': one card exiled', g.you.exile.length === 1, g.you.exile.map(o => o.def.name));
+  check(L + ': cut 1', (g.turnCuts || []).some(c => c.fromExile && c.n === 1), g.turnCuts);
+  noGap(H, L);
+});
+// -- Pack Attack: "Attacking creatures get +X/+0 until end of turn, where X is the number of players being attacked." --
+row('Pack Attack: a attacks d and e: +2/+0 on each attacker; d\'s creature unchanged', (H, a, d, e, L) => {
+  const g = H.G(a), x1 = H.put(a + ':Hill Giant'), x2 = H.put(a + ':Gray Ogre'); H.put(d + ':Llanowar Elves');
+  g.attackPlan = new Map(); const atk = (o, s) => { o.attacking = true; g.attackPlan.set(o, g.opps.find(p => p.game === H.G(s))); g.noteDefending(o); };
+  g.combat = { attackers: [x1, x2] }; atk(x1, d); atk(x2, e); H.t.active = g; g.dirty();
+  H.cast(a + ':Pack Attack', { keepTurn: true });
+  check(L + ': Hill Giant 5/3, Gray Ogre 4/2', H.pt(a + ':Hill Giant') === '5/3' && H.pt(a + ':Gray Ogre') === '4/2', [H.pt(a + ':Hill Giant'), H.pt(a + ':Gray Ogre')]);
+  check(L + ': Llanowar Elves 1/1', H.pt(d + ':Llanowar Elves') === '1/1');
+  noGap(H, L);
+});
+row('Pack Attack: both attackers at d: +1/+0', (H, a, d, e, L) => {
+  const g = H.G(a), x1 = H.put(a + ':Hill Giant'), x2 = H.put(a + ':Gray Ogre');
+  g.attackPlan = new Map(); const atk = (o, s) => { o.attacking = true; g.attackPlan.set(o, g.opps.find(p => p.game === H.G(s))); g.noteDefending(o); };
+  g.combat = { attackers: [x1, x2] }; atk(x1, d); atk(x2, d); H.t.active = g; g.dirty();
+  H.cast(a + ':Pack Attack', { keepTurn: true });
+  check(L + ': Hill Giant 4/3', H.pt(a + ':Hill Giant') === '4/3', H.pt(a + ':Hill Giant'));
   noGap(H, L);
 });
 

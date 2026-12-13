@@ -203,6 +203,9 @@ function family(s) {
   // Graf, Heidegger, Oreskos Explorer, Surveyor's Scope): the living players whose count of that kind is at least yours plus N
   // (before this the words were counted as permanents and gave a wrong number silently)
   if ((m = /^(?:for each|the number of) (players?|opponents?) who controls? (?:at least (one|two|three|four|\d+) )?more (lands|creatures|artifacts) than you$/.exec(s))) return { what: 'count', count: 'moreThanYou', by: m[2] ? num(m[2]) : 1, noun: m[3].replace(/s$/, ''), t22: true };
+  // T201: "the number of players / opponents being attacked" (Pack Attack, Commander Liara Portyr): the players attacked in this
+  // combat (a planeswalker or battle attacked is not its player; before this "players" was null and "opponents" every opponent)
+  if (/^(?:the number of|for each) (?:players|opponents) being attacked$/.test(s)) return { what: 'count', count: 'beingAttacked', t22: true };
   // T22: 'the number of creatures attacking you' (Arachnogenesis): every creature whose controller attacks this player with it
   if (/^the number of creatures attacking you$/.test(s)) return { what: 'count', count: 'attackingYou', t22: true };
   // T25: "the number of differently named lands you control" (All-Fates Scroll; K5's strange new worlds): the distinct names among
