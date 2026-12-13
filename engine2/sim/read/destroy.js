@@ -213,7 +213,8 @@ function classify(e, rd, w0, at, def, a, own) {
     if (ex) {
       if (nm && (ex[2] === nm || ex[2] === short)) { rd.except = 'self'; rd.dropText = true; }
       else { const kinds = ex[2].split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.replace(/s$/, '').trim()).filter(Boolean);
-        if (!kinds.every(k => ['land', 'token', 'creature', 'artifact', 'enchantment', 'planeswalker', 'basic land'].includes(k))) return unread(w);
+        // T99: a creature type among them ("except for artifacts, lands, and Phyrexians": The Argent Etchings): spared by subtype
+        if (!kinds.every(k => ['land', 'token', 'creature', 'artifact', 'enchantment', 'planeswalker', 'basic land'].includes(k) || require('./filter').isSub(k))) return unread(w);
         rd.exceptKinds = kinds; rd.dropText = true; if (/\ball other\b/.test(w)) rd.except = 'self'; }
       w = w.replace(/,? except for [a-z ,']+?(?=\. |$)/, '');
     } else if (f.other || /\b(?:all|each) other\b/.test(w)) {

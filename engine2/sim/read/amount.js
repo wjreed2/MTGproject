@@ -102,7 +102,7 @@ function turnTally(s) {
   // "life you gained this turn": the seat's life gained this turn (Game#gainLife lifeGainTurn)
   if ((m = new RegExp('^(?:for each 1 )?(?:the )?(?:total )?(?:amount of )?life ' + TP_WHO + ' gained this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'gained', whose: whoTurn(m[1]) };
   if ((m = new RegExp('^(?:for each|the number of) cards? ' + TP_WHO + ' (?:have |has )?drawn this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'drawn', whose: whoTurn(m[1]) };
-  if ((m = new RegExp('^(?:for each|the number of) (other )?(noncreature |creature )?spells? ' + TP_WHO + ' (?:have |has )?cast this turn$').exec(s)) && whoTurn(m[3]) !== 'opps') return { what: 'count', count: 'turn', tally: 'spells', kind: m[2] ? m[2].trim() : null, other: !!m[1], whose: whoTurn(m[3]) };
+  if ((m = new RegExp('^(?:for each|the number of) (other )?(noncreature |creature |instant and sorcery )?spells? ' + TP_WHO + ' (?:have |has )?cast this turn$').exec(s)) && whoTurn(m[3]) !== 'opps') return { what: 'count', count: 'turn', tally: 'spells', kind: m[2] ? m[2].trim() : null, other: !!m[1], whose: whoTurn(m[3]) };
   if ((m = /^(?:for each|the number of) (creatures?|zubera) that died (under your control )?this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'died', sub: /^creature/.test(m[1]) ? null : m[1], whose: m[2] ? 'you' : 'each' };
   if ((m = new RegExp('^(?:for each|the number of) cards? ' + TP_WHO + ' (?:have |has |had )?discarded this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'discarded', whose: whoTurn(m[1]) };   // P35e (Game#discard: turnLog 'discarded')
   if (/^for each (?:each )?player who lost life this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'playersLost', whose: 'each' };   // T110: every player, you too
@@ -170,6 +170,8 @@ function family(s) {
   if ((m = /^the total mana value of (other )?spells you'?ve cast this turn$/.exec(s))) return { what: 'castMv', other: !!m[1] };
   // T6: '2ˣ' (Mathemagics): two to the power of X as paid
   if (/^2(?:ˣ|\^x)$/.test(s)) return { what: 'pow2' };
+  // T99: 'the greatest mana value among cards in exile' (Ulamog, the Defiler): every player's exile, the largest (0 with none)
+  if (/^the greatest mana value among cards in exile$/.test(s)) return { what: 'exileMaxMv' };
   // T6: 'the number of creatures attacking them' (Within Range): the creatures attacking the player the effect is about (ctx.tpNow)
   if (/^the number of creatures attacking them$/.test(s)) return { what: 'count', count: 'attackingThem', perPlayer: true, t6: true };
   // T21: 'the number of cards in your library' (Enter the Infinite); 'the number of creatures attacking you' (Arachnogenesis: any
@@ -518,6 +520,7 @@ const OWN = [
   r => r.what === 'stat' && ['died', 'exiledWay', 'thatPerm', 'theyExiled'].includes(r.of),   // T6
   r => r.what === 'count' && (r.count === 'oppMax' || (r.count === 'step' && r.step === 'drawn') || r.count === 'attackingThem'),   // T6
   r => r.what === 'pow2',   // T6
+  r => r.what === 'exileMaxMv',   // T99
   r => (r.what === 'count' && (r.count === 'pp' || r.count === 'named' || r.count === 'distinct')) || r.what === 'colours' || (r.what === 'sum' && !r.unread),   // T47 (filter.js ownAmount)
   r => !!r.t22,   // T22 (filter.js ownAmount)
   r => r.what === 'lifeMax' || (r.what === 'count' && (r.count === 'libSize' || r.count === 'attackingYou')) || (r.what === 'among' && r.attacking),   // T21

@@ -174,7 +174,7 @@ function resolve(h, ctx) {
   const alts = evt.ward.alts.map(a => concrete(h, x, a)).filter(Boolean);
   if (!alts.length) { h.skip(x.def.frontName || x.def.name, 'ward: cost not read (' + evt.ward.text + ')'); return; }
   const payable = alts.filter(a => canPay(payer, a));
-  const info = { item, src: x, by: h, what, cost: evt.ward, alts, payable, uncounterable: item.kind === 'spell' && T.uncounterable(item) };
+  const info = { item, src: x, by: h, what, cost: evt.ward, alts, payable, uncounterable: T.uncounterable(item) };
   let choice = null;
   if (payable.length) {
     const r = payer.pilot.payWard ? payer.pilot.payWard(payer, payable, info) : payable[0];
@@ -183,6 +183,7 @@ function resolve(h, ctx) {
   if (choice && pay(payer, choice, x)) { h.note(`    ${payer.name} pays ${words(choice)} for ${x.def.name}'s ward`); return; }
   h.note(`    ${payer.name} does not pay ${evt.ward.alts.map(a => words(a)).join(' or ')} for ${x.def.name}'s ward`);
   if (item.kind === 'spell') T.counter(item, h);
+  else if (T.uncounterable(item)) item.g.note(`    ${what} can't be countered`);   // T99: "Spells and abilities can't be countered."
   else { const i = T.stack.indexOf(item); if (i >= 0) { T.stack.splice(i, 1); item.g.note(`    ${what}'s ability is countered (ward)`); } }
 }
 

@@ -4,12 +4,17 @@
 // activates it controls the ability and pays its costs with their own resources; "this creature" is still the permanent.
 //   of(a, def)  the ability's rule: { drawStep } or null (only its controller may activate it)
 //   ofDef(def)  the card's one ability the sentence is about, when the data files the sentence apart from the ability
-// "Only your opponents may activate this ability" (Soul Ransom) is not read here: its effect names the Aura's controller.
+// T162: "Only your opponents may activate this ability" (Soul Ransom): { oppsOnly } (Game#activatable refuses its controller; its
+// effect names "this Aura's controller", read by its own part readers: read/draw.js elided subject).
 const SENT = /\bany player may activate this ability( but only during their draw step)?\b/i;
+const OPPS = /\bonly your opponents may activate this ability\b/i;
 const lc = s => String(s || '').toLowerCase();
 const acts = def => [].concat(def && def.abilities || []).map(a => a && (a.a || a)).filter(a => a && a.kind === 'activated');
 function readDef(def) {
   if (!def) return null;
+  if (OPPS.test(String(def.text || '')) && !SENT.test(String(def.text || '')) && (String(def.text || '').match(new RegExp(OPPS.source, 'gi')) || []).length === 1) {
+    const xs = acts(def); return xs.length === 1 ? { a: xs[0], drawStep: false, oppsOnly: true } : null;
+  }
   const m = SENT.exec(String(def.text || ''));
   if (!m || (String(def.text || '').match(new RegExp(SENT.source, 'gi')) || []).length !== 1) return null;
   const xs = acts(def);

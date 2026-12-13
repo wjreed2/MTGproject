@@ -271,6 +271,8 @@ function attackerSpec(w) {
   if ((m = /^creatures without (flying|reach|horsemanship|defender|haste)$/.exec(w))) return { any: [{ noKw: m[1] }] };
   if ((m = /^creatures of the chosen colou?r without (flying)$/.exec(w))) return { any: [{ all: [{ chosenColour: true }, { noKw: m[1] }] }] };
   if (/^each creature that'?s enchanted by an aura you control$/.test(w)) return { any: [{ enchMine: true }] };
+  // T99: "Creatures named Lightning Rager can't attack you …" (Rite of the Raging Storm): creatures with that name (a token's too)
+  if ((m = /^creatures named ([a-z0-9][a-z0-9 ,'-]*)$/.exec(w))) return { any: [{ named: m[1] }] };
   if (/^[a-z-]+$/.test(w) && w !== 'it' && w !== 'they' && subOf(w) && !/^creatures?$/.test(w)) return { any: [{ sub: subOf(w) }] };
   if (!/^creatures\b|^(white|blue|black|red|green|legendary|artifact|enchantment|non-[a-z]+) creatures\b/.test(w)) return null;
   return specOf(w);
@@ -587,6 +589,11 @@ function onResolution(e, at, ot) {
       if (/^you have no maximum hand size until your next turn$/.test(w)) return { form: 'nomax', until: 'next_turn' }; }
   }
   if (/\byour life total can'?t change\b/i.test(t) && who === 'you' && !(e.target && e.target.object)) return e.duration === 'until_your_next_turn' ? { form: 'life_lock' } : e.duration === 'eot' ? { form: 'life_lock', until: 'eot' } : { form: 'life_lock', unread: t };   // T32: "Until end of turn, …" (Flare of Fortitude)
+  // T162: the flagbearer rule (Standard Bearer, Coalition Honor Guard, Coalition Flag): "While an opponent is choosing targets as
+  // part of casting a spell they control or activating an ability they control, that player must choose at least one Flagbearer
+  // on the battlefield if able." A target-choice constraint on every spell and ability of the source's controller's opponents
+  // (effects.js flagRuleOn / flagPicks: chosen, dmgAims). The whole sentence, nothing else.
+  if (k === 'other' && /^while an opponent is choosing targets as part of casting a spell they control or activating an ability they control, that player must choose at least one flagbearer on the battlefield if able\.?$/i.test(String(at || '').trim())) return { form: 'flagbearer' };
   // T158 (509.1h, 506.4): "Target unblocked attacking creature becomes blocked" / "Attacking creatures become blocked" (Curtain of
   // Light, Trap Runner, Fog Patch): Game#combatPhase's block map gets an entry with no blocker; it deals no combat damage unless
   // it has trample (Table#duel). The data may keep only "becomes blocked" on the effect: the ability's first sentence decides.
@@ -1052,6 +1059,9 @@ function printed(def) {
     spellsUncounterable: ucm ? uncSpec(ucm[1]) : null,
     // Leyline of Lifeforce: "Creature spells can't be countered." (every player's spells of that kind; Table#uncounterable)
     spellsUncounterableAll: (m => (m ? uncSpec(m[1]) : null))(/(?:^|\n|\. )((?:[a-z]+(?:,? (?:and|or) [a-z]+)* )?)spells can'?t be countered\.?(?:$|\n)/i.exec(text)),
+    // T99: "Spells and abilities can't be countered." (Spider-Punk): every player's spells AND activated / triggered abilities
+    // (Table#uncounterable, effects.js counterItem, ward.js)
+    allUncounterable: /(?:^|\n|\. )spells and abilities can'?t be countered\.?(?:$|\n)/i.test(noRem) || undefined,
     // P44c: a card whose data files the rule as cant_untap is read by untapCard (Game#_untapLocks); these words-only flags are
     // for cards without such an entry.
     untapGlobal: glob && !hasK('cant_untap') ? glob[1].toLowerCase() : null,
@@ -1166,6 +1176,7 @@ function uncCard(r, def) {
   if (/^(?:this spell|~) can'?t be countered$/.test(t) && p.uncounterable) return { form: 'self' };
   if (/^[a-z ,]*spells you control can'?t be countered$/.test(t) && p.spellsUncounterable && !p.spellsUncounterable.unread) return { form: 'yours', spec: p.spellsUncounterable };
   if (/^[a-z ,]*spells can'?t be countered$/.test(t) && p.spellsUncounterableAll && !p.spellsUncounterableAll.unread) return { form: 'all', spec: p.spellsUncounterableAll };
+  if (/^spells and abilities can'?t be countered$/.test(t) && p.allUncounterable) return { form: 'all_abilities' };
   return { unread: r.text || '(no words)' };
 }
 function timingCard(r, def) {
@@ -1448,6 +1459,10 @@ function atkCard(r, def) {
     return lk ? { form: 'by', by: 'attack_tax' } : { unread: r.text };
   }
   if (/^(?:~ )?can'?t attack (?:its owner|its owner or planeswalkers its owner controls)$/.test(t)) return { form: 'owner', atk: { who: 'self', notOwner: true } };
+  // T99: "<creatures> can't attack you [or planeswalkers you control]." filed as the card's rule: the table lock no_attack_you
+  // (LOCKS, Game#lockAttackWhy) when this card's own printed locks hold the same words
+  if (/can'?t attack you\b/.test(t)) { const lk = locksIn(r.text).find(l => l.kind === 'no_attack_you');
+    if (lk && (rdr(def).locks || []).some(l => l.kind === 'no_attack_you' && l.words === lk.words)) return { form: 'by', by: 'no_attack_you' }; }
   if (!new RegExp('^' + SUBJ + ' ').test(t)) return { unread: r.text };
   const who = /^enchanted creature\b/.test(t) ? 'enchanted' : 'self';
   const body = t.replace(new RegExp('^' + SUBJ + ' '), '');
@@ -1542,6 +1557,7 @@ function fitsSpec(spec, g, o, vg, vs, by) {
     if (q.anyCreature) return g.isCreature(o);                                                    // P54h (by: { src, s } the lock's card and seat)
     if (q.noKw) return !ch.keywords.has(q.noKw);
     if (q.chosenColour) return !!(by && by.src && by.src.chosenColor) && (o.def.colors || []).includes(by.src.chosenColor);
+    if (q.named) return g.isCreature(o) && lc(String(o.def.name || '').split(' // ')[0]) === q.named;   // T99
     if (q.enchMine) return !!(by && by.s) && by.s.bf.some(x => x.attachedTo === o && x.def.isAura);
     if (q.kw) return ch.keywords.has(q.kw);
     if (q.colour) return (o.def.colors || []).includes(q.colour);
@@ -1627,6 +1643,7 @@ function otherCard(r, def) {
   // T158: "Any player may activate this ability [but only during their draw step]" (Saproling Cluster, Land's Edge): read when
   // read/any_activate.js finds the one ability it is about (Game#activatable lets another player activate it).
   if (/^any player may activate this ability\b/.test(t)) return require('./any_activate').ofDef(def) ? { form: 'by', by: 'any_activate' } : { unread: text };
+  if (/^only your opponents may activate this ability$/.test(t)) { const x = require('./any_activate').ofDef(def); return x && x.oppsOnly ? { form: 'by', by: 'any_activate' } : { unread: text }; }   // T162 (Soul Ransom)
   if (ACT_TIMING.test(t) || /^(?:activate (?:no more than|this ability only)|any player may activate)\b/.test(t)) {
     const RA = require('./activated');
     const abil = [].concat(def && def.abilities || [], def && def.gyAbilities || [], def && def.handAbilities || []).map(a => a && (a.a || a)).filter(a => a && (a.kind === 'activated' || a.kind === 'mana' || a.cost));

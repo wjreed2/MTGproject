@@ -166,8 +166,11 @@ console.log('card lock');
     check('D2(c): one that sacrifices a creature (Game#sacOutlets) is not', !WO.cardGaps(goose({ types: ['creature'] })).length && !WO.cardGaps(goose({ sub: ['Elf'] })).length);
     const SW = "Creatures with flying can't attack you or planeswalkers you control.";
     const sw = (perm, text) => ({ name: 'S', isPermanent: perm, types: new Set(['enchantment']), keywords: new Map(), abilities: [{ kind: 'static', text: text || SW, effects: [{ op: 'restriction', restriction_kind: 'cant_attack', target: { who: 'any', object: { types: ['creature'], all: true, text: "with flying; can't attack you or planeswalkers you control" } }, duration: 'while_condition' }] }] });
-    const RAGER = "Creatures named Lightning Rager can't attack you or planeswalkers you control.";   // P54h: a subject the no_attack_you lock can't read
+    // P54h: a subject the no_attack_you lock can't read (T99: "Creatures named Lightning Rager" is read now: the row below)
+    const RAGER = "Creatures with the greatest power among creatures on the battlefield can't attack you or planeswalkers you control.";
     check('D2(a): a static "can\'t attack you" no rule applies is words:restriction', L.partsOf(sw(true, RAGER)).has('words:restriction'), WO.cardGaps(sw(true, RAGER)));
+    const NAMED = "Creatures named Lightning Rager can't attack you or planeswalkers you control.";
+    check('D2(a): T99 "Creatures named X can\'t attack you" is the no_attack_you lock (Rite of the Raging Storm; t99.json plays it on three seats)', !WO.cardGaps(sw(true, NAMED)).length && !L.partsOf(sw(true, NAMED)).has('words:restriction') && require('../engine2/sim/read/restriction').locksIn(NAMED).some(l => l.kind === 'no_attack_you' && l.spec.any[0].named === 'lightning rager'), WO.cardGaps(sw(true, NAMED)));
     check('D2(a): …not once the lock reads it (P54h no_attack_you: Sandwurm Convergence)', !WO.cardGaps(sw(true)).length);
     check('D2(a): …not on a spell (its words run as it resolves)', !WO.cardGaps(sw(false, RAGER)).length);
     { const RMN = require('../engine2/sim/read/add_mana');
@@ -669,12 +672,15 @@ console.log('reading check');
   console.log('an additional or alternative cost line read/cost.js leaves unread keeps the card out of verified (P32)');
   const L = require('./playtest-card-lock');
   const kw = new Map();
-  const oddA = { name: 'Test Lark', keywords: kw, text: 'As an additional cost to cast this spell, discard a card at random.', abilities: [], additional: [{ kind: 'discard', n: 1, text: 'As an additional cost to cast this spell, discard a card at random.' }] };
+  const oddA = { name: 'Test Lark', keywords: kw, text: 'As an additional cost to cast this spell, discard your hand.', abilities: [], additional: [{ kind: 'discard', n: 1, text: 'As an additional cost to cast this spell, discard your hand.' }] };
+  // T135: "discard a card at random" is read now (Game#cast: the game's rng picks; scripts/sim-part-t135-test.js plays it)
+  const randA = { name: 'Test Losses', keywords: kw, text: 'As an additional cost to cast this spell, discard a card at random.', abilities: [], additional: [{ kind: 'discard', n: 1, text: 'As an additional cost to cast this spell, discard a card at random.' }] };
   const plainA = { name: 'Test Rites', keywords: kw, text: 'As an additional cost to cast this spell, sacrifice a creature.', abilities: [], additional: [{ kind: 'sacrifice', n: 1, what: { types: ['creature'], controller: 'you' }, text: 'As an additional cost to cast this spell, sacrifice a creature.' }] };
   const oddB = { name: 'Test Mayhem', keywords: kw, text: 'Mayhem {1}{R}', abilities: [], alternative: [{ name: 'mayhem', cost: '{1}{R}', text: 'Mayhem {1}{R}' }] };   // (surge is run since POOLA: mayhem is not)
   const plainB = { name: 'Test Will', keywords: kw, text: '', abilities: [], alternative: [{ name: 'substitute_cost', pay: [{ kind: 'pay_life', n: 1 }, { kind: 'exile_from_hand', n: 1, what: { colors: ['U'], other: true, zone: 'hand', controller: 'you' } }], text: "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost." }] };
   check('an unread additional cost line adds the part words:cost:additional', L.partsOf(oddA).has('words:cost:additional') && L.partsOf(oddA).has('cost:additional'), [...L.partsOf(oddA)]);
   check('a read one does not', !L.partsOf(plainA).has('words:cost:additional') && L.partsOf(plainA).has('cost:additional'), [...L.partsOf(plainA)]);
+  check('"discard a card at random" is read (T135) and verified with cost:additional', !L.partsOf(randA).has('words:cost:additional') && L.cleanState(randA, new Set(['cost:additional']), new Set(), true) === 'verified', [...L.partsOf(randA)]);
   check('an unread alternative cost line adds the part words:cost:alternative', L.partsOf(oddB).has('words:cost:alternative'), [...L.partsOf(oddB)]);
   check('a read one does not (Force of Will)', !L.partsOf(plainB).has('words:cost:alternative') && L.partsOf(plainB).has('cost:alternative'), [...L.partsOf(plainB)]);
   const vp = new Set(['cost:additional', 'cost:alternative']);

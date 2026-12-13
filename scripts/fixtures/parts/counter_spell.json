@@ -2673,6 +2673,9 @@
     }
    ],
    "why": "cleave (keyword:cleave) is never cast here, so the spell is read with its bracketed words; the cleave gap is recorded"
-  }
- ]
+  },
+{"card": "Spider-Punk", "variation": "WHO (3 seats): spells and abilities can't be countered: the other opponent's Spider-Punk stops my Stifle on an opponent's ability", "seats": 3, "text": "Spells and abilities can't be countered.", "steps": [{"put": "op2:Spider-Punk"}, {"put": "me:Llanowar Elves"}, {"put": "op:Prodigal Pyromancer"}, {"stack": "op:Divination"}, {"activate": "op:Prodigal Pyromancer", "aim": "me:Llanowar Elves"}, {"cast": "me:Stifle", "aimStack": "op:Prodigal Pyromancer"}, {"resolve": true}, {"where": {"me:Llanowar Elves": "graveyard", "me:Stifle": "graveyard"}}, {"skipped": false}]},
+{"card": "Spider-Punk", "variation": "WHO (3 seats): my own Spider-Punk stops my Counterspell on an opponent's creature spell", "seats": 3, "text": "Spells and abilities can't be countered.", "steps": [{"put": "me:Spider-Punk"}, {"stack": "op:Hill Giant"}, {"cast": "me:Counterspell", "aimStack": "op:Hill Giant"}, {"resolve": true}, {"where": {"op:Hill Giant": "battlefield"}}, {"skipped": false}]},
+{"card": "Spider-Punk", "variation": "WHO (3 seats): no Spider-Punk on the battlefield: the same Stifle counters the ability", "seats": 3, "text": "Spells and abilities can't be countered.", "steps": [{"put": "me:Llanowar Elves"}, {"put": "op:Prodigal Pyromancer"}, {"stack": "op:Divination"}, {"activate": "op:Prodigal Pyromancer", "aim": "me:Llanowar Elves"}, {"cast": "me:Stifle", "aimStack": "op:Prodigal Pyromancer"}, {"resolve": true}, {"where": {"me:Llanowar Elves": "battlefield"}}, {"skipped": false}]}
+]
 }

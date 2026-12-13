@@ -149,6 +149,9 @@ function classify(e, rd, w0, at, def, a) {
   // their choice" (Liliana of the Veil): you separate, the target player chooses the pile they sacrifice (effects.js 'piles')
   { const m = /^separate all permanents target (player|opponent) controls into two piles\. that player sacrifices all permanents in the pile of their choice$/.exec(w);
     if (m) return set('piles', { who: 'target_' + m[1] }); }
+  // T99: the data's copy of a printed "Ward—Sacrifice two permanents." line (a ward_like record): ward.js pays that cost from the
+  // printed keyword (def.ward), as read/counter_spell.js does for the counter half
+  if (a && a.kind === 'ward_like' && /^ward—sacrifice\b/.test(at.trim()) && require('./ward').printedLines(String(def && def.text || '')).length) return set('by', { by: 'ward' });
   // a keyword's own reminder text
   for (const [re, k] of BY_KEYWORD) if (re.test(w) || ((!w || (a && a.kind === 'replacement')) && re.test(at))) return set('by', { by: k });
   // a replacement's "instead" (rules.js) is not a sacrifice that runs
@@ -312,6 +315,8 @@ function classify(e, rd, w0, at, def, a) {
       // "sacrifice it" in an ability with nothing before it that "it" could be: the source (the data says so too)
       if (am[1] === 'it' && !made && !/\btarget\b/.test(before) && f0 && f0.or_self && who === 'you') return set('self', { who });
       if (am[1] === 'it' && of === 'evt' && who === 'you' && !(a && a.kind === 'triggered')) return set('self', { who });
+      // T162: "This Aura's controller sacrifices it" (Soul Ransom: an ability its opponents activate): the source, by its controller
+      if (am[1] === 'it' && of === 'evt' && who === 'controller' && !made && !(a && a.kind === 'triggered') && /^this (?:aura|creature|artifact|enchantment|permanent)'s controller (?:may )?sacrifices it$/.test(w.trim())) return set('self', { who });
       return set('that', { who, of, plural: /^(them|those|the tokens)/.test(am[1]) });
     } }
   // "one of them" of two targets (Incriminate, Retribution, Barrin's Spite): their controller sacrifices one of the targets

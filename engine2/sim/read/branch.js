@@ -865,7 +865,7 @@ const WORDS = [
   /^(?:clash with an opponent\. )?if you win(?: the clash)?$/,   // 7
   /^whenever (a player casts their|you cast your|an opponent casts their) (second|third) spell each turn$/,   // 8
   /^if (?:that creature|it) (?:is|was) kicked$/,   // 9
-  /^if (?:that creature|it) (?:is|was) (?:an? )?((?:[a-z-]+, )*[a-z-]+,? (?:or|and) (?:an? )?[a-z-]+|[a-z-]+)$/,   // 10
+  /^if (?:that creature|it) (?:is|was) (?!cast$)(?:an? )?((?:[a-z-]+, )*[a-z-]+,? (?:or|and) (?:an? )?[a-z-]+|[a-z-]+)$/,   // 10 (T99: not "if it was cast": READ_TAIL was_cast; read as a type "cast" it was never true)
   /^as long as (?:it'?s|this creature is|~ is) equipped$/,   // 11
   /^(?:if|as long as) (.+?)(?:'s|’s)? power is (\w+) or (greater|less)$/,   // 12
   /^the first card you foretell each turn$/,   // 13
