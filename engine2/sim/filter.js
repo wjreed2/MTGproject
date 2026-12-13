@@ -2176,7 +2176,10 @@ function condition(g, cond, ctx) {
       // "Target creature you control gains deathtouch … If it's a Vampire, put a +1/+1 counter on it" (Sorin, Imperious
       // Bloodlord): with no event object and nothing just handled, "it" is the one object this ability targeted.
       const aimed0 = (() => { if (!ctx || !ctx.picked) return null; const os = [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))]; return os.length === 1 ? os[0] : null; })();
-      const who = /equipped|enchanted/.test(sm[1]) ? (src && src.attachedTo) : (/token/.test(sm[1]) ? last0 : about0 || last0 || (/^it/.test(sm[1]) ? aimed0 : null) || src);
+      // T160: "that artifact is ..." never names the source itself: on its own enters trigger (Thieving Skydiver) the event object is
+      // the source, and "that artifact" is the one the ability just handled (gain_control's ctx.last)
+      const thatNotSelf = /^that /.test(sm[1]) && about0 && about0 === src && last0 && last0 !== src;
+      const who = /equipped|enchanted/.test(sm[1]) ? (src && src.attachedTo) : (/token/.test(sm[1]) || thatNotSelf ? last0 : about0 || last0 || (/^it/.test(sm[1]) ? aimed0 : null) || src);
       // a permanent's current subtypes (hasSub: types it gained or swapped count), a card's printed ones
       if (who) return (who.zone === 'battlefield' ? hasSub(who.home || g, who, sm[2]) : who.def.subLc.includes(sm[2])) || who.def.types.has(sm[2]);
       if (/equipped|enchanted/.test(sm[1])) return false;

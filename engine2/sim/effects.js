@@ -6175,6 +6175,15 @@ const OPS = {
         for (const o of ctx.vowed) o.vowAgainst = { by: g, counter: vc[1].toLowerCase() };
         return ctx.vowed.length > 0;
       } }
+    // T160: "If a player does, creatures that player controls can't attack you or planeswalkers you control until your next
+    // turn" (Orzhov Advokist): every player who put the counters is barred, creatures entering later too, until this
+    // player's next turn begins (Game#mayAttackAt vowBar). Before, nothing held it (a silent no-op).
+    if (rd.form === 'vow' && ctx.vowed && g.table && rd.dur === 'next_turn' && /^if a player does$/i.test(String((e.condition && e.condition.text) || '').trim())) {
+      if (ctx.announcing) return false;
+      const seq = g.turnSeq || 0;
+      for (const h of new Set(ctx.vowed.map(o => g.table.games.find(v => v.bf.includes(o)) || null).filter(Boolean))) if (h !== g) (h.vowBar = (h.vowBar || []).filter(b => (b.by.turnSeq || 0) === b.seq)).push({ by: g, seq });
+      return ctx.vowed.length > 0;
+    }
     if (rd.form === 'goad') return OPS.goad(g, e, ctx);   // pre-v7 goad as a restriction
     // "Players can't cast creature or planeswalker spells until the end of your next turn" (Single Combat).
     if (rd.form === 'cast_ban_next' && g.table) {
@@ -7374,6 +7383,9 @@ function tapUntap(g, e, ctx, rd, picks, verb) {
   for (const o of tapped) (o.home || g).tappedNow([o]);
   for (const o of untapped) (o.home || g).untappedNow([o]);
   if (verb === 'untap' && rd.removeCombat) { for (const o of picks) if (o && o.zone === 'battlefield' && o.attacking) { removeFromCombat(g, o); did = true; } ctx.last = picks.filter(o => o && o.zone === 'battlefield'); }   // (as remove_combat does: "Gain control of that creature", Disharmony)   // T145: "untap it and remove it from combat" (read/untap.js removeCombat)
+  // T160: "Untap all attacking creatures and goad them" (Take the Bait): "them" is every creature the clause named, tapped
+  // or not (the goad found no ctx.last and goaded nothing)
+  if (!rd.removeCombat && / and [a-z]+ (?:them|it)\b/.test(String(rd.words || ''))) ctx.last = picks.filter(o => o && o.zone === 'battlefield');
   if (tapped.length) g.note(`    tap ${tapped.slice(0, 4).map(o => (o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name).join(', ')}${tapped.length > 4 ? ' and ' + (tapped.length - 4) + ' more' : ''}${freeze ? ' (stays tapped through the next untap)' : ''}`);
   if (untapped.length) g.note(`    untap ${untapped.slice(0, 4).map(o => (o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name).join(', ')}${untapped.length > 4 ? ' and ' + (untapped.length - 4) + ' more' : ''}`);
   return did || (freeze && picks.length > 0);
