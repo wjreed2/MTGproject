@@ -228,7 +228,8 @@ function classify(e, rd, w, at, def, a) {
   }
   // ── cast now from hand / from the cards looked at ──
   // P15d: "You may cast any number of spells from your hand without paying their mana costs" (Aetherflux Conduit)
-  if (from === 'hand' && (to === 'stack' || !to) && /^you may cast any number of spells from your hand without paying their mana costs$/.test(w)) { rd.form = 'cast_now'; rd.pool = 'hand'; rd.free = true; rd.max = Infinity; return; }
+  // T99: the data's own words without the "you may" the ability's sentence has (The Great Synthesis III): the same permission
+  if (from === 'hand' && (to === 'stack' || !to) && (/^you may cast any number of spells from your hand without paying their mana costs$/.test(w) || (/^cast any number of spells from your hand without paying their mana costs$/.test(w) && /(?:^|[.—]\s*)you may cast any number of spells from your hand without paying their mana costs\./.test(at)))) { rd.form = 'cast_now'; rd.pool = 'hand'; rd.free = true; rd.max = Infinity; return; }
   // P15d: "Whenever you discard a nonland card, you may cast it from your graveyard" (Oskar): that card, now, for its cost
   if (from === 'graveyard' && /^you may cast it from your graveyard$/.test(w) && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'discard') { rd.form = 'cast_now'; rd.pool = 'evt_gy'; rd.max = 1; rd.free = false; return; }
   if (from === 'hand' && (to === 'stack' || !to) && /from your hand(?: with mana value [a-z0-9 ]+?)? without paying its mana cost/.test(w || at)) {

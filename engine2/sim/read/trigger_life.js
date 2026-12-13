@@ -33,9 +33,12 @@ function readHead(text) {
   if (!h) return { unread: lc(text).slice(0, 120) || '(no text)' };
   // T66: "one or more opponents / players lose life": once per life-loss event however many lost (603.2c; Game#lifeBatch)
   const mb = /^one or more (opponents|players) (lose|gain) life(.*)$/.exec(h);
-  const m = mb ? [h, mb[1] === 'players' ? 'a player' : 'an opponent', mb[2], mb[3]] : /^(you|an opponent|a player) (gains?|loses?|pays?|gain or lose) life(.*)$/.exec(h);
+  // T99: "an opponent who controls an artifact named Wedding Ring gains life" (read/trigger_draw.js ctlNamedFits)
+  const hn = !mb && /^an opponent who controls an? (artifact|creature|enchantment|land|permanent) named ([a-z0-9][a-z0-9 ,'-]*?) ((?:gains?|loses?) life.*)$/.exec(h);
+  const m = mb ? [h, mb[1] === 'players' ? 'a player' : 'an opponent', mb[2], mb[3]] : hn ? [h, 'an opponent'].concat(/^(gains?|loses?) life(.*)$/.exec(hn[3]).slice(1)) : /^(you|an opponent|a player) (gains?|loses?|pays?|gain or lose) life(.*)$/.exec(h);
   if (!m) return { unread: h };
   const rd = { whose: m[1] === 'you' ? 'you' : m[1] === 'a player' ? 'any' : 'opp' };
+  if (hn) rd.ctlNamed = { type: hn[1], name: hn[2].trim() };
   if (mb) rd.batch = true;
   rd.hear = /gain or lose/.test(m[2]) ? ['lifegain', 'lifeloss'] : /gain/.test(m[2]) ? ['lifegain'] : ['lifeloss'];
   if (/pay/.test(m[2])) rd.paid = true;
@@ -84,6 +87,7 @@ function fits(G, rd, evt, src, F, event) {
   if (rd.whose === 'you' && !mine) return false;
   if (rd.whose === 'opp' && mine) return false;
   if (rd.paid && !evt.paid) return false;
+  if (rd.ctlNamed && !require('./trigger_draw').ctlNamedFits(who, rd.ctlNamed, src)) return false;   // T99
   const A = G.table ? G.table.active : G;
   if (rd.during === 'your_turn' && A !== G) return false;
   if (rd.during === 'their_turn' && A !== who) return false;

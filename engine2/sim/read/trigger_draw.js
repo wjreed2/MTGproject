@@ -38,9 +38,14 @@ const WHO = [[/^you$/, 'you'], [/^an opponent$/, 'opp'], [/^a player$/, 'any'], 
 function readHead(text, def) {
   const h = headOf(text, def);
   if (!h) return { unread: lc(text).slice(0, 120) || '(no text)' };
-  const m = /^(you|an opponent|a player|enchanted player|enchanted opponent) draws? (.+)$/.exec(h);
+  // T99: "an opponent who controls an artifact named Wedding Ring" (the drawer controls such a permanent as it draws: fits)
+  let named = null;
+  const hn = /^an opponent who controls an? (artifact|creature|enchantment|land|permanent) named ([a-z0-9~][a-z0-9 ,'~-]*?) (draws? .+)$/.exec(h);
+  const m = hn ? [h, 'an opponent', hn[3].replace(/^draws? /, '')] : /^(you|an opponent|a player|enchanted player|enchanted opponent) draws? (.+)$/.exec(h);
+  if (hn) named = { type: hn[1], name: hn[2].trim() };
   if (!m) return { unread: h };
   const rd = {};
+  if (named) rd.ctlNamed = named;
   for (const [re, k] of WHO) if (re.test(m[1])) rd.whose = k;
   let r = m[2], x;
   if ((x = / during (your|an opponent's|their) turn$/.exec(r))) { rd.during = x[1] === 'your' ? 'your_turn' : x[1] === 'their' ? 'their_turn' : 'opp_turn'; r = r.slice(0, x.index); }
@@ -84,6 +89,7 @@ function fits(G, rd, evt, src) {
   if (rd.whose === 'you' && !mine) return false;
   if (rd.whose === 'opp' && mine) return false;
   if (rd.whose === 'enchanted' && !(src.enchantsPlayer && src.enchantsPlayer === drawer)) return false;
+  if (rd.ctlNamed && !ctlNamedFits(drawer, rd.ctlNamed, src)) return false;   // T99
   if (rd.nth && !rd.nth.includes(evt.index)) return false;
   if (rd.exceptDS && evt.drawStep) return false;
   if (rd.onlyDS && !evt.drawStep) return false;
@@ -96,4 +102,10 @@ function fits(G, rd, evt, src) {
   return true;
 }
 
-module.exports = { read, parse, fits, readHead };
+/** T99: does player h control a permanent of that type with that name ('~': the trigger source's own name)? */
+function ctlNamedFits(h, q, src) {
+  if (!h || !h.bf) return false;
+  const want = q.name === '~' ? lc(String((src && (src.frontDef || src.def) && (src.frontDef || src.def).name) || '').split(' // ')[0]) : q.name;
+  return h.bf.some(o => (q.type === 'permanent' || o.def.types.has(q.type)) && lc(String(o.def.name || '').split(' // ')[0]) === want);
+}
+module.exports = { read, parse, fits, readHead, ctlNamedFits };
