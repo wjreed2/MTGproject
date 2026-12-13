@@ -19,6 +19,15 @@ const COUNTERS_BAD = new Set(['-1/-1', 'stun', 'time', 'bounty', 'doom', 'ice'])
 
 const effects = require('./effects');
 const F = require('./filter');
+/** T120: a mode (an effect list) that destroys / exiles / bounces / tucks ONE target permanent, with a permanent of an opponent's
+ *  it can take: worth taking (effects.estimate scores targeted removal 0, so "choose one or more" (Casualties of War) and spree
+ *  (Requisition Raid) left those modes out with targets in front of them). */
+const REMOVAL_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck']);
+function removalHits(g, o, src) {
+  if (!g.foreignBf || !Array.isArray(o) || !o.length) return false;
+  return o.every(x => x && REMOVAL_OPS.has(x.op) && x.target && x.target.n_targets && x.target.object && x.target.object.controller !== 'you' && !x.target.object.all && !x.target.object.zone && (!x.zone_from || x.zone_from === 'battlefield'))
+    && o.every(x => g.foreignBf().some(p => p.zone === 'battlefield' && F.matches(p.home || g, Object.assign({}, x.target.object, { controller: null }), p, src)));
+}
 const { parseCost } = require('./mana');
 const RULES = require('./rules');
 const WARD = require('./ward');
@@ -2128,7 +2137,10 @@ function makePilot(options) {
       const foodDeck = g.bf.some(o => /\bfood\b/i.test(o.def.text || '') && !/create a food token\.?$/i.test((o.def.text || '').trim()) && o.def.name !== (ctx && ctx.src && ctx.src.def.name));
       const tie = o => { const t = o.length === 1 && o[0].op === 'create_token' && o[0].token ? String(o[0].token.name || '') : ''; return /^treasure$/i.test(t) ? (foodDeck ? 0 : 0.5) : /^food$/i.test(t) && foodDeck ? 0.5 : 0; };
       const sign = M.against ? -1 : 1;
-      const opts = M.options.map((o, i) => ({ i, v: sign * (effects.estimate(g, o, ctx) + tie(o)) })).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
+      // T120: a mode that destroys / exiles / bounces ONE target permanent is worth it when an opponent has one it can take
+      // (estimate scores targeted removal 0, so "choose one or more" (Casualties of War) took a single mode and left the rest)
+      const hits = o => !M.against && removalHits(g, o, ctx && ctx.src);
+      const opts = M.options.map((o, i) => ({ i, v: sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 1 : 0) })).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
       const max = M.max != null ? M.max : Math.max(1, M.choose || 1), min = M.min != null ? Math.min(M.min, max) : max;
       const picks = [];
       if (M.repeat) { const best = opts[0]; while (best && picks.length < max && (best.v > 0 || picks.length < min)) picks.push(best); }
@@ -2183,6 +2195,8 @@ function makePilot(options) {
       // a sweeper of every other type (Kindred Dominance, Raise the Palisade): the type that keeps the most of ours and the fewest of theirs
       if (c && c.spare && g.foreignBf) { for (const o of g.bf) if (g.isCreature(o)) for (const s of F.subsOf(g, o)) if (s !== not) n.set(s, (n.get(s) || 0) + 1 + threat(g, o) / 10); for (const o of g.foreignBf()) if ((o.home || g).isCreature(o)) for (const s of o.def.subLc) if (n.has(s)) n.set(s, n.get(s) - 1); const best = [...n].sort((a, b) => b[1] - a[1])[0]; if (best && best[1] > 0) return best[0]; n.clear(); }
       if (c && c.harm && g.foreignBf) { for (const o of g.foreignBf()) if ((o.home || g).isCreature(o)) for (const s of o.def.subLc) if (s !== not) n.set(s, (n.get(s) || 0) + 1 + threat(g, o) / 10); for (const o of g.bf) if (g.isCreature(o)) for (const s of o.def.subLc) if (n.has(s)) n.set(s, n.get(s) - 1); const best = [...n].sort((a, b) => b[1] - a[1])[0]; if (best && best[1] > 0) return best[0]; n.clear(); }
+      // T120: "returns all creature cards of a type chosen this way from their graveyard" (Patriarch's Bidding): the type most of our graveyard's creature cards share
+      if (c && c.gy) { for (const o of g.you.graveyard) if (o.def.isCreature) for (const s of o.def.subLc) if (s !== not) n.set(s, (n.get(s) || 0) + 1 + (o.def.mv || 0) / 100); const best = [...n].sort((a, b) => b[1] - a[1])[0]; if (best) return best[0]; }
       const add = (o, w) => { if (o.def.isCreature) for (const s of o.def.subLc) if (s !== not && (!c || !c.opts || c.opts.includes(s))) n.set(s, (n.get(s) || 0) + w); };
       for (const o of g.you.library) add(o, 1);
       for (const o of g.you.hand) add(o, 1.5);
@@ -2958,6 +2972,9 @@ function makePilot(options) {
      * the n it keeps, most valuable first; with `any`, only its own (an opponent's creature is not worth sparing). */
     chooseKeepN(g, cs, n, src, opts) {
       const pool = opts && opts.any ? cs.filter(o => !g.isForeign(o)) : cs;
+      // T120: permanents are ranked as the sacrifice chooser ranks them (most valuable kept); keepValue is a HAND value (what
+      // it would cost to cast now) and kept Llanowar Elves over Shivan Dragon (Single Combat, Divine Reckoning)
+      if (pool.length && pool.every(o => o.zone === 'battlefield')) { const r = (this.chooseSacrifice(g, pool, pool.length) || []).filter(o => pool.includes(o)); if (r.length === pool.length) return r.slice().reverse().slice(0, n); }
       return pool.slice().sort((a, b) => keepValue(g, b) - keepValue(g, a)).slice(0, n);
     },
     chooseKeep(g, cs) {
@@ -2981,7 +2998,7 @@ function makePilot(options) {
       const one = !!(opt && opt.one);   // tiered: exactly one mode (702.183)
       const opts = e.modes.options.map((o, i) => {
         const c = costs[i];
-        return { i, c, v: c ? effects.estimate(g, o, { src: obj, spell: true }) : -Infinity };
+        return { i, c, v: c ? effects.estimate(g, o, { src: obj, spell: true }) + (removalHits(g, o, obj) ? 1 : 0) : -Infinity };   // T120: see removalHits
       });
       if (opts.some(o => !o.c)) { g.skip(obj.def.name, 'spree mode cost unreadable (never cast)'); return null; }
       const picks = [], cost = { generic: 0, pips: [] };
