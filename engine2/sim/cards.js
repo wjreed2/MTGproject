@@ -1373,6 +1373,10 @@ function tokenAbilities(text) {
   // T87: Pilot tokens: "This token [saddles Mounts and] crews Vehicles [and saddles Mounts] as though its power were N greater." (read/pump.js
   // crewBonus, Game#crewPower: crew and saddle both count it)
   take(/this token (?:saddles mounts and )?crews vehicles(?: and saddles mounts)? as though its power were \d+ greater\.?/i, m => ({ kind: 'static', effects: [{ op: 'pump', duration: 'permanent', text: m[0].trim() }] }));
+  // T181: a land token's manland ability, as a land card's (Mutavault): "{1}: This token becomes a 2/2 creature with all creature
+  // types until end of turn. It's still a land." (Mutable Explorer's Mutavaults); read/change_type.js reads the sentence
+  take(/((?:\{[^}]+\})+): this (?:token|land) (becomes an? (\d+)\/(\d+) [^.]*?\bcreature\b[^.]*? until end of turn\. it'?s still a land)\.?/i, m => ({ kind: 'activated', cost: { mana: m[1].toUpperCase() },
+    effects: [{ op: 'set_pt', pump: { p: +m[3], t: +m[4] }, duration: 'eot', target: { who: 'you', object: { or_self: true } }, text: 'This land ' + m[2] + '.' }], text: m[1].toUpperCase() + ': This land ' + m[2] + '.' }));
   // T87: "This token can't be blocked." (the 'unblockable' keyword Table#canBlock honours, read/restriction.js kwsFor)
   take(/this token can'?t be blocked\.?(?=\s|$)/i, m => ({ kind: 'static', effects: [{ op: 'restriction', restriction_kind: 'cant_be_blocked', text: m[0].trim() }] }));
   // T88: "When this token enters, it deals N damage to any target." (Outlaws' Merriment's Human Warrior with haste)
@@ -1456,6 +1460,12 @@ function tokenDef(spec) {
     const pd0 = spec && !spec.pt && PREDEF_TOKENS[String(spec.name || '').trim().toLowerCase()];
     const pd = pd0 && (!spec.abilities_text || pnorm(spec.abilities_text) === pnorm(pd0.text)) ? pd0 : null;
     if (pd && (!spec.types || /^artifact(?:\s*[—-]\s*\w+)?$/i.test(String(spec.types).trim()))) spec = Object.assign({}, spec, { types: pd.types, abilities_text: pd.text, _predefAbilities: pd.abilities || null }); }
+  // T181: a token text the data kept with its mana symbols' braces lost ("T: Add C. 1: This token becomes …", Mutable Explorer's
+  // Mutavault): the symbols restored where only a symbol can stand (a cost before ':' at a sentence start, "Add <symbol>")
+  if (spec && spec.abilities_text && !/[{}]/.test(spec.abilities_text) && /(?:^|[.;]\s+)(?:T|\d+)(?:, (?:T|\d+))*: /.test(spec.abilities_text)) {
+    const sym = x => x.split(', ').map(y => '{' + y + '}').join(', ');
+    spec = Object.assign({}, spec, { abilities_text: spec.abilities_text.replace(/(^|[.;]\s+)((?:T|\d+)(?:, (?:T|\d+))*): /g, (m0, a, b) => a + sym(b) + ': ').replace(/\b(add) ([WUBRGC])\b(?=[.,]|$)/gi, (m0, a, b) => a + ' {' + b + '}') });
+  }
   const key = JSON.stringify([spec.name, spec.types, spec.pt, spec.abilities_text, spec.colors]);
   if (tokenCache.has(key)) return tokenCache.get(key);
   const tl = parseTypeLine(spec.types);

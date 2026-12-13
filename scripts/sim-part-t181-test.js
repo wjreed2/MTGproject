@@ -161,5 +161,23 @@ row('There and Back Again III: Smaug, a legendary 6/6 flying haste Dragon with "
   noGap(H, L);
 });
 
+// a token text with its symbols' braces lost is restored (cards.js tokenDef); a land token's manland ability (as Mutavault's)
+row('Mutable Explorer: a tapped Mutavault token: a land with "{T}: Add {C}" and "{1}: becomes a 2/2 creature with all creature types until end of turn"', (H, a, d, e, L) => {
+  H.put(a + ':Mutable Explorer');
+  const mv = tokOf(H, a, 'Mutavault')[0];
+  check(L + ': a tapped Mutavault land token', !!mv && mv.tapped && mv.def.types.has('land') && !H.G(a).isCreature(mv), H.bf(a));
+  mv.tapped = false; H.G(a).dirty();
+  const src = H.G(a).sources().find(z => z.obj === mv);
+  check(L + ': it taps for {C}', !!src && JSON.stringify(src.units) === '[["C"]]' || (src && src.units.length === 1 && String(src.units[0]).includes('C')), src && src.units);
+  for (let i = 0; i < 2; i++) H.put(a + ':Island');
+  const k = mv.def.activated.findIndex(r => /becomes a 2\/2/i.test(String(r.a.text || '')));
+  const was = H.t.active; H.t.active = H.G(a); H.G(a).you.pool.push('C');
+  const info = k >= 0 ? H.G(a).activatable(mv, mv.def.activated[k]) : null;
+  if (info) { H.G(a).activate(mv, mv.def.activated[k], info); H.settle(); }
+  check(L + ': {1}: it is a 2/2 creature, still a land, every creature type', !!info && H.G(a).isCreature(mv) && H.G(a).chars(mv).power === 2 && H.G(a).chars(mv).toughness === 2 && mv.def.types.has('land') && F.hasSub(H.G(a), mv, 'elf') && F.hasSub(H.G(a), mv, 'goblin'), [!!info, H.G(a).isCreature(mv), H.G(a).chars(mv).power]);   // (checked on a's turn: 'until end of turn' is that turn's)
+  H.t.active = was;
+  noGap(H, L);
+});
+
 console.log(`\nsim-part-t181: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
