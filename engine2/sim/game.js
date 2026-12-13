@@ -1086,6 +1086,13 @@ class Game {
   move(obj, to, opts) {
     opts = opts || {};
     const from = obj.zone;
+    // T138: a card in ANOTHER player's library / graveyard / hand put onto this player's battlefield ("put … from among them onto
+    // the battlefield under your control", Lonis): it leaves its owner's zone and enters here as that owner's card (Game#borrow's
+    // stand-in, which goes home to its owner's zones when it leaves); before, it stayed in the owner's zone as well
+    if (to === 'battlefield' && this.table && (from === 'library' || from === 'graveyard' || from === 'hand') && !(this.you[from] || []).includes(obj)) {
+      const h = this.table.games.find(x => x !== this && (x.you[from] || []).includes(obj));
+      if (h) { const p = this.borrow(h, obj, 'quiet'); return p ? this.move(p, to, opts) : false; }
+    }
     if (obj.discardKey) obj.discardKey = null;   // K6b: a new object (400.7); Game#discard stamps it again
     if (to === 'exile' && from === 'battlefield' && this.table && this.trigTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be exiled (a triggered ability you control)`); return false; }   // T36 (The Master, Multiplied)
     if (obj.uncounterable && from === 'stack' && to !== 'stack') obj.uncounterable = false;   // T23: a spell's "can't be countered" ends with the spell (400.7)
@@ -7011,9 +7018,10 @@ class Game {
     { const ca = this.table && effects.copySpellAim({ statics: [{ a }], name: obj.def.name });
       if (ca && !effects.copyAimOnStack(this, ca, obj)) return null; }
     // An activated ability with a target ("Destroy target black creature", "Another target creature with power 2 or less …"): with no
-    // creature that could be its target there is no activation (601.2c).
+    // creature that could be its target there is no activation (601.2c). T143: the data's trailing note on the target's words
+    // ("attacking creature with flying (damage dealt by it)", Songstitcher) is not a quality of the creature.
     { const te = (a.effects || []).find(e => e.target && e.target.n_targets && e.target.object && e.target.who === 'any' && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && !e.target.object.all && !e.target.object.zone);
-      if (te && this.table && !this.bf.concat(this.foreignBf()).some(o => (o.home || this).isCreature(o) && (!te.target.object.other || o !== obj) && F.matches(this, Object.assign({}, te.target.object, { controller: null, other: false }, te.rd && te.rd.blockReq === 'tgt2' ? { text: null } : {}), o, obj) && effects.legalTarget(this, o, { src: obj }))) return null; }   // P54i: the data's 'blocks a second target creature' is the requirement, not a filter
+      if (te && this.table && !this.bf.concat(this.foreignBf()).some(o => (o.home || this).isCreature(o) && (!te.target.object.other || o !== obj) && F.matches(this, Object.assign({}, te.target.object, { controller: null, other: false }, te.rd && te.rd.blockReq === 'tgt2' ? { text: null } : typeof te.target.object.text === 'string' && /\s*\([^)]*\)$/.test(te.target.object.text) ? { text: te.target.object.text.replace(/\s*\([^)]*\)$/, '') } : {}), o, obj) && effects.legalTarget(this, o, { src: obj }))) return null; }   // P54i: the data's 'blocks a second target creature' is the requirement, not a filter
     if (this.actTimingWhy(obj, rec, rd)) return null;
     let tapOther = null, extra = null, tapCands = null;
     const X = o => { extra = Object.assign(extra || {}, o); };
@@ -7209,7 +7217,13 @@ class Game {
         // "Sacrifice X artifacts: Return target creature card with power X or less from your graveyard" (Ruthless Technomancer):
         // X is the power of the creature worth bringing back (never 0), paid with that many.
         const kind = p.kind;
-        const cands = this.bf.filter(o => o !== obj && (kind === 'creature' ? this.isCreature(o) : kind === 'land' ? o.def.isLand : o.def.types.has(kind)));
+        // (T138: a subtype too, "Sacrifice X Clues" (Lonis, Cryptozoologist); and X is the creature card's power only for an
+        // ability that returns one: otherwise any X from 1 to the number it can sacrifice, the AI's default all of them)
+        const cands = this.bf.filter(o => o !== obj && (kind === 'creature' ? this.isCreature(o) : kind === 'land' ? o.def.isLand : o.def.types.has(kind) || F.hasSub(this, o, kind)));
+        if (!(a.effects || []).some(e => e && (e.op === 'reanimate' || e.op === 'return_from_gy'))) {
+          if (!cands.length) return null;
+          X({ sacX: cands, sacKind: kind, sacXDflt: cands.length, sacXMax: cands.length }); c = Object.assign({}, c, { sacrifice: null }); break;
+        }
         const fits = this.you.graveyard.filter(o => o.def.isCreature && Math.max(1, o.def.basePower || 0) <= cands.length).sort((x, y) => (y.def.mv - x.def.mv) || ((x.def.basePower || 0) - (y.def.basePower || 0)));
         if (!fits.length) return null;
         X({ sacX: cands, sacKind: kind, sacXDflt: Math.max(1, fits[0].def.basePower || 0), sacXMax: cands.length });
@@ -7366,6 +7380,7 @@ class Game {
   /** rd.cut's amount now: {N} times the count ("for each …"), or {N} when its condition holds ("if …", "during your turn"). */
   abilityCutOf(obj, cut) {
     if (cut.power) return obj.zone === 'battlefield' && this.isCreature(obj) ? Math.max(0, this.chars(obj).power) : 0;   // T42: "where X is this creature's power"
+    if (cut.landNames) return new Set(this.bf.filter(o => o.zone === 'battlefield' && this.isLandObj(o)).map(o => o.def.name)).size;   // T126: differently named lands you control
     if (cut.yourTurn) return (this.table ? this.table.active === this : this.phase !== 'opp') ? cut.n : 0;
     if (!cut.each && !cut.cond) return cut.n;
     if (cut.pc) return cut.n * ((this.you.pcounters || {})[cut.pc] || 0);
@@ -7539,7 +7554,7 @@ class Game {
     if (info.extra && info.extra.lifeX && info.x > 0) this.loseLife(info.x, { pay: true });
     if (info.extra && info.extra.sacX) {
       const ex = info.extra, n = this.pilot.chooseSacX ? this.pilot.chooseSacX(this, obj, ex) : ex.sacXDflt;
-      info.x = Math.max(1, Math.min(ex.sacXMax, n || ex.sacXDflt));
+      info.x = Math.max(1, Math.min(ex.sacXMax, n || ex.sacXDflt)); info.xChosen = true;   // (T138: X is chosen as the cost is paid)
       const gone = this.pilot.chooseSacrifice(this, ex.sacX.filter(o => o.zone === 'battlefield'), info.x, obj);
       for (const o of gone) this.sacrifice(o);
       this.note(`    sacrifices ${gone.length} ${ex.sacKind}${gone.length === 1 ? '' : 's'} (X=${info.x})`);

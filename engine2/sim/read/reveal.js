@@ -107,6 +107,8 @@ function classify(e, rd, w0, at, a, def) {
   if (/^(?:then )?that player shuffles$/.test(w)) return set('shuffle', { whose: 'that' });
   // "each opponent reveals cards … until they reveal a land card, then puts those cards into their graveyard": the mill
   // filed beside it does it (effects.js mill, Consuming Aberration)
+  // (T138: the data's clause may end at the comma before ", then puts those cards into their graveyard": Destroy the Evidence)
+  if (e.op === 'reveal' && /^[a-z ]+ reveals cards from the top of their library until they reveal [a-z ]+,$/.test(w)) w = w.replace(/,$/, '');
   if (/^(?:each opponent|target player|target opponent|its controller) reveals cards from the top of their library until they reveal a land card(?:, then puts those cards into their graveyard)?$/.test(w) && listOf(a && a.effects, []).some(x => x.op === 'mill')) return set('by', { by: 'mill' });
   // T50: "… until they reveal X / four land cards" and "that player reveals …" (Mind Grind, Mirko Vosk): only when the mill
   // beside it reads the same until (read/mill.js lands)

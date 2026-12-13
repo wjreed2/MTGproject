@@ -124,6 +124,30 @@ function readWords(s, e, a, kind, def) {
     const anyOpps = !!m2 && m2[1] === 'any number of' && m2[2] === 'opponents';
     if (m2 && (m2[1] === 'each' ? m2[2] !== 'opponents' && /\bup to one target\b/.test(s2) : anyOpps) && sub.length === 1 && ['exile', 'destroy', 'bounce', 'gain_control', 'tap', 'tuck'].includes(sub0.op) && sub0.target && sub0.target.object && (sub0.target.up_to || anyOpps))
       return Object.assign({ form: 'per_opp', subText: (e.text ? String(e.text).trim() : s).replace(/\.? \((?:zero|0) is even\.?\)$/i, '').replace(/^(?:when you do, )?for (?:each|any number of) (?:opponents?|player), /i, '') }, m2[2] === 'player' ? { players: 'all' } : {}, anyOpps ? { anyOpps: true } : {}, /^when you do, /.test(s2) ? { whenDo: true } : {}); }
+  // T144: the same one-target-per-opponent shape with another verb: "For each opponent, <name> deals 3 damage to up to one
+  // target creature that player controls" (Tri-Sentinel), "goad up to one target creature that player controls" (Sontaran
+  // General), "you create a token that's a copy of up to one target creature that player controls" (Elminster's Simulacrum)
+  { const nm = lc(def && def.name), nm1 = nm.split(',')[0];
+    const s2 = s.split(nm && nm.length > 2 ? nm : '\u0000').join('~').split(nm1 && nm1.length > 2 ? nm1 : '\u0000').join('~').replace(/^for each opponent, this [a-z]+ deals/, 'for each opponent, ~ deals');
+    const m3 = /^for each opponent, (~ deals \d+ damage to|goad|you create a token that's a copy of) up to one target creature that player controls$/.exec(s2);
+    const OPF = { '~': 'damage', g: 'goad', y: 'clone' };
+    if (m3 && sub.length === 1 && sub0.op === OPF[m3[1][0]] && sub0.target && sub0.target.up_to && sub0.target.object && (sub0.target.n_targets || 1) === 1
+      && (sub0.op !== 'clone' || (() => { const c = Object.assign({}, sub0, { text: s.replace(/^for each opponent, /, '') }); delete c.rd; let r = null; try { r = require('./copy_permanent').read(c, a, def); } catch (_) {} return !!(r && !r.unread && r.form === 'token' && r.copy && r.copy.of === 'target' && !r.copy.except); })()))
+      return { form: 'per_opp', subText: s.replace(/^for each opponent, /, '') }; }
+  // T144: "For each nontoken creature you control, create a token that's a copy of that creature, except it isn't legendary"
+  // (Multiversal Incursion), "For each other nonland permanent you control, create a token that's a copy of that permanent"
+  // (Oko, the Ringleader), "for each attacking modified creature you control, create a tapped and attacking token that's a copy
+  // of that creature" (Mirror-Style Master): the permanents the data's count filter names as it resolves (fixed before any
+  // copy is made), one copy of each (create_token's copy.of 'copy_of'), "those tokens" the copies made
+  if ((m = /^for each (other )?((?:(?:nontoken|nonland|attacking|modified) )*)(creature|permanent|artifact) you control, create an? (tapped and attacking )?token that'?s a copy of that (creature|permanent|artifact)(, except it isn'?t legendary)?$/.exec(s))
+    && m[3] === m[5] && sub.length === 1 && ['create_token', 'copy_permanent', 'clone'].includes(sub0.op) && e.n && e.n.of && e.n.of.controller === 'you' && !!e.n.of.other === !!m[1])
+    return { form: 'copy_counted', tapAtk: !!m[4], notLeg: !!m[6], words: m[2].trim() ? m[2].trim().split(' ') : [], type: m[3] };
+  // T144: "For each opponent, exile up to one target creature that player controls and that player gains life equal to its
+  // power" (Luminate Primordial): the exile and the gain once per opponent; "that player" is that opponent (g.thatOpp), "its
+  // power" the creature that exile exiled
+  if (/^for each opponent, exile up to one target creature that player controls and that player gains life equal to its power$/.test(s)
+    && sub.length === 2 && sub0.op === 'exile' && sub0.target && sub0.target.up_to && sub0.target.object && (sub0.target.n_targets || 1) === 1 && sub[1].op === 'gain_life')
+    return { form: 'per_opp', chain: true, subText: s.replace(/^for each opponent, /, '') };
   // T6: "For each opponent, you may put up to one target creature card from that player's graveyard onto the battlefield under
   // your control" (Sepulchral Primordial): one target card in each opponent's graveyard (perOppSubs: that player's graveyard only)
   if (/^for each opponent, (?:you may )?put up to one target (?:creature|artifact|permanent|enchantment) cards? from that player's graveyard onto the battlefield under your control$/.test(s)

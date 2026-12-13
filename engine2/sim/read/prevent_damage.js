@@ -44,6 +44,27 @@ const COLRE = 'white|blue|black|red|green';
 const VERB = /\bprevent\b|\bis dealt to\b|\bdeals? that (?:much )?damage to\b|\bassigns? no combat damage\b|\breduces it to\b|\bdamage dealt to\b/;
 const colours = s => [...String(s).matchAll(new RegExp(COLRE, 'g'))].map(m => COL[m[0]]);
 const ADJ = new Set(['artifact', 'attacking', 'blocking', 'in_combat', 'legendary', 'multicolored', 'unblocked', 'blocked', 'tapped', 'untapped']);
+// T143: a target's other qualities as adj tokens (effects.js pvAdj): creature types ("target Cleric or Wizard creature",
+// "target tapped Merfolk or Kithkin creature": 'subs:cleric|wizard'), "with power N or greater" ('pow>=N'), "with flying"
+// ('kw:flying'). Words that are none of these leave the target unread.
+let _CT = null; const isCT = w => (_CT || (_CT = new Set(require('../data/creature-types.json').map(x => String(x).toLowerCase())))).has(w);
+const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
+function tgtWords(words) {
+  let w = String(words), extra = [], m;
+  if ((m = / with power (\d+|one|two|three|four|five|six|seven) or greater$/.exec(w))) { extra.push('pow>=' + (NUMW[m[1]] || +m[1])); w = w.slice(0, m.index); }
+  else if ((m = / with (flying|trample|first strike|shadow|reach|defender)$/.exec(w))) { extra.push('kw:' + m[1]); w = w.slice(0, m.index); }
+  const t = w.replace('attacking or blocking', 'in_combat').split(' '), noun = t.pop(), adj = [];
+  for (let i = 0; i < t.length; i++) {
+    const a = t[i];
+    if (COL[a] || ADJ.has(a)) { adj.push(a); continue; }
+    if (!isCT(a)) return null;
+    const subs = [a];
+    while (t[i + 1] === 'or' && t[i + 2] && isCT(t[i + 2])) { subs.push(t[i + 2]); i += 2; }
+    adj.push('subs:' + subs.join('|'));
+  }
+  if (extra.length && noun !== 'creature') return null;
+  return { noun, adj: adj.concat(extra) };
+}
 const single = w => w.replace(/ves$/, 'f').replace(/ies$/, 'y').replace(/s$/, '');
 
 /** The ability's words with the card's own name, and "this creature", written "~". */
@@ -76,7 +97,7 @@ function readFrom(s) {
   // the stack chosen as the shield is announced (effects.js OPS.prevent_damage f.spell)
   if (s === 'target spell') return { target: true, spell: true };
   if (s === 'target instant or sorcery spell') return { target: true, spell: true, types: ['instant', 'sorcery'] };
-  if ((m = /^target (.+?)$/.exec(s))) { const w = m[1].replace('attacking or blocking', 'in_combat').split(' '), noun = w.pop(); if ((noun === 'creature' || noun === 'permanent') && w.every(a => COL[a] || ADJ.has(a))) return { target: true, what: noun, adj: w }; return undefined; }
+  if ((m = /^target (.+?)$/.exec(s))) { const tw = tgtWords(m[1]); if (tw && (tw.noun === 'creature' || tw.noun === 'permanent')) return { target: true, what: tw.noun, adj: tw.adj }; return undefined; }
   if (s === 'that creature') return { that: true };
   if (s === 'creature of your choice') return { chosen: true, creature: true };
   if (s === 'creature' || s === 'creatures') return { creature: true };
@@ -112,9 +133,10 @@ function readTo(s) {
   if (s === 'any number of targets, divided as you choose' || s === 'any number of targets') return { k: 'divided' };
   if (s === 'target player or planeswalker') return { k: 'target', what: 'player_pw' };
   if ((m = /^(another )?target (.+?)( you control| an opponent controls)?$/.exec(s))) {
-    const w = m[2].replace('attacking or blocking', 'in_combat').split(' '), noun = w.pop(), adj = w;
+    const tw = tgtWords(m[2]); if (!tw) return undefined;
+    const noun = tw.noun, adj = tw.adj;
     const what = noun === 'creature' ? 'creature' : noun === 'player' || noun === 'opponent' ? 'player' : noun === 'permanent' ? 'permanent' : noun === 'planeswalker' ? 'planeswalker' : null;
-    if (!what || adj.some(a => !(COL[a] || ADJ.has(a)))) return undefined;
+    if (!what || (what !== 'creature' && what !== 'permanent' && adj.length)) return undefined;
     return Object.assign({ k: 'target', what, adj }, m[1] ? { other: true } : {}, m[3] ? { ctl: / you /.test(m[3]) ? 'you' : 'opp' } : {}, noun === 'opponent' ? { ctl: 'opp' } : {});
   }
   if (s === 'that creature' || s === 'that permanent' || s === 'that player' || s === 'that planeswalker') return { k: 'that' };

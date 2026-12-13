@@ -229,4 +229,15 @@ const VERIFIED = new Set([
   'Horrible Hordes', 'Marhault Elsdragon', 'Wolverine Pack', 'Hunding Gjornersen',
 ]);
 
-module.exports = { VERIFIED, spec, instances, condRead, synth, otherFilter };
+/** T126: the missing block half of "whenever ~ attacks or blocks" (Sapphire Dragon: the data holds only the attack trigger). A copy
+ *  of the attack record on the 'block' event; readSpec reads its head ("attacks or blocks": once per block, 509.3). */
+function missingBlockHalf(a, abilities) {
+  if (!a || a.kind !== 'triggered' || !a.trigger || a.trigger.event !== 'attack' || !(a.trigger.subject && a.trigger.subject.or_self)) return null;
+  const t = String(a.text || '').replace(/^[^—,]*— (?=whenever\b)/i, '').trim().toLowerCase();
+  if (!/^whenever (?:this creature|~|this vehicle) attacks or blocks, /.test(t)) return null;
+  if ((abilities || []).some(b => b && b !== a && b.kind === 'triggered' && b.trigger && b.trigger.event === 'block' && String(b.text || '').trim() === String(a.text || '').trim())) return null;
+  const c = JSON.parse(JSON.stringify(a));
+  c.trigger = { event: 'block', subject: { or_self: true }, controller_scope: 'you' };
+  return c;
+}
+module.exports = { missingBlockHalf, VERIFIED, spec, instances, condRead, synth, otherFilter };

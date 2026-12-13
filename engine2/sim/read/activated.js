@@ -298,6 +298,9 @@ function cutOf(line) {
   // T42: "This ability costs {X} less to activate, where X is this creature's power" (The Dominion Bracelet's granted ability):
   // the power of the permanent that has the ability (Game#abilityCutOf)
   if (/\bthis ability costs \{x\} less to activate, where x is this creature's power\b/i.test(String(line || ''))) return { power: true };
+  // T126: "This ability costs {X} less to activate, where X is the number of differently named lands you control" (strange new
+  // worlds: Survey Mechan, Warp Speed, Suus Mahna Practitioner, Astute Terraformer): the distinct names among your lands (Game#abilityCutOf)
+  if (/\bthis ability costs \{x\} less to activate, where x is the number of differently named lands you control\b/i.test(String(line || ''))) return { landNames: true };
   const m = CUT.exec(String(line || '').replace(/\s*\([^()]*\)/g, ''));   // (rf1) reminder text after it: Voldaren Estate's Blood token
   if (!m) return null;
   const tail = (m[2] || '').toLowerCase();
