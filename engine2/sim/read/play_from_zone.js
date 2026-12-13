@@ -531,6 +531,18 @@ function onceFree(at) {
   return { kind: 'cast_from', zone: m[2] ? 'hand_top' : 'hand', once: true, yourTurn: true, free: true, words };
 }
 
+// T189: "Once during each of your turns, you may play a land from your graveyard or cast a <kinds> spell [with mana value N or
+// less] from your graveyard[. If you do, it gains "<granted ability>".]" (Serra Paragon): one standing permission, once in each of
+// your turns whichever was used (key 'cf'+id, lands through Game#gyLands); st.gains = the granted ability's words, done by the
+// grant_ability effect beside it (rules.js classifyStatic st.gainRec; Game#_entered gives it to what was played or cast this way)
+function onceLandOrCast(at) {
+  const m = /^once during each of your turns, you may play a land from your graveyard or cast (?:a|an) ([a-z]+(?: or [a-z]+)*) spell( with mana value (\d+) or less)? from your graveyard\.(?: if you do, it gains "([^"]+)"\.?)?$/.exec(String(at || '').trim());
+  if (!m) return null;
+  const words = m[1].split(' or ');
+  if (!words.every(x => ['creature', 'artifact', 'enchantment', 'planeswalker', 'battle', 'permanent'].includes(x))) return null;
+  return { kind: 'cast_from', zone: 'graveyard', once: true, yourTurn: true, lands: true, landsOwn: true, words, mvMax: m[3] ? +m[3] : null, gains: m[4] ? m[4].replace(/\.$/, '') : null };
+}
+
 // ── standing permissions (statics of permanents): rules.js classifyStatic reads rd.st ──
 function staticOf(w, at, dt) {
   const t = w || at;
@@ -718,4 +730,4 @@ function parse(def) {
   for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities', 'cmdAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walk(a.effects, a, def); }
 }
 
-module.exports = { parse, read, of, durOf, onceFree, CHOOSE_GY_CAST, CONTROLLER_MANIFESTS };
+module.exports = { parse, read, of, durOf, onceFree, onceLandOrCast, CHOOSE_GY_CAST, CONTROLLER_MANIFESTS };
