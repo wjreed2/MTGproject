@@ -165,8 +165,9 @@ function synth(g, src, rec, F) {
   let h = g, o = null;
   if (rd.self) o = src;
   else {
+    // no subj ("a permanent or player"): any permanent, as fits() reads it
     const seats = rd.theirOwn || (rd.subj && rd.subj.whose === 'opp') ? [opp] : rd.subj && rd.subj.whose === 'you' ? [g] : [g, opp];
-    for (const s of seats.filter(Boolean)) { o = s.bf.find(x => x !== src && require('./trigger_etb').objFits(s, rd.subj, x, src, F)); if (o) { h = s; break; } }
+    for (const s of seats.filter(Boolean)) { o = s.bf.find(x => x !== src && (!rd.subj || require('./trigger_etb').objFits(s, rd.subj, x, src, F))); if (o) { h = s; break; } }
   }
   if (!o) return null;
   h = o.home || h;
