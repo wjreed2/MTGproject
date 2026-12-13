@@ -66,6 +66,7 @@ function classify(e, rd, w0, at, a, def) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
+  if (/^the rest on the bottom of their library in a random order$/.test(w) && require('./reveal').VASTLANDS.test(lc(at).replace(/\s+/g, ' '))) return set('by', { by: 'reveal' });   // T175: Explore the Vastlands (read/reveal.js each_top_pick)
   if (/^if that spell is countered this way\b/.test(cond) || / instead of into (?:that player'?s|its owner'?s|their|his or her) graveyard$/.test(w)) { const p = posOf(w, e); return set('by', Object.assign({ by: 'counter' }, p || { pos: null })); }
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '');

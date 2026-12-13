@@ -1808,6 +1808,7 @@ function drawOp(g, e, ctx) {
   if (rd.unread) return skip(g, ctx, 'draw not read: ' + rd.unread);
   switch (rd.form) {
     case 'replace': return false;                                    // a replacement's own words: rules.js applies it to a draw
+    case 'by': if (rd.by === 'reveal') return false; break;          // T175: read/reveal.js each_top_pick puts them into hand (Explore the Vastlands)
     case 'lesson': if (!ctx.announcing) g.note('    no Lesson card outside the game to reveal'); return false;
     case 'piles': return drawPiles(g, e, ctx, rd);
     case 'to_hand': return drawToHand(g, e, ctx, rd);
@@ -8135,6 +8136,30 @@ function peek(g, e, ctx) {
   }
   if (rd.form === 'shuffle') { if (ctx.announcing) return false; const h = rd.whose === 'that' ? seatGame(g, thatSeat(g, e, ctx, {})) : g; if (!h) return false; h.shuffle(h.you.library); h.dirty(); return true; }
   if (rd.form === 'pick') return ctx.announcing ? false : pickLooked(g, e, Object.assign({}, rd, { form: rd.pick, may: rd.pickMay }), ctx);
+  // T175 (Explore the Vastlands): each player, in turn order from the active player, looks at the top N of their library, may
+  // reveal up to one card of each kind, puts those into their hand and the rest on the bottom in a random order
+  if (rd.form === 'each_top_pick') {
+    if (ctx.announcing) return false;
+    const T = g.table, all = T ? T.games.filter(h => !h.eliminated) : [g], at = T ? Math.max(0, all.indexOf(T.active)) : 0;
+    for (const h of all.slice(at).concat(all.slice(0, at))) {
+      const top = h.you.library.slice(0, rd.n); if (!top.length) continue;
+      h.looked(top, 'library', h);
+      const got = [];
+      for (const kinds of rd.kinds) {
+        const cands = top.filter(o => !got.includes(o) && kinds.some(k => o.def.types.has(k)));
+        if (!cands.length) continue;
+        const pick = (h.pilot.chooseCards ? h.pilot.chooseCards(h, cands, 1, null, `${cardName(ctx)}: reveal a ${kinds.join(' or ')} card to put into your hand (or none)`, { min: 0 }) || [] : cands.slice(0, 1)).filter(o => cands.includes(o)).slice(0, 1);
+        got.push(...pick);
+      }
+      if (got.length) { h.revealed(got, 'library'); for (const o of got) h.move(o, 'hand'); }
+      const rest = top.filter(o => !got.includes(o) && h.you.library.includes(o)), L = h.you.library;
+      for (const o of rest) L.splice(L.indexOf(o), 1);
+      for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(h.rng() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+      L.push(...rest); h.dirty();
+      g.note(`    ${h.name} reveals ${got.map(o => o.def.name).join(' and ') || 'nothing'} and puts ${rest.length} on the bottom`);
+    }
+    return true;
+  }
   // the seats that reveal / look at their own cards (a target player is chosen as it goes on the stack)
   const seats = rd.whose && rd.whose !== 'you' ? (drawSeats(g, e, ctx, { who: { aim: e.target && e.target.who === 'target_opponent' ? 'target_opponent' : 'target_player', that: 'that', each: 'each_player', opps: 'each_opponent', owner: 'owner' }[rd.whose] }) || []).map(s => seatGame(g, s)).filter(h => h && !h.eliminated) : [g];
   if (ctx.announcing) return false;

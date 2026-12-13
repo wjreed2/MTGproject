@@ -120,6 +120,21 @@ const ROWS = [
     H.G(a).you.hand = []; H.put(a + ':Sol Ring', 'hand'); H.cast(d + ':Mind Rot', { aim: 'player:' + a });
     return 'giant ' + H.G(a).you.graveyard.some(o => o.def.name === 'Hill Giant') + ' sol ring ' + H.G(a).you.graveyard.some(o => o.def.name === 'Sol Ring') + ' ' + H.bf(d).filter(n => /Giant|Sol Ring/.test(n)).length; },
     () => 'giant true sol ring true 0'],
+  // Wandering Archaic: "Whenever an opponent casts an instant or sorcery spell, they may pay {2}. If they don't, you may copy that spell."
+  ['Wandering Archaic: an opponent bolts with no mana to spare: the Archaic\'s controller copies it (6 damage dealt in all); the controller\'s own bolt is not copied', (H, a, d, e) => {
+    H.put(a + ':Wandering Archaic'); const tot = () => S.reduce((n, s) => n + H.G(s).you.life, 0), t0 = tot();
+    H.cast(d + ':Lightning Bolt', { aim: 'player:' + e, pool: ['R'] }); const r1 = t0 - tot();
+    H.cast(a + ':Lightning Bolt', { aim: 'player:' + e, pool: ['R'] });
+    return 'opp bolt lost ' + r1 + ' | own bolt lost ' + (t0 - r1 - tot()); },
+    () => 'opp bolt lost 6 | own bolt lost 3'],
+  // Explore the Vastlands (back): "Each player looks at the top five cards of their library and may reveal a land card and/or an
+  // instant or sorcery card from among them. Each player puts the cards they revealed this way into their hand and the rest on
+  // the bottom of their library in a random order. Each player gains 3 life."
+  ['Explore the Vastlands: each player takes a land and an instant or sorcery from their top five, the other three go to the bottom; each gains 3', (H, a) => {
+    for (const s of S) { const g = H.G(s), cs = ['Hill Giant', 'Forest', 'Lightning Bolt', 'Divination', 'Sol Ring'].map(n => g.you.library.find(o => o.def.name === n)); for (const c of cs) g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(...cs); g.you.hand = []; }
+    H.put(a + ':Wandering Archaic', 'hand'); H.cast(a + ':Wandering Archaic', { mode: 'back' });
+    return S.map(s => s + ' ' + H.G(s).you.life + ' ' + H.z(s, 'hand').join('/') + ' bottom3 ' + H.G(s).you.library.slice(-3).map(o => o.def.name).sort().join('/')).join(' | '); },
+    a => S.map(s => s + ' 43 Forest/Lightning Bolt' + (s === a ? '' : '') + ' bottom3 Divination/Hill Giant/Sol Ring').join(' | ')],
 ];
 const PERSON = [
   ['Desperate Ritual (person): I splice it onto Lava Spike and get {R}{R}{R}', () => {
@@ -168,6 +183,16 @@ PERSON.push(['Tergrid (person): op sacrifices Hill Giant to my Edict; I am asked
   H.cast('me:Diabolic Edict', { aim: 'player:op' });
   return 'giant in op graveyard ' + H.z('op', 'graveyard').includes('Hill Giant') + ' asked ' + H.asked.filter(q => /Tergrid|Hill Giant/.test(q)).length + (H.skips().length ? ' SKIP ' + H.skips().join('; ') : '');
 }, 'giant in op graveyard true asked 1']);
+PERSON.push(['Wandering Archaic (person as the caster opponent): op\'s Archaic; I pay {2} for my Bolt: no copy', () => {
+  const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards }); H.put('op:Wandering Archaic'); H.ans.yesno = true; H.ans.may_pay = true;
+  H.cast('me:Lightning Bolt', { aim: 'player:op2', pool: ['R', 'C', 'C'] });
+  return H.life() + ' asked ' + H.asked.filter(q => /pay/i.test(q)).length + (H.skips().length ? ' SKIP ' + H.skips().join('; ') : '');
+}, 'me=40 op=40 op2=37 asked 1']);
+PERSON.push(['Explore the Vastlands (person): I take only the Forest (no instant or sorcery)', () => {
+  const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards }); const g = H.G('me'), cs = ['Hill Giant', 'Forest', 'Lightning Bolt', 'Divination', 'Sol Ring'].map(n => g.you.library.find(o => o.def.name === n)); for (const c of cs) g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(...cs); g.you.hand = [];
+  H.ans.cards = { seq: ['Forest', []] }; H.put('me:Wandering Archaic', 'hand'); H.cast('me:Wandering Archaic', { mode: 'back' });
+  return 'hand ' + H.z('me', 'hand').join('/') + ' asked ' + H.asked.filter(q => /^cards: .*reveal a/.test(q)).length + (H.skips().length ? ' SKIP ' + H.skips().join('; ') : '');
+}, 'hand Forest asked 2']);
 const only = process.env.ROW;
 let fails = 0, n = 0;
 for (const [name, act, want] of ROWS) {

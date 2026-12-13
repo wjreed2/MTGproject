@@ -76,12 +76,21 @@ function clean(t, def) {
   return lc(s.replace(/\([^)]*\)/g, ' '));
 }
 
+const VASTLANDS = /\beach player looks at the top five cards of their library and may reveal a land card and\/or an instant or sorcery card from among them\. each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order\b/;
 function classify(e, rd, w0, at, a, def) {
   let w = w0;
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:then|and|if you do),? /, '').replace(/^then /, '');
+  // T175: "Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card
+  // from among them. Each player puts the cards they revealed this way into their hand and the rest on the bottom of their
+  // library in a random order." (Explore the Vastlands): the reveal does all of it for each player (effects.js peek
+  // 'each_top_pick'); the look, the "puts … into their hand" and the "rest on the bottom" are its (by)
+  if (VASTLANDS.test(lc(at).replace(/\s+/g, ' '))) {
+    if (/^(?:may )?reveal a land card and\/or an instant or sorcery card from among them$/.test(w)) return set('each_top_pick', { n: 5, kinds: [['land'], ['instant', 'sorcery']] });
+    if (/^each player looks at the top five cards of their library$/.test(w)) return set('by', { by: 'reveal' });
+  }
   // the search reveals what it finds (701.23a; read/search_library.js rd.reveal); explore reveals its own card (701.44a)
   if (/\bsearch(?:es)? (?:your|their|its owner's|target player's|that player's) library\b/.test(w) || (/^reveal (?:it|them|that card|those cards)\b/.test(w) && /\bsearch (?:your|their) library\b/.test(at) && !/\btop\b/.test(w))) return set('by', { by: 'search' });
   if (/\bexplores?\b/.test(w)) return set('by', { by: 'explore' });
@@ -349,4 +358,4 @@ function parse(def) {
 /** For the handler: does card definition d fit an rd.find? (read/search_library.js's matching, so both parts agree) */
 const fits = (find, d) => RSL.fits(find, d, {});
 
-module.exports = { parse, read, fits, VERB };
+module.exports = { parse, read, fits, VERB, VASTLANDS };
