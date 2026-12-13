@@ -252,7 +252,9 @@ function read(e, a, def, where, ptext, prev, effs) {
     // words create_token's copy reading leaves to other effects of the ability ("attached to …", "that attacks …")
     if (/\battached to\b/.test(t)) return unread('token copy attached: ' + t);
     if (/\bfor each (?:creature|opponent|of)\b/.test(t) && !rd.copy.eachOpp) return unread('token copy for each: ' + t);
-    if (/\bup to (?:\w+) target\b|\bn of (?:them|those)\b|\binstead\b|\bthat many\b|\bwhere n is\b/.test(t)) return unread('token copy: ' + t);
+    // T144: "a copy of up to one target creature" with one target the data marks up to one (Elminster's Simulacrum): none chosen, no copy
+    const upOne = rd.copy.of === 'target' && /\bcopy of up to one target\b/.test(t) && !/\bup to (?:\w+) target\b[^]*\bup to\b/.test(t) && e.target && e.target.up_to && (e.target.n_targets || 1) === 1;
+    if (/\bn of (?:them|those)\b|\binstead\b|\bthat many\b|\bwhere n is\b/.test(t) || (!upOne && /\bup to (?:\w+) target\b/.test(t))) return unread('token copy: ' + t);
     return rd;
   }
   return unread('copy: ' + (t || aw || '(no words)'));

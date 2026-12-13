@@ -5787,7 +5787,11 @@ const OPS = {
       // action before it was done (603.12)
       if (rd.whenDo && !ctx.announcing && !ctx.prevDid && !ctx.reflexRun) return false;   // (T34: reflexRun: queued as the reflexive trigger)
       let did = false; const tw = g.thatOpp;
-      try { for (const [p, list] of perOppSubs(g, e)) { g.thatOpp = p; ctx.parentText = e.text || ctx.parentText; did = run(g, list, ctx) || did; } } finally { g.thatOpp = tw; }
+      // T144 rd.chain: the effects after the first are about what it did ("… and that player gains life equal to its power",
+      // Luminate Primordial): with no creature of that opponent's exiled, nothing more for that opponent
+      try { for (const [p, list] of perOppSubs(g, e)) { g.thatOpp = p; ctx.parentText = e.text || ctx.parentText;
+        if (rd.chain && !ctx.announcing) { const d0 = run(g, list.slice(0, 1), ctx); did = d0 || did; if (d0) did = run(g, list.slice(1), ctx) || did; }
+        else did = run(g, list, ctx) || did; } } finally { g.thatOpp = tw; }
       return did;
     }
     // "each modified creature you control deals damage equal to its power to target creature" (Signature Slam): every
@@ -5815,6 +5819,22 @@ const OPS = {
       const list = sub0.op === 'create_token' ? e.sub : [e._asToken || Object.defineProperty(e, '_asToken', { value: [Object.assign({ op: 'create_token', text: "create a token that's a copy of that permanent", n: { kind: 'fixed', value: 1 }, target: { who: 'you' } })], enumerable: false })._asToken][0];
       if (list !== e.sub) COV.alias(list[0], sub0);
       try { for (const o of toks) { ctx.copyOf = o; did = run(g, list, ctx) || did; made.push(...(ctx.last || [])); } } finally { ctx.copyOf = null; }
+      ctx.last = made;
+      return did;
+    }
+    // T144 (read/repeat_for_each.js 'copy_counted'): one copy of each permanent the count names, those fixed before any copy
+    if (rd.form === 'copy_counted') {
+      if (ctx.announcing) return false;
+      const isMod = o => (!!o.counters && Object.values(o.counters).some(v => v > 0)) || g.bf.some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura));
+      const W = { nontoken: o => !o.isToken, nonland: o => !o.def.types.has('land'), attacking: o => !!o.attacking, modified: isMod };
+      const ofType = o => rd.type === 'permanent' || (rd.type === 'creature' ? g.isCreature(o) : o.def.types.has(rd.type));
+      const toks = g.bf.filter(o => !o.phasedOut && (o.home || g) === g && ofType(o) && !(e.n.of.other && o === ctx.src) && rd.words.every(w => W[w](o)));
+      if (!toks.length) return false;
+      ctx.parentText = e.text;
+      const list = e._cc || Object.defineProperty(e, '_cc', { value: [{ op: 'create_token', text: 'create a ' + (rd.tapAtk ? 'tapped and attacking ' : '') + "token that's a copy of that permanent" + (rd.notLeg ? ", except it isn't legendary" : ''), n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], enumerable: false })._cc;
+      COV.alias(list[0], e.sub[0]);
+      let did = false; const made = [];
+      try { for (const o of toks) { ctx.copyOf = o; ctx.last = null; did = run(g, list, ctx) || did; made.push(...(ctx.last || [])); } } finally { ctx.copyOf = null; }
       ctx.last = made;
       return did;
     }
@@ -9770,7 +9790,10 @@ function dmgAims(g, e, rd, ctx, srcs) {
   const N = a.n === 'x' ? Math.max(0, x) : a.n === 'kicked' ? 1 + ((ctx.src && ctx.src.kicked) || 0) : paidN ? paidN : a.n === 'any' ? 99 : (a.n || 1);
   const min = a.n === 'kicked' || paidN ? N : Math.min(a.min != null ? a.min : N, N);
   const players = !!a.player, perms = !!(a.creature || a.planeswalker || a.battle);
-  const permCands = () => (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(o => o !== src && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx) || (o === src && a.creature && !a.another && rd.to === 'aim' && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx)));
+  // T144: a target the effect's own filter narrows to one player's permanents (read/repeat_for_each.js per_opp: "for each
+  // opponent, ~ deals 3 damage to up to one target creature that player controls"): only that player's
+  const tp = e.target && e.target.object && e.target.object.pred, predOk = o => !tp || !!tp(g, o, ctx.src);
+  const permCands = () => (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(o => predOk(o) && (o !== src && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx) || (o === src && a.creature && !a.another && rd.to === 'aim' && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx))));
   const playerCands = () => (a.player === 'opps' ? g.livingOpps().map(p => ({ opp: p })) : [{ self: true }].concat(g.livingOpps().map(p => ({ opp: p })))).filter(p => !T || playerLegal(g, p, ctx.src));   // a goldfish opponent has no game to ask
   const read = () => {
     const out = [];
@@ -9792,7 +9815,7 @@ function dmgAims(g, e, rd, ctx, srcs) {
     // the person (or a test's pilot): one target of any kind the words allow
     // T106: "any other target" (aim.another) is any target but the source dealing the damage (Pain for All's enchanted creature)
     const p = g.pilot.chooseAnyTarget(g, ctx, { n: amount, text: '', playersOnly: !perms, who: a.player === 'opps' ? 'target_opponent' : players ? 'any' : 'creature', filter: a.filter || null, aim: a, exclude: a.another ? src : null });
-    if (p && p.obj && ((a.another && p.obj === src) || !(aimFits(g, a, p.obj, ctx.src) && legalTarget(g, p.obj, ctx)))) picks = [];
+    if (p && p.obj && ((a.another && p.obj === src) || !predOk(p.obj) || !(aimFits(g, a, p.obj, ctx.src) && legalTarget(g, p.obj, ctx)))) picks = [];
     else if (p && (p.opp || p.self) && !(players && playerLegal(g, p, ctx.src) && (a.player !== 'opps' || p.opp))) picks = [];
     else if (p) picks = [p];
   } else if (players && !perms && N === 1) {
