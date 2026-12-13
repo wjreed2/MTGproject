@@ -7411,6 +7411,7 @@ function tapPicks(g, e, ctx, rd, verb) {
     }
     case 'some': {                                                                // "untap up to two lands" (no target): yours
       if (ctx.announcing) return null;
+      if (rd.byActive && T && T.active && T.active !== g) return tapPicks(T.active, e, ctx, Object.assign({}, rd, { byActive: false }), verb);   // T147: the active player's, their choice
       const cands = g.bf.filter(o => o.tapped && F.matches(g, Object.assign({}, rd.kind, { controller: null }), o, ctx.src));
       const n = rd.n === 'x' ? Math.max(0, F.quantity(g, e.n, ctx, 0) || 0) : rd.n;   // (Shriekwood Devourer: X is the effect's number)
       return cands.length && n ? g.pilot.chooseUntap(g, cands, Math.min(n, cands.length), { upTo: rd.upTo }) : [];
@@ -7425,7 +7426,11 @@ function tapPicks(g, e, ctx, rd, verb) {
       const n = rd.n === 'any' ? cands.length : rd.n;
       if (cands.length < n) return [];
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, rd.words || 'tap ' + n + ' untapped creatures you control')) return [];
-      return (g.pilot.chooseOwnTargets ? g.pilot.chooseOwnTargets(g, cands, n, { op: 'tap_cost', optional: false, src: ctx.src }) : cands).slice(0, n);
+      // T147: exactly n (the AI's chooseOwnTargets, made for blinks, may give fewer: "tap two untapped creatures" tapped one and
+      // its "if you do" still happened): topped up from the rest, the cheapest first
+      const got = (g.pilot.chooseOwnTargets ? g.pilot.chooseOwnTargets(g, cands, n, { op: 'tap_cost', optional: false, src: ctx.src }) || [] : cands).filter(o => cands.includes(o)).slice(0, n);
+      if (got.length < n) for (const o of cands.slice().sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0))) if (got.length < n && !got.includes(o)) got.push(o);
+      return got;
     }
     case 'target': {
       // every legal target (115.1: a tapped permanent can be the target of "tap target creature"; "target untapped creature"
