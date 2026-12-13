@@ -6319,7 +6319,10 @@ class Game {
     }
     const spent = info.cost.generic + info.cost.pips.length;
     // Which permanents' mana paid for it ("when that mana is spent to cast…", "if mana from a Treasure was spent").
-    { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean); }
+    { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean);
+      // T185: how many units of mana from Treasures paid for it ("for each mana from a Treasure spent to cast them", Kalain)
+      const isT = o => !!(o && o.def && (o.def.subLc || []).includes('treasure'));
+      obj.treasureMana = ((info.plan && info.plan.spentUnits) || []).filter(x => isT(x.src != null ? byId.get(x.src) : x.u && x.u.from)).length; }
     // A rider on the mana itself: "If that mana is spent on a creature spell, it gains haste" (read/add_mana.js ability().grant).
     obj.manaKw = null;
     // T122: the rider comes with the mana that carries it (the unit's grant: a source's mana ability, or floating mana tapped

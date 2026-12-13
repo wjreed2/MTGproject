@@ -7,6 +7,8 @@
 //    a resolving ability (effects.js cost_increase -> Table#castBans rd.tax, ended as a cast ban; Table#spellTax charges it);
 //    read/modal.js / read/put_counter.js: "Put a +1/+1 counter or a loyalty counter on it" after a return is a choice made on
 //    resolution, on the returned permanent: Elspeth Conquers Death.
+//  - read/keyword.js treasure form 'spent' + filter.js quantity: "Other creatures you control enter with an additional +1/+1 counter on
+//    them for each mana from a Treasure spent to cast them" (Game#cast obj.treasureMana: the units from Treasures): Kalain.
 //  - read/lose_life.js oppIf didntSac: "Each opponent may sacrifice a <thing> of their choice. Each opponent who doesn't loses N
 //    life ..." (effects.js sacrifice records ctx.sacrificedBy): Fandaniel, Telophoroi Ascian.
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e; person-seat
@@ -147,6 +149,22 @@ person('Fandaniel: the person declines and loses 4', (H, L) => {
   H.turn('op', {});
   check(L + ': the Giant stays', H.G('me').bf.some(o => o.def.name === 'Hill Giant'));
   check(L + ': the person loses 4', H.G('me').you.life === lm - 4, [lm, H.G('me').you.life]);
+  noGap(H, L);
+});
+
+// ── Kalain: a counter for each mana from a Treasure spent ──
+row('Kalain: a creature cast with Treasure mana enters with that many more +1/+1 counters; one cast without, none', (H, a, d, e, L) => {
+  H.put(a + ':Kalain, Reclusive Painter'); H.put(a + ':Forest');
+  check(L + ': Kalain made a Treasure', H.G(a).bf.filter(o => o.def.name === 'Treasure').length === 1);
+  const gb = H.cast(a + ':Grizzly Bears', { noMana: true });
+  check(L + ': the Bears (Forest + Treasure) have one +1/+1 counter', gb && gb.zone === 'battlefield' && gb.counters && gb.counters['+1/+1'] === 1, gb && gb.counters);
+  check(L + ': the Treasure was spent', !H.G(a).bf.some(o => o.def.name === 'Treasure'));
+  H.put(a + ':Forest');
+  const el = H.cast(a + ':Llanowar Elves', { noMana: true });
+  check(L + ': the Elves (a Forest only) have none', el && el.zone === 'battlefield' && !(el.counters && el.counters['+1/+1']), el && el.counters);
+  H.put(d + ':Forest'); H.put(d + ':Forest');
+  const db = H.cast(d + ':Grizzly Bears', { noMana: true });
+  check(L + ': another player\'s creature gets nothing', db && !(db.counters && db.counters['+1/+1']));
   noGap(H, L);
 });
 
