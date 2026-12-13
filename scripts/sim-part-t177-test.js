@@ -12,6 +12,10 @@
 //     cards without paying its mana cost." (read/play_from_zone.js 'among' rd.one; read/repeat_for_each.js form 'type_slots';
 //     Game#cast spends one type per spell: a card of two types (an artifact creature) uses up ONE of them, its caster's
 //     choice, pilot.chooseSlotType, the person is asked 'slot_type')
+//   Yuriko, the Tiger's Shadow: commander ninjutsu {U}{B} from the command zone or the hand (read/play_from_zone.js 'by'
+//     ninjutsu reads "or the command zone"; Game#ninjutsuOptions offers the commander; no commander tax: 903.8 counts casts)
+//     and "Whenever a Ninja you control deals combat damage to a player, reveal the top card of your library and put that card
+//     into your hand. Each opponent loses life equal to that card's mana value."
 // Rows: scripts/fixtures/parts/t177-cards.json.
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
@@ -57,7 +61,7 @@ const gaps = (h, n) => [...(h.skips.get(n) || [])];
 const partsOf = n => { const d = sim.loadDeck(deckOf([n])).unique.find(x => x.name === n); return [...L.partsOf(d)].filter(p => /^words:/.test(p)); };
 
 
-for (const n of ["Tibalt's Trickery", "Aminatou's Augury"]) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
+for (const n of ["Tibalt's Trickery", "Aminatou's Augury", "Yuriko, the Tiger's Shadow"]) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
 
 // ── Tibalt's Trickery ──
 console.log("Tibalt's Trickery: the countered spell's controller mills 1-3 at random, exiles to a nonland card of another name, may cast it free; the rest to the bottom");
@@ -134,6 +138,51 @@ for (const ans of ['Creature', 'Artifact']) { // the person chooses which type t
   const { me, cast, can, asked } = augury(0, { slot_type: ans });
   const ok = cast('Ornithopter'), q = asked.find(x => x.what === 'slot_type');
   check(`person's seat: casting Ornithopter asks "cast it as your spell of which card type?" (Artifact / Creature); answer ${ans}: ${ans === 'Creature' ? 'Sol Ring still castable, Hill Giant and Craw Wurm not' : 'Hill Giant still castable, Sol Ring not'}`, ok && !!q && q.options.includes('Artifact') && q.options.includes('Creature') && (ans === 'Creature' ? can('Sol Ring') && !can('Hill Giant') && !can('Craw Wurm') : can('Hill Giant') && !can('Sol Ring')), { asked: asked.map(x => x.what), sol: can('Sol Ring'), giant: can('Hill Giant') });
+}
+
+// ── Yuriko, the Tiger's Shadow ──
+console.log("Yuriko: commander ninjutsu from the command zone (or hand); a Ninja's combat damage reveals the top card into hand and each opponent loses its mana value");
+const ninjaCombat = (t, g, h, ninjaName, opts) => {
+  const was = t.active; t.active = h; h.phase = 'main1';
+  h.pilot.chooseAttackers = gg => gg.bf.filter(o => gg.isCreature(o) && !o.sick && !o.tapped);
+  for (const x of t.games) if (x !== h) x.pilot.chooseBlocks = () => new Map();
+  let used = null;
+  h.pilot.ninjutsu = gg => {
+    if (!ninjaName || used) return;
+    for (let i = 0; i < 2; i++) gg.you.pool.push('WUBRG');
+    const opt = gg.ninjutsuOptions().find(o => o.obj.def.name === ninjaName);
+    const back = gg.combat.attackers.find(o => o.zone === 'battlefield' && o.def.name !== ninjaName);
+    used = !!(opt && back); if (used) gg.ninjutsu(opt.obj, back, opt);
+    gg.you.pool.length = 0;
+  };
+  h.combatPhase(); for (const x of t.games) x.flush(); t.settle(); for (const x of t.games) x.flush(); t.active = was;
+  return used;
+};
+for (const seat of [0, 1, 2]) for (const from of ['command', 'hand']) {
+  const { g, t, put, top } = pod([0, 1, 2].map(() => ["Yuriko, the Tiger's Shadow", 'Raging Goblin']), { active: seat });
+  const me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3];
+  const yu = put(me, "Yuriko, the Tiger's Shadow", from); if (from === 'command') { me.commander = yu; yu.isCommander = true; }
+  const gob = put(me, 'Raging Goblin');
+  const wurm = top(me, 'Craw Wurm');
+  const l = [me, op, op2].map(x => x.you.life), tax0 = me.you.commanderCasts;
+  const used = ninjaCombat(t, g, me, "Yuriko, the Tiger's Shadow");
+  const hit = [op, op2].find(x => x.you.life < l[[me, op, op2].indexOf(x)] - 6) || null;
+  check(`seat ${seat} from ${from}: ninjutsu offered and used; Raging Goblin back in my hand; Yuriko on my battlefield tapped and attacking`, used && gob.zone === 'hand' && yu.zone === 'battlefield' && me.bf.includes(yu) && yu.tapped, { used, gob: gob.zone, yu: yu.zone });
+  check(`seat ${seat} from ${from}: Yuriko's combat damage: Craw Wurm (mana value 6) revealed and put into my hand`, wurm.zone === 'hand' && me.you.hand.includes(wurm), wurm.zone);
+  const opL = op.you.life - l[1], op2L = op2.you.life - l[2];
+  check(`seat ${seat} from ${from}: each opponent loses 6 (the defending one also took Yuriko's 1 combat damage); my life unchanged`, me.you.life === l[0] && [opL, op2L].sort((a, b) => a - b).join() === '-7,-6', { me: me.you.life - l[0], op: opL, op2: op2L });
+  check(`seat ${seat} from ${from}: no commander tax added (ninjutsu is not a cast)`, me.you.commanderCasts === tax0, me.you.commanderCasts);
+  check(`seat ${seat} from ${from}: no gap`, !gaps(me, "Yuriko, the Tiger's Shadow").length, gaps(me, "Yuriko, the Tiger's Shadow"));
+}
+{ // another Ninja (Ninja of the Deep Hours, by its own ninjutsu) also triggers Yuriko; a land on top: mana value 0, nobody loses life to it
+  const { g, t, put, top } = pod([["Yuriko, the Tiger's Shadow", 'Ninja of the Deep Hours', 'Raging Goblin'], [], []], { active: 0 });
+  const me = g[0], op = g[1], op2 = g[2];
+  put(me, "Yuriko, the Tiger's Shadow"); put(me, 'Raging Goblin'); const nj = put(me, 'Ninja of the Deep Hours', 'hand');
+  for (const o of me.bf) { o.sick = false; } const yu = me.bf.find(o => o.def.name === "Yuriko, the Tiger's Shadow"); yu.tapped = true;   // (Yuriko stays home)
+  const isls = me.you.library.filter(o => o.def.name === 'Island').slice(0, 2); for (const o of isls) { me.you.library.splice(me.you.library.indexOf(o), 1); me.you.library.unshift(o); }   // two Islands on top: the Ninja's draw and Yuriko's reveal both meet one
+  const l = [op.you.life, op2.you.life];
+  ninjaCombat(t, g, me, 'Ninja of the Deep Hours');
+  check('Ninja of the Deep Hours deals combat damage: Yuriko reveals an Island into my hand (and the Ninja draws the other); mana value 0: the opponents lose only the combat damage', nj.zone === 'battlefield' && isls.every(o => o.zone === 'hand') && op.you.life + op2.you.life === l[0] + l[1] - 2, { nj: nj.zone, isl: isls.map(o => o.zone), op: op.you.life - l[0], op2: op2.you.life - l[1] });
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
