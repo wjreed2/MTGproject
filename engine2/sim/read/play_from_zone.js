@@ -565,6 +565,28 @@ function read(e, a, def, nested) {
   if (!isStatic && /^you may spend mana as though it were mana of any colou?r to cast (?:those|these) spells$/.test(own)
     && /\bfor as long as those cards remain exiled, you may look at them, you may cast permanent spells from among them, and you may spend mana as though it were mana of any colou?r to cast those spells\b/.test(at)) {
     Object.assign(rd, { form: 'permit', verb: 'cast', dur: 'exiled', types: ['artifact', 'creature', 'enchantment', 'planeswalker', 'battle'], anyMana: true, from: 'exile' }); return rd; }
+  // T141: "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield [with N +1/+1
+  // counters on it] instead of putting it into your graveyard" (Obstinate Baloth, Loxodon Smiter, Dodecapod) filed as a
+  // replacement's play_from_zone: Game#discard does it from the card's line (read/discard.js oppDiscardOf, def.rdDisc)
+  if (a && a.kind === 'replacement' && def && /causes you to discard this card, put it onto the battlefield\b/.test(at)) {
+    const RDI = require('./discard');
+    if (RDI.oppDiscardLine(at) && RDI.oppDiscardOf(def)) { rd.form = 'by'; rd.by = 'opp_discard'; return rd; } }
+  // T141: "If <condition>, you may cast this spell without paying its mana cost" filed as a static play_from_zone as well as the
+  // card's own free_condition alternative (the Legates): read/cost.js alternative reads the line, Game#castable 'free_condition'
+  // casts it; only when that alternative reads whole (its condition too)
+  if (isStatic && /^you may cast this spell without paying its mana cost$/.test(own) && def && !def.isLand) {
+    const RC = require('./cost');
+    const alt = (def.alternative || []).find(al => al && al.name === 'free_condition' && lc(al.text).replace(/\.$/, '').endsWith(own) && (!e.condition || lc(al.condition && al.condition.text) === lc(e.condition.text)));
+    let r = null; try { r = alt ? RC.alternative(alt, def) : null; } catch (_) { r = null; }
+    if (r && !r.unread && r.kind === 'free') { rd.form = 'by'; rd.by = 'cost'; if (e.condition) rd.condRead = true; return rd; } }
+  // T141: "Put all <kind> [and <kind>] cards revealed this way into your hand" after a reveal of the top cards of your library
+  // (Beast Hunt, Lair Delve): the revealed cards still in the library of any of those kinds (ctx.revealed), as reanimate's
+  // 'revealed' form does
+  if (!nested && e.zone_from === 'library' && e.zone_to === 'hand' && /^put all [a-z ]+? cards revealed this way into your hand$/.test(own)
+    && (!e.target || !e.target.who || e.target.who === 'you') && listOf(a && a.effects, []).some(x => x.op === 'reveal' && x.zone_from === 'library' && (!x.target || x.target.who === 'you'))) {
+    const fx = (e.target && e.target.object) || {}; const tys = (fx.types || []).filter(t => t !== 'card');
+    const wt = /^put all ([a-z ]+?) cards revealed this way/.exec(own)[1].split(/ and | or /);
+    if (fx.all && tys.length && wt.length === tys.length && wt.every(t => tys.includes(t))) { rd.form = 'revealed'; rd.types = tys; return rd; } }
   // a standing permission first (a permanent's static), then the effect forms
   // T20: "As long as <condition>, you may play cards from the top of your library" (Fortune Teller's Talent, Verge Rangers): the
   // permission read without its head, the condition asked each time it is used (st.when: Game#castFromOptions, Game#topLand);

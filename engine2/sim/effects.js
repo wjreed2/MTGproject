@@ -5211,6 +5211,16 @@ const OPS = {
     switch (rd.form) {
       case 'none': return false;
       case 'by': return false;                       // another part's or keyword's code does it (rd.by)
+      case 'revealed': {
+        // T141: "Put all creature [and land] cards revealed this way into your hand" (Beast Hunt): the revealed cards still in the
+        // library of any of those kinds; the rest stay for the sentence after ("and the rest into your graveyard")
+        if (ctx.announcing || !ctx.revealed) return false;
+        const picks = ctx.revealed.filter(o => o.zone === 'library' && g.you.library.includes(o) && rd.types.some(t => F.matches(g, { types: [t] }, o, ctx.src)));
+        for (const o of picks) g.move(o, 'hand');
+        ctx.last = picks;
+        if (picks.length) g.note(`    ${picks.map(o => o.def.name).join(', ')} → hand`);
+        return picks.length > 0;
+      }
       case 'manifest': return manifestOf(g, e, ctx, rd);
       case 'self_command': {
         // "Put Derevi onto the battlefield from the command zone" (an ability that works from the command zone, P11)
