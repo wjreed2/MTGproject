@@ -861,6 +861,17 @@ function ownAmount(g, r, ctx) {
     return base.endeavor[r.which === 'other' ? 1 : 0];
   }
   // T6: '2ˣ': X as paid
+  // T198: "the greatest power among creature cards exiled this way" (Szat's Will), "for each card of the chosen color exiled this
+  // way" (Oona), "the total mana value of permanents destroyed this way" (Convert to Slime: those gone from the battlefield)
+  if (r.what === 'wayAmt') {
+    const card = o => (o && o.stolen && o.stolen.card) || o;
+    const exL = () => { const L = ((ctx && ctx.exiled) || []).concat((ctx && ctx.exiledBorrowed) || []); return [...new Set(L.length ? L : (ctx && ctx.exiledWay) || [])].filter(o => o && o.zone === 'exile' && o.def); };   // (an opponent's card: the borrowed copy, Game#borrow)
+    if (r.k === 'exiledMaxPow') return Math.max(0, ...exL().filter(o => o.def.types.has('creature')).map(o => o.def.basePower || 0));
+    if (r.k === 'exiledChosen') { const c = (ctx && ctx.chosenColor) || (src && src.chosenColor); return c ? exL().filter(o => (o.def.colors || []).includes(c)).length : 0; }
+    if (r.k === 'destroyedMv') { const L = [...new Set((ctx && ctx.removedAll) || [])]; return L.filter(o => o && o.zone !== 'battlefield').reduce((n, o) => n + ((card(o).def && card(o).def.mv) || 0), 0); }
+    if (r.k === 'counteredN') return (ctx && ctx.counteredN) || 0;
+    return null;
+  }
   if (r.what === 'exileMaxMv') return Math.max(0, ...(g.table ? g.table.games : [g]).flatMap(h => h.you.exile.map(o => { const d = o.frontDef || o.def; return o.faceDown ? 0 : (d && d.mv) || 0; })));   // T99 (Ulamog, the Defiler; a face-down card's mana value is 0, 708.2)
   if (r.what === 'pow2') { const x = ctx && ctx.x != null ? ctx.x : src && src.paidX != null ? src.paidX : null; return x == null ? null : Math.pow(2, Math.max(0, x)); }
   // T6: the player the effect is about (ctx.tpNow; effects.js lifeAmount sets it per seat for 'perPlayer' amounts)

@@ -195,6 +195,15 @@ function classify(e, rd, w, at, def, a) {
   // T178: "copy it, then exile the spell you cast [with four time counters on it]" (Taigam, Master Opportunist): the cast
   // trigger's own spell, from the stack (form 'evt_spell'); the counters are the data's put_counter after this effect
   if (/^(?:then )?exile the spell you cast$/.test(w) && a && a.trigger && a.trigger.event === 'cast_spell') return set('evt_spell');
+  // T196: "Exile Inspiring Refrain / Venture Forth with three time counters on it" (an instant or sorcery with suspend): this
+  // spell goes to exile as it resolves (not to the graveyard) with that many time counters (rd.time; game.js puts them on as
+  // it moves). The data's put_counter after it is this one's (rdBy): before, it put the counters on the cards just exiled
+  // and the spell went to the graveyard, silently
+  { const tm = isSpellCard && /^(?:then )?exile (.+) with (an?|one|two|three|four|five|six|\d+) time counters? on it$/.exec(w);
+    if (tm && (tm[1] === 'this spell' || tm[1] === lc(def.name) || tm[1] === lc(String(def.name).split(' // ')[0])) && num(tm[2] === 'an' ? 'a' : tm[2]) > 0) {
+      for (const x of (a && a.effects) || []) if (x && x.op === 'put_counter' && x !== e && /^time$/i.test(String(x.counter || x.counter_kind || x.kind || 'time')) && x.target && x.target.object && x.target.object.or_self && (!x.text || lc(x.text).replace(/\.$/, '').trim() === w)) x.rdBy = 'exile';
+      return set('self_spell', { time: num(tm[2] === 'an' ? 'a' : tm[2]) });
+    } }
   // a spell on the stack
   if ((f.types || []).length && f.types.every(t => t === 'spell')) return set('spell');
   if (from === 'stack' || (f.named && isSpellCard && lc(f.named) === lc(def.name)) || (isSpellCard && (w === 'exile ' + lc(def.name) || w === 'exile ' + lc(String(def.name).split(' // ')[0]) || /^(?:then )?exile this spell$/.test(w))))
