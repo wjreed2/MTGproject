@@ -2374,9 +2374,6 @@
      "the deck check never saw this work: For each opponent, choose up to one target creature that player controls, then return that creature to its owner's hand unless its controller has you draw a card.",
      "the engine can't yet do: For each opponent, choose up to one target creature that player controls, then return that creature to its owner's hand unless its controller has you draw a card."
     ],
-    "Djinn Illuminatus": [
-     "the engine can't yet do: Each instant and sorcery spell you cast has replicate."
-    ],
     "Eon Frolicker": [
      "the deck check never saw this work: When this creature enters, if you cast it, target opponent takes an extra turn after this one.",
      "the engine can't yet do: Until your next turn, you and planeswalkers you control gain protection from that player."
@@ -2437,9 +2434,6 @@
     ],
     "Whiplash Trap": [
      "the engine can't yet do: If an opponent had two or more creatures enter the battlefield under their control this turn, you may pay {U} rather than pay this spell's mana cost."
-    ],
-    "Wort, the Raidmother": [
-     "the engine can't yet do: Each red or green instant or sorcery spell you cast has conspire."
     ]
    }
   },
@@ -2641,9 +2635,6 @@
     ],
     "Order of Whiteclay": [
      "the deck check never saw this work: {1}{W}{W}, {Q}: Return target creature card with mana value 3 or less from your graveyard to the battlefield."
-    ],
-    "Solemn Doomguide": [
-     "the engine can't yet do: Each creature card in your graveyard that's a Cleric, Rogue, Warrior, and/or Wizard has unearth {1}{B}."
     ],
     "Valiant Changeling": [
      "the engine can't yet do: This effect can't reduce the amount of mana this spell costs by more than {5}."
