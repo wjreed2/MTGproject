@@ -489,10 +489,23 @@ function enterChoiceBranch(def) {
     a.effects = [{ op: 'choose', choice: 'number' }];
   }
 }
+// T180: "Then target opponent may have you draw a card." filed as a branch on those words holding the draw (Palantír of
+// Orthanc): the draw effect with those words, as Shakedown Heavy's / Bane's data has it (read/draw.js chooser 'other')
+function mayHaveYouDrawBranch(def) {
+  for (const a of def.abilities || []) {
+    if (!a || !Array.isArray(a.effects)) continue;
+    a.effects = a.effects.map(e => {
+      const c = e && e.op === 'branch' && e.condition && /^(?:then )?((?:target opponent|defending player|that player|an opponent) may have you draw a card)$/i.exec(String(e.condition.text || '').trim());
+      if (!c || !Array.isArray(e.sub) || e.sub.length !== 1 || e.sub[0].op !== 'draw' || (e.sub[0].target && e.sub[0].target.who !== 'you') || e.else || e.then) return e;
+      return Object.assign({}, e.sub[0], { text: c[1] });
+    });
+  }
+}
 function castOptions(def, entry) {
   def.opt = {};
   spreeBranches(def);
   enterChoiceBranch(def);
+  mayHaveYouDrawBranch(def);
   altKeywordOptions(def);
   // K2: the data's copy of a read escape / blitz cost part filed as an additional cost of every cast ("Exile four other cards
   // from your graveyard." on Chainweb Aracnir): it is the keyword's own (Game#castable 'escape' pays it), never a cost of the

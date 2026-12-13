@@ -457,7 +457,7 @@ function sumPart(p) {
 const PRONOUN_OR_GROUP = /^(?:each|target|another|an?|the|that|those|this|its|their|your|it|them|all|any|other|enchanted|equipped|creatures?|permanents?|lands?|artifacts?)\b/;
 function moreFamily(s) {
   let m;
-  if ((m = /^(?:for each|the number of) (?:([a-z+/0-9-]+) )?counters? on ([a-z0-9][a-z0-9 ,.'-]*)$/.exec(s)) && (/^(?:her|him)$/.test(m[2]) || !PRONOUN_OR_GROUP.test(m[2])) && m[1] !== 'counter')
+  if ((m = /^(?:for each|the number of) (?:([a-z+/0-9-]+) )?counters? on ([a-z0-9\u00c0-\u024f][a-z0-9\u00c0-\u024f ,.'-]*)$/.exec(s)) && (/^(?:her|him)$/.test(m[2]) || !PRONOUN_OR_GROUP.test(m[2])) && m[1] !== 'counter')
     return { what: 'count', count: 'counters', of: 'self', kind: m[1] || null, lki: true, named: true };
   // 'a +1/+1 counter', 'a soot counter', 'two poison counters' (the data's words for put_counter's number): that many
   if ((m = /^(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) ([a-z][a-z-]*|[+-]\d+\/[+-]\d+) counters?$/.exec(s)) && m[2] !== 'additional' && m[2] !== 'more') return { what: 'fixed', value: num(m[1]), counterWords: true };
@@ -588,6 +588,10 @@ function parse(def) {
   // permanent the static applies to, not the Equipment (filter.js quantity: of 'host', the source's attachedTo)
   for (const rec of def.statics || []) { const a = rec && (rec.a || rec); if (!a || !/^(?:equipped|enchanted) (?:creature|permanent)$/i.test(String((a.applies_to || {}).text || '').trim())) continue;
     for (const e of a.effects || []) { if (!e || e.op !== 'pump' || !e.n) continue; const r = read(e.n); if (r && r.what === 'count' && r.count === 'counters' && r.of === 'self' && /\bcounters? on it$/i.test(String(r.words || ''))) r.of = 'host'; } }
+  // T180: "you mill X cards, … and that player loses life equal to the total mana value of those cards" (Palantír of Orthanc):
+  // the cards that mill put into the graveyard (filter.js 'gyWay', ctx.milled)
+  if (/\bmill (?:x|\w+) cards?\b[^.]*\band (?:that player|they|target opponent) loses? life equal to the total mana value of those cards\b/.test(t))
+    each(def, (e, r, k) => { if (k === 'n' && r && e.op === 'lose_life' && /^(?:equal to )?the total mana value of those cards$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'among', agg: 'total', stat: 'mv', among: 'gyWay', t22: true, words: e.n.formula, lock: r.lock }; });
   // T180: "If target player has fewer than nine poison counters, they get a number of poison counters equal to the difference"
   // (Vraska, Betrayal's Sting): N minus that player's counters of the kind (filter.js quantity 'tpCounters')
   { const m = /\bif target player has fewer than (\w+) ([a-z]+) counters, they get a number of \2 counters equal to the difference\b/.exec(t);

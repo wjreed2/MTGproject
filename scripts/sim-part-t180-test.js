@@ -57,7 +57,7 @@ const partsOf = n => { const d = sim.loadDeck(deckOf([n])).unique.find(x => x.na
 const pool = (h, n) => { h.you.pool.length = 0; for (let i = 0; i < n; i++) h.you.pool.push('WUBRG'); };
 const spreeAs = (h, picks) => { h.pilot.chooseSpree = (gg, obj, e) => { const cs = gg.spreeCosts(obj.def, e), cost = { generic: 0, pips: [] }; for (const i of picks) { cost.generic += cs[i].generic; cost.pips.push(...cs[i].pips); } return { picks: picks.slice(), cost }; }; };
 
-for (const n of ['Insatiable Avarice', "Vraska, Betrayal's Sting", 'Talion, the Kindly Lord']) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
+for (const n of ['Insatiable Avarice', "Vraska, Betrayal's Sting", 'Talion, the Kindly Lord', 'Palantír of Orthanc']) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
 
 // ── Insatiable Avarice ──
 console.log('Insatiable Avarice: spree; + {2} search for a card, shuffle, put it on top; + {B}{B} target player draws three and loses 3 life');
@@ -156,6 +156,49 @@ for (const n of [4, 2]) { // the person's Talion: asked for the number; op's Hil
   const b = g.map(x => [x.you.life, x.you.hand.length]); castBy(P, op, 'Hill Giant', 4); const a = g.map(x => [x.you.life, x.you.hand.length]);
   const hit = n === 4;
   check(`person's seat: asked "choose a number between 1 and 10", answered ${n}; op's Hill Giant ${hit ? 'triggers (op loses 2, I draw)' : 'does not trigger'}`, asked.some(q => q.what === 'chosen_number' && q.min === 1 && q.max === 10) && tal.chosenNumber === n && (hit ? a[1][0] === b[1][0] - 2 && a[0][1] === b[0][1] + 1 : a[1][0] === b[1][0] && a[0][1] === b[0][1]), { asked: asked.map(q => q.what), n: tal.chosenNumber, b, a });
+}
+
+// ── Palantír of Orthanc ──
+console.log('Palantír of Orthanc: end step: an influence counter, scry 2; target opponent may have you draw; if not, you mill X (X influence counters) and that player loses life equal to their total mana value');
+const endStep = (P, h) => { const was = P.t.active; P.t.active = h; h.emit('end_step', {}); P.settle(); P.t.active = was; };
+const PAL = 'Palantír of Orthanc';
+for (const seat of [0, 1, 2]) for (const lets of [true, false]) {
+  const P = pod([0, 1, 2].map(() => [PAL, 'Hill Giant', 'Craw Wurm', 'Divination']), { active: seat });
+  const { g, put, top } = P, me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3];
+  op.you.life = 20;   // (the AI targets the opponent with the least life)
+  for (const x of [op, op2]) x.pilot.letOppDraw = () => lets;
+  const pal = put(me, PAL); pal.counters = Object.assign({}, pal.counters, { influence: 1 });
+  me.pilot.chooseScry = null;
+  // after scry 2 (the AI may reorder), my top cards: whatever they are, the milled ones are counted by their mana value
+  const s0 = g.map(x => [x.you.life, x.you.hand.length, x.you.graveyard.length, x.you.library.length]);
+  endStep(P, me);
+  const milled = me.you.graveyard.slice(s0[seat][2]);
+  const mv = milled.reduce((a, o) => a + (o.def.mv || 0), 0);
+  check(`seat ${seat}, op ${lets ? 'lets me draw' : 'refuses'}: Palantír has 2 influence counters`, (pal.counters.influence || 0) === 2, pal.counters);
+  if (lets) check(`seat ${seat}: op let me draw: I drew one card, milled nothing; op and op2 lose no life`, me.you.hand.length === s0[seat][1] + 1 && milled.length === 0 && op.you.life === 20 && op2.you.life === s0[g.indexOf(op2)][0], { hand: me.you.hand.length, milled: milled.length, op: op.you.life });
+  else check(`seat ${seat}: op refused: I drew nothing, milled 2 (the influence counters); op (the target) lost their total mana value (${mv}); op2 and I lose no life`, me.you.hand.length === s0[seat][1] && milled.length === 2 && op.you.life === 20 - mv && op2.you.life === s0[g.indexOf(op2)][0] && me.you.life === s0[seat][0], { hand: me.you.hand.length, milled: milled.map(o => o.def.name), op: op.you.life, op2: op2.you.life });
+  check(`seat ${seat}: no gap`, !gaps(me, PAL).length, gaps(me, PAL));
+}
+{ // milled cards with a known mana value: my library topped with Hill Giant (4) and Craw Wurm (6) after a scry that keeps them
+  const P = pod([[PAL, 'Hill Giant', 'Craw Wurm'], [], []], { active: 0 });
+  const { g, put, top } = P, me = g[0], op = g[1], op2 = g[2];
+  op.you.life = 20; op.pilot.letOppDraw = () => false; op2.pilot.letOppDraw = () => false;
+  const pal = put(me, PAL); pal.counters = Object.assign({}, pal.counters, { influence: 1 });
+  top(me, 'Craw Wurm'); top(me, 'Hill Giant'); me.pilot.chooseScry = (h, cards) => ({ top: cards.slice(), bottom: [] });
+  endStep(P, me);
+  const milled = me.you.graveyard.map(o => o.def.name);
+  check(`op refuses with Hill Giant and Craw Wurm on my top: both milled, op loses 10`, milled.includes('Hill Giant') && milled.includes('Craw Wurm') && op.you.life === 10, { milled, op: op.you.life });
+}
+for (const yes of [true, false]) { // the person is the targeted opponent (the AI's only opponent here): asked whether to let Palantír's controller draw
+  const P = pod([[], [PAL]], { active: 1, human: { may_draw: yes } });
+  const { g, put, asked } = P, me = g[0], ai = g[1], op2 = { you: { life: 40 } };
+  me.you.life = 20;
+  const pal = put(ai, PAL); pal.counters = Object.assign({}, pal.counters, { influence: 2 });
+  P.top(ai, 'Hill Giant'); ai.pilot.chooseScry = (h, cards) => ({ top: cards.slice(), bottom: [] });   // (a milled Hill Giant: 4 life)
+  const h0 = ai.you.hand.length, gy0 = ai.you.graveyard.length;
+  endStep(P, ai);
+  const milled = ai.you.graveyard.slice(gy0), mv = milled.reduce((a, o) => a + (o.def.mv || 0), 0);
+  check(`the person is the target and answers ${yes ? 'yes' : 'no'}: asked "have ... draw a card?"; ${yes ? 'the AI drew one, I lost nothing' : 'the AI milled 3 and I lost their total mana value'}`, asked.some(q => q.what === 'may_draw') && (yes ? ai.you.hand.length === h0 + 1 && milled.length === 0 && me.you.life === 20 : ai.you.hand.length === h0 && milled.length === 3 && me.you.life === 20 - mv && mv >= 4) && op2.you.life === 40, { asked: asked.map(q => q.what), hand: ai.you.hand.length - h0, milled: milled.length, me: me.you.life });
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
