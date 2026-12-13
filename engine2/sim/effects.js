@@ -9971,6 +9971,9 @@ function dmgPlayerRef(g, e, rd, ctx) {
       // "Target player discards a card. ~ deals damage to that player …" (Hellhole Rats): the player the ability targeted
       // (runList ctx.tpNow, the target followed from the effect before it), not the event's
       if (rd.player === 'evt' && ctx.tpNow && !ctx.announcing) return ctx.tpNow;
+      // T148: a block trigger's "defending player" (block-events.js evt.dg, the blocker's controller): the event's controller
+      // field is the trigger controller's side there, never the defending player (Tormentor's Helm, Simian Sling)
+      if (rd.player === 'defending' && ev.dg && ev.dg !== g && !ev.opp && (ev.side === 'block' || ev.side === 'blocked')) { const p = pickOf(g, ev.dg); if (p && !(p.opp && p.opp.dead)) return p; }
       const t = thatOppOf(g, ctx); if (t && !t.dead) return { opp: t };
       if (ev.player && ev.player.you) return pickOf(g, ev.player);
       if (ev.controller === 'you' || ev.player === g) return { self: true };

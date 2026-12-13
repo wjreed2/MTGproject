@@ -40,6 +40,11 @@ function readState(rec, def) {
   let m;
   // "you control no Islands" / "you control no other creatures"
   if ((m = /^you control no (other )?([a-z]+)$/.exec(s))) { const k = kindTest(m[2]); if (!k) return null; const other = !!m[1]; return (g, src) => !g.bf.some(o => (!other || o !== src) && !o.phasedOut && k(g, o)); }
+  // T148: "you control no snow lands" (Ronom Serpent): a supertype before the kind
+  if ((m = /^you control no (snow|basic|legendary) ([a-z]+)$/.exec(s))) { const k = kindTest(m[2]); if (!k) return null; const sup = m[1]; return g => !g.bf.some(o => !o.phasedOut && k(g, o) && ((o.def.supertypes && o.def.supertypes.has(sup)) || (sup === 'legendary' && !!o.def.isLegendary))); }
+  // T148: "you control a Dwarf" (Goblins of the Flarg), "you control a creature with toughness 2 or less" (Endangered Armodon)
+  if ((m = /^you control an? ([a-z]+)(?: with (power|toughness) (\w+) or (less|greater))?$/.exec(s)) && m[1] !== 'other') { const k = kindTest(m[1]); if (!k) return null; const n = m[3] != null ? num(m[3]) : null; if (m[2] && n == null) return null;
+    return g => g.bf.some(o => !o.phasedOut && k(g, o) && (!m[2] || (() => { const v = (o.home || g).chars(o)[m[2]]; return m[4] === 'less' ? v <= n : v >= n; })())); }
   // T73: "you control seven or more Thrulls" (Endrek Sahr): how many of that kind you control
   if ((m = /^you control (\w+) or more ([a-z]+)$/.exec(s))) { const n = num(m[1]), k = kindTest(m[2]); if (n == null || !k) return null; return g => g.bf.filter(o => !o.phasedOut && k(g, o)).length >= n; }
   // "there are no creatures on the battlefield"
