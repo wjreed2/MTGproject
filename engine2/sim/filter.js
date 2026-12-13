@@ -492,6 +492,7 @@ function matches(g, f, obj, src, ref, opts) {
   if (f && f.thatCtl && !require('./read/filter').thatPred(g, obj, f)) return false;   // RF3 "that player controls" (read/filter.js thatBound)
   // a spell cast for less "if it targets a tapped creature" (Game#spellCost targetIf): only such a creature, while it is a spell
   if (src && src.targetIf && src.zone === 'stack' && obj && obj.zone === 'battlefield' && (src.targetIf.perm || (obj.home || g).isCreature(obj)) && !src.targetIf.fits(obj)) return false;   // (perm: a cost by target, any permanent)
+  if (src && src.abTargetAvoid && obj && obj.zone === 'battlefield' && src.abTargetAvoid(obj)) return false;   // T188: an ability's target tax not paid (Game#activate, Kopala)
   if (!f) return true;
   // Bargain's sacrifice (702.166a): an artifact, an enchantment or a token of yours on the battlefield.
   if (f.bargain) return obj.zone === 'battlefield' && g.bf.includes(obj) && (!!obj.isToken || obj.def.types.has('artifact') || obj.def.types.has('enchantment'));
@@ -1303,6 +1304,8 @@ function quantity0(g, n, ctx, dflt) {
       return /that/.test(q[1]) ? (ctx && ctx.chosenColor ? dev(ctx.chosenColor) : Math.max(0, ...['W', 'U', 'B', 'R', 'G'].map(dev))) : dev(DEVOTION[q[1]]);
     }
     if ((q = /^(?:x, where x is )?(?:the number of |for each )?([a-z0-9+\/-]+) counters? on (?:this [a-z]+|it|~|[a-z' ,-]+)$/.exec(ft)) && src && !/^(a|an|the|one)$/.test(q[1])) return ((src.zone !== 'battlefield' && src.lastCounters ? src.lastCounters : src.counters) || {})[q[1]] || 0;   // left the battlefield ("When this creature dies, create X …", Chasm Skulker): as it last existed (608.2h)
+    // T185: "for each mana from a Treasure spent to cast them / it" (Kalain): the entering or event object's (Game#cast obj.treasureMana)
+    if (/^for each mana from a treasure spent to cast (?:it|them|that spell|this spell)$/.test(ft)) { const o = (ctx && ctx.obj) || (evt && evt.obj) || src; return o ? o.treasureMana || 0 : null; }
     if (/^(the amount of )?mana spent to cast (it|this spell|this creature|that spell)$/.test(ft)) { const o = /that spell/.test(ft) && evt && evt.obj ? evt.obj : src; return o && o.manaSpent != null ? o.manaSpent : null; }
     // "for each unspent green mana you have" (Omnath, Locus of Mana): the units in the pool that are that colour.
     if ((q = /^for each unspent (white|blue|black|red|green) mana you have$/.exec(ft))) return g.you.pool.filter(u => String(u) === DEVOTION[q[1]]).length;   // (T122: a unit may carry a record)

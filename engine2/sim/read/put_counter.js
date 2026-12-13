@@ -180,7 +180,8 @@ function walk(effs, a, def, where, ptext, before) {
     const before = prev; prev = e;
     const pt = e.text || ptext;
     walk(e.sub, a, def, where, pt, e.op === 'branch' && e.condition && before && before.op === 'create_token' ? before : null); walk([].concat(e.then || []), a, def, where, pt); walk([].concat(e.else || []), a, def, where, pt);
-    if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), a, def, where);
+    // (T185: a choice of counter kinds right after a return, "Put a +1/+1 counter or a loyalty counter on it": each option follows the return)
+    if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), a, def, where, undefined, e.op === 'modal' && before && before.op === 'reanimate' ? before : null);
   }
 }
 
@@ -378,6 +379,7 @@ function read(e, a, def, where, ptext, prev) {
   else if (!t && !obj && prev && prev.op === 'create_token' && ptext && /\bcreate [^.]*\btokens?\b[^.]*\band put [^.]*\bcounters? on (?:it|them|that token|those tokens|each of them)\b/.test(lc(norm(ptext))) && !/\btarget\b/.test(lc(norm(ptext)))) rd.anaphor = 'made';
   // T22: "Return target creature card … to the battlefield. Put a flying counter on it." (Call a Surprise Witness): the card the
   // return just before it put onto the battlefield (ctx.last), not a target (the data files "it" as a filter of its own)
+  if (prev && prev.op === 'reanimate' && !obj && !t && !ptext && /\bput an? (?:[+\-0-9\/]+|loyalty) counter or an? (?:[+\-0-9\/]+|loyalty) counter on it\b/.test(aw)) rd.anaphor = 'returned';   // T185 (Elspeth Conquers Death III)
   if (prev && prev.op === 'reanimate' && obj && /^(?:it|that creature)$/i.test(String(obj.text || '').trim()) && !/\btarget\b/.test(t) && /\bcounters? on (?:it|that creature)\b/.test(t || lc(norm(ptext)) || aw)) rd.anaphor = 'returned';
   // T186: no words, no target and no sentence of its own, in an ability with ONE target ("Gain control of target creature. It becomes a
   // Vampire ... Put a lifelink counter on it if ...": Sorin, Ravenous Neonate): "it" is that one target (the effect that chose it:
