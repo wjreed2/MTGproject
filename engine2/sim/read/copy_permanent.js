@@ -111,6 +111,11 @@ function read(e, a, def, where, ptext, prev, effs) {
   const aw = lc(at).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
   const unread = w => { rd.unread = String(w).slice(0, 140); return rd; };
   where = where || (a && a.kind === 'replacement' ? 'replacement' : a && a.kind === 'triggered' ? 'triggered' : a ? a.kind : '');
+  // ── T169: "[As long as this Equipment is attached to a creature, ]the first time you would create one or more tokens each turn,
+  //    you may instead create that many tokens that are copies of equipped creature / enchanted permanent" (Mirrormind Crown,
+  //    Moonlit Meditation; 614.1a): form 'first_tokens' (Game#rules tokenCopyFirst, effects.js makeTokens) ──
+  { const ft = a && a.kind === 'replacement' && /^(as long as this equipment is attached to a creature, )?the first time you would create one or more tokens each turn, you may instead create that many tokens that are copies of (equipped creature|enchanted permanent)\.?$/.exec(aw);
+    if (ft) { rd.form = 'first_tokens'; rd.may = true; rd.hostCreature = !!ft[1] || ft[2] === 'equipped creature'; return rd; } }
   // ── "enter as a copy of" (a replacement, 614.1c) ──
   if ((a && a.kind === 'replacement') && /\benters? (?:tapped )?as a copy of\b|\bas [^,]+ enters[^,]*, you may have it become a copy of\b/.test(aw)) {
     const line = String(a.text || '').split('\n').find(l => /\benters? (?:tapped )?as a copy of\b|you may have it become a copy of\b/i.test(l)) || a.text;

@@ -143,6 +143,9 @@ const LOCKS = [
   // T33: Mirri, Weatherlight Duelist, "As long as Mirri is tapped, no more than one creature can attack you each combat" (the cap
   // above, only while the permanent is tapped: Table#locksOn)
   [/(?:^|\n)as long as [^,.\n]+ is tapped, no more than (one|two|three|four|five|\d+) creatures? can attack you each combat\.?(?:$|\n)/i, m => ({ kind: 'attack_cap', n: NUM[m[1].toLowerCase()] || +m[1], atYou: true, all: false, tapped: true })],
+  // T179: "No more than one creature can attack <this permanent> each combat" (The Eternal Wanderer): the cap counts only the
+  // creatures attacking that permanent (Table#attackCapWhy atSelf)
+  [/(?:^|\n)no more than one creature can attack (?!you\b|each\b)[^.\n]+? each combat\.?(?:$|\n)/i, () => ({ kind: 'attack_cap', n: 1, atSelf: true, all: false })],
   [/no more than one creature can block each combat/i, () => ({ kind: 'one_blocker', all: true })],
   // P54h: "<creatures> can't attack you [or planeswalkers you control]." (Blazing Archon, Sandwurm Convergence, Reverence, Form of
   // the Dragon, Teferi's Moat, Elephant Grass's black line, Combat Calligrapher, Eriette; Queen Mother Ramonda "as long as you're

@@ -2879,7 +2879,7 @@ function makePilot(options) {
       mine.sort((a, b) => ((a.tapped ? 1 : 0) - (b.tapped ? 1 : 0)) || ((a.sick ? 1 : 0) - (b.sick ? 1 : 0)));
       return mine.slice(0, n);
     },
-    /** Unstable Glyphbridge: which creature of `h`'s survives — your best, an opponent's least. */
+    /** Unstable Glyphbridge, The Eternal Wanderer, Tragic Arrogance (T179: any kind): which permanent of `h`'s survives — your best, an opponent's least. */
     chooseSpared(g, h, cands) {
       if (h === g) return this.chooseKeep(g, cands);
       return cands.slice().sort((a, b) => threat(g, a) - threat(g, b))[0] || null;

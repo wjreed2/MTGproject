@@ -37,7 +37,7 @@ function readHead(text, def) {
   }
   // a permanent leaving for exile: the same head as a dies head, read by read/trigger_leave.js
   let as = null;
-  if ((x = /^(when(?:ever)? .+?) dies or is put into exile(?: from the battlefield)?$/.exec(h))) as = x[1] + ' dies';
+  if ((x = /^(when(?:ever)? .+?) dies or is put into exile(?: from the battlefield)?( while its power is \w+ or (?:greater|less))?$/.exec(h))) as = x[1] + ' dies' + (x[2] || '');   // (T179: Syr Vondam's "while its power is N or greater", the data's lk_power condition, checked by Game)
   else if ((x = /^(when(?:ever)? .+?) is (?:put into exile|exiled) from the battlefield$/.exec(h))) as = x[1] + ' dies';
   if (!as) return { unread: h };
   if (!TLV) TLV = require('./trigger_leave');
@@ -58,6 +58,7 @@ function read(rec, def) {
   const c = lc(tr.condition && tr.condition.text).trim().replace(/[.,]$/, '').replace(/^(?:whenever|when) /, '');
   if (!rd.unread && c) {
     if (/^if\b/.test(c)) { if (!require('./branch').isRead(tr.condition)) rd.unread = 'condition: ' + c; }   // intervening if (603.4): Game checks it
+    else if (/^while its power is\b/.test(c) && rd.lv && rd.lv.whilePower) {}   // T179: a real condition (lk_power): Game checks it
     else if (h.includes(c) || c === 'from the battlefield' || (c === 'during your turn' && rd.during)) rd.condRead = true;
     else rd.unread = 'condition: ' + c;
   }

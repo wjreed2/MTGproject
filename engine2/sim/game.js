@@ -750,6 +750,7 @@ class Game {
         if (k.kind === 'token_mult') { if (k.scope === 'any') (r.tokenMultAny = r.tokenMultAny || []).push(k); else if (k.creatures) r.creatureTokenMult *= k.k; else r.tokenMult *= k.k; }
         else if (k.kind === 'token_extra') r.tokenExtra.push(k);
         else if (k.kind === 'token_replace') r.tokenReplace.push(k);
+        else if (k.kind === 'token_copy_first') (r.tokenCopyFirst = r.tokenCopyFirst || []).push({ obj, hostCreature: k.hostCreature });   // T169 (effects.js makeTokens)
         else if (k.kind === 'counter_rd') { for (const e of rec.a.effects || []) if (e.rd && e.rd.form === 'modify') r.counterMods.push({ obj, mod: e.rd.mod, rec }); else if (e.rd && e.rd.form === 'enters_extra' && e.rd.extra.zone !== 'graveyard') r.entersExtra.push({ obj, x: e.rd.extra, e, rec }); }
         else if (k.kind === 'damage_mod') { if ((!k.maxSpeed || (this.speed || 0) >= 4) && !k.turn) r.damageMods.push(Object.assign({ obj }, k)); }
         else if (k.kind === 'labman') r.labman = d.name;
@@ -1922,6 +1923,7 @@ class Game {
     // The card that made it (the table shows that card's own token: Vren's Rat, not another set's 1/1 Rat).
     { const by = (this.table || this).runSrc; const bd = by && (by.frontDef || by.def); if (bd && bd.name && !bd.isToken) o.madeBy = bd.name; }
     this.you.battlefield.push(o); o.zone = 'battlefield'; this.dirty();
+    this.tokFirstKey = this.turnKey;   // T169: "the first time you would create one or more tokens each turn" (effects.js makeTokens)
     this._entered(o, opts || {});
     return o;
   }
@@ -4173,6 +4175,7 @@ class Game {
       const fit = w => (w === 'creature' ? def.isCreature : w === 'legendary' ? !!def.isLegendary : w === 'noncreature' ? !def.isCreature : w === 'colorless' ? !(def.colors || []).length : w === 'historic' ? !!def.isLegendary || def.types.has('artifact') || (def.subLc || []).includes('saga') : def.types.has(w) || (def.subLc || []).includes(w));
       const ws = rd.spellTypes || (rd.spellType ? [rd.spellType] : null), w = ws ? ws[0] : null;
       if (ws && !ws.some(fit)) continue;
+      if (rd.colour && !(def.colors || []).includes(rd.colour)) continue;   // T169: "green creature spells" (read/grant_keyword.js rd.colour)
       if (rd.enchant && !new RegExp('\\benchant ' + rd.enchant + '\\b', 'i').test(def.text || '')) continue;
       // T121: "Any player may cast creature spells with mana value 3 or less without paying their mana costs and as though they
       // had flash" (read/grant_ability.js st.mvMax, st.withLock): one permission, so only a spell cast that free way (the
@@ -4808,7 +4811,8 @@ class Game {
     const out = c.sources = [];
     const rules = this.rules();
     // "If you tap a permanent for mana, it produces twice / three times as much" (Mana Reflection, Nyxbloom Ancient).
-    const mult = this.bf.reduce((m, o) => m * (o.def.manaMult || 1), 1);
+    const multAll = this.bf.reduce((m, o) => m * (o.def.manaMult || 1), 1);
+    const multB = this.bf.reduce((m, o) => m * (o.def.manaMultBasic || 1), 1);   // basic lands only (Virtue of Strength)
     for (const obj of this.bf) {
       const d = obj.def;
       if (this.table && this.table.cantActivateWhy(this, obj)) continue;   // its mana abilities can't be activated either (605.1a; T119: a Treasure under Collector Ouphe too)
@@ -5001,6 +5005,7 @@ class Game {
         if (rules.lantern && d.isLand && pick.units.length === 1) pick = { units: [RM.ANY], input: pick.input, inputPips: pick.inputPips, life: pick.life, pain: pick.pain, hurts: pick.hurts };
         // Tapped for mana: Mana Reflection / Nyxbloom multiply what it makes; Utopia Sprawl, Mirari's Wake, Mana Flare… add theirs.
         let bonus = null, linked = null;
+        const mult = multAll * (d.isLand && d.supertypes && d.supertypes.has('basic') ? multB : 1);
         if (!pick.input && !pick.sac && !pick.noTap && pick.units.length) {
           const made = pick.units;
           bonus = this.manaBonusFor(obj, made);
