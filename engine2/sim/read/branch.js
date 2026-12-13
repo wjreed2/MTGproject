@@ -1102,7 +1102,7 @@ const FLOW = [
   [/^at the beginning of (the|your) next (end step|upkeep)$/i, true],   // 25 (effects.js)
   [/^if that'?s another creature$/i, true],   // 26 (effects.js)
   [/^when that creature dies this turn$/i, true],   // 27 (effects.js)
-  [/^if that spell is countered this way$/i, true],   // 28 (effects.js)
+  [/^if (?:that|the) spell is countered this way$/i, true],   // 28 (effects.js; T171: "the spell", Delay)
   [/^at end of combat$/i, true],   // 29 (effects.js)
   [/^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep)$/i, true],   // 30 (effects.js)
   [/^(?:activate )?only (?:if|during)\b/i, true],   // 31 (effects.js)

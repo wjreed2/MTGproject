@@ -4822,6 +4822,12 @@ const OPS = {
     switch (rd.form) {
       case 'by': return false;                                        // a copy's own words (Choreographed Sparks: copyStackSpell)
       case 'spell_gains': return spellGains(g, ctx, rd.kw, rd.n);     // T24: Ojer Pakpatiq's "it gains rebound"
+      case 'card_suspend': {                                          // T171: Delay's "it gains suspend" (read/grant_ability.js)
+        if (ctx.announcing) return false;
+        const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile');
+        for (const o of cs) if (!(o.home || g).hasSuspend(o)) { o.gainedSuspend = true; g.note(`    ${o.def.name} gains suspend`); }
+        return cs.length > 0;
+      }
       case 'that_damage_mod': {   // T37 (Lightning's stagger): damage to that player and their permanents doubled until your next turn
         if (ctx.announcing) return false;
         const that = (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (ctx.evt && ctx.evt.to && ctx.evt.to.you ? ctx.evt.to : null);

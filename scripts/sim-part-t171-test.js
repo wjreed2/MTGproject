@@ -6,6 +6,10 @@
 //   Arid Archway: "If another Desert was returned this way" (read/branch.js way 'returned', filter.js)
 //   Mnemonic Betrayal, Glimpse the Impossible: "At the beginning of the next end step, if any of those cards remain exiled, …"
 //     (read/branch.js rdRemain, effects.js runList)
+//   Selfless Squire: "Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters" (read/
+//     trigger_state_trigger.js form 'prevented'; prevent.js apply emits damage_prevented)
+//   Delay: "If the spell is countered this way, exile it with three time counters … If it doesn't have suspend, it gains
+//     suspend" (read/counter_spell.js 'the spell', read/grant_ability.js card_suspend)
 // Rows: scripts/fixtures/parts/t171-cards.json.
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
@@ -37,7 +41,7 @@ const gaps = (h, n) => [...(h.skips.get(n) || [])];
 const partsOf = n => { const d = sim.loadDeck(deckOf([n])).unique.find(x => x.name === n); return [...L.partsOf(d)].filter(p => /^words:/.test(p)); };
 
 // ── reading: no words: part left ──
-for (const n of ['Necromancy', 'Arid Archway', 'Mnemonic Betrayal', 'Glimpse the Impossible']) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
+for (const n of ['Necromancy', 'Arid Archway', 'Mnemonic Betrayal', 'Glimpse the Impossible', 'Selfless Squire', 'Delay']) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
 
 // ── Necromancy ──
 console.log('Necromancy: returns a creature card from any graveyard under my control, attached; leaves -> it is sacrificed; cast late -> sacrificed at cleanup');
@@ -146,6 +150,56 @@ for (const seat of [0, 1, 2]) {
   for (const x of g) x.phase = 'end';
   for (const f of me.endStep.splice(0)) f(); settle();
   check('a card that left exile and came back is not one of "those cards": it stays exiled, two Spawns', moved.zone === 'exile' && me.bf.filter(o => o.isToken).length === 2, { z: moved.zone, n: me.bf.filter(o => o.isToken).length });
+}
+
+// ── Selfless Squire ──
+console.log('Selfless Squire: enters -> all damage to me this turn is prevented; each prevention puts that many +1/+1 counters on it; damage to op / op2 or to creatures does not');
+for (const seat of [0, 1, 2]) {
+  const { g, settle, put } = pod([['Selfless Squire'], ['Selfless Squire'], ['Selfless Squire']], seat);
+  const me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3];
+  const bolt = op.you.library.find(o => o.def.name === 'Lightning Bolt'), gob = put(me, 'Raging Goblin');
+  const sq = put(me, 'Selfless Squire'); settle();
+  const c = () => (sq.counters && sq.counters['+1/+1']) || 0;
+  const l0 = me.you.life;
+  me.damageYou(3, bolt); settle();
+  check(`seat ${seat} (me): 3 damage to me from op's Bolt is prevented, Squire gets 3 +1/+1 counters`, me.you.life === l0 && c() === 3, { life: me.you.life - l0, n: c() });
+  me.damageYou(2, bolt); settle();
+  check(`seat ${seat} (me): a second prevention adds 2 more (5)`, me.you.life === l0 && c() === 5, { n: c() });
+  const o0 = op2.you.life; op2.damageYou(2, bolt); settle();
+  check(`seat ${seat} (op2): damage to op2 is dealt, no counters`, op2.you.life === o0 - 2 && c() === 5, { life: op2.you.life - o0, n: c() });
+  const p0 = op.you.life; op.damageYou(1, bolt); settle();
+  check(`seat ${seat} (op): damage to op is dealt, no counters`, op.you.life === p0 - 1 && c() === 5);
+  me.damageCreature(gob, 1, bolt); settle();
+  check(`seat ${seat}: damage to my creature is not prevented, no counters`, gob.zone === 'graveyard' && c() === 5, { gob: gob.zone, n: c() });
+  check(`seat ${seat}: no gap on Selfless Squire`, !gaps(me, 'Selfless Squire').length, gaps(me, 'Selfless Squire'));
+}
+{
+  // without its shield nothing is prevented: no trigger
+  const { g, settle, put } = pod([['Selfless Squire'], [], []]);
+  const sq = put(g[0], 'Selfless Squire', 'hand'); g[0].move(sq, 'battlefield');
+  require('../engine2/sim/prevent').clear(g[0]); for (const h of g) require('../engine2/sim/prevent').clear(h);
+  const l0 = g[0].you.life; g[0].damageYou(2, g[1].you.library[0]); settle();
+  check('no shield (cleared): the damage is dealt and Squire gets no counter', g[0].you.life === l0 - 2 && !((sq.counters || {})['+1/+1']), { life: g[0].you.life - l0, c: sq.counters });
+}
+
+// ── Delay ──
+console.log('Delay: counters op\'s spell; it is exiled with three time counters and gains suspend (op2 and me untouched)');
+for (const seat of [0, 1, 2]) {
+  const { g, t, settle, put } = pod([['Delay'], ['Delay'], ['Delay']], seat);
+  const me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3];
+  const sp = put(op, 'Divination', 'hand'), d = put(me, 'Delay', 'hand'); op.move(sp, 'stack');
+  const item = { kind: 'spell', g: op, obj: sp, label: sp.def.name, ctx: {}, resolve: () => { op.move(sp, 'graveyard'); } };
+  t.stack.push(item);
+  me.you.pool.length = 0; for (let i = 0; i < 6; i++) me.you.pool.push('WUBRG');
+  const was = t.active; t.active = me; const info = me.castable(d, 'hand');
+  check(`seat ${seat} (me): Delay can be cast at op's Divination`, !!info);
+  if (info) { me.cast(d, info, { aim: item }); me.you.pool.length = 0; settle(); }
+  t.active = was;
+  check(`seat ${seat} (op): Divination countered and exiled in op's exile with three time counters`, sp.zone === 'exile' && op.you.exile.includes(sp) && (sp.counters || {}).time === 3, { z: sp.zone, c: sp.counters });
+  check(`seat ${seat} (op): …and it has suspend (Game#hasSuspend)`, op.hasSuspend(sp) && op.suspendedNow(sp));
+  check(`seat ${seat} (me): Delay goes to my graveyard`, d.zone === 'graveyard' && me.you.graveyard.includes(d));
+  check(`seat ${seat} (op2): op2 untouched (no exile)`, !op2.you.exile.length);
+  check(`seat ${seat}: no gap on Delay`, !gaps(me, 'Delay').length, gaps(me, 'Delay'));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

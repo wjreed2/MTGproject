@@ -68,6 +68,9 @@ function readEvent(t, cond, def) {
   if (/^whenever you roll a die's highest natural result, /.test(t)) return { form: 'dice', hear: 'die_roll', highest: true, condRead: true };
   if ((m = /^whenever (you|a player) wins? a coin flip, /.exec(t))) return { form: 'coin', hear: 'coin_flip', who: m[1] === 'you' ? 'you' : 'any', condRead: true };
   if (/^whenever you complete a dungeon, /.test(t)) return { form: 'dungeon', hear: 'dungeon_completed', condRead: true };
+  // T171: "Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature" (Selfless
+  // Squire): each shield's prevention of damage to this player (prevent.js apply emits damage_prevented; evt.amount = that many)
+  if (/^whenever damage that would be dealt to you is prevented, /.test(t) && (!cond || /^(?:whenever )?damage that would be dealt to you is prevented$/.test(cond))) return { form: 'prevented', hear: 'damage_prevented', condRead: true };
   return null;
 }
 function read(rec, def) {
@@ -110,6 +113,7 @@ function fits(g, rd, evt, src) {
   }
   if (rd.form === 'coin') return !!evt.won && (rd.who === 'any' || evt.controller !== 'opp');
   if (rd.form === 'dungeon') return evt.controller !== 'opp';
+  if (rd.form === 'prevented') return evt.controller !== 'opp' && evt.amount > 0;
   return false;
 }
 function synth(g, src, rec) {
@@ -122,6 +126,7 @@ function synth(g, src, rec) {
   if (rd.form === 'dice') return { h: g, ev: 'die_roll', payload: { amount: 6, sides: 6, controller: 'you', batch: { rolls: [6], sum: 6, sides: 6 } } };
   if (rd.form === 'coin') return { h: g, ev: 'coin_flip', payload: { won: true, controller: 'you' } };
   if (rd.form === 'dungeon') return { h: g, ev: 'dungeon_completed', payload: { controller: 'you' } };
+  if (rd.form === 'prevented') return { h: g, ev: 'damage_prevented', payload: { controller: 'you', amount: 2 } };
   return null;
 }
 /** P31i: "one or more dice ... equal to the result": the roll's total (706.2), as ctx.evt.amount. */
