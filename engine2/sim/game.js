@@ -1332,6 +1332,9 @@ class Game {
     if (obj.castHasteKey) { if (obj.castHasteKey === this.turnKey) { this.addMod(obj, { kw: 'haste', until: 'eot' }); this.note(`    ${obj.def.name} gains haste until end of turn (cast from the top of the library)`); } obj.castHasteKey = null; }
     // T115: "If you cast a spell this way, that artifact enters tapped" (Edgar; Game#castFromOptions stamped it as it was cast)
     if (obj.castTappedKey) { if (obj.castTappedKey === this.turnKey) { opts = Object.assign({}, opts, { tapped: true }); this.note(`    ${obj.def.name} enters tapped (cast from the graveyard)`); } obj.castTappedKey = null; }
+    // T130: "If you cast a spell this way, that <kind> enters with a finality counter on it" (Overflow Submatrix, Noctis) / "an additional
+    // +1/+1 counter" (Mikey & Don): part of the one counter event it enters with (122.6), below
+    if (obj.castCounters) { const cc = obj.castCounters; obj.castCounters = null; if (cc.key === this.turnKey) { const w = Object.assign({}, opts.withCounters); for (const k in cc.c) w[k] = (w[k] || 0) + cc.c[k]; opts = Object.assign({}, opts, { withCounters: w }); this.note(`    ${obj.def.name} enters with ${Object.keys(cc.c).map(k => cc.c[k] + ' ' + k + ' counter').join(', ')} (${cc.src})`); } }
     // "If that mana is spent on a creature spell, it gains haste" (Hall of the Bandit Lord; Game#cast set obj.manaKw).
     if (obj.manaKw && obj.manaKw.length) { for (const kw of obj.manaKw) this.addMod(obj, { kw }); this.note(`    ${obj.def.name} gains ${obj.manaKw.join(', ')} (the mana spent on it)`); obj.manaKw = null; }
     // P48: "As this enters, choose a color / a creature type / a card name / a number / a card type" (614.12; read/choose.js
@@ -7645,7 +7648,7 @@ class Game {
         if (k.exileAfter) info.exileAfter = true;                          // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess)
         if (k.life && (this.isHuman ? this.you.life < (o.def.mv || 0) : this.you.life <= o.def.mv + 8)) continue;   // (T29: the person may pay down to 0, 119.4; the AI keeps a margin)
         if (k.extra && !this.gyExtraOk(o, k.extra)) continue;              // T112: "by <costs> in addition to paying its other costs": payable now
-        out.push({ obj: o, info, extra: k.extra || null, mark: () => { if (k.extra) o.gyExtraGrant = { parts: k.extra, src: k.src }; if (key) src.used[key] = this.turnKey; if (k.hasteEot && o.def.isCreature) o.castHasteKey = this.turnKey; if (k.entersTapped) o.castTappedKey = this.turnKey; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } } });
+        out.push({ obj: o, info, extra: k.extra || null, mark: () => { if (k.extra) o.gyExtraGrant = { parts: k.extra, src: k.src }; if (key) src.used[key] = this.turnKey; if (k.hasteEot && o.def.isCreature) o.castHasteKey = this.turnKey; if (k.entersTapped) o.castTappedKey = this.turnKey; if (k.castCounters && (!k.castCountersType || o.def.types.has(k.castCountersType))) o.castCounters = { key: this.turnKey, c: k.castCounters, src: src.def.name }; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } } });
       }
     }
     // "You may cast target Zombie creature card from your graveyard this turn" (Zul Ashur): that card, this turn, for its cost.

@@ -436,7 +436,7 @@ function classify(e, rd, w, at, def, a) {
 function topQualified(t, at) {
   const s = String(t || '').replace(/\.$/, '').replace(/^you may look at the top card of your library any time, and /, '');
   if (/^(?:you may )?play lands from the top of your library$/.test(s)) return { kind: 'lands_from_top' };
-  const m = /^(once each turn, )?you may (play (historic )?lands and )?cast (?:an? )?([a-z, /]*?)\s*spells?((?: with [a-z0-9 ]+?| of the chosen type)?) from the top of your library$/.exec(s);
+  const m = /^(once each turn, )?you may (play (historic |snow )?lands and )?cast (?:an? )?([a-z, /]*?)\s*spells?((?: with [a-z0-9 ]+?| of the chosen type)?) from the top of your library$/.exec(s);
   if (!m) return null;
   // T8: "If you cast a creature spell this way, it gains haste until end of turn" (Thundermane Dragon): st.hasteEot (Game#castFromOptions)
   const HASTE_RIDER = /\s*if you cast a creature spell this way, it gains haste until end of turn\.?/;
@@ -444,14 +444,17 @@ function topQualified(t, at) {
   // T114: "If you cast a spell this way, you may cast it as though it had flash" (Elsha of the Infinite): st.flashRider (Game#flashOk)
   const FLASH_RIDER = /\s*if you cast a spell this way, you may cast it as though it had flash\.?/;
   const flashRider = FLASH_RIDER.test(at);
-  if (/\bif you cast [^.]* this way\b/.test(at.replace(HASTE_RIDER, ' ').replace(FLASH_RIDER, ' '))) return { unread: 'rider' };   // any other rider on what was cast this way: not read
   const words = m[4] ? m[4].split(/,? or |,? and |, |\/| and\/or /).map(x => x.trim()).filter(Boolean) : null;
   if (words && words.some(x => !/^[a-z]+$/.test(x))) return null;
-  const st = { kind: 'cast_from', zone: 'library', lands: !!m[2], words: words && words.length ? words : null };
+  // T130: a counter rider on the spells cast this way (Mikey & Don: "If you cast a creature spell this way, that creature enters
+  // with an additional +1/+1 counter on it"): castRider; any other rider on what was cast this way: not read
+  const rider = castRider(at.replace(HASTE_RIDER, ' ').replace(FLASH_RIDER, ' '), words || []);   // (train: t114's flash rider is read beside t130's riders)
+  if (!rider || rider.entersTapped) return { unread: 'rider' };
+  const st = Object.assign({ kind: 'cast_from', zone: 'library', lands: !!m[2], words: words && words.length ? words : null }, rider);
   if (hasteEot) st.hasteEot = true;
   if (flashRider) st.flashRider = true;
   if (m[1]) st.once = true;
-  if (m[3]) st.landWords = ['historic'];
+  if (m[3]) st.landWords = [m[3].trim()];   // (T130: 'snow' lands, Isu: a supertype)
   const q = m[5].trim();
   let c;
   if (!q) return st;
@@ -459,6 +462,22 @@ function topQualified(t, at) {
   if ((c = /^with ([a-z]+)(?: or ([a-z]+))?$/.exec(q)) && ['flash', 'flying', 'haste', 'trample', 'deathtouch', 'lifelink', 'vigilance', 'reach', 'defender'].includes(c[1])) { st.kws = [c[1], c[2]].filter(Boolean); return st; }
   if (q === 'of the chosen type') { st.chosen = true; return st; }
   return null;
+}
+
+// T130: the rider on what a standing cast-from permission casts, its own sentence in the card's text: "If you cast a spell this
+// way, that <kind> enters tapped" (Edgar) / "… enters with a finality counter on it" (Overflow Submatrix, Leonardo, Noctis) / "If
+// you cast a creature spell this way, that creature enters with an additional +1/+1 counter on it" (Mikey & Don). `kinds` = the
+// permission's own kind words; "that <kind>" must name them (or the rider's own "a creature spell"). Returns {} (no rider), the
+// fields for st (entersTapped / castCounters + castCountersType), or null (another rider: the permission stays unread).
+const CAST_RIDER = /(?:^|[.\n] *)if you cast an? (?:([a-z]+) )?spell this way, that ([a-z]+(?: [a-z]+)?) enters(?: the battlefield)? (tapped|with an? (additional )?(finality|\+1\/\+1|shield) counter on it)\.?(?=$|[\n (])/;
+function castRider(dt, kinds) {
+  const t = String(dt || ''), m = CAST_RIDER.exec(t), rest = m ? t.replace(CAST_RIDER, ' ') : t;
+  if (/\bif you cast [^.]* this way\b/.test(rest)) return null;
+  if (!m) return {};
+  const ks = [].concat(kinds || []).join(' ');
+  if (m[1] ? m[2] !== m[1] : m[2] !== ks && !(kinds || []).includes(m[2])) return null;
+  if (m[3] === 'tapped') return m[1] ? null : { entersTapped: true };
+  return { castCounters: { [m[5]]: 1 }, castCountersType: m[1] || null };
 }
 
 // ── standing permissions (statics of permanents): rules.js classifyStatic reads rd.st ──
@@ -485,6 +504,22 @@ function staticOf(w, at, dt) {
   { const XR = / if a spell cast this way would be put into (?:a|your) graveyard, exile it instead\.?$/;
     if (XR.test(t) && XR.test(at) && (m = /^(?:you may )?cast ([a-z]+(?: and [a-z]+)?) spells from your graveyard\.?$/.exec(t.replace(XR, ''))) && /^you may cast [a-z]+(?: and [a-z]+)? spells from your graveyard\.?$/.test(at.replace(XR, '')))
       return { kind: 'cast_from', zone: 'graveyard', words: m[1].split(' and '), exileAfter: true }; }
+  // T130: plural grants on the graveyard, any number of them: "[During your turn, ]you may cast <kinds> spells from your
+  // graveyard by <costs> in addition to [paying ]their other costs" (Noctis, Festival of Embers: st.extra as T112) and
+  // "[During your turn, ]you may cast <kind> spells with power or toughness N or less from your graveyard" (Leonardo: st.ptMax),
+  // each with castRider's rider when the card has one.
+  { const s0 = at.replace(/^[^—|]*[—|] /, '').split(/\.(?: |$)/)[0];
+    const pg = /^(during your turn, )?you may cast ([a-z]+(?:(?:,| or| and) [a-z]+)*) spells (?:with power or toughness (\d+) or less )?from your graveyard(?: by (.+?) in addition to (?:paying )?their other costs)?$/.exec(s0);
+    if (pg && (pg[3] || pg[4]) && (!t || t.replace(/\.$/, '') === s0)) {
+      const words = pg[2].split(/,? or |, | and /).map(x => x.trim()).filter(Boolean);
+      if (!words.every(w => ['creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'].includes(w))) return null;
+      const extra = pg[4] ? require('./cost').gyExtraParts(pg[4]) : null;
+      if (extra && extra.unread) return null;
+      if (pg[3] && pg[4]) return null;
+      const rider = castRider(dt, words);
+      if (!rider) return null;
+      return Object.assign({ kind: 'cast_from', zone: 'graveyard', yourTurn: !!pg[1], words }, extra ? { extra } : {}, pg[3] ? { ptMax: +pg[3] } : {}, rider);
+    } }
   // T112: "Once during each of your turns, you may cast a <kind> spell from your graveyard by <costs> in addition to paying its
   // other costs[. If a spell cast this way would be put into your graveyard, exile it instead.]" (Kotis, Exploration Broodship,
   // Maestros Ascendancy): st.extra, the costs read/cost.js gyExtraParts reads (Game#castFromOptions: payable now, paid as the
@@ -502,10 +537,10 @@ function staticOf(w, at, dt) {
     // T115: the rider "If you cast a spell this way, that <kind> enters tapped." (Edgar, Master Machinist), its own sentence in
     // the card's text: st.entersTapped (Game#castFromOptions stamps the cast object, Game#_entered taps it). Any other rider on
     // what was cast this way leaves the permission unread (never a free permission without its rider).
-    const ET = /(?:^|[.\n] *)if you cast a spell this way, that ([a-z]+) enters(?: the battlefield)? tapped\.?(?=$|[\n ])/;
-    const et = ET.exec(dt || ''), rest = String(dt || '').replace(ET, ' ');
-    if (/\bif you cast [^.]* this way\b/.test(rest) || (et && et[1] !== m[1])) return null;
-    return Object.assign({ kind: 'cast_from', zone: 'graveyard', once: /once (during )?each/.test(at + ' ' + t), yourTurn: true, words: [m[1]] }, et ? { entersTapped: true } : {});
+    // T130: the same with a counter rider (Overflow Submatrix's finality counter); "an artifact creature spell" must be both (st.also)
+    const rider = castRider(dt, m[2] ? [m[1], m[2]] : [m[1]]);
+    if (!rider) return null;
+    return Object.assign({ kind: 'cast_from', zone: 'graveyard', once: /once (during )?each/.test(at + ' ' + t), yourTurn: true, words: [m[1]] }, m[2] ? { also: m[2] } : {}, rider);
   }
   if (/once during each of your turns, you may play a land or cast a permanent spell from among cards in your graveyard that were put there from your library this turn/.test(at + ' ' + t))
     return { kind: 'cast_from', zone: 'graveyard', once: true, yourTurn: true, lands: true, landsOwn: true, words: ['permanent'], milled: true };
@@ -531,6 +566,11 @@ function staticOf(w, at, dt) {
   // with this enchantment" (Theater of Horrors): a condition read by read/branch.js, asked each time (Game#exilePlayable: when)
   // T82: "During your turn, as long as you've sacrificed a nontoken permanent this turn, you may play cards exiled with this
   // creature" (Evendo Brushrazer): the same, the condition read by read/branch.js
+  // T130: "You may look at [the] cards exiled with this <permanent>, and you may play lands and cast spells from among those cards"
+  // (Kheru Mind-Eater, Colfenor's Plans: the cards were exiled face down; the look is the look_at's): the same permission
+  const LOOK_HEAD = /^you may look at (?:the )?cards exiled with (this [a-z]+|~), and you may play lands and cast spells from among those cards\.?$/;
+  if (LOOK_HEAD.test(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.') && (!t || /^you may play lands and cast spells from among those cards\.?$/.test(t) || LOOK_HEAD.test(t)))
+    return { kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: true, words: null, anyMana: false, life: false };
   if ((m = /^(during your turn, )?(?:(if|as long as) ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
     && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(m[3] ? at2.replace(m[2] + ' ' + m[3] + ',', '') : at2)) {
     let when = null;
@@ -565,6 +605,21 @@ function read(e, a, def, nested) {
   if (!isStatic && /^you may spend mana as though it were mana of any colou?r to cast (?:those|these) spells$/.test(own)
     && /\bfor as long as those cards remain exiled, you may look at them, you may cast permanent spells from among them, and you may spend mana as though it were mana of any colou?r to cast those spells\b/.test(at)) {
     Object.assign(rd, { form: 'permit', verb: 'cast', dur: 'exiled', types: ['artifact', 'creature', 'enchantment', 'planeswalker', 'battle'], anyMana: true, from: 'exile' }); return rd; }
+  // T130: "Reveal the top N cards of your library. Put all <kind> cards revealed this way into your hand and the rest …" (Beast Hunt,
+  // Lair Delve; Mulch files the same words as a reveal): the pick from among the revealed cards is read/reveal.js's reading
+  // (rd.pk, form 'pick'; OPS.play_from_zone hands it to pickLooked like OPS.reveal)
+  if (!isStatic || (def && !def.isPermanent)) { const pm = /^put all ([a-z ]+?) cards? revealed this way into your hand$/.exec(own || '');
+    if (pm && a && (a.effects || []).some(y => y && y.op === 'reveal' && y !== e)) { const rv = require('./reveal').read({ op: 'reveal', text: e.text, target: e.target, zone_to: 'hand' }, a, def, own);
+      if (rv && rv.form === 'pick' && rv.pick === 'among' && rv.n === 'all' && rv.to === 'hand') { rd.form = 'reveal_pick'; rd.pk = Object.assign({}, rv); return rd; } } }
+  // T130: "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield [with two +1/+1
+  // counters on it] instead of putting it into your graveyard" (Obstinate Baloth, Loxodon Smiter, Dodecapod): the replacement is
+  // read by read/discard.js oppDiscardLine (def.rdDisc) and applied by Game#discard; the data's put here is that reading's
+  if (a && a.kind === 'replacement' && (!own || /^put it onto the battlefield\b.* instead of putting it into your graveyard$/.test(own)) && require('./discard').oppDiscardLine(at)) { rd.form = 'by'; rd.by = 'discard'; return rd; }
+  // T130: "If <condition>, you may cast this spell without paying its mana cost" (the Legates) is the card's own alternative cost,
+  // which the data files a second time as this static: read/cost.js alternative reads it (kind 'free' with its condition; Game
+  // checks the condition as the spell is cast), so this restatement is that reading's
+  if (isStatic && def && /^you may cast this spell without paying its mana cost$/.test(own || '') && /^if [^,]+, you may cast this spell without paying its mana cost\.?$/.test(at)
+    && (def.alternative || []).some(x => x && lc(x.text).replace(/\.$/, '') === at.replace(/\.$/, '') && (require('./cost').alternative(x, def) || {}).kind === 'free')) { rd.form = 'by'; rd.by = 'cost:alternative'; return rd; }
   // a standing permission first (a permanent's static), then the effect forms
   // T20: "As long as <condition>, you may play cards from the top of your library" (Fortune Teller's Talent, Verge Rangers): the
   // permission read without its head, the condition asked each time it is used (st.when: Game#castFromOptions, Game#topLand);
@@ -579,7 +634,7 @@ function read(e, a, def, nested) {
   if (isStatic && /^you may play a land from your graveyard$/.test(own)) { rd.form = 'static'; rd.st = { kind: 'lands_from_graveyard', once: true }; return rd; }
   if (isStatic && !own && /you may play lands from your graveyard\.?$/.test(at)) { rd.form = 'static'; rd.st = { kind: 'lands_from_graveyard' }; return rd; }
   // no words of its own: the ability's sentence that gives the permission (a granted ability's text keeps its quotes)
-  const clause = !own && !isStatic ? ((/(?:^|[."]\s*)((?:until [^,]*, )?you may (?:play|cast|put)\b[^."]*)/.exec(at) || [])[1] || '') : '';
+  const clause = !own && !isStatic ? ((/(?:^|[."]\s*|^[^:."]*:\s*)((?:until [^,]*, )?you may (?:play|cast|put)\b[^."]*)/.exec(at) || [])[1] || '') : '';   // (T130: or after the ability's cost, "−3: you may cast …")
   if (clause) rd.words = clause;
   classify(e, rd, own || (isStatic ? at : clause), at, def, a);
   // "Choose an exiled card …. You may play it this turn without paying its mana cost." (Dauthi Voidwalker): the choice is this

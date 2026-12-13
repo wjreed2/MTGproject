@@ -292,8 +292,8 @@ function classify(e, rd, w0, at, a, def) {
     const w2 = w.replace(/ (cards?) of the chosen type\b/, ' $1').replace(/ and put the revealed cards into your hand$/, ' and put them into your hand');
     let p; try { p = RSL.pickWords((rd.may ? 'you may ' : '') + w2, {}); } catch (_) { p = { unread: w }; }
     if (chosen && p && !p.unread) { p.chosenType = true; if (p.find && p.find.any) p.find = { alts: [{ types: [], notTypes: [], subs: [], supers: [], notSupers: [], colours: [] }] }; }
-    // "put all land cards revealed this way into your hand" (Mulch)
-    if ((m = /^put all ([a-z ]+?) cards? revealed this way (into your hand|onto the battlefield|into your graveyard)$/.exec(w))) { const d = RSL.descOf(m[1]); if (d && !d.any) p = { form: 'among', n: 'all', find: { alts: d.alts }, to: /hand/.test(m[2]) ? 'hand' : /graveyard/.test(m[2]) ? 'graveyard' : 'battlefield' }; }
+    // "put all land cards revealed this way into your hand" (Mulch); T130: "all creature and land cards" = every card that is either (Lair Delve)
+    if ((m = /^put all ([a-z ]+?) cards? revealed this way (into your hand|onto the battlefield|into your graveyard)$/.exec(w))) { const d = RSL.descOf(m[1].replace(/ and (?=[a-z]+$)/, ' or ')); if (d && !d.any) p = { form: 'among', n: 'all', find: { alts: d.alts }, to: /hand/.test(m[2]) ? 'hand' : /graveyard/.test(m[2]) ? 'graveyard' : 'battlefield' }; }
     if (p.unread || !p.form) { const f = e.target && e.target.object; const q = f && f.text ? require('./filter').qualifierUnread(f) : null; return unread(q ? 'qualifier: ' + q : w); }
     // "a noncreature, nonland card": every one of the non- words (descOf reads a comma list as alternatives)
     if ((m = /\b(non[a-z]+(?:, non[a-z]+)+) cards?\b/.exec(w)) && !/ or /.test(m[1]) && p.find && p.find.alts) p.find = { alts: [Object.assign({}, p.find.alts[0], { notTypes: [...new Set(p.find.alts.flatMap(x => x.notTypes))] })] };
