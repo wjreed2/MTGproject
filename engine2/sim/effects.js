@@ -7747,7 +7747,7 @@ function exileBy(g, e, ctx, rd) {
     case 'self_spell':
       // This instant or sorcery exiles itself as it resolves.
       if (ctx.announcing) return false;
-      ctx.selfExile = true; return true;
+      ctx.selfExile = true; if (rd.time) ctx.selfExileTime = rd.time; return true;   // (T196: "… with three time counters on it": game.js puts them on as it moves)
     case 'evt_spell': {
       // T178 (Taigam): the spell the cast trigger is about leaves the stack for exile, if it is still there (not a counter, 701.6)
       if (ctx.announcing) return false;
@@ -9698,6 +9698,15 @@ function putOf(g, e, ctx, rd, f) {
     g.note(`    put ${o.def.name} onto the battlefield${rd.attacking ? ' attacking' : ''}`);
     if (rd.attacking && g.combat && g.isCreature(o)) attackAs(g, o, null, ctx);
     return true;
+  }
+  if (rd.pool === 'until_hit') {
+    // T196: the card(s) the exile-until before it stopped on (Venture Forth "that card", Auspicious Starrix "those permanent cards")
+    const hits = (rd.many ? (ctx.untilHits || (ctx.untilHit ? [ctx.untilHit] : [])) : (ctx.untilHit ? [ctx.untilHit] : [])).filter(o => o && o.zone === 'exile' && g.you.exile.includes(o));
+    if (!hits.length) return false;
+    for (const o of hits) g.move(o, 'battlefield', { tapped });
+    const put = hits.filter(o => o.zone === 'battlefield');
+    if (put.length) g.note(`    put onto the battlefield: ${put.map(o => o.def.name).join(', ')}`);
+    return put.length > 0;
   }
   if (rd.pool === 'exiled_way') {
     // "Put all permanent cards exiled this way onto the battlefield" (Deep Space 9): only the cards this effect exiled.
