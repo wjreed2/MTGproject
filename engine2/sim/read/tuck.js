@@ -117,7 +117,10 @@ function classify(e, rd, w0, at, a, def) {
   // random order" after an exile UNTIL a card (Jodah, Codie, Invasion of Alara) and a cast from among them, nothing looked at
   // or revealed: the rest are the cards this ability exiled still in exile (form 'exiled'); read before as 'rest' (cards still
   // in the library), so they stayed in exile and nothing was said
-  if (/^put (?:the rest|each other card exiled this way|the other cards exiled this way) on the bottom of your library in a random order$/.test(w)
+  // (T196: "Put that card onto the battlefield and the rest on the bottom …" (Venture Forth): the data's own effect starts at
+  // "the rest", the verb is the sentence's)
+  if ((/^put (?:the rest|each other card exiled this way|the other cards exiled this way) on the bottom of your library in a random order$/.test(w)
+       || (/^the rest on the bottom of your library in a random order$/.test(w) && /\. put (?:that card|those [a-z ]*cards) onto the battlefield and the rest on the bottom of your library in a random order\b/.test(at)))
       && sibling(a, e, 'exile') && sibling(a, e, 'play_from_zone') && /\bexile cards from the top of your library until\b/.test(at) && !/\b(?:look at|reveals?|revealed)\b/.test(at))
     return set('exiled', { pos: 'bottom', order: 'random' });
   // T53: "Choose up to three target cards in graveyards. The owners of those cards shuffle them into their libraries" (Turn the

@@ -19,6 +19,9 @@
 //   landsPlayed { seat: n }    lands played this turn
 //   exileTop  { seat: n }      the top n cards of that seat's library are exiled for nothing (fixture set-up)
 //   lore      "seat:Saga"      its next chapter; lifeIs { seat: n } asserts a life total (P15c)
+//   mutated   { "seat:Card": n }  it has mutated n times (T196)
+//   libBottom { "seat": [names] }  those cards are the bottom of that library, in any order (T196)
+//   exileCounters { "seat:Card": { kind: n } }  it is in exile with those counters (T196)
 if (process.env.DBGF) require(process.env.DBGF);
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
@@ -256,6 +259,9 @@ function runRow(r) {
     } else if (st.shield) { const { g, o } = bfRef(st.shield); (o.home || g).addCounter(o, 'shield', 1);
     } else if (st.mod) { for (const [k, m] of Object.entries(st.mod)) { const { g, o } = bfRef(k); (o.home || g).addMod(o, Object.assign({ until: 'eot' }, m)); }
     } else if (st.attack) { for (const k of [].concat(st.attack)) { const { o } = bfRef(k); o.attacking = true; o.tapped = true; }
+    } else if (st.exileCounters) { for (const [k, want] of Object.entries(st.exileCounters)) { const f = find(k); const got = f && f.z === 'exile' ? Object.assign({}, f.o.counters) : null; check(`${tag}${k} is in exile with ${JSON.stringify(want)}`, !!got && Object.entries(want).every(([c, n]) => (got[c] || 0) === n), got || (f ? f.z : 'gone')); }   // T196
+    } else if (st.libBottom) { for (const [seat, names] of Object.entries(st.libBottom)) { const L = G(seat).you.library, got = L.slice(L.length - names.length).map(o => o.def.name); check(`${tag}the bottom of ${seat}'s library is ${names.join(', ')} (any order)`, got.length === names.length && names.every(n => got.includes(n)), got); }   // T196
+    } else if (st.mutated) { for (const [k, n] of Object.entries(st.mutated)) { const { o } = bfRef(k); o.merged = Array.from({ length: n }, () => o); }   // T196: it has mutated n times (only the count is read: F.quantity)
     } else if ('skipped' in st) { const got = t.games.flatMap(h => [...(h.skips || new Map())].filter(([n]) => n === r.card || n === r.card.split(' // ')[0]).flatMap(([, v]) => [...v])); check(`${tag}${st.skipped ? 'a gap is' : 'no gap is'} recorded`, st.skipped ? got.length > 0 : !got.length, got);
     } else if (st.sba) { for (const g of t.games) if (!g.eliminated) g.sba(); settle(); }
     else if (st.mark) {
