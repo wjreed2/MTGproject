@@ -234,7 +234,7 @@ function countOf(w, t) {
 // A player the words name without targeting.
 function playerRef(w, hd) {
   // P55e: before "to the player" (Hellrider's 'to the player or planeswalker it's attacking' was read as the event's player)
-  if (/\bto the player or planeswalker (?:it'?s|that creature'?s|it is) attacking\b/.test(w)) return 'attacked';
+  if (/\bto the player or planeswalker (?:it'?s|that creature'?s|that creature is|it is) attacking\b/.test(w)) return 'attacked';   // T126: "that creature is" (Cavalcade of Calamity)
   if (/\bto (?:that player|them|that opponent|him or her|the player|the opponent|that spell'?s controller|that permanent'?s controller)\b|\bto the player who\b/.test(w)) {
     if (/\bthat (?:spell|permanent)'?s controller\b/.test(w)) return 'evt_ctl';
     return 'evt';
@@ -246,7 +246,7 @@ function playerRef(w, hd) {
   if (/\bto enchanted player\b/.test(w)) return 'enchanted';
   if (/\bto the chosen (?:player|opponent)\b/.test(w)) return 'chosen';
   if (/\bto (?:the )?defending player\b|\bto each defending player\b/.test(w)) return 'defending';
-  if (/\bto the player or planeswalker (?:it'?s|that creature'?s|it is) attacking\b/.test(w)) return 'attacked';
+  if (/\bto the player or planeswalker (?:it'?s|that creature'?s|that creature is|it is) attacking\b/.test(w)) return 'attacked';   // T126: "that creature is" (Cavalcade of Calamity)
   return null;
 }
 // The source, from the words before "deals".

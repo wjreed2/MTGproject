@@ -214,7 +214,11 @@ console.log('D3: who gets it (who_other)');
   const MW = 'Whenever a creature an opponent controls dies, that player loses 2 life.';
   check('"that player loses" in a trigger with who controller is not (Massacre Wurm)', !codes([ab(MW, [{ op: 'lose_life', n: { kind: 'fixed', value: 2 }, target: { who: 'controller' } }], 'triggered', { trigger: { event: 'dies' } })], MW).split(',').includes('who_other'));
   const AD = "Sacrifice target artifact creature. That player draws a card.";
+  // T126: a spell's or activated ability's "that player" after "target X an opponent controls" / "target X's controller" is read
+  // (effects.js thatSeat / ctx.thatController; scripts/sim-part-t126-test.js): this one names no controller, so it still is
   check('"that player" outside a trigger with who controller still is', codes([ab(AD, [{ op: 'sacrifice_forced', target: { who: 'any', n_targets: 1 }, text: 'Sacrifice target artifact creature.' }, { op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'controller' }, text: 'That player draws a card.' }], 'activated')], AD).split(',').includes('who_other'));
+  const RD = 'Goad target creature an opponent controls. That player draws a card.';
+  check('T126: "goad target creature an opponent controls. That player draws a card" with who controller is not (Red Death, Shipwrecker)', !codes([ab(RD, [{ op: 'goad', target: { who: 'any', object: { types: ['creature'], controller: 'opp' }, n_targets: 1 }, text: 'Goad target creature an opponent controls.' }, { op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'controller' }, text: 'That player draws a card.' }], 'activated')], RD).split(',').includes('who_other'));
   const ST = 'Whenever an opponent casts a spell, unless that player pays {1}, you create a Treasure token.';
   const st2 = 'Whenever an opponent casts a spell, that player may pay {2}. If they don\'t, you create a Treasure token.';
   check('"that player may pay …, you create" (a choice aside) is not', !codes([ab(st2, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, token: { name: 'Treasure', predefined: true } }], 'triggered', { trigger: { event: 'cast_spell' } })], st2).split(',').includes('who_other'));
@@ -243,7 +247,9 @@ console.log('D8: who chooses, and whose (who_chooses)');
   check('…not "an opponent controls"', !codes([ab(TO, [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'], controller: 'opp' }, n_targets: 1 }, text: TO }], 'sorcery')], TO).split(',').includes('who_chooses'));
   const GS = '{2}, {T}: Target player exiles a card from their graveyard. If it\'s a creature card, you gain 2 life.';
   const gs = [ab(GS, [{ op: 'exile', n: { kind: 'fixed', value: 1 }, target: { who: 'target_player', n_targets: 1, object: { zone: 'graveyard' } } }, { op: 'branch', condition: { text: "If it's a creature card" }, sub: [{ op: 'gain_life', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }] }], 'activated')];
-  check('"target player exiles a card from their graveyard" is who_chooses (Graveyard Shovel)', codes(gs, GS).split(',').includes('who_chooses'), codes(gs, GS));
+  // T126: read by clause as cards.js reads it (read/exile.js parse: chooser 'owner'): that player chooses; proven in play by
+  // scripts/sim-part-t126-test.js (Graveyard Shovel: the targeted person is asked, an AI target picks its own card)
+  check('T126: "target player exiles a card from their graveyard" with no words of its own is read by clause: that player chooses, not who_chooses (Graveyard Shovel)', !codes(gs, GS).split(',').includes('who_chooses'), codes(gs, GS));
   // RF3: exile's reader names the chooser (read/exile.js chooser 'owner'; effects.js asks that player): accepted by rule
   const RP = '{T}: Target player exiles a card from their graveyard.';
   const rp = [ab(RP, [{ op: 'exile', target: { who: 'target_player' }, zone_from: 'graveyard', n: { kind: 'fixed', value: 1 }, text: 'Target player exiles a card from their graveyard.' }], 'activated')];

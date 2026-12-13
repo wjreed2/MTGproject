@@ -120,6 +120,12 @@ function classify(e, rd, w0, at, a, def) {
   // Earth, Those Old Scientists): targets in any graveyard, each shuffled into its owner's library
   if (e.zone_from === 'graveyard' && e.target && e.target.n_targets && /^(?:choose (?:up to )?\w+ target cards? in graveyards\. )?the owners? of (?:those|that|the) cards? shuffles? (?:them|it) into their librar(?:y|ies)$/.test(w))
     return set('graveyard', { n: e.target.n_targets, who: 'any', targeted: true, fromAny: true, pos: 'shuffle', upTo: !!e.target.up_to });
+  // T138: "Target opponent reveals the top X cards of their library. You may put … from among them onto the battlefield under
+  // your control. That player puts the rest on the bottom of their library in a random order." (Lonis, Cryptozoologist): the
+  // cards revealed from THAT player's library still there (form 'rest', `lib` 'revealed': the library that holds them)
+  if (/^(?:then )?that player puts the rest on the bottom of their library in a random order$/.test(w) && a && Array.isArray(a.effects)
+      && a.effects.some(x => x && x !== e && x.op === 'reveal' && (() => { try { const r = require('./reveal').read(x, a, def); return r && r.form === 'top' && (r.whose === 'aim' || r.whose === 'that'); } catch (_) { return false; } })()))
+    return set('rest', { pos: 'bottom', order: 'random', lib: 'revealed' });
   if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bwhere x is\b|\bpiles?\b|\bnot cast\b|\bweren'?t cast\b|\bthat (?:player|opponent) puts\b|\beach opponent\b|\bexcept\b|\bshares?\b|\bmilled\b/.test(w)) return unread(w);
   // "Shuffle this creature and target creature with a stun counter on it into their owners' libraries" (Floodpits Drowner):
   // the data splits one clause in two; the second piece ("and target creature … into their owners' libraries") takes the
@@ -209,6 +215,16 @@ function classify(e, rd, w0, at, a, def) {
   { const m = /^(?:choose )?(up to one )?target ((?:[a-z]+ )?spell(?: or [a-z]+ spell)*)\.? its owner puts it on their choice of the top or bottom of their library$/.exec(w);
     if (m) { const ts = m[2].split(' or ').map(x => x.replace(/ ?spell$/, '')).filter(Boolean); if (ts.every(t => SPELL_TYPES.includes(t))) return set('spell', { spellTypes: ts.length ? ts : null, upTo: !!m[1] || rd.upTo, pos: 'choice', chooser: 'owner' }); } }
   if (/^put target spell or nonland permanent into its owner'?s library (?:second|third) from the top$/.test(w) && rd.pos === 'nth') return set('spell_or_permanent', { spellTypes: null, nonland: true });
+  // T138: "The owner of target spell or nonland permanent / spell or creature puts it on their choice of the top or bottom of
+  // their library" (Sudden Setback, Swat Away; the data may keep the target words only in the filter), "Choose target spell or
+  // permanent that's red or green. Its owner puts it …" (Aether Gust): one target, a spell or a permanent of that kind
+  // (`permTypes`, `colours`), the owner choosing top or bottom (spell side above; the permanent side removal()'s 'choice')
+  { const tw = /^puts it on their choice of the top or bottom of their library$/.test(w) && /^target spell or (nonland permanent|creature)$/.test(lc(f.text)) ? lc(f.text) : null;
+    const m = /^(?:the owner of target spell or (nonland permanent|creature) puts|choose target spell or permanent that'?s (red or green)\. its owner puts) it on their choice of the top or bottom of their library$/.exec(w) || (tw && [null, tw.slice('target spell or '.length), null]);
+    if (m && rd.pos === 'choice') {
+      const col = m[2] ? m[2].split(' or ').map(c => ({ red: 'R', green: 'G' })[c]) : null;
+      return set('spell_or_permanent', { spellTypes: null, nonland: m[1] === 'nonland permanent', permTypes: m[1] === 'creature' ? ['creature'] : null, colours: col, chooser: 'owner', anaphor: null, self: false });
+    } }
   // a permanent
   if (/\bspell\b/.test(w) || (f.types || []).includes('spell')) return unread(w);
   const anaphor = /^(?:then )?(?:you may )?(?:put|shuffle) (?:that creature|that land|that artifact|that permanent)\b/.test(w) ? 'that'
