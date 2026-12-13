@@ -342,6 +342,12 @@ function classify(e, rd, w, at, def, a) {
   { const sn = lc(def && def.name).split(/,| \/\/ /)[0].trim(), hm = /^(you may )?put an? ([a-z]+)(?: or ([a-z]+))? card from your hand or graveyard onto the battlefield attached to (.+)$/.exec(w);
     if (hm && sn && (hm[4] === sn || hm[4] === lc(def && def.name) || /^this (?:creature|permanent)$/.test(hm[4]))) {
       rd.form = 'hand_gy_attach'; rd.may = !!hm[1]; rd.subs = [hm[2], hm[3]].filter(Boolean); rd.to = 'battlefield'; rd.control = 'you'; return; } }
+  // T198: "Return this card and [up to one other] target <kind> card from your graveyard to the battlefield [tapped]" (Sandman,
+  // Shifting Scoundrel; Slimefoot and Squee) filed as two returns: this card (or_self), then the target card (chosen as the
+  // ability is activated); each effect reads its own half of the sentence
+  { const pm = e.op === 'reanimate' && f && /\breturn this card and ((?:up to one other )?target (?:land|creature) card) from your graveyard to the battlefield( tapped)?(?:\.|$| activate)/.exec(at || '');
+    if (pm && f.or_self && !f.types) w = 'return this card from your graveyard to the battlefield' + (pm[2] || '');
+    else if (pm && e.target.n_targets && (f.types || []).length === 1 && pm[1].endsWith((f.types[0]) + ' card') && (!/up to one other/.test(pm[1]) || (e.target.up_to && f.other))) w = 'return ' + pm[1] + ' from your graveyard to the battlefield' + (pm[2] || ''); }
   const why = grammar(rd, w);
   if (rd.toWords && rd.toWords !== 'shuffle' && rd.toWords !== 'bottom' && rd.toWords !== to && !(to === 'library' && rd.toWords === 'library')) {
     // the words say where it goes; the data's zone_to disagrees (a misfiled hand/battlefield): the words win
@@ -396,7 +402,7 @@ function classify(e, rd, w, at, def, a) {
     // T59: one more amount the counter counts: "the amount of mana spent to cast this creature" (Game#settleSpent manaSpent,
     // filter.js quantity). Not "the number of modified creatures you control" (Unforgiving One): F.quantity cannot count it
     const okAmt = r && !r.unread && r.what !== 'special' && (r.what === 'stat' || /^the amount of life you gained this turn$/.test(xm[1]) ||
-      /^the amount of mana spent to cast this creature$/.test(xm[1]));
+      /^the amount of mana spent to cast this creature$/.test(xm[1]) || /^the amount of damage this creature dealt to that player$/.test(xm[1]) || /^the amount of \{s\} spent to cast this spell$/.test(xm[1]));   // (T198: Venerable Warsinger, Blood on the Snow)
     if (okAmt) { rd.xAmt = { kind: 'variable', formula: xm[1] }; if (capLost) tObj.text = (tObj.text ? tObj.text + ' ' : '') + 'mana value X or less'; }
   }
   if (!why && !rd.xAmt && rd.xWords && /\bmana value x\b/.test(lc(rd.what || '') + ' ' + lc(e.target && e.target.object && e.target.object.text || '')) && /\bwhere x is\b/.test(w) && !/\{x\}/i.test(String((a && a.cost && a.cost.mana) || ''))) { rd.form = 'unread'; rd.unread = 'mana value X where X is an amount (not a paid X): ' + w.slice(0, 120); return; }

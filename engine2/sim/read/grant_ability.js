@@ -143,6 +143,9 @@ function structured(a, e, f, def) {
       const ps = lc(x.condition.text).split(';').map(p => p.trim().replace(/\.$/, ''));
       if (ps.every(p => (p === 'this ability triggers only once each turn' && once) || (p.length > 12 && /^when(?:ever)? /.test(p) && qt.startsWith(p)))) x.condition = null;
     }
+    // T198: the data files the trigger's own head as its effects' condition ("Whenever a creature an opponent controls dies",
+    // Eternal Thirst): those words are the head, read by the trigger's reader, not a condition of the effect
+    for (const x of sub) if (x.condition && /^when(?:ever)? /i.test(String(x.condition.text || '').trim())) { const ct = lc(x.condition.text).trim().replace(/[.,]$/, ''); if (ct.length > 12 && qt.startsWith(ct + ',')) x.condition = null; }
     // ("for the first time each turn", Danny Pink: words of the counter head itself, which read/trigger_counter_placed.js reads)
     if (gr.event === 'counter_placed') for (const x of sub) if (x.condition && /^for the first time each turn\.?$/i.test(String(x.condition.text || '').trim()) && /\bfor the first time each turn,/.test(qt)) x.condition = null;
     const ev = OBJECT_EVENTS[gr.event];
@@ -152,7 +155,12 @@ function structured(a, e, f, def) {
     let watch = ev && !aboutHolder(qt, def);
     // "Whenever one or more counters are put on this creature …": the counter reader says whether it is about the holder
     if (ev === 'counter_placed') { const rc = require('./trigger_counter_placed').read({ a: { text: quoted(e.text || a.text), trigger: { event: ev } } }, def); if (rc.unread || rc.foreign || !rc.self) return null; watch = false; }
-    if (watch && (!TEXT_HEARD.has(ev) || /\bopponents?\b/.test(qt.split(',')[0]))) return null;   // (an opponent's object: not heard by the holder yet, Eternal Thirst: TAILS)
+    // T198: an opponent's object ("Whenever a creature an opponent controls dies", Eternal Thirst) is heard too: the leave / enter
+    // readers decide whose it was from the holder's seat (Game#_emit is called on every seat for every object)
+    // T198: a damage head about other objects ("Whenever one or more nontoken creatures you control deal combat damage to a player",
+    // Feywild Visitor): Game#_damageTriggers hears every grant trigger from its own words (damage-events.js), the holder its source
+    if (watch && DMG_HEARD.has(ev)) { const r0 = { a: { text: quoted(e.text || a.text), trigger: { event: ev } } }; if (!require('../damage-events').spec(r0, def)) return null; watch = false; }
+    if (watch && !TEXT_HEARD.has(ev)) return null;
     // "When this creature becomes the target of a spell [an opponent controls], …": its head is read/trigger_becomes_target.js's
     // (by what, whose); Game#_emit asks TBT.fits with the holder as the source
     let tgt = null;
@@ -471,6 +479,7 @@ function groupStatic(words) {
   for (const k of m[3] ? m[3].split(/, and |, | and /) : []) { if (!/^(flying|trample|haste|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike|indestructible|hexproof)$/.test(k.trim())) return null; out.push({ op: 'grant_keyword', keyword: k.trim(), target: tg() }); }
   return out;
 }
+const DMG_HEARD = new Set(['deal_combat_damage', 'deals_damage', 'dealt_damage']);
 const TEXT_HEARD = new Set(['etb', 'dies', 'ltb', 'put_into_graveyard']);
 const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condition' ? 'permanent' : e.duration === 'until_your_next_turn' ? 'next_turn' : 'eot');
 // T18: Teferi, Temporal Archmage's emblem (Game#instantLoyalty; live/legal.js offers loyalty abilities at instant speed)

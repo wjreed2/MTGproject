@@ -248,7 +248,11 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (mod && mod.kind === 'mult') { rd.form = 'modify_until'; rd.mod = mod; rd.until = e.duration === 'eot' || /^until end of turn\b/.test(aw.replace(/^[^:]*:\s*/, '')) ? 'eot' : null; if (!rd.until) rd.unread = 'token replacement duration: ' + aw.slice(0, 80); return rd; }
   }
   // ── manifest / manifest dread / cloak filed as a token: a face-down 2/2 (701.40, 701.58) — play_from_zone's keyword path ──
-  if (!tok && /^(?:then )?(?:you )?(?:manifest dread|manifest|cloak)\b|^(?:the exiled card'?s owner |its controller |that player )?(?:manifests dread|manifests|cloaks)\b/.test(t)) { rd.form = 'manifest'; return rd; }
+  if (!tok && /^(?:then )?(?:you )?(?:manifest dread|manifest|cloak)\b|^(?:the exiled card'?s owner |its controller |that player )?(?:manifests dread|manifests|cloaks)\b/.test(t)) { rd.form = 'manifest';
+    // T202: "the exiled card's owner manifests dread" (Unidentified Hovership): that owner's library and battlefield (effects.js
+    // the linked exile's owner), manifest dread itself (701.62: two looked at, one manifested, the other to the graveyard)
+    if (/^the exiled card'?s owner manifests dread\b/.test(t)) { rd.who = 'exiled_owner'; rd.dread = true; }
+    return rd; }
   // ── Attractions (Unfinity, 701.51a, 717): opening puts the top card of the player's Attraction deck onto the battlefield.
   // No deck here has an Attraction deck (a Commander deck has none), so it does nothing (form 'attraction': the handler notes it)
   if (/^open an attraction\b/.test(t)) { rd.form = 'attraction'; return rd; }
@@ -393,6 +397,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   // word-less twin at target_opponent; the twin is the opponent chosen as it resolves (effects.js chooseOppNow: not a target,
   // each "Choose an opponent." its own choice), on that player's battlefield
   else if (!t && (e.target && e.target.who) === 'target_opponent' && (() => { const p = prev; return !!p && p.op === 'create_token' && /^choose an opponent\. you and that player each create\b/.test(lc(norm(p.text))) && JSON.stringify(p.token || null) === JSON.stringify(tok); })()) rd.who = 'chosen_opp';
+  // T202: the same split with both halves quoting "You and that player each create …" (Benevolent Offering): the twin at
+  // target_opponent is the chosen opponent too, only when the ability's words say "Choose an opponent." right before it and no "target"
+  else if (/^you and that player each create\b/.test(t) && (e.target && e.target.who) === 'target_opponent' && !!prev && prev.op === 'create_token' && lc(norm(prev.text)) === lc(text) && JSON.stringify(prev.token || null) === JSON.stringify(tok) && /(?:^|\. )choose an opponent\. you and that player each create\b/.test(aw) && !/\btarget\b/.test(aw)) rd.who = 'chosen_opp';
   // "enchanted opponent creates a Clue token, a Food token, and a Junk token" (Overencumbered): the player this Aura enchants
   else if (/^enchanted (?:opponent|player) creates\b/.test(t) || /^enchanted (?:opponent|player)$/.test(String((e.target && e.target.object && e.target.object.text) || '').toLowerCase())) rd.who = 'enchanted';
   // ── how many: "X, the number of …" (the data keeps the X in front): the amount itself ──

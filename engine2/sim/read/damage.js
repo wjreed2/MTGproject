@@ -283,7 +283,10 @@ function sourceOf(subj, def, hd, prev) {
       if (tm) { const t = tm[1].replace(/s$/, ''); if (t === 'aura') { types = ['enchantment']; subs = ['Aura']; } else if (t !== 'permanent') types = [t]; w = (w.slice(0, tm.index) + w.slice(tm.index + tm[0].length)).replace(/\s+/g, ' ').trim(); }
       { const ts = /^that's an? ([a-z]+)(?: or an? ([a-z]+))?$/.exec(w || ''); if (ts) { subs = [ts[1], ts[2]].filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1)); w = ''; } }   // Moonlight Hunt
       if (!tm) { const sb = /^([a-z]+)$/.exec(w); if (!sb) return null; types = ['creature']; subs = [sb[1][0].toUpperCase() + sb[1].slice(1)]; w = ''; }
-      return { from: 'each_src', fromEach: { other: !!m[1], mine, types, subs, text: w || null } };
+      // T170: two card types ("each artifact creature you control", Missy): the source is both, not either
+      let typesAll = false;
+      { const t2 = /^(creature|artifact|enchantment|land)s?$/.exec(w || ''); if (t2 && types.length === 1 && types[0] !== t2[1]) { types = types.concat(t2[1]); typesAll = true; w = ''; } }
+      return { from: 'each_src', fromEach: Object.assign({ other: !!m[1], mine, types, subs, text: w || null }, typesAll ? { typesAll: true } : {}) };
     }
   }
   if (/^(?:up to (?:one|two) )?target creatures? you control each$|^up to two target creatures you control$/.test(s)) return { from: 'aim_own', fromAim: { mine: true, n: /two/.test(s) ? 2 : 1, upTo: /up to/.test(s) } };
@@ -463,6 +466,8 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   else if (/^(?:equal to )?its (power|toughness)$/.test(nf)) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
   // P35b: "…each deal damage equal to their power" (Allies at Last, Tandem Takedown): each dealing creature its own power
   else if (/^(?:equal to )?their (power|toughness)$/.test(nf) && (rd.from === 'aim_own' || rd.from === 'aim')) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
+  // T170: "each <permanent> deals N damage": N from each source; a count in the data (the total) is not each one's amount (Missy)
+  else if (rd.from === 'each_src' && e.n && e.n.kind === 'count' && !nf && /\bdeals? (\d+) damage\b/.test(cl ? cl.words : W)) { rd.amount = 'fixed'; rd.n = +RegExp.$1; }
   else rd.amount = null;
 
   // "…and the damage can't be prevented" in its own clause (Urza's Rage kicked), or "The damage can't be prevented." as the next
@@ -478,7 +483,12 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   // T148: "…deals 3 damage to that creature and 3 damage to that creature's controller" (Assembled Alphas) filed as two effects:
   // the first one's own words end at "that creature"; the second half (its own effect) is not this one's recipient
   if (/\bdamage to (?:that creature|it)\.?$/.test(own) && /^\s*to (?:that creature|it) and (?:\d+|x) damage to /.test(toW)) toW = toW.replace(/ and (?:\d+|x) damage to .*$/, '');
-  const ref = playerRef(' ' + toW, hd);
+  // T202: "choose an opponent at random. ~ deals damage … to that player or a planeswalker that player controls" (Vial Smasher):
+  // "that player" is the opponent chosen at random as it resolves (not a target, not the event's player); rd.orWalker: the
+  // controller may deal it to one of that player's planeswalkers instead (effects.js dmgPlayerRef 'random_opp')
+  const ref0 = playerRef(' ' + toW, hd), randOpp = ref0 === 'evt' && /\bchoose an opponent at random\b/.test(own + ' ' + W) && !/\btarget\b/.test(own + ' ' + W);
+  const ref = randOpp ? 'random_opp' : ref0;
+  if (randOpp && /\bto that player or a planeswalker that player controls\.?$/.test(toW)) rd.orWalker = true;
   // "…If this spell was kicked, it deals 4 damage instead" (Burst Lightning): the same targets as the damage it replaces
   if ((/^\s*instead\b/.test(toW) || /^\s*(?:divided as you choose )?among (?:them|those (?:permanents|creatures|targets)(?: and\/or players)?) instead$/.test(toW) || /^\s*to that (?:permanent|creature|planeswalker|target) instead$/.test(toW) || /^instead\b/.test(own) && /^\s*to that (?:permanent or player|player or permanent|creature or player|target)\b/.test(toW)) && prev && prev.rd && prev.rd.form === 'deal' && prev.rd.to === 'aim') { rd.to = 'same'; return rd; }   // Urza's Rage: "instead it deals 10 damage to that permanent or player"
   if (o.or_self || /\bto itself\b/.test(W)) {

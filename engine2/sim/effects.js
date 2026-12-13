@@ -780,7 +780,11 @@ function announce(g, list, ctx) {
           const rd = RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def);
           // wording read/modal.js does not understand and the engine would play wrong: a gap, nothing chosen
           if (RMODAL.blocked(e)) { ctx.announced.add(e); (ctx.modePicks = ctx.modePicks || new Map()).set(e, []); continue; }
-          if (rd.form === 'by' && rd.first) { ctx.announced.add(e); walk([].concat(e.modes.options[0]), depth + 1); continue; }   // T3: not modes (Dina's Guidance: one search)
+          if (rd.form === 'by' && rd.first) { ctx.announced.add(e); walk([].concat(e.modes.options[0]), depth + 1); continue; }
+          // T198: "target opponent faces a villainous choice" (Great Intelligence's Plan): that opponent is the spell's target, chosen
+          // now (601.2c); the options are chosen by them as it resolves, "they" in them being that player
+          if (rd.form === 'villain' && rd.faces === 'target') { const pk = chosenPlayer(g, e, ctx); for (const o of e.modes.options) for (const x of [].concat(o)) if (x && x.target && /^target_(?:opponent|player)$/.test(x.target.who || '')) { (ctx.tpPick = ctx.tpPick || new Map()).set(x, pk); ctx.announced.add(x); } ctx.announced.add(e); continue; }
+          if (rd.form === 'villain' && (rd.faces === 'owner' || rd.lostMin)) { ctx.announced.add(e); continue; }   // (who faces it is known only as it resolves)   // T3: not modes (Dina's Guidance: one search)
           // A choice made as it resolves (608.2d: "Create your choice of a Blood, Clue or Food token", "Choose first strike,
           // vigilance or lifelink"), not modes (700.2): nothing is chosen now unless an option names a target
           if (rd.at === 'resolve') {
@@ -999,6 +1003,7 @@ function counterItem(g, T, it, rd, ctx) {
     const s = it.src;
     ctx.counteredFrom = s && s.zone === 'battlefield' && (s.def.isCreature || s.def.types.has('artifact') || s.def.isPlaneswalker) ? s : null;
     if (s && s.def && s.zone === 'battlefield') (ctx.counteredAb = ctx.counteredAb || []).push(s);   // P33h: "if a permanent's ability is countered this way"
+    ctx.counteredN = (ctx.counteredN || 0) + 1;   // T198: "for each spell and ability countered this way" (Glen Elendra's Answer)
     return true;
   }
   if (it.g) ctx.counteredCtl = it.g;   // T20: "Its controller manifests dread" (Fear of Impostors): its controller, whoever that is
@@ -1006,6 +1011,7 @@ function counterItem(g, T, it, rd, ctx) {
   const ok = T.counter(it, g, { dest: rd.dest, notCounter: !!rd.notCounter, bySpell: ctx.spell && ctx.src && ctx.src.zone === 'stack' ? ctx.src : null });
   // "If that spell is countered this way, …" (Memory Lapse, Dissipate, Remand): the card it was, where it went.
   if (ok && !it.copy && it.obj) ctx.countered = { obj: it.obj, g: it.g };
+  if (ok) ctx.counteredN = (ctx.counteredN || 0) + 1;
   return ok;
 }
 /**
@@ -2763,6 +2769,23 @@ const OPS = {
       ctx.amount = picks.length;
       return picks.length > 0;
     }
+    // T198: "they shuffle another creature they own into their library" (read/tuck.js 'they_own'): the player "they" names (the one
+    // facing a villainous choice, ctx.tpLast) picks one creature they own on any battlefield; the AI gives up its cheapest
+    if (rd.form === 'they_own') {
+      if (ctx.announcing) return false;
+      const tp = ctx.tpLast, og = tp && tp.self ? g : tp && tp.opp && tp.opp.game;
+      if (!og) return skip(g, ctx, 'tuck: no player for "they"');
+      const ownerOf = (o, h) => (o.stolen && o.stolen.from) || (o.ownerCard && o.ownerCard.h) || o.owner || h;
+      const cands = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => ownerOf(o, h) === og && (h.isCreature ? h.isCreature(o) : o.def.types.has('creature'))).map(o => ({ o, h })));
+      if (!cands.length) { og.note(`    ${og.name} owns no other creature to shuffle in`); return false; }
+      cands.sort((x, y) => (x.o.def.mv || 0) - (y.o.def.mv || 0));
+      let pick = cands[0];
+      if (og.isHuman && og.pilot.chooseOwnTargets && cands.length > 1) { const c = (og.pilot.chooseOwnTargets(og, cands.map(x => x.o), 1, { op: 'tuck', optional: false, src: ctx.src }) || [])[0]; pick = cands.find(x => x.o === c) || pick; }
+      const card = pick.o.stolen ? pick.o.stolen.card : pick.o;
+      pick.h.move(pick.o, 'library');
+      if (card.zone === 'library') { og.shuffle(og.you.library); og.note(`    ${og.name} shuffles ${card.def.name} into their library`); }
+      return true;
+    }
     if (rd.form !== 'permanent' && rd.form !== 'spell_or_permanent') return false;
     // A permanent into its OWNER's library (400.3): on top, on the bottom, Nth from the top, shuffled in, or the owner's choice
     // of the top or the bottom (Hinder, Run Behind); several going to one library at once are ordered by their owner (401.4).
@@ -3609,6 +3632,11 @@ const OPS = {
         if (ctx.announcing) return false;
         const n = F.quantity(g, e.n, ctx, 1);
         if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'manifest amount');
+        if (rd.who === 'exiled_owner') {   // T202 (read/create_token.js): the owner of the card exiled with this permanent manifests dread
+          const lk = ((ctx.src && ctx.src.linkedExile) || []).filter(x => x.o.zone === 'exile' && (x.o.moves || 0) === x.moves).pop() || null;
+          if (!lk || !lk.h || lk.h.eliminated) { g.note('    no exiled card: nobody manifests'); return false; }
+          return manifestOf(lk.h, e, ctx, { dread: !!rd.dread });
+        }
         ctx.last = [];
         for (let i = 0; i < n && g.you.library.length; i++) { const o = g.manifest(null, false); if (o) ctx.last.push(o); }
         ctx.blinked = ctx.last.slice();               // put onto the battlefield: put_counter's "on it" (anaphor 'blinked')
@@ -5966,16 +5994,21 @@ const OPS = {
     // opponent in turn order); the option runs with that player as "that player" / "they"
     if (rd.form === 'villain') {
       if (ctx.announcing) return false;
-      const faces = rd.faces === 'each_opp' ? g.livingOpps() : [thatOppOf(g, ctx)].filter(p => p && !p.dead && p.game && !p.game.eliminated);
+      // T198: 'target' the opponent chosen as it was cast (announce), 'owner' the owner of what the effect before it targeted (you
+      // too), lostMin "each opponent who lost N or more life this turn"
+      const ownerP = () => { for (const [k, v] of ctx.picked || []) if (k && k.op === 'tuck' && v && v.length) { const o = v[0], ow = (o.stolen && o.stolen.from) || (o.ownerCard && o.ownerCard.h) || o.owner || (g.table ? g.table.games.find(h => h.bf.includes(o) || ['library', 'graveyard', 'hand', 'exile'].some(z => h.you[z].includes(o))) : null) || g; return ow === g ? { game: g, self: true } : g.opps.find(p => p.game === ow) || null; } return null; };
+      const tpk = rd.faces === 'target' ? (ctx.tpPick && ctx.tpPick.get(e)) : null;
+      const faces = rd.faces === 'each_opp' ? g.livingOpps().filter(p => !rd.lostMin || (p.game && p.game.lostThisTurn() >= rd.lostMin)) : rd.faces === 'target' ? [tpk && tpk.opp].filter(p => p && !p.dead && p.game && !p.game.eliminated && playerLegal(g, tpk, ctx.src))
+        : [rd.faces === 'owner' ? ownerP() : thatOppOf(g, ctx)].filter(p => p && !p.dead && p.game && !p.game.eliminated);
       if (!faces.length) { g.note('    no player faces the villainous choice'); return false; }
       let did = false; const tw = g.thatOpp;
       try { for (const p of faces) {
-        const who = p.game, c2 = Object.assign(Object.create(ctx), { modesFor: who, modeChooser: p, tpLast: { opp: p } });
+        const who = p.game, c2 = Object.assign(Object.create(ctx), { modesFor: who, modeChooser: p.self ? null : p, tpLast: p.self ? { self: true } : { opp: p } });
         if (rd.faces === 'each_opp') c2.evt = Object.assign({}, ctx.evt || {}, { opp: p, controller: 'opp' });   // ("that player" in a step trigger: side() / thatSeat read the event's player)
         const sub = Object.assign({}, e, { modes: Object.assign({}, e.modes, { legal: [0, 1], min: 1, max: 1, choose: 1, repeat: false, free: false, against: true, chooser: who, upTo: false }) });
         let i = Number([].concat(who.pilot.chooseModes(g, sub, c2) || [])[0]); if (i !== 0 && i !== 1) i = 0;
         g.note(`    ${who.name || 'an opponent'} chooses: ${String([].concat(e.modes.options[i]).map(x => x.text || x.op).join(', ')).slice(0, 80)}`);
-        g.thatOpp = p; did = run(g, [].concat(e.modes.options[i]), c2) || did;
+        g.thatOpp = p.self ? tw : p; did = run(g, [].concat(e.modes.options[i]), c2) || did;
       } } finally { g.thatOpp = tw; }
       return did;
     }
@@ -7803,6 +7836,10 @@ function exilePlayers0(g, e, ctx, whose) {
   if (whose === 'you') return [g];
   if (whose === 'each_player') return [g].concat(living.map(p => p.game));
   if (whose === 'each_opponent') return living.map(p => p.game);
+  if (whose === 'random_player') {   // T202 (read/exile.js): any player, you too, at random (the game's rng), once per resolution
+    if (!ctx.randomPlayer) { const all = [g].concat(living.map(p => p.game)); ctx.randomPlayer = randomPick(g, all, 1)[0]; if (ctx.randomPlayer) g.note(`    ${cardName(ctx)}: chooses ${ctx.randomPlayer.name} at random`); }
+    return ctx.randomPlayer ? [ctx.randomPlayer] : [];
+  }
   if (whose === 'target_players') { if (!ctx.tpMulti || !ctx.tpMulti.has(e)) announceTargetPlayers(g, e, ctx, e.rd || {}); return (ctx.tpMulti.get(e) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp.game)); }   // T71
   const tp = ctx.tpPick && ctx.tpPick.get(e);
   if (tp && tp.self) return [g];
@@ -7901,7 +7938,7 @@ function exileBy(g, e, ctx, rd) {
     case 'self_spell':
       // This instant or sorcery exiles itself as it resolves.
       if (ctx.announcing) return false;
-      ctx.selfExile = true; return true;
+      ctx.selfExile = true; if (rd.time) ctx.selfExileTime = rd.time; return true;   // (T196: "… with three time counters on it": game.js puts them on as it moves)
     case 'evt_spell': {
       // T178 (Taigam): the spell the cast trigger is about leaves the stack for exile, if it is still there (not a counter, 701.6)
       if (ctx.announcing) return false;
@@ -9879,6 +9916,15 @@ function putOf(g, e, ctx, rd, f) {
     if (rd.attacking && g.combat && g.isCreature(o)) attackAs(g, o, null, ctx);
     return true;
   }
+  if (rd.pool === 'until_hit') {
+    // T196: the card(s) the exile-until before it stopped on (Venture Forth "that card", Auspicious Starrix "those permanent cards")
+    const hits = (rd.many ? (ctx.untilHits || (ctx.untilHit ? [ctx.untilHit] : [])) : (ctx.untilHit ? [ctx.untilHit] : [])).filter(o => o && o.zone === 'exile' && g.you.exile.includes(o));
+    if (!hits.length) return false;
+    for (const o of hits) g.move(o, 'battlefield', { tapped });
+    const put = hits.filter(o => o.zone === 'battlefield');
+    if (put.length) g.note(`    put onto the battlefield: ${put.map(o => o.def.name).join(', ')}`);
+    return put.length > 0;
+  }
   if (rd.pool === 'exiled_way') {
     // "Put all permanent cards exiled this way onto the battlefield" (Deep Space 9): only the cards this effect exiled.
     const fx = Object.assign({}, f, { all: null, text: null });
@@ -10328,7 +10374,7 @@ function dmgSources(g, e, rd, ctx) {
     case 'each_src': {
       const fe = rd.fromEach || {}, all = g.bf.concat(g.table ? g.foreignBf() : []);
       if (fe.those) return (ctx.last || ctx.those || []).filter(o => o && o.zone === 'battlefield');
-      const f = { types: fe.types, sub: fe.subs && fe.subs.length ? fe.subs : undefined, text: fe.text || null };
+      const f = { types: fe.types, typesAll: fe.typesAll || undefined, sub: fe.subs && fe.subs.length ? fe.subs : undefined, text: fe.text || null };
       return (fe.mine ? g.bf : all).filter(o => !(fe.other && o === ctx.src) && F.matches(o.home || g, f, o, ctx.src));
     }
     case 'aim_prev': {
@@ -10359,6 +10405,7 @@ function dmgSources(g, e, rd, ctx) {
 
 /** How much damage `src` deals: the data's amount with "it"/"its" being that source, or what the part before it counted. */
 function dmgAmount(g, e, rd, ctx, src, pl) {
+  if (rd.amount === 'fixed') return rd.n;   // (T170: each source's own N, read/damage.js)
   if (rd.amount === 'that_much') {
     const v = rd.muchFrom === 'evt' ? (ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : ctx.amount) : (ctx.amount != null ? ctx.amount : ctx.evt && ctx.evt.amount);
     if (v != null) return v;
@@ -10560,6 +10607,22 @@ function dmgPlayerRef(g, e, rd, ctx) {
     case 'enchanted': { const p = src && src.enchantsPlayer; return p ? pickOf(g, p) : null; }
     case 'owner': { const o = ev.obj || (src && src.attachedTo); return o && o.ownerCard ? pickOf(g, o.ownerCard.h) : o && o.home ? pickOf(g, o.home) : null; }
     case 'src_ctl': { const s = ev.src || ev.source; return s && s.home ? pickOf(g, s.home) : null; }
+    // T202 (read/damage.js): an opponent chosen at random as it resolves (the game's rng, once per resolution); rd.orWalker: the
+    // controller may hit one of that player's planeswalkers instead (the AI: one the damage destroys; the person is asked)
+    case 'random_opp': {
+      if (!ctx.randomOpp) { const opps = g.livingOpps(); if (!opps.length) return null; ctx.randomOpp = randomPick(g, opps, 1)[0]; g.note(`    ${cardName(ctx)}: chooses ${ctx.randomOpp.game ? ctx.randomOpp.game.name : 'an opponent'} at random`); }
+      const p = ctx.randomOpp, h = p.game;
+      if (rd.orWalker && h && !ctx.announcing) {
+        const ws = h.bf.filter(o => o.def.isPlaneswalker);
+        if (ws.length) {
+          let n = null; try { n = dmgAmount(g, e, rd, ctx, ctx.src); } catch (_) { n = null; }
+          const pick = g.isHuman && g.pilot.chooseCreatures ? (g.pilot.chooseCreatures(g, ws, 1, 'permanent_optional', ctx) || [])[0]
+            : ws.find(o => n != null && n >= ((o.counters || {}).loyalty || 0));
+          if (pick) return { obj: pick };
+        }
+      }
+      return p.dead ? null : { opp: p };
+    }
     case 'chosen': { const p = (src && (src.chosenPlayer || src.chosenOpp)) || ctx.chosenPlayer; return p ? (p.game ? { opp: p } : p.you ? pickOf(g, p) : null) : null; }
     default: return null;
   }
@@ -10810,7 +10873,7 @@ function run(g, list, ctx) {
   const was = g._runX, holder = g.table || g, srcWas = holder.runSrc, defWas = g._runDef, ctxWas = holder.runCtx;
   holder.runCtx = ctx;                                              // P13b: "… and all permanents attached to creatures" sees what this resolution destroyed (filter.js)
   g._runX = ctx.x != null && (ctx.x !== 0 || ctx.xChosen) ? ctx.x : (ctx.src && ctx.src.xPaid ? ctx.src.xPaid : (ctx.x != null ? ctx.x : was));
-  if (ctx.x == null) { const xa = xAmtOf(g, list, ctx); if (xa != null) g._runX = xa; }   // T8: an X that is an amount, counted again on resolution
+  if (ctx.x == null || (ctx.x === 0 && !ctx.xChosen && !(ctx.src && ctx.src.xPaid))) { const xa = xAmtOf(g, list, ctx); if (xa != null) g._runX = xa; }   // T8 (T198: a spell with no {X} resolves with ctx.x 0: Blood on the Snow): an X that is an amount, counted again on resolution
   if (ctx.src && ctx.src.def) holder.runSrc = ctx.src;            // the card whose effect is running: tokens made now remember it (Game#createToken)
   pinDefending(g, ctx);
   try { return runList(g, list, ctx); } finally { g._runX = was; holder.runSrc = srcWas; g._runDef = defWas; holder.runCtx = ctxWas; }
@@ -11087,7 +11150,7 @@ function runList0(g, list, ctx) {
     { const ka = !ctx.announcing && e.op === 'branch' && e.sub && e.sub.length && e.condition ? RB.read(e.condition) : null;
       if (ka && ka.k === 'kwact') {
         const KA = require('./kwaction');
-        const yes = KA.can(g, ka) && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, ka.words) : true);
+        const yes = KA.can(g, ka, ctx.src) && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, ka.words) : true);
         const did = yes && KA.perform(g, ka, ctx.src);
         if (!did) { g.note(`    ${g.name} does not ${ka.words.replace(/^you may /, '')}`); ctx.prevDid = false; continue; }
         if (kwactWhen(ka, ctx)) {

@@ -87,7 +87,7 @@ function cardFacts(def) {
     // (T6: "Add one mana of any of the exiled cards' colors" (Pit of Offerings): the cards its enters ability exiled, 607.2a)
     marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bleaves the battlefield, each player returns to the battlefield all cards they own exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
     link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to the battlefield under (?:its|their) owner'?s'? control\b/.test(dt) ? 'return'
-      : /\bwhen this [a-z]+ leaves the battlefield, the exiled card'?s owner creates\b/.test(dt) ? 'owner_creates' : null,
+      : /\bwhen this [a-z]+ leaves the battlefield, the exiled card'?s owner (?:creates|manifests dread)\b/.test(dt) ? 'owner_creates' : null,   // (T202: "manifests dread", Unidentified Hovership)
   };
   try { Object.defineProperty(def, '_exileFacts', { value: f, enumerable: false, configurable: true }); } catch (_) {}
   return f;
@@ -204,6 +204,15 @@ function classify(e, rd, w, at, def, a) {
   // T178: "copy it, then exile the spell you cast [with four time counters on it]" (Taigam, Master Opportunist): the cast
   // trigger's own spell, from the stack (form 'evt_spell'); the counters are the data's put_counter after this effect
   if (/^(?:then )?exile the spell you cast$/.test(w) && a && a.trigger && a.trigger.event === 'cast_spell') return set('evt_spell');
+  // T196: "Exile Inspiring Refrain / Venture Forth with three time counters on it" (an instant or sorcery with suspend): this
+  // spell goes to exile as it resolves (not to the graveyard) with that many time counters (rd.time; game.js puts them on as
+  // it moves). The data's put_counter after it is this one's (rdBy): before, it put the counters on the cards just exiled
+  // and the spell went to the graveyard, silently
+  { const tm = isSpellCard && /^(?:then )?exile (.+) with (an?|one|two|three|four|five|six|\d+) time counters? on it$/.exec(w);
+    if (tm && (tm[1] === 'this spell' || tm[1] === lc(def.name) || tm[1] === lc(String(def.name).split(' // ')[0])) && num(tm[2] === 'an' ? 'a' : tm[2]) > 0) {
+      for (const x of (a && a.effects) || []) if (x && x.op === 'put_counter' && x !== e && /^time$/i.test(String(x.counter || x.counter_kind || x.kind || 'time')) && x.target && x.target.object && x.target.object.or_self && (!x.text || lc(x.text).replace(/\.$/, '').trim() === w)) x.rdBy = 'exile';
+      return set('self_spell', { time: num(tm[2] === 'an' ? 'a' : tm[2]) });
+    } }
   // a spell on the stack
   // T190: "Exile target spell. It becomes plotted." (Aven Interrupter): its owner may cast it as a sorcery on a later turn without
   // paying its mana cost (702.170d; effects.js exile 'spell' rd.plot -> Game#plot)
@@ -310,6 +319,9 @@ function classify(e, rd, w, at, def, a) {
       : /\bthat player'?s graveyard\b/.test(w) ? 'that'
       : f.controller === 'opp' || /\ban opponent'?s graveyard\b/.test(w) ? 'opp'
       : /\bfrom a graveyard\b/.test(w) ? 'any' : 'you';                       // "a card from a graveyard": any player's, yours too
+    // T202: "choose a player at random. That player exiles an instant or sorcery card from their graveyard." (Wildfire Devils): a
+    // player (you included) chosen at random as it resolves (effects.js exilePlayers0 'random_player'), who chooses the card
+    if (/^choose a player at random\. that player exiles (?:a|an|one) [^.]*?\bfrom their graveyard$/.test(w)) return set('graveyard', { whose: 'random_player', whole: false, chooser: 'owner' });
     // P35f (detector): "up to one card of each card type" (Grime Gorger): the per-type choice is not read: a gap, not one card
     if (/\bcards? of each (?:card )?type\b/.test(w)) { rd.unread = w; return set('unread'); }
     const whole = !!f.all || /^exile (?:target player'?s|that player'?s|their|each opponent'?s|all|your) graveyards?$/.test(w) || /^each player exiles all\b/.test(w) || /^exile all\b/.test(w);

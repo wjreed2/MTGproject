@@ -499,4 +499,20 @@ function read(e, a, def) {
 }
 const of = read;
 
-module.exports = { loseShape, parse, read, of, readClause, sentences, describe, subKind, BASIC, LAND_SUBS, ART_SUBS, ENCH_SUBS, KWS };
+/** T202: "Equipped creature gets +2/+1, has ward {1}, and is a Knight in addition to its other types." (Paladin's Arms) with no
+ *  change_type in the data (the type clause lost): the same static with that clause as its own change_type effect (read here as
+ *  form 'shape', scope host), or null. Only an Aura's / Equipment's host sentence ending in "is a <Subtype> in addition to its
+ *  other types", one capitalised word, and no change_type anywhere in the ability. Never mutates the data. */
+function lostAddition(a) {
+  if (!a || a.kind !== 'static' || !Array.isArray(a.effects) || !a.effects.length) return null;
+  const m = /^(Enchanted|Equipped) creature [^.]*?,? and is an? ([A-Z][a-z]+) in addition to its other types\.?$/.exec(String(a.text || '').trim());
+  if (!m) return null;
+  const has = es => (es || []).some(x => x && (x.op === 'change_type' || has(x.sub)));
+  if (has(a.effects)) return null;
+  const e = { op: 'change_type', text: m[1] + ' creature is a ' + m[2] + ' in addition to its other types.' };
+  const b = Object.assign({}, a, { effects: a.effects.concat([e]) });
+  try { const rd = read(e, b, {}); if (!rd || rd.unread || rd.form !== 'shape' || !rd.scope || rd.scope.k !== 'host') return null; } catch (_) { return null; }
+  delete e.rd;   // read again with the card (its duration: a permanent's static)
+  return b;
+}
+module.exports = { lostAddition, loseShape, parse, read, of, readClause, sentences, describe, subKind, BASIC, LAND_SUBS, ART_SUBS, ENCH_SUBS, KWS };

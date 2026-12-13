@@ -867,6 +867,17 @@ function ownAmount(g, r, ctx) {
     return base.endeavor[r.which === 'other' ? 1 : 0];
   }
   // T6: '2ˣ': X as paid
+  // T198: "the greatest power among creature cards exiled this way" (Szat's Will), "for each card of the chosen color exiled this
+  // way" (Oona), "the total mana value of permanents destroyed this way" (Convert to Slime: those gone from the battlefield)
+  if (r.what === 'wayAmt') {
+    const card = o => (o && o.stolen && o.stolen.card) || o;
+    const exL = () => { const L = ((ctx && ctx.exiled) || []).concat((ctx && ctx.exiledBorrowed) || []); return [...new Set(L.length ? L : (ctx && ctx.exiledWay) || [])].filter(o => o && o.zone === 'exile' && o.def); };   // (an opponent's card: the borrowed copy, Game#borrow)
+    if (r.k === 'exiledMaxPow') return Math.max(0, ...exL().filter(o => o.def.types.has('creature')).map(o => o.def.basePower || 0));
+    if (r.k === 'exiledChosen') { const c = (ctx && ctx.chosenColor) || (src && src.chosenColor); return c ? exL().filter(o => (o.def.colors || []).includes(c)).length : 0; }
+    if (r.k === 'destroyedMv') { const L = [...new Set((ctx && ctx.removedAll) || [])]; return L.filter(o => o && o.zone !== 'battlefield').reduce((n, o) => n + ((card(o).def && card(o).def.mv) || 0), 0); }
+    if (r.k === 'counteredN') return (ctx && ctx.counteredN) || 0;
+    return null;
+  }
   if (r.what === 'cmdMv') {   // T194 (read/amount.js): a player's commanders on the battlefield or in the command zone
     let h = (src && src.home) || g; if (r.whose === 'player') { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : null; }
     if (!h) return null;
@@ -2233,7 +2244,14 @@ function condition(g, cond, ctx) {
     }
     // A d20 result table: "1—14 | …", "15—20 | …". One roll for the whole ability.
     const dm = W(45) || W(46);
-    if (dm && ctx && (!!W(47) || (ctx.d20 != null && !dm[2]) || RB.mentionsD20(ctx.abilityText || (ctx.src && ctx.src.def.text) || ''))) { if (!dm[2]) dm[2] = dm[1]; if (ctx.d20 == null) { ctx.d20 = 1 + Math.floor(g.rng() * 20); g.note('    rolled ' + ctx.d20); if (g.emit) g.emit('die_roll', { amount: ctx.d20, sides: 20, controller: 'you', batch: { rolls: [ctx.d20], sum: ctx.d20, sides: 20 } }); } return ctx.d20 >= +dm[1] && ctx.d20 <= +dm[2]; }
+    if (dm && ctx && (!!W(47) || (ctx.d20 != null && !dm[2]) || RB.mentionsD20(ctx.abilityText || (ctx.src && ctx.src.def.text) || ''))) { if (!dm[2]) dm[2] = dm[1]; if (ctx.d20 == null) {
+      // T202: "roll a d20 for each player being attacked and ignore all but the highest roll" (Iron Mastiff, 706.2): one roll per
+      // player being attacked this combat (as filter 'atk_opps' counts them), the highest kept; each roll is a die roll (706.2b)
+      const per = /\broll a d20 for each player being attacked and ignore all but the highest roll\b/i.test(ctx.abilityText || (ctx.src && ctx.src.def.text) || '');
+      const k = per ? Math.max(1, new Set(((g.combat && g.combat.attackers) || []).filter(o => o.zone === 'battlefield' && o.defending && o.defending.game).map(o => o.defending.game)).size) : 1;
+      const rolls = []; for (let i = 0; i < k; i++) rolls.push(1 + Math.floor(g.rng() * 20));
+      ctx.d20 = Math.max(...rolls); g.note('    rolled ' + (k > 1 ? rolls.join(', ') + ': kept ' + ctx.d20 : ctx.d20));
+      if (g.emit) for (const r of rolls) g.emit('die_roll', { amount: r, sides: 20, controller: 'you', batch: { rolls: [r], sum: r, sides: 20 } }); } return ctx.d20 >= +dm[1] && ctx.d20 <= +dm[2]; }
     // "If it's a Mount", "if that enchantment is an Aura", "if the token is an Aura", "if equipped creature is a Vampire".
     let sm = W(48);
     // (after a blink — Essence Flux's "If it's a Spirit" — it is the permanent that came back, as it is now)
