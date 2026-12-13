@@ -101,6 +101,9 @@ function readWords(s, def, a) {
   if ((m = /^attach one of them to an? ([a-z]+) you control$/.exec(s))) return { form: 'one_of_them', hostSub: m[1] === 'creature' ? null : m[1], may };
   // T29: "… to the battlefield attached to that creature" split off by the data (Unfinished Business): the return's own rider
   // (read/reanimate.js attachedTo, effects.js putBack0): nothing of its own
+  // T151: the same rider after a return of the card itself that reads it (read/reanimate.js rd.attachedTo 'that creature':
+  // Dragon Breath, Smoke Shroud, Dragon Shadow); the data's attach may hold the whole sentence
+  if (/^(?:(?:you may )?return this card from your graveyard to the battlefield )?attached to that creature$/.test(s) && a && (a.effects || []).some(x => { if (!x || (x.op !== 'reanimate' && x.op !== 'return_from_gy')) return false; const r = require('./reanimate').readIn(x, a, def); return !!r && r.attachedTo === 'that creature' && r.form === 'self'; })) return { form: 'role', may: false };
   if (/^attached to that creature$/.test(s) && a && /\bto the battlefield attached to that creature\b/.test(lc(a.text)) && (a.effects || []).some(x => x && x.op === 'reanimate' && /attached to that creature/i.test(x.text || ''))) return { form: 'role', may: false };
   // T11: "attach it to a creature you control" (Stonehewer Giant, Inventory Management): what the ability just put, onto a
   // creature its controller chooses as it resolves (no target, 701.3)
