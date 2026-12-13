@@ -3,6 +3,7 @@
 const searchFindsLand = e => { if (!e || e.op !== 'search_library') return false; const rd = e.rd || require('./read/search_library').read(e, null, null); return !!(rd && rd.find && rd.find.alts && rd.find.alts.some(a => a.types.includes('land') || a.subs.some(x => require('./read/search_library').BASIC_TYPES.includes(x)))); };
 const RKWp = require('./read/keyword');   // P38c: what an Aura enchants (rdKw.enchant)
 const RS = require('./read/restriction');
+const RAA = require('./read/any_activate');   // T158: "Any player may activate this ability"
 const RM = require('./read/add_mana');
 const RA = require('./read/activated');   // P11: ability costs read once (a.rd)
 const minusSelf = (r, d) => RA.read(r.a, d).parts.some(p => p.k === 'counter_self' && p.kind === '-1/-1');   // "Put a -1/-1 counter on this creature"
@@ -1113,9 +1114,12 @@ function makePilot(options) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
     const anyGrants = g.grants('grantActivated').length > 0 || g.bf.some(o => o.def.inherits || o.gainedActs);   // (P24b: another player's grant too)
-    for (const obj of g.bf.slice()) {
+    // T158: another player's permanent whose ability any player may activate (Saproling Cluster, Land's Edge): weighed as our own
+    // (it pays with our resources and does its work for us). A "this creature loses …" ability never: anyActOption, in combat.
+    const foreign = g.table ? g.foreignBf().filter(o => RAA.ofDef(o.def) && !(RAA.ofDef(o.def).a.effects || []).some(e => e.op === 'restriction')) : [];
+    for (const obj of g.bf.slice().concat(foreign)) {
       if (CARDS && (lesson(obj) || {}).activate === false) continue;
-      const recs = anyGrants ? obj.def.activated.concat(g.grantedAbilities(obj)) : obj.def.activated;
+      const recs = foreign.includes(obj) ? obj.def.activated.filter(r => RAA.of(r.a, obj.def)) : anyGrants ? obj.def.activated.concat(g.grantedAbilities(obj)) : obj.def.activated;
       if (!recs.length) continue;
       for (const rec of recs) {
         const a = rec.a, c = a.cost || {};
@@ -3271,6 +3275,7 @@ function makePilot(options) {
         return null;
       }
       if (!v.active) return null;
+      { const aa = P.anyActOption(g, v); if (aa) return aa; }
       if (v.step === 'blockers' && v.fights) {
         const fs = v.fights, mine = g === fs.ag;
         if (!mine && ex('fog')) { const f = P.chooseFog(g, fs) || P.chooseGambit(g, fs); if (f) return f; }
@@ -3282,6 +3287,62 @@ function makePilot(options) {
       if (g === v.active) return null;
       if (v.step === 'attackers') return P.instantAction(g, { kind: 'attack', active: v.active });
       if (v.step === 'end') return P.instantAction(g, { kind: 'end', active: v.active, next: g.table.nextLiving(v.active) === g });
+      return null;
+    },
+    /**
+     * T158: an ability any player may activate (read/any_activate.js), with the stack empty:
+     *  - "only during their draw step" (Well of Knowledge): in our own draw step, once, when it is worth it (effects.estimate) and
+     *    the library is not running low; whoever controls the permanent.
+     *  - "this creature loses <keyword> until end of turn" on an OPPONENT's creature fighting us (its controller never wants it):
+     *    flying, as it attacks us and we have a creature that could block it then; first strike / trample / its damage
+     *    prevention (Glittering Lynx), once blocks are declared and it is in a fight with ours where the loss changes the result.
+     * Once per creature per turn; never with mana the ability cannot be paid with (Game#activatable).
+     */
+    anyActOption(g, v) {
+      const T = g.table; if (!T) return null;
+      const key = T.turnId();
+      const cands = T.games.filter(h => !h.eliminated).flatMap(h => h.bf.filter(o => RAA.ofDef(o.def)).map(o => ({ o, h, r: RAA.ofDef(o.def) })));
+      if (!cands.length) return null;
+      const used = o => o.anyActBy && o.anyActBy.key === key && o.anyActBy.seats.has(g);
+      const mark = o => { if (!o.anyActBy || o.anyActBy.key !== key) o.anyActBy = { key, seats: new Set() }; o.anyActBy.seats.add(g); };
+      const tryAct = o => { const rec = o.def.activated.find(x => RAA.of(x.a, o.def)); const info = rec && g.activatable(o, rec); if (!info) return null; mark(o); return { obj: o, rec, info }; };
+      for (const { o, r } of cands) {
+        if (used(o)) continue;
+        const effs = r.a.effects || [];
+        if (r.drawStep) {
+          if (v.step !== 'draw' || g !== v.active) continue;
+          if (effs.some(e => e.op === 'draw') && g.you.library.length <= 20) continue;
+          if (!(effects.estimate(g, effs, { src: o }) > 0)) continue;
+          const x = tryAct(o); if (x) return x;
+          continue;
+        }
+        const h = o.home; if (!h || h === g || !h.isCreature(o)) continue;
+        const lose = effs.filter(e => e.op === 'restriction').map(e => RS.of(e, { text: r.a.text }, 'activated'));
+        if (lose.length !== 1 || effs.length !== 1) continue;
+        const rd = lose[0], kws = rd.form === 'lose_kw' ? rd.loseKw || [] : [];
+        const ch = h.chars(o);
+        if (v.step === 'attackers' && g !== v.active && h === v.active && o.attacking) {
+          const p = h.attackPlan && h.attackPlan.get(o);
+          if (!p || p.game !== g || !kws.includes('flying') || !ch.keywords.has('flying')) continue;
+          // a creature of ours that could block it once it loses flying, and none that could block it now
+          const could = g.bf.filter(b => g.isCreature(b) && !b.tapped);
+          if (!could.length || could.some(b => { const k = g.chars(b).keywords; return k.has('flying') || k.has('reach'); })) continue;
+          const x = tryAct(o); if (x) return x;
+          continue;
+        }
+        if (v.step !== 'blockers' || !v.fights || !v.fights.blocks) continue;
+        const fs = v.fights;
+        // the creatures of ours it fights: it attacks and our creatures block it, or it blocks an attacker of ours
+        const vs = o.attacking && fs.ag === h ? ((fs.blocks.get(o) || {}).blockers || []).filter(b => b.zone === 'battlefield' && g.bf.includes(b))
+          : fs.ag === g ? [...fs.blocks].filter(([, b]) => (b.blockers || []).includes(o)).map(([a2]) => a2).filter(a2 => a2.zone === 'battlefield') : [];
+        if (!vs.length) continue;
+        let worth = false;
+        if (kws.includes('first strike') && ch.keywords.has('first strike') && !ch.keywords.has('double strike')) worth = vs.some(b => !g.chars(b).keywords.has('first strike'));
+        if (kws.includes('trample') && ch.keywords.has('trample') && o.attacking) worth = true;
+        if (rd.form === 'lose_prev' && o.prevLostKey !== key) worth = vs.reduce((n, b) => n + Math.max(0, g.combatPower(b)), 0) >= Math.max(1, ch.toughness - (o.damage || 0));
+        if (!worth) continue;
+        const x = tryAct(o); if (x) return x;
+      }
       return null;
     },
     /**

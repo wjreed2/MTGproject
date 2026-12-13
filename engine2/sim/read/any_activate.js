@@ -1,0 +1,30 @@
+'use strict';
+// T158 (602.2, 602.5): "Any player may activate this ability [but only during their draw step]" (Ribbon Snake, Zerapa Minotaur,
+// Vintara Elephant, Glittering Lynx / Lion, Nullhide Ferox, Saproling Cluster, Land's Edge, Well of Knowledge). The player who
+// activates it controls the ability and pays its costs with their own resources; "this creature" is still the permanent.
+//   of(a, def)  the ability's rule: { drawStep } or null (only its controller may activate it)
+//   ofDef(def)  the card's one ability the sentence is about, when the data files the sentence apart from the ability
+// "Only your opponents may activate this ability" (Soul Ransom) is not read here: its effect names the Aura's controller.
+const SENT = /\bany player may activate this ability( but only during their draw step)?\b/i;
+const lc = s => String(s || '').toLowerCase();
+const acts = def => [].concat(def && def.abilities || []).map(a => a && (a.a || a)).filter(a => a && a.kind === 'activated');
+function readDef(def) {
+  if (!def) return null;
+  const m = SENT.exec(String(def.text || ''));
+  if (!m || (String(def.text || '').match(new RegExp(SENT.source, 'gi')) || []).length !== 1) return null;
+  const xs = acts(def);
+  // the ability whose words carry the sentence, else the card's only activated ability (the data filed the sentence apart)
+  const own = xs.filter(a => SENT.test(a.text || ''));
+  const a = own.length === 1 ? own[0] : !own.length && xs.length === 1 ? xs[0] : null;
+  return a ? { a, drawStep: !!m[1] } : null;
+}
+const CACHE = new WeakMap();
+function ofDef(def) { if (!def || typeof def !== 'object') return null; if (!CACHE.has(def)) CACHE.set(def, readDef(def)); return CACHE.get(def); }
+function of(a, def) {
+  if (!a || !def) return null;
+  const r = ofDef(def);
+  if (!r) return null;
+  // the same ability: by object, or by its words (a granted copy or a re-read record)
+  return r.a === a || lc(r.a.text).trim() === lc(a.text).trim() ? r : null;
+}
+module.exports = { of, ofDef };

@@ -15,7 +15,7 @@
 //           hexproof, shroud), or null
 //   st      how a STATIC ability with it is honoured: { kind } as rules.classifyStatic returns it, or null
 //   form    how it is done ON RESOLUTION (OPS.restriction): 'emblem_nomax' | 'life_lock' | 'no_block_colour' |
-//           'no_combat_dmg' | 'attack_next_combat' | 'opps_attack_turn' | 'attack_bar' | 'tidebinder' | 'gambit_remove' |
+//           'no_combat_dmg' | 'become_blocked' | 'lose_prev' | 'attack_next_combat' | 'opps_attack_turn' | 'attack_bar' | 'tidebinder' | 'gambit_remove' |
 //           'remove_combat' (rc, att, blk, own) | 'gambit' | 'vow' | 'goad' | 'cast_ban_next' | 'extra_land' | 'kw' | 'untap' | 'uncounterable' | 'cast_ban' |
 //           'mana_persists' | 'spend_only' | 'lose_kw' | 'no_regen' | 'life_ban' | 'land_ban' | null
 //   (form fields) types, opps, n, lasting, thatSpell, tapFreeze, loseKw, noRegen
@@ -587,6 +587,18 @@ function onResolution(e, at, ot) {
       if (/^you have no maximum hand size until your next turn$/.test(w)) return { form: 'nomax', until: 'next_turn' }; }
   }
   if (/\byour life total can'?t change\b/i.test(t) && who === 'you' && !(e.target && e.target.object)) return e.duration === 'until_your_next_turn' ? { form: 'life_lock' } : e.duration === 'eot' ? { form: 'life_lock', until: 'eot' } : { form: 'life_lock', unread: t };   // T32: "Until end of turn, …" (Flare of Fortitude)
+  // T158 (509.1h, 506.4): "Target unblocked attacking creature becomes blocked" / "Attacking creatures become blocked" (Curtain of
+  // Light, Trap Runner, Fog Patch): Game#combatPhase's block map gets an entry with no blocker; it deals no combat damage unless
+  // it has trample (Table#duel). The data may keep only "becomes blocked" on the effect: the ability's first sentence decides.
+  if (k === 'other' && /\bbecomes? blocked\b/i.test(t || at)) {
+    const s1 = String(at || t || '').replace(/\([^)]*\)/g, '').split(/(?<=\.)\s+|\n/).map(x => x.trim()).filter(Boolean).map(x => x.replace(/^\{T\}:\s*/, ''));
+    const hit = s1.filter(x => /\bbecomes? blocked\b/i.test(x));
+    if (hit.length === 1 && /^target unblocked attacking creature becomes blocked\.?$/i.test(hit[0])) return { form: 'become_blocked' };
+    if (hit.length === 1 && /^attacking creatures become blocked\.?$/i.test(hit[0])) return { form: 'become_blocked', all: true };
+  }
+  // T158: "Until end of turn, this creature loses "Prevent all damage that would be dealt to this creature."" (Glittering Lynx /
+  // Lion): the source's own standing prevention shield is off this turn (prevent.js standing reads o.prevLostKey)
+  if (k === 'loses_abilities' && /^loses "prevent all damage that would be dealt to (?:this creature|~)\.?"\.?$/i.test(t) && /\buntil end of turn\b/i.test(at)) return { form: 'lose_prev' };
   if (/^it can'?t be blocked by creatures of that colou?r this turn\.?$/i.test(t)) return { form: 'no_block_colour' };
   if (/^(?:this creature|it|~) assigns no combat damage this turn\.?$/i.test(t)) return { form: 'no_combat_dmg' };
   // T97: "This creature assigns no combat damage this combat" (Master of Cruelties; 510.1, ends with the combat phase, 511.3):
@@ -765,10 +777,14 @@ function subjectOf(e) {
  * Read one restriction effect. `a` its ability (its words: a.text), `where` 'static' | 'triggered' | 'activated' | 'spell' |
  * 'replacement' | 'mana'. Returns e.rd.
  */
+const AA_SENT = /[;.]?\s*any player may activate(?: this ability(?: but only during their draw step)?)?\.?\s*$/i;
 function read(e, a, def, where) {
   if (!e || e.op !== 'restriction') return null;
-  const at = String((a && a.text) || ''), key = (e.text || '') + '|' + at + '|' + (e.restriction_kind || '') + '|' + (where || '');
+  let at = String((a && a.text) || ''), key = (e.text || '') + '|' + at + '|' + (e.restriction_kind || '') + '|' + (where || '');
   if (e.rd && e.rd.key === key) return e.rd;
+  // T158: "Any player may activate this ability" is who may activate it (read/any_activate.js, Game#activatable), not part of
+  // what the ability does: the sentence is read without it.
+  if (AA_SENT.test(e.text || '') || AA_SENT.test(at)) { e = Object.assign({}, e, { text: String(e.text || '').replace(AA_SENT, '').trim() }); at = at.replace(AA_SENT, '').trim(); }
   const ot = (e.target && e.target.object && e.target.object.text) || '';
   const rd = { key, k: e.restriction_kind || 'other', binds: bindsOf(e, a), dur: durOf(e, a), kws: kwsFor(e, a), st: null, form: null, subject: subjectOf(e) };
   // "This creature enters tapped" as a replacement (not "creatures your opponents control enter tapped"): Game#_entersTapped.
@@ -1608,6 +1624,9 @@ function otherCard(r, def) {
     return { unread: text };
   }
   if (/^enchant [a-z ,]+$/.test(t)) return def && def.keywords && def.keywords.has && def.keywords.has('enchant') ? { form: 'by', by: 'keyword:enchant' } : { unread: text };
+  // T158: "Any player may activate this ability [but only during their draw step]" (Saproling Cluster, Land's Edge): read when
+  // read/any_activate.js finds the one ability it is about (Game#activatable lets another player activate it).
+  if (/^any player may activate this ability\b/.test(t)) return require('./any_activate').ofDef(def) ? { form: 'by', by: 'any_activate' } : { unread: text };
   if (ACT_TIMING.test(t) || /^(?:activate (?:no more than|this ability only)|any player may activate)\b/.test(t)) {
     const RA = require('./activated');
     const abil = [].concat(def && def.abilities || [], def && def.gyAbilities || [], def && def.handAbilities || []).map(a => a && (a.a || a)).filter(a => a && (a.kind === 'activated' || a.kind === 'mana' || a.cost));
@@ -1696,6 +1715,8 @@ function cardRead(r, def) {
   // T129: "You may choose not to untap this <permanent> during your untap step" filed as an entry (cant_untap / other): the
   // printed flag def.rdr.mayNotUntap holds the same sentence (Game#untapStep asks pilot.chooseKeepTapped).
   const mnu = /^you may choose not to untap\b[^.]* during your untap step\.?$/i.test(String(r.text || '').trim()) && rdr(def).mayNotUntap;
+  // T158: Well of Knowledge's "Any player may activate this ability but only during their draw step" is filed as cast_timing
+  if (k === 'cast_timing' && /^any player may activate this ability\b/i.test(String(r.text || '').trim()) && require('./any_activate').ofDef(def)) { const rd = { key, k, form: 'by', by: 'any_activate' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
   let rd = Object.assign({ key, k }, (k === 'other' || k === 'cast_timing') && actDup(r, def) ? { form: 'by', by: 'activated', timing: null } : fn ? fn(r, def) : { unread: 'kind not read: ' + (r.text || '') });
   // (only where the kind's own reader leaves it unread: a reading it already has stays as it was)
   if (rd.unread && (kl || mnu)) rd = Object.assign({ key, k }, kl ? { form: 'by', by: 'keyword:' + kl } : { form: 'by', by: 'printed' });

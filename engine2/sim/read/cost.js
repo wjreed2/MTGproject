@@ -567,6 +567,11 @@ function readReduction(e, a, def) {
     q = new RegExp("^activated abilities of creatures you control cost \\{x\\} less to activate, where x is ([a-z' ,-]+?)'s power\\." + FL, 'i').exec(t0);
     const nm = lc((def && def.name) || '').split(/[ ,]/)[0];
     if (q && (/^(?:this creature|~)$/i.test(q[1]) || (nm && lc(q[1]) === nm))) return { scope: 'ability', by: 'group', types: ['creature'], mine: true, n: 'power', floor: fl }; }
+  // T159: the same group cut on cards in your graveyard under "As long as <condition the reading owns>" (Convergence of
+  // Dominion: the floor sentence says "that ability's activation cost"; an ability-word label before an em dash is dropped):
+  // type 'gycard', Game#graveyardActivatable
+  { const g3 = /^(?:[^—]{1,40} — )?(?:as long as ([^,]+), )?activated abilities of cards in your graveyard cost \{(\d+)\} less to activate\.?( this effect can'?t reduce the mana in that (?:ability'?s activation )?cost to less than one mana\.?)?$/i.exec(trim(at || text).replace(/\s+/g, ' '));
+    if (g3 && (!g3[1] || (e.condition && condRead(e.condition)))) return Object.assign({ scope: 'ability', by: 'group', types: ['gycard'], mine: true, n: +g3[2], floor: g3[3] ? 1 : 0 }, g3[1] ? { cond: true } : {}); }
   // T18: "[As long as <cond>, ]you may pay {0} rather than pay the equip cost of the first equip ability you activate each turn /
   // during each of your turns" (Bruenor Battlehammer, Kíli the Resourceful / Forge Anew): Game#equipFreeNow, Game#activate
   // records the first equip of the turn (forgeTid) or of your turn (forgeKey)

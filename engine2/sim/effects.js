@@ -6019,6 +6019,35 @@ const OPS = {
       if (hit.length) { g.note(`    ${hit[0].def.name} can't be blocked by ${COLOUR_WORD[ctx.chosenColor]} creatures this turn`); if (g.table) g.table.crossDirty = true; }
       return hit.length > 0;
     }
+    // T158 (509.1h): "Target unblocked attacking creature becomes blocked" / "Attacking creatures become blocked": an entry with
+    // no blocker in the attacking player's block map (Game#combatPhase reads it for damage: none unless trample, Table#duel).
+    // A "becomes blocked" trigger of that creature is not dispatched with no blocker: recorded as a gap.
+    // T158: "this creature loses "Prevent all damage that would be dealt to this creature."" until end of turn (prevent.js standing)
+    if (rd.form === 'lose_prev') {
+      if (ctx.announcing) return false;
+      const o = ctx.src;
+      if (!o || o.zone !== 'battlefield' || !(o.def.rdPrev || []).some(x => x.form === 'static')) return false;
+      o.prevLostKey = g.table ? g.table.turnId() : g.turnKey; g.note(`    ${o.def.name} loses its damage prevention until end of turn`);
+      return true;
+    }
+    if (rd.form === 'become_blocked') {
+      const aim = rd.all ? null : restrictionTargets(g, e, ctx, true, false);
+      if (ctx.announcing) return false;
+      const ag = g.table ? g.table.active : g, c = ag && ag.combat;
+      if (!c || !c.blockMap) return skip(g, ctx, 'becomes blocked: no block declaration this combat');
+      const list = rd.all ? c.attackers.filter(o => o.zone === 'battlefield' && o.attacking) : aim.filter(o => o && o.zone === 'battlefield' && o.attacking && c.attackers.includes(o));
+      let did = false;
+      for (const o of list) {
+        if (c.blockMap.has(o)) continue;
+        const p = ag.attackPlan && ag.attackPlan.get(o), dg = p && p.game;
+        if (!dg) continue;
+        c.blockMap.set(o, { dg, blockers: [] }); (c.blocked = c.blocked || new Set()).add(o); did = true;
+        ag.note(`    ${o.def.name} becomes blocked`);
+        if ((o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'becomes_blocked') || ['rampage', 'bushido', 'afflict'].some(k => ag.hasKw(o, k)))
+          skip(g, ctx, 'becomes blocked with no blocker: its "becomes blocked" trigger is not dispatched');
+      }
+      return did;
+    }
     // "If you do, this creature assigns no combat damage this turn" (Floral Spuzzem, Kukemssa Pirates; 510.1): Game#combatPower is 0.
     if (rd.form === 'no_combat_dmg') {
       if (ctx.announcing) return false;

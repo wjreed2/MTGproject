@@ -95,6 +95,7 @@ const P31F = { token_created: require('./read/trigger_token_created'), exiled: r
 const TMAIN = require('./read/trigger_main_phase');   // P31e: main phase triggers (main_phase / turn_begins), read once (rec.a.trigger.rdMain)
 const TDIS = require('./read/trigger_discard');   // P31d: discard / cycle triggers, read once (rec.a.trigger.rdDiscard)
 const TTAP = require('./read/trigger_tap');   // P31c: becomes tapped / untapped / tapped for mana triggers, read once (rec.a.trigger.rdTap)
+const RAA = require('./read/any_activate');   // T158: "Any player may activate this ability"
 const TATK = require('./read/trigger_attack');   // P28: attack / unblocked triggers, read once (rec.a.trigger.rdAtk)
 const RML = require('./read/mill'), RSCT = require('./read/scry');   // P46: mill / scry / surveil trigger heads
 const TLV = require('./read/trigger_leave');   // P27: dies / leaves-the-battlefield / put-into-a-graveyard / sacrifice triggers, read once (rec.a.trigger.rdLeave)   // P31b: draw triggers, read once (rec.a.trigger.rdDraw)   // P31b: becomes-target triggers, read once (rec.a.trigger.rdTgt)   // P31: landfall triggers, read once (rec.a.trigger.rdLand)
@@ -1990,6 +1991,7 @@ class Game {
     else { const pc = this.you.pcounters = this.you.pcounters || {}; pc[kind] = (pc[kind] || 0) + n; }
     this.dirty();
     this.note(`    ${this.name} gets ${n} ${kind} counter${n > 1 ? 's' : ''}`);
+    if (kind === 'energy') this.emit('energy', { controller: 'you', amount: n });   // T159: "whenever you get one or more {E}" (read/trigger_counter_placed.js hear 'energy')
     if (kind === 'poison' && this.you.poison >= 10 && this.table) this.table.eliminate(this, '10 poison counters');
     return n;
   }
@@ -7011,6 +7013,11 @@ class Game {
   activatable(obj, rec) {
     const a = rec.a; let c = a.cost || {};
     const rd = RA.read(a, obj.def);
+    // T158 (602.2): another player's permanent: only an ability any player may activate (read/any_activate.js; the activating
+    // player pays and controls it); "but only during their draw step": the activating player's own draw step.
+    const anyAct = RAA.of(a, obj.def);
+    if (obj.zone === 'battlefield' && !rec.granted && !this.bf.includes(obj) && !anyAct) return null;
+    if (anyAct && anyAct.drawStep && !(this.table ? this.table.active === this && this.table.step === 'draw' : this.phase === 'draw')) return null;
     if (rd.elsewhere && rd.elsewhere !== 'equip' && !(rd.elsewhere === 'level' && rec.levelUp)) return null;   // crew, turning face up, …: their own paths (a Class's "Level N" is paid here)
     if (this.table && this.table.splitSecond() && !isManaAbility(a)) return null;                   // 702.61a
     if (this.table && this.table.cantActivateWhy(this, obj, a)) return null;                          // Linvala, Karn, Cursed Totem, Grand Abolisher
@@ -8142,17 +8149,19 @@ class Game {
       this.skip(obj.def.name, 'the first activated ability each turn cost cut not applied to a mana ability');
     for (const t of ts) set.add(t);
   }
-  groupAbilityCut(obj, floor, isMana) {
+  groupAbilityCut(obj, floor, isMana, gyOnly) {
     // the cuts of this floor (1: "can't reduce the mana in that cost to less than one mana"; 0: none) that fit this permanent
     let n = 0;
-    const fits = t => (t === 'any' ? true : t === 'creature' ? this.isCreature(obj) : t === 'land' ? this.isLandObj(obj) : obj.def.types.has(t));   // T36 'any': Zirda
+    // T159 'gycard': an ability of a card in its controller's graveyard (Convergence of Dominion), only from
+    // Game#graveyardActivatable (gyOnly); rd.cond: the static's "As long as ..." checked on its own controller
+    const fits = t => (gyOnly ? t === 'gycard' && obj.zone === 'graveyard' : t === 'any' ? true : t === 'gycard' ? false : t === 'creature' ? this.isCreature(obj) : t === 'land' ? this.isLandObj(obj) : obj.def.types.has(t));   // T36 'any': Zirda
     for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) {
       if (o.neutered) continue;
       for (const r of o.def.statics) for (const e of r.a.effects || []) {
         if (e.op !== 'cost_reduction') continue;
         const rd = RC.read(e, r.a, o.def);
         if (rd.first && (h !== this || isMana || (rd.types || []).some(t => this.actTypesNow().has(t)))) continue;   // T37: Tezzeret's first ability each turn (not a mana ability's cost: Game#manaTapped says so)
-        if (rd.by === 'group' && (rd.attached ? o.attachedTo === obj : true) && (!rd.token || !!obj.isToken) && (!rd.mine || h === this) && (rd.floor || 0) === (floor == null ? 1 : floor) && (rd.types || ['creature']).some(fits) && !(isMana && (rd.types || []).includes('any'))) n += rd.n === 'power' ? Math.max(0, h.chars(o).power) : rd.n;   // T145: token / attached / X = its power   // T36: Zirda's 'that aren't mana abilities'
+        if (rd.by === 'group' && (rd.attached ? o.attachedTo === obj : true) && (!rd.token || !!obj.isToken) && (!rd.mine || h === this) && (rd.floor || 0) === (floor == null ? 1 : floor) && (rd.types || ['creature']).some(fits) && !(isMana && (rd.types || []).includes('any')) && (!rd.cond || F.condition(h, e.condition, { src: o }) === true)) n += rd.n === 'power' ? Math.max(0, h.chars(o).power) : rd.n;   // T145: token / attached / X = its power   // T36: Zirda's 'that aren't mana abilities'
       }
     }
     return n;
@@ -8279,6 +8288,9 @@ class Game {
     if (this.activationCondition(obj, rec.a) === false) return null;
     const cost = parseCost((rec.a.cost || {}).mana);
     if (cost.x) return null;
+    // T159: "activated abilities of cards in your graveyard cost {2} less" (Convergence of Dominion; never below one mana when it says so)
+    if (obj.zone === 'graveyard') { const g1 = this.groupAbilityCut(obj, 1, false, true); if (g1 && cost.generic + cost.pips.length > 1) cost.generic = Math.max(0, cost.generic - Math.min(g1, cost.generic + cost.pips.length - 1));
+      const g0 = this.groupAbilityCut(obj, 0, false, true); if (g0) cost.generic = Math.max(0, cost.generic - g0); }
     if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the graveyard is not paid'); return null; }
     const exileCands = rec.gyExileKinds ? this.you.graveyard.filter(o => o !== obj && rec.gyExileKinds.some(k => o.def.types.has(k))) : null;
     if (exileCands && !exileCands.length) return null;                 // nothing to exile for the cost: it cannot be activated
@@ -9684,7 +9696,7 @@ const KERNEL_EVENTS = new Set(['outlast', 'activates_ability', 'attack', 'become
   'combat_damage_to_you', 'counter_placed', 'countered_spell', 'creature_card_gy', 'creature_leaves_gy', 'daynight', 'deal_combat_damage',
   'connives', 'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
-  'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
+  'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'energy', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_command', 'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
   'shuffles', 'end_combat', 'turn_ends', 'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'becomes_renowned', 'becomes_crewed', 'searches_library', 'explores', 'exploits', 'room_unlocked', 'becomes_monarch', 'coin_flip', 'last_time_counter']);
 function aliasOf(rec) {
