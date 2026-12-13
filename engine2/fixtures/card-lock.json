@@ -127,10 +127,6 @@
     "Losheel, Clockwork Scholar": [
      "the engine can't yet do: Whenever one or more artifact creatures you control enter, draw a card."
     ],
-    "Mole Module": [
-     "the deck check never saw this work: You may put a permanent card from among them onto the battlefield.",
-     "the engine can't yet do: You may put a permanent card from among them onto the battlefield."
-    ],
     "N'Yami-Class Mother Ship": [
      "the deck check never saw this work: If you don't put it onto the battlefield, put it into your hand."
     ],
@@ -213,10 +209,7 @@
      "the engine can't yet do: Whenever a time counter is removed from this card while it's exiled, draw a card."
     ],
     "Aminatou's Augury": [
-     "the deck check never saw this work: Until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost.",
-     "the deck check never saw this work: You may put a land card from among them onto the battlefield.",
-     "the engine can't yet do: Until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost.",
-     "the engine can't yet do: You may put a land card from among them onto the battlefield."
+     "the deck check never saw this work: Until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost."
     ],
     "Clockspinning": [
      "the deck check never saw this work: Choose a counter on target permanent or suspended card.",
@@ -241,9 +234,6 @@
      "the deck check never saw this work: If that permanent or card has a time counter on it, you may remove a time counter from it or put another time counter on it.",
      "the deck check never saw this work: {T}: Choose target permanent you control or suspended card you own.",
      "the engine can't yet do: If that permanent or card has a time counter on it, you may remove a time counter from it or put another time counter on it."
-    ],
-    "One with the Multiverse": [
-     "the engine can't yet do: Once during each of your turns, you may cast a spell from your hand or the top of your library without paying its mana cost."
     ],
     "Rift Elemental": [
      "the deck check never saw this work: {1}{R}, Remove a time counter from a permanent you control or suspended card you own: This creature gets +2/+0 until end of turn.",
@@ -421,13 +411,8 @@
      "the engine can't yet do: When you gain control of this enchantment from another player, choose a creature you control and an opponent."
     ],
     "Tibalt's Trickery": [
-     "the deck check never saw this work: Choose 1, 2, or 3 at random.",
      "the deck check never saw this work: Then they put the exiled cards on the bottom of their library in a random order.",
-     "the deck check never saw this work: They may cast that card without paying its mana cost.",
-     "the engine can't yet do: Choose 1, 2, or 3 at random.",
-     "the engine can't yet do: Its controller mills that many cards, then exiles cards from the top of their library until they exile a nonland card with a different name than that spell.",
-     "the engine can't yet do: Then they put the exiled cards on the bottom of their library in a random order.",
-     "the engine can't yet do: They may cast that card without paying its mana cost."
+     "the deck check never saw this work: They may cast that card without paying its mana cost."
     ],
     "Tide of War": [
      "the deck check never saw this work: If you lose the flip, each blocked creature is sacrificed by its controller.",
@@ -921,10 +906,7 @@
      "the engine can't yet do: {X}{W}: Put target card with mana value X exiled with this creature into its owner's graveyard."
     ],
     "Descendants' Path": [
-     "the deck check never saw this work: At the beginning of your upkeep, reveal the top card of your library.",
-     "the deck check never saw this work: If it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost.",
-     "the deck check never saw this work: If you don't cast it, put it on the bottom of your library.",
-     "the engine can't yet do: At the beginning of your upkeep, reveal the top card of your library."
+     "the deck check never saw this work: If it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost."
     ],
     "Welcome to . . .": [
      "the deck check never saw this work: I — For each opponent, up to one target noncreature artifact they control becomes a 0/4 Wall artifact creature with defender for as long as you control this Saga.",
@@ -2760,10 +2742,7 @@
     ],
     "Professor Onyx": [
      "the deck check never saw this work: If they don't, they lose 3 life.",
-     "the deck check never saw this work: Repeat this process six more times.",
-     "the deck check never saw this work: −8: Each opponent may discard a card.",
-     "the engine can't yet do: Repeat this process six more times.",
-     "the engine can't yet do: −8: Each opponent may discard a card."
+     "the deck check never saw this work: −8: Each opponent may discard a card."
     ],
     "Rendmaw, Creaking Nest": [
      "the deck check never saw this work: When Rendmaw enters and whenever you play a card with two or more card types, each player creates a tapped 2/2 black Bird creature token with flying.",
