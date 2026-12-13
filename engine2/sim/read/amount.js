@@ -316,6 +316,9 @@ function readOf(n) {
     // (effects.js handCountKey; chosen as the spell goes on the stack), counted by filter.js quantity0
     if (/^target (?:player|opponent) controls$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'tpPerms', words: of.text, t22: true };
     if (/^(?:creatures? )?in your party$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'party', whose: 'you', words: of.text };   // P35b: "for each creature in your party" filed as a count
+    // T186: "a Junk token for each opponent you attacked" (Rose, Cutthroat Raider, at end of combat on your turn): the opponents
+    // attacked this turn (filter.js quantity: Game#attackedByTurn), a count of players, never a filter on permanents
+    if (/^(?:each )?opponents? you attacked(?: this turn)?$/i.test(String(of.text || '').trim()) && !(of.types || []).length) return { what: 'count', count: 'players', whose: 'opp', noun: 'opponents you attacked this turn' };
     if (/^(?:each )?opponents?$/i.test(String(of.text || '').trim()) && !(of.types || []).length) return { what: 'count', count: 'players', whose: 'opp', noun: 'opponent' };   // "for each opponent" filed as a count
     const RF = require('./filter'), q = of.text ? RF.read(of) : null;
     const out = { what: 'count', count: of.zone && of.zone !== 'battlefield' ? 'cards' : 'permanents', zone: of.zone || 'battlefield', whose: of.controller || (of.all ? 'each' : 'you'), words: of.text || (of.types || []).join(' ') };

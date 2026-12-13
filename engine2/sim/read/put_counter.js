@@ -379,6 +379,13 @@ function read(e, a, def, where, ptext, prev) {
   // T22: "Return target creature card … to the battlefield. Put a flying counter on it." (Call a Surprise Witness): the card the
   // return just before it put onto the battlefield (ctx.last), not a target (the data files "it" as a filter of its own)
   if (prev && prev.op === 'reanimate' && obj && /^(?:it|that creature)$/i.test(String(obj.text || '').trim()) && !/\btarget\b/.test(t) && /\bcounters? on (?:it|that creature)\b/.test(t || lc(norm(ptext)) || aw)) rd.anaphor = 'returned';
+  // T186: no words, no target and no sentence of its own, in an ability with ONE target ("Gain control of target creature. It becomes a
+  // Vampire ... Put a lifelink counter on it if ...": Sorin, Ravenous Neonate): "it" is that one target (the effect that chose it:
+  // ctx.picked), never the source (the counter went on Sorin)
+  if (!t && !obj && !ptext && !rd.anaphor && a && Array.isArray(a.effects) && (aw.match(/\btarget\b/g) || []).length === 1 && /(?:^|[.:] )put an? [a-z+\/0-9-]+ counter on it\b/.test(aw)) {
+    const i = a.effects.indexOf(e), te = i > 0 ? a.effects.slice(0, i).find(x => x && x.target && x.target.n_targets === 1 && !x.target.up_to && x.target.object) : null;
+    if (te) { rd.anaphor = 'prev'; Object.defineProperty(rd, 'prevE', { value: te, enumerable: false, configurable: true }); }
+  }
   // ── a blink's own counter: "If it's a Spirit, put a +1/+1 counter on it" ──
   if (!obj && !rd.anaphor && /\bcounters? on (?:it|that creature|that permanent|them)\b/.test(t || lc(norm(ptext)))) rd.anaphor = 'blinked';
   // ── "distribute N counters among …" ──

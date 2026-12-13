@@ -258,6 +258,9 @@ const READ = [
   [/^(?:activate only )?(?:if|as long as) you control (an? [a-z]+) or there is (an? [a-z]+) card in your graveyard$/, m => { const a = readText('if you control ' + m[1]), b = readText('if there is ' + m[2] + ' card in your graveyard'); return a && b && a.k !== 'text' && b.k !== 'text' ? { k: 'either', parts: [a, b] } : null; }],
   [/^if you control a land of each basic land type and a creature of each colou?r$/, () => ({ k: 'coalition' })],   // Coalition Victory
   [/^(?:if|as long as) you control (an? [a-z +\/0-9-]+? that attacked this turn)$/, m => ({ k: 'control', clause: m[1] })],   // Warrior's Resolve (filter.js controlClause: "that attacked this turn")
+  // T186: "if you control a white permanent other than that creature or Sorin" (Sorin, Ravenous Neonate's -6): neither the creature
+  // the ability acted on (filter.js evalRd: ctx.last / the target picked) nor the source counts (controlClause "other than ~")
+  [/^if you control (an? [a-z +\/0-9-]+?) other than (?:that creature|it) or (~|this [a-z]+|[a-z][a-z' -]*)$/, m => ({ k: 'control', clause: m[1] + ' other than ' + m[2], notThat: true })],
   [/^(?:activate only )?(?:if|as long as|when|whenever)?\s*you control (.+?)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1] })],
   // T31: "as long as you have six or more unspent mana" (Ozai, the Phoenix King): the mana in your pool now (filter.js: you.pool)
   [/^(?:if|as long as) you have (\w+) or more unspent mana$/, m => (num(m[1]) == null ? null : { k: 'pool', n: num(m[1]) })],

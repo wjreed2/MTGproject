@@ -3179,7 +3179,7 @@ class Game {
           if (event !== hear) continue;
           const own = evt.obj === src && evt.controller !== 'opp';
           if (!onBf && !(own && ((ev0 === 'exiled' && rdX.form === 'obj') || (ev0 === 'activates_ability' && rdX.self))) && !(ev0 === 'state_trigger' && rec.gy && src.zone === 'graveyard')) continue;
-          if (ev0 === 'turn_ends') { if (!R.fought(rdX, evt, src)) continue; }
+          if (ev0 === 'turn_ends') { if (!R.fought(rdX, evt, src, this)) continue; }
           else if (!R.fits(this, rdX, evt, src, F, event)) continue;
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
           src.used = src.used || {};
