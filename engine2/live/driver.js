@@ -1127,9 +1127,18 @@ function makeDriver(c, port, hs) {
       const out = [], T = D.T;
       for (const a of attackers) {
         const bw = g.walkerPlan && g.walkerPlan.get(a), p = g.attackPlan && g.attackPlan.get(a), n = p && !(bw && bw.def.types.has('battle')) ? T.attackTax(g, p.game) : 0;   // T113: not at a battle
+        // T155: the creature's own "can't attack unless you pay {N}" (read/restriction.js selfTaxOf): asked like a tax
+        const self = p ? require('../sim/read/restriction').selfTaxOf(a.def, 'atk', a) : 0;
+        if (!n && self) {
+          const plan = L.payPlan(g, { generic: self, pips: [] }, null, s => s.obj !== a);
+          const yes = plan && D.yesno({ what: 'attack_tax', card: a, kind: 'pay', amount: self, text: `${a.def.name} attacking: pay {${self}}? (no: it stays home)`, dflt: false });
+          if (!yes) { g.note(`  ${a.def.name} does not attack: {${self}} not paid`); g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
+          g.pay(plan); g.note(`  pay {${self}} for ${a.def.name} to attack`); out.push(a); continue;
+        }
         if (!n) { out.push(a); continue; }
         // T34: a Phyrexian tax (Norn's Annex {W/P}): each pip {W} or 2 life, the person's choice (107.4f)
-        const full = T.attackTaxCost(g, p.game), nP = (full.phy || []).length, phy = require('../sim/mana').phyWay;
+        const full = T.attackTaxCost(g, p.game); if (self) { full.generic = (full.generic || 0) + self; full.raw = '{' + self + '}' + (full.raw || ''); }
+        const nP = (full.phy || []).length, phy = require('../sim/mana').phyWay;
         const ways = []; for (let k = 0; k <= nP; k++) { const c = phy(full, k); if (c.life && c.life >= g.you.life) continue; if (L.payPlan(g, c, null, s => s.obj !== a)) ways.push(k); }
         const who = D.S.who(p.game.seat), txt = full.raw.replace(/\{(\w)\/P\}/g, '{$1/P}');
         if (!ways.length) { g.note(`  can't pay ${txt} for ${a.def.name} to attack ${p.game.name}`); g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }

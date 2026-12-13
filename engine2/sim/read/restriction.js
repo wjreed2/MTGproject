@@ -670,6 +670,11 @@ function blockReqOf(e, a, at, t, def) {
 function sibOf(a, fn) { const look = l => (l || []).some(x => x && (fn(x) || look(x.sub) || look([].concat(x.then || [])) || look([].concat(x.else || [])))); return !!a && look(a.effects); }
 function onceOf(e, a, at, t, def) {
   const k = e.restriction_kind;
+  // T155: "[Until end of turn,] target player can't cast ..., and that player can't activate abilities that aren't mana abilities
+  // [this turn]" (Abeyance): a player's activation ban for the turn (Table actBans, Table#cantActivateWhy / zoneActBanWhy), on
+  // the player the spell's target-player effect picked (effects.js act_ban)
+  if (k === 'cant_activate' && e.target && e.target.who === 'target_player' && /\b(?:target|that) player can'?t activate abilities that aren'?t mana abilities\b/.test(lc(at))
+    && (e.duration === 'eot' || /\buntil end of turn\b|\bthis turn\b/.test(lc(at))) && !/\buntil (?:your|their) next turn\b/.test(lc(at))) return { form: 'act_ban', nonmana: true };
   // P54f: a combat permission until end of turn (or for as long as the effect says): defender_ok / by_toughness on what it names.
   // Backup's own line is the backup keyword's (read/keyword.js grants it), not a second grant.
   if (k === 'other' && kwsFor(e, { text: at }) && kwsFor(e, { text: at }).every(x => /^blim:max_n:/.test(x))) return { form: 'kw', harm: false };
@@ -1698,9 +1703,40 @@ function cardRead(r, def) {
   // "Black creatures can't block."): read as that lock (lockCard), only where the kind's own reader leaves it unread
   if (rd.unread && k !== 'players_cant' && k !== 'max_one_spell' && def && def.rdr) {   // (def.rdr built: printed() itself reads entries)
   const lk = lockCard(r, def); if (lk && !lk.unread) rd = Object.assign({ key, k }, lk); }
+  // T155: shapes several cards share whose rule the game enforces itself (genCard), only where the kind's own reader leaves it unread
+  if (rd.unread) { const gx = genCard(r, def); if (gx) rd = Object.assign({ key, k }, gx); }
   Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false });
   return rd;
 }
+const COLX = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+/**
+ * T155: card-level sentences the game holds directly:
+ *  - "Spend only <colour> mana on X." on a spell with {X} in its mana cost (Consume Spirit): Game#castCost pays X with pips of
+ *    that colour (rd.xColour). One colour only ("black and/or red" stays unread).
+ *  - "This creature can't attack [or block] unless you pay {N} [for each +1/+1 counter on it]." (Qal Sisma Behemoth, Myr
+ *    Prototype, Phyrexian Marauder): rd.selfTax { n, per, atk, blk }; Table#payAttackTax / payBlockSelfTax charge it per creature.
+ *  - "You can't choose an untapped <permanent|creature> as this spell's target as you cast it." on an Aura (Dream Leash,
+ *    Enthralling Hold): rd.tappedTarget; Game#enchantOk keeps the cast-time hosts to tapped ones (not on resolution).
+ */
+function genCard(r, def) {
+  const t = lc(r && r.text).trim().replace(/\.$/, ''); let m;
+  if ((m = /^spend only (white|blue|black|red|green) mana on x$/.exec(t)) && def && def.cost && def.cost.x && !def.isPermanent) return { form: 'x_colour', xColour: COLX[m[1]] };
+  if ((m = /^(?:this creature|~) can'?t (attack or block|attack|block) unless you pay \{(\d+)\}( for each \+1\/\+1 counter on it)?$/.exec(selfName(def, t))) && def && def.types && def.types.has && def.types.has('creature'))
+    return { form: 'self_tax', selfTax: { n: +m[2], per: m[3] ? '+1/+1' : null, atk: /attack/.test(m[1]), blk: /block/.test(m[1]) } };
+  if ((m = /^you can'?t choose an untapped (permanent|creature) as this spell'?s target as you cast it$/.exec(t)) && def && def.isAura) return { form: 'tapped_target' };
+  return null;
+}
+/** T155: the colour X must be paid with ("Spend only black mana on X"), or null. */
+function xColourOf(def) { for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'x_colour') return rd.xColour; } return null; }
+/** T155: the creature's own tax to attack (`what` 'atk') or block ('blk') on permanent `o` of game `g`: mana N, or 0. */
+function selfTaxOf(def, what, o) {
+  let n = 0; const seen = new Set();
+  for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (!rd || rd.form !== 'self_tax' || !rd.selfTax[what] || seen.has(lc(r.text))) continue; seen.add(lc(r.text));
+    n += rd.selfTax.per ? rd.selfTax.n * (((o && o.counters) || {})[rd.selfTax.per] || 0) : rd.selfTax.n; }
+  return n;
+}
+/** T155: an Aura that can only be cast at a tapped permanent. */
+function tappedTargetOnly(def) { return ((def && def.restrictions) || []).some(r => { const rd = cardRead(r, def); return rd && rd.form === 'tapped_target'; }); }
 
 /** "You have no maximum hand size" in an emblem's words (Game#noMaxHand). */
 const emblemNoMax = text => /\byou have no maximum hand size\b/i.test(String(text || ''));
@@ -1775,4 +1811,4 @@ function rdr(def) { return def ? (def.rdr || (def.rdr = printed(def))) : null; }
 /** e.rd, read now if the effect was built after the card was loaded (a granted or runtime effect). */
 function of(e, a, where) { return (e.rd && (!a || !a.text || e.rd.key.indexOf('|' + String(a.text || '') + '|') >= 0)) ? e.rd : read(e, a || {}, null, where || 'spell'); }
 
-module.exports = { selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

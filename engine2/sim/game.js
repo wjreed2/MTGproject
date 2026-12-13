@@ -3734,6 +3734,7 @@ class Game {
   castOnlyIfWhy(r, obj, name) {
     const rd = RS.cardRead(r, obj.def), nm = name || obj.def.name;
     if (rd.form === 'by') return null;
+    if (rd.form === 'tapped_target') return null;   // T155: Game#enchantOk keeps the Aura's hosts to tapped ones as it is cast
     if (rd.unread) return `${nm}: ${String(r.text || 'a casting restriction').replace(/\.$/, '').slice(0, 80)} (the engine does not check this)`;
     if (rd.form === 'targets') return this.allTargetsLegal(obj) ? null : `${nm} needs a legal choice for every one of its targets`;
     if (rd.form === 'timing') return this.castTimingWhy({ rd: { timing: rd.timing } }, nm);
@@ -5751,6 +5752,14 @@ class Game {
       // T93: a mana-value cap (Lavinia's mv_lands lock) counts X as chosen (202.3e): no more X than keeps the spell under it.
       { const cap = this.table && this.table.mvCap ? this.table.mvCap(this, obj) : Infinity;
         if (cap < Infinity) { x = Math.min(x, Math.floor((cap - (d.mv || 0)) / cost.x)); if (x < xLo) return null; } }
+      // T155: "Spend only black mana on X" (read/restriction.js xColourOf): X is paid with that colour's pips, as much X as they pay
+      const xc = RS.xColourOf(d);
+      if (xc) {
+        const base = { generic: cost.generic, pips: cost.pips.slice() }, pays = k => this.planPay(Object.assign({}, cost, base, { pips: base.pips.concat(Array(k * cost.x).fill(xc)) }), obj);
+        while (x >= xLo && !pays(x)) x--;
+        if (x < xLo) return null;
+        for (let i = 0; i < x * cost.x; i++) cost.pips.push(xc);
+      } else
       cost.generic = Math.max(0, cost.generic + x * cost.x);
     }
     // Multikicker: as many kicks as the spare mana pays for; a card that is nothing unkicked waits for one.
@@ -6518,6 +6527,9 @@ class Game {
     if (untargeted) return true;
     const h = o.home || this;
     if (h.hasKw(o, 'shroud')) return false;
+    // T155: "You can't choose an untapped permanent as this spell's target as you cast it" (Dream Leash): as it is cast only
+    // (opts absent); on resolution (opts.untargeted false, _auraLegal) the untapped host stays legal
+    if (!opts && !o.tapped && RS.tappedTargetOnly(aura.def)) return false;
     return effects.legalTarget(this, o, { src: aura });
   }
   /** Every permanent (or graveyard card) Aura `aura` may enchant now; [] for a player line or an unread one. */
@@ -8190,6 +8202,7 @@ class Game {
   }
   handActivatable(obj, rec) {
     if (obj.zone !== 'hand' || (this.table && this.table.splitSecond())) return null;         // split second (702.61a)
+    if (this.table && this.table.zoneActBanWhy(this, obj)) return null;   // T155: a player's activation ban (Abeyance)
     if (RKW.maxSpeedOff(this, obj.def, rec)) return null;   // K6b: max speed (702.178b)
     const rd = RA.read(rec.a, obj.def);
     if (rd.unread) { this.skip(obj.def.name, 'ability cost not modelled: ' + rd.unread); return null; }

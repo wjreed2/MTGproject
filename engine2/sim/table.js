@@ -538,6 +538,7 @@ class Table {
    * abilities are activated abilities too (605.1a).
    */
   cantActivateWhy(g, obj, a) {
+    { const w = this.playerActBanWhy(g, a); if (w) return w; }
     { const w = this.actBanWhy(g, obj, a); if (w) return w; }
     const ls = this.locksOn(g); if (!ls.length || !obj || !obj.def) return null;
     const h = obj.home || g, is = t => (t === 'creature' ? h.isCreature(obj) : t === 'land' ? obj.def.isLand : obj.def.types.has(t));
@@ -553,8 +554,14 @@ class Table {
   }
   /** T150: why seat `g` can't activate abilities of card `obj` in the zone it is in (lock actsFrom: "activate abilities of cards in
    *  graveyards", Ashes of the Abhorrent), or null. Battlefield permanents are cantActivateWhy's. */
+  /** T155: a player's activation ban this turn (Abeyance: T.actBans, effects.js act_ban); `a` none = a mana ability. */
+  playerActBanWhy(g, a, notMana) {
+    for (const b of this.actBans || []) if (b.turn === this.turnId() && b.seat === g.seat && !(b.nonmana && !notMana && (!a || require('./cards').isManaAbility(a)))) return `${b.src}: ${g.name} can't activate abilities that aren't mana abilities this turn`;
+    return null;
+  }
   zoneActBanWhy(g, obj) {
     if (!obj || !obj.zone) return null;
+    { const w = this.playerActBanWhy(g, null, true); if (w) return w; }   // T155: an ability from hand / graveyard is never a mana ability here
     for (const { l, o } of this.locksOn(g)) if (l.actsFrom && l.actsFrom === obj.zone) return `${o.def.name}: you can't activate abilities of cards in ${obj.zone === 'graveyard' ? 'graveyards' : obj.zone}`;
     return null;
   }
@@ -662,6 +669,28 @@ class Table {
     }
     return [];
   }
+  /**
+   * T155: each blocker's own tax to block (read/restriction.js selfTaxOf: "This creature can't attack or block unless you pay
+   * {2}"), a cost of the declaration (509.1d): blocker by blocker the defending player pays it (pilot.payUnless where it has
+   * one, else whenever it can) or the creature does not block; what that leaves illegal is taken out too. The plan kept.
+   */
+  payBlockSelfTax(dg, ag, plan) {
+    const all = [...new Set([].concat(...plan.map(p => p[1])))].filter(b => RS.selfTaxOf(b.def, 'blk', b) > 0);
+    if (!all.length) return plan;
+    const drop = new Set();
+    for (const b of all) {
+      const n = RS.selfTaxOf(b.def, 'blk', b), pp = planPayment({ generic: n, pips: [] }, dg.you.pool, dg.sourcesFor(null).filter(x => x.obj !== b));
+      const want = pp && (dg.pilot.payBlockSelfTax ? dg.pilot.payBlockSelfTax(dg, b, n) !== false : true);
+      if (!want) { drop.add(b); dg.note(`  ${b.def.name} does not block: {${n}} not paid (its own rule)`); continue; }
+      dg.pay(pp); dg.dirty(); dg.note(`  pay {${n}} to block with ${b.def.name} (its own rule)`);
+    }
+    let out = plan.map(([a, bl]) => [a, bl.filter(b => !drop.has(b))]).filter(([a, bl]) => bl.length && !this.blockSetWhy(ag, a, bl));
+    for (let guard = 0; guard < 20; guard++) {
+      const x = this.blockAllBad(dg, ag, [...new Set([].concat(...out.map(p => p[1])))]); if (!x) break;
+      out = out.map(([a, bl]) => [a, bl.filter(b => b !== x.b)]).filter(([a, bl]) => bl.length && !this.blockSetWhy(ag, a, bl));
+    }
+    return out;
+  }
   /** Pay the attack taxes, attacker by attacker; a creature whose tax cannot be paid stays home. */
   /**
    * P54g: attack caps (read/restriction.js lock attack_cap): "No more than N creatures can attack [you] each combat". `plan`
@@ -696,10 +725,13 @@ class Table {
     for (const a of attackers) {
       // T113: a creature attacking a battle is not attacking its protector (a tax on attacking a player does not apply)
       const w = g.walkerPlan && g.walkerPlan.get(a), p = g.attackPlan && g.attackPlan.get(a), n = p && !(w && w.def.types.has('battle')) ? this.attackTax(g, p.game) : 0;
-      if (!n) { out.push(a); continue; }
-      const srcs = g.sourcesFor(null).filter(x => x.obj !== a), cost = g.phyChoice(this.attackTaxCost(g, p.game), a, c => planPayment(c, g.you.pool, srcs));
+      // T155: the creature's own "can't attack unless you pay {N} [for each +1/+1 counter on it]" (read/restriction.js selfTaxOf)
+      const self = p ? RS.selfTaxOf(a.def, 'atk', a) : 0;
+      if (!n && !self) { out.push(a); continue; }
+      const srcs = g.sourcesFor(null).filter(x => x.obj !== a), withSelf = c => c && self ? Object.assign({}, c, { generic: (c.generic || 0) + self }) : c;
+      const cost = withSelf(n ? g.phyChoice(this.attackTaxCost(g, p.game), a, c => planPayment(withSelf(c), g.you.pool, srcs)) : { generic: 0, pips: [] });
       const plan = cost && planPayment(cost, g.you.pool, srcs);
-      if (!plan) { g.attackPlan.delete(a); continue; }
+      if (!plan) { if (self) g.note(`  ${a.def.name} does not attack: {${self}} not paid (its own rule)`); g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
       g.pay(plan);
       if (cost.life) g.loseLife(cost.life, { pay: true });
       g.note(`  pay ${cost.generic ? '{' + cost.generic + '}' : ''}${cost.pips.map(c => '{' + c + '}').join('')}${cost.life ? ' and ' + cost.life + ' life' : ''} for ${a.def.name} to attack ${p.game.name}`);
@@ -1216,6 +1248,8 @@ class Table {
       }
       // T28: costs to block (509.1d-f, Archangel of Tithes): paid once the declaration is legal; unpaid blockers do not block
       { const kept = this.payBlockTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
+      // T155: a blocker's own "can't block unless you pay {N} [for each +1/+1 counter on it]" (Qal Sisma Behemoth, Myr Prototype)
+      { const kept = this.payBlockSelfTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
       for (const [att, legal] of plan) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; b.foughtTurn = this.turnId(); (b.blockingAtts = b.blockingAtts || []).push(att); b.blockSplit = null; } dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
     }
     return out;
