@@ -5,7 +5,7 @@
 const { mk } = require('./sim-seat-harness');
 const cards = require('./fixtures/parts/t172-cards.json').cards;
 const S = ['me', 'op', 'op2'], NX = { me: 'op', op: 'op2', op2: 'me' }, N3 = { me: 'op2', op: 'me', op2: 'op' };
-const ALL = ['Intuition', 'Gifts Ungiven', 'Warden of the Grove', 'Hill Giant', 'Serra Angel', 'Shivan Dragon', 'Wind Drake', 'Lightning Bolt', 'Divination'];
+const ALL = ['Intuition', 'Gifts Ungiven', 'Warden of the Grove', 'Semblance Anvil', 'Hill Giant', 'Serra Angel', 'Shivan Dragon', 'Wind Drake', 'Lightning Bolt', 'Divination'];
 const LIB = ['Hill Giant', 'Serra Angel', 'Shivan Dragon', 'Wind Drake'];
 // the caster's library holds only LIB; every seat's chooseForOther is watched (who chose, how many)
 const setup = (H, a) => {
@@ -31,6 +31,11 @@ const ROWS = [
   // The data held only the counters (no Spirit, no choice): read/keyword.js actions writes endure's two options (701.63a).
   ['Warden of the Grove: my Giant entering endures 2 (Warden has two counters); an opponent\'s Giant does not', (H, a, d) => { const w = H.put(a + ':Warden of the Grove'); w.counters = { '+1/+1': 2 }; H.put(d + ':Hill Giant'); const r0 = H.ctr(d + ':Hill Giant') + ' ' + H.bf(d).filter(n => n === 'Spirit').length; H.put(a + ':Hill Giant'); return 'opp ' + r0 + ' | mine ' + H.ctr(a + ':Hill Giant') + ' spirits ' + H.G(a).bf.filter(o => o.def.name === 'Spirit').map(o => H.G(a).chars(o).power + '/' + H.G(a).chars(o).toughness); },
     () => 'opp 0 0 | mine 0 spirits 2/2'],   // (the AI takes the Spirit)
+  // Semblance Anvil: "Imprint — When this artifact enters, you may exile a nonland card from your hand. Spells you cast that share a card type with the exiled card cost {2} less to cast."
+  ['Semblance Anvil: a creature exiled; my Hill Giant costs {1}{R}, my Divination not less, the opponent\'s Giant not less', (H, a, d) => { H.put(a + ':Serra Angel', 'hand'); H.put(a + ':Semblance Anvil'); const ex = H.z(a, 'exile').join(',');
+    const giant = !!H.cast(a + ':Hill Giant', { pool: ['R', 'C'] }), div = !!H.cast(a + ':Divination', { pool: ['U'] }), opp = !!H.cast(d + ':Hill Giant', { pool: ['R', 'C'] });
+    return 'exiled ' + ex + ' giant ' + giant + ' divination ' + div + ' opp giant ' + opp; },
+    () => 'exiled Serra Angel giant true divination false opp giant false'],
 ];
 // the person's seat: an AI caster targets me; I am asked which card goes to its hand
 const PERSON = [
@@ -51,6 +56,12 @@ const PERSON = [
     H.put('me:Hill Giant'); const g = H.G('me');
     return 'giant ' + H.ctr('me:Hill Giant') + ' spirits ' + g.bf.filter(o => o.def.name === 'Spirit').length + (H.skips().length ? ' SKIP ' + H.skips().join('; ') : '');
   }, 'giant 3 spirits 0'],
+  ['Semblance Anvil (person): I exile Divination; my Divination-type spells (sorcery) cost {2} less, a creature does not', () => {
+    const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards }); H.put('me:Divination', 'hand'); H.put('me:Hill Giant', 'hand'); H.ans.cards = 'Divination';
+    H.put('me:Semblance Anvil'); const ex = H.z('me', 'exile').join(',');
+    const giant = !!H.cast('me:Hill Giant', { pool: ['R', 'C'] });
+    return 'exiled ' + ex + ' giant ' + giant + (H.skips().length ? ' SKIP ' + H.skips().join('; ') : '');
+  }, 'exiled Divination giant false'],
 ];
 const only = process.env.ROW;
 let fails = 0, n = 0;
