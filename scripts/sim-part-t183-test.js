@@ -11,6 +11,9 @@
 //     the permission's exileAfter to the person's cast)
 //   Demonic Counsel: delirium "instead search your library for any card, put it into your hand, then shuffle" (read/ability_word.js:
 //     a search's own "then shuffle" is not a second step the data lost)
+//   Ugin, the Ineffable: +1 "Exile the top card of your library face down and look at it. Create a 2/2 colorless Spirit creature
+//     token. When that token leaves the battlefield, put the exiled card into your hand." (read/reveal.js: the look is the
+//     exile's; read/trigger_leave.js delayed 'token'; effects.js links the trigger to each token made, Game#_emit 'ltb' queues it)
 // Rows: scripts/fixtures/parts/t183-cards.json.
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
@@ -63,7 +66,7 @@ const EF = require('../engine2/sim/effects');
 const LG = require('../engine2/live/legal');
 const clearLands = g => { for (const x of g) for (const o of x.bf.slice()) if (o.def.isLand) x.move(o, 'graveyard'); };
 
-for (const n of ['Opal Palace', 'Urabrask // The Great Work', 'Demonic Counsel']) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
+for (const n of ['Opal Palace', 'Urabrask // The Great Work', 'Demonic Counsel', 'Ugin, the Ineffable']) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
 
 // ── Opal Palace ──
 console.log('Opal Palace: its coloured mana spent on your commander -> +1/+1 counters = command-zone casts (this one included)');
@@ -160,6 +163,32 @@ for (const dl of [true, false]) { // the person searches: with delirium every ca
   const q = asked.filter(x => x.what === 'search');
   check(`person seat, ${dl ? 'delirium' : 'no delirium'}: one search, offered ${dl ? 'the whole library' : 'only Lord of the Pit'}; takes ${pickName}`,
     q.length === 1 && (dl ? q[0].cands.length > 1 && q[0].cands.some(o => o.def.name === 'Ornithopter') : q[0].cands.length === 1 && q[0].cands[0].def.name === 'Lord of the Pit') && me.you.hand.length === 1 && me.you.hand[0].def.name === pickName, [q.map(x => x.cands.length), me.you.hand.map(o => o.def.name)]);
+}
+
+// ── Ugin, the Ineffable ──
+console.log('Ugin +1: the top card exiled face down; a 2/2 Spirit; when THAT token leaves, the exiled card goes to my hand');
+for (const seat of [0, 1, 2]) for (const how of ['destroyed', 'bounced', 'stolen then destroyed']) {
+  const { g, settle, put } = pod([0, 1, 2].map(() => ['Ugin, the Ineffable', 'Lightning Bolt', 'Craw Wurm']), { active: seat });
+  const me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3];
+  const u = put(me, 'Ugin, the Ineffable');
+  const act = () => { u.used = {}; const rec = me.loyaltyOptions(u).find(r => r.loyalty === 1); me.activateLoyalty(u, rec); settle(); };
+  const c1 = me.you.library[0]; act();
+  const s1 = me.bf.filter(o => o.isToken && /Spirit/.test(o.def.name));
+  const c2 = me.you.library[0]; act();
+  const s2 = me.bf.filter(o => o.isToken && /Spirit/.test(o.def.name) && !s1.includes(o));
+  const tg = `seat ${seat} (${how})`;
+  check(`${tg}: two activations: two cards exiled face down, two 2/2 colourless Spirits, loyalty 6`, c1.zone === 'exile' && c2.zone === 'exile' && c1.exiledFaceDown && c2.exiledFaceDown && s1.length === 1 && s2.length === 1 && me.chars(s1[0]).power === 2 && me.chars(s1[0]).toughness === 2 && !(s1[0].def.colors || []).length && u.counters.loyalty === 6, [c1.zone, c2.zone, s1.length, s2.length, u.counters]);
+  const hand0 = me.you.hand.length, oh = [op, op2].map(x => x.you.hand.length);
+  let tok = s1[0];
+  if (how === 'stolen then destroyed') { op.takeControl(tok, {}); settle(); tok = op.bf.find(o => o.isToken && /Spirit/.test(o.def.name)) || tok; }
+  const home = tok.home && tok.zone === 'battlefield' && (op.bf.includes(tok) ? op : me);
+  if (how === 'bounced') home.move(tok, 'hand'); else home.destroy ? home.destroy(tok) : home.move(tok, 'graveyard');
+  settle();
+  check(`${tg}: the first Spirit leaves: ITS card (the first) goes to my hand, the second stays exiled`, me.you.hand.includes(c1) && c2.zone === 'exile' && me.you.hand.length === hand0 + 1, [c1.zone, c2.zone, me.you.hand.length - hand0]);
+  check(`${tg}: no other seat gets a card`, [op, op2].every((x, i) => x.you.hand.length === oh[i] && !x.you.hand.includes(c1)), [op, op2].map(x => x.you.hand.length));
+  me.move(s2[0], 'graveyard'); settle();
+  check(`${tg}: the second Spirit leaves: the second card to my hand`, me.you.hand.includes(c2), c2.zone);
+  check(`${tg}: no gap`, !gaps(me, 'Ugin, the Ineffable').length, gaps(me, 'Ugin, the Ineffable'));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -11800,6 +11800,23 @@ for (const op of require('./read/branch').DUR_OPS) { const f0 = OPS[op]; OPS[op]
   const T = g.table || g, was = T._curWhile; T._curWhile = w;
   try { return f0.call(this, g, e, ctx); } finally { T._curWhile = was; }
 }; }
+// T183: "Create a … token. When that token leaves the battlefield, <effect>." (Ugin, the Ineffable): the data files the second
+// sentence as a trigger of the card (read/trigger_leave.js rd.delayed 'token', never fired from the card); the ability that made
+// the token links it to each token it made (o.whenLeaves; Game#_emit 'ltb' queues it, with what this ability exiled as "the exiled card")
+{ const f0 = OPS.create_token; OPS.create_token = function (g, e, ctx) {
+  const r = f0.call(this, g, e, ctx);
+  if (ctx && !ctx.announcing && ctx.src && ctx.src.def && /\bwhen that token leaves the battlefield, /i.test(String(ctx.abilityText || ''))) {
+    const TLV = require('./read/trigger_leave');
+    const rec = (ctx.src.def.triggers || []).find(t => t.a && t.a.trigger && TLV.EVENTS.has(t.a.trigger.event) && !t.keyword && (TLV.read(t, ctx.src.def) || {}).delayed === 'token' && String(ctx.abilityText).toLowerCase().includes(String(t.a.text || '').toLowerCase().replace(/\.$/, '')));
+    const made = [].concat(ctx.last || []).filter(o => o && o.def && o.isToken && o.zone === 'battlefield');
+    if (!rec) g.skip(cardName(ctx), 'create_token: "when that token leaves the battlefield" has no trigger in the data');
+    else if (made.length) {
+      const src = ctx.src, carry = carryOf(ctx);
+      for (const tok of made) (tok.whenLeaves = tok.whenLeaves || []).push({ fn: () => { if (!g.eliminated && !g.over) g.queueDelayed(src, rec.a.text, { effects: rec.a.effects, carry: Object.assign({}, carry, { last: [tok] }), evt: { obj: tok } }); } });
+    }
+  }
+  return r;
+}; }
 for (const op of ['draw', 'bounce']) { const f0 = OPS[op]; OPS[op] = function (g, e, ctx) { if (e.rdLook && !ctx.announcing) return pickLooked(g, e, e.rdLook, ctx); return f0.call(this, g, e, ctx); }; }
 
 // "…cards exiled with this artifact" (Serpent's Soul-Jar): what an exile by such a source put there is marked as its.
