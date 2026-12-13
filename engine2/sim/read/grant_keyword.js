@@ -246,6 +246,9 @@ function read(e, a, def) {
       // T121: several kinds ("legendary spells and artifact spells", Gandalf the White; "Ally spells and artifact spells"): each
       // word a card type, supertype, colorless / historic or a subtype (Game#flashOk spellTypes, any of them); a phrase that is
       // not such a list was matched to no card at all: unread, never a permission for nothing
+      // T169: "<colour> <kind> spells" (Yeva, Nature's Herald: "green creature spells"): the colour is a second test (Game#flashOk rd.colour)
+      { const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, cm = /^(white|blue|black|red|green) ([a-z]+)$/.exec(rd.spellType || '');
+        if (cm && ['creature', 'noncreature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker'].includes(cm[2])) { rd.colour = COL[cm[1]]; rd.spellType = cm[2]; } }
       if (rd.spellType && / /.test(rd.spellType)) {
         const ws = rd.spellType.replace(/ spells and /g, ' and ').split(' and ').map(w => w.trim());
         const SUBS = new Set(require('../subtypes.json').map(x => String(x).toLowerCase()));

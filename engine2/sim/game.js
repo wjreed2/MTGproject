@@ -4172,6 +4172,7 @@ class Game {
       const fit = w => (w === 'creature' ? def.isCreature : w === 'legendary' ? !!def.isLegendary : w === 'noncreature' ? !def.isCreature : w === 'colorless' ? !(def.colors || []).length : w === 'historic' ? !!def.isLegendary || def.types.has('artifact') || (def.subLc || []).includes('saga') : def.types.has(w) || (def.subLc || []).includes(w));
       const ws = rd.spellTypes || (rd.spellType ? [rd.spellType] : null), w = ws ? ws[0] : null;
       if (ws && !ws.some(fit)) continue;
+      if (rd.colour && !(def.colors || []).includes(rd.colour)) continue;   // T169: "green creature spells" (read/grant_keyword.js rd.colour)
       if (rd.enchant && !new RegExp('\\benchant ' + rd.enchant + '\\b', 'i').test(def.text || '')) continue;
       // T121: "Any player may cast creature spells with mana value 3 or less without paying their mana costs and as though they
       // had flash" (read/grant_ability.js st.mvMax, st.withLock): one permission, so only a spell cast that free way (the
