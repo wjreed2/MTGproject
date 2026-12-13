@@ -229,7 +229,7 @@ function destOf(t) {
   if (/\bgraveyard\b/.test(t)) return null;
   return null;
 }
-const COUNTERED_WAY = /^if that spell is countered this way$/i;
+const COUNTERED_WAY = /^if (?:that|the) spell is countered this way$/i;   // (T171: "the spell", Delay)
 
 function walkAbility(a, def) {
   const map = assign(a, 'counter_spell', VERB);
@@ -250,7 +250,7 @@ function walkAbility(a, def) {
         }
       }
       // the same clause as an effect of its own, its condition left in its words (Lapse of Certainty's tuck)
-      const own = !x.condition && x.op !== 'counter_spell' && /^if that spell is countered this way,\s*(.+)$/i.exec(String(x.text || '').trim());
+      const own = !x.condition && x.op !== 'counter_spell' && /^if (?:that|the) spell is countered this way,\s*(.+)$/i.exec(String(x.text || '').trim());
       if (own) {
         const d = destOf(own[1]);
         if (d) { for (const c of counters) if (!c.rd.notCounter) c.rd.dest = d; Object.defineProperty(x, 'rdCtr', { value: d, writable: true, configurable: true, enumerable: false }); }

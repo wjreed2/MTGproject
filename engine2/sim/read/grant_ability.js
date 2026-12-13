@@ -511,6 +511,10 @@ function formOf(a, e, def) {
     const cl = (a.effects || []).find(x => x && x.op === 'clone'), ex = cl && cl.rd && cl.rd.except;
     if (ex && (ex.abilities || []).some(q => nq(q) === nq(text))) return { form: 'clone_except', by: 'copy_permanent' };
   }
+  // T171: "Counter target spell. If the spell is countered this way, exile it with three time counters on it instead … If it
+  // doesn't have suspend, it gains suspend" (Delay), filed as an ability grant: the keyword grant's card_suspend (702.62b; the
+  // card the counter just exiled: effects.js, Game#hasSuspend)
+  if (/^it gains suspend\.?$/i.test(text.trim()) && /\bexile it with (?:\w+) time counters? on it\b/i.test(at) && (!e.condition || /^if (?:it|that card) doesn'?t have suspend$/i.test(String(e.condition.text || '').trim()))) return { form: 'card_suspend', condRead: true };   // (its "if it doesn't have suspend": the handler, Game#hasSuspend)
   // T24: "Whenever you cast an instant spell from your hand, it gains rebound" (Ojer Pakpatiq, filed as an ability grant; 702.88):
   // the spell cast has rebound as it resolves (effects spellGains, Game#resolve)
   if (/^(?:it|that spell) gains rebound\.?$/i.test(text.trim()) && require('./grant_keyword').SPELL_GAINS.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim())) return { form: 'spell_gains', kw: 'rebound' };

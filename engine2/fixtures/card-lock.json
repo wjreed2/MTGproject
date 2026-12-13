@@ -14,12 +14,6 @@
      "the deck check never saw this work: You may look at and play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast those spells.",
      "the engine can't yet do: Corrupted — At the beginning of your end step, each opponent who has three or more poison counters exiles the top card of their library face down."
     ],
-    "Phyrexian Swarmlord": [
-     "the deck check never saw this work: At the beginning of your upkeep, create a 1/1 green Phyrexian Insect creature token with infect for each poison counter your opponents have."
-    ],
-    "Voidwing Hybrid": [
-     "the deck check never saw this work: When you proliferate, return this card from your graveyard to your hand."
-    ],
     "Vraska, Betrayal's Sting": [
      "the deck check never saw this work: −2: Target creature becomes a Treasure artifact with \"{T}, Sacrifice this artifact: Add one mana of any color\" and loses all other card types and abilities.",
      "the deck check never saw this work: −9: If target player has fewer than nine poison counters, they get a number of poison counters equal to the difference.",
@@ -60,9 +54,6 @@
     "Aragorn, Hornburg Hero": [
      "the deck check never saw this work: Whenever a renowned creature you control deals combat damage to a player, double the number of +1/+1 counters on it.",
      "the engine can't yet do: Whenever a renowned creature you control deals combat damage to a player, double the number of +1/+1 counters on it."
-    ],
-    "Faramir, Prince of Ithilien": [
-     "the deck check never saw this work: Otherwise, create three 1/1 white Human Soldier creature tokens."
     ],
     "Friendly Rivalry": [
      "the deck check never saw this work: Target creature you control and up to one other target legendary creature you control each deal damage equal to their power to target creature you don't control.",
@@ -125,9 +116,6 @@
     "Cybership": [
      "the deck check never saw this work: Whenever this Vehicle deals combat damage to a player, put the top two cards of that player's library onto the battlefield face down under your control."
     ],
-    "Demonic Junker": [
-     "the deck check never saw this work: When this Vehicle enters, for each player, destroy up to one target creature that player controls."
-    ],
     "From Father to Son": [
      "the deck check never saw this work: If this spell was cast from a graveyard, put that card onto the battlefield instead.",
      "the engine can't yet do: If this spell was cast from a graveyard, put that card onto the battlefield instead."
@@ -184,18 +172,8 @@
      "the deck check never saw this work: Whenever one or more nontoken Merfolk you control become tapped, create a 1/1 blue Merfolk creature token with hexproof.",
      "the engine can't yet do: Whenever one or more nontoken Merfolk you control become tapped, create a 1/1 blue Merfolk creature token with hexproof."
     ],
-    "Hakbal of the Surging Soul": [
-     "the deck check never saw this work: If you don't, draw a card."
-    ],
-    "Kumena, Tyrant of Orazca": [
-     "the deck check never saw this work: Tap five untapped Merfolk you control: Put a +1/+1 counter on each Merfolk you control."
-    ],
     "Nicanzil, Current Conductor": [
      "the deck check never saw this work: Whenever a creature you control explores a nonland card, put a +1/+1 counter on Nicanzil."
-    ],
-    "Tishana's Tidebinder": [
-     "the deck check never saw this work: If an ability of an artifact, creature, or planeswalker is countered this way, that permanent loses all abilities for as long as this creature remains on the battlefield.",
-     "the deck check never saw this work: When this creature enters, counter up to one target activated or triggered ability."
     ],
     "Topography Tracker": [
      "the engine can't yet do: If a creature you control would explore, instead it explores, then it explores again.",
@@ -223,9 +201,6 @@
     ],
     "Otharri, Suns' Glory": [
      "the deck check never saw this work: {2}{R}{W}, Tap an untapped Rebel you control: Return this card from your graveyard to the battlefield tapped."
-    ],
-    "Zurgo Stormrender": [
-     "the deck check never saw this work: Whenever a creature token you control leaves the battlefield, draw a card if it was attacking."
     ]
    }
   },
@@ -334,9 +309,6 @@
     ],
     "Sylvan Library": [
      "the deck check never saw this work: At the beginning of your draw step, you may draw two additional cards."
-    ],
-    "Veil of Summer": [
-     "the deck check never saw this work: Draw a card if an opponent has cast a blue or black spell this turn."
     ],
     "Wan Shi Tong, Librarian": [
      "the engine can't yet do: Then draw half X cards, rounded down."
@@ -481,9 +453,6 @@
      "the deck check never saw this work: {3}{W}: Return this card from your graveyard to the battlefield attached to target creature.",
      "the engine can't yet do: {3}{W}: Return this card from your graveyard to the battlefield attached to target creature."
     ],
-    "Hero of Iroas": [
-     "the deck check never saw this work: Heroic — Whenever you cast a spell that targets this creature, put a +1/+1 counter on this creature."
-    ],
     "Karametra's Blessing": [
      "the deck check never saw this work: If it's an enchanted creature or enchantment creature, it also gains hexproof and indestructible until end of turn.",
      "the deck check never saw this work: Target creature gets +2/+2 until end of turn.",
@@ -504,9 +473,6 @@
   "edhrec-lonis-clues": {
    "hash": "a807e40ede318f3492b4f471a1f7ce558a496e3b",
    "problems": {
-    "Grinding Station": [
-     "the deck check never saw this work: Whenever an artifact enters, you may untap this artifact."
-    ],
     "Proft's Eidetic Memory": [
      "the deck check never saw this work: At the beginning of combat on your turn, if you've drawn more than one card this turn, put X +1/+1 counters on target creature you control, where X is the number of cards you've drawn this turn minus one."
     ],
@@ -524,9 +490,6 @@
   "edhrec-maelstrom-cascade": {
    "hash": "7be08e4a8f92c9824a9a0ca4d68572a72b14cd7b",
    "problems": {
-    "Aurora Phoenix": [
-     "the deck check never saw this work: Whenever you cast a spell with cascade, return this card from your graveyard to your hand."
-    ],
     "Chimil, the Inner Sun": [
      "the deck check never saw this work: Spells you control can't be countered. At the beginning of your end step, discover 5."
     ],
@@ -552,12 +515,6 @@
     "Bottle-Cap Blast": [
      "the deck check never saw this work: If excess damage was dealt to a permanent this way, create that many tapped Treasure tokens."
     ],
-    "Enslaved Dwarf": [
-     "the deck check never saw this work: {R}, Sacrifice this creature: Target black creature gets +1/+0 and gains first strike until end of turn."
-    ],
-    "Galvanic Blast": [
-     "the deck check never saw this work: Galvanic Blast deals 2 damage to any target."
-    ],
     "Lifecraft Engine": [
      "the engine can't yet do: Vehicle creatures you control are the chosen creature type in addition to their other types."
     ],
@@ -567,13 +524,6 @@
     "Magda, the Hoardmaster": [
      "the deck check never saw this work: Sacrifice three Treasures: Create a 4/4 red Scorpion Dragon creature token with flying and haste.",
      "the engine can't yet do: Whenever you commit a crime, create a tapped Treasure token."
-    ],
-    "Pyroblast": [
-     "the deck check never saw this work: • Counter target spell if it's blue.",
-     "the deck check never saw this work: • Destroy target permanent if it's blue."
-    ],
-    "Red Elemental Blast": [
-     "the deck check never saw this work: • Destroy target blue permanent."
     ],
     "Return the Favor": [
      "the deck check never saw this work: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
@@ -609,19 +559,9 @@
      "the deck check never saw this work: If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller.",
      "the deck check never saw this work: The next time a source of your choice would deal damage to you this turn, prevent that damage."
     ],
-    "Inkshield": [
-     "the deck check never saw this work: Prevent all combat damage that would be dealt to you this turn."
-    ],
     "Nelly Borca, Impulsive Accuser": [
      "the deck check never saw this work: Whenever Nelly Borca attacks, suspect target creature.",
      "the engine can't yet do: Then goad all suspected creatures."
-    ],
-    "Queen Marchesa": [
-     "the deck check never saw this work: At the beginning of your upkeep, if an opponent is the monarch, create a 1/1 black Assassin creature token with deathtouch and haste."
-    ],
-    "Selfless Squire": [
-     "the deck check never saw this work: Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature.",
-     "the engine can't yet do: Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature."
     ],
     "Xantcha, Sleeper Agent": [
      "the engine can't yet do: Xantcha enters under the control of an opponent of your choice."
@@ -631,9 +571,6 @@
   "edhrec-marina-rooms": {
    "hash": "300798d27624ce10632f08cda6a14979593408a4",
    "problems": {
-    "Balemurk Leech": [
-     "the deck check never saw this work: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, each opponent loses 1 life."
-    ],
     "Bottomless Pool // Locker Room": [
      "the deck check never saw this work: Whenever one or more creatures you control deal combat damage to a player, draw a card."
     ],
@@ -643,9 +580,6 @@
     ],
     "Derelict Attic // Widow's Walk": [
      "the deck check never saw this work: Whenever a creature you control attacks alone, it gets +1/+0 and gains deathtouch until end of turn."
-    ],
-    "Entity Tracker": [
-     "the deck check never saw this work: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, draw a card."
     ],
     "Fear of Sleep Paralysis": [
      "the deck check never saw this work: Eerie — Whenever this creature or another enchantment you control enters and whenever you fully unlock a Room, tap up to one target creature and put a stun counter on it."
@@ -672,9 +606,6 @@
     ],
     "Greenhouse // Rickety Gazebo": [
      "the deck check never saw this work: When you unlock this door, mill four cards, then return up to two permanent cards from among them to your hand."
-    ],
-    "Gremlin Tamer": [
-     "the deck check never saw this work: Eerie — Whenever an enchantment you control enters and whenever you fully unlock a Room, create a 1/1 red Gremlin creature token."
     ],
     "Inquisitive Glimmer": [
      "the engine can't yet do: Unlock costs you pay cost {1} less."
@@ -974,9 +905,6 @@
     "Parcelbeast": [
      "the deck check never saw this work: If you don't put the card onto the battlefield, put it into your hand."
     ],
-    "Season of Growth": [
-     "the deck check never saw this work: Whenever you cast a spell that targets a creature you control, draw a card."
-    ],
     "Ukkima, Stalking Shadow": [
      "the engine can't yet do: Partner with Cazur, Ruthless Stalker (When this creature enters, target player may put Cazur into their hand from their library, then shuffle.) Ukkima can't be blocked. When Ukkima leaves the battlefield, it deals X damage to target player and you gain X life, where X is its power."
     ],
@@ -997,9 +925,6 @@
      "the deck check never saw this work: If it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost.",
      "the deck check never saw this work: If you don't cast it, put it on the bottom of your library.",
      "the engine can't yet do: At the beginning of your upkeep, reveal the top card of your library."
-    ],
-    "Topiary Stomper": [
-     "the deck check never saw this work: This creature can't attack or block unless you control seven or more lands."
     ],
     "Welcome to . . .": [
      "the deck check never saw this work: I — For each opponent, up to one target noncreature artifact they control becomes a 0/4 Wall artifact creature with defender for as long as you control this Saga.",
@@ -1152,18 +1077,12 @@
     "One Ring to Rule Them All": [
      "the deck check never saw this work: I — The Ring tempts you, then each player mills cards equal to your Ring-bearer's power."
     ],
-    "Orcish Medicine": [
-     "the deck check never saw this work: Target creature gains your choice of lifelink or indestructible until end of turn. Amass Orcs 1."
-    ],
     "Palantír of Orthanc": [
      "the deck check never saw this work: At the beginning of your end step, put an influence counter on Palantír of Orthanc and scry 2.",
      "the deck check never saw this work: If that player doesn't, you mill X cards, where X is the number of influence counters on Palantír of Orthanc, and that player loses life equal to the total mana value of those cards.",
      "the deck check never saw this work: Then target opponent may have you draw a card.",
      "the engine can't yet do: If that player doesn't, you mill X cards, where X is the number of influence counters on Palantír of Orthanc, and that player loses life equal to the total mana value of those cards.",
      "the engine can't yet do: Then target opponent may have you draw a card."
-    ],
-    "Saruman's Trickery": [
-     "the deck check never saw this work: Counter target spell. Amass Orcs 1."
     ],
     "Sauron, Lord of the Rings": [
      "the deck check never saw this work: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield. Trample Whenever a commander an opponent controls dies, the Ring tempts you.",
@@ -1247,9 +1166,6 @@
      "the deck check never saw this work: {3}{B}: Untap Tergrid's Lantern.",
      "the deck check never saw this work: {T}: Target player loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card.",
      "the engine can't yet do: Whenever an opponent sacrifices a nontoken permanent or discards a permanent card, you may put that card from a graveyard onto the battlefield under your control."
-    ],
-    "Vona's Hunger": [
-     "the deck check never saw this work: Each opponent sacrifices a creature of their choice."
     ]
    }
   },
@@ -1476,9 +1392,6 @@
   "edhrec-vadrik-spells": {
    "hash": "c151147196a99acba49156e2e32517bca6bfb8a5",
    "problems": {
-    "Clout of the Dominus": [
-     "the deck check never saw this work: As long as enchanted creature is red, it gets +1/+1 and has haste."
-    ],
     "Thousand-Year Storm": [
      "the deck check never saw this work: Whenever you cast an instant or sorcery spell, copy it for each other instant and sorcery spell you've cast before it this turn."
     ]
@@ -1496,9 +1409,6 @@
     ],
     "Narset's Reversal": [
      "the deck check never saw this work: Copy target instant or sorcery spell, then return it to its owner's hand."
-    ],
-    "Resonating Lute": [
-     "the deck check never saw this work: {T}: Draw a card."
     ],
     "Thousand-Year Storm": [
      "the deck check never saw this work: Whenever you cast an instant or sorcery spell, copy it for each other instant and sorcery spell you've cast before it this turn."
@@ -1668,9 +1578,6 @@
   "kozilek-eldrazi": {
    "hash": "ea9fca8d97c2ed20d28609a78e5d2e65e8bc32c4",
    "problems": {
-    "Basalt Monolith": [
-     "the deck check never saw this work: {3}: Untap this artifact."
-    ],
     "Emrakul, the Promised End": [
      "the engine can't yet do: This spell costs {1} less to cast for each card type among cards in your graveyard."
     ],
@@ -1682,9 +1589,6 @@
     ],
     "Oblivion Sower": [
      "the deck check never saw this work: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control."
-    ],
-    "Sea Gate Wreckage": [
-     "the deck check never saw this work: {2}{C}, {T}: Draw a card."
     ],
     "Ugin, the Ineffable": [
      "the deck check never saw this work: When that token leaves the battlefield, put the exiled card into your hand.",
@@ -1721,9 +1625,6 @@
     ],
     "Goblin Lackey": [
      "the deck check never saw this work: Whenever this creature deals damage to a player, you may put a Goblin permanent card from your hand onto the battlefield."
-    ],
-    "Staff of Domination": [
-     "the deck check never saw this work: {1}: Untap this artifact."
     ],
     "Sting, the Glinting Dagger": [
      "the deck check never saw this work: Equipped creature has first strike as long as it's blocking or blocked by a Goblin or Orc."
@@ -1768,24 +1669,12 @@
      "the deck check never saw this work: At the beginning of your upkeep, create a token that's a copy of enchanted artifact.",
      "the deck check never saw this work: Then if you control eight or more artifacts with the same name as one another, you win the game."
     ],
-    "Palace Siege": [
-     "the deck check never saw this work: • Dragons — At the beginning of your upkeep, each opponent loses 2 life and you gain 2 life."
-    ],
     "Replicating Ring": [
      "the deck check never saw this work: Then if it has eight or more night counters on it, remove all of them and create eight colorless snow artifact tokens named Replicated Ring with \"{T}: Add one mana of any color.\""
     ],
     "Rilsa Rael, Kingpin": [
      "the deck check never saw this work: If you've completed a dungeon, that creature also gets +5/+0 and gains first strike and menace until end of turn.",
      "the deck check never saw this work: Whenever you attack, target attacking creature gains deathtouch until end of turn."
-    ],
-    "Ring of Evos Isle": [
-     "the deck check never saw this work: At the beginning of your upkeep, put a +1/+1 counter on equipped creature if it's blue."
-    ],
-    "Ring of Valkas": [
-     "the deck check never saw this work: At the beginning of your upkeep, put a +1/+1 counter on equipped creature if it's red."
-    ],
-    "Ring of Xathrid": [
-     "the deck check never saw this work: At the beginning of your upkeep, put a +1/+1 counter on equipped creature if it's black."
     ],
     "Rousing Refrain": [
      "the deck check never saw this work: Add {R} for each card in target opponent's hand."
@@ -1817,9 +1706,6 @@
      "the deck check never saw this work: When you discard a card this way, target player mills cards equal to its mana value.",
      "the deck check never saw this work: {2}{U}{B}: Draw a card, then discard a card.",
      "the engine can't yet do: When you discard a card this way, target player mills cards equal to its mana value."
-    ],
-    "Visions of Beyond": [
-     "the deck check never saw this work: If a graveyard has twenty or more cards in it, draw three cards instead."
     ]
    }
   },
@@ -1864,9 +1750,6 @@
     "Hedonist's Trove": [
      "the engine can't yet do: You may play lands from among cards exiled with this enchantment."
     ],
-    "Murderous Compulsion": [
-     "the deck check never saw this work: Destroy target tapped creature."
-    ],
     "Nightshade Assassin": [
      "the deck check never saw this work: If you do, target creature gets -X/-X until end of turn.",
      "the engine can't yet do: When this creature enters, you may reveal X black cards in your hand."
@@ -1880,9 +1763,6 @@
     ],
     "Soul of Innistrad": [
      "the deck check never saw this work: {3}{B}{B}, Exile this card from your graveyard: Return up to three target creature cards from your graveyard to your hand."
-    ],
-    "Squee, Goblin Nabob": [
-     "the deck check never saw this work: At the beginning of your upkeep, you may return this card from your graveyard to your hand."
     ],
     "Wildfire Devils": [
      "the deck check never saw this work: Copy that card.",
@@ -1924,9 +1804,6 @@
   "precon-bumbleflower-grouphug": {
    "hash": "09e31a193bb7c4145bcf07b123635fc5061af12c",
    "problems": {
-    "Coiling Oracle": [
-     "the deck check never saw this work: Otherwise, put that card into your hand."
-    ],
     "Communal Brewing": [
      "the deck check never saw this work: When this enchantment enters, any number of target opponents each draw a card.",
      "the deck check never saw this work: Whenever you cast a creature spell, that creature enters with X additional +1/+1 counters on it, where X is the number of ingredient counters on this enchantment."
@@ -1985,9 +1862,6 @@
     "Gary Clone": [
      "the engine can't yet do: Squad {2} (As an additional cost to cast this spell, you may pay {2} any number of times. When this creature enters, create that many tokens that are copies of it.) Whenever this creature attacks, each creature you control named Gary Clone gets +1/+0 until end of turn."
     ],
-    "Keeper of the Accord": [
-     "the deck check never saw this work: At the beginning of each opponent's end step, if that player controls more creatures than you, create a 1/1 white Soldier creature token."
-    ],
     "Lethal Scheme": [
      "the deck check never saw this work: Destroy target creature or planeswalker.",
      "the deck check never saw this work: Each creature that convoked this spell connives."
@@ -2045,9 +1919,6 @@
      "the engine can't yet do: As this enchantment enters, choose two players.",
      "the engine can't yet do: As this enchantment enters, choose two players. If a source controlled by one of the chosen players would deal damage to the other chosen player or a permanent that player controls, that source deals double that damage to that player or permanent instead."
     ],
-    "Dormant Volcano": [
-     "the deck check never saw this work: When this land enters, sacrifice it unless you return an untapped Mountain you control to its owner's hand."
-    ],
     "Goblin Welder": [
      "the deck check never saw this work: If both targets are still legal as this ability resolves, that player simultaneously sacrifices the artifact and returns the artifact card to the battlefield.",
      "the deck check never saw this work: {T}: Choose target artifact a player controls and target artifact card in that player's graveyard."
@@ -2066,9 +1937,6 @@
      "the deck check never saw this work: Destroy target nonbasic land you don't control and target nonbasic land of an opponent's choice you don't control.",
      "the deck check never saw this work: Volcanic Offering deals 7 damage to target creature you don't control and 7 damage to target creature of an opponent's choice you don't control.",
      "the engine can't yet do: Destroy target nonbasic land you don't control and target nonbasic land of an opponent's choice you don't control."
-    ],
-    "Warmonger Hellkite": [
-     "the deck check never saw this work: {1}{R}: Attacking creatures get +1/+0 until end of turn."
     ]
    }
   },
@@ -2089,23 +1957,13 @@
     "Fealty to the Realm": [
      "the engine can't yet do: The monarch controls enchanted creature."
     ],
-    "Grey Host Reinforcements": [
-     "the deck check never saw this work: When this creature enters, exile target player's graveyard."
-    ],
     "Increasing Devotion": [
      "the deck check never saw this work: If this spell was cast from a graveyard, create ten of those tokens instead."
-    ],
-    "Selfless Squire": [
-     "the deck check never saw this work: Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature.",
-     "the engine can't yet do: Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature."
     ],
     "Sunset Revelry": [
      "the deck check never saw this work: If an opponent controls more creatures than you, create two 1/1 white Human creature tokens.",
      "the deck check never saw this work: If an opponent has more cards in hand than you, draw a card.",
      "the deck check never saw this work: If an opponent has more life than you, you gain 4 life."
-    ],
-    "Weathered Wayfarer": [
-     "the deck check never saw this work: {W}, {T}: Search your library for a land card, reveal it, put it into your hand, then shuffle."
     ]
    }
   },
@@ -2200,9 +2058,6 @@
     "Predatory Impetus": [
      "the deck check never saw this work: Enchanted creature gets +3/+3, must be blocked if able, and is goaded."
     ],
-    "Primal Empathy": [
-     "the deck check never saw this work: At the beginning of your upkeep, draw a card if you control a creature with the greatest power among creatures on the battlefield."
-    ],
     "Rashmi, Eternities Crafter": [
      "the deck check never saw this work: You may cast it without paying its mana cost if it's a spell with lesser mana value.",
      "the engine can't yet do: You may cast it without paying its mana cost if it's a spell with lesser mana value."
@@ -2210,9 +2065,6 @@
     "Ravenous Gigantotherium": [
      "the deck check never saw this work: Each of those creatures deals damage equal to its power to this creature.",
      "the deck check never saw this work: When this creature enters, it deals X damage divided as you choose among up to X target creatures, where X is its power."
-    ],
-    "Rupture Spire": [
-     "the deck check never saw this work: When this land enters, sacrifice it unless you pay {1}."
     ],
     "Strength of the Tajuru": [
      "the deck check never saw this work: Choose target creature, then choose another target creature for each time this spell was kicked.",
@@ -2243,9 +2095,6 @@
     ],
     "Den Protector": [
      "the deck check never saw this work: When this creature is turned face up, return target card from your graveyard to your hand."
-    ],
-    "Dusk // Dawn": [
-     "the deck check never saw this work: Return all creature cards with power 2 or less from your graveyard to your hand."
     ],
     "Duskana, the Rage Mother": [
      "the deck check never saw this work: When Duskana enters, draw a card for each creature you control with base power and toughness 2/2.",
@@ -2503,10 +2352,6 @@
     "Redemption Arc": [
      "the deck check never saw this work: Enchanted creature has indestructible and is goaded.",
      "the deck check never saw this work: {1}{W}: Exile enchanted creature."
-    ],
-    "Selfless Squire": [
-     "the deck check never saw this work: Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature.",
-     "the engine can't yet do: Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature."
     ],
     "Soul Snare": [
      "the deck check never saw this work: {W}, Sacrifice this enchantment: Exile target creature that's attacking you or a planeswalker you control."

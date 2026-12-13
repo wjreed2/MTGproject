@@ -713,6 +713,7 @@ class Game {
         }
         if (STATIC_MOOT.has(e.op) || (e.op === 'restriction' && d.notCreatureWhile)) continue;
         if (e.op === 'attach' && /^enchant /i.test(String(e.text || rec.a.text || '').trim())) continue;     // what it enchants: chosen as it resolves
+        if (e.op === 'branch' && e.rdBy) continue;   // T171: a branch another reader's record plays (read/branch.js: Necromancy's late-cast sacrifice is its flash grant's)
         if (e.op === 'cost_reduction' && !rec.a.applies_to && !(e.target && e.target.object) && (RC.read(e, rec.a, d).scope === 'spells' || RC.read(e, rec.a, d).scope === 'self')) continue;
         if (e.op === 'cost_reduction' && RC.read(e, rec.a, d).by === 'free_once') continue;   // its "once each turn" is Game#freeOnceSrc's
         if (e.op === 'cost_reduction' && RC.read(e, rec.a, d).by === 'monolith') continue;   // T105: its "once each turn" is Game#monolithKey's
@@ -1115,7 +1116,7 @@ class Game {
     if (obj.escaped && to !== 'stack' && to !== 'battlefield') obj.escaped = false;   // a new object: it no longer "escaped"
     if (from === 'graveyard' && to !== 'graveyard') { const ow = [this].concat(this.table ? this.table.games : []).find(h => h.you.graveyard.includes(obj)); if (ow) ow.turnLog('leftGy').push({ def: obj.def }); obj.leftGyOf = ow || null; }   // P33b: "if a card left your graveyard this turn"
     if (from === 'graveyard' && to !== 'graveyard') { obj.gyCastUntil = 0; obj.gyAdvUntil = 0; }                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
-    if (from === 'exile' && to !== 'exile') { obj.warpedAt = null; obj.exiledWith = null; obj.playableUntil = 0; obj.playMore = 0; obj.exiledFaceDown = false; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
+    if (from === 'exile' && to !== 'exile') { obj.warpedAt = null; obj.exiledWith = null; obj.playableUntil = 0; obj.playMore = 0; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     // A finality counter (122.1h): "If this permanent would be put into a graveyard from the battlefield, exile it instead."
     if (from === 'battlefield' && to === 'graveyard' && obj.counters && obj.counters.finality > 0) { this.note(`    ${obj.def.name} is exiled instead (finality counter)`); to = 'exile'; }
@@ -6813,6 +6814,8 @@ class Game {
       if (!fizzled && !this.over) this.armLater(obj, null, ctx, 'post');   // "whenever … this turn" triggers the spell makes (603.7c; Surge to Victory)
       if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
       // An adventure that resolved: the card waits in exile, and its creature half may be cast from there.
+      // T146: an Omen spell (the back half's subtype) is shuffled into its owner's library instead of going on an adventure.
+      if (info.mode === 'back' && obj.def.layout === 'adventure' && obj.zone === 'stack' && !fizzled && d !== obj.def && [].concat(d.subtypes || []).includes('Omen')) { this.move(obj, 'library'); this.shuffle(this.you.library); this.note(`    ${d.name} is shuffled into ${this.name}'s library (Omen)`); }
       if (info.mode === 'back' && obj.def.layout === 'adventure' && obj.zone === 'stack' && !fizzled) { this.note(`    ${obj.def.name} goes on an adventure (castable from exile)`); this.move(obj, 'exile'); obj.onAdventure = true; }
       // Paradigm: exile it; from the next turn on, a free copy at the start of each first main phase.
       const paradigm = d.keywords.has('paradigm') && !fizzled;
@@ -9431,12 +9434,9 @@ const K2_WRONG = {
   // K7d: found while verifying craft
   'Visage of Dread // Dread Osseosaur': '"You choose an artifact or creature card from it. That player discards that card": the opponent discards a card of their own choice, of any type',
   // C1 (card-pass tables built from the card's text): parts that now run in the card pass but do the wrong thing (kernel scenarios)
-  'Two-Handed Axe // Sweeping Cleave': '"Whenever equipped creature attacks, double its power until end of turn": the equipped creature\'s power is not doubled',
-  'Super State': '"Enchanted creature has base power and toughness 9/9": not applied; "it deals that much damage to each other opponent": the damaged opponent is dealt it again',
   'Firion, Wild Rose Warrior': '"Whenever a nontoken Equipment you control enters, create a token that\'s a copy of it …": no token is made',
   'Sokenzan, Crucible of Defiance': '"Create two 1/1 colorless Spirit creature tokens. They gain haste until end of turn.": the Spirits do not gain haste',
   'Echoing Assault': '"Create a token that\'s a copy of that creature, except it\'s 1/1": a full-size copy is made as well as a 1/1 one',
-  'Stormshriek Feral // Flush Out': '"(Then shuffle this card into its owner\'s library.)": Flush Out is exiled as an adventure instead',
   // K7b (harmonize cards): sentences other than harmonize that the kernel does not play right
   'Winternight Stories': '"Then discard two cards unless you discard a creature card": the choice is made as the spell is cast (a mode), before the three cards are drawn; it is the player\'s choice on resolution, after drawing',
   'Viewpoint Synchronization': '"Search your library for up to three basic land cards … Put two of them onto the battlefield tapped and the other into your hand": six lands are found (three to hand, then two to the battlefield, then one more to hand)',

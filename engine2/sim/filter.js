@@ -1673,6 +1673,7 @@ function evalRd(g, rd, ctx, src) {
         : rd.v === 'exiled' ? (ctx.exiled || ctx.removedAll ? (ctx.exiled || []).concat((ctx.removedAll || []).filter(o => o.zone === 'exile' && !(ctx.exiled || []).includes(o))) : ctx.exiledWay && ctx.exiledWay.length ? ctx.exiledWay : null)   // (T18: an exile form that records only exiledWay, Agatha's Soul Cauldron's target card from a graveyard)
         : rd.v === 'revealed' ? ctx.revealed : rd.v === 'sacrificed' ? ctx.sacrificedAll : rd.v === 'damaged' ? ctx.dealtTo
         : rd.v === 'countered_ab' ? ctx.counteredAb : rd.v === 'entered' ? ctx.enteredWay
+        : rd.v === 'returned' ? (ctx.removedAll || ctx.last ? [...new Set([].concat(ctx.removedAll || [], ctx.last || []))].filter(o => o && o.def && o.zone === 'hand' && !(rd.other && o === (src || ctx.src))) : null)   // T171 (Arid Archway)
         : rd.v === 'put' ? (ctx.enteredWay || ctx.putWay || ctx.last ? [].concat(ctx.enteredWay || ctx.putWay || ctx.last).filter(o => o && o.def && o.zone === 'battlefield') : null) : null;   // T97: "is put onto the battlefield this way"    // P33h: the permanents whose abilities the counter before countered
       if (!rec) return ctx.prevDid === false ? false : undefined;   // the step did nothing; no record at all: unread at use
       const RDI = require('./read/discard');
@@ -1967,6 +1968,7 @@ function evalRd(g, rd, ctx, src) {
     case 'own_exile': return g.you.exile.length > 0;
     case 'self_zone': { const nm = lc(src && src.def && src.def.name); if (!src || !(nm === rd.name || nm.split(',')[0] === rd.name)) return undefined; return rd.zones.includes(src.zone) && (rd.zones.includes('battlefield') && src.zone === 'battlefield' ? (src.home || g) === g : true); }
     case 'any_hand_empty': return (g.table ? g.table.games.filter(h => !h.over && !h.dead) : [g]).some(h => h.you.hand.length === 0);
+    case 'any_gy': return (g.table ? g.table.games : [g]).some(h => h.you.graveyard.length >= rd.n);   // T167: any player's graveyard
     case 'exile_count': return (g.table ? g.table.games : [g]).reduce((k, h) => k + h.you.exile.length, 0) >= rd.n;
     case 'x_library': {   // Thassa's Oracle (devotion as X)
       if (ctx && ctx.x != null) return ctx.x >= g.you.library.length;
@@ -2075,7 +2077,7 @@ function condition(g, cond, ctx) {
   const mm = /^([a-z0-9_+\/]+)(>=|<=|==|=|>|<)(\d+)$/.exec(metric);
   // (T27: the data's metric counts the caster's own; a reading that names another player ("if its controller has three or
   // more poison counters", Bring the Ending) is evaluated from its words)
-  if (mm && !(RB.read(cond) && (RB.read(cond).k === 'poison' || RB.read(cond).k === 'that_pl'))) {   // (T79: the metric counts the caster's own hand / life; 'that player has …' is another player's (Davriel, Misers' Cage))
+  if (mm && !(RB.read(cond) && (RB.read(cond).k === 'poison' || RB.read(cond).k === 'that_pl' || RB.read(cond).k === 'any_gy'))) {   // (T79: the metric counts the caster's own hand / life; 'that player has …' is another player's (Davriel, Misers' Cage))
     const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   { const rd = RB.read(cond); if (rd && rd.k !== 'text') { const r = evalRd(g, rd, ctx, src); if (r !== undefined) return r; } }
   // The rest of the wordings: read/branch.js matched each of its WORDS patterns once (RB.words); W(i) is pattern i's match.
@@ -2327,7 +2329,12 @@ function condition(g, cond, ctx) {
   {
     const about = (ctx && ctx.obj) || (ctx && ctx.evt && ctx.evt.obj) || src;
     const cl = W(113);
-    if (cl && about) return (about.def.colors || []).includes({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cl[1]]);
+    // T167: "Destroy target permanent if it's blue" (Pyroblast), "Destroy target creature if it's white" (Soul Rend), "put a
+    // +1/+1 counter on equipped creature if it's red" (Ring of Valkas): with no event object, "it" is the card the effect just
+    // handled, the one object it targets, or the permanent the source is attached to, never the spell or Equipment itself
+    const pk = ctx && ctx.picked ? [...new Set([...ctx.picked.values()].flat().map(o => (o && o.def ? o : o && o.obj && o.obj.def ? o.obj : null)).filter(Boolean))] : [];
+    const cAbout = (ctx && ctx.obj) || (ctx && ctx.evt && ctx.evt.obj) || (ctx && ctx.last && ctx.last[0] && ctx.last[0].def ? ctx.last[0] : null) || (pk.length === 1 ? pk[0] : null) || (src && src.attachedTo && src.attachedTo.def ? src.attachedTo : null) || src;
+    if (cl && cAbout) return (cAbout.def.colors || []).includes({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cl[1]]);
     if (!!W(114)) return !!(about && about.attacking);
     // "If it's a creature card" / "if it was a permanent card": the card this effect just handled.
     const it = (ctx && ctx.last && ctx.last[0]) || about;
