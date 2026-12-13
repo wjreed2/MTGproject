@@ -2321,7 +2321,12 @@ function condition(g, cond, ctx) {
   {
     const about = (ctx && ctx.obj) || (ctx && ctx.evt && ctx.evt.obj) || src;
     const cl = W(113);
-    if (cl && about) return (about.def.colors || []).includes({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cl[1]]);
+    // T167: "Destroy target permanent if it's blue" (Pyroblast), "Destroy target creature if it's white" (Soul Rend), "put a
+    // +1/+1 counter on equipped creature if it's red" (Ring of Valkas): with no event object, "it" is the card the effect just
+    // handled, the one object it targets, or the permanent the source is attached to, never the spell or Equipment itself
+    const pk = ctx && ctx.picked ? [...new Set([...ctx.picked.values()].flat().map(o => (o && o.def ? o : o && o.obj && o.obj.def ? o.obj : null)).filter(Boolean))] : [];
+    const cAbout = (ctx && ctx.obj) || (ctx && ctx.evt && ctx.evt.obj) || (ctx && ctx.last && ctx.last[0] && ctx.last[0].def ? ctx.last[0] : null) || (pk.length === 1 ? pk[0] : null) || (src && src.attachedTo && src.attachedTo.def ? src.attachedTo : null) || src;
+    if (cl && cAbout) return (cAbout.def.colors || []).includes({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cl[1]]);
     if (!!W(114)) return !!(about && about.attacking);
     // "If it's a creature card" / "if it was a permanent card": the card this effect just handled.
     const it = (ctx && ctx.last && ctx.last[0]) || about;
