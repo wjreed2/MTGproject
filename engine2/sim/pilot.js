@@ -1202,7 +1202,9 @@ function makePilot(options) {
           // Worth it only to re-use a tapped creature's tap ability (Krenko + Thousand-Year Elixir).
           const f = effs[0].target && effs[0].target.object;
           if (!f || !(f.types || []).some(t => /creature|permanent/.test(t))) continue;
-          if (!g.bf.some(o => o !== obj && o.tapped && g.isCreature(o) && hasTapAbility(g, o) && F.matches(g, f, o, obj))) continue;
+          if (!g.bf.some(o => o !== obj && o.tapped && g.isCreature(o) && reuseTap(g, o) && F.matches(g, f, o, obj))) continue;
+          // T205: a per-turn guard as well: the same untap-only ability twice a turn at most, so no pair of untappers can cycle.
+          if (untapUses(g, obj, rec) >= 2) continue;
         }
         let v = isAttach ? 2 : effects.estimate(g, effs, { src: obj });
         if (v <= 0 || !effects.graveyardReady(g, effs, { src: obj })) continue;
@@ -1227,6 +1229,12 @@ function makePilot(options) {
     }
     return out;
   }
+  // T205: a tap ability worth untapping for: an untap-only one (Kiora's Follower) is not, two of them would untap each other forever.
+  const reuseTap = (g, o) => o.def.activated.some(r => r.a.cost && r.a.cost.tap && !(r.a.effects || []).every(e => e.op === 'untap') && effects.estimate(g, r.a.effects, { src: o }) > 0)
+    || (ex('swarm') && o.def.manaAbilities.some(r => r.a.cost && r.a.cost.tap));
+  // T205: how often an untap-only ability was used this turn (kept off the game objects; reset each turn); bump adds one.
+  const untapLog = new WeakMap();
+  const untapUses = (g, o, rec, bump) => { let u = untapLog.get(o); if (!u || u.k !== g.turnKey) untapLog.set(o, u = { k: g.turnKey, n: {} }); return (u.n[rec.idx] = (u.n[rec.idx] || 0) + (bump ? 1 : 0)); };
   const hasTapAbility = (g, o) => o.def.activated.some(r => r.a.cost && r.a.cost.tap && effects.estimate(g, r.a.effects, { src: o }) > 0)
     || (ex('swarm') && o.def.manaAbilities.some(r => r.a.cost && r.a.cost.tap));
   const canAttack = (g, o) => !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && (!g.hasKw(o, 'defender') || g.defenderMayAttack(o)) && !o.def.cantAttack && !o.pacified && !g.hasKw(o, 'cant_attack') && !(g.cardAttackWhy && g.cardAttackWhy(o));   // P44d: printed rules
@@ -1610,7 +1618,9 @@ function makePilot(options) {
       const acts = abilityOptions(g);
       if (acts.length) {
         acts.sort((a, b) => b.v - a.v);
-        g.activate(acts[0].obj, acts[0].rec, acts[0].info);
+        const a0 = acts[0];
+        if (a0.rec.a.effects && a0.rec.a.effects.length && a0.rec.a.effects.every(e => e.op === 'untap')) untapUses(g, a0.obj, a0.rec, true);
+        g.activate(a0.obj, a0.rec, a0.info);
         continue;
       }
       { const un = g.unlockOptions()[0]; if (un) { g.unlock(un); continue; } }
