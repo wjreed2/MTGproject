@@ -6218,7 +6218,14 @@ class Game {
     }
     if (info.fullCost) obj.targetIf = null;   // paid in full: any target (spellCost targetIf)
     this.noteFlashCast(obj);
-    const castFrom = obj.zone;   // hand, graveyard, library, exile, command — "whenever you cast a spell from your graveyard" cares
+    // T183: another player's graveyard card cast with a permission to cast from any graveyard (Game#castFromOptions anyGy): held
+    // on its owner's side with a stand-in in this player's exile (Game#borrow), cast from the graveyard
+    let foreignGy = false;
+    if (obj.home && obj.home !== this && obj.zone === 'graveyard' && obj.home.you.graveyard.includes(obj)) {
+      const h = obj.home, p = this.borrow(h, obj, 'quiet'); if (!p) return;
+      this.note(`    ${obj.def.name} from ${h.name}'s graveyard`); obj = p; foreignGy = true;
+    }
+    const castFrom = foreignGy ? 'graveyard' : obj.zone;   // hand, graveyard, library, exile, command — "whenever you cast a spell from your graveyard" cares
     if (info.mode === 'granted' && info.grant) { if (info.grant.once) info.grant.src.grantKey = this.turnKey; this.note(`    ${info.grant.src.def.name}: ${obj.def.name} cast for ${info.grant.cost.life ? info.grant.cost.life + ' life' : info.grant.cost.raw || 'its other cost'} rather than its mana cost`); }
     const realName = obj.def.name;
     if (info.mode === 'facedown') this.putFaceDown(obj, info.morph);
@@ -6302,7 +6309,8 @@ class Game {
     // from it ahead), not with every ability of a permanent that paid (Cavern of Souls' {C} makes nothing uncounterable)
     const grants = new Map();
     for (const x of (info.plan && info.plan.spentUnits) || []) if (x.grant && !grants.has(x.grant)) { const from = x.src != null ? this.bf.find(o => o.id === x.src) : x.u && x.u.from; grants.set(x.grant, from && from.def ? from.def.name : 'its'); }
-    for (const [gr, nm] of grants) { const src = { def: { name: nm } }; if (gr && (gr.any || obj.def.types.has(gr.on) || (gr.on2 && obj.def.types.has(gr.on2))) && (!gr.sub || (obj.def.subLc || []).includes(gr.sub))) { if (gr.kw === 'uncounterable') { obj.uncounterable = true; this.note(`    ${obj.def.name} can't be countered (${src.def.name}'s mana)`); } else (obj.manaKw = obj.manaKw || []).push(gr.kw); } }   // T23 two types / uncounterable; T25 a subtype
+    obj.cmdCounterMana = null;
+    for (const [gr, nm] of grants) { const src = { def: { name: nm } }; if (gr && gr.commander) { if (gr.kw === 'cmd_counters' && obj.isCommander && !obj.castCopy) obj.cmdCounterMana = { counter: gr.counter, src: nm }; continue; } if (gr && (gr.any || obj.def.types.has(gr.on) || (gr.on2 && obj.def.types.has(gr.on2))) && (!gr.sub || (obj.def.subLc || []).includes(gr.sub))) { if (gr.kw === 'uncounterable') { obj.uncounterable = true; this.note(`    ${obj.def.name} can't be countered (${src.def.name}'s mana)`); } else (obj.manaKw = obj.manaKw || []).push(gr.kw); } }   // T23 two types / uncounterable; T25 a subtype
     obj.spentAs = info.mode === 'free' && !obj.paidAs ? [] : this.settleSpent(obj, info.plan, info.cost);     // "if {G} was spent to cast this spell" (filter.js)
     obj.phyLife = info.mode === 'free' && !obj.paidAs ? 0 : ((info.cost && info.cost.phy) || []).length;   // Phyrexian symbols paid with life (compleated, 702.150a)
     this.notePlayFrom(castFrom, true);
@@ -6440,6 +6448,8 @@ class Game {
     // marks the card as it is chosen; the costs are paid here, after the mana, 601.2g-h)
     { const px = obj.gyExtraGrant; obj.gyExtraGrant = null; if (px && castFrom === 'graveyard') { if (this.gyExtraOk(obj, px.parts)) { this.note(`    ${px.src.def.name}: casting ${d.name} from the graveyard`); this.payGyExtra(obj, px.parts); } else this.skip(px.src.def.name, 'cast from the graveyard: the extra costs could not be paid as ' + d.name + ' was cast'); } }
     if (info.mode === 'command' || (COMMAND_MODES.has(info.mode) && castFrom === 'command')) { this.you.commanderCasts++; obj.cmdCasts = (obj.cmdCasts || 0) + 1; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
+    // T183: Opal Palace's mana paid for your commander (read/add_mana.js grant 'cmd_counters'): it enters with that many more counters
+    if (obj.cmdCounterMana) { const cm = obj.cmdCounterMana; obj.cmdCounterMana = null; const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts; if (n > 0) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : null); c[cm.counter] = (c[cm.counter] || 0) + n; obj.castCounters = { key: this.turnKey, c, src: cm.src }; } }
     obj.kicked = info.kicks || 0; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.offspringPaid = !!(d.opt && d.opt.offspring && info.offspring); obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0; if (castFrom === 'exile') obj.exileCasts = (obj.exileCasts || 0) + 1;   // ("until this card is cast from exile": effects.js mana_target)
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
     // effect coverage: "Kicker {G} (You may pay an additional {G} as you cast this spell.)" — that line is done here, when the kicker is paid
@@ -7765,9 +7775,11 @@ class Game {
     const now = this.table ? this.table.turnId() : this.turnKey;
     for (const p of this.gyOneTurn || []) {
       if (p.used || p.seq !== this.turnSeq || p.key !== now) continue;
-      for (const o of this.you.graveyard) {
-        if (o.def.isLand || (p.kinds ? !p.kinds.some(w => o.def.types.has(w) || o.def.subLc.includes(w)) : !F.matches(this, p.f, o, p.src))) continue;
+      const gys = p.anyGy && this.table ? this.table.games.filter(h => !h.eliminated).flatMap(h => h.you.graveyard) : this.you.graveyard;   // T183: "from any graveyard"
+      for (const o of gys) {
+        if (o.def.isLand || out.some(x => x.obj === o) || (p.kinds ? !p.kinds.some(w => o.def.types.has(w) || o.def.subLc.includes(w)) : !F.matches(this, p.f, o, p.src))) continue;
         const info = this.castable(o, 'hand');
+        if (info && p.exileAfter) info.exileAfter = true;
         if (info) out.push({ obj: o, info, mark: () => { if (!p.many) p.used = true; } });   // P15e: "Zombie spells" (many): any number
       }
     }

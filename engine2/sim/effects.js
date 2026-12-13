@@ -5498,8 +5498,8 @@ const OPS = {
       case 'gy_one_turn': {
         // "You may cast a creature spell from your graveyard this turn" (Chainer): one card that fits, this turn, for its cost
         if (ctx.announcing) return false;
-        (g.gyOneTurn = g.gyOneTurn || []).push({ seq: g.turnSeq, key: g.table ? g.table.turnId() : g.turnKey, f: ff, src: ctx.src, used: false, many: !!rd.many, kinds: rd.kinds || null });   // P15e: many / kinds (Liliana, Untouched by Death)
-        g.note(`    may cast a spell from the graveyard this turn`);
+        (g.gyOneTurn = g.gyOneTurn || []).push({ seq: g.turnSeq, key: g.table ? g.table.turnId() : g.turnKey, f: ff, src: ctx.src, used: false, many: !!rd.many, kinds: rd.kinds || null, anyGy: !!rd.anyGy, exileAfter: !!rd.exileAfter });   // (T183: anyGy / exileAfter, The Great Work)   // P15e: many / kinds (Liliana, Untouched by Death)
+        g.note(rd.anyGy ? `    may cast ${(rd.kinds || []).join(' and ')} spells from any graveyard this turn` : `    may cast a spell from the graveyard this turn`);
         return true;
       }
     }

@@ -80,6 +80,7 @@ function durOf(w, at, e) {
   return null;
 }
 
+const ANY_GY_EXILE = /\bif a spell cast this way would be put into a graveyard, exile it instead\b/;
 function listOf(effs, out) {
   for (const e of effs || []) { if (!e || typeof e !== 'object') continue; out.push(e); listOf(e.sub, out); listOf([].concat(e.then || []), out); listOf([].concat(e.else || []), out); if (e.modes && e.modes.options) for (const o of e.modes.options) listOf([].concat(o), out); }
   return out;
@@ -345,6 +346,16 @@ function classify(e, rd, w, at, def, a) {
   if (from === 'graveyard' && !rd.free && /^you may cast an? ([a-z ]+?) spell from your graveyard this turn\.?$/.test(w)) { rd.form = 'gy_one_turn'; return; }
   // P15e: "You may cast Zombie spells from your graveyard this turn" (Liliana, Untouched by Death): any number this turn, each
   // a card of those types or subtypes (`kinds`), for its cost, as its type allows
+  // T183: "Until end of turn, you may cast instant and sorcery spells from any graveyard. If a spell cast this way would be put
+  // into a graveyard, exile it instead." (The Great Work): any number this turn from every player's graveyard (anyGy; Game#cast
+  // borrows another player's card as it is cast), each exiled instead of going to a graveyard (exileAfter: the sibling branch)
+  { const gx = /^until end of turn, you may cast ([a-z]+(?: and [a-z]+)?) spells from any graveyard$/.exec(w);
+    if (gx && from === 'graveyard' && !rd.free) {
+      rd.form = 'gy_one_turn'; rd.many = true; rd.kinds = gx[1].split(' and '); rd.anyGy = true;
+      rd.exileAfter = ANY_GY_EXILE.test(at);
+      if (rd.exileAfter) for (const x of listOf(a && a.effects, [])) if (x.op === 'branch' && x.condition && ANY_GY_EXILE.test(lc(x.text))) { try { Object.defineProperty(x, 'rdBy', { value: 'play_from_zone', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ } }
+      return;
+    } }
   { const ga = /^you may cast ([a-z]+(?: and [a-z]+)?) spells from your graveyard this turn$/.exec(w);
     if (ga && from === 'graveyard' && !rd.free) { rd.form = 'gy_one_turn'; rd.many = true; rd.kinds = ga[1].split(' and '); return; } }
   // P15b: "Mill a card. You may play that card this turn." (Tablet of Discovery, Ark of Hunger): the cards just put into the
