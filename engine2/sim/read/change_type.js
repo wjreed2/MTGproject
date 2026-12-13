@@ -377,9 +377,9 @@ function readAbility(a, def) {
     for (const idx of order) {
       let c = sents[idx];
       // "If it isn't a Vehicle, it has …": only a permanent that is not one gets the change (checked as it resolves)
-      const unl = /^if it isn't an? ([a-z]+), /i.exec(c); if (unl) c = c.slice(unl[0].length);
+      const unl = /^if (?:it|the token) isn't an? ([a-z]+), /i.exec(c); if (unl) c = c.slice(unl[0].length);   // (T181: 'the token' just created, Ultron)
       if (sents[idx + 1] && /^(it|that|they)('s|'re| is| are) still\b/i.test(sents[idx + 1])) c = c.replace(/[.]+$/, '') + ', ' + sents[idx + 1];
-      if (used.has(idx)) { const first = used.get(idx); if (first.rd && first.rd.form === 'shape') { put(e, { form: 'part', of: first, _t: T }); done = true; break; } continue; }
+      if (used.has(idx)) { const first = used.get(idx); if (first.rd && first.rd.form === 'shape') { put(e, Object.assign({ form: 'part', of: first, _t: T }, first.rd.condRead && e.condition && first.condition && lc(e.condition.text) === lc(first.condition.text) ? { condRead: true } : {})); done = true; break; } continue; }
       const offBf = /\s+and land cards you own that aren'?t on the battlefield\b/i.exec(c); if (offBf) c = c.replace(offBf[0], '');
       // T22: "Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types" (Swift Reconfiguration): the
       // crew is the grant_keyword effect beside it (the same words); the type change is this one
@@ -418,6 +418,9 @@ function readAbility(a, def) {
       if (offBf) { r.sp.offBfLands = true; if (r.scope.k === 'each') r.scope = Object.assign({}, r.scope, { filter: { types: ['land'], controller: 'you', all: null }, whose: 'you' }); }
       if (unl) { if (r.scope.k !== 'it' || r.dur.k === 'static') { firstWords = firstWords || sents[idx]; used.delete(idx); continue; } r.sp.unlessIs = lc(unl[1]); }
       // the effect's condition in the card data is these words: the reader has them (the handler's condition gate stands aside)
+      // T181: the quoted mana ability the shape itself gives ('... loses all land types and abilities and has "{T}: Add {C}."',
+      // Ultima: sp.mana), filed beside it as a grant_ability with those words: the shape's (layers.js), not a second grant
+      if ((r.sp.mana || []).length) for (const x of sibs) if (x !== e && x.op === 'grant_ability' && !x.rdBy && new RegExp('^\\{t\\}: add ' + r.sp.mana.map(u => '\\{' + u.toLowerCase() + '\\}').join('') + '\\.?$').test(lc(x.text).trim())) { try { Object.defineProperty(x, 'rdBy', { value: 'change_type', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } }
       put(e, Object.assign({ form: 'shape', scope: r.scope, dur: r.dur, sp: r.sp, _t: T }, e.condition && (unl || r.dur.k === 'while_counter') ? { condRead: true } : {})); done = true; break;
     }
     if (!done && byWhole) { put(e, { form: 'by', by: byWhole[1], _t: T }); continue; }

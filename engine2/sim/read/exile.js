@@ -131,7 +131,7 @@ function classify(e, rd, w, at, def, a) {
   if (!rd.until && [wn, cn].some(x => /\buntil an opponent becomes the monarch$/.test(x))) { rd.until = 'monarch_opp'; if (/^until an opponent becomes the monarch$/.test(cn)) rd.condRead = true; }
   rd.marks = !!facts.marks;
   rd.link = facts.link || null;
-  rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b/.test(w);
+  rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b(?! and control)/.test(w);   // (T181: 'you own and control' is the filter's, filter.js)
   if (e.target && e.target.n_targets) rd.n = e.target.n_targets;
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {});
     // P35f (detector, wrong WHO): "from defending player's graveyard" read as your own graveyard (Rysorian Badger): a gap
