@@ -1228,7 +1228,10 @@ function setRetarget(g, pick) {
   if (!isPlayerAim(to)) ig.becameTargets([to], it.kind === 'spell' ? it.obj : null, c);   // the new target becomes a target of that spell or ability
 }
 /** "Permanents you control gain hexproof" (Surge of Salvation): every permanent of the filter, not only creatures. */
-const permWide = e => { const f = e && e.target && e.target.object; return !!(f && f.all && (f.types || []).map(x => String(x).toLowerCase()).includes('permanent')); };
+// T156: also a TARGETED keyword grant whose object names only noncreature permanent types ("Target permanent gains hexproof and
+// indestructible", Blacksmith's Skill): a Sol Ring is a legal target, and the grant must land on it (before, creatures only: nothing)
+const permWide = e => { const f = e && e.target && e.target.object; const ts = ((f && f.types) || []).map(x => String(x).toLowerCase());
+  return !!(f && ts.length && (f.all ? ts.includes('permanent') : !ts.includes('creature') && ts.every(x => /^(permanent|artifact|enchantment|land|planeswalker|battle)$/.test(x)))); };
 /**
  * Where put_counter's counters go, for the forms whose "on what" the reader named (rd.onto): this permanent, the permanent
  * the trigger is about, what the effect before it targeted or made, or targets (chosen on the stack: a move's "second

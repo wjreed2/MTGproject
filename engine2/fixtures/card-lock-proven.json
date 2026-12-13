@@ -113,6 +113,16 @@
     "Court of Ire": { "test": "scripts/sim-part-t152-test.js", "why": "T152: at three seats: 7 to an opponent at my upkeep while the monarch, 2 when not, nothing at another player's upkeep." },
     "Elspeth, Sun's Champion": { "test": "scripts/sim-part-t152-test.js", "why": "T152: -7 at three seats: my creatures (and one that enters later) +2/+2 and flying, the opponent's not." },
     "Anger": { "test": "scripts/sim-part-t152-test.js", "why": "T152: at three seats: in my graveyard, my creatures have haste only once I control a Mountain; an opponent's do not." },
-    "Castle Embereth": { "test": "scripts/sim-part-t152-test.js", "why": "T152: at three seats: my creatures +1/+0, the opponent's not. Fixed a silent fault: the data's pump has no object and fell back to the source land (effects.js ownTargets 'creatures you control')." }
+    "Castle Embereth": { "test": "scripts/sim-part-t152-test.js", "why": "T152: at three seats: my creatures +1/+0, the opponent's not. Fixed a silent fault: the data's pump has no object and fell back to the source land (effects.js ownTargets 'creatures you control')." },
+    "Sunblast Angel": { "test": "scripts/sim-part-t156-test.js", "why": "T156: at three seats: on entering, every tapped creature dies (mine and the opponent's), an untapped one stays." },
+    "Land Tax": { "test": "scripts/sim-part-t156-test.js", "why": "T156: at three seats: at my upkeep with an opponent controlling more lands, three basic lands to hand; with no such opponent, nothing." },
+    "Emeria, the Sky Ruin": { "test": "scripts/sim-part-t156-test.js", "why": "T156: at three seats: at my upkeep with seven Plains a creature card returns from my graveyard to the battlefield; with five, nothing." },
+    "Court of Grace": { "test": "scripts/sim-part-t156-test.js", "why": "T156: at three seats: at my upkeep the monarch gets a 4/4 flying Angel, otherwise a 1/1 flying Spirit." },
+    "Might of the Meek": { "test": "scripts/sim-part-t156-test.js", "why": "T156: at three seats: trample and a card drawn; +1/+0 only while I control a Mouse." },
+    "Blacksmith's Skill": { "test": "scripts/sim-part-t156-test.js", "why": "T156: at three seats: hexproof and indestructible on a noncreature artifact and on creatures, +2/+2 only on an artifact creature. Fixed a silent fault on the way: a targeted grant on a noncreature permanent landed on nothing (effects.js permWide)." },
+    "Esper Sentinel": { "test": "scripts/sim-part-t156-test.js", "why": "T156: at three seats: an opponent's first noncreature spell draws me a card when they cannot pay {X} (X = its power), not when they pay; my own spell does nothing." },
+    "Court of Ambition": { "test": "scripts/sim-part-t156-test.js", "why": "T156: at three seats: at my upkeep each opponent with an empty hand loses 6 while I am the monarch, 3 when not." },
+    "Rakdos, Patron of Chaos": { "test": "scripts/sim-part-t156-test.js", "why": "T156: at three seats: at my end step the targeted opponent keeps its two nonland permanents and I draw two." },
+    "Selvala, Heart of the Wilds": { "test": "scripts/sim-part-t156-test.js", "why": "T156: at three seats: another creature entering with the greatest power draws its controller a card; a smaller one does not; Selvala's controller draws nothing." }
   }
 }
