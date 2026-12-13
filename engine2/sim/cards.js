@@ -199,6 +199,7 @@ function buildDef(entry) {
     }
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
     def.abilities = require('./read/branch').joinWhenYouDo(hoistIfYouDont(splitSpentRider(face.abilities || [])));   // (T126: a "When you do" filed as its own trigger)
+    { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];

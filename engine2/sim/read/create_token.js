@@ -248,7 +248,11 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (mod && mod.kind === 'mult') { rd.form = 'modify_until'; rd.mod = mod; rd.until = e.duration === 'eot' || /^until end of turn\b/.test(aw.replace(/^[^:]*:\s*/, '')) ? 'eot' : null; if (!rd.until) rd.unread = 'token replacement duration: ' + aw.slice(0, 80); return rd; }
   }
   // ── manifest / manifest dread / cloak filed as a token: a face-down 2/2 (701.40, 701.58) — play_from_zone's keyword path ──
-  if (!tok && /^(?:then )?(?:you )?(?:manifest dread|manifest|cloak)\b|^(?:the exiled card'?s owner |its controller |that player )?(?:manifests dread|manifests|cloaks)\b/.test(t)) { rd.form = 'manifest'; return rd; }
+  if (!tok && /^(?:then )?(?:you )?(?:manifest dread|manifest|cloak)\b|^(?:the exiled card'?s owner |its controller |that player )?(?:manifests dread|manifests|cloaks)\b/.test(t)) { rd.form = 'manifest';
+    // T202: "the exiled card's owner manifests dread" (Unidentified Hovership): that owner's library and battlefield (effects.js
+    // the linked exile's owner), manifest dread itself (701.62: two looked at, one manifested, the other to the graveyard)
+    if (/^the exiled card'?s owner manifests dread\b/.test(t)) { rd.who = 'exiled_owner'; rd.dread = true; }
+    return rd; }
   // ── Attractions (Unfinity, 701.51a, 717): opening puts the top card of the player's Attraction deck onto the battlefield.
   // No deck here has an Attraction deck (a Commander deck has none), so it does nothing (form 'attraction': the handler notes it)
   if (/^open an attraction\b/.test(t)) { rd.form = 'attraction'; return rd; }

@@ -87,7 +87,7 @@ function cardFacts(def) {
     // (T6: "Add one mana of any of the exiled cards' colors" (Pit of Offerings): the cards its enters ability exiled, 607.2a)
     marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bleaves the battlefield, each player returns to the battlefield all cards they own exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
     link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to the battlefield under (?:its|their) owner'?s'? control\b/.test(dt) ? 'return'
-      : /\bwhen this [a-z]+ leaves the battlefield, the exiled card'?s owner creates\b/.test(dt) ? 'owner_creates' : null,
+      : /\bwhen this [a-z]+ leaves the battlefield, the exiled card'?s owner (?:creates|manifests dread)\b/.test(dt) ? 'owner_creates' : null,   // (T202: "manifests dread", Unidentified Hovership)
   };
   try { Object.defineProperty(def, '_exileFacts', { value: f, enumerable: false, configurable: true }); } catch (_) {}
   return f;
@@ -308,6 +308,9 @@ function classify(e, rd, w, at, def, a) {
       : /\bthat player'?s graveyard\b/.test(w) ? 'that'
       : f.controller === 'opp' || /\ban opponent'?s graveyard\b/.test(w) ? 'opp'
       : /\bfrom a graveyard\b/.test(w) ? 'any' : 'you';                       // "a card from a graveyard": any player's, yours too
+    // T202: "choose a player at random. That player exiles an instant or sorcery card from their graveyard." (Wildfire Devils): a
+    // player (you included) chosen at random as it resolves (effects.js exilePlayers0 'random_player'), who chooses the card
+    if (/^choose a player at random\. that player exiles (?:a|an|one) [^.]*?\bfrom their graveyard$/.test(w)) return set('graveyard', { whose: 'random_player', whole: false, chooser: 'owner' });
     // P35f (detector): "up to one card of each card type" (Grime Gorger): the per-type choice is not read: a gap, not one card
     if (/\bcards? of each (?:card )?type\b/.test(w)) { rd.unread = w; return set('unread'); }
     const whole = !!f.all || /^exile (?:target player'?s|that player'?s|their|each opponent'?s|all|your) graveyards?$/.test(w) || /^each player exiles all\b/.test(w) || /^exile all\b/.test(w);

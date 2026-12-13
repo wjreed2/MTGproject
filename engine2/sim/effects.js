@@ -3566,6 +3566,11 @@ const OPS = {
         if (ctx.announcing) return false;
         const n = F.quantity(g, e.n, ctx, 1);
         if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'manifest amount');
+        if (rd.who === 'exiled_owner') {   // T202 (read/create_token.js): the owner of the card exiled with this permanent manifests dread
+          const lk = ((ctx.src && ctx.src.linkedExile) || []).filter(x => x.o.zone === 'exile' && (x.o.moves || 0) === x.moves).pop() || null;
+          if (!lk || !lk.h || lk.h.eliminated) { g.note('    no exiled card: nobody manifests'); return false; }
+          return manifestOf(lk.h, e, ctx, { dread: !!rd.dread });
+        }
         ctx.last = [];
         for (let i = 0; i < n && g.you.library.length; i++) { const o = g.manifest(null, false); if (o) ctx.last.push(o); }
         ctx.blinked = ctx.last.slice();               // put onto the battlefield: put_counter's "on it" (anaphor 'blinked')
@@ -7679,6 +7684,10 @@ function exilePlayers0(g, e, ctx, whose) {
   if (whose === 'you') return [g];
   if (whose === 'each_player') return [g].concat(living.map(p => p.game));
   if (whose === 'each_opponent') return living.map(p => p.game);
+  if (whose === 'random_player') {   // T202 (read/exile.js): any player, you too, at random (the game's rng), once per resolution
+    if (!ctx.randomPlayer) { const all = [g].concat(living.map(p => p.game)); ctx.randomPlayer = randomPick(g, all, 1)[0]; if (ctx.randomPlayer) g.note(`    ${cardName(ctx)}: chooses ${ctx.randomPlayer.name} at random`); }
+    return ctx.randomPlayer ? [ctx.randomPlayer] : [];
+  }
   if (whose === 'target_players') { if (!ctx.tpMulti || !ctx.tpMulti.has(e)) announceTargetPlayers(g, e, ctx, e.rd || {}); return (ctx.tpMulti.get(e) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp.game)); }   // T71
   const tp = ctx.tpPick && ctx.tpPick.get(e);
   if (tp && tp.self) return [g];

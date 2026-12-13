@@ -4,6 +4,11 @@
 //  - read/create_token.js + read/gain_life.js: "Choose an opponent. You and that player each create … / that player gains …"
 //    with both halves quoting their own words (Benevolent Offering): "that player" is the opponent chosen as it resolves
 //    (effects.js chooseOppNow; each "Choose an opponent." its own choice), never a target (a hexproof opponent can be chosen).
+//  - Reading-check holds proven or fixed: Biting-Palm Ninja (reveal as a reflexive verb: declining keeps the hand), Iron Mastiff (a d20
+//    per player being attacked, highest kept), Vial Smasher (an opponent at random, or their planeswalker), Espers to Magicite, Invasion
+//    of New Capenna (a sacrifice in the branch's condition before a reflexive trigger), Oath of Nissa (spend as any color), Paladin's
+//    Arms (one Hero; the lost Knight clause), Unidentified Hovership (the exiled card's owner manifests dread), Wildfire Devils (a
+//    player at random exiles from their own graveyard), Caves of Chaos Adventurer (only the dungeon branch is free).
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e; person-seat
 // rows (me human) where the rules give a choice.
 const path = require('path');
@@ -146,6 +151,77 @@ person('Invasion of New Capenna (I sacrifice Llanowar Elves, exile op2\'s Hill G
   H.ans.may = true; H.ans.sacrifice = 'Llanowar Elves'; H.ans.targets = 'Hill Giant';
   H.cast('me:Invasion of New Capenna', { pool: 'WWWBBB' });
   check(L + ': Elves sacrificed, Ornithopter kept, op2\'s Hill Giant exiled, op\'s Bears kept', H.bf('me').includes('Ornithopter') && H.z('me', 'graveyard').includes('Llanowar Elves') && H.z('op2', 'exile').includes('Hill Giant') && H.bf('op').includes('Grizzly Bears'), [H.bf('me'), H.z('op2', 'exile'), H.asked]);
+});
+
+// -- Oath of Nissa: 'You may spend mana as though it were mana of any color to cast planeswalker spells.' (read/cost.js spend_any) --
+row('Oath of Nissa (spend as any color for planeswalkers)', (H, a, d, e, L) => {
+  H.put(a + ':Oath of Nissa');
+  check(L + ': Liliana of the Veil ({1}{B}{B}) cast with green mana only', !!H.cast(a + ':Liliana of the Veil', { pool: 'GGG' }) && H.bf(a).includes('Liliana of the Veil'), H.bf(a));
+  check(L + ': a creature spell is not (Hill Giant {3}{R} with green only)', !H.cast(a + ':Hill Giant', { pool: 'GGGG' }) && !H.bf(a).includes('Hill Giant'), H.bf(a));
+  check(L + ': another player\'s planeswalker is not', !H.cast(d + ':Liliana of the Veil', { pool: 'GGG' }) && !H.bf(d).includes('Liliana of the Veil'), H.bf(d));
+  noGap(H, L);
+});
+
+// -- Paladin's Arms: 'Job select ... Equipped creature gets +2/+1, has ward {1}, and is a Knight in addition to its other types.'
+//    (game.js: the data's spelled job-select trigger is the only Hero; read/change_type.js lostAddition: the Knight clause) --
+row('Paladin\'s Arms', (H, a, d, e, L) => {
+  const F = require('../engine2/sim/filter');
+  H.put(a + ':Paladin\'s Arms');
+  const g = H.G(a), heroes = g.bf.filter(o => o.isToken), arms = H.ref(a + ':Paladin\'s Arms').o;
+  check(L + ': one Hero token (not two), carrying the Arms', heroes.length === 1 && arms.attachedTo === heroes[0], H.bf(a));
+  const h = heroes[0];
+  check(L + ': the Hero is 3/2 with ward and a Knight Hero', !!h && H.G(a).chars(h).power === 3 && H.G(a).chars(h).toughness === 2 && [...g.chars(h).keywords].includes('ward') && F.hasSub(g, h, 'knight') && F.hasSub(g, h, 'hero'));
+  arms.attachedTo = null; g.dirty(); H.settle();
+  check(L + ': unattached: no longer a Knight, 1/1', !!h && !F.hasSub(g, h, 'knight') && g.chars(h).power === 1);
+  noGap(H, L);
+});
+
+// -- Unidentified Hovership: 'When this Vehicle enters, exile up to one target creature with toughness 5 or less. When this Vehicle
+//    leaves the battlefield, the exiled card's owner manifests dread.' (read/create_token.js exiled_owner + dread) --
+row('Unidentified Hovership', (H, a, d, e, L) => {
+  H.put(d + ':Hill Giant'); H.put(e + ':Grizzly Bears');
+  H.cast(a + ':Unidentified Hovership', { pool: 'WWWW', aim: d + ':Hill Giant' });
+  check(L + ': op\'s Hill Giant exiled', H.z(d, 'exile').includes('Hill Giant'), H.z(d, 'exile'));
+  const gy0 = H.z(d, 'graveyard').length, lib0 = H.G(d).you.library.length;
+  H.G(a).move(H.ref(a + ':Unidentified Hovership').o, 'graveyard'); H.settle();
+  check(L + ': the exiled card\'s OWNER manifests dread (a face-down 2/2 on their side, one card to their graveyard), not me', H.G(d).bf.filter(o => o.faceDown).length === 1 && H.G(a).bf.filter(o => o.faceDown).length === 0 && H.G(e).bf.filter(o => o.faceDown).length === 0 && H.z(d, 'graveyard').length === gy0 + 1 && H.G(d).you.library.length === lib0 - 2, [H.bf(a), H.bf(d), H.z(d, 'graveyard')]);
+  noGap(H, L);
+});
+row('Unidentified Hovership (nothing exiled)', (H, a, d, e, L) => {
+  H.cast(a + ':Unidentified Hovership', { pool: 'WWWW' });
+  H.G(a).move(H.ref(a + ':Unidentified Hovership').o, 'graveyard'); H.settle();
+  check(L + ': nobody manifests', S.every(s => H.G(s).bf.filter(o => o.faceDown).length === 0), S.map(s => H.bf(s)));
+});
+
+// -- Wildfire Devils: '... choose a player at random. That player exiles an instant or sorcery card from their graveyard. Copy that
+//    card. You may cast the copy without paying its mana cost.' (read/exile.js 'random_player', chooser that player) --
+for (const [r, k] of [[0.1, 0], [0.5, 1], [0.9, 2]]) row('Wildfire Devils (rng ' + r + ')', (H, a, d, e, L) => {
+  for (const s of S) { H.G(s).move(H.find(s + ':Lightning Bolt'), 'graveyard'); H.G(s).move(H.find(s + ':Divination'), 'graveyard'); }
+  const g = H.G(a), r0 = g.rng; let once = true; g.rng = () => { if (once) { once = false; return r; } return r0(); };
+  H.put(a + ':Wildfire Devils');
+  const who = [g].concat(g.livingOpps().map(p => p.game))[k];
+  check(L + ': the random player (' + who.name + ') exiled one instant or sorcery card from their own graveyard, nobody else', who.you.exile.length === 1 && /Lightning Bolt|Divination/.test(who.you.exile[0].def.name) && S.every(s => H.G(s) === who || H.G(s).you.exile.length === 0), S.map(s => H.z(s, 'exile')));
+  check(L + ': its copy was cast for free by me', H.log(/without paying/).some(x => new RegExp('cast ' + who.you.exile[0].def.name).test(x)) && H.G(a).you.hand.length >= 0, H.log(/cast/));
+  noGap(H, L);
+});
+
+// -- Caves of Chaos Adventurer: 'Whenever this creature attacks, exile the top card of your library. If you've completed a dungeon, you
+//    may play that card this turn without paying its mana cost. Otherwise, you may play that card this turn.' --
+for (const done of [false, true]) row('Caves of Chaos Adventurer (' + (done ? 'dungeon completed' : 'no dungeon') + ')', (H, a, d, e, L) => {
+  H.put(a + ':Caves of Chaos Adventurer'); const g = H.G(a); if (done) g.dungeonsDone = 1;
+  let free = null, paid = null;
+  H.turn(a, { main1: () => { const top = H.find(a + ':Hill Giant'); g.you.library.splice(g.you.library.indexOf(top), 1); g.you.library.unshift(top); }, attack: [[a + ':Caves of Chaos Adventurer', d]],
+    main2: () => { const o = g.you.exile.find(x => x.def.name === 'Hill Giant'); g.you.pool.length = 0; free = !!(o && g.castable(o, 'exile')); for (const m of 'RRRR') g.you.pool.push(m); paid = !!(o && g.castable(o, 'exile')); g.you.pool.length = 0; } });
+  check(L + ': Hill Giant exiled; ' + (done ? 'playable with no mana' : 'NOT free, playable by paying'), free === done && paid === true, { free, paid });
+  noGap(H, L);
+});
+
+// -- Alien Symbiosis (the same lost clause on an Aura): 'Enchanted creature gets +1/+1, has menace, and is a Symbiote in addition to its other types.' --
+row('Alien Symbiosis (Symbiote in addition)', (H, a, d, e, L) => {
+  const F = require('../engine2/sim/filter'), g = H.G(a);
+  H.put(a + ':Grizzly Bears'); const au = H.put(a + ':Alien Symbiosis'); au.attachedTo = H.ref(a + ':Grizzly Bears').o; g.dirty(); H.settle();
+  const b = H.ref(a + ':Grizzly Bears').o;
+  check(L + ': the Bears are a 3/3 menace Bear Symbiote', H.pt(a + ':Grizzly Bears') === '3/3' && H.kws(a + ':Grizzly Bears').includes('menace') && F.hasSub(g, b, 'symbiote') && F.hasSub(g, b, 'bear'), [H.pt(a + ':Grizzly Bears'), H.kws(a + ':Grizzly Bears')]);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

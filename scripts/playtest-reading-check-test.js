@@ -188,7 +188,12 @@ console.log('reading check: rules from the P42 audit');
   // t14: a set_pt alone, read whole by read/change_type.js in its "becomes" sentence (types, subtypes, keywords): not flagged
   check('t14: "becomes a ... creature" filed as a set_pt alone, read whole by the change_type reader (Inkmoth Nexus)', codes([ab(IN, [{ op: 'set_pt', pump: { p: 1, t: 1 }, duration: 'eot' }], 'activated')], IN) === '');
   const AS = 'Enchanted creature gets +1/+1, has menace, and is a Symbiote in addition to its other types.';
-  check('effect_lost: "in addition to its other types" with no type change anywhere in the data (Alien Symbiosis)', codes([ab(AS, [{ op: 'pump', pump: { p: 1, t: 1 } }], 'static')], AS) === 'effect_lost');
+  // T202: an Aura's / Equipment's host sentence ending "and is a <Subtype> in addition to its other types" with that clause lost is
+  // added back as its own change_type (cards.js, read/change_type.js lostAddition; played: scripts/sim-part-t202-test.js Alien
+  // Symbiosis, Paladin's Arms): not flagged. Any other lost type clause still is.
+  check('T202: "… and is a Symbiote in addition to its other types" with the clause lost, rebuilt by read/change_type.js lostAddition (Alien Symbiosis): not flagged', codes([ab(AS, [{ op: 'pump', pump: { p: 1, t: 1 } }], 'static')], AS) === '');
+  const AS2 = 'Enchanted creature gets +1/+1 and is a Zombie Horror in addition to its other types.';
+  check('effect_lost: a lost type clause lostAddition does not rebuild (two subtypes) is still flagged', codes([ab(AS2, [{ op: 'pump', pump: { p: 1, t: 1 } }], 'static')], AS2) === 'effect_lost');
   check('the same words held on the set_pt effect (read/change_type.js reads them) are not', codes([ab(IN, [{ op: 'set_pt', pump: { p: 1, t: 1 }, duration: 'eot', text: IN }], 'activated')], IN) === '');
   check('earthbend (a keyword action the engine does in code) is not', codes([ab('When this creature enters, earthbend 1.', [{ op: 'put_counter', n: { kind: 'fixed', value: 1 }, text: 'earthbend 1' }], 'triggered', { trigger: { event: 'etb' } })], 'When this creature enters, earthbend 1.') === '');
 }

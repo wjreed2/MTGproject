@@ -108,7 +108,7 @@ const READ = [
   // T202: "When this Siege enters, you may sacrifice an artifact or creature. When you do, exile target …" (Invasion of New
   // Capenna) with the sacrifice only in the branch's condition: asked, the permanent chosen and sacrificed (kwaction.js 'sac'),
   // then the reflexive trigger (603.12); nothing when declined or there is nothing to sacrifice
-  [/^you may sacrifice (an?|another) ((?:artifact|creature|enchantment|land|planeswalker)(?:(?:,| or|, or) (?:an? )?(?:artifact|creature|enchantment|land|planeswalker))*)(?:\. (if|when) you do)?$/, m => ({ k: 'kwact', act: 'sac', types: m[2].split(/,? or |, /).map(x => x.replace(/^an? /, '').trim()), other: m[1] === 'another', when: m[3] === 'when', words: 'you may sacrifice ' + m[1] + ' ' + m[2] })],
+  [/^you may sacrifice (an?|another) ((?:artifact|creature|enchantment|land|planeswalker)(?:(?:,| or|, or) (?:an? )?(?:artifact|creature|enchantment|land|planeswalker))*)\. (when) you do$/, m => ({ k: 'kwact', act: 'sac', types: m[2].split(/,? or |, /).map(x => x.replace(/^an? /, '').trim()), other: m[1] === 'another', when: m[3] === 'when', words: 'you may sacrifice ' + m[1] + ' ' + m[2] })],
   [/^you may (forage|collect evidence (\d+))(?:\. (if|when) you do)?$/, m => ({ k: 'kwact', act: m[1] === 'forage' ? 'forage' : 'evidence', n: m[2] ? +m[2] : null, when: m[3] === 'when', words: 'you may ' + m[1] })],
   // T69: "If time gets more votes", "If knowledge gets more votes or the vote is tied" (701.38: the ability's own vote, ctx.votes)
   [/^if ([a-z][a-z' -]*?) gets more votes( or the vote is tied)?$/, m => ({ k: 'votes', opt: m[1], tie: !!m[2] })],

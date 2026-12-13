@@ -368,6 +368,14 @@ function anyManaRider(e, a) {
   try { const b = JSON.parse(JSON.stringify(a)), pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(b.effects);
     return pz.some(x => { const rd = RPFZ.read(x, b, {}); return !!rd && !rd.unread && rd.anyMana; }); } catch (_) { return false; }
 }
+// T202, effect_type: "You may spend mana as though it were mana of any color to cast planeswalker spells." (Oath of Nissa) filed
+// as a cost_reduction: read/cost.js reads it as a spend permission (rd.by 'spend_any': Game#spendAnyFor at cast time, 609.4b),
+// not a cut. Only that whole sentence on a static ability and that reading. Proven: scripts/sim-part-t202-test.js (three seats:
+// Liliana of the Veil cast with green mana only, a creature not; another player's planeswalker not).
+function spendAnyStatic(e, a) {
+  if (!e || e.op !== 'cost_reduction' || !a || a.kind !== 'static' || !/^you may spend mana as though it were mana of any colou?r to cast [a-z ]+ spells\.?$/i.test(String(e.text || '').trim())) return false;
+  try { const b = JSON.parse(JSON.stringify(a)), x = b.effects[(a.effects || []).indexOf(e)]; const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'cost')).read(x, b, {}); return !!rd && !rd.unread && rd.by === 'spend_any' && !!rd.spend && rd.spend.who === 'you'; } catch (_) { return false; }
+}
 function ctExiledOwner(e, a) {
   try { const b = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e), x = i >= 0 ? b.effects[i] : JSON.parse(JSON.stringify(e));
     const rd = RCT.read(x, b, {}); return !!rd && !rd.unread && rd.who === 'exiled_owner'; } catch (_) { return false; }
@@ -727,7 +735,7 @@ function checkFace(face, oracle, kwNames) {
       if (e.op === 'play_from_zone' && freeFromCondition(e, a, face, oracle)) W('free_conditional', `a permission read as free (without paying its mana cost) whose own words do not say so; the ability's "without paying" is conditional: ${at.trim().slice(0, 90)}`);
       if (e.op === 'destroy' && !/\bdestroy/.test(al) && !grantedSays(e, a, /\bdestroy/) && !kwLine) W('effect_type', `destroy, but the words never destroy: ${at.trim().slice(0, 90)}`);
       if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && a.kind === 'activated' && /\bthis ability costs\b/.test(al) && !(e.op === 'cost_reduction' && RA.cutOf(a.text))) W('effect_type', `${e.op} as an effect of the ability whose own cost it changes: ${at.trim().slice(0, 90)}`);
-      if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && !anyManaRider(e, a) && !/\bcosts?\b|\bless\b|\bmore\b|\baffinity\b|\bconvoke\b|\bimprovise\b|\bdelve\b|\bundaunted\b|\bpays?\b|\bkicker\b|\bentwine\b|\bescalate\b|\bbuyback\b/.test(al)) W('effect_type', `${e.op}, but the words change no cost: ${at.trim().slice(0, 90)}`);
+      if ((e.op === 'cost_reduction' || e.op === 'cost_increase') && !anyManaRider(e, a) && !spendAnyStatic(e, a) && !/\bcosts?\b|\bless\b|\bmore\b|\baffinity\b|\bconvoke\b|\bimprovise\b|\bdelve\b|\bundaunted\b|\bpays?\b|\bkicker\b|\bentwine\b|\bescalate\b|\bbuyback\b/.test(al)) W('effect_type', `${e.op}, but the words change no cost: ${at.trim().slice(0, 90)}`);
     }
     cur = a.effects[0] || null;
     // D7 (DET2, 11 Dec audit: Ancient Bronze Dragon): "… When you do, <… target …>" is a reflexive trigger (603.12), its target
@@ -754,7 +762,7 @@ function checkFace(face, oracle, kwNames) {
     const headOf = x => String((x && x.text) || '').toLowerCase().replace(/^[^—]*—\s*(?=when)/, '').split(',')[0];
     if (a.kind === 'triggered' && two && abilities.filter(b => b && b.kind === 'triggered' && headOf(b) === headOf(a)).length < 2 && !TETB.missingAttackHalf(a, abilities) && !require(path.join(ROOT, 'engine2', 'sim', 'read', 'trigger_becomes_target')).missingTargetHalf(a, abilities) && !require(path.join(ROOT, 'engine2', 'sim', 'block-events')).missingBlockHalf(a, abilities)) W('trigger_half', `"${two[1]} or ${two[2]}", but the data has one trigger (${ev}): ${at.trim().slice(0, 90)}`);
     // half an effect: a type the words give that the data never changes
-    if (/\bbecomes? (?:a|an) (?:\d+\/\d+ |x\/x )?[a-z ,]*\bcreature\b|\bin addition to its other (?:creature )?types\b/.test(al) && !/\bcopy\b/.test(al) && !/\bearthbend/.test(al) && !all.some(e => ['change_type', 'animate', 'clone', 'copy_permanent', 'transform_flip'].includes(e.op) || e.becomes || /\bbecomes?\b|\bin addition to its other\b/i.test(e.text || '')) && !ctShape(all, a)) { cur = all[0] || null; W('effect_lost', `the words change a type, no effect of the data does: ${at.trim().slice(0, 90)}`); }
+    if (/\bbecomes? (?:a|an) (?:\d+\/\d+ |x\/x )?[a-z ,]*\bcreature\b|\bin addition to its other (?:creature )?types\b/.test(al) && !/\bcopy\b/.test(al) && !/\bearthbend/.test(al) && !all.some(e => ['change_type', 'animate', 'clone', 'copy_permanent', 'transform_flip'].includes(e.op) || e.becomes || /\bbecomes?\b|\bin addition to its other\b/i.test(e.text || '')) && !ctShape(all, a) && !RCTY.lostAddition(a)) { /* T202: cards.js adds the lost clause as its own change_type (read/change_type.js lostAddition: Paladin's Arms; scripts/sim-part-t202-test.js) */ cur = all[0] || null; W('effect_lost', `the words change a type, no effect of the data does: ${at.trim().slice(0, 90)}`); }
   }
   cur = null;
   for (const r of face.restrictions || []) blobParts.push((r && r.text) || '');

@@ -1590,7 +1590,7 @@ class Game {
     }
     // POOLB job select (702.182a): "When this Equipment enters, create a 1/1 colorless Hero creature token, then attach this to
     // it." The data's spelled-out trigger plays when it has one (create_token + attach); otherwise the rule's own, on the stack.
-    if (!opts.noCarrier && d.keywords.has('job select') && !obj.neutered && !(d.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && /^\s*job select\b/i.test(r.a.text || ''))) {
+    if (!opts.noCarrier && d.keywords.has('job select') && !obj.neutered && !(d.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && /^\s*job select\b|^\s*when this equipment enters, create a 1\/1 colou?rless hero creature token, then attach this to it\b/i.test(r.a.text || ''))) {   // (T202: the data spelling the rule's trigger out as its reminder words, Paladin's Arms: one Hero, not two)
       const r = RKW.kw(d, 'job select');
       if (!r) this.skip(d.name, 'job select not read: ' + ((d.rdKw && d.rdKw['job select'] && d.rdKw['job select'].unread) || ''));
       else for (let i = 0; i < (r.n || 1); i++) this.queue.push({ src: obj, rec: JOB_SELECT_REC, evt: { obj, controller: 'you', event: 'etb' } });

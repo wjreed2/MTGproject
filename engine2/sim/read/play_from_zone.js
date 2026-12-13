@@ -95,6 +95,10 @@ function classify(e, rd, w, at, def, a) {
   // read/cost.js by play_free (Ignite the Future): not this permission's own words, so not free here)
   const atFree = String(at).replace(/(?:^|\.\s+)if [^.]*, you may (?:play|cast) [^.]*\bthis way without paying [^.]*\.?/g, '.');
   rd.free = FREE.test(w) || (FREE.test(atFree) && /\b(?:cast|play)\b/.test(w) && !/\bmay cast\b[^.]*\bfor\b/.test(w));
+  // T202: "If you've completed a dungeon, you may play that card this turn without paying its mana cost. Otherwise, you may play
+  // that card this turn." (Caves of Chaos Adventurer): the "Otherwise" permission has words of its own that do not say free; the
+  // free sentence is the condition's branch, so this one is paid
+  if (rd.free && e.text && !FREE.test(w) && /(?:^|\.\s+)otherwise, you may (?:play|cast) /.test(lc(at)) && /(?:^|\.\s+)if (?!you do\b|you cast\b)[^.]*, you may (?:play|cast) [^.]*\bwithout paying\b/.test(lc(at))) rd.free = false;
   rd.anyMana = ANY_MANA.test(at);
   rd.verb = /\bplay\b/.test(w) ? 'play' : 'cast';
   rd.targeted = /\btarget\b/.test(w);                         // "cast target instant card from your graveyard": chosen as it goes on the stack
