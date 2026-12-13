@@ -8,7 +8,7 @@
 // first kind) and evt.by (the Game of the player who put them); other seats hear it forwarded as an opponent's.
 //
 //   rd = {
-//     hear      'counter_placed' | 'proliferated' ("whenever you proliferate": effects.js emits it on the proliferating seat)
+//     hear      'counter_placed' | 'proliferated' | 'energy' (T159: "whenever you get one or more {E}"; yourTurn: "during your turn") | ("whenever you proliferate": effects.js emits it on the proliferating seat)
 //     kind      the counter kind named ('+1/+1', '-1/-1', 'loyalty', 'time', 'plan' ...) or null (any kind)
 //     each      "a +1/+1 counter is put": once per counter (the amount), not once per event
 //     reach     "the fourth plan counter is put on this": only the event that takes the count from below N to N or more
@@ -55,6 +55,9 @@ function readSubj(s, def, rd) {
 const FOREIGN = /^(?:you get\b|.*\bremoved?\b|.*\bremove\b|this creature evolves|.*\bsticker\b|you win a coin flip|you roll\b|the ring tempts you|you put one or more counters on a permanent or player|.+ (?:has|have) (?:no|\w+ or (?:more|fewer)) [^ ]+ counters on (?:it|him|her|them)$|there are \S+ or more [^ ]+ counters on .+|you control no permanents with [^ ]+ counters on them)/;   // the last three: state triggers (603.8)
 function readHead(h, def) {
   if (!h) return { unread: '(no head)' };
+  // T159: "whenever you get one or more {E} [during your turn]" (Aether Revolt, Brotherhood Scribe): energy is a player's counter
+  // (122.1); Game#givePlayerCounter emits 'energy' on the seat that got it with evt.amount (that much)
+  { const em = /^you get one or more \{e\}( during your turn)?$/.exec(h); if (em) return Object.assign({ hear: 'energy', who: 'you' }, em[1] ? { yourTurn: true } : {}); }
   if (FOREIGN.test(h)) return { unread: h, foreign: true };
   if (/^you proliferate$/.test(h)) return { hear: 'proliferated', who: 'you' };
   let m, rd = { hear: 'counter_placed', kind: null, who: null };
@@ -113,6 +116,7 @@ function parse(def) {
 function fits(G, rd, evt, src, F, event) {
   if (event !== rd.hear) return false;
   if (rd.hear === 'proliferated') return evt.controller !== 'opp';
+  if (rd.hear === 'energy') return evt.controller !== 'opp' && (!rd.yourTurn || (G.table ? G.table.active === G : true));
   const o = evt.obj;
   if (!o) return false;
   if (rd.kind && lc(evt.kind) !== rd.kind) return false;
@@ -146,6 +150,7 @@ function synth(g, src, rec, F) {
   const rd = read(rec, src.def);
   if (rd.unread) return null;
   if (rd.hear === 'proliferated') return { h: g, ev: 'proliferated', payload: { controller: 'you' } };
+  if (rd.hear === 'energy') return { h: g, ev: 'energy', payload: { controller: 'you', amount: 2 } };
   const opp = (g.opps.find(p => p.game && !p.game.eliminated) || {}).game || null;
   let h = g, o = null;
   if (rd.self) o = src;
