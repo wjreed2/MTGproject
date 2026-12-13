@@ -188,6 +188,7 @@ function defFor(base, st) {
       name: st.named || base.name, isToken: !!base.isToken, cost: base.cost, mv: base.mv, oracleId: base.oracleId || null, qty: base.qty, layout: base.layout,
       frontName: base.frontName, isBack: base.isBack, noCost: base.noCost, keywords: new Map(), text: '', faceText: '', blankOf: base, shapeOf: base, unmodelledText: null,
       backDef: base.backDef || null, rdShape: null, rdCda: null,
+      subtypes: subsCap, subLc: st.subs.slice(),   // T181: tokenDef names a subtype-less line after its name ("Forest" losing every land type stayed a Forest)
     });
     if (st.every) { d.subLc = C.everyType(d.subLc); d.changeling = true; }
     for (const k of st.kws) d.keywords.set(k, true);

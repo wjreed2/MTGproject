@@ -2891,6 +2891,7 @@ const OPS = {
       try { for (const [h, os] of plans) for (const o of os) if (o.zone === 'battlefield' && (o.home || h) === h && h.sacrifice(o)) gone.push(o); } finally { if (own) LB.lookBack = null; }
       if (T) T.settle(); else g.sba();
       ctx.amount = gone.length; ctx.sacrificedAll = gone.slice(); if (gone.length === 1) ctx.sacrificed = gone[0];
+      ctx.sacrificedBy = new Map(plans.map(([h, os]) => [h, os.filter(o => gone.includes(o))]));   // T185: "each opponent who doesn't" (lifeOp rd.oppIf didntSac)
       return gone;
     };
     const timed = fn => {
@@ -4037,6 +4038,12 @@ const OPS = {
     const by = { by: g };
     // Counter replacements and "enters with an additional counter" change other counter events (Game#putCounters).
     if (rd.form === 'modify' || rd.form === 'enters_extra') return false;
+    // T181: "when you next cast a <type> spell this turn, that creature enters with N additional counters" (read/put_counter.js
+    // next_cast): set up now; Game#cast marks the next such spell of this player this turn (obj.castCounters)
+    if (rd.form === 'next_cast') { if (ctx.announcing) return false;
+      // the delayed cast trigger firing (runList set it up from the data's "When you next cast …" condition, 603.7): that spell
+      const sp = ctx.evt && ctx.evt.obj; if (sp && sp.zone === 'stack' && sp.def) { const c = Object.assign({}, sp.castCounters && sp.castCounters.key === g.turnKey ? sp.castCounters.c : {}); c[rd.kind] = (c[rd.kind] || 0) + rd.n; sp.castCounters = { key: g.turnKey, c, src: (ctx.src && ctx.src.def.name) || '' }; g.note(`    ${sp.def.name} will enter with ${rd.n} additional ${rd.kind} counter${rd.n === 1 ? '' : 's'}`); return true; }
+      (g.nextCastCounters = g.nextCastCounters || []).push({ key: g.turnKey, type: rd.spellType, kind: rd.kind, n: rd.n, src: (ctx.src && ctx.src.def.name) || '' }); g.note(`    when ${g.name} next casts a ${rd.spellType} spell this turn, it enters with ${rd.n} additional ${rd.kind} counter${rd.n === 1 ? '' : 's'}`); return true; }
     // Keyword actions whose own code puts the counters (amass / earthbend in runList, incubate in create_token, speed in game.js).
     if (rd.form === 'keyword') return false;
     // Time counters on the card this ability just exiled ("exile it with three time counters on it", "put two time counters on
@@ -5019,6 +5026,18 @@ const OPS = {
           (o.gained = o.gained || []).push({ event: rd.event, rec, until, entry: o.bfEntries || 0, by: g, ts: BLANK_STAMP(g) });
           (o.home || g).dirty();
           g.note(`    ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name} gains "${text.slice(0, 70)}${text.length > 70 ? '…' : ''}"${until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
+        }
+        return true;
+      }
+      // T186: 'It gains "You can't lose the game and your opponents can't win the game."' (The Book of Exalted Deeds): the
+      // permanent carries the static while it stays on the battlefield (obj.gainedCantLose, this entry only; Table#_cantStatic)
+      case 'cantlose': {
+        const hosts = grantHosts(g, e, ctx, rd);
+        if (ctx.announcing) return false;
+        if (!hosts.length) return false;
+        for (const o of hosts) {
+          o.gainedCantLose = (o.gainedCantLose || []).filter(r => r.entry === (o.bfEntries || 0)).concat([{ rd: rd.cl, entry: o.bfEntries || 0 }]);
+          g.note(`    ${o.def.name} gains "${text.slice(0, 80)}"`);
         }
         return true;
       }
@@ -6663,7 +6682,7 @@ const OPS = {
       }
       else if (rd.form === 'all') {
         const who = rd.whose === 'that_player' ? thatP() : rd.whose === 'target_player' ? (g.thatOpp && g.thatOpp.game) || thatP() : null;
-        hit = all().filter(o => (o.home || g) !== g && whoseOk(o, who));
+        hit = all().filter(o => (o.home || g) !== g && whoseOk(o, who) && (!rd.suspected || o.suspected));
       }
       hit = hit.filter((o, i, a) => a.indexOf(o) === i);
     }
@@ -7001,7 +7020,18 @@ const OPS = {
     const m = /^you may cast a spell with mana value (\d+) or less from your hand without paying its mana cost\.?$/i.exec(String(e.text || '').trim());
     if (!m || !(ctx.spell || ctx.trigger || ctx.activated)) return false;
     return OPS.play_from_zone(g, { op: 'play_from_zone', zone_from: 'hand', target: { who: 'you', object: { mv_cmp: { op: '<=', n: +m[1] } } }, text: e.text }, ctx);
-  }, cost_increase() { return false; },
+  },
+  // T185: a tax for a while (read/cost.js scope 'timed'): on Table#castBans with rd.tax, ended as a cast ban is (Table#_beginTurn)
+  cost_increase(g, e, ctx) {
+    const rd = RC_READ(e, ctx);
+    if (!rd || rd.scope !== 'timed') return false;
+    if (ctx.announcing || !g.table) return false;
+    const T = g.table, ban = { types: rd.types.slice(), by: g, round: T.round, opps: true, only: null, tax: rd.n, src: cardName(ctx) };
+    if (rd.until === 'next_turn') { ban.round = T.round - 1; ban.ends = 'start'; } else ban.turn = T.turnId();
+    (T.castBans || (T.castBans = [])).push(ban);
+    g.note(`    ${rd.types.length ? rd.types.join(' ') + ' ' : ''}spells opponents cast cost {${rd.n}} more ${ban.turn ? 'this turn' : 'until ' + g.name + "'s next turn"}`);
+    return true;
+  },
 };
 
 /**
@@ -9923,6 +9953,7 @@ function oppIfOk(g, s, c, ctx) {
     const d = c.didntDiscard;
     return !xs.some(o => d.any || (d.nonland ? !o.def.isLand : d.type ? o.def.types.has(d.type) : true));
   }
+  if (c.didntSac) { if (!ctx.sacrificedBy || !h) return null; return !(ctx.sacrificedBy.get(h) || []).length; }   // T185 (Fandaniel)
   if (c.poisonMin != null) return ((s === g ? g.you.poison : s.poison) || 0) >= c.poisonMin;
   if (c.notControls) { if (!h) return null; const w = c.notControls; return !h.bf.some(o => !o.phasedOut && (F.hasSub(h, o, w) || o.def.types.has(w))); }
   return null;

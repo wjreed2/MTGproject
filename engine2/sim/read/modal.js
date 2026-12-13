@@ -137,7 +137,7 @@ function readChoice(e, words) {
   if (/\byour choice of\b/.test(w) && !/\bchooses?\b/.test(w)) return { form: 'choice' };
   if (opts.length === 2 && /\bgets? [+-](?:\d+|x)\/[+-](?:\d+|x) or [+-](?:\d+|x)\/[+-](?:\d+|x)\b/.test(w)) return { form: 'choice' };
   if (opts.length === 2 && /\bput an? [a-z+\/0-9-]+ counter on [a-z ]+ or remove (?:one|an? [a-z+\/0-9-]+ counter) from it\b/.test(w)) return { form: 'choice' };
-  if (opts.length === 2 && /\bput an? [+\-0-9\/]+ counter or an? [+\-0-9\/]+ counter on\b/.test(w)) return { form: 'choice' };
+  if (opts.length === 2 && /\bput an? (?:[+\-0-9\/]+|loyalty) counter or an? (?:[+\-0-9\/]+|loyalty) counter on\b/.test(w)) return { form: 'choice' };   // (T185: "a +1/+1 counter or a loyalty counter on it", Elspeth Conquers Death)
   if (opts.length === 2 && /\bcreate an? [a-z]+ token or an? [a-z]+ token\b/.test(w)) return { form: 'choice' };
   if (opts.length === 2 && /^(?:destroy|exile) all [a-z ]+ or all [a-z ]+\./.test(w)) return { form: 'choice' };
   // "Choose first strike, vigilance, or lifelink. Creatures you control gain that ability" (Angelic Skirmisher)

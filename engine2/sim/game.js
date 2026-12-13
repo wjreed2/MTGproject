@@ -3214,7 +3214,7 @@ class Game {
           if (event !== hear) continue;
           const own = evt.obj === src && evt.controller !== 'opp';
           if (!onBf && !(own && ((ev0 === 'exiled' && rdX.form === 'obj') || (ev0 === 'activates_ability' && rdX.self))) && !(ev0 === 'state_trigger' && rec.gy && src.zone === 'graveyard')) continue;
-          if (ev0 === 'turn_ends') { if (!R.fought(rdX, evt, src)) continue; }
+          if (ev0 === 'turn_ends') { if (!R.fought(rdX, evt, src, this)) continue; }
           else if (!R.fits(this, rdX, evt, src, F, event)) continue;
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
           src.used = src.used || {};
@@ -5458,6 +5458,7 @@ class Game {
         if (h.eliminated) continue;
         for (const o of h.bf) for (const tr of targetCostRecs(o.def)) {
           const rd = tr.rd;
+          if (rd.ability) continue;   // (T188: an activated ability's tax, Game#abilityTargetTax)
           if (rd.who === 'opp' ? h === this : h !== this) continue;
           if (rd.kind && !(d.types.has(rd.kind) || (d.subLc || []).includes(rd.kind))) continue;
           if (!h.active(o, tr.rec)) continue;
@@ -6372,7 +6373,10 @@ class Game {
     }
     const spent = info.cost.generic + info.cost.pips.length;
     // Which permanents' mana paid for it ("when that mana is spent to cast…", "if mana from a Treasure was spent").
-    { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean); }
+    { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean);
+      // T185: how many units of mana from Treasures paid for it ("for each mana from a Treasure spent to cast them", Kalain)
+      const isT = o => !!(o && o.def && (o.def.subLc || []).includes('treasure'));
+      obj.treasureMana = ((info.plan && info.plan.spentUnits) || []).filter(x => isT(x.src != null ? byId.get(x.src) : x.u && x.u.from)).length; }
     // A rider on the mana itself: "If that mana is spent on a creature spell, it gains haste" (read/add_mana.js ability().grant).
     obj.manaKw = null;
     // T122: the rider comes with the mana that carries it (the unit's grant: a source's mana ability, or floating mana tapped
@@ -6587,6 +6591,13 @@ class Game {
     // you expend 4" fires once, on the spell that spends the fourth mana (read/trigger_cast_spell.js rd.expend).
     if (this.expendKey !== this.turnKey) { this.expendKey = this.turnKey; this.expendSpent = 0; }
     const expend = [this.expendSpent, (this.expendSpent += obj.manaSpent || 0)];
+    // T181: "when you next cast a <type> spell this turn, that creature enters with N additional counters" (read/put_counter.js
+    // next_cast; effects.js put_counter): the first such spell this turn takes every waiting one; it enters with them (_entered)
+    if (this.nextCastCounters && this.nextCastCounters.length) {
+      const fits = w => w.key === this.turnKey && (w.type === 'permanent' ? d.isPermanent : w.type === 'noncreature' ? !d.types.has('creature') : d.types.has(w.type));
+      const take = this.nextCastCounters.filter(fits); this.nextCastCounters = this.nextCastCounters.filter(w => w.key === this.turnKey && !take.includes(w));
+      if (take.length) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : {}); for (const w of take) c[w.kind] = (c[w.kind] || 0) + w.n; obj.castCounters = { key: this.turnKey, c, src: take.map(w => w.src).join(', ') }; }
+    }
     this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: aimed, castLog: this.you.castLog.slice(), expend });
     // Volo's Journal: "Whenever you cast a creature spell, note one of its creature types that hasn't been noted" — kept on the Journal.
     // A triggered ability: it goes on the stack above the spell and the type is chosen as it resolves.
@@ -7527,6 +7538,14 @@ class Game {
         if (!this.isHuman && x < 1) return null;           // (the AI: an ability for X = 0 is not worth it)
         if (x > 0) { tapOther = [].concat(tapOther || [], tx.cands.slice(0, x)); tapCands = { n: x, cands: tx.all }; }
       } }
+    // T188: "Abilities your opponents activate that target a Merfolk you control cost {2} more" (Kopala; read/cost.js scope
+    // 'target' ability): the tax is paid, or the ability may not target what it names (601.2f; Game#activate obj.abTargetAvoid).
+    // The AI pays only when no other target is left; the person is asked (driver activateIntent)
+    { const tt = this.abilityTargetTax(obj, a);
+      if (tt) { const was = obj.abTargetAvoid; let free = false;
+        obj.abTargetAvoid = tt.fits; try { free = this.targetsAvailable(a.effects || [], obj, { words: a.text || '' }); } finally { obj.abTargetAvoid = was; }
+        if (!free) cost.generic += tt.n;
+        X({ abTax: { n: tt.n, fits: tt.fits, paid: !free, free } }); } }
     // "You may spend mana as though it were mana of any color [to activate abilities of creatures you control]" (read/spend_any.js)
     { const sa = this.spendAnyFor('activate', obj.def, obj, rec); if (sa) cost = SA.widen(cost, sa.anyType); }
     // Tapping the source for its own ability removes it as a mana source.
@@ -7775,9 +7794,13 @@ class Game {
       return;
     }
     this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a);   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
+    const avoidNow = ex && ex.abTax && !ex.abTax.paid ? ex.abTax.fits : null;   // T188 (Kopala): not paid, those may not be targeted
+    if (avoidNow) obj.abTargetAvoid = avoidNow;
+    try {
     this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, removedCounters: info.rc && !info.rc.energy && !info.rc.from ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
       equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
       equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned });
+    } finally { if (avoidNow) delete obj.abTargetAvoid; }
     if (rec.outlast) this.emit('outlast', { obj, controller: 'you' });   // "Whenever you activate this creature's outlast ability" (K7c)
     this.flush();
   }
@@ -8335,6 +8358,23 @@ class Game {
     return out;
   }
   /** An equip ability's cost when `h` is its target: base, less Dragonfire Blade's colours and the cuts that name h. */
+  /** T188: the taxes opponents' permanents put on this seat's activated ability by what it targets (read/cost.js scope 'target',
+   *  ability: Kopala): { n, fits } while a permanent one names is on the battlefield and the ability targets a permanent. */
+  abilityTargetTax(obj, a) {
+    if (!this.table || !/\btarget (?!players?\b|opponents?\b|spells?\b|cards?\b|activated|triggered|abilit)/i.test(String((a && a.text) || '').replace(/\([^)]*\)/g, ''))) return null;
+    const avoid = []; let n = 0; const everyBf = this.bf.concat(this.foreignBf());
+    for (const h of this.table.games) {
+      if (h === this || h.eliminated) continue;
+      for (const o of h.bf) for (const tr of targetCostRecs(o.def)) {
+        const rd = tr.rd;
+        if (!rd.ability || rd.who !== 'opp' || !h.active(o, tr.rec)) continue;
+        const fits = x => RC.aimFits(rd.aim, x, h, o, h);
+        if (!everyBf.some(fits)) continue;
+        avoid.push(fits); n += rd.n || 0;
+      }
+    }
+    return avoid.length ? { n, fits: x => avoid.some(f => f(x)) } : null;
+  }
   equipHostCost(base, rd, h) {
     const k = cloneCost(base);
     const n = (rd && rd.cut && rd.cut.colours ? rd.cut.n * this.colorCount(h) : 0)

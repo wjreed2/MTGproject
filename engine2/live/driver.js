@@ -860,6 +860,13 @@ function makeDriver(c, port, hs) {
             info.cost = costFor(host);
             info.extra = Object.assign({}, ex, { equipHost: host });
           }
+          // T188: an opponent's tax on what this ability targets (Kopala; Game#abilityTargetTax): pay it, or it may not target those
+          if (info.extra && info.extra.abTax && info.extra.abTax.free) {
+            const t = info.extra.abTax;
+            const want = ev.fullCost != null ? !!ev.fullCost : D.yesno({ what: 'full_cost', card: obj, text: `${obj.def.name}: pay {${t.n}} more so its ability may target a permanent an opponent's card taxes? Otherwise it may not target one.`, dflt: false });
+            if (want !== !!t.paid) { info.cost = cloneCost(info.cost); info.cost.generic += want ? t.n : -t.n; }
+            info.extra = Object.assign({}, info.extra, { abTax: Object.assign({}, t, { paid: want }) });
+          }
           // A creature tapped to pay ("Tap another creature you control": Station; "Tap two untapped Elves"): the person's pick.
           if (info.tapCands && info.tapCands.cands.length > info.tapCands.n) {
             const { n, cands } = info.tapCands, dflt = [].concat(info.tapOther || []);

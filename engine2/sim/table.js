@@ -275,6 +275,13 @@ class Table {
           if (rd.cond && F.condition(h, e.condition, { src: o, obj: o }) !== true) continue;
           return o;
         }
+        // T186: a granted "you can't lose the game and your opponents can't win the game" (read/grant_ability.js form 'cantlose'),
+        // held by this permanent since it last entered the battlefield; its controller is "you"
+        for (const r of o.gainedCantLose || []) {
+          if (r.entry !== (o.bfEntries || 0)) continue;
+          const w = whoOf(r.rd);
+          if ((w === 'all' || (w === 'you' && h === g) || (w === 'opps' && h !== g)) && ok(r.rd)) return o;
+        }
       }
     }
     return null;
@@ -545,6 +552,7 @@ class Table {
     // Single Combat, Silence, Ranger-Captain of Eos: a ban for a while, not a permanent's rule.
     if (this.castBans) for (const b of this.castBans) {
       if (b.turn && b.turn !== this.turnId()) continue;                            // "this turn" only
+      if (b.tax) continue;                                                          // T185: a tax for a while (Table#spellTax)
       if (b.only ? b.only !== g : (b.opps && b.by === g)) continue;
       if (!b.types || !b.types.length || b.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))) return `${b.src || 'a spell'}: you can't cast ${b.types && b.types.length ? b.types.join(' or ') + ' ' : ''}spells ${b.turn ? 'this turn' : 'now'}`;
     }
@@ -623,6 +631,13 @@ class Table {
       if (ts.length && !ts.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))) continue;
       if (!taxFits(l, obj)) continue;
       n += l.n;
+    }
+    // T185: a tax for a while (effects.js cost_increase scope 'timed': "until your next turn" / "this turn")
+    if (this.castBans) for (const b of this.castBans) {
+      if (!b.tax || (b.turn && b.turn !== this.turnId()) || (b.opps && b.by === g) || (b.only && b.only !== g)) continue;
+      const d = obj.def;
+      if (b.types.length && !b.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))) continue;
+      n += b.tax;
     }
     return n;
   }

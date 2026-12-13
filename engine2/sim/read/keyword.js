@@ -1241,6 +1241,7 @@ function tokenForms(name, s, def) {
   if (new RegExp('\\bif you control (?:\\w+ or more|at least \\w+) ' + N + '\\b').test(s)) out.push('count');
   if (name === 'incubate' && /\bincubates? (?:\d+|x) x times\b/.test(s)) return [];   // P47: 'incubate 3 X times' (Progenitor Exarch): X is not carried to the trigger
   if (name === 'incubate' && /\btransform (?:target|all|each) incubator tokens?\b/.test(s)) out.push('transform');   // P47: transform_flip turns it (an Incubator's back face, P49)
+  if (name === 'treasure' && /\bfor each mana from a treasure spent to cast (?:it|them|that spell)\b/.test(s)) out.push('spent');   // T185 (Kalain: filter.js quantity, Game#cast obj.treasureMana)
   if (name === 'treasure' && /\bif mana from a treasure was spent to cast (?:it|that spell|this spell)(?=[,.])/.test(s)) out.push('spent');
   if (name === 'treasure' && /^the first spell you cast each turn that mana from a treasure was spent to cast has [a-z]+\.?$/.test(s)) out.push('spent');   // T180 (Rain of Riches: read/grant_keyword.js treasureFirst)
   // T23 (Goldspan Dragon): "Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color."": read by
@@ -1257,6 +1258,9 @@ function tokenForms(name, s, def) {
   if (!out.length && new RegExp('^' + N + ' you control have all activated abilities of ').test(s) && def && def.inherits && def.inherits.holders && def.inherits.holders.sub === noun) out.push('grant');
   { const c = new RegExp('^(tap (?:a|an|one|two|three|four|five|x|\\d+) untapped ' + N + ' you control): ').exec(s);
     if (!out.length && c && def && tokenAbilityHas(def, x => x.cost && String(x.cost.other || '').toLowerCase() === c[1])) out.push('cost_tap'); }
+  // T181: a trigger head about the kind ("Whenever an Army you control deals combat damage to a player", Sauron, the Dark Lord):
+  // the trigger reader's subject (its own unread keeps the card out), not a token the keyword makes or counts
+  if (!out.length && new RegExp('^when(?:ever)? (?:a|an|one or more|another) ' + N + ' you control (?:deals|attacks|dies|enters|becomes)\\b').test(s)) out.push('subject');
   if (new RegExp('\\b(?:target|the|that|an?|your|each|another) ' + N + '\\b|\\b' + N + ' (?:you control|token)').test(s) && !out.length) out.push('refer');
   return out;
 }

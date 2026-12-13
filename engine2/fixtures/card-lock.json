@@ -15,10 +15,7 @@
      "the engine can't yet do: Corrupted — At the beginning of your end step, each opponent who has three or more poison counters exiles the top card of their library face down."
     ],
     "Vraska, Betrayal's Sting": [
-     "the deck check never saw this work: −2: Target creature becomes a Treasure artifact with \"{T}, Sacrifice this artifact: Add one mana of any color\" and loses all other card types and abilities.",
-     "the deck check never saw this work: −9: If target player has fewer than nine poison counters, they get a number of poison counters equal to the difference.",
-     "the engine can't yet do: −2: Target creature becomes a Treasure artifact with \"{T}, Sacrifice this artifact: Add one mana of any color\" and loses all other card types and abilities.",
-     "the engine can't yet do: −9: If target player has fewer than nine poison counters, they get a number of poison counters equal to the difference."
+     "the deck check never saw this work: −2: Target creature becomes a Treasure artifact with \"{T}, Sacrifice this artifact: Add one mana of any color\" and loses all other card types and abilities."
     ]
    }
   },
@@ -102,8 +99,7 @@
      "the engine can't yet do: At the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares."
     ],
     "The Book of Exalted Deeds": [
-     "the deck check never saw this work: It gains \"You can't lose the game and your opponents can't win the game.\" Activate only as a sorcery.",
-     "the engine can't yet do: It gains \"You can't lose the game and your opponents can't win the game.\" Activate only as a sorcery."
+     "the deck check never saw this work: It gains \"You can't lose the game and your opponents can't win the game.\" Activate only as a sorcery."
     ]
    }
   },
@@ -537,8 +533,7 @@
      "the deck check never saw this work: The next time a source of your choice would deal damage to you this turn, prevent that damage."
     ],
     "Nelly Borca, Impulsive Accuser": [
-     "the deck check never saw this work: Whenever Nelly Borca attacks, suspect target creature.",
-     "the engine can't yet do: Then goad all suspected creatures."
+     "the deck check never saw this work: Whenever Nelly Borca attacks, suspect target creature."
     ],
     "Xantcha, Sleeper Agent": [
      "the engine can't yet do: Xantcha enters under the control of an opponent of your choice."
@@ -926,9 +921,6 @@
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
-    "Rain of Riches": [
-     "the engine can't yet do: The first spell you cast each turn that mana from a Treasure was spent to cast has cascade."
-    ],
     "Spinerock Knoll": [
      "the deck check never saw this work: {R}, {T}: You may play the exiled card without paying its mana cost if an opponent was dealt 7 or more damage this turn."
     ]
@@ -957,9 +949,6 @@
     ],
     "Clash of the Eikons": [
      "the deck check never saw this work: • Remove a lore counter from target Saga you control."
-    ],
-    "Elspeth Conquers Death": [
-     "the deck check never saw this work: II — Noncreature spells your opponents cast cost {2} more to cast until your next turn."
     ],
     "Garnet, Princess of Alexandria": [
      "the deck check never saw this work: Put a +1/+1 counter on Garnet for each lore counter removed this way.",
@@ -995,9 +984,6 @@
     "Summon: Bahamut": [
      "the deck check never saw this work: III — Draw two cards.",
      "the deck check never saw this work: IV — Mega Flare — This creature deals damage equal to the total mana value of other permanents you control to each opponent."
-    ],
-    "Summon: Fenrir": [
-     "the deck check never saw this work: II — Heavenward Howl — When you next cast a creature spell this turn, that creature enters with an additional +1/+1 counter on it."
     ],
     "Summon: Yojimbo": [
      "the deck check never saw this work: I — Exile target artifact, enchantment, or tapped creature an opponent controls.",
@@ -1049,11 +1035,7 @@
      "the deck check never saw this work: I — The Ring tempts you, then each player mills cards equal to your Ring-bearer's power."
     ],
     "Palantír of Orthanc": [
-     "the deck check never saw this work: At the beginning of your end step, put an influence counter on Palantír of Orthanc and scry 2.",
-     "the deck check never saw this work: If that player doesn't, you mill X cards, where X is the number of influence counters on Palantír of Orthanc, and that player loses life equal to the total mana value of those cards.",
-     "the deck check never saw this work: Then target opponent may have you draw a card.",
-     "the engine can't yet do: If that player doesn't, you mill X cards, where X is the number of influence counters on Palantír of Orthanc, and that player loses life equal to the total mana value of those cards.",
-     "the engine can't yet do: Then target opponent may have you draw a card."
+     "the deck check never saw this work: Then target opponent may have you draw a card."
     ],
     "Sauron, Lord of the Rings": [
      "the deck check never saw this work: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield. Trample Whenever a commander an opponent controls dies, the Ring tempts you.",
@@ -1157,9 +1139,6 @@
      "the engine can't yet do: Choose a counter on target permanent or suspended card.",
      "the engine can't yet do: Remove that counter from that permanent or card or put another of those counters on it."
     ],
-    "Elspeth Conquers Death": [
-     "the deck check never saw this work: II — Noncreature spells your opponents cast cost {2} more to cast until your next turn."
-    ],
     "Garnet, Princess of Alexandria": [
      "the deck check never saw this work: Put a +1/+1 counter on Garnet for each lore counter removed this way.",
      "the deck check never saw this work: Whenever Garnet attacks, you may remove a lore counter from each of any number of Sagas you control.",
@@ -1208,9 +1187,6 @@
      "the deck check never saw this work: III — Draw two cards.",
      "the deck check never saw this work: IV — Mega Flare — This creature deals damage equal to the total mana value of other permanents you control to each opponent."
     ],
-    "Summon: Fenrir": [
-     "the deck check never saw this work: II — Heavenward Howl — When you next cast a creature spell this turn, that creature enters with an additional +1/+1 counter on it."
-    ],
     "Summon: Yojimbo": [
      "the deck check never saw this work: I — Exile target artifact, enchantment, or tapped creature an opponent controls.",
      "the deck check never saw this work: II, III — Until your next turn, creatures can't attack you unless their controller pays {2} for each of those creatures."
@@ -1235,7 +1211,6 @@
      "the engine can't yet do: Whenever this creature attacks, defending player chooses a nonland card in your graveyard."
     ],
     "There and Back Again": [
-     "the deck check never saw this work: III — Create Smaug, a legendary 6/6 red Dragon creature token with flying, haste, and \"When Smaug dies, create fourteen Treasure tokens.\"",
      "the deck check never saw this work: The Ring tempts you."
     ],
     "Tom Bombadil": [
@@ -1406,10 +1381,6 @@
     "Emet-Selch of the Third Seat": [
      "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead."
     ],
-    "Fandaniel, Telophoroi Ascian": [
-     "the deck check never saw this work: Each opponent who doesn't loses 2 life for each instant and sorcery card in your graveyard.",
-     "the engine can't yet do: Each opponent who doesn't loses 2 life for each instant and sorcery card in your graveyard."
-    ],
     "Helm of the Ghastlord": [
      "the deck check never saw this work: As long as enchanted creature is black, it gets +1/+1 and has \"Whenever this creature deals damage to an opponent, that player discards a card.\""
     ],
@@ -1553,19 +1524,12 @@
     "Oblivion Sower": [
      "the deck check never saw this work: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control."
     ],
-    "Ugin, the Ineffable": [
-     "the deck check never saw this work: When that token leaves the battlefield, put the exiled card into your hand.",
-     "the deck check never saw this work: −3: Destroy target permanent that's one or more colors.",
-     "the engine can't yet do: +1: Exile the top card of your library face down and look at it.",
-     "the engine can't yet do: When that token leaves the battlefield, put the exiled card into your hand."
-    ],
     "Ugin's Labyrinth": [
      "the deck check never saw this work: {T}: Return the exiled card to its owner's hand."
     ],
     "Ultima, Origin of Oblivion": [
      "the deck check never saw this work: For as long as that land has a blight counter on it, it loses all land types and abilities and has \"{T}: Add {C}.\"",
-     "the deck check never saw this work: Whenever Ultima attacks, put a blight counter on target land.",
-     "the engine can't yet do: For as long as that land has a blight counter on it, it loses all land types and abilities and has \"{T}: Add {C}.\""
+     "the deck check never saw this work: Whenever Ultima attacks, put a blight counter on target land."
     ],
     "Wandering Archaic": [
      "the deck check never saw this work: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order.",
@@ -1737,8 +1701,7 @@
      "the deck check never saw this work: Whenever this creature enters or attacks, mill two cards, then incubate X, where X is the number of creature cards in your graveyard."
     ],
     "Coveted Jewel": [
-     "the deck check never saw this work: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact.",
-     "the engine can't yet do: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact."
+     "the deck check never saw this work: Untap it."
     ],
     "Duplicant": [
      "the engine can't yet do: As long as a card exiled with this creature is a creature card, this creature has the power, toughness, and creature types of the last creature card exiled with it."
@@ -1767,10 +1730,6 @@
     "Communal Brewing": [
      "the deck check never saw this work: When this enchantment enters, any number of target opponents each draw a card.",
      "the deck check never saw this work: Whenever you cast a creature spell, that creature enters with X additional +1/+1 counters on it, where X is the number of ingredient counters on this enchantment."
-    ],
-    "Coveted Jewel": [
-     "the deck check never saw this work: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact.",
-     "the engine can't yet do: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact."
     ],
     "Fisher's Talent": [
      "the deck check never saw this work: Create a 1/1 blue Fish creature token if you revealed it this way.",
@@ -1847,10 +1806,6 @@
     ],
     "Paladin Elizabeth Taggerdy": [
      "the deck check never saw this work: Battalion — Whenever Paladin Elizabeth Taggerdy and at least two other creatures attack, draw a card, then you may put a creature card with mana value X or less from your hand onto the battlefield tapped and attacking, where X is Paladin Elizabeth Taggerdy's power."
-    ],
-    "Rose, Cutthroat Raider": [
-     "the deck check never saw this work: Raid — At end of combat on your turn, if you attacked this turn, create a Junk token for each opponent you attacked.",
-     "the engine can't yet do: Raid — At end of combat on your turn, if you attacked this turn, create a Junk token for each opponent you attacked."
     ],
     "Securitron Squadron": [
      "the engine can't yet do: Squad {3} (As an additional cost to cast this spell, you may pay {3} any number of times. When this creature enters, create that many tokens that are copies of it.) Vigilance Whenever a creature token you control enters, put a +1/+1 counter on it."
@@ -2288,8 +2243,7 @@
      "the engine can't yet do: Secret council — Each player secretly votes for another player, then those votes are revealed."
     ],
     "Nelly Borca, Impulsive Accuser": [
-     "the deck check never saw this work: Whenever Nelly Borca attacks, suspect target creature.",
-     "the engine can't yet do: Then goad all suspected creatures."
+     "the deck check never saw this work: Whenever Nelly Borca attacks, suspect target creature."
     ],
     "Otherworldly Escort": [
      "the deck check never saw this work: {1}{W}, {T}, Remove a charge counter from this creature: Destroy target creature that dealt damage to you this turn."
@@ -2382,8 +2336,7 @@
    "hash": "a7ecbc40b063927983ef6e3e5b94018ba6c8970d",
    "problems": {
     "Coveted Jewel": [
-     "the deck check never saw this work: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact.",
-     "the engine can't yet do: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact."
+     "the deck check never saw this work: Untap it."
     ],
     "Duplicant": [
      "the engine can't yet do: As long as a card exiled with this creature is a creature card, this creature has the power, toughness, and creature types of the last creature card exiled with it."
@@ -2684,12 +2637,6 @@
     "Selective Obliteration": [
      "the deck check never saw this work: Each player chooses a color.",
      "the engine can't yet do: Then exile each permanent unless it's colorless or it's only the color its controller chose."
-    ],
-    "Ugin, the Ineffable": [
-     "the deck check never saw this work: When that token leaves the battlefield, put the exiled card into your hand.",
-     "the deck check never saw this work: −3: Destroy target permanent that's one or more colors.",
-     "the engine can't yet do: +1: Exile the top card of your library face down and look at it.",
-     "the engine can't yet do: When that token leaves the battlefield, put the exiled card into your hand."
     ],
     "Ulamog's Nullifier": [
      "the deck check never saw this work: If you do, counter target spell.",

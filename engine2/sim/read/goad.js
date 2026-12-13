@@ -5,7 +5,8 @@
 //   form   'target'   "goad [up to N / X] target creature[s] [whose]" (targets chosen as it goes on the stack)
 //          'it'       the creature(s) an earlier effect of the ability acted on: "goad it / them / that creature / those
 //                     creatures", "tap target creature … and goad it", "untap and goad that creature"
-//          'all'      "goad all / each creature[s] [whose]" (each creature at resolution; none is targeted)
+//          'all'      "goad all / each creature[s] [whose]" (each creature at resolution; none is targeted); rd.suspected:
+//                     "goad all suspected creatures" (only those suspected)
 //          'per_opp'  "for each opponent, goad [up to one] target creature that player controls" (one target per opponent)
 //          'host'     "enchanted / equipped creature … is goaded" (rd.attach 'enchanted' | 'equipped'): goaded by the
 //                     controller of the Aura or Equipment for as long as it is attached
@@ -50,6 +51,8 @@ function readWords(s, xOk) {
   }
   if (/^goad (?:it|them|that creature|those creatures)$/.test(s) || /^(?:tap|untap|put a \+1\/\+1 counter on) (?:(?:up to one )?target creature(?: [a-z' ]+)?|that creature) and goad (?:it|them)$/.test(s)
     || /^untap and goad (?:that creature|it)$/.test(s) || /^untap all attacking creatures and goad them$/.test(s)) return { form: 'it', whose: 'any', may, forever };
+  // "Then goad all suspected creatures" (701.60): each suspected creature at resolution, whoever controls it (Nelly Borca)
+  if (/^goad (?:all|each) suspected creatures?$/.test(s)) return { form: 'all', whose: 'any', suspected: true, ownQual: true, may, forever };
   if ((m = /^goad (?:all|each) creatures?(?: (.+))?$/.exec(s))) {
     const whose = whoseOf(m[1] || ''); if (!whose || whose === 'defending') return null;
     return { form: 'all', whose, may, forever };
