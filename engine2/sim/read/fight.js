@@ -110,7 +110,9 @@ function read(e, a, def) {
   const s = wordsOf(e, a, def);
   const key = s + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
-  const rd = (s && (readWords(s) || readThose(s, a))) || { unread: s || lc(a && a.text) || '(no words)' };
+  // T175: "Each of those tokens fights a different one of those creatures" (Ezuri's Predation): read/repeat_for_each.js
+  // 'token_fight_each' makes the tokens and the fights (OPS.repeat_for_each); this fight is never run on its own
+  const rd = /^each of those tokens fights a different one of those creatures$/.test(s || '') ? { form: 'by', by: 'repeat_for_each' } : (s && (readWords(s) || readThose(s, a))) || { unread: s || lc(a && a.text) || '(no words)' };
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;

@@ -316,6 +316,9 @@ function classify(e, rd, w0, at, def, a) {
       let of = made ? 'last' : /\btarget\b/.test(body) ? 'target' : 'evt';
       const otherSubj = /\b(?:another|an? (?!opponent|player)|one or more|enchanted|equipped|each)\b/.test(head.replace(/^(?:when|whenever|at)\b/, ''));
       if (!made && /\b(?:enchanted|equipped) creature\b/.test(head) && /^(?:it|that creature)$/.test(am[1])) return set('that', { who, of: 'host' });
+      // T175: "Whenever this Equipment becomes unattached from a permanent, sacrifice that permanent" (Grafted Exoskeleton): the
+      // permanent it left (the event's object), not the Equipment
+      if (!made && /\bbecomes unattached from an? (?:permanent|creature)$/.test(head) && /^(?:that permanent|that creature|it)$/.test(am[1])) return set('that', { who, of: 'evt' });
       if (!made && !/\btarget\b/.test(body) && (selfHead || (/\bthis (?:creature|enchantment|artifact|aura|land|permanent|equipment|vehicle)\b|~/.test(head) && !otherSubj)) && who === 'you' && /^(?:it|that creature|that permanent)$/.test(am[1])) return set('self', { who });
       if (/^the controller of the permanent it becomes$/.test((/^(.*?) (?:may )?sacrifices /.exec(w) || [])[1] || '')) return set('self', { who });
       if (who === 'controller' && (/\b(?:this aura|this enchantment) leaves the battlefield\b/.test(before + ' ' + at) || /^enchanted /.test(w))) of = 'host';

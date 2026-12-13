@@ -871,14 +871,24 @@
   },
   {
    "card": "Agitator Ant",
-   "variation": "tail: unread",
-   "text": "",
+   "variation": "it: each creature that had counters put on it this way (T184; was a tail): the opponent's Hill Giant, chosen by its controller, is goaded by the Ant's controller",
+   "text": "At the beginning of your end step, each player may put two +1/+1 counters on a creature they control. Goad each creature that had counters put on it this way.",
    "steps": [
     {
      "put": "me:Agitator Ant"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "fire": "me:Agitator Ant"
+    },
+    {
+     "expect": {
+      "goaded:op:Hill Giant:me": "goaded:op:Hill Giant:me"
+     }
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Death Kiss",

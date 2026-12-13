@@ -5,13 +5,14 @@
  "rows": [
   {
    "card": "Desperate Ritual",
-   "text": "splice: a spliced \"Add {R}{R}{R}.\" adds no mana on the host",
-   "variation": "unread splice wording (a tail: words:keyword:splice, never verified)",
+   "text": "Splice onto Arcane {1}{R}",
+   "variation": "splice {1}{R} (702.47a) of a card whose effect is \"Add {R}{R}{R}.\": read; the host adds the mana (sim-playtest-k3-test.js, sim-part-t175-test.js three seats + person)",
    "steps": [
     {
      "expect": {
-      "unread": "kw:Desperate Ritual:splice:unread",
-      "the lock keeps it out": "part:Desperate Ritual:splice:has"
+      "cost": "cost:Desperate Ritual:splice:{1}{R}",
+      "read": "kw:Desperate Ritual:splice:read",
+      "not words:keyword": "part:Desperate Ritual:splice:not"
      }
     }
    ]

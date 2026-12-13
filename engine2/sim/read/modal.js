@@ -224,6 +224,15 @@ function readAll(e, text, def) {
   // "If you do" step after it) and C first in option 1, each option's words the sentence's own (Giant Opportunity,
   // Ostrich-Horse, Gutsplitter Gang, Kellan, the Kid). The yes runs the may's action; if it did nothing (no land among
   // the milled cards, no creature to blight), you did not, and C happens (rd.orElse, OPS.modal).
+  // T184: punisher (608.2d): "target opponent may have you draw N cards. If the player doesn't, B." (Combustible Gearhulk): one
+  // yes / no of THAT opponent's as it resolves (effects.js pickModes, chooser 'target': the opponent the option's own target
+  // names, chosen as it went on the stack); yes runs the draw, no runs B
+  if (!ws && n === 2) {
+    const o = e.modes.options.map(x => [].concat(x)), sw = lc(et || text).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    const pm = /(?:^|[.,] )target opponent may have you (draw (?:a|one|two|three|four|five|\d+) cards?)\. if (?:the|that) player doesn'?t, ([^.]+)\./.exec(sw);
+    if (pm && o[0].length === 1 && o[0][0] && o[0][0].op === 'draw' && o[1].some(x => x && x.target && x.target.who === 'target_opponent' && x.target.n_targets === 1))
+      return { form: 'choice', mayElse: true, chooser: 'target', mayWords: 'have you ' + pm[1], modes: null, at: 'resolve', diffNames };
+  }
   if (!ws && n === 2) {
     const o = e.modes.options.map(x => [].concat(x)), sw = lc(et || text).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
     const norm = s => lc(s).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.$/, '').replace(/^(?:if you do|otherwise|if you don'?t),\s*/, '').replace(/^you may /, '');

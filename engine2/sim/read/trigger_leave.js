@@ -133,6 +133,9 @@ function readHead(text, def, ev) {
     let s = m[3], x;
     if ((x = /^(.+?) during (your|an opponent'?s) turn$/.exec(s))) { rd.during = x[2] === 'your' ? 'your_turn' : 'opp_turn'; s = x[1]; }
     if ((x = /^(.+?) while casting a spell with emerge$/.exec(s))) return { unread: head };
+    // T175: "whenever an opponent sacrifices a nontoken permanent or discards a permanent card" (Tergrid): the discard half is
+    // heard as the 'discard' event (Game#_emit, rd.orDiscard: a permanent card that player discarded)
+    if ((x = /^(.+?) or discards a permanent card$/.exec(s)) && rd.who !== 'any') { rd.orDiscard = 'permanent'; rd.hear = ['sacrifice', 'discard']; s = x[1]; }
     if (/^(?:this [a-z]+|~|it)$/.test(s)) { rd.self = true; return rd; }
     if ((x = /^(this [a-z]+|~) or (another .+)$/.exec(s))) { rd.orSelf = true; s = x[2]; }
     const r = readSubject(s, rd);

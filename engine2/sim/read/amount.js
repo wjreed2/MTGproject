@@ -207,6 +207,9 @@ function family(s) {
   if (/^for each card manifested this way$/.test(s)) return { what: 'count', count: 'manifestedWay', t22: true };   // T180: the manifest before it (ctx.manifestedWay; Kozilek, the Broken Reality)
   // T22: 'the greatest power among creature cards put into your graveyard this way' (Discerning Taste): the cards the step
   // before really put there (effects.js toGraveyards ctx.milled), as they are in the graveyard
+  // T184: "the total mana value of those cards" after a mill (Combustible Gearhulk): the cards the mill took (ctx.milled, as
+  // they last existed, 608.2h); with no mill before it filter.js gives null (a gap)
+  if (/^the total mana value of those cards$/.test(s)) return { what: 'among', agg: 'total', stat: 'mv', among: 'milledThose', t22: true };
   if ((m = /^the (greatest|total) (power|toughness|mana value) among (creature )?cards put into your graveyard this way$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'gyWay', creature: !!m[3], t22: true };
   // T22: 'the mana value of that spell' (Ovika: "whenever you cast a noncreature spell"): the cast event's spell
   if ((m = /^the (mana value|power|toughness) of that spell$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'castSpell', t22: true };
@@ -577,6 +580,9 @@ function parse(def) {
     const pp = ppRead(core(m[1].replace(/that opponent controls$/, 'that player controls')), m[1], false);
     e.n.rda = pp ? Object.assign(pp, { lock: r.lock, t47: true }) : Object.assign({}, r, { unread: m[1] });
   });
+  // T184: "the total mana value of those cards" is the milled cards only where the card says "mill N cards, then …" before it
+  // (Combustible Gearhulk); anywhere else (Command the Dreadhorde's targets) it stays unread
+  each(def, (e, r, k) => { if (r && r.among === 'milledThose' && !r.unread && !/\bmill (?:a|one|two|three|four|five|x|\d+) cards?, then [^.]*\btotal mana value of those cards\b/.test(t)) r.unread = 'the total mana value of those cards'; });
   // T173: "Put a +1/+1 counter on this creature for each creature card exiled this way" filed as a count with no words (types,
   // zone exile: Malanthrope counted creature cards in its controller's exile, 0): the effect's own words, what the step before
   // it did (P35e/P35f step 'exiled' / 'revealed' / 'discarded' / 'milled', of that kind)
@@ -608,6 +614,10 @@ function parse(def) {
   { const m = /\bif target player has fewer than (\w+) ([a-z]+) counters, they get a number of \2 counters equal to the difference\b/.exec(t);
     const N = m && ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }[m[1]] || (/^\d+$/.test(m[1]) ? +m[1] : null));
     if (N) each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && e.op === 'put_counter' && e.counter_kind === m[2] && /^(?:a number of \w+ counters )?(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'diff', of: 'tpCounters', n: N, kind: m[2], words: e.n.formula, lock: r.lock }; }); }
+  // T175: "Discover 10. If the discovered card's mana value is less than 10, create a number of tapped Treasure tokens equal to the
+  // difference." (Hit the Mother Lode): N minus the discovered card's mana value (effects.js discover: ctx.discovered)
+  { const dm = /\bdiscover (\d+)\. if the discovered card'?s mana value is less than (\d+), [^.]*\bequal to the difference\b/.exec(t);
+    if (dm && dm[1] === dm[2]) each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && /^(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'diff', of: 'discoverGap', n: +dm[1], words: e.n.formula, lock: r.lock }; }); }
   // T6: "if the amount of mana spent to cast it was less than its mana value, target opponent loses life equal to the difference"
   // (Ancient Cellarspawn): the spell's mana value minus the mana spent on it (the trigger's spell, Game#settleSpent manaSpent)
   if (/\bif the amount of mana spent to cast it was less than its mana value\b[^.]*\bequal to the difference\b/.test(t))
