@@ -142,6 +142,9 @@ const READ = [
   // the kind named (read/discard.js cardKind; "card": not a token). filter.js evalRd 'way'.
   [/^(?:then )?(?:if|when) (?:at least one |one or more |an? )?([a-z0-9 ,-]+?) (?:is|was|are|were) (put into (?:a|your|their) graveyard|put into exile|exiled|revealed|sacrificed|dealt damage) this way$/, m => wayOf(m[1], m[2])],
   [/^if an? ([a-z ,-]+?) dies this way$/, m => wayOf(m[1], 'died')],
+  // T171: "If another Desert was returned this way" (Arid Archway): what the return to hand before it returned (ctx.removedAll
+  // / ctx.last in a hand); "another" = not the ability's source
+  [/^if (another|an?) ([a-z ,-]+?) (?:is|was) returned(?: to (?:its owner'?s|your) hand)? this way$/, m => { const w = wayOf(m[2], 'returned'); return w ? Object.assign(w, m[1] === 'another' ? { other: true } : {}) : null; }],
   // "If a creature / Hero enters this way, it enters with N additional +1/+1 counters on it" (Recommission, Heroic Return): the
   // return before it put them on as it entered, on the ones of that kind (effects.js withCountersOf; filter.js 'way' 'entered')
   [/^if an? ([a-z ,-]+?) enters this way$/, m => wayOf(m[1], 'entered')],
@@ -444,6 +447,10 @@ function wayOf(subj, verb) {
   return { k: 'way', v, kind, card: /\bcards?$/.test(subj) };
 }
 const READ_TAIL = [
+  // T171: "At the beginning of the next end step, if any of those cards remain exiled, return them to their owners' graveyards"
+  // (Mnemonic Betrayal) / "put them into your graveyard, then create … for each card put into your graveyard this way" (Glimpse
+  // the Impossible): a delayed trigger about the cards this ability exiled (effects.js runList, e.rdRemain)
+  [/^at the beginning of the next end step, if any of those cards remain exiled$/, () => ({ k: 'remain_exiled' })],
   // P33g: blocks and attacks this turn (Game#dispatchBlocks blockedKey / blockingKey; o.attackedKey): "if it was blocked this
   // turn" (Fyndhorn Druid), "if this creature attacked or blocked this turn" (Inferno Hellion); "if it wasn't blocking" (Guildsworn
   // Prowler: as it last existed, 603.10a)
@@ -1097,7 +1104,7 @@ const FLOW = [
   [/^at the beginning of (the|your) next (end step|upkeep)$/i, true],   // 25 (effects.js)
   [/^if that'?s another creature$/i, true],   // 26 (effects.js)
   [/^when that creature dies this turn$/i, true],   // 27 (effects.js)
-  [/^if that spell is countered this way$/i, true],   // 28 (effects.js)
+  [/^if (?:that|the) spell is countered this way$/i, true],   // 28 (effects.js; T171: "the spell", Delay)
   [/^at end of combat$/i, true],   // 29 (effects.js)
   [/^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep)$/i, true],   // 30 (effects.js)
   [/^(?:activate )?only (?:if|during)\b/i, true],   // 31 (effects.js)
@@ -1354,6 +1361,17 @@ function parse(def) {
           e.condition = Object.assign({}, e.condition, { text: 'if a creature you control has ' + kw }); delete e.condition.rd;
         }
       }
+      // T171: "If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it
+      // at the beginning of the next cleanup step" beside "You may cast this spell as though it had flash" (Necromancy): the
+      // grant's own record (read/grant_keyword.js sacLate, Game#noteFlashCast / sacLateFlash) plays it
+      if (e.op === 'branch' && !e.rdBy && e.condition && /^if you cast it any time a sorcery couldn.?t have been cast$/i.test(String(e.condition.text || '').trim()) && Array.isArray(e.sub) && e.sub.length === 1 && e.sub[0] && e.sub[0].op === 'sacrifice_forced' && /at the beginning of the next cleanup step$/i.test(String(e.sub[0].text || '').trim()) && effs.some(x => x && x.op === 'grant_keyword' && /\bas though it had flash\b/i.test(String(x.text || '')))) {
+        try { Object.defineProperty(e, 'rdBy', { value: 'grant_keyword', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+        continue;
+      }
+      if (e.op === 'branch' && !e.rdRemain && e.condition && /^at the beginning of the next end step, if any of those cards remain exiled$/i.test(String(e.condition.text || '').trim()) && Array.isArray(e.sub) && e.sub.length && REMAIN_MOVE.test(String(e.sub[0].text || '').trim())
+        && e.sub.slice(1).every(x => x && x.op === 'create_token' && /\bfor each card put into (?:your|a|their) graveyards? this way$/i.test(String(x.text || '').trim()))) {
+        try { Object.defineProperty(e, 'rdRemain', { value: true, enumerable: false, configurable: true }); Object.defineProperty(e.sub[0], 'rdBy', { value: 'remain_exiled', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+      }
       if (e.condition) {
         words(e.condition);
         // T16: a "whenever … this turn" delayed trigger is the effect's own flow (effects.js turnWhen), not a true/false
@@ -1378,6 +1396,8 @@ function parse(def) {
   }
 }
 
+/** T171: the move of a "remain exiled" delayed trigger: "return them to their owners' graveyards" / "put them into your graveyard". */
+const REMAIN_MOVE = /^(?:return|put) them (?:in)?to (?:their owners'|its owner'?s|your) graveyards?\.?$/i;
 const UNLESS_COST = /^unless you (?:discard (?:a|an|one|two|three) cards?|pay (?:\{[^}]+\})+|pay \d+ life|sacrifice an? (?:land|creature|artifact|enchantment|permanent))$/i;
 /**
  * "unless you sacrifice two lands / another creature / a Forest", "unless you return a land / an untapped Island / a non-Lair
