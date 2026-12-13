@@ -46,6 +46,11 @@ function interpretText(text) {
   // put on top (effects.js runVote ctx.votes.top), as the effect resolves
   eat(/\b(?:with )?the most votes or tied for (?:the )?most votes\b/g, (g, o) => { const rc = (g.table || g).runCtx; return !!(rc && rc.votes && rc.votes.top && rc.votes.top.includes(o)); });
   eat(/\b(?:that's|that is|that are) one or more colou?rs\b/g, (g, o) => (o.def.colors || []).length > 0);
+  // T145: "enchanted permanent, as long as it is a creature" / "enchanted creature, as long as it is blue" (Rune of Might,
+  // Clawing Torment, Helm of the Ghastlord): the data's static condition on the object itself, asked of it now
+  { const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+    const lm = /,? as long as it is (?:an? )?(creature|artifact|land|enchantment|white|blue|black|red|green)$/.exec(rest);
+    if (lm) { const w = lm[1]; eat(/,? as long as it is (?:an? )?(?:creature|artifact|land|enchantment|white|blue|black|red|green)$/, (g, o) => (CW[w] ? (o.def.colors || []).includes(CW[w]) : w === 'creature' ? (o.zone === 'battlefield' ? (o.home || g).isCreature(o) : !!o.def.isCreature) : o.def.types.has(w))); } }
   eat(/\b(?:that|which) convoked (?:it|this spell|this creature)\b/g, (g, o, src) => !!(src && src.convokedWith && src.convokedWith.includes(o)));
   // P13b (shared qualifiers, read before the older eats that would take 'blocking' / 'blocked' / 'attached to' alone):
   { const turnOf = g => (g.table ? g.table.turnId() : g.turnKey);
@@ -655,6 +660,7 @@ function phraseObjs(g, phrase, src) {
     for (const w of a.split(/\s+/)) {
       const sing = w.replace(/s$/, '');
       if (w === 'basic') preds.push(o => o.def.supertypes.has('basic'));
+      else if (w === 'nonbasic') preds.push(o => !o.def.supertypes.has('basic'));   // T145: "the number of nonbasic lands you control" (Omega)
       else if (w === 'legendary') preds.push(o => o.def.isLegendary);
       else if (w === 'nontoken') preds.push(o => !o.isToken);
       else if (w === 'tapped') preds.push(o => !!o.tapped);
@@ -1070,7 +1076,8 @@ function quantity0(g, n, ctx, dflt) {
   if (n.kind === 'x' && !(ctx && ctx.x != null) && !n.formula && ctx && ctx.src && ctx.src.paidX != null) return ctx.src.paidX;
   // "Bolster X, where X is the number of cards in your hand" (Sunbringer's Touch): with no {X} to pay, X is the formula.
   // Likewise an activated ability with no {X} in its cost ("Sacrifice another creature: Draw X cards, where X is that creature's power").
-  const noXCost = !!(n.formula && ctx && ((ctx.spell && ctx.src && ctx.src.def && ctx.src.def.cost && !ctx.src.def.cost.x)
+  // T145: a replacement as a permanent with no {X} in its cost enters ("enters with X counters, where X is …": Scarlet Spider) too
+  const noXCost = !!(n.formula && ctx && (((ctx.spell || ctx.entering) && ctx.src && ctx.src.def && ctx.src.def.cost && !ctx.src.def.cost.x)
     || (ctx.activated && ctx.abilityText && /:/.test(ctx.abilityText) && !/\{x\}/i.test(String(ctx.abilityText).split(':')[0]))));
   if (n.kind === 'x' && !noXCost && !(n.formula && !(ctx && ctx.x != null))) return ctx && ctx.x != null ? ctx.x : null;   // "X, where X is …" falls through to the formula
   if (n.kind === 'count') {
@@ -1285,6 +1292,8 @@ function quantity0(g, n, ctx, dflt) {
     if (/^(?:for each |the number of )colou?rs? among permanents you control$/.test(ft)) return new Set(g.bf.flatMap(o => o.def.colors || [])).size;
     if (/^twice that (much|many)$/.test(ft)) { const v = ctx && ctx.amount != null ? ctx.amount : evt && evt.amount != null ? evt.amount : null; return v == null ? null : 2 * v; }
     if ((q = /^the sacrificed (?:creature|permanent)'?s (power|toughness|mana value)$/.exec(ft))) { const o = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor)); if (!o) return null; return q[1] === 'mana value' ? o.def.mv : q[1] === 'power' ? Math.max(0, o.lastPower != null ? o.lastPower : o.def.basePower || 0) : Math.max(0, o.def.baseToughness || 0); }
+    // T145: "X is the mana value of the returned creature" (Scarlet Spider: the creature its web-slinging cost returned, Game#payParts)
+    if (/^(?:equal to )?the mana value of the returned creature$/.test(ft)) { const r = src && src.castMode && src.returnedFor && src.returnedFor[0]; return r ? r.def.mv || 0 : null; }
     // "…equal to the mana value of the discarded card" (Pyromancy): the card the cost discarded at random (Game#activate ctx.discarded).
     if (/^(equal to )?the mana value of the discarded card$/.test(ft)) { const d = ctx && ctx.discarded && ctx.discarded[0]; return d ? d.def.mv || 0 : null; }
     if (/^(equal to )?(that (permanent|creature|card|spell)'?s|its) mana value$/.test(ft)) { const dz = ctx && Array.isArray(ctx.discarded) ? ctx.discarded : null;   // (ctx.discarded is a list: the card the discard before it discarded, 0 when none was)

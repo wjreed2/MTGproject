@@ -76,6 +76,10 @@ function classify(e, rd, w0, at, a, def) {
   // "tap up to X target creatures, where X is the number of times this creature has mutated" (Archipelagore): X is the
   // effect's own number (e.n, F.quantity), `xQty`
   if (/, where x is [^,]+$/.test(w) && e.n && (e.n.kind === 'variable' || e.n.kind === 'x') && e.n.formula) { w = w.replace(/, where x is [^,]+$/, ''); rd.xQty = true; }
+  // T145: "for each opponent, tap up to one target <noun> that player / that opponent controls" (Hammers of Moradin, Omega):
+  // one target per opponent, each among that opponent's permanents (eachOpp; effects.js tapPicks)
+  { const m = /^for each opponent, (tap up to one target (?:untapped )?(?:artifact or creature|creature or land|nonland permanent|permanent|artifact|creature|land)) that (?:player|opponent) controls$/.exec(w);
+    if (m && nounOf(m[1])) return set('target', { whose: 'opp', eachOpp: true, upTo: true, n: 1, filter: nounOf(m[1]) }); }
   if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bpiles?\b|\bwhere x is\b|\bactivates? a mana ability\b|\bdidn'?t attack\b|\bhas the greatest\b/.test(w)) return unread(w);
   // "you may tap N untapped <kind> you control" (no target): an optional choice of your own as it resolves
   { const m = /^(?:you may )?tap (\w+|any number of) untapped ([a-z ,/]+?) you control$/.exec(w);
