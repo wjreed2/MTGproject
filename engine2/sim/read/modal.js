@@ -257,6 +257,14 @@ function readAll(e, text, def) {
     if (st && st.zone === 'hand_top') {
       for (const o of e.modes.options) for (const x of [].concat(o)) if (x && x.op === 'play_from_zone') { try { Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:modal', form: 'by', by: 'modal' }, enumerable: false, writable: true, configurable: true }); } catch (_) {} }
       return { form: 'by', by: 'play_from_zone', st, modes: null }; } }
+  // T189: "Once during each of your turns, you may play a land from your graveyard or cast a permanent spell with mana value 3 or
+  // less from your graveyard. If you do, it gains …" (Serra Paragon) filed as two modes (land / spell): not modal; one standing
+  // permission (read/play_from_zone.js onceLandOrCast)
+  if (!ws && n === 2 && e.modes.options.every(o => [].concat(o).length === 1 && [].concat(o)[0] && [].concat(o)[0].op === 'play_from_zone')) {
+    const st = require('./play_from_zone').onceLandOrCast(lc(text || et).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim());
+    if (st) {
+      for (const o of e.modes.options) for (const x of [].concat(o)) { try { Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:modal', form: 'by', by: 'modal' }, enumerable: false, writable: true, configurable: true }); } catch (_) {} }
+      return { form: 'by', by: 'play_from_zone', st, modes: null }; } }
   if (!ws) {
     // not a modal ability: an "A or B" choice, or another part's words
     const words = et || text;

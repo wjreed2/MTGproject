@@ -1345,6 +1345,13 @@ class Game {
     if (obj.castHasteKey) { if (obj.castHasteKey === this.turnKey) { this.addMod(obj, { kw: 'haste', until: 'eot' }); this.note(`    ${obj.def.name} gains haste until end of turn (cast from the top of the library)`); } obj.castHasteKey = null; }
     // T115: "If you cast a spell this way, that artifact enters tapped" (Edgar; Game#castFromOptions stamped it as it was cast)
     if (obj.castTappedKey) { if (obj.castTappedKey === this.turnKey) { opts = Object.assign({}, opts, { tapped: true }); this.note(`    ${obj.def.name} enters tapped (cast from the graveyard)`); } obj.castTappedKey = null; }
+    // T189: 'If you do, it gains "When this permanent is put into a graveyard from the battlefield, …"' (Serra Paragon; Game#castFromOptions /
+    // Game#playLand stamped what was played or cast this way): this object carries the trigger for good (obj.gained, Game#emit)
+    if (obj.castGain) { const cg = obj.castGain; obj.castGain = null; if (cg.key === this.turnKey) { const ev = cg.rec.a.trigger.event === 'put_into_graveyard' ? 'dies' : cg.rec.a.trigger.event;
+      const fresh = JSON.parse(JSON.stringify(cg.rec.a.effects || [], (k, v) => (k === 'rd' ? undefined : v)));   // (read again as this trigger's own words, not the permission's sentence)
+      const rec = Object.assign({}, cg.rec, { a: Object.assign({}, cg.rec.a, { effects: fresh, trigger: Object.assign({}, cg.rec.a.trigger, { event: ev }) }), idx: 'gained:' + cg.rec.idx });
+      for (const x of fresh) if (x && x.op === 'exile') require('./read/exile').read(x, rec.a, obj.def);   // (its own clause: "exile it", before any context-free read)
+      (obj.gained = obj.gained || []).push({ event: ev, rec, until: null, entry: obj.bfEntries || 0, by: this, ts: BLANK.stamp(this) }); this.note(`    ${obj.def.name} gains "${String(cg.rec.a.text || '').slice(0, 70)}" (${cg.src})`); } }
     // T130: "If you cast a spell this way, that <kind> enters with a finality counter on it" (Overflow Submatrix, Noctis) / "an additional
     // +1/+1 counter" (Mikey & Don): part of the one counter event it enters with (122.6), below
     if (obj.castCounters) { const cc = obj.castCounters; obj.castCounters = null; if (cc.key === this.turnKey) { const w = Object.assign({}, opts.withCounters); for (const k in cc.c) w[k] = (w[k] || 0) + cc.c[k]; opts = Object.assign({}, opts, { withCounters: w }); this.note(`    ${obj.def.name} enters with ${Object.keys(cc.c).map(k => cc.c[k] + ' ' + k + ' counter').join(', ')} (${cc.src})`); } }
@@ -7046,7 +7053,7 @@ class Game {
     else if (obj.zone === 'graveyard') {
       const r = this.rules();
       if (r.landsFromGraveyard && (r.gyLandFree || this.gyLandKey !== this.turnKey)) this.gyLandKey = this.turnKey;
-      else { const k = (r.gyLandPerms || []).find(x => (!x.objTest || x.objTest(obj, this)) && (x.src.used || {})['cf' + x.id] !== this.turnKey); if (k) { k.src.used = k.src.used || {}; k.src.used['cf' + k.id] = this.turnKey; } }
+      else { const k = (r.gyLandPerms || []).find(x => (!x.objTest || x.objTest(obj, this)) && (x.src.used || {})['cf' + x.id] !== this.turnKey); if (k) { k.src.used = k.src.used || {}; k.src.used['cf' + k.id] = this.turnKey; if (k.gainRec) obj.castGain = { key: this.turnKey, rec: k.gainRec, src: k.src.def.name }; } }
     }
     const fromExile = obj.zone === 'exile';
     if (fromExile && obj.playGroup) { for (const o of this.you.exile) if (o !== obj && o.playGroup === obj.playGroup) o.playableUntil = 0; obj.playGroup = null; }   // T80: "play one of those cards": a land played ends the rest too
@@ -7814,7 +7821,7 @@ class Game {
         if (k.exileAfter) info.exileAfter = true;                          // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess)
         if (k.life && (this.isHuman ? this.you.life < (o.def.mv || 0) : this.you.life <= o.def.mv + 8)) continue;   // (T29: the person may pay down to 0, 119.4; the AI keeps a margin)
         if (k.extra && !this.gyExtraOk(o, k.extra)) continue;              // T112: "by <costs> in addition to paying its other costs": payable now
-        out.push({ obj: o, info, extra: k.extra || null, mark: () => { if (k.extra) o.gyExtraGrant = { parts: k.extra, src: k.src }; if (key) src.used[key] = this.turnKey; if (k.hasteEot && o.def.isCreature) o.castHasteKey = this.turnKey; if (k.entersTapped) o.castTappedKey = this.turnKey; if (k.castCounters && (!k.castCountersType || o.def.types.has(k.castCountersType))) o.castCounters = { key: this.turnKey, c: k.castCounters, src: src.def.name }; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } } });
+        out.push({ obj: o, info, extra: k.extra || null, mark: () => { if (k.extra) o.gyExtraGrant = { parts: k.extra, src: k.src }; if (key) src.used[key] = this.turnKey; if (k.hasteEot && o.def.isCreature) o.castHasteKey = this.turnKey; if (k.entersTapped) o.castTappedKey = this.turnKey; if (k.gainRec) o.castGain = { key: this.turnKey, rec: k.gainRec, src: src.def.name }; if (k.castCounters && (!k.castCountersType || o.def.types.has(k.castCountersType))) o.castCounters = { key: this.turnKey, c: k.castCounters, src: src.def.name }; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } } });
       }
     }
     // "You may cast target Zombie creature card from your graveyard this turn" (Zul Ashur): that card, this turn, for its cost.
