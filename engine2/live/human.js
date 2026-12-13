@@ -414,6 +414,13 @@ function makeHumanPilot(D) {
       if (forced(cands, n)) return cands.slice(0, n);
       return D.choose({ what: 'exile_graveyard', text: `Exile ${n === 1 ? 'a card' : n + ' cards'} from a graveyard`, cands, min: n, max: n, dflt });
     },
+    /** T177: which of the spell's card types its "one spell of each card type" permission uses up (Aminatou's Augury). */
+    chooseSlotType(g, obj, types, others, slots) {
+      if (types.length < 2) return types[0];
+      const d = ai.chooseSlotType(g, obj, types, others, slots);
+      const i = D.pickOne({ what: 'slot_type', card: obj, text: `${obj.def.name}: cast it as your spell of which card type?`, options: types.map(t => t.charAt(0).toUpperCase() + t.slice(1)), dflt: Math.max(0, types.indexOf(d)) });
+      return types[i] || d;
+    },
     /** T10 forage (701.61a): exile three cards from your graveyard or sacrifice a Food (both possible). */
     chooseForage(g, foods, src) {
       const d = ai.chooseForage(g, foods, src);

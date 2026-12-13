@@ -276,6 +276,11 @@ function classify(e, rd, w, at, def, a) {
   }
   // P15d: "[You may] put all / any number of <type> [and/or <type>] cards from among them onto the battlefield [tapped]" about
   // the cards just exiled (Tezzeret, Master of the Bridge; Xenagos, the Reveler) or milled (Rampant Frogantua): pool 'among'
+  // T177: "You may put a land card from among them onto the battlefield" (Aminatou's Augury): up to one (rd.one)
+  { const a1 = /^you may put an? ([a-z]+(?: or [a-z]+)*) card from among them onto the battlefield( tapped)?$/.exec(w);
+    const TY = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent'], tys = a1 && a1[1].split(' or ');
+    if (a1 && (from === 'exile' || from === 'graveyard') && to === 'battlefield' && tys.every(x => TY.includes(x))) {
+      rd.form = 'put'; rd.pool = 'among'; rd.zone = from; rd.types = tys; rd.anyNum = true; rd.one = true; rd.tapped = !!a1[2]; return; } }
   { const am = /^(you may )?put (all|any number of) ([a-z]+(?:(?: and\/or | or | and |, )[a-z]+)*) cards from among them onto the battlefield( tapped)?$/.exec(w);
     const TY = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent'];
     const tys = am && am[3].split(/ and\/or | or | and |, /);

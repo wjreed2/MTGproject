@@ -1056,6 +1056,9 @@ function quantity0(g, n, ctx, dflt) {
     return L.filter(o => (!n.nontoken || !o.isToken) && (n.noun === 'permanent' || n.noun === 'creature' ? (n.noun === 'permanent' || o.def.isCreature || (o.def.types && o.def.types.has('creature'))) : true) && (!n.yours || (ctx.diedCtl && ctx.diedCtl.get(o)) === g)).length;
   }
   if (!n) return dflt === undefined ? 1 : dflt;
+  // T177: "Choose 1, 2, or 3 at random" (Tibalt's Trickery, Haktos): one of those numbers, by the game's random source
+  { const q = /^choose ((?:\d+, )*\d+,? or \d+) at random\.?$/i.exec(String((n && n.formula) || '').trim());
+    if (q) { const xs = q[1].split(/,? or |, /).map(Number); return xs[Math.min(xs.length - 1, Math.floor((g.rng ? g.rng() : Math.random()) * xs.length))]; } }
   // POOLB chroma (the mana symbols of a colour in mana costs; a hybrid symbol of that colour counts): of the permanents you
   // control, or of the cards in your graveyard
   { const ft = String((n && n.formula) || '').trim().toLowerCase().replace(/\.$/, ''); let q;

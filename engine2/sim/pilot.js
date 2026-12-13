@@ -1867,6 +1867,13 @@ function makePilot(options) {
     chooseExileFromHand(g, cands, n) {
       return cands.slice().sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n);
     },
+    /** T177 (Aminatou's Augury): a spell of several card types cast with "one spell of each card type" permissions uses up ONE
+     * of its types, the caster's choice: the type that leaves the most of the other cards still castable (`others`: the other
+     * cards of the group, `slots`: the types still unused). */
+    chooseSlotType(g, obj, types, others, slots) {
+      const left = t => others.filter(o => [...o.def.types].some(x => x !== t && slots.has(x))).length;
+      return types.slice().sort((a, b) => left(b) - left(a))[0];
+    },
     /** T10 forage (701.61a) when both ways are open: 'exile' (three graveyard cards) unless the graveyard holds a card worth
      * keeping there (flashback, a graveyard ability) among its three least worth, then 'food'. */
     chooseForage(g, foods, src) {

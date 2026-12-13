@@ -74,6 +74,11 @@ function readWords(s, e, a, kind, def) {
     if (prior.length === sub.length && prior.every((x, j) => x && x.op === sub[j].op && x.text)) {
       const r = { form: 'again', times: m[1] === 'x' ? 'x' : ({ one: 1, two: 2, three: 3 })[m[1]] || +m[1] };
       Object.defineProperty(r, 'prior', { value: prior, enumerable: false }); return r; } }
+  // T177 (Aminatou's Augury): "Until end of turn, for each nonland card type, you may cast a spell of that type from among the
+  // exiled cards without paying its mana cost": one free cast per card type (artifact, creature, enchantment, instant,
+  // sorcery, planeswalker, battle, kindred) from the cards this ability exiled, this turn. A card of two types uses up the
+  // permission of ONE of them, its caster's choice (the card's ruling): form 'type_slots' (Game#cast spends the slot)
+  if (/^until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost$/.test(s) && sub.length === 1 && sub0.op === 'play_from_zone' && sub0.zone_from === 'exile') return { form: 'type_slots' };
   // T176 (Tainted Pact): "<exile the top card of your library>. <You may put that card into your hand unless it has the same name
   // as another card exiled this way>. Repeat this process until you put a card into your hand or you exile two cards with the
   // same name, whichever comes first." The two steps before it are the process: claimed (rdBy, runList skips them) and run

@@ -5870,6 +5870,17 @@ const OPS = {
       for (let i = 0; i < k && !g.over; i++) { g.note(`    repeat (${i + 1} of ${k})`); const c = Object.create(ctx); c.picked = new Map(); c.announced = new Set(); c.last = []; did = run(g, rd.prior, c) || did; }
       return did;
     }
+    if (rd.form === 'type_slots') {                                              // T177: Aminatou's Augury
+      // every nonland card this ability exiled may be cast free this turn; the cards share one group whose slots are the card
+      // types still unused (Game#cast spends one of the cast card's types; a card none of whose types is left can't be cast)
+      if (ctx.announcing) return false;
+      const pool = (ctx.exiled || []).filter(o => o && o.zone === 'exile' && g.you.exile.includes(o) && !o.def.isLand);
+      if (!pool.length) return false;
+      const grp = { slots: new Set(['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'kindred', 'tribal']) };
+      for (const o of pool) grant(g, o, { dur: 'turn', verb: 'cast', free: true }, ctx, grp);
+      g.note(`    may cast free this turn, one of each card type: ${pool.map(o => o.def.name).join(', ')}`);
+      return true;
+    }
     if (rd.form === 'until_kept') {                                              // T176: Tainted Pact
       // exile the top card; a card with the same name as another card exiled this way ends it (not kept); otherwise its
       // controller may put it into their hand, which ends it; else again (an empty library ends it too)
@@ -8109,6 +8120,7 @@ function peek(g, e, ctx) {
     return manifestOf(h, e, ctx, { dread: true });
   }
   if (rd.form === 'shuffle') { if (ctx.announcing) return false; const h = rd.whose === 'that' ? seatGame(g, thatSeat(g, e, ctx, {})) : g; if (!h) return false; h.shuffle(h.you.library); h.dirty(); return true; }
+  if (rd.form === 'exile_until') return ctx.announcing ? false : exileUntilTheirs(g, e, rd, ctx);   // T177: Tibalt's Trickery
   if (rd.form === 'pick') return ctx.announcing ? false : pickLooked(g, e, Object.assign({}, rd, { form: rd.pick, may: rd.pickMay }), ctx);
   // the seats that reveal / look at their own cards (a target player is chosen as it goes on the stack)
   const seats = rd.whose && rd.whose !== 'you' ? (drawSeats(g, e, ctx, { who: { aim: e.target && e.target.who === 'target_opponent' ? 'target_opponent' : 'target_player', that: 'that', each: 'each_player', opps: 'each_opponent', owner: 'owner' }[rd.whose] }) || []).map(s => seatGame(g, s)).filter(h => h && !h.eliminated) : [g];
@@ -8217,6 +8229,32 @@ function peek(g, e, ctx) {
  * 'shuffle' / 'bottom_any': that player orders them / 'bottom_random'). With no such card the whole library is revealed and
  * nothing is put (701.20a).
  */
+/**
+ * T177 (read/reveal.js form 'exile_until'): the player of the spell this countered exiles cards from the top of their library
+ * until a nonland card (rd.diffName: with a name other than the countered spell's); THAT player may cast it free (their pilot;
+ * the person is asked); the exiled cards still in exile then go to the bottom of their library in a random order.
+ */
+function exileUntilTheirs(g, e, rd, ctx) {
+  const h = rd.whose === 'countered_ctl' ? ctx.counteredCtl : null;
+  if (!h || h.eliminated) return skip(g, ctx, 'exile until: whose library');
+  const ref = ctx.countered && ctx.countered.obj;
+  if (rd.diffName && !ref) return skip(g, ctx, 'exile until: no spell to compare the name with');
+  const lib = h.you.library, took = [];
+  let hit = null;
+  while (lib.length) {
+    const c = lib[0];
+    h.move(c, 'exile'); took.push(c);
+    if (!c.def.isLand && !(rd.diffName && c.def.name === ref.def.name)) { hit = c; break; }
+  }
+  g.note(`    ${h.name} exiles ${took.length} card${took.length === 1 ? '' : 's'}${hit ? ', stops at ' + hit.def.name : ' (no nonland card)'}`);
+  h.dirty();
+  if (hit && hit.zone === 'exile') castFreeNow(h, [hit], 1);
+  const rest = took.filter(o => o.zone === 'exile' && h.you.exile.includes(o));
+  for (const o of h.shuffle(rest.slice())) h.move(o, 'library', { bottom: true });
+  h.dirty(); if (h !== g && h.flush) h.flush();
+  ctx.last = took;
+  return took.length > 0;
+}
 function peekUntilOther(g, e, rd, ctx, seats) {
   const hs = rd.whose === 'owner' ? [ctx.thatController || ctx.thatOwner].filter(h => h && h.you && !h.eliminated) : seats;
   if (!hs.length) return skip(g, ctx, 'reveal until: whose library');
@@ -9473,7 +9511,8 @@ function putOf(g, e, ctx, rd, f) {
     const src = [].concat(rd.zone === 'graveyard' ? (ctx.milled || ctx.last || []) : (ctx.last || []));
     const cands = src.filter(o => o && o.zone === rd.zone && (o.home || g) === g && rd.types.some(t => (t === 'permanent' ? o.def.isPermanent : o.def.types.has(t))));
     if (!cands.length) return false;
-    const picks = (rd.anyNum ? (g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, cands.length, 'battlefield') : g.pilot.chooseCards(g, cands, cands.length, 'battlefield')) || [] : cands).filter(o => cands.includes(o));
+    const k = rd.one ? 1 : cands.length;   // T177: "you may put a land card from among them": up to one
+    const picks = (rd.anyNum ? (g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, k, 'battlefield') : g.pilot.chooseCards(g, cands, k, 'battlefield')) || [] : cands).filter(o => cands.includes(o)).slice(0, k);
     for (const o of picks) g.move(o, 'battlefield', { tapped });
     if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
     ctx.last = picks.filter(o => o.zone === 'battlefield');

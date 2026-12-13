@@ -6477,7 +6477,17 @@ class Game {
     }
     if (info.mode === 'exile' && obj.playLife) { obj.playLife = false; if (d.mv) { this.note(`    pay ${d.mv} life`); this.loseLife(d.mv, { pay: true }); } }   // Valgavoth: life rather than its mana cost
     if (info.mode === 'exile') obj.playableUntil = 0;                         // the permission is used up: it cannot be cast from exile again
-    if (info.mode === 'exile' && obj.playGroup) { for (const o of this.you.exile) if (o.playGroup === obj.playGroup) o.playableUntil = 0; obj.playGroup = null; }   // "a creature spell from among them": one
+    if (info.mode === 'exile' && obj.playGroup && obj.playGroup.slots) {
+      // T177 (Aminatou's Augury): "for each nonland card type, you may cast a spell of that type": the spell uses up one of its
+      // types still unused (its caster's choice); a card of the group none of whose types is left can no longer be cast
+      const grp = obj.playGroup, sl = grp.slots, mine = [...d.types].filter(t => sl.has(t));
+      const others = this.you.exile.filter(o => o !== obj && o.playGroup === grp && o.playableUntil > 0);
+      const t = mine.length > 1 && this.pilot.chooseSlotType ? this.pilot.chooseSlotType(this, obj, mine, others, sl) : mine[0];
+      if (t) { sl.delete(t); this.note(`    cast as the ${t} spell`); }
+      for (const o of others) if (![...o.def.types].some(x => sl.has(x))) o.playableUntil = 0;
+      obj.playGroup = null;
+    }
+    else if (info.mode === 'exile' && obj.playGroup) { for (const o of this.you.exile) if (o.playGroup === obj.playGroup) o.playableUntil = 0; obj.playGroup = null; }   // "a creature spell from among them": one
     if (d.types.has('instant')) { if (this._instKey !== this.turnKey) { this._instKey = this.turnKey; this._instN = 0; } this._instN++; }
     const aimed = pre && pre.picked ? [...pre.picked.values()].flat().filter(x => x && !x.kind) : [];
     // Expend N (702.?, OTJ/BLB): the total mana spent to CAST spells this turn; the event carries [before, after] so "whenever
