@@ -11,6 +11,9 @@
 //  - "Whenever you cast a <kind> spell, it gains sunburst" (read/grant_keyword.js spell_gains; Game#_entered counts the gained
 //    instance with the printed ones), and the intervening "if there are N or more counters among <types> you control"
 //    (read/branch.js ctr_total). Lux Artillery.
+//  - "Exile all creatures except those that share a creature type with a creature that convoked this spell" (read/exile.js
+//    convokeShare puts the exception on the filter; filter.js reads it with the spell's convokedWith; read/keyword.js counts
+//    convoke's line read). Everything Comes to Dust: before, convoke was unread (the exile would have taken every creature).
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a); a person-seat row for the "may".
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -123,6 +126,28 @@ row('Lux Artillery: 29 counters at the end step: nothing; 30: 10 damage to each 
   H.turn(a, {});
   check(L + ': 30 counters: d and e lost 10', life(d) === 30 && life(e) === 30, [life(d), life(e)]);
   check(L + ': a lost nothing', life(a) === 40);
+  noGap(H, L);
+});
+
+// -- Everything Comes to Dust --
+row('Everything Comes to Dust convoked by a Bear and an Angel: Bears and Angels stay at every seat, Elves and artifacts go', (H, a, d, e, L) => {
+  const ab = H.put(a + ':Grizzly Bears'), aa = H.put(a + ':Serra Angel');
+  const db = H.put(d + ':Grizzly Bears'), da = H.put(d + ':Serra Angel'), de = H.put(d + ':Llanowar Elves'), so = H.put(d + ':Steel Overseer'), lx = H.put(d + ':Lux Artillery'), ee = H.put(e + ':Llanowar Elves');
+  H.G(a).phase = 'main2';   // (the AI convokes in its second main phase)
+  const sp = H.cast(a + ':Everything Comes to Dust', { pool: ['W', 'W', 'W', 'C', 'C', 'C', 'C', 'C'] });
+  check(L + ': cast, convoked by the Bear and the Angel', sp && sp.zone === 'graveyard' && sp.convokedWith && sp.convokedWith.length === 2, sp && [sp.zone, (sp.convokedWith || []).map(o => o.def.name)]);
+  check(L + ': Bears and Angels stay', [ab, aa, db, da].every(o => o.zone === 'battlefield'), [ab, aa, db, da].map(o => o.zone));
+  check(L + ': Elves exiled at d and e', de.zone === 'exile' && ee.zone === 'exile');
+  check(L + ': Steel Overseer and Lux Artillery (artifacts) exiled', so.zone === 'exile' && lx.zone === 'exile');
+  noGap(H, L);
+});
+person('Everything Comes to Dust, person convokes with Grizzly Bears and Llanowar Elves: Bears and Elves stay, the Angel goes', (H, L) => {
+  const ab = H.put('me:Grizzly Bears'), ae = H.put('me:Llanowar Elves');
+  const da = H.put('op:Serra Angel'), db = H.put('op:Grizzly Bears'), ee = H.put('op2:Llanowar Elves');
+  const sp = H.cast('me:Everything Comes to Dust', { pool: ['W', 'W', 'W', 'C', 'C', 'C', 'C', 'C'] });
+  check(L + ': convoked by both', sp && sp.convokedWith && sp.convokedWith.length === 2, sp && (sp.convokedWith || []).map(o => o.def.name));
+  check(L + ': the Angel exiled', da.zone === 'exile');
+  check(L + ': Bears and Elves stay at every seat', [ab, ae, db, ee].every(o => o.zone === 'battlefield'), [ab, ae, db, ee].map(o => o.zone));
   noGap(H, L);
 });
 
