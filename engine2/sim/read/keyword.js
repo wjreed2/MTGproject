@@ -1251,6 +1251,9 @@ function tokenForms(name, s, def) {
     if (!out.length && g && def && tokenAbilityHas(def, x => x.effects && x.effects.some(e => e && e.op === 'grant_ability' && String(e.text || '').toLowerCase().replace(/\.$/, '') === g[1].replace(/\.$/, '')))) out.push('grant'); }
   { const c = new RegExp('^(tap (?:a|an|one|two|three|four|five|x|\\d+) untapped ' + N + ' you control): ').exec(s);
     if (!out.length && c && def && tokenAbilityHas(def, x => x.cost && String(x.cost.other || '').toLowerCase() === c[1])) out.push('cost_tap'); }
+  // T181: a trigger head about the kind ("Whenever an Army you control deals combat damage to a player", Sauron, the Dark Lord):
+  // the trigger reader's subject (its own unread keeps the card out), not a token the keyword makes or counts
+  if (!out.length && new RegExp('^when(?:ever)? (?:a|an|one or more|another) ' + N + ' you control (?:deals|attacks|dies|enters|becomes)\\b').test(s)) out.push('subject');
   if (new RegExp('\\b(?:target|the|that|an?|your|each|another) ' + N + '\\b|\\b' + N + ' (?:you control|token)').test(s) && !out.length) out.push('refer');
   return out;
 }
