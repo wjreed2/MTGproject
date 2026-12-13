@@ -1188,6 +1188,9 @@ function timingCard(r, def) {
   // reader evaluates (Game#flashOk, F.condition as it is cast). A condition on the spell's own choices (its targets, X) is unread.
   { const w = lc(text).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, '');
     const m = /^you may cast this spell as though it had flash if (.+)$/.exec(w) || /^if (.+), you may cast this spell as though it had flash$/.exec(w) || /^this spell has flash as long as (.+)$/.exec(w);
+    // T175: "… as though it had flash if it targets a commander" on an Aura (Timely Ward): Game#flashOk asks whether a commander
+    // could be its target; cast at instant speed, its target is only a commander (Game#enchantHosts with obj.flashOnly)
+    if (m && /^it targets a commander$/.test(m[1]) && def && (def.subLc || []).includes('aura')) return { form: 'flash_if', timing: null, flashTarget: 'commander' };
     if (m && !/\b(?:it targets|targets|x is|this spell|it'?s cast)\b/.test(m[1])) { const B = require('./branch'), c = { text: 'if ' + m[1] }; if (B.isRead(c) && B.read(c).k !== 'text') return { form: 'flash_if', timing: null, flashCond: c.text }; }
     if (m) return { timing: null, unread: text }; }
   // Jace Reawakened, Serra Avenger: "You can't cast ~ during your first, second, or third turns of the game."

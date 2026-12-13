@@ -79,6 +79,12 @@ const ROWS = [
     H.activate(a + ":Stitcher's Graft", 0, { pool: ['C', 'C'], aim: a + ':Hill Giant' }); const r0 = H.pt(a + ':Hill Giant');
     H.G(a).move(ex, 'graveyard'); H.settle(); return r0 + ' giant ' + (H.ref(a + ':Hill Giant').o ? 'here' : 'gone'); },
     () => '6/6 giant gone'],
+  // Timely Ward: "You may cast this spell as though it had flash if it targets a commander. Enchant creature. Enchanted creature has indestructible."
+  ['Timely Ward in a main phase: on the caster\'s Hill Giant, indestructible (a Lightning Bolt does not kill it)', (H, a, d) => {
+    H.put(a + ':Hill Giant'); H.cast(a + ':Timely Ward', { aim: a + ':Hill Giant' }); const w = H.find(a + ':Timely Ward', ['battlefield']) || H.G(a).bf.find(o => o.def.name === 'Timely Ward');
+    H.cast(d + ':Lightning Bolt', { aim: a + ':Hill Giant' }); H.cast(d + ':Lightning Bolt', { aim: a + ':Hill Giant' });
+    return 'on ' + (w && w.attachedTo && w.attachedTo.def.name) + ' indestructible ' + H.kws(a + ':Hill Giant').includes('indestructible') + ' giant ' + (H.ref(a + ':Hill Giant').o ? 'alive' : 'dead'); },
+    () => 'on Hill Giant indestructible true giant alive'],
 ];
 const PERSON = [
   ['Desperate Ritual (person): I splice it onto Lava Spike and get {R}{R}{R}', () => {
@@ -101,6 +107,20 @@ PERSON.push(['All Will Be One (person): my counter; I am asked for the target an
   H.aimObj = giant; const g = H.G('me'); g.addCounter(H.ref('me:Serra Angel').o, '+1/+1', 3, { by: g }); H.settle();
   return 'giant ' + giant.zone + ' ' + H.life() + ' asked ' + H.asked.filter(q => /All Will Be One|damage|target/i.test(q)).length + (H.skips().length ? ' SKIP ' + H.skips().join('; ') : '');
 }, 'giant graveyard me=40 op=40 op2=40 asked 1']);
+// Timely Ward at the person's seat on an opponent's turn: instant speed only with a commander to target, and then only a commander
+PERSON.push(['Timely Ward (person) on op\'s turn: no commander on the battlefield, not castable then; my commander out, cast at instant speed onto it (not my Hill Giant)', () => {
+  const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards }); const g = H.G('me'), L = require('../engine2/live/legal'); H.put('me:Hill Giant'); H.t.active = H.G('op');
+  const tw = H.put('me:Timely Ward', 'hand'); const before = L.instantSpell(g, tw.def, tw);
+  const cmd = g.you.command[0]; g.move(cmd, 'battlefield'); cmd.sick = false; H.settle(); const after = L.instantSpell(g, tw.def, tw);
+  for (const m of ['W', 'W', 'C']) g.you.pool.push(m); H.ans.aura_host = 'Hill Giant';
+  g.cast(tw, g.castable(tw, 'hand')); H.settle();
+  return 'before ' + before + ' after ' + after + ' on ' + (tw.attachedTo && tw.attachedTo.def.name) + ' commander indestructible ' + g.hasKw(cmd, 'indestructible') + (H.skips().length ? ' SKIP ' + H.skips().join('; ') : '');
+}, 'before false after true on Grizzly Bears commander indestructible true']);
+PERSON.push(['Timely Ward (person) in my main phase: I choose my Hill Giant (not the commander)', () => {
+  const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards }); const g = H.G('me'); H.put('me:Hill Giant'); const cmd = g.you.command[0]; g.move(cmd, 'battlefield'); H.settle();
+  H.ans.aura_host = 'Hill Giant'; const tw = H.cast('me:Timely Ward');
+  return 'on ' + (tw && tw.attachedTo && tw.attachedTo.def.name) + ' asked ' + H.asked.filter(q => /^aura_host/.test(q)).length;
+}, 'on Hill Giant asked 1']);
 const only = process.env.ROW;
 let fails = 0, n = 0;
 for (const [name, act, want] of ROWS) {

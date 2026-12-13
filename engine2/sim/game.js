@@ -4167,6 +4167,7 @@ class Game {
     if ((this.flashTurn || []).some(f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === now) && t(f))) return true;
     // T129: the same filed as the card's cast_timing entry (read/restriction.js timingCard form 'flash_if')
     for (const r of def.restrictions || []) { if (r.kind !== 'cast_timing') continue; const rd = RS.cardRead(r, def); if (!rd || rd.form !== 'flash_if') continue;
+      if (rd.flashTarget === 'commander') { if (obj && this.enchantHosts(obj).some(o => o.isCommander)) return true; continue; }   // T175 (Timely Ward)
       let ok = null; try { ok = F.condition(this, { text: rd.flashCond }, { src: obj || null }); } catch (_) { ok = null; }
       if (ok === true) return true; if (ok === null) this.skip(def.name, 'flash condition: ' + rd.flashCond); }
     // the card's own "You may cast this spell as though it had flash [if …]" (read/grant_keyword.js 'self_flash')
@@ -6487,7 +6488,12 @@ class Game {
         pre = { src: obj, x: info.x, spell: true, want: (opts && opts.target) || null, aim: (opts && opts.aim) || null };
         if (!d.isPermanent && info.mode !== 'overload') { this.wantTarget = pre.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); this.wantTarget = null; }
         // An Aura spell targets what it will enchant: a permanent, a player, or a card in a graveyard.
-        else if (d.isAura) this._auraTarget(obj, pre);
+        else if (d.isAura) {
+          // T175: cast as though it had flash only because it targets a commander (Timely Ward): then only a commander
+          const T = this.table, slow = !(T.active === this && (this.phase === 'main1' || this.phase === 'main2') && !T.stack.length && !this.combat);
+          if (slow && !d.types.has('instant') && !RKW.hasFlash(d) && (d.restrictions || []).some(r => r.kind === 'cast_timing' && (RS.cardRead(r, d) || {}).flashTarget === 'commander') && !(this.flashTurn || []).some(f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === T.turnId()))) obj.flashOnly = 'commander';
+          try { this._auraTarget(obj, pre); } finally { obj.flashOnly = null; }
+        }
       }
       this.casting = { obj, ctx: pre };
     }
@@ -6603,7 +6609,7 @@ class Game {
     const rd = RKW.enchantOf(aura.def);
     if (!rd || rd.player) return [];
     if (rd.card) return [this].concat(this.table ? this.livingOpps().map(p => p.game).filter(Boolean) : []).flatMap(h => h.you.graveyard).filter(o => this.enchantOk(aura, o, opts));
-    return this.bf.concat(this.foreignBf()).filter(o => this.enchantOk(aura, o, opts));
+    return this.bf.concat(this.foreignBf()).filter(o => this.enchantOk(aura, o, opts) && (aura.flashOnly !== 'commander' || o.isCommander));
   }
   _auraTarget(obj, pre) {
     const d = obj.def;
