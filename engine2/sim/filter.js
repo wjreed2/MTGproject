@@ -1884,6 +1884,7 @@ function evalRd(g, rd, ctx, src) {
     case 'last_chosen': {   // T5 (Gathering Stone): the card just looked at or revealed is of the chosen creature type (changeling: any)
       const o = (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.revealed && ctx.revealed[0]) || null, t = src && src.chosenType;
       if (!o || !o.def || !t) return undefined;
+      if (rd.creature && !(o.def.types && o.def.types.has('creature'))) return false;   // T152 (Herald's Horn): "a creature card of the chosen type"
       return (o.def.subLc || []).includes(t) || !!(o.def.keywords && o.def.keywords.has('changeling'));
     }
     case 'you_defending': {   // T5 (Kazuul): an attack trigger's attacking creature attacks you (or a planeswalker / battle of yours)

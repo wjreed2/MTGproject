@@ -80,6 +80,9 @@ function turnWhen(once, h, raw) {
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage']);   // T55
 const READ = [
+  // T152: "If it's a creature card of the chosen type" (Herald's Horn): READ_TAIL's last_chosen and a creature card. Here: WORDS 186
+  // ("if it's a creature card") matches its first half and kept it from the tail, so "of the chosen type" was never asked.
+  [/^if it'?s a creature card of the chosen (?:creature )?type$/, () => ({ k: 'last_chosen', creature: true })],
   // T113: "if a permanent was put into a graveyard from the battlefield this turn" (Ashen Reaper): the gy_bf reading of READ_TAIL
   // for any permanent. Here, not in READ_TAIL: WORDS 108 ("if a <word>", a capture for 107) matches it and would keep it from the tail.
   [/^if a permanent was put into (your|a) graveyard from the battlefield this turn$/, m => ({ k: 'turn', what: 'gy_bf', kinds: ['permanent'], any: m[1] === 'a' })],
