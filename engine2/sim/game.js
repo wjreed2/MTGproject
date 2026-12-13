@@ -6377,7 +6377,7 @@ class Game {
     if (info.squad && d.opt && d.opt.squad) this.payOptParts(d.opt.squad, obj, info.squad, `${d.name} (squad)`);
     for (const o of obj.splicedWith || []) { this.note(`    reveals ${o.def.name} from hand and splices it onto ${d.name} (${o.def.splice.cost.text}); it stays in hand`); this.payOptParts(o.def.splice.cost, obj, 1, `${o.def.name} (splice)`); }
     // Casualty (702.153a): the creature is sacrificed as a cost (its power checked now: power N or greater).
-    obj.casualtyPaid = false; obj.casualtyX = 0;
+    obj.casualtyPaid = false; obj.casualtyX = 0; obj.sacCopies = 0;
     // Conspire (702.78a, K8b): the two creatures are tapped as the cost is paid
     obj.conspired = 0;
     if (info.conspire && this.hasConspire(obj, d)) {
@@ -6438,7 +6438,7 @@ class Game {
       }
       const ard = RC.additional(ac, d);
       if (ard.kind === 'sac_any' && ard.exileHand) { const ps = (obj.sacAny || []).filter(o => o.zone === 'hand' && this.you.hand.includes(o)); for (const o of ps) this.move(o, 'exile'); if (ps.length) this.note(`    ${d.name}: exiles ${ps.map(o => o.def.name).join(', ')} from hand as its additional cost`); continue; }   // T187
-      if (ard.kind === 'sac_any') { const ps = (obj.sacAny || []).filter(o => o.zone === 'battlefield'); for (const o of ps) this.sacrifice(o); if (ps.length) this.note(`    ${d.name}: sacrifices ${ps.length} as its additional cost`); continue; }   // T39
+      if (ard.kind === 'sac_any') { const ps = (obj.sacAny || []).filter(o => o.zone === 'battlefield'); for (const o of ps) this.sacrifice(o); if (ard.copyEach) obj.sacCopies = ps.filter(o => o.zone !== 'battlefield').length; if (ps.length) this.note(`    ${d.name}: sacrifices ${ps.length} as its additional cost`); continue; }   // T39
       if (ard.pay === 'none') continue;
       const n = ard.n || ac.n || 1;
       if (ard.pay === 'exile_gy') { const cands = this.gyCostCands(ard, obj), picks = (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n); for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); } this.note(`    ${d.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard as its additional cost`); for (const o of picks) this.move(o, 'exile'); obj.exiledFor = picks; continue; }
@@ -6597,6 +6597,7 @@ class Game {
       } });
       // Conspire (702.78a): "When you do, copy it and you may choose a new target for the copy" (a trigger above the spell)
       if (obj.conspired) this.queueDelayed(obj, `Conspire — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'conspire') });
+      if (obj.sacCopies) { const n = obj.sacCopies; this.queueDelayed(obj, `${d.name} — copy it for each creature sacrificed (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'sacrificed') }); }   // T187
       if (obj.casualtyPaid) { const X = obj.casualtyX; this.queueDelayed(obj, `Casualty — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'casualty', (d.casualty || {}).obx ? { tokenDef: td => casualtyXDef(td, X) } : null) }); }
       this.flush();
       return;
@@ -6964,7 +6965,8 @@ class Game {
     obj.sacAny = []; const c0 = this.spellCost(obj, mode);
     let per = 1; for (const rec of obj.def.statics) for (const e of rec.a.effects || []) if (e.op === 'cost_reduction') { const rd = RC.read(e, rec.a, obj.def); if (rd.sacWay) per = rd.per || 1; }
     { const ac = (obj.def.additional || []).find(x => RC.additional(x, obj.def).exileHand); if (ac) per = RC.additional(ac, obj.def).per || per; }
-    const cap = c0.x ? cands.length : Math.ceil((c0.generic || 0) / per);   // (T187: with an {X} the cut goes on to X: 601.2f)
+    const cpE = (obj.def.additional || []).some(x => RC.additional(x, obj.def).copyEach);   // T187: no cut, a copy each
+    const cap = c0.x || cpE ? cands.length : Math.ceil((c0.generic || 0) / per);   // (T187: with an {X} the cut goes on to X: 601.2f)
     const exH = (obj.def.additional || []).some(x => RC.additional(x, obj.def).exileHand), pick = exH ? this.pilot.chooseExileHandAny : this.pilot.chooseSacAny;
     const picks = this.isHuman ? cands.slice() : (pick ? pick.call(this.pilot, this, cands, obj) || [] : []).filter(o => cands.includes(o));
     return picks.slice(0, cap);

@@ -63,8 +63,31 @@ const ROWS = [
     H.t.running = true; H.activate(a + ':Goblin Welder', 0, { hold: true }); H.t.running = false; const st = H.t.stack.length; H.G(a).sacrifice(m); H.settle();
     return 'stack ' + st + ' bf ' + H.bf(a).filter(n => /Mind Stone|Wurmcoil/.test(n)).join('/') + ' | gy ' + H.z(a, 'graveyard').filter(n => /Mind Stone|Wurmcoil/.test(n)).join('/'); },
     () => 'stack 1 bf  | gy Wurmcoil Engine/Mind Stone'],
+  // Plumb the Forbidden {1}{B}: "As an additional cost to cast this spell, you may sacrifice one or more creatures. When you do,
+  // copy this spell for each creature sacrificed this way. You draw a card and lose 1 life." Two creatures sacrificed: the spell
+  // and two copies resolve: the caster draws 3 and loses 3; nobody else does
+  ['Plumb the Forbidden, two creatures sacrificed: three resolutions (draw 3, lose 3) for the caster only', (H, a) => {
+    H.put(a + ':Memnite'); H.put(a + ':Ornithopter'); H.put(a + ':Hill Giant');
+    H.G(a).pilot.chooseSacAny = (g, cands) => cands.filter(o => /Memnite|Ornithopter/.test(o.def.name));
+    const hands = S.map(s => H.G(s).you.hand.length);
+    H.cast(a + ':Plumb the Forbidden', { pool: ['B', 'C'] });
+    return 'drew ' + S.map((s, i) => s + '=' + (H.G(s).you.hand.length - hands[i])).join(' ') + ' | life ' + life(H) + ' | bf ' + H.bf(a).filter(n => /Memnite|Ornithopter|Hill Giant/.test(n)).join('/'); },
+    a => 'drew ' + S.map(s => s + '=' + (s === a ? 3 : 0)).join(' ') + ' | life ' + wantLife({ [a]: 37 }) + ' | bf Hill Giant'],
+  ['Plumb the Forbidden, nothing sacrificed: one resolution, no copy', (H, a) => {
+    H.put(a + ':Memnite'); H.G(a).pilot.chooseSacAny = () => [];
+    const h0 = H.G(a).you.hand.length;
+    H.cast(a + ':Plumb the Forbidden', { pool: ['B', 'C'] });
+    return 'drew ' + (H.G(a).you.hand.length - h0) + ' life ' + H.G(a).you.life + ' memnite ' + H.bf(a).includes('Memnite'); },
+    () => 'drew 1 life 39 memnite true'],
 ];
 const PERSON = [
+  ['Plumb the Forbidden (person): asked, sacrifices Memnite only: draws 2, loses 2', () => {
+    const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards });
+    H.put('me:Memnite'); H.put('me:Ornithopter'); H.ans.sacrifice = ['Memnite'];
+    const h0 = H.G('me').you.hand.length;
+    H.cast('me:Plumb the Forbidden', { pool: ['B', 'C'] });
+    return 'drew ' + (H.G('me').you.hand.length - h0) + ' life ' + H.G('me').you.life + ' bf ' + H.bf('me').filter(n => /Memnite|Ornithopter/.test(n)).join('/') + ' asked ' + H.asked.filter(x => /^sacrifice: /.test(x)).length + (H.skips().length ? ' SKIP ' + H.skips().join('; ') : ''); },
+    'drew 2 life 38 bf Ornithopter asked 1'],
   ['Goblin Welder (person): picks op2\'s Sol Ring, then is offered only op2\'s graveyard (Ornithopter, Wurmcoil; not op\'s Mind Stone), returns Wurmcoil Engine to op2', () => {
     const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards });
     H.put('me:Goblin Welder'); H.put('op2:Sol Ring'); H.put('op2:Ornithopter', 'graveyard'); H.put('op2:Wurmcoil Engine', 'graveyard'); H.put('op:Solemn Simulacrum'); H.put('op:Mind Stone', 'graveyard');

@@ -144,6 +144,10 @@ function readAdd(ac, t, def) {
       const noun = sa[1].toLowerCase();
       return { kind: 'sac_any', nonland: /^nonland/.test(noun), types: noun === 'creatures' ? ['creature'] : noun === 'artifacts' ? ['artifact'] : null };
     } }
+  // T187: "you may sacrifice one or more creatures. When you do, copy this spell for each creature sacrificed this way" (Plumb
+  // the Forbidden): picks with the cost (sac_any), one copy per creature sacrificed (Game#cast; cards.js drops the data's branch)
+  if (/^(?:as an additional cost to cast this spell, )?you may sacrifice one or more creatures\.?$/i.test(t.trim()) && def && /\bwhen you do, copy this spell for each creature sacrificed this way\b/i.test(String(def.text || '')))
+    return { kind: 'sac_any', nonland: false, types: ['creature'], copyEach: true };
   // T187: "As an additional cost to cast this spell, you may exile any number of <colour> cards from your hand. This spell costs
   // {N} less to cast for each card exiled this way." (the March cycle): the picks are made with the cost (601.2b, 601.2f; the
   // same path as sac_any: Game#sacAnyCands / sacAnyPicks, the person asked in Game#cast) and exiled as it is cast (601.2h).
