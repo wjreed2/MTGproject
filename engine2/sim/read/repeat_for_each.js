@@ -86,6 +86,16 @@ function readWords(s, e, a, kind, def) {
       for (const x of [p0, p1, b]) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
       try { Object.defineProperty(b, 'rd', { value: { key: 'by|repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, configurable: true, writable: true }); } catch (_) {}
       return { form: 'until_kept', may: true }; } }
+  // T176 (Professor Onyx): "Each opponent may discard a card. If they don't, they lose 3 life. Repeat this process six more
+  // times." The branch before it is the process (claimed: rdBy); each time, each opponent in turn order chooses (form
+  // 'opp_discard_or_lose': pilot.chooseDiscardOrLife, the person is asked 'discard_or_life')
+  if ((m = /^repeat this process (one|two|three|four|five|six|seven|\d+) more times?$/.exec(s)) && a && !sub.length) {
+    const list = (a.effects || []), i = list.indexOf(e), p1 = list[i - 1], ss = (p1 && p1.sub) || [];
+    const lm = p1 && /^each opponent may discard a card\. if they don'?t, they lose (\d+) life\.?$/i.exec(String(p1.text || '').trim());
+    if (i === 1 && lm && p1.op === 'branch' && /^each opponent may discard a card\.?$/i.test(String(p1.condition && p1.condition.text || '').trim())
+      && ss.length === 2 && ss[0].op === 'discard' && ss[0].target && ss[0].target.who === 'each_opponent' && ss[1].op === 'lose_life' && ss[1].target && ss[1].target.who === 'each_opponent' && ss[1].n && ss[1].n.value === +lm[1]) {
+      for (const x of [p1, ...ss]) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
+      return { form: 'opp_discard_or_lose', life: +lm[1], times: ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 })[m[1]] || +m[1] }; } }
   // T29 (Inventory Management): "For each Aura and Equipment you control, you may attach it to a creature you control": each
   // such permanent its controller controls as it resolves, one at a time, onto a creature of theirs they choose (or none: may);
   // run as read/attach.js form 'made_to_yours' for each (701.3: an Aura only where it could enchant, an Equipment a creature)

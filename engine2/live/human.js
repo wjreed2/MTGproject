@@ -263,6 +263,7 @@ function makeHumanPilot(D) {
     /** "Pay any amount of life. If you do, draw that many cards" (Necrodominance): the person names the amount. */
     /** T6: "You may repeat this process any number of times" (Ad Nauseam): the person says, each time. */
     chooseKeepExiled(g, c, ctx) { return D.yesno({ what: 'keep_exiled', card: c, text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}put ${c.def.name} into your hand? (If not, the process repeats.)`, dflt: ai.chooseKeepExiled(g, c, ctx) }); },
+    chooseDiscardOrLife(g, n, src) { if (!g.you.hand.length) return null; const d = ai.chooseDiscardOrLife(g, n); const pick = D.choose({ what: 'discard_or_life', text: `${src ? src.def.name + ': d' : 'D'}iscard a card, or choose none to lose ${n} life (you have ${g.you.life})`, cands: g.you.hand.slice(), min: 0, max: 1, dflt: d ? [d] : [], private: true }); return (pick || [])[0] || null; },
     chooseRepeat(g, ctx, text) { return D.yesno({ what: 'repeat', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}repeat this process${text ? ' (' + text + ')' : ''}? You have ${g.you.life} life.`, dflt: ai.chooseRepeat(g, ctx) }); },
     chooseEndeavor(g, ctx, a, b) { return D.yesno({ what: 'endeavor', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}you rolled ${a} and ${b}. Deal ${a} damage to each creature and create ${b} Treasure${b === 1 ? '' : 's'}? (No: deal ${b}, create ${a})`, dflt: ai.chooseEndeavor(g, ctx, a, b) }); },
     chooseLifeToPay(g, ctx) {

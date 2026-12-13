@@ -6,6 +6,9 @@
 //     another card exiled this way. Repeat this process until you put a card into your hand or you exile two cards with the
 //     same name, whichever comes first." (read/repeat_for_each.js form 'until_kept': the exile and the branch before it are
 //     the process, claimed with rdBy; pilot.chooseKeepExiled, the person is asked 'keep_exiled')
+//   Professor Onyx, -8: "Each opponent may discard a card. If they don't, they lose 3 life. Repeat this process six more times."
+//     (read/repeat_for_each.js form 'opp_discard_or_lose': the branch before it claimed; each opponent chooses each time,
+//     pilot.chooseDiscardOrLife, the person is asked 'discard_or_life')
 // Rows: scripts/fixtures/parts/t176-cards.json.
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
@@ -50,7 +53,7 @@ function pod(lists, opts) {
 const gaps = (h, n) => [...(h.skips.get(n) || [])];
 const partsOf = n => { const d = sim.loadDeck(deckOf([n])).unique.find(x => x.name === n); return [...L.partsOf(d)].filter(p => /^words:/.test(p)); };
 
-for (const n of ['Tainted Pact']) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
+for (const n of ['Tainted Pact', 'Professor Onyx']) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
 
 // ── Tainted Pact ──
 console.log('Tainted Pact: exile from the top until a card is kept or two cards with the same name are exiled');
@@ -102,6 +105,31 @@ for (const seat of [0, 1, 2]) {
   const me = g[0]; const o = put(me, 'Tainted Pact', 'hand'); me.you.library.length = 0;
   me.you.pool.length = 0; me.you.pool.push('B', 'B'); me.cast(o, me.castable(o, 'hand')); settle();
   check('empty library: nothing exiled, no gap, the game goes on', o.zone === 'graveyard' && !gaps(me, 'Tainted Pact').length && !me.eliminated, { z: o.zone, gaps: gaps(me, 'Tainted Pact') });
+}
+
+// ── Professor Onyx −8 ──
+console.log('Professor Onyx -8: seven times, each opponent may discard a card; one who does not loses 3 life');
+const onyxUlt = (me, put) => { const o = put(me, 'Professor Onyx'); o.counters = Object.assign({}, o.counters, { loyalty: 8 }); const rec = o.def.loyaltyAbilities.find(r => r.loyalty === -8); me.activateLoyalty(o, rec); return o; };
+const handOf = (h, put, names) => { for (const c of h.you.hand.slice()) h.move(c, 'library'); return names.map(n => put(h, n, 'hand')); };
+for (const seat of [0, 1, 2]) {
+  const { g, settle, put } = pod([['Professor Onyx'], ['Professor Onyx'], ['Professor Onyx']], { active: seat });
+  const me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3];
+  handOf(me, put, ['Hill Giant']); handOf(op, put, ['Forest', 'Island']); handOf(op2, put, ['Lightning Bolt', 'Divination', 'Craw Wurm', 'Raging Goblin', 'Hill Giant']);
+  const life = g.map(x => x.you.life);
+  onyxUlt(me, put); settle();
+  check(`seat ${seat} (op): 40 life and two cards: keeps both, loses 3 life seven times (21)`, op.you.hand.length === 2 && op.you.life === life[op.seat] - 21, { hand: op.you.hand.length, d: op.you.life - life[op.seat] });
+  check(`seat ${seat} (op2): five cards: discards three (the AI keeps its last two at high life), then 3 life four times (12)`, op2.you.hand.length === 2 && op2.you.graveyard.length >= 3 && op2.you.life === life[op2.seat] - 12, { hand: op2.you.hand.length, d: op2.you.life - life[op2.seat] });
+  check(`seat ${seat} (me): my life and hand untouched; no gap`, me.you.life === life[me.seat] && me.you.hand.length === 1 && !gaps(me, 'Professor Onyx').length, { d: me.you.life - life[me.seat], gaps: gaps(me, 'Professor Onyx') });
+}
+for (const discard of [false, true]) { // the person's seat is the opponent (Onyx on seat 1): none -> 3 life each time; a card each time -> no life lost
+  const { g, settle, put, asked } = pod([[], ['Professor Onyx'], []], { human: { discard_or_life: discard ? (c => true) : [] }, active: 1 });
+  handOf(g[0], put, ['Lightning Bolt', 'Divination', 'Craw Wurm', 'Raging Goblin', 'Hill Giant', 'Forest', 'Island']); handOf(g[2], put, []);
+  const life = g.map(x => x.you.life);
+  onyxUlt(g[1], put); settle();
+  const qs = asked.filter(q => q.what === 'discard_or_life');
+  if (discard) check(`person's seat discards each time: seven cards gone, no life lost; asked seven times`, g[0].you.hand.length === 0 && g[0].you.life === life[0] && qs.length === 7, { hand: g[0].you.hand.length, d: g[0].you.life - life[0], n: qs.length });
+  else check(`person's seat chooses none each time: loses 21 life, keeps seven cards; asked seven times`, g[0].you.hand.length === 7 && g[0].you.life === life[0] - 21 && qs.length === 7, { hand: g[0].you.hand.length, d: g[0].you.life - life[0], n: qs.length });
+  check(`(op2, empty hand): not asked, loses 21 life; Onyx's controller untouched`, g[2].you.life === life[2] - 21 && g[1].you.life === life[1], g.map((x, i) => x.you.life - life[i]));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

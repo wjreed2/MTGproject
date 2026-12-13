@@ -5884,6 +5884,18 @@ const OPS = {
       }
       return did;
     }
+    if (rd.form === 'opp_discard_or_lose') {                                     // T176: Professor Onyx
+      // the process once, then rd.times more: each opponent in turn order may discard a card; one who doesn't loses rd.life
+      if (ctx.announcing) return false;
+      let did = false;
+      for (let r = 0; r <= rd.times && !g.over; r++) {
+        for (const p of g.livingOpps()) { const h = p.game; if (!h || p.dead || h.eliminated || h.over) continue;
+          const c = h.you.hand.length && h.pilot.chooseDiscardOrLife ? h.pilot.chooseDiscardOrLife(h, rd.life, ctx.src) : null;
+          if (c && h.you.hand.includes(c)) { h.discardAll([c], { by: g }); } else h.loseLife(rd.life);
+          did = true; }
+      }
+      return did;
+    }
     if (rd.form === 'attach_each') {                                             // T29: Inventory Management
       if (ctx.announcing) return false;
       const ws = g.bf.filter(o => o.zone === 'battlefield' && !g.isForeign(o) && rd.kinds.some(k => (k === 'aura' ? o.def.isAura : (o.def.isEquipment || o.def.types.has('equipment')))));
