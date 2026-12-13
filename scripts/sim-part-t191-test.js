@@ -90,5 +90,23 @@ person('Garnet: the person chooses only History of Benalia: one counter removed,
   noGap(H, L);
 });
 
+// -- Ghastly Mimicry (Mirrorhall Mimic cast with disturb): at its controller's upkeep, a token copy of enchanted creature that's a Spirit --
+const MM = 'Mirrorhall Mimic // Ghastly Mimicry';
+const disturb = (H, a, aim) => { const g = H.G(a), o = H.find(a + ':' + MM); g.move(o, 'graveyard'); const was = H.t.active; H.t.active = g; g.phase = 'main1'; H.aim(g, aim);
+  g.you.pool.length = 0; g.you.pool.push('U', 'U', 'C', 'C', 'C'); const info = g.castable(o, 'disturb'); if (info) g.cast(o, info); g.you.pool.length = 0; H.settle(); H.t.active = was; return info; };
+row('Ghastly Mimicry on d\'s Hill Giant: at a\'s upkeep a gets a Hill Giant token that is a Spirit; d and e get none', (H, a, d, e, L) => {
+  const hg = H.put(d + ':Hill Giant');
+  check(L + ': castable with disturb from the graveyard', !!disturb(H, a, hg));
+  const au = H.G(a).bf.find(o => o.def.name === 'Ghastly Mimicry');
+  check(L + ': Ghastly Mimicry enchants d\'s Hill Giant', !!au && au.attachedTo === hg, H.bf(a));
+  const n = s => H.G(s).bf.filter(o => o.def.name === 'Hill Giant').length;
+  H.turn(a, {});
+  const tok = H.G(a).bf.find(o => o.def.name === 'Hill Giant' && o.isToken);
+  check(L + ': a has a Hill Giant token', !!tok, H.bf(a));
+  check(L + ': it is a Spirit Giant 3/3', !!tok && H.G(a).isCreature(tok) && require('../engine2/sim/filter').hasSub(H.G(a), tok, 'spirit') && require('../engine2/sim/filter').hasSub(H.G(a), tok, 'giant') && H.G(a).chars(tok).power === 3, tok && H.G(a).chars(tok));
+  check(L + ': d still one Hill Giant, e none', n(d) === 1 && n(e) === 0);
+  noGap(H, L);
+});
+
 console.log(`sim-part-t191: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -2491,7 +2491,14 @@ function k2Read(name) {
 function disturbFaceUnread(back) {
   if (!back) return null;
   for (const rec of back.triggers || []) if (/\bloses the game\b/i.test(rec.a.text || '') && !(rec.a.effects || []).some(e => e.op === 'lose_game')) return 'disturb face not read (never cast with disturb): "' + rec.a.text + '"';
-  if (/token that'?s a copy of enchanted creature/i.test(back.faceText || back.text || '')) return 'disturb face not read (never cast with disturb): a token copy of enchanted creature';
+  // (T191: unless the face's create_token is read as a copy of enchanted creature, read/create_token.js copy.of 'enchanted' with
+  // an except it reads: Ghastly Mimicry, played on three seats in scripts/sim-part-t191-test.js)
+  if (/token that'?s a copy of enchanted creature/i.test(back.faceText || back.text || '')) {
+    const ctRead = e => { let rd = e.rd; if (!rd) try { rd = require('./create_token').read(e, rec0.a, back); } catch (_) { rd = null; } return !!rd && !rd.unread && rd.form === 'copy' && rd.copy && rd.copy.of === 'enchanted' && !(rd.copy.except && rd.copy.except.unread); };
+    let rec0 = null; const copies = [];
+    for (const rec of back.triggers || []) for (const e of rec.a.effects || []) if (e && e.op === 'create_token' && /copy of enchanted creature/i.test(String(e.text || '') + ' ' + String((e.token && e.token.abilities_text) || '') + ' ' + String(rec.a.text || ''))) { rec0 = rec; copies.push(ctRead(e)); }
+    if (!copies.length || copies.includes(false)) return 'disturb face not read (never cast with disturb): a token copy of enchanted creature';
+  }
   if (back.isAura && /enchanted creature gets -\d/i.test(back.faceText || back.text || '')) return 'disturb face not read (never cast with disturb): an Aura that weakens the creature it enchants';
   return null;
 }
