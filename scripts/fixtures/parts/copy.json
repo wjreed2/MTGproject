@@ -1166,14 +1166,28 @@
   },
   {
    "card": "Echoing Deeps",
-   "variation": "enter as a copy of a land card in a graveyard (a tail)",
+   "variation": "T178: enter tapped as a copy of a land card in any graveyard, a Cave in addition",
    "text": "graveyard clone",
    "steps": [
     {
+     "graveyard": "op:Ancient Tomb"
+    },
+    {
      "put": "me:Echoing Deeps"
+    },
+    {
+     "count": {
+      "me:Ancient Tomb": 1
+     }
+    },
+    {
+     "expect": {
+      "tapped:me:Ancient Tomb": "tapped:me:Ancient Tomb",
+      "sub:me:Ancient Tomb:cave": "sub:me:Ancient Tomb:cave",
+      "type:me:Ancient Tomb:land": "type:me:Ancient Tomb:land"
+     }
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Chameleon, Master of Disguise",

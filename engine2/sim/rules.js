@@ -38,6 +38,8 @@ function compileEffect(c) {
   if ((m = /^put (a|an|one|two|three|\d+|that many) \+1\/\+1 counters? on (?:it|this creature|this permanent)$/.exec(c)))
     return { op: 'put_counter', counter_kind: '+1/+1', n: m[1] === 'that many' ? { kind: 'variable', formula: 'that many' } : { kind: 'fixed', value: numOf(m[1]) }, target: SELF, text: c };
   if ((m = /^(?:it|this creature) gets \+(\d+)\/\+(\d+) until end of turn$/.exec(c))) return { op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'eot', target: SELF, text: c };
+  // T178: "put a loyalty counter on each Garruk you control" (Garruk, Cursed Huntsman's Wolves): every permanent of that subtype you control
+  if ((m = /^put (a|an|one|two|three|\d+) (loyalty|\+1\/\+1) counters? on each ([a-z]+) you control$/.exec(c))) return { op: 'put_counter', counter_kind: m[2], n: { kind: 'fixed', value: numOf(m[1]) }, target: { who: 'you', object: { sub: [m[3].charAt(0).toUpperCase() + m[3].slice(1)], controller: 'you', all: true } }, text: c };
   if ((m = /^(?:it|this creature) gets \+x\/\+x until end of turn, where x is (.+)$/.exec(c))) return { op: 'pump', n: { kind: 'variable', formula: m[1] }, duration: 'eot', target: SELF, text: c };
   if ((m = /^each opponent loses (\d+) life$/.exec(c))) return { op: 'lose_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' }, text: c };
   if ((m = /^each opponent loses (\d+) life and you gain (\d+) life$/.exec(c)) && m[1] === m[2]) return { op: 'drain', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' }, text: c };
@@ -85,6 +87,15 @@ function compileGranted(raw) {
     return { holder: true, trigger: { event: 'cast_spell', subject: { types }, controller_scope: 'you', once_each_turn: once }, effects, check: (g, ctx) => !!(ctx.evt && ctx.evt.obj && fits(ctx.evt.obj.def)) };
   }
   // Events about the player, not the creature: every creature that has the ability triggers.
+  // T178: "Whenever a land you control enters, this token gets +1/+0 until end of turn" (Chocobo Racetrack's Birds), "Whenever you
+  // draw a card, put a +1/+1 counter on this token" (Teferi, Temporal Pilgrim's Spirit): events about the player, each holder triggers
+  m = /^whenever (a land you control enters|you draw a card),? (.+)$/.exec(t);
+  if (m) {
+    const effects = compileEffects(m[2]);
+    if (!effects) return null;
+    return m[1] === 'you draw a card' ? { holder: true, trigger: { event: 'draw', controller_scope: 'you', once_each_turn: once }, effects }
+      : { holder: true, trigger: { event: 'landfall', subject: { types: ['land'], controller: 'you' }, controller_scope: 'you', once_each_turn: once }, effects };
+  }
   m = /^whenever you (gain life|cast a spell that shares a creature type with this creature),? (.+)$/.exec(t);
   if (m) {
     const effects = compileEffects(m[2]);

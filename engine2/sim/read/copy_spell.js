@@ -114,6 +114,12 @@ function classify(e, rd, w0, a, def) {
   // the piece "You may choose new targets for the copies." on its own (Increasing Vengeance): read with the copies beside it
   if (/^(?:you may|each of those players may) choose (?:a )?new targets? for (?:the|that|their) cop(?:y|ies)$/.test(w)) return set('noop', { newTargets: 'may' });
   if (/^copy it for each time you paid its replicate cost\b/.test(w)) return set('by', { by: 'replicate' });
+  // T178: "Until end of turn, whenever a player casts an instant or sorcery spell, that player copies it and may choose new targets
+  // for the copy" (Bonus Round; 603.7c): a delayed trigger for the rest of the turn (form 'turn_watch', `kinds`), each copy made
+  // by the player who cast the spell (copier 'caster'); its own condition is this sentence's timing (condRead)
+  { const tw = /^until end of turn, whenever a player casts an? (instant|sorcery|instant or sorcery) spell, that player copies it and may choose new targets for the copy$/.exec(w);
+    if (tw && a && a.kind === 'static' && def && !def.isPermanent) return set('turn_watch', { kinds: tw[1].split(' or '), copier: 'caster', newTargets: 'may', condRead: true }); }
+  if (/^that player copies (?:it|that spell) and may choose new targets for the copy$/.test(w) && (!a || a.rdTurnWatch || /^whenever a player casts an? (?:instant|sorcery)\b/.test(at))) return set('copy', { src: 'evt', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: 'caster', newTargets: 'may', n: { k: 'fixed', n: 1 } });
   // T66: tempting offer copies (Tempt with Mayhem): "Choose target instant or sorcery spell. Each opponent may copy that spell
   // and may choose new targets for the copy they control." (copier 'tempt': each opponent decides, the copy theirs; ctx.tempted
   // counts them) and "You copy that spell once plus an additional time for each opponent who copied the spell this way."
@@ -145,6 +151,10 @@ function classify(e, rd, w0, a, def) {
   // the branch's the data put this under (its condition); the copy is ours
   if (/^if they don'?t, /.test(w) && a && (a.effects || []).some(b => b && b.op === 'branch' && (b.sub || []).includes(e) && /\bmay pay (?:\{[^}]+\})+\. if they don'?t$/i.test(String((b.condition && b.condition.text) || '').trim()))) w = w.replace(/^if they don'?t, /, '');
   w = w.replace(/^(?:then|and|and then),? /, '').replace(/^instead /, '').replace(/ instead$/, '');
+  // T178: "Then if it has four or more quest counters on it, you may copy that ability" (Firebender Ascension): the condition is
+  // the branch's own (the data's branch around this effect), not part of the copy
+  { const bc = /^(?:then )?(if [^,]+), ((?:you may )?copy .+)$/.exec(w);
+    if (bc && a && (a.effects || []).some(x => x && x.op === 'branch' && (x.sub || []).includes(e) && lc(x.condition && x.condition.text).replace(/\.$/, '').trim() === bc[1])) w = bc[2]; }
   if (/^you may /.test(w)) { rd.may = true; w = w.replace(/^you may /, ''); }
   // T26: "That player may copy this spell" (Chain of Smog: the target player), "If the player does, they may copy this spell"
   // (Chain of Vapor: the player the step before named, who did it): that player copies it and chooses the copy's new target
@@ -195,6 +205,9 @@ function classify(e, rd, w0, a, def) {
   // T151: "exile [up to one] target instant or sorcery card from a graveyard and copy it. You may cast the copy …" (Psionic
   // Ritual, Renegade Bull): the clause holds the exile (read/exile.js) before "copy it": the copy is of the card it exiled
   if (/^exile (?:up to one )?target [^.]*? card[^.]* from (?:a|your) graveyard and copy it$/.test(w) && a && (a.effects || []).some(x => x && x.op === 'exile' && x !== e)) w = 'copy it';
+  // T178: "copy it, then exile the spell you cast with four time counters on it" (Taigam): the exile is read/exile.js's
+  // (form 'evt_spell'), the copy is of the trigger's spell
+  if (/^copy it, then exile the spell you cast\b/.test(w) && a && a.trigger && a.trigger.event === 'cast_spell') w = 'copy it';
   // the trigger's object / this spell
   { const m = /^copy (that spell|it|that ability|that spell or ability|this spell|those spells|each of those spells)$/.exec(w);
     if (m) {
@@ -295,6 +308,11 @@ function walkAbility(a, def) {
     const said = subs && subs.map(x => lc(x.text || '').replace(/\.$/, '')).join(' ');
     if (subs && /^(?:you may )?copy the exiled card$/.test(w) && said === 'you may cast the copy without paying its mana cost') {
       Object.assign(e.rd, { form: 'cast_copy', of: 'exiled_with', free: true }); delete e.rd.by;
+      Object.defineProperty(nx, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
+    } else if (/^copy the exiled card$/.test(w) && nx && nx.op === 'play_from_zone' && /^you may cast the copy without paying its mana cost\.?$/.test(lc(nx.text || '')) && a.kind === 'triggered' && /\bthis turn\b/.test(lc(a.text || '')) && def && !def.isPermanent) {
+      // T178: a spell's delayed "whenever … this turn, copy the exiled card. You may cast the copy without paying its mana cost"
+      // (Surge to Victory; 603.7c): the card the spell exiled, carried on the delayed trigger (Game#armLater carry.exiled)
+      Object.assign(e.rd, { form: 'cast_copy', of: 'carried', free: true }); delete e.rd.by;
       Object.defineProperty(nx, 'rdDone', { value: true, enumerable: false, configurable: true, writable: true });
     } else if (/^(?:you may )?copy the exiled card$/.test(w)) { e.rd.form = 'unread'; e.rd.unread = 'cast a copy: ' + w + (said ? '; ' + said : ''); }
     // (other "copy it, and you may cast the copy" wordings: the cast is play_from_zone's, form 'by' as read)
