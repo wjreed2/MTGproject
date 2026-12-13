@@ -483,8 +483,7 @@
      "the deck check never saw this work: Sacrifice five Treasures: Search your library for an artifact or Dragon card, put that card onto the battlefield, then shuffle."
     ],
     "Magda, the Hoardmaster": [
-     "the deck check never saw this work: Sacrifice three Treasures: Create a 4/4 red Scorpion Dragon creature token with flying and haste.",
-     "the engine can't yet do: Whenever you commit a crime, create a tapped Treasure token."
+     "the deck check never saw this work: Sacrifice three Treasures: Create a 4/4 red Scorpion Dragon creature token with flying and haste."
     ],
     "Return the Favor": [
      "the deck check never saw this work: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
@@ -988,9 +987,6 @@
   "edhrec-sauron-ring": {
    "hash": "c17ba6f20aa0dba0dcd7b597d2e414b594251e02",
    "problems": {
-    "Barad-dûr": [
-     "the deck check never saw this work: {X}{X}{B}, {T}: Amass Orcs X."
-    ],
     "Corsairs of Umbar": [
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, amass Orcs 3.",
      "the engine can't yet do: Whenever this creature deals combat damage to a player, amass Orcs 3."
@@ -2593,9 +2589,6 @@
   "precon-winter-delirium": {
    "hash": "2c35382226c34c27b7300ae2367d7db6c758b303",
    "problems": {
-    "Cemetery Tampering": [
-     "the deck check never saw this work: Then if there are twenty or more cards in your graveyard, you may play the exiled card without paying its mana cost."
-    ],
     "Convert to Slime": [
      "the deck check never saw this work: Delirium — Then if there are four or more card types among cards in your graveyard, create an X/X green Ooze creature token, where X is the total mana value of permanents destroyed this way.",
      "the deck check never saw this work: Destroy up to one target artifact, up to one target creature, and up to one target enchantment.",
