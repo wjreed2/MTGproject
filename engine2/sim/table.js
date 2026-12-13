@@ -427,6 +427,21 @@ class Table {
     }
     return false;
   }
+  /**
+   * T151: the countered spell's controller (og) may discard n cards / exile all cards from their graveyard instead (Game#oppActs).
+   * The AI does it to keep its spell (pilot.chooseUnlessAct; a discard only with the cards in hand); the person is asked.
+   */
+  unlessAct(viewer, og, act, info) {
+    if (!og || og.eliminated) return false;
+    if (act.act === 'discard' && og.you.hand.length < act.n) { viewer.note(`    ${og.name} has no card to discard`); return false; }
+    const yes = og.pilot.chooseUnlessAct ? og.pilot.chooseUnlessAct(og, act, info) : true;
+    if (!yes) { viewer.note(`    ${og.name} does not ${act.act === 'discard' ? 'discard' : 'exile their graveyard'}`); return false; }
+    if (act.act === 'discard') { const picks = og.pilot.chooseDiscard(og, act.n).filter(o => og.you.hand.includes(o)).slice(0, act.n); if (picks.length < act.n) return false; for (const o of picks) og.discard(o); }
+    else { for (const o of og.you.graveyard.slice()) og.move(o, 'exile'); og.dirty(); }
+    og.flush && og.flush();
+    viewer.note(`    ${og.name} ${act.act === 'discard' ? 'discards ' + (act.n === 1 ? 'a card' : act.n + ' cards') : 'exiles all cards from their graveyard'} instead`);
+    return true;
+  }
   discardInstead(viewer, opp, cards, life) {
     const og = opp.game;
     if (og.you.hand.length < cards) return false;                     // nothing to discard: the life is lost

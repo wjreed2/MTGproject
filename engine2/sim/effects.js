@@ -150,6 +150,7 @@ function oppTax(g, e, ctx) {
 function counterTax(g, e, ctx) {
   const rd = RD_CS.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def), u = rd && rd.unless;
   if (!u) return null;
+  if (u.act) return { n: 0, act: u };   // T151: a discard / exile instead of mana (Game#oppActs)
   if (u.mana === 'mv') {   // T143: the countered spell's mana value (X included); an ability has none (0)
     const it = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || (g.table && csEventItem(g.table, ctx));
     return { n: it && it.kind === 'spell' && it.obj ? (it.obj.def.mv || 0) + (it.obj.castX || 0) : 0 };
@@ -162,6 +163,7 @@ function counterTax(g, e, ctx) {
     n *= k;
   }
   if (u.q) n += (u.qk || 1) * Math.max(0, F.quantity(g, u.q, ctx) || 0);
+  if (u.times) n *= u.times;
   return { n };
 }
 
@@ -5587,6 +5589,18 @@ const OPS = {
       return g.castCopyOf(card, ctx.src.def.name);
     }
     if (rd.form === 'unread') { if (!ctx.announcing) g.skip(cardName(ctx), 'copy: ' + String(rd.unread).slice(0, 90)); return false; }
+    // T151: "copy the next instant or sorcery spell you cast this turn when you cast it" (read/copy_spell.js form 'next'): a
+    // delayed triggered ability for the rest of the turn, used once (603.7c), the turn-long trigger source turnWhen makes
+    if (rd.form === 'next') {
+      if (ctx.announcing) return false;
+      const kind = rd.kinds ? (rd.kinds[0] === 'instant' ? 'an ' : 'a ') + rd.kinds.join(' or ') + ' spell' : 'a spell';
+      const text = 'Whenever you cast ' + kind + (rd.mvLe != null ? ' with mana value ' + rd.mvLe + ' or less' : '') + ', copy that spell. You may choose new targets for the copy.';
+      const eff = { op: 'copy_spell', target: { who: 'you' }, text: 'Copy that spell. You may choose new targets for the copy.' };
+      const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot', trigger: { a: { kind: 'triggered', trigger: { event: 'cast_spell', subject: { or_self: true }, controller_scope: 'you' }, effects: [eff], text } } }, null);
+      em.obj.def.triggers[0].once = true;
+      g.note('    the next ' + kind.replace(/^an? /, '') + ' cast this turn is copied');
+      return true;
+    }
     const T = g.table;
     if (!T && rd.src === 'target') return false;
     const fits = it => it && it.ctx !== ctx && it.obj !== ctx.src && T.stack.includes(it) && cpFits(rd, it, g);
@@ -8518,7 +8532,11 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   // T29: "… then return up to two target Aura and/or Equipment cards from your graveyard to the battlefield attached to that
   // creature" (Unfinished Business): the creature the ability returned before (ctx.returnedCreature); an Aura that could not
   // enchant it stays in the graveyard (303.4f)
-  const thatHost = rd.attachedTo === 'that creature' ? (ctx.returnedCreature && ctx.returnedCreature.zone === 'battlefield' ? ctx.returnedCreature : null) : undefined;
+  // T151: with no creature returned before it, "that creature" of a trigger is the trigger's own creature ("When a creature with
+  // mana value 6 or greater enters, you may return this card from your graveyard to the battlefield attached to that creature":
+  // Dragon Breath, Smoke Shroud)
+  const evtCr = !ctx.returnedCreature && ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj !== o && ctx.evt.obj.zone === 'battlefield' && (ctx.evt.obj.home || g).isCreature(ctx.evt.obj) ? ctx.evt.obj : null;
+  const thatHost = rd.attachedTo === 'that creature' ? (ctx.returnedCreature && ctx.returnedCreature.zone === 'battlefield' ? ctx.returnedCreature : evtCr) : undefined;
   const hostOf = rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : thatHost;
   if (thatHost !== undefined && o.def.isAura && thatHost && (ctl.enchantOk(Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' }), thatHost, { untargeted: true }) !== true)) { g.note(`    ${o.def.name} can't enchant ${thatHost.def.name}: it stays in the graveyard (303.4f)`); return null; }
   if (thatHost === null && !o.def.isAura) { g.note(`    ${o.def.name}: the creature is gone, it is not returned attached`); }
@@ -10609,7 +10627,8 @@ function runList0(g, list, ctx) {
       // P33h: one payment for the sentence: "that player may pay {3}. If they don't, this Aura deals 2 damage to that player and
       // you tap that creature" (Mind Whip) is filed as two effects with the same condition; the player is asked once
       const tk = e.op !== 'counter_spell' && e.condition && e.condition.text ? String(e.condition.text) : null;
-      if (tk && ctx.taxOnce && ctx.taxOnce.has(tk)) { if (ctx.taxOnce.get(tk)) { ctx.prevDid = false; continue; } }
+      if (tax.act) { if (g.oppActs(opp, tax.act, { src: ctx.src, spell: aimed && aimed.obj, effect: e })) { ctx.prevDid = false; continue; } }
+      else if (tk && ctx.taxOnce && ctx.taxOnce.has(tk)) { if (ctx.taxOnce.get(tk)) { ctx.prevDid = false; continue; } }
       else { const paid = g.oppPays(opp, tax.n, { kind: e.op === 'counter_spell' ? 'counter' : (ctx.evt && ctx.evt.event === 'cast_spell') ? 'cast' : ctx.evt && ctx.evt.event === 'draw' ? 'draw' : 'other', src: ctx.src, spell: aimed && aimed.obj, effect: e, by: g });
         if (tk) (ctx.taxOnce = ctx.taxOnce || new Map()).set(tk, !!paid);
         if (paid) { ctx.prevDid = false; continue; } }

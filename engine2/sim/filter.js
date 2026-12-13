@@ -660,6 +660,8 @@ function phraseObjs(g, phrase, src) {
       else if (w === 'tapped') preds.push(o => !!o.tapped);
       else if (w === 'untapped') preds.push(o => !o.tapped);
       else if (w === 'attacking') preds.push(o => !!o.attacking);
+      // T151: a colour word ("for each blue permanent you control", "the number of red creatures you control"): its colours now
+      else if (COLOUR_OF_W[w]) { const c = COLOUR_OF_W[w]; preds.push(o => ((o.home || g).chars(o).colors || o.def.colors || []).includes(c)); }
       else if (w === 'other' || w === 'another') preds.push(o => o !== src);
       // T100: "historic" (700.6: artifacts, legendaries and Sagas), "noncreature" / "nonland" … (not of that type now)
       else if (w === 'historic') preds.push(o => o.def.types.has('artifact') || !!o.def.isLegendary || o.def.subLc.includes('saga'));

@@ -18,7 +18,8 @@
 //   aimsAt    ["you", "creature", "creature_you", "permanent_you", "player", "planeswalker"]: "spell that targets …" (any one)
 //   onlyIf    { mv, colours } checked on resolution: "counter target spell if its mana value is 2 or less", "if it's blue"
 //   may       "you may counter"
-//   unless    { mana: number | 'x' | 'power' | 'mv' (the countered spell's mana value), per: 'gy_you' | 'artifacts_you' | 'creatures_you' | 'domain' | null,
+//   unlessYou the words of "unless you sacrifice a <type>" (the counter's controller pays: effects.js runList's unlessPick, e.condition)
+//   unless    { times: 2 for "twice {X}", mana: number | 'x' | 'power' | 'mv' (the countered spell's mana value), per: 'gy_you' | 'artifacts_you' | 'creatures_you' | 'domain' | null,
 //               q: an amount (read/amount.js) "mana equal to <amount>" / "plus an additional {k} for each …" (qk: k) }
 //             (the controller of the countered spell or ability may pay; "for each" multiplies the mana by the count)
 //   mv.n      may also be { q: amount } ("with mana value X or less, where X is the number of Faeries you control")
@@ -54,7 +55,7 @@ function read(e, a, def, cl) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
   }
-  const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\s*\([^)]*\)/g, '').replace(/\.$/, '').replace(/^\+\s*(?:\{[^}]+\})+\s*[—–-]\s*/, '');   // (a spree mode's cost: "+ {1}{U} — ")
+  const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\s*\([^)]*\)/g, '').replace(/\."$/, '').replace(/\.$/, '').replace(/^\+\s*(?:\{[^}]+\})+\s*[—–-]\s*/, '');   // (a spree mode's cost: "+ {1}{U} — ")
   const rd = { key, own, words, form: null, dest: 'graveyard' };
   e.rd = rd;
   classify(e, rd, words, a);
@@ -111,12 +112,19 @@ const amt = words => ({ kind: 'variable', formula: words });
 function amountOk(words) { const r = require('./amount').read(amt(words)); return !!r && !r.unread && r.what !== 'special' && r.what !== 'probe'; }
 
 function unlessOf(w, rd) {
+  // T151: what the countered spell's controller does instead of paying mana: "unless its controller discards a card" (Reality
+  // Smasher), "… exiles all cards from their graveyard" (Grip of Amnesia): rd.unless { act: 'discard', n } | { act: 'exile_gy' }
+  { const am = /\s*unless (?:its controller|that player|that spell'?s controller) (discards (a|one|two|three) cards?|exiles all cards from their graveyard)$/.exec(w);
+    if (am) { rd.unless = /^discards/.test(am[1]) ? { act: 'discard', n: num(am[2]) } : { act: 'exile_gy' }; return { w: w.slice(0, am.index), ok: true }; } }
   const m = /\s*unless (?:its controller|that player|they|that spell'?s controller|its owner) pays? (.+)$/.exec(w);
   if (!m) return { w, ok: true };
   const rest = w.slice(0, m.index), u = m[1].replace(/\.$/, '').trim();
   let mm;
   if ((mm = /^\{(\d+)\}(?: instead)?$/.exec(u))) rd.unless = { mana: +mm[1], per: null };
   else if (/^\{x\}$/.test(u)) rd.unless = { mana: 'x', per: null };
+  else if (/^twice \{x\}$/.test(u)) rd.unless = { mana: 'x', per: null, times: 2 };   // T151: Thassa's Intervention
+  // T151: "{X}, where X is your devotion to <colour>" (Thassa's Rebuff): read/amount.js calls devotion 'special', filter.js counts it
+  else if (/^\{x\}, where x is your devotion to (?:white|blue|black|red|green)$/.test(u)) rd.unless = { mana: 0, per: null, q: amt(u.replace(/^\{x\}, where x is /, '')), qk: 1 };
   else if ((mm = /^\{x\}, where x is (?:this creature'?s|its|~'?s) power$/.exec(u)) || (mm = /^\{x\}, where x is this creature'?s power$/.exec(u))) rd.unless = { mana: 'power', per: null };
   else if ((mm = /^\{(\d+)\} for each (.+)$/.exec(u)) && PER[mm[2]]) rd.unless = { mana: +mm[1], per: PER[mm[2]] };
   else if ((mm = /^\{(\d+)\} plus an additional \{(\d+)\} for each (.+)$/.exec(u)) && amountOk('for each ' + mm[3])) rd.unless = { mana: +mm[1], per: null, q: amt('for each ' + mm[3]), qk: +mm[2] };
@@ -141,9 +149,15 @@ function classify(e, rd, w0, a) {
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:choose one —\s*)?/, '').replace(/^(?:then|and then|and|also),? /, '').replace(/^if you do,? /, '').trim();
   w = w.replace(/^if [^,]+, (?:instead )?(?=(?:you may )?counter\b)/, '').replace(/^instead /, '');   // the branch's own condition ("If the gift was promised, instead counter target spell": runList's instead)
+  w = w.replace(/^[a-z ,]+ (?:has|have|gains?) "(?:[^":]*: )?(?=(?:you may )?counter\b)/, '');   // T151: a granted ability read with its grant's words (Sunken Field: "Enchanted land has "{T}: Counter …")
   w = w.replace(/^gift an? [a-z ]+? (?=counter\b)/, '');                         // "Gift a card" (gift.js) run into the clause (Long River's Pull)
   w = w.replace(/, then (?:proliferate|scry \d+|draw a card|surveil \d+)$/, '');   // the next effect's words run into the clause (Fuel for the Cause)
   if (/^you may /.test(w)) { rd.may = true; w = w.replace(/^you may /, ''); }
+  // T151: "counter that spell / it unless you sacrifice a creature / a land" (Blood Funnel, Mana Vortex): the counter's controller
+  // pays to stop it; the data's condition holds those words and effects.js runList pays it (read/branch.js unlessPick) before the
+  // counter. The trigger's words run into the clause when the data gave the effect the whole sentence ("whenever you cast …, ")
+  { const um = / (unless you [a-z ]+)$/.exec(w), ct = lc(e.condition && e.condition.text).trim().replace(/[.,]$/, '');
+    if (um && um[1] === ct && require('./branch').unlessPick(ct)) { rd.unlessYou = ct; w = w.slice(0, um.index).replace(/^(?:whenever|when) [^,]+, (?=counter )/, ''); } }
   rd.n = 1; rd.upTo = false; rd.ctl = null;
   // "Exile any number of target spells" (Mindbreak Trap): not a counter (701.6)
   if (/^exile any number of target spells$/.test(w)) return set('target', { notCounter: true, dest: 'exile', n: 'any', upTo: true, spells: [spellAlt('')], abilities: null });
