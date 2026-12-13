@@ -1503,6 +1503,15 @@ function tokenAbilities(text) {
     return { kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'create_token', n: { kind: 'fixed', value: NUM[m[1].toLowerCase()] }, token, text: m[0].replace(/^when this (?:token|creature) dies, /i, '') }] };
   });
   take(/when this (?:token|aura) is put into a graveyard, each opponent loses (\d+) life\.?/i, m => ({ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'lose_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' } }] }));
+  // T199: an Equipment token's "Equipped creature gets +1/+1 and has vigilance, trample, and haste" (Mabel's Cragflame, Nahiri's
+  // Stoneforged Blade, Dain's kin): the two statics an Equipment card's data holds (pump layer 7c, grant_keyword layer 6), and the
+  // token's own printed keyword ("It has indestructible") kept; the keywords it grants are not its own (dropped in tokenDef)
+  take(/equipped creature gets ([+-]\d+)\/([+-]\d+) and has ((?:first strike|double strike|vigilance|trample|haste|lifelink|deathtouch|flying|menace|reach|indestructible|hexproof)(?:(?:,|,? and) (?:first strike|double strike|vigilance|trample|haste|lifelink|deathtouch|flying|menace|reach|indestructible|hexproof))*)(?:\.|;|(?=\s+equip\b)|$)/i, m => {
+    const at = { text: 'equipped creature' }, kws = m[3].split(/,? and |, /).map(k => k.trim()).filter(Boolean);
+    out.push({ kind: 'static', applies_to: at, layer: { layer: 6 }, text: m[0].trim(), equipGrants: kws.map(k => k.toLowerCase()), effects: kws.map(k => ({ op: 'grant_keyword', keyword: k[0].toUpperCase() + k.slice(1), target: { who: 'you', object: { text: 'equipped creature' } }, duration: 'while_condition' })) });
+    return { kind: 'static', applies_to: at, layer: { layer: 7, sublayer: 'c' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'while_condition' }] };
+  });
+  take(/^(indestructible|hexproof|shroud)\.(?=\s)/i, () => null);   // T199: the Equipment token's own keyword (def.keywords)
   take(/(?:enchanted|equipped) creature gets ([+-]\d+)\/([+-]\d+)(?:\.|;)/i, m => ({ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'permanent' }] }));
   // "This token gets +1/+1 for each other Rat you control."
   // …and "for each artifact you control" (Urza's Saga's Construct, itself one of them): a card type counts by type.
@@ -1622,6 +1631,8 @@ function tokenDef(spec) {
   { const nb = /^this token can'?t block or be blocked by (non-[a-z]+ creatures)\.?$/i.exec(String(spec.abilities_text || '').trim());
     if (nb && !tokAbs) { const t1 = "This creature can't block or be blocked by " + nb[1] + '.'; def.restrictions.push({ kind: 'cant_block', text: t1 }, { kind: 'cant_be_blocked', text: t1 }); tokAbs = []; } }
   if (/\bthis token can'?t attack or block alone\b/i.test(spec.abilities_text || '')) def.restrictions.push({ text: "This creature can't attack alone." }, { text: "This creature can't block alone." });   // (one rule each: read/restriction.js cardRead reads one side per line)
+  // T199: keywords an Equipment token GRANTS ("Equipped creature … has haste") are not the token's own
+  if (tokAbs) for (const a of tokAbs) for (const k of a.equipGrants || []) if (!new RegExp('(?:^|[.]\\s*|it has )' + k + '\\b', 'i').test(String(spec.abilities_text || '').replace(/"[^"]*"/g, ''))) def.keywords.delete(k);
   if (tokAbs && tokAbs.length) def.abilities = tokAbs;
   if (spec._predefAbilities) def.abilities = spec._predefAbilities.map(a => JSON.parse(JSON.stringify(a)));
   { const tx = /\btoxic (\d+)\b/i.exec(spec.abilities_text || ''); if (tx) def.keywords.set('toxic', tx[1]); }

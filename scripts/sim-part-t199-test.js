@@ -6,6 +6,8 @@
 //    gives keywords to permanents only, so the Lesson never had lifelink: a silent fault on a counted-verified card).
 //  - filter.js "<permanents> you control but don't own" (Staff of Eden, The Horus Heresy chapter II): on your battlefield, owned by
 //    another player.
+//  - cards.js tokenAbilities: an Equipment token's "Equipped creature gets +N/+N and has <keywords>" (Mabel's Cragflame, Nahiri's
+//    Stoneforged Blade): the pump and keyword statics an Equipment card holds; the granted keywords are not the token's own.
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e.
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -72,6 +74,36 @@ row("The Horus Heresy II: draws one card per creature a controls but does not ow
   H.settle(); g.takeControl(hg, {}); H.settle(); const l0 = lib(H, a), le = lib(H, e);
   g.addCounter(s, 'lore', 1); H.settle();
   check(L + ': a drew 1, e none', l0 - lib(H, a) === 1 && lib(H, e) === le, [l0 - lib(H, a), le - lib(H, e)]);
+});
+
+// Equipment tokens
+const tok = (H, s, n) => H.G(s).bf.find(o => o.isToken && o.def.name === n);
+const kws = (H, s, o) => [...H.G(s).chars(o).keywords.keys()];
+row("Mabel: Cragflame is made; equipped (equip {2}) a creature gets +1/+1 and vigilance, trample, haste; the token has none", (H, a, d, e, L) => {
+  const g = H.G(a), m = H.put(a + ':Mabel, Heir to Cragflame'); const hg = H.put(a + ':Hill Giant'); H.put(d + ':Hill Giant');
+  fire(H, a, m, /^When Mabel enters/);
+  const c = tok(H, a, 'Cragflame');
+  check(L + ': Cragflame on a\'s battlefield, legendary Equipment, none for d/e', !!c && c.def.isEquipment && c.def.isLegendary && !tok(H, d, 'Cragflame') && !tok(H, e, 'Cragflame'), H.bf(a));
+  if (!c) return;
+  check(L + ': the token itself has no haste/vigilance/trample', !kws(H, a, c).some(k => /haste|vigilance|trample/.test(k)), kws(H, a, c));
+  H.aim(g, a + ':Hill Giant'); const rec = c.def.activated[0], was = H.t.active; H.t.active = g; g.phase = 'main1'; g.you.pool.push('C', 'C');
+  const info = g.activatable(c, rec); check(L + ': equip activatable for {2}', !!info); if (info) g.activate(c, rec, info); g.you.pool.length = 0; H.settle(); H.t.active = was;
+  const ch = g.chars(hg);
+  check(L + ': Hill Giant 4/4 with vigilance, trample, haste', c.attachedTo === hg && ch.power === 4 && ch.toughness === 4 && ['vigilance', 'trample', 'haste'].every(k => ch.keywords.has(k)), [ch.power, ch.toughness, [...ch.keywords.keys()]]);
+  const dg = H.G(d).bf.find(o => o.def.name === 'Hill Giant'); check(L + ': d\'s Hill Giant unchanged', H.G(d).chars(dg).power === 3 && !H.G(d).chars(dg).keywords.has('haste'));
+  noGap(H, L);
+});
+row("Nahiri -10: Stoneforged Blade is indestructible; equipped for {0} a creature gets +5/+5 and double strike", (H, a, d, e, L) => {
+  const g = H.G(a), n = H.put(a + ':Nahiri, the Lithomancer'); n.counters = Object.assign({}, n.counters, { loyalty: 10 }); const hg = H.put(a + ':Hill Giant');
+  check(L + ': -10 activated', !!H.activate(a + ':Nahiri, the Lithomancer', 2, { loyalty: true }));
+  const b = tok(H, a, 'Stoneforged Blade');
+  check(L + ': Stoneforged Blade made for a only, indestructible, no double strike of its own', !!b && kws(H, a, b).includes('indestructible') && !kws(H, a, b).includes('double strike') && !tok(H, d, 'Stoneforged Blade'), b && kws(H, a, b));
+  if (!b) return;
+  H.aim(g, a + ':Hill Giant'); const rec = b.def.activated[0], was = H.t.active; H.t.active = g; g.phase = 'main1';
+  const info = g.activatable(b, rec); check(L + ': equip {0} activatable', !!info); if (info) g.activate(b, rec, info); H.settle(); H.t.active = was;
+  const ch = g.chars(hg);
+  check(L + ': Hill Giant 8/8 double strike', b.attachedTo === hg && ch.power === 8 && ch.toughness === 8 && ch.keywords.has('double strike'), [ch.power, ch.toughness, [...ch.keywords.keys()]]);
+  noGap(H, L);
 });
 
 console.log(`${passed} passed, ${failed} failed`);
