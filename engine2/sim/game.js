@@ -2818,7 +2818,7 @@ class Game {
         if (!objs.size && ctx && ctx.evt && ctx.evt.attackers) for (const o of ctx.evt.attackers) add(o);
         if (!objs.size) continue;
       }
-      (this.untilEotWhen = this.untilEotWhen || []).push({ kind, turn: now, combat: later === 'combat' ? (ag.combatsBegun || 0) : null, src, rec: r, bound: objs });
+      (this.untilEotWhen = this.untilEotWhen || []).push({ kind, turn: now, combat: later === 'combat' ? (ag.combatsBegun || 0) : null, src, rec: r, bound: objs, carry: ctx && src.def && !src.def.isPermanent ? { get exiled() { return (ctx.exiled || []).slice(); } } : null });   // T178: what the spell exiled, read as the trigger resolves (armed before the spell's effects: "copy the exiled card", Surge to Victory)
       this.note(`    until end of ${later}: ${String(r.a.text || '').slice(0, 90)}`);
     }
   }
@@ -3965,7 +3965,7 @@ class Game {
     // Delayed "whenever … deals combat damage … this turn / this combat" triggers an ability or spell made (Game#armLater)
     for (const d of this.laterTrigs('dmg')) for (const evt of DE.instances(this, d.src, d.rec, b)) {
       if (d.bound && !(evt.obj && d.bound.has(evt.obj) && d.bound.get(evt.obj) === (evt.obj.moves || 0))) continue;
-      evt.event = d.rec.a.trigger.event; this.queue.push({ src: d.src, rec: d.rec, evt });
+      evt.event = d.rec.a.trigger.event; this.queue.push({ src: d.src, rec: d.rec, evt, carry: d.carry || undefined });
     }
     // Tamiyo's +1 (effects.js isDrawWatch): a delayed trigger of ours watching up to two creatures, until our next turn.
     if (this.dmgWatch && this.dmgWatch.length) {

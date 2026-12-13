@@ -11,6 +11,12 @@
 //    Mystic Reflection.
 //  - read/copy_permanent.js form 'become_target': "Target artifact you control becomes a copy of another target artifact or creature you
 //    control until end of turn, except ..." (two targets on the stack): Saheeli, Sublime Artificer.
+//  - read/copy_spell.js cast_copy of 'carried': a spell's delayed "whenever ... this turn, copy the exiled card. You may cast the copy
+//    without paying its mana cost" (Game#armLater carries what the spell exiled): Surge to Victory.
+//  - read/copy_spell.js form 'turn_watch' / copier 'caster': "Until end of turn, whenever a player casts an instant or sorcery spell, that
+//    player copies it and may choose new targets for the copy" (a turn-long trigger source, effects.js): Bonus Round.
+//  - read/exile.js form 'evt_spell': "copy it, then exile the spell you cast with four time counters on it" (the cast trigger's spell
+//    leaves the stack; read/copy_spell.js reads the copy as 'copy it'): Taigam, Master Opportunist.
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e; person-seat
 // rows (me human) where the rules give a choice.
 const path = require('path');
@@ -143,6 +149,70 @@ person('Saheeli, Sublime Artificer -2: the person chooses which artifact becomes
   const qs = H.asked.filter(x => /Saheeli/.test(x));
   check(L + ': asked twice', qs.length >= 2, H.asked);
   check(L + ': Mind Stone is a Sol Ring', ms.def.name === 'Sol Ring', ms.def.name);
+  noGap(H, L);
+});
+// ── Surge to Victory: the delayed "whenever a creature you control deals combat damage to a player this turn" copies the exiled card ──
+row('Surge to Victory: exiles Divination, +3/+0, and each creature of mine that hits a player casts a free copy of it', (H, a, d, e, L) => {
+  H.put(a + ':Hill Giant'); H.put(a + ':Isamaru, Hound of Konda'); H.G(a).move(H.find(a + ':Divination'), 'graveyard');
+  const lib0 = () => H.G(a).you.library.length, hand = () => H.G(a).you.hand.length;
+  let h0, l0, pt;
+  H.turn(a, { main1: () => { H.cast(a + ':Surge to Victory', { keepTurn: true }); pt = H.pt(a + ':Hill Giant'); h0 = hand(); l0 = lib0(); }, attack: [[a + ':Hill Giant', d], [a + ':Isamaru, Hound of Konda', e]] });
+  check(L + ': Divination exiled', H.G(a).you.exile.some(o => o.def.name === 'Divination'), H.z(a, 'exile'));
+  check(L + ': Hill Giant 6/3 after the spell', pt === '6/3', pt);
+  check(L + ': d took 6, e took 5', H.G(d).you.life === 34 && H.G(e).you.life === 35, [H.G(d).you.life, H.G(e).you.life]);
+  check(L + ': two free copies: four cards drawn', l0 - lib0() >= 4, [l0, lib0()]);
+  check(L + ': Divination still in exile (the copies cease to exist)', H.G(a).you.exile.some(o => o.def.name === 'Divination'));
+  check(L + ': d and e drew nothing extra', H.G(d).you.hand.length <= 8 && H.G(e).you.hand.length <= 8);
+  noGap(H, L);
+});
+// ── Bonus Round: until end of turn each instant or sorcery a player casts is copied by that player ──
+row('Bonus Round: d\'s and e\'s Divinations are each copied by their caster this turn; next turn not', (H, a, d, e, L) => {
+  H.t.active = H.G(a);
+  check(L + ': cast', !!H.cast(a + ':Bonus Round', { keepTurn: true }));
+  for (const s of [d, e]) H.G(s).move(H.find(s + ':Divination'), 'hand');
+  const lib = s => H.G(s).you.library.length, la = lib(a), ld = lib(d), le = lib(e);
+  H.cast(d + ':Divination', { keepTurn: true });
+  check(L + ': d drew four (spell + its copy)', ld - lib(d) === 4, ld - lib(d));
+  check(L + ': a and e drew none from it', lib(a) === la && lib(e) === le);
+  H.cast(e + ':Divination', { keepTurn: true });
+  check(L + ': e drew four', le - lib(e) === 4, le - lib(e));
+  H.t.round++; for (const x of H.t.games) x.dirty(); const ld2 = lib(d); H.G(d).move(H.find(d + ':Divination', ['graveyard']), 'hand');
+  H.cast(d + ':Divination', { keepTurn: true });
+  check(L + ': next turn: two only', ld2 - lib(d) === 2, ld2 - lib(d));
+  noGap(H, L);
+});
+person('Bonus Round: the person\'s own instant is copied for the person (an AI cast Bonus Round)', (H, L) => {
+  H.t.active = H.G('op'); H.cast('op:Bonus Round', { keepTurn: true });
+  H.G('me').move(H.find('me:Divination'), 'hand');
+  const l0 = H.G('me').you.library.length, lo = H.G('op').you.library.length;
+  H.cast('me:Divination', { keepTurn: true });
+  check(L + ': the person drew four', l0 - H.G('me').you.library.length === 4, l0 - H.G('me').you.library.length);
+  check(L + ': op drew none', H.G('op').you.library.length === lo);
+  noGap(H, L);
+});
+// ── Taigam, Master Opportunist: the second spell each turn is copied, then exiled from the stack with four time counters and suspend ──
+row('Taigam: my second spell is copied, the spell itself exiled with four time counters and suspend; a counter comes off in my upkeep', (H, a, d, e, L) => {
+  H.put(a + ':Taigam, Master Opportunist'); H.t.active = H.G(a);
+  for (const n of ['Divination', 'Raise the Alarm']) H.G(a).move(H.find(a + ':' + n), 'hand');
+  H.G(a).you.spellsThisTurn = 0;
+  H.cast(a + ':Raise the Alarm', { keepTurn: true });
+  const l0 = H.G(a).you.library.length;
+  H.cast(a + ':Divination', { keepTurn: true });
+  const dv = H.G(a).you.exile.find(o => o.def.name === 'Divination');
+  check(L + ': the copy resolved: two cards drawn', l0 - H.G(a).you.library.length === 2, l0 - H.G(a).you.library.length);
+  check(L + ': Divination exiled, not in the graveyard', !!dv && !H.G(a).you.graveyard.some(o => o.def.name === 'Divination'), H.z(a, 'exile'));
+  check(L + ': four time counters, suspend', !!dv && (dv.counters || {}).time === 4 && !!dv.gainedSuspend, dv && [dv.counters, dv.gainedSuspend]);
+  check(L + ': the first spell was not copied (two Soldiers)', H.G(a).bf.filter(o => o.isToken).length === 2);
+  H.turn(a, {});
+  check(L + ': my upkeep: three left', !!dv && (dv.counters || {}).time === 3, dv && dv.counters);
+  noGap(H, L);
+});
+row('Taigam: another player\'s second spell is not copied', (H, a, d, e, L) => {
+  H.put(a + ':Taigam, Master Opportunist'); H.t.active = H.G(d);
+  for (const n of ['Divination', 'Raise the Alarm']) H.G(d).move(H.find(d + ':' + n), 'hand');
+  H.G(d).you.spellsThisTurn = 0;
+  H.cast(d + ':Raise the Alarm', { keepTurn: true }); H.cast(d + ':Divination', { keepTurn: true });
+  check(L + ': Divination resolved to d\'s graveyard', H.G(d).you.graveyard.some(o => o.def.name === 'Divination') && !H.G(d).you.exile.some(o => o.def.name === 'Divination'));
   noGap(H, L);
 });
 person('Echoing Deeps: the person is offered the land cards of every graveyard and may decline', (H, L) => {

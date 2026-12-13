@@ -5636,7 +5636,7 @@ const OPS = {
       if (ctx.announcing || !ctx.src) return false;
       // of 'exiled_with': the card exiled with this permanent; of 'last': one the earlier clause exiled, each cast once
       const done = ctx.castCopied || (ctx.castCopied = new Set());
-      const ex = rd.of === 'last' ? (ctx.last || []).filter(o => o && o.zone === 'exile' && !done.has(o)) : (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || ctx.src.imprinted === o);
+      const ex = rd.of === 'carried' ? (ctx.carried ? (ctx.exiled || []).filter(o => o && o.zone === 'exile') : []) : rd.of === 'last' ? (ctx.last || []).filter(o => o && o.zone === 'exile' && !done.has(o)) : (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || ctx.src.imprinted === o);
       if (rd.all) { let any = false; for (const c of ex) { if (g.over) break; done.add(c); any = g.castCopyOf(c, ctx.src.def.name) || any; } if (!ex.length) g.note('    no exiled card: nothing to copy'); return any; }   // T26 (Arcane Bombardment): each one, each copy cast or not
       const card = ex.length > 1 ? (g.pilot.chooseCards(g, ex, 1, 'copy') || [])[0] || ex[0] : ex[0];
       if (!card) { g.note('    no exiled card: nothing to copy'); return false; }
@@ -5644,6 +5644,18 @@ const OPS = {
       return g.castCopyOf(card, ctx.src.def.name);
     }
     if (rd.form === 'unread') { if (!ctx.announcing) g.skip(cardName(ctx), 'copy: ' + String(rd.unread).slice(0, 90)); return false; }
+    // T178 (Bonus Round): "until end of turn, whenever a player casts an instant or sorcery spell, that player copies it": a delayed
+    // trigger of this spell's controller for the rest of the turn (603.7c, an emblem-like source), heard on every player's casts
+    if (rd.form === 'turn_watch') {
+      if (ctx.announcing) return false;
+      const kind = rd.kinds.join(' or ');
+      const text = 'Whenever a player casts an ' + kind + ' spell, that player copies it and may choose new targets for the copy.';
+      const eff = { op: 'copy_spell', target: { who: 'any' }, text: 'That player copies it and may choose new targets for the copy.' };
+      const a = { kind: 'triggered', trigger: { event: 'cast_spell', subject: { types: rd.kinds.slice() }, controller_scope: 'any' }, effects: [eff], text, rdTurnWatch: true };
+      g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot', trigger: { a } }, null);
+      g.note('    until end of turn, each ' + kind + ' spell a player casts is copied by that player');
+      return true;
+    }
     // T151: "copy the next instant or sorcery spell you cast this turn when you cast it" (read/copy_spell.js form 'next'): a
     // delayed triggered ability for the rest of the turn, used once (603.7c), the turn-long trigger source turnWhen makes
     if (rd.form === 'next') {
@@ -5715,6 +5727,7 @@ const OPS = {
     // T26 copier 'that': the player the spell named (its target player, or the controller of the permanent it removed: Chain
     // of Vapor's "that permanent's controller ... If the player does, they may copy this spell"); that player is asked
     let cp = g;
+    if (rd.copier === 'caster') { cp = items[0] && items[0].g; if (!cp || cp.eliminated) return false; }   // T178: the player who cast it (Bonus Round)
     if (rd.copier === 'that') {
       const tp = (ctx.tpPick && [...ctx.tpPick.values()].filter(Boolean).pop()) || ctx.tpLast;   // (a copy's: its own target player)
       cp = rd.thatIs === 'removed_controller' ? ctx.thatController || null : rd.thatIs === 'target_player' ? (tp && tp.self ? g : tp && tp.opp && tp.opp.game ? tp.opp.game : null) : null;
@@ -7617,13 +7630,24 @@ function exileBy(g, e, ctx, rd) {
       });
       if (ctx.announcing) return false;
       ctx.last = [];
-      for (const c of picks) { const h = games.find(x => x.you.graveyard.includes(c)); if (!h) continue; exileCard(h, c, rd); if (c.zone === 'exile') { ctx.last.push(c); g.note(`    exile ${c.def.name} from ${h.name}'s graveyard`); } }
+      for (const c of picks) { const h = games.find(x => x.you.graveyard.includes(c)); if (!h) continue; exileCard(h, c, rd); if (c.zone === 'exile') { ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); g.note(`    exile ${c.def.name} from ${h.name}'s graveyard`); } }   // T178: what this ability exiled ("the exiled card")
       return ctx.last.length > 0;
     }
     case 'self_spell':
       // This instant or sorcery exiles itself as it resolves.
       if (ctx.announcing) return false;
       ctx.selfExile = true; return true;
+    case 'evt_spell': {
+      // T178 (Taigam): the spell the cast trigger is about leaves the stack for exile, if it is still there (not a counter, 701.6)
+      if (ctx.announcing) return false;
+      const T = g.table, ev = ctx.evt && ctx.evt.obj, item = T && ev ? T.stack.find(x => x.kind === 'spell' && x.obj === ev && !x.copy) : null;
+      if (!item || !item.obj || item.obj.zone !== 'stack') { g.note('    the spell is no longer on the stack: nothing exiled'); return false; }
+      T.stack.splice(T.stack.indexOf(item), 1);
+      const h = item.g || g;
+      h.move(item.obj, 'exile', { commanderExile: true }); ctx.last = [item.obj]; (ctx.exiled = ctx.exiled || []).push(item.obj);
+      g.note(`    exile ${h === g ? '' : h.name + "'s "}${item.obj.def.name} from the stack`);
+      return item.obj.zone === 'exile';
+    }
     case 'spell': {
       // "Exile target spell": chosen as counter_spell chooses a spell; on resolution the card leaves the stack for exile.
       // Not a counter (701.6): a spell that can't be countered is still exiled, and "if countered" never applies.
