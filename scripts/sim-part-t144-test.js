@@ -189,3 +189,61 @@ console.log('Mirror-Style Master ("Whenever this creature attacks, for each atta
   check('the copies dealt combat damage to op (the originals 6, the copies more: at least 9 to op) and op2 took 3 from Hill Giant only', L0[1] - op.you.life >= 9 && L0[2] - op2.you.life === 3, g.map((x, i) => L0[i] - x.you.life));
   check('end of combat: the copies are exiled (no tokens left); no gap', !me.bf.some(o => o.isToken) && !gaps(me, 'Mirror-Style Master').filter(x => !/K7c keyword \(backup\)/.test(x)).length, gaps(me, 'Mirror-Style Master'));
 }
+
+// ── Shape 3: "<each opponent / that player> faces a villainous choice — A, or B" (read/modal.js 'villain', 701.56) ──
+console.log('The Dalek Emperor ("At the beginning of combat on your turn, each opponent faces a villainous choice — That player sacrifices a creature of their choice, or you create a 3/3 black Dalek artifact creature token with menace")');
+{
+  const all = ['The Dalek Emperor', 'Grizzly Bears', 'Hill Giant'];
+  const { t, g, put } = pod([all, all, all]);
+  const [me, op, op2] = g;
+  put(me, 'The Dalek Emperor'); const mine = put(me, 'Grizzly Bears'); const gb = put(op, 'Hill Giant');
+  attackWith(t, me, []); resolveAll(t); for (const x of g) x.flush();
+  const notes = t.log.map(x => x.text).filter(x => /chooses: /.test(x));
+  const daleks = me.bf.filter(o => o.isToken && /Dalek/.test(o.def.name)).length;
+  const opSac = gb.zone === 'graveyard';
+  check('each opponent chose once (two choices), the AI op2 with no creature takes the sacrifice (nothing lost)', notes.length === 2 && /sacrifices/.test(notes[1]), notes);
+  check('op: either its Hill Giant was sacrificed or I got a Dalek; op2 gave me no Dalek; my own Grizzly Bears untouched', mine.zone === 'battlefield' && (opSac ? daleks === 0 : daleks === 1), [opSac, daleks]);
+  check('no tokens for the opponents; no gap', !op.bf.some(o => o.isToken) && !op2.bf.some(o => o.isToken) && !gaps(me, 'The Dalek Emperor').length, gaps(me, 'The Dalek Emperor'));
+}
+{
+  // the person faces op's Dalek Emperor and chooses
+  for (const pick of [0, 1]) {
+    const all = ['The Dalek Emperor', 'Grizzly Bears', 'Hill Giant'];
+    const { t, g, put, asked } = pod([all, all, all], { human: {} });
+    const [me, op, op2] = g;
+    put(op, 'The Dalek Emperor'); const hg = put(me, 'Hill Giant'); put(op2, 'Grizzly Bears');
+    let q = null; const cm = me.pilot.chooseModes; me.pilot.chooseModes = (gg, e, ctx) => { q = e.modes; return [pick]; };
+    attackWith(t, op, []); resolveAll(t); for (const x of g) x.flush();
+    const daleks = op.bf.filter(o => o.isToken && /Dalek/.test(o.def.name)).length;
+    check(`the person is asked (as the player facing it, two options) and picks ${pick ? 'the Dalek' : 'the sacrifice'}: ${pick ? 'Hill Giant stays' : 'Hill Giant sacrificed'}`, !!q && q.legal.length === 2 && q.against && (pick ? hg.zone === 'battlefield' : hg.zone === 'graveyard'), [!!q, hg.zone]);
+    check(`pick ${pick}: op's Daleks = ${pick} from me plus op2's choice (0 or 1); I and op2 have no Dalek`, daleks >= pick && daleks <= pick + 1 && !me.bf.some(o => o.isToken) && !op2.bf.some(o => o.isToken), daleks);
+  }
+}
+
+console.log('Damocles Base, Sword of Kang ("Whenever Damocles Base deals combat damage to a player, that player faces a villainous choice — They sacrifice a nontoken creature of their choice, or they lose 2 life and you draw two cards")');
+{
+  const all = ['Damocles Base, Sword of Kang', 'Grizzly Bears', 'Hill Giant'];
+  const { t, g, put } = pod([all, all, all]);
+  const [me, op, op2] = g;
+  const db = put(me, 'Damocles Base, Sword of Kang'); const hg = put(op, 'Hill Giant'); const gb2 = put(op2, 'Hill Giant');
+  db.crewedKey = me.turnKey; me.dirty();
+  const L0 = g.map(x => x.you.life), H0 = me.you.hand.length;
+  attackWith(t, me, [[db, op2]]); resolveAll(t); for (const x of g) x.flush();
+  const notes = t.log.map(x => x.text).filter(x => /chooses: /.test(x));
+  const d = g.map((x, i) => L0[i] - x.you.life);
+  check('Damocles Base (crewed, 5 power) hit op2; op2, the player dealt damage, is the one that chooses, once', notes.length === 1 && /P3 chooses/.test(notes[0]), notes);
+  check('op2 chose: either lost 2 more (7 in all) and I drew two, or sacrificed its Hill Giant; op untouched', d[1] === 0 && hg.zone === 'battlefield' && ((d[2] === 7 && me.you.hand.length - H0 === 2 && gb2.zone === 'battlefield') || (d[2] === 5 && me.you.hand.length === H0 && gb2.zone === 'graveyard')), [d, me.you.hand.length - H0, gb2.zone]);
+  check('no gap', !gaps(me, 'Damocles Base, Sword of Kang').length, gaps(me, 'Damocles Base, Sword of Kang'));
+}
+{
+  const all = ['Damocles Base, Sword of Kang', 'Grizzly Bears', 'Hill Giant'];
+  const { t, g, put } = pod([all, all, all], { human: {} });
+  const [me, op, op2] = g;
+  const db = put(op, 'Damocles Base, Sword of Kang'); const hg = put(me, 'Hill Giant');
+  db.crewedKey = op.turnKey; op.dirty();
+  let q = null; me.pilot.chooseModes = (gg, e) => { q = e.modes; return [1]; };
+  const L0 = g.map(x => x.you.life), H0 = op.you.hand.length, M0 = me.you.hand.length;
+  attackWith(t, op, [[db, me]]); resolveAll(t); for (const x of g) x.flush();
+  const d = g.map((x, i) => L0[i] - x.you.life);
+  check('the person, dealt the damage, is asked and takes "lose 2 life and you draw two": I lose 5 + 2, op (the controller) draws two, my Hill Giant stays, op2 untouched', !!q && q.against && d[0] === 7 && op.you.hand.length - H0 === 2 && me.you.hand.length === M0 && hg.zone === 'battlefield' && d[2] === 0, [!!q, d, op.you.hand.length - H0]);
+}

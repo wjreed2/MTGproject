@@ -5683,6 +5683,23 @@ const OPS = {
       g.dirty();
       return true;
     }
+    // T144 (read/modal.js 'villain', 701.56): each player facing the villainous choice picks one option as it resolves (each
+    // opponent in turn order); the option runs with that player as "that player" / "they"
+    if (rd.form === 'villain') {
+      if (ctx.announcing) return false;
+      const faces = rd.faces === 'each_opp' ? g.livingOpps() : [thatOppOf(g, ctx)].filter(p => p && !p.dead && p.game && !p.game.eliminated);
+      if (!faces.length) { g.note('    no player faces the villainous choice'); return false; }
+      let did = false; const tw = g.thatOpp;
+      try { for (const p of faces) {
+        const who = p.game, c2 = Object.assign(Object.create(ctx), { modesFor: who, modeChooser: p, tpLast: { opp: p } });
+        if (rd.faces === 'each_opp') c2.evt = Object.assign({}, ctx.evt || {}, { opp: p, controller: 'opp' });   // ("that player" in a step trigger: side() / thatSeat read the event's player)
+        const sub = Object.assign({}, e, { modes: Object.assign({}, e.modes, { legal: [0, 1], min: 1, max: 1, choose: 1, repeat: false, free: false, against: true, chooser: who, upTo: false }) });
+        let i = Number([].concat(who.pilot.chooseModes(g, sub, c2) || [])[0]); if (i !== 0 && i !== 1) i = 0;
+        g.note(`    ${who.name || 'an opponent'} chooses: ${String([].concat(e.modes.options[i]).map(x => x.text || x.op).join(', ')).slice(0, 80)}`);
+        g.thatOpp = p; did = run(g, [].concat(e.modes.options[i]), c2) || did;
+      } } finally { g.thatOpp = tw; }
+      return did;
+    }
     if (rd.form === 'by' && rd.first) return run(g, [].concat(e.modes.options[0]), rd.punish ? Object.assign(Object.create(ctx), { punishEither: rd.punish }) : ctx);   // (T27: the life loss with its way out, read/modal.js rd.punish)   // T3: one search, its zone chosen after (Dina's Guidance)
     // chosen on announcement at a table (700.2a); otherwise now. The modes run in printed order (picks are sorted), each
     // with its own targets: one whose targets are all gone does nothing, the others still resolve (608.2b).

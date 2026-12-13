@@ -244,6 +244,12 @@ function readAll(e, text, def) {
     const m = /\bloses? \d+ life unless (?:they|that player) sacrifices? (?:a|an) (nonland permanent|permanent)(?: of their choice)? or discards? (?:a|one) cards?\b/.exec(w);
     if (m && o.every(l => l.length === 1 && l[0]) && o[0][0].op === 'lose_life' && o[1][0].op === 'sacrifice_forced' && o[2][0].op === 'discard') return { form: 'by', first: true, punish: { sac: { n: 1, what: m[1], other: false }, discard: 1 }, modes: null };
   }
+  // T144: "<each opponent / that player> faces a villainous choice — A, or B." (701.56): not modal; each player facing it chooses
+  // one of the two as it resolves (each opponent in turn order), "that player" / "they" in the options being that player
+  if (!ws && n === 2) {
+    const m = /^(?:then )?(each opponent|that player) faces a villainous choice — (?:[^.]*?), or (?:[^.]*?)\.?$/.exec(lc(et || text).trim());
+    if (m && !/\btarget\b/.test(lc(et || text)) && e.modes.options.every(o => [].concat(o).length && [].concat(o).every(x => x && x.op))) return { form: 'villain', faces: m[1] === 'each opponent' ? 'each_opp' : 'that', modes: null };
+  }
   if (!ws) {
     // not a modal ability: an "A or B" choice, or another part's words
     const words = et || text;
