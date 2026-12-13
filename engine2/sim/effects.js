@@ -150,6 +150,10 @@ function oppTax(g, e, ctx) {
 function counterTax(g, e, ctx) {
   const rd = RD_CS.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def), u = rd && rd.unless;
   if (!u) return null;
+  if (u.mana === 'mv') {   // T143: the countered spell's mana value (X included); an ability has none (0)
+    const it = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || (g.table && csEventItem(g.table, ctx));
+    return { n: it && it.kind === 'spell' && it.obj ? (it.obj.def.mv || 0) + (it.obj.castX || 0) : 0 };
+  }
   let n = u.mana === 'x' ? Math.max(0, ctx.x != null ? ctx.x : (ctx.src && ctx.src.xPaid) || 0) : u.mana === 'power' ? (ctx.src && ctx.src.zone === 'battlefield' ? Math.max(0, g.chars(ctx.src).power) : 0) : u.mana;
   if (u.per) {
     const k = u.per === 'gy_you' ? g.you.graveyard.length : u.per === 'artifacts_you' ? g.bf.filter(o => o.def.types.has('artifact')).length
@@ -7016,6 +7020,8 @@ function pvRead(e, ctx) {
   return PD.read(e, { kind: 'activated', text: PD.VERB.test(String(e.text || '').toLowerCase()) ? e.text : at, effects: [e] }, ctx.src && ctx.src.def);
 }
 const pvAdj = (h, o, adj) => (adj || []).every(a => (a.length === 1 ? require('./table').colourNow(o).includes(a)
+  : a.startsWith('subs:') ? a.slice(5).split('|').some(sb => F.hasSub(h, o, sb))   // T143 (read/prevent_damage.js tgtWords)
+  : a.startsWith('pow>=') ? h.chars(o).power >= +a.slice(5) : a.startsWith('kw:') ? h.chars(o).keywords.has(a.slice(3))
   : a === 'attacking' ? !!o.attacking : a === 'blocking' ? !!o.blocking : a === 'in_combat' ? !!(o.attacking || o.blocking) : a === 'tapped' ? !!o.tapped : a === 'untapped' ? !o.tapped
   : a === 'legendary' ? !!o.def.isLegendary : a === 'multicolored' ? require('./table').colourNow(o).length > 1
   : a === 'unblocked' ? !!o.attacking && !(h.combat && h.combat.blocked && h.combat.blocked.has(o)) : a === 'blocked' ? !!(h.combat && h.combat.blocked && h.combat.blocked.has(o)) : h.chars(o).types.has(a)));
@@ -8878,7 +8884,16 @@ function gyReturn(g, e, ctx) {
     // T126: "Target player returns a creature card from their graveyard to their hand" (Obscura Confluence, Donnie & April): that
     // player chooses the card (it is not targeted, 115.1), from their own graveyard; the person is asked when it is theirs
     const ch = rd.from === 'that' && rd.who === 'target_player' && !rd.targeted && seats.length === 1 && seats[0] !== g && /^target (?:player|opponent) returns\b/.test(rd.words || '') ? seats[0] : g;
-    return rd.upTo || rd.any ? (ch.pilot.chooseUpTo || ch.pilot.chooseCards).call(ch.pilot, ch, cands, k, where) : ch.pilot.chooseCards(ch, cands, k, where);
+    // T143: an AI does not aim a second trigger at the card another of its items on the stack already aims at (Forked-Branch
+    // Garami's two soulshift triggers: both took the same Spirit and the second fizzled) while other legal cards are left
+    let cs = cands;
+    if (!g.isHuman && rd.targeted && ctx.announcing && g.table) {
+      const taken = new Set();
+      for (const it of g.table.stack) if (it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.picked) for (const v of it.ctx.picked.values()) for (const x of [].concat(v || [])) taken.add(x);
+      const free = cands.filter(o => !taken.has(o));
+      if (taken.size && free.length >= k) cs = free;
+    }
+    return rd.upTo || rd.any ? (ch.pilot.chooseUpTo || ch.pilot.chooseCards).call(ch.pilot, ch, cs, k, where) : ch.pilot.chooseCards(ch, cs, k, where);
   };
   let picks = rd.targeted ? chosen(g, e, ctx, choose) : rd.random ? randomPick(g, cands, Math.min(n, cands.length)) : choose();
   if (ctx.announcing) return false;

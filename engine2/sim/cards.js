@@ -1220,6 +1220,8 @@ function keywordTriggers(def) {
   if (kw.has('soulshift')) {
     dropKw(/^soulshift\b/i);
     const r = RK.kw(def, 'soulshift');
+    // T143: the data's own "Soulshift N" trigger record (no reminder words) never runs: the keyword's triggers below do
+    if (r) { const swap = def.rdKwSwap || (def.rdKwSwap = new Map()); (def.abilities || []).forEach((a, i) => { if (a && a.kind === 'triggered' && /^soulshift \d+$/i.test(String(a.text || '').trim())) swap.set(i, null); }); }
     if (r) for (let i = 0; i < r.n; i++) {
       const words = `you may return target Spirit card with mana value ${r.param} or less from your graveyard to your hand`;
       def.triggers.push({ a: { kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' },
