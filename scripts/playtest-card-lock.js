@@ -154,7 +154,8 @@ function useGaps(def) {
   // the card pass and --catalog never saw it: words:create_token. (After a part reader read the effect: e.rd form 'make'.)
   { const { tokenDef } = require('../engine2/sim/cards'), seen = new Set();
     const walkT = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
-      if (e.op === 'create_token' && e.rd && e.rd.form === 'make' && !e.rd.unread && !e.rd.everyBasic) { const tok = e.rd.token || e.token; let td = null; try { td = tok ? tokenDef(tok) : null; } catch (_) { td = null; }
+      // (T181: a read Role is made from roles.js roleDef, the CR's own text, never from the spec's words: as tokenTextGaps)
+      if (e.op === 'create_token' && e.rd && e.rd.form === 'make' && !e.rd.unread && !e.rd.everyBasic && !(e.rd.role && !e.rd.role.unread && require('../engine2/sim/roles').KINDS.includes(e.rd.role.kind))) { const tok = e.rd.token || e.token; let td = null; try { td = tok ? tokenDef(tok) : null; } catch (_) { td = null; }
         if (td && td.unmodelledText && !seen.has(td.unmodelledText)) { seen.add(td.unmodelledText); out.push({ part: 'words:create_token', reason: 'token ability: ' + td.unmodelledText }); } }
       for (const k of ['sub', 'then', 'else']) if (e[k]) walkT([].concat(e[k]));
       if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walkT([].concat(o)); } };

@@ -1443,6 +1443,12 @@ function kwRest(text, def) {
   t = t.replace(/^(?:[\s.,;]|and\b)+/i, '').replace(/(?:[\s,;]|\band)+$/i, '').replace(/([.;,])(?:\s*[.;,])+/g, '$1').trim();
   return /^[\s.,;"“”]*$/.test(t) ? '' : t;
 }
+// T181: a token's own name in its text means the token itself (201.5: "When Smaug dies, …" on There and Back Again's Dragon)
+function selfName(text, name) {
+  const n = String(name || '').trim();
+  if (!n || n.length < 3 || /^(?:treasure|food|clue|blood|map|gold|powerstone|token)$/i.test(n)) return text;
+  return text.replace(new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b(?!\\s+token)', 'g'), 'this creature');
+}
 function tokenDef(spec) {
   if (spec && /^map$/i.test(String(spec.name || '').trim()) && spec.abilities_text !== MAP_TEXT) spec = Object.assign({}, spec, { types: spec.types || 'Artifact — Map', abilities_text: MAP_TEXT });
   // (T90: also when the data spells out the predefined text itself: "Blood token" with "{1}, {T}, Discard a card, ...")
@@ -1469,7 +1475,7 @@ function tokenDef(spec) {
   // One triggered or activated ability in the granted-ability grammar ("Whenever you cast a noncreature spell,
   // this token deals 1 damage to each opponent."): compiled from its text.
   if (!tokAbs && spec.abilities_text && !/\n/.test(spec.abilities_text.trim())) {
-    const kwFree = String(spec.abilities_text).replace(/\([^)]*\)/g, '').trim();
+    const kwFree = selfName(String(spec.abilities_text).replace(/\([^)]*\)/g, '').trim(), spec.name);
     const cg = require('./rules').compileGranted(kwFree);
     if (cg && cg.trigger) tokAbs = [{ kind: 'triggered', trigger: Object.assign({}, cg.trigger, cg.holder ? {} : { subject: { or_self: true } }), effects: cg.effects, text: kwFree }];
     else if (cg && cg.cost) tokAbs = [{ kind: 'activated', cost: cg.cost, effects: cg.effects, text: kwFree }];
@@ -1482,7 +1488,7 @@ function tokenDef(spec) {
     if (!rem) tokAbs = [];
     else if (def.keywords.size) {
       let ab = tokenAbilities(rem);
-      if (!ab && !/\n/.test(rem)) { const kwFree = rem.replace(/^["“]|["”]\.?$/g, '').trim(), cg = require('./rules').compileGranted(kwFree);
+      if (!ab && !/\n/.test(rem)) { const kwFree = selfName(rem.replace(/^["“]|["”]\.?$/g, '').trim(), spec.name), cg = require('./rules').compileGranted(kwFree);
         if (cg && cg.trigger) ab = [{ kind: 'triggered', trigger: Object.assign({}, cg.trigger, cg.holder ? {} : { subject: { or_self: true } }), effects: cg.effects, text: kwFree }];
         else if (cg && cg.cost) ab = [{ kind: 'activated', cost: cg.cost, effects: cg.effects, text: kwFree }]; }
       if (ab) tokAbs = ab; else kwUnbuilt = rem;

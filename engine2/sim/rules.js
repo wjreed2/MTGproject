@@ -18,7 +18,7 @@ const { parseCost } = require('./mana');
 // ── Granted abilities the IR left as text ("Enchanted creature has 'Whenever this creature…'") ──
 // A small, closed grammar: a trigger or cost the kernel has an event for, and effects made of the
 // clauses below. Anything else returns null and stays a logged skip.
-const NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+const NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, twenty: 20 };
 const numOf = w => (NUMW[w] != null ? NUMW[w] : /^\d+$/.test(w) ? +w : null);
 const SELF = { who: 'you', object: { or_self: true } };
 const PREDEF_TOKENS = {
@@ -30,13 +30,16 @@ function compileEffect(c) {
   let m;
   c = c.trim().replace(/\.$/, '');
   if ((m = /^(?:you )?draw (a|an|one|two|three|\d+) cards?$/.exec(c))) return { op: 'draw', n: { kind: 'fixed', value: numOf(m[1]) }, target: { who: 'you' }, text: c };
-  if ((m = /^(?:you )?create (a|an|one|two|three|\d+|that many) (tapped )?(treasure|food|clue) tokens?$/.exec(c))) {
+  if ((m = /^(?:you )?create (a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|\d+|that many) (tapped )?(treasure|food|clue) tokens?$/.exec(c))) {
     const n = m[1] === 'that many' ? { kind: 'variable', formula: 'that many' } : { kind: 'fixed', value: numOf(m[1]) };
     const name = m[3][0].toUpperCase() + m[3].slice(1);
     return { op: 'create_token', n, target: { who: 'you' }, zone_to: 'battlefield', token: { name, types: 'Artifact', pt: null, colors: [], abilities_text: PREDEF_TOKENS[m[3]], predefined: true, tapped: !!m[2] }, text: c };
   }
   if ((m = /^put (a|an|one|two|three|\d+|that many) \+1\/\+1 counters? on (?:it|this creature|this permanent)$/.exec(c)))
     return { op: 'put_counter', counter_kind: '+1/+1', n: m[1] === 'that many' ? { kind: 'variable', formula: 'that many' } : { kind: 'fixed', value: numOf(m[1]) }, target: SELF, text: c };
+  // T181: "put a loyalty counter on each Garruk you control" (Garruk, Cursed Huntsman's Wolves): every permanent of that subtype you control
+  if ((m = /^put (a|an|one|two|three) (loyalty|\+1\/\+1) counters? on each ([a-z]+) you control$/.exec(c)) && !/^(?:creature|permanent|artifact|enchantment|land|planeswalker|other)$/.test(m[3]))
+    return { op: 'put_counter', counter_kind: m[2], n: { kind: 'fixed', value: numOf(m[1]) }, target: { who: 'you', object: { sub: [m[3][0].toUpperCase() + m[3].slice(1)], controller: 'you', all: true } }, text: c };
   if ((m = /^(?:it|this creature) gets \+(\d+)\/\+(\d+) until end of turn$/.exec(c))) return { op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'eot', target: SELF, text: c };
   if ((m = /^(?:it|this creature) gets \+x\/\+x until end of turn, where x is (.+)$/.exec(c))) return { op: 'pump', n: { kind: 'variable', formula: m[1] }, duration: 'eot', target: SELF, text: c };
   if ((m = /^each opponent loses (\d+) life$/.exec(c))) return { op: 'lose_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' }, text: c };
@@ -85,6 +88,14 @@ function compileGranted(raw) {
     return { holder: true, trigger: { event: 'cast_spell', subject: { types }, controller_scope: 'you', once_each_turn: once }, effects, check: (g, ctx) => !!(ctx.evt && ctx.evt.obj && fits(ctx.evt.obj.def)) };
   }
   // Events about the player, not the creature: every creature that has the ability triggers.
+  // T181: "Whenever you draw a card, …" (Teferi, Temporal Pilgrim's Spirit) and "Whenever a land you control enters, …" (Summon:
+  // Fat Chocobo's Bird; landfall, 207.2c): events about the player / their lands; every permanent that has the ability triggers
+  m = /^whenever (you draw a card|a land (?:you control enters|enters(?: the battlefield)? under your control)),? (.+)$/.exec(t);
+  if (m) {
+    const effects = compileEffects(m[2]);
+    if (!effects) return null;
+    return { holder: true, trigger: /draw/.test(m[1]) ? { event: 'draw', subject: { controller: 'you' }, controller_scope: 'you', once_each_turn: once } : { event: 'landfall', subject: { types: ['land'], controller: 'you' }, controller_scope: 'you', once_each_turn: once }, effects };
+  }
   m = /^whenever you (gain life|cast a spell that shares a creature type with this creature),? (.+)$/.exec(t);
   if (m) {
     const effects = compileEffects(m[2]);
