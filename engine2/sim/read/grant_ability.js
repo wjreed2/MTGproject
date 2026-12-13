@@ -260,6 +260,12 @@ function inheritOf(at, def) {
   // (Agatha's Soul Cauldron): the holders are those creatures, not the source (Game#inheritSources)
   { const hm = /^creatures you control with \+1\/\+1 counters on them have all activated abilities of all creature cards exiled with ~$/.exec(t);
     if (hm) return { zone: 'exile', whats: ['creature'], holders: { whose: 'you', types: ['creature'], counter: '+1/+1' } }; }
+  // T190: "Foods you control have all activated abilities of all creature cards exiled with this creature" (Hazel's Brewmaster): the
+  // holders are the permanents of that subtype you control (Game#inheritSources h.sub)
+  { const hs = /^([a-z]+)s you control have all activated abilities of all creature cards exiled with (?:~|this creature)$/.exec(t);
+    if (hs && SUBS().has(hs[1])) return { zone: 'exile', whats: ['creature'], holders: { whose: 'you', types: [], sub: hs[1] } }; }
+  // T190 (Drana and Linvala): the spend-any sentence after it is the restriction effect's own (read/spend_any.js, Game#spendAnyFor)
+  t = t.replace(/\. you may spend mana as though it were mana of any colou?r to activate those abilities$/, '');
   let m = /^(?:as long as (.+?), )?(?:this (?:creature|artifact|permanent)|it|~) has all activated abilities of (.+)$/.exec(t);
   if (!m) return null;
   const cond = m[1] || null, src = m[2];
@@ -276,6 +282,7 @@ function inheritOf(at, def) {
   if (src === 'the exiled card') return { zone: 'exile', whats: null };
   if (src === "creatures you control that don't have the same name as this creature") return { zone: 'battlefield', whats: ['creature'], whose: 'you', notSameName: true };
   if (src === 'each other creature with a +1/+1 counter on it') return { zone: 'battlefield', whats: ['creature'], whose: 'any', other: true, counter: '+1/+1' };
+  if (src === 'all creatures your opponents control') return { zone: 'battlefield', whats: ['creature'], whose: 'opp' };   // T190: Drana and Linvala (Game#inheritFrom: the opponents' creatures)
   if (src === 'all legendary creatures you control') return { zone: 'battlefield', whats: ['creature'], whose: 'you', legendary: true, other: true };
   return null;
 }

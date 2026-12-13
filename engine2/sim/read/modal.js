@@ -178,6 +178,7 @@ function readModal(e, text, def) {
   try { e.rd = Object.assign(e.rd || {}, rd); } catch (_) { /* frozen: read again next time */ }
   return rd.modes;
 }
+const REVEAL_HAND_TOP = /\breveal a card from your hand or the top card of your library\. if you reveal a creature card this way, put it onto the battlefield\./;
 function readAll(e, text, def) {
   const n = e.modes.options.length;
   const kws = def && def.keywords && typeof def.keywords.has === 'function' ? def.keywords : new Map();
@@ -193,6 +194,13 @@ function readAll(e, text, def) {
       for (const x of [[].concat(o[0])[0], [].concat(o[1])[0]]) if (!x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true });
       return { form: 'pay_or_top', modes: null, n: NUM[m[1]], life: +m[2] };
     } }
+  // T190 (Eladamri, Korvecdal): "Reveal a card from your hand or the top card of your library. If you reveal a creature card this
+  // way, put it onto the battlefield." filed as two reveal modes and a branch after them: one choice (a card in hand or the top
+  // card), made as it resolves (effects.js 'reveal_hand_or_top'); the modes and the branch are this reading's (rdBy, parse)
+  if (n === 2 && REVEAL_HAND_TOP.test(lc(text).replace(/\s+/g, ' ')) && e.modes.options.every(o => [].concat(o).length === 1 && [].concat(o)[0].op === 'reveal')) {
+    for (const o of e.modes.options) { const x = [].concat(o)[0]; Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'modal' }, enumerable: false, writable: true, configurable: true }); }
+    return { form: 'reveal_hand_or_top', modes: null };
+  }
   // the modes' words: bullets in the effect's own text or the ability's, whichever lines up
   let ws = null, head = '', cost = null;
   for (const t of [text, et]) { if (!ws && /•/.test(t)) { ws = modeWords(t, n); if (ws) head = t.split(/\s*•/)[0]; } }
@@ -318,6 +326,8 @@ function parse(def) {
     }
   };
   for (const a of (def && def.abilities) || []) if (a) walk(a.effects, a.text || '');
+  // T190: the branch after a 'reveal_hand_or_top' modal ("If you reveal a creature card this way, put it onto the battlefield") is its
+  for (const a of (def && def.abilities) || []) { const L = (a && a.effects) || []; for (let i = 0; i + 1 < L.length; i++) if (L[i] && L[i].op === 'modal' && L[i].rd && L[i].rd.form === 'reveal_hand_or_top' && L[i + 1] && L[i + 1].op === 'branch' && /^if you reveal a creature card this way$/i.test(String((L[i + 1].condition || {}).text || '').trim())) Object.defineProperty(L[i + 1], 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); }
 }
 /**
  * Is this branch the "If …, [you may] choose two / both / any number instead" sentence after the modes (the data files it

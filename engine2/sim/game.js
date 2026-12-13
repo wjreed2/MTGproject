@@ -756,6 +756,7 @@ class Game {
         else if (k.kind === 'damage_mod') { if ((!k.maxSpeed || (this.speed || 0) >= 4) && !k.turn) r.damageMods.push(Object.assign({ obj }, k)); }
         else if (k.kind === 'labman') r.labman = d.name;
         else if (k.kind === 'draw_dig') r.drawDig = Math.max(r.drawDig || 0, k.n);
+        else if (k.kind === 'draw_kind') r.drawKind = r.drawKind || obj;   // T190: Abundance
         else if (k.kind === 'draw_instead') { if (k.maxSpeed && (this.speed || 0) < 4) continue; if (k.firstEachTurn) r.drawFirst.push({ obj, n: k.n }); else if (k.all) r.drawMultAll *= k.n; else r.drawMult *= k.n; }
         else if (k.kind === 'token_set') r.tokenSets.push(k);
         else if (k.kind === 'lands_untapped') { if (k.subs) (r.landsUntappedSubs = r.landsUntappedSubs || []).push(...k.subs); else r.landsUntapped = true; }   // (T2: "Gates you control enter untapped")
@@ -977,6 +978,7 @@ class Game {
     for (const s of this.bf) { const h = s.def.inherits && s.def.inherits.holders; if (!h || s === obj || s.neutered || s.phasedOut) continue;
       if (h.types.includes('creature') && !this.isCreature(obj)) continue;
       if (h.counter && !(((obj.counters || {})[h.counter] || 0) > 0)) continue;
+      if (h.sub && !F.hasSub(this, obj, h.sub)) continue;   // T190: "Foods you control have …" (Hazel's Brewmaster)
       (out = out || []).push(s); }
     return out || [];
   }
@@ -989,7 +991,7 @@ class Game {
     if (inh.zone === 'top') { const c = this.you.library[0]; return c && fits(c) ? [c] : []; }
     if (inh.zone === 'exile') return (this.table ? this.table.games : [this]).flatMap(h => h.you.exile).filter(c => (c.exiledWith === obj || obj.imprinted === c) && fits(c));
     if (inh.zone === 'battlefield') {
-      const all = this.bf.map(o => [o, true]).concat(inh.whose === 'any' && this.table ? this.foreignBf().map(o => [o, false]) : []);
+      const all = this.bf.map(o => [o, true]).concat((inh.whose === 'any' || inh.whose === 'opp') && this.table ? this.foreignBf().map(o => [o, false]) : []).filter(([o, mine]) => inh.whose !== 'opp' || !mine);
       return all.filter(([o]) => o !== obj && (!inh.whats || inh.whats.some(w => w === 'creature' ? (o.home || this).isCreature(o) : o.def.types.has(w) || F.hasSub(o.home || this, o, w)))
         && (!inh.legendary || o.def.isLegendary) && (!inh.counter || ((o.counters || {})[inh.counter] || 0) > 0) && (!inh.notSameName || o.def.name !== obj.def.name)).map(([o]) => o);
     }
@@ -1758,6 +1760,21 @@ class Game {
         for (const o of top) if (o !== pick && o.zone === 'library') this.move(o, 'graveyard');
         continue;   // not a draw: no "whenever you draw" triggers
       }
+      // T190 (Abundance): instead choose land or nonland, reveal until one of that kind; it to hand, the rest on the bottom in any
+      // order (not a draw: no "whenever you draw" triggers). An empty library: nothing revealed, nothing to hand.
+      { const ab = this.phase !== 'setup' && !(opts && opts.silent) && this.you.library.length ? this.rules().drawKind : null;
+        const kind = ab && this.pilot.chooseDrawKind ? this.pilot.chooseDrawKind(this, ab) : null;
+        if (kind === 'land' || kind === 'nonland') {
+          const seen = []; let hit = null;
+          for (const o of this.you.library.slice()) { seen.push(o); if (!!o.def.isLand === (kind === 'land')) { hit = o; break; } }
+          this.revealed(seen, 'library');
+          this.note(`    ${ab.def.name}: instead of a draw, ${kind}: reveals ${seen.length}${hit ? ', ' + hit.def.name + ' to hand' : ', none of that kind'}`);
+          if (hit) this.move(hit, 'hand');
+          let rest = seen.filter(o => o !== hit && o.zone === 'library');
+          if (rest.length > 1 && this.pilot.chooseOrder) { const o2 = this.pilot.chooseOrder(this, rest.slice(), 'library_bottom'); if (o2 && o2.length === rest.length && o2.every(x => rest.includes(x))) rest = o2; }
+          for (const o of rest) this.move(o, 'library', { bottom: true });
+          continue;
+        } }
       const c = this.you.library[0];
       if (!c) {
         // Laboratory Maniac / Jace, Wielder of Mysteries: a replacement, the game is won instead of the draw (614.1a)
@@ -5484,7 +5501,7 @@ class Game {
    * ("Players may …", Mycosynth Lattice). how 'cast' (def: the spell) or 'activate' (obj: the permanent whose ability it is).
    * { anyType } when one applies (any type wins over any colour).
    */
-  spendAnyFor(how, def, obj) {
+  spendAnyFor(how, def, obj, abRec) {
     const seats = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
     let out = null;
     for (const h of seats) for (const o of h.bf) {
@@ -5493,7 +5510,7 @@ class Game {
       for (const { rec, sp } of list) {
         if (sp.who === 'you' && h !== this) continue;
         if (!h.active(o, rec)) continue;
-        if (!SA.fits(sp, how, def, obj, this)) continue;
+        if (!SA.fits(sp, how, def, obj, this, o, abRec)) continue;
         if (!out || sp.anyType) out = { anyType: !!sp.anyType, src: o };
       }
     }
@@ -7511,7 +7528,7 @@ class Game {
         if (x > 0) { tapOther = [].concat(tapOther || [], tx.cands.slice(0, x)); tapCands = { n: x, cands: tx.all }; }
       } }
     // "You may spend mana as though it were mana of any color [to activate abilities of creatures you control]" (read/spend_any.js)
-    { const sa = this.spendAnyFor('activate', obj.def, obj); if (sa) cost = SA.widen(cost, sa.anyType); }
+    { const sa = this.spendAnyFor('activate', obj.def, obj, rec); if (sa) cost = SA.widen(cost, sa.anyType); }
     // Tapping the source for its own ability removes it as a mana source.
     const srcs = c.tap ? this.sourcesFor({ abilityOf: obj, rec }).filter(s => s.obj !== obj) : this.sourcesFor({ abilityOf: obj, rec });
     // T122: floating mana restricted to this ability's kind pays it (poolOk); a source that makes one colour of a choice

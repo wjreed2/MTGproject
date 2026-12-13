@@ -2608,6 +2608,10 @@ function makePilot(options) {
      * Yes, unless taking it only hurts this seat and declining is free: no "if you do" rides on it and the effect is
      * worth less than nothing here (effects.estimate) or makes this seat lose life, discard, sacrifice or take damage.
      */
+    // T190 (Abundance): instead of a draw, 'land' or 'nonland' (or null: draw). A land while short of them, else a nonland.
+    // T190 (Eladamri, Korvecdal): the biggest creature card in hand, else null (the top card, unseen)
+    chooseRevealHandTop(g, hand, top, src) { const best = hand.filter(o => o.def.isCreature).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] || null; return top && top.def.isCreature && (!best || (top.def.mv || 0) > (best.def.mv || 0)) ? null : best; },   // (Eladamri lets its controller look at the top card any time)
+    chooseDrawKind(g, src) { const lands = g.bf.filter(o => (o.home || g) === g && o.def.isLand).length, inHand = g.you.hand.filter(o => o.def.isLand).length; return lands + inHand < 5 ? 'land' : 'nonland'; },
     chooseOptional(g, ctx, may, e) {
       if (!e || (may && may.ifDo)) return true;
       const E = require('./effects');

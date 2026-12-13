@@ -76,6 +76,10 @@ function protHits(g, w, from, fc, obj) {
   // "from the chosen player" (True-Name Nemesis; Game#chars writes 'seat:<name>'): anything that player controls (702.16j)
   { const m = /^seat:(.+)$/i.exec(w); if (m) { const c = ctl(from); return !!c && String(c.name).toLowerCase() === m[1].toLowerCase(); } }
   // "from noncreature permanents" (Wild Ogre Bupkis), "from creatures with two or more creature types" (Notorious Sliver War)
+  // T190 (Emrakul, the World Anew): "from spells" — a spell on the stack (its damage, its targets; an ability is not a spell);
+  // "from permanents that were cast this turn" — a permanent that entered from the stack this turn (its wasCast, enteredTid)
+  if (w === 'spells') return from.zone === 'stack';
+  if (/^permanents that were cast this turn$/.test(w)) { const fh = (from.home || g); return from.zone === 'battlefield' && !!from.wasCast && from.enteredTid === (fh.table ? fh.table.turnId() : fh.turnKey); }
   if (/^noncreature permanents$/.test(w)) return !from.def.isCreature && !!from.def.isPermanent && from.zone === 'battlefield';
   if (/^creatures with two or more creature types$/.test(w)) return !!from.def.isCreature && (from.def.subLc || []).length >= 2;
   { const m = /^non-([a-z]+) creatures$/.exec(w); if (m) return !!from.def.isCreature && !(from.def.subLc || []).includes(m[1]); }

@@ -1252,6 +1252,9 @@ function tokenForms(name, s, def) {
   // Only where the card data holds that grant / that cost (a sentence no ability carries stays unread: the stub in playtest-lock-test).
   { const g = new RegExp('^' + N + ' you control have ["“](.+)["”]\\.?$').exec(s);
     if (!out.length && g && def && tokenAbilityHas(def, x => x.effects && x.effects.some(e => e && e.op === 'grant_ability' && String(e.text || '').toLowerCase().replace(/\.$/, '') === g[1].replace(/\.$/, '')))) out.push('grant'); }
+  // T190: "Foods you control have all activated abilities of all creature cards exiled with this creature" (Hazel's Brewmaster): the
+  // holders of an inherit (read/grant_ability.js inheritOf holders.sub), only where that reading holds
+  if (!out.length && new RegExp('^' + N + ' you control have all activated abilities of ').test(s) && def && def.inherits && def.inherits.holders && def.inherits.holders.sub === noun) out.push('grant');
   { const c = new RegExp('^(tap (?:a|an|one|two|three|four|five|x|\\d+) untapped ' + N + ' you control): ').exec(s);
     if (!out.length && c && def && tokenAbilityHas(def, x => x.cost && String(x.cost.other || '').toLowerCase() === c[1])) out.push('cost_tap'); }
   if (new RegExp('\\b(?:target|the|that|an?|your|each|another) ' + N + '\\b|\\b' + N + ' (?:you control|token)').test(s) && !out.length) out.push('refer');
@@ -1699,7 +1702,9 @@ function walkBlocked(dg, def, kws, ok) {
 const PROT_Q = [/^(?:white|blue|black|red|green)$/, /^(?:everything|creatures|artifacts|enchantments|instants|sorceries|planeswalkers|lands|battles|multicolored|monocolored|colorless|each color|all colors|snow|arcane)$/,
   /^mana value \d+ or (?:less|greater)$/, /^(?:odd|even) mana values$/, /^non-[a-z]+ creatures$/, /^(?:legendary|[a-z]+) creatures$/, /^[a-z-]+$/];
 const PROT_NOT = new Set(['spells', 'permanents', 'players', 'abilities', 'tokens', 'sources']);
-function protKnown(q) { return !PROT_NOT.has(q) && PROT_Q.some(re => re.test(q)); }
+// T190: "from spells" (a spell on the stack) and "from permanents that were cast this turn" (Emrakul, the World Anew): table.js protHits
+const PROT_SPECIAL = new Set(['spells', 'permanents that were cast this turn']);
+function protKnown(q) { return PROT_SPECIAL.has(q) || (!PROT_NOT.has(q) && PROT_Q.some(re => re.test(q))); }
 /** "protection from black and from red" → ['black', 'red'], or null when a quality is not known. */
 function protQualities(words) {
   const qs = String(words).toLowerCase().replace(/\.$/, '').split(/,?\s*(?:and\s+)?from\s+/).map(s => s.trim()).filter(Boolean);

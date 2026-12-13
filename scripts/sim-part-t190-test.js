@@ -15,6 +15,22 @@
 //   Lim-Dûl's Vault: "As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order,
 //     then look at the top five cards of your library. Then shuffle and put the last cards you looked at this way on top in any
 //     order." (read/repeat_for_each.js 'pay_look', read/tuck.js 'looked_last': the tuck was misread as 'permanent' before)
+//   Emrakul, the World Anew: "protection from spells and from permanents that were cast this turn" (read/keyword.js protKnown,
+//     table.js protHits: a spell on the stack; a permanent that entered from the stack this turn)
+//   Mount Doom: "{5}{B}{R}, {T}, Sacrifice Mount Doom and a legendary artifact: Choose up to two creatures, then destroy the rest.
+//     Activate only as a sorcery." (read/activated.js: the sacrifice of itself and another permanent filed in the words;
+//     read/destroy.js 'rest' with ", then destroy the rest")
+//   Abundance: "If you would draw a card, you may instead choose land or nonland and reveal cards from the top of your library until
+//     you reveal a card of the chosen kind. Put that card into your hand and put all other cards revealed this way on the bottom of
+//     your library in any order." (read/replacement.js kind 'draw_kind'; Game#draw asks pilot.chooseDrawKind: person 'draw_kind')
+//   Eladamri, Korvecdal: "{G}, {T}, Tap two untapped creatures you control: Reveal a card from your hand or the top card of your
+//     library. If you reveal a creature card this way, put it onto the battlefield. Activate only during your turn." (read/modal.js
+//     'reveal_hand_or_top' claims the two reveal modes and the branch; pilot/person chooseRevealHandTop)
+//   Drana and Linvala: "Drana and Linvala has all activated abilities of all creatures your opponents control. You may spend mana as
+//     though it were mana of any color to activate those abilities." (read/grant_ability.js inheritOf whose 'opp', Game#inheritFrom;
+//     read/spend_any.js scope 'inherited': only the inherited abilities, on that permanent)
+//   Hazel's Brewmaster: "Foods you control have all activated abilities of all creature cards exiled with this creature." (read/
+//     grant_ability.js inheritOf holders.sub; Game#inheritSources; read/keyword.js: the food keyword's sentence is that grant)
 // Rows: scripts/fixtures/parts/t190-cards.json.
 //   Alexios, Deimos of Kosmos: "Alexios attacks each combat if able, can't be sacrificed, and can't attack its owner." filed once
 //     per kind with the whole sentence (read/restriction.js selfListRead: each entry reads its own clause when every clause has
@@ -26,6 +42,22 @@
 //   Lim-Dûl's Vault: "As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order,
 //     then look at the top five cards of your library. Then shuffle and put the last cards you looked at this way on top in any
 //     order." (read/repeat_for_each.js 'pay_look', read/tuck.js 'looked_last': the tuck was misread as 'permanent' before)
+//   Emrakul, the World Anew: "protection from spells and from permanents that were cast this turn" (read/keyword.js protKnown,
+//     table.js protHits: a spell on the stack; a permanent that entered from the stack this turn)
+//   Mount Doom: "{5}{B}{R}, {T}, Sacrifice Mount Doom and a legendary artifact: Choose up to two creatures, then destroy the rest.
+//     Activate only as a sorcery." (read/activated.js: the sacrifice of itself and another permanent filed in the words;
+//     read/destroy.js 'rest' with ", then destroy the rest")
+//   Abundance: "If you would draw a card, you may instead choose land or nonland and reveal cards from the top of your library until
+//     you reveal a card of the chosen kind. Put that card into your hand and put all other cards revealed this way on the bottom of
+//     your library in any order." (read/replacement.js kind 'draw_kind'; Game#draw asks pilot.chooseDrawKind: person 'draw_kind')
+//   Eladamri, Korvecdal: "{G}, {T}, Tap two untapped creatures you control: Reveal a card from your hand or the top card of your
+//     library. If you reveal a creature card this way, put it onto the battlefield. Activate only during your turn." (read/modal.js
+//     'reveal_hand_or_top' claims the two reveal modes and the branch; pilot/person chooseRevealHandTop)
+//   Drana and Linvala: "Drana and Linvala has all activated abilities of all creatures your opponents control. You may spend mana as
+//     though it were mana of any color to activate those abilities." (read/grant_ability.js inheritOf whose 'opp', Game#inheritFrom;
+//     read/spend_any.js scope 'inherited': only the inherited abilities, on that permanent)
+//   Hazel's Brewmaster: "Foods you control have all activated abilities of all creature cards exiled with this creature." (read/
+//     grant_ability.js inheritOf holders.sub; Game#inheritSources; read/keyword.js: the food keyword's sentence is that grant)
 // Rows: scripts/fixtures/parts/t190-cards.json.
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
@@ -206,6 +238,177 @@ for (const yes of [0, 2]) {
     mays === yes + 1 && me.you.life === life0 - yes && (kept ? kept.every(o => top5.includes(o)) : !first.some(o => top5.includes(o)) && !second.some(o => top5.includes(o))), [mays, life0 - me.you.life, top5.map(o => o.def.name)]);
 }
 check("Lim-Dûl's Vault: words parts all read", !partsOf("Lim-Dûl's Vault").length, partsOf("Lim-Dûl's Vault"));
+
+// ── Emrakul, the World Anew ──
+console.log('Emrakul, the World Anew: protection from spells and from permanents cast this turn (targets, damage, blocks: the same protectedFrom)');
+for (const seat of [0, 1, 2]) {
+  const { t, g, settle, put } = pod([0, 1, 2].map(() => ['Emrakul, the World Anew', 'Hill Giant', 'Lightning Bolt']), { active: (seat + 1) % 3 });
+  const me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3], tg = `seat ${seat}`;
+  const TB = require('../engine2/sim/table');
+  const em = put(me, 'Emrakul, the World Anew');
+  const old = put(op2, 'Hill Giant');                       // on the battlefield from before (put, not cast)
+  for (let i = 0; i < 5; i++) put(op, 'Mountain');
+  const hg = put(op, 'Hill Giant', 'hand'), bolt = put(op, 'Lightning Bolt', 'hand');
+  op.cast(hg, op.castable(hg, 'hand')); settle();
+  check(`${tg}: op's Hill Giant was cast this turn and is on the battlefield`, hg.zone === 'battlefield' && hg.wasCast);
+  check(`${tg}: damage from the cast-this-turn Hill Giant is prevented, from op2's is not`, TB.protectedFrom(me, em, hg) && !TB.protectedFrom(me, em, old));
+  op.move(bolt, 'stack');
+  check(`${tg}: a spell (Lightning Bolt on the stack) can't target or damage it; the same card in hand is no spell`, TB.protectedFrom(me, em, bolt));
+  op.move(bolt, 'hand');
+  check(`${tg}: the card in hand is not a spell`, !TB.protectedFrom(me, em, bolt));
+  check(`${tg}: Emrakul's own controller's creatures are not protected (op's Giant blocking my other creature is fine)`, !TB.protectedFrom(me, put(me, 'Hill Giant'), hg));
+  t.active = op2; for (const x of g) { x.turn = 2; x.turnSeq = 2; x.turnKey = 'y2'; }
+  check(`${tg}: on the next turn the Hill Giant was not cast "this turn": its damage is no longer prevented`, !TB.protectedFrom(me, em, hg), [hg.enteredTid, t.turnId()]);
+  check(`${tg}: no gap`, !gaps(me, 'Emrakul, the World Anew').length, gaps(me, 'Emrakul, the World Anew'));
+}
+check('Emrakul, the World Anew: words parts all read', !partsOf('Emrakul, the World Anew').length, partsOf('Emrakul, the World Anew'));
+
+// ── Mount Doom ──
+console.log('Mount Doom: sacrifice it and a legendary artifact (Mox Amber; Sol Ring is not legendary): keep up to two creatures, destroy every other');
+const doomSetup = (g, put, me, op, op2) => {
+  for (let i = 0; i < 4; i++) put(me, 'Swamp'); for (let i = 0; i < 3; i++) put(me, 'Mountain');
+  const md = put(me, 'Mount Doom'), sr = put(me, 'Sol Ring');
+  const mine = [put(me, 'Hill Giant'), put(me, 'Grizzly Bears')], theirs = [put(op, 'Craw Wurm'), put(op2, 'Raging Goblin'), put(op2, 'Hill Giant')];
+  return { md, sr, mine, theirs };
+};
+for (const seat of [0, 1, 2]) {
+  const { t, g, settle, put } = pod([0, 1, 2].map(() => ['Mount Doom', 'Mox Amber', 'Sol Ring', 'Hill Giant', 'Craw Wurm', 'Raging Goblin']), { active: seat });
+  const me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3], tg = `seat ${seat}`;
+  const { md, sr, mine, theirs } = doomSetup(g, put, me, op, op2);
+  const rec = md.def.activated.find(r => /destroy the rest/i.test(r.a.text || ''));
+  check(`${tg}: with only Sol Ring (not legendary) it can't be activated`, !me.activatable(md, rec));
+  const mox = put(me, 'Mox Amber');
+  for (const o of me.bf) o.tapped = false;
+  t.active = op; check(`${tg}: not on another player's turn (sorcery speed)`, !me.activatable(md, rec)); t.active = me;
+  const info = me.activatable(md, rec);
+  check(`${tg}: in my main phase with Mox Amber: activatable`, !!info);
+  if (info) { me.activate(md, rec, info); settle(); }
+  const alive = [...mine, ...theirs].filter(o => o.zone === 'battlefield');
+  check(`${tg}: Mount Doom and Mox Amber sacrificed, Sol Ring kept`, md.zone === 'graveyard' && mox.zone === 'graveyard' && sr.zone === 'battlefield', [md.zone, mox.zone, sr.zone]);
+  check(`${tg}: exactly two creatures kept (the AI keeps its own two), every other creature destroyed, at every seat`, alive.length === 2 && mine.every(o => alive.includes(o)) && theirs.every(o => o.zone === 'graveyard'), alive.map(o => o.def.name));
+  check(`${tg}: no gap`, !gaps(me, 'Mount Doom').length, gaps(me, 'Mount Doom'));
+}
+{
+  console.log("Mount Doom, person seat: I keep op's Craw Wurm and my Grizzly Bears");
+  const human = {};
+  const { g, settle, put, asked } = pod([0, 1, 2].map(() => ['Mount Doom', 'Mox Amber', 'Sol Ring', 'Hill Giant', 'Craw Wurm', 'Raging Goblin']), { human });
+  const [me, op, op2] = g;
+  const { md, mine, theirs } = doomSetup(g, put, me, op, op2); put(me, 'Mox Amber');
+  human.keep = [theirs[0], mine[1]];
+  const rec = md.def.activated.find(r => /destroy the rest/i.test(r.a.text || ''));
+  const info = me.activatable(md, rec); if (info) { me.activate(md, rec, info); settle(); }
+  const q = asked.find(x => x.what === 'keep');
+  check('person seat: asked to keep up to two among all five creatures; Craw Wurm and Grizzly Bears live, the other three die', !!q && q.cands.length === 5 && q.max === 2 && q.min === 0 && theirs[0].zone === 'battlefield' && mine[1].zone === 'battlefield' && [mine[0], theirs[1], theirs[2]].every(o => o.zone === 'graveyard'), [q && q.cands.length, [...mine, ...theirs].map(o => o.zone)]);
+}
+check('Mount Doom: words parts all read', !partsOf('Mount Doom').length, partsOf('Mount Doom'));
+
+// ── Abundance ──
+console.log('Abundance: my draw becomes "reveal until a nonland" (the AI, with lands enough); the lands revealed go to the bottom; the opponents draw normally');
+const stackLib = (h, names) => { const out = []; for (const n of names.slice().reverse()) { const o = h.you.library.find(x => x.def.name === n && !out.includes(x)); h.you.library.splice(h.you.library.indexOf(o), 1); h.you.library.unshift(o); out.unshift(o); } return out; };
+for (const seat of [0, 1, 2]) {
+  const { g, settle, put } = pod([0, 1, 2].map(() => ['Abundance', 'Hill Giant']), { active: seat });
+  const me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3], tg = `seat ${seat}`;
+  put(me, 'Abundance'); for (let i = 0; i < 5; i++) put(me, 'Swamp');
+  const [f1, f2, hg] = stackLib(me, ['Forest', 'Forest', 'Hill Giant']);
+  const n0 = me.you.library.length;
+  me.draw(1); settle();
+  check(`${tg}: Hill Giant to my hand (not the top Forest); the two Forests on the bottom; library one smaller`, me.you.hand.includes(hg) && !me.you.hand.includes(f1) && me.you.library.slice(-2).every(o => o === f1 || o === f2) && me.you.library.length === n0 - 1, [me.you.hand.map(o => o.def.name), me.you.library.slice(-2).map(o => o.def.name)]);
+  const [ot] = stackLib(op, ['Forest']); op.draw(1); settle();
+  check(`${tg}: op (no Abundance) draws its top Forest normally`, op.you.hand.includes(ot));
+  check(`${tg}: no gap`, !gaps(me, 'Abundance').length, gaps(me, 'Abundance'));
+}
+for (const pickW of ['Land', 'Nonland', 'Draw the card']) {
+  console.log(`Abundance, person seat: ${pickW}`);
+  const { g, put, asked } = pod([['Abundance', 'Hill Giant'], ['Abundance'], ['Abundance']], { human: { draw_kind: pickW } });
+  const me = g[0];
+  put(me, 'Abundance');
+  const [hg, f1] = stackLib(me, ['Hill Giant', 'Forest']);
+  me.draw(1);
+  const want = pickW === 'Land' ? f1 : hg;
+  check(`person seat, ${pickW}: asked once; ${want.def.name} in hand${pickW === 'Land' ? ', Hill Giant to the bottom' : ', Forest still on top'}`, asked.filter(q => q.what === 'draw_kind').length === 1 && me.you.hand.length === 1 && me.you.hand[0] === want && (pickW === 'Land' ? me.you.library[me.you.library.length - 1] === hg : me.you.library[0] === f1), [me.you.hand.map(o => o.def.name)]);
+}
+check('Abundance: words parts all read', !partsOf('Abundance').length, partsOf('Abundance'));
+
+// ── Eladamri, Korvecdal ──
+console.log('Eladamri: reveal a creature from hand or the top card; a creature goes onto the battlefield; only during my turn');
+for (const seat of [0, 1, 2]) for (const how of ['hand Craw Wurm', 'top Hill Giant', 'top Forest']) {
+  const { t, g, settle, put } = pod([0, 1, 2].map(() => ['Eladamri, Korvecdal', 'Hill Giant', 'Craw Wurm', 'Raging Goblin']), { active: seat });
+  const me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3], tg = `seat ${seat} (${how})`;
+  const el = put(me, 'Eladamri, Korvecdal'); put(me, 'Forest'); const helpers = [put(me, 'Grizzly Bears'), put(me, 'Raging Goblin')];
+  for (const o of me.bf) { o.tapped = false; o.sick = false; }
+  const cw = how === 'hand Craw Wurm' ? put(me, 'Craw Wurm', 'hand') : null;
+  const [tp] = stackLib(me, [how === 'top Forest' ? 'Forest' : 'Hill Giant']);
+  const rec = el.def.activated.find(r => /reveal a card/i.test(r.a.text || ''));
+  t.active = op; check(`${tg}: not on op's turn`, !me.activatable(el, rec)); t.active = me;
+  const info = me.activatable(el, rec);
+  check(`${tg}: activatable on my turn`, !!info);
+  const opBf = [op, op2].map(x => x.bf.length);
+  if (info) { me.activate(el, rec, info); settle(); }
+  const want = how === 'hand Craw Wurm' ? cw : how === 'top Hill Giant' ? tp : null;
+  check(`${tg}: ${want ? want.def.name + ' onto my battlefield' : 'the Forest revealed, stays on top'}; Eladamri and both helpers tapped`, (want ? want.zone === 'battlefield' && me.bf.includes(want) : tp.zone === 'library' && me.you.library[0] === tp) && el.tapped && helpers.every(o => o.tapped), [tp.zone, cw && cw.zone]);
+  check(`${tg}: the opponents' battlefields unchanged`, [op, op2].every((x, i) => x.bf.length === opBf[i]));
+  check(`${tg}: no gap`, !gaps(me, 'Eladamri, Korvecdal').length, gaps(me, 'Eladamri, Korvecdal'));
+}
+for (const pickHand of [true, false]) {
+  console.log(`Eladamri, person seat: ${pickHand ? 'I reveal Hill Giant from my hand (not Craw Wurm)' : 'I reveal the top card (a Raging Goblin)'}`);
+  const human = {};
+  const { g, settle, put, asked } = pod([['Eladamri, Korvecdal', 'Hill Giant', 'Hill Giant', 'Craw Wurm', 'Raging Goblin'], ['Eladamri, Korvecdal'], ['Eladamri, Korvecdal']], { human });
+  const me = g[0];
+  const el = put(me, 'Eladamri, Korvecdal'); put(me, 'Forest'); put(me, 'Grizzly Bears'); put(me, 'Hill Giant');
+  for (const o of me.bf) { o.tapped = false; o.sick = false; }
+  const hg = me.you.library.find(o => o.def.name === 'Hill Giant'); me.move(hg, 'hand'); const cw = put(me, 'Craw Wurm', 'hand');
+  const [rg] = stackLib(me, ['Raging Goblin']);
+  human.reveal_hand_top = pickHand ? [hg] : [];
+  const rec = el.def.activated.find(r => /reveal a card/i.test(r.a.text || ''));
+  const info = me.activatable(el, rec); if (info) { me.activate(el, rec, info); settle(); }
+  const q = asked.find(x => x.what === 'reveal_hand_top');
+  check(`person seat: asked among my hand; ${pickHand ? 'Hill Giant onto the battlefield, Craw Wurm still in hand' : 'the top Raging Goblin onto the battlefield, both hand cards kept'}`, !!q && q.cands.includes(cw) && (pickHand ? hg.zone === 'battlefield' && cw.zone === 'hand' && rg.zone === 'library' : rg.zone === 'battlefield' && hg.zone === 'hand' && cw.zone === 'hand'), [!!q, hg.zone, cw.zone, rg.zone]);
+}
+check('Eladamri, Korvecdal: words parts all read', !partsOf('Eladamri, Korvecdal').length, partsOf('Eladamri, Korvecdal'));
+
+// ── Drana and Linvala ──
+console.log("Drana and Linvala: has every opponent's creatures' activated abilities (any colour of mana pays them); theirs can't be activated; not my own creatures'");
+for (const seat of [0, 1, 2]) {
+  const { t, g, settle, put } = pod([0, 1, 2].map(() => ['Drana and Linvala', 'Prodigal Sorcerer', 'Shivan Dragon']), { active: seat });
+  const me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3], tg = `seat ${seat}`;
+  const dl = put(me, 'Drana and Linvala'); for (let i = 0; i < 3; i++) put(me, 'Plains');
+  const mySorc = put(me, 'Prodigal Sorcerer'); const sd = put(op, 'Shivan Dragon'); for (let i = 0; i < 2; i++) put(op, 'Mountain'); const ps = put(op2, 'Prodigal Sorcerer');
+  for (const h of g) for (const o of h.bf) { o.tapped = false; o.sick = false; }
+  const recs = me.grantedAbilities(dl), from = recs.map(r => r.from);
+  check(`${tg}: Drana and Linvala has Shivan Dragon's and op2's Prodigal Sorcerer's abilities (each once: not my own Sorcerer's)`, from.filter(x => x === 'Shivan Dragon').length === 1 && from.filter(x => x === 'Prodigal Sorcerer').length === 1, from);
+  const pump = recs.find(r => r.from === 'Shivan Dragon'), info = pump && me.activatable(dl, pump);
+  check(`${tg}: the {R} pump is payable with Plains (any colour for those abilities)`, !!info);
+  const p0 = me.chars(dl).power;
+  if (info) { me.activate(dl, pump, info); settle(); }
+  check(`${tg}: Drana and Linvala gets +1/+0 (not the Dragon)`, me.chars(dl).power === p0 + 1 && op.chars(sd).power === 5, [me.chars(dl).power - p0, op.chars(sd).power]);
+  const own = mySorc.def.activated.find(r => /damage/i.test(r.a.text || '')), mine = me.activatable(mySorc, own);
+  check(`${tg}: my own Prodigal Sorcerer still works`, !!mine);
+  const theirs = sd.def.activated[0]; t.active = op;
+  check(`${tg}: op can't activate Shivan Dragon's own ability`, !op.activatable(sd, theirs)); t.active = me;
+  check(`${tg}: no gap`, !gaps(me, 'Drana and Linvala').length, gaps(me, 'Drana and Linvala'));
+}
+check('Drana and Linvala: words parts all read', !partsOf('Drana and Linvala').length, partsOf('Drana and Linvala'));
+
+// ── Hazel's Brewmaster ──
+console.log("Hazel's Brewmaster: enters, exiles op's Prodigal Sorcerer from op's graveyard, makes a Food; my Foods can ping, op's Food can't");
+for (const seat of [0, 1, 2]) {
+  const { g, settle, put } = pod([0, 1, 2].map(() => ["Hazel's Brewmaster", 'Prodigal Sorcerer']), { active: seat });
+  const me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3], tg = `seat ${seat}`;
+  const ps = put(op, 'Prodigal Sorcerer', 'graveyard');
+  const hz = put(me, "Hazel's Brewmaster"); settle();
+  const foods = me.bf.filter(o => o.isToken && /Food/.test(o.def.name));
+  check(`${tg}: op's Prodigal Sorcerer exiled with the Brewmaster; one Food made`, ps.zone === 'exile' && ps.exiledWith === hz && foods.length === 1, [ps.zone, foods.length]);
+  const f = foods[0], ping = f && me.grantedAbilities(f).find(r => r.from === 'Prodigal Sorcerer');
+  check(`${tg}: my Food has the Sorcerer's ping; the Brewmaster itself does not`, !!ping && !me.grantedAbilities(hz).some(r => r.from === 'Prodigal Sorcerer'));
+  const opFood = op.bf.find(o => o.isToken && /Food/.test(o.def.name));
+  check(`${tg}: no Food of op's has it`, !opFood || !op.grantedAbilities(opFood).some(r => r.from === 'Prodigal Sorcerer'));
+  const info = ping && me.activatable(f, ping);
+  const lives = [op, op2].map(x => x.you.life);
+  if (info) { me.activate(f, ping, info); settle(); }
+  check(`${tg}: the Food taps and deals 1 damage (an opponent loses 1)`, !!info && f.tapped && [op, op2].reduce((k, x, i) => k + (lives[i] - x.you.life), 0) === 1, [!!info, f && f.tapped, [op, op2].map((x, i) => lives[i] - x.you.life)]);
+  check(`${tg}: no gap`, !gaps(me, "Hazel's Brewmaster").length, gaps(me, "Hazel's Brewmaster"));
+}
+check("Hazel's Brewmaster: words parts all read", !partsOf("Hazel's Brewmaster").length, partsOf("Hazel's Brewmaster"));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

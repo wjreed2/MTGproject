@@ -359,6 +359,10 @@ function readWith(a, line, selfName) {
           const rc = counterCost(p.replace(/^remove /, ''), selfName);
           if (rc && !rc.unread) { rd.counter = rc; continue; }
         }
+        // T190: "Sacrifice Mount Doom and a legendary artifact" filed in the words (no data sacrifice): this permanent, and one other
+        // permanent of that kind (602.2b: two different permanents; the same pieces FIX5 builds from a data sacrifice)
+        { const sm2 = !c.sacrifice && /^sacrifice this permanent and (?:an?|another) ([a-z ]+)$/.exec(p), f2 = sm2 && filterWords(sm2[1]);
+          if (f2 && !f2.kw && (f2.types.length || f2.subs.length)) { f2.other = true; rd.parts.push({ k: 'sac_self', paidHere: true }, { k: 'sac_n', n: 1, f: f2 }); continue; } }
         let r = costPart(p, selfName);
         if (r && r.k === 'sac_self' && !c.sacrifice) r = { k: 'sac_self', paidHere: true };
         if (r) rd.parts.push(r); else bad.push(p);

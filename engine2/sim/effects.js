@@ -773,7 +773,7 @@ function announce(g, list, ctx) {
           if (RB.read(e.condition).thatPlayer && /^choose target opponent\. /i.test(String(e.text || '').trim()) && !(ctx.tpPick && ctx.tpPick.has(e))) { const o = g.targetOpp(); (ctx.tpPick = ctx.tpPick || new Map()).set(e, o ? { opp: o } : null); if (o) g.note(`    targeting ${o.game ? o.game.name : 'an opponent'}`); }
           continue;
         }
-        if (e.op === 'modal' && e.modes && (RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def) || {}).form === 'pay_or_top') { ctx.announced.add(e); continue; }   // T115: chosen as it resolves, no modes
+        if (e.op === 'modal' && e.modes && ['pay_or_top', 'reveal_hand_or_top'].includes((RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def) || {}).form)) { ctx.announced.add(e); continue; }   // T115 / T190: chosen as it resolves, no modes
         if (e.op === 'modal' && e.rdUnless) { ctx.announced.add(e); walk(e.modes.options[0], depth + 1); continue; }   // Dwarven Scorcher: not modes (read/damage.js)
         if (e.op === 'modal' && e.rdOnly != null && e.modes && e.modes.options && e.modes.options[e.rdOnly]) { ctx.announced.add(e); walk(e.modes.options[e.rdOnly], depth + 1); continue; }   // Bandit's Talent: not modes (read/discard.js)
         if (e.op === 'modal' && e.modes && e.modes.options) {
@@ -5859,6 +5859,22 @@ const OPS = {
     if (RMODAL.blocked(e)) return skip(g, ctx, 'modal wording not read: ' + String(rd.unread || '').slice(0, 80));
     // T115 (read/modal.js 'pay_or_top', Sylvan Library): choose N cards in your hand drawn this turn; for each, pay the life
     // (only with that much life, 119.4) or put it on top of your library
+    // T190 (read/modal.js 'reveal_hand_or_top', Eladamri, Korvecdal): reveal a card from the hand or the top card of the library
+    // (the controller's choice: pilot.chooseRevealHandTop -> a hand card, or null for the top card); a creature card goes onto the
+    // battlefield
+    if (rd.form === 'reveal_hand_or_top') {
+      if (ctx.announcing) return false;
+      const top = g.you.library[0] || null, hand = g.you.hand.slice();
+      let c = g.pilot.chooseRevealHandTop ? g.pilot.chooseRevealHandTop(g, hand, top, ctx.src) : (hand.filter(o => o.def.isCreature).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] || null);
+      if (c && !hand.includes(c)) c = null;
+      if (!c) c = top;
+      if (!c) return false;
+      g.revealed([c], c.zone);
+      g.note(`    reveals ${c.def.name} from ${c.zone === 'hand' ? 'the hand' : 'the top of the library'}`);
+      ctx.last = [c]; ctx.revealed = [c];
+      if (c.def.isCreature) { g.move(c, 'battlefield', { from: c.zone }); g.note(`    ${c.def.name} is put onto the battlefield`); }
+      return true;
+    }
     if (rd.form === 'pay_or_top') {
       if (ctx.announcing) return false;
       const now = g.table ? g.table.turnId() : g.turnKey, cands = g.you.hand.filter(o => o.drawnTid === now);
