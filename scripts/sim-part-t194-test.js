@@ -149,6 +149,51 @@ row('Realm of Koh: the Spirit token blocks and is blocked only by Spirits', (H, 
   noGap(H, L);
 });
 
+// "Attacking <creatures> you control have <keyword>"
+row('Elderfang Venom: attacking Elves you control have deathtouch, the others do not', (H, a, d, e, L) => {
+  H.put(a + ':Elderfang Venom'); const elf = H.put(a + ':Llanowar Elves'), elf2 = H.put(d + ':Llanowar Elves'), g = H.G(a);
+  check(L + ': not attacking: no deathtouch', !H.kws(a + ':Llanowar Elves').includes('deathtouch'), H.kws(a + ':Llanowar Elves'));
+  elf.attacking = true; elf2.attacking = true; g.dirty(); H.G(d).dirty();
+  check(L + ': attacking: deathtouch; d\'s attacking Elf none', H.kws(a + ':Llanowar Elves').includes('deathtouch') && !H.kws(d + ':Llanowar Elves').includes('deathtouch'), [H.kws(a + ':Llanowar Elves'), H.kws(d + ':Llanowar Elves')]);
+  noGap(H, L);
+});
+row('Starry-Eyed Skyrider: attacking tokens you control have flying, not nontokens or tokens not attacking', (H, a, d, e, L) => {
+  const g = H.G(a); H.put(a + ':Starry-Eyed Skyrider'); const rk = H.put(a + ':Realm of Koh'); rk.tapped = false; g.dirty();
+  H.activate(a + ':Realm of Koh', 0, { pool: ['B', 'C', 'C', 'C'] });
+  const tok = g.bf.find(o => o.def.isToken), hill = H.put(a + ':Hill Giant');
+  check(L + ': a token, not attacking: no flying', !!tok && !g.chars(tok).keywords.has('flying'));
+  tok.attacking = true; hill.attacking = true; g.dirty();
+  check(L + ': attacking token flies, attacking Hill Giant does not', g.chars(tok).keywords.has('flying') && !g.chars(hill).keywords.has('flying'), [[...g.chars(tok).keywords], [...g.chars(hill).keywords]]);
+  noGap(H, L);
+});
+
+// "the greatest mana value of a commander you / they own on the battlefield or in the command zone"
+row('Visions of Dominance: flashback costs {X} less, X the greatest mana value of your commander (once, not twice)', (H, a, d, e, L) => {
+  const g = H.G(a), v = H.put(a + ':Visions of Dominance', 'graveyard'); const was = H.t.active; H.t.active = g; g.phase = 'main1';
+  for (let i = 0; i < 6; i++) g.you.pool.push('G');
+  check(L + ': commander Grizzly Bears (2): {6}{G}{G} is more than six mana', !g.castable(v, 'flashback'));
+  const hg = H.find(a + ':Hill Giant'); g.move(hg, 'command'); g.commander = hg;
+  const info = g.castable(v, 'flashback');
+  check(L + ': commander Hill Giant (4): {4}{G}{G}', !!info && info.cost.generic === 4 && info.cost.pips.join('') === 'GG', info && info.cost);
+  const dhg = H.find(d + ':Hill Giant'); H.G(d).move(dhg, 'command'); H.G(d).commander = dhg;
+  g.you.pool.length = 0; H.t.active = was; noGap(H, L);
+});
+row('Imposing Grandeur: each player who discards draws the greatest mana value of a commander THEY own', (H, a, d, e, L) => {
+  const hg = H.find(e + ':Hill Giant'); H.G(e).move(hg, 'command'); H.G(e).commander = hg;
+  for (const s of [a, d, e]) { const g = H.G(s); for (const o of g.you.hand.slice()) g.move(o, 'library'); H.put(s + ':Raging Goblin', 'hand'); }
+  check(L + ': cast', !!H.cast(a + ':Imposing Grandeur'));
+  for (const [s, mv] of [[a, 2], [d, 2], [e, 4]]) { const hand = H.z(s, 'hand');
+    check(L + ': ' + s + ' kept its hand, or discarded it and drew ' + mv, (hand.length === 1 && hand[0] === 'Raging Goblin') || (hand.length === mv && H.z(s, 'graveyard').includes('Raging Goblin')), [hand, H.z(s, 'graveyard')]); }
+  noGap(H, L);
+});
+human('Imposing Grandeur: the person may discard and draw two (their commander Grizzly Bears)', (H, a, d, e, L) => {
+  const g = H.G(a); for (const o of g.you.hand.slice()) g.move(o, 'library'); H.put(a + ':Raging Goblin', 'hand');
+  H.ans = { may: true, may_discard: true, yesno: true };
+  check(L + ': cast', !!H.cast(a + ':Imposing Grandeur'));
+  check(L + ': asked', H.asked.length > 0, H.asked);
+  check(L + ': discarded Raging Goblin, drew 2', H.z(a, 'hand').length === 2 && H.z(a, 'graveyard').includes('Raging Goblin'), [H.z(a, 'hand'), H.asked]);
+});
+
 // cumulative upkeep payments
 row('Braid of Fire: cumulative upkeep adds {R} once for each age counter', (H, a, d, e, L) => {
   const g = H.G(a); g.you.pool.length = 0; const b = H.put(a + ':Braid of Fire');

@@ -502,9 +502,20 @@ function mayHaveYouDrawBranch(def) {
     });
   }
 }
+// T194: "Attacking tokens you control have flying." (Starry-Eyed Skyrider) filed with the whole subject as the grant's condition
+// ("attacking tokens you control", which filter.condition cannot answer): the condition is the object's state "Attacking", as
+// Elderfang Venom's data has it (Game#_chars asks it of each object; the subject's other words are the static's filter)
+function attackingSubjectCond(def) {
+  for (const a of def.abilities || []) {
+    const m = a && a.kind === 'static' && Array.isArray(a.effects) && /^attacking ([a-z ]+?) you control (?:have|has|gain|gains)\b/i.exec(String(a.text || '').trim());
+    if (!m) continue;
+    a.effects = a.effects.map(e => (e && e.op === 'grant_keyword' && e.condition && String(e.condition.text || '').trim().toLowerCase() === 'attacking ' + m[1].toLowerCase() + ' you control' ? Object.assign({}, e, { condition: Object.assign({}, e.condition, { text: 'Attacking' }) }) : e));
+  }
+}
 function castOptions(def, entry) {
   def.opt = {};
   spreeBranches(def);
+  attackingSubjectCond(def);
   enterChoiceBranch(def);
   mayHaveYouDrawBranch(def);
   altKeywordOptions(def);

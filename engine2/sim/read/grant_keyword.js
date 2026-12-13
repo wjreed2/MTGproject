@@ -272,6 +272,9 @@ function read(e, a, def) {
   // T194: "[Red ]Instant and sorcery spells you control have lifelink / deathtouch" (Radiant Scrollwielder, Soulfire Grand Master,
   // Pestilent Spirit, Firesong and Sunspeaker): the spells' damage keyword (Game#srcKw asks Game#spellKw while it is a spell).
   // It was form 'plain' before, which gives keywords to permanents only: the spells never had it.
+  // T194: "Attacking <creatures> you control have <keyword>" with the condition "Attacking" (Elderfang Venom; Starry-Eyed Skyrider
+  // after cards.js attackingSubjectCond): the object's own state, asked of each object by Game#_chars (filter.condition reads it)
+  if (kind === 'static' && e.condition && /^attacking$/i.test(String(e.condition.text || '').trim()) && /^attacking [a-z ]+? you control (?:have|has|gain|gains)\b/i.test(at)) rd.condRead = true;
   if ((rd.kw === 'lifelink' || rd.kw === 'deathtouch') && kind === 'static') {
     const m = /^(?:(white|blue|black|red|green) )?(instant and sorcery|instant|sorcery) spells you control have (lifelink|deathtouch)\.?$/i.exec(at.replace(/\s*\(.*$/, '').trim());
     if (m && m[3].toLowerCase() === rd.kw) { rd.form = 'spell_kw'; rd.spell = { type: m[2].toLowerCase(), non: null, from: null }; if (m[1]) rd.spell.colors = [{ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1].toLowerCase()]]; return (e.rd = rd); }
