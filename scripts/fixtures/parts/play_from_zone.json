@@ -6911,6 +6911,273 @@
      }
     }
    ]
+  },
+  {
+   "card": "Venture Forth",
+   "variation": "exile-until: put that card (the card it stopped on) onto the battlefield, the rest to the bottom (me:library -2: Venture Forth itself is taken from the library to be cast, the land leaves it)",
+   "seats": 3,
+   "text": "Exile cards from the top of your library until you exile a land card. Put that card onto the battlefield and the rest on the bottom of your library in a random order. Exile Venture Forth with three time counters on it.",
+   "decks": {
+    "op": [
+     "Command Tower"
+    ],
+    "op2": [
+     "Command Tower"
+    ]
+   },
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Opt",
+      "me:Command Tower",
+      "me:Divination"
+     ]
+    },
+    {
+     "top": [
+      "op:Command Tower"
+     ]
+    },
+    {
+     "top": [
+      "op2:Command Tower"
+     ]
+    },
+    {
+     "mark": [
+      "me:library",
+      "op:library",
+      "op2:library"
+     ]
+    },
+    {
+     "cast": "me:Venture Forth"
+    },
+    {
+     "where": {
+      "me:Command Tower": "battlefield",
+      "me:Hill Giant": "library",
+      "me:Opt": "library",
+      "me:Divination": "library",
+      "me:Venture Forth": "exile",
+      "op:Command Tower": "library",
+      "op2:Command Tower": "library"
+     }
+    },
+    {
+     "exileCounters": {
+      "me:Venture Forth": {
+       "time": 3
+      }
+     }
+    },
+    {
+     "libBottom": {
+      "me": [
+       "Hill Giant",
+       "Opt"
+      ]
+     }
+    },
+    {
+     "count": {
+      "me:exile": 1,
+      "me:library": "-2",
+      "op:library": "0",
+      "op2:library": "0",
+      "op:Command Tower": 0,
+      "op2:Command Tower": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Auspicious Starrix",
+   "variation": "exile-until X permanent cards: put those permanent cards onto the battlefield (the rest stay exiled)",
+   "seats": 3,
+   "text": "Whenever this creature mutates, exile cards from the top of your library until you exile X permanent cards, where X is the number of times this creature has mutated. Put those permanent cards onto the battlefield.",
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Auspicious Starrix"
+    },
+    {
+     "mutated": {
+      "me:Auspicious Starrix": 2
+     }
+    },
+    {
+     "top": [
+      "me:Opt",
+      "me:Hill Giant",
+      "me:Divination",
+      "me:Serra Angel",
+      "me:Command Tower"
+     ]
+    },
+    {
+     "top": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "top": [
+      "op2:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:Auspicious Starrix",
+     "event": "mutates"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Serra Angel": "battlefield",
+      "me:Opt": "exile",
+      "me:Divination": "exile",
+      "me:Command Tower": "library",
+      "op:Hill Giant": "library",
+      "op2:Hill Giant": "library"
+     }
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0,
+      "op2:Hill Giant": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Auspicious Starrix",
+   "variation": "exile-until X permanent cards: a land is a permanent card; X = 1 stops at the first",
+   "seats": 3,
+   "text": "Put those permanent cards onto the battlefield.",
+   "steps": [
+    {
+     "put": "me:Auspicious Starrix"
+    },
+    {
+     "mutated": {
+      "me:Auspicious Starrix": 1
+     }
+    },
+    {
+     "top": [
+      "me:Opt",
+      "me:Command Tower",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:Auspicious Starrix",
+     "event": "mutates"
+    },
+    {
+     "where": {
+      "me:Command Tower": "battlefield",
+      "me:Opt": "exile",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Inspiring Refrain",
+   "variation": "an instant or sorcery exiles itself with time counters as it resolves (was silent: it went to the graveyard)",
+   "seats": 3,
+   "text": "Draw two cards. Exile Inspiring Refrain with three time counters on it.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Inspiring Refrain"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Inspiring Refrain"
+    },
+    {
+     "where": {
+      "me:Inspiring Refrain": "exile"
+     }
+    },
+    {
+     "exileCounters": {
+      "me:Inspiring Refrain": {
+       "time": 3
+      }
+     }
+    },
+    {
+     "count": {
+      "me:hand": "1",
+      "op:hand": "0",
+      "op2:hand": "0",
+      "me:graveyard": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Rousing Refrain",
+   "variation": "an instant or sorcery exiles itself with time counters as it resolves (was silent: it went to the graveyard)",
+   "seats": 3,
+   "text": "Add {R} for each card in target opponent's hand. Until end of turn, you don't lose this mana as steps and phases end. Exile Rousing Refrain with three time counters on it.",
+   "steps": [
+    {
+     "cast": "me:Rousing Refrain",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "me:Rousing Refrain": "exile"
+     }
+    },
+    {
+     "exileCounters": {
+      "me:Rousing Refrain": {
+       "time": 3
+      }
+     }
+    },
+    {
+     "count": {
+      "me:graveyard": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
   }
  ]
 }

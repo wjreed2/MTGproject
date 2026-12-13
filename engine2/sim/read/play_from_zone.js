@@ -306,6 +306,12 @@ function classify(e, rd, w, at, def, a) {
   // search found (it stays in the library: search rd.to null)
   { const bm = /^put both cards onto the battlefield(?: under your control)?(, then shuffle)?$/.exec(w);
     if (bm && to === 'battlefield' && /\bexile [^.]*, then search your library for [^.]*\. put both cards\b/.test(at)) { rd.form = 'put'; rd.pool = 'exiled_found'; rd.shuffle = !!bm[1]; return; } }
+  // T196: "exile cards from the top of your library until you exile a land card. Put that card onto the battlefield" (Venture
+  // Forth), "… until you exile X permanent cards … Put those permanent cards onto the battlefield" (Auspicious Starrix): the
+  // card(s) the exile-until stopped on (effects.js ctx.untilHit / ctx.untilHits), not the rest it exiled
+  { const um = /^put (that card|those ([a-z]+ )?cards) onto the battlefield( tapped)?$/.exec(w);
+    if (um && from === 'exile' && to === 'battlefield' && /\bexile cards from the top of your library until you exile (?:an?|x|one|two|three) [a-z]+ cards?\b[^.]*\. put (?:that card|those [a-z ]*cards) onto the battlefield\b/.test(at)) {
+      rd.form = 'put'; rd.pool = 'until_hit'; rd.many = um[1] !== 'that card'; rd.tapped = !!um[3]; return; } }
   { const pm = /^put (?:all|each|every) ([a-z ]*?)cards? exiled this way onto the battlefield( tapped)?\.?$/.exec(w);
     if (pm && from === 'exile' && to === 'battlefield') { rd.form = 'put'; rd.pool = 'exiled_way'; rd.tapped = !!pm[2]; return; } }
   // T48: cards you own exiled with the source into your hand: "you may put a card you own exiled with this enchantment into

@@ -249,6 +249,14 @@ function readAll(e, text, def) {
   if (!ws && n === 2) {
     const m = /^(?:then )?(each opponent|that player) faces a villainous choice — (?:[^.]*?), or (?:[^.]*?)\.?$/.exec(lc(et || text).trim());
     if (m && !/\btarget\b/.test(lc(et || text)) && e.modes.options.every(o => [].concat(o).length && [].concat(o).every(x => x && x.op))) return { form: 'villain', faces: m[1] === 'each opponent' ? 'each_opp' : 'that', modes: null };
+    // T198: "Then target opponent faces …" (Great Intelligence's Plan: the opponent is a target, chosen as the spell is cast), "each
+    // opponent who lost N or more life this turn faces …" (Davros), "<Target creature's owner shuffles it …>, then faces …" (This
+    // Is How It Ends: no subject of its own, the owner of what the effect before it targeted, maybe yourself)
+    const w2 = lc(et || text).trim(), opts = e.modes.options.every(o => [].concat(o).length && [].concat(o).every(x => x && x.op));
+    const m2 = opts && /^(?:then )?(target opponent|each opponent who lost (\d+) or more life this turn|faces) (?:faces )?a villainous choice — (?:[^.]*?), or (?:[^.]*?)\.?$/.exec(w2.replace(/^then faces /, 'faces '));
+    if (m2 && m2[1] === 'target opponent') return { form: 'villain', faces: 'target', modes: null };
+    if (m2 && m2[2]) return { form: 'villain', faces: 'each_opp', lostMin: +m2[2], modes: null };
+    if (m2 && m2[1] === 'faces' && /^target creature's owner shuffles it into their library,? then faces a villainous choice\b/.test(lc(String(text || '')).trim())) return { form: 'villain', faces: 'owner', modes: null };
   }
   // T177: "Once during each of your turns, you may cast a spell from your hand or the top of your library without paying its
   // mana cost" (One with the Multiverse) filed as two modes (hand / library): not modal; a standing permission
