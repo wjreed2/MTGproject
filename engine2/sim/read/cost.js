@@ -670,6 +670,12 @@ function readReduction(e, a, def) {
 function readIncrease(e, a, def) {
   const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
   if (a.kind === 'static' && defilerOf(at) && /^you may pay \d+ life\.?$/i.test(trim(text))) return { scope: 'by', by: 'defiler' };   // T32: Defiler of Flesh's life half (the reduction's reading pays it)
+  // T185: a tax for a while, made as a triggered / activated ability or spell resolves: "[<kind>] spells your opponents cast cost
+  // {N} more to cast until your next turn / this turn" (Elspeth Conquers Death II): effects.js cost_increase puts it on
+  // Table#castBans (rd.tax; its expiry is the cast ban's), Table#spellTax charges it
+  { const q = a.kind !== 'static' && /^(?:([a-z]+) )?spells your opponents cast cost \{(\d+)\} more to cast (until your next turn|this turn)\.?$/i.exec(trim(text || at));
+    const k = q && q[1] ? lc(q[1]) : null;
+    if (q && (!k || SPELL_TYPES.includes(k.replace(/^non/, '')))) return { scope: 'timed', who: 'opp', types: k ? [k] : [], n: +q[2], until: /next/i.test(q[3]) ? 'next_turn' : 'eot' }; }
   let RS = null; try { RS = require('./restriction'); } catch (_) { RS = null; }
   const locks = RS ? RS.locksIn(at || text) : [];
   { const q = a.kind === 'static' && TARGET_TAX.exec(trim(at || text)), aim = q && aimOf(q[1], def);
