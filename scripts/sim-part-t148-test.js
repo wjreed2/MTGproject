@@ -249,5 +249,34 @@ for (const [card, how] of [['Edgewall Innkeeper', 'draw'], ['Garenbrig Squire', 
   check('no gap', !gaps(me, card).length, gaps(me, card));
 }
 
+// ── words:trigger:state_trigger (603.8): "When you control no snow lands / a Dwarf / a creature with toughness 2 or less" ──
+const settle = (t, g) => { for (let i = 0; i < 4; i++) { for (const x of g) { x.flush(); x.stateTriggers && x.stateTriggers(); } resolveAll(t); } };
+console.log('Ronom Serpent (op): stays with op\'s Snow-Covered Island; another seat\'s snow land does not count; sacrificed when op has none');
+{
+  const { t, g, put } = pod([['Snow-Covered Island'], ['Ronom Serpent', 'Snow-Covered Island'], ['Snow-Covered Island']]);
+  const [me, op, op2] = g;
+  const isl = put(op, 'Snow-Covered Island'); const rs = put(op, 'Ronom Serpent'); put(me, 'Snow-Covered Island'); put(op2, 'Snow-Covered Island'); settle(t, g);
+  check('Ronom Serpent stays while op controls a snow land', rs.zone === 'battlefield', rs.zone);
+  op.move(isl, 'graveyard'); settle(t, g);
+  check('op\'s snow land gone (me and op2 still have one): Ronom Serpent sacrificed', rs.zone === 'graveyard', rs.zone);
+}
+console.log('Goblins of the Flarg (op2): sacrificed when op2 controls a Dwarf, not when op does');
+{
+  const { t, g, put } = pod([['Hill Giant'], ['Dwarven Blastminer'], ['Goblins of the Flarg', 'Dwarven Blastminer']]);
+  const [me, op, op2] = g;
+  const gf = put(op2, 'Goblins of the Flarg'); put(op, 'Dwarven Blastminer'); settle(t, g);
+  check('op\'s Dwarf: Goblins of the Flarg stays', gf.zone === 'battlefield', gf.zone);
+  put(op2, 'Dwarven Blastminer'); settle(t, g);
+  check('op2\'s own Dwarf: sacrificed', gf.zone === 'graveyard', gf.zone);
+}
+console.log('Endangered Armodon (me): sacrificed when I control a creature with toughness 2 or less; op\'s does not count');
+{
+  const { t, g, put } = pod([['Endangered Armodon', 'Raging Goblin'], ['Raging Goblin'], ['Hill Giant']]);
+  const [me, op, op2] = g;
+  const ea = put(me, 'Endangered Armodon'); put(op, 'Raging Goblin'); put(me, 'Hill Giant'); settle(t, g);
+  check('op\'s 1/1 and my 3/3: Armodon stays', ea.zone === 'battlefield', ea.zone);
+  put(me, 'Raging Goblin'); settle(t, g);
+  check('my 1/1: Armodon sacrificed', ea.zone === 'graveyard', ea.zone);
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
