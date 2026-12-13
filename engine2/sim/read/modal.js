@@ -257,6 +257,18 @@ function readAll(e, text, def) {
     if (st && st.zone === 'hand_top') {
       for (const o of e.modes.options) for (const x of [].concat(o)) if (x && x.op === 'play_from_zone') { try { Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:modal', form: 'by', by: 'modal' }, enumerable: false, writable: true, configurable: true }); } catch (_) {} }
       return { form: 'by', by: 'play_from_zone', st, modes: null }; } }
+  // T193: "You may sacrifice an artifact or discard a card. If you do, draw a card." filed as two modes, each the payment
+  // (sometimes with the "if you do" steps after it: Highway Robbery): not modal; one optional payment made either way
+  // (effects.js runList 'pay_either'; read/optional.js payEither). The payment ops are this reading's (rdBy); an option's
+  // later steps run after its payment; the steps after the modal ride on it (608.2c).
+  if (!ws && n === 2) {
+    const ways = require('./optional').payEither(et || text), o = e.modes.options.map(x => [].concat(x));
+    const OP = { sacrifice: 'sacrifice_forced', discard: 'discard' };
+    if (ways && ways.every((w, i) => o[i][0] && o[i][0].op === OP[w.act])) {
+      for (const l of o) { const x = l[0]; try { Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
+      return { form: 'pay_either', ways, modes: null, at: 'resolve', chooser: 'you' };
+    }
+  }
   if (!ws) {
     // not a modal ability: an "A or B" choice, or another part's words
     const words = et || text;
