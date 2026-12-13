@@ -3824,7 +3824,7 @@ class Game {
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
     const kw = this.srcKw(src);
-    this.markDamage(o, n, { counters: kw.has('infect') || kw.has('wither'), deathtouch: kw.has('deathtouch') });
+    this.markDamage(o, n, { counters: kw.has('infect') || kw.has('wither'), deathtouch: kw.has('deathtouch'), by: (src && src.home) || this });
     // Lifelink (702.15b): damage dealt by the source makes its controller gain that much life, whatever it is dealt to.
     if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).linkGain(src, n, info && info.step);
     return n;
@@ -3832,12 +3832,14 @@ class Game {
   /**
    * Damage that is being dealt to a creature (after prevention): from a source with wither or infect it is that
    * many -1/-1 counters (120.3d, 702.80a, 702.90b), otherwise it is marked (120.3e). From a source with deathtouch
-   * the creature is destroyed at the next state-based check (704.5h) whatever the amount.
+   * the creature is destroyed at the next state-based check (704.5h) whatever the amount. how.by: the Game of the source's
+   * controller (the counters are put by them); default `this`, the Game this is called on.
    */
   markDamage(o, n, how) {
     if (!(n > 0) || !o || o.zone !== 'battlefield') return;
     const h = o.home || this;
-    if (how && how.counters) h.addCounter(o, '-1/-1', n); else o.damage = (o.damage || 0) + n;
+    if (how && how.counters) h.addCounter(o, '-1/-1', n, { by: how.by || this }); else   // 122.6a: the source's controller puts them (Nest of Scarabs)
+    o.damage = (o.damage || 0) + n;
     if (how && how.deathtouch) o.deathtouched = true;
     h.dirty();
   }

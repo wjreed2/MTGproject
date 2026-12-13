@@ -1350,11 +1350,11 @@ class Table {
     const unshield = (h, o, k) => { if (k > 0 && o.counters && o.counters.shield > 0) { o.counters.shield = Math.max(0, o.counters.shield - k); h.note(`    ${o.def.name}: the combat damage is prevented and a shield counter is removed`); } };
     unshield(ag, att, a.shUsed); for (const x of bs) unshield(dg, x.b, x.shUsed);
     ag.markDamage(att, a.dmg - (att.damage || 0), null);
-    ag.markDamage(att, a.wc, { counters: true });
+    ag.markDamage(att, a.wc, { counters: true, by: dg });   // the blockers' controller puts them (122.6a)
     if (a.dt) att.deathtouched = true;
     for (const x of bs) {
       dg.markDamage(x.b, x.dmg - (x.b.damage || 0), null);
-      dg.markDamage(x.b, x.wc, { counters: true });
+      dg.markDamage(x.b, x.wc, { counters: true, by: ag });
       if (x.dt) x.b.deathtouched = true;
     }
     ag.dirty(); dg.dirty();
