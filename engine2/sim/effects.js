@@ -7323,6 +7323,11 @@ function tapPicks(g, e, ctx, rd, verb) {
       return chosen(g, e, ctx, () => {
         const all = legal();
         if (!all.length || !n) return [];
+        if (rd.eachOpp && T) {                                                      // T145: up to one of each opponent's (each its own choice)
+          const out = [];
+          for (const p of g.livingOpps()) { const c = all.filter(o => (o.home || g) === p.game); if (!c.length) continue; const foe = c.filter(o => !o.tapped); out.push(...g.pilot.chooseEnemyTargets(g, foe.length ? foe : c, 1, 'tap', () => c, false, true).slice(0, 1)); }
+          return out;
+        }
         if (rd.toggle) return g.pilot.chooseCreatures(g, all, Math.min(n, all.length), 'tap_or_untap', ctx).slice(0, n);
         if (verb === 'untap') {                                                     // the AI untaps a tapped one of its own; the person may choose any
           const own = all.filter(o => !g.isForeign(o) && o.tapped);
@@ -7361,6 +7366,7 @@ function tapUntap(g, e, ctx, rd, picks, verb) {
   if (verb === 'tap' || rd.toggle) ctx.tappedWay = tapped.slice();   // P35e: 'for each creature tapped this way'
   for (const o of tapped) (o.home || g).tappedNow([o]);
   for (const o of untapped) (o.home || g).untappedNow([o]);
+  if (verb === 'untap' && rd.removeCombat) { for (const o of picks) if (o && o.zone === 'battlefield' && o.attacking) { removeFromCombat(g, o); did = true; } ctx.last = picks.filter(o => o && o.zone === 'battlefield'); }   // (as remove_combat does: "Gain control of that creature", Disharmony)   // T145: "untap it and remove it from combat" (read/untap.js removeCombat)
   if (tapped.length) g.note(`    tap ${tapped.slice(0, 4).map(o => (o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name).join(', ')}${tapped.length > 4 ? ' and ' + (tapped.length - 4) + ' more' : ''}${freeze ? ' (stays tapped through the next untap)' : ''}`);
   if (untapped.length) g.note(`    untap ${untapped.slice(0, 4).map(o => (o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name).join(', ')}${untapped.length > 4 ? ' and ' + (untapped.length - 4) + ' more' : ''}`);
   return did || (freeze && picks.length > 0);

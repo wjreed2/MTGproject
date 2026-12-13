@@ -555,6 +555,18 @@ function readReduction(e, a, def) {
   // (Forensic Gadgeteer: artifacts, the same floor; Blossoming Tortoise: lands, no floor — the generic mana may go to {0})
   { const g2 = /^activated abilities of (creatures|artifacts|lands)( you control)? cost \{(\d+)\} less to activate\.?(?: this effect can'?t reduce the mana in that cost to less than one mana\.?)?$/i.exec(trim(at || text).replace(/\s+/g, ' '));
     if (g2) return { scope: 'ability', by: 'group', types: [g2[1].toLowerCase().replace(/s$/, '')], mine: !!g2[2], n: +g2[3], floor: /less than one mana/i.test(at || text) ? 1 : 0 }; }
+  // T145: the same group cut of artifact / creature TOKENS (Mutagen Man), of the enchanted permanent ("Enchanted artifact's
+  // activated abilities cost {2} less …", Power Artifact: attached), and with X = this creature's power ("… cost {X} less to
+  // activate, where X is Agatha's power", Agatha of the Vile Cauldron: n 'power', the source's power now)
+  { const t0 = trim(at || text).replace(/\s+/g, ' '), fl = /this effect can'?t reduce the mana in that cost to less than one mana\.?$/i.test(t0) ? 1 : 0;
+    const FL = "(?: this effect can'?t reduce the mana in that cost to less than one mana\\.?)?$";
+    let q = new RegExp("^activated abilities of (artifact|creature) tokens( you control)? cost \\{(\\d+)\\} less to activate\\." + FL, 'i').exec(t0);
+    if (q) return { scope: 'ability', by: 'group', types: [lc(q[1])], token: true, mine: !!q[2], n: +q[3], floor: fl };
+    q = new RegExp("^enchanted (artifact|creature)'s activated abilities cost \\{(\\d+)\\} less to activate\\." + FL, 'i').exec(t0);
+    if (q) return { scope: 'ability', by: 'group', types: [lc(q[1])], attached: true, n: +q[2], floor: fl };
+    q = new RegExp("^activated abilities of creatures you control cost \\{x\\} less to activate, where x is ([a-z' ,-]+?)'s power\\." + FL, 'i').exec(t0);
+    const nm = lc((def && def.name) || '').split(/[ ,]/)[0];
+    if (q && (/^(?:this creature|~)$/i.test(q[1]) || (nm && lc(q[1]) === nm))) return { scope: 'ability', by: 'group', types: ['creature'], mine: true, n: 'power', floor: fl }; }
   // T18: "[As long as <cond>, ]you may pay {0} rather than pay the equip cost of the first equip ability you activate each turn /
   // during each of your turns" (Bruenor Battlehammer, Kíli the Resourceful / Forge Anew): Game#equipFreeNow, Game#activate
   // records the first equip of the turn (forgeTid) or of your turn (forgeKey)
