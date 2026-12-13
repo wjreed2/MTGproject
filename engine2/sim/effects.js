@@ -4997,6 +4997,18 @@ const OPS = {
         }
         return true;
       }
+      // T186: 'It gains "You can't lose the game and your opponents can't win the game."' (The Book of Exalted Deeds): the
+      // permanent carries the static while it stays on the battlefield (obj.gainedCantLose, this entry only; Table#_cantStatic)
+      case 'cantlose': {
+        const hosts = grantHosts(g, e, ctx, rd);
+        if (ctx.announcing) return false;
+        if (!hosts.length) return false;
+        for (const o of hosts) {
+          o.gainedCantLose = (o.gainedCantLose || []).filter(r => r.entry === (o.bfEntries || 0)).concat([{ rd: rd.cl, entry: o.bfEntries || 0 }]);
+          g.note(`    ${o.def.name} gains "${text.slice(0, 80)}"`);
+        }
+        return true;
+      }
       // 'Until end of turn, target creature gains "{T}: Return target nonland permanent to its owner's hand."' (Retraction
       // Helix): the creature has the ability (obj.gainedActs; Game#grantedAbilities) until the grant ends. Its controller
       // activates it; its cost and timing are read like a printed ability's (read/activated.js).

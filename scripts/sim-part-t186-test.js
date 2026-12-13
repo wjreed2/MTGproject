@@ -10,6 +10,9 @@
 //    Neonate's -6): the creature the ability acted on and the source are both left out of the count. read/put_counter.js: a
 //    counter step with no words or target of its own in an ability with one target ("Put a lifelink counter on it") goes on that
 //    target, not on the source (silent fault: Sorin put the counter on himself).
+//  - read/grant_ability.js form 'cantlose' (effects.js, Table#_cantStatic): 'It gains "You can't lose the game and your opponents
+//    can't win the game."' (The Book of Exalted Deeds): the permanent carries the static while it stays on the battlefield; its
+//    controller cannot lose, the other players cannot win; gone when it leaves.
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e.
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -81,6 +84,47 @@ row('Sorin, Ravenous Neonate -6: the only other white permanent is the creature 
     check(L + ': me controls the Goblin the person chose, with a lifelink counter', H.bf('me').some(n => /^Raging Goblin/.test(n)) && H.ctr('me:Raging Goblin', 'lifelink') === 1, [H.bf('me'), H.asked]);
     check(L + ': op keeps Hill Giant', H.bf('op').some(n => /^Hill Giant/.test(n)), H.bf('op'));
     noGap(H, L);
+  } catch (err) { check(L + ': ran', false, err.stack.split('\n').slice(0, 3).join(' ')); }
+}
+
+// The Book of Exalted Deeds: the Angel's controller can't lose; the opponents can't win; it ends when the Angel leaves
+const book = (H, a) => { H.put(a + ':The Book of Exalted Deeds'); H.put(a + ':Serra Angel'); const g = H.G(a); H.t.active = g; for (const x of H.t.games) x.phase = 'main1'; return g; };
+row('The Book of Exalted Deeds: an enlightened counter on target Angel; it gains "You can\'t lose the game and your opponents can\'t win the game"', (H, a, d, e, L) => {
+  const g = book(H, a);
+  const r = H.activate(a + ':The Book of Exalted Deeds', 0, { pool: ['W', 'W', 'W'], aim: a + ':Serra Angel', keepTurn: true });
+  check(L + ': activated', r === true, r);
+  check(L + ': the Book is exiled', H.z(a, 'exile').includes('The Book of Exalted Deeds'), H.z(a, 'exile'));
+  check(L + ': an enlightened counter on the Angel', H.ctr(a + ':Serra Angel', 'enlightened') === 1);
+  g.you.life = 0; H.t.settle();
+  check(L + ': a at 0 life does not lose', !g.eliminated, g.winReason);
+  H.G(d).you.life = 0; H.t.settle();
+  check(L + ': d at 0 life still loses (only the Angel\'s controller is protected)', !!H.G(d).eliminated);
+  const ang = H.ref(a + ':Serra Angel').o; g.move(ang, 'graveyard'); H.t.settle();
+  check(L + ': once the Angel is gone, a at 0 life loses', !!g.eliminated, H.bf(a));
+  check(L + ': e, the last player standing, wins', H.t.winner === H.G(e), H.t.reason);
+  check(L + ': no gap', H.skips().length === 0, H.skips());
+});
+row('The Book of Exalted Deeds: an opponent\'s win is stopped while the Angel stays; the grant does not follow the Angel back', (H, a, d, e, L) => {
+  const g = book(H, a); H.put(d + ':Hill Giant');
+  H.activate(a + ':The Book of Exalted Deeds', 0, { pool: ['W', 'W', 'W'], aim: a + ':Serra Angel', keepTurn: true });
+  H.t.declare(H.G(d), 'test win');
+  check(L + ': d can\'t win while a controls the Angel', !H.t.over && !H.t.winner);
+  const ang = H.ref(a + ':Serra Angel').o; g.move(ang, 'hand'); g.move(ang, 'battlefield'); H.t.settle();
+  g.you.life = 0; H.t.settle();
+  check(L + ': the Angel that came back is a new object without the grant: a loses at 0 life', !!g.eliminated);
+});
+
+{ // the person (seat me) chooses which Angel: op's; "you" in the granted static is that Angel's controller, op
+  const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards }); const L = 'The Book of Exalted Deeds [person]';
+  try {
+    const g = book(H, 'me'); H.put('op:Serra Angel');
+    const r = H.activate('me:The Book of Exalted Deeds', 0, { pool: ['W', 'W', 'W'], keepTurn: true, aim: 'op:Serra Angel' });
+    const q = H.asked.find(x => /Serra Angel/.test(x)) || '', asked = q ? (q.match(/Serra Angel/g) || []) : null;
+    check(L + ': activated', r === true, r);
+    check(L + ': both Angels were offered', !!asked && asked.length === 2, asked);
+    check(L + ': the counter is on op\'s Angel', H.ctr('op:Serra Angel', 'enlightened') === 1 && H.ctr('me:Serra Angel', 'enlightened') === 0);
+    H.G('op').you.life = 0; g.you.life = 0; H.t.settle();
+    check(L + ': op (the Angel\'s controller) does not lose at 0 life; me does', !H.G('op').eliminated && !!g.eliminated);
   } catch (err) { check(L + ': ran', false, err.stack.split('\n').slice(0, 3).join(' ')); }
 }
 

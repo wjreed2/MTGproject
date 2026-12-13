@@ -633,6 +633,16 @@ function formOf(a, e, def) {
       }
     }
   }
+  // T186: 'It gains "You can't lose the game and your opponents can't win the game."' (The Book of Exalted Deeds' Angel): the
+  // permanent the effect names carries that static (104.3a / 104.3 / 104.2; Table#cantLose / #cantWin read obj.gainedCantLose);
+  // the cant_lose and restriction steps the data split it into are this grant's (e.rdBy), never their own
+  if (sub.length && (hostIs === 'that' || hostIs === 'target') && until === 'permanent' && sub.every(x => x && (x.op === 'cant_lose' || (x.op === 'restriction' && /\bcan'?t win the game\b/i.test(String(x.text || '')))))) {
+    const cl = require('./cant_lose').readClauses(lc(quoted(text)).trim().replace(/\.$/, ''));
+    if (cl && !cl.turn && !cl.life0) {
+      for (const x of sub) try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+      return { form: 'cantlose', cl: { who: cl.who, noWin: cl.noWin, life0: false }, until, hostIs, targeted };
+    }
+  }
   if (gr && gr.kind === 'triggered' && gr.event && sub.length) {
     const qt = lc(quoted(text));
     // about the permanent that has it; or about its controller's own step, on the permanent the effect before it handled

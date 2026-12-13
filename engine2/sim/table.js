@@ -271,6 +271,13 @@ class Table {
           if (rd.cond && F.condition(h, e.condition, { src: o, obj: o }) !== true) continue;
           return o;
         }
+        // T186: a granted "you can't lose the game and your opponents can't win the game" (read/grant_ability.js form 'cantlose'),
+        // held by this permanent since it last entered the battlefield; its controller is "you"
+        for (const r of o.gainedCantLose || []) {
+          if (r.entry !== (o.bfEntries || 0)) continue;
+          const w = whoOf(r.rd);
+          if ((w === 'all' || (w === 'you' && h === g) || (w === 'opps' && h !== g)) && ok(r.rd)) return o;
+        }
       }
     }
     return null;
