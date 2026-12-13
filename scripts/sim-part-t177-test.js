@@ -16,6 +16,10 @@
 //     ninjutsu reads "or the command zone"; Game#ninjutsuOptions offers the commander; no commander tax: 903.8 counts casts)
 //     and "Whenever a Ninja you control deals combat damage to a player, reveal the top card of your library and put that card
 //     into your hand. Each opponent loses life equal to that card's mana value."
+//   One with the Multiverse / Zaffai and the Tempests: "Once during each of your turns, you may cast a spell from your hand or
+//     the top of your library [an instant or sorcery spell from your hand] without paying its mana cost." (read/play_from_zone.js
+//     onceFree: cast_from zone 'hand_top' / 'hand', once, free; the data's two modes for One with the Multiverse read by
+//     read/modal.js as that permission; Game#castFromOptions; the person gets it from live/legal.js as a 'free' cast)
 // Rows: scripts/fixtures/parts/t177-cards.json.
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
@@ -61,7 +65,7 @@ const gaps = (h, n) => [...(h.skips.get(n) || [])];
 const partsOf = n => { const d = sim.loadDeck(deckOf([n])).unique.find(x => x.name === n); return [...L.partsOf(d)].filter(p => /^words:/.test(p)); };
 
 
-for (const n of ["Tibalt's Trickery", "Aminatou's Augury", "Yuriko, the Tiger's Shadow"]) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
+for (const n of ["Tibalt's Trickery", "Aminatou's Augury", "Yuriko, the Tiger's Shadow", 'One with the Multiverse', 'Zaffai and the Tempests']) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
 
 // ── Tibalt's Trickery ──
 console.log("Tibalt's Trickery: the countered spell's controller mills 1-3 at random, exiles to a nonland card of another name, may cast it free; the rest to the bottom");
@@ -183,6 +187,26 @@ for (const seat of [0, 1, 2]) for (const from of ['command', 'hand']) {
   const l = [op.you.life, op2.you.life];
   ninjaCombat(t, g, me, 'Ninja of the Deep Hours');
   check('Ninja of the Deep Hours deals combat damage: Yuriko reveals an Island into my hand (and the Ninja draws the other); mana value 0: the opponents lose only the combat damage', nj.zone === 'battlefield' && isls.every(o => o.zone === 'hand') && op.you.life + op2.you.life === l[0] + l[1] - 2, { nj: nj.zone, isl: isls.map(o => o.zone), op: op.you.life - l[0], op2: op2.you.life - l[1] });
+}
+
+// ── One with the Multiverse / Zaffai and the Tempests ──
+console.log('Once during each of your turns, a free spell from the hand (or the top of the library)');
+const freeOpts = h => h.castFromOptions().filter(c => c.info && c.info.mode === 'free');
+for (const seat of [0, 1, 2]) for (const card of ['One with the Multiverse', 'Zaffai and the Tempests']) {
+  const { g, t, put, top, settle } = pod([0, 1, 2].map(() => [card, 'Divination']), { active: seat });
+  const me = g[seat], op = g[(seat + 1) % 3];
+  put(me, card); const wurm = put(me, 'Craw Wurm', 'hand'), div = put(me, 'Divination', 'hand'), giant = top(me, 'Hill Giant');
+  me.you.pool.length = 0;
+  const o = freeOpts(me), names = o.map(c => c.obj.def.name).sort();
+  const want = card === 'Zaffai and the Tempests' ? ['Divination'] : ['Craw Wurm', 'Divination', 'Hill Giant'];
+  check(`seat ${seat} ${card}: on my turn, free casts offered: ${want.join(', ')}`, JSON.stringify(names) === JSON.stringify(want), names);
+  const pick = o.find(c => c.obj === (card === 'Zaffai and the Tempests' ? div : giant));
+  if (pick) { if (pick.mark) pick.mark(); me.cast(pick.obj, pick.info); settle(); }
+  const done = card === 'Zaffai and the Tempests' ? div.zone === 'graveyard' : giant.zone === 'battlefield' && me.bf.includes(giant);
+  check(`seat ${seat} ${card}: ${card === 'Zaffai and the Tempests' ? 'Divination' : 'Hill Giant (top of library)'} cast with no mana; then no other free cast this turn (once, whichever zone)`, !!pick && done && !freeOpts(me).length, { done, left: freeOpts(me).map(c => c.obj.def.name) });
+  me.phase = 'opp'; t.active = op;
+  check(`seat ${seat} ${card}: not on another player's turn; op is offered nothing`, !freeOpts(me).length && !freeOpts(op).length);
+  check(`seat ${seat} ${card}: no gap`, !gaps(me, card).length, gaps(me, card));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

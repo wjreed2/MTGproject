@@ -250,6 +250,13 @@ function readAll(e, text, def) {
     const m = /^(?:then )?(each opponent|that player) faces a villainous choice — (?:[^.]*?), or (?:[^.]*?)\.?$/.exec(lc(et || text).trim());
     if (m && !/\btarget\b/.test(lc(et || text)) && e.modes.options.every(o => [].concat(o).length && [].concat(o).every(x => x && x.op))) return { form: 'villain', faces: m[1] === 'each opponent' ? 'each_opp' : 'that', modes: null };
   }
+  // T177: "Once during each of your turns, you may cast a spell from your hand or the top of your library without paying its
+  // mana cost" (One with the Multiverse) filed as two modes (hand / library): not modal; a standing permission
+  // (read/play_from_zone.js onceFree; rules.js classifyStatic reads rd.st)
+  if (!ws && n === 2) { const st = require('./play_from_zone').onceFree(lc(et || text).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim());
+    if (st && st.zone === 'hand_top') {
+      for (const o of e.modes.options) for (const x of [].concat(o)) if (x && x.op === 'play_from_zone') { try { Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:modal', form: 'by', by: 'modal' }, enumerable: false, writable: true, configurable: true }); } catch (_) {} }
+      return { form: 'by', by: 'play_from_zone', st, modes: null }; } }
   if (!ws) {
     // not a modal ability: an "A or B" choice, or another part's words
     const words = et || text;

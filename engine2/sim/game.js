@@ -7730,13 +7730,13 @@ class Game {
       if (k.yourTurn && this.phase === 'opp') continue;
       if (k.zone === 'exile_with' || k.zone === 'exile_counter') continue;   // Game#exilePlayable offers those
       if (k.when && F.condition(this, k.when, { src: k.src }) !== true) continue;   // T20: "as long as you've cast a spell this turn" (Fortune Teller's Talent)
-      const pool = k.zone === 'library' ? (top ? [top] : []) : this.you.graveyard;
+      const pool = k.zone === 'library' ? (top ? [top] : []) : k.zone === 'hand' ? this.you.hand : k.zone === 'hand_top' ? this.you.hand.concat(top ? [top] : []) : this.you.graveyard;   // (T177: 'hand' / 'hand_top' free once a turn)
       for (const o of pool) {
         if (o.def.isLand || !k.test(o.def) || (k.objTest && !k.objTest(o, this, k.src))) continue;
         const keys = k.perType ? [...o.def.types].filter(t => PERMANENT_TYPE_SET.has(t)).map(t => 'cf' + k.id + ':' + t) : k.once ? ['cf' + k.id] : [];
         const key = keys.find(x => src.used[x] !== this.turnKey);
         if (keys.length && !key) continue;
-        const info = this.castable(o, k.life ? 'free' : 'hand');
+        const info = this.castable(o, k.life || k.free ? 'free' : 'hand');
         if (!info) continue;
         if (k.exileAfter) info.exileAfter = true;                          // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess)
         if (k.life && (this.isHuman ? this.you.life < (o.def.mv || 0) : this.you.life <= o.def.mv + 8)) continue;   // (T29: the person may pay down to 0, 119.4; the AI keeps a margin)

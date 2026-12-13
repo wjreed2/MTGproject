@@ -496,10 +496,22 @@ function castRider(dt, kinds) {
   return { castCounters: { [m[5]]: 1 }, castCountersType: m[1] || null };
 }
 
+// T177: "Once during each of your turns, you may cast <a spell | an <kinds> spell> from your hand [or the top of your library]
+// without paying its mana cost" (One with the Multiverse, Zaffai and the Tempests): a standing permission, once in each of your
+// turns (one use whichever zone it came from), free (Game#castFromOptions zone 'hand' / 'hand_top', st.free)
+function onceFree(at) {
+  const m = /^once during each of your turns, you may cast (?:a|an) (?:([a-z]+(?: or [a-z]+)*) )?spell from your hand( or the top of your library)? without paying its mana cost\.?$/.exec(String(at || '').trim());
+  if (!m) return null;
+  const words = m[1] ? m[1].split(' or ') : null;
+  if (words && !words.every(x => ['creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'noncreature', 'permanent'].includes(x))) return null;
+  return { kind: 'cast_from', zone: m[2] ? 'hand_top' : 'hand', once: true, yourTurn: true, free: true, words };
+}
+
 // ── standing permissions (statics of permanents): rules.js classifyStatic reads rd.st ──
 function staticOf(w, at, dt) {
   const t = w || at;
   let m;
+  { const of = onceFree(at); if (of) return of; }
   if (/^you may play lands from your graveyard\.?$/.test(t)) return { kind: 'lands_from_graveyard' };
   if ((m = /^you may play ([a-z]+?)(?:s| lands) from your graveyard\.?$/.exec(t)) && m[1] !== 'land') return { kind: 'cast_from', zone: 'graveyard', lands: true, landsOwn: true, words: [], landSub: m[1] };
   { const tq = topQualified(t, at); if (tq && !tq.unread) return tq; }
@@ -682,4 +694,4 @@ function parse(def) {
   for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities', 'cmdAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walk(a.effects, a, def); }
 }
 
-module.exports = { parse, read, of, durOf, CHOOSE_GY_CAST, CONTROLLER_MANIFESTS };
+module.exports = { parse, read, of, durOf, onceFree, CHOOSE_GY_CAST, CONTROLLER_MANIFESTS };
