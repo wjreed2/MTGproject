@@ -602,6 +602,7 @@ function readReduction(e, a, def) {
       if (host) return { scope: 'ability', by: 'equip_target', host, n: +q[2] }; } }
   const m = ABILITY_KIND.exec(EQUIP_ALT(trim(text || at)));   // ("Equip costs you pay cost {1} less.", Auriok Steelshaper: the same cut)
   if (m) return { scope: 'ability', by: 'activated', kind: m[1].toLowerCase(), n: +m[2] };
+  { const mo = /^equip abilities you activate of other equipment cost \{(\d+)\} less to activate\.?$/i.exec(trim(text || at)); if (mo) return { scope: 'ability', by: 'activated', kind: 'equip', n: +mo[1], other: true }; }   // T201: Bladehold War-Whip (Game#abilityCut skips its own equip)
   // "Activated abilities of creatures [you control] cost {2} less to activate. This effect can't reduce the mana in that cost
   // to less than one mana." (Training Grounds, Heartstone): Game#groupAbilityCut, on each activation of such an ability
   // (Forensic Gadgeteer: artifacts, the same floor; Blossoming Tortoise: lands, no floor — the generic mana may go to {0})

@@ -7523,7 +7523,7 @@ class Game {
     let cost = parseCost(c.mana);
     if (rd.equip && (a.effects || []).some(e => e.op === 'attach')) {
       const fr = this.equipFreeNow(); if (fr) { cost.generic = 0; cost.pips = []; X({ forge: fr }); }
-      else cost.generic = Math.max(0, cost.generic - this.abilityCut('equip'));
+      else cost.generic = Math.max(0, cost.generic - this.abilityCut('equip', obj));
     }
     // K4 power-up: "Reduce the cost by its mana cost if it entered this turn": its generic part off the generic, each coloured
     // or hybrid symbol off one equal symbol (a symbol the cost lacks reduces nothing, 118.7c)
@@ -8260,7 +8260,7 @@ class Game {
   loyKey() { return this.table && this.table.active && this.table.active !== this ? 'at:' + this.table.turnId() : this.turnKey; }
   /** T18: "You may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an
    *  instant" (an emblem's words, read by read/grant_ability.js instantLoyalty): legal.js offers them at instant speed. */
-  instantLoyalty(obj) { return (this.emblems || []).some(em => GA.instantLoyalty(em.text)) || !!(obj && obj.def && !obj.neutered && RS.rdr(obj.def).selfInstantLoyalty); }   // T32: Teferi, Master of Time (its own)
+  instantLoyalty(obj) { const v = obj && obj.def && !obj.neutered ? RS.rdr(obj.def).selfInstantLoyalty : null; return (this.emblems || []).some(em => GA.instantLoyalty(em.text)) || (v === 'entered' ? obj.enteredTid === (this.table ? this.table.turnId() : this.turnKey) : !!v); }   // T32: Teferi, Master of Time (its own); T201 'entered': The Wandering Emperor, the turn it entered   // T32: Teferi, Master of Time (its own)
   /** Loyalty abilities this planeswalker could use now (one per turn, at sorcery speed). */
   /** T133: the loyalty abilities this planeswalker has now: its printed ones and those an Aura on it gives ('Enchanted planeswalker
    *  has "[+1]: …"', read/grant_ability.js grant_loyalty; the planeswalker's controller activates them, 113.6). One record per
@@ -8447,9 +8447,9 @@ class Game {
     }
     return null;
   }
-  abilityCut(kind) {
+  abilityCut(kind, obj) {
     let n = 0;
-    for (const o of this.bf) if (!o.neutered) for (const k of RA.othersCuts(o.def)) if (k.kind === kind) n += k.n;
+    for (const o of this.bf) if (!o.neutered) for (const k of RA.othersCuts(o.def)) if (k.kind === kind && !(k.other && o === obj)) n += k.n;   // (T201 k.other: "of other Equipment")
     return n;
   }
   handActivatable(obj, rec) {

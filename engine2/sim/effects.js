@@ -3459,6 +3459,8 @@ const OPS = {
               for (const a of (mine.length ? mine : theirs)) for (const b of theirs) if (a !== b && (a.home || g) !== (b.home || g) && share(a, b)) return [a, b];
               return [];
             }
+            // (T201: any two of the kind, anyone's: the pilot's chooseExchangeTwo; a person is asked for both, Shifting Grift)
+            if (g.pilot.chooseExchangeTwo) { const r = g.pilot.chooseExchangeTwo(g, cands, src) || []; return r.length === 2 ? r : []; }
             const mine = cands.filter(o => (o.home || g) === g).sort((a, b) => g.chars(a).power - g.chars(b).power), theirs = cands.filter(o => (o.home || g) !== g).sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power);
             return mine.length && theirs.length ? [mine[0], theirs[0]] : [];
           });
@@ -4678,6 +4680,14 @@ const OPS = {
       if (ctx.announcing) return false;
       if (!o || o.zone !== 'battlefield' || !(o.home || g).isCreature(o)) { g.note('    the target creature is gone: nothing to search for'); return false; }
       ctx.sameTarget = o;
+    }
+    // T201: "Target player shuffles." (Lantern of Insight): the player chosen as it goes on the stack, still a legal target
+    if (rd.form === 'shuffle' && rd.tp) {
+      const p = g.table ? chosenPlayer(g, e, ctx) : { self: true };
+      if (ctx.announcing) return false;
+      const h = p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null);
+      if (!h || !playerLegal(g, p, ctx.src)) { g.note('    the target player is gone or no longer a legal target'); return false; }
+      h.shuffle(h.you.library); h.dirty(); g.note(`    ${h.name} shuffles the library`); return true;
     }
     if (rd.form === 'replace' || ctx.announcing) return false;
     // T101: a later "search … for up to three … instead of two" under a condition (read/search_library.js insteadOfN, Nissa's
@@ -7098,6 +7108,8 @@ const OPS = {
         // T107: {X} / "for each" counted once, as the effect resolves (Kaza: "as this ability resolves"; 608.2h)
         let n = rd.n;
         if (rd.amount) { n = F.quantity(g, e.n, ctx, null); if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'turn cost cut amount: ' + String(e.text || '').slice(0, 120)); return false; } }
+        // (T201, 107.3: "cost {X} less …, where X is …" fixes X for the rest of the ability: "Exile the top X cards", Commander Liara Portyr)
+        if (rd.amount && /\{x\}/i.test(String(e.text || '')) && ctx.x == null) ctx.x = n;
         (g.turnCuts = g.turnCuts || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, next: rd.next, kind: rd.kind, words: rd.spellWords || null, fromExile: !!rd.fromExile, n, from: cardName(ctx) });
         g.note(`    ${rd.next ? 'the next ' : ''}${rd.spellWords || rd.kind ? (rd.spellWords || rd.kind) + ' ' : ''}spell${rd.next ? '' : 's'}${rd.fromExile ? ' cast from exile' : ''} cast this turn: {${n}} less`);
         return true;

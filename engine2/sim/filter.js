@@ -193,7 +193,7 @@ function interpretText(text) {
   // "Whenever you cast a kicked spell": it was cast with its kicker paid (Game#cast records the times on obj.kicked).
   eat(/\bkicked\b/g, (g, o) => (o.kicked || 0) > 0);
   eat(/\b(?:up to )?x target\b/g, null);   // "Tap X target creatures": the count is the effect's
-  eat(/\b(?:that )?you don'?t own\b/g, (g, o) => !!(o.stolen || (o.ownerCard && o.ownerCard.h && o.ownerCard.h !== (o.home || g))));   // T20: a permanent another player owns (Arvinox: a stand-in, Game#borrow)
+  eat(/\b(?:(?:that )?you|but) don'?t own\b/g, (g, o) => !!(o.stolen || (o.ownerCard && o.ownerCard.h && o.ownerCard.h !== (o.home || g))));   // T20: a permanent another player owns (Arvinox: a stand-in, Game#borrow)
   eat(/\b(?:that (?:was|were) )?put there from (?:their|your|its owner'?s|that player'?s) library this turn\b/g, (g, o) => !!o.fromLibTurn && o.fromLibTurn === (g.table ? g.table.turnId() : g.turnKey));   // T20 (Captain N'ghathrod)
   // T20: "target creature that has an activated ability with {T} in its cost" (Magewright's Stone): mana abilities are activated abilities too (605.1a)
   eat(/\b(?:that |which )?(?:has|have) an activated ability with \{t\} in its cost\b/gi, (g, o) => ['activated', 'manaAbilities'].some(k => (o.def[k] || []).some(r => { const a = r && (r.a || r); return !!(a && ((a.cost && a.cost.tap) || /^\{T\}|, \{T\}[,:]/.test(String(a.text || '')))); })));
@@ -235,7 +235,7 @@ function interpretText(text) {
   eat(/\battacks a player\b/g, (g, o) => !!o.attacking && !!o.defending && !!o.defending.game && !o.defending.pw);
   eat(/\b(attacking|attacks?) (one of )?your opponents (and\/or|or) (a )?planeswalkers? they control\b/g, (g, o) => { const T = g.table; if (!T || !o.defending) return !!o.attacking; return !!o.attacking && o.defending.turn === T.turnId() && !!o.defending.game && o.defending.game !== g; });
   for (const w of ['enchantment', 'planeswalker', 'instant', 'sorcery']) eat(new RegExp('\\bnon-?' + w + '\\b', 'g'), (g, o) => !o.def.types.has(w));
-  { const xm = /\bwith (power|toughness) x or less,? where x is the number of ([a-z]+?)s? you control\b/.exec(rest);
+  { const xm = /(?:\bwith |^\s*)(power|toughness) x or less,? where x is the number of ([a-z]+?)s? you control\b/.exec(rest);   // (T201: "with" may be left off: Go-Shintai of Hidden Cruelty)
     if (xm) { preds.push((g, o) => g.chars(o)[xm[1]] <= g.bf.filter(x => x.def.subLc.includes(xm[2]) || x.def.types.has(xm[2])).length); rest = rest.replace(xm[0], ' '); } }
   // RF3 (who, 115 / 601.2c): "that player controls" / "they control" is ONE player's: the player the ability is about when
   // there is one (g.thatBound: the trigger's player, the chosen / targeted player; effects.js announce and runList set it),
@@ -394,8 +394,9 @@ function interpretText(text) {
     const all = [...it.ctx.picked.values()].flat();
     return all.length === 1 && (src && /single creature you control/.test(key) ? all[0].home === g && g.isCreature(all[0]) : all[0] === src);
   });                                                     // what is left of the cards just looked at          // who chooses, not what qualifies
-  if (/\bwith toughness greater than its power\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.toughness > ch.power; }); rest = rest.replace(/\bwith toughness greater than its power\b/, ' '); }
-  if (/\bwith power greater than its toughness\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.power > ch.toughness; }); rest = rest.replace(/\bwith power greater than its toughness\b/, ' '); }
+  // (T201: the data may keep it without "with": Doran, Besieged by Time's "Each creature spell you cast with toughness greater than its power")
+  if (/(?:\bwith |^)toughness greater than its power\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.toughness > ch.power; }); rest = rest.replace(/(?:\bwith |^)toughness greater than its power\b/, ' '); }
+  if (/(?:\bwith |^)power greater than its toughness\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.power > ch.toughness; }); rest = rest.replace(/(?:\bwith |^)power greater than its toughness\b/, ' '); }
   // T96: "without flying or islandwalk" (Stormtide Leviathan: none of them), and a keyword left alone ("Creature spells with
   // flying you cast cost {1} less", Warden of Evos Isle; "with" is a neutral word)
   const KW96 = '(?:flying|haste|defender|reach|trample|vigilance|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|islandwalk|swampwalk|forestwalk|mountainwalk|plainswalk)';
@@ -947,6 +948,8 @@ function ownAmount(g, r, ctx) {
   if (r.t22) {
     const all = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
     if (r.count === 'attackingYou') return all.reduce((k, h) => k + h.bf.filter(o => o.attacking && h.isCreature(o) && h.attackPlan && (p => p && (p.game === g || p === g))(h.attackPlan.get(o))).length, 0);
+    if (r.count === 'beingAttacked') { const T = g.table, ag = g.combat ? g : T && T.active && T.active.combat ? T.active : null; if (!ag) return 0; return new Set(ag.combat.attackers.filter(o => o.zone === 'battlefield' && o.attacking && o.defending && o.defending.game && !(ag.walkerPlan && ag.walkerPlan.has(o))).map(o => o.defending.game)).size; }   // T201
+    if (r.count === 'moreThanYou') { const k = h => h.bf.filter(o => o.zone === 'battlefield' && (r.noun === 'creature' ? h.isCreature(o) : o.def.types.has(r.noun))).length; const mine = k(g); return all.filter(h => h !== g && k(h) >= mine + r.by).length; }   // T201
     if (r.count === 'diedCounters') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o) return null; const cs = o.zone === 'battlefield' ? o.counters : o.lastCounters; return Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }
     if (r.count === 'excessWay') return ctx && ctx.excessDealt != null ? ctx.excessDealt : 0;
     if (r.count === 'toGyWay') return ctx && ctx.toGyWay != null ? ctx.toGyWay : 0;

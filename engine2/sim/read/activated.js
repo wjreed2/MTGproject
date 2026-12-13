@@ -529,6 +529,9 @@ function othersCuts(d) {
     if (e.op !== 'cost_reduction') continue;
     const m = /^(equip|cycling|boast|exhaust|ninjutsu) abilities you activate cost \{(\d+)\} less to activate\.?$/i.exec(String(e.text || rec.a.text || '').trim().replace(/^equip costs you pay cost (\{\d+\}) less\.?$/i, 'equip abilities you activate cost $1 less to activate.'));   // (Auriok Steelshaper's words)
     if (m) out.push({ kind: m[1].toLowerCase(), n: +m[2] });
+    // T201: "Equip abilities you activate of other Equipment cost {1} less to activate" (Bladehold War-Whip): not its own equip
+    const mo = /^equip abilities you activate of other equipment cost \{(\d+)\} less to activate\.?$/i.exec(String(e.text || rec.a.text || '').trim());
+    if (mo) out.push({ kind: 'equip', n: +mo[1], other: true });
   }
   return (d._actCuts = out);
 }

@@ -326,6 +326,7 @@ function pickWords(s, rd) {
     const z = zoneOf(m[1]); rd.to = z.to; rd.tapped = !!z.tapped; rd.rest = null; return rd;
   }
   if (/^(?:you may )?shuffle your library$/.test(s)) { rd.form = 'shuffle'; return rd; }
+  if (/^target player shuffles(?: their library)?$/.test(s)) { rd.form = 'shuffle'; rd.tp = true; return rd; }   // T201: Lantern of Insight (that player's own library)
   if (/^if you search your library this way, shuffle$/.test(s)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
   // T138: "Reveal cards from the top of your library until you reveal two land cards. Put those land cards onto the battlefield
   // tapped and the rest on the bottom of your library in a random order" (Skyserpent Seeker, U.S.S. Voyager): the cards the
@@ -384,7 +385,8 @@ function restOf(t, rd) {
   // condition replaces the pick before it (effects.js run: RB.insteadOf); this pick itself is the plain one
   if (s === 'instead') { rd.rest = null; return rd; }
   let m;
-  if ((m = /^and (?:put )?the rest (?:on the bottom of your library in (a random|any) order|into your graveyard|into your hand)$/.exec(s))) { rd.rest = m[1] ? (m[1] === 'a random' ? 'bottom_random' : 'bottom_any') : /graveyard/.test(s) ? 'graveyard' : 'hand'; return rd; }
+  // (T201: or the next sentence, glued on by the data: ". Put the rest on the bottom of your library in any order", Adventurous Impulse)
+  if ((m = /^(?:and (?:put )?|\.\s*put )the rest (?:on the bottom of your library in (a random|any) order|into your graveyard|into your hand)$/.exec(s))) { rd.rest = m[1] ? (m[1] === 'a random' ? 'bottom_random' : 'bottom_any') : /graveyard/.test(s) ? 'graveyard' : 'hand'; return rd; }
   rd.unread = 'pick, then: ' + s.slice(0, 50);
   return rd;
 }

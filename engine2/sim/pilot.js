@@ -1931,6 +1931,13 @@ function makePilot(options) {
         for (const c of cardsOf(o)) { const d = mine ? (c.def.mv || 0) - pv : pv - (c.def.mv || 0); if (d > gain) { gain = d; best = [o, c]; } } }
       return best || [];
     },
+    /** T201: "exchange control of two target <kind>" with no other words (Shifting Grift, Switcheroo): your weakest for an
+     *  opponent's strongest; none of yours, no exchange worth making. */
+    chooseExchangeTwo(g, cands, src) {
+      const pw = o => { const h = o.home || g; return h.isCreature(o) ? h.chars(o).power : (o.def.mv || 0); };
+      const mine = cands.filter(o => (o.home || g) === g).sort((a, b) => pw(a) - pw(b)), theirs = cands.filter(o => (o.home || g) !== g).sort((a, b) => pw(b) - pw(a));
+      return mine.length && theirs.length ? [mine[0], theirs[0]] : [];
+    },
     chooseOkoExchange(g, own, opposing, src) {
       const a = this.chooseOwnTargets(g, own, 1, { op: 'gain_control', src });
       const b = this.chooseEnemyTargets(g, opposing, 1, 'gain_control');

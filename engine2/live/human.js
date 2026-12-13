@@ -369,6 +369,12 @@ function makeHumanPilot(D) {
       const c = cs.length === 1 ? cs[0] : (D.choose({ what: 'swap_card', text: `${src ? src.def.name + ': c' : 'C'}hoose a card in ${(p.home || g).name}'s graveyard to return`, cands: cs, min: 1, max: 1, dflt: [cs[0]], source: src }) || [])[0];
       return c ? [p, c] : [];
     },
+    chooseExchangeTwo(g, cands, src) {
+      // any two of them, anyone's (701.12b: two under one controller exchange nothing)
+      if (cands.length < 2) return [];
+      const dflt = ai.chooseExchangeTwo(g, cands, src);
+      return D.choose({ what: 'targets', purpose: 'gain_control', text: `${src ? src.def.name + ': c' : 'C'}hoose two targets to exchange control of`, cands, min: 2, max: 2, dflt: dflt.length === 2 ? dflt : cands.slice(0, 2), source: src || null });
+    },
     chooseOkoExchange(g, own, opposing, src) {
       if (!own.length || !opposing.length) return [];
       const a = this.chooseOwnTargets(g, own, 1, { op: 'gain_control', src });
