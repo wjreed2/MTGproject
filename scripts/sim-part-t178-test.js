@@ -17,6 +17,13 @@
 //    player copies it and may choose new targets for the copy" (a turn-long trigger source, effects.js): Bonus Round.
 //  - read/exile.js form 'evt_spell': "copy it, then exile the spell you cast with four time counters on it" (the cast trigger's spell
 //    leaves the stack; read/copy_spell.js reads the copy as 'copy it'): Taigam, Master Opportunist.
+//  - read/trigger_attack.js watch 'own_attack_trigger' + read/copy_spell.js: "Whenever a creature you control attacking causes a
+//    triggered ability of that creature to trigger, put a quest counter ... you may copy that ability" (Game#_emit queues the watcher
+//    beside each such trigger instance; evt.watch names the trigger on the stack): Firebender Ascension.
+//  - read/play_from_zone.js form 'top_turn': "until end of turn, you may look at the top card ... and you may play cards from the top of
+//    your library. If you cast a spell this way, pay life equal to its mana value" (Game#rules castFrom via g.topTurn): Gwenom.
+//  - a trigger that works from exile ("if this card is exiled": read/branch.js self_in_exile, cards.js rec.ex, Game#_refresh) and
+//    read/play_from_zone.js pool 'self_exile' ("put it onto the battlefield attacking"): Senu, Keen-Eyed Protector.
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e; person-seat
 // rows (me human) where the rules give a choice.
 const path = require('path');
@@ -214,6 +221,80 @@ row('Taigam: another player\'s second spell is not copied', (H, a, d, e, L) => {
   H.cast(d + ':Raise the Alarm', { keepTurn: true }); H.cast(d + ':Divination', { keepTurn: true });
   check(L + ': Divination resolved to d\'s graveyard', H.G(d).you.graveyard.some(o => o.def.name === 'Divination') && !H.G(d).you.exile.some(o => o.def.name === 'Divination'));
   noGap(H, L);
+});
+// ── Firebender Ascension: a trigger my attacking creature's attack caused adds a quest counter; at four or more, it is copied ──
+row('Firebender Ascension: with three quest counters, Hellrider attacking: the fourth counter and a copy of Hellrider\'s trigger (5 to d)', (H, a, d, e, L) => {
+  const fa = H.put(a + ':Firebender Ascension'); fa.counters = { quest: 3 };
+  H.put(a + ':Hellrider');
+  H.turn(a, { attack: [[a + ':Hellrider', d]] });
+  check(L + ': four quest counters', fa.counters.quest === 4, fa.counters);
+  check(L + ': d took 3 combat + 1 + 1 (the copy)', H.G(d).you.life === 35, H.G(d).you.life);
+  check(L + ': e untouched', H.G(e).you.life === 40);
+  noGap(H, L);
+});
+row('Firebender Ascension: with no counters, one counter and no copy; another player\'s attacker adds none', (H, a, d, e, L) => {
+  const fa = H.put(a + ':Firebender Ascension');
+  H.put(a + ':Hellrider');
+  H.turn(a, { attack: [[a + ':Hellrider', d]] });
+  check(L + ': one quest counter', (fa.counters || {}).quest === 1, fa.counters);
+  check(L + ': d took 3 + 1', H.G(d).you.life === 36, H.G(d).you.life);
+  H.put(d + ':Hellrider');
+  H.turn(d, { attack: [[d + ':Hellrider', e]] });
+  check(L + ': d\'s attack: still one counter', (fa.counters || {}).quest === 1, fa.counters);
+  noGap(H, L);
+});
+person('Firebender Ascension: the person may decline the copy', (H, L) => {
+  const fa = H.put('me:Firebender Ascension'); fa.counters = { quest: 3 };
+  H.put('me:Hellrider');
+  H.ans.may = false; H.ans.may_copy = false;
+  H.turn('me', { attack: [['me:Hellrider', 'op']] });
+  const q = H.asked.find(x => /copy/i.test(x) && /Hellrider|ability/i.test(x));
+  check(L + ': asked whether to copy', !!q, H.asked);
+  check(L + ': declined: op took 3 + 1', H.G('op').you.life === 36, H.G('op').you.life);
+});
+// ── Gwenom, Remorseless: after it attacks, cards on top of my library are playable this turn, spells paid with life ──
+row('Gwenom: after attacking, the top card (Hill Giant) is cast for 4 life, not mana; not before, not by others, not next turn', (H, a, d, e, L) => {
+  H.put(a + ':Gwenom, Remorseless');
+  const g = H.G(a), top = n => { const c = H.find(a + ':' + n, ['library', 'hand']); g.move(c, 'library'); g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(c); return c; };
+  top('Hill Giant'); g.dirty();
+  check(L + ': before attacking: not offered', !g.castFromOptions().some(o => o.obj.def.name === 'Hill Giant'));
+  let opt = null, life0 = null, cast = false, otherOpt = null;
+  H.turn(a, { attack: [[a + ':Gwenom, Remorseless', d]], main2: () => {
+    top('Hill Giant'); g.dirty(); g.you.pool.length = 0; opt = g.castFromOptions().find(o => o.obj.def.name === 'Hill Giant');
+    const dd = H.G(d), c2 = H.find(d + ':Hill Giant', ['library', 'hand']); dd.move(c2, 'library'); dd.you.library.splice(dd.you.library.indexOf(c2), 1); dd.you.library.unshift(c2); dd.dirty(); otherOpt = dd.castFromOptions().some(o => o.obj.def.name === 'Hill Giant');
+    if (opt) { life0 = g.you.life; opt.mark(); g.cast(opt.obj, opt.info); H.settle(); cast = true; }
+  } });
+  check(L + ': offered after the attack trigger', !!opt);
+  check(L + ': cast: Hill Giant on the battlefield', cast && H.bf(a).some(n => /^Hill Giant/.test(n)), H.bf(a));
+  check(L + ': paid 4 life', life0 != null && life0 - g.you.life === 4, [life0, g.you.life]);
+  check(L + ': d gets no such permission', otherOpt === false);
+  top('Isamaru, Hound of Konda'); H.t.round++; for (const x of H.t.games) x.dirty();
+  check(L + ': next turn: not offered', !g.castFromOptions().some(o => o.obj.def.name === 'Isamaru, Hound of Konda'));
+  noGap(H, L);
+});
+// ── Senu, Keen-Eyed Protector: from exile, when my legendary creature attacks unblocked, it returns attacking ──
+row('Senu: exiled by its own cost, it comes back attacking beside my unblocked legendary Isamaru (d takes 4)', (H, a, d, e, L) => {
+  const sn = H.put(a + ':Senu, Keen-Eyed Protector'); H.put(a + ':Isamaru, Hound of Konda');
+  check(L + ': {T}, exile: gain 2', !!H.activate(a + ':Senu, Keen-Eyed Protector', 0) && sn.zone === 'exile' && H.G(a).you.life === 42, [sn.zone, H.G(a).you.life]);
+  H.turn(a, { attack: [[a + ':Isamaru, Hound of Konda', d]] });
+  check(L + ': Senu on the battlefield', sn.zone === 'battlefield' && H.G(a).bf.includes(sn), sn.zone);
+  check(L + ': d took 2 + 2', H.G(d).you.life === 36, H.G(d).you.life);
+  check(L + ': e untouched', H.G(e).you.life === 40);
+  noGap(H, L);
+});
+row('Senu: not for a nonlegendary attacker, not while on the battlefield, not for another player\'s legendary attacker', (H, a, d, e, L) => {
+  const sn = H.put(a + ':Senu, Keen-Eyed Protector'); H.put(a + ':Hill Giant');
+  H.activate(a + ':Senu, Keen-Eyed Protector', 0);
+  H.turn(a, { attack: [[a + ':Hill Giant', d]] });
+  check(L + ': Hill Giant attacking: Senu stays exiled', sn.zone === 'exile', sn.zone);
+  H.put(d + ':Isamaru, Hound of Konda');
+  H.turn(d, { attack: [[d + ':Isamaru, Hound of Konda', e]] });
+  check(L + ': d\'s Isamaru attacking: Senu stays exiled', sn.zone === 'exile', sn.zone);
+  const H2 = mk({ me: ALL, op: ALL, op2: ALL }, { ai: true, cards });
+  const s2 = H2.put(a + ':Senu, Keen-Eyed Protector'); H2.put(a + ':Isamaru, Hound of Konda');
+  H2.turn(a, { attack: [[a + ':Isamaru, Hound of Konda', d]] });
+  check(L + ': on the battlefield (not exiled): nothing', s2.zone === 'battlefield' && !s2.attacking && H2.G(d).you.life === 38, [s2.attacking, H2.G(d).you.life]);
+  noGap(H, L); noGap(H2, L + ' (on the battlefield)');
 });
 person('Echoing Deeps: the person is offered the land cards of every graveyard and may decline', (H, L) => {
   H.G('op').move(H.find('op:Ancient Tomb'), 'graveyard'); H.G('op2').move(H.find('op2:Hill Giant'), 'graveyard');

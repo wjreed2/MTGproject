@@ -151,6 +151,10 @@ function classify(e, rd, w0, a, def) {
   // the branch's the data put this under (its condition); the copy is ours
   if (/^if they don'?t, /.test(w) && a && (a.effects || []).some(b => b && b.op === 'branch' && (b.sub || []).includes(e) && /\bmay pay (?:\{[^}]+\})+\. if they don'?t$/i.test(String((b.condition && b.condition.text) || '').trim()))) w = w.replace(/^if they don'?t, /, '');
   w = w.replace(/^(?:then|and|and then),? /, '').replace(/^instead /, '').replace(/ instead$/, '');
+  // T178: "Then if it has four or more quest counters on it, you may copy that ability" (Firebender Ascension): the condition is
+  // the branch's own (the data's branch around this effect), not part of the copy
+  { const bc = /^(?:then )?(if [^,]+), ((?:you may )?copy .+)$/.exec(w);
+    if (bc && a && (a.effects || []).some(x => x && x.op === 'branch' && (x.sub || []).includes(e) && lc(x.condition && x.condition.text).replace(/\.$/, '').trim() === bc[1])) w = bc[2]; }
   if (/^you may /.test(w)) { rd.may = true; w = w.replace(/^you may /, ''); }
   // T26: "That player may copy this spell" (Chain of Smog: the target player), "If the player does, they may copy this spell"
   // (Chain of Vapor: the player the step before named, who did it): that player copies it and chooses the copy's new target

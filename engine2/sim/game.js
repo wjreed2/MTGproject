@@ -319,6 +319,7 @@ class Game {
     const c = this._cache = { epoch: this.epoch, chars: new Map(), cont: null, sources: null, trig: null, statics: null };
     c.trig = this.bf.filter(o => o.def.triggers.length);
     for (const o of this.you.graveyard) if (o.def.hasGyTrigger) c.trig.push(o);
+    for (const o of this.you.exile) if (o.def.hasExTrigger && !o.faceDown && !o.exiledFaceDown) c.trig.push(o);   // T178: a trigger that works from exile (Senu, cards.js rec.ex)
     c.statics = this.bf.filter(o => o.def.statics.length);
     // Eminence: a commander's "as long as it is in the command zone or on the battlefield" abilities.
     const cmd = this.commander;
@@ -795,6 +796,8 @@ class Game {
     }
     if (r.tokenMult > 64 || r.proliferateMult > 8) this.skip('(kernel)', 'token/counter/proliferate multiplier capped (64/64/8)');
     r.tokenMult = Math.min(r.tokenMult, 64); r.creatureTokenMult = Math.min(r.creatureTokenMult, 64); r.proliferateMult = Math.min(r.proliferateMult, 8);
+    // T178: a turn-long "you may play cards from the top of your library" an ability made (Gwenom: effects.js top_turn)
+    if (this.topTurn && this.topTurn.key === (this.table ? this.table.turnId() : this.turnKey)) { const tt = this.topTurn; r.castFrom.push({ kind: 'cast_from', zone: 'library', lands: tt.lands, words: null, life: tt.life, src: tt.src || { def: { name: 'top' }, used: {} }, id: 'topTurn', test: () => true, objTest: null, landTest: null }); if (tt.lands) r.landsFromTop = true; }
     return r;
   }
   /**
@@ -3240,7 +3243,7 @@ class Game {
         if (rdA) {
           if (rdA.unread) { if (event === tr.event) this.skip(src.def.frontName || src.def.name, 'attack trigger not read: ' + rdA.unread); continue; }
           if (!rdA.hear.includes(event)) continue;
-          if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(src.emblem && event === 'attack')) continue;   // T30: a player's trigger for a while (Summon: Leviathan) hears attacks
+          if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(src.emblem && event === 'attack') && !(rec.ex && src.zone === 'exile')) continue;   // (T178: an exile trigger, Senu)   // T30: a player's trigger for a while (Summon: Leviathan) hears attacks
           if (!TATK.fits(this, rdA, evt, src, F, event)) continue;
           if (tr.once_each_turn && !rdA.first && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
@@ -3351,10 +3354,20 @@ class Game {
         }
         // An ability that works from the graveyard ("return this card from your graveyard…") does not work anywhere else.
         if (rec.gy && src.zone !== 'graveyard') continue;
+        if (rec.ex ? src.zone !== 'exile' : (src.zone === 'exile' && src !== extra && src.def.hasExTrigger)) continue;   // T178: only its exile triggers work there (Senu); a card that just left for exile still hears its own leaving
         if (rec.once) { if (rec.fired) continue; rec.fired = true; }     // T16: "when you next … this turn": it triggers only once (603.7c)
         this.queue.push({ src, rec, evt });
         if (rdCt) for (let i = TCTR.times(rdCt, evt); i > 1; i--) this.queue.push({ src, rec, evt });   // P31e: 'a +1/+1 counter is put': once per counter
         if ((event === 'attack' || event === 'you_attack') && onBf) for (let i = (evt.controller !== 'opp' ? this.rules().attackTrigExtra || 0 : 0) + (this.rules().attackTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });
+        // T178: "Whenever a creature you control attacking causes a triggered ability of that creature to trigger" (Firebender
+        // Ascension, read/trigger_attack.js watch): once for each trigger instance of your attacking creature its attack caused
+        if (event === 'attack' && onBf && evt.controller !== 'opp' && evt.obj === src && this.isCreature(src) && !evt.watch) {
+          const inst = this.queue.filter(q => q.src === src && q.rec === rec && q.evt === evt).length;
+          for (const w of this.bf) if (!w.neutered && !w.phasedOut) for (const wr of w.def.triggers || []) {
+            const v = wr.a && wr.a.trigger && wr.a.trigger.event === 'attack' && !wr.keyword ? TATK.read(wr, w.def) : null;
+            if (v && v.watch === 'own_attack_trigger') for (let i = 0; i < inst; i++) this.queue.push({ src: w, rec: wr, evt: { event: 'attack', obj: src, controller: 'you', watch: { src, rec } } });
+          }
+        }
         // Veyran: an instant or sorcery you cast makes your permanents' triggers happen again.
         if (event === 'cast_spell' && onBf && CS.extraFits(this, evt)) for (let i = this.rules().spellTrigExtra || 0; i > 0; i--) this.queue.push({ src, rec, evt });
         // Harmonic Prodigy, Wizard's Staff, Delney: this source's triggers happen again.

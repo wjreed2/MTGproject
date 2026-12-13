@@ -5450,6 +5450,14 @@ const OPS = {
         g.note(`    may ${rd.verb} ${pool.map(o => o.def.name).join(', ')} from the graveyard this turn`);
         return true;
       }
+      case 'top_turn': {
+        // T178 (Gwenom): until end of turn, play cards from the top of your library (spells paid with life when rd.life)
+        if (ctx.announcing) return false;
+        g.topTurn = { key: g.table ? g.table.turnId() : g.turnKey, life: !!rd.life, lands: !!rd.lands, src: ctx.src };
+        g.dirty();
+        g.note(`    until end of turn, may play cards from the top of the library${rd.life ? ' (spells paid with life)' : ''}`);
+        return true;
+      }
       case 'gy_turn_all': {
         // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will): this turn
         if (ctx.announcing) return false;
@@ -5694,7 +5702,9 @@ const OPS = {
         // (no table, no stack: a goldfish game's spell being cast is the event's object, still on the stack)
         let it = !T ? (ev.obj && ev.obj.zone === 'stack' ? { kind: 'spell', g, obj: ev.obj, ctx: {} } : null) : T.stack.find(x => (ev.obj && x.obj === ev.obj && x.kind === 'spell') || (ev.itemCtx && x.ctx === ev.itemCtx));
         // an ability just activated (Rings of Brighthearth, Illusionist's Bracers): the newest ability of that source on the stack
-        if (!it && rd.abilities && T) it = T.stack.slice().reverse().find(x => x.kind === 'ability' && x.g === g && !x.manaAbility && (!ev.obj || x.src === ev.obj) && x.ctx !== ctx);
+        // T178: "copy that ability" of a trigger the watcher heard (Firebender Ascension, evt.watch): that trigger on the stack only
+        if (!it && T && ev.watch) it = T.stack.slice().reverse().find(x => x.kind === 'ability' && x.q && x.q.rec === ev.watch.rec && x.q.src === ev.watch.src) || null;
+        else if (!it && rd.abilities && T) it = T.stack.slice().reverse().find(x => x.kind === 'ability' && x.g === g && !x.manaAbility && (!ev.obj || x.src === ev.obj) && x.ctx !== ctx);
         if (it && cpFits(Object.assign({}, rd, { ctl: null }), it, g)) items = [it];
       }
     }
@@ -9534,6 +9544,16 @@ function putOf(g, e, ctx, rd, f) {
     if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
     if (rd.shuffle) { g.shuffle(g.you.library); g.dirty(); }
     return picks.length > 0;
+  }
+  if (rd.pool === 'self_exile') {
+    // T178 (Senu): the trigger's own card, still in exile, onto the battlefield [attacking: 508.4, never declared]
+    const o = ctx.src;
+    if (!o || o.zone !== 'exile' || !g.you.exile.includes(o)) return false;
+    g.move(o, 'battlefield', { tapped });
+    if (o.zone !== 'battlefield') return false;
+    g.note(`    put ${o.def.name} onto the battlefield${rd.attacking ? ' attacking' : ''}`);
+    if (rd.attacking && g.combat && g.isCreature(o)) attackAs(g, o, null, ctx);
+    return true;
   }
   if (rd.pool === 'exiled_way') {
     // "Put all permanent cards exiled this way onto the battlefield" (Deep Space 9): only the cards this effect exiled.
