@@ -48,8 +48,9 @@ function readPerm(s) {
   for (const w of m[2].split(/\s+/)) {
     if (w === 'or') { or = true; continue; }
     if (w === 'nonbasic') { p.nonbasic = true; continue; }
+    if (w === 'nontoken') { p.nontoken = true; continue; }   // T178 (Deeproot Pilgrimage)
     if (w === 'snow') { p.snow = true; continue; }
-    if (TYPES.has(w)) p.types.push(w); else if (SUBS.has(w)) p.subs.push(w); else return null;
+    if (TYPES.has(w)) p.types.push(w); else if (SUBS.has(w)) p.subs.push(w); else if (/s$/.test(w) && TYPES.has(w.slice(0, -1))) p.types.push(w.slice(0, -1)); else return null;   // (T178: a plural noun after "one or more")
   }
   if (p.subs.length && p.types.length && or) return null;
   if (!p.types.length && !p.subs.length) return null;
@@ -86,6 +87,8 @@ function readHead(text, def, ev) {
     // a pair head of the source itself: "this creature enters or becomes tapped", "this artifact leaves the battlefield or becomes untapped"
     if ((x = new RegExp('^(this [a-z]+|~) (enters|leaves the battlefield) or become?s? ' + word + '$').exec(r))) { rd.self = true; pair(rd, x[2] === 'enters' ? 'etb' : 'ltb', text, def); }
     else if ((x = new RegExp('^(this [a-z]+|~) become?s? ' + word + ' or leaves the battlefield$').exec(r))) { rd.self = true; pair(rd, 'ltb', text, def); }
+    // T178: "one or more nontoken Merfolk you control become tapped" (Deeproot Pilgrimage): once for each batch of them (603.2c)
+    else if ((x = new RegExp('^one or more (.+?) become ' + word + '$').exec(r))) { const p = readPerm('a ' + x[1]); if (!p) return { unread: h }; rd.perm = p; rd.some = true; }
     else if ((x = new RegExp('^(.+?) become?s? ' + word + '(?: or is dealt damage)?$').exec(r))) { if (!readSubj(x[1], rd, def)) return { unread: h }; }   // Cryoshatter: its dealt-damage half is its own trigger (read/trigger_damage.js)
     else return { unread: h };
   }
@@ -138,6 +141,7 @@ function objFits(G, rd, o, src, F) {
   if (p.subs.length && !p.subs.some(s => F.hasSub(H, o, s))) return false;
   if (p.nonbasic && d.supertypes && d.supertypes.has('basic')) return false;
   if (p.snow && !(d.supertypes && d.supertypes.has('snow'))) return false;
+  if (p.nontoken && o.isToken) return false;
   return true;
 }
 /** G: the trigger's controller. */
@@ -153,6 +157,8 @@ function fits(G, rd, evt, src, F, event) {
     if (A !== G) return false;
     if (rd.during === 'untap_step' && !evt.untapStep) return false;
   }
+  // T178: "one or more …": once for the permanents that became tapped together (one Table#settleSeq batch, 603.2c)
+  if (rd.some) { const T = G.table, b = (T ? T.turnId() + ':' + (T.settleSeq || 0) : G.turnKey + ':' + (G.epoch || 0)); src.used = src.used || {}; if (src.used.tapSome === b) return false; src.used.tapSome = b; }
   return true;
 }
 /** The card pass: a permanent at the table that fits, as the event. */

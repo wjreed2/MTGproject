@@ -119,6 +119,7 @@ const READ = [
   [/^(?:if|as long as) (?!(?:a|an|no|one|that|another|each|target|any)\b)(?:this card|this creature|[a-z0-9 ,'-]+?) is in your graveyard(?: with (\w+) or more (creature )?cards above it)?$/, m => ({ k: 'self_in_gy', above: m[1] ? num(m[1]) : null, aboveKind: m[2] ? 'creature' : null })],
   // ---- did / didn't
   [/^if this card is the only creature card in your graveyard$/, () => ({ k: 'self_in_gy', onlyCreature: true })],   // Nether Spirit
+  [/^if this card is (?:exiled|in exile)$/, () => ({ k: 'self_in_exile' })],   // T178: the ability's own card, in exile (Senu: a trigger that works from exile, cards.js rec.ex)
   [/^(if|when) (you do|a player does|they do|that player does|an opponent does)\b/, m => ({ k: 'did', when: m[1] === 'when', who: m[2].split(' ')[0] })],
   // K5: "If the player does / doesn't / can't" (Apathy, Web of Inertia, Woebringer Demon): the player the step before named
   [/^if the player does$/, () => ({ k: 'did', when: false, who: 'that' })],

@@ -122,6 +122,10 @@ function readHead(text, def, ev, keyword) {
   if (/^whenever an opponent attacks with creatures, if two or more of those creatures are attacking you(?: and\/or planeswalkers you control)?,/.test(l)) return { legacy: true, form: 'mangara', n: 1, adj: {} };
   if (/^when you attack enchanted opponent or a planeswalker they control or when they attack you\b|^whenever an opponent attacks with creatures\b|^if .* (?:are|is) attacking\b|^whenever an enchanted creature or enchantment creature you control attacks\b/.test(l))
     return { legacy: true, unread: l.split(/,\s/)[0] };
+  // T178: "Whenever a creature you control attacking causes a triggered ability of that creature to trigger" (Firebender
+  // Ascension): not an attack head of its own (hear none); Game#_emit queues it beside each trigger of your attacking creature
+  // that its attack caused (evt.watch: that creature and that trigger's record; copy_spell 'copy that ability' finds it)
+  if (/^whenever a creature you control attacking causes a triggered ability of that creature to trigger,/.test(l)) return { watch: 'own_attack_trigger', hear: [], n: 1, adj: {}, condRead: true };
   const rd = { n: 1, adj: {} };
   let m;
   // two-event heads: the other half is its own record

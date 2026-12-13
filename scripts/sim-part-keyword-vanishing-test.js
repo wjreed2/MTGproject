@@ -2,7 +2,7 @@
 'use strict';
 // engine2/sim part keyword:vanishing granted (P41, 702.63): "at the beginning of your upkeep, remove a time counter from
 // it; when the last is removed, sacrifice it" — Maelstrom Djinn "put two time counters on it and it gains vanishing".
-// Flesh Duplicate's copy exception ("vanishing 3 if that creature doesn't have vanishing") stays flagged. Real cards.
+// Flesh Duplicate's copy exception ("vanishing 3 if that creature doesn't have vanishing") is the clone's (T178). Real cards.
 
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
@@ -67,8 +67,16 @@ const rdsOf = (n, kw) => { const d = printed(n); return ['statics', 'triggers', 
   check('…the next: the last comes off and it is sacrificed', dj.zone === 'graveyard', dj.zone);
 }
 {
+  // T178: the copy's exception is read by read/copy_permanent.js (except.kwIfNot), not as a bare vanishing grant; played:
+  // a copy of a creature without vanishing has vanishing 3 (three time counters, one off each upkeep)
   const r = rdsOf('Flesh Duplicate', 'vanishing');
-  check('Flesh Duplicate (copy "except it has vanishing 3 if …"): flagged, not a bare vanishing', r.length > 0 && r.every(x => x.unread), r);
+  check('Flesh Duplicate (copy "except it has vanishing 3 if …"): read by the clone, not a bare vanishing', r.length > 0 && r.every(x => !x.unread && x.form === 'read_elsewhere' && x.where === 'clone'), r);
+  const { t, g } = pod(['Flesh Duplicate', 'Maelstrom Djinn']);
+  put(g, 'Maelstrom Djinn');
+  const fd = put(g, 'Flesh Duplicate');
+  check('…enters as Maelstrom Djinn with vanishing and three time counters', fd.def.name === 'Maelstrom Djinn' && fd.def.keywords.has('vanishing') && (fd.counters || {}).time === 3, [fd.def.name, fd.counters]);
+  upkeep(t, g);
+  check('…its upkeep: one comes off', fd.zone === 'battlefield' && fd.counters.time === 2, [fd.zone, fd.counters]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
