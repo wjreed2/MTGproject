@@ -4328,6 +4328,7 @@ class Game {
     const gb = this.gambitNow(o);
     if (gb && p && p.game === gb.by) return false;
     if (p && this.attackBar && this.attackBar.some(b => b.by === p.game && b.turn === this.turnKey)) return false;   // Sandswirl Wanderglyph
+    if (p && this.vowBar && this.vowBar.some(b => b.by === p.game && (b.by.turnSeq || 0) === b.seq)) return false;   // T160: Orzhov Advokist, until that player's next turn
     // A Vow (Vow of Duty): an Aura of that player's on it says it can't attack them.
     if (p && p.game && p.game.bf.some(x => x.attachedTo === o && x.def.isAura && !x.neutered && RS.rdr(x.def).vow)) return false;
     if (p && p.game && p.game.bf.some(x => x.attachedTo === o && !x.def.isAura && !x.neutered && !x.phased && RS.rdr(x.def).vowEquip)) return false;   // T33: Assault Suit
@@ -5642,6 +5643,7 @@ class Game {
       else if (ard.pay === 'exile_gy') { if (this.gyCostCands(ard, obj).length < n) return null; }
       else if (ard.pay === 'return_hand') { if (this.returnCostCands(ard, obj).length < n) return null; }
       else if (ard.pay === 'discard') { if (this.you.hand.filter(o => o !== obj).length < n) return null; }
+      else if (ard.pay === 'cost_x') { if (!this.isHuman && this.costXCands(ard, obj).length < 1) return null; }   // T135: X may be 0 (the AI never casts it for nothing)
       else if (ard.pay === 'pay_life') { if (this.you.life <= n || (this.table && this.table.costBanWhy(this, 'life'))) return null; }
       else if (ard.pay === 'tap_untapped') { if (this.tapCostPicks(ac, obj).length < n) return null; }
       else if (ard.pay === 'reveal') {                                                              // "reveal a Dinosaur card from your hand [or pay {1}]"
@@ -6130,6 +6132,37 @@ class Game {
     }
   }
   /** Graveyard cards that may pay "exile a creature card from your graveyard" (read/cost.js rd.types). */
+  /** T135: what may pay one of an X cost line (read/cost.js cost_x): cards in hand, our graveyard's cards, our permanents. */
+  costXCands(rd, obj) {
+    if (rd.verb === 'discard') return this.you.hand.filter(o => o !== obj);
+    if (rd.verb === 'exile_gy') return this.gyCostCands(rd, obj);
+    const fits = o => o !== obj && o.zone === 'battlefield' && (!rd.types || rd.types.some(t => (t === 'creature' ? this.isCreature(o) : o.def.types.has(t)))) && (!rd.sub || F.hasSub(this, o, rd.sub));
+    if (rd.verb === 'return') return this.bf.filter(fits);
+    if (rd.verb === 'sacrifice') return this.bf.filter(o => fits(o) && !(this.table && this.isCreature(o) && this.table.costBanWhy(this, 'sac')));
+    return [];
+  }
+  /** T135: X chosen as the spell is cast (601.2b: by its controller; the person is asked), then that many paid (601.2h). */
+  payCostX(rd, obj, info) {
+    const cands = this.costXCands(rd, obj), max = cands.length, name = obj.def.name;
+    const dflt = rd.verb === 'exile_gy' ? max : Math.min(max, rd.verb === 'sacrifice' ? 1 : 2);
+    let n = this.pilot.chooseSpellCostX ? +this.pilot.chooseSpellCostX(this, obj, rd.verb, max, dflt) : dflt;
+    n = Math.max(0, Math.min(max, Number.isFinite(n) ? n : dflt));
+    let picks = [];
+    if (n && rd.verb === 'discard' && rd.random) { const h = cands.slice(); for (let j = 0; j < n; j++) picks.push(h.splice(Math.floor(this.rng() * h.length), 1)[0]); }
+    else if (n && rd.verb === 'discard') picks = (this.pilot.chooseDiscard(this, n, obj, { only: o => cands.includes(o) }) || []);
+    else if (n && rd.verb === 'exile_gy') picks = this.pilot.chooseExileFromGraveyard(this, cands, n) || [];
+    else if (n && rd.verb === 'return') picks = (this.pilot.chooseReturnOwn ? this.pilot.chooseReturnOwn(this, cands, n, obj) : null) || [];
+    else if (n && rd.verb === 'sacrifice') picks = this.pilot.chooseSacrifice(this, cands, n, obj) || [];
+    picks = picks.filter((o, i) => cands.includes(o) && picks.indexOf(o) === i).slice(0, n);
+    for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
+    const verb = { discard: rd.random ? 'discards at random' : 'discards', exile_gy: 'exiles from the graveyard', return: 'returns to hand', sacrifice: 'sacrifices' }[rd.verb];
+    this.note(`    ${name}: ${verb} ${n} as its additional cost (X=${n})${picks.length ? ': ' + picks.map(o => o.def.name).join(', ') : ''}`);
+    for (const o of picks) { if (rd.verb === 'discard') this.discard(o); else if (rd.verb === 'exile_gy') this.move(o, 'exile'); else if (rd.verb === 'return') this.move(o, 'hand'); else this.sacrifice(o); }
+    if (rd.verb === 'sacrifice') obj.sacrificedFor = picks[picks.length - 1] || null;
+    if (rd.verb === 'discard') obj.discardedFor = picks.slice();
+    if (rd.verb === 'exile_gy') obj.exiledFor = picks.slice();
+    info.x = n; info.xChosen = true;
+  }
   gyCostCands(rd, obj) { return this.you.graveyard.filter(o => o !== obj && (!rd.types || rd.types.some(t => o.def.types.has(t)))); }
   /** Permanents of ours that may pay "return a land you control to its owner's hand" (Deprive). */
   returnCostCands(rd, obj) { return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && (!rd.types || rd.types.some(t => (t === 'creature' ? this.isCreature(o) : o.def.types.has(t))))); }
@@ -6373,7 +6406,9 @@ class Game {
       if (ard.pay === 'exile_gy') { const cands = this.gyCostCands(ard, obj), picks = (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n); for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); } this.note(`    ${d.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard as its additional cost`); for (const o of picks) this.move(o, 'exile'); obj.exiledFor = picks; continue; }
       if (ard.pay === 'return_hand') { const cands = this.returnCostCands(ard, obj), pick = cands.length > 1 && this.pilot.chooseReturnLand ? this.pilot.chooseReturnLand(this, cands, obj) : cands[0]; if (pick) { this.note(`    ${d.name}: returns ${pick.def.name} to hand as its additional cost`); this.move(pick, 'hand'); } continue; }
       if (ard.pay === 'sacrifice') for (const o of this.pilot.chooseSacrifice(this, F.select(this, ac.what || {}, obj).filter(o => o !== obj), n)) { obj.sacrificedFor = o; this.sacrifice(o); }
+      else if (ard.pay === 'discard' && ard.random) { obj.discardedFor = []; const h = this.you.hand.filter(o => o !== obj); for (let j = 0; j < n && h.length; j++) { const o = h.splice(Math.floor(this.rng() * h.length), 1)[0]; this.note(`    ${d.name}: discards ${o.def.name} at random as its additional cost`); this.discard(o); obj.discardedFor.push(o); } }   // T135
       else if (ard.pay === 'discard') { obj.discardedFor = []; for (const o of this.pilot.chooseDiscard(this, n, obj)) { this.discard(o); obj.discardedFor.push(o); } }
+      else if (ard.pay === 'cost_x') this.payCostX(ard, obj, info);
       else if (ard.pay === 'pay_life') { if (ac.n != null) this.loseLife(n, { pay: true }); }   // "pay X life" (n null): paid as X below
       else if (ard.pay === 'tap_untapped') { const tp = this.tapCostPicks(ac, obj).slice(0, n); for (const o of tp) o.tapped = true; this.dirty(); this.tappedNow(tp); }
       else if (ard.pay === 'reveal') {
@@ -7017,6 +7052,7 @@ class Game {
     // player pays and controls it); "but only during their draw step": the activating player's own draw step.
     const anyAct = RAA.of(a, obj.def);
     if (obj.zone === 'battlefield' && !rec.granted && !this.bf.includes(obj) && !anyAct) return null;
+    if (anyAct && anyAct.oppsOnly && (this.bf.includes(obj) || obj.home === this)) return null;   // T162: "Only your opponents may activate this ability" (Soul Ransom)
     if (anyAct && anyAct.drawStep && !(this.table ? this.table.active === this && this.table.step === 'draw' : this.phase === 'draw')) return null;
     if (rd.elsewhere && rd.elsewhere !== 'equip' && !(rd.elsewhere === 'level' && rec.levelUp)) return null;   // crew, turning face up, …: their own paths (a Class's "Level N" is paid here)
     if (this.table && this.table.splitSecond() && !isManaAbility(a)) return null;                   // 702.61a

@@ -29,6 +29,7 @@ const TESTS = [
   "sim-part-t150-test.js",
   "sim-part-t155-test.js",
   "sim-part-t158-test.js",
+  "sim-part-t162-test.js",
   "sim-part-t130-test.js",
   "sim-part-reflexive-test.js",
   "sim-part-reflexive-test.js scripts/fixtures/parts/who-chooses.json",
@@ -411,6 +412,7 @@ const TESTS = [
   "sim-part-t31-test.js scripts/fixtures/parts/t31.json",
   "sim-part-t94-test.js",
   "sim-part-t105-test.js",
+  "sim-part-t135-test.js",
   "sim-part-t106-test.js",
   "sim-part-t113-test.js",
   "sim-part-t109-test.js",
@@ -518,12 +520,17 @@ const TESTS = [
   "sim-part-t138-test.js",
   "sim-part-t151-test.js",
   "sim-part-t144-test.js",
+  "sim-part-t152-test.js",
+  "sim-part-t156-test.js",
+  "sim-part-t160-test.js",
+  "sim-part-t165-test.js",
   "sim-part-t159-test.js",
   "sim-part-t171-test.js",
   "sim-part-t143-test.js",
   "sim-part-t145-test.js",
   "sim-part-t149-test.js",
   "sim-part-t148-test.js",
+  "sim-part-t166-test.js",
 ];
 
 // Started first, so the longest scripts overlap with everything else instead of running last.

@@ -1903,6 +1903,7 @@ function evalRd(g, rd, ctx, src) {
     case 'last_chosen': {   // T5 (Gathering Stone): the card just looked at or revealed is of the chosen creature type (changeling: any)
       const o = (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.revealed && ctx.revealed[0]) || null, t = src && src.chosenType;
       if (!o || !o.def || !t) return undefined;
+      if (rd.creature && !(o.def.types && o.def.types.has('creature'))) return false;   // T152 (Herald's Horn): "a creature card of the chosen type"
       return (o.def.subLc || []).includes(t) || !!(o.def.keywords && o.def.keywords.has('changeling'));
     }
     case 'you_defending': {   // T5 (Kazuul): an attack trigger's attacking creature attacks you (or a planeswalker / battle of yours)
@@ -1930,7 +1931,9 @@ function evalRd(g, rd, ctx, src) {
       const v = o.def.mv || 0; return rd.parity ? (v % 2 === 1) === (rd.parity === 'odd') : CMP[rd.cmp](v, rd.n);
     }
     case 'is': {
-      const o = rd.who === 'self' ? src : rd.who === 'host' ? src && src.attachedTo : rd.who === 'exiled' ? exiledOf(ctx) : itOf(g, ctx, src);
+      let o = rd.who === 'self' ? src : rd.who === 'host' ? src && src.attachedTo : rd.who === 'exiled' ? exiledOf(ctx) : itOf(g, ctx, src);
+      // T165: "that land is …": the candidate of that type (the event's land when the ability targeted a nonland card)
+      if (rd.of && o && o.def && !o.def.types.has(rd.of)) { const alt = [ctx && ctx.evt && ctx.evt.obj, ctx && ctx.obj].find(x => x && x.def && x.def.types.has(rd.of)); if (alt) o = alt; }
       if (!o) return rd.who === 'host' || (rd.who === 'exiled' && ctx && (ctx.exiled || ctx.exiledWay)) ? false : undefined;
       // T22: a permanent that has just left the battlefield is read as it last existed there (608.2h: Infernal Vessel's "if it
       // wasn't a Demon", a Demon by a resolved effect)
@@ -2185,7 +2188,10 @@ function condition(g, cond, ctx) {
       // "Target creature you control gains deathtouch … If it's a Vampire, put a +1/+1 counter on it" (Sorin, Imperious
       // Bloodlord): with no event object and nothing just handled, "it" is the one object this ability targeted.
       const aimed0 = (() => { if (!ctx || !ctx.picked) return null; const os = [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))]; return os.length === 1 ? os[0] : null; })();
-      const who = /equipped|enchanted/.test(sm[1]) ? (src && src.attachedTo) : (/token/.test(sm[1]) ? last0 : about0 || last0 || (/^it/.test(sm[1]) ? aimed0 : null) || src);
+      // T160: "that artifact is ..." never names the source itself: on its own enters trigger (Thieving Skydiver) the event object is
+      // the source, and "that artifact" is the one the ability just handled (gain_control's ctx.last)
+      const thatNotSelf = /^that /.test(sm[1]) && about0 && about0 === src && last0 && last0 !== src;
+      const who = /equipped|enchanted/.test(sm[1]) ? (src && src.attachedTo) : (/token/.test(sm[1]) || thatNotSelf ? last0 : about0 || last0 || (/^it/.test(sm[1]) ? aimed0 : null) || src);
       // a permanent's current subtypes (hasSub: types it gained or swapped count), a card's printed ones
       if (who) return (who.zone === 'battlefield' ? hasSub(who.home || g, who, sm[2]) : who.def.subLc.includes(sm[2])) || who.def.types.has(sm[2]);
       if (/equipped|enchanted/.test(sm[1])) return false;

@@ -134,6 +134,10 @@ function read(e, a, def) {
 
   // Who: the thing this ability just made ("That token gains haste", "Create a token … It gains haste")
   if (/\b(it|that token|those tokens|the token|except it)\b/i.test(text) || (/^that creature gains\b/i.test(text) && (!f || /^that creature$/i.test(norm(f.text))))) rd.lastRef = true;
+  // T152: no words of its own and the data's object is "the created token(s)" (Windcrag Siege: "create a 1/1 red Goblin creature
+  // token. It gains lifelink and haste"): what the ability just made. Before, a token of that subtype was a target chosen as the
+  // trigger went on the stack, before the token existed: nothing gained the keyword.
+  if (!text && f && /^the created tokens?$/i.test(norm(f.text))) rd.lastRef = true;
   if (!f && /^(it|return it|they|return them)\b/i.test(text)) rd.revived = true;
   // "It …" / "That creature …" with no "target": the object an earlier clause targeted, when there was one (effects.js isAnaphor)
   // (a mode's name first, "Standoff — It gains double strike", Jin Sakai: the words after it)
@@ -142,6 +146,10 @@ function read(e, a, def) {
   // granted +1), are no subject of their own: the same clause)
   const kwPiece = !!text && /^(?:and )?(?:gains? )?[a-z ]+$/i.test(text.trim()) && !/\b(?:it|its|that|this|those|target|creatures?|each|all|you|they)\b/i.test(text) && lc0(text).replace(/^(?:and )?(?:gains? )?/, '').replace(/ until end of turn\.?$/, '').trim() === String(rd.kw || '').toLowerCase();
   if (!f && (!text || kwPiece) && /\btarget creature gets [^.]*? and gains [a-z ]+ until end of turn\b/i.test(at)) rd.afterPump = true;
+  // T165: "Untap target creature. It gets +1/+0 and gains indestructible until end of turn." (Moment of Valor): the grant's words
+  // are only "and gains <keyword> until end of turn." after an "It gets" about the creature the sentence before targeted
+  else if (!f && text && /^and gains? [a-z ]+ until end of turn\.?$/i.test(text.trim()) && lc0(text).replace(/^and gains? /, '').replace(/ until end of turn\.?$/, '').trim() === String(rd.kw || '').toLowerCase()
+    && /\btarget creature\. it gets [^.]*? and gains [a-z ]+ until end of turn\b/i.test(at)) rd.afterPump = true;
 
   // "… gain flying until end of turn if a creature you control has flying. The same is true for … landwalk, protection, …"
   // (Concerted Effort): every landwalk / every protection quality a creature you control has (effects.js form 'family')

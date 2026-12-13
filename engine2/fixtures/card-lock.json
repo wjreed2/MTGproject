@@ -46,24 +46,11 @@
      "the deck check never saw this work: If it's the second time, draw a card.",
      "the deck check never saw this work: If it's the third time, put a +1/+1 counter on each creature you control."
     ],
-    "Dispatch": [
-     "the deck check never saw this work: Metalcraft — If you control three or more artifacts, exile that creature.",
-     "the deck check never saw this work: Tap target creature."
-    ],
     "Ingenious Artillerist": [
      "the engine can't yet do: Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent."
     ],
     "Kirol, Attentive First-Year": [
      "the deck check never saw this work: Tap two untapped creatures you control: Copy target triggered ability you control."
-    ],
-    "Orzhov Advokist": [
-     "the deck check never saw this work: If a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn."
-    ],
-    "Reconnaissance": [
-     "the deck check never saw this work: {0}: Remove target attacking creature you control from combat and untap it."
-    ],
-    "Windcrag Siege": [
-     "the deck check never saw this work: • Jeskai — At the beginning of your upkeep, create a 1/1 red Goblin creature token."
     ]
    }
   },
@@ -86,16 +73,6 @@
   "edhrec-feather-heroic": {
    "hash": "a1c0c27a645dd907174c47436bb9307df4df613c",
    "problems": {
-    "Akroan Crusader": [
-     "the deck check never saw this work: Heroic — Whenever you cast a spell that targets this creature, create a 1/1 red Soldier creature token with haste."
-    ],
-    "Birgi, God of Storytelling": [
-     "the deck check never saw this work: Discard a card: Exile the top two cards of your library."
-    ],
-    "Blacksmith's Skill": [
-     "the deck check never saw this work: If it's an artifact creature, it gets +2/+2 until end of turn.",
-     "the deck check never saw this work: Target permanent gains hexproof and indestructible until end of turn."
-    ],
     "Dreadmaw's Ire": [
      "the deck check never saw this work: Until end of turn, target attacking creature gets +2/+2 and gains trample and \"Whenever this creature deals combat damage to a player, destroy target artifact that player controls.\""
     ],
@@ -107,18 +84,9 @@
      "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead.",
      "the engine can't yet do: If that spell doesn't target a creature you control, it costs {8} more to cast this way."
     ],
-    "Might of the Meek": [
-     "the deck check never saw this work: It also gets +1/+0 until end of turn if you control a Mouse."
-    ],
     "Mirrorwing Dragon": [
      "the deck check never saw this work: Whenever a player casts an instant or sorcery spell that targets only this creature, that player copies that spell for each other creature they control that the spell could target.",
      "the engine can't yet do: Whenever a player casts an instant or sorcery spell that targets only this creature, that player copies that spell for each other creature they control that the spell could target."
-    ],
-    "Phalanx Leader": [
-     "the deck check never saw this work: Heroic — Whenever you cast a spell that targets this creature, put a +1/+1 counter on each creature you control."
-    ],
-    "Psychotic Fury": [
-     "the deck check never saw this work: Target multicolored creature gains double strike until end of turn."
     ],
     "Sunforger": [
      "the deck check never saw this work: {R}{W}, Unattach this Equipment: Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its mana cost.",
@@ -138,30 +106,9 @@
      "the deck check never saw this work: Then you gain 3 life if that player has more life than each other player.",
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, draw a card if that player has more cards in hand than each other player."
     ],
-    "Court of Grace": [
-     "the deck check never saw this work: If you're the monarch, create a 4/4 white Angel creature token with flying instead."
-    ],
-    "Emeria Shepherd": [
-     "the deck check never saw this work: If that land is a Plains, you may return that nonland permanent card to the battlefield instead."
-    ],
-    "Emeria, the Sky Ruin": [
-     "the deck check never saw this work: At the beginning of your upkeep, if you control seven or more Plains, you may return target creature card from your graveyard to the battlefield."
-    ],
     "Gisela, the Broken Blade": [
      "the deck check never saw this work: At the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares.",
      "the engine can't yet do: At the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares."
-    ],
-    "Herald's Horn": [
-     "the deck check never saw this work: If it's a creature card of the chosen type, you may reveal it and put it into your hand."
-    ],
-    "Land Tax": [
-     "the deck check never saw this work: At the beginning of your upkeep, if an opponent controls more lands than you, you may search your library for up to three basic land cards, reveal them, put them into your hand, then shuffle."
-    ],
-    "Luminarch Ascension": [
-     "the deck check never saw this work: {1}{W}: Create a 4/4 white Angel creature token with flying."
-    ],
-    "Sunblast Angel": [
-     "the deck check never saw this work: When this creature enters, destroy all tapped creatures."
     ],
     "The Book of Exalted Deeds": [
      "the deck check never saw this work: It gains \"You can't lose the game and your opponents can't win the game.\" Activate only as a sorcery.",
@@ -180,10 +127,6 @@
     ],
     "Demonic Junker": [
      "the deck check never saw this work: When this Vehicle enters, for each player, destroy up to one target creature that player controls."
-    ],
-    "Dispatch": [
-     "the deck check never saw this work: Metalcraft — If you control three or more artifacts, exile that creature.",
-     "the deck check never saw this work: Tap target creature."
     ],
     "From Father to Son": [
      "the deck check never saw this work: If this spell was cast from a graveyard, put that card onto the battlefield instead.",
@@ -231,9 +174,6 @@
     "Ram Through": [
      "the deck check never saw this work: If the creature you control has trample, excess damage is dealt to that creature's controller instead.",
      "the deck check never saw this work: Target creature you control deals damage equal to its power to target creature you don't control."
-    ],
-    "Selvala, Heart of the Wilds": [
-     "the deck check never saw this work: Whenever another creature enters, its controller may draw a card if its power is greater than each other creature's power."
     ]
    }
   },
@@ -252,9 +192,6 @@
     ],
     "Nicanzil, Current Conductor": [
      "the deck check never saw this work: Whenever a creature you control explores a nonland card, put a +1/+1 counter on Nicanzil."
-    ],
-    "Thieving Skydiver": [
-     "the deck check never saw this work: If that artifact is an Equipment, attach it to this creature."
     ],
     "Tishana's Tidebinder": [
      "the deck check never saw this work: If an ability of an artifact, creature, or planeswalker is countered this way, that permanent loses all abilities for as long as this creature remains on the battlefield.",
@@ -277,9 +214,6 @@
      "the deck check never saw this work: Whenever a creature you control attacking causes a triggered ability of that creature to trigger, put a quest counter on this enchantment.",
      "the engine can't yet do: Whenever a creature you control attacking causes a triggered ability of that creature to trigger, put a quest counter on this enchantment."
     ],
-    "Kellogg, Dangerous Mind": [
-     "the deck check never saw this work: Sacrifice five Treasures: Gain control of target creature for as long as you control Kellogg."
-    ],
     "Mardu Siegebreaker": [
      "the deck check never saw this work: When this creature enters, exile up to one other target creature you control until this creature leaves the battlefield.",
      "the deck check never saw this work: Whenever this creature attacks, for each opponent, create a tapped token that's a copy of the exiled card attacking that opponent."
@@ -289,12 +223,6 @@
     ],
     "Otharri, Suns' Glory": [
      "the deck check never saw this work: {2}{R}{W}, Tap an untapped Rebel you control: Return this card from your graveyard to the battlefield tapped."
-    ],
-    "Reconnaissance": [
-     "the deck check never saw this work: {0}: Remove target attacking creature you control from combat and untap it."
-    ],
-    "Windcrag Siege": [
-     "the deck check never saw this work: • Jeskai — At the beginning of your upkeep, create a 1/1 red Goblin creature token."
     ],
     "Zurgo Stormrender": [
      "the deck check never saw this work: Whenever a creature token you control leaves the battlefield, draw a card if it was attacking."
@@ -338,12 +266,6 @@
      "the deck check never saw this work: If that permanent or card has a time counter on it, you may remove a time counter from it or put another time counter on it.",
      "the deck check never saw this work: {T}: Choose target permanent you control or suspended card you own.",
      "the engine can't yet do: If that permanent or card has a time counter on it, you may remove a time counter from it or put another time counter on it."
-    ],
-    "Kozilek, the Great Distortion": [
-     "the deck check never saw this work: Discard a card with mana value X: Counter target spell with mana value X."
-    ],
-    "Mana Drain": [
-     "the deck check never saw this work: At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value."
     ],
     "One with the Multiverse": [
      "the engine can't yet do: Once during each of your turns, you may cast a spell from your hand or the top of your library without paying its mana cost."
@@ -398,30 +320,15 @@
      "the engine can't yet do: Drana and Linvala has all activated abilities of all creatures your opponents control.",
      "the engine can't yet do: You may spend mana as though it were mana of any color to activate those abilities."
     ],
-    "Kaalia of the Vast": [
-     "the deck check never saw this work: Whenever Kaalia attacks an opponent, you may put an Angel, Demon, or Dragon creature card from your hand onto the battlefield tapped and attacking that opponent."
-    ],
-    "Rakdos, Patron of Chaos": [
-     "the deck check never saw this work: At the beginning of your end step, target opponent may sacrifice two nonland, nontoken permanents of their choice."
-    ],
-    "Reya Dawnbringer": [
-     "the deck check never saw this work: At the beginning of your upkeep, you may return target creature card from your graveyard to the battlefield."
-    ],
     "Valgavoth, Terror Eater": [
      "the engine can't yet do: If a card you didn't control would be put into an opponent's graveyard from anywhere, exile it instead.",
      "the engine can't yet do: If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost."
-    ],
-    "Windcrag Siege": [
-     "the deck check never saw this work: • Jeskai — At the beginning of your upkeep, create a 1/1 red Goblin creature token."
     ]
    }
   },
   "edhrec-kinnan-mana": {
    "hash": "de08e7d792ae93aada22a2dec3b9c0908e04dc8f",
    "problems": {
-    "Mana Vault": [
-     "the deck check never saw this work: At the beginning of your upkeep, you may pay {4}."
-    ],
     "Spellskite": [
      "the deck check never saw this work: {U/P}: Change a target of target spell or ability to this creature."
     ],
@@ -444,9 +351,6 @@
   "edhrec-krark-coinflip": {
    "hash": "515b22569034aea501995702bdb80c613c7976e7",
    "problems": {
-    "Birgi, God of Storytelling": [
-     "the deck check never saw this work: Discard a card: Exile the top two cards of your library."
-    ],
     "Desperate Gambit": [
      "the deck check never saw this work: Choose a source you control and flip a coin.",
      "the deck check never saw this work: If you win the flip, the next time that source would deal damage this turn, it deals double that damage instead.",
@@ -573,13 +477,6 @@
   "edhrec-lightpaws-auras": {
    "hash": "50aff3805e111f3ed05478469b578dd84af13bcd",
    "problems": {
-    "Blacksmith's Skill": [
-     "the deck check never saw this work: If it's an artifact creature, it gets +2/+2 until end of turn.",
-     "the deck check never saw this work: Target permanent gains hexproof and indestructible until end of turn."
-    ],
-    "Esper Sentinel": [
-     "the deck check never saw this work: Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is this creature's power."
-    ],
     "Gryff's Boon": [
      "the deck check never saw this work: {3}{W}: Return this card from your graveyard to the battlefield attached to target creature.",
      "the engine can't yet do: {3}{W}: Return this card from your graveyard to the battlefield attached to target creature."
@@ -598,9 +495,6 @@
     ],
     "Retether": [
      "the deck check never saw this work: Only creatures can be enchanted this way."
-    ],
-    "Single Combat": [
-     "the deck check never saw this work: Each player chooses a creature or planeswalker they control, then sacrifices the rest."
     ],
     "Umbra Mystic": [
      "the deck check never saw this work: Auras attached to permanents you control have umbra armor."
@@ -649,9 +543,6 @@
     "Koma, Cosmos Serpent": [
      "the deck check never saw this work: Sacrifice another Serpent: Choose one —",
      "the engine can't yet do: Its activated abilities can't be activated this turn."
-    ],
-    "Selvala, Heart of the Wilds": [
-     "the deck check never saw this work: Whenever another creature enters, its controller may draw a card if its power is greater than each other creature's power."
     ]
    }
   },
@@ -710,15 +601,6 @@
      "the engine can't yet do: If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller.",
      "the engine can't yet do: Prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control. If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature. If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller."
     ],
-    "Court of Ambition": [
-     "the deck check never saw this work: If you're the monarch, instead each opponent loses 6 life unless they discard two cards."
-    ],
-    "Court of Grace": [
-     "the deck check never saw this work: If you're the monarch, create a 4/4 white Angel creature token with flying instead."
-    ],
-    "Court of Ire": [
-     "the deck check never saw this work: At the beginning of your upkeep, this enchantment deals 2 damage to any target."
-    ],
     "Cut a Deal": [
      "the deck check never saw this work: Each opponent draws a card, then you draw a card for each opponent who drew a card this way.",
      "the engine can't yet do: Each opponent draws a card, then you draw a card for each opponent who drew a card this way."
@@ -726,12 +608,6 @@
     "Deflecting Palm": [
      "the deck check never saw this work: If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller.",
      "the deck check never saw this work: The next time a source of your choice would deal damage to you this turn, prevent that damage."
-    ],
-    "Elspeth, Sun's Champion": [
-     "the deck check never saw this work: −7: You get an emblem with \"Creatures you control get +2/+2 and have flying.\""
-    ],
-    "Esper Sentinel": [
-     "the deck check never saw this work: Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is this creature's power."
     ],
     "Inkshield": [
      "the deck check never saw this work: Prevent all combat damage that would be dealt to you this turn."
@@ -746,9 +622,6 @@
     "Selfless Squire": [
      "the deck check never saw this work: Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature.",
      "the engine can't yet do: Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature."
-    ],
-    "Take the Bait": [
-     "the deck check never saw this work: Prevent all combat damage that would be dealt to you and planeswalkers you control this turn."
     ],
     "Xantcha, Sleeper Agent": [
      "the engine can't yet do: Xantcha enters under the control of an opponent of your choice."
@@ -1130,7 +1003,6 @@
     ],
     "Welcome to . . .": [
      "the deck check never saw this work: I — For each opponent, up to one target noncreature artifact they control becomes a 0/4 Wall artifact creature with defender for as long as you control this Saga.",
-     "the deck check never saw this work: II — Create a 3/3 green Dinosaur creature token with trample.",
      "the deck check never saw this work: III — Destroy all Walls.",
      "the engine can't yet do: I — For each opponent, up to one target noncreature artifact they control becomes a 0/4 Wall artifact creature with defender for as long as you control this Saga."
     ]
@@ -1139,9 +1011,6 @@
   "edhrec-prosper-exile": {
    "hash": "1fcd0e1cb60cbdb4b02a27954870efb1c58445e9",
    "problems": {
-    "Birgi, God of Storytelling": [
-     "the deck check never saw this work: Discard a card: Exile the top two cards of your library."
-    ],
     "Bonehoard Dracosaur": [
      "the deck check never saw this work: At the beginning of your upkeep, exile the top two cards of your library.",
      "the deck check never saw this work: If you exiled a land card this way, create a 3/1 red Dinosaur creature token.",
@@ -1259,9 +1128,6 @@
   "edhrec-sauron-ring": {
    "hash": "c17ba6f20aa0dba0dcd7b597d2e414b594251e02",
    "problems": {
-    "Anger": [
-     "the deck check never saw this work: As long as this card is in your graveyard and you control a Mountain, creatures you control have haste."
-    ],
     "Barad-dûr": [
      "the deck check never saw this work: {X}{X}{B}, {T}: Amass Orcs X."
     ],
@@ -1342,12 +1208,6 @@
     "Emiel the Blessed": [
      "the deck check never saw this work: If it's a Unicorn, put two +1/+1 counters on it instead.",
      "the deck check never saw this work: Whenever another creature you control enters, you may pay {G/W}."
-    ],
-    "Esper Sentinel": [
-     "the deck check never saw this work: Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is this creature's power."
-    ],
-    "Mana Vault": [
-     "the deck check never saw this work: At the beginning of your upkeep, you may pay {4}."
     ],
     "Mount Doom": [
      "the deck check never saw this work: {5}{B}{R}, {T}, Sacrifice Mount Doom and a legendary artifact: Choose up to two creatures, then destroy the rest.",
@@ -1538,9 +1398,6 @@
      "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature.",
      "the deck check never saw this work: Whenever a Werewolf you control enters, you may transform it."
     ],
-    "Herald's Horn": [
-     "the deck check never saw this work: If it's a creature card of the chosen type, you may reveal it and put it into your hand."
-    ],
     "Hermit of the Natterknolls": [
      "the deck check never saw this work: At the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
      "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature.",
@@ -1619,9 +1476,6 @@
   "edhrec-vadrik-spells": {
    "hash": "c151147196a99acba49156e2e32517bca6bfb8a5",
    "problems": {
-    "Birgi, God of Storytelling": [
-     "the deck check never saw this work: Discard a card: Exile the top two cards of your library."
-    ],
     "Clout of the Dominus": [
      "the deck check never saw this work: As long as enchanted creature is red, it gets +1/+1 and has haste."
     ],
@@ -1635,9 +1489,6 @@
    "problems": {
     "Arcane Bombardment": [
      "the deck check never saw this work: Whenever you cast your first instant or sorcery spell each turn, exile an instant or sorcery card at random from your graveyard."
-    ],
-    "Birgi, God of Storytelling": [
-     "the deck check never saw this work: Discard a card: Exile the top two cards of your library."
     ],
     "Mizzix's Mastery": [
      "the deck check never saw this work: Exile target card that's an instant or sorcery from your graveyard.",
@@ -1702,9 +1553,6 @@
     "Ghostly Pilferer": [
      "the deck check never saw this work: Whenever this creature becomes untapped, you may pay {2}."
     ],
-    "Thieving Skydiver": [
-     "the deck check never saw this work: If that artifact is an Equipment, attach it to this creature."
-    ],
     "Thousand-Faced Shadow": [
      "the deck check never saw this work: When this creature enters from your hand, if it's attacking, create a token that's a copy of another target attacking creature."
     ]
@@ -1731,9 +1579,6 @@
     "Chandra, Torch of Defiance": [
      "the deck check never saw this work: +1: Exile the top card of your library.",
      "the deck check never saw this work: If you don't, Chandra deals 2 damage to each opponent."
-    ],
-    "Elspeth, Sun's Champion": [
-     "the deck check never saw this work: −7: You get an emblem with \"Creatures you control get +2/+2 and have flying.\""
     ],
     "Forge of Heroes": [
      "the deck check never saw this work: Put a +1/+1 counter on it if it's a creature and a loyalty counter on it if it's a planeswalker."
@@ -1832,14 +1677,8 @@
     "Geode Golem": [
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, you may cast your commander from the command zone without paying its mana cost."
     ],
-    "Kozilek, the Great Distortion": [
-     "the deck check never saw this work: Discard a card with mana value X: Counter target spell with mana value X."
-    ],
     "Mage-Ring Network": [
      "the engine can't yet do: {T}: Add {C}. {1}, {T}: Put a storage counter on this land. {T}, Remove any number of storage counters from this land: Add {C} for each storage counter removed this way."
-    ],
-    "Mana Vault": [
-     "the deck check never saw this work: At the beginning of your upkeep, you may pay {4}."
     ],
     "Oblivion Sower": [
      "the deck check never saw this work: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control."
@@ -1877,9 +1716,6 @@
      "the deck check never saw this work: If that mana is spent on a creature spell, it gains haste until end of turn.",
      "the deck check never saw this work: {R}, {T}, Exert this land: Add {R}{R}."
     ],
-    "Castle Embereth": [
-     "the deck check never saw this work: {1}{R}{R}, {T}: Creatures you control get +1/+0 until end of turn."
-    ],
     "Coat of Arms": [
      "the engine can't yet do: Each creature gets +1/+1 for each other creature on the battlefield that shares at least one creature type with it."
     ],
@@ -1913,17 +1749,8 @@
      "the deck check never saw this work: If you exiled a land card this way, create a 3/1 red Dinosaur creature token.",
      "the deck check never saw this work: If you exiled a nonland card this way, create a Treasure token."
     ],
-    "Court of Ambition": [
-     "the deck check never saw this work: If you're the monarch, instead each opponent loses 6 life unless they discard two cards."
-    ],
     "Court of Cunning": [
      "the deck check never saw this work: At the beginning of your upkeep, any number of target players each mill two cards."
-    ],
-    "Court of Ire": [
-     "the deck check never saw this work: At the beginning of your upkeep, this enchantment deals 2 damage to any target."
-    ],
-    "Court of Vantress": [
-     "the deck check never saw this work: If you're not the monarch, you may have this enchantment become a copy of it, except it has this ability."
     ],
     "Indulgent Tormentor": [
      "the deck check never saw this work: At the beginning of your upkeep, draw a card unless target opponent sacrifices a creature of their choice or pays 3 life."
@@ -2161,9 +1988,6 @@
     "Keeper of the Accord": [
      "the deck check never saw this work: At the beginning of each opponent's end step, if that player controls more creatures than you, create a 1/1 white Soldier creature token."
     ],
-    "Kellogg, Dangerous Mind": [
-     "the deck check never saw this work: Sacrifice five Treasures: Gain control of target creature for as long as you control Kellogg."
-    ],
     "Lethal Scheme": [
      "the deck check never saw this work: Destroy target creature or planeswalker.",
      "the deck check never saw this work: Each creature that convoked this spell connives."
@@ -2209,9 +2033,6 @@
      "the engine can't yet do: If no creature got votes, each player draws a card.",
      "the engine can't yet do: Otherwise, destroy each creature with the most votes or tied for most votes."
     ],
-    "Windbrisk Heights": [
-     "the deck check never saw this work: {W}, {T}: You may play the exiled card without paying its mana cost if you attacked with three or more creatures this turn."
-    ],
     "Yes Man, Personal Securitron": [
      "the deck check never saw this work: Wild Card — When Yes Man leaves the battlefield, its owner creates a tapped 1/1 white Soldier creature token for each quest counter on it."
     ]
@@ -2237,9 +2058,6 @@
     ],
     "Loreseeker's Stone": [
      "the deck check never saw this work: This ability costs {1} more to activate for each card in your hand."
-    ],
-    "Steel Hellkite": [
-     "the deck check never saw this work: {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn."
     ],
     "Tyrant's Familiar": [
      "the deck check never saw this work: Lieutenant — As long as you control your commander, this creature gets +2/+2 and has \"Whenever this creature attacks, it deals 7 damage to target creature defending player controls.\""
@@ -2268,17 +2086,11 @@
     "Champions of Minas Tirith": [
      "the deck check never saw this work: If they don't, they can't attack you this combat."
     ],
-    "Court of Ire": [
-     "the deck check never saw this work: At the beginning of your upkeep, this enchantment deals 2 damage to any target."
-    ],
     "Fealty to the Realm": [
      "the engine can't yet do: The monarch controls enchanted creature."
     ],
     "Grey Host Reinforcements": [
      "the deck check never saw this work: When this creature enters, exile target player's graveyard."
-    ],
-    "Herald's Horn": [
-     "the deck check never saw this work: If it's a creature card of the chosen type, you may reveal it and put it into your hand."
     ],
     "Increasing Devotion": [
      "the deck check never saw this work: If this spell was cast from a graveyard, create ten of those tokens instead."
@@ -2294,9 +2106,6 @@
     ],
     "Weathered Wayfarer": [
      "the deck check never saw this work: {W}, {T}: Search your library for a land card, reveal it, put it into your hand, then shuffle."
-    ],
-    "Windbrisk Heights": [
-     "the deck check never saw this work: {W}, {T}: You may play the exiled card without paying its mana cost if you attacked with three or more creatures this turn."
     ]
    }
   },
@@ -2339,9 +2148,6 @@
     "Harsh Mercy": [
      "the deck check never saw this work: Each player chooses a creature type."
     ],
-    "Herald's Horn": [
-     "the deck check never saw this work: If it's a creature card of the chosen type, you may reveal it and put it into your hand."
-    ],
     "Rukarumel, Biologist": [
      "the engine can't yet do: Slivers you control and nontoken creatures you control are the chosen type in addition to their other creature types."
     ]
@@ -2350,10 +2156,6 @@
   "precon-kalamax-copy": {
    "hash": "5f2279d5d3cf2c68069d2e1576ebd82515ac66a6",
    "problems": {
-    "Channeled Force": [
-     "the deck check never saw this work: Channeled Force deals X damage to up to one target creature or planeswalker.",
-     "the deck check never saw this work: Target player draws X cards."
-    ],
     "Decoy Gambit": [
      "the deck check never saw this work: For each opponent, choose up to one target creature that player controls, then return that creature to its owner's hand unless its controller has you draw a card.",
      "the engine can't yet do: For each opponent, choose up to one target creature that player controls, then return that creature to its owner's hand unless its controller has you draw a card."
@@ -2539,10 +2341,6 @@
      "the engine can't yet do: Attach any number of Equipment you control to it.",
      "the engine can't yet do: Choose a Dwarf you control."
     ],
-    "Dispatch": [
-     "the deck check never saw this work: Metalcraft — If you control three or more artifacts, exile that creature.",
-     "the deck check never saw this work: Tap target creature."
-    ],
     "Imperial Recovery Unit": [
      "the deck check never saw this work: Whenever this Vehicle attacks, return target creature or Vehicle card with mana value 2 or less from your graveyard to your hand."
     ],
@@ -2622,9 +2420,6 @@
     ],
     "Valiant Changeling": [
      "the engine can't yet do: This effect can't reduce the amount of mana this spell costs by more than {5}."
-    ],
-    "Windbrisk Heights": [
-     "the deck check never saw this work: {W}, {T}: You may play the exiled card without paying its mana cost if you attacked with three or more creatures this turn."
     ]
    }
   },
@@ -2650,9 +2445,6 @@
     "Deflecting Palm": [
      "the deck check never saw this work: If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller.",
      "the deck check never saw this work: The next time a source of your choice would deal damage to you this turn, prevent that damage."
-    ],
-    "Elspeth, Sun's Champion": [
-     "the deck check never saw this work: −7: You get an emblem with \"Creatures you control get +2/+2 and have flying.\""
     ],
     "Escape Tunnel": [
      "the deck check never saw this work: {T}, Sacrifice this land: Target creature with power 2 or less can't be blocked this turn."
@@ -2696,9 +2488,6 @@
      "the deck check never saw this work: Whenever Nelly Borca attacks, suspect target creature.",
      "the engine can't yet do: Then goad all suspected creatures."
     ],
-    "Orzhov Advokist": [
-     "the deck check never saw this work: If a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn."
-    ],
     "Otherworldly Escort": [
      "the deck check never saw this work: {1}{W}, {T}, Remove a charge counter from this creature: Destroy target creature that dealt damage to you this turn."
     ],
@@ -2727,12 +2516,6 @@
      "the deck check never saw this work: When this creature enters, secretly choose an opponent.",
      "the engine can't yet do: Reveal the player you chose: Exile target creature that's attacking you if it's controlled by the chosen player.",
      "the engine can't yet do: When this creature enters, secretly choose an opponent."
-    ],
-    "Steel Hellkite": [
-     "the deck check never saw this work: {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn."
-    ],
-    "Take the Bait": [
-     "the deck check never saw this work: Prevent all combat damage that would be dealt to you and planeswalkers you control this turn."
     ],
     "Tome of Legends": [
      "the deck check never saw this work: Whenever your commander enters or attacks, put a page counter on this artifact."
@@ -2825,9 +2608,6 @@
     "Saheeli, the Gifted": [
      "the deck check never saw this work: −7: For each artifact you control, create a token that's a copy of it."
     ],
-    "Steel Hellkite": [
-     "the deck check never saw this work: {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn."
-    ],
     "Tawnos, Urza's Apprentice": [
      "the deck check never saw this work: {U}{R}, {T}: Copy target activated or triggered ability you control from an artifact source."
     ],
@@ -2893,9 +2673,6 @@
      "the deck check never saw this work: {X}, {T}, Sacrifice this artifact: You may cast any number of spells from among cards exiled with this artifact with total mana value X or less without paying their mana costs.",
      "the engine can't yet do: Whenever a player casts an instant or sorcery spell, exile it instead of putting it into a graveyard as it resolves.",
      "the engine can't yet do: {X}, {T}, Sacrifice this artifact: You may cast any number of spells from among cards exiled with this artifact with total mana value X or less without paying their mana costs."
-    ],
-    "Sunblast Angel": [
-     "the deck check never saw this work: When this creature enters, destroy all tapped creatures."
     ],
     "Vanish into Memory": [
      "the deck check never saw this work: If you do, discard cards equal to that creature's toughness.",
@@ -3021,9 +2798,6 @@
   "precon-terra-revival": {
    "hash": "1ed578723eaad336e337b8f648633bc2410f5695",
    "problems": {
-    "Anger": [
-     "the deck check never saw this work: As long as this card is in your graveyard and you control a Mountain, creatures you control have haste."
-    ],
     "Banon, the Returners' Leader": [
      "the engine can't yet do: Pray — Once during each of your turns, you may cast a creature spell from among cards in your graveyard that were put there from anywhere other than the battlefield this turn."
     ],
@@ -3103,9 +2877,6 @@
      "the deck check never saw this work: When this creature enters, sacrifice any number of creatures each with base power or toughness 1 or less.",
      "the engine can't yet do: Create that many 4/4 colorless Eldrazi Angel creature tokens with flying and vigilance.",
      "the engine can't yet do: When this creature enters, sacrifice any number of creatures each with base power or toughness 1 or less."
-    ],
-    "Herald's Horn": [
-     "the deck check never saw this work: If it's a creature card of the chosen type, you may reveal it and put it into your hand."
     ],
     "Hideous Taskmaster": [
      "the deck check never saw this work: Untap those creatures."
@@ -3292,9 +3063,6 @@
     "Rakdos Joins Up": [
      "the deck check never saw this work: Whenever a legendary creature you control dies, Rakdos Joins Up deals damage equal to that creature's power to target opponent."
     ],
-    "Rakdos, Patron of Chaos": [
-     "the deck check never saw this work: At the beginning of your end step, target opponent may sacrifice two nonland, nontoken permanents of their choice."
-    ],
     "Rakdos, the Showstopper": [
      "the deck check never saw this work: When Rakdos enters, flip a coin for each creature that isn't a Demon, Devil, or Imp.",
      "the engine can't yet do: When Rakdos enters, flip a coin for each creature that isn't a Demon, Devil, or Imp."
@@ -3322,19 +3090,10 @@
      "the deck check never saw this work: {1}{W}: Attach all Equipment you control to Balan.",
      "the engine can't yet do: {1}{W}: Attach all Equipment you control to Balan."
     ],
-    "Emeria, the Sky Ruin": [
-     "the deck check never saw this work: At the beginning of your upkeep, if you control seven or more Plains, you may return target creature card from your graveyard to the battlefield."
-    ],
     "Halvar, God of Battle": [
      "the deck check never saw this work: Creatures you control that are enchanted or equipped have double strike.",
      "the deck check never saw this work: Equip {1}{W}",
      "the deck check never saw this work: Whenever equipped creature dies, return it to its owner's hand."
-    ],
-    "Land Tax": [
-     "the deck check never saw this work: At the beginning of your upkeep, if an opponent controls more lands than you, you may search your library for up to three basic land cards, reveal them, put them into your hand, then shuffle."
-    ],
-    "Single Combat": [
-     "the deck check never saw this work: Each player chooses a creature or planeswalker they control, then sacrifices the rest."
     ]
    }
   },
@@ -3352,9 +3111,6 @@
     "Call the Spirit Dragons": [
      "the deck check never saw this work: At the beginning of your upkeep, for each color, put a +1/+1 counter on a Dragon you control of that color.",
      "the deck check never saw this work: If you put +1/+1 counters on five Dragons this way, you win the game."
-    ],
-    "Herald's Horn": [
-     "the deck check never saw this work: If it's a creature card of the chosen type, you may reveal it and put it into your hand."
     ],
     "Rith, Liberated Primeval": [
      "the deck check never saw this work: At the beginning of your end step, if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4/4 red Dragon creature token with flying.",
@@ -3388,14 +3144,12 @@
      "the deck check never saw this work: Whenever one or more Warriors you control attack a player, target creature that player controls becomes a Coward.",
      "the engine can't yet do: Whenever one or more Warriors you control attack a player, target creature that player controls becomes a Coward."
     ],
-    "Knuckles the Echidna": [
-     "the deck check never saw this work: Treasure Hunter — At the beginning of your upkeep, if you control thirty or more artifacts, you win the game."
-    ],
     "Loki Laufeyson": [
      "the deck check never saw this work: You may choose new targets for the copy.",
      "the engine can't yet do: {1}, {T}: When you next cast an instant or sorcery spell with mana value less than or equal to Loki's power this turn, copy that spell."
     ],
     "Spreading Insurrection": [
+     "the deck check never saw this work: It gains haste until end of turn.",
      "the deck check never saw this work: Untap that creature."
     ],
     "Star Athlete": [
@@ -3414,15 +3168,9 @@
   "weak-karlach-combat": {
    "hash": "b2d033fa13baff881cd7caa5b7d8d82633adca80",
    "problems": {
-    "Anger": [
-     "the deck check never saw this work: As long as this card is in your graveyard and you control a Mountain, creatures you control have haste."
-    ],
     "Arena of Glory": [
      "the deck check never saw this work: If that mana is spent on a creature spell, it gains haste until end of turn.",
      "the deck check never saw this work: {R}, {T}, Exert this land: Add {R}{R}."
-    ],
-    "Castle Embereth": [
-     "the deck check never saw this work: {1}{R}{R}, {T}: Creatures you control get +1/+0 until end of turn."
     ],
     "Duelist's Flame": [
      "the deck check never saw this work: Until end of turn, target blocked creature you control gets +X/+0 and gains trample and \"Whenever this creature deals combat damage to a player, look at that many cards from the top of your library. Exile up to one nonland card from among them and put the rest on the bottom of your library in a random order. You may cast the exiled card without paying its mana cost.\""
@@ -3597,10 +3345,6 @@
     "Ajani's Presence": [
      "the deck check never saw this work: Strive — This spell costs {2}{W} more to cast for each target beyond the first."
     ],
-    "Dispatch": [
-     "the deck check never saw this work: Metalcraft — If you control three or more artifacts, exile that creature.",
-     "the deck check never saw this work: Tap target creature."
-    ],
     "Dormant Grove // Gnarled Grovestrider": [
      "the deck check never saw this work: At the beginning of combat on your turn, put a +1/+1 counter on target creature you control.",
      "the deck check never saw this work: Then if that creature has toughness 6 or greater, transform this enchantment."
@@ -3673,9 +3417,6 @@
   "zada-copy": {
    "hash": "033f95b278329659f3bd52f8b5aa0df0d78ef01c",
    "problems": {
-    "Castle Embereth": [
-     "the deck check never saw this work: {1}{R}{R}, {T}: Creatures you control get +1/+0 until end of turn."
-    ],
     "Dreadhorde Arcanist": [
      "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead."
     ],
@@ -3684,10 +3425,8 @@
      "the engine can't yet do: When this enchantment enters, create a 1/1 red Soldier creature token with haste."
     ],
     "Kari Zev's Expertise": [
+     "the deck check never saw this work: It gains haste until end of turn.",
      "the deck check never saw this work: Untap it."
-    ],
-    "Might of the Meek": [
-     "the deck check never saw this work: It also gets +1/+0 until end of turn if you control a Mouse."
     ],
     "Sokenzan, Crucible of Defiance": [
      "the deck check never saw this work: Channel — {3}{R}, Discard this card: Create two 1/1 colorless Spirit creature tokens.",

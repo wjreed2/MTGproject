@@ -225,6 +225,13 @@ function makeHumanPilot(D) {
       const src = info && info.srcs && info.srcs.length ? info.srcs.map(o => o.def.name).filter((v, i, xs) => xs.indexOf(v) === i).join(', ') + ': p' : 'P';
       return D.yesno({ what: 'block_tax', kind: 'pay', amount: n * can.length, card: info && info.srcs && info.srcs[0], text: `${src}ay {${n * can.length}} to block with ${can.map(o => o.def.name).join(', ')}? (no: ${can.length > 1 ? 'they do' : 'it does'} not block)`, dflt: true }) ? can : [];
     },
+    /**
+     * T162: a blocker's own tax to block (Table#payBlockSelfTax; "This creature can't attack or block unless you pay {N}", Qal
+     * Sisma Behemoth): asked per blocker like the attack tax (driver payAttackTax); no: it does not block.
+     */
+    payBlockSelfTax(g, b, n) {
+      return !!D.yesno({ what: 'block_tax', kind: 'pay', amount: n, card: b, text: `${b.def.name} blocking: pay {${n}}? (no: it does not block)`, dflt: true });
+    },
     /** The person's creature blocks several attackers: how much of its damage each gets (510.1d); the last gets the rest. */
     chooseBlockSplit(g, blocker, attackers, power, dflt) {
       const out = []; let left = power;
@@ -677,6 +684,7 @@ function makeHumanPilot(D) {
     chooseDamageAmount(g, ctx, w) { return D.askNumber({ what: 'damage_amount', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': h' : 'H'}ow much damage${w && w.targets && w.targets[0] ? ' (to you and ' + w.targets[0].def.name + ')' : ''}?`, min: 0, max: Math.max(0, 999), dflt: ai.chooseDamageAmount(g, ctx, w) }); },
     chooseLoyaltyX(g, obj, rec, max) { return D.askNumber({ what: 'loyalty_x', card: obj, text: `${obj.def.name}: remove how many loyalty counters (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, ai.chooseLoyaltyX ? ai.chooseLoyaltyX(g, obj, rec, max) : 0) }); },   // T21: "−X"
     chooseEnergyX(g, obj, max, dflt) { return D.askNumber({ what: 'energy_x', card: obj, text: `${obj.def.name}: pay how much energy (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, dflt) }); },
+    chooseSpellCostX(g, obj, verb, max, dflt) { const w = { discard: 'discard how many cards', exile_gy: 'exile how many cards from your graveyard', return: 'return how many to hand', sacrifice: 'sacrifice how many' }[verb] || 'X'; return D.askNumber({ what: 'cost_x', card: obj, text: `${obj.def.name}: ${w} (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, dflt) }); },
     chooseDiscardX(g, obj, max, dflt) { return D.askNumber({ what: 'discard_x', card: obj, text: `${obj.def.name}: discard how many cards (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, dflt) }); },
     chooseRevealX(g, obj, max, dflt) { return D.askNumber({ what: 'reveal_x', card: obj, text: `${obj.def.name}: reveal how many cards from your hand (X, 0 to ${max})?`, min: 0, max, dflt: Math.min(max, dflt) }); },
     chooseDiscardMvX(g, obj, mvs, dflt) { const v = D.askNumber({ what: 'discard_mv_x', card: obj, text: `${obj.def.name}: X (the mana value of the card you discard: ${mvs.slice().sort((p, q) => p - q).join(', ')})?`, min: Math.min(...mvs), max: Math.max(...mvs), dflt }); return mvs.includes(v) ? v : dflt; },
