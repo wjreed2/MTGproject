@@ -1098,7 +1098,10 @@ function chooseOppNow(g, e, ctx) {
 /** The AI's "target player": itself when the effect (and those after it about the same player, ctx.tpChain) only helps. */
 function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []); return PLAYER_SELF_OPS.has(e.op) && !ops.some(o => PLAYER_HARM_OPS.has(o)); }
 /** "That player" / "target player" in an effect, as runList sets it for each effect: the cursed player, else the event's. */
-function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || ctx.modeChooser || stepOpp(g, ctx) || (ctx.tpLast && ctx.tpLast.opp) || null; }   // (tpLast: "target player … that player controls", Yosei)
+function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || aimerOpp(g, ctx) || ctx.modeChooser || stepOpp(g, ctx) || (ctx.tpLast && ctx.tpLast.opp) || null; }   // (tpLast: "target player … that player controls", Yosei)
+// T126: "Whenever ~ becomes the target of a spell or ability an opponent controls, destroy target nonland permanent that player
+// controls" (Scalelord Reckoner, Black Bolt): that player is the one whose spell or ability it was (Game#becameTargets entry.caster)
+function aimerOpp(g, ctx) { const ev = ctx.evt; if (!ev || !ev.entry || !ev.caster || ev.caster === g || !g.table) return null; const c = ev.caster.game || ev.caster; return g.opps.find(p => p.game === c) || null; }
 // RF3: "At the beginning of each opponent's upkeep / combat on each opponent's turn, … that player …" (Topplegeist, Citadel
 // Siege): the step's player, the active opponent (the step events carry no player of their own)
 const STEP_EVENTS = new Set(['upkeep', 'draw_step', 'begin_combat', 'end_step', 'precombat_main', 'postcombat_main', 'end_combat']);
@@ -1537,7 +1540,16 @@ function thatSeat(g, e, ctx, rd) {
   if (ep) return seatOfGame(g, ep);
   if (ctx.evt && ctx.evt.opp) return ctx.evt.opp.dead ? null : ctx.evt.opp;
   if (ctx.evt) return ctx.evt.controller === 'opp' ? null : g;
-  return g.thatOpp && !g.thatOpp.dead ? g.thatOpp : null;
+  if (g.thatOpp && !g.thatOpp.dead) return g.thatOpp;
+  // T126: a spell or activated ability with no player of its own: "that player / that opponent" is the controller of the
+  // permanent it targeted ("Goad target creature an opponent controls. That player draws a card", Red Death; "Gain control of
+  // target nonland permanent an opponent controls. That opponent draws three cards", Rules of Acquisition): the one who
+  // controlled it (its controller before this ability took it: Game#takeControl's stand-in keeps stolen.from)
+  if (ctx.thatController) return seatOfGame(g, ctx.thatController);
+  const o = !ctx.trigger && ctx.picked ? [...ctx.picked.values()].flat().find(x => x && x.def && !x.kind) : null;
+  const h = o ? (o.stolen && o.stolen.from) || (o.zone === 'battlefield' ? o.home : null) : null;
+  if (!h || h === g) { const st = o && g.bf.find(x => x.stolen && x.stolen.card === o); if (st && st.stolen.from && st.stolen.from !== g) return seatOfGame(g, st.stolen.from); }
+  return h && h !== g ? seatOfGame(g, h) : null;
 }
 /** P25c (read/gain_control.js give): "that creature's / that source's controller" — the trigger event's object's controller
  *  (a creature that dealt combat damage to you) or the damage source's controller (damage-events.js sourceCtl), as a Game. */
@@ -2827,6 +2839,9 @@ const OPS = {
         }
         if (rd.oneOf) for (const [h, os] of [...plans]) if (os.length > 1) plans.set(h, (h.pilot.chooseSacrifice(h, os, 1) || os).slice(0, 1));   // "sacrifices one of them": its controller chooses
         if (rd.may) for (const [h, os] of [...plans]) if (!(h.pilot.chooseMay ? h.pilot.chooseMay(h, ctx, e.text || rd.words) : true)) plans.delete(h);
+        // T126: "Target creature's controller sacrifices it, then that player creates a 5/5 Dragon" (Sarkhan the Mad, Arcum Dagsson):
+        // "that player" / "its controller" after it is the one who sacrificed it, as after a destroy (ctx.thatController)
+        if (rd.of === 'target' && plans.size === 1) { const [h, os] = [...plans][0]; if (h !== g) { ctx.thatController = h; ctx.removed = os[0]; } }
         return doAll([...plans]).length > 0;
       });
     }
@@ -8799,7 +8814,10 @@ function gyReturn(g, e, ctx) {
     // "creature card in that player's graveyard", are these two fields: ff drops the text); each graveyard its own choice
     if (rd.perSeat) return [].concat(...seats.map(h => { const c = cands.filter(o => h.you.graveyard.includes(o) && (!rd.perSeatType || o.def.types.has(rd.perSeatType))); return c.length ? ((g.pilot.chooseUpTo || g.pilot.chooseCards).call(g.pilot, g, c, Math.min(rd.perSeat, c.length), where) || []).filter(o => c.includes(o)).slice(0, rd.perSeat) : []; }));
     const k = Math.min(n, cands.length);
-    return rd.upTo || rd.any ? (g.pilot.chooseUpTo || g.pilot.chooseCards).call(g.pilot, g, cands, k, where) : g.pilot.chooseCards(g, cands, k, where);
+    // T126: "Target player returns a creature card from their graveyard to their hand" (Obscura Confluence, Donnie & April): that
+    // player chooses the card (it is not targeted, 115.1), from their own graveyard; the person is asked when it is theirs
+    const ch = rd.from === 'that' && rd.who === 'target_player' && !rd.targeted && seats.length === 1 && seats[0] !== g && /^target (?:player|opponent) returns\b/.test(rd.words || '') ? seats[0] : g;
+    return rd.upTo || rd.any ? (ch.pilot.chooseUpTo || ch.pilot.chooseCards).call(ch.pilot, ch, cands, k, where) : ch.pilot.chooseCards(ch, cands, k, where);
   };
   let picks = rd.targeted ? chosen(g, e, ctx, choose) : rd.random ? randomPick(g, cands, Math.min(n, cands.length)) : choose();
   if (ctx.announcing) return false;

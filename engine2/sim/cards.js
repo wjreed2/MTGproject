@@ -198,7 +198,7 @@ function buildDef(entry) {
       }
     }
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
-    def.abilities = hoistIfYouDont(splitSpentRider(face.abilities || []));
+    def.abilities = require('./read/branch').joinWhenYouDo(hoistIfYouDont(splitSpentRider(face.abilities || [])));   // (T126: a "When you do" filed as its own trigger)
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];
@@ -829,6 +829,7 @@ function finishDef(def) {
   // T19: the missing attack half of "whenever ~ enters or attacks" (read/trigger_etb.js missingAttackHalf)
   for (const rec of def.triggers.slice()) { const h = require('./read/trigger_etb').missingAttackHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':attack' })); }
   for (const rec of def.triggers.slice()) { const h = require('./read/trigger_becomes_target').missingTargetHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':target' })); }   // T97 (Tectonic Giant)
+  for (const rec of def.triggers.slice()) { const h = require('./block-events').missingBlockHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':block' })); }   // T126 (Sapphire Dragon)
   // K8b: reconfigure <mana> (702.151a): "[Cost]: Attach this permanent to another target creature you control. Activate only as a
   // sorcery." and "[Cost]: Unattach this permanent. Activate only if this permanent is attached to a creature and only as a
   // sorcery." Both made here from read/keyword.js rdKw.reconfigure; the data's own (often missing: The Reality Chip, Rabbit
