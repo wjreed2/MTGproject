@@ -254,7 +254,7 @@ const RDRAW = require(path.join(ROOT, 'engine2', 'sim', 'read', 'draw'));
 function chosenPlayer(e, a) {
   try { const b = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e), x = i >= 0 ? b.effects[i] : JSON.parse(JSON.stringify(e));
     const rd = e.op === 'draw' ? RDRAW.read(x, b, {}) : e.op === 'put_counter' ? RPC.read(x, b, {}, a.kind) : e.op === 'create_token' ? RCT.read(x, b, {}, undefined, undefined, i > 0 ? b.effects[i - 1] : null) : null;
-    if (!!rd && !rd.unread && (rd.who === 'chosen_player' || rd.form === 'chosen_puts' || rd.who === 'chosen_opp')) return true;
+    if (!!rd && !rd.unread && (rd.who === 'chosen_player' || rd.who === 'chosen_opponent' || rd.form === 'chosen_puts' || rd.who === 'chosen_opp')) return true;
     return chosenOpp(e, a, b, x); } catch (_) { return false; }
 }
 // t34 (12 Dec), target_invented: "Choose an opponent. You and that player each create an X/X green Treefolk creature token."

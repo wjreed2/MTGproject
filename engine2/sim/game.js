@@ -6299,6 +6299,7 @@ class Game {
     obj.castFrom = castFrom; obj.castMode = info.mode || 'hand'; obj.gainedKws = null; obj.gainedKwN = null;   // (T24: what a cast trigger gave the last cast: effects spellGains)
     if ((info.mode === 'warp' || info.liveMode === 'warp') && !obj.castCopy) { if (this.table) this.table.warped = this.table.turnId(); else this.warped = this.turnKey; }   // P53c void: a spell was warped this turn
     obj.castInMain = (!this.table || this.table.active === this) && /^main/.test(this.phase || '');   // addendum (filter.js)
+    obj.altPaid = info.liveMode === 'alt' && info.altCost && !obj.castCopy ? info.altCost.toLowerCase() : null;   // T174: "If the {1}{B} cost was paid" (filter.js alt_paid)
     this.exercise(d);
     if (info.mode === 'mutate') { const hs = this.mutateHosts(obj); obj.mutateOnto = hs.length ? this.pilot.chooseMutateHost(this, hs, obj) || hs[0] : null; if (obj.mutateOnto) this.note(`    mutating onto ${obj.mutateOnto.def.name}`); }   // K6b: the target is the controller's choice (702.140a)
     // A cost paid in place of the mana cost that is not mana (the AI's: pilot.js pitchCast; the person's is paid by the
