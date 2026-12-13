@@ -1228,7 +1228,10 @@ function setRetarget(g, pick) {
   if (!isPlayerAim(to)) ig.becameTargets([to], it.kind === 'spell' ? it.obj : null, c);   // the new target becomes a target of that spell or ability
 }
 /** "Permanents you control gain hexproof" (Surge of Salvation): every permanent of the filter, not only creatures. */
-const permWide = e => { const f = e && e.target && e.target.object; return !!(f && f.all && (f.types || []).map(x => String(x).toLowerCase()).includes('permanent')); };
+// T156: also a TARGETED keyword grant whose object names only noncreature permanent types ("Target permanent gains hexproof and
+// indestructible", Blacksmith's Skill): a Sol Ring is a legal target, and the grant must land on it (before, creatures only: nothing)
+const permWide = e => { const f = e && e.target && e.target.object; const ts = ((f && f.types) || []).map(x => String(x).toLowerCase());
+  return !!(f && ts.length && (f.all ? ts.includes('permanent') : !ts.includes('creature') && ts.every(x => /^(permanent|artifact|enchantment|land|planeswalker|battle)$/.test(x)))); };
 /**
  * Where put_counter's counters go, for the forms whose "on what" the reader named (rd.onto): this permanent, the permanent
  * the trigger is about, what the effect before it targeted or made, or targets (chosen on the stack: a move's "second
@@ -1433,6 +1436,10 @@ function ownTargets(g, e, ctx, opts) {
   // "Equipped creature gets +2/+2 until end of turn" with no object in the data (Umezawa's Jitte): the creature it is on.
   if (!f && /^(?:equipped|enchanted) creature\b/i.test(String(e.text || '').trim()) && ctx.src && ctx.src.zone === 'battlefield')
     return untargeted(ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' && (ctx.src.attachedTo.home || g).isCreature(ctx.src.attachedTo) ? [ctx.src.attachedTo] : []);
+  // T152: "Creatures you control get +1/+0 until end of turn" with no object in the data (Castle Embereth): every creature you
+  // control ("Other creatures you control": not the source). Before, the bare path below fell back to the source (a land): nothing.
+  if (!f && /^(other )?creatures you control (?:get|gain|have)\b/i.test(String(e.text || '').trim()))
+    return untargeted(pool().filter(o => !(/^other\b/i.test(String(e.text).trim()) && o === ctx.src)));
   if (bare) {
     // "it gets…" — the object the trigger is about, else the source itself.
     if (!f && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && ctx.evt.obj !== ctx.src && (!creatureOnly || g.isCreature(ctx.evt.obj))
