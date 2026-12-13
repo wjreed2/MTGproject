@@ -145,6 +145,9 @@ function qualOf(q, find) {
   // "with the same name as that creature" (Remembrance): the trigger's object (the handler's env.sameName; read() keeps
   // it only for a dies trigger)
   if (eat(/\s+with the same name as (?:that (?:card|creature|artifact|enchantment|land|permanent|spell)|the exiled card|the chosen card)(?=$| )/)) find.sameName = 'that';
+  // T138: "with the same name as target [nontoken] creature" (Pack Hunt, Mask of the Mimic, Bifurcate): a creature on the
+  // battlefield the spell targets as it is cast (effects.js search_library rd.sameRef 'target'; rechecked on resolution)
+  else if ((m = eat(/\s+with the same name as target (nontoken )?creature(?=$| )/))) { find.sameName = 'target'; find.sameNontoken = !!m[1]; }
   // "with that name" / "with the chosen name": the card name chosen before it (Memoricide; the handler's env.chosenName)
   if (eat(/\s+with (?:that|the chosen) name(?=$| )/)) find.nameOf = 'chosen';
   // "with flash" (Mystical Teachings), "with deathtouch, hexproof, reach, or trample" (Mwonvuli Beast Tracker), "with
@@ -323,6 +326,14 @@ function pickWords(s, rd) {
   }
   if (/^(?:you may )?shuffle your library$/.test(s)) { rd.form = 'shuffle'; return rd; }
   if (/^if you search your library this way, shuffle$/.test(s)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
+  // T138: "Reveal cards from the top of your library until you reveal two land cards. Put those land cards onto the battlefield
+  // tapped and the rest on the bottom of your library in a random order" (Skyserpent Seeker, U.S.S. Voyager): the cards the
+  // reveal-until found (ctx.revealHits), all of them (form 'that', hits)
+  if ((m = /^(?:then )?put those ([a-z]+) cards (into your hand|onto the battlefield(?: tapped)?)( and the rest on the bottom of your library in (?:a random|any) order)?$/.exec(s))) {
+    const d = descOf(m[1]);
+    if (d && !d.any) { rd.form = 'that'; rd.hits = true; const z = zoneOf(m[2]); rd.to = z.to; rd.tapped = !!z.tapped; rd.may = false;
+      rd.rest = m[3] ? (/random/.test(m[3]) ? 'bottom_random' : 'bottom_any') : null; return rd; }
+  }
   if ((m = /^(?:then )?(?:and )?(?:you may )?put (?:that card|it) (into your hand|onto the battlefield(?: tapped)?)( and the rest on the bottom of your library in (?:a random|any) order)?$/.exec(s))) {
     rd.form = 'that'; const z = zoneOf(m[1]); rd.to = z.to; rd.tapped = !!z.tapped; rd.may = /you may/.test(s);
     rd.rest = m[2] ? (/random/.test(m[2]) ? 'bottom_random' : 'bottom_any') : null; return rd;
@@ -515,7 +526,8 @@ function read(e, a, def, done) {
     // Intellect: 'all'). A card revealed from hand (Infernal Tutor) is not on record: unread.
     if (!rd.unread && rd.find && rd.find.sameName) {
       const before = all.slice(0, all.indexOf(e));
-      if (/^whenever [^,]*\bcreature\b[^,]*\bdies\b/.test(at)) rd.sameRef = 'evt';
+      if (rd.find.sameName === 'target') rd.sameRef = 'target';
+      else if (/^whenever [^,]*\bcreature\b[^,]*\bdies\b/.test(at)) rd.sameRef = 'evt';
       else if (before.some(x => ['exile', 'counter_spell', 'destroy'].includes(x.op))) rd.sameRef = perExiled ? 'all' : 'done';
       else {
         // T50: "<player> reveals their hand. You choose a nonland card from it. Search that player's … same name as that card"

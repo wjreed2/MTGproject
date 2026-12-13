@@ -2516,7 +2516,7 @@ const OPS = {
     if (rd.form === 'spell' || (rd.form === 'spell_or_permanent' && (ctx.announcing && !ctx.aim && g.table ? true : isSpellPick()))) {
       const T = g.table;
       if (!T) return false;
-      const fits = it => it.kind === 'spell' && it.obj && it.obj !== ctx.src && counterFits(e, it) && (!rd.spellTypes || rd.spellTypes.some(t => t === 'noncreature' ? !it.obj.def.types.has('creature') : it.obj.def.types.has(t))) && !(rd.nonland && it.obj.def.types.has('land'));
+      const fits = it => it.kind === 'spell' && it.obj && it.obj !== ctx.src && (rd.permTypes ? true : counterFits(e, it)) && (!rd.spellTypes || rd.spellTypes.some(t => t === 'noncreature' ? !it.obj.def.types.has('creature') : it.obj.def.types.has(t))) && !(rd.nonland && it.obj.def.types.has('land')) && !(rd.colours && !rd.colours.some(c => (it.obj.def.colors || []).includes(c)));
       if (ctx.announcing) {
         if (ctx.aim && ctx.aim.kind === 'spell') { if (fits(ctx.aim)) ctx.picked.set(e, [ctx.aim]); return false; }
         const cands = T.stack.filter(it => fits(it) && (rd.form === 'spell' || it.g !== g));
@@ -2555,6 +2555,15 @@ const OPS = {
       if (!h) return false;
       const L = h.you.library; L.splice(L.indexOf(c), 1); if (rd.pos === 'top') L.unshift(c); else L.push(c); h.dirty();
       g.note(`    ${g.name} puts the card on the ${rd.pos} of ${h.name}'s library`); ctx.revealed = null; return true;
+    }
+    // T138: the rest of the cards revealed from another player's library (Lonis): that library, in a random order, its owner's
+    if (rd.form === 'rest' && rd.lib === 'revealed') {
+      const h = (g.table ? g.table.games : [g]).find(x => (ctx.revealed || []).some(o => x.you.library.includes(o)));
+      if (!h) return false;
+      const L = h.you.library, rest = ctx.revealed.filter(o => L.includes(o)); h.shuffle(rest);
+      for (const o of rest) L.splice(L.indexOf(o), 1);
+      L.push(...rest); h.dirty();
+      h.note(`    ${h.name} puts the rest (${rest.length}) on the bottom of their library in a random order`); ctx.revealed = null; return rest.length > 0;
     }
     if (rd.form === 'rest') {
       if (!ctx.revealed) return false;
@@ -4471,6 +4480,20 @@ const OPS = {
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'search: ' + rd.unread);
     if (rd.form === 'part') return !ctx.announcing && !!ctx.searchDid;     // read and done with the search sentence before it
     if (rd.whose === 'aims' && ctx.announcing) { announceTargetPlayers(g, e, ctx, { count: { n: rd.tpN } }); return false; }
+    // T138: "a card with the same name as target [nontoken] creature" (Pack Hunt, Mask of the Mimic, Bifurcate): the creature is
+    // targeted as the spell is cast (any player's; the searcher prefers one whose name is in its library) and rechecked now
+    if (rd.sameRef === 'target' && rd.form !== 'replace') {
+      const [o] = chosen(g, e, ctx, () => {
+        const cands = g.bf.concat(g.foreignBf()).filter(x => !x.phasedOut && (x.home || g).isCreature(x) && !(rd.find.sameNontoken && x.isToken) && legalTarget(g, x, ctx));
+        if (!cands.length) return [];
+        const inLib = x => g.you.library.some(c => (c.frontDef || c.def).name === (x.frontDef || x.def).name);
+        const sorted = cands.filter(inLib).concat(cands.filter(x => !inLib(x)));
+        return (g.pilot.chooseCreatures(g, sorted, 1, 'search_name', ctx) || []).filter(x => cands.includes(x)).slice(0, 1);
+      });
+      if (ctx.announcing) return false;
+      if (!o || o.zone !== 'battlefield' || !(o.home || g).isCreature(o)) { g.note('    the target creature is gone: nothing to search for'); return false; }
+      ctx.sameTarget = o;
+    }
     if (rd.form === 'replace' || ctx.announcing) return false;
     // T101: a later "search … for up to three … instead of two" under a condition (read/search_library.js insteadOfN, Nissa's
     // Pilgrimage's spell mastery, another static line of the spell): with that condition true this search is replaced by it
@@ -4520,7 +4543,7 @@ const OPS = {
     } else return skip(g, ctx, 'search: whose library');
     // "that card" of a same-name search (read/search_library.js rd.sameRef), taken before this search's own ctx.last
     const prior = (ctx.last || []).slice();
-    const sameRef = rd.sameRef === 'evt' ? ctx.evt && ctx.evt.obj : rd.sameRef === 'done' ? ctx.removed || (ctx.countered && ctx.countered.obj) || prior[0] : null;
+    const sameRef = rd.sameRef === 'target' ? ctx.sameTarget : rd.sameRef === 'evt' ? ctx.evt && ctx.evt.obj : rd.sameRef === 'done' ? ctx.removed || (ctx.countered && ctx.countered.obj) || prior[0] : null;
     ctx.last = []; let did = false, searchers = 0;
     for (const lib of libs) {
       const who = rd.searcher === 'you' ? g : lib;
@@ -7804,7 +7827,8 @@ function removal(g, e, ctx, act) {
 function pickLooked(g, e, rd, ctx) {
   const looked = (ctx.revealed || (ctx.last && ctx.last.length && ctx.last.every(o => o.zone === 'library') ? ctx.last : null) || []).filter(o => o.zone === 'library' && g.you.library.includes(o));
   let picks = [];
-  if (rd.form === 'that') {
+  if (rd.form === 'that' && rd.hits) picks = (ctx.revealHits || []).filter(o => looked.includes(o));   // T138: "put those land cards …": every card the reveal-until found
+  else if (rd.form === 'that') {
     const c = ctx.revealHit && looked.includes(ctx.revealHit) ? ctx.revealHit : looked.length === 1 ? looked[0] : null;
     if (!c) return false;
     if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, { src: ctx.src }, 'put ' + c.def.name + (rd.to === 'hand' ? ' into your hand' : ' onto the battlefield'))) picks = [];
