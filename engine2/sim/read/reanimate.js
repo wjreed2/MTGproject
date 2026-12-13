@@ -468,6 +468,15 @@ function walkAbility(a, def) {
     }
     read(e, a, def, c);
   }
+  // T151: "you may return this card from your graveyard to the battlefield attached to that creature" with the data's split:
+  // the return's words stop at "to the battlefield" and the next effect is an attach whose words are only "attached to that
+  // creature" (Dragon Breath, Dragon Fangs): that rider is the return's (rd.attachedTo, effects.js putBack0)
+  for (let i = 0; i + 1 < list.length; i++) {
+    const e = list[i], x = list[i + 1];
+    if (!OPS.has(e.op) || !e.rd || e.rd.form !== 'self' || e.rd.to !== 'battlefield' || e.rd.attached || !x || x.op !== 'attach') continue;
+    const own = lc(e.text).replace(/\.$/, '').trim(), xs = lc(x.text).replace(/\.$/, '').trim();
+    if (/to the battlefield$/.test(own) && xs === 'attached to that creature' && lc(a.text).includes(own + ' ' + xs)) { e.rd.attached = true; e.rd.attachedTo = 'that creature'; }
+  }
 }
 
 function parse(def) {

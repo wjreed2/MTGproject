@@ -127,6 +127,17 @@ function classify(e, rd, w0, a, def) {
   w = w.replace(/\.\s*(?:you may choose new targets for the cop(?:y|ies)|do this only once each turn)\b.*$/, '')
     .replace(/,? (?:and )?(?:you )?may choose (?:a )?new targets? for (?:the|that|their) cop(?:y|ies)$/, '')
     .replace(/\. do this only once each turn$/, '').trim();
+  // T151: "copy the next [instant or sorcery] spell [with mana value N or less] you cast this turn when you cast it" (Flamehold
+  // Grappler, Tzaangor Shaman), "When you next cast an instant or sorcery spell this turn, copy it" (Rimefire Torque): a delayed
+  // trigger for the rest of the turn, once (603.7c; effects.js makes it: form 'next', kinds, mvLe). Not when the ability copies
+  // again in another clause ("If this creature was kicked, copy that spell twice instead": Sea Gate Stormcaller)
+  { const nm = /^copy the next ((?:instant or sorcery|instant|sorcery) )?spell(?: with mana value (\d+) or less)? you cast this turn when you cast it$/.exec(w)
+      || /^when you next cast an? ((?:instant or sorcery|instant|sorcery) )?spell this turn, copy (?:it|that spell)$/.exec(w);
+    if (nm) {
+      const others = require('./clauses').listOf((a && a.effects) || [], []).filter(x => x && x !== e && x.op === 'copy_spell');
+      if (others.length || e.condition) return unread(w0);
+      return set('next', { kinds: nm[1] ? nm[1].trim().split(' or ') : null, mvLe: nm[2] != null ? +nm[2] : null, what: 'spell' });
+    } }
   // the condition the data kept as the effect's own words ("When you next cast …, copy …", "If this spell was cast from a
   // graveyard, copy that spell twice instead"): it is the effect's condition (e.condition), read by runList
   if (/^(?:when|if|whenever) [^,]+, (?:instead )?/.test(w) && e.condition && e.condition.text) w = w.replace(/^(?:when|if|whenever) [^,]+, /, '');
@@ -181,6 +192,9 @@ function classify(e, rd, w0, a, def) {
   { const m = /^(if the player does,? )?(that player|that (?:permanent|creature)'s controller|they) may copy this spell$/.exec(w);
     const did = !!(m && (m[1] || /^if the player does,? they may copy this spell\b/.test(w0) || /^if the player does$/i.test(String((e.condition && e.condition.text) || '').trim())));
     if (m && (m[2] !== 'they' || did)) return set('copy', { src: 'self', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: m[2] === 'that player' ? 'that_player' : 'that_ctl', may: true, did }); }
+  // T151: "exile [up to one] target instant or sorcery card from a graveyard and copy it. You may cast the copy …" (Psionic
+  // Ritual, Renegade Bull): the clause holds the exile (read/exile.js) before "copy it": the copy is of the card it exiled
+  if (/^exile (?:up to one )?target [^.]*? card[^.]* from (?:a|your) graveyard and copy it$/.test(w) && a && (a.effects || []).some(x => x && x.op === 'exile' && x !== e)) w = 'copy it';
   // the trigger's object / this spell
   { const m = /^copy (that spell|it|that ability|that spell or ability|this spell|those spells|each of those spells)$/.exec(w);
     if (m) {

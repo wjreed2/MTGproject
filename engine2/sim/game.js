@@ -2317,6 +2317,14 @@ class Game {
     this.note(`    opponent ${opp.i + 1} pays {${n}}`);
     return true;
   }
+  /**
+   * T151: "Counter that spell unless its controller discards a card / exiles all cards from their graveyard" (read/counter_spell.js
+   * rd.unless.act): true when that player did it. Only at a table (a silent opponent has no cards to choose from).
+   */
+  oppActs(opp, act, info) {
+    if (!this.table || !opp || opp.dead || !opp.game) { this.note('    the opponent has no way to ' + (act.act === 'discard' ? 'discard' : 'exile its graveyard') + ' here'); return false; }
+    return this.table.unlessAct(this, opp.game, act, info || {});
+  }
   /** "Loses life unless they discard": true if they discarded instead. Silent opponents always have a card to spare. */
   oppDiscardsInstead(opp, cards, life) {
     if (this.table) return this.table.discardInstead(this, opp, cards, life);
@@ -2979,7 +2987,7 @@ class Game {
         if (rdE) {
           if (event !== 'etb' || !evt.obj) continue;
           if (rdE.unread) { this.skip(src.def.frontName || src.def.name, 'enters trigger not read: ' + rdE.unread); continue; }
-          if (!onBf && evt.obj !== src && !src.emblem) continue;          // off the battlefield: only its own arrival (an emblem's: any, P24)
+          if (!onBf && evt.obj !== src && !src.emblem && !(rec.gy && src.zone === 'graveyard')) continue;          // off the battlefield: only its own arrival (an emblem's: any, P24; T151: a graveyard ability from there: Dragon Breath)
           if (!TE.fits(this, rdE, evt, src, F)) continue;
           if (rdE.door && !evt.obj.wasCast) continue;                      // 709.5h: the door it was cast as is unlocked as it enters
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;

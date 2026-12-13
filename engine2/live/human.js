@@ -739,6 +739,7 @@ function makeHumanPilot(D) {
       const i = D.pickOne({ card: w.src, what: 'punish', text: `${w.src ? w.src.def.name + ': ' : ''}lose ${w.life} life, or a way out?`, options: ways.map(say), dflt: Math.max(0, ways.indexOf(dflt)) });
       return ways[i] || dflt;
     },
+    chooseUnlessAct(g, act, info) { const sp = info && info.spell ? info.spell.def.name : 'your spell'; return D.yesno({ what: 'unless_act', card: info && info.src, text: `${info && info.src ? info.src.def.name + ': ' : ''}${act.act === 'discard' ? 'discard ' + (act.n === 1 ? 'a card' : act.n + ' cards') : 'exile all cards from your graveyard'} so ${sp} is not countered?`, dflt: true, yesWord: act.act === 'discard' ? 'Discard' : 'Exile', noWord: 'Let it be countered' }); },
     chooseDiscardInstead(g, cards, life, dflt) { return D.yesno({ what: 'unless_discard', text: `Discard ${cards === 1 ? 'a card' : cards + ' cards'} so you don't lose ${life} life?`, dflt: !!dflt, yesWord: 'Discard', noWord: `Lose ${life} life` }); },
     chooseUnless(g, ctx, w) {
       const name = ctx && ctx.src ? ctx.src.def.name : 'It';
