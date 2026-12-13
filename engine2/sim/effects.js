@@ -10185,7 +10185,7 @@ function dmgSources(g, e, rd, ctx) {
     case 'each_src': {
       const fe = rd.fromEach || {}, all = g.bf.concat(g.table ? g.foreignBf() : []);
       if (fe.those) return (ctx.last || ctx.those || []).filter(o => o && o.zone === 'battlefield');
-      const f = { types: fe.types, sub: fe.subs && fe.subs.length ? fe.subs : undefined, text: fe.text || null };
+      const f = { types: fe.types, typesAll: fe.typesAll || undefined, sub: fe.subs && fe.subs.length ? fe.subs : undefined, text: fe.text || null };
       return (fe.mine ? g.bf : all).filter(o => !(fe.other && o === ctx.src) && F.matches(o.home || g, f, o, ctx.src));
     }
     case 'aim_prev': {
@@ -10216,6 +10216,7 @@ function dmgSources(g, e, rd, ctx) {
 
 /** How much damage `src` deals: the data's amount with "it"/"its" being that source, or what the part before it counted. */
 function dmgAmount(g, e, rd, ctx, src, pl) {
+  if (rd.amount === 'fixed') return rd.n;   // (T170: each source's own N, read/damage.js)
   if (rd.amount === 'that_much') {
     const v = rd.muchFrom === 'evt' ? (ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : ctx.amount) : (ctx.amount != null ? ctx.amount : ctx.evt && ctx.evt.amount);
     if (v != null) return v;
