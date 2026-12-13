@@ -230,6 +230,22 @@ function classify(e, rd, w0, at, a, def) {
   // shuffles all other cards revealed this way into their library" / "and the rest on the bottom of their library in any
   // order"): read here, those effects are this one's (claimed)
   // ("… that shares a card type with that permanent / with it": the permanent the effect before removed, as it last existed)
+  // T177: "Its controller mills that many cards, then exiles cards from the top of their library until they exile a nonland
+  // card with a different name than that spell. They may cast that card without paying its mana cost. Then they put the
+  // exiled cards on the bottom of their library in a random order." (Tibalt's Trickery): the player is the one the clause
+  // before named (the controller of the spell this countered); the free cast is THEIRS and the rest goes to the bottom of
+  // THEIR library: one process, read here (form 'exile_until'); the cast and the bottom sentences are claimed
+  { const xm = /^exiles cards from the top of their library until they exile a nonland card( with a different name than that spell)?$/.exec(w);
+    if (xm) {
+      const L = listOf(a && a.effects, []), i = L.indexOf(e);
+      const wd = k => (L[k] && L[k].op !== 'branch' && L[k].op !== 'modal' ? clean(L[k].text, def).replace(/\.$/, '') : null);
+      const subjOk = i > 0 && /(?:^|\. )its controller mills [a-z ]+$/.test(wd(i - 1) || '') && listOf(a.effects, []).some(x => x.op === 'counter_spell');
+      const cast = /^(?:they|that player) may cast (?:that card|it) without paying its mana cost$/.test(wd(i + 1) || '');
+      const bottom = /^(?:then )?they put the exiled cards on the bottom of their library in a random order$/.test(wd(i + 2) || '');
+      if (!subjOk || !cast || !bottom) return unread(w);
+      claim(L[i + 1]); claim(L[i + 2]);
+      return set('exile_until', { whose: 'countered_ctl', diffName: !!xm[1], rest: 'bottom_random', pub: true });
+    } }
   const shareRemoved = / card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/.test(w);
   if ((m = new RegExp('^' + SUBJ_RE + ' reveals cards from the top of their library until (?:they reveal (a|an) ([a-z ,]+?) card|(a|an) ([a-z ,]+?) card is revealed)$').exec(w.replace(/ card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/, ' card')))) {
     const whose = SUBJ[m[1]];

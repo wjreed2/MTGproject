@@ -1060,6 +1060,9 @@ function quantity0(g, n, ctx, dflt) {
     return L.filter(o => (!n.nontoken || !o.isToken) && (n.noun === 'permanent' || n.noun === 'creature' ? (n.noun === 'permanent' || o.def.isCreature || (o.def.types && o.def.types.has('creature'))) : true) && (!n.yours || (ctx.diedCtl && ctx.diedCtl.get(o)) === g)).length;
   }
   if (!n) return dflt === undefined ? 1 : dflt;
+  // T177: "Choose 1, 2, or 3 at random" (Tibalt's Trickery, Haktos): one of those numbers, by the game's random source
+  { const q = /^choose ((?:\d+, )*\d+,? or \d+) at random\.?$/i.exec(String((n && n.formula) || '').trim());
+    if (q) { const xs = q[1].split(/,? or |, /).map(Number); return xs[Math.min(xs.length - 1, Math.floor((g.rng ? g.rng() : Math.random()) * xs.length))]; } }
   // POOLB chroma (the mana symbols of a colour in mana costs; a hybrid symbol of that colour counts): of the permanents you
   // control, or of the cards in your graveyard
   { const ft = String((n && n.formula) || '').trim().toLowerCase().replace(/\.$/, ''); let q;
@@ -1600,7 +1603,17 @@ function evalRd(g, rd, ctx, src) {
       const h = o.home || g, i = (h.you.castLog || []).findIndex(e => e.def === o.def);
       return i >= 0 && i + 1 === rd.n;
     }
+    case 'alt_paid': { const o = src; return !!(o && o.altPaid && o.altPaid === rd.cost); }   // T174 (Game#cast obj.altPaid)
     case 'shares_ctype': {   // kinship: the card it is about shares a creature type with this creature (changeling: every type)
+      if (rd.yours) {   // T174: shares one with any creature you control (Descendants' Path)
+        const o = itOf(g, ctx, src); if (!o) return undefined;
+        if (!o.def.isCreature || (rd.type !== 'creature' && !o.def.types.has(rd.type))) return false;
+        const ch = x => !!(x.def.keywords && x.def.keywords.has('changeling'));
+        const mine = g.you.battlefield.filter(x => x !== o && g.isCreature(x));
+        if (!mine.length) return false;
+        const a = ch(o) ? 'all' : (o.def.subLc || []);
+        return mine.some(x => { const b = ch(x) ? 'all' : subsOf(g, x); if (a === 'all') return b === 'all' || b.length > 0; if (b === 'all') return a.length > 0; return a.some(t => b.includes(t)); });
+      }
       const o = itOf(g, ctx, src); if (!o || !src || o === src) return o ? false : undefined;
       const ct = (x, sub) => !!(x.def.isCreature || x.def.types.has('kindred') || x.def.types.has('tribal')) && (x.def.keywords && x.def.keywords.has('changeling') ? 'all' : sub);
       const a = ct(o, (o.def.subLc || []).slice()), b = ct(src, src.zone === 'battlefield' ? subsOf(src.home || g, src) : (src.def.subLc || []).slice());

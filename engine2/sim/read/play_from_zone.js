@@ -128,7 +128,7 @@ function classify(e, rd, w, at, def, a) {
   if (/exile cards from the top of your library until you exile a nonland card that costs less/.test(w)) { rd.form = 'by'; rd.by = 'cascade'; return; }
   if (/\bopen an attraction\b/.test(w)) { rd.form = 'unread'; rd.unread = 'attraction: ' + w; return; }
   if (/begin the game with (?:it|this card) on the battlefield/.test(w + ' ' + at)) { rd.form = 'by'; rd.by = 'leyline'; return; }
-  if (/put this card onto the battlefield from your hand tapped and attacking/.test(w)) { rd.form = 'by'; rd.by = 'ninjutsu'; return; }
+  if (/put this card onto the battlefield from your hand(?: or the command zone)? tapped and attacking/.test(w)) { rd.form = 'by'; rd.by = 'ninjutsu'; return; }   // (T177: commander ninjutsu's "or the command zone": Game#ninjutsuOptions offers the commander)
   // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will, Magus of the Will, Gaea's
   // Will): every card there this turn, lands with the land play, spells for their costs as their types allow (gy_turn_all)
   if (from === 'graveyard' && /^until end of turn, you may play lands and cast spells from your graveyard\.?$/.test(w)) { rd.form = 'gy_turn_all'; rd.dur = 'turn'; return; }
@@ -137,6 +137,9 @@ function classify(e, rd, w, at, def, a) {
   { const tc = /(?:^|\. )you may cast it without paying its mana cost if it'?s an? ([a-z]+(?: or [a-z]+)?) spell\.?$/.exec(at);
     const TY = ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'];
     if (tc && from === 'library' && /^you may cast it without paying its mana cost$/.test(w) && /\b(?:look at|reveal) the top card of your library\b/.test(at) && tc[1].split(' or ').every(x => TY.includes(x))) { rd.form = 'cast_now'; rd.pool = 'top'; rd.max = 1; rd.free = true; rd.types = tc[1].split(' or '); if (e.condition) rd.condRead = true; return; } }
+  // T174: the same free cast of the top card revealed / looked at, gated by the branch it sits in ("If it's a creature card that
+  // shares a creature type with a creature you control, you may cast it without paying its mana cost": Descendants' Path)
+  if (from === 'library' && /^you may cast it without paying its mana cost$/.test(w) && /^(?:at the beginning of [^,]+, )?(?:reveal|look at) the top card of your library\. if it'?s [^.,]+, you may cast it without paying its mana cost\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'top'; rd.max = 1; rd.free = true; rd.types = null; return; }
   // P15e: "When this creature dies, you may cast it from your graveyard as an Adventure until the end of your next turn"
   // (Mosswood Dreadknight, Hildibrand Manderville): the card itself, its Adventure half only, until then (Game#castFromOptions)
   if (from === 'graveyard' && def && def.layout === 'adventure' && a && a.kind === 'triggered' && /^you may cast it from your graveyard as an adventure until the end of your next turn$/.test(w)) { rd.form = 'gy_self_adventure'; rd.dur = 'next_turn'; return; }
@@ -250,6 +253,11 @@ function classify(e, rd, w, at, def, a) {
   // among cards revealed this way without paying its mana cost" (Sunbird's Invocation): pool seen, capped at the cast spell's
   if (from === 'library' && rd.free && /^you may cast an? spell with mana value x or less from among cards revealed this way without paying its mana cost$/.test(w) && /where x is that spell'?s mana value/.test(at)) {
     rd.form = 'cast_now'; rd.pool = 'seen'; rd.max = 1; rd.mvCap = 'evt_mv'; return; }
+  // T174: "Whenever an opponent casts a spell, you may reveal the top card of your library. If you do, you may cast that card
+  // without paying its mana cost if the two spells have the same mana value" (Powerbalance): the card revealed, only at exactly
+  // the cast spell's mana value (rd.mvEq; the data's condition restates it)
+  if (from === 'library' && rd.free && /^you may cast (?:that card|it) without paying its mana cost if the two spells have the same mana value$/.test(w) && /\breveal the top card of your library\b/.test(at) && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'cast_spell') {
+    rd.form = 'cast_now'; rd.pool = 'seen'; rd.max = 1; rd.mvCap = 'evt_mv'; rd.mvEq = true; if (e.condition && /^if the two spells have the same mana value$/.test(lc(e.condition.text))) rd.condRead = true; return; }
   if (from === 'library' && rd.free && /from among them/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'seen'; rd.max = /\bany number of\b/.test(w) ? Infinity : 1;
     rd.pwCap = /mana value less than or equal to [^.]*?'s power/.test(at);
@@ -268,6 +276,11 @@ function classify(e, rd, w, at, def, a) {
   }
   // P15d: "[You may] put all / any number of <type> [and/or <type>] cards from among them onto the battlefield [tapped]" about
   // the cards just exiled (Tezzeret, Master of the Bridge; Xenagos, the Reveler) or milled (Rampant Frogantua): pool 'among'
+  // T177: "You may put a land card from among them onto the battlefield" (Aminatou's Augury): up to one (rd.one)
+  { const a1 = /^you may put an? ([a-z]+(?: or [a-z]+)*) card from among them onto the battlefield( tapped)?$/.exec(w);
+    const TY = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent'], tys = a1 && a1[1].split(' or ');
+    if (a1 && (from === 'exile' || from === 'graveyard') && to === 'battlefield' && tys.every(x => TY.includes(x))) {
+      rd.form = 'put'; rd.pool = 'among'; rd.zone = from; rd.types = tys; rd.anyNum = true; rd.one = true; rd.tapped = !!a1[2]; return; } }
   { const am = /^(you may )?put (all|any number of) ([a-z]+(?:(?: and\/or | or | and |, )[a-z]+)*) cards from among them onto the battlefield( tapped)?$/.exec(w);
     const TY = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent'];
     const tys = am && am[3].split(/ and\/or | or | and |, /);
@@ -483,10 +496,22 @@ function castRider(dt, kinds) {
   return { castCounters: { [m[5]]: 1 }, castCountersType: m[1] || null };
 }
 
+// T177: "Once during each of your turns, you may cast <a spell | an <kinds> spell> from your hand [or the top of your library]
+// without paying its mana cost" (One with the Multiverse, Zaffai and the Tempests): a standing permission, once in each of your
+// turns (one use whichever zone it came from), free (Game#castFromOptions zone 'hand' / 'hand_top', st.free)
+function onceFree(at) {
+  const m = /^once during each of your turns, you may cast (?:a|an) (?:([a-z]+(?: or [a-z]+)*) )?spell from your hand( or the top of your library)? without paying its mana cost\.?$/.exec(String(at || '').trim());
+  if (!m) return null;
+  const words = m[1] ? m[1].split(' or ') : null;
+  if (words && !words.every(x => ['creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'noncreature', 'permanent'].includes(x))) return null;
+  return { kind: 'cast_from', zone: m[2] ? 'hand_top' : 'hand', once: true, yourTurn: true, free: true, words };
+}
+
 // ── standing permissions (statics of permanents): rules.js classifyStatic reads rd.st ──
 function staticOf(w, at, dt) {
   const t = w || at;
   let m;
+  { const of = onceFree(at); if (of) return of; }
   if (/^you may play lands from your graveyard\.?$/.test(t)) return { kind: 'lands_from_graveyard' };
   if ((m = /^you may play ([a-z]+?)(?:s| lands) from your graveyard\.?$/.exec(t)) && m[1] !== 'land') return { kind: 'cast_from', zone: 'graveyard', lands: true, landsOwn: true, words: [], landSub: m[1] };
   { const tq = topQualified(t, at); if (tq && !tq.unread) return tq; }
@@ -669,4 +694,4 @@ function parse(def) {
   for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities', 'cmdAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walk(a.effects, a, def); }
 }
 
-module.exports = { parse, read, of, durOf, CHOOSE_GY_CAST, CONTROLLER_MANIFESTS };
+module.exports = { parse, read, of, durOf, onceFree, CHOOSE_GY_CAST, CONTROLLER_MANIFESTS };

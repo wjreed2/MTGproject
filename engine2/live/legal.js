@@ -408,7 +408,7 @@ function altInfo(g, obj, mode, sac) {
       const plan = payPlan(g, r.cost, obj, x => x.obj !== s);
       r = plan ? Object.assign(r, { plan }) : null;
     }
-    return r ? Object.assign(r, { mode: 'hand', liveMode: mode, sac: s || null }) : null;
+    return r ? Object.assign(r, { mode: 'hand', liveMode: mode, sac: s || null }, mode === 'alt' ? { altCost: String(a.cost || '').trim() } : {}) : null;   // (T174: altCost: which cost was paid, Game#cast obj.altPaid)
   };
   if (mode !== 'emerge') return one(null);
   if (sac) return emergeCands(g).includes(sac) ? one(sac) : null;
