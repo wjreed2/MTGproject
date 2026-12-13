@@ -830,6 +830,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'diff' && r.of === 'spentMv') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; return Math.max(0, (o.def.mv || 0) - (o.manaSpent || 0)); }
   // T6: the creature's power minus its base power (Sovereign Okinec Ahau: the repeat's creature, ctx.eachObj)
   // T85: the difference between its power and toughness (Doran: the attacking or blocking creature the trigger is about, else the source)
+  if (r.what === 'diff' && r.of === 'lostGap') { const p = ctx && ctx.evt && (ctx.evt.opp || ctx.evt.player || ctx.evt.victim); const h = p && (p.game || (p.you ? p : null)); if (!h || !h.lostThisTurn) return null; return Math.max(0, r.n - h.lostThisTurn()); }   // T191 (Lolth's emblem)
   if (r.what === 'diff' && r.of === 'ptGap') { const e0 = ctx && ctx.evt && ctx.evt.obj; const o = e0 && e0.zone === 'battlefield' && (e0.home || g).isCreature(e0) ? e0 : src; if (!o || o.zone !== 'battlefield') return null; const ch = (o.home || g).chars(o); return Math.abs(ch.power - ch.toughness); }
   if (r.what === 'diff' && r.of === 'baseGap') { const o = ctx && ctx.eachObj; if (!o || o.zone !== 'battlefield') return null; return Math.max(0, (o.home || g).chars(o).power - (o.def.basePower || 0)); }
   // T6: the targeted creature's power minus this creature's (Conformer Shuriken: the tap's target, the ability's own creature)
@@ -1917,6 +1918,7 @@ function evalRd(g, rd, ctx, src) {
       if (!h) return false;                                  // no player the trigger is about: nothing to be true of
       if (rd.is === 'monarch') return !!h.you.monarch;
       if (rd.spells0) return (h.you.spellsThisTurn || 0) === 0;   // P33d (Impatience)
+      if (rd.lostLt != null) return h.lostThisTurn() < rd.lostLt;   // T191: "if that player lost less than 8 life this turn" (Lolth's emblem)
       if (rd.is === 'poisoned') return (h.you.poison || p.poison || 0) > 0;
       if (rd.clause) { const r = controlClause(h, rd.clause, null); return r == null ? undefined : r; }   // T46
       if (rd.has) { const r = h.bf.some(o => o.def.types.has(rd.has) || hasSub(h, o, rd.has)); return rd.neg ? !r : r; }

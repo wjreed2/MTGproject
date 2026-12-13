@@ -4406,6 +4406,11 @@ const OPS = {
       if (ctx.announcing) return false;
       if (rd.from === 'self') objs = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : (ctx.src && rd.kind === 'time' && ctx.src.zone === 'exile' ? [ctx.src] : []);
       else if (rd.from === 'each') { const tf = (e.target && e.target.object) || {}; const T = g.table; const all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf; objs = all.filter(o => (tf.controller !== 'you' || (o.home || g) === g) && F.matches(o.home || g, Object.assign({}, tf, { controller: null, all: null, types: tf.types && tf.types.length ? tf.types : null }), o, ctx.src)); }
+      else if (rd.from === 'each_any') {   // T191 (Garnet): any number of its controller's <noun>s that have such a counter
+        const nounOk = o => o.def.types.has(rd.noun) || F.hasSub(g, o, rd.noun);
+        const cands = g.bf.filter(o => (o.home || g) === g && !o.phasedOut && nounOk(o) && ((o.counters || {})[rd.kind] || 0) > 0);
+        objs = cands.length ? ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, cands.length) : cands) || []).filter(o => cands.includes(o)) : [];
+      }
       else objs = ownTargets(g, e, ctx, { creatures: false });
     }
     const n = amount();

@@ -219,7 +219,7 @@ function family(s) {
   if ((m = /^the (power|toughness|mana value) of (.+)$/.exec(s))) { const w = m[2].replace(/^the /, ''); const of = /^discarded card$/.test(w) ? 'discarded' : /^target creature/.test(w) ? 'target' : /^(?:sacrificed|exiled|that) /.test(w) ? 'that' : null; if (of) return { what: 'stat', stat: STAT[m[1]], of, lki: of !== 'target' }; }
   if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness|mana value) (?:among|of) (.+)$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: m[3] };
   if ((m = /^(your|their|that player'?s) life(?: total)?$/.exec(s))) return { what: 'life', whose: m[1] === 'your' ? 'you' : 'player' };
-  if ((m = /^(?:for each|the number of) (?:([a-z+/0-9-]+) )?counters? removed this way$/.exec(s))) return { what: 'carry', step: 'counters_removed', kind: m[1] || null };
+  if ((m = /^(?:for each|each|the number of) (?:([a-z+/0-9-]+) )?counters? removed this way$/.exec(s))) return { what: 'carry', step: 'counters_removed', kind: m[1] || null };
   if ((m = /^(?:for each|the number of|all|all the) (?:([a-z+/0-9-]+) )?counters? on (it|this [a-z]+|~)$/.exec(s)) || (m = /^()([a-z+/0-9-]+) counters? on (this [a-z]+|~)$/.exec(s))) { const k = m[2] && m[1] === '' ? m[2] : m[1]; return { what: 'count', count: 'counters', of: 'self', kind: k && k !== 'counter' ? k : null, lki: true }; }
   if (/^(?:(?:x, where x is )?the number of |for each )?creatures? in your party$|^in your party$/.test(s)) return { what: 'count', count: 'party', whose: 'you' };   // P35b: 700.8 (Cleric, Rogue, Warrior, Wizard: one each)
   { const dw = /^for each (creature|permanent|artifact|land|enchantment|planeswalker|nonland permanent) (destroyed|exiled|sacrificed) this way$/.exec(s); if (dw) return { what: 'count', count: 'step', step: 'removed', noun: dw[1], verb: dw[2] }; }   // P35b: what the step before it removed (ctx.removedAll)
@@ -532,7 +532,7 @@ const OWN = [
   r => r.what === 'endeavor',   // T6 (Reckless Endeavor)
   r => r.what === 'stillExiled',   // T6 (Dragonhawk)
   r => /^for each card in target (?:opponent|player)'s hand$/.test(core(r.words || '')),   // T6: Rousing Refrain (effects.js handCountKey: the player is a target, chosen on the stack; filter.js quantity0)
-  r => r.what === 'diff' && (r.of === 'spentMv' || r.of === 'powerGap' || r.of === 'baseGap' || r.of === 'ptGap'),   // T6 (T85 ptGap)
+  r => r.what === 'diff' && (r.of === 'spentMv' || r.of === 'powerGap' || r.of === 'baseGap' || r.of === 'ptGap' || r.of === 'lostGap'),   // T6 (T85 ptGap)
   r => r.what === 'among' && /^creatures? sacrificed this way$/.test(r.among || ''),   // T6 (Shadowgrange Archfiend)
   r => r.what === 'among' && AMONG.test(r.among),
   r => r.what === 'among' && r.among === 'creatures you controlled as you cast this spell',   // T101 (Lifestream's Blessing: Game#cast obj.castCreatures)
@@ -604,6 +604,10 @@ function parse(def) {
   // (Ancient Cellarspawn): the spell's mana value minus the mana spent on it (the trigger's spell, Game#settleSpent manaSpent)
   if (/\bif the amount of mana spent to cast it was less than its mana value\b[^.]*\bequal to the difference\b/.test(t))
     each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && /^(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'diff', of: 'spentMv', words: e.n.formula, lock: r.lock }; });
+  // T191: "if that player lost less than 8 life this turn, they lose life equal to the difference" (Lolth's emblem): N minus the
+  // life that player (the trigger's player) lost this turn (filter.js quantity: Game#lostThisTurn; the condition: read/branch.js)
+  { const lm = /\bif that player lost less than (\w+) life this turn, (?:they|that player) loses? life equal to the difference\b/.exec(t);
+    if (lm && num(lm[1]) != null) each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && e.op === 'lose_life' && /^(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'diff', of: 'lostGap', n: num(lm[1]), words: e.n.formula, lock: r.lock }; }); }
   // T6: "tap target creature defending player controls. If that creature has greater power than this creature, put a number of
   // +1/+1 counters on this creature equal to the difference" (Conformer Shuriken): the target's power minus this creature's
   if (/\btap target creature [^.]*\. if that creature has greater power than this creature, put a number of \+1\/\+1 counters on this creature equal to the difference\b/.test(t))

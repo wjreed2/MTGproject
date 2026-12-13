@@ -11,7 +11,8 @@
 //          'move_any'  "move any number of +1/+1 counters from this creature onto other creatures" (Forgotten Ancient)
 //          'by'        words another part acts on (rd.by: 'prevent_damage' for "prevent that damage and remove a counter")
 //   from   'self' (this permanent) | 'it' (the permanent the ability already names: the data's target) | 'target' |
-//          'each' (every permanent the data's filter matches)
+//          'each' (every permanent the data's filter matches) | 'each_any' (any number of its controller's permanents of rd.noun,
+//          chosen as it resolves)
 //   n      a number | 'x' | 'all' | 'that' (that many: the data's amount) ; upTo (none may be removed) ; may
 //   unread the words, when not understood (the handler records a gap and does nothing)
 
@@ -62,6 +63,9 @@ function readWords(s, e) {
   if ((m = new RegExp('^remove that many ' + KIND + ' counters from ' + SELF + '$').exec(s))) return { form: 'kind', from: 'self', kind: m[1], n: 'that' };
   if ((m = new RegExp('^remove (up to )?' + NW + ' ' + KIND + ' counters? from (' + TGT + ')$').exec(s))) return { form: 'kind', from: 'target', kind: m[3], n: m[2] === 'x' ? 'x' : num(m[2]), upTo: !!m[1] || /^up to one /.test(m[4]) };
   if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from each (?:creature|permanent|planeswalker)(?: you control)?$').exec(s))) return { form: 'kind', from: 'each', kind: m[2], n: num(m[1]) };
+  // T191: "remove a lore counter from each of any number of Sagas you control" (Garnet): its controller chooses which of their
+  // permanents of that kind (none is allowed), one counter from each (effects.js 'each_any', pilot.chooseUpTo / the person asked)
+  if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from each of any number of ([a-z]+?)s you control$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'each_any', kind: m[2], n: num(m[1]), noun: m[3] };
   if ((m = new RegExp('^remove all ' + KIND + ' counters from (?:all|each) (?:creatures|permanents|lands)$').exec(s))) return { form: 'kind', from: 'each', kind: m[1], n: 'all' };
   return null;
 }
@@ -89,7 +93,7 @@ function read(e, a, def) {
       const may = /^(?:then )?you may /.test(words);
       rd = readWords(words, e);
       // "if it has ten or more point counters on it, remove them all": "them" are the counters the condition names
-      if (rd) { if (may) rd.may = true; }
+      if (rd) { if (may && rd.from !== 'each_any') rd.may = true; }   // (each_any: choosing none is the "may")
       else rd = { unread: words || lc(a && a.text) || '(no words)' };
     }
   }
