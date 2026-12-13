@@ -950,12 +950,6 @@
     "Clash of the Eikons": [
      "the deck check never saw this work: • Remove a lore counter from target Saga you control."
     ],
-    "Garnet, Princess of Alexandria": [
-     "the deck check never saw this work: Put a +1/+1 counter on Garnet for each lore counter removed this way.",
-     "the deck check never saw this work: Whenever Garnet attacks, you may remove a lore counter from each of any number of Sagas you control.",
-     "the engine can't yet do: Put a +1/+1 counter on Garnet for each lore counter removed this way.",
-     "the engine can't yet do: Whenever Garnet attacks, you may remove a lore counter from each of any number of Sagas you control."
-    ],
     "Historian's Boon": [
      "the deck check never saw this work: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance.",
      "the engine can't yet do: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance."
@@ -1138,12 +1132,6 @@
      "the deck check never saw this work: Remove that counter from that permanent or card or put another of those counters on it.",
      "the engine can't yet do: Choose a counter on target permanent or suspended card.",
      "the engine can't yet do: Remove that counter from that permanent or card or put another of those counters on it."
-    ],
-    "Garnet, Princess of Alexandria": [
-     "the deck check never saw this work: Put a +1/+1 counter on Garnet for each lore counter removed this way.",
-     "the deck check never saw this work: Whenever Garnet attacks, you may remove a lore counter from each of any number of Sagas you control.",
-     "the engine can't yet do: Put a +1/+1 counter on Garnet for each lore counter removed this way.",
-     "the engine can't yet do: Whenever Garnet attacks, you may remove a lore counter from each of any number of Sagas you control."
     ],
     "Historian's Boon": [
      "the deck check never saw this work: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance.",
@@ -1425,7 +1413,6 @@
      "the deck check never saw this work: 0: Remove a loyalty counter from each of any number of permanents you control.",
      "the deck check never saw this work: Exile that many cards from the top of your library.",
      "the deck check never saw this work: You may play them this turn.",
-     "the engine can't yet do: 0: Remove a loyalty counter from each of any number of permanents you control.",
      "the engine can't yet do: Exile that many cards from the top of your library."
     ],
     "Chandra, Torch of Defiance": [
