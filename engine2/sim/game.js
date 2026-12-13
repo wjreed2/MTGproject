@@ -8116,7 +8116,7 @@ class Game {
         if (e.op !== 'cost_reduction') continue;
         const rd = RC.read(e, r.a, o.def);
         if (rd.first && (h !== this || isMana || (rd.types || []).some(t => this.actTypesNow().has(t)))) continue;   // T37: Tezzeret's first ability each turn (not a mana ability's cost: Game#manaTapped says so)
-        if (rd.by === 'group' && (!rd.mine || h === this) && (rd.floor || 0) === (floor == null ? 1 : floor) && (rd.types || ['creature']).some(fits) && !(isMana && (rd.types || []).includes('any'))) n += rd.n;   // T36: Zirda's 'that aren't mana abilities'
+        if (rd.by === 'group' && (rd.attached ? o.attachedTo === obj : true) && (!rd.token || !!obj.isToken) && (!rd.mine || h === this) && (rd.floor || 0) === (floor == null ? 1 : floor) && (rd.types || ['creature']).some(fits) && !(isMana && (rd.types || []).includes('any'))) n += rd.n === 'power' ? Math.max(0, h.chars(o).power) : rd.n;   // T145: token / attached / X = its power   // T36: Zirda's 'that aren't mana abilities'
       }
     }
     return n;

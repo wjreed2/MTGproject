@@ -106,6 +106,24 @@ each('Spires of Orazca / Disharmony: untap target attacking creature an opponent
   check(`${a}: no gap (Disharmony)`, !T.skips().length, T.skips());
 });
 
+each('group ability cuts: Power Artifact (enchanted artifact, never below one mana), Agatha (X = its power), Mutagen Man (artifact tokens)', (H, a) => {
+  const can = (T, o, rec, pool) => { const g = T.G(a); g.you.pool.length = 0; g.you.pool.push(...pool); const r = !!g.activatable(o, rec); g.you.pool.length = 0; return r; };
+  const bm = H.put(a + ':Basalt Monolith'); bm.tapped = true; const rec = bm.def.activated[0];
+  check(`${a}: Basalt Monolith's {3} untap needs three mana alone`, !can(H, bm, rec, ['C', 'C']) && can(H, bm, rec, ['C', 'C', 'C']));
+  H.cast(a + ':Power Artifact', { aim: a + ':Basalt Monolith' });
+  check(`${a}: with Power Artifact on it: {1} (not {0}: the floor of one mana)`, can(H, bm, rec, ['C']) && !can(H, bm, rec, []));
+  const T = table(false); const sg = T.put(a + ':Selesnya Guildmage'); const sr = sg.def.activated[0];
+  check(`${a}: Selesnya Guildmage's {3}{G} alone`, !can(T, sg, sr, ['C', 'C', 'G']) && can(T, sg, sr, ['C', 'C', 'C', 'G']));
+  T.put(a + ':Agatha of the Vile Cauldron');
+  check(`${a}: with Agatha (power 1) out: {2}{G}`, can(T, sg, sr, ['C', 'C', 'G']) && !can(T, sg, sr, ['C', 'G']));
+  const M = table(false); M.put(a + ':Hill Giant'); M.cast(a + ':Mutagen Man, Living Ooze', { x: 2 }); const g = M.G(a); const toks = g.bf.filter(o => o.isToken);
+  g.phase = 'main1'; M.t.active = g; const tr = toks[0] && toks[0].def.activated[0];
+  check(`${a}: Mutagen Man made 2 Mutagen tokens; a token's {1} ability costs {0}`, toks.length === 2 && can(M, toks[0], tr, []), toks.length);
+  M.aim(g, M.ref(a + ':Hill Giant').o); g.activate(toks[0], tr, g.activatable(toks[0], tr));
+  check(`${a}: the Mutagen token put a +1/+1 counter on Hill Giant`, M.ctr(a + ':Hill Giant') === 1, M.ctr(a + ':Hill Giant'));
+  check(`${a}: no gap (Agatha, Mutagen Man)`, !T.skips().length && !M.skips().length, T.skips().concat(M.skips()));
+});
+
 // The person: Hammers of Moradin's per-opponent target; the person picks op's Hill Giant (op2: the default offered)
 { console.log('the person (me): Hammers of Moradin');
   const H = table(true);
