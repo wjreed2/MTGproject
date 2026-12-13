@@ -232,6 +232,10 @@ function gainWords(e, a, def, rd, w, f, at) {
   if (/\blife totals? becomes?\b|\bhave your life total become\b/.test(w + ' ' + f)) return setWords(e, rd, w, f);
   common(e, w, rd, at);
   if (rd.unread) return rd;
+  // T202: "Choose an opponent. You gain 2 life for each creature you control and that player gains 2 life for each creature they
+  // control." (Benevolent Offering): "that player" is the opponent the ability's "Choose an opponent." named, chosen as it
+  // resolves (effects.js thatSeat -> chooseOppNow), never a target; the data files it as target_opponent (read/draw.js likewise)
+  if (rd.who === 'that' && /(?:^|\. )choose an opponent\b/.test(lc(at)) && !/\btarget (?:player|opponent)\b/.test(lc(at))) rd.thatIs = 'chosen';
   const p = partOfLife(f, at); if (p) { if (p.unread) rd.unread = p.unread; else Object.assign(rd, p); }
   if (/\bgains? no life\b/.test(w)) rd.unread = 'gains no life: ' + w.slice(0, 50);
   // T155: "You gain life equal to the damage dealt, but not more life than the player's life total / the creature's toughness"

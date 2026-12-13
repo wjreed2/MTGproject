@@ -140,6 +140,10 @@ function eventPlayer(a, e) {
   if (!a || a.kind !== 'triggered' || !a.trigger) return false;
   const bodyOf = t => unquote(String(t || '')).toLowerCase().replace(/^[^—]*—\s*(?=when|whenever|at\b)/, '').replace(/^(?:when|whenever|at)\b[^,]*,\s*/, '');
   const body = bodyOf((e && e.text) || a.text), all = bodyOf(a.text);   // the effect's clause; the whole ability after its head
+  // T202: an effect's OWN words "… to defending player" (Iron Mastiff's d20 rows: "10—19 | … to defending player", "20 | … to
+  // each opponent") is the attacked player whatever another row of the ability says: the "each opponent" is that other row's.
+  // Only an attack trigger, the effect's own text, no "each"/"choose" in that text. Proven: scripts/sim-part-t202-test.js.
+  if (e && e.text && /\bdefending player\b/.test(body) && !/\beach (?:opponent|player)\b|\bchooses? (?:an? )?(?:opponent|player)\b/.test(body) && /^whenever\b[^,]*\battacks\b/i.test(unquote(String(a.text || '')).replace(/^[^—]*—\s*(?=whenever)/i, ''))) return true;
   return EVENT_PLAYER.test(body) && !/\beach (?:opponent|player)\b|\bchooses? (?:an? )?(?:opponent|player)\b|\bof your choice\b/.test(body + ' ' + all);
 }
 // t14 (11 Dec), target_invented:
@@ -156,7 +160,12 @@ function eventFollow(a, e, all) {
   if (!a || a.kind !== 'triggered' || !a.trigger || /\btarget/i.test(String(a.text || ''))) return false;
   const i = all.indexOf(e);
   if (i <= 0) return false;
-  const own = String(e.text || '').toLowerCase();
+  let own = String(e.text || '').toLowerCase();
+  // T202: "that player reveals their hand and you choose a nonland card from it. Exile that card." (Biting-Palm Ninja): "you
+  // choose … from it" right after the event player's own reveal of their hand picks from THAT hand (read/exile.js form 'hand'),
+  // the chooser is no other player. Only when the effect just before is that reveal. Proven: scripts/sim-part-t202-test.js.
+  const prevE = all[i - 1];
+  if (prevE && prevE.op === 'reveal' && /^(?:when you do, )?that player reveals their hand\b/.test(String(prevE.text || '').toLowerCase()) && eventPlayer(a, prevE)) own = own.replace(/^(?:and )?you choose an? [a-z -]*?card from it\b/, '');
   if (!own || /\b(?:you|your|each|opponents?|players?|controller|owner)\b/.test(own.replace(/\byou may\b/g, ''))) return false;
   return all.slice(0, i).some(x => x && x.text && eventPlayer(a, x));
 }
@@ -274,6 +283,9 @@ function chosenOpp(e, a, b, x) {
   if (e.op === 'draw') { const rd = RDRAW.read(x, b, {}); return !!rd && !rd.unread && rd.thatIs === 'chosen'; }
   if (e.op === 'untap') { const rd = RUNT.read(x, b, {}); return !!rd && !rd.unread && rd.whose === 'opp'; }
   if (e.op === 'sacrifice_forced') { const rd = RSF.read(x, b, {}); return !!rd && !rd.unread && rd.who === 'chosen_opp'; }
+  // T202: "… that player gains 2 life for each creature they control" after "Choose an opponent." (Benevolent Offering):
+  // read/gain_life.js thatIs 'chosen' (effects.js thatSeat -> chooseOppNow). Proven: scripts/sim-part-t202-test.js (three seats).
+  if (e.op === 'gain_life') { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'gain_life')).read(x, b, {}); return !!rd && !rd.unread && rd.who === 'that' && rd.thatIs === 'chosen'; }
   return false;
 }
 // t34 (12 Dec), target_invented: "{T}: A player of your choice adds {C}." (Victory Chimes): read/add_mana.js rd.to 'chosen'
@@ -309,6 +321,10 @@ const RMANA = require(path.join(ROOT, 'engine2', 'sim', 'read', 'add_mana'));
 function notATarget(e, a) {
   try { const b = JSON.parse(JSON.stringify(a)), x = JSON.parse(JSON.stringify(e));
     if (e.op === 'create_token') { const rd = RCT.read(x, b, {}); return !!rd && !rd.unread && !!rd.copy && rd.copy.eachOpp === 'attacking' && /\bfor each opponent\b[^.]*\battacking that opponent\b/i.test(String(a.text || '')); }
+    // T202: "choose an opponent at random. ~ deals damage … to that player or a planeswalker that player controls" (Vial Smasher):
+    // read/damage.js player 'random_opp' (effects.js dmgPlayerRef: the game's rng as it resolves), never a target. Proven:
+    // scripts/sim-part-t202-test.js (three seats, either opponent, a planeswalker of the chosen one).
+    if (e.op === 'damage' && /\bchoose an opponent at random\b/i.test(String(a.text || ''))) { const rd = RDMG.read(x, b, {}, a.kind, null, String(a.text || '').toLowerCase(), null, ''); return !!rd && !rd.unread && rd.player === 'random_opp'; }
     if (e.op === 'extra_turn') { const rd = RXT.read(x, b, {}); return !!rd && !rd.unread && rd.form === 'gift'; }
     if (EFF().laterChosenText(a.text) && a.kind === 'triggered') return true;
     if (e.op === 'add_mana') { const rd = RMANA.read(x, String(a.text || '')); return !!rd && !rd.unread && rd.to === 'chosen' && !/\btarget\b/i.test(String(a.text || '')); }
@@ -723,7 +739,7 @@ function checkFace(face, oracle, kwNames) {
       // RB.reflexSplit reads from the verbs on both sides (effects.js reflexLeaf; Game#targetsAvailable)
       // (X paid this way bounds the trigger's amounts; an X inside a target's words ("card with mana value X": Halo Forager) is not
       // read into the target filter, so that form stays flagged)
-      const rfx = all.some(x => x.condition && (RB.isReflexive(x.condition) || (RB.reflexPayEff(x, a) && !(RB.reflexPayEff(x, a).x && /\btarget\b[^.]*\b(?:mana value|power|toughness) x\b/.test(al))))) || all.some(x => !!RB.reflexAct(x)) || RB.reflexSplit(a) > 0 || rfeWhenDo(a, face) || RB.reflexCost(a) || !!RB.joinWhenYouDoAt(abilities, abilities.indexOf(a));   // (T126: cards.js joins a "When you do" filed as its own trigger to the one before)
+      const rfx = all.some(x => x.condition && (RB.isReflexive(x.condition) || (RB.reflexPayEff(x, a) && !(RB.reflexPayEff(x, a).x && /\btarget\b[^.]*\b(?:mana value|power|toughness) x\b/.test(al))))) || all.some(x => !!RB.reflexAct(x)) || RB.reflexSplit(a) > 0 || rfeWhenDo(a, face) || RB.reflexCost(a) || !!RB.joinWhenYouDoAt(abilities, abilities.indexOf(a)) || all.some(x => x.op === 'branch' && x.condition && (() => { const r = RB.read(x.condition); return !!r && r.k === 'kwact' && r.when; })()) || (/\bwhen you do, choose up to one target [a-z ]*card exiled this way\b/.test(al) && all.some((x, i) => { if (i === 0 || !x || x.op !== 'clone' || (a.effects || [])[i] !== x) return false; try { const b = JSON.parse(JSON.stringify(a)); const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'clone')).read(b.effects[i], b, {}); return !!rd && !rd.unread && rd.exiledThisWay === true; } catch (_) { return false; } }));   // (T202: Espers to Magicite: the only cards it can choose are the ones the action exiled, picked from them on resolution: read/clone.js exiledThisWay; scripts/sim-part-t202-test.js)   // (T202: a keyword-like action in the branch's condition, "you may sacrifice an artifact or creature. When you do": effects.js asks, does it (kwaction.js), then queues the reflexive trigger; scripts/sim-part-t202-test.js)   // (T126: cards.js joins a "When you do" filed as its own trigger to the one before)
       if (rm && !rfx && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
         W('reflexive_lost', `"when you do, ${rm[1].slice(0, 60)}" but the data has no "when you do" branch: its target is chosen as the ability goes on the stack, before the action (603.12)`); }
     // the trigger event

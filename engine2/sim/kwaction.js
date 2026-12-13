@@ -11,7 +11,9 @@ const foods = g => g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && 
 const gyMv = g => g.you.graveyard.reduce((s, c) => s + (c.def.mv || 0), 0);
 
 /** Can the player perform the action now? */
-function can(g, act) {
+const sacCands = (g, act, src) => g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && !(act.other && o === src) && act.types.some(t => (t === 'creature' ? g.isCreature(o) : (g.chars(o).types || o.def.types).has(t))));
+function can(g, act, src) {
+  if (act.act === 'sac') return sacCands(g, act, src).length > 0;   // T202
   if (act.act === 'forage') return g.you.graveyard.length >= 3 || foods(g).length > 0;
   if (act.act === 'evidence') return gyMv(g) >= act.n;
   return false;
@@ -27,7 +29,13 @@ function evidencePick(g, n) {
 
 /** Do it; true when it was done (the "if you do" of the words). */
 function perform(g, act, src) {
-  if (!can(g, act)) return false;
+  if (!can(g, act, src)) return false;
+  if (act.act === 'sac') {   // T202: "you may sacrifice an artifact or creature" (the player's choice of which)
+    const cs = sacCands(g, act, src);
+    const [o] = (g.pilot.chooseSacrifice ? g.pilot.chooseSacrifice(g, cs, 1, src) : null) || cs;
+    const pick = cs.includes(o) ? o : cs[0];
+    return g.sacrifice(pick);
+  }
   if (act.act === 'forage') {
     const fs = foods(g), ex = g.you.graveyard.length >= 3;
     const way = ex && fs.length ? (g.pilot.chooseForage ? g.pilot.chooseForage(g, fs, src) : 'exile') : ex ? 'exile' : 'food';

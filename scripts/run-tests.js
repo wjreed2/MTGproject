@@ -35,6 +35,7 @@ const TESTS = [
   "sim-part-t188-test.js",
   "sim-part-t191-test.js",
   "sim-part-t198-test.js",
+  "sim-part-t202-test.js",
   "sim-part-t193-test.js",
   "sim-part-t179-test.js",
   "sim-part-t181-test.js",

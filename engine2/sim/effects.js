@@ -10418,6 +10418,22 @@ function dmgPlayerRef(g, e, rd, ctx) {
     case 'enchanted': { const p = src && src.enchantsPlayer; return p ? pickOf(g, p) : null; }
     case 'owner': { const o = ev.obj || (src && src.attachedTo); return o && o.ownerCard ? pickOf(g, o.ownerCard.h) : o && o.home ? pickOf(g, o.home) : null; }
     case 'src_ctl': { const s = ev.src || ev.source; return s && s.home ? pickOf(g, s.home) : null; }
+    // T202 (read/damage.js): an opponent chosen at random as it resolves (the game's rng, once per resolution); rd.orWalker: the
+    // controller may hit one of that player's planeswalkers instead (the AI: one the damage destroys; the person is asked)
+    case 'random_opp': {
+      if (!ctx.randomOpp) { const opps = g.livingOpps(); if (!opps.length) return null; ctx.randomOpp = randomPick(g, opps, 1)[0]; g.note(`    ${cardName(ctx)}: chooses ${ctx.randomOpp.game ? ctx.randomOpp.game.name : 'an opponent'} at random`); }
+      const p = ctx.randomOpp, h = p.game;
+      if (rd.orWalker && h && !ctx.announcing) {
+        const ws = h.bf.filter(o => o.def.isPlaneswalker);
+        if (ws.length) {
+          let n = null; try { n = dmgAmount(g, e, rd, ctx, ctx.src); } catch (_) { n = null; }
+          const pick = g.isHuman && g.pilot.chooseCreatures ? (g.pilot.chooseCreatures(g, ws, 1, 'permanent_optional', ctx) || [])[0]
+            : ws.find(o => n != null && n >= ((o.counters || {}).loyalty || 0));
+          if (pick) return { obj: pick };
+        }
+      }
+      return p.dead ? null : { opp: p };
+    }
     case 'chosen': { const p = (src && (src.chosenPlayer || src.chosenOpp)) || ctx.chosenPlayer; return p ? (p.game ? { opp: p } : p.you ? pickOf(g, p) : null) : null; }
     default: return null;
   }
@@ -10945,7 +10961,7 @@ function runList0(g, list, ctx) {
     { const ka = !ctx.announcing && e.op === 'branch' && e.sub && e.sub.length && e.condition ? RB.read(e.condition) : null;
       if (ka && ka.k === 'kwact') {
         const KA = require('./kwaction');
-        const yes = KA.can(g, ka) && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, ka.words) : true);
+        const yes = KA.can(g, ka, ctx.src) && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, ka.words) : true);
         const did = yes && KA.perform(g, ka, ctx.src);
         if (!did) { g.note(`    ${g.name} does not ${ka.words.replace(/^you may /, '')}`); ctx.prevDid = false; continue; }
         if (kwactWhen(ka, ctx)) {
