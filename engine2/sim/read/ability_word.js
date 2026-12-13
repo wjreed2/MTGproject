@@ -122,7 +122,11 @@ function lineUnread(def, word, line) {
     const br = [];
     const walk = es => { for (const e of es || []) { if (!e) continue; if (e.op === 'branch' && lc(e.text || '').includes(lc(body).slice(0, 30))) br.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); } };
     for (const a of def.abilities || []) walk(a && a.effects);
-    if (br.length && br.every(e => [].concat(e.sub || []).length < 2)) return 'instead … then: a step missing in the data: ' + body.slice(0, 80);
+    // (T183: "instead search your library for any card, put it into your hand, then shuffle" (Demonic Counsel): the shuffle is the
+    // search's own last step (read/search_library.js rd.shuffle), not a second step)
+    const searchShuffle = e => { const s = [].concat(e.sub || []); return s.length === 1 && s[0] && s[0].op === 'search_library' && s[0].rd && s[0].rd.shuffle === true && !s[0].rd.unread; };
+    if (br.length && /\binstead\b[^.]*,? then shuffle\.?$/i.test(body.trim()) && !/\binstead\b[^.]*,? then (?!shuffle\.?$)/i.test(body.trim()) && br.every(searchShuffle)) { /* one step */ }
+    else if (br.length && br.every(e => [].concat(e.sub || []).length < 2)) return 'instead … then: a step missing in the data: ' + body.slice(0, 80);
   }
   // heroic: "Whenever you cast a spell that targets ~": the cast trigger's (or the becomes-target trigger's) head reader
   if (word === 'heroic') {

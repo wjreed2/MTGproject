@@ -195,7 +195,10 @@ function readHead(text, def, ev, keyword) {
     if (rest === 'alone') { if (rd.n !== 1) return { unread: head }; rd.alone = true; }
     else if (rest) { const at = atOf(rest); if (!at) return { unread: head }; rd.at = at; }
     rd.hear = [rd.unblocked ? 'unblocked' : 'attack'];
-    if (rd.unblocked && (rd.n !== 1 || (!rd.self && !rd.attached && rd.whose !== 'you'))) return { unread: head };   // (not forwarded: only your own attackers)
+    // (not forwarded: only your own attackers; T180: an opponent's attackers that attack YOU are heard by the defending player,
+    // Game#combat's 'unblocked' to the defender: "Whenever one or more creatures an opponent controls attack you and aren't
+    // blocked", Coveted Jewel)
+    if (rd.unblocked && !(rd.whose === 'opp' && rd.at === 'you') && (rd.n !== 1 || (!rd.self && !rd.attached && rd.whose !== 'you'))) return { unread: head };
     return rd;
   }
   return { unread: head };

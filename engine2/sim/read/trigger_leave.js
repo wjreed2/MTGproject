@@ -35,6 +35,7 @@ const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eigh
 const num = w => (NUM[w] != null ? NUM[w] : /^\d+$/.test(w) ? +w : null);
 const KW = ['soulshift', 'afterlife', 'modular', 'recover', 'haunt', 'persist', 'undying', 'living metal', 'squad', 'decayed', 'vanishing', 'fading', 'riot', 'backup', 'dethrone', 'bloodthirst', 'graft', 'exploit', 'unearth', 'champion', 'totem armor', 'umbra armor', 'aftermath'];
 
+const TOKEN_LEAVE_MADE = def => [].concat(def.abilities || []).some(a => a && a.kind !== 'triggered' && /\bcreate (?:a|an|one) [^.]*\btoken\b[^.]*\.\s*when that token leaves the battlefield, /i.test(String(a.text || '')));
 function names(def) {
   const out = new Set();
   for (const n of [def && def.name, def && def.frontName, def && def.faceName].concat(String((def && def.name) || '').split(' // '))) {
@@ -173,6 +174,9 @@ function readHead(text, def, ev) {
   if (/^this creature enters(?: the battlefield)? or the creature it haunts$/.test(subj)) subj = 'the creature it haunts';   // its enters half is its own etb record
   if (/^the creature (?:it|this card) haunts$/.test(subj)) return /^(dies|die)$/.test(verb) && !tail.trim() && def && def.keywords && def.keywords.has && def.keywords.has('haunt') ? { haunt: true, hear: [] } : { unread: head };   // keyword:haunt (POOLA): Game#hauntDies queues it from exile, never heard here
   if (/^(?:that creature|that permanent|it)$/.test(subj) && /^ this turn$/.test(tail)) { rd.delayed = true; rd.hear = ['dies']; return rd; }
+  // T183: "Create a … token. When that token leaves the battlefield, …" (Ugin, the Ineffable): a delayed trigger the ability that
+  // made the token links to it (effects.js linkTokenLeave: the token's whenLeaves; Game#_emit 'ltb'), never fired from the card
+  if (subj === 'that token' && /leave/.test(verb) && !tail.trim() && def && TOKEN_LEAVE_MADE(def)) { rd.delayed = 'token'; rd.hear = ['ltb']; return rd; }
   if (/^(dies|die)$/.test(verb)) rd.hear = ['dies'];
   else if (/leave/.test(verb)) rd.hear = ['ltb'];
   else {

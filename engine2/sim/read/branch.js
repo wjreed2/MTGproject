@@ -345,6 +345,7 @@ const READ = [
   // the spells it covers, read by the grant itself (read/grant_keyword.js spell_kw `spell.first`, Game#spellFits); filter.js
   // answers it only for a source whose grant read it that way
   [/^the first spell you cast(?: from (?:exile|your hand|your graveyard))? each turn$/, () => ({ k: 'first_spell_scope' })],
+  [/^the first spell you cast each turn that mana from a treasure was spent to cast$/, () => ({ k: 'first_spell_scope', treasure: true })],   // T180 (Rain of Riches: spell.treasureFirst)
   // T23 (Blacksmith's Talent): "During your turn; Class is level 3" — a Class level's static (Game#active gates it by
   // rec.minLevel) with its own condition: the level as well (the permanent's level now), then the condition's own words
   [/^(.+); class is level (\d+)(?: or higher)?$/, m => (readText(m[1]).k === 'text' ? null : { k: 'with_level', text: m[1], n: +m[2] })],
@@ -591,6 +592,9 @@ const READ_TAIL = [
   [/^(?:if )?creatures you control have total (power|toughness) (\w+) or greater$/, m => (num(m[2]) == null ? null : { k: 'total', stat: m[1], n: num(m[2]) })],
   [/^if (its|this creature'?s) power is (?:exactly )?(\w+)$/, m => (num(m[2]) == null ? null : { k: 'pt', who: m[1] === 'its' ? 'it' : 'this', stat: 'power', cmp: '=', n: num(m[2]) })],
   [/^if this creature'?s power is (\w+) or more$/, m => (num(m[1]) == null ? null : { k: 'pt', who: 'this', stat: 'power', cmp: '>=', n: num(m[1]) })],
+  // T180: "If target player has fewer than nine poison counters, they get … equal to the difference" (Vraska, Betrayal's Sting):
+  // the targeted player's count of that kind (filter.js tp_counters_lt; the amount is read/amount.js 'tpCounters')
+  [/^if target player has fewer than (\w+) ([a-z]+) counters$/, m => (num(m[1]) == null ? null : { k: 'tp_counters_lt', n: num(m[1]), kind: m[2] })],
   [/^if its controller has (\w+) or more poison counters$/, m => (num(m[1]) == null ? null : { k: 'poison', n: num(m[1]) })],
   // the object's state: "If that creature has flying" (Cut Propulsion), "If that creature has toxic", "If it's tapped"
   // (Shackle Slinger), "If it's blocking", "If it's equipped" (Awaken the Sleeper), "as long as it's attacking", "If it's

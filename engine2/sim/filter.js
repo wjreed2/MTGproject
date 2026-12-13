@@ -1,4 +1,6 @@
 'use strict';
+/** T180: a player's counters of one kind (poison on the seat or a goldfish opponent; the rest Game#givePlayerCounter's pcounters). */
+function playerCounters(p, kind) { const h = p.game || (p.you ? p : null); if (kind === 'poison') return (h ? h.you.poison : p.poison) || 0; return (h && h.you.pcounters && h.you.pcounters[kind]) || 0; }
 // T15: the X of the ability being announced or resolved belongs to its controller's seat (Game#_runX); a target among another
 // seat's permanents is matched with that seat's Game (HELIOS One: "Destroy target nonland permanent with mana value X")
 function srcRunX(g, src) {
@@ -823,6 +825,8 @@ function ownAmount(g, r, ctx) {
     return Math.max(0, v || 0);
   }
   // T6: the spell's mana value minus the mana spent to cast it (Ancient Cellarspawn; never below 0)
+  // T180: N minus the targeted player's counters of that kind ("fewer than nine poison counters … equal to the difference")
+  if (r.what === 'diff' && r.of === 'tpCounters') { const p = g.targetOpp(); return p ? Math.max(0, r.n - playerCounters(p, r.kind)) : null; }
   if (r.what === 'diff' && r.of === 'spentMv') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; return Math.max(0, (o.def.mv || 0) - (o.manaSpent || 0)); }
   // T6: the creature's power minus its base power (Sovereign Okinec Ahau: the repeat's creature, ctx.eachObj)
   // T85: the difference between its power and toughness (Doran: the attacking or blocking creature the trigger is about, else the source)
@@ -919,6 +923,7 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'diedCounters') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o) return null; const cs = o.zone === 'battlefield' ? o.counters : o.lastCounters; return Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }
     if (r.count === 'excessWay') return ctx && ctx.excessDealt != null ? ctx.excessDealt : 0;
     if (r.count === 'toGyWay') return ctx && ctx.toGyWay != null ? ctx.toGyWay : 0;
+    if (r.count === 'manifestedWay') return ctx && ctx.manifestedWay != null ? ctx.manifestedWay : 0;   // T180
     if (r.count === 'enteredTurn') return g.turnLog('perm').filter(x => (!r.nontoken || !(x.obj && x.obj.isToken)) && r.types.some(t => x.def.types.has(t))).length;
     if (r.count === 'oppsDealt') { const rs = (ctx && ctx.evt && ctx.evt.records) || []; const seen = new Set(); for (const x of rs) { const pl = x.to ? null : x.pl; const h = pl && (pl.game || pl); if (h && h !== g) seen.add(h); } return seen.size; }
     if (r.count === 'oppsMoreHand') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hand.length > g.you.hand.length).length;
@@ -1563,7 +1568,7 @@ function evalRd(g, rd, ctx, src) {
       const sp = (ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.spentKinds) ? ctx.evt.obj : ctx && ctx.src; if (!sp || !Array.isArray(sp.spentKinds)) return undefined;
       return sp.spentKinds.filter(x => x && x[rd.kind]).length >= rd.n;
     }   // T16: a delayed trigger effects.js runList makes; asked anywhere else it is not a true/false
-    case 'first_spell_scope': return src && src.def && (src.def.statics || []).some(r => ((r && r.a && r.a.effects) || []).some(e => e && e.rd && e.rd.form === 'spell_kw' && e.rd.spell && e.rd.spell.first)) ? true : undefined;   // T23
+    case 'first_spell_scope': return src && src.def && (src.def.statics || []).some(r => ((r && r.a && r.a.effects) || []).some(e => e && e.rd && e.rd.form === 'spell_kw' && e.rd.spell && (rd.treasure ? e.rd.spell.treasureFirst : e.rd.spell.first))) ? true : undefined;   // T23 (T180: treasureFirst)
     case 'src_attached': return !!(src && src.zone === 'battlefield' && src.attachedTo && src.attachedTo.zone === 'battlefield');   // T23
     case 'energy_lost': return g.energyLostNow() >= rd.n;   // T23
     case 'with_level': { if (!src || (src.level || 1) < rd.n) return false; if (!rd.cond) Object.defineProperty(rd, 'cond', { value: { text: rd.text }, enumerable: false }); return condition(g, rd.cond, ctx); }   // T23 (read/branch.js)
@@ -2009,6 +2014,7 @@ function evalRd(g, rd, ctx, src) {
     case 'land_types': return ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => g.bf.some(o => o.def.isLand && hasSub(g, o, t))).length >= rd.n;
     case 'total': return g.bf.filter(o => g.isCreature(o)).reduce((k, o) => k + Math.max(0, g.chars(o)[rd.stat]), 0) >= rd.n;
     case 'opp_poison': { const r = g.livingOpps().some(p => (p.poison || 0) >= rd.n); return rd.neg ? !r : r; }   // P53b corrupted
+    case 'tp_counters_lt': { const p = g.targetOpp(); return p ? playerCounters(p, rd.kind) < rd.n : undefined; }   // T180 (Vraska, Betrayal's Sting)
     case 'poison': { const it = ctx && ctx.picked && [...ctx.picked.values()].flat().find(x => x && x.kind === 'spell' && x.g && x.obj);   // T27: "its controller" of a targeted spell (Bring the Ending): the stack item's player
       const o = itOf(g, ctx, src), h = it ? it.g : (o && o.home) || null; if (!h) return undefined; return (h.you.poison || 0) >= rd.n; }
     case 'has_kw': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; const r = o.zone === 'battlefield' ? (o.home || g).hasKw(o, rd.kw) : !!(o.def.keywords && o.def.keywords.has(rd.kw)); return rd.neg ? !r : r; }

@@ -157,13 +157,13 @@ function compute(base, effs) {
   // 613.1e
   for (const ef of effs) { let c = ef.sp.colors; if (!c) continue; c = chosenCols(c, ef.src); if (c.set) st.colors = c.set.slice(); else for (const x of c.add) if (!st.colors.includes(x)) st.colors.push(x); }
   // 613.1f
-  for (const ef of effs) if (ef.sp.loseAbilities) { st.lost = Math.max(st.lost || 0, ef.ts) || 1; if (ef.sp.mana) st.mana = ef.sp.mana; }
+  for (const ef of effs) if (ef.sp.loseAbilities) { st.lost = Math.max(st.lost || 0, ef.ts) || 1; if (ef.sp.mana) st.mana = ef.sp.mana; st.treasure = !!ef.sp.treasure; }
   if (st.landSet && st.types.has('land')) st.lost = Math.max(st.lost || 0, st.landSet === true ? 1 : st.landSet) || 1;
   // …and the keywords a change brings with it ("becomes a 3/3 creature with haste"): had if given after the loss
   { const ks = []; for (const ef of effs) if (ef.sp.kws && !(st.lost && ef.ts < st.lost)) for (const k of ef.sp.kws) if (!ks.includes(k)) ks.push(k); st.kws = ks.sort(); }
   // 613.4b
   for (const ef of effs) { const pt = ef.sp.pt; if (!pt) continue; st.pt = st.pt || { p: null, t: null }; if (pt.p != null) { st.pt.p = pt.p; st.pt.pSrc = ef.src; } if (pt.t != null) { st.pt.t = pt.t; st.pt.tSrc = ef.src; } }
-  st.key = [[...st.types].sort().join(','), [...st.supers].sort().join(','), st.subs.join(','), st.every ? '*' : '', st.colors.join(''), st.lost ? 'L' : '', (st.mana || []).join(''), st.named || '', st.kws.join(',')].join('|');
+  st.key = [[...st.types].sort().join(','), [...st.supers].sort().join(','), st.subs.join(','), st.every ? '*' : '', st.colors.join(''), st.lost ? 'L' + (st.treasure ? 'T' : '') : '', (st.mana || []).join(''), st.named || '', st.kws.join(',')].join('|');
   return st;
 }
 const baseKey = d => [[...d.types].sort().join(','), [...d.supertypes].sort().join(','), [...new Set((d.subtypes || []).map(lc))].join(','), d.changeling ? '*' : '', (d.colors || []).join(''), '', '', '', ''].join('|');
@@ -194,6 +194,7 @@ function defFor(base, st) {
     if (d.isLand) d.intrinsicMana = st.subs.filter(s => BASIC_MANA[s]).map(s => BASIC_MANA[s]).concat(st.mana || []);
     else if (st.mana) d.intrinsicMana = st.mana.slice();
     if (!d.isLand && !(subsCap.includes('Treasure'))) d.tokenMana = null;
+    if (st.treasure) d.tokenMana = { units: null, oneShot: true };   // T180: the Treasure ability it was given with its new types (read/change_type.js sp.treasure)
   } else {
     let subLc = st.subs.slice(); if (st.every) subLc = C.everyType(subLc);
     const isLand = st.types.has('land');

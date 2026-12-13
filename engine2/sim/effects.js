@@ -1059,7 +1059,8 @@ const wordsSayNoTarget = ctx => { const t = ctx && ((ctx.rec && ctx.rec.a && ctx
 // T80: "Creatures target opponent controls lose first strike …" (Quick Draw): a restriction on all of one player's permanents whose
 // own words leave out the "target opponent" the ability says (and no earlier effect chose a player): that player is its target
 const restrictAllTp = (e, ctx) => !!(e && e.op === 'restriction' && playerWho(e) && e.target.object && e.target.object.all && ctx && ctx.tpLast === undefined && TP_TEXT.test(String(ctxText(ctx))) && !TP_TEXT.test(e.text || ''));
-const playerTargeted = (e, ctx) => !!playerWho(e) && !drawNotPlayerTarget(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (!e.text && (!ctx || ctx.tpLast === undefined) && !wordsSayNoTarget(ctx)));
+// (T180: an effect read as several target players each doing it, rd.tpEach, is chosen by announceTargetPlayers instead)
+const playerTargeted = (e, ctx) => !!playerWho(e) && !(e.rd && e.rd.tpEach) && !drawNotPlayerTarget(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (!e.text && (!ctx || ctx.tpLast === undefined) && !wordsSayNoTarget(ctx)));
 // An opponent with hexproof (702.11b) is not a legal target of this player's spells and abilities, on choice or on resolution.
 const playerLegal = (g, p, src) => !!p && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() && !(src && g.playerProtFrom(src)) : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof(g) && !(src && p.opp.game.playerProtFrom(src)) && !(src && p.opp.game.playerHexFrom && p.opp.game.playerHexFrom(src)));   // protection from everything (702.16b), shroud (702.18): no target
 /** The player an effect targets: chosen on announce (`ai` gives the AI's pick), read back on resolution. */
@@ -5505,8 +5506,8 @@ const OPS = {
       case 'gy_one_turn': {
         // "You may cast a creature spell from your graveyard this turn" (Chainer): one card that fits, this turn, for its cost
         if (ctx.announcing) return false;
-        (g.gyOneTurn = g.gyOneTurn || []).push({ seq: g.turnSeq, key: g.table ? g.table.turnId() : g.turnKey, f: ff, src: ctx.src, used: false, many: !!rd.many, kinds: rd.kinds || null });   // P15e: many / kinds (Liliana, Untouched by Death)
-        g.note(`    may cast a spell from the graveyard this turn`);
+        (g.gyOneTurn = g.gyOneTurn || []).push({ seq: g.turnSeq, key: g.table ? g.table.turnId() : g.turnKey, f: ff, src: ctx.src, used: false, many: !!rd.many, kinds: rd.kinds || null, anyGy: !!rd.anyGy, exileAfter: !!rd.exileAfter });   // (T183: anyGy / exileAfter, The Great Work)   // P15e: many / kinds (Liliana, Untouched by Death)
+        g.note(rd.anyGy ? `    may cast ${(rd.kinds || []).join(' and ')} spells from any graveyard this turn` : `    may cast a spell from the graveyard this turn`);
         return true;
       }
     }
@@ -9463,7 +9464,22 @@ function castNow(g, e, ctx, rd, ff) {
 }
 /** Manifest / cloak / manifest dread (701.40, 701.58): the top card (or a card from hand) face down as a 2/2. */
 function manifestOf(g, e, ctx, rd) {
+  if (rd.tpEach && ctx.announcing) { announceTargetPlayers(g, e, ctx, rd); return false; }   // T180 (Kozilek, the Broken Reality)
   if (ctx.announcing) return false;
+  if (rd.tpEach) {
+    // each chosen player, in turn order, picks that many cards from their own hand and manifests them (under their control)
+    if (!ctx.tpMulti || !ctx.tpMulti.has(e)) announceTargetPlayers(g, e, ctx, rd);
+    const hs = apnap(g, (ctx.tpMulti.get(e) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null)).filter(h => h && !h.eliminated));
+    const made = [];
+    for (const h of hs) for (let i = 0; i < rd.each && h.you.hand.length; i++) {
+      const pick = h.pilot.chooseManifest ? h.pilot.chooseManifest(h, h.you.hand.slice(), true) : h.you.hand[0];
+      const o = pick && h.you.hand.includes(pick) ? h.manifest(pick, false) : null;
+      if (o) made.push(o);
+    }
+    ctx.manifestedWay = (ctx.manifestedWay || 0) + made.length;
+    if (made.length) ctx.last = made;
+    return made.length > 0;
+  }
   if (rd.ctrl) { const h = ctx.exiledControllers && ctx.exiledControllers[0]; return !!(h && !h.eliminated && h.manifest(null, false)); }
   if (rd.oppLib) {
     // "manifest the top card of that player's library" (Orochi Soul-Reaver): their card, face down under your control
@@ -11862,6 +11878,23 @@ for (const op of require('./read/branch').DUR_OPS) { const f0 = OPS[op]; OPS[op]
   const w = F.whileFn(g, e.rdDur, ctx.src); if (!w()) return false;
   const T = g.table || g, was = T._curWhile; T._curWhile = w;
   try { return f0.call(this, g, e, ctx); } finally { T._curWhile = was; }
+}; }
+// T183: "Create a … token. When that token leaves the battlefield, <effect>." (Ugin, the Ineffable): the data files the second
+// sentence as a trigger of the card (read/trigger_leave.js rd.delayed 'token', never fired from the card); the ability that made
+// the token links it to each token it made (o.whenLeaves; Game#_emit 'ltb' queues it, with what this ability exiled as "the exiled card")
+{ const f0 = OPS.create_token; OPS.create_token = function (g, e, ctx) {
+  const r = f0.call(this, g, e, ctx);
+  if (ctx && !ctx.announcing && ctx.src && ctx.src.def && /\bwhen that token leaves the battlefield, /i.test(String(ctx.abilityText || ''))) {
+    const TLV = require('./read/trigger_leave');
+    const rec = (ctx.src.def.triggers || []).find(t => t.a && t.a.trigger && TLV.EVENTS.has(t.a.trigger.event) && !t.keyword && (TLV.read(t, ctx.src.def) || {}).delayed === 'token' && String(ctx.abilityText).toLowerCase().includes(String(t.a.text || '').toLowerCase().replace(/\.$/, '')));
+    const made = [].concat(ctx.last || []).filter(o => o && o.def && o.isToken && o.zone === 'battlefield');
+    if (!rec) g.skip(cardName(ctx), 'create_token: "when that token leaves the battlefield" has no trigger in the data');
+    else if (made.length) {
+      const src = ctx.src, carry = carryOf(ctx);
+      for (const tok of made) (tok.whenLeaves = tok.whenLeaves || []).push({ fn: () => { if (!g.eliminated && !g.over) g.queueDelayed(src, rec.a.text, { effects: rec.a.effects, carry: Object.assign({}, carry, { last: [tok] }), evt: { obj: tok } }); } });
+    }
+  }
+  return r;
 }; }
 for (const op of ['draw', 'bounce']) { const f0 = OPS[op]; OPS[op] = function (g, e, ctx) { if (e.rdLook && !ctx.announcing) return pickLooked(g, e, e.rdLook, ctx); return f0.call(this, g, e, ctx); }; }
 

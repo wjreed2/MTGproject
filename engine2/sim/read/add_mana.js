@@ -421,6 +421,15 @@ function ability(a) {
     grant = { on: om[1].toLowerCase(), on2: om[2] ? om[2].toLowerCase() : null, kw: 'uncounterable', branch: e };
     try { Object.defineProperty(e, 'rdBy', { value: 'add_mana', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }
   }
+  // T183: "If you spend this mana to cast your commander, it enters with a number of additional +1/+1 counters on it equal to
+  // the number of times it's been cast from the command zone this game" (Opal Palace): a rider on the mana's own spell, kw
+  // 'cmd_counters' (Game#cast: your commander paid with this mana gets castCounters = its command-zone casts, this one included)
+  if (!grant) for (const e of effs) if (e && e.op === 'branch' && e.condition && /^if you spend this mana to cast your commander$/i.test(String(e.condition.text || '').trim()) && (e.sub || []).length === 1 && e.sub[0].op === 'put_counter') {
+    const cm = /^if you spend this mana to cast your commander, (?:it|that creature) enters with a number of additional (\+1\/\+1|[a-z]+) counters on it equal to the number of times it'?s been cast from the command zone this game\.?$/i.exec(String(e.text || '').trim());
+    if (!cm) continue;
+    grant = { commander: true, kw: 'cmd_counters', counter: cm[1].toLowerCase(), branch: e };
+    try { Object.defineProperty(e, 'rdBy', { value: 'add_mana', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }
+  }
   // T122: "Spend this mana only to cast a legendary spell, and that spell can't be countered" (Delighted Halfling, Cavern of Souls):
   // the rider goes with the mana (Game#cast: every spell it pays for; the restriction already says which spells may take it)
   if (!grant && sentence && /,? and (?:that spell|it) can'?t be countered\.?$/i.test(String(sentence).trim())) grant = { any: true, kw: 'uncounterable' };
