@@ -62,6 +62,8 @@ for (const r of table.echo) { const d = defOf(r.card); check(`${r.card}: echo ${
 for (const r of table['cumulative upkeep']) { const d = defOf(r.card), v = d.rdKw['cumulative upkeep']; check(`${r.card}: cumulative upkeep ${r.cost || r.life + ' life'} read`, v && (r.cost ? v.cost === r.cost : v.life === r.life), v); }
 for (const r of table.unread) { const d = defOf(r.card); check(`${r.card}: a ${r.keyword} payment that is not mana is unread (a tail)`, !!(d.rdKw[r.keyword] && d.rdKw[r.keyword].unread) && K.unreadOf(d).some(([k]) => k === r.keyword), d.rdKw[r.keyword]); }
 { const d = defOf('Luxurious Locomotive'); check('Luxurious Locomotive: "Crew 1. Activate only once each turn." is read as once', d.rdKw.crew.param === 1 && d.rdKw.crew.once === true, d.rdKw.crew); }
+for (const r of table.cu_act || []) { const d = defOf(r.card); const c = d.rdKw['cumulative upkeep']; check(`${r.card}: cumulative upkeep paid by an action is read (act ${r.act}${r.kind ? ' ' + r.kind : ''})`, !!c && !c.unread && c.act === r.act && (!r.kind || c.kind === r.kind) && !K.unreadOf(d).some(([k]) => k === 'cumulative upkeep'), c); }
+{ const d = { keywords: new Map([['cumulative upkeep', null]]), text: 'Cumulative upkeep\u2014Flip a coin.' }; K.parse(d); check('a cumulative upkeep action with no reading (flip a coin) is still unread (a tail)', !!(d.rdKw['cumulative upkeep'] && d.rdKw['cumulative upkeep'].unread), d.rdKw['cumulative upkeep']); }
 { const d = { keywords: new Map([['crew', '3']]), text: 'Crew 3 for each opponent.' }; K.parse(d); check('a crew wording that is not "Crew N" is unread', !!d.rdKw.crew.unread, d.rdKw.crew); }
 
 console.log('devoid: colourless in every zone, whatever its mana cost (702.114a)');

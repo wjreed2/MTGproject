@@ -153,10 +153,14 @@
   {
    "card": "Deepcavern Imp",
    "keyword": "echo"
-  },
+  }
+ ],
+ "cu_act": [
   {
    "card": "Phyrexian Soulgorger",
-   "keyword": "cumulative upkeep"
+   "act": "sac",
+   "kind": "creature",
+   "why": "T192: was the unread tail row; Cumulative upkeep-Sacrifice a creature is read now and played in scripts/sim-part-t192-test.js"
   }
  ],
  "bestow": [
