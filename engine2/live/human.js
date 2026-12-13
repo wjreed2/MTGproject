@@ -79,7 +79,9 @@ class HumanGame extends Game {
   /** "Target opponent" / "target player": the person says which (once per spell or ability). */
   targetOpp() {
     if (!this.isHuman) return super.targetOpp();             // T42: another player controls this turn (CR 722): theirs to choose
-    if (this.thatOpp && !this.thatOpp.dead) return this.thatOpp;
+    // T206: while a target is chosen (effects.chosenPlayer: tpTargeting) the event's player (thatOpp: the player whose creature
+    // died, who cast the spell …) is no answer: "target opponent" is the person's choice among every legal opponent (115.1)
+    if (this.thatOpp && !this.thatOpp.dead && !this.tpTargeting) return this.thatOpp;
     return this.live ? this.live.chooseOpponent(this) : super.targetOpp();
   }
   /** A payment plan that keeps the rest of the hand castable (effects.js may-pay hook). */
