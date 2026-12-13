@@ -459,9 +459,51 @@ function copiableOf(o) {
 }
 function enchantsPlayerDef(d) { const en = d && d.isAura !== false ? require('./read/keyword').enchantOf(d) : null; return !!(en && en.player); }
 function enchantsOppDef(d) { const en = require('./read/keyword').enchantOf(d); return !!(en && en.opp); }
+/**
+ * T162: the flagbearer rule (Standard Bearer; read/restriction.js form 'flagbearer'): while a player chooses the targets of a
+ * spell or ability they control, they must choose at least one Flagbearer on the battlefield if able, when an opponent controls
+ * a permanent with that rule. flagRuleOn(g): is `g` under it now? isFlag(o): is the permanent a Flagbearer?
+ */
+function defFlagRule(d) {
+  if (!d) return false; if (d._flagRule !== undefined) return d._flagRule;
+  let on = false;
+  for (const r of d.statics || []) for (const x of ((r && (r.a || r).effects) || [])) if (x && x.op === 'restriction') { const rd = x.rd || RS.read(x, r.a || r, d, 'static'); if (rd && rd.form === 'flagbearer' && !rd.unread) on = true; }
+  Object.defineProperty(d, '_flagRule', { value: on, writable: true, configurable: true, enumerable: false });
+  return on;
+}
+function flagRuleOn(g) {
+  const T = g && g.table; if (!T) return false;
+  return T.games.some(s => s !== g && !s.eliminated && s.bf.some(o => !o.neutered && !o.faceDown && defFlagRule(o.def)));
+}
+function isFlag(o, g) { return !!(o && o.def && o.zone === 'battlefield' && F.hasSub(o.home || g, o, 'flagbearer')); }
+function flagsNow(g) { return (g.table ? g.table.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(isFlag); }
 function chosen(g, e, ctx, compute) {
   if (ctx.announcing) {
-    let p = compute();
+    let p = null, p0 = null;
+    // T162: under the flagbearer rule, chosen first with every permanent but the Flagbearers hidden (as hexproof and shroud: no
+    // legal target); a choice with a Flagbearer in it stands. Else the choice is made as usual (the person's first answer
+    // stands: not asked twice), and a target list with no Flagbearer in it, while a Flagbearer fits the target's own words and
+    // is a legal target, gets one in place of its last (an AI chooser that only looks at its own creatures: a pump)
+    const flagOn = !!(ctx.src && isTargeted(e) && flagRuleOn(g) && flagsNow(g).length);
+    if (flagOn) {
+      const hide = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(x => !isFlag(x, g));
+      for (const x of hide) x._hexHide = true;
+      try { p0 = compute(); } finally { for (const x of hide) delete x._hexHide; }
+      if (p0 && p0.some(x => isFlag(x, g))) { p = p0; g.note(`    must target a Flagbearer: ${p.filter(x => isFlag(x, g)).map(x => x.def.name).join(', ')}`); }
+    }
+    if (!p) p = flagOn && g.isHuman && p0 && p0.length ? p0 : compute();
+    if (flagOn && p && p.length && !p.some(x => isFlag(x, g))) {
+      const f = (e.target && e.target.object) || {};
+      const fl = flagsNow(g).filter(o => !p.includes(o) && legalTarget(g, o, ctx) && (!f.controller || (f.controller === 'you' ? !g.isForeign(o) : f.controller === 'opp' ? g.isForeign(o) : true))
+        && F.matches(o.home || g, Object.assign({}, f, { controller: null, all: null }), o, ctx.src));
+      if (fl.length) {
+        let k = null;
+        if (g.isHuman && g.pilot.chooseEnemyTargets) k = ([].concat(g.pilot.chooseEnemyTargets(g, fl, 1, 'must target a Flagbearer', () => fl) || [])).find(o => fl.includes(o)) || null;
+        if (!k) k = fl.slice().sort((x, y) => (g.isForeign(y) ? 1 : 0) - (g.isForeign(x) ? 1 : 0))[0];
+        p = p.slice(); p[p.length - 1] = k; if (ctx.aimed) ctx.aimed = p.slice();
+        g.note(`    must target a Flagbearer: ${k.def.name}`);
+      }
+    }
     // Hexproof from <colour> (702.11d): a permanent it protects is no legal choice for this spell or ability. Chosen again with
     // every such permanent hidden as hexproof for the choice (Game#hasKw reads _hexHide), so the chooser picks a legal one.
     // (P44d: and a permanent whose printed "can't be the target of …" stops this one: cardTgtBlocks)
@@ -1231,7 +1273,11 @@ function setRetarget(g, pick) {
   if (!isPlayerAim(to)) ig.becameTargets([to], it.kind === 'spell' ? it.obj : null, c);   // the new target becomes a target of that spell or ability
 }
 /** "Permanents you control gain hexproof" (Surge of Salvation): every permanent of the filter, not only creatures. */
-const permWide = e => { const f = e && e.target && e.target.object; return !!(f && f.all && (f.types || []).map(x => String(x).toLowerCase()).includes('permanent')); };
+// T156: also a TARGETED keyword grant whose object names only noncreature permanent types ("Target permanent gains hexproof and
+// indestructible", Blacksmith's Skill): a Sol Ring is a legal target, and the grant must land on it (before, creatures only: nothing)
+const permWide = e => { const f = e && e.target && e.target.object; const ts = ((f && f.types) || []).map(x => String(x).toLowerCase());
+  return !!(f && ts.length && (f.all ? ts.includes('permanent') : ts.some(x => /^(permanent|artifact|enchantment|land|planeswalker|battle)$/.test(x)) && ts.every(x => /^(creature|permanent|artifact|enchantment|land|planeswalker|battle)$/.test(x)))); };
+// (T165: "Target artifact or creature gains indestructible" (Reroute Systems): a noncreature artifact is a legal target too)
 /**
  * Where put_counter's counters go, for the forms whose "on what" the reader named (rd.onto): this permanent, the permanent
  * the trigger is about, what the effect before it targeted or made, or targets (chosen on the stack: a move's "second
@@ -1436,6 +1482,10 @@ function ownTargets(g, e, ctx, opts) {
   // "Equipped creature gets +2/+2 until end of turn" with no object in the data (Umezawa's Jitte): the creature it is on.
   if (!f && /^(?:equipped|enchanted) creature\b/i.test(String(e.text || '').trim()) && ctx.src && ctx.src.zone === 'battlefield')
     return untargeted(ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' && (ctx.src.attachedTo.home || g).isCreature(ctx.src.attachedTo) ? [ctx.src.attachedTo] : []);
+  // T152: "Creatures you control get +1/+0 until end of turn" with no object in the data (Castle Embereth): every creature you
+  // control ("Other creatures you control": not the source). Before, the bare path below fell back to the source (a land): nothing.
+  if (!f && /^(other )?creatures you control (?:get|gain|have)\b/i.test(String(e.text || '').trim()))
+    return untargeted(pool().filter(o => !(/^other\b/i.test(String(e.text).trim()) && o === ctx.src)));
   if (bare) {
     // "it gets…" — the object the trigger is about, else the source itself.
     if (!f && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && ctx.evt.obj !== ctx.src && (!creatureOnly || g.isCreature(ctx.evt.obj))
@@ -2833,6 +2883,9 @@ const OPS = {
       const o = ctx.src;
       if (!o || o.zone !== 'battlefield') return false;
       const moves = o.moves || 0;
+      // T162: "This Aura's controller sacrifices it, then draws two cards" (Soul Ransom): that controller stays "its controller"
+      // for the rest of the ability once the source has left (controllerSeat reads ctx.thatController)
+      if (rd.who === 'controller' && !ctx.thatController) ctx.thatController = o.home || g;
       return timed(() => { if (o.zone !== 'battlefield' || (o.moves || 0) !== moves) return false; const h = o.home || g; return can(h, o) && doAll([[h, [o]]]).length > 0; });
     }
     // ---- an object an anaphor names ----
@@ -6213,6 +6266,15 @@ const OPS = {
         for (const o of ctx.vowed) o.vowAgainst = { by: g, counter: vc[1].toLowerCase() };
         return ctx.vowed.length > 0;
       } }
+    // T160: "If a player does, creatures that player controls can't attack you or planeswalkers you control until your next
+    // turn" (Orzhov Advokist): every player who put the counters is barred, creatures entering later too, until this
+    // player's next turn begins (Game#mayAttackAt vowBar). Before, nothing held it (a silent no-op).
+    if (rd.form === 'vow' && ctx.vowed && g.table && rd.dur === 'next_turn' && /^if a player does$/i.test(String((e.condition && e.condition.text) || '').trim())) {
+      if (ctx.announcing) return false;
+      const seq = g.turnSeq || 0;
+      for (const h of new Set(ctx.vowed.map(o => g.table.games.find(v => v.bf.includes(o)) || null).filter(Boolean))) if (h !== g) (h.vowBar = (h.vowBar || []).filter(b => (b.by.turnSeq || 0) === b.seq)).push({ by: g, seq });
+      return ctx.vowed.length > 0;
+    }
     if (rd.form === 'goad') return OPS.goad(g, e, ctx);   // pre-v7 goad as a restriction
     // "Players can't cast creature or planeswalker spells until the end of your next turn" (Single Combat).
     if (rd.form === 'cast_ban_next' && g.table) {
@@ -7423,6 +7485,12 @@ function tapUntap(g, e, ctx, rd, picks, verb) {
   for (const o of tapped) (o.home || g).tappedNow([o]);
   for (const o of untapped) (o.home || g).untappedNow([o]);
   if (verb === 'untap' && rd.removeCombat) { for (const o of picks) if (o && o.zone === 'battlefield' && o.attacking) { removeFromCombat(g, o); did = true; } ctx.last = picks.filter(o => o && o.zone === 'battlefield'); }   // (as remove_combat does: "Gain control of that creature", Disharmony)   // T145: "untap it and remove it from combat" (read/untap.js removeCombat)
+  // T160: "Untap all attacking creatures and goad them" (Take the Bait): "them" is every creature the clause named, tapped
+  // or not (the goad found no ctx.last and goaded nothing)   (T162: also "then", "those creatures")
+  if (!rd.removeCombat && /\b(?:and|then) [a-z]+ (?:them|it|those creatures)\b/.test(String(rd.words || ''))) ctx.last = picks.filter(o => o && o.zone === 'battlefield');
+  // T165: "Untap target creature. It gets +1/+0 and gains indestructible until end of turn" (Moment of Valor): the next
+  // sentence's "it" is the creature this one targeted (ctx.aimed, as an anaphor reads it; the pump did nothing)
+  else if (!rd.removeCombat && isTargeted(e) && /^it\b/i.test(String((ctx.next && ctx.next.text) || '').trim()) && !(ctx.aimed && ctx.aimed.length)) ctx.aimed = picks.filter(o => o && o.zone === 'battlefield');
   if (tapped.length) g.note(`    tap ${tapped.slice(0, 4).map(o => (o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name).join(', ')}${tapped.length > 4 ? ' and ' + (tapped.length - 4) + ' more' : ''}${freeze ? ' (stays tapped through the next untap)' : ''}`);
   if (untapped.length) g.note(`    untap ${untapped.slice(0, 4).map(o => (o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name).join(', ')}${untapped.length > 4 ? ' and ' + (untapped.length - 4) + ' more' : ''}`);
   return did || (freeze && picks.length > 0);
@@ -8246,6 +8314,11 @@ function makeTokens(g, def, n, rd, ctx, base) {
 }
 /** A token put onto the battlefield attacking (508.4): attacking the player its source attacks (or the attacked player of the
  * event); `each` (an index) = one per living opponent, attacking that player. */
+// T165: "return target … card from your graveyard to your hand. If …, you may return that … card to the battlefield instead"
+// (Emeria Shepherd): the replacement moves the card the first one targeted (its own target is the anaphor "that … card")
+function SAME_GY_CARD(e, one) {
+  return e.op === 'return_from_gy' && one.op === 'reanimate' && !!(one.target && one.target.object && /^that\b/i.test(String(one.target.object.text || '')));
+}
 function attackAs(g, o, each, ctx) {
   o.attacking = true; g.combat.attackers.push(o);
   if (!g.attackPlan) return;
@@ -9274,6 +9347,7 @@ function putOf(g, e, ctx, rd, f) {
       g.note(`    put ${pick.def.name} onto the battlefield`);
       pick.putBy = ctx.src;                         // "if it wasn't put onto the battlefield with this ability" (Kodama of the East Tree)
       g.move(pick, 'battlefield', { tapped });
+      if (rd.attacking && g.combat && pick.zone === 'battlefield' && g.isCreature(pick)) attackAs(g, pick, null, ctx);   // T165 (508.4)
     }
     ctx.last = picks.filter(o => o.zone === 'battlefield');   // "That creature gains haste. Sacrifice the creature at the beginning of the next end step." (Sneak Attack)
     return true;
@@ -9487,6 +9561,7 @@ function lifeAmount(g, e, ctx, rd, s) {
   if (rd.amount === 'half' || rd.amount === 'third') { const v = lifeOf(g, s) / (rd.amount === 'half' ? 2 : 3); return Math.max(0, rd.up ? Math.ceil(v) : Math.floor(v)); }
   if (rd.amount === 'life') return Math.max(0, lifeOf(g, s));
   if (rd.amount === 'lost_way') return ctx.lifeLost || 0;
+  if (rd.cap === 'victim') return ctx.dealtCapN || 0;   // T162: Drain Life: the damage dealt, each recipient's part capped (dealOne)
   // "…equal to the number of creatures they controlled that were destroyed this way" (Deadly Tempest): each player's own count
   if (e.n && e.n.kind === 'destroyed_way' && e.n.perPlayer) return F.quantity(g, e.n, Object.assign(Object.create(ctx), { diedFor: lifeGame(g, s) }), 0) || 0;
   let n = ctx.removed && !ctx.trigger ? refQty(e, ctx) : null;     // "Its controller gains life equal to its power" (Swords): as it last existed
@@ -9982,6 +10057,18 @@ function dmgAims(g, e, rd, ctx, srcs) {
     picks = g.pilot.chooseDamageTargets(g, ctx, { aim: a, n: N, min, amount: amount != null ? amount : N > 1 ? dmgAmount(g, e, rd, ctx, src) : null, divided: rd.divided, cands: (perms ? permCands().map(o => ({ obj: o })) : []).concat(players ? playerCands() : []), src }) || [];
   }
   if (!T) return picks.map(p => ({ pick: p }));
+  // T162: the flagbearer rule (flagRuleOn): a damage target list with no Flagbearer in it, while one is a legal target, gets one
+  // (the person chooses which; the AI an opponent's first): the only target, or in place of the last
+  if (ctx.announcing && perms && picks.filter(Boolean).length && !picks.some(p => p && p.obj && isFlag(p.obj, g)) && flagRuleOn(g)) {
+    const fl = permCands().filter(o => isFlag(o, g));
+    if (fl.length) {
+      let f = null;
+      if (g.isHuman && g.pilot.chooseEnemyTargets) f = ([].concat(g.pilot.chooseEnemyTargets(g, fl, 1, 'damage: must target a Flagbearer', () => fl) || [])).find(o => fl.includes(o)) || null;
+      if (!f) f = fl.slice().sort((x, y) => (g.isForeign(y) ? 1 : 0) - (g.isForeign(x) ? 1 : 0))[0];
+      picks = picks.filter(Boolean); picks[Math.min(picks.length, N) - 1] = { obj: f };
+      g.note(`    must target a Flagbearer: ${f.def.name}`);
+    }
+  }
   // record them, one key per target
   picks = picks.filter(Boolean).slice(0, N);
   // P36: a target the words require (not "up to") must be chosen while one is legal (601.2c, 603.3d): Flametongue Kavu with
@@ -10073,7 +10160,11 @@ function dealOne(g, src, p, n, rd, ctx) {
   const xNow = ctx && (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid);
   const info = { src, damage: true, noPrevent: !!rd.noPrevent || (rd.noPreventX != null && xNow >= rd.noPreventX) };   // T24: Banefire's X >= 5
   const by = src && ctx && src !== ctx.src && src.def ? src.def.name + ' deals ' : '';   // another object is the source (Ram Through's creature): say which
-  const dealt = (who, d) => { if (d > 0 && ctx) (ctx.dealtTo = ctx.dealtTo || []).push(who); return d; };   // P33f: "if a player / a Dinosaur is dealt damage this way" (filter.js evalRd 'way')
+  // T162: "you gain life equal to the damage dealt, but not more life than the player's life total before the damage was dealt,
+  // the planeswalker's loyalty before the damage was dealt, or the creature's toughness" (Drain Life): ctx.dealtCapN adds, per
+  // recipient, the damage dealt capped by that recipient's life / loyalty before it, or its toughness (read/gain_life.js rd.cap)
+  const capOf = p.self ? Math.max(0, g.you.life) : p.opp ? Math.max(0, lifeOf(g, p.opp)) : p.obj ? ((p.obj.home || g).isCreature(p.obj) ? Math.max(0, (p.obj.home || g).chars(p.obj).toughness) : p.obj.def.isPlaneswalker ? Math.max(0, (p.obj.counters || {}).loyalty || 0) : 0) : 0;
+  const dealt = (who, d) => { if (d > 0 && ctx) { (ctx.dealtTo = ctx.dealtTo || []).push(who); ctx.dealtCapN = (ctx.dealtCapN || 0) + Math.min(d, capOf); } return d; };   // P33f: "if a player / a Dinosaur is dealt damage this way" (filter.js evalRd 'way')
   if (p.self) { if (g.eliminated) return 0; g.note(`    ${by}${n} damage to ${g.name}`); return dealt(g, g.damageYou(n, src, info)); }
   if (p.opp) { if (p.opp.dead) return 0; return dealt(p.opp, g.damageOpp(p.opp, n, info)); }
   const o = p.obj, h = o && (o.home || g);
@@ -10192,7 +10283,7 @@ function dealDamage(g, e, ctx) {
   const perPlayer = rd.handOf === 'pl' || e.n && (/\bthey control\b|\bthat player\b|\btheir hand\b|\bthey exiled\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || '')) || !!(e.n.rda && e.n.rda.perPlayer && e.n.rda.t47));   // (T79: a wordless count read from the effect's words, read/amount.js parse: Mjölnir)
   ctx.dmgFrom = srcs;
   let total = 0, any = false;
-  ctx.damaged = []; ctx.dealtTo = []; ctx.excessDealt = 0;
+  ctx.damaged = []; ctx.dealtTo = []; ctx.excessDealt = 0; ctx.dealtCapN = 0;
   g.dmgBatch(() => {
     for (const src of srcs) {
       const base = perPlayer ? null : dmgAmount(g, e, rd, ctx, src);
@@ -10625,8 +10716,8 @@ function runList0(g, list, ctx) {
         // "Target creature gets +2/+2. If …, that creature gets +4/+4 instead" (Might of Old Krosa): the replacement, with no
         // target of its own, acts on what this one chose.
         const picks = ctx.picked && ctx.picked.get(e), one = nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0] : nx;
-        if (picks && picks.length && e.target && (!one.target || (one.rd && one.rd.samePick)) && one.op === e.op) {   // (T27: "counter that spell instead": read/counter_spell.js samePick)
-          const sub = Object.assign({}, one, { target: e.target }), rep = one === nx ? sub : Object.assign({}, nx, { sub: [sub] });
+        if (picks && picks.length && e.target && (!one.target || (one.rd && one.rd.samePick) || SAME_GY_CARD(e, one)) && (one.op === e.op || SAME_GY_CARD(e, one))) {   // (T27: "counter that spell instead": read/counter_spell.js samePick)
+          const sub = Object.assign({}, one, { target: e.target }, SAME_GY_CARD(e, one) ? { rd: Object.assign({}, rdGy(one, ctx), { form: 'pick' }) } : {}), rep = one === nx ? sub : Object.assign({}, nx, { sub: [sub] });
           ctx.picked.set(sub, picks); (ctx.announced = ctx.announced || new Set()).add(sub); ctx.replaceNext = { from: nx, to: rep };
           if (COV.COV.on) COV.alias(sub, one);
         }

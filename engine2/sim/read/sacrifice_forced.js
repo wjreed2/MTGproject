@@ -315,6 +315,8 @@ function classify(e, rd, w0, at, def, a) {
       // "sacrifice it" in an ability with nothing before it that "it" could be: the source (the data says so too)
       if (am[1] === 'it' && !made && !/\btarget\b/.test(before) && f0 && f0.or_self && who === 'you') return set('self', { who });
       if (am[1] === 'it' && of === 'evt' && who === 'you' && !(a && a.kind === 'triggered')) return set('self', { who });
+      // T162: "This Aura's controller sacrifices it" (Soul Ransom: an ability its opponents activate): the source, by its controller
+      if (am[1] === 'it' && of === 'evt' && who === 'controller' && !made && !(a && a.kind === 'triggered') && /^this (?:aura|creature|artifact|enchantment|permanent)'s controller (?:may )?sacrifices it$/.test(w.trim())) return set('self', { who });
       return set('that', { who, of, plural: /^(them|those|the tokens)/.test(am[1]) });
     } }
   // "one of them" of two targets (Incriminate, Retribution, Barrin's Spite): their controller sacrifices one of the targets

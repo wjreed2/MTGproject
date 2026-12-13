@@ -4327,6 +4327,7 @@ class Game {
     const gb = this.gambitNow(o);
     if (gb && p && p.game === gb.by) return false;
     if (p && this.attackBar && this.attackBar.some(b => b.by === p.game && b.turn === this.turnKey)) return false;   // Sandswirl Wanderglyph
+    if (p && this.vowBar && this.vowBar.some(b => b.by === p.game && (b.by.turnSeq || 0) === b.seq)) return false;   // T160: Orzhov Advokist, until that player's next turn
     // A Vow (Vow of Duty): an Aura of that player's on it says it can't attack them.
     if (p && p.game && p.game.bf.some(x => x.attachedTo === o && x.def.isAura && !x.neutered && RS.rdr(x.def).vow)) return false;
     if (p && p.game && p.game.bf.some(x => x.attachedTo === o && !x.def.isAura && !x.neutered && !x.phased && RS.rdr(x.def).vowEquip)) return false;   // T33: Assault Suit
@@ -7016,6 +7017,7 @@ class Game {
     // player pays and controls it); "but only during their draw step": the activating player's own draw step.
     const anyAct = RAA.of(a, obj.def);
     if (obj.zone === 'battlefield' && !rec.granted && !this.bf.includes(obj) && !anyAct) return null;
+    if (anyAct && anyAct.oppsOnly && (this.bf.includes(obj) || obj.home === this)) return null;   // T162: "Only your opponents may activate this ability" (Soul Ransom)
     if (anyAct && anyAct.drawStep && !(this.table ? this.table.active === this && this.table.step === 'draw' : this.phase === 'draw')) return null;
     if (rd.elsewhere && rd.elsewhere !== 'equip' && !(rd.elsewhere === 'level' && rec.levelUp)) return null;   // crew, turning face up, …: their own paths (a Class's "Level N" is paid here)
     if (this.table && this.table.splitSecond() && !isManaAbility(a)) return null;                   // 702.61a

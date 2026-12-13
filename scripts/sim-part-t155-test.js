@@ -88,11 +88,14 @@ row('Consume Spirit: X is paid with black mana only', (H, a, d, e, L) => {
   check(L + ': cast with 4 B + 3 G: d loses 3 life', H.G(d).you.life === life - 3, H.G(d).you.life);
   noGap(H, L);
 });
-row('Drain Life: its life gain cap is a recorded gap, not read', (H, a, d, e, L) => {
+// (T162 built the cap: Drain Life's played rows are in sim-part-t162-test.js; Soul Burn's other limit "the amount of {B} spent on
+// X" stays a recorded gap)
+row('Drain Life: its life gain cap is read (rd.cap victim)', (H, a, d, e, L) => {
   const def = H.def('Drain Life'), RS = require('../engine2/sim/read/restriction'), RG = require('../engine2/sim/read/gain_life');
   check(L + ': "Spend only black mana on X" read', RS.xColourOf(def) === 'B');
   const gl = def.abilities.flatMap(x => x.effects).find(x => x.op === 'gain_life');
-  check(L + ': gain_life unread (cap)', !!(RG.read(gl, def.abilities.find(x => x.effects.includes(gl)), def, 'spell').unread));
+  const rd = RG.read(gl, def.abilities.find(x => x.effects.includes(gl)), def, 'spell');
+  check(L + ': gain_life read with the victim cap', !rd.unread && rd.cap === 'victim', rd);
 }, { seats: ['me'] });
 row('Dream Leash / Enthralling Hold: cast only at a tapped permanent / creature; the host stays legal if it untaps', (H, a, d, e, L) => {
   const g = H.G(a); at(H, a, 'main1');

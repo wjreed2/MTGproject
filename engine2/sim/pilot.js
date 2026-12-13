@@ -831,6 +831,7 @@ function makePilot(options) {
     if (held(g, obj)) return 35;                                // a response: worth keeping though never cast in a main phase
     const pr = priority(g, obj);
     if (pr <= 0) return 1;
+    if (obj.zone === 'battlefield') return pr;                  // T160: a permanent already in play is not waiting on mana (Single Combat kept Hill Giant over Serra Angel)
     return pr - Math.max(0, d.mv - (lands + 2)) * 6;            // cards we cannot cast soon are worth less
   }
 
@@ -1115,7 +1116,8 @@ function makePilot(options) {
     const anyGrants = g.grants('grantActivated').length > 0 || g.bf.some(o => o.def.inherits || o.gainedActs);   // (P24b: another player's grant too)
     // T158: another player's permanent whose ability any player may activate (Saproling Cluster, Land's Edge): weighed as our own
     // (it pays with our resources and does its work for us). A "this creature loses …" ability never: anyActOption, in combat.
-    const foreign = g.table ? g.foreignBf().filter(o => RAA.ofDef(o.def) && !(RAA.ofDef(o.def).a.effects || []).some(e => e.op === 'restriction')) : [];
+    // (T162: an "only your opponents may activate" one works for the permanent's controller, not us: anyActOption)
+    const foreign = g.table ? g.foreignBf().filter(o => RAA.ofDef(o.def) && !RAA.ofDef(o.def).oppsOnly && !(RAA.ofDef(o.def).a.effects || []).some(e => e.op === 'restriction')) : [];
     for (const obj of g.bf.slice().concat(foreign)) {
       if (CARDS && (lesson(obj) || {}).activate === false) continue;
       const recs = foreign.includes(obj) ? obj.def.activated.filter(r => RAA.of(r.a, obj.def)) : anyGrants ? obj.def.activated.concat(g.grantedAbilities(obj)) : obj.def.activated;
@@ -3308,6 +3310,16 @@ function makePilot(options) {
       for (const { o, r } of cands) {
         if (used(o)) continue;
         const effs = r.a.effects || [];
+        // T162: "Only your opponents may activate this ability" (Soul Ransom: discard two cards, the Aura's controller sacrifices
+        // it and draws two): an opponent's Aura holding a creature we own, worth it when that creature costs 3 or more and we
+        // keep a card after discarding two; on our own turn with the stack empty
+        if (r.oppsOnly) {
+          const h = o.home, c = o.attachedTo;
+          if (!h || h === g || !c || c.zone !== 'battlefield' || v.active !== g || v.top) continue;
+          if ((c.home || h).ownerSeat(c) !== g || (c.def.mv || 0) < 3 || g.you.hand.length < 3) continue;
+          const x = tryAct(o); if (x) return x;
+          continue;
+        }
         if (r.drawStep) {
           if (v.step !== 'draw' || g !== v.active) continue;
           if (effs.some(e => e.op === 'draw') && g.you.library.length <= 20) continue;

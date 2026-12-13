@@ -302,6 +302,12 @@ function read(e, a, def, where, cl, bw, effs) {
     const m = /(?:^|[.,] )(that player|each player|each opponent|its controller|its owner) [a-z]+s\b[^.]*?,? then draws\b/.exec(lc(at));
     if (m) w = whoOf(m[1]);
   }
+  // T162: "This Aura's controller sacrifices it, then draws two cards" (Soul Ransom): the elided subject after "then" is the
+  // sentence's own named controller (an ability another player may activate: not "you")
+  if (!w && !pre.trim() && /^draws\b/.test(words.trim())) {
+    const m = /(?:^|[.,:] )(this (?:aura|creature|artifact|enchantment|permanent)'s controller) [a-z]+s\b[^.]*?,? then draws\b/.exec(lc(at));
+    if (m) w = whoOf(m[1]);
+  }
   // T79: "At the beginning of each player's upkeep, that player loses 2 life and draws two cards" (Seizan): an elided subject
   // after "and" / "then" is the sentence's own, whatever player the data gave the split-off draw (it gave each_player: every
   // player drew)

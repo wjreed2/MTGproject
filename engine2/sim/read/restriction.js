@@ -589,6 +589,11 @@ function onResolution(e, at, ot) {
       if (/^you have no maximum hand size until your next turn$/.test(w)) return { form: 'nomax', until: 'next_turn' }; }
   }
   if (/\byour life total can'?t change\b/i.test(t) && who === 'you' && !(e.target && e.target.object)) return e.duration === 'until_your_next_turn' ? { form: 'life_lock' } : e.duration === 'eot' ? { form: 'life_lock', until: 'eot' } : { form: 'life_lock', unread: t };   // T32: "Until end of turn, …" (Flare of Fortitude)
+  // T162: the flagbearer rule (Standard Bearer, Coalition Honor Guard, Coalition Flag): "While an opponent is choosing targets as
+  // part of casting a spell they control or activating an ability they control, that player must choose at least one Flagbearer
+  // on the battlefield if able." A target-choice constraint on every spell and ability of the source's controller's opponents
+  // (effects.js flagRuleOn / flagPicks: chosen, dmgAims). The whole sentence, nothing else.
+  if (k === 'other' && /^while an opponent is choosing targets as part of casting a spell they control or activating an ability they control, that player must choose at least one flagbearer on the battlefield if able\.?$/i.test(String(at || '').trim())) return { form: 'flagbearer' };
   // T158 (509.1h, 506.4): "Target unblocked attacking creature becomes blocked" / "Attacking creatures become blocked" (Curtain of
   // Light, Trap Runner, Fog Patch): Game#combatPhase's block map gets an entry with no blocker; it deals no combat damage unless
   // it has trample (Table#duel). The data may keep only "becomes blocked" on the effect: the ability's first sentence decides.
@@ -1638,6 +1643,7 @@ function otherCard(r, def) {
   // T158: "Any player may activate this ability [but only during their draw step]" (Saproling Cluster, Land's Edge): read when
   // read/any_activate.js finds the one ability it is about (Game#activatable lets another player activate it).
   if (/^any player may activate this ability\b/.test(t)) return require('./any_activate').ofDef(def) ? { form: 'by', by: 'any_activate' } : { unread: text };
+  if (/^only your opponents may activate this ability$/.test(t)) { const x = require('./any_activate').ofDef(def); return x && x.oppsOnly ? { form: 'by', by: 'any_activate' } : { unread: text }; }   // T162 (Soul Ransom)
   if (ACT_TIMING.test(t) || /^(?:activate (?:no more than|this ability only)|any player may activate)\b/.test(t)) {
     const RA = require('./activated');
     const abil = [].concat(def && def.abilities || [], def && def.gyAbilities || [], def && def.handAbilities || []).map(a => a && (a.a || a)).filter(a => a && (a.kind === 'activated' || a.kind === 'mana' || a.cost));
