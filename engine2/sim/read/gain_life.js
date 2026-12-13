@@ -236,7 +236,9 @@ function gainWords(e, a, def, rd, w, f, at) {
   if (/\bgains? no life\b/.test(w)) rd.unread = 'gains no life: ' + w.slice(0, 50);
   // T155: "You gain life equal to the damage dealt, but not more life than the player's life total / the creature's toughness"
   // (Drain Life, Soul Burn): the cap is not modelled (the handler would gain the full amount)
-  if (!rd.unread && /\bgains? life equal to [^.]*\bbut not more\b/.test(lc(at))) rd.unread = 'life gain cap: ' + lc(at).slice(lc(at).indexOf('but not more'), lc(at).indexOf('but not more') + 60);
+  // T162: exactly the victim cap (no other limit, e.g. Soul Burn's "{B} spent on X" stays unread) is read: rd.cap 'victim'
+  if (!rd.unread && /\bgain life equal to the damage dealt, but not more life than the player's life total before the damage was dealt, the planeswalker's loyalty before the damage was dealt, or the creature's toughness\b/.test(lc(at))) rd.cap = 'victim';
+  else if (!rd.unread && /\bgains? life equal to [^.]*\bbut not more\b/.test(lc(at))) rd.unread = 'life gain cap: ' + lc(at).slice(lc(at).indexOf('but not more'), lc(at).indexOf('but not more') + 60);
   return rd;
 }
 function setWords(e, rd, w, f) {
