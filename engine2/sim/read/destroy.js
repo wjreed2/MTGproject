@@ -275,6 +275,9 @@ function classify(e, rd, w0, at, def, a, own) {
       return set('later', { when: /combat/.test(m[2] || c[1]) ? 'combat' : 'end', of, condRead: !!c }); }
     if (/\bat (?:end of combat|the beginning of (?:the|your) next (?:end step|upkeep))\b/.test(w)) return unread(w); }
 
+  // T148: the data's note on the trigger's object, "that creature (the blocker)", "it (the entering permanent)", "it (the creature
+  // that dealt damage to you)": the anaphor of a trigger's own event (removal() destroys ctx.evt.obj), not a filter
+  if (f.text && !rd.targets && a && a.trigger && /^(?:that creature|it) \([a-z ]+\)$/.test(lc(f.text)) && /^(?:you may )?destroy (?:that creature|it)(?:\. it can'?t be regenerated)?$/.test(w)) rd.dropText = true;
   if (f.text && !rd.dropText) { const q = qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
   const anaphor = /^(?:then )?(?:you may )?destroy (?:that creature|that land|that artifact|that enchantment|that permanent|that planeswalker)\b/.test(w) ? 'that'
     : /^(?:then )?(?:you may )?destroy (?:it|them)\b/.test(w) ? 'it' : null;

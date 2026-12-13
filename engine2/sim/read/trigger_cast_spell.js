@@ -87,6 +87,7 @@ function readSpellWords(s0) {
     else if ((m = /\s+with \{x\} in its mana cost$/.exec(s))) out.adj.xCost = true;
     else if ((m = /\s+with a mana cost that contains \{x\}$/.exec(s))) out.adj.xCost = true;
     else if ((m = /\s+(?:with|that has) ([a-z]+)$/.exec(s)) && SPELL_KWS.has(m[1])) (out.adj.kws = out.adj.kws || []).push(m[1]);
+    else if ((m = /\s+that has an adventure$/.exec(s))) out.adj.hasAdventure = true;   // T148: a card with an Adventure (715.1; Edgewall Innkeeper)
     else if ((m = /\s+of the chosen colou?r$/.exec(s))) out.adj.chosenColour = true;
     else if ((m = /\s+of the chosen type$/.exec(s))) out.adj.chosenType = true;
     else if ((m = /\s+(?:you|they) don'?t own$/.exec(s))) out.adj.notOwned = true;
@@ -350,6 +351,7 @@ function adjFits(a, o, src, G) {
   if (a.outlaw && !['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'].some(s => subs.includes(s))) return false;
   if (a.permanent && !d.isPermanent) return false;
   if (a.adventure && !subs.includes('adventure')) return false;
+  if (a.hasAdventure && d.layout !== 'adventure') return false;
   if (a.kicked && !o.kicked) return false;
   if (a.colours && !a.colours.some(c => cols.includes(c))) return false;
   if (a.both && !a.both.every(c => cols.includes(c))) return false;
