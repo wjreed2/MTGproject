@@ -63,6 +63,9 @@ function interpretText(text) {
     // T181: "nonland permanents you own and control" (Yorion, Sky Nomad): controlled by the source's controller AND owned by
     // them (not a permanent of another player's it has gained control of: Game marks those o.stolen); "you own" alone stays neutral
     eat(/\byou (?:both )?own and control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) === me && !o.stolen; });
+    // T194: "creatures enchanted player controls" (Curse of Death's Hold, Overwhelming Splendor): controlled by the player the
+    // source Aura enchants (Game obj.enchantsPlayer, 303.4); an Aura enchanting no player matches nothing
+    eat(/\benchanted player controls\b/g, (g, o, src) => !!(src && src.enchantsPlayer) && (o.home || g) === src.enchantsPlayer);
     eat(/\battached to you\b/g, (g, o, src) => { const me = (src && src.home) || g; return !!o.enchantsPlayer && o.enchantsPlayer === me; });
     // "Creatures you control that are Zombies and/or tokens" (On Wings of Gold): of that subtype, or a token (either)
     { const zm = /\bthat are ([a-z]+?)s and\/or tokens\b/.exec(rest);
@@ -871,6 +874,11 @@ function ownAmount(g, r, ctx) {
     if (r.k === 'destroyedMv') { const L = [...new Set((ctx && ctx.removedAll) || [])]; return L.filter(o => o && o.zone !== 'battlefield').reduce((n, o) => n + ((card(o).def && card(o).def.mv) || 0), 0); }
     if (r.k === 'counteredN') return (ctx && ctx.counteredN) || 0;
     return null;
+  }
+  if (r.what === 'cmdMv') {   // T194 (read/amount.js): a player's commanders on the battlefield or in the command zone
+    let h = (src && src.home) || g; if (r.whose === 'player') { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : null; }
+    if (!h) return null;
+    return Math.max(0, ...[h.commander, h.commander2].filter(o => o && (o.zone === 'battlefield' || o.zone === 'command')).map(o => { const d = o.frontDef || (o.shape ? o.shape.def0 : o.def); return (d && d.mv) || 0; }));
   }
   if (r.what === 'exileMaxMv') return Math.max(0, ...(g.table ? g.table.games : [g]).flatMap(h => h.you.exile.map(o => { const d = o.frontDef || o.def; return o.faceDown ? 0 : (d && d.mv) || 0; })));   // T99 (Ulamog, the Defiler; a face-down card's mana value is 0, 708.2)
   if (r.what === 'pow2') { const x = ctx && ctx.x != null ? ctx.x : src && src.paidX != null ? src.paidX : null; return x == null ? null : Math.pow(2, Math.max(0, x)); }

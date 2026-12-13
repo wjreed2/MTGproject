@@ -177,6 +177,10 @@ function family(s) {
   if (/^2(?:ˣ|\^x)$/.test(s)) return { what: 'pow2' };
   // T99: 'the greatest mana value among cards in exile' (Ulamog, the Defiler): every player's exile, the largest (0 with none)
   if (/^the greatest mana value among cards in exile$/.test(s)) return { what: 'exileMaxMv' };
+  // T194: 'the greatest mana value of a commander you / they own on the battlefield or in the command zone' (Visions of Dominance,
+  // Imposing Grandeur): that player's commanders now in either zone, the largest (0 with none); 'they' is the player the effect
+  // is about (ctx.tpNow: effects.js drawCount sets it per seat for perPlayer amounts)
+  if ((m = /^the greatest mana value of a commander (you|they) own on the battlefield or in the command zone$/.exec(s))) return Object.assign({ what: 'cmdMv', whose: m[1] === 'you' ? 'you' : 'player' }, m[1] === 'they' ? { perPlayer: true } : {});
   // T6: 'the number of creatures attacking them' (Within Range): the creatures attacking the player the effect is about (ctx.tpNow)
   if (/^the number of creatures attacking them$/.test(s)) return { what: 'count', count: 'attackingThem', perPlayer: true, t6: true };
   // T21: 'the number of cards in your library' (Enter the Infinite); 'the number of creatures attacking you' (Arachnogenesis: any
