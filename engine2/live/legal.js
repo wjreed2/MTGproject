@@ -12,6 +12,7 @@
 //
 // Nothing here changes the game except `tapForMana` and the payment helpers.
 
+const RAA = require('../sim/read/any_activate');   // T158: "Any player may activate this ability"
 const M = require('../sim/mana'); const { parseCost, cloneCost, planPayment, costsFor } = M;
 const { keyOf } = require('./stream');
 const F = require('../sim/filter');
@@ -511,8 +512,10 @@ function legalActions(g, opts) {
     out.push({ id: 'act:' + keyOf(f.obj) + '#faceup', type: 'activate', card: { key: keyOf(f.obj), name: real.name, zone: 'battlefield' }, ability: 'faceup', label: `Turn ${faceName(real)} face up (${f.kind})`, cost: costText(f.cost), speed: 'instant', faceUp: true, _: { kind: 'faceup', obj: f.obj, opt: f } });
   }
   // Activated abilities of permanents.
-  for (const obj of split ? [] : g.bf.slice()) {
-    for (const rec of abilityRecs(g, obj)) {
+  // T158: another player's permanent whose ability any player may activate (read/any_activate.js; Game#activatable checks it)
+  const anyForeign = split || !g.table ? [] : g.foreignBf().filter(o => RAA.ofDef(o.def));
+  for (const obj of split ? [] : g.bf.slice().concat(anyForeign)) {
+    for (const rec of anyForeign.includes(obj) ? obj.def.activated.filter(r => RAA.of(r.a, obj.def)) : abilityRecs(g, obj)) {
       const text = String(rec.a.text || '');
       const slow = slowAbility(rec, obj.def);
       if (slow && !sorcery && !(g.equipFlashNow && g.equipFlashNow(rec))) continue;   // (T24: Forge Anew)
