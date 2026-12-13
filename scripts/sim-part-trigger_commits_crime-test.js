@@ -90,5 +90,11 @@ console.log('during your turn: Overzealous Muscle');
 console.log('whenever an opponent commits a crime: Patrolling Peacemaker');
 { const { P, S } = setup('Patrolling Peacemaker'); aim(P.g, 'perm', P); check('your crime: 0', seen.filter(x => x === S).length === 0);
   aim(P.o, 'perm', P); check("an opponent's crime: 1", seen.filter(x => x === S).length === 1, seen.map(x => x.def.name)); }
+console.log('T204: the static pass (Game#audit) knows the kernel emits commits_crime (no "never happens in play")');
+{ const { P } = setup('Forsaken Miner', true); const g = P.g, bad = [];
+  for (const c of fx) { if (!/commit|crime/i.test(c.oracle_text || '')) continue; const def = sim.loadDeck(deckOf([c.name])).unique.find(d => d && d.name === c.name); if (!def) continue;
+    g.skips.clear(); g.audited.delete(def.name); g.audit({ def, zone: 'battlefield', id: -1, counters: {}, owner: g, controller: g });
+    for (const [, rs] of g.skips) for (const r of rs) if (/never happens in play \(commits_crime\)/.test(r)) bad.push(c.name); }
+  check('no crime card is recorded as an event that never happens', bad.length === 0, bad); }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
