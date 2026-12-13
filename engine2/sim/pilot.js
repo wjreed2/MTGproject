@@ -2655,6 +2655,20 @@ function makePilot(options) {
       const worth = (d, k) => all.reduce((s, [h, o]) => { const ch = h.chars(o); if (ch.toughness - (o.damage || 0) > d || h.hasKw(o, 'indestructible')) return s; return s + (h === g ? -1 : 1) * (3 + (ch.power + ch.toughness) / 10); }, 0) + k;
       return worth(a, b) >= worth(b, a);
     },
+    /**
+     * T193: "you may sacrifice a <type> or discard a card. If you do, …": { way, obj } or null for none. A token (or a creature
+     * worth two mana or less) to sacrifice first; else the card the hand misses least while it holds two or more cards.
+     */
+    choosePayEither(g, ways, src) {
+      const lands = g.bf.filter(o => o.def.isLand).length;
+      const worth = o => (o.isToken ? 0 : g.isCreature(o) && o.def.mv <= 2 ? 1 + o.def.mv : o.def.isLand && lands >= 9 && o.def.supertypes.has('basic') ? 4 : null);
+      let best = null;
+      ways.forEach((w, i) => {
+        if (w.act === 'sacrifice') { for (const o of w.cands) { const v = o === src || o.isCommander ? null : worth(o); if (v != null && (!best || v < best.v)) best = { way: i, obj: o, v }; } }
+        else if (w.cands.length && g.you.hand.length >= 2) { const d = (this.chooseDiscard(g, 1, null, { only: o => w.cands.includes(o) }) || []).find(o => w.cands.includes(o)) || w.cands[0]; if (!best || best.v > 2) best = { way: i, obj: d, v: 2 }; }
+      });
+      return best ? { way: best.way, obj: best.obj } : null;
+    },
     chooseMaySacrifice(g, cands, src, info) {
       const why = info && info.why;
       // T19: and when 2 life would kill it, the least valuable permanent rather than losing the game

@@ -96,6 +96,7 @@ function read(e, a, def) {
     else if (/^may (?:choose new targets|change the targets?)\b/.test(rest)) gates = 'retarget';
     const out = { who, gates, words: raw.slice(Math.max(0, raw.toLowerCase().indexOf('may') - (who === 'you' ? 4 : 0))).trim(), verb, ifDo, ifDont };
     if (implied) out.implied = true;   // (the data's words have no subject: the handler's own reading decides who)
+    { const pe = payEither(raw); if (pe && who === 'you' && gates === 'effect' && ifDo) out.payEither = pe; }   // T193
     const up = /\bup to (one|two|three|four|five|six|seven|eight|nine|ten|x|\d+)\b/.exec(w);
     if (up) out.upTo = up[1] === 'x' ? 'x' : NUMW[up[1]] || +up[1];
     if (/\bany number of\b/.test(w)) out.any = true;
@@ -106,6 +107,27 @@ function read(e, a, def) {
   const an = /\bany number of( target\b)?/.exec(w);
   if (an) return { who: 'you', gates: an[1] ? 'targets' : 'amount', words: raw, any: true, ifDo, ifDont };
   return null;
+}
+
+/**
+ * T193: "you may sacrifice a <type> or discard a [<type>] card. If you do, …" (Contract Hero, Crypt Lurker, Highway Robbery):
+ * one optional payment made in either of two ways (608.2d); the rest happens only if one was made (608.2c). Returns the ways
+ * [{ act: 'sacrifice' | 'discard', types: [<card type>] (none: any card), kind: '<the words>' }], or null. A type other than a
+ * plain card type (or "another", "two", "a nontoken ...") is not this reading.
+ */
+const PE_TYPE = '(?:artifact|creature|land|enchantment|planeswalker|permanent)';
+const PE_WAY = '(sacrifice|discard) (?:an?|one) (' + PE_TYPE + '(?: card)?|card)';
+const PE_RE = new RegExp('(?:^|[,.:] )you may ' + PE_WAY + ' or ' + PE_WAY + '(?:\\.|$)');
+function payEither(text) {
+  const m = PE_RE.exec(lc(text));
+  if (!m) return null;
+  const way = (act, n) => {
+    const card = /\bcard$/.test(n), t = n.replace(/ ?card$/, '');
+    if (act === 'discard' ? !card : card) return null;   // you sacrifice a permanent and discard a card
+    return { act, types: t && t !== 'permanent' ? [t] : [], kind: n };
+  };
+  const a = way(m[1], m[2]), b = way(m[3], m[4]);
+  return a && b && a.act !== b.act ? [a, b] : null;
 }
 
 /** Stamp e.rdMay (and e.rd.may) on every effect of the card. Runs at the end of buildDef, after every part reader. */
@@ -186,4 +208,4 @@ function askedByRun(m) {
   return !!m && !m.unread && !m.implied && m.who === 'you' && (m.gates === 'effect') && (m.span === 'all' || !OWN_VERB.test(m.verb || ''));
 }
 
-module.exports = { read, parse, of, wordsOf, askedByRun };
+module.exports = { payEither, read, parse, of, wordsOf, askedByRun };

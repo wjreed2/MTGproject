@@ -40,13 +40,38 @@
   },
   {
    "card": "Mirrorhall Mimic // Ghastly Mimicry",
-   "text": "disturb face not read (never cast with disturb): a token copy of enchanted creature",
-   "variation": "unread disturb wording (a tail: words:keyword:disturb, never verified)",
+   "text": "Disturb {3}{U}{U}",
+   "variation": "T191: the back face's token copy of enchanted creature is read (read/create_token.js copy.of 'enchanted', except a Spirit): cast with disturb from the graveyard, back face up enchanting a creature (the upkeep copy is played on three seats in scripts/sim-part-t191-test.js)",
    "steps": [
     {
+     "put": "me:Hill Giant"
+    },
+    {
      "expect": {
-      "unread": "kw:Mirrorhall Mimic // Ghastly Mimicry:disturb:unread",
-      "the lock keeps it out": "part:Mirrorhall Mimic // Ghastly Mimicry:disturb:has"
+      "cost": "cost:Mirrorhall Mimic // Ghastly Mimicry:disturb:{3}{U}{U}",
+      "read": "kw:Mirrorhall Mimic // Ghastly Mimicry:disturb:read",
+      "not words:keyword": "part:Mirrorhall Mimic // Ghastly Mimicry:disturb:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Mirrorhall Mimic // Ghastly Mimicry"
+     ]
+    },
+    {
+     "run": "gycast:me:Mirrorhall Mimic // Ghastly Mimicry:disturb",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "U",
+      "U"
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "back face up on the battlefield": "backup:me:Mirrorhall Mimic // Ghastly Mimicry"
      }
     }
    ]

@@ -5,6 +5,7 @@
 //   { kind: 'read_elsewhere', by }                   Birgi's "can boast twice" (Game#activatable, read/activated.js boastTwice);
 //                                                    Hama Pashar's room abilities (read/venture.js def.rdRoomTwice, dungeons.js)
 //   { kind: 'attack_trigger_extra', whose }         "a creature [you control] attacking causes …" (Isshin 'any', Wulfgar 'you')
+//   { kind: 'cdmg_trigger_extra', whose }           "a creature you control dealing combat damage to a player causes …" (Felix)
 //   { kind: 'spell_trigger_extra', types }          Veyran (read/trigger_cast_spell.js extraOf)
 //   { kind: 'src_trigger_extra', attached, f, another, whose }
 //                                                    "If a triggered ability of <a permanent> triggers" (Harmonic Prodigy, Delney,
@@ -21,6 +22,8 @@ const lc = s => String(s || '').toLowerCase();
 const ADDL = /(?:that ability|it) triggers an additional time/;
 const SRC_RE = /^if a triggered ability of (.+?) triggers, (?:that ability|it) triggers an additional time\.?$/;
 const ATTACK_RE = /^if a creature( you control)? attacking causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/;
+
+const CDMG_RE = /^if a creature( you control)? dealing combat damage to a player causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/;
 
 /** The sentence the doubling is printed in: the ability's own words, a Siege's "• Mardu — " prefix dropped (Game#active gates it). */
 function sentence(a) { return lc(a && a.text).replace(/^\s*•\s*[a-z][a-z ]*? —\s*/, '').replace(/\s+/g, ' ').trim(); }
@@ -56,6 +59,10 @@ function readWords(a, e, def) {
   if (/^room abilities of dungeons you own trigger an additional time\.?$/.test(t)) return { st: { kind: 'read_elsewhere', by: 'venture' } };
   let m = ATTACK_RE.exec(t);
   if (m) return { st: { kind: 'attack_trigger_extra', whose: m[1] ? 'you' : 'any' } };
+  // T191: "If a creature you control dealing combat damage to a player causes a triggered ability of a permanent you control to
+  // trigger, …" (Felix Five-Boots): Game#emit doubles your permanents' deal_combat_damage triggers (and poisonous) for a hit player
+  m = CDMG_RE.exec(t);
+  if (m) return { st: { kind: 'cdmg_trigger_extra', whose: m[1] ? 'you' : 'any' } };
   { const x = require('./trigger_cast_spell').extraOf(t); if (x && /^if you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/.test(t)) return { st: x }; }
   // T103: "As long as Cloud is equipped, if a triggered ability of …": the condition is read by read/branch.js (its printed
   // words, case kept for the name check); Game#rules checks k.condition. A condition it cannot read stays unread.
