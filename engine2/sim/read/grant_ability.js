@@ -495,6 +495,9 @@ function formOf(a, e, def) {
   // Encouraging Aviator, Striding Shotcaller; 722.3a): the source becomes prepared (effects.js prepareSelf), only a card with
   // a prepare spell (def.prepDef)
   if (/^prepared$/.test(kw) && def && def.prepDef && /^(?:it|this creature|~) becomes prepared\.?$/i.test(text.trim()) && (!obj || (obj.or_self && !obj.types && !obj.text))) return { form: 'prepare_self' };
+  // T180: the Treasure mana ability a "becomes a Treasure artifact with "…" and loses all other card types and abilities"
+  // sentence gives (Vraska, Betrayal's Sting): read and given by change_type (sp.treasure, layers.js tokenMana)
+  if (/^\{t\}, sacrifice this (?:artifact|token): add one mana of any color\.?$/i.test(quoted(text).trim()) && ((a && a.effects) || []).some(x => x && x !== e && x.op === 'change_type' && x.rd && x.rd.sp && x.rd.sp.treasure)) return { form: 'by', by: 'change_type' };
   if (DRAW_WATCH.test(text.trim()) && obj) return { form: 'draw_watch', n: (e.target && e.target.n_targets) || 2 };
   // T37: a trigger's "until your next turn, if a source would deal damage to that player or a permanent that player controls, it
   // deals double that damage instead" (Lightning, Army of One's stagger): a damage replacement held by this player until their

@@ -1241,6 +1241,7 @@ function tokenForms(name, s, def) {
   if (name === 'incubate' && /\btransform (?:target|all|each) incubator tokens?\b/.test(s)) out.push('transform');   // P47: transform_flip turns it (an Incubator's back face, P49)
   if (name === 'treasure' && /\bfor each mana from a treasure spent to cast (?:it|them|that spell)\b/.test(s)) out.push('spent');   // T185 (Kalain: filter.js quantity, Game#cast obj.treasureMana)
   if (name === 'treasure' && /\bif mana from a treasure was spent to cast (?:it|that spell|this spell)(?=[,.])/.test(s)) out.push('spent');
+  if (name === 'treasure' && /^the first spell you cast each turn that mana from a treasure was spent to cast has [a-z]+\.?$/.test(s)) out.push('spent');   // T180 (Rain of Riches: read/grant_keyword.js treasureFirst)
   // T23 (Goldspan Dragon): "Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color."": read by
   // read/grant_ability.js (st 'treasure_double'; Game#sources rules.treasureDouble)
   if (name === 'treasure' && /^treasures you control have ["“]\{t\}, sacrifice this artifact: add two mana of any one color\.?["”]\.?$/.test(s)) out.push('grant');

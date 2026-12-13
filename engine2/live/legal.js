@@ -150,7 +150,8 @@ function formModes(o, add) {
 /** Every way to start casting a spell the person has: [{ obj, mode, def }]. */
 function castCandidates(g) {
   const out = [], seen = new Set();
-  const add = (obj, mode, extra) => { const k = obj.id + ':' + mode; if (seen.has(k)) return; seen.add(k); out.push(Object.assign({ obj, mode, def: mode === 'back' ? obj.def.backDef : obj.def }, extra || {})); };
+  const add = (obj, mode, extra) => { const k = (obj.home && obj.home !== g ? (obj.home.name || '?') + '/' : '') + obj.id + ':' + mode;   // (T183: another player's card: ids are per seat)
+  if (seen.has(k)) return; seen.add(k); out.push(Object.assign({ obj, mode, def: mode === 'back' ? obj.def.backDef : obj.def }, extra || {})); };
   for (const o of g.you.hand) {
     if (!o.def.isLand) add(o, 'hand');
     const back = o.def.backDef;
@@ -220,7 +221,7 @@ function castCandidates(g) {
     if (o.onAdventure) add(o, 'hand');
     if (g.castSelfOk(o)) add(o, 'hand');
   }
-  quietly(g, () => { for (const c of g.castFromOptions()) add(c.obj, c.info && c.info.mode === 'free' ? 'free' : c.info && c.info.mode === 'back' ? 'back' : 'hand', { mark: c.mark, permit: c }); });
+  quietly(g, () => { for (const c of g.castFromOptions()) add(c.obj, c.info && c.info.mode === 'free' ? 'free' : c.info && c.info.mode === 'back' ? 'back' : 'hand', { mark: c.mark, permit: c, exileAfter: !!(c.info && c.info.exileAfter) }); });   // (T183: the permission's "exile it instead" reaches the person's cast: driver a.exileAfter)
   return out;
 }
 

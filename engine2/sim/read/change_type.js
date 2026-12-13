@@ -275,6 +275,9 @@ function readClause(c0, quotes, e, a, def, whole) {
   if ((m = /\bnamed ([^,.]+)$/.exec(rest))) { sp.named = c0.slice(c0.toLowerCase().indexOf('named ') + 6).replace(/[.]+$/, '').trim(); rest = rest.replace(m[0], ' '); }
   // a mana ability in quotes on a permanent that lost its others: '"{T}: Add {C}."'
   if (sp.quoted && sp.loseAbilities) { const q = sp.quoted.filter(x => !/^\{t\}: add \{c\}\.?$/i.test(x.trim())); if (q.length < sp.quoted.length) sp.mana = ['C']; sp.quoted = q.length ? q : null; }
+  // T180: 'becomes a Treasure artifact with "{T}, Sacrifice this artifact: Add one mana of any color" and loses all other card
+  // types and abilities' (Vraska, Betrayal's Sting): a Treasure's own mana ability (layers.js st.treasure -> def.tokenMana)
+  if (sp.quoted && sp.loseAbilities && sp.subs && (sp.subs.set || []).includes('treasure')) { const q = sp.quoted.filter(x => !/^\{t\}, sacrifice this (?:artifact|token): add one mana of any color\.?$/i.test(x.trim())); if (q.length < sp.quoted.length) sp.treasure = true; sp.quoted = q.length ? q : null; }
   if (sp.quoted && !sp.quoted.length) sp.quoted = null;
   // a land type set without "in addition" (305.7): the land's other land types and its abilities go
   if (sp.subs && sp.subs.set && sp.subs.kind === 'land' && sp.subs.set.some(x => BASIC.includes(x) || x === '$land')) sp.landSet = true;
