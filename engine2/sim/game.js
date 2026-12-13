@@ -1486,8 +1486,11 @@ class Game {
     if (obj.def.modular) entAdd('+1/+1', obj.def.modular);     // modular N: enters with N +1/+1 counters (122.6: they are "put" on it)
     // Sunburst (702.44a-c): a +1/+1 counter (entering as a creature) or a charge counter for each colour of mana spent to cast it,
     // per instance; 0 when it was not cast or cast without paying mana (702.44b). The count: read/keyword.js coloursSpent.
-    if (obj.def.sunburst && !obj.neutered) {
-      const X = RKW.coloursSpent(obj) * obj.def.sunburst, kind = this.isCreature(obj) ? '+1/+1' : 'charge';
+    // T195: and an instance its spell gained (Lux Artillery: "Whenever you cast an artifact creature spell, it gains sunburst";
+    // obj.gainedKwN, only when this object is that spell's next one)
+    const sbGained = (obj.gainedKwN || []).filter(gk => gk.kw === 'sunburst' && gk.moves + 1 === (obj.moves || 0)).length;
+    if ((obj.def.sunburst || sbGained) && !obj.neutered) {
+      const X = RKW.coloursSpent(obj) * ((obj.def.sunburst || 0) + sbGained), kind = this.isCreature(obj) ? '+1/+1' : 'charge';
       entAdd(kind, X); this.note(`    sunburst: ${obj.def.name} enters with ${X} ${kind} counter${X === 1 ? '' : 's'}`);
     }
     // Ravenous (702.156a): it enters with X +1/+1 counters (X as cast; 0 otherwise, 107.3m); "When this permanent enters, if X

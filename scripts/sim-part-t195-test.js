@@ -8,6 +8,9 @@
 //  - Imprint's "this creature has the power, toughness, and creature types of the last creature card exiled with it. It's still
 //    a <type>" while a creature card exiled with it is there (read/set_pt.js 'imprint', Game#_chars / lastImprinted, filter.js
 //    subsOf; effects.js exiledSeq orders "the last"). Duplicant: before, the static was unread (a 2/4 Shapeshifter always).
+//  - "Whenever you cast a <kind> spell, it gains sunburst" (read/grant_keyword.js spell_gains; Game#_entered counts the gained
+//    instance with the printed ones), and the intervening "if there are N or more counters among <types> you control"
+//    (read/branch.js ctr_total). Lux Artillery.
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a); a person-seat row for the "may".
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -97,6 +100,29 @@ person('Duplicant, person exiles the Angel: 4/4', (H, L) => {
   H.cast('me:Duplicant');
   check(L + ': Angel exiled', sa.zone === 'exile');
   check(L + ': Duplicant 4/4', H.pt('me:Duplicant') === '4/4', H.pt('me:Duplicant'));
+  noGap(H, L);
+});
+
+// -- Lux Artillery --
+row('Lux Artillery: Steel Overseer cast with W and U enters with two +1/+1 counters; Grizzly Bears (not an artifact) none', (H, a, d, e, L) => {
+  H.put(a + ':Lux Artillery');
+  const so = H.cast(a + ':Steel Overseer', { pool: ['W', 'U'] });
+  const gb = H.cast(a + ':Grizzly Bears', { pool: ['G', 'R'] });
+  check(L + ': Overseer 3/3 with two counters', so && (so.counters || {})['+1/+1'] === 2 && H.pt(a + ':Steel Overseer') === '3/3', so && so.counters);
+  check(L + ': Bears no counters', gb && gb.zone === 'battlefield' && !((gb.counters || {})['+1/+1'] > 0), gb && gb.counters);
+  noGap(H, L);
+});
+row('Lux Artillery: 29 counters at the end step: nothing; 30: 10 damage to each opponent, a untouched', (H, a, d, e, L) => {
+  H.put(a + ':Lux Artillery');
+  const so = H.cast(a + ':Steel Overseer', { pool: ['W', 'U'] });
+  const g = H.G(a), life = s => H.G(s).you.life;
+  g.addCounter(so, '+1/+1', 27);
+  H.turn(a, {});
+  check(L + ': 29 counters: nobody lost life', [a, d, e].every(s => life(s) === 40), [a, d, e].map(life));
+  g.addCounter(so, '+1/+1', 1);
+  H.turn(a, {});
+  check(L + ': 30 counters: d and e lost 10', life(d) === 30 && life(e) === 30, [life(d), life(e)]);
+  check(L + ': a lost nothing', life(a) === 40);
   noGap(H, L);
 });
 
