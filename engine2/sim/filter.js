@@ -292,6 +292,8 @@ function interpretText(text) {
   eat(/\battacking this combat\b/g, (g, o) => !!o.attacking);
   // "target attacking or blocking creature" (Enduring Victory): either one (eaten whole, before the two words alone).
   eat(/\battacking or blocking\b/g, (g, o) => !!o.attacking || (!!o.blocking && !!g.table && !!g.table.active && o.blocking === g.table.active.turnKey && !!g.table.active.combat));
+  // T158: "target unblocked attacking creature" (Curtain of Light, Trap Runner): an attacker with no block-map entry (509.1h)
+  eat(/\bunblocked attacking\b/g, (g, o) => { const h = o.home || g; return !!o.attacking && !(h.combat && h.combat.blocked && h.combat.blocked.has(o)); });
   eat(/\battacking\b/g, (g, o) => !!o.attacking);
   // "each blocked creature" (509.1h: an attacking creature that became blocked this combat stays blocked)
   eat(/(?<!un)\bblocked\b(?! by)/g, (g, o) => { const h = o.home || g; return !!o.attacking && !!h.combat && !!h.combat.blocked && h.combat.blocked.has(o); });

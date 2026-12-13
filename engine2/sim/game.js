@@ -95,6 +95,7 @@ const P31F = { token_created: require('./read/trigger_token_created'), exiled: r
 const TMAIN = require('./read/trigger_main_phase');   // P31e: main phase triggers (main_phase / turn_begins), read once (rec.a.trigger.rdMain)
 const TDIS = require('./read/trigger_discard');   // P31d: discard / cycle triggers, read once (rec.a.trigger.rdDiscard)
 const TTAP = require('./read/trigger_tap');   // P31c: becomes tapped / untapped / tapped for mana triggers, read once (rec.a.trigger.rdTap)
+const RAA = require('./read/any_activate');   // T158: "Any player may activate this ability"
 const TATK = require('./read/trigger_attack');   // P28: attack / unblocked triggers, read once (rec.a.trigger.rdAtk)
 const RML = require('./read/mill'), RSCT = require('./read/scry');   // P46: mill / scry / surveil trigger heads
 const TLV = require('./read/trigger_leave');   // P27: dies / leaves-the-battlefield / put-into-a-graveyard / sacrifice triggers, read once (rec.a.trigger.rdLeave)   // P31b: draw triggers, read once (rec.a.trigger.rdDraw)   // P31b: becomes-target triggers, read once (rec.a.trigger.rdTgt)   // P31: landfall triggers, read once (rec.a.trigger.rdLand)
@@ -7001,6 +7002,11 @@ class Game {
   activatable(obj, rec) {
     const a = rec.a; let c = a.cost || {};
     const rd = RA.read(a, obj.def);
+    // T158 (602.2): another player's permanent: only an ability any player may activate (read/any_activate.js; the activating
+    // player pays and controls it); "but only during their draw step": the activating player's own draw step.
+    const anyAct = RAA.of(a, obj.def);
+    if (obj.zone === 'battlefield' && !rec.granted && !this.bf.includes(obj) && !anyAct) return null;
+    if (anyAct && anyAct.drawStep && !(this.table ? this.table.active === this && this.table.step === 'draw' : this.phase === 'draw')) return null;
     if (rd.elsewhere && rd.elsewhere !== 'equip' && !(rd.elsewhere === 'level' && rec.levelUp)) return null;   // crew, turning face up, …: their own paths (a Class's "Level N" is paid here)
     if (this.table && this.table.splitSecond() && !isManaAbility(a)) return null;                   // 702.61a
     if (this.table && this.table.cantActivateWhy(this, obj, a)) return null;                          // Linvala, Karn, Cursed Totem, Grand Abolisher

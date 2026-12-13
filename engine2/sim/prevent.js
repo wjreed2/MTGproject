@@ -43,6 +43,7 @@ function standing(g) {
   for (const h of seatsOf(g)) for (const o of h.bf) {
     const list = o.def.rdPrev;
     if (!list || o.neutered || o.phasedOut || o.faceDown) continue;
+    if (o.prevLostKey != null && o.prevLostKey === (h.table ? h.table.turnId() : h.turnKey)) continue;   // T158: lost until end of turn (Glittering Lynx)
     // one record per rule of the permanent, the same object every time: an event remembers the shields it has been through (614.5)
     // (kept beside the permanent, not on it: the game copies its objects when it looks ahead)
     let rec = SH.get(o);
