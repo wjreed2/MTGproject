@@ -51,6 +51,7 @@ function readWords(s0, at, def) {
   let m;
   let s = s0.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().replace(/[.;]$/, '').trim();
   s = s.replace(/^(?:\{[^}]+\})+: /, '');                 // an activated ability's mana cost, filed in the clause
+  s = s.replace(/^\+ (?:\{[^}]+\})+ [—-] /, '');            // T201: a spree mode's own cost line ("+ {2} — Exchange control of …", Shifting Grift)
   s = s.replace(/^(?:then|and) /, '').replace(/^if you do, /, '');
   // T180: "that player draws three cards and gains control of this artifact" (Coveted Jewel): the draw is its own effect
   s = s.replace(/^(that player|they|that opponent) draws? (?:a|an|one|two|three|four|five|\d+) cards? and (?=gains? control of )/, '$1 ');

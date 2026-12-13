@@ -362,6 +362,12 @@ function makeHumanPilot(D) {
       if (min && cands.length === 1) return cands.slice();
       return D.choose({ what: 'targets', purpose: info && info.op, text: `${info && info.src ? info.src.def.name + ': c' : 'C'}hoose ${max === 1 ? 'one of your permanents' : 'up to ' + max + ' of your permanents'}${info && info.op ? ' ' + purposeWord(info.op) : ''}`, cands, min, max, dflt: ai.chooseOwnTargets(g, cands, max, info || {}), source: info && info.src });
     },
+    chooseExchangeTwo(g, cands, src) {
+      // any two of them, anyone's (701.12b: two under one controller exchange nothing)
+      if (cands.length < 2) return [];
+      const dflt = ai.chooseExchangeTwo(g, cands, src);
+      return D.choose({ what: 'targets', purpose: 'gain_control', text: `${src ? src.def.name + ': c' : 'C'}hoose two targets to exchange control of`, cands, min: 2, max: 2, dflt: dflt.length === 2 ? dflt : cands.slice(0, 2), source: src || null });
+    },
     chooseOkoExchange(g, own, opposing, src) {
       if (!own.length || !opposing.length) return [];
       const a = this.chooseOwnTargets(g, own, 1, { op: 'gain_control', src });

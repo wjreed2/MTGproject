@@ -3391,6 +3391,8 @@ const OPS = {
               for (const a of (mine.length ? mine : theirs)) for (const b of theirs) if (a !== b && (a.home || g) !== (b.home || g) && share(a, b)) return [a, b];
               return [];
             }
+            // (T201: any two of the kind, anyone's: the pilot's chooseExchangeTwo; a person is asked for both, Shifting Grift)
+            if (g.pilot.chooseExchangeTwo) { const r = g.pilot.chooseExchangeTwo(g, cands, src) || []; return r.length === 2 ? r : []; }
             const mine = cands.filter(o => (o.home || g) === g).sort((a, b) => g.chars(a).power - g.chars(b).power), theirs = cands.filter(o => (o.home || g) !== g).sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power);
             return mine.length && theirs.length ? [mine[0], theirs[0]] : [];
           });

@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+'use strict';
+// Part test T201 (ranks 5001-10000 after T198), each a general rule:
+//  - read/amount.js 'moreThanYou': "the number of opponents / players who control [at least two] more lands / creatures than
+//    you" (Priest of the Blessed Graf, Heidegger, Oreskos Explorer, Surveyor's Scope). SILENT FAULT: Priest and Heidegger were
+//    counted verified and counted the words as permanents (2 where the rules give 1 / 0).
+//  - filter.js: "toughness greater than its power" and "toughness X or less, where X is the number of <Sub>s you control" the
+//    data keeps without "with" (Doran, Besieged by Time; Go-Shintai of Hidden Cruelty); "spells you cast but don't own" (Gonti,
+//    Canny Acquisitor: a card of another player's cast from exile).
+//  - read/gain_control.js: a spree mode's own cost line ("+ {2} — Exchange control of two target creatures", Shifting Grift);
+//    "exchange control of two target <kind>" with no other words: pilot.chooseExchangeTwo (human twin asks for both targets).
+// Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e; person-seat
+// rows (me human) where the rules give a choice.
+const path = require('path');
+const { mk } = require('./sim-seat-harness');
+const cards = require(path.join(__dirname, 'fixtures/parts/t201-cards.json')).cards;
+
+let passed = 0, failed = 0;
+const check = (label, ok, detail) => { if (ok) passed++; else { failed++; console.log(`  x ${label}${detail !== undefined ? ' - ' + JSON.stringify(detail) : ''}`); } };
+const S = ['me', 'op', 'op2'], NX = { me: 'op', op: 'op2', op2: 'me' };
+const BASICS = ['Island', 'Swamp', 'Mountain', 'Plains', 'Forest', 'Grizzly Bears'];
+const ALL = cards.map(c => c.name).filter(n => !BASICS.includes(n));
+function row(label, fn) {
+  for (const a of S) {
+    const d = NX[a], e = NX[d];
+    try { const H = mk({ me: ALL, op: ALL, op2: ALL }, { ai: true, cards }); fn(H, a, d, e, `${label} [${a}]`); }
+    catch (err) { check(`${label} [${a}]: ran`, false, err.stack.split('\n').slice(0, 3).join(' ')); }
+  }
+}
+function person(label, fn) {
+  try { const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards }); fn(H, `${label} [person]`); }
+  catch (err) { check(`${label} [person]: ran`, false, err.stack.split('\n').slice(0, 3).join(' ')); }
+}
+const noGap = (H, L) => check(L + ': no gap recorded', H.skips().length === 0, H.skips());
+const n = (H, s, re) => H.bf(s).filter(x => re.test(x)).length;
+const lands = (H, s, names) => { for (const x of names) H.put(s + ':' + x); };
+
+// -- Priest of the Blessed Graf: "create X 1/1 Spirits with flying, where X is the number of opponents who control more lands than you" --
+row('Priest of the Blessed Graf: d has 3 lands, e none, a one: one Spirit', (H, a, d, e, L) => {
+  H.put(a + ':Priest of the Blessed Graf'); lands(H, d, ['Plains', 'Island', 'Swamp']); H.put(a + ':Forest');
+  H.turn(a, {});
+  check(L + ': one Spirit token', n(H, a, /Spirit/) === 1, H.bf(a));
+  check(L + ': none for d or e', n(H, d, /Spirit/) === 0 && n(H, e, /Spirit/) === 0);
+  noGap(H, L);
+});
+row('Priest of the Blessed Graf: d and e both have more lands: two Spirits; equal lands count none', (H, a, d, e, L) => {
+  H.put(a + ':Priest of the Blessed Graf'); lands(H, d, ['Plains', 'Island']); lands(H, e, ['Swamp', 'Mountain']); H.put(a + ':Forest');
+  H.turn(a, {});
+  check(L + ': two Spirit tokens', n(H, a, /Spirit/) === 2, H.bf(a));
+  H.put(a + ':Plains');
+  H.turn(a, {});
+  check(L + ': still two (2 lands each: not more)', n(H, a, /Spirit/) === 2, H.bf(a));
+  noGap(H, L);
+});
+// -- Heidegger: "create a number of 1/1 Soldiers equal to the number of opponents who control more creatures than you" --
+row('Heidegger: d has 2 creatures, e 1, a 1 (Heidegger): one Soldier', (H, a, d, e, L) => {
+  H.put(a + ':Heidegger, Shinra Executive'); H.put(d + ':Hill Giant'); H.put(d + ':Gray Ogre'); H.put(e + ':Llanowar Elves');
+  H.turn(a, {});
+  check(L + ': one Soldier token', n(H, a, /Soldier/) === 1, H.bf(a));
+  noGap(H, L);
+});
+// -- Oreskos Explorer: "search for up to X Plains cards, where X is the number of players who control more lands than you" --
+row('Oreskos Explorer: d has 2 lands, e 1, a 1: one Plains to hand', (H, a, d, e, L) => {
+  lands(H, d, ['Plains', 'Island']); H.put(e + ':Plains'); H.put(a + ':Forest');
+  H.cast(a + ':Oreskos Explorer', {});
+  check(L + ': one Plains in hand', H.z(a, 'hand').filter(x => x === 'Plains').length === 1, H.z(a, 'hand'));
+  noGap(H, L);
+});
+row('Oreskos Explorer: nobody has more lands: no Plains', (H, a, d, e, L) => {
+  H.put(d + ':Island'); H.put(a + ':Forest');
+  H.cast(a + ':Oreskos Explorer', {});
+  check(L + ': no Plains in hand', H.z(a, 'hand').filter(x => x === 'Plains').length === 0, H.z(a, 'hand'));
+  noGap(H, L);
+});
+// -- Surveyor's Scope: "up to X basic land cards, where X is the number of players who control at least two more lands than you" --
+row("Surveyor's Scope: d has 3 lands, e 2, a none: both count, two basics onto the battlefield", (H, a, d, e, L) => {
+  lands(H, d, ['Plains', 'Island', 'Swamp']); lands(H, e, ['Plains', 'Island']); H.put(a + ":Surveyor's Scope");
+  check(L + ': activated', H.activate(a + ":Surveyor's Scope") === true);
+  check(L + ': two lands for a', H.G(a).bf.filter(o => o.def.types.has('land')).length === 2, H.bf(a));
+  check(L + ': Scope exiled', H.z(a, 'exile').includes("Surveyor's Scope"));
+  noGap(H, L);
+});
+row("Surveyor's Scope: e has only one more land: one basic", (H, a, d, e, L) => {
+  lands(H, d, ['Plains', 'Island', 'Swamp']); H.put(e + ':Plains'); H.put(a + ":Surveyor's Scope");
+  H.activate(a + ":Surveyor's Scope");
+  check(L + ': one land for a', H.G(a).bf.filter(o => o.def.types.has('land')).length === 1, H.bf(a));
+  noGap(H, L);
+});
+// -- Doran, Besieged by Time: "Each creature spell you cast with toughness greater than its power costs {1} less to cast." --
+row('Doran: a 0/8 Wall costs {R}{R}; Hill Giant (3/3) is not cheaper; e without Doran pays full', (H, a, d, e, L) => {
+  H.put(a + ':Doran, Besieged by Time');
+  check(L + ': Wall of Stone cast for RR', !!H.cast(a + ':Wall of Stone', { pool: ['R', 'R'] }) && H.bf(a).includes('Wall of Stone'), H.bf(a));
+  check(L + ': Hill Giant not castable for RRR', H.cast(a + ':Hill Giant', { pool: ['R', 'R', 'R'] }) === null);
+  check(L + ": e's Wall of Stone not castable for RR", H.cast(e + ':Wall of Stone', { pool: ['R', 'R'] }) === null);
+  noGap(H, L);
+});
+// -- Gonti, Canny Acquisitor: "Spells you cast but don't own cost {1} less to cast." --
+row("Gonti: d's Gray Ogre exiled by Gonti's trigger is cast for two mana; a's own cards are not cheaper", (H, a, d, e, L) => {
+  H.put(a + ':Gonti, Canny Acquisitor'); H.put(a + ':Hill Giant');
+  const lib = H.G(d).you.library, og = lib.find(x => x.def.name === 'Gray Ogre'); lib.splice(lib.indexOf(og), 1); lib.unshift(og);
+  H.turn(a, { attack: [[a + ':Hill Giant', d]] });
+  const g = H.G(a), ex = g.you.exile.find(o => o.def.name === 'Gray Ogre');
+  check(L + ': Gray Ogre exiled for a', !!ex);
+  H.t.active = g; g.phase = 'main1';
+  g.you.pool.push('R'); check(L + ': not castable for one mana', !g.castable(ex, 'exile')); g.you.pool.length = 0;
+  g.you.pool.push('R', 'C'); const info = g.castable(ex, 'exile'); check(L + ': castable for two mana ({2}{R} less 1)', !!info);
+  if (info) { g.cast(ex, info); H.settle(); } g.you.pool.length = 0;
+  check(L + ': Gray Ogre on a\'s battlefield', H.bf(a).includes('Gray Ogre'), H.bf(a));
+  check(L + ': a\'s own Wall of Stone still costs three', H.cast(a + ':Wall of Stone', { pool: ['R', 'R'] }) === null);
+  noGap(H, L);
+});
+// -- Shifting Grift: "Spree / + {2} — Exchange control of two target creatures. / + {1} — … artifacts. / + {1} — … enchantments." --
+row('Shifting Grift (creatures mode): a\'s Hill Giant for d\'s Gray Ogre; e\'s Elves untouched', (H, a, d, e, L) => {
+  H.put(a + ':Hill Giant'); H.put(d + ':Gray Ogre'); H.put(e + ':Llanowar Elves');
+  H.G(a).pilot.chooseSpree = () => ({ picks: [0], cost: { generic: 2, pips: [] } });
+  check(L + ': cast', !!H.cast(a + ':Shifting Grift', {}));
+  check(L + ': a controls Gray Ogre', H.bf(a).includes('Gray Ogre') && !H.bf(a).includes('Hill Giant'), H.bf(a));
+  check(L + ': d controls Hill Giant', H.bf(d).includes('Hill Giant') && !H.bf(d).includes('Gray Ogre'), H.bf(d));
+  check(L + ': e keeps Llanowar Elves', H.bf(e).includes('Llanowar Elves'), H.bf(e));
+  noGap(H, L);
+});
+person('Shifting Grift (artifacts mode): the person picks two opponents\' artifacts; they swap', (H, L) => {
+  H.put('op:Sol Ring'); H.put('op2:Mind Stone'); H.put('me:Hill Giant');
+  H.ans.targets = ['Sol Ring', 'Mind Stone'];
+  check(L + ': cast', !!H.cast('me:Shifting Grift', {}));
+  check(L + ': asked for two targets', H.asked.some(q => /^targets: Shifting Grift: choose two targets to exchange control of \[Sol Ring, Mind Stone\]/.test(q)), H.asked);
+  check(L + ': op has Mind Stone, op2 has Sol Ring', H.bf('op').includes('Mind Stone') && H.bf('op2').includes('Sol Ring'), [H.bf('op'), H.bf('op2')]);
+  check(L + ': me keeps Hill Giant', H.bf('me').includes('Hill Giant'));
+  noGap(H, L);
+});
+// -- Go-Shintai of Hidden Cruelty: "destroy target creature with toughness X or less, where X is the number of Shrines you control" --
+row('Go-Shintai of Hidden Cruelty: two Shrines: e\'s Gray Ogre (toughness 2) destroyed, d\'s Hill Giant (3) is no target', (H, a, d, e, L) => {
+  H.put(a + ':Go-Shintai of Hidden Cruelty'); H.put(a + ':Honden of Seeing Winds'); H.put(d + ':Hill Giant'); H.put(e + ':Gray Ogre'); H.put(a + ':Plains');
+  H.turn(a, {});
+  check(L + ': Gray Ogre destroyed', H.z(e, 'graveyard').includes('Gray Ogre'), H.bf(e));
+  check(L + ': Hill Giant stays', H.bf(d).includes('Hill Giant'));
+  noGap(H, L);
+});
+row('Go-Shintai of Hidden Cruelty: one Shrine: only toughness 1 is a target', (H, a, d, e, L) => {
+  H.put(a + ':Go-Shintai of Hidden Cruelty'); H.put(d + ':Hill Giant'); H.put(d + ':Llanowar Elves'); H.put(e + ':Gray Ogre'); H.put(a + ':Plains');
+  H.turn(a, {});
+  check(L + ': Llanowar Elves destroyed', H.z(d, 'graveyard').includes('Llanowar Elves'), H.bf(d));
+  check(L + ': Hill Giant and Gray Ogre stay', H.bf(d).includes('Hill Giant') && H.bf(e).includes('Gray Ogre'));
+  noGap(H, L);
+});
+person('Go-Shintai of Hidden Cruelty: the person pays {1}; Elves is the only legal target', (H, L) => {
+  H.put('me:Go-Shintai of Hidden Cruelty'); H.put('op:Hill Giant'); H.put('op:Gray Ogre'); H.put('op2:Llanowar Elves'); H.put('me:Plains');
+  H.ans.may_pay = true;
+  H.turn('me', {});
+  check(L + ': asked to pay', H.asked.some(q => /^may_pay: Go-Shintai of Hidden Cruelty/.test(q)), H.asked);
+  check(L + ': Elves destroyed, op keeps both', H.z('op2', 'graveyard').includes('Llanowar Elves') && H.bf('op').length === 2, [H.bf('op'), H.bf('op2')]);
+  noGap(H, L);
+});
+
+console.log(`sim-part-t201: ${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
