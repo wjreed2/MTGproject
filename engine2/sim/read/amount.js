@@ -588,6 +588,11 @@ function parse(def) {
   // permanent the static applies to, not the Equipment (filter.js quantity: of 'host', the source's attachedTo)
   for (const rec of def.statics || []) { const a = rec && (rec.a || rec); if (!a || !/^(?:equipped|enchanted) (?:creature|permanent)$/i.test(String((a.applies_to || {}).text || '').trim())) continue;
     for (const e of a.effects || []) { if (!e || e.op !== 'pump' || !e.n) continue; const r = read(e.n); if (r && r.what === 'count' && r.count === 'counters' && r.of === 'self' && /\bcounters? on it$/i.test(String(r.words || ''))) r.of = 'host'; } }
+  // T180: "If target player has fewer than nine poison counters, they get a number of poison counters equal to the difference"
+  // (Vraska, Betrayal's Sting): N minus that player's counters of the kind (filter.js quantity 'tpCounters')
+  { const m = /\bif target player has fewer than (\w+) ([a-z]+) counters, they get a number of \2 counters equal to the difference\b/.exec(t);
+    const N = m && ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }[m[1]] || (/^\d+$/.test(m[1]) ? +m[1] : null));
+    if (N) each(def, (e, r, k) => { if (k === 'n' && r && r.what === 'special' && e.op === 'put_counter' && e.counter_kind === m[2] && /^(?:a number of \w+ counters )?(?:equal to )?the difference$/.test(lc(e.n.formula).trim())) e.n.rda = { what: 'diff', of: 'tpCounters', n: N, kind: m[2], words: e.n.formula, lock: r.lock }; }); }
   // T6: "if the amount of mana spent to cast it was less than its mana value, target opponent loses life equal to the difference"
   // (Ancient Cellarspawn): the spell's mana value minus the mana spent on it (the trigger's spell, Game#settleSpent manaSpent)
   if (/\bif the amount of mana spent to cast it was less than its mana value\b[^.]*\bequal to the difference\b/.test(t))

@@ -588,6 +588,9 @@ const READ_TAIL = [
   [/^(?:if )?creatures you control have total (power|toughness) (\w+) or greater$/, m => (num(m[2]) == null ? null : { k: 'total', stat: m[1], n: num(m[2]) })],
   [/^if (its|this creature'?s) power is (?:exactly )?(\w+)$/, m => (num(m[2]) == null ? null : { k: 'pt', who: m[1] === 'its' ? 'it' : 'this', stat: 'power', cmp: '=', n: num(m[2]) })],
   [/^if this creature'?s power is (\w+) or more$/, m => (num(m[1]) == null ? null : { k: 'pt', who: 'this', stat: 'power', cmp: '>=', n: num(m[1]) })],
+  // T180: "If target player has fewer than nine poison counters, they get … equal to the difference" (Vraska, Betrayal's Sting):
+  // the targeted player's count of that kind (filter.js tp_counters_lt; the amount is read/amount.js 'tpCounters')
+  [/^if target player has fewer than (\w+) ([a-z]+) counters$/, m => (num(m[1]) == null ? null : { k: 'tp_counters_lt', n: num(m[1]), kind: m[2] })],
   [/^if its controller has (\w+) or more poison counters$/, m => (num(m[1]) == null ? null : { k: 'poison', n: num(m[1]) })],
   // the object's state: "If that creature has flying" (Cut Propulsion), "If that creature has toxic", "If it's tapped"
   // (Shackle Slinger), "If it's blocking", "If it's equipped" (Awaken the Sleeper), "as long as it's attacking", "If it's

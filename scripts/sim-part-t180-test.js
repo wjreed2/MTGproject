@@ -1,0 +1,162 @@
+#!/usr/bin/env node
+'use strict';
+// T180: unverified top-2500 cards with a mechanism of their own (continuing T177), at three seats (me, op, op2) and the
+// person's seat where a choice is asked:
+//   Insatiable Avarice: spree whose data files each "+ {cost} —" line as an "if the {cost} additional cost was paid" branch
+//     (cards.js spreeBranches: rewritten into the modal shape every spree card has; read/search_library.js splits the one-line
+//     spree text into its modes)
+//   Vraska, Betrayal's Sting: −2 'becomes a Treasure artifact with "{T}, Sacrifice this artifact: Add one mana of any color"
+//     and loses all other card types and abilities' (read/change_type.js sp.treasure, layers.js def.tokenMana); −9 "If target
+//     player has fewer than nine poison counters, they get a number of poison counters equal to the difference"
+//     (read/branch.js tp_counters_lt, read/amount.js tpCounters)
+// Rows: scripts/fixtures/parts/t180-cards.json.
+const sim = require('../engine2/sim');
+const { Table } = require('../engine2/sim/table');
+const { makeHumanPilot } = require('../engine2/live/human');
+const FX = require('./fixtures/parts/t180-cards.json').cards;
+const L = require('./playtest-card-lock.js');
+
+let passed = 0, failed = 0;
+function check(label, cond, detail) {
+  if (cond) { passed++; console.log(`  ✓ ${label}`); }
+  else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ` — ${JSON.stringify(detail)}` : ''}`); }
+}
+const row = name => { const c = FX.find(x => x.name === name); if (!c) throw new Error('not in the fixtures: ' + name); return c; };
+const BASICS = ['Forest', 'Plains', 'Island', 'Swamp', 'Mountain'];
+const deckOf = names => ({ name: 'T', commander: 'Grizzly Bears', cards: [...new Set(['Grizzly Bears', 'Raging Goblin', 'Hill Giant', 'Lightning Bolt', 'Divination', 'Craw Wurm', ...names])].map(n => Object.assign({}, row(n), { qty: Math.max(1, names.filter(x => x === n).length) }))
+  .concat(BASICS.map(n => Object.assign({}, row(n), { qty: 8 }))) });
+function stubD(answers, asked) {
+  const pick = (q, dflt) => { asked.push(q); const k = q.what && Object.prototype.hasOwnProperty.call(answers, q.what) ? q.what : null; return k != null ? answers[k] : dflt; };
+  return {
+    ref: o => (o && o.def ? o.def.name : o),
+    yesno: q => !!pick(q, q.dflt),
+    askNumber: q => { const v = pick(q, q.dflt); return Math.max(q.min, Math.min(q.max, +v)); },
+    pickOne: q => { const v = pick(q, null); if (v == null) return q.dflt || 0; const i = q.options.indexOf(v); return i < 0 ? q.dflt || 0 : i; },
+    ask: (q, map) => { const v = pick(q, null); return map(v == null ? q.default : { choose: [].concat(v) }); },
+    choose: q => { const v = pick(q, null); if (v == null) return [].concat(q.dflt || []); return q.cands.filter(c => [].concat(v).some(x => (typeof x === 'function' ? x(c) : x === c))); },
+    chooseTargetPlayer: (g, ctx, e) => { const v = pick({ what: 'target_player', text: String((e && e.text) || '') }, null); return typeof v === 'function' ? v(g) : null; },
+    chooseStack: () => null, chooseAnyTarget: () => null, priority: () => null,
+  };
+}
+// lists: one card list per seat; opts.human: answers for the person's seat (seat 0); opts.active: the active seat
+function pod(lists, opts) {
+  opts = opts || {};
+  const asked = [];
+  const seats = lists.map((names, i) => ({ deck: sim.loadDeck(deckOf(names)), name: 'P' + (i + 1), pilot: i === 0 && opts.human ? makeHumanPilot(stubD(opts.human, asked)) : sim.makePilot({ interaction: 'fire' }) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = t.games[opts.active || 0];
+  const settle = () => { for (const x of t.games) x.flush(); t.settle(); if (t.run) t.run(); for (const x of t.games) x.flush(); };
+  const put = (h, name, zone) => { const ob = ['library', 'hand', 'command', 'graveyard', 'exile'].map(z => h.you[z].find(x => x.def.name === name && x.zone !== (zone || 'battlefield'))).find(Boolean); if (!ob) throw new Error('not in deck: ' + name); h.move(ob, zone || 'battlefield'); h.flush(); ob.sick = false; ob.tapped = false; return ob; };
+  const top = (h, name) => { const ob = h.you.library.find(x => x.def.name === name) || put(h, name, 'library'); const i = h.you.library.indexOf(ob); h.you.library.splice(i, 1); h.you.library.unshift(ob); return ob; };
+  return { t, g: t.games, settle, put, top, asked };
+}
+const gaps = (h, n) => [...(h.skips.get(n) || [])];
+const partsOf = n => { const d = sim.loadDeck(deckOf([n])).unique.find(x => x.name === n); return [...L.partsOf(d)].filter(p => /^words:/.test(p)); };
+
+const pool = (h, n) => { h.you.pool.length = 0; for (let i = 0; i < n; i++) h.you.pool.push('WUBRG'); };
+const spreeAs = (h, picks) => { h.pilot.chooseSpree = (gg, obj, e) => { const cs = gg.spreeCosts(obj.def, e), cost = { generic: 0, pips: [] }; for (const i of picks) { cost.generic += cs[i].generic; cost.pips.push(...cs[i].pips); } return { picks: picks.slice(), cost }; }; };
+
+for (const n of ['Insatiable Avarice', "Vraska, Betrayal's Sting", 'Talion, the Kindly Lord']) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
+
+// ── Insatiable Avarice ──
+console.log('Insatiable Avarice: spree; + {2} search for a card, shuffle, put it on top; + {B}{B} target player draws three and loses 3 life');
+for (const seat of [0, 1, 2]) for (const picks of [[0], [1], [0, 1]]) {
+  const { g, t, settle, put } = pod([0, 1, 2].map(() => ['Insatiable Avarice', 'Craw Wurm']), { active: seat });
+  const me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3];
+  spreeAs(me, picks);
+  const o = put(me, 'Insatiable Avarice', 'hand');
+  const life = g.map(x => x.you.life), hand = g.map(x => x.you.hand.length - (x === me ? 1 : 0)), lib = g.map(x => x.you.library.length);
+  me.chooseSearch = null;
+  const cost = 1 + (picks.includes(0) ? 2 : 0) + (picks.includes(1) ? 2 : 0);
+  pool(me, cost - 1);
+  const short = me.castable(o, 'hand');
+  pool(me, cost); const info = me.castable(o, 'hand'); if (info) me.cast(o, info); me.you.pool.length = 0; settle();
+  const tag = `seat ${seat} modes ${picks.join('+')}`;
+  check(`${tag}: castable for {B} plus the chosen "+" costs (${cost} mana), not for one less`, !!info && !short, [!!info, !!short]);
+  const drew = picks.includes(1) ? 3 : 0;
+  if (picks.includes(0)) check(`${tag}: + {2}: my library searched, shuffled, the found card on top (the library loses only what I drew after)`, me.you.library.length === lib[seat] - drew, me.you.library.length);
+  else check(`${tag}: no + {2}: my library loses only what I drew`, me.you.library.length === lib[seat] - drew);
+  // (the AI targets itself with "Target player draws three cards and loses 3 life": cards for life; another player is the person's choice, below)
+  if (picks.includes(1)) check(`${tag}: + {B}{B}: the target player (the AI caster itself) draws three and loses 3 life; op and op2 do not`, me.you.hand.length === hand[seat] + 3 && me.you.life === life[seat] - 3 && [op, op2].every(x => x.you.life === life[g.indexOf(x)] && x.you.hand.length === hand[g.indexOf(x)]), g.map(x => [x.you.hand.length, x.you.life]));
+  else check(`${tag}: no + {B}{B}: no one draws or loses life`, g.every((x, i) => x.you.life === life[i] && x.you.hand.length === hand[i]), g.map(x => [x.you.hand.length, x.you.life]));
+  check(`${tag}: Avarice in my graveyard; no gap`, o.zone === 'graveyard' && !gaps(me, 'Insatiable Avarice').length, [o.zone, gaps(me, 'Insatiable Avarice')]);
+}
+for (const who of [1, 2]) { // the person's seat casts with + {B}{B} and targets op (seat 1) or op2 (seat 2): that player draws and loses life
+  const { g, settle, put, asked } = pod([0, 1, 2].map(() => ['Insatiable Avarice']), { active: 0, human: { target_player: h => ({ opp: h.opps.find(o => o.game === g[who]) }) } });
+  const me = g[0];
+  me.pilot.chooseSpree = (gg, obj, e) => { const cs = gg.spreeCosts(obj.def, e); return { picks: [1], cost: { generic: cs[1].generic, pips: cs[1].pips.slice() } }; };
+  const o = put(me, 'Insatiable Avarice', 'hand'); const life = g.map(x => x.you.life), hand = g.map(x => x.you.hand.length);
+  pool(me, 3); const info = me.castable(o, 'hand'); if (info) me.cast(o, info); me.you.pool.length = 0; settle();
+  const other = g[3 - who];
+  check(`person's seat targets seat ${who}: asked for the target player; seat ${who} draws three and loses 3 life; I and seat ${3 - who} do not`, asked.some(q => q.what === 'target_player') && g[who].you.hand.length === hand[who] + 3 && g[who].you.life === life[who] - 3 && me.you.life === life[0] && me.you.hand.length === hand[0] - 1 && other.you.life === life[3 - who] && other.you.hand.length === hand[3 - who], g.map(x => [x.you.hand.length, x.you.life]));
+}
+
+// ── Vraska, Betrayal's Sting ──
+console.log("Vraska, Betrayal's Sting: −9 tops a target player up to nine poison counters; −2 turns a creature into a Treasure");
+const vraska = (me, put, loy) => { const o = put(me, "Vraska, Betrayal's Sting"); o.counters = Object.assign({}, o.counters, { loyalty: 9 }); const rec = o.def.loyaltyAbilities.find(r => r.loyalty === loy); return { o, rec }; };
+for (const seat of [0, 1, 2]) for (const had of [0, 3, 9]) {
+  const { g, settle, put } = pod([0, 1, 2].map(() => ["Vraska, Betrayal's Sting"]), { active: seat });
+  const me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3];
+  op.you.poison = had; op2.you.poison = 2; for (const x of g) x.you.life = x === op ? 5 : 40;   // (the AI targets the lowest life opponent)
+  const { o, rec } = vraska(me, put, -9); me.activateLoyalty(o, rec); settle();
+  check(`seat ${seat}, op had ${had} poison: op now has ${Math.max(had, 9)}; op2 keeps 2; I get none; no gap`, op.you.poison === Math.max(had, 9) && op2.you.poison === 2 && !(me.you.poison || 0) && !gaps(me, "Vraska, Betrayal's Sting").length, { op: op.you.poison, op2: op2.you.poison, me: me.you.poison, gaps: gaps(me, "Vraska, Betrayal's Sting") });
+}
+for (const who of [1, 2]) { // the person targets a player: that one is topped up, the other not
+  const { g, settle, put, asked } = pod([0, 1, 2].map(() => ["Vraska, Betrayal's Sting"]), { active: 0, human: { target_player: h => ({ opp: h.opps.find(o => o.game === g[who]) }) } });
+  const me = g[0]; g[1].you.poison = 4; g[2].you.poison = 1;
+  const { o, rec } = vraska(me, put, -9); me.activateLoyalty(o, rec); settle();
+  check(`person's seat targets seat ${who}: seat ${who} has 9 poison, the other keeps its own`, asked.some(q => q.what === 'target_player') && g[who].you.poison === 9 && g[3 - who].you.poison === (who === 1 ? 1 : 4), g.map(x => x.you.poison));
+}
+for (const seat of [0, 1, 2]) {
+  const { g, settle, put } = pod([0, 1, 2].map(() => ["Vraska, Betrayal's Sting", 'Craw Wurm']), { active: seat });
+  const me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3];
+  const wurm = put(op, 'Craw Wurm'), mine = put(op2, 'Craw Wurm');
+  const { o, rec } = vraska(me, put, -2); me.activateLoyalty(o, rec); settle();
+  const hit = [wurm, mine].find(x => !x.home.isCreature(x)), other = hit === wurm ? mine : wurm;
+  const c = hit && hit.home.chars(hit);
+  check(`seat ${seat}: −2 on an opponent's Craw Wurm: it is an artifact — Treasure, no longer a creature, no other abilities; its controller keeps it; the other Wurm untouched`, !!hit && hit.zone === 'battlefield' && !hit.home.isCreature(hit) && hit.def.types.has('artifact') && hit.def.subLc.includes('treasure') && other.home.isCreature(other) && hit.home !== me, hit && [hit.def.name, [...hit.def.types], hit.def.subLc]);
+  check(`seat ${seat}: the Treasure has "{T}, Sacrifice this artifact: Add one mana of any color" (a one-shot mana source of any colour)`, !!(hit && hit.def.tokenMana && hit.def.tokenMana.oneShot && hit.def.tokenMana.units == null), hit && hit.def.tokenMana);
+  { // its controller pays for Lightning Bolt with it (no other mana): the Treasure is sacrificed (Craw Wurm to its owner's graveyard)
+    const h = hit && hit.home; const bolt = h && put(h, 'Lightning Bolt', 'hand'); h.you.pool.length = 0;
+    const was = h && h.table.active; if (h) h.table.active = h; const info = h && h.castable(bolt, 'hand'); if (info) h.cast(bolt, info); if (h) h.table.active = was; settle();
+    check(`seat ${seat}: its controller casts Lightning Bolt with the Treasure's mana; the Treasure (Craw Wurm) is sacrificed to its graveyard`, !!info && bolt.zone === 'graveyard' && hit.zone === 'graveyard', [!!info, bolt && bolt.zone, hit && hit.zone]);
+  }
+  check(`seat ${seat}: no gap`, !gaps(me, "Vraska, Betrayal's Sting").length, gaps(me, "Vraska, Betrayal's Sting"));
+}
+
+// ── Talion, the Kindly Lord ──
+console.log('Talion, the Kindly Lord: a number chosen as it enters; an opponent casting a spell with that mana value, power or toughness loses 2 life and Talion\'s controller draws');
+const castBy = (P, h, name, n) => { const o = P.put(h, name, 'hand'); pool(h, n); const was = P.t.active; P.t.active = h; const info = h.castable(o, 'hand'); if (info) h.cast(o, info); h.you.pool.length = 0; P.t.active = was; P.settle(); return !!info; };
+for (const seat of [0, 1, 2]) {
+  const P = pod([0, 1, 2].map(() => ['Talion, the Kindly Lord', 'Hill Giant', 'Divination', 'Lightning Bolt']), { active: seat });
+  const { g, put } = P, me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3];
+  const tal = put(me, 'Talion, the Kindly Lord');
+  check(`seat ${seat}: Talion entered with a number between 1 and 10 chosen by its controller; no gap`, tal.chosenNumber >= 1 && tal.chosenNumber <= 10 && !gaps(me, 'Talion, the Kindly Lord').length, [tal.chosenNumber, gaps(me, 'Talion, the Kindly Lord')]);
+  tal.chosenNumber = 3;
+  const snap = () => g.map(x => [x.you.life, x.you.hand.length]);
+  let b = snap(); castBy(P, op, 'Hill Giant', 4);   // mana value 4, power 3: the power matches
+  let a = snap();
+  check(`seat ${seat}, number 3: op casts Hill Giant (mana value 4, 3/3): op loses 2 life, I draw a card; op2 untouched`, a[g.indexOf(op)][0] === b[g.indexOf(op)][0] - 2 && a[seat][1] === b[seat][1] + 1 && a[seat][0] === b[seat][0] && a[g.indexOf(op2)].join() === b[g.indexOf(op2)].join(), { b, a });
+  b = snap(); castBy(P, op2, 'Divination', 3);      // mana value 3
+  a = snap();
+  check(`seat ${seat}, number 3: op2 casts Divination (mana value 3): op2 loses 2 life, I draw; op untouched`, a[g.indexOf(op2)][0] === b[g.indexOf(op2)][0] - 2 && a[seat][1] === b[seat][1] + 1 && a[g.indexOf(op)].join() === b[g.indexOf(op)].join(), { b, a });
+  b = snap(); castBy(P, op, 'Lightning Bolt', 1);   // mana value 1: no match
+  a = snap();
+  check(`seat ${seat}, number 3: op casts Lightning Bolt (mana value 1): nothing; my life and hand unchanged`, a[g.indexOf(op)][0] === b[g.indexOf(op)][0] && a[seat].join() === b[seat].join(), { b, a });
+  b = snap(); castBy(P, me, 'Divination', 3);       // my own spell: "an opponent casts"
+  a = snap();
+  check(`seat ${seat}, number 3: my own Divination (mana value 3) does not trigger (I draw only Divination's two, lose no life)`, a[seat][0] === b[seat][0] && a[seat][1] === b[seat][1] + 2, { b, a });
+  check(`seat ${seat}: no gap`, g.every(x => !gaps(x, 'Talion, the Kindly Lord').length));
+}
+for (const n of [4, 2]) { // the person's Talion: asked for the number; op's Hill Giant (mana value 4, 3/3) matches 4, not 2
+  const P = pod([['Talion, the Kindly Lord'], ['Hill Giant'], []], { active: 0, human: { chosen_number: n } });
+  const { g, put, asked } = P, me = g[0], op = g[1];
+  const tal = put(me, 'Talion, the Kindly Lord');
+  const b = g.map(x => [x.you.life, x.you.hand.length]); castBy(P, op, 'Hill Giant', 4); const a = g.map(x => [x.you.life, x.you.hand.length]);
+  const hit = n === 4;
+  check(`person's seat: asked "choose a number between 1 and 10", answered ${n}; op's Hill Giant ${hit ? 'triggers (op loses 2, I draw)' : 'does not trigger'}`, asked.some(q => q.what === 'chosen_number' && q.min === 1 && q.max === 10) && tal.chosenNumber === n && (hit ? a[1][0] === b[1][0] - 2 && a[0][1] === b[0][1] + 1 : a[1][0] === b[1][0] && a[0][1] === b[0][1]), { asked: asked.map(q => q.what), n: tal.chosenNumber, b, a });
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

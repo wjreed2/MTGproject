@@ -90,6 +90,9 @@ function readSpellWords(s0) {
     else if ((m = /\s+that has an adventure$/.exec(s))) out.adj.hasAdventure = true;   // T148: a card with an Adventure (715.1; Edgewall Innkeeper)
     else if ((m = /\s+of the chosen colou?r$/.exec(s))) out.adj.chosenColour = true;
     else if ((m = /\s+of the chosen type$/.exec(s))) out.adj.chosenType = true;
+    // T180 (Talion, the Kindly Lord): "a spell with mana value, power, or toughness equal to the chosen number" (the source's
+    // number chosen as it entered, Game#_entered obj.chosenNumber; power and toughness only a creature spell has, 208.1)
+    else if ((m = /\s+with mana value, power, or toughness equal to the chosen number$/.exec(s))) out.adj.chosenNumStat = true;
     else if ((m = /\s+(?:you|they) don'?t own$/.exec(s))) out.adj.notOwned = true;
     else if ((m = /\s+that doesn'?t share a creature type with a creature you control or a creature card in your graveyard$/.exec(s))) out.adj.newType = true;
     else if ((m = /\s+that'?s both ([a-z]+) and ([a-z]+)$/.exec(s)) && COLOURS[m[1]] && COLOURS[m[2]]) out.adj.both = [COLOURS[m[1]], COLOURS[m[2]]];
@@ -221,7 +224,8 @@ function headLine(text, def) {
   return l;
 }
 // "whenever you cast an Aura, Equipment, or Vehicle spell, draw a card": the head runs to the comma after the list
-function cutHead(l) { const ps = l.split(/,\s/); let k = 0; for (let j = 1; j <= 3 && j < ps.length; j++) if (/^or (?:an? )?[a-z'-]+(?: [a-z'-]+)? spells?\b/.test(ps[j]) && ps.slice(1, j).every(p => /^(?:an? )?[a-z'-]+$/.test(p))) { k = j; break; }
+// (T180: the list "mana value, power, or toughness" is not a comma of the head)
+function cutHead(l) { const ps = l.replace(/\bmana value, power, or toughness\b/g, 'mana value\u0001 power\u0001 or toughness').split(/,\s/).map(p => p.replace(/\u0001/g, ',')); let k = 0; for (let j = 1; j <= 3 && j < ps.length; j++) if (/^or (?:an? )?[a-z'-]+(?: [a-z'-]+)? spells?\b/.test(ps[j]) && ps.slice(1, j).every(p => /^(?:an? )?[a-z'-]+$/.test(p))) { k = j; break; }
   return (k ? ps.slice(0, k).join(', ') + ', ' + ps[k] : ps[0]).replace(/[.:]$/, '').trim(); }
 function headOf(text, def) { let l = headLine(text, def); for (const n of names(def)) l = l.replace(new RegExp('(^|\\s)' + esc(n) + '(?![a-z])', 'g'), '$1~'); l = require('./compound_head').clause(l, /^casts? /) || l; return cutHead(l); }
 function readHead(text, def) {
@@ -305,6 +309,7 @@ function condRestated(rd, cond, head) {
   if (rd.mvVsPower && /^with mana value (?:less|greater) than (?:this creature'?s|~'?s|[a-z0-9' ,-]+'s) power$/.test(c)) return true;   // T23
   if (rd.from && /^(?:if you cast it )?from (?:anywhere other than )?(?:your|their|a) (?:hand|graveyard)$/.test(c)) return true;
   if (rd.expend && c.replace(/^(?:whenever|when|if) /, '') === 'you expend ' + rd.expend) return true;
+  if (rd.adj && rd.adj.chosenNumStat && /^(?:if it has |with )?mana value, power, or toughness equal to the chosen number$/.test(c)) return true;   // T180
   if (rd.during && /^during (?:your turn|an opponent'?s turn|combat|their turn|your main phase)$/.test(c)) return true;
   return false;
 }
@@ -371,6 +376,7 @@ function adjFits(a, o, src, G) {
   if (a.kws && !a.kws.some(k => d.keywords && d.keywords.has(k))) return false;
   if (a.chosenColour && !(src && src.chosenColor && cols.includes(String(src.chosenColor)[0] === 'b' && /blue/i.test(src.chosenColor) ? 'U' : (COLOURS[lc(src.chosenColor)] || src.chosenColor)))) return false;
   if (a.chosenType && !(src && src.chosenType && subs.includes(lc(src.chosenType)))) return false;
+  if (a.chosenNumStat) { const n = src ? src.chosenNumber : null; if (n == null) return false; const cr = d.isCreature || (d.types && d.types.has('creature')); if (!(mv === n || (cr && ((d.basePower != null ? d.basePower : d.power) === n || (d.baseToughness != null ? d.baseToughness : d.toughness) === n)))) return false; }   // T180
   if (a.notOwned && !(o.stolen || o.ownerCard || o.borrowed)) return false;
   if (a.newType && G && subs.some(s => G.bf.some(x => G.isCreature(x) && F0.hasSub(G, x, s)) || G.you.graveyard.some(x => x.def.isCreature && (x.def.subLc || []).includes(s)))) return false;   // Volo: none of its types is among them
   if (a.newType && !d.isCreature) return false;

@@ -254,7 +254,7 @@ function one(rec, def) {
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // T2: wordings another reader already plays; the data's replacement record is that reader's copy
   // "As this creature enters, choose a player" (Stuffy Doll): read/choose.js def.rdChoose, made as it enters (614.12)
-  if (/^as ~ enters, choose (?:a|an) [a-z ]+$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else)))) {
+  if (/^as ~ enters, choose (?:a|an) (?:[a-z ]+|number between \d+ and \d+)$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else)))) {
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
     if (RCH && (def.rdChoose || []).length && !RCH.cardParts(def).some(p => /^words:/.test(p))) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }

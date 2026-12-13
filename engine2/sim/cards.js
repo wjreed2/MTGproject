@@ -462,8 +462,37 @@ function altKeywordOptions(def) {
     drop(/^impending\b/i);
   }
 }
+// T180: spree (702.172a) whose data files each "+ {cost} — <mode>" line as a branch "If the {cost} additional cost was paid"
+// (Insatiable Avarice) instead of one modal effect: the same thing as the modal shape every other spree card has, so it is
+// rewritten into that shape (one option per branch, in printed order) and read by read/modal.js / Game#spreeCosts as theirs.
+// Only when every effect of the ability is such a branch and their costs are the printed "+" lines, in order.
+function spreeBranches(def) {
+  if (!def.keywords || !def.keywords.has('spree')) return;
+  const plus = String(def.text || '').split(/\n+/).map(l => /^\+\s*((?:\{[^}]+\})+)\s*[—-]\s*(.+)$/.exec(l.trim())).filter(Boolean);
+  for (const a of def.abilities || []) {
+    const es = (a && a.effects) || [];
+    if (!es.length || es.length !== plus.length || es.some(e => e && e.op === 'modal')) continue;
+    const ok = es.every((e, i) => e && e.op === 'branch' && Array.isArray(e.sub) && e.sub.length
+      && (/^If the ((?:\{[^}]+\})+) additional cost was paid$/i.exec(String((e.condition && e.condition.text) || '').trim()) || [])[1] === plus[i][1]);
+    if (!ok) continue;
+    a.effects = [{ op: 'modal', modes: { choose: 1, options: es.map((e, i) => e.sub.map((s, j) => j === 0 && !s.text ? Object.assign({}, s, { text: plus[i][2] }) : s)) } }];
+  }
+}
+// T180: "As <this> enters, choose a number between 1 and 10." filed as a replacement holding one empty branch (Talion, the
+// Kindly Lord): the choose effect every other "As … enters, choose …" card has (read/choose.js form 'enters', Game#_entered)
+function enterChoiceBranch(def) {
+  for (const a of def.abilities || []) {
+    if (!a || a.kind !== 'replacement' || !Array.isArray(a.effects) || a.effects.length !== 1) continue;
+    const e = a.effects[0];
+    if (!e || e.op !== 'branch' || (e.sub && e.sub.length) || String(e.text || '').trim() || (e.condition && !/^choose a number(?: between \d+ and \d+)?$/i.test(String(e.condition.text || '').trim()))) continue;
+    if (!/^as (?:this [a-z]+|[^,]+) enters(?: the battlefield)?, choose a number(?: between \d+ and \d+)?\.?$/i.test(String(a.text || '').trim())) continue;
+    a.effects = [{ op: 'choose', choice: 'number' }];
+  }
+}
 function castOptions(def, entry) {
   def.opt = {};
+  spreeBranches(def);
+  enterChoiceBranch(def);
   altKeywordOptions(def);
   // K2: the data's copy of a read escape / blitz cost part filed as an additional cost of every cast ("Exile four other cards
   // from your graveyard." on Chainweb Aracnir): it is the keyword's own (Game#castable 'escape' pays it), never a cost of the
