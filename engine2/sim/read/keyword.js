@@ -2043,7 +2043,7 @@ Object.assign(module.exports, { walksOf, walkLand, walkBlocked, WALKS, dropLostW
 // decision of these keywords is made here; cards.js / game.js read the fields only.
 //   devoid, changeling: plain ({ n })                 crew: { param: N, once: true|undefined } ("Activate only once each turn.")
 //   echo: { cost: '{2}{R}' } (mana only; "Echo—Discard a card." is unread)
-//   cumulative upkeep: { cost: '{1}' } | { life: N } ("Cumulative upkeep—Pay N life."); any other payment is unread
+//   cumulative upkeep: { cost: '{1}' } | { life: N } ("Cumulative upkeep—Pay N life.") | { act } (T192, below); any other payment is unread
 // a synthetic card (sim-kernel tests, an engine-made face) whose printed text never names the keyword: the data's keyword (P47 (7))
 const unnamed = (lines, re) => !lines.some(l => re.test(l));
 SPECIAL.devoid = (def, lines) => (unnamed(lines, /\bdevoid\b/i) ? { param: null, restriction: null, cost: null, n: 1 } : plain('devoid')(def, lines));
@@ -2051,8 +2051,10 @@ SPECIAL.changeling = (def, lines) => (unnamed(lines, /\bchangeling\b/i) ? { para
 SPECIAL.crew = (def, lines) => {
   let param = null, n = 0, once = false, bad = null;
   for (const l of lines) {
-    const m = /^crew (\d+)(\.\s*activate only once each turn\.?)?$/i.exec(l.trim());
-    if (!m) { if (/^crew\b/i.test(l.trim())) bad = l; continue; }
+    let m = /^crew (\d+)(\.\s*activate only once each turn\.?)?$/i.exec(l.trim());
+    // T192: a keyword list naming crew among others ("flying, crew 3": a Vehicle token's text)
+    if (!m && /\bcrew \d/i.test(l)) { const its = keywordItems(l.trim()) || []; const ci = its.filter(x => /^crew\b/.test(x)); if (ci.length === 1) m = /^crew (\d+)()$/.exec(ci[0]); }
+    if (!m) { if (/^crew\b/i.test(l.trim()) || /(?:^|[,;]\s*)crew\b/i.test(l.trim())) bad = l; continue; }
     if (param != null && +m[1] !== param) return { unread: l };
     param = +m[1]; n++; if (m[2]) once = true;
   }
@@ -2078,6 +2080,14 @@ SPECIAL['cumulative upkeep'] = (def, lines) => {
     if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), n: 1 };
     m = /^cumulative upkeep\s*[—–-]\s*pay (\d+) life\.?$/i.exec(t);
     if (m) return { param: null, restriction: null, cost: null, life: +m[1], n: 1 };
+    // T192: a payment that is an action, once for each age counter (702.24a; cards.js keywordTriggers pays it): act 'sac'
+    // (kind), 'discard', 'opp_life' (num: an opponent of your choice gains it, each payment), 'self_m1' (a -1/-1 counter on it)
+    const pay = (/^cumulative upkeep\s*[—–-]\s*(.+?)\.?$/i.exec(t) || [])[1];
+    if (!pay) continue;
+    if ((m = /^sacrifice an? (creature|land|artifact|enchantment|permanent)$/i.exec(pay))) return { param: null, restriction: null, cost: null, act: 'sac', kind: m[1].toLowerCase(), n: 1 };
+    if (/^discard a card$/i.test(pay)) return { param: null, restriction: null, cost: null, act: 'discard', n: 1 };
+    if ((m = /^an opponent gains (\d+) life$/i.exec(pay))) return { param: null, restriction: null, cost: null, act: 'opp_life', num: +m[1], n: 1 };
+    if (/^put a -1\/-1 counter on (?:this creature|this permanent|it)$/i.test(pay)) return { param: null, restriction: null, cost: null, act: 'self_m1', n: 1 };
   }
   const p = String(def.keywords.get('cumulative upkeep') || '').trim();
   if ((def.kwStub || unnamed(lines, /^cumulative upkeep\b/i)) && MANA.test(p)) return { param: null, restriction: null, cost: p.toUpperCase(), n: 1 };
