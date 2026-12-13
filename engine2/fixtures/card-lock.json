@@ -1151,9 +1151,7 @@
     ],
     "The Horus Heresy": [
      "the deck check never saw this work: Destroy each creature chosen this way.",
-     "the deck check never saw this work: II — Draw a card for each creature you control but don't own.",
-     "the engine can't yet do: Destroy each creature chosen this way.",
-     "the engine can't yet do: II — Draw a card for each creature you control but don't own."
+     "the engine can't yet do: Destroy each creature chosen this way."
     ],
     "The Kami War": [
      "the deck check never saw this work: This creature gets +X/+0 until end of turn, where X is the mana value of that card.",
@@ -1536,9 +1534,6 @@
     ],
     "Jhoira of the Ghitu": [
      "the deck check never saw this work: {2}, Exile a nonland card from your hand: Put four time counters on the exiled card."
-    ],
-    "Laughing Jasper Flint": [
-     "the engine can't yet do: Creatures you control but don't own are Mercenaries in addition to their other types."
     ],
     "Mechanized Production": [
      "the deck check never saw this work: At the beginning of your upkeep, create a token that's a copy of enchanted artifact.",
