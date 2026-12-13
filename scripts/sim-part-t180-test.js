@@ -57,7 +57,7 @@ const partsOf = n => { const d = sim.loadDeck(deckOf([n])).unique.find(x => x.na
 const pool = (h, n) => { h.you.pool.length = 0; for (let i = 0; i < n; i++) h.you.pool.push('WUBRG'); };
 const spreeAs = (h, picks) => { h.pilot.chooseSpree = (gg, obj, e) => { const cs = gg.spreeCosts(obj.def, e), cost = { generic: 0, pips: [] }; for (const i of picks) { cost.generic += cs[i].generic; cost.pips.push(...cs[i].pips); } return { picks: picks.slice(), cost }; }; };
 
-for (const n of ['Insatiable Avarice', "Vraska, Betrayal's Sting", 'Talion, the Kindly Lord', 'Palantír of Orthanc']) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
+for (const n of ['Insatiable Avarice', "Vraska, Betrayal's Sting", 'Talion, the Kindly Lord', 'Palantír of Orthanc', 'Coveted Jewel', 'Kozilek, the Broken Reality', 'Rain of Riches']) check(`${n}: every wording read`, !partsOf(n).length, partsOf(n));
 
 // ── Insatiable Avarice ──
 console.log('Insatiable Avarice: spree; + {2} search for a card, shuffle, put it on top; + {B}{B} target player draws three and loses 3 life');
@@ -199,6 +199,106 @@ for (const yes of [true, false]) { // the person is the targeted opponent (the A
   endStep(P, ai);
   const milled = ai.you.graveyard.slice(gy0), mv = milled.reduce((a, o) => a + (o.def.mv || 0), 0);
   check(`the person is the target and answers ${yes ? 'yes' : 'no'}: asked "have ... draw a card?"; ${yes ? 'the AI drew one, I lost nothing' : 'the AI milled 3 and I lost their total mana value'}`, asked.some(q => q.what === 'may_draw') && (yes ? ai.you.hand.length === h0 + 1 && milled.length === 0 && me.you.life === 20 : ai.you.hand.length === h0 && milled.length === 3 && me.you.life === 20 - mv && mv >= 4) && op2.you.life === 40, { asked: asked.map(q => q.what), hand: ai.you.hand.length - h0, milled: milled.length, me: me.you.life });
+}
+
+// ── Coveted Jewel ──
+console.log('Coveted Jewel: when creatures an opponent controls attack you and are not blocked, that player draws three and gains control of it; untap it');
+// one combat: the attackers attack that seat; blocks: Map attacker -> [blockers]
+const fight = (P, ag, atks, dg, blocks) => {
+  const p = ag.opps.find(q => q.game === dg);
+  for (const y of P.t.games) y.pilot.chooseBlocks = () => new Map(blocks || []);
+  let once = true;
+  ag.pilot.chooseAttackers = h => { if (!once) return []; once = false; h.attackPlan = new Map(atks.map(o => [o, p])); return atks.slice(); };
+  ag.pilot.chooseDefender = (h, o) => h.attackPlan && h.attackPlan.get(o);
+  for (const o of atks) { o.sick = false; o.tapped = false; }
+  const was = P.t.active; P.t.active = ag; ag.extraCombats = 0; ag.phase = 'combat'; ag.combatPhase(0); P.settle(); ag.phase = 'main1'; P.t.active = was;
+};
+const jewelOf = g => { for (const h of g) { const o = h.bf.find(x => x.def.name === 'Coveted Jewel'); if (o) return { o, h }; } return {}; };   // (a change of control: Game#takeControl's object on the new side)
+for (const seat of [0, 1, 2]) {
+  const P = pod([0, 1, 2].map(() => ['Coveted Jewel', 'Raging Goblin', 'Hill Giant', 'Grizzly Bears']), { active: seat });
+  const { g, put } = P, me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3];
+  const jw = put(me, 'Coveted Jewel'); jw.tapped = true; me.dirty();
+  const gob = put(op, 'Raging Goblin'), giant = put(op, 'Hill Giant');
+  const h0 = g.map(x => x.you.hand.length);
+  fight(P, op, [gob, giant], me, []);
+  let J = jewelOf(g);
+  check(`seat ${seat}: op's two attackers attack me unblocked: the trigger once; op draws three (not six), gains control of the Jewel, and it is untapped`, op.you.hand.length === h0[g.indexOf(op)] + 3 && J.h === op && !J.o.tapped, { hand: op.you.hand.length - h0[g.indexOf(op)], ctl: J.h && J.h.name, tapped: J.o && J.o.tapped });
+  check(`seat ${seat}: I and op2 draw nothing`, me.you.hand.length === h0[seat] && op2.you.hand.length === h0[g.indexOf(op2)], g.map(x => x.you.hand.length));
+  check(`seat ${seat}: no gap`, g.every(x => !gaps(x, 'Coveted Jewel').length), g.map(x => gaps(x, 'Coveted Jewel')));
+  // now op controls it: op2 attacks op unblocked with Hill Giant: op2 takes it
+  const g2 = put(op2, 'Hill Giant'); const h1 = op2.you.hand.length;
+  fight(P, op2, [g2], op, []);
+  J = jewelOf(g);
+  check(`seat ${seat}: then op2 attacks op (the Jewel's new controller) unblocked: op2 draws three and gains control`, J.h === op2 && op2.you.hand.length === h1 + 3, { ctl: J.h && J.h.name, hand: op2.you.hand.length - h1 });
+  // and me (its owner) gets it back the same way: I attack op2 unblocked
+  const g3 = put(me, 'Hill Giant'); const h2 = me.you.hand.length;
+  fight(P, me, [g3], op2, []);
+  J = jewelOf(g);
+  check(`seat ${seat}: then I attack op2 unblocked: I draw three and control it again`, J.h === me && me.you.hand.length === h2 + 3, { ctl: J.h && J.h.name, hand: me.you.hand.length - h2 });
+}
+for (const seat of [0, 1, 2]) { // blocked, or attacking someone else: nothing
+  const P = pod([0, 1, 2].map(() => ['Coveted Jewel', 'Raging Goblin', 'Hill Giant', 'Craw Wurm']), { active: seat });
+  const { g, put } = P, me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3];
+  const jw = put(me, 'Coveted Jewel');
+  const gob = put(op, 'Raging Goblin'), wall = put(me, 'Craw Wurm');
+  const h0 = op.you.hand.length;
+  fight(P, op, [gob], me, [[gob, [wall]]]);
+  check(`seat ${seat}: op's only attacker blocked: no trigger; I keep the Jewel`, jewelOf(g).h === me && op.you.hand.length === h0, { ctl: jw.home && jw.home.name, hand: op.you.hand.length - h0 });
+  const giant = put(op, 'Hill Giant'); const h1 = op.you.hand.length;
+  fight(P, op, [giant], op2, []);
+  check(`seat ${seat}: op attacks op2 (not me) unblocked: no trigger; I keep the Jewel`, jewelOf(g).h === me && op.you.hand.length === h1, { ctl: jw.home && jw.home.name });
+}
+
+// ── Kozilek, the Broken Reality ──
+console.log('Kozilek, the Broken Reality: on cast, up to two target players each manifest two cards from their hands; its caster draws one for each');
+const KOZ = 'Kozilek, the Broken Reality';
+const castKoz = (P, me) => { const o = P.put(me, KOZ, 'hand'); me.you.pool.length = 0; for (let i = 0; i < 9; i++) me.you.pool.push('WUBRG'); const was = P.t.active; P.t.active = me; const info = me.castable(o, 'hand'); if (info) me.cast(o, info); me.you.pool.length = 0; P.t.active = was; P.settle(); return { o, info }; };
+const faceDown = h => h.bf.filter(o => o.faceDown);
+for (const seat of [0, 1, 2]) { // the AI targets only itself
+  const P = pod([0, 1, 2].map(() => [KOZ, 'Hill Giant', 'Divination']), { active: seat });
+  const { g } = P, me = g[seat], op = g[(seat + 1) % 3], op2 = g[(seat + 2) % 3];
+  P.put(me, 'Hill Giant', 'hand'); P.put(me, 'Divination', 'hand');
+  const h0 = g.map(x => x.you.hand.length);
+  const { o, info } = castKoz(P, me);
+  check(`seat ${seat}: Kozilek cast; I manifest two cards from my hand (face-down 2/2s, +3/+2 from Kozilek: 5/4) and draw two`, !!info && faceDown(me).length === 2 && me.you.hand.length === h0[seat] - 2 + 2 && faceDown(me).every(x => me.chars(x).power === 5 && me.chars(x).toughness === 4), { info: !!info, fd: faceDown(me).length, hand: me.you.hand.length - h0[seat], pt: faceDown(me).map(x => me.chars(x).power + '/' + me.chars(x).toughness) });
+  check(`seat ${seat}: op and op2 untouched; no gap`, !faceDown(op).length && !faceDown(op2).length && op.you.hand.length === h0[g.indexOf(op)] && !gaps(me, KOZ).length, gaps(me, KOZ));
+}
+{ // the person targets themself and op: each manifests two from their own hand (op's face-down 2/2s get no bonus); I draw four
+  const P = pod([[KOZ, 'Hill Giant', 'Divination'], ['Hill Giant', 'Divination', 'Craw Wurm'], []], { active: 0, human: { targets: ['player:0', 'player:1'] } });
+  const { g, asked } = P, me = g[0], op = g[1], op2 = g[2];
+  P.put(me, 'Hill Giant', 'hand'); P.put(me, 'Divination', 'hand'); P.put(op, 'Hill Giant', 'hand'); P.put(op, 'Divination', 'hand');
+  const h0 = g.map(x => x.you.hand.length);
+  castKoz(P, me);
+  check('the person is asked for the target players and picks themself and op: two face-down 2/2s each under their own control; I draw four; op2 untouched; op\'s are 2/2', asked.some(q => q.what === 'targets') && faceDown(me).length === 2 && faceDown(op).length === 2 && !faceDown(op2).length && me.you.hand.length === h0[0] - 2 + 4 && op.you.hand.length === h0[1] - 2 && faceDown(op).every(x => op.chars(x).power === 2), { me: faceDown(me).length, op: faceDown(op).length, hand: me.you.hand.length - h0[0], asked: asked.map(q => q.what), koz: (me.bf.concat(me.you.hand).find(x => x.def.name === KOZ) || {}).zone });
+}
+
+// ── Rain of Riches ──
+console.log('Rain of Riches: two Treasures; the first spell each turn paid with Treasure mana has cascade');
+for (const seat of [0, 1, 2]) for (const first of ['treasure', 'pool']) {
+  const P = pod([0, 1, 2].map(() => ['Rain of Riches', 'Divination', 'Hill Giant', 'Raging Goblin', 'Ornithopter']), { active: seat });
+  const { g, put, top } = P, me = g[seat];
+  put(me, 'Rain of Riches');
+  const trs = me.bf.filter(o => (o.def.subLc || []).includes('treasure'));
+  const gob = top(me, 'Raging Goblin');
+  const cast = (name, pool) => { const o = put(me, name, 'hand'); me.you.pool.length = 0; for (let i = 0; i < pool; i++) me.you.pool.push('WUBRG'); const was = P.t.active; P.t.active = me; const info = me.castable(o, 'hand'); if (info) me.cast(o, info); me.you.pool.length = 0; P.t.active = was; P.settle(); return !!info; };
+  check(`seat ${seat}: Rain of Riches made two Treasures`, trs.length === 2, trs.length);
+  if (first === 'pool') {
+    cast('Ornithopter', 0);   // mana value 0: no Treasure spent
+    check(`seat ${seat}: Ornithopter (no Treasure mana): no cascade, Raging Goblin still on top`, me.you.library[0] === gob);
+  }
+  cast('Divination', 1);   // {2}{U}: one from the pool, two from the Treasures
+  check(`seat ${seat} (${first} first): Divination paid with Treasure mana cascades: Raging Goblin cast free onto my battlefield`, gob.zone === 'battlefield' && me.bf.includes(gob), gob.zone);
+  const g2 = top(me, 'Hill Giant');   // (mana value 4: Divination 2 would not hit it anyway; the next Treasure spell)
+  check(`seat ${seat}: no gap`, !gaps(me, 'Rain of Riches').length, gaps(me, 'Rain of Riches'));
+}
+{ // a second Treasure-paid spell the same turn: no cascade
+  const P = pod([['Rain of Riches', 'Divination', 'Raging Goblin', 'Lightning Bolt'], [], []], { active: 0 });
+  const { g, put, top } = P, me = g[0];
+  put(me, 'Rain of Riches'); put(me, 'Rain of Riches'.length ? 'Divination' : '', 'hand');
+  const o1 = put(me, 'Lightning Bolt', 'hand'); me.you.pool.length = 0; let info = me.castable(o1, 'hand'); P.t.active = me; if (info) me.cast(o1, info); P.settle();
+  const gob = top(me, 'Raging Goblin');
+  const o2 = me.you.hand.find(x => x.def.name === 'Divination'); me.you.pool.length = 0; me.you.pool.push('WUBRG', 'WUBRG'); info = me.castable(o2, 'hand'); if (info) me.cast(o2, info); me.you.pool.length = 0; P.settle();
+  check('Lightning Bolt paid with a Treasure first (cascade, nothing cheaper hit or not), then Divination paid with the other Treasure: no second cascade (Raging Goblin not cast: drawn by Divination)', !!info && gob.zone !== 'battlefield', [!!info, gob.zone]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

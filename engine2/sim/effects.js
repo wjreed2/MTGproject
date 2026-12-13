@@ -1059,7 +1059,8 @@ const wordsSayNoTarget = ctx => { const t = ctx && ((ctx.rec && ctx.rec.a && ctx
 // T80: "Creatures target opponent controls lose first strike …" (Quick Draw): a restriction on all of one player's permanents whose
 // own words leave out the "target opponent" the ability says (and no earlier effect chose a player): that player is its target
 const restrictAllTp = (e, ctx) => !!(e && e.op === 'restriction' && playerWho(e) && e.target.object && e.target.object.all && ctx && ctx.tpLast === undefined && TP_TEXT.test(String(ctxText(ctx))) && !TP_TEXT.test(e.text || ''));
-const playerTargeted = (e, ctx) => !!playerWho(e) && !drawNotPlayerTarget(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (!e.text && (!ctx || ctx.tpLast === undefined) && !wordsSayNoTarget(ctx)));
+// (T180: an effect read as several target players each doing it, rd.tpEach, is chosen by announceTargetPlayers instead)
+const playerTargeted = (e, ctx) => !!playerWho(e) && !(e.rd && e.rd.tpEach) && !drawNotPlayerTarget(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (!e.text && (!ctx || ctx.tpLast === undefined) && !wordsSayNoTarget(ctx)));
 // An opponent with hexproof (702.11b) is not a legal target of this player's spells and abilities, on choice or on resolution.
 const playerLegal = (g, p, src) => !!p && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() && !(src && g.playerProtFrom(src)) : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof(g) && !(src && p.opp.game.playerProtFrom(src)) && !(src && p.opp.game.playerHexFrom && p.opp.game.playerHexFrom(src)));   // protection from everything (702.16b), shroud (702.18): no target
 /** The player an effect targets: chosen on announce (`ai` gives the AI's pick), read back on resolution. */
@@ -9358,7 +9359,22 @@ function castNow(g, e, ctx, rd, ff) {
 }
 /** Manifest / cloak / manifest dread (701.40, 701.58): the top card (or a card from hand) face down as a 2/2. */
 function manifestOf(g, e, ctx, rd) {
+  if (rd.tpEach && ctx.announcing) { announceTargetPlayers(g, e, ctx, rd); return false; }   // T180 (Kozilek, the Broken Reality)
   if (ctx.announcing) return false;
+  if (rd.tpEach) {
+    // each chosen player, in turn order, picks that many cards from their own hand and manifests them (under their control)
+    if (!ctx.tpMulti || !ctx.tpMulti.has(e)) announceTargetPlayers(g, e, ctx, rd);
+    const hs = apnap(g, (ctx.tpMulti.get(e) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null)).filter(h => h && !h.eliminated));
+    const made = [];
+    for (const h of hs) for (let i = 0; i < rd.each && h.you.hand.length; i++) {
+      const pick = h.pilot.chooseManifest ? h.pilot.chooseManifest(h, h.you.hand.slice(), true) : h.you.hand[0];
+      const o = pick && h.you.hand.includes(pick) ? h.manifest(pick, false) : null;
+      if (o) made.push(o);
+    }
+    ctx.manifestedWay = (ctx.manifestedWay || 0) + made.length;
+    if (made.length) ctx.last = made;
+    return made.length > 0;
+  }
   if (rd.ctrl) { const h = ctx.exiledControllers && ctx.exiledControllers[0]; return !!(h && !h.eliminated && h.manifest(null, false)); }
   if (rd.oppLib) {
     // "manifest the top card of that player's library" (Orochi Soul-Reaver): their card, face down under your control

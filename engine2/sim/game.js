@@ -4124,6 +4124,9 @@ class Game {
     // T133: "the first instant or sorcery spell you cast each turn": no other spell of that kind cast before it this turn
     if (sp.firstKind) { const base = Object.assign({}, sp, { firstKind: false }); if ((this.you.castLog || []).some(c => c.obj !== obj && c.def && this.spellFits({ def: c.def, zone: c.from }, base, c.from))) return false; }
     if (sp.mvMin != null && !((d.mv || 0) >= sp.mvMin)) return false;
+    // T180: "the first spell you cast each turn that mana from a Treasure was spent to cast": this one was paid with a Treasure's
+    // mana (obj.paidWith, Game#cast) and no earlier spell this turn was
+    if (sp.treasureFirst) { const tr = o => !!(o && (o.paidWith || []).some(s => s && s.def && (s.def.subLc || []).includes('treasure'))); if (!tr(obj) || (this.you.castLog || []).some(c => c.obj && c.obj !== obj && tr(c.obj))) return false; }
     // "the first spell you cast [from exile] each turn": this one (already counted in this turn's casts) is the first
     if (sp.first && (this.you.castLog || []).filter(c => !sp.from || c.from === sp.from).length !== 1) return false;
     return true;
@@ -9150,7 +9153,15 @@ class Game {
       const blocks = this.table ? this.table.declareBlocks(this, assign) : null;
       // 509.1h / 509.2: each attacking creature no creature blocks is unblocked — "whenever this creature attacks and isn't
       // blocked" (Necrite, Floral Spuzzem) triggers as blockers are declared.
-      if (!this.over) for (const o of this.combat.attackers) if (o.zone === 'battlefield' && o.attacking && !(blocks && blocks.has(o))) this.emit('unblocked', { obj: o, opp: (this.attackPlan && this.attackPlan.get(o)) || undefined });
+      if (!this.over) for (const o of this.combat.attackers) if (o.zone === 'battlefield' && o.attacking && !(blocks && blocks.has(o))) {
+        const opp = (this.attackPlan && this.attackPlan.get(o)) || undefined;
+        this.emit('unblocked', { obj: o, opp });
+        // T180: the defending player hears it too, as an opponent's attacker attacking them (read/trigger_attack.js whose 'opp' at
+        // 'you': "Whenever one or more creatures an opponent controls attack you and aren't blocked", Coveted Jewel); not a
+        // planeswalker's controller (the attacker attacks the planeswalker)
+        const D = opp && opp.game;
+        if (this.table && D && D !== this && !D.eliminated && !(this.walkerPlan && this.walkerPlan.get(o))) D.emit('unblocked', { obj: o, controller: 'opp', opp: D.opps.find(p => p.game === this), victim: D, fwd: true });
+      }
       if (!blocks && !this.over) this.flush();
       if (blocks && !this.over) {
         // Afflict N (702.130a): "Whenever this creature becomes blocked, defending player loses N life."

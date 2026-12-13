@@ -148,6 +148,11 @@ function classify(e, rd, w, at, def, a) {
   if (/\beach player may play an additional land on each of their turns\b/.test(w + ' ' + at)) { rd.form = 'by'; rd.by = 'land_plays'; return; }   // Game#landPlays (Ghirapur Orrery)
   if (/play (?:an?|one|two|three|four) additional lands? on each of your turns/.test(w)) { rd.form = 'static'; const m = /play (an?|one|two|three|four) additional lands?/.exec(w); rd.st = { kind: 'extra_land', n: num(m && m[1]) || 1 }; return; }
   if (CONTROLLER_MANIFESTS.test(w)) { rd.form = 'manifest'; rd.ctrl = true; return; }
+  // T180: "up to two target players each manifest two cards from their hands" (Kozilek, the Broken Reality): the players chosen
+  // as it goes on the stack (effects.js announceTargetPlayers), each puts that many cards of their own choice from their hand
+  // face down (701.40); ctx.manifestedWay counts them for "for each card manifested this way"
+  { const tm = /^(up to )?(one|two|three|four) target players each manifest (a|one|two|three) cards? from their hands?$/.exec(w);
+    if (tm) { rd.form = 'manifest'; rd.fromHand = true; rd.tpEach = true; rd.each = num(tm[3]) || 1; rd.who = 'target_players'; rd.count = { n: num(tm[2]), upTo: !!tm[1] }; return; } }
   // ── another player acts ──
   if ((who === 'owner' || who === 'controller' || who === 'target_player' || who === 'target_opponent') && /^(?:they|that player|its owner) puts? (?:it|that card) onto the battlefield\b/.test(w) && from === 'library') { rd.form = 'owner_put'; return; }
   if (/^that player may put an? .* card from their hand onto the battlefield$/.test(w.replace(/\.$/, ''))) { rd.form = 'each_put_hand'; return; }

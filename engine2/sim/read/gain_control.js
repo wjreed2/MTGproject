@@ -52,6 +52,8 @@ function readWords(s0, at, def) {
   let s = s0.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().replace(/[.;]$/, '').trim();
   s = s.replace(/^(?:\{[^}]+\})+: /, '');                 // an activated ability's mana cost, filed in the clause
   s = s.replace(/^(?:then|and) /, '').replace(/^if you do, /, '');
+  // T180: "that player draws three cards and gains control of this artifact" (Coveted Jewel): the draw is its own effect
+  s = s.replace(/^(that player|they|that opponent) draws? (?:a|an|one|two|three|four|five|\d+) cards? and (?=gains? control of )/, '$1 ');
   // a trigger's own words filed in the clause ("whenever this creature blocks …, "), a reflexive "when you do, "
   s = s.replace(/^(?:whenever|when|at) [^,]+, (?=(?:[a-z ]+ gains? control|gain control|until end of turn, gain|you may gain|exchange))/, '');
   const may = /^you may /.test(s); s = s.replace(/^you may /, '');

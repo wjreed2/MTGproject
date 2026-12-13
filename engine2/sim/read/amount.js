@@ -204,6 +204,7 @@ function family(s) {
   // T22: 'for each card put into your graveyard this way' (Dihada: "put … into your hand and the rest into your graveyard"):
   // the cards the step before it put there (ctx.toGyWay)
   if (/^for each card put into your graveyard this way$/.test(s)) return { what: 'count', count: 'toGyWay', t22: true };
+  if (/^for each card manifested this way$/.test(s)) return { what: 'count', count: 'manifestedWay', t22: true };   // T180: the manifest before it (ctx.manifestedWay; Kozilek, the Broken Reality)
   // T22: 'the greatest power among creature cards put into your graveyard this way' (Discerning Taste): the cards the step
   // before really put there (effects.js toGraveyards ctx.milled), as they are in the graveyard
   if ((m = /^the (greatest|total) (power|toughness|mana value) among (creature )?cards put into your graveyard this way$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'gyWay', creature: !!m[3], t22: true };

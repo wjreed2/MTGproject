@@ -414,6 +414,13 @@ function read(e, a, def) {
     if (kind === 'static' && (m = /^(colorless )?spells you cast from (your hand|exile|your graveyard) with mana value (\d+) or greater have "?([a-z]+)(, \4)?\.?"?\.?$/.exec(la)) && m[4] === K) {
       rd.form = 'spell_kw'; rd.spell = { type: null, non: null, sub: null, commander: false, mvMin: +m[3], from: zone(m[2]), colorless: !!m[1] }; if (m[5]) rd.times = 2; return (e.rd = rd);
     }
+    // T180: "The first spell you cast each turn that mana from a Treasure was spent to cast has cascade." (Rain of Riches): the
+    // first of this turn's spells paid for (in part) with a Treasure's mana (Game#spellFits treasureFirst: obj.paidWith)
+    if (kind === 'static' && (m = /^the first spell you cast each turn that mana from a treasure was spent to cast has ([a-z]+)\.?$/.exec(la)) && m[1] === K) {
+      rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: null, treasureFirst: true };
+      if (e.condition && /^(?:the first spell you cast each turn )?that mana from a treasure was spent to cast$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+      return (e.rd = rd);
+    }
     if (kind === 'static' && (m = /^the first spell you cast(?: from (exile|your hand|your graveyard))? each turn has ([a-z]+)\.?$/.exec(la)) && m[2] === K) {
       rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: zone(m[1]), first: true };
       // T23 (Wild-Magic Sorcerer): the data's condition "the first spell you cast from exile each turn" is this same reading (Game#spellKwCount)

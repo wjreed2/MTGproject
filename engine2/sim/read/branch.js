@@ -344,6 +344,7 @@ const READ = [
   // the spells it covers, read by the grant itself (read/grant_keyword.js spell_kw `spell.first`, Game#spellFits); filter.js
   // answers it only for a source whose grant read it that way
   [/^the first spell you cast(?: from (?:exile|your hand|your graveyard))? each turn$/, () => ({ k: 'first_spell_scope' })],
+  [/^the first spell you cast each turn that mana from a treasure was spent to cast$/, () => ({ k: 'first_spell_scope', treasure: true })],   // T180 (Rain of Riches: spell.treasureFirst)
   // T23 (Blacksmith's Talent): "During your turn; Class is level 3" — a Class level's static (Game#active gates it by
   // rec.minLevel) with its own condition: the level as well (the permanent's level now), then the condition's own words
   [/^(.+); class is level (\d+)(?: or higher)?$/, m => (readText(m[1]).k === 'text' ? null : { k: 'with_level', text: m[1], n: +m[2] })],
