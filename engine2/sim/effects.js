@@ -3425,6 +3425,8 @@ const OPS = {
     if (rd.needsPrev && ctx.prevDid === false && !ctx.announcing) return false;
     const picks = tapPicks(g, e, ctx, rd, 'untap');
     if (ctx.announcing || !picks) return false;
+    // T146: "Untap target creature. It gets +1/+0 …" (Moment of Valor): the creature it targeted is the anaphor's (ownTargets isAnaphor)
+    if (rd.form === 'target' && picks.length && /\buntap target [a-z ]+\. (?:it|that creature) /i.test(String((ctx.rec && ctx.rec.a && ctx.rec.a.text) || ctx.abilityText || (ctx.src && ctx.src.def && ctx.src.def.text) || ''))) ctx.aimed = picks.filter(o => o && o.zone === 'battlefield');
     return tapUntap(g, e, ctx, rd, picks, 'untap');
   },
 

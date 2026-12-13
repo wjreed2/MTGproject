@@ -142,6 +142,9 @@ function read(e, a, def) {
   // granted +1), are no subject of their own: the same clause)
   const kwPiece = !!text && /^(?:and )?(?:gains? )?[a-z ]+$/i.test(text.trim()) && !/\b(?:it|its|that|this|those|target|creatures?|each|all|you|they)\b/i.test(text) && lc0(text).replace(/^(?:and )?(?:gains? )?/, '').replace(/ until end of turn\.?$/, '').trim() === String(rd.kw || '').toLowerCase();
   if (!f && (!text || kwPiece) && /\btarget creature gets [^.]*? and gains [a-z ]+ until end of turn\b/i.test(at)) rd.afterPump = true;
+  // T146: "Untap target creature. It gets +1/+0 and gains indestructible until end of turn" (Moment of Valor): the creature the
+  // anaphor's pump took (ctx.aimed, when an earlier clause targeted one; else ownTargets as before)
+  else if (!f && text && new RegExp('^(?:and )?gains? ' + String(rd.kw || '').replace(/[^a-z ]/g, '') + ' until end of turn\\.?$', 'i').test(text.trim()) && rd.kw && /\btarget creature\. (?:it|that creature) gets [^.]*? and gains [a-z ]+ until end of turn\b/i.test(at)) rd.afterPump = true;
 
   // "… gain flying until end of turn if a creature you control has flying. The same is true for … landwalk, protection, …"
   // (Concerted Effort): every landwalk / every protection quality a creature you control has (effects.js form 'family')
