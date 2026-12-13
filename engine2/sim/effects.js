@@ -11747,14 +11747,25 @@ for (const op of ['reanimate', 'return_from_gy', 'gain_control']) {
 // Role tokens (roles.js, CR 111.10j): "create a Monster Role token attached to target creature you control" — the creature is
 // chosen as the spell or ability goes on the stack (the token's own target, or the "attach" clause the card data split off,
 // which then does nothing of its own). Other tokens are made on resolution only.
-{ const ROLES = require('./roles'), RH = { cardName, chosen, isTargeted, legalTarget };
+{ const ROLES = require('./roles'), RH = { cardName, chosen, isTargeted, legalTarget }, TLV_RD = require('./read/trigger_leave');
   const c0 = OPS.create_token, a0 = OPS.attach;
   OPS.create_token = function (g, e, ctx) {
     const role = ROLES.roleOf(e, ctx);   // P40b: read/create_token.js rd.role
     if (role) return ROLES.create(g, e, ctx, role, RH);
     // (a token "that's a copy of target creature" — Rite of Replication — has a target too: copy_permanent picks it now)
     if (ctx.announcing) { const rd = RD_CT.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def); if (!(rd && rd.form === 'copy' && rd.copy && rd.copy.of === 'target')) return false; }
-    return c0.call(this, g, e, ctx);
+    // T175: the ability's own "When that token leaves the battlefield, …" (read/trigger_leave.js rd.delayed 'token_ltb'): a
+    // delayed trigger on each token made here (603.7c: it exists only for that object), carrying what the ability exiled
+    const links = !ctx.announcing && ctx.src && ctx.src.def && ctx.abilityText ? (ctx.src.def.triggers || []).filter(r => { if (!r || !r.a || !TLV_RD.EVENTS.has(r.a.trigger && r.a.trigger.event)) return false; const rd = TLV_RD.read(r, ctx.src.def); return rd && rd.delayed === 'token_ltb' && String(ctx.abilityText).toLowerCase().includes(String(r.a.text || '').toLowerCase().trim()); }) : [];
+    if (!links.length) return c0.call(this, g, e, ctx);
+    const had = new Set(g.bf);
+    const out = c0.call(this, g, e, ctx);
+    const made = g.bf.filter(o => !had.has(o) && o.isToken);
+    for (const r of links) for (const tok of made) {
+      const src = ctx.src, carry = carryOf(ctx), text = String(r.a.text || '').trim();
+      (tok.whenLeaves = tok.whenLeaves || []).push(left => { if (g.eliminated || g.over) return; g.queueDelayed(src, text, { effects: r.a.effects || [], carry: Object.assign({}, carry, { last: [left] }), evt: { obj: left } }); });
+    }
+    return out;
   };
   OPS.attach = function (g, e, ctx) { if ((ctx.roleAttach && ctx.roleAttach.has(e)) || (e.rd && e.rd.form === 'role')) return !!ctx.roleMade; return a0.call(this, g, e, ctx); };
 }

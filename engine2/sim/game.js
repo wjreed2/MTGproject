@@ -2924,6 +2924,8 @@ class Game {
       const granted = o.lastAfterlife.slice(r ? r.n || 1 : 0);
       if (granted.length && o.afterlifeGrantAt !== mv) { o.afterlifeGrantAt = mv; for (const n of granted) { if (typeof n === 'number') this.queue.push({ src: o, rec: AFTERLIFE_REC, evt: { obj: o, n, controller: 'you', event: 'dies' } }); else this.skip(o.def.name, 'granted afterlife: its number not read'); } }
     }
+    // T175: "When that token leaves the battlefield, …" (effects.js create_token: obj.whenLeaves), once, as it leaves
+    if (event === 'ltb' && evt.obj && evt.obj.whenLeaves && !evt.fwd) { const w = evt.obj.whenLeaves; evt.obj.whenLeaves = null; for (const fn of w) fn(evt.obj); }
     if (event === 'dies' && evt.obj && evt.obj.whenDies) {
       const w = evt.obj.whenDies, now = this.table ? this.table.turnId() : this.turnKey; evt.obj.whenDies = null;
       for (const d of w) if (d.turn === now) d.fn(evt.obj);

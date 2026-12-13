@@ -173,6 +173,9 @@ function readHead(text, def, ev) {
   if (/^this creature enters(?: the battlefield)? or the creature it haunts$/.test(subj)) subj = 'the creature it haunts';   // its enters half is its own etb record
   if (/^the creature (?:it|this card) haunts$/.test(subj)) return /^(dies|die)$/.test(verb) && !tail.trim() && def && def.keywords && def.keywords.has && def.keywords.has('haunt') ? { haunt: true, hear: [] } : { unread: head };   // keyword:haunt (POOLA): Game#hauntDies queues it from exile, never heard here
   if (/^(?:that creature|that permanent|it)$/.test(subj) && /^ this turn$/.test(tail)) { rd.delayed = true; rd.hear = ['dies']; return rd; }
+  // T175: "When that token leaves the battlefield, put the exiled card into your hand" (Ugin, the Ineffable): a delayed trigger
+  // (603.7) the ability that made the token creates, about that token only (effects.js create_token arms it: obj.whenLeaves)
+  if (/^(?:that token|the token)$/.test(subj) && /leave/.test(verb) && !tail.trim()) { rd.delayed = 'token_ltb'; rd.hear = ['ltb']; return rd; }
   if (/^(dies|die)$/.test(verb)) rd.hear = ['dies'];
   else if (/leave/.test(verb)) rd.hear = ['ltb'];
   else {

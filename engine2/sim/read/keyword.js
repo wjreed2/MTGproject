@@ -2507,9 +2507,10 @@ function overloadWhy(def) {
   return bad.length ? 'overload: the each form of ' + bad.join(' / ') + ' is not proven' : null;
 }
 module.exports.overloadWhy = overloadWhy;
-// Splice (702.47a): the spliced text is the card's statics added to the host (Game#cast splicedDef). A spliced card whose own
-// effect is a mana ability's "Add …" (Desperate Ritual) adds nothing on the host (the K2 table): unread, words:keyword:splice.
-function spliceWhy(def) { for (const r of def.statics || []) for (const e of (r.a && r.a.effects) || []) if (e && e.op === 'add_mana') return 'splice: a spliced "' + String(e.text || r.a.text || 'Add').slice(0, 60) + '" adds no mana on the host'; return null; }
+// Splice (702.47a): the spliced text is the card's statics added to the host (Game#cast splicedDef). T175: a spliced "Add
+// {R}{R}{R}." (Desperate Ritual) runs as the host's effect and adds the mana (sim-playtest-k3-test.js, sim-part-t175-test.js
+// rows at three seats), so it is no longer held unread.
+function spliceWhy(def) { return null; }
 for (const k of K2_KW) { DONE.push(k); SPECIAL[k] = k2Read(k); if (k === 'splice') { const b1 = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = b1(def, lines), why = !r.unread && !r.notPrinted && spliceWhy(def); return why ? { unread: why } : r; }; } if (k === 'overload') { const b0 = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = b0(def, lines), why = !r.unread && !r.notPrinted && overloadWhy(def); return why ? { unread: why } : r; }; } if (k === 'disturb') { const base = SPECIAL[k]; SPECIAL[k] = (def, lines) => { const r = base(def, lines), why = !r.unread && !r.notPrinted && disturbFaceUnread(def.backDef); return why ? { unread: why } : r; }; } module.exports.KEEP_PLAY_KW.add(k); }
 /** K2: the read cost of one of these keywords, { mana, parts, exileN?, onto? }, or null (absent, unread, or not the card's own). */
 module.exports.k2Cost = function (def, name) { const r = kw(def, name); return r && !r.notPrinted && r.cost ? { mana: r.cost, parts: r.parts || [], exileN: r.exileN, onto: r.onto, words: r.words } : null; };

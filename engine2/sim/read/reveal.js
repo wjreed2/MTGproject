@@ -85,6 +85,9 @@ function classify(e, rd, w0, at, a, def) {
   // the search reveals what it finds (701.23a; read/search_library.js rd.reveal); explore reveals its own card (701.44a)
   if (/\bsearch(?:es)? (?:your|their|its owner's|target player's|that player's) library\b/.test(w) || (/^reveal (?:it|them|that card|those cards)\b/.test(w) && /\bsearch (?:your|their) library\b/.test(at) && !/\btop\b/.test(w))) return set('by', { by: 'search' });
   if (/\bexplores?\b/.test(w)) return set('by', { by: 'explore' });
+  // T175: "Exile the top card of your library face down and look at it" (Ugin, the Ineffable): the card its own exile (rd.faceDown,
+  // effects.js exiledFaceDown) took; the exiling player may look at it (406.3: the table shows it to its controller only)
+  if (/^exile the top (?:card|two cards|three cards|[a-z]+ cards) of your library face down and look at (?:it|them)$/.test(w) && listOf(a && a.effects, []).some(x => x && x.op === 'exile' && /face down and look at/i.test(String(x.text || '')))) return set('by', { by: 'exile' });
   // T69: "Then look at the exiled cards and put them on top of your library in any order" (Scroll Rack): the cards its own exile
   // took from the hand face down; the one who orders them (read/tuck.js 'exiled', order 'any') sees them: nothing of its own
   if (/^look at the exiled cards$/.test(w) && /\bexile any number of cards from your hand face down\b[^]*\bthen look at the exiled cards and put them on top of your library in any order\b/.test(lc(at))) return set('by', { by: 'tuck' });

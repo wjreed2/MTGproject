@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+'use strict';
+// T175: top-2500 cards still unverified after T172, each played by name at three seats (me, op, op2: each seat the caster
+// once), with a person-seat row where a choice is asked. Rows: scripts/fixtures/parts/t175-cards.json.
+const { mk } = require('./sim-seat-harness');
+const cards = require('./fixtures/parts/t175-cards.json').cards;
+const S = ['me', 'op', 'op2'], NX = { me: 'op', op: 'op2', op2: 'me' }, N3 = { me: 'op2', op: 'me', op2: 'op' };
+const HELP = ['Hill Giant', 'Serra Angel', 'Wind Drake', 'Lightning Bolt', 'Divination', 'Llanowar Elves', 'Sol Ring', 'Shivan Dragon', 'Counterspell', 'Lava Spike', 'Glacial Ray', "Kodama's Reach"];
+const ALL = cards.map(c => c.name).filter(n => !/^(?:Grizzly Bears|Island|Swamp|Forest|Mountain|Plains)$/.test(n));
+const pool = (H, a) => H.G(a).you.pool.join('');
+// the caster's library is Lord of the Pit, Shivan Dragon, Serra Angel; with delirium four card types go to its graveyard first
+const counselLib = (H, a, del) => { if (del) for (const n of ['Lightning Bolt', 'Divination', 'Hill Giant', 'Sol Ring']) H.put(a + ':' + n, 'graveyard');
+  H.put(a + ':Demonic Counsel', 'hand'); for (const s of S) H.G(s).you.hand = H.G(s).you.hand.filter(o => o.def.name === 'Demonic Counsel');
+  const g = H.G(a); g.you.library = g.you.library.filter(o => ['Lord of the Pit', 'Shivan Dragon', 'Serra Angel'].includes(o.def.name)); return () => g.you.library.length; };
+const ROWS = [
+  // Desperate Ritual: "Add {R}{R}{R}. Splice onto Arcane {1}{R}": spliced onto Lava Spike (Arcane), the host adds {R}{R}{R}
+  ['Desperate Ritual spliced onto Lava Spike: the caster gets {R}{R}{R}, the target loses 3, the Ritual stays in hand', (H, a, d, e) => {
+    H.put(a + ':Desperate Ritual', 'hand'); H.cast(a + ':Lava Spike', { aim: 'player:' + d, pool: ['R', 'C', 'R'], keepPool: true });
+    return 'pools ' + S.map(s => s + '=' + pool(H, s)).join(' ') + ' | ' + d + ' ' + H.G(d).you.life + ' ' + e + ' ' + H.G(e).you.life + ' | hand ' + H.z(a, 'hand').filter(n => n === 'Desperate Ritual').length; },
+    (a, d, e) => 'pools ' + S.map(s => s + '=' + (s === a ? 'RRR' : '')).join(' ') + ' | ' + d + ' 37 ' + e + ' 40 | hand 1'],
+  // Demonic Counsel: "Search your library for a Demon card ... Delirium — If there are four or more card types among cards in
+  // your graveyard, instead search your library for any card, put it into your hand, then shuffle."
+  ['Demonic Counsel without delirium: a Demon to the caster\'s hand, no one else\'s', (H, a, d, e) => { const lib = counselLib(H, a, false); H.cast(a + ':Demonic Counsel');
+    return 'hands ' + S.map(s => s + '=' + H.z(s, 'hand').join(',')).join(' ') + ' lib ' + lib(); },
+    a => 'hands ' + S.map(s => s + '=' + (s === a ? 'Lord of the Pit' : '')).join(' ') + ' lib 2'],
+  ['Demonic Counsel with delirium (instant, sorcery, creature, artifact in the graveyard): one card of any kind instead, not the Demon too', (H, a, d, e) => { const lib = counselLib(H, a, true); H.cast(a + ':Demonic Counsel');
+    return 'hands ' + S.map(s => s + '=' + H.z(s, 'hand').join(',')).join(' ') + ' lib ' + lib(); },
+    a => 'hands ' + S.map(s => s + '=' + (s === a ? 'Serra Angel' : '')).join(' ') + ' lib 2'],
+  // Ugin, the Ineffable: "+1: Exile the top card of your library face down and look at it. Create a 2/2 colorless Spirit creature
+  // token. When that token leaves the battlefield, put the exiled card into your hand." / "−3: Destroy target permanent that's
+  // one or more colors." / "Colorless spells you cast cost {2} less to cast."
+  ['Ugin +1: the top card exiled face down, a Spirit; when an opponent bolts the Spirit the card goes to the caster\'s hand (not before)', (H, a, d) => {
+    const u = H.put(a + ':Ugin, the Ineffable'); u.counters = { loyalty: 4 }; const g = H.G(a); const top = g.you.library[0];
+    H.activate(a + ':Ugin, the Ineffable', 0, { loyalty: true });
+    const r0 = 'exiled face down ' + (top.zone === 'exile' && !!top.exiledFaceDown) + ' spirits ' + g.bf.filter(o => o.def.name === 'Spirit').length + ' inHand ' + g.you.hand.includes(top);
+    H.cast(d + ':Lightning Bolt', { aim: a + ':Spirit' });
+    return r0 + ' | after bolt: spirits ' + g.bf.filter(o => o.def.name === 'Spirit').length + ' inHand ' + g.you.hand.includes(top) + ' (' + S.filter(s => H.G(s).you.hand.includes(top)).join(',') + ')'; },
+    a => 'exiled face down true spirits 1 inHand false | after bolt: spirits 0 inHand true (' + a + ')'],
+  ['Ugin +1 twice: each Spirit returns its own card (the second Spirit leaving brings back only the second card)', (H, a, d) => {
+    const u = H.put(a + ':Ugin, the Ineffable'); u.counters = { loyalty: 4 }; const g = H.G(a);
+    const c1 = g.you.library[0]; H.activate(a + ':Ugin, the Ineffable', 0, { loyalty: true }); const c2 = g.you.library[0]; u.used = {}; H.activate(a + ':Ugin, the Ineffable', 0, { loyalty: true });
+    const sp = g.bf.filter(o => o.def.name === 'Spirit'); g.move(sp[1], 'graveyard'); H.settle();
+    return 'c1 ' + c1.zone + ' c2 ' + c2.zone; },
+    () => 'c1 exile c2 hand'],
+  ['Ugin −3: destroys an opponent\'s Hill Giant (one or more colors); Sol Ring (colorless) is no legal target', (H, a, d) => {
+    const u = H.put(a + ':Ugin, the Ineffable'); u.counters = { loyalty: 4 }; H.put(d + ':Sol Ring'); H.put(d + ':Hill Giant');
+    H.activate(a + ':Ugin, the Ineffable', 1, { loyalty: true, aim: d + ':Sol Ring' });
+    return 'bf ' + H.bf(d).filter(n => n !== 'Forest').join(',') + ' loyalty ' + u.counters.loyalty; },
+    () => 'bf Sol Ring loyalty 1'],
+  ['Ugin static: the controller\'s Sol Ring costs {2} less (free), an opponent\'s does not', (H, a, d) => {
+    H.put(a + ':Ugin, the Ineffable'); const mine = !!H.cast(a + ':Sol Ring', { pool: [] }), theirs = !!H.cast(d + ':Sol Ring', { pool: [] });
+    return 'mine ' + mine + ' theirs ' + theirs; },
+    () => 'mine true theirs false'],
+];
+const PERSON = [
+  ['Desperate Ritual (person): I splice it onto Lava Spike and get {R}{R}{R}', () => {
+    const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards }); const dr = H.put('me:Desperate Ritual', 'hand'); const ls = H.put('me:Lava Spike', 'hand'); const g = H.G('me');
+    for (const m of ['R', 'C', 'R']) g.you.pool.push(m); H.aim(g, 'player:op'); H.t.active = g;
+    // (as the live driver's castIntent does: the person picks the card, its splice cost is added and the payment planned again)
+    const offered = g.spliceCands(ls).includes(dr), info = g.castable(ls, 'hand');
+    const sc = dr.def.splice.cost.mana; info.cost.generic += sc.generic; info.cost.pips.push(...sc.pips); info.plan = g.planPay(info.cost, ls); info.splice = [dr];
+    g.cast(ls, info); H.settle();
+    return 'offered ' + offered + ' pool ' + g.you.pool.join('') + ' op ' + H.G('op').you.life + (H.skips().length ? ' SKIP ' + H.skips().join('; ') : '');
+  }, 'offered true pool RRR op 37'],
+];
+PERSON.push(['Demonic Counsel (person) with delirium: I choose Shivan Dragon', () => {
+  const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards }); counselLib(H, 'me', true); H.ans.cards = 'Shivan Dragon'; H.ans.search = 'Shivan Dragon';
+  H.cast('me:Demonic Counsel');
+  return 'hand ' + H.z('me', 'hand').join(',') + ' lib ' + H.G('me').you.library.length + (H.skips().length ? ' SKIP ' + H.skips().join('; ') : '') + ' | ' + H.asked.filter(q => /Shivan/.test(q)).length;
+}, 'hand Shivan Dragon lib 2 | 1']);
+const only = process.env.ROW;
+let fails = 0, n = 0;
+for (const [name, act, want] of ROWS) {
+  if (only && !name.includes(only)) continue;
+  for (const a of S) {
+    let got; n++;
+    try {
+      const H = mk({ me: ALL, op: ALL, op2: ALL }, { ai: true, cards });
+      got = String(act(H, a, NX[a], N3[a]));
+      if (H.skips().length) got += ' SKIP ' + H.skips().join('; ');
+    } catch (e) { got = 'ERR ' + e.message; }
+    const w = want(a, NX[a], N3[a]);
+    if (got !== w) { fails++; console.log(`FAIL ${name} [caster ${a}]\n  want: ${w}\n  got:  ${got}`); }
+  }
+}
+for (const [name, act, want] of PERSON) {
+  if (only && !name.includes(only)) continue;
+  let got; n++;
+  try { got = String(act()); } catch (e) { got = 'ERR ' + e.stack; }
+  if (got !== want) { fails++; console.log(`FAIL ${name}\n  want: ${want}\n  got:  ${got}`); }
+}
+console.log(`sim-part-t175: ${n} checks, ${fails} failures`);
+process.exit(fails ? 1 : 0);
