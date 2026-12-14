@@ -2061,6 +2061,7 @@ function evalRd(g, rd, ctx, src) {
     case 'initiative': { if (!g.table) return !!g.initiative; const I = g.table.initiative; if (I === g) return true; if (!rd.orAttacked || !I) return false; const c = g.combat; return !!c && (c.attackers || []).some(o => o.defending && o.defending.game === I); }   // (Undercellar Sweep: or a player you're attacking)
     case 'land_types': return ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => g.bf.some(o => o.def.isLand && hasSub(g, o, t))).length >= rd.n;
     case 'total': return g.bf.filter(o => g.isCreature(o)).reduce((k, o) => k + Math.max(0, g.chars(o)[rd.stat]), 0) >= rd.n;
+    case 'act_timing': return true;   // T211: words another reading enforces (activation timing: Game#activatable; crew bonus: Game#crewPower)
     case 'opp_poison': { const r = g.livingOpps().some(p => (p.poison || 0) >= rd.n); return rd.neg ? !r : r; }   // P53b corrupted
     case 'tp_counters_lt': { const p = g.targetOpp(); return p ? playerCounters(p, rd.kind) < rd.n : undefined; }   // T180 (Vraska, Betrayal's Sting)
     case 'poison': { const it = ctx && ctx.picked && [...ctx.picked.values()].flat().find(x => x && x.kind === 'spell' && x.g && x.obj);   // T27: "its controller" of a targeted spell (Bring the Ending): the stack item's player
