@@ -675,7 +675,7 @@ function qtyGaps(def) {
     if (m) out.push({ part: 'words:' + e.op, reason: 'throws: ' + e.op + ' amount ' + (q.formula || (q.of && q.of.text) || q.kind) + ' (' + m + ')' }); };
   for (const a of def.abilities) {
     if (!a || a.kind === 'replacement' || require('../engine2/sim/read/keyword').ownRecord(def, a)) continue;   // K6b: a keyword's own data copy
-    const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
+    const walk = (effs, ga) => { for (const e of effs || []) { if (!e || !e.op) continue;
       if (!e.rd) unreadBy(e, a, def);   // the part reader's fields, as castOptions stamps them at load
       const q = (e.rd && e.rd.n) || e.n;
       let rda = null; if (q && typeof q === 'object' && (Q_KINDS.has(q.kind) || (q.kind === 'x' && q.formula))) try { rda = RAM.read(q); } catch (_) { rda = null; }
@@ -691,12 +691,14 @@ function qtyGaps(def) {
         if (ft && String(ft).toLowerCase() !== String(def.name).toLowerCase()) { try { t = q.of.rdq || F.interpretText(ft); } catch (_) { t = null; }
           let g0 = null; try { g0 = useGame(); } catch (_) { g0 = null; }
           if (g0 && t && t.words.length && rda.what === 'count' && (rda.count === 'permanents' || rda.count === 'cards') && !/\bthis way\b/i.test(ft) && t.words.some(w => !F.subWord(g0, w)) && !seen.has('f|' + ft)) { seen.add('f|' + ft); out.push({ part: 'words:quantity', reason: 'filter: ' + ft }); } } }
-      if (e.op === 'pump' && !e.rdBy) for (const u of pumpQtyGaps(def, a, e, seen)) out.push(u);   // T267
+      if (e.op === 'pump' && !e.rdBy) for (const u of pumpQtyGaps(def, ga || a, e, seen)) out.push(u);   // T267
       if (Q_WORD_OPS.has(e.op) && e.rd && !e.rd.unread) for (const u of qWordGaps(def, a, e, seen)) out.push(u);   // T267
       if (e.op === 'create_token' && e.token && /^x\/x$/i.test(String(e.token.pt || '')) && RT) { let rd = e.rd; if (!rd) try { rd = RT.read(e, a, def); } catch (_) { rd = null; }
         if (rd && !rd.unread && rd.pt && rd.pt.x === 'where' && rd.pt.what) hit(e.n && e.n.kind === 'variable' ? e.n : { kind: 'variable', formula: rd.pt.what }, a, 'token X/X: X not read: ' + rd.pt.what); }
-      for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
-      if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
+      // T279: a granted ability's own steps (grant_ability sub: Tavern Brawler's upkeep trigger, Field-Tested Frying Pan's lifegain
+      // trigger) are counted as that ability is when it runs (a triggered ability's ctx), not as the granting static's
+      for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), k === 'sub' && e.op === 'grant_ability' && e.granted && e.granted.kind && e.granted.kind !== 'static' ? { kind: e.granted.kind, text: e.text || '' } : ga);
+      if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o), ga); } };
     const ops = [];
     walk(a.effects);
   }
@@ -730,10 +732,22 @@ function qWordGaps(def, a, e, seen) {
 function stepCtx(g, def, a) {
   const { tokenDef } = require('../engine2/sim/cards'), src = { def, zone: 'battlefield', id: -1, counters: {}, owner: g, controller: g, home: g };
   const bear = { def: tokenDef({ name: 'Bear', types: 'Creature — Bear', pt: '2/2', colors: ['G'] }), zone: 'battlefield', id: -2, counters: {}, owner: g, controller: g, home: g };
-  return { src, x: 1, amount: 1, evt: { amount: 1, obj: src }, activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '',
-    obj: bear, last: [bear], sacrificed: bear, sacrificedAll: [bear], died: [bear], discarded: [bear], milled: [bear], exiled: [bear], revealed: [bear], removedAll: [bear], picked: [bear],
+  // (T279: a cast trigger's event object is the spell cast, which Game#cast always gives obj.spentAs: Magmablood Archaic "for each
+  // color of mana spent to cast that spell")
+  // (T279: only a bounce read as "return any number of … you control" (read/bounce.js anyOwn) writes ctx.returnedWay)
+  const anyOwn = (a.effects || []).some(e => e && e.op === 'bounce' && (() => { try { return !!(e.rd || require('../engine2/sim/read/bounce').read(e, a, def) || {}).anyOwn; } catch (_) { return false; } })());
+  // (T279: a milled card is in its owner's graveyard, as effects.js mill leaves it: "for each creature card put into your graveyard
+  // this way", Song of Blood)
+  const gyBear = Object.assign({}, bear, { id: -4, zone: 'graveyard' });
+  const castEv = a.kind === 'triggered' && a.trigger && /^cast/.test(String(a.trigger.event || ''));
+  const evObj = castEv ? Object.assign({}, bear, { id: -3, zone: 'stack', spentAs: ['G'] }) : src;
+  // (T279: a cost that chooses X as it is paid, "Exile X artifact cards from your graveyard" (Winter, Cursed Rider): Game#activate
+  // sets ctx.xChosen, as for the other X costs)
+  const xCost = a.kind === 'activated' && a.cost && /\b(?:exile X [^,]*\bfrom your graveyard|sacrifice X)\b/i.test(String(a.cost.other || ''));
+  return { src, x: 1, xChosen: xCost || undefined, amount: 1, evt: { amount: 1, obj: evObj }, activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '',
+    obj: bear, last: [bear], sacrificed: bear, sacrificedAll: [bear], died: [bear], discarded: [bear], milled: [gyBear], exiled: [bear], revealed: [bear], removedAll: [bear], picked: [bear],
     dice: [3], dieResult: 3, coin: { w: 1, lost: 0 }, removedCounters: 1, resolveCount: 1, tempted: 1, counteredN: 1, excessDealt: 1, itsPower: 2, amassed: 1,
-    tappedWay: [bear], revealedWay: [bear], exiledWay: [bear], drawnWay: [bear], enteredWay: [bear], toHandWay: [bear], toGyWay: [bear], putWay: [bear], handWay: [bear], manifestedWay: [bear],
+    tappedWay: [bear], revealedWay: [bear], exiledWay: [bear], drawnWay: [bear], enteredWay: [bear], toHandWay: [bear], returnedWay: anyOwn ? [bear] : undefined, energyPaid: /\bpay any amount of \{E\}/i.test(a.text || '') ? 1 : undefined, toGyWay: [bear], putWay: [bear], handWay: [bear], manifestedWay: [bear],
     damaged: [bear], dealtTo: [bear], chosen: [bear], blinked: [bear], aimed: [bear], costTapped: [bear], wentToGy: [bear], returnedLand: bear, cardIt: bear, eachObj: bear, discovered: bear };
 }
 function pumpQtyGaps(def, a, e, seen) {
@@ -751,6 +765,9 @@ function pumpQtyGaps(def, a, e, seen) {
     const bear = { def: bd, zone: 'battlefield', id: -2, counters: {}, owner: g, controller: g, home: g };
     if (stat) return rd.xs ? PUMP.twoValues(g, rd, { src, obj: bear, staticSrc: src }, bear) : F.quantity(g, q, { src: bear, obj: bear, staticSrc: src }, null);   // as Game#_chars counts it
     const ctx = stepCtx(g, def, a);
+    // T279 (read/pump.js perObj): effects.js pump counts it per creature, with that creature's defending player (ctx.tpNow),
+    // its place in the order (ctx.chosenIdx) and the group (ctx.those): given here as play gives them
+    if (rd.perObj) Object.assign(ctx, { those: [bear], chosenIdx: 0 }, rd.perObj === 'defender' && g.opps[0] ? { tpNow: { opp: g.opps[0] } } : {});
     return rd.xs ? PUMP.twoValues(g, rd, ctx, ctx.obj) : F.quantity(g, q, ctx, null); });
   if (bad) out.push({ part: 'words:quantity', reason: (stat ? 'static pump with a formula: ' : 'pump amount: ') + String(rd.xs ? (e.text || a.text || '') : (q.formula || (q.of && q.of.text) || q.kind)).slice(0, 90) });
   return out;

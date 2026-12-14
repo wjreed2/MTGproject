@@ -227,6 +227,8 @@ const VERIFIED = new Set([
   'Mothrider Samurai', 'Devoted Retainer', 'Ronin Cavekeeper', 'Ronin Houndmaster', 'Samurai Enforcers', 'Araba Mothrider',
   'Hand of Cruelty', 'Inner-Chamber Guard', 'Hand of Honor', 'Craw Giant', 'Balduvian War-Makers', 'Frost Giant', 'Aerathi Berserker',
   'Horrible Hordes', 'Marhault Elsdragon', 'Wolverine Pack', 'Hunding Gjornersen',
+  // T279: Bushido 2 when it blocks, and its other-Samurai bonus (scripts/sim-part-t279-test.js)
+  'Takeno, Samurai General',
 ]);
 
 /** T126: the missing block half of "whenever ~ attacks or blocks" (Sapphire Dragon: the data holds only the attack trigger). A copy

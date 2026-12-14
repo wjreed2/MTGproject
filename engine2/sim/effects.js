@@ -3932,12 +3932,37 @@ const OPS = {
       for (const o of targets) { const v = PUMP.twoValues(g, rd, ctx, o); if (!v) return skip(g, ctx, 'pump amount: ' + (e.text || ctx.abilityText || '')); (o.home || g).addMod(o, { p: v.p, t: v.t, until: rd.until, by: g }); any = true; }
       return any;
     }
+    // T279 (read/pump.js payE): "you may pay any amount of {E}": paid once, as it resolves (the AI's chooseEnergyPay)
+    if (rd.payE && !ctx.announcing && ctx.energyPaid == null) {
+      const pc = g.you.pcounters = g.you.pcounters || {}, have = pc.energy || 0;
+      const tgt = ownTargets(g, e, ctx, { anyController: true })[0];
+      let k = have > 0 && g.pilot.chooseEnergyPay ? g.pilot.chooseEnergyPay(g, have, ctx, { target: tgt, src: ctx.src }) : 0;
+      k = Math.max(0, Math.min(have, Math.floor(+k || 0)));
+      if (k) { pc.energy = have - k; g.note(`    pays ${k} energy`); g.dirty(); }
+      ctx.energyPaid = k;
+    }
+    // T279 (read/pump.js perObj): the amount counted for each creature it applies to, with that creature's own ctx (its defending
+    // player as ctx.tpNow, its place in the chosen order as ctx.chosenIdx, the whole group as ctx.those)
+    if (rd.perObj && rd.amount) {
+      // ("each creature you control attacking a player": every one of them, the data's object has no 'all')
+      const targets = rd.perObj === 'defender' ? (ctx.announcing ? [] : g.bf.filter(o => g.isCreature(o) && o.attacking)) : ownTargets(g, e, ctx, { anyController: true });
+      if (ctx.announcing) return false;
+      const T = g.table, now = T ? T.turnId() : null;
+      for (const [i, o] of targets.entries()) {
+        const c2 = Object.assign({}, ctx, { obj: o, those: targets, chosenIdx: i });
+        if (rd.perObj === 'defender') { const d = o.attacking && o.defending && o.defending.turn === now ? o.defending.game : null, p = d && g.opps.find(x => x.game === d); if (!p) continue; c2.tpNow = { opp: p }; }
+        const A1 = F.quantity(g, rd.n || e.n, c2, null);
+        if (A1 == null || !Number.isFinite(A1)) return skip(g, ctx, 'pump amount: ' + (((rd.n || e.n) && (rd.n || e.n).formula) || e.text || ''));
+        const v = PUMP.amounts(rd, A1); (o.home || g).addMod(o, { p: v.p, t: v.t, until: rd.until, by: g });
+      }
+      return targets.length > 0;
+    }
     let A = 0;
     if (rd.amount) { A = F.quantity(g, rd.n || e.n, ctx, null); if (A == null || !Number.isFinite(A)) { if (ctx.announcing) A = 1; else return skip(g, ctx, 'pump amount: ' + ((e.n && e.n.formula) || e.text || '')); } }
     const { p, t } = PUMP.amounts(rd, A);
     // A shrink ("gets -2/-2", "-X/-X"): it is aimed at the creatures it would hurt, opponents' included.
     if (g.table && (t < 0 || p < 0) && p <= 0 && t <= 0) {
-      const f = (e.target && e.target.object) || {}, any = Object.assign({}, f, { controller: null, all: null });
+      const f = rd.eachAll ? Object.assign({}, e.target.object, { all: true }) : (e.target && e.target.object) || {}, any = Object.assign({}, f, { controller: null, all: null });
       const hit = o => (o.home || g).isCreature(o) && F.matches(g, any, o, ctx.src) && !(rd.otherHost && ctx.src && o === ctx.src.attachedTo);
       const put = o => { if (rd.dieExile && !ctx.announcing) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; return (o.home || g).addMod(o, { p, t, until: rd.until, by: g }); };   // read/pump.js dieExile
       if (f.all) {
@@ -3967,7 +3992,7 @@ const OPS = {
     }
     // Every creature of any player that fits ("Creatures attacking your opponents … get +2/+0", Roar of Resistance): an "all"
     // object with no controller, whoever controls them (each on its controller's side), not only your own.
-    { const f = (e.target && e.target.object) || {};
+    { const f = rd.eachAll ? Object.assign({}, e.target.object, { all: true }) : (e.target && e.target.object) || {};
       if (g.table && f.all && !f.controller && e.target.who === 'any' && !rd.youControl) {
         if (ctx.announcing) return false;
         const fl = Object.assign({}, f, { all: null }), hit = o => (o.home || g).isCreature(o) && F.matches(g, fl, o, ctx.src) && !(rd.otherHost && ctx.src && o === ctx.src.attachedTo);
@@ -8504,6 +8529,18 @@ function removal(g, e, ctx, act) {
     const picks = cands.length <= xr.chooseN ? cands : (g.pilot.chooseReturnOwn ? g.pilot.chooseReturnOwn(g, cands, xr.chooseN, ctx.src) : cands.slice(0, xr.chooseN));
     for (const o of picks.slice(0, xr.chooseN)) if (o.zone === 'battlefield') act(o);
     return true;
+  }
+  // T279 (read/bounce.js anyOwn): "return any number of Plains you control": the person chooses (pilot.chooseReturnAny); the AI
+  // returns the tapped ones (their mana is spent). What left is ctx.returnedWay ("for each Plains returned this way").
+  if (xr && xr.anyOwn) {
+    if (ctx.announcing) return false;
+    const own = Object.assign({}, f, { controller: null });
+    const cands = g.bf.filter(o => o.zone === 'battlefield' && F.matches(g, own, o, ctx.src));
+    const picks = (g.pilot.chooseReturnAny ? g.pilot.chooseReturnAny(g, cands, ctx.src) : cands.filter(o => o.tapped)) || [];
+    ctx.returnedWay = [];
+    for (const o of picks) if (cands.includes(o) && o.zone === 'battlefield') { act(o); if (o.zone !== 'battlefield') ctx.returnedWay.push(o); }
+    if (ctx.returnedWay.length) g.note(`    returns ${ctx.returnedWay.map(o => o.def.name).join(', ')}`);
+    return ctx.returnedWay.length > 0;
   }
   if (f.or_self && !f.types && !f.sub) { if (ctx.announcing) return false; if (ctx.src && ctx.src.zone === 'battlefield') { act(ctx.src); return true; } return false; }
   if (e.target.who === 'controller' && ctx.trigger && ctx.evt && (xr ? !!xr.thatPlayer : /\bthat player (returns|sacrifices|exiles)\b/i.test(e.text || ''))) {

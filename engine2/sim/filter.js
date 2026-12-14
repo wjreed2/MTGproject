@@ -856,6 +856,17 @@ function amount274(g, r, ctx) {
     case 'hostStat': { const o = (ctx && ctx.obj) || (src && src.attachedTo); if (!o || !o.def) return 0; return r.stat === 'mv' ? (o.def.mv || 0) : stat(o, r.stat); }
     case 'hostCtrs': { const o = (ctx && ctx.obj) || (src && src.attachedTo); if (!o) return 0; return Object.entries(o.counters || {}).filter(([c, v]) => v > 0 && (!r.kind || c === r.kind)).reduce((a, [, v]) => a + v, 0); }
     case 'resolved': return ctx && ctx.resolveCount != null ? ctx.resolveCount : null;
+    // T279: the creature's own keyword number ("for each point of bushido it has", Takeno: its printed instances, read/keyword.js)
+    case 'kwPoints': { const o = obj; if (!o || !o.def) return null; if (!o.def.keywords.has(r.kw)) return 0; const k = require('./read/keyword').kw(o.def, r.kw); return k && k.n && Number.isFinite(+k.param) ? +k.param * (r.kw === 'bushido' ? 1 : k.n) : null; }
+    // T279: "for each of its creature types, to a maximum of 10" (Diligent Zookeeper): a changeling has every creature type (702.73a)
+    case 'crTypesOf': { const o = obj; if (!o || !o.def) return null; const all = o.def.keywords && o.def.keywords.has('changeling'); const k = all ? Infinity : (o.zone === 'battlefield' ? subsOf(o.home || g, o) : o.def.subLc || []).length; return r.max != null ? Math.min(r.max, k) : all ? null : k; }
+    // T279 (Starlight Spectacular): the creatures chosen before this one (effects.js pump rd.perObj 'order': ctx.chosenIdx)
+    case 'energyPaid': return ctx && ctx.energyPaid != null ? ctx.energyPaid : null;   // T279 (effects.js pump payE)
+    case 'dungeonsNamed': return new Set(me.dungeonsCompleted || []).size;   // T279 (Ellywick Tumblestrum's emblem; dungeons.js complete)
+    case 'returnedWay': return ctx && Array.isArray(ctx.returnedWay) ? ctx.returnedWay.length : null;   // T279 (effects.js removal anyOwn)
+    case 'chosenBefore': return ctx && ctx.chosenIdx != null ? ctx.chosenIdx : null;
+    // T279 (General Tazri): the colours among the creatures the pump applies to (effects.js pump rd.perObj 'those': ctx.those)
+    case 'colorsThose': { const L = ctx && ctx.those; if (!Array.isArray(L)) return null; const cs = new Set(); for (const o of L) for (const c of (o.def.colors || [])) cs.add(c);   /* (Game#recolor rewrites o.def) */ return [...cs].filter(c => 'WUBRG'.includes(c)).length; }
   }
   return null;
 }

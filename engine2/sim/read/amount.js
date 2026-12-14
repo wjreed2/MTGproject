@@ -63,6 +63,8 @@ function unwrap(s) {
     if ((m = /^(\d+|two|three|four|five) (?:life|damage) (for each .+)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // P35b: "half X damage, rounded up" (Banshee): the noun after the amount
     if ((m = /^(x) (?:damage|life|cards?)$/.exec(s)) && f.mult !== 1) { s = m[1]; continue; }
+    // T279: 'gets twice -X/-X' (Nuclear Fallout): the size is the pump's own (read/pump.js keeps the sign); X twice over
+    if ((m = /^[+-](x)\/[+-]x$/.exec(s)) && f.mult !== 1) { s = m[1]; continue; }
     if ((m = /^(\d+|two|three|four|five) (for each [a-z -]+? (?:discarded|tapped|revealed|exiled) this way|for each card you put into your hand this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // (T222: Search for Blex)   // P35f: "3 for each card exiled this way" (Crypt Incursion: the per-card number)
     if ((m = /^(\d+|one|two|three|four|five) plus (the number of .+ this turn)$/.exec(s))) { f.plus += num(m[1]); s = m[2]; continue; }   // P35d: "2 plus the number of …" (Thunder Salvo)
     if ((m = /^(\d+|one|two|three|four|five) plus (the (?:sacrificed|discarded) [a-z]+'?s? (?:power|toughness|mana value))$/.exec(s))) { f.plus += num(m[1]); s = m[2]; continue; }
@@ -676,6 +678,15 @@ function fam274(s) {
   if ((m = R('(creatures?|permanents?|artifacts?|lands?) (?:that )?entered the battlefield under your control this turn').exec(s))) return { what: 'count', count: 'enteredTurn', types: [m[1].replace(/s$/, '')], t22: true, t274: true };
   if (R('counters? removed(?: this way)?').test(s)) return { what: 'carry', step: 'counters_removed', t274: true };
   if (/^the number of times this ability has resolved this turn$/.test(s)) return { what: 't274', k: 'resolved' };
+  // T279: amounts counted on each creature a pump or static applies to (filter.js amount274; effects.js pump rd.perObj gives
+  // each creature its own ctx.obj, the chosen order ctx.chosenIdx, the whole group ctx.those)
+  if ((m = R('point of ([a-z]+) it has').exec(s)) && /^(?:bushido|rampage|flanking|bloodthirst|afflict|annihilator|toxic)$/.test(m[1])) return { what: 't274', k: 'kwPoints', kw: m[1] };
+  if ((m = /^for each of its creature types(?:, to a maximum of (\d+|ten|five|three))?$/.exec(s))) return { what: 't274', k: 'crTypesOf', max: m[1] ? num(m[1]) : null };
+  if (R('\\{e\\} paid this way').test(s)) return { what: 't274', k: 'energyPaid' };   // (read/pump.js payE)
+  if (R("differently named dungeons? you'?ve completed").test(s)) return { what: 't274', k: 'dungeonsNamed' };   // (dungeons.js complete: g.dungeonsCompleted)
+  if (R('creatures? chosen before it').test(s)) return { what: 't274', k: 'chosenBefore' };
+  if (R('(?:plains|islands|swamps|mountains|forests|lands?|creatures?|artifacts?|enchantments?|permanents?) returned this way').test(s)) return { what: 't274', k: 'returnedWay' };   // (read/bounce.js anyOwn)
+  if (/^the number of colou?rs among those creatures$/.test(s)) return { what: 't274', k: 'colorsThose' };
   // '+1/+1 counters on Haldir' (the data's count words without 'for each'): moreFamily's named counters
   return moreFamily(s);
 }
