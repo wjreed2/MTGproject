@@ -538,6 +538,11 @@ function read(e, a, def) {
   if (rd.kw === 'changeling' && /\bas a copy of\b[^.]*,? except it has changeling\.?$/i.test(at.trim())) {
     const line = at.split('\n').find(l => /\bas a copy of\b/i.test(l)) || at, cr = require('./copy_permanent').enterOf(line);
     if (cr && !cr.unread && cr.except && (cr.except.kw || []).includes('changeling')) { rd.form = 'read_elsewhere'; rd.where = 'clone'; return (e.rd = rd); } }
+  // T244: "When you next cast an instant or sorcery spell [from your hand] this turn, it gains rebound." (Narset Transcendent;
+  // 603.7 delayed trigger, 702.88): a delayed cast trigger set up now (effects.js form 'next_gains', Game#emit delayedCast);
+  // when it resolves the spell gains the keyword (spellGains)
+  if (rd.kw === 'rebound' && kind !== 'static') { const nm = /(?:^|: )when you next cast an? (instant or sorcery|instant|sorcery) spell( from your hand)? this turn, it gains rebound\.?$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim());
+    if (nm && !e.condition) { rd.form = 'next_gains'; rd.types = nm[1].split(' or '); rd.from = nm[2] ? 'hand' : null; return (e.rd = rd); } }
   if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }
@@ -590,6 +595,9 @@ function read(e, a, def) {
   // T199 detector: a static grant to SPELLS left 'plain' gives the keyword to permanents only (Lo and Li's Lesson half was counted
   // verified that way): the effect's own words name spells as its subject and no spell form above read it
   if (rd.form === 'plain' && kind === 'static' && /^(?:[a-z]+ )*?spells you (?:control|cast) (?:have|has)\b/i.test(text)) rd.unread = 'keyword granted to spells, read as permanents: ' + text;
+  // T237 detector: "The chosen creature gains indestructible" where the creature was chosen as the permanent entered (Dauntless
+  // Bodyguard): 'plain' with the data's filter text "the chosen creature" (or none) gave it to nothing; no reader keeps that choice for a grant
+  if (rd.form === 'plain' && !rd.unread && (!f || /^the chosen (?:creature|permanent)$/i.test(norm(f.text))) && /\bthe chosen (?:creature|permanent) (?:gains|has|gets)\b/i.test(String(e.text || '') || at)) rd.unread = 'the chosen object of an "as it enters, choose" is not kept for this grant: ' + (e.text || at);
   return (e.rd = rd);
 }
 

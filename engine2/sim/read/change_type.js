@@ -474,6 +474,12 @@ function loseShape(e, a, def) {
   if (sib.length) return { part: true };
   let r = null;
   try { r = readClause(s, quotes, Object.assign({}, e, { becomes: null }), a, def, sents.length === 1 ? a.text : (/^until /i.test(s) ? s : '')); } catch (_) { r = null; }
+  // T248: "… lose all abilities and have base power and toughness 1/1 until end of turn" (Vedalken Humiliator): the set_pt beside
+  // it reads the same scope, duration and base P/T without the loss; this shape is the loss alone
+  if (r && r.sp.loseAbilities && r.sp.pt && !r.sp.types && !r.sp.subs && !r.sp.colors) {
+    const pt = []; walk(a.effects, x => { if (x !== e && x.op === 'set_pt' && x.rd && x.rd.form === 'shape' && !x.rd.sp.loseAbilities && JSON.stringify(x.rd.sp.pt) === JSON.stringify(r.sp.pt) && JSON.stringify(x.rd.scope) === JSON.stringify(r.scope) && JSON.stringify(x.rd.dur) === JSON.stringify(r.dur)) pt.push(x); });
+    if (pt.length === 1) r = Object.assign({}, r, { sp: Object.assign({}, r.sp, { pt: null }) });
+  }
   if (!r || !r.sp.loseAbilities || r.sp.types || r.sp.subs || r.sp.pt || r.sp.colors) return null;      // more than the loss: the change_type part's
   if (r.dur.k === 'static' && r.scope.k === 'it') return null;
   return { scope: r.scope, dur: r.dur, sp: { loseAbilities: true, mana: r.sp.mana || null, harm: true } };

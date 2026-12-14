@@ -40,6 +40,13 @@ const WHOSE = {
   'each opponent\'s': 'opps', 'that opponent\'s': 'that', 'an opponent\'s': 'opp', 'defending player\'s': 'defending', 'its owner\'s': 'owner', 'its controller\'s': 'owner',
 };
 const SUBJ = { 'target player': 'aim', 'target opponent': 'aim', 'that player': 'that', 'each player': 'each', 'each opponent': 'opps', they: 'that', 'its controller': 'owner', 'its owner': 'owner', "that creature's controller": 'owner', 'an opponent': 'opp', 'defending player': 'defending' };
+// T237: a triggered ability whose head names one player the event is about ("… deals combat damage to a player", "an opponent
+// casts …"): a bare "their" in its body is that player (the engine's 'that': the event's player)
+function evtPlayerHead(a) {
+  if (!a || a.kind !== 'triggered') return false;
+  const t = String(a.text || '').toLowerCase().replace(/^[^—]*—\s*(?=when|whenever)/, ''), h = /^(?:when|whenever)\b([^,]*),/.exec(t);
+  return !!h && /\b(?:to a player|to an opponent|an opponent|a player)\b/.test(h[1]) && !/\b(?:each|one or more|target)\b/.test(h[1]);
+}
 const SUBJ_RE = '(target player|target opponent|that player|each player|each opponent|they|its controller|its owner|that creature\'s controller|an opponent|defending player)';
 // P45b: the effects that do the rest of "reveals their hand and you choose … / and discards …" (their own readers read it)
 const HAND_RIDER_OPS = new Set(['discard', 'exile', 'search_library', 'damage', 'tuck']);
@@ -206,7 +213,7 @@ function classify(e, rd, w0, at, a, def) {
   { const re = new RegExp('^(?:' + SUBJ_RE + ' )?(?:(?:shuffles? (?:your|their) library, then )?)(reveals?|looks? at) the top (card|(\\w+) cards) of (your|their|target player\'s|target opponent\'s|that player\'s|that opponent\'s|each player\'s|each opponent\'s|an opponent\'s|defending player\'s|its owner\'s) library(.*)$');
     if ((m = re.exec(w))) {
       let whose = WHOSE[m[5]];
-      if (m[5] === 'their') whose = m[1] ? SUBJ[m[1]] : null;
+      if (m[5] === 'their') whose = m[1] ? SUBJ[m[1]] : evtPlayerHead(a) ? 'that' : null;   // T237: "deals combat damage to a player, look at the top card of their library" (Dream-Thief's Bandana): the event's player
       else if (m[1] && m[5] === 'your') return unread(w);           // another player looks at your library (piles)
       if (!whose || whose === 'defending' || whose === 'opp') return unread(w);
       if (/^shuffle/.test(w.replace(SUBJ_RE, '').trim()) || /\bshuffles? (?:your|their) library, then\b/.test(w)) rd.shuffleFirst = true;
@@ -306,6 +313,10 @@ function classify(e, rd, w0, at, a, def) {
   // "reveal cards from the top of your library until you reveal a creature card"
   const hitTo = /(?:\.|, then) put that card into your hand$/.test(w) ? 'hand' : null;     // "… Put that card into your hand" in the same effect
   w = w.replace(/(?:\.|, then) put that card [^.]*$/, '');
+  // T245: "Choose land or nonland. Reveal cards from the top of your library until you reveal a card of the chosen kind."
+  // (Abundant Harvest): the kind is chosen as it resolves (pilot chooseLandOrNonland); the sentence after it moves the card
+  if (/^choose land or nonland\. reveal cards from the top of your library until you reveal a card of the chosen kind$/.test(w))
+    return set('until', { whose: 'you', find: null, landChoice: true, want: 1, pub: true, hitTo });
   // P45b: "Choose a card name. … reveal cards from the top of your library until you reveal a card with the chosen name / that
   // name" (Demonic Consultation, Spoils of the Vault): the name the choose effect before it chose (ctx.chosenName)
   if (/^reveal cards from the top of your library until you reveal a card with (?:the chosen name|that name)$/.test(w)) {
@@ -372,6 +383,10 @@ function classify(e, rd, w0, at, a, def) {
   }
   if (/\bfrom among them\b|\bof them\b|\bof those cards\b|\brevealed this way\b|^put that card\b/.test(w) && !/\bopponent\b|\bpiles?\b|\bthat player\b/.test(w)) {
     const chosen = / cards? of the chosen type\b/.test(w);
+    // T245: "a card that shares a creature type with that creature from among them" (Conjurer's Mantle): with the trigger's
+    // creature (ctx.evt.obj), effects.js shareEvt
+    const shareEvt = / cards? that shares a creature type with that creature\b/.test(w) && !!(a && a.kind === 'triggered');
+    if (shareEvt) w = w.replace(/ (cards?) that shares a creature type with that creature\b/, ' $1');
     const w2 = w.replace(/ (cards?) of the chosen type\b/, ' $1').replace(/ and put the revealed cards into your hand$/, ' and put them into your hand');
     let p; try { p = RSL.pickWords((rd.may ? 'you may ' : '') + w2, {}); } catch (_) { p = { unread: w }; }
     if (chosen && p && !p.unread) { p.chosenType = true; if (p.find && p.find.any) p.find = { alts: [{ types: [], notTypes: [], subs: [], supers: [], notSupers: [], colours: [] }] }; }
@@ -386,7 +401,7 @@ function classify(e, rd, w0, at, a, def) {
     // T211: the data files the pick's own noun phrase as the effect's condition ("a colorless card" / "a noncreature, nonland
     // card" + " from among them"): rd.find reads it, so the handler owns that condition (rdCond)
     if (e.condition && e.condition.text && p.find && !p.find.any) { const ct = lc(e.condition.text).replace(/[.\s]+$/, ''); if (ct && /^an? /.test(ct) && w.includes(ct + (/ from among them$/.test(ct) ? '' : ' from among them'))) { try { Object.defineProperty(e, 'rdCond', { value: 'pick', enumerable: false, configurable: true, writable: true }); } catch (_) {} } }
-    return set('pick', { pick: p.form, find: p.find, n: p.n, to: p.to, rest: p.rest || null, tapped: !!p.tapped, upTo: !!p.upTo, reveal: !!p.reveal || e.op === 'reveal', pickMay: !!p.may, chosenType: !!p.chosenType });
+    return set('pick', { pick: p.form, find: p.find, n: p.n, to: p.to, rest: p.rest || null, tapped: !!p.tapped, upTo: !!p.upTo, reveal: !!p.reveal || e.op === 'reveal', pickMay: !!p.may, chosenType: !!p.chosenType, shareEvt });
   }
   return unread(w);
 }

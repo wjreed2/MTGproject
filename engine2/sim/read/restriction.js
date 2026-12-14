@@ -113,6 +113,24 @@ const LOCKS = [
   // spell taxes that hold only on one player's turn or for spells cast from some zones (Table#spellTax): Paladin Class
   // ("during your turn"), Defense Grid ("except during its controller's turn"), Aven Interrupter ("from graveyards or from exile")
   [/(?:^|\n)spells your opponents cast during your turn cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], onTurn: 'lock' })],
+  // T238: the same with the turn in front, "During your turn, spells your opponents cast cost {1} more to cast and abilities your
+  // opponents activate cost {1} more to activate unless they're mana abilities." (Tithe Taker): the spell half here, the ability
+  // half (act_tax) below
+  [/(?:^|\n)during your turn, spells your opponents cast cost \{(\d+)\} more to cast(?: and abilities your opponents activate cost \{\d+\} more to activate unless they'?re mana abilities)?\.?(?:$|\n)/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], onTurn: 'lock' })],
+  // T238: activated-ability taxes that spare mana abilities (602.2b, 601.2f; Table#actTax, paid in Game#activatable and for
+  // loyalty abilities in Game#loyaltyOptions): "Activated abilities cost {2} more to activate unless they're mana abilities"
+  // (Suppression Field: every player), Tithe Taker's "[during your turn,] … abilities your opponents activate cost {1} more …"
+  [/(?:^|\n)(?:(during your turn), spells your opponents cast cost \{\d+\} more to cast and )?(activated abilities|abilities your opponents activate) cost \{(\d+)\} more to activate unless they'?re mana abilities\.?(?:$|\n)/i, m => ({ kind: 'act_tax', n: +m[3], nonmana: true, onTurn: m[1] ? 'lock' : undefined, all: /^activated/i.test(m[2]) || undefined })],
+  // T238: a floor on the total cost (601.2f: applied after every increase and reduction): "As long as this artifact is untapped,
+  // each spell that would cost less than three mana to cast costs three mana to cast." (Trinisphere; Table#spellFloor)
+  [/(?:^|\n)(as long as this (?:artifact|permanent|creature) is untapped, )?each spell that would cost less than (one|two|three|four|five) mana to cast costs \2 mana to cast\.?(?:$|\n)/i, m => ({ kind: 'spell_floor', n: { one: 1, two: 2, three: 3, four: 4, five: 5 }[lc(m[2])], all: true, untapped: !!m[1] || undefined })],
+  // T238: a land's mana replaced for every player (106.12b, 616): "If a land is tapped for [two or more] mana, it produces {C} / {B} /
+  // colorless mana instead of any other type [and amount]" (Damping Sphere, Contamination, Infernal Darkness, Ritual of
+  // Subdual): Game#sources, on each way the land is tapped for mana (before any multiplier: the land's controller orders them)
+  [/(?:^|\n)if a land is tapped for (two or more )?mana, it produces (\{[wubrgc]\}|colorless mana) instead of any other type( and amount)?\.?(?:$|\n)/i, m => ({ kind: 'land_mana', min: m[1] ? 2 : 1, unit: /colorless/i.test(m[2]) ? 'C' : m[2][1].toUpperCase(), amount: !!m[3], all: true })],
+  // T238: "Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn." (Damping
+  // Sphere): every player's, counted on the caster (Game#castsThisTurn; Table#spellTax)
+  [/(?:^|\n)each spell a player casts costs \{(\d+)\} more to cast for each other spell that player has cast this turn\.?(?:$|\n)/i, m => ({ kind: 'spell_tax', n: 0, per: +m[1], perOther: true, types: [], all: true })],
   [/(?:^|\n)each spell costs \{(\d+)\} more to cast except during its controller'?s turn/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], all: true, onTurn: 'not_caster' })],
   [/(?:^|\n)spells your opponents cast from graveyards or from exile cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], from: ['graveyard', 'exile'] })],
   [/(?:^|\n)((?:[a-z]+(?:,? and [a-z]+)? )?)spells your opponents cast cost \{(\d+)\} more/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]) })],
@@ -308,6 +326,8 @@ function oneSpellTypes(w) { const t = lc(w).trim(); if (!t) return []; return [t
 // state (untapped / attacking, Table#locksOn, Table#blockTax), so these "As long as" lines are locks; the block tax is about
 // other creatures, never this one's own "can't block".
 const ATTACHED_LOCK = /^as long as this equipment is attached to a creature, /i;
+// T238: Trinisphere's floor holds while the permanent itself is untapped (the lock's untapped, Table#locksOn)
+const SELF_FLOOR = /^as long as this (?:artifact|permanent|creature) is untapped, each spell that would cost less than \w+ mana to cast costs \w+ mana to cast\.?$/i;
 const SELF_STATE_TAX = /^as long as (?:this creature|~) is (?:untapped, creatures can'?t attack you\b|attacking, creatures can'?t block unless (?:its|their) controller pays\b)/i;
 // T33: "As long as <this permanent> is tapped, no more than one creature can attack you each combat" (Mirri, Weatherlight Duelist):
 // the subject is the permanent itself (its name, its first name, "this creature", ~)
@@ -1062,7 +1082,7 @@ function printed(def) {
     mayNotUntap: mnu || undefined,
     // (a sentence under "As long as …" is a conditional lock: not read here, so Conqueror's Flail no longer silences opponents unequipped)
     locks: (() => { const lines = (staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')).split(/\n|(?<=\.) /);
-      const ls = locksIn(lines.filter(x => (!/^as long as\b/i.test(x.trim()) || /^as long as you'?re the monarch, [^.]* can'?t attack you\b/i.test(x.trim()) || /^as long as (?:this creature|~) is attacking, defending player can'?t cast spells\.?$/i.test(x.trim()) || SELF_STATE_TAX.test(x.trim()) || selfTappedCap(x.trim(), def))).join('\n'));
+      const ls = locksIn(lines.filter(x => (!/^as long as\b/i.test(x.trim()) || /^as long as you'?re the monarch, [^.]* can'?t attack you\b/i.test(x.trim()) || /^as long as (?:this creature|~) is attacking, defending player can'?t cast spells\.?$/i.test(x.trim()) || SELF_STATE_TAX.test(x.trim()) || SELF_FLOOR.test(x.trim()) || selfTappedCap(x.trim(), def))).join('\n'));
       // T73: "As long as this Equipment is attached to a creature, <lock>" (Conqueror's Flail): the lock with `attached`, which
       // Table#locksOn applies only while the Equipment is attached
       for (const x of lines) if (ATTACHED_LOCK.test(x.trim())) for (const l of locksIn(x.trim().replace(ATTACHED_LOCK, ''))) ls.push(Object.assign({}, l, { attached: true }));
@@ -1789,6 +1809,9 @@ function cardRead(r, def) {
   // T214: "You may cast this card from your graveyard, but not from anywhere else." (Haakon): the graveyard cast is read/cost.js
   // castSelf's; this entry forbids every other zone (Game#castable 'only_from')
   if (/^you may cast this card from your graveyard, but not from anywhere else\.?$/i.test(String(r.text || '').trim())) { const rd = { key, k, form: 'only_from', zones: ['graveyard'] }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
+  // T248: "Activate only once each turn." filed as an entry beside "Crew N. Activate only once each turn." (Luxurious Locomotive):
+  // the crew keyword's own reading holds it (read/keyword.js crew once; Game#crew crewActKey)
+  if (k === 'other' && /^activate only once each turn\.?$/i.test(String(r.text || '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has('crew')) { let ck = null; try { ck = require('./keyword').kw1(def, 'crew'); } catch (_) { ck = null; } if (ck && ck.once && !ck.unread) { const rd = { key, k, form: 'by', by: 'keyword:crew' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; } }
   let rd = Object.assign({ key, k }, (k === 'other' || k === 'cast_timing') && actDup(r, def) ? { form: 'by', by: 'activated', timing: null } : fn ? fn(r, def) : { unread: 'kind not read: ' + (r.text || '') });
   // T190: one sentence of rules about the permanent itself, filed once per kind ("Alexios attacks each combat if able, can't be
   // sacrificed, and can't attack its owner."): each entry reads its own clause, only when every clause is read by its kind

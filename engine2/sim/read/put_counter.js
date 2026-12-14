@@ -404,6 +404,11 @@ function read(e, a, def, where, ptext, prev) {
   // object), never a pick among them (all six counters of a squad went on one token)
   if (!rd.anaphor && e.target && e.target.n_targets === 1 && a && a.kind === 'triggered' && a.trigger && (a.trigger.event === 'token_created' || a.trigger.event === 'etb') && a.trigger.subject
     && !/\btarget\b/.test(aw) && /^put (?:a|an|one|two|three|\d+) [^.]*?counters? on it(?: for each [^.]+)?$/.test(t) && Array.isArray(a.effects) && a.effects[0] === e) { try { delete e.target.n_targets; } catch (_) {} rd.evtIt = true; }
+  // T242: "Whenever a creature you control deals combat damage to a player, draw a card if that creature has a +1/+1 counter on it.
+  // If it doesn't, put a +1/+1 counter on it." (Marcus, Mutant Mayor): the data gives the branch's put no words of its own and
+  // files its "it" as "that creature": the creature the trigger is about (the event's object), never the source
+  if (!rd.anaphor && !rd.evtIt && !String(e.text || '').trim() && e.target && e.target.object && /^that creature$/i.test(String(e.target.object.text || '').trim())
+    && a && a.kind === 'triggered' && a.trigger && a.trigger.subject && !/\btarget\b/.test(aw) && /\bput an? [a-z+\/0-9-]+ counter on it\b/.test(aw)) rd.evtIt = true;
   // ── a blink's own counter: "If it's a Spirit, put a +1/+1 counter on it" ──
   if (!obj && !rd.anaphor && /\bcounters? on (?:it|that creature|that permanent|them)\b/.test(t || lc(norm(ptext)))) rd.anaphor = 'blinked';
   // ── "distribute N counters among …" ──

@@ -65,6 +65,8 @@ function interpretText(text) {
     // P13c: "Curses attached to you" (Witchbane Orb): an Aura enchanting the source's controller (Game obj.enchantsPlayer, 303.4)
     // T181: "nonland permanents you own and control" (Yorion, Sky Nomad): controlled by the source's controller AND owned by
     // them (not a permanent of another player's it has gained control of: Game marks those o.stolen); "you own" alone stays neutral
+    // T237: "… controlled by different players" is a rule about the target set, not each object (effects.js diffCtl): every one passes here
+    eat(/\bcontrolled by different players\b/g, () => true);
     eat(/\byou (?:both )?own and control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) === me && !o.stolen; });
     // T194: "creatures enchanted player controls" (Curse of Death's Hold, Overwhelming Splendor): controlled by the player the
     // source Aura enchants (Game obj.enchantsPlayer, 303.4); an Aura enchanting no player matches nothing
@@ -2130,6 +2132,7 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'self_suspended': return !!src && (src.home || g).suspendedNow(src);
     case 'own_exile': return g.you.exile.length > 0;
+    case 'mv_q': { const o = itOf(g, ctx, src); if (!o || !o.def || o === src) return undefined; const k = quantity(g, { kind: 'variable', formula: rd.formula }, ctx, null); if (k == null) return undefined; return CMP[rd.cmp](o.def.mv || 0, k); }   // T242 (Solstice Revelations, Bre of Clan Stoutarm)
     case 'self_zone': { const nm = lc(src && src.def && src.def.name); if (!src || !(nm === rd.name || nm.split(',')[0] === rd.name)) return undefined; return rd.zones.includes(src.zone) && (rd.zones.includes('battlefield') && src.zone === 'battlefield' ? (src.home || g) === g : true); }
     case 'any_hand_empty': return (g.table ? g.table.games.filter(h => !h.over && !h.dead) : [g]).some(h => h.you.hand.length === 0);
     case 'any_gy': return (g.table ? g.table.games : [g]).some(h => h.you.graveyard.length >= rd.n);   // T167: any player's graveyard
@@ -2228,6 +2231,7 @@ function isWord(g, o, w) {
   if (w === 'basic' || w === 'snow') return !!(d.supertypes && d.supertypes.has(w));
   if (w === 'nonbasic') return !(d.supertypes && d.supertypes.has('basic'));
   if (w === 'token') return !!o.isToken;
+  if (w === 'enchanted' || w === 'equipped') return onBf && (h.table ? h.table.games : [h]).some(x => x.bf.some(e => e.attachedTo === o && (w === 'enchanted' ? e.def.isAura : e.def.isEquipment)));   // T242 (Karametra's Blessing)
   if (w === 'permanent') return !!d.isPermanent;
   if (w === 'creature') return onBf ? h.isCreature(o) : (!!d.isCreature || d.types.has('creature'));
   if (d.types && d.types.has(w)) return true;
