@@ -119,7 +119,9 @@ function readOne(e, abilityText) {
   // "… crews Vehicles [and saddles Mounts] as though its power were N greater" (Dynamite Diver): not a pump; read where crew and
   // saddle add up power (Game#crewPower).
   { const cw = /\b(?:saddles mounts and )?crews vehicles(?: and saddles mounts)? as though its power were (\d+) greater\b/i.exec(words);
-    if (!e.pump && cw) { rd.crewBonus = +cw[1]; return rd; } }
+    // (T211: the data also files it as a +N/+0 pump with the crew words as its condition (Hotshot Mechanic): the same reading
+    // when no "gets" is in the words; the condition is this reading's own)
+    if (cw && (!e.pump || !/\bgets?\b/i.test(words))) { rd.crewBonus = +cw[1]; if (e.condition && /^crews vehicles/i.test(String(e.condition.text || '').trim())) rd.condRead = true; return rd; } }
   // The numbers: this effect's own words first; then the data's; then the ability's words when they hold exactly one.
   let m = exprs(own)[0], from = own;
   if (!m && !e.pump) { const xs = exprs(at), ds = new Set(xs.map(x => x[0].toLowerCase())); if (ds.size === 1) { m = xs[0]; from = at; } }

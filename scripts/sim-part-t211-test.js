@@ -1,0 +1,149 @@
+#!/usr/bin/env node
+'use strict';
+// Part test T211 (top-10000 conditions and if-branches), each a general rule:
+//  - read/reveal.js: a look/reveal pick whose noun phrase the data also files as the effect's condition ("a colorless card",
+//    "a noncreature, nonland card" + " from among them"): the pick's own find reads it, the handler owns the condition (rdCond).
+//  - read/exile.js poisonMin: "each opponent who has three or more poison counters exiles the top card of their library" (Ixhel):
+//    only those opponents; the player qualifier the data files as the condition is the reading's.
+//  - read/restriction.js: "Those creatures don't untap during that player's next untap step" (Sleep): the duration the data files
+//    as the condition is rd.dur 'next_untap'.
+//  - read/branch.js act_timing: "Activate only as a sorcery and only once each turn." filed as an effect's condition (Gaea's Touch)
+//    holds; the timing is read/activated.js rd.t, enforced by Game#activatable.
+//  - read/pump.js crewBonus: "crews Vehicles as though its power were N greater" also filed as a +N/+0 pump with those words as
+//    its condition (Hotshot Mechanic): crew power only, never the creature's power.
+// Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e.
+const path = require('path');
+const { mk } = require('./sim-seat-harness');
+const cards = require(path.join(__dirname, 'fixtures/parts/t211-cards.json')).cards;
+
+let passed = 0, failed = 0;
+const check = (label, ok, detail) => { if (ok) passed++; else { failed++; console.log(`  x ${label}${detail !== undefined ? ' - ' + JSON.stringify(detail) : ''}`); } };
+const S = ['me', 'op', 'op2'], NX = { me: 'op', op: 'op2', op2: 'me' };
+const BASICS = ['Island', 'Swamp', 'Mountain', 'Plains', 'Forest', 'Grizzly Bears'];
+const ALL = cards.map(c => c.name).filter(n => !BASICS.includes(n));
+function row(label, fn) {
+  for (const a of S) {
+    const d = NX[a], e = NX[d];
+    try { const H = mk({ me: ALL, op: ALL, op2: ALL }, { ai: true, cards }); fn(H, a, d, e, `${label} [${a}]`); }
+    catch (err) { check(`${label} [${a}]: ran`, false, err.stack.split('\n').slice(0, 3).join(' ')); }
+  }
+}
+const noGap = (H, L) => check(L + ': no gap recorded', H.skips().length === 0, H.skips());
+const stack = (H, s, names) => { const g = H.G(s); for (const nm of names.slice().reverse()) { const o = H.find(s + ':' + nm, ['library', 'hand', 'graveyard']); for (const z of ['library', 'hand', 'graveyard']) { const i = g.you[z].indexOf(o); if (i >= 0) g.you[z].splice(i, 1); } g.you.library.unshift(o); } };
+const bottom = (H, s, k) => H.G(s).you.library.slice(-k).map(o => o.def.name);
+
+// -- Ancient Stirrings: "Look at the top five cards of your library. You may reveal a colorless card from among them and put it
+//    into your hand. Then put the rest on the bottom of your library in any order." --
+const T5 = ['Lightning Bolt', 'Llanowar Elves', 'Ornithopter', 'Giant Growth', 'Counterspell'];
+row('Ancient Stirrings: the colorless card (Ornithopter) of the top five goes to hand, the other four to the bottom', (H, a, d, e, L) => {
+  stack(H, a, T5); const h0 = H.z(a, 'hand').length;
+  H.cast(a + ':Ancient Stirrings');
+  check(L + ': Ornithopter in hand', H.z(a, 'hand').includes('Ornithopter'), H.z(a, 'hand'));
+  check(L + ': only Ornithopter taken', H.z(a, 'hand').length === h0 + 1, H.z(a, 'hand'));
+  check(L + ': the four coloured cards on the bottom', bottom(H, a, 4).slice().sort().join() === T5.filter(x => x !== 'Ornithopter').sort().join(), bottom(H, a, 6));
+  check(L + ': d and e untouched', !H.z(d, 'hand').includes('Ornithopter') && !H.z(e, 'hand').includes('Ornithopter'));
+  noGap(H, L);
+});
+row('Ancient Stirrings: no colorless card among the five: nothing to hand, all five to the bottom', (H, a, d, e, L) => {
+  const T = ['Lightning Bolt', 'Llanowar Elves', 'Hill Giant', 'Giant Growth', 'Counterspell']; stack(H, a, T); const h0 = H.z(a, 'hand').length;
+  H.cast(a + ':Ancient Stirrings');
+  check(L + ': nothing taken', H.z(a, 'hand').length === h0, H.z(a, 'hand'));
+  check(L + ': all five on the bottom', bottom(H, a, 5).slice().sort().join() === T.slice().sort().join(), bottom(H, a, 6));
+  noGap(H, L);
+});
+// -- Thundertrap Trainer: "When this creature enters, look at the top four cards of your library. You may reveal a noncreature,
+//    nonland card from among them and put it into your hand. Put the rest on the bottom of your library in a random order." --
+row('Thundertrap Trainer: of creature, land, instant: only the instant (Lightning Bolt) may be taken', (H, a, d, e, L) => {
+  H.G(a).pilot.wantsOptional = () => 0;
+  const T = ['Hill Giant', 'Llanowar Elves', 'Lightning Bolt', 'Ornithopter']; stack(H, a, T);
+  H.cast(a + ':Thundertrap Trainer');
+  check(L + ': Lightning Bolt in hand', H.z(a, 'hand').includes('Lightning Bolt'), H.z(a, 'hand'));
+  check(L + ': no creature taken', !T.filter(x => x !== 'Lightning Bolt').some(x => H.z(a, 'hand').includes(x)), H.z(a, 'hand'));
+  check(L + ': the other three on the bottom', bottom(H, a, 3).slice().sort().join() === T.filter(x => x !== 'Lightning Bolt').sort().join(), bottom(H, a, 5));
+  noGap(H, L);
+});
+row('Thundertrap Trainer: only creatures among the four: nothing taken', (H, a, d, e, L) => {
+  H.G(a).pilot.wantsOptional = () => 0;
+  const T = ['Hill Giant', 'Llanowar Elves', 'Ornithopter']; stack(H, a, T); const h0 = H.z(a, 'hand').length;
+  H.cast(a + ':Thundertrap Trainer');
+  check(L + ': nothing taken', H.z(a, 'hand').length === h0, H.z(a, 'hand'));
+  noGap(H, L);
+});
+row('Thundertrap Trainer: offspring paid: a 1/1 token copy, whose own enters trigger looks at the next four', (H, a, d, e, L) => {
+  H.G(a).pilot.wantsOptional = (gg, o, kind, spec, max) => (kind === 'offspring' ? Math.min(1, max) : 0);
+  const T = ['Hill Giant', 'Llanowar Elves', 'Lightning Bolt', 'Ornithopter', 'Counterspell', 'Giant Growth', 'Ancient Stirrings']; stack(H, a, T);
+  H.cast(a + ':Thundertrap Trainer');
+  const tt = H.G(a).bf.filter(o => o.def.name === 'Thundertrap Trainer');
+  check(L + ': the card and one token', tt.length === 2 && tt.filter(o => o.isToken).length === 1, H.bf(a));
+  const tk = tt.find(o => o.isToken), c = tk && H.G(a).chars(tk);
+  check(L + ': the token is 1/1', c && c.power === 1 && c.toughness === 1, c && [c.power, c.toughness]);
+  check(L + ': two noncreature nonland cards taken (one per trigger)', ['Lightning Bolt', 'Counterspell', 'Giant Growth', 'Ancient Stirrings'].filter(x => H.z(a, 'hand').includes(x)).length === 2, H.z(a, 'hand'));
+  check(L + ': no token for d or e', !H.G(d).bf.some(o => o.isToken) && !H.G(e).bf.some(o => o.isToken));
+  noGap(H, L);
+});
+// -- Ixhel, Scion of Atraxa: "Corrupted — At the beginning of your end step, each opponent who has three or more poison counters
+//    exiles the top card of their library face down. You may look at and play those cards for as long as they remain exiled, ..." --
+row('Ixhel: only the opponent with three poison counters exiles its top card; the one with two does not; a may play it', (H, a, d, e, L) => {
+  H.put(a + ':Ixhel, Scion of Atraxa'); H.G(d).you.poison = 3; H.G(e).you.poison = 2;
+  stack(H, d, ['Lightning Bolt']); stack(H, e, ['Counterspell']);
+  const ex0 = [H.z(d, 'exile').length, H.z(e, 'exile').length, H.z(a, 'exile').length];
+  H.turn(a, {});
+  check(L + ': d exiled Lightning Bolt', H.z(d, 'exile').includes('Lightning Bolt') && H.z(d, 'exile').length === ex0[0] + 1, H.z(d, 'exile'));
+  check(L + ': e exiled nothing (two poison)', H.z(e, 'exile').length === ex0[1] && H.G(e).you.library[0].def.name === 'Counterspell', H.z(e, 'exile'));
+  const sb = H.G(a).you.exile.find(o => o.def.name === 'Lightning Bolt');
+  check(L + ': a holds the play permission for it (the stand-in in its exile, playable while exiled)', sb && sb.stolen && sb.playWhile !== undefined, sb && Object.keys(sb));
+  check(L + ': a has no other card exiled', H.z(a, 'exile').length === ex0[2] + 1, H.z(a, 'exile'));
+  const bolt = H.G(d).you.exile.find(o => o.def.name === 'Lightning Bolt');
+  check(L + ': the card is face down', bolt && !!bolt.exiledFaceDown, bolt && bolt.exiledFaceDown);
+  noGap(H, L);
+});
+row('Ixhel: no opponent at three poison: nobody exiles', (H, a, d, e, L) => {
+  H.put(a + ':Ixhel, Scion of Atraxa'); H.G(d).you.poison = 2;
+  const ex0 = [H.z(d, 'exile').length, H.z(e, 'exile').length];
+  H.turn(a, {});
+  check(L + ': no exile', H.z(d, 'exile').length === ex0[0] && H.z(e, 'exile').length === ex0[1], [H.z(d, 'exile'), H.z(e, 'exile')]);
+  noGap(H, L);
+});
+// -- Sleep: "Tap all creatures target player controls. Those creatures don't untap during that player's next untap step." --
+row('Sleep: d\'s creatures tapped and stay tapped through d\'s next untap step, untap the one after; e and a untouched', (H, a, d, e, L) => {
+  H.put(d + ':Hill Giant'); H.put(d + ':Ornithopter'); H.put(e + ':Hill Giant'); H.put(a + ':Ornithopter');
+  H.cast(a + ':Sleep', { aim: 'player:' + d });
+  const tp = s => H.G(s).bf.filter(o => o.def.isCreature || /Giant|Ornithopter/.test(o.def.name)).filter(o => /Hill Giant|Ornithopter/.test(o.def.name)).map(o => !!o.tapped);
+  check(L + ': d\'s two creatures tapped', tp(d).length === 2 && tp(d).every(Boolean), tp(d));
+  check(L + ': e\'s and a\'s creatures untapped', tp(e).every(x => !x) && tp(a).every(x => !x), [tp(e), tp(a)]);
+  H.turn(d, {});
+  check(L + ': still tapped after d\'s next turn', tp(d).every(Boolean), tp(d));
+  H.turn(d, {});
+  check(L + ': untapped in the untap step after that', tp(d).every(x => !x), tp(d));
+  noGap(H, L);
+});
+// -- Gaea's Touch: "{0}: You may put a basic Forest card from your hand onto the battlefield. Activate only as a sorcery and only
+//    once each turn." --
+row('Gaea\'s Touch: a basic Forest from hand onto the battlefield once in a main phase; not twice; not on another seat\'s turn', (H, a, d, e, L) => {
+  H.put(a + ':Gaea\'s Touch'); const g = H.G(a);
+  for (const nm of ['Forest']) { const o = H.find(a + ':' + nm, ['library']); if (o) { g.you.library.splice(g.you.library.indexOf(o), 1); g.you.hand.push(o); o.zone = 'hand'; } }
+  const f0 = g.bf.filter(o => o.def.name === 'Forest').length, inHand = () => g.you.hand.filter(o => o.def.name === 'Forest').length;
+  check(L + ': a Forest in hand', inHand() >= 1, H.z(a, 'hand'));
+  H.G(d).phase = 'main1'; H.t.active = H.G(d); H.t.stack.length = 0;
+  check(L + ': not activatable on d\'s turn', H.activate(a + ':Gaea\'s Touch', 0, { keepTurn: true }) === null);
+  g.phase = 'main1';
+  check(L + ': activated in a\'s main phase', H.activate(a + ':Gaea\'s Touch', 0) === true);
+  check(L + ': one Forest more on the battlefield', g.bf.filter(o => o.def.name === 'Forest').length === f0 + 1, H.bf(a));
+  check(L + ': not a second time this turn', H.activate(a + ':Gaea\'s Touch', 0) === null);
+  noGap(H, L);
+});
+// -- Hotshot Mechanic (2/1): "This creature crews Vehicles as though its power were 2 greater." --
+row('Hotshot Mechanic: power stays 2; crews 4, so it crews Skysovereign (crew 3) alone; d\'s Mechanic does not help a', (H, a, d, e, L) => {
+  H.put(a + ':Hotshot Mechanic'); H.put(a + ':Skysovereign, Consul Flagship'); H.put(d + ':Hotshot Mechanic');
+  const g = H.G(a), m = g.bf.find(o => o.def.name === 'Hotshot Mechanic'), v = g.bf.find(o => o.def.name === 'Skysovereign, Consul Flagship');
+  check(L + ': its power is 2 (no pump)', g.chars(m).power === 2, g.chars(m).power);
+  check(L + ': crew power 4', g.crewPower(m) === 4, g.crewPower(m));
+  const dm = H.G(d).bf.find(o => o.def.name === 'Hotshot Mechanic');
+  check(L + ': d\'s Mechanic power 2 too', H.G(d).chars(dm).power === 2);
+  check(L + ': it crews the Vehicle alone', !!g.crew(v, [m]) && g.isCreature(v), g.isCreature(v));
+  check(L + ': the Mechanic is tapped', !!m.tapped);
+  noGap(H, L);
+});
+
+console.log(`sim-part-t211: ${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

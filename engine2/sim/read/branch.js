@@ -80,6 +80,11 @@ function turnWhen(once, h, raw) {
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage']);   // T55
 const READ = [
+  // T211: "Activate only as a sorcery and only once each turn." filed as the effect's condition (Gaea's Touch): timing words
+  // read/activated.js reads into rd.t (sorcery / onceTurn) and Game#activatable enforces; as a condition it holds (act_timing)
+  // T211: the crew bonus's own words filed as the condition of its +N/+0 pump (Hotshot Mechanic): read/pump.js crewBonus is it
+  [/^crews vehicles(?: and saddles mounts)? as though its power were \d+ greater$/, () => ({ k: 'act_timing' })],
+  [/^activate only (?:as a sorcery|as an instant|once each turn)(?: and only (?:as a sorcery|once each turn))*\.?$/, () => ({ k: 'act_timing' })],
   // T174: "If the {1}{B} cost was paid" (the Masteries): the spell was cast for that alternative cost (Game#cast obj.altPaid)
   [/^if the ((?:\{[^}]+\})+) cost was paid$/, m => ({ k: 'alt_paid', cost: m[1] })],
   // T174: "If it's a creature card that shares a creature type with a creature you control" (Descendants' Path: the card revealed;

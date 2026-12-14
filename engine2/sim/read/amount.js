@@ -37,7 +37,7 @@ function core(w) {
   for (let i = 0; i < 3; i++) {
     const s0 = s;
     s = s.replace(/^x,? (?:where x is |x is )/, '').replace(/^x, (?=the |for each )/, '').replace(/^where x is /, '').replace(/^x is /, '')
-      .replace(/^\{\d+\} less to cast (?=for each )/, '')   // P35b: a cost reduction's "{1} less to cast for each …" (the reduction's own per)
+      .replace(/^\{\d+\} less to cast (?=for each )/, '').replace(/^\{\d+\} less (?=for each )/, '')   /* T212: '{1} less for each …' (Fast Forward) */   // P35b: a cost reduction's "{1} less to cast for each …" (the reduction's own per)
       .replace(/^(?:damage|life|counters?|cards?) equal to /, '').replace(/^equal to /, '').replace(/^a number of [a-z +/-]+? equal to /, '');
     if (s === s0) break;
   }
@@ -156,6 +156,17 @@ function family(s) {
   // by the delayed trigger, ctx.exiled), N each
   if ((m = /^(\d+|one|two|three|four|five) damage to each opponent for each of those cards that are still exiled$/.exec(s))) return { what: 'stillExiled', per: num(m[1]) };   // T6: "Add one mana of any of the exiled cards' colors" (Pit of Offerings: the colour is read/add_mana.js 'imprinted')
   if ((m = /^up to (\d+|one|two|three|four|five|six|seven|eight|nine|ten)$/.exec(s))) return { what: 'fixed', value: num(m[1]), upTo: true };   // the most; the effect's own reader decides the choice
+  // T212: "that amount [of damage / life]" (Fear of Burning Alive), "that excess damage" (Fall of Cair Andros: damage-events.js gives
+  // an excess trigger the excess as its amount), "the amount of damage dealt" (Kotis: the combat-damage event's amount)
+  if (/^that amount(?: of (?:damage|life))?$|^that excess damage$|^the amount of damage dealt$/.test(s)) return { what: 'carry' };
+  // T212: counters players have: "for each experience counter you have" (Atreus), "the total number of rad counters among players" (Vault 12)
+  if ((m = /^(?:for each|the number of) ([a-z]+) counters? you have$/.exec(s)) && m[1] !== 'poison') return { what: 'pctr', kind: m[1], whose: 'you', t22: true };
+  if ((m = /^the (?:total )?number of ([a-z]+) counters among (?:all )?players$/.exec(s))) return { what: 'pctr', kind: m[1], whose: 'all', t22: true };
+  // T212: "your speed" (702.179: Game#speed, 0 with no speed)
+  if (/^your speed$/.test(s)) return { what: 'speed', t22: true };
+  // T212: "the number of attacking Zombies" (Varina: "whenever you attack with one or more Zombies"): the attacking creatures of that
+  // subtype, any player's (only the attacking player's creatures attack in a combat)
+  if ((m = /^the number of attacking ([a-z]+?)s?$/.exec(s)) && !/^(?:creature|permanent|token|card)$/.test(m[1])) return { what: 'count', count: 'attackingSub', sub: m[1] === 'zombie' ? 'zombie' : m[1], t22: true };
   if (/^(?:up to )?that (?:many|much)(?: [a-z+/ -]+)?$|^that damage$|^the (?:damage|life) (?:dealt|lost|gained|prevented) this way$|^(?:the )?damage dealt this way$/.test(s)) return { what: 'carry' };
   // T6: "where X is the amount of damage those creatures dealt to that player" (Quartzwood Crasher: "whenever one or more creatures
   // you control with trample deal combat damage to a player"): the event's own amount (damage-events.js: those creatures' sum, per player)
@@ -248,7 +259,7 @@ function family(s) {
   if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness|mana value) (?:among|of) (.+)$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: m[3] };
   if ((m = /^(your|their|that player'?s) life(?: total)?$/.exec(s))) return { what: 'life', whose: m[1] === 'your' ? 'you' : 'player' };
   if ((m = /^(?:for each|each|the number of) (?:([a-z+/0-9-]+) )?counters? removed this way$/.exec(s))) return { what: 'carry', step: 'counters_removed', kind: m[1] || null };
-  if ((m = /^(?:for each|the number of|all|all the) (?:([a-z+/0-9-]+) )?counters? on (it|this [a-z]+|~)$/.exec(s)) || (m = /^()([a-z+/0-9-]+) counters? on (this [a-z]+|~)$/.exec(s))) { const k = m[2] && m[1] === '' ? m[2] : m[1]; return { what: 'count', count: 'counters', of: 'self', kind: k && k !== 'counter' ? k : null, lki: true }; }
+  if ((m = /^(?:for each|the number of|(?:the )?amount of|all|all the) (?:([a-z+/0-9-]+) )?counters? on (it|this [a-z]+|~)$/.exec(s)) || (m = /^()([a-z+/0-9-]+) counters? on (this [a-z]+|~)$/.exec(s))) { const k = m[2] && m[1] === '' ? m[2] : m[1]; return { what: 'count', count: 'counters', of: 'self', kind: k && k !== 'counter' ? k : null, lki: true }; }
   if (/^(?:(?:x, where x is )?the number of |for each )?creatures? in your party$|^in your party$/.test(s)) return { what: 'count', count: 'party', whose: 'you' };   // P35b: 700.8 (Cleric, Rogue, Warrior, Wizard: one each)
   { const dw = /^for each (creature|permanent|artifact|land|enchantment|planeswalker|nonland permanent) (destroyed|exiled|sacrificed) this way$/.exec(s); if (dw) return { what: 'count', count: 'step', step: 'removed', noun: dw[1], verb: dw[2] }; }   // P35b: what the step before it removed (ctx.removedAll)
   // P35e: what the step before it did, by its own record: discarded (ctx.discarded), tapped (ctx.tappedWay) (revealed / exiled /
@@ -302,6 +313,7 @@ function readOf(n) {
     const of = n.of || {};
     { const fc = of.text && family(core(of.text)); if (fc && fc.what === 'count' && fc.count === 'counters' && fc.of === 'self') return Object.assign(fc, { words: of.text }); }   // "ribbon counters on this creature" filed as a count
     { const mf = of.text && /^the number of counters on /i.test(String(of.text).trim()) ? moreFamily(core(of.text)) : null; if (mf && mf.count === 'counters') return Object.assign(mf, { words: of.text }); }   // T47: 'the number of counters on Bebop' filed as a count
+    { const pc = of.text && /\bcounters? you have$/i.test(String(of.text).trim()) ? family(core('for each ' + String(of.text).trim().toLowerCase())) : null; if (pc && pc.what === 'pctr') return Object.assign(pc, { words: of.text }); }   // T212: 'experience counter you have' filed as a count (Atreus)
     if (/^differently named lands you control$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'namedLands', whose: 'you', words: of.text };   // T25: All-Fates Scroll (filter.js quantity)
     // P35c: "each opponent who can't discard a card" filed as a count: the players the step before found unable (ctx.couldntDiscardWho / couldntWho)
     if (/^(?:each )?(?:opponents?|players?) who can'?t\b/i.test(String(of.text || '').trim())) return { what: 'carry', step: 'couldnt', words: of.text };
@@ -314,7 +326,7 @@ function readOf(n) {
     // turn"): the turn's own record (count 'turn', every player's creatures)
     // T110: 'died under your control this turn' filed with types ['creature'] (Body Count): the type is the noun of the words
     { const t1 = of.text && (of.types || []).length === 1 && /^(?:died|left the battlefield|sacrificed)\b.*\bthis turn$/i.test(String(of.text).trim()) ? turnTally(core('for each ' + of.types[0] + ' that ' + String(of.text).trim().toLowerCase())) : null; if (t1 && (t1.whose !== 'you' || of.controller === 'you')) return Object.assign(t1, { words: of.text, t6: true }); }
-    { const ft = of.text && /\bthis turn$/i.test(String(of.text).trim()) && !(of.types || []).length ? turnTally(core('for each ' + String(of.text).trim().toLowerCase())) : null; if (ft) return Object.assign(ft, { words: of.text, t6: true }); }
+    { const ft = of.text && /\bthis turn$/i.test(String(of.text).trim()) && (!(of.types || []).length || /\bspells? you'?ve cast this turn$/i.test(String(of.text).trim())) ?   /* (T212: 'other instant and sorcery spell you've cast this turn' filed with its types: Lock and Load) */ turnTally(core('for each ' + String(of.text).trim().toLowerCase())) : null; if (ft) return Object.assign(ft, { words: of.text, t6: true }); }
     // T6: 'that many' filed as a count (Elder Brain: "exile all cards from that player's hand, then they draw that many cards"): the step before's number
     if (/^that many$/i.test(String(of.text || '').trim())) return { what: 'carry', words: of.text, t6: true };
     // T6: 'target opponent, damage dealt this turn' (Knollspine Dragon): that opponent, a target of its own (effects.js
