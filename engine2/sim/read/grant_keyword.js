@@ -253,7 +253,7 @@ function read(e, a, def) {
         const ws = rd.spellType.replace(/ spells and /g, ' and ').split(' and ').map(w => w.trim());
         const SUBS = new Set(require('../subtypes.json').map(x => String(x).toLowerCase()));
         const ok = w => ['creature', 'noncreature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'colorless', 'historic', 'legendary'].includes(w) || SUBS.has(w);
-        if (ws.length > 1 && ws.every(ok)) { rd.spellTypes = ws; rd.spellType = ws[0]; }
+        if (ws.length > 1 && ws.every(ok)) { rd.spellTypes = ws; rd.spellType = ws[0]; rd.ownQual = true; }   // T230: the list is the subject, read here (Whirlwing Stormbrood: filter.js mark keeps it)
         else rd.unread = 'flash for these spells not read: ' + rd.spellType;
       }
       return (e.rd = rd);
@@ -533,6 +533,11 @@ function read(e, a, def) {
     // Infinite): read with that permission (read/play_from_zone.js st.flashRider, Game#flashOk); nothing on a permanent
     if (rd.kw === 'flash' && kind === 'static' && /\bfrom the top of your library\. if you cast a spell this way, you may cast it as though it had flash\.?$/.test(wl)) {
       rd.form = 'read_elsewhere'; rd.where = 'play_from_zone flashRider'; return (e.rd = rd); } }
+  // "enter as a copy of …, except it has changeling" (Omni-Changeling): the copy's exception (read/copy_permanent.js except.kw;
+  // effects.js exceptDef makes the copy every creature type, 702.73a)
+  if (rd.kw === 'changeling' && /\bas a copy of\b[^.]*,? except it has changeling\.?$/i.test(at.trim())) {
+    const line = at.split('\n').find(l => /\bas a copy of\b/i.test(l)) || at, cr = require('./copy_permanent').enterOf(line);
+    if (cr && !cr.unread && cr.except && (cr.except.kw || []).includes('changeling')) { rd.form = 'read_elsewhere'; rd.where = 'clone'; return (e.rd = rd); } }
   if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }

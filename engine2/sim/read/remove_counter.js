@@ -74,6 +74,9 @@ function readWords(s, e) {
   // T218: "remove a +1/+1 counter from each of two creatures you control" (Dyadrine): exactly that many of its controller's
   // <noun>s that have such a counter, one from each; with fewer there is nothing to remove ("if you do" fails) ('own_n', rd.count)
   if ((m = new RegExp('^remove (?:a|an|one) ' + KIND + ' counter from each of (two|three|four) ([a-z]+?)s you control$').exec(s))) return { form: 'kind', from: 'own_n', kind: m[1], n: 1, count: num(m[2]), noun: m[3] };
+  // T224: "you may remove up to three stun counters from among all permanents" (Sensational Spider-Man): counters of that kind
+  // from any permanents on the battlefield, up to n in all, the ability's controller choosing which ('among')
+  if ((m = new RegExp('^remove up to ' + NW + ' ' + KIND + ' counters from among all permanents$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'among', kind: m[2], n: num(m[1]), upTo: true };
   return null;
 }
 

@@ -1778,6 +1778,7 @@ const REGEN_WORD = /\bregenerat/i;
 function regenEffects(effs, out) { for (const e of effs || []) { if (!e || typeof e !== 'object') continue; out.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) regenEffects([].concat(e[k]), out); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) regenEffects([].concat(o), out); } return out; }
 function regenRead(e, a, def) {
   if (e.op === 'regenerate' && !e.rd) require('./regenerate').read(e, a, def);
+  if (e.op === 'grant_keyword' && !e.rd) require('./grant_keyword').read(e, a, def);   // T213: read before the grant reader ran (Dimir House Guard)
   const rd = e.rd;
   if (e.op === 'regenerate') return rd && !rd.unread ? 'yes' : 'no';
   if (e.op === 'grant_keyword' && rd && rd.form === 'regenerate') return 'yes';

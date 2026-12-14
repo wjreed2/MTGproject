@@ -26,6 +26,9 @@ function readWords(s, e) {
   // T42: "After that turn, that player takes an extra turn." (Emrakul, the Promised End): after the turn of theirs an earlier
   // effect of the same ability controls (OPS.extra_turn: ctx.turnCtl, Table#_ctlTurn)
   if (/^after that turn, that player takes an extra turn$/.test(s)) return { form: 'after_control', who: 'that', n: 1 };
+  // T224: "For each five counters removed this way, take an extra turn after this one" (Sage of Hours): the counters the
+  // ability's remove-counter cost really removed (ctx.removedCounters), one turn per whole five
+  if ((m = /^for each (two|three|four|five|six|ten) counters removed this way, take an extra turn after this one$/.exec(s))) return { form: 'turn', who: 'you', n: 'removedPer', per: num(m[1]) };
   if ((m = /^(?:(you|target player|target opponent) )?takes? (an|one|two|three|four|five|\d+) extra turns? after this one(?: for each .+)?$/.exec(s))) {
     const who = !m[1] || m[1] === 'you' ? 'you' : m[1] === 'target player' ? 'target_player' : 'target_opponent';
     if (/ for each /.test(s)) return null;   // counted from coin flips / counters removed: those parts' words
