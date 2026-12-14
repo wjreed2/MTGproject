@@ -533,7 +533,8 @@ class Game {
       if (rd.selfOnlyIf && obj === src && !F.hasSub(this, src, rd.selfOnlyIf)) continue;     // "Skeletons … and other Zombies …"
       let pt;
       if (rd.xs) { pt = PUMP.twoValues(this, rd, ctx, obj, ch.toughness + plusT); if (!pt) continue; }
-      else { let k = 0; if (rd.amount) { k = F.quantity(this, rd.n || e.n, ctx, null); if (k == null || !Number.isFinite(k)) continue; } pt = PUMP.amounts(rd, k); }
+      // (T249 rd.nOnObj: read/pump.js, "… for each +1/+1 counter on it" counted on each creature the static covers)
+      else { let k = 0; if (rd.amount) { k = F.quantity(this, rd.n || e.n, rd.nOnObj ? Object.assign({}, ctx, { src: obj }) : ctx, null); if (k == null || !Number.isFinite(k)) continue; } pt = PUMP.amounts(rd, k); }
       ch.power += pt.p; ch.toughness += pt.t;
     }
     ch.power += plusP; ch.toughness += plusT;
