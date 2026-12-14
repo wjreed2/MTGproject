@@ -231,7 +231,7 @@ const READ = [
   // (Hungering Yeti); "if you control a permanent with flash" (Mutual Destruction)
   [/^if an opponent has cast an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? spell this turn$/, m => ({ k: 'opp_cast_colour', cols: [m[1], m[2]].filter(Boolean).map(c => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c]) })],
   [/^if you control an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? permanent$/, m => ({ k: 'control_colour', cols: [m[1], m[2]].filter(Boolean).map(c => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c]) })],
-  [/^if you control an? (permanent|creature) with (flash|flying|haste|trample|deathtouch|lifelink|vigilance|reach|menace|defender)$/, m => ({ k: 'control_kw', what: m[1], kw: m[2] })],
+  [/^if you control an? (permanent|creature) with (flash|flying|haste|trample|deathtouch|lifelink|vigilance|reach|menace|defender|first strike|double strike|hexproof|indestructible|shroud|fear|intimidate)$/, m => ({ k: 'control_kw', what: m[1], kw: m[2] })],
   // P29: "if {S} of any of that spell's colors was spent to cast it" (Boreal Outrider): a snow source's mana of one of its colours
   [/^if \{s\} of any of (?:that spell'?s|its) colou?rs was spent to cast (?:it|that spell|this spell)$/, () => ({ k: 'snow_spent' })],
   [/^if \{s\} was spent to cast (?:it|that spell|this spell)$/, () => ({ k: 'snow_spent', any: true })],   // Berg Strider: any snow mana
@@ -863,6 +863,9 @@ const READ_TAIL = [
   [/^if you discarded a card this turn$/, () => ({ k: 'turn', what: 'you_discarded' })],
   [/^if you didn'?t play a land this turn$/, () => ({ k: 'turn', what: 'land_played', neg: true })],
   [/^if this creature was dealt damage this turn$/, () => ({ k: 'turn', what: 'hurt', who: 'self' })],
+  // T300 (Hawkeye, Avenging Archer): "if <this creature / its name> dealt damage to it this turn" about the event's creature (Game hurtBy;
+  // filter.js checks the name is the source's own, else a gap)
+  [/^if (this creature|~|[a-z][a-z' ,-]*?) dealt damage to (?:it|that creature) this turn$/, m => ({ k: 'turn', what: 'hurt_by', who: m[1] })],
   [/^if no creatures died this turn$/, () => ({ k: 'turn', what: 'died', n: 1, neg: true })],
   [/^if you were dealt (\w+) or more damage this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'you_hurt', n: num(m[1]) })],
   [/^if you gained (or|and) lost life this turn$/, m => ({ k: 'turn', what: 'gain_loss', both: m[1] === 'and' })],
@@ -1222,7 +1225,7 @@ const FLOW = [
   [/^when you (?:next cast an?|cast your next) ([a-z]+)(?: or ([a-z]+))? spell this turn$/i, true],   // 24 (effects.js)
   [/^at the beginning of (the|your) next (end step|upkeep)$/i, true],   // 25 (effects.js)
   [/^if that'?s another creature$/i, true],   // 26 (effects.js)
-  [/^when that creature dies this turn$/i, true],   // 27 (effects.js)
+  [/^when (?:that creature|target creature(?: other than (?:this creature|~))?) dies this turn$/i, true],   // 27 (effects.js; T300: "target creature [other than this creature]", Adarkar Valkyrie)
   [/^if (?:that|the) spell is countered this way$/i, true],   // 28 (effects.js; T171: "the spell", Delay)
   [/^at end of combat$/i, true],   // 29 (effects.js)
   [/^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep)$/i, true],   // 30 (effects.js)
@@ -1548,7 +1551,7 @@ function unlessPick(text) {
   const t = lc(text).trim().replace(/[.,]$/, '');
   const NUM = w => (w === 'a' || w === 'an' || w === 'another' ? 1 : num(w));
   const kind = w => { const x = w === 'plains' ? w : w.replace(/s$/, '');   // (T27: Karoo's "untapped Plains")
-  if (['land', 'creature', 'artifact', 'enchantment', 'permanent'].includes(x)) return { type: x }; if (require('./filter').isSub(x)) return { sub: x }; return null; };
+  if (['land', 'creature', 'artifact', 'enchantment', 'permanent'].includes(x)) return { type: x }; if (x !== w && require('./filter').isSub(w) && !require('./filter').isSub(x)) return { sub: w }; if (require('./filter').isSub(x)) return { sub: x }; return null; };   // (T300: a subtype that ends in s, "a Pegasus": Sacred Mesa)
   let m;
   if ((m = /^unless you sacrifice (a|an|another|one|two|three|four|\d+) (untapped )?([a-z]+)$/.exec(t))) {
     const k = kind(m[3]), n = NUM(m[1]); if (!k || !n) return null;

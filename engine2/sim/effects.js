@@ -846,7 +846,7 @@ function announce(g, list, ctx) {
         // the effect's own target, a creature on the battlefield, chosen now (runList's whenDies takes it from ctx.picked)
         if (e.op === 'reanimate' && e.target && e.target.n_targets && e.target.object && e.condition && !!RB.flow(e.condition, 27) && (RR.read(e, ctx.ability || null, ctx.src && ctx.src.def) || {}).whenDies) {
           const f = Object.assign({}, e.target.object, { all: null });
-          chosen(g, e, ctx, () => { const cands = g.bf.filter(o => g.isCreature(o) && (!f.other || o !== ctx.src) && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx)); return cands.length ? (g.pilot.chooseOwnTargets(g, cands, 1, { op: 'reanimate', src: ctx.src }) || []).filter(o => cands.includes(o)).slice(0, 1) : []; });
+          chosen(g, e, ctx, () => { const cands = (f.controller === 'you' || !g.table ? [g] : g.table.games.filter(x => !x.eliminated)).flatMap(h => h.bf.filter(o => h.isCreature(o))).filter(o => (!f.other || o !== ctx.src) && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx));   /* (T300: any player's creature unless the words say yours: Adarkar Valkyrie) */ return cands.length ? (g.pilot.chooseOwnTargets(g, cands, 1, { op: 'reanimate', src: ctx.src }) || []).filter(o => cands.includes(o)).slice(0, 1) : []; });
           continue;
         }
         if (isThatCardBranch(e)) { const c = chooseThatCard(g, e, ctx); if (c) pin(g, ctx, e, [c]); else ctx.announced.add(e); continue; }
@@ -8220,6 +8220,11 @@ function exilePlayers0(g, e, ctx, whose) {
 function exileBy(g, e, ctx, rd) {
   const f = (e.target && e.target.object) || null;
   switch (rd.form) {
+    case 'gy_turn': {   // T300: Game#gyReplace exiles every card that would go to this player's graveyard for the rest of the turn
+      if (ctx.announcing) return false;
+      g.gyTurnKey = g.table ? g.table.turnId() : g.turnKey; g.gyTurnBy = ctx.src || null;
+      g.note(`    this turn, cards that would go to ${g.name}'s graveyard are exiled instead`); return true;
+    }
     case 'turn_instead': {
       // a replacement for the rest of this turn (614.1a, 611.2a): Game#move applies it. With `back`, what it exiled
       // returns under its owner's control at the next end step (a delayed trigger, 603.7).

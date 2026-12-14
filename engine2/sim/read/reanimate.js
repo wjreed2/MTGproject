@@ -369,6 +369,9 @@ function classify(e, rd, w, at, def, a) {
   { const pm = e.op === 'reanimate' && f && /\breturn this card and ((?:up to one other )?target (?:land|creature) card) from your graveyard to the battlefield( tapped)?(?:\.|$| activate)/.exec(at || '');
     if (pm && f.or_self && !f.types) w = 'return this card from your graveyard to the battlefield' + (pm[2] || '');
     else if (pm && e.target.n_targets && (f.types || []).length === 1 && pm[1].endsWith((f.types[0]) + ' card') && (!/up to one other/.test(pm[1]) || (e.target.up_to && f.other))) w = 'return ' + pm[1] + ' from your graveyard to the battlefield' + (pm[2] || ''); }
+  // T300 (Adarkar Valkyrie): the data's condition "When target creature [other than this creature] dies this turn" with "return that
+  // card to the battlefield" as the words: the same delayed trigger (RB.flow 27) on the effect's own target (effects.js announce)
+  if (!rd.whenDies && e.condition && /^when target creature(?: other than (?:this creature|~))? dies this turn$/i.test(String(e.condition.text || '').trim()) && /^return (?:it|that card) to the battlefield\b/.test(w) && e.target && e.target.n_targets && e.target.object) rd.whenDies = true;
   const why = grammar(rd, w);
   if (rd.toWords && rd.toWords !== 'shuffle' && rd.toWords !== 'bottom' && rd.toWords !== to && !(to === 'library' && rd.toWords === 'library')) {
     // the words say where it goes; the data's zone_to disagrees (a misfiled hand/battlefield): the words win

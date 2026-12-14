@@ -698,7 +698,7 @@ function castOptions(def, entry) {
       const n = +m[1], acost = m[2].toUpperCase();
       alt.cost = alt.cost || acost;
       // the IR's own reading of the awaken clause ("If you cast this spell for {5}{B}{B}, also put four +1/+1 counters …")
-      const aw = e => { const c = String((e.condition && e.condition.text) || ''); return /awaken/i.test(c) || (/^if you cast this spell for (\{|its awaken)/i.test(c)) || /\+1\/\+1 counters on target land you control/i.test(String(e.text || '')); };
+      const aw = awakenClause;
       const strip = list => (list || []).filter(e => !aw(e)).map(e => (e.sub ? Object.assign({}, e, { sub: strip(e.sub) }) : e));
       def.statics = def.statics.filter(r => !/^awaken\b/i.test(String(r.a.text || '').trim())).map(r => (r.a.effects ? Object.assign({}, r, { a: Object.assign({}, r.a, { effects: strip(r.a.effects) }) }) : r));
       const eff = { op: 'awaken', n, target: { who: 'you', object: { types: ['land'], controller: 'you' }, n_targets: 1 }, text: `put ${n} +1/+1 counter${n === 1 ? '' : 's'} on target land you control and it becomes a 0/0 Elemental creature with haste. It's still a land.` };
@@ -707,6 +707,10 @@ function castOptions(def, entry) {
     } else def.optUnread = (def.optUnread || []).concat('awaken not read: ' + kp);
   }
 }
+
+/** The IR's own reading of an awaken clause ("If you cast this spell for {5}{B}{B}, also put four +1/+1 counters …"): the
+ *  keyword's record (def.awakenDef, OPS.awaken) does it; the card lock reads the same test (T300: Ruinous Path). */
+function awakenClause(e) { const c = String((e && e.condition && e.condition.text) || ''); return /awaken/i.test(c) || (/^if you cast this spell for (\{|its awaken)/i.test(c)) || /\+1\/\+1 counters on target land you control/i.test(String((e && e.text) || '')); }
 
 /** Deep copy of IR effect data (plain objects and arrays; anything else kept as it is). */
 function cloneIR(x) {
@@ -1718,4 +1722,4 @@ function tokenDef(spec) {
   return def;
 }
 
-module.exports = { everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };
+module.exports = { awakenClause, everyType, keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };

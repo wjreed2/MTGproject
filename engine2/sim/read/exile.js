@@ -166,6 +166,10 @@ function classify(e, rd, w, at, def, a) {
   // a replacement for the rest of the turn, made by a spell (Cosmic Intervention, 614.1a + 611.2a): what it catches is read
   // here; the effect runs once, as the spell resolves, and the move (Game#move) applies it. `back`: "return it … at the
   // beginning of the next end step" follows (walkAbility gives that clause to this one).
+  // T300 (Magus of the Will, Forgotten Cellar): an ability's "If a card would be put into your graveyard from anywhere this turn,
+  // exile that card instead": the same rest-of-turn replacement a spell makes (Yawgmoth's Will, read/replacement.js gy_turn), set as
+  // this effect resolves (effects.js exileBy 'gy_turn': Game#gyReplace gyTurnKey). The data's condition is these words.
+  if (/^if a card would be put into your graveyard from anywhere this turn, exile (?:that card|it) instead$/.test(w) && (!cond || /^if a card would be put into your graveyard from anywhere this turn$/.test(cond))) return set('gy_turn', { condRead: true });
   { const m = /\binstead\b/.test(w) && /^if an? (permanent|creature) (you control )?would (?:die|be put into a graveyard from the battlefield) this turn, exile it instead$/.exec(w);
     if (m) return set('turn_instead', { what: m[1], yours: !!m[2] }); }
   if (/\binstead\b/.test(w) && /\bwould (?:die|be put into|leave)\b/.test(w + ' ' + cond)) return set('replace');
