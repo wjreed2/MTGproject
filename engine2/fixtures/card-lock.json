@@ -464,10 +464,6 @@
      "the engine can't yet do: If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller.",
      "the engine can't yet do: Prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control. If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature. If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller."
     ],
-    "Cut a Deal": [
-     "the deck check never saw this work: Each opponent draws a card, then you draw a card for each opponent who drew a card this way.",
-     "the engine can't yet do: Each opponent draws a card, then you draw a card for each opponent who drew a card this way."
-    ],
     "Deflecting Palm": [
      "the deck check never saw this work: If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller.",
      "the deck check never saw this work: The next time a source of your choice would deal damage to you this turn, prevent that damage."
@@ -1955,9 +1951,6 @@
     "Jazal Goldmane": [
      "the deck check never saw this work: {3}{W}{W}: Attacking creatures you control get +X/+X until end of turn, where X is the number of attacking creatures."
     ],
-    "Mage's Attendant": [
-     "the deck check never saw this work: When this creature enters, create a 1/1 blue Wizard creature token with \"{1}, Sacrifice this token: Counter target noncreature spell unless its controller pays {1}.\""
-    ],
     "Magus of the Balance": [
      "the deck check never saw this work: Players discard cards and sacrifice creatures the same way.",
      "the deck check never saw this work: {4}{W}, {T}, Sacrifice this creature: Each player chooses a number of lands they control equal to the number of lands controlled by the player who controls the fewest, then sacrifices the rest.",
@@ -2098,10 +2091,6 @@
     "Replicating Ring": [
      "the deck check never saw this work: Then if it has eight or more night counters on it, remove all of them and create eight colorless snow artifact tokens named Replicated Ring with \"{T}: Add one mana of any color.\""
     ],
-    "Return to Dust": [
-     "the deck check never saw this work: Exile target artifact or enchantment.",
-     "the deck check never saw this work: If you cast this spell during your main phase, you may exile up to one other target artifact or enchantment."
-    ],
     "Stoic Farmer": [
      "the deck check never saw this work: If an opponent controls more lands than you, put it onto the battlefield tapped."
     ],
@@ -2239,10 +2228,6 @@
     ],
     "Old One Eye": [
      "the deck check never saw this work: Fast Healing — At the beginning of your first main phase, you may discard two cards."
-    ],
-    "Ravener": [
-     "the deck check never saw this work: When this creature enters, target creature attacks target opponent this turn if able.",
-     "the engine can't yet do: When this creature enters, target creature attacks target opponent this turn if able."
     ],
     "The First Tyrannic War": [
      "the deck check never saw this work: I — You may put a creature card from your hand onto the battlefield.",
