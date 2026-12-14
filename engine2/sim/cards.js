@@ -854,6 +854,12 @@ function finishDef(def) {
     // Boxer): you expend N as you spend your Nth total mana to cast spells in a turn: a cast_spell trigger (read/trigger_cast_spell.js
     // rd.expend, Game#cast evt.expend), whose restating condition that reader claims.
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'gains_ability_word_bonus' && /^whenever you expend \d+, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'cast_spell', subject: null, controller_scope: 'you', rdAwb: undefined });
+    // T243: "When you have 30 or more life, flip Rune-Tail." filed under lifegain (Rune-Tail, Kitsune Ascendant): a state
+    // trigger (603.8; state-triggers.js "you have N or more / less life"), not a life-gain event
+    if (a.kind === 'triggered' && a.trigger && ['lifegain', 'lifeloss', 'life'].includes(a.trigger.event) && /^when you have \w+ or (?:more|less) life, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
+    // T243: "Whenever you win a coin flip, …" filed under counter_placed (Chance Encounter): the coin-flip event
+    // (read/trigger_state_trigger.js form 'coin'), not a counter
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'counter_placed' && /^whenever (?:you|a player) wins? a coin flip, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
     // T149: "Whenever one or more <type> cards leave your graveyard ..." filed as ltb (Thran Vigil, Dredger's Insight): a card
     // leaving a graveyard is the leaves_graveyard event (read/trigger_leaves_graveyard.js), not a permanent leaving the battlefield
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'ltb' && /^whenever (?:one or more|an?) [a-z/ ]*cards? leaves? (?:your|an opponent's) graveyard\b/i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'leaves_graveyard', subject: null });

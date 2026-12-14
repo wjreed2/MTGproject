@@ -1622,6 +1622,7 @@ function evalRd(g, rd, ctx, src) {
     case 'self_cdmg': { if (!src) return undefined; const k = g.table ? g.table.turnId() : g.turnKey; return !!(src.cdmgTo && src.cdmgTo.key === k && src.cdmgTo.to.size); }
     case 'mv_cast': { const tk = g.table ? g.table.turnId() : g.turnKey; return (g.you.castLog || []).some(e => e.turn === tk && (e.mv || 0) >= rd.n); }
     case 'host_kw': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; return (h.home || g).hasKw(h, rd.kw); }
+    case 'self_on_creature': { if (!src) return undefined; const on = src.zone === 'battlefield' ? src.attachedTo : null; return !!on && on.zone === 'battlefield' && (on.home || g).isCreature(on); }
     case 'host_eq_on': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const on = h.attachedTo; return !!on && (on.home || g).isCreature(on); }
     case 'coalition': { const ls = g.bf.filter(o => o.def.isLand || o.def.types.has('land')), cs = g.bf.filter(o => g.isCreature(o)); return ['plains', 'island', 'swamp', 'mountain', 'forest'].every(s => ls.some(o => hasSub(g, o, s))) && ['W', 'U', 'B', 'R', 'G'].every(c => cs.some(o => (g.chars(o).colors || o.def.colors || []).includes(c))); }
     case 'cycled': { const tk = g.table ? g.table.turnId() : g.turnKey; return ((g.dTurn && g.dTurn.key === tk) ? g.dTurn.cycles : 0) >= rd.n; }

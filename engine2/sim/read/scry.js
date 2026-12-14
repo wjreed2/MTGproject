@@ -8,11 +8,13 @@
 //                      data's amount, filter.js quantity) and puts any number of them on the bottom in any order and the
 //                      rest on top in any order (scry), or into their graveyard and the rest on top in any order
 //                      (surveil). `may`: each such player chooses whether to (the person is asked)
+//          'arrange'   (T243) "look at the top N cards of your library, then put them back in any order": no scry; the
+//                      looker orders them on top (effects.js scryLike)
 //          'unread'    not understood (the handler records a gap and does nothing)
 //   unread  the words, when not understood
 //   key, words   what it was read from
 
-const { lc, listOf, assign } = require('./clauses');
+const { lc, listOf, assign, num } = require('./clauses');
 
 const SUBJ = { '': 'you', you: 'you', 'target player': 'target_player', 'target opponent': 'target_opponent', 'each player': 'each_player', 'each opponent': 'each_opponent', 'that player': 'that', they: 'that' };
 
@@ -46,7 +48,18 @@ function read(e, a, def) {
   const words = (vre.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
   const rd = { key, words, form: null };
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
-  let r = words ? readWords(words, op, e, a) : null;
+  // T243: "look at the top N / X cards of your library, then put them back in any order" filed as op scry (Sage Owl,
+  // Soothsaying): no scry (701.22: nothing goes to the bottom, no scry event); the looker orders them on top (401.4). form
+  // 'arrange' (effects.js scryLike, op scry only)
+  let m2 = null;
+  let r = op === 'scry' && /^(?:you may )?look at the top (?:\w+ cards|card) of your library,? (?:then )?put (?:them|it) back in any order$/.test(words)
+    ? { form: 'arrange', who: 'you', n: 'data', may: /^you may\b/.test(words) } : null;
+  // T243: "You may look at an additional two cards each time you surveil" (Enhanced Surveillance, a permanent's static): each
+  // surveil of its controller looks at that many more (701.25a: any number of them go to the graveyard, the rest back on top;
+  // looking at more never takes a choice away, so the AI and the person both take it). form 'more' (effects.js scryLike)
+  if (!r && op === 'surveil' && a && a.kind === 'static' && (m2 = /^you may look at an additional (\w+) cards? each time you surveil$/.exec(words)) && num(m2[1]))
+    r = { form: 'more', who: 'you', more: num(m2[1]), may: false };
+  if (!r) r = words ? readWords(words, op, e, a) : null;
   // no words of its own and none in the ability (an older IR effect): the data's fields only
   if (!r && !own && !(cl && vre.test(cl)) && (!e.target || e.target.who === 'you' || !e.target.who) && e.n && (e.n.kind === 'fixed' || e.n.kind === 'x')) r = { form: op, who: 'you', n: 'data', may: false, fieldsOnly: true };
   Object.assign(rd, r || { form: 'unread', unread: words || '(no words)' });

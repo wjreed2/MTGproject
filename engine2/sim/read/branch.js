@@ -819,6 +819,9 @@ const READ_TAIL = [
   [/^if you'?ve cast a spell with mana value (\w+) or greater this turn$/, m => (num(m[1]) == null ? null : { k: 'mv_cast', n: num(m[1]) })],   // Rhino, Barreling Brute
   [/^if enchanted creature has (flying|toxic|trample|deathtouch|lifelink|haste|vigilance|menace|reach|first strike|double strike|infect)$/, m => ({ k: 'host_kw', kw: m[1] })],   // Maze's Mantle
   [/^if enchanted equipment is attached to a creature$/, () => ({ k: 'host_eq_on' })],   // Artificer's Hex
+  // T243: "As long as this Equipment is attached to a creature" (Pact Weapon, Summoning Materia, Mirrormind Crown): the source
+  // itself is attached to a creature
+  [/^(?:if|as long as) (?:this (?:equipment|aura|artifact|permanent)|~) is attached to a creature$/, () => ({ k: 'self_on_creature' })],
   [/^(?:if|as long as) you(?:'ve| have)? lost life this turn$/, () => ({ k: 'turn', what: 'you_lost', n: 1 })],
   [/^if you discarded a card this turn$/, () => ({ k: 'turn', what: 'you_discarded' })],
   [/^if you didn'?t play a land this turn$/, () => ({ k: 'turn', what: 'land_played', neg: true })],

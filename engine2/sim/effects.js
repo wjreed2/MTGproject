@@ -8906,7 +8906,7 @@ function scryLike(g, e, ctx, away) {
   const rd = e.rd || RSC.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
   if (!rd) return false;
   if (rd.unread) return skip(g, ctx, e.op + ' not read: ' + rd.unread);
-  if (ctx.announcing) return false;
+  if (ctx.announcing || rd.form === 'more') return false;   // T243: 'more' is applied by each surveil (below)
   const seats = millSeats(g, e, ctx, rd);
   if (!seats) return skip(g, ctx, e.op + ': who, ' + rd.who);
   let any = false;
@@ -8917,8 +8917,19 @@ function scryLike(g, e, ctx, away) {
     if (n <= 0) continue;                                                     // scry 0: no scry event (701.22b)
     // T215: "If you would scry a number of cards, scry that many cards plus one instead" (Kenessos; read/replacement.js scryPlus):
     // each such permanent the scrying player controls applies once (616.1)
-    if (away === 'library') for (const o of h.bf) if (o.def.rdReps && o.def.rdReps.scryPlus && !o.neutered && !o.phasedOut) { n += o.def.rdReps.scryPlus; h.note(`    ${o.def.name}: scry ${n} instead`); }
+    if (away === 'library' && rd.form !== 'arrange') for (const o of h.bf) if (o.def.rdReps && o.def.rdReps.scryPlus && !o.neutered && !o.phasedOut) { n += o.def.rdReps.scryPlus; h.note(`    ${o.def.name}: scry ${n} instead`); }
     if (rd.may && h.pilot && h.pilot.chooseMay && ctx.mayAsked !== e && !h.pilot.chooseMay(h, ctx, (h === g ? '' : h.name + ': ') + rd.words)) continue;
+    // T243: "look at an additional N cards each time you surveil" (read/scry.js 'more'), each such permanent the surveilling
+    // player controls
+    if (away === 'graveyard') for (const o of h.bf) { if (o.neutered || o.phasedOut) continue;
+      for (const rec of o.def.statics || []) for (const x of ((rec && (rec.a || rec)).effects || [])) if (x && x.op === 'surveil' && x.rd && x.rd.form === 'more') { n += x.rd.more; h.note(`    ${o.def.name}: looks at ${x.rd.more} more`); } }
+    // T243 (read/scry.js 'arrange'): look at the top n and put them back in any order (401.4); not a scry, no scry event
+    if (rd.form === 'arrange') {
+      const cs = h.you.library.slice(0, n); if (!cs.length) continue;
+      const order = cs.length > 1 && h.pilot.chooseOrder ? h.pilot.chooseOrder(h, cs, 'library_top') || cs : cs;
+      h.you.library.splice(0, cs.length, ...[...new Set(order)].filter(o => cs.includes(o)).concat(cs.filter(o => !order.includes(o))));
+      h.note(`    looks at the top ${cs.length} card${cs.length === 1 ? '' : 's'} and puts them back in any order`); any = true; continue;
+    }
     const r = scryCards(h, n, away);
     h.emit('scry_or_surveil', Object.assign({ kind: e.op, n, bottom: away === 'library' ? r.gone.length : 0, gone: r.gone.length }, away === 'library' && r.gone.length ? { amount: r.gone.length } : {}));   // T93: amount = the cards put on the bottom ("exile that many": The Temporal Anchor, the only "that many" scry trigger)
     if (h !== g && h.flush) h.flush();
