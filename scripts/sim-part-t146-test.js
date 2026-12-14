@@ -212,6 +212,19 @@ for (const [c0, target] of [[2, 1], [3, 2]]) {
   else check('three counters: Divination is discarded and not cast (hand empty)', div.zone === 'graveyard' && me.you.hand.length === 0, [div.zone, me.you.hand.map(x => x.def.name)]);
   check('no gap on Malcolm', !gaps(me, 'Malcolm, Alluring Scoundrel').length, gaps(me, 'Malcolm, Alluring Scoundrel'));
 }
+// T271: "the discarded card" is the card this ability discarded, never another card of the graveyard (the old reading cast the
+// graveyard's dearest spell: a Hill Giant already there)
+{
+  const { t, g, put } = pod([['Malcolm, Alluring Scoundrel', 'Divination', 'Hill Giant'], ['Hill Giant'], ['Hill Giant']]);
+  const [me] = g;
+  const mal = put(me, 'Malcolm, Alluring Scoundrel'); mal.counters = { chorus: 3 };
+  const hg = put(me, 'Hill Giant', 'graveyard');
+  for (const o of me.you.hand.slice()) me.move(o, 'library');
+  const div = putTop(me, 'Divination');
+  attackWith(t, me, [[mal, g[1]]]); resolveAll(t); me.flush();
+  check('four counters, Hill Giant already in the graveyard: the discarded Divination is cast (two cards drawn), the Giant stays in the graveyard', div.zone === 'graveyard' && me.you.hand.length === 2 && hg.zone === 'graveyard', [div.zone, hg.zone, me.you.hand.map(x => x.def.name)]);
+  check('no gap on Malcolm (Giant in the graveyard)', !gaps(me, 'Malcolm, Alluring Scoundrel').length, gaps(me, 'Malcolm, Alluring Scoundrel'));
+}
 const endStep = (t, g) => { t.active = g; g._phase && g._phase('end'); g.emit('end_step'); resolveAll(t); g.runAt(g.endStep); resolveAll(t); for (const x of t.games) x.flush(); };
 console.log('Phelia, Exuberant Shepherd ("Whenever Phelia attacks, exile up to one other target nonland permanent. At the beginning of the next end step, return that card to the battlefield under its owner\'s control. If it entered under your control, put a +1/+1 counter on Phelia")');
 for (const whose of [0, 1, 2]) {

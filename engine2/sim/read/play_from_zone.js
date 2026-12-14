@@ -17,7 +17,7 @@
 //     'gy_one_turn'   "you may cast a <kind> spell from your graveyard this turn" (Chainer): one card, later, this turn
 //     'gy_choose_cast' "Choose target … card in your graveyard. [If …,] you may cast that card" (Conduit): cast now, paid
 //     'cast_now'      cast during resolution (608.2g), `free` or for its cost: `pool` says which cards
-//                     ('last' the cards just exiled / revealed, 'hand', 'seen' (looked at), 'gy' your graveyard,
+//                     ('last' the cards just exiled / revealed, 'hand', 'seen' (looked at), 'gy' your graveyard, 'discarded' the card this ability discarded,
 //                     'opp_hand' that player's hand, 'opp_gy' an opponent's graveyard)
 //     'put'           put onto the battlefield (`pool` 'hand' | 'revealed' | 'land_hand_gy' | 'exiled_way'), `tapped`,
 //                     `k` / `upTo` / `anyNum`
@@ -420,6 +420,9 @@ function classify(e, rd, w, at, def, a) {
   }
   if (from === 'graveyard' && rd.free) {
     rd.form = 'cast_now'; rd.pool = 'gy'; rd.max = 1;
+    // T271: "you may cast the discarded card without paying its mana cost" (Malcolm, Alluring Scoundrel): only the card this
+    // ability discarded (ctx.discarded), never another card of the graveyard
+    if (/^you may cast (?:the discarded card|the card discarded this way|that discarded card)\b/.test(w)) rd.pool = 'discarded';
     rd.pwCap = /mana value less than or equal to (this creature'?s|its) power/.test(at);
     rd.exileAfter = /exile it instead|exile that card instead/.test(at);
     return;
