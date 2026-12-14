@@ -188,5 +188,60 @@ row('Brenard: a\'s Elves die: exiled, a 1/1 Food Golem copy that is 3/3 with tra
   noGap(H, L);
 });
 
+// -- Great Goblin, Foul-Hearted: "Whenever Great Goblin enters or attacks, amass Goblins 3. … Armies you control have trample." --
+row('Great Goblin: entering makes a 3/3 Goblin Army for a, with trample; d\'s creatures do not get trample', (H, a, d, e, L) => {
+  check(L + ': read', unreadOf(H.def('Great Goblin, Foul-Hearted')).length === 0);
+  H.put(a + ':Great Goblin, Foul-Hearted'); H.put(a + ':Memnite'); H.put(d + ':Memnite');
+  const g = H.G(a), army = g.bf.find(o => o.isToken);
+  check(L + ': one Army token for a, 3 counters', !!army && /Army/.test(army.def.name) && (army.counters || {})['+1/+1'] === 3, army && [army.def.name, army.counters]);
+  check(L + ': the Army has trample, Memnite and Great Goblin do not', !!army && g.chars(army).keywords.has('trample') && !H.kws(a + ':Memnite').includes('trample') && !H.kws(a + ':Great Goblin, Foul-Hearted').includes('trample'));
+  check(L + ': no Army for d or e; d\'s Memnite has no trample', !H.G(d).bf.some(o => o.isToken) && !H.G(e).bf.some(o => o.isToken) && !H.kws(d + ':Memnite').includes('trample'));
+  noGap(H, L);
+});
+
+// -- A target tax granted to a group (601.2f): Jubilant Skybonder ('Creatures you control with flying have "Spells your
+//    opponents cast that target this creature cost {2} more to cast."'), Callaphe ('Creatures and enchantments you control have
+//    "… this permanent cost {1} more …"') --
+const taxCast = (H, s, pool, pay) => { const g = H.G(s), b = H.find(s + ':Murder', ['hand']) || H.put(s + ':Murder', 'hand'); g.you.pool.length = 0; g.you.pool.push(...pool); g.pilot.wantsOptional = (gg, o, kind) => (kind === 'full_cost' ? (pay ? 1 : 0) : 0); b.targetIf = null; const i = g.castable(b, 'hand'); g.you.pool.length = 0; return { i, b }; };
+row('Jubilant Skybonder: d\'s Murder may not target a\'s flyers unless {2} more is paid; a\'s ground creature, e\'s flyer and a\'s own spells are free', (H, a, d, e, L) => {
+  check(L + ': read', unreadOf(H.def('Jubilant Skybonder')).length === 0 || unreadOf(H.def('Jubilant Skybonder')).every(w => /Spells your opponents/.test(w)));
+  H.put(a + ':Jubilant Skybonder'); H.put(a + ':Ornithopter'); H.put(a + ':Memnite'); H.put(e + ':Ornithopter');
+  const R = (s, n) => H.ref(s + ':' + n).o;
+  { const { i, b } = taxCast(H, d, ['B', 'B', 'C'], false);
+    check(L + ': {1}{B}{B} only: castable, the tax not paid', !!i && !i.fullCost);
+    const f = b.targetIf && b.targetIf.fits;
+    check(L + ': a\'s Skybonder and Ornithopter barred, a\'s Memnite and e\'s Ornithopter not', !!f && !f(R(a, 'Jubilant Skybonder')) && !f(R(a, 'Ornithopter')) && f(R(a, 'Memnite')) && f(R(e, 'Ornithopter'))); }
+  { const { i } = taxCast(H, d, ['B', 'B', 'C', 'C', 'C'], true);
+    check(L + ': {1}{B}{B} and {2}, the tax paid: cost {3}{B}{B}', !!i && i.fullCost && i.cost.generic === 3, i && [i.fullCost, i.cost]); }
+  { const { i, b } = taxCast(H, a, ['B', 'B', 'C'], false);
+    check(L + ': a\'s own Murder: no tax, nothing barred', !!i && !(b.targetIf && b.targetIf.tax)); }
+  noGap(H, L);
+});
+row('Callaphe: a\'s creatures and enchantments are barred to d\'s Murder without {1} more; d\'s own are not', (H, a, d, e, L) => {
+  check(L + ': read', unreadOf(H.def('Callaphe, Beloved of the Sea')).every(w => /Spells your opponents/.test(w)));
+  H.put(a + ':Callaphe, Beloved of the Sea'); H.put(a + ':Memnite'); H.put(d + ':Memnite');
+  const { i, b } = taxCast(H, d, ['B', 'B', 'C'], false), f = b.targetIf && b.targetIf.fits;
+  check(L + ': castable without the tax', !!i && !i.fullCost);
+  check(L + ': Callaphe and a\'s Memnite barred, d\'s Memnite not', !!f && !f(H.ref(a + ':Callaphe, Beloved of the Sea').o) && !f(H.ref(a + ':Memnite').o) && f(H.ref(d + ':Memnite').o));
+  const p = taxCast(H, d, ['B', 'B', 'C', 'C'], true);
+  check(L + ': the tax paid: cost {2}{B}{B}', !!p.i && p.i.fullCost && p.i.cost.generic === 2, p.i && p.i.cost);
+  noGap(H, L);
+});
+
+// -- Valley Questcaller: "Whenever one or more other Rabbits, Bats, Birds, and/or Mice you control enter, scry 1. Other Rabbits,
+//    Bats, Birds, and Mice you control get +1/+1." (the data left the head's tail in the scry's words) --
+row('Valley Questcaller: itself entering: no scry; a\'s Birds of Paradise: scry 1 once, 1/2; d\'s Birds: nothing, 0/1', (H, a, d, e, L) => {
+  check(L + ': read', unreadOf(H.def('Valley Questcaller')).length === 0);
+  const sc = () => H.log(/scry 1/, 400).length;
+  H.put(a + ':Valley Questcaller');
+  check(L + ': no scry for itself', sc() === 0, H.log(/scry/));
+  H.put(a + ':Birds of Paradise');
+  check(L + ': one scry after a Bird of a entered', sc() === 1, H.log(/scry/));
+  H.put(d + ':Birds of Paradise');
+  check(L + ': none for d\'s Bird', sc() === 1, H.log(/scry/));
+  check(L + ': a\'s Bird 1/2, d\'s 0/1', H.pt(a + ':Birds of Paradise') === '1/2' && H.pt(d + ':Birds of Paradise') === '0/1');
+  noGap(H, L);
+});
+
 console.log(`sim-part-t213: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

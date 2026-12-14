@@ -710,6 +710,16 @@ function readIncrease(e, a, def) {
   const locks = RS ? RS.locksIn(at || text) : [];
   { const q = a.kind === 'static' && TARGET_TAX.exec(trim(at || text)), aim = q && aimOf(q[1], def);
     if (aim) return { scope: 'target', who: 'opp', aim, n: q[2] ? +q[2] : 0, life: q[3] ? +q[3] : 0, kind: null }; }
+  // T213: the same tax granted to a group of your permanents ('Creatures you control with flying have "Spells your opponents cast
+  // that target this creature cost {2} more to cast."', Jubilant Skybonder; 'Creatures and enchantments you control have "…
+  // this permanent …"', Callaphe): each of them carries it, which is the tax on spells that target one of them (601.2f); the
+  // grant the data files it under is this reading's (rdBy)
+  { const q = a.kind === 'static' && /^((?:[a-z]+s)(?: and [a-z]+s)?) you control( with flying)? have ["“]spells your opponents cast that target this (?:creature|permanent) cost \{(\d+)\} more to cast\.?["”]\.?$/i.exec(trim(at));
+    const aim = q && aimOf('a ' + q[1].split(' and ').map(x => lc(x).replace(/s$/, '')).join(' or ') + ' you control' + (q[2] || ''), def);
+    if (aim && !aim.self && aim.types.length) {
+      for (const x of a.effects || []) if (x && x.op === 'grant_ability' && (x.sub || []).includes(e)) try { Object.defineProperty(x, 'rdBy', { value: 'cost_increase', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+      return { scope: 'target', who: 'opp', aim, n: +q[3], life: 0, kind: null };
+    } }
   // T188: "Abilities your opponents activate that target a Merfolk you control cost {2} more to activate." (Kopala, Warden of
   // Waves): the same tax on an opponent's activated ability (602.2b, 601.2f): Game#abilityTargetTax; unless it is paid the ability
   // may not target what it names (Game#activate obj.abTargetAvoid, filter.js matches)

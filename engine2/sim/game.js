@@ -9580,7 +9580,8 @@ function targetCostRecs(d) {
   if (!d) return [];
   if (Object.prototype.hasOwnProperty.call(d, '_tgtCostRecs')) return d._tgtCostRecs;
   const out = [];
-  for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+  // (T213: a tax the card grants to a group, filed inside the grant: read/cost.js marks the grant rdBy 'cost_increase')
+  for (const rec of d.statics || []) for (const e of ((rec.a && rec.a.effects) || []).flatMap(x => (x && x.op === 'grant_ability' && x.rdBy === 'cost_increase' ? x.sub || [] : [x]))) {
     if (!e || (e.op !== 'cost_increase' && e.op !== 'cost_reduction')) continue;
     const rd = RC.read(e, rec.a, d);
     if (rd && rd.scope === 'target') out.push({ rec, rd });
