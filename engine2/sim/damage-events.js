@@ -53,6 +53,7 @@ function instances(g, src, rec, batch) {
     const amount = rs.reduce((n, r) => n + (sp.excess ? r.excess : r.amount), 0);   // (excess: "that much" is the excess)
     if (sp.min != null && amount < sp.min) continue;
     if (sp.exact != null && amount !== sp.exact) continue;
+    if (sp.anyBy && !rs.some(r => sp.anyBy.test(g, src, srcSide(r)))) continue;   // T281: "if any of that damage was dealt by <a source>"
     const r0 = rs[0];
     // "it" / "that creature": the other object for a trigger about its own source ("whenever this creature deals damage
     // to a creature, destroy that creature"); the source for "a creature deals damage to you, destroy it"; the creature dealt

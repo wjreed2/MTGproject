@@ -213,6 +213,11 @@ function readRd(rec, def) {
   if (sp && later) { sp.later = later; sp.bound = bound; }
   if (!sp) return { unread: h.slice(0, 110) };
   if (pair) sp.pair = true;
+  // T281: "<recipients> are dealt [combat] damage, if any of that damage was dealt by <a source>" (Mindblade Render): an
+  // intervening if (603.4) over the same batch: the instance counts only when one of its records has such a source
+  { const c = lc(rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text).trim().replace(/[.,]$/, '');
+    const m = /^if any of that damage was dealt by (.+)$/.exec(c);
+    if (m && sp.form === 'recipient' && !sp.from) { const s = anySelector(m[1], def, 'from'); if (!s || s.player) return { unread: 'if any of that damage was dealt by ' + m[1] }; sp.anyBy = s; sp.condRead = true; return sp; } }
   if (condRead(rec, sp) || (sp.later && /\bthis (?:turn|combat)$/.test(lc(rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text).trim().replace(/[.,]$/, '')))) sp.condRead = true;     // otherwise a real condition ("if you have no cards in hand"): the condition part's
   return sp;
 }
