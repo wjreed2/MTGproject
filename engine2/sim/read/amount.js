@@ -489,14 +489,13 @@ function readOf(n) {
       return out;
     } }
   // T310: '<amount> or <amount>, whichever is greater' (Willowdusk, Essence Seer: life gained or lost this turn): the larger of the
-  // two when each is read by a family of its own, else unread
+  // two when each is read by a family of its own, else the older branches
   { const xm = /^(.+?) or (.+?),? whichever is greater$/.exec(s);
     if (xm && !/\b(?:plus|minus| or )\b/.test(xm[1]) && !/\b(?:plus|minus| or )\b/.test(xm[2])) {
       const parts = [xm[1], xm[2]].map(sumPart);
       const out = { what: 'sum', agg: 'max', parts, words };
       if (n.kind === 'x') { out.x = true; out.from = 'words'; }
-      if (parts.some(p => !p || p.unread)) out.unread = words;
-      return out;
+      if (!parts.some(p => !p || p.unread)) return out;   // (else the older branches below, as before: Prophet of the Scarab)
     } }
   // T85: "for each land you control and each land card in your graveyard" (Multani), "each other Zombie you control and each
   // Zombie card in your graveyard" (Unbreathing Horde): the sum of both counts (the older branches counted the first only);
