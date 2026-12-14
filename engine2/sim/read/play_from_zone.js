@@ -247,6 +247,7 @@ function classify(e, rd, w, at, def, a) {
   if (from === 'library' && to === 'battlefield') {
     rd.form = 'put'; rd.pool = 'revealed'; rd.tapped = /\bonto the battlefield tapped\b/.test(w);
     rd.hits = /^put (?:those cards|them) onto the battlefield\b/.test(w);
+    if (/^(?:then )?put any number of (?:those|them|the revealed)\b/.test(w)) rd.anyNum = true;   // T217: "Put any number of those permanent cards onto the battlefield" (Aurora Awakener): chosen, not all
     rd.shuffleRest = rd.hits && /, then shuffle the rest of the revealed cards into your library$/.test(w) || undefined;   // T97 (Kindred Summons)
     rd.that = /^(?:you may )?put that card onto the battlefield\b/.test(w);   // T20: the one card a reveal-until found (Songbirds' Blessing)
     rd.oneAmong = /\b(?:you may (?:reveal|put) )?(?:a|an|one|up to one) [a-z ]*?card\b[^.]*\bfrom among them\b/.test(w);

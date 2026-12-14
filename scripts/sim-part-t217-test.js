@@ -28,6 +28,12 @@
 //  - read/sacrifice_forced.js rd.whole: "you may sacrifice two Blood tokens. If you do" with only one: nothing (Strefan).
 //  - read/sacrifice_forced.js walkAbility: an effect whose own words only end the clause ("a creature of their choice") takes the
 //    clause that holds them, not the trigger's head (Savra: "If you do, each other player sacrifices a creature of their choice").
+//  - read/bounce.js 'commanders_home' (Leadership Vacuum), 'same_mv' (Mists of Lórien: "each other nonland permanent with the same
+//    mana value as that permanent"); read/destroy.js: the clause's ", then remove all fate counters" is the remove_counter after it
+//    and a comma-split filter text is the filter's (Oblivion Stone).
+//  - read/reveal.js: "until you reveal X <kind> cards, where X is <amount>" (The Ring Goes South, Aurora Awakener: X the data's
+//    amount); read/play_from_zone.js rd.anyNum: "Put any number of those permanent cards onto the battlefield" is chosen (the
+//    person is asked), it put all of them before.
 //  - effects.js gain_control 'all' with no player named: "them" after it is every creature of the kind, yours too (Mutinous
 //    Massacre: "Untap them. They gain haste").
 // Three seats (me, op, op2). Person rows: `me` casts with scripted answers. AI rows: every seat casts once (ai: true).
@@ -363,6 +369,81 @@ for (const P of [ai, (label, fn) => person(label + ' (person seat)', (H, L) => {
   check(L + ': ' + a + ' paid 2 life', H.G(a).you.life === l0 - 2, [l0, H.G(a).you.life]);
   check(L + ': ' + d + ' and ' + e + ' each sacrificed their creature', where(H, 'Hill Giant') === d + ':graveyard' && where(H, 'Memnite') === e + ':graveyard', [where(H, 'Hill Giant'), where(H, 'Memnite')]);
   check(L + ': ' + a + '\'s own Courser stays', where(H, 'Centaur Courser') === a + ':battlefield');
+});
+
+// ---- commanders home / same mana value / fate counters ----
+ai('Leadership Vacuum: the target player\'s commander goes to the command zone; the caster draws', (H, a, L) => {
+  const d = S[(S.indexOf(a) + 1) % 3], e = S[(S.indexOf(a) + 2) % 3];
+  for (const s of [d, e]) { const c = H.G(s).commander; H.G(s).move(c, 'battlefield'); }
+  const h0 = H.G(a).you.hand.length;
+  H.cast(a + ':Leadership Vacuum');
+  const home = [d, e].filter(s => H.G(s).you.command.includes(H.G(s).commander));
+  check(L + ': exactly one opponent\'s commander back in its command zone', home.length === 1, home);
+  check(L + ': the caster drew a card', H.G(a).you.hand.length === h0 + 1, [h0, H.G(a).you.hand.length]);
+  noGap(H, L);
+});
+person('Leadership Vacuum (person targets op2): op2\'s commander home, op\'s stays', (H, L) => {
+  for (const s of ['op', 'op2']) { const c = H.G(s).commander; H.G(s).move(c, 'battlefield'); }
+  H.ans.target_player = 'op2';
+  H.cast('me:Leadership Vacuum');
+  check(L + ': asked which player', H.asked.some(x => /target_player/.test(x)), H.asked);
+  check(L + ': op2\'s commander in the command zone, op\'s on the battlefield', H.G('op2').you.command.includes(H.G('op2').commander) && H.G('op').bf.includes(H.G('op').commander));
+});
+ai('Oblivion Stone: destroys every nonland permanent without a fate counter, then all fate counters are removed', (H, a, L) => {
+  const d = S[(S.indexOf(a) + 1) % 3];
+  H.put(a + ':Oblivion Stone'); const hg = H.put(d + ':Hill Giant'); H.put(d + ':Memnite'); H.put(a + ':Centaur Courser'); H.put(d + ':Island');
+  H.G(d).addCounter(hg, 'fate', 1);
+  H.activate(a + ':Oblivion Stone', 1, { pool: ['C', 'C', 'C', 'C', 'C'] });
+  check(L + ': Hill Giant (fate counter) stays, with no fate counter now', where(H, 'Hill Giant') === d + ':battlefield' && !((hg.counters || {}).fate), [where(H, 'Hill Giant'), hg.counters]);
+  check(L + ': Memnite and Centaur Courser destroyed, the Island stays', where(H, 'Memnite') === d + ':graveyard' && where(H, 'Centaur Courser') === a + ':graveyard' && H.G(d).bf.some(o => o.def.name === 'Island'));
+  check(L + ': the Stone itself was sacrificed', where(H, 'Oblivion Stone') === a + ':graveyard');
+  noGap(H, L);
+});
+ai('Mists of Lórien: the target and every other nonland permanent with its mana value return; lands and other values stay', (H, a, L) => {
+  const d = S[(S.indexOf(a) + 1) % 3], e = S[(S.indexOf(a) + 2) % 3];
+  H.put(d + ':Silvercoat Lion'); H.put(e + ':Prodigal Sorcerer'); H.put(a + ':Hill Giant'); H.put(e + ':Island');
+  H.cast(a + ':Mists of Lórien', { aim: d + ':Silvercoat Lion' });
+  check(L + ': Silvercoat Lion (mv 2) to ' + d + '\'s hand', where(H, 'Silvercoat Lion') === d + ':hand', where(H, 'Silvercoat Lion'));
+  check(L + ': Prodigal Sorcerer (mv 3) stays', where(H, 'Prodigal Sorcerer') === e + ':battlefield');
+  check(L + ': Hill Giant (mv 4) and the Island stay', where(H, 'Hill Giant') === a + ':battlefield' && H.G(e).bf.some(o => o.def.name === 'Island'));
+  noGap(H, L);
+});
+ai('Mists of Lórien: same mana value elsewhere: Savannah Lions (mv 1) aimed, Llanowar Elves (mv 1) returns too', (H, a, L) => {
+  const d = S[(S.indexOf(a) + 1) % 3], e = S[(S.indexOf(a) + 2) % 3];
+  H.put(d + ':Savannah Lions'); H.put(e + ':Llanowar Elves'); H.put(a + ':Memnite');
+  H.cast(a + ':Mists of Lórien', { aim: d + ':Savannah Lions' });
+  check(L + ': both mana value 1 creatures returned, Memnite (0) stays', where(H, 'Savannah Lions') === d + ':hand' && where(H, 'Llanowar Elves') === e + ':hand' && where(H, 'Memnite') === a + ':battlefield', [where(H, 'Savannah Lions'), where(H, 'Llanowar Elves'), where(H, 'Memnite')]);
+  noGap(H, L);
+});
+
+// ---- reveal until X ----
+const stack = (H, s, names) => { const g = H.G(s); for (const n of names.slice().reverse()) { const c = g.you.library.find(o => o.def.name === n) || H.find(s + ':' + n); for (const z of ['library', 'hand', 'graveyard']) { const i = g.you[z].indexOf(c); if (i >= 0) g.you[z].splice(i, 1); } c.zone = 'library'; g.you.library.unshift(c); } };
+ai('The Ring Goes South (two legendary creatures): reveals until two lands; both onto the battlefield tapped; the rest to the bottom', (H, a, L) => {
+  H.put(a + ':Isamaru, Hound of Konda'); H.put(a + ':Thalia, Guardian of Thraben');
+  stack(H, a, ['Lightning Bolt', 'Island', 'Hill Giant', 'Forest', 'Mountain']);
+  H.cast(a + ':The Ring Goes South');
+  const g = H.G(a), isl = g.bf.find(o => o.def.name === 'Island'), fo = g.bf.find(o => o.def.name === 'Forest');
+  check(L + ': Island and Forest on the battlefield tapped', !!isl && !!fo && isl.tapped && fo.tapped, H.bf(a));
+  check(L + ': Mountain still on top', g.you.library[0] && g.you.library[0].def.name === 'Mountain', g.you.library[0] && g.you.library[0].def.name);
+  check(L + ': Lightning Bolt and Hill Giant on the bottom', g.you.library.slice(-2).map(o => o.def.name).sort().join() === 'Hill Giant,Lightning Bolt', g.you.library.slice(-2).map(o => o.def.name));
+  noGap(H, L);
+});
+ai('The Ring Goes South (no legendary creature): X is 0: nothing revealed, nothing moves', (H, a, L) => {
+  stack(H, a, ['Island', 'Hill Giant']);
+  H.cast(a + ':The Ring Goes South');
+  check(L + ': Island still on top', H.G(a).you.library[0].def.name === 'Island');
+  check(L + ': no land entered', !H.G(a).bf.some(o => o.def.isLand));
+});
+person('Aurora Awakener (two colors): reveals until two permanent cards; the person puts only Island; Hill Giant and Bolt to the bottom', (H, L) => {
+  H.put('me:Llanowar Elves'); H.put('me:Prodigal Sorcerer');
+  stack(H, 'me', ['Lightning Bolt', 'Hill Giant', 'Island', 'Memnite']);
+  H.ans.cards = ['Island'];
+  H.cast('me:Aurora Awakener');
+  const g = H.G('me');
+  check(L + ': asked up to 2 among Hill Giant and Island', H.asked.some(x => /up to 2/.test(x) && /Hill Giant/.test(x) && /Island/.test(x) && !/Lightning Bolt|Memnite/.test(x)), H.asked);
+  check(L + ': Island on the battlefield, Hill Giant not', g.bf.some(o => o.def.name === 'Island') && !g.bf.some(o => o.def.name === 'Hill Giant'));
+  check(L + ': Memnite still on top; Bolt and Hill Giant on the bottom', g.you.library[0].def.name === 'Memnite' && g.you.library.slice(-2).map(o => o.def.name).sort().join() === 'Hill Giant,Lightning Bolt', [g.you.library[0].def.name, g.you.library.slice(-2).map(o => o.def.name)]);
+  noGap(H, L);
 });
 
 console.log(`sim-part-t217: ${passed} passed, ${failed} failed`);

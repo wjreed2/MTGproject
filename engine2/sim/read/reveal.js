@@ -300,6 +300,10 @@ function classify(e, rd, w0, at, a, def) {
   }
   let share = null;
   if (/ cards? that shares a creature type with it$/.test(w)) { share = 'evt'; w = w.replace(/ that shares a creature type with it$/, ''); }
+  // T217: "until you reveal X land cards, where X is the number of legendary creatures you control" (The Ring Goes South, Aurora
+  // Awakener): X is the data's amount (e.n), counted as it resolves; the words go when the amount reads them
+  { const xw = /^(reveal cards from the top of your library until you reveal x [a-z ]+? cards?), where x is (.+)$/.exec(w);
+    if (xw && e.n && e.n.kind !== 'fixed') { let AM = null; try { AM = require('./amount').read(e.n.kind === 'count' ? e.n : { kind: 'variable', formula: xw[2] }); } catch (_) { AM = null; } if (AM && !AM.unread) w = xw[1]; } }
   if ((m = /^(?:shuffle your library, then )?reveal cards from the top of (?:your library|it) until you reveal (a|an|one|two|three|four|five|x) ([a-z ,]+?) cards?$/.exec(w))) {
     const d = RSL.descOf(m[2]);
     if (!d || d.any || / and |,/.test(m[2])) return unread(w);

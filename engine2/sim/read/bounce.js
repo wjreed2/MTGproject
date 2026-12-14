@@ -153,6 +153,9 @@ function classify(e, rd, w0, at, a, def) {
       return set('later', { when: /combat/.test(m[2] || c[1]) ? 'combat' : /\byour next end step\b/.test(m[2] || c[1]) ? 'yourEnd' : 'end', of, condRead: !!c, anaphor: 'it', plural: /those|them/.test(m[1]) });
     }
     if (toCmd) return unread(w);
+    // T217: "Target player returns each commander they control from the battlefield to the command zone" (Leadership Vacuum):
+    // that player's commanders, wherever they are owned (903.9: a commander's owner's command zone)
+    if (/^target player returns each commander they control from the battlefield to the command zone$/.test(w) && who === 'target_player') return set('commanders_home', { targets: false });
     if (m && ONTO.test(at.slice(0, Math.max(0, at.indexOf(w.slice(0, 12))))) && !/\btarget\b/.test(w)) return set('revived', { anaphor: 'it' });
     if (/\bat (?:end of combat|the beginning of (?:the|your) next (?:end step|upkeep))\b/.test(w)) return unread(w); }
   // "return another permanent you control that shares a permanent type with it" (Cloudstone Curio): `sharesType` 'event' =
@@ -162,6 +165,11 @@ function classify(e, rd, w0, at, a, def) {
   // a qualifier filter.js reads ("that aren't of the chosen type", "with toughness X or less, where X is the number of
   // Islands you control") is the filter's, not words this reader must understand
   if (f.text && !qualifierUnread(f)) for (const piece of lc(f.text).split(/, /)) w = w.replace(piece, ' ').replace(/\s+/g, ' ').trim();
+  // T217: "Return target nonland permanent and each other nonland permanent with the same mana value as that permanent to their
+  // owners' hands" (Mists of Lórien): the second effect bounces, besides the target the first one returned (ctx.removed, as it last
+  // existed), every other nonland permanent with its mana value
+  if (f.all && f.other && /^nonland permanent with the same mana value as that permanent$/.test(lc(f.text)) && /^(?:return target nonland permanent )?(?:and )?each other nonland permanent with the same mana value as that permanent to their owners'? hands$/.test(w))
+    return set('same_mv', { targets: false });
   // T217: "Return all permanents of the color of your choice to their owners' hands" (Wash Out): the color is chosen as it
   // resolves (effects.js bounce rd.colorChoice)
   if (f.all && /^of the colou?r of your choice$/.test(lc(f.text)) && /^return all permanents of the colou?r of your choice to their owners'? hands$/.test(w) && (f.types || ['permanent']).join() === 'permanent' && !f.controller)

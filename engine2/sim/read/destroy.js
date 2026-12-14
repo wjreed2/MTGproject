@@ -171,6 +171,9 @@ function classify(e, rd, w0, at, def, a, own) {
   // a lead-in the flow reads ("if you do, …", "when you do, …", "then …"), and a condition the data holds as the effect's
   // condition ("if this spell was kicked, destroy all lands instead": runList replaces the effect before it, 608.2c)
   w = w.replace(/^(?:if you do|when you do|then),? /, '');
+  // T217: "Destroy each nonland permanent without a fate counter on it, then remove all fate counters from all permanents"
+  // (Oblivion Stone): the "then remove" half is the remove_counter effect after it
+  if (/, then remove all [a-z+\/0-9-]+ counters from all permanents$/.test(w) && a && listOf(a.effects, []).some(x => x && x.op === 'remove_counter')) w = w.replace(/, then remove all [a-z+\/0-9-]+ counters from all permanents$/, '');
   // T217: a mode of "choose odd or even" (read/modal.js): the mode's filter holds the quality (filter.js reads it)
   if (/\b(?:odd|even)\b/.test(lc(f.text)) && / with (?:mana value|power) of the chosen quality\b/.test(w)) w = w.replace(/ with (?:mana value|power) of the chosen quality\b/, '');
   // (a clause the data put under a branch keeps its "if …," lead-in: the branch decides it)
@@ -252,7 +255,8 @@ function classify(e, rd, w0, at, def, a, own) {
     if (/^(?:all )?[a-z ]+? target (?:player|opponent) controls$/.test(lc(f.text))) rd.dropText = true;
   }
   // (words the filter's own text holds are filter.js's to read: checked just below, not here)
-  { const ft = lc(f.text).replace(/\.$/, ''), rest = ft && !rd.dropText ? w.split(ft).join(' ') : w;
+  { const ft = lc(f.text).replace(/\.$/, ''); let rest = ft && !rd.dropText ? w.split(ft).join(' ') : w;
+    if (ft && !rd.dropText && /, /.test(ft)) for (const piece of ft.split(/, /)) if (piece.length > 3) rest = rest.split(piece).join(' ');   // (T217: "nonland, without a fate counter on it", Oblivion Stone)
     for (const re of ODD) if (re.test(rest)) return unread(w); }
 
   // the event's object, later (a delayed trigger, 603.7): "destroy that creature at end of combat", "destroy it at the

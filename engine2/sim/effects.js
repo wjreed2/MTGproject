@@ -2560,6 +2560,29 @@ const OPS = {
       ctx.last = picks; ctx.revealed = ctx.revealed ? ctx.revealed.filter(o => o.zone === 'library') : ctx.revealed;
       return picks.length > 0;
     }
+    // T217: "… and each other nonland permanent with the same mana value as that permanent" (Mists of Lórien): the permanent the
+    // bounce before it returned (ctx.removed), its mana value as it last existed (608.2h); each to its owner's hand
+    if (rd.form === 'same_mv') {
+      if (ctx.announcing) return false;
+      const ref = ctx.removed; if (!ref) return false;
+      const mv = ref.def.mv || 0, seats = (g.table ? g.table.games : [g]).filter(h => !h.eliminated);
+      const hit = seats.flatMap(h => h.bf.filter(o => o !== ref && o.zone === 'battlefield' && !o.def.isLand && (o.def.mv || 0) === mv).map(o => [h, o]));
+      for (const [h, o] of hit) h.move(o, 'hand');
+      if (hit.length) g.note(`    every other nonland permanent with mana value ${mv} returns: ${hit.length}`);
+      return hit.length > 0;
+    }
+    // T217: "Target player returns each commander they control … to the command zone" (Leadership Vacuum): the target player
+    // (chosen as it is cast); each commander that player controls goes to its owner's command zone
+    if (rd.form === 'commanders_home') {
+      if (ctx.announcing) return false;
+      const p = (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e));
+      if (!p || !playerLegal(g, p, ctx.src)) return false;
+      const h = p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null;
+      if (!h || h.eliminated) return false;
+      const cs = h.bf.filter(o => o.zone === 'battlefield' && o.isCommander);
+      for (const o of cs) { h.note(`    ${h.name} returns ${o.def.name} to the command zone`); h.move(o, 'command'); }
+      return cs.length > 0;
+    }
     // "Return target spell to its owner's hand" (Bilbo's Gambit): aimed at a spell on the stack as it is cast (ctx.aim, as a
     // counterspell is); on resolution, if that spell is still on the stack it leaves it: a copy ceases to exist (707.10a),
     // a card goes to its owner's hand. It is not countered (no "countered" event; "can't be countered" does not stop it).
@@ -9939,6 +9962,7 @@ function putOf(g, e, ctx, rd, f) {
     let picks = ctx.revealed.filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, fx, o, ctx.src));
     // "You may reveal a creature card … from among them and put it onto the battlefield" (Loot): one of them, chosen.
     if (picks.length > 1 && rd.oneAmong) picks = g.pilot.chooseCards(g, picks, 1, 'battlefield');
+    if (picks.length && rd.anyNum) picks = ((g.pilot.chooseUpTo || g.pilot.chooseCards).call(g.pilot, g, picks, picks.length, 'battlefield') || []).filter(o => picks.includes(o));   // T217: any number of them (Aurora Awakener)
     for (const o of picks) g.move(o, 'battlefield', { tapped });
     ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
     if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
