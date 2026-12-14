@@ -598,6 +598,11 @@ function castOptions(def, entry) {
   require('./k7c').parse(def);                // K7c: fabricate, mobilize, offspring, squad …
   require('./k7d').parse(def);                // K7d: station …
   require('./k7e').parse(def);                // K7e: level up …
+  // T308: "Whenever a creature you control with base power and toughness 2/2 attacks, it gets +3/+3" (Duskana): the data copied
+  // the subject's size onto the effect's object without its words, so "it" was checked against its size now (filter.js reads
+  // the words as the base size): the effect's object keeps the subject's words
+  for (const r of def.triggers || []) { const sub = r.a && r.a.trigger && r.a.trigger.subject; if (!sub || !sub.text || !/\bbase power and toughness\b/i.test(sub.text) || !sub.power_cmp) continue;
+    for (const e of r.a.effects || []) { const ob = e && e.target && e.target.object; if (ob && !ob.text && JSON.stringify(ob.power_cmp) === JSON.stringify(sub.power_cmp) && JSON.stringify(ob.toughness_cmp) === JSON.stringify(sub.toughness_cmp)) e.target.object = Object.assign({}, ob, { text: sub.text }); } }
   require('./read/keyword').cyclingRecords(def);   // P50: one hand ability per read cycling instance (draw, or search for its kind)
   require('./read/keyword').transmuteRecords(def);   // K5: transmute (702.53): its hand ability
   if (def.keywords && def.keywords.has('tribute') && require('./read/keyword').kw1(def, 'tribute')) def.replacements = (def.replacements || []).filter(r => !require('./read/keyword').tributeCopy(r));   // K5: tribute is Game#_entered's

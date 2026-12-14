@@ -390,6 +390,9 @@ function interpretText(text) {
     if (mc) { const ok = [mc[1], mc[2]].filter(Boolean).map(x => x.toUpperCase()); eat(/\bwith mana cost ((?:\{[^}]+\})+)(?: or ((?:\{[^}]+\})+))?/g, (g, o) => ok.includes(String((o.def.cost && o.def.cost.raw) || '').toUpperCase())); } }
   // Kutzil: "one or more creatures you control each with power greater than its base power deals combat damage to a player"
   eat(/\b(?:one or more creatures you control )?each with power greater than its base power\b/g, (g, o) => o.def.basePower != null && g.chars(o).power > o.def.basePower);
+  // T308: "with base power and toughness 2/2" (Duskana): its base size (208.1, layer 7b: filter.js baseSize)
+  { const bm = /\b(?:with )?base power and toughness (\d+)\/(\d+)\b/.exec(rest);
+    if (bm) { const P = +bm[1], T = +bm[2]; eat(/\b(?:with )?base power and toughness \d+\/\d+\b/g, (g, o) => { const b = baseSize(o.home || g, o); return b.power === P && b.toughness === T; }); } }
   // T219: "each with base power or toughness 1 or less" (Angelic Aberration): its printed power or toughness (208.1), either one
   { const bm = /\b(?:each )?with base power or toughness (\d+) or less\b/.exec(rest);
     if (bm) { const k = +bm[1]; eat(/\b(?:each )?with base power or toughness \d+ or less\b/g, (g, o) => (o.def.basePower != null && o.def.basePower <= k) || (o.def.baseToughness != null && o.def.baseToughness <= k)); } }
@@ -590,7 +593,8 @@ function matches(g, f, obj, src, ref, opts) {
   if (f.mv_cmp && !cmp(d.mv + (obj.zone === 'stack' ? obj.castX || 0 : 0), f.mv_cmp)) return false;
   if (f.power_cmp || f.toughness_cmp) {
     if (!d.isCreature) return false;
-    const ch = opts && opts.basePT ? { power: (d.basePower || 0) + ((obj.counters && obj.counters['+1/+1']) || 0), toughness: (d.baseToughness || 0) + ((obj.counters && obj.counters['+1/+1']) || 0) } : g.chars(obj);
+    // T308: "with base power and toughness 2/2" (Duskana): its base size (208.1, layer 7b), not the size counters and pumps give it
+    const ch = opts && opts.basePT ? { power: (d.basePower || 0) + ((obj.counters && obj.counters['+1/+1']) || 0), toughness: (d.baseToughness || 0) + ((obj.counters && obj.counters['+1/+1']) || 0) } : f.text && /\bbase power and toughness\b/i.test(f.text) ? baseSize(g, obj) : g.chars(obj);
     if (f.power_cmp && !cmp(ch.power, f.power_cmp)) return false;
     if (f.toughness_cmp && !cmp(ch.toughness, f.toughness_cmp)) return false;
   }
@@ -876,11 +880,29 @@ function amount274(g, r, ctx) {
     case 'returnedWay': return ctx && Array.isArray(ctx.returnedWay) ? ctx.returnedWay.length : null;   // T279 (effects.js removal anyOwn)
     case 'chosenBefore': return ctx && ctx.chosenIdx != null ? ctx.chosenIdx : null;
     // T279 (General Tazri): the colours among the creatures the pump applies to (effects.js pump rd.perObj 'those': ctx.those)
+    // T308 (read/amount.js fam308): the object the step before took (the last card revealed / exiled / returned, else the
+    // permanent destroyed or exiled), as it last existed (608.2h); none: a gap
+    case 'refStat': case 'thatCtrs': { const o = (ctx && ctx.last && ctx.last[0] && ctx.last[0].def ? ctx.last[0] : null) || (ctx && ctx.removed) || null;
+      if (!o || !o.def) return ctx && ctx.revealNone && r.k === 'refStat' ? 0 : null;
+      if (r.k === 'thatCtrs') { const cs = (o.zone !== 'battlefield' && o.lastCounters ? o.lastCounters : o.counters) || {}; return Object.entries(cs).filter(([c, v]) => v > 0 && (!r.kind || c === r.kind)).reduce((a, [, v]) => a + v, 0); }
+      return r.stats.reduce((k, st) => k + (st === 'mv' ? (o.def.mv || 0) : stat(o, st)), 0); }
+    case 'kwGy': return me.you.graveyard.filter(o => [...((o.def && o.def.keywords) || new Map()).keys()].some(k => k === r.kw || (r.kw === 'cycling' && /cycling$/.test(k)))).length;   // (702.29e: typecycling and landcycling are cycling abilities)
+    case 'basePT2': return me.bf.filter(o => { if (!ppFits(me, o, r.nn, src)) return false; const b = baseSize(me, o); return b.power === r.p && b.toughness === r.t; }).length;
+    case 'colorsPermSpells': { const T2 = me.table, now = T2 ? T2.turnId() : me.turnKey, cs = new Set();
+      for (const o of me.bf) for (const c of ((o.zone === 'battlefield' ? (me.chars(o).colors || o.def.colors) : o.def.colors) || [])) cs.add(c);
+      for (const c of me.you.castLog || []) if (c.turn === now && c.def) for (const x of c.def.colors || []) cs.add(x);
+      return [...cs].filter(c => 'WUBRG'.includes(c)).length; }
     case 'colorsThose': { const L = ctx && ctx.those; if (!Array.isArray(L)) return null; const cs = new Set(); for (const o of L) for (const c of (o.def.colors || [])) cs.add(c);   /* (Game#recolor rewrites o.def) */ return [...cs].filter(c => 'WUBRG'.includes(c)).length; }
   }
   return null;
 }
 
+// T308: a creature's base power and toughness (208.1): its own, or one an effect set (layers.js basePT, 613.4b)
+function baseSize(g, o) {
+  const d = o.def; let p = d.basePower || 0, t = d.baseToughness || 0;
+  if (o.shape && o.zone === 'battlefield') { let bp = null; try { bp = require('./layers').basePT(o.home || g, o); } catch (_) { bp = null; } if (bp) { if (bp.p != null) p = bp.p; if (bp.t != null) t = bp.t; } }
+  return { power: p, toughness: t };
+}
 /** The families read/amount.js reads that no older branch counts (undefined: not one of them). */
 function ownAmount(g, r, ctx) {
   if (!r) return undefined;
