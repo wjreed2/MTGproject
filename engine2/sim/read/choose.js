@@ -17,6 +17,7 @@
 //                    { kind: 'spell' | 'spell or ability' | 'instant or sorcery spell', single, may }
 //   form 'to_self'   "you may change the target of target instant or sorcery spell with a single target to this creature"
 //   form 'spared'    "for each player, choose a creature with power N or less that player controls" { power }
+//   form 'spared_may' "you may choose a creature" before "... each creature not chosen this way" (src.sparedNow)
 //   form 'named'     "choose khans or dragons" (the Sieges: Game#_entered, def._named)
 //   unread           the words when they are not understood: the handler records a gap and does nothing
 //
@@ -132,6 +133,8 @@ function readWords(w, e, a, def) {
   if (e.choice === 'basic_land_type' && /\bbasic land type of your choice\b/.test(at)) return { form: 'value', kind: 'basic_land_type' };
   // T11: "You can have a Background as a second commander." (choose a background's reminder, 702.124k): deck building, nothing in play
   if (/^you can have a background as a second commander$/.test(t)) return { form: 'deck' };
+  // the same reminder with its head cut off by the data ("a Background as a second commander" under "Choose a Background")
+  if (/^a background as a second commander$/.test(t) && /^choose a background\b/.test(at)) return { form: 'deck' };
   // T69: the vote sentence of a voting ability (effects.js runVote casts the votes as the ability resolves, read/vote.js), and
   // "While voting, you may vote an additional time" (701.38d, read/vote.js extraOf): nothing of their own to do
   if (/\beach (?:player|opponent) (?:secretly )?votes for\b/.test(t) && a && require('./vote').of(a.text) && !require('./vote').of(a.text).unread) return { form: 'vote' };
@@ -191,6 +194,9 @@ function readWords(w, e, a, def) {
   // T175: "Choose a player with the most life or tied for most life." (The Black Gate): chosen as it resolves (not a target)
   if (/^choose a player with the most life or tied for most life$/.test(t)) return { form: 'player_most_life' };
   if ((m = /^for each player, choose a creature with power (\d+) or less that player controls$/.exec(t))) return { form: 'spared', power: +m[1] };
+  // "You may choose a creature. ~ deals 3 damage to each creature not chosen this way." (Thunderwave's 10-19 row): any one
+  // creature, or none, chosen as it resolves; the effect after it reads "not chosen this way" (filter.js, src.sparedNow)
+  if (/^(?:\d+[—–-]\d+ \| )?you may choose a creature$/.test(t) && /\beach creature not chosen this way\b/.test(at)) return { form: 'spared_may' };
   // T179: "For each player, choose a creature that player controls" (The Eternal Wanderer) / "For each player, you choose from
   // among the permanents that player controls an artifact, a creature, an enchantment, and a planeswalker" (Tragic Arrogance):
   // the caster chooses for every player, one permanent of each kind (ctx.spared; the sacrifice after it reads it: form 'spared_rest')
