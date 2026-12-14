@@ -272,6 +272,7 @@ const TESTS = [
   "sim-part-t104-test.js",
   "sim-part-t235-test.js",
   "sim-part-t241-test.js",
+  "sim-part-t260-test.js",   // T260 target-not-source grants; T254 change_type rows
   "sim-part-t110-test.js",
   "sim-part-t114-test.js",
   "sim-part-t121-test.js",
