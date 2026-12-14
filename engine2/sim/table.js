@@ -277,7 +277,7 @@ class Table {
         for (const { rd, e } of RCL.statics(o.def)) {
           const w = whoOf(rd);
           if (!(w === 'all' || (w === 'you' && h === g) || (w === 'opps' && h !== g)) || !ok(rd)) continue;
-          if (rd.cond && F.condition(h, e.condition, { src: o, obj: o }) !== true) continue;
+          if (rd.cond && F.condition(h, rd.condOwn || e.condition, { src: o, obj: o }) !== true) continue;
           return o;
         }
         // T186: a granted "you can't lose the game and your opponents can't win the game" (read/grant_ability.js form 'cantlose'),

@@ -34,7 +34,9 @@ function nameForms(def) {
 }
 function headOf(text) {
   const l0 = String(text || '').split('\n')[0];
-  const l = lc(l0).trim().replace(/^[^—]*—\s*/, (m) => (/\bwhen(?:ever)?\b/.test(m) ? m : ''));
+  // (T243: a reminder in parentheses inside the head, "whenever you get one or more {E} (energy counters)", Fabrication Module,
+  // is not part of it)
+  const l = lc(l0).trim().replace(/^[^—]*—\s*/, (m) => (/\bwhen(?:ever)?\b/.test(m) ? m : '')).replace(/\s*\([^)]*\)/g, '');
   // the head ends at the comma that does not continue a list ("a Goblin, Orc, or Army you control, ~ deals ...")
   const m = /^(?:whenever|when) ([^.]*?)(?:, (?![a-z-]+(?:,| or ))(?!or [a-z-]+ )|\.|$)/.exec(l);
   return m ? m[1].trim() : null;
