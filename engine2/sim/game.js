@@ -4200,7 +4200,7 @@ class Game {
     const c = this._refresh();
     const isBlk = ev => ev === 'block' || ev === 'becomes_blocked';
     for (const src of c.trig) {
-      if (src.phasedOut || src.zone !== 'battlefield') continue;
+      if (src.phasedOut || (src.zone !== 'battlefield' && !src.emblem)) continue;   // (T269: a delayed trigger kept as an emblem hears blocks from the command zone)
       for (const rec of src.def.triggers) {
         const ev = rec.a.trigger && rec.a.trigger.event;
         if (!isBlk(ev) || rec.keyword || aliasOf(rec) || !this.active(src, rec)) continue;

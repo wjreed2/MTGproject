@@ -11376,7 +11376,7 @@ function thoseOp(g, e, ctx) {
  */
 function turnWhen(g, e, ctx, rd) {
   const words = String(e.text || '').trim().replace(/^until (?:end of turn|your next turn), (?=whenever )/i, ''), m = /(?:^|\. )(?:whenever|when you next) .*? this turn, (.+)$/i.exec(words)
-    || (rd.until || /^(?:becomes_tapped|dealt_damage)$/.test(rd.event) ? /^whenever [^,]*, (.+)$/i.exec(words) : null);   // (T265: the duration before the head)
+    || (rd.until || rd.lead || /^(?:becomes_tapped|dealt_damage)$/.test(rd.event) ? /^whenever [^,]*, (.+)$/i.exec(words) : null);   // (T265: the duration before the head)
   const eff = Object.assign({}, e, { condition: null, text: m ? m[1].charAt(0).toUpperCase() + m[1].slice(1) : e.text });
   // (T265: a reading of the whole sentence, condition and all, copied with it is stale for the effect's own words: read again)
   if (m && eff.rd && eff.rd.own != null && eff.rd.own !== String(eff.text).toLowerCase().replace(/\.$/, '')) delete eff.rd;

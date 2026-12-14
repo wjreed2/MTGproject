@@ -82,6 +82,14 @@ function turnWhen(once, h, raw) {
   else if (/^(?:a|an|another) (?:[a-z]+ )?creature (?:an opponent controls |you control )?becomes tapped$/.test(h)) event = 'becomes_tapped';
   else if (/^(?:a|an|another) (?:[a-z]+ )?creature (?:an opponent controls |you control )?is dealt damage$/.test(h)) event = 'dealt_damage';
   else if (/^a creature attacks you(?: or a planeswalker you control)?$/.test(h)) event = 'attack';
+  // T269: heads of delayed triggers filed as granted abilities (cards.js delayedGrant): "a creature an opponent controls blocks"
+  // (Benefactor's Draught), "you cast an instant or sorcery spell" (Nightmares and Daydreams), "a creature deals combat damage
+  // to you" (Right of Vengeance), "a <Subtype> deals combat damage to a player" (The Sea Devils), "one or more <Subtype>s and/or
+  // <Subtype>s you control deal combat damage to a player" (Aphelia); each read by the trigger reader of its event
+  else if (/^(?:a|an) (?:[a-z]+ )?creature an opponent controls blocks$/.test(h)) event = 'block';   // ("a creature blocks this turn, its controller …": Noxious Assault, not yet played: stays words)
+  else if (/^you cast (?:a|an) [a-z]+ or [a-z]+ spell$/.test(h)) event = 'cast_spell';
+  else if (/^(?:a|an) (?:[a-z]+ )?creature deals combat damage to you$/.test(h)) event = 'deal_combat_damage';
+  else if (/^(?:a|an) [a-z]+ deals combat damage to a player$/.test(h) || /^one or more [a-z]+s(?: and\/or [a-z]+s)? you control deal combat damage to a player$/.test(h)) event = 'deal_combat_damage';
   else if (h === 'you gain life') event = 'lifegain';
   else if (/^(?:a creature you control deals|one or more creatures you control deal) combat damage to (?:a player|one or more players)$/.test(h)) event = 'deal_combat_damage';
   const rm = /^(?:whenever|when you next) (.+?) this turn[.,]?$/i.exec(String(raw || '').trim());   // (the printed words: subtypes keep their capital)
@@ -137,7 +145,7 @@ const READ = [
   // T265: "Until your next turn, whenever <event>, <effect>" (Tamiyo Meets the Story Circle), "until end of turn, whenever …"
   // (Electric Seaweed) where the data keeps the duration in the condition: the same delayed trigger, lasting until its
   // controller's next turn begins (Game#emblemLive) or for this turn
-  [/^until (end of turn|your next turn), whenever (.+)$/, (m, t, raw) => { const r = turnWhen(false, m[2], String(raw || '').trim().replace(/^until (?:end of turn|your next turn), /i, '') + ' this turn'); if (r && m[1] === 'your next turn') r.until = 'next_turn'; return r; }],
+  [/^until (end of turn|your next turn), whenever (.+)$/, (m, t, raw) => { const r = turnWhen(false, m[2], String(raw || '').trim().replace(/^until (?:end of turn|your next turn), /i, '') + ' this turn'); if (r && m[1] === 'your next turn') r.until = 'next_turn'; if (r) r.lead = true; return r; }],
   // T55: "{1}: The next time you would draw a card this turn, <effect> instead" (the Words of … cycle): a one-shot replacement
   // of its controller's next draw this turn (614.1a); runList makes it (effects.js nextDraw), Game#draw applies it once
   [/^the next time you would draw a card this turn$/, () => ({ k: 'next_draw' })],
