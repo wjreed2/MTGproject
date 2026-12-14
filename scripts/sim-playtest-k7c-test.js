@@ -501,8 +501,10 @@ console.log('Partner with (702.124j): target player (chosen as it goes on the st
   check('Proud Mentor: {W}, {T}: tap target creature (Llanowar Elves)', giantOp.tapped, giantOp.tapped);
   const ip = put(me, 'Impetuous Protege');
   check('Proud Mentor: no audit gap', !skipsOf(me, 'Proud Mentor').length, skipsOf(me, 'Proud Mentor'));
+  const ipP0 = me.chars(ip).power;
   attackWith(t, me, [[ip, op]]);
-  check('Impetuous Protege stays flagged: "+X/+0, X the greatest power among tapped creatures your opponents control" is not read', skipsOf(me, 'Impetuous Protege').some(r => /pump amount/.test(r)), skipsOf(me, 'Impetuous Protege'));
+  // (T297/T279: "+X/+0, X the greatest power among tapped creatures your opponents control" is read now: the tapped Elves, power 1)
+  check('Impetuous Protege attacks: +X/+0 with X = 1 (the tapped Llanowar Elves); no pump-amount gap', me.chars(ip).power === ipP0 + 1 && !skipsOf(me, 'Impetuous Protege').some(r => /pump amount/.test(r)), [ipP0, me.chars(ip).power, skipsOf(me, 'Impetuous Protege')]);
 }
 
 
