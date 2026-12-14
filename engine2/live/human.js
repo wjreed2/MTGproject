@@ -573,9 +573,9 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'cipher', text: `${card.def.name} (cipher): exile it encoded on a creature you control? Whenever that creature deals combat damage to a player, you may cast a copy of it without paying its mana cost. (Choose none to put it into your graveyard)`, cands, min: 0, max: 1, dflt: d ? [d] : [], source: card })[0] || null;
     },
     /** Trench Behemoth's landfall: which creature an opponent controls is made to attack. */
-    chooseMustAttackTarget(g, cands) {
+    chooseMustAttackTarget(g, cands, text) {
       if (forced(cands, 1)) return cands[0];
-      const r = D.choose({ what: 'targets', purpose: 'must_attack', text: 'Choose a creature an opponent controls: it attacks during its controller\'s next combat phase if able', cands, min: 1, max: 1, dflt: [ai.chooseMustAttackTarget(g, cands)], source: g.liveSrc });
+      const r = D.choose({ what: 'targets', purpose: 'must_attack', text: text || 'Choose a creature an opponent controls: it attacks during its controller\'s next combat phase if able', cands, min: 1, max: 1, dflt: [ai.chooseMustAttackTarget(g, cands)], source: g.liveSrc });
       return (r && r[0]) || ai.chooseMustAttackTarget(g, cands);
     },
     /** A creature that must attack (Trench Behemoth's landfall): whom it attacks is its controller's choice. */

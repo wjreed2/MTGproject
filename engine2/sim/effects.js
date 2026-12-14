@@ -6782,19 +6782,25 @@ const OPS = {
     // (Game#mustAttackNow, forceGoaded; the person's declaration is refused with the card's name).
     if (rd.form === 'attack_at' && g.table) {
       let o = null;
+      // T302: "target creature" (any controller: rd.attackAt 'tgt_opp' / 'that'); the AI makes another player's creature attack
+      const anyCtl = rd.attackAt === 'tgt_opp' || rd.attackAt === 'that';
       if (rd.attackSelf) o = ctx.src;
       else [o] = chosen(g, e, ctx, () => {
         const f = (e.target && e.target.object) || {};
-        const cands = g.foreignBf().filter(x => (x.home || g).isCreature(x) && !hexBars(g, x) && !(x.home || g).hasKw(x, 'shroud') && F.matches(g, Object.assign({}, f, { controller: null }), x, ctx.src));
-        return cands.length && g.pilot.chooseMustAttackTarget ? [g.pilot.chooseMustAttackTarget(g, cands)].filter(Boolean) : cands.slice(0, 1);
+        const cands = (anyCtl ? g.bf.concat(g.foreignBf()) : g.foreignBf()).filter(x => (x.home || g).isCreature(x) && !hexBars(g, x) && !(x.home || g).hasKw(x, 'shroud') && F.matches(g, Object.assign({}, f, { controller: null }), x, ctx.src));
+        const theirs = anyCtl && !g.isHuman ? cands.filter(x => (x.home || g) !== g) : cands;
+        return cands.length && g.pilot.chooseMustAttackTarget ? [g.pilot.chooseMustAttackTarget(g, theirs.length ? theirs : cands, anyCtl ? `${(ctx.src && ctx.src.def.name) || 'Must attack'}: choose a creature that attacks ${rd.attackAt === 'that' ? 'that player each combat until the end of your next turn' : 'target opponent this turn'} if able` : null)].filter(Boolean) : cands.slice(0, 1);
       });
+      // "target opponent": a second target, chosen on announcement after the creature (the AI: an opponent other than its controller)
+      const tp = rd.attackAt === 'tgt_opp' ? chosenPlayer(g, e, ctx, () => { const ob = o || [].concat((ctx.picked && ctx.picked.get(e)) || [])[0], c = ob && (ob.home || g); const p = g.livingOpps().filter(q => q.game !== c && !q.game.playerHexproof(g)).sort((a, b) => a.life - b.life)[0]; return p ? { opp: p } : null; }) : null;
       if (ctx.announcing || !o || o.zone !== 'battlefield') return false;
       const h = o.home || g, opps = h.livingOpps();
-      const at = rd.attackAt === 'you' ? g : (randomPick(g, opps, 1)[0] || {}).game;
-      if (!at || at === h) return false;
-      o.attackAt = { game: at, key: g.table.turnId(), combat: rd.attackCombat ? (h.combatsBegun || 0) : null, by: ctx.src ? ctx.src.def.name : '' };
+      const at = rd.attackAt === 'you' ? g : rd.attackAt === 'tgt_opp' ? (tp && tp.opp && !tp.opp.dead ? tp.opp.game : null) : rd.attackAt === 'that' ? ((thatOppOf(g, ctx) || {}).game || null) : (randomPick(g, opps, 1)[0] || {}).game;
+      if (!at || at === h) { g.note(`    ${o.def.name} cannot attack ${at ? 'its own controller' : 'that player'}: no requirement`); return !!at; }
+      // "until the end of your next turn" (rd.untilNext): every combat until g's next turn ends (Game#attackAtNow: a.endSeq)
+      o.attackAt = rd.untilNext ? { game: at, by: ctx.src ? ctx.src.def.name : '', until: g, endSeq: (g.turnSeq || 0) + 1 } : { game: at, key: g.table.turnId(), combat: rd.attackCombat ? (h.combatsBegun || 0) : null, by: ctx.src ? ctx.src.def.name : '' };
       h.dirty();
-      g.note(`    ${o.def.name} attacks ${at.name} ${rd.attackCombat ? 'this combat' : 'this turn'} if able`);
+      g.note(`    ${o.def.name} attacks ${at.name} ${rd.untilNext ? 'each combat until the end of your next turn' : rd.attackCombat ? 'this combat' : 'this turn'} if able`);
       return true;
     }
     // Trench Behemoth: "Landfall — target creature an opponent controls attacks during its controller's next combat phase if able."

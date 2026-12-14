@@ -525,6 +525,7 @@ const TESTS = [
   "sim-part-restriction_other-test.js",
   "sim-part-restriction_combat-test.js",
   "sim-part-restriction_effect-test.js",
+  "sim-part-attack_at-test.js",
   "sim-part-spend_any-test.js",
   "sim-part-choose-test.js",
   "sim-part-vote-test.js",

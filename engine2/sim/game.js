@@ -4782,7 +4782,9 @@ class Game {
   /** P54g: the player `o` must attack now if able (effects.js form attack_at: o.attackAt), as an opp entry, or null. */
   attackAtNow(o) {
     const a = o && o.attackAt, T = this.table;
-    if (!a || !T || a.key !== T.turnId() || (a.combat != null && (this.combatsBegun || 0) !== a.combat)) return null;
+    if (!a || !T) return null;
+    if (a.until) { const u = a.until, n = u.turnSeq || 0; if (u.dead || n > a.endSeq || (n === a.endSeq && T.active !== u)) return null; }   // T302: until the end of u's next turn
+    else if (a.key !== T.turnId() || (a.combat != null && (this.combatsBegun || 0) !== a.combat)) return null;
     const p = this.livingOpps().find(q => q.game === a.game);
     return p && this.mayAttackAt(o, p) ? p : null;
   }
