@@ -319,6 +319,10 @@ function staticOf(a, e, def) {
   // the keyword is the card's (def.keywords, cards.js KEYWORDS_MOOT: nothing to do in play)
   { const kl = lc(a.text).replace(/\s*\([^)]*\)\s*$/, '').trim().replace(/\.$/, '');
     if (!e.target && def && def.keywords && def.keywords.has('partner') && /^partner(?:—[a-z' ]+)?$/.test(kl) && (!e.text || lc(e.text).trim() === kl)) return { kind: 'own_keyword', kw: 'partner' }; }
+  // T305: "Partner with <name>" filed as a static grant (Pako, Arcane Retriever; 702.124j): the card's own keyword, read by
+  // read/keyword.js and played by k7c.js (the enters trigger, def.partnerWith); nothing is granted
+  { const kl = lc(a.text).replace(/\s*\([^)]*\)\s*$/, '').trim().replace(/\.$/, '');
+    if (!e.target || (e.target.object && e.target.object.or_self && Object.keys(e.target.object).length === 1)) if (def && def.keywords && def.keywords.has('partner with') && lc(e.keyword) === 'partner with' && /^partner with [^.]+$/.test(kl) && def.partnerWith && lc(def.partnerWith) === kl.slice(13)) return { kind: 'own_keyword', kw: 'partner with' }; }
   // T213: a target tax granted to a group ('Creatures you control with flying have "Spells your opponents cast that target this
   // creature cost {2} more to cast."', Jubilant Skybonder): read/cost.js reads it as the card's own tax (Game targetCostRecs)
   if ((e.sub || []).length === 1 && e.sub[0] && e.sub[0].op === 'cost_increase') { let cr = null; try { cr = require('./cost').read(e.sub[0], a, def); } catch (_) { cr = null; } if (cr && !cr.unread && cr.scope === 'target' && e.rdBy === 'cost_increase') return { kind: 'read_elsewhere', by: 'cost_increase' }; }
@@ -341,6 +345,9 @@ function staticOf(a, e, def) {
   // 702.81, 702.52): a keyword the cards have where they are, read by Game#gyKw (castable 'retrace', live/legal.js, the AI's
   // graveyard casts, Game#draw's dredge)
   { const gk = gyKwOf(a, e); if (gk) return gk; }
+  // T305: "Each <kind> creature card in your graveyard has encore {X}, where X is its mana value" / "… has encore. Its encore
+  // cost is equal to its mana cost" (702.141a; Sliver Gravemother, Graywater's Fixer, Wire Surgeons): Game#graveyardKeywordOptions
+  { const ge = gyEncoreOf(a, e); if (ge) return ge; }
   // T18: "You have protection from each of your opponents" (Absolute Virtue, filed as a protection grant to you; 702.16j): the
   // player's protection, read by Game#playerProtFrom (no damage from what an opponent controls, no target, no enchanting)
   { const pm = !Object.keys(f).length && e.target && e.target.who === 'you' && lc(e.keyword) === 'protection' && /^you have protection from (each of your opponents)\.?$/.exec(lc(e.text || a.text).trim());
@@ -443,6 +450,18 @@ function staticOf(a, e, def) {
       if (units) return { kind: 'grant_mana', filter, attached, tap, sac: !!m[2], any: k !== 'fixed', anyColour: k === 'any', oneColour: !!rd.oneColour, units, n };
       return null;
     }
+    // T305: 'Enchanted land has "{T}: Create a 5/5 green Beast creature token with trample."' with the token on the grant itself
+    // and no effect under it (Spawning Grounds): the one token its words name, made by the create_token part
+    let sub = e.sub;
+    if (!(sub && sub.length) && !m[2] && e.token && e.token.name && /^create an? [^,;.]+? tokens?(?: with [a-z]+(?:(?:,| and) [a-z]+)*)?$/.test(m[3].trim()) && !/\btokens\b/.test(m[3])) {
+      sub = [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: e.token, target: { who: 'you' }, text: m[3].trim() }];
+    }
+    if (!m[2] && sub && sub.length && sub !== e.sub) {
+      const ab = { kind: 'activated', cost: Object.assign({}, mana ? { mana } : {}, tap ? { tap: true } : {}), effects: sub, text: quoted(e.text || a.text) };
+      const ra = RA.read(ab, null);
+      if (!ra || ra.unread || ra.elsewhere) return null;
+      return { kind: 'grant_activated', filter, attached, cost: ab.cost, a: ab, effects: sub, text: e.text || a.text };
+    }
     if (!m[2] && e.sub && e.sub.length) {
       const ab = { kind: 'activated', cost: Object.assign({}, mana ? { mana } : {}, tap ? { tap: true } : {}), effects: e.sub, text: quoted(e.text || a.text) };
       const ra = RA.read(ab, null);
@@ -463,6 +482,16 @@ function gyKwOf(a, e) {
   const words = m[2].split(/ and | or /).map(w => w.trim());
   if (!words.every(w => w === 'nonland permanent' || w === 'land' || FLASH_TYPES.has(w) || SUBS().has(w))) return null;
   return { kind: 'gy_kw', kw: m[3].split(' ')[0], n: m[4] ? +m[4] : null, words, yourTurn: !!m[1] };
+}
+/** Encore granted to creature cards in your graveyard → { kind: 'gy_encore', words, cost: 'mv' | 'mana_cost' } or null. */
+function gyEncoreOf(a, e) {
+  if (lc(e.keyword) !== 'encore') return null;
+  const t = lc(a.text).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, '');
+  const m = /^each ([a-z]+(?: [a-z]+)?) creature card in your graveyard has encore(?: \{x\}, where x is its mana value|\. its encore cost is equal to its mana cost)$/.exec(t);
+  if (!m) return null;
+  const words = m[1].split(' ');
+  if (!words.every(w => w === 'outlaw' || FLASH_TYPES.has(w) || SUBS().has(w))) return null;
+  return { kind: 'gy_encore', words, cost: /mana value$/.test(t) ? 'mv' : 'mana_cost' };
 }
 const FLASH_TYPES = new Set(['creature', 'noncreature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'colorless', 'historic']);
 let _SUBS = null; const SUBS = () => _SUBS || (_SUBS = new Set(require('../subtypes.json').map(x => String(x).toLowerCase())));
@@ -496,6 +525,9 @@ function combatKws(text) {
 // a turn trigger's head whose whose-ness is in the words: whose events it hears (Game#_emit controller_scope)
 // T30: "whenever a Kraken, Leviathan, Merfolk, Octopus, or Serpent attacks": any player's creature of those kinds (no "you control")
 const ATTACK_HEAD = /^whenever an? [a-z]+(?:, [a-z]+)*,? (?:or [a-z]+ )?attacks,/i;
+// T305: "Until end of turn, whenever a creature an opponent controls blocks, …" (Benefactor's Draught): the opponents' blockers,
+// heard by the player's temporary trigger (controller_scope 'opponent'; read/trigger_block.js reads the head)
+const OPP_BLOCK_HEAD = /^whenever a creature an opponent controls blocks, /i;
 const SCOPE_HEAD = /^whenever (a player|an opponent|a creature an opponent controls|you) /i;
 /** "Creatures you control get +N/+N[ and have <keyword>[ and <keyword>]]." → the pump and keyword effects, or null. */
 function groupStatic(words) {
@@ -688,7 +720,7 @@ function formOf(a, e, def) {
     let m = /^(until end of turn|this turn|until your next turn),? (whenever .+)$/i.exec(t0) || /^(whenever [^,]+?) this turn(, .+)$/i.exec(t0);
     // the duration only in the ability's words ("II, III — Until end of turn, whenever a Kraken … attacks, draw a card.", Summon:
     // Leviathan; the effect's words begin at "whenever")
-    if (!m && /^whenever /i.test(t0) && e.duration === 'eot') { const lw = new RegExp('(until end of turn|this turn|until your next turn),? ' + t0.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').exec(at); if (lw && ((SCOPE_HEAD.test(t0) && !OBJECT_EVENTS[gr.event]) || (gr.event === 'attack' && ATTACK_HEAD.test(t0)))) m = [t0, lw[1], t0]; }   // T30: an emblem hears attacks (Game#_emit rdA)   // T30: attack triggers are heard by an emblem (Game#_emit rdA)   // (block and combat events: Game#dispatchBlocks / damage batches, which an emblem is not heard by)
+    if (!m && /^whenever /i.test(t0) && e.duration === 'eot') { const lw = new RegExp('(until end of turn|this turn|until your next turn),? ' + t0.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').exec(at); if (lw && ((SCOPE_HEAD.test(t0) && (!OBJECT_EVENTS[gr.event] || OPP_BLOCK_HEAD.test(t0))) || (gr.event === 'attack' && ATTACK_HEAD.test(t0)))) m = [t0, lw[1], t0]; }   // T30: an emblem hears attacks (Game#_emit rdA)   // T30: attack triggers are heard by an emblem (Game#_emit rdA)   // (block and combat events: Game#dispatchBlocks / damage batches, which an emblem is not heard by)
     if (m) {
       const lead = /^whenever/i.test(m[1]) ? null : lc(m[1]), head = lead ? m[2] : m[1] + m[2];
       const hd = head.split(',')[0];
@@ -863,7 +895,10 @@ function refiledSpellKw(e, a, def, k) {
   // T133: a plain keyword grant to permanents filed as grant_ability ("All Sliver creatures have provoke": Hunter Sliver), only
   // where this reader leaves it unread (nothing it reads changes hands) and the keyword reader reads it whole with a subject
   const plainKw = !resolves && r.form === 'plain' && !!(e.target && e.target.object && e.target.object.all) && (() => { const c2 = Object.assign({}, e); delete c2.rd; let mine = null; try { mine = read(c2, a, def, k); } catch (_) { mine = null; } return !!(mine && mine.unread && !mine.parked); })();
-  if (resolves ? r.form !== 'spell_next' : (r.form !== 'spell_kw' && !plainKw && !(r.form === 'card_grant' && r.kw === 'unearth') && r.form !== 'hand_cycling' && r.form !== 'hand_miracle' && !(r.kw === 'fabricate' && r.n != null))) return false;   // (T37: 'Other nontoken creatures you control have fabricate 1', Cayth: a keyword grant to permanents)
+  // T305: an instant's or sorcery's "The next spell you cast this turn can be cast as though it had flash" filed as a static
+  // flash grant (Ride the Avalanche): the grant_keyword reader's flash_turn next (effects.js g.flashTurn, Game#flashOk)
+  const spellNextFlash = !resolves && def && !def.isPermanent && (def.types && (def.types.has('instant') || def.types.has('sorcery'))) && r.form === 'flash_turn' && r.next && !r.chosenType;
+  if (!spellNextFlash && (resolves ? r.form !== 'spell_next' : (r.form !== 'spell_kw' && !plainKw && !(r.form === 'card_grant' && r.kw === 'unearth') && r.form !== 'hand_cycling' && r.form !== 'hand_miracle' && !(r.kw === 'fabricate' && r.n != null)))) return false;   // (T37: 'Other nontoken creatures you control have fabricate 1', Cayth: a keyword grant to permanents)
   e.op = 'grant_keyword'; delete e.rd; RGK.read(e, a, def);
   return true;
 }

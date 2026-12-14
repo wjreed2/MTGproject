@@ -2406,7 +2406,8 @@ console.log('night batch 1: coin flips, Krark, copies of copiers, Sisay, Jyoti, 
   check('"half X, rounded down"', F.quantity(gs, { kind: 'variable', formula: 'half X, rounded down' }, { src: so, x: 5 }) === 2);
 
   // Encore granted to Slivers in the graveyard; enters-with counters for others.
-  const mother = cr('Test Gravemother', '{W}{U}{B}{R}{G}', ['Sliver'], [6, 6], [], { sup: ['Legendary'], more: { row: { oracle_text: 'Each Sliver creature card in your graveyard has encore {X}, where X is its mana value.' } } });
+  // (T305: its grant as the card data holds it, read by read/grant_ability.js gy_encore)
+  const mother = cr('Test Gravemother', '{W}{U}{B}{R}{G}', ['Sliver'], [6, 6], [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Encore', keyword_param: '{X}, where X is its mana value', target: { who: 'you', object: { types: ['creature'], zone: 'graveyard', controller: 'you', sub: ['Sliver'] } }, text: 'has encore {X}, where X is its mana value' }], text: 'Each Sliver creature card in your graveyard has encore {X}, where X is its mana value.' }], { sup: ['Legendary'], more: { row: { oracle_text: 'Each Sliver creature card in your graveyard has encore {X}, where X is its mana value.' } } });
   const sliver = cr('Test Sliver', '{2}', ['Sliver'], [2, 2], [], { more: { qty: 2 } });
   // (its data as the card data holds it: a replacement put_counter, read by read/put_counter.js)
   const mimic = cr('Test Mimic', '{2}', ['Shapeshifter'], [2, 1], [{ kind: 'replacement', effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['creature'], sub: ['Sliver'], controller: 'you', other: true } } }], text: 'Each other Sliver creature you control enters with an additional +1/+1 counter on it.' }], { more: { row: { oracle_text: 'Each other Sliver creature you control enters with an additional +1/+1 counter on it.' } } });
