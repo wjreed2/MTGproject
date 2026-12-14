@@ -2782,6 +2782,7 @@ class Game {
   // ── events & triggers ─────────────────────────────────────────────────────
   /** "Whenever a Dwarf you control becomes tapped" (Magda): only worth emitting when such a trigger is in play. */
   tappedNow(list, extra) {
+    { const k = this.table ? this.table.turnId() : this.turnKey; for (const o of [].concat(list)) if (o && o.tapped) { if (o.tapT !== k) { o.tapT = k; o.tapN = 0; } o.tapN++; } }   // T223: each permanent's taps this turn (read/branch.js first_tap)
     if (!this.listens('becomes_tapped')) return;
     for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && o.tapped) this.emit('becomes_tapped', Object.assign({ obj: o, controller: 'you' }, extra || {}));   // (T23: extra.declared, tapped as it is declared an attacker)
   }

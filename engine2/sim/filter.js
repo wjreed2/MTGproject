@@ -1136,6 +1136,7 @@ function turnTally(g, r, ctx) {
     if (r.tally === 'left') return h.turnLog('left').filter(x => nounOk(r.noun, x)).length;
     if (r.tally === 'p11put') return h.turnLog('p11put').filter(x => x.ctl === h).reduce((a, x) => a + x.n, 0);
     if (r.tally === 'descended') return h.turnLog('gyPerm').length;
+    if (r.tally === 'entered') { const it = ctx && ctx.evt && ctx.evt.obj || (ctx && ctx.src); return h.turnLog('entered').filter(x => (!r.sub || (x.def.subLc || []).includes(r.sub) || (x.obj && x.obj.zone === 'battlefield' && hasSub(h, x.obj, r.sub))) && !(r.other && it && x.obj === it)).length; }   // T223 (Geralf)
     if (r.tally === 'gyBf') return h.turnLog('gyBf').filter(x => nounOk(r.noun, x)).length;
     if (r.tally === 'gyFrom') return h.turnLog('gyNotBf').filter(x => r.zones.includes(x.from)).length;
     if (r.tally === 'died') return h.turnLog('died').filter(x => !r.sub || (x.def.subLc || []).includes(r.sub) || x.sub === r.sub).length;
@@ -1925,6 +1926,8 @@ function evalRd(g, rd, ctx, src) {
         case 'died_yours': return g.diedKey === g.dmgKey() ? true : (g.diedThisTurn || 0) > 0;
         case 'land_played': { const did = (g.you.landsPlayed || 0) > 0 && (!g.table || g.table.active === g); return rd.neg ? !did : did; }
         case 'drawn': return (g.you.drawnThisTurn || 0) >= rd.n;
+        case 'first_tap': { const o = itOf(g, ctx, src); if (!o) return undefined; const k = g.table ? g.table.turnId() : g.turnKey; return o.tapT === k && o.tapN === 1; }   // T223
+        case 'sac_n': return g.turnLog('sac').filter(x => (x.types || []).includes(rd.noun) || (x.def && (x.def.subLc || []).includes(rd.noun))).length >= rd.n;   // T223
         case 'opp_drawn': return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => (h.you.drawnThisTurn || 0) >= rd.n);   // T107
         case 'opp_spells': return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => (h.you.spellsThisTurn || 0) >= rd.n);   // T107
         case 'you_discarded': return g.table ? g.table.discardKey === g.table.turnId() && g.table.discarders.has(g.seat) : g.discardKey === g.turnKey;
