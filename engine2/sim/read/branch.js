@@ -355,6 +355,7 @@ const READ = [
   [/^the first spell you cast each turn that mana from a treasure was spent to cast$/, () => ({ k: 'first_spell_scope', treasure: true })],   // T180 (Rain of Riches: spell.treasureFirst)
   // T23 (Blacksmith's Talent): "During your turn; Class is level 3" — a Class level's static (Game#active gates it by
   // rec.minLevel) with its own condition: the level as well (the permanent's level now), then the condition's own words
+  [/^level (\d+) or higher$/, m => ({ k: 'class_level', n: +m[1] })],   // T215: a Class level's own line (Bard Class): the source's level
   [/^(.+); class is level (\d+)(?: or higher)?$/, m => (readText(m[1]).k === 'text' ? null : { k: 'with_level', text: m[1], n: +m[2] })],
   [/^(?:during|as long as it'?s|if it'?s) your turn$/, () => ({ k: 'your_turn' })],
   [/^unless they control a commander$/, () => ({ k: 'pl_unless', cmdr: true, neg: true })],   // Crimson Honor Guard (the player the trigger is about)
@@ -1053,7 +1054,7 @@ const WORDS = [
   /^if (another |an? |one or more )?(nontoken )?(?:([a-z]+?)s? )?(?:creatures? )?(entered the battlefield|entered|died) under your control this turn$/,   // 169
   /you draw your second card each turn|^your second card each turn$/,   // 170
   /^(?:whenever )?a player (?:draws|casts) their (first|second|third) (?:card|spell) during their turn$/,   // 171
-  /^the first (creature|artifact|enchantment|instant|sorcery|planeswalker|noncreature) spell you cast each turn$/,   // 172
+  /^the first (legendary creature|creature|artifact|enchantment|instant|sorcery|planeswalker|noncreature) spell you cast each turn$/,   // 172 (T215: legendary creature, Serah Farron)
   /^(?:if )?you control a creature with the greatest power among creatures on the battlefield$/,   // 173
   /^activate only if this land entered this turn or if you control a basic land\.?$/,   // 174
   /^(\d+)\+$/,   // 175

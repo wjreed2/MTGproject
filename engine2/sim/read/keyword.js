@@ -481,7 +481,9 @@ function equipQualOf(def, text) {
   if (!r || r.unread) return null;
   const t = normLine(text).replace(/\.$/, '');
   const i = r.inst.find(x => normLine(x.line).replace(/\.$/, '') === t) || r.inst.find(x => t.startsWith(normLine(x.line).replace(/\.$/, '').split(/\.\s/)[0])) || (r.inst.length === 1 ? r.inst[0] : null);
-  return i ? i.qual : equipQual(null);
+  const q = i ? i.qual : equipQual(null);
+  const ao = require('./attach').attachOnly(def);   // T215: "This Equipment can be attached only to …" (O-Naginata)
+  return ao ? Object.assign({}, q, { only: ao }) : q;
 }
 /** Is `text` an equip line ("Equip {2}", "Equip legendary creature {3}", "Murasame — Equip {5}")? */
 function isEquipLine(text) { return EQUIP_LINE.test(String(text || '').trim().replace(/^[A-Z][^—.]{0,40} — (?=equip\b)/i, '')); }
@@ -496,6 +498,7 @@ function equipFits(g, q, o) {
   if (!q) return false;
   const F = require('../filter');
   if (require('./attach').cantEquip(o)) return false;                 // "~ can't be equipped" (P25)
+  if (q.only && !require('./attach').aoFits(g, q.only, o)) return false;   // T215 (O-Naginata)
   return (!q.legendary || !!(o.def.supertypes && o.def.supertypes.has('legendary'))) && (!q.commander || !!o.isCommander) && (!q.token || !!o.isToken)
     && (!q.subs.length || q.subs.some(s => F.hasSub(g, o, s)));
 }

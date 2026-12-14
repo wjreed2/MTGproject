@@ -102,6 +102,9 @@ const LOCKS = [
   // T45: "unless their controller pays {X} for each of those creatures, where X is the number of enchantments you control"
   // (Sphere of Safety): X counted on the lock owner's battlefield as each attack is declared (Table#attackTax xOf)
   [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{x\} for each of those creatures, where x is the number of (artifacts|enchantments|creatures|lands|planeswalkers) you control\.?$/i, m => ({ kind: 'attack_tax', n: 0, xCount: m[1].toLowerCase().replace(/s$/, '') })],
+  // T215: Collective Restraint, "{X} for each creature they control that's attacking you, where X is the number of basic land
+  // types among lands you control" (domain): Table#taxX xDomain
+  [/creatures can'?t attack you unless (?:its|their) controller pays \{x\} for each creature they control that'?s attacking you, where x is the number of basic land types among lands you control\.?$/i, () => ({ kind: 'attack_tax', n: 0, xDomain: true })],
   [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{(\d+)\}/i, (m, t) => ({ kind: 'attack_tax', n: +m[1], untapped: /as long as (this creature|[^.,]+) is untapped, creatures can'?t attack you/i.test(t) })],
   // T28: Archangel of Tithes, "As long as this creature is attacking, creatures can't block unless their controller pays {1} for
   // each of those creatures" (509.1d: a cost to block, each blocking creature's controller; Table#blockTax, Table#payBlockTax).
@@ -913,7 +916,7 @@ function readByPrinted(e, a, def) {
     if (r.equipFlash && /activate equip abilities any time you could cast an instant/.test(t)) return true;
     if (r.landsUntapped && /enter untapped/.test(t)) return true;
     if ((r.noCountersSelf || r.noCountersEnchanted) && /can'?t have counters put on/.test(t)) return true;
-    if (r.crewByToughness && /crews vehicles using its toughness/.test(t)) return true;
+    if (r.crewByToughness && /(?:crews vehicles|saddles mounts and crews vehicles|crews vehicles and saddles mounts) using its toughness/.test(t)) return true;
     if (r.noTransform && /can'?t transform/.test(t)) return true;
     if (r.keepsDamage && /^damage isn'?t removed from [^.]+ during cleanup steps\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
     if (r.stunStays && /^stun counters can'?t be removed from permanents your opponents control\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
@@ -1128,7 +1131,7 @@ function printed(def) {
     noCountersEnchanted: /(?:^|\n|\. )enchanted creature (?:[a-z' ]+ and )?can'?t have counters put on it\./i.test(text),
     noCountersSelf: new RegExp("(?:^|\\n)(?:this creature|" + name + ") can'?t have counters put on (?:it|her|him)", 'i').test(text),
     // Giant Ox: "This creature crews Vehicles using its toughness rather than its power." (Game#crewPower)
-    crewByToughness: /crews vehicles using its toughness rather than its power/i.test(text),
+    crewByToughness: /(?:crews vehicles|saddles mounts and crews vehicles|crews vehicles and saddles mounts) using its toughness rather than its power/i.test(text),
     // Immerwolf: "Non-Human Werewolves you control can't transform." (Game#transform)
     noTransform: (m => (m ? { nonHuman: !!m[1], sub: m[2].toLowerCase().replace(/ves$/, 'f').replace(/s$/, '') } : null))(/(?:^|\n)(non-human )?([a-z]+) you control can'?t transform/i.exec(text)),
     // T33: Ancient Adamantoise, "Damage isn't removed from this creature during cleanup steps." (514.2: Table#cleanup, Game's own
@@ -1608,6 +1611,14 @@ function otherCard(r, def) {
   const t = selfWords(w, def).replace(/^[a-z0-9' ]+ — /, '');
   if (!t) return { unread: text || '(no words)' };
   if (DECK_RULE.test(t)) return { form: 'deck' };
+  // T215: "This creature saddles Mounts and crews Vehicles using its toughness rather than its power" filed as other (Interface Ace): rdr crewByToughness (Game#crewPower, crew and saddle)
+  if (/using its toughness rather than its power$/.test(t) && rdr(def).crewByToughness) return { form: 'by', by: 'printed' };
+  // T215: "<Name> isn't legendary if it's a token." (Aeve, Progenitor Ooze): notLegendTok, the legend rule (Game#sba 704.5j)
+  if (/^~ isn'?t legendary if it'?s a token$/.test(t)) return { form: 'by', by: 'legend_rule' };
+  // T215: "This Equipment can be attached only to …" (O-Naginata, Gate Smasher, Konda's Banner): read/attach.js attachOnly
+  if (require('./attach').attachOnlyLine(text, def)) return { form: 'by', by: 'attach' };
+  // T215: "This artifact can't be sacrificed." filed as other (Hithlain Rope): read/sacrifice_forced.js def.rdSac (Game#sacrifice)
+  if (require('./sacrifice_forced').protectLine(text, def)) return { form: 'by', by: 'sacrifice_forced' };
   if (/^(?:this creature|~) can only attack alone$/.test(t)) return { form: 'only_alone', atk: { who: 'self', onlyAlone: true } };   // T49 (508.1c): Game#attackAllBad
   // P22b: "Combat damage can't be prevented", "Damage that would be dealt by this creature can't be prevented" (def.rdUnprev)
   { const u = require('./prevent_damage').readUnprev(text, def); if (u && u.dur === 'static') return { form: 'by', by: 'prevent_damage' }; }
@@ -1898,4 +1909,11 @@ function rdr(def) { return def ? (def.rdr || (def.rdr = printed(def))) : null; }
 /** e.rd, read now if the effect was built after the card was loaded (a granted or runtime effect). */
 function of(e, a, where) { return (e.rd && (!a || !a.text || e.rd.key.indexOf('|' + String(a.text || '') + '|') >= 0)) ? e.rd : read(e, a || {}, null, where || 'spell'); }
 
-module.exports = { xMaxOf, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+// T215: a card that says "<Name> / This creature isn't legendary if it's a token." (Aeve): its token copies are not legendary
+function notLegendTok(def) {
+  if (!def) return false; if ('_nlt' in def) return def._nlt;
+  const nm = String(def.name || '').split(' // ')[0].split(/,/)[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const v = new RegExp('(?:^|\\n)(?:' + nm + '|this creature|~) isn\'?t legendary if it\'?s a token\\.?(?:\\n|$)', 'i').test(String(def.faceText || def.text || ''));
+  Object.defineProperty(def, '_nlt', { value: v, writable: true, configurable: true, enumerable: false }); return v;
+}
+module.exports = { xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

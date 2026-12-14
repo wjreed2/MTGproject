@@ -225,6 +225,7 @@ function readSentence(s0, rest) {
   if (/^until your next turn, /.test(s)) { out.dur = 'next'; s = s.replace(/^until your next turn, /, ''); }
   const cm = /^as long as ~ is untapped, /.exec(s) || /^as long as you'?re the monarch, /.exec(s) || /^during your turn, /.exec(s) || new RegExp('^as long as ~ has an? ' + KIND + ' counter on it, ').exec(s);
   if (cm) { out.cond = /untapped/.test(cm[0]) ? 'untapped' : /monarch/.test(cm[0]) ? 'monarch' : /^during your turn/.test(cm[0]) ? 'your_turn' : 'counter:' + cm[1]; s = s.slice(cm[0].length); }
+  else if (/ during your turn$/.test(s)) { out.cond = 'your_turn'; s = s.replace(/ during your turn$/, ''); }   // T215: the same at the end (Gideon Blackblade)
   const comb = w => (w ? (/noncombat/.test(w) ? false : true) : null);
   const fail = () => null;
   const setTo = w => { const t = readTo(w); if (t === undefined) return false; out.to = t; return true; };
@@ -341,8 +342,12 @@ function read(e, a, def) {
   else if (own && VERB.test(own)) rd = readSentence(own, '');
   // T93: "If this spell was cast from exile, prevent all damage ..." (Ultimate Magic: Holy): the leading condition is the
   // branch's own (the data files the prevention under a branch with that condition text): read the rest of the sentence
-  if (!rd && pick) { const cm = /^(if [^,]+), (.+)$/.exec(pick.x), conds = []; (function walk(l) { for (const x of l || []) { if (!x) continue; if (x.op === 'branch' && x.condition && x.condition.text && (x.sub || []).includes(e)) conds.push(lc(x.condition.text).trim()); walk(x.sub); } })((a && a.effects) || []);
+  if (!rd && pick) { const cm = /^(?:[a-z' ]+ — )?(if [^,]+), (?:instead (?=prevent\b))?(.+)$/.exec(pick.x)   /* T215: an ability word's label; "…, instead prevent …" (Winds of Qal Sisma: the branch's instead, effects.js run) */, conds = []; (function walk(l) { for (const x of l || []) { if (!x) continue; if (x.op === 'branch' && x.condition && x.condition.text && (x.sub || []).includes(e)) conds.push(lc(x.condition.text).trim()); walk(x.sub); } })((a && a.effects) || []);
     if (cm && conds.includes(cm[1])) rd = readSentence(cm[2], ss.slice(pick.i + 1).join(' ')); }
+  // T215: a trailing condition the data holds as the effect's own (Batwing Brume: "… this turn if {W} was spent to cast this
+  // spell"): effects.js run decides e.condition; the rest of the sentence is the prevention
+  if (!rd && pick && e.condition && e.condition.text) { const ct = lc(e.condition.text).trim().replace(/\.$/, ''), x = pick.x.replace(/\.$/, '');
+    if (/^if /.test(ct) && x.endsWith(' ' + ct)) rd = readSentence(x.slice(0, x.length - ct.length - 1), ss.slice(pick.i + 1).join(' ')); }
   if (!rd) rd = { form: 'unread', unread: (pick && pick.x) || own || lc(a && a.text) || '(no words)' };
   else if (!rd.form) rd.form = rd.dur === 'turn' || rd.dur === 'next' || (a && (a.kind === 'activated' || a.kind === 'triggered' || (def && def.isPermanent === false))) ? 'shield' : 'static';
   // "to those permanents" (Mutational Advantage): the group is the one the effect before it was filed with

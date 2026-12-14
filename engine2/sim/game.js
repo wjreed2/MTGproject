@@ -1134,6 +1134,16 @@ class Game {
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     // A finality counter (122.1h): "If this permanent would be put into a graveyard from the battlefield, exile it instead."
     if (from === 'battlefield' && to === 'graveyard' && obj.counters && obj.counters.finality > 0) { this.note(`    ${obj.def.name} is exiled instead (finality counter)`); to = 'exile'; }
+    // T215: "If this land would enter, sacrifice two untapped lands instead. If you do, put this land onto the battlefield. If you
+    // don't, put it into its owner's graveyard." (Lotus Vale; read/replacement.js enterSac): no choice whether, only which
+    if (to === 'battlefield' && from !== 'battlefield' && obj.def.rdReps && obj.def.rdReps.enterSac) {
+      const es = obj.def.rdReps.enterSac, F2 = require('./filter');
+      const cands = this.bf.filter(o => o !== obj && o.zone === 'battlefield' && this.isLandObj(o) && (!es.untapped || !o.tapped) && (!es.sub || F2.hasSub(this, o, es.sub)) && !this.sacProtected(o));
+      if (cands.length < es.n) { this.note(`    ${obj.def.name}: can't sacrifice ${es.n === 2 ? 'two' : 'a'}${es.untapped ? ' untapped' : ''} ${es.sub || 'land'}${es.n === 2 ? 's' : ''} — it goes to the graveyard`); return this.move(obj, 'graveyard', opts); }
+      const pick = (this.pilot.chooseSacrifice ? this.pilot.chooseSacrifice(this, cands, es.n, obj) || [] : []).filter(o => cands.includes(o));
+      const gone = pick.length === es.n ? pick : cands.slice(0, es.n);
+      for (const o of gone) this.sacrifice(o);
+    }
     // Mox Diamond: "If this artifact would enter, you may discard a land card instead. If you do, put it onto the battlefield.
     // If you don't, put it into its owner's graveyard."
     if (to === 'battlefield' && from !== 'battlefield' && obj.def.rdReps && obj.def.rdReps.enterCost === 'discard_land') {
@@ -1933,6 +1943,22 @@ class Game {
         }
         if (d.exceptDS && dsFirst) continue;   // "except the first one they draw in each of their draw steps"
         if (d.effect === 'steal') { this.note(`    ${this.name} skips a draw: ${h.name} draws instead (${o.def.name})`); h.draw(1); if (h.flush) h.flush(); return 'skip'; }
+        // T215: Asmodeus (face down, exiled with it), Eruth (you may play them this turn): the top N exiled instead of the draw
+        if (d.effect === 'exile_top') {
+          const top = this.you.library.slice(0, d.n), T = this.table;
+          for (const c of top) { this.move(c, 'exile'); c.exiledWith = o; if (d.faceDown) c.exiledFaceDown = true;
+            if (d.play) { c.playableUntil = this.turnSeq || 0; c.playTurn = T ? T.turnId() : null; } }
+          this.note(`    ${o.def.name}: ${this.name} exiles the top ${top.length === 1 ? 'card' : top.length + ' cards'} of their library${d.faceDown ? ' face down' : ''} instead of drawing${d.play ? ' (they may play them this turn)' : ''}`);
+          return 'skip';
+        }
+        // T215: Out of the Tombs (only with an empty library): a creature card from the graveyard onto the battlefield, else the game is lost
+        if (d.effect === 'reanimate_or_lose') {
+          const cands = this.you.graveyard.filter(c => c.def && c.def.types && c.def.types.has('creature'));
+          if (!cands.length) { this.note(`    ${o.def.name}: no creature card to return — ${this.name} loses the game`); this.lose('could not return a creature card (' + o.def.name + ')'); return 'skip'; }
+          const pick = ((this.pilot.chooseCards ? this.pilot.chooseCards(this, cands, 1, 'battlefield', `${o.def.name}: return a creature card from your graveyard to the battlefield`) : null) || []).find(c => cands.includes(c)) || cands.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
+          this.note(`    ${o.def.name}: returns ${pick.def.name} to the battlefield instead of drawing`); this.move(pick, 'battlefield');
+          return 'skip';
+        }
         if (d.effect === 'draw') { this.note(`    ${o.def.name}: ${this.name} draws ${d.n} cards instead${d.lose ? ' and loses ' + d.lose + ' life' : ''}`); return { n: d.n, lose: d.lose || 0 }; }
       }
     }
@@ -2678,7 +2704,7 @@ class Game {
       for (const o of this.bf.slice()) {
         if (o.zone !== 'battlefield') continue;
         const d = o.def;
-        if (d.isLegendary && !(lrs.length && lrFree(o))) {
+        if (d.isLegendary && !(o.isToken && RS.notLegendTok(d)) && !(lrs.length && lrFree(o))) {   // (T215: "Aeve isn't legendary if it's a token")
           if (!seen) seen = new Map();
           if (seen.has(d.name)) {
             // the legend rule (704.5j): of all the legendary permanents with that name a player controls, that player keeps
@@ -2686,7 +2712,7 @@ class Game {
             // choice among the six, not five). A live pilot chooses; otherwise the one there first stays.
             const first = seen.get(d.name);
             if (first.zone !== 'battlefield') { seen.set(d.name, o); continue; }
-            const all = this.bf.filter(x => x.zone === 'battlefield' && x.def.isLegendary && x.def.name === d.name && !(lrs.length && lrFree(x)));
+            const all = this.bf.filter(x => x.zone === 'battlefield' && x.def.isLegendary && !(x.isToken && RS.notLegendTok(x.def)) && x.def.name === d.name && !(lrs.length && lrFree(x)));
             if (first === o || all.length < 2) { seen.set(d.name, o); continue; }   // the one already kept, met again: nothing to choose
             const keep = (this.pilot.chooseLegend ? this.pilot.chooseLegend(this, all) : null) || first;
             changed = true;
@@ -2717,8 +2743,8 @@ class Game {
         // on the battlefield.
         if (d.isEquipment && !d.isCreature && o.attachedTo && !o.attachedTo.kind) {
           const host = o.attachedTo;
-          if (host.zone !== 'battlefield' || !(host.home || this).isCreature(host) || require('./read/attach').cantEquip(host)) {
-            o.attachedTo = null; if (host.zone === 'battlefield') this.note(`    ${d.name} becomes unattached: ${host.def.name} ${require('./read/attach').cantEquip(host) ? "can't be equipped" : 'is not a creature'} (704.5n)`); this.dirty(); changed = true;
+          if (host.zone !== 'battlefield' || !(host.home || this).isCreature(host) || require('./read/attach').cantEquip(host) || !require('./read/attach').attachOnlyOk(this, o, host)) {   // (T215: O-Naginata's power 3 or greater, 301.5c)
+            o.attachedTo = null; if (host.zone === 'battlefield') this.note(`    ${d.name} becomes unattached: ${host.def.name} ${require('./read/attach').cantEquip(host) ? "can't be equipped" : !require('./read/attach').attachOnlyOk(this, o, host) ? "is not a creature it can be attached to" : 'is not a creature'} (704.5n)`); this.dirty(); changed = true;
           }
         }
         // 702.16c/d, 704.5m/n: an Aura or Equipment attached to a permanent with protection from one of its qualities —
@@ -6580,7 +6606,7 @@ class Game {
     if (d.types.has('instant') || d.types.has('sorcery')) this.you.instSorcSpellsThisTurn = (this.you.instSorcSpellsThisTurn || 0) + 1;
     // this turn's spells, in order ("the first multicolored spell each turn", "the first instant spell … you've cast this turn")
     { const cn = this.you.castNames = this.you.castNames || {}, k = String(d.name).toLowerCase(); cn[k] = (cn[k] || 0) + 1; }   // T2: spells cast this game by name (never reset; "you've cast another spell named … this game")
-    (this.you.castLog = this.you.castLog || []).push({ name: d.name, types: [...d.types], colors: (d.colors || []).length, subs: (d.subLc || []).slice(), from: castFrom,
+    (this.you.castLog = this.you.castLog || []).push({ name: d.name, types: [...d.types], legendary: !!d.isLegendary, colors: (d.colors || []).length, subs: (d.subLc || []).slice(), from: castFrom,
       mv: (d.mv || 0) + (d.cost && d.cost.x ? d.cost.x * (info.x || 0) : 0) });   // T6: its mana value on the stack (202.3e: X as chosen) and the spell ("the total mana value of other spells you've cast this turn")
     { const L = this.you.castLog, e = L[L.length - 1]; Object.defineProperty(e, 'def', { value: d, enumerable: false }); Object.defineProperty(e, 'obj', { value: obj, enumerable: false }); e.kicked = obj.kicked || 0; e.castX = obj.castX || 0; e.turn = this.table ? this.table.turnId() : this.turnKey; }   // P29: "your first … spell each turn" fits the spell itself (read/trigger_cast_spell.js)
     // every turn's spells, whoever's turn it is ("can't cast more than one spell each turn": Rule of Law, Table#cantCastWhy)
@@ -7323,6 +7349,7 @@ class Game {
         break;
       case 'exile_self': X({ exileSelf: true }); break;
       case 'return_self': X({ returnSelf: true }); break;
+      case 'bottom_self': X({ bottomSelf: true }); break;   // T215 (Timestream Navigator)
       // "Sacrifice this creature" named in the words: the data also carries it as the sacrifice itself; with a second thing
       // named (Kyscu Drake: "…and a creature named Spitting Drake") this one is paid in addition to it.
       case 'sac_self': if (p.paidHere || (c.sacrifice && !rd.sacSelf)) X({ sacSelfToo: true }); break;
@@ -7761,6 +7788,7 @@ class Game {
     if (ex && ex.exileMat && ex.exileMat.zone === 'battlefield') { this.note(`    exile ${ex.exileMat.def.name}`); this.move(ex.exileMat, 'exile'); }
     if (ex && ex.exileSelf) { this.move(obj, 'exile'); }
     if (rd.waterbend) this.bend('water');
+    if (ex && ex.bottomSelf && obj.zone === 'battlefield') { this.note(`    puts ${obj.def.name} on the bottom of its owner's library`); this.move(obj, 'library', { bottom: true }); }   // T215
     if (ex && ex.returnSelf && obj.zone === 'battlefield') { this.note(`    returns ${obj.def.name} to its owner's hand`); this.move(obj, 'hand'); }
     if (ex && ex.sacN) {
       // each group in turn (FIX5: "Sacrifice a Swamp and a Forest" asks for each); a permanent paid for one is not offered for the next

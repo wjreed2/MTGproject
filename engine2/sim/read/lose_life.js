@@ -30,6 +30,9 @@ function read(e, a, def, where) {
     if (def && sibling(a, e, 'gain_life', x => /\blife totals? becomes?\b/.test(lc(x.text) + ' ' + lc(x.n && x.n.formula)))) { rd.form = 'part'; rd.of = 'set'; return rd; }
     return G.setWords(e, rd, w, f);
   }
+  // T215: "Return all cards exiled with ~ to their owner's hand and you lose that much life" (Asmodeus): one life for each card the
+  // return before it moved (effects.js lifeAmount 'last_n': ctx.last)
+  if ((!e.n || f === 'that much life') && /^(?:and )?you lose that much life\.?$/.test(lc(e.text).trim()) && a && Array.isArray(a.effects) && (x => x && x.op === 'return_from_gy')(a.effects[a.effects.indexOf(e) - 1])) { rd.amount = 'last_n'; rd.who = 'you'; return rd; }
   // "pay any amount of life" (Necrodominance)
   if (/^(?:you may )?(?:pay )?any amount of life$/.test(f) || /\bpay any amount of life\b/.test(w)) {
     rd.form = 'any_amount'; rd.who = 'you';

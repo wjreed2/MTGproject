@@ -681,8 +681,10 @@ function readReduction(e, a, def) {
   // (Shadow in the Warp, Artificer Class; Conduit of Ruin has it as the condition): the same condition (read/branch.js, filter.js
   // first_kind_spell), the scope without those words
   if (!out.cond && !out.nth) {
-    const fm = /\b(?:the )?first ([a-z]+) spell you cast each turn\b/i.exec(String(text || at) + ' ' + String((filter && filter.text) || ''));
+    const fm = /\b(?:the )?first ((?:legendary )?[a-z]+) spell you cast each turn\b/i.exec(String(text || at) + ' ' + String((filter && filter.text) || ''));
     const c = fm && { text: 'The first ' + fm[1].toLowerCase() + ' spell you cast each turn' };
+    // T215: "the first legendary creature spell you cast each turn" (Serah Farron): the same condition, the scope legendary creatures
+    if (c && /^legendary creature$/i.test(fm[1]) && condRead(c) && filter && (filter.types || []).some(t => lc(t) === 'creature') && /^(?:the )?first legendary creature spells? you cast each turn$/i.test(String(filter.text || '').trim())) { out.cond = c; out.filter = Object.assign({}, filter, { text: 'legendary', types: filter.types.filter(t => lc(t) !== 'spell') }); }
     if (c && condRead(c) && filter && (filter.types || []).some(t => lc(t) === fm[1].toLowerCase()) && /^(?:the )?first [a-z]+ spells? you cast each turn$/i.test(String(filter.text || '').trim())) { out.cond = c; out.filter = Object.assign({}, filter, { text: undefined, types: filter.types.filter(t => lc(t) !== 'spell') }); }
   }
   if (/\b(?:first|second|next) (?:[a-z]+ )?spell\b/i.test(text || at) && !out.cond && !out.nth) return { unread: 'first / next spell each turn: ' + (text || at).slice(0, 160) };

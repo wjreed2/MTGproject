@@ -186,6 +186,28 @@ function rules(def) {
 }
 /** May Equipment be attached to `host` (its own "can't be equipped")? */
 const cantEquip = host => !!(host && host.def && rules(host.def).noEquip);
+// T215: "This Equipment / <Name> can be attached only to a creature with power N or greater / toughness N or greater / a
+// legendary creature" (O-Naginata, Gate Smasher, Konda's Banner; 301.5c): { powerMin | toughnessMin | legendary }, or null.
+// Equip's target (read/keyword.js equipQualOf / equipFits), any attach (effects.js attach) and 704.5n (Game#sba) honour it.
+const ATTACH_ONLY = /^(?:this equipment|~) can be attached only to (?:a creature with (power|toughness) (\d+) or greater|a (legendary) creature)\.?$/;
+function attachOnlyLine(line, def) {
+  const nm = def && def.name ? String(def.name).split(' // ')[0].toLowerCase() : null;
+  let t = String(line || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').trim(); if (nm && t.indexOf(nm + ' ') === 0) t = '~' + t.slice(nm.length);
+  const m = ATTACH_ONLY.exec(t); if (!m) return null;
+  return m[3] ? { legendary: true } : m[1] === 'power' ? { powerMin: +m[2] } : { toughnessMin: +m[2] };
+}
+function attachOnly(def) {
+  if (!def) return null; if ('_attachOnly' in def) return def._attachOnly;
+  let out = null; for (const l of String(def.faceText || def.text || '').split('\n')) { const r = attachOnlyLine(l, def); if (r) out = Object.assign(out || {}, r); }
+  Object.defineProperty(def, '_attachOnly', { value: out, writable: true, configurable: true, enumerable: false }); return out;
+}
+/** May Equipment `w` (attachOnly) be attached to creature `o` of seat `g`? */
+function attachOnlyOk(g, w, o) { const r = w && attachOnly(w.def); return !r || aoFits(g, r, o); }
+function aoFits(g, r, o) {
+  if (r.legendary && !(o.def.supertypes && o.def.supertypes.has('legendary'))) return false;
+  if (r.powerMin != null || r.toughnessMin != null) { const c = (o.home || g).chars(o); if (r.powerMin != null && !(c.power >= r.powerMin)) return false; if (r.toughnessMin != null && !(c.toughness >= r.toughnessMin)) return false; }
+  return true;
+}
 /** May Aura `aura` enchant `host` (another Aura on it says "can't be enchanted by other Auras")? */
 function cantEnchant(g, aura, host) {
   if (!host || !g) return false;
@@ -193,4 +215,4 @@ function cantEnchant(g, aura, host) {
   return all.some(x => x !== aura && x.attachedTo === host && x.zone === 'battlefield' && x.def && x.def.isAura && rules(x.def).shield && !(aura && aura.def && aura.def.name === x.def.name && aura === x));
 }
 
-module.exports = { read, parse, readWords, readAbility, of, rules, cantEquip, cantEnchant };
+module.exports = { read, parse, readWords, readAbility, of, rules, cantEquip, cantEnchant, attachOnly, attachOnlyLine, attachOnlyOk, aoFits };
