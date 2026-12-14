@@ -2774,6 +2774,17 @@ const OPS = {
       games.forEach((h, i) => { for (const o of h.you.exile) if (!before[i].has(o) && !((o.counters || {})[rd.withCtr] > 0)) { o.counters = Object.assign({}, o.counters, { [rd.withCtr]: 1 }); h.dirty(); g.note(`    a ${rd.withCtr} counter on ${o.def.name}`); } });
       return did;
     }
+    // T309 rd.sameName: the target, then every other <kind> with its name (as it last existed), its controller's ('ctl') or anyone's
+    if (rd.sameName && !ctx.announcing && !rd.until) {
+      const did = exileBy(g, e, ctx, rd), ref = ctx.removed;
+      if (!ref || !ref.def) return did;
+      const ctl = ref.home || g, nm = ref.def.name, kind = rd.sameKind;
+      const seats = rd.sameName === 'ctl' ? [ctl] : (g.table ? g.table.games : [g]).filter(h => !h.eliminated);
+      const others = seats.flatMap(h => h.bf.filter(o => o !== ref && o.zone === 'battlefield' && !o.phasedOut && o.def.name === nm && (kind === 'permanent' || (kind === 'creature' ? h.isCreature(o) : o.def.types.has(kind)))).map(o => [h, o]));
+      for (const [h, o] of others) { h.move(o, 'exile'); (ctx.removedAll = ctx.removedAll || []).push(o); }
+      if (others.length) g.note(`    every other ${nm} is exiled too: ${others.length}`);
+      return did || others.length > 0;
+    }
     if (!rd.until || ctx.announcing) return exileBy(g, e, ctx, rd);
     // "… until this <permanent> leaves the battlefield" (610.3): back under its owner's control (a card from a hand, to that
     // hand) when the source leaves; at once if it has already left.
@@ -6703,7 +6714,8 @@ const OPS = {
       return did;
     }
     // Tempting offer: "For each opponent who searches a library this way, …" — those who took the offer (search_library).
-    let n = rd.form === 'tempted' ? (ctx.tempted || 0) : rd.among ? null : F.quantity(g, e.n, ctx, 1);
+    let n = rd.form === 'tempted' ? (ctx.tempted || 0) : rd.among ? null : rd.drawnWay ? null : F.quantity(g, e.n, ctx, 1);
+    if (rd.drawnWay) { if (ctx.announcing) return false; n = ctx.drawnWay || 0; }   // T309: the cards the draw before it drew (Read the Runes)
     if (rd.among) {
       // (T55: 'exiled': what the exile just before it exiled; its graveyard path keeps them in ctx.last, its library path in
       // ctx.exiled; only the cards still in exile count; kept for the later counts of the same exile: ctx.rfeWay)
@@ -12818,7 +12830,8 @@ function runList0(g, list, ctx) {
       const rdr = rfeOf(e, ctx);
       // rd.died (Mogg Infestation, "that died this way"): only those that went to a graveyard (700.4), not regenerated / exiled
       const gone = rdr.died ? (ctx.removedAll || []).filter(o => o.zone === 'graveyard' || (o.zone === 'gone' && o.ownerCard && o.ownerCard.card && o.ownerCard.card.zone === 'graveyard')) : null;
-      const controllers = gone ? gone.map(o => o.home || g) : ctx.exiledControllers || (ctx.removedAll || []).map(o => o.home || g);
+      // T309 rd.nontoken (Declaration in Stone): only the nontoken creatures removed count
+      const controllers = gone ? gone.map(o => o.home || g) : rdr.nontoken ? (ctx.removedAll || []).filter(o => o && !o.isToken).map(o => o.home || g) : ctx.exiledControllers || (ctx.removedAll || []).map(o => o.home || g);
       const token = Object.assign({}, e.sub[0], { target: { who: 'you' }, n: { kind: 'fixed', value: rdr.n || 1 } });
       const tokenCtx = { src: ctx.src, phantom: false, quiet: true };
       const frame = COV.COV.on ? COV.enter(g, e.sub[0], tokenCtx) : null;

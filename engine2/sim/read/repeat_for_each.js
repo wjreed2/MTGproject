@@ -295,6 +295,23 @@ function readWords(s, e, a, kind, def) {
   // (the sub's own "unless" reading: read/lose_life.js unlessEither / condRead)
   if ((m = /^(?:then )?for each ([a-z+/0-9-]+ counters? on (?:it|this [a-z]+|~)), (each opponent [a-z0-9 ]+? unless that player [^,]+)$/.exec(s)) && sub.length === 1 && SAFE.has(sub0.op)
     && sub0.target && sub0.target.who === 'each_opponent' && sub0.condition && (lr => !!lr && !lr.unread && !!(lr.unlessEither || lr.condRead))(subRd(sub0, a, def)) && e.n && /^for each [a-z+/0-9-]+ counters? on (?:it|this [a-z]+|~)$/i.test(String(e.n.formula || (e.n.of && e.n.of.text) || '').trim())) return { form: 'count', eachUnless: true };
+  // T309: "each Dragon you control deals 1 damage to that creature" (Sarkhan the Masterless) filed as a repeat over the
+  // dealers: the damage part deals from each of them itself (read/damage.js from 'each_src'): run once
+  if (sub.length === 1 && sub0.op === 'damage' && /^each [a-z ]+? you control deals \d+ damage to that creature$/.test(s)) {
+    // (the damage's own reading may come after this one: effects.js runs it, and a damage it cannot read records its gap there)
+    if (e.n && e.n.kind === 'count' && e.n.of && e.n.of.controller === 'you' && sub0.n && sub0.n.kind === 'fixed' && (!sub0.rd || (!sub0.rd.unread && sub0.rd.from === 'each_src'))) return { form: 'once' }; }
+  // T309: "Each opponent sacrifices a creature of their choice for each card discarded this way" (Malfegor): the cards the
+  // discard before it discarded (ctx.discarded), each time every opponent sacrifices one of their own (the sub's own reading)
+  if (/^each opponent sacrifices an? [a-z]+ of their choice for each card discarded this way$/.test(s) && sub.length === 1 && sub0.op === 'sacrifice_forced' && !sub0.condition
+    && sub0.target && sub0.target.who === 'each_opponent' && a && (a.effects || []).some(x => x && x.op === 'discard' && x !== e)) return { form: 'count', among: 'discarded', kinds: [] };
+  // T309: "For each card drawn this way, discard a card unless you sacrifice a permanent" (Read the Runes): the cards the draw
+  // before it drew (ctx.drawnWay), the sub once each, its own "unless" asked each time (read/discard.js, condition unless_pick)
+  if (/^for each card drawn this way, discard an? card unless you sacrifice an? [a-z]+$/.test(s) && sub.length === 1 && sub0.op === 'discard'
+    && sub0.condition && /^unless you sacrifice an? [a-z]+$/i.test(String(sub0.condition.text || '').trim()) && a && (a.effects || []).some(x => x && x.op === 'draw' && x !== e)) return { form: 'count', drawnWay: true };
+  // T309: "That player investigates for each nontoken creature exiled this way" (Declaration in Stone): the controller of each
+  // nontoken creature the exile before it exiled investigates once for it (as Curse of the Swine's, rd.nontoken)
+  if (/^that player investigates for each nontoken creature exiled this way$/.test(s) && sub.length === 1 && sub0.op === 'create_token' && sub0.token && sub0.token.name === 'Clue'
+    && a && (a.effects || [])[(a.effects || []).indexOf(e) - 1] && a.effects[a.effects.indexOf(e) - 1].op === 'exile') return { form: 'removed_ctl_token', nontoken: true };
   // a plain count: "for each X, <effect>" / "<effect> N times"
   if (!sub.length || !sub.every(x => SAFE.has(x.op) && !x.condition)) return null;
   let rest = null, noun = null;
