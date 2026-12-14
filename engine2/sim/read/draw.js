@@ -211,6 +211,9 @@ function read(e, a, def, where, cl, bw, effs) {
   if (e.rdBy === 'search_library') return (e.rd = { key, form: 'by', by: e.rdBy, who: null, may: false, n: null });   // T101: a search's split did it (read/search_library.js)
   if (e.rd && e.rd.key === key) return e.rd;
   // T175: "Each player puts the cards they revealed this way into their hand" (Explore the Vastlands): read/reveal.js each_top_pick does it
+  // T217: "Then they each put the card they revealed into their hand" after "two target players each reveal the top card …"
+  // (Parker Luck; Keen Duelist): read/reveal.js 'duel' does it (claimed)
+  if (/^(?:then )?(?:you|they) each put the card (?:you|they) revealed into (?:your|their) hands?$/.test(text.toLowerCase().replace(/\.$/, '')) && require('./reveal').DUEL.test(at.toLowerCase())) return (e.rd = { key, form: 'by', by: 'reveal', who: null, may: false, n: null });
   if (/^each player puts the cards they revealed this way into their hand$/.test(text.toLowerCase().replace(/\.$/, '')) && require('./reveal').VASTLANDS.test(at.toLowerCase())) return (e.rd = { key, form: 'by', by: 'reveal', who: null, may: false, n: null });
   where = where || (a && a.kind) || '';
   if (cl === undefined) {                        // read lazily: the ability's other draws decide which clause is this one's

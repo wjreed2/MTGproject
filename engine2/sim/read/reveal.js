@@ -250,7 +250,7 @@ function classify(e, rd, w0, at, a, def) {
   // the card revealed by the other player. You each put the card you revealed into your hand." (Keen Duelist), "two target
   // players each reveal the top card of their library. They each lose life … Then they each put the card they revealed into
   // their hand." (Parker Luck): one process for the two players (form 'duel'); the two sentences after it are claimed
-  { const dm = /^(you and target opponent|two target players) each reveal the top card of (?:your|their) library$/.exec(w);
+  { const dm = DUEL_W.exec(w);
     if (dm) {
       const L = listOf(a && a.effects, []), i = L.indexOf(e);
       const wd = k => (L[k] ? clean(L[k].text, def).replace(/\.$/, '') : '');
@@ -354,6 +354,9 @@ function classify(e, rd, w0, at, a, def) {
 
 // P45b: an effect whose words this reader read as part of the reveal (its destination, the rest of the revealed cards, the
 // clash's other sentences): marked `rdBy = 'reveal'` (runList passes over it) and given a 'by' reading (the lock reads it)
+// T217: the duel's first sentence (read/draw.js asks it too: the 'put into hand' after it is this reveal's)
+const DUEL_W = /^(you and target opponent|two target players) each reveal the top card of (?:your|their) library$/;
+const DUEL = /\b(?:you and target opponent|two target players) each reveal the top card of (?:your|their) library\. (?:you|they) each lose life equal to the mana value of the card revealed by the other player\b/;
 function claim(x) {
   if (!x) return;
   x.rdBy = 'reveal';
@@ -391,4 +394,4 @@ function parse(def) {
 /** For the handler: does card definition d fit an rd.find? (read/search_library.js's matching, so both parts agree) */
 const fits = (find, d) => RSL.fits(find, d, {});
 
-module.exports = { parse, read, fits, VERB, VASTLANDS };
+module.exports = { parse, read, fits, VERB, VASTLANDS, DUEL };
