@@ -11019,6 +11019,8 @@ function dealDamage(g, e, ctx) {
     if (ctx.announcing) return false;
     ctx.dmgOfAim = p === undefined ? (g.targetOpp() ? { opp: g.targetOpp() } : null) : p;
   }
+  // T236: "Target opponent may have ~ deal 4 damage to them" (Risk Factor): the player is chosen as it goes on the stack (115.1)
+  if (rd.volunteer === 'target') { const p = chosenPlayer(g, e, ctx, () => { const o = g.targetOpp(); return o ? { opp: o } : null; }); if (ctx.announcing) return false; (ctx.dmgVolAim = ctx.dmgVolAim || new Map()).set(e, p === undefined ? (g.targetOpp() ? { opp: g.targetOpp() } : null) : p); }
   if (ctx.announcing && !(rd.to === 'same' && rd.divided)) return false;
   // "…excess damage is dealt to that creature's controller instead" after it: done here
   if (rd.excess && ctx.next && (ctx.next.op === 'branch' ? (ctx.next.sub || []).some(x => x.op === 'damage' && x.rd && x.rd.form === 'excess') : ctx.next.op === 'damage' && ctx.next.rd && ctx.next.rd.form === 'excess')) ctx.skipNext = true;
@@ -11087,7 +11089,7 @@ function dealDamage(g, e, ctx) {
   // who does is dealt it, and the effect after it reads whether anyone did (ctx.prevDid)
   if (rd.volunteer) {
     const n = dmgAmount(g, e, rd, ctx, srcs[0]);
-    const order = T ? (() => { const at = Math.max(0, T.games.indexOf(T.active)); return T.games.slice(at).concat(T.games.slice(0, at)).filter(h => !h.eliminated && !h.dead && (rd.volunteer === 'all' || h !== g)); })() : [];
+    const order = T ? (() => { const at = Math.max(0, T.games.indexOf(T.active)); return T.games.slice(at).concat(T.games.slice(0, at)).filter(h => !h.eliminated && !h.dead && (rd.volunteer === 'target' ? (() => { const p = ctx.dmgVolAim && ctx.dmgVolAim.get(e); return !!p && h === gameOf(g, p); })() : (rd.volunteer === 'all' || h !== g))); })() : [];
     for (const h of order) if (h.pilot.chooseUnlessDamage && h.pilot.chooseUnlessDamage(h, ctx, { n, src: srcs[0] })) {
       g.note(`    ${h.name} has ${srcs[0].def.name} deal ${n} damage to them`);
       g.dmgBatch(() => dealOne(g, srcs[0], pickOf(g, h), n, rd, ctx));

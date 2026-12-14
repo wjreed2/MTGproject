@@ -252,7 +252,7 @@ function playerRef(w, hd) {
 // The source, from the words before "deals".
 // The volunteer forms ("any player may have ~ deal 5 damage to them", Browbeat; "any opponent may have it deal 4 damage
 // to them", Vexing Devil): who may choose to be dealt the damage.
-const VOLUNTEER = /^(?:any|an|each) (player|opponent) may have (?:~|it|this [a-z]+|[a-z ,'-]+?)$/;
+const VOLUNTEER = /^(any|an|each|target) (player|opponent) may have (?:~|it|this [a-z]+|[a-z ,'-]+?)$/;   // T236: "target opponent may have ~ deal 4 damage to them" (Risk Factor): only that player is asked ('target')
 function sourceOf(subj, def, hd, prev) {
   const name = lc(String(def.name || '').split(' // ')[0]), short = name.split(',')[0], back = lc(String(def.name || '').split(' // ')[1] || '\0');
   let s = lc(subj).replace(/\s*(?:also|each|may)$/, '').trim();
@@ -267,7 +267,7 @@ function sourceOf(subj, def, hd, prev) {
   // cost ("morbid — ~", "+ {1} — ~"), after a first action joined with "and" ("you gain 1 life and ~")
   if (s !== name && !name.includes(',')) s = s.replace(/^.*,\s*/, ''); else if (s.startsWith(name)) s = name;
   s = s.replace(/^.*\s—\s*/, '').replace(/^(?:and|then|also|you may have|you may|have|instead,?)\s+/, '').trim();
-  { const v = VOLUNTEER.exec(s); if (v) return { from: 'self', volunteer: v[1] === 'player' ? 'all' : 'opps' }; }
+  { const v = VOLUNTEER.exec(s); if (v) return { from: 'self', volunteer: v[1] === 'target' ? 'target' : v[2] === 'player' ? 'all' : 'opps' }; }
   if (s !== name && /\band\b/.test(s) && !/^(?:each|target|up to)\b/.test(s)) s = s.replace(/^.*\band\s+/, '');
   s = s.replace(/^(?:you may have|you may|have)\s+/, '');
   const named = s && s.split(' ').every(w => name.split(/[ ,]+/).includes(w)) && s.length >= 3;   // "ajani", "captain burnham": the card's own name, shortened
