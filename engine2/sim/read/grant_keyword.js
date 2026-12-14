@@ -149,6 +149,8 @@ function read(e, a, def) {
   // token. It gains lifelink and haste"): what the ability just made. Before, a token of that subtype was a target chosen as the
   // trigger went on the stack, before the token existed: nothing gained the keyword.
   if (!text && f && /^the created tokens?$/i.test(norm(f.text))) rd.lastRef = true;
+  // T260: "Create X tokens that are copies of … . They gain haste." (Rionya, Orthion): the tokens it made, not the source
+  if (/^they gain\b/i.test(text.trim()) && /\bcreate\b[^.]*\btokens?\b[^.]*\.\s*they gain\b/i.test(at)) rd.lastRef = true;
   if (!f && /^(it|return it|they|return them)\b/i.test(text)) rd.revived = true;
   // "It …" / "That creature …" with no "target": the object an earlier clause targeted, when there was one (effects.js isAnaphor)
   // (a mode's name first, "Standoff — It gains double strike", Jin Sakai: the words after it)

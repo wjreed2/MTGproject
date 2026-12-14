@@ -1240,6 +1240,38 @@ function isTargeted(e) {
   return !!t.n_targets;
 }
 /** An effect whose sentence starts "It …" / "That creature …" and names no target of its own. */
+// T260: what an earlier step of the same ability targeted, for an effect with no object of its own whose words point back at it
+// ("Untap target creature. It gets +3/+3", Gerrard's Command; "choose target … . Until end of turn, it … gains crew 2", Captain
+// Rex Nebula; "Goad target creature. Whenever that creature attacks …", Maeve). ctx.aimed when an earlier step set it, else the
+// latest earlier announced targeted step's picks (its permanents; [] when it chose none: "any number of" with none chosen gives
+// nothing, never the source). null: no earlier targeted step.
+function priorAim(e, ctx) {
+  if (ctx.aimed && ctx.aimed.length) return ctx.aimed.filter(o => o && !isPlayerAim(o) && o.zone);
+  if (!ctx.announced) return null;
+  let last = null;
+  for (const k of ctx.announced) {
+    if (k === e) break;
+    if (!k || typeof k !== 'object' || !k.op) continue;
+    const xs = (ctx.picked && ctx.picked.get(k)) || [];
+    const os = xs.filter(o => o && !isPlayerAim(o) && !o.kind && o.zone);
+    if (os.length) last = os;
+    else if (!xs.length && isTargeted(k) && !(k.target && /^target_(?:opponent|player)$|^any_target$/.test(k.target.who || ''))) last = [];
+  }
+  return last;
+}
+// T260: the words of an effect with no object of its own that are a piece of an earlier targeted clause or point back at it:
+// none (the data split the clause), "and gains …", "gains …", "gets …", "it …", "they …", "that creature …", "the chosen …"
+const PRIOR_WORDS = /^(?:and |then )?(?:(?:it|they|them|that (?:creature|permanent|artifact|land)|those (?:creatures|permanents)|the chosen [a-z]+)\b|(?:gains?|gets?|has|have)\b)/i;
+function pointsBack(e, ctx) {
+  const t = String((e && e.text) || '').trim().replace(/^[a-z][a-z' -]* — /i, '');
+  const ab = (ctx.ability) || (ctx.rec && ctx.rec.a) || (ctx.src && ctx.src.def && (ctx.src.def.abilities || []).find(x => (x.effects || []).includes(e))) || null;
+  const at = String(ctx.abilityText || (ab && ab.text) || '').replace(/"[^"]*"/g, '');
+  const n = (at.match(/\btargets?\b/gi) || []).length;
+  if (!n || /\btarget\b/i.test(t)) return false;
+  // (T298: an op with no words is a split piece of the targeted clause only for a grant / pump ("gets +1/+0 and gains vigilance");
+  // a wordless put_counter is "… on this creature" (Conformer Shuriken) or "with a … counter on it" (Gilraen): not this target)
+  return t ? PRIOR_WORDS.test(t) : n === 1 && /^(?:grant_keyword|grant_ability|pump)$/.test(String(e.op || ''));
+}
 function isAnaphor(e) { const t = String((e && e.text) || '').trim().replace(/^[a-z][a-z' -]* — /i, '');   /* a mode's name first (Jin Sakai's "Standoff — It …") */ return /^(it|that creature)\b/i.test(t) && !/\btarget\b/i.test(t); }
 // ── changing a spell's target (Redirect Lightning, Deflecting Swat; 115.7) ──────────────────────────────────
 // A target is a permanent (ctx.picked) or a player (ctx.tpPick for the AI's "target player", ctx.anyPick for a live any-target
@@ -1561,6 +1593,9 @@ function ownTargets(g, e, ctx, opts) {
         && /\b(it|that creature|that permanent|the creature)\b/i.test(e.text || ctx.parentText || '')) return untargeted([ctx.evt.obj]);   // T219: "The creature gets …" (Trepanation Blade)
     // (T31: "Target creature gets +1/+1 … That creature gets an additional +4/+4 …" (Wild Might): the anaphor of a spell is what the
     // effect before it targeted, below; never the spell itself)
+    // T260: no object of its own, words that point back at an earlier step's target (or none, the clause split): that target,
+    // not the source (Combat Professor's "target creature you control gets +1/+0 and gains vigilance" gave itself vigilance)
+    if (!f && !ctx.announcing && pointsBack(e, ctx)) { const pa = priorAim(e, ctx); if (pa) return pa.filter(o => o.zone === 'battlefield'); }
     if ((f || who === 'you' || who == null) && !(isAnaphor(e) && ctx.aimed && ctx.aimed.length)) return untargeted(ctx.src && ctx.src.zone === 'battlefield' && (!creatureOnly || g.isCreature(ctx.src) || (opts && opts.selfAny)) ? [ctx.src] : []);
   }
   // Wand of Orcus: "it (equipped creature) and Zombies you control": the creature it is attached to, and every one of the others.
@@ -13003,6 +13038,9 @@ function grantHosts(g, e, ctx, rd) {
   // T292: "it gains …" said of the spell a cast trigger is about (Rivaz of the Claw, "that creature spell"): a permanent spell on
   // the stack; the grant waits on it and is the permanent's as it enters from that stay on the stack (608.3, 400.7: spellHold)
   if (!hosts && rd.hostIs === 'that' && !ctx.announcing && ctx.evt && ctx.evt.event === 'cast_spell' && ctx.evt.obj && ctx.evt.obj.zone === 'stack' && permSpell(ctx.evt.obj)) hosts = [ctx.evt.obj];
+  // T260: a targeted grant with no object of its own after an earlier targeted step ("Goad target creature. Whenever that creature
+  // attacks …", Maeve): that step's target, or nothing when it chose none (never the source)
+  if (!hosts && !ctx.announcing && rd.hostIs === 'target' && !(e.target && e.target.object && (e.target.n_targets || e.target.object.types || e.target.object.text))) { const pa = priorAim(e, ctx); if (pa) hosts = pa.filter(o => o.zone === 'battlefield'); }
   // an object that is not a creature ("target artifact you control gains …", Quicksmith Rebel): that kind of permanent
   if (!hosts) { const ty = ((e.target && e.target.object && e.target.object.types) || []).map(x => String(x).toLowerCase()); hosts = ownTargets(g, e, ctx, { anyController: true, creatures: !(ty.length && !ty.includes('creature')) }); }
   return hosts || [];
