@@ -2452,7 +2452,7 @@ const OPS = {
         if (k.length) g.note(`    ${h.name} keeps ${k.map(o => o.def.name).join(', ')}`);
       } else {
         const cs = seats.flatMap(h => h.bf.filter(o => fits(h, o, rd.keep)));
-        const k = g.pilot.chooseKeepN ? g.pilot.chooseKeepN(g, cs, rd.n, ctx.src, { upTo: rd.upTo, any: true }) : cs.filter(o => (o.home || g) === g).slice(0, rd.n);
+        const k = rd.random ? randomPick(g, cs, rd.n) : g.pilot.chooseKeepN ? g.pilot.chooseKeepN(g, cs, rd.n, ctx.src, { upTo: rd.upTo, any: true }) : cs.filter(o => (o.home || g) === g).slice(0, rd.n);   // (T245 rd.random: Last One Standing)
         for (const o of k) kept.add(o);
         g.note(k.length ? `    keeps ${k.map(o => o.def.name).join(', ')}` : '    keeps nothing');
       }
@@ -8656,11 +8656,13 @@ function pickLooked(g, e, rd, ctx) {
   } else if (rd.form === 'among') {
     const yourTypes = rd.find && rd.find.newType ? new Set(g.bf.filter(o => g.isCreature(o)).flatMap(o => F.subsOf(g, o))) : null;
     const ct = rd.chosenType ? String((ctx.src && ctx.src.chosenType) || g.chosenType || '').toLowerCase() : null;   // P45: "of the chosen type"
+    const shareE = rd.shareEvt && ctx.evt && ctx.evt.obj ? new Set(F.subsOf(g, ctx.evt.obj).map(t => String(t).toLowerCase())) : null;
     // (T2: "with mana value X or less from among them", Genesis Hydra: the mana value read like a search's (env.mv above); it
     // was always null here, so no card ever fitted and the pick did nothing, silently)
     let lmv = null;
     if (rd.find && rd.find.mv) { const m = rd.find.mv; if (m.ref) return skip(g, ctx, 'pick: mana value of "' + m.ref + '" not read for cards looked at'); lmv = m.amt ? (F.quantity(g, m.amt, ctx, 0) || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n; }
-    const cands = looked.filter(o => RSL.fits(rd.find, o.def, { mv: lmv, selfName: ctx.src ? ctx.src.def.name : '', yourTypes, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) }) && (!rd.chosenType || (!!ct && ((o.def.subLc || []).includes(ct) || o.def.changeling))));
+    const cands = looked.filter(o => RSL.fits(rd.find, o.def, { mv: lmv, selfName: ctx.src ? ctx.src.def.name : '', yourTypes, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) }) && (!rd.chosenType || (!!ct && ((o.def.subLc || []).includes(ct) || o.def.changeling)))
+      && (!rd.shareEvt || (!!shareE && (o.def.changeling || (ctx.evt.obj.def && ctx.evt.obj.def.changeling && (o.def.subLc || []).length > 0) || (o.def.subLc || []).some(t => shareE.has(t))))));   // T245 (Conjurer's Mantle)
     const n = rd.n === 'all' ? cands.length : rd.n;
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'pick: how many');
     const must = rd.may || rd.upTo ? 0 : Math.min(n, cands.length);
@@ -8845,7 +8847,9 @@ function peek(g, e, ctx) {
       if (rd.shareType === 'removed' && !rref) return skip(g, ctx, 'reveal until: no permanent to share a card type with');
       const rtypes = rref ? [...((rref.lki && rref.lki.types) || rref.def.types || [])].map(x => String(x).toLowerCase()) : null;
       if (rtypes) { const fit0 = o => [...(o.def.types || [])].some(x => rtypes.includes(String(x).toLowerCase())); for (i = 0; i < lib.length; i++) if (fit0(lib[i])) { hits.push(lib[i]); break; } }
-      const fit = o => (rd.nameChosen ? o.def.name === nm || o.def.name.split(' // ').includes(nm) : RRV.fits(rd.find, o.def)) && (!rd.share || (!!shareOf && (o.def.subLc || []).some(t => shareOf.has(t)))) && (!ct || (o.def.subLc || []).includes(String(ct).toLowerCase()) || (o.def.keywords && o.def.keywords.has && o.def.keywords.has('changeling')));
+      const lk = rd.landChoice ? (g.pilot.chooseLandOrNonland ? g.pilot.chooseLandOrNonland(g, ctx.src) : 'land') : null;   // T245 (Abundant Harvest)
+      if (lk) g.note(`    chooses ${lk}`);
+      const fit = o => (lk ? !!o.def.isLand === (lk === 'land') : rd.nameChosen ? o.def.name === nm || o.def.name.split(' // ').includes(nm) : RRV.fits(rd.find, o.def)) && (!rd.share || (!!shareOf && (o.def.subLc || []).some(t => shareOf.has(t)))) && (!ct || (o.def.subLc || []).includes(String(ct).toLowerCase()) || (o.def.keywords && o.def.keywords.has && o.def.keywords.has('changeling')));
       if (want > 0 && !rtypes) for (i = 0; i < lib.length; i++) { if (fit(lib[i])) { hits.push(lib[i]); if (hits.length >= want) break; } }
       ctx.revealed = want <= 0 ? [] : lib.slice(0, Math.min(i + 1, lib.length)); ctx.revealHits = hits;
       ctx.revealHit = want === 1 ? hits[0] || null : null;
@@ -9857,7 +9861,10 @@ function gyReturn(g, e, ctx) {
       const free = cands.filter(o => !taken.has(o));
       if (taken.size && free.length >= k) cs = free;
     }
-    return rd.upTo || rd.any ? (ch.pilot.chooseUpTo || ch.pilot.chooseCards).call(ch.pilot, ch, cs, k, where) : ch.pilot.chooseCards(ch, cs, k, where);
+    const up = rd.upTo || rd.any ? (ch.pilot.chooseUpTo || ch.pilot.chooseCards).call(ch.pilot, ch, cs, k, where) : ch.pilot.chooseCards(ch, cs, k, where);
+    // T245 rd.min ("one, two, or three target ..."): at least that many when there are (read/reanimate.js)
+    if (rd.min && (up || []).length < Math.min(rd.min, cs.length)) return (up || []).concat(ch.pilot.chooseCards(ch, cs.filter(o => !(up || []).includes(o)), Math.min(rd.min, cs.length) - (up || []).length, where));
+    return up;
   };
   let picks = rd.targeted ? chosen(g, e, ctx, choose) : rd.random ? randomPick(g, cands, Math.min(n, cands.length)) : choose();
   if (ctx.announcing) return false;
