@@ -3385,7 +3385,9 @@ class Game {
         const rdM0 = tr.event === 'mill' && !rec.keyword ? require('./read/trigger_mill').read(rec) : null, rdM = rdM0 && !rdM0.unread ? rdM0 : null;   // K5: an unread head keeps its old path (the lock: words:trigger:mill)
         if (rdM) {
           if (event !== rdM.hear || !evt.obj) continue;
-          if (rdM.hear === 'to_graveyard' && rdM.from !== 'any' && evt.from !== 'library') continue;
+          if (rdM.hear === 'to_graveyard' && (rdM.from === 'nonbf' ? evt.from === 'battlefield' : rdM.from !== 'any' && evt.from !== 'library')) continue;
+          if (rdM.self && evt.obj !== src) continue;   // T229: "when this card is put into your graveyard from your library"
+          if (rdM.sub && !((evt.obj.def && evt.obj.def.subLc) || []).includes(rdM.sub)) continue;   // T229: "a Lhurgoyf permanent card" 
           if (rdM.hear === 'to_graveyard' && evt.obj.isToken) continue;   // a token is not a card
           if (!onBf && !(rec.gy && src.zone === 'graveyard')) continue;
           if (rdM.whose === 'you' ? evt.controller === 'opp' : rdM.whose === 'opp' ? evt.controller !== 'opp' : false) continue;
