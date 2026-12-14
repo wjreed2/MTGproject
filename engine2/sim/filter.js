@@ -772,7 +772,7 @@ const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six:
  */
 function quantity(g, n, ctx, dflt) {
   const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
-  if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && !rda.t22 && !rda.t26 && !rda.t47 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.count === 'counters' && (rda.of === 'self' || rda.of === 'host')))) return quantity0(g, n, ctx, dflt);
+  if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && !rda.t274 && !rda.t22 && !rda.t26 && !rda.t47 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.count === 'counters' && (rda.of === 'self' || rda.of === 'host')))) return quantity0(g, n, ctx, dflt);
   let v;
   // T85: an X filed as the words 'X' (kind variable) after a step that fixed X ("you may pay X life, where X is …. If you do,
   // … put X +1/+1 counters": G'raha Tia): the X of this resolution
@@ -803,6 +803,59 @@ function quantity(g, n, ctx, dflt) {
  * discarded, life lost, damage dealt, counters removed, permanents sacrificed — what happened, not what it said), else the
  * number the triggering event carried (evt.amount: the damage dealt, the life gained or lost).
  */
+// T274 (read/amount.js fam274): ctx.obj is the creature a static applies to (Game#_chars) or the effect's object; the source
+// is ctx.staticSrc (the lock's probe) or ctx.src; "you" is the source's controller
+function amount274(g, r, ctx) {
+  const src = (ctx && (ctx.staticSrc || ctx.src)) || null, obj = (ctx && ctx.obj) || src, me = (src && src.home) || g;
+  const T = g.table, games = T ? T.games.filter(h => !h.eliminated) : [g], opps = games.filter(h => h !== me);
+  const pickedObj = () => { if (ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || []).find(y => y && y.def); if (x) return x; } return null; };
+  const ctlOf = o => (!o ? null : o.zone === 'battlefield' ? (o.home || g) : (o.lki && o.lki.g) || o.home || null);
+  const cardFit = (o, t) => !t || o.def.types.has(t);
+  const stat = (o, k, pw) => { if (!o || !o.def) return null; if (k === 'mv') return o.def.mv || 0; if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[k] || 0);
+    const v = k === 'power' ? (pw != null ? pw : o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness); return Math.max(0, v || 0); };
+  // the card its source exiled and still holds: exiled with it (Game#exile marks), imprinted, or exiled until it leaves (src.exileUntil)
+  const exiledBy = x => { if (!x) return null; for (const h of (T ? T.games : [g])) { const c = h.you.exile.find(y => y.exiledWith === x || x.imprinted === y || (x.exileUntil || []).some(u => (u.o || u) === y)); if (c) return c; } return null; };
+  switch (r.k) {
+    case 'ctlCards': { const o = r.who === 'that' ? (pickedObj() || (ctx && ctx.evt && ctx.evt.obj)) : obj; const h = ctlOf(o); if (!h) return null; return h.you[r.zone].filter(c => cardFit(c, r.cardType)).length; }
+    case 'oppCards': return opps.reduce((k, h) => k + h.you[r.zone].filter(c => cardFit(c, r.cardType)).length, 0);
+    case 'defPerms': { const d = defendingGame(g, src, obj); if (!d || d === 'many') return d === 'many' ? null : 0; return d.bf.filter(o => ppFits(d, o, r.nn, src)).length; }
+    case 'ctrsYou': return me.bf.filter(o => ppFits(me, o, r.nn, src)).reduce((k, o) => k + Object.entries(o.counters || {}).filter(([c, v]) => v > 0 && (!r.kind || c === r.kind)).reduce((a, [, v]) => a + v, 0), 0);
+    case 'ctrKinds': { const ks = new Set(); for (const o of me.bf) if (ppFits(me, o, r.nn, src)) for (const [c, v] of Object.entries(o.counters || {})) if (v > 0) ks.add(c); return ks.size; }
+    case 'blockers': { const o = obj && obj.zone === 'battlefield' ? obj : src; if (!o) return null; const n = (o.home || g).blockersOf(o).length; return r.beyond ? Math.max(0, n - 1) : n; }
+    case 'otherAttacking': { const t = pickedObj() || obj; return me.bf.filter(o => o.attacking && o !== t && me.isCreature(o)).length; }
+    case 'combatOther': return (r.which === 'attacking' ? [me] : games).reduce((k, h) => k + h.bf.filter(o => o !== src && h.isCreature(o) && (r.which === 'attacking' ? o.attacking : o.blocking)).length, 0);
+    case 'among': { const hs = r.whose === 'you' ? [me] : opps; let best = null;
+      for (const h of hs) for (const o of h.bf) { if (!h.isCreature(o) || (r.other && o === src) || !ppFits(h, o, r.nn, src)) continue; const ch = h.chars(o); const v = r.both ? (r.agg === 'max' ? Math.max(ch.power, ch.toughness) : Math.min(ch.power, ch.toughness)) : ch.power;
+        if (best == null || (r.agg === 'max' ? v > best : v < best)) best = v; }
+      return Math.max(0, best || 0); }
+    case 'stepStat': { let o = null;
+      if (r.step === 'milled') { const L = ctx && ctx.milled; o = L && L.length ? L[L.length - 1] : null; if (!o) return ctx && ctx.milled ? 0 : null; }
+      else { const L = (ctx && (ctx.exiledWay || ctx.exiled)) || []; o = L.length ? L[L.length - 1] : null;
+        if (!o) o = exiledBy(src);
+        if (!o) return 0; }
+      return o.zone === 'battlefield' ? stat(o, r.stat) : r.stat === 'mv' ? (o.def.mv || 0) : Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }
+    case 'tappedStat': { const L = (ctx && (ctx.costTapped || ctx.tappedWay)) || []; const t = L[L.length - 1]; if (!t) return ctx && (ctx.costTapped || ctx.tappedWay) ? 0 : null; const o = t.obj || t; return stat(o, r.stat, t.power); }
+    case 'lost': return T ? T.games.filter(h => h.eliminated).length : 0;
+    case 'bigGy': return (T ? T.games.filter(h => !h.eliminated) : [g]).filter(h => h.you.graveyard.length >= r.min).length;
+    case 'basePT': return me.bf.filter(o => ppFits(me, o, r.nn, src) && (o.def.basePower === r.v || o.def.baseToughness === r.v)).length;
+    case 'sameNameExiled': { const ex = exiledBy(src);
+      if (!ex) return 0; const nm = (ex.frontDef || ex.def).name; return games.reduce((k, h) => k + h.bf.filter(o => (o.frontDef || o.def).name === nm && ppFits(h, o, r.nn, src)).length, 0); }
+    case 'typeCount': { const o = pickedObj() || obj; if (!o || !o.def) return null; const h = o.home || g, ch = o.zone === 'battlefield' ? h.chars(o) : null;
+      const types = ch && ch.types ? [...ch.types] : [...o.def.types]; return (o.def.supertypes ? o.def.supertypes.size : 0) + types.filter(t => ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].includes(t)).length + subsOf(h, o).length; }
+    case 'shareType': { const o = obj; if (!o || o.zone !== 'battlefield') return null; const h = o.home || g, mine = new Set(subsOf(h, o)); if (!mine.size) return 0;
+      return games.reduce((k, x) => k + x.bf.filter(c => c !== o && x.isCreature(c) && subsOf(x, c).some(t => mine.has(t))).length, 0); }
+    case 'crTypes': { const ts = new Set(); for (const o of me.bf) { if (!me.isCreature(o)) continue; const ss = subsOf(me, o); if (r.except && ss.includes(r.except)) continue; for (const t of ss) ts.add(t); } return ts.size; }
+    case 'lowLife': return opps.filter(h => h.you.life * 2 < 40).length;
+    case 'transformed': return me.bf.filter(o => ppFits(me, o, r.nn, src) && !!o.frontDef && o.def === o.frontDef.backDef).length;
+    case 'oppPctr': return opps.reduce((k, h) => k + playerCounters(h, r.kind), 0);
+    // (no creature given (Game#audit asks with the source alone): the one it is attached to; attached to none, no bonus to give)
+    case 'hostStat': { const o = (ctx && ctx.obj) || (src && src.attachedTo); if (!o || !o.def) return 0; return r.stat === 'mv' ? (o.def.mv || 0) : stat(o, r.stat); }
+    case 'hostCtrs': { const o = (ctx && ctx.obj) || (src && src.attachedTo); if (!o) return 0; return Object.entries(o.counters || {}).filter(([c, v]) => v > 0 && (!r.kind || c === r.kind)).reduce((a, [, v]) => a + v, 0); }
+    case 'resolved': return ctx && ctx.resolveCount != null ? ctx.resolveCount : null;
+  }
+  return null;
+}
+
 /** The families read/amount.js reads that no older branch counts (undefined: not one of them). */
 function ownAmount(g, r, ctx) {
   if (!r) return undefined;
@@ -814,6 +867,7 @@ function ownAmount(g, r, ctx) {
   }
   if (r.what === 'evtDmg') { const ev = ctx && ctx.evt; return ev && ev.amount != null ? ev.amount : null; }   // T211 (Anowon)
   if (r.what === 'speed') return g.speed || 0;
+  if (r.what === 't274') return amount274(g, r, ctx);
   if (r.what === 'ownExGy') return g.you.graveyard.concat(g.you.exile.filter(o => !o.stolen)).filter(o => { const d = o.frontDef || o.def; if (r.type) return d.types.has(r.type); return (r.sub && (d.subLc || []).includes(r.sub)) || (r.name && String(d.name).toLowerCase() === r.name); }).length;   // T212
   if (r.what === 'lastIn') return ((ctx && ctx.last) || []).filter(o => o && o.zone === r.zone).length;   // T212 (Elixir)
   if (r.what === 'spellShare' || r.what === 'spellSameName') {   // T222: the spell a cost reduction is for (Game#spellCost ctx.spell)
