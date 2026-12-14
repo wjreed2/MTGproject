@@ -533,6 +533,11 @@ function read(e, a, def) {
     // Infinite): read with that permission (read/play_from_zone.js st.flashRider, Game#flashOk); nothing on a permanent
     if (rd.kw === 'flash' && kind === 'static' && /\bfrom the top of your library\. if you cast a spell this way, you may cast it as though it had flash\.?$/.test(wl)) {
       rd.form = 'read_elsewhere'; rd.where = 'play_from_zone flashRider'; return (e.rd = rd); } }
+  // T244: "When you next cast an instant or sorcery spell [from your hand] this turn, it gains rebound." (Narset Transcendent;
+  // 603.7 delayed trigger, 702.88): a delayed cast trigger set up now (effects.js form 'next_gains', Game#emit delayedCast);
+  // when it resolves the spell gains the keyword (spellGains)
+  if (rd.kw === 'rebound' && kind !== 'static') { const nm = /(?:^|: )when you next cast an? (instant or sorcery|instant|sorcery) spell( from your hand)? this turn, it gains rebound\.?$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim());
+    if (nm && !e.condition) { rd.form = 'next_gains'; rd.types = nm[1].split(' or '); rd.from = nm[2] ? 'hand' : null; return (e.rd = rd); } }
   if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }

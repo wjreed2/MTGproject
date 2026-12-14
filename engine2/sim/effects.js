@@ -3440,6 +3440,16 @@ const OPS = {
       if (n && ctx.aimed && ctx.aimed.includes(o)) ctx.aimed = ctx.aimed.map(x => (x === o ? n : x));
       return n;
     };
+    // T244: "gain control of those permanents" (read/gain_control.js 'spell_targets'): the permanents the spell that made this
+    // cast trigger targets (the trigger resolves first; the spell's own targets follow each permanent to its new controller)
+    if (rd.form === 'spell_targets') {
+      if (ctx.announcing) return false;
+      const sp = ctx.evt && ctx.evt.event === 'cast_spell' ? ctx.evt.obj : null, it = sp && T.stack.find(x => x && x.kind === 'spell' && x.obj === sp);
+      if (!it || !it.ctx) return false;
+      const hit = g.aimedBy(it.ctx).filter((o, i, a) => o && o.def && o.zone === 'battlefield' && (o.home || g) !== g && a.indexOf(o) === i);
+      for (const o of hit) { const n = take(g, o); if (n && it.ctx.picked) for (const [k, v] of it.ctx.picked) if (Array.isArray(v) && v.includes(o)) it.ctx.picked.set(k, v.map(x => (x === o ? n : x))); }
+      return hit.length > 0;
+    }
     const legalTo = (o, by) => o && o.zone === 'battlefield' && legalTarget(g, o, { src: by || src });
     const nounOk = (o) => {
       const h = o.home || g, d = o.def, nn = String(rd.noun || 'permanent');
@@ -4104,6 +4114,16 @@ const OPS = {
       const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile');
       for (const o of cs) { o.gainedSuspend = true; g.note(`    ${o.def.name} gains suspend`); }
       return cs.length > 0;
+    }
+    // T244: the delayed "when you next cast … this turn, it gains <kw>" (read/grant_keyword.js next_gains): set up as the ability
+    // resolves (Game#emit delayedCast, `from` the zone the spell must be cast from); the copy that fires gives the spell the keyword
+    if (rd.form === 'next_gains') {
+      if (e.nextFired) return spellGains(g, ctx, rd.kw);
+      if (ctx.announcing) return false;
+      (g.delayedCast = g.delayedCast || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, types: rd.types.slice(), from: rd.from, src: ctx.src,
+        rec: { a: { kind: 'triggered', trigger: { event: 'cast_spell' }, effects: [Object.assign({}, e, { nextFired: true })], text: String(ctx.abilityText || e.text || '').trim() }, idx: 'delayed:' + e.op, granted: true } });
+      g.note(`    the next ${rd.types.join(' or ')} spell ${g.name} casts${rd.from ? ' from hand' : ''} this turn will gain ${rd.kw}`);
+      return true;
     }
     if (rd.form === 'spell_next' || rd.form === 'spell_turn') {
       if (ctx.announcing) return false;
@@ -5383,7 +5403,7 @@ const OPS = {
         { const sd = side(e, ctx, 'you'); if (sd === 'opp1' || sd === 'opps') { const gr = require('./read/grant_ability'); for (const p of oppsFor(g, sd)) if (p && p.game) p.game.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], trigger: rd.how === 'trigger' ? { a: gr.grantedAbility(e, ctx.ability) } : null }, null); return true; } }
         if (side(e, ctx, 'you') !== 'you') break;
         if (/^you have no maximum hand size\.?$/i.test(String(rd.text || '').trim())) g.you.noMaxHand = true;   // (402.2: for good; Game you.noMaxHand)
-        g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], grant: rd.how === 'grant' ? (rd.grantE || e) : null, trigger: rd.how === 'trigger' ? { a: require('./read/grant_ability').grantedAbility(e, ctx.ability) } : null }, rd.how === 'static' ? rd.statics || e.sub : null);   // effects: the emblem's own IR (coverage: Game#cast credits it when it is used)
+        g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], grant: rd.how === 'grant' ? (rd.grantE || e) : null, prev: rd.how === 'prevent' ? rd.prev : null, locks: rd.how === 'lock' ? rd.locks : null, trigger: rd.how === 'trigger' ? { a: require('./read/grant_ability').grantedAbility(e, ctx.ability) } : null }, rd.how === 'static' ? rd.statics || e.sub : null);   // effects: the emblem's own IR (coverage: Game#cast credits it when it is used)
         return true;
       }
       // Tamiyo, Field Researcher's +1 (below: the wrapper that watches the two creatures).
@@ -5649,6 +5669,15 @@ const OPS = {
   },
   play_from_zone(g, e, ctx) {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
+    if (rd.form === 'exchange_hl') {   // T244 (read/play_from_zone.js): your hand and library change places, then shuffle
+      if (ctx.announcing) return false;
+      const hand = g.you.hand.slice(), lib = g.you.library.slice();
+      for (const o of hand) g.move(o, 'library');
+      for (const o of lib) g.move(o, 'hand');
+      g.shuffle(g.you.library);
+      g.note(`    exchanges hand (${hand.length}) and library (${lib.length}), then shuffles`);
+      return true;
+    }
     if (rd.form === 'reveal_pick') return ctx.announcing ? false : pickLooked(g, e, Object.assign({}, rd.pk, { form: rd.pk.pick, may: rd.pk.pickMay }), ctx);   // T130: "put all <kind> cards revealed this way into your hand" (read/reveal.js)
     const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
     const ff = Object.assign({}, f, { text: null });

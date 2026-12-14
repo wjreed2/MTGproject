@@ -932,6 +932,13 @@ class Game {
       em.obj = { id: 'em' + this.name + ':' + ((this.emblems || []).length), emblem: true, zone: 'command', home: this, ts: BLANK.stamp ? BLANK.stamp(this) : 0, counters: {},
         def: { name, frontName: name, text: em.text, statics: [rec], triggers: [], activated: [], manaAbilities: [], replacements: [], keywords: new Map(), types: new Set(), subLc: [], colors: [], isPermanent: false } };
     }
+    // T244: a static ability another part reads from its source's fields: a standing prevention (prevent.js standing, def.rdPrev)
+    // or a cast ban (Table#locksOn, em.locks); the emblem is that source in the command zone
+    if (!em.obj && (em.prev || em.locks)) {
+      const name = 'Emblem (' + (em.from || '') + ')';
+      em.obj = { id: 'em' + this.name + ':' + ((this.emblems || []).length), emblem: true, zone: 'command', home: this, ts: BLANK.stamp ? BLANK.stamp(this) : 0, counters: {},
+        def: { name, frontName: name, text: em.text, statics: [], triggers: [], activated: [], manaAbilities: [], replacements: [], keywords: new Map(), types: new Set(), subtypes: [], subLc: [], colors: [], isPermanent: false, rdPrev: em.prev ? [em.prev] : undefined } };
+    }
     (this.emblems = this.emblems || []).push(em);
     this.dirty();
     this.note(`    you get an emblem: ${String(em.text || '').slice(0, 70)}`);
@@ -3088,7 +3095,7 @@ class Game {
     if (event === 'cast_spell' && evt.controller === 'you' && evt.obj && !evt.copy && this.delayedCast && this.delayedCast.length) {
       const now = this.table ? this.table.turnId() : this.turnKey;
       this.delayedCast = this.delayedCast.filter(d => d.turn === now);
-      const i = this.delayedCast.findIndex(d => d.types.some(t => evt.obj.def.types.has(t)));
+      const i = this.delayedCast.findIndex(d => d.types.some(t => evt.obj.def.types.has(t)) && (!d.from || evt.obj.castFrom === d.from));   // (T244: "from your hand")
       if (i >= 0) { const d = this.delayedCast.splice(i, 1)[0]; this.queue.push({ src: d.src, rec: d.rec, evt }); }
     }
     // "Until end of turn, whenever a creature you control [with power 2 or less] deals combat damage to a player, …" (Subira):

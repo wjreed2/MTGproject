@@ -185,9 +185,14 @@ function structured(a, e, f, def) {
   // T133: 'Enchanted planeswalker has "[+1]: …"' (Rowan's / Elspeth's / Liliana's Talent): a loyalty ability (606) of the
   // planeswalker the Aura is on: its cost is the loyalty change, its effects the data's own (Game#loyaltyAbilitiesOf)
   if (gr.kind === 'activated' && /^enchanted planeswalker has "?\[[+−-]\d+\]: /.test(lc(a.text || '').trim()) && /^[+−-]\d+$/.test(String(gr.cost_other || '').trim()) && !gr.cost_mana && !gr.cost_tap) {
-    if (e.condition || sub.some(x => x.op === 'grant_ability')) return null;   // (an emblem inside the granted ability: Teferi's Talent, not read)
+    if (e.condition) return null;
+    // T244: an emblem inside the granted ability ("[−12]: You get an emblem with 'You may activate loyalty abilities …'": Teferi's
+    // Talent): the inner quotation in single quotes, read as the emblem it is (formOf 'emblem'); any other grant inside: unread
+    const sub2 = sub.map(x => { if (x.op !== 'grant_ability') return x; const q = /^you get an emblem with '(.+)'\.?$/i.exec(String(x.text || '').trim()); if (!q || q[1].includes('"')) return null;
+      const y = Object.assign({}, x, { text: 'You get an emblem with "' + q[1] + '"' }); let f = null; try { f = formOf({ kind: 'activated', text: y.text, effects: [y] }, y, def); } catch (_) { f = null; } return f && f.form === 'emblem' ? y : null; });
+    if (sub2.some(x => !x)) return null;
     const m = /^([+−-])(\d+)$/.exec(String(gr.cost_other).trim()), n = (m[1] === '+' ? 1 : -1) * +m[2];
-    return { kind: 'grant_loyalty', attached: true, loyalty: n, a: { kind: 'activated', cost: {}, effects: sub, text: quoted(e.text || a.text) } };
+    return { kind: 'grant_loyalty', attached: true, loyalty: n, a: { kind: 'activated', cost: {}, effects: sub2, text: quoted(e.text || a.text) } };
   }
   if (gr.kind === 'activated' || gr.kind === 'mana') {
     const other = lc(gr.cost_other).trim();
@@ -395,7 +400,7 @@ function staticOf(a, e, def) {
   // for creature spells up to that mana value, any player, only while that table rule holds and only for a spell cast that way
   { const al = /^any player may cast creature spells with mana value (\d+) or less without paying their mana costs and as though they had flash\.?$/.exec(lc(a.text).trim());
     if (al && /^as though they had flash$/.test(lc(e.text).trim())) return { kind: 'cast_flash', spellTypes: ['creature'], anyPlayer: true, firstEachTurn: false, mvMax: +al[1], withLock: 'aluren' }; }
-  if (/as though (it|they) had flash|any time you could cast an instant|can block an additional creature|have "?ward|has "?ward/.test(text)) return { kind: 'moot' };
+  if (/as though (it|they) had flash|any time you could cast an instant|can block an additional creature|have "?ward|has "?ward/.test(text) && !/\bemblem with '/.test(text)) return { kind: 'moot' };   // (T244: not an emblem a granted loyalty ability gives, Teferi's Talent)
   if (/nontoken creatures you control are forest lands in addition/.test(text)) return { kind: 'creature_forests' };   // Ashaya
   m = /each land is an? (plains|island|swamp|mountain|forest) in addition/.exec(text);
   if (m) return { kind: 'land_type', unit: { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }[m[1]] };
@@ -603,6 +608,17 @@ function formOf(a, e, def) {
       // spell cast this way …, exile it instead": Jaya Ballard): the emblem holds read/play_from_zone.js's standing permissions
       // (rules.js classifyStatic: lands from the graveyard, cast_from graveyard), Game#rules reads them as its statics
       if (!toOpp) { const ps = emblemGyPerms(em[1]); if (ps) return { form: 'emblem', text: em[1], how: 'grant', grantE: ps }; }
+      // T244 (114.4): the emblem's static ability is one a permanent's would be read as, held by the emblem in the command zone:
+      // a keyword for cards in your graveyard ('Instant and sorcery cards in your graveyard have retrace.': Game#gyKw via
+      // Game#rules), a standing prevention ('If a source would deal damage to you …, prevent all but 1 of that damage.':
+      // prevent.js reads the emblem's rdPrev), a cast ban ('Your opponents can't cast noncreature spells.': Table#locksOn).
+      // One sentence only, read whole; anything else stays unread.
+      if (!toOpp && /^[^.]+\.?$/.test(em[1].trim())) {
+        const kwm = /\bcards? in your graveyard ha(?:s|ve) (retrace|dredge)\b/i.exec(em[1]);
+        if (kwm) { const e2 = { op: 'grant_ability', keyword: lc(kwm[1]), text: em[1] }; if (gyKwOf({ kind: 'static', text: em[1] }, e2)) return { form: 'emblem', text: em[1], how: 'grant', grantE: e2 }; }
+        if (sub.length && sub.every(x => x.op === 'prevent_damage')) { const pr = require('./prevent_damage').readLine(em[1], def); if (pr && pr.form === 'static' && !pr.unread && !pr.then && !pr.redirect) return { form: 'emblem', text: em[1], how: 'prevent', prev: pr }; }
+        if (sub.length && sub.every(x => x.op === 'restriction')) { const ls = require('./restriction').locksIn(em[1].trim().replace(/\.?$/, '.')); if (ls.length === 1 && /^no_cast_spec$/.test(ls[0].kind)) return { form: 'emblem', text: em[1], how: 'lock', locks: ls }; }
+      }
       return null;
     } }
   if (kw === 'flashback' && obj && obj.zone === 'graveyard' && /equal to its mana cost/i.test(text + ' ' + (e.keyword_param || '') + ' ' + at)) return { form: 'flashback', targeted: /\btarget\b/i.test(text) };
@@ -740,6 +756,10 @@ function read(e, a, def, where) {
   if (e.rd && (e.rd.key === key || !where || e.rd.by === 'copy_spell')) return e.rd;   // (a copy's own words: read/copy_spell.js)
   // T190: words that are part of what a permanent becomes (read/change_type.js marks it inShape: a quoted characteristic-defining
   // P/T, layers.js applies it as the shape's size)
+  // T244: the emblem inside a granted loyalty ability (Teferi's Talent): the outer grant's reading holds it (staticOf grant_loyalty,
+  // its own copy read as an emblem), so it is no ability of this card's own
+  if (where && a.effects && a.effects.some(x => x && x !== e && x.op === 'grant_ability' && (x.sub || []).includes(e))) { const outer = a.effects.find(x => x && x.op === 'grant_ability' && (x.sub || []).includes(e)); let so = null; try { so = staticOf(a, outer, def); } catch (_) { so = null; }
+    if (so && so.kind === 'grant_loyalty') { const rd = { key, standing: false, st: null, form: 'by', by: 'grant_loyalty', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
   if (e.inShape) { const rd = { key, standing: false, st: null, form: 'in_shape', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // A static ability of a permanent stands while the permanent does; everything else resolves (a spell's effects are
   // filed as a static ability of the card too).

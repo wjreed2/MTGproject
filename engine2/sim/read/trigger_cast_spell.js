@@ -186,7 +186,7 @@ function readTargets(s) {
   for (const n of nouns) {
     let ws = n.split(' ');
     { const md = ws[0] === 'modified'; if (modified !== null && modified !== md) return null; modified = md; if (md) ws = ws.slice(1); }
-    const last = sing(ws[ws.length - 1]) || (ws[ws.length - 1] === 'permanent' ? 'permanent' : null);
+    const last = sing(ws[ws.length - 1]) || (/^permanents?$/.test(ws[ws.length - 1]) ? 'permanent' : null);   // (T244: "one or more permanents", Dack Fayden's emblem)
     if (!last || !ws.length || ws.length > 2) return null;
     if (ws.length === 2) { const x = /^non-?(\w+)$/.exec(ws[0]); if (!x || !TYPES.has(x[1])) return null; notTypes.push(x[1]); }
     types.push(last);

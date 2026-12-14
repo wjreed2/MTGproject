@@ -484,6 +484,8 @@ class Table {
     out = [];
     for (const s of this.games) {
       if (s.eliminated) continue;
+      // T244: an emblem's cast ban (114.4; read/grant_ability.js how 'lock'): its owner's opponents, or every player for `all`
+      for (const em of s.emblems || []) for (const l of em.locks || []) if (em.obj && (l.you ? s === g : l.all || s !== g)) out.push({ l, s, o: em.obj });
       for (const o of s.bf) for (const l of locksOf(o.def)) {
         if (o.neutered || o.faceDown) continue;
         if (l.enchanted) { if (o.enchantsPlayer === g) out.push({ l, s, o }); continue; }   // a Curse: only the enchanted player
