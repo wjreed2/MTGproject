@@ -9033,6 +9033,7 @@ function exceptDef(d, ex, orig, g) {
   if (ex.kw || ex.haste || ex.abilities) {
     nd.keywords = new Map(d.keywords);
     for (const k of (ex.kw || []).concat(ex.haste ? ['haste'] : [])) { const m = /^(.+?)(?: (\d+))?$/.exec(k); nd.keywords.set(m[1], m[2] || null); }
+    if ((ex.kw || []).includes('changeling')) { nd.changeling = true; nd.subLc = require('./cards').everyType(nd.subLc || []); }   // T230: "except it has changeling" (702.73a: every creature type)
     if (ex.abilities && ex.abilities.length) {
       const extra = tokenDef({ name: nd.name, types: [...types].map(t => t.charAt(0).toUpperCase() + t.slice(1)).join(' '), abilities_text: ex.abilities.join('\n') });
       if (extra.unmodelledText && g && g.skip) g.skip(d.name + ' (token copy)', 'token copy exception not read: ' + extra.unmodelledText);   // T82: never a silent copy without the quoted ability

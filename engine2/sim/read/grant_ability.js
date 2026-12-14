@@ -818,6 +818,9 @@ function parse(def) {
   for (const k of LISTS) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
     for (const e of listOf(a.effects || [], [])) if (e.op === 'grant_ability' && refiledSpellKw(e, a, def, k)) continue;
+    // T230: a bare keyword action "It connives." after a grant in the same ability, filed as grant_ability (Doctor Doom, King of
+    // Latveria): nothing is granted; it is the draw part's connive (read/draw.js form 'connive', the ability's target connives)
+    for (const e of listOf(a.effects || [], [])) if (e.op === 'grant_ability' && (k === 'triggers' || k === 'activated') && /^(?:it|that creature) connives\.?$/i.test(String(e.text || '').trim())) { e.op = 'draw'; delete e.rd; }
     for (const e of listOf(a.effects || [], [])) if (e.op === 'grant_ability') { const rd = read(e, a, def, k); readGranted(e, a, def); if (rd && !rd.unread && rd.st && rd.st.kind === 'inherit') def.inherits = rd.st.inherit; }   // (the reading is cached on the card data: set the def from it each time)
   }
   return def;
