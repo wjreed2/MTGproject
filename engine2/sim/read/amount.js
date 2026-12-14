@@ -411,6 +411,13 @@ function readOf(n) {
     // turn"): the turn's own record (count 'turn', every player's creatures)
     // T110: 'died under your control this turn' filed with types ['creature'] (Body Count): the type is the noun of the words
     { const t1 = of.text && (of.types || []).length === 1 && /^(?:died|left the battlefield|sacrificed)\b.*\bthis turn$/i.test(String(of.text).trim()) ? turnTally(core('for each ' + of.types[0] + ' that ' + String(of.text).trim().toLowerCase())) : null; if (t1 && (t1.whose !== 'you' || of.controller === 'you')) return Object.assign(t1, { words: of.text, t6: true }); }
+    // T310: '<type> that died this turn' filed with the type in its words as well (Sautekh Immortal: "for each creature that died
+    // this turn"): the turn's own record, as the block above
+    { const dm = of.text && (of.types || []).length === 1 && new RegExp('^' + String(of.types[0]).toLowerCase() + 's? (that (?:died|left the battlefield)\\b.*\\bthis turn)$').exec(String(of.text).trim().toLowerCase());
+      const t1 = dm ? turnTally(core('for each ' + String(of.types[0]).toLowerCase() + ' ' + dm[1])) : null; if (t1 && (t1.whose !== 'you' || of.controller === 'you')) return Object.assign(t1, { words: of.text, t6: true }); }
+    // T310: '<type> target opponent controls' filed as a count with its type (Gideon, Champion of Justice: "for each creature
+    // target opponent controls"): that player, a target of its own (effects.js handCountKey), counted by filter.js quantity
+    if (/^[a-z]+? target (?:player|opponent) controls$/i.test(String(of.text || '').trim()) && (of.types || []).length === 1 && new RegExp('^' + String(of.types[0]).toLowerCase() + 's? ').test(String(of.text).trim().toLowerCase())) return { what: 'count', count: 'tpPerms', words: of.text, t22: true };
     { const ft = of.text && /\bthis turn$/i.test(String(of.text).trim()) && (!(of.types || []).length || /\bspells? you'?ve cast this turn$/i.test(String(of.text).trim())) ?   /* (T212: 'other instant and sorcery spell you've cast this turn' filed with its types: Lock and Load) */ turnTally(core('for each ' + String(of.text).trim().toLowerCase())) : null; if (ft) return Object.assign(ft, { words: of.text, t6: true }); }
     // T6: 'that many' filed as a count (Elder Brain: "exile all cards from that player's hand, then they draw that many cards"): the step before's number
     if (/^that many$/i.test(String(of.text || '').trim())) return { what: 'carry', words: of.text, t6: true };
@@ -480,6 +487,15 @@ function readOf(n) {
       if (n.kind === 'x') { out.x = true; out.from = 'words'; }
       if (parts.some(p => !p || p.unread)) out.unread = words;
       return out;
+    } }
+  // T310: '<amount> or <amount>, whichever is greater' (Willowdusk, Essence Seer: life gained or lost this turn): the larger of the
+  // two when each is read by a family of its own, else the older branches
+  { const xm = /^(.+?) or (.+?),? whichever is greater$/.exec(s);
+    if (xm && !/\b(?:plus|minus| or )\b/.test(xm[1]) && !/\b(?:plus|minus| or )\b/.test(xm[2])) {
+      const parts = [xm[1], xm[2]].map(sumPart);
+      const out = { what: 'sum', agg: 'max', parts, words };
+      if (n.kind === 'x') { out.x = true; out.from = 'words'; }
+      if (!parts.some(p => !p || p.unread)) return out;   // (else the older branches below, as before: Prophet of the Scarab)
     } }
   // T85: "for each land you control and each land card in your graveyard" (Multani), "each other Zombie you control and each
   // Zombie card in your graveyard" (Unbreathing Horde): the sum of both counts (the older branches counted the first only);
@@ -669,7 +685,8 @@ function fam274(s) {
   if ((m = R('(.+?) you control').exec(s))) { const nn = ppNoun(m[1]); if (nn && nn.alts && nn.words.length) return { what: 'count', count: 'pp', zone: 'battlefield', who: 'you', noun: m[1], nn }; }
   if ((m = R('(.+?) defending player controls').exec(s))) { const nn = ppNoun(m[1]); if (nn) return { what: 't274', k: 'defPerms', nn }; }
   if ((m = R('different kinds of counters among (permanents|creatures|artifacts|lands) you control').exec(s))) return { what: 't274', k: 'ctrKinds', nn: ppNoun(m[1]) };
-  if ((m = R('(?:([a-z]+|[+-]\\d+\\/[+-]\\d+) )?counters? (?:on|among) (permanents|creatures|artifacts|lands) you control').exec(s)) && m[1] !== 'different') return { what: 't274', k: 'ctrsYou', kind: m[1] || null, nn: ppNoun(m[2]) };
+  // (T310: "among other creatures you control", Ascendant Acolyte: not the source itself)
+  if ((m = R('(?:([a-z]+|[+-]\\d+\\/[+-]\\d+) )?counters? (?:on|among) (other )?(permanents|creatures|artifacts|lands) you control').exec(s)) && m[1] !== 'different') return Object.assign({ what: 't274', k: 'ctrsYou', kind: m[1] || null, nn: ppNoun(m[3]) }, m[2] ? { other: true } : {});
   if ((m = R('(?:other )?creatures? blocking (?:it|this creature)( beyond the first)?').exec(s))) return { what: 't274', k: 'blockers', beyond: !!m[1] };
   if (R('other attacking creatures?').test(s)) return { what: 't274', k: 'otherAttacking' };
   if ((m = R('(attacking|blocking) creatures? other than [a-z0-9À-ɏ ,\'-]+').exec(s))) return { what: 't274', k: 'combatOther', which: m[1] };
@@ -689,7 +706,8 @@ function fam274(s) {
   if ((m = R('transformed (permanents?|creatures?) you control').exec(s))) return { what: 't274', k: 'transformed', nn: ppNoun(m[1]) };
   if (R("times? you'?ve cast (?:a|your) commander from the command zone this game").test(s)) return { what: 'cmdCasts', t274: true };
   if ((m = R('([a-z]+) counters? your opponents have').exec(s))) return { what: 't274', k: 'oppPctr', kind: m[1] };
-  if ((m = R('(creatures?|permanents?|artifacts?|lands?) (?:that )?entered the battlefield under your control this turn').exec(s))) return { what: 'count', count: 'enteredTurn', types: [m[1].replace(/s$/, '')], t22: true, t274: true };
+  // T310: "for each land you had enter the battlefield under your control this turn" (Emergent Sequence): the same record
+  if ((m = R('(creatures?|permanents?|artifacts?|lands?) (?:that )?entered the battlefield under your control this turn').exec(s) || R('(creatures?|permanents?|artifacts?|lands?) you had enter the battlefield under your control this turn').exec(s))) return { what: 'count', count: 'enteredTurn', types: [m[1].replace(/s$/, '')], t22: true, t274: true };
   if (R('counters? removed(?: this way)?').test(s)) return { what: 'carry', step: 'counters_removed', t274: true };
   if (/^the number of times this ability has resolved this turn$/.test(s)) return { what: 't274', k: 'resolved' };
   // T279: amounts counted on each creature a pump or static applies to (filter.js amount274; effects.js pump rd.perObj gives

@@ -1151,8 +1151,9 @@ function handCountKey(e) {
   const n = e && e.n, of = n && n.kind === 'count' && n.of;
   // T6: "draw cards equal to the damage dealt to target opponent this turn" (Knollspine Dragon): that opponent is a target too
   if (of && /^target opponent, damage dealt this turn$/i.test(String(of.text || '').trim())) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_opponent' }, enumerable: false }); return n; }
-  // T22: "the number of creatures target player controls" (Will of the Mardu): that player is a target of its own
-  { const tm = of && /^target (player|opponent) controls$/i.exec(String(of.text || '').trim()); if (tm) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + tm[1].toLowerCase() }, enumerable: false }); return n; } }
+  // T22: "the number of creatures target player controls" (Will of the Mardu): that player is a target of its own (T310: also
+  // with its type in the words, "creature target opponent controls": Gideon, Champion of Justice)
+  { const tm = of && (/^target (player|opponent) controls$/i.exec(String(of.text || '').trim()) || ((of.types || []).length === 1 && new RegExp('^' + String(of.types[0]).toLowerCase() + 's? target (player|opponent) controls$', 'i').exec(String(of.text || '').trim()))); if (tm) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + tm[1].toLowerCase() }, enumerable: false }); return n; } }
   // T115: "add X mana …, where X is the number of Islands target opponent controls" (Carpet of Flowers): the data files the count
   // as the opponents' (of.controller 'opp', no words) with the effect's own target opponent; that one player's permanents
   // (filter.js quantity n.tpCount), the player chosen as a target on the stack

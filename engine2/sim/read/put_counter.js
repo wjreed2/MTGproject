@@ -429,6 +429,10 @@ function read(e, a, def, where, ptext, prev) {
   // files its "it" as "that creature": the creature the trigger is about (the event's object), never the source
   if (!rd.anaphor && !rd.evtIt && !String(e.text || '').trim() && e.target && e.target.object && /^that creature$/i.test(String(e.target.object.text || '').trim())
     && a && a.kind === 'triggered' && a.trigger && a.trigger.subject && !/\btarget\b/.test(aw) && /\bput an? [a-z+\/0-9-]+ counter on it\b/.test(aw)) rd.evtIt = true;
+  // T310: "Search your library for a basic land card, put it onto the battlefield … Put a +1/+1 counter on it …" (Emergent
+  // Sequence): no target, the permanent the search put onto the battlefield (ctx.last), as anaphor 'returned' reads it
+  if (!obj && !rd.anaphor && a && Array.isArray(a.effects) && /\bcounters? on it\b/.test(t) && !/\btarget\b/.test(t)
+    && a.effects.slice(0, Math.max(0, a.effects.indexOf(e))).some(x => x && x.op === 'search_library' && x.zone_to === 'battlefield')) rd.anaphor = 'returned';
   // ── a blink's own counter: "If it's a Spirit, put a +1/+1 counter on it" ──
   if (!obj && !rd.anaphor && /\bcounters? on (?:it|that creature|that permanent|them)\b/.test(t || lc(norm(ptext)))) rd.anaphor = 'blinked';
   // ── "distribute N counters among …" ──

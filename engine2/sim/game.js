@@ -1560,7 +1560,7 @@ class Game {
     // T31: what entered under this player's control this turn ("as long as you had another creature enter the battlefield under
     // your control this turn", Saddled Rimestag; "as long as an artifact entered …", Sentinel Sarah Lyons): read/branch.js turn entered
     { const k = this.table ? this.table.turnId() : this.turnKey; if (!this.enteredLog || this.enteredLog.key !== k) this.enteredLog = { key: k, list: [] }; this.enteredLog.list.push({ o: obj, types: [...obj.def.types] }); }   // "if you had a land enter the battlefield under your control this turn"
-    obj.sick = true; obj.enteredTurn = this.turn; obj.enteredTid = this.table ? this.table.turnId() : this.turnKey;
+    obj.sick = true; obj.enteredTurn = this.turn; obj.enteredBy = this.seat; obj.enteredTid = this.table ? this.table.turnId() : this.turnKey;
     // "Lands you control enter untapped" (Spelunking) is a replacement its controller applies last (616.1), over the land's own
     // "enters tapped", an opponent's lock and an effect's "put it onto the battlefield tapped" (P44).
     const untapLand = obj.def.isLand && (this.rules().landsUntapped || (this.rules().landsUntappedSubs || []).some(x => F.hasSub(this, obj, x)));
@@ -8445,6 +8445,7 @@ class Game {
     const reattach = (from, to) => { for (const hh of this.table ? this.table.games : [h, this]) for (const x of hh.bf) if (x.attachedTo === from) { x.attachedTo = to; hh.dirty(); } };
     n.stolen = { from: h, card: o }; n.isToken = o.isToken; n.counters = o.counters ? Object.assign({}, o.counters) : null;
     n.damage = o.damage; n.tapped = opts.untap ? false : o.tapped; n.sick = !opts.haste; n.enteredTurn = this.turn;
+    n.enteredBy = o.enteredBy != null ? o.enteredBy : h.seat;   // T310: it entered under its earlier controller (a change of control is no entering)
     if (opts.haste) n.mods = (n.mods || []).concat({ kw: 'haste', until: 'eot' });
     n.zone = 'battlefield'; this.you.battlefield.push(n); this.dirty();
     reattach(o, n);

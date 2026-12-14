@@ -337,8 +337,9 @@ console.log('Shared: channel "costs {1} less for each legendary creature you con
   me.destroy(a); op.destroy(b); op.destroy(c); run(t);
   const si = put(me, 'Sautekh Immortal', 'hand'), si1 = me.castable(si, 'hand');
   if (si1) { me.cast(si, si1); run(t); }
-  // (its "enters with a counter for each …" goes another way, not read yet: it must stay flagged, never silently 0)
-  check('Sautekh Immortal: its "enters with … for each creature that died this turn" is not read yet and is flagged (gap recorded)', skipsOf(me, 'Sautekh Immortal').some(r => /died this turn/.test(r)), skipsOf(me, 'Sautekh Immortal'));
+  // (T310: its "enters with a counter for each creature that died this turn" is read: three died, any player's)
+  { const so = me.bf.find(o => o.def.name === 'Sautekh Immortal');
+    check('Sautekh Immortal: enters with a +1/+1 counter for each creature that died this turn (3, any player\'s), no gap', !!so && ((so.counters || {})['+1/+1'] || 0) === 3 && !skipsOf(me, 'Sautekh Immortal').length, [so && so.counters, skipsOf(me, 'Sautekh Immortal')]); }
   const de = put(me, 'Deadly Embrace', 'hand'), wurm2 = put(op, 'Memnite');
   void wurm2;
   for (const o of me.bf) if (o.def.isLand) o.tapped = false;

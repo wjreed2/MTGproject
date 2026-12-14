@@ -461,6 +461,9 @@ function interpretText(text) {
   { const cm = /\b(?:that'?s |that are |that is )?(one|two|three|four|five) or more colou?rs\b/.exec(rest);
     if (cm) { const n = WORD_NUM[cm[1]]; eat(/\b(?:that'?s |that are |that is )?(?:one|two|three|four|five) or more colou?rs\b/g, (g, o) => (o.def.colors || []).length >= n); } }
   eat(/\bwith \{x\} in (?:its|their) mana costs?\b/g, (g, o) => /\{x\}/i.test(String((o.def.cost && o.def.cost.raw) || '')));   // 107.3
+  // T310: "each creature that entered the battlefield under your control this turn" (Shaile, Dean of Radiance): entered this turn
+  // under the seat that controls it now (Game#move obj.enteredBy; one that changed control since does not count)
+  eat(/\b(?:that )?entered (?:the battlefield )?under your control this turn\b/g, (g, o) => o.enteredTurn === g.turn && (o.enteredBy == null || o.enteredBy === g.seat));
   eat(/\b(?:that )?entered (?:the battlefield )?this turn\b/g, (g, o) => o.enteredTurn === g.turn);
   // "with lesser power than Gyrus" / "with greater power than Shadowfax": against the source's power now
   { const pm = /\bwith (lesser|greater) power than (?:this creature|~|[a-z][a-z' ,-]*)$/.exec(rest);
@@ -836,7 +839,7 @@ function amount274(g, r, ctx) {
     case 'oppCards': return opps.reduce((k, h) => k + h.you[r.zone].filter(c => cardFit(c, r.cardType)).length, 0);
     case 'tpPerms': return null;   // T295: counted by quantity (the player chosen as a target, keyed on the amount)
     case 'defPerms': { const d = defendingGame(g, src, obj); if (!d || d === 'many') return d === 'many' ? null : 0; return d.bf.filter(o => ppFits(d, o, r.nn, src)).length; }
-    case 'ctrsYou': return me.bf.filter(o => ppFits(me, o, r.nn, src)).reduce((k, o) => k + Object.entries(o.counters || {}).filter(([c, v]) => v > 0 && (!r.kind || c === r.kind)).reduce((a, [, v]) => a + v, 0), 0);
+    case 'ctrsYou': return me.bf.filter(o => (!r.other || o !== src) && ppFits(me, o, r.nn, src)).reduce((k, o) => k + Object.entries(o.counters || {}).filter(([c, v]) => v > 0 && (!r.kind || c === r.kind)).reduce((a, [, v]) => a + v, 0), 0);
     case 'ctrKinds': { const ks = new Set(); for (const o of me.bf) if (ppFits(me, o, r.nn, src)) for (const [c, v] of Object.entries(o.counters || {})) if (v > 0) ks.add(c); return ks.size; }
     // ("it": the creature the effect is about: its object, else the event's creature (a blocked creature's trigger), else the source)
     case 'blockers': { const o = [obj, ctx && ctx.evt && ctx.evt.obj, src].find(x => x && x.zone === 'battlefield' && (x.home || g).isCreature(x)) || src; if (!o) return null; const n = (o.home || g).blockersOf(o).length; return r.beyond ? Math.max(0, n - 1) : n; }
@@ -1092,7 +1095,7 @@ function ownAmount(g, r, ctx) {
     return h.bf.filter(o => !(r.other && o === src) && ppFits(h, o, r.nn, src)).length;
   }
   // T47: a sum of two parts (read/amount.js sumPart), each counted as its own amount
-  if (r.what === 'sum') { if (r.unread) return null; let k = 0; for (const [i, p] of r.parts.entries()) { const v = ownAmount(g, p, ctx); if (v == null) return null; k += r.neg && r.neg[i] ? -v : v; } return k; }   // (T79 neg: '<count> minus <count>')
+  if (r.what === 'sum') { if (r.unread) return null; let k = 0; for (const [i, p] of r.parts.entries()) { const v = ownAmount(g, p, ctx); if (v == null) return null; k = r.agg === 'max' ? (i ? Math.max(k, v) : v) : k + (r.neg && r.neg[i] ? -v : v); } return k; }   // (T310 agg 'max': 'whichever is greater')   // (T79 neg: '<count> minus <count>')
   // T47: the distinct values among permanents (ppFamily nouns): mana values, powers, colours, card types, basic land types
   if (r.what === 'count' && r.count === 'distinct') {
     let h = g; if (r.who !== 'you') { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; }
@@ -1605,7 +1608,8 @@ function quantity0(g, n, ctx, dflt) {
     { const eo = /^for each (even|odd) result$/.exec(ft); if (eo) return ctx && ctx.dice ? ctx.dice.filter(r => (r % 2 === 0) === (eo[1] === 'even')).length : 0; }
     if (/^(?:x, where x is )?the amount of life you(?:'ve)? gained this turn$/.test(ft)) return g.lifeGainTurn || 0;   // Accomplished Alchemist
     if (/^x, where x is less than or equal to the amount of life you gained$/.test(ft) && evt && evt.amount != null) return evt.amount;
-    if (/^(x, where x is )?the amount of life you gained$/.test(ft) && evt && evt.amount != null) return evt.amount;
+    // (T310: "put a +1/+1 counter on target creature for each 1 life you gained", Cradle of Vitality: the life-gain event's amount)
+    if (/^(?:(x, where x is )?the amount of life you gained|for each 1 life you gained)$/.test(ft) && evt && evt.amount != null) return evt.amount;
     if (/^(for each |the number of )(other )?(enchantment|artifact|creature|land)s? on the battlefield$/.test(ft)) {
       const w = /(enchantment|artifact|creature|land)/.exec(ft)[1], other = /other/.test(ft);
       return g.bf.concat(g.foreignBf()).filter(o => (w === 'creature' ? g.isCreature(o) : o.def.types.has(w)) && !(other && o === src)).length;
