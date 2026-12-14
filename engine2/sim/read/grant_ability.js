@@ -808,10 +808,7 @@ function read(e, a, def, where) {
   // Parked (PLAYBOOK, Tails): words the kernel acts on somewhere else, or not at all, that no row of this part's table
   // checks. What the kernel does with them is unchanged (st / form stay); the card is not counted verified.
   else if (standing ? (st.kind === 'moot' || st.kind === 'read_elsewhere') : fm.parked) { rd.unread = String(e.text || a.text || '(no words)').slice(0, 200); rd.parked = standing ? st.kind + (st.by ? ':' + st.by : '') : fm.form; }
-  // T247 detector: a leaves-the-battlefield trigger given to a soulbond pair ("each of those creatures has "When this creature dies,
-  // …"", Doom Weaver, Breathkeeper Seraph): the pair is broken before the dies event (Game#sba), so neither creature looks back
-  // and the trigger never fires. Flagged until the look-back is built; play unchanged.
-  if (!rd.unread && st && st.kind === 'grant_trigger' && /^(dies|ltb|put_into_graveyard)$/.test(String(st.event || '')) && /paired with/i.test(String((st.filter && st.filter.text) || ''))) rd.unread = 'soulbond pair leaves-the-battlefield grant (no look-back): ' + String(e.text || '').slice(0, 120);
+  // (T247's soulbond-pair leave-grant detector is gone: T268 Game#snapLeaveGrants looks back, 603.10a; scripts/sim-part-t268-test.js)
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;
 }
