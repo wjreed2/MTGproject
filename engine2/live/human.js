@@ -400,6 +400,28 @@ function makeHumanPilot(D) {
       if (cands.length <= n) return cands.slice();
       return D.choose({ what: 'exile_hand', text: `${src ? src.def.name + ': e' : 'E'}xile ${n === 1 ? 'a card' : n + ' cards'} from your hand`, cands, min: n, max: n, dflt: ai.chooseExileFromHand(g, cands, n, src), private: true });
     },
+    /**
+     * T275: "exile a card from your hand … (imprint)" (Chrome Mox, Isochron Scepter): which card is the person's to choose
+     * (406.1 / 702 imprint: the player exiling chooses); the engine's own pick (a coloured card, the lowest mana value) is the default.
+     */
+    chooseImprintCard(g, cands, src) {
+      if (!cands.length) return [];
+      const dflt = (cands.some(o => (o.def.colors || []).length) ? cands.filter(o => (o.def.colors || []).length) : cands).slice().sort((a, b) => a.def.mv - b.def.mv)[0];
+      if (cands.length === 1) return cands.slice();
+      return D.choose({ what: 'exile_hand', text: `${src && src.def ? src.def.name + ': e' : 'E'}xile which card from your hand (imprint)?`, cands, min: 1, max: 1, dflt: [dflt], private: true });
+    },
+    /** T275: "sacrifice it unless you pay {E}… / at end of turn sacrifice it unless you pay" energy: pay to keep it, the person's choice (118.12). */
+    keepTokenForEnergy(g, o, need) {
+      const have = ((g.you.pcounters || {}).energy) || 0;
+      return D.yesno({ what: 'pay_energy', card: o, amount: need, text: `Pay ${need} energy (you have ${have}) to keep ${o.def.name}? (no: it is sacrificed)`, dflt: true, yesWord: `Pay ${need} energy`, noWord: 'Sacrifice it' });
+    },
+    /** T275: "copy any number of target spells" (601.2c): which spells on the stack the person targets; the default is their own spells. */
+    chooseCopySpells(g, items, src) {
+      if (!items.length) return [];
+      const cands = items.map(it => it.obj), dflt = items.filter(x => x.g === g && !x.copy).map(it => it.obj);
+      const picks = D.choose({ what: 'targets', text: `${src && src.def ? src.def.name + ': c' : 'C'}opy which spells? (any number)`, cands, min: 0, max: cands.length, dflt, source: src });
+      return items.filter(it => (picks || []).includes(it.obj));
+    },
     /** Venture into the dungeon: the person chooses the dungeon and the room at each fork (dungeons.js). */
     venture(g, which, ctx) { return require('./dungeons').ventureLive(g, which, ctx, D); },
     /** "Goad target creature": which (the AI's pick is the default; "you may" / "up to" allows none). */
