@@ -260,7 +260,7 @@ function actions(r, rd, form) {
   const eat = re => { const x = re.exec(s); if (!x) return null; s = s.slice(0, x.index) + ' ' + s.slice(x.index + x[0].length); return x; };
   const OBJ = '(?:it|them|that card|those cards|the card|both|those|the chosen cards?|all of them|each of them|the cards)';
   const HAND = "into (?:your|their|his or her|its owner's|that player's) hand";
-  const ZONE = '(into (?:your|their|his or her|its owner\'s|that player\'s) hand|onto the battlefield(?: tapped)?(?: under (?:your|their|its owner\'s) control)?|into (?:your|their|its owner\'s|that player\'s) graveyard|on the bottom of (?:your|their) library|on top of (?:your|their) library)';
+  const ZONE = '(into (?:your|their|his or her|its owner\'s|that player\'s) hand|onto the battlefield(?: tapped)?(?: under (?:your|their|its owner\'s|target player\'s) control)?|into (?:your|their|its owner\'s|that player\'s) graveyard|on the bottom of (?:your|their) library|on top of (?:your|their) library)';
   // T27: "Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand." (Archdruid's Charm): where
   // it goes by its card type (the data's branch after it, "if it's a land card": put onto the battlefield, is claimed: rdBy)
   if ((m = eat(new RegExp('\\bputs? ' + OBJ + ' onto the battlefield( tapped)? if (?:it|that card)(?:\'s| is) an? (land|creature|artifact|enchantment) card[.,]? otherwise,? puts? ' + OBJ + ' into your hand')))) { rd.to = 'byType'; rd.byType = { type: m[2], tapped: !!m[1] }; rd.toWhose = 'owner'; }
@@ -297,7 +297,7 @@ function actions(r, rd, form) {
 }
 function zoneOf(w) {
   if (/hand$/.test(w)) return { to: 'hand', whose: /^into (?:your)/.test(w) ? 'you' : 'owner' };
-  if (/^onto the battlefield/.test(w)) return { to: 'battlefield', tapped: /tapped/.test(w), whose: /under your control/.test(w) ? 'you' : 'owner' };
+  if (/^onto the battlefield/.test(w)) return { to: 'battlefield', tapped: /tapped/.test(w), whose: /under your control/.test(w) ? 'you' : /under target player's control/.test(w) ? 'target' : 'owner' };   // (T219: 'target': Yavimaya Dryad)
   if (/graveyard$/.test(w)) return { to: 'graveyard', whose: 'owner' };
   if (/^on the bottom/.test(w)) return { to: 'bottom', whose: 'owner' };
   return { to: 'top', whose: 'owner' };
@@ -583,6 +583,9 @@ function read(e, a, def, done) {
           if (x.op === 'mill' || x.op === 'choose') x.rd = { key: x.rd && x.rd.key, form: 'by', by: 'search_library' };   // (read before this search)
         }
       } else if (!rd.unread && later.some(x => /\bchooses?\b|\bthe chosen cards?\b/.test(x))) rd.unread = 'a player chooses among the found cards: ' + (later.find(x => /\bchooses?\b/.test(x)) || '').slice(0, 50); }
+    // T219: "search your library for an artifact card, exile it" with another ability of the card about "the exiled card" (Hoarding
+    // Dragon, 607.2a): the card exiled is linked to this source (effects.js marks exiledWith; read/bounce.js 'exiled_with')
+    if (rd.to === 'exile' && !rd.unread && def && (def.abilities || []).some(b => b !== a && /\bthe exiled card\b/.test(lc(b.text)))) rd.link = true;
     return dataSane(rd, e);
   }
   if (done && done.has(i) && i >= 0) { rd.form = 'part'; return rd; }

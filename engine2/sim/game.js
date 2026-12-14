@@ -3359,6 +3359,7 @@ class Game {
           if (!onBf && !(rec.gy && src.zone === 'graveyard')) continue;
           if (rdM.whose === 'you' ? evt.controller === 'opp' : rdM.whose === 'opp' ? evt.controller !== 'opp' : false) continue;
           if (!RML.kindFits(rdM.kind, evt.obj)) continue;
+          if (rdM.colour && !((evt.obj.def && evt.obj.def.colors) || []).includes(rdM.colour)) continue;   // T219 (read/trigger_mill.js colour: Compost)
           if (rdM.during === 'your_turn' && this.table && this.table.active !== this) continue;   // T14: "during your turn" (Crawling Infestation)
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
           if (rdM.some) { const b = evt.batch || evt; src.used = src.used || {}; if (src.used['mb' + rec.idx] === b) continue; src.used['mb' + rec.idx] = b; }

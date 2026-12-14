@@ -120,6 +120,7 @@ const MODS = [
   [/^at the beginning of your next end step\b/, rd => { rd.delay = 'yourEnd'; }],   // T80: the controller's own end step
   [/^at the beginning of your next upkeep\b/, rd => { rd.delay = 'yourUpkeep'; }],   // Obzedat, Kaya, Breathkeeper Seraph, Nahiri's Resolve
   [/^at the beginning of the next upkeep\b/, rd => { rd.delay = 'upkeep'; }],
+  [/^at the beginning of their next upkeep\b/, rd => { if (rd.control === 'owner') rd.delay = 'ownerUpkeep'; else rd.controlUnread = true; }],   // T219: the owner's (Phytotitan)
   [/^under (?:her|his) owner'?s control\b/, rd => { rd.control = 'owner'; }],   // Hellcat
   // "return target permanent card in an opponent's graveyard to the battlefield under their control" (Jailbreak): "their" is
   // that card's owner; from your own graveyard it would be another player's control (The Beamtown Bullies: not read here)
@@ -455,6 +456,12 @@ function classify(e, rd, w, at, def, a) {
   { const pm = anaph && /^(?:return|put) those cards\b/.test(w) && /\bfor each player, choose up to (one|two|three) target ([a-z]+ )?cards? in that player's graveyard\b/.exec(at);
     if (pm) { if (!/^put those cards onto the battlefield under your control$/.test(w)) { rd.form = 'unread'; rd.unread = 'one target in each player\'s graveyard: ' + w.slice(0, 100); return; }
       Object.assign(rd, { form: 'pick', from: 'any', targeted: true, upTo: true, perSeat: { one: 1, two: 2, three: 3 }[pm[1]], perSeatType: pm[2] ? pm[2].trim() : null, to: 'battlefield', control: 'you', n: null }); return; } }
+  // T219: "Put that card onto the battlefield under your control" right after another player's reveal-until (read/reveal.js
+  // 'until', whose that / defending: Curse of Unbinding): the card that reveal found, from that player's library
+  if (anaph && /^put that card onto the battlefield under your control$/.test(w)) {
+    const L = listOf(a && a.effects, []), i = L.indexOf(e), p = i > 0 ? L[i - 1] : null;
+    if (p && p.op === 'reveal' && /^(?:that|defending) player reveals cards from the top of their library until they reveal an? [a-z ]+ card$/.test(lc(p.text).replace(/\.$/, ''))) { rd.form = 'reveal_hit'; rd.control = 'you'; return; }
+  }
   if (anaph) { rd.form = 'evt'; return; }
   rd.form = 'pick';
   if (rd.from === 'any' || rd.from === 'opp') { if (rd.control == null) rd.control = 'you'; }

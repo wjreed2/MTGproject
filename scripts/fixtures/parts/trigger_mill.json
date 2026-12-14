@@ -30,7 +30,7 @@
 {"card":"The Haunt of Hightower","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:The Haunt of Hightower:mill:read"}}]},
 {"card":"Unshakable Tail","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Unshakable Tail:mill:read"}}]},
 {"card":"Disa the Restless","variation":"its mill-event head is not read: words:trigger:mill (a tail)","steps":[{"expect":{"read":"trig:Disa the Restless:mill:unread"}}]},
-{"card":"Compost","variation":"its mill-event head is not read: words:trigger:mill (a tail)","steps":[{"expect":{"read":"trig:Compost:mill:unread"}}]},
+{"card":"Compost","variation":"'a black card is put into an opponent's graveyard from anywhere' (T219: colour): op mills a black card: I draw (3 seats)","seats":3,"steps":[{"put":"me:Compost"},{"top":["me:Opt"]},{"top":["op:Brainspoil"]},{"run":"mill:op:1"},{"expect":{"drew Opt":"hand:me:Opt:yes"}}]},
 {"card":"Slogurk, the Overslime","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Slogurk, the Overslime:mill:read"}}]},
 {"card":"Skola Grovedancer","variation":"its mill-event head is read","steps":[{"expect":{"read":"trig:Skola Grovedancer:mill:read"}}]},
 {"card":"Wan Shi Tong, All-Knowing","variation":"its mill-event head is not read: words:trigger:mill (a tail)","steps":[{"expect":{"read":"trig:Wan Shi Tong, All-Knowing:mill:unread"}}]},

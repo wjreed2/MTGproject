@@ -412,6 +412,8 @@ function classify(e, rd, w0, at, def, a) {
   else return unread(w);
   if (f0 && (f0.colors || []).length === 5 && !f.colors) f.colors = f0.colors;
   if (f.text && rd.gm && /\b(?:with )?the (?:greatest|least)\b/.test(lc(f.text))) f.text = null;   // (T217: the data drops "with": Gix's Command)
+  // T219: the data files "base power or toughness 1 or less" as a power comparison too; the words (filter.js) are the whole test
+  if (f.text && f.power_cmp && /\bwith base power or toughness \d+ or less\b/.test(lc(f.text))) { f = Object.assign({}, f); delete f.power_cmp; }
   if (f.text) { const q = qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
   if (who !== 'you') f.controller = null;
   if (f.or_self) delete f.or_self;

@@ -321,6 +321,9 @@ function classify(e, rd, w0, at, def, a) {
       rd.payFirst = pm[1].toUpperCase(); w = 'you ' + pm[2]; } }
   // ---- who
   let who = null, rest = null;
+  // T219: "Choose target player. They may discard up to X cards." (Mishra's Command): that target player, up to X (the spell's X),
+  // they choose how many (none allowed)
+  if (/^choose target player\. they may discard up to x cards$/.test(w)) return set('n', { who: 'target_player', n: null, upTo: true, may: true, nX: true });
   for (const [re, k] of WHO) { const m = re.exec(w); if (m) { who = k; rd.may = !!m[1]; rest = w.slice(m[0].length).trim(); break; } }
   if (!who) {
     // "you may have target player discard a card" (Brutal Nightstalker, Hag Hedge-Mage)
@@ -338,6 +341,7 @@ function classify(e, rd, w0, at, def, a) {
   // ---- what
   rest = rest.replace(/^(?:of )?/, '').replace(/\.$/, '').trim();
   let m;
+  if (/^their hands$/.test(rest) && who === 'target_players') return set('hand', { who });   // T219: "any number of target opponents each discard their hands" (Wheel and Deal)
   if (/^(?:their|your|his or her) hand$|^all (?:the )?cards (?:in|from) (?:their|your) hand$|^all cards in (?:their|your) hand$/.test(rest)) return set('hand', { who });
   if ((m = /^half (?:the )?cards in (?:their|your) hand(?:, rounded (up|down))?$/.exec(rest))) return set('n', { who, n: null, half: m[1] || (/\bround (up|down) each time\b/.exec(at || '') || [])[1] || 'down' });
   if ((m = /^all ([a-z ,-]+?) cards?(?: in (?:their|your) hand)?$/.exec(rest))) {
@@ -345,6 +349,8 @@ function classify(e, rd, w0, at, def, a) {
     return set('all_kind', { who, f });
   }
   if (/^(?:it|that card)$/.test(rest)) return set('it', { who });
+  // T219: "you may discard one or more land cards. When you do, …" (Loamcrafter Faun): any number, none meaning you did not
+  if ((m = /^one or more ([a-z ,-]*?) ?cards$/.exec(rest)) && who === 'you' && rd.may) { const f = m[1] ? cardKind(m[1]) : {}; if (f == null) return unread(w); return set('n', { who, n: null, any: true, anyNumber: true, f: Object.keys(f).length ? f : null }); }   // (anyNumber: the data's amount 'one or more' is this choice, not a count)
   if ((m = /^any number of ([a-z ,-]*?) ?cards?$/.exec(rest))) { const f = m[1] ? cardKind(m[1]) : {}; if (f == null) return unread(w); return set('n', { who, n: null, any: true, f: Object.keys(f).length ? f : null }); }
   if ((m = new RegExp('^(up to )?(' + NUMW + ') ([a-z ,-]*?) ?cards?( at random)?$').exec(rest))) {
     const nWord = m[2];
