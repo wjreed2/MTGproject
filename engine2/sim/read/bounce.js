@@ -76,6 +76,9 @@ function classify(e, rd, w0, at, a, def) {
   // resolves (all of them when there are fewer): `chooseN`
   { const m = /^(?:you may )?return (two|three|four|five|six|\d+) (?:other )?(?:creatures?|permanents?|lands?|artifacts?|enchantments?|nonland permanents?) you control to (?:its|their) owners?'?s? hands?$/.exec(w);
     if (m && !/\btarget\b/.test(w)) rd.chooseN = num(m[1]); }
+  // T279: "Return any number of Plains you control to their owner's hand" (Sweep: Charge Across the Araba): no target; as many of
+  // yours as its controller chooses as it resolves (effects.js removal: ctx.returnedWay, "for each Plains returned this way")
+  if (/^(?:you may )?return any number of (?:[a-z]+ )?(?:plains|islands|swamps|mountains|forests|lands|creatures|artifacts|enchantments|permanents) you control to (?:its|their) owners?'?s? hands?$/.test(w) && !/\btarget\b/.test(w)) rd.anyOwn = true;
   w = w.replace(/^instead /, '').replace(/ instead$/, '');
   rd.words = w;
 

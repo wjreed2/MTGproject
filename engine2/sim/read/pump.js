@@ -98,6 +98,9 @@ function readOne(e, abilityText) {
   // bonus is the host's, not the Equipment's or Aura's own (a static with no filter falls back to its source).
   { const hm = !(e.target && e.target.object) && (/^(equipped|enchanted|fortified) (creature|permanent|land)\b/i.exec(own) || (!/^(?:this|it|~)(?!\w)/i.test(own) && /^(equipped|enchanted|fortified) (creature|permanent|land) gets\b/i.exec(at)));
     if (hm) rd.host = hm[1].toLowerCase() + ' ' + hm[2].toLowerCase(); }
+  // T279: "Each other nonartifact creature gets -X/-X" (Winter, Cursed Rider) filed with no 'all' and no controller: every
+  // creature on the table that fits (effects.js pump's table-wide branch), not only the controller's own
+  { const o = e.target && e.target.object; if (o && !o.all && !o.controller && e.target.who === 'any' && !e.target.n_targets && /^each (?:other )?(?:non[a-z]+ |[a-z]+ )?creature gets? [+\-−–]/i.test(own) && !/\b(?:you|opponents?|that player|defending player) controls?\b/i.test(own)) rd.eachAll = true; }
   rd.youControl = /\byou control\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + own);
   { const m = AURA_INSTEAD.exec(own + ' ' + at);
     if (m) rd.aura = { p: +m[1], t: +m[2], own: AURA_INSTEAD.test(own), clause: !(e.target && e.target.object) && /^enchanted creature gets [^.]* instead\.?$/i.test(own) }; }
@@ -186,6 +189,16 @@ function readOne(e, abilityText) {
     else if (/[+\-−–]x\//i.test(words) || /\/[+\-−–]x\b/i.test(words)) rd.n = { kind: 'x' };
     else rd.unread = words;
   }
+  // T279: an amount counted on each creature it applies to (effects.js pump): "each creature you control attacking a player gets
+  // +1/+0 … for each creature that player controls" (Jurin: the player THAT creature attacks), "for each creature chosen before it"
+  // (Starlight Spectacular: the order chosen), "X is the number of colors among those creatures" (General Tazri: the group)
+  { const f = String(((rd.n || e.n) && (rd.n || e.n).formula) || '').trim().toLowerCase();
+    if (rd.amount && /^for each creature that player controls$/.test(f) && /\battacking a player\b/i.test(own)) rd.perObj = 'defender';
+    else if (rd.amount && /^for each creatures? chosen before it$/.test(f)) rd.perObj = 'order';
+    else if (rd.amount && /^the number of colou?rs among those creatures$/.test(f)) rd.perObj = 'those'; }
+  // T279 (Die Young): "then you may pay any amount of {E}. The creature gets -1/-1 … for each {E} paid this way": the energy is paid
+  // as the pump resolves (effects.js pump: pilot.chooseEnergyPay, ctx.energyPaid, as Galvanic Discharge's damage)
+  if (rd.amount && /^for each \{e\} paid this way$/i.test(String(((rd.n || e.n) && (rd.n || e.n).formula) || '').trim()) && /\bpay any amount of \{e\}/i.test(at || own)) rd.payE = true;
   // T249 (Clamavus: "Each creature you control gets +1/+1 for each +1/+1 counter on it"): "it" after a plural "each / all …"
   // subject is each creature the static covers (Game#_chars counts on that creature), not the source
   if (rd.n && /^for each [a-z0-9+\/-]+ counters? on it$/i.test(String(rd.n.formula || '').trim()) && /^(?:each|all) (?:other )?[a-z ]*creatures?\b[^.]*\bgets? [+-]\d+\/[+-]\d+ for each /i.test(String(sentence || '').replace(/^[^—]*—\s*/, '').trim())) rd.nOnObj = true;

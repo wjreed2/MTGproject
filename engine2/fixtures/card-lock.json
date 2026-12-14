@@ -584,10 +584,6 @@
      "the deck check never saw this work: This creature can't be blocked as long as defending player has a rad counter.",
      "the engine can't yet do: This creature can't be blocked as long as defending player has a rad counter."
     ],
-    "Nuclear Fallout": [
-     "the deck check never saw this work: Each creature gets twice -X/-X until end of turn.",
-     "the engine can't yet do: Each creature gets twice -X/-X until end of turn."
-    ],
     "Nuka-Nuke Launcher": [
      "the deck check never saw this work: Whenever equipped creature attacks, until the end of defending player's next turn, that player gets two rad counters whenever they cast a spell.",
      "the engine can't yet do: Whenever equipped creature attacks, until the end of defending player's next turn, that player gets two rad counters whenever they cast a spell."
@@ -1045,9 +1041,7 @@
      "the engine can't yet do: Destroy each creature chosen this way."
     ],
     "The Kami War": [
-     "the deck check never saw this work: This creature gets +X/+0 until end of turn, where X is the mana value of that card.",
      "the deck check never saw this work: Whenever this creature attacks, defending player chooses a nonland card in your graveyard.",
-     "the engine can't yet do: This creature gets +X/+0 until end of turn, where X is the mana value of that card.",
      "the engine can't yet do: Whenever this creature attacks, defending player chooses a nonland card in your graveyard."
     ],
     "There and Back Again": [
@@ -1184,7 +1178,8 @@
    "hash": "3dbdf883674157908fa06851db1eaa6a8eca4005",
    "problems": {
     "Arcane Bombardment": [
-     "the deck check never saw this work: Whenever you cast your first instant or sorcery spell each turn, exile an instant or sorcery card at random from your graveyard."
+     "the deck check never saw this work: Then copy each card exiled with this enchantment.",
+     "the deck check never saw this work: You may cast any number of the copies without paying their mana costs."
     ],
     "Mizzix's Mastery": [
      "the deck check never saw this work: Exile target card that's an instant or sorcery from your graveyard.",
@@ -1331,7 +1326,6 @@
     ],
     "Vronos, Masked Inquisitor": [
      "the deck check never saw this work: −2: For each opponent, return up to one target nonland permanent that player controls to its owner's hand.",
-     "the deck check never saw this work: −7: Target artifact you control becomes a 9/9 Construct artifact creature and gains vigilance, indestructible, and \"This creature can't be blocked.\"",
      "the engine can't yet do: +1: Up to two other target planeswalkers you control phase out at the beginning of the next end step.",
      "the engine can't yet do: −2: For each opponent, return up to one target nonland permanent that player controls to its owner's hand."
     ]
@@ -1981,9 +1975,6 @@
   "precon-nelly-goad": {
    "hash": "00769dd224f855a237cdcfe252e7e7811144f7a7",
    "problems": {
-    "Anya, Merciless Angel": [
-     "the engine can't yet do: Anya gets +3/+3 for each opponent whose life total is less than half their starting life total."
-    ],
     "Comeuppance": [
      "the deck check never saw this work: If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature.",
      "the deck check never saw this work: If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller.",
