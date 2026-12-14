@@ -38,6 +38,13 @@ function read(rec) {
   // the first card of the first batch fires it and nothing more that turn, so one card at a time is the same trigger
   else if ((m = new RegExp("^whenever one or more (?:" + KIND + " )?cards are put into (your|an opponent's) graveyard from anywhere( during your turn)?( for the first time each turn)?$").exec(head)) && tr.once_each_turn)
     rd = { hear: 'to_graveyard', whose: WHOSE[m[2]], kind: m[1] || null, some: false, from: 'any', once: true, during: m[3] ? 'your_turn' : null };
+  // T229: "whenever a [subtype] [kind] card is put into <whose> graveyard from anywhere other than the battlefield" (Disa the
+  // Restless): one card at a time, any zone but the battlefield (from 'nonbf'); `sub` = the card's creature type
+  else if ((m = new RegExp("^whenever an? (?:([a-z]+) )??(?:" + KIND + " )?card is put into (your|an opponent's) graveyard from anywhere other than the battlefield$").exec(head)) && !(m[1] && /^(?:creature|land|nonland|permanent|noncreature|white|blue|black|red|green)$/.test(m[1])))
+    rd = { hear: 'to_graveyard', whose: WHOSE[m[3]], kind: m[2] || null, sub: m[1] || null, some: false, from: 'nonbf' };
+  // T229: "when this card is put into your graveyard from your library" (Gaea's Blessing, Narcomoeba): the card itself, heard
+  // from the graveyard (cards.js sets rec.gy from rd.self)
+  else if (/^when (?:this card|~) is put into your graveyard from your library$/.test(head)) rd = { hear: 'to_graveyard', whose: 'you', kind: null, self: true, some: false, from: 'library' };
   if (!rd) rd = { unread: head.slice(0, 120) };
   Object.defineProperty(rd, 'key', { value: key, enumerable: false });
   Object.defineProperty(tr, 'rdMillT', { value: rd, enumerable: false, configurable: true, writable: true });

@@ -3385,7 +3385,9 @@ class Game {
         const rdM0 = tr.event === 'mill' && !rec.keyword ? require('./read/trigger_mill').read(rec) : null, rdM = rdM0 && !rdM0.unread ? rdM0 : null;   // K5: an unread head keeps its old path (the lock: words:trigger:mill)
         if (rdM) {
           if (event !== rdM.hear || !evt.obj) continue;
-          if (rdM.hear === 'to_graveyard' && rdM.from !== 'any' && evt.from !== 'library') continue;
+          if (rdM.hear === 'to_graveyard' && (rdM.from === 'nonbf' ? evt.from === 'battlefield' : rdM.from !== 'any' && evt.from !== 'library')) continue;
+          if (rdM.self && evt.obj !== src) continue;   // T229: "when this card is put into your graveyard from your library"
+          if (rdM.sub && !((evt.obj.def && evt.obj.def.subLc) || []).includes(rdM.sub)) continue;   // T229: "a Lhurgoyf permanent card" 
           if (rdM.hear === 'to_graveyard' && evt.obj.isToken) continue;   // a token is not a card
           if (!onBf && !(rec.gy && src.zone === 'graveyard')) continue;
           if (rdM.whose === 'you' ? evt.controller === 'opp' : rdM.whose === 'opp' ? evt.controller !== 'opp' : false) continue;
@@ -4068,6 +4070,8 @@ class Game {
     if (to) { const k = this.dmgKey(); if (to.dmgAmtKey !== k) { to.dmgAmtKey = k; to.dmgAmt = 0; } to.dmgAmt += amount; if (r.excess > 0) to.excessKey = k; }
     // P30: "a creature … that dealt combat damage to you this turn" (Witch-king of Angmar): the players each source hit in combat this turn
     if (combat && src && !to && pl) { const k = this.table ? this.table.turnId() : this.turnKey; if (!src.cdmgTo || src.cdmgTo.key !== k) src.cdmgTo = { key: k, to: new Set() }; src.cdmgTo.to.add(pl); }
+    // T228: "if an opponent was dealt combat damage by a legendary creature this turn" (Blitzball): kept on the player hit
+    if (combat && src && !to && pl && src.def && src.def.isLegendary) (pl.game || pl).legCdmgKey = this.table ? this.table.turnId() : this.turnKey;
     // P13b: "a creature that dealt damage to you this turn" (Spear of Heliod): any damage to a player, this turn
     if (src && !to && pl) { const k = this.table ? this.table.turnId() : this.turnKey; if (!src.dmgTo || src.dmgTo.key !== k) src.dmgTo = { key: k, to: new Set() }; src.dmgTo.to.add(pl); }
     if (T.dmgOpen) T.dmgOpen.push(r); else this.dispatchDamage([r]);
