@@ -135,6 +135,8 @@ const VERIFIED = new Set([
   // T96: scripts/sim-playtest-k7d-test.js (more station cards, three seats)
   'Uthros, Titanic Godcore', 'The Eternity Elevator', 'Adagia, Windswept Bastion', 'Uthros Research Craft', 'Susur Secundi, Void Altar',
   'Dawnsire, Sunstar Dreadnought', 'The Seriema', 'Hearthhull, the Worldseed', 'Inspirit, Flagship Vessel', 'Exploration Broodship',
+  // T264: scripts/sim-playtest-k7d-test.js (the back face's cast ban, three seats; front and craft: sim-playtest-cards-test.js)
+  'Unstable Glyphbridge', 'Unstable Glyphbridge // Sandswirl Wanderglyph',
 ]);
 function audit(def) {
   const out = (def.k7dUnread || []).slice();

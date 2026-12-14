@@ -47,6 +47,7 @@ const TESTS = [
   "sim-part-t242-test.js",
   "sim-part-t247-test.js",
   "sim-part-t249-test.js",
+  "sim-part-t268-test.js",
   "sim-part-t227-test.js",
   "sim-part-t256-test.js",   // T256: exile batches (Hero of Bretagard, Ranar, The Heron Moon)
   "sim-part-t229-test.js",
@@ -56,6 +57,7 @@ const TESTS = [
   "sim-part-t234-test.js",
   "sim-part-t240-test.js",
   "sim-part-t259-test.js",
+  "sim-part-t265-test.js",
   "sim-part-t229-test.js",
   "sim-part-t244-test.js",
   "sim-part-t245-test.js",
@@ -289,6 +291,7 @@ const TESTS = [
   "sim-part-t241-test.js",
   "sim-part-t258-test.js",   // T258 "they each deal damage equal to their power"
   "sim-part-t262-test.js",   // T262 target counts: "one or two target", "up to N"; a stun counter on each of them
+  "sim-part-t266-test.js",   // T266 the person may choose none for "up to N target"; prompt words match min/max; double on each of those
   "sim-part-t110-test.js",
   "sim-part-t114-test.js",
   "sim-part-t121-test.js",

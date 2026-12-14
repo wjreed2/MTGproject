@@ -47,6 +47,9 @@ function clausesOf(at) {
     if (!/\bdestroy\b/.test(s)) continue;
     s = s.replace(/^[^:"]*:\s+(?=.*\bdestroy\b)/, '')                                     // an activation cost / loyalty cost
       .replace(/^[ivx]+(?:, [ivx]+)* — /, '').replace(/^[a-z' ]+ — /, '')                   // a chapter number / an ability word
+      // T265: a delayed trigger the ability makes ("until your next turn, whenever a creature becomes tapped, destroy it": Don't
+      // Move; "when this creature enters, until end of turn, whenever …, destroy it": Green Dragon): its effect is the clause
+      .replace(/^(?:when(?:ever)?\b[^,]*, )?until (?:end of turn|your next turn), whenever [^,]*, (?=(?:you may )?destroy\b)/, '')
       .replace(/^(?:when|whenever|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?(?=(?:you may |then )?(?:destroy|each|target|choose)\b)/, '')
       .trim();
     if (sents[i + 1] && RIDER_ONLY.test(sents[i + 1])) s += ' ' + sents[i + 1];
