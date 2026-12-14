@@ -7668,6 +7668,9 @@ function shapeBy(g, e, ctx, rd) {
   if (rd.by === 'daynight' && g.table && rd.day != null) { g.table.setDayNight(rd.day ? 'day' : 'night'); return true; }
   if (rd.by === 'aura_swap') return true;                                   // Animate Dead: the return and the attach beside it are that change
   if (rd.by === 'crew' || rd.by === 'station') return true;                  // P23b: Game#crew; k7d.js (Game#isCreature at N+)
+  // T234: "becomes a copy of …, except it's 1/4" (Cephalid Facetaker): the size is the copy's exception (707.9b), applied by the
+  // copy effect beside it when its reading holds it (exceptDef); a copy that left it unread still records its own gap
+  if (rd.by === 'copy') { const a = (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a), cl = a && (a.effects || []).find(x => x && (x.op === 'clone' || x.op === 'copy_permanent')); const r = cl && require('./read/copy_permanent').of(cl, a, ctx.src && ctx.src.def); if (r && !r.unread && r.except && r.except.pt) return false; }
   if (rd.by === 'amass') return true;                                        // T216: the amass action before it made the Army that subtype (701.47a, runList)
   return rd.parked ? false : skip(g, ctx, e.op + ' (' + rd.by + ') not modelled: ' + String(e.text || ctx.abilityText || '').slice(0, 70));
 }
@@ -9248,25 +9251,37 @@ function copyPermanent(g, e, ctx) {
     // T11: "Each other creature [you control] becomes a copy of that creature until end of turn[, except it isn't legendary]"
     // (Nanogene Conversion, Naga Fleshcrafter: the creature the effect before chose) / "you may choose a token you control. If
     // you do, each other token you control becomes a copy of that token" (Brudiclad: chosen as it resolves, 707.2 for good)
+    // T234: rd.ownTarget: the effect's own target (Masterful Replication, Mirrorform: chosen on the stack, rechecked here);
+    // rd.choose { types }: a permanent you control chosen as it resolves (Sakashima's Will); rd.ofPrev: what the effect before it
+    // chose, wherever it is now (Niko, Light of Hope: exiled first; 608.2h, its copiable values as it last existed)
+    const kindOk = (h, o, types, non) => (types || []).some(t => t === 'permanent' || (t === 'creature' ? h.isCreature(o) : o.def.types.has(t)) || F.hasSub(h, o, t)) && !(non || []).some(t => o.def.types.has(t) || F.hasSub(h, o, t));
+    if (rd.ownTarget) {
+      const f = (e.target && e.target.object) || {};
+      const picks = chosen(g, e, ctx, () => { const cands = g.bf.concat(g.foreignBf()).filter(o => !o.phasedOut && (f.controller !== 'you' || !g.isForeign(o)) && kindOk(o.home || g, o, rd.ownTarget.types, rd.ownTarget.non) && legalTarget(g, o, ctx)); if (!cands.length) return []; ctx.copyTarget = true; try { return (g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, 1); } finally { ctx.copyTarget = false; } });
+      if (ctx.announcing) return false;
+      ctx.copyPick = picks[0] && picks[0].zone === 'battlefield' && kindOk(picks[0].home || g, picks[0], rd.ownTarget.types, rd.ownTarget.non) ? picks[0] : null;
+      if (!ctx.copyPick) return false;
+    }
     if (ctx.announcing) return false;
     let orig = null;
     if (rd.choose) {
-      const cands = g.bf.filter(o => !o.phasedOut && o.isToken && !g.isForeign(o));
+      const cands = g.bf.filter(o => !o.phasedOut && !g.isForeign(o) && (rd.choose === true ? o.isToken : kindOk(g, o, rd.choose.types)));
       if (!cands.length) return false;
       if (rd.may && ctx.mayYesFor !== e && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'you may choose a token you control: each other token you control becomes a copy of it')) return false;
-      orig = (g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx) || []).find(o => cands.includes(o)) || cands[0];
-    } else orig = ctx.copyPick && ctx.copyPick.zone === 'battlefield' ? ctx.copyPick : (() => { const p = lastPick(ctx); return p && p.zone === 'battlefield' && legalTarget(g, p, ctx) ? p : null; })();
+      orig = (g.pilot.chooseCreatures(g, cands, 1, 'copy', Object.assign({}, ctx, { copyTarget: true })) || []).find(o => cands.includes(o)) || cands[0];
+    } else if (rd.ofPrev) { const p = lastPick(ctx); orig = p && p.def && ['battlefield', 'exile', 'graveyard', 'hand', 'library'].includes(p.zone) ? p : null; }
+    else orig = ctx.copyPick && ctx.copyPick.zone === 'battlefield' ? ctx.copyPick : (() => { const p = lastPick(ctx); return p && p.zone === 'battlefield' && legalTarget(g, p, ctx) ? p : null; })();
     if (!orig) return false;
     const seats = rd.scope.you ? [g] : (g.table ? g.table.games.filter(h => !h.eliminated) : [g]);
-    const them = seats.flatMap(h => h.bf.filter(o => o !== orig && !o.phasedOut && (o.home || h) === h && (rd.scope.token ? o.isToken : h.isCreature(o))));
+    const them = seats.flatMap(h => h.bf.filter(o => o !== orig && !o.phasedOut && (o.home || h) === h && (rd.scope.token ? o.isToken : rd.scope.types || rd.scope.subs ? kindOk(h, o, (rd.scope.types || []).concat(rd.scope.subs || []), rd.scope.non) : h.isCreature(o))));
     for (const o of them) becomeCopy(g, o, orig, rd, ctx);
-    if (them.length) g.note(`    ${them.length} ${rd.scope.token ? 'tokens' : 'creatures'} become copies of ${orig.def.name}${rd.until === 'eot' ? ' until end of turn' : ''}`);
+    if (them.length) g.note(`    ${them.length} ${rd.scope.token ? 'tokens' : 'permanents'} become copies of ${orig.def.name}${untilWords(rd.until)}`);
     return them.length > 0;
   }
   if (rd.form === 'become_target') {
     // T178 (Saheeli, Sublime Artificer): both targets chosen on the stack; the first becomes a copy of the second (707.2, its
     // exception 707.9b) until end of turn. Either target illegal as it resolves: no copy (608.2b).
-    const fits = (o, w) => !o.phasedOut && (!w.you || !g.isForeign(o)) && w.types.some(t => t === 'permanent' || (t === 'creature' ? (o.home || g).isCreature(o) : o.def.types.has(t))) && legalTarget(g, o, ctx);
+    const fits = (o, w) => !o.phasedOut && (!w.you || !g.isForeign(o)) && (!w.sub || F.hasSub(o.home || g, o, w.sub)) && w.types.some(t => t === 'permanent' || (t === 'creature' ? (o.home || g).isCreature(o) : o.def.types.has(t))) && legalTarget(g, o, ctx);
     const pool = () => g.bf.concat(g.foreignBf());
     const picks = chosen(g, e, ctx, () => {
       const ca = pool().filter(o => fits(o, rd.first)); if (!ca.length) return [];
@@ -9283,7 +9298,7 @@ function copyPermanent(g, e, ctx) {
     if (all.length !== 2 || !picks.includes(all[0]) || !picks.includes(all[1]) || all[0].zone !== 'battlefield' || all[1].zone !== 'battlefield') return false;
     const [self, orig] = all;
     becomeCopy(g, self, orig, rd, ctx);
-    g.note(`    ${(self.frontDef || self.def).name} becomes a copy of ${orig.def.name}${rd.until === 'eot' ? ' until end of turn' : ''}`);
+    g.note(`    ${(self.frontDef || self.def).name} becomes a copy of ${orig.def.name}${untilWords(rd.until)}`);
     return true;
   }
   if (rd.form === 'next_enter') {
@@ -9306,7 +9321,7 @@ function copyPermanent(g, e, ctx) {
     // target; rd.except: 707.9b exceptions as create_token's copy reads them)
     const xNow = () => Math.max(0, ctx.x != null ? ctx.x : 0);
     const gyFits = o => rd.gyTypes.some(t => t === 'permanent' ? o.def.isPermanent : t === 'creature' ? !!o.def.isCreature : o.def.types.has(t)) && (!rd.mvX || (o.def.mv || 0) === xNow());
-    const picks = rd.of === 'evt' ? [ctx.evt && ctx.evt.obj].filter(Boolean) : chosen(g, e, ctx, () => { const cands = rd.gy ? g.you.graveyard.filter(o => gyFits(o)) : g.bf.concat(g.foreignBf()).filter(o => o !== self && !o.phasedOut && (f.controller !== 'you' || !g.isForeign(o)) && (f.controller !== 'opp' || g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { other: false, controller: null }), o, self) && (!rd.mvX || (o.def.mv || 0) === xNow()) && legalTarget(g, o, ctx)); if (!cands.length) return []; ctx.copyTarget = !rd.may; try { return ((rd.gy ? (g.pilot.chooseGraveyardTargets ? g.pilot.chooseGraveyardTargets(g, cands, 1, ctx.src) : g.pilot.chooseCards(g, cands, 1, 'copy', ctx)) : g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx)) || []).filter(o => cands.includes(o)).slice(0, 1); } finally { ctx.copyTarget = false; } });
+    const picks = rd.of === 'evt' ? [ctx.evt && ctx.evt.obj].filter(Boolean) : rd.of === 'prev' ? (ctx.announcing ? [] : [lastPick(ctx)].filter(o => o && o.zone === 'battlefield' && legalTarget(g, o, ctx))) : chosen(g, e, ctx, () => { const cands = rd.gy ? g.you.graveyard.filter(o => gyFits(o)) : g.bf.concat(g.foreignBf()).filter(o => o !== self && !o.phasedOut && (f.controller !== 'you' || !g.isForeign(o)) && (f.controller !== 'opp' || g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { other: false, controller: null }), o, self) && (!rd.mvX || (o.def.mv || 0) === xNow()) && legalTarget(g, o, ctx)); if (!cands.length) return []; ctx.copyTarget = !rd.may; try { return ((rd.gy ? (g.pilot.chooseGraveyardTargets ? g.pilot.chooseGraveyardTargets(g, cands, 1, ctx.src) : g.pilot.chooseCards(g, cands, 1, 'copy', ctx)) : g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx)) || []).filter(o => cands.includes(o)).slice(0, 1); } finally { ctx.copyTarget = false; } });
     if (ctx.announcing) return false;
     const orig = picks[0];
     if (!orig || !self || self.zone !== 'battlefield' || orig === self) return false;
@@ -9314,29 +9329,33 @@ function copyPermanent(g, e, ctx) {
     if (rd.mvX && !rd.gy && (orig.def.mv || 0) !== xNow()) return false;
     if (rd.may && ctx.mayYesFor !== e && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'you may have ' + self.def.name + ' become a copy of ' + orig.def.name)) return false;
     const own = self.frontDef && self.cloneOf ? self.frontDef : LAY.own(self), h = self.home || g;
-    const base = rd.except ? exceptDef(copiableOf(orig), rd.except, orig, g) : copiableOf(orig);
+    // T234: a quoted ability of the exception that the card also has as its own printed ability (Cephalid Facetaker's "This
+    // creature can't be blocked."): that record of the card, not words built again (707.9b: the copy has it)
+    let ex = rd.except, ownRecs = [];
+    if (ex && (ex.abilities || []).length) {
+      const nq = x => String(x || '').toLowerCase().replace(/[.\s]+$/, '').replace(/\s+/g, ' ').trim(), keep = [];
+      for (const q of ex.abilities) { let hit = null; for (const k of ['statics', 'triggers', 'activated']) { const r = (own[k] || []).find(r => r && r.a && nq(r.a.text) === nq(q)); if (r) { hit = [k, r]; break; } } if (hit) ownRecs.push(hit); else keep.push(q); }
+      if (ownRecs.length) { ex = Object.assign({}, ex); if (keep.length) ex.abilities = keep; else delete ex.abilities; }
+    }
+    const base0 = ex ? exceptDef(copiableOf(orig), ex, orig, g) : copiableOf(orig);
+    let base = base0;
+    if (ownRecs.length) { base = Object.create(base0); for (const [k, r] of ownRecs) base[k] = (base[k] || []).concat([r]); }
     let nd = Object.create(base);
     if (rd.keepName) nd.name = own.name;
     if (rd.thisAbility) { const rec = ctx.rec || ctx.triggerRec || (ctx.activated ? (own.activated || []).find(r => r && r.a && r.a.text === ctx.abilityText) : null); const kind = (rec && rec.a && rec.a.kind === 'activated') || (ctx.activated && !ctx.rec && !ctx.triggerRec) ? 'activated' : 'triggers'; if (rec) nd[kind] = (base[kind] || []).concat([rec]); else return skip(g, ctx, 'becomes a copy: "this ability" not found on ' + own.name); }
-    LAY.lift(h, self);
-    if (!(self.frontDef && self.cloneOf)) self.frontDef = own;
-    self.def = nd; self.cloneOf = base; self.cloneUntil = rd.until === 'eot' ? true : null;
-    h.dirty(); LAY.sync(h);
-    g.note(`    ${own.name} becomes a copy of ${orig.def.name}${rd.until === 'eot' ? ' until end of turn' : ''}`);
+    require('./copy-fx').apply(g, self, nd, base, rd.until, g);      // T234: layer 1 with its duration (copy-fx.js)
+    g.note(`    ${own.name} becomes a copy of ${orig.def.name}${untilWords(rd.until)}`);
     return true;
   }
   return ctx.announcing ? false : skip(g, ctx, e.op + ' not read');
 }
 /** T11: permanent `self` becomes a copy of `orig` (707.2; rd.except 707.9b; rd.until 'eot': its own card back at cleanup). */
 function becomeCopy(g, self, orig, rd, ctx) {
-  const h = self.home || g;
-  const own = self.frontDef && self.cloneOf ? self.frontDef : LAY.own(self);
   const base = rd.except ? exceptDef(copiableOf(orig), rd.except, orig, g) : copiableOf(orig);
-  LAY.lift(h, self);
-  if (!(self.frontDef && self.cloneOf)) self.frontDef = own;
-  self.def = Object.create(base); self.cloneOf = base; self.cloneUntil = rd.until === 'eot' ? true : null;
-  h.dirty(); LAY.sync(h);
+  require('./copy-fx').apply(g, self, Object.create(base), base, rd.until, g);   // T234: layer 1 with its duration (copy-fx.js)
 }
+/** T234: the words of a copy's duration, for the log. */
+function untilWords(u) { return u === 'eot' ? ' until end of turn' : u === 'next_turn' ? ' until your next turn' : u === 'next_end' ? ' until the next end step' : ''; }
 function populate(g, ctx) {
   if (ctx.announcing) return false;
   const cands = g.bf.filter(o => o.isToken && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && !g.isForeign(o));

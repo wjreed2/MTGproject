@@ -547,6 +547,14 @@ function formOf(a, e, def) {
     const cl = (a.effects || []).find(x => x && x.op === 'clone'), ex = cl && cl.rd && cl.rd.except;
     if (ex && (ex.abilities || []).some(q => nq(q) === nq(text))) return { form: 'clone_except', by: 'copy_permanent' };
   }
+  // T234: the same for "becomes a copy of …, except it's 1/4 and has "…"" on a permanent already on the battlefield (Cephalid
+  // Facetaker): the quoted ability is the copy's (707.9b, effects.js exceptDef from the copy's rd.except.abilities), not a grant
+  if (a && (a.kind === 'triggered' || a.kind === 'activated') && /\bbecomes? a copy of\b[^"]*\bexcept\b[^"]*\bhas "/i.test(at)) {
+    const nq = s => lc(s).replace(/[.\s]+$/, '').replace(/\s+/g, ' ').trim();
+    const cl = (a.effects || []).find(x => x && (x.op === 'clone' || x.op === 'copy_permanent'));
+    const r = cl && require('./copy_permanent').of(cl, a, def), ex = r && !r.unread && r.form === 'become' && r.except;
+    if (ex && (ex.abilities || []).some(q => nq(q) === nq(text))) return { form: 'by', by: 'copy_permanent' };
+  }
   // T171: "Counter target spell. If the spell is countered this way, exile it with three time counters on it instead … If it
   // doesn't have suspend, it gains suspend" (Delay), filed as an ability grant: the keyword grant's card_suspend (702.62b; the
   // card the counter just exiled: effects.js, Game#hasSuspend)
