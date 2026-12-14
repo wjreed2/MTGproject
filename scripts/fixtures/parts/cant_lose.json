@@ -562,12 +562,47 @@
    "unreadOk": true
   },
   {
-   "card": "The Golden Throne",
-   "variation": "tail (unread)",
-   "text": "\u2026",
-   "steps": [],
-   "unreadOk": true
-  },
+    "card": "The Golden Throne",
+    "variation": "tail: if you would lose, exile it instead and your life becomes 1 (T215; also scripts/sim-part-t215-test.js)",
+    "text": "If you would lose the game, instead…",
+    "steps": [
+       {
+          "put": "me:The Golden Throne"
+       },
+       {
+          "run": "life:me:0"
+       },
+       {
+          "run": "sba"
+       },
+       {
+          "expect": {
+             "0 life: still in": "in:me"
+          }
+       },
+       {
+          "where": {
+             "me:The Golden Throne": "exile"
+          }
+       },
+       {
+          "count": {
+             "me:life": 1
+          }
+       },
+       {
+          "run": "life:me:0"
+       },
+       {
+          "run": "sba"
+       },
+       {
+          "expect": {
+             "the next loss stands": "out:me"
+          }
+       }
+    ]
+ },
   {
    "card": "Exquisite Archangel",
    "variation": "tail (unread)",
