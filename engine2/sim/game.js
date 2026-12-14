@@ -1253,6 +1253,7 @@ class Game {
     // bestowed or prototyped (a disturb spell countered, a bestow Aura whose target is gone resolves as a creature: see _resolveSpell).
     if (from === 'stack' && to !== 'battlefield') { if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; } if (obj.def.formBase) obj.def = obj.def.formBase; }
     if (to === 'graveyard') obj.fromLibKey = from === 'library' ? this.turnKey : null;   // "put there from your library this turn" (Kagha)
+    if (to === 'graveyard') { obj.gyNonBfKey = from !== 'battlefield' ? this.turnKey : null; obj.milledKey = null; }   // T225: "put there from anywhere other than the battlefield this turn" (Banon); Game#mill sets milledKey after
     if (to === 'graveyard') obj.fromLibTurn = from === 'library' ? (this.table ? this.table.turnId() : this.turnKey) : null;   // T20: the table's turn (Captain N'ghathrod: an opponent's card)
     if (from === 'battlefield') {
       if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
@@ -1875,7 +1876,7 @@ class Game {
     if (!cards.length) return [];
     const batch = { mill: true, events: [] }, was = this._gyBatch;
     this._gyBatch = batch;
-    try { for (const c of cards) { this.move(c, 'graveyard'); batch.events.push({ event: 'mill', obj: c }); } } finally { this._gyBatch = was; }
+    try { for (const c of cards) { this.move(c, 'graveyard'); if (c.zone === 'graveyard') c.milledKey = this.turnKey; batch.events.push({ event: 'mill', obj: c }); } } finally { this._gyBatch = was; }   // (T225: "milled this turn", Raul)
     for (const c of cards) this.emit('mill', { obj: c, batch, n: cards.length });
     return cards;
   }
@@ -2272,6 +2273,8 @@ class Game {
       if (k.yourTurn && this.table && this.table.active !== this) continue;
       if (k.when && F.condition(this, k.when, { src: k.src }) !== true) continue;   // T8: "if an opponent lost life this turn" (Theater of Horrors)
       if (o.def.isLand ? !k.lands : !k.test(o.def)) continue;
+      if (k.ownOnly && o.stolen) continue;   // T225: "cards you own exiled with this creature" (Intrepid Paleontologist)
+      if (k.castCounters && (!k.castCountersType || o.def.types.has(k.castCountersType))) o.castCounters = { key: this.turnKey, c: k.castCounters, src: k.src.def.name };   // its rider: "that creature enters with a finality counter on it"
       if (k.anyMana) o.anyMana = true;
       // "pay life equal to its mana value rather than pay its mana cost" (Valgavoth): only with that much life (119.4)
       if (k.life && !o.def.isLand && this.you.life < (o.def.mv || 0)) continue;
