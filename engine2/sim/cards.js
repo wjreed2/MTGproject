@@ -156,6 +156,39 @@ function hoistIfYouDont(abilities) {
   return abilities.map(a => { if (!a || !a.effects) return a; const effects = fix(a.effects, a.text); return effects === a.effects ? a : Object.assign({}, a, { effects }); });
 }
 
+/**
+ * T269: "Until end of turn / until your next turn, whenever <event>, <effect>" in a resolving ability (a spell, a loyalty or
+ * activated ability, a trigger, a Saga chapter) filed as a grant_ability of a triggered ability (its effects in sub): the
+ * ability makes a delayed triggered ability (603.7c), nothing is granted to a permanent. Refiled as a branch whose condition
+ * is the delayed head with its duration (read/branch.js turn_when; effects.js turnWhen makes it), its effects the grant's own;
+ * only where read/branch.js reads that head. New objects: the card data is shared by every build. Null: unchanged.
+ */
+function delayedGrant(a) {
+  if (!a || !Array.isArray(a.effects) || !a.effects.some(e => e && e.op === 'grant_ability')) return null;
+  const RB = require('./read/branch'), at = lc(a.text || '');
+  let ch = false;
+  const effects = a.effects.map(e => {
+    if (!e || e.op !== 'grant_ability' || !e.granted || e.granted.kind !== 'triggered' || !Array.isArray(e.sub) || !e.sub.length) return e;
+    const own = String(e.text || '').trim().replace(/\.$/, ''), m = /^whenever ([^,"]+), ([^"]+)$/i.exec(own);
+    const i = m ? at.indexOf(lc(own)) : -1, dm = i > 0 ? /(?:^|[.:—]\s*|, )until (end of turn|your next turn), $/.exec(at.slice(0, i)) : null;
+    if (!dm) return e;
+    const cond = { text: 'Until ' + dm[1] + ', whenever ' + m[1] };
+    let r = null; try { r = RB.read(Object.assign({}, cond)); } catch (_) { r = null; }
+    if (!r || r.k !== 'turn_when') return e;
+    ch = true;
+    const head = lc('whenever ' + m[1]);
+    // (an effect holding the head again as its condition, or the data's note on the event's creature "that attacks you or a
+    // planeswalker you control" as its object's words: the head's, the effect is about the event's creature)
+    const tail = (/^(?:a|an) (?:[a-z]+ )?creature (.+)$/.exec(lc(m[1])) || [])[1];
+    const sub = e.sub.map(x => { if (!x) return x;
+      if (x.condition && lc(x.condition.text).trim().replace(/[.,]$/, '') === head) x = Object.assign({}, x, { condition: null });
+      const o = x.target && x.target.object;
+      if (tail && o && o.text && lc(o.text).trim() === 'that ' + tail) { const no = Object.assign({}, o); delete no.text; x = Object.assign({}, x, { target: Object.assign({}, x.target, { object: no }) }); }
+      return x; });
+    return { op: 'branch', condition: cond, sub, text: own };
+  });
+  return ch ? Object.assign({}, a, { effects }) : null;
+}
 function buildDef(entry) {
   const ir = entry.ir || null, row = entry.row || {};
   const face = ir && ir.faces && ir.faces[0];
@@ -199,7 +232,8 @@ function buildDef(entry) {
     }
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
     def.abilities = require('./read/branch').joinWhenYouDo(hoistIfYouDont(splitSpentRider(face.abilities || [])));   // (T126: a "When you do" filed as its own trigger)
-    { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
+    { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
+    def.abilities = def.abilities.map(a => delayedGrant(a) || a);   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];
@@ -559,6 +593,11 @@ function castOptions(def, entry) {
   if ((def.additional || []).some(ac => /^(?:as an additional cost to cast this spell, )?you may sacrifice one or more creatures\.?$/i.test(String(ac.text || '').trim())))
     for (const a of def.abilities || []) if (a && a.kind === 'static' && Array.isArray(a.effects) && /when you do, copy this spell for each creature sacrificed this way/i.test(String(a.text || '')))
       a.effects = a.effects.filter(e => !(e && e.op === 'branch' && /^when you do, copy this spell for each creature sacrificed this way\.?$/i.test(String(e.text || '').trim())));
+  // T246: the data's copy of an optional keyword-action cost ("As an additional cost to cast this spell, you may blight 1.",
+  // Burning Curiosity) filed among the spell's effects: paid as it is cast (read/cost.js opt_kw, Game#cast), never as it resolves
+  { const OPT_KW = /^as an additional cost to cast this spell, you may (?:blight|collect evidence) \d+\.?$/i;
+    if ((def.additional || []).some(ac => OPT_KW.test(String(ac.text || '').trim())))
+      for (const a of def.abilities || []) if (a && a.kind === 'static' && Array.isArray(a.effects)) a.effects = a.effects.filter(e => !(e && OPT_KW.test(String(e.text || '').trim()))); }
   altKeywordOptions(def);
   // K2: the data's copy of a read escape / blitz cost part filed as an additional cost of every cast ("Exile four other cards
   // from your graveyard." on Chainweb Aracnir): it is the keyword's own (Game#castable 'escape' pays it), never a cost of the
@@ -895,6 +934,12 @@ function finishDef(def) {
     // Boxer): you expend N as you spend your Nth total mana to cast spells in a turn: a cast_spell trigger (read/trigger_cast_spell.js
     // rd.expend, Game#cast evt.expend), whose restating condition that reader claims.
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'gains_ability_word_bonus' && /^whenever you expend \d+, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'cast_spell', subject: null, controller_scope: 'you', rdAwb: undefined });
+    // T243: "When you have 30 or more life, flip Rune-Tail." filed under lifegain (Rune-Tail, Kitsune Ascendant): a state
+    // trigger (603.8; state-triggers.js "you have N or more / less life"), not a life-gain event
+    if (a.kind === 'triggered' && a.trigger && ['lifegain', 'lifeloss', 'life'].includes(a.trigger.event) && /^when you have \w+ or (?:more|less) life, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
+    // T243: "Whenever you win a coin flip, …" filed under counter_placed (Chance Encounter): the coin-flip event
+    // (read/trigger_state_trigger.js form 'coin'), not a counter
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'counter_placed' && /^whenever (?:you|a player) wins? a coin flip, /i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'state_trigger', subject: null });
     // T149: "Whenever one or more <type> cards leave your graveyard ..." filed as ltb (Thran Vigil, Dredger's Insight): a card
     // leaving a graveyard is the leaves_graveyard event (read/trigger_leaves_graveyard.js), not a permanent leaving the battlefield
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'ltb' && /^whenever (?:one or more|an?) [a-z/ ]*cards? leaves? (?:your|an opponent's) graveyard\b/i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'leaves_graveyard', subject: null });

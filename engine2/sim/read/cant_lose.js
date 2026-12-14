@@ -9,7 +9,8 @@
 //   life0   only the loss for having 0 or less life (704.5a), not every way to lose
 //   noWin   whose win is stopped: 'you' | 'opps' | 'all' | null
 //   turn    "this turn" (a spell's, until the turn ends)
-//   cond    the effect's condition holds the "if" / "as long as" (read by the branch part; evaluated where it is applied)
+//   cond    the effect's condition holds the "if" / "as long as" (read by the branch part; evaluated where it is applied);
+//           condOwn (T243, not enumerable): the words' own condition when the data filed none
 //   unread  the words, when not understood (the lock keeps the card unverified; nothing applies).
 
 const { lc, sentences } = require('./clauses');
@@ -48,10 +49,15 @@ function read(e, a, def) {
   else if (s && !/\bwould lose the game\b/.test(s)) {
     let w = s, cond = false;
     const m = /^(?:if [^,]+|as long as [^,]+), /.exec(w);
-    if (m) { if (!e.condition || !require('./branch').isRead(e.condition)) w = null; else { cond = true; w = w.slice(m[0].length); } }
+    // T243: the data filed no condition for the words' own "As long as …," (Pact Weapon): the words' condition, read by the
+    // branch reader (rd.condOwn; Table#_cantStatic evaluates it in place of e.condition)
+    let own2 = null;
+    if (m && !e.condition) { const c = { text: m[0].replace(/, $/, '') }; if (require('./branch').isRead(c)) own2 = c; }
+    if (m && own2) { cond = true; w = w.slice(m[0].length); }
+    else if (m) { if (!e.condition || !require('./branch').isRead(e.condition)) w = null; else { cond = true; w = w.slice(m[0].length); } }
     else if (e.condition) w = null;                  // a condition the words do not show
     rd = w && readClauses(w);
-    if (rd) rd.cond = cond;
+    if (rd) { rd.cond = cond; if (own2) Object.defineProperty(rd, 'condOwn', { value: own2, enumerable: false }); }
     if (rd && a && a.kind !== 'static' && !(a.kind == null && rd.turn)) rd = null;    // granted by an activation / a trigger: not this part
   }
   rd = rd || { unread: s || own || at || '(no words)' };
