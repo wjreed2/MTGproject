@@ -783,6 +783,12 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'speed') return g.speed || 0;
   if (r.what === 'ownExGy') return g.you.graveyard.concat(g.you.exile.filter(o => !o.stolen)).filter(o => { const d = o.frontDef || o.def; if (r.type) return d.types.has(r.type); return (r.sub && (d.subLc || []).includes(r.sub)) || (r.name && String(d.name).toLowerCase() === r.name); }).length;   // T212
   if (r.what === 'lastIn') return ((ctx && ctx.last) || []).filter(o => o && o.zone === r.zone).length;   // T212 (Elixir)
+  if (r.what === 'castLog') {   // T222 (read/amount.js): the turn's cast log
+    const T = g.table, now = T ? T.turnId() : g.turnKey, games = r.all ? (T ? T.games : [g]) : [g];
+    let cut = Infinity; if (r.before) { const o = ctx && ctx.evt && ctx.evt.obj; let ent = null; for (const h of games) for (const c of h.you.castLog || []) if (c.obj === o && c.turn === now) ent = c; if (!ent) return null; cut = ent.seq; }
+    let k = 0; for (const h of games) for (const c of h.you.castLog || []) if (c.turn === now && (!r.notHand || c.from !== 'hand') && (!r.types || r.types.some(t => (c.types || []).includes(t))) && (c.seq || 0) < cut) k++;
+    return k; }
+  if (r.what === 'cmdCasts') { const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : g; if (!h) return null; return (r.xPlus ? (ctx && ctx.x != null ? ctx.x : 0) : 0) + (h.you.commanderCasts || 0); }   // T222
   if (r.what === 'spentThat') { const o = ctx && ctx.evt && ctx.evt.obj; return o && o.def ? (o.manaSpent || 0) : undefined; }   // T212 (Manaform Hellkite; no cast event: the older reading, Mana Sculpt's countered spell)
   if (r.what === 'discMaxMv') { const L = ctx && ctx.discarded; return L ? L.reduce((k, o) => Math.max(k, (o.def && o.def.mv) || 0), 0) : 0; }   // T212 (Ill-Timed Explosion)
   if (r.what === 'count' && r.count === 'notAttacked') {   // T212 (Kratos): that player's creatures with no attack this turn
@@ -977,6 +983,7 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'oppsDealt') { const rs = (ctx && ctx.evt && ctx.evt.records) || []; const seen = new Set(); for (const x of rs) { const pl = x.to ? null : x.pl; const h = pl && (pl.game || pl); if (h && h !== g) seen.add(h); } return seen.size; }
     if (r.count === 'oppsMoreHand') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hand.length > g.you.hand.length).length;
     if (r.what === 'stat' && r.of === 'castSpell') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; if (r.stat === 'mv') return o.def.mv || 0; const ch = (o.home || g).chars ? (o.home || g).chars(o) : null; return Math.max(0, (ch ? ch[r.stat] : r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }
+    if (r.what === 'among' && r.among === 'lastThose') return ((ctx && ctx.last) || []).filter(o => !r.exiled || (o && o.zone === 'exile')).reduce((k, o) => k + ((o && o.def && o.def.mv) || 0), 0);   // T222 (Command the Dreadhorde)
     if (r.what === 'among' && r.among === 'milledThose') { if (!(ctx && ctx.milled)) return null; return ctx.milled.reduce((k, o) => k + (o.def.mv || 0), 0); }   // T184
     if (r.what === 'among' && r.among === 'gyWay') { const L = ((ctx && ctx.milled) || []).filter(o => o.zone === 'graveyard' && (!r.creature || o.def.types.has('creature'))); const vals = L.map(o => r.stat === 'mv' ? (o.def.mv || 0) : Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0)); return r.agg === 'total' ? vals.reduce((a, b) => a + b, 0) : vals.length ? Math.max(...vals) : 0; }
     if (r.what === 'among' && r.among === 'attacking') { const vals = []; for (const h of all) for (const o of h.bf) if (o.attacking && h.isCreature(o) && !(r.other && src && o === src)) vals.push(h.chars(o)[r.stat]); return r.agg === 'total' ? vals.reduce((a, b) => a + Math.max(0, b), 0) : vals.length ? Math.max(0, ...vals) : 0; }

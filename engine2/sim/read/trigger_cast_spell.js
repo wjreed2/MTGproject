@@ -269,6 +269,8 @@ function readHead(text, def) {
     if (tail.trim()) return { unread: head.slice(0, 120) };
     return rd;
   }
+  // T222: the passive "whenever an instant or sorcery spell is cast during your turn" (Sentinel Tower): any player casts it
+  if ((x = /^(when|whenever) (an? [a-z ,]+?spell) is cast( during [a-z' ]+)?$/.exec(head))) head = x[1] + ' a player casts ' + x[2] + (x[3] || '');
   const m = /^(when|whenever) (.+?) (cast or copy|casts or copies|casts?) (.+)$/.exec(head);
   if (!m) return { unread: head.slice(0, 120) };
   const w = WHO.find(([re]) => re.test(m[2]));

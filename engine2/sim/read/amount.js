@@ -177,6 +177,13 @@ function family(s) {
   // "… that are Oozes or are named Slime Against Humanity"): your graveyard and your own exiled cards (a borrowed card is not yours)
   if ((m = /^(?:\{1\} )?for each (creature )?card you own in exile and in your graveyard$/.exec(s))) return { what: 'ownExGy', type: m[1] ? 'creature' : null, t22: true };
   if ((m = /^the total number of cards you own in exile and in your graveyard that are ([a-z]+?)s? or are named (.+)$/.exec(s))) return { what: 'ownExGy', sub: m[1], name: m[2], t22: true };
+  // T222: the turn's cast log (Game#cast castLog: from, turn, seq): "the number of spells you've cast from anywhere other than your
+  // hand this turn" (Impending Flux, Surge of Brilliance: paradox), "the number of instant and sorcery spells cast before that spell
+  // this turn" (Sentinel Tower: every player's, before the cast event's spell), "X plus an additional card for each time they've cast a
+  // commander from the command zone this game" (Commander's Insight: that player's Game commanderCasts)
+  if (/^(?:for each spell|the number of spells) you'?ve cast (?:from anywhere other than your hand this turn|this turn from anywhere other than your hand)$/.test(s)) return { what: 'castLog', notHand: true, t22: true };
+  if (/^the number of instant and sorcery spells cast before that spell this turn$/.test(s)) return { what: 'castLog', before: true, types: ['instant', 'sorcery'], all: true, t22: true };
+  if (/^x plus an additional card for each time they'?ve cast a commander from the command zone this game$/.test(s)) return { what: 'cmdCasts', xPlus: true, perPlayer: true, t22: true };
   // T212: "your speed" (702.179: Game#speed, 0 with no speed)
   if (/^your speed$/.test(s)) return { what: 'speed', t22: true };
   // T212: "the number of attacking Zombies" (Varina: "whenever you attack with one or more Zombies"): the attacking creatures of that
@@ -261,6 +268,9 @@ function family(s) {
   // before really put there (effects.js toGraveyards ctx.milled), as they are in the graveyard
   // T184: "the total mana value of those cards" after a mill (Combustible Gearhulk): the cards the mill took (ctx.milled, as
   // they last existed, 608.2h); with no mill before it filter.js gives null (a gap)
+  // T222: 'the total mana value of those exiled cards' (Ensnared by the Mara: "exiles the top four cards of their library and … deals
+  // damage equal to the total mana value of those exiled cards"): the cards the exile before it moved (ctx.last), as they are now
+  if (/^the total mana value of those exiled cards$/.test(s)) return { what: 'among', agg: 'total', stat: 'mv', among: 'lastThose', exiled: true, t22: true };
   if (/^the total mana value of those cards$/.test(s)) return { what: 'among', agg: 'total', stat: 'mv', among: 'milledThose', t22: true };
   if ((m = /^the (greatest|total) (power|toughness|mana value) among (creature )?cards put into your graveyard this way$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'gyWay', creature: !!m[3], t22: true };
   // T22: 'the mana value of that spell' (Ovika: "whenever you cast a noncreature spell"): the cast event's spell
@@ -330,6 +340,7 @@ function readOf(n) {
     { const mf = of.text && /^the number of counters on /i.test(String(of.text).trim()) ? moreFamily(core(of.text)) : null; if (mf && mf.count === 'counters') return Object.assign(mf, { words: of.text }); }   // T47: 'the number of counters on Bebop' filed as a count
     { const pc = of.text && /\bcounters? you have$/i.test(String(of.text).trim()) ? family(core('for each ' + String(of.text).trim().toLowerCase())) : null; if (pc && pc.what === 'pctr') return Object.assign(pc, { words: of.text }); }   // T212: 'experience counter you have' filed as a count (Atreus)
     if (/^that player controls that didn'?t attack this turn$/i.test(String(of.text || '').trim()) && (of.types || []).join() === 'creature') return { what: 'count', count: 'notAttacked', perPlayer: true, words: of.text, t22: true };   // T212: Kratos, filed as a count of creatures
+    if (/^cast this turn from anywhere other than your hand$/i.test(String(of.text || '').trim()) && (of.types || []).join() === 'spell') return { what: 'castLog', notHand: true, words: of.text, t22: true };   // T222: Surge of Brilliance, filed as a count of spells
     if (/^tapped creatures? its controller controls$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'hostCtlTapped', words: of.text, t22: true };   // T212: Observed Stasis (the enchanted creature's controller)
     if (/^differently named lands you control$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'namedLands', whose: 'you', words: of.text };   // T25: All-Fates Scroll (filter.js quantity)
     // P35c: "each opponent who can't discard a card" filed as a count: the players the step before found unable (ctx.couldntDiscardWho / couldntWho)
@@ -642,6 +653,9 @@ function parse(def) {
   });
   // T184: "the total mana value of those cards" is the milled cards only where the card says "mill N cards, then …" before it
   // (Combustible Gearhulk); anywhere else (Command the Dreadhorde's targets) it stays unread
+  // T222: "choose any number of target … cards in graveyards. … the total mana value of those cards. Put them onto the battlefield"
+  // (Command the Dreadhorde): the targets the return before it moved (ctx.last), as they are now
+  each(def, (e, r, k) => { if (r && r.among === 'milledThose' && !r.unread && /\btarget [a-z /-]+ cards in graveyards\b[^.]*\.[^.]*\btotal mana value of those cards\.\s*put them onto the battlefield\b/.test(t)) r.among = 'lastThose'; });
   each(def, (e, r, k) => { if (r && r.among === 'milledThose' && !r.unread && !/\bmill (?:a|one|two|three|four|five|x|\d+) cards?, then [^.]*\btotal mana value of those cards\b/.test(t)) r.unread = 'the total mana value of those cards'; });
   // T173: "Put a +1/+1 counter on this creature for each creature card exiled this way" filed as a count with no words (types,
   // zone exile: Malanthrope counted creature cards in its controller's exile, 0): the effect's own words, what the step before
@@ -660,7 +674,11 @@ function parse(def) {
   // (T76: not a mana ability Game#sources counts itself: "Reveal any number of artifact cards in your hand. Add {C}{C} for each
   // card revealed this way", read/add_mana.js revealHand)
   const rvh = new Set(); for (const rec of def.manaAbilities || []) { const a = rec && (rec.a || rec); let rm = null; try { rm = a && require('./add_mana').ability(a); } catch (_) { rm = null; } if (rm && rm.revealHand) for (const e of a.effects || []) rvh.add(e); }
-  each(def, (e, r) => { if ((e.op === 'cost_reduction' || e.op === 'add_mana') && !rvh.has(e)) stepUnread(e, r); });
+  // (T222: an add_mana in an ability that is not a mana ability (a loyalty ability with a target, Quintorius Kand's −6: 605.1a) resolves
+  // after the exile before it, with its record (ctx.exiled): only a mana ability's is unread)
+  const manaE = new Set(); for (const rec of def.manaAbilities || []) { const a = rec && (rec.a || rec); for (const e of (a && a.effects) || []) manaE.add(e); }
+  const nonMana = new Set(); for (const a of def.abilities || []) if (a && a.kind === 'activated' && /\btarget\b/i.test(String(a.text || '')) && !(a.effects || []).some(e => manaE.has(e))) for (const e of a.effects || []) nonMana.add(e);
+  each(def, (e, r) => { if ((e.op === 'cost_reduction' || (e.op === 'add_mana' && !nonMana.has(e))) && !rvh.has(e)) stepUnread(e, r); });
   // T76: "Equipped creature gets +1/+1 for each counter on it" (Luxior, Giada's Gift): "it" is the equipped / enchanted
   // permanent the static applies to, not the Equipment (filter.js quantity: of 'host', the source's attachedTo)
   for (const rec of def.statics || []) { const a = rec && (rec.a || rec); if (!a || !/^(?:equipped|enchanted) (?:creature|permanent)$/i.test(String((a.applies_to || {}).text || '').trim())) continue;

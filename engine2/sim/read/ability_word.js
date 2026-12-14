@@ -137,7 +137,9 @@ function lineUnread(def, word, line) {
     else if (ev === 'becomes_target') { const rd = require('./trigger_becomes_target').read(rec, def); if (rd.unread || !rd.cast) return 'heroic head: ' + body.slice(0, 80); }
     else return 'heroic filed as ' + ev + ': ' + body.slice(0, 80);
   }
-  if (TRIG[word]) {
+  // (T222: paradox on an instant or sorcery labels the spell's own effect, its amount the cast-log count (read/amount.js castLog,
+  // checked by the lock's amount check): no trigger to find)
+  if (TRIG[word] && !(word === 'paradox' && !/^when(?:ever)?\b/i.test(body) && /\bfrom anywhere other than your hand\b/i.test(body))) {
     const key = lc(body).replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 40);
     const rec = (def.triggers || []).find(r => { const t = lc(r.a.text).replace(new RegExp('^' + esc(word) + ' — '), '').replace(/[^a-z0-9]+/g, ' ').trim(); return t && (t.slice(0, 40) === key || (nameRe && t.slice(0, 30) === lc(body.replace(nameRe, 'this creature')).replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 30))); });
     if (!rec) return 'no trigger for: ' + body.slice(0, 80);
