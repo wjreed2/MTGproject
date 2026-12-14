@@ -524,6 +524,10 @@ function extras(a, rd) {
     if (!e || !e.op || e.op === 'add_mana' || e.op === 'damage' || e.op === 'choose' || e.op === 'modal') continue;
     if (e.op === 'restriction' && (rd.only || rd.noGeneric || rd.lasts || e.restriction_kind === 'mana_persists')) continue;
     if (e.op === 'branch' && rd.grant && rd.grant.branch === e) continue;
+    // T259: "When you next cast a spell with {X} in its mana cost this turn, …" (Brass Infiniscope, Chocobo Camp): a delayed
+    // trigger the mana ability makes as it resolves (603.7c; read/branch.js turn_when, effects.js turnWhen); its effects are
+    // read by their own readers when it triggers
+    if (e.condition && RB && RB.read(e.condition).k === 'turn_when' && RB.read(e.condition).once && RB.read(e.condition).event === 'cast_spell') { riders.push(e); continue; }
     if (painDamage(e, a)) continue;                           // T241: damage, played by Game#sources (hurts)
     // T58: "This land doesn't untap during your next untap step." (Cinder Marsh, Rootwater Depths, Cloudcrest Lake): the source
     // itself, frozen as it is tapped (rd.freeze; Game#manaTapped sets obj.frozen, as for Vorinclex's bonus)
