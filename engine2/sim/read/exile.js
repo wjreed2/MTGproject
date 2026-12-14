@@ -331,6 +331,9 @@ function classify(e, rd, w, at, def, a) {
       : /\bthat player'?s graveyard\b/.test(w) ? 'that'
       : f.controller === 'opp' || /\ban opponent'?s graveyard\b/.test(w) ? 'opp'
       : /\bfrom a graveyard\b/.test(w) ? 'any' : 'you';                       // "a card from a graveyard": any player's, yours too
+    // T240: "you may exile a creature card from among the cards milled this way" (Shadow Kin, after "each player mills three
+    // cards"): one of the cards the mill before it put into any player's graveyard (ctx.milled), still there
+    if (/\bfrom among (?:the )?cards milled this way$/.test(w)) return set('graveyard', { whose: 'milled', whole: false });
     // T202: "choose a player at random. That player exiles an instant or sorcery card from their graveyard." (Wildfire Devils): a
     // player (you included) chosen at random as it resolves (effects.js exilePlayers0 'random_player'), who chooses the card
     if (/^choose a player at random\. that player exiles (?:a|an|one) [^.]*?\bfrom their graveyard$/.test(w)) return set('graveyard', { whose: 'random_player', whole: false, chooser: 'owner' });
