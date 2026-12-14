@@ -5704,7 +5704,7 @@ const OPS = {
     }
     if (rd.form === 'reveal_pick') return ctx.announcing ? false : pickLooked(g, e, Object.assign({}, rd.pk, { form: rd.pk.pick, may: rd.pk.pickMay }), ctx);   // T130: "put all <kind> cards revealed this way into your hand" (read/reveal.js)
     const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
-    const ff = Object.assign({}, f, { text: null });
+    const ff = rd.poolRead ? {} : Object.assign({}, f, { text: null });   // T257: the reading names its cards and their types (read/play_from_zone.js exiledWithRead)
     const from = e.zone_from, to = e.zone_to;
     // what this puts is the "it" of the effects after it: when it puts nothing, nothing earlier is "it" (Cauldron Dance's
     // "Its controller sacrifices it" after an empty "you may put a creature card from your hand")
@@ -5762,7 +5762,16 @@ const OPS = {
         // "Until end of turn, you may cast a creature spell from among cards exiled with this artifact" (Serpent's Soul-Jar)
         if (ctx.announcing) return false;
         // P15c: cards exiled with it from another player's graveyard (King Narfi's Betrayal) are cast through a stand-in here
-        const pool = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && (!o.def.isLand || (rd.lands && h === g)) && F.matches(h, ff, o, ctx.src)).map(o => (h === g ? o : g.borrow(h, o, 'quiet')))).filter(Boolean);
+        // T257: "cards you own exiled with it" (Kayla's Music Box): this player's own cards only (rd.ownOnly); "Choose a card exiled
+        // with this artifact. You may play that card this turn." (Muse Vessel): one, chosen as it resolves (rd.chooseOne)
+        const seats = (g.table ? g.table.games : [g]).filter(h => !rd.ownOnly || h === g);
+        let pool = seats.flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && !(rd.ownOnly && o.home && o.home !== g) && (!o.def.isLand || (rd.lands && h === g)) && F.matches(h, ff, o, ctx.src)).map(o => [h, o]));
+        if (rd.chooseOne && pool.length > 1) {
+          const cs = pool.map(x => x[1]), val = o => (o.def.isLand ? 0.5 : o.def.mv || 0);
+          const one = ((g.pilot.chooseCards ? g.pilot.chooseCards(g, cs.slice().sort((x, y) => val(y) - val(x)), 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the exiled card you may ${rd.verb || 'play'}`) : null) || []).filter(o => cs.includes(o))[0] || cs.slice().sort((x, y) => val(y) - val(x))[0];
+          pool = pool.filter(x => x[1] === one);
+        }
+        pool = pool.map(([h, o]) => (h === g ? o : g.borrow(h, o, 'quiet'))).filter(Boolean);
         const grp = {};
         for (const o of pool) grant(g, o, rd, ctx, rd.oneOf ? grp : null);
         if (pool.length) g.note(`    may cast ${rd.oneOf ? 'one of ' : ''}${pool.map(o => o.def.name).join(', ')} from exile`);
@@ -10112,8 +10121,19 @@ function castNow(g, e, ctx, rd, ff) {
     case 'exiled_with': {
       // P15d: "You may cast an instant or sorcery card exiled with this Saga, and mana of any type can be spent to cast that
       // spell" (Summon: Esper Valigarmanda): one card of those types exiled with the source (in any player's exile), now, paid
-      const cands = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && !o.def.isLand && (!rd.types || rd.types.some(t => o.def.types.has(t))) && F.matches(h, ff, o, ctx.src)));
+      let cands = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && (!o.def.isLand || (rd.lands && h === g)) && (!rd.types || rd.types.some(t => o.def.types.has(t))) && F.matches(h, ff, o, ctx.src)));
       if (!cands.length) return false;
+      // T257: "choose one of them at random. You may cast it" (River Song's Diary): that one card only
+      if (rd.random) { cands = [cands[Math.floor(g.rng() * cands.length)]]; if (cands[0].def.isLand) return false; }
+      // T257: "you may play one of them without paying its mana cost" (Evercoat Ursine): a land among them is played (305.1: a
+      // land play, on your own turn with a land play left), when no spell among them is cast
+      if (rd.lands) {
+        const spells = cands.filter(o => !o.def.isLand);
+        if (spells.length) { const ps = spells.map(o => (o.home && o.home !== g ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean); if (castFreeNow(g, ps, 1) > 0) return true; for (const p of ps) if (!spells.includes(p) && p.zone === 'exile' && g.you.exile.includes(p)) g.you.exile.splice(g.you.exile.indexOf(p), 1); }
+        const land = cands.find(o => o.def.isLand && g.you.exile.includes(o));
+        if (land && (!g.table || g.table.active === g) && g.you.landsPlayed < g.you.landPlays && (!g.pilot.chooseMay || g.pilot.chooseMay(g, ctx, 'play ' + land.def.name))) { g.playLand(land); return land.zone === 'battlefield'; }
+        return false;
+      }
       // T252: "… spell from among cards exiled with <this> without paying its mana cost" (Jeleva, Forger's Foundry): free, up to rd.max
       if (rd.free) {
         const ps = cands.map(o => (o.home && o.home !== g ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
@@ -10129,6 +10149,24 @@ function castNow(g, e, ctx, rd, ff) {
       if (castPaidNow(g, p, rd, ctx)) return true;
       if (p !== pick && p.zone === 'exile') { g.you.exile.splice(g.you.exile.indexOf(p), 1); }
       return false;
+    }
+    case 'counter_exile': case 'crafted': case 'opp_exile': {
+      // T257: "a [<type>] spell from among cards [you own] in exile with <kind> counters on them" (Goliath Daydreamer, Tasha, The
+      // Dragon-Kami Reborn): any player's exile, or this player's own; "an exiled card used to craft this artifact at random"
+      // (Cosmium Catalyst: what its craft exiled, Game craftedWith); "face-up cards your opponents own from exile" (Ashiok)
+      const games = g.table ? g.table.games : [g];
+      let cands = rd.pool === 'crafted' ? ((ctx.src && ctx.src.craftedWith) || []).filter(o => o.zone === 'exile' && g.you.exile.includes(o))
+        : rd.pool === 'opp_exile' ? games.filter(h => h !== g && !h.eliminated).flatMap(h => h.you.exile.filter(o => !o.exiledFaceDown && !(o.home && o.home !== h)))
+        : games.filter(h => !rd.ownOnly || h === g).flatMap(h => h.you.exile.filter(o => ((o.counters || {})[rd.counter] || 0) > 0 && !(o.home && o.home !== h)));
+      cands = cands.filter(o => !o.def.isLand || rd.pool === 'crafted');
+      if (rd.types) cands = cands.filter(o => rd.types.some(t => o.def.types.has(t)));
+      if (rd.random && cands.length) cands = [cands[Math.floor(g.rng() * cands.length)]];
+      cands = cands.filter(o => !o.def.isLand);
+      if (!cands.length) return false;
+      const ps = cands.map(o => (games.find(h => h.you.exile.includes(o)) !== g ? g.borrow(games.find(h => h.you.exile.includes(o)), o, 'quiet') : o)).filter(Boolean);
+      const k = castFreeNow(g, ps, rd.max || 1);
+      for (const p of ps) if (!cands.includes(p) && p.zone === 'exile' && g.you.exile.includes(p)) g.you.exile.splice(g.you.exile.indexOf(p), 1);
+      return k > 0;
     }
     case 'gy': {
       // "You may cast target instant or sorcery card … from your graveyard without paying its mana cost. If that card would

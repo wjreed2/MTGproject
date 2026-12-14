@@ -86,6 +86,67 @@ function listOf(effs, out) {
   return out;
 }
 
+// T257: the cards a play permission means when no earlier effect of its ability named any (T252's lastPoolGaps class), each a
+// general rule (607.2a linked abilities: "exiled with <this>" is what this object's own exiles put there):
+//  (a) "[Until end of turn, ]you may play cards you own / a card exiled with <this>", "… cast a <type> spell from among cards
+//      exiled with <this> …" with a duration (Kayla's Music Box, Raphael, Lobelia, Idol of Endurance): form 'exiled_with', a
+//      permission on those cards for the turn (`oneOf` for "a card" / "a spell", `ownOnly` for "cards you own", lands for "play")
+//  (a') "Choose a card exiled with <this>. You may play / cast that card this turn [free]." (Muse Vessel): the same, one card
+//      chosen as it resolves (`chooseOne`). (Quintorius's "Choose target card …" with its put-on-the-bottom rider is not read.)
+//  (a'') "you may cast a card exiled with <this> without paying its mana cost" (Krang & Shredder): cast now, free, one
+//  (b) "you may cast a [<type>] spell from among cards [you own] in exile with <kind> counters on them without paying its mana
+//      cost" (Goliath Daydreamer, Tasha, The Dragon-Kami Reborn): cast now, free, one, pool 'counter_exile'
+//  (c) "the exiled card" / "one of them" / "choose one of them at random" in an ability whose own effects named nothing before it,
+//      on a card whose exiles are linked to it (Smirking Spelljacker, Smuggler's Buggy's hideaway, Evercoat Ursine, River Song's
+//      Diary): the cards exiled with the source, cast now, free, one (`random`)
+//  (d) "choose an exiled card used to craft this artifact at random. you may cast that card …" (Cosmium Catalyst): pool 'crafted'
+//  (e) "you may cast up to N spells from among face-up cards your opponents own from exile …" (Ashiok, Nightmare Muse): pool 'opp_exile'
+const NAMES_NOTHING = new Set(['sacrifice_forced', 'pump', 'grant_keyword', 'gain_life', 'lose_life', 'damage', 'tap', 'untap', 'add_mana', 'scry']);
+function nothingNamedBefore(a, e) { const l = (a && a.effects) || []; const i = l.indexOf(e); return i >= 0 && l.slice(0, i).every(x => x && NAMES_NOTHING.has(x.op)); }
+function linkedExiles(def) {
+  if (!def) return false;
+  if (def.keywords && def.keywords.has && def.keywords.has('hideaway')) return true;
+  try { return !!require('./exile').cardFacts(def).marks; } catch (_) { return false; }
+}
+function exiledWithRead(e, w, at, def, a, from, rd) {
+  if (from !== 'exile') return false;
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const sn = lc((def && def.name) || '').split(' // ')[0];
+  const REF = '(?:this (?:artifact|creature|enchantment|permanent|saga|vehicle)|~' + (sn ? '|' + esc(sn) + (sn.includes(',') ? '|' + esc(sn.split(',')[0]) : '') : '') + ')';
+  const TY = ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'];
+  const tysOf = s => { if (!s) return null; const t = s.split(/,? (?:or|and\/or) |, /); return t.every(x => TY.includes(x)) ? t : undefined; };
+  const W = w.replace(/\.$/, ''), A = lc(at);
+  // (a)
+  { const m = new RegExp('^(until end of turn, )?you may (play|cast) (cards you own|a card|an? (?:([a-z]+(?:, [a-z]+)*,? (?:or|and/or) [a-z]+|[a-z]+) )?spell from among cards) exiled with ' + REF + '( this turn)?( without paying its mana cost)?$').exec(W);
+    const tys = m ? tysOf(m[4]) : null;
+    if (m && tys !== undefined && (m[1] || m[5] || e.duration === 'eot') && !/\bfor as long as\b/.test(A)) {
+      Object.assign(rd, { form: 'exiled_with', dur: 'turn', verb: m[2], free: !!m[6], oneOf: m[3] !== 'cards you own', ownOnly: m[3] === 'cards you own', types: tys });
+      if (m[2] === 'play') rd.lands = true;
+      return true; } }
+  // (a')
+  { const m = new RegExp('(?:^|: )choose a card exiled with ' + REF + '\\. you may (play|cast) that card this turn( without paying its mana cost)?\\.?$').exec(A);
+    if (m) { Object.assign(rd, { form: 'exiled_with', dur: 'turn', verb: m[1], free: !!m[2], oneOf: false, chooseOne: true, targeted: false });
+      if (m[1] === 'play') rd.lands = true;
+      return true; } }
+  // (a'')
+  if (new RegExp('^you may cast a card exiled with ' + REF + ' without paying its mana cost$').test(W)) { Object.assign(rd, { form: 'cast_now', pool: 'exiled_with', free: true, max: 1, types: null }); return true; }
+  // (b)
+  { const m = /^you may cast an? (?:([a-z]+(?:, [a-z]+)*,? (?:or|and\/or) [a-z]+|[a-z]+) )?spell from among cards (you own )?in exile with ([a-z]+) counters on them without paying its mana cost$/.exec(W);
+    const tys = m ? tysOf(m[1]) : null;
+    if (m && tys !== undefined && !e.duration) { Object.assign(rd, { form: 'cast_now', pool: 'counter_exile', free: true, max: 1, types: tys, counter: m[3], ownOnly: !!m[2] }); return true; } }
+  // (d)
+  if (/^choose an exiled card used to craft (?:this artifact|~) at random\. you may cast that card without paying its mana cost$/.test(W) && !e.duration) { Object.assign(rd, { form: 'cast_now', pool: 'crafted', free: true, max: 1, random: true }); return true; }
+  // (e)
+  { const m = /\byou may cast up to (one|two|three|four|five) spells from among face-up cards your opponents own from exile without paying their mana costs\.?$/.exec(A);
+    if (m && /^(?:you may )?cast up to [a-z]+ spells without paying their mana costs$/.test(W)) { Object.assign(rd, { form: 'cast_now', pool: 'opp_exile', free: true, max: { one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]], faceUp: true }); return true; } }
+  // (c): only with nothing named before it in its own ability, and only on a card whose exiles are linked to it
+  if (!nothingNamedBefore(a, e) || !linkedExiles(def) || e.duration) return false;
+  const cond = new RegExp('\\bif (?:there are (?:([a-z]+|\\d+) or more )?cards|a card is) exiled with (?:it|' + REF + '),').test(A);
+  if (/^you may cast the exiled card without paying its mana cost$/.test(W)) { Object.assign(rd, { form: 'cast_now', pool: 'exiled_with', free: true, max: 1, types: null }); return true; }
+  if (cond && /^you may (?:play|cast) one of them without paying its mana cost$/.test(W)) { Object.assign(rd, { form: 'cast_now', pool: 'exiled_with', free: true, max: 1, types: null, verb: /\bplay\b/.test(W) ? 'play' : 'cast' }); if (rd.verb === 'play') rd.lands = true; return true; }
+  if (cond && /^choose one of them at random\. you may cast it without paying its mana cost$/.test(W)) { Object.assign(rd, { form: 'cast_now', pool: 'exiled_with', free: true, max: 1, types: null, random: true }); return true; }
+  return false;
+}
 function classify(e, rd, w, at, def, a) {
   const from = e.zone_from || null, to = e.zone_to || null;
   const who = (e.target && e.target.who) || null;
@@ -325,6 +386,8 @@ function classify(e, rd, w, at, def, a) {
     const TY = ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'];
     const tys = fw && fw[2] ? fw[2].split(/,? (?:or|and\/or) |, /) : null;
     if (fw && from === 'exile' && !e.duration && !/\b(?:until end of turn|this turn)\b[^.]*\bfrom among cards exiled with\b/.test(at) && (!tys || tys.every(x => TY.includes(x)))) { rd.form = 'cast_now'; rd.pool = 'exiled_with'; rd.free = true; rd.max = fw[1] === 'any number of' ? Infinity : 1; rd.types = tys; return; } }
+  // T257 (T252's flagged class): play permissions over cards no earlier effect of the ability named, read by which cards they mean
+  if (exiledWithRead(e, w, at, def, a, from, rd)) { rd.poolRead = true; return; }
   // T248: "Until end of turn, you may play cards exiled with Urianger Augurelt" (its own name): lands too (rd.lands)
   const nmW = lc((def && def.name) || '').split(' // ')[0];
   const ownPlay = from === 'exile' && nmW && (w === 'until end of turn, you may play cards exiled with ' + nmW || w === 'until end of turn, you may play cards exiled with this creature');
