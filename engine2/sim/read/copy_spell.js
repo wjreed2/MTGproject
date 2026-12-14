@@ -143,7 +143,7 @@ function classify(e, rd, w0, a, def) {
   // trigger for the rest of the turn, once (603.7c; effects.js makes it: form 'next', kinds, mvLe). Not when the ability copies
   // again in another clause ("If this creature was kicked, copy that spell twice instead": Sea Gate Stormcaller)
   { const nm = /^copy the next ((?:instant or sorcery|instant|sorcery) )?spell(?: with mana value (\d+) or less)? you cast this turn when you cast it$/.exec(w)
-      || /^when you next cast an? ((?:instant or sorcery|instant|sorcery) )?spell this turn, copy (?:it|that spell)$/.exec(w);
+      || /^when you next cast an? ((?:instant or sorcery|instant|sorcery) )?spell this turn, copy (?:it|that spell)( twice| three times)?$/.exec(w);   // (T259: "copy it twice", Summon: G.F. Cerberus)
     if (nm) {
       const others = require('./clauses').listOf((a && a.effects) || [], []).filter(x => x && x !== e && x.op === 'copy_spell');
       // (T214: the data may keep the delayed trigger's head as the effect's condition (Adaptive Training Post): effects.js runList
@@ -151,7 +151,7 @@ function classify(e, rd, w0, a, def) {
       const headCond = e.condition && /^when you next cast an? (?:(?:instant or sorcery|instant|sorcery) )?spell this turn$/.test(lc(e.condition.text).trim().replace(/[.,]$/, ''));
       if (headCond && !others.length) w = w.replace(/^when you next cast [^,]+, /, '');
       else if (others.length || e.condition) return unread(w0);
-      else return set('next', { kinds: nm[1] ? nm[1].trim().split(' or ') : null, mvLe: nm[2] != null ? +nm[2] : null, what: 'spell' });
+      else return set('next', { kinds: nm[1] ? nm[1].trim().split(' or ') : null, mvLe: nm[2] != null && /^\d+$/.test(nm[2]) ? +nm[2] : null, what: 'spell', times: / twice$/.test(w) ? 2 : / three times$/.test(w) ? 3 : 1 });
     } }
   // the condition the data kept as the effect's own words ("When you next cast …, copy …", "If this spell was cast from a
   // graveyard, copy that spell twice instead"): it is the effect's condition (e.condition), read by runList
