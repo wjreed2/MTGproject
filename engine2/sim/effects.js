@@ -2594,6 +2594,10 @@ const OPS = {
     if (rd.may && !ctx.announcing && g.pilot.chooseMay && ctx.mayAsked !== e && !g.pilot.chooseMay(g, ctx, rd.words || 'return it to its owner\'s hand')) return false;
     // to its OWNER's hand (a permanent another player controls goes to that player's hand, 400.3); a token there ceases to
     // exist (704.5d, Game#move); a commander's owner may put it into the command zone instead (903.9b, Game#move)
+    // T217: "… unless its controller pays {1}" (Crystal Shard): the controller as it resolves (Table#payTax; the person is asked)
+    if (rd.ctlTax != null && !ctx.announcing) return removal(g, e, ctx, (o, h) => { const c = h || g;
+      if (g.table && g.table.payTax(g, { game: c }, rd.ctlTax, { kind: 'other', src: ctx.src, effect: e, by: g, who: c === g ? 'self' : 'opp' })) { g.note(`    ${o.def.name} stays`); return; }
+      c.move(o, 'hand'); });
     return removal(g, e, ctx, (o, h) => (h || g).move(o, 'hand'));
   },
   exile(g, e, ctx) {
@@ -3567,7 +3571,11 @@ const OPS = {
         ctx.last = [];
         for (const o of pool) { const n = take(g, o); if (n) ctx.last.push(n); }
         if (ctx.last.length) T.settle();
-        return ctx.last.length > 0;
+        const took = ctx.last.length > 0;
+        // T217: "gain control of all creatures …. Untap them. They gain haste" (Mutinous Massacre): "them" is every creature of
+        // the kind, those you already controlled too (no player named: rd.whose 'any')
+        if (rd.whose === 'any' && !(e.target && e.target.object && e.target.object.controller)) for (const o of g.bf) if (o.zone === 'battlefield' && F.matches(g, f, o, src) && !ctx.last.includes(o)) ctx.last.push(o);
+        return took;
       }
       case 'target': {
         const theirs = rd.whose === 'target_opp' ? null : g.foreignBf();
@@ -7299,6 +7307,9 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   if (!f || (f.or_self && !f.types && !f.sub && !f.text)) return ctx.src && ctx.src.zone === 'battlefield' && isC(ctx.src) ? [ctx.src] : [];
   // "it" / "that creature": the permanent the ability is about.
   if (sj.anaphor) {
+    // T211: "Those creatures don't untap …" after "Tap all creatures target player controls" (Sleep): every one the step before
+    // touched, not the first (it.slice(0, 1) below)
+    if (/\bthose creatures don'?t untap\b/i.test(String(ctx.abilityText || (ctx.src && ctx.src.def && ctx.src.def.text) || '')) && Array.isArray(ctx.tappedWay) && ctx.tappedWay.length && RS.of(e, { text: ctx.abilityText }).k === 'cant_untap') return ctx.tappedWay.filter(o => o && o.zone === 'battlefield' && isC(o));
     // (P33b: the one object the ability targeted comes before the trigger's event object: "When this creature enters, tap target
     // creature an opponent controls. That creature doesn't untap …" is the target, not the entering creature: Dungeon Geists)
     const pk = ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : [];
@@ -8007,7 +8018,8 @@ function exileBy(g, e, ctx, rd) {
     }
     case 'library': {
       if (ctx.announcing) return false;
-      const ps = exilePlayers(g, e, ctx, rd.whose === 'that' || rd.whose === 'target' ? 'that' : rd.whose);
+      let ps = exilePlayers(g, e, ctx, rd.whose === 'that' || rd.whose === 'target' ? 'that' : rd.whose);
+      if (rd.poisonMin != null) { ps = ps.filter(h => (h.you.poison || 0) >= rd.poisonMin); if (!ps.length) return false; }   // T211 (Ixhel)
       if (!ps.length && rd.whose !== 'you' && g.table) {          // no player named yet: the opponent with the most cards in library
         const lead = g.livingOpps().slice().sort((a, b) => b.game.you.library.length - a.game.you.library.length)[0];
         if (lead && lead.game) ps.push(lead.game);
