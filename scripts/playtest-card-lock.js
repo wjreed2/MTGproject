@@ -311,6 +311,34 @@ function useGaps(def) {
   for (const u of permCastBanGaps(def)) out.push(u);   // T73: a permanent's "can't cast" static no table lock holds
   for (const u of tokenTextGaps(def)) out.push(u);   // T86: a token whose own ability no reader builds
   for (const u of lastPoolGaps(def)) out.push(u);   // T252: a play permission over cards nothing in its ability named
+  for (const u of filterWordGaps(def)) out.push(u);   // T311: an effect's / trigger's object words filter.js matches does not read
+  return out;
+}
+// T311 (T303's play-only gaps on statically verified cards: Endless Detour "target spell, nonland permanent, or card in a
+// graveyard", King Solomon's Frogs "for each opponent, up to one target permanent that player controls", Selective Obliteration
+// "unless it's colorless or …"): filter.js matches records 'filter: <text>' in play when a word of the object's text names no
+// subtype and no qualifier reader took it (filter.js interpretText). useGaps asked that only of a permanent's static filters
+// (D1b); the same question of each effect's target object and each trigger's subject -> words:filter. Objects an effect's own
+// reader read whole (rd.ownQual, rd.form 'by') and the card's own name are left out.
+function filterWordGaps(def) {
+  const out = []; if (!def || !(def.abilities || []).length) return out;
+  const F = require('../engine2/sim/filter'); let g; try { g = useGame(); } catch (_) { return out; }
+  const seen = new Set(), nm = String(def.name || '').toLowerCase();
+  // the shapes: one target per opponent ("for each opponent, up to one target …"), a mixed spell / permanent / graveyard-card
+  // target, an "unless it's …" exception on the object, a second target folded into the object ("… fights target …")
+  const SHAPES = [/^for each (?:opponent|player),/, /\b(?:spell|permanent)s?,? (?:[a-z ]+, )?or (?:a )?card in a graveyard\b/, /\bunless it'?s\b/, /\bfights? target\b/];
+  const ask = f => { if (!f || typeof f.text !== 'string' || !f.text.trim() || seen.has(f.text)) return; const tl = f.text.toLowerCase().trim();
+    if (tl === nm || tl === nm.split(',')[0] || tl === nm.split(' // ')[0]) return;
+    let t = null; try { t = f.rdq || F.interpretText(f.text); } catch (_) { t = null; }
+    if (!SHAPES.some(r => r.test(tl))) return;   // (only the shapes no reader takes: the whole word check flags ~1400 cards whose objects play right)
+    if (t && t.words.length && t.words.some(w => !F.subWord(g, w))) { seen.add(f.text); out.push({ part: 'words:filter', reason: 'filter: ' + f.text }); } };
+  const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
+    if (e.target && e.target.object && !(e.rd && (e.rd.ownQual || e.rd.form === 'by')) && !e.rdBy) ask(e.target.object);
+    for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
+    if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
+  for (const a of def.abilities) { if (!a || require('../engine2/sim/read/keyword').ownRecord(def, a)) continue;
+    if (a.trigger && a.trigger.subject) ask(a.trigger.subject);
+    walk(a.effects); }
   return out;
 }
 // D1c-b (DET4, D4c audit: Come Back Wrong's "If a creature card is put into a graveyard this way"): the step-result
