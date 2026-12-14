@@ -389,6 +389,11 @@ function interpretText(text) {
   // Alesha: "…with mana value less than or equal to Alesha's power"
   // P26r: "with an even / odd mana value" (Desecrate Reality; 202.3: zero is even; a split card's combined value)
   eat(/\bwith an? (even|odd) mana value\b/g, (g, o) => ((o.def.mv || 0) % 2 === 0) === /\beven mana value\b/.test(key));
+  // T217: the data's odd / even modes of "choose odd or even. <all> with mana value / power of the chosen quality" (Extinction
+  // Event, Mutinous Massacre, Zimone's Hypothesis): "mana value odd", "with mana value that's even (zero is even)", "power is odd"
+  { const pq = /\b(?:with )?(mana value|power) (?:(?:is|that'?s) )?(odd|even)(?: \(zero is even\))?(?![a-z])/.exec(rest);
+    if (pq) { const pw = pq[1] === 'power', odd = pq[2] === 'odd';
+      eat(/\b(?:with )?(?:mana value|power) (?:(?:is|that'?s) )?(?:odd|even)(?: \(zero is even\))?(?![a-z])/g, (g, o) => { const v = pw ? (o.zone === 'battlefield' && g.chars ? g.chars(o).power : (o.def.power || 0)) : (o.def.mv || 0); return (Math.abs(v) % 2 === 1) === odd; }); } }
   eat(/\b(?:with )?mana value less than or equal to [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv <= g.chars(src).power);
   eat(/\bof (their|your|his or her|its controller'?s) choice\b/g, null);
   eat(/\bthe rest\b/g, null);
@@ -782,6 +787,9 @@ function ownAmount(g, r, ctx) {
     const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game;
     return h ? h.you.life : null;
   }
+  if (r.what === 'speed') return g.speed || 0;
+  if (r.what === 'pctr') return (r.whose === 'you' ? [g] : (g.table ? g.table.games.filter(h => !h.eliminated) : [g])).reduce((k, h) => k + playerCounters(h, r.kind), 0);   // T212   // T212 (read/amount.js)
+  if (r.what === 'count' && r.count === 'attackingSub') return (g.table ? g.table.games : [g]).reduce((k, h) => k + h.bf.filter(o => o.attacking && h.isCreature(o) && hasSub(h, o, r.sub)).length, 0);   // T212 (Varina)
   if (r.what === 'scryN') { const ev = ctx && ctx.evt; return ev && ev.kind === 'scry' && ev.n != null ? ev.n : null; }   // T93: the cards the triggering scry looked at
   if (r.what === 'count' && r.count === 'spells') return g.you.spellsThisTurn || 0;
   if (r.what === 'count' && r.count === 'party') return partySize(g);
@@ -2063,6 +2071,7 @@ function evalRd(g, rd, ctx, src) {
     case 'initiative': { if (!g.table) return !!g.initiative; const I = g.table.initiative; if (I === g) return true; if (!rd.orAttacked || !I) return false; const c = g.combat; return !!c && (c.attackers || []).some(o => o.defending && o.defending.game === I); }   // (Undercellar Sweep: or a player you're attacking)
     case 'land_types': return ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => g.bf.some(o => o.def.isLand && hasSub(g, o, t))).length >= rd.n;
     case 'total': return g.bf.filter(o => g.isCreature(o)).reduce((k, o) => k + Math.max(0, g.chars(o)[rd.stat]), 0) >= rd.n;
+    case 'act_timing': return true;   // T211: words another reading enforces (activation timing: Game#activatable; crew bonus: Game#crewPower)
     case 'opp_poison': { const r = g.livingOpps().some(p => (p.poison || 0) >= rd.n); return rd.neg ? !r : r; }   // P53b corrupted
     case 'tp_counters_lt': { const p = g.targetOpp(); return p ? playerCounters(p, rd.kind) < rd.n : undefined; }   // T180 (Vraska, Betrayal's Sting)
     case 'poison': { const it = ctx && ctx.picked && [...ctx.picked.values()].flat().find(x => x && x.kind === 'spell' && x.g && x.obj);   // T27: "its controller" of a targeted spell (Bring the Ending): the stack item's player

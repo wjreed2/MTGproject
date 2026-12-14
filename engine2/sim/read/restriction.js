@@ -867,6 +867,9 @@ function read(e, a, def, where) {
   // T5 (Promise of Loyalty): "for as long as it has a vow counter on it" is the vow form's own (effects.js restriction: FLOW 5
   // sets vowAgainst, Game#mayAttackAt reads the counter as attacks are declared); never asked as a condition
   if (rd.form === 'vow' && e.condition && /^for as long as it has an? [a-z]+ counter on it$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+  // T211 (Sleep): "Those creatures don't untap during that player's next untap step": the data files the duration as the
+  // condition; rd.dur 'next_untap' is it (the freeze lasts one untap step of each creature's controller)
+  if (rd.k === 'cant_untap' && rd.dur === 'next_untap' && e.condition && /^during (?:that player'?s|its controller'?s|their controllers'?|your) next untap step$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
   return (e.rd = rd);
 }
 
@@ -1202,6 +1205,8 @@ function timingCard(r, def) {
     // T175: "… as though it had flash if it targets a commander" on an Aura (Timely Ward): Game#flashOk asks whether a commander
     // could be its target; cast at instant speed, its target is only a commander (Game#enchantHosts with obj.flashOnly)
     if (m && /^it targets a commander$/.test(m[1]) && def && (def.subLc || []).includes('aura')) return { form: 'flash_if', timing: null, flashTarget: 'commander' };
+    // T214: "… as though it had flash if you pay {2} more to cast it" is the card's alternative line (read/cost.js flashMore)
+    if (m && /^you pay (?:\{[^}]+\})+ more to cast it$/.test(m[1]) && require('./cost').flashMore(def)) return { form: 'by', by: 'cost:alternative', timing: null };
     if (m && !/\b(?:it targets|targets|x is|this spell|it'?s cast)\b/.test(m[1])) { const B = require('./branch'), c = { text: 'if ' + m[1] }; if (B.isRead(c) && B.read(c).k !== 'text') return { form: 'flash_if', timing: null, flashCond: c.text }; }
     if (m) return { timing: null, unread: text }; }
   // Jace Reawakened, Serra Avenger: "You can't cast ~ during your first, second, or third turns of the game."

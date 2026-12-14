@@ -9,11 +9,6 @@
      "the deck check never saw this work: −3: Distribute three +1/+1 counters among up to three target creatures.",
      "the engine can't yet do: Compleated ({G/W/P} can be paid with {G}, {W}, or 2 life. If life was paid, this planeswalker enters with two fewer loyalty counters.) +1: Reveal the top card of your library. If it's a creature or planeswalker card, put it into your hand. Otherwise, you may put it on the bottom of your library. −3: Distribute three +1/+1 counters among up to three target creatures. They gain vigilance until end of turn. −6: You get an emblem with \"Whenever you cast a creature or planeswalker spell, target opponent gets two poison counters.\""
     ],
-    "Ixhel, Scion of Atraxa": [
-     "the deck check never saw this work: Corrupted — At the beginning of your end step, each opponent who has three or more poison counters exiles the top card of their library face down.",
-     "the deck check never saw this work: You may look at and play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast those spells.",
-     "the engine can't yet do: Corrupted — At the beginning of your end step, each opponent who has three or more poison counters exiles the top card of their library face down."
-    ],
     "Vraska, Betrayal's Sting": [
      "the deck check never saw this work: −2: Target creature becomes a Treasure artifact with \"{T}, Sacrifice this artifact: Add one mana of any color\" and loses all other card types and abilities."
     ]
@@ -115,10 +110,6 @@
     "From Father to Son": [
      "the deck check never saw this work: If this spell was cast from a graveyard, put that card onto the battlefield instead.",
      "the engine can't yet do: If this spell was cast from a graveyard, put that card onto the battlefield instead."
-    ],
-    "Hotshot Mechanic": [
-     "the deck check never saw this work: This creature crews Vehicles as though its power were 2 greater.",
-     "the engine can't yet do: This creature crews Vehicles as though its power were 2 greater."
     ],
     "Losheel, Clockwork Scholar": [
      "the engine can't yet do: Whenever one or more artifact creatures you control enter, draw a card."
@@ -460,10 +451,6 @@
     "Chimil, the Inner Sun": [
      "the deck check never saw this work: Spells you control can't be countered. At the beginning of your end step, discover 5."
     ],
-    "Crystal Shard": [
-     "the deck check never saw this work: {3}, {T} or {U}, {T}: Return target creature to its owner's hand unless its controller pays {1}.",
-     "the engine can't yet do: {3}, {T} or {U}, {T}: Return target creature to its owner's hand unless its controller pays {1}."
-    ],
     "Koma, Cosmos Serpent": [
      "the deck check never saw this work: Sacrifice another Serpent: Choose one —",
      "the engine can't yet do: Its activated abilities can't be activated this turn."
@@ -662,10 +649,6 @@
      "the deck check never saw this work: {T}: Put target creature card in a graveyard that was milled this turn onto the battlefield under your control.",
      "the engine can't yet do: {T}: Put target creature card in a graveyard that was milled this turn onto the battlefield under your control."
     ],
-    "Vault 12: The Necropolis": [
-     "the deck check never saw this work: II — Create X 2/2 black Zombie Mutant creature tokens, where X is the total number of rad counters among players.",
-     "the engine can't yet do: II — Create X 2/2 black Zombie Mutant creature tokens, where X is the total number of rad counters among players."
-    ],
     "Vexing Radgull": [
      "the deck check never saw this work: Otherwise, proliferate.",
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, that player gets two rad counters if they don't have any rad counters."
@@ -841,11 +824,6 @@
     "Ivy, Gleeful Spellthief": [
      "the deck check never saw this work: Whenever a player casts a spell that targets only a single creature other than Ivy, you may copy that spell.",
      "the engine can't yet do: Whenever a player casts a spell that targets only a single creature other than Ivy, you may copy that spell."
-    ],
-    "Kotis, the Fangkeeper": [
-     "the deck check never saw this work: Whenever Kotis deals combat damage to a player, exile the top X cards of their library, where X is the amount of damage dealt.",
-     "the deck check never saw this work: You may cast any number of spells with mana value X or less from among them without paying their mana costs.",
-     "the engine can't yet do: Whenever Kotis deals combat damage to a player, exile the top X cards of their library, where X is the amount of damage dealt."
     ],
     "Mysterious Egg": [
      "the deck check never saw this work: Whenever this creature mutates, put a +1/+1 counter on it."
@@ -1033,9 +1011,6 @@
    "problems": {
     "Deadpool, Trading Card": [
      "the engine can't yet do: As Deadpool enters, you may exchange his text box and another creature's."
-    ],
-    "Dihada, Binder of Wills": [
-     "the deck check never saw this work: −11: Gain control of all nonland permanents until end of turn."
     ],
     "Emiel the Blessed": [
      "the deck check never saw this work: If it's a Unicorn, put two +1/+1 counters on it instead.",
@@ -2526,9 +2501,6 @@
   "precon-ulalek-eldrazi": {
    "hash": "a7134b86456c407778ebfcfd064276748022b389",
    "problems": {
-    "Ancient Stirrings": [
-     "the engine can't yet do: You may reveal a colorless card from among them and put it into your hand."
-    ],
     "Angelic Aberration": [
      "the deck check never saw this work: Create that many 4/4 colorless Eldrazi Angel creature tokens with flying and vigilance.",
      "the deck check never saw this work: When this creature enters, sacrifice any number of creatures each with base power or toughness 1 or less.",
