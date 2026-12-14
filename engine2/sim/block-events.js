@@ -175,7 +175,7 @@ function instances(g, src, rec, info) {
     for (const { s, ctl } of subjects) {
       if (!sp.subj.test(g, src, { obj: s, ctl })) continue;
       const others = info.pairs.filter(p => (side === 'block' ? p.b === s : p.att === s)).map(p => (side === 'block' ? p.att : p.b));
-      const base = { subj: s, side, controller: ctl === g ? 'you' : 'opp', ag: info.ag, dg: side === 'block' ? ctl : info.pairs.find(p => p.att === s).dg,
+      const base = { subj: s, side, controller: ctl === g ? 'you' : 'opp', opp: ctl === g ? undefined : (g.opps || []).find(p => p.game === ctl), ag: info.ag, dg: side === 'block' ? ctl : info.pairs.find(p => p.att === s).dg,
         blockers: side === 'blocked' ? others : undefined, blocked: side === 'block' ? others : undefined };
       const selfish = sp.subj.self || sp.subj.attached;
       if (r.per === 'once') out.push(Object.assign({ obj: s, others }, base));

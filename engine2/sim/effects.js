@@ -11575,7 +11575,7 @@ function thoseOp(g, e, ctx) {
  */
 function turnWhen(g, e, ctx, rd) {
   const words = String(e.text || '').trim().replace(/^until (?:end of turn|your next turn), (?=whenever )/i, ''), m = /(?:^|\. )(?:whenever|when you next) .*? this turn, (.+)$/i.exec(words)
-    || (rd.until || /^(?:becomes_tapped|dealt_damage)$/.test(rd.event) ? /^whenever [^,]*, (.+)$/i.exec(words) : null);   // (T265: the duration before the head)
+    || (rd.until || rd.lead || /^(?:becomes_tapped|dealt_damage)$/.test(rd.event) ? /^whenever [^,]*, (.+)$/i.exec(words) : null);   // (T265: the duration before the head)
   const eff = Object.assign({}, e, { condition: null, text: m ? m[1].charAt(0).toUpperCase() + m[1].slice(1) : e.text });
   // (T265: a reading of the whole sentence, condition and all, copied with it is stale for the effect's own words: read again)
   if (m && eff.rd && eff.rd.own != null && eff.rd.own !== String(eff.text).toLowerCase().replace(/\.$/, '')) delete eff.rd;
@@ -11599,7 +11599,11 @@ function turnWhen(g, e, ctx, rd) {
   if (rd.once) rec.once = true;
   // T265: the source of a delayed triggered ability is the source of the ability that made it (603.7d): "this creature deals 1
   // damage to each non-Wall creature" (Electric Seaweed) is that creature's damage, not the emblem's that keeps the trigger
-  if (ctx.src && !ctx.src.emblem && ctx.src.def && /\bthis (?:creature|artifact|enchantment|permanent|land|vehicle)\b/i.test(said)) rec.maker = ctx.src;
+  // (T298: or names the maker, whole or by its short name: "put a loyalty counter on Dovin", Dovin, Grand Arbiter's +1 refiled by
+  // T269's delayedGrant: the counter is Dovin's, not the emblem's)
+  const nmOf = d => { const nm = String((d && d.name) || '').toLowerCase(); return nm ? [nm, nm.split(',')[0].trim()] : []; };
+  if (ctx.src && !ctx.src.emblem && ctx.src.def && (/\bthis (?:creature|artifact|enchantment|permanent|land|vehicle|planeswalker)\b/i.test(said)
+    || nmOf(ctx.src.def).some(x => x.length > 2 && new RegExp('\\b' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(said)))) rec.maker = ctx.src;
   return true;
 }
 /**

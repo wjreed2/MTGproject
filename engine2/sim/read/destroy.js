@@ -300,6 +300,11 @@ function classify(e, rd, w0, at, def, a, own) {
   // T148: the data's note on the trigger's object, "that creature (the blocker)", "it (the entering permanent)", "it (the creature
   // that dealt damage to you)": the anaphor of a trigger's own event (removal() destroys ctx.evt.obj), not a filter
   if (f.text && !rd.targets && a && a.trigger && /^(?:that creature|it) \([a-z ]+\)$/.test(lc(f.text)) && /^(?:you may )?destroy (?:that creature|it)(?:\. it can'?t be regenerated)?$/.test(w)) rd.dropText = true;
+  // T269: a delayed trigger's "destroy that creature" about the event's creature ("until end of turn, whenever a creature deals
+  // combat damage to you, destroy that creature": Right of Vengeance; cards.js delayedGrant), its data note "that creature that
+  // dealt combat damage to you": the anaphor of the delayed trigger's event, not a filter
+  if (f.text && !rd.targets && /^(?:that )?creature that [a-z ]+$/.test(lc(f.text)) && /^(?:you may )?destroy that creature\b/.test(w)
+      && /\buntil (?:end of turn|your next turn), whenever (?:a|an) (?:[a-z]+ )?creature [^,]*, (?:you may )?destroy that creature\b/.test(at)) rd.dropText = true;
   // T217: "Each creature with mana value X or less loses all abilities until end of turn. Destroy those creatures." (Day of Black
   // Sun): "those creatures" are every one the effect before it named (no target, the same filter): that filter, read again
   if (f.all && /^those creatures$/.test(lc(f.text)) && !rd.targets && a && /^destroy those creatures$/.test(w)) {
