@@ -633,7 +633,9 @@ function copyStackSpell(g, item, n, why, opts) {
   // Loop guard: copies that keep making copies (a chain the rules would let a player stop) end after 300 in a turn.
   if (g._copyTurn !== g.turnKey) { g._copyTurn = g.turnKey; g._copyN = 0; }
   if ((g._copyN += n) > 300) { if (g._copyN - n <= 300) { g.note('    (spell copies: 300 this turn — the chain stops)'); g.skip('(kernel)', 'spell copy chain stopped at 300 a turn'); } return false; }
-  const tokenDef = opts.tokenDef || (opts.except && opts.except.notLegendary ? cd => (cd.isLegendary ? Object.assign(Object.create(cd), { isLegendary: false, supertypes: new Set([...(cd.supertypes || [])].filter(x => x !== 'legendary')) }) : cd) : null);
+  const addT = opts.except && opts.except.addType;   // T214: "except the copy is an artifact in addition to its other types" (707.9b)
+  if (addT) d = Object.assign(Object.create(d), { types: new Set([...d.types, addT]) });
+  const tokenDef = opts.tokenDef || (addT ? cd => Object.assign(Object.create(cd), { types: new Set([...cd.types, addT]) }) : null) || (opts.except && opts.except.notLegendary ? cd => (cd.isLegendary ? Object.assign(Object.create(cd), { isLegendary: false, supertypes: new Set([...(cd.supertypes || [])].filter(x => x !== 'legendary')) }) : cd) : null);
   g.note(`    copy ${d.name} ×${n}${why ? ' (' + why + ')' : ''}`);
   const spread = new Set(item.ctx ? g.aimedBy(item.ctx) : []);
   const isCounter = d.statics.some(r => (r.a.effects || []).some(e => e.op === 'counter_spell'));
@@ -717,6 +719,13 @@ function copyStackAbility(g, it, n, newT) {
   return true;
 }
 /** Is this stack item one a copy effect may take (read/copy_spell.js: spells / abilities, kinds, controller, mana value, not cast)? */
+/** T214: an ability's source is of this card type ("non<type>": not of it; "colorless"). */
+function srcTypeFits(it, t) {
+  const d = it.src.def, g = it.src.home || it.g, ty = x => (x === 'creature' && g && g.isCreature && it.src.zone === 'battlefield' ? g.isCreature(it.src) : !!(d.types && d.types.has(x)));
+  if (t === 'colorless') return !(d.colors || []).length;
+  if (/^non/.test(t)) return !ty(t.slice(3));
+  return ty(t);
+}
 function cpFits(rd, it, g) {
   if (!it) return false;
   if (it.kind === 'spell') {
@@ -729,7 +738,8 @@ function cpFits(rd, it, g) {
     const ab = rd.abilities;
     if (!ab || it.manaAbility || !it.src) return false;
     if (it.trigger ? !ab.triggered : !ab.activated) return false;
-    if (ab.from && !ab.from.some(t => (t === 'colorless' ? !(it.src.def.colors || []).length : it.src.def.types && it.src.def.types.has(t)))) return false;
+    if (ab.from && !ab.from.some(t => srcTypeFits(it, t))) return false;
+    if (ab.loyalty && !(it.ctx && it.ctx.loyalty)) return false;   // T214: a loyalty ability (Game#activateLoyalty marks ctx.loyalty)
   } else return false;
   if (rd.ctl === 'you' && it.g !== g) return false;
   return true;
@@ -961,7 +971,8 @@ function csFits(rd, it, g, ctx) {
     const ab = rd.abilities;
     if (!ab || it.manaAbility || !it.src) return false;
     if (it.trigger ? !ab.triggered : !ab.activated) return false;
-    if (ab.from && !ab.from.some(t => (t === 'colorless' ? !(it.src.def.colors || []).length : it.src.def.types && it.src.def.types.has(t)))) return false;
+    if (ab.from && !ab.from.some(t => srcTypeFits(it, t))) return false;
+    if (ab.loyalty && !(it.ctx && it.ctx.loyalty)) return false;   // T214: a loyalty ability (Game#activateLoyalty marks ctx.loyalty)
   } else return false;
   if (g && rd.ctl === 'opp' && it.g === g) return false;
   if (g && rd.ctl === 'you' && it.g !== g) return false;
@@ -8007,6 +8018,18 @@ function exileBy(g, e, ctx, rd) {
     case 'spell': {
       // "Exile target spell": chosen as counter_spell chooses a spell; on resolution the card leaves the stack for exile.
       // Not a counter (701.6): a spell that can't be countered is still exiled, and "if countered" never applies.
+      if (rd.all) {                                               // T214: "exile all other spells": each one, not this spell
+        const T = g.table; if (ctx.announcing || !T) return false;
+        let any = false;
+        for (const it of T.stack.slice()) {
+          if (it.kind !== 'spell' || !it.obj || it.obj === ctx.src || it.ctx === ctx || T.stack.indexOf(it) < 0) continue;
+          T.stack.splice(T.stack.indexOf(it), 1); any = true;
+          const h = it.g || g;
+          if (it.copy || it.obj.isCopy) { g.note(`    ${it.obj.def.name} (a copy) is exiled and ceases to exist`); continue; }
+          h.move(it.obj, 'exile', { commanderExile: true }); g.note(`    exile ${h === g ? '' : h.name + "'s "}${it.obj.def.name} from the stack`);
+        }
+        return any;
+      }
       if (ctx.announcing) return announceStackSpell(g, e, ctx);
       const item = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || ctx.aim || null, T = g.table;
       if (!T || !item || T.stack.indexOf(item) < 0 || item.kind !== 'spell' || !item.obj) return false;
@@ -9617,8 +9640,9 @@ function castPaidNow(g, o, rd, ctx) {
   return true;
 }
 /** P15d: the X of "with mana value X or less": this spell's X, the trigger's damage, or the mana value of the spell cast (Sunbird's Invocation). */
-function mvCapOf(rd, ctx) {
-  if (rd.mvCap === 'fixed') return rd.mvMax;   // T39: "if that spell's mana value is 4 or less" (Beseech the Mirror)
+function mvCapOf(rd, ctx, g) {
+  if (rd.mvCap === 'fixed') return rd.mvMax;
+  if (rd.mvCap === 'amt') { const n = g ? F.quantity(g, { kind: 'variable', formula: rd.mvAmt }, ctx, null) : null; return n == null || !Number.isFinite(n) ? null : n; }   // T214: "less than or equal to <amount>" (read/amount.js)   // T39: "if that spell's mana value is 4 or less" (Beseech the Mirror)
   if (rd.mvCap === 'x') return ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : null;
   if (rd.mvCap === 'damage') return ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : null;
   if (rd.mvCap === 'evt_mv') { const o = ctx.evt && (ctx.evt.spell || ctx.evt.obj); return o && o.def ? (o.def.mv || 0) + (o.xPaid || 0) * ((o.def.cost && o.def.cost.x) || 0) : null; }
@@ -9670,9 +9694,14 @@ function castNow(g, e, ctx, rd, ff) {
     case 'hand':
       // "You may cast a noncreature spell from your hand without paying its mana cost" (Yue); "… with mana value 5 or less"
     { // P15b: a cap read as an amount: X of this spell (Electrodominance) or the damage the trigger's event dealt (Buster Sword)
-      const cap = rd.mvCap === 'x' ? (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid) : rd.mvCap === 'damage' ? ctx.evt && ctx.evt.amount : rd.mvMax;
+      const cap = rd.mvCap === 'x' ? (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid) : rd.mvCap === 'damage' ? ctx.evt && ctx.evt.amount : rd.mvCap === 'amt' ? mvCapOf(rd, ctx, g) : rd.mvMax;
       if (rd.mvCap && cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')');
       return castFreeNow(g, g.you.hand.filter(o => (!rd.nc || !o.def.isCreature) && (cap == null || o.def.mv <= cap) && F.matches(g, ff, o, ctx.src)), rd.max || 1) > 0; }
+    case 'zones_free': {
+      // T214 (Kaya the Inexorable's emblem): one card of the kind from your hand, your graveyard or your own exile, free
+      const fit = o => o !== ctx.src && !o.def.isLand && (rd.kind === 'legendary' ? !!o.def.isLegendary : o.def.types.has(rd.kind)) && !o.stolen && !(o.home && o.home !== g);
+      return castFreeNow(g, rd.zones.flatMap(z => g.you[z]).filter(fit), 1) > 0;
+    }
     case 'zones': {
       // T203 (Anrakyr): one card of those types from your hand and/or graveyard, paid with life
       const cs = rd.zones.flatMap(z => g.you[z]).filter(o => o !== ctx.src && !o.def.isLand && (!rd.types || rd.types.some(t => o.def.types.has(t))) && F.matches(g, ff, o, ctx.src) && (o.def.mv || 0) < g.you.life);
@@ -9690,13 +9719,17 @@ function castNow(g, e, ctx, rd, ff) {
       // P15e: the top card of your library, looked at (Galvanoth): of those types only, free
       const o = g.you.library[0];
       if (!o || o.def.isLand || (rd.types && !rd.types.some(t => o.def.types.has(t)))) return false;
-      return castFreeNow(g, [o], 1) > 0;
+      const src = ctx.src, ok = rd.onceTurn && src ? 'pfzOnce:' + (e.rd && e.rd.key) : null;   // T214: "Do this only once each turn" (cast at most once a turn)
+      if (ok && (src.used || {})[ok] === g.turnKey) { g.note('    (already done this turn)'); return false; }
+      const did = castFreeNow(g, [o], 1) > 0;
+      if (did && ok) { src.used = src.used || {}; src.used[ok] = g.turnKey; }
+      return did;
     }
     case 'seen': {
       // "… you may cast an instant or sorcery spell with mana value less than or equal to Velomachus Lorehold's power from among them"
       const seen = (ctx.revealed || ctx.last || []).filter(o => o.zone === 'library' || o.zone === 'exile');
       const pw = rd.pwCap && ctx.src ? g.chars(ctx.src).power : null;
-      const cap = rd.mvCap ? mvCapOf(rd, ctx) : null;
+      const cap = rd.mvCap ? mvCapOf(rd, ctx, g) : null;
       if (rd.mvCap && cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')');
       return castFreeNow(g, seen.filter(o => !o.def.isLand && (rd.mvCap === 'evt_mv' || F.matches(g, ff, o, ctx.src)) && (pw == null || o.def.mv <= pw) && (cap == null || (rd.mvEq ? (o.def.mv || 0) === cap : o.def.mv <= cap))), rd.max) > 0;   // (T174 mvEq: the same mana value)
     }
@@ -9711,7 +9744,7 @@ function castNow(g, e, ctx, rd, ff) {
       if (rd.one) cands = cands.slice(0, 1);   // T53: "that card": the one card (after an exile-until, the card it stopped on: ctx.last[0])
       if (rd.oppChooses) { const worst = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv)[0]; cands = cands.filter(o => o !== worst); }
       // P15d: "with mana value X or less" (Villainous Wealth's X, Kotis's damage)
-      if (rd.mvCap) { const cap = mvCapOf(rd, ctx); if (cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')'); cands = cands.filter(o => o.def.mv <= cap); }
+      if (rd.mvCap) { const cap = mvCapOf(rd, ctx, g); if (cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')'); cands = cands.filter(o => o.def.mv <= cap); }
       // (T23: each spell cast this way, with its owner: "each player who owns a spell you cast this way", Kefka, Dancing Mad)
       ctx.castWay = []; const rec = [];
       let maxN = rd.max;   // T59: "up to X" (read/play_from_zone.js rd.max 'x'): the X this ability set (a die's table: ctx.x)
