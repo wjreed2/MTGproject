@@ -60,6 +60,10 @@ function preStrip(s, rd) {
   // enchanted by an Aura its controller controls): what was attached to it as it left (snapshot)
   if ((m = /^(?:(nontoken) )?(equipped|enchanted|modified) (.+)$/.exec(s))) { adj.state = m[2]; s = ((m[1] ? m[1] + ' ' : '') + m[3]).trim(); }
   if ((m = /\s+you control but don'?t own$/.exec(s))) { rd.whose = 'you'; rd.owner = 'not_you'; s = s.slice(0, m.index); }
+  // T218: "a nontoken creature enchanted player controls" (Curse of Clinging Webs): the player this Aura enchants (src.enchantsPlayer)
+  if ((m = /\s+(?:that )?enchanted player controls$/.exec(s))) { rd.whose = 'enchanted_player'; s = s.slice(0, m.index); }
+  // T218: "a permanent owned by another player" (Kothophed): its owner is not you
+  if ((m = /\s+owned by (another player|an opponent)$/.exec(s))) { rd.owner = m[1] === 'an opponent' ? 'opp' : 'not_you'; s = s.slice(0, m.index); }
   if ((m = /^(.*?)\battacking ([a-z].*)$/.exec(s)) && !/\bnon/.test(m[1])) { adj.attacking = true; s = (m[1] + m[2]).trim(); }
   if ((m = /^(.*?)\bblocking ([a-z].*)$/.exec(s))) { adj.blocking = true; s = (m[1] + m[2]).trim(); }
   // "creature card", "land cards", "another card": a card (a token is not one)
@@ -121,7 +125,7 @@ function readHead(text, def, ev) {
   l = l.replace(/^(when(?:ever)? )(this [a-z]+|~) dies or ((?:another|an?) [^,]+?) (?:is|are) put into (?:a|your|an opponent's) graveyard from the battlefield\b/, '$1$2 or $3 is put into a graveyard from the battlefield');
   const rd = { n: 1, adj: {} };
   // "When you cycle this card and when this creature dies", "When this artifact enters and when you sacrifice it"
-  { const pm = /^(when(?:ever)?) (?:you cycle (?:this card|~)|this [a-z]+ enters|~ enters) and when(?:ever)? (.*)$/.exec(l); if (pm) { rd.pair = /cycle/.test(l.slice(0, 30)) ? 'cycle' : 'etb'; l = pm[1] + ' ' + pm[2]; } }
+  { const pm = /^(when(?:ever)?) (?:you cycle (?:this card|~)|you cast (?:this spell|~)|this [a-z]+ enters|~ enters) and when(?:ever)? (.*)$/.exec(l); if (pm) { rd.pair = /cycle/.test(l.slice(0, 30)) ? 'cycle' : /cast/.test(l.slice(0, 30)) ? 'cast' : 'etb'; l = pm[1] + ' ' + pm[2]; } }
   // the head ends at the first comma after its verb ("whenever another Goblin, Orc, or Army you control dies, …")
   let head; { const ps = l.split(/,\s/); let i = 0; head = ps[0]; while (!LEAVE_VERB.test(head) && i + 1 < ps.length) head += ', ' + ps[++i]; if (!LEAVE_VERB.test(head)) head = ps[0]; }
   // the reflexive "When you do" of "When this land enters, sacrifice it. When you do, …" (the data files it as a sacrifice)
@@ -358,6 +362,7 @@ function fits(g, rd, evt, src, F, event) {
     if (rd.other && o === src) return false;
     if (rd.whose === 'you' && !mine) return false;
     if (rd.whose === 'opp' && mine) return false;
+    if (rd.whose === 'enchanted_player' && !(src.enchantsPlayer && G === src.enchantsPlayer)) return false;
     if (rd.owner) {
       // whose graveyard it went to / who owns it
       const owner = o.ownerCard ? o.ownerCard.h : (g.table ? g.table.games.find(h => h.you.graveyard.includes(o) || h.you.exile.includes(o) || h.you.hand.includes(o) || h.you.library.includes(o) || h.you.command.includes(o)) : g) || G;

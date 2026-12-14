@@ -73,8 +73,8 @@ function interpretText(text) {
     { const zm = /\bthat are ([a-z]+?)s and\/or tokens\b/.exec(rest);
       if (zm && require('./read/filter').isSub(zm[1])) { const t = zm[1]; eat(/\bthat are [a-z]+?s and\/or tokens\b/g, (g, o) => !!o.isToken || (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling)); } }
     // P13c: "that has a -1/-1 counter on it" (Banewhip Punisher): a counter of that kind (122)
-    { const hm = /\bthat (?:has|have) (?:a|an|one or more) ([a-z0-9+\/-]+) counters? on (?:it|them)\b/.exec(rest);
-      if (hm) { const k = hm[1]; eat(/\bthat (?:has|have) (?:a|an|one or more) [a-z0-9+\/-]+ counters? on (?:it|them)\b/g, (g, o) => k === 'counter' ? !!o.counters && Object.values(o.counters).some(v => v > 0) : ((o.counters || {})[k] || 0) > 0); } }
+    { const hm = /(?:\bthat (?:has|have)|^\s*has) (?:a|an|one or more) ([a-z0-9+\/-]+) counters? on (?:it|them)\b/.exec(rest);
+      if (hm) { const k = hm[1]; eat(/(?:\bthat (?:has|have)|^\s*has) (?:a|an|one or more) [a-z0-9+\/-]+ counters? on (?:it|them)\b/g, (g, o) => k === 'counter' ? !!o.counters && Object.values(o.counters).some(v => v > 0) : ((o.counters || {})[k] || 0) > 0); } }
     // P13c: "all other creatures that share a color with it" (Spreading Plague): with the event's object (603.10a: as it last was)
     eat(/\bthat shares? a colou?r with (?:it|that creature)\b/g, (g, o, src, ref) => { const r = ref || src; if (!r || o === r) return false; const rc = (r.def.colors || []); return (o.def.colors || []).some(c => rc.includes(c)); });
     // "with no counters on it / them" (Heartless Act, Damning Verdict): no counter of any kind (122)

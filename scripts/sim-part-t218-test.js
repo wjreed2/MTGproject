@@ -11,6 +11,16 @@
 //    not chosen this way" (Thunderwave; pilot.chooseSparedAny, the person asked). 'deck': Rasaad's cut Background reminder.
 //  - read/remove_counter.js 'own_one' ("remove a counter from a creature or planeswalker you control": one chosen, any kind;
 //    Sanctuary Warden) and 'own_n' ("a +1/+1 counter from each of two creatures you control": exactly two or none; Dyadrine).
+//  - read/activated.js: number words to fifty in a counter cost (Fire Nation Turret); a name's short form in an exile cost
+//    ("Exile Balthor"). filter.js: "has a +1/+1 counter on it" with "that" dropped (Slurrk).
+//  - read/trigger_leave.js: "<creature> enchanted player controls" (Curse of Clinging Webs), "owned by another player"
+//    (Kothophed), "When you cast this spell and when this creature dies" (Eldrazi Repurposer).
+//  - effects.js remove_counter: a target keeps its read qualifier ("target nonland permanent", Thrull Parasite: a land was taken).
+//  - read/restriction.js byToughnessGt + Game#combatPower: "Each creature you control with toughness greater than its power
+//    assigns combat damage equal to its toughness" (Ancient Lumberknot; read/damage.js form 'by').
+//  - read/trigger_attack.js: "When this enchantment enters and whenever an Army you control attacks" (March from the Black
+//    Gate); a name with "and" in it ("Whenever Aang and Katara enter or attack"). The Tarrasque's fight row: the lock's
+//    target detector reads "defending player controls" as a controller word.
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e.
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -163,6 +173,137 @@ for (const [two, yes] of [[true, true], [true, false], [false, true]]) row(`Dyad
   check(L + `: counters ${did ? 'removed (1 and 0 left)' : 'kept'}`, H.ctr(a + ':Dyadrine, Synthesis Amalgam') === (did ? 1 : 2) && H.ctr(a + ':Hill Giant') === (did ? 0 : two ? 1 : 0), [H.ctr(a + ':Dyadrine, Synthesis Amalgam'), H.ctr(a + ':Hill Giant')]);
   check(L + `: ${did ? 'a Robot' : 'no Robot'}`, n(H, a, /Robot/) === (did ? 1 : 0), H.bf(a));
   check(L + `: draws ${did ? 2 : 1} in the turn (draw step${did ? ' + Dyadrine' : ''})`, lib0 - H.G(a).you.library.length === (did ? 2 : 1), lib0 - H.G(a).you.library.length);
+  noGap(H, L);
+});
+
+// -- Fire Nation Turret: "Remove fifty charge counters from this artifact: It deals 50 damage to any target." --
+for (const k of [50, 49]) row(`Fire Nation Turret with ${k} charge counters`, (H, a, d, e, L) => {
+  const t = H.put(a + ':Fire Nation Turret'); t.counters = { charge: k }; const hg = H.put(d + ':Hill Giant');
+  const rec = t.def.activated.findIndex(r => /fifty/i.test((r.a || r).text || ''));
+  const r = H.activate(a + ':Fire Nation Turret', rec, { aim: hg });
+  if (k === 50) {
+    check(L + ': activated', r === true);
+    check(L + ': all fifty removed', (t.counters.charge || 0) === 0, t.counters);
+    check(L + ': d\'s Hill Giant dealt 50 and dies', n(H, d, /Hill Giant/) === 0, H.bf(d));
+  } else check(L + ': cannot be activated', r === null && t.counters.charge === 49);
+  noGap(H, L);
+});
+
+// -- Balthor the Defiled: "{B}{B}{B}, Exile Balthor: Each player returns all black and all red creature cards from their graveyard to the battlefield." --
+row('Balthor the Defiled: exiled as the cost; red creature cards of every player return, others stay', (H, a, d, e, L) => {
+  H.put(a + ':Balthor the Defiled'); H.put(a + ':Goblin Piker', 'graveyard'); H.put(d + ':Hill Giant', 'graveyard'); H.put(e + ':Wall of Omens', 'graveyard'); H.put(d + ':Lightning Bolt', 'graveyard');
+  const r = H.activate(a + ':Balthor the Defiled', 0, { pool: ['B', 'B', 'B'] });
+  check(L + ': activated', r === true);
+  check(L + ': Balthor in exile', H.z(a, 'exile').includes('Balthor the Defiled'), H.z(a, 'exile'));
+  check(L + ': a\'s Piker and d\'s Giant return', n(H, a, /Goblin Piker/) === 1 && n(H, d, /Hill Giant/) === 1, [H.bf(a), H.bf(d)]);
+  check(L + ': e\'s white Wall and d\'s Bolt stay', H.z(e, 'graveyard').includes('Wall of Omens') && H.z(d, 'graveyard').includes('Lightning Bolt'));
+  noGap(H, L);
+});
+
+// -- Slurrk: "Whenever Slurrk or another creature you control dies, if it had a +1/+1 counter on it, put a +1/+1 counter on each creature you control that has a +1/+1 counter on it." --
+row('Slurrk: a creature with a counter dies: each of a\'s creatures with a counter gets one; others do not', (H, a, d, e, L) => {
+  const sl = H.put(a + ':Slurrk, All-Ingesting'); sl.counters = { '+1/+1': 5 }; const hg = H.put(a + ':Hill Giant'), gp = H.put(a + ':Goblin Piker'), w = H.put(a + ':Wall of Omens'), dg = H.put(d + ':Hill Giant');
+  H.G(a).addCounter(hg, '+1/+1', 1); H.G(a).addCounter(gp, '+1/+1', 1); H.G(d).addCounter(dg, '+1/+1', 1);
+  H.G(a).destroy(gp); H.settle();
+  check(L + ': Slurrk 6, Hill Giant 2', H.ctr(a + ':Slurrk, All-Ingesting') === 6 && H.ctr(a + ':Hill Giant') === 2, [H.ctr(a + ':Slurrk, All-Ingesting'), H.ctr(a + ':Hill Giant')]);
+  check(L + ': Wall (no counter) none, d\'s Giant still 1', H.ctr(a + ':Wall of Omens') === 0 && H.ctr(d + ':Hill Giant') === 1);
+  H.G(a).destroy(w); H.settle();
+  check(L + ': a creature without a counter dies: nothing', H.ctr(a + ':Hill Giant') === 2);
+  noGap(H, L);
+});
+
+// -- Curse of Clinging Webs: "Whenever a nontoken creature enchanted player controls dies, exile it and you create a 1/2 Spider with reach." --
+row('Curse of Clinging Webs on d: d\'s creature dies: exiled, a gets a Spider; e\'s and a\'s do not count', (H, a, d, e, L) => {
+  H.cast(a + ':Curse of Clinging Webs', { aim: 'player:' + d });
+  const cu = H.ref(a + ':Curse of Clinging Webs').o;
+  check(L + ': the Curse enchants d', cu && cu.enchantsPlayer === H.G(d), cu && cu.enchantsPlayer && cu.enchantsPlayer.name);
+  const dg = H.put(d + ':Hill Giant'), eg = H.put(e + ':Hill Giant'), ag = H.put(a + ':Goblin Piker');
+  H.G(e).destroy(eg); H.G(a).destroy(ag); H.settle();
+  check(L + ': no Spider yet', n(H, a, /Spider/) === 0, H.bf(a));
+  H.G(d).destroy(dg); H.settle();
+  check(L + ': d\'s Giant exiled', H.z(d, 'exile').includes('Hill Giant') && !H.z(d, 'graveyard').includes('Hill Giant'), [H.z(d, 'exile'), H.z(d, 'graveyard'), H.z(a, 'exile'), H.log(/Curse|exile/, 8)]);
+  check(L + ': one Spider for a, none for d', n(H, a, /Spider/) === 1 && n(H, d, /Spider/) === 0, H.bf(a));
+  noGap(H, L);
+});
+
+// -- Kothophed, Soul Hoarder: "Whenever a permanent owned by another player is put into a graveyard from the battlefield, you draw a card and you lose 1 life." --
+row('Kothophed: d\'s permanent to the graveyard: a draws and loses 1; a\'s own does nothing', (H, a, d, e, L) => {
+  H.put(a + ':Kothophed, Soul Hoarder'); const dg = H.put(d + ':Hill Giant'), ag = H.put(a + ':Goblin Piker');
+  const g = H.G(a), lib0 = g.you.library.length, l0 = g.you.life;
+  H.G(a).destroy(ag); H.settle();
+  check(L + ': own creature: nothing', g.you.library.length === lib0 && g.you.life === l0);
+  H.G(d).destroy(dg); H.settle();
+  check(L + ': d\'s: a draws one, loses 1', g.you.library.length === lib0 - 1 && g.you.life === l0 - 1, [lib0 - g.you.library.length, l0 - g.you.life]);
+  check(L + ': d did not draw or lose', H.G(d).you.life === 40 || H.G(d).you.life === H.G(e).you.life);
+  noGap(H, L);
+});
+
+// -- Eldrazi Repurposer: "When you cast this spell and when this creature dies, create a 0/1 Eldrazi Spawn." --
+row('Eldrazi Repurposer: a Spawn on cast and another when it dies', (H, a, d, e, L) => {
+  H.cast(a + ':Eldrazi Repurposer');
+  check(L + ': one Spawn after the cast', n(H, a, /Spawn/) === 1, H.bf(a));
+  H.G(a).destroy(H.ref(a + ':Eldrazi Repurposer').o); H.settle();
+  check(L + ': two Spawns after it dies', n(H, a, /Spawn/) === 2, H.bf(a));
+  check(L + ': none for d', n(H, d, /Spawn/) === 0);
+  noGap(H, L);
+});
+
+// -- Thrull Parasite: "{T}, Pay 2 life: Remove a counter from target nonland permanent." --
+row('Thrull Parasite: a land with a counter is never the target', (H, a, d, e, L) => {
+  H.put(a + ':Thrull Parasite'); const f = H.put(d + ':Forest'); f.counters = { charge: 1 }; const dg = H.put(d + ':Hill Giant'); H.G(d).addCounter(dg, '+1/+1', 1);
+  const r = H.activate(a + ':Thrull Parasite', 0);
+  check(L + ': activated', r === true);
+  check(L + ': the Forest keeps its counter', f.counters.charge === 1, f.counters);
+  check(L + ': the Giant lost its counter', H.ctr(d + ':Hill Giant') === 0, H.ctr(d + ':Hill Giant'));
+  check(L + ': a paid 2 life', H.G(a).you.life === 38, H.G(a).you.life);
+  noGap(H, L);
+});
+
+// -- Ancient Lumberknot (1/4): "Each creature you control with toughness greater than its power assigns combat damage equal to its toughness rather than its power." --
+row('Ancient Lumberknot: it deals 4 unblocked; a 2/1 deals 2', (H, a, d, e, L) => {
+  H.put(a + ':Ancient Lumberknot'); H.put(a + ':Goblin Piker');
+  const l0 = H.G(d).you.life;
+  H.turn(a, { attack: [[a + ':Ancient Lumberknot', d], [a + ':Goblin Piker', d]] });
+  check(L + ': d lost 6 (4 + 2)', l0 - H.G(d).you.life === 6, l0 - H.G(d).you.life);
+  noGap(H, L);
+});
+row('Ancient Lumberknot is d\'s: a\'s attackers deal their power', (H, a, d, e, L) => {
+  H.put(d + ':Ancient Lumberknot'); H.put(a + ':Goblin Piker');
+  const l0 = H.G(e).you.life;
+  H.turn(a, { attack: [[a + ':Goblin Piker', e]] });
+  check(L + ': e lost 2', l0 - H.G(e).you.life === 2, l0 - H.G(e).you.life);
+  noGap(H, L);
+});
+
+// -- The Tarrasque: "Whenever The Tarrasque attacks, it fights target creature defending player controls." --
+row('The Tarrasque attacks d: fights d\'s creature, never e\'s', (H, a, d, e, L) => {
+  H.put(a + ':The Tarrasque'); H.put(d + ':Hill Giant'); H.put(e + ':Hill Giant');
+  H.turn(a, { attack: [[a + ':The Tarrasque', d]] });
+  check(L + ': d\'s Giant died', n(H, d, /Hill Giant/) === 0, H.bf(d));
+  check(L + ': e\'s Giant lives', n(H, e, /Hill Giant/) === 1, H.bf(e));
+  noGap(H, L);
+});
+
+// -- March from the Black Gate: "When this enchantment enters and whenever an Army you control attacks, amass Orcs 1." --
+row('March from the Black Gate: amass on entering, again when the Army attacks', (H, a, d, e, L) => {
+  H.cast(a + ':March from the Black Gate');
+  const army = H.G(a).bf.find(o => o.isToken && /Army/.test(o.def.name));
+  check(L + ': an Army with one counter', !!army && (army.counters || {})['+1/+1'] === 1, H.bf(a));
+  if (army) army.sick = false;
+  H.turn(a, { attack: [[a + ':Orc Army', d]] });
+  check(L + ': two counters after it attacks', army && (army.counters || {})['+1/+1'] === 2, army && army.counters);
+  check(L + ': still one Army', H.G(a).bf.filter(o => /Army/.test(o.def.name)).length === 1);
+  noGap(H, L);
+});
+
+// -- Aang and Katara: "Whenever Aang and Katara enter or attack, create X 1/1 Allies, where X is the number of tapped artifacts and/or creatures you control." --
+row('Aang and Katara: none on entering (nothing tapped); on attacking, one per tapped creature of a (itself + a tapped Giant)', (H, a, d, e, L) => {
+  H.cast(a + ':Aang and Katara');
+  check(L + ': no Ally on entering', n(H, a, /^Ally/) === 0, H.bf(a));
+  const ak = H.ref(a + ':Aang and Katara').o; ak.sick = false;
+  const hg = H.put(a + ':Hill Giant'), dg = H.put(d + ':Hill Giant'); dg.tapped = true; H.G(d).dirty();
+  H.turn(a, { main1: () => { hg.tapped = true; H.G(a).dirty(); }, attack: [[a + ':Aang and Katara', d]] });
+  check(L + ': two Allies', n(H, a, /^Ally/) === 2, H.bf(a));
   noGap(H, L);
 });
 

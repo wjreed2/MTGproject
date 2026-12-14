@@ -41,8 +41,8 @@
  * readRow(row) reads an inventory row (tools/p11/inventory.js) the same way, for the catalogue counts.
  */
 
-const WORD_NUM = { a: 1, an: 1, one: 1, another: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20 };
-const N = '(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|x|\\d+)';
+const WORD_NUM = { a: 1, an: 1, one: 1, another: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50 };
+const N = '(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|x|\\d+)';
 const num = w => { w = String(w || '').toLowerCase(); return w === 'x' ? 'x' : WORD_NUM[w] || (/^\d+$/.test(w) ? +w : null); };
 
 const COLOURS = ['white', 'blue', 'black', 'red', 'green'];
@@ -347,6 +347,8 @@ function readWith(a, line, selfName) {
       // Own name for "this": "Exile Karn's Sylex", "Sacrifice Mount Doom and a legendary artifact".
       let o = other.toLowerCase();
       if (nm) for (const x of [nm, first]) if (x && o.includes(x)) o = o.split(x).join('this permanent');
+      // T218: a name's short form before "the"/"of" as the object of exile / sacrifice ("Exile Balthor", Balthor the Defiled)
+      { const short = nm.split(/,| the | of /)[0].trim(); if (short.length > 3 && short !== nm) o = o.replace(new RegExp('\\b(exile|sacrifice) ' + short.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=,|$| and )', 'g'), '$1 this permanent'); }
       const pieces = o.split(/,\s*(?:and\s+)?|\s+and\s+(?=(?:sacrifice|exile|tap|untap|discard|pay|put|remove|return|reveal|mill)\b)/).map(x => x.trim()).filter(Boolean);
       for (let p of pieces) {
         // (P11c) the data splits "Discard a creature card" into discard: 1 and the words "a creature card" (Tortured Existence,

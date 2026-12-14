@@ -182,6 +182,9 @@ function classify(e, rd, w, at, def, a) {
   // T97: "exile it with a hit counter on it" (Mari, the Killing Quill): the counter is the data's put_counter after this effect
   { const ct = / with an? ([a-z+\/-]+) counter on it$/.exec(w), L = ct && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
     if (ct && nx && nx.op === 'put_counter' && lc(nx.counter_kind || (nx.rd && nx.rd.kind) || '') === ct[1]) w = w.slice(0, ct.index); }
+  // T218: "exile it and you create a <token>" (Curse of Clinging Webs) with no words of its own: the token is the next effect's
+  { const m2 = / and (?:you )?create an? [^.]*\btoken\b[^.]*$/.exec(w), L = m2 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
+    if (m2 && nx && nx.op === 'create_token') w = w.slice(0, m2.index); }
   if (/^(?:you may )?exile (?:it|that card|that creature)(?: from (?:your|its owner'?s|their) graveyard)?$/.test(w) && from !== 'library' && from !== 'hand' && from !== 'stack') {
     if (f.or_self) return set('it', { it: 'self', alsoBattlefield: true });
     // T189: a trigger about this permanent alone ("When this permanent is put into a graveyard from the battlefield, exile it"):

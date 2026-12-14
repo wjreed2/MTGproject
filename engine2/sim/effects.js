@@ -4510,7 +4510,7 @@ const OPS = {
     if (rd.from === 'target') {
       const tf = e.target && e.target.object;
       const picks = chosen(g, e, ctx, () => {
-        const f = Object.assign({}, tf || {}, { controller: (tf && tf.controller) || null, up_to: null, text: null });
+        const f = Object.assign({}, tf || {}, { controller: (tf && tf.controller) || null, up_to: null, text: tf && tf.text && !require('./read/filter').qualifierUnread(tf) ? tf.text : null });   // (T218: \"nonland\" was dropped, Thrull Parasite)
         const cands = g.bf.concat(g.foreignBf()).filter(o => (!tf || tf.controller !== 'opp' || g.isForeign(o)) && (!tf || tf.controller !== 'you' || !g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, ctx));
         if (!cands.length) return [];
         if (rd.form === 'kind') { const best = cands.filter(o => ((o.counters || {})[kind] || 0) > 0); const pool = best.length ? best : cands; const pick = kind === '-1/-1' || kind === 'stun' ? (pool.find(o => !g.isForeign(o)) || pool[0]) : (pool.find(o => g.isForeign(o)) || pool[0]); const ch = g.pilot.chooseCounterRemoval ? g.pilot.chooseCounterRemoval(g, pool, ctx.src) : pick; return [cands.includes(ch) ? ch : pick]; }
@@ -10761,6 +10761,7 @@ function dealDamage(g, e, ctx) {
   const rd = dmgRead(e, ctx);
   if (rd.form === 'excess') return !!ctx.dmgDid;   // dealt by the damage effect before it (what it did is what this did)
   if (rd.form === 'part') return !!ctx.dmgDid;
+  if (rd.form === 'by') return false;   // T218: another part plays these words (Game#combatPower)
   if (rd.unread) return skip(g, ctx, 'damage not read: ' + rd.unread);
   if (rd.form === 'replace') {
     // a spell's or ability's "If a source you control would deal damage this turn, it deals double that damage instead"

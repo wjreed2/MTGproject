@@ -1086,6 +1086,7 @@ function printed(def) {
     // Platinum Emperion: "Your life total can't change." (Game#lifeFrozen, 119.7-119.8)
     lifeFixed: !!def.isPermanent && /(?:^|\n|\. )your life total can'?t change\.?(?:\n|$| \()/i.test(staticLines(noQuotes)),
     byToughness: /(each creature you control|each creature) assigns combat damage equal to its toughness rather than its power/i.test(text),
+    byToughnessGt: /each creature you control with toughness greater than its power assigns combat damage equal to its toughness rather than its power/i.test(text) || undefined,
     selfByToughness: /^this creature assigns combat damage equal to its toughness rather than its power/im.test(text),
     anyByToughness: /assigns combat damage equal to its toughness/i.test(text),
     defAttack: /creatures you control can attack as though they didn'?t have defender/i.test(text),
