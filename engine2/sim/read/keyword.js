@@ -1256,6 +1256,10 @@ function tokenForms(name, s, def) {
     if (!out.length && g && def && tokenAbilityHas(def, x => x.effects && x.effects.some(e => e && e.op === 'grant_ability' && String(e.text || '').toLowerCase().replace(/\.$/, '') === g[1].replace(/\.$/, '')))) out.push('grant'); }
   // T190: "Foods you control have all activated abilities of all creature cards exiled with this creature" (Hazel's Brewmaster): the
   // holders of an inherit (read/grant_ability.js inheritOf holders.sub), only where that reading holds
+  // T213: "Clues you control have exalted." (Merchant of Truth): a keyword grant to the group, only where the card data holds that
+  // grant to permanents of the kind and read/grant_keyword.js reads it (form plain)
+  { const g = new RegExp('^' + N + ' you control have ([a-z ,]+)\\.?$').exec(s);
+    if (!out.length && g && def && tokenAbilityHas(def, x => x.effects && x.effects.some(e => e && e.op === 'grant_keyword' && e.rd && !e.rd.unread && e.rd.form === 'plain' && g[1].includes(String(e.rd.kw || '-')) && ((x.applies_to && x.applies_to.controller === 'you' && x.applies_to.sub) || (e.target && e.target.object && e.target.object.sub) || []).some(u => String(u).toLowerCase() === noun)))) out.push('grant'); }
   if (!out.length && new RegExp('^' + N + ' you control have all activated abilities of ').test(s) && def && def.inherits && def.inherits.holders && def.inherits.holders.sub === noun) out.push('grant');
   { const c = new RegExp('^(tap (?:a|an|one|two|three|four|five|x|\\d+) untapped ' + N + ' you control): ').exec(s);
     if (!out.length && c && def && tokenAbilityHas(def, x => x.cost && String(x.cost.other || '').toLowerCase() === c[1])) out.push('cost_tap'); }
