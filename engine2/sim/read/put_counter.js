@@ -211,6 +211,10 @@ function read(e, a, def, where, ptext, prev) {
   let obj = (e.target && e.target.object) || null;
   const formula = lc(e.n && e.n.formula);
   where = where || (a && a.kind === 'replacement' ? 'replacement' : '');
+  // T262: "Tap one or two target creatures an opponent controls. Put a stun counter on each of them." (Succumb to the Cold): the
+  // data gave the counter its own target, so a second, different pick was made. "Each of them" / "those creatures" are the
+  // previous effect's targets (608.2b: only those still legal), no target of its own.
+  if (prev && /^(?:tap|untap|put_counter)$/.test(prev.op) && prev.target && prev.target.n_targets && e.target && e.target.n_targets && /\bon (?:each of )?(?:them|those (?:creatures|permanents))$/.test(t)) rd.onPrev = true;
   // T181: "When you next cast a creature spell this turn, that creature enters with two additional +1/+1 counters on it" (Yuna,
   // Grand Summoner's mana ability, Summon: Fenrir, Kumano Faces Kakkazan): a delayed trigger on your next spell of that kind this
   // turn (603.7); the spell is marked and enters with them (effects.js put_counter, Game#cast nextCastCounters, Game#_entered)
