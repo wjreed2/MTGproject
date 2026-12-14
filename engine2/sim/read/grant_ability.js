@@ -449,6 +449,18 @@ function staticOf(a, e, def) {
       if (units) return { kind: 'grant_mana', filter, attached, tap, sac: !!m[2], any: k !== 'fixed', anyColour: k === 'any', oneColour: !!rd.oneColour, units, n };
       return null;
     }
+    // T305: 'Enchanted land has "{T}: Create a 5/5 green Beast creature token with trample."' with the token on the grant itself
+    // and no effect under it (Spawning Grounds): the one token its words name, made by the create_token part
+    let sub = e.sub;
+    if (!(sub && sub.length) && !m[2] && e.token && e.token.name && /^create an? [^,;.]+? tokens?(?: with [a-z]+(?:(?:,| and) [a-z]+)*)?$/.test(m[3].trim()) && !/\btokens\b/.test(m[3])) {
+      sub = [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: e.token, target: { who: 'you' }, text: m[3].trim() }];
+    }
+    if (!m[2] && sub && sub.length && sub !== e.sub) {
+      const ab = { kind: 'activated', cost: Object.assign({}, mana ? { mana } : {}, tap ? { tap: true } : {}), effects: sub, text: quoted(e.text || a.text) };
+      const ra = RA.read(ab, null);
+      if (!ra || ra.unread || ra.elsewhere) return null;
+      return { kind: 'grant_activated', filter, attached, cost: ab.cost, a: ab, effects: sub, text: e.text || a.text };
+    }
     if (!m[2] && e.sub && e.sub.length) {
       const ab = { kind: 'activated', cost: Object.assign({}, mana ? { mana } : {}, tap ? { tap: true } : {}), effects: e.sub, text: quoted(e.text || a.text) };
       const ra = RA.read(ab, null);
@@ -512,6 +524,9 @@ function combatKws(text) {
 // a turn trigger's head whose whose-ness is in the words: whose events it hears (Game#_emit controller_scope)
 // T30: "whenever a Kraken, Leviathan, Merfolk, Octopus, or Serpent attacks": any player's creature of those kinds (no "you control")
 const ATTACK_HEAD = /^whenever an? [a-z]+(?:, [a-z]+)*,? (?:or [a-z]+ )?attacks,/i;
+// T305: "Until end of turn, whenever a creature an opponent controls blocks, …" (Benefactor's Draught): the opponents' blockers,
+// heard by the player's temporary trigger (controller_scope 'opponent'; read/trigger_block.js reads the head)
+const OPP_BLOCK_HEAD = /^whenever a creature an opponent controls blocks, /i;
 const SCOPE_HEAD = /^whenever (a player|an opponent|a creature an opponent controls|you) /i;
 /** "Creatures you control get +N/+N[ and have <keyword>[ and <keyword>]]." → the pump and keyword effects, or null. */
 function groupStatic(words) {
@@ -704,7 +719,7 @@ function formOf(a, e, def) {
     let m = /^(until end of turn|this turn|until your next turn),? (whenever .+)$/i.exec(t0) || /^(whenever [^,]+?) this turn(, .+)$/i.exec(t0);
     // the duration only in the ability's words ("II, III — Until end of turn, whenever a Kraken … attacks, draw a card.", Summon:
     // Leviathan; the effect's words begin at "whenever")
-    if (!m && /^whenever /i.test(t0) && e.duration === 'eot') { const lw = new RegExp('(until end of turn|this turn|until your next turn),? ' + t0.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').exec(at); if (lw && ((SCOPE_HEAD.test(t0) && !OBJECT_EVENTS[gr.event]) || (gr.event === 'attack' && ATTACK_HEAD.test(t0)))) m = [t0, lw[1], t0]; }   // T30: an emblem hears attacks (Game#_emit rdA)   // T30: attack triggers are heard by an emblem (Game#_emit rdA)   // (block and combat events: Game#dispatchBlocks / damage batches, which an emblem is not heard by)
+    if (!m && /^whenever /i.test(t0) && e.duration === 'eot') { const lw = new RegExp('(until end of turn|this turn|until your next turn),? ' + t0.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').exec(at); if (lw && ((SCOPE_HEAD.test(t0) && (!OBJECT_EVENTS[gr.event] || OPP_BLOCK_HEAD.test(t0))) || (gr.event === 'attack' && ATTACK_HEAD.test(t0)))) m = [t0, lw[1], t0]; }   // T30: an emblem hears attacks (Game#_emit rdA)   // T30: attack triggers are heard by an emblem (Game#_emit rdA)   // (block and combat events: Game#dispatchBlocks / damage batches, which an emblem is not heard by)
     if (m) {
       const lead = /^whenever/i.test(m[1]) ? null : lc(m[1]), head = lead ? m[2] : m[1] + m[2];
       const hd = head.split(',')[0];
