@@ -394,6 +394,13 @@ function classify(e, rd, w, at, def, a) {
       const q = rd.keepText ? require('./filter').qualifierUnread(Object.assign({}, f, { text: rd.keepText })) : null;
       if (q) { rd.unread = 'qualifier: ' + q; return set('unread'); }
       rd.ownQual = true; } }
+  // T309: "Exile target creature and all other creatures its controller controls with the same name as that creature"
+  // (Declaration in Stone) / "… and all other creatures with the same name as that creature" (Sever the Bloodline): the
+  // target, then every other permanent of that kind with its name as it last existed (608.2h), that controller's or anyone's
+  // (effects.js exile rd.sameName 'ctl' | 'all'). Any other "and all other …" tail is not read (it used to be dropped).
+  { const m = /^exile target ([a-z]+) and all other ([a-z]+?)s? (its controller controls )?with the same name as that ([a-z]+)$/.exec(w);
+    if (m && m[1] === m[2] && m[1] === m[4] && !f.all) return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: false, thatPlayer: false, xTargets: false, sameName: m[3] ? 'ctl' : 'all', sameKind: m[1] });
+    if (/^(?:you may )?exile target [^.]* and all other\b/.test(w)) { rd.unread = w; return set('unread'); } }
   // permanents on the battlefield
   const blinkWords = /\breturn (?:it|that card|those cards|them|the exiled cards?)\b[^.]*\bto the battlefield\b/.test(w);
   const anaphor = /^(?:you may )?exile (?:that creature|that land|that artifact|that enchantment|that permanent)\b/.test(w) ? 'that' : /^(?:you may )?exile (?:it|them)\b/.test(w) ? 'it' : null;
