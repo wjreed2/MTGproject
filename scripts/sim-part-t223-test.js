@@ -12,6 +12,12 @@
 //  - read/trigger_cast_spell.js: "a spell during your turn other than your first spell that turn" (Geralf, the Fleshwright);
 //    read/amount.js + filter.js turn tally 'entered': "for each other Zombie that entered the battlefield under your control this turn".
 //  - read/trigger_cast_spell.js condRestated: "first spell you cast with {X} in its mana cost each turn" restates Zimone's head.
+//  - read/branch.js first_tap: "if it's the first time that creature has become tapped this turn" (Captain America, Living Legend):
+//    Game#tappedNow counts each permanent's taps this turn. Also read/branch.js "if you drew two or more cards this turn", "if you
+//    sacrificed three or more Clues this turn" (turnLog 'sac').
+//  - cards.js isVehicle: a Vehicle with no crew keyword is a creature only by its own words (Weatherlight Compleated's four phyresis
+//    counters, Phantom Train's activation): before, Game#isCreature asked only "crewed this turn" and it could never be one, and the
+//    load audit called it "never crewed".
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e.
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -148,6 +154,53 @@ row('Zimone: the first {X} spell each turn gives two counters, the second none, 
   H.cast(a + ':Opt'); check(L + ': non-X spell: none', H.ctr(a + ':Zimone, Infinite Analyst') === 0, H.ctr(a + ':Zimone, Infinite Analyst'));
   H.cast(a + ':Blaze', { x: 1, aim: 'player:' + d }); check(L + ': first X spell: two', H.ctr(a + ':Zimone, Infinite Analyst') === 2, H.ctr(a + ':Zimone, Infinite Analyst'));
   H.cast(a + ':Chalice of the Void', { x: 0 }); check(L + ': second X spell: none more', H.ctr(a + ':Zimone, Infinite Analyst') === 2, H.ctr(a + ':Zimone, Infinite Analyst'));
+});
+
+// -- Captain America, Living Legend: "Whenever a creature you control becomes tapped during your turn, if it's the first time that
+//    creature has become tapped this turn, untap it." --
+row('Captain America: an attacker tapped the first time on your turn untaps; tapped again it stays tapped', (H, a, d, e, L) => {
+  H.put(a + ':Captain America, Living Legend'); H.put(a + ':Hill Giant');
+  H.turn(a, { attack: [[a + ':Hill Giant', d]] });
+  const hg = H.ref(a + ':Hill Giant').o;
+  check(L + ': Hill Giant attacked', H.log(/Hill Giant/, 40).some(x => /attack|damage/.test(x)), H.log(/Hill Giant/, 10));
+  check(L + ': untapped after its first tap', hg && !hg.tapped, H.bf(a));
+  const g = H.G(a); H.t.active = g; hg.tapped = true; g.tappedNow(hg); H.settle();
+  check(L + ': second tap this turn stays', hg.tapped, H.bf(a));
+  noGap(H, L);
+});
+row('Captain America: a creature of yours tapped during another player\'s turn stays tapped', (H, a, d, e, L) => {
+  H.put(a + ':Captain America, Living Legend'); const hg = H.put(a + ':Hill Giant');
+  const g = H.G(a); H.t.active = H.G(d); hg.tapped = true; g.tappedNow(hg); H.settle();
+  check(L + ': stays tapped', hg.tapped, H.bf(a));
+  noGap(H, L);
+});
+
+// -- Weatherlight Compleated: "As long as it has four or more phyresis counters on it, it's a Phyrexian creature in addition to its
+//    other types. Whenever a creature you control dies, put a phyresis counter on it. Then draw a card if it has seven or more
+//    phyresis counters on it. If it doesn't, scry 1." --
+row('Weatherlight Compleated: a creature of yours dying adds a counter; at four it is a 5/5 Phyrexian creature; at seven it draws', (H, a, d, e, L) => {
+  const w = H.put(a + ':Weatherlight Compleated'); const g = H.G(a);
+  check(L + ': not a creature with no counters', !g.isCreature(w));
+  const die = nm => { const o = H.put(a + ':' + nm); g.move(o, 'graveyard'); H.settle(); };
+  die('Hill Giant');
+  check(L + ': one phyresis counter', H.ctr(a + ':Weatherlight Compleated', 'phyresis') === 1, w.counters);
+  w.counters.phyresis = 4; g.dirty && g.dirty();
+  check(L + ': a creature at four', g.isCreature(w) && H.pt(a + ':Weatherlight Compleated') === '5/5', H.pt(a + ':Weatherlight Compleated'));
+  check(L + ': Phyrexian', require('../engine2/sim/filter').hasSub(g, w, 'phyrexian'));
+  const h0 = H.z(a, 'hand').length; die('Llanowar Elves');
+  check(L + ': five counters, no draw (scry instead)', w.counters.phyresis === 5 && H.z(a, 'hand').length === h0, [w.counters, H.z(a, 'hand').length - h0]);
+  w.counters.phyresis = 6; die('Captain America, Living Legend');
+  check(L + ': seventh counter draws a card', w.counters.phyresis === 7 && H.z(a, 'hand').length === h0 + 1, [w.counters, H.z(a, 'hand').length - h0]);
+  check(L + ': an opponent\'s creature dying adds none', (H.G(d).move(H.put(d + ':Hill Giant'), 'graveyard'), H.settle(), w.counters.phyresis === 7), w.counters);
+  noGap(H, L);
+});
+row('Phantom Train: sacrificing another artifact or creature gives a counter and makes it a creature until end of turn', (H, a, d, e, L) => {
+  const t = H.put(a + ':Phantom Train'); const g = H.G(a); H.put(a + ':Hill Giant'); H.t.active = g;   // (its own turn: "until end of turn")
+  check(L + ': not a creature', !g.isCreature(t));
+  check(L + ': activated', H.activate(a + ':Phantom Train', 0) === true);
+  check(L + ': Hill Giant sacrificed', H.z(a, 'graveyard').includes('Hill Giant'), H.z(a, 'graveyard'));
+  check(L + ': a 5/5 creature', g.isCreature(t) && H.pt(a + ':Phantom Train') === '5/5', H.pt(a + ':Phantom Train'));
+  noGap(H, L);
 });
 
 console.log(`sim-part-t223: ${passed} passed, ${failed} failed`);

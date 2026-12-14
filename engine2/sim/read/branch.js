@@ -668,7 +668,12 @@ const READ_TAIL = [
   // cards this turn" (Even the Score, Runeflare Trap), "if an opponent cast two or more spells this turn" (Ertai's Scorn)
   [/^if an opponent (?:has drawn|drew) (\w+) or more cards this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'opp_drawn', n: num(m[1]) })],
   [/^if an opponent (?:has )?cast (\w+) or more spells this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'opp_spells', n: num(m[1]) })],
-  [/^(?:if|as long as) you'?ve drawn (\w+) or more cards this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'drawn', n: num(m[1]) })],
+  [/^(?:if|as long as) you(?:'?ve drawn| have drawn| drew) (\w+) or more cards this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'drawn', n: num(m[1]) })],   // (T223: "if you drew two or more cards this turn", Archmage Ascension)
+  // T223: "if it's the first time that creature has become tapped this turn" (Captain America, Living Legend: Game#tappedNow keeps
+  // each permanent's taps this turn, o.tapN / o.tapT); "if you sacrificed three or more Clues this turn" (Havengul Laboratory:
+  // turnLog 'sac', a subtype or card type)
+  [/^if it'?s the first time (?:that creature|that permanent|it) has become tapped this turn$/, () => ({ k: 'turn', what: 'first_tap' })],
+  [/^if you(?:'ve)? sacrificed (\w+) or more ([a-z]+?)s? this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'sac_n', n: num(m[1]), noun: m[2] })],
   [/^if you'?ve discarded a card this turn$/, () => ({ k: 'turn', what: 'you_discarded' })],
   [/^if another creature died this turn$/, () => ({ k: 'turn', what: 'died', n: 1 })],
   [/^if you'?ve cast another instant or sorcery spell this turn$/, () => ({ k: 'turn', what: 'inst_sorc', n: 1, other: true })],

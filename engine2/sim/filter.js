@@ -1867,6 +1867,8 @@ function evalRd(g, rd, ctx, src) {
         case 'died_yours': return g.diedKey === g.dmgKey() ? true : (g.diedThisTurn || 0) > 0;
         case 'land_played': { const did = (g.you.landsPlayed || 0) > 0 && (!g.table || g.table.active === g); return rd.neg ? !did : did; }
         case 'drawn': return (g.you.drawnThisTurn || 0) >= rd.n;
+        case 'first_tap': { const o = itOf(g, ctx, src); if (!o) return undefined; const k = g.table ? g.table.turnId() : g.turnKey; return o.tapT === k && o.tapN === 1; }   // T223
+        case 'sac_n': return g.turnLog('sac').filter(x => (x.types || []).includes(rd.noun) || (x.def && (x.def.subLc || []).includes(rd.noun))).length >= rd.n;   // T223
         case 'opp_drawn': return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => (h.you.drawnThisTurn || 0) >= rd.n);   // T107
         case 'opp_spells': return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => (h.you.spellsThisTurn || 0) >= rd.n);   // T107
         case 'you_discarded': return g.table ? g.table.discardKey === g.table.turnId() && g.table.discarders.has(g.seat) : g.discardKey === g.turnKey;

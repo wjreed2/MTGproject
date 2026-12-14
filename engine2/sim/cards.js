@@ -793,7 +793,10 @@ function finishDef(def) {
   if (def.keywords.has('devoid') && require('./read/keyword').kw1(def, 'devoid')) def.colors = [];
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
   def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; def.ninjutsu = null;
-  def.isVehicle = def.subtypes.includes('Vehicle') && !def.types.has('creature');
+  // T223: a Vehicle is a creature only while crewed (Game#isCreature) when it HAS crew (702.122); one with no crew keyword becomes a
+  // creature only by its own words (Weatherlight Compleated's phyresis counters, Phantom Train, Honeymoon Hearse): a plain artifact
+  // to the engine, its change_type making it a creature (before, it was "never crewed" and could never be one)
+  def.isVehicle = def.subtypes.includes('Vehicle') && !def.types.has('creature') && !!(def.keywords && def.keywords.has && def.keywords.has('crew'));
   def.inherits = null;   // "… has all activated abilities of …": read by read/grant_ability.js inheritOf (P24b)
   def.isPlaneswalker = def.types.has('planeswalker');
   { const rc = def.isVehicle && def.keywords.has('crew') ? require('./read/keyword').kw1(def, 'crew') : null; def.crew = rc ? rc.param || null : null; }   // P51: read/keyword.js rdKw.crew
