@@ -9705,7 +9705,11 @@ function putBack0(g, o, owner, rd, ctx, extra) {
     if (!cs.length) return null;
     return (ctl.pilot.chooseCreatures(ctl, cs, 1, 'attach', ctx) || []).find(x => cs.includes(x)) || cs[0];
   })() : undefined;
-  const hostOf = rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : yoursHost !== undefined ? yoursHost : thatHost;
+  // T313 (Forum Filibuster): "… attached to that token": the token the step before made (ctx.thatToken, set by gyReturn); gone: an
+  // Aura stays (303.4f), an Equipment enters unattached
+  const tokHost = rd.attachedTo === 'that token' ? (ctx.thatToken && ctx.thatToken.zone === 'battlefield' ? ctx.thatToken : null) : undefined;
+  if (tokHost !== undefined && tokHost && o.def.isAura && ctl.enchantOk(Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' }), tokHost, { untargeted: true }) !== true) { g.note(`    ${o.def.name} can't enchant ${tokHost.def.name}: it stays in the graveyard (303.4f)`); return null; }
+  const hostOf = tokHost !== undefined ? tokHost : rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : yoursHost !== undefined ? yoursHost : thatHost;
   if (thatHost !== undefined && o.def.isAura && thatHost && (ctl.enchantOk(Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' }), thatHost, { untargeted: true }) !== true)) { g.note(`    ${o.def.name} can't enchant ${thatHost.def.name}: it stays in the graveyard (303.4f)`); return null; }
   if (thatHost === null && !o.def.isAura) { g.note(`    ${o.def.name}: the creature is gone, it is not returned attached`); }
   if (o.def.isAura && hostOf !== undefined) {
@@ -9732,6 +9736,9 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   let p = o, h = owner;
   if (ctl !== owner) { p = g.borrow(owner, o, 'quiet'); if (!p) return null; h = g; }
   if (rd.faceDownForest) h.putFaceDown(p, 'forest');
+  // T313 (Deathmist Raptor): "face up or face down": face down only with a way to turn it up (morph / megamorph / disguise); its
+  // controller chooses (the person is asked: live/human.js chooseNamedMode)
+  if (rd.faceUpOrDown && !p.faceDown) { const m = h.morphInfo(p.def); if (m) { const pk = h.pilot.chooseNamedMode ? h.pilot.chooseNamedMode(h, p, ['face up', 'face down']) : 'face up'; if (pk === 'face down') { const nm0 = p.def.name; h.putFaceDown(p, m.kind); g.note(`    ${nm0} returns face down`); } } }
   if (landHost) {
     const d = p.def, key = '_landAura:' + rd.landAura.type;
     p.def = d[key] || (d[key] = Object.assign(Object.create(d), { types: new Set(['enchantment']), isCreature: false, isLand: false, isArtifact: false, isAura: true, auraNeedsHost: true,
@@ -9784,6 +9791,9 @@ function gyReturn(g, e, ctx) {
 
   if (!rd || rd.form === 'unread' || !rd.form) return skip(g, ctx, 'graveyard return not read: ' + String((rd && rd.unread) || e.text || '').slice(0, 100));
   if (rd.form === 'by') return false;
+  // T313: "you may" the data cut off the effect's words (read/reanimate.js rd.mayLost): asked here, once, as it resolves
+  if (rd.mayLost && !ctx.announcing && ctx.mayAsked !== e) { const M = { who: 'you', gates: 'effect', words: 'you may ' + rd.own, verb: 'return' }; ctx.mayAsked = e; const yes = g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, M.words) : g.pilot.chooseOptional ? !!g.pilot.chooseOptional(g, ctx, M, e) : true; if (!yes) return false; }
+  if (rd.attachedTo === 'that token' && !ctx.announcing) ctx.thatToken = [].concat(ctx.last || []).find(o => o && o.isToken) || null;   // T313 (putBack0)
   const where = rd.to === 'battlefield' ? 'battlefield' : rd.to === 'hand' ? 'hand' : 'library';
   const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
   if (rd.to === 'battlefield' && !(f.types && f.types.length) && !f.sub && rd.form === 'pick') f.types = ['permanent'];
@@ -9824,6 +9834,20 @@ function gyReturn(g, e, ctx) {
       // T226 (Drana): only the defending player chooses, one nonlegendary creature card
       if (rd.oppChoose === 'defending') { pinDefending(g, ctx); for (let i = left.length - 1; i >= 0; i--) if (rd.nonLegendary && left[i].def.isLegendary) left.splice(i, 1); }
       const choosers = rd.oppChoose === 'defending' ? (ctx.defending ? [{ game: ctx.defending }] : []) : g.table ? g.livingOpps() : [];
+      // T313 (Dredge the Mire): each opponent chooses one from THEIR OWN graveyard; it comes under your control
+      if (rd.oppChoose === 'own') {
+        const ff = Object.assign({}, f || {}, { zone: null, controller: null }), took = [];
+        for (const p of choosers) {
+          const h = p.game, cs = h.you.graveyard.filter(o => !o.isToken && F.matches(h, ff, o, ctx.src));
+          if (!cs.length) continue;
+          const c = (h.pilot.chooseCards(h, cs.slice(), 1, 'gift') || []).find(x => cs.includes(x)) || cs[0];
+          g.note(`    ${h.name} chooses ${c.def.name}`); took.push({ h, c });
+        }
+        ctx.last = [];
+        for (const { h, c } of took) { const q = putBack(g, c, h, Object.assign({}, rd, { control: 'you' }), ctx); if (q) ctx.last.push(q); }
+        if (ctx.last.length) g.note(`    return ${ctx.last.map(o => o.def.name).join(', ')} → battlefield under ${g.name}'s control`);
+        return ctx.last.length > 0;
+      }
       for (const p of choosers) {
         if (!left.length) break;
         const h = p.game, c = (h.pilot.chooseCards(h, left.slice(), 1, 'gift') || [])[0];
@@ -9985,7 +10009,10 @@ function gyReturn(g, e, ctx) {
       // trigger's creature), else the cards the step before it found (milled / exiled this way), if still in the graveyard.
       if (ctx.announcing) return false;
       const lp = lastPick(ctx);
-      let its = ctx.chosen ? [ctx.chosen] : ctx.evt && ctx.evt.obj && ctx.evt.obj.zone !== 'gone' ? [ctx.evt.obj] : ctx.evt && ctx.evt.obj && ctx.evt.obj.ownerCard ? [ctx.evt.obj.ownerCard.card] : rd.form === 'chosen' ? [] : lp && lp.zone === 'graveyard' ? [lp] : [].concat(ctx.milled || ctx.last || []);
+      // T313 (Heart-Shaped Herb): "You may sacrifice a creature. If you do, return that card …": the card the sacrifice just before put
+      // into a graveyard (a borrowed creature's own card, in its owner's graveyard)
+      const sacd = !ctx.chosen && ctx.prevEff && ctx.prevEff.op === 'sacrifice_forced' && (ctx.sacrificedAll || []).length ? ctx.sacrificedAll.map(o => (o.zone === 'gone' && o.ownerCard ? o.ownerCard.card : o)) : null;
+      let its = ctx.chosen ? [ctx.chosen] : sacd ? sacd : ctx.evt && ctx.evt.obj && ctx.evt.obj.zone !== 'gone' ? [ctx.evt.obj] : ctx.evt && ctx.evt.obj && ctx.evt.obj.ownerCard ? [ctx.evt.obj.ownerCard.card] : rd.form === 'chosen' ? [] : lp && lp.zone === 'graveyard' ? [lp] : [].concat(ctx.milled || ctx.last || []);
       its = its.filter(o => o && o.zone === 'graveyard' && !o.isToken);
       // P27: the card that died is found only while it is the same object (400.7): it may have left the graveyard and come back
       its = its.filter(o => !(ctx.evt && o === ctx.evt.obj && ctx.evt.objMoves != null && o.moves !== ctx.evt.objMoves));
@@ -10040,13 +10067,18 @@ function gyReturn(g, e, ctx) {
       for (const o of ps) picked.push({ h, o });
     }
     ctx.last = [];
-    for (const { h, o } of picked) { const p = putBack(h, o, h, Object.assign({}, rd, { control: 'owner' }), ctx); if (p) { ctx.last.push(p); g.note(`    ${h.name} returns ${o.def.name} → ${where}`); } }
+    const did = new Set();
+    for (const { h, o } of picked) { const p = putBack(h, o, h, Object.assign({}, rd, { control: 'owner' }), ctx); if (p) { ctx.last.push(p); did.add(h); g.note(`    ${h.name} returns ${o.def.name} → ${where}`); } }
+    // T313 (Tempt with Immortality): a tempting offer: the opponents who took it (read/repeat_for_each.js 'tempted' counts them)
+    if (rd.who === 'each_opponent') ctx.tempted = [...did].filter(h => h !== g).length;
     return ctx.last.length > 0;
   }
   // whose graveyards
   const seats = rd.form === 'aura' || rd.from === 'any' ? [g].concat(g.table ? g.livingOpps().map(p => p.game) : [])
     : rd.from === 'opp' ? (g.table ? g.livingOpps().map(p => p.game) : [])
     : rd.from === 'that' ? [((ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (ctx.tpNow && ctx.tpNow.game) || (g.thatOpp && g.thatOpp.game) || null)].filter(Boolean)
+    : rd.from === 'tp' ? [ctx.tpNow ? (ctx.tpNow.self ? g : ctx.tpNow.opp && !ctx.tpNow.opp.dead && ctx.tpNow.opp.game) : null].filter(Boolean)   // T313 (Tariel): the target player's
+    : rd.from === 'evtOwner' ? [(() => { const ev = ctx.evt && ctx.evt.obj; return ev ? (ev.ownerCard ? ev.ownerCard.h : holderOf(g, ev) || ev.home || null) : null; })()].filter(h => h && !h.eliminated)   // T313 (Reincarnation): the dead creature's owner's
     : [g];
   let pool;
   if (rd.form === 'aura') pool = ctx.src && ctx.src.enchantsCard ? (ctx.src.enchantsCard.zone === 'graveyard' ? [ctx.src.enchantsCard] : []) : [].concat(...seats.map(h => h.you.graveyard));
@@ -10080,7 +10112,7 @@ function gyReturn(g, e, ctx) {
     if (rd.all) return cands.slice();
     // T103 (Afterlife from the Loam): up to rd.perSeat targets in EACH player's graveyard, of rd.perSeatType (the target's words,
     // "creature card in that player's graveyard", are these two fields: ff drops the text); each graveyard its own choice
-    if (rd.perSeat) return [].concat(...seats.map(h => { const c = cands.filter(o => h.you.graveyard.includes(o) && (!rd.perSeatType || o.def.types.has(rd.perSeatType))); return c.length ? ((g.pilot.chooseUpTo || g.pilot.chooseCards).call(g.pilot, g, c, Math.min(rd.perSeat, c.length), where) || []).filter(o => c.includes(o)).slice(0, rd.perSeat) : []; }));
+    if (rd.perSeat) return [].concat(...seats.map(h => { const c = cands.filter(o => h.you.graveyard.includes(o) && (!rd.perSeatType || o.def.types.has(rd.perSeatType))); return c.length ? ((!rd.perSeatAll && g.pilot.chooseUpTo || g.pilot.chooseCards).call(g.pilot, g, c, Math.min(rd.perSeat, c.length), where) || []).filter(o => c.includes(o)).slice(0, rd.perSeat) : []; }));
     const k = Math.min(n, cands.length);
     // T126: "Target player returns a creature card from their graveyard to their hand" (Obscura Confluence, Donnie & April): that
     // player chooses the card (it is not targeted, 115.1), from their own graveyard; the person is asked when it is theirs
@@ -10102,12 +10134,16 @@ function gyReturn(g, e, ctx) {
   let picks = rd.targeted ? chosen(g, e, ctx, choose) : rd.random ? randomPick(g, cands, Math.min(n, cands.length)) : choose();
   if (ctx.announcing) return false;
   picks = (picks || []).filter(o => o && o.zone === 'graveyard');
+  // T313 (Sinister Waltz): N of the (still legal) targets at random; the others to the bottom of their owner's library (rd.restBottom)
+  if (rd.randomOf) { const back = randomPick(g, picks, Math.min(rd.randomOf, picks.length)), rest = picks.filter(o => !back.includes(o));
+    if (rd.restBottom) for (const o of rest) { const h = holderOf(g, o); if (h) { h.move(o, 'library', { bottom: true }); g.note(`    ${o.def.name} → the bottom of ${h.name}'s library`); } }
+    picks = back; }
   const withK = rd.to === 'battlefield' ? withCountersOf(g, ctx, rd) : null;
   ctx.last = [];
   for (const o of picks) {
     const owner = holderOf(g, o);
     if (!owner) continue;
-    const p = putBack(g, o, owner, Object.assign({}, rd, { control: rd.control || 'you' }), ctx, withK && (!withK.fits || withK.fits(o)) ? { putCounters: withK.map } : undefined);
+    const p = putBack(g, o, owner, Object.assign({}, rd, { control: rd.control === 'evtOwner' ? 'owner' : rd.control || 'you' }), ctx, withK && (!withK.fits || withK.fits(o)) ? { putCounters: withK.map } : undefined);
     if (p) ctx.last.push(p);
   }
   if (withK && withK.e && ctx.last.length) { ctx.enteredWith = { e: withK.e, objs: ctx.last.slice(), kind: withK.kind }; if (withK.way) ctx.enteredWay = ctx.enteredWith.objs; }

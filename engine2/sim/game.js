@@ -3440,7 +3440,7 @@ class Game {
         if (rdFc) {
           if (rdFc.unread) { if (TFACE.EVENTS.has(event)) this.skip(src.def.frontName || src.def.name, 'transform / face-up trigger not read: ' + rdFc.unread); continue; }
           if (!rdFc.hear.includes(event)) continue;
-          if (!onBf) continue;
+          if (!onBf && !(rec.gy && src.zone === 'graveyard')) continue;   // T313: a graveyard trigger (Deathmist Raptor) hears it from there
           if (!TFACE.fits(this, rdFc, evt, src, F)) continue;
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }

@@ -120,6 +120,9 @@ const MODS = [
   [/^tapped and transformed\b/, rd => { rd.tapped = true; rd.transformed = true; }],
   [/^tapped\b/, rd => { rd.tapped = true; }],
   [/^transformed\b/, rd => { rd.transformed = true; }],
+  // T313 (Deathmist Raptor): "… to the battlefield face up or face down": its controller chooses as it enters (effects.js putBack0;
+  // face down only a card with morph / megamorph / disguise, 702.37 / 702.168: the cost that turns it up)
+  [/^face up or face down\b/, rd => { rd.faceUpOrDown = true; }],
   [/^face down\b/, rd => { rd.faceDown = true; }],
   [/^under your control\b/, rd => { rd.control = 'you'; }],
   [/^under (?:its|their) owners?'?'? control\b/, rd => { rd.control = 'owner'; }],
@@ -153,9 +156,12 @@ const MODS = [
     const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5 }; rd.landAura = { type: m[1], n: NUM[m[2]] || +m[2], rad: NUM[m[3]] || +m[3] }; }],
   [/^attached to enchanted creature\b/, rd => { rd.attachHost = true; }],   // Mantle of the Ancients: the Aura's own creature
   [/^(?:they'?re|it'?s) (?:an? )?(artifact|enchantment)s? in addition to (?:their|its) other types\b/, (rd, m) => { rd.addType = m[1]; }],
-  [/^attached to (it|that creature|this creature|a creature you control|target creature you control)\b/, (rd, m) => { rd.attached = true; rd.attachedTo = m[1]; }],   // (T29: which one; 'that creature' after a creature returned before it: Unfinished Business, effects.js putBack0)
+  [/^attached to (it|that creature|that token|this creature|a creature you control|target creature you control)\b/, (rd, m) => { rd.attached = true; rd.attachedTo = m[1]; }],   // (T29: which one; 'that creature' after a creature returned before it: Unfinished Business, effects.js putBack0)
   [/^instead(?: of putting it into your graveyard)?\b/, rd => { rd.instead = true; }],
   [/^and you gain \d+ life\b/, () => {}],   // the gain_life op after it
+  [/^(?:and )?you become the monarch\b/, () => {}],   // T313 (Heart-Shaped Herb): the become_monarch op after it
+  // T313 (Reincarnation): "under the control of that creature's owner": the owner of the creature the delayed trigger is about
+  [/^under the control of that creature'?s owner\b/, rd => { rd.control = 'evtOwner'; }],
   [/^it'?s an enchantment\b/, rd => { rd.enchantment = true; }],
   [/^it'?s an? forest land\b/, rd => { rd.faceDownForest = true; }],
   // "… for each card discarded this way" / "for each opponent": the amount is the data's e.n (filter.quantity)
@@ -252,6 +258,27 @@ function grammar(rd, w) {
   s = s.replace(/^(?:you may (?:pay [^.]+?|sacrifice [^.]+?|exile [^.]+?)\. if you do, )/, () => { rd.paid = true; return ''; });
   // the trigger's head and an intervening "if" the data holds as the trigger / condition: not the sentence's own words
   s = s.replace(/^∞ — /, '');
+  // T313 (Body Snatcher): "When this creature dies, exile it and return target …": the exile is its own effect before this one
+  s = s.replace(/^(?:when|whenever)\b[^,"]*, exile (?:it|this creature) and (?=return\b)/, '');
+  // T313 (Tariel, Reckoner of Souls): "choose a creature card at random from target opponent's graveyard. put that card onto the
+  // battlefield …": the opponent is the target (the data's target.who, ctx.tpNow); the card is not targeted
+  { const r = /^choose (an? [a-z ]+? card) at random from target (?:opponent|player)'s graveyard\. put that card (onto the battlefield\b.*)$/.exec(s);
+    if (r) { rd.fromTp = true; s = 'put ' + r[1] + " at random from target opponent's graveyard " + r[2]; } }
+  // T313 (Dredge the Mire): "each opponent chooses a creature card in their graveyard. put those cards onto the battlefield under
+  // your control": each opponent picks one from their own graveyard (not targeted); they come under your control
+  { const r = /^each opponent chooses an? ([a-z ]+? card) in their graveyard\. put those cards (onto the battlefield\b.*)$/.exec(s);
+    if (r) { rd.oppChoose = 'own'; s = 'put each ' + r[1] + ' from your graveyard ' + r[2]; } }
+  // T313 (Ghouls' Night Out): "for each player, choose a creature card in that player's graveyard. put those cards onto the
+  // battlefield under your control": one card from each player's graveyard, chosen as it resolves (not targeted): rd.perSeat
+  { const r = /^for each player, choose an? ([a-z]+) card in that player's graveyard\. put those cards (onto the battlefield\b.*)$/.exec(s);
+    if (r) { rd.perSeatOne = r[1]; s = 'put a ' + r[1] + ' card from a graveyard ' + r[2]; } }
+  // T313 (Sinister Waltz): "choose three target creature cards in your graveyard. return two of them at random to the battlefield
+  // [and put the other on the bottom of your library]": the targets are chosen as it is cast; at random among them as it resolves
+  { const r = /^choose (two|three|four|five) target ([a-z ]+? cards) in your graveyard\. return (one|two|three|four) of them at random (to the battlefield)$/.exec(s);
+    if (r && num(r[3]) < num(r[1])) { rd.randomOf = num(r[3]); s = 'return ' + r[1] + ' target ' + r[2] + ' from your graveyard ' + r[4]; } }
+  // T313 (Tempt with Immortality): "For each opponent who does, return …": the repeat_for_each around it counts the opponents who
+  // took the offer (read/repeat_for_each.js 'tempted'); this is one return
+  s = s.replace(/^for each opponent who does, (?=return\b)/, () => { rd.perTempted = true; return ''; });
   for (let i = 0; i < 3; i++) {
     const h = /^(?:when|whenever|at the beginning of|at end of)\b[^"]*?, (?=(?:if|you|return|put|then|target|each|and|choose)\b)/.exec(s);   // (T20: "choose target …" after the head, Captain N'ghathrod)
     if (h) { s = s.slice(h[0].length); continue; }
@@ -315,6 +342,7 @@ function grammar(rd, w) {
   let after = rest.slice(dIdx + dLen).trim();
   // "under your control" can sit before the destination too ("put it under your control onto …" is rare; skip)
   obj = obj.replace(/\s+under your control$/, () => { rd.control = 'you'; return ''; });
+  obj = obj.replace(/ from its owner'?s graveyard$/, () => { rd.fromEvtOwner = true; return ''; });   // T313 (Reincarnation; read with 'evtOwner' below)
   if (!objectOf(rd, obj)) return 'object: ' + obj;
   after = eatMods(rd, after);
   // T101: "return it to your hand unless target opponent pays 3 life" (Athreos, God of Passage): the opponent's choice is the
@@ -373,11 +401,20 @@ function classify(e, rd, w, at, def, a) {
   // card to the battlefield" as the words: the same delayed trigger as RB.flow 27 on the effect's own target (effects.js announce and runList read rd.whenDies)
   if (!rd.whenDies && e.condition && /^when target creature(?: other than (?:this creature|~))? dies this turn$/i.test(String(e.condition.text || '').trim()) && /^return (?:it|that card) to the battlefield\b/.test(w) && e.target && e.target.n_targets && e.target.object) { rd.whenDies = true; rd.condRead = true; }
   const why = grammar(rd, w);
+  // T313 (Deathmist Raptor): the data cut "you may" off the effect's own words ("… you may return this card from your graveyard …"):
+  // read/optional.js sees no choice, so nobody asked; gyReturn asks (rd.mayLost)
+  if (!rd.may && rd.own && !/\bmay\b/.test(rd.own) && a && a.kind === 'triggered' && at.includes('you may ' + rd.own)) rd.mayLost = true;
   if (rd.toWords && rd.toWords !== 'shuffle' && rd.toWords !== 'bottom' && rd.toWords !== to && !(to === 'library' && rd.toWords === 'library')) {
     // the words say where it goes; the data's zone_to disagrees (a misfiled hand/battlefield): the words win
     rd.to = rd.toWords;
   } else if (rd.toWords === 'bottom' || rd.toWords === 'shuffle') rd.to = rd.toWords;
   rd.from = rd.fromWords ? fromOf(rd.fromWords, e) : fromOf(w, e);
+  if (rd.fromTp) rd.from = 'tp';   // T313: the target player's graveyard (ctx.tpNow)
+  if (rd.perSeatOne) Object.assign(rd, { from: 'any', perSeat: 1, perSeatType: rd.perSeatOne, perSeatAll: true });   // T313: every player's, one each
+  // T313 (Reincarnation): "a creature card from its owner's graveyard … under the control of that creature's owner": the owner of the
+  // creature the delayed dies trigger is about; anything else naming its owner's graveyard is not read
+  if (rd.fromEvtOwner) { if (rd.control === 'evtOwner' && !why) rd.from = 'evtOwner'; else { rd.form = 'unread'; rd.unread = "from its owner's graveyard: " + w.slice(0, 100); return; } }
+  else if (rd.control === 'evtOwner' && !why) { rd.form = 'unread'; rd.unread = "under the control of that creature's owner: " + w.slice(0, 100); return; }
   if ((rd.who === 'each_player' || rd.who === 'each_opponent') && /\btheir graveyard\b/.test(w)) rd.from = 'own';
   if (!rd.control && rd.to === 'battlefield') rd.control = rd.obj === 'pick' || rd.obj === 'aura' || rd.obj === 'top' ? 'you' : null;
 
@@ -385,6 +422,8 @@ function classify(e, rd, w, at, def, a) {
   if (/\bit'?s not a creature\b|\bit'?s an enchantment\b/.test(w + ' ' + at)) rd.enchantment = true;
   // "That creature is a black Zombie in addition to its other colors and types" (Dread Slaver, Grave Betrayal)
   { const m = /\b(?:that creature|it) is an? (white|blue|black|red|green) ([a-z]+) in addition to its other colou?rs and types\b/.exec(at); if (m) { rd.addColour = COLOUR[m[1]]; rd.addSub = m[2][0].toUpperCase() + m[2].slice(1); } }
+  // T313 (Ghouls' Night Out): "They're black Zombies in addition to their other colors and types" after a return of several cards
+  { const m = rd.to === 'battlefield' && /\bthey'?re (white|blue|black|red|green) ([a-z]+?)s in addition to their other colou?rs and types\b/.exec(at); if (m && !rd.addColour) { rd.addColour = COLOUR[m[1]]; rd.addSub = m[2][0].toUpperCase() + m[2].slice(1); } }
   if (/\bface down\b[^.]*\.\s*it'?s an? forest land\b/.test(w + '. ' + at)) rd.faceDownForest = true;
   if (/\bif it was a creature\b/.test(at)) rd.wasCreature = true;
   // "If it would leave the battlefield, exile it instead of putting it anywhere else" (Whip of Erebos, Gruesome Encore, Dreams
@@ -411,6 +450,11 @@ function classify(e, rd, w, at, def, a) {
   if (rd.to === 'battlefield' && /\bput an? ([+-]\d\/[+-]\d) counter on each of (?:those creatures|them)\b/.test(at)) rd.thenCounters = /\bput an? ([+-]\d\/[+-]\d) counter on each of (?:those creatures|them)\b/.exec(at)[1];
 
   if (!why && rd.perEach) rd.n = null;
+  // T313 (Sinister Waltz): "… and put the other on the bottom of your library": the target not returned (the data's tuck after it is
+  // this return's: rdBy)
+  if (!why && rd.randomOf && a) { const L = listOf(a.effects, []), x = L[L.indexOf(e) + 1];
+    if (x && x.op === 'tuck' && /^(?:and )?put the others? on the bottom of your library\.?$/.test(lc(x.text))) { rd.restBottom = true; x.rdBy = 'reanimate'; }
+    else if (/\bput the others?\b/.test(at)) { rd.form = 'unread'; rd.unread = 'the other targets: ' + at.slice(0, 100); return; } }
   // K8 (Moseo, Vein's New Dean): "return up to one target creature card with mana value X or less …, where X is <an amount>":
   // the X caps the target's mana value, it is not the number of cards; the target filter reads X only from a paid X (filter.js),
   // so the cap would hold nothing: unread
