@@ -185,9 +185,17 @@ function walkAbility(effs, text, a, def, where) {
     if (c || (rd && rd.form === 'deal' && rd.to === 'each' && h && lead && (holders.find(x => x[0] === lead) || [])[1] !== h[1])) lead = e;
     // "Put a +1/+1 counter on target creature you control, then it deals damage equal to its power …" (Knockout Maneuver,
     // Brokers Charm): "it" is the creature the effect before it targeted
-    if (rd && rd.form === 'deal' && rd.from === 'self' && c && /^(?:then )?it$/.test((c.subj || "").trim())) {
-      const hi = holders.findIndex(x => x[0] === e), pt = holders.slice(0, hi).reverse().map(x => x[0]).find(x => x.op !== 'damage' && x.target && x.target.n_targets && x.target.object && (x.target.object.controller === 'you' || (x.target.object.types || []).includes('creature')));
-      if (pt) { rd.from = 'aim_prev'; Object.defineProperty(rd, 'srcEff', { value: pt, enumerable: false, configurable: true }); }
+    // T258: "One or two target creatures you control each get +1/+0 … They each deal damage equal to their power to target
+    // creature" (Terrific Team-Up, Coordinated Clobbering, Tandem Takedown): "they" are every creature that effect targeted,
+    // each dealing its own damage (rd.prevAll); the spell deals none
+    const plural = c && /^(?:then )?they(?: each)?$/.test((c.subj || '').trim());
+    if (rd && rd.form === 'deal' && rd.from === 'self' && c && (plural || /^(?:then )?it$/.test((c.subj || "").trim()))) {
+      const hi = holders.findIndex(x => x[0] === e), pt = holders.slice(0, hi).reverse().map(x => x[0]).find(x => x.op !== 'damage' && x.target && (x.target.n_targets || (plural && /\b(?:one or two|up to (?:two|three)) target creatures\b/i.test(x.text || ''))) && x.target.object && (x.target.object.controller === 'you' || (x.target.object.types || []).includes('creature')));
+      if (pt && (!plural || (pt.target.object.types || []).includes('creature') || (pt.op === 'pump' && pt.target.object.controller === 'you'))) {
+        rd.from = 'aim_prev'; if (plural) rd.prevAll = true;
+        Object.defineProperty(rd, 'srcEff', { value: pt, enumerable: false, configurable: true });
+        if (plural && rd.amount == null && /\bdeal damage equal to their (power|toughness)\b/.test(lc(e.text))) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
+      } else if (plural && !rd.unread) rd.unread = 'source: ' + c.subj;
     }
     let nx = h && h[1][h[2] + 1];
     // "That creature loses indestructible until end of turn" / "it can't be regenerated this turn" between the damage and
@@ -209,7 +217,7 @@ function walkAbility(effs, text, a, def, where) {
 
 // The kinds of thing "target …" names in the words: "any target", "target creature or planeswalker", "target player" …
 function aimKindsOf(w) {
-  if (/\bany (?:other )?targets?\b|\bany number of targets\b|\b(?:one|two|three|four|\d+|x|n),? (?:or (?:two|three|four|\d+) )?(?:other )?targets\b|\bup to (?:one|two|three|four|five|x|\d+) (?:other )?targets\b|\beach of (?:up to )?(?:one|two|three|x|\d+) (?:other )?targets\b|\beach of (?:them|those targets)\b|\b(?:another|other) targets?\b|\btargets\b(?! (?:creatures?|players?|opponents?|planeswalkers?|permanents?))/.test(w))
+  if (/\bany (?:other )?targets?\b|\bany number of targets\b|\b(?:one|two|three|four|\d+|x|n),? (?:or (?:two|three|four|\d+) )?(?:other )?targets\b|\bup to (?:one|two|three|four|five|x|\d+) (?:other )?targets\b|\beach of (?:up to )?(?:one|two|three|x|\d+) (?:other )?targets\b|\beach of (?:them|those targets)\b|\b(?:another|other) targets?\b(?! (?:creatures?|players?|opponents?|planeswalkers?|battles?|permanents?)\b)|\btargets\b(?! (?:creatures?|players?|opponents?|planeswalkers?|permanents?))/.test(w))
     return { player: 'all', creature: true, planeswalker: true, battle: true };
   const m = /\btargets? ((?:(?:attacking or blocking |attacking |blocking |or |tapped |tapped, |attacking, |blocking, |untapped |nonartifact |nonblack |nonwhite |non-[a-z]+ |non[a-z]+ |legendary |red |white |blue |black |green |artifact |token |nontoken |face-down |other )*)(?:creatures?|players?|opponents?|planeswalkers?|battles?|permanents?)(?:,? (?:or|and\/or) (?:creatures?|players?|opponents?|planeswalkers?|battles?)|, (?:creatures?|players?|opponents?|planeswalkers?|battles?))*)/.exec(w);
   if (!m) return null;

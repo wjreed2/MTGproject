@@ -68,6 +68,7 @@ function classify(e, rd, w0, at, a, def) {
   rd.toggle = /\btap or untap\b/.test(w);
   rd.freeze = FREEZE.test(w);
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?(?:target|untapped)\b|\bany number of (?:other )?target\b/.test(w);
+  { const tc = require('./target_count').range(w); if (tc && tc.min > 0) { rd.upTo = false; rd.min = tc.min; } }   // T262: "one or two target" is at least one (601.2c), not "up to two"
   rd.x = /\btap (?:up to )?x target\b/.test(w);
   rd.other = !!f.other || /\b(?:another|other) target\b/.test(w);
   rd.untappedOnly = /\btarget untapped\b/.test(w);

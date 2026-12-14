@@ -2376,6 +2376,9 @@ for (const k of ['convoke', 'improvise', 'delve']) module.exports.KEEP_PLAY_KW.a
 // else; the keyword is read when every ability naming doubling is. Anything else (double the value of X, mana, a doubling
 // inside a granted or chosen ability no reader reads) is unread: the lock gives the card words:keyword:double.
 const DOUBLE_WORD = /\bdoubl(?:e|ed|es|ing)\b(?! strike|-faced| team)/i;
+// T259: an ability word in front of the words ("II — Double — When you next cast …", Summon: G.F. Cerberus) has no rules
+// meaning (207.2c): the doubling / tripling is looked for in the words after it
+const noAw = t => String(t || '').replace(/^\s*(?:[^—.:(]{1,40}\s—\s)+/, '');
 function dblRead(e, a, def) {
   const rd = e.rd, own = DOUBLE_WORD.test(String(e.text || ''));
   if (e.op === 'pump') return rd && !rd.unread && rd.double ? 'yes' : own ? 'no' : null;
@@ -2393,7 +2396,7 @@ SPECIAL.double = (def) => {
   let n = 0;
   for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
-    const t = String(a.text || '').replace(/\([^)]*\)/g, ' ');
+    const t = noAw(String(a.text || '').replace(/\([^)]*\)/g, ' '));
     if (!DOUBLE_WORD.test(t)) continue;
     if (a.rdRep && a.rdRep.form === 'damage_mod' && a.rdRep.cls && a.rdRep.cls.mult === 2) { n++; continue; }
     const vs = regenEffects(a.effects, []).map(e => dblRead(e, a, def)).filter(Boolean);
@@ -2402,6 +2405,7 @@ SPECIAL.double = (def) => {
   }
   if (n) return { param: null, restriction: null, cost: null, n };
   if (def.kwStub || !String(def.text || '').trim()) return { param: null, restriction: null, cost: null, n: 0 };
+  { const ls = linesOf(def); if (ls.some(l => DOUBLE_WORD.test(l)) && !ls.some(l => DOUBLE_WORD.test(noAw(l)))) return { param: null, restriction: null, cost: null, n: 0 }; }   // (T259: only an ability word names it)
   return { unread: linesOf(def).find(l => DOUBLE_WORD.test(l)) || '(no ability names doubling)' };
 };
 DONE.push('double');
@@ -2424,7 +2428,7 @@ SPECIAL.triple = (def) => {
   let n = 0;
   for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
-    const t = String(a.text || '').replace(/\([^)]*\)/g, ' ');
+    const t = noAw(String(a.text || '').replace(/\([^)]*\)/g, ' '));
     if (!TRIPLE_WORD.test(t)) continue;
     if (a.rdRep && a.rdRep.form === 'damage_mod' && a.rdRep.cls && a.rdRep.cls.mult === 3 && !a.rdRep.unread) { n++; continue; }
     const vs = regenEffects(a.effects, []).map(e => tplRead(e, a, def)).filter(Boolean);
@@ -2433,6 +2437,7 @@ SPECIAL.triple = (def) => {
   }
   if (n) return { param: null, restriction: null, cost: null, n };
   if (def.kwStub || !String(def.text || '').trim()) return { param: null, restriction: null, cost: null, n: 0 };
+  { const ls = linesOf(def); if (ls.some(l => TRIPLE_WORD.test(l)) && !ls.some(l => TRIPLE_WORD.test(noAw(l)))) return { param: null, restriction: null, cost: null, n: 0 }; }   // (T259: only an ability word names it)
   return { unread: linesOf(def).find(l => TRIPLE_WORD.test(l)) || '(no ability names tripling)' };
 };
 DONE.push('triple');
