@@ -878,9 +878,12 @@ function ownAmount(g, r, ctx) {
     if (r.stat === 'mv') return o.def.mv || 0;
     return Math.max(0, (r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness)) || 0);
   }
-  if (r.what === 'stat' && ['died', 'exiledWay', 'thatPerm'].includes(r.of)) {
+  // T253: "where X is that creature's power" in a trigger whose ability has no earlier object (no target, nothing removed or made
+  // yet): the creature the trigger event is about, as it last existed (One with the Kami's dies trigger)
+  const thatEvt = r.what === 'stat' && r.of === 'that' && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.def && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && !(ctx.picked && ctx.picked.size);
+  if (r.what === 'stat' && (['died', 'exiledWay', 'thatPerm'].includes(r.of) || thatEvt)) {
     let o = null;
-    if (r.of === 'died') o = ctx && ctx.evt && ctx.evt.obj;
+    if (r.of === 'died' || thatEvt) o = ctx && ctx.evt && ctx.evt.obj;
     else if (r.of === 'exiledWay') { const L = ctx && (ctx.exiledWay || ctx.exiled); if (!L || !L.length) return 0; o = L[L.length - 1]; }
     else { o = ctx && (ctx.removed || (ctx.removedAll && ctx.removedAll[ctx.removedAll.length - 1]) || (ctx.last && ctx.last[0]));
       if (!o && ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || [])[0]; if (x && x.def) { o = x; break; } } }

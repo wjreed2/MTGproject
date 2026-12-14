@@ -462,10 +462,12 @@ function makeDriver(c, port, hs) {
         if (base.kicks && !base.kickX && kc) { cost.generic -= kc.generic; for (const p of kc.pips) { const j = cost.pips.indexOf(p); if (j >= 0) cost.pips.splice(j, 1); } }
         const with2 = cloneCost(cost);
         with2.generic += kc.generic; with2.pips.push(...kc.pips);
+        obj.planKicks = 1;   // T157: mana spendable only on kicked spells pays for the kicked trial (Game spendOnly n.kicked)
         if (L.payPlan(g, with2, obj)) {
           kicked = ev.kick != null ? !!ev.kick : D.yesno({ what: 'kicker', card: obj, text: `Kick ${def.name} for ${action.kicker} more?`, dflt: false });
           if (kicked) { cost.generic = with2.generic; cost.pips = with2.pips; }
         }
+        obj.planKicks = kicked ? 1 : 0;
       }
       // Buyback, entwine, replicate (K2): optional costs, each asked with the total it makes (the person's seat starts from
       // the cost without them: castable leaves them to the person). The parts that are not mana are paid as it is cast
@@ -691,7 +693,9 @@ function makeDriver(c, port, hs) {
       const tappedForCost = new Set(payImp.concat(payConv));
       const exclude = sac || bargainPick || harmonizeTap || tappedForCost.size ? s => s.obj !== sac && s.obj !== bargainPick && s.obj !== harmonizeTap && !tappedForCost.has(s.obj) : null;
       if ((cost.phy || []).length) { const c2 = D.askPhy(g, ev, obj, cost, exclude); if (!c2) return null; Object.assign(cost, c2); }
+      obj.planFaceDown = a.mode === 'facedown';   // T157: face-down-spell-only mana (Game spendOnly n.faceDown)
       const plan = D.planFrom(g, ev, cost, obj, exclude);
+      obj.planFaceDown = false;
       if (!plan) { D.refuse(`${def.name}: ${ev.tap ? 'the sources you named do not pay ' + L.costText(cost) : 'needs ' + L.costText(cost) + ' and that cannot be paid'}`, ev); return null; }
       const info = Object.assign({}, base, { cost, plan, x });
       delete info.sac; delete info.liveMode;
@@ -925,7 +929,7 @@ function makeDriver(c, port, hs) {
         case 'gykw': run = () => g.useGraveyardKeyword(a.opt); break;
         case 'faceup': {
           // turned face up (a special action: no stack); paid the way the person named, else the plan that keeps the hand castable
-          const plan = D.planFrom(g, ev, a.opt.cost, null);
+          const plan = D.planFrom(g, ev, a.opt.cost, { faceUpOf: a.opt.obj, kind: a.opt.kind });   // T157: face-up-only mana
           if (!plan) { D.refuse(`${a.opt.obj.faceDown ? a.opt.obj.faceDown.def.name : obj.def.name}: turning it face up needs ${L.costText(a.opt.cost)}`, ev); return null; }
           run = () => g.payFaceUp(Object.assign({}, a.opt, { plan }));
           break;

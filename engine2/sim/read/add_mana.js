@@ -222,6 +222,7 @@ function nounOf(phrase) {
   if ((m = /\s+you don'?t own$/.exec(t))) { f.notOwn = true; t = t.slice(0, m.index); }
   if ((m = /\s+of the chosen type$/.exec(t))) { f.chosen = true; t = t.slice(0, m.index); }
   if ((m = /\s+of that colou?r$/.exec(t))) { f.ofColour = true; t = t.slice(0, m.index); }
+  if ((m = /^kicked\s+/.exec(t))) { f.kicked = true; t = t.slice(m[0].length); }   // T157: "kicked spells" (Game spendOnly: the plan's kick count)
   f.join = /,|\b(?:and|or|and\/or)\b/.test(t) ? 'or' : 'and';                 // "instant and sorcery spells": either; "elf creature spell": both
   const words = t.replace(/,/g, ' ').split(/\s+/).filter(w => w && !/^(?:and|or|and\/or)$/.test(w));
   if (!words.length) return null;
@@ -254,7 +255,7 @@ function nounOf(phrase) {
  */
 function spend(text) {
   let t = lc(text).replace(/\.$/, '').trim();
-  const sp = { cast: [], ability: [], unread: false };
+  const sp = { cast: [], ability: [], unread: false };   // (T157: also faceUp [{ kinds }] and unlock, for those special actions)
   let m;
   if ((m = /^this mana can'?t be spent to cast (?:an? )?(non[a-z]+) spells?$/.exec(t))) { const n = nounOf(m[1].slice(3) + ' spells'); if (n) sp.cast.push(n); else sp.unread = t; return sp; }
   if (/^this mana can'?t be spent to cast spells$/.test(t)) { sp.ability.push({ any: true, types: [], subs: [], notTypes: [] }); return sp; }                    // Thran Turbine
@@ -268,9 +269,14 @@ function spend(text) {
   const parts = t.split(/,? (?:or|and) (?:to )?(?=activate |cast |pay |turn |unlock |foretell |gain )|, (?=activate |cast |pay |turn |unlock |foretell |gain )/);
   for (const p0 of parts) {
     const p = p0.trim().replace(/^to /, '');
-    if ((m = /^cast (.+?)$/.exec(p))) {
+    if (/^turn (?:an? )?(?:permanents?|creatures?) face up$/.test(p)) (sp.faceUp = sp.faceUp || []).push({ kinds: null });   // T157: any face-down permanent (Game#faceUpOptions)
+    else if (/^pay a mana cost to turn a manifested creature face up$/.test(p)) (sp.faceUp = sp.faceUp || []).push({ kinds: ['manifest'] });
+    else if (/^pay (?:an? )?morph costs?$/.test(p)) (sp.faceUp = sp.faceUp || []).push({ kinds: ['morph', 'megamorph'] });   // (702.37b: a megamorph cost is a morph cost)
+    else if (/^unlock (?:a|that) door$/.test(p)) sp.unlock = true;                       // T157: Game#unlockOptions
+    else if ((m = /^cast (.+?)$/.exec(p))) {
       const alts = m[1].split(/,? or (?=an? |[a-z]+ spells?$)/);                // "a dragon spell or an omen spell"
-      for (const a of alts) { const n = nounOf(a.replace(/\bspells?\b(?= |$)/, 'spells').trim()); if (n) sp.cast.push(n); else sp.unread = (sp.unread ? sp.unread + '; ' : '') + 'cast ' + a; }
+      for (const a of alts) { if (/^(?:an? )?face-down (?:creature )?spells?$/.test(a.trim())) { sp.cast.push(Object.assign(nounOf('spells'), { faceDown: true })); continue; }   // T157: cast face down (Game#castable 'facedown': planFaceDown)
+        const n = nounOf(a.replace(/\bspells?\b(?= |$)/, 'spells').trim()); if (n) sp.cast.push(n); else sp.unread = (sp.unread ? sp.unread + '; ' : '') + 'cast ' + a; }
     } else if (/^activate (?:an? )?equip abilit(?:y|ies)$/.test(p)) {
       sp.ability.push({ equip: true, types: [], subs: [], notTypes: [] });             // T8: Freya Crescent (an equip ability, 702.6)
     } else if ((m = /^activate (?:an? )?abilit(?:y|ies)(?: of (.+))?$/.exec(p))) {
@@ -278,7 +284,7 @@ function spend(text) {
       else { const n = nounOf(m[1]); if (n) sp.ability.push(n); else sp.unread = (sp.unread ? sp.unread + '; ' : '') + p; }
     } else sp.unread = (sp.unread ? sp.unread + '; ' : '') + p;
   }
-  if (!sp.cast.length && !sp.ability.length && !sp.unread) sp.unread = t;
+  if (!sp.cast.length && !sp.ability.length && !(sp.faceUp || []).length && !sp.unlock && !sp.unread) sp.unread = t;
   return sp;
 }
 /** Is this sentence a spending restriction on the mana? */

@@ -817,6 +817,7 @@ function payPlan(g, cost, spendOn, srcFilter) {
   if (!base) base = planPayment(cost, g.you.pool, srcs, ok);
   if (!base) base = g.planAlts ? g.planAlts(cost, srcs, s2 => planPayment(cost, g.you.pool, s2, ok)) : null;   // (P9c) another mana ability of a source
   if (!base) return null;
+  if (g.constructor && g.constructor.planUsed) g.constructor.planUsed(base, srcs);   // T157: the restricted-mana ability it counted (Game#pay)
   if (base.alt) return base;
   const others = g.you.hand.filter(o => o !== spendOn && !o.def.isLand && o.def.cost);
   if (!others.length || !base.tap.length) return base;
@@ -833,6 +834,7 @@ function payPlan(g, cost, spendOn, srcFilter) {
     const sc = score(alt);
     if (sc > bestScore) { best = alt; bestScore = sc; }
   }
+  if (best !== base && g.constructor && g.constructor.planUsed) g.constructor.planUsed(best, srcs);
   return best;
 }
 
