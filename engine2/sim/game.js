@@ -1066,7 +1066,7 @@ class Game {
   gyReplace(obj, from, wasCreature, dry) {
     const zone = k => (k.to === 'exile' ? { to: 'exile', where: null } : k.to === 'hand' ? { to: 'hand', where: null } : { to: 'library', where: k.to });
     const own = obj.def.rdReps && !(from === 'battlefield' && obj.neutered) ? obj.def.rdReps.gy.filter(k => k.what === 'self' && (k.from === 'anywhere' || from === 'battlefield')) : [];
-    if (own.length) return Object.assign(zone(own[0]), { by: obj });
+    if (own.length) return Object.assign(zone(own[0]), { by: obj }, own[0].rider ? { k: own[0], h: obj.home && obj.home.you ? obj.home : this } : {});   // T221: its own rider (Ugin's Nexus), done by its controller
     const ctl = obj.home && obj.home.you ? obj.home : this, cands = [];
     // T2: a spell's "If a card would be put into your graveyard from anywhere this turn, exile that card instead" (Yawgmoth's
     // Will: Game#cast sets gyTurnKey as it resolves)
@@ -4293,6 +4293,7 @@ class Game {
     // T129: the same filed as the card's cast_timing entry (read/restriction.js timingCard form 'flash_if')
     for (const r of def.restrictions || []) { if (r.kind !== 'cast_timing') continue; const rd = RS.cardRead(r, def); if (!rd || rd.form !== 'flash_if') continue;
       if (rd.flashTarget === 'commander') { if (obj && this.enchantHosts(obj).some(o => o.isCommander)) return true; continue; }   // T175 (Timely Ward)
+      if (rd.flashX != null) return true;   // T221 (Silver Scrutiny): X is capped as it is cast (Game#castable)
       let ok = null; try { ok = F.condition(this, { text: rd.flashCond }, { src: obj || null }); } catch (_) { ok = null; }
       if (ok === true) return true; if (ok === null) this.skip(def.name, 'flash condition: ' + rd.flashCond); }
     // the card's own "You may cast this spell as though it had flash [if …]" (read/grant_keyword.js 'self_flash')
@@ -4806,7 +4807,9 @@ class Game {
     const before = this.you.graveyard.length; this.mill(pc.rad);
     const nonland = this.you.graveyard.slice(before).filter(o => !o.def.isLand).length;
     this.note(`  rad: mill ${pc.rad}, ${nonland} nonland — lose ${nonland} life`);
-    if (nonland) { pc.rad -= nonland; this.loseLife(nonland); this.emit('rad_lost', { amount: nonland }); }
+    // T221: "You gain life rather than lose life from radiation" (Strong, the Brutish Thespian; read/replacement.js radGain)
+    const gain = this.bf.some(o => !o.neutered && !o.phasedOut && o.def.rdReps && o.def.rdReps.radGain);
+    if (nonland) { pc.rad -= nonland; if (gain) { this.note(`    gains life rather than loses it (radiation)`); this.gainLife(nonland); } else this.loseLife(nonland); this.emit('rad_lost', { amount: nonland }); }
   }
   // Life this player lost this turn (whoever's turn it is), for "if you didn't lose life this turn".
   /** P31c: which life-gain / life-loss event of this player's this turn this is (1 = the first; read/trigger_life.js "for the first time"). */
@@ -5916,6 +5919,8 @@ class Game {
         if (cap < Infinity) { x = Math.min(x, Math.floor((cap - (d.mv || 0)) / cost.x)); if (x < xLo) return null; } }
       // T168: "X can't be greater than the number of players in the game" (read/restriction.js xMaxOf)
       { const xm = RS.xMaxOf(d, this); if (xm < Infinity) { x = Math.min(x, xm); if (x < xLo) return null; } }
+      // T221: "You may cast this spell as though it had flash if X is 3 or less" (Silver Scrutiny): when only that lets it be cast now
+      { const fx = RS.flashXOf(d); if (fx != null && !this.sorceryOk() && !d.types.has('instant') && !RKW.hasFlash(d) && !(this.flashTurn || []).some(f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === (this.table ? this.table.turnId() : this.turnKey)))) { x = Math.min(x, fx); if (x < xLo) return null; } }
       // T155: "Spend only black mana on X" (read/restriction.js xColourOf): X is paid with that colour's pips, as much X as they pay
       const xc = RS.xColourOf(d);
       if (xc) {

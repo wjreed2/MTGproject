@@ -93,6 +93,9 @@ function read(rec, def) {
 }
 function parse(def) {
   for (const rec of (def && def.triggers) || []) {
+    // T221: "Whenever this Equipment becomes unattached from a permanent, …" the data files under becomes_untapped (Grafted Wargear):
+    // the record is this reader's 'unattach' (Game#unattachCheck), moved to state_trigger
+    if (rec.a && rec.a.trigger && rec.a.trigger.event === 'becomes_untapped' && !rec.keyword && /^whenever (?:this equipment|~) becomes unattached from an? (?:permanent|creature), /.test(lc(String(rec.a.text || '').split('\n')[0]).trim())) rec.a.trigger.event = 'state_trigger';
     if (!rec.a || !rec.a.trigger || !EVENTS.has(rec.a.trigger.event) || rec.keyword) continue;
     // T73: "When you unlock this door, …" filed as state_trigger (Mirror Room): the door's own trigger the etb reader reads
     // (read/trigger_etb.js door: Game#unlock, and a door cast as the Room enters, 709.5h); the record is moved to that event

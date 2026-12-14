@@ -233,6 +233,8 @@ function one(rec, def) {
   }
   // "If this card is in your opening hand [and you're not the starting player], you may begin the game with it on the
   // battlefield [with a <kind> counter on it]. [If you do, exile a card from your hand.]" (Game#openingHandActions)
+  // T221: "You gain life rather than lose life from radiation" (Strong, the Brutish Thespian): Game#radStep, its controller only
+  if (/^you gain life rather than lose life from radiation$/.test(t)) return { form: 'rad_gain', cls: { kind: 'read_elsewhere' } };
   if ((m = OPENING.exec(t))) return { form: 'opening_hand', openingHand: { notStarting: !!m[1], counter: m[3] || null, exileOne: !!m[4] }, cls: { kind: 'read_elsewhere' } };
   for (const [re, f] of GY) if ((m = re.exec(t))) { const gy = f(m); if (gy) return { form: 'gy', gy, cls: { kind: 'read_elsewhere' } }; }
   // T92: the same zone change with something more done by the replacement's controller: "instead exile that card and create a 2/2
@@ -243,6 +245,13 @@ function one(rec, def) {
     const extra = effs.filter(x => x && x.op !== 'exile');
     const ok = extra.length && extra.every(x => (x.op === 'create_token' && (!x.target || x.target.who === 'you')) || (x.op === 'gain_life' && x.n && x.n.kind === 'fixed' && (!x.target || x.target.who === 'you')));
     if (ok && effs.some(x => x && x.op === 'exile')) return { form: 'gy', gy: { what: m[3], other: m[1] === 'another', nontoken: !!m[2], ctl: !m[4] ? 'any' : / you /.test(m[4]) ? 'you' : 'opp', from: 'battlefield', to: 'exile', rider: m[5] ? 'now' : 'reflexive' }, cls: { kind: 'read_elsewhere' } };
+  }
+  // T221: the same rider on the permanent itself: "If ~ would be put into a graveyard from the battlefield, instead exile it and take
+  // an extra turn after this one" (Ugin's Nexus; 614.1a, done by its controller as the replacement)
+  if ((m = /^if ~ would (?:die|be put into a graveyard from the battlefield), instead exile it and (create [^.]+|you gain \w+ life|take an extra turn after this one)$/.exec(t))) {
+    const extra = effs.filter(x => x && x.op !== 'exile');
+    const ok = extra.length && extra.every(x => (x.op === 'create_token' && (!x.target || x.target.who === 'you')) || (x.op === 'gain_life' && x.n && x.n.kind === 'fixed' && (!x.target || x.target.who === 'you')) || (x.op === 'extra_turn' && (!x.target || x.target.who === 'you') && /^take an extra turn after this one$/i.test(String(x.text || '').trim().replace(/\.$/, ''))));
+    if (ok && effs.some(x => x && x.op === 'exile')) return { form: 'gy', gy: { what: 'self', from: 'battlefield', to: 'exile', rider: 'now' }, cls: { kind: 'read_elsewhere' } };
   }
   for (const [re, f] of DRAW) if ((m = re.exec(t))) { const draw = f(m); if (draw) return { form: 'draw', draw, cls: { kind: 'read_elsewhere' } }; }
   // P22b: "if a creature [dealt damage this way / by ~ this turn] / that creature would die [this turn], exile it instead"
@@ -357,6 +366,7 @@ function parse(def) {
       for (const e of rec.a.effects || []) if (e && e.op === 'exile') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
     }
     else if (rd.form === 'opening_hand') out.openingHand = rd.openingHand;
+    else if (rd.form === 'rad_gain') out.radGain = true;   // T221 (Game#radStep)
     else if (rd.form === 'lose_instead') { out.loseInstead = { exileSelf: true, life: 1 }; for (const e of rec.a.effects || []) if (e && (e.op === 'exile' || e.op === 'cant_lose')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }
     else if (rd.form === 'scry_plus') { out.scryPlus = (out.scryPlus || 0) + rd.scryPlus; for (const e of rec.a.effects || []) if (e && e.op === 'scry') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }
     else if (rd.form === 'enter_sac') {   // T215: the sacrifice the data filed under it is this replacement's (Game#move)
