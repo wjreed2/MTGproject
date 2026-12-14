@@ -1022,6 +1022,7 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'moreThanYou') { const k = h => h.bf.filter(o => o.zone === 'battlefield' && (r.noun === 'creature' ? h.isCreature(o) : o.def.types.has(r.noun))).length; const mine = k(g); return all.filter(h => h !== g && k(h) >= mine + r.by).length; }   // T201
     if (r.count === 'diedCounters') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o) return null; const cs = o.zone === 'battlefield' ? o.counters : o.lastCounters; return Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }
     if (r.count === 'excessWay') return ctx && ctx.excessDealt != null ? ctx.excessDealt : 0;
+    if (r.count === 'drewWho') return ctx && ctx.drewWhoWay ? new Set(ctx.drewWhoWay.filter(h => !r.opp || h !== g)).size : 0;   // T299 (Cut a Deal)
     if (r.count === 'toGyWay') return ctx && ctx.toGyWay != null ? ctx.toGyWay : 0;
     if (r.count === 'batchTypes') { const ev = ctx && ctx.evt; if (!ev || !ev.obj) return null; const cs = ev.batch && ev.batch.events ? ev.batch.events.map(x => x.obj).filter(Boolean) : [ev.obj];   // T222
       return ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].filter(t => cs.some(o => o.def && o.def.types.has(t))).length; }

@@ -496,6 +496,7 @@ function diffCtl(g, e, ctx, p) {
   for (const x of p) { if (!x || x.kind || !x.def) { out.push(x); continue; } const h = x.home || g; if (seen.has(h)) { g.note(`    ${x.def.name} is not chosen: another target is controlled by the same player`); continue; } seen.add(h); out.push(x); }
   return out;
 }
+const otherTarget = e => !!(e && e.target && e.target.object && e.target.object.other && /\b(?:one )?other target\b|\banother target\b/i.test(String((e.rd && e.rd.words) || e.text || '')));
 function chosen(g, e, ctx, compute0) {
   const compute = () => diffCtl(g, e, ctx, compute0());
   if (ctx.announcing) {
@@ -535,6 +536,16 @@ function chosen(g, e, ctx, compute0) {
       const out = (p || []).filter(x => !(x && !x.kind && tb(x)));
       for (const x of (p || []).filter(x => x && !x.kind && tb(x))) g.note(`    ${x.def.name} can't be the target of ${ctx.src.def.name}`);
       p = out;
+    }
+    // T299: "Exile target artifact … you may exile up to one other target artifact" (Return to Dust; 115.3, "other" / "another"
+    // target): an object an earlier step of the same ability already targets is no choice for this one (chosen again with them hidden)
+    if (p && p.length && otherTarget(e) && ctx.picked) {
+      const before = new Set([...ctx.picked.entries()].filter(([k]) => k !== e).flatMap(([, v]) => [].concat(v || [])).filter(x => x && x.def && !x.kind));
+      if (p.some(x => before.has(x))) {
+        for (const x of before) x._hexHide = true;
+        try { p = compute(); } finally { for (const x of before) delete x._hexHide; }
+        p = (p || []).filter(x => !before.has(x));
+      }
     }
     if (p && p.length) { ctx.picked.set(e, p); for (const x of p) notePick(x, ctx); } return []; }
   if (ctx.picked && ctx.announced && ctx.announced.has(e)) return (ctx.picked.get(e) || []).filter(x => legalTarget(g, x, ctx));
@@ -1544,6 +1555,11 @@ function ownTargets(g, e, ctx, opts) {
   if (f && f.controller === 'opp') return [];
   // "They gain first strike" / "attacking creatures get…" with no "target": every one of them.
   const everyOne = f && !f.all && !isBolster(e) && !(e.target && e.target.n_targets) && !/\btarget\b/i.test(e.text || '') && (/^(they|those creatures)\b/i.test((e.text || '').trim()) || /\bcreatures\b/i.test(f.text || ''));
+  // T299: "creatures target player / opponent controls get +2/+2" (Great Oak Guardian): that player's creatures (the player chosen on
+  // announce, ctx.tpPick), not the controller's (before: an opponent chosen, the controller's own creatures were pumped)
+  { const tp = f && f.all && !f.among && !ctx.announcing && (who === 'target_opponent' || who === 'target_player') && ctx.tpPick && ctx.tpPick.get(e);
+    if (tp) { const h = tp.self ? g : tp.opp && !tp.opp.dead && tp.opp.game; if (!h) return [];
+      return h.bf.filter(o => o.zone === 'battlefield' && (!creatureOnly || h.isCreature(o)) && F.matches(h, Object.assign({}, f, { controller: null }), o, ctx.src, ctx.evt && ctx.evt.obj)); } }
   if (f && (f.all || everyOne)) return untargeted(pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj)));
   // "Target creature gets +3/+2 and gains trample" where the data gave the keyword grant no target and no words (Aloe
   // Alchemist): the creature the pump before it targeted, not the source.
@@ -1913,6 +1929,7 @@ function drawOp(g, e, ctx) {
     const did = new Set(whoDid(g, e, ctx, rd, seats));
     seats = seats.filter(s => (rd.whoDid === 'didnt' ? !did.has(s) : did.has(s)));
   }
+  if (ctx.drewWho) ctx.drewWhoWay = ctx.drewWho;   // T299: "for each opponent who drew a card this way" asks the draw BEFORE this one (filter.js drewWho)
   let drew = 0; ctx.drewWho = []; const drewBy = new Map();
   for (const s of seats) {
     drewBy.set(s, 0);
@@ -3999,6 +4016,8 @@ const OPS = {
       if (rd.dieExile && !ctx.announcing) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey;   // read/pump.js: "if that creature would die this turn, exile it instead"
       (o.home || g).addMod(o, { p: v.p, t: v.t, until: rd.until, by: g });
     }
+    // T299: "creatures target player controls get +2/+2 … Untap them" (Great Oak Guardian): "them" are the creatures pumped (read/untap.js those/last)
+    if (!ctx.announcing && rd.onePlayer && e.target && e.target.object && e.target.object.all) { setThose(ctx, targets); ctx.last = targets.slice(); }
     return targets.length > 0;
   },
   // Monstrosity N (701.37a): "If this permanent isn't monstrous, put N +1/+1 counters on it and it becomes monstrous."

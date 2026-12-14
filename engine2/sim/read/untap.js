@@ -134,6 +134,9 @@ function classify(e, rd, w0, at, a, def) {
       // (Valley Floodcaller: "Birds, Frogs, Otters, and Rats you control get +1/+1 … Untap them": the pump's own filter)
       { const prev = a && (a.effects || [])[(a.effects || []).indexOf(e) - 1], po = prev && prev.target && prev.target.object;
         if (/\byou control (?:get|gain|have)\b/.test(before) && !/\btarget\b/.test(before) && po && (po.types || po.sub)) return set('all', { whose: 'you', filter: Object.assign({}, po, { controller: null, all: undefined }) }); }
+      // T299: "creatures target player controls get +2/+2 … Untap them" (Great Oak Guardian): the target is the PLAYER; "them" are the
+      // creatures the step before acted on (ctx.those / ctx.last), never the aimed player
+      if (/^(?:them|those)/.test(m[1]) && /\btarget (?:player|opponent) controls?\b/.test(before) && !/\btarget (?!player\b|opponent\b)/.test(before)) return set('those', { of: 'last' });
       if (/^(?:them|those)/.test(m[1])) return set('those', { of: /\btarget\b/.test(before) ? 'aimed' : 'last' });
       // "Choose a creature at random. You gain control of that creature … Untap it." (The Nipton Lottery): the creature chosen
       if (/\bchoose an? [a-z ]+? at random\b/.test(before) && !/\btarget\b/.test(before)) return set('those', { of: 'last' });

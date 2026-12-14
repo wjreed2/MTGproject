@@ -177,6 +177,8 @@ function family(s) {
   if ((m = /^all ([a-z]+ cards?) revealed this way$/.exec(s)) && STEP_NOUN(m[1], 'revealed')) return { what: 'count', count: 'step', step: 'revealed', noun: m[1], kindF: STEP_NOUN(m[1], 'revealed'), all: true };
   // T212: "the number of creatures that player controls that didn't attack this turn" (Kratos: each player's end step, that player)
   if (/^the number of creatures that player controls that didn'?t attack this turn$/.test(s)) return { what: 'count', count: 'notAttacked', perPlayer: true, t22: true };
+  // T299: "for each opponent who drew a card this way" (Cut a Deal): the players the draw before it made draw (effects.js drawOp ctx.drewWho)
+  if ((m = /^(?:for each|the number of) (players?|opponents?) who drew (?:a card|one or more cards|cards) this way$/.exec(s))) return { what: 'count', count: 'drewWho', opp: /^opp/.test(m[1]), t22: true };
   // T212: "for each opponent who controls fewer creatures than you" (Birth of the Imperium): moreThanYou's mirror
   if ((m = /^(?:for each|the number of) (players?|opponents?) who controls? fewer (lands|creatures|artifacts) than you$/.exec(s))) return { what: 'count', count: 'fewerThanYou', noun: m[2].replace(/s$/, ''), t22: true };
   // T212: "the number of cards shuffled into your library this way" (Elixir): the cards the step before put into the library (ctx.last)
