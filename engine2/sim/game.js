@@ -987,12 +987,12 @@ class Game {
     const T = this.table || this, lb = T.lookBack;
     if (!lb) return null;
     if (!lb.snap) {
-      const kw = new Map(), watch = new Map();
+      const kw = new Map(), watch = new Map(), lk = new Map();
       for (const g of (T.games || [this])) {
-        for (const o of g.bf) kw.set(o, new Set(g.chars(o).keywords));
+        for (const o of g.bf) { const ch = g.chars(o), ks = new Set(ch.keywords); kw.set(o, ks); lk.set(o, { power: ch.power, toughness: ch.toughness, after: ks.has('afterlife') ? g.kwParams(o, 'afterlife') : null, lki: TLV.snapshot(g, o, F) }); }   // T276: P/T, afterlife counts, last known information (608.2h)
         const w = g.watchGrantRecs(); if (w) for (const [o, rs] of w) watch.set(o, rs);
       }
-      lb.snap = { kw, watch };
+      lb.snap = { kw, watch, lk };
     }
     return lb.snap;
   }
@@ -1233,7 +1233,7 @@ class Game {
     // Each zone change makes a new object (400.7): `moves` counts them. Last-known keywords, for "whenever a creature with
     // flying dies" (603.10): good while the card stays where it went (Game#hadKw).
     obj.moves = (obj.moves || 0) + 1;
-    if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj), bs = this.batchSnap(), bk = bs && bs.kw.get(obj); obj.lastKw = new Set(bk || lk.keywords); obj.lastPower = lk.power; obj.lastToughness = lk.toughness; obj.lastKwMove = obj.moves; obj.lastAfterlife = obj.lastKw.has('afterlife') ? this.kwParams(obj, 'afterlife') : null; obj.lki = TLV.snapshot(this, obj, F); }   // P27: what it was as it left (603.10a)
+    if (obj.zone === 'battlefield' && to !== 'battlefield') { const bs = this.batchSnap(), bk = bs && bs.kw.get(obj), bl = bk && bs.lk.get(obj), lk = bl || this.chars(obj); obj.lastKw = new Set(bk || lk.keywords); obj.lastPower = lk.power; obj.lastToughness = lk.toughness; obj.lastKwMove = obj.moves; obj.lastAfterlife = bl ? bl.after : obj.lastKw.has('afterlife') ? this.kwParams(obj, 'afterlife') : null; obj.lki = bl ? Object.assign({}, bl.lki, { moves: obj.moves }) : TLV.snapshot(this, obj, F); }   // T276: in a batch, all of it as the batch began   // P27: what it was as it left (603.10a)
     // Leaving at the same time as others (a state-based check, a sweeper): they see each other leave (603.10a).
     { const T = this.table || this; if (obj.zone === 'battlefield' && to !== 'battlefield' && T.lookBack) T.lookBack.push({ obj, g: this }); }
     if (obj.zone === 'battlefield' && to !== 'battlefield') this.snapLeaveGrants(obj);   // T268: granted leaves-the-battlefield triggers as it left (603.10a)
@@ -1266,7 +1266,7 @@ class Game {
     if (obj.unearthed && from === 'battlefield' && to !== 'battlefield') { obj.unearthed = false; if (to !== 'exile') to = 'exile'; }
     // Persist / undying: read before the object forgets its counters.
     let comeback = from === 'battlefield' && to === 'graveyard' ? this._comebackKind(obj) : null;
-    const wasCreature = from === 'battlefield' && this.isCreature(obj);
+    const wasCreature = from === 'battlefield' && this.wasCreature(obj);
     // "If a creature an opponent controls would die, exile it instead" (Vren, the Relentless) — and the table counts creatures exiled this turn.
     // "If a card or token would be put into your graveyard from anywhere, exile it instead" (Necrodominance), "…into a
     // graveyard…" (Rest in Peace), "If a card would be put into an opponent's graveyard…" (Leyline of the Void).
@@ -1400,8 +1400,10 @@ class Game {
   }
   /** K1: persist (702.79a) / undying (702.93a): the counter kind a creature dying now returns with, or null (read before
    * it forgets its counters; its keywords as it last existed on the battlefield, 603.10a). */
+  /** T276 (603.10a): a creature as it left (in a batch, as the batch began: a lord that made it one left first), else now. */
+  wasCreature(obj) { return obj.lki && obj.lastKwMove === obj.moves && obj.lki.moves === obj.moves ? obj.lki.creature : this.isCreature(obj); }
   _comebackKind(obj) {
-    if (obj.isToken || !this.isCreature(obj)) return null;
+    if (obj.isToken || !this.wasCreature(obj)) return null;
     const cs = obj.counters || {};
     const kw = obj.lastKw && obj.lastKwMove === obj.moves ? obj.lastKw : this.chars(obj).keywords;   // T273: as it left (a batch: as the batch began)
     if (kw.has('persist') && !(cs['-1/-1'] > 0)) return '-1/-1';
