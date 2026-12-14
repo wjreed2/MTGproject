@@ -209,7 +209,11 @@ function makePilot(options) {
   function castTriggers(g, obj) {
     for (const src of g.bf) for (const rec of src.def.triggers) {
       if (rec.a.trigger.event !== 'cast_spell' || rec.a.trigger.controller_scope === 'opponent') continue;
-      if (!rec.a.trigger.subject || F.matches(g, rec.a.trigger.subject, obj, src, obj)) return true;
+      let sub = rec.a.trigger.subject;
+      // T289: "… spell with a single target" / "that targets …" is the cast reader's (read/trigger_cast_spell.js targets), not a
+      // filter word (filter.js would log it as a gap): judged by the spell's types here, by its targets as it is cast
+      if (sub && sub.text && /^(?:with a single target|that targets\b)/i.test(String(sub.text).trim())) { const rc = require('./read/trigger_cast_spell').read(rec, src.def); if (rc && !rc.unread && rc.targets) sub = Object.assign({}, sub, { text: null }); }
+      if (!sub || F.matches(g, sub, obj, src, obj)) return true;
     }
     return false;
   }

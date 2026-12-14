@@ -595,6 +595,8 @@ function matches(g, f, obj, src, ref, opts) {
   if (f.text) {
     // The card's own name as the whole filter ("Korvold"): this permanent.
     if (src && (lc(f.text) === lc(src.def.name) || lc(f.text) === lc(src.def.name).split(',')[0])) return obj === src;
+    // T287: a quality word the source's own reminder defines ("Equip worthy" — "(A creature is worthy if it's …)")
+    if (src && /^[a-z]+$/.test(lc(f.text).trim())) { const K = require('./read/keyword'), dq = K.definedQuality(src.def, lc(f.text).trim()); if (dq) return K.definedFits(g, dq, obj); }
     const t = f.rdq || interpretText(f.text);   // P34: read once at load (read/filter.js parse)
     if (t.words.length) {
       const subs = t.words.map(w => subWord(g, w));

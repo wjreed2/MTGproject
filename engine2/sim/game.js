@@ -107,7 +107,8 @@ const { makeOpponent } = require('./opponent');
 
 const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
 const EMPTY_KW = new Set();
-const SPELL_DMG_KW = ['lifelink', 'deathtouch'];   // T194: damage keywords a static can give spells (Game#srcKw)
+const SPELL_DMG_KW = ['lifelink', 'deathtouch'];
+const SPELL_GAINED_DMG_KW = ['wither', 'infect', 'lifelink', 'deathtouch'];   // T289: Game#srcKw, a spell's gainedKws   // T194: damage keywords a static can give spells (Game#srcKw)
 const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'decayed', 'exalted', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'shadow', 'trample', 'vigilance']);   // 122.1b
 const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
 const PERMANENT_TYPE_SET = new Set(['artifact', 'creature', 'enchantment', 'planeswalker', 'battle']);
@@ -3719,6 +3720,10 @@ class Game {
     if (evt && evt.exBatch && rec.a.trigger.rdExl && rec.a.trigger.rdExl.form === 'cards') ctx.evt = Object.assign({}, evt, { amount: P31F.exiled.batchCount(this, rec.a.trigger.rdExl, evt) });   // T256: "that many" cards of the exile batch
     if (evt && evt.tkBatch && rec.a.trigger.rdTok && rec.a.trigger.rdTok.n !== 1) ctx.evt = Object.assign({}, evt, { amount: P31F.token_created.batchCount(this, rec.a.trigger.rdTok, evt) });   // P31f: "that many" tokens of the batch
     { const dt = rec.a.trigger.event === 'state_trigger' && rec.a.trigger.rdState ? P31F.state_trigger.diceTotal(rec.a.trigger.rdState, evt) : null; if (dt != null) { ctx.evt = Object.assign({}, evt, { amount: dt }); ctx.dice = [dt]; } }   // P31i: "one or more dice ... the result" = the roll's total
+    // T287: "if you gained life this turn, … up to that many …" (Lathiel, the Bounteous Dawn): with no amount of its own event,
+    // "that many" is the life the condition counts, the controller's life gained this turn
+    { const c = rec.a.trigger && rec.a.trigger.condition, cr = c && c.text ? RB.read(c) : null;
+      if (cr && cr.k === 'turn' && cr.what === 'gained' && !cr.neg && !(evt && evt.amount != null)) ctx.evt = Object.assign({}, evt, { amount: this.lifeGainTurn || 0 }); }
     if (evt && evt.monstrousX != null) ctx.x = evt.monstrousX;        // "when it becomes monstrous": X is the monstrosity X (701.37b)
     // T259: "When you next cast a spell with {X} in its mana cost this turn, … gain half X life" (Brass Infiniscope): a cast
     // trigger about a spell with {X} in its mana cost: X is that spell's X (107.3, the value chosen as it was cast)
@@ -4056,6 +4061,8 @@ class Game {
     // deathtouch": read/grant_keyword.js spell_kw; Radiant Scrollwielder, Pestilent Spirit, Soulfire Grand Master)
     if (src.zone === 'stack' && src.def.types && !src.def.isPermanent) { const h = src.home && src.home.you ? src.home : this, add = SPELL_DMG_KW.filter(k => !(src.def.keywords || EMPTY_KW).has(k) && h.spellKw(src, k));
       if (add.length) return new Set([...(src.def.keywords || EMPTY_KW).keys(), ...add]); }
+    // T289: a damage keyword a cast trigger gave this spell or its copy ("those spells gain wither": effects spellGains)
+    if (!src.def.isPermanent && src.gainedKws && (src.zone === 'stack' || src.isCopy)) { const add = [...src.gainedKws].filter(k => SPELL_GAINED_DMG_KW.includes(k)); if (add.length) return new Set([...(src.def.keywords || EMPTY_KW).keys(), ...add]); }
     return src.def.keywords || EMPTY_KW;
   }
   /**
@@ -6885,7 +6892,7 @@ class Game {
       const take = this.nextCastCounters.filter(fits); this.nextCastCounters = this.nextCastCounters.filter(w => w.key === this.turnKey && !take.includes(w));
       if (take.length) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : {}); for (const w of take) c[w.kind] = (c[w.kind] || 0) + w.n; obj.castCounters = { key: this.turnKey, c, src: take.map(w => w.src).join(', ') }; }
     }
-    this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: aimed, castLog: this.you.castLog.slice(), expend });
+    this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: aimed, nTargets: pre ? effects.targetCount({ ctx: pre }) : aimed.length, castLog: this.you.castLog.slice(), expend });   // (T289 nTargets: a player counted, 115.7a)
     // Volo's Journal: "Whenever you cast a creature spell, note one of its creature types that hasn't been noted" — kept on the Journal.
     // A triggered ability: it goes on the stack above the spell and the type is chosen as it resolves.
     if (d.isCreature) for (const j of this.bf) if (/note one of its creature types that hasn'?t been noted for/i.test(j.def.text || '')) {
