@@ -4837,6 +4837,7 @@ class Game {
     const ch = this.chars(o);
     if (this.hasKw(o, 'by_toughness')) return ch.toughness;   // granted until end of turn (Streetwise Negotiator's backup)
     if (!this._byT) return RS.rdr(o.def).selfByToughness ? ch.toughness : ch.power;
+    if (ch.toughness > ch.power && this._rdFlag('byToughnessGt')) return ch.toughness;   // T218 (Ancient Lumberknot)
     return this._rdFlag('byToughness') || RS.rdr(o.def).selfByToughness ? ch.toughness : ch.power;
   }
   /** Creatures that may attack despite defender: "Creatures you control can attack as though they didn't have defender". */

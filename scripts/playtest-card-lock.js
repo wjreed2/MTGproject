@@ -557,6 +557,9 @@ function targetGaps(def) {
     // (filter words about a controller, "that player controls", "you don't control", are read from one side or the other: a
     // pick that fits from either the source's or its own controller's side is not counted)
     const fm = Object.assign({}, f, { controller: null });
+    // (T218: "defending player controls" with the data's controller 'opp' is a controller word too, checked above; there is no
+    // combat at this check, so filter.js finds no defending player and every pick would fail: The Tarrasque)
+    if ((f.controller === 'opp' || f.controller === 'opponent') && /\bdefending player controls\b/i.test(String(f.text || ''))) fm.text = String(f.text).replace(/\s*\bdefending player controls\b/i, '').trim() || null;
     let ok = true; try { ok = F.matches(h, fm, x, src) || (h !== g && F.matches(g, fm, x, src)); } catch (_) { ok = true; }
     return !ok && !sk; };
   const flag = (e, a, x, how) => { const k = (e.text || a.text || '') + '|' + x.def.name; if (seen.has(k)) return; seen.add(k);

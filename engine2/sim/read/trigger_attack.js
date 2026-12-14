@@ -105,6 +105,8 @@ function readHead(text, def, ev, keyword) {
   for (const k of KW) if (new RegExp('^' + k + '(?:\\s+(?:\\d+|x|\\{.*)|\\s*$|\\s*—)').test(l)) return { kw: k, n: 1, adj: {} };
   if (/\bexert(?:ed|s)?\b/.test(l.split(/,\s/)[0])) return { kw: 'exert', n: 1, adj: {} };   // exert (701.43): the keyword action's part
   l = l.replace(/^\d+(?:\+|—\d+)? \|\s*/, '').replace(/^[^—]{1,60}—\s*(?=when)/, '');   // striations "N+ |", ability words
+  // T218: the whole name first ("Whenever Aang and Katara enter or attack": the capitalised run below would stop at "and")
+  for (const n of names(def)) if (/ and /.test(n)) l = l.replace(new RegExp('^(when(?:ever)? )' + esc(n) + '(?![a-z])'), '$1~');
   // "When Captain America attacks": a run of capitalised words sharing a word with the card's name is the card itself
   { const cm = /^(?:[^—]{1,60}—\s*)?(?:When|Whenever) ((?:[A-ZÀ-Þ][\p{L}\w'".&-]*)(?: (?:[A-ZÀ-Þ][\p{L}\w'".&-]*|of|the|and|&))*) (attacks|enters|and )/u.exec(t);
     const nw = new Set(lc(def && def.name).split(/[^\p{L}0-9'"]+/u).filter(w => w.length > 0 && !/^(?:the|of|and|a)$/.test(w)));
@@ -131,6 +133,10 @@ function readHead(text, def, ev, keyword) {
   // two-event heads: the other half is its own record
   if ((m = /^when you cast this spell and whenever (?:it|this [a-z]+|~) attacks(.*)$/.exec(l))) { rd.pair = 'cast_spell'; l = 'whenever ~ attacks' + m[1]; }
   if ((m = /^when (?:this [a-z]+|~) enters and whenever (?:it|this [a-z]+|~) attacks(.*)$/.exec(l))) { rd.pair = 'etb'; l = 'whenever ~ attacks' + m[1]; }
+  // T218: "When this enchantment enters and whenever an Army you control attacks" (March from the Black Gate): any attack head after it
+  else if ((m = /^when (?:this [a-z]+|~) enters and (whenever .*\battacks?\b.*)$/.exec(l))) { rd.pair = 'etb'; l = m[1]; }
+  // T218: a plural name ("Whenever Aang and Katara enter or attack", 201.5: the name is one object): its attack half
+  if ((m = /^whenever ~ enter or attack(,.*)$/.exec(l))) { rd.pair = 'etb'; l = 'whenever ~ attacks' + m[1]; }
   // the head ends at the first comma after its verb ("whenever a Samurai, Warrior, or Knight you control attacks, …")
   let head; { const ps = l.split(/,\s/); let i = 0; head = ps[0]; while (!/\battacks?\b|\battacked\b/.test(head) && i + 1 < ps.length) head += ', ' + ps[++i]; if (!/\battack/.test(head)) head = ps[0]; }
   head = head.replace(/\.$/, '').replace(/\band\/or\b/g, 'or').trim();

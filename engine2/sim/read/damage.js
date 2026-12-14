@@ -410,6 +410,9 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   // deals 4 damage instead"): a link, not a field (the handler reads that effect's targets)
   if (prev) Object.defineProperty(rd, 'after', { value: prev, enumerable: false, configurable: true });
   const W = words || own;
+  // T218: the static "... assigns combat damage equal to its toughness rather than its power" filed as damage (Ancient
+  // Lumberknot): Game#combatPower plays it (read/restriction.js byToughness / byToughnessGt)
+  if (/\bassigns combat damage equal to its toughness rather than its power\b/.test(own + ' ' + at) && /^(?:each creature you control(?: with toughness greater than its power)?|each creature) assigns\b/.test(at)) { rd.form = 'by'; rd.by = 'combat'; return rd; }
 
   // a replacement ("would deal … instead", "double all damage")
   if (where === 'replacement' || /\bwould deal\b[^.]*\binstead\b|^double all damage\b|\bdeals? (?:double|triple|twice|three times) (?:that|the) damage\b/.test(at + ' ' + own)) {
