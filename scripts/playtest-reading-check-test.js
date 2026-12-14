@@ -121,7 +121,11 @@ console.log('reading check: rules from the P42 audit');
   const HG2 = 'Whenever a player plays a land from exile, that player draws a card.';
   check('t14: "plays a land" filed as landfall, a head the reader cannot read', codes([ab(HG2, [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'controller' } }], 'triggered', { trigger: { event: 'landfall' } })], HG2).split(',').includes('trigger_event'));
   const IM = 'Whenever a creature you control connives, put a +1/+1 counter on each Villain you control.';
-  check('trigger_event: "connives" filed as draw (Iron Monger)', codes([ab(IM, [{ op: 'put_counter', n: { kind: 'fixed', value: 1 } }], 'triggered', { trigger: { event: 'draw' } })], IM) === 'trigger_event');
+  // T227: a connives head the data files as draw is heard as the connives event (read/trigger_connives.js): no flag; a connives
+  // head that reader does not read still flags
+  check('trigger_event: "connives" filed as draw, read by the connives reader (Iron Monger): no flag', codes([ab(IM, [{ op: 'put_counter', n: { kind: 'fixed', value: 1 } }], 'triggered', { trigger: { event: 'draw' } })], IM) === '');
+  { const OC = 'Whenever a creature an opponent controls connives, you gain 1 life.';
+    check('trigger_event: an unread "connives" head filed as draw still flags', codes([ab(OC, [{ op: 'gain_life', n: { kind: 'fixed', value: 1 } }], 'triggered', { trigger: { event: 'draw' } })], OC) === 'trigger_event'); }
   const ML = "Untap all creatures you control during each other player's untap step.";
   // t14: read/untap.js reads "untap all ... you control during each other player's untap step" as a static (form 'step'):
   // not flagged; a subject it cannot read (Ivorytusk Fortress's "with a +1/+1 counter on it") still is
