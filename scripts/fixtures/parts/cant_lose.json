@@ -556,10 +556,39 @@
   },
   {
    "card": "Pact Weapon",
-   "variation": "tail (unread)",
-   "text": "\u2026",
-   "steps": [],
-   "unreadOk": true
+   "variation": "as long as this Equipment is attached to a creature, you don't lose the game for having 0 or less life (T224 reads it; also scripts/sim-part-t224-test.js)",
+   "text": "As long as this Equipment is attached to a creature, you don't lose the game for having 0 or less life\u2026",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Pact Weapon",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "run": "life:me:0"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "attached, 0 life: still in": "in:me"
+     }
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "run": "sba"
+    },
+    {
+     "expect": {
+      "unattached, 0 life: out": "out:me"
+     }
+    }
+   ]
   },
   {
     "card": "The Golden Throne",

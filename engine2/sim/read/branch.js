@@ -834,7 +834,8 @@ const READ_TAIL = [
   [/^if (?:it|this creature) dealt combat damage to a player this turn$/, () => ({ k: 'self_cdmg' })],   // Wave of Rats (Game cdmgTo)
   [/^if you'?ve cast a spell with mana value (\w+) or greater this turn$/, m => (num(m[1]) == null ? null : { k: 'mv_cast', n: num(m[1]) })],   // Rhino, Barreling Brute
   [/^if enchanted creature has (flying|toxic|trample|deathtouch|lifelink|haste|vigilance|menace|reach|first strike|double strike|infect)$/, m => ({ k: 'host_kw', kw: m[1] })],   // Maze's Mantle
-  [/^if enchanted equipment is attached to a creature$/, () => ({ k: 'host_eq_on' })],   // Artificer's Hex
+  [/^if enchanted equipment is attached to a creature$/, () => ({ k: 'host_eq_on' })],
+  [/^(?:as long as|if) this (?:equipment|aura) is attached to a creature$/, () => ({ k: 'self_on_creature' })],   // T224: Pact Weapon   // Artificer's Hex
   [/^(?:if|as long as) you(?:'ve| have)? lost life this turn$/, () => ({ k: 'turn', what: 'you_lost', n: 1 })],
   [/^if you discarded a card this turn$/, () => ({ k: 'turn', what: 'you_discarded' })],
   [/^if you didn'?t play a land this turn$/, () => ({ k: 'turn', what: 'land_played', neg: true })],

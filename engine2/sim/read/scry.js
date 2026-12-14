@@ -49,6 +49,17 @@ function read(e, a, def) {
   let r = words ? readWords(words, op, e, a) : null;
   // no words of its own and none in the ability (an older IR effect): the data's fields only
   if (!r && !own && !(cl && vre.test(cl)) && (!e.target || e.target.who === 'you' || !e.target.who) && e.n && (e.n.kind === 'fixed' || e.n.kind === 'x')) r = { form: op, who: 'you', n: 'data', may: false, fieldsOnly: true };
+  // T224: "You may look at an additional two cards each time you surveil" (Enhanced Surveillance): a static of a permanent;
+  // effects.js scryCards looks at that many more for its controller's surveils (the surveil's own number is unchanged)
+  { const m = op === 'surveil' && a && a.kind === 'static' && /^you may look at an additional (one|two|three|four|\d+) cards? each time you surveil$/.exec(words);
+    if (!r && m) r = { form: 'more', who: 'you', more: require('./clauses').num(m[1]) }; }
+  // T224: "Look at the top X cards of your library, then put them back in any order" filed as a scry (Soothsaying): no scry
+  // (701.22), the look-at reader's 'top' with back 'any' (read/reveal.js); effects.js scryLike runs it as that look (peek)
+  if (!r && op === 'scry' && /^look at the top \w+ cards? of your library,? then put them back in any order$/.test(words)) {
+    const le = { op: 'look_at', text: e.text, n: e.n, target: e.target };
+    const lr = require('./reveal').read(le, a, def);
+    if (lr && lr.form === 'top' && lr.back === 'any' && !lr.unread) { r = { form: 'look', who: 'you' }; Object.defineProperty(rd, 'lookE', { value: le, enumerable: false, writable: true, configurable: true }); }
+  }
   Object.assign(rd, r || { form: 'unread', unread: words || '(no words)' });
   return rd;
 }

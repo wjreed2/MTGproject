@@ -74,7 +74,9 @@ console.log('card lock');
     const mg = d => L.useGaps(d).filter(u => u.part === 'words:add_mana').length;
     // (P9c) a net-zero filter is now offered by Game#sources as an alternative (`filter`): not a gap; one that makes less than it costs is
     check('D10: "{5}, {T}: Add five mana in any combination of colors" is offered now (P9c), not words:add_mana', mg(src([ma('{T}: Add {C}.', { tap: true }, 'C'), ma('{5}, {T}: Add five mana in any combination of colors.', { mana: '{5}', tap: true }, null, 5)])) === 0);
-    check('D10: "{2}: Add one mana of any color" (makes less than it costs) is still words:add_mana', L.partsOf(src([ma('{2}: Add one mana of any color.', { mana: '{2}' }, 'any', 1)])).has('words:add_mana'));
+    // (T235) Game#sources now plays a lossy filter whose cost is mana with {T}, {Q} or nothing else (rows: sim-part-t235-test.js); with any other cost it still is a gap
+    check('D10: "{2}: Add one mana of any color" (makes less than it costs, mana only) is offered now (T235), not words:add_mana', mg(src([ma('{2}: Add one mana of any color.', { mana: '{2}' }, 'any', 1)])) === 0 && mg(src([ma('{2}, {T}: Add one mana of any color.', { mana: '{2}', tap: true }, 'any', 1)])) === 0);
+    check('D10: "{2}, Discard a card: Add one mana of any color" (lossy, another cost) is still words:add_mana', L.partsOf(src([ma('{2}, Discard a card: Add one mana of any color.', { mana: '{2}', discard: 1 }, 'any', 1)])).has('words:add_mana'));
     check('D10: a Signet ({1}, {T}: Add {U}{R}) nets one and is not', mg(src([ma('{1}, {T}: Add {U}{R}.', { mana: '{1}', tap: true }, '{U}{R}')])) === 0);
     check('D10: "Sacrifice this artifact: Add {B}" beside "{T}: Add {B}" is words:add_mana', mg(src([ma('{T}: Add {B}.', { tap: true }, '{B}'), ma('Sacrifice this artifact: Add {B}.', { tap: false, sacrifice: { or_self: true } }, '{B}')])) === 1);
     check('D10: …a lone sacrifice ability (Lotus Petal) is not', mg(src([ma('{T}, Sacrifice this artifact: Add one mana of any color.', { tap: true, sacrifice: { or_self: true } }, 'any', 1)])) === 0 && mg(src([ma('Sacrifice this artifact: Add {B}.', { sacrifice: { or_self: true } }, '{B}')])) === 0);
@@ -710,9 +712,9 @@ console.log('reading check');
   const mk = (name, kw, text, op, own) => { const a = { kind: 'static', text, effects: [{ op, text: own, n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }] }; return { name, keywords: new Map([[kw, null]]), text, abilities: [a], statics: [{ a }] }; };
   const odd = mk('Test Morality', 'mill', 'Exchange your graveyard and library. Then mill a card.', 'mill', 'exchange your graveyard and library');
   const plain = mk('Test Note', 'mill', 'Mill two cards, then draw a card.', 'mill', 'mill two cards');
-  const sOdd = mk('Test Owl', 'scry', 'Look at the top four cards of your library, then put them back in any order.', 'scry', 'look at the top four cards of your library, then put them back in any order');
+  const sOdd = mk('Test Owl', 'scry', 'Look at the top four cards of target player\'s library, then exchange them with your hand.', 'scry', 'look at the top four cards of target player\'s library, then exchange them with your hand');
   const sPlain = mk('Test Opt', 'scry', 'Scry 2.', 'scry', 'scry 2');
-  const vOdd = mk('Test Lantern', 'surveil', 'You may look at an additional two cards each time you surveil.', 'surveil', 'you may look at an additional two cards each time you surveil');
+  const vOdd = mk('Test Lantern', 'surveil', 'Each opponent may look at an additional two cards each time you surveil.', 'surveil', 'each opponent may look at an additional two cards each time you surveil');
   const vPlain = mk('Test Consider', 'surveil', 'Surveil 2.', 'surveil', 'surveil 2');
   for (const [o, p, k] of [[odd, plain, 'mill'], [sOdd, sPlain, 'scry'], [vOdd, vPlain, 'surveil']]) {
     check(`${k}: an unread wording is words:keyword:${k}`, L.partsOf(o).has('words:keyword:' + k) && L.partsOf(o).has('keyword:' + k), [...L.partsOf(o)]);
