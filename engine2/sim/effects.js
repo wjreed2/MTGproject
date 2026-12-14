@@ -4823,6 +4823,7 @@ const OPS = {
         if (!yes) { g.note(`    ${who.name} doesn't search`); continue; }
       }
       searchers++; ctx.searched = true;
+      if (lib === who) who.searchedTurn = g.table ? g.table.turnId() : g.turnKey;   // T214: "if an opponent searched their library this turn" (read/branch.js opp_searched)
       who.emit('searches_library', { controller: 'you', own: lib === who });   // P31e: 'searches their library' = their own
       // Aven Mindcensor (701.23f): an opponent of its controller searches only the top N
       let pool = lib.you.library.slice();

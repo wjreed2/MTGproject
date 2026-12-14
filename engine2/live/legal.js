@@ -208,6 +208,7 @@ function castCandidates(g) {
     // Disturb: the back face, transformed, for the disturb cost.
     if (o.def.backDef && (o.def.alternative || []).some(a => a.name === 'disturb')) add(o, 'disturb', { def: o.def.backDef });
     if (!o.def.isLand && g.castSelfOk(o)) add(o, 'hand');   // T57: its condition too
+    if (o.def.castSelfVia === 'mutate') add(o, 'mutate');   // T214: "using its mutate ability" (Brokkos)
     if (!o.def.isLand && o.def.castSelfExtra) add(o, 'gyextra');   // T108: "by <costs> in addition to paying its other costs"
     const back = o.def.backDef;
     if (back && back.keywords.has('aftermath')) add(o, 'back', { exileAfter: true });
@@ -221,7 +222,7 @@ function castCandidates(g) {
     if (o.onAdventure) add(o, 'hand');
     if (g.castSelfOk(o)) add(o, 'hand');
   }
-  quietly(g, () => { for (const c of g.castFromOptions()) add(c.obj, c.info && c.info.mode === 'free' ? 'free' : c.info && c.info.mode === 'back' ? 'back' : 'hand', { mark: c.mark, permit: c, exileAfter: !!(c.info && c.info.exileAfter) }); });   // (T183: the permission's "exile it instead" reaches the person's cast: driver a.exileAfter)
+  quietly(g, () => { for (const c of g.castFromOptions()) add(c.obj, c.info && c.info.mode === 'free' ? 'free' : c.info && c.info.mode === 'back' ? 'back' : c.info && c.info.mode === 'mutate' ? 'mutate' : 'hand', { mark: c.mark, permit: c, exileAfter: !!(c.info && c.info.exileAfter) }); });   // (T183: the permission's "exile it instead" reaches the person's cast: driver a.exileAfter)
   return out;
 }
 

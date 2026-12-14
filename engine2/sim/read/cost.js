@@ -307,6 +307,10 @@ function freeCondRead(a) {
 }
 function readAlt(a, def) {
   const t = trim(a.text || ''), lt = lc(t), name = a.name;
+  // T214: "Rather than pay {2} for each previous time you've cast this spell from the command zone this game, pay 2 life that many
+  // times." (Liesa, Shroud of Dusk): the commander tax paid in life (903.8; Game#spellCost via taxLife)
+  { const tl = /^rather than pay \{2\} for each previous time you'?ve cast this spell from the command zone this game, pay (\d+) life that many times\.?$/i.exec(t.replace(/’/g, "'"));
+    if (tl) return { kind: 'tax_life', n: +tl[1] }; }
   const sb = substOfAlt(a);
   if (sb && sb.unread) return { unread: sb.unread };
   if (sb) return { kind: 'subst', parts: sb.parts, cond: sb.cond, mana: sb.mana || '', evoke: !!sb.evoke };
@@ -318,6 +322,8 @@ function readAlt(a, def) {
   if (freeAlt(a)) return freeCondRead(a) ? { kind: 'free', cond: (a.condition && a.condition.text) || null } : { unread: 'free cast condition: ' + ((a.condition && a.condition.text) || t) };
   if (manaAlt(a)) return !a.condition || freeCondRead(a) ? { kind: 'alt_mana', cost: trim(a.cost), cond: (a.condition && a.condition.text) || null } : { unread: 'condition: ' + a.condition.text };
   // T57: the card's own "You may cast this card from your graveyard [if …]" line (castSelf: def.castSelfFrom, Game#castSelfOk)
+  if (/^you may cast this card from exile\.?$/i.test(t)) { const cs = castSelf(def); if (cs && cs.zones && cs.zones.includes('exile') && !cs.extra) return { kind: 'cast_self' }; }   // T214 (Eternal Scourge)
+  if (/^you may cast this card from your graveyard using its mutate ability\.?$/i.test(t)) { const cs = castSelf(def); if (cs && cs.via === 'mutate') return { kind: 'cast_self', via: 'mutate' }; }   // T214 (Brokkos)
   if (/^you may cast this card from your graveyard\b/i.test(t)) { const cs = castSelf(def); if (cs && cs.zones && !cs.extra && !/\b(?:by|rather than|in addition)\b/i.test(t)) return { kind: 'cast_self' }; }
   // T108: "[Ability word —] You may cast this card from your graveyard by <costs> in addition to paying its other costs" (castSelf extra)
   if (/^(?:[a-z' ]+ [—-] )?you may cast this card from your graveyard by .+ in addition to paying its other costs\.?$/i.test(t)) { const cs = castSelf(def); if (cs && cs.extra) return { kind: 'cast_self', extra: true }; }
@@ -328,6 +334,10 @@ function readAlt(a, def) {
   // first, then this later from exile", "Adventure — may be cast from exile after <Adventure> is cast" (Game#castable 'back')
   if (def && def.layout === 'adventure' && /\badventure\b/i.test(t) && /\bfrom exile\b/i.test(t) && !/\{/.test(t)) return { kind: 'keyword', kw: 'omen' };
   { const k6 = def ? require('./keyword').k6AltKeyword(a, def) : null; if (k6) return { kind: 'keyword', kw: k6 }; }   // K6: retrace / fuse / replicate's own line
+  // T214: a keyword's own reminder filed as an alternative cost: "Spree (Choose one or more additional costs.)" (Rustler Rampage:
+  // the spree modes' costs are read/cost.js additional 'spree'), harmonize's reminder (Roamer's Routine: Game#castable 'harmonize')
+  if (def && def.keywords && def.keywords.has && def.keywords.has('spree') && /^spree\b/i.test(t)) return { kind: 'keyword', kw: 'spree' };
+  if (def && def.keywords && def.keywords.has && def.keywords.has('harmonize') && def.harmonize && /^you may cast this card from your graveyard for its harmonize cost\. you may tap a creature you control to reduce that cost by \{x\}, where x is its power\. then exile this spell\.?$/i.test(t)) return { kind: 'keyword', kw: 'harmonize' };
   const kw = KW_LINE.exec(lt);
   if (kw) { const k = kw[1].replace(/^jump-start$/, 'jumpstart'); return NOT_RUN.has(k) ? { unread: k + ': ' + t } : { kind: 'keyword', kw: k }; }
   // T214: "You may cast this spell as though it had flash if you pay {2} more to cast it." (Rout, Saproling Symbiosis): Game#flashOk
@@ -336,6 +346,11 @@ function readAlt(a, def) {
     if (fm) return { kind: 'flash_more', mana: fm[1].toUpperCase() }; }
   if (/as though it had flash if you pay/i.test(t)) return { unread: 'flash for more: ' + t };
   return { unread: 'alternative cost: ' + (t || name) };
+}
+/** T214: the life paid for each previous cast from the command zone instead of {2} (Liesa), or null. */
+function taxLife(def) {
+  for (const a of (def && def.alternative) || []) { const rd = alternative(a, def); if (rd.kind === 'tax_life') return rd.n; }
+  return null;
 }
 /** T214: the mana "You may cast this spell as though it had flash if you pay {N} more" adds, or null. */
 function flashMore(def) {
@@ -824,9 +839,12 @@ function parse(def) {
 function castSelf(def) {
   const own = String((def && def.text) || '').replace(/\([^)]*\)/g, ' ').replace(/"[^"]*"/g, ' ');
   const m = /you may cast this card from your graveyard( or from exile)?([^.\n]*)\.?/i.exec(own);
-  if (!m) return null;
+  if (!m) { const xm = /(?:^|\n|\. )you may cast this card from exile\.?(?:\n|$)/i.exec(own); return xm ? { zones: ['exile'], cond: null } : null; }   // T214: "You may cast this card from exile." (Eternal Scourge)
   const zones = m[1] ? ['graveyard', 'exile'] : ['graveyard'], tail = trim(m[2]).replace(/^,\s*/, '');
   if (!tail || /^but not from anywhere else$/i.test(tail)) return { zones, cond: null };
+  // T214: "You may cast this card from your graveyard using its mutate ability" (Brokkos): only for its mutate cost (cards.js
+  // def.castSelfVia; Game#castable 'mutate' from the graveyard, legal.js / Game#castFromOptions offer it)
+  if (/^using its mutate ability$/i.test(tail) && !m[1] && def && def.keywords && def.keywords.has && def.keywords.has('mutate')) return { zones: ['graveyard'], cond: null, via: 'mutate' };
   if (/^using its [a-z-]+ ability$/i.test(tail)) return { unread: 'cast from the graveyard with a keyword: ' + tail };   // (no keyword is offered from the graveyard yet: Game#castable / legal.js)
   const c = /^(?:if|as long as) (.+)$/i.exec(tail);
   if (c && condRead({ text: tail })) return { zones, cond: { text: tail } };
@@ -871,4 +889,4 @@ function gyExtraPart(s, name) {
 /** The card lock: an additional / alternative cost line this reader leaves unread. */
 const unreadAdditional = def => ((def && def.additional) || []).some(ac => !!additional(ac, def).unread);
 const unreadAlternative = def => ((def && def.alternative) || []).some(a => !!alternative(a, def).unread) || !!(castSelf(def) || {}).unread;
-module.exports = { flashMore, castSelf, gyExtraParts, defilerOf, otherManaAlt, aimOf, aimFits, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };
+module.exports = { taxLife, flashMore, castSelf, gyExtraParts, defilerOf, otherManaAlt, aimOf, aimFits, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };
