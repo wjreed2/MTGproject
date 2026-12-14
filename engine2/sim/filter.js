@@ -55,6 +55,7 @@ function interpretText(text) {
     if (lm) { const w = lm[1]; eat(/,? as long as it is (?:an? )?(?:creature|artifact|land|enchantment|white|blue|black|red|green)$/, (g, o) => (CW[w] ? (o.def.colors || []).includes(CW[w]) : w === 'creature' ? (o.zone === 'battlefield' ? (o.home || g).isCreature(o) : !!o.def.isCreature) : o.def.types.has(w))); } }
   // T195 (Everything Comes to Dust, read/exile.js convokeShare): src is the spell; its convokedWith (Game#cast) as they were paid
   eat(/\bexcept those that share a creature type with a creature that convoked this spell\b/g, (g, o, src) => { const cv = (src && src.convokedWith) || [], os = subsOf(o.home || g, o); return !cv.some(c => { const cs = subsOf(c.home || g, c); return !!os.length && !!cs.length && (!!o.def.changeling || !!c.def.changeling || os.some(t => cs.includes(t))); }); });   // 702.73a
+  eat(/\b(?:that|which) crewed (?:it|this vehicle) this turn\b/g, (g, o, src) => !!(src && src.crewersTurn && src.crewersKey === (src.home || g).turnKey && src.crewersTurn.includes(o)));   // T226 (Game#crew)
   eat(/\b(?:that|which) convoked (?:it|this spell|this creature)\b/g, (g, o, src) => !!(src && src.convokedWith && src.convokedWith.includes(o)));
   // P13b (shared qualifiers, read before the older eats that would take 'blocking' / 'blocked' / 'attached to' alone):
   { const turnOf = g => (g.table ? g.table.turnId() : g.turnKey);
@@ -1801,6 +1802,7 @@ function evalRd(g, rd, ctx, src) {
     case 'opp_tax': return true;   // (paid: effects.js runList passed the effect over before this)
     case 'tax_may': return true;
     case 'died_way': return !!(ctx && ctx.died && ctx.died.length);
+    case 'revealed_you': return !!(ctx && ctx.revealedYou);   // T226
     case 'way': {   // P33f: what the step before recorded, of the kind named (read/branch.js wayOf)
       if (!ctx) return undefined;
       const rec = rd.v === 'gy' ? ctx.wentToGy || (ctx.died && ctx.died.filter(o => o.zone === 'graveyard')) : rd.v === 'died' ? ctx.died

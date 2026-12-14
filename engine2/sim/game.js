@@ -7546,7 +7546,7 @@ class Game {
     }
     // An ability that targets a card in a graveyard ("exile target land card from a graveyard") with none there: no activation (602.2b).
     // (a filter that reads X — "mana value X or less", X set by the cost (Fabrication Foundry) — is checked with its cost instead)
-    if ((a.effects || []).some(e => e.target && e.target.n_targets && e.target.object && !e.target.object.all && (e.target.object.zone === 'graveyard' || e.zone_from === 'graveyard') && RA.saysTarget(e) && !/\bX\b/.test(JSON.stringify(e.target.object))) && !this.targetsAvailable(a.effects, obj)) return null;
+    if ((a.effects || []).some(e => e.target && e.target.n_targets && e.target.object && !e.target.object.all && (e.target.object.zone === 'graveyard' || (e.zone_from === 'graveyard' && !(e.rd && e.rd.whenDies))) && RA.saysTarget(e) && !/\bX\b/.test(JSON.stringify(e.target.object))) && !this.targetsAvailable(a.effects, obj)) return null;
     // A cost that costs a card or a land is never paid for an ability with no legal target (602.2b: targets are chosen first; none, no activation).
     if (extra && (extra.blight || extra.discardRandom || extra.returnOwn || extra.sacN || extra.exileTop || extra.exileOwn || extra.handTop || extra.lifeHalf || (extra.discardN && extra.discardOnly))) {
       { // T15: an X chosen by the cost (energy, a discarded card's mana value) is the X the targets are checked with
@@ -8615,7 +8615,7 @@ class Game {
     let blight = null;
     { const bp = (rd.parts || []).find(p => p.k === 'blight'); if (bp) { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o)); if (!(this.isHuman ? cands : cands.filter(o => this.chars(o).toughness - (o.damage || 0) > bp.n)).length) return null; blight = { n: bp.n, cands }; } }
     // T198: a target card in a graveyard (Sandman's "and target land card"): none there, it can't be activated (602.2b), as on the battlefield
-    { const a = rec.a; if ((a.effects || []).some(e => e.target && e.target.n_targets && !e.target.up_to && e.target.object && !e.target.object.all && (e.target.object.zone === 'graveyard' || e.zone_from === 'graveyard') && RA.saysTarget(e) && !/\bX\b/.test(JSON.stringify(e.target.object))) && !this.targetsAvailable(a.effects, obj)) return null; }
+    { const a = rec.a; if ((a.effects || []).some(e => e.target && e.target.n_targets && !e.target.up_to && e.target.object && !e.target.object.all && (e.target.object.zone === 'graveyard' || (e.zone_from === 'graveyard' && !(e.rd && e.rd.whenDies))) && RA.saysTarget(e) && !/\bX\b/.test(JSON.stringify(e.target.object))) && !this.targetsAvailable(a.effects, obj)) return null; }
     const plan = this.planPay(cost, { abilityOf: obj, rec });   // T122: an ability's cost (restricted floating mana that may pay it)
     return plan ? { plan, cost, exileCands, sacCands, sacNs, retOwn, blight } : null;
   }
@@ -8869,6 +8869,8 @@ class Game {
     for (const o of crewers) o.tapped = true;
     this.tappedNow(crewers);
     vehicle.crewActKey = this.turnKey;
+    if (vehicle.crewersKey !== this.turnKey) { vehicle.crewersKey = this.turnKey; vehicle.crewersTurn = []; }   // T226: "each creature that crewed it this turn" (filter.js)
+    for (const o of crewers) if (!vehicle.crewersTurn.includes(o)) vehicle.crewersTurn.push(o);
     this.note(`crew ${vehicle.def.name} with ${summarise(crewers.map(o => o.def.name))}`);
     // an activated ability: on the stack; as it resolves the Vehicle becomes an artifact creature until end of turn and
     // "becomes crewed" (read/keyword.js crewedTriggers)

@@ -56,6 +56,9 @@ function classify(e, rd, w0, at, a, def) {
   if (/^if that spell is countered this way\b/.test(cond) || / instead of into (?:that player'?s|its owner'?s|their|his or her) graveyard$/.test(w)) return set('countered');   // a countered spell's "instead" destination (runList)
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '');
+  // T226: "exile that card instead of putting it into your graveyard as it resolves. If you do, return it to your hand at the
+  // beginning of the next end step" (Feather): the exile's 'stack_instead' does both (effects.js runList: featherBack, skipNext)
+  if (/^(?:if you do, )?return it to your hand at the beginning of the next end step$/.test(w) && /\bexile that card instead of putting it into your graveyard as it resolves\. if you do, return it to your hand at the beginning of the next end step\b/.test(at)) return set('by', { by: 'exile' });
   // T217: a mode of "choose odd or even" (read/modal.js): the mode's filter holds the quality (filter.js reads it)
   if (/\b(?:odd|even)\b/.test(lc(f.text)) && / with (?:mana value|power) of the chosen quality\b/.test(w)) w = w.replace(/ with (?:mana value|power) of the chosen quality\b/, '');
   if (/^if [^,]+, (?:instead )?(?:you may )?(?:return|put)\b/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }

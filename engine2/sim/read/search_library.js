@@ -264,6 +264,9 @@ function actions(r, rd, form) {
   // T27: "Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand." (Archdruid's Charm): where
   // it goes by its card type (the data's branch after it, "if it's a land card": put onto the battlefield, is claimed: rdBy)
   if ((m = eat(new RegExp('\\bputs? ' + OBJ + ' onto the battlefield( tapped)? if (?:it|that card)(?:\'s| is) an? (land|creature|artifact|enchantment) card[.,]? otherwise,? puts? ' + OBJ + ' into your hand')))) { rd.to = 'byType'; rd.byType = { type: m[2], tapped: !!m[1] }; rd.toWhose = 'owner'; }
+  // T226: "… reveal it, then shuffle. Put that card into your hand if you control an Assassin. Otherwise, put that card on top of
+  // your library." (Loyal Inventor): where it goes by what you control (the data's branch after it is claimed: rdBy)
+  if ((m = eat(new RegExp('\\bputs? ' + OBJ + ' into your hand if you control an? ([a-z]+)[.,]? otherwise,? puts? ' + OBJ + ' on top of your library')))) { rd.to = 'byCtl'; rd.byCtl = { sub: m[1] }; rd.toWhose = 'owner'; }
   // T101: "put one onto the battlefield tapped and the rest into your hand" whose two halves the data also filed as ops of their
   // own (Nissa's Pilgrimage: play_from_zone + draw 'the rest'): the split is read here first; walk claims those ops (rdBy)
   if ((m = eat(new RegExp('\\b(?:and )?puts? (one|two|three) (?:of (?:them|those cards) )?' + ZONE + ' and the (?:other|others|rest) ' + ZONE)))) {
@@ -386,6 +389,7 @@ function restOf(t, rd) {
   if (s === 'instead') { rd.rest = null; return rd; }
   let m;
   // (T201: or the next sentence, glued on by the data: ". Put the rest on the bottom of your library in any order", Adventurous Impulse)
+  if (/^(?:,\s*)?(?:and |, )?then shuffle(?: your library)?$/.test(s)) { rd.rest = 'shuffle'; return rd; }   // T226: "…, then shuffle" (Through the Forest Gate): the rest stay, the library shuffled
   if ((m = /^(?:and (?:put )?|\.\s*put )the rest (?:on the bottom of your library in (a random|any) order|into your graveyard|into your hand)$/.exec(s))) { rd.rest = m[1] ? (m[1] === 'a random' ? 'bottom_random' : 'bottom_any') : /graveyard/.test(s) ? 'graveyard' : 'hand'; return rd; }
   rd.unread = 'pick, then: ' + s.slice(0, 50);
   return rd;
@@ -475,7 +479,7 @@ function read(e, a, def, done) {
     // hand, then shuffle." (Aang's Journey): the sentences after the replacing search go on about this search's cards too
     let skipK = -1;
     if (i >= 0 && j + 1 < ss.length && /^if [^,]+, instead search\b/.test(ss[j]) && /^(?:then |put |puts |reveal )/.test(ss[j + 1])) { skipK = j; j++; }
-    while (i >= 0 && j < ss.length && !(j > i + 1 && /^(?:then )?shuffle$/.test(strip(ss[j - 1] || ''))) && (/^(?:then |put |puts |reveal |exile |that player shuffles|shuffle)/.test(ss[j]) || (/^otherwise, puts? (?:it|that card) into your hand$/.test(strip(ss[j])) && / if (?:it|that card)(?:'s| is) an? [a-z]+ card$/.test(strip(ss[j - 1] || '')))) && !/\bsearch/.test(ss[j]) && !/^then repeat this process\b/.test(ss[j]) && !/^puts? target\b/.test(ss[j]) && !/^puts? .*\bfrom (?:your|their|a player's) (?:hand|graveyard)\b/.test(ss[j])) { s += ', ' + strip(ss[j]); j++; }
+    while (i >= 0 && j < ss.length && !(j > i + 1 && /^(?:then )?shuffle$/.test(strip(ss[j - 1] || ''))) && (/^(?:then |put |puts |reveal |exile |that player shuffles|shuffle)/.test(ss[j]) || (/^otherwise, puts? (?:it|that card) into your hand$/.test(strip(ss[j])) && / if (?:it|that card)(?:'s| is) an? [a-z]+ card$/.test(strip(ss[j - 1] || ''))) || (/^otherwise, puts? (?:it|that card) on top of your library$/.test(strip(ss[j])) && / into your hand if you control an? [a-z]+$/.test(strip(ss[j - 1] || '')))) && !/\bsearch/.test(ss[j]) && !/^then repeat this process\b/.test(ss[j]) && !/^puts? target\b/.test(ss[j]) && !/^puts? .*\bfrom (?:your|their|a player's) (?:hand|graveyard)\b/.test(ss[j])) { s += ', ' + strip(ss[j]); j++; }
     if (done && i >= 0) for (let k = i; k < j; k++) if (k !== skipK) done.add(k);
     if (/^if you search your library this way, shuffle$/.test(s)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
     const all = []; const flat = xs => { for (const x of xs || []) if (x) { all.push(x); flat(x.sub); if (x.then) flat([].concat(x.then)); if (x.else) flat([].concat(x.else)); } }; flat(a && a.effects);
@@ -629,6 +633,9 @@ function parse(def) {
     // T27: the branch the data files after a by-type search ("if it's a land card" + "put it onto the battlefield"): done by the search
     const claim = list => { (list || []).forEach((e, i) => { if (!e) return; if (e.op === 'search_library' && e.rd && e.rd.to === 'byType') { const b = list[i + 1];
         if (b && b.op === 'branch' && new RegExp("^if it'?s an? " + e.rd.byType.type + ' card$', 'i').test(String((b.condition && b.condition.text) || '').trim()) && (b.sub || []).length === 1 && b.sub[0].op === 'play_from_zone')
+          Object.defineProperty(b, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); }
+      if (e.op === 'search_library' && e.rd && e.rd.to === 'byCtl') { const b = list[i + 1];   // T226
+        if (b && b.op === 'branch' && new RegExp('^if you control an? ' + e.rd.byCtl.sub + '$', 'i').test(String((b.condition && b.condition.text) || '').trim()))
           Object.defineProperty(b, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); }
       if (e.modes && e.modes.options) e.modes.options.forEach(o => claim([].concat(o))); claim(e.sub); }); };
     claim(a.effects);

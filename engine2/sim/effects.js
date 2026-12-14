@@ -830,6 +830,13 @@ function announce(g, list, ctx) {
         if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'lead') { walk(leadSubs(e), depth + 1); continue; }   // P25b
         if (e.op === 'repeat_for_each' && e.rdReflex) break;   // T34: the reflexive trigger's own repeat (The Balrog of Moria): chosen later
         if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'per_opp') { const tw = g.thatOpp; try { for (const [p, l] of perOppSubs(g, e, ctx)) { g.thatOpp = p; walk(l, depth + 1); } } finally { g.thatOpp = tw; } continue; }
+        // T226: "Choose another target artifact creature you control. When that creature dies this turn, return it …" (Cryptek):
+        // the effect's own target, a creature on the battlefield, chosen now (runList's whenDies takes it from ctx.picked)
+        if (e.op === 'reanimate' && e.target && e.target.n_targets && e.target.object && e.condition && !!RB.flow(e.condition, 27) && (RR.read(e, ctx.ability || null, ctx.src && ctx.src.def) || {}).whenDies) {
+          const f = Object.assign({}, e.target.object, { all: null });
+          chosen(g, e, ctx, () => { const cands = g.bf.filter(o => g.isCreature(o) && (!f.other || o !== ctx.src) && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx)); return cands.length ? (g.pilot.chooseOwnTargets(g, cands, 1, { op: 'reanimate', src: ctx.src }) || []).filter(o => cands.includes(o)).slice(0, 1) : []; });
+          continue;
+        }
         if (isThatCardBranch(e)) { const c = chooseThatCard(g, e, ctx); if (c) pin(g, ctx, e, [c]); else ctx.announced.add(e); continue; }
         // "If …, [target]": the target is chosen as it is cast all the same (its condition is checked on resolution), except
         // a clause the spell's own cost decides — "if this spell was kicked" — which has no target unless that was paid.
@@ -2735,6 +2742,11 @@ const OPS = {
       g.note(`    ${g.name} puts the card on the ${rd.pos} of ${h.name}'s library`); ctx.revealed = null; return true;
     }
     // T138: the rest of the cards revealed from another player's library (Lonis): that library, in a random order, its owner's
+    if (rd.form === 'pick_top') {   // T226 (read/tuck.js): the card read/reveal.js 'pick_show' showed, on top
+      const o = ctx.revealPick, L = g.you.library;
+      if (!o || !L.includes(o)) return false;
+      L.splice(L.indexOf(o), 1); L.unshift(o); g.dirty(); return true;
+    }
     if (rd.form === 'rest' && rd.lib === 'revealed') {
       const h = (g.table ? g.table.games : [g]).find(x => (ctx.revealed || []).some(o => x.you.library.includes(o)));
       if (!h) return false;
@@ -3575,9 +3587,15 @@ const OPS = {
           } else {
             // both targets in one choice (the pilot's chooseOkoExchange: one of yours, then one of theirs; a person is asked both)
             const as = all.filter(o => o !== src && fitsSide(o, rd.a) && legalTo(o));
-            const pp = chosen(g, e, ctx, () => { const r = g.pilot.chooseOkoExchange ? g.pilot.chooseOkoExchange(g, as, bs, src) || [] : (as.length && bs.length ? [as[0], bs[0]] : []); return r.length === 2 ? r : []; });
+            // T226 (rd.mvLe, Puca's Mischief): the second target's mana value is at most the first's (601.2c: chosen as a pair)
+            const mvOk = (x, y) => !rd.mvLe || (y.def.mv || 0) <= (x.def.mv || 0);
+            const bs2 = rd.mvLe ? bs.filter(y => as.some(x => x !== y && mvOk(x, y))) : bs;
+            const pp = chosen(g, e, ctx, () => { let r = g.pilot.chooseOkoExchange ? g.pilot.chooseOkoExchange(g, as, bs2, src) || [] : (as.length && bs2.length ? [as[0], bs2[0]] : []);
+              if (r.length === 2 && !mvOk(r[0], r[1]) && !g.isHuman) { const y = bs2.slice().sort((p, q) => (q.def.mv || 0) - (p.def.mv || 0))[0]; const x = y && as.filter(z => z !== y && mvOk(z, y)).sort((p, q) => (p.def.mv || 0) - (q.def.mv || 0))[0]; r = x && y ? [x, y] : []; }
+              return r.length === 2 ? r : []; });
             if (ctx.announcing) return false;
             [A, B] = pp;
+            if (A && B && !mvOk(A, B)) { g.note('    the exchange does not happen (mana value)'); return false; }
           }
         }
         if (!A || !B || A === B || A.zone !== 'battlefield' || B.zone !== 'battlefield') { g.note('    the exchange does not happen (a target is gone)'); return false; }
@@ -4903,7 +4921,7 @@ const OPS = {
       if (rd.find && rd.find.newType) env.yourTypes = new Set(who.bf.filter(o => who.isCreature(o)).flatMap(o => F.subsOf(who, o)));
       if (rd.find && rd.find.notNamesOf) env.notNames = new Set(who.bf.filter(o => F.hasSub(who, o, rd.find.notNamesOf) || o.def.types.has(rd.find.notNamesOf)).map(o => o.def.name));
       if (rd.per === 'searchers' && !ctx.searchers) continue;                // no opponent searched: nothing to search for
-      if (rd.may) {
+      if (rd.may && !(ctx.mayAsked === e && who === g)) {   // T226: runList already asked this "you may search" (OPT.askedByRun): not again
         const ask = (lib === who && RSL.askOf(e.text)) || 'search ' + (lib === who ? 'your' : lib.name + "'s") + ' library';
         // no chooser: a seat already rich in lands lets a land go by (the tempting offer's restraint)
         const yes = who.pilot.chooseMay ? who.pilot.chooseMay(who, { src: ctx.src }, ask) : !((rd.whose === 'opps' || rd.whose === 'each') && rd.to === 'battlefield' && rd.find.alts && rd.find.alts.every(x => x.types.includes('land')) && who.bf.filter(o => o.def.isLand).length >= 9);
@@ -4923,6 +4941,7 @@ const OPS = {
       if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'search: how many'); continue; }
       if (rd.find.diffNames) { const seen = new Set(); cands = cands.filter(o => !seen.has(o.def.name) && seen.add(o.def.name)); }
       let to = rd.to === 'split' ? rd.split.to : rd.to;
+      if (rd.to === 'byCtl') to = who.bf.some(o => !o.phasedOut && (F.hasSub(who, o, rd.byCtl.sub) || o.def.types.has(rd.byCtl.sub))) ? 'hand' : 'top';   // T226 (Loyal Inventor)
       const must = RSL.quality(rd.find) || rd.upTo ? 0 : Math.min(n, cands.length);
       const ask = (cs, k, m) => (k > 0 && cs.length ? who.pilot.chooseSearch(who, cs, Math.min(k, cs.length), { to, must: m, src: ctx.src, reveal: !!rd.reveal, lib: lib === who ? null : lib }) : []);
       let picks;
@@ -8590,7 +8609,8 @@ function pickLooked(g, e, rd, ctx) {
   for (const o of picks) g.move(o, rd.to === 'battlefield' ? 'battlefield' : rd.to === 'graveyard' ? 'graveyard' : 'hand', { tapped: !!rd.tapped });
   if (picks.length) g.note(`    ${rd.to === 'battlefield' ? 'onto the battlefield' : 'into ' + rd.to}: ${picks.map(o => o.def.name).join(', ')}`);
   const rest = looked.filter(o => !picks.includes(o) && o.zone === 'library');
-  if (rd.rest) {
+  if (rd.rest === 'shuffle') { g.shuffle(g.you.library); g.note('    shuffles'); ctx.revealed = null; }
+  else if (rd.rest) {
     const L = g.you.library;
     if (rd.rest === 'bottom_random' || rd.rest === 'bottom_any') {
       for (const o of rest) L.splice(L.indexOf(o), 1);
@@ -8664,11 +8684,20 @@ function peek(g, e, ctx) {
   const show = (h, cards, from) => { if (rd.pub) h.revealed(cards, from); else h.looked(cards, from, g); };
   const name = cs => cs.map(o => o.def.name).join(', ');
   switch (rd.form) {
+    case 'pick_show': {   // T226 (read/reveal.js, Planar Atlas): up to one card of the kind among those looked at, shown
+      const looked = (ctx.revealed || []).filter(o => o.zone === 'library' && g.you.library.includes(o)), cands = looked.filter(o => o.def.types.has(rd.kind));
+      const pick = cands.length ? (g.pilot.chooseSearch(g, cands, 1, { to: 'reveal', must: 0, src: ctx.src, reveal: true, looked: true }) || []).filter(o => cands.includes(o))[0] : null;
+      ctx.revealPick = pick || null;
+      if (!pick) return false;
+      g.revealed([pick], 'library'); ctx.last = [pick]; ctx.revealed = looked.filter(o => o !== pick);
+      return true;
+    }
     case 'shown': {
       const cs = [].concat(ctx.last || []).filter(o => o && o.def);
+      if (rd.ifKind) { ctx.revealedYou = false; if (cs.length !== 1 || !cs[0].def.types.has(rd.ifKind)) return false; }   // T226 (Fisher's Talent): only a card of that type
       if (!cs.length) return false;
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, { src: ctx.src }, 'reveal ' + name(cs))) return false;
-      g.revealed(cs, cs[0].zone);
+      g.revealed(cs, cs[0].zone); if (rd.ifKind) ctx.revealedYou = true;
       if (rd.toHand) { for (const o of cs) if (o.zone === 'library' && g.you.library.includes(o)) g.move(o, 'hand'); ctx.revealMoved = true; }
       return true;
     }
@@ -9462,9 +9491,12 @@ function gyReturn(g, e, ctx) {
       // Rejoin the Fight: starting with the next opponent in turn order, each opponent chooses a creature card in your graveyard
       // that hasn't been chosen; each card chosen this way returns under your control
       if (ctx.announcing) return false;
-      const f = e.target && e.target.object, left = g.you.graveyard.filter(o => !o.isToken && (!f || F.matches(g, Object.assign({}, f, { zone: null, controller: null }), o, ctx.src)));
+      const f = e.target && e.target.object, left = g.you.graveyard.filter(o => !o.isToken && (!f || F.matches(g, Object.assign({}, f, { zone: null, controller: null }, rd.oppChoose === 'defending' ? { text: null } : {}), o, ctx.src)));   // (T226: Drana's data text "nonlegendary; chosen by defending player" is the reader's)
       const got = [];
-      for (const p of g.table ? g.livingOpps() : []) {
+      // T226 (Drana): only the defending player chooses, one nonlegendary creature card
+      if (rd.oppChoose === 'defending') { pinDefending(g, ctx); for (let i = left.length - 1; i >= 0; i--) if (rd.nonLegendary && left[i].def.isLegendary) left.splice(i, 1); }
+      const choosers = rd.oppChoose === 'defending' ? (ctx.defending ? [{ game: ctx.defending }] : []) : g.table ? g.livingOpps() : [];
+      for (const p of choosers) {
         if (!left.length) break;
         const h = p.game, c = (h.pilot.chooseCards(h, left.slice(), 1, 'gift') || [])[0];
         const one = left.includes(c) ? c : left[0];
@@ -9472,7 +9504,8 @@ function gyReturn(g, e, ctx) {
         g.note(`    ${h.name} chooses ${one.def.name}`);
       }
       ctx.last = [];
-      for (const o of got) { const q = putBack(g, o, g, Object.assign({}, rd, { control: 'you' }), ctx); if (q) ctx.last.push(q); }
+      const withK = withCountersOf(g, ctx, rd);   // T226: "… with an additional +1/+1 counter on it" (Drana)
+      for (const o of got) { const q = putBack(g, o, g, Object.assign({}, rd, { control: 'you' }), ctx, withK ? { putCounters: withK.map } : undefined); if (q) ctx.last.push(q); }
       if (ctx.last.length) g.note(`    return ${ctx.last.map(o => o.def.name).join(', ')} → battlefield`);
       return ctx.last.length > 0;
     }
@@ -11889,6 +11922,7 @@ function runList0(g, list, ctx) {
       if (!that && /^choose target creature\b/i.test(String(e.text || ''))) { const all = [g, ...(g.table ? g.table.games.filter(x => x !== g && !x.eliminated) : [])].flatMap(x => x.bf.filter(o => x.isCreature(o)));
         that = all.length ? (g.pilot.chooseDelayedDies ? g.pilot.chooseDelayedDies(g, all, ctx.src) : null) : null; }
       if (!that && ctx.last) that = ctx.last.find(crit) || null;
+      if (!that && ctx.picked && e.rd && e.rd.whenDies) that = (ctx.picked.get(e) || []).find(crit) || null;   // T226: the effect's own target (Cryptek)
       if (!that && !gone) { ctx.prevDid = false; continue; }
       const clip = t => String(t || '').replace(/^(?:choose (?:another )?target [^.]*\.\s*)?when that creature dies this turn,\s*/i, '');
       const later = e.op === 'branch' ? (e.sub || []).map(x => Object.assign({}, x, { text: clip(x.text) })) : [Object.assign({}, e, { condition: null, text: clip(e.text) })];
