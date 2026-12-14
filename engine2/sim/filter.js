@@ -847,6 +847,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'scryN') { const ev = ctx && ctx.evt; return ev && ev.kind === 'scry' && ev.n != null ? ev.n : null; }   // T93: the cards the triggering scry looked at
   if (r.what === 'count' && r.count === 'spells') return g.you.spellsThisTurn || 0;
   if (r.what === 'count' && r.count === 'party') return partySize(g);
+  if (r.what === 'count' && r.count === 'devoured') { const o = src || (ctx && ctx.obj); if (!o) return null; return (o.devoured || []).filter(x => r.kind === 'permanent' || (x.def && x.def.types && x.def.types.has(r.kind))).length; }   // T255 (Skullmulcher: Game#_entered obj.devoured, the permanents as they were sacrificed)
   if (r.what === 'count' && r.count === 'convoked') { const o = src || (ctx && ctx.obj); return o && Array.isArray(o.convokedWith) ? o.convokedWith.length : (o ? 0 : null); }   // T213 (Ancient Imperiosaur)
   if (r.what === 'votes') { const V = ctx && ctx.votes; return V ? (V.counts[r.opt] || 0) : null; }   // T69: the ability's own vote (effects.js runVote)   // P35b: 700.8
   // P35b: "for each creature destroyed this way": what the step before it really removed (ctx.removedAll), of that noun
@@ -901,6 +902,19 @@ function ownAmount(g, r, ctx) {
     if (!o || !o.def) return null;
     if (r.stat === 'mv') return o.def.mv || 0;
     if (o.zone === 'battlefield') { const ch = (o.home || g).chars(o); return Math.max(0, ch[r.stat]); }
+    const v = r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness);
+    return Math.max(0, v || 0);
+  }
+  // T255: "that card's toughness" / "the milled card's mana value" / "the card's mana value": the card the step before acted on
+  // (the milled card for "milled", the exiled one for "exiled", else the last moved / revealed / milled / exiled / discarded /
+  // removed card), as it last existed (608.2h); a creature card off the battlefield has its printed power and toughness
+  if (r.what === 'stat' && r.stepStat) {
+    const end = a => (a && a.length ? a[a.length - 1] : null), w = String(r.words || ''), c = ctx || {};
+    const o = /\bmilled\b/.test(w) ? end(c.milled) : /\bexiled\b/.test(w) ? end(c.exiled) || (c.last && c.last[0])
+      : (c.last && c.last[0]) || (c.revealed && c.revealed[0]) || end(c.milled) || end(c.exiled) || end(c.discarded) || c.removed || end(c.removedAll);
+    if (!o || !o.def) return null;
+    if (r.stat === 'mv') return o.def.mv || 0;
+    if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[r.stat] || 0);
     const v = r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness);
     return Math.max(0, v || 0);
   }

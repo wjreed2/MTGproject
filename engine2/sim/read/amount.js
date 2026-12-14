@@ -81,7 +81,7 @@ const STAT = { power: 'power', toughness: 'toughness', 'mana value': 'mv' };
 const WHO = [
   [/^(?:its|it's)$/, 'it'], [/^(?:this (?:creature|card|permanent|artifact|vehicle|enchantment)|~)'?s?$/, 'self'],
   [/^that (?:creature|permanent|card|token)'?s?$/, 'that'], [/^that spell'?s?$/, 'spell'],
-  [/^the sacrificed (?:creature|permanent|artifact|enchantment|land)'?s?$/, 'sacrificed'], [/^the (?:exiled|revealed|milled|returned|chosen) card'?s?$/, 'card'],
+  [/^the sacrificed (?:creature|permanent|artifact|enchantment|land)'?s?$/, 'sacrificed'], [/^the (?:exiled|revealed|milled|returned|chosen) card'?s?$/, 'card'], [/^the card'?s$/, 'card'],   // (T255: "the card's mana value", Ruin Raider)
   [/^the discarded card'?s?$/, 'discarded'], [/^the amassed army'?s?$/, 'amassed'],   // T85: the Army the amass before it put counters on (ctx.amassed)
   [/^(?:enchanted|equipped) creature'?s?$/, 'host'], [/^target creature'?s?$/, 'target'],
 ];
@@ -214,6 +214,8 @@ function family(s) {
   if (/^for each card of the chosen colou?r exiled this way$/.test(s)) return { what: 'wayAmt', k: 'exiledChosen' };
   if (/^the total mana value of permanents destroyed this way$/.test(s)) return { what: 'wayAmt', k: 'destroyedMv' };
   if (/^for each spell and ability countered this way$/.test(s)) return { what: 'wayAmt', k: 'counteredN' };
+  // T255: "for each creature it devoured" (702.82b: the permanents sacrificed for its devour; Game#_entered obj.devoured, Skullmulcher)
+  if ((m = /^for each (creature|artifact|permanent)s? (?:it|this creature|~) devoured$/.exec(s))) return { what: 'count', count: 'devoured', kind: m[1] };
   if (/^the amount of \{s\} spent to cast this spell$/.test(s)) return { what: 'count', count: 'snowSpent', t26: true };   // T198: Blood on the Snow (Game: obj.spentSnow)
   // T6: what an earlier step or the event took, as it last existed (608.2h): 'the power of the creature that died' (Death's
   // Presence: the dies event's creature), 'the power of the creature exiled this way' (Astarion's Thirst: the exile before it),
@@ -490,6 +492,11 @@ function readOf(n) {
   if (w.base !== s) out.base = w.base;
   // readable: quantity has a way to count the base (its older branches, or this reader's own families below)
   const own = OWN.some(f => f(out));
+  // T255: "that card's toughness", "the milled card's mana value", "the card's mana value" (Sapling of Colfenor, Rotfeaster
+  // Maggot, Heed the Mists, Ruin Raider) that no older branch reads: the card the step before acted on, as it last existed
+  // (filter.js ownAmount stepStat: the milled / exiled / revealed / moved card the effects before it recorded). Never "the
+  // sacrificed permanent" (a cost, not a step: its own reader below; T298, Morbid Curiosity)
+  if (!own && out.what === 'stat' && (out.of === 'that' || out.of === 'card') && !/\bsacrificed\b/.test(words) && !probe(out.base || s) && !probe(words)) { out.stepStat = true; return out; }
   if (!own && !probe(out.base || s) && !probe(words)) out.unread = words;
   // T47: what no family above reads may be a count of the player the effect is about (ppFamily); only then, so no reading
   // that already works changes
@@ -629,12 +636,14 @@ const OWN = [
   r => r.base === 'x',
   r => r.what === 'life',
   r => r.what === 'count' && (r.count === 'party' || (r.count === 'step' && r.step === 'removed')),   // P35b
+  r => r.what === 'count' && r.count === 'devoured',   // T255 (filter.js ownAmount)
   r => r.what === 'count' && r.count === 'convoked',   // T213 (Ancient Imperiosaur: filter.js, Game#cast obj.convokedWith)
   r => r.what === 'count' && (r.count === 'spells' || (r.count === 'counters' && (r.of === 'self' || r.of === 'host'))),
   r => r.what === 'count' && r.count === 'turn',   // P35d
   r => r.what === 'count' && r.count === 'step' && !!r.kindF,   // P35e
   r => r.what === 'stat' && (r.of === 'discarded' || r.of === 'sacrificed'),   // P35e
   r => r.what === 'stat' && r.of === 'amassed',   // T85
+  r => r.what === 'stat' && !!r.stepStat,   // T255 (filter.js ownAmount)
   r => r.what === 'stat' && r.of === 'self' && r.named,
   r => r.what === 'stat' && ['died', 'exiledWay', 'thatPerm', 'theyExiled'].includes(r.of),   // T6
   r => r.what === 'count' && (r.count === 'oppMax' || (r.count === 'step' && r.step === 'drawn') || r.count === 'attackingThem'),   // T6
@@ -784,6 +793,13 @@ function parse(def) {
   for (const k of KINDS) for (const rec of def[k] || []) { const a = rec && (rec.a || rec); if (!a || !a.effects) continue;
     if (!/\bthe sacrificed (?:creature|permanent|artifact)'s (?:power|toughness|mana value)\b[^.]*\bits (?:power|toughness|mana value)\b/i.test(String(a.text || ''))) continue;
     walk(a.effects, 'resolve', (e, r, kk) => { if (kk === 'n' && r && r.what === 'stat' && r.of === 'it' && /^(?:equal to )?its (?:power|toughness|mana value)$/.test(lc(e.n.formula).trim())) e.n.rda = Object.assign({}, r, { of: 'sacrificed', t173: true }); }); }
+  // T255: the same for "that card's <stat>, ... its <stat>" in one sentence ("you gain life equal to that card's toughness, lose
+  // life equal to its power", Sapling of Colfenor: "its" was the source's own power): the card the step before acted on (stepStat)
+  for (const k of KINDS) for (const rec of def[k] || []) { const a = rec && (rec.a || rec); if (!a || !a.effects) continue;
+    if (!/\b(?:that|the) card's (?:power|toughness|mana value)\b[^.]*\bits (?:power|toughness|mana value)\b/i.test(String(a.text || ''))) continue;
+    let seen = false;
+    walk(a.effects, 'resolve', (e, r, kk) => { if (kk !== 'n' || !r || r.what !== 'stat') return; if (r.stepStat) { seen = true; return; }
+      if (seen && r.of === 'it' && /^(?:equal to )?its (?:power|toughness|mana value)$/.test(lc(e.n.formula).trim())) e.n.rda = Object.assign({}, r, { of: 'that', stepStat: true, t255: true, base: undefined }); }); }
   // T6: "Roll two d12 and choose one result. ~ deals damage equal to that result to each creature. Then create a number of
   // Treasure tokens equal to the other result." (Reckless Endeavor): two d12 rolled as the damage is worked out, its controller
   // chooses which is the damage (pilot.chooseEndeavor), the Treasures are the other (filter.js ctx.endeavor)
