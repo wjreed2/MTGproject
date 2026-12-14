@@ -214,6 +214,10 @@ function nounOf(phrase) {
   let m;
   if ((m = /\s+with mana value (\d+) or greater(?: or (?:creature )?spells with \{x\} in their mana costs?)?$/.exec(t))) { f.mvMin = +m[1]; f.orX = /\{x\}/.test(m[0]); t = t.slice(0, m.index); }
   if ((m = /\s+from (your graveyard|a graveyard|exile|anywhere other than your hand)$/.exec(t))) { f.from = /graveyard/.test(m[1]) ? 'graveyard' : m[1] === 'exile' ? 'exile' : 'not_hand'; t = t.slice(0, m.index); }
+  // T241: "a spell that has freerunning" (Brotherhood Headquarters): the keyword, as "with flash"; "a spell that's one or more
+  // colors without {X} in its mana cost" (Titans' Nest): coloured (105.2) and no {X} in its cost
+  if ((m = /\s+that has (freerunning|flash|flying|devoid)$/.exec(t))) { f.kw = m[1]; t = t.slice(0, m.index); }
+  if ((m = /\s+that(?:'s| is) one or more colou?rs without \{x\} in its mana cost$/.exec(t))) { f.colored = true; f.noX = true; t = t.slice(0, m.index); }
   if ((m = /\s+with (devoid|flash|flying)$/.exec(t))) { f.kw = m[1]; t = t.slice(0, m.index); }
   if ((m = /\s+you don'?t own$/.exec(t))) { f.notOwn = true; t = t.slice(0, m.index); }
   if ((m = /\s+of the chosen type$/.exec(t))) { f.chosen = true; t = t.slice(0, m.index); }
@@ -430,6 +434,15 @@ function ability(a) {
     grant = { commander: true, kw: 'cmd_counters', counter: cm[1].toLowerCase(), branch: e };
     try { Object.defineProperty(e, 'rdBy', { value: 'add_mana', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }
   }
+  // T241: "If that mana is spent on a multicolored creature spell, that creature enters with an additional +1/+1 counter on it"
+  // (Guildmages' Forum; "If this mana is spent to cast a creature spell", Biophagus): a rider on the mana's own spell, kw
+  // 'enter_counter' (Game#cast: one counter for each such unit spent on it; it enters with them, 614.1c, 122.6)
+  if (!grant) for (const e of effs) if (e && e.op === 'branch' && e.condition && (e.sub || []).length === 1 && e.sub[0].op === 'put_counter') {
+    const cm = /\bif (?:that|this) mana is spent (?:on|to cast) an? (multicolou?red )?creature spell, (?:that creature|it) enters with an additional \+1\/\+1 counter on it\.?(?:$|\n)/i.exec(txt);
+    if (!cm || !/^if (?:that|this) mana is spent (?:on|to cast) an? (?:multicolou?red )?creature spell$/i.test(String(e.condition.text || '').trim())) continue;
+    grant = { on: 'creature', multi: !!cm[1], kw: 'enter_counter', counter: '+1/+1', branch: e };
+    try { Object.defineProperty(e, 'rdBy', { value: 'add_mana', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }
+  }
   // T122: "Spend this mana only to cast a legendary spell, and that spell can't be countered" (Delighted Halfling, Cavern of Souls):
   // the rider goes with the mana (Game#cast: every spell it pays for; the restriction already says which spells may take it)
   if (!grant && sentence && /,? and (?:that spell|it) can'?t be countered\.?$/i.test(String(sentence).trim())) grant = { any: true, kw: 'uncounterable' };
@@ -483,6 +496,16 @@ function revealHandCards(rh, hand) {
 /** T76: "Note the type of mana spent to pay this activation cost" (Jeweled Amulet): Game#activate keeps it as obj.notedMana. */
 const NOTES_MANA = /\bnote the type of mana spent to pay this activation cost\b/i;
 function notesMana(text) { return NOTES_MANA.test(String(text || '')); }
+// T241: "This land deals 1 damage to you." filed as lose_life (Cabal Pit): the words say damage (120.3), so it is played as the
+// damage effect a painland's own line is (Game#sources hurts; Game#pay runs it); null for any other lose_life.
+const PAIN_WORDS = /(?:^|[.:] )this (?:land|artifact|creature|permanent) deals (\d+) damage to you\./i;
+function painDamage(e, a) {
+  if (!e || e.op !== 'lose_life' || e.condition || (e.sub || []).length || !(e.n && e.n.kind === 'fixed') || (e.target && e.target.who !== 'you')) return null;
+  const m = PAIN_WORDS.exec(String((a && a.text) || ''));
+  if (!m || +m[1] !== +e.n.value || (String((a && a.text) || '').match(/damage to you/gi) || []).length !== 1) return null;
+  if (!e.rdPain) try { Object.defineProperty(e, 'rdPain', { value: { op: 'damage', text: m[0].replace(/^[.:] /, ''), sub: [], n: e.n, target: { who: 'you' } }, configurable: true, enumerable: false, writable: true }); } catch (_) { return null; }
+  return e.rdPain;
+}
 function extras(a, rd) {
   let RB = null; try { RB = require('./branch'); } catch (_) { RB = null; }
   const txt = lc(a.text), branches = [], riders = [];
@@ -495,6 +518,7 @@ function extras(a, rd) {
     if (!e || !e.op || e.op === 'add_mana' || e.op === 'damage' || e.op === 'choose' || e.op === 'modal') continue;
     if (e.op === 'restriction' && (rd.only || rd.noGeneric || rd.lasts || e.restriction_kind === 'mana_persists')) continue;
     if (e.op === 'branch' && rd.grant && rd.grant.branch === e) continue;
+    if (painDamage(e, a)) continue;                           // T241: damage, played by Game#sources (hurts)
     // T58: "This land doesn't untap during your next untap step." (Cinder Marsh, Rootwater Depths, Cloudcrest Lake): the source
     // itself, frozen as it is tapped (rd.freeze; Game#manaTapped sets obj.frozen, as for Vorinclex's bonus)
     if (e.op === 'restriction' && !e.condition && FREEZE_SELF.test(String(e.text || '').trim()) && FREEZE_SELF.test((txt.match(/[^.:]*doesn'?t untap during [^.]*\./) || [''])[0].trim())) { freeze = true; continue; }
@@ -546,4 +570,4 @@ function parse(def) {
   }
 }
 
-module.exports = { FREEZE_SELF, bonusHead, ANY, COL, read, colours, kindOf, anyUnit, oneColour, count, units, produced, perRep, anyish, spend, isSpendOnly, spendSentence, persists, bonus, mult, multBasic, isMultLine, isLandSameLine, addsMana, ability, parse, revealHand, revealHandCards, notesMana };
+module.exports = { FREEZE_SELF, bonusHead, ANY, COL, read, colours, kindOf, anyUnit, oneColour, count, units, produced, perRep, anyish, spend, isSpendOnly, spendSentence, persists, bonus, mult, multBasic, isMultLine, isLandSameLine, addsMana, ability, parse, revealHand, revealHandCards, notesMana, painDamage };
