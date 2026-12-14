@@ -668,6 +668,11 @@ function onResolution(e, at, ot) {
   // random" (not "... that this creature didn't attack": Territorial Hellkite), and "Target creature an opponent controls attacks
   // you this turn if able" (Alluring Siren). OPS.restriction form attack_at.
   if (k === 'must_attack' && /^(?:this creature|~|[a-z][a-z' ,-]*?) attacks that player this combat if able\.?$/i.test(t) && /\bchoose an opponent at random\.? /i.test(at) && !/didn'?t attack/i.test(at) && e.target && e.target.object && e.target.object.or_self) return { form: 'attack_at', attackAt: 'random_opp', attackCombat: true, attackSelf: true };
+  // T302: "Target creature attacks target opponent this turn if able" (Ravener, Dulcet Sirens: the player is a second target,
+  // chosen on announcement), "until the end of your next turn, target creature attacks that player each combat if able" after
+  // "deals combat damage to a player" (Silver Surfer, Galactus's Herald: the damaged player, rd.untilNext)
+  if (k === 'must_attack' && /^target creature attacks target opponent this turn if able\.?$/i.test(t) && e.target && e.target.n_targets === 1 && e.target.object && !e.target.object.controller) return { form: 'attack_at', attackAt: 'tgt_opp' };
+  if (k === 'must_attack' && /^until the end of your next turn, target creature attacks that player each combat if able\.?$/i.test(t) && /^whenever (?:this creature|~|[a-z][a-z' ,-]*?) deals combat damage to a player, /i.test(at) && e.target && e.target.n_targets === 1 && e.target.object && !e.target.object.controller) return { form: 'attack_at', attackAt: 'that', untilNext: true };
   if (k === 'must_attack' && /^(?:target creature an opponent controls )?attacks you this turn if able\.?$/i.test(t) && e.target && e.target.n_targets === 1 && e.target.object && e.target.object.controller === 'opp') return { form: 'attack_at', attackAt: 'you' };
   if ((k === 'must_attack' || !k) && /\bcreatures your opponents control attack this turn if able\b/i.test(t + ' ' + at)) return { form: 'opps_attack_turn' };
   if ((k === 'must_attack' || k === 'cant_attack') && /that combat/i.test(t)) return { form: 'gambit' };   // Illusionist's Gambit (before attack_bar: the same words)
