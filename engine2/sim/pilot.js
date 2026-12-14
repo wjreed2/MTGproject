@@ -2899,6 +2899,11 @@ function makePilot(options) {
     /** P48c: "choose odd or even" (read/choose.js kind 'parity'). own (Ashling's Prerogative: that quality gets haste): the parity of
      *  most of our creature cards; otherwise (Twins of Discord: can't block, Lavabrink Venturer: protection, Gollum: their spells)
      *  the parity of most of the opponents' permanents, their creatures when the choice stops blockers. */
+    /** T245: "Choose land or nonland" (Abundant Harvest): a land while short of lands (fewer than 5 on the battlefield and in hand), else a nonland. */
+    chooseLandOrNonland(g, src) {
+      const lands = g.bf.filter(o => o.def.isLand).length + g.you.hand.filter(o => o.def.isLand).length;
+      return lands < 5 ? 'land' : 'nonland';
+    },
     chooseParity(g, src, c) {
       const n = { odd: 0, even: 0 }, add = o => { n[(o.def.mv || 0) % 2 ? 'odd' : 'even']++; };
       if (c && c.own) { for (const o of g.you.library.concat(g.you.hand, g.bf)) if (o.def.isCreature) add(o); }

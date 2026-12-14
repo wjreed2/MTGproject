@@ -147,11 +147,12 @@ function classify(e, rd, w0, at, def, a, own) {
   // permanents." (Fall of the First Civilization), "Each player chooses six lands they control. Destroy all other
   // permanents." (Urza's Sylex): what is kept is chosen, everything else of the kind is destroyed
   { const src = /\bthe rest\b|\bdestroy all other\b/.test(w) && /\bchooses?\b/.test(w) ? w : at;
-    const m = /\b(each player|you)? ?chooses? (up to )?(a|an|one|two|three|four|five|six|seven|\d+) ([a-z ]+?)(?: they control)?(?:\.|,) (?:then )?destroy (?:the rest|all other ([a-z ]+?))(?:\.|$)/.exec(src);   // (T190: ", then destroy the rest", Mount Doom)
+    const m = /\b(each player|you)? ?chooses? (up to )?(a|an|one|two|three|four|five|six|seven|\d+) ([a-z ]+?)(?: they control)?( at random)?(?:\.|,) (?:then )?destroy (?:the rest|all other ([a-z ]+?))(?:\.|$)/.exec(src);   // (T190: ", then destroy the rest", Mount Doom)
     if (m && (/\bthe rest\b|\ball other\b/.test(w))) {
-      const keep = nounFilter(m[4]), kill = m[5] ? nounFilter(m[5]) : keep;
-      if (!keep || !kill) return unread(w);
-      return set('rest', { chooser: m[1] === 'each player' ? 'each' : 'you', n: num(m[3]) || 1, upTo: !!m[2], keep, kill });
+      const keep = nounFilter(m[4]), kill = m[6] ? nounFilter(m[6]) : keep;
+      if (!keep || !kill || (m[5] && (m[1] === 'each player' || m[2]))) return unread(w);
+      // T245: "Choose a creature at random, then destroy the rest" (Last One Standing): the kept one is the game's random pick
+      return set('rest', { chooser: m[1] === 'each player' ? 'each' : 'you', n: num(m[3]) || 1, upTo: !!m[2], keep, kill, random: !!m[5] });
     } }
   // T29: "Choose artifact or enchantment. Destroy all permanents of the chosen type." (Season of Gathering): the type is chosen
   // as it resolves (the controller: pilot chooseCardType, how.wipe), then every permanent of it, anyone's (form 'chosen_kind')
