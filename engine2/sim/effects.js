@@ -486,7 +486,18 @@ function flagRuleOn(g) {
 }
 function isFlag(o, g) { return !!(o && o.def && o.zone === 'battlefield' && F.hasSub(o.home || g, o, 'flagbearer')); }
 function flagsNow(g) { return (g.table ? g.table.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(isFlag); }
-function chosen(g, e, ctx, compute) {
+// T237: "… target creatures controlled by different players" (Chaos Mutation, Lagrella, Protector of the Wastes): no two of the
+// targets may share a controller (a target choice rule, 115.3): the first pick under each controller stands, a later one under
+// the same controller is dropped (the effect's own words, else the ability's)
+const DIFF_CTL = /\btargets? [a-z ,/]*?\bcontrolled by different players\b/i;
+function diffCtl(g, e, ctx, p) {
+  if (!p || p.length < 2 || !DIFF_CTL.test(String((e && e.text) || '') || ctxText(ctx))) return p;
+  const seen = new Set(), out = [];
+  for (const x of p) { if (!x || x.kind || !x.def) { out.push(x); continue; } const h = x.home || g; if (seen.has(h)) { g.note(`    ${x.def.name} is not chosen: another target is controlled by the same player`); continue; } seen.add(h); out.push(x); }
+  return out;
+}
+function chosen(g, e, ctx, compute0) {
+  const compute = () => diffCtl(g, e, ctx, compute0());
   if (ctx.announcing) {
     let p = null, p0 = null;
     // T162: under the flagbearer rule, chosen first with every permanent but the Flagbearers hidden (as hexproof and shroud: no

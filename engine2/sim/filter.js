@@ -65,6 +65,8 @@ function interpretText(text) {
     // P13c: "Curses attached to you" (Witchbane Orb): an Aura enchanting the source's controller (Game obj.enchantsPlayer, 303.4)
     // T181: "nonland permanents you own and control" (Yorion, Sky Nomad): controlled by the source's controller AND owned by
     // them (not a permanent of another player's it has gained control of: Game marks those o.stolen); "you own" alone stays neutral
+    // T237: "… controlled by different players" is a rule about the target set, not each object (effects.js diffCtl): every one passes here
+    eat(/\bcontrolled by different players\b/g, () => true);
     eat(/\byou (?:both )?own and control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) === me && !o.stolen; });
     // T194: "creatures enchanted player controls" (Curse of Death's Hold, Overwhelming Splendor): controlled by the player the
     // source Aura enchants (Game obj.enchantsPlayer, 303.4); an Aura enchanting no player matches nothing
