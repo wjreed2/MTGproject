@@ -1246,6 +1246,10 @@ function makeHumanPilot(D) {
       if (!cands.length) return [];
       return D.choose({ what: 'exile', text: `${src ? src.def.name + ': e' : 'E'}xile any number of cards from your hand (or none)`, cands, min: 0, max: cands.length, dflt: ai.chooseExileHandAny(g, cands, src), source: src, suggest: false }) || [];
     },
+    chooseTapAny(g, cands, src) {   // T214: Explosive Singularity's optional cost (Game#cast), each one tapped cuts the cost
+      if (!cands.length) return [];
+      return D.choose({ what: 'tap', text: `${src ? src.def.name + ': t' : 'T'}ap any number of untapped creatures you control (or none)`, cands, min: 0, max: cands.length, dflt: ai.chooseTapAny(g, cands, src), source: src, suggest: false }) || [];
+    },
     chooseSacAny(g, cands, src) {
       if (!cands.length) return [];
       return D.choose({ what: 'sacrifice', text: `${src ? src.def.name + ': s' : 'S'}acrifice any number (or none)`, cands, min: 0, max: cands.length, dflt: ai.chooseSacAny(g, cands, src), source: src, suggest: false }) || [];
