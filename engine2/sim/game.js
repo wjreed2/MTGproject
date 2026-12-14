@@ -5437,7 +5437,7 @@ class Game {
     for (const s of all) {
       if (!s.limited) { out.push(s); continue; }
       const ok = spendOn ? s.limited.find(l => l.only(this, spendOn)) : null;
-      if (ok) out.push(ok.pick); else if (s.units.length) out.push(s);
+      if (ok) out.push(ok.pick && ok.pick !== s ? Object.assign(ok.pick, { limitedPick: true }) : ok.pick); else if (s.units.length) out.push(s);
     }
     return out;
   }
@@ -5481,7 +5481,16 @@ class Game {
   }
   _planPay(cost, spendOn) {
     const src = this.sourcesFor(spendOn || null);
-    return this._planLinked(cost, src, spendOn) || this.planAlts(cost, src, s2 => this._planLinked(cost, s2, spendOn));
+    return Game.planUsed(this._planLinked(cost, src, spendOn) || this.planAlts(cost, src, s2 => this._planLinked(cost, s2, spendOn)), src);
+  }
+  /** T157: the sources a plan was made from that differ from Game#sources' own entry (sourcesFor's restricted-mana pick: Throne of
+   *  Makindi's "{T}, Remove a charge counter: Add two mana … only for kicked spells" beside its "{T}: Add {C}"), so Game#pay uses
+   *  the ability the plan counted (its costs and mana), not the permanent's unrestricted one. */
+  static planUsed(plan, src) {
+    if (!plan || !plan.tap) return plan;
+    const used = src.filter(s => s && s.limitedPick && plan.tap.includes(s.id));
+    if (used.length) plan.used = new Map(used.map(s => [s.id, s]));
+    return plan;
   }
   /**
    * (P9c) A payment that uses a permanent's other mana ability (a source's `alts`, Game#sources): when `plan(src)` pays with no
@@ -5567,6 +5576,7 @@ class Game {
     this._takeFloat(plan);
     const byId = new Map(this.sources().map(s => [s.id, s]));
     for (const s of this.sources()) if (s.limited && !s.units.length) byId.set(s.id, s.limited[0].pick);
+    if (plan.used) for (const [id, s] of plan.used) byId.set(id, s);    // T157: the restricted-mana ability the plan counted (Game.planUsed)
     if (plan.alt) for (const [id, a] of plan.alt) byId.set(id, a);      // (P9c) another mana ability of the permanent (planAlts)
     let life = 0; const hurt = [], riders = [];
     for (const id of plan.tap) { const s = byId.get(id); if (!s) continue; life += (s.life || 0) - (s.pain || 0); if (s.hurts) hurt.push({ e: s.hurts, src: s.obj });
@@ -5899,7 +5909,9 @@ class Game {
       if (!m || (this.table && this.table.cantCast(this, obj))) return null;
       const cost = parseCost('{3}');
       if (this.table) cost.generic += this.table.spellTax(this, obj);
+      obj.planFaceDown = true;   // T157: "spend this mana only to cast face-down spells" (spendOnly n.faceDown)
       const plan = this.planPay(cost, obj);
+      obj.planFaceDown = false;
       return plan ? { cost, plan, x: 0, mode, delve: 0, convoke: [], kicks: 0, spree: null, buyback: false, morph: m.kind } : null;
     }
     // Foretell: during your turn, {2} (Ranar: the first each turn for {0}) exiles it face down from hand.
@@ -6170,6 +6182,9 @@ class Game {
     }
     // Multikicker: as many kicks as the spare mana pays for; a card that is nothing unkicked waits for one.
     let kicks = 0, kickX = 0;
+    // T157: "Spend this mana only to cast kicked spells" (spendOnly n.kicked): the spell is marked kicked only once cast
+    // (obj.kicked), so the plan's own kick count is on obj.planKicks while it is planned: 1 as the kick is weighed, then what was chosen
+    obj.planKicks = 1;
     const mk = d.keywords.has('multikicker') ? (RKW.kw(d, 'multikicker') || {}).cost : null;   // P50: read/keyword.js
     if (mk && mode !== 'free') {
       const kc = parseCost(mk), per = kc.generic + kc.pips.length;
@@ -6197,6 +6212,7 @@ class Game {
         if (spare >= kc.generic + kc.pips.length) { cost.generic += kc.generic; cost.pips.push(...kc.pips); kicks = 1; kickCost = kc; }
       }
     }
+    obj.planKicks = kicks;
     // Harmonize (702.180a-b): up to one untapped creature of ours is chosen now and tapped as the cost is paid; the total
     // cost is reduced by generic mana equal to its power. The AI: pilot.chooseHarmonize; the person: castIntent.
     let harmonizeCut = 0;
@@ -6263,7 +6279,7 @@ class Game {
     for (let k = 1; !plan && cost.two && k <= cost.two.length; k++) { const c2 = twoWay(cost, k), p2 = this.planPay(c2, obj); if (p2) { Object.assign(cost, c2); plan = p2; } }
     if (!plan && squadCost) { for (let i = 0; i < squad; i++) subCost(cost, squadCost); squad = 0; squadCost = null; plan = this.planPay(cost, obj); }
     if (!plan && offspring) { subCost(cost, offspring); offspring = null; plan = this.planPay(cost, obj); }
-    if (!plan && kickCost) { cost.generic -= kickCost.generic; for (const p of kickCost.pips) cost.pips.splice(cost.pips.indexOf(p), 1); kicks = 0; kickX = 0; kickCost = null; plan = this.planPay(cost, obj); }
+    if (!plan && kickCost) { cost.generic -= kickCost.generic; for (const p of kickCost.pips) cost.pips.splice(cost.pips.indexOf(p), 1); kicks = 0; kickX = 0; kickCost = null; obj.planKicks = 0; plan = this.planPay(cost, obj); }
     if (!plan && replicateCost) { for (let i = 0; i < replicate; i++) subCost(cost, replicateCost); replicate = 0; replicateCost = null; plan = this.planPay(cost, obj); }
     if (!plan && entwine) { subCost(cost, entwine); entwine = null; plan = this.planPay(cost, obj); }
     while (!plan && escalate) { subCost(cost, d.opt.escalate.mana); escalate--; plan = this.planPay(cost, obj); }
@@ -7960,6 +7976,7 @@ class Game {
     // "Exile N cards from your graveyard": the cards the pilot (the person) picks, exiled for real as the ability is activated.
     if (ex0 && ex0.gyExile) {
       const gy = ex0.gyExile, n = gy.x ? Math.max(0, info.x || 0) : gy.n, cands = gy.cands.filter(o => o.zone === 'graveyard');
+      if (gy.x) info.xChosen = true;   // T279: X chosen as the cost is paid ("Exile X artifact cards from your graveyard: … -X/-X", Winter, Cursed Rider)
       const picks = n ? (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n) : [];
       for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
       if (picks.length) this.note(`    exile ${picks.map(o => o.def.name).join(', ')} from the graveyard`);
@@ -8483,7 +8500,7 @@ class Game {
       // T200: "Unlock costs you pay cost {N} less" (read/cost.js scope 'unlock'): off the door's generic mana
       let cut = 0; for (const s of this.bf) for (const r of s.def.statics || []) for (const e of (r.a.effects || [])) if (e.op === 'cost_reduction') { const rk = RC.read(e, r.a, s.def); if (rk && rk.scope === 'unlock') cut += rk.generic || 0; }
       const cost = cut ? Object.assign({}, locked.cost, { generic: Math.max(0, (locked.cost.generic || 0) - cut) }) : locked.cost;
-      const plan = this.planPay(cost);
+      const plan = this.planPay(cost, { unlockOf: obj });   // T157: mana spendable only to unlock a door
       if (plan) out.push({ obj, locked, plan, cost });
     }
     return out;
@@ -9234,7 +9251,7 @@ class Game {
     for (const o of this.bf) {
       if (!o.faceDown) continue;
       const u = this.faceUpCost(o);
-      const plan = u && this.planPay(u.cost);
+      const plan = u && this.planPay(u.cost, { faceUpOf: o, kind: u.kind });   // T157: mana spendable only to turn it face up
       if (plan) out.push({ obj: o, kind: u.kind, cost: u.cost, plan });
     }
     return out;
@@ -9797,6 +9814,8 @@ function spendOnly(sp, src) {
     if (n.kw && !d.keywords.has(n.kw)) return false;
     if (n.noX && d.cost && d.cost.x) return false;   // T241 (Titans' Nest)
     if (n.colored && !(d.colors || []).some(c => /[WUBRG]/.test(c))) return false;
+    if (n.faceDown) return !!(n.__o && n.__o.planFaceDown);   // T157: a face-down spell is a 2/2 creature with nothing else (708.2)
+    if (n.kicked && !(n.__o && (n.__o.planKicks != null ? n.__o.planKicks : n.__o.kicked) > 0)) return false;   // T157: kicked as this payment is planned (Game#castable)
     if (n.any && !n.xCost && !n.kw && !n.colored && !n.chosen && !n.legendary && !n.colorless && !n.multi && !n.mono && !n.types.length && !n.subs.length && !n.notTypes.length) return true;
     const cols = (d.colors || []).filter(c => /[WUBRG]/.test(c));
     if (n.colorless && cols.length) return false;
@@ -9814,6 +9833,9 @@ function spendOnly(sp, src) {
     return ty.every(Boolean) && (!sb.length || sb.some(Boolean));
   };
   return (g, o) => {
+    // T157: turning a face-down permanent face up / unlocking a door (special actions: Game#faceUpOptions, #unlockOptions)
+    if (o && o.faceUpOf) return (sp.faceUp || []).some(f => !f.kinds || f.kinds.includes(o.kind));
+    if (o && o.unlockOf) return !!sp.unlock;
     if (o && o.abilityOf) {
       const a = o.abilityOf, r = o.rec;
       // T8: "activate an equip ability" (Freya Crescent), "costs that contain {X}" (Elementalist's Palette): the ability itself
@@ -9956,7 +9978,8 @@ const K2_WRONG = {
   'Unyaro Griffin': 'every sentence is checked by a kernel scenario, but the card pass has no red instant or sorcery on the stack to counter, so the counter part is not proved to run there',
   'Kyscu Drake': 'every sentence is checked by a kernel scenario, but the card pass has no Spitting Drake to put the +1/+1 counter on, so the counter part is not proved to run there',
   // Cards whose "Exile ... from your graveyard" cost the kernel now pays, but whose other sentences have no scenario yet: kept flagged
-  'Winter, Cursed Rider': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
+  // ('Winter, Cursed Rider': its exhaust X (the cost's exile, -X/-X to every seat's other nonartifact creatures, once) is played by
+  // scripts/sim-part-t279-test.js and its ward by sim-playtest-w1-test.js: T279)
   'Bone Dragon': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
   'Scrapheap Scrounger': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
   'Ludevic, Necrogenius': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',

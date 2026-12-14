@@ -26,6 +26,7 @@
 //     pair       the other event of an "enters or dies" head (that half is its own record)
 //     kw         a keyword's own trigger (soulshift, afterlife, modular, recover, haunt, …): its keyword part decides
 //     delayed    "when that creature dies this turn": made by the spell (effects.js whenDies), never fires from the card
+//     anyOf      T253: two alternatives joined by "or", each a reading of its own (readOr); fits() asks either
 //     unread     the words not understood: the trigger never fires and Game#skip records the gap
 //   }
 
@@ -105,8 +106,8 @@ function readSubject(subj, rd) {
 //   leaves / leave the battlefield                             -> ltb
 //   is / are put into <a | your | an opponent's | its owner's> graveyard(s) [from the battlefield | anywhere | your library …]
 const LEAVE_VERB = /\b(?:dies|die|leaves?|put into|returned to|sacrifices?|when you do|is put|are put)\b/;
-const VERB = /^(.+?) (dies|die|leaves the battlefield|leave the battlefield|(?:is|are) put into (a|your|an opponent'?s|its owner'?s|their owner'?s|their owners'?|a player'?s)? ?graveyards?(?: from (the battlefield|anywhere other than the battlefield|anywhere|your library|your hand|play))?)(.*)$/;
-function readHead(text, def, ev) {
+const VERB = /^(.+?) (dies|die|leaves the battlefield|leave the battlefield|(?:is|are) put into (a|your|an opponent'?s|its owner'?s|their owner'?s|their owners'?|a player'?s)? ?graveyards?(?: from (the battlefield|anywhere other than the battlefield|anywhere|your library|a library|your hand|play))?)(.*)$/;
+function readHead1(text, def, ev) {
   let t = String(text || '').replace(/\s*\([^)]*\)?/g, '').trim();
   { const ls = t.split('\n'); t = ls.find(x => /\bwhen(?:ever)?\b/i.test(x)) || ls[0]; }
   let l = lc(t).replace(/\band\/or\b/g, 'or').trim();
@@ -193,7 +194,7 @@ function readHead(text, def, ev) {
     else if (/owner/.test(where)) {}
     if (from === 'the battlefield' || from === 'play') { rd.hear = ['dies']; rd.from = 'battlefield'; }
     else if (!from) { rd.hear = ev === 'put_into_graveyard' && !/^enchanted /.test(subj) ? ['to_graveyard', 'dies'] : ['dies']; rd.from = ev === 'put_into_graveyard' && !/^enchanted /.test(subj) ? 'anywhere' : 'battlefield'; }
-    else { rd.hear = ['to_graveyard', 'dies']; rd.from = from === 'anywhere' ? 'anywhere' : from === 'your library' ? 'library' : from === 'your hand' ? 'hand' : 'not_battlefield'; }
+    else { rd.hear = ['to_graveyard', 'dies']; rd.from = from === 'anywhere' ? 'anywhere' : from === 'your library' || from === 'a library' ? 'library' : from === 'your hand' ? 'hand' : 'not_battlefield'; }
   }
   // ---- the tail
   for (let guard = 0; tail.trim() && guard < 6; guard++) {
@@ -283,6 +284,44 @@ function viewOf(g, o, F) {
 const CARD_TYPES = new Set(['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent', 'kindred', 'tribal', 'instant', 'sorcery']);
 // T39: every qualifier lkiFits tests (keep in step with it)
 const LKI_ADJ = new Set(['token', 'card', 'legendary', 'snow', 'basic', 'historic', 'outlaw', 'commander', 'named', 'untapped', 'tapped', 'colours', 'notColours', 'colourless', 'multicolour', 'notTypes', 'notSubs', 'kws', 'notKws', 'mv', 'power', 'toughness', 'pt', 'tGtP', 'pEqT', 'powOrTough', 'basePT', 'basePower', 'counter', 'attacking', 'blocking', 'state', 'dealtBy', 'faceDown', 'chosenType']);
+// T253: a head of two alternatives joined by "or", each with its own controller and qualifiers (603.2: it triggers when either
+// happens): "an attacking creature you control or a blocking creature an opponent controls dies" (one verb, two subjects) and
+// "a creature dies or a creature card is put into a graveyard from a library" (two clauses). Each half is read as a head of its
+// own (readHead1); rd.anyOf holds both and fits() asks either. Only when the whole head does not read, and only halves that read
+// plainly (no batch count, keyword, pair, delayed or armed form), so nothing that reads today changes.
+function readHead(text, def, ev) {
+  const r = readHead1(text, def, ev);
+  if (!r.unread) return r;
+  const alt = readOr(text, def, ev);
+  return alt || r;
+}
+function readOr(text, def, ev) {
+  let t = String(text || '').replace(/\s*\([^)]*\)?/g, '').trim();
+  { const ls = t.split('\n'); t = ls.find(x => /\bwhen(?:ever)?\b/i.test(x)) || ls[0]; }
+  let l = lc(t).replace(/\band\/or\b/g, 'or').trim().replace(/^[^—]{1,60}—\s*(?=when)/, '');
+  for (const n of names(def)) l = l.replace(new RegExp('^(when(?:ever)? )' + esc(n) + '(?![a-z])', 'g'), '$1~');
+  const hm = /^(when(?:ever)?) (.+?)(?:, (?!or )(.*))?$/.exec(l);   // the head ends at the first comma not followed by "or"
+  if (!hm) return null;
+  const pre = hm[1], head = hm[2].replace(/,$/, ''), rest = hm[3] ? ', ' + hm[3] : '.';
+  const plain = x => !x.unread && !x.kw && !x.delayed && !x.later && !x.pair && !x.orExile && !x.haunt && x.n === 1 && !x.anyOf && Array.isArray(x.hear);
+  const one = h => { const x = readHead1(pre + ' ' + h + rest, def, ev); return plain(x) ? x : null; };
+  const ors = [...head.matchAll(/,? or /g)];
+  if (ors.length !== 1) return null;                                // two alternatives only
+  const i = ors[0].index, left = head.slice(0, i), right = head.slice(i + ors[0][0].length);
+  let a = null, b = null;
+  if (LEAVE_VERB.test(left)) { a = one(left); b = one(right); }      // two clauses, each with its verb
+  else {
+    // one verb after the second subject: it serves both
+    const vm = VERB.exec(pre + ' ' + right); if (!vm) return null;
+    const verbTail = (pre + ' ' + right).slice(vm[1].length);
+    if (/^\s*(?:this [a-z]+|~|it)$/.test(left.trim())) return null;  // "this creature or another …": readHead1's own orSelf form
+    a = one(left + verbTail); b = one(right);
+  }
+  if (!a || !b) return null;
+  const hear = [...new Set(a.hear.concat(b.hear))];
+  return { n: 1, adj: {}, whose: 'any', hear, anyOf: [a, b] };
+}
+
 function cmp(v, c) { return c.op === '>=' ? v >= c.n : c.op === '<=' ? v <= c.n : c.op === '>' ? v > c.n : c.op === '<' ? v < c.n : v === c.n; }
 function lkiFits(v, a, alts, src, g) {
   const isType = t => (t === 'permanent' ? !v.types.has('instant') && !v.types.has('sorcery') : t === 'creature' ? v.creature : t === 'land' ? v.land : v.types.has(t));
@@ -340,6 +379,7 @@ function lkiFits(v, a, alts, src, g) {
  */
 function fits(g, rd, evt, src, F, event) {
   const o = evt.obj; if (!o) return false;
+  if (rd.anyOf) return rd.anyOf.some(x => fits(g, x, evt, src, F, event));   // T253: either alternative (readOr)
   if (!rd.hear || !rd.hear.includes(event)) return false;
   // put into a graveyard: a token reaches it from the battlefield (704.5d) and is heard as 'dies'; a card as 'to_graveyard'
   if (rd.from && rd.from !== 'battlefield' && event === 'dies' && !o.isToken) return false;
