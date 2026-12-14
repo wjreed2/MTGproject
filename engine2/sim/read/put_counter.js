@@ -256,6 +256,12 @@ function read(e, a, def, where, ptext, prev) {
   if (!rd.anaphor && prev && /^put (?:a|an|one|two|three|x|\d+) [^.]*?counters? on each of those (?:permanents|creatures)$/.test(t) && prev.target && prev.target.n_targets && /\btarget\b/.test(lc(prev.text))
     && obj && /^each of those (?:permanents|creatures)$/i.test(String(obj.text || '').trim())) { rd.anaphor = 'prev'; Object.defineProperty(rd, 'prevE', { value: prev, enumerable: false, configurable: true }); }
 
+  // T288: "tap all creatures your opponents control, then put a stun counter on each of those creatures" (Monstrosity of the
+  // Lake): the creatures the tap before it named (effects.js tapUntap ctx.tapPicks), tapped then or already tapped
+  if (!rd.anaphor && prev && prev.op === 'tap' && prev.target && prev.target.object && prev.target.object.all && !/\btarget\b/.test(lc(prev.text))
+    && /^(?:then )?put (?:a|an|one|two|three|x|\d+) [^.]*?counters? on each of those (?:permanents|creatures)$/.test(t)
+    && obj && /^each of those (?:permanents|creatures)$/i.test(String(obj.text || '').trim())) rd.anaphor = 'tapped_all';
+
   // ── replacements that change how many counters are put (616) ──
   if (where === 'replacement' && /\bwould (?:be )?(?:put|get)\b/.test(aw) && /\b(twice|three times|that many plus|half that many)\b/.test(aw + ' ' + formula)) {
     // the sentence of the ability that this effect is (Vorinclex: "… twice that many …. If an opponent would … half …")

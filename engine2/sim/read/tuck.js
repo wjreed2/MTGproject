@@ -101,6 +101,9 @@ function classify(e, rd, w0, at, a, def) {
   // "Put one of them into your hand, put one of them on the bottom of your library, and exile one of them" (Expressive
   // Iteration): N of the cards looked at that are left (`n`)
   { const m = /^put (one|two|three) of them on (?:the )?(bottom|top) of your library$/.exec(w); if (m && /\b(?:look at|reveal) the top\b/.test(at)) return set('rest', { n: num(m[1]), pos: m[2], order: null }); }
+  // T284: "Put one of those cards into your hand, one on top of your library, and one on the bottom of your library" (Telling
+  // Time): the data's pieces "one on top …" / "and one on the bottom …" are N of the cards looked at each (before: all of them on top)
+  { const m = /^(?:and )?(one|two|three) on (?:the )?(bottom|top) of your library,?$/.exec(w); if (m && /\b(?:look at|reveal) the top\b/.test(at)) return set('rest', { n: num(m[1]), pos: m[2], order: null }); }
   // T2: "At the beginning of each player's draw step, that player puts the cards in their hand on the bottom of their library
   // in any order" (Teferi's Puzzle Box): the hand of the step's player (the active player), who orders them (401.4)
   if (/^that player puts the cards in their hand on (?:the )?(?:bottom|top) of their library in any order$/.test(w) && a && a.kind === 'triggered' && STEP_EVENTS.test((a.trigger && a.trigger.event) || '')) return set('hand', { n: 'all', who: 'that' });
@@ -148,6 +151,8 @@ function classify(e, rd, w0, at, a, def) {
   // "Each player shuffles their hand and graveyard into their library" (Time Reversal, Timetwister): the hand here, the
   // graveyard as its own piece below (`gy`); the data's second piece "and graveyard into their library" is part of this one
   if (/^and graveyard into (?:their|your) librar(?:y|ies)$/.test(own0(e))) return set('by', { by: 'hand_gy' });
+  // T284: the same second piece filed with no words of its own (Echo of Eons): the piece with the words moved both zones
+  if (!own0(e) && e.zone_from === 'graveyard' && /^(?:each player )?shuffles? (?:your|their) hands? and graveyards? into (?:your|their) librar(?:y|ies)\b/.test(w)) return set('by', { by: 'hand_gy' });
   // T2: "Shuffle your graveyard and hand into your library" (Trenzalore Clocktower): the data files it as two pieces, the
   // graveyard (with the words) and the hand (no words of its own): the first is the whole clause, the second is done by it
   if (/^shuffle your graveyard and hand into your library,?(?: then draw [a-z]+ cards?)?$/.test(w)) {

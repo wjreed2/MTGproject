@@ -292,6 +292,9 @@ function read(e, a, def, where, cl, bw, effs) {
     if (/^(?:then |if you don'?t, )?put (?:it|that card) into your hand\b/.test(t)) rd.anaphor = 'it';   // T20: "If you don't, put it into your hand" (Songbirds' Blessing)
     // T120: "An opponent chooses one of them. Put that card into your hand" (Karn, Scion of Urza): an opponent picks, not you
     if (/^an opponent chooses (?:one|two|three) of (?:them|those cards)\. put (?:that card|those cards) into your hand$/.test(t)) rd.chooser = 'opp';
+    // T288: "Put a card you own with a silver counter on it from exile into your hand" (Karn, Scion of Urza): any such card
+    // you own in exile (not only what this ability exiled)
+    { const m = /^put (?:a|one) card you own with an? ([a-z+\/-]+) counter on it from exile into your hand$/.exec(t.replace(/\.$/, '')); if (m && rd.zone === 'exile') rd.exCtr = m[1]; }
     return rd;
   }
 
@@ -329,6 +332,9 @@ function read(e, a, def, where, cl, bw, effs) {
     const m = pre.trim() ? /^(that player|each player|each opponent|target player|target opponent) (?!draws\b)[a-z]+s\b[^.]*?,? (?:and|then)$/.exec(lc(pre).trim()) : /(?:^|[.,] )(that player|each player|each opponent|target player|target opponent) (?!draws\b)[a-z]+s\b[^.]*?,? (?:and|then) draws\b/.exec(lc(at));
     if (m) { const w2 = whoOf(m[1]); if (w2) w = w2; }
   }
+  // T284: "Draw cards equal to the number of cards in target opponent's hand" (Recurring Insight): an imperative draw with no
+  // subject is yours; the data's target player is the amount's (before: that opponent drew)
+  if (!w && !pre.trim() && /^draw\b/.test(words.trim()) && /^target_/.test(dataWho || '') && /\btarget (?:player|opponent)\b/.test(words) && !/\btarget (?:player|opponent)\b/.test(lc(at).split(/\bdraw\b/)[0])) w = { who: 'you' };
   if (w === undefined) { rd.unread = 'who draws: ' + (pre + ' ' + words).trim().slice(0, 100); return rd; }
   rd.who = (w && w.who) || (dataWho === 'any' ? 'you' : dataWho);
   for (const k of ['whoDid', 'also', 'count', 'of', 'fewest', 'upToOne', 'other', 'distinct']) if (w && w[k] != null) rd[k] = w[k];

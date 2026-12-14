@@ -896,6 +896,10 @@ function read(e, a, def, where) {
   }
   const r = !rd.form && (onResolution(e, at, ot) || onceOf(e, a, at, String(e.text || at), def));
   if (r) { Object.assign(rd, r); if (where === 'static' && (rd.st || readByPrinted(e, a, def))) delete rd.unread; }   // a static is read by its class, not by a resolution form
+  // T288 (detector): "each creature attacks each combat if able and attacks a player other than you if able" (Maximum Carnage)
+  // read as the keyword must_attack: the "other than you" half is not held (and restrictOnce gives a 'kw' restriction with no
+  // controller only to your own creatures): unread, not a silent no-op
+  if (rd.form === 'kw' && where !== 'static' && (rd.kws || []).includes('must_attack') && /\battacks? a player other than you if able\b/.test(lc(at)) && !rd.unread) rd.unread = 'must attack a player other than you: ' + lc(at).slice(0, 90);
   // P23b: "… loses all abilities" is a layer-6 change (613.1f): read/change_type.js loseShape, applied by layers.js
   if ((!r || (r.form === 'lose_kw' && r.unread)) && !rd.st && rd.k === 'loses_abilities') { const ls = require('./change_type').loseShape(e, a, def); if (ls) { delete rd.unread; rd.form = 'shape'; Object.defineProperty(rd, 'shape', { value: ls, enumerable: false, writable: true }); } }
   // What the engine honours: a static by its classification (or the printed rules a permanent reads, def.rdr), anything else

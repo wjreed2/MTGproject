@@ -352,6 +352,10 @@ function classify(e, rd, w, at, def, a) {
     // step before returned (ctx.last); the data's condition restates the cap
     if (!rd.mvCap && /^(?:then )?you may cast an? [a-z ]*?spell with equal or lesser mana value from your hand without paying its mana cost$/.test(w)) {
       rd.mvCap = 'last_mv'; if (e.condition && /^with equal or lesser mana value$/.test(lc(e.condition.text).trim())) rd.condRead = true; }
+    // T288: "Whenever you cast your first instant or sorcery spell each turn, you may cast a spell with lesser mana value that
+    // shares a card type with it from your hand without paying its mana cost" (Baral and Kari Zev): below the cast spell's mana
+    // value, sharing one of its card types (the data's mv_cmp "< 0" is a placeholder; before, nothing ever fit)
+    if (!rd.mvCap && /^(?:then )?you may cast an? spell with lesser mana value that shares a card type with it from your hand without paying its mana cost$/.test(w) && a && a.trigger && a.trigger.event === 'cast_spell') { rd.mvCap = 'evt_lt'; rd.shareEvt = true; }
     if (!rd.mvCap && /mana value (?:x|less than or equal to)/.test(w)) { rd.form = 'unread'; rd.unread = 'cast from hand, mana value cap: ' + w; }
     return;
   }
