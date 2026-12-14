@@ -3167,7 +3167,8 @@ const OPS = {
         if (pick && cs.includes(pick)) plans.push([h, [pick]]);
         continue;
       }
-      if (rd.any) { const ps = h.pilot.chooseSacAny ? h.pilot.chooseSacAny(h, cs, ctx.src) : []; plans.push([h, (ps || []).filter(o => cs.includes(o))]); continue; }
+      if (rd.any) { const ps = h.pilot.chooseSacAny ? h.pilot.chooseSacAny(h, cs, ctx.src, rd.upTo || undefined) : []; plans.push([h, (ps || []).filter(o => cs.includes(o)).slice(0, rd.upTo || Infinity)]); continue; }   // (T217 rd.upTo: up to N)
+      if (rd.whole && (amount(h) || 0) > cs.length) continue;   // T217: "you may sacrifice two" with fewer: not done (if you do: no)
       const k = Math.min(amount(h) || 0, cs.length);
       if (k <= 0) continue;
       if (rd.may && !(ctx.activated && h === g && !h.pilot.chooseMay)) {   // (an AI that activated the ability did so to sacrifice)
@@ -8333,7 +8334,7 @@ function removal(g, e, ctx, act) {
     // except-words as the filter's text)
     const allF = xr && xr.dropText ? Object.assign({}, anyone, { text: undefined }) : xr && xr.tpWhose && xr.keepText !== undefined ? Object.assign({}, anyone, { text: xr.keepText || undefined }) : anyone;   // (T38 keepText: read/exile.js, the words other than "target player controls")
     const spared = !xr || e.op !== 'destroy' ? null : o => (xr.except === 'self' && o === ctx.src) || (xr.except === 'made' && (ctx.last || []).includes(o))
-      || (xr.exceptKinds || []).some(k => k === 'token' ? o.isToken : k === 'basic land' ? o.def.isLand && o.def.supertypes && o.def.supertypes.has('basic') : k === 'creature' ? (o.home || g).isCreature(o) : ['land', 'artifact', 'enchantment', 'planeswalker'].includes(k) ? o.def.types.has(k) : F.hasSub(o.home || g, o, k));   // T99: a creature type (Phyrexians)
+      || (xr.exceptKinds || []).some(k => k === 'token' ? o.isToken : k === 'commander' ? !!o.isCommander : k === 'basic land' ? o.def.isLand && o.def.supertypes && o.def.supertypes.has('basic') : k === 'creature' ? (o.home || g).isCreature(o) : ['land', 'artifact', 'enchantment', 'planeswalker'].includes(k) ? o.def.types.has(k) : F.hasSub(o.home || g, o, k));   // T99: a creature type (Phyrexians)
     // P13c: "… target player / opponent controls" (read/destroy.js tpWhose): only the chosen player's permanents
     if (xr && xr.tpWhose && !ctx.tpNow) { skip(g, ctx, e.op + ': no player chosen for "' + xr.words + '"'); return false; }
     const tpH = xr && xr.tpWhose ? (ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game) : null;

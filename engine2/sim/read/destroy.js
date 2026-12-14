@@ -216,7 +216,7 @@ function classify(e, rd, w0, at, def, a, own) {
       if (nm && (ex[2] === nm || ex[2] === short)) { rd.except = 'self'; rd.dropText = true; }
       else { const kinds = ex[2].split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.replace(/s$/, '').trim()).filter(Boolean);
         // T99: a creature type among them ("except for artifacts, lands, and Phyrexians": The Argent Etchings): spared by subtype
-        if (!kinds.every(k => ['land', 'token', 'creature', 'artifact', 'enchantment', 'planeswalker', 'basic land'].includes(k) || require('./filter').isSub(k))) return unread(w);
+        if (!kinds.every(k => ['land', 'token', 'creature', 'artifact', 'enchantment', 'planeswalker', 'basic land', 'commander'].includes(k) || require('./filter').isSub(k))) return unread(w);
         rd.exceptKinds = kinds; rd.dropText = true; if (/\ball other\b/.test(w)) rd.except = 'self'; }
       w = w.replace(/,? except for [a-z ,']+?(?=\. |$)/, '');
     } else if (f.other || /\b(?:all|each) other\b/.test(w)) {
@@ -281,6 +281,16 @@ function classify(e, rd, w0, at, def, a, own) {
   // T148: the data's note on the trigger's object, "that creature (the blocker)", "it (the entering permanent)", "it (the creature
   // that dealt damage to you)": the anaphor of a trigger's own event (removal() destroys ctx.evt.obj), not a filter
   if (f.text && !rd.targets && a && a.trigger && /^(?:that creature|it) \([a-z ]+\)$/.test(lc(f.text)) && /^(?:you may )?destroy (?:that creature|it)(?:\. it can'?t be regenerated)?$/.test(w)) rd.dropText = true;
+  // T217: "Each creature with mana value X or less loses all abilities until end of turn. Destroy those creatures." (Day of Black
+  // Sun): "those creatures" are every one the effect before it named (no target, the same filter): that filter, read again
+  if (f.all && /^those creatures$/.test(lc(f.text)) && !rd.targets && a && /^destroy those creatures$/.test(w)) {
+    const L = listOf(a.effects, []), pv = L[L.indexOf(e) - 1], pf = pv && pv.target && pv.target.object;
+    if (pv && pv.op === 'restriction' && pf && pf.all && JSON.stringify(pf.types) === JSON.stringify(f.types) && !pf.controller && !(pv.target.n_targets)) {
+      if (!e.rdThose) { Object.defineProperty(e, 'rdThose', { value: true, enumerable: false }); e.target = Object.assign({}, e.target, { object: Object.assign({}, pf) }); }
+      const q = pf.text ? qualifierUnread(pf) : null; if (q) return unread('qualifier: ' + q);
+      return set('permanent', { anaphor: null }); }
+  }
+  if (e.rdThose && f.all) return set('permanent', { anaphor: null });
   if (f.text && !rd.dropText) { const q = qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
   const anaphor = /^(?:then )?(?:you may )?destroy (?:that creature|that land|that artifact|that enchantment|that permanent|that planeswalker)\b/.test(w) ? 'that'
     : /^(?:then )?(?:you may )?destroy (?:it|them)\b/.test(w) ? 'it' : null;

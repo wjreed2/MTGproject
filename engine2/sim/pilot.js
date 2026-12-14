@@ -2724,7 +2724,7 @@ function makePilot(options) {
     // (lands: every one: "sacrifice any number of lands. Search for up to that many land cards", Scapeshift)
     // T187: "you may exile any number of <colour> cards from your hand" (the March cycle): the AI keeps its cards and pays in full
     chooseExileHandAny(g, cands, src) { return []; },
-    chooseSacAny(g, cands, src) { if (cands.length && cands.every(o => o.def.isLand)) return cands.slice(); return cands.filter(o => o !== src && !o.isCommander && o.isToken && (!g.isCreature(o) || g.chars(o).power <= 1)); },
+    chooseSacAny(g, cands, src, max) { if (cands.length && cands.every(o => o.def.isLand)) return cands.slice(0, max || Infinity); return cands.filter(o => o !== src && !o.isCommander && o.isToken && (!g.isCreature(o) || g.chars(o).power <= 1)).slice(0, max || Infinity); },
     /** K5 soulbond (702.95a): the creature to pair `src` with (cands: the unpaired creatures the trigger allows), or null.
      *  The AI pairs with the creature with the most power (both share the bonus). */
     chooseSoulbond(g, src, cands) { return cands.slice().sort((a, b) => g.chars(b).power - g.chars(a).power)[0] || null; },

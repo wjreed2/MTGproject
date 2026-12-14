@@ -19,10 +19,20 @@
 //    Hobbits): every seat's creature of mana value 3 or less except commanders (903.3).
 //  - read/gain_control.js 'give' to 'target_nonowner': "Target player other than this artifact's owner gains control of it"
 //    (Crown of Doom): never its owner, even after it changed hands.
+//  - read/destroy.js exceptKinds 'commander': "Destroy all creatures and planeswalkers except for commanders" (Slash the Ranks).
+//  - read/sacrifice_forced.js: the data's "the greatest power among creatures they control" without "with" (Gix's Command);
+//    nounFilter "Zombies" / "Blood tokens" (subtypes.json is lower case); "you may sacrifice up to three Zombies" (Ravenous
+//    Rotbelly: rd.upTo, pilot.chooseSacAny max, the person asked "up to 3").
+//  - read/exile.js: "exile a card from your graveyard at random" (Advanced Reconstruction).
+//  - read/destroy.js: "Destroy those creatures" after an all-creatures effect with no target (Day of Black Sun): the same filter.
+//  - read/sacrifice_forced.js rd.whole: "you may sacrifice two Blood tokens. If you do" with only one: nothing (Strefan).
+//  - read/sacrifice_forced.js walkAbility: an effect whose own words only end the clause ("a creature of their choice") takes the
+//    clause that holds them, not the trigger's head (Savra: "If you do, each other player sacrifices a creature of their choice").
 //  - effects.js gain_control 'all' with no player named: "them" after it is every creature of the kind, yours too (Mutinous
 //    Massacre: "Untap them. They gain haste").
 // Three seats (me, op, op2). Person rows: `me` casts with scripted answers. AI rows: every seat casts once (ai: true).
 const path = require('path');
+const C = require('../engine2/sim/cards');
 const { mk } = require('./sim-seat-harness');
 const cards = require(path.join(__dirname, 'fixtures/parts/t217-cards.json')).cards;
 
@@ -259,6 +269,100 @@ person('Crown of Doom (person): the person is not offered as the player while ow
   H.activate('me:Crown of Doom', 0, { pool: ['C', 'C'] });
   const [s1] = crown(H);
   check(L + ': an opponent controls it', s1 === 'op' || s1 === 'op2', [s1, H.asked]);
+});
+
+// ---- except commanders / greatest power / up to N / at random ----
+ai('Slash the Ranks: every creature and planeswalker but the commanders is destroyed', (H, a, L) => {
+  const d = S[(S.indexOf(a) + 1) % 3]; H.put(a + ':Hill Giant'); H.put(d + ':Memnite');
+  const c = H.G(d).commander; H.G(d).move(c, 'battlefield');
+  H.cast(a + ':Slash the Ranks');
+  check(L + ': Hill Giant and Memnite destroyed', where(H, 'Hill Giant') === a + ':graveyard' && where(H, 'Memnite') === d + ':graveyard', [where(H, 'Hill Giant'), where(H, 'Memnite')]);
+  check(L + ': ' + d + '\'s commander stays', H.G(d).bf.includes(c));
+  noGap(H, L);
+});
+ai('Gix\'s Command (destroy power 2 or less + edict of the greatest power): each opponent loses its biggest creature', (H, a, L) => {
+  const d = S[(S.indexOf(a) + 1) % 3], e = S[(S.indexOf(a) + 2) % 3];
+  H.put(d + ':Hill Giant'); H.put(d + ':Memnite'); H.put(e + ':Savannah Lions'); H.put(e + ':Centaur Courser'); H.put(a + ':Vampire Nighthawk');
+  H.cast(a + ':Gix\'s Command', { modes: [1, 3] });
+  check(L + ': power 2 or less destroyed (Memnite, Savannah Lions, the caster\'s Nighthawk)', where(H, 'Memnite') === d + ':graveyard' && where(H, 'Savannah Lions') === e + ':graveyard' && where(H, 'Vampire Nighthawk') === a + ':graveyard');
+  check(L + ': each opponent sacrificed its greatest power creature (Hill Giant, Centaur Courser)', where(H, 'Hill Giant') === d + ':graveyard' && where(H, 'Centaur Courser') === e + ':graveyard', [where(H, 'Hill Giant'), where(H, 'Centaur Courser')]);
+  noGap(H, L);
+});
+person('Gix\'s Command (person, edict only): op keeps Memnite, loses Hill Giant; the person loses nothing', (H, L) => {
+  H.put('op:Hill Giant'); H.put('op:Memnite'); H.put('me:Centaur Courser');
+  H.cast('me:Gix\'s Command', { modes: [3, 0] });
+  check(L + ': Hill Giant sacrificed, Memnite stays', where(H, 'Hill Giant') === 'op:graveyard' && where(H, 'Memnite') === 'op:battlefield', [where(H, 'Hill Giant'), where(H, 'Memnite')]);
+  check(L + ': the person\'s Courser stays', where(H, 'Centaur Courser') === 'me:battlefield');
+});
+person('Ravenous Rotbelly (person): asked up to 3 among its Zombies; sacrifices 2; each opponent sacrifices 2 creatures', (H, L) => {
+  H.put('me:Walking Corpse'); H.put('me:Gravecrawler'); H.put('me:Diregraf Ghoul'); H.put('me:Hill Giant');
+  H.put('op:Memnite'); H.put('op:Savannah Lions'); H.put('op:Centaur Courser'); H.put('op2:Silvercoat Lion');
+  H.ans.sacrifice = { seq: [['Walking Corpse', 'Gravecrawler']] };
+  H.cast('me:Ravenous Rotbelly');
+  const q = H.asked.find(x => /Ravenous Rotbelly: sacrifice up to 3/i.test(x)) || '';
+  check(L + ': asked up to 3, only Zombies offered', !!q && /Diregraf Ghoul/.test(q) && /Walking Corpse/.test(q) && /Gravecrawler/.test(q) && /Ravenous Rotbelly/.test(q) && !/Hill Giant/.test(q), H.asked);
+  check(L + ': the two Zombies gone, Rotbelly and Hill Giant stay', where(H, 'Walking Corpse') === 'me:graveyard' && where(H, 'Gravecrawler') === 'me:graveyard' && where(H, 'Ravenous Rotbelly') === 'me:battlefield' && where(H, 'Hill Giant') === 'me:battlefield');
+  check(L + ': op sacrificed 2 of 3, op2 its only creature', H.G('op').bf.filter(o => o.def.types.has('creature')).length === 1 && where(H, 'Silvercoat Lion') === 'op2:graveyard', [H.bf('op'), H.bf('op2')]);
+  noGap(H, L);
+});
+ai('Ravenous Rotbelly: never more than three Zombies sacrificed', (H, a, L) => {
+  for (const n of ['Walking Corpse', 'Gravecrawler', 'Diregraf Ghoul']) H.put(a + ':' + n);
+  H.G(a).pilot.chooseSacAny = (g, c) => c.slice();   // a pilot that would give them all: capped at three
+  H.cast(a + ':Ravenous Rotbelly');
+  const gone = ['Walking Corpse', 'Gravecrawler', 'Diregraf Ghoul', 'Ravenous Rotbelly'].filter(n => where(H, n) === a + ':graveyard');
+  check(L + ': three of the four Zombies sacrificed, not four', gone.length === 3, gone);
+  noGap(H, L);
+});
+person('Advanced Reconstruction: at the first main phase, mill one, then one card of the graveyard exiled at random, playable this turn', (H, L) => {
+  H.put('me:Hill Giant', 'graveyard'); H.put('me:Memnite', 'graveyard'); H.put('me:Advanced Reconstruction');
+  let seen = null;
+  H.turn('me', { main1: () => { const g = H.G('me'); seen = { gy: g.you.graveyard.length, ex: g.you.exile.slice(), x: g.you.exile.filter(o => o.playableUntil === g.turnSeq).map(o => o.def.name) }; } });
+  check(L + ': three cards went to the graveyard side (two + the milled one), two remain', !!seen && seen.gy === 2, seen && seen.gy);
+  check(L + ': one card exiled, and it may be played this turn', !!seen && seen.ex.length === 1 && seen.x.length === 1, seen && { ex: seen.ex.map(o => o.def.name), x: seen.x });
+  noGap(H, L);
+});
+
+// ---- Strefan: "you may sacrifice two Blood tokens. If you do, …" ----
+const bloods = (H, s, n) => { const bd = C.tokenDef({ name: 'Blood', types: 'Artifact', predefined: true }); for (let i = 0; i < n; i++) H.G(s).createToken(bd); };
+for (const P of [ai, (label, fn) => person(label + ' (person seat)', (H, L) => { H.ans.may = true; fn(H, 'me', L); })]) P('Strefan: attacks with two Blood tokens: both sacrificed, a Vampire from hand enters tapped and attacking, the defender takes its damage', (H, a, L) => {
+  const d = S[(S.indexOf(a) + 1) % 3]; bloods(H, a, 2);
+  H.put(a + ':Strefan, Maurer Progenitor'); H.put(a + ':Vampire Nighthawk', 'hand');
+  const l0 = H.G(d).you.life;
+  let mid = null;
+  H.turn(a, { attack: [[a + ':Strefan, Maurer Progenitor', d]], main2: () => { mid = { blood: H.G(a).bf.filter(o => o.def.name === 'Blood').length, hawk: H.G(a).bf.find(o => o.def.name === 'Vampire Nighthawk') }; } });
+  check(L + ': both Blood tokens sacrificed before the end step', !!mid && mid.blood === 0, mid && mid.blood);
+  check(L + ': Vampire Nighthawk on the battlefield, tapped', !!mid && !!mid.hawk && mid.hawk.tapped, mid && !!mid.hawk);
+  check(L + ': ' + d + ' took 3 (Strefan) + 2 (Nighthawk)', H.G(d).you.life === l0 - 5, [l0, H.G(d).you.life]);
+  noGap(H, L);
+});
+ai('Strefan: only one Blood token: nothing sacrificed, the Vampire stays in hand', (H, a, L) => {
+  const d = S[(S.indexOf(a) + 1) % 3]; bloods(H, a, 1);
+  H.put(a + ':Strefan, Maurer Progenitor'); H.put(a + ':Vampire Nighthawk', 'hand');
+  let mid = null;
+  H.turn(a, { attack: [[a + ':Strefan, Maurer Progenitor', d]], main2: () => { mid = H.G(a).bf.filter(o => o.def.name === 'Blood').length; } });
+  check(L + ': the Blood token stays', mid === 1, mid);
+  check(L + ': Nighthawk still in hand', where(H, 'Vampire Nighthawk') === a + ':hand', where(H, 'Vampire Nighthawk'));
+});
+
+// ---- those creatures ----
+ai('Day of Black Sun (X=2): every creature with mana value 2 or less destroyed, the rest stay', (H, a, L) => {
+  setBoard(H);
+  H.cast(a + ':Day of Black Sun', { x: 2 });
+  for (const n of Object.keys(MV)) check(L + ': ' + n, where(H, n) === HOME[n] + ':' + (MV[n] <= 2 ? 'graveyard' : 'battlefield'), where(H, n));
+  noGap(H, L);
+});
+
+// ---- Savra ----
+const settle = H => { const t = H.G('me').table; if (t && t.settle) t.settle(); if (t && t.run) t.run(); };
+for (const P of [ai, (label, fn) => person(label + ' (person seat)', (H, L) => { H.ans.may = true; H.ans.pay_life = true; fn(H, 'me', L); })]) P('Savra: its controller sacrifices a black creature and pays 2 life: each other player sacrifices a creature', (H, a, L) => {
+  const d = S[(S.indexOf(a) + 1) % 3], e = S[(S.indexOf(a) + 2) % 3];
+  H.put(a + ':Savra, Queen of the Golgari'); const nh = H.put(a + ':Vampire Nighthawk'); H.put(d + ':Hill Giant'); H.put(e + ':Memnite'); H.put(a + ':Centaur Courser');
+  H.G(a).pilot.chooseMay = () => true;
+  const l0 = H.G(a).you.life;
+  H.G(a).sacrifice(nh); settle(H);
+  check(L + ': ' + a + ' paid 2 life', H.G(a).you.life === l0 - 2, [l0, H.G(a).you.life]);
+  check(L + ': ' + d + ' and ' + e + ' each sacrificed their creature', where(H, 'Hill Giant') === d + ':graveyard' && where(H, 'Memnite') === e + ':graveyard', [where(H, 'Hill Giant'), where(H, 'Memnite')]);
+  check(L + ': ' + a + '\'s own Courser stays', where(H, 'Centaur Courser') === a + ':battlefield');
 });
 
 console.log(`sim-part-t217: ${passed} passed, ${failed} failed`);

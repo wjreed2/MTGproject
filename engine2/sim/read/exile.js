@@ -329,7 +329,7 @@ function classify(e, rd, w, at, def, a) {
     // Graveyard Shovel): that player is the one who exiles, so that player chooses the card (it is not targeted)
     const chooser = !whole && /^(?:then )?(?:target player|target opponent|that player) exiles (?:a|an|one|two|three|x|up to (?:one|two|three|x)) [^.]*?\bfrom (?:their|his or her) graveyard\b/.test(w) ? 'owner' : undefined;
     // T26: "exile a card at random from your graveyard" (Arcane Bombardment, Kefka, Tersa): chosen at random, by nobody
-    const random = !whole && /\bexile (?:an? |one |two |three )?[^.]*?\bat random from\b[^.]*\bgraveyards?\b/.test(w) || undefined;
+    const random = !whole && (/\bexile (?:an? |one |two |three )?[^.]*?\bat random from\b[^.]*\bgraveyards?\b/.test(w) || /\bexile (?:an? |one |two |three )?(?:[a-z]+ )?cards? from your graveyard at random$/.test(w)) || undefined;   // (T217: "… from your graveyard at random", Advanced Reconstruction)
     // T70: "exile a nonland card at random from your graveyard" (Wondrous Crucible): the filter's words keep "at random"; the
     // qualifier is the rest ("nonland card"), read here (rd.qual: the handler matches with these words, rd.ownQual)
     if (random && /\bat random$/.test(lc(f.text))) {

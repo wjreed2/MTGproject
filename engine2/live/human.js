@@ -1246,9 +1246,10 @@ function makeHumanPilot(D) {
       if (!cands.length) return [];
       return D.choose({ what: 'exile', text: `${src ? src.def.name + ': e' : 'E'}xile any number of cards from your hand (or none)`, cands, min: 0, max: cands.length, dflt: ai.chooseExileHandAny(g, cands, src), source: src, suggest: false }) || [];
     },
-    chooseSacAny(g, cands, src) {
+    chooseSacAny(g, cands, src, max) {
       if (!cands.length) return [];
-      return D.choose({ what: 'sacrifice', text: `${src ? src.def.name + ': s' : 'S'}acrifice any number (or none)`, cands, min: 0, max: cands.length, dflt: ai.chooseSacAny(g, cands, src), source: src, suggest: false }) || [];
+      const mx = Math.min(cands.length, max || Infinity);   // (T217: "up to three")
+      return D.choose({ what: 'sacrifice', text: `${src ? src.def.name + ': s' : 'S'}acrifice ${mx < cands.length ? 'up to ' + mx : 'any number'} (or none)`, cands, min: 0, max: mx, dflt: ai.chooseSacAny(g, cands, src, max), source: src, suggest: false }) || [];
     },
     /** Proliferate: the person chooses any number of permanents (anyone's) with counters, then says yes or no for each player. */
     chooseProliferate(g, perms, players, src) {
