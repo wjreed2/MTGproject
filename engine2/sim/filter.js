@@ -261,6 +261,9 @@ function interpretText(text) {
   { const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, m = /\b(white|blue|black|red|green) or (white|blue|black|red|green)\b/.exec(rest);
     if (m) { const a = CW[m[1]], b = CW[m[2]]; eat(new RegExp(m[0], 'g'), (g, o) => (o.def.colors || []).includes(a) || (o.def.colors || []).includes(b)); } }
   for (const [w, c] of [['white', 'W'], ['blue', 'U'], ['black', 'B'], ['red', 'R'], ['green', 'G']]) eat(new RegExp('\\b' + w + '\\b', 'g'), (g, o) => (o.def.colors || []).includes(c));
+  // "Commander creatures you own" (Noble Heritage, the Backgrounds; 903.3): the commanders of the source's controller only, not every
+  // player's ("you own" alone stays neutral above)
+  eat(/\bcommanders? (?:creatures? )?you own\b/g, (g, o, src) => { const me = (src && src.home) || g; return !!o.isCommander && (o === me.commander || o === me.commander2); });
   eat(/\bcommanders?\b/g, (g, o) => !!o.isCommander);
   eat(/^\s*one or more\b(?=[a-z\s-]*\bcards?\s*$)/g, null);                     // "whenever one or more nonland cards are milled": each card's event
   // "Each other creature you control without a +1/+1 counter on it" (Arcus Acolyte); "without counters on it": none of any kind
