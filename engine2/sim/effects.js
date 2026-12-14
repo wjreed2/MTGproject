@@ -5317,9 +5317,9 @@ const OPS = {
         if (!hosts.length) return false;
         // "Until your next turn" (Tamiyo, Field Researcher): while the granting player's turn count stays where it is.
         const until = grantUntil(g, rd);
-        const rec = { a: { kind: 'triggered', trigger: rd.step ? { event: rd.event, controller_scope: 'you' } : { event: rd.event, subject: { or_self: true } }, effects: e.sub, text: text }, idx: 'gained:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.event, granted: true };
+        const rec = { a: { kind: 'triggered', trigger: rd.step || rd.cast ? { event: rd.event, controller_scope: 'you' } : { event: rd.event, subject: { or_self: true } }, effects: e.sub, text: text }, idx: 'gained:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.event, granted: true };
         for (const o of hosts) {
-          (o.gained = o.gained || []).push({ event: rd.event, rec, until, entry: o.bfEntries || 0, by: g, ts: BLANK_STAMP(g) });
+          (o.gained = o.gained || []).push(Object.assign({ event: rd.event, rec, until, entry: o.bfEntries || 0, by: g, ts: BLANK_STAMP(g) }, rd.cast ? { cast: true } : {}));   // (T282 cast: Game#_emit, the holder as the head's source)
           (o.home || g).dirty();
           g.note(`    ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name} gains "${text.slice(0, 70)}${text.length > 70 ? '…' : ''}"${until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
         }

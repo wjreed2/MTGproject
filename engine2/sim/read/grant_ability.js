@@ -172,7 +172,9 @@ function structured(a, e, f, def) {
     if (gr.event === 'cast_spell') {
       const rec = { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: Object.assign({ event: 'cast_spell', controller_scope: 'you' }, once ? { once_each_turn: true } : {}, yourTurn ? { your_turn: true } : {}), effects: sub, text: quoted(e.text || a.text) } };
       const rc = require('./trigger_cast_spell').read(rec, def);
-      if (rc.unread || rc.self || rc.kw || rc.alias || rc.copyWatch || rc.pair || rc.who !== 'you') return null;
+      // (T282: "Whenever an opponent casts a spell, …" (Thundering Mightmare, Hunting Grounds): heard from the forwarded cast,
+      // controller 'opp'; CS.fits decides whose cast it was)
+      if (rc.unread || rc.self || rc.kw || rc.alias || rc.copyWatch || rc.pair || (rc.who !== 'you' && rc.who !== 'opp')) return null;
       return { kind: 'grant_trigger', filter, attached, event: 'cast_spell', holder: true, cast: true, condition: cond, rec };
     }
     // T52: "Whenever you draw a card, this creature gets +1/+1 and gains flying until end of turn" (Diviner's Wand): each card
@@ -400,7 +402,10 @@ function staticOf(a, e, def) {
   // for creature spells up to that mana value, any player, only while that table rule holds and only for a spell cast that way
   { const al = /^any player may cast creature spells with mana value (\d+) or less without paying their mana costs and as though they had flash\.?$/.exec(lc(a.text).trim());
     if (al && /^as though they had flash$/.test(lc(e.text).trim())) return { kind: 'cast_flash', spellTypes: ['creature'], anyPlayer: true, firstEachTurn: false, mvMax: +al[1], withLock: 'aluren' }; }
-  if (/as though (it|they) had flash|any time you could cast an instant|can block an additional creature|have "?ward|has "?ward/.test(text) && !/\bemblem with '/.test(text)) return { kind: 'moot' };   // (T244: not an emblem a granted loyalty ability gives, Teferi's Talent)
+  // (T282: a mana ability granted beside the ward in one sentence, 'has ward {2} and "{T}: Add …"' (Leyline Immersion): the ward
+  // is the ward reader's; the quoted mana ability is this grant's own, read below)
+  const wardBeside = e.granted && e.granted.kind === 'mana' && !/\bward\b/.test(lc(e.text));
+  if ((/as though (it|they) had flash|any time you could cast an instant|can block an additional creature/.test(text) || (!wardBeside && /have "?ward|has "?ward/.test(text))) && !/\bemblem with '/.test(text)) return { kind: 'moot' };   // (T244: not an emblem a granted loyalty ability gives, Teferi's Talent)
   if (/nontoken creatures you control are forest lands in addition/.test(text)) return { kind: 'creature_forests' };   // Ashaya
   m = /each land is an? (plains|island|swamp|mountain|forest) in addition/.exec(text);
   if (m) return { kind: 'land_type', unit: { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }[m[1]] };
@@ -712,6 +717,18 @@ function formOf(a, e, def) {
     // about the permanent that has it; or about its controller's own step, on the permanent the effect before it handled
     if (OBJECT_EVENTS[gr.event] && aboutHolder(qt, def)) return { form: 'trigger', event: gr.event, until, hostIs, targeted };
     if ((gr.event === 'end_step' || gr.event === 'upkeep') && hostIs === 'that' && /^at the beginning of your (end step|upkeep), /.test(qt)) return { form: 'trigger', event: gr.event, until, hostIs, targeted, step: true };
+    // T282: "… it becomes a 2/4 Wizard creature with 'Whenever you cast an instant or sorcery spell, this creature gets +1/+0 …'"
+    // (a granted cast trigger given by an effect): the player's cast, heard by the permanent that has it (obj.gained, Game#_emit);
+    // the head is read/trigger_cast_spell.js's with the holder as the source, the same reading the standing grant takes
+    if (gr.event === 'cast_spell' && /^whenever you cast /.test(qt)) {
+      const rc = require('./trigger_cast_spell').read({ a: { trigger: { event: 'cast_spell', controller_scope: 'you' }, effects: sub, text: quoted(text) } }, def);
+      if (!rc.unread && !rc.self && !rc.kw && !rc.alias && !rc.copyWatch && !rc.pair && rc.who === 'you' && !sub.some(x => x.condition)) {
+        // the duration is the granting words' (611.2a: an effect from a resolving ability with none lasts indefinitely); the data
+        // leaves e.duration off both ways, so a grant with no duration words outside the quotation marks is for good
+        const u2 = e.duration || /\b(?:until end of turn|this turn|until your next turn)\b/i.test(lc(at).split('"')[0]) ? until : 'permanent';
+        return { form: 'trigger', event: 'cast_spell', cast: true, until: u2, hostIs, targeted };
+      }
+    }
     return null;
   }
   if (gr && (gr.kind === 'mana' || gr.kind === 'activated') && sub.length && obj && obj.or_self && until === 'permanent') {

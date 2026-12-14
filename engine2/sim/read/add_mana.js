@@ -271,6 +271,8 @@ function spend(text) {
     if ((m = /^cast (.+?)$/.exec(p))) {
       const alts = m[1].split(/,? or (?=an? |[a-z]+ spells?$)/);                // "a dragon spell or an omen spell"
       for (const a of alts) { const n = nounOf(a.replace(/\bspells?\b(?= |$)/, 'spells').trim()); if (n) sp.cast.push(n); else sp.unread = (sp.unread ? sp.unread + '; ' : '') + 'cast ' + a; }
+    } else if (/^gain a class level$/.test(p)) {
+      sp.ability.push({ levelUp: true, types: [], subs: [], notTypes: [] });           // T282: a Class's level-up ability (716.2a; Sorcerer Class)
     } else if (/^activate (?:an? )?equip abilit(?:y|ies)$/.test(p)) {
       sp.ability.push({ equip: true, types: [], subs: [], notTypes: [] });             // T8: Freya Crescent (an equip ability, 702.6)
     } else if ((m = /^activate (?:an? )?abilit(?:y|ies)(?: of (.+))?$/.exec(p))) {
