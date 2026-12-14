@@ -1931,6 +1931,8 @@ function drawToHand(g, e, ctx, rd) {
   else if (rd.rest) n = cands.length;
   else n = F.quantity(g, e.n, ctx, 1);
   if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'put into your hand: how many, ' + ((e.n && e.n.formula) || e.text || ''));
+  { const ra = e.n && e.n.kind === 'variable' ? require('./read/amount').read(e.n) : null;   // T212: "all creature cards revealed this way": exactly those
+    if (ra && ra.all && ra.kindF && ra.step === 'revealed') { const RDI = require('./read/discard'); cands = cands.filter(o => !Object.keys(ra.kindF).length || RDI.fits(o, ra.kindF)); } }
   let picked;
   const k = Math.min(n, cands.length);
   const opps = rd.chooser === 'opp' && g.table ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
@@ -10268,6 +10270,7 @@ function lifeOp(g, e, ctx) {
       if (a === b) return false;
       if (!lifeCan(g, g, b > a) || !lifeCan(g, o, a > b)) { g.note('    the life totals can\'t be exchanged'); return false; }
       setLife(g, g, b); setLife(g, o, a);
+      ctx.lostWay = Math.max(0, a - g.you.life); ctx.amount = ctx.lostWay;   // T212: "if you lost life this way, draw that many cards" (Mister Negative)
       g.note(`    exchange life totals: ${g.name} ${a} → ${g.you.life}, opponent ${b} → ${lifeOf(g, o)}`);
       return true;
     }

@@ -36,7 +36,7 @@ function core(w) {
   let s = lc(w).trim().replace(/\.$/, '').replace(/\s+/g, ' ');
   for (let i = 0; i < 3; i++) {
     const s0 = s;
-    s = s.replace(/^x,? (?:where x is |x is )/, '').replace(/^x, (?=the |for each )/, '').replace(/^where x is /, '').replace(/^x is /, '')
+    s = s.replace(/^x (plus|minus) (\d+|one|two|three|four|five), where x is (.+)$/, '$3 $1 $2')   /* T212: 'X plus 2, where X is …' (Invasion of Tarkir) */.replace(/^x,? (?:where x is |x is )/, '').replace(/^x, (?=the |for each )/, '').replace(/^where x is /, '').replace(/^x is /, '')
       .replace(/^\{\d+\} less to cast (?=for each )/, '').replace(/^\{\d+\} less (?=for each )/, '')   /* T212: '{1} less for each …' (Fast Forward) */   // P35b: a cost reduction's "{1} less to cast for each …" (the reduction's own per)
       .replace(/^(?:damage|life|counters?|cards?) equal to /, '').replace(/^equal to /, '').replace(/^a number of [a-z +/-]+? equal to /, '');
     if (s === s0) break;
@@ -67,7 +67,8 @@ function unwrap(s) {
     // count and lost the number (3 plus 2 artifacts was 2)
     if ((m = /^(\d+|one|two|three|four|five|six|seven|eight|nine|ten) plus (?!an? )(.+)$/.exec(s)) && !/\bplus\b/.test(m[2])) { f.plus += num(m[1]); s = m[2]; continue; }
     if ((m = /^(two|three|four|five|\d+) [+-]\d+\/[+-]\d+ counters (for each [a-z][a-z' -]*? votes?)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // T69: 'two +1/+1 counters for each sprout vote' (Orchard Elemental)
-    if ((m = /^(?:a|one) card (for each .+)$/.exec(s))) { s = m[1]; continue; }   // T6: 'a card for each card type among cards discarded this way' (Kefka): one card per thing counted   // P35e: '1 plus the sacrificed creature's mana value'
+    if ((m = /^(?:a|one) card (for each .+)$/.exec(s))) { s = m[1]; continue; }
+    if ((m = /^(two|three|four|five|\d+) cards (for each (?:opponent|player)s? who controls? .+)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // T212: 'two cards for each opponent who controls fewer creatures than you' (Birth of the Imperium)   // T6: 'a card for each card type among cards discarded this way' (Kefka): one card per thing counted   // P35e: '1 plus the sacrificed creature's mana value'
     if ((m = /^(.+?) (plus|minus) (\d+|one|two|three|four|five)$/.exec(s))) { f.plus += (m[2] === 'minus' ? -1 : 1) * num(m[3]); s = m[1]; continue; }
     break;
   }
@@ -161,6 +162,23 @@ function family(s) {
   // T212: counters players have: "for each experience counter you have" (Atreus), "the total number of rad counters among players" (Vault 12)
   if ((m = /^(?:for each|the number of) ([a-z]+) counters? you have$/.exec(s)) && m[1] !== 'poison') return { what: 'pctr', kind: m[1], whose: 'you', t22: true };
   if ((m = /^the (?:total )?number of ([a-z]+) counters among (?:all )?players$/.exec(s))) return { what: 'pctr', kind: m[1], whose: 'all', t22: true };
+  // T212: "the amount of mana spent to cast that spell" (Manaform Hellkite: the cast event's spell, Game#cast obj.manaSpent)
+  if (/^the amount of mana spent to cast that spell$/.test(s)) return { what: 'spentThat', t22: true };
+  // T212: "the greatest mana value among cards discarded this way" (Ill-Timed Explosion: the discard before it, ctx.discarded)
+  if (/^the greatest mana value among cards discarded this way$/.test(s)) return { what: 'discMaxMv', t22: true };
+  // T212: "all creature cards revealed this way" (Garruk, Caller of Beasts: put all of them into your hand): the revealed cards of
+  // that kind (ctx.revealedWay); effects.js drawToHand takes exactly those (rd.kindF)
+  if ((m = /^all ([a-z]+ cards?) revealed this way$/.exec(s)) && STEP_NOUN(m[1], 'revealed')) return { what: 'count', count: 'step', step: 'revealed', noun: m[1], kindF: STEP_NOUN(m[1], 'revealed'), all: true };
+  // T212: "the number of creatures that player controls that didn't attack this turn" (Kratos: each player's end step, that player)
+  if (/^the number of creatures that player controls that didn'?t attack this turn$/.test(s)) return { what: 'count', count: 'notAttacked', perPlayer: true, t22: true };
+  // T212: "for each opponent who controls fewer creatures than you" (Birth of the Imperium): moreThanYou's mirror
+  if ((m = /^(?:for each|the number of) (players?|opponents?) who controls? fewer (lands|creatures|artifacts) than you$/.exec(s))) return { what: 'count', count: 'fewerThanYou', noun: m[2].replace(/s$/, ''), t22: true };
+  // T212: "the number of cards shuffled into your library this way" (Elixir): the cards the step before put into the library (ctx.last)
+  if (/^the number of cards shuffled into your library this way$/.test(s)) return { what: 'lastIn', zone: 'library', t22: true };
+  // T212: cards you own in exile and in your graveyard (Huskburster Swarm: "{1} for each creature card …"; Slime Against Humanity:
+  // "… that are Oozes or are named Slime Against Humanity"): your graveyard and your own exiled cards (a borrowed card is not yours)
+  if ((m = /^(?:\{1\} )?for each (creature )?card you own in exile and in your graveyard$/.exec(s))) return { what: 'ownExGy', type: m[1] ? 'creature' : null, t22: true };
+  if ((m = /^the total number of cards you own in exile and in your graveyard that are ([a-z]+?)s? or are named (.+)$/.exec(s))) return { what: 'ownExGy', sub: m[1], name: m[2], t22: true };
   // T212: "your speed" (702.179: Game#speed, 0 with no speed)
   if (/^your speed$/.test(s)) return { what: 'speed', t22: true };
   // T212: "the number of attacking Zombies" (Varina: "whenever you attack with one or more Zombies"): the attacking creatures of that
@@ -313,6 +331,8 @@ function readOf(n) {
     { const fc = of.text && family(core(of.text)); if (fc && fc.what === 'count' && fc.count === 'counters' && fc.of === 'self') return Object.assign(fc, { words: of.text }); }   // "ribbon counters on this creature" filed as a count
     { const mf = of.text && /^the number of counters on /i.test(String(of.text).trim()) ? moreFamily(core(of.text)) : null; if (mf && mf.count === 'counters') return Object.assign(mf, { words: of.text }); }   // T47: 'the number of counters on Bebop' filed as a count
     { const pc = of.text && /\bcounters? you have$/i.test(String(of.text).trim()) ? family(core('for each ' + String(of.text).trim().toLowerCase())) : null; if (pc && pc.what === 'pctr') return Object.assign(pc, { words: of.text }); }   // T212: 'experience counter you have' filed as a count (Atreus)
+    if (/^that player controls that didn'?t attack this turn$/i.test(String(of.text || '').trim()) && (of.types || []).join() === 'creature') return { what: 'count', count: 'notAttacked', perPlayer: true, words: of.text, t22: true };   // T212: Kratos, filed as a count of creatures
+    if (/^tapped creatures? its controller controls$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'hostCtlTapped', words: of.text, t22: true };   // T212: Observed Stasis (the enchanted creature's controller)
     if (/^differently named lands you control$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'namedLands', whose: 'you', words: of.text };   // T25: All-Fates Scroll (filter.js quantity)
     // P35c: "each opponent who can't discard a card" filed as a count: the players the step before found unable (ctx.couldntDiscardWho / couldntWho)
     if (/^(?:each )?(?:opponents?|players?) who can'?t\b/i.test(String(of.text || '').trim())) return { what: 'carry', step: 'couldnt', words: of.text };

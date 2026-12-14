@@ -787,6 +787,15 @@ function ownAmount(g, r, ctx) {
   }
   if (r.what === 'evtDmg') { const ev = ctx && ctx.evt; return ev && ev.amount != null ? ev.amount : null; }   // T211 (Anowon)
   if (r.what === 'speed') return g.speed || 0;
+  if (r.what === 'ownExGy') return g.you.graveyard.concat(g.you.exile.filter(o => !o.stolen)).filter(o => { const d = o.frontDef || o.def; if (r.type) return d.types.has(r.type); return (r.sub && (d.subLc || []).includes(r.sub)) || (r.name && String(d.name).toLowerCase() === r.name); }).length;   // T212
+  if (r.what === 'lastIn') return ((ctx && ctx.last) || []).filter(o => o && o.zone === r.zone).length;   // T212 (Elixir)
+  if (r.what === 'spentThat') { const o = ctx && ctx.evt && ctx.evt.obj; return o && o.def ? (o.manaSpent || 0) : undefined; }   // T212 (Manaform Hellkite; no cast event: the older reading, Mana Sculpt's countered spell)
+  if (r.what === 'discMaxMv') { const L = ctx && ctx.discarded; return L ? L.reduce((k, o) => Math.max(k, (o.def && o.def.mv) || 0), 0) : 0; }   // T212 (Ill-Timed Explosion)
+  if (r.what === 'count' && r.count === 'notAttacked') {   // T212 (Kratos): that player's creatures with no attack this turn
+    const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp ? ctx.evt.opp.game : g.table ? g.table.active : g;
+    if (!h) return null; return h.bf.filter(o => h.isCreature(o) && o.attackedKey !== h.turnKey).length; }
+  if (r.what === 'count' && r.count === 'hostCtlTapped') {   // T212 (Observed Stasis): tapped creatures the enchanted creature's controller controls
+    const host = ctx && ctx.src && ctx.src.attachedTo; if (!host || host.zone !== 'battlefield') return null; const h = host.home || g; return h.bf.filter(o => o.tapped && h.isCreature(o)).length; }
   if (r.what === 'pctr') return (r.whose === 'you' ? [g] : (g.table ? g.table.games.filter(h => !h.eliminated) : [g])).reduce((k, h) => k + playerCounters(h, r.kind), 0);   // T212   // T212 (read/amount.js)
   if (r.what === 'count' && r.count === 'attackingSub') return (g.table ? g.table.games : [g]).reduce((k, h) => k + h.bf.filter(o => o.attacking && h.isCreature(o) && hasSub(h, o, r.sub)).length, 0);   // T212 (Varina)
   if (r.what === 'scryN') { const ev = ctx && ctx.evt; return ev && ev.kind === 'scry' && ev.n != null ? ev.n : null; }   // T93: the cards the triggering scry looked at
@@ -963,6 +972,7 @@ function ownAmount(g, r, ctx) {
     const all = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
     if (r.count === 'attackingYou') return all.reduce((k, h) => k + h.bf.filter(o => o.attacking && h.isCreature(o) && h.attackPlan && (p => p && (p.game === g || p === g))(h.attackPlan.get(o))).length, 0);
     if (r.count === 'beingAttacked') { const T = g.table, ag = g.combat ? g : T && T.active && T.active.combat ? T.active : null; if (!ag) return 0; return new Set(ag.combat.attackers.filter(o => o.zone === 'battlefield' && o.attacking && o.defending && o.defending.game && !(ag.walkerPlan && ag.walkerPlan.has(o))).map(o => o.defending.game)).size; }   // T201
+    if (r.count === 'fewerThanYou') { const k = h => h.bf.filter(o => o.zone === 'battlefield' && (r.noun === 'creature' ? h.isCreature(o) : o.def.types.has(r.noun))).length; const mine = k(g); return all.filter(h => h !== g && k(h) < mine).length; }   // T212
     if (r.count === 'moreThanYou') { const k = h => h.bf.filter(o => o.zone === 'battlefield' && (r.noun === 'creature' ? h.isCreature(o) : o.def.types.has(r.noun))).length; const mine = k(g); return all.filter(h => h !== g && k(h) >= mine + r.by).length; }   // T201
     if (r.count === 'diedCounters') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o) return null; const cs = o.zone === 'battlefield' ? o.counters : o.lastCounters; return Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }
     if (r.count === 'excessWay') return ctx && ctx.excessDealt != null ? ctx.excessDealt : 0;
@@ -1577,6 +1587,7 @@ function evalRd(g, rd, ctx, src) {
     case 'either': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === true) ? true : vs.every(v => v === false) ? false : undefined; }   // read/branch.js: "A or B"
     case 'both': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === false) ? false : vs.every(v => v === true) ? true : undefined; }   // T46: "during your turn, as long as …"
     // ---- T46 (read/branch.js, static shapes)
+    case 'you_lost_way': return !!(ctx && ctx.lostWay > 0);   // T212 (read/branch.js)
     case 'self_alias': {   // T46: the card's own name as the subject: asked as "this creature" when the source is that card
       const nm = lc(src && src.def && (src.def.frontName || src.def.name)); if (!src || !(nm === rd.name || nm.startsWith(rd.name + ' ') || nm.startsWith(rd.name + ','))) return undefined;
       const r = condition(g, rd.cond, ctx); return r == null ? undefined : r;
