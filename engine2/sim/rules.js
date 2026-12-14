@@ -55,6 +55,18 @@ function compileEffect(c) {
   if ((m = /^each opponent loses (\d+) life and you gain (\d+) life$/.exec(c)) && m[1] === m[2]) return { op: 'drain', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' }, text: c };
   // T216: "it deals 1 damage to target player" (Wildfire Awakener's Elementals)
   if ((m = /^(?:it|this creature) deals (\d+) damage to target player$/.exec(c))) return { op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'target_player', n_targets: 1 }, text: c };
+  // T304: "this creature deals N damage to any target" (Pink Horror's / Triskelavus's tokens): the card data's shape (Mogg Fanatic)
+  if ((m = /^(?:it|this creature) deals (\d+) damage to any target$/.exec(c))) return { op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'any', n_targets: 1 }, text: c + '.' };
+  // T304: "counter target noncreature spell unless its controller pays {N}" (Mage's Attendant's Cat): the card data's shape (Spell Pierce)
+  if ((m = /^counter target (noncreature )?spell unless its controller pays (\{\d+\})$/.exec(c)))
+    return { op: 'counter_spell', target: { who: 'any', object: Object.assign({ types: ['spell'] }, m[1] ? { text: 'noncreature spell' } : {}), n_targets: 1 }, condition: { text: 'unless its controller pays ' + m[2] }, text: c.charAt(0).toUpperCase() + c.slice(1) + '.' };
+  // T304: "return target <type or subtype> card from your graveyard to the battlefield [tapped]" (Everquill Phoenix's Feather): the card
+  // data's shape (Zombify); read/reanimate.js reads "tapped" from the words
+  if ((m = /^return target ([a-z]+) card from your graveyard to the battlefield( tapped)?$/.exec(c))) {
+    const TY = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'permanent'], w = m[1];
+    return { op: 'reanimate', zone_from: 'graveyard', zone_to: 'battlefield', target: { who: 'you', object: Object.assign(TY.includes(w) ? { types: [w] } : { sub: [w.charAt(0).toUpperCase() + w.slice(1)] }, { zone: 'graveyard', controller: 'you' }), n_targets: 1 }, text: c.charAt(0).toUpperCase() + c.slice(1) + '.' };
+  }
+  if ((m = /^(?:it|this creature) deals (\d+) damage to you$/.exec(c))) return { op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'you' }, text: c + '.' };   // T304 (Relic Robber's Goblin: the card data's shape, Juzám Djinn)
   if ((m = /^(?:it|this creature) deals (\d+) damage to each opponent$/.exec(c))) return { op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' }, text: c };
   if ((m = /^you gain (\d+) life$/.exec(c))) return { op: 'gain_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'you' }, text: c };
   if (/^untap (?:it|this creature|this permanent)$/.test(c)) return { op: 'untap', target: SELF, text: c };
@@ -98,6 +110,13 @@ function compileGranted(raw) {
     const fits = d => types.some(x => x.startsWith('non') ? !d.types.has(x.slice(3)) : d.types.has(x));
     return { holder: true, trigger: { event: 'cast_spell', subject: { types }, controller_scope: 'you', once_each_turn: once }, effects, check: (g, ctx) => !!(ctx.evt && ctx.evt.obj && fits(ctx.evt.obj.def)) };
   }
+  // T304: "At the beginning of your upkeep, …" (Relic Robber's Goblin): the card data's shape (Juzám Djinn)
+  m = /^at the beginning of your upkeep,? (.+)$/.exec(t);
+  if (m) {
+    const effects = compileEffects(m[1]);
+    if (!effects) return null;
+    return { trigger: { event: 'upkeep', controller_scope: 'you', once_each_turn: once }, effects };
+  }
   // Events about the player, not the creature: every creature that has the ability triggers.
   // T181: "Whenever you draw a card, …" (Teferi, Temporal Pilgrim's Spirit) and "Whenever a land you control enters, …" (Summon:
   // Fat Chocobo's Bird; landfall, 207.2c): events about the player / their lands; every permanent that has the ability triggers
@@ -123,6 +142,15 @@ function compileGranted(raw) {
     if (m[1] === 'gain life') return { holder: true, trigger: { event: 'lifegain', controller_scope: 'you', once_each_turn: once }, effects };
     const check = (g, ctx) => { const sp = ctx.evt && ctx.evt.obj, me = ctx.src; return !!(sp && me && sp !== me && (sp.def.subLc || []).some(x => (me.def.subLc || []).includes(x))); };
     return { holder: true, trigger: { event: 'cast_spell', controller_scope: 'you', once_each_turn: once }, effects, check };
+  }
+  // T304: a cost that sacrifices the token itself ("{1}, Sacrifice this token: …", "Sacrifice this token: …"; 602.1a)
+  m = /^((?:\{[^}]+\}, )*)sacrifice this creature: (.+)$/.exec(t);
+  if (m) {
+    const syms = m[1].match(/\{[^}]+\}/g) || [];
+    if (syms.some(x => x === '{q}')) return null;
+    const effects = compileEffects(m[2]);
+    if (!effects) return null;
+    return { cost: { tap: syms.includes('{t}'), mana: syms.filter(x => x !== '{t}').join('').toUpperCase() || null, sacrifice: { or_self: true } }, effects };
   }
   m = /^((?:\{[^}]+\}(?:, )?)+): (.+)$/.exec(t);
   if (m) {

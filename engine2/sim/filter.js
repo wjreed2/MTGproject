@@ -831,7 +831,8 @@ function ownAmount(g, r, ctx) {
     let cut = Infinity; if (r.before) { const o = ctx && ctx.evt && ctx.evt.obj; let ent = null; for (const h of games) for (const c of h.you.castLog || []) if (c.obj === o && c.turn === now) ent = c; if (!ent) return null; cut = ent.seq; }
     let k = 0; for (const h of games) for (const c of h.you.castLog || []) if (c.turn === now && (!r.notHand || c.from !== 'hand') && (!r.types || r.types.some(t => (c.types || []).includes(t))) && (c.seq || 0) < cut) k++;
     return k; }
-  if (r.what === 'cmdCasts') { const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : g; if (!h) return null; return (r.xPlus ? (ctx && ctx.x != null ? ctx.x : 0) : 0) + (h.you.commanderCasts || 0); }   // T222
+  if (r.what === 'count' && r.count === 'oppsHurtTurn') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hurtKey === g.dmgKey() && (h.you.hurtN || 0) > 0).length;   // T304
+  if (r.what === 'cmdCasts') { const p = !r.you && ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : g; if (!h) return null; return (r.xPlus ? (ctx && ctx.x != null ? ctx.x : 0) : 0) + (h.you.commanderCasts || 0); }   // T222
   if (r.what === 'spentThat') { const o = ctx && ctx.evt && ctx.evt.obj; return o && o.def ? (o.manaSpent || 0) : undefined; }   // T212 (Manaform Hellkite; no cast event: the older reading, Mana Sculpt's countered spell)
   if (r.what === 'discMaxMv') { const L = ctx && ctx.discarded; return L ? L.reduce((k, o) => Math.max(k, (o.def && o.def.mv) || 0), 0) : 0; }   // T212 (Ill-Timed Explosion)
   if (r.what === 'count' && r.count === 'notAttacked') {   // T212 (Kratos): that player's creatures with no attack this turn
@@ -1149,7 +1150,7 @@ function turnTally(g, r, ctx) {
     if (r.tally === 'p11put') return h.turnLog('p11put').filter(x => x.ctl === h).reduce((a, x) => a + x.n, 0);
     if (r.tally === 'descended') return h.turnLog('gyPerm').length;
     if (r.tally === 'entered') { const it = ctx && ctx.evt && ctx.evt.obj || (ctx && ctx.src); return h.turnLog('entered').filter(x => (!r.sub || (x.def.subLc || []).includes(r.sub) || (x.obj && x.obj.zone === 'battlefield' && hasSub(h, x.obj, r.sub))) && !(r.other && it && x.obj === it)).length; }   // T223 (Geralf)
-    if (r.tally === 'gyBf') return h.turnLog('gyBf').filter(x => nounOk(r.noun, x)).length;
+    if (r.tally === 'gyBf') return h.turnLog('gyBf').filter(x => nounOk(r.noun, x) && !(r.nontoken && x.token)).length;
     if (r.tally === 'gyFrom') return h.turnLog('gyNotBf').filter(x => r.zones.includes(x.from)).length;
     if (r.tally === 'died') return h.turnLog('died').filter(x => !r.sub || (x.def.subLc || []).includes(r.sub) || x.sub === r.sub).length;
     return 0;
