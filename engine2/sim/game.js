@@ -4806,6 +4806,16 @@ class Game {
         pays.push(() => { this.addCounter(obj, p.kind, 1); this.dirty(); });
         continue;
       }
+      // T241: "Exile a card from your graveyard: Add {C}." (Titans' Nest): cards of that kind other than the source, chosen as the
+      // mana is used (the pilot's chooseExileFromGraveyard, as Game#activate's gy_exile)
+      if (p.k === 'gy_exile' && !p.x && !p.self && p.n > 0) {
+        const cands = () => this.you.graveyard.filter(o => o !== obj && gyKindOk(p.kind, o));
+        if (cands().length < p.n) return false;
+        pays.push(() => { const cs = cands(), picks = (this.pilot.chooseExileFromGraveyard(this, cs, p.n) || []).filter(o => cs.includes(o)).slice(0, p.n);
+          for (const o of cs) { if (picks.length >= p.n) break; if (!picks.includes(o)) picks.push(o); }
+          this.note(`    ${obj.def.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard for mana`); for (const o of picks) this.move(o, 'exile'); });
+        continue;
+      }
       if (p.k === 'tap_others') {
         // "Tap an untapped creature you control" / "Tap two untapped Foods you control": tapping as a cost (not {T}) ignores summoning
         // sickness; the AI keeps its other mana sources out of it.
@@ -5004,7 +5014,10 @@ class Game {
     const c = this._refresh();
     const mb = this.manaBonuses();
     // An ability that reads another player's lands (Exotic Orchard: rd.whose 'opp') is read again when any seat's board changes.
-    const sig = mb.sig + (this.table && this.bf.some(o => o.def.manaReadsOpp) ? '|' + this.table.epoch : '') + this.you.hand.filter(o => o.def.handMana && o.def.handMana.length).map(o => '|h' + o.id).join('') + (this.bf.some(o => revealsHand(o.def)) ? '|H' + this.you.hand.map(o => o.id).join(',') : '');
+    let sig = mb.sig + (this.table && this.bf.some(o => o.def.manaReadsOpp) ? '|' + this.table.epoch : '') + this.you.hand.filter(o => o.def.handMana && o.def.handMana.length).map(o => '|h' + o.id).join('') + (this.bf.some(o => revealsHand(o.def)) ? '|H' + this.you.hand.map(o => o.id).join(',') : '');
+    // T238: land mana replacements from any player's permanent (Table#locksOn land_mana)
+    const landMana = this.table ? this.table.locksOn(this).filter(x => x.l.kind === 'land_mana').map(x => x.l) : [];
+    if (landMana.length || (c.sourcesSig && /\|lm/.test(c.sourcesSig))) sig += '|lm' + landMana.map(l => l.unit + l.min + (l.amount ? 'a' : '')).join(',');
     if (c.sources && c.sourcesSig === sig) return c.sources;
     c.sourcesSig = sig;
     const out = c.sources = [];
@@ -5114,7 +5127,7 @@ class Game {
         let units = [];
         let ok = true, only = rm.only ? spendOnly(rm.only, obj) : null, pain = 0, oneCol = false, perColour = null; const hurts = []; let modeAlts = null;
         if (rm.only && rm.only.unread) this.skip(d.name, 'spend restriction not read: ' + rm.only.unread);
-        for (const e of rec.a.effects) {
+        for (let e of rec.a.effects) {
           // "{T}: Add {G} or {W}" written as a choice of modes: one mana of either.
           if (e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => o.length === 1 && o[0].op === 'add_mana')) {
             const each = e.modes.options.map(o => this.manaUnits(obj, o[0], F.quantity(this, o[0].n, { src: obj }, 1), rec.a.text));
@@ -5152,6 +5165,7 @@ class Game {
             } }
           // Riders are not mana: "Spend this mana only to cast…" limits it (read with the ability: a.rdMana.only); a painland's
           // damage is not paid here.
+          if (e.op === 'lose_life' && RM.painDamage(e, rec.a)) e = RM.painDamage(e, rec.a);   // T241: "This land deals 1 damage to you" filed as lose_life (Cabal Pit)
           if (e.op !== 'add_mana') { if (e.op === 'damage') { hurts.push(e); if (e.rd ? e.rd.to === 'you' : e.target && e.target.who === 'you') pain += F.quantity(this, e.n, { src: obj }, 0) || 0; } continue; }
           const ctx = { src: obj };
           // "If this creature has a +1/+1 counter on it, add three mana of that type instead" (Incubation Druid): a later add
@@ -5247,6 +5261,14 @@ class Game {
         if (!noAlts) { const alts = every.filter(o => (raw ? o !== raw : o.filter)).map(o => choose([o], true)).filter(Boolean); if (alts.length) entry.alts = alts; }
         return entry;
       };
+      // T238: a land's mana replaced (read/restriction.js land_mana: Damping Sphere's {C} for two or more, Contamination's {B}):
+      // on each way the land is tapped for mana, before a multiplier (616.1: the land's controller orders them)
+      if (landMana.length && this.isLandObj(obj)) for (let i = 0; i < options.length; i++) {
+        let o = options[i];
+        if (o.noTap || !(o.units || []).length) continue;
+        for (const l of landMana) if (o.units.length >= l.min) o = Object.assign({}, o, { units: l.amount ? [l.unit] : o.units.map(() => l.unit), perColour: undefined, oneColour: false });
+        options[i] = o;
+      }
       // Mana with a spending restriction is offered only for spells it may pay for (`sourcesFor`).
       const free = choose(options.filter(o => !o.only)), limited = options.filter(o => o.only);
       if (!limited.length) { out.push(free); continue; }
@@ -5636,6 +5658,9 @@ class Game {
     const generic = cost.generic + (this.table ? this.table.spellTax(this, obj) : 0) - cut;
     if (this.table) cost.pips.push(...this.table.spellTaxPips(this, obj));   // T57: coloured taxes (the Leeches)
     cost.generic = cost.x ? generic : Math.max(0, generic);
+    // T238: a floor on the total cost (Trinisphere), after every increase and reduction (601.2f); Game#_castable sets it again
+    // once X and the optional costs are in (cost.floorAdd: what the floor added)
+    if (this.table && !cost.x) this.applyFloor(cost, obj, 0);
     // each coloured symbol off one pip of that colour (a hybrid pip that can be paid with it), if there is one; else nothing
     for (const p of pipCut) { let i = cost.pips.indexOf(p); if (i < 0) i = cost.pips.findIndex(x => x.length > 1 && x.includes(p)); if (i >= 0) cost.pips.splice(i, 1); }
     // "You may spend mana as though it were mana of any color [to cast <kind> spells]" (609.4b; read/spend_any.js): after the
@@ -6041,6 +6066,9 @@ class Game {
     // cost is reduced by generic mana equal to its power. The AI: pilot.chooseHarmonize; the person: castIntent.
     let harmonizeCut = 0;
     if (harmonizeTap) { harmonizeCut = Math.min(cost.generic, harmonizePow); cost.generic -= harmonizeCut; }
+    // T238: the floor (Trinisphere) on the total cost now that X, the additional and optional costs and the reductions are in
+    // (601.2f); delve, improvise and convoke below only pay it
+    if (this.table) this.applyFloor(cost, obj, 0);
     // Delve: exile cards from the graveyard for generic. Convoke: tap creatures that are not going to attack.
     let delve = 0, convoke = [];
     // retrace (702.81a, K6): from the graveyard only, a card with read retrace (read/keyword.js), discarding a land card as well
@@ -6106,6 +6134,8 @@ class Game {
     while (!plan && escalate) { subCost(cost, d.opt.escalate.mana); escalate--; plan = this.planPay(cost, obj); }
     if (!plan && buyback) { subCost(cost, buyback); buyback = null; plan = this.planPay(cost, obj); }
     while (!plan && splice.length) { subCost(cost, splice.pop().def.splice.cost.mana); plan = this.planPay(cost, obj); }
+    // T238: an optional cost dropped above may leave the total under the floor again (what delve / convoke paid still counts)
+    if (plan && this.table && cost.floorAdd != null && this.applyFloor(cost, obj, delve + convoke.length)) plan = this.planPay(cost, obj);
     // T32: the Defilers' "you may pay 2 life" (601.2f-h): each one takes one pip of its colour off a permanent spell of that colour.
     // The AI pays when the spell can't be paid otherwise, or with life to spare (20 or more), never down to 10 or less; the person's
     // seat takes it here only when the mana can't pay without it, and the live driver (castIntent) asks (info.defiler undoes it).
@@ -6538,7 +6568,11 @@ class Game {
     const grants = new Map();
     for (const x of (info.plan && info.plan.spentUnits) || []) if (x.grant && !grants.has(x.grant)) { const from = x.src != null ? this.bf.find(o => o.id === x.src) : x.u && x.u.from; grants.set(x.grant, from && from.def ? from.def.name : 'its'); }
     obj.cmdCounterMana = null;
-    for (const [gr, nm] of grants) { const src = { def: { name: nm } }; if (gr && gr.commander) { if (gr.kw === 'cmd_counters' && obj.isCommander && !obj.castCopy) obj.cmdCounterMana = { counter: gr.counter, src: nm }; continue; } if (gr && (gr.any || obj.def.types.has(gr.on) || (gr.on2 && obj.def.types.has(gr.on2))) && (!gr.sub || (obj.def.subLc || []).includes(gr.sub))) { if (gr.kw === 'uncounterable') { obj.uncounterable = true; this.note(`    ${obj.def.name} can't be countered (${src.def.name}'s mana)`); } else (obj.manaKw = obj.manaKw || []).push(gr.kw); } }   // T23 two types / uncounterable; T25 a subtype
+    // T241: "If that mana is spent on a (multicolored) creature spell, that creature enters with an additional +1/+1 counter" (Guildmages'
+    // Forum, Biophagus): each unit spent on it is its own rider; the counters join what it enters with (castCounters, 122.6)
+    { let n = 0, nm = null; for (const x of (info.plan && info.plan.spentUnits) || []) { const gr = x.grant; if (!gr || gr.kw !== 'enter_counter' || obj.castCopy || !obj.def.types.has('creature') || (gr.multi && this.colorCount(obj) < 2)) continue; n++; if (!nm) { const from = x.src != null ? this.bf.find(o => o.id === x.src) : x.u && x.u.from; nm = from && from.def ? from.def.name : 'its'; } }
+      if (n) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : null); c['+1/+1'] = (c['+1/+1'] || 0) + n; obj.castCounters = { key: this.turnKey, c, src: nm + "'s mana" }; } }
+    for (const [gr, nm] of grants) { const src = { def: { name: nm } }; if (gr && gr.kw === 'enter_counter') continue; if (gr && gr.commander) { if (gr.kw === 'cmd_counters' && obj.isCommander && !obj.castCopy) obj.cmdCounterMana = { counter: gr.counter, src: nm }; continue; } if (gr && (gr.any || obj.def.types.has(gr.on) || (gr.on2 && obj.def.types.has(gr.on2))) && (!gr.sub || (obj.def.subLc || []).includes(gr.sub))) { if (gr.kw === 'uncounterable') { obj.uncounterable = true; this.note(`    ${obj.def.name} can't be countered (${src.def.name}'s mana)`); } else (obj.manaKw = obj.manaKw || []).push(gr.kw); } }   // T23 two types / uncounterable; T25 a subtype
     obj.spentAs = info.mode === 'free' && !obj.paidAs ? [] : this.settleSpent(obj, info.plan, info.cost);     // "if {G} was spent to cast this spell" (filter.js)
     obj.phyLife = info.mode === 'free' && !obj.paidAs ? 0 : ((info.cost && info.cost.phy) || []).length;   // Phyrexian symbols paid with life (compleated, 702.150a)
     this.notePlayFrom(castFrom, true);
@@ -7711,6 +7745,9 @@ class Game {
         obj.abTargetAvoid = tt.fits; try { free = this.targetsAvailable(a.effects || [], obj, { words: a.text || '' }); } finally { obj.abTargetAvoid = was; }
         if (!free) cost.generic += tt.n;
         X({ abTax: { n: tt.n, fits: tt.fits, paid: !free, free } }); } }
+    // T238: "Activated abilities cost {2} more to activate unless they're mana abilities" (Suppression Field), Tithe Taker's
+    // during its controller's turn (Table#actTax; 601.2f via 602.2b)
+    { const at = this.table ? this.table.actTax(this, a) : 0; if (at) { cost = cloneCost(cost); cost.generic += at; X({ actTax: at }); } }
     // "You may spend mana as though it were mana of any color [to activate abilities of creatures you control]" (read/spend_any.js)
     { const sa = this.spendAnyFor('activate', obj.def, obj, rec); if (sa) cost = SA.widen(cost, sa.anyType); }
     // Tapping the source for its own ability removes it as a mana source.
@@ -8416,6 +8453,10 @@ class Game {
     }
     const have = (obj.counters || {}).loyalty || 0;
     const out = [];
+    // T238: a tax on activated abilities (Table#actTax: Tithe Taker, Suppression Field) is mana a loyalty ability costs too (606.4,
+    // 601.2f): only one the mana pays is offered; Game#activateLoyalty pays it
+    const lt = this.table ? this.table.actTax(this, all[0].a) : 0;
+    if (lt && !this.planPay(parseCost('{' + lt + '}'), obj)) return [];
     for (const rec of all) {
       // T21: "−X": any X from 0 to its loyalty (606.4: a cost of removing more counters than it has can't be paid); "+X" is none printed
       if (!Number.isFinite(rec.loyalty)) { if (rec.loyaltyX !== -1) { this.skip(d.frontName || d.name, 'loyalty ability with an X cost'); continue; } if (rec.a.cost && rec.a.cost.sacrifice && !this.loyaltyFodder(obj, rec)) continue; out.push(rec); continue; }
@@ -8449,6 +8490,9 @@ class Game {
     // T21: "−X": X chosen as the cost is paid (601.2b, 602.2b), 0 to the loyalty it has; the effects read it as the paid X (ctx.x)
     let xLoy = null;
     if (rec.loyaltyX === -1) { const have = Math.max(0, (obj.counters || {}).loyalty || 0); let n = opts && opts.x != null ? +opts.x : this.pilot.chooseLoyaltyX ? +this.pilot.chooseLoyaltyX(this, obj, rec, have) : have; n = Math.max(0, Math.min(have, Number.isFinite(n) ? Math.floor(n) : 0)); xLoy = n; rec = Object.assign({}, rec, { loyalty: -n }); }
+    // T238: the tax on activated abilities (Table#actTax), paid with the loyalty cost (Game#loyaltyOptions offered only what it pays)
+    { const lt = this.table ? this.table.actTax(this, rec.a) : 0;
+      if (lt) { const pl = this.planPay(parseCost('{' + lt + '}'), obj); if (!pl) { this.skip(obj.def.name, 'loyalty ability tax of {' + lt + '} not payable'); return; } this.pay(pl); this.note(`    pays {${lt}} more to activate (a tax on activated abilities)`); } }
     const lk = this.loyKey();
     obj.used = obj.used || {}; if (obj.used.pw === lk) obj.used.pw2 = lk; obj.used.pw = lk; this.loyaltyKey = this.turnKey;
     obj.used.pwN = obj.used.pwN && obj.used.pwN.key === lk ? { key: lk, n: obj.used.pwN.n + 1 } : { key: lk, n: 1 };   // T18: activations this turn (loyaltyOptions)
@@ -8529,6 +8573,21 @@ class Game {
     return out;
   }
   /** An equip ability's cost when `h` is its target: base, less Dragonfire Blade's colours and the cuts that name h. */
+  /**
+   * T238: raise `cost` to the table's floor on a spell's total cost (Table#spellFloor, Trinisphere; 601.2f: after every increase
+   * and reduction). `paid` mana already paid another way (delve, convoke) still counts toward the total. What the floor added
+   * before is taken off first, so it can be applied again as the cost changes; true when the cost changed.
+   */
+  applyFloor(cost, obj, paid) {
+    const fl = this.table ? this.table.spellFloor(this, obj) : 0;
+    const was = cost.floorAdd || 0;
+    if (!fl && !was) return false;
+    cost.generic -= was;
+    const total = cost.generic + cost.pips.length + (cost.phy || []).length + (paid || 0);
+    cost.floorAdd = Math.max(0, fl - total);
+    cost.generic += cost.floorAdd;
+    return cost.floorAdd !== was;
+  }
   /** T188: the taxes opponents' permanents put on this seat's activated ability by what it targets (read/cost.js scope 'target',
    *  ability: Kopala): { n, fits } while a permanent one names is on the battlefield and the ability targets a permanent. */
   abilityTargetTax(obj, a) {
@@ -9598,7 +9657,9 @@ function spendOnly(sp, src) {
     if (n.notOwn && n.__o && (n.__o.owner ? n.__o.owner === g : !n.__o.stolen && !n.__o.borrowed)) return false;
     if (n.xCost && !(d.cost && d.cost.x)) return false;
     if (n.kw && !d.keywords.has(n.kw)) return false;
-    if (n.any && !n.xCost && !n.kw && !n.chosen && !n.legendary && !n.colorless && !n.multi && !n.mono && !n.types.length && !n.subs.length && !n.notTypes.length) return true;
+    if (n.noX && d.cost && d.cost.x) return false;   // T241 (Titans' Nest)
+    if (n.colored && !(d.colors || []).some(c => /[WUBRG]/.test(c))) return false;
+    if (n.any && !n.xCost && !n.kw && !n.colored && !n.chosen && !n.legendary && !n.colorless && !n.multi && !n.mono && !n.types.length && !n.subs.length && !n.notTypes.length) return true;
     const cols = (d.colors || []).filter(c => /[WUBRG]/.test(c));
     if (n.colorless && cols.length) return false;
     if (n.multi && cols.length < 2) return false;

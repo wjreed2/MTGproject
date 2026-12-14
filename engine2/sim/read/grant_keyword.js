@@ -590,6 +590,9 @@ function read(e, a, def) {
   // T199 detector: a static grant to SPELLS left 'plain' gives the keyword to permanents only (Lo and Li's Lesson half was counted
   // verified that way): the effect's own words name spells as its subject and no spell form above read it
   if (rd.form === 'plain' && kind === 'static' && /^(?:[a-z]+ )*?spells you (?:control|cast) (?:have|has)\b/i.test(text)) rd.unread = 'keyword granted to spells, read as permanents: ' + text;
+  // T237 detector: "The chosen creature gains indestructible" where the creature was chosen as the permanent entered (Dauntless
+  // Bodyguard): 'plain' with the data's filter text "the chosen creature" (or none) gave it to nothing; no reader keeps that choice for a grant
+  if (rd.form === 'plain' && !rd.unread && (!f || /^the chosen (?:creature|permanent)$/i.test(norm(f.text))) && /\bthe chosen (?:creature|permanent) (?:gains|has|gets)\b/i.test(String(e.text || '') || at)) rd.unread = 'the chosen object of an "as it enters, choose" is not kept for this grant: ' + (e.text || at);
   return (e.rd = rd);
 }
 
