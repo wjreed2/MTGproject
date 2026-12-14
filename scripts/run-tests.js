@@ -290,6 +290,7 @@ const TESTS = [
   "sim-part-t241-test.js",
   "sim-part-t258-test.js",   // T258 "they each deal damage equal to their power"
   "sim-part-t262-test.js",   // T262 target counts: "one or two target", "up to N"; a stun counter on each of them
+  "sim-part-t266-test.js",   // T266 the person may choose none for "up to N target"; prompt words match min/max; double on each of those
   "sim-part-t110-test.js",
   "sim-part-t114-test.js",
   "sim-part-t121-test.js",
