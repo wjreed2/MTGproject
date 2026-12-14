@@ -186,6 +186,28 @@ function readWords(w, e, a, def) {
     const sib = a.effects.find(x => x && x.op === 'gain_control');
     if (sib && require('./gain_control').read(sib, a, def, null) && sib.rd.form === 'spell' && sib.rd.newTargets === 'may') return { form: 'by', by: 'gain_control' };
   }
+  // T315: "planeswalk" / "chaos ensues" (Will of the Planeswalkers: Path of the Pyromancer & co.; Missy): Planechase actions
+  // (701.31, 309.7, 901). These games have no planar deck and no plane, so neither does anything: form 'planechase'.
+  if (/^(?:then )?planeswalk$|^(?:then )?chaos ensues$/.test(t)) return { form: 'planechase' };
+  // T315: "target opponent" filed on its own beside "Target creature attacks target opponent this turn if able" (Dulcet
+  // Sirens, Ravener): the restriction's own reading (attack_at 'tgt_opp') chooses that player as its second target
+  if (/^target opponent$/.test(t) && a && Array.isArray(a.effects) && a.effects.some(x => x && x !== e && x.op === 'restriction' && (() => { const r = require('./restriction').of(x, a); return r && !r.unread && r.form === 'attack_at' && r.attackAt === 'tgt_opp'; })())) return { form: 'by', by: 'restriction' };
+  // T315: "you may reselect which player or permanent <an attacking creature> is attacking" (Portal Mage, Misleading Signpost,
+  // Tuvok, Windshaper Planetar; 506.4, the attack is not declared again): who 'target' (n targets, upTo) or 'each' attacking creature
+  if ((m = /^(?:choose (up to )?(one|two|three) target attacking creatures?\. for each of them, |(for each attacking creature, ))?you may reselect which player or permanent (target attacking creature|that creature) is attacking$/.exec(t))) {
+    if (m[4] === 'target attacking creature' && !m[2] && !m[3]) return { form: 'reattack', who: 'target', n: 1, upTo: false };
+    if (m[4] === 'that creature' && m[2]) return { form: 'reattack', who: 'target', n: { one: 1, two: 2, three: 3 }[m[2]], upTo: !!m[1] };
+    if (m[4] === 'that creature' && m[3]) return { form: 'reattack', who: 'each' };
+  }
+  // T315: "Then choose another attacking creature with lesser power." before "That creature gains …" (Kamiz): one attacking
+  // creature other than the ability's target, with less power than it, chosen as it resolves (not a target); the next effect
+  // acts on it (ctx.those). With no such creature nothing is chosen and the next effect does nothing.
+  if (/^(?:then )?choose another attacking creature with lesser power$/.test(t) && a && Array.isArray(a.effects)) {
+    const i = a.effects.indexOf(e), nx = a.effects[i + 1];
+    if (nx && nx.target && nx.target.object && (/^that creature\b/.test(lc(nx.text)) || /^chosen attacking creature with lesser power$/.test(lc(nx.target.object.text)))) { Object.defineProperty(nx, 'rdThose', { value: true, configurable: true, writable: true }); return { form: 'lesser_pick', among: 'attacking', other: true, lesser: 'power' }; }
+  }
+  // T315: "you may choose new targets for any number of other spells and/or abilities" (Boltbender): every other item on the stack
+  if (/^you may choose new targets for any number of other spells and\/or abilities$/.test(t)) return { form: 'retarget_all', may: true };
   if (/change the target of target instant or sorcery spell with a single target to this creature/.test(t)) return { form: 'to_self' };
   // T50: "change the target of target spell that targets only a single creature to this creature" (Muck Drubb): any spell (an
   // Aura spell too), not optional (must)

@@ -1860,6 +1860,15 @@ function makePilot(options) {
       // Tamiyo's +1 ("whenever either of those creatures deals combat damage, you draw a card"): our creatures most likely to deal
       // combat damage — power, not a defender.
       if (purpose === 'draw_watch') return cands.filter(o => !g.isForeign(o) && g.chars(o).power > 0 && !g.hasKw(o, 'defender')).sort((a, b) => g.chars(b).power - g.chars(a).power).slice(0, n);
+      // T315 (Portal Mage): an attacking creature whose attack we want somewhere else: one attacking us first (the biggest), else
+      // our own whose defender has the most untapped creatures; 'pick_lesser' (Kamiz's double strike): our biggest
+      if (purpose === 'reattack') {
+        const atMe = o => { const h = o.home || g, p = h.attackPlan && h.attackPlan.get(o); return !!p && p.game === g; };
+        const guards = o => { const h = o.home || g, p = h.attackPlan && h.attackPlan.get(o); return p ? p.game.bf.filter(x => !x.tapped && p.game.isCreature(x)).length : 0; };
+        const pw = o => (o.home || g).chars(o).power;
+        return cands.filter(o => atMe(o)).sort((a, b) => pw(b) - pw(a)).concat(cands.filter(o => !g.isForeign(o)).sort((a, b) => guards(b) - guards(a) || pw(b) - pw(a))).slice(0, n);
+      }
+      if (purpose === 'pick_lesser') return cands.slice().sort((a, b) => (g.isForeign(a) ? 1 : 0) - (g.isForeign(b) ? 1 : 0) || (b.home || g).chars(b).power - (a.home || g).chars(a).power).slice(0, n);
       const copier = ctx && ctx.src ? ctx.src.def.name : null;
       const score = o => {
         // Copying another copy of the copier only breeds more copiers.
@@ -2787,6 +2796,26 @@ function makePilot(options) {
     choosePartnerWith(g, name, card) { return !!card; },
     /** A token put onto the battlefield attacking (mobilize): the player its maker attacks. */
     chooseTokenDefender(g, tok, opps, dflt) { return dflt; },
+    /**
+     * T315: what attacking creature `o` attacks now (Portal Mage): opts [{ p, w }] (w a planeswalker or battle, else the player);
+     * null keeps it. Ours: the player with the fewest untapped creatures, then the least life, when that beats where it goes
+     * now. Another's attacking us or our planeswalker: away from us, at the most dangerous other player. Else kept.
+     */
+    chooseReattack(g, o, opts, src) {
+      const ag = o.home || g, cur = ag.attackPlan && ag.attackPlan.get(o), curW = ag.walkerPlan && ag.walkerPlan.get(o);
+      const guards = p => p.game.bf.filter(x => !x.tapped && p.game.isCreature(x)).length;
+      if (ag === g) {
+        const ps = opts.filter(x => !x.w).sort((a, b) => guards(a.p) - guards(b.p) || a.p.life - b.p.life);
+        const best = ps[0];
+        if (!best) return null;
+        if (cur && !curW && (guards(cur) < guards(best.p) || (guards(cur) === guards(best.p) && cur.life <= best.p.life))) return null;
+        return best;
+      }
+      const atMe = cur && cur.game === g;
+      if (!atMe) return null;
+      const away = opts.filter(x => x.p.game !== g).sort((a, b) => playerThreat(g, b.p) - playerThreat(g, a.p));
+      return away.find(x => !x.w) || away[0] || null;
+    },
     /**
      * Counter replacements in an order (616.1: the affected permanent's controller, or the affected player, chooses): the
      * most counters, unless they are counters it does not want on its own permanent or itself (-1/-1, stun, poison …).
