@@ -170,5 +170,33 @@ row('Sinister Waltz: two of the three targets return, the third goes to the bott
   check('Sinister Waltz: no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Nim Deathmantle: "Whenever a nontoken creature is put into your graveyard from the battlefield, you may pay {4}. If you do, return that card to the battlefield and attach this Equipment to it" (rd.attachSelf; the data\'s attach is the return\'s)');
+row('Nim Deathmantle (AI): pays {4}: the creature returns with the Equipment on it (+2/+2, black Zombie, intimidate)', () => {
+  const H = mk({ me: ['Nim Deathmantle', 'Hill Giant'], op: [], op2: [] }, { cards, ai: true });
+  const N = H.put('me:Nim Deathmantle'), hg = H.put('me:Hill Giant'), g = H.G('me');
+  for (let i = 0; i < 4; i++) g.you.pool.push('C');
+  g.move(hg, 'graveyard'); H.settle();
+  const h2 = H.ref('me:Hill Giant').o;
+  check('Nim Deathmantle: Hill Giant is back with Nim Deathmantle attached', !!h2 && h2.zone === 'battlefield' && N.attachedTo === h2, [H.bf('me'), N.attachedTo && N.attachedTo.def.name]);
+  check('Nim Deathmantle: 5/5 with intimidate', H.pt('me:Hill Giant') === '5/5' && H.kws('me:Hill Giant').includes('intimidate'), [H.pt('me:Hill Giant'), H.kws('me:Hill Giant')]);
+  check('Nim Deathmantle: the {4} was paid', g.you.pool.length === 0, g.you.pool);
+  check('Nim Deathmantle: no gaps', H.skips().length === 0, H.skips());
+});
+row('Nim Deathmantle (person): declines: the creature stays in the graveyard, the Equipment stays unattached', () => {
+  const H = mk({ me: ['Nim Deathmantle', 'Hill Giant'], op: [], op2: [] }, { cards });
+  const N = H.put('me:Nim Deathmantle'), hg = H.put('me:Hill Giant'), g = H.G('me');
+  for (let i = 0; i < 4; i++) g.you.pool.push('C');
+  H.ans.may = false; H.ans.may_pay = false; H.ans.pay = false;
+  g.move(hg, 'graveyard'); H.settle();
+  check('Nim Deathmantle (declined): Hill Giant still in the graveyard, Equipment unattached', H.z('me', 'graveyard').includes('Hill Giant') && !N.attachedTo, [H.z('me', 'graveyard'), H.asked]);
+});
+row('Nim Deathmantle: an opponent\'s creature dying does not trigger it', () => {
+  const H = mk({ me: ['Nim Deathmantle'], op: ['Hill Giant'], op2: [] }, { cards, ai: true });
+  const N = H.put('me:Nim Deathmantle'), hg = H.put('op:Hill Giant'), g = H.G('me');
+  for (let i = 0; i < 4; i++) g.you.pool.push('C');
+  H.G('op').move(hg, 'graveyard'); H.settle();
+  check('Nim Deathmantle (opponent\'s creature): nothing returns, nothing paid', H.z('op', 'graveyard').includes('Hill Giant') && !N.attachedTo && g.you.pool.length === 4, [H.z('op', 'graveyard'), g.you.pool]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

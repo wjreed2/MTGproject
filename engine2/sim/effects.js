@@ -10031,6 +10031,11 @@ function gyReturn(g, e, ctx) {
         g.note(`    return ${owner !== g ? owner.name + "'s " : ''}${it.def.name} → ${where}${rd.to === 'battlefield' && owner !== g && rd.control !== 'owner' ? ' under ' + g.name + "'s control" : ''}`);
       }
       if (withK && withK.e && ctx.last.length) { ctx.enteredWith = { e: withK.e, objs: ctx.last.slice(), kind: withK.kind }; if (withK.way) ctx.enteredWay = ctx.enteredWith.objs; }
+      // T313 (Nim Deathmantle, rd.attachSelf): "… and attach this Equipment to it": the source, still on the battlefield under your
+      // control, onto the creature that returned under your control (301.5c: an Equipment only on a creature)
+      if (rd.attachSelf) { const w = ctx.src, p = ctx.last[0];
+        if (w && w.zone === 'battlefield' && (w.home || g) === g && p && p.zone === 'battlefield' && (p.home || g) === g && g.isCreature(p) && w.attachedTo !== p) { w.attachedTo = p; w.ts = require('./blank').stamp(g); g.dirty(); g.note(`    attach ${w.def.name} to ${p.def.name}`); }
+        else if (p) g.note(`    ${w ? w.def.name : 'the Equipment'} is not attached (it or the creature is gone)`); }
       // "…, then return this card to the battlefield transformed under your control" (Journey to Eternity, rd.thenSelfTransformed)
       if (rd.thenSelfTransformed && ctx.src && ctx.src.zone === 'graveyard' && (ctx.src.frontDef || ctx.src.def).backDef) {
         const card = ctx.src, h = holderOf(g, card) || g;

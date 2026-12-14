@@ -159,7 +159,10 @@ const MODS = [
   [/^attached to (it|that creature|that token|this creature|a creature you control|target creature you control)\b/, (rd, m) => { rd.attached = true; rd.attachedTo = m[1]; }],   // (T29: which one; 'that creature' after a creature returned before it: Unfinished Business, effects.js putBack0)
   [/^instead(?: of putting it into your graveyard)?\b/, rd => { rd.instead = true; }],
   [/^and you gain \d+ life\b/, () => {}],   // the gain_life op after it
-  [/^(?:and )?you become the monarch\b/, () => {}],   // T313 (Heart-Shaped Herb): the become_monarch op after it
+  [/^(?:and )?you become the monarch\b/, () => {}],
+  // T313 (Nim Deathmantle): "return that card to the battlefield and attach this Equipment to it": the data's attach after it is this
+  // return's (rdBy, classify); effects.js gyReturn attaches the source to what returned
+  [/^(?:and )?attach this equipment to it\b/, rd => { rd.attachSelf = true; }],   // T313 (Heart-Shaped Herb): the become_monarch op after it
   // T313 (Reincarnation): "under the control of that creature's owner": the owner of the creature the delayed trigger is about
   [/^under the control of that creature'?s owner\b/, rd => { rd.control = 'evtOwner'; }],
   [/^it'?s an enchantment\b/, rd => { rd.enchantment = true; }],
@@ -450,6 +453,9 @@ function classify(e, rd, w, at, def, a) {
   if (rd.to === 'battlefield' && /\bput an? ([+-]\d\/[+-]\d) counter on each of (?:those creatures|them)\b/.test(at)) rd.thenCounters = /\bput an? ([+-]\d\/[+-]\d) counter on each of (?:those creatures|them)\b/.exec(at)[1];
 
   if (!why && rd.perEach) rd.n = null;
+  if (!why && rd.attachSelf) { const L = listOf(a && a.effects, []), x = L[L.indexOf(e) + 1];
+    if (x && x.op === 'attach' && /^this equipment$/i.test(String((x.target && x.target.object && x.target.object.text) || '').trim()) && def && (def.isEquipment || (def.subLc || []).includes('equipment'))) x.rdBy = 'reanimate';
+    else { rd.form = 'unread'; rd.unread = 'attach this Equipment: ' + w.slice(0, 100); return; } }
   // T313 (Sinister Waltz): "… and put the other on the bottom of your library": the target not returned (the data's tuck after it is
   // this return's: rdBy)
   if (!why && rd.randomOf && a) { const L = listOf(a.effects, []), x = L[L.indexOf(e) + 1];
