@@ -782,7 +782,7 @@ const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six:
  */
 function quantity(g, n, ctx, dflt) {
   const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
-  if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && !rda.t274 && !rda.t22 && !rda.t26 && !rda.t47 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.count === 'counters' && (rda.of === 'self' || rda.of === 'host')))) return quantity0(g, n, ctx, dflt);
+  if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && !rda.t274 && !rda.t22 && !rda.t26 && !rda.t47 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.what === 'carry' && rda.step === 'counters_removed') && !(rda.count === 'counters' && (rda.of === 'self' || rda.of === 'host')))) return quantity0(g, n, ctx, dflt);
   let v;
   // T85: an X filed as the words 'X' (kind variable) after a step that fixed X ("you may pay X life, where X is …. If you do,
   // … put X +1/+1 counters": G'raha Tia): the X of this resolution
