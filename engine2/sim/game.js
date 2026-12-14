@@ -7137,6 +7137,8 @@ class Game {
       // flashback / jump-start, whose "exile it instead if it would leave the stack" applies to any zone (702.34a).
       if (info.buyback && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback' && info.mode !== 'escape' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to hand (buyback)`); this.move(obj, 'hand'); }
       // Feather: exiled as it resolves, back to hand at the beginning of the next end step.
+      // (T288: featherBack = { back, ctr }: "with a dream counter on it", no return (Goliath Daydreamer))
+      if (obj.featherBack && !obj.featherBack.back && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback') { const fb = obj.featherBack; obj.featherBack = false; this.move(obj, 'exile'); if (obj.zone === 'exile') { if (fb.ctr) obj.counters = Object.assign({}, obj.counters, { [fb.ctr]: ((obj.counters || {})[fb.ctr] || 0) + 1 }); this.note(`    ${d.name} is exiled${fb.ctr ? ' with a ' + fb.ctr + ' counter on it' : ''}`); } }
       if (obj.featherBack && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback') { obj.featherBack = false; this.move(obj, 'exile'); if (obj.zone === 'exile') { this.note(`    ${d.name} is exiled; it returns to hand at the end step`); this.endStep.push(this.delayed(() => { if (obj.zone === 'exile') this.move(obj, 'hand'); }, obj, 'Return it to its owner\'s hand at the beginning of the next end step')); } }
       if (obj.zone === 'stack' && ctx.selfTuck && !fizzled) {   // (T2: read/tuck.js pos: shuffled in, or Nth from the top: Approach of the Second Sun)
         const tp = ctx.selfTuck.pos, nth = ctx.selfTuck.nth;

@@ -159,7 +159,9 @@ function classify(e, rd, w, at, def, a) {
   if (/^exile (?:one|it) face down/.test(w) && def && def.keywords && def.keywords.has && def.keywords.has('hideaway')) return set('hideaway');
   // a replacement's "instead" (rules.js reads the replacement; Dauthi Voidwalker, Rest in Peace)
   if (a && a.kind === 'replacement') return set('replace');
-  if (from === 'stack' && /\binstead of putting it into (?:your|its owner's) graveyard as it resolves\b/.test(w)) return set('stack_instead');
+  // (T288: "back" only when the ability says "return it to your hand at the beginning of the next end step" (Feather); "exile that
+  // card with a dream counter on it instead …" (Goliath Daydreamer) puts that counter on it and leaves it in exile)
+  if (from === 'stack' && /\binstead of putting it into (?:your|its owner's) graveyard as it resolves\b/.test(w)) { const ct = /\bwith an? ([a-z+\/-]+) counter on it instead\b/.exec(w); return set('stack_instead', { back: /\breturn (?:it|that card) to (?:your|its owner'?s) hand\b/.test(at), ctr: ct ? ct[1] : null }); }
   // a spell's replacement for the rest of the turn (Cosmic Intervention, 614.1 + 611.2): nothing applies one yet
   // a replacement for the rest of the turn, made by a spell (Cosmic Intervention, 614.1a + 611.2a): what it catches is read
   // here; the effect runs once, as the spell resolves, and the move (Game#move) applies it. `back`: "return it … at the
@@ -183,7 +185,10 @@ function classify(e, rd, w, at, def, a) {
   // the trigger's card in a graveyard / this card in its graveyard ("exile it")
   // T97: "exile it with a hit counter on it" (Mari, the Killing Quill): the counter is the data's put_counter after this effect
   { const ct = / with an? ([a-z+\/-]+) counter on it$/.exec(w), L = ct && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
-    if (ct && nx && nx.op === 'put_counter' && lc(nx.counter_kind || (nx.rd && nx.rd.kind) || '') === ct[1]) w = w.slice(0, ct.index); }
+    if (ct && nx && nx.op === 'put_counter' && lc(nx.counter_kind || (nx.rd && nx.rd.kind) || '') === ct[1]) w = w.slice(0, ct.index);
+    // T288: no put_counter of its own follows (Karn, Scion of Urza's "exile the other with a silver counter on it"): the exile
+    // op puts the counter on the cards it exiled (effects.js exile, rd.withCtr)
+    else if (ct && !(nx && nx.op === 'put_counter')) rd.withCtr = ct[1]; }
   // T218: "exile it and you create a <token>" (Curse of Clinging Webs) with no words of its own: the token is the next effect's
   { const m2 = / and (?:you )?create an? [^.]*\btoken\b[^.]*$/.exec(w), L = m2 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
     if (m2 && nx && nx.op === 'create_token') w = w.slice(0, m2.index); }
@@ -224,8 +229,10 @@ function classify(e, rd, w, at, def, a) {
   // T214: "Exile all other spells" (Summary Dismissal): every spell on the stack but this one, not targeted (effects.js exile 'spell' rd.all)
   if (/^(?:then )?exile all (?:other )?spells$/.test(w)) return set('spell', { all: true });
   if ((f.types || []).length && f.types.every(t => t === 'spell')) return set('spell', /^exile target [a-z ]*spell\. it becomes plotted$/.test(w) ? { plot: true } : {});
-  if (from === 'stack' || (f.named && isSpellCard && lc(f.named) === lc(def.name)) || (isSpellCard && (w === 'exile ' + lc(def.name) || w === 'exile ' + lc(String(def.name).split(' // ')[0]) || /^(?:then )?exile this spell$/.test(w))))
-    return set('self_spell');
+  // (T288: also "then you exile Sail into the West", the spell's own name after "then you")
+  { const w1 = w.replace(/^then (?:you )?(?=exile )/, '');
+    if (from === 'stack' || (f.named && isSpellCard && lc(f.named) === lc(def.name)) || (isSpellCard && (w1 === 'exile ' + lc(def.name) || w1 === 'exile ' + lc(String(def.name).split(' // ')[0]) || /^(?:then )?exile this spell$/.test(w))))
+      return set('self_spell'); }
 
   // target card(s) in a graveyard
   { const m = /\btarget\b[^.]*?\bcards?\b[^.]*?\b(?:from|in) (a|any|a single|your|an opponent's|target player's|that player's|graveyards|one graveyard)\b/.exec(w);   // "in a graveyard": Surgical Extraction (P17b)

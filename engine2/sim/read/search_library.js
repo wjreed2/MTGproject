@@ -413,6 +413,13 @@ function read(e, a, def, done) {
   if (e.rd && e.rd.key === key) return e.rd;
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }   // P45b: read/reveal.js read these words as the reveal's
   if (e.rdBy === 'search_library') { e.rd = { key, form: 'part' }; return e.rd; }       // T172: an earlier search read these words (oppSplit)
+  // T288: "Then if <condition>, repeat this process once." filed as a search of its own (Claim Jumper): the ability's search
+  // again, as it was read (before: the sentence counted as part of the first search, and the repeat searched nothing)
+  if (/^(?:then )?repeat this process once$/.test(own) && a) {
+    const prior = []; const fl = xs => { for (const x of xs || []) if (x) { if (x.op === 'search_library' && x !== e && /\bsearch/.test(String(x.text || '').toLowerCase())) prior.push(x); fl(x.sub); } }; fl(a.effects);
+    const r0 = prior.length === 1 ? read(prior[0], a, def, done) : null;
+    if (r0 && r0.form === 'search' && !r0.unread) { e.rd = Object.assign({}, r0, { key, repeatOf: true }); return e.rd; }
+  }
   const rd = { key, form: 'search' };
   const ss = sentences(at);
   // Aven Mindcensor: a replacement of every search an opponent makes (701.23f)

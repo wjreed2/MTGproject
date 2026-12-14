@@ -218,13 +218,19 @@ function classify(e, rd, w0, a, def) {
   // T178: "copy it, then exile the spell you cast with four time counters on it" (Taigam): the exile is read/exile.js's
   // (form 'evt_spell'), the copy is of the trigger's spell
   if (/^copy it, then exile the spell you cast\b/.test(w) && a && a.trigger && a.trigger.event === 'cast_spell') w = 'copy it';
+  // T288: "You may choose new targets for target instant or sorcery spell. Then copy that spell." (Wild Ricochet): the spell's own
+  // target, first given new targets (effects.js copy_spell rd.retarget, as choose's 'retarget'), then copied
+  { const rt = /^copy that spell$/.test(w) && e.target && e.target.n_targets === 1 && !(a && a.trigger)
+      && /^(you may )?(?:change the target of|choose new targets for) target ((?:instant or sorcery |instant |sorcery )?spell)\. then copy that spell\b/.exec(lc(at));
+    if (rt) return set('copy', { src: 'target', nTargets: 1, what: 'spell', retarget: { may: !!rt[1] }, spells: [{ types: rt[2] === 'spell' ? [] : rt[2].replace(/ spell$/, '').split(' or '), notTypes: [], colours: [] }], abilities: null }); }
   // the trigger's object / this spell
   { const m = /^copy (that spell|it|that ability|that spell or ability|this spell|those spells|each of those spells)$/.exec(w);
     if (m) {
       if (m[1] === 'this spell') return set('copy', { src: 'self', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }] });
       if (/those spells/.test(m[1])) return unread(w0);
       // "copy it" of a card that an earlier clause exiled / found, cast by the next clause: not a spell on the stack
-      if (m[1] === 'it' && /\bcopy it,? and you may cast the copy\b|\bexile\b[^.]*\bcopy it\b/.test(at) && !/\bwhenever you cast\b|\bwhen you (?:next )?cast\b|\bwhen you cast your next\b/.test(at)) return /\byou may cast the copy\b/.test(at) ? set('by', { by: 'cast_copy' }) : unread(w0);
+      // (T288: also "… exile a nonland card at random from your graveyard. Copy it. You may cast the copy …", Wondrous Crucible)
+      if (m[1] === 'it' && /\bcopy it,? and you may cast the copy\b|\bexile\b[^.]*\bcopy it\b|\bexile\b[^.]*\. copy it\. you may cast the copy\b/.test(at) && !/\bwhenever you cast\b|\bwhen you (?:next )?cast\b|\bwhen you cast your next\b/.test(at)) return /\byou may cast the copy\b/.test(at) ? set('by', { by: 'cast_copy' }) : unread(w0);
       const ab = /ability/.test(m[1]) || (m[1] === 'it' && a && a.trigger && /^(?:activates_ability|activate)/.test(String(a.trigger.event || '')));
       const sp = /spell/.test(m[1]) || (m[1] === 'it' && !ab);
       return set('copy', { src: 'evt', what: ab && sp ? 'spell_or_ability' : ab ? 'ability' : 'spell', spells: sp ? [{ types: [], notTypes: [], colours: [] }] : null, abilities: ab ? { activated: true, triggered: true, from: null } : null });

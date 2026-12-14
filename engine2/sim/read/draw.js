@@ -292,6 +292,9 @@ function read(e, a, def, where, cl, bw, effs) {
     if (/^(?:then |if you don'?t, )?put (?:it|that card) into your hand\b/.test(t)) rd.anaphor = 'it';   // T20: "If you don't, put it into your hand" (Songbirds' Blessing)
     // T120: "An opponent chooses one of them. Put that card into your hand" (Karn, Scion of Urza): an opponent picks, not you
     if (/^an opponent chooses (?:one|two|three) of (?:them|those cards)\. put (?:that card|those cards) into your hand$/.test(t)) rd.chooser = 'opp';
+    // T288: "Put a card you own with a silver counter on it from exile into your hand" (Karn, Scion of Urza): any such card
+    // you own in exile (not only what this ability exiled)
+    { const m = /^put (?:a|one) card you own with an? ([a-z+\/-]+) counter on it from exile into your hand$/.exec(t.replace(/\.$/, '')); if (m && rd.zone === 'exile') rd.exCtr = m[1]; }
     return rd;
   }
 
