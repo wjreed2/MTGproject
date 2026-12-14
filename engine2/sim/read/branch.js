@@ -156,7 +156,10 @@ const READ = [
   [/^if it'?s the first combat phase of your turn$/, () => ({ k: 'first_combat_yours' })],   // Tifa, Martial Artist
   [/^if it'?s suspected$/, () => ({ k: 'target_suspected' })],             // Agrus Kos: the creature the branch's own effect targets
   [/^if this creature is suspected$/, () => ({ k: 'self_suspected' })],    // Frantic Scapegoat
-  [/^if you don'?t\b/, () => ({ k: 'did', neg: true, who: 'you' })],
+  // T291: "If you don't control a Human, you lose life equal to that creature's toughness" (Dire Tactics) is a control check, not
+  // "if you don't [do it]" (it was read as an unanswered "you may" and never lost the life): "unless you control", below
+  [/^if you (?:don'?t|do not) control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1], neg: true })],
+  [/^if you don'?t(?! control\b)\b/, () => ({ k: 'did', neg: true, who: 'you' })],
   [/^if no one does\b/, () => ({ k: 'did', neg: true, who: 'no' })],   // Browbeat, Book Burning (P6): no player had it deal damage to them
   [/^otherwise\b/, () => ({ k: 'otherwise' })],
   // P13: "If that creature dies this way" (Saw in Half), "If a creature is destroyed this way" (Noxious Gearhulk): what the

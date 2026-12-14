@@ -567,7 +567,10 @@ function matches(g, f, obj, src, ref, opts) {
     // Supertypes sometimes arrive in the subtype list ("basic land" as sub: ["Basic"]): each one is required,
     // and the real subtypes are any-of.
     // A keyword there ("a creature with flying" as sub: ["Flying"], Soulcatcher) is a keyword it must have.
-    const all = f.sub.map(lc), sup = all.filter(s => SUPERTYPES.has(s)), kws = all.filter(s => KW_SUB.has(s)), want = all.filter(s => !SUPERTYPES.has(s) && !KW_SUB.has(s));
+    // T291: "target creature or Vehicle you control" (Tales of Master Seshiro) arrives as types ['creature'] + sub ['Vehicle']: the
+    // Vehicle is the other half of the type gate above (RF3), not a subtype every creature must have
+    const orVeh = types.length && /\b(?:creature|artifact)s? or vehicles?\b/i.test(String(f.text || ''));
+    const all = f.sub.map(lc), sup = all.filter(s => SUPERTYPES.has(s)), kws = all.filter(s => KW_SUB.has(s)), want = all.filter(s => !SUPERTYPES.has(s) && !KW_SUB.has(s) && !(orVeh && s === 'vehicle'));
     if (sup.some(s => !(d.supertypes && d.supertypes.has(s)))) return false;
     if (kws.some(k => !kwOf(g, obj, k, ref))) return false;
     if (want.length && !want.some(s => (d.subLc.includes(s) && !(obj.subSwap && obj.subSwap.from === s)) || d.types.has(s) || (s === 'coward' && obj.coward)) && !(extraSubs(g, obj).some(s => want.includes(s)))) return false;
@@ -1380,6 +1383,13 @@ function quantity0(g, n, ctx, dflt) {
   if (/^(equal to )?its power$/.test(f.trim()) && ctx && ctx.costTapped && ctx.costTapped.length && !(src && g.isCreature(src))) {
     return ctx.costTapped.reduce((n, t) => n + (t.obj.zone === 'battlefield' && g.isCreature(t.obj) ? Math.max(0, g.chars(t.obj).power) : t.power), 0);
   }
+  // T291: "Destroy target nonartifact creature. Its controller mills cards equal to that creature's power" (Grisly Spectacle): in a
+  // spell or ability that is not about an event or a sacrifice, "that creature" is the creature an earlier effect of it targeted,
+  // as it last existed if it has left the battlefield (608.2h); it was read as the spell's own power (0)
+  { const m = /^(?:cards |damage |life )?(?:equal to )?that creature'?s (power|toughness)$/.exec(f.trim());
+    const o = m && ctx && !ctx.sacrificed && !(ctx.evt && ctx.evt.obj && ctx.evt.obj.def) && ctx.picked ? [...ctx.picked.values()].map(xs => xs && xs[0]).find(x => x && x.def && x !== src) : null;
+    if (o) { const lk = o.zone !== 'battlefield' && o.lki && o.lki.moves === o.moves ? o.lki : null; const h = o.home || g;
+      if (lk) return Math.max(0, lk[m[1]] || 0); if (o.zone === 'battlefield') return Math.max(0, h.chars(o)[m[1]]); } }
   if (src && /(\bits|'s|this creature'?s?|~'s) power\b/.test(f) && !/greatest|total|equipped|enchanted|sacrificed|target/.test(f) && !(/\bthat creature'?s\b/.test(f) && ctx && ctx.sacrificed && ctx.sacrificed.zone !== 'battlefield') && !(/\bthat creature'?s\b/.test(f) && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj !== src && ctx.evt.obj.def)) return Math.max(0, g.chars(src).power);   // (T220: "that creature's power" of a trigger about another creature is that creature's, below: Belligerent Yearling)
   if (/number of creatures you control/.test(f)) return g.bf.filter(o => o.def.isCreature).length;
   if (/number of lands you control/.test(f)) return g.landCount();
