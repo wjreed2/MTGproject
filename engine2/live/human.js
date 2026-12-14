@@ -369,7 +369,11 @@ function makeHumanPilot(D) {
       if (!cands.length || max <= 0) return [];
       const min = info && info.optional ? 0 : 1;
       if (min && cands.length === 1) return cands.slice();
-      return D.choose({ what: 'targets', purpose: info && info.op, text: `${info && info.src ? info.src.def.name + ': c' : 'C'}hoose ${min === max ? (max === 1 ? 'one' : max) : howMany(min, max, '', '').trim()} of your permanents${info && info.op ? ' ' + purposeWord(info.op) : ''}`, cands, min, max, dflt: ai.chooseOwnTargets(g, cands, max, info || {}), source: info && info.src });
+      // T277: callers also offer other players' permanents ("any number of target creatures", Solidarity of Heroes): say so
+      // (train: T266's min/max wording kept for one's own permanents)
+      const mineOnly = cands.every(o => !g.isForeign(o)), crs = cands.every(o => (o.home || g).isCreature(o));
+      const noun = mineOnly ? `${min === max ? (max === 1 ? 'one' : max) : howMany(min, max, '', '').trim()} of your permanents` : max === 1 ? (crs ? 'a creature' : 'a permanent') : 'up to ' + max + (crs ? ' creatures' : ' permanents');
+      return D.choose({ what: 'targets', purpose: info && info.op, text: `${info && info.src ? info.src.def.name + ': c' : 'C'}hoose ${noun}${info && info.op ? ' ' + purposeWord(info.op) : ''}`, cands, min, max, dflt: ai.chooseOwnTargets(g, cands, max, info || {}), source: info && info.src });
     },
     chooseSwapPair(g, perms, cardsOf, src) {   // T187 (Goblin Welder): the permanent first, then a card from its controller's graveyard
       if (!perms.length) return [];

@@ -599,7 +599,7 @@ function makeDriver(c, port, hs) {
       { const sv = g.striveCost(def);
         if (sv && a.mode !== 'free' && a.mode !== 'plot') {
           for (let i = 0; i < (base.strive || 0); i++) { cost.generic -= sv.generic; for (const p of sv.pips) { const j = cost.pips.indexOf(p); if (j >= 0) cost.pips.splice(j, 1); } }
-          const room = Math.max(0, g.striveCands(obj).length - 1);
+          const room = Math.max(0, g.striveCands(obj, true).length - 1);   // T277: every legal target, not the AI's own creatures only
           let m = 0; const trial = cloneCost(cost);
           while (m < room) { trial.generic += sv.generic; trial.pips.push(...sv.pips); if (!L.payPlan(g, trial, obj)) break; m++; }
           strive = !m ? 0 : ev.strive != null ? Math.max(0, Math.min(m, ev.strive | 0)) : D.askNumber({ what: 'strive', card: obj, text: `${def.name}: how many targets beyond the first? (${L.costText(sv)} more each, up to ${m})`, min: 0, max: m, dflt: Math.min(m, base.strive || 0) });
@@ -1561,7 +1561,9 @@ function makeDriver(c, port, hs) {
     /** "Target opponent" / "target player": which one (once per spell or ability). */
     chooseOpponent(g) {
       // choosing a target (effects.chosenPlayer): an opponent with hexproof is not offered (702.11b)
-      const opps = g.tpTargeting ? g.targetableOpps() : g.livingOpps();
+      // T277: "Each mode must target a different player" (effects.chosenPlayer g.tpExclude): a player an earlier mode targets is not offered
+      const ex = (g.tpTargeting && g.tpExclude) || [];
+      const opps = (g.tpTargeting ? g.targetableOpps() : g.livingOpps()).filter(p => !ex.some(x => x && x.opp === p));
       if (!opps.length) return null;
       // (once per spell or ability as it resolves; T239: not while an item's targets are chosen as it goes on the stack — two copies
       // of a spell made by one resolution (Twincast with Twinning Staff) or two triggers are each their own choice, 707.10c / 603.3d)

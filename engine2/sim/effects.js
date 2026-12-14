@@ -1154,14 +1154,15 @@ function chosenPlayer(g, e, ctx, ai) {
   if (!g.table || !ctx.announcing) return undefined;
   const who = playerWho(e) || 'target_opponent';
   let pick = null;
-  const was = g.thatOpp, wasT = g.tpTargeting;
+  const was = g.thatOpp, wasT = g.tpTargeting, wasX = g.tpExclude;
   g.thatOpp = thatOppOf(g, ctx); g.tpTargeting = true;
+  g.tpExclude = ctx.tpExclude && ctx.tpExclude.length ? ctx.tpExclude : null;   // T277: the person's "target opponent" ask (live/driver.js chooseOpponent) leaves out an earlier mode's player
   try {
     if (who === 'target_player' && g.pilot.chooseTargetPlayer) pick = g.pilot.chooseTargetPlayer(g, ctx, e, { self: aiSelf(e, ctx), exclude: ctx.tpExclude }) || null;
     else if (ai && !(who === 'target_opponent' && g.pilot.chooseTargetPlayer)) pick = ai() || null;
     else if (who === 'target_player' && aiSelf(e, ctx)) pick = { self: true };
     else { const o = g.targetOpp(); pick = o ? { opp: o } : null; }
-  } finally { g.thatOpp = was; g.tpTargeting = wasT; }
+  } finally { g.thatOpp = was; g.tpTargeting = wasT; g.tpExclude = wasX; }
   if (pick && !playerLegal(g, pick, ctx && ctx.src)) pick = null;      // hexproof (an opponent), shroud (an opponent, or yourself): not a legal choice
   // "Each mode must target a different player" (announce sets ctx.tpExclude): a player an earlier mode targets is not legal here
   if (ctx.tpExclude && ctx.tpExclude.length) {
