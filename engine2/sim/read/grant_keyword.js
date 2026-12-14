@@ -149,6 +149,10 @@ function read(e, a, def) {
   // token. It gains lifelink and haste"): what the ability just made. Before, a token of that subtype was a target chosen as the
   // trigger went on the stack, before the token existed: nothing gained the keyword.
   if (!text && f && /^the created tokens?$/i.test(norm(f.text))) rd.lastRef = true;
+  // T300 (Aven Mimeomancer): "… has flying for as long as it has a feather counter on it" (611.2b): the grant lasts while the
+  // object has that counter (effects.js grant_keyword: the mod's while, Game#_refresh expires it); the data's condition is these words
+  { const wc = /^for as long as (?:it|that creature) has an? ([a-z0-9+\/-]+) counter on it$/i.exec(String((e.condition && e.condition.text) || '').trim());
+    if (wc && new RegExp('\\bfor as long as (?:it|that creature) has an? ' + wc[1].replace(/[+\/]/g, '\\$&') + ' counter on it\\b', 'i').test(text)) { rd.whileCtr = wc[1].toLowerCase(); rd.condRead = true; } }
   if (!f && /^(it|return it|they|return them)\b/i.test(text)) rd.revived = true;
   // "It …" / "That creature …" with no "target": the object an earlier clause targeted, when there was one (effects.js isAnaphor)
   // (a mode's name first, "Standoff — It gains double strike", Jin Sakai: the words after it)

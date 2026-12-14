@@ -231,7 +231,7 @@ const READ = [
   // (Hungering Yeti); "if you control a permanent with flash" (Mutual Destruction)
   [/^if an opponent has cast an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? spell this turn$/, m => ({ k: 'opp_cast_colour', cols: [m[1], m[2]].filter(Boolean).map(c => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c]) })],
   [/^if you control an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? permanent$/, m => ({ k: 'control_colour', cols: [m[1], m[2]].filter(Boolean).map(c => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c]) })],
-  [/^if you control an? (permanent|creature) with (flash|flying|haste|trample|deathtouch|lifelink|vigilance|reach|menace|defender)$/, m => ({ k: 'control_kw', what: m[1], kw: m[2] })],
+  [/^if you control an? (permanent|creature) with (flash|flying|haste|trample|deathtouch|lifelink|vigilance|reach|menace|defender|first strike|double strike|hexproof|indestructible|shroud|fear|intimidate)$/, m => ({ k: 'control_kw', what: m[1], kw: m[2] })],
   // P29: "if {S} of any of that spell's colors was spent to cast it" (Boreal Outrider): a snow source's mana of one of its colours
   [/^if \{s\} of any of (?:that spell'?s|its) colou?rs was spent to cast (?:it|that spell|this spell)$/, () => ({ k: 'snow_spent' })],
   [/^if \{s\} was spent to cast (?:it|that spell|this spell)$/, () => ({ k: 'snow_spent', any: true })],   // Berg Strider: any snow mana
@@ -398,8 +398,10 @@ const READ = [
   [/^if cards with at least (\w+) different mana values are revealed this way$/, m => (num(m[1]) == null ? null : { k: 'rev_mvs', n: num(m[1]) })],
   // T211: "If the player mills at least one creature card this way" (Anowon): the same record (ctx.milled)
   [/^if (?:the|that) player mills (?:at least one|an?) ([a-z ,-]+?) card this way$/, m => (require('./discard').cardKind(m[1]) ? { k: 'milled', kind: m[1] } : null)],
+  [/^if a card with the chosen name (?:is|was) milled this way$/, () => ({ k: 'milled', named: true })],   // T300 (Predict): the name the ability chose (read/choose.js card_name: ctx.chosenName)
   [/^if (?:at least one |an? )([a-z ,-]+?) card (?:is|was) milled this way$/, m => (require('./discard').cardKind(m[1]) ? { k: 'milled', kind: m[1] } : null)],
   [/^if you discarded an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card(?: this way)?$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],
+  [/^(?:then )?if an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card was discarded this way$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],   // T300 (Mog, Moogle Warrior): any player's discard of the step before (ctx.discarded)
   // ---- whose turn, designations
   // T23 (Verity Circle, Rhoda): "if it isn't being declared as an attacker": the becomes_tapped event was not the tap of the
   // attack declaration (Game#declare passes declared to Game#tappedNow)
@@ -440,6 +442,7 @@ const READ = [
   // Glorified, Sab-Sunen, Pipsqueak, Slumbering Dragon, Ketramose
   [/^if a player has no cards in hand$/, () => ({ k: 'any_hand_empty' })],
   [/^if a creature (?:you control died|died under your control) this turn$/, () => ({ k: 'turn', what: 'died_yours' })],
+  [/^if a modified creature (?:you control died|died under your control) this turn$/, () => ({ k: 'turn', what: 'died_yours_mod' })],   // T300: modified as it died (700.9; Game#move turnLog died .mod)
   // P53 revolt: "if / as long as a permanent left the battlefield under your control this turn" (Game#move leftKey)
   [/^(?:if|as long as) a permanent (?:you controlled )?left the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'left_yours' })],
   // P53c converge: "if its mana value / power is less than or equal to the number of colors of mana spent to cast this spell"
@@ -784,7 +787,8 @@ const READ_TAIL = [
   [/^if you'?re the defending player$/, () => ({ k: 'you_defending' })],
   // T5: "If excess damage was dealt to a permanent this way, create that many …" (Bottle-Cap Blast): the damage step before
   // recorded it (effects.js dealOne: ctx.excessDealt); "that many" is that excess
-  [/^if excess damage was dealt to a permanent this way$/, () => ({ k: 'excess_way' })],
+  [/^if (no|one or more) counters were removed this way$/, m => ({ k: 'ctr_removed_way', none: m[1] === 'no' })],   // T300 (Bounty of the Luxa): the remove step before (effects.js remove_counter ctx.removedCounters)
+  [/^if excess damage was dealt(?: to a permanent)? this way$/, () => ({ k: 'excess_way' })],   // (T300: Orbital Plunge, one creature dealt damage: "to a permanent" left out)
   // T16: "if three or more mana from creatures was spent to cast it" (Inga and Esika): the units the spell was paid with, by
   // what made each (Game#settleSpent obj.spentKinds)
   [/^if (\w+) or more mana from (creatures|artifacts) was spent to cast (?:it|that spell|this spell)$/, m => (num(m[1]) ? { k: 'spent_from', n: num(m[1]), kind: m[2] === 'creatures' ? 'creature' : 'artifact' } : null)],
@@ -863,6 +867,9 @@ const READ_TAIL = [
   [/^if you discarded a card this turn$/, () => ({ k: 'turn', what: 'you_discarded' })],
   [/^if you didn'?t play a land this turn$/, () => ({ k: 'turn', what: 'land_played', neg: true })],
   [/^if this creature was dealt damage this turn$/, () => ({ k: 'turn', what: 'hurt', who: 'self' })],
+  // T300 (Hawkeye, Avenging Archer): "if <this creature / its name> dealt damage to it this turn" about the event's creature (Game hurtBy;
+  // filter.js checks the name is the source's own, else a gap)
+  [/^if (this creature|~|[a-z][a-z' ,-]*?) dealt damage to (?:it|that creature) this turn$/, m => ({ k: 'turn', what: 'hurt_by', who: m[1] })],
   [/^if no creatures died this turn$/, () => ({ k: 'turn', what: 'died', n: 1, neg: true })],
   [/^if you were dealt (\w+) or more damage this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'you_hurt', n: num(m[1]) })],
   [/^if you gained (or|and) lost life this turn$/, m => ({ k: 'turn', what: 'gain_loss', both: m[1] === 'and' })],
@@ -1466,6 +1473,12 @@ function parse(def) {
         effs[i] = e.sub[0];
         i--; continue;
       }
+      // T300 (Eagle of Deliverance): the data's condition is the whole sentence "<the effect> if <condition>." of a branch with one
+      // effect and those same words: the condition is the "if" clause, when that reads
+      if (e.op === 'branch' && e.condition && Array.isArray(e.sub) && e.sub.length === 1 && e.sub[0] && e.sub[0].op) {
+        const ct = String(e.condition.text || '').trim(), m = ct === String(e.text || '').trim() && /^(?!(?:if|unless|as long as|when|whenever|activate|only|during|while)\b)([a-z][^.,;]*?) (if [^.;]+?)\.?$/i.exec(ct);
+        if (m && readText(m[2]).k !== 'text') { e.condition = Object.assign({}, e.condition, { text: m[2] }); delete e.condition.rd; }
+      }
       // K8 kinship: the data's condition "If it shares a creature type with this creature, you may reveal it. If you do" (the
       // reveal and its "if you do" folded into it: never read, a gap at play) is split back into the condition and a "you may
       // reveal it" reveal, the shape the other kinship cards have (Ink Dissolver)
@@ -1548,7 +1561,7 @@ function unlessPick(text) {
   const t = lc(text).trim().replace(/[.,]$/, '');
   const NUM = w => (w === 'a' || w === 'an' || w === 'another' ? 1 : num(w));
   const kind = w => { const x = w === 'plains' ? w : w.replace(/s$/, '');   // (T27: Karoo's "untapped Plains")
-  if (['land', 'creature', 'artifact', 'enchantment', 'permanent'].includes(x)) return { type: x }; if (require('./filter').isSub(x)) return { sub: x }; return null; };
+  if (['land', 'creature', 'artifact', 'enchantment', 'permanent'].includes(x)) return { type: x }; if (x !== w && require('./filter').isSub(w) && !require('./filter').isSub(x)) return { sub: w }; if (require('./filter').isSub(x)) return { sub: x }; return null; };   // (T300: a subtype that ends in s, "a Pegasus": Sacred Mesa)
   let m;
   if ((m = /^unless you sacrifice (a|an|another|one|two|three|four|\d+) (untapped )?([a-z]+)$/.exec(t))) {
     const k = kind(m[3]), n = NUM(m[1]); if (!k || !n) return null;

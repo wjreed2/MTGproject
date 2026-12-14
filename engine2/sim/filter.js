@@ -2033,6 +2033,9 @@ function evalRd(g, rd, ctx, src) {
         // P33: bloodthirst's record of damage to each opponent this turn (Game#oppDamagedThisTurn); a creature's (o.hurtKey)
         case 'opp_dealt': { const r = g.oppDamagedThisTurn(); return rd.neg ? !r : r; }
         case 'hurt': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; const r = o.hurtKey === g.dmgKey(); return rd.neg ? !r : r; }
+        case 'hurt_by': { const o = itOf(g, ctx, src); if (!o || !src || o === src) return undefined;   // T300: the source dealt damage to that creature this turn (Game hurtBy)
+          const nm = lc(src.def.name); if (!/^(this creature|~)$/.test(rd.who) && rd.who !== nm && rd.who !== nm.split(',')[0]) return undefined;
+          return o.hurtKey === g.dmgKey() && (o.hurtBy || []).some(h => h.src === src && h.entry === (src.bfEntries || 0)); }
         case 'died_yours': return g.diedKey === g.dmgKey() ? true : (g.diedThisTurn || 0) > 0;
         case 'land_played': { const did = (g.you.landsPlayed || 0) > 0 && (!g.table || g.table.active === g); return rd.neg ? !did : did; }
         case 'drawn': return (g.you.drawnThisTurn || 0) >= rd.n;
@@ -2041,6 +2044,7 @@ function evalRd(g, rd, ctx, src) {
         case 'opp_drawn': return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => (h.you.drawnThisTurn || 0) >= rd.n);   // T107
         case 'opp_spells': return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => (h.you.spellsThisTurn || 0) >= rd.n);   // T107
         case 'you_discarded': return g.table ? g.table.discardKey === g.table.turnId() && g.table.discarders.has(g.seat) : g.discardKey === g.turnKey;
+        case 'died_yours_mod': return g.turnLog('died').some(x => !!x.mod);   // T300 (Intermediate Chirography)
         case 'died_yours_non': return g.turnLog('died').some(x => !(x.def.subLc || []).includes(rd.sub) && !(x.def.keywords && x.def.keywords.has('changeling')));   // P33b (Cult Conscript): your creatures that died this turn
         case 'left_gy': return g.turnLog('leftGy').length >= rd.n;   // P33b (Essence Anchor): cards that left your graveyard this turn
         case 'spells': return (g.you.spellsThisTurn || 0) >= rd.n;   // P33b (Xerex Strobe-Knight)
@@ -2101,6 +2105,7 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'milled': {      // P46: the cards the mill just before took (effects.js millOp ctx.milled)
       if (!(ctx && ctx.milled)) return undefined;
+      if (rd.named) { const nm = ctx.chosenName || (src && src.chosenName); return nm ? ctx.milled.some(o => o && o.def && o.def.name === nm) : undefined; }   // T300 (Predict)
       const RDI = require('./read/discard'), fk = RDI.cardKind(rd.kind);
       return !!fk && ctx.milled.some(o => RDI.fits(o, fk));
     }
@@ -2136,10 +2141,14 @@ function evalRd(g, rd, ctx, src) {
       // "its" on a creature is its own; on a non-creature (Tribute to the World Tree) it is the creature the trigger is about
       const other = ctx && (ctx.obj || (ctx.evt && ctx.evt.obj));
       if (rd.stat === 'power' && src && (rd.who === 'this' || (rd.who === 'its' && !(!src.def.isCreature && other && other !== src)))) return CMP[rd.cmp]((src.home || g).chars(src).power, rd.n);
-      const about = other || src; if (!about) return undefined;
-      return CMP[rd.cmp](g.chars(about)[rd.stat], rd.n);
+      // T300 (Eagle of Deliverance: "put a counter on another target creature you control. Draw a card if that creature's power is 2
+      // or less"): "that creature" after a step that acted on or targeted one is that object (itOf), not the trigger's own creature
+      const stepObj = rd.who === 'that' && ctx && ((ctx.last && ctx.last[0] && ctx.last[0].def) || (ctx.picked && [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))].length === 1)) ? itOf(g, ctx, src) : null;
+      const about = stepObj || other || src; if (!about) return undefined;
+      return CMP[rd.cmp]((about.home || g).chars(about)[rd.stat], rd.n);
     }
     // ---- P33c: the trigger's player, every player, the battlefield, this creature against that one
+    case 'ctr_removed_way': { const n = ctx && ctx.removedCounters; if (n == null) return undefined; return rd.none ? n === 0 : n > 0; }   // T300 (read/branch.js)
     case 'excess_way': {   // T5 (Bottle-Cap Blast): excess damage the step before dealt; "that many" reads it (ctx.amount)
       const x = (ctx && ctx.excessDealt) || 0;
       if (x > 0 && ctx) ctx.amount = x;

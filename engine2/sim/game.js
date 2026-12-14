@@ -1333,7 +1333,7 @@ class Game {
       if (obj.def.formBase) obj.def = obj.def.formBase;                                               // bestowed / prototyped: the card's own characteristics elsewhere (718.4)
       obj.cloneOf = null;
       obj.level = 0; obj.wasCast = false; obj.sneakPaid = false; obj.castFromHand = false; obj.crewedKey = null; obj.unlocked = false;
-      if (wasCreature && to === 'graveyard') { this.diedThisTurn++; this.turnLog('died').push({ def: obj.def, obj, token: !!obj.isToken, sub: obj.lastAnimSub0 || null }); }
+      if (wasCreature && to === 'graveyard') { this.diedThisTurn++; this.turnLog('died').push({ def: obj.def, obj, token: !!obj.isToken, sub: obj.lastAnimSub0 || null, mod: (!!obj.counters && Object.values(obj.counters).some(v => v > 0)) || this.bf.some(x => x.attachedTo === obj && (x.def.isEquipment || x.def.isAura)) }); }   // (T300 mod: modified as it died, 700.9)
       if (to === 'hand') this.toHandKey = this.turnKey;
       this.turnLog('left').push({ def: backLeft || obj.def, creature: !!wasCreature, land: !!((backLeft || obj.def).types && (backLeft || obj.def).types.has('land')) });   // T110: 'creatures that left the battlefield under your control this turn'
       this.leftKey = this.turnKey;                                               // P53 revolt: a permanent left the battlefield under your control this turn
@@ -10288,6 +10288,9 @@ function restatedCond(rec) {
   // "exploits a nontoken / non-Human creature", "explores a land / nonland card": read by Game#_emit from the event.
   { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'explores') { const rd = TEXPR.read(rec, rec.def || { name: '' }); if (!rd.unread && rd.cond && rd.cond === t) return (rec._restated = true); } }   // POOLB: read/trigger_explores.js
   { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'exploits') { const rd = TEXPL.read(rec, rec.def || { name: '' }); if (!rd.unread && rd.cond && rd.cond === t) return (rec._restated = true); } }   // K5: read/trigger_exploits.js (Skull Skaab, Henry Wu)
+  // T300 (Thoughtbound Phantasm): a scry / surveil trigger whose condition is its whole head again ("Whenever you surveil"): read by
+  // read/scry.js trigger (Game#_emit hears only those kinds)
+  { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'scry_or_surveil' && !rec.keyword) { const rs = RSCT.trigger(rec); const hd = String(rec.a.text || '').trim().toLowerCase().replace(/^[^—]*— /, '').split(',')[0].trim(); if (rs && !rs.unread && t === hd) return (rec._restated = true); } }
   // "a player draws their second card during their turn" (The Council of Four): the event alone does not say which card or spell it is.
   if (/\b(?:first|second|third|fourth|fifth)\b[a-z ]*?\b(?:cards?|spells?)\b/.test(t)) return (rec._restated = false);
   // "this creature or another permanent enters from a graveyard" (River Kelpie): where it came from is not in the event's

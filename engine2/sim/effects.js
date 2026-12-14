@@ -855,9 +855,9 @@ function announce(g, list, ctx) {
         if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'per_opp') { const tw = g.thatOpp; try { for (const [p, l] of perOppSubs(g, e, ctx)) { g.thatOpp = p; walk(l, depth + 1); } } finally { g.thatOpp = tw; } continue; }
         // T226: "Choose another target artifact creature you control. When that creature dies this turn, return it …" (Cryptek):
         // the effect's own target, a creature on the battlefield, chosen now (runList's whenDies takes it from ctx.picked)
-        if (e.op === 'reanimate' && e.target && e.target.n_targets && e.target.object && e.condition && !!RB.flow(e.condition, 27) && (RR.read(e, ctx.ability || null, ctx.src && ctx.src.def) || {}).whenDies) {
+        if (e.op === 'reanimate' && e.target && e.target.n_targets && e.target.object && e.condition && (RB.flow(e.condition, 27) ? (RR.read(e, ctx.ability || null, ctx.src && ctx.src.def) || {}).whenDies : !!(e.rd && e.rd.whenDies))) {   // (T300: or read/reanimate.js whenDies on "When target creature … dies this turn", Adarkar Valkyrie)
           const f = Object.assign({}, e.target.object, { all: null });
-          chosen(g, e, ctx, () => { const cands = g.bf.filter(o => g.isCreature(o) && (!f.other || o !== ctx.src) && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx)); return cands.length ? (g.pilot.chooseOwnTargets(g, cands, 1, { op: 'reanimate', src: ctx.src }) || []).filter(o => cands.includes(o)).slice(0, 1) : []; });
+          chosen(g, e, ctx, () => { const cands = (f.controller === 'you' || !g.table ? [g] : g.table.games.filter(x => !x.eliminated)).flatMap(h => h.bf.filter(o => h.isCreature(o))).filter(o => (!f.other || o !== ctx.src) && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx));   /* (T300: any player's creature unless the words say yours: Adarkar Valkyrie) */ return cands.length ? (g.pilot.chooseOwnTargets(g, cands, 1, { op: 'reanimate', src: ctx.src }) || []).filter(o => cands.includes(o)).slice(0, 1) : []; });
           continue;
         }
         if (isThatCardBranch(e)) { const c = chooseThatCard(g, e, ctx); if (c) pin(g, ctx, e, [c]); else ctx.announced.add(e); continue; }
@@ -3418,6 +3418,7 @@ const OPS = {
     // (T16: the excess damage the other creature is dealt, 120.4a: "If the creature the opponent controls is dealt excess damage
     // this way", The Last Agni Kai: ctx.excessDealt, as a damage step records it)
     const pre = exPre(o.home || g, o);
+    if (rd.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey;   // T300 (read/fight.js): "If that creature would die this turn, exile it instead" (Mawloc)
     exPost(pre, (mine.home || g).damageCreature(o, fwd, mine), ctx, g, mine);
     (o.home || g).damageCreature(mine, back, o);
     g.dirty(); g.sba(); T.settle();
@@ -4240,6 +4241,13 @@ const OPS = {
     const abT = (ctx.rec && ctx.rec.a && ctx.rec.a.text) || ctx.abilityText || '';
     const noAim = rd.lastRef && rd.anaphor && !!abT && !/\btarget\b/i.test(String(abT)) && /^(?:and )?it gains\b/i.test(String(e.text || '').trim());
     if (noAim && ctx.announcing) return false;
+    // T300 (Aven Mimeomancer): "… has flying for as long as it has a feather counter on it": "it" is what the step before acted
+    // on (ctx.last), never a choice of its own (the data's target is the earlier one); only while it has the counter (611.2b)
+    if (rd.whileCtr) { if (ctx.announcing) return false;
+      const k = rd.whileCtr, ts = (ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield' && o.counters && o.counters[k] > 0);
+      for (const o of ts) { const m = { kw, until: 'permanent' }; Object.defineProperty(m, 'while', { value: () => !!(o.counters && o.counters[k] > 0), enumerable: false }); (o.home || g).addMod(o, m); }
+      if (ts.length) g.note(`    ${ts.map(o => o.def.name).join(', ')} gain${ts.length === 1 ? 's' : ''} ${kw} for as long as ${ts.length === 1 ? 'it has' : 'they have'} a ${k} counter`);
+      return ts.length > 0; }
     const made = rd.lastRef && (noAim || !(rd.anaphor && ctx.aimed && ctx.aimed.length)) && ctx.last && ctx.last.length;
     // T288: "suspect target creature" (701.60, a drawback: it can't block; Nelly Borca then goads every suspected creature): the
     // AI aims at another player's best creature (ownTargets offers the AI only its own); none: its own as before
@@ -8284,6 +8292,11 @@ function exilePlayers0(g, e, ctx, whose) {
 function exileBy(g, e, ctx, rd) {
   const f = (e.target && e.target.object) || null;
   switch (rd.form) {
+    case 'gy_turn': {   // T300: Game#gyReplace exiles every card that would go to this player's graveyard for the rest of the turn
+      if (ctx.announcing) return false;
+      g.gyTurnKey = g.table ? g.table.turnId() : g.turnKey; g.gyTurnBy = ctx.src || null;
+      g.note(`    this turn, cards that would go to ${g.name}'s graveyard are exiled instead`); return true;
+    }
     case 'turn_instead': {
       // a replacement for the rest of this turn (614.1a, 611.2a): Game#move applies it. With `back`, what it exiled
       // returns under its owner's control at the next end step (a delayed trigger, 603.7).
@@ -12302,7 +12315,7 @@ function runList0(g, list, ctx) {
     }
     // "When that creature dies this turn, …" (Searing Blood, Kelsien, Felonious Rage, Make Your Mark): a delayed trigger on
     // the creature an earlier part of this ability chose; it runs as that creature dies, this turn only, with it as "it".
-    if (e.condition && !!RB.flow(e.condition, 27)) {
+    if (e.condition && (!!RB.flow(e.condition, 27) || (e.op === 'reanimate' && e.rd && e.rd.whenDies))) {   // (T300: read/reanimate.js whenDies on its own target, Adarkar Valkyrie)
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const before = list.slice(0, Math.max(0, list.indexOf(e))), crit = o => o && !o.kind && o.def && o.zone === 'battlefield' && (o.home || g).isCreature(o);
       let that = null, gone = null;

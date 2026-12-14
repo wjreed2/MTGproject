@@ -184,7 +184,10 @@ function useGaps(def) {
   // P33g: "if this is the first / second / third time this ability has resolved this turn" (branch.js WORDS 182 / 183) is the
   // resolution's own count (ctx.resolveCount: Game#_resolveTrigger for triggers, Game#_ability for activated abilities)
   const resolveOnly = (c, a) => { if (a.kind !== 'triggered' && a.kind !== 'activated') return false; let w; try { w = RB.words(c); } catch (_) { return false; } return !!(w[182] || w[183]); };
-  const stepOnly = (c, a) => { if (a && resolveOnly(c, a)) return true; let r; try { r = RB.read(c); } catch (_) { return false; } return !!r && STEP_KINDS.has(r.k); };
+  // T300 (Tyrant's Choice): "if <option> gets more votes" on an ability that votes (a choose op read as form 'vote') is answered
+  // from that vote (effects.js runVote ctx.votes, filter.js evalRd 'votes'), never on a probe table
+  const votesOwn = (r, a) => r.k === 'votes' && !!a && (a.effects || []).some(e => e && e.op === 'choose' && e.rd && e.rd.form === 'vote');
+  const stepOnly = (c, a) => { if (a && resolveOnly(c, a)) return true; let r; try { r = RB.read(c); } catch (_) { return false; } return !!r && (STEP_KINDS.has(r.k) || votesOwn(r, a)); };
   const levelBand = c => /^\s*level \d+(?:\+|-\d+)\s*$/i.test(c.text || '');
   // a condition read only as a FLOW pattern (branch.js FLOW: "at the beginning of the next end step", "when you next cast …")
   // sets the order of the effect list, not a true / false: not asked, except "Activate only …" on a mana ability (Game#sources asks it)
@@ -224,10 +227,11 @@ function useGaps(def) {
     // walk, the same guards). Asked here it is null on every such card (Teferi's Response once D1e walked instants).
     const wayLater = (c, prev) => { if (!prev || !c || !c.text || !/\bthis way\b/i.test(c.text) || /^\s*unless\b/i.test(c.text) || !RB.isRead(c)) return false;
       let r; try { r = RB.read(c); } catch (_) { return false; } return !!r && (r.k === 'way' || r.k === 'died_way'); };
+    // (T300 Ruinous Path: the data's spelled-out awaken clause is stripped by cards.js and run by the keyword's record, def.awakenDef)
     const walk = effs => { let prev = null; for (const e of effs || []) { if (!e || !e.op) continue;
       const c = e.condition, wl = wayLater(c, prev); prev = e;
       if (spellStatic(a) && !e.rd) unreadBy(e, a, def);   // (D1e: a part reader's rd.form 'by': another part's code does it, condition and all: Anger of the Gods)
-      if (e.op !== 'branch' && !e.rdBy && !(e.rd && e.rd.form === 'by') && !(spellStatic(a) && COST_OPS.has(e.op)) && !(c && c.text && kwCost(c.text)) && c && c.text && !stationCond(c) && !wl && !stepOnly(c, a) && !levelBand(c) && unlessAsked(e, c) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
+      if (e.op !== 'branch' && !e.rdBy && !(e.rd && e.rd.form === 'by') && !(spellStatic(a) && COST_OPS.has(e.op)) && !(c && c.text && kwCost(c.text)) && !(def.awakenN && require('../engine2/sim/cards').awakenClause(e)) && c && c.text && !stationCond(c) && !wl && !stepOnly(c, a) && !levelBand(c) && unlessAsked(e, c) && !(e.rd && e.rd.condRead) && !e.rdCond && (!RB.isRead(c) ? nul(c, { activated: a.kind === 'activated' }) : (!flowOnly(c, a) && pnul(c, { activated: a.kind === 'activated' })))) out.push({ part: 'words:condition', reason: 'condition: ' + c.text });
       for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
       if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
     walk(a.effects);
@@ -246,7 +250,10 @@ function useGaps(def) {
         m = /^([a-z]+) (?:was )?chosen$/.exec(p); if (m) { any = true; const b = /^\s*(?:•\s*)?([a-z][a-z ]*?) —/i.exec(rec.a.text || ''); const nm = require('../engine2/sim/read/choose').namedModes(def); return !!b && b[1].toLowerCase() === m[1] && !!nm && nm.includes(m[1]); }
         return !!p && !/^(?:if|as long as|unless|only|while)\b/.test(p) && String(rec.a.text || '').toLowerCase().includes(p); });
       return any && ok; };
-    if (tc && tc.text && !/^\s*unless\b/i.test(tc.text) && !RB.isRead(tc) && !gated(tc.text) && nul(tc, { trigger: true, triggerRec: rec, abilityText: rec.a.text || '' })) out.push({ part: 'words:condition', reason: 'trigger condition: ' + tc.text });
+    // T300 (Anep, Vizier of Hazoret): the "when you do" trigger of "you may exert … as it attacks" (read/keyword.js exertRec) filed with
+    // the exert as its condition ("if you exert this creature as it attacks"): Game#_exertGate settles it and drops the condition
+    const exertOwn = () => { try { return require('../engine2/sim/read/keyword').exertRec(def, rec); } catch (_) { return false; } };
+    if (tc && tc.text && !/^\s*unless\b/i.test(tc.text) && !RB.isRead(tc) && !gated(tc.text) && !exertOwn() && nul(tc, { trigger: true, triggerRec: rec, abilityText: rec.a.text || '' })) out.push({ part: 'words:condition', reason: 'trigger condition: ' + tc.text });
   }
   // D14 (DET4, D4c audit: Master of Death): a trigger whose own "if" needs this card in your graveyard (branch.js k
   // 'self_in_gy': "if this card is in your graveyard") works from the graveyard only when cards.js marks rec.gy (Game#_refresh
@@ -311,7 +318,7 @@ function useGaps(def) {
 // reveal: revealed). Asked on the populated table: null with EVERY record given -> no reading answers it; answered only with
 // records the previous step's handler does not write -> it can't be answered in play. Both -> words:condition. Conditions
 // effects.js reads as flow ("if that spell is countered this way": FLOW only) and the ops not in the map are left out.
-const WAY_RECS = { destroy: ['died'], mill: ['milled'], discard: ['discarded'], exile: ['exiled', 'removedAll'], bounce: ['removedAll'], tuck: ['removedAll'], sacrifice_forced: ['sacrificedAll', 'sacrificed', 'died'], reveal: ['revealed'], counter_spell: ['counteredAb'] };   // (P33h: counteredAb, the countered abilities' sources)
+const WAY_RECS = { destroy: ['died'], mill: ['milled'], discard: ['discarded'], exile: ['exiled', 'removedAll'], bounce: ['removedAll'], tuck: ['removedAll'], sacrifice_forced: ['sacrificedAll', 'sacrificed', 'died'], reveal: ['revealed'], counter_spell: ['counteredAb'], remove_counter: ['removedCounters'] };   // (T300: removedCounters, how many the remove step took: Bounty of the Luxa)   // (P33h: counteredAb, the countered abilities' sources)
 function thisWayGaps(def, F) {
   const out = [];
   let p; try { p = popGame(); } catch (_) { return out; }
@@ -319,7 +326,7 @@ function thisWayGaps(def, F) {
   const card = (td, zone) => { let d = null; try { d = tokenDef(td); } catch (_) { return null; } return { def: d, zone, id: -2, counters: {}, owner: p, controller: p, home: p }; };
   const objs = [card({ name: 'Bear', types: 'Creature — Bear', pt: '2/2', colors: ['G'] }, 'graveyard'), card({ name: 'Forest', types: 'Basic Land — Forest' }, 'graveyard'), card({ name: 'Bolt', types: 'Instant', colors: ['R'] }, 'graveyard')].filter(Boolean);
   const FIELDS = ['died', 'milled', 'discarded', 'exiled', 'removedAll', 'sacrificedAll', 'revealed', 'dealtTo', 'counteredAb', 'enteredWay'];   // (T249: enteredWay, the return's "with counters" record: effects.js withCountersOf, Recommission)
-  const bag = only => { const b = {}; for (const f of FIELDS) if (!only || only.includes(f)) b[f] = f === 'dealtTo' ? objs.concat([p]) : objs.slice(); if (!only || only.includes('sacrificed')) b.sacrificed = objs[0]; return b; };
+  const bag = only => { const b = {}; for (const f of FIELDS) if (!only || only.includes(f)) b[f] = f === 'dealtTo' ? objs.concat([p]) : objs.slice(); if (!only || only.includes('sacrificed')) b.sacrificed = objs[0]; b.chosenName = objs[0] && objs[0].def.name; if (!only || only.includes('removedCounters')) b.removedCounters = 1; return b; };   // (T300: chosenName is an earlier choice's record, not the step's: Predict)
   const ask = (c, a, extra) => { const src = { def, zone: 'battlefield', id: -1, counters: {}, owner: p, controller: p, home: p };
     const gs = p.table ? p.table.games : [p], saved = gs.map(x => x.skip); let skipped = false; for (const x of gs) x.skip = function () { skipped = true; };
     let r; try { r = F.condition(p, c, Object.assign({ src, prevDid: true, last: objs[0], activated: a.kind === 'activated', trigger: a.kind === 'triggered' }, extra)); } catch (_) { r = null; } finally { gs.forEach((x, i) => { x.skip = saved[i]; }); }
