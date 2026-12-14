@@ -8344,7 +8344,7 @@ class Game {
     this.note(`${obj.def.name} (loyalty ${c.loyalty}): ${(rec.a.text || '').slice(0, 90)}`);
     // "Whenever you activate a loyalty ability" (Ajani Unrelenting): it triggers as the ability is activated
     this.emit('activates_ability', { obj, loyalty: true, kind: 'loyalty', controller: 'you' }); this.flush();
-    const ctx = { src: obj, activated: true, abilityText: rec.a.text || '' };
+    const ctx = { src: obj, activated: true, loyalty: true, abilityText: rec.a.text || '' };
     if (xLoy != null) { ctx.x = xLoy; ctx.xChosen = true; this.note(`    X = ${xLoy}`); }
     if (rec.a.cost && rec.a.cost.sacrifice) {
       let fodder = this.loyaltyFodder(obj, rec);

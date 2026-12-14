@@ -85,7 +85,7 @@ function nounList(seg, rd) {
   // "… ability from an artifact or enchantment source"
   let from = null;
   seg = seg.replace(/ from an? ((?:[a-z]+)(?:,? (?:or )?[a-z]+)*) source$/, (m, t) => { from = t.split(/,? or |, /).map(x => x.trim()); return ''; });
-  if (from && from.some(t => !TYPES.includes(t) && t !== 'colorless')) return false;
+  if (from && from.some(t => !TYPES.includes(t.replace(/^non/, '')) && t !== 'colorless')) return false;   // (T214: "a noncreature source", Dissonant Wave)
   const parts = seg.split(/,? and\/or |, or |,? or |, /).map(s => s.trim()).filter(Boolean);
   // a piece with no noun takes the next piece's ("instant or sorcery spell", "activated or triggered ability")
   const nouns = parts.map(p => (/\b(spells?|abilit(?:y|ies))$/.exec(p) || [])[1] || null);
@@ -164,6 +164,13 @@ function classify(e, rd, w0, a) {
   // "Counter all spells your opponents control and all abilities your opponents control" (Glen Elendra's Answer, Kadena's Silencer)
   { const m = /^(?:counter )?(?:and )?all (spells|abilities|spells and abilities) your opponents control(?: and all abilities your opponents control)?$/.exec(w);
     if (m) return set('all', { spells: /spells/.test(m[1]) ? [spellAlt('')] : null, abilities: /abilities/.test(m[1]) || /and all abilities/.test(w) ? { activated: true, triggered: true, from: null } : null, ctl: 'opp' }); }
+  // T214: "Counter all other spells" (Reverse the Polarity), "… and counter all abilities" (Summary Dismissal): every player's (not this one)
+  { const m = /^(?:counter )?all (?:other )?(spells|abilities)$/.exec(w);
+    if (m) return set('all', { spells: m[1] === 'spells' ? [spellAlt('')] : null, abilities: m[1] === 'abilities' ? { activated: true, triggered: true, from: null } : null, ctl: null }); }
+  // T214: "Choose target spell. Surveil 2, then counter the chosen spell unless …" (Swallowed by Leviathan): the target the data gave this effect
+  if (e.target && /^counter the chosen spell\b/.test(w)) w = w.replace(/^counter the chosen spell\b/, 'counter target spell');
+  // T214: "Counter target loyalty ability of a planeswalker" (Verdant Command): an activated loyalty ability (606)
+  if (/^counter target loyalty ability of a planeswalker$/.test(w)) return set('target', { spells: null, abilities: { activated: true, triggered: false, from: null, loyalty: true } });
   // T27: "Counter target noncreature spell unless its controller pays {1}. Ferocious — If …, counter that spell instead."
   // (Stubborn Denial, Silumgar's Scorn, Bring the Ending): the counter before it, on the spell it targeted, with no tax
   // (effects.js runList's "instead": the previous counter's pick; rd.samePick)

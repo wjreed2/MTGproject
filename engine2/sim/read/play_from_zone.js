@@ -573,6 +573,10 @@ function staticOf(w, at, dt) {
   let m;
   { const of = onceFree(at); if (of) return of; }
   if (/^you may play lands from your graveyard\.?$/.test(t)) return { kind: 'lands_from_graveyard' };
+  // T214: "During your turn, you may play cards from your graveyard" (Hades, Sorcerer of Eld), "You may play lands and cast spells
+  // from your graveyard": any number, lands and spells (Game#gyLands gyLandPerms, castFromOptions)
+  if ((m = /^(during your turn, )?you may play (?:cards|lands and cast spells) from your graveyard\.?$/.exec(t)) && (!w || !at || at.replace(/\.$/, '') === t.replace(/\.$/, '') || /^(during your turn, )?you may play (?:cards|lands and cast spells) from your graveyard\.?$/.test(at.replace(/^[^—]*— /, ''))))
+    return { kind: 'cast_from', zone: 'graveyard', lands: true, landsOwn: true, yourTurn: !!m[1], words: null };
   if ((m = /^you may play ([a-z]+?)(?:s| lands) from your graveyard\.?$/.exec(t)) && m[1] !== 'land') return { kind: 'cast_from', zone: 'graveyard', lands: true, landsOwn: true, words: [], landSub: m[1] };
   { const tq = topQualified(t, at); if (tq && !tq.unread) return tq; }
   if ((m = /(?:you may |^)(play lands and )?cast ([a-z, ]+?) spells from the top of your library/.exec(t))) {

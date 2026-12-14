@@ -141,8 +141,12 @@ function classify(e, rd, w0, a, def) {
       || /^when you next cast an? ((?:instant or sorcery|instant|sorcery) )?spell this turn, copy (?:it|that spell)$/.exec(w);
     if (nm) {
       const others = require('./clauses').listOf((a && a.effects) || [], []).filter(x => x && x !== e && x.op === 'copy_spell');
-      if (others.length || e.condition) return unread(w0);
-      return set('next', { kinds: nm[1] ? nm[1].trim().split(' or ') : null, mvLe: nm[2] != null ? +nm[2] : null, what: 'spell' });
+      // (T214: the data may keep the delayed trigger's head as the effect's condition (Adaptive Training Post): effects.js runList
+      // makes that delayed trigger itself (RB.flow 24), and the copy below is "copy that spell", read on)
+      const headCond = e.condition && /^when you next cast an? (?:(?:instant or sorcery|instant|sorcery) )?spell this turn$/.test(lc(e.condition.text).trim().replace(/[.,]$/, ''));
+      if (headCond && !others.length) w = w.replace(/^when you next cast [^,]+, /, '');
+      else if (others.length || e.condition) return unread(w0);
+      else return set('next', { kinds: nm[1] ? nm[1].trim().split(' or ') : null, mvLe: nm[2] != null ? +nm[2] : null, what: 'spell' });
     } }
   // the condition the data kept as the effect's own words ("When you next cast …, copy …", "If this spell was cast from a
   // graveyard, copy that spell twice instead"): it is the effect's condition (e.condition), read by runList
@@ -169,6 +173,7 @@ function classify(e, rd, w0, a, def) {
   { let m;
     if ((m = /,? except (?:that )?(?:it|the copy) (?:isn'?t|is not) legendary(?: if the spell is legendary)?$/.exec(w)) || (m = /^except (?:that )?(?:it|the copy) (?:isn'?t|is not) legendary(?: if the spell is legendary)?$/.exec(w))) { rd.except = { notLegendary: true }; w = w.slice(0, m.index).trim(); }
     else if ((m = /,? except (?:that )?the copy is (white|blue|black|red|green)$/.exec(w)) || (m = /^except (?:that )?the copy is (white|blue|black|red|green)$/.exec(w))) { rd.except = { colour: COLOURS[m[1]] }; w = w.slice(0, m.index).trim(); }
+    else if ((m = /,? except (?:that )?the copy is an? (artifact|enchantment|creature) in addition to its other types$/.exec(w))) { rd.except = { addType: m[1] }; w = w.slice(0, m.index).trim(); }   // T214 (Tawnos, the Toymaker)
     else if (/\bexcept\b/.test(w)) return unread(w0); }
   // the data kept only the except-clause as the words (Double Major, Fork): the copy's object is the target's own
   if (!w && rd.except) {

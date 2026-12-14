@@ -633,7 +633,9 @@ function copyStackSpell(g, item, n, why, opts) {
   // Loop guard: copies that keep making copies (a chain the rules would let a player stop) end after 300 in a turn.
   if (g._copyTurn !== g.turnKey) { g._copyTurn = g.turnKey; g._copyN = 0; }
   if ((g._copyN += n) > 300) { if (g._copyN - n <= 300) { g.note('    (spell copies: 300 this turn — the chain stops)'); g.skip('(kernel)', 'spell copy chain stopped at 300 a turn'); } return false; }
-  const tokenDef = opts.tokenDef || (opts.except && opts.except.notLegendary ? cd => (cd.isLegendary ? Object.assign(Object.create(cd), { isLegendary: false, supertypes: new Set([...(cd.supertypes || [])].filter(x => x !== 'legendary')) }) : cd) : null);
+  const addT = opts.except && opts.except.addType;   // T214: "except the copy is an artifact in addition to its other types" (707.9b)
+  if (addT) d = Object.assign(Object.create(d), { types: new Set([...d.types, addT]) });
+  const tokenDef = opts.tokenDef || (addT ? cd => Object.assign(Object.create(cd), { types: new Set([...cd.types, addT]) }) : null) || (opts.except && opts.except.notLegendary ? cd => (cd.isLegendary ? Object.assign(Object.create(cd), { isLegendary: false, supertypes: new Set([...(cd.supertypes || [])].filter(x => x !== 'legendary')) }) : cd) : null);
   g.note(`    copy ${d.name} ×${n}${why ? ' (' + why + ')' : ''}`);
   const spread = new Set(item.ctx ? g.aimedBy(item.ctx) : []);
   const isCounter = d.statics.some(r => (r.a.effects || []).some(e => e.op === 'counter_spell'));
@@ -717,6 +719,13 @@ function copyStackAbility(g, it, n, newT) {
   return true;
 }
 /** Is this stack item one a copy effect may take (read/copy_spell.js: spells / abilities, kinds, controller, mana value, not cast)? */
+/** T214: an ability's source is of this card type ("non<type>": not of it; "colorless"). */
+function srcTypeFits(it, t) {
+  const d = it.src.def, g = it.src.home || it.g, ty = x => (x === 'creature' && g && g.isCreature && it.src.zone === 'battlefield' ? g.isCreature(it.src) : !!(d.types && d.types.has(x)));
+  if (t === 'colorless') return !(d.colors || []).length;
+  if (/^non/.test(t)) return !ty(t.slice(3));
+  return ty(t);
+}
 function cpFits(rd, it, g) {
   if (!it) return false;
   if (it.kind === 'spell') {
@@ -729,7 +738,8 @@ function cpFits(rd, it, g) {
     const ab = rd.abilities;
     if (!ab || it.manaAbility || !it.src) return false;
     if (it.trigger ? !ab.triggered : !ab.activated) return false;
-    if (ab.from && !ab.from.some(t => (t === 'colorless' ? !(it.src.def.colors || []).length : it.src.def.types && it.src.def.types.has(t)))) return false;
+    if (ab.from && !ab.from.some(t => srcTypeFits(it, t))) return false;
+    if (ab.loyalty && !(it.ctx && it.ctx.loyalty)) return false;   // T214: a loyalty ability (Game#activateLoyalty marks ctx.loyalty)
   } else return false;
   if (rd.ctl === 'you' && it.g !== g) return false;
   return true;
@@ -959,7 +969,8 @@ function csFits(rd, it, g, ctx) {
     const ab = rd.abilities;
     if (!ab || it.manaAbility || !it.src) return false;
     if (it.trigger ? !ab.triggered : !ab.activated) return false;
-    if (ab.from && !ab.from.some(t => (t === 'colorless' ? !(it.src.def.colors || []).length : it.src.def.types && it.src.def.types.has(t)))) return false;
+    if (ab.from && !ab.from.some(t => srcTypeFits(it, t))) return false;
+    if (ab.loyalty && !(it.ctx && it.ctx.loyalty)) return false;   // T214: a loyalty ability (Game#activateLoyalty marks ctx.loyalty)
   } else return false;
   if (g && rd.ctl === 'opp' && it.g === g) return false;
   if (g && rd.ctl === 'you' && it.g !== g) return false;
@@ -7992,6 +8003,18 @@ function exileBy(g, e, ctx, rd) {
     case 'spell': {
       // "Exile target spell": chosen as counter_spell chooses a spell; on resolution the card leaves the stack for exile.
       // Not a counter (701.6): a spell that can't be countered is still exiled, and "if countered" never applies.
+      if (rd.all) {                                               // T214: "exile all other spells": each one, not this spell
+        const T = g.table; if (ctx.announcing || !T) return false;
+        let any = false;
+        for (const it of T.stack.slice()) {
+          if (it.kind !== 'spell' || !it.obj || it.obj === ctx.src || it.ctx === ctx || T.stack.indexOf(it) < 0) continue;
+          T.stack.splice(T.stack.indexOf(it), 1); any = true;
+          const h = it.g || g;
+          if (it.copy || it.obj.isCopy) { g.note(`    ${it.obj.def.name} (a copy) is exiled and ceases to exist`); continue; }
+          h.move(it.obj, 'exile', { commanderExile: true }); g.note(`    exile ${h === g ? '' : h.name + "'s "}${it.obj.def.name} from the stack`);
+        }
+        return any;
+      }
       if (ctx.announcing) return announceStackSpell(g, e, ctx);
       const item = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || ctx.aim || null, T = g.table;
       if (!T || !item || T.stack.indexOf(item) < 0 || item.kind !== 'spell' || !item.obj) return false;

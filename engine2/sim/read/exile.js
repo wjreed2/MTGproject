@@ -216,6 +216,8 @@ function classify(e, rd, w, at, def, a) {
   // a spell on the stack
   // T190: "Exile target spell. It becomes plotted." (Aven Interrupter): its owner may cast it as a sorcery on a later turn without
   // paying its mana cost (702.170d; effects.js exile 'spell' rd.plot -> Game#plot)
+  // T214: "Exile all other spells" (Summary Dismissal): every spell on the stack but this one, not targeted (effects.js exile 'spell' rd.all)
+  if (/^(?:then )?exile all (?:other )?spells$/.test(w)) return set('spell', { all: true });
   if ((f.types || []).length && f.types.every(t => t === 'spell')) return set('spell', /^exile target [a-z ]*spell\. it becomes plotted$/.test(w) ? { plot: true } : {});
   if (from === 'stack' || (f.named && isSpellCard && lc(f.named) === lc(def.name)) || (isSpellCard && (w === 'exile ' + lc(def.name) || w === 'exile ' + lc(String(def.name).split(' // ')[0]) || /^(?:then )?exile this spell$/.test(w))))
     return set('self_spell');

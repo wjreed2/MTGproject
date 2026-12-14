@@ -157,5 +157,118 @@ row('Tectonic Split: no land: castable, nothing sacrificed', (H, a, d, e, L) => 
   check(L + ': on the battlefield, the Elves kept', H.bf(a).includes('Tectonic Split') && H.bf(a).some(x => /Llanowar/.test(x)), H.bf(a));
   noGap(H, L);
 });
+// -- counter_spell (read/counter_spell.js): "counter all other spells" / "counter all abilities" (form 'all', every player's),
+//    "counter the chosen spell" (the effect's own target), "counter target loyalty ability of a planeswalker" (ctx.loyalty),
+//    "counter target activated or triggered ability from a noncreature source" (effects.js srcTypeFits) --
+const jaceUp = (H, d) => { H.put(d + ':Jace, Unraveler of Secrets'); return H.G(d).you.hand.length; };
+const jaceAct = (H, d) => H.activate(d + ':Jace, Unraveler of Secrets', 0, { loyalty: true });
+row('Summary Dismissal: in answer to d\'s Jace +1: the loyalty ability is countered (d draws nothing; the loyalty was still paid)', (H, a, d, e, L) => {
+  handTo(H, a + ':Summary Dismissal'); const h0 = jaceUp(H, d), l0 = H.ctr(d + ':Jace, Unraveler of Secrets', 'loyalty');
+  H.respondWith(a, 'Summary Dismissal'); jaceAct(H, d);
+  check(L + ': d drew nothing', H.G(d).you.hand.length === h0, [h0, H.G(d).you.hand.length]);
+  check(L + ': Jace one loyalty up (cost paid)', H.ctr(d + ':Jace, Unraveler of Secrets', 'loyalty') === l0 + 1, [l0, H.ctr(d + ':Jace, Unraveler of Secrets', 'loyalty')]);
+  check(L + ': log says countered', H.log(/ability is countered/).length === 1, H.log(null, 8));
+  noGap(H, L);
+});
+row('Summary Dismissal: in answer to d\'s Divination: the spell is exiled', (H, a, d, e, L) => {
+  const lib = answer(H, a, d, 'Summary Dismissal');
+  check(L + ': Divination exiled, nothing drawn', H.z(d, 'exile').includes('Divination') && H.G(d).you.library.length === lib, [H.z(d, 'exile'), lib, H.G(d).you.library.length]);
+  noGap(H, L);
+});
+row('Reverse the Polarity (mode 1): counters d\'s Divination, not itself', (H, a, d, e, L) => {
+  H.G(a).pilot.chooseModes = () => [0];
+  const lib = answer(H, a, d, 'Reverse the Polarity');
+  countered(H, d, lib, L);
+  check(L + ': Reverse the Polarity resolved to a\'s graveyard', H.z(a, 'graveyard').includes('Reverse the Polarity'), H.z(a, 'graveyard'));
+  noGap(H, L);
+});
+row('Swallowed by Leviathan: d can pay {1} for each card in a\'s graveyard (surveil first): it pays, Divination resolves', (H, a, d, e, L) => {
+  for (const c of ['Memnite', 'Ornithopter']) H.G(a).move(H.find(a + ':' + c), 'graveyard');
+  const lib = answer(H, a, d, 'Swallowed by Leviathan');
+  const paid = H.log(/op?2? ?pays \{|pays \{/);
+  check(L + ': d paid and drew 2', H.G(d).you.library.length === lib - 2 && paid.length === 1, [lib, H.G(d).you.library.length, paid]);
+  noGap(H, L);
+});
+row('Swallowed by Leviathan: d cannot pay {1} per card in a\'s graveyard: Divination countered', (H, a, d, e, L) => {
+  for (const c of ['Memnite', 'Ornithopter']) H.G(a).move(H.find(a + ':' + c), 'graveyard');
+  handTo(H, a + ':Swallowed by Leviathan'); handTo(H, d + ':Divination'); H.respondWith(a, 'Swallowed by Leviathan', { aim: d + ':Divination' });
+  const lib = H.G(d).you.library.length; H.cast(d + ':Divination', { pool: ['U', 'U', 'U'] });   // d has no mana left to pay
+  countered(H, d, lib, L);
+  noGap(H, L);
+});
+row('Verdant Command (counter + gain 3): d\'s Jace +1 countered; a gains 3', (H, a, d, e, L) => {
+  handTo(H, a + ':Verdant Command'); const h0 = jaceUp(H, d);
+  H.G(a).pilot.chooseModes = () => [1, 3]; H.G(a).pilot.chooseTargetPlayer = () => ({ self: true });
+  H.respondWith(a, 'Verdant Command'); jaceAct(H, d);
+  check(L + ': d drew nothing', H.G(d).you.hand.length === h0, [h0, H.G(d).you.hand.length]);
+  check(L + ': a at 43, d and e at 40', H.G(a).you.life === 43 && H.G(d).you.life === 40 && H.G(e).you.life === 40, H.life());
+  noGap(H, L);
+});
+row('Verdant Command: a spell is not a loyalty ability: with only Divination on the stack the counter mode has no target', (H, a, d, e, L) => {
+  const g = H.G(a); handTo(H, a + ':Verdant Command'); handTo(H, d + ':Divination');
+  const RD = require('../engine2/sim/read/counter_spell'), def = H.def('Verdant Command');
+  const m = def.statics.flatMap(r => r.a.effects).find(x => x.op === 'modal'), opt = m.modes.options.flat().find(x => x.op === 'counter_spell');
+  const rd = RD.read(opt, null, def);
+  check(L + ': read as a loyalty ability', rd.form === 'target' && !rd.spells && rd.abilities && rd.abilities.loyalty, rd);
+  noGap(H, L);
+});
+row('Dissonant Wave (the adventure): d\'s Jace +1 (a noncreature source) countered; the card goes on an adventure', (H, a, d, e, L) => {
+  handTo(H, a + ':Emerald Dragon'); const h0 = jaceUp(H, d);
+  H.t.running = true; const g = H.G(d), j = H.ref(d + ':Jace, Unraveler of Secrets').o; H.t.active = g;
+  g.activateLoyalty(j, j.def.loyaltyAbilities[0]);
+  const r = H.cast(a + ':Emerald Dragon', { mode: 'back', keepTurn: true, hold: true }); H.t.running = false; H.settle();
+  check(L + ': cast', !!r);
+  check(L + ': d drew nothing', H.G(d).you.hand.length === h0, [h0, H.G(d).you.hand.length]);
+  check(L + ': Emerald Dragon in a\'s exile', H.z(a, 'exile').some(x => /Emerald Dragon/.test(x)), H.z(a, 'exile'));
+  noGap(H, L);
+});
+// -- copy_spell (read/copy_spell.js): "except the copy is an artifact in addition to its other types" (Tawnos: rd.except.addType,
+//    effects.js copyStackSpell), "When you next cast an instant or sorcery spell this turn, copy it …" with the data's head kept as
+//    the effect's condition (Adaptive Training Post: form 'next', condRead) --
+row('Tawnos, the Toymaker: a casts Birds of Paradise: a token copy that is an artifact creature Bird; a Llanowar Elves (Elf) is not copied', (H, a, d, e, L) => {
+  H.put(a + ':Tawnos, the Toymaker'); H.G(a).pilot.chooseMay = () => true;
+  H.cast(a + ':Birds of Paradise');
+  const birds = H.G(a).bf.filter(o => o.def.name === 'Birds of Paradise');
+  check(L + ': two Birds, one a token', birds.length === 2 && birds.filter(o => o.isToken).length === 1, H.bf(a));
+  const tk = birds.find(o => o.isToken), cd = tk && H.G(a).isCreature(tk);
+  check(L + ': the token is an artifact creature', !!tk && tk.def.types.has('artifact') && cd, tk && [...tk.def.types]);
+  check(L + ': the card is not an artifact', birds.filter(o => !o.isToken).every(o => !o.def.types.has('artifact')));
+  H.cast(a + ':Llanowar Elves');
+  check(L + ': one Llanowar Elves (not a Beast or Bird)', H.G(a).bf.filter(o => o.def.name === 'Llanowar Elves').length === 1, H.bf(a));
+  H.cast(d + ':Birds of Paradise');
+  check(L + ': d\'s Birds not copied for a or d', H.G(d).bf.filter(o => o.def.name === 'Birds of Paradise').length === 1 && H.G(a).bf.filter(o => o.def.name === 'Birds of Paradise').length === 2);
+  noGap(H, L);
+});
+row('Adaptive Training Post: three charge counters removed: the next instant (Lightning Bolt at d) is copied: d loses 6; a later Bolt is not', (H, a, d, e, L) => {
+  const post = H.put(a + ':Adaptive Training Post'); post.counters = Object.assign({}, post.counters, { charge: 3 });
+  const r = H.activate(a + ':Adaptive Training Post', 0);
+  check(L + ': activated', r === true, r);
+  check(L + ': counters gone', H.ctr(a + ':Adaptive Training Post', 'charge') === 0, H.ctr(a + ':Adaptive Training Post', 'charge'));
+  H.cast(a + ':Lightning Bolt', { aim: 'player:' + d });
+  check(L + ': d at 34 (bolt + copy), e and a at 40', H.G(d).you.life === 34 && H.G(e).you.life === 40 && H.G(a).you.life === 40, H.life());
+  handTo(H, a + ':Lightning Bolt'); H.cast(a + ':Lightning Bolt', { aim: 'player:' + d });
+  check(L + ': a second Bolt this turn is not copied (d at 31)', H.G(d).you.life === 31, H.life());
+  noGap(H, L);
+});
+// -- play_from_zone (read/play_from_zone.js staticOf): "During your turn, you may play cards from your graveyard" (Hades,
+//    Sorcerer of Eld): lands and spells from a's own graveyard, on a's turn only --
+row('Hades, Sorcerer of Eld: on a\'s turn a casts Lightning Bolt and plays a Forest from its graveyard; not on d\'s turn; d cannot', (H, a, d, e, L) => {
+  const g = H.G(a);
+  for (const c of ['Lightning Bolt', 'Forest']) g.move(H.find(a + ':' + c), 'graveyard');   // (before Hades: it exiles cards that would go there)
+  const es = H.put(a + ':Emet-Selch, Unsundered'); g.transform(es); g.flush();
+  check(L + ': Hades on the battlefield', es.def.name === 'Hades, Sorcerer of Eld', [es.def.name, H.bf(a)]);
+  H.G(d).move(H.find(d + ':Lightning Bolt'), 'graveyard');
+  H.t.active = g; g.phase = 'main1';
+  for (const x of [g, H.G(d)]) x.you.pool.push('R', 'R', 'R');
+  check(L + ': a\'s Forest playable from the graveyard', g.gyLands().some(o => o.def.name === 'Forest'), g.gyLands().map(o => o.def.name));
+  const bolt = g.you.graveyard.find(o => o.def.name === 'Lightning Bolt');
+  const opts = g.castFromOptions ? g.castFromOptions().filter(x => (x.obj || x) === bolt) : [];
+  check(L + ': a\'s Bolt castable from the graveyard', opts.length > 0, opts.length);
+  const dg = H.G(d), dBolt = dg.you.graveyard.find(o => o.def.name === 'Lightning Bolt');
+  check(L + ': d\'s Bolt is not castable by d', !(dg.castFromOptions ? dg.castFromOptions() : []).some(x => (x.obj || x) === dBolt));
+  H.t.active = H.G(d); g.phase = 'opp';
+  check(L + ': on d\'s turn: no Forest, no Bolt from a\'s graveyard', !g.gyLands().some(o => o.def.name === 'Forest') && !(g.castFromOptions ? g.castFromOptions() : []).some(x => (x.obj || x) === bolt));
+  noGap(H, L);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
