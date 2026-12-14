@@ -286,6 +286,11 @@ function classify(e, rd, w, at, def, a) {
     // the data's condition that only restates the cap ("a spell with mana value X or less") is read here
     if (rd.mvCap && e.condition && /^an? [a-z ]*?spell with mana value (?:x or less|less than or equal to that damage)$/.test(lc(e.condition.text))) rd.condRead = true;
     if (!rd.mvCap) { const am = mvAmt(/^(?:then )?you may cast an? [a-z ]*?spell (?:from your hand )?with mana value less than or equal to (.+?) (?:from your hand )?without paying its mana cost$/.exec(w), def); if (am) { rd.mvCap = 'amt'; rd.mvAmt = am; } }   // T214 (Lady Octopus)
+    // T249 (Press the Enemy: "Return target spell or nonland permanent … to its owner's hand. You may cast an instant or sorcery
+    // spell with equal or lesser mana value from your hand without paying its mana cost"): capped at the mana value of what the
+    // step before returned (ctx.last); the data's condition restates the cap
+    if (!rd.mvCap && /^(?:then )?you may cast an? [a-z ]*?spell with equal or lesser mana value from your hand without paying its mana cost$/.test(w)) {
+      rd.mvCap = 'last_mv'; if (e.condition && /^with equal or lesser mana value$/.test(lc(e.condition.text).trim())) rd.condRead = true; }
     if (!rd.mvCap && /mana value (?:x|less than or equal to)/.test(w)) { rd.form = 'unread'; rd.unread = 'cast from hand, mana value cap: ' + w; }
     return;
   }

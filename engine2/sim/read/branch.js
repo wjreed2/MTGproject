@@ -1209,7 +1209,7 @@ const FLOW = [
   [/^if you put \+1\/\+1 counters on five \w+ this way$/i, true],   // 34 (effects.js)
   [/^if (?:it|this (?:land|artifact|permanent)|~|(.+?)) has an? ([a-z+\/0-9-]+) counters? on it$/i, true],   // 35 (game.js)
   [/^as long as this card is in your graveyard\b/i, true],   // 36 (game.js)
-  [/^unless you tap an untapped (permanent|creature|land|artifact) you control$/i, true],   // 37 (effects.js: Command Bridge)
+  [/^unless you tap an untapped ((?:permanent|creature|land|artifact)(?: or (?:creature|land|artifact))?) you control$/i, true],   // 37 (effects.js: Command Bridge; T249 "artifact or land": Public Thoroughfare)
   [/^unless you waterbend \{\d+\}$/i, true],   // 38 (effects.js runList: Game#payWaterbend; T5, Waterbending Lesson)
 ];
 /** FLOW pattern i's match on the condition's words (read once per condition, cond.rd.f). */
