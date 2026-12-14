@@ -485,6 +485,12 @@ function classify(e, rd, w, at, def, a) {
       if (rd.exileAfter) for (const x of listOf(a && a.effects, [])) if (x.op === 'branch' && x.condition && ANY_GY_EXILE.test(lc(x.text))) { try { Object.defineProperty(x, 'rdBy', { value: 'play_from_zone', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ } }
       return;
     } }
+  // T290: "Each player mills a card. … Until end of turn, you may cast a spell from among those cards." (Locke, Treasure Hunter):
+  // the cards an earlier mill of this ability put into graveyards (ctx.milled, every player's), one spell, this turn, for its cost
+  // (pool 'milled'; Game#castFromOptions borrows another player's card as it is cast, T183)
+  if (from === 'graveyard' && !rd.free && /^(?:until end of turn, )?you may cast a spell from among (?:those|the milled) cards(?: this turn)?$/.test(w) && durOf(w, '', e) === 'turn') {
+    const l = (a && a.effects) || [], i = l.indexOf(e);
+    if (i > 0 && l.slice(0, i).some(x => x && x.op === 'mill')) { rd.form = 'gy_one_turn'; rd.pool = 'milled'; rd.anyGy = true; rd.dur = 'turn'; return; } }
   { const ga = /^you may cast ([a-z]+(?: and [a-z]+)?) spells from your graveyard this turn$/.exec(w);
     if (ga && from === 'graveyard' && !rd.free) { rd.form = 'gy_one_turn'; rd.many = true; rd.kinds = ga[1].split(' and '); return; } }
   // P15b: "Mill a card. You may play that card this turn." (Tablet of Discovery, Ark of Hunger): the cards just put into the

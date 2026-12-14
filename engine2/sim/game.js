@@ -8097,7 +8097,7 @@ class Game {
       if (p.used || p.seq !== this.turnSeq || p.key !== now) continue;
       const gys = p.anyGy && this.table ? this.table.games.filter(h => !h.eliminated).flatMap(h => h.you.graveyard) : this.you.graveyard;   // T183: "from any graveyard"
       for (const o of gys) {
-        if (o.def.isLand || out.some(x => x.obj === o) || (p.kinds ? !p.kinds.some(w => o.def.types.has(w) || o.def.subLc.includes(w)) : !F.matches(this, p.f, o, p.src))) continue;
+        if (o.def.isLand || out.some(x => x.obj === o) || (p.objs ? !p.objs.includes(o) : p.kinds ? !p.kinds.some(w => o.def.types.has(w) || o.def.subLc.includes(w)) : !F.matches(this, p.f, o, p.src))) continue;
         const info = this.castable(o, 'hand');
         if (info && p.exileAfter) info.exileAfter = true;
         if (info) out.push({ obj: o, info, mark: () => { if (!p.many) p.used = true; } });   // P15e: "Zombie spells" (many): any number
