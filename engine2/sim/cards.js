@@ -847,6 +847,11 @@ function finishDef(def) {
       if (rz.zone === 'hand') { def.handAbilities.push(rec); return; }
       if (rz.zone === 'graveyard' || rz.zone === 'command') { if (rz.gyKeep) rec.gyKeep = true; if (rz.gyExileKinds) rec.gyExileKinds = rz.gyExileKinds; (rz.zone === 'command' ? def.cmdAbilities : def.gyAbilities).push(rec); return; }
     }
+    // T249 (Clamavus: "Each creature you control gets +1/+1 for each +1/+1 counter on it", its "for each …" filed as the pump's
+    // condition): the amount's own words (read/pump.js rd.n counts them), not a true / false
+    if (a.kind === 'static') for (const e of a.effects || []) {
+      const ct = e && e.op === 'pump' && e.condition && String(e.condition.text || '').trim().replace(/\.$/, '').toLowerCase();
+      if (ct && /^for each [^.]+$/.test(ct) && String(e.text || '').trim().replace(/\.$/, '').toLowerCase().endsWith(' ' + ct)) e.condition = null; }
     // T15: "At the beginning of each of your postcombat main phases, …" filed as a static (Sphinx of the Second Sun): a main
     // phase trigger (read/trigger_main_phase.js), not a static (a static would never do it)
     if (a.kind === 'static' && !a.trigger && /^at the beginning of each of your (?:(?:pre|post)combat )?main phases?, /i.test(String(a.text || '').trim())) { a.kind = 'triggered'; a.trigger = { event: 'turn_begins', controller_scope: 'you', condition: null }; }

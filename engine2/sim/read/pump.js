@@ -181,6 +181,9 @@ function readOne(e, abilityText) {
     else if (/[+\-−–]x\//i.test(words) || /\/[+\-−–]x\b/i.test(words)) rd.n = { kind: 'x' };
     else rd.unread = words;
   }
+  // T249 (Clamavus: "Each creature you control gets +1/+1 for each +1/+1 counter on it"): "it" after a plural "each / all …"
+  // subject is each creature the static covers (Game#_chars counts on that creature), not the source
+  if (rd.n && /^for each [a-z0-9+\/-]+ counters? on it$/i.test(String(rd.n.formula || '').trim()) && /^(?:each|all) (?:other )?[a-z ]*creatures?\b[^.]*\bgets? [+-]\d+\/[+-]\d+ for each /i.test(String(sentence || '').replace(/^[^—]*—\s*/, '').trim())) rd.nOnObj = true;
   return rd;
 }
 
