@@ -965,7 +965,7 @@ function ownAmount(g, r, ctx) {
   // T253: "where X is that creature's power" in a trigger whose ability has no earlier object (no target, nothing removed or made
   // yet): the creature the trigger event is about, as it last existed (One with the Kami's dies trigger)
   const thatEvt = r.what === 'stat' && r.of === 'that' && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.def && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && !(ctx.picked && ctx.picked.size)
-    && !ctx.sacrificed && !(ctx.sacrificedAll && ctx.sacrificedAll.length) && !ctx.discarded && !ctx.exiled && !ctx.exiledWay && !ctx.milled && !ctx.revealed;   // T297: the ability's own object (a sacrifice / discard, even of nothing) is "that creature", not the event's
+    && !ctx.sacrificed && !ctx.sacrificedAll && !ctx.discarded && !ctx.exiled && !ctx.exiledWay && !ctx.milled && !ctx.revealed;   // T297: the ability's own object (a sacrifice / discard, even of nothing) is "that creature", not the event's
   if (r.what === 'stat' && (['died', 'exiledWay', 'thatPerm'].includes(r.of) || thatEvt)) {
     let o = null;
     if (r.of === 'died' || thatEvt) o = ctx && ctx.evt && ctx.evt.obj;
@@ -1111,7 +1111,6 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'manifestedWay') return ctx && ctx.manifestedWay != null ? ctx.manifestedWay : 0;   // T180
     if (r.count === 'enteredTurn') return g.turnLog('perm').filter(x => (!r.nontoken || !(x.obj && x.obj.isToken)) && r.types.some(t => x.def.types.has(t))).length;
     if (r.count === 'oppsDealt') { const rs = (ctx && ctx.evt && ctx.evt.records) || []; const seen = new Set(); for (const x of rs) { const pl = x.to ? null : x.pl; const h = pl && (pl.game || pl); if (h && h !== g) seen.add(h); } return seen.size; }
-    if (r.count === 'oppsHalfLife') return g.livingOpps().filter(p => (p.game ? p.game.you.life : p.life) * 2 < STARTING_LIFE).length;   // T303
     if (r.count === 'oppsLessLife') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.life < g.you.life).length;   // T222
     if (r.count === 'oppsMoreHand') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hand.length > g.you.hand.length).length;
     if (r.what === 'stat' && r.of === 'castSpell') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; if (r.stat === 'mv') return o.def.mv || 0; const ch = (o.home || g).chars ? (o.home || g).chars(o) : null; return Math.max(0, (ch ? ch[r.stat] : r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }

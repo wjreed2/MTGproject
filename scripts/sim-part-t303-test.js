@@ -19,9 +19,9 @@
 //   it gains         read/grant_keyword.js: a grant filed with no words and no object whose sentence says "it / that creature
 //                    gains <kw>" after a target (Coercive Recruiter: "gain control of target creature … Until end of turn, it gains
 //                    haste") goes to that creature (before: the source gained haste, silently)
-//   detectors        scripts/playtest-card-lock.js: a static pump amount filter.quantity cannot count (qtyGaps, words:quantity) and
-//                    a mana ability Game#sources leaves out (manaCostGaps, words:add_mana: Molten Slagheap's "Remove X storage
-//                    counters") were gaps found only while playing
+//   detectors        scripts/playtest-card-lock.js manaCostGaps: a mana ability Game#sources leaves out ('mana ability with an
+//                    extra cost (unused)': Molten Slagheap's "Remove X storage counters") was a gap found only while playing:
+//                    words:add_mana
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
 const L = require('./playtest-card-lock');
