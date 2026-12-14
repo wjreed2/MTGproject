@@ -154,6 +154,20 @@ for (const name of ['Okaun, Eye of Chaos', 'Zndrsplt, Eye of Wisdom']) {
   flip(P.g, false); settle(P.t); check('Tavern Scoundrel: you lose a flip -> none', n(S) === 0, n(S));
   flip(P.g, true); settle(P.t); check('Tavern Scoundrel: you win a flip -> 1, two Treasures for you only (WHO)', n(S) === 1 && tr(P.g) === 2 && tr(P.o) === 0 && tr(P.o2) === 0, { got: n(S), t: P.t.games.map(tr) }); }
 
+// T285: the data files "Whenever you win a coin flip" under counter_placed (Chance Encounter); it was heard on every counter
+// (its own luck counter re-triggered it until the loop cap) and never on a real flip. game.js hears it through this reader.
+{ const P = pod(['Chance Encounter'], ['Hill Giant'], ['Hill Giant']); const S = P.put(P.g, 'Chance Encounter'); const H = P.put(P.g, 'Hill Giant'); settle(P.t);
+  let ce = 0; const tc1 = Game.prototype._triggerCtx; Game.prototype._triggerCtx = function (q) { const c = tc1.call(this, q); if (c && q.src === S && q.rec && q.rec.a && /win a coin flip/i.test(q.rec.a.text || '')) ce++; return c; };
+  const luck = () => (S.counters && S.counters.luck) || 0;
+  try {
+    P.g.addCounter(H, '+1/+1', 1); settle(P.t); check('Chance Encounter: a +1/+1 counter put on your creature -> none (not a counter trigger)', ce === 0 && luck() === 0, { ce, luck: luck() });
+    P.g.addCounter(S, 'charge', 1); settle(P.t); check('Chance Encounter: a counter put on it -> none (once looped to the cap)', ce === 0 && luck() === 0, { ce, luck: luck() });
+    flip(P.o, true); settle(P.t); check('Chance Encounter: an opponent wins a flip -> none', ce === 0 && luck() === 0, { ce, luck: luck() });
+    flip(P.g, false); settle(P.t); check('Chance Encounter: you lose a flip -> none', ce === 0, ce);
+    flip(P.g, true); settle(P.t); check('Chance Encounter: you win a flip -> 1, one luck counter (its own counter does not re-trigger it)', ce === 1 && luck() === 1, { ce, luck: luck() });
+    flip(P.g, true); settle(P.t); check('Chance Encounter: a second win -> 2 luck counters', ce === 2 && luck() === 2, { ce, luck: luck() });
+  } finally { Game.prototype._triggerCtx = tc1; } }
+
 console.log('== completing a dungeon');
 for (const name of ['Varis, Silverymoon Ranger', 'Loot Dispute', 'Sefris of the Hidden Ways']) {
   const P = pod([name], ['Hill Giant'], ['Hill Giant']); const S = P.put(P.g, name); P.put(P.g, 'Hill Giant'); settle(P.t); seen = [];
