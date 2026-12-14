@@ -10861,7 +10861,7 @@ function dmgSources(g, e, rd, ctx) {
     case 'aim_prev': {
       // "…target creature you control, then it deals damage …": what the effect before it targeted, still there
       const k = rd.srcEff, ps = (k && ctx.picked && ctx.picked.get(k)) || [];
-      return ps.filter(o => o && o.def && o.zone === 'battlefield').slice(0, 1);
+      return ps.filter(o => o && o.def && o.zone === 'battlefield').slice(0, rd.prevAll ? undefined : 1);   // T258: "they each
     }
     case 'aim_own': case 'aim': {
       // a target creature (601.2c: chosen with the spell's other targets, before them); gone or illegal on resolution: it deals nothing
@@ -10997,7 +10997,7 @@ function dmgAims(g, e, rd, ctx, srcs) {
   } else if (!players && T && !rd.divided) {
     // permanents only: the AI takes what this much damage kills (chooseEnemyTargets); the person is asked
     const legal = () => permCands().filter(o => (o.home || g) !== g || a.filter && a.filter.controller === 'you');
-    const per = amount != null ? amount : dmgAmount(g, e, rd, ctx, src);
+    const per = amount != null ? amount : rd.prevAll && srcs.length > 1 ? srcs.reduce((t, o) => t + (dmgAmount(g, e, rd, ctx, o) || 0), 0) : dmgAmount(g, e, rd, ctx, src);   // T258: "they each deal": all of theirs
     const lethal = o => { const h = o.home || g; if (per == null) return true; if (h.isCreature(o)) return h.chars(o).toughness - (o.damage || 0) <= per || (!!src && g.srcKw(src).has('deathtouch') && per > 0); return ((o.counters || {}).loyalty || (o.counters || {}).defense || 0) <= per; };
     const cands = legal().filter(lethal);
     picks = (g.pilot.chooseEnemyTargets(g, cands, Math.min(N, 99), 'damage', () => (g.isHuman ? permCands() : legal())) || []).slice(0, N).map(o => ({ obj: o }));
