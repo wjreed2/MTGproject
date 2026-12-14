@@ -53,7 +53,10 @@ row('Shell of the Last Kappa: {3}, {T}, sacrifice: one spell from among cards ex
 
 row('the reading check: a play permission over cards no earlier effect named is words:play_from_zone; the exiled_with reading is not', (H, a, d, e, L0) => {
   const gap = n => L.useGaps(H.def ? H.def(n) : H.find(a + ':' + n).def).some(x => x.part === 'words:play_from_zone');
-  check(L0 + ": Kayla's Music Box ({T}: play cards you own exiled with it) is flagged", gap("Kayla's Music Box"), null);
+  // (T257: Kayla's Music Box is now read as a permission on its own exiled cards, played in sim-part-t257-test.js; the detector's
+  // still-flagged case there is Quintorius, Loremaster)
+  { const k = (H.def("Kayla's Music Box").abilities || []).flatMap(x => x.effects || []).find(x => x.op === 'play_from_zone');
+    check(L0 + ": Kayla's Music Box ({T}: play cards you own exiled with it) reads exiled_with, own cards, this turn, and is not flagged", k && k.rd.form === 'exiled_with' && k.rd.ownOnly && k.rd.dur === 'turn' && !gap("Kayla's Music Box"), k && k.rd); }
   check(L0 + ': Jeleva is not flagged', !gap("Jeleva, Nephalia's Scourge"), null);
   check(L0 + ': Shell of the Last Kappa is not flagged', !gap('Shell of the Last Kappa'), null);
   check(L0 + ': Divination (no permission) is not flagged', !gap('Divination'), null);

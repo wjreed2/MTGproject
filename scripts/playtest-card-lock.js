@@ -380,7 +380,8 @@ function lastPoolGaps(def) {
     for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a, prev.slice());
     if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o), a, prev.slice());
     prev.push(e.op); } };
-  for (const a of (def && def.abilities) || []) { if (!a || a.kind === 'mana' || /\bexile\b/i.test(JSON.stringify(a.cost || '') + ' ' + (a.kind === 'activated' ? String(a.text || '').split(':')[0] : ''))) continue; walk(a.effects, a, []); }
+  // (T257: a double-faced card's back face too: Cosmium Catalyst, Dragon-Kami's Egg were missed)
+  for (const a of [].concat((def && def.abilities) || [], (def && def.backDef && def.backDef !== def && def.backDef.abilities) || [])) { if (!a || a.kind === 'mana' || /\bexile\b/i.test(JSON.stringify(a.cost || '') + ' ' + (a.kind === 'activated' ? String(a.text || '').split(':')[0] : ''))) continue; walk(a.effects, a, []); }
   return out;
 }
 // D12 (DET3, D4b audit: Flaring Pain): effects.js restriction() plays a spell's restriction by rd.form and records a gap for
