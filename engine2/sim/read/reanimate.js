@@ -104,6 +104,11 @@ function read(e, a, def, cl) {
   words = wd;
   const rd = { key, own, words, form: null, gy: true };
   e.rd = rd;
+  // T224: "Put all commanders you own from the command zone and from your graveyard into your hand" (Campfire), filed as one
+  // record per zone (zone_from 'command' / 'graveyard'): each moves the commanders its owner has in that zone (903.9 asks nothing:
+  // effects.js gyReturn passes commanderChoice so the move to the hand stands)
+  if (e.op === 'return_from_gy' && /^put all commanders you own from the command zone and from your graveyard into your hand$/.test(words) && (e.zone_from === 'command' || e.zone_from === 'graveyard') && e.zone_to === 'hand') {
+    Object.assign(rd, { form: 'commanders', zone: e.zone_from, to: 'hand' }); return rd; }
   classify(e, rd, words, lc(a && a.text), def, a);
   return rd;
 }

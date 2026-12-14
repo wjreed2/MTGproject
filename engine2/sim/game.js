@@ -739,7 +739,7 @@ class Game {
         if (e.op === 'cant_lose') { if (e.rd && e.rd.unread) this.skip(d.name, "can't lose the game not read: " + String(e.rd.unread).slice(0, 80)); continue; }   // read/cant_lose.js: Table#cantLose / #cantWin; Worship's floor: prevent.js
         // T100: "This creature enters with X +1/+1 counters on it" (Hangarback Walker): Game#move puts them as it enters (the same test)
         if (e.op === 'put_counter' && (rec.a.effects || []).every(x => x.op === 'put_counter' && RPC.read(x, rec.a, d, 'static').form === 'enters_with' && !RPC.read(x, rec.a, d, 'static').unread)) continue;
-        if ((!STATIC_OPS.has(e.op) || (e.op === 'set_pt' && !(e.rd && e.rd.form))) && !(e.op === 'skip_step' && e.rd && e.rd.form === 'static')) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));   // the draw step skip is read in the draw step
+        if ((!STATIC_OPS.has(e.op) || (e.op === 'set_pt' && !(e.rd && e.rd.form))) && !(e.op === 'skip_step' && e.rd && e.rd.form === 'static') && !(e.op === 'surveil' && e.rd && e.rd.form === 'more')) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));   // the draw step skip is read in the draw step
         else if (e.op === 'pump' && (PUMP.of(e, rec.a.text).unread || PUMP.of(e, rec.a.text).double || PUMP.of(e, rec.a.text).switch || PUMP.of(e, rec.a.text).colour)) this.skip(d.name, 'static pump not read: ' + (e.text || rec.a.text || '').slice(0, 80));
         else if (e.op === 'pump' && PUMP.of(e, rec.a.text).amount && !PUMP.of(e, rec.a.text).xs && F.quantity(this, PUMP.of(e, rec.a.text).n || e.n, { src: obj }, null) == null) this.skip(d.name, 'static pump with a formula: ' + ((e.n && e.n.formula) || '').slice(0, 80));
       }
@@ -1275,7 +1275,7 @@ class Game {
     if (from === 'battlefield') {
       if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
       for (const o of this.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = this.turnKey; o.lastHostEntry = obj.bfEntries || 0; }
-      if (obj.frontDef) { backLeft = obj.def; obj.def = obj.frontDef; obj.frontDef = null; } obj.cloneUntil = null; obj.flipped = false;       // a double-faced card is its front face everywhere else
+      if (obj.frontDef) { backLeft = obj.def; obj.def = obj.frontDef; obj.frontDef = null; } obj.cloneUntil = null; obj.copyFx = null; obj.copyUnder = null; obj.flipped = false;       // a double-faced card is its front face everywhere else
       if (obj.def.formBase) obj.def = obj.def.formBase;                                               // bestowed / prototyped: the card's own characteristics elsewhere (718.4)
       obj.cloneOf = null;
       obj.level = 0; obj.wasCast = false; obj.sneakPaid = false; obj.castFromHand = false; obj.crewedKey = null; obj.unlocked = false;
@@ -1453,7 +1453,7 @@ class Game {
       // (P25b) the rest of the exception (707.9b): card types in addition, keywords, and "it enters with an additional counter
       // if it's a creature / planeswalker" (Spark Double); "enter tapped as a copy" (Callidus Assassin)
       if (k.addTypes) { const d0 = obj.def, key = '_plusT' + k.addTypes.join('_'); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { types: new Set([...d0.types, ...k.addTypes]), isCreature: d0.types.has('creature') || k.addTypes.includes('creature'), isArtifact: d0.types.has('artifact') || k.addTypes.includes('artifact'), isPermanent: true })); }
-      if (k.kw && k.kw.some(w => w !== 'haste' && !obj.def.keywords.has(w))) { const d0 = obj.def, key = '_kw' + k.kw.join('_'); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { keywords: new Map([...d0.keywords, ...k.kw.map(w => [w, null])]) })); }
+      if (k.kw && k.kw.some(w => w !== 'haste' && !obj.def.keywords.has(w))) { const d0 = obj.def, key = '_kw' + k.kw.join('_'); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { keywords: new Map([...d0.keywords, ...k.kw.map(w => [w, null])]) }, k.kw.includes('changeling') ? { changeling: true, subLc: require('./cards').everyType(d0.subLc || []) } : {})); }   // T230: "except it has changeling" (702.73a)
       if (k.counters) for (const c of k.counters) if (c.when === 'creature' ? obj.def.types.has('creature') : obj.def.types.has(c.when)) { opts = Object.assign({}, opts, { putCounters: Object.assign({}, opts.putCounters || {}, { [c.kind]: ((opts.putCounters || {})[c.kind] || 0) + 1 }) }); }
       if (k.tapped) opts = Object.assign({}, opts, { tapped: true });
       // T178: "except it has vanishing 3 if that creature doesn't have vanishing" (Flesh Duplicate): the keyword, its triggers
@@ -9189,6 +9189,7 @@ class Game {
     if (this.youShroud === 'next') this.youShroud = null;
     for (const o of this.bf) this.expireMods(o, m => m.until === 'next_turn' && (!m.by || m.by === this));
     LAY.endNextTurn(this);
+    require('./copy-fx').endNextTurn(this);                       // T234: "becomes a copy … until your next turn" (Shapesharer)
     for (const p of this.livingOpps ? this.livingOpps() : []) for (const o of (p.game && p.game.bf) || []) if (o.mods && o.mods.some(m => m.until === 'next_turn' && m.by === this)) { this.expireMods(o, m => m.until === 'next_turn' && m.by === this); (o.home || this).dirty(); }
     this.dirty();
   }
@@ -9201,7 +9202,8 @@ class Game {
     if (!this.over) {
       this.cleanupHand();
       this.sacLateFlash();
-      for (const o of this.bf) { if (!keepsDamage(o)) o.damage = 0; this.expireMods(o, m => m.until === 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; } }
+      for (const o of this.bf) { if (!keepsDamage(o)) o.damage = 0; this.expireMods(o, m => m.until === 'eot'); }
+      require('./copy-fx').endTurn(this);                         // T234: a copy until end of turn (Cursed Mirror; 707.2 with a duration)
       LAY.endTurn(this);                                           // "until end of turn" shapes end with the turn (514.2)
       for (const o of this.you.exile.slice()) if (o.playableUntil && o.playableUntil <= this.turnSeq) o.playableUntil = 0;
       this.dirty(); this.flush();
@@ -9288,7 +9290,7 @@ class Game {
     }
     this.phaseQ = null;
     if (!this.over) {
-      this._phase('end'); this.emit('end_step'); this.flush();
+      this._phase('end'); require('./copy-fx').endStep(this); this.emit('end_step'); this.flush();   // (T234: a copy "until the next end step" ends as it begins)
       if (this.you.monarch && !this.over) { this.note('    monarch: draw a card'); this.draw(1); this.flush(); }
       this.runAt(this.endStep);
       this.flush();

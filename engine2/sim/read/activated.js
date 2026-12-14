@@ -343,6 +343,10 @@ function readWith(a, line, selfName) {
   // T54: power-up's reminder (702.191: "Activate each power-up ability only once. Reduce the cost by its mana cost if it entered
   // this turn") filed as a cost: it is the keyword's own rule, read as rd.powerup below (Game#activatable / #activate)
   if (/^power-up\s*[—-]/i.test(String(a.text || '').trim()) && /^(?:power-up:\s*)?activate (?:each power-up ability )?only once[.;]\s*(?:reduce the cost|costs? (?:reduced|less)) by (?:its|his|her|their|this creature's) mana cost if (?:it|he|she|they) entered this turn\.?$/i.test(other)) other = '';
+  // T236: the data files an "Activate only …" sentence as a cost (Sliver Hive, Stella Lee): when the printed line holds that
+  // sentence after its colon, timing() below reads it from the line (rd.t, conds), so it is no cost to pay
+  if (/^activate (?:this ability )?only\b[^.]*\.?$/i.test(other)) { const ln = String(line || a.text || ''), at = ln.indexOf(':');
+    if (at >= 0 && ln.slice(at).toLowerCase().includes(other.toLowerCase().replace(/\.$/, ''))) other = ''; }
   const nm = String(selfName || '').toLowerCase(), first = nm.split(',')[0].trim();
   if (other) {
     rd.elsewhere = elsewhereOf(a, other);

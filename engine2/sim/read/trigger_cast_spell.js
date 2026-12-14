@@ -58,7 +58,7 @@ function names(def) {
   const out = new Set();
   for (const n of [def && def.name, def && def.frontName, def && def.faceName].concat(String((def && def.name) || '').split(' // '))) {
     if (!n) continue; const l = lc(n).trim(); if (!l) continue;
-    out.add(l); out.add(l.split(',')[0].trim());
+    out.add(l); out.add(l.split(',')[0].trim()); out.add(l.split(' of ')[0].trim());   // T236: "Hraesvelgr" (Hraesvelgr of the First Brood), as trigger_etb.js
   }
   return [...out].filter(x => x.length > 2).sort((a, b) => b.length - a.length);
 }

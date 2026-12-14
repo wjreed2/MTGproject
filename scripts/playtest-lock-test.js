@@ -712,9 +712,9 @@ console.log('reading check');
   const mk = (name, kw, text, op, own) => { const a = { kind: 'static', text, effects: [{ op, text: own, n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }] }; return { name, keywords: new Map([[kw, null]]), text, abilities: [a], statics: [{ a }] }; };
   const odd = mk('Test Morality', 'mill', 'Exchange your graveyard and library. Then mill a card.', 'mill', 'exchange your graveyard and library');
   const plain = mk('Test Note', 'mill', 'Mill two cards, then draw a card.', 'mill', 'mill two cards');
-  const sOdd = mk('Test Owl', 'scry', 'Look at the top four cards of your library, then put them back in any order.', 'scry', 'look at the top four cards of your library, then put them back in any order');
+  const sOdd = mk('Test Owl', 'scry', 'Look at the top four cards of target player\'s library, then exchange them with your hand.', 'scry', 'look at the top four cards of target player\'s library, then exchange them with your hand');
   const sPlain = mk('Test Opt', 'scry', 'Scry 2.', 'scry', 'scry 2');
-  const vOdd = mk('Test Lantern', 'surveil', 'You may look at an additional two cards each time you surveil.', 'surveil', 'you may look at an additional two cards each time you surveil');
+  const vOdd = mk('Test Lantern', 'surveil', 'Each opponent may look at an additional two cards each time you surveil.', 'surveil', 'each opponent may look at an additional two cards each time you surveil');
   const vPlain = mk('Test Consider', 'surveil', 'Surveil 2.', 'surveil', 'surveil 2');
   for (const [o, p, k] of [[odd, plain, 'mill'], [sOdd, sPlain, 'scry'], [vOdd, vPlain, 'surveil']]) {
     check(`${k}: an unread wording is words:keyword:${k}`, L.partsOf(o).has('words:keyword:' + k) && L.partsOf(o).has('keyword:' + k), [...L.partsOf(o)]);
