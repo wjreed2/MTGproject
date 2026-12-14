@@ -64,7 +64,17 @@ const GRANT_READ = new Set([
 const ALIAS = { "can't be blocked": 'unblockable', 'cant be blocked': 'unblockable' };
 
 const norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
-const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condition' ? 'permanent' : e.duration === 'until_your_next_turn' ? 'next_turn' : 'eot');
+const untilOf = (e, a) => (e.duration === 'permanent' || e.duration === 'while_condition' || lasting(e, a) ? 'permanent' : e.duration === 'until_your_next_turn' ? 'next_turn' : 'eot');
+// T286 (611.2a): a continuous effect from a resolving spell or ability that names no duration lasts indefinitely. The data
+// leaves e.duration off both for "until end of turn" it missed and for none at all, so the ability's own words decide: no
+// duration words outside its quotation marks (a quoted ability's words are its own) = for good ("It gains haste. Sacrifice it
+// at the beginning of the next end step", Figure of Destiny's "becomes an 8/8 … with flying and first strike"). An as-enters
+// replacement's keyword is the permanent's for good too ("it enters with two +1/+1 counters on it and with first strike",
+// Cetavolver; 614.1c).
+const ONE_SHOT = new Set(['spell', 'activated', 'triggered', 'replacement']);
+const DURATION_WORDS = /\buntil\b|\bthis turn\b|\bas long as\b|\bduring\b|\b(?:this|that) combat\b|\bend of (?:turn|combat)\b/i;
+const outsideQuotes = t => String(t || '').split('"').filter((x, i) => i % 2 === 0).join(' ');
+function lasting(e, a) { return !!(e && !e.duration && a && ONE_SHOT.has(a.kind) && !DURATION_WORDS.test(outsideQuotes(a.text)) && !DURATION_WORDS.test(outsideQuotes(e.text))); }
 
 /** "from black and from green" / "from the color of your choice" … → { prot } | { protChoose } | null (unread). */
 function protQuality(words) {
@@ -112,7 +122,7 @@ function read(e, a, def) {
   // the data may name the quality inside the keyword ("protection from white": Strength of Lunacy): keyword + parameter
   const pq = /^protection (from .+)$/i.exec(norm(e.keyword)) && !norm(e.keyword_param) ? /^protection (from .+)$/i.exec(norm(e.keyword)) : null;
   const raw = pq ? 'protection' : norm(e.keyword).toLowerCase();
-  const rd = { kw: ALIAS[raw] || raw, until: untilOf(e), form: 'plain' };
+  const rd = { kw: ALIAS[raw] || raw, until: untilOf(e, a), form: 'plain' };
   const param = pq ? pq[1] : norm(e.keyword_param);
   const who = e.target && e.target.who, f = e.target && e.target.object;
   // "Enchanted creature loses all abilities and is a …" (Witness Protection) filed here with no keyword: the change of what the
@@ -614,4 +624,4 @@ function parse(def) {
   for (const a of def.abilities || []) if (a && a.effects) walk(a.effects, a, def);
 }
 
-module.exports = { SPELL_GAINS, parse, read, protQuality, GRANT_READ };
+module.exports = { SPELL_GAINS, parse, read, protQuality, GRANT_READ, lasting };

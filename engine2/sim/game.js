@@ -1400,6 +1400,7 @@ class Game {
       } });
     }
     if (comeback && obj.zone === 'graveyard') this._queueComeback(obj, comeback, this, obj);
+    if (from === 'stack' && to !== 'battlefield') obj.spellGain = null;   // T292: a grant held for the permanent this spell would become (effects.js spellHold)
     if (from === 'graveyard') obj.gyLeft = (obj.gyLeft || 0) + 1;   // K1: a card that left the graveyard is a new object (400.7)
     if (riderNow) effects.run(riderNow.h, riderNow.k.riderEffects, { src: riderNow.by, abilityText: riderNow.k.riderText });   // T92: Kalitas's token, with the exile (614.1a)
     return true;
@@ -1423,6 +1424,8 @@ class Game {
     this.queue.push({ src, rec: COMEBACK_REC, evt: { obj: src, ck, h, card, gyLeft: card.gyLeft || 0, controller: 'you', event: 'dies' } });
   }
   _entered(obj, opts) {
+    // T292: grants given to this permanent while it was a spell (effects.js spellHold), from that stay on the stack only
+    if (obj.spellGain) { const fs = obj.spellGain; obj.spellGain = null; if (opts && opts.from === 'stack') for (const f of fs) f(obj); }
     obj.blankLeftTs = null;
     obj.ts = BLANK.stamp(this);                                             // 613.7: its timestamp (read by blank.js: what it gives others, before or after)
     this.exercise(obj.def);
@@ -3617,10 +3620,11 @@ class Game {
     // Triggers an Equipment, Aura or lord gives a creature in quotation marks: they are the creature's own.
     // "Whenever you gain life" / "whenever you cast a spell that shares a creature type with this creature",
     // given to creatures: each creature that has it triggers.
-    if (evt.controller === 'you') {
+    if (evt.controller === 'you' || (event === 'cast_spell' && evt.controller === 'opp')) {   // (T282: a granted "whenever an opponent casts")
       const gts = this.grants('grantTriggers');
       for (const k of gts) {
         if (!k.holder || k.event !== event || k.src.neutered) continue;
+        if (evt.controller === 'opp' && !k.cast) continue;
         if (evt.copy && !CS.hearsCopy(k.rec, k.src.def)) continue;
         const holders = k.attached ? (k.src.attachedTo && k.src.attachedTo.zone === 'battlefield' && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(k.g || this, k.filter, o, k.src));
         for (const h of holders) {
@@ -3649,6 +3653,18 @@ class Game {
       for (const o of this.bf) if (o.gained && o.gained.length) for (const k of o.gained) {
         if (k.event !== event || k.entry !== (o.bfEntries || 0) || (k.ts && this.lostSince(o, k.ts))) continue;
         if (!(k.until == null || k.until === now || (k.until.by && (k.until.by.turnSeq || 0) === k.until.seq))) continue;
+        this.queue.push({ src: o, rec: k.rec, evt });
+      }
+    }
+    // T282: a cast trigger a permanent gained from an effect (Great Hall of the Biblioplex's "becomes … with 'Whenever you cast
+    // …'"): its controller's casts, read with that permanent as the source (read/trigger_cast_spell.js)
+    if (event === 'cast_spell' && evt.controller === 'you') {
+      const now = this.table ? this.table.turnId() : this.turnKey;
+      for (const o of this.bf) if (o.gained && o.gained.length) for (const k of o.gained) {
+        if (!k.cast || k.event !== event || k.entry !== (o.bfEntries || 0) || (k.ts && this.lostSince(o, k.ts))) continue;
+        if (!(k.until == null || k.until === now || (k.until.by && (k.until.by.turnSeq || 0) === k.until.seq))) continue;
+        if (evt.copy && !CS.hearsCopy(k.rec, o.def)) continue;
+        if (!CS.fits(this, CS.read(k.rec, o.def), evt, o, F)) continue;
         this.queue.push({ src: o, rec: k.rec, evt });
       }
     }
@@ -9785,7 +9801,7 @@ function spendOnly(sp, src) {
       const a = o.abilityOf, r = o.rec;
       // T8: "activate an equip ability" (Freya Crescent), "costs that contain {X}" (Elementalist's Palette): the ability itself
       // decides, so a payment that does not name it ({ abilityOf } alone) is not one of them
-      return sp.ability.some(n => n.equip ? !!(r && r.a && RA.read(r.a, a.def).equip) : n.xAbility ? !!(r && r.a && /\{x\}/i.test(String((r.a.cost && r.a.cost.mana) || '')))
+      return sp.ability.some(n => n.levelUp ? !!(r && r.levelUp) : n.equip ? !!(r && r.a && RA.read(r.a, a.def).equip) : n.xAbility ? !!(r && r.a && /\{x\}/i.test(String((r.a.cost && r.a.cost.mana) || '')))
         : n.any && !n.chosen && !n.colorless && !n.types.length && !n.subs.length ? true : fits(g, a.def, n, a.zone === 'battlefield' ? a : null));
     }
     if (!o || !o.def) return false;

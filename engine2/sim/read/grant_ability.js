@@ -172,7 +172,9 @@ function structured(a, e, f, def) {
     if (gr.event === 'cast_spell') {
       const rec = { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: Object.assign({ event: 'cast_spell', controller_scope: 'you' }, once ? { once_each_turn: true } : {}, yourTurn ? { your_turn: true } : {}), effects: sub, text: quoted(e.text || a.text) } };
       const rc = require('./trigger_cast_spell').read(rec, def);
-      if (rc.unread || rc.self || rc.kw || rc.alias || rc.copyWatch || rc.pair || rc.who !== 'you') return null;
+      // (T282: "Whenever an opponent casts a spell, …" (Thundering Mightmare, Hunting Grounds): heard from the forwarded cast,
+      // controller 'opp'; CS.fits decides whose cast it was)
+      if (rc.unread || rc.self || rc.kw || rc.alias || rc.copyWatch || rc.pair || (rc.who !== 'you' && rc.who !== 'opp')) return null;
       return { kind: 'grant_trigger', filter, attached, event: 'cast_spell', holder: true, cast: true, condition: cond, rec };
     }
     // T52: "Whenever you draw a card, this creature gets +1/+1 and gains flying until end of turn" (Diviner's Wand): each card
@@ -400,7 +402,10 @@ function staticOf(a, e, def) {
   // for creature spells up to that mana value, any player, only while that table rule holds and only for a spell cast that way
   { const al = /^any player may cast creature spells with mana value (\d+) or less without paying their mana costs and as though they had flash\.?$/.exec(lc(a.text).trim());
     if (al && /^as though they had flash$/.test(lc(e.text).trim())) return { kind: 'cast_flash', spellTypes: ['creature'], anyPlayer: true, firstEachTurn: false, mvMax: +al[1], withLock: 'aluren' }; }
-  if (/as though (it|they) had flash|any time you could cast an instant|can block an additional creature|have "?ward|has "?ward/.test(text) && !/\bemblem with '/.test(text)) return { kind: 'moot' };   // (T244: not an emblem a granted loyalty ability gives, Teferi's Talent)
+  // (T282: a mana ability granted beside the ward in one sentence, 'has ward {2} and "{T}: Add …"' (Leyline Immersion): the ward
+  // is the ward reader's; the quoted mana ability is this grant's own, read below)
+  const wardBeside = e.granted && e.granted.kind === 'mana' && !/\bward\b/.test(lc(e.text));
+  if ((/as though (it|they) had flash|any time you could cast an instant|can block an additional creature/.test(text) || (!wardBeside && /have "?ward|has "?ward/.test(text))) && !/\bemblem with '/.test(text)) return { kind: 'moot' };   // (T244: not an emblem a granted loyalty ability gives, Teferi's Talent)
   if (/nontoken creatures you control are forest lands in addition/.test(text)) return { kind: 'creature_forests' };   // Ashaya
   m = /each land is an? (plains|island|swamp|mountain|forest) in addition/.exec(text);
   if (m) return { kind: 'land_type', unit: { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }[m[1]] };
@@ -503,6 +508,8 @@ function groupStatic(words) {
 }
 const DMG_HEARD = new Set(['deal_combat_damage', 'deals_damage', 'dealt_damage']);
 const TEXT_HEARD = new Set(['etb', 'dies', 'ltb', 'put_into_graveyard']);
+// T286 (611.2a): kw_now / static_now given by a one-shot ability that names no duration hold for good (rd.lasting)
+const lastingOf = (e, a) => (require('./grant_keyword').lasting(e, a) ? { lasting: true } : {});
 const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condition' ? 'permanent' : e.duration === 'until_your_next_turn' ? 'next_turn' : 'eot');
 // T18: Teferi, Temporal Archmage's emblem (Game#instantLoyalty; live/legal.js offers loyalty abilities at instant speed)
 const INSTANT_LOYALTY = /^you may activate loyalty abilities of planeswalkers you control on any player'?s turn any time you could cast an instant\.?$/i;
@@ -575,12 +582,13 @@ function formOf(a, e, def) {
   // Game#combatPower, Table#blockLimit): "can attack this turn as though it didn't have defender" (Walking Wall), "assigns
   // combat damage equal to its toughness rather than its power" (Bill the Pony), "can block any number of creatures" /
   // "… up to two additional creatures this turn" (Give No Ground, Yare).
-  { const ks = combatKws(text); if (ks && !(gr && gr.kind !== 'static') && untilOf(e) === 'eot' && !e.condition) return { form: 'kw_now', kws: ks }; }
+  { const ks = combatKws(text); if (ks && !(gr && gr.kind !== 'static') && untilOf(e) === 'eot' && !e.condition) return Object.assign({ form: 'kw_now', kws: ks }, lastingOf(e, a)); }
   // T52: "This creature loses <keyword> until end of turn" (Tidewater Minion, Shoal Serpent: an activated or triggered ability
   // of the permanent itself, 702.3 defender among them): the keyword is gone until the turn ends (a loseKw mod, applied after
   // every gain), the permanent's own only
-  { const lm = /^(?:this creature|it) loses ([a-z ]+?) until end of turn\.?$/.exec(lc(text).trim());
-    if (lm && (!obj || (obj.or_self && !obj.types && !obj.text)) && !e.condition && !gr && require('../cards').KEYWORDS_MODELLED.has(lm[1])) return { form: 'lose_self', kws: [lm[1]] }; }
+  // T292 (611.2a): with no duration words in the ability ("This creature loses defender."), for good (rd.lasting)
+  { const lm = /^(?:this creature|it) loses ([a-z ]+?)( until end of turn)?\.?$/.exec(lc(text).trim());
+    if (lm && (lm[2] || require('./grant_keyword').lasting(e, a)) && (!obj || (obj.or_self && !obj.types && !obj.text)) && !e.condition && !gr && require('../cards').KEYWORDS_MODELLED.has(lm[1])) return Object.assign({ form: 'lose_self', kws: [lm[1]] }, lm[2] ? {} : { lasting: true }); }
   // 'You get an emblem with "…"' (114.1): the quoted ability is the emblem's, an object in the command zone for the rest of
   // the game. Read: the two the kernel reads from the emblem's words, and a static ability whose effects are pumps and
   // keyword grants over a group ("Creatures you control get +2/+2 and have flying"): the emblem is a standing source.
@@ -646,9 +654,12 @@ function formOf(a, e, def) {
   if (/^(then )?goad (target|each|all|up to|that|it\b|them\b)/i.test(text.trim())) return { form: 'goad' };
   // T32: 'becomes … with "During your turn, this creature has first strike."' (Restless Spire): keyword grants that hold during its
   // controller's turn only (Game#addMod yourTurn, Game#chars)
-  if (gr && gr.kind === 'static' && sub.length && sub.every(x => x.op === 'grant_keyword' && x.keyword && x.condition && /^during your turn$/i.test(String(x.condition.text || '').trim())) && /^during your turn, (?:this creature|it) has [a-z ,]+\.?$/i.test(text.trim()) && untilOf(e) === 'eot' && !e.condition && obj && obj.or_self) return { form: 'static_now', yourTurn: true };
-  if (gr && gr.kind === 'static' && sub.length && sub.every(x => (x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword) || restrictionKeywords(x, { text })) && !sub.some(x => x.condition)) return untilOf(e) === 'eot' && !e.condition && !/ and each other /i.test(String((obj && obj.text) || '')) ? { form: 'static_now' } : null;   // for good, or "unless …": not read
+  if (gr && gr.kind === 'static' && sub.length && sub.every(x => x.op === 'grant_keyword' && x.keyword && x.condition && /^during your turn$/i.test(String(x.condition.text || '').trim())) && /^during your turn, (?:this creature|it) has [a-z ,]+\.?$/i.test(text.trim()) && untilOf(e) === 'eot' && !e.condition && obj && obj.or_self) return Object.assign({ form: 'static_now', yourTurn: true }, lastingOf(e, a));
+  if (gr && gr.kind === 'static' && sub.length && sub.every(x => (x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword) || restrictionKeywords(x, { text })) && !sub.some(x => x.condition)) return untilOf(e) === 'eot' && !e.condition && !/ and each other /i.test(String((obj && obj.text) || '')) ? Object.assign({ form: 'static_now' }, lastingOf(e, a)) : null;   // for good, or "unless …": not read
   const until = untilOf(e);
+  // T286 (611.2a): a one-shot grant whose ability names no duration lasts indefinitely (read/grant_keyword.js lasting); the
+  // forms below that hold an ability on a permanent (obj.gained / gainedActs / gainedMana / exileInstead) take it for good
+  const held = until === 'eot' && require('./grant_keyword').lasting(e, a) ? 'permanent' : until;
   { const m = /^whenever a creature you control (?:with power (\d+) or less )?deals combat damage to a player, .+$/i.exec(text.trim());
     if (m && gr && gr.kind === 'triggered' && gr.event === 'deal_combat_damage' && sub.length && until === 'eot') return { form: 'player_trigger', maxPower: m[1] != null ? +m[1] : null, until }; }
   // A granted replacement 'It gains "If this creature would leave the battlefield, exile it instead of putting it anywhere
@@ -661,12 +672,13 @@ function formOf(a, e, def) {
     const host = !obj ? null : obj.or_self && !(e.target && e.target.n_targets) ? 'self'
       : /^(?:it|that (?:creature|card|permanent|land)|the returned (?:creature|card|permanent|land)(?: card)?|the (?:land|creature|permanent|card) put onto the battlefield(?: this way)?)$/.test(ot0) ? 'that'
       : (e.target && e.target.n_targets) || /\btarget\b/.test(ot0) ? 'target' : null;
-    if (lm && host) return { form: 'leave_exile', die: lm[1] === 'die', until: untilOf(e), hostIs: host, targeted: host === 'target' };
+    if (lm && host) return { form: 'leave_exile', die: lm[1] === 'die', until: held, hostIs: host, targeted: host === 'target' };
   }
   // Who gets it: the words outside the quotation marks (a "target" inside them is the granted ability's own).
   const ot = String((obj && obj.text) || '').trim();
   const outside = at.split('"')[0];
-  const hostIs = /^(?:it|that [a-z]+)$/i.test(ot) ? 'that' : obj && obj.or_self && !(e.target && e.target.n_targets) ? 'self' : obj && obj.all ? 'each' : 'target';
+  const hostIs = /^(?:it|that [a-z]+|the returned (?:creature|card|permanent|land|artifact)(?: card)?|the (?:land|creature|permanent|card|artifact) put onto the battlefield(?: this way)?)$/i.test(ot) ? 'that'   // T292: "the returned creature" (Carnage) is the permanent the effect before it handled, as leave_exile reads it
+    : obj && obj.or_self && !(e.target && e.target.n_targets) ? 'self' : obj && obj.all ? 'each' : 'target';
   const targeted = hostIs === 'target' && (!!(e.target && e.target.n_targets) || /\btarget\b/i.test(ot) || /\btarget\b/i.test(outside));
   // "Until end of turn, whenever you cast a spell, copy it" (Jace Reawakened), "Whenever a creature you control enters this
   // turn, …" (First Day of Class), "+1: Until your next turn, whenever …": a trigger of the player for a while, kept as a
@@ -710,8 +722,21 @@ function formOf(a, e, def) {
   if (gr && gr.kind === 'triggered' && gr.event && sub.length) {
     const qt = lc(quoted(text));
     // about the permanent that has it; or about its controller's own step, on the permanent the effect before it handled
-    if (OBJECT_EVENTS[gr.event] && aboutHolder(qt, def)) return { form: 'trigger', event: gr.event, until, hostIs, targeted };
-    if ((gr.event === 'end_step' || gr.event === 'upkeep') && hostIs === 'that' && /^at the beginning of your (end step|upkeep), /.test(qt)) return { form: 'trigger', event: gr.event, until, hostIs, targeted, step: true };
+    if (OBJECT_EVENTS[gr.event] && aboutHolder(qt, def)) return { form: 'trigger', event: gr.event, until: held, hostIs, targeted };
+    if ((gr.event === 'end_step' || gr.event === 'upkeep') && hostIs === 'that' && /^at the beginning of your (end step|upkeep), /.test(qt)) return { form: 'trigger', event: gr.event, until: held, hostIs, targeted, step: true };
+    // T282: "… it becomes a 2/4 Wizard creature with 'Whenever you cast an instant or sorcery spell, this creature gets +1/+0 …'"
+    // (a granted cast trigger given by an effect): the player's cast, heard by the permanent that has it (obj.gained, Game#_emit);
+    // the head is read/trigger_cast_spell.js's with the holder as the source, the same reading the standing grant takes
+    if (gr.event === 'cast_spell' && /^whenever you cast /.test(qt)) {
+      const rc = require('./trigger_cast_spell').read({ a: { trigger: { event: 'cast_spell', controller_scope: 'you' }, effects: sub, text: quoted(text) } }, def);
+      if (!rc.unread && !rc.self && !rc.kw && !rc.alias && !rc.copyWatch && !rc.pair && rc.who === 'you' && !sub.some(x => x.condition)) {
+        // the duration is the granting words' (611.2a: an effect from a resolving ability with none lasts indefinitely); the data
+        // leaves e.duration off both ways, so a grant with no duration words outside the quotation marks is for good
+        // (T286: the general rule, held)
+        const u2 = e.duration || /\b(?:until end of turn|this turn|until your next turn)\b/i.test(lc(at).split('"')[0]) ? until : 'permanent';
+        return { form: 'trigger', event: 'cast_spell', cast: true, until: held === 'permanent' ? held : u2, hostIs, targeted };
+      }
+    }
     return null;
   }
   if (gr && (gr.kind === 'mana' || gr.kind === 'activated') && sub.length && obj && obj.or_self && until === 'permanent') {
@@ -730,7 +755,7 @@ function formOf(a, e, def) {
     const ab = abilityOf(gr, sub, text, 'mana');
     // ("Sacrifice this land: Add {B}", Rain of Filth: Game#sources keeps a sacrifice option apart from the land's own tap
     // (never merged into one tap: the planner sacrifices it, oneShot) and offers it tapped or not)
-    if (ab && ab.cost && Object.keys(ab.cost).length && (!ab.cost.sacrifice || sacThis(ab, text))) return { form: 'mana_group', a: ab, until };
+    if (ab && ab.cost && Object.keys(ab.cost).length && (!ab.cost.sacrifice || sacThis(ab, text))) return { form: 'mana_group', a: ab, until: held };
   }
   // 'Target land gains "{T}: Add {G}{G}{G}" until end of turn' (Glorious Sunrise): the same mana ability on the permanent
   // the effect targeted (or the one the effect before it handled), while the grant lasts; no sacrifice cost (as above)
@@ -743,7 +768,7 @@ function formOf(a, e, def) {
     if (ab && ab.cost && Object.keys(ab.cost).length && (!ab.cost.sacrifice || sacThis(ab, text))) {
       // (the duration is this effect's, not a true / false: effects.js run does not ask it, as read/branch.js durations marks)
       if (castExile) try { Object.defineProperty(e, 'rdCond', { value: true, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
-      return { form: 'mana_target', a: ab, until: castExile ? 'cast_exile' : until, hostIs, targeted };
+      return { form: 'mana_target', a: ab, until: castExile ? 'cast_exile' : held, hostIs, targeted };
     }
   }
   // ('Until end of turn, creatures you control gain "{T}: This creature deals 1 damage to any target."', Lightning Volley:
@@ -751,7 +776,7 @@ function formOf(a, e, def) {
   if (gr && gr.kind === 'activated' && sub.length && !sub.every(x => x.op === 'add_mana') && (hostIs !== 'each' || until !== 'permanent')) {
     const ab = abilityOf(gr, sub, text, 'activated');
     const ra = RA.read(ab, null);
-    if (ra && !ra.unread && !ra.elsewhere && ra.zone === 'battlefield') return { form: 'activated', a: ab, until, hostIs, targeted };
+    if (ra && !ra.unread && !ra.elsewhere && ra.zone === 'battlefield') return { form: 'activated', a: ab, until: held, hostIs, targeted };
   }
   return null;
 }
