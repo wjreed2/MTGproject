@@ -8578,6 +8578,9 @@ function exilePermanents(g, e, ctx, rd, f) {
   return did;
 }
 
+/** T303: "… Then create that many …" right after a step that moved a group (Vengeful Regrowth's return, Day of the Dragons'
+ *  exile all): the next step's "that many" is how many this step moved (ctx.amount); only when the next step says so. */
+function thatManyNext(ctx, n) { if (ctx && ctx.next && ctx.next.n && /^(?:up to )?that many$/i.test(String(ctx.next.n.formula || '').trim())) ctx.amount = n; }
 function removal(g, e, ctx, act) {
   let f = e.target && e.target.object;
   if (e.zone_from && e.zone_from !== 'battlefield') return false;
@@ -8677,6 +8680,7 @@ function removal(g, e, ctx, act) {
     { const LB = T || g, own = !LB.lookBack; if (own) LB.lookBack = [];       // destroyed at the same time: each sees the others go (603.10a)
       try { for (const o of victims) act(o, g.ownerOf(o)); } finally { if (own) LB.lookBack = null; } }
     ctx.removedAll = (ctx.removedAll || []).concat(victims.filter(o => o.zone !== 'battlefield'));
+    thatManyNext(ctx, victims.filter(o => o.zone !== 'battlefield').length);
     g.sba(); if (T) T.settle();
     return true;
   }
@@ -8699,6 +8703,7 @@ function removal(g, e, ctx, act) {
     { const LB = T || g, own = !LB.lookBack && e.op === 'destroy'; if (own) LB.lookBack = [];          // destroyed at the same time: each sees the others go (603.10a)
       try { for (const o of victims) act(o, g.ownerOf(o)); } finally { if (own) LB.lookBack = null; } }
     ctx.removedAll = (ctx.removedAll || []).concat(victims.filter(o => o.zone !== 'battlefield'));     // "…for each permanent destroyed this way"
+    thatManyNext(ctx, victims.filter(o => o.zone !== 'battlefield').length);
     g.sba(); if (T) T.settle();
     return victims.length > 0;
   }
@@ -10028,7 +10033,7 @@ function gyReturn(g, e, ctx) {
   }
   if (rd.to === 'battlefield') for (const o of ctx.last) if (o && ctx.src) o.raisedBy = ctx.src;   // "that creature" of the Aura that raised it (Necromancy)
   // T303 (Vengeful Regrowth: "Return up to three target land cards … Create that many …"): the step after counts the cards returned
-  if (ctx.next && ctx.next.n && /^(?:up to )?that many$/i.test(String(ctx.next.n.formula || '').trim())) ctx.amount = ctx.last.length;
+  thatManyNext(ctx, ctx.last.length);
   if (ctx.last.length) g.note(`    return ${ctx.last.map(o => o.def.name).join(', ')} → ${where}${rd.tapped ? ' tapped' : ''}${rd.to === 'battlefield' && rd.control !== 'owner' && ctx.last.some(o => o.borrowed || o.stolen) ? ' under ' + g.name + "'s control" : ''}`);
   return ctx.last.length > 0;
 }

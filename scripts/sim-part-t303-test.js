@@ -10,8 +10,9 @@
 //                    starting life total" (before: counted as permanents, 0, silently)
 //   that creature    filter.js quantity: "sacrifice another creature … X is that creature's power" with nothing to sacrifice is 0
 //                    (Disciple of Bolas) (before: the source's own power: 2 life and 2 cards for nothing, silently)
-//   that many        effects.js gyReturn: "Return up to three target land cards … Create that many …" (Vengeful Regrowth) counts
-//                    the cards returned (before: 'token count: that many' gap, no tokens)
+//   that many        effects.js thatManyNext: "Return up to three target land cards … Create that many …" (Vengeful Regrowth),
+//                    "exile all creatures you control. Then create that many 5/5 Dragons" (Day of the Dragons) count what the
+//                    step before moved (before: 'token count: that many' gap, no tokens)
 //   they control     read/amount.js tpAmong: "Target player gains X life, where X is the greatest power among creatures they
 //                    control" (Inscription of Abundance) counts the target player's creatures (before: a gap, no life)
 //   plural subject   read/pump.js plural: "Attacking creatures you control get +X/+X" filed with no 'all' (Jazal Goldmane) pumps
@@ -107,6 +108,16 @@ row('Vengeful Regrowth, one land', () => {
   H.put('me:Forest', 'graveyard');
   H.cast('me:Vengeful Regrowth');
   check('Regrowth (1): one land, one token', H.bf('me').filter(x => /^Plant Warrior/.test(x)).length === 1, H.bf('me'));
+});
+
+row('Day of the Dragons', () => {
+  const H = mk({ me: ['Day of the Dragons', 'Walking Corpse', 'Llanowar Elves'], op: ['Grizzly Bears', 'Walking Corpse'], op2: [] }, { ai: true, cards });
+  H.put('me:Walking Corpse'); H.put('me:Llanowar Elves'); H.put('op:Walking Corpse');
+  H.cast('me:Day of the Dragons');
+  const bf = H.bf('me');
+  check('Day of the Dragons: my two creatures exiled, two Dragons', bf.filter(x => x === 'Dragon').length === 2 && !bf.includes('Walking Corpse') && !bf.includes('Llanowar Elves'), bf);
+  check('Day of the Dragons: the opponent\'s creature stays', !!H.ref('op:Walking Corpse').o, H.bf('op'));
+  check('Day of the Dragons: no gap', !H.skips().length, H.skips());
 });
 
 console.log('Inscription of Abundance: target player gains X life, X = the greatest power among creatures they control');
