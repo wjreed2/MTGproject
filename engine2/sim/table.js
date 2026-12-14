@@ -277,6 +277,13 @@ class Table {
         }
         // T186: a granted "you can't lose the game and your opponents can't win the game" (read/grant_ability.js form 'cantlose'),
         // held by this permanent since it last entered the battlefield; its controller is "you"
+        // T213: an Aura or Equipment of any player attached to this permanent that grants it that static (read/grant_ability.js
+        // staticOf 'grant_cantlose'); "you" is this permanent's controller
+        for (const x of this.games) for (const k of x.grants('grantCantLose')) {
+          if (k.src.attachedTo !== o || k.src.neutered || !x.bf.includes(k.src)) continue;
+          const w = whoOf(k.cl);
+          if ((w === 'all' || (w === 'you' && h === g) || (w === 'opps' && h !== g)) && ok(k.cl)) return o;
+        }
         for (const r of o.gainedCantLose || []) {
           if (r.entry !== (o.bfEntries || 0)) continue;
           const w = whoOf(r.rd);

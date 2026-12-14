@@ -308,6 +308,20 @@ function staticOf(a, e, def) {
   // keyword's own part reads and plays it (def.keywords, cards.js KEYWORDS_MODELLED; changeling: def.changeling)
   { const kw = lc(a.text).trim().replace(/\.$/, '');
     if (!e.target && !a.applies_to && !e.text && def && def.keywords && def.keywords.has(kw) && lc(e.keyword) === kw && require('../cards').KEYWORDS_MODELLED.has(kw)) return { kind: 'own_keyword', kw }; }
+  // T213: the deck-building keyword's own line filed as a grant ("Partner—Character select", Leonardo, the Balance; 702.124):
+  // the keyword is the card's (def.keywords, cards.js KEYWORDS_MOOT: nothing to do in play)
+  { const kl = lc(a.text).replace(/\s*\([^)]*\)\s*$/, '').trim().replace(/\.$/, '');
+    if (!e.target && def && def.keywords && def.keywords.has('partner') && /^partner(?:—[a-z' ]+)?$/.test(kl) && (!e.text || lc(e.text).trim() === kl)) return { kind: 'own_keyword', kw: 'partner' }; }
+  // T213: 'Equipped creature has … "You can't lose the game and your opponents can't win the game."' (Cloudsteel Kirin, 104.3a /
+  // 104.2): the creature the card is attached to carries that static while it is attached; its controller is "you"
+  // (Table#_cantStatic asks grants('grantCantLose'))
+  if (/^(?:enchanted|equipped) creature$/.test(lc(f.text).trim()) && (e.sub || []).length && e.sub.every(x => x && (x.op === 'cant_lose' || (x.op === 'restriction' && /\bcan'?t win the game\b/i.test(String(x.text || '')))))) {
+    const cl = require('./cant_lose').readClauses(lc(quoted(e.text || '')).trim().replace(/\.$/, ''));
+    if (cl && !cl.turn && !cl.life0) {
+      for (const x of e.sub) try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+      return { kind: 'grant_cantlose', attached: true, cl: { who: cl.who, noWin: cl.noWin, life0: false } };
+    }
+  }
   // "… has all activated abilities of …": def.inherits, Game#inheritFrom / grantedAbilities / manaRecs
   { const ih = def && inheritOf(a.text, def); if (ih) return { kind: 'inherit', inherit: ih }; }
   // "You may spend mana as though it were mana of any color [to …]" (Chromatic Orrery, Agatha's Soul Cauldron): read/spend_any.js,
@@ -534,6 +548,10 @@ function formOf(a, e, def) {
   // doesn't have suspend, it gains suspend" (Delay), filed as an ability grant: the keyword grant's card_suspend (702.62b; the
   // card the counter just exiled: effects.js, Game#hasSuspend)
   if (/^it gains suspend\.?$/i.test(text.trim()) && /\bexile it with (?:\w+) time counters? on it\b/i.test(at) && (!e.condition || /^if (?:it|that card) doesn'?t have suspend$/i.test(String(e.condition.text || '').trim()))) return { form: 'card_suspend', condRead: true };   // (its "if it doesn't have suspend": the handler, Game#hasSuspend)
+  // T213: the same words with the keyword named and no words of its own: "Put N time counters on it / the exiled card. If it
+  // doesn't have suspend, it gains suspend." (Jhoira of the Ghitu, The Tenth Doctor): the card just exiled (effects.js; Jhoira's
+  // cost exile: Game#activate suspendIt)
+  if (kw === 'suspend' && !text.trim() && !gr && /\bput (?:\w+) time counters? on (?:it|the exiled card|that card)\. if (?:it|that card) doesn'?t have suspend, it gains suspend\b/i.test(at)) return { form: 'card_suspend', condRead: true };
   // T24: "Whenever you cast an instant spell from your hand, it gains rebound" (Ojer Pakpatiq, filed as an ability grant; 702.88):
   // the spell cast has rebound as it resolves (effects spellGains, Game#resolve)
   if (/^(?:it|that spell) gains rebound\.?$/i.test(text.trim()) && require('./grant_keyword').SPELL_GAINS.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim())) return { form: 'spell_gains', kw: 'rebound' };
