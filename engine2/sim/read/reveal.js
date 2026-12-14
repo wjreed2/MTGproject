@@ -265,8 +265,19 @@ function classify(e, rd, w0, at, a, def) {
   if ((m = new RegExp('^' + SUBJ_RE + ' reveals cards from the top of their library until (?:they reveal (a|an) ([a-z ,]+?) card|(a|an) ([a-z ,]+?) card is revealed)$').exec(w.replace(/ card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/, ' card')))) {
     const whose = SUBJ[m[1]];
     const d = RSL.descOf(m[3] || m[5]);
-    if (!whose || whose === 'defending' || whose === 'opp' || !d || d.any || / and |,/.test(m[3] || m[5])) return unread(w);
+    if (!whose || whose === 'opp' || !d || d.any || / and |,/.test(m[3] || m[5])) return unread(w);
     const L = listOf(a && a.effects, []), i = L.indexOf(e), took = [];
+    // T219: the cards stay revealed for the sentences after it, which say what happens to them: "Put that card onto the
+    // battlefield under your control. That player puts the rest of the revealed cards into their graveyard." (Curse of
+    // Unbinding), "The creature gets +1/+0 until end of turn for each card revealed this way. That player puts the revealed
+    // cards into their graveyard." (Trepanation Blade): read only when the LAST of them puts every revealed card left into
+    // their graveyard (read/mill.js 'looked' 'rest') and the one between is that card's move or a count of the revealed cards
+    { const wd = k => (L[k] ? clean(L[k].text || '', def).replace(/\.$/, '') : '');
+      const toGy = k => L[k] && L[k].op === 'mill' && /^that player puts the (?:rest of the )?revealed cards into their graveyard$/.test(wd(k));
+      const mid = k => L[k] && ((L[k].op === 'reanimate' && /^put that card onto the battlefield under your control$/.test(wd(k)))
+        || (L[k].op === 'pump' && /^the creature gets \+\d+\/\+\d+ until end of turn for each card revealed this way$/.test(wd(k))));
+      if (!shareRemoved && i >= 0 && (whose === 'that' || whose === 'defending') && mid(i + 1) && toGy(i + 2)) return set('until', { whose, find: { alts: d.alts }, want: 1, pub: true }); }
+    if (whose === 'defending') return unread(w);
     const restOf = s => (/^(?:then )?shuffles? (?:all other cards revealed this way|the rest|all the other revealed cards) into (?:their|its owner's) library$/.test(s) ? 'shuffle'
       : /^(?:then |and )?(?:puts? )?the rest on the bottom of their library in any order$/.test(s) ? 'bottom_any'
       : /^(?:then |and )?(?:puts? )?the rest on the bottom of their library in a random order$/.test(s) ? 'bottom_random' : null);
@@ -297,6 +308,16 @@ function classify(e, rd, w0, at, a, def) {
     if (wd(j) != null && /^(?:and |then )?exile all other cards revealed this way$/.test(wd(j))) { claim(L[j]); restTo = 'exile'; }
     else if (L[j] && L[j].op === 'exile' && !L[j].text && /\bexile all other cards revealed this way\b/.test(at)) { claim(L[j]); restTo = 'exile'; }
     return set('until', { whose: 'you', find: null, nameChosen: true, want: 1, pub: true, hitTo: to, restTo });
+  }
+  // T219: "Put target permanent you own on the bottom of your library. Reveal cards from the top of your library until you
+  // reveal a card that shares a card type with that permanent." (Reality Scramble): the permanent the tuck before it targeted,
+  // as it last existed (effects.js shareType 'removed'); the card found and the rest are the sentences after it (play_from_zone
+  // 'that', tuck 'rest')
+  if (/^reveal cards from the top of your library until you reveal a card that shares a card type with that permanent$/.test(w)) {
+    const L = listOf(a && a.effects, []), i = L.indexOf(e);
+    if (i > 0 && L[i - 1].op === 'tuck' && /^put target permanent you own on the bottom of your library$/.test(clean(L[i - 1].text || '', def).replace(/\.$/, '')))
+      return set('until', { whose: 'you', find: null, want: 1, pub: true, shareType: 'removed' });
+    return unread(w);
   }
   let share = null;
   if (/ cards? that shares a creature type with it$/.test(w)) { share = 'evt'; w = w.replace(/ that shares a creature type with it$/, ''); }

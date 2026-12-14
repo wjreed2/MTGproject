@@ -1525,7 +1525,7 @@ function ownTargets(g, e, ctx, opts) {
   if (bare) {
     // "it gets…" — the object the trigger is about, else the source itself.
     if (!f && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && ctx.evt.obj !== ctx.src && (!creatureOnly || g.isCreature(ctx.evt.obj))
-        && /\b(it|that creature|that permanent)\b/i.test(e.text || ctx.parentText || '')) return untargeted([ctx.evt.obj]);
+        && /\b(it|that creature|that permanent|the creature)\b/i.test(e.text || ctx.parentText || '')) return untargeted([ctx.evt.obj]);   // T219: "The creature gets …" (Trepanation Blade)
     // (T31: "Target creature gets +1/+1 … That creature gets an additional +4/+4 …" (Wild Might): the anaphor of a spell is what the
     // effect before it targeted, below; never the spell itself)
     if ((f || who === 'you' || who == null) && !(isAnaphor(e) && ctx.aimed && ctx.aimed.length)) return untargeted(ctx.src && ctx.src.zone === 'battlefield' && (!creatureOnly || g.isCreature(ctx.src) || (opts && opts.selfAny)) ? [ctx.src] : []);
@@ -1735,7 +1735,7 @@ function drawSeats(g, e, ctx, rd) {
     }
     case 'chosen_opponent': { const o = g.livingOpps(); if (!o.length) return []; return one(g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, o, 'draws a card') : o[0]); }
     case 'chosen_player': return one(chosenSeat(g, ctx, rd.distinct, 'draws a card'));
-    case 'target_players': return ((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp));
+    case 'target_players': return ((ctx.tpMulti && ctx.tpMulti.get(e.rdTpOf || e)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp));
   }
   return null;
 }
@@ -1861,7 +1861,7 @@ function drawOp(g, e, ctx) {
       return seats.length > 0;
     }
   }
-  if (rd.who === 'target_players' && ctx.announcing) { announceTargetPlayers(g, e, ctx, rd); return false; }
+  if (rd.who === 'target_players' && ctx.announcing) { if (!e.rdTpOf) announceTargetPlayers(g, e, ctx, rd); return false; }   // (T219: e.rdTpOf: the players the effect before chose)
   if (ctx.announcing) return false;
   let seats = drawSeats(g, e, ctx, rd);
   if (!seats) return skip(g, ctx, 'draw: who draws, ' + rd.who);
@@ -4972,6 +4972,17 @@ const OPS = {
   reanimate(g, e, ctx) {
     const rd = rdGy(e, ctx);
     if (rd && rd.wasCreature && ctx.evt && ctx.evt.obj && ctx.evt.obj.wasNonCreature) return false;   // "if it was a creature": not when it dies as the enchantment
+    // T219 (read/reanimate.js 'reveal_hit'): the card another player's reveal-until found, from their library onto the
+    // battlefield under your control (a stand-in, as a search of another library does); no card found: nothing
+    if (rd && rd.form === 'reveal_hit') {
+      if (ctx.announcing) return false;
+      const o = ctx.revealHit, h = o && ctx.revealOwner;
+      if (!o || !h || o.zone !== 'library' || !h.you.library.includes(o) || !o.def.isPermanent) return false;
+      const q = h === g ? o : g.borrow(h, o, 'quiet'); if (!q) return false;
+      g.move(q, 'battlefield'); ctx.last = [q]; ctx.revealHit = null; ctx.revealed = (ctx.revealed || []).filter(x => x !== o && x.zone === 'library');
+      g.note(`    put ${o.def.name} onto the battlefield under ${g.name}'s control`); if (h !== g && h.flush) h.flush();
+      return true;
+    }
     return gyReturn(g, e, ctx);
   },
   // P23: read once (read/transform_flip.js); this reads `rd` only.
@@ -8549,7 +8560,7 @@ function peek(g, e, ctx) {
     return true;
   }
   // the seats that reveal / look at their own cards (a target player is chosen as it goes on the stack)
-  const seats = rd.whose && rd.whose !== 'you' ? (drawSeats(g, e, ctx, { who: { aim: e.target && e.target.who === 'target_opponent' ? 'target_opponent' : 'target_player', that: 'that', each: 'each_player', opps: 'each_opponent', owner: 'owner' }[rd.whose] }) || []).map(s => seatGame(g, s)).filter(h => h && !h.eliminated) : [g];
+  const seats = rd.whose && rd.whose !== 'you' ? (drawSeats(g, e, ctx, { who: { aim: e.target && e.target.who === 'target_opponent' ? 'target_opponent' : 'target_player', that: 'that', defending: 'that', each: 'each_player', opps: 'each_opponent', owner: 'owner' }[rd.whose], thatIs: rd.whose === 'defending' ? 'defending' : undefined }) || []).map(s => seatGame(g, s)).filter(h => h && !h.eliminated) : [g];
   if (ctx.announcing) return false;
   const show = (h, cards, from) => { if (rd.pub) h.revealed(cards, from); else h.looked(cards, from, g); };
   const name = cs => cs.map(o => o.def.name).join(', ');
@@ -8633,8 +8644,14 @@ function peek(g, e, ctx) {
       if (rd.nameChosen && !nm) return skip(g, ctx, 'reveal until: no card name chosen');
       const ct = rd.chosenType ? ctx.chosenType || (ctx.src && ctx.src.chosenType) || null : null;   // T97 (Kindred Summons)
       if (rd.chosenType && !ct) return skip(g, ctx, 'reveal until: no creature type chosen');
+      // T219 (read/reveal.js shareType 'removed'): a card that shares a card type with the permanent the effect before took away
+      // (its target, as it last existed)
+      const rref = rd.shareType === 'removed' ? ctx.removed || [].concat(...[...(ctx.picked || new Map()).values()].map(v => [].concat(v || []))).find(o => o && o.def && o !== ctx.src) : null;
+      if (rd.shareType === 'removed' && !rref) return skip(g, ctx, 'reveal until: no permanent to share a card type with');
+      const rtypes = rref ? [...((rref.lki && rref.lki.types) || rref.def.types || [])].map(x => String(x).toLowerCase()) : null;
+      if (rtypes) { const fit0 = o => [...(o.def.types || [])].some(x => rtypes.includes(String(x).toLowerCase())); for (i = 0; i < lib.length; i++) if (fit0(lib[i])) { hits.push(lib[i]); break; } }
       const fit = o => (rd.nameChosen ? o.def.name === nm || o.def.name.split(' // ').includes(nm) : RRV.fits(rd.find, o.def)) && (!rd.share || (!!shareOf && (o.def.subLc || []).some(t => shareOf.has(t)))) && (!ct || (o.def.subLc || []).includes(String(ct).toLowerCase()) || (o.def.keywords && o.def.keywords.has && o.def.keywords.has('changeling')));
-      if (want > 0) for (i = 0; i < lib.length; i++) { if (fit(lib[i])) { hits.push(lib[i]); if (hits.length >= want) break; } }
+      if (want > 0 && !rtypes) for (i = 0; i < lib.length; i++) { if (fit(lib[i])) { hits.push(lib[i]); if (hits.length >= want) break; } }
       ctx.revealed = want <= 0 ? [] : lib.slice(0, Math.min(i + 1, lib.length)); ctx.revealHits = hits;
       ctx.revealHit = want === 1 ? hits[0] || null : null;
       g.revealed(ctx.revealed, 'library'); ctx.revealedWay = ctx.revealed.slice();   // P35f

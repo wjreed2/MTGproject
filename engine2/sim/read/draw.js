@@ -223,6 +223,13 @@ function read(e, a, def, where, cl, bw, effs) {
   }
   const rd = e.rd = { key, form: 'draw', who: null, may: false, n: null };
   const t = lc(text).replace(/\.$/, '');
+  // T219: "Any number of target opponents each discard their hands, then draw seven cards" (Wheel and Deal): the players the
+  // discard chose as it went on the stack draw (e.rdTpOf, as read/mill.js and read/sacrifice_forced.js do), not one new target
+  { const L = (a && a.effects) || [], i = L.indexOf(e), p = i > 0 ? L[i - 1] : null;
+    if (/^then draw (?:a card|\w+ cards)$/.test(t) && p && p.op === 'discard' && /^any number of target (?:opponents|players) each discard their hands$/.test(lc(p.text).replace(/\.$/, ''))) {
+      Object.defineProperty(e, 'rdTpOf', { value: p, enumerable: false, configurable: true, writable: true });
+      rd.who = 'target_players'; rd.count = { any: true, opps: /opponents/.test(lc(p.text)) }; return rd;
+    } }
   const dataWho = (e.target && e.target.who) || 'you';
   const formula = lc(e.n && e.n.formula);
   bw = bw || '';

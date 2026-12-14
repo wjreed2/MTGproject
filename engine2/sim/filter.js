@@ -378,6 +378,9 @@ function interpretText(text) {
     if (mc) { const ok = [mc[1], mc[2]].filter(Boolean).map(x => x.toUpperCase()); eat(/\bwith mana cost ((?:\{[^}]+\})+)(?: or ((?:\{[^}]+\})+))?/g, (g, o) => ok.includes(String((o.def.cost && o.def.cost.raw) || '').toUpperCase())); } }
   // Kutzil: "one or more creatures you control each with power greater than its base power deals combat damage to a player"
   eat(/\b(?:one or more creatures you control )?each with power greater than its base power\b/g, (g, o) => o.def.basePower != null && g.chars(o).power > o.def.basePower);
+  // T219: "each with base power or toughness 1 or less" (Angelic Aberration): its printed power or toughness (208.1), either one
+  { const bm = /\b(?:each )?with base power or toughness (\d+) or less\b/.exec(rest);
+    if (bm) { const k = +bm[1]; eat(/\b(?:each )?with base power or toughness \d+ or less\b/g, (g, o) => (o.def.basePower != null && o.def.basePower <= k) || (o.def.baseToughness != null && o.def.baseToughness <= k)); } }
   eat(/\bdeals? combat damage to a player\b/g, null);
   // "exile target creature an opponent controls with greater power" (Éowyn, Fearless Knight): greater than the source's, now
   eat(/\bwith greater power\b/g, (g, o, src) => !!src && (o.home || g).chars(o).power > (src.home || g).chars(src).power);
