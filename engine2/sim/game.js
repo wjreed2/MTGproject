@@ -2404,6 +2404,18 @@ class Game {
     }
     return false;
   }
+  /** T294: "[As long as …,] all damage is dealt to you as though its source had infect" (Phyrexian Unlife; read/grant_keyword.js
+   *  form 'player_infect_static'): a static of this player's whose condition holds now. */
+  damageAsInfect() {
+    for (const src of this.bf) for (const rec of src.def.statics || []) {
+      const e = (rec.a.effects || []).find(x => x.op === 'grant_keyword' && RD_GK.read(x, rec.a, src.def).form === 'player_infect_static');
+      if (!e || src.neutered || src.blank || !this.active(src, rec)) continue;
+      if (e.condition && F.condition(this, e.condition, { src }) !== true) continue;
+      if (COV.COV.on) COV.staticHit(src, rec, this);
+      return true;
+    }
+    return false;
+  }
   /** The opponents this player may target now (an opponent with hexproof is not one). */
   targetableOpps() { return this.livingOpps().filter(p => !p.game.playerHexproof(this)); }
   /** An opponent draws cards (their draw step, or one of your effects). */
@@ -2454,7 +2466,7 @@ class Game {
   damageOpp(opp, n, info) {
     if (!opp || opp.dead || n <= 0) return 0;
     const kw = info && info.damage ? this.srcKw(info.src) : EMPTY_KW;
-    if (info && info.damage && kw.has('infect')) info = Object.assign({}, info, { infect: true });
+    if (info && info.damage && (kw.has('infect') || (opp.game && opp.game.damageAsInfect()))) info = Object.assign({}, info, { infect: true });   // (T294: Phyrexian Unlife)
     if (info && info.damage && opp.game && !info.noPrevent) {          // "this damage can't be prevented" (615.12): none of it
       if (opp.game.you.protected || opp.game.playerProtFrom(info.src)) return 0;
     }
@@ -4073,7 +4085,7 @@ class Game {
     hurt(this.you, this.dmgKey(), n);
     if (src) src.dealtKey = this.dmgKey();
     const kw = this.srcKw(src);
-    if (kw.has('infect')) { if (this.playerCounterBan()) return n; this.you.poison = (this.you.poison || 0) + n; this.dirty(); this.note(`    ${this.name} gets ${n} poison counter${n > 1 ? 's' : ''}`); const sc = (src && src.home) || this; sc.emit('player_counter', { player: this, kind: 'poison', amount: n, by: sc, controller: 'you' }); }
+    if (kw.has('infect') || this.damageAsInfect()) { if (this.playerCounterBan()) return n; this.you.poison = (this.you.poison || 0) + n; this.dirty(); this.note(`    ${this.name} gets ${n} poison counter${n > 1 ? 's' : ''}`); const sc = (src && src.home) || this; sc.emit('player_counter', { player: this, kind: 'poison', amount: n, by: sc, controller: 'you' }); }
     else if (!this.dmgNoLoss()) this.loseLife(n);   // (T215: Archon of Coronation)
     if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).linkGain(src, n, info && info.step);
     return n;

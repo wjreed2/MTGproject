@@ -12,6 +12,7 @@
 //             'player_hexproof'    "You gain hexproof until end of turn" (a player, 702.11b)
 //             'player_shroud'      "You have shroud" (a static of the player's: Game#playerShroud)
 //             'player_hexproof_static' "You have hexproof" (Leyline of Sanctity: Game#playerHexproof)
+//             'player_infect_static' "all damage is dealt to you as though its source had infect" (Phyrexian Unlife)
 //             'prepared'           "this creature becomes prepared"
 //             'protection'         protection from a quality: `prot` (the words after "protection", e.g. 'from black and
 //                                  from green') or `protChoose` 'colour' (the colour chosen as it resolves)
@@ -160,6 +161,9 @@ function read(e, a, def) {
   // one with no prepare spell stays as it is)
   if (rd.kw === 'prepared') { rd.form = 'prepared'; if (/^target creature becomes prepared\.?$/i.test(text) && f && (f.types || []).includes('creature') && e.target.n_targets === 1) rd.target = true; return (e.rd = rd); }
   if (rd.kw === 'protection' && /from everything/i.test(param || text) && (/\byou gain\b/i.test(text) || (!text && who === 'you' && !f))) { rd.form = 'player_protection'; return (e.rd = rd); }
+  // T294: "[As long as …,] all damage is dealt to you as though its source had infect." (Phyrexian Unlife): damage to this player
+  // is poison counters (120.3b; Game#damageYou / #damageOpp through Game#playerStatic, which checks the condition)
+  if (rd.kw === 'infect' && !param && who === 'you' && !f && kind === 'static' && /^(?:as long as [^,]+, )?all damage is dealt to you as though its source had infect\.?$/i.test(String(at || '').trim())) { rd.form = 'player_infect_static'; return (e.rd = rd); }
   if ((rd.kw === 'hexproof' || rd.kw === 'shroud') && !param && who === 'you' && !f) {
     const words = text || at;
     if (kind === 'static' && rd.kw === 'shroud' && /^you have shroud\b/i.test(at)) { rd.form = 'player_shroud'; return (e.rd = rd); }
