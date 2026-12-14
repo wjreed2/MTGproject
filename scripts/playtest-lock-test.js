@@ -119,9 +119,9 @@ console.log('card lock');
     const tp = { name: 'Tp', isPermanent: true, types: new Set(['creature']), keywords: new Map(), abilities: [{ kind: 'activated', text: '{T}, Pay 2 life: Remove a counter from target nonland permanent.', cost: { tap: true, life: 2 }, effects: [{ op: 'remove_counter', n: { kind: 'fixed', value: 1 }, target: { who: 'any', object: { types: ['permanent'], text: 'nonland' }, n_targets: 1 }, text: 'Remove a counter from target nonland permanent.' }] }], triggers: [], statics: [] };
     // (T218: effects.js remove_counter keeps the target's read qualifier: Thrull Parasite no longer takes a Forest)
     check('D16: "remove a counter from target nonland permanent" no longer takes a Forest (Thrull Parasite, T218)', !tg(tp).length, L.useGaps(tp));
-    // still open: the data's "creature or Vehicle" held as types creature AND subtype Vehicle (Kari Zev's Expertise): a Bear is taken
+    // (T291: filter.js reads the data's "creature or Vehicle" (types creature + subtype Vehicle) as creature OR Vehicle: a Bear is a legal target, no gap)
     const kz = { name: 'Kz', isPermanent: false, types: new Set(['sorcery']), keywords: new Map(), abilities: [{ kind: 'static', text: 'Gain control of target creature or Vehicle until end of turn.', effects: [{ op: 'gain_control', duration: 'eot', target: { who: 'any', object: { types: ['creature'], sub: ['Vehicle'], text: 'creature or Vehicle' }, n_targets: 1 }, text: 'Gain control of target creature or Vehicle until end of turn.' }] }] };
-    check('D16: "target creature or Vehicle" read as a creature Vehicle taking a Bear is words:target (Kari Zev\'s Expertise, still open)', tg(kz).length > 0, L.useGaps(kz));
+    check('D16: "target creature or Vehicle" takes a Bear legally: not words:target (Kari Zev\'s Expertise, T291)', !tg(kz).length, L.useGaps(kz));
     const gg = { name: 'Gg', isPermanent: false, types: new Set(['instant']), keywords: new Map(), abilities: [{ kind: 'static', text: 'Target creature gets +3/+3 until end of turn.', effects: [{ op: 'pump', n: { kind: 'fixed', value: 3 }, target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, duration: 'eot' }] }] };
     check('D16: …"target creature gets +3/+3" is not', !tg(gg).length, L.useGaps(gg)); }
   // D17 (DET5): a sacrifice cost naming two permanents read as one (Jarad, Golgari Lich Lord) -> words:cost
