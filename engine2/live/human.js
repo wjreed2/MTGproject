@@ -421,7 +421,7 @@ function makeHumanPilot(D) {
       if (!cands.length || n <= 0) return [];
       if (forced(cands, n) && !(opts && opts.upTo)) return cands.slice();             // "up to N": the person may untap fewer
       const own = cands.filter(o => o.tapped && !g.isForeign(o));                     // the AI's pick: a tapped one of its own
-      return D.choose({ what: 'untap', text: `Untap ${n === 1 ? 'a permanent' : 'up to ' + n + ' permanents'}`, cands, min: 0, max: n, dflt: own.length ? ai.chooseUntap(g, own, n) : [] });
+      return D.choose({ what: 'untap', text: `Untap ${n === 1 ? 'a permanent' : 'up to ' + n + ' permanents'}`, cands, min: opts && opts.upTo === false ? 1 : 0, max: n, dflt: own.length ? ai.chooseUntap(g, own, n) : [] });   // T262: "untap one or two target" (upTo false): at least one
     },
     /** "Exile a card from a graveyard" (no target): the person picks among the cards it may be, whoever owns them. */
     chooseGraveyardExile(g, cands, n, dflt) {

@@ -1602,7 +1602,9 @@ function ownTargets(g, e, ctx, opts) {
     // (every candidate, the person's own included, passes the target's own filter: Animal Sanctuary, The Ozolith)
     const cands = (wide ? pool().concat(g.foreignBf().filter(o => (!creatureOnly || (o.home || g).isCreature(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, { src: ctx.src }))) : pool()).filter(o => (wide && g.isForeign(o)) || (F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj) && (!isTargeted(e) || legalTarget(g, o, { src: ctx.src }))));   // a target it can legally have (protection from the source: 702.16b)
     if (!cands.length) return [];
-    const n = (e.target && e.target.n_targets) || 1;
+    // T262: "one or two target creatures you control each get +1/+0" with no count in the data (Terrific Team-Up): the words' most
+    const tc = !(e.target && e.target.n_targets) && isTargeted(e) ? require('./read/target_count').range(e.text) : null;
+    const n = (e.target && e.target.n_targets) || (tc && tc.max) || 1;
     // Cast in response to help one particular permanent.
     if (ctx.want && n === 1 && cands.includes(ctx.want)) return (ctx.aimed = [ctx.want]);
     return (ctx.aimed = g.pilot.chooseCreatures(g, cands, n, e.op, ctx));
@@ -4515,7 +4517,9 @@ const OPS = {
     if (rd.form === 'with_return' && !(e.target && e.target.object) && !(ctx.last && ctx.last.length)) return false;
     // +1/+1 counters go on creatures unless the card names another kind of permanent ("noncreature land you control", Nissa, Who Shakes the World)
     const tyF = e.target && e.target.object && e.target.object.types, crOnly = isPT && !(tyF && tyF.length && !tyF.includes('creature') && !tyF.includes('permanent'));
-    const targets = wideCounterTargets(g, e, ctx, kind, crOnly) || ownTargets(g, e, ctx, { creatures: crOnly, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
+    // T262 rd.onPrev ("Put a stun counter on each of them"): the targets the effect before it chose, still legal; none of its own
+    if (rd.onPrev && ctx.announcing) return false;
+    const targets = rd.onPrev ? ((ctx.picked && ctx.prevEff && ctx.picked.get(ctx.prevEff)) || []).filter(o => o && o.def && o.zone === 'battlefield' && legalTarget(g, o, ctx)) : wideCounterTargets(g, e, ctx, kind, crOnly) || ownTargets(g, e, ctx, { creatures: crOnly, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
     if (ctx.announcing) return false;
     // "Distribute N counters among one, two, or three targets" (601.2d): N in all, at least one on each, divided as the
     // controller chose (pilot.chooseDistribution; the person is asked). Each permanent's own controller's rules apply.
