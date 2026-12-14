@@ -170,5 +170,79 @@ row('Malignus: half the highest opponent life, rounded up; a\'s own higher life 
   noGap(H, L);
 });
 
+// -- Goblin Spymaster: "At the beginning of each opponent's end step, that player creates a 1/1 red Goblin creature token with
+//    'Creatures you control attack each combat if able.'" --
+row('Goblin Spymaster: d gets the Goblin at d\'s end step; on d\'s next turn d\'s creatures attack though a has a 6/6', (H, a, d, e, L) => {
+  H.put(a + ':Goblin Spymaster'); H.put(a + ':Colossal Dreadmaw'); H.put(d + ':Hill Giant');
+  H.turn(d, {});
+  const gob = H.G(d).bf.find(o => o.isToken && o.def.name === 'Goblin');
+  check(L + ': d controls a 1/1 Goblin; a and e none', !!gob && !H.G(a).bf.some(o => o.isToken) && !H.G(e).bf.some(o => o.isToken), [H.bf(a), H.bf(d)]);
+  check(L + ': its must-attack rule is built', !!gob && (gob.def.statics || []).length === 1, gob && gob.def.statics);
+  H.turn(a, {});
+  check(L + ': no Goblin from a\'s own end step', H.G(a).bf.filter(o => o.isToken).length === 0 && H.G(d).bf.filter(o => o.isToken).length === 1);
+  const gi = H.G(d).bf.find(o => o.def.name === 'Hill Giant'); let att = null;
+  H.turn(d, { main2() { att = !!(gi && (gi.attackedThisTurn || gi.tapped || gi.zone !== 'battlefield')); } });
+  check(L + ': d\'s Hill Giant attacked', att === true || H.log(/attack with[^\n]*Hill Giant/).length > 0, H.log(/attack/, 5));
+  noGap(H, L);
+});
+
+row('Goblin Spymaster control: without the Goblin, d\'s Hill Giant stays home against a\'s 6/6', (H, a, d, e, L) => {
+  H.put(a + ':Colossal Dreadmaw'); H.put(d + ':Hill Giant');
+  H.turn(d, {}); H.turn(a, {});
+  H.turn(d, {});
+  check(L + ': no attack', H.log(/attack with[^\n]*Hill Giant/).length === 0, H.log(/attack/, 5));
+  noGap(H, L);
+});
+
+// -- Tarmogoyf Nest: its Tarmogoyf token, "*/1+*": "Tarmogoyf's power is equal to the number of card types among cards in all
+//    graveyards and its toughness is equal to that number plus 1." --
+row('Tarmogoyf Nest: the token\'s size counts card types in every graveyard, toughness one more', (H, a, d, e, L) => {
+  const def = H.def('Tarmogoyf Nest'), C = require('../engine2/sim/cards');
+  const spec = def.statics.flatMap(r => r.a.effects).flatMap(x => x.sub || []).find(x => x.op === 'create_token').token;
+  const td = C.tokenDef(spec);
+  check(L + ': token built (no unbuilt words)', !td.unmodelledText && td.starPT && td.starTPlus === 1, [td.unmodelledText, td.starPT, td.starTPlus]);
+  const tok = H.G(a).createToken(td); H.settle();
+  const o = H.G(a).bf.find(x => x.isToken && x.def.name === 'Tarmogoyf');
+  check(L + ': empty graveyards: 0/1', !!o && H.G(a).chars(o).power === 0 && H.G(a).chars(o).toughness === 1, o && H.G(a).chars(o));
+  H.put(d + ':Hill Giant', 'graveyard'); H.put(e + ':Opt', 'graveyard'); H.put(e + ':Forest', 'graveyard'); H.put(a + ':Ornithopter', 'graveyard'); H.G(a).dirty();
+  // creature, instant, land, artifact (Ornithopter is an artifact creature: two types) -> 4
+  check(L + ': four card types across three graveyards: 4/5', !!o && H.G(a).chars(o).power === 4 && H.G(a).chars(o).toughness === 5, o && [H.G(a).chars(o).power, H.G(a).chars(o).toughness]);
+  void tok; noGap(H, L);
+});
+
+// -- Corsairs of Umbar: "Whenever this creature deals combat damage to a player, amass Orcs 3." (the data files the subtype rider
+//    as its own change_type: the amass action does it) --
+row('Corsairs of Umbar: hits d: an Orc Army with 3; with a Zombie Army already, that Army gets 3 and is also an Orc', (H, a, d, e, L) => {
+  H.put(a + ':Corsairs of Umbar');
+  H.turn(a, { attack: [[a + ':Corsairs of Umbar', d]] });
+  let ar = armies(H, a);
+  check(L + ': one Orc Army with three counters', ar.length === 1 && ar[0].def.subLc.includes('orc') && ctr(ar[0]) === 3, ar.map(o => [o.def.name, ctr(o)]));
+  check(L + ': d and e get no Army', !armies(H, d).length && !armies(H, e).length);
+  noGap(H, L);
+});
+row('Corsairs of Umbar: a Zombie Army there first: it gets the counters and becomes an Orc too', (H, a, d, e, L) => {
+  H.cast(a + ':Commence the Endgame');
+  const z = armies(H, a)[0], c0 = ctr(z);
+  H.put(a + ':Corsairs of Umbar');
+  H.turn(a, { attack: [[a + ':Corsairs of Umbar', d]] });
+  const ar = armies(H, a), F = require('../engine2/sim/filter');
+  check(L + ': still one Army, three more counters', ar.length === 1 && ar[0] === z && ctr(z) === c0 + 3, ar.map(o => [o.def.name, ctr(o)]));
+  check(L + ': a Zombie and an Orc', F.hasSub(H.G(a), z, 'orc') && F.hasSub(H.G(a), z, 'zombie'));
+  noGap(H, L);
+});
+// -- Sauron, Lord of the Rings: "When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your
+//    graveyard to the battlefield." --
+row('Sauron: cast: an Orc Army with 5, five cards milled, a creature card back from a\'s graveyard', (H, a, d, e, L) => {
+  H.put(a + ':Hill Giant', 'graveyard'); H.put(a + ':Sauron, Lord of the Rings', 'hand');
+  const lib0 = H.G(a).you.library.length;
+  H.cast(a + ':Sauron, Lord of the Rings');
+  const ar = armies(H, a);
+  check(L + ': an Orc Army with five counters', ar.length === 1 && ar[0].def.subLc.includes('orc') && ctr(ar[0]) === 5, ar.map(o => [o.def.name, ctr(o)]));
+  check(L + ': five cards milled', lib0 - H.G(a).you.library.length === 5, [lib0, H.G(a).you.library.length]);
+  check(L + ': Sauron on the battlefield, and one creature card returned', H.G(a).bf.some(o => o.def.name === 'Sauron, Lord of the Rings') && H.G(a).bf.filter(o => !o.isToken && o.def.name !== 'Sauron, Lord of the Rings' && H.G(a).isCreature(o)).length === 1, H.bf(a));
+  check(L + ': no Army for d or e', !armies(H, d).length && !armies(H, e).length);
+  noGap(H, L);
+});
+
 console.log(`sim-part-t216: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

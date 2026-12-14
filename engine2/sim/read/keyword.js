@@ -1300,6 +1300,8 @@ function amassShape(e) {
   if (/^amass$/i.test(String(e.keyword || ''))) return true;   // "II — Amass Goblins 1." filed as put_counter { keyword: 'Amass' } with no target
   if (e.op === 'put_counter') { const o = e.target && e.target.object; return !!o && !o.all && (o.sub || []).some(x => /^army$/i.test(x)); }
   const NOARMY = /^if you don'?t control an army\b/i;
+  // (T216: Sauron's create_token carries the condition "amass Orcs 5: if you don't control an Army, first create …")
+  if (e.op === 'create_token' && /^amass [a-z]+ (?:\d+|x): if you don'?t control an army\b/i.test(String((e.condition && e.condition.text) || '').trim())) return true;
   return (e.op === 'branch' && NOARMY.test(String((e.condition && e.condition.text) || '').trim())) || ((e.op === 'branch' || e.op === 'create_token') && NOARMY.test(String(e.text || '').trim()));
 }
 function amassOf(e, a) {
