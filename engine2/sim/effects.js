@@ -1929,7 +1929,19 @@ function drawToHand(g, e, ctx, rd) {
   else if (rd.rest) n = cands.length;
   else n = F.quantity(g, e.n, ctx, 1);
   if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'put into your hand: how many, ' + ((e.n && e.n.formula) || e.text || ''));
-  const picked = g.pilot.chooseCards(g, cands, Math.min(n, cands.length), 'hand');
+  let picked;
+  const k = Math.min(n, cands.length);
+  const opps = rd.chooser === 'opp' && g.table ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+  if (rd.chooser === 'opp' && !g.table) return skip(g, ctx, 'put into your hand: an opponent chooses, and there is none');
+  if (opps.length) {
+    // T120: "An opponent chooses one of them" (Karn, Scion of Urza): you choose the opponent (the person is asked), that player
+    // picks; an AI opponent gives you the card worth least to you, a person opponent is asked
+    const h = ((opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, 'chooses the card for your hand') : opps[0]) || opps[0]).game;
+    const worst = (g.pilot.ai || g.pilot).chooseCards(g, cands, cands.length, 'hand').slice().reverse();   // a ranking, never a question
+    picked = h.isHuman ? (h.pilot.chooseCards(h, cands, k, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${k === 1 ? 'the card' : k + ' cards'} ${g.name} puts into their hand`) || []).filter(o => cands.includes(o)).slice(0, k) : [];
+    for (const o of worst) if (picked.length < k && !picked.includes(o)) picked.push(o);
+    g.note(`    ${h.name} chooses ${picked.map(o => o.def.name).join(', ') || 'nothing'}`);
+  } else picked = g.pilot.chooseCards(g, cands, k, 'hand');
   for (const o of picked) g.move(o, 'hand');
   ctx.last = picked;
   ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
@@ -3451,6 +3463,9 @@ const OPS = {
           const share = (x, y) => !rd.share || TYPES.some(t => (t === 'creature' ? (x.home || g).isCreature(x) : x.def.types.has(t)) && (t === 'creature' ? (y.home || g).isCreature(y) : y.def.types.has(t)));
           const cands = all.filter(o => ok2(o) && (!rd.other || o !== src) && legalTo(o));
           const picks = chosen(g, e, ctx, () => {
+            // T120: the person chooses both targets (601.2c); the checks below still apply on resolution (the plain "two target
+            // <kind>" case is T201's chooseExchangeTwo below, whose human twin asks for both)
+            if (g.isHuman && (rd.notYours || rd.share) && g.pilot.chooseEnemyTargets) return cands.length >= 2 ? g.pilot.chooseEnemyTargets(g, cands, 2, 'gain_control', () => cands, true).slice(0, 2) : [];
             if (rd.notYours || rd.share) {
               // the best pair under two different controllers (yours first, unless it may not be yours)
               const val = o => ((o.home || g).isCreature(o) ? (o.home || g).chars(o).power : 0) + (o.def.mv || 0);
@@ -3470,7 +3485,8 @@ const OPS = {
         } else {
           const bs = all.filter(o => o !== src && fitsSide(o, rd.b) && legalTo(o));
           if (rd.self) {
-            const pb = chosen(g, e, ctx, () => { const c = bs.filter(o => (o.home || g) !== g).sort((a, b) => ((b.home || g).isCreature(b) ? (b.home || g).chars(b).power : 1) - ((a.home || g).isCreature(a) ? (a.home || g).chars(a).power : 1)); return c.slice(0, 1); });
+            // T120: the person chooses the target ("up to one": none at all is a choice, 115.5): it was picked for them
+            const pb = chosen(g, e, ctx, () => { const c = bs.filter(o => (o.home || g) !== g).sort((a, b) => ((b.home || g).isCreature(b) ? (b.home || g).chars(b).power : 1) - ((a.home || g).isCreature(a) ? (a.home || g).chars(a).power : 1)); if (g.isHuman && g.pilot.chooseEnemyTargets && c.length) return g.pilot.chooseEnemyTargets(g, c, 1, 'gain_control', () => c, false, !!rd.upTo).slice(0, 1); return c.slice(0, 1); });
             if (ctx.announcing) return false;
             A = src; B = pb[0];
           } else {
@@ -8324,7 +8340,16 @@ function removal(g, e, ctx, act) {
     // Every legal target, the caster's own permanents too unless it says an opponent's (a pilot that offers the
     // choice to a person shows them all; the AI pilot picks among the opponents' as before).
     const legal = theirsOnly ? null : () => cands.concat(g.bf.filter(o => !g.hasKw(o, 'shroud') && F.matches(g, anyone, o, ctx.src)));
-    return g.pilot.chooseEnemyTargets(g, cands, xT || (ctx.src && ctx.src.striveTargets && !(e.target && e.target.n_targets) ? ctx.src.striveTargets : 0) || (xr && xr.anyNumber ? Math.max(1, cands.length + g.bf.length) : 0) || (e.target && e.target.n_targets) || 1, e.op, legal, false, !!(xr && (xr.upTo || xr.may || xr.anyNumber)));   // "any number of target …": as many as the chooser likes
+    const opt = !!(xr && (xr.upTo || xr.may || xr.anyNumber)) || !!(e.target && e.target.up_to);
+    const nT = xT || (ctx.src && ctx.src.striveTargets && !(e.target && e.target.n_targets) ? ctx.src.striveTargets : 0) || (xr && xr.anyNumber ? Math.max(1, cands.length + g.bf.length) : 0) || (e.target && e.target.n_targets) || 1;
+    // T120: "two target creatures" (no "up to") is exactly two (601.2c, 115.1d): the person must pick both, and the AI, short
+    // of opponents' permanents, takes the rest from its own (Run Away Together bounced one creature and kept the other)
+    const exact = !opt && !xT && nT > 1 && !!(e.target && e.target.n_targets === nT);
+    const got = g.pilot.chooseEnemyTargets(g, cands, nT, e.op, legal, exact && g.isHuman, opt);   // "any number of target …": as many as the chooser likes
+    if (!exact || g.isHuman || !legal || got.length >= nT) return got;
+    const rest = legal().filter(o => !got.includes(o)), mine = rest.filter(o => !g.isForeign(o));
+    const order = mine.length > 1 && g.pilot.chooseSacrifice ? (g.pilot.chooseSacrifice(g, mine, mine.length) || mine) : mine;
+    return got.concat(rest.filter(o => g.isForeign(o)), order).filter((o, i, a) => a.indexOf(o) === i).slice(0, nT);
   });
   let did = false;
   for (const o of picks) {
@@ -12094,7 +12119,7 @@ function runList0(g, list, ctx) {
         ctx.typeChosen = true;
         if (ctx.src.def.rdSpellChoose.each) {   // T20: each player chooses one, in turn order from the caster (101.4)
           const order = g.table ? g.table.orderFrom(g).filter(h => !h.eliminated) : [g], ts = [];
-          for (const h of order) { const c = h.pilot.chooseCreatureType ? h.pilot.chooseCreatureType(h, ctx.src, { spare: ctx.src.def.rdSpellChoose.spare }) : null; if (c) { ts.push(c); g.note(`    ${h.name} chooses ${c}`); } }
+          for (const h of order) { const c = h.pilot.chooseCreatureType ? h.pilot.chooseCreatureType(h, ctx.src, { spare: ctx.src.def.rdSpellChoose.spare, gy: ctx.src.def.rdSpellChoose.gy }) : null; if (c) { ts.push(c); g.note(`    ${h.name} chooses ${c}`); } }
           ctx.src.chosenTypes = [...new Set(ts)]; ctx.src.chosenType = null;
         } else
         ctx.src.chosenType = g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, ctx.src, ctx.src.def.rdSpellChoose) : g.chosenType;
