@@ -890,7 +890,7 @@ function announce(g, list, ctx) {
         if (e.rdEb) { ctx.announced.add(e); earthbendTarget(g, e, ctx); continue; }   // K4: earthbend's target land, chosen now (701.66a)
         const fbGrant = e.op === 'grant_ability' && (r => r.form === 'flashback' && isTargeted(e) || r.form === 'draw_watch' || (r.form === 'emblem' && !!e.target && e.target.who === 'target_player') || ((r.form === 'trigger' || r.form === 'activated') && r.targeted))(GA.of(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def));   // P24: a granted ability's own target is chosen now     // Snapcaster Mage   // Tamiyo's +1
         // "That creature gains haste" after a clause that returned it (Goryo's Vengeance): no target of its own (it reads ctx.last / ctx.aimed on resolution)
-        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || (e.op === 'transform_flip' && isTargeted(e) && RD_TF.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || e.text || '' }, ctx.src && (ctx.src.frontDef || ctx.src.def)).form === 'ct') || fbGrant || drawAnnounces(e) || (e.op === 'reveal' && e.rd && e.rd.form === 'duel') || (e.op === 'play_from_zone' && (r => r.form === 'gy_choose_cast' || (r.form === 'gy_target' && !r.chooseOnly) || (r.form === 'cast_now' && r.targeted && (r.pool === 'gy' || r.pool === 'opp_gy')))(RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)))) && !isThose(e) && !isBolster(e) && !(isAnaphor(e) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {
+        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || (e.op === 'transform_flip' && isTargeted(e) && RD_TF.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || e.text || '' }, ctx.src && (ctx.src.frontDef || ctx.src.def)).form === 'ct') || fbGrant || drawAnnounces(e) || (e.op === 'reveal' && e.rd && e.rd.form === 'duel') || (e.op === 'play_from_zone' && (r => r.form === 'gy_choose_cast' || (r.form === 'gy_target' && !r.chooseOnly) || (r.form === 'cast_now' && r.targeted && (r.pool === 'gy' || r.pool === 'opp_gy')))(RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)))) && !isThose(e) && !isBolster(e) && !((isAnaphor(e) || !String(e.text || '').trim()) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {   // (T242: a sub-effect the data gives no text of its own: Marcus's "put a +1/+1 counter on it")
           ctx.announced.add(e);
           // A clause with no target of its own is only looked at here; what it can't read is recorded when it resolves.
           const quiet = !isTargeted(e) && !playerTargeted(e, ctx), was = g.quietSkips;
@@ -2452,7 +2452,7 @@ const OPS = {
         if (k.length) g.note(`    ${h.name} keeps ${k.map(o => o.def.name).join(', ')}`);
       } else {
         const cs = seats.flatMap(h => h.bf.filter(o => fits(h, o, rd.keep)));
-        const k = g.pilot.chooseKeepN ? g.pilot.chooseKeepN(g, cs, rd.n, ctx.src, { upTo: rd.upTo, any: true }) : cs.filter(o => (o.home || g) === g).slice(0, rd.n);
+        const k = rd.random ? randomPick(g, cs, rd.n) : g.pilot.chooseKeepN ? g.pilot.chooseKeepN(g, cs, rd.n, ctx.src, { upTo: rd.upTo, any: true }) : cs.filter(o => (o.home || g) === g).slice(0, rd.n);   // (T245 rd.random: Last One Standing)
         for (const o of k) kept.add(o);
         g.note(k.length ? `    keeps ${k.map(o => o.def.name).join(', ')}` : '    keeps nothing');
       }
@@ -3455,6 +3455,16 @@ const OPS = {
       if (n && ctx.aimed && ctx.aimed.includes(o)) ctx.aimed = ctx.aimed.map(x => (x === o ? n : x));
       return n;
     };
+    // T244: "gain control of those permanents" (read/gain_control.js 'spell_targets'): the permanents the spell that made this
+    // cast trigger targets (the trigger resolves first; the spell's own targets follow each permanent to its new controller)
+    if (rd.form === 'spell_targets') {
+      if (ctx.announcing) return false;
+      const sp = ctx.evt && ctx.evt.event === 'cast_spell' ? ctx.evt.obj : null, it = sp && T.stack.find(x => x && x.kind === 'spell' && x.obj === sp);
+      if (!it || !it.ctx) return false;
+      const hit = g.aimedBy(it.ctx).filter((o, i, a) => o && o.def && o.zone === 'battlefield' && (o.home || g) !== g && a.indexOf(o) === i);
+      for (const o of hit) { const n = take(g, o); if (n && it.ctx.picked) for (const [k, v] of it.ctx.picked) if (Array.isArray(v) && v.includes(o)) it.ctx.picked.set(k, v.map(x => (x === o ? n : x))); }
+      return hit.length > 0;
+    }
     const legalTo = (o, by) => o && o.zone === 'battlefield' && legalTarget(g, o, { src: by || src });
     const nounOk = (o) => {
       const h = o.home || g, d = o.def, nn = String(rd.noun || 'permanent');
@@ -4119,6 +4129,16 @@ const OPS = {
       const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile');
       for (const o of cs) { o.gainedSuspend = true; g.note(`    ${o.def.name} gains suspend`); }
       return cs.length > 0;
+    }
+    // T244: the delayed "when you next cast … this turn, it gains <kw>" (read/grant_keyword.js next_gains): set up as the ability
+    // resolves (Game#emit delayedCast, `from` the zone the spell must be cast from); the copy that fires gives the spell the keyword
+    if (rd.form === 'next_gains') {
+      if (e.nextFired) return spellGains(g, ctx, rd.kw);
+      if (ctx.announcing) return false;
+      (g.delayedCast = g.delayedCast || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, types: rd.types.slice(), from: rd.from, src: ctx.src,
+        rec: { a: { kind: 'triggered', trigger: { event: 'cast_spell' }, effects: [Object.assign({}, e, { nextFired: true })], text: String(ctx.abilityText || e.text || '').trim() }, idx: 'delayed:' + e.op, granted: true } });
+      g.note(`    the next ${rd.types.join(' or ')} spell ${g.name} casts${rd.from ? ' from hand' : ''} this turn will gain ${rd.kw}`);
+      return true;
     }
     if (rd.form === 'spell_next' || rd.form === 'spell_turn') {
       if (ctx.announcing) return false;
@@ -5407,7 +5427,7 @@ const OPS = {
         { const sd = side(e, ctx, 'you'); if (sd === 'opp1' || sd === 'opps') { const gr = require('./read/grant_ability'); for (const p of oppsFor(g, sd)) if (p && p.game) p.game.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], trigger: rd.how === 'trigger' ? { a: gr.grantedAbility(e, ctx.ability) } : null }, null); return true; } }
         if (side(e, ctx, 'you') !== 'you') break;
         if (/^you have no maximum hand size\.?$/i.test(String(rd.text || '').trim())) g.you.noMaxHand = true;   // (402.2: for good; Game you.noMaxHand)
-        g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], grant: rd.how === 'grant' ? (rd.grantE || e) : null, trigger: rd.how === 'trigger' ? { a: require('./read/grant_ability').grantedAbility(e, ctx.ability) } : null }, rd.how === 'static' ? rd.statics || e.sub : null);   // effects: the emblem's own IR (coverage: Game#cast credits it when it is used)
+        g.addEmblem({ text: rd.text, from: cardName(ctx), effects: e.sub || [], grant: rd.how === 'grant' ? (rd.grantE || e) : null, prev: rd.how === 'prevent' ? rd.prev : null, locks: rd.how === 'lock' ? rd.locks : null, trigger: rd.how === 'trigger' ? { a: require('./read/grant_ability').grantedAbility(e, ctx.ability) } : null }, rd.how === 'static' ? rd.statics || e.sub : null);   // effects: the emblem's own IR (coverage: Game#cast credits it when it is used)
         return true;
       }
       // Tamiyo, Field Researcher's +1 (below: the wrapper that watches the two creatures).
@@ -5673,6 +5693,15 @@ const OPS = {
   },
   play_from_zone(g, e, ctx) {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
+    if (rd.form === 'exchange_hl') {   // T244 (read/play_from_zone.js): your hand and library change places, then shuffle
+      if (ctx.announcing) return false;
+      const hand = g.you.hand.slice(), lib = g.you.library.slice();
+      for (const o of hand) g.move(o, 'library');
+      for (const o of lib) g.move(o, 'hand');
+      g.shuffle(g.you.library);
+      g.note(`    exchanges hand (${hand.length}) and library (${lib.length}), then shuffles`);
+      return true;
+    }
     if (rd.form === 'reveal_pick') return ctx.announcing ? false : pickLooked(g, e, Object.assign({}, rd.pk, { form: rd.pk.pick, may: rd.pk.pickMay }), ctx);   // T130: "put all <kind> cards revealed this way into your hand" (read/reveal.js)
     const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
     const ff = Object.assign({}, f, { text: null });
@@ -5733,7 +5762,7 @@ const OPS = {
         // "Until end of turn, you may cast a creature spell from among cards exiled with this artifact" (Serpent's Soul-Jar)
         if (ctx.announcing) return false;
         // P15c: cards exiled with it from another player's graveyard (King Narfi's Betrayal) are cast through a stand-in here
-        const pool = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && !o.def.isLand && F.matches(h, ff, o, ctx.src)).map(o => (h === g ? o : g.borrow(h, o, 'quiet')))).filter(Boolean);
+        const pool = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && (!o.def.isLand || (rd.lands && h === g)) && F.matches(h, ff, o, ctx.src)).map(o => (h === g ? o : g.borrow(h, o, 'quiet')))).filter(Boolean);
         const grp = {};
         for (const o of pool) grant(g, o, rd, ctx, rd.oneOf ? grp : null);
         if (pool.length) g.note(`    may cast ${rd.oneOf ? 'one of ' : ''}${pool.map(o => o.def.name).join(', ')} from exile`);
@@ -8633,11 +8662,13 @@ function pickLooked(g, e, rd, ctx) {
   } else if (rd.form === 'among') {
     const yourTypes = rd.find && rd.find.newType ? new Set(g.bf.filter(o => g.isCreature(o)).flatMap(o => F.subsOf(g, o))) : null;
     const ct = rd.chosenType ? String((ctx.src && ctx.src.chosenType) || g.chosenType || '').toLowerCase() : null;   // P45: "of the chosen type"
+    const shareE = rd.shareEvt && ctx.evt && ctx.evt.obj ? new Set(F.subsOf(g, ctx.evt.obj).map(t => String(t).toLowerCase())) : null;
     // (T2: "with mana value X or less from among them", Genesis Hydra: the mana value read like a search's (env.mv above); it
     // was always null here, so no card ever fitted and the pick did nothing, silently)
     let lmv = null;
     if (rd.find && rd.find.mv) { const m = rd.find.mv; if (m.ref) return skip(g, ctx, 'pick: mana value of "' + m.ref + '" not read for cards looked at'); lmv = m.amt ? (F.quantity(g, m.amt, ctx, 0) || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n; }
-    const cands = looked.filter(o => RSL.fits(rd.find, o.def, { mv: lmv, selfName: ctx.src ? ctx.src.def.name : '', yourTypes, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) }) && (!rd.chosenType || (!!ct && ((o.def.subLc || []).includes(ct) || o.def.changeling))));
+    const cands = looked.filter(o => RSL.fits(rd.find, o.def, { mv: lmv, selfName: ctx.src ? ctx.src.def.name : '', yourTypes, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) }) && (!rd.chosenType || (!!ct && ((o.def.subLc || []).includes(ct) || o.def.changeling)))
+      && (!rd.shareEvt || (!!shareE && (o.def.changeling || (ctx.evt.obj.def && ctx.evt.obj.def.changeling && (o.def.subLc || []).length > 0) || (o.def.subLc || []).some(t => shareE.has(t))))));   // T245 (Conjurer's Mantle)
     const n = rd.n === 'all' ? cands.length : rd.n;
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'pick: how many');
     const must = rd.may || rd.upTo ? 0 : Math.min(n, cands.length);
@@ -8822,7 +8853,9 @@ function peek(g, e, ctx) {
       if (rd.shareType === 'removed' && !rref) return skip(g, ctx, 'reveal until: no permanent to share a card type with');
       const rtypes = rref ? [...((rref.lki && rref.lki.types) || rref.def.types || [])].map(x => String(x).toLowerCase()) : null;
       if (rtypes) { const fit0 = o => [...(o.def.types || [])].some(x => rtypes.includes(String(x).toLowerCase())); for (i = 0; i < lib.length; i++) if (fit0(lib[i])) { hits.push(lib[i]); break; } }
-      const fit = o => (rd.nameChosen ? o.def.name === nm || o.def.name.split(' // ').includes(nm) : RRV.fits(rd.find, o.def)) && (!rd.share || (!!shareOf && (o.def.subLc || []).some(t => shareOf.has(t)))) && (!ct || (o.def.subLc || []).includes(String(ct).toLowerCase()) || (o.def.keywords && o.def.keywords.has && o.def.keywords.has('changeling')));
+      const lk = rd.landChoice ? (g.pilot.chooseLandOrNonland ? g.pilot.chooseLandOrNonland(g, ctx.src) : 'land') : null;   // T245 (Abundant Harvest)
+      if (lk) g.note(`    chooses ${lk}`);
+      const fit = o => (lk ? !!o.def.isLand === (lk === 'land') : rd.nameChosen ? o.def.name === nm || o.def.name.split(' // ').includes(nm) : RRV.fits(rd.find, o.def)) && (!rd.share || (!!shareOf && (o.def.subLc || []).some(t => shareOf.has(t)))) && (!ct || (o.def.subLc || []).includes(String(ct).toLowerCase()) || (o.def.keywords && o.def.keywords.has && o.def.keywords.has('changeling')));
       if (want > 0 && !rtypes) for (i = 0; i < lib.length; i++) { if (fit(lib[i])) { hits.push(lib[i]); if (hits.length >= want) break; } }
       ctx.revealed = want <= 0 ? [] : lib.slice(0, Math.min(i + 1, lib.length)); ctx.revealHits = hits;
       ctx.revealHit = want === 1 ? hits[0] || null : null;
@@ -9834,7 +9867,10 @@ function gyReturn(g, e, ctx) {
       const free = cands.filter(o => !taken.has(o));
       if (taken.size && free.length >= k) cs = free;
     }
-    return rd.upTo || rd.any ? (ch.pilot.chooseUpTo || ch.pilot.chooseCards).call(ch.pilot, ch, cs, k, where) : ch.pilot.chooseCards(ch, cs, k, where);
+    const up = rd.upTo || rd.any ? (ch.pilot.chooseUpTo || ch.pilot.chooseCards).call(ch.pilot, ch, cs, k, where) : ch.pilot.chooseCards(ch, cs, k, where);
+    // T245 rd.min ("one, two, or three target ..."): at least that many when there are (read/reanimate.js)
+    if (rd.min && (up || []).length < Math.min(rd.min, cs.length)) return (up || []).concat(ch.pilot.chooseCards(ch, cs.filter(o => !(up || []).includes(o)), Math.min(rd.min, cs.length) - (up || []).length, where));
+    return up;
   };
   let picks = rd.targeted ? chosen(g, e, ctx, choose) : rd.random ? randomPick(g, cands, Math.min(n, cands.length)) : choose();
   if (ctx.announcing) return false;
@@ -9880,6 +9916,7 @@ function grant(g, o, rd, ctx, grp) {
   o.playGroup = grp || null;
   if (rd.anyMana) o.anyMana = true;
   o.playFree = !!rd.free;
+  o.playLess = rd.costLess || 0;                                 // T248: "Spells you cast this way cost {2} less" (Urianger Augurelt)
   o.playExileAfter = !!rd.exileAfter;                          // T194: "If a spell cast this way would be put into your graveyard, exile it instead" (Game#cast)
   if (ctx) (ctx.granted = ctx.granted || []).push(o);   // T37: what this resolution let be played (read/cost.js by play_free)
   o.playVerb = rd.verb === 'cast' ? 'cast' : 'play';            // "you may cast that card": not a land
