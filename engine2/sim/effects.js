@@ -777,6 +777,7 @@ function announce(g, list, ctx) {
   if (ctx.tfAt == null && ctx.src) ctx.tfAt = ctx.src.tfCount || 0;          // 701.28f: how often its source had transformed as it went on the stack
   const defWas = g._runDef, xWas = g._runX, srcWas = g.announcingSrc, thatWas = g.thatBound; pinDefending(g, ctx);
   ctx.announcing = true; g.announcingSrc = ctx.src || null;   // whose targets are being chosen (the person's prompt names it)
+  g.announceDepth = (g.announceDepth || 0) + 1;   // T239: targets being chosen as an item goes on the stack (live/driver.js chooseOpponent: each item its own answer)
   // RF3 (who): "target creature that player controls" in a trigger about one player (Mistblade Shinobi, Trygon Predator,
   // Sigil of Sleep) is chosen among THAT player's objects (filter.js reads g.thatBound), as runList does on resolution
   g.thatBound = thatOppOf(g, ctx);
@@ -914,7 +915,7 @@ function announce(g, list, ctx) {
       }
     };
     walk(list, 0);
-  } finally { ctx.announcing = false; g._runDef = defWas; g._runX = xWas; g.announcingSrc = srcWas; g.thatBound = thatWas; }
+  } finally { g.announceDepth--; ctx.announcing = false; g._runDef = defWas; g._runX = xWas; g.announcingSrc = srcWas; g.thatBound = thatWas; }
   if (ctx.picked.size && g.opts.trace) {
     const names = [];
     for (const [e, xs] of ctx.picked) if (!ctx.told || !ctx.told.has(e)) { (ctx.told = ctx.told || new Set()).add(e); for (const x of xs) names.push(x.kind ? `${x.g.name}'s ${x.obj ? x.obj.def.name : (x.label || (x.src && x.src.def.name) || 'ability') + ' ability'}` : (x.home && x.home !== g ? `${x.home.name}'s ` : '') + x.def.name); }
