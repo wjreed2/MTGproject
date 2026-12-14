@@ -362,14 +362,13 @@
   },
   {
    "card": "Sage of Hours",
-   "variation": "tail: unread",
+   "variation": "read: one extra turn per five counters removed (play rows in sim-part-t224)",
    "text": "",
    "steps": [
     {
      "put": "me:Sage of Hours"
     }
-   ],
-   "unreadOk": true
+   ]
   },
   {
    "card": "Ral Zarek",

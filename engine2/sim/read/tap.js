@@ -85,7 +85,11 @@ function classify(e, rd, w0, at, a, def) {
   // the controller's choice) before the tap; the tap itself is the words before it
   { const B = require('./branch'), cond = lc(e.condition && e.condition.text).replace(/\.$/, ''), um = / unless you [^,]+$/.exec(w);
     if (um && cond && cond === um[0].trim() && (B.UNLESS_COST.test(cond) || B.unlessPick(cond))) { w = w.slice(0, um.index).replace(/^at the beginning of [^,]+, /, ''); rd.unlessRun = true; } }
-  if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bpiles?\b|\bwhere x is\b|\bactivates? a mana ability\b|\bdidn'?t attack\b|\bhas the greatest\b/.test(w)) return unread(w);
+  // T224: "At the beginning of each player's upkeep, that player taps an untapped artifact, creature, or land they control for each
+  // fade counter on this artifact" (Tangle Wire): the active player's choice, one per counter on the source (all they have when fewer)
+  { const m = /^that player taps an untapped ((?:artifact|creature|land)(?:, (?:artifact|creature|land))*,? or (?:artifact|creature|land)|artifact|creature|land) they control for each ([a-z]+) counter on this (?:artifact|creature|enchantment|permanent)$/.exec(w);
+    if (m && /^at the beginning of each player'?s upkeep, /.test(at)) return set('own_choice', { n: 'ctr', ctr: m[2], kind: { types: m[1].split(/,? or |, /).filter(Boolean) }, byActive: true, asMany: true }); }
+  if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bpiles?\b|\bwhere x is\b|\bactivates? a mana ability\b|\bdidn'?t attack\b(?! this turn$)|\bhas the greatest\b/.test(w)) return unread(w);
   // "you may tap N untapped <kind> you control" (no target): an optional choice of your own as it resolves
   // (T147: "another untapped Merfolk you control" / "two other untapped creatures you control", Meanders Guide, Gravelgill
   // Scoundrel, Tidal Terror: never this permanent, which own_choice never offers)

@@ -159,12 +159,17 @@ function read(e, a, def, where, ptext, prev, effs) {
   // ── T178: "Target artifact you control becomes a copy of another target artifact or creature you control until end of turn,
   //    except it's an artifact in addition to its other types" (Saheeli, Sublime Artificer; 707.2, 707.9b): two targets, the
   //    first becomes a copy of the second: form 'become_target' (first { types, you }, second { types, you }, until, except) ──
-  { const bt = /^target ((?:non[a-z]+ )?[a-z]+)( you control)? becomes a copy of another target ((?:[a-z]+(?:, | or |, or ))*[a-z]+)( you control)?( until end of turn)?(?:, except (.+))?$/.exec(t);
+  // (T234: "Target Shapeshifter becomes a copy of target creature until your next turn" (Shapesharer): a creature type for the
+  //  first target, "target" without "another" (115.3: the same object may be chosen for both words; a copy of itself changes
+  //  nothing, so the pick avoids it), and the duration "until your next turn" (611.2b))
+  { const bt = /^target ((?:non[a-z]+ )?[a-z]+)( you control)? becomes a copy of (another )?target ((?:[a-z]+(?:, | or |, or ))*[a-z]+)( you control)?( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(t);
     if (bt && e.target && e.target.n_targets === 1) {
       const ty = x => x.split(/, or |, | or /), ok = x => ['artifact', 'creature', 'enchantment', 'land', 'permanent'].includes(x);
-      if (!ok(bt[1]) || !ty(bt[3]).every(ok)) return unread('becomes a copy of another target: ' + t);
-      rd.form = 'become_target'; rd.first = { types: [bt[1]], you: !!bt[2] }; rd.second = { types: ty(bt[3]), you: !!bt[4] }; rd.until = bt[5] ? 'eot' : null;
-      if (bt[6]) { const x = CT.exceptOf(bt[6]); if (x.unread || Object.keys(x).some(k => !['addTypes', 'notLegendary', 'kw'].includes(k))) return unread('becomes a copy, except: ' + bt[6]); rd.except = x; }
+      const SUB = /^[a-z]+$/;   // any other one-word noun is a subtype (a creature type: F.hasSub, changeling included)
+      if (!(ok(bt[1]) || SUB.test(bt[1])) || !ty(bt[4]).every(ok)) return unread('becomes a copy of another target: ' + t);
+      rd.form = 'become_target'; rd.first = ok(bt[1]) ? { types: [bt[1]], you: !!bt[2] } : { types: ['creature'], sub: bt[1], you: !!bt[2] }; rd.second = { types: ty(bt[4]), you: !!bt[5] };
+      rd.until = !bt[6] ? null : bt[6] === ' until end of turn' ? 'eot' : 'next_turn';
+      if (bt[7]) { const x = CT.exceptOf(bt[7]); if (x.unread || Object.keys(x).some(k => !['addTypes', 'notLegendary', 'kw'].includes(k))) return unread('becomes a copy, except: ' + bt[7]); rd.except = x; }
       return rd;
     } }
   // ── T11: the wider "becomes a copy" family (707.2 on itself): the ability's own words when the effect has none (Thespian's
@@ -173,7 +178,7 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    target: Court of Vantress), and exceptions (its name, this ability, keywords, types: 707.9b) ──
   // (T11: an effect whose own words are only the target phrase, "target nontoken artifact you control with mana value X" (The
   // Mycosynth Gardens): the ability's sentence)
-  { const bw = becomeOf(t && /\bbecomes? a copy of\b/.test(t) ? t : (/\bbecomes? a copy of\b/.test(aw) && !/\bbecomes? a copy of\b[^.]*\bbecomes? a copy of\b/.test(aw) ? aw : t), def, e);
+  { const bw = becomeOf(t && /\bbecomes? a copy of\b/.test(t) ? t : (/\bbecomes? a copy of\b/.test(aw) && !/\bbecomes? a copy of\b[^.]*\bbecomes? a copy of\b/.test(aw) ? aw : t), def, e, prev, text + '\n' + at);
     if (bw) { if (bw.unread) return unread(bw.unread); Object.assign(rd, bw);
       // a "you may have ~ become …" branch around this one effect (Sarkhan): runList asks no branch with one step, so the copy asks
       if (!rd.may && ptext && /^you may have\b/i.test(norm(ptext)) && lc(ptext).includes(t.slice(0, 30))) rd.may = true;
@@ -188,6 +193,31 @@ function read(e, a, def, where, ptext, prev, effs) {
       if (/^(?:you may )?choose a token/.test(t)) { rd.choose = true; rd.may = !!eb[1]; }
       else if (!prev || !prev.target || !prev.target.n_targets) return unread('becomes a copy of that creature: no creature chosen before: ' + t);
       return rd;
+    }
+    // T234: the same rule over other kinds of permanent, with the creature chosen in the same effect (707.2 for each of them):
+    //   "Choose target artifact you control. Each other artifact you control becomes a copy of that artifact until end of turn."
+    //   (Masterful Replication: a target); "Choose a creature you control. Each other creature you control becomes a copy of that
+    //   creature until end of turn." (Sakashima's Will: chosen as it resolves); "Each nonland permanent you control becomes a copy
+    //   of target non-Aura permanent." (Mirrorform); "Shards you control become copies of it until the next end step." (Niko,
+    //   Light of Hope: what the effect before it chose, as it last existed if it has left: 608.2h)
+    const K = '(creature|artifact|enchantment|land|permanent)';
+    const ca = new RegExp('^choose (target|an?) ' + K + ' you control\\. each other \\2 you control becomes a copy of that \\2( until end of turn)?$').exec(t);
+    if (ca && (ca[1] === 'target') === !!(e.target && e.target.n_targets === 1)) {
+      rd.form = 'each_become'; rd.scope = { you: true, types: [ca[2]] }; rd.until = ca[3] ? 'eot' : null;
+      if (ca[1] === 'target') rd.ownTarget = { types: [ca[2]] }; else rd.choose = { types: [ca[2]] };
+      return rd;
+    }
+    const cm = new RegExp('^each ((?:non[a-z]+ )*)' + K + ' you control becomes a copy of target ((?:non-?[a-z]+ )*)' + K + '( until end of turn)?$').exec(t);
+    if (cm && e.target && e.target.n_targets === 1) {
+      rd.form = 'each_become'; rd.scope = { you: true, types: [cm[2]], non: cm[1].trim() ? cm[1].trim().split(' ').map(x => x.slice(3)) : [], self: true }; rd.until = cm[5] ? 'eot' : null;
+      rd.ownTarget = { types: [cm[4]], non: cm[3].trim() ? cm[3].trim().split(' ').map(x => x.replace(/^non-?/, '')) : [] };
+      return rd;
+    }
+    const cn = /^([a-z]+?)s you control become copies of it( until end of turn| until the next end step)?$/.exec(t);
+    if (cn && prev && prev.target && prev.target.n_targets) {
+      const w = cn[1], card = ['creature', 'artifact', 'enchantment', 'land', 'permanent'].includes(w);
+      rd.form = 'each_become'; rd.scope = card ? { you: true, types: [w] } : { you: true, subs: [w] }; rd.until = !cn[2] ? null : cn[2] === ' until end of turn' ? 'eot' : 'next_end';
+      rd.ofPrev = true; return rd;
     }
     // "Choose target creature you control." before such an effect: the pick only
     const nx = (effs || [])[(effs || []).indexOf(e) + 1];
@@ -294,7 +324,7 @@ function read(e, a, def, where, ptext, prev, effs) {
 }
 
 /** T11: "<self> becomes a copy of <what> [until end of turn][, except …]" → become fields, { unread }, or null (not this shape). */
-function becomeOf(s0, def, e) {
+function becomeOf(s0, def, e, prev, src) {
   let s = String(s0 || '');
   const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();
   const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -302,10 +332,17 @@ function becomeOf(s0, def, e) {
   if (short && short.length > 2) s = s.replace(new RegExp('\\b' + esc(short) + '\\b', 'g'), '~');
   s = s.replace(/^(?:[a-z' ]+ — )?(?:\{[^:]*|[−+]?\d+): /, '')                  // an ability word and the cost
     .replace(/\. activate only (?:as a sorcery|if [^.]*|once each turn)\.?$/, '').replace(/\.$/, '');
-  const m = /^(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non[a-z]+ )?(?:[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?|(it))( until end of turn)?(?:, except (.+))?$/.exec(s);
+  // T234: the trigger's own head when the effect has no words of its own ("At the beginning of combat on your turn, you may
+  // have this creature become …": Cephalid Facetaker), and a duration before the subject ("until your next turn, ~ becomes …")
+  s = s.replace(/^(?:[a-z' ]+ — )?(?:at the beginning of|whenever|when) [^,]+, (?=(?:you may have |until )?(?:this [a-z]+|it|~) become)/, '');
+  let pre = null; { const u = /^until (end of turn|your next turn), /.exec(s); if (u) { pre = u[1]; s = s.slice(u[0].length); } }
+  // (T234: "you may have ~ become a copy of that creature" after an effect that chose it: Kimahri)
+  const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non[a-z]+ )?(?:[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?|(it|that creature))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
   if (!m) return null;
-  const rd = { form: 'become', may: /^you may\b/.test(s), other: !!m[3], until: m[9] ? 'eot' : null, upTo: !!m[2] };
-  if (m[8]) { rd.of = e && e.target && e.target.n_targets ? 'target' : 'evt'; }
+  const dur = pre || (m[9] ? m[9].trim().replace(/^until /, '') : null);
+  const rd = { form: 'become', may: /^(?:then )?you may\b/.test(s), other: !!m[3], until: dur === 'end of turn' ? 'eot' : dur === 'your next turn' ? 'next_turn' : null, upTo: !!m[2] };
+  if (m[8] === 'that creature') { if (!(prev && prev.target && prev.target.n_targets)) return { unread: 'becomes a copy of that creature: no creature chosen before: ' + s }; rd.of = 'prev'; }
+  else if (m[8]) { rd.of = e && e.target && e.target.n_targets ? 'target' : 'evt'; }
   else {
     if (!(e && e.target && e.target.n_targets)) return { unread: 'becomes a copy, no target in the data: ' + s };
     const ts = m[4].replace(/^non[a-z]+ /, '').split(/, or |, | or /);
@@ -318,9 +355,13 @@ function becomeOf(s0, def, e) {
     x = x.replace(/(?:^|,? and )its name is ~(?=$|,| and )/, () => { rd.keepName = true; return ''; }).replace(/^,?\s*(?:and )?/, '');
     x = x.replace(/(?:^|,? and |(?<=it has [a-z ]+) and )(?:it has )?this ability$/, () => { rd.thisAbility = true; return ''; }).replace(/^,?\s*(?:and )?/, '').trim();
     if (x) {
+      // (T234: a quoted ability keeps the card's own case: its words are read as an ability)
+      const qs = String(src || '').match(/"[^"]*"/g) || [];
+      x = x.replace(/"[^"]*"/g, q => qs.find(o => o.toLowerCase() === q) || q);
       const r = CT.exceptOf(x);
       if (r.unread) return { unread: 'becomes a copy, except: ' + x };
-      for (const k of Object.keys(r)) if (!['notLegendary', 'addSubs', 'addTypes', 'kw'].includes(k)) return { unread: 'becomes a copy, except: ' + x };
+      // (T234: its base size "it's 1/4" and quoted abilities "and has "…"": Cephalid Facetaker; exceptDef applies them, 707.9b)
+      for (const k of Object.keys(r)) if (!['notLegendary', 'addSubs', 'addTypes', 'kw', 'pt', 'abilities'].includes(k)) return { unread: 'becomes a copy, except: ' + x };
       if (r.addSubs && r.addSubs.includes('legendary')) { r.addSubs = r.addSubs.filter(y => y !== 'legendary'); if (!r.addSubs.length) delete r.addSubs; r.legendary = true; }
       rd.except = r;
     }
