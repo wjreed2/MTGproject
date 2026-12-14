@@ -8082,7 +8082,7 @@ function tapUntap(g, e, ctx, rd, picks, verb) {
     }
   }
   if (verb === 'tap' || rd.toggle) ctx.tappedWay = tapped.slice();   // P35e: 'for each creature tapped this way'
-  for (const o of tapped) (o.home || g).tappedNow([o]);
+  for (const o of tapped) (o.home || g).tappedNow([o], { tapper: g });   // T250: who tapped it (read/trigger_tap.js tapper)
   for (const o of untapped) (o.home || g).untappedNow([o]);
   if (verb === 'untap' && rd.removeCombat) { for (const o of picks) if (o && o.zone === 'battlefield' && o.attacking) { removeFromCombat(g, o); did = true; } ctx.last = picks.filter(o => o && o.zone === 'battlefield'); }   // (as remove_combat does: "Gain control of that creature", Disharmony)   // T145: "untap it and remove it from combat" (read/untap.js removeCombat)
   // T160: "Untap all attacking creatures and goad them" (Take the Bait): "them" is every creature the clause named, tapped
