@@ -220,6 +220,8 @@ const VERIFIED = new Set([
   "Space Marine Devastator", "Pawpatch Recruit", "Warren Warleader", "Endless Foot Assault", "Alisaie Leveilleur",
   // T209: squad paid twice, the copies entering together, each token's counters: scripts/sim-part-t209-test.js (three seats)
   "Securitron Squadron",
+  // T211: offspring paid, the 1/1 token copy enters and its own enters trigger looks again: scripts/sim-part-t211-test.js (three seats)
+  "Thundertrap Trainer",
 ]);
 const KEYS = ['fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with'];
 function audit(def) {
