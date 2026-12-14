@@ -134,6 +134,9 @@ function classify(e, rd, w, at, def, a) {
     if (kw) { rd.form = 'by'; rd.by = 'keyword:' + kw[1]; return; } }
   if (/\bdiscover (\d+|x)\b/.test(w)) { const m = /\bdiscover (\d+|x)\b/.exec(w); rd.form = 'by'; rd.by = 'discover'; rd.n = m[1] === 'x' ? 'x' : +m[1]; if (rd.n === 'x' && /^(?:x,? where x is )?(?:that creature|it)'?s toughness$/i.test(String((e.n && e.n.formula) || '').trim())) rd.nOf = 'evt_toughness'; return; }   // K4: the entering / dying creature's toughness (Pantlaza, Dinosaur Egg)
   if (/exile cards from the top of your library until you exile a nonland card that costs less/.test(w)) { rd.form = 'by'; rd.by = 'cascade'; return; }
+  // T244: "Exchange your hand and library, then shuffle." (Mordenkainen; 701.12a-like exchange of two zones' cards): every card in
+  // your hand goes to your library and every card in your library to your hand, then the library is shuffled (effects.js)
+  if (/^exchange your hand and library, then shuffle\.?$/.test(w)) { rd.form = 'exchange_hl'; return; }
   if (/\bopen an attraction\b/.test(w)) { rd.form = 'unread'; rd.unread = 'attraction: ' + w; return; }
   if (/begin the game with (?:it|this card) on the battlefield/.test(w + ' ' + at)) { rd.form = 'by'; rd.by = 'leyline'; return; }
   if (/put this card onto the battlefield from your hand(?: or the command zone)? tapped and attacking/.test(w)) { rd.form = 'by'; rd.by = 'ninjutsu'; return; }   // (T177: commander ninjutsu's "or the command zone": Game#ninjutsuOptions offers the commander)
@@ -308,8 +311,14 @@ function classify(e, rd, w, at, def, a) {
   { const cw = /^you may cast an? ([a-z]+(?: or [a-z]+)?) card exiled with (?:this (?:artifact|creature|enchantment|permanent|saga)|~)(, and mana of any type can be spent to cast that spell)?$/.exec(w);
     const TY = ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'];
     if (cw && from === 'exile' && cw[1].split(' or ').every(x => TY.includes(x))) { rd.form = 'cast_now'; rd.pool = 'exiled_with'; rd.max = 1; rd.free = false; rd.types = cw[1].split(' or '); rd.anyMana = !!cw[2]; return; } }
-  if (from === 'exile' && /from among (?:the )?cards exiled with (?:this (?:artifact|creature|enchantment|permanent|saga)|~)/.test(w) && !rd.free) {
+  // T248: "Until end of turn, you may play cards exiled with Urianger Augurelt" (its own name): lands too (rd.lands)
+  const nmW = lc((def && def.name) || '').split(' // ')[0];
+  const ownPlay = from === 'exile' && nmW && (w === 'until end of turn, you may play cards exiled with ' + nmW || w === 'until end of turn, you may play cards exiled with this creature');
+  if (ownPlay && !rd.free) { rd.lands = true; rd.verb = 'play'; }
+  if (from === 'exile' && (ownPlay || /from among (?:the )?cards exiled with (?:this (?:artifact|creature|enchantment|permanent|saga)|~)/.test(w)) && !rd.free) {
     rd.form = 'exiled_with'; rd.dur = /until end of turn/.test(w) || e.duration === 'eot' ? 'turn' : 'exiled'; rd.oneOf = /\ba (?:creature )?spell\b/.test(w);
+    // T248: "Spells you cast this way cost {2} less to cast." (Urianger Augurelt): the permission's rider (Game#spellCost playLess)
+    { const cl = /\bspells you cast this way cost \{(\d+)\} less to cast\b/.exec(at); if (cl) rd.costLess = +cl[1]; }
     return;
   }
   // T203: "You may put a Saga card and/or a land card from among them onto the battlefield" (Eivor, Wolf-Kissed): up to one card
