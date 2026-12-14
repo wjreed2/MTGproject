@@ -1143,7 +1143,7 @@ function handCountKey(e) {
     if (tm) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + tm[1].toLowerCase() }, enumerable: false }); if (!n.tpCount) Object.defineProperty(n, 'tpCount', { value: true, enumerable: false }); return n; } }
   const fm = n && n.kind === 'variable' && /^for each card in target (opponent|player)'s hand$/i.exec(String(n.formula || '').trim());     // Rousing Refrain
   if (!fm && (!of || of.zone !== 'hand')) return null;
-  const m = fm || /\bfor each (?:[a-z]+ )?cards? in target (opponent|player)'s hand\b/i.exec(String(e.text || ''));
+  const m = fm || /\b(?:for each|equal to the number of) (?:[a-z]+ )?cards? in target (opponent|player)'s hand\b/i.exec(String(e.text || ''));
   if (!m) return null;
   if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + m[1].toLowerCase() }, enumerable: false });
   return n;
@@ -4916,7 +4916,9 @@ const OPS = {
       // a card off the battlefield (exiled from a graveyard, a countered spell): its owner, the seat whose zone holds it
       const holder = o && !o.home && o.zone !== 'battlefield' && T ? T.games.find(h => ['graveyard', 'exile', 'hand', 'library'].some(z => (h.you[z] || []).includes(o))) : null;
       const h = ctx.thatController || holder || (o && (o.home || g)) || null;   // (no home: the object is on this player's own board)
-      if (ctx.phantom || !h) return false;
+      // (T284: a phantom list at a table that really removed something has a real controller: Cleansing Wildfire's search, as
+      // drawSeats 'controller' does; before, the destroyed land's controller never searched)
+      if ((ctx.phantom && !ctx.removed && !ctx.thatController) || !h) return false;
       libs = h.eliminated ? [] : [h];
     } else if (rd.whose === 'that') {
       const h = ctx.thatController || (ctx.removed && ctx.removed.home) || (ctx.tpNow && (ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game)) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.thatOpp && g.thatOpp.game)
@@ -8493,6 +8495,12 @@ function removal(g, e, ctx, act) {
       if (m[2]) { later(g, ctx, m[2] === 'yourEnd' ? 'yourEnd' : 'end', go); return true; }               // "destroy it at the beginning of the next end step" (read/destroy.js when 'end')
       return go();
     } }
+  // T284: "Whenever equipped creature attacks, destroy target permanent" (Argentum Armor): the data kept the target but lost its
+  // object; the destroy's own words name the kind (before: nothing was destroyed and nothing said so)
+  if (!f && e.op === 'destroy' && xr && xr.targets && !xr.anaphor && e.target && e.target.n_targets) {
+    const m = /^destroy target (permanent|creature|artifact|enchantment|land|planeswalker)$/.exec(String(xr.words || ''));
+    if (m) f = m[1] === 'permanent' ? {} : { types: [m[1]] };
+  }
   if (!f) return false;
   // "return three creatures you control to their owner's hand" (read/bounce.js chooseN): no target; N of yours (all, if
   // fewer), chosen as it resolves (pilot.chooseReturnOwn; the person: live/human.js)
@@ -8745,6 +8753,7 @@ function peek(g, e, ctx) {
       L.push(...rest); h.dirty();
       g.note(`    ${h.name} reveals ${got.map(o => o.def.name).join(' and ') || 'nothing'} and puts ${rest.length} on the bottom`);
     }
+    if (COV.COV.on) for (const x of rd.covers || []) COV.paid(x, g);   // (T284: the "puts … into their hand" / "the rest on the bottom" pieces are done here)
     return true;
   }
   // the seats that reveal / look at their own cards (a target player is chosen as it goes on the stack)
