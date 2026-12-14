@@ -10,8 +10,13 @@
 //  - read/exile.js gy_turn: an ability's "If a card would be put into your graveyard from anywhere this turn, exile that card
 //    instead" sets the rest-of-turn replacement (Magus of the Will; before, the exile op returned and did nothing).
 //  - read/branch.js hurt_by: "if <this creature> dealt damage to it this turn" (Hawkeye, Avenging Archer: Game hurtBy).
-//  - RB.flow 27 + read/reanimate.js whenDies: "When target creature other than this creature dies this turn, return that card to
+//  - read/reanimate.js whenDies (as RB.flow 27): "When target creature other than this creature dies this turn, return that card to
 //    the battlefield under your control" (Adarkar Valkyrie): any player's creature, chosen on announce.
+//  - read/branch.js died_yours_mod: "if a modified creature died under your control this turn" (Game#move turnLog died .mod, 700.9),
+//    behind the Class's "Level 3;" (Intermediate Chirography).
+//  - read/branch.js milled named: "if a card with the chosen name was milled this way" (Predict: ctx.chosenName).
+//  - read/grant_keyword.js whileCtr: "… has flying for as long as it has a feather counter on it" is about the step before's object,
+//    no target of its own, and lasts while the counter stays (Aven Mimeomancer).
 // Rows run on each seat as the active one (a; the others d and e) where the seats matter.
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -230,6 +235,92 @@ row('Adarkar Valkyrie: the target dies on a later turn: no return', (H, a, d, e,
   H.turn(d, {});
   H.cast(a + ':Lightning Bolt', { aim: d + ':Llanowar Elves' });
   check(L + ': the Elves stay in the graveyard', H.z(d, 'graveyard').includes('Llanowar Elves') && !has(H, a, 'Llanowar Elves'), [H.z(d, 'graveyard'), H.bf(a)]);
+  noGap(H, L);
+});
+
+// -- Intermediate Chirography (Level 3): "At the beginning of each end step, if a modified creature died under your control this
+//    turn, create a 2/1 white and black Inkling creature token with flying." --
+const inklings = (H, s) => count(H, s, 'Inkling');
+row('Intermediate Chirography level 3: a modified creature of yours died this turn: an Inkling at the end step', (H, a, d, e, L) => {
+  const c = H.put(a + ':Intermediate Chirography'); c.level = 3; H.G(a).dirty();
+  const i0 = inklings(H, a);
+  const el = H.put(a + ':Llanowar Elves'); el.counters = { '+1/+1': 1 }; H.G(a).dirty();
+  H.turn(a, { main1: () => H.cast(a + ':Lightning Bolt', { aim: a + ':Llanowar Elves', keepTurn: true }) });
+  check(L + ': the Elves died', !has(H, a, 'Llanowar Elves'), H.bf(a));
+  check(L + ': one Inkling made', inklings(H, a) === i0 + 1, inklings(H, a) - i0);
+  check(L + ': none for the others', inklings(H, d) === 0 && inklings(H, e) === 0, [H.bf(d), H.bf(e)]);
+  noGap(H, L);
+});
+row('Intermediate Chirography level 3: an unmodified creature died: no Inkling', (H, a, d, e, L) => {
+  const c = H.put(a + ':Intermediate Chirography'); c.level = 3; H.G(a).dirty();
+  const i0 = inklings(H, a);
+  H.put(a + ':Llanowar Elves');
+  H.turn(a, { main1: () => H.cast(a + ':Lightning Bolt', { aim: a + ':Llanowar Elves', keepTurn: true }) });
+  check(L + ': the Elves died', !has(H, a, 'Llanowar Elves'), H.bf(a));
+  check(L + ': no Inkling', inklings(H, a) === i0, inklings(H, a) - i0);
+  noGap(H, L);
+});
+row('Intermediate Chirography level 3: an opponent\'s modified creature died: no Inkling', (H, a, d, e, L) => {
+  const c = H.put(a + ':Intermediate Chirography'); c.level = 3; H.G(a).dirty();
+  const i0 = inklings(H, a);
+  const el = H.put(d + ':Llanowar Elves'); el.counters = { '+1/+1': 1 }; H.G(d).dirty();
+  H.turn(a, { main1: () => H.cast(a + ':Lightning Bolt', { aim: d + ':Llanowar Elves', keepTurn: true }) });
+  check(L + ': no Inkling', inklings(H, a) === i0, inklings(H, a) - i0);
+  noGap(H, L);
+});
+row('Intermediate Chirography level 2: a modified creature died: no Inkling (level 3 ability)', (H, a, d, e, L) => {
+  const c = H.put(a + ':Intermediate Chirography'); c.level = 2; H.G(a).dirty();
+  const i0 = inklings(H, a);
+  const el = H.put(a + ':Llanowar Elves'); el.counters = { '+1/+1': 1 }; H.G(a).dirty();
+  H.turn(a, { main1: () => H.cast(a + ':Lightning Bolt', { aim: a + ':Llanowar Elves', keepTurn: true }) });
+  check(L + ': no Inkling', inklings(H, a) === i0, inklings(H, a) - i0);
+  noGap(H, L);
+});
+
+// -- Predict: "Choose a card name, then target player mills a card. If a card with the chosen name was milled this way, you draw
+//    two cards. Otherwise, you draw a card." --
+for (const hit of [true, false]) row(`Predict: the named card ${hit ? 'is' : 'is not'} milled`, (H, a, d, e, L) => {
+  const lib = H.G(d).you.library, top = lib.find(o => o.def.name === 'Hill Giant'); lib.splice(lib.indexOf(top), 1); lib.unshift(top);
+  H.G(a).pilot.chooseCardName = () => (hit ? 'Hill Giant' : 'Opt');
+  const h0 = H.G(a).you.hand.length, hd = H.G(d).you.hand.length;
+  H.cast(a + ':Predict', { aim: 'player:' + d });
+  check(L + ': the target player milled the Giant', H.z(d, 'graveyard').includes('Hill Giant'), H.z(d, 'graveyard'));
+  check(L + ': the caster drew ' + (hit ? 'two' : 'one'), H.G(a).you.hand.length === h0 + (hit ? 2 : 1), H.G(a).you.hand.length - h0);
+  check(L + ': the target player drew nothing', H.G(d).you.hand.length === hd, H.G(d).you.hand.length - hd);
+  noGap(H, L);
+});
+
+// -- Aven Mimeomancer: "At the beginning of your upkeep, you may put a feather counter on target creature. If you do, that creature
+//    has base power and toughness 3/1 and has flying for as long as it has a feather counter on it." --
+function me(label, fn) {
+  try { const H = mk({ me: DECK, op: DECK, op2: DECK }, { cards }); fn(H, label); }
+  catch (err) { check(`${label}: ran`, false, err.stack.split('\n').slice(0, 3).join(' ')); }
+}
+me('Aven Mimeomancer (person\'s seat): the feathered opponent\'s creature is a 3/1 flier while the counter stays', (H, L) => {
+  H.put('me:Aven Mimeomancer'); H.put('op:Hill Giant'); H.put('op2:Hill Giant');
+  H.aim(H.G('me'), 'op:Hill Giant'); H.ans.may = true;
+  H.turn('me', {});
+  check(L + ': one target question', H.asked.filter(q => /^targets:/.test(q)).length === 1, H.asked);
+  check(L + ': a feather counter on op\'s Giant', H.ctr('op:Hill Giant', 'feather') === 1, H.ctr('op:Hill Giant', 'feather'));
+  check(L + ': 3/1 with flying', H.pt('op:Hill Giant') === '3/1' && H.kws('op:Hill Giant').includes('flying'), [H.pt('op:Hill Giant'), H.kws('op:Hill Giant')]);
+  check(L + ': op2\'s Giant untouched', H.pt('op2:Hill Giant') === '3/3' && !H.kws('op2:Hill Giant').includes('flying'), [H.pt('op2:Hill Giant'), H.kws('op2:Hill Giant')]);
+  const o = H.ref('op:Hill Giant').o; o.counters = {}; H.G('op').dirty(); H.settle();
+  check(L + ': counter gone: back to 3/3, no flying', H.pt('op:Hill Giant') === '3/3' && !H.kws('op:Hill Giant').includes('flying'), [H.pt('op:Hill Giant'), H.kws('op:Hill Giant')]);
+  noGap(H, L);
+});
+me('Aven Mimeomancer (person\'s seat): declined: nothing changes', (H, L) => {
+  H.put('me:Aven Mimeomancer'); H.put('op:Hill Giant');
+  H.aim(H.G('me'), 'op:Hill Giant'); H.ans.may = false;
+  H.turn('me', {});
+  check(L + ': no counter, still 3/3 without flying', H.ctr('op:Hill Giant', 'feather') === 0 && H.pt('op:Hill Giant') === '3/3' && !H.kws('op:Hill Giant').includes('flying'), [H.pt('op:Hill Giant'), H.kws('op:Hill Giant')]);
+  noGap(H, L);
+});
+row('Aven Mimeomancer (AI): whatever it feathers is a 3/1 flier', (H, a, d, e, L) => {
+  H.put(a + ':Aven Mimeomancer'); H.put(a + ':Hill Giant');
+  H.turn(a, {});
+  const f = H.t.games.flatMap(g => g.bf).filter(o => o.counters && o.counters.feather > 0);
+  check(L + ': one creature has a feather counter', f.length === 1, f.map(o => o.def.name));
+  if (f[0]) { const g = f[0].home || H.G(a), c = g.chars(f[0]); check(L + ': it is 3/1 with flying', c.power === 3 && c.toughness === 1 && c.keywords.has('flying'), [c.power, c.toughness]); }
   noGap(H, L);
 });
 

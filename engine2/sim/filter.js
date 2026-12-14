@@ -1950,6 +1950,7 @@ function evalRd(g, rd, ctx, src) {
         case 'opp_drawn': return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => (h.you.drawnThisTurn || 0) >= rd.n);   // T107
         case 'opp_spells': return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => (h.you.spellsThisTurn || 0) >= rd.n);   // T107
         case 'you_discarded': return g.table ? g.table.discardKey === g.table.turnId() && g.table.discarders.has(g.seat) : g.discardKey === g.turnKey;
+        case 'died_yours_mod': return g.turnLog('died').some(x => !!x.mod);   // T300 (Intermediate Chirography)
         case 'died_yours_non': return g.turnLog('died').some(x => !(x.def.subLc || []).includes(rd.sub) && !(x.def.keywords && x.def.keywords.has('changeling')));   // P33b (Cult Conscript): your creatures that died this turn
         case 'left_gy': return g.turnLog('leftGy').length >= rd.n;   // P33b (Essence Anchor): cards that left your graveyard this turn
         case 'spells': return (g.you.spellsThisTurn || 0) >= rd.n;   // P33b (Xerex Strobe-Knight)
@@ -2010,6 +2011,7 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'milled': {      // P46: the cards the mill just before took (effects.js millOp ctx.milled)
       if (!(ctx && ctx.milled)) return undefined;
+      if (rd.named) { const nm = ctx.chosenName || (src && src.chosenName); return nm ? ctx.milled.some(o => o && o.def && o.def.name === nm) : undefined; }   // T300 (Predict)
       const RDI = require('./read/discard'), fk = RDI.cardKind(rd.kind);
       return !!fk && ctx.milled.some(o => RDI.fits(o, fk));
     }
