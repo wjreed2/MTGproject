@@ -249,10 +249,6 @@
    "problems": {
     "Angelic Arbiter": [
      "the engine can't yet do: Each opponent who cast a spell this turn can't attack with creatures."
-    ],
-    "Valgavoth, Terror Eater": [
-     "the engine can't yet do: If a card you didn't control would be put into an opponent's graveyard from anywhere, exile it instead.",
-     "the engine can't yet do: If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost."
     ]
    }
   },
@@ -267,9 +263,6 @@
     ],
     "Wan Shi Tong, Librarian": [
      "the engine can't yet do: Then draw half X cards, rounded down."
-    ],
-    "Wandering Archaic": [
-     "the deck check never saw this work: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order."
     ]
    }
   },
@@ -317,7 +310,6 @@
      "the engine can't yet do: Whenever you win a coin flip, this creature deals 1 damage to any target."
     ],
     "Krark, the Thumbless": [
-     "a test game looped on this card and had to be stopped",
      "the deck check never saw this work: If you lose the flip, return that spell to its owner's hand."
     ],
     "Mana Clash": [
@@ -844,11 +836,6 @@
      "the deck check never saw this work: I — You may play an additional land this turn.",
      "the deck check never saw this work: Whenever this creature becomes blocked, untap up to three lands you control."
     ],
-    "Battle for Bretagard": [
-     "the deck check never saw this work: For each of them, create a token that's a copy of it.",
-     "the deck check never saw this work: III — Choose any number of artifact tokens and/or creature tokens you control with different names.",
-     "the engine can't yet do: For each of them, create a token that's a copy of it."
-    ],
     "Calix, Destiny's Hand": [
      "the deck check never saw this work: You may reveal an enchantment card from among them and put that card into your hand.",
      "the deck check never saw this work: −3: Exile target creature or enchantment you don't control until target enchantment you control leaves the battlefield.",
@@ -941,9 +928,6 @@
      "the deck check never saw this work: You may cast an instant or sorcery spell with mana value X or less from among them without paying its mana cost.",
      "the engine can't yet do: Amass Orcs X. Mill X cards. You may cast an instant or sorcery spell with mana value X or less from among them without paying its mana cost. Flashback—{3}{U}{R}, Exile X cards from your graveyard.",
      "the engine can't yet do: You may cast an instant or sorcery spell with mana value X or less from among them without paying its mana cost."
-    ],
-    "The Mouth of Sauron": [
-     "the deck check never saw this work: When The Mouth of Sauron enters, target player mills three cards. Then amass Orcs X, where X is the number of instant and sorcery cards in that player's graveyard."
     ]
    }
   },
@@ -1231,9 +1215,6 @@
     "Bolas's Citadel": [
      "the deck check never saw this work: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
     ],
-    "Emet-Selch of the Third Seat": [
-     "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead."
-    ],
     "Helm of the Ghastlord": [
      "the deck check never saw this work: As long as enchanted creature is black, it gets +1/+1 and has \"Whenever this creature deals damage to an opponent, that player discards a card.\""
     ],
@@ -1383,7 +1364,6 @@
      "the deck check never saw this work: Whenever Ultima attacks, put a blight counter on target land."
     ],
     "Wandering Archaic": [
-     "the deck check never saw this work: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order.",
      "the deck check never saw this work: If they don't, you may copy that spell.",
      "the deck check never saw this work: You may choose new targets for the copy."
     ]
@@ -1990,10 +1970,6 @@
      "the engine can't yet do: Players discard cards and sacrifice creatures the same way.",
      "the engine can't yet do: {4}{W}, {T}, Sacrifice this creature: Each player chooses a number of lands they control equal to the number of lands controlled by the player who controls the fewest, then sacrifices the rest."
     ],
-    "Mindblade Render": [
-     "the deck check never saw this work: Whenever your opponents are dealt combat damage, if any of that damage was dealt by a Warrior, you draw a card and you lose 1 life.",
-     "the engine can't yet do: Whenever your opponents are dealt combat damage, if any of that damage was dealt by a Warrior, you draw a card and you lose 1 life."
-    ],
     "Order of Whiteclay": [
      "the deck check never saw this work: {1}{W}{W}, {Q}: Return target creature card with mana value 3 or less from your graveyard to the battlefield."
     ],
@@ -2126,7 +2102,6 @@
      "the engine can't yet do: Spend this mana only to foretell cards or cast spells that have foretell."
     ],
     "Ranar the Ever-Watchful": [
-     "the deck check never saw this work: Whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield, create a 1/1 white Spirit creature token with flying.",
      "the engine can't yet do: Whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield, create a 1/1 white Spirit creature token with flying."
     ],
     "Replicating Ring": [
@@ -2320,10 +2295,6 @@
   "precon-temmet-eternalize": {
    "hash": "e3a8c6382431b8579afa4cbc5c22f15ce3040f03",
    "problems": {
-    "Commence the Endgame": [
-     "the deck check never saw this work: Draw two cards, then amass Zombies X, where X is the number of cards in your hand.",
-     "the deck check never saw this work: This spell can't be countered. Draw two cards, then amass Zombies X, where X is the number of cards in your hand."
-    ],
     "Gate to the Afterlife": [
      "the deck check never saw this work: {2}, {T}, Sacrifice this artifact: Search your graveyard, hand, and/or library for a card named God-Pharaoh's Gift and put it onto the battlefield."
     ],
@@ -2351,9 +2322,6 @@
     "Combustible Gearhulk": [
      "the deck check never saw this work: When this creature enters, target opponent may have you draw three cards."
     ],
-    "Demolition Field": [
-     "the deck check never saw this work: That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle."
-    ],
     "Interceptor, Shadow's Hound": [
      "the deck check never saw this work: Whenever you attack with one or more legendary creatures, you may pay {2}{B}."
     ],
@@ -2365,8 +2333,7 @@
     ],
     "Locke, Treasure Hunter": [
      "the deck check never saw this work: If a land card was milled this way, create a Treasure token.",
-     "the deck check never saw this work: Mug — Whenever Locke attacks, each player mills a card.",
-     "the engine can't yet do: Until end of turn, you may cast a spell from among those cards."
+     "the deck check never saw this work: Mug — Whenever Locke attacks, each player mills a card."
     ],
     "Mog, Moogle Warrior": [
      "the deck check never saw this work: Dance — At the beginning of your end step, each player may discard a card.",
@@ -2549,9 +2516,6 @@
     ],
     "Whirlpool Whelm": [
      "the deck check never saw this work: If you win, you may put that creature on top of its owner's library instead."
-    ],
-    "Wild Ricochet": [
-     "the deck check never saw this work: You may choose new targets for target instant or sorcery spell."
     ]
    }
   },
@@ -2624,9 +2588,6 @@
   "weak-gornog-warriors": {
    "hash": "23efee069ec66fa4e9b3f4ef7ef86180714c5bcd",
    "problems": {
-    "Argentum Armor": [
-     "the deck check never saw this work: Whenever equipped creature attacks, destroy target permanent."
-    ],
     "Firion, Wild Rose Warrior": [
      "the engine can't yet do: Whenever a nontoken Equipment you control enters, create a token that's a copy of it, except it has \"This Equipment's equip abilities cost {2} less to activate.\" Sacrifice that token at the beginning of the next upkeep."
     ],
@@ -2894,9 +2855,6 @@
   "zada-copy": {
    "hash": "033f95b278329659f3bd52f8b5aa0df0d78ef01c",
    "problems": {
-    "Dreadhorde Arcanist": [
-     "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead."
-    ],
     "Frontline Heroism": [
      "the deck check never saw this work: The copy targets that token.",
      "the engine can't yet do: When this enchantment enters, create a 1/1 red Soldier creature token with haste."
