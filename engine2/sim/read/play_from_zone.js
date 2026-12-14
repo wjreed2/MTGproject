@@ -306,10 +306,6 @@ function classify(e, rd, w, at, def, a) {
   { const so = /^you may put an? ([a-z]+) card and\/or an? ([a-z]+) card from among them onto the battlefield( tapped)?$/.exec(w);
     if (so && (from === 'exile' || from === 'graveyard') && to === 'battlefield' && so[1] !== so[2]) {
       rd.form = 'put'; rd.pool = 'among'; rd.zone = from; rd.slots = [so[1], so[2]]; rd.types = [so[1], so[2]]; rd.tapped = !!so[3]; return; } }
-  // T203: "Exile cards from the top of your library until you exile a land card. Put that card onto the battlefield" (Venture
-  // Forth): the card the exile-until stopped on (ctx.untilHit), if still in exile
-  if (from === 'exile' && to === 'battlefield' && /^put that card onto the battlefield( tapped)?$/.test(w) && /\bexile cards from the top of your library until you exile an? [a-z]+ card\. put that card onto the battlefield\b/.test(at)) {
-    rd.form = 'put'; rd.pool = 'until_hit'; rd.tapped = /tapped$/.test(w); return; }
   // P15d: "[You may] put all / any number of <type> [and/or <type>] cards from among them onto the battlefield [tapped]" about
   // the cards just exiled (Tezzeret, Master of the Bridge; Xenagos, the Reveler) or milled (Rampant Frogantua): pool 'among'
   // T177: "You may put a land card from among them onto the battlefield" (Aminatou's Augury): up to one (rd.one)

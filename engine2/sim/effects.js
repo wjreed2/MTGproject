@@ -9926,14 +9926,6 @@ function putOf(g, e, ctx, rd, f) {
     ctx.last = picks.filter(o => o.zone === 'battlefield');
     return picks.length > 0;
   }
-  if (rd.pool === 'until_hit') {
-    // T203 (Venture Forth): the card an exile-until stopped on, from exile onto the battlefield
-    const c = ctx.untilHit;
-    if (!c || c.zone !== 'exile' || !g.you.exile.includes(c)) return false;
-    g.move(c, 'battlefield', { tapped }); g.note(`    put ${c.def.name} onto the battlefield`);
-    ctx.last = c.zone === 'battlefield' ? [c] : [];
-    return c.zone === 'battlefield';
-  }
   if (rd.pool === 'revealed_hand') {
     // T20 (Scholar of New Horizons): the card just searched for / revealed, still in this player's library, into the hand
     const src = ctx.revealed || ctx.last || [], picks = src.filter(o => o.zone === 'library' && g.you.library.includes(o));
