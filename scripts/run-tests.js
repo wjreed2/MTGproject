@@ -52,6 +52,7 @@ const TESTS = [
   "sim-part-t273-test.js",
   "sim-part-t276-test.js",
   "sim-part-t249-test.js",
+  "sim-part-t281-test.js",
   "sim-part-t227-test.js",
   "sim-part-t256-test.js",   // T256: exile batches (Hero of Bretagard, Ranar, The Heron Moon)
   "sim-part-t229-test.js",
