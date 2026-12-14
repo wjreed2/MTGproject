@@ -246,7 +246,7 @@ function makeDriver(c, port, hs) {
   const D = {
     opts: c, port, human: hs, queue: [], promptN: 0, promptCount: {}, refusals: 0, T: null, S: null, H: null,
     passUntil: null, seenSteps: new Set(), passedTrig: new Map(), pendingAttack: null, pre: null, resolving: null,
-    gapNames: new Map(), gaps: null, saidGaps: new Set(), oppChoice: new Map(), declared: new Map(),
+    gapNames: new Map(), gaps: null, saidGaps: new Set(), oppChoice: new Map(), oppSub: new WeakMap(), declared: new Map(),
     cards: new Map(), unread: new Map(), lastStep: null, combatN: 0, stops: normStops(c.stops),
     start() {
       const S = D.S, T = D.T;
@@ -1544,6 +1544,20 @@ function makeDriver(c, port, hs) {
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'counter_spell', min: 1, max: 1, options: items.map(it => Object.assign(D.ref(it.obj), { seat: it.g.seat, zone: 'stack' })), default: { choose: [byKey(top)] }, text },
         a => D.pickFrom(items.map(it => it.obj), a && a.choose, 1).map(o => items.find(it => it.obj === o))[0] || top);
     },
+    /**
+     * T275: the key an opponent chosen as an item resolves is kept under: the item AND the card whose effects are running
+     * (effects.run's runCtx). Another ability run on the spot inside that resolution (a replacement's rider, a mana ability's
+     * damage, a next-draw replacement) is its own spell or ability and its own choice (603.3d), not the resolving item's answer.
+     */
+    oppKey(g) {
+      const it = D.resolving; if (!it) return null;
+      const h = g.table || g, rc = h.runCtx, src = (rc && rc.src) || null;
+      const own = it.src || it.obj || null;
+      if (!src || src === own) return it;
+      let m = D.oppSub.get(it); if (!m) D.oppSub.set(it, (m = new Map()));
+      if (!m.has(src)) m.set(src, { item: it, src });
+      return m.get(src);
+    },
     /** "Target opponent" / "target player": which one (once per spell or ability). */
     chooseOpponent(g) {
       // choosing a target (effects.chosenPlayer): an opponent with hexproof is not offered (702.11b)
@@ -1551,7 +1565,7 @@ function makeDriver(c, port, hs) {
       if (!opps.length) return null;
       // (once per spell or ability as it resolves; T239: not while an item's targets are chosen as it goes on the stack — two copies
       // of a spell made by one resolution (Twincast with Twinning Staff) or two triggers are each their own choice, 707.10c / 603.3d)
-      const key = g.announceDepth ? null : D.resolving;
+      const key = g.announceDepth ? null : D.oppKey(g);
       if (key && D.oppChoice.has(key) && !D.oppChoice.get(key).dead && opps.includes(D.oppChoice.get(key))) return D.oppChoice.get(key);
       let pick = opps[0];
       if (opps.length > 1) {
@@ -1652,7 +1666,7 @@ function makeDriver(c, port, hs) {
       if (pickKey === 'player:' + g.seat) return shroud ? null : { self: true };
       const opp = opps.find(p => 'player:' + p.game.seat === pickKey);
       if (!opp) return null;
-      if (D.resolving && !g.announceDepth) D.oppChoice.set(D.resolving, opp);
+      { const key = g.announceDepth ? null : D.oppKey(g); if (key) D.oppChoice.set(key, opp); }
       return { opp };
     },
     askPay(viewer, opp, n, info) {
