@@ -320,5 +320,25 @@ row('Elixir: three nonland cards and a Forest in the graveyard: three shuffled i
   noGap(H, L);
 });
 
+// -- Huskburster Swarm: "This spell costs {1} less to cast for each creature card you own in exile and in your graveyard." --
+row('Huskburster Swarm: a Giant in the graveyard and a Corpse exiled: {2} less; d\'s cards and a land do not count', (H, a, d, e, L) => {
+  const g = H.G(a), ob = H.put(a + ':Huskburster Swarm', 'hand'), c0 = g.spellCost(ob, ob.def.cost || ob.def.manaCost);
+  H.put(a + ':Hill Giant', 'graveyard'); H.put(a + ':Walking Corpse', 'exile'); H.put(a + ':Forest', 'graveyard');
+  H.put(d + ':Hill Giant', 'graveyard'); H.put(d + ':Walking Corpse', 'exile');
+  const c2 = g.spellCost(ob, ob.def.cost || ob.def.manaCost);
+  check(L + ': two less generic', c2.generic === c0.generic - 2, [c0, c2]);
+  noGap(H, L);
+});
+
+// -- Slime Against Humanity: "Create a 0/0 green Ooze ... Put X +1/+1 counters on it, where X is two plus the total number of cards you own in exile and in your graveyard that are Oozes or are named Slime Against Humanity." --
+row('Slime Against Humanity: an Acidic Slime in a\'s graveyard (d\'s not counted): the Ooze gets 3 counters', (H, a, d, e, L) => {
+  H.put(a + ':Acidic Slime', 'graveyard'); H.put(a + ':Hill Giant', 'graveyard'); H.put(d + ':Acidic Slime', 'graveyard');
+  H.cast(a + ':Slime Against Humanity');
+  const tk = H.G(a).bf.find(o => o.isToken);
+  check(L + ': Ooze token with 3 counters', tk && (tk.counters || {})['+1/+1'] === 3, tk && tk.counters);
+  check(L + ': none for d, e', !H.G(d).bf.concat(H.G(e).bf).some(o => o.isToken));
+  noGap(H, L);
+});
+
 console.log(`sim-part-t212: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -173,6 +173,10 @@ function family(s) {
   if ((m = /^(?:for each|the number of) (players?|opponents?) who controls? fewer (lands|creatures|artifacts) than you$/.exec(s))) return { what: 'count', count: 'fewerThanYou', noun: m[2].replace(/s$/, ''), t22: true };
   // T212: "the number of cards shuffled into your library this way" (Elixir): the cards the step before put into the library (ctx.last)
   if (/^the number of cards shuffled into your library this way$/.test(s)) return { what: 'lastIn', zone: 'library', t22: true };
+  // T212: cards you own in exile and in your graveyard (Huskburster Swarm: "{1} for each creature card …"; Slime Against Humanity:
+  // "… that are Oozes or are named Slime Against Humanity"): your graveyard and your own exiled cards (a borrowed card is not yours)
+  if ((m = /^(?:\{1\} )?for each (creature )?card you own in exile and in your graveyard$/.exec(s))) return { what: 'ownExGy', type: m[1] ? 'creature' : null, t22: true };
+  if ((m = /^the total number of cards you own in exile and in your graveyard that are ([a-z]+?)s? or are named (.+)$/.exec(s))) return { what: 'ownExGy', sub: m[1], name: m[2], t22: true };
   // T212: "your speed" (702.179: Game#speed, 0 with no speed)
   if (/^your speed$/.test(s)) return { what: 'speed', t22: true };
   // T212: "the number of attacking Zombies" (Varina: "whenever you attack with one or more Zombies"): the attacking creatures of that
