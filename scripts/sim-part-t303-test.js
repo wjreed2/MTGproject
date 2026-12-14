@@ -19,6 +19,9 @@
 //   it gains         read/grant_keyword.js: a grant filed with no words and no object whose sentence says "it / that creature
 //                    gains <kw>" after a target (Coercive Recruiter: "gain control of target creature … Until end of turn, it gains
 //                    haste") goes to that creature (before: the source gained haste, silently)
+//   its controller   effects.js dmgPlayerRef evt_ctl: "Destroy target creature. If you control an artifact, ~ deals 3 damage to that
+//                    creature's controller" (Unlicensed Disintegration): a spell has no event object, the player is the
+//                    controller of what the step before destroyed (before: 'damage: no player' gap, nobody took damage)
 //   detectors        scripts/playtest-card-lock.js manaCostGaps: a mana ability Game#sources leaves out ('mana ability with an
 //                    extra cost (unused)': Molten Slagheap's "Remove X storage counters") was a gap found only while playing:
 //                    words:add_mana
@@ -143,6 +146,22 @@ row('Coercive Recruiter', () => {
   check('Recruiter: the stolen creature has haste', H.kws('me:Walking Corpse').includes('haste'), H.kws('me:Walking Corpse'));
   check('Recruiter: the Recruiter itself has no haste', !H.kws('me:Coercive Recruiter').includes('haste'), H.kws('me:Coercive Recruiter'));
   check('Recruiter: the other opponent\'s creature untouched', H.ref('op2:Llanowar Elves').o && !H.kws('op2:Llanowar Elves').includes('haste'));
+});
+
+console.log('Unlicensed Disintegration: 3 damage to that creature\'s controller');
+row('Unlicensed Disintegration', () => {
+  const H = mk({ me: ['Unlicensed Disintegration', 'Sol Ring'], op: ['Walking Corpse'], op2: ['Llanowar Elves'] }, { ai: true, cards });
+  H.put('me:Sol Ring'); H.put('op:Walking Corpse'); H.put('op2:Llanowar Elves');
+  H.cast('me:Unlicensed Disintegration', { aim: 'op2:Llanowar Elves' });
+  check('Unlicensed: the Elves destroyed', !H.ref('op2:Llanowar Elves').o, H.bf('op2'));
+  check('Unlicensed: its controller (op2) takes 3, nobody else', H.life() === 'me=40 op=40 op2=37', H.life());
+  check('Unlicensed: no gap', !H.skips().length, H.skips());
+});
+row('Unlicensed Disintegration, no artifact', () => {
+  const H = mk({ me: ['Unlicensed Disintegration'], op: ['Walking Corpse'], op2: [] }, { ai: true, cards });
+  H.put('op:Walking Corpse');
+  H.cast('me:Unlicensed Disintegration', { aim: 'op:Walking Corpse' });
+  check('Unlicensed (no artifact): destroyed, no damage', !H.ref('op:Walking Corpse').o && H.life() === 'me=40 op=40 op2=40', [H.bf('op'), H.life()]);
 });
 
 console.log('Lock detectors: gaps found only while playing');
