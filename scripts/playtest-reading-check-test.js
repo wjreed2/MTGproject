@@ -146,7 +146,12 @@ console.log('reading check: rules from the P42 audit');
   const EK = "Whenever a Vehicle you control deals combat damage to a player, look at the top card of that player's library, then exile it face down.";
   check('t14: "that player\'s library, then exile it" follows the event\'s player (Edward Kenway)', codes([ab(EK, [{ op: 'look_at', n: { kind: 'fixed', value: 1 }, target: { who: 'target_player' }, text: "look at the top card of that player's library" }, { op: 'exile', target: { who: 'target_player' }, text: 'then exile it face down' }], 'triggered', { trigger: { event: 'deal_combat_damage' } })], EK) === '');
   const KO = 'Whenever Kotis deals combat damage to a player, exile the top X cards of their library.';
-  check('t14: "their library" with no earlier "that player" is still flagged (Kotis)', codes([ab(KO, [{ op: 'exile', target: { who: 'target_opponent' }, text: 'exile the top X cards of their library' }], 'triggered', { trigger: { event: 'deal_combat_damage' } })], KO) === 'target_invented');
+  // T237: "their library" after a head that names one player ("deals combat damage to a player") is that player: not flagged.
+  // Played by scripts/sim-part-t237-test.js (three seats: the damaged player's library only). A head naming several players
+  // ("one or more players") still is.
+  check('T237: "their library" after "deals combat damage to a player" is the event\'s player (Kotis)', codes([ab(KO, [{ op: 'exile', target: { who: 'target_opponent' }, text: 'exile the top X cards of their library' }], 'triggered', { trigger: { event: 'deal_combat_damage' } })], KO) === '');
+  const KO2 = 'Whenever one or more creatures you control deal combat damage to one or more players, exile the top X cards of their library.';
+  check('T237: "their library" after "one or more players" is still flagged', codes([ab(KO2, [{ op: 'exile', target: { who: 'target_opponent' }, text: 'exile the top X cards of their library' }], 'triggered', { trigger: { event: 'deal_combat_damage' } })], KO2) === 'target_invented');
   const KB = 'Whenever this creature attacks, defending player sacrifices an artifact of their choice.';
   check('rf1: "defending player sacrifices" in an attack trigger is not (Kibo)', codes([ab(KB, [{ op: 'sacrifice_forced', target: { who: 'target_player' }, text: 'defending player sacrifices an artifact of their choice' }], 'triggered', { trigger: { event: 'attack' } })], KB) === '');
   const SS = 'Whenever this creature deals combat damage to a player, that player discards a card.';

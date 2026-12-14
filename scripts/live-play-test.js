@@ -3520,6 +3520,37 @@ for (const yes of [true, false]) {
     { g: !!gq, t: tq && tq.options.map(x => x.name), mine: g.bf.filter(o => o.isToken).map(o => o.def.name), theirs: op.bf.filter(o => o.isToken).map(o => o.def.name), refused: refusals(A) });
 }
 
+// T239: each copy's "target opponent" is its own choice; a keyword a static effect grants is shown at the table.
+for (const f of ['sacrifice_forced-cards', 'copy-spell-opp', 'counter_copy-cards', 't206-cards']) for (const c of require('./fixtures/parts/' + f + '.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Twincast with Twinning Staff copies Cruel Edict twice in one resolution: the person names an opponent for each copy
+  // (707.10c), not one answer reused for both (live/driver.js chooseOpponent kept it per resolving item).
+  const SW = Object.assign(made({ name: 'Swamp', types: ['land'], super: ['Basic'], sub: ['Swamp'], text: '({T}: Add {B}.)' }), { qty: 5 });
+  const asked = [], answers = ['player:1', 'player:2', 'player:3'];
+  const { T, A } = scenario(deckOf(['Cruel Edict', 'Twincast', 'Twinning Staff', SW, 'Island', 'Island'], 'Mountain'), [deckOf(['Hill Giant'], 'Island'), deckOf(['Hill Giant'], 'Island'), deckOf(['Hill Giant'], 'Island')],
+    { 0: { battlefield: ['Swamp', 'Swamp', 'Swamp', 'Island', 'Island', 'Twinning Staff'], hand: ['Cruel Edict', 'Twincast'] }, 1: { battlefield: ['Hill Giant'] }, 2: { battlefield: ['Hill Giant'] }, 3: { battlefield: ['Hill Giant'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.ce) return null; A.ce = 1; return { type: 'cast', card: { name: 'Cruel Edict' } }; },
+      ask(p, A) {
+        if (p.kind === 'priority' && p.reason === 'stack' && !A.tc) { const c = p.legal.find(a => a.card && a.card.name === 'Twincast'); if (c) { A.tc = 1; return { type: 'cast', id: c.id }; } }
+        if (p.kind === 'yesno' && p.what === 'new_targets') return { yes: true };
+        if (p.kind === 'choose' && p.purpose === 'player') { asked.push(p.text); return { choose: [answers[asked.length - 1] || answers[0]] }; }
+        return null; } }, { maxTurns: 1 });
+  const giants = [1, 2, 3].map(s => T.games[s].bf.filter(o => o.def.name === 'Hill Giant').length);
+  check('Cruel Edict copied twice by one Twincast (Twinning Staff): the person is asked for an opponent three times, once per spell, each copy named', asked.length === 3 && asked.filter(t => /^Cruel Edict: choose an opponent/.test(t)).length === 3, { asked, refused: refusals(A) });
+  check('…each opponent named sacrifices their Hill Giant (no answer reused)', giants.every(n => n === 0), giants);
+}
+{
+  // Eldrazi Monument: "Creatures you control get +1/+1, have flying, and are indestructible." The keywords it grants reach the
+  // table and log as a `keywords` op (the live game: Will thought a block by such a creature was illegal); printed ones are not re-said.
+  const { A } = scenario(deckOf(['Eldrazi Monument', 'Grizzly Bears'], 'Plains'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Grizzly Bears'], hand: ['Eldrazi Monument'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.em) return null; A.em = 1; return { type: 'cast', card: { name: 'Eldrazi Monument' } }; } }, { maxTurns: 1 });
+  const kw = A.ops.filter(op => op.type === 'keywords' && op.card && op.card.name === 'Grizzly Bears');
+  check('Eldrazi Monument: the Bears\' flying and indestructible from it go out as a public keywords op with the card and a line', kw.length >= 1 && !kw[0].private && kw[0].granted.includes('flying') && kw[0].keywords.includes('indestructible') && /Grizzly Bears has flying, indestructible/.test(kw[0].text),
+    A.ops.filter(op => op.type === 'keywords').map(op => op.text));
+  check('…no keywords op for a creature whose keywords did not change (printed ones are the baseline)', !A.ops.some(op => op.type === 'keywords' && op.card && op.card.name !== 'Grizzly Bears' && !/flying, indestructible/.test(op.text)), A.ops.filter(op => op.type === 'keywords').map(op => op.text));
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

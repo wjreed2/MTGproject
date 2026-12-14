@@ -104,6 +104,8 @@
  *   counters    { card: CardRef, counters: {kind: n} }      absolute: the card's counters are now exactly these (loyalty too)
  *   pt          { card: CardRef, power, toughness }         a creature's current power / toughness (weight 0 when it first appears)
  *   damage      { card: CardRef, damage, delta }            damage marked on a creature now (0 at cleanup)
+ *   keywords    { card: CardRef, keywords: string[], granted: string[], lost: string[] }   a creature's keywords changed on the battlefield (current
+ *               list; granted = not printed, lost = printed but gone); a face-down creature's never
  *   status      { card: CardRef, status: string[] }         absolute: what the rules say of a permanent beyond its counters
  *                                                            ('goaded', 'exerted', "doesn't untap", 'no abilities', 'ring-bearer',
  *                                                            'damage prevented' — a fog this turn, 'bestowed' — an Aura cast

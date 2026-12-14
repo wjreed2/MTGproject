@@ -327,6 +327,10 @@ function read(e, a, def, where, ptext, prev, effs) {
       if (kw) ex = (kw[1] === 'eternalize' ? "it's a 4/4 black zombie " : "it's a white zombie ") + subs + ' with no mana cost'; }
     const left = where === 'triggered' && /^when (?:this creature|this permanent|this artifact|[a-z ,'-]+) (?:dies|is put into a graveyard|leaves the battlefield)\b/.test(aw) && /^(it|this creature|this permanent)\b/.test(what) ? 'it_left' : '';
     let of = ownCard && /^(it|this card|this creature)\b/.test(what) ? 'self' : copyOf(what, e, left, selfName);
+    // T240: "Whenever another nontoken Wizard you control enters, … create a token that's a copy of that Wizard" (Inalla): "that
+    // <subtype>" names the trigger's own permanent when the trigger's subject is of that subtype
+    if (!of && where === 'triggered') { const sm = /^that ([a-z][a-z-]*)$/.exec(what.trim()), subj = a && a.trigger && a.trigger.subject;
+      if (sm && subj && (subj.sub || []).some(x => lc(x) === sm[1])) of = 'evt'; }
     // "Exile target creature card from a graveyard. Create a token that's a copy of it" / "exile it. If you do, create …": the
     // card the ability exiled before the copy (only words BEFORE the copy count: Molten Echoes exiles the token later)
     const before = aw.slice(0, Math.max(0, aw.indexOf('cop')));
