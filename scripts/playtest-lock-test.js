@@ -710,9 +710,11 @@ console.log('reading check');
   const mk = (name, kw, text, op, own) => { const a = { kind: 'static', text, effects: [{ op, text: own, n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }] }; return { name, keywords: new Map([[kw, null]]), text, abilities: [a], statics: [{ a }] }; };
   const odd = mk('Test Morality', 'mill', 'Exchange your graveyard and library. Then mill a card.', 'mill', 'exchange your graveyard and library');
   const plain = mk('Test Note', 'mill', 'Mill two cards, then draw a card.', 'mill', 'mill two cards');
-  const sOdd = mk('Test Owl', 'scry', 'Look at the top four cards of your library, then put them back in any order.', 'scry', 'look at the top four cards of your library, then put them back in any order');
+  // (T243: "… of your library, then put them back in any order" is read now (read/scry.js 'arrange', Sage Owl); another player's library is not)
+  const sOdd = mk('Test Owl', 'scry', 'Look at the top four cards of target player\'s library, then put them back in any order.', 'scry', 'look at the top four cards of target player\'s library, then put them back in any order');
   const sPlain = mk('Test Opt', 'scry', 'Scry 2.', 'scry', 'scry 2');
-  const vOdd = mk('Test Lantern', 'surveil', 'You may look at an additional two cards each time you surveil.', 'surveil', 'you may look at an additional two cards each time you surveil');
+  // (T243: Enhanced Surveillance's "look at an additional two cards each time you surveil" is read now (read/scry.js 'more'))
+  const vOdd = mk('Test Lantern', 'surveil', 'Target creature\'s controller surveils 2.', 'surveil', 'target creature\'s controller surveils 2');
   const vPlain = mk('Test Consider', 'surveil', 'Surveil 2.', 'surveil', 'surveil 2');
   for (const [o, p, k] of [[odd, plain, 'mill'], [sOdd, sPlain, 'scry'], [vOdd, vPlain, 'surveil']]) {
     check(`${k}: an unread wording is words:keyword:${k}`, L.partsOf(o).has('words:keyword:' + k) && L.partsOf(o).has('keyword:' + k), [...L.partsOf(o)]);
