@@ -153,6 +153,10 @@ function read(e, a, def) {
   // "It …" / "That creature …" with no "target": the object an earlier clause targeted, when there was one (effects.js isAnaphor)
   // (a mode's name first, "Standoff — It gains double strike", Jin Sakai: the words after it)
   if (/^(it|that creature)\b/i.test(text.replace(/^[a-z][a-z' -]* — /i, '')) && !/\btarget\b/i.test(text)) rd.anaphor = true;
+  // T303 (Coercive Recruiter: "gain control of target creature until end of turn. Untap that creature. Until end of turn, it gains
+  // haste and becomes a Pirate …", the grant filed with no words and no object): the ability's sentence that gives this keyword
+  // says "it" / "that creature": the object an earlier clause targeted (was: the source, silently)
+  if (!text && !f && raw && /^[a-z ]+$/.test(raw) && /\btarget\b/i.test(at) && new RegExp('(?:^|[.:]\\s+)(?:until end of turn, )?(?:it|that creature) gains (?:[a-z ]+(?:, | and ))*' + raw + '\\b', 'i').test(at)) { rd.anaphor = true; rd.lastRef = true; }
   // (T133: the data's words being only this keyword's piece of the clause, "gains first strike" / "and trample" (Rowan's Talent's
   // granted +1), are no subject of their own: the same clause)
   const kwPiece = !!text && /^(?:and )?(?:gains? )?[a-z ]+$/i.test(text.trim()) && !/\b(?:it|its|that|this|those|target|creatures?|each|all|you|they)\b/i.test(text) && lc0(text).replace(/^(?:and )?(?:gains? )?/, '').replace(/ until end of turn\.?$/, '').trim() === String(rd.kw || '').toLowerCase();

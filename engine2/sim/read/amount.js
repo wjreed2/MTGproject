@@ -308,6 +308,9 @@ function family(s) {
   // "Elenda's power": the card's own name (no article, not a player, not a group)
   if ((m = /^([a-z0-9][a-z0-9 ,.-]*)'s (power|toughness)$/.exec(s)) && !/^(?:each|target|another|an?|the|that|those|this|defending|attacking|equipped|enchanted|its|their|your|his|her)\b/.test(m[1])) return { what: 'stat', stat: STAT[m[2]], of: 'self', named: true, lki: true };
   if ((m = /^the (power|toughness|mana value) of (.+)$/.exec(s))) { const w = m[2].replace(/^the /, ''); const of = /^discarded card$/.test(w) ? 'discarded' : /^target creature/.test(w) ? 'target' : /^(?:sacrificed|exiled|that) /.test(w) ? 'that' : null; if (of) return { what: 'stat', stat: STAT[m[1]], of, lki: of !== 'target' }; }
+  // T303 (Inscription of Abundance: "Target player gains X life, where X is the greatest power among creatures they control"): the
+  // player the effect is about (perPlayer: effects.js lifeAmount gives ctx.tpNow per seat; filter.js counts that player's)
+  if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness|mana value) among ((?:other )?[a-z ,\/-]+?) (?:they control|that player controls)$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: m[3] + ' you control', tpAmong: true, perPlayer: true, t22: true };
   if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness|mana value) (?:among|of) (.+)$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: m[3] };
   if ((m = /^(your|their|that player'?s) life(?: total)?$/.exec(s))) return { what: 'life', whose: m[1] === 'your' ? 'you' : 'player' };
   if ((m = /^(?:for each|each|the number of) (?:([a-z+/0-9-]+) )?counters? removed this way$/.exec(s))) return { what: 'carry', step: 'counters_removed', kind: m[1] || null };
@@ -375,6 +378,9 @@ function readOf(n) {
     { const pc = of.text && /\bcounters? you have$/i.test(String(of.text).trim()) ? family(core('for each ' + String(of.text).trim().toLowerCase())) : null; if (pc && pc.what === 'pctr') return Object.assign(pc, { words: of.text }); }   // T212: 'experience counter you have' filed as a count (Atreus)
     if (/^that player controls that didn'?t attack this turn$/i.test(String(of.text || '').trim()) && (of.types || []).join() === 'creature') return { what: 'count', count: 'notAttacked', perPlayer: true, words: of.text, t22: true };   // T212: Kratos, filed as a count of creatures
     if (/^cards? with the same name as that spell$/i.test(String(of.text || '').trim()) && of.zone === 'graveyard') return { what: 'spellSameName', zone: 'graveyard', words: of.text, t22: true };   // T222: Locket of Yesterdays (your graveyard)
+    // T303: "for each opponent whose life total is less than half their starting life total" (Anya, Merciless Angel), filed as a count of
+    // the opponents' with that text: filter.js 'oppsHalfLife' (the same test as read/branch.js opp_half)
+    if (/^whose life total is less than half their starting life total$/i.test(String(of.text || '').trim()) && of.controller === 'opp' && !(of.types || []).length) return { what: 'count', count: 'oppsHalfLife', words: of.text, t22: true };
     if (/^opponents? who (?:has|have) less life than you$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsLessLife', words: of.text, t22: true };   // T222: Great Unclean One
     if (/^cast this turn from anywhere other than your hand$/i.test(String(of.text || '').trim()) && (of.types || []).join() === 'spell') return { what: 'castLog', notHand: true, words: of.text, t22: true };   // T222: Surge of Brilliance, filed as a count of spells
     if (/^tapped creatures? its controller controls$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'hostCtlTapped', words: of.text, t22: true };   // T212: Observed Stasis (the enchanted creature's controller)
@@ -653,6 +659,7 @@ const OWN = [
   r => r.what === 'diff' && (r.of === 'spentMv' || r.of === 'powerGap' || r.of === 'baseGap' || r.of === 'ptGap' || r.of === 'lostGap'),   // T6 (T85 ptGap)
   r => r.what === 'among' && /^creatures? sacrificed this way$/.test(r.among || ''),   // T6 (Shadowgrange Archfiend)
   r => r.what === 'among' && AMONG.test(r.among),
+  r => r.what === 'among' && !!r.tpAmong && AMONG.test(r.among),   // T303
   r => r.what === 'among' && r.among === 'creatures you controlled as you cast this spell',   // T101 (Lifestream's Blessing: Game#cast obj.castCreatures)
   r => /^(?:for each|the number of) colou?rs? of mana spent to cast (?:it|that spell|this spell)$/.test(r.base || core(r.words || '')),   // the payment's colours (Game#settleSpent obj.spentAs)
   r => r.what === 'count' && r.count === 'players' && !r.base && /^(?:each )?(?:opponents?|players?)(?: you have)?$/.test(r.noun || ''),

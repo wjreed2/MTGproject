@@ -82,6 +82,11 @@ function readOne(e, abilityText) {
   const rd = { key: keyOf(e), p: [0, 0], t: [0, 0], amount: false, double: null, until: untilOf(e, words), onePlayer: false, targetWord: false, youControl: false, aura: null };
   rd.onePlayer = (e.target && e.target.who === 'target_opponent') || /defending player|target (opponent|player) controls/i.test(own + ' ' + at);
   rd.targetWord = /\btarget creature\b/i.test(words);
+  // T303 (Jazal Goldmane: "Attacking creatures you control get +X/+X …", filed with no 'all'): a plural subject with no "target"
+  // in the words is every creature it names (effects.js pump: as an 'all' object), never one creature chosen
+  if (e.target && e.target.object && !e.target.object.all && !e.target.object.or_self && !/\btargets?\b/i.test(own)
+    && /^(?:until end of turn, )?(?:(?:other|attacking|blocking|tapped|untapped|nontoken|token|legendary|white|blue|black|red|green|colorless|artifact|enchantment|land|[A-Z][a-z]+) )*creatures (?:you control |your opponents control )?(?:each )?get [+\-−–]/i.test(own)
+    && !/^(?:it|they|those|these|that|two|three|up to)\b/i.test(own)) rd.plural = true;
   // T40: "Whenever enchanted creature attacks, each other creature … gets +1/+1" (Martial Impetus): "other" is other than that
   // creature (the Aura's host), not the Aura (effects.js pump leaves the host out: rd.otherHost)
   if (/^whenever (?:enchanted|equipped) creature\b/i.test(at) && /(?<!for )\beach other creature\b[^.]*\bgets? [+\-−–]/i.test(words + ' ' + at)) rd.otherHost = true;
@@ -184,6 +189,13 @@ function readOne(e, abilityText) {
   // T249 (Clamavus: "Each creature you control gets +1/+1 for each +1/+1 counter on it"): "it" after a plural "each / all …"
   // subject is each creature the static covers (Game#_chars counts on that creature), not the source
   if (rd.n && /^for each [a-z0-9+\/-]+ counters? on it$/i.test(String(rd.n.formula || '').trim()) && /^(?:each|all) (?:other )?[a-z ]*creatures?\b[^.]*\bgets? [+-]\d+\/[+-]\d+ for each /i.test(String(sentence || '').replace(/^[^—]*—\s*/, '').trim())) rd.nOnObj = true;
+  // T303 (Coat of Arms, Alpha Status, Stoneforge Masterwork): "<each creature / enchanted / equipped creature> gets +1/+1 for each
+  // other creature … that shares (at least one) a creature type with it": "it" is the creature the static pumps, counted on it
+  // (Game#_chars nOnObj; filter.js "that shares a creature type with this creature" = the counted-on object). The data's
+  // formula may carry the "+1/+1 " in front.
+  // (the data holds it as a variable formula or as a count whose filter text is "shares a creature type with it": the sentence's words)
+  { const m = /\bgets? [+-]\d+\/[+-]\d+ for each (other creatures?(?: on the battlefield| you control)?) that shares? (?:at least one|a) creature type with it\.?$/i.exec(String(sentence || '').trim());
+    if (rd.amount && m && /^(?:each (?:other )?creature|all (?:other )?creatures|creatures you control|(?:enchanted|equipped) creature)\b[^.]*\bgets? [+-]\d+\/[+-]\d+ for each /i.test(String(sentence || '').replace(/^[^—]*—\s*/, '').trim())) { rd.n = { kind: 'variable', formula: 'for each ' + m[1] + ' that shares a creature type with this creature' }; rd.nOnObj = true; } }
   return rd;
 }
 

@@ -296,6 +296,7 @@ function useGaps(def) {
   for (const u of scopeGaps(def, g, F)) out.push(u);   // D1d: a replacement's scope words no filter reads
   for (const u of thisWayGaps(def, F)) out.push(u);   // D1c-b: a 'this way' condition the step before cannot answer
   for (const u of qtyGaps(def)) out.push(u);   // D9: an amount read only at use
+  for (const u of manaCostGaps(def)) out.push(u);   // T303: a mana ability left out of Game#sources
   for (const u of targetGaps(def)) out.push(u);   // D16: a target chosen outside its own filter
   for (const u of sacCostGaps(def)) out.push(u);   // D17: a sacrifice cost naming more than is read
   for (const u of sourceGaps(def)) out.push(u);   // D10: a mana ability Game#sources drops
@@ -524,6 +525,38 @@ function popGame() {
   t.active = t.games[0]; _popG = t.games[0];
   return _popG;
 }
+// T303 (Molten Slagheap, Dreadship Reef: "{1}, Remove X storage counters from this land: Add X mana …"): a mana ability whose cost
+// Game#sources cannot pay records 'mana ability with an extra cost (unused)' only once the permanent is asked for mana in play, and
+// the card pass never sees the ability used: the same tests here (Game#manaExtra on a stand-in; the cost shapes Game#sources leaves
+// out), part words:add_mana.
+function manaCostGaps(def) {
+  const out = [];
+  if (!def || !(def.manaAbilities || []).length) return out;
+  const { parseCost } = require('../engine2/sim/mana'), RA = require('../engine2/sim/read/activated');
+  for (const rec of def.manaAbilities) {
+    if (!rec || !rec.a) continue;
+    let cost = rec.a.cost || {};
+    if (!cost.tap && /^\{T\}(?::|,)/.test(String(rec.a.text || '').trim())) cost = Object.assign({}, cost, { tap: true });
+    let mc = null; try { mc = cost.mana ? parseCost(cost.mana) : null; } catch (_) { mc = null; }
+    let extra = null;
+    if (cost.other || cost.remove_counter) {
+      let g = null; try { g = useGame(); } catch (_) { g = null; }
+      if (!g) continue;
+      const obj = { def, zone: 'battlefield', id: -1, counters: {}, owner: g, controller: g, home: g };
+      const sv = g.skip; g.skip = function () {};
+      try { extra = g.manaExtra(obj, cost, rec); } catch (_) { extra = null; } finally { g.skip = sv; }
+      if (extra === null || extra === undefined) { out.push({ part: 'words:add_mana', reason: 'mana ability with an extra cost (unused): ' + String(rec.a.text || '').slice(0, 80) }); continue; }
+    }
+    let once = false; try { once = !!RA.read(rec.a, def).t.onceTurn; } catch (_) { once = false; }
+    const onceNoTap = !cost.tap && !cost.discard && !cost.sacrifice && !cost.life && !cost.other && !cost.remove_counter && mc && !mc.x && !mc.life && mc.mv > 0 && once;
+    const discardOne = cost.discard === 1 && !cost.tap && !mc && !cost.life && !cost.sacrifice && !cost.other && !cost.remove_counter && !cost.untap_symbol;
+    const plain = mc && !mc.x && !mc.life && !cost.discard && !cost.sacrifice && !cost.life && !cost.other && !cost.remove_counter;
+    const manaOnly = plain && !cost.tap && !cost.untap_symbol && mc.mv > 0 && !onceNoTap;
+    const untapQ = plain && !cost.tap && cost.untap_symbol;
+    if ((cost.discard && !discardOne) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ)) out.push({ part: 'words:add_mana', reason: 'mana ability with an extra cost (unused): ' + String(rec.a.text || '').slice(0, 80) });
+  }
+  return out;
+}
 /** Run fn(game) on the empty and the populated table; true when it reads null or records a gap (Game#skip) on either. */
 function nullOn(fn) {
   for (const mk of [useGame, popGame]) {
@@ -711,6 +744,10 @@ function qtyGaps(def) {
         if (ft && String(ft).toLowerCase() !== String(def.name).toLowerCase()) { try { t = q.of.rdq || F.interpretText(ft); } catch (_) { t = null; }
           let g0 = null; try { g0 = useGame(); } catch (_) { g0 = null; }
           if (g0 && t && t.words.length && rda.what === 'count' && (rda.count === 'permanents' || rda.count === 'cards') && !/\bthis way\b/i.test(ft) && t.words.some(w => !F.subWord(g0, w)) && !seen.has('f|' + ft)) { seen.add('f|' + ft); out.push({ part: 'words:quantity', reason: 'filter: ' + ft }); } } }
+      // T303 (Coat of Arms): a static pump whose amount filter.quantity cannot count records 'static pump with a formula' only
+      // while playing (Game#statics); asked here as play asks it
+      if (a.kind === 'static' && e.op === 'pump') { let pr = null; try { pr = require('../engine2/sim/read/pump').of(e, a.text); } catch (_) { pr = null; }
+        if (pr && pr.amount && !pr.xs && !pr.unread && !pr.double && !pr.switch && !pr.colour && !pr.crewBonus && (pr.n || e.n)) hit(pr.n || e.n, a, 'static pump amount: ' + ((pr.n || e.n).formula || (pr.n || e.n).kind)); }
       if (e.op === 'create_token' && e.token && /^x\/x$/i.test(String(e.token.pt || '')) && RT) { let rd = e.rd; if (!rd) try { rd = RT.read(e, a, def); } catch (_) { rd = null; }
         if (rd && !rd.unread && rd.pt && rd.pt.x === 'where' && rd.pt.what) hit(e.n && e.n.kind === 'variable' ? e.n : { kind: 'variable', formula: rd.pt.what }, a, 'token X/X: X not read: ' + rd.pt.what); }
       for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));

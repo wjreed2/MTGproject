@@ -3918,6 +3918,7 @@ const OPS = {
     if (rd.covered) return false;
     if (rd.double) return doublePT(g, e, ctx, rd);
     if (rd.crewBonus) return false;                                                     // a static rule (Game#crewPower), nothing to do here
+    if (rd.plural && e.target && e.target.object && !e.target.object.all) e = Object.assign({}, e, { target: Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { all: true }) }) });   // T303: read/pump.js plural
     // Switching (613.4d) and colour changes (613.1e): on the creature(s) it names, for the duration.
     if (rd.switch || rd.colour) {
       // "Switch target creature's power and toughness": any creature on the table (115.1), the opponents' too (a 0/2 switched
@@ -9985,6 +9986,8 @@ function gyReturn(g, e, ctx) {
     ctx.enteredWith = { e: ctx.next, objs: on, kind: rd.thenCounters };
   }
   if (rd.to === 'battlefield') for (const o of ctx.last) if (o && ctx.src) o.raisedBy = ctx.src;   // "that creature" of the Aura that raised it (Necromancy)
+  // T303 (Vengeful Regrowth: "Return up to three target land cards … Create that many …"): the step after counts the cards returned
+  if (ctx.next && ctx.next.n && /^(?:up to )?that many$/i.test(String(ctx.next.n.formula || '').trim())) ctx.amount = ctx.last.length;
   if (ctx.last.length) g.note(`    return ${ctx.last.map(o => o.def.name).join(', ')} → ${where}${rd.tapped ? ' tapped' : ''}${rd.to === 'battlefield' && rd.control !== 'owner' && ctx.last.some(o => o.borrowed || o.stolen) ? ' under ' + g.name + "'s control" : ''}`);
   return ctx.last.length > 0;
 }
