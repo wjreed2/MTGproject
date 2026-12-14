@@ -117,5 +117,65 @@ row('Commander\'s Insight X=1 on d, who cast a commander twice (a three times): 
   noGap(H, L);
 });
 
+// -- repeat for each opponent the amount part counts: "At the beginning of your end step, investigate for each opponent who lost life this
+//    turn." (Teysa, Opulent Oligarch); "each opponent loses 2 life. Then for each opponent who has less life than you, create a 1/3 …
+//    Plaguebearer of Nurgle" (Great Unclean One) --
+row('Teysa, Opulent Oligarch: d lost life this turn, e did not: one Clue at a\'s end step; sacrificing it makes a Spirit', (H, a, d, e, L) => {
+  H.put(a + ':Teysa, Opulent Oligarch'); const g = H.G(a);
+  H.turn(a, { main1: () => H.cast(a + ':Lightning Bolt', { aim: 'player:' + d, keepTurn: true }) });
+  const clues = () => g.bf.filter(o => o.isToken && /Clue/.test(o.def.name)).length;
+  check(L + ': one Clue', clues() === 1, H.bf(a));
+  check(L + ': no Clue for d or e', !H.G(d).bf.concat(H.G(e).bf).some(o => o.isToken), [H.bf(d), H.bf(e)]);
+  const cl = g.bf.find(o => o.isToken && /Clue/.test(o.def.name)); if (cl) { cl.tapped = false; g.dirty(); }
+  check(L + ': the Clue cracked', H.activate(a + ':Clue', 0, { pool: ['C', 'C'] }) === true && clues() === 0);
+  check(L + ': a 1/1 flying Spirit', g.bf.filter(o => o.isToken && /Spirit/.test(o.def.name)).length === 1, H.bf(a));
+  noGap(H, L);
+});
+row('Great Unclean One: a 40, d 41, e 42 at a\'s end step: both lose 2 (39, 40): one Plaguebearer (e is not below a)', (H, a, d, e, L) => {
+  H.put(a + ':Great Unclean One'); H.G(a).you.life = 40; H.G(d).you.life = 41; H.G(e).you.life = 42;
+  H.turn(a, {});
+  const pb = H.G(a).bf.filter(o => o.isToken && /Plaguebearer/.test(o.def.name));
+  check(L + ': d 39, e 40', life(H, d) === 39 && life(H, e) === 40, H.life());
+  check(L + ': one 1/3 Plaguebearer of Nurgle', pb.length === 1 && H.G(a).chars(pb[0]).toughness === 3, H.bf(a));
+  noGap(H, L);
+});
+
+// -- Celeborn the Wise: "Whenever you scry, Celeborn gets +1/+1 until end of turn for each card looked at while scrying this way." --
+row('Celeborn the Wise: a casts Preordain (scry 2): +2/+2; d\'s Opt (scry 1) does nothing to it', (H, a, d, e, L) => {
+  H.put(a + ':Celeborn the Wise'); const p0 = H.pt(a + ':Celeborn the Wise').split('/').map(Number);
+  H.cast(d + ':Opt');
+  check(L + ': unchanged after d\'s scry', H.pt(a + ':Celeborn the Wise') === p0.join('/'), H.pt(a + ':Celeborn the Wise'));
+  H.cast(a + ':Preordain');
+  check(L + ': +2/+2', H.pt(a + ':Celeborn the Wise') === (p0[0] + 2) + '/' + (p0[1] + 2), [p0, H.pt(a + ':Celeborn the Wise')]);
+  noGap(H, L);
+});
+
+// -- explore as a mode and before another step: "• Target creature you control explores, then it explores again." (Over the Edge);
+//    "Whenever you gain life, Amalia Benavides Aguirre explores. Then destroy all other creatures if its power is exactly 20." --
+const onTop = (H, s, names) => { const L2 = H.G(s).you.library; for (const c of names.slice().reverse()) { const o = H.put(s + ':' + c, 'library'); L2.splice(L2.indexOf(o), 1); L2.unshift(o); } };
+row('Over the Edge, explore mode: a\'s Hill Giant explores twice over Forest, Island: both lands to the hand, no counter', (H, a, d, e, L) => {
+  const g = H.G(a); H.put(a + ':Hill Giant'); onTop(H, a, ['Forest', 'Island']); const h0 = g.you.hand.length;
+  H.ans.targets = ['Hill Giant'];
+  H.cast(a + ':Over the Edge', { modes: [1], aim: H.ref(a + ':Hill Giant').o });
+  check(L + ': two lands into the hand', g.you.hand.length === h0 + 2 && g.you.hand.filter(o => /^(Forest|Island)$/.test(o.def.name)).length === 2, [g.you.hand.length - h0, H.z(a, 'hand')]);
+  check(L + ': no counter on the Giant', H.ctr(a + ':Hill Giant') === 0, H.ctr(a + ':Hill Giant'));
+  noGap(H, L);
+});
+row('Amalia Benavides Aguirre at 19 power gains life, explores over a Hill Giant: 20, every other creature destroyed', (H, a, d, e, L) => {
+  const am = H.put(a + ':Amalia Benavides Aguirre'); const base = +H.pt(a + ':Amalia Benavides Aguirre').split('/')[0]; am.counters = Object.assign(am.counters || {}, { '+1/+1': 19 - base }); H.G(a).dirty();
+  H.put(a + ':Walking Corpse'); H.put(d + ':Hill Giant'); H.put(e + ':Walking Corpse'); onTop(H, a, ['Hill Giant']);
+  H.cast(a + ':Sacred Nectar');
+  check(L + ': Amalia 20 power', +H.pt(a + ':Amalia Benavides Aguirre').split('/')[0] === 20, H.pt(a + ':Amalia Benavides Aguirre'));
+  check(L + ': the others destroyed', n(H, a, /Walking Corpse/) === 0 && n(H, d, /Hill Giant/) === 0 && n(H, e, /Walking Corpse/) === 0, [H.bf(a), H.bf(d), H.bf(e)]);
+  noGap(H, L);
+});
+row('Amalia Benavides Aguirre with no counters gains life, explores over a Forest: Forest to the hand, nothing destroyed', (H, a, d, e, L) => {
+  const g = H.G(a); H.put(a + ':Amalia Benavides Aguirre'); const p0 = H.pt(a + ':Amalia Benavides Aguirre'); H.put(d + ':Hill Giant'); onTop(H, a, ['Forest']);
+  H.cast(a + ':Sacred Nectar');
+  check(L + ': Forest in the hand, no counter', H.z(a, 'hand').includes('Forest') && H.pt(a + ':Amalia Benavides Aguirre') === p0, [H.z(a, 'hand'), H.pt(a + ':Amalia Benavides Aguirre')]);
+  check(L + ': d\'s Giant lives', n(H, d, /Hill Giant/) === 1);
+  noGap(H, L);
+});
+
 console.log(`sim-part-t222: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

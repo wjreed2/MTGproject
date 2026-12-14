@@ -1261,7 +1261,7 @@ function tokenForms(name, s, def) {
     if (!out.length && c && def && tokenAbilityHas(def, x => x.cost && String(x.cost.other || '').toLowerCase() === c[1])) out.push('cost_tap'); }
   // T181: a trigger head about the kind ("Whenever an Army you control deals combat damage to a player", Sauron, the Dark Lord):
   // the trigger reader's subject (its own unread keeps the card out), not a token the keyword makes or counts
-  if (!out.length && new RegExp('^when(?:ever)? (?:a|an|one or more|another) ' + N + ' you control (?:deals|attacks|dies|enters|becomes)\\b').test(s)) out.push('subject');
+  if (!out.length && new RegExp('^when(?:ever)? (?:a|an|one or more|another) ' + N + ' you control (?:deals|attacks|dies|enters|becomes|is put into a graveyard from the battlefield)\\b').test(s)) out.push('subject');   // (T222: '… is put into a graveyard from the battlefield', Teysa, Opulent Oligarch: the dies reader's subject)
   if (new RegExp('\\b(?:target|the|that|an?|your|each|another) ' + N + '\\b|\\b' + N + ' (?:you control|token)').test(s) && !out.length) out.push('refer');
   return out;
 }

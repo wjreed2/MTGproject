@@ -249,6 +249,13 @@ function readWords(s, e, a, kind, def) {
   // "for each nonland card revealed this way" (Selvala): the count reads the earlier result (filter.js); nothing else may
   // "Target opponent loses 2 life for each creature card in their graveyard" (Liliana, Death Mage): that player's graveyard
   if ((m = /^target (opponent|player) (.+?) for each ((?:(?:non)?[a-z]+ )*?)cards? in their graveyard$/.exec(s)) && !ANAPHOR.test(m[2]) && sub.every(x => SAFE.has(x.op))) return { form: 'count', inGy: 'target', kinds: m[3].trim() ? m[3].trim().split(' ') : [] };
+  // T222: counts of opponents the amount part reads (read/amount.js): "investigate for each opponent who lost life this turn" (Teysa,
+  // Opulent Oligarch: the turn tally), "then for each opponent who has less life than you, create …" (Great Unclean One: counted as
+  // it resolves, after the loss before it)
+  if (/^opponents? who (?:lost life this turn|has less life than you)$/.test(noun) && !ANAPHOR.test(rest) && e.n && e.n.of) { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } if (r && !r.unread) return { form: 'count' }; }
+  // T222: "<name> gets +1/+1 until end of turn for each card looked at while scrying this way" (Celeborn the Wise, "whenever you
+  // scry"): the triggering scry's cards (read/amount.js scryN), the pump fixed once per card
+  if (/^card looked at while scrying this way$/.test(noun) && kind === 'triggered' && sub.length === 1 && sub0.op === 'pump' && a && a.trigger && /^whenever you scry\b/i.test(String(a.text || '').replace(/^[^—]*— /, ''))) return { form: 'count' };
   // "for each opponent who can't" (after "each opponent discards / sacrifices"): filter.js counts those who could not
   if (/^opponent who can'?t$/.test(noun) && !ANAPHOR.test(rest)) return { form: 'count' };
   // T6: "for each hatchling counter on it" (Eumidian Hatchery): the counters on the source itself, as it last existed (the

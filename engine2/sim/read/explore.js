@@ -25,6 +25,17 @@ function readBody(def, list, r) {
   // "each Merfolk creature you control explores" (Hakbal of the Surging Soul): each one that fits explores, one at a time (701.44)
   { const em = /^each (?:([a-z][a-z'-]*) )?creature you control explores\.$/.exec(body);
     if (em && (!em[1] || !/^(?:other|nontoken|token|attacking|tapped|untapped)$/.test(em[1]))) return { who: 'each', sub: em[1] || null, times: 1, body }; }
+  // T222: "Choose one — • … • Target creature you control explores, then it explores again." (Over the Edge): a mode whose whole
+  // effect is an explore (rd.modal: the option index, who, times); every bullet that says "explores" must be one
+  { const bs = /^choose one —\s*•/.test(body) ? body.split(/\s*•\s*/).slice(1).map(x => x.trim()) : null;
+    if (bs && bs.length >= 2) { const modes = [];
+      for (let i = 0; i < bs.length; i++) { if (!/\bexplores?\b/.test(bs[i])) continue; const sm = self.exec(bs[i]), tq = !sm && tgt.exec(bs[i]); if ((!sm || sm[1] !== 'this creature') && !tq) return { unread: t };
+        modes.push({ i, who: tq ? 'target' : 'self', times: /explores again/.test(bs[i]) ? 2 : / x times/.test(bs[i]) ? 'x' : 1, body: bs[i] }); }
+      if (modes.length) return { modal: modes, body }; } }
+  // T222: "<its name> explores. Then <another effect>." (Amalia Benavides Aguirre): the explore, then the effects after it as filed
+  if (list === 'triggers') { const k = /^([^.]*? explores(?:, then (?:it|he|she) explores again)?\.) (then [^]+)$/.exec(body), sm = k && self.exec(k[1]);
+    if (sm && sm[1] !== 'that creature' && !(sm[1] === 'it' && r.a.trigger && r.a.trigger.subject && !r.a.trigger.subject.or_self && /^(?:[^—,]+ — )?whenever (?:a|an|another) [^,]*\benters\b/.test(t)) && !/\bexplores?\b/.test(k[2]))
+      return { who: 'self', times: /explores again/.test(k[1]) ? 2 : 1, body: k[1], keepAfter: true }; }
   const m = self.exec(body), tm = !m && tgt.exec(body);
   // T63: "<an effect on target ...>. It explores." (Seasoned Dungeoneer): the effects before the explore stay; "it" is the
   // creature that effect targeted (who 'it': OPS.explore takes it from ctx.aimed)
@@ -43,6 +54,16 @@ function parse(def) {
   for (const list of ['triggers', 'activated', 'statics']) for (const r of def[list] || []) {
     const rd = readBody(def, list, r);
     if (!rd) continue;
+    if (rd.modal) {   // T222: each explore mode's option becomes the one op
+      const md = (r.a.effects || []).find(x => x && x.op === 'modal' && x.modes && Array.isArray(x.modes.options));
+      const bad = !md || rd.modal.some(q => { const o = [].concat(md.modes.options[q.i] || []); return o.length !== 1 || !/\bexplores?\b/i.test(String(o[0] && o[0].text || '')); });
+      if (bad) { const un = lc(r.a.text); def.exploreUnread.push(un); continue; }
+      for (const q of rd.modal) { if (md.modes.options[q.i][0] && md.modes.options[q.i][0].op === 'explore' && md.modes.options[q.i][0].rd) continue;
+        const x = { op: 'explore', who: q.who, times: q.times === 'x' ? { kind: 'x' } : { kind: 'fixed', value: q.times }, text: q.body };
+        if (q.who === 'target') x.target = { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 };
+        Object.defineProperty(x, 'rd', { value: { who: q.who, times: q.times }, enumerable: false, writable: true, configurable: true });
+        md.modes.options[q.i] = [x]; }
+      continue; }
     if (rd.unread) { def.exploreUnread.push(rd.unread); for (const e of r.a.effects || []) if (e && e.op === 'explore') Object.defineProperty(e, 'rd', { value: { unread: rd.unread }, enumerable: false, writable: true, configurable: true }); continue; }
     const e = { op: 'explore', who: rd.who, times: rd.times === 'x' ? { kind: 'x' } : { kind: 'fixed', value: rd.times }, text: rd.body };
     if (rd.who === 'target') e.target = { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 };
@@ -55,6 +76,11 @@ function parse(def) {
       r.a.effects = effs.slice(0, i).concat([e]);
       continue;
     }
+    if (rd.keepAfter) {   // T222: the first effect (the explore as filed) becomes the op; the ones after it stay
+      const effs = [].concat(r.a.effects || []);
+      if (effs[0] && effs[0].op === 'explore' && effs[0].rd) continue;
+      if (effs.length < 2 || !/\bexplores?\b/i.test(String(effs[0] && effs[0].text || '')) || effs.slice(1).some(x => /\bexplores?\b/i.test(String(x && x.text || '')))) { def.exploreUnread.push(lc(r.a.text)); continue; }
+      r.a.effects = [e].concat(effs.slice(1)); continue; }
     r.a.effects = [e];
   }
   if (def.keywords && typeof def.keywords.has === 'function' && def.keywords.has('explore')) { def.rdKw = def.rdKw || {}; def.rdKw.explore = keywordOf(def); }
@@ -79,7 +105,7 @@ function keywordOf(def) {
     .map(l => lc(l.trim())).filter(l => /\bexplores?\b/.test(l) && !HEAD_ONLY.test(l));
   const { un, seen } = def.exploreUnread ? { un: def.exploreUnread, seen: null } : scan(def);
   if (un.length) return { unread: un[0] };
-  const n = seen ? seen.length : [].concat(...['triggers', 'activated', 'statics'].map(k => def[k] || [])).filter(r => r && r.a && [].concat(r.a.effects || []).some(e => e && e.op === 'explore' && e.rd && !e.rd.unread)).length;
+  const n = seen ? seen.length : [].concat(...['triggers', 'activated', 'statics'].map(k => def[k] || [])).filter(r => r && r.a && [].concat(r.a.effects || []).some(e => (e && e.op === 'explore' && e.rd && !e.rd.unread) || (e && e.op === 'modal' && e.modes && Array.isArray(e.modes.options) && e.modes.options.some(o => [].concat(o).some(x => x && x.op === 'explore' && x.rd && !x.rd.unread))))).length;   // (T222: a mode's explore too)
   if (lines.length && !n) return { unread: lines[0] };
   return { param: null, restriction: null, cost: null, n };
 }
