@@ -3382,9 +3382,12 @@ class Game {
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
         // P31f: a token / exile / activation / shuffle / end-of-combat trigger decides from its reading only (read/trigger_<event>.js)
-        const rdX0 = P31F[tr.event] && !rec.keyword ? P31F[tr.event].read(rec, src.def) : null, rdX = rdX0 && !rdX0.foreign && !rdX0.unread ? rdX0 : null;   // an unread head keeps its old path (the lock keeps it unread: words:trigger:<event>)
+        // T285: a head the data files under counter_placed that is another event's ("whenever you win a coin flip": Chance Encounter)
+        // was heard on EVERY counter (its own luck counter looped it): when no alias claims it, the state_trigger reader's event form decides
+        const stEv = !P31F[tr.event] && rdCt0 && rdCt0.foreign && !aliasOf(rec) ? P31F.state_trigger.read(rec, src.def) : null;
+        const rdX0 = P31F[tr.event] && !rec.keyword ? P31F[tr.event].read(rec, src.def) : stEv && stEv.hear && !stEv.unread ? stEv : null, rdX = rdX0 && !rdX0.foreign && !rdX0.unread ? rdX0 : null;   // an unread head keeps its old path (the lock keeps it unread: words:trigger:<event>)
         if (rdX) {
-          const ev0 = tr.event, R = P31F[ev0];
+          const ev0 = P31F[tr.event] ? tr.event : 'state_trigger', R = P31F[ev0];
           const hear = ev0 === 'turn_ends' ? 'end_combat' : (ev0 === 'activates_ability' || ev0 === 'state_trigger') ? rdX.hear : ev0;   // P31g: a state_trigger head's own event (a 603.8 state: hear null, Game#stateTriggers)
           if (rdX.unread) { if (event === ev0 && evt.controller !== 'opp') this.skip(src.def.frontName || src.def.name, ev0 + ' trigger not read: ' + rdX.unread); continue; }
           if (event !== hear) continue;
@@ -3576,7 +3579,7 @@ class Game {
         if (rec.once) { if (rec.fired) continue; rec.fired = true; }     // T16: "when you next … this turn": it triggers only once (603.7c)
         this.queue.push({ src, rec, evt });
         if (rdCt) for (let i = TCTR.times(rdCt, evt); i > 1; i--) this.queue.push({ src, rec, evt });
-        if (rdX && P31F[tr.event].times) for (let i = P31F[tr.event].times(rdX, evt); i > 1; i--) this.queue.push({ src, rec, evt });   // T227: "a time counter is removed": once per counter   // P31e: 'a +1/+1 counter is put': once per counter
+        if (rdX && (P31F[tr.event] || P31F.state_trigger).times) for (let i = (P31F[tr.event] || P31F.state_trigger).times(rdX, evt); i > 1; i--) this.queue.push({ src, rec, evt });   // T227: "a time counter is removed": once per counter   // P31e: 'a +1/+1 counter is put': once per counter
         if (event === 'deal_combat_damage' && onBf && evt.opp && evt.obj) for (let i = (evt.controller !== 'opp' ? this.rules().cdmgTrigExtra || 0 : 0) + (this.rules().cdmgTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });   // T191: Felix Five-Boots (read/extra_trigger.js cdmg_trigger_extra)
         if ((event === 'attack' || event === 'you_attack') && onBf) for (let i = (evt.controller !== 'opp' ? this.rules().attackTrigExtra || 0 : 0) + (this.rules().attackTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });
         // T178: "Whenever a creature you control attacking causes a triggered ability of that creature to trigger" (Firebender
