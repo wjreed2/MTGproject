@@ -7918,6 +7918,7 @@ function tapPicks(g, e, ctx, rd, verb) {
       let pool;
       if (rd.whose === 'you') pool = g.bf.slice();
       else if (rd.whose === 'opp') pool = others();
+      else if (rd.whose === 'attacker') pool = T && T.active && T.active !== g && !T.active.eliminated ? T.active.bf.slice() : [];   // T221: "each opponent attacking that player" (Curse of Bounty)
       else if (rd.whose === 'player') { const s = side(e, ctx, 'opp1'); pool = s === 'you' ? g.bf.slice() : oppsFor(g, s).flatMap(p => (p.game ? p.game.bf : [])); }
       else pool = g.bf.concat(others());
       const out = pool.filter(o => fits(o) && !(rd.other && o === ctx.src));

@@ -114,6 +114,10 @@ function classify(e, rd, w0, at, a, def) {
   { const nm = def && def.name ? lc(String(def.name).split(' // ')[0]) : '', sh = nm.split(',')[0];
     const w2 = nm ? w.split(nm).join('~').replace(sh ? new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g') : /\u0000/, '~') : w;
     if (/^(?:that player|you|target player|target opponent) gains? control of (?:~|this creature), untaps? it(?:, and [^,]+|, [^,]+)?$/.test(w2) && a && (a.effects || []).some(x => x !== e && x.op === 'gain_control' && x.rd && x.rd.of === 'self')) return set('self'); }
+  // T221: "Each opponent attacking that player untaps all nonland permanents they control" (Curse of Bounty, after "Whenever enchanted
+  // player is attacked"): only the active player attacks (802.2a / 506.2), so it is the active player when that is an opponent
+  { const m = /^each opponent attacking (?:that player|you) untaps all (nonland permanents|permanents|creatures|lands|artifacts) they control$/.exec(w);
+    if (m) return set('all', { whose: 'attacker', filter: KIND[m[1].replace(/s$/, '')] }); }
   if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bwhere x is\b|\bremove (?:it|them|that creature) from combat\b|\bgains? control\b|\bexchange\b/.test(w)) return unread(w);
   rd.needsPrev = /\bexile target [^.]*? and untap\b/.test(at);   // "Exile target … card from a graveyard and untap this creature"
   // this permanent
@@ -138,6 +142,8 @@ function classify(e, rd, w0, at, a, def) {
       if (/\benchanted creature\b/.test(before) && !/\btarget\b/.test(before) && /^(?:you may )?(?:then )?untap that creature$/.test(w)) return set('attached');
       return set('event');
     } }
+  // T221: "untap all Forests put onto the battlefield this way" (Hunting Wilds): what the put before it put onto the battlefield
+  if (/^(?:you may )?untap all [a-z]+ put onto the battlefield this way$/.test(w)) return set('made');
   { const q = /\b(?:defending player|that player|enchanted|equipped|attacking|blocking) /.test(lc(f.text)) && !/\bwith|without|that\b/.test(lc(f.text)) ? null : qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
   // every permanent of a kind
   if (f.all || /^(?:you may )?untap (?:all|each)\b/.test(w)) {
@@ -158,12 +164,17 @@ function classify(e, rd, w0, at, a, def) {
   // (T3: "untap a creature you control", White Plume Adventurer: one, chosen as it resolves)
   { const m1 = /^(?:you may )?untap (a|an|one) (land|creature|artifact|permanent) you control$/.exec(w);
     if (m1) return set('some', { n: 1, upTo: false, kind: KIND[m1[2]] }); }
-  { const m = /^(?:you may )?untap (up to )?(\w+) (lands|creatures|artifacts|permanents|nonland permanents)(?: you control)?$/.exec(w);
+  { const m = /^(?:you may )?(?:you )?untap (up to )?(\w+) (lands|creatures|artifacts|permanents|nonland permanents)(?: you control)?$/.exec(w);
     if (m && (num(m[2]) != null || (m[2] === 'x' && rd.xQty))) return set('some', { n: m[2] === 'x' ? 'x' : num(m[2]), upTo: !!m[1], kind: KIND[m[3].replace(/s$/, '')] }); }
   // targets
   if (/\btarget\b/.test(w) || (e.target && e.target.n_targets)) {
     const whose = f.controller === 'opp' || /\b(?:an opponent|your opponents) controls?\b|\byou don'?t control\b/.test(w) ? 'opp' : f.controller === 'you' || /\byou control\b/.test(w) ? 'you' : 'any';
     if (!f.types && !f.sub && !f.text && !nounOf(w)) return unread(w);
+    // T221: "Untap up to one target creature and up to one target land" (Kiora, Master of the Depths): the data gives one untap per
+    // target, each with its own filter; this one is the one whose filter is its noun
+    { const m = /^untap (up to one|one) target ([a-z]+) and (up to one|one) target ([a-z]+)$/.exec(w), us = ((a && a.effects) || []).filter(x => x && x.op === 'untap');
+      if (m && us.length === 2 && f.types && f.types.length === 1 && [m[2], m[4]].includes(f.types[0]) && m[2] !== m[4] && us.every(x => x.target && x.target.object && x.target.object.types && x.target.object.types.length === 1) && new Set(us.map(x => x.target.object.types[0])).size === 2) {
+        const i = m[2] === f.types[0] ? 1 : 3; return set('target', { whose, upTo: /^up to/.test(m[i]), n: 1, filter: null }); } }
     if (/,|\band\b/.test(w) && /\btarget\b.*\btarget\b/.test(w)) return unread(w);   // "up to one target artifact, up to one target creature, and …"
     // T145: "target attacking creature" with no 'attacking' in the data's filter (Thaumatic Compass): only an attacker
     if (/\btarget attacking (?:creature|permanent)\b/.test(w) && f.types && !/\battacking\b/.test(lc(f.text))) return set('target', { whose, filter: Object.assign({}, f, { text: ((f.text ? f.text + ' ' : '') + 'attacking').trim() }) });

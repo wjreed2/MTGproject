@@ -57,6 +57,7 @@ function condOk(sh) {
   if (!c) return true;
   if (c === 'untapped') return !!o && !o.tapped;
   if (c === 'monarch') return !!h.you.monarch;
+  if (c === 'party') return F.partySize(h) === 4;   // T221: "as long as you have a full party" (Multiclass Baldric, 700.8)
   if (c === 'creature') return h.bf.some(x => h.isCreature(x));
   if (c === 'your_turn') return !h.table || h.table.active === h;
   if (c.startsWith('counter:')) return !!o && !!o.counters && o.counters[c.slice(8)] > 0;
