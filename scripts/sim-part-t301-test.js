@@ -22,6 +22,11 @@
 //                     stayed in exile before)
 //   choose exiled     "Choose a nonland card exiled this way. You may cast that card for as long as it remains exiled, and …
 //                     any type" (Author of Shadows): permit chooseOne nonland, dur exiled
+//   each to owner     "When this creature dies, put each permanent card exiled with it onto the battlefield under the control
+//                     of that card's owner" (Trove Warden): put exiled_with rd.each / ownerCtl; read/exile.js links "each
+//                     permanent card exiled with it"
+//   kinds, hand or gy "You may put an Aura or Equipment card from your hand or graveyard onto the battlefield. If an Equipment
+//                     is put onto the battlefield this way, you may attach it" (Vault 101: Birthday Party): rd.kinds
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
 const cards = require(path.join(__dirname, 'fixtures/parts/t301-cards.json')).cards;
@@ -32,7 +37,7 @@ const check = (label, ok, detail) => { if (ok) passed++; else { failed++; consol
 const row = (label, f) => { try { f(); } catch (e) { check(label + ': ran', false, e.stack.split('\n').slice(0, 3).join(' ')); } };
 const toTop = (H, s, n) => { const g = H.G(s), Lb = g.you.library, o = H.find(s + ':' + n); const i = Lb.indexOf(o); if (i >= 0) Lb.splice(i, 1); else g.move(o, 'library'); if (Lb.indexOf(o) >= 0) Lb.splice(Lb.indexOf(o), 1); Lb.unshift(o); return o; };
 
-const NAMES = ['Izzet Chemister', 'Epistolary Librarian', 'Sproutback Trudge', "Xander's Pact", 'Djinn of Wishes', 'Storm Cauldron', 'Skyclave Shade', 'Helmut Zemo, Mastermind', 'Herald of Amity', 'Author of Shadows'];
+const NAMES = ['Izzet Chemister', 'Epistolary Librarian', 'Sproutback Trudge', "Xander's Pact", 'Djinn of Wishes', 'Storm Cauldron', 'Skyclave Shade', 'Helmut Zemo, Mastermind', 'Herald of Amity', 'Author of Shadows', 'Trove Warden', 'Vault 101: Birthday Party'];
 console.log('the readers');
 row('readers', () => {
   const H = mk({ me: NAMES }, { ai: true, cards });
@@ -227,6 +232,39 @@ row('Author of Shadows', () => {
   }
   g.turnSeq += 3; H.t.round += 3;
   check('WHO: op cannot cast its own exiled cards', H.G('op').you.exile.every(o => !H.G('op').exilePlayable(o)));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Trove Warden: landfall exiles a permanent card (mana value 3 or less) from your graveyard; dies: each comes back');
+row('Trove Warden', () => {
+  const H = mk({ me: ['Trove Warden', 'Forest x3', 'Llanowar Elves', 'Hill Giant', 'Bonesplitter', 'Lightning Bolt'], op: ['Walking Corpse'], op2: [] }, { ai: true, cards });
+  H.put('op:Walking Corpse');
+  const w = H.put('me:Trove Warden'); for (const n of ['Llanowar Elves', 'Hill Giant', 'Bonesplitter', 'Lightning Bolt']) H.put('me:' + n, 'graveyard');
+  H.aim(H.G('me'), H.find('me:Llanowar Elves')); H.put('me:Forest');
+  H.aim(H.G('me'), H.find('me:Bonesplitter')); H.put('me:Forest');
+  H.aim(H.G('me'), null);
+  const ex = H.z('me', 'exile');
+  check('Llanowar Elves and Bonesplitter exiled with it; Hill Giant (4) not', ex.includes('Llanowar Elves') && ex.includes('Bonesplitter') && !ex.includes('Hill Giant') && ex.every(n => H.find('me:' + n, ['exile']).exiledWith === w), ex);
+  const other = H.put('me:Lightning Bolt', 'exile');
+  H.G('me').move(w, 'graveyard'); H.settle();
+  check('dies: both on the battlefield', H.bf('me').includes('Llanowar Elves') && H.bf('me').includes('Bonesplitter'), H.bf('me'));
+  check('WHO: under their owner\'s (this seat\'s) control; the opponents got nothing', H.bf('op').join() === 'Walking Corpse' && H.bf('op2').length === 0, [H.bf('op'), H.bf('op2')]);
+  check('a card not exiled with it stays in exile', other.zone === 'exile');
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Vault 101: Birthday Party: chapter II puts an Aura or Equipment from hand or graveyard; an Equipment may be attached');
+for (const [label, card, zone, attach] of [['Equipment from the graveyard', 'Bonesplitter', 'graveyard', true], ['Aura from hand', 'Holy Strength', 'hand', false]]) row('Vault 101 ' + label, () => {
+  const H = mk({ me: ['Vault 101: Birthday Party', 'Bonesplitter', 'Holy Strength', 'Walking Corpse', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Walking Corpse'); H.put('me:' + card, zone); H.put('me:Hill Giant', zone);
+  const v = H.put('me:Vault 101: Birthday Party');
+  H.turn('me', {});
+  check(label + ': chapter II', v.counters.lore === 2 && H.log(/chapter II$/).length === 1, v.counters);
+  check(label + ': ' + card + ' on the battlefield', H.bf('me').includes(card), H.bf('me'));
+  check(label + ': Hill Giant (neither) stays in the ' + zone, H.z('me', zone).includes('Hill Giant'));
+  const o = H.ref('me:' + card).o, host = o && o.attachedTo;
+  check(label + ': attached to a creature of this seat', !!host && H.G('me').bf.includes(host), { host: host && host.def.name, log: H.log(null, 10), pt: H.pt('me:Walking Corpse') });
+  check(label + (attach ? ': attached by the Saga (attach)' : ': attached as it entered (303.4f), not by the Saga'), attach ? H.log(/attach Bonesplitter to/).length === 1 : H.log(/attach Holy Strength to/).length === 0, H.log(null, 8));
   check('no gaps', H.skips().length === 0, H.skips());
 });
 

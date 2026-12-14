@@ -10349,7 +10349,9 @@ function putOf(g, e, ctx, rd, f) {
   const tapped = !!rd.tapped;
   if (rd.pool === 'land_hand_gy') {
     // "…then you may put a land card from your hand or graveyard onto the battlefield" (Bonny Pall): one land from either.
-    const cands = rd.zones.flatMap(z => g.you[z].filter(o => o.def.isLand));
+    // (T301 rd.kinds: "an Aura or Equipment card" instead of a land card: Vault 101: Birthday Party)
+    const kindOk = o => (rd.kinds ? rd.kinds.some(k => o.def.types.has(k) || (o.def.subLc || []).includes(k)) : o.def.isLand);
+    const cands = rd.zones.flatMap(z => g.you[z].filter(kindOk));
     if (!cands.length) return false;
     // T3: "up to X land cards from your hand and/or graveyard" (Worldsoul's Rage): up to that many, all at once
     if (rd.upTo && rd.n != null) {
@@ -10360,10 +10362,21 @@ function putOf(g, e, ctx, rd, f) {
       if (picks.length) ctx.last = picks.slice();
       return picks.length > 0;
     }
+    if (rd.may && rd.kinds && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'put a card onto the battlefield')) return false;
     const [pick] = g.pilot.chooseCards(g, cands, 1, 'battlefield');
     if (!pick) return false;
+    // an Aura put onto the battlefield (not cast) enters attached to what its controller chooses that it could enchant, without
+    // targeting; with nothing it could enchant it stays where it is (303.4f), as the reanimate put does
+    let aura = null;
+    if (pick.def.isAura && pick.def.auraNeedsHost) {
+      const host = g.auraHostUntargeted(Object.assign({}, pick, { home: g, attachedTo: null, zone: 'stack' }));
+      if (!host || host === pick || host.zone !== 'battlefield') { g.note(`    ${pick.def.name} has nothing it could enchant: it stays (303.4f)`); return false; }
+      aura = { auraPick: { host } };
+    }
     g.note(`    put ${pick.def.name} onto the battlefield from ${pick.zone === 'hand' ? 'hand' : 'the graveyard'}`);
     g.move(pick, 'battlefield', { tapped });
+    if (aura && pick.zone === 'battlefield') { g._auraLand(pick, aura); g.dirty(); }
+    if (rd.kinds) ctx.last = pick.zone === 'battlefield' ? [pick] : [];
     return true;
   }
   if (rd.pool === 'hand') {
@@ -10412,6 +10425,16 @@ function putOf(g, e, ctx, rd, f) {
     // P15c: a card exiled with the source, from any player's exile, onto the battlefield under this player's control (another
     // player's card through a stand-in, Game#borrow): the target (announced), a random one, one with mana value X, or one chosen
     const all = () => (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && o.def.isPermanent && (!rd.types || rd.types.some(t => t === 'permanent' || o.def.types.has(t))) && (!rd.mvX || o.def.mv === (ctx.x || 0))));
+    // T301: "put each permanent card exiled with it onto the battlefield under the control of that card's owner" (Trove Warden)
+    if (rd.each && rd.ownerCtl) {
+      if (ctx.announcing) return false;
+      let n = 0;
+      for (const h of (g.table ? g.table.games : [g])) for (const o of h.you.exile.filter(x => x.exiledWith === ctx.src && x.def.isPermanent && (!rd.types || rd.types.some(t => t === 'permanent' || x.def.types.has(t))))) {
+        if (o.stolen) { g.skip(cardName(ctx), 'put each card exiled with it under its owner: ' + o.def.name + ' is a stand-in in another player\'s exile'); continue; }
+        h.note(`    put ${o.def.name} onto the battlefield under ${h.name}'s control`); h.move(o, 'battlefield', { tapped }); if (o.zone === 'battlefield') n++;
+      }
+      return n > 0;
+    }
     let one = null;
     if (rd.targeted) {
       const pick = chosen(g, e, ctx, () => { const c = all(); return c.length ? (g.pilot.chooseCards(g, c, 1, 'battlefield') || []).filter(o => c.includes(o)).slice(0, 1) : []; });

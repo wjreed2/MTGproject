@@ -181,6 +181,10 @@ function classify(e, rd, w, at, def, a) {
     w = sent[0].replace(/,? and you may spend mana as though[^.]*$/, '').trim(); rd.words = w; rd.anyMana = true;
   }
   if (e.rdBy) { rd.form = 'by'; rd.by = e.rdBy; return; }       // another reader's effect does this clause (read/draw.js, read/exile.js)
+  // T301: "When this creature dies, put each permanent card exiled with it onto the battlefield under the control of that card's
+  // owner." (Trove Warden): every linked card of that kind, each under its owner's control (rd.each, rd.ownerCtl)
+  { const m = /^(?:then )?(?:return|put) (?:each|all) (permanent|creature|artifact|enchantment|land) cards? exiled with (?:it|this (?:artifact|creature|enchantment|permanent)|~) (?:on)?to the battlefield under (?:the control of that card'?s owner|its owner'?s control|their owners'? control)$/.exec(w);
+    if (m && from === 'exile' && linkedExiles(def)) { rd.form = 'put'; rd.pool = 'exiled_with'; rd.types = [m[1]]; rd.each = true; rd.ownerCtl = true; rd.who = 'owner'; return; } }
   // T301: "Choose a nonland card exiled this way. You may cast that card for as long as it remains exiled, and you may spend mana
   // as though it were mana of any type to cast that spell." (Author of Shadows): one card of those just exiled, chosen now
   // (rd.chooseOne, rd.nonland), a permission for as long as it stays exiled
@@ -306,6 +310,12 @@ function classify(e, rd, w, at, def, a) {
   // ── puts ──
   { const lm = /\b(?:you may )?put a land card from your (hand or graveyard|graveyard or hand|hand|graveyard) onto the battlefield( tapped)?\b/.exec(w);
     if (lm && (!from || from === 'hand' || from === 'graveyard') && (!to || to === 'battlefield')) { rd.form = 'put'; rd.pool = 'land_hand_gy'; rd.zones = /hand/.test(lm[1]) && /graveyard/.test(lm[1]) ? ['graveyard', 'hand'] : [lm[1]]; rd.tapped = !!lm[2]; rd.may = /\bmay\b/.test(w); return; } }
+  // T301: "You may put an Aura or Equipment card from your hand or graveyard onto the battlefield" (Vault 101: Birthday Party): one
+  // card of those kinds (types / subtypes) from either zone (an Aura enters attached as 303.4f says: Game#_entered)
+  { const lm = /^(?:then )?(?:you may )?put an? ((?:[a-z]+)(?: or [a-z]+)*) card from your (hand or graveyard|graveyard or hand) onto the battlefield( tapped)?$/.exec(w);
+    const KIND = ['artifact', 'creature', 'enchantment', 'planeswalker', 'aura', 'equipment', 'vehicle', 'battle'];
+    const ks = lm ? lm[1].split(' or ') : null;
+    if (lm && ks.every(k => KIND.includes(k)) && !(ks.length === 1 && ks[0] === 'land') && (!from || from === 'hand' || from === 'graveyard') && (!to || to === 'battlefield')) { rd.form = 'put'; rd.pool = 'land_hand_gy'; rd.kinds = ks; rd.zones = ['graveyard', 'hand']; rd.tapped = !!lm[3]; rd.may = /\bmay\b/.test(w); return; } }
   // T3: "Put up to X land cards from your hand and/or graveyard onto the battlefield tapped" (Worldsoul's Rage): up to that many,
   // from either zone or both, at once (rd.n a number or 'x', the X paid)
   { const lm = /^(?:then )?(?:you may )?put up to (x|two|three|four|five) land cards from your (hand and\/or graveyard|graveyard and\/or hand) onto the battlefield( tapped)?$/.exec(w);
