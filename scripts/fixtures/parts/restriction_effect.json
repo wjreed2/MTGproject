@@ -1774,6 +1774,14 @@
    "all": true
   },
   {
+   "v": "as_unblocked granted while attacking",
+   "card": "Siege Behemoth",
+   "on": "Hill Giant",
+   "src": "grant",
+   "srcAttacks": true,
+   "how": "unb"
+  },
+  {
    "v": "block_any this turn",
    "card": "Valor Made Real",
    "on": "Hill Giant",

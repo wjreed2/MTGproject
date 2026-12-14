@@ -379,6 +379,12 @@ function kwsFor(e, a) {
   // Wolverine, Indomitable Might's host, Gurzigost / Predatory Focus this turn): the flag as_unblocked Table#duel reads (the
   // creature's controller chooses: pilot.chooseAsUnblocked). A condition or a filter before it (Siege Behemoth, Ruxa) is not this.
   if (k === 'other' && AS_UNB.test(asUnbWords(a && a.text))) return ['as_unblocked'];
+  // T231 (Siege Behemoth): "As long as this creature is attacking, for each creature you control, you may have that creature
+  // assign …": the IR keeps the condition (e.condition) and the creatures (applies_to) Game#continuous reads. A filter on the
+  // creatures ("with no abilities", Ruxa) is left to the filter reader: only the bare "for each creature you control" here.
+  if (k === 'other' && /^you may have that creature assign its combat damage as though it weren'?t blocked\.?$/.test(lc(e.text).trim())
+    && /^as long as [^,]+, for each creature you control, you may have that creature assign its combat damage as though it weren'?t blocked\.?$/.test(lc(a && a.text).trim())
+    && e.condition && e.condition.rd && e.condition.rd.k === 'state') return ['as_unblocked'];
   // P54f: "can't be blocked by more than one creature" (Alpha Authority, Familiar Ground) filed as other: the blim: rule
   if (k === 'other' && /^(?:(?:this creature|it|they|~|each creature you control|creatures you control) )?can'?t be blocked (?:this turn )?by more than (?:one|two|three|\d+) creatures?(?: each combat)?\.?$/.test(t.trim())) return [blockLimit(t)];
   // P54g: the data files the last verb of "can't attack, block, or crew Vehicles / or transform" as its own 'other' effect
