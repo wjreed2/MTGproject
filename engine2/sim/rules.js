@@ -171,6 +171,9 @@ function classifyStatic(rec, e) {
   // permission's (st.gainRec below; Game#_entered), never a standing grant of its own
   if (e.op === 'grant_ability' && gainOf(a, e)) return { kind: 'moot' };
   if (e.op === 'grant_ability') return GA.of(e, a).st || null;   // P24: read once (read/grant_ability.js)
+  // T283: "If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost" filed as a lose_life beside the
+  // permission it rides on (Valgavoth): that permission's st.life (read/play_from_zone.js; Game#exilePlayable charges the life)
+  if (e.op === 'lose_life' && /^pay life equal to its mana value rather than pay(?:ing)? its mana cost\.?$/i.test(String(e.text || '').trim()) && (a.effects || []).some(x => { if (!x || x === e || x.op !== 'play_from_zone') return false; let r = null; try { r = require('./read/play_from_zone').read(x, a, null); } catch (_) { r = null; } return !!(r && r.st && r.st.life); })) return { kind: 'read_elsewhere' };
   if (e.op === 'choose' && e.rd && e.rd.form === 'vote_extra') return { kind: 'read_elsewhere' };   // T69: 701.38d, effects.js voteAt (read/vote.js extraOf)
   const text = lc(e.text) + ' ' + lc(a.text);
   const f = (e.target && e.target.object) || a.applies_to || {};

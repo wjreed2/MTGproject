@@ -163,12 +163,17 @@ const GY = [
   // "If a card would be put into an opponent's graveyard from anywhere, instead exile it with a void counter on it" (Dauthi
   // Voidwalker): the exiled card gets the counter (Game#move)
   [/^if a (card|card or token) would be put into (your|a|an opponent's) graveyard from anywhere, instead exile it with an? ([a-z]+) counter on it$/, m => ({ what: 'card', tokens: m[1] !== 'card', whose: m[2] === 'your' ? 'you' : m[2] === 'a' ? 'any' : 'opp', from: 'anywhere', to: 'exile', counter: m[3] })],
+  // T283: "If a card you didn't control would be put into an opponent's graveyard from anywhere, exile it instead" (Valgavoth): not a
+  // card its controller controlled last (a stolen permanent, a spell it cast from an opponent's exile); Game#gyReplace notCtl
+  [new RegExp("^if a card you didn'?t control would be put into (a|an opponent's) graveyard from anywhere, " + DEST + ' instead$'), m => ({ what: 'card', tokens: false, notCtl: true, whose: m[1] === 'a' ? 'any' : 'opp', from: 'anywhere', to: dest(m[2]) })],
   [new RegExp("^if ~ would be put into (?:a|your|its owner's) graveyard from anywhere, " + DEST + ' instead$'), m => ({ what: 'self', from: 'anywhere', to: dest(m[1]) })],
   [new RegExp('^if ~ would die, ' + DEST + ' instead$'), m => ({ what: 'self', from: 'battlefield', to: dest(m[1]) })],
   [new RegExp('^if (a|another) (nontoken )?(creature|permanent)( an opponent controls| you control)? would (?:die|be put into a graveyard), ' + DEST + ' instead$'), m => ({ what: m[3], other: m[1] === 'another', nontoken: !!m[2], ctl: !m[4] ? 'any' : / you /.test(m[4]) ? 'you' : 'opp', from: 'battlefield', to: dest(m[5]) })],
   [new RegExp('^if an? ([a-z]+) you control would die, ' + DEST + ' instead$'), m => (/^(creature|permanent|card|token)$/.test(m[1]) ? null : { what: 'creature', subs: [m[1]], ctl: 'you', from: 'battlefield', to: dest(m[2]) })],
 ];
-const RIDER = /^if (a|another) (nontoken )?(creature|permanent)( an opponent controls| you control)? would die, (?:instead exile (?:it|that card) and (create [^.]+|you gain \w+ life)|exile it instead\. when you do, (create [^.]+|you gain \w+ life))$/;
+// (T283: "… when you do, you may pay {2}. if you do, create …" (Valentin): the reflexive trigger's payment, effects.js mayPay over the
+// rider's words; the token may carry quoted words with their own periods)
+const RIDER = /^if (a|another) (nontoken )?(creature|permanent)( an opponent controls| you control)? would die, (?:instead exile (?:it|that card) and (create [^.]+|you gain \w+ life)|exile it instead\. when you do, (?:you may pay ((?:\{\d+\})+)\. if you do, )?(create (?:[^."]|"[^"]*")+|you gain \w+ life))$/;
 const DRAW = [
   // T215: "If you would draw a card, exile the top card of your library face down instead" (Asmodeus: the cards are exiled with it),
   // "… exile the top two cards of your library instead. You may play those cards this turn." (Eruth): Game#drawReplaced
@@ -176,6 +181,9 @@ const DRAW = [
   // T215: "If you would draw a card while your library has no cards in it, instead return a creature card from your graveyard to the
   // battlefield. If you can't, you lose the game." (Out of the Tombs)
   [/^if you would draw a card while your library has no cards in it, instead return a creature card from your graveyard to the battlefield\. if you can'?t, you lose the game$/, () => ({ who: 'you', cond: 'no_library', may: false, effect: 'reanimate_or_lose' })],
+  // T283: "[As long as ~ has N or more <kind> counters on it, ]if you would draw a card, you may instead search your library for a card,
+  // put that card into your hand, then shuffle" (Archmage Ascension): Game#drawReplaced 'tutor' (selfCtr: checked at each draw)
+  [/^(?:as long as ~ has (\w+) or more ([a-z]+) counters on it, )?if you would draw a card, you may instead search your library for a card, put that card into your hand, then shuffle$/, m => (m[1] && !num(m[1]) ? null : Object.assign({ who: 'you', cond: null, may: true, effect: 'tutor' }, m[1] ? { selfCtr: { kind: m[2], min: num(m[1]) } } : {}))],
   [/^if you would draw a card, you may skip that draw instead$/, () => ({ who: 'you', cond: null, may: true, effect: 'skip' })],
   [/^if a player would draw a card, that player skips that draw instead$/, () => ({ who: 'any', cond: null, may: false, effect: 'skip' })],
   // T19: "If an opponent would draw two or more cards, instead you and that player each draw a card" (Alms Collector): the whole
@@ -245,9 +253,11 @@ function one(rec, def) {
   // the Hunt, Nemata: a reflexive trigger, 603.12). The extra is the data's other effects; only a token for you or a fixed life
   // gain for you is read (Ravenous Slime's "counters equal to that creature's power" is not: unread).
   if ((m = RIDER.exec(t))) {
-    const extra = effs.filter(x => x && x.op !== 'exile');
+    let extra = effs.filter(x => x && x.op !== 'exile');
+    // T283: the data files the paid rider as one branch "When you do, you may pay {2}. If you do" around the token: its effects are the rider's
+    if (m[6]) extra = extra.length === 1 && extra[0].op === 'branch' && (extra[0].sub || []).length && new RegExp('^when you do, you may pay ' + m[6].replace(/[{}]/g, '\\$&') + '\\. if you do$', 'i').test(String((extra[0].condition && extra[0].condition.text) || '').trim()) ? extra[0].sub : [];
     const ok = extra.length && extra.every(x => (x.op === 'create_token' && (!x.target || x.target.who === 'you')) || (x.op === 'gain_life' && x.n && x.n.kind === 'fixed' && (!x.target || x.target.who === 'you')));
-    if (ok && effs.some(x => x && x.op === 'exile')) return { form: 'gy', gy: { what: m[3], other: m[1] === 'another', nontoken: !!m[2], ctl: !m[4] ? 'any' : / you /.test(m[4]) ? 'you' : 'opp', from: 'battlefield', to: 'exile', rider: m[5] ? 'now' : 'reflexive' }, cls: { kind: 'read_elsewhere' } };
+    if (ok && effs.some(x => x && x.op === 'exile')) return { form: 'gy', gy: Object.assign({ what: m[3], other: m[1] === 'another', nontoken: !!m[2], ctl: !m[4] ? 'any' : / you /.test(m[4]) ? 'you' : 'opp', from: 'battlefield', to: 'exile', rider: m[5] ? 'now' : 'reflexive' }, m[6] ? { pay: m[6].toUpperCase() } : {}), cls: { kind: 'read_elsewhere' } };
   }
   // T221: the same rider on the permanent itself: "If ~ would be put into a graveyard from the battlefield, instead exile it and take
   // an extra turn after this one" (Ugin's Nexus; 614.1a, done by its controller as the replacement)
@@ -350,8 +360,10 @@ function parse(def) {
   for (const rec of def.replacements || []) {
     const rd = read(rec, def);
     if (rd.form === 'gy') {
+      // T283: an exile whose card plays "cards exiled with ~" (Valgavoth): the exiled cards are linked to it (607.2a; Game#move)
+      if (rd.gy.to === 'exile' && rd.gy.what !== 'self' && (def.abilities || []).some(x => x && x.kind !== 'replacement' && /\bexiled with ~/.test(PD.norm(x.text, def)))) rd.gy.link = true;
       // T92: the rider's effects (Game#move runs them for the replacement's controller)
-      if (rd.gy.rider) { Object.defineProperty(rd.gy, 'riderEffects', { value: (rec.a.effects || []).filter(x => x && x.op !== 'exile').map(x => { if (!x.condition || !/^when you do$/i.test(String(x.condition.text || '').trim())) return x; const y = Object.assign({}, x); delete y.condition; return y; }), enumerable: false, writable: true, configurable: true }); Object.defineProperty(rd.gy, 'riderText', { value: String(rec.a.text || ''), enumerable: false, writable: true, configurable: true }); }
+      if (rd.gy.rider) { Object.defineProperty(rd.gy, 'riderEffects', { value: rd.gy.pay ? [].concat(...(rec.a.effects || []).filter(x => x && x.op === 'branch').map(x => x.sub || [])) : (rec.a.effects || []).filter(x => x && x.op !== 'exile').map(x => { if (!x.condition || !/^when you do$/i.test(String(x.condition.text || '').trim())) return x; const y = Object.assign({}, x); delete y.condition; return y; }), enumerable: false, writable: true, configurable: true }); Object.defineProperty(rd.gy, 'riderText', { value: String(rec.a.text || ''), enumerable: false, writable: true, configurable: true }); }
       out.gy.push(rd.gy);
       // the effects the data filed under it ("exile it", "shuffle it into its owner's library") are this replacement's
       for (const e of rec.a.effects || []) if (e && ['exile', 'tuck', 'shuffle', 'reveal', 'bounce'].includes(e.op) && (!e.rd || e.rd.unread)) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });

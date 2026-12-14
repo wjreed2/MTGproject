@@ -1088,7 +1088,8 @@ class Game {
       if (!list || !list.length || o.neutered || o.phasedOut || o.faceDown) continue;
       for (const k of list) {
         if (k.what === 'self') continue;
-        if (k.what === 'card') { if ((k.whose === 'you' && h !== this) || (k.whose === 'opp' && h === this) || (obj.isToken && !k.tokens)) continue; }
+        if (k.what === 'card') { if ((k.whose === 'you' && h !== this) || (k.whose === 'opp' && h === this) || (obj.isToken && !k.tokens)) continue;
+          if (k.notCtl && (obj.ctlWas || ctl) === h) continue; }   // T283: "a card you didn't control" (its last controller; a card in a hidden zone is its owner's, 108.4a)
         else {
           if (from !== 'battlefield' || (k.what === 'creature' && !wasCreature)) continue;
           if ((k.ctl === 'you' && ctl !== h) || (k.ctl === 'opp' && ctl === h) || (k.other && o === obj) || (k.nontoken && obj.isToken)) continue;
@@ -1213,7 +1214,7 @@ class Game {
       if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); }
       if (card.zone === 'exile' && to === 'exile') { this.dirty(); return false; }
       const ck0 = from === 'battlefield' && to === 'graveyard' ? this._comebackKind(obj) : null;   // K1: persist / undying of a stolen creature
-      if (!h.eliminated && !card.isToken) { card.zone = 'limbo'; h.move(card, to, opts); }
+      if (!h.eliminated && !card.isToken) { card.zone = 'limbo'; card.ctlWas = this; try { h.move(card, to, opts); } finally { card.ctlWas = null; } }   // (T283: who controlled it last, for "a card you didn't control")
       if (ck0 && card.zone === 'graveyard') this._queueComeback(obj, ck0, h, card);
       this.dirty();
       return false;
@@ -1325,6 +1326,7 @@ class Game {
     if (to === 'library') { if (opts.bottom) this.you.library.push(obj); else if (opts.fromTop > 0) this.you.library.splice(Math.min(opts.fromTop, this.you.library.length), 0, obj); else this.you.library.unshift(obj); if (opts.shuffleIn) this.shuffle(this.you.library); }   // (fromTop: "second from the top" = 1; shuffleIn: a replacement shuffled it in)
     else this.you[to].push(obj);
     if (gzCounter && to === 'exile') obj.counters = Object.assign({}, obj.counters, { [gzCounter]: 1 });
+    if (gz && gz.k && gz.k.link && gz.by && to === 'exile') obj.exiledWith = gz.by;   // T283: exiled by a replacement whose card plays "cards exiled with ~" (607.2a: Valgavoth)
     if (to === 'graveyard' && obj.def.isPermanent && !obj.isToken && !obj.isCopy) this.turnLog('gyPerm').push({ def: obj.def });
     if (to === 'graveyard') this.turnLog(from === 'battlefield' ? 'gyBf' : 'gyNotBf').push({ def: obj.def, creature: !!(wasCreature || obj.def.isCreature), from });   // P33d: "an enchantment was put into your graveyard from the battlefield this turn" (Kami of Transience), "three or more cards … from anywhere other than the battlefield" (Dimir Strandcatcher)   // P33d: "if you descended this turn" (a permanent card put into your graveyard)
     if (to === 'graveyard') { if (this.gyInKey !== this.turnKey) { this.gyInKey = this.turnKey; this.gyInTurn = 0; } this.gyInTurn++; }
@@ -1949,6 +1951,18 @@ class Game {
         if (d.effect === 'share') continue;   // T19: a whole draw of several cards (Game#draw)
         if (d.cond === 'no_hand' && this.you.hand.length) continue;
         if (d.cond === 'no_library' && this.you.library.length) continue;
+        if (d.selfCtr && ((o.counters || {})[d.selfCtr.kind] || 0) < d.selfCtr.min) continue;   // T283: "as long as ~ has N or more <kind> counters on it"
+        // T283: "you may instead search your library for a card, put that card into your hand, then shuffle" (Archmage Ascension; 614.6:
+        // not a draw). The AI always takes it (a chosen card for a random one, and no loss from an empty library); the person is asked.
+        if (d.effect === 'tutor') {
+          if (d.may && this.isHuman && this.pilot.chooseReplacement && this.pilot.chooseReplacement(this, { what: 'draw', src: o, text: `${o.def.name}: you would draw a card` }, ['Draw the card', 'Search your library for a card instead']) !== 1) continue;
+          const lib = this.you.library.slice();
+          const pick = lib.length ? (((this.pilot.chooseCards ? this.pilot.chooseCards(this, lib, 1, 'hand', `${o.def.name}: search your library for a card`) : null) || []).find(c => lib.includes(c)) || lib[0]) : null;
+          if (pick) this.move(pick, 'hand');
+          this.shuffle(this.you.library);
+          this.note(`    ${o.def.name}: ${this.name} searches their library${pick ? ' for a card' : ' (nothing found)'} instead of drawing`);
+          return 'skip';
+        }
         if (d.effect === 'skip') {
           if (d.may) { const dflt = this.you.library.length ? 0 : 1; const k = this.pilot.chooseReplacement && this.isHuman ? this.pilot.chooseReplacement(this, { what: 'draw', src: o, text: `${o.def.name}: you would draw a card` }, ['Draw the card', 'Skip this draw']) : dflt; if (k !== 1) continue; }
           this.note(`    ${this.name} skips a draw (${o.def.name})`);
