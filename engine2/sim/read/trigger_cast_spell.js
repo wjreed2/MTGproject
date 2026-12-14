@@ -472,6 +472,13 @@ function fits(g, rd, evt, src, F) {
     else if (tk.k === 'not_own') hits = tg.filter(x => typeOk(x) && (x.home || g) !== g);
     else if (tk.k === 'any') hits = tg;
     else hits = tg.filter(typeOk);
+    // T289: "with a single target" / "with two or more targets" (k 'any'): every target counts, a player too (115.7a; Game#cast
+    // evt.nTargets); Lightning Bolt aimed at a player is a spell with a single target
+    if (tk.k === 'any' && evt.nTargets != null && evt.nTargets > tg.length) {
+      if (tk.min && evt.nTargets < tk.min) return false;
+      if (tk.single && evt.nTargets !== 1) return false;
+      return true;
+    }
     if (!hits.length) return false;
     if (tk.min && hits.length < tk.min) return false;
     if (tk.only && hits.length !== tg.length) return false;

@@ -651,7 +651,7 @@ function copyStackSpell(g, item, n, why, opts) {
   const spread = new Set(item.ctx ? g.aimedBy(item.ctx) : []);
   const isCounter = d.statics.some(r => (r.a.effects || []).some(e => e.op === 'counter_spell'));
   for (let i = 0; i < n && !g.over; i++) {
-    const shadow = g.newObj(d, 'gone'); shadow.isCopy = true;
+    const shadow = g.newObj(d, 'gone'); shadow.isCopy = true; shadow.copyOf = orig;   // (T289: spellGains `both`)
     for (const k of ['kicked', 'bargained', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'gift', 'giftTo']) shadow[k] = orig[k];
     const ic = item.ctx || {};
     const aim = opts.aims ? opts.aims[i] : null;
@@ -4058,7 +4058,7 @@ const OPS = {
     // a keyword that is part of what a permanent becomes ("becomes a 3/3 creature with haste", read/change_type.js): that change gave it
     if (e.inShape) return ctx.announcing ? false : !!(ctx.shapeDid && ctx.shapeDid.size);
     if (rd.by === 'copy_spell') return false;                         // "The copy gains haste" (Choreographed Sparks): copyStackSpell
-    if (rd.form === 'spell_gains') return spellGains(g, ctx, rd.kw, rd.n);   // T24: Taigam's "that spell gains rebound"
+    if (rd.form === 'spell_gains') return spellGains(g, ctx, rd.kw, rd.n, rd.both);   // T24: Taigam's "that spell gains rebound"
     const kw = rd.kw, until = rd.until;
     if (rd.form === 'goad') return OPS.goad(g, e, ctx);
     // "Regenerate target creature" filed as a keyword grant: a regeneration shield (701.19); its target is chosen on the stack
@@ -8958,6 +8958,9 @@ function peekUntilOther(g, e, rd, ctx, seats) {
     }
     h.dirty(); if (h !== g && h.flush) h.flush();
     any = any || shown.length > 0;
+    // T289: the next line "The player puts that card onto the battlefield and the rest on the bottom …" (play_from_zone by
+    // 'reveal', which does nothing itself) was done here: the deck check credits it (Proteus Staff)
+    if (hit && hit.zone === 'battlefield' && rd.hitTo === 'battlefield' && COV.COV.on && ctx.next && ctx.next.op === 'play_from_zone' && RPZ.of(ctx.next, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).by === 'reveal') COV.paid(ctx.next, g);
   }
   return any;
 }
@@ -11484,6 +11487,12 @@ function runList0(g, list, ctx) {
     // "If that creature would die this turn, exile it instead" (read/damage.js dieExile, P22b): the damage before it set the
     // replacement on each creature it dealt damage to (o.exileIfDies): that is this clause done (Lava Coil, Betrayer's Bargain)
     if (e && e.rdBy === 'damage' && covFr && (ctx.damaged || []).some(o => o && o.exileIfDies != null)) COV.credit();
+    // T289: "If that spell would be put into your graveyard, exile it instead" after a cast from the graveyard (Goblin Dark-Dwellers):
+    // read as a replacement (read/exile.js 'replace') that the cast carries (info.exileAfter, read/play_from_zone.js); that is this
+    // clause done when the spell this ability cast is on the stack with it
+    if (covFr && e && e.op === 'exile' && !ctx.announcing && /^if that spell would be put into (?:a|your) graveyard, exile it instead\.?$/i.test(String(e.text || '').trim()) && g.table
+      && (list || []).some(x => x && x.op === 'play_from_zone' && (RPZ.of(x, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def) || {}).exileAfter)
+      && g.table.stack.some(it => it && it.kind === 'spell' && it.g === g && it.info && it.info.exileAfter && it.obj && it.obj.zone === 'stack')) COV.credit();
     if (e && e.rdBy) continue;                                   // done by the connive / recruit before it (read/draw.js)
     // T171: "At the beginning of the next end step, if any of those cards remain exiled, return them to their owners' graveyards"
     // (Mnemonic Betrayal), "… put them into your graveyard, then create a 0/1 … Eldrazi Spawn creature token for each card put into
@@ -12188,7 +12197,7 @@ function runList0(g, list, ctx) {
       ctx.prevDid = turnWhen(g, e, ctx, RB.read(e.condition)); any = any || ctx.prevDid;
       continue;
     }
-    if (e.condition && !tax && !unlessDone && !(e.rd && e.rd.condRead) && !e.rdCond && !(ctx.activated && !!RB.flow(e.condition, 31)) && !(e.op === 'create_token' && require('./read/keyword').amassOf(e, ctx.rec && ctx.rec.a))) {   // (T216: an amass's no-Army token: its "if you don't control an Army" is the amass action's own, below)   // ("…and only if", "Activate only during your upkeep": an activation condition, checked as it was activated)
+    if (e.condition && !tax && !unlessDone && !(e.rd && e.rd.condRead) && !e.rdCond && !(ctx.activated && !!RB.flow(e.condition, 31)) && !((e.op === 'create_token' || (e.op === 'branch' && !!RB.flow(e.condition, 32))) && require('./read/keyword').amassOf(e, ctx.rec && ctx.rec.a))) {   // (T216: an amass's no-Army token: its "if you don't control an Army" is the amass action's own, below; T289: also filed as a branch after an effect that did something — Saruman's Trickery's counter — where "if you don't" read as "if you didn't do that")   // ("…and only if", "Activate only during your upkeep": an activation condition, checked as it was activated)
       // "Otherwise" is the other arm of the condition just before it.
       const otherwise = RB.isOtherwise(e.condition);
       const r = ctx.mayPay && ctx.mayPay.paid && RB.isDid(e.condition, ['you', 'they']) ? true
@@ -12507,13 +12516,14 @@ function runList0(g, list, ctx) {
       let didAll = false;
       for (const h of ctls) {
         if (!h || h.eliminated) continue;
-        const step = (x, fn) => { const fr = COV.COV.on ? COV.enter(h, x, ctx) : null; let r = false; try { r = fn(); ctx.prevDid = !!r; } finally { if (fr) COV.leave(fr, ctx); } return r; };
+        const step = (x, fn) => { const fr = COV.COV.on ? COV.enter(g, x, ctx) : null;   // (T289: the deck check measures from the card's own seat: fp sees every seat)
+        let r = false; try { r = fn(); ctx.prevDid = !!r; } finally { if (fr) COV.leave(fr, ctx); } return r; };
         const lib = h.you.library, shown = []; let hit = null;
         step(sub[0], () => { for (const c of lib.slice()) { shown.push(c); if (h.isCreatureCard ? h.isCreatureCard(c) : c.def.types.has('creature')) { hit = c; break; } } h.note(`    ${h.name} reveals ${shown.map(c => c.def.name).join(', ') || 'nothing'}`); return shown.length > 0; });
         step(sub[1], () => { if (!hit || hit.zone !== 'library') return false; h.move(hit, 'battlefield'); return hit.zone === 'battlefield'; });
         const rest = shown.filter(c => c !== hit && c.zone === 'library');
         const putRest = () => { if (rdr.rest === 'shuffle') { h.shuffle(lib); return true; } for (const c of rest) lib.splice(lib.indexOf(c), 1); h.shuffle(rest); for (const c of rest) lib.push(c); return rest.length > 0; };
-        if (sub[2]) step(sub[2], putRest); else putRest();
+        if (sub[2]) { if (step(sub[2], putRest) && COV.COV.on) COV.paid(sub[2], g); } else putRest();   // (T289: a reorder changes no count the deck check sees)
         didAll = didAll || !!hit;
       }
       if (!ctls.length) g.note('    no creature was exiled');
@@ -12767,11 +12777,13 @@ for (const op of ['draw', 'bounce']) { const f0 = OPS[op]; OPS[op] = function (g
 
 /** T24: a cast trigger's "it / that spell gains <kw>" (rebound: Taigam, Ojer Pakpatiq): the spell cast, while still on the stack,
  *  has it (obj.gainedKws; Game#resolve's rebound). */
-function spellGains(g, ctx, kw, n) {
+function spellGains(g, ctx, kw, n, both) {
   const sp = ctx.evt && ctx.evt.event === 'cast_spell' ? ctx.evt.obj : null;
   if (ctx.announcing) return !!sp;
   if (!sp || sp.zone !== 'stack' || sp.isCopy) return false;
   (sp.gainedKws = sp.gainedKws || new Set()).add(kw);
+  // T289 "those spells gain wither": the copies of it this ability made too (copyStackSpell: shadow.copyOf)
+  if (both && g.table) for (const it of g.table.stack) if (it.obj && it.obj.isCopy && it.obj.copyOf === sp) { (it.obj.gainedKws = it.obj.gainedKws || new Set()).add(kw); g.note(`    the copy of ${sp.def.name} gains ${kw}`); }
   // T114: a numbered keyword (bloodthirst 3, Bloodlord of Vaasgoth): kept with the spell's zone change count, so only the
   // permanent this spell becomes has it (Game#_entered), never a later object of the same card
   if (n != null) (sp.gainedKwN = sp.gainedKwN || []).push({ kw, n, moves: sp.moves || 0 });

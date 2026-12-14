@@ -107,7 +107,8 @@ const { makeOpponent } = require('./opponent');
 
 const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
 const EMPTY_KW = new Set();
-const SPELL_DMG_KW = ['lifelink', 'deathtouch'];   // T194: damage keywords a static can give spells (Game#srcKw)
+const SPELL_DMG_KW = ['lifelink', 'deathtouch'];
+const SPELL_GAINED_DMG_KW = ['wither', 'infect', 'lifelink', 'deathtouch'];   // T289: Game#srcKw, a spell's gainedKws   // T194: damage keywords a static can give spells (Game#srcKw)
 const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'decayed', 'exalted', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'shadow', 'trample', 'vigilance']);   // 122.1b
 const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
 const PERMANENT_TYPE_SET = new Set(['artifact', 'creature', 'enchantment', 'planeswalker', 'battle']);
@@ -3987,6 +3988,8 @@ class Game {
     // deathtouch": read/grant_keyword.js spell_kw; Radiant Scrollwielder, Pestilent Spirit, Soulfire Grand Master)
     if (src.zone === 'stack' && src.def.types && !src.def.isPermanent) { const h = src.home && src.home.you ? src.home : this, add = SPELL_DMG_KW.filter(k => !(src.def.keywords || EMPTY_KW).has(k) && h.spellKw(src, k));
       if (add.length) return new Set([...(src.def.keywords || EMPTY_KW).keys(), ...add]); }
+    // T289: a damage keyword a cast trigger gave this spell or its copy ("those spells gain wither": effects spellGains)
+    if (!src.def.isPermanent && src.gainedKws && (src.zone === 'stack' || src.isCopy)) { const add = [...src.gainedKws].filter(k => SPELL_GAINED_DMG_KW.includes(k)); if (add.length) return new Set([...(src.def.keywords || EMPTY_KW).keys(), ...add]); }
     return src.def.keywords || EMPTY_KW;
   }
   /**
@@ -6812,7 +6815,7 @@ class Game {
       const take = this.nextCastCounters.filter(fits); this.nextCastCounters = this.nextCastCounters.filter(w => w.key === this.turnKey && !take.includes(w));
       if (take.length) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : {}); for (const w of take) c[w.kind] = (c[w.kind] || 0) + w.n; obj.castCounters = { key: this.turnKey, c, src: take.map(w => w.src).join(', ') }; }
     }
-    this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: aimed, castLog: this.you.castLog.slice(), expend });
+    this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: aimed, nTargets: pre ? effects.targetCount({ ctx: pre }) : aimed.length, castLog: this.you.castLog.slice(), expend });   // (T289 nTargets: a player counted, 115.7a)
     // Volo's Journal: "Whenever you cast a creature spell, note one of its creature types that hasn't been noted" — kept on the Journal.
     // A triggered ability: it goes on the stack above the spell and the type is chosen as it resolves.
     if (d.isCreature) for (const j of this.bf) if (/note one of its creature types that hasn'?t been noted for/i.test(j.def.text || '')) {

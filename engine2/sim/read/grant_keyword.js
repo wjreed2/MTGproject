@@ -489,6 +489,11 @@ function read(e, a, def) {
   if (rd.kw === 'trample over planeswalkers' && /^trample over planeswalkers\b/i.test(at.trim()) && f && f.or_self) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
   // T24: "Whenever you cast an instant or sorcery spell from your hand, [if …,] that spell gains rebound" (Taigam, Ojutai Master;
   // 702.88): the spell cast (the trigger's event object) has rebound as it resolves (effects spellGains, Game#resolve)
+  // T289: "Whenever you cast an instant or sorcery spell …, you may copy it. If you do, those spells gain wither." (Spinerock
+  // Tyrant): the spell cast and the copy this trigger made have the damage keyword as they resolve (effects spellGains `both`,
+  // Game#srcKw)
+  if (kind === 'triggered' && ['wither', 'infect', 'lifelink', 'deathtouch'].includes(rd.kw) && new RegExp('^those spells gain ' + rd.kw + '\\.?$').test(String(text || '').toLowerCase().trim())
+    && /^whenever you cast an? [a-z ,]*?spell\b[^.]*?, you may copy it\./.test(String(at || '').toLowerCase())) { rd.form = 'spell_gains'; rd.both = true; return (e.rd = rd); }
   if (rd.kw === 'rebound' && SPELL_GAINS.test(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').trim())) { rd.form = 'spell_gains'; return (e.rd = rd); }
   // T67: "Spells you cast have ripple 4" (Thrumming Stone): each spell its controller casts has that ripple (Game#cast, beside the
   // printed one; 702.60b: each instance triggers); "Each creature card in your hand has ninjutsu {2}{U}{B}" (Satoru Umezawa):
