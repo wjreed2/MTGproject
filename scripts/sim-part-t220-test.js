@@ -236,5 +236,46 @@ row('Tanazir Quandrix: attacks: a\'s other creatures are base 4/4 this turn (cou
   noGap(H, L);
 });
 
+// -- Raised by Giants: "Commander creatures you own have base power and toughness 10/10 and are Giants in addition to their other
+//    types." (read/change_type.js scope: its owner's commanders, 903.3) --
+row('Raised by Giants: a\'s commander is a 10/10 Giant (a counter on top), d\'s commander and a\'s other creature are not', (H, a, d, e, L) => {
+  const c = H.put(a + ':Llanowar Elves'); c.isCommander = true; H.G(a).commander = c;
+  const dc = H.put(d + ':Llanowar Elves'); dc.isCommander = true; H.G(d).commander = dc;
+  const gi = H.put(a + ':Hill Giant');
+  H.put(a + ':Raised by Giants'); c.counters = { '+1/+1': 1 }; H.G(a).dirty();
+  const ch = H.G(a).chars(c);
+  check(L + ': a\'s commander 11/11 (10/10 base + a counter)', ch.power === 11 && ch.toughness === 11, [ch.power, ch.toughness]);
+  check(L + ': and a Giant still an Elf', c.def.subLc.includes('giant') && c.def.subLc.includes('elf'), c.def.subLc);
+  check(L + ': d\'s commander 1/1, not a Giant', H.G(d).chars(dc).power === 1 && !dc.def.subLc.includes('giant'), [H.G(d).chars(dc).power, dc.def.subLc]);
+  check(L + ': a\'s Hill Giant 3/3', H.G(a).chars(gi).power === 3, H.G(a).chars(gi).power);
+  H.G(a).move(H.G(a).bf.find(o => o.def.name === 'Raised by Giants'), 'graveyard'); H.settle();
+  check(L + ': gone: the commander is 2/2 again', H.G(a).chars(c).power === 2 && !c.def.subLc.includes('giant'), [H.G(a).chars(c).power, c.def.subLc]);
+  noGap(H, L);
+});
+
+// -- One Last Job (spree): "+ {1} — Return target Aura or Equipment card from your graveyard to the battlefield attached to a creature
+//    you control." (effects.js putBack0: one of its controller's creatures, chosen as it enters; read/attach.js: the rider is the return's) --
+row('One Last Job: a\'s Bonesplitter returns attached to a\'s creature, never d\'s', (H, a, d, e, L) => {
+  H.put(a + ':Hill Giant'); const dg = H.put(d + ':Hill Giant'); const bs = H.put(a + ':Bonesplitter', 'graveyard');
+  H.cast(a + ':One Last Job', { modes: [2], aim: bs });
+  check(L + ': on a\'s Giant', bs.zone === 'battlefield' && !!bs.attachedTo && bs.attachedTo.def.name === 'Hill Giant' && bs.attachedTo !== dg && H.pt(a + ':Hill Giant') === '5/3', [bs.zone, bs.attachedTo && bs.attachedTo.def.name, H.pt(a + ':Hill Giant')]);
+  noGap(H, L);
+});
+row('One Last Job: an Aura with no creature of a\'s to go on stays in the graveyard (303.4f); with one, it enchants it', (H, a, d, e, L) => {
+  H.put(d + ':Hill Giant'); const rc = H.put(a + ':Rancor', 'graveyard');
+  H.cast(a + ':One Last Job', { modes: [2], aim: rc });
+  check(L + ': Rancor still in the graveyard', rc.zone === 'graveyard', rc.zone);
+  const gi = H.put(a + ':Hill Giant');
+  H.cast(a + ':One Last Job', { modes: [2], aim: rc });
+  const r = H.G(a).bf.find(o => o.def.name === 'Rancor');
+  check(L + ': Rancor on a\'s Giant: 5/3 trample', !!r && r.attachedTo === gi && H.pt(a + ':Hill Giant') === '5/3' && H.kws(a + ':Hill Giant').includes('trample'), [H.bf(a), H.pt(a + ':Hill Giant')]);
+});
+personRow('One Last Job: the person picks which of their creatures gets the Equipment', (H, a, d, e, L) => {
+  H.put(a + ':Hill Giant'); const el = H.put(a + ':Llanowar Elves'); const bs = H.put(a + ':Bonesplitter', 'graveyard');
+  H.ans.targets = 'Llanowar Elves';
+  H.cast(a + ':One Last Job', { modes: [2], aim: bs });
+  check(L + ': on the Elves', bs.attachedTo === el, [bs.attachedTo && bs.attachedTo.def.name, H.asked]);
+});
+
 console.log(`sim-part-t220: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

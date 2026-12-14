@@ -115,6 +115,8 @@ function readWords(s, def, a) {
   // T151: the same rider after a return of the card itself that reads it (read/reanimate.js rd.attachedTo 'that creature':
   // Dragon Breath, Smoke Shroud, Dragon Shadow); the data's attach may hold the whole sentence
   if (/^(?:(?:you may )?return this card from your graveyard to the battlefield )?attached to that creature$/.test(s) && a && (a.effects || []).some(x => { if (!x || (x.op !== 'reanimate' && x.op !== 'return_from_gy')) return false; const r = require('./reanimate').readIn(x, a, def); return !!r && r.attachedTo === 'that creature' && r.form === 'self'; })) return { form: 'role', may: false };
+  // T220: "… attached to a creature you control" split off a return that reads it (read/reanimate.js rd.attachedTo; One Last Job)
+  if (/^attached to a creature you control$/.test(s) && a && reRider(a, 'a creature you control', def)) return { form: 'role', may: false };
   if (/^attached to that creature$/.test(s) && a && /\bto the battlefield attached to that creature\b/.test(lc(a.text)) && (a.effects || []).some(x => x && x.op === 'reanimate' && /attached to that creature/i.test(x.text || ''))) return { form: 'role', may: false };
   // T11: "attach it to a creature you control" (Stonehewer Giant, Inventory Management): what the ability just put, onto a
   // creature its controller chooses as it resolves (no target, 701.3)
@@ -134,6 +136,13 @@ function readWords(s, def, a) {
   return null;
 }
 
+/** T220: does a return of the ability (any depth: modes, subs) read the rider "attached to <host>" itself? */
+function reRider(a, host, def) {
+  const rdOf = x => { try { return require('./reanimate').readIn(x, a, def); } catch (_) { return x.rd; } };
+  const walk = l => (l || []).some(x => x && ((x.op === 'reanimate' || x.op === 'return_from_gy') && (rdOf(x) || {}).attachedTo === host
+    || ['sub', 'then', 'else'].some(k => x[k] && walk([].concat(x[k]))) || (x.modes && Array.isArray(x.modes.options) && x.modes.options.some(o => walk([].concat(o))))));
+  return walk(a.effects);
+}
 function read(e, a, def, clause) {
   if (!e || e.op !== 'attach') return null;
   const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();

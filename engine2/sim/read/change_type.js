@@ -103,6 +103,9 @@ function scopeOf(subj, e, a, def) {
   if (nm && (s === nm || s === short)) return { k: 'self' };
   if (/^(it|he|she|they|that (creature|land|permanent|artifact|token|card|enchantment)|those (creatures|permanents|lands|tokens)|the (token|creature|chosen permanents?)|each of (them|those creatures))$/.test(s)) return (f && f.or_self && !f.types && /^(it|he|she)$/.test(s) && !/\btarget\b/.test(lc(a && a.text))) ? { k: 'self' } : { k: 'it' };
   if (/^(enchanted|equipped|fortified) (creature|permanent|land|artifact|enchantment|planeswalker|vehicle|plains|island|swamp|mountain|forest)$/.test(s)) return { k: 'host' };
+  // T220: "Commander creatures you own have base power and toughness 10/10 …" (Raised by Giants, 903.3): its owner's commanders,
+  // whoever controls them (filter.js "commander creatures you own")
+  if (/^commander creatures you own$/.test(s)) return { k: 'each', filter: { types: ['creature'], text: 'commander creatures you own' }, whose: 'any', other: false };
   let m;
   if ((m = /^(?:(up to (?:one|two|three|x))? ?(another|other)? ?target|(another|any number of) target) /.exec(s)) || /\btarget\b/.test(s)) {
     if (!f || /\bcontrols?$/.test(s) && /^(each|all|creatures|lands|permanents)\b/.test(s)) {

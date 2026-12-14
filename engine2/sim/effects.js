@@ -9150,7 +9150,14 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   // Dragon Breath, Smoke Shroud)
   const evtCr = !ctx.returnedCreature && ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj !== o && ctx.evt.obj.zone === 'battlefield' && (ctx.evt.obj.home || g).isCreature(ctx.evt.obj) ? ctx.evt.obj : null;
   const thatHost = rd.attachedTo === 'that creature' ? (ctx.returnedCreature && ctx.returnedCreature.zone === 'battlefield' ? ctx.returnedCreature : evtCr) : undefined;
-  const hostOf = rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : thatHost;
+  // T220: "… to the battlefield attached to a creature you control" (One Last Job): one its controller chooses as it enters (not a
+  // target); an Aura only on one it could enchant (none: it stays, 303.4f), an Equipment with none enters unattached
+  const yoursHost = rd.attachedTo === 'a creature you control' ? (() => {
+    const cs = ctl.bf.filter(x => x !== o && x.zone === 'battlefield' && !x.phasedOut && ctl.isCreature(x) && (!o.def.isAura || ctl.enchantOk(Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' }), x, { untargeted: true }) === true));
+    if (!cs.length) return null;
+    return (ctl.pilot.chooseCreatures(ctl, cs, 1, 'attach', ctx) || []).find(x => cs.includes(x)) || cs[0];
+  })() : undefined;
+  const hostOf = rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : yoursHost !== undefined ? yoursHost : thatHost;
   if (thatHost !== undefined && o.def.isAura && thatHost && (ctl.enchantOk(Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' }), thatHost, { untargeted: true }) !== true)) { g.note(`    ${o.def.name} can't enchant ${thatHost.def.name}: it stays in the graveyard (303.4f)`); return null; }
   if (thatHost === null && !o.def.isAura) { g.note(`    ${o.def.name}: the creature is gone, it is not returned attached`); }
   if (o.def.isAura && hostOf !== undefined) {
