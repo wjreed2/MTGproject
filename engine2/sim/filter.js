@@ -387,6 +387,11 @@ function interpretText(text) {
   // Alesha: "…with mana value less than or equal to Alesha's power"
   // P26r: "with an even / odd mana value" (Desecrate Reality; 202.3: zero is even; a split card's combined value)
   eat(/\bwith an? (even|odd) mana value\b/g, (g, o) => ((o.def.mv || 0) % 2 === 0) === /\beven mana value\b/.test(key));
+  // T217: the data's odd / even modes of "choose odd or even. <all> with mana value / power of the chosen quality" (Extinction
+  // Event, Mutinous Massacre, Zimone's Hypothesis): "mana value odd", "with mana value that's even (zero is even)", "power is odd"
+  { const pq = /\b(?:with )?(mana value|power) (?:(?:is|that'?s) )?(odd|even)(?: \(zero is even\))?(?![a-z])/.exec(rest);
+    if (pq) { const pw = pq[1] === 'power', odd = pq[2] === 'odd';
+      eat(/\b(?:with )?(?:mana value|power) (?:(?:is|that'?s) )?(?:odd|even)(?: \(zero is even\))?(?![a-z])/g, (g, o) => { const v = pw ? (o.zone === 'battlefield' && g.chars ? g.chars(o).power : (o.def.power || 0)) : (o.def.mv || 0); return (Math.abs(v) % 2 === 1) === odd; }); } }
   eat(/\b(?:with )?mana value less than or equal to [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv <= g.chars(src).power);
   eat(/\bof (their|your|his or her|its controller'?s) choice\b/g, null);
   eat(/\bthe rest\b/g, null);
@@ -781,6 +786,9 @@ function ownAmount(g, r, ctx) {
     return h ? h.you.life : null;
   }
   if (r.what === 'evtDmg') { const ev = ctx && ctx.evt; return ev && ev.amount != null ? ev.amount : null; }   // T211 (Anowon)
+  if (r.what === 'speed') return g.speed || 0;
+  if (r.what === 'pctr') return (r.whose === 'you' ? [g] : (g.table ? g.table.games.filter(h => !h.eliminated) : [g])).reduce((k, h) => k + playerCounters(h, r.kind), 0);   // T212   // T212 (read/amount.js)
+  if (r.what === 'count' && r.count === 'attackingSub') return (g.table ? g.table.games : [g]).reduce((k, h) => k + h.bf.filter(o => o.attacking && h.isCreature(o) && hasSub(h, o, r.sub)).length, 0);   // T212 (Varina)
   if (r.what === 'scryN') { const ev = ctx && ctx.evt; return ev && ev.kind === 'scry' && ev.n != null ? ev.n : null; }   // T93: the cards the triggering scry looked at
   if (r.what === 'count' && r.count === 'spells') return g.you.spellsThisTurn || 0;
   if (r.what === 'count' && r.count === 'party') return partySize(g);

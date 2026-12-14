@@ -412,11 +412,12 @@
    }
   },
   {
-   "variation": "alternative, unread (tail): surge / flash for more",
+   "variation": "alternative: flash for {2} more (T214: played in scripts/sim-part-t214-test.js)",
    "card": "Saproling Symbiosis",
    "line": "alternative",
    "want": {
-    "unread": true
+    "kind": "flash_more",
+    "mana": "{2}"
    }
   },
   {

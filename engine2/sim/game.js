@@ -4249,8 +4249,9 @@ class Game {
    * though they had flash" (Alchemist's Refuge), "Until your next turn, you may cast sorcery spells …" (Teferi): g.flashTurn
    * (read/grant_keyword.js 'flash_turn'). A static's permission is read by live/legal.js instantSpell.
    */
-  flashOk(def, obj) {
+  flashOk(def, obj, noMore) {
     if (!def) return false;
+    if (!noMore && RC.flashMore(def) && (!obj || obj.zone === 'hand' || obj.zone === 'command')) return true;   // T214: "as though it had flash if you pay {2} more" (Game#spellCost adds it)
     const t = f => !f.type || (f.type === 'creature' ? def.isCreature : f.type === 'noncreature' ? !def.isCreature : def.types.has(f.type) || (def.subLc || []).includes(f.type));
     const now = this.table ? this.table.turnId() : this.turnKey;
     if ((this.flashTurn || []).some(f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === now) && t(f))) return true;
@@ -5522,6 +5523,10 @@ class Game {
     }
     // T187: a March's cut held in its own additional-cost line (no static cost_reduction for it): {N} for each card picked
     if (obj.sacAny && obj.sacAny.length) for (const ac of d.additional || []) { const ard = RC.additional(ac, d); if (ard.exileHand && ard.ownCut) cut += obj.sacAny.length * ard.per; }
+    // T214: "You may cast this spell as though it had flash if you pay {2} more to cast it": an increase when it is cast at a
+    // time a sorcery could not be and nothing else lets it (read/cost.js flashMore)
+    { const fm = (mode == null || mode === 'hand' || mode === 'command') && RC.flashMore(d);
+      if (fm && !this.sorceryTime() && !d.types.has('instant') && !RKW.hasFlash(d) && !this.flashOk(d, obj, true)) { const fc = parseCost(fm); cost.generic += fc.generic; cost.pips.push(...fc.pips); } }
     // Cost increases go on before reductions, and any reduction left for X applies once its amount is chosen (601.2f).
     const generic = cost.generic + (this.table ? this.table.spellTax(this, obj) : 0) - cut;
     if (this.table) cost.pips.push(...this.table.spellTaxPips(this, obj));   // T57: coloured taxes (the Leeches)
@@ -5661,7 +5666,7 @@ class Game {
     if (mode === 'free_condition') {
       const alt = d.alternative.find(a => a.name === 'free_condition');
       if (!alt || obj.zone !== 'hand' || !/without paying (?:its|this spell['’]?s) mana cost/i.test(alt.text || '') || !(alt.condition && alt.condition.text)) return null;
-      if (F.condition(this, { text: alt.condition.text }, { src: obj }) !== true) return null;
+      if (F.condition(this, { text: /^if\b/i.test(String(alt.condition.text).trim()) || RC.alternative(alt, d).unread || require('./read/branch').isRead(alt.condition) ? alt.condition.text : 'If ' + String(alt.condition.text).trim() }, { src: obj }) !== true) return null;   // (T214: the data's condition without its "If")
       const r = this.castable(obj, 'free');
       return r ? Object.assign(r, { mode: 'free_condition' }) : null;
     }
@@ -5754,11 +5759,12 @@ class Game {
       const ac = grp[0], ard = RC.additional(ac, d);
       // (read/cost.js: what is paid here; kicker, gift, spree, buyback, strive and the optional ones are paid on their own paths)
       if (ard.pay === 'none' || ard.pay === 'group') continue;
-      const n = ard.n || ac.n || 1;
+      const n = ard.half ? addlHalf(this, ard, obj) : ard.n || ac.n || 1;
+      if (ard.pay === 'sacrifice' && ard.half) { if (n === 0) continue; }   // T214: nothing to sacrifice: half of none
       if (ard.pay === 'sacrifice') { if (F.select(this, ac.what || {}, obj).filter(o => o !== obj && !(this.table && this.isCreature(o) && this.table.costBanWhy(this, 'sac'))).length < n) return null; }   // P54b: Angel of Jubilation
       else if (ard.pay === 'exile_gy') { if (this.gyCostCands(ard, obj).length < n) return null; }
       else if (ard.pay === 'return_hand') { if (this.returnCostCands(ard, obj).length < n) return null; }
-      else if (ard.pay === 'discard') { if (this.you.hand.filter(o => o !== obj).length < n) return null; }
+      else if (ard.pay === 'discard') { if (this.you.hand.filter(o => o !== obj && addlDiscardOk(ard, o)).length < n) return null; }   // (T214: "discard a land card": ard.only)
       else if (ard.pay === 'cost_x') { if (!this.isHuman && this.costXCands(ard, obj).length < 1) return null; }   // T135: X may be 0 (the AI never casts it for nothing)
       else if (ard.pay === 'pay_life') { if (this.you.life <= n || (this.table && this.table.costBanWhy(this, 'life'))) return null; }
       else if (ard.pay === 'tap_untapped') { if (this.tapCostPicks(ac, obj).length < n) return null; }
@@ -6318,7 +6324,8 @@ class Game {
     if (this.isHuman && obj.sacAny && this.pilot.chooseSacAny) {
       const cands = this.sacAnyCands(obj) || [], max = obj.sacAny.length;
       const exH = (obj.def.additional || []).some(x => RC.additional(x, obj.def).exileHand);   // T187: exile from hand (the March cycle)
-      const picks = max ? ((exH && this.pilot.chooseExileHandAny ? this.pilot.chooseExileHandAny(this, cands, obj) : this.pilot.chooseSacAny(this, cands, obj)) || []).filter(o => cands.includes(o)).slice(0, max) : [];
+      const tpA = (obj.def.additional || []).some(x => RC.additional(x, obj.def).tapAny);   // T214: tap any number (Explosive Singularity)
+      const picks = max ? ((exH && this.pilot.chooseExileHandAny ? this.pilot.chooseExileHandAny(this, cands, obj) : tpA && this.pilot.chooseTapAny ? this.pilot.chooseTapAny(this, cands, obj) : this.pilot.chooseSacAny(this, cands, obj)) || []).filter(o => cands.includes(o)).slice(0, max) : [];
       obj.sacAny = picks; obj.sacAnyFixed = true;
       let again = null; try { again = this.castable(obj, info.mode); } finally { obj.sacAnyFixed = false; }
       if (!again) { this.note(`    ${obj.def.name}: not enough sacrificed to pay for it`); obj.sacAny = null; return; }
@@ -6532,14 +6539,15 @@ class Game {
       }
       const ard = RC.additional(ac, d);
       if (ard.kind === 'sac_any' && ard.exileHand) { const ps = (obj.sacAny || []).filter(o => o.zone === 'hand' && this.you.hand.includes(o)); for (const o of ps) this.move(o, 'exile'); if (ps.length) this.note(`    ${d.name}: exiles ${ps.map(o => o.def.name).join(', ')} from hand as its additional cost`); continue; }   // T187
+      if (ard.kind === 'sac_any' && ard.tapAny) { const ps = (obj.sacAny || []).filter(o => o.zone === 'battlefield' && !o.tapped); for (const o of ps) o.tapped = true; if (ps.length) { this.dirty(); this.tappedNow(ps); this.note(`    ${d.name}: taps ${ps.map(o => o.def.name).join(', ')} as its additional cost`); } continue; }   // T214
       if (ard.kind === 'sac_any') { const ps = (obj.sacAny || []).filter(o => o.zone === 'battlefield'); for (const o of ps) this.sacrifice(o); if (ard.copyEach) obj.sacCopies = ps.filter(o => o.zone !== 'battlefield').length; if (ps.length) this.note(`    ${d.name}: sacrifices ${ps.length} as its additional cost`); continue; }   // T39
       if (ard.pay === 'none') continue;
-      const n = ard.n || ac.n || 1;
+      const n = ard.half ? addlHalf(this, ard, obj) : ard.n || ac.n || 1;
       if (ard.pay === 'exile_gy') { const cands = this.gyCostCands(ard, obj), picks = (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n); for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); } this.note(`    ${d.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard as its additional cost`); for (const o of picks) this.move(o, 'exile'); obj.exiledFor = picks; continue; }
       if (ard.pay === 'return_hand') { const cands = this.returnCostCands(ard, obj), pick = cands.length > 1 && this.pilot.chooseReturnLand ? this.pilot.chooseReturnLand(this, cands, obj) : cands[0]; if (pick) { this.note(`    ${d.name}: returns ${pick.def.name} to hand as its additional cost`); this.move(pick, 'hand'); } continue; }
       if (ard.pay === 'sacrifice') for (const o of this.pilot.chooseSacrifice(this, F.select(this, ac.what || {}, obj).filter(o => o !== obj), n)) { obj.sacrificedFor = o; this.sacrifice(o); }
       else if (ard.pay === 'discard' && ard.random) { obj.discardedFor = []; const h = this.you.hand.filter(o => o !== obj); for (let j = 0; j < n && h.length; j++) { const o = h.splice(Math.floor(this.rng() * h.length), 1)[0]; this.note(`    ${d.name}: discards ${o.def.name} at random as its additional cost`); this.discard(o); obj.discardedFor.push(o); } }   // T135
-      else if (ard.pay === 'discard') { obj.discardedFor = []; for (const o of this.pilot.chooseDiscard(this, n, obj)) { this.discard(o); obj.discardedFor.push(o); } }
+      else if (ard.pay === 'discard') { obj.discardedFor = []; for (const o of this.pilot.chooseDiscard(this, n, obj, ard.only ? { only: o => addlDiscardOk(ard, o) } : undefined)) { this.discard(o); obj.discardedFor.push(o); } }
       else if (ard.pay === 'cost_x') this.payCostX(ard, obj, info);
       else if (ard.pay === 'pay_life') { if (ac.n != null) this.loseLife(n, { pay: true }); }   // "pay X life" (n null): paid as X below
       else if (ard.pay === 'tap_untapped') { const tp = this.tapCostPicks(ac, obj).slice(0, n); for (const o of tp) o.tapped = true; this.dirty(); this.tappedNow(tp); }
@@ -7062,6 +7070,7 @@ class Game {
     if (!ac) return null;
     const rd = RC.additional(ac, d);
     if (rd.exileHand) return this.you.hand.filter(o => o !== obj && (o.def.colors || []).includes(rd.colour));   // T187 (the March cycle)
+    if (rd.tapAny) return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && !o.tapped && (o.home || this) === this && rd.types.some(t => (t === 'creature' ? this.isCreature(o) : o.def.types.has(t))));   // T214 (Explosive Singularity)
     return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && (!rd.nonland || !this.isLandObj(o)) && (!rd.types || rd.types.some(t => (t === 'creature' ? this.isCreature(o) : o.def.types.has(t)))) && !(this.table && this.isCreature(o) && this.table.costBanWhy(this, 'sac')));
   }
   sacAnyPicks(obj, mode) {
@@ -7072,7 +7081,7 @@ class Game {
     { const ac = (obj.def.additional || []).find(x => RC.additional(x, obj.def).exileHand); if (ac) per = RC.additional(ac, obj.def).per || per; }
     const cpE = (obj.def.additional || []).some(x => RC.additional(x, obj.def).copyEach);   // T187: no cut, a copy each
     const cap = c0.x || cpE ? cands.length : Math.ceil((c0.generic || 0) / per);   // (T187: with an {X} the cut goes on to X: 601.2f)
-    const exH = (obj.def.additional || []).some(x => RC.additional(x, obj.def).exileHand), pick = exH ? this.pilot.chooseExileHandAny : this.pilot.chooseSacAny;
+    const exH = (obj.def.additional || []).some(x => RC.additional(x, obj.def).exileHand), tpA = (obj.def.additional || []).some(x => RC.additional(x, obj.def).tapAny), pick = exH ? this.pilot.chooseExileHandAny : tpA ? this.pilot.chooseTapAny : this.pilot.chooseSacAny;
     const picks = this.isHuman ? cands.slice() : (pick ? pick.call(this.pilot, this, cands, obj) || [] : []).filter(o => cands.includes(o));
     return picks.slice(0, cap);
   }
@@ -9680,6 +9689,16 @@ function casualtyXDef(d, X) {
   return Object.assign(Object.create(d), { isLegendary: false, supertypes: new Set([...(d.supertypes || [])].filter(s => s !== 'legendary')), loyalty: String(X), casualtyLoyalty: X });
 }
 function subCost(cost, c) { cost.generic -= c.generic; for (const p of c.pips) { const i = cost.pips.indexOf(p); if (i >= 0) cost.pips.splice(i, 1); } }
+/** T214: "sacrifice half the lands you control, rounded up" (read/cost.js rd.half): how many, counted as it is cast. */
+function addlHalf(g, ard, obj) {
+  const k = ard.half, mine = g.bf.filter(o => o !== obj && o.zone === 'battlefield' && (o.home || g) === g && (k === 'permanent' || (k === 'land' ? g.isLandObj(o) : k === 'creature' ? g.isCreature(o) : o.def.types.has(k))));
+  return Math.ceil(mine.length / 2);
+}
+/** T214: a card that may be discarded for an additional cost "discard a <kind> card" (read/cost.js rd.only). */
+function addlDiscardOk(ard, o) {
+  const k = ard && ard.only; if (!k) return true;
+  return k === 'nonland' ? !o.def.isLand : k === 'land' ? !!o.def.isLand : k === 'creature' ? !!o.def.isCreature : o.def.types.has(k);
+}
 function addlGroups(d) {
   if (d._addlGroups) return d._addlGroups;
   const out = [], byText = new Map();
