@@ -428,6 +428,9 @@ const READ = [
   [/^if void'?s condition is not met$/, () => ({ k: 'turn', what: 'void', neg: true })],
   [/^(if|unless|as long as) a nonland permanent left the battlefield this turn or a spell was warped this turn$/, m => ({ k: 'turn', what: 'void', neg: m[1] === 'unless' })],
   [/^if it has an? (even|odd) number of counters on it$/, m => ({ k: 'counters', who: 'self', kind: null, parity: m[1] })],
+  // T242: "draw a card if that creature has a +1/+1 counter on it" (Marcus, Mutant Mayor): the object the ability is about, one
+  // or more (FLOW 35 also knows these words, for a mana ability's own counter; READ answers first)
+  [/^if that creature has an? ([a-z+\/0-9-]+) counter on it$/, m => ({ k: 'counters', who: 'it', kind: m[1], cmp: '>=', n: 1 })],
   [/^if (?:he|she) has an? ([a-z+\/0-9-]+) counter on (?:him|her)$/, m => ({ k: 'counters', who: 'self', kind: m[1], cmp: '>=', n: 1 })],
   // P33b: exact wordings an older catch-all (WORDS 108, "if a …") would otherwise hold: "if a Bird, Frog, Otter, or Rat entered
   // the battlefield under your control this turn" (Lilypad Village), "if a non-Skeleton creature died under your control this
@@ -530,6 +533,19 @@ const READ_TAIL = [
   [/^(if|as long as|unless) an opponent has (\w+) or more poison counters$/, m => (num(m[2]) == null ? null : { k: 'opp_poison', n: num(m[2]), neg: m[1] === 'unless' })],
   // "if X is 1" (Multiple Choice), "if X is 4 or greater" (Vision Quest), "If X is 10 or more, instead" (Finale of Revelation)
   [/^if x is (\w+)(?: or (greater|more))?(?:, instead)?$/, m => (num(m[1]) == null ? null : { k: 'x', cmp: m[2] ? '>=' : '=', n: num(m[1]) })],
+  // T242: "if it's a creature or if {G}{W} was spent to cast this spell" (Mythos of Nethroi): the object's type (the 'is' reading
+  // below) or a second condition read on its own
+  [/^if it'?s an? ([a-z]+) or (if .+)$/, (m, t, raw) => {
+    if (!KNOWN.has(m[1])) return null; const b = readText(m[2]); if (b.k === 'text' || b.k === 'that_pl') return null; delete b.instead;
+    return { k: 'either', parts: [{ k: 'is', who: 'it', alts: [[m[1]]], neg: false, card: false }, b] };
+  }],
+  // T242: the mana value of the card about to be cast against an amount: "You may cast that card without paying its mana cost if
+  // the spell's mana value is less than the number of Mountains you control" (Solstice Revelations), "… less than or equal to the
+  // amount of life you gained this turn" (Bre of Clan Stoutarm): the amount is read/amount.js's, counted as the condition is asked
+  [/^if the spell'?s mana value is (less than or equal to|less than) (the (?:number|amount) of [a-z0-9+\/' -]+)$/, (m, t, raw) => {
+    const f = String(raw).trim().replace(/[.,]$/, '').slice(-m[2].length), A = require('./amount').read({ kind: 'variable', formula: f });
+    return A && !A.unread && !/^(?:carry|x|probe)$/.test(A.what) ? { k: 'mv_q', cmp: m[1] === 'less than' ? '<' : '<=', formula: f } : null;
+  }],
   // the mana value of the object the ability is about: "If its mana value was 3 or less" (Fading Hope), "if that spell's mana
   // value is 5 or greater" (Prismari Pianist), "if it has mana value 3 or less" (Angrath), "if its mana value is odd" (Yennett)
   [/^(?:then )?if (its|that spell'?s|that permanent'?s|the card'?s|the exiled card'?s|the discovered card'?s|it has|it had|that spell has|that permanent had) mana value (?:is |was )?(?:(\w+) or (less|greater|fewer|more)|less than (\w+)|(odd|even))$/, m => {
@@ -921,6 +937,7 @@ const STAT = { 'cards in hand': 'hand', creatures: 'creatures', lands: 'lands', 
 // The words of "it's a(n) …": colours, supertypes, card types, "non…", and subtypes (capitalised in the printed words).
 const KNOWN = new Set(['white', 'blue', 'black', 'red', 'green', 'colorless', 'multicolored', 'monocolored', 'legendary', 'basic', 'nonbasic', 'snow', 'token',
   'artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'instant', 'sorcery', 'battle', 'kindred', 'permanent']);
+const ATT = new Set(['enchanted', 'equipped']);
 const nameWord = (w, raw) => new RegExp('\\b' + w.charAt(0).toUpperCase() + w.slice(1) + '\\b').test(String(raw || ''));
 /** "artifact creature" -> [['artifact','creature']]; "Kraken, Leviathan, Octopus, or Serpent creature" -> each with creature. */
 function isWords(phrase, raw) {
@@ -928,7 +945,8 @@ function isWords(phrase, raw) {
   if (!alts.length || alts.some(a => !a.length)) return null;
   for (const a of alts) for (const w of a) {
     const base = w.replace(/^non-?/, '');
-    if (!(KNOWN.has(w) || KNOWN.has(base) || (/^[a-z]+$/.test(w) && nameWord(w, raw)))) return null;
+    // T242: "an enchanted creature" (Karametra's Blessing): a state word beside a type, never alone (filter.js isWord)
+    if (!(KNOWN.has(w) || KNOWN.has(base) || (/^[a-z]+$/.test(w) && nameWord(w, raw)) || (ATT.has(w) && a.length > 1))) return null;
   }
   // a trailing card type on the last alternative covers the others too (Kenessos: "a Kraken, …, or Serpent creature card")
   const last = alts[alts.length - 1], tail = last.slice(1).filter(w => KNOWN.has(w));
@@ -1419,8 +1437,8 @@ function parse(def) {
       }
       // K5: "If that player has more cards in hand than you, draw cards equal to the difference" (Sandstone Oracle, Slithermuse):
       // the draw of the difference (read/draw.js rd.diff, never below 0) is the whole of it: the condition only says when it is
-      // more than 0, so the draw stands alone
-      if (e.op === 'branch' && e.condition && /^if that player has more cards in hand than you$/i.test(String(e.condition.text || '').trim()) && Array.isArray(e.sub) && e.sub.length === 1 && e.sub[0] && e.sub[0].op === 'draw' && e.sub[0].n && /^the difference$/i.test(String(e.sub[0].n.formula || '')) && !e.else) {
+      // more than 0, so the draw stands alone (T242: the data may keep "choose an opponent." in the condition: read/draw.js diff.chosen)
+      if (e.op === 'branch' && e.condition && /^(?:choose an opponent\. )?if that player has more cards in hand than you$/i.test(String(e.condition.text || '').trim()) && Array.isArray(e.sub) && e.sub.length === 1 && e.sub[0] && e.sub[0].op === 'draw' && e.sub[0].n && /^the difference$/i.test(String(e.sub[0].n.formula || '')) && !e.else) {
         effs[i] = e.sub[0];
         i--; continue;
       }
@@ -1459,7 +1477,7 @@ function parse(def) {
       if (e.condition) {
         // T211: "Then draw a card if it has seven or more phyresis counters on it. If it doesn't, scry 1." (Weatherlight Compleated):
         // "If it doesn't" is the sibling before it's "if it has …" state, negated (filter.js evalRd 'not')
-        if (i && /^if it doesn'?t$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, '')) && effs[i - 1] && effs[i - 1].condition && /^if it has\b/i.test(String(effs[i - 1].condition.text || '').trim()) && readText(e.condition.text).k === 'text') {
+        if (i && /^if it doesn'?t$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, '')) && effs[i - 1] && effs[i - 1].condition && /^if (?:it|that creature) has\b/i.test(String(effs[i - 1].condition.text || '').trim()) && readText(e.condition.text).k === 'text') {
           const r = { k: 'not', of: effs[i - 1].condition }; try { Object.defineProperty(r, '_key', { value: String(e.condition.text), enumerable: false }); e.condition.rd = r; } catch (_) {} }
         // T211: "Until end of turn, whenever a creature you control dies, …" (Waltz of Rage): the data files the trigger head without
         // "this turn"; the ability's words put it under "until end of turn", so it is the same delayed trigger (turn_when)
