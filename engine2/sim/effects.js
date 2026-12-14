@@ -893,6 +893,11 @@ function announce(g, list, ctx) {
           const tpc = hk && hk.tpCount ? h => h.bf.filter(o => F.matches(h, Object.assign({}, hk.of, { controller: null }), o, ctx.src)).length : null;   // T115: the most of what is counted
           const fuller = () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => byHurt ? hurtOf(b) - hurtOf(a) : tpc ? tpc(b.game) - tpc(a.game) : byPerms ? b.game.bf.filter(o => b.game.isCreature(o)).length - a.game.bf.filter(o => a.game.isCreature(o)).length : b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; };
           // the effect's own "target opponent" is that same player (Rousing Refrain files it on the add_mana): one choice
+          // T299 (Ferrafor): the AI picks the player with the most counters on creatures, itself included when that is "target player"
+          const ctrOf = h => h.bf.filter(o => h.isCreature(o)).reduce((k, o) => k + Object.values(o.counters || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0), 0);
+          const byCtr = hk && hk.ctrAmong ? () => { const os = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => ctrOf(b.game) - ctrOf(a.game)); const self = hk.target.who === 'target_player' && playerLegal(g, { self: true });
+            if (self && (!os.length || ctrOf(g) >= ctrOf(os[0].game))) return { self: true }; return os.length ? { opp: os[0] } : null; } : null;
+          if (hk && byCtr && !(ctx.tpPick && ctx.tpPick.has(hk))) { chosenPlayer(g, hk, ctx, byCtr); } else
           if (hk && !(ctx.tpPick && ctx.tpPick.has(hk))) { if (playerWho(e)) { chosenPlayer(g, e, ctx, fuller); ctx.tpPick.set(hk, ctx.tpPick.get(e)); } else chosenPlayer(g, hk, ctx, fuller); } }
         // "If target opponent has more cards in hand than you, draw cards equal to the difference" (Balance of Power): the
         // opponent compared is a target of its own, chosen now (read/draw.js diff.tgt; drawCount reads it back)
@@ -1152,6 +1157,9 @@ function handCountKey(e) {
   // (filter.js quantity n.tpCount), the player chosen as a target on the stack
   { const tm = of && !of.text && of.controller === 'opp' && e.target && /^target_(opponent|player)$/.test(e.target.who || '') && /\bwhere x is the number of [a-z ]+? target (opponent|player) controls\.?$/i.exec(String(e.text || '').trim());
     if (tm) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + tm[1].toLowerCase() }, enumerable: false }); if (!n.tpCount) Object.defineProperty(n, 'tpCount', { value: true, enumerable: false }); return n; } }
+  // T299: "the number of counters among creatures target player controls" (Ferrafor, Young Yew): that player is a target of its own
+  { const cm = n && n.kind === 'variable' && /^the number of counters among creatures target (opponent|player) controls$/i.exec(String(n.formula || '').trim());
+    if (cm) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + cm[1].toLowerCase() }, enumerable: false }); if (!n.ctrAmong) Object.defineProperty(n, 'ctrAmong', { value: true, enumerable: false }); return n; } }
   const fm = n && n.kind === 'variable' && /^for each card in target (opponent|player)'s hand$/i.exec(String(n.formula || '').trim());     // Rousing Refrain
   if (!fm && (!of || of.zone !== 'hand')) return null;
   const m = fm || /\b(?:for each|equal to the number of) (?:[a-z]+ )?cards? in target (opponent|player)'s hand\b/i.exec(String(e.text || ''));

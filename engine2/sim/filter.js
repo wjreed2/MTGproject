@@ -1357,6 +1357,10 @@ function quantity0(g, n, ctx, dflt) {
     if (sp.length === 1) return sp[0].def.mv || 0;
   }
   // "the number of counters among creatures target player controls": you are the player with the counters.
+  // T299: "target player" is the player chosen on announce (effects.js handCountKey ctrAmong; before: always you, silently)
+  if (n && n.ctrAmong) { const p = ctx && ctx.tpPick && ctx.tpPick.get(n), h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game);
+    if (!h || (p.opp && h.playerHexproof && h.playerHexproof())) return 0;
+    return h.bf.filter(o => h.isCreature(o)).reduce((k, o) => k + Object.values(o.counters || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0), 0); }
   if (/^the number of counters among creatures (target player|you) controls?$/.test(f.trim())) return g.bf.filter(o => g.isCreature(o)).reduce((n, o) => n + Object.values(o.counters || {}).reduce((a, b) => a + b, 0), 0);
   // "equal to its power", read after it died: as it last was on the battlefield.
   if (/^(equal to )?(its|this creature'?s) power$/.test(f.trim()) && src && src.zone !== 'battlefield' && src.lastPower != null) return Math.max(0, src.lastPower);

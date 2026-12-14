@@ -11,6 +11,9 @@
 //   that player's    effects.js ownTargets: "creatures target player / opponent controls get +2/+2" pumps the creatures of the
 //                    player chosen on announce (ctx.tpPick) (before: an opponent chosen, the controller's own creatures, the
 //                    Guardian included, got +2/+2, silently)
+//   counters among  effects.js handCountKey ctrAmong + filter.js: "the number of counters among creatures target player controls"
+//                    (Ferrafor, Young Yew) counts the chosen player's creatures (a target of its own) (before: always the
+//                    controller's: an opponent with counters gave no Saprolings, silently)
 //   other target     effects.js chosen: "you may exile up to one other target artifact or enchantment" (Return to Dust; 115.3)
 //                    can't choose what an earlier step of the same ability targets (before: the AI chose the same Sol Ring
 //                    twice; the second exile did nothing, silently)
@@ -92,6 +95,28 @@ row('Return to Dust, only one target there', () => {
   H.put('op:Sol Ring'); H.put('me:Return to Dust', 'hand'); H.G('me').phase = 'main1';
   check('Return to Dust (1): cast', !!H.cast('me:Return to Dust', { pool: ['W', 'W', 'C', 'C'] }));
   check('Return to Dust (1): the one Sol Ring exiled, nothing else', !H.bf('op').length && H.z('op', 'exile').length === 1 && !H.z('me', 'exile').length && !H.z('op2', 'exile').length);
+});
+
+console.log('Ferrafor, Young Yew: Saprolings equal to the counters among creatures target player controls');
+row('Ferrafor, the AI', () => {
+  const H = mk({ me: ['Ferrafor, Young Yew', 'Walking Corpse'], op: ['Walking Corpse'], op2: ['Walking Corpse'] }, { ai: true, cards });
+  H.put('me:Walking Corpse'); H.G('me').addCounter(H.ref('me:Walking Corpse').o, '+1/+1', 1);
+  H.put('op:Walking Corpse'); H.G('op').addCounter(H.ref('op:Walking Corpse').o, '+1/+1', 3);
+  H.put('op2:Walking Corpse'); H.G('op2').addCounter(H.ref('op2:Walking Corpse').o, '+1/+1', 2);
+  H.put('me:Ferrafor, Young Yew', 'hand');
+  check('Ferrafor (AI): cast', !!H.cast('me:Ferrafor, Young Yew'));
+  const sap = H.bf('me').filter(n => n === 'Saproling').length;
+  check('Ferrafor (AI): 3 Saprolings (op has the most counters), none for the others', sap === 3 && !H.bf('op').includes('Saproling') && !H.bf('op2').includes('Saproling'), H.bf('me'));
+});
+row('Ferrafor, the person chooses', () => {
+  const H = mk({ me: ['Ferrafor, Young Yew', 'Walking Corpse'], op: ['Walking Corpse'], op2: ['Walking Corpse'] }, { ai: false, cards });
+  H.put('me:Walking Corpse'); H.G('me').addCounter(H.ref('me:Walking Corpse').o, '+1/+1', 1);
+  H.put('op:Walking Corpse'); H.G('op').addCounter(H.ref('op:Walking Corpse').o, '+1/+1', 3);
+  H.put('op2:Walking Corpse'); H.G('op2').addCounter(H.ref('op2:Walking Corpse').o, '+1/+1', 2);
+  H.ans.target_player = 'op2'; H.put('me:Ferrafor, Young Yew', 'hand');
+  check('Ferrafor (person): cast', !!H.cast('me:Ferrafor, Young Yew'));
+  const sap = H.bf('me').filter(n => n === 'Saproling').length;
+  check('Ferrafor (person, op2): 2 Saprolings (op2\'s counters, not mine or op\'s)', sap === 2, [H.bf('me'), H.asked]);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
