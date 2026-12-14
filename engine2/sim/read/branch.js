@@ -157,6 +157,7 @@ const READ = [
   // the kind named (read/discard.js cardKind; "card": not a token). filter.js evalRd 'way'.
   [/^(?:then )?(?:if|when) (?:at least one |one or more |an? )?([a-z0-9 ,-]+?) (?:is|was|are|were) (put into (?:a|your|their) graveyard|put into exile|exiled|revealed|sacrificed|dealt damage) this way$/, m => wayOf(m[1], m[2])],
   [/^if an? ([a-z ,-]+?) dies this way$/, m => wayOf(m[1], 'died')],
+  [/^if you revealed (?:it|that card) this way$/, () => ({ k: 'revealed_you' })],   // T226 (Fisher's Talent): read/reveal.js 'shown' ifKind
   // T171: "If another Desert was returned this way" (Arid Archway): what the return to hand before it returned (ctx.removedAll
   // / ctx.last in a hand); "another" = not the ability's source
   [/^if (another|an?) ([a-z ,-]+?) (?:is|was) returned(?: to (?:its owner'?s|your) hand)? this way$/, m => { const w = wayOf(m[2], 'returned'); return w ? Object.assign(w, m[1] === 'another' ? { other: true } : {}) : null; }],

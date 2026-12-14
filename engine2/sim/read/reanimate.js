@@ -270,6 +270,10 @@ function grammar(rd, w) {
   // chosen. Return each card chosen this way …" (Rejoin the Fight): the opponents choose, one card each
   { const r = /^(?:then )?starting with the next opponent in turn order, each opponent chooses an? (.+?) in your graveyard that hasn'?t been chosen\. return each card chosen this way (.+)$/.exec(s);
     if (r) { rd.oppChoose = true; s = 'return each ' + r[1] + ' from your graveyard ' + r[2]; } }
+  // T226: "defending player chooses a nonlegendary creature card in your graveyard. You return that card to the battlefield"
+  // (Drana, the Last Bloodchief): the defending player chooses one; it returns under your control
+  { const r = /^defending player chooses an? (nonlegendary )?creature card in your graveyard\. you return that card to the battlefield\b(.*)$/.exec(s);
+    if (r) { rd.oppChoose = 'defending'; rd.nonLegendary = !!r[1]; s = 'return each creature card from your graveyard to the battlefield' + r[2]; } }
   s = s.replace(/^each player chooses a creature type\. (?=each player returns\b)/, '');   // T20 (Patriarch's Bidding): the spell's choice (read/choose.js spellChoice each)
   s = s.replace(/^then (?=you |each |that )/, '');
   // the subject: "each player returns …", "that player returns …", "you return …"

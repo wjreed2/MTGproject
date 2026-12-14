@@ -139,6 +139,13 @@ function classify(e, rd, w0, at, a, def) {
   w = w.replace(/^you may /, '');
   let m;
   // "reveal it" / "reveal that card" / "reveal those cards": what the effect before found or drew
+  // T226: "you may look at the top four cards of your library. If you do, reveal up to one land card from among them, then put
+  // that card on top of your library and the rest on the bottom in a random order" (Planar Atlas): one of the cards looked at,
+  // chosen (none is a choice) and shown; it stays in the library for the tuck after it (read/tuck.js 'pick_top')
+  if ((m = /^reveal up to one (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at)) return set('pick_show', { kind: m[1] });
+  // T226: "Look at the top card of your library. You may reveal it if it's a land card. Create … if you revealed it this way."
+  // (Fisher's Talent): the card looked at, shown only when it is of that type (read/branch.js 'revealed_you')
+  if ((m = /^reveal it if it'?s an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card$/.exec(w)) && /\blook at the top card of your library\b/.test(at)) return set('shown', { plural: false, ifKind: m[1] });
   if ((m = /^reveal (it|them|that card|those cards|the card|the cards)( and put (?:it|that card|them) into your hand)?$/.exec(w))) { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1]; return set('shown', { plural: /them|those|cards/.test(m[1]), toHand: !!m[2] && !(nx && nx.op === 'draw') }); }   // a draw filed after it puts the card (Sarinth Steelseeker)
   // T103: "choose a card at random in your graveyard" (Deadbridge Chant): one card of that graveyard, at random (not a target);
   // it is the card the rest of the ability names ("if it's a creature card, put it onto the battlefield": ctx.chosen / ctx.last)

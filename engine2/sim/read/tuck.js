@@ -66,6 +66,8 @@ function classify(e, rd, w0, at, a, def) {
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // T226 (Planar Atlas): "then put that card on top of your library" after read/reveal.js 'pick_show'
+  if (/^(?:then )?put that card on top of your library$/.test(w) && /\breveal up to one [a-z]+ card from among them, then put that card on top of your library\b/.test(String(at).toLowerCase())) return set('pick_top');
   // T190: "Then shuffle and put the last cards you looked at this way on top in any order." (Lim-Dûl's Vault): the cards the look
   // (and the repeat's looks, read/repeat_for_each.js 'pay_look') saw last (ctx.last): the library shuffled, then they go on top
   if (/^(?:then )?shuffle and put the last cards you looked at this way on top(?: of your library)? in any order$/.test(w) && a && (a.effects || []).some(x => x && x.op === 'look_at')) return set('looked_last', { pos: 'top', order: 'any' });

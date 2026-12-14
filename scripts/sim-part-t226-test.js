@@ -16,6 +16,16 @@
 //    you may sacrifice this enchantment") are no return sentence (Angelic Renewal).
 //  - read/reanimate.js whenDies + effects.js announce: "Choose another target artifact creature you control. When that creature
 //    dies this turn, return it to the battlefield tapped under your control." (Cryptek): the target chosen on activation.
+//  - read/reanimate.js + effects.js opp_choose 'defending': "defending player chooses a nonlegendary creature card in your graveyard.
+//    You return that card to the battlefield with an additional +1/+1 counter on it. The creature is a Vampire …" (Drana).
+//  - read/gain_control.js exchange mvLe: "… and target nonland permanent an opponent controls with equal or lesser mana value"
+//    (Puca's Mischief).
+//  - read/search_library.js byCtl: "Put that card into your hand if you control an Assassin. Otherwise, put that card on top of
+//    your library." (Loyal Inventor).
+//  - read/reveal.js 'shown' ifKind + read/branch.js 'revealed_you': "You may reveal it if it's a land card. Create … if you
+//    revealed it this way." (Fisher's Talent).
+//  - read/reveal.js 'pick_show' + read/tuck.js 'pick_top': "reveal up to one land card from among them, then put that card on top of
+//    your library and the rest on the bottom in a random order" (Planar Atlas).
 // Three seats (me, op, op2). Person rows: each seat casts with scripted answers.
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -32,6 +42,8 @@ function person(label, fn) {
   try { const H = mk({ me: ALL.concat(BASICS.slice(0, 5)), op: ALL.concat(BASICS.slice(0, 5)), op2: ALL.concat(BASICS.slice(0, 5)) }, { cards }); fn(H, label); }
   catch (err) { check(`${label}: ran`, false, err.stack.split('\n').slice(0, 3).join(' ')); }
 }
+// put these cards (by name, from anywhere but the battlefield) on top of the seat's library, first named on top
+const top = (H, seat, names) => { const L = H.G(seat).you.library; for (const n of names.slice().reverse()) { const o = H.find(seat + ':' + n); const g = H.G(seat); for (const z of ['library', 'hand', 'graveyard', 'exile']) { const i = g.you[z].indexOf(o); if (i >= 0) g.you[z].splice(i, 1); } o.zone = 'library'; L.unshift(o); } };
 const mays = (H, a0, name) => H.asked.slice(a0).filter(x => /^may:/.test(x) && x.includes(name));
 
 // ---- "you may search": asked once ----
@@ -140,6 +152,76 @@ person('Cryptek on my Memnite: it dies this turn and returns tapped; next turn i
   check(L + ': back on my battlefield, tapped', mid === true, H.bf('me'));
   H.cast('op2:Doom Blade', { aim: 'me:Memnite' });
   check(L + ': next turn, no return', H.z('me', 'graveyard').includes('Memnite') && !H.bf('me').includes('Memnite'), [H.bf('me'), H.z('me', 'graveyard')]);
+  noGap(H, L);
+});
+
+person('Drana attacks op2: op2 chooses among my nonlegendary creature cards; it returns with a +1/+1 counter, a Vampire', (H, L) => {
+  H.put('me:Drana, the Last Bloodchief');
+  for (const n of ['Hill Giant', 'Isamaru, Hound of Konda']) { const o = H.find('me:' + n); H.G('me').move(o, 'graveyard'); }
+  H.turn('me', { attack: [['me:Drana, the Last Bloodchief', 'op2']] });
+  const hg = H.G('me').bf.find(o => o.def.name === 'Hill Giant');
+  check(L + ': Hill Giant returned under my control (the legendary Isamaru is no choice)', !!hg && H.z('me', 'graveyard').includes('Isamaru, Hound of Konda'), [H.bf('me'), H.z('me', 'graveyard')]);
+  check(L + ': one +1/+1 counter', !!hg && (hg.counters || {})['+1/+1'] === 1, hg && hg.counters);
+  check(L + ': a Vampire Giant; Drana unchanged', !!hg && require('../engine2/sim/filter').subsOf(H.G('me'), hg).includes('vampire') && !require('../engine2/sim/filter').subsOf(H.G('me'), H.G('me').bf.find(o => o.def.name.startsWith('Drana'))).includes('giant'), hg && require('../engine2/sim/filter').subsOf(H.G('me'), hg));
+  check(L + ': op2 chose it', H.log(null, 80).some(x => /op2 chooses Hill Giant/.test(x)), H.log(null, 20));
+  check(L + ': nothing of op or op2 moved', !H.bf('op').length && !H.bf('op2').length, [H.bf('op'), H.bf('op2')]);
+  noGap(H, L);
+});
+person('Puca\'s Mischief at my upkeep: my Hill Giant (4) for op\'s Glorious Anthem (3); op2\'s board untouched', (H, L) => {
+  H.ans.may = true; H.put("me:Puca's Mischief"); H.put('me:Hill Giant'); H.put('op:Glorious Anthem'); H.put('op2:Isamaru, Hound of Konda');
+  H.turn('me', {});
+  check(L + ': I control Glorious Anthem, op controls Hill Giant', H.bf('me').includes('Glorious Anthem') && H.bf('op').includes('Hill Giant'), [H.bf('me'), H.bf('op')]);
+  check(L + ': op2 untouched', H.bf('op2').length === 1 && H.bf('op2')[0].startsWith('Isamaru'), H.bf('op2'));
+  noGap(H, L);
+});
+person('Puca\'s Mischief with only a Memnite (0) of mine and op\'s Hill Giant (4): no exchange', (H, L) => {
+  H.ans.may = true; H.put("me:Puca's Mischief"); H.put('me:Memnite'); H.put('op:Hill Giant');
+  H.turn('me', {});
+  check(L + ': nothing changed hands', H.bf('op').includes('Hill Giant') && H.bf('me').includes('Memnite') && !H.bf('me').includes('Hill Giant'), [H.bf('me'), H.bf('op')]);
+  noGap(H, L);
+});
+person('Loyal Inventor with no Assassin: the found artifact goes on top of my library', (H, L) => {
+  H.ans.may = true; H.ans.search = ['Sol Ring'];
+  H.cast('me:Loyal Inventor');
+  check(L + ': Sol Ring on top, not in hand', H.z('me', 'library')[0] === 'Sol Ring' && !H.z('me', 'hand').includes('Sol Ring'), [H.z('me', 'library').slice(0, 2), H.z('me', 'hand')]);
+  noGap(H, L);
+});
+person('Loyal Inventor with Royal Assassin: the found artifact into my hand; op\'s Assassin would not count', (H, L) => {
+  H.ans.may = true; H.ans.search = ['Sol Ring']; H.put('me:Royal Assassin');
+  H.cast('me:Loyal Inventor');
+  check(L + ': Sol Ring in my hand', H.z('me', 'hand').includes('Sol Ring'), H.z('me', 'hand'));
+  noGap(H, L);
+});
+person('Loyal Inventor: op controls the Assassin, not me: on top', (H, L) => {
+  H.ans.may = true; H.ans.search = ['Sol Ring']; H.put('op:Royal Assassin');
+  H.cast('me:Loyal Inventor');
+  check(L + ': Sol Ring on top', H.z('me', 'library')[0] === 'Sol Ring', H.z('me', 'library').slice(0, 2));
+  noGap(H, L);
+});
+for (const [topCard, fish] of [['Forest', true], ['Hill Giant', false]]) person(`Fisher's Talent, top card ${topCard}: ${fish ? 'revealed, a Fish' : 'not a land: no Fish'}; a card drawn either way`, (H, L) => {
+  H.ans.may = true; H.put("me:Fisher's Talent"); top(H, 'me', [topCard]);
+  const h = H.z('me', 'hand').length;
+  H.turn('me', {});
+  check(L + ': Fish ' + (fish ? 'made' : 'not made'), H.bf('me').includes('Fish') === fish, H.bf('me'));
+  check(L + ': drew two this turn (draw step + the trigger)', H.z('me', 'hand').length === h + 2, H.z('me', 'hand').length - h);
+  check(L + ': no Fish for op or op2', !H.bf('op').length && !H.bf('op2').length, [H.bf('op'), H.bf('op2')]);
+  noGap(H, L);
+});
+
+person('Planar Atlas: I look at four, show the Forest, it goes on top, the other three on the bottom', (H, L) => {
+  H.ans.may = true; top(H, 'me', ['Hill Giant', 'Memnite', 'Forest', 'Sol Ring', 'Island']);
+  const op = H.z('op', 'library').slice(0, 4);
+  H.cast('me:Planar Atlas');
+  const lib = H.z('me', 'library');
+  check(L + ': Forest on top, Island (not looked at) next', lib[0] === 'Forest' && lib[1] === 'Island', lib.slice(0, 2));
+  check(L + ': Hill Giant, Memnite, Sol Ring on the bottom', ['Hill Giant', 'Memnite', 'Sol Ring'].every(n => lib.slice(-3).includes(n)), lib.slice(-3));
+  check(L + ': op\'s library untouched', JSON.stringify(H.z('op', 'library').slice(0, 4)) === JSON.stringify(op), H.z('op', 'library').slice(0, 4));
+  noGap(H, L);
+});
+person('Planar Atlas declined: the library is as it was', (H, L) => {
+  H.ans.may = false; top(H, 'me', ['Hill Giant', 'Memnite', 'Forest', 'Sol Ring']);
+  H.cast('me:Planar Atlas');
+  check(L + ': top four unchanged', JSON.stringify(H.z('me', 'library').slice(0, 4)) === JSON.stringify(['Hill Giant', 'Memnite', 'Forest', 'Sol Ring']), H.z('me', 'library').slice(0, 4));
   noGap(H, L);
 });
 

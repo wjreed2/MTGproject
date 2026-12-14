@@ -1751,6 +1751,7 @@ function evalRd(g, rd, ctx, src) {
     case 'opp_tax': return true;   // (paid: effects.js runList passed the effect over before this)
     case 'tax_may': return true;
     case 'died_way': return !!(ctx && ctx.died && ctx.died.length);
+    case 'revealed_you': return !!(ctx && ctx.revealedYou);   // T226
     case 'way': {   // P33f: what the step before recorded, of the kind named (read/branch.js wayOf)
       if (!ctx) return undefined;
       const rec = rd.v === 'gy' ? ctx.wentToGy || (ctx.died && ctx.died.filter(o => o.zone === 'graveyard')) : rd.v === 'died' ? ctx.died
