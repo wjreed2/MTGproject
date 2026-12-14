@@ -467,6 +467,9 @@ function landCandidates(g) {
 
 function abilityRecs(g, obj) {
   const recs = obj.def.activated.slice();
+  // T280: a mana ability whose cost removes a chosen number of counters ("Remove any number of storage counters" / "Remove X
+  // storage counters": Mage-Ring Network, Saltcrusted Steppe) is offered as an action too: activating it asks the number (602.2b)
+  for (const r of obj.def.manaAbilities || []) { const rd = r && r.a && (() => { try { return RA.read(r.a, obj.def); } catch (_) { return null; } })(); if (rd && !rd.unread && rd.counter && (rd.counter.any || rd.counter.x) && !rd.counter.from && !rd.counter.energy && !recs.includes(r)) recs.push(r); }
   if (g.grants('grantActivated').length || obj.gainedActs || obj.def.inherits || (g.inheritSources && g.inheritSources(obj).length)) for (const r of g.grantedAbilities(obj)) recs.push(r);   // (another player's grant too; "has all activated abilities of …", P24b)
   return recs;
 }
