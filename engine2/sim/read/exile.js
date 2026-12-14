@@ -291,6 +291,8 @@ function classify(e, rd, w, at, def, a) {
       if (tm && e.n && e.n.kind === 'fixed' && e.n.value === num(tm[1]) && a && (a.effects || []).some(x => x && x !== e && x.op === 'reveal')) return out; }
     const gap = untilUnread(w, rd, e);
     if (gap) { rd.unread = gap; return set('unread'); }
+    // T211 (Nicol Bolas, God-Pharaoh): the data also files "until they exile a nonland card" as the condition: rd.untilNonland is it
+    if (rd.untilNonland && e.condition && /^until (?:you|they) exile a nonland card$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
     return out;
   }
 

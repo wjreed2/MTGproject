@@ -69,7 +69,7 @@ function turnWhen(once, h, raw) {
   else if (/^(?:a|an|another|one or more) [a-z ]+? (?:you control )?enters?$/.test(h)) event = 'etb';
   else if (/^you cast (?:a|an) (?:[a-z]+ )?spell$/.test(h)) event = 'cast_spell';
   else if (/^(?:a|an) (?:[a-z]+ )?(?:creature|[a-z]+ you control) attacks$/.test(h)) event = 'attack';
-  else if (/^(?:a|an|another) (?:[a-z]+ )?creature dies$/.test(h)) event = 'dies';
+  else if (/^(?:a|an|another) (?:[a-z]+ )?creature (?:you control )?dies$/.test(h)) event = 'dies';   // (T211: "a creature you control dies", Waltz of Rage)
   else if (h === 'you gain life') event = 'lifegain';
   else if (/^(?:a creature you control deals|one or more creatures you control deal) combat damage to (?:a player|one or more players)$/.test(h)) event = 'deal_combat_damage';
   const rm = /^(?:whenever|when you next) (.+?) this turn[.,]?$/i.exec(String(raw || '').trim());   // (the printed words: subtypes keep their capital)
@@ -421,6 +421,8 @@ const READ = [
   [/^if its (mana value|power) is less than or equal to the number of colou?rs of mana spent to cast this spell$/, m => ({ k: 'spent_cmp', stat: m[1] === 'power' ? 'power' : 'mv' })],
   // P53c void: "if / unless / as long as a nonland permanent left the battlefield this turn or a spell was warped this turn"
   // (any player's: Game#move table.leftNonland; a warp cast: Game#cast table.warped)
+  // T211: "if Void's condition is not met" (Decode Transmissions: the plain half of a Void "instead")
+  [/^if void'?s condition is not met$/, () => ({ k: 'turn', what: 'void', neg: true })],
   [/^(if|unless|as long as) a nonland permanent left the battlefield this turn or a spell was warped this turn$/, m => ({ k: 'turn', what: 'void', neg: m[1] === 'unless' })],
   [/^if it has an? (even|odd) number of counters on it$/, m => ({ k: 'counters', who: 'self', kind: null, parity: m[1] })],
   [/^if (?:he|she) has an? ([a-z+\/0-9-]+) counter on (?:him|her)$/, m => ({ k: 'counters', who: 'self', kind: m[1], cmp: '>=', n: 1 })],
@@ -1439,6 +1441,16 @@ function parse(def) {
         try { Object.defineProperty(e, 'rdRemain', { value: true, enumerable: false, configurable: true }); Object.defineProperty(e.sub[0], 'rdBy', { value: 'remain_exiled', enumerable: false, configurable: true, writable: true }); } catch (_) {}
       }
       if (e.condition) {
+        // T211: "Then draw a card if it has seven or more phyresis counters on it. If it doesn't, scry 1." (Weatherlight Compleated):
+        // "If it doesn't" is the sibling before it's "if it has …" state, negated (filter.js evalRd 'not')
+        if (i && /^if it doesn'?t$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, '')) && effs[i - 1] && effs[i - 1].condition && /^if it has\b/i.test(String(effs[i - 1].condition.text || '').trim()) && readText(e.condition.text).k === 'text') {
+          const r = { k: 'not', of: effs[i - 1].condition }; try { Object.defineProperty(r, '_key', { value: String(e.condition.text), enumerable: false }); e.condition.rd = r; } catch (_) {} }
+        // T211: "Until end of turn, whenever a creature you control dies, …" (Waltz of Rage): the data files the trigger head without
+        // "this turn"; the ability's words put it under "until end of turn", so it is the same delayed trigger (turn_when)
+        { const ct = String(e.condition.text || '').trim().replace(/[.,]$/, ''), lct = lc(ct);
+          if (ab && /^whenever /.test(lct) && lc(ab.text).includes('until end of turn, ' + lct) && readText(ct).k === 'text') {
+            const r = turnWhen(false, lct.replace(/^whenever /, ''), ct + ' this turn');
+            if (r) { try { Object.defineProperty(r, '_key', { value: String(e.condition.text), enumerable: false }); e.condition.rd = r; } catch (_) {} } } }
         words(e.condition);
         // T16: a "whenever … this turn" delayed trigger is the effect's own flow (effects.js turnWhen), not a true/false
         // (only effects whose play in Game#draw's place is table-tested: Words of Wind's each-player bounce returned one permanent)
