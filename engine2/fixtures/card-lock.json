@@ -397,8 +397,7 @@
     ],
     "Karametra's Blessing": [
      "the deck check never saw this work: If it's an enchanted creature or enchantment creature, it also gains hexproof and indestructible until end of turn.",
-     "the deck check never saw this work: Target creature gets +2/+2 until end of turn.",
-     "the engine can't yet do: If it's an enchanted creature or enchantment creature, it also gains hexproof and indestructible until end of turn."
+     "the deck check never saw this work: Target creature gets +2/+2 until end of turn."
     ],
     "Light-Paws, Emperor's Voice": [
      "the deck check never saw this work: Whenever an Aura you control enters, if you cast it, you may search your library for an Aura card with mana value less than or equal to that Aura and with a different name than each Aura you control, put that card onto the battlefield attached to Light-Paws, then shuffle.",
@@ -589,12 +588,6 @@
     ],
     "Infesting Radroach": [
      "the deck check never saw this work: Whenever an opponent mills a nonland card, if this creature is in your graveyard, you may return it to your hand."
-    ],
-    "Marcus, Mutant Mayor": [
-     "the deck check never saw this work: If it doesn't, put a +1/+1 counter on it.",
-     "the deck check never saw this work: Whenever a creature you control deals combat damage to a player, draw a card if that creature has a +1/+1 counter on it.",
-     "the engine can't yet do: If it doesn't, put a +1/+1 counter on it.",
-     "the engine can't yet do: Whenever a creature you control deals combat damage to a player, draw a card if that creature has a +1/+1 counter on it."
     ],
     "Nightkin Ambusher": [
      "the deck check never saw this work: This creature can't be blocked as long as defending player has a rad counter.",
@@ -1280,8 +1273,7 @@
    "problems": {
     "Ajani Steadfast": [
      "the deck check never saw this work: +1: Until end of turn, up to one target creature gets +1/+1 and gains first strike, vigilance, and lifelink.",
-     "the deck check never saw this work: −7: You get an emblem with \"If a source would deal damage to you or a planeswalker you control, prevent all but 1 of that damage.\"",
-     "the engine can't yet do: −7: You get an emblem with \"If a source would deal damage to you or a planeswalker you control, prevent all but 1 of that damage.\""
+     "the deck check never saw this work: −7: You get an emblem with \"If a source would deal damage to you or a planeswalker you control, prevent all but 1 of that damage.\""
     ],
     "Chandra, Awakened Inferno": [
      "the deck check never saw this work: −X: Chandra deals X damage to target creature or planeswalker."
@@ -2192,10 +2184,6 @@
     "Varchild, Betrayer of Kjeldor": [
      "the deck check never saw this work: Survivors your opponents control can't block, and they can't attack you or planeswalkers you control.",
      "the deck check never saw this work: When Varchild leaves the battlefield, gain control of all Survivors."
-    ],
-    "Vedalken Humiliator": [
-     "the deck check never saw this work: Metalcraft — Whenever this creature attacks, if you control three or more artifacts, creatures your opponents control lose all abilities and have base power and toughness 1/1 until end of turn.",
-     "the engine can't yet do: Metalcraft — Whenever this creature attacks, if you control three or more artifacts, creatures your opponents control lose all abilities and have base power and toughness 1/1 until end of turn."
     ]
    }
   },
