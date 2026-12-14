@@ -3949,8 +3949,12 @@ class Game {
     }
     return true;
   }
-  /** Strive: what its extra targets could be — the first "any number of target" effect's candidates worth it. */
-  striveCands(obj) {
+  /**
+   * Strive: what its extra targets could be — the first "any number of target" effect's candidates worth it.
+   * T277: legal = every permanent the target words allow, any controller's (the person's count, 601.2c); without it the AI's
+   * candidates worth it (its own for a counter / pump, the opponents' otherwise).
+   */
+  striveCands(obj, legal) {
     const e = (obj.def.statics || []).flatMap(r => (r.a && r.a.effects) || []).find(x => x.target && x.target.object && !x.target.object.all);
     // T29: damage to "any number of targets" (Fireball): each opponent and each creature or planeswalker an opponent controls
     // T184: strive over "any number of target opponents" (Call the Coppercoats): each living opponent
@@ -3959,6 +3963,7 @@ class Game {
       return d ? (this.livingOpps ? this.livingOpps() : []).map(p => ({ opp: p })).concat(this.foreignBf().filter(o => this.isCreature(o) || o.def.types.has('planeswalker'))) : []; }
     const f = Object.assign({}, e.target.object, { controller: null, all: false });
     const mine = /^(put_counter|pump|grant_keyword|untap|regenerate|protect)$/.test(e.op) || e.target.object.controller === 'you';   // (T184: "target creatures you control", Twinflame)
+    if (legal) { const ctl = e.target.object.controller; return (ctl === 'opp' ? [] : this.bf).concat(ctl === 'you' ? [] : this.foreignBf()).filter(o => F.matches(o.home || this, f, o, obj)); }
     let cs = (mine ? this.bf : this.foreignBf()).filter(o => F.matches(this, f, o, obj));
     if (/^double the number of \+1\/\+1 counters/i.test(String((e.n && e.n.formula) || '').trim())) cs = cs.filter(o => ((o.counters || {})['+1/+1'] || 0) > 0);
     return cs;
