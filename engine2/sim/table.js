@@ -554,6 +554,7 @@ class Table {
       if (b.turn && b.turn !== this.turnId()) continue;                            // "this turn" only
       if (b.tax) continue;                                                          // T185: a tax for a while (Table#spellTax)
       if (b.only ? b.only !== g : (b.opps && b.by === g)) continue;
+      if (b.cap != null) { if (g.castsThisTurn() >= b.cap) return `${b.src || 'a spell'}: you can't cast more spells this turn`; continue; }   // T215 (Irencrag Feat)
       if (!b.types || !b.types.length || b.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))) return `${b.src || 'a spell'}: you can't cast ${b.types && b.types.length ? b.types.join(' or ') + ' ' : ''}spells ${b.turn ? 'this turn' : 'now'}`;
     }
     return null;
@@ -622,8 +623,9 @@ class Table {
   /** Extra generic mana seat `g` pays for this spell (Aura of Silence, Thalia). */
   spellTax(g, obj) {
     const ls = this.locksOn(g); let n = 0;
-    for (const { l, s } of ls) {
+    for (const { l, s, o } of ls) {
       if (l.kind !== 'spell_tax') continue;
+      if (l.chosenName && !(o && o.chosenName && obj.def.name === o.chosenName)) continue;   // T215: Disruptor Flute
       if (l.onTurn === 'lock' && this.active !== s) continue;          // "during your turn": the lock's controller's turn
       if (l.onTurn === 'not_caster' && this.active === g) continue;    // "except during its controller's turn"
       if (l.from && !l.from.includes(obj.zone)) continue;               // "cast from graveyards or from exile" (asked before it moves)

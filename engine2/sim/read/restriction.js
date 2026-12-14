@@ -113,6 +113,9 @@ const LOCKS = [
   [/(?:^|\n)each spell costs \{(\d+)\} more to cast except during its controller'?s turn/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], all: true, onTurn: 'not_caster' })],
   [/(?:^|\n)spells your opponents cast from graveyards or from exile cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], from: ['graveyard', 'exile'] })],
   [/(?:^|\n)((?:[a-z]+(?:,? and [a-z]+)? )?)spells your opponents cast cost \{(\d+)\} more/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]) })],
+  // T215: "Spells with the chosen name cost {N} more to cast" (Disruptor Flute): every player's, the name its permanent chose
+  // as it entered (o.chosenName, read/choose.js; Table#spellTax)
+  [/(?:^|\n)spells with the chosen name cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], all: true, chosenName: true })],
   [/(?:^|\n)((?:[a-z]+ )?)spells cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]), all: true })],
   // T57: spell taxes by colour / type groups, caster and mana value, generic or coloured ("White spells you cast cost {W} more to
   // cast" (the Leeches), "Artifact, instant, and sorcery spells your opponents cast cost {1} more" (Dovin), "Red creature spells
@@ -736,6 +739,8 @@ function onceOf(e, a, at, t, def) {
     };
     // P54d: "Target player can't play lands this turn." (Turf Wound, Solfatara, Pardic Miner): Table landBans, Game#landBanWhy
     case 'cant_play_lands': return /^(?:target player |that player )?can'?t play lands this turn\.?$/i.test(t.split(/\n| \/ /)[0].replace(/^[^."]*?:\s*/, '').trim()) && (!e.target || ['target_player', 'target_opponent'].includes(e.target.who)) ? { form: 'land_ban' } : null;
+    // T215: "You can cast only one more spell this turn" (Irencrag Feat): a cap on the caster's casts for the rest of the turn
+    case 'max_one_spell': { const m = /^you can cast only (one|two|three) more spells? this turn\.?$/.exec(lc(t || '').trim()); return m && (!e.target || !e.target.who || e.target.who === 'you') ? { form: 'cast_cap', more: NUM[m[1]] } : null; }
     case 'cant_be_countered': return { form: 'uncounterable', thatSpell: /\b(it|that spell|the spell)\b/i.test(t) };
     case 'cant_cast': return { form: 'cast_ban' };
     case 'mana_persists': return { form: 'mana_persists', colors: ((at.match(/\{[WUBRG]\}/g) || []).map(x => x[1])) };
@@ -748,7 +753,10 @@ function onceOf(e, a, at, t, def) {
       return (/\bcan'?t gain life\b/i.test(t || at) || (!(t || at).trim() && e.duration === 'eot')) && (!e.duration || e.duration === 'eot' || /this turn/i.test(t || at)) ? { form: 'life_ban' } : null;
     // "You can't lose life this turn" (Courageous Resolve), "Players can't lose life this turn" (Everybody Lives!): Table lossBans
     // with no words in hand (a spell's ability read without its text) the data's kind and duration say it
-    case 'cant_lose_life': return (/\bcan'?t lose life\b/i.test(t || at) || (!(t || at).trim() && e.duration === 'eot')) && (!e.duration || e.duration === 'eot' || /this turn/i.test(t || at)) ? { form: 'loss_ban' } : null;
+    // T215: "As long as <condition>, damage doesn't cause you to lose life" (Archon of Coronation): Game#dmgNoLoss, the
+    // condition read by read/branch.js; the damage is still dealt (120.3a: only the life loss it causes is gone)
+    case 'cant_lose_life': { const m = /^as long as (.+?), damage doesn'?t cause you to lose life\.?$/.exec(lc(at).replace(/\s*\([^)]*\)\s*$/, '').trim()); if (m) { const c = condOf(m[1], true); return c && c.branch ? { form: 'dmg_no_loss', when: c.branch } : null; } }
+      return (/\bcan'?t lose life\b/i.test(t || at) || (!(t || at).trim() && e.duration === 'eot')) && (!e.duration || e.duration === 'eot' || /this turn/i.test(t || at)) ? { form: 'loss_ban' } : null;
     default: return null;
   }
 }

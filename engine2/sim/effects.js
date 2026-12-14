@@ -6660,7 +6660,7 @@ const OPS = {
       if (on.length) { g.note(`    ${on[0].def.name} must block ${att.def.name} this turn if able`); if (g.table) g.table.crossDirty = true; }
       return on.length > 0;
     }
-    if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban', 'loss_ban', 'land_ban', 'act_ban'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
+    if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban', 'loss_ban', 'land_ban', 'act_ban', 'cast_cap'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
     if (rd.form === 'pw_twice') { if (ctx.announcing) return false; g.pwTwiceKey = g.loyKey(); g.note('    loyalty abilities may be activated twice this turn'); return true; }   // T18 (Game#loyaltyOptions)
     // A form that needs what the ability did before (a vow counter, a countered ability, removed attackers) and found none.
     if (rd.form) return false;
@@ -7212,6 +7212,13 @@ function restrictOnce(g, e, ctx, rd) {
       if ((who === 'target_opponent' || who === 'target_player') && !ban.only) return false;
       (T.castBans || (T.castBans = [])).push(ban);
       g.note(`    ${ban.only ? (ban.only === g ? g.name : ban.only.name) : ban.opps ? 'opponents' : 'players'} can't cast ${types.length ? types.join(' or ') + ' ' : ''}spells ${ban.turn ? 'this turn' : 'until ' + g.name + "'s next turn"}`);
+      return true;
+    }
+    // T215: "You can cast only one more spell this turn" (Irencrag Feat): T.castBans cap (Table#cantCastWhy) = casts so far + N
+    case 'cast_cap': {
+      if (ctx.announcing || !g.table) return false;
+      const T = g.table; (T.castBans || (T.castBans = [])).push({ turn: T.turnId(), by: g, round: T.round, only: g, cap: g.castsThisTurn() + rd.more, src: cardName(ctx) });
+      g.note(`    ${g.name} can cast only ${rd.more} more spell${rd.more > 1 ? 's' : ''} this turn`);
       return true;
     }
     // "Your opponents can't gain life this turn" (Roiling Vortex), "Target player can't gain life this turn".

@@ -706,6 +706,10 @@ function readIncrease(e, a, def) {
   { const q = a.kind !== 'static' && /^(?:([a-z]+) )?spells your opponents cast cost \{(\d+)\} more to cast (until your next turn|this turn)\.?$/i.exec(trim(text || at));
     const k = q && q[1] ? lc(q[1]) : null;
     if (q && (!k || SPELL_TYPES.includes(k.replace(/^non/, '')))) return { scope: 'timed', who: 'opp', types: k ? [k] : [], n: +q[2], until: /next/i.test(q[3]) ? 'next_turn' : 'eot' }; }
+  // T215: the duration in front, kept by the data as e.duration ("Until your next turn, spells your opponents cast cost {1}
+  // more to cast": Tax Collector's mode)
+  { const q = a.kind !== 'static' && /^(?:([a-z]+) )?spells your opponents cast cost \{(\d+)\} more to cast\.?$/i.exec(trim(text)), k = q && q[1] ? lc(q[1]) : null;
+    if (q && (!k || SPELL_TYPES.includes(k.replace(/^non/, ''))) && (e.duration === 'until_your_next_turn' || e.duration === 'eot') && new RegExp('(?:^|[.\\n—] *)' + (e.duration === 'eot' ? 'this turn|until end of turn' : 'until your next turn') + ', ' + trim(text).replace(/[.{}]/g, '\\$&'), 'i').test(at)) return { scope: 'timed', who: 'opp', types: k ? [k] : [], n: +q[2], until: e.duration === 'eot' ? 'eot' : 'next_turn' }; }
   let RS = null; try { RS = require('./restriction'); } catch (_) { RS = null; }
   const locks = RS ? RS.locksIn(at || text) : [];
   { const q = a.kind === 'static' && TARGET_TAX.exec(trim(at || text)), aim = q && aimOf(q[1], def);

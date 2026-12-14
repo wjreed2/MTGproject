@@ -621,6 +621,9 @@ class Game {
       // T96: K5/K6b keywords whose printed line read/keyword.js reads (an unread one is recorded above) and the kernel plays:
       // transmute (transmuteRecords' hand ability), graft (Game#_entered), mayhem (Game#mayhemOk / #castable)
       if ((k === 'transmute' || k === 'graft' || k === 'mayhem') && (() => { const r = require('./read/keyword').kw(d, k); return !!r && !r.unread; })()) continue;
+      // T215: detain (701.35) is a keyword action the card's own restriction effects spell out ("Detain target creature …",
+      // read/restriction.js DETAIN): the keyword is those effects, wherever the data put them (a mode: Tax Collector's Arrest)
+      if (k === 'detain' && (() => { const has = effs => (effs || []).some(e => e && ((e.op === 'restriction' && /\bdetain\b/i.test(e.text || '')) || has(e.sub ? [].concat(e.sub) : []) || has(e.then ? [].concat(e.then) : []) || has(e.else ? [].concat(e.else) : []) || (e.modes && Array.isArray(e.modes.options) && e.modes.options.some(o => has([].concat(o)))))); return (d.abilities || []).some(ab => has(ab.effects)); })()) continue;
       if (KEYWORDS_MODELLED.has(k) || KEYWORDS_MOOT.has(k)) continue;
       if (/cycling$/.test(k) && (d.handAbilities.length || d.keywords.get('cycling'))) continue;
       if (/walk$/.test(k)) continue;                                   // landwalk: Table.canBlock
@@ -2426,7 +2429,7 @@ class Game {
     let lost = n;
     if (info && info.infect) { if (!(opp.game && opp.game.playerCounterBan())) { opp.poison += n; this.emit('player_counter', { player: opp.game, kind: 'poison', amount: n, by: this, controller: 'you' }); } }   // (T175: the infect source's controller puts them: All Will Be One)
     else {
-      lost = opp.game ? opp.game.lossFor(n) : this.goldfishLoss(n);
+      lost = opp.game ? (info && info.damage && opp.game.dmgNoLoss() ? 0 : opp.game.lossFor(n)) : this.goldfishLoss(n);   // (T215: Archon of Coronation)
       if (lost > 0) { opp.life -= lost; this.oppLossTurn += lost; opp.lostTurn = (opp.lostKey === this.turnKey ? opp.lostTurn : 0) + lost; opp.lostKey = this.turnKey; }
     }
     // Speed: once each of your turns an opponent loses life, it goes up by one, to at most 4 ("max speed").
@@ -2455,6 +2458,13 @@ class Game {
   loseLifeOpp(opp, n) { return this.damageOpp(opp, n, null); }
   /** "Your life total can't change" (lifeFrozen) or "can't lose life this turn" (Table lossBans: Courageous Resolve, Everybody Lives!). */
   noLoss() { return this.lifeFrozen() || !!(this.table && (this.table.lossBans || []).some(b => b.turn === this.table.turnId() && b.seats.has(this.seat))); }
+  /** T215: "As long as <cond>, damage doesn't cause you to lose life" on a permanent this player controls (Archon of Coronation). */
+  dmgNoLoss() {
+    for (const o of this.bf) { if (o.neutered || o.phasedOut || o.faceDown || o.home && o.home !== this) continue;
+      for (const a of o.def.abilities || []) { if (a.kind !== 'static') continue; for (const e of a.effects || []) { if (!e || e.op !== 'restriction') continue; const rd = RS.of(e, a, 'static');
+        if (rd && rd.form === 'dmg_no_loss' && F.condition(this, { text: rd.when }, { src: o, obj: o }) === true) return o; } } }
+    return null;
+  }
   /** Can't gain life: a lock (Erebos, Sulfuric … no: Sulfuric is a replacement), "can't gain life this turn" (Table lifeBans). */
   noGain() { return this.lifeFrozen() || !!(this.table && (this.table.locked(this, 'no_lifegain') || (this.table.lifeBans || []).some(b => (b.turn === this.table.turnId() || b.turn === 'game') && b.seats.has(this.seat)))); }
   /**
@@ -3961,7 +3971,7 @@ class Game {
     if (src) src.dealtKey = this.dmgKey();
     const kw = this.srcKw(src);
     if (kw.has('infect')) { if (this.playerCounterBan()) return n; this.you.poison = (this.you.poison || 0) + n; this.dirty(); this.note(`    ${this.name} gets ${n} poison counter${n > 1 ? 's' : ''}`); const sc = (src && src.home) || this; sc.emit('player_counter', { player: this, kind: 'poison', amount: n, by: sc, controller: 'you' }); }
-    else this.loseLife(n);
+    else if (!this.dmgNoLoss()) this.loseLife(n);   // (T215: Archon of Coronation)
     if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).linkGain(src, n, info && info.step);
     return n;
   }
