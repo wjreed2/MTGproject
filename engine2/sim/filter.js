@@ -785,6 +785,7 @@ function ownAmount(g, r, ctx) {
     const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game;
     return h ? h.you.life : null;
   }
+  if (r.what === 'evtDmg') { const ev = ctx && ctx.evt; return ev && ev.amount != null ? ev.amount : null; }   // T211 (Anowon)
   if (r.what === 'speed') return g.speed || 0;
   if (r.what === 'pctr') return (r.whose === 'you' ? [g] : (g.table ? g.table.games.filter(h => !h.eliminated) : [g])).reduce((k, h) => k + playerCounters(h, r.kind), 0);   // T212   // T212 (read/amount.js)
   if (r.what === 'count' && r.count === 'attackingSub') return (g.table ? g.table.games : [g]).reduce((k, h) => k + h.bf.filter(o => o.attacking && h.isCreature(o) && hasSub(h, o, r.sub)).length, 0);   // T212 (Varina)
@@ -1534,7 +1535,8 @@ function evalRd(g, rd, ctx, src) {
     case 'hit_other': return src ? src.hitCrKey === (src.home || g).dmgKey() : undefined;   // 'dealt damage to another creature this turn' (Game#noteDamage)
     case 'host_col': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const hg = h.home || g, ch = hg.chars ? hg.chars(h) : null; return ((ch && ch.colors) || h.def.colors || []).includes(rd.c); }   // the Aura's creature is <colour>
     case 'top_power': { const o = itOf(g, ctx, src); if (!o || o.zone !== 'battlefield') return undefined; const pw = x => (x.home || g).chars(x).power; const p = pw(o); return !(g.table ? g.table.games : [g]).some(h => h.bf.some(x => x !== o && h.isCreature(x) && pw(x) > p)); }   // 'no other creature has greater power'
-    case 'lki_att': { const o = evo || itOf(g, ctx, src); if (!o) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) return undefined; return rd.any.some(w => !!v[w]); }   // 'if it was enchanted or equipped' (TLV.snapshot)
+    case 'lki_att': { const o = evo || itOf(g, ctx, src); if (!o) return false;   /* (T211: no object at all: not enchanted or equipped, as D1b asks on an empty table) */ if (o.zone === 'battlefield') { const all = g.table ? g.table.games.flatMap(h => h.bf) : g.bf; const on = all.filter(a => a.attachedTo === o).map(a => (a.def.subLc || [])); return rd.any.some(w => on.some(sl => sl.includes(w === 'enchanted' ? 'aura' : 'equipment'))); }   // (T211: still there: as it is now)
+      const v = o.lki; if (!v) return undefined; return rd.any.some(w => !!v[w]); }   // 'if it was enchanted or equipped' (TLV.snapshot)
     case 'host_is': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const hg = h.home || g; return (!rd.basic || h.def.supertypes.has('basic')) && hasSub(hg, h, rd.sub); }
     case 'shares_exiled': {
       const it = (ctx && ctx.evt && (ctx.evt.obj || ctx.evt.spell)) || null; if (!it || !it.def || !src) return undefined;
@@ -1799,6 +1801,15 @@ function evalRd(g, rd, ctx, src) {
       if (rd.each) return rd.words.every(w => g.you.graveyard.some(o => one(o, w)));   // P33: "an instant card and a sorcery card"
       const r = rd.no ? n === 0 : rd.lt ? n < rd.n : n >= rd.n; return rd.neg ? !r : r;
     }
+    case 'mv_lt_sac': { const sac = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor)) || (src && src.sacrificedFor) || null; const it = ctx && Array.isArray(ctx.last) ? ctx.last[0] : null;   // T211 (Anchor to Reality)
+      if (!sac || !sac.def) return ctx && ctx.src ? undefined : false; if (!it || !it.def) return false; return (it.def.mv || 0) < (sac.def.mv || 0); }
+    case 'rev_mvs': { const L = ctx && (ctx.revealedWay || ctx.revealed); if (!L) return ctx && ctx.prevDid === false ? false : undefined; return new Set(L.map(o => o.def.mv || 0)).size >= rd.n; }   // T211 (Atemsis)
+    case 'lki_pow': { const o = ctx && ctx.evt && ctx.evt.obj; if (!o) return false; const p = o.zone === 'battlefield' ? (o.home || g).chars(o).power : (o.lastPower != null ? o.lastPower : null); return p == null ? undefined : p >= rd.n; }   // T211 (Anax)
+    case 'greatest_pow': { const o = (ctx && ctx.evt && ctx.evt.obj) || itOf(g, ctx, src); if (!o || o.zone !== 'battlefield') return false;   // T211 (Strength-Testing Hammer)
+      const all = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(x => h.isCreature(x)).map(x => h.chars(x).power)); return (o.home || g).chars(o).power >= Math.max(...all); }
+    case 'exw_n': { const o = src || (ctx && ctx.src); if (!o) return false; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(x => x.exiledWith === o).length >= rd.n; }   // T211 (Colfenor's Urn)
+    case 'exw_types': { const o = src || (ctx && ctx.src); if (!o) return false; const T = new Set(['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery', 'tribal']);   // T211 (Keen-Eyed Curator)
+      const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(x => x.exiledWith === o); return new Set(ex.flatMap(x => [...x.def.types].filter(t => T.has(t)))).size >= rd.n; }
     case 'gy_types': return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size >= rd.n;
     case 'gy_mvs': { const r = new Set(g.you.graveyard.map(o => o.def.mv || 0)).size >= rd.n; return rd.neg ? !r : r; }
     case 'opp_gy': return g.table ? g.livingOpps().some(p => p.game && p.game.you.graveyard.length >= rd.n) : false;
@@ -1812,7 +1823,9 @@ function evalRd(g, rd, ctx, src) {
       const r = controlClause(g, rd.clause, src, not); return r == null ? undefined : rd.neg ? !r : r; }
     case 'and': { let all = true; for (const p of rd.parts) { const v = evalRd(g, p, ctx, src); if (v == null) return undefined; if (!v) all = false; } return all; }   // T5 (read/branch.js: a Siege mode + its own "if")
     case 'spent_gt_power': { const o = evo; if (!o || o.manaSpent == null || !src) return undefined; return o.manaSpent > (src.home || g).chars(src).power; }   // T5 (Liberator)
-    case 'opp_more': { const mine = g.bf.filter(o => o.def.isLand).length; return g.livingOpps().some(p => p.lands > mine); }
+    case 'opp_more': { const mine = g.bf.filter(o => o.def.isLand).length;
+      if (rd.target) { const p = ctx && ctx.tpNow; if (!p) return false; const h = p.self ? g : p.opp && p.opp.game; return !!h && h.bf.filter(o => o.def.isLand).length > mine; }   // T211 (Tithe)
+      return g.livingOpps().some(p => p.lands > mine); }
     // each mana symbol of the colour(s) among the mana costs of the permanents you control, a hybrid symbol of both colours once (700.5)
     case 'devotion': { const h = (src && src.home) || g; return CMP[rd.cmp](h.bf.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(pp => rd.colors.some(c => pp.includes(c))).length, 0), rd.n); }
     case 'life': return CMP[rd.cmp](g.you.life, rd.n);
@@ -1896,7 +1909,9 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'your_turn': return rd.neg ? !myTurn(g) : myTurn(g);
     case 'ring_tempted': return (g.ringTempted || 0) >= rd.n && (rd.bearer !== 'self' || (!!src && g.ringBearer === src && src.zone === 'battlefield'));   // T96 (read/branch.js)
-    case 'attacked_you': return (g.table ? g.table.games : [g]).some(h => h !== g && h.attackPlan && h.bf.some(o => o.attacking && (p => !!p && p.game === g)(h.attackPlan.get(o))));
+    case 'attacked_you': return (g.table ? g.table.games : [g]).some(h => h !== g && h.attackPlan && h.bf.some(o => o.attacking && ((p => !!p && p.game === g)(h.attackPlan.get(o)) || (rd.walkers && h.walkerPlan && (w => !!w && w.zone === 'battlefield' && g.bf.includes(w))(h.walkerPlan.get(o))))));   // (T211 walkers: "you and/or a planeswalker you control")
+    case 'that_attacked_last': { const ev = ctx && ctx.evt, p0 = ev && (ev.opp || ev.player); if (!p0) return false;   // T211 (O-Kagachi)
+      const p = p0.game ? p0 : (g.opps || []).find(o => o.game === p0); return !!p && p.game !== g && g.attackedMeLast(p); }
     case 'monarch': if (rd.who === 'none') return !(g.table ? g.table.games : [g]).some(h => !h.dead && h.you.monarch); return rd.who === 'opp' ? (g.opps || []).some(p => p.game && !p.dead && p.game.you.monarch) : rd.who === 'not_you' ? !g.you.monarch : !!g.you.monarch;
     case 'story': { const b = g.storyCheck ? g.storyCheck() : !!g.you.story; return rd.neg ? !b : b; }   // T10 storied: an enduring story (Game#storyCheck)
     case 'blessing': {
@@ -1909,7 +1924,7 @@ function evalRd(g, rd, ctx, src) {
     case 'x': return ctx && ctx.x != null ? CMP[rd.cmp](ctx.x, rd.n) : ctx && ctx.xWhere != null ? CMP[rd.cmp](ctx.xWhere, rd.n) : undefined;   // T110: an X the ability defines by its words ('where X is …', filter.js quantity ctx.xWhere)
     case 'flip': {
       if (!ctx) return undefined;
-      if (!ctx.coin) flipCoins(g, ctx, src);      // one flip (or "flip until you lose") per resolution; Krark's Thumb makes a win 3 in 4
+      if (!ctx.coin) flipCoins(rd.who === 'that' && ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp.game : g, ctx, src);      // (T211 who 'that': the player the event is about flips) one flip (or "flip until you lose") per resolution; Krark's Thumb makes a win 3 in 4
       return rd.win ? !ctx.coin.lost && (rd.n == null || ctx.coin.w >= rd.n) : ctx.coin.lost;
     }
     case 'milled': {      // P46: the cards the mill just before took (effects.js millOp ctx.milled)
@@ -2069,6 +2084,12 @@ function evalRd(g, rd, ctx, src) {
     case 'initiative': { if (!g.table) return !!g.initiative; const I = g.table.initiative; if (I === g) return true; if (!rd.orAttacked || !I) return false; const c = g.combat; return !!c && (c.attackers || []).some(o => o.defending && o.defending.game === I); }   // (Undercellar Sweep: or a player you're attacking)
     case 'land_types': return ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => g.bf.some(o => o.def.isLand && hasSub(g, o, t))).length >= rd.n;
     case 'total': return g.bf.filter(o => g.isCreature(o)).reduce((k, o) => k + Math.max(0, g.chars(o)[rd.stat]), 0) >= rd.n;
+    case 'opp_step': { const a = g.table ? g.table.active : null; return !!a && a !== g && a.phase === rd.step; }   // T211 (Final-Word Phantom)
+    case 'saddled': { const o = src || (ctx && ctx.src); if (!o || o.zone !== 'battlefield') return rd.neg; const r = (o.home || g).isSaddled(o); return rd.neg ? !r : r; }   // T211 (Caustic Bronco)
+    case 'pow_vs_self': { const s = src || (ctx && ctx.src), it = ctx && ctx.evt && ctx.evt.obj;   // T211 (Yorvo, Shelinda)
+      if (!s || !String(s.def.name).toLowerCase().startsWith(rd.name)) return undefined;
+      if (!it || it.zone !== 'battlefield' || s.zone !== 'battlefield') return false;
+      const a = (it.home || g).chars(it).power, b = (s.home || g).chars(s).power; return rd.cmp === '>' ? a > b : a < b; }
     case 'act_timing': return true;   // T211: words another reading enforces (activation timing: Game#activatable; crew bonus: Game#crewPower)
     case 'opp_poison': { const r = g.livingOpps().some(p => (p.poison || 0) >= rd.n); return rd.neg ? !r : r; }   // P53b corrupted
     case 'tp_counters_lt': { const p = g.targetOpp(); return p ? playerCounters(p, rd.kind) < rd.n : undefined; }   // T180 (Vraska, Betrayal's Sting)

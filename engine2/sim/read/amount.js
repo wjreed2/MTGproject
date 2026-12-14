@@ -107,6 +107,8 @@ function turnTally(s) {
   if ((m = new RegExp('^(?:for each|the number of) cards? ' + TP_WHO + ' (?:have |has |had )?discarded this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'discarded', whose: whoTurn(m[1]) };   // P35e (Game#discard: turnLog 'discarded')
   if (/^for each (?:each )?player who lost life this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'playersLost', whose: 'each' };   // T110: every player, you too
   if (/^for each (?:of your opponents|opponent) who lost life this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'oppsLost', whose: 'opps' };
+  // T211: "that player mills a card for each 1 damage dealt to them" (Anowon): the damage the triggering event dealt that player
+  if (/^for each 1 damage dealt to (?:them|that player)$/.test(s)) return { what: 'evtDmg' };
   // T6: "the total amount of noncombat damage dealt to your opponents this turn" (Chandra's Incinerator; Game#damageOpp ncHurtN)
   if (/^(?:x is )?the total amount of noncombat damage dealt to your opponents this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'oppsNcDmg', whose: 'opps' };
   // T6: "for each opponent who drew two or more cards this turn", "… who had two or more lands enter the battlefield under their

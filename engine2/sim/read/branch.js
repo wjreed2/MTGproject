@@ -69,7 +69,7 @@ function turnWhen(once, h, raw) {
   else if (/^(?:a|an|another|one or more) [a-z ]+? (?:you control )?enters?$/.test(h)) event = 'etb';
   else if (/^you cast (?:a|an) (?:[a-z]+ )?spell$/.test(h)) event = 'cast_spell';
   else if (/^(?:a|an) (?:[a-z]+ )?(?:creature|[a-z]+ you control) attacks$/.test(h)) event = 'attack';
-  else if (/^(?:a|an|another) (?:[a-z]+ )?creature dies$/.test(h)) event = 'dies';
+  else if (/^(?:a|an|another) (?:[a-z]+ )?creature (?:you control )?dies$/.test(h)) event = 'dies';   // (T211: "a creature you control dies", Waltz of Rage)
   else if (h === 'you gain life') event = 'lifegain';
   else if (/^(?:a creature you control deals|one or more creatures you control deal) combat damage to (?:a player|one or more players)$/.test(h)) event = 'deal_combat_damage';
   const rm = /^(?:whenever|when you next) (.+?) this turn[.,]?$/i.exec(String(raw || '').trim());   // (the printed words: subtypes keep their capital)
@@ -80,6 +80,18 @@ function turnWhen(once, h, raw) {
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage']);   // T55
 const READ = [
+  // T211: "if that player attacked you during their last turn" (O-Kagachi): the player the event is about (dealt the damage),
+  // Game#attackedMeLast; "if they attacked you and/or a planeswalker you control" (Ever-Watching Threshold): the attacking
+  // opponent's attackers at you or a planeswalker of yours
+  [/^if that player attacked you during their last turn$/, () => ({ k: 'that_attacked_last' })],
+  [/^if they attacked you and\/or a planeswalker you control$/, () => ({ k: 'attacked_you', walkers: true })],
+  // T211: "During each opponent's end step, you may cast spells as though they had flash" (Final-Word Phantom): an opponent's turn, its end step
+  [/^during (?:each|an) opponent'?s end step$/, () => ({ k: 'opp_step', step: 'end' })],
+  // T211: "if this creature isn't saddled" (Caustic Bronco): the source is saddled this turn (Game#isSaddled, 702.171b)
+  [/^(?:if|as long as) (?:this creature|it) (is|isn'?t) saddled$/, m => ({ k: 'saddled', neg: m[1] !== 'is' })],
+  // T211: "if that creature's power is greater than Yorvo's power", "if its power is less than Shelinda's power": the trigger's
+  // object against the source, the source named by its own name (raw words, capitalised; checked against the source's name)
+  [/^(?:then )?if (?:that creature'?s|its) power is (greater|less) than ([a-z][a-z' ,-]*?)'s power$/, (m, t, raw) => { const nm = (/than ([A-Z][^']*?)'s power$/.exec(String(raw).trim()) || [])[1]; return nm ? { k: 'pow_vs_self', cmp: m[1] === 'greater' ? '>' : '<', name: nm.toLowerCase() } : null; }],
   // T211: "Activate only as a sorcery and only once each turn." filed as the effect's condition (Gaea's Touch): timing words
   // read/activated.js reads into rd.t (sorcery / onceTurn) and Game#activatable enforces; as a condition it holds (act_timing)
   // T211: the crew bonus's own words filed as the condition of its +N/+0 pump (Hotshot Mechanic): read/pump.js crewBonus is it
@@ -155,6 +167,9 @@ const READ = [
   // sacrificed this way", "If a player / a Dinosaur is dealt damage this way" (Play with Fire, Screaming Nemesis, Marauding
   // Raptor): what the step before recorded (ctx.wentToGy / died, exiled / removedAll, revealed, sacrificedAll, dealtTo), of
   // the kind named (read/discard.js cardKind; "card": not a token). filter.js evalRd 'way'.
+  // T211: "If an enchantment was destroyed this way" (Shredder's Technique): what the destroy before it put into a graveyard, of
+  // that kind (ctx.died; filter.js evalRd 'way' v 'died')
+  [/^(?:then )?if an? (non)?([a-z]+)( card)? was destroyed this way$/, m => { const kind = require('./discard').cardKind((m[1] || '') + m[2]); return kind ? { k: 'way', v: 'died', kind, card: !!m[3] } : null; }],
   [/^(?:then )?(?:if|when) (?:at least one |one or more |an? )?([a-z0-9 ,-]+?) (?:is|was|are|were) (put into (?:a|your|their) graveyard|put into exile|exiled|revealed|sacrificed|dealt damage) this way$/, m => wayOf(m[1], m[2])],
   [/^if an? ([a-z ,-]+?) dies this way$/, m => wayOf(m[1], 'died')],
   // T171: "If another Desert was returned this way" (Arid Archway): what the return to hand before it returned (ctx.removedAll
@@ -232,6 +247,15 @@ const READ = [
   // ---- counts: graveyard, hand, what you control
   // ("card types among" and "mana values among" before the plain count, which would read them as kinds of card)
   [/^delirium$/, () => ({ k: 'gy_types', n: 4 })],
+  // T211: "If the creature had power 4 or greater" (Anax: the creature that died, as it last existed: obj.lastPower)
+  [/^if (?:the|that) creature had power (\w+) or greater$/, m => (num(m[1]) == null ? null : { k: 'lki_pow', n: num(m[1]) })],
+  // T211: "if it has the greatest power or is tied for greatest power among creatures on the battlefield" (Strength-Testing Hammer:
+  // the creature the trigger is about)
+  [/^(?:then )?if it has the greatest power or is tied for greatest power among creatures on the battlefield$/, () => ({ k: 'greatest_pow' })],
+  // T211: "if three or more cards have been exiled with this artifact" (Colfenor's Urn): obj.exiledWith, every exile zone
+  [/^if (\w+) or more cards have been exiled with (?:this [a-z]+|~)$/, m => (num(m[1]) == null ? null : { k: 'exw_n', n: num(m[1]) })],
+  // T211: "As long as there are four or more card types among cards exiled with this creature" (Keen-Eyed Curator): obj.exiledWith
+  [/there are (\w+) or more card types among cards exiled with (?:this [a-z]+|~)$/, m => (num(m[1]) == null ? null : { k: 'exw_types', n: num(m[1]) })],
   [/there are (\w+) or more card types among cards in your graveyard$/, m => (num(m[1]) == null ? null : { k: 'gy_types', n: num(m[1]) })],
   [/^(?:(?:if|as long as) )?there are (\w+) or more mana values among cards in your graveyard$/, m => (num(m[1]) == null ? null : { k: 'gy_mvs', n: num(m[1]) })],
   // T107: "if you have eight or more instant and/or sorcery cards in your graveyard" (Octavia, Living Thesis) is the same count
@@ -273,6 +297,8 @@ const READ = [
   [/^(?:activate only )?(?:if|as long as|when|whenever)?\s*you control (.+?)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1] })],
   // T31: "as long as you have six or more unspent mana" (Ozai, the Phoenix King): the mana in your pool now (filter.js: you.pool)
   [/^(?:if|as long as) you have (\w+) or more unspent mana$/, m => (num(m[1]) == null ? null : { k: 'pool', n: num(m[1]) })],
+  // T211: "If target opponent controls more lands than you" (Tithe): the opponent this effect targeted (ctx.tpNow)
+  [/^if target opponent controls more lands than you$/, () => ({ k: 'opp_more', what: 'lands', target: true })],
   [/^(?:if|as long as) an opponent controls more lands than you$/, () => ({ k: 'opp_more', what: 'lands' })],   // T20: "as long as" (Verge Rangers)
   // ---- devotion (700.5): "As long as your devotion to white [and red] is less than five, ~ isn't a creature" (the Gods)
   [/^as long as your devotion to (white|blue|black|red|green)(?: and (white|blue|black|red|green))? is less than (\w+)\b/, m => (num(m[3]) == null ? null : { k: 'devotion', colors: [m[1], m[2]].filter(Boolean).map(c => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c]), cmp: '<', n: num(m[3]) })],
@@ -334,10 +360,19 @@ const READ = [
   [/^if (no|one or more) permanents left the battlefield this turn$/, m => ({ k: 'turn', what: 'left_any', neg: m[1] === 'no' })],   // Sarevok, Deathbringer
   [/^if you sacrificed one or more ([a-z]+?)s this turn$/, m => ({ k: 'turn', what: 'sacrificed', word: m[1] })],   // Sawblade Skinripper
   // ---- coin flips (one flip per resolution, filter.js flipCoins; "flip until you lose" stops at two wins)
+  // T211: "that player flips a coin. If they lose the flip, counter that spell" (Planar Chaos): the player the event is about flips
+  [/^if they (win|lose) the flip$/, m => ({ k: 'flip', win: m[1] === 'win', who: 'that' })],
   [/^(?:flip a coin\. )?if you (win|lose) (?:the|a|that) (?:coin )?flip$/, m => ({ k: 'flip', win: m[1] === 'win' })],
   [/^(?:flip a coin\. )?if you win (one|two|three) or more (?:coin )?flips$/, m => ({ k: 'flip', win: true, n: num(m[1]) })],
   // ---- connive and its kin: the card the discard just before took
   // P46: "if a land card is milled this way", "if at least one Zombie card is milled this way": the cards the mill before it took (ctx.milled)
+  // T211: "If it has mana value less than the sacrificed permanent's mana value" (Anchor to Reality): the card the step before
+  // handled (ctx.last) against the permanent sacrificed to pay the cost (as sac_was finds it)
+  [/^if it has mana value less than the sacrificed permanent'?s mana value$/, () => ({ k: 'mv_lt_sac' })],
+  // T211: "If cards with at least six different mana values are revealed this way" (Atemsis): the cards the reveal before it showed
+  [/^if cards with at least (\w+) different mana values are revealed this way$/, m => (num(m[1]) == null ? null : { k: 'rev_mvs', n: num(m[1]) })],
+  // T211: "If the player mills at least one creature card this way" (Anowon): the same record (ctx.milled)
+  [/^if (?:the|that) player mills (?:at least one|an?) ([a-z ,-]+?) card this way$/, m => (require('./discard').cardKind(m[1]) ? { k: 'milled', kind: m[1] } : null)],
   [/^if (?:at least one |an? )([a-z ,-]+?) card (?:is|was) milled this way$/, m => (require('./discard').cardKind(m[1]) ? { k: 'milled', kind: m[1] } : null)],
   [/^if you discarded an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card(?: this way)?$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],
   // ---- whose turn, designations
@@ -386,6 +421,8 @@ const READ = [
   [/^if its (mana value|power) is less than or equal to the number of colou?rs of mana spent to cast this spell$/, m => ({ k: 'spent_cmp', stat: m[1] === 'power' ? 'power' : 'mv' })],
   // P53c void: "if / unless / as long as a nonland permanent left the battlefield this turn or a spell was warped this turn"
   // (any player's: Game#move table.leftNonland; a warp cast: Game#cast table.warped)
+  // T211: "if Void's condition is not met" (Decode Transmissions: the plain half of a Void "instead")
+  [/^if void'?s condition is not met$/, () => ({ k: 'turn', what: 'void', neg: true })],
   [/^(if|unless|as long as) a nonland permanent left the battlefield this turn or a spell was warped this turn$/, m => ({ k: 'turn', what: 'void', neg: m[1] === 'unless' })],
   [/^if it has an? (even|odd) number of counters on it$/, m => ({ k: 'counters', who: 'self', kind: null, parity: m[1] })],
   [/^if (?:he|she) has an? ([a-z+\/0-9-]+) counter on (?:him|her)$/, m => ({ k: 'counters', who: 'self', kind: m[1], cmp: '>=', n: 1 })],
@@ -1351,6 +1388,12 @@ function parse(def) {
       const e = effs[i];
       if (!e || typeof e !== 'object') continue;
       thoseTargets(e, i ? effs[i - 1] : null);
+      // T211: "You lose life equal to that card's mana value if … . Otherwise, each opponent loses that much life." (Caustic Bronco):
+      // the "Otherwise" branch's "that much" is the other branch's amount (that one never ran, so no earlier step's number exists)
+      if (i && e.op === 'branch' && e.condition && /^otherwise$/i.test(String(e.condition.text || '').trim()) && effs[i - 1] && effs[i - 1].op === 'branch' && Array.isArray(e.sub) && Array.isArray(effs[i - 1].sub)) {
+        for (const x of e.sub) { const y = x && x.n && /^that (?:much|many)$/i.test(String(x.n.formula || '').trim()) && effs[i - 1].sub.find(z => z && z.op === x.op && z.n && z.n.formula && !/^that (?:much|many)$/i.test(String(z.n.formula).trim()));
+          if (y) x.n = Object.assign({}, y.n); }
+      }
       // K5: "<one effect> unless you pay {E}{E} / {2} / N life / discard a card / sacrifice a land" filed as a branch holding the
       // effect (Liberty Prime, Rush of Inspiration): the effect itself with that condition, as the data files the same words on
       // other cards (effects.js asks the payer: energy, mana, life, discard, sacrifice)
@@ -1398,6 +1441,16 @@ function parse(def) {
         try { Object.defineProperty(e, 'rdRemain', { value: true, enumerable: false, configurable: true }); Object.defineProperty(e.sub[0], 'rdBy', { value: 'remain_exiled', enumerable: false, configurable: true, writable: true }); } catch (_) {}
       }
       if (e.condition) {
+        // T211: "Then draw a card if it has seven or more phyresis counters on it. If it doesn't, scry 1." (Weatherlight Compleated):
+        // "If it doesn't" is the sibling before it's "if it has …" state, negated (filter.js evalRd 'not')
+        if (i && /^if it doesn'?t$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, '')) && effs[i - 1] && effs[i - 1].condition && /^if it has\b/i.test(String(effs[i - 1].condition.text || '').trim()) && readText(e.condition.text).k === 'text') {
+          const r = { k: 'not', of: effs[i - 1].condition }; try { Object.defineProperty(r, '_key', { value: String(e.condition.text), enumerable: false }); e.condition.rd = r; } catch (_) {} }
+        // T211: "Until end of turn, whenever a creature you control dies, …" (Waltz of Rage): the data files the trigger head without
+        // "this turn"; the ability's words put it under "until end of turn", so it is the same delayed trigger (turn_when)
+        { const ct = String(e.condition.text || '').trim().replace(/[.,]$/, ''), lct = lc(ct);
+          if (ab && /^whenever /.test(lct) && lc(ab.text).includes('until end of turn, ' + lct) && readText(ct).k === 'text') {
+            const r = turnWhen(false, lct.replace(/^whenever /, ''), ct + ' this turn');
+            if (r) { try { Object.defineProperty(r, '_key', { value: String(e.condition.text), enumerable: false }); e.condition.rd = r; } catch (_) {} } } }
         words(e.condition);
         // T16: a "whenever … this turn" delayed trigger is the effect's own flow (effects.js turnWhen), not a true/false
         // (only effects whose play in Game#draw's place is table-tested: Words of Wind's each-player bounce returned one permanent)
