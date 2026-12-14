@@ -142,12 +142,12 @@ row('Exocrine (Ravenous line): X = 2: enters with two counters and deals 2 to ea
   check(L + ': Grizzly Bears died, Hill Giant (3/3) lives', !obj(H, d, 'Grizzly Bears') && !!obj(H, a, 'Hill Giant'), [H.bf(a), H.bf(d)]);
   noGap(H, L);
 });
-row('Doom Weaver / Breathkeeper Seraph: the soulbond pair\'s dies grant has no look-back (the pair breaks first): flagged, not read', (H, a, d, e, L) => {
+row('Doom Weaver / Breathkeeper Seraph: the soulbond pair\'s dies grant is read (T268: Game#snapLeaveGrants looks back, 603.10a; played in sim-part-t268-test.js)', (H, a, d, e, L) => {
   const GA = require('../engine2/sim/read/grant_ability');
   for (const n of ['Doom Weaver', 'Breathkeeper Seraph']) {
     const def = H.def(n), ex = def.statics.flatMap(r => (r.a.effects || []).map(x => [x, r.a])).find(([x]) => x.op === 'grant_ability');
     const rd = ex && GA.read(ex[0], ex[1], def, 'statics');
-    check(L + ': ' + n + ' grant unread (soulbond look-back)', !!rd && /soulbond pair/.test(rd.unread || ''), rd && rd.unread);
+    check(L + ': ' + n + ' grant read', !!rd && !rd.unread && rd.st && rd.st.kind === 'grant_trigger' && rd.st.event === 'dies', rd && (rd.unread || (rd.st && rd.st.kind)));
   }
 });
 row('Sam, Loyal Attendant (partner with Frodo): enters, its controller may put Frodo from the library into the hand', (H, a, d, e, L) => {
