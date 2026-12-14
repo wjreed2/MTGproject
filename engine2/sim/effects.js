@@ -7377,6 +7377,9 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   if (!f || (f.or_self && !f.types && !f.sub && !f.text)) return ctx.src && ctx.src.zone === 'battlefield' && isC(ctx.src) ? [ctx.src] : [];
   // "it" / "that creature": the permanent the ability is about.
   if (sj.anaphor) {
+    // T211: "Those creatures don't untap …" after "Tap all creatures target player controls" (Sleep): every one the step before
+    // touched, not the first (it.slice(0, 1) below)
+    if (/\bthose creatures don'?t untap\b/i.test(String(ctx.abilityText || (ctx.src && ctx.src.def && ctx.src.def.text) || '')) && Array.isArray(ctx.tappedWay) && ctx.tappedWay.length && RS.of(e, { text: ctx.abilityText }).k === 'cant_untap') return ctx.tappedWay.filter(o => o && o.zone === 'battlefield' && isC(o));
     // (P33b: the one object the ability targeted comes before the trigger's event object: "When this creature enters, tap target
     // creature an opponent controls. That creature doesn't untap …" is the target, not the entering creature: Dungeon Geists)
     const pk = ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : [];
@@ -8085,7 +8088,8 @@ function exileBy(g, e, ctx, rd) {
     }
     case 'library': {
       if (ctx.announcing) return false;
-      const ps = exilePlayers(g, e, ctx, rd.whose === 'that' || rd.whose === 'target' ? 'that' : rd.whose);
+      let ps = exilePlayers(g, e, ctx, rd.whose === 'that' || rd.whose === 'target' ? 'that' : rd.whose);
+      if (rd.poisonMin != null) { ps = ps.filter(h => (h.you.poison || 0) >= rd.poisonMin); if (!ps.length) return false; }   // T211 (Ixhel)
       if (!ps.length && rd.whose !== 'you' && g.table) {          // no player named yet: the opponent with the most cards in library
         const lead = g.livingOpps().slice().sort((a, b) => b.game.you.library.length - a.game.you.library.length)[0];
         if (lead && lead.game) ps.push(lead.game);

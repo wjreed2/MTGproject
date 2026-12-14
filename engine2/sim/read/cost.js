@@ -40,6 +40,7 @@ function plainAdd(ac, t, def) {
   // many are paid (601.2h; Game#cast payCostX). A mana {X} beside it (Aether Tide) is not this shape: unread.
   { const cx = costX(k, body, ac, def); if (cx) return cx; }
   if (k === 'sacrifice') {
+    { const hm = /^sacrifice half the (lands|creatures|artifacts|permanents) you control, rounded up$/i.exec(body); if (hm) return { kind: 'sacrifice', n: 1, half: hm[1].toLowerCase().replace(/s$/, '') }; }   // T214 (Tectonic Split): Game#addlN counts them as it is cast
     if (/\bany number\b|\bx\b/i.test(body)) return { unread: 'sacrifice X / any number: ' + body };
     const n = ac.n || count();
     if (n == null && !/\bor\b/.test(body)) return { unread: 'sacrifice: ' + body };
@@ -64,6 +65,7 @@ function plainAdd(ac, t, def) {
     if (/at random/i.test(body)) return { unread: 'discard at random: ' + body };
     if (/\bx cards\b|\bany number\b/i.test(body)) return { unread: 'discard X: ' + body };
     if (/\byour hand\b/i.test(body)) return { unread: 'discard your hand: ' + body };
+    { const m = /^discard (a|an|one|two|three) (land|creature|artifact|enchantment|instant|sorcery|nonland) cards?$/i.exec(body); if (m) return { kind: 'discard', n: NUM_WORD[m[1].toLowerCase()], only: m[2].toLowerCase() }; }   // T214: "discard a land card" (Magmatic Insight): Game#castable / #cast pick only that kind
     if (!/^discard (?:a|an|one|two|three) cards?$/i.test(body) && !/\bor\b/.test(body)) return { unread: 'discard a kind of card: ' + body };
     return { kind: 'discard', n: ac.n || 1 };
   }
@@ -162,6 +164,10 @@ function readAdd(ac, t, def) {
       if (per == null) return { unread: 'optional additional cost (no cut read): ' + t };
       return { kind: 'sac_any', exileHand: true, colour: COLOUR_OF[xa[1].toLowerCase()], per, ownCut: !st };
     } }
+  // T214: "you may tap any number of untapped creatures you control" with "This spell costs {1} less to cast for each creature
+  // tapped this way" (Explosive Singularity): the sac_any path (picks with the cost, Game#sacAnyCands), the picks tapped (601.2h)
+  { const ta = /^(?:as an additional cost to cast this spell, )?you may tap any number of untapped (creatures|artifacts) you control\.?$/i.exec(t.trim());
+    if (ta && def && (def.statics || []).some(r => (r.a.effects || []).some(e => e && e.op === 'cost_reduction' && /^\s*\{\d+\} less to cast for each (?:creature|artifact) tapped this way\.?$/i.test((e.n && e.n.formula) || (e.text || '').replace(/^this spell costs /i, ''))))) return { kind: 'sac_any', tapAny: true, nonland: false, types: [ta[1].toLowerCase().replace(/s$/, '')] }; }
   if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
   if (ac.alt && ac.kind === 'pay_mana') return { kind: 'pay_mana' };                            // T27: the mana way of an "or" line (Game#castable plans it)
   const p = plainAdd(ac, t, def);
@@ -296,7 +302,8 @@ function freeCondRead(a) {
   const t = trim((a.condition && a.condition.text) || a.text || '');
   if (/\bcontrol a commander\b/i.test(t)) return true;
   if (substCondRead(t.replace(/,.*$/, ''))) return true;
-  return condRead(a.condition);
+  if (condRead(a.condition)) return true;
+  return !!(a.condition && a.condition.text && !/^if\b/i.test(trim(a.condition.text)) && condRead({ text: 'If ' + trim(a.condition.text) }));   // T214: the data dropped "If" (Mogg Salvage): Game#castable asks the same words
 }
 function readAlt(a, def) {
   const t = trim(a.text || ''), lt = lc(t), name = a.name;
@@ -323,8 +330,17 @@ function readAlt(a, def) {
   { const k6 = def ? require('./keyword').k6AltKeyword(a, def) : null; if (k6) return { kind: 'keyword', kw: k6 }; }   // K6: retrace / fuse / replicate's own line
   const kw = KW_LINE.exec(lt);
   if (kw) { const k = kw[1].replace(/^jump-start$/, 'jumpstart'); return NOT_RUN.has(k) ? { unread: k + ': ' + t } : { kind: 'keyword', kw: k }; }
+  // T214: "You may cast this spell as though it had flash if you pay {2} more to cast it." (Rout, Saproling Symbiosis): Game#flashOk
+  // gives the permission, Game#spellCost adds the mana when it is cast at a time a sorcery could not be (601.2f)
+  { const fm = /^you may cast this spell as though it had flash if you pay ((?:\{[^}]+\})+) more to cast it\.?$/i.exec(t.replace(/\s*\(.*\)\s*$/, ''));
+    if (fm) return { kind: 'flash_more', mana: fm[1].toUpperCase() }; }
   if (/as though it had flash if you pay/i.test(t)) return { unread: 'flash for more: ' + t };
   return { unread: 'alternative cost: ' + (t || name) };
+}
+/** T214: the mana "You may cast this spell as though it had flash if you pay {N} more" adds, or null. */
+function flashMore(def) {
+  for (const a of (def && def.alternative) || []) { const rd = alternative(a, def); if (rd.kind === 'flash_more') return rd.mana; }
+  return null;
 }
 /** The card's cost paid instead of its mana cost that is not mana, or null. Both seats read this. */
 function subst(def) {
@@ -587,6 +603,7 @@ function readReduction(e, a, def) {
     // optional "sacrifice any number" line (additional kind sac_any; Game#spellCost counts obj.sacAny)
     if (/^\s*\{\d+\} less to cast for each (?:nonland )?(?:permanent|creature|artifact)s? sacrificed this way$/i.test((e.n && e.n.formula) || '') && (def && def.additional || []).some(ac => additional(ac, def).kind === 'sac_any')) out.sacWay = true;
     if (/^\s*\{\d+\} less to cast for each card exiled this way\.?$/i.test((e.n && e.n.formula) || '') && (def && def.additional || []).some(ac => additional(ac, def).exileHand)) out.sacWay = true;   // T187 (the March cycle)
+    if (/^(?:this spell costs )?\{\d+\} less to cast for each (?:creature|artifact) tapped this way\.?$/i.test(((e.n && e.n.formula) || e.text || '').trim()) && (def && def.additional || []).some(ac => additional(ac, def).tapAny)) out.sacWay = true;   // T214 (Explosive Singularity)
     if (e.n && e.n.kind === 'count' && e.n.of && /^party\b|\bin your party\b/i.test(String(e.n.of.text || ''))) out.party = true;   // Sea Gate Colossus (filter.js partySize, 700.8)
     // "for each attacking creature" with no controller named (Ancient Stone Idol): every player's attackers (Game#spellCost)
     if (e.n && e.n.kind === 'count' && e.n.of && !e.n.of.controller && /^attacking creatures?$/i.test(String(e.n.of.text || '').trim())) out.allAttackers = true;
@@ -752,7 +769,8 @@ function orAlts(text) {
   const alts = [];
   for (const b of t.split(/,\s*(?:or\s+)?|\s+or\s+/)) {
     let m;
-    if ((m = /^sacrifice (a|an|one|two|three) (creature|artifact|enchantment|land|planeswalker|permanent)s?$/.exec(b))) alts.push({ kind: 'sacrifice', n: NUM_WORD[m[1]], what: { types: [m[2]], controller: 'you' }, alt: b });
+    if ((m = /^sacrifice (a|an|one|two|three) (legendary )?(creature|artifact|enchantment|land|planeswalker|permanent)s?$/.exec(b))) alts.push({ kind: 'sacrifice', n: NUM_WORD[m[1]], what: Object.assign({ types: [m[3]], controller: 'you' }, m[2] ? { text: 'legendary' } : {}), alt: b });   // (T214: "a legendary creature", Louisoix's Sacrifice)
+    else if ((m = /^tap an untapped (creature|artifact|enchantment|land) you control$/.exec(b))) alts.push({ kind: 'tap_untapped', n: 1, what: { types: [m[1]], controller: 'you' }, alt: b });   // T214 (Disruption Protocol)
     else if (OR_TYPE.test(b) && alts.length && alts[alts.length - 1].kind === 'sacrifice') { const p = alts[alts.length - 1]; p.what.types.push(b); p.alt += ' or ' + b; }
     else if ((m = /^discard (a|one|two|three) cards?$/.exec(b))) alts.push({ kind: 'discard', n: NUM_WORD[m[1]], alt: b });
     else if ((m = /^pay (\d+) life$/.exec(b))) alts.push({ kind: 'pay_life', n: +m[1], alt: b });
@@ -853,4 +871,4 @@ function gyExtraPart(s, name) {
 /** The card lock: an additional / alternative cost line this reader leaves unread. */
 const unreadAdditional = def => ((def && def.additional) || []).some(ac => !!additional(ac, def).unread);
 const unreadAlternative = def => ((def && def.alternative) || []).some(a => !!alternative(a, def).unread) || !!(castSelf(def) || {}).unread;
-module.exports = { castSelf, gyExtraParts, defilerOf, otherManaAlt, aimOf, aimFits, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };
+module.exports = { flashMore, castSelf, gyExtraParts, defilerOf, otherManaAlt, aimOf, aimFits, aimsAtPermanents, additional, alternative, subst, substPart, payPart, read, parse, scopeFromText, cutSymbols, unreadAdditional, unreadAlternative, MODES, REVEAL, BEHOLD, STRIVE };
