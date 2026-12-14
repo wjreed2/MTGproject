@@ -648,17 +648,17 @@
   },
   {
    "card": "Path of the Animist",
-   "variation": "planeswalk (Planechase, not a dungeon): unread, a tail",
+   "variation": "planeswalk (Planechase, 701.31): read; nothing happens outside Planechase, the spell resolves with no gap (T315)",
    "text": "If planeswalk gets more votes, planeswalk.",
-   "steps": [],
-   "unreadOk": true
+   "seats": 3,
+   "steps": [{"put": "me:Forest"}, {"put": "me:Forest#2"}, {"put": "me:Forest#3"}, {"put": "me:Forest#4"}, {"put": "me:Forest#5"}, {"cast": "me:Path of the Animist"}, {"where": {"me:Path of the Animist": "graveyard"}}, {"skipped": false}]
   },
   {
    "card": "Path of the Schemer",
-   "variation": "planeswalk (Planechase, not a dungeon): unread, a tail",
+   "variation": "planeswalk (Planechase, 701.31): read; nothing happens outside Planechase, the spell resolves with no gap (T315)",
    "text": "If planeswalk gets more votes, planeswalk.",
-   "steps": [],
-   "unreadOk": true
+   "seats": 3,
+   "steps": [{"put": "me:Swamp"}, {"put": "me:Swamp#2"}, {"put": "me:Swamp#3"}, {"put": "me:Swamp#4"}, {"put": "me:Swamp#5"}, {"cast": "me:Path of the Schemer"}, {"where": {"me:Path of the Schemer": "graveyard"}}, {"skipped": false}]
   },
   {
    "card": "TARDIS",
