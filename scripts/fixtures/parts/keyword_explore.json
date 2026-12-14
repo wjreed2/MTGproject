@@ -360,13 +360,13 @@
   },
   {
    "card": "Amalia Benavides Aguirre",
-   "variation": "keyword:explore tail: an 'explores' wording no reader reads is unread and the lock keeps the card out of verified",
+   "variation": "keyword:explore: 'you gain life, explores' is read (T222; played at three seats in scripts/sim-part-t222-test.js)",
    "text": "",
    "steps": [
     {
      "expect": {
-      "keyword:explore unread": "kw:Amalia Benavides Aguirre:explore:unread",
-      "words:keyword:explore": "part:Amalia Benavides Aguirre:explore:has"
+      "keyword:explore read": "kw:Amalia Benavides Aguirre:explore:read",
+      "no words:keyword:explore": "part:Amalia Benavides Aguirre:explore:not"
      }
     }
    ]
