@@ -1303,7 +1303,7 @@ class Game {
     if (obj.isToken && to !== 'battlefield') {
       obj.zone = 'gone';
       if (from === 'battlefield' && to === 'graveyard') this.turnLog('gyBf').push({ def: obj.def, creature: !!(wasCreature || obj.def.isCreature), token: true });   // T10: a token reaches the graveyard before it ceases to exist (704.5d): gravestorm, "put into a graveyard from the battlefield this turn"
-      if (from === 'battlefield') { const real = obj.def; if (blankLeft || backLeft) obj.def = blankLeft || backLeft; if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); obj.def = transformedLeft || real; if (transformedLeft) obj.transformedDef = null; }
+      if (from === 'battlefield') { const real = obj.def; if (blankLeft || backLeft) obj.def = blankLeft || backLeft; if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); if (to === 'exile' && this.listens('exiled')) this.emitExiled(obj, from); obj.def = transformedLeft || real; if (transformedLeft) obj.transformedDef = null; }
       // A Wicked Role's "when this token is put into a graveyard from the battlefield" (111.10q): the token does reach the
       // graveyard before it ceases to exist (704.5d): its own trigger. (Other tokens' graveyard triggers are heard as "dies".)
       if (from === 'battlefield' && to === 'graveyard' && obj.def.role) for (const rec of obj.def.triggers) if (!obj.neutered && !leaveRead(rec, obj.def)) this.queue.push({ src: obj, rec, evt: { obj, controller: 'you', event: 'to_graveyard' } });   // (a head read/trigger_leave.js reads hears the token's 'dies' itself, P27)
@@ -1323,7 +1323,7 @@ class Game {
     if (to === 'graveyard' && this._gyBatch && from === 'library' && !this._gyBatch.mill) this._gyBatch.events.push({ event: 'to_graveyard', obj });
     if (to === 'graveyard' && this._gyWatch !== false) this.emit('to_graveyard', this._gyBatch && from === 'library' ? { obj, from, batch: this._gyBatch } : { obj, from });   // (P46: the cards one action puts there from a library share a batch)
     if (obj.isCommander && to === 'command' && from !== 'battlefield' && from !== 'stack') this.emit('to_command', { obj, from, to });   // a commander moved there later (903.9a: from the graveyard or exile; Myth Unbound)
-    if (to === 'exile' && from !== 'exile' && this.listens('exiled')) this.emit('exiled', { obj, from, exBatch: (this.table ? (this.table.settleSeq || 0) + ':' + this.table.turnId() : this.turnKey) });   // P31f: evt.exBatch (603.2c)            // "whenever a card is put into exile" (p13 event)
+    if (to === 'exile' && from !== 'exile' && this.listens('exiled')) this.emitExiled(obj, from);   // P31f: evt.exBatch (603.2c)            // "whenever a card is put into exile" (p13 event)
     // "…or a creature card is put into a graveyard from anywhere other than the battlefield, or a creature card leaves your graveyard" (Syr Konrad).
     if (obj.def.isCreature && to === 'graveyard' && from !== 'battlefield') this.emit('creature_card_gy', { obj });
     if (obj.def.isCreature && from === 'graveyard' && to !== 'graveyard') this._emit('creature_leaves_gy', { obj });
@@ -3037,6 +3037,16 @@ class Game {
     if (!ls) return false;
     return ls.some(x => (!dying || x.l.dies) && (!x.l.f || !obj || TE.objFits(obj.home || this, x.l.f, obj, null, F)));
   }
+  /** T256: a card or token put into exile from another zone. evt.exBatch: the cards exiled between two settles of the table (one
+   *  event, 603.2c); evt.by: the seat whose spell or ability is resolving (Table#resolving; none: a rule or a cost). Each one is
+   *  kept in that batch's list (read/trigger_exiled.js batchCount: "that many"). */
+  emitExiled(obj, from) {
+    const T = this.table || this, key = this.table ? (this.table.settleSeq || 0) + ':' + this.table.turnId() : this.turnKey;
+    const by = (this.table && this.table.resolving && this.table.resolving.g) || null;
+    if (!T.exList || T.exList.key !== key) T.exList = { key, list: [] };
+    T.exList.list.push({ obj, from, g: this, by });
+    this.emit('exiled', { obj, from, by, exBatch: key });
+  }
   _emit(event, payload) {
     if (this.over && event !== 'dies') return;
     // Elesh Norn, Mother of Machines: permanents entering do not set off your abilities.
@@ -3628,6 +3638,7 @@ class Game {
     if (evt && evt.dBatch && rec.a.trigger.rdDiscard && rec.a.trigger.rdDiscard.some) ctx.evt = Object.assign({}, evt, { amount: TDIS.batchCount(rec.a.trigger.rdDiscard, evt) });
     // T194: "… for each card discarded this way" in that trigger (Captain Howler) is the batch's cards (filter.js reads ctx.discarded): it counted 0 before
     if (evt && evt.dBatch && rec.a.trigger.rdDiscard && rec.a.trigger.rdDiscard.some && Array.isArray(evt.dBatch.objs)) ctx.discarded = evt.dBatch.objs.slice();
+    if (evt && evt.exBatch && rec.a.trigger.rdExl && rec.a.trigger.rdExl.form === 'cards') ctx.evt = Object.assign({}, evt, { amount: P31F.exiled.batchCount(this, rec.a.trigger.rdExl, evt) });   // T256: "that many" cards of the exile batch
     if (evt && evt.tkBatch && rec.a.trigger.rdTok && rec.a.trigger.rdTok.n !== 1) ctx.evt = Object.assign({}, evt, { amount: P31F.token_created.batchCount(this, rec.a.trigger.rdTok, evt) });   // P31f: "that many" tokens of the batch
     { const dt = rec.a.trigger.event === 'state_trigger' && rec.a.trigger.rdState ? P31F.state_trigger.diceTotal(rec.a.trigger.rdState, evt) : null; if (dt != null) { ctx.evt = Object.assign({}, evt, { amount: dt }); ctx.dice = [dt]; } }   // P31i: "one or more dice ... the result" = the roll's total
     if (evt && evt.monstrousX != null) ctx.x = evt.monstrousX;        // "when it becomes monstrous": X is the monstrosity X (701.37b)
