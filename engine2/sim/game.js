@@ -911,10 +911,13 @@ class Game {
     if (em.obj && em.obj.def.triggers.some(r => r.once && r.fired)) return false;   // T16: a "when you next" trigger, used
     const T = this.table, now = T ? T.turnId() : this.turnKey;
     if (em.until === 'eot') return now === em.t0;
+    // T265: "until your next turn": until this player's next turn begins (its own turns are counted by turnSeq; turnKey also
+    // changes on each opponent's turn, so a check made only then saw the emblem alive again after that turn had passed)
+    if (em.until === 'next_turn' && em.s0 != null) return (this.turnSeq || 0) === em.s0;
     return !(now !== em.t0 && (T ? T.active === this : true) && this.turnKey !== em.k0);
   }
   addEmblem(em, statics) {
-    if (em.until) { em.t0 = this.table ? this.table.turnId() : this.turnKey; em.k0 = this.turnKey; }
+    if (em.until) { em.t0 = this.table ? this.table.turnId() : this.turnKey; em.k0 = this.turnKey; em.s0 = this.turnSeq || 0; }
     // a triggered ability (P24: "You get an emblem with 'Whenever you cast a spell, this emblem deals 5 damage to any target'")
     if (em.trigger) {
       const name = 'Emblem (' + (em.from || '') + ')', rec = Object.assign({ emblem: true, idx: 'emblem:' + ((this.emblems || []).length) }, em.trigger, em.bound ? { bound: new Set(em.bound) } : {});
@@ -965,6 +968,29 @@ class Game {
       for (const k of s.rules()[kind]) if (k.attached ? (!!k.src.attachedTo && this.bf.includes(k.src.attachedTo)) || (!k.src.attachedTo && !!k.src.lastHost && k.src.lastHost.home === this && k.src.lastHost.zone !== 'battlefield') : everyones(k.filter)) { if (out === own) out = own.slice(); out.push(k.attached ? k : Object.assign({}, k, { g: s })); }   // g: the source's player, whom 'you' / 'your opponents' in its filter mean (P24b)
     }
     return (this._xg[kind] = out);
+  }
+  /** T268 (603.10a): a granted leaves-the-battlefield trigger ("When this creature dies", given by an Aura, Equipment, a soulbond
+   * mate, a "creatures you control have" static) looks back: the grants the permanent had just before it left, taken as it leaves
+   * (Game#move) and used by Game#_emit for that leaving. Leaving at the same time as others (a sweeper, a state-based check:
+   * the lookBack batch): what each had as the batch began, before any of them left (a grant source, a soulbond mate, a condition). */
+  leaveGrantsOf(obj, onlySrc) {
+    const out = [];
+    for (const k of this.grants('grantTriggers')) {
+      if (k.holder || k.watch || !GRANT_LEAVE.has(k.event) || k.src.neutered || (onlySrc && k.src !== onlySrc)) continue;
+      const on = k.attached ? k.src.attachedTo === obj : F.matches(k.g || this, k.filter, obj, k.src);
+      if (on && !this.lostSince(obj, k.src.ts)) out.push(k);
+    }
+    return out;
+  }
+  snapLeaveGrants(obj) {
+    const T = this.table || this, lb = T.lookBack;
+    let ks = this.leaveGrantsOf(obj);
+    if (lb) {   // the batch's first leaver: every permanent's leave grants as the batch began (all leave at the same time)
+      if (!lb.grantSnap) { lb.grantSnap = new Map(); if ((T.games || [this]).some(g => g.grants('grantTriggers').some(k => GRANT_LEAVE.has(k.event)))) for (const g of (T.games || [this])) for (const o of g.bf) { if (o === obj) continue; const gk = g.leaveGrantsOf(o); if (gk.length) lb.grantSnap.set(o, gk); } }
+      const was = lb.grantSnap.get(obj);
+      if (was) for (const k of was) if (!ks.some(x => x.src === k.src && x.rec === k.rec)) ks = ks.concat([k]);   // (another seat's grant is a fresh copy each epoch, Game#grants)
+    }
+    obj.lastGrantTrigs = ks.length ? ks : null; obj.lastGrantMove = obj.moves;
   }
   /** Did this permanent lose all abilities after timestamp `ts` (613.7: what it was given before that is gone; what it is given later it has)? */
   lostSince(obj, ts) {
@@ -1196,6 +1222,7 @@ class Game {
     if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj); obj.lastKw = new Set(lk.keywords); obj.lastPower = lk.power; obj.lastToughness = lk.toughness; obj.lastKwMove = obj.moves; obj.lastAfterlife = lk.keywords.has('afterlife') ? this.kwParams(obj, 'afterlife') : null; obj.lki = TLV.snapshot(this, obj, F); }   // P27: what it was as it left (603.10a)
     // Leaving at the same time as others (a state-based check, a sweeper): they see each other leave (603.10a).
     { const T = this.table || this; if (obj.zone === 'battlefield' && to !== 'battlefield' && T.lookBack) T.lookBack.push({ obj, g: this }); }
+    if (obj.zone === 'battlefield' && to !== 'battlefield') this.snapLeaveGrants(obj);   // T268: granted leaves-the-battlefield triggers as it left (603.10a)
     if (from === 'exile') { obj.onAdventure = false; obj.plotted = null; }
     if (to === 'exile' && from !== 'exile') { const T = this.table || this, k = this.table ? this.table.turnId() : this.turnKey; if (T.exiledKey !== k) { T.exiledKey = k; T.exiledN = 0; } T.exiledN++; }   // P33g: "if one or more cards were put into exile this turn" (any player's)      // a plotted card is plotted only while it stays in exile
     if (to === 'graveyard') { const k = from === 'battlefield' ? this.dmgKey() : null; obj.gyFromBf = k; if (obj.ownerCard && obj.ownerCard.card) obj.ownerCard.card.gyFromBf = k; }   // "put there from the battlefield this turn"
@@ -2891,6 +2918,8 @@ class Game {
       // T216: a token's own trigger (Wildfire Awakener's Elementals: "Whenever this token becomes tapped, …"): the tokens on the
       // battlefield now (not cached: tokens come and go)
       if (h.bf.some(o => o.isToken && o.def && (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === ev))) return true;
+      // T265: a delayed trigger kept as an emblem ("until your next turn, whenever a creature becomes tapped, destroy it": Don't Move)
+      if ((h.emblems || []).some(em => em.obj && em.obj.def && (em.obj.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === ev))) return true;
     }
     return false;
   }
@@ -3228,7 +3257,7 @@ class Game {
         if (rdP) {
           if (rdP.unread) { if (event === tr.event) this.skip(src.def.frontName || src.def.name, 'tap trigger not read: ' + rdP.unread); continue; }
           if (!rdP.hear.includes(event) || !evt.obj) continue;
-          if (!onBf && !((event === 'ltb') && evt.obj === src)) continue;
+          if (!onBf && !src.emblem && !((event === 'ltb') && evt.obj === src)) continue;   // (T265: a delayed trigger kept as an emblem hears it from the command zone)
           if (!TTAP.fits(this, rdP, evt, src, F, event)) continue;
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
@@ -3585,7 +3614,10 @@ class Game {
       }
     }
     if (evt.obj && evt.controller === 'you' && evt.obj.home === this) {
-      const gts = this.grants('grantTriggers');
+      let gts = this.grants('grantTriggers');
+      // T268: leaving the battlefield, it has the leave grants it had as it left (Game#snapLeaveGrants), not the ones here now
+      const lg = GRANT_LEAVE.has(event) && evt.obj.zone !== 'battlefield' && evt.obj.lastGrantMove != null && evt.obj.lastGrantMove === (evt.objMoves != null ? evt.objMoves : evt.obj.moves) ? (evt.obj.lastGrantTrigs || []) : null;
+      if (lg) gts = gts.filter(k => !GRANT_LEAVE.has(k.event)).concat(lg);
       for (const k of gts) {
         if (k.holder || k.watch || k.event !== event || k.src.neutered) continue;   // (watch: Game#watchGrantRecs)
         if (DMG_EVENTS.has(k.event)) continue;   // P30: Game#_damageTriggers
@@ -3597,7 +3629,7 @@ class Game {
           if (tr.your_turn && this.table && this.table.active !== this) continue;
           if (tr.once_each_turn) { const u = evt.obj.used || (evt.obj.used = {}), key = 'gt:' + k.rec.idx, now = this.table ? this.table.turnId() : this.turnKey; if (u[key] === now) continue; u[key] = now; } }
         if (evt.copy && !CS.hearsCopy(k.rec, k.src.def)) continue;
-        const on = k.attached ? (k.src.attachedTo === evt.obj || (event === 'dies' && k.src.lastHost === evt.obj && k.src.lastHostKey === this.turnKey && k.src.lastHostEntry === (evt.obj.bfEntries || 0))) : F.matches(k.g || this, k.filter, evt.obj, k.src);
+        const on = lg && lg.includes(k) ? true : k.attached ? (k.src.attachedTo === evt.obj || (event === 'dies' && k.src.lastHost === evt.obj && k.src.lastHostKey === this.turnKey && k.src.lastHostEntry === (evt.obj.bfEntries || 0))) : F.matches(k.g || this, k.filter, evt.obj, k.src);
         if (on && !this.lostSince(evt.obj, k.src.ts)) this.queue.push({ src: evt.obj, rec: k.rec, evt });
       }
       // What a Role (any player's) attached to it says in quotation marks: Sorcerer's and Young Hero's "Whenever this
@@ -3639,7 +3671,7 @@ class Game {
     const x = this._exertGate(q);
     if (x === false) return null;
     const { src, rec, evt } = x || q;
-    const ctx = { src, evt, trigger: true, abilityText: rec.a.text || '', triggerRec: rec };
+    const ctx = { src: rec.maker || src, evt, trigger: true, abilityText: rec.a.text || '', triggerRec: rec };   // (T265: rec.maker, effects.js turnWhen, 603.7d)
     // T72: "… an opponent controls destroys …, … that opponent …" (Karmic Justice): that opponent is the destroyer (read/trigger_leave.js byOpp)
     if (evt && evt.destroyedBy && rec.a.trigger && rec.a.trigger.rdLeave && rec.a.trigger.rdLeave.byOpp) ctx.evt = Object.assign({}, evt, { opp: this.opps.find(p => p.game === evt.destroyedBy) || evt.opp });
     // P31d: "whenever you discard one or more cards ... that many": the batch's count of that kind, as it is now (the whole batch)
@@ -10140,6 +10172,7 @@ function atkCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && T
 function faceCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TFACE.EVENTS.has(tr.event) && !rec.keyword && tr.rdFace && tr.rdFace.ifCreature && /^if it'?s a creature$/i.test(String((tr.condition && tr.condition.text) || '').trim())); }   // P47
 function leaveCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TLV.EVENTS.has(tr.event) && !rec.keyword && tr.rdLeave && tr.rdLeave.condRead); }
 const LEAVE_EVTS = new Set(['dies', 'ltb', 'to_graveyard', 'sacrifice', 'to_command']);
+const GRANT_LEAVE = new Set(['dies', 'ltb', 'to_graveyard', 'put_into_graveyard', 'sacrifice', 'to_command']);   // T268
 function leaveRead(rec, def) { const tr = rec.a && rec.a.trigger; if (!tr || rec.keyword || !TLV.EVENTS.has(tr.event)) return false; const rd = TLV.read(rec, def); return !rd.unread && !rd.kw && !rd.delayed && !rd.later; }
 function p31fCondRead(rec) { const tr = rec.a && rec.a.trigger; if (!tr || rec.keyword || !P31F[tr.event]) return false; const rd = P31F[tr.event].read(rec, { name: '' }); return !!(rd && !rd.unread && rd.condRead); }   // P31f
 function glCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && TGYL.EVENTS.has(tr.event) && !rec.keyword && tr.rdGyL && tr.rdGyL.condRead); }   // P31e

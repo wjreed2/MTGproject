@@ -89,6 +89,10 @@ const LOCKS = [
   // T150: "As long as this creature is attacking, defending player can't cast spells." (Wardscale Dragon): binds only the player
   // this permanent attacks while it attacks (508.5a; Table#cantCastWhy asks it directly, never through the locksOn cache).
   [/(?:^|\n)as long as (?:this creature|~) is attacking, defending player can'?t cast spells\.?(?:$|\n)/i, () => ({ kind: 'no_cast_defending', whileAttacking: true })],
+  // T264: "Each opponent who attacked you or a planeswalker you control this turn can't cast spells." (Sandswirl Wanderglyph):
+  // binds an opponent, during its own turn, once it has attacked this lock's controller or that player's planeswalker (Game#attackedByTurn counts both; 508.1:
+  // attacks are declared only in the attacking player's turn). Table#cantCastWhy reads the attack record (Game#attackedByTurn).
+  [/(?:^|\n|\. )each opponent who attacked you or a planeswalker you control this turn can'?t cast spells\.?(?:$|\n)/i, () => ({ kind: 'no_cast_attacked_you' })],
   [/(?:^|\n|\. )players can cast spells( and activate abilities)? only during their own turns\.?(?:$|\n)/i, m => ({ kind: 'own_turn', all: true, acts: !!m[1] || undefined })],
   // T150: "Players can't cast spells from graveyards or activate abilities of cards in graveyards." (Ashes of the Abhorrent): the
   // zone lock (cast_from) plus activations of cards in that zone (Table#zoneActBanWhy).
