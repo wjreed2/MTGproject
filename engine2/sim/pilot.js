@@ -2952,6 +2952,11 @@ function makePilot(options) {
       return mine.slice(0, n);
     },
     /** Unstable Glyphbridge, The Eternal Wanderer, Tragic Arrogance (T179: any kind): which permanent of `h`'s survives — your best, an opponent's least. */
+    /** "You may choose a creature. ... each creature not chosen this way" (Thunderwave): your best creature, or none. */
+    chooseSparedAny(g, cands) {
+      const mine = cands.filter(o => (o.home || g) === g && !o.stolen);
+      return mine.length ? this.chooseKeep(g, mine) : null;
+    },
     chooseSpared(g, h, cands) {
       if (h === g) return this.chooseKeep(g, cands);
       return cands.slice().sort((a, b) => threat(g, a) - threat(g, b))[0] || null;

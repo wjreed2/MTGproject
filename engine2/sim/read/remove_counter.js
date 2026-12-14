@@ -11,7 +11,8 @@
 //          'move_any'  "move any number of +1/+1 counters from this creature onto other creatures" (Forgotten Ancient)
 //          'by'        words another part acts on (rd.by: 'prevent_damage' for "prevent that damage and remove a counter")
 //   from   'self' (this permanent) | 'it' (the permanent the ability already names: the data's target) | 'target' |
-//          'each' (every permanent the data's filter matches) | 'each_any' (any number of its controller's permanents of rd.noun,
+//          'each' (every permanent the data's filter matches) | 'own_one' (one of its controller's permanents of rd.types
+//          with a counter, chosen) | 'own_n' (exactly rd.count of its controller's rd.noun with such a counter) | 'each_any' (any number of its controller's permanents of rd.noun,
 //          chosen as it resolves)
 //   n      a number | 'x' | 'all' | 'that' (that many: the data's amount) ; upTo (none may be removed) ; may
 //   unread the words, when not understood (the handler records a gap and does nothing)
@@ -67,6 +68,12 @@ function readWords(s, e) {
   // permanents of that kind (none is allowed), one counter from each (effects.js 'each_any', pilot.chooseUpTo / the person asked)
   if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters? from each of any number of ([a-z]+?)s you control$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'each_any', kind: m[2], n: num(m[1]), noun: m[3] };
   if ((m = new RegExp('^remove all ' + KIND + ' counters from (?:all|each) (?:creatures|permanents|lands)$').exec(s))) return { form: 'kind', from: 'each', kind: m[1], n: 'all' };
+  // T218: "remove a counter from a creature or planeswalker you control" (Sanctuary Warden): one of its controller's permanents of
+  // those types that has a counter, chosen as it resolves (not a target), one counter of any kind ('own_one', rd.types)
+  if ((m = /^remove (?:a|an|one) counter from an? ((?:creature|planeswalker|artifact|enchantment|land|permanent)(?:,? or (?:an? )?(?:creature|planeswalker|artifact|enchantment|land|permanent))*) you control$/.exec(s))) return { form: 'any_kind', from: 'own_one', n: 1, types: m[1].split(/,? or (?:an? )?/) };
+  // T218: "remove a +1/+1 counter from each of two creatures you control" (Dyadrine): exactly that many of its controller's
+  // <noun>s that have such a counter, one from each; with fewer there is nothing to remove ("if you do" fails) ('own_n', rd.count)
+  if ((m = new RegExp('^remove (?:a|an|one) ' + KIND + ' counter from each of (two|three|four) ([a-z]+?)s you control$').exec(s))) return { form: 'kind', from: 'own_n', kind: m[1], n: 1, count: num(m[2]), noun: m[3] };
   return null;
 }
 

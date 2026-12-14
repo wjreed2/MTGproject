@@ -148,8 +148,16 @@ function readChoice(e, words) {
     if (q[0] === q[1]) return null;
     const what = /\bwith power of\b/.test(w) ? 'power' : 'mana value';
     return { form: 'choice', modes: q.map(x => ({ words: x + ' (each creature with ' + x.toLowerCase() + ' ' + what + ')' })) }; }
+  // "target creature loses first strike or swampwalk until end of turn" (Urborg): one target, the lost ability chosen on resolution
+  if (opts.length === 2 && /\bloses [a-z]+(?: [a-z]+)? or [a-z]+(?: [a-z]+)? until end of turn\b/.test(w)
+    && opts.every(o => [].concat(o).length === 1 && [].concat(o)[0] && [].concat(o)[0].op === 'restriction' && [].concat(o)[0].restriction_kind === 'loses_abilities')) return { form: 'choice' };
+  // "The owner of target nonland permanent puts it on their choice of the top or bottom of their library" filed as two tucks,
+  // each read by read/tuck.js as the owner's choice (pos 'choice'): one tuck, the owner chooses there (Moonsnare Prototype)
+  if (opts.length === 2 && opts.every(o => [].concat(o).length === 1 && [].concat(o)[0] && [].concat(o)[0].op === 'tuck') && /\bputs it on their choice of the top or bottom of their library\b/.test(w)) return { form: 'by', first: true };
+  // "Choose creature or land. Reveal ... Put all cards of the chosen type ..." filed as one option per type (Winding Way)
+  if (opts.length === 2 && /^choose [a-z]+ or [a-z]+\. [^]*\bthe chosen type\b/.test(w)) return { form: 'choice' };
   // "Choose first strike, vigilance, or lifelink. Creatures you control gain that ability" (Angelic Skirmisher)
-  { const m = /^(?:[^.]*?, )?choose ([a-z ]+?(?:, [a-z ]+?)*,? or [a-z0-9 ]+)\. [^.]*\bthat ability\b/.exec(w);
+  { const m = /^(?:[^.:]*: )?(?:[^.]*?, )?choose ([a-z ]+?(?:, [a-z ]+?)*,? or [a-z0-9 ]+)\. [^.]*\bthat ability\b/.exec(w);
     if (m && m[1].split(/,\s*(?:or\s+)?|\s+or\s+/).filter(Boolean).length === opts.length) return { form: 'choice' }; }
   // "target player or planeswalker", "target creature or Aura spell" filed as two modes: ONE target of either kind, chosen
   // as it is put on the stack (the mode is which kind): announce chooses it.

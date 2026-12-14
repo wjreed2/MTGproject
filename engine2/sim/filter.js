@@ -337,6 +337,8 @@ function interpretText(text) {
   // T20: "Each player chooses a creature type. Destroy all creatures that aren't of a type chosen this way" (Harsh Mercy),
   // "… returns all creature cards of a type chosen this way" (Patriarch's Bidding): the spell's src.chosenTypes (effects.js runList)
   const ofChosen = (g, o, src) => { const ts = (src && src.chosenTypes) || []; return ts.some(t => (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t)) || !!o.def.changeling); };
+  // "each creature not chosen this way" after "You may choose a creature" (read/choose.js 'spared_may'; Thunderwave)
+  eat(/\bnot chosen this way\b/g, (g, o, src) => !((src && src.sparedNow) || []).includes(o));
   eat(/\b(?:that|which) (?:aren'?t|are not|isn'?t) of a type chosen this way\b/g, (g, o, src) => !ofChosen(g, o, src));
   eat(/\bof a type chosen this way\b/g, (g, o, src) => ofChosen(g, o, src));
   // "Destroy all creatures that aren't of the chosen type" (Kindred Judgment, Crippling Fear): the rest.

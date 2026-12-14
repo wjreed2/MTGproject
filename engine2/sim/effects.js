@@ -4624,6 +4624,18 @@ const OPS = {
       if (ctx.announcing) return false;
       if (rd.from === 'self') objs = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : (ctx.src && rd.kind === 'time' && ctx.src.zone === 'exile' ? [ctx.src] : []);
       else if (rd.from === 'each') { const tf = (e.target && e.target.object) || {}; const T = g.table; const all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf; objs = all.filter(o => (tf.controller !== 'you' || (o.home || g) === g) && F.matches(o.home || g, Object.assign({}, tf, { controller: null, all: null, types: tf.types && tf.types.length ? tf.types : null }), o, ctx.src)); }
+      else if (rd.from === 'own_one') {   // T218 (Sanctuary Warden): one of its controller's permanents of rd.types with a counter, chosen
+        const typeOk = o => rd.types.some(t => t === 'permanent' || o.def.types.has(t) || (t === 'creature' && g.isCreature(o)));
+        const cands = g.bf.filter(o => (o.home || g) === g && !o.phasedOut && typeOk(o) && Object.values(o.counters || {}).some(k => k > 0));
+        const pick = cands.length > 1 && g.pilot.chooseCounterRemoval ? g.pilot.chooseCounterRemoval(g, cands, ctx.src) : cands[0];
+        objs = pick && cands.includes(pick) ? [pick] : cands.slice(0, 1);
+      }
+      else if (rd.from === 'own_n') {   // T218 (Dyadrine): exactly rd.count of its controller's rd.noun with such a counter, one from each
+        const nounOk = o => (rd.noun === 'creature' ? g.isCreature(o) : o.def.types.has(rd.noun) || F.hasSub(g, o, rd.noun));
+        const cands = g.bf.filter(o => (o.home || g) === g && !o.phasedOut && nounOk(o) && ((o.counters || {})[rd.kind] || 0) > 0);
+        if (cands.length < rd.count) { g.note(`    fewer than ${rd.count} with a ${rd.kind} counter: none removed`); objs = []; }
+        else { const ch = cands.length === rd.count ? cands : ((g.pilot.chooseCostCards ? g.pilot.chooseCostCards(g, cands, rd.count, ctx.src, 'remove_counter') : cands) || []).filter(o => cands.includes(o)); objs = ch.length === rd.count ? ch : cands.slice(0, rd.count); }
+      }
       else if (rd.from === 'each_any') {   // T191 (Garnet): any number of its controller's <noun>s that have such a counter
         const nounOk = o => o.def.types.has(rd.noun) || F.hasSub(g, o, rd.noun);
         const cands = g.bf.filter(o => (o.home || g) === g && !o.phasedOut && nounOk(o) && ((o.counters || {})[rd.kind] || 0) > 0);
@@ -7044,6 +7056,16 @@ const OPS = {
       } }
     // Unstable Glyphbridge: "for each player, choose a creature with power 2 or less that player controls. Then destroy all
     // creatures except creatures chosen this way." The caster chooses for every player (ctx.spared); the destroy reads it.
+    // "You may choose a creature." then "... each creature not chosen this way" (Thunderwave): any creature or none (src.sparedNow)
+    if (rd.form === 'spared_may') {
+      if (ctx.announcing) return false;
+      const src = ctx.src; if (!src) { skip(g, ctx, 'choose: no source to remember the chosen creature: ' + (e.text || '')); return false; }
+      const cands = [g].concat(g.livingOpps().map(p => p.game)).flatMap(h => h.bf.filter(o => h.isCreature(o)));
+      const pick = cands.length && g.pilot.chooseSparedAny ? g.pilot.chooseSparedAny(g, cands, src) : null;
+      src.sparedNow = pick ? [pick] : [];
+      g.note(pick ? `    ${(pick.home || g).name}'s ${pick.def.name} is chosen` : '    no creature is chosen');
+      return true;
+    }
     { if (rd.form === 'spared' && g.table) {
         if (ctx.announcing) return false;
         ctx.spared = [];
