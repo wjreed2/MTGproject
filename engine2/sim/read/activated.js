@@ -541,6 +541,10 @@ function othersCuts(d) {
     // T201: "Equip abilities you activate of other Equipment cost {1} less to activate" (Bladehold War-Whip): not its own equip
     const mo = /^equip abilities you activate of other equipment cost \{(\d+)\} less to activate\.?$/i.exec(String(e.text || rec.a.text || '').trim());
     if (mo) out.push({ kind: 'equip', n: +mo[1], other: true });
+    // T312: "Boast abilities you activate cost {1} less to activate for each Dragon you control" (Dragonkin Berserker): n for each
+    // permanent the data's count names (e.n, filter.js quantity; Game#abilityCut)
+    const mp = /^(boast|exhaust) abilities you activate cost \{(\d+)\} less to activate for each [a-z]+ you control\.?$/i.exec(String(e.text || rec.a.text || '').trim());
+    if (mp && e.n && e.n.kind === 'count' && e.n.of && e.n.of.controller === 'you') out.push({ kind: mp[1].toLowerCase(), n: +mp[2], per: e.n });
   }
   return (d._actCuts = out);
 }
