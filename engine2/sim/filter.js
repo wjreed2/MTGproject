@@ -613,7 +613,9 @@ function subWord(g, w) {
   const s = w.replace(/s$/, '');
   if (has(s)) return s;
   const v = w.replace(/ves$/, 'f');
-  return has(v) ? v : null;
+  if (has(v)) return v;
+  const y = w.replace(/ies$/, 'y');   // T267: "allies" (Ally: Vastwood Animist)
+  return y !== w && has(y) ? y : null;
 }
 
 // "six or more lands", "a creature with power 4 or greater", "an Urza's Mine and an Urza's Tower",
@@ -706,7 +708,8 @@ function num(w) { return WORD_NUM[w] != null ? WORD_NUM[w] : (/^\d+$/.test(w) ? 
 // "+1/+1 for each artifact and/or enchantment you control" → how many.
 function countPhrase(g, phrase, src) { const os = phraseObjs(g, phrase, src); return os ? os.length : null; }
 /** The permanents you control a phrase like "artifacts and/or creatures", "nontoken Elves" names (null: a word not read). */
-function phraseObjs(g, phrase, src) {
+// (T267: `list`, other objects than yours: "your opponents control", read in quantity0)
+function phraseObjs(g, phrase, src, list) {
   const alts = phrase.split(/\s+and\/or\s+|\s+and\s+|\s+or\s+|,\s*/).map(w => w.trim().replace(/^(an?|other|each) /, '')).filter(Boolean);
   const tests = [];
   for (const a of alts) {
@@ -716,6 +719,7 @@ function phraseObjs(g, phrase, src) {
       if (w === 'basic') preds.push(o => o.def.supertypes.has('basic'));
       else if (w === 'nonbasic') preds.push(o => !o.def.supertypes.has('basic'));   // T145: "the number of nonbasic lands you control" (Omega)
       else if (w === 'legendary') preds.push(o => o.def.isLegendary);
+      else if (w === 'snow') preds.push(o => o.def.supertypes.has('snow'));   // T267: a supertype (205.4a), "the number of snow lands you control" (Priest of the Haunted Edge)
       else if (w === 'nontoken') preds.push(o => !o.isToken);
       else if (w === 'tapped') preds.push(o => !!o.tapped);
       else if (w === 'untapped') preds.push(o => !o.tapped);
@@ -731,7 +735,7 @@ function phraseObjs(g, phrase, src) {
     }
     tests.push(o => preds.every(p => p(o)));
   }
-  return tests.length ? g.bf.filter(o => tests.some(tf => tf(o))) : null;
+  return tests.length ? (list || g.bf).filter(o => tests.some(tf => tf(o))) : null;
 }
 
 // Objects a filter ranges over (by its zone; battlefield by default).
@@ -1212,6 +1216,8 @@ function quantity0(g, n, ctx, dflt) {
   if (n.kind === 'x' && !noXCost && !(n.formula && !(ctx && ctx.x != null))) return ctx && ctx.x != null ? ctx.x : null;   // "X, where X is …" falls through to the formula
   if (n.kind === 'count') {
     const of = n.of || {};
+    // T267: 'its colors' filed as a count (Civic Saber, Blessing of the Nephilim: "+1/+0 for each of its colors"): as the formula above
+    if (/^its colou?rs$/i.test(String(of.text || '').trim()) && Object.keys(of).length === 1) { const o = ctx && ctx.obj; return o ? (o.def.colors || []).length : null; }   // (Game#recolor rewrites o.def; never chars(), which a static is counted inside)
     // T133: "+1/+0 for each experience counter you have" (Minthara) filed as a count whose only words are the player's counters
     // (F.matches had no reading: a gap and 0): the player's own counters, as the "for each" wording above reads them
     { const pc = Object.keys(of).length === 1 && /^(experience|energy) counters? you have$/.exec(String(of.text || '').trim()); if (pc) return ((g.you.pcounters || {})[pc[1]]) || 0; }
@@ -1290,6 +1296,9 @@ function quantity0(g, n, ctx, dflt) {
   { const hm = /^half the number of ([a-z]+?)s? you control, rounded (down|up)$/.exec(f.trim()); if (hm) { const w = hm[1], k = g.bf.filter(o => o.def.subLc.includes(w) || (w === 'creature' && g.isCreature(o)) || o.def.types.has(w)).length; return hm[2] === 'down' ? Math.floor(k / 2) : Math.ceil(k / 2); } }
   if (/^(?:draw a card )?for each opponent who controls fewer creatures than you$/.test(f.trim())) { const mine = g.bf.filter(o => g.isCreature(o)).length; return g.table ? g.livingOpps().filter(p => p.game && p.game.bf.filter(o => p.game.isCreature(o)).length < mine).length : 0; }
   // Moraug: "+1/+0 for each time it has attacked this turn" — the creature being pumped.
+  // T267: "+1/+1 for each of its colors" (Knight of New Alara, Might of the Nephilim): the colours of the creature it is about
+  // (a static's ctx.obj, Game#_chars); none named, no reading
+  if (/^for each of its colou?rs$/.test(f.trim())) { const o = ctx && ctx.obj; return o ? (o.def.colors || []).length : null; }   // (Game#recolor rewrites o.def; never chars(), which a static is counted inside)
   if (/for each time it has attacked this turn$/.test(f.trim())) { const o = (ctx && ctx.obj) || null; return o ? (o.attackedKey === g.turnKey ? o.attacksTurn || 0 : 0) : 0; }
   // Tarmogoyf, Nighthawk Scavenger: the card types among the cards in every / each opponent's graveyard
   { const tm = /card types among cards in (all|your opponents'?) graveyards/.exec(f); if (tm) { const gs = (g.table ? g.table.games : [g]).filter(h => tm[1] === 'all' || h !== g); return new Set(gs.flatMap(h => h.you.graveyard).flatMap(o => [...o.def.types])).size; } }
@@ -1398,6 +1407,10 @@ function quantity0(g, n, ctx, dflt) {
         return k * (gm[1] ? +gm[1] : 1);
       }
     }
+    // T267: "the number of artifacts your opponents control" (Viridian Lorebearers), "for each creature an opponent controls": the
+    // same phrase over every other living player's battlefield at a table (Game#foreignBf)
+    { const om = /^(?:x,? (?:where x is )?)?(?:for each|the number of) (.+?) (?:your opponents control|an opponent controls)\.?$/.exec(f.trim());
+      if (om && g.table && !/attached|that share|among|counter|\bwith\b/.test(om[1])) { const os = phraseObjs(g, om[1], src, g.foreignBf()); if (os) return os.length; } }
     const am = /(?:for each|the number of) (.+?) attached to (?:it|this creature|equipped creature|enchanted creature)\.?$/.exec(f.trim());
     if (am && src) {
       const host = src.def.isEquipment || src.def.isAura ? src.attachedTo : src;

@@ -38,7 +38,10 @@ function core(w) {
     const s0 = s;
     s = s.replace(/^x (plus|minus) (\d+|one|two|three|four|five), where x is (.+)$/, '$3 $1 $2')   /* T212: 'X plus 2, where X is …' (Invasion of Tarkir) */.replace(/^x,? (?:where x is |x is )/, '').replace(/^x, (?=the |for each )/, '').replace(/^where x is /, '').replace(/^x is /, '')
       .replace(/^\{\d+\} less to cast (?=for each )/, '').replace(/^\{\d+\} less (?=for each )/, '').replace(/^\{1\} (?=for each )/, '')   /* T223: '{1} for each experience counter you have' (Mizzix: the data cuts 'less to cast') */   /* T212: '{1} less for each …' (Fast Forward) */   // P35b: a cost reduction's "{1} less to cast for each …" (the reduction's own per)
-      .replace(/^(?:damage|life|counters?|cards?) equal to /, '').replace(/^equal to /, '').replace(/^a number of [a-z +/-]+? equal to /, '');
+      .replace(/^(?:damage|life|counters?|cards?) equal to /, '').replace(/^equal to /, '').replace(/^a number of [a-z +/-]+? equal to /, '')
+      // T267: a pump's own size filed into its amount ('+1/+1 for each experience counter you have', Kelsien; '+1/+0 for each oil
+      // counter on it', Exuberant Fuseling; '-1/-1 for each card in your opponents' hands'): read/pump.js keeps the size, the count follows
+      .replace(/^[+-]\d+\/[+-]\d+ (?:until end of turn )?(?=for each )/, '');
     if (s === s0) break;
   }
   return s.trim();

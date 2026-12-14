@@ -688,6 +688,8 @@ function qtyGaps(def) {
         if (ft && String(ft).toLowerCase() !== String(def.name).toLowerCase()) { try { t = q.of.rdq || F.interpretText(ft); } catch (_) { t = null; }
           let g0 = null; try { g0 = useGame(); } catch (_) { g0 = null; }
           if (g0 && t && t.words.length && rda.what === 'count' && (rda.count === 'permanents' || rda.count === 'cards') && !/\bthis way\b/i.test(ft) && t.words.some(w => !F.subWord(g0, w)) && !seen.has('f|' + ft)) { seen.add('f|' + ft); out.push({ part: 'words:quantity', reason: 'filter: ' + ft }); } } }
+      if (e.op === 'pump' && !e.rdBy) for (const u of pumpQtyGaps(def, a, e, seen)) out.push(u);   // T267
+      if (Q_WORD_OPS.has(e.op) && e.rd && !e.rd.unread) for (const u of qWordGaps(def, a, e, seen)) out.push(u);   // T267
       if (e.op === 'create_token' && e.token && /^x\/x$/i.test(String(e.token.pt || '')) && RT) { let rd = e.rd; if (!rd) try { rd = RT.read(e, a, def); } catch (_) { rd = null; }
         if (rd && !rd.unread && rd.pt && rd.pt.x === 'where' && rd.pt.what) hit(e.n && e.n.kind === 'variable' ? e.n : { kind: 'variable', formula: rd.pt.what }, a, 'token X/X: X not read: ' + rd.pt.what); }
       for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
@@ -695,6 +697,59 @@ function qtyGaps(def) {
     const ops = [];
     walk(a.effects);
   }
+  // T267: a characteristic-defining ability's power / toughness (read/set_pt.js def.rdCda): Game#_chars counts it with
+  // { src, obj } and records 'set_pt: amount not read: …' when it reads null (Maraxus of Keld)
+  const cd = def.rdCda;
+  if (cd) for (const k of ['p', 't']) { const q = cd[k]; if (!q || typeof q !== 'object' || (k === 't' && q === cd.p)) continue;
+    const key = 'cda|' + JSON.stringify(q); if (seen.has(key)) continue; seen.add(key);
+    if (nullOn(g => { const obj = { def, zone: 'battlefield', id: -1, counters: {}, owner: g, controller: g, home: g }; return F.quantity(g, q, { src: obj, obj }, null); })) out.push({ part: 'words:quantity', reason: 'set_pt: amount not read: ' + (q.formula || (q.of && q.of.text) || q.kind) }); }
+  return out;
+}
+// T267 (Priest of the Haunted Edge "-X/-X …, where X is the number of snow lands you control"; Coat of Arms "+1/+1 for each
+// other creature … that shares a creature type with it"): a pump's counted amount was never asked (pump is not a Q_OPS op and
+// its rd.amount is a flag, not a field the reader counts itself). effects.js pump counts PUMP.of(e, abilityText).n || e.n with
+// filter.quantity and records 'pump amount: …' on null; a permanent's static pump is counted by Game#_chars with { src: the
+// creature, obj, staticSrc } and gives no bonus on null (Game#audit records 'static pump with a formula: …'); "+X/+Y" is read/pump.js twoValues. Asked here the same way, with every
+// step record an earlier step could have written given a stand-in (a Bear), so only words no record can answer are flagged.
+// T267 (Vastwood Animist "becomes an X/X … where X is the number of Allies you control"): a reader's amount kept as words
+// ({ q: '…' }: read/change_type.js / set_pt's sp.pt, read/counter_spell.js mv.n) is counted by filter.quantity as a formula at
+// use (layers.js basePT 'set_pt: amount not read: …'); asked here with the same stand-in records as a pump's.
+const Q_WORD_OPS = new Set(['set_pt', 'change_type', 'counter_spell']);
+function qWordGaps(def, a, e, seen) {
+  const out = [], F = require('../engine2/sim/filter'), qs = [];
+  const deep = (x, d) => { if (!x || typeof x !== 'object' || d > 6) return; if (typeof x.q === 'string') qs.push(x.q); for (const k of Object.keys(x)) deep(x[k], d + 1); };
+  deep(e.rd, 0);
+  for (const w of qs) { const key = 'qw|' + w; if (seen.has(key)) continue; seen.add(key);
+    if (nullOn(g => F.quantity(g, { kind: 'variable', formula: w }, stepCtx(g, def, a), null))) out.push({ part: 'words:quantity', reason: e.op + ': amount not read: ' + String(w).slice(0, 90) }); }
+  return out;
+}
+// the context an ability's amount is counted in, with a stand-in (a Bear) for every record an earlier step or the cost writes
+function stepCtx(g, def, a) {
+  const { tokenDef } = require('../engine2/sim/cards'), src = { def, zone: 'battlefield', id: -1, counters: {}, owner: g, controller: g, home: g };
+  const bear = { def: tokenDef({ name: 'Bear', types: 'Creature — Bear', pt: '2/2', colors: ['G'] }), zone: 'battlefield', id: -2, counters: {}, owner: g, controller: g, home: g };
+  return { src, x: 1, amount: 1, evt: { amount: 1, obj: src }, activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '',
+    obj: bear, last: [bear], sacrificed: bear, sacrificedAll: [bear], died: [bear], discarded: [bear], milled: [bear], exiled: [bear], revealed: [bear], removedAll: [bear], picked: [bear],
+    dice: [3], dieResult: 3, coin: { w: 1, lost: 0 }, removedCounters: 1, resolveCount: 1, tempted: 1, counteredN: 1, excessDealt: 1, itsPower: 2, amassed: 1,
+    tappedWay: [bear], revealedWay: [bear], exiledWay: [bear], drawnWay: [bear], enteredWay: [bear], toHandWay: [bear], toGyWay: [bear], putWay: [bear], handWay: [bear], manifestedWay: [bear],
+    damaged: [bear], dealtTo: [bear], chosen: [bear], blinked: [bear], aimed: [bear], costTapped: [bear], wentToGy: [bear], returnedLand: bear, cardIt: bear, eachObj: bear, discovered: bear };
+}
+function pumpQtyGaps(def, a, e, seen) {
+  const out = [], F = require('../engine2/sim/filter'), PUMP = require('../engine2/sim/read/pump'), { tokenDef } = require('../engine2/sim/cards');
+  // (a keyword's spelled-out copy, "Rampage 2" / "Bushido 1": the keyword runs it from the rules, block-events.js)
+  { const km = /^([a-z][a-z ]*?)(?: \d+)?$/i.exec(String(a.text || '').trim()); if (km && def.keywords && typeof def.keywords.has === 'function' && def.keywords.has(km[1].toLowerCase())) return out; }
+  const stat = a.kind === 'static' && def.isPermanent !== false;   // (an instant's / sorcery's effects sit in 'static' abilities too: D1e)
+  let rd = null; try { rd = stat && e.rd && e.rd.key === 'each' ? e.rd : PUMP.of(e, a.text); } catch (_) { rd = null; }
+  if (!rd || rd.unread || rd.covered || rd.double || rd.switch || rd.colour || rd.crewBonus) return out;
+  const q = rd.n || e.n;
+  if (!rd.xs && !(rd.amount && q && typeof q === 'object')) return out;
+  const key = 'pump|' + (rd.xs ? JSON.stringify([rd.xs, rd.ys]) : JSON.stringify(q)); if (seen.has(key)) return out; seen.add(key);
+  const bad = nullOn(g => { const src = { def, zone: 'battlefield', id: -1, counters: {}, owner: g, controller: g, home: g };
+    let bd = null; try { bd = tokenDef({ name: 'Bear', types: 'Creature — Bear', pt: '2/2', colors: ['G'] }); } catch (_) { return 0; }
+    const bear = { def: bd, zone: 'battlefield', id: -2, counters: {}, owner: g, controller: g, home: g };
+    if (stat) return rd.xs ? PUMP.twoValues(g, rd, { src, obj: bear, staticSrc: src }, bear) : F.quantity(g, q, { src: bear, obj: bear, staticSrc: src }, null);   // as Game#_chars counts it
+    const ctx = stepCtx(g, def, a);
+    return rd.xs ? PUMP.twoValues(g, rd, ctx, ctx.obj) : F.quantity(g, q, ctx, null); });
+  if (bad) out.push({ part: 'words:quantity', reason: (stat ? 'static pump with a formula: ' : 'pump amount: ') + String(rd.xs ? (e.text || a.text || '') : (q.formula || (q.of && q.of.text) || q.kind)).slice(0, 90) });
   return out;
 }
 const ROPT = require('../engine2/sim/read/optional');   // P37: an optional effect ("you may", "up to N", "any number of") uses the part optional
