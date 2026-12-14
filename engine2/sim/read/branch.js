@@ -859,6 +859,11 @@ const READ_TAIL = [
   // a graveyard" (Celes, Rune Knight): any creature of the group that entered together (Game: etbGroup), other than this one
   [/^if one or more of them entered from (your|a) graveyard or (?:was|were) cast from (?:your|a) graveyard$/, m => ({ k: 'from_gy_group', yours: m[1] === 'your' })],
   [/^if (it|that creature) entered from (your|a) graveyard or you cast it from (?:your|a) graveyard$/, m => ({ k: 'from_gy', yours: m[2] === 'your' })],
+  [/^if an opponent was dealt combat damage by a legendary creature this turn$/, () => ({ k: 'opp_cdmg_legend' })],   // T228 (Blitzball; Game#damage legCdmgKey)
+  [/^if you cast them and (there (?:is|are) .+)$/, m => { const b = readText('if ' + m[1]); return b.k === 'text' ? null : { k: 'and', parts: [{ k: 'was_cast', who: 'self', neg: false }, b] }; }],   // T228 (Ran and Shaw: the second half has an "and/or" the generic and-split leaves alone)
+  [/^if you cast them$/, () => ({ k: 'was_cast', who: 'self', neg: false })],   // T228: a plural-named creature's own enters trigger (Ran and Shaw)
+  // T228: "if an Assassin crewed it this turn" (Adrestia): a creature of that subtype among those that crewed it this turn (Game#crew crewersTurn)
+  [/^if an? ([a-z]+) crewed it this turn$/, m => ({ k: 'crewed_by', sub: m[1] === 'creature' ? null : m[1] })],
   [/^if (it|he|she|they) (was|wasn'?t) cast$/, m => ({ k: 'was_cast', who: m[1] === 'it' ? 'it' : 'self', neg: m[2] !== 'was' })],
   // "if your team controls another Warrior" (Bull-Rush Bruiser): no teams at a Commander table, so your team is you (810 is
   // Two-Headed Giant only); "if this card is in your graveyard with a creature card directly above it" (Death Spark)
