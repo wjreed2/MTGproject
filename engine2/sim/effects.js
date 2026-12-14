@@ -8522,9 +8522,11 @@ function exileBy(g, e, ctx, rd) {
       const ff = Object.assign({}, f || {}, { zone: null, controller: null, all: null }, rd.ownQual && 'qual' in rd ? { text: rd.qual } : {});
       if (rd.whose === 'milled') {   // T240: one of the cards the mill before it took, from any player's graveyard
         const cands = [].concat(ctx.milled || []).filter(o => o && o.zone === 'graveyard' && F.matches(o.home || g, ff, o, ctx.src));
-        const pick = cands.length ? (g.pilot.chooseExileFromGraveyard(g, cands, 1) || []).filter(o => cands.includes(o)).slice(0, 1) : [];
+        const n = Math.max(1, F.quantity(g, e.n, ctx, 1) || 1);   // (T308: "up to two creature cards put into graveyards this way", Stitcher Geralf)
+        const pick = cands.length ? (g.pilot.chooseExileFromGraveyard(g, cands, n) || []).filter(o => cands.includes(o)).slice(0, n) : [];
         for (const o of pick) { exileCard(o.home || g, o, rd); g.note(`    exile ${o.def.name} from ${(o.home || g).name}'s graveyard`); }
         ctx.last = pick.filter(o => o.zone === 'exile');
+        if (ctx.last.length) ctx.exiled = (ctx.exiled || []).concat(ctx.last);   // T308: "the cards exiled this way" after it
         return ctx.last.length > 0;
       }
       if (rd.whose === 'you') {

@@ -862,7 +862,12 @@ function amount274(g, r, ctx) {
       const types = ch && ch.types ? [...ch.types] : [...o.def.types]; return (o.def.supertypes ? o.def.supertypes.size : 0) + types.filter(t => ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].includes(t)).length + subsOf(h, o).length; }
     case 'shareType': { const o = obj; if (!o || o.zone !== 'battlefield') return null; const h = o.home || g, mine = new Set(subsOf(h, o)); if (!mine.size) return 0;
       return games.reduce((k, x) => k + x.bf.filter(c => c !== o && x.isCreature(c) && subsOf(x, c).some(t => mine.has(t))).length, 0); }
-    case 'crTypes': { const ts = new Set(); for (const o of me.bf) { if (!me.isCreature(o)) continue; const ss = subsOf(me, o); if (r.except && ss.includes(r.except)) continue; for (const t of ss) ts.add(t); } return ts.size; }
+    case 'crTypes': { const ts = new Set();
+      // (T308: a changeling is every creature type, 702.73a, more types than any spell has generic mana: changelingAll is set only
+      // on a cost reduction's "{1} less … for each creature type among creatures you control" (Valiant Changeling: its generic
+      // part all off, its printed cap {5} being all of it); any other use of the count with a changeling present is a gap)
+      if (me.bf.some(o => o.def.changeling && me.isCreature(o))) return r.changelingAll ? Number.MAX_SAFE_INTEGER : null;
+      for (const o of me.bf) { if (!me.isCreature(o)) continue; const ss = subsOf(me, o); if (r.except && ss.includes(r.except)) continue; for (const t of ss) ts.add(t); } return ts.size; }
     case 'lowLife': return opps.filter(h => h.you.life * 2 < 40).length;
     case 'transformed': return me.bf.filter(o => ppFits(me, o, r.nn, src) && !!o.frontDef && o.def === o.frontDef.backDef).length;
     case 'oppPctr': return opps.reduce((k, h) => k + playerCounters(h, r.kind), 0);
@@ -886,6 +891,11 @@ function amount274(g, r, ctx) {
       if (!o || !o.def) return ctx && ctx.revealNone && r.k === 'refStat' ? 0 : null;
       if (r.k === 'thatCtrs') { const cs = (o.zone !== 'battlefield' && o.lastCounters ? o.lastCounters : o.counters) || {}; return Object.entries(cs).filter(([c, v]) => v > 0 && (!r.kind || c === r.kind)).reduce((a, [, v]) => a + v, 0); }
       return r.stats.reduce((k, st) => k + (st === 'mv' ? (o.def.mv || 0) : stat(o, st)), 0); }
+    case 'gyDistinct': return new Set(me.you.graveyard.map(o => r.stat === 'mv' ? (o.def.mv || 0) : (r.stat === 'power' ? o.def.basePower : o.def.baseToughness)).filter(v => v != null)).size;
+    case 'allCtrs': { const T2 = me.table, gs = T2 ? T2.games.filter(h => !h.eliminated) : [me]; let k = 0;
+      for (const h of gs) { for (const o of h.bf) for (const v of Object.values(o.counters || {})) if (v > 0) k += v; for (const v of Object.values(h.you.pcounters || {})) if (v > 0) k += v; k += Math.max(0, h.you.poison || 0); }
+      return k; }
+    case 'milledTotal': { const L = ctx && ctx.milled; if (!Array.isArray(L)) return null; return L.reduce((k, o) => k + (r.stat === 'mv' ? (o.def.mv || 0) : Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0)), 0); }
     case 'kwGy': return me.you.graveyard.filter(o => [...((o.def && o.def.keywords) || new Map()).keys()].some(k => k === r.kw || (r.kw === 'cycling' && /cycling$/.test(k)))).length;   // (702.29e: typecycling and landcycling are cycling abilities)
     case 'basePT2': return me.bf.filter(o => { if (!ppFits(me, o, r.nn, src)) return false; const b = baseSize(me, o); return b.power === r.p && b.toughness === r.t; }).length;
     case 'colorsPermSpells': { const T2 = me.table, now = T2 ? T2.turnId() : me.turnKey, cs = new Set();

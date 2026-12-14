@@ -722,6 +722,15 @@ function fam308(s) {
   if ((m = /^(?:for each|the number of) cards? with an? ([a-z]+) ability in your graveyard$/.exec(s))) return { what: 't274', k: 'kwGy', kw: m[1] };
   if ((m = /^(?:for each|the number of) (.+?) you control with base power and toughness (\d+)\/(\d+)$/.exec(s))) { const nn = ppNoun(m[1]); if (nn) return { what: 't274', k: 'basePT2', nn, p: +m[2], t: +m[3] }; }
   if (/^the number of colou?rs among permanents you control and spells you'?ve cast this turn$/.test(s)) return { what: 't274', k: 'colorsPermSpells' };
+  //   'for each creature type among creatures you control' (Valiant Changeling: amount274 crTypes), 'for each different mana
+  //   value among cards in your graveyard' (Oskar), 'each counter among players and permanents' (Lumbering Megasloth),
+  //   'the total power of the cards exiled this way' (Stitcher Geralf: the exile before it), 'total mana value of cards
+  //   milled this way' (Fateful Tempest: the mill before it)
+  if (/^for each creature type among creatures you control$/.test(s)) return { what: 't274', k: 'crTypes', except: null, changelingAll: true };
+  if ((m = /^for each different (mana value|power|toughness) among cards in your graveyard$/.exec(s))) return { what: 't274', k: 'gyDistinct', stat: STAT[m[1]] };
+  if (/^for each (?:each )?counter among (?:players and permanents|permanents and players)$/.test(s)) return { what: 't274', k: 'allCtrs' };
+  if ((m = /^the total (power|toughness|mana value) of the cards exiled this way$/.exec(s))) return { what: 'among', agg: 'total', stat: STAT[m[1]], among: 'exiledThisWay', t22: true };
+  if ((m = /^(?:the )?total (power|toughness|mana value) of (?:the )?cards milled this way$/.exec(s))) return { what: 't274', k: 'milledTotal', stat: STAT[m[1]] };
   return null;
 }
 function moreRead(n) {
@@ -736,6 +745,7 @@ function moreRead(n) {
     else if (!ty.length && of.controller === 'opp' && /^[a-z]+ counters?$/.test(txt)) words = 'for each ' + txt + ' your opponents have';
     else if (!ty.length && of.controller === 'opp' && /^whose /.test(txt)) words = 'for each opponent ' + txt;
     else if (!ty.length && !of.controller) words = /^(?:for each|the number of) /.test(txt) ? txt : 'for each ' + txt;
+    else if (!ty.length && of.controller === 'you' && of.zone === 'graveyard' && /^different (?:mana value|power|toughness) among cards$/.test(txt)) words = 'for each ' + txt + ' in your graveyard';   // T308 (Oskar)
     else if (!ty.length && of.controller === 'you' && of.zone === 'graveyard' && /^cards with an? [a-z]+ ability$/.test(txt)) words = 'the number of ' + txt + ' in your graveyard';   // T308 (Zenith Flare)
     else if (noun && of.controller === 'you' && /^base power and toughness \d+\/\d+$/.test(txt)) words = 'for each ' + noun + ' you control with ' + txt;   // T308 (Duskana)
     else return null;

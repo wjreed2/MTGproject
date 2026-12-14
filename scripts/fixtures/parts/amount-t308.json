@@ -451,6 +451,192 @@
      }
     }
    ]
+  },
+  {
+   "card": "Valiant Changeling",
+   "variation": "{1} less for each creature type among creatures you control: Grizzly Bears (Bear), Llanowar Elves (Elf Druid) -> 3 less: {2}{W}{W}; op's Silvercoat Lion (Cat) not counted",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Silvercoat Lion"
+    },
+    {
+     "expect": {
+      "Valiant Changeling costs {2}{W}{W}": "costIs"
+     },
+     "of": "me:Valiant Changeling",
+     "want": "2WW"
+    }
+   ]
+  },
+  {
+   "card": "Valiant Changeling",
+   "variation": "a changeling you control is every creature type: the reduction is capped at {5} -> {W}{W}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Changeling Outcast"
+    },
+    {
+     "expect": {
+      "Valiant Changeling costs {W}{W}": "costIs"
+     },
+     "of": "me:Valiant Changeling",
+     "want": "0WW"
+    }
+   ]
+  },
+  {
+   "card": "Oskar, Rubbish Reclaimer",
+   "variation": "{1} less for each different mana value among cards in your graveyard: Llanowar Elves 1, Elvish Mystic 1, Hill Giant 4, Forest 0 -> 3 values: {U}{B}; op's graveyard not counted",
+   "seats": 3,
+   "steps": [
+    {
+     "graveyard": [
+      "me:Llanowar Elves",
+      "me:Elvish Mystic",
+      "me:Hill Giant",
+      "me:Forest",
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "expect": {
+      "Oskar costs {U}{B}": "costIs"
+     },
+     "of": "me:Oskar, Rubbish Reclaimer",
+     "want": "0UB"
+    }
+   ]
+  },
+  {
+   "card": "Lumbering Megasloth",
+   "variation": "{1} less for each counter among players and permanents: 2 +1/+1 on op's Craw Wurm, 1 stun on my Hill Giant, 3 poison on op2, 2 energy on me -> 8 less: {2}{G}{G}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Craw Wurm",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "stun": 1
+     }
+    },
+    {
+     "run": "poison3op2"
+    },
+    {
+     "energy": {
+      "me": 2
+     }
+    },
+    {
+     "expect": {
+      "Lumbering Megasloth costs {2}{G}{G}": "costIs"
+     },
+     "of": "me:Lumbering Megasloth",
+     "want": "2GG"
+    }
+   ]
+  },
+  {
+   "card": "Stitcher Geralf",
+   "variation": "the total power of the cards exiled this way: each player mills three, two creature cards exiled (Craw Wurm 6, Hill Giant 3) -> a 9/9 Zombie",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Stitcher Geralf"
+    },
+    {
+     "top": [
+      "me:Craw Wurm",
+      "me:Forest",
+      "me:Island"
+     ]
+    },
+    {
+     "top": [
+      "op:Hill Giant",
+      "op:Forest",
+      "op:Island"
+     ]
+    },
+    {
+     "top": [
+      "op2:Forest",
+      "op2:Island",
+      "op2:Swamp"
+     ]
+    },
+    {
+     "activate": "me:Stitcher Geralf",
+     "aims": [
+      "me:Craw Wurm",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "me:Craw Wurm": "exile",
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "expect": {
+      "a 9/9 Zombie token": "zombie99"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Fateful Tempest",
+   "variation": "council's dilemma: three past votes -> mill 3 (Craw Wurm 6, Hill Giant 4, Forest 0) -> 10 damage to each opponent, none to me",
+   "seats": 3,
+   "steps": [
+    {
+     "top": [
+      "me:Craw Wurm",
+      "me:Hill Giant",
+      "me:Forest"
+     ]
+    },
+    {
+     "run": "votePast"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Fateful Tempest"
+    },
+    {
+     "count": {
+      "me:life": "-0",
+      "op:life": "-10",
+      "op2:life": "-10"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
   }
  ]
 }
