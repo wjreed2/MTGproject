@@ -158,7 +158,7 @@ function readWords(s0, at, def) {
       return Object.assign({ form: 'target', dur: d.dur, whose, n: m[2] ? num(m[2].trim()) : 1, upTo: !!m[1], untap, haste, may, noun, other: /another target/.test(s) }, qual ? { qual } : {});
   }
   { const t = readTarget(sQ, d.dur, perOpp); if (t) return Object.assign(t, { untap, haste, may }); }
-  s = s.replace(/^you gain control of all /, 'gain control of all ').replace(/^gain control of each (noncommander [a-z]+)$/, 'gain control of all $1s')   // T217: "each noncommander creature with mana value 3 or less" (Subjugate the Hobbits; the mana value is the data's mv_cmp).replace(/ target player controls$/, ' target opponent controls');
+  s = s.replace(/^you gain control of all /, 'gain control of all ').replace(/^gain control of each (noncommander [a-z]+)$/, 'gain control of all $1s').replace(/ target player controls$/, ' target opponent controls');   // T217: "each noncommander creature with mana value 3 or less" (Subjugate the Hobbits; the mana value is the data's mv_cmp)
   if ((m = /^gain control of all ([a-z ]+?)(?: (target opponent controls|your opponents control|an opponent controls|you don't control|that player controls))?$/.exec(s))) {
     const noun = m[1].replace(/s$/, '').replace(/ tokens?$/, ' token');
     if (!new RegExp('^(?:non(?:land|creature|token|commander) |tapped |untapped |legendary |nonlegendary )*(?:' + PERM.slice(3, -1) + '|creature token|[a-z]+ token)s?$').test(noun) && !(/^[a-z]+$/.test(noun) && require('./filter').isSub(noun))) return null;   // (P25b: or a subtype: "all Dragons")
