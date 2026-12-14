@@ -1275,7 +1275,7 @@ class Game {
     if (from === 'battlefield') {
       if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
       for (const o of this.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = this.turnKey; o.lastHostEntry = obj.bfEntries || 0; }
-      if (obj.frontDef) { backLeft = obj.def; obj.def = obj.frontDef; obj.frontDef = null; } obj.cloneUntil = null; obj.flipped = false;       // a double-faced card is its front face everywhere else
+      if (obj.frontDef) { backLeft = obj.def; obj.def = obj.frontDef; obj.frontDef = null; } obj.cloneUntil = null; obj.copyFx = null; obj.copyUnder = null; obj.flipped = false;       // a double-faced card is its front face everywhere else
       if (obj.def.formBase) obj.def = obj.def.formBase;                                               // bestowed / prototyped: the card's own characteristics elsewhere (718.4)
       obj.cloneOf = null;
       obj.level = 0; obj.wasCast = false; obj.sneakPaid = false; obj.castFromHand = false; obj.crewedKey = null; obj.unlocked = false;
@@ -9140,6 +9140,7 @@ class Game {
     if (this.youShroud === 'next') this.youShroud = null;
     for (const o of this.bf) this.expireMods(o, m => m.until === 'next_turn' && (!m.by || m.by === this));
     LAY.endNextTurn(this);
+    require('./copy-fx').endNextTurn(this);                       // T234: "becomes a copy … until your next turn" (Shapesharer)
     for (const p of this.livingOpps ? this.livingOpps() : []) for (const o of (p.game && p.game.bf) || []) if (o.mods && o.mods.some(m => m.until === 'next_turn' && m.by === this)) { this.expireMods(o, m => m.until === 'next_turn' && m.by === this); (o.home || this).dirty(); }
     this.dirty();
   }
@@ -9152,7 +9153,8 @@ class Game {
     if (!this.over) {
       this.cleanupHand();
       this.sacLateFlash();
-      for (const o of this.bf) { if (!keepsDamage(o)) o.damage = 0; this.expireMods(o, m => m.until === 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; } }
+      for (const o of this.bf) { if (!keepsDamage(o)) o.damage = 0; this.expireMods(o, m => m.until === 'eot'); }
+      require('./copy-fx').endTurn(this);                         // T234: a copy until end of turn (Cursed Mirror; 707.2 with a duration)
       LAY.endTurn(this);                                           // "until end of turn" shapes end with the turn (514.2)
       for (const o of this.you.exile.slice()) if (o.playableUntil && o.playableUntil <= this.turnSeq) o.playableUntil = 0;
       this.dirty(); this.flush();
@@ -9239,7 +9241,7 @@ class Game {
     }
     this.phaseQ = null;
     if (!this.over) {
-      this._phase('end'); this.emit('end_step'); this.flush();
+      this._phase('end'); require('./copy-fx').endStep(this); this.emit('end_step'); this.flush();   // (T234: a copy "until the next end step" ends as it begins)
       if (this.you.monarch && !this.over) { this.note('    monarch: draw a card'); this.draw(1); this.flush(); }
       this.runAt(this.endStep);
       this.flush();
