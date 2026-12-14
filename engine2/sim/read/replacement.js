@@ -213,7 +213,9 @@ function read(rec, def) {
 }
 function one(rec, def) {
   const a = rec.a, effs = a.effects || [];
-  const t = PD.norm(a.text, def).replace(/^[a-z' ]+ — /, '').trim().replace(/\.$/, '');
+  let t = PD.norm(a.text, def).replace(/^[a-z' ]+ — /, '').trim().replace(/\.$/, '');
+  // T316: a legendary card's short name before " the " ("Saskia" for Saskia the Unyielding) is the card itself too
+  if (def && def.name && / the /.test(def.name) && (def.isLegendary || (def.supertypes && def.supertypes.has && def.supertypes.has('legendary')))) { const sh = lc(String(def.frontName || def.name).split(' // ')[0].split(' the ')[0]); if (sh.length > 2 && !/,/.test(sh)) t = t.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
   const ev = lc(a.replaces && a.replaces.event);
   let m;
   // T215: replacements another part already plays, whose record the data also keeps: Krark's Thumb (read/flip_coin.js def.coinThumb,
@@ -298,7 +300,8 @@ function one(rec, def) {
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // T2: wordings another reader already plays; the data's replacement record is that reader's copy
   // "As this creature enters, choose a player" (Stuffy Doll): read/choose.js def.rdChoose, made as it enters (614.12)
-  if (/^as ~ enters, choose (?:a|an) (?:[a-z ]+|number between \d+ and \d+)$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else)))) {
+  // T316: with "~ has protection from the chosen player" on the same line (True-Name Nemesis): read/grant_keyword.js protChosenPlayer plays it
+  if (/^as ~ enters, choose (?:a|an) (?:[a-z ]+|number between \d+ and \d+)(?:\.\s*~ has protection from the chosen player)?$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else) || (x.op === 'grant_keyword' && /protection from the chosen player/.test(t) && x.rd && x.rd.protChosenPlayer)))) {
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
     if (RCH && (def.rdChoose || []).length && !RCH.cardParts(def).some(p => /^words:/.test(p))) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }
