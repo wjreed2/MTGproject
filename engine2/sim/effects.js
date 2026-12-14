@@ -829,7 +829,7 @@ function announce(g, list, ctx) {
         // P26b: "for each opponent, … up to one target … that player controls": a target per opponent, chosen now
         if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'lead') { walk(leadSubs(e), depth + 1); continue; }   // P25b
         if (e.op === 'repeat_for_each' && e.rdReflex) break;   // T34: the reflexive trigger's own repeat (The Balrog of Moria): chosen later
-        if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'per_opp') { const tw = g.thatOpp; try { for (const [p, l] of perOppSubs(g, e)) { g.thatOpp = p; walk(l, depth + 1); } } finally { g.thatOpp = tw; } continue; }
+        if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'per_opp') { const tw = g.thatOpp; try { for (const [p, l] of perOppSubs(g, e, ctx)) { g.thatOpp = p; walk(l, depth + 1); } } finally { g.thatOpp = tw; } continue; }
         if (isThatCardBranch(e)) { const c = chooseThatCard(g, e, ctx); if (c) pin(g, ctx, e, [c]); else ctx.announced.add(e); continue; }
         // "If …, [target]": the target is chosen as it is cast all the same (its condition is checked on resolution), except
         // a clause the spell's own cost decides — "if this spell was kicked" — which has no target unless that was paid.
@@ -1958,7 +1958,7 @@ function drawToHand(g, e, ctx, rd) {
     g.note(`    ${h.name} chooses ${picked.map(o => o.def.name).join(', ') || 'nothing'}`);
   } else picked = g.pilot.chooseCards(g, cands, k, 'hand');
   for (const o of picked) g.move(o, 'hand');
-  ctx.last = picked;
+  ctx.last = picked; ctx.toHandWay = picked.filter(o => o.zone === 'hand');   // (T222: "for each card you put into your hand this way")
   ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
   return picked.length > 0;
 }
@@ -6281,6 +6281,20 @@ const OPS = {
       }
       return did;
     }
+    if (rd.form === 'until_declined') {                                          // T222: Primal Surge
+      // exile the top card; a permanent card its controller may put onto the battlefield, and then again; a nonpermanent card,
+      // a no or an empty library ends it
+      if (ctx.announcing) return false;
+      let did = false;
+      for (let k = 0; k < 2000 && !g.over && g.you.library.length; k++) {
+        const c = g.you.library[0]; g.move(c, 'exile'); did = true;
+        if (c.zone !== 'exile' || !c.def.isPermanent) { g.note(`    ${c.def.name}: not a permanent card: stop`); break; }
+        if (!(g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'put ' + c.def.name + ' onto the battlefield') : true)) { g.note(`    ${c.def.name} stays in exile: stop`); break; }
+        g.move(c, 'battlefield'); g.note(`    ${c.def.name} onto the battlefield`);
+        if (c.zone !== 'battlefield') break;
+      }
+      return did;
+    }
     if (rd.form === 'opp_discard_or_lose') {                                     // T176: Professor Onyx
       // the process once, then rd.times more: each opponent in turn order may discard a card; one who doesn't loses rd.life
       if (ctx.announcing) return false;
@@ -6346,7 +6360,7 @@ const OPS = {
       let did = false; const tw = g.thatOpp;
       // T144 rd.chain: the effects after the first are about what it did ("… and that player gains life equal to its power",
       // Luminate Primordial): with no creature of that opponent's exiled, nothing more for that opponent
-      try { for (const [p, list] of perOppSubs(g, e)) { g.thatOpp = p; ctx.parentText = e.text || ctx.parentText;
+      try { for (const [p, list] of perOppSubs(g, e, ctx)) { g.thatOpp = p; ctx.parentText = e.text || ctx.parentText;
         if (rd.chain && !ctx.announcing) { const d0 = run(g, list.slice(0, 1), ctx); did = d0 || did; if (d0) did = run(g, list.slice(1), ctx) || did; }
         else did = run(g, list, ctx) || did; } } finally { g.thatOpp = tw; }
       return did;
@@ -7829,10 +7843,15 @@ function leadSubs(e) {
   Object.defineProperty(e, '_lead', { value: l, enumerable: false });
   return l;
 }
-function perOppSubs(g, e) {
+function perOppSubs(g, e, ctx) {
   const memo = e._perOpp || Object.defineProperty(e, '_perOpp', { value: new Map(), enumerable: false })._perOpp;
   // rd.players 'all' ("for each player, destroy up to one target creature that player controls": Demonic Junker): you too, first
-  const seats = (e.rd && e.rd.players === 'all' && !g.dead ? [{ game: g }] : []).concat(g.livingOpps());
+  let seats = (e.rd && e.rd.players === 'all' && !g.dead ? [{ game: g }] : []).concat(g.livingOpps());
+  // T222 rd.poisonMin (Geth's Summons' corrupted): the opponents with that many poison counters as the spell was cast, fixed when
+  // its targets were chosen (ctx.perOppSeats), else now
+  if (e.rd && e.rd.poisonMin) { const fx = ctx && ctx.perOppSeats && ctx.perOppSeats.get(e);
+    seats = fx ? seats.filter(p => fx.has(p.game)) : seats.filter(p => ((p.game && p.game.you.poison) || 0) >= e.rd.poisonMin);
+    if (ctx && !fx) (ctx.perOppSeats = ctx.perOppSeats || new Map()).set(e, new Set(seats.map(p => p.game))); }
   return seats.map(p => {
     if (!memo.has(p.game)) memo.set(p.game, (e.sub || []).map(x => {
       // (T6: a card in a graveyard is that player's when it is in that player's graveyard: Sepulchral Primordial)
@@ -12270,6 +12289,38 @@ function runList0(g, list, ctx) {
       ctx.prevDid = used.size > 0; any = any || used.size > 0; continue;
     }
     if (e.op === 'branch' && e.condition && !!RB.flow(e.condition, 34) && (ctx.countedThisWay || 0) < 5) { ctx.prevDid = false; continue; }
+    // T222 (read/repeat_for_each.js 'roles_each', Twisted Sewer-Witch): one Role of that kind on each creature the count's filter
+    // names as it resolves (fixed before any is made)
+    if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'roles_each') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const rdr = rfeOf(e, ctx), RO = require('./roles'), hosts = F.select(g, e.n.of, ctx.src, null).filter(o => o.zone === 'battlefield' && g.isCreature(o));
+      let made = false; const fr = COV.COV.on ? COV.enter(g, e.sub[0], ctx) : null;
+      try { made = hosts.length ? !!RO.make(g, hosts, rdr.kind, ctx) : false; ctx.prevDid = made; } finally { if (fr) COV.leave(fr, ctx); }
+      for (const x of e.sub.slice(1)) { const f2 = COV.COV.on ? COV.enter(g, x, ctx) : null; ctx.prevDid = made; if (f2) COV.leave(f2, ctx); }
+      if (!hosts.length) g.note('    no creature to attach a Role to');
+      ctx.prevDid = made; any = any || made; continue;
+    }
+    // T222 (read/repeat_for_each.js 'removed_ctl_reveal', Divergent Transformations / Chaos Mutation): for the controller of each
+    // creature the exile removed, in that order: reveal from the top of their library until a creature card, that card onto their
+    // battlefield, the rest shuffled in or on the bottom in a random order
+    if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'removed_ctl_reveal') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const rdr = rfeOf(e, ctx), ctls = (ctx.removedCtls || []).slice(), sub = e.sub || [];
+      let didAll = false;
+      for (const h of ctls) {
+        if (!h || h.eliminated) continue;
+        const step = (x, fn) => { const fr = COV.COV.on ? COV.enter(h, x, ctx) : null; let r = false; try { r = fn(); ctx.prevDid = !!r; } finally { if (fr) COV.leave(fr, ctx); } return r; };
+        const lib = h.you.library, shown = []; let hit = null;
+        step(sub[0], () => { for (const c of lib.slice()) { shown.push(c); if (h.isCreatureCard ? h.isCreatureCard(c) : c.def.types.has('creature')) { hit = c; break; } } h.note(`    ${h.name} reveals ${shown.map(c => c.def.name).join(', ') || 'nothing'}`); return shown.length > 0; });
+        step(sub[1], () => { if (!hit || hit.zone !== 'library') return false; h.move(hit, 'battlefield'); return hit.zone === 'battlefield'; });
+        const rest = shown.filter(c => c !== hit && c.zone === 'library');
+        const putRest = () => { if (rdr.rest === 'shuffle') { h.shuffle(lib); return true; } for (const c of rest) lib.splice(lib.indexOf(c), 1); h.shuffle(rest); for (const c of rest) lib.push(c); return rest.length > 0; };
+        if (sub[2]) step(sub[2], putRest); else putRest();
+        didAll = didAll || !!hit;
+      }
+      if (!ctls.length) g.note('    no creature was exiled');
+      ctx.prevDid = didAll; any = any || didAll; continue;
+    }
     // "For each creature exiled this way, its controller creates a 2/2 Boar" (Curse of the Swine).
     if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'removed_ctl_token') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }

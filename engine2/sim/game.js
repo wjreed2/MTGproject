@@ -5476,7 +5476,7 @@ class Game {
     if (COMMAND_MODES.has(mode) && obj.zone === 'command') { const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts, tl = RC.taxLife(d); if (tl != null) cost.life = (cost.life || 0) + tl * n; else cost.generic += 2 * n; }   // 903.8: per commander (T214: Liesa pays the tax in life)
     let cut = 0;
     const pipCut = [];
-    const ctx = { src: null };
+    const ctx = { src: null, spell: obj };   // (T222: the spell whose cost this is: "that spell" / "they" in a reduction's amount)
     // Reductions are read once (read/cost.js, e.rd): scope 'spells' (another permanent's, for the spells it names), 'self'
     // ("this spell costs"), 'affinity' (the keyword below), 'ability' (Game#abilityCut / read/activated.js). An unread one
     // is a gap, never a guess; one that is another way to cast or an ability's (Bolas's Citadel, Training Grounds) is
@@ -6629,7 +6629,7 @@ class Game {
     { const cn = this.you.castNames = this.you.castNames || {}, k = String(d.name).toLowerCase(); cn[k] = (cn[k] || 0) + 1; }   // T2: spells cast this game by name (never reset; "you've cast another spell named … this game")
     (this.you.castLog = this.you.castLog || []).push({ name: d.name, types: [...d.types], legendary: !!d.isLegendary, colors: (d.colors || []).length, subs: (d.subLc || []).slice(), from: castFrom,
       mv: (d.mv || 0) + (d.cost && d.cost.x ? d.cost.x * (info.x || 0) : 0) });   // T6: its mana value on the stack (202.3e: X as chosen) and the spell ("the total mana value of other spells you've cast this turn")
-    { const L = this.you.castLog, e = L[L.length - 1]; Object.defineProperty(e, 'def', { value: d, enumerable: false }); Object.defineProperty(e, 'obj', { value: obj, enumerable: false }); e.kicked = obj.kicked || 0; e.castX = obj.castX || 0; e.turn = this.table ? this.table.turnId() : this.turnKey; }   // P29: "your first … spell each turn" fits the spell itself (read/trigger_cast_spell.js)
+    { const L = this.you.castLog, e = L[L.length - 1]; Object.defineProperty(e, 'def', { value: d, enumerable: false }); Object.defineProperty(e, 'obj', { value: obj, enumerable: false }); e.kicked = obj.kicked || 0; e.castX = obj.castX || 0; e.turn = this.table ? this.table.turnId() : this.turnKey; e.seq = this.table ? (this.table.castSeq = (this.table.castSeq || 0) + 1) : L.length; }   /* T222: the table's cast order (Sentinel Tower) */   // P29: "your first … spell each turn" fits the spell itself (read/trigger_cast_spell.js)
     // every turn's spells, whoever's turn it is ("can't cast more than one spell each turn": Rule of Law, Table#cantCastWhy)
     { const k = this.table ? this.table.turnId() : this.turnKey; if (!this.turnCastLog || this.turnCastLog.key !== k) this.turnCastLog = { key: k, list: [] }; this.turnCastLog.list.push(d); }
     // "As an additional cost, pay X life" (Toxic Deluge): enough to kill the largest creature an opponent has, while keeping a cushion.
@@ -9949,7 +9949,7 @@ function attachedAway(g, src, filter) { return !!(src.attachedTo && src.attached
 /** "…, you may have ~ deal that much damage to any target. Do this only once each turn." (She-Hulk): the limit is on doing it. */
 function doOnceEachTurn(rec) { return !!(rec.a && /\bdo this only once each turn\b/i.test(rec.a.text || '')); }
 /** EV2 step 3: cards whose explore, exploit or "searches their library" parts a kernel scenario has played (scripts/sim-playtest-ev2-test.js). */
-const ACTION_VERIFIED = new Set(['Hakbal of the Surging Soul' /* T96: scripts/sim-playtest-ev2-actions-test.js */, 'Overcharged Amalgam' /* T104: scripts/sim-playtest-ev2-actions-test.js */, 'Merfolk Branchwalker', 'Jadelight Ranger', 'Jadelight Spelunker', 'Wildgrowth Walker', 'Merfolk Cave-Diver',
+const ACTION_VERIFIED = new Set(['Amalia Benavides Aguirre', 'Over the Edge' /* T222: scripts/sim-part-t222-test.js */, 'Hakbal of the Surging Soul' /* T96: scripts/sim-playtest-ev2-actions-test.js */, 'Overcharged Amalgam' /* T104: scripts/sim-playtest-ev2-actions-test.js */, 'Merfolk Branchwalker', 'Jadelight Ranger', 'Jadelight Spelunker', 'Wildgrowth Walker', 'Merfolk Cave-Diver',
   'Astrid Peth' /* T213: scripts/sim-part-t213-test.js */, 'Lurking Chupacabra', 'Nicanzil, Current Conductor', 'Path of Discovery', 'Captain Kathryn Janeway', 'Enter the Unknown', "Miner's Guidewing",
   'Seeker of Sunlight', 'River Herald Scout', 'Pathfinding Axejaw', "Ixalli's Diviner", "Queen's Agent", "Tishana's Wayfinder", 'Siren Lookout',
   "Seekers' Squire", "Kinjalli's Dawnrunner", 'River Herald Guide', 'Brazen Buccaneers', 'Sunrise Seeker', 'Emissary of Sunrise', 'Cenote Scout',

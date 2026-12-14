@@ -97,6 +97,16 @@ function readWords(s, e, a, kind, def) {
       for (const x of [p0, p1, b]) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
       try { Object.defineProperty(b, 'rd', { value: { key: 'by|repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, configurable: true, writable: true }); } catch (_) {}
       return { form: 'until_kept', may: true }; } }
+  // T222 (Primal Surge): "<Exile the top card of your library>. <If it's a permanent card, you may put it onto the battlefield>. If you
+  // do, repeat this process." The two steps before it are the process: claimed (rdBy, runList skips them) and run here as one loop
+  // (form 'until_declined': each permanent card its controller may put onto the battlefield; a nonpermanent card or a no ends it)
+  if (/^if you do, repeat this process$/.test(s) && a && !sub.length) {
+    const list = (a.effects || []), i = list.indexOf(e), p0 = list[i - 2], p1 = list[i - 1], b = p1 && (p1.sub || [])[0];
+    if (i === 2 && p0 && p0.op === 'exile' && /^exile the top card of your library\.?$/i.test(String(p0.text || '').trim())
+      && p1.op === 'branch' && /^if it'?s a permanent card$/i.test(String(p1.condition && p1.condition.text || '').trim())
+      && (p1.sub || []).length === 1 && b.op === 'play_from_zone' && b.zone_from === 'exile' && b.zone_to === 'battlefield' && /^you may put it onto the battlefield\.?$/i.test(String(b.text || '').trim())) {
+      for (const x of [p0, p1, b]) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
+      return { form: 'until_declined', may: true, condRead: true }; } }   // (its own "if you do": the loop's)
   // T176 (Professor Onyx): "Each opponent may discard a card. If they don't, they lose 3 life. Repeat this process six more
   // times." The branch before it is the process (claimed: rdBy); each time, each opponent in turn order chooses (form
   // 'opp_discard_or_lose': pilot.chooseDiscardOrLife, the person is asked 'discard_or_life')
@@ -186,6 +196,12 @@ function readWords(s, e, a, kind, def) {
   if (/^for each opponent, (?:you may )?put up to one target (?:creature|artifact|permanent|enchantment) cards? from that player's graveyard onto the battlefield under your control$/.test(s)
     && sub.length === 1 && sub0.op === 'reanimate' && sub0.target && sub0.target.up_to && sub0.target.object && sub0.target.object.zone === 'graveyard')
     return { form: 'per_opp', subText: s.replace(/^for each opponent, /, '') };
+  // T222: "Corrupted — For each opponent who has three or more poison counters as you cast this spell, put up to one target creature
+  // card from that player's graveyard onto the battlefield under your control" (Geth's Summons): the same per opponent, only the
+  // opponents with that many poison counters as it was cast (rd.poisonMin: effects.js perOppSubs, fixed on announcement)
+  { const pm = /^(?:corrupted — )?for each opponent who has (three|four|five|\d+) or more poison counters as you cast this spell, (put up to one target (?:creature|artifact|permanent) cards? from that player's graveyard onto the battlefield under your control)$/.exec(s);
+    if (pm && sub.length === 1 && sub0.op === 'reanimate' && sub0.target && sub0.target.up_to && sub0.target.object && sub0.target.object.zone === 'graveyard')
+      return { form: 'per_opp', subText: pm[2], poisonMin: ({ three: 3, four: 4, five: 5 })[pm[1]] || +pm[1] }; }
   // T6: "For each opponent, exile up to one target instant or sorcery card from that player's graveyard and put a page counter on
   // it" (Tasha, the Witch Queen): one target card in each opponent's graveyard (perOppSubs), the counter on the card exiled
   if (/^for each opponent, exile up to one target instant or sorcery card from that player's graveyard and put an? [a-z]+ counter on it$/.test(s)
@@ -227,6 +243,21 @@ function readWords(s, e, a, kind, def) {
   if ((e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim())) || /^for each opponent who (?:does|do|searches a library this way), /.test(s)) return { form: 'tempted' };
   if (e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && sub.length === 1 && sub0.op === 'pump' && sub0.pump) return { form: 'shares_type' };
   if ((m = /^for each colou?r, put a \+1\/\+1 counter on an? (\w+) you control of that colou?r$/.exec(s))) return { form: 'colour_counter', sub: m[1] };
+  // T222: "Then for each Rat you control, create a Wicked Role token attached to that Rat" (Twisted Sewer-Witch): the creatures of that
+  // kind you control as it resolves (the data's count filter), one Role each (effects.js runList; read/keyword.js roleSentence 'each')
+  if ((m = /^(?:then )?for each ([a-z]+) you control, create an? ([a-z]+) role token attached to that \1$/.exec(s)) && e.n && e.n.of && e.n.of.controller === 'you' && sub0 && sub0.op === 'create_token' && sub.slice(1).every(x => x && x.op === 'attach') && sub.length <= 2) {
+    for (const x of sub.slice(1)) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
+    return { form: 'roles_each', kind: m[2] }; }
+  // T222: "Exile two target creatures. For each of those creatures, its controller reveals cards from the top of their library until they
+  // reveal a creature card, puts that card onto the battlefield, then shuffles the rest into their library." (Divergent Transformations;
+  // Chaos Mutation: "for each creature exiled this way …, then puts the rest on the bottom of their library in a random order"): for the
+  // controller of each creature the exile before it removed (ctx.removedCtls), the reveal, the creature onto that player's battlefield,
+  // the rest (effects.js runList, form 'removed_ctl_reveal')
+  { const rm = /^for each (?:of those creatures|creature exiled this way), its controller reveals cards from the top of their library until they reveal a creature card, puts that card onto the battlefield, then (shuffles the rest into their library|puts the rest on the bottom of their library in a random order)$/.exec(s);
+    const L = (a && a.effects) || [], i = L.indexOf(e);
+    if (rm && i > 0 && L[i - 1] && L[i - 1].op === 'exile' && !/\bcontrolled by different players\b/i.test(String(L[i - 1].text || '')) /* (the exile does not hold that limit: Chaos Mutation stays unread) */ && sub.length >= 2 && sub0.op === 'reveal' && sub[1].op === 'play_from_zone' && (sub.length === 2 || (sub.length === 3 && sub[2].op === 'tuck'))) {
+      for (const x of sub) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, configurable: true, writable: true }); } catch (_) {} }
+      return { form: 'removed_ctl_reveal', rest: /^shuffles/.test(rm[1]) ? 'shuffle' : 'bottom' }; } }
   if (/^for each (?:creature|permanent) (?:exiled|destroyed|put into a graveyard|that died) this way, its controller creates\b/.test(s) && sub0 && sub0.op === 'create_token') return { form: 'removed_ctl_token' };
   // "Destroy all creatures target player controls. For each creature that died this way, that player creates two 1/1 …"
   // (Mogg Infestation): only the creatures that went to a graveyard count (700.4: died; a regenerated or indestructible one
@@ -249,6 +280,13 @@ function readWords(s, e, a, kind, def) {
   // "for each nonland card revealed this way" (Selvala): the count reads the earlier result (filter.js); nothing else may
   // "Target opponent loses 2 life for each creature card in their graveyard" (Liliana, Death Mage): that player's graveyard
   if ((m = /^target (opponent|player) (.+?) for each ((?:(?:non)?[a-z]+ )*?)cards? in their graveyard$/.exec(s)) && !ANAPHOR.test(m[2]) && sub.every(x => SAFE.has(x.op))) return { form: 'count', inGy: 'target', kinds: m[3].trim() ? m[3].trim().split(' ') : [] };
+  // T222: counts of opponents the amount part reads (read/amount.js): "investigate for each opponent who lost life this turn" (Teysa,
+  // Opulent Oligarch: the turn tally), "then for each opponent who has less life than you, create …" (Great Unclean One: counted as
+  // it resolves, after the loss before it)
+  if (/^opponents? who (?:lost life this turn|has less life than you)$/.test(noun) && !ANAPHOR.test(rest) && e.n && e.n.of) { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } if (r && !r.unread) return { form: 'count' }; }
+  // T222: "<name> gets +1/+1 until end of turn for each card looked at while scrying this way" (Celeborn the Wise, "whenever you
+  // scry"): the triggering scry's cards (read/amount.js scryN), the pump fixed once per card
+  if (/^card looked at while scrying this way$/.test(noun) && kind === 'triggered' && sub.length === 1 && sub0.op === 'pump' && a && a.trigger && /^whenever you scry\b/i.test(String(a.text || '').replace(/^[^—]*— /, ''))) return { form: 'count' };
   // "for each opponent who can't" (after "each opponent discards / sacrifices"): filter.js counts those who could not
   if (/^opponent who can'?t$/.test(noun) && !ANAPHOR.test(rest)) return { form: 'count' };
   // T6: "for each hatchling counter on it" (Eumidian Hatchery): the counters on the source itself, as it last existed (the
