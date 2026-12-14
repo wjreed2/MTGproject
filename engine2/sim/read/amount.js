@@ -706,7 +706,32 @@ function fam274(s) {
   // permanents of the noun are counted on resolution (filter.js quantity); no player chosen, or no longer legal: nothing
   if ((m = R('(.+?) target (opponent|player) controls').exec(s))) { const nn = ppNoun(m[1]); if (nn) return { what: 't274', k: 'tpPerms', nn, tp: m[2] }; }
   // '+1/+1 counters on Haldir' (the data's count words without 'for each'): moreFamily's named counters
-  return moreFamily(s);
+  return moreFamily(s) || fam308(s);
+}
+// T308: amounts of cards in real users' decks, read only where everything above leaves them unread (filter.js amount274):
+//   'its power plus its toughness', "that card's toughness": the object the step before took (refQty's own forms, effects.js)
+//   'the number of counters on that creature': on the permanent the step before took, as it last existed (608.2h)
+//   'the number of spells cast this turn' (every player's), 'cards with a cycling ability in your graveyard',
+//   '<noun> you control with base power and toughness N/N', 'colors among permanents you control and spells you've cast this turn'
+const REF_STAT = "(?:its|that (?:card|creature|permanent)'s) (power|toughness|mana value)";
+function fam308(s) {
+  let m;
+  if ((m = new RegExp('^' + REF_STAT + '(?: plus ' + REF_STAT + ')?$').exec(s))) return { what: 't274', k: 'refStat', stats: [m[1], m[2]].filter(Boolean).map(x => STAT[x]) };
+  if ((m = /^(?:for each|the number of) (?:([a-z]+|[+-]\d+\/[+-]\d+) )?counters? on that (?:creature|permanent)$/.exec(s))) return { what: 't274', k: 'thatCtrs', kind: m[1] || null };
+  if (/^(?:for each|the number of) spells? cast this turn$/.test(s)) return { what: 'castLog', all: true, t22: true };
+  if ((m = /^(?:for each|the number of) cards? with an? ([a-z]+) ability in your graveyard$/.exec(s))) return { what: 't274', k: 'kwGy', kw: m[1] };
+  if ((m = /^(?:for each|the number of) (.+?) you control with base power and toughness (\d+)\/(\d+)$/.exec(s))) { const nn = ppNoun(m[1]); if (nn) return { what: 't274', k: 'basePT2', nn, p: +m[2], t: +m[3] }; }
+  if (/^the number of colou?rs among permanents you control and spells you'?ve cast this turn$/.test(s)) return { what: 't274', k: 'colorsPermSpells' };
+  //   'for each creature type among creatures you control' (Valiant Changeling: amount274 crTypes), 'for each different mana
+  //   value among cards in your graveyard' (Oskar), 'each counter among players and permanents' (Lumbering Megasloth),
+  //   'the total power of the cards exiled this way' (Stitcher Geralf: the exile before it), 'total mana value of cards
+  //   milled this way' (Fateful Tempest: the mill before it)
+  if (/^for each creature type among creatures you control$/.test(s)) return { what: 't274', k: 'crTypes', except: null, changelingAll: true };
+  if ((m = /^for each different (mana value|power|toughness) among cards in your graveyard$/.exec(s))) return { what: 't274', k: 'gyDistinct', stat: STAT[m[1]] };
+  if (/^for each (?:each )?counter among (?:players and permanents|permanents and players)$/.test(s)) return { what: 't274', k: 'allCtrs' };
+  if ((m = /^the total (power|toughness|mana value) of the cards exiled this way$/.exec(s))) return { what: 'among', agg: 'total', stat: STAT[m[1]], among: 'exiledThisWay', t22: true };
+  if ((m = /^(?:the )?total (power|toughness|mana value) of (?:the )?cards milled this way$/.exec(s))) return { what: 't274', k: 'milledTotal', stat: STAT[m[1]] };
+  return null;
 }
 function moreRead(n) {
   let words = null;
@@ -720,6 +745,9 @@ function moreRead(n) {
     else if (!ty.length && of.controller === 'opp' && /^[a-z]+ counters?$/.test(txt)) words = 'for each ' + txt + ' your opponents have';
     else if (!ty.length && of.controller === 'opp' && /^whose /.test(txt)) words = 'for each opponent ' + txt;
     else if (!ty.length && !of.controller) words = /^(?:for each|the number of) /.test(txt) ? txt : 'for each ' + txt;
+    else if (!ty.length && of.controller === 'you' && of.zone === 'graveyard' && /^different (?:mana value|power|toughness) among cards$/.test(txt)) words = 'for each ' + txt + ' in your graveyard';   // T308 (Oskar)
+    else if (!ty.length && of.controller === 'you' && of.zone === 'graveyard' && /^cards with an? [a-z]+ ability$/.test(txt)) words = 'the number of ' + txt + ' in your graveyard';   // T308 (Zenith Flare)
+    else if (noun && of.controller === 'you' && /^base power and toughness \d+\/\d+$/.test(txt)) words = 'for each ' + noun + ' you control with ' + txt;   // T308 (Duskana)
     else return null;
   } else return null;
   const s = core(words);

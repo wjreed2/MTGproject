@@ -1,0 +1,642 @@
+{
+ "part": "amount",
+ "ops": [
+  "draw",
+  "lose_life",
+  "gain_life",
+  "damage",
+  "exile"
+ ],
+ "cards": "./fixtures/parts/t308-cards.json",
+ "rows": [
+  {
+   "card": "Phthisis",
+   "variation": "its power plus its toughness: the destroyed creature's controller (op) loses 6+4 = 10; the caster and the third seat lose nothing",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Phthisis",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "where": {
+      "op:Craw Wurm": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:life": "-0",
+      "op:life": "-10",
+      "op2:life": "-0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Sapling of Colfenor",
+   "variation": "that card's toughness / its power: the revealed creature card (Craw Wurm 6/4): gain 4, lose 6, into the hand",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Sapling of Colfenor"
+    },
+    {
+     "top": "me:Craw Wurm"
+    },
+    {
+     "mark": [
+      "me:life",
+      "me:hand",
+      "op:life"
+     ]
+    },
+    {
+     "fire": "me:Sapling of Colfenor"
+    },
+    {
+     "count": {
+      "me:life": "-2",
+      "me:hand": "+1",
+      "op:life": "-0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Rotfeaster Maggot",
+   "variation": "that card's toughness: the exiled creature card (Craw Wurm, toughness 4): gain 4",
+   "seats": 3,
+   "steps": [
+    {
+     "graveyard": "op:Craw Wurm"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Rotfeaster Maggot",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "where": {
+      "op:Craw Wurm": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+4",
+      "op:life": "-0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Parting Thoughts",
+   "variation": "the number of counters on that creature (as it last existed): 2 +1/+1 and 1 stun = 3: draw 3, lose 3",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Craw Wurm",
+     "counters": {
+      "+1/+1": 2,
+      "stun": 1
+     }
+    },
+    {
+     "mark": [
+      "me:life",
+      "me:hand",
+      "op:life",
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "me:Parting Thoughts",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "where": {
+      "op:Craw Wurm": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:life": "-3",
+      "me:hand": "+3",
+      "op:life": "-0",
+      "op:hand": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Sapling of Colfenor",
+   "variation": "the revealed card is not a creature card (Opt): no life gained or lost, it stays on top",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Sapling of Colfenor"
+    },
+    {
+     "top": "me:Opt"
+    },
+    {
+     "mark": [
+      "me:life",
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Sapling of Colfenor"
+    },
+    {
+     "count": {
+      "me:life": "+0",
+      "me:hand": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Parting Thoughts",
+   "variation": "the destroyed creature had no counters: X = 0, nothing drawn or lost",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "mark": [
+      "me:life",
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Parting Thoughts",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "where": {
+      "op:Craw Wurm": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:life": "-0",
+      "me:hand": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Magus of the Mind",
+   "variation": "one plus the number of spells cast this turn by every player: op cast Opt, me cast Divination -> exile the top 3",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Magus of the Mind"
+    },
+    {
+     "cast": "op:Opt",
+     "offTurn": true
+    },
+    {
+     "cast": "me:Divination"
+    },
+    {
+     "mark": [
+      "me:exile",
+      "op:exile"
+     ]
+    },
+    {
+     "activate": "me:Magus of the Mind"
+    },
+    {
+     "count": {
+      "me:exile": "+3",
+      "op:exile": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Magus of the Mind",
+   "variation": "no spell cast this turn: one plus 0 -> exile the top 1",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Magus of the Mind"
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "activate": "me:Magus of the Mind"
+    },
+    {
+     "count": {
+      "me:exile": "+1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Zenith Flare",
+   "variation": "cards with a cycling ability in your graveyard (cycling, basic landcycling: Drannith Healer, Ash Barrens; not Hill Giant, not op's Krosan Tusker): 2 damage to op, gain 2",
+   "seats": 3,
+   "steps": [
+    {
+     "graveyard": [
+      "me:Drannith Healer",
+      "me:Ash Barrens",
+      "me:Hill Giant",
+      "op:Krosan Tusker"
+     ]
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Zenith Flare",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:life": "+2",
+      "op:life": "-2",
+      "op2:life": "-0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Duskana, the Rage Mother",
+   "variation": "creatures you control with BASE power and toughness 2/2: Grizzly Bears with a +1/+1 counter counts, Duskana and Hill Giant with two -1/-1 counters (now 1/1) do not, op's Grizzly Bears does not -> draw 1",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Grizzly Bears",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "-1/-1": 2
+     }
+    },
+    {
+     "put": "op:Grizzly Bears"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "me:Duskana, the Rage Mother"
+    },
+    {
+     "count": {
+      "me:hand": "+1",
+      "op:hand": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "First Family",
+   "variation": "colors among permanents you control (Llanowar Elves: G; Hill Giant: R) and spells you've cast this turn (Divination: U; First Family itself: G, U) -> 3: draw 3, gain 3; the opponents draw and gain nothing",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Divination"
+    },
+    {
+     "mark": [
+      "me:library",
+      "me:life",
+      "op:hand",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:First Family"
+    },
+    {
+     "count": {
+      "me:library": "-3",
+      "me:life": "+3",
+      "op:hand": "+0",
+      "op:life": "-0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "First Family",
+   "variation": "nothing else: only First Family itself (green, blue) -> 2",
+   "seats": 3,
+   "steps": [
+    {
+     "mark": [
+      "me:hand",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:First Family"
+    },
+    {
+     "count": {
+      "me:hand": "+2",
+      "me:life": "+2"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Duskana, the Rage Mother",
+   "variation": "the attack trigger's filter is BASE power and toughness 2/2 as well: Grizzly Bears with a +1/+1 counter (3/3) gets +3/+3, Elite Vanguard pumped to 2/2? no: Hill Giant with a -1/-1 counter (2/2 now, base 3/3) does not",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Duskana, the Rage Mother"
+    },
+    {
+     "put": "me:Grizzly Bears",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "-1/-1": 1
+     }
+    },
+    {
+     "combat": {
+      "me:Grizzly Bears": "op",
+      "me:Hill Giant": "op"
+     }
+    },
+    {
+     "expect": {
+      "Grizzly Bears got +3/+3 (6/6), Hill Giant did not (2/2)": "duskPump"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Valiant Changeling",
+   "variation": "{1} less for each creature type among creatures you control: Grizzly Bears (Bear), Llanowar Elves (Elf Druid) -> 3 less: {2}{W}{W}; op's Silvercoat Lion (Cat) not counted",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Silvercoat Lion"
+    },
+    {
+     "expect": {
+      "Valiant Changeling costs {2}{W}{W}": "costIs"
+     },
+     "of": "me:Valiant Changeling",
+     "want": "2WW"
+    }
+   ]
+  },
+  {
+   "card": "Valiant Changeling",
+   "variation": "a changeling you control is every creature type: the reduction is capped at {5} -> {W}{W}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Changeling Outcast"
+    },
+    {
+     "expect": {
+      "Valiant Changeling costs {W}{W}": "costIs"
+     },
+     "of": "me:Valiant Changeling",
+     "want": "0WW"
+    }
+   ]
+  },
+  {
+   "card": "Oskar, Rubbish Reclaimer",
+   "variation": "{1} less for each different mana value among cards in your graveyard: Llanowar Elves 1, Elvish Mystic 1, Hill Giant 4, Forest 0 -> 3 values: {U}{B}; op's graveyard not counted",
+   "seats": 3,
+   "steps": [
+    {
+     "graveyard": [
+      "me:Llanowar Elves",
+      "me:Elvish Mystic",
+      "me:Hill Giant",
+      "me:Forest",
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "expect": {
+      "Oskar costs {U}{B}": "costIs"
+     },
+     "of": "me:Oskar, Rubbish Reclaimer",
+     "want": "0UB"
+    }
+   ]
+  },
+  {
+   "card": "Lumbering Megasloth",
+   "variation": "{1} less for each counter among players and permanents: 2 +1/+1 on op's Craw Wurm, 1 stun on my Hill Giant, 3 poison on op2, 2 energy on me -> 8 less: {2}{G}{G}",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Craw Wurm",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "stun": 1
+     }
+    },
+    {
+     "run": "poison3op2"
+    },
+    {
+     "energy": {
+      "me": 2
+     }
+    },
+    {
+     "expect": {
+      "Lumbering Megasloth costs {2}{G}{G}": "costIs"
+     },
+     "of": "me:Lumbering Megasloth",
+     "want": "2GG"
+    }
+   ]
+  },
+  {
+   "card": "Stitcher Geralf",
+   "variation": "the total power of the cards exiled this way: each player mills three, two creature cards exiled (Craw Wurm 6, Hill Giant 3) -> a 9/9 Zombie",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Stitcher Geralf"
+    },
+    {
+     "top": [
+      "me:Craw Wurm",
+      "me:Forest",
+      "me:Island"
+     ]
+    },
+    {
+     "top": [
+      "op:Hill Giant",
+      "op:Forest",
+      "op:Island"
+     ]
+    },
+    {
+     "top": [
+      "op2:Forest",
+      "op2:Island",
+      "op2:Swamp"
+     ]
+    },
+    {
+     "activate": "me:Stitcher Geralf",
+     "aims": [
+      "me:Craw Wurm",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "me:Craw Wurm": "exile",
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "expect": {
+      "a 9/9 Zombie token": "zombie99"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Fateful Tempest",
+   "variation": "council's dilemma: three past votes -> mill 3 (Craw Wurm 6, Hill Giant 4, Forest 0) -> 10 damage to each opponent, none to me",
+   "seats": 3,
+   "steps": [
+    {
+     "top": [
+      "me:Craw Wurm",
+      "me:Hill Giant",
+      "me:Forest"
+     ]
+    },
+    {
+     "run": "votePast"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Fateful Tempest"
+    },
+    {
+     "count": {
+      "me:life": "-0",
+      "op:life": "-10",
+      "op2:life": "-10"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  }
+ ]
+}

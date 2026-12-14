@@ -8545,9 +8545,11 @@ function exileBy(g, e, ctx, rd) {
       const ff = Object.assign({}, f || {}, { zone: null, controller: null, all: null }, rd.ownQual && 'qual' in rd ? { text: rd.qual } : {});
       if (rd.whose === 'milled') {   // T240: one of the cards the mill before it took, from any player's graveyard
         const cands = [].concat(ctx.milled || []).filter(o => o && o.zone === 'graveyard' && F.matches(o.home || g, ff, o, ctx.src));
-        const pick = cands.length ? (g.pilot.chooseExileFromGraveyard(g, cands, 1) || []).filter(o => cands.includes(o)).slice(0, 1) : [];
+        const n = Math.max(1, F.quantity(g, e.n, ctx, 1) || 1);   // (T308: "up to two creature cards put into graveyards this way", Stitcher Geralf)
+        const pick = cands.length ? (g.pilot.chooseExileFromGraveyard(g, cands, n) || []).filter(o => cands.includes(o)).slice(0, n) : [];
         for (const o of pick) { exileCard(o.home || g, o, rd); g.note(`    exile ${o.def.name} from ${(o.home || g).name}'s graveyard`); }
         ctx.last = pick.filter(o => o.zone === 'exile');
+        if (ctx.last.length) ctx.exiled = (ctx.exiled || []).concat(ctx.last);   // T308: "the cards exiled this way" after it
         return ctx.last.length > 0;
       }
       if (rd.whose === 'you') {
@@ -10815,7 +10817,10 @@ function lifeAmount(g, e, ctx, rd, s) {
   if (rd.cap === 'victim') return ctx.dealtCapN || 0;   // T162: Drain Life: the damage dealt, each recipient's part capped (dealOne)
   // "…equal to the number of creatures they controlled that were destroyed this way" (Deadly Tempest): each player's own count
   if (e.n && e.n.kind === 'destroyed_way' && e.n.perPlayer) return F.quantity(g, e.n, Object.assign(Object.create(ctx), { diedFor: lifeGame(g, s) }), 0) || 0;
-  let n = ctx.removed && !ctx.trigger ? refQty(e, ctx) : null;     // "Its controller gains life equal to its power" (Swords): as it last existed
+  // T308: also after a reveal, "it" is the card revealed (Sapling of Colfenor: "If it's a creature card, … lose life equal to its
+  // power" lost the Sapling's own power)
+  const revIt = !!(ctx.last && ctx.last[0] && Array.isArray(ctx.revealedWay) && ctx.revealedWay.includes(ctx.last[0]) && ctx.last[0] !== ctx.src);
+  let n = (ctx.removed && !ctx.trigger) || revIt ? refQty(e, ctx) : null;     // "Its controller gains life equal to its power" (Swords): as it last existed
   // P35d: "each opponent loses life equal to the life they lost this turn": that seat's own count
   if (n == null && !ctx.tpNow && s && e.n && typeof e.n === 'object') { const ra = require('./read/amount').read(e.n); const r0 = ra && ra.base ? require('./read/amount').read({ kind: 'variable', formula: ra.base }) : ra; if (r0 && ((r0.count === 'turn' && r0.whose === 'player') || r0.perPlayer)) n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: s === g ? { self: true } : { opp: s } }), 1); }
   if (n == null) n = F.quantity(g, e.n, ctx, 1);
