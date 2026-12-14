@@ -317,7 +317,7 @@ function thisWayGaps(def, F) {
   const { tokenDef } = require('../engine2/sim/cards');
   const card = (td, zone) => { let d = null; try { d = tokenDef(td); } catch (_) { return null; } return { def: d, zone, id: -2, counters: {}, owner: p, controller: p, home: p }; };
   const objs = [card({ name: 'Bear', types: 'Creature — Bear', pt: '2/2', colors: ['G'] }, 'graveyard'), card({ name: 'Forest', types: 'Basic Land — Forest' }, 'graveyard'), card({ name: 'Bolt', types: 'Instant', colors: ['R'] }, 'graveyard')].filter(Boolean);
-  const FIELDS = ['died', 'milled', 'discarded', 'exiled', 'removedAll', 'sacrificedAll', 'revealed', 'dealtTo', 'counteredAb'];
+  const FIELDS = ['died', 'milled', 'discarded', 'exiled', 'removedAll', 'sacrificedAll', 'revealed', 'dealtTo', 'counteredAb', 'enteredWay'];   // (T249: enteredWay, the return's "with counters" record: effects.js withCountersOf, Recommission)
   const bag = only => { const b = {}; for (const f of FIELDS) if (!only || only.includes(f)) b[f] = f === 'dealtTo' ? objs.concat([p]) : objs.slice(); if (!only || only.includes('sacrificed')) b.sacrificed = objs[0]; return b; };
   const ask = (c, a, extra) => { const src = { def, zone: 'battlefield', id: -1, counters: {}, owner: p, controller: p, home: p };
     const gs = p.table ? p.table.games : [p], saved = gs.map(x => x.skip); let skipped = false; for (const x of gs) x.skip = function () { skipped = true; };
@@ -658,7 +658,10 @@ function qtyGaps(def) {
     // the event's; the probe gives it one, the controller)
     // (T194: also read/amount.js cmdMv "a commander they own": effects.js drawCount gives it each seat as tpNow)
     let pp = null; try { pp = RAM.read(q); } catch (_) { pp = null; }
-    return F.quantity(g, q, Object.assign({ src: obj, x: 1, amount: 1, evt: { amount: 1, obj }, discarded: [], removedAll: [], died: [], activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '' }, pp && pp.perPlayer && (pp.count === 'pp' || pp.what === 'cmdMv') ? { tpNow: { self: true } } : {}), null); });
+    // (T251: an activated ability that sacrifices as its cost has the permanent it sacrificed in play, Game#activate ctx.sacrificed:
+    // "the sacrificed creature's toughness" (Geralf, Visionary Stitcher; Ooze Garden); the probe gives it a stand-in, the source)
+    const sacCost = a.kind === 'activated' && a.cost && a.cost.sacrifice ? { sacrificed: obj } : {};
+    return F.quantity(g, q, Object.assign({ src: obj, x: 1, amount: 1, evt: { amount: 1, obj }, discarded: [], removedAll: [], died: [], activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '' }, sacCost, pp && pp.perPlayer && (pp.count === 'pp' || pp.what === 'cmdMv') ? { tpNow: { self: true } } : {}), null); });
   const seen = new Set();
   const hit = (q, a, what) => { const k = what + '|' + JSON.stringify(q); if (seen.has(k)) return; seen.add(k); if (ask(q, a)) out.push({ part: 'words:quantity', reason: what }); };
   // D15 (DET5, D4d audit: Hellhole Rats "that card's mana value", ctx.discarded an array read as a card): an amount whose

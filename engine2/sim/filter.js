@@ -677,6 +677,9 @@ function controlClause(g, clause, src, not) {
         else if (w === 'nontoken') preds.push(o => !o.isToken);
         else if (w === 'attacking') preds.push(o => !!o.attacking);
         else if (w === 'untapped') preds.push(o => !o.tapped);
+        // T249: "five or more modified creatures" (Remnant of the Rising Star): a counter on it, or an Equipment / Aura its
+        // controller controls attached to it (700.9), as the filter words' "modified" above
+        else if (w === 'modified') preds.push(o => (!!o.counters && Object.values(o.counters).some(v => v > 0)) || (o.home || g).bf.some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura)));
         else if (w === 'enchanted' || w === 'equipped') { const aura = w === 'enchanted'; preds.push(o => (g.table ? g.table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && (aura ? x.def.isAura : x.def.isEquipment)))); }   // P33g (Concord with the Kami)
         else if (/^\d+\/\d+$/.test(w)) { const [pp, tt] = w.split('/').map(Number); preds.push(o => g.isCreature(o) && g.chars(o).power === pp && g.chars(o).toughness === tt); }   // P44d: Lovestruck Beast "a 1/1 creature"
         else if (CARD_TYPES.has(sing)) preds.push(sing === 'permanent' ? () => true : sing === 'token' ? o => !!o.isToken : sing === 'creature' ? o => g.isCreature(o) : o => o.def.types.has(sing));

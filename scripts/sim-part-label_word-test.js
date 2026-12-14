@@ -58,9 +58,9 @@ console.log('reader: which words are labels, and whether the lines under them ar
   // T69: a vote read whole, on a card the lock still holds back for another part: Selvala's reveal "until you reveal a creature
   // card for each wild vote" is words:reveal
   { const d = defOf("Selvala's Stampede"); check("Selvala's Stampede: the vote is read, the reveal is words:reveal (the lock, T69)", L.partsOf(d).has('keyword:label word') && L.partsOf(d).has('words:reveal'), [...L.partsOf(d)]); }
-  // a label line that is read, on a card the lock still holds back for another part: Clamavus's amount is filed as a condition
-  // ('for each +1/+1 counter on it'); Game#_chars cannot answer it (it records 'static condition') and pumps nothing
-  { const d = defOf('Clamavus'); check('Clamavus: the label is read, the static condition is words:condition (the lock, T4)', L.partsOf(d).has('keyword:label word') && L.partsOf(d).has('words:condition'), [...L.partsOf(d)]); }
+  // a label line that is read: Clamavus's amount the data filed as a condition ('for each +1/+1 counter on it') is the pump's
+  // own amount since T249 (cards.js; counted on each creature: sim-part-t249-test.js plays it), so no part holds it back
+  { const d = defOf('Clamavus'); check('Clamavus: the label is read, no words:condition left (T249)', L.partsOf(d).has('keyword:label word') && !L.partsOf(d).has('words:condition') && !d.statics.some(r => (r.a.effects || []).some(e => e.op === 'pump' && e.condition)), [...L.partsOf(d)]); }
   // synthetic lines: a word printed on its own line too is not a label; a label line with no record is unread
   const mk = (text, kws, more) => Object.assign({ name: 'Test Card', text, keywords: new Map(kws.map(k => [k, null])), triggers: [], statics: [], activated: [], abilities: [], restrictions: [] }, more || {});
   check('a word printed alone on a line ("Rage") is not a label', AW.labelOf(mk('Rage\nRage — Whenever this creature attacks, draw a card.', ['rage']), 'rage') === false);
