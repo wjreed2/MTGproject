@@ -168,7 +168,18 @@ function classify(e, rd, w0, at, def, a, own) {
     const r = set('power_floor', { below: true, yours: true }); if (e.condition && /^power less than that creature'?s power$/i.test(String(e.condition.text || '').trim())) r.condRead = true; return r;
   }
   // a replacement's "instead" is the replacement part's (rules.js), not a destroy that runs
-  if (a && a.kind === 'replacement') return unread('replacement: ' + w);
+  // T278: the destroy of a clone's quoted exception ability ('enter as a copy of …, except it has "{U}{B}, {T}: Destroy target
+  // creature with the same name as this creature."', Evil Twin; '"When this creature enters, destroy up to one other target
+  // creature with the same name as this creature."', Callidus Assassin): the copy's own ability (707.9b; effects.js exceptDef
+  // builds it from the clone's except.abilities), read as that ability's words, not the replacement's
+  if (a && a.kind === 'replacement') {
+    const ga = (a.effects || []).find(x => x && x.op === 'grant_ability' && (x.sub || []).length === 1 && x.sub[0] === e);
+    const q = ga && lc(ga.text).replace(/\.$/, '').trim(), cl = (a.effects || []).find(x => x && x.op === 'clone');
+    const ex = cl && cl.rd && cl.rd.except, nq = t => lc(t).replace(/[.\s]+$/, '').replace(/\s+/g, ' ').trim();
+    const body = q && (ex && (ex.abilities || []).some(t => nq(t) === nq(q))) && /\bas a copy of\b[^"]*\bexcept\b[^"]*\bit has "/.test(at)
+      ? q.replace(/^(?:\{[^}]+\}(?:, ?)?)+(?:, \{t\})?: /, '').replace(/^when this creature enters, /, '') : null;
+    if (!body || !/^destroy (?:up to one other |another )?target creature with the same name as this creature$/.test(body)) return unread('replacement: ' + w);
+    w = body.replace(/ with the same name as this creature$/, ''); rd.quoted = true; rd.upTo = /\bup to one\b/.test(w); rd.n = 1; }
   // a lead-in the flow reads ("if you do, …", "when you do, …", "then …"), and a condition the data holds as the effect's
   // condition ("if this spell was kicked, destroy all lands instead": runList replaces the effect before it, 608.2c)
   w = w.replace(/^(?:if you do|when you do|then),? /, '');
