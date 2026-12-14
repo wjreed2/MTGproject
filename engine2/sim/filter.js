@@ -781,7 +781,7 @@ function quantity(g, n, ctx, dflt) {
   else if (it && it.count === 'tpPerms') { const p = ctx && ctx.tpPick && ctx.tpPick.get(n), h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game); const of = n.of || {};   // T22: "the number of creatures target player controls" (Will of the Mardu: effects.js handCountKey)
     const f2 = Object.assign({}, of, { controller: null, all: null, text: null }); v = !h || (p.opp && h.playerHexproof && h.playerHexproof()) ? 0 : h.bf.filter(o => matches(h, f2, o, ctx && ctx.src)).length; }   // (the filter's other words: "tapped creature", Scroll of Isildur)
   else if (it && it.what === 'carry' && it.t6) v = carried(ctx);   // T6: 'that many' filed as a count (Elder Brain)
-  else if (it && it.what === 'carry' && it.step === 'counters_removed') v = ctx && ctx.removedCounters != null ? ctx.removedCounters : null;
+  else if (rda.what === 'carry' && rda.step === 'counters_removed') v = ctx && ctx.removedCounters != null ? ctx.removedCounters : null;   // (T263: with a wrapper too, "an additional {B} for each …" plus 1)
   else if ((v = ownAmount(g, rda.base ? require('./read/amount').read({ kind: 'variable', formula: rda.base }) : rda, ctx)) !== undefined) { /* worked out from the fields */ }
   else if (rda.base === 'x') v = ctx && ctx.x != null ? ctx.x : ctx && ctx.src && ctx.src.paidX != null ? ctx.src.paidX : null;   // "half X", "twice X": X as paid
   else v = quantity0(g, rda.base ?Object.assign({}, n, { kind: 'variable', formula: rda.base }) : n, ctx, rda.base ? null : dflt);   // the wrapped words alone
@@ -1073,9 +1073,10 @@ function ownAmount(g, r, ctx) {
     return r.agg === 'total' ? vals.reduce((a, b) => a + Math.max(0, b), 0) : vals.length ? (r.agg === 'least' ? Math.min(...vals) : Math.max(0, ...vals)) : 0;
   }
   if (r.what === 'among' && require('./read/amount').AMONG.test(r.among)) {
-    const m = /^(other )?(.+?) you control$/.exec(r.among); const objs = phraseObjs(g, m[2], src);
+    const m = /^(other )?(.+?) you control( that entered (?:the battlefield )?this turn)?$/.exec(r.among); const objs = phraseObjs(g, m[2], src);
     if (!objs) return undefined;                                         // words the phrase reader does not know: the older branches ("non-Human creatures")
-    const vals = objs.filter(o => !(m[1] && o === src)).map(o => r.stat === 'mv' ? (o.def.mv || 0) : g.isCreature(o) ? g.chars(o)[r.stat] : null).filter(x => x != null);
+    const tid = g.table ? g.table.turnId() : g.turnKey;                  // T263: 'that entered this turn' (Alena): entered during this turn, whoever's it is
+    const vals = objs.filter(o => !(m[1] && o === src) && (!m[3] || o.enteredTid === tid)).map(o => r.stat === 'mv' ? (o.def.mv || 0) : g.isCreature(o) ? g.chars(o)[r.stat] : null).filter(x => x != null);
     return r.agg === 'total' ? vals.reduce((a, b) => a + Math.max(0, b), 0) : vals.length ? (r.agg === 'least' ? Math.min(...vals) : Math.max(...vals)) : 0;
   }
   return undefined;
@@ -1094,6 +1095,7 @@ function ppFits(h, o, nn, src) {
     if (w === 'nontoken') return !o.isToken;
     if (w === 'basic') return o.def.supertypes.has('basic');
     if (w === 'nonbasic') return !o.def.supertypes.has('basic');
+    if (w === 'monocolored') return (o.def.colors || []).filter(c => 'WUBRG'.includes(c)).length === 1;   // T263: exactly one colour (105.2a; Tarnation Vista)
     if (w === 'legendary') return !!o.def.isLegendary;
     if (w === 'nonlegendary') return !o.def.isLegendary;
     if (w === 'tapped') return !!o.tapped;

@@ -4772,6 +4772,37 @@ class Game {
    * "Remove a charge counter from this land", "Tap an untapped creature you control", "Tap two untapped
    * Foods you control". Returns a payer, false when it cannot be paid now, null when unreadable.
    */
+  /**
+   * T263: a mana ability whose amount is set by the choice its cost makes (605.1a: still a mana ability; 602.2b: the choice is made
+   * as the cost is paid): "Remove any number of charge / storage counters …: Add … for each counter removed this way" (the Mana
+   * Batteries, Mage-Ring Network) and "Exile a creature you control: Add X …, where X is 1 plus the exiled creature's mana value"
+   * (Food Chain). A list of choices { ctx, extra, what } (Game#sources makes an option of each, the planner tries the least first;
+   * the person names one, legal.js tapForMana), false when none can be paid now, null when this is not such a cost.
+   */
+  manaVary(obj, cost, rec) {
+    const rd = RA.read(rec.a, obj.def);
+    if (rd.unread || rd.t.onceTurn) return null;
+    const need = manaNeeds(rec.a), parts = (rd.parts || []).filter(p => p.k !== 'none');
+    if (rd.counter && rd.counter.any && !rd.counter.x && !rd.counter.from && !rd.counter.energy && !parts.length && need.has('counters_removed') && rd.counter.kind) {
+      const kind = rd.counter.kind, have = Math.min(MAX_MANA_PER_SOURCE, ((obj.counters || {})[kind] || 0)), out = [];
+      for (let k = 0; k <= have; k++) out.push({ ctx: { removedCounters: k }, what: k + ' ' + kind + ' counter' + (k === 1 ? '' : 's'),
+        extra: () => { const m = Math.min(k, (obj.counters || {})[kind] || 0); if (m) { obj.counters[kind] -= m; this.dirty(); this.note(`    ${obj.def.name}: removes ${m} ${kind} counter${m === 1 ? '' : 's'} for mana`); } } });
+      return out;
+    }
+    if (!rd.counter && parts.length === 1 && parts[0].k === 'exile_own' && parts[0].n === 1 && need.has('exiledWay')) {
+      const p = parts[0], cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || this) === this && RA.fits(this, F, p.f, o) && (!p.another || o !== obj) && (this.isHuman || (o !== obj && !o.isCommander)));
+      if (!cands.length) return false;
+      return this.varyBy(obj, cands, o => ({ exiledWay: [o] }), o => { if (o.zone === 'battlefield') { this.note(`    ${obj.def.name}: exiles ${o.def.name} for mana`); this.move(o, 'exile'); } else this.skip(obj.def.name, 'mana ability: ' + o.def.name + ' is gone'); });
+    }
+    return null;
+  }
+  /** T263: one choice per mana value among `cands` (the AI's: the least worth of each; Game#sources tries the smallest first). */
+  varyBy(obj, cands, ctxOf, pay) {
+    const by = new Map();
+    const worth = o => (o.isToken ? -1 : 0) + (o.def.manaAbilities.length ? 3 : 0) + (o.isCommander ? 50 : 0);
+    for (const o of cands) { const k = o.def.mv || 0, b = by.get(k); if (!b || worth(o) < worth(b)) by.set(k, o); }
+    return [...by.keys()].sort((a, b) => a - b).slice(0, 12).map(k => { const o = by.get(k); return { ctx: ctxOf(o), what: o.def.name, obj: o, extra: () => pay(o) }; });
+  }
   manaExtra(obj, cost, rec) {
     const rd = RA.read(rec.a, obj.def);
     if (rd.unread) return null;
@@ -5065,7 +5096,15 @@ class Game {
         // "{1}, {T}: Add {B}{R}" (Signets) is a source with an input; anything stranger is left unused.
         // Removing counters or tapping other untapped permanents is paid when the mana is used (`extra`).
         let extra = null;
+        // T263: an amount the cost's own choice sets (manaVary: "Remove any number of charge counters … for each counter removed this
+        // way", "Exile a creature you control: … the exiled creature's mana value"): one option per choice, each paying its own choice
+        let vary = null;
         if (cost.other || cost.remove_counter) {
+          vary = this.manaVary(obj, cost, rec);
+          if (vary === false) continue;
+          if (vary) extra = vary[0].extra;
+        }
+        if (!vary && (cost.other || cost.remove_counter)) {
           extra = this.manaExtra(obj, cost, rec);
           if (extra === false) continue;
           if (!extra) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
@@ -5104,7 +5143,10 @@ class Game {
           const fod = () => this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(this, Object.assign({}, sac, { controller: null }), o, obj) && (this.isHuman || (o !== obj && !o.isCommander)));
           if (!fod().length) continue;
           const kind = String(sac.text || [].concat(sac.sub || [], sac.types || []).join(' ')).replace(/^an? /i, '');
-          extra = () => { const cs = fod(); const [o] = cs.length ? this.pilot.chooseSacrifice(this, cs, 1, obj) || [] : []; if (o) { this.note(`    ${d.name}: sacrifices ${o.def.name}`); this.sacrifice(o); } else this.skip(d.name, 'mana ability: no ' + kind + ' left to sacrifice'); };
+          // T263: "Add an amount of {B} equal to the sacrificed artifact's mana value" (Priest of Yawgmoth): one option per mana value
+          // among the permanents it may sacrifice, each sacrificing its own (ctx.sacrificed)
+          if (manaNeeds(rec.a).has('sacrificed')) { vary = this.varyBy(obj, fod(), o => ({ sacrificed: o }), o => { if (o.zone === 'battlefield') { this.note(`    ${d.name}: sacrifices ${o.def.name}`); this.sacrifice(o); } else this.skip(d.name, 'mana ability: ' + o.def.name + ' is gone'); }); extra = vary[0].extra; sac = null; }
+          else extra = () => { const cs = fod(); const [o] = cs.length ? this.pilot.chooseSacrifice(this, cs, 1, obj) || [] : []; if (o) { this.note(`    ${d.name}: sacrifices ${o.def.name}`); this.sacrifice(o); } else this.skip(d.name, 'mana ability: no ' + kind + ' left to sacrifice'); };
           sac = null;
         }
         // "{0}: Add X mana … Activate only during your turn and only once each turn." (Vivi Ornitier): no tap, once a turn.
@@ -5118,6 +5160,8 @@ class Game {
         if (!cost.tap && !sac && !extra) { if (!d.isLand) { this.skip(d.name, 'mana ability with no tap cost (unused)'); continue; } }
         if ((cost.tap || (!extra && !sac)) && !this.canTapForCost(obj)) continue;   // ("Sacrifice this land: Add {B}" with no {T}, Rain of Filth: tapped or not)
         const rm = RM.ability(rec.a) || {};
+        for (const vv of vary || [null]) {
+        if (vv) extra = vv.extra;
         let units = [];
         let ok = true, only = rm.only ? spendOnly(rm.only, obj) : null, pain = 0, oneCol = false, perColour = null; const hurts = []; let modeAlts = null;
         if (rm.only && rm.only.unread) this.skip(d.name, 'spend restriction not read: ' + rm.only.unread);
@@ -5161,7 +5205,7 @@ class Game {
           // damage is not paid here.
           if (e.op === 'lose_life' && RM.painDamage(e, rec.a)) e = RM.painDamage(e, rec.a);   // T241: "This land deals 1 damage to you" filed as lose_life (Cabal Pit)
           if (e.op !== 'add_mana') { if (e.op === 'damage') { hurts.push(e); if (e.rd ? e.rd.to === 'you' : e.target && e.target.who === 'you') pain += F.quantity(this, e.n, { src: obj }, 0) || 0; } continue; }
-          const ctx = { src: obj };
+          const ctx = Object.assign({ src: obj }, vv && vv.ctx);
           // "If this creature has a +1/+1 counter on it, add three mana of that type instead" (Incubation Druid): a later add
           // with a condition replaces (rd.instead) or adds to what came before; a false one is passed over.
           if (e.condition && !(e.rd && e.rd.condRead)) { const r = F.condition(this, e.condition, ctx); if (r !== true) { if (r === null) this.skip(d.name, 'mana condition: ' + e.condition.text); if (r === false && units.length) continue; ok = false; break; } }
@@ -5193,10 +5237,11 @@ class Game {
         if (units.length <= input + inputPips.length && rm.rider && !rm.grant) continue;
         if (rm.unreadRider) this.skip(d.name, 'mana ability: ' + rm.unreadRider);
         if (rm.noGeneric) units = units.map(u => (u.includes(M.NO_GENERIC) ? u : u + M.NO_GENERIC));   // T40 (read/add_mana.js rd.noGeneric)
-        const opt0 = { units, filter: units.length <= input + inputPips.length, sac: !!sac, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, grant: rm.grant || null, extra: extra || null, noTap: !!extra && !cost.tap, freeze: !!rm.freeze, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null };
+        const opt0 = { units, filter: units.length <= input + inputPips.length, sac: !!sac, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, grant: rm.grant || null, extra: extra || null, noTap: !!extra && !cost.tap, freeze: !!rm.freeze, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null, vary: vv ? rec : null, varyWhat: vv ? vv.what : null };
         options.push(opt0);
         if (modeAlts) for (const u of modeAlts.rest) options.push(Object.assign({}, opt0, { units: units.slice(0, modeAlts.at).concat(u, units.slice(modeAlts.at + modeAlts.k)) }));
         if (sac) oneShot = true;
+        }
       }
       if (!options.length) continue;
       { const ml = manaLifeOf(d);   // T45: "Mana abilities of this land cost an additional 1 life to activate" (Thran Portal)
@@ -5221,7 +5266,7 @@ class Game {
           // A land that taps for one mana with no strings is kept simple; the filter ability is used only when it nets more.
           // (P9c) ties: the ability that costs nothing more (no sacrifice, no counter or energy paid) first
           const more = o => (o.sac ? 2 : 0) + (o.extra ? 1 : 0);
-          raw = pick = opts.slice().sort((a, b) => net(b) - net(a) || a.life - b.life || (a.input + (a.inputPips || []).length) - (b.input + (b.inputPips || []).length) || more(a) - more(b))[0];
+          raw = pick = opts.slice().sort((a, b) => (a.vary ? 1 : 0) - (b.vary ? 1 : 0) || (a.vary && b.vary ? net(a) - net(b) : 0) || a.life - b.life || (a.input + (a.inputPips || []).length) - (b.input + (b.inputPips || []).length) || more(a) - more(b))[0];
         }
         if (rules.lantern && d.isLand && pick.units.length === 1) pick = { units: [RM.ANY], input: pick.input, inputPips: pick.inputPips, life: pick.life, pain: pick.pain, hurts: pick.hurts };
         // Tapped for mana: Mana Reflection / Nyxbloom multiply what it makes; Utopia Sprawl, Mirari's Wake, Mana Flare… add theirs.
@@ -5253,6 +5298,8 @@ class Game {
         // with its own costs (life, a counter, a sacrifice: oneShot) and riders. The person names one by its colour
         // (legal.js tapForMana) or by its ability.
         if (!noAlts) { const alts = every.filter(o => (raw ? o !== raw : o.filter)).map(o => choose([o], true)).filter(Boolean); if (alts.length) entry.alts = alts; }
+        if (pick.varyWhat) entry.varyWhat = pick.varyWhat;   // T263: the choice its cost makes (legal.js names it)
+        { const vs = every.filter(o => o.vary); if (vs.length > 1) entry.varyMax = Math.max(...vs.map(o => o.units.length - (o.input || 0) - (o.inputPips || []).length)); }   // T263 (Game#available)
         return entry;
       };
       // T238: a land's mana replaced (read/restriction.js land_mana: Damping Sphere's {C} for two or more, Contamination's {B}):
@@ -5267,7 +5314,8 @@ class Game {
       const free = choose(options.filter(o => !o.only)), limited = options.filter(o => o.only);
       if (!limited.length) { out.push(free); continue; }
       const entry = free || { id: obj.id, obj, units: [], input: 0, inputPips: [], life: 0, oneShot: false };
-      entry.limited = limited.map(o => ({ only: o.only, pick: choose((free ? options.filter(x => !x.only) : []).concat([o])), own: choose([o], true) }));   // T122 own: that ability alone (tapped into the pool by the person: legal.js tapForMana)
+      // (T263: a varying ability's choices with one restriction are planned together: the first is tried, the others are its alts)
+      entry.limited = limited.map(o => ({ only: o.only, pick: choose((free ? options.filter(x => !x.only) : []).concat(o.vary ? limited.filter(x => x.vary === o.vary) : [o])), own: choose([o], true) }));   // T122 own: that ability alone (tapped into the pool by the person: legal.js tapForMana)
       out.push(entry);
     }
     // (P11b) "Exile this card from your hand: Add {R}" (Simian Spirit Guide, read/activated.js rd.handExile): a mana ability that
@@ -5308,7 +5356,7 @@ class Game {
   poolOk(spendOn) { return u => !!(spendOn && u && u.only && u.only(this, spendOn)); }
   spendOnly(sp, src) { return spendOnly(sp, src); }
   poolFor(spendOn) { const ok = this.poolOk(spendOn); return this.you.pool.filter(u => !(u && u.only) || ok(u)); }
-  available(spendOn) { let n = this.poolFor(spendOn || null).length; for (const s of this.sourcesFor(spendOn || null)) n += s.units.length - (s.input || 0) - (s.inputPips || []).length; return n; }
+  available(spendOn) { let n = this.poolFor(spendOn || null).length; for (const s of this.sourcesFor(spendOn || null)) n += Math.max(s.units.length - (s.input || 0) - (s.inputPips || []).length, s.varyMax || 0); return n; }   // (T263 varyMax: the most a varying ability's choices make)
   /**
    * Phyrexian mana (107.4f, 601.2h): each Phyrexian pip is paid with one mana of its colour or with 2 life, the payer's
    * choice. `plan(c)` plans a candidate cost (truthy = payable). Returns the cost as paid (phyWay: the first k pips with
@@ -7595,10 +7643,11 @@ class Game {
         const kind = p.kind;
         // (T138: a subtype too, "Sacrifice X Clues" (Lonis, Cryptozoologist); and X is the creature card's power only for an
         // ability that returns one: otherwise any X from 1 to the number it can sacrifice, the AI's default all of them)
-        const cands = this.bf.filter(o => o !== obj && (kind === 'creature' ? this.isCreature(o) : kind === 'land' ? o.def.isLand : o.def.types.has(kind) || F.hasSub(this, o, kind)));
+        // (T263 oneOrMore, "Sacrifice one or more artifacts", Radiant Lotus: this one too when it is of that kind; the AI's default one)
+        const cands = this.bf.filter(o => (o !== obj || p.oneOrMore) && o.zone === 'battlefield' && !o.phasedOut && (kind === 'permanent' || (kind === 'creature' ? this.isCreature(o) : kind === 'land' ? o.def.isLand : o.def.types.has(kind) || F.hasSub(this, o, kind))));
         if (!(a.effects || []).some(e => e && (e.op === 'reanimate' || e.op === 'return_from_gy'))) {
           if (!cands.length) return null;
-          X({ sacX: cands, sacKind: kind, sacXDflt: cands.length, sacXMax: cands.length }); c = Object.assign({}, c, { sacrifice: null }); break;
+          X({ sacX: cands, sacKind: kind, sacXDflt: p.oneOrMore ? 1 : cands.length, sacXMax: cands.length, sacWay: !!p.oneOrMore }); c = Object.assign({}, c, { sacrifice: null }); break;
         }
         const fits = this.you.graveyard.filter(o => o.def.isCreature && Math.max(1, o.def.basePower || 0) <= cands.length).sort((x, y) => (y.def.mv - x.def.mv) || ((x.def.basePower || 0) - (y.def.basePower || 0)));
         if (!fits.length) return null;
@@ -7880,11 +7929,13 @@ class Game {
     if (ex && ex.life) this.loseLife(ex.life, { pay: true });
     if (ex && ex.lifeHalf) { const n = Math.ceil(Math.max(0, this.you.life) / 2); this.note(`    pays half their life (${n})`); if (n) this.loseLife(n, { pay: true }); }
     // (P11b) "Exile a creature you control" / "Put a card from your hand on top of your library": the controller picks (pilot.chooseCostCards)
+    let costExiled, sacWay;
     if (ex && ex.exileOwn) {
       const live = ex.exileOwn.cands.filter(o => o.zone === 'battlefield' && (o.home || this) === this), n = ex.exileOwn.n;
       const picks = ((this.pilot.chooseCostCards ? this.pilot.chooseCostCards(this, live, n, obj, 'exile') : null) || []).filter(o => live.includes(o)).slice(0, n);
       for (const o of live) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
       for (const o of picks) { this.note(`    exiles ${o.def.name} to pay`); this.move(o, 'exile'); }
+      costExiled = picks;   // T263: "the exiled creature's mana value" (Food Chain: ctx.exiledWay)
     }
     if (ex && ex.processOpp) {   // T54: "Put a card an opponent owns from exile into that player's graveyard"
       const live = this.table ? this.table.games.filter(h => h !== this).flatMap(h => h.you.exile.filter(o => o.zone === 'exile' && !o.viaExiledWith)) : [];
@@ -7945,7 +7996,8 @@ class Game {
       info.x = Math.max(1, Math.min(ex.sacXMax, n || ex.sacXDflt)); info.xChosen = true;   // (T138: X is chosen as the cost is paid)
       const gone = this.pilot.chooseSacrifice(this, ex.sacX.filter(o => o.zone === 'battlefield'), info.x, obj);
       for (const o of gone) this.sacrifice(o);
-      this.note(`    sacrifices ${gone.length} ${ex.sacKind}${gone.length === 1 ? '' : 's'} (X=${info.x})`);
+      this.note(`    sacrifices ${gone.length} ${ex.sacKind}${gone.length === 1 ? '' : 's'}${ex.sacWay ? '' : ' (X=' + info.x + ')'}`);
+      if (ex.sacWay) { sacWay = gone.slice(); info.x = undefined; info.xChosen = false; }   // T263: no X in its words; "for each artifact sacrificed this way" (ctx.removedAll)
     }
     if (ex && ex.sacSelfToo) this.sacrifice(obj);
     if (ex && ex.sacGranter && ex.sacGranter.zone === 'battlefield') (ex.sacGranter.home || this).sacrifice(ex.sacGranter);
@@ -7995,7 +8047,7 @@ class Game {
     try {
     this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, removedCounters: info.rc && !info.rc.energy && !info.rc.from ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
       equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
-      equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned });
+      equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned, exiledWay: costExiled, removedAll: sacWay, sacrificedAll: sacWay });
     } finally { if (avoidNow) delete obj.abTargetAvoid; }
     if (rec.outlast) this.emit('outlast', { obj, controller: 'you' });   // "Whenever you activate this creature's outlast ability" (K7c)
     this.flush();
@@ -8404,7 +8456,7 @@ class Game {
     if (plan) { this.pay(plan); this.turnMana += o.cost.generic + o.cost.pips.length; }
     if (c.tap) { obj.tapped = true; this.dirty(); }
     this.sacrifice(fodder);
-    if (o.mana) require('./effects').run(this, rec.a.effects, { src: obj, abilityText: rec.a.text || '' });
+    if (o.mana) require('./effects').run(this, rec.a.effects, { src: obj, abilityText: rec.a.text || '', sacrificed: fodder });   // (T263: "the sacrificed creature's mana value", Soldevi Adnate)
     else this._ability(obj, obj.def.name, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '', sacrificed: fodder });
     this.flush();
     return true;
@@ -9642,6 +9694,13 @@ class Game {
 // (read/add_mana.js spend(): sp.cast / sp.ability, each a noun { any, types, notTypes, subs, colorless, multi, mono,
 // legendary, chosen, mvMin, orX, ofColour, join }). `src` is the mana's source (its chosen type / colour). An ability's
 // payment passes { abilityOf: source }.
+/** T263: the cost records a mana ability's amount reads (read/amount.js): 'sacrificed', 'exiledWay', 'counters_removed'. */
+function manaNeeds(a) {
+  const out = new Set(), RAM = require('./read/amount');
+  for (const e of (a && a.effects) || []) { if (!e || e.op !== 'add_mana' || !e.n || typeof e.n !== 'object') continue; let r = null; try { r = RAM.read(e.n); } catch (_) { r = null; }
+    if (!r || r.unread) continue; if (r.what === 'stat' && (r.of === 'sacrificed' || r.of === 'exiledWay')) out.add(r.of); if (r.what === 'carry' && r.step === 'counters_removed') out.add('counters_removed'); }
+  return out;
+}
 function spendOnly(sp, src) {
   if (!sp || typeof sp !== 'object') return () => false;
   const fits = (g, d, n, perm) => {
