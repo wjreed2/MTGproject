@@ -5277,15 +5277,18 @@ const OPS = {
         if (ctx.announcing) return false;
         const o = ctx.src;
         if (!o || o.zone !== 'battlefield') return skip(g, ctx, 'loses ' + rd.kws.join(' and ') + ': the permanent is gone');
-        (o.home || g).addMod(o, { loseKw: rd.kws, until: 'eot' });
-        g.note(`    ${o.def.name} loses ${rd.kws.join(' and ')} until end of turn`);
+        (o.home || g).addMod(o, { loseKw: rd.kws, until: rd.lasting ? 'permanent' : 'eot' });   // (T292 rd.lasting: 611.2a)
+        g.note(`    ${o.def.name} loses ${rd.kws.join(' and ')}${rd.lasting ? '' : ' until end of turn'}`);
         return true;
       }
       case 'static_now': {
         let did = false;
         const T = g.table || g, was = T._curYourTurn;
         if (rd.yourTurn) T._curYourTurn = g;   // T32: "During your turn, …" (Restless Spire): the grants hold on g's turn only
-        try { for (const x of e.sub) did = !!OPS[x.op](g, Object.assign({}, x, { target: e.target, duration: e.duration || x.duration || (rd.lasting ? 'permanent' : undefined), text: x.text || text, condition: rd.yourTurn ? undefined : x.condition }, rd.lasting && x.rd && x.rd.until === 'eot' ? { rd: Object.assign({}, x.rd, { until: 'permanent' }) } : {}), ctx) || did; }   // (T286 rd.lasting: for good, 611.2a)
+        const RET = /^the (?:returned (?:creature|card|permanent|land|artifact)(?: card)?|(?:land|creature|permanent|card|artifact) put onto the battlefield(?: this way)?)$/i;
+        // T292: "the returned creature" (Carnage) is the permanent the effect before it handled: asked as "it"
+        const tgt = e.target && e.target.object && RET.test(String(e.target.object.text || '').trim()) ? Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { text: 'it' }) }) : e.target;
+        try { for (const x of e.sub) did = !!OPS[x.op](g, Object.assign({}, x, { target: tgt, duration: e.duration || x.duration || (rd.lasting ? 'permanent' : undefined), text: x.text || text, condition: rd.yourTurn ? undefined : x.condition }, rd.lasting && x.rd && x.rd.until === 'eot' ? { rd: Object.assign({}, x.rd, { until: 'permanent' }) } : {}), ctx) || did; }   // (T286 rd.lasting: for good, 611.2a)
         finally { T._curYourTurn = was; }
         return did;
       }
@@ -5321,10 +5324,14 @@ const OPS = {
         if (!hosts.length) return false;
         // "Until your next turn" (Tamiyo, Field Researcher): while the granting player's turn count stays where it is.
         const until = grantUntil(g, rd);
-        const rec = { a: { kind: 'triggered', trigger: rd.step || rd.cast ? { event: rd.event, controller_scope: 'you' } : { event: rd.event, subject: { or_self: true } }, effects: e.sub, text: text }, idx: 'gained:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.event, granted: true };
+        // T292: a "this creature dies / is put into a graveyard" trigger's effects are read again as the granted trigger's own words
+        // (an "exile it" read inside the granting sentence is the permanent's exile; here it is this card from the graveyard), as
+        // Game's castGain does
+        const subs = TEXT_EVT.has(rd.event) ? JSON.parse(JSON.stringify(e.sub || [], (k, v) => (k === 'rd' ? undefined : v))) : e.sub;
+        const rec = { a: { kind: 'triggered', trigger: rd.step || rd.cast ? { event: rd.event, controller_scope: 'you' } : { event: rd.event, subject: { or_self: true } }, effects: subs, text: text }, idx: 'gained:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.event, granted: true };
+        if (subs !== e.sub) for (const x of subs) if (x && x.op === 'exile') try { require('./read/exile').read(x, rec.a, hosts[0] && hosts[0].def); } catch (_) { /* read at run */ }
         for (const o of hosts) {
-          (o.gained = o.gained || []).push(Object.assign({ event: rd.event, rec, until, entry: o.bfEntries || 0, by: g, ts: BLANK_STAMP(g) }, rd.cast ? { cast: true } : {}));   // (T282 cast: Game#_emit, the holder as the head's source)
-          (o.home || g).dirty();
+          spellHold(g, o, o => { (o.gained = o.gained || []).push(Object.assign({ event: rd.event, rec, until, entry: o.bfEntries || 0, by: g, ts: BLANK_STAMP(g) }, rd.cast ? { cast: true } : {})); (o.home || g).dirty(); });   // (T282 cast: Game#_emit, the holder as the head's source; T292 spellHold)
           g.note(`    ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name} gains "${text.slice(0, 70)}${text.length > 70 ? '…' : ''}"${until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
         }
         return true;
@@ -5366,7 +5373,7 @@ const OPS = {
         if (!hosts.length) return false;
         const until = grantUntil(g, rd);
         for (const o of hosts) {
-          o.exileInstead = { die: !!rd.die, until, entry: o.bfEntries || 0, ts: BLANK_STAMP(g) };
+          spellHold(g, o, o => { o.exileInstead = { die: !!rd.die, until, entry: o.bfEntries || 0, ts: BLANK_STAMP(g) }; });
           g.note(`    ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name} gains "if it would ${rd.die ? 'die' : 'leave the battlefield'}, exile it instead"${until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
         }
         return true;
@@ -7411,7 +7418,8 @@ function restrictOnce(g, e, ctx, rd) {
     const hit = rd.dealtWay ? [...new Set((ctx.dealtTo || []).filter(x => x && x.def && x.zone === 'battlefield' && (x.home || g).isCreature(x)))]   // T100: "each creature dealt damage this way"
       : pk ? ((pkey && ctx.picked.get(pkey)) || []).filter(x => x && x.zone === 'battlefield' && legalTarget(g, x, ctx)) : restrictionTargets(g, e, ctx, rd.harm, (f0.types || []).some(t => t !== 'creature'));   // P54c: detain of a nonland permanent
     if (ctx.announcing) return false;
-    for (const o of hit) for (const kw of kws) (o.home || g).addMod(o, Object.assign({ kw, until: untilOf(e) }, /^no_activate|^lure_/.test(kw) ? { src: cardName(ctx) } : {}, untilOf(e) === 'next_turn' ? { by: g } : {}));   // P54b: 'until your next turn' is the caster's (Game#yourTurn)
+    const u0 = rd.lasting && untilOf(e) === 'eot' ? 'permanent' : untilOf(e);   // T292 rd.lasting (611.2a)
+    for (const o of hit) for (const kw of kws) (o.home || g).addMod(o, Object.assign({ kw, until: u0 }, /^no_activate|^lure_/.test(kw) ? { src: cardName(ctx) } : {}, untilOf(e) === 'next_turn' ? { by: g } : {}));   // P54b: 'until your next turn' is the caster's (Game#yourTurn)
     if (hit.length) { g.note(`    ${hit.length > 1 ? hit.length + ' creatures' : (g.isForeign(hit[0]) ? hit[0].home.name + "'s " : '') + hit[0].def.name}: ${kws.join(', ').replace(/_/g, ' ')}`); if (g.table) g.table.crossDirty = true; }
     return hit.length > 0;
   }
@@ -12873,9 +12881,20 @@ function grantHosts(g, e, ctx, rd) {
   if (ctx.picked) for (const [k, xs] of ctx.picked) if (same(k)) { hosts = xs.filter(x => x && !x.kind && x.zone === 'battlefield'); break; }
   if (!hosts && !(ctx.picked && ctx.picked.has(e)) && ctx.aimed && ctx.aimed.length && !ctx.announcing) hosts = ctx.aimed.filter(o => o.zone === 'battlefield');
   if (!hosts && rd.hostIs === 'that' && ctx.last && ctx.last.length) hosts = ctx.announcing ? [] : ctx.last.filter(o => o.zone === 'battlefield');
+  // T292: "it gains …" said of the spell a cast trigger is about (Rivaz of the Claw, "that creature spell"): a permanent spell on
+  // the stack; the grant waits on it and is the permanent's as it enters from that stay on the stack (608.3, 400.7: spellHold)
+  if (!hosts && rd.hostIs === 'that' && !ctx.announcing && ctx.evt && ctx.evt.event === 'cast_spell' && ctx.evt.obj && ctx.evt.obj.zone === 'stack' && permSpell(ctx.evt.obj)) hosts = [ctx.evt.obj];
   // an object that is not a creature ("target artifact you control gains …", Quicksmith Rebel): that kind of permanent
   if (!hosts) { const ty = ((e.target && e.target.object && e.target.object.types) || []).map(x => String(x).toLowerCase()); hosts = ownTargets(g, e, ctx, { anyController: true, creatures: !(ty.length && !ty.includes('creature')) }); }
   return hosts || [];
+}
+const TEXT_EVT = new Set(['dies', 'put_into_graveyard']);
+const permSpell = o => !!o && !!o.def && !!o.def.types && !o.def.types.has('instant') && !o.def.types.has('sorcery');
+/** T292: a grant to a permanent spell on the stack (grantHosts' cast path) is given to the permanent it becomes, as it enters
+ * from this stay on the stack (Game#_entered runs obj.spellGain; Game#move drops it when the spell goes anywhere else). */
+function spellHold(g, o, f) {
+  if (o.zone !== 'stack') return f(o);
+  (o.spellGain = o.spellGain || []).push(f);
 }
 /** How long a one-shot grant lasts, as the kernel keeps it: null for good, a turn id, or { by, seq } until that player's next turn. */
 function grantUntil(g, rd) { const T = g.table; return rd.until === 'permanent' ? null : rd.until === 'next_turn' ? { by: g, seq: g.turnSeq || 0 } : (T ? T.turnId() : g.turnKey); }

@@ -1353,6 +1353,7 @@ class Game {
       } });
     }
     if (comeback && obj.zone === 'graveyard') this._queueComeback(obj, comeback, this, obj);
+    if (from === 'stack' && to !== 'battlefield') obj.spellGain = null;   // T292: a grant held for the permanent this spell would become (effects.js spellHold)
     if (from === 'graveyard') obj.gyLeft = (obj.gyLeft || 0) + 1;   // K1: a card that left the graveyard is a new object (400.7)
     if (riderNow) effects.run(riderNow.h, riderNow.k.riderEffects, { src: riderNow.by, abilityText: riderNow.k.riderText });   // T92: Kalitas's token, with the exile (614.1a)
     return true;
@@ -1373,6 +1374,8 @@ class Game {
     this.queue.push({ src, rec: COMEBACK_REC, evt: { obj: src, ck, h, card, gyLeft: card.gyLeft || 0, controller: 'you', event: 'dies' } });
   }
   _entered(obj, opts) {
+    // T292: grants given to this permanent while it was a spell (effects.js spellHold), from that stay on the stack only
+    if (obj.spellGain) { const fs = obj.spellGain; obj.spellGain = null; if (opts && opts.from === 'stack') for (const f of fs) f(obj); }
     obj.blankLeftTs = null;
     obj.ts = BLANK.stamp(this);                                             // 613.7: its timestamp (read by blank.js: what it gives others, before or after)
     this.exercise(obj.def);

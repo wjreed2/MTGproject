@@ -72,7 +72,7 @@ const untilOf = (e, a) => (e.duration === 'permanent' || e.duration === 'while_c
 // replacement's keyword is the permanent's for good too ("it enters with two +1/+1 counters on it and with first strike",
 // Cetavolver; 614.1c).
 const ONE_SHOT = new Set(['spell', 'activated', 'triggered', 'replacement']);
-const DURATION_WORDS = /\buntil\b|\bthis turn\b|\bas long as\b|\bduring\b|\bthis combat\b|\bend of (?:turn|combat)\b/i;
+const DURATION_WORDS = /\buntil\b|\bthis turn\b|\bas long as\b|\bduring\b|\b(?:this|that) combat\b|\bend of (?:turn|combat)\b/i;
 const outsideQuotes = t => String(t || '').split('"').filter((x, i) => i % 2 === 0).join(' ');
 function lasting(e, a) { return !!(e && !e.duration && a && ONE_SHOT.has(a.kind) && !DURATION_WORDS.test(outsideQuotes(a.text)) && !DURATION_WORDS.test(outsideQuotes(e.text))); }
 

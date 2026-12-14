@@ -586,8 +586,9 @@ function formOf(a, e, def) {
   // T52: "This creature loses <keyword> until end of turn" (Tidewater Minion, Shoal Serpent: an activated or triggered ability
   // of the permanent itself, 702.3 defender among them): the keyword is gone until the turn ends (a loseKw mod, applied after
   // every gain), the permanent's own only
-  { const lm = /^(?:this creature|it) loses ([a-z ]+?) until end of turn\.?$/.exec(lc(text).trim());
-    if (lm && (!obj || (obj.or_self && !obj.types && !obj.text)) && !e.condition && !gr && require('../cards').KEYWORDS_MODELLED.has(lm[1])) return { form: 'lose_self', kws: [lm[1]] }; }
+  // T292 (611.2a): with no duration words in the ability ("This creature loses defender."), for good (rd.lasting)
+  { const lm = /^(?:this creature|it) loses ([a-z ]+?)( until end of turn)?\.?$/.exec(lc(text).trim());
+    if (lm && (lm[2] || require('./grant_keyword').lasting(e, a)) && (!obj || (obj.or_self && !obj.types && !obj.text)) && !e.condition && !gr && require('../cards').KEYWORDS_MODELLED.has(lm[1])) return Object.assign({ form: 'lose_self', kws: [lm[1]] }, lm[2] ? {} : { lasting: true }); }
   // 'You get an emblem with "…"' (114.1): the quoted ability is the emblem's, an object in the command zone for the rest of
   // the game. Read: the two the kernel reads from the emblem's words, and a static ability whose effects are pumps and
   // keyword grants over a group ("Creatures you control get +2/+2 and have flying"): the emblem is a standing source.
@@ -676,7 +677,8 @@ function formOf(a, e, def) {
   // Who gets it: the words outside the quotation marks (a "target" inside them is the granted ability's own).
   const ot = String((obj && obj.text) || '').trim();
   const outside = at.split('"')[0];
-  const hostIs = /^(?:it|that [a-z]+)$/i.test(ot) ? 'that' : obj && obj.or_self && !(e.target && e.target.n_targets) ? 'self' : obj && obj.all ? 'each' : 'target';
+  const hostIs = /^(?:it|that [a-z]+|the returned (?:creature|card|permanent|land|artifact)(?: card)?|the (?:land|creature|permanent|card|artifact) put onto the battlefield(?: this way)?)$/i.test(ot) ? 'that'   // T292: "the returned creature" (Carnage) is the permanent the effect before it handled, as leave_exile reads it
+    : obj && obj.or_self && !(e.target && e.target.n_targets) ? 'self' : obj && obj.all ? 'each' : 'target';
   const targeted = hostIs === 'target' && (!!(e.target && e.target.n_targets) || /\btarget\b/i.test(ot) || /\btarget\b/i.test(outside));
   // "Until end of turn, whenever you cast a spell, copy it" (Jace Reawakened), "Whenever a creature you control enters this
   // turn, …" (First Day of Class), "+1: Until your next turn, whenever …": a trigger of the player for a while, kept as a

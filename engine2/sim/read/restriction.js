@@ -913,6 +913,9 @@ function read(e, a, def, where) {
   // T211 (Sleep): "Those creatures don't untap during that player's next untap step": the data files the duration as the
   // condition; rd.dur 'next_untap' is it (the freeze lasts one untap step of each creature's controller)
   if (rd.k === 'cant_untap' && rd.dur === 'next_untap' && e.condition && /^during (?:that player'?s|its controller'?s|their controllers'?|your) next untap step$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+  // T292 (611.2a): a one-shot "can't block" / "attacks each combat if able" naming no duration lasts indefinitely (read/grant_keyword.js
+  // lasting; effects.js restrictOnce)
+  if (rd.form === 'kw' && (where === 'spell' || where === 'triggered' || where === 'activated' || !where) && !/^backup \d+$/i.test(at.trim()) && require('./grant_keyword').lasting(e, a)) rd.lasting = true;   // (backup's abilities are until end of turn, 702.165a)
   return (e.rd = rd);
 }
 
