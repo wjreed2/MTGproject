@@ -66,8 +66,8 @@ function unwrap(s) {
     // T47: '3 plus the number of artifacts you control' (Welding Sparks), 'one plus the number of …': the older branches read the
     // count and lost the number (3 plus 2 artifacts was 2)
     if ((m = /^(\d+|one|two|three|four|five|six|seven|eight|nine|ten) plus (?!an? )(.+)$/.exec(s)) && !/\bplus\b/.test(m[2])) { f.plus += num(m[1]); s = m[2]; continue; }
-    if ((m = /^(two|three|four|five|\d+) [+-]\d+\/[+-]\d+ counters (for each [a-z][a-z' -]*? votes?)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // T69: 'two +1/+1 counters for each sprout vote' (Orchard Elemental)
-    if ((m = /^(?:a|one) card (for each .+)$/.exec(s))) { s = m[1]; continue; }
+    if ((m = /^(two|three|four|five|\d+) [+-]\d+\/[+-]\d+ counters (for each [a-z][a-z' -]*? votes?|for each creature that convoked (?:it|this spell))$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // (T213: Ancient Imperiosaur)   // T69: 'two +1/+1 counters for each sprout vote' (Orchard Elemental)
+    if ((m = /^(?:a|one) card (for each .+)$/.exec(s))) { s = m[1]; continue; }   // T6: 'a card for each card type among cards discarded this way' (Kefka): one card per thing counted   // P35e: '1 plus the sacrificed creature's mana value'
     if ((m = /^(two|three|four|five|\d+) cards (for each (?:opponent|player)s? who controls? .+)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // T212: 'two cards for each opponent who controls fewer creatures than you' (Birth of the Imperium)   // T6: 'a card for each card type among cards discarded this way' (Kefka): one card per thing counted   // P35e: '1 plus the sacrificed creature's mana value'
     if ((m = /^(.+?) (plus|minus) (\d+|one|two|three|four|five)$/.exec(s))) { f.plus += (m[2] === 'minus' ? -1 : 1) * num(m[3]); s = m[1]; continue; }
     break;
@@ -98,6 +98,9 @@ const TP_WHO = "(you'?ve|you have|you|they'?ve|they have|they|that player has|th
 const whoTurn = w => (/^your opponents/.test(w) ? 'opps' : /^you/.test(w) ? 'you' : /^all players/.test(w) ? 'each' : 'player');
 function turnTally(s) {
   let m;
+  // T213: "for each creature that convoked it" (Ancient Imperiosaur): the creatures Game#cast tapped for its convoke (702.51c,
+  // obj.convokedWith on the spell, kept as it enters)
+  if (/^for each creature that convoked (?:it|this spell)$/.test(s)) return { what: 'count', count: 'convoked' };
   if ((m = new RegExp('^(?:for each 1 )?(?:the )?(?:total )?(?:amount of )?life (?:lost by (your opponents|all players)|' + TP_WHO + ' lost) this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'lost', whose: m[1] ? whoTurn(m[1]) : whoTurn(m[2]) };
   // T107: "the amount of life you gained this turn" (Will, Scion of Peace; Ezzaroot Channeler) was a count of permanents named
   // "life you gained this turn": the seat's life gained this turn (Game#gainLife lifeGainTurn)
@@ -585,6 +588,7 @@ const OWN = [
   r => r.base === 'x',
   r => r.what === 'life',
   r => r.what === 'count' && (r.count === 'party' || (r.count === 'step' && r.step === 'removed')),   // P35b
+  r => r.what === 'count' && r.count === 'convoked',   // T213 (Ancient Imperiosaur: filter.js, Game#cast obj.convokedWith)
   r => r.what === 'count' && (r.count === 'spells' || (r.count === 'counters' && (r.of === 'self' || r.of === 'host'))),
   r => r.what === 'count' && r.count === 'turn',   // P35d
   r => r.what === 'count' && r.count === 'step' && !!r.kindF,   // P35e

@@ -184,13 +184,14 @@
   },
   {
    "card": "Blustersquall",
-   "text": "overload: the each form of tap:  is not proven",
-   "variation": "unread overload wording (a tail: words:keyword:overload, never verified)",
+   "text": "Overload {3}{U}",
+   "variation": "overload {3}{U} (702.96a-b): the each form of tap: each creature you don't control is tapped (played at three seats in scripts/sim-part-t213-test.js)",
    "steps": [
     {
      "expect": {
-      "unread": "kw:Blustersquall:overload:unread",
-      "the lock keeps it out": "part:Blustersquall:overload:has"
+      "cost": "cost:Blustersquall:overload:{3}{U}",
+      "read": "kw:Blustersquall:overload:read",
+      "not words:keyword": "part:Blustersquall:overload:not"
      }
     }
    ]
@@ -224,13 +225,14 @@
   },
   {
    "card": "Mind Rake",
-   "text": "overload: the each form of discard:  is not proven",
-   "variation": "unread overload wording (a tail: words:keyword:overload, never verified)",
+   "text": "Overload {1}{B}",
+   "variation": "overload {1}{B} (702.96a-b): the each form of a targeted player becomes each player: each player discards two (played at three seats in scripts/sim-part-t213-test.js)",
    "steps": [
     {
      "expect": {
-      "unread": "kw:Mind Rake:overload:unread",
-      "the lock keeps it out": "part:Mind Rake:overload:has"
+      "cost": "cost:Mind Rake:overload:{1}{B}",
+      "read": "kw:Mind Rake:overload:read",
+      "not words:keyword": "part:Mind Rake:overload:not"
      }
     }
    ]

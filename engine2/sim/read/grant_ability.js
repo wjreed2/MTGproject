@@ -312,6 +312,9 @@ function staticOf(a, e, def) {
   // the keyword is the card's (def.keywords, cards.js KEYWORDS_MOOT: nothing to do in play)
   { const kl = lc(a.text).replace(/\s*\([^)]*\)\s*$/, '').trim().replace(/\.$/, '');
     if (!e.target && def && def.keywords && def.keywords.has('partner') && /^partner(?:—[a-z' ]+)?$/.test(kl) && (!e.text || lc(e.text).trim() === kl)) return { kind: 'own_keyword', kw: 'partner' }; }
+  // T213: a target tax granted to a group ('Creatures you control with flying have "Spells your opponents cast that target this
+  // creature cost {2} more to cast."', Jubilant Skybonder): read/cost.js reads it as the card's own tax (Game targetCostRecs)
+  if ((e.sub || []).length === 1 && e.sub[0] && e.sub[0].op === 'cost_increase') { let cr = null; try { cr = require('./cost').read(e.sub[0], a, def); } catch (_) { cr = null; } if (cr && !cr.unread && cr.scope === 'target' && e.rdBy === 'cost_increase') return { kind: 'read_elsewhere', by: 'cost_increase' }; }
   // T213: 'Equipped creature has … "You can't lose the game and your opponents can't win the game."' (Cloudsteel Kirin, 104.3a /
   // 104.2): the creature the card is attached to carries that static while it is attached; its controller is "you"
   // (Table#_cantStatic asks grants('grantCantLose'))

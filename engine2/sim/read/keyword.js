@@ -1229,7 +1229,7 @@ function tokenForms(name, s, def) {
   const noun = TOKEN_NOUN[name], N = '(?:' + noun + '|' + noun.replace(/y$/, 'ie') + ')s?';
   const out = [];
   if (/\bif (?:you|an opponent|a player|one or more [a-z ]+) would (?:create|investigate)|\btokens? would be created\b|\bwould be put onto the battlefield\b/.test(s)) out.push('replace');
-  if (new RegExp('^whenever (?:you|a player|an opponent|one or more players?) sacrifices? (?:a|an|one or more|another|your first)? ?(?:nontoken )?(?:artifact|permanent|' + N + ')').test(s)) out.push('sac_trigger');
+  if (new RegExp('^whenever (?:you|a player|an opponent|one or more players?) sacrifices? (?:a|an|one or more|another|your first)? ?(?:nontoken )?(?:(?:clue|treasure|food|blood|map|gold|powerstone|incubator|junk) or )?(?:artifact|permanent|' + N + ')').test(s)) out.push('sac_trigger');   // (T213: "a Clue or Food", Astrid Peth)
   if (new RegExp('\\bcreates? ' + NUMWORD + '?\\s?(?:tapped )?(?:[a-z ,]+ )?' + N + '(?: tokens?)?\\b').test(s) || new RegExp('\\b' + N + ' tokens?\\b').test(s) && /\bcreates?\b/.test(s)) out.push('make');
   // T25: a token of the kind with a size and more types ("create a 1/1 colorless Sculpture Treasure artifact creature token
   // with \"{T}, Sacrifice this token: …\"", Vraska, Soul of Stone): create_token's own (its tokenDef reads the types and the
@@ -1263,6 +1263,16 @@ function tokenForms(name, s, def) {
   // grant to permanents of the kind and read/grant_keyword.js reads it (form plain)
   { const g = new RegExp('^' + N + ' you control have ([a-z ,]+)\\.?$').exec(s);
     if (!out.length && g && def && tokenAbilityHas(def, x => x.effects && x.effects.some(e => e && e.op === 'grant_keyword' && e.rd && !e.rd.unread && e.rd.form === 'plain' && g[1].includes(String(e.rd.kw || '-')) && ((x.applies_to && x.applies_to.controller === 'you' && x.applies_to.sub) || (e.target && e.target.object && e.target.object.sub) || []).some(u => String(u).toLowerCase() === noun)))) out.push('grant'); }
+  // T213: a token copy that is also of the kind ("create a token that's a copy of that creature, except it's a 1/1 Food Golem
+  // artifact creature in addition to its other types", Brenard): create_token's own copy form, where it reads it
+  if (!out.length && new RegExp("\\bcreate a token that['\u2019]?s a copy of [^,]+, except it['\u2019]?s an? (?:\\d+/\\d+ )?(?:[a-z]+ )*?" + N + " ").test(s) && def) {
+    const ct = []; const walk = es => { for (const e of es || []) { if (!e) continue; if (e.op === 'create_token') ct.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); } };
+    tokenAbilityHas(def, x => { walk(x.effects); return false; });
+    if (ct.length && ct.every(e => e.rd && !e.rd.unread && e.rd.form === 'copy')) out.push('make');
+  }
+  // T213: a static's group named by the kind ("Each creature you control that's a Food or a Golem gets +2/+2 and has trample.",
+  // Brenard, Ginger Sculptor): the static's own subject, where the card data holds that group (applies_to sub)
+  if (!out.length && new RegExp("^each creature you control that['’]?s an? (?:[a-z]+ or an? )?" + N + "(?: or an? [a-z]+)? (?:gets|has)\\b").test(s) && def && tokenAbilityHas(def, x => x.kind === 'static' && x.applies_to && x.applies_to.controller === 'you' && (x.applies_to.sub || []).some(u => String(u).toLowerCase() === noun))) out.push('subject');
   if (!out.length && new RegExp('^' + N + ' you control have all activated abilities of ').test(s) && def && def.inherits && def.inherits.holders && def.inherits.holders.sub === noun) out.push('grant');
   { const c = new RegExp('^(tap (?:a|an|one|two|three|four|five|x|\\d+) untapped ' + N + ' you control): ').exec(s);
     if (!out.length && c && def && tokenAbilityHas(def, x => x.cost && String(x.cost.other || '').toLowerCase() === c[1])) out.push('cost_tap'); }
@@ -1638,6 +1648,13 @@ function manifestDreadEffects(def) {
     let t = String(a.text || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
     if (a.kind === 'triggered') t = t.replace(/^(?:[a-z' ]+ — )?(?:when|whenever|at)\b[^,]*, /, '');
     const effs = a.effects || [];
+    // T213: a mode "• Manifest dread." whose option the data spelled out as the reminder's steps (look at the top two, put one
+    // face down as a 2/2, the other into the graveyard: Twist Reality, Break Down the Door): the keyword's own effect
+    if (/(?:^|\n|\s)• manifest dread\.?(?:\s|$)/.test(t) || /• manifest dread\b/.test(String(a.text || '').toLowerCase())) {
+      const lc0 = e => String((e && e.text) || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase().replace(/\.$/, '');
+      const steps = o => { const l = [].concat(o || []).map(lc0); return l.length >= 2 && l[0] === 'look at the top two cards of your library' && l.slice(1).every(x => /^(?:then )?(?:put )?(?:one|it) onto the battlefield face down as a 2\/2 creature$|^(?:and |then )?(?:put )?the other into your graveyard$/.test(x)); };
+      for (const e of effs) if (e && e.op === 'modal' && e.modes && Array.isArray(e.modes.options)) e.modes.options = e.modes.options.map(o => (steps(o) ? [MD_EFFECT()] : o));
+    }
     if (/^manifest dread\.?$/.test(t)) a.effects = [MD_EFFECT()];
     else if (/^manifest dread, then attach this equipment to that creature\.?$/.test(t)) { const at = effs.find(e => e && e.op === 'attach'); if (!at) continue; a.effects = [MD_EFFECT(), Object.assign({}, at, { keyword: null, text: 'then attach this Equipment to that creature' })]; }
     else if (/^manifest the top (card|two cards) of your library\.?$/.test(t) && effs.length === 1) a.effects = [M_EFFECT(t)];
@@ -2232,6 +2249,9 @@ function convokedRefsRead(def, lines) {
   for (const l of refs) {
     if (/\beach creature that convoked this spell connives\b/i.test(l)) continue;
     if (/\bexile all creatures except those that share a creature type with a creature that convoked this spell\b/i.test(l) && effs.some(e => require('./exile').convokeShare(e))) continue;   // T195: read/exile.js, filter.js
+    // T213: "This creature enters with two +1/+1 counters on it for each creature that convoked it." (Ancient Imperiosaur): the
+    // amount reader's 'convoked' count (filter.js, obj.convokedWith), where the data's put_counter carries that amount
+    if (/^this creature enters with (?:a|one|two|three|\d+) \+1\/\+1 counters? on it for each creature that convoked it\.?$/i.test(l) && effs.some(e => e.op === 'put_counter' && e.n && e.n.kind === 'variable' && (() => { const r = require('./amount').read(e.n); return r && !r.unread && r.count === 'convoked'; })())) continue;
     const ok = /\bput an? [a-z0-9+\/ ]+ counters? on each creature that convoked it\.?$/i.test(l) && effs.some(e => e.op === 'put_counter' && e.target && e.target.object && e.target.object.all && /that convoked it/i.test(e.target.object.text || ''));
     if (!ok) return l;
   }
@@ -2549,7 +2569,7 @@ module.exports.disturbFaceUnread = disturbFaceUnread;
 // effect of the spell is an effect type whose 'each' form the K2 table proves (scripts/fixtures/parts/keyword_overload.json);
 // damage proven T3 (Mizzium Mortars, Electrickery: every opponent's); any other (tap, 'each player' discards, doubling,
 // become-a-creature, token copies of each) is unread: words:keyword:overload, never verified.
-const OVERLOAD_OK = new Set(['damage', 'bounce', 'destroy', 'exile', 'pump', 'grant_keyword', 'counter_spell', 'play_from_zone', 'copy_spell', 'put_counter', 'restriction', 'search_library']);
+const OVERLOAD_OK = new Set(['tap', 'discard', 'damage', 'bounce', 'destroy', 'exile', 'pump', 'grant_keyword', 'counter_spell', 'play_from_zone', 'copy_spell', 'put_counter', 'restriction', 'search_library']);
 function overloadWhy(def) {
   const bad = [];
   const walk = es => { for (const e of es || []) { if (!e) continue; if (e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))) && (!OVERLOAD_OK.has(e.op) || ((DOUBLE_WORD.test(String(e.text || '')) || (e.rd && (e.rd.form === 'double' || e.rd.double))) && !(e.rd && e.rd.thisWay)))) bad.push(e.op + ': ' + String(e.text || '').slice(0, 80)); walk(e.sub); } };
