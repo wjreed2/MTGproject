@@ -3631,6 +3631,9 @@ class Game {
     if (evt && evt.tkBatch && rec.a.trigger.rdTok && rec.a.trigger.rdTok.n !== 1) ctx.evt = Object.assign({}, evt, { amount: P31F.token_created.batchCount(this, rec.a.trigger.rdTok, evt) });   // P31f: "that many" tokens of the batch
     { const dt = rec.a.trigger.event === 'state_trigger' && rec.a.trigger.rdState ? P31F.state_trigger.diceTotal(rec.a.trigger.rdState, evt) : null; if (dt != null) { ctx.evt = Object.assign({}, evt, { amount: dt }); ctx.dice = [dt]; } }   // P31i: "one or more dice ... the result" = the roll's total
     if (evt && evt.monstrousX != null) ctx.x = evt.monstrousX;        // "when it becomes monstrous": X is the monstrosity X (701.37b)
+    // T259: "When you next cast a spell with {X} in its mana cost this turn, … gain half X life" (Brass Infiniscope): a cast
+    // trigger about a spell with {X} in its mana cost: X is that spell's X (107.3, the value chosen as it was cast)
+    if (evt && evt.obj && rec.a.trigger.event === 'cast_spell' && ctx.x == null && evt.obj.zone === 'stack') { const rc = rec.a.trigger.rdCast; if (rc && !rc.unread && rc.adj && rc.adj.xCost) ctx.x = evt.obj.castX || 0; }
     if (evt && evt.cycled && evt.cycleX != null && evt.obj === src) ctx.x = evt.cycleX;   // P50: "when you cycle this card, … X" (Shark Typhoon): the X of its cycling cost
     { const cy = q.carry || rec.carry; if (cy) { ctx.carried = true; for (const k of Object.keys(cy)) if (ctx[k] === undefined) ctx[k] = cy[k]; } }   // a delayed trigger: what its maker knew (T16: a "whenever … this turn" one, on its record)
     // "Whenever you copy a spell" (read/copy_spell.js rdCopyWatch): its words are the event, queued only by copyStackSpell
@@ -5544,6 +5547,9 @@ class Game {
     // Dracogenesis / Rooftop Storm: spells of a kind for nothing, cast from hand or the command zone (commander tax is still owed)
     if ((mode === 'hand' || mode === 'command' || mode == null) && this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => { if (e.op !== 'cost_reduction') return false; const rk = RC.read(e, r.a, o.def); return rk.scope === 'omni' && rk.kinds && rk.kinds.types.every(t => d.types.has(t)) && rk.kinds.subs.every(x => (d.subLc || []).includes(x) || (d.subLc || []).includes(x.replace(/s$/, '')) || !!d.changeling); }) && this.active(o, r)))) base = parseCost('');
     if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && (this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => e.op === 'cost_reduction' && RC.read(e, r.a, o.def).scope === 'omni' && !RC.read(e, r.a, o.def).kinds) && this.active(o, r))) || (this.bf.length && this._rulesText('omni', /\byou may cast spells from your hand without paying their mana costs\b/i, true)) || (this.emblems || []).some(em => /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')))) base = parseCost('');   // Omniscience, Tamiyo's emblem
+    // T259: "the next … spell you cast this turn can be cast without paying its mana cost" (read/cost.js turnCutWords free):
+    // instead of its mana cost only (118.9a: not with another alternative cost); used up as it is cast (Game#cast)
+    if (base === d.cost && mode !== 'free' && this.turnCutsFor(obj).some(t => t.free)) base = parseCost('');
     if (mode === 'exile' && obj.airbent) base = parseCost('{2}');
     if (mode === 'exile' && (obj.playFree || obj.playLife)) base = parseCost('');
     if (mode === 'exile' && obj.playMore && base) { base = cloneCost(base); base.generic += obj.playMore; }   // "A spell cast this way costs {2} more to cast" (Elite Spellbinder)                     // "you may play that card without paying its mana cost" (Urza; X is 0, 107.3b)                  // airbent: its owner may cast it for {2}
@@ -6778,7 +6784,8 @@ class Game {
     // T181: "when you next cast a <type> spell this turn, that creature enters with N additional counters" (read/put_counter.js
     // next_cast; effects.js put_counter): the first such spell this turn takes every waiting one; it enters with them (_entered)
     if (this.nextCastCounters && this.nextCastCounters.length) {
-      const fits = w => w.key === this.turnKey && (w.type === 'permanent' ? d.isPermanent : w.type === 'noncreature' ? !d.types.has('creature') : d.types.has(w.type));
+      const CS = require('./read/trigger_cast_spell'), wf = w => { const f = CS.readSpellWords(w); return !f.unread && CS.spellFits(this, f, obj, null, F); };   // (T259: "a Bird creature spell")
+      const fits = w => w.key === this.turnKey && (w.type === 'permanent' ? d.isPermanent : w.type === 'noncreature' ? !d.types.has('creature') : d.types.has(w.type)) && (!w.words || wf(w.words));
       const take = this.nextCastCounters.filter(fits); this.nextCastCounters = this.nextCastCounters.filter(w => w.key === this.turnKey && !take.includes(w));
       if (take.length) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : {}); for (const w of take) c[w.kind] = (c[w.kind] || 0) + w.n; obj.castCounters = { key: this.turnKey, c, src: take.map(w => w.src).join(', ') }; }
     }

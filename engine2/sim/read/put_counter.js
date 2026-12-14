@@ -204,7 +204,7 @@ function read(e, a, def, where, ptext, prev) {
   // delay it: a delayed trigger (603.7) made as this resolves, rd.later 'end' | 'yourEnd' (effects.js put_counter later())
   const lm = !e.condition && / at the beginning of (the|your) next end step$/.exec(t0);
   if (lm) rd.later = lm[1] === 'your' ? 'yourEnd' : 'end';
-  const t = lm ? t0.slice(0, lm.index) : t0;
+  const t = lm ? t0.slice(0, lm.index) : t0, t1 = t;
   const aw = lc(at);
   const kind = rd.kind = kindOf(e, t || aw) || null;
   const who = (e.target && e.target.who) || null;
@@ -215,8 +215,14 @@ function read(e, a, def, where, ptext, prev) {
   // Grand Summoner's mana ability, Summon: Fenrir, Kumano Faces Kakkazan): a delayed trigger on your next spell of that kind this
   // turn (603.7); the spell is marked and enters with them (effects.js put_counter, Game#cast nextCastCounters, Game#_entered)
   { const NW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
-    const m = /^when you next cast an? (creature|artifact|enchantment|noncreature|permanent) spell this turn, (?:that creature|that permanent|it) enters with (an|a|one|two|three|four|five) additional (\+1\/\+1|[a-z]+) counters? on it$/.exec(t);
-    if (m) { rd.form = 'next_cast'; rd.spellType = m[1]; rd.n = NW[m[2]]; rd.kind = m[3]; if (e.condition && /^when you next cast an? [a-z]+ spell this turn$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; return rd; } }   // (the data's condition: the head restated)
+    // (T259: no words of its own, its condition "When you next cast …": the ability's sentence that starts with it, Chocobo Camp)
+    const ct = lc((e.condition && e.condition.text) || '').trim().replace(/[.,]$/, ''), ci = !t1 && /^when you next cast /.test(ct) ? aw.indexOf(ct + ', ') : -1;
+    const t = ci >= 0 ? aw.slice(ci).replace(/\.(?:\s.*)?$/, '').replace(/\s*\([^)]*\)/g, '').trim() : t1;
+    const m = /^when you next cast an? (creature|artifact|enchantment|noncreature|permanent) spell this turn, (?:that creature|that permanent|it) enters with (an|a|one|two|three|four|five) additional (\+1\/\+1|[a-z]+) counters? on it$/.exec(t)
+      // T259: "a Bird creature spell" (Chocobo Camp): a subtype before the card type, the spell words read/trigger_cast_spell.js reads
+      || ((x => x && !require('./trigger_cast_spell').readSpellWords(x[1]).unread ? x : null)(/^when you next cast an? ([a-z]+ (?:creature|artifact|enchantment)) spell this turn, (?:that creature|that permanent|it) enters with (an|a|one|two|three|four|five) additional (\+1\/\+1|[a-z]+) counters? on it$/.exec(t)));
+    if (m) { rd.form = 'next_cast'; rd.spellType = m[1]; rd.n = NW[m[2]]; rd.kind = m[3]; if (/ /.test(m[1])) { rd.spellType = m[1].split(' ')[1]; rd.spellWords = m[1]; }
+      if (e.condition && lc(String(e.condition.text || '').trim()).replace(/[.,]$/, '') === 'when you next cast ' + (/^[aeiou]/.test(m[1]) ? 'an ' : 'a ') + m[1] + ' spell this turn') rd.condRead = true; return rd; } }   // (the data's condition: the head restated)
   // T39: "return it to the battlefield with one fewer <kind> counter on it" (Nine-Lives Familiar): the data's counter step after
   // the return; the return puts them on as it enters (read/reanimate.js rd.fewer; effects.js withCountersOf: the number it had
   // as it last left the battlefield, minus one)

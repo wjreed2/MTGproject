@@ -517,6 +517,12 @@ function defilerOf(at) { const m = DEFILER.exec(trim(at).replace(/\s+/g, ' ')); 
 const TURN_CUT = /^(?:(the next (?:(.+?) )?spell you cast this turn costs)|(?:(.+?) )?spells you cast (from exile )?this turn (?:that are (.+?) )?cost) \{(\d+|X)\} less to cast(?:,? (where x is .+|for each .+))?\.?$/i;
 function turnCutWords(e, text) {
   const s = trim(text).replace(/\s+/g, ' ').replace(/^(?:whenever|when) [^,]+, (?=(?:the next|[a-z -]*spells you cast))/i, '').replace(/^(?:[ivx]+(?:, [ivx]+)*) [—–-] /i, '');
+  // T259: "The next red or green creature spell you cast this turn can be cast without paying its mana cost" (World War Hulk,
+  // chapter I): the same "next spell" record, free (Game#spellCost: no mana cost paid, 118.9; not with another alternative cost)
+  { const fm = /^the next (?:(.+?) )?spell you cast this turn (?:can|may) be cast without paying its mana cost\.?$/i.exec(s);
+    if (fm) { const words = lc(fm[1] || '').trim(); const out = { scope: 'turn', next: true, kind: null, n: 0, free: true, fromExile: false };
+      if (words) { const f = require('./trigger_cast_spell').readSpellWords(words); if (!f || f.unread) return { unread: 'turn cost cut spells: ' + words }; out.spellWords = words; }
+      return out; } }
   const m = TURN_CUT.exec(s); if (!m) return null;
   const words = lc([m[2] || m[3] || '', m[5] || ''].join(' ').trim()).replace(/\band\/or\b/g, 'or').replace(/^instant and sorcery$/, 'instant or sorcery');
   const out = { scope: 'turn', next: !!m[1], kind: null, n: null, fromExile: !!m[4] };
@@ -554,7 +560,7 @@ function readReduction(e, a, def) {
   if (a.kind !== 'static') {
     const tm = /^(the next (?:(noncreature|creature|artifact|instant or sorcery|instant|sorcery) )?spell you cast this turn costs|(artifact|creature|noncreature|instant and sorcery) spells you cast this turn cost) \{(\d+)\} less to cast\.?$/i.exec(trim(text || at).replace(/\s+/g, ' ').replace(/^(?:[ivx]+(?:, [ivx]+)*) [—–-] /i, ''));   // (a chapter's "II — ")
     if (tm) return { scope: 'turn', next: !!/^the next/i.test(tm[1]), kind: lc(tm[2] || tm[3] || '').replace(' and ', ' or ') || null, n: +tm[4] };
-    const tw = turnCutWords(e, text || at); if (tw) return tw;
+    const tw = turnCutWords(e, text || at) || (text && /^can be cast without paying its mana cost\.?$/i.test(trim(text)) ? turnCutWords(e, at) : null); if (tw) return tw;   // (T259: the data's fragment of the sentence)
   }
   // "… you may play / cast it without paying its mana cost" split from the play_from_zone (or cast-copy) effect of the same
   // ability that reads the whole sentence as free (Geode Golem, Isochron Scepter, Dauthi Voidwalker): that part casts it free.

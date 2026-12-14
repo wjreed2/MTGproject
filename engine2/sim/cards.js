@@ -265,6 +265,36 @@ function buildDef(entry) {
     def.entersPrepared = /enters prepared/i.test(def.text || '');
     def.replacements = def.replacements.filter(r => !/enters prepared/i.test(r.a.text || ''));
   }
+  // T259: a Saga's chapter "II, III — Whenever a creature you control enters this turn, <effect>" (Thunder of Unity) filed as a
+  // standing trigger of that event with the condition "during chapters II and III": the chapter ability (714.2) makes a
+  // delayed trigger for the rest of the turn (603.7c; read/branch.js turn_when, effects.js turnWhen). Refiled as the chapter
+  // ability, its one effect carrying the delayed trigger's head as its condition.
+  if (def.subLc && def.subLc.includes('saga')) for (const r of def.triggers || []) {
+    const a = r && r.a, t = a && a.trigger;
+    if (!t || t.event === 'saga_chapter' || !Array.isArray(a.effects) || a.effects.length !== 1 || !a.effects[0] || a.effects[0].condition) continue;
+    const m = /^\s*((?:[IVX]+)(?:\s*,\s*[IVX]+)*)\s*—\s*(?:[^—.,]{1,40}\s—\s)?(Whenever [^,.]+? this turn), /.exec(String(a.text || ''));
+    if (!m || !/^during chapters? /i.test(String((t.condition && t.condition.text) || ''))) continue;
+    const na = Object.assign({}, a, { trigger: { event: 'saga_chapter', subject: { or_self: true }, controller_scope: 'you', condition: { text: m[1] } }, effects: [Object.assign({}, a.effects[0], { condition: { text: m[2] } })] });   // (new objects: the card data is shared by every build)
+    if (Array.isArray(def.abilities) && def.abilities.includes(a)) def.abilities[def.abilities.indexOf(a)] = na;
+    def.triggers[def.triggers.indexOf(r)] = Object.assign({}, r, { a: na });
+  }
+  // T259: "{T}: Add {C}{C}. When you next cast a spell with {X} in its mana cost this turn, you draw a card and …" (Brass
+  // Infiniscope) filed as a mana ability and a standing cast trigger: the second sentence is the mana ability's own (605.1a), a
+  // delayed trigger it makes as it resolves (603.7c). Its effects go back into that mana ability, under the trigger's head as
+  // their condition (read/branch.js turn_when; read/add_mana.js riders); the standing trigger is dropped.
+  for (const r of (def.triggers || []).slice()) {
+    const a = r && r.a, t = a && a.trigger, tx = String((a && a.text) || '').trim();
+    const hm = /^(When you next cast [^,]+ this turn), /.exec(tx);
+    if (!t || t.event !== 'cast_spell' || !hm || !Array.isArray(a.effects) || !a.effects.length || a.effects.some(x => !x || x.condition)) continue;
+    const ma = (def.manaAbilities || []).find(m => m && m.a && String(def.text || '').split('\n').some(l => l.trim() === String(m.a.text || '').trim() + ' ' + tx));
+    if (!ma) continue;
+    const oa = ma.a, na = Object.assign({}, oa, { text: String(oa.text).trim() + ' ' + tx });   // (new objects: the card data is shared by every build)
+    def.manaAbilities[def.manaAbilities.indexOf(ma)] = Object.assign({}, ma, { a: na }); if (Array.isArray(def.abilities) && def.abilities.includes(oa)) def.abilities[def.abilities.indexOf(oa)] = na;
+    na.effects = (oa.effects || []).concat(a.effects.length === 1 ? [Object.assign({}, a.effects[0], { condition: { text: hm[1] } })]
+      : [{ op: 'branch', condition: { text: hm[1] }, sub: a.effects.slice(), text: tx }]);   // (one delayed trigger, all its effects)
+    def.triggers.splice(def.triggers.indexOf(r), 1);
+    if (Array.isArray(def.abilities) && def.abilities.includes(a)) def.abilities.splice(def.abilities.indexOf(a), 1);
+  }
   formDefs(def, entry);
   castOptions(def, entry);
   // "When this artifact is put into a graveyard from the battlefield" (Panic Spellbomb, Spine of Ish Sah): the data files the
