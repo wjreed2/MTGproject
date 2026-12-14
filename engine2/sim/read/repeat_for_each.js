@@ -185,6 +185,31 @@ function readWords(s, e, a, kind, def) {
   if ((m = /^for each (other )?((?:(?:nontoken|nonland|attacking|modified) )*)(creature|permanent|artifact) you control, create an? (tapped and attacking )?token that'?s a copy of that (creature|permanent|artifact)(, except it isn'?t legendary)?$/.exec(s))
     && m[3] === m[5] && sub.length === 1 && ['create_token', 'copy_permanent', 'clone'].includes(sub0.op) && e.n && e.n.of && e.n.of.controller === 'you' && !!e.n.of.other === !!m[1])
     return { form: 'copy_counted', tapAtk: !!m[4], notLeg: !!m[6], words: m[2].trim() ? m[2].trim().split(' ') : [], type: m[3] };
+  // T278: "For each creature card in your graveyard, create a token that's a copy of it, except it's a 1/1 black and green Insect"
+  // (Grist, the Plague Swarm): the cards the data's count names in your graveyard as it resolves (fixed before any copy, 608.2h),
+  // one copy of each (707.2: its copiable values as a card; the exception, 707.9b); rd.pool 'gy'
+  if ((m = /^for each creature card in your graveyard, create a token that'?s a copy of it(?:, except (.+))?$/.exec(s)) && sub.length === 1 && ['create_token', 'clone', 'copy_permanent'].includes(sub0.op)
+    && e.n && e.n.of && e.n.of.zone === 'graveyard' && e.n.of.controller === 'you' && String(e.n.of.types) === 'creature' && !e.n.of.text) {
+    if (m[1]) { const x = require('./create_token').exceptOf(m[1]); if (!x || x.unread) return null; }
+    return { form: 'copy_counted', pool: 'gy', tapAtk: false, notLeg: false, except: m[1] || null, words: [], type: 'creature' }; }
+  // T278: "Destroy up to X target artifacts. If X is 5 or more, for each artifact destroyed this way, create a token that's a copy
+  // of it." (Red Sun's Twilight): the artifacts the destroy before it destroyed (ctx.died; 608.2h: as they last existed on the
+  // battlefield, 707.2), one copy of each; "those tokens" the copies made; rd.pool 'died'
+  if (/^for each artifact destroyed this way, create a token that'?s a copy of it$/.test(s) && sub.length === 1 && ['create_token', 'clone', 'copy_permanent'].includes(sub0.op)
+    && a && listOf(a.effects || [], []).some(x => x && x.op === 'destroy' && x.target && x.target.object && String(x.target.object.types) === 'artifact' && !x.target.object.all))
+    return { form: 'copy_counted', pool: 'died', tapAtk: false, notLeg: false, words: [], type: 'artifact' };
+  // T278: "Then for each creature card you own in exile with a memory counter on it, create a tapped and attacking token that's a
+  // copy of it." (Altaïr Ibn-La'Ahad): the creature cards you own in exile with that counter as it resolves; rd.pool 'exile_ctr'
+  if ((m = /^(?:then )?for each creature card you own in exile with an? ([a-z]+) counter on it, create an? (tapped and attacking )?token that'?s a copy of it$/.exec(s)) && sub.length === 1 && ['create_token', 'clone', 'copy_permanent'].includes(sub0.op)
+    && e.n && e.n.of && e.n.of.zone === 'exile' && String(e.n.of.types) === 'creature')
+    return { form: 'copy_counted', pool: 'exile_ctr', counter: m[1], tapAtk: !!m[2], notLeg: false, words: [], type: 'creature' };
+  // T278: "Choose any number of artifact tokens and/or creature tokens you control with different names. For each of them, create
+  // a token that's a copy of it." (Battle for Bretagard): the tokens are chosen as it resolves, no two with the same name; the
+  // controller keeps one of each name it wants (pilot chooseCards per name), then one copy of each chosen; rd.pool 'names'
+  if (kind === 'triggered' && /^for each of them, create a token that'?s a copy of it$/.test(s) && sub.length === 1 && ['create_token', 'clone', 'copy_permanent'].includes(sub0.op)
+    && /\bchoose any number of artifact tokens and\/or creature tokens you control with different names\. for each of them, create a token that'?s a copy of it\.?$/.test(lc(a && a.text))
+    && e.n && e.n.of && e.n.of.token && e.n.of.controller === 'you' && /^with different names$/.test(e.n.of.text || ''))
+    return { form: 'copy_counted', pool: 'names', tapAtk: false, notLeg: false, words: [], type: 'artifact_or_creature' };
   // T144: "For each opponent, exile up to one target creature that player controls and that player gains life equal to its
   // power" (Luminate Primordial): the exile and the gain once per opponent; "that player" is that opponent (g.thatOpp), "its
   // power" the creature that exile exiled

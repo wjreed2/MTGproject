@@ -6531,10 +6531,20 @@ const OPS = {
       const isMod = o => (!!o.counters && Object.values(o.counters).some(v => v > 0)) || g.bf.some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura));
       const W = { nontoken: o => !o.isToken, nonland: o => !o.def.types.has('land'), attacking: o => !!o.attacking, modified: isMod };
       const ofType = o => rd.type === 'permanent' || (rd.type === 'creature' ? g.isCreature(o) : o.def.types.has(rd.type));
-      const toks = g.bf.filter(o => !o.phasedOut && (o.home || g) === g && ofType(o) && !(e.n.of.other && o === ctx.src) && rd.words.every(w => W[w](o)));
+      // T278 rd.pool: 'gy' the creature cards in your graveyard (Grist, the Plague Swarm); 'names' your artifact / creature
+      // tokens, one of each name, chosen now (Battle for Bretagard: any number with different names)
+      let toks;
+      if (rd.pool === 'gy') toks = g.you.graveyard.filter(o => o.def.types.has('creature'));
+      else if (rd.pool === 'exile_ctr') toks = g.you.exile.filter(o => o.def.types.has('creature') && g.ownerOf(o) === g && o.counters && o.counters[rd.counter] > 0);
+      else if (rd.pool === 'died') toks = [...new Set(ctx.died || [])].filter(o => o && o.def && o.def.types.has('artifact'));
+      else if (rd.pool === 'names') {
+        const byName = new Map();
+        for (const o of g.bf) if (!o.phasedOut && o.isToken && (o.home || g) === g && (g.isCreature(o) || o.def.types.has('artifact'))) { const k = o.def.name; if (!byName.has(k)) byName.set(k, []); byName.get(k).push(o); }
+        toks = [...byName.values()].map(l => (l.length > 1 && g.pilot.chooseCards ? (g.pilot.chooseCards(g, l, 1, 'copy', 'Choose a token named ' + l[0].def.name + ' to copy') || []).filter(o => l.includes(o))[0] : null) || l[0]);
+      } else toks = g.bf.filter(o => !o.phasedOut && (o.home || g) === g && ofType(o) && !(e.n.of.other && o === ctx.src) && rd.words.every(w => W[w](o)));
       if (!toks.length) return false;
       ctx.parentText = e.text;
-      const list = e._cc || Object.defineProperty(e, '_cc', { value: [{ op: 'create_token', text: 'create a ' + (rd.tapAtk ? 'tapped and attacking ' : '') + "token that's a copy of that permanent" + (rd.notLeg ? ", except it isn't legendary" : ''), n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], enumerable: false })._cc;
+      const list = e._cc || Object.defineProperty(e, '_cc', { value: [{ op: 'create_token', text: 'create a ' + (rd.tapAtk ? 'tapped and attacking ' : '') + "token that's a copy of that permanent" + (rd.notLeg ? ", except it isn't legendary" : rd.except ? ', except ' + rd.except : ''), n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], enumerable: false })._cc;
       COV.alias(list[0], e.sub[0]);
       let did = false; const made = [];
       try { for (const o of toks) { ctx.copyOf = o; ctx.last = null; did = run(g, list, ctx) || did; made.push(...(ctx.last || [])); } } finally { ctx.copyOf = null; }

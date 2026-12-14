@@ -147,6 +147,9 @@ function interpretText(text) {
   // Radagast, Volo: "that doesn't share a creature type with a creature you control [or a creature card in your graveyard]".
   eat(/\b(?:that )?doesn'?t share a creature type with a creature you control(?: or a creature card in your graveyard)?\b/g, (g, o) => !sharesType(g, o, /graveyard/.test(key)));
   eat(/\bwith the same name as that creature\b/g, (g, o, src) => !!src && o.def.name === src.def.name);   // Mirror Box: src is the creature pumped
+  // T278: "target creature with the same name as this creature" (the quoted ability of a clone's exception, Evil Twin, Callidus
+  // Assassin): the source's name as it is now, which is the copied name (707.2)
+  eat(/\bwith the same name as this (?:creature|permanent)\b/g, (g, o, src) => !!src && o.def.name === src.def.name);
   eat(/\bdealing combat damage to a player\b/g, null);
   // P30 Witch-king of Angmar: "a creature of their choice that dealt combat damage to you this turn" (you: the source's controller;
   // Game#noteDealt keeps the players each source hit in combat this turn)
