@@ -5266,7 +5266,7 @@ class Game {
           // A land that taps for one mana with no strings is kept simple; the filter ability is used only when it nets more.
           // (P9c) ties: the ability that costs nothing more (no sacrifice, no counter or energy paid) first
           const more = o => (o.sac ? 2 : 0) + (o.extra ? 1 : 0);
-          raw = pick = opts.slice().sort((a, b) => (a.vary ? 1 : 0) - (b.vary ? 1 : 0) || (a.vary && b.vary ? net(a) - net(b) : 0) || a.life - b.life || (a.input + (a.inputPips || []).length) - (b.input + (b.inputPips || []).length) || more(a) - more(b))[0];
+          raw = pick = opts.slice().sort((a, b) => (a.vary ? 1 : 0) - (b.vary ? 1 : 0) || (a.vary && b.vary ? net(a) - net(b) : net(b) - net(a)) || a.life - b.life || (a.input + (a.inputPips || []).length) - (b.input + (b.inputPips || []).length) || more(a) - more(b))[0];
         }
         if (rules.lantern && d.isLand && pick.units.length === 1) pick = { units: [RM.ANY], input: pick.input, inputPips: pick.inputPips, life: pick.life, pain: pick.pain, hurts: pick.hurts };
         // Tapped for mana: Mana Reflection / Nyxbloom multiply what it makes; Utopia Sprawl, Mirari's Wake, Mana Flare… add theirs.

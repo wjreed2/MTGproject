@@ -4813,7 +4813,9 @@ const OPS = {
     // T263: "Target player adds three mana …" (Radiant Lotus: not a mana ability, it targets, 605.1a): the player chosen as it went on
     // the stack (ctx.tpPick), still a legal target, gets it; before, it went to the controller's pool whoever was targeted
     let to = g;
-    if (playerWho(e) && g.table) {
+    // (only when the words say that player adds it: "for each card in target opponent's hand" (Rousing Refrain) only counts theirs)
+    const addsWords = String((ctx && (ctx.abilityText || (ctx.ability && ctx.ability.text))) || e.text || (ctx && ctx.src && ctx.src.def && ctx.src.def.text) || '');
+    if (playerWho(e) && g.table && /\btarget (?:player|opponent) adds\b/i.test(addsWords)) {
       const p = chosenPlayer(g, e, ctx);
       to = p && playerLegal(g, p, ctx && ctx.src) ? (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null) : null;
       if (!to) { g.note('    the target player is gone or no longer a legal target: no mana'); return false; }
