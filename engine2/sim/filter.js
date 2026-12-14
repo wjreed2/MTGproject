@@ -212,7 +212,7 @@ function interpretText(text) {
   eat(/\b(?:(?:if it |that )?has|with) mutate\b/g, (g, o) => o.def.keywords.has('mutate') || o.def.alternative.some(x => x.name === 'mutate') || !!(o.merged && o.merged.length));
   eat(/\byour first instant spell each turn\b/g, (g, o) => o.def.types.has('instant') && g._instKey === g.turnKey && g._instN === 1);   // Kalamax
   eat(/\battached to (it|this creature|this permanent)\b/g, (g, o, src) => !!src && o.attachedTo === src);
-  eat(/\bfrom anywhere other than (their|your) hand\b/g, (g, o) => !!o.castFrom && o.castFrom !== 'hand');   // Ghostly Pilferer
+  eat(/\b(?:(?<!\byou )cast )?from anywhere other than (their|your) hand\b/g, (g, o) => !!o.castFrom && o.castFrom !== 'hand');   // Ghostly Pilferer (T311: "cast from anywhere …", Fortune Teller's Talent)
   eat(/\b(destroyed|exiled|sacrificed) this way\b/g, null);
   eat(/\bother than [a-z' ,-]+$/g, (g, o, src) => o !== src);
   { const nm = /\bnot named ([a-z' -]+?)(?= that\b|$)/.exec(rest); if (nm) { const name = nm[1].trim(); preds.push((g, o) => lc(o.def.name).split(',')[0] !== name && lc(o.def.name) !== name); rest = rest.replace(nm[0], ' '); } }
@@ -229,7 +229,17 @@ function interpretText(text) {
     } }
   // "Whenever you cast or copy an instant or sorcery spell" (magecraft), "…spell, or copy thereof" (Ral): a copy made on the
   // stack is its own event (copy_spell emits cast_spell with copy: true, which only these triggers hear — Game#_emit).
-  eat(/\bcast or copy\b/g, null);
+  // (T311 Deekah: "instant or sorcery spell you cast or copy": the caster is the trigger's own (read/trigger_cast_spell.js who))
+  eat(/\b(?:you )?cast or copy\b/g, null);
+  // T311 (The Lord of Pain "a player's first spell each turn", Valeria Richards "noncreature, first each turn" = "your first
+  // noncreature spell each turn"): the spell is its caster's first (noncreature) spell this turn (Game#cast counts it before
+  // its cast triggers)
+  { const fm = /\b(?:(?:a player'?s|their|your) first (noncreature )?spell each turn|(noncreature), first each turn)\b/.exec(rest);
+    if (fm) { const nc = !!(fm[1] || fm[2]); eat(/\b(?:(?:a player'?s|their|your) first (?:noncreature )?spell each turn|noncreature, first each turn)\b/g, (g, o) => { const y = (o.home || g).you; if (nc) return !o.def.isCreature && (y.spellsThisTurn || 0) - (y.creatureSpellsThisTurn || 0) === 1; return (y.spellsThisTurn || 0) === 1; }); } }
+  // T311 (Let the Galaxy Burn): "that didn't enter this turn" (Game obj.enteredTurn, as "that entered this turn")
+  eat(/\b(?:that|which) (?:didn'?t|did not) enter (?:the battlefield )?this turn\b/g, (g, o) => o.enteredTurn !== g.turn);
+  // T311 (Garna, the Bloodflame): "that were put there from anywhere this turn" (a graveyard card: Game#move obj.gyKey)
+  eat(/\b(?:that|which) (?:were|was) put there from anywhere this turn\b/g, (g, o) => { const h = o.home || g; return o.zone === 'graveyard' && o.gyKey != null && o.gyKey === (h.table ? h.table.turnId() : h.turnKey); });
   eat(/,? or (?:a )?cop(?:y|ies) (?:thereof|of (?:it|one|that spell))\b/g, null);
   // T217: "Equipment, instant, or sorcery card" (Thor, God of Thunder), "artifact, instant, or sorcery card": a card of ANY of the
   // listed card types / subtypes (the whole filter text is that list, one card)
