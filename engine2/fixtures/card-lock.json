@@ -424,8 +424,7 @@
     ],
     "Sage of Hours": [
      "the deck check never saw this work: Heroic — Whenever you cast a spell that targets this creature, put a +1/+1 counter on it.",
-     "the deck check never saw this work: Remove all +1/+1 counters from this creature: For each five counters removed this way, take an extra turn after this one.",
-     "the engine can't yet do: Remove all +1/+1 counters from this creature: For each five counters removed this way, take an extra turn after this one."
+     "the deck check never saw this work: Remove all +1/+1 counters from this creature: For each five counters removed this way, take an extra turn after this one."
     ]
    }
   },
@@ -1739,10 +1738,6 @@
     "Colfenor's Urn": [
      "the deck check never saw this work: At the beginning of the end step, if three or more cards have been exiled with this artifact, sacrifice it."
     ],
-    "Protector of the Wastes": [
-     "the deck check never saw this work: When this creature enters or becomes monstrous, exile up to two target artifacts and/or enchantments controlled by different players.",
-     "the engine can't yet do: When this creature enters or becomes monstrous, exile up to two target artifacts and/or enchantments controlled by different players."
-    ],
     "Sidar Kondo of Jamuraa": [
      "the engine can't yet do: Flanking (Whenever a creature without flanking blocks this creature, the blocking creature gets -1/-1 until end of turn.) Creatures your opponents control without flying or reach can't block creatures with power 2 or less. Partner (You can have two commanders if both have partner.)"
     ]
@@ -2644,10 +2639,6 @@
     ],
     "Sarkhan, Soul Aflame": [
      "the engine can't yet do: Dragon spells you cast cost {1} less to cast. Whenever a Dragon you control enters, you may have Sarkhan become a copy of it until end of turn, except its name is Sarkhan, Soul Aflame and it's legendary in addition to its other types."
-    ],
-    "Scion of the Ur-Dragon": [
-     "the deck check never saw this work: If you do, Scion of the Ur-Dragon becomes a copy of that card until end of turn.",
-     "the engine can't yet do: If you do, Scion of the Ur-Dragon becomes a copy of that card until end of turn."
     ]
    }
   },
