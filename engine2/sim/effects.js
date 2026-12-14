@@ -4174,7 +4174,7 @@ const OPS = {
       g.note(rd.next ? `    ${g.name} may cast the next ${rd.spellType ? rd.spellType + ' ' : ''}spell this turn as though it had flash` : `    ${g.name} may cast ${rd.spellType ? rd.spellType + ' ' : ''}spells this turn as though they had flash`);
       return true;
     }
-    if (rd.form === 'player_shroud' || rd.form === 'player_hexproof_static' || rd.form === 'card_grant' || rd.form === 'read_elsewhere') return false;   // a static of the player's (Game#playerStatic)
+    if (rd.form === 'player_shroud' || rd.form === 'player_hexproof_static' || rd.form === 'player_infect_static' || rd.form === 'card_grant' || rd.form === 'read_elsewhere') return false;   // a static of the player's (Game#playerStatic)
     if (rd.form === 'prepared' && !rd.target) return prepareSelf(g, ctx);
     // Who: what this ability just made ("That token gains haste"), the creature the pump before it targeted, or the
     // effect's own target / subject (ownTargets).
@@ -5322,7 +5322,7 @@ const OPS = {
         const RET = /^the (?:returned (?:creature|card|permanent|land|artifact)(?: card)?|(?:land|creature|permanent|card|artifact) put onto the battlefield(?: this way)?)$/i;
         // T292: "the returned creature" (Carnage) is the permanent the effect before it handled: asked as "it"
         const tgt = e.target && e.target.object && RET.test(String(e.target.object.text || '').trim()) ? Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { text: 'it' }) }) : e.target;
-        try { for (const x of e.sub) did = !!OPS[x.op](g, Object.assign({}, x, { target: tgt, duration: e.duration || x.duration || (rd.lasting ? 'permanent' : undefined), text: x.text || text, condition: rd.yourTurn ? undefined : x.condition }, rd.lasting && x.rd && x.rd.until === 'eot' ? { rd: Object.assign({}, x.rd, { until: 'permanent' }) } : {}), ctx) || did; }   // (T286 rd.lasting: for good, 611.2a)
+        try { for (const x of e.sub) { const d1 = !!OPS[x.op](g, Object.assign({}, x, { target: tgt, duration: e.duration || x.duration || (rd.lasting ? 'permanent' : undefined), text: x.text || text, condition: rd.yourTurn ? undefined : x.condition }, rd.lasting && x.rd && x.rd.until === 'eot' ? { rd: Object.assign({}, x.rd, { until: 'permanent' }) } : {}), ctx); did = d1 || did; if (d1 && COV.COV.on) COV.paid(x, g); } }   // (T286 rd.lasting: for good, 611.2a)   // (T294: the grant done on a copy is the sub's own: the deck check credits it)
         finally { T._curYourTurn = was; }
         return did;
       }
@@ -12545,6 +12545,9 @@ function runList0(g, list, ctx) {
         if (nb) { ctx.skipNext = true; if (!army) { COV.paid(nb, g); for (const x of nb.sub || []) COV.paid(x, g); } }
         // T102: the deck check sees the parts this one action did (the no-Army branch's token, the counters line after it)
         if (!army && amBranch && COV.COV.on) for (const x of e.sub || []) COV.paid(x, g);
+        // T294: "Amass Orcs 1. (… If you don't control an Army, create a 0/0 … first.)" filed as the counters with the reminder's
+        // token as their sub (Orcish Medicine): the Army made here is that sub done
+        if (!army && e.op === 'put_counter' && COV.COV.on) for (const x of e.sub || []) if (x && x.op === 'create_token') COV.paid(x, g);
         if (n > 0 && (amBranch || e.op === 'create_token') && ctx.next && ctx.next.op === 'put_counter' && COV.COV.on) COV.paid(ctx.next, g);
         if (!army) { const kind = am.sub ? am.sub.charAt(0).toUpperCase() + am.sub.slice(1) : 'Zombie'; army = g.createToken(tokenDef({ name: kind + ' Army', types: 'Creature — ' + kind + ' Army', pt: '0/0', colors: ['B'] })); }
         if (army && n > 0) { g.addCounter(army, '+1/+1', n); g.note(`    amass ${n}: Army is ${g.chars(army).power}/${g.chars(army).toughness}`); }
