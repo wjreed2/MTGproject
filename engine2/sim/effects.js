@@ -6167,6 +6167,20 @@ const OPS = {
       }
       return did;
     }
+    if (rd.form === 'until_declined') {                                          // T222: Primal Surge
+      // exile the top card; a permanent card its controller may put onto the battlefield, and then again; a nonpermanent card,
+      // a no or an empty library ends it
+      if (ctx.announcing) return false;
+      let did = false;
+      for (let k = 0; k < 2000 && !g.over && g.you.library.length; k++) {
+        const c = g.you.library[0]; g.move(c, 'exile'); did = true;
+        if (c.zone !== 'exile' || !c.def.isPermanent) { g.note(`    ${c.def.name}: not a permanent card: stop`); break; }
+        if (!(g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'put ' + c.def.name + ' onto the battlefield') : true)) { g.note(`    ${c.def.name} stays in exile: stop`); break; }
+        g.move(c, 'battlefield'); g.note(`    ${c.def.name} onto the battlefield`);
+        if (c.zone !== 'battlefield') break;
+      }
+      return did;
+    }
     if (rd.form === 'opp_discard_or_lose') {                                     // T176: Professor Onyx
       // the process once, then rd.times more: each opponent in turn order may discard a card; one who doesn't loses rd.life
       if (ctx.announcing) return false;
@@ -12081,6 +12095,38 @@ function runList0(g, list, ctx) {
       ctx.prevDid = used.size > 0; any = any || used.size > 0; continue;
     }
     if (e.op === 'branch' && e.condition && !!RB.flow(e.condition, 34) && (ctx.countedThisWay || 0) < 5) { ctx.prevDid = false; continue; }
+    // T222 (read/repeat_for_each.js 'roles_each', Twisted Sewer-Witch): one Role of that kind on each creature the count's filter
+    // names as it resolves (fixed before any is made)
+    if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'roles_each') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const rdr = rfeOf(e, ctx), RO = require('./roles'), hosts = F.select(g, e.n.of, ctx.src, null).filter(o => o.zone === 'battlefield' && g.isCreature(o));
+      let made = false; const fr = COV.COV.on ? COV.enter(g, e.sub[0], ctx) : null;
+      try { made = hosts.length ? !!RO.make(g, hosts, rdr.kind, ctx) : false; ctx.prevDid = made; } finally { if (fr) COV.leave(fr, ctx); }
+      for (const x of e.sub.slice(1)) { const f2 = COV.COV.on ? COV.enter(g, x, ctx) : null; ctx.prevDid = made; if (f2) COV.leave(f2, ctx); }
+      if (!hosts.length) g.note('    no creature to attach a Role to');
+      ctx.prevDid = made; any = any || made; continue;
+    }
+    // T222 (read/repeat_for_each.js 'removed_ctl_reveal', Divergent Transformations / Chaos Mutation): for the controller of each
+    // creature the exile removed, in that order: reveal from the top of their library until a creature card, that card onto their
+    // battlefield, the rest shuffled in or on the bottom in a random order
+    if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'removed_ctl_reveal') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const rdr = rfeOf(e, ctx), ctls = (ctx.removedCtls || []).slice(), sub = e.sub || [];
+      let didAll = false;
+      for (const h of ctls) {
+        if (!h || h.eliminated) continue;
+        const step = (x, fn) => { const fr = COV.COV.on ? COV.enter(h, x, ctx) : null; let r = false; try { r = fn(); ctx.prevDid = !!r; } finally { if (fr) COV.leave(fr, ctx); } return r; };
+        const lib = h.you.library, shown = []; let hit = null;
+        step(sub[0], () => { for (const c of lib.slice()) { shown.push(c); if (h.isCreatureCard ? h.isCreatureCard(c) : c.def.types.has('creature')) { hit = c; break; } } h.note(`    ${h.name} reveals ${shown.map(c => c.def.name).join(', ') || 'nothing'}`); return shown.length > 0; });
+        step(sub[1], () => { if (!hit || hit.zone !== 'library') return false; h.move(hit, 'battlefield'); return hit.zone === 'battlefield'; });
+        const rest = shown.filter(c => c !== hit && c.zone === 'library');
+        const putRest = () => { if (rdr.rest === 'shuffle') { h.shuffle(lib); return true; } for (const c of rest) lib.splice(lib.indexOf(c), 1); h.shuffle(rest); for (const c of rest) lib.push(c); return rest.length > 0; };
+        if (sub[2]) step(sub[2], putRest); else putRest();
+        didAll = didAll || !!hit;
+      }
+      if (!ctls.length) g.note('    no creature was exiled');
+      ctx.prevDid = didAll; any = any || didAll; continue;
+    }
     // "For each creature exiled this way, its controller creates a 2/2 Boar" (Curse of the Swine).
     if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'removed_ctl_token') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }

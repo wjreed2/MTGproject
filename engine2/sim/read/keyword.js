@@ -521,6 +521,9 @@ function roleSentence(s) {
   const m = ROLE_SENT.exec(s);
   if (!m) return null;
   const kind = m[1], to = m[2].trim(), before = s.slice(0, m.index);
+  // T222: "Then for each Rat you control, create a Wicked Role token attached to that Rat" (Twisted Sewer-Witch): one Role on each of
+  // the creatures you control of that kind, counted as it resolves (read/repeat_for_each.js roles_each; effects.js runList)
+  { const fe = /(?:^|\.["”]? |, )(?:then )?for each ([a-z]+) you control, $/.exec(before); if (fe && to === 'that ' + fe[1]) return { kind, host: 'each', noun: fe[1] }; }
   if (/\bfor each\b/.test(before)) return { kind, unread: 'one Role for each: ' + s.slice(0, 110) };
   const t = ROLE_TARGET.exec(to);
   if (t) return { kind, host: 'target', upTo: !!t[1], other: !!t[2], whose: !t[3] ? 'any' : t[3] === ' you control' ? 'you' : 'opp' };

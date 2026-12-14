@@ -1637,6 +1637,8 @@ function tokenDef(spec) {
   // two rules of the sentence as the card entries read/restriction.js blkCard / attCard read (Table#canBlock)
   { const nb = /^this token can'?t block or be blocked by (non-[a-z]+ creatures)\.?$/i.exec(String(spec.abilities_text || '').trim());
     if (nb && !tokAbs) { const t1 = "This creature can't block or be blocked by " + nb[1] + '.'; def.restrictions.push({ kind: 'cant_block', text: t1 }, { kind: 'cant_be_blocked', text: t1 }); tokAbs = []; } }
+  // T222: "This creature can't block." on a token (Twisted Sewer-Witch's Rat): the card entry read/restriction.js reads (Table#canBlock)
+  if (!tokAbs && /^["“]?this (?:creature|token) can'?t block\.?["”]?$/i.test(String(spec.abilities_text || '').trim())) { def.restrictions.push({ kind: 'cant_block', text: "This creature can't block." }); tokAbs = []; kwUnbuilt = null; }
   if (/\bthis token can'?t attack or block alone\b/i.test(spec.abilities_text || '')) def.restrictions.push({ text: "This creature can't attack alone." }, { text: "This creature can't block alone." });   // (one rule each: read/restriction.js cardRead reads one side per line)
   // T199: keywords an Equipment token GRANTS ("Equipped creature … has haste") are not the token's own
   if (tokAbs) for (const a of tokAbs) for (const k of a.equipGrants || []) if (!new RegExp('(?:^|[.]\\s*|it has )' + k + '\\b', 'i').test(String(spec.abilities_text || '').replace(/"[^"]*"/g, ''))) def.keywords.delete(k);

@@ -83,6 +83,7 @@ function create(g, e, ctx, role, E) {
   const next = ctx.next && ctx.next.op === 'attach' ? ctx.next : null;
   if (next) (ctx.roleAttach = ctx.roleAttach || new Set()).add(next);
   if (role.unread) { if (!ctx.announcing) g.skip(E.cardName(ctx), 'Role token: not read: ' + role.unread); return false; }
+  if (role.host === 'each') { if (!ctx.announcing) g.skip(E.cardName(ctx), 'Role token: one for each, outside its repeat'); return false; }   // T222: made by effects.js runList (roles_each) only
   const te = role.host === 'target' ? (role.via === 'next' ? next : e) : null;
   if (role.host === 'target' && !te) { if (!ctx.announcing) g.skip(E.cardName(ctx), 'Role token: the attach clause with the target is missing'); return false; }
   if (te) {
@@ -158,4 +159,4 @@ function rolesOn(g, o) {
 function audit() { return []; }
 
 const anyMade = () => TS > 0;
-module.exports = { ROLES, KINDS, kindOf, roleOf, roleDef, create, sba, rolesOn, audit, anyMade };
+module.exports = { ROLES, KINDS, kindOf, roleOf, roleDef, create, make, sba, rolesOn, audit, anyMade };

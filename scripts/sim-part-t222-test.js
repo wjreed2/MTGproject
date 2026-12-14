@@ -253,5 +253,57 @@ row('Polluted Cistern: Stitcher\'s Supplier mills Hill Giant, Opt, Sol Ring: thr
   noGap(H, L);
 });
 
+// -- "Exile two target creatures. For each of those creatures, its controller reveals cards from the top of their library until they
+//    reveal a creature card, puts that card onto the battlefield, then shuffles the rest into their library." (Divergent Transformations;
+//    Chaos Mutation: any number of target creatures controlled by different players, the rest on the bottom in a random order) --
+for (const [card, bottom] of [['Divergent Transformations', false]]) {   // (Chaos Mutation: its exile's "controlled by different players" is not held: unread)
+  row(card + ': d\'s Hill Giant and e\'s Walking Corpse exiled: d reveals Forest, Opt, Walking Corpse; e reveals Island, Hill Giant', (H, a, d, e, L) => {
+    H.put(d + ':Hill Giant'); H.put(e + ':Walking Corpse'); onTop(H, d, ['Forest', 'Opt', 'Walking Corpse']); onTop(H, e, ['Island', 'Hill Giant']);
+    const ld = H.G(d).you.library.length, le = H.G(e).you.library.length, P = H.G(a).pilot;
+    for (const k of ['chooseEnemyTargets', 'chooseTargets']) if (P[k]) { const f0 = P[k]; P[k] = function (gg, offered, nn) { const r = f0.apply(this, arguments); return Array.isArray(offered) && offered.length === 2 && Array.isArray(r) ? offered.slice() : r; }; }
+    H.cast(a + ':' + card, { x: 2 });
+    check(L + ': both exiled', H.z(d, 'exile').includes('Hill Giant') && H.z(e, 'exile').includes('Walking Corpse'), [H.z(d, 'exile'), H.z(e, 'exile'), H.bf(d), H.bf(e)]);
+    check(L + ': d has the Walking Corpse, e the Hill Giant', JSON.stringify(H.bf(d)) === '["Walking Corpse"]' && JSON.stringify(H.bf(e)) === '["Hill Giant"]', [H.bf(d), H.bf(e)]);
+    check(L + ': a got nothing', n(H, a, /Hill Giant|Walking Corpse/) === 0, H.bf(a));
+    check(L + ': libraries one smaller each', H.G(d).you.library.length === ld - 1 && H.G(e).you.library.length === le - 1, [H.G(d).you.library.length - ld, H.G(e).you.library.length - le]);
+    if (bottom) { const dl = H.z(d, 'library'); check(L + ': Forest and Opt on the bottom of d\'s library', dl.slice(-2).sort().join() === 'Forest,Opt' && H.z(e, 'library').slice(-1)[0] === 'Island', [dl.slice(-3), H.z(e, 'library').slice(-2)]); }
+    noGap(H, L);
+  });
+}
+
+// -- Twisted Sewer-Witch: "When this creature enters, create a 1/1 black Rat creature token with "This creature can't block." Then for
+//    each Rat you control, create a Wicked Role token attached to that Rat." --
+row('Twisted Sewer-Witch: a Rat token is made; every Rat a controls gets a Wicked Role, the Hill Giant and d\'s Rat none', (H, a, d, e, L) => {
+  const g = H.G(a); H.put(a + ':Hill Giant'); H.cast(d + ':Twisted Sewer-Witch');
+  const dRoles0 = H.G(d).bf.filter(o => o.attachedTo && /Wicked/.test(o.def.name)).length;
+  H.cast(a + ':Twisted Sewer-Witch');
+  const rats = g.bf.filter(o => g.isCreature(o) && require('../engine2/sim/filter').hasSub(g, o, 'rat'));
+  const roles = g.bf.filter(o => o.attachedTo && /Wicked/.test(o.def.name));
+  check(L + ': a Rat token', g.bf.some(o => o.isToken && /Rat/.test(o.def.name)), H.bf(a));
+  check(L + ': one Wicked Role on each Rat', rats.length >= 1 && roles.length === rats.length && rats.every(r => roles.some(x => x.attachedTo === r)), [rats.map(o => o.def.name), roles.map(o => o.attachedTo && o.attachedTo.def.name)]);
+  check(L + ': none on the Hill Giant or on d\'s', !roles.some(x => /Hill Giant/.test(x.attachedTo.def.name)) && H.G(d).bf.filter(o => o.attachedTo && /Wicked/.test(o.def.name)).length === dRoles0);
+  const tok = g.bf.find(o => o.isToken && /Rat/.test(o.def.name));
+  check(L + ': the Rat token can\'t block', tok && (tok.def.restrictions || []).some(r => r.kind === 'cant_block'), tok && tok.def.restrictions);
+  noGap(H, L);
+});
+
+// -- Primal Surge: "Exile the top card of your library. If it's a permanent card, you may put it onto the battlefield. If you do, repeat
+//    this process." --
+row('Primal Surge over Hill Giant, Sol Ring, Forest, Opt, Walking Corpse: three onto the battlefield, Opt exiled, the Corpse stays', (H, a, d, e, L) => {
+  const g = H.G(a); g.pilot.chooseMay = () => true; onTop(H, a, ['Hill Giant', 'Sol Ring', 'Forest', 'Opt', 'Walking Corpse']);
+  H.cast(a + ':Primal Surge');
+  check(L + ': Giant, Sol Ring, Forest in play', ['Hill Giant', 'Sol Ring', 'Forest'].every(x => H.bf(a).some(y => y.startsWith(x))), H.bf(a));
+  check(L + ': Opt in exile, the Corpse on top', H.z(a, 'exile').includes('Opt') && g.you.library[0].def.name === 'Walking Corpse', [H.z(a, 'exile'), g.you.library[0].def.name]);
+  check(L + ': nothing for d', !H.bf(d).some(x => /Hill Giant|Sol Ring/.test(x)));
+  noGap(H, L);
+});
+row('Primal Surge: a puts the Hill Giant in, declines the Sol Ring: it stays in exile, the Forest stays on top', (H, a, d, e, L) => {
+  const g = H.G(a); g.pilot.chooseMay = (gg, c, t) => !/Sol Ring/.test(t); onTop(H, a, ['Hill Giant', 'Sol Ring', 'Forest']);
+  H.cast(a + ':Primal Surge');
+  check(L + ': Giant in play, Sol Ring in exile', H.bf(a).some(y => y.startsWith('Hill Giant')) && H.z(a, 'exile').includes('Sol Ring') && !H.bf(a).some(y => y.startsWith('Sol Ring')), [H.bf(a), H.z(a, 'exile')]);
+  check(L + ': Forest on top', g.you.library[0].def.name === 'Forest', g.you.library[0].def.name);
+  noGap(H, L);
+});
+
 console.log(`sim-part-t222: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
