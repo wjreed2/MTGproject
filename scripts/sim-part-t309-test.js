@@ -8,6 +8,9 @@
 //                   discard before it discarded, each time every opponent sacrifices one of their own (Malfegor)
 //   drawn way       "For each card drawn this way, discard a card unless you sacrifice a permanent": once per card drawn,
 //                   the "unless" asked each time (Read the Runes)
+//   again         "If you win, repeat this process" / "you may exile three cards from your graveyard. If you do, repeat this
+//                 process": the whole ability again while its branch is met; the exile is all three or none (Hoarder's Greed,
+//                 Insatiable Frugivore)
 //   exiled ctl      "That player investigates for each nontoken creature exiled this way": the exiled creatures'
 //                   controller, one Clue each (Declaration in Stone)
 const path = require('path');
@@ -21,7 +24,7 @@ const row = (label, f) => { try { f(); } catch (e) { check(label + ': ran', fals
 const rfeOf = d => { const out = []; const walk = (es, a) => { for (const e of es || []) { if (!e) continue; if (e.op === 'repeat_for_each') out.push(RFE.read(e, a, d)); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a); } }; for (const a of d.abilities || []) walk(a.effects, a); return out; };
 const count = (H, seat, zone, name) => H.z(seat, zone).filter(n => n === name).length;
 
-const ALL = ['Sarkhan the Masterless', 'Malfegor', 'Read the Runes', 'Declaration in Stone'];
+const ALL = ['Sarkhan the Masterless', 'Malfegor', 'Read the Runes', 'Declaration in Stone', "Hoarder's Greed", 'Insatiable Frugivore'];
 console.log('the readers');
 row('readers', () => {
   const H = mk({ me: ALL }, { ai: true, cards });
@@ -95,6 +98,42 @@ row('Declaration in Stone', () => {
   check('WHO: op2\'s Hill Giant stays, no Clue', H.bf('op2').includes('Hill Giant') && !H.bf('op2').some(n => /^Clue/.test(n)), H.bf('op2'));
   check('Llanowar Elves stays', H.bf('op').includes('Llanowar Elves'), H.bf('op'));
   check('no gaps', !H.skips().some(s => /repeat|Declaration/.test(s)), H.skips());
+});
+
+console.log('repeat this process (Insatiable Frugivore, Hoarder\'s Greed)');
+row('Insatiable Frugivore, 7 cards in the graveyard', () => {
+  const H = mk({ me: ['Insatiable Frugivore', 'Hill Giant x7'], op: ['Hill Giant x3'], op2: [] }, { ai: true, cards });
+  for (let i = 0; i < 7; i++) H.put('me:Hill Giant', 'graveyard');
+  for (let i = 0; i < 3; i++) H.put('op:Hill Giant', 'graveyard');
+  H.cast('me:Insatiable Frugivore');
+  check('3 Foods (twice three exiled, then only one card left: stop)', H.bf('me').filter(n => n === 'Food').length === 3, H.bf('me'));
+  check('6 exiled, 1 left in the graveyard', H.z('me', 'exile').length === 6 && H.z('me', 'graveyard').length === 1, { ex: H.z('me', 'exile'), gy: H.z('me', 'graveyard') });
+  check("WHO: op's graveyard untouched, no Food", H.z('op', 'graveyard').length === 3 && !H.bf('op').includes('Food'), H.z('op', 'graveyard'));
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Insatiable Frugivore on the person\'s seat, declined', () => {
+  const H = mk({ me: ['Insatiable Frugivore', 'Hill Giant x7'], op: [], op2: [] }, { cards });
+  for (let i = 0; i < 7; i++) H.put('me:Hill Giant', 'graveyard');
+  H.ans.may = false;
+  H.cast('me:Insatiable Frugivore');
+  check('one Food, nothing exiled', H.bf('me').filter(n => n === 'Food').length === 1 && H.z('me', 'exile').length === 0, { bf: H.bf('me'), asked: H.asked });
+});
+for (const win of [false, true]) row(`Hoarder's Greed, clash ${win ? 'won once' : 'lost'}`, () => {
+  const H = mk({ me: ["Hoarder's Greed", 'Hill Giant x6', 'Craw Wurm'], op: ['Craw Wurm', 'Ornithopter x3'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const top = (h, n) => { const c = h.you.library.slice(1).find(x => x.def.name === n) || h.you.library.find(x => x.def.name === n); h.you.library.splice(h.you.library.indexOf(c), 1); h.you.library.unshift(c); };
+  H.put("me:Hoarder's Greed", 'hand');
+  // me: Hill Giant, Hill Giant drawn, then the clash card; op reveals Ornithopter (0) or Craw Wurm (6)
+  if (win) { top(g, 'Craw Wurm'); top(o, 'Ornithopter'); } else { top(g, 'Hill Giant'); top(o, 'Craw Wurm'); }
+  top(g, 'Hill Giant'); top(g, 'Hill Giant');
+  if (win) { /* the second round's clash: op's next card is a Craw Wurm */ const rest = o.you.library.filter(x => x.def.name === 'Craw Wurm'); for (const c of rest) { o.you.library.splice(o.you.library.indexOf(c), 1); o.you.library.splice(1, 0, c); } }
+  const life0 = g.you.life, hand0 = g.you.hand.length - 1, olife = o.you.life;
+  H.cast("me:Hoarder's Greed");
+  const lost = life0 - g.you.life, drew = g.you.hand.length - hand0;
+  if (win) check('won: the process twice (4 life, 4 cards) at least', lost >= 4 && drew >= 4 && lost / 2 === drew / 2, { lost, drew, log: H.log(/clash|repeat/) });
+  else check('lost: once (2 life, 2 cards)', lost === 2 && drew === 2, { lost, drew, log: H.log(/clash|repeat/) });
+  check('WHO: the opponent lost no life and drew nothing', o.you.life === olife, o.you.life);
+  check('no gaps', !H.skips().length, H.skips());
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

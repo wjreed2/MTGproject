@@ -59,6 +59,15 @@ function readWords(s, e, a, kind, def) {
   if (e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && sub.length === 1 && sub0.op === 'pump' && sub0.pump) return { form: 'shares_type' };
   if (e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim())) return { form: 'tempted' };
   if (!s) return null;
+  // T309: "<the process>. If you win, repeat this process." (Hoarder's Greed) / "… you may exile three cards from your graveyard.
+  // If you do, repeat this process." (Insatiable Frugivore): the repeat is the last step of a branch that ends the ability: the
+  // whole ability again (form 'whole_again', rd.prior = the ability's effects; the branch's own condition decides each time)
+  if (/^(?:if you (?:do|win), )?repeat this process$/.test(lc(e.text).replace(/\.$/, '')) && !sub.length && a && Array.isArray(a.effects)) {
+    const top = a.effects, br = top[top.length - 1], bs = br && br.op === 'branch' ? (br.sub || []) : [];
+    // (the step "if you do" names, an exile of N cards from your graveyard: all N or none, effects.js rfeAllOrNone)
+    const pv = bs[bs.length - 2];
+    if (/^if you do\b/i.test(String(e.text || '').trim()) && pv && pv.op === 'exile' && pv.zone_from === 'graveyard' && pv.n && pv.n.kind === 'fixed') { try { Object.defineProperty(pv, 'rfeAllOrNone', { value: true, enumerable: false, configurable: true }); } catch (_) {} }
+    if (bs.length && bs[bs.length - 1] === e && !top.includes(e)) { const r = { form: 'whole_again', ifDo: /^if you do\b/i.test(String(e.text || '').trim()) }; Object.defineProperty(r, 'prior', { value: top, enumerable: false }); return r; } }
   // T190 (Lim-Dûl's Vault): "As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in
   // any order, then look at the top five cards of your library." after "Look at the top five cards of your library.": a loop the
   // controller stops (effects.js 'pay_look'); its steps are run here, the data's sub is not

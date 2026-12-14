@@ -6517,6 +6517,17 @@ const OPS = {
       for (let i = 0; i < k && !g.over; i++) { g.note(`    repeat (${i + 1} of ${k})`); const c = Object.create(ctx); c.picked = new Map(); c.announced = new Set(); c.last = []; did = run(g, rd.prior, c) || did; }
       return did;
     }
+    if (rd.form === 'whole_again') {                                             // T309: Hoarder's Greed, Insatiable Frugivore
+      // the whole ability again, once its branch reached this step (the branch's condition was met); "if you do" needs the step
+      // before it in the branch done; at most MAX_REPEAT rounds (a cap is a gap)
+      if (ctx.announcing) return false;
+      if (rd.ifDo && !ctx.prevDid) return false;
+      const d = ctx.rfeAgain || 0;
+      if (d >= MAX_REPEAT) return skip(g, ctx, 'repeat this process: capped at ' + MAX_REPEAT);
+      const c = Object.create(ctx); c.rfeAgain = d + 1; c.picked = new Map(); c.announced = new Set(); c.last = []; c.prevDid = false; c.clash = null;   // (a new clash each time)
+      g.note(`    repeat this process (${d + 1})`);
+      return run(g, rd.prior, c) || true;
+    }
     if (rd.form === 'type_slots') {                                              // T177: Aminatou's Augury
       // every nonland card this ability exiled may be cast free this turn; the cards share one group whose slots are the card
       // types still unused (Game#cast spends one of the cast card's types; a card none of whose types is left can't be cast)
@@ -8541,6 +8552,8 @@ function exileBy(g, e, ctx, rd) {
       }
       if (rd.whose === 'you') {
         const cands = g.you.graveyard.filter(o => o !== ctx.src && F.matches(g, ff, o, ctx.src));
+        // T309: "you may exile N cards from your graveyard. If you do, …" (Insatiable Frugivore): all N or none (rfeAllOrNone)
+        if (e.rfeAllOrNone && !rd.whole) { const need = (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1; if (cands.length < need) { g.note(`    fewer than ${need} cards in the graveyard: none exiled`); ctx.last = []; return false; } }
         const n = rd.whole ? cands.length : Math.min(cands.length, (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1);
         const picks = rd.whole ? cands : rd.random ? randomPick(g, cands, n) : g.pilot.chooseExileFromGraveyard(g, cands, n);
         for (const o of picks) exileCard(g, o, rd);
