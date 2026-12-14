@@ -632,6 +632,10 @@ function unbRow(r, tag) {
   if (r.src === 'aura') { src = inHand(g, r.card); g.move(src, 'battlefield', { attachTo: att }); g.flush(); if (src.attachedTo !== att) src.attachedTo = att; }
   if (r.src === 'grant' && !src) src = put(g, r.card);
   dirty();
+  if (r.srcAttacks) {   // T231 "as long as this creature is attacking" (Siege Behemoth): nothing until the source attacks
+    check(`${tag}${r.card} not attacking: no permission`, !(att.home || g).chars(att).keywords.has('as_unblocked'));
+    src.attacking = true; src.defending = { turn: t.turnId(), game: h }; dirty();
+  }
   const has = o => (o.home || g).chars(o).keywords.has('as_unblocked');
   if (r.src === 'spell' || r.src === 'act') {
     check(`${tag}before: no permission`, !has(att));
