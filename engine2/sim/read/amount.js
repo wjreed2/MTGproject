@@ -67,7 +67,8 @@ function unwrap(s) {
     // count and lost the number (3 plus 2 artifacts was 2)
     if ((m = /^(\d+|one|two|three|four|five|six|seven|eight|nine|ten) plus (?!an? )(.+)$/.exec(s)) && !/\bplus\b/.test(m[2])) { f.plus += num(m[1]); s = m[2]; continue; }
     if ((m = /^(two|three|four|five|\d+) [+-]\d+\/[+-]\d+ counters (for each [a-z][a-z' -]*? votes?)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // T69: 'two +1/+1 counters for each sprout vote' (Orchard Elemental)
-    if ((m = /^(?:a|one) card (for each .+)$/.exec(s))) { s = m[1]; continue; }   // T6: 'a card for each card type among cards discarded this way' (Kefka): one card per thing counted   // P35e: '1 plus the sacrificed creature's mana value'
+    if ((m = /^(?:a|one) card (for each .+)$/.exec(s))) { s = m[1]; continue; }
+    if ((m = /^(two|three|four|five|\d+) cards (for each (?:opponent|player)s? who controls? .+)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // T212: 'two cards for each opponent who controls fewer creatures than you' (Birth of the Imperium)   // T6: 'a card for each card type among cards discarded this way' (Kefka): one card per thing counted   // P35e: '1 plus the sacrificed creature's mana value'
     if ((m = /^(.+?) (plus|minus) (\d+|one|two|three|four|five)$/.exec(s))) { f.plus += (m[2] === 'minus' ? -1 : 1) * num(m[3]); s = m[1]; continue; }
     break;
   }
@@ -168,6 +169,10 @@ function family(s) {
   if ((m = /^all ([a-z]+ cards?) revealed this way$/.exec(s)) && STEP_NOUN(m[1], 'revealed')) return { what: 'count', count: 'step', step: 'revealed', noun: m[1], kindF: STEP_NOUN(m[1], 'revealed'), all: true };
   // T212: "the number of creatures that player controls that didn't attack this turn" (Kratos: each player's end step, that player)
   if (/^the number of creatures that player controls that didn'?t attack this turn$/.test(s)) return { what: 'count', count: 'notAttacked', perPlayer: true, t22: true };
+  // T212: "for each opponent who controls fewer creatures than you" (Birth of the Imperium): moreThanYou's mirror
+  if ((m = /^(?:for each|the number of) (players?|opponents?) who controls? fewer (lands|creatures|artifacts) than you$/.exec(s))) return { what: 'count', count: 'fewerThanYou', noun: m[2].replace(/s$/, ''), t22: true };
+  // T212: "the number of cards shuffled into your library this way" (Elixir): the cards the step before put into the library (ctx.last)
+  if (/^the number of cards shuffled into your library this way$/.test(s)) return { what: 'lastIn', zone: 'library', t22: true };
   // T212: "your speed" (702.179: Game#speed, 0 with no speed)
   if (/^your speed$/.test(s)) return { what: 'speed', t22: true };
   // T212: "the number of attacking Zombies" (Varina: "whenever you attack with one or more Zombies"): the attacking creatures of that

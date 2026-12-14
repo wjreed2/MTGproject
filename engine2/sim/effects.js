@@ -10255,6 +10255,7 @@ function lifeOp(g, e, ctx) {
       if (a === b) return false;
       if (!lifeCan(g, g, b > a) || !lifeCan(g, o, a > b)) { g.note('    the life totals can\'t be exchanged'); return false; }
       setLife(g, g, b); setLife(g, o, a);
+      ctx.lostWay = Math.max(0, a - g.you.life); ctx.amount = ctx.lostWay;   // T212: "if you lost life this way, draw that many cards" (Mister Negative)
       g.note(`    exchange life totals: ${g.name} ${a} → ${g.you.life}, opponent ${b} → ${lifeOf(g, o)}`);
       return true;
     }

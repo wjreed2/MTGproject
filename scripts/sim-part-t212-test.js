@@ -276,5 +276,49 @@ row('Observed Stasis on d\'s creature: d has two tapped creatures (e three): a d
   noGap(H, L);
 });
 
+// -- Birth of the Imperium III: "Draw two cards for each opponent who controls fewer creatures than you." --
+row('Birth of the Imperium III: a has 5 creatures (with chapter I\'s two tokens), d 1, e 6: one opponent has fewer: draw 2', (H, a, d, e, L) => {
+  for (const x of ['Hill Giant', 'Walking Corpse', 'Walking Corpse']) H.put(a + ':' + x);
+  H.put(d + ':Hill Giant'); for (const x of ['Hill Giant', 'Hill Giant', 'Hill Giant', 'Walking Corpse', 'Walking Corpse', 'Walking Corpse']) H.put(e + ':' + x);
+  H.put(a + ':Birth of the Imperium'); const sg = H.ref(a + ':Birth of the Imperium').o; sg.counters = Object.assign({}, sg.counters, { lore: 2 });
+  const g = H.G(a), lib0 = g.you.library.length, hd = H.G(d).you.hand.length;
+  H.turn(a, { attack: [] });
+  check(L + ': drew 1 (draw step) + 2', lib0 - g.you.library.length === 3, lib0 - g.you.library.length);
+  check(L + ': d drew nothing', H.G(d).you.hand.length === hd);
+  noGap(H, L);
+});
+
+// -- Mister Negative: "When Mister Negative enters, you may exchange life totals with target opponent. If you lost life this way, draw that many cards." --
+row('Mister Negative: a at 10, d at 30: exchanged with d (e untouched); a gained, so no draw', (H, a, d, e, L) => {
+  H.G(a).you.life = 10; H.G(d).you.life = 30; const le = life(H, e), h0 = H.G(a).you.hand.length;
+  H.cast(a + ':Mister Negative', { aim: 'player:' + d });
+  check(L + ': a 30, d 10', life(H, a) === 30 && life(H, d) === 10, H.life());
+  check(L + ': e unchanged', life(H, e) === le);
+  check(L + ': no card drawn', H.G(a).you.hand.length === h0, H.G(a).you.hand.length - h0);
+  noGap(H, L);
+});
+row('Mister Negative: a at 30, d at 26, exchange taken: a lost 4, draws 4', (H, a, d, e, L) => {
+  H.G(a).you.life = 30; H.G(d).you.life = 26; const g = H.G(a);
+  g.pilot.chooseMay = () => true; g.pilot.mayOptional = () => true;
+  H.put(a + ':Mister Negative', 'hand'); const h0 = g.you.hand.length;
+  H.cast(a + ':Mister Negative', { aim: 'player:' + d });
+  if (life(H, a) === 30) { check(L + ': the exchange was taken', false, g.you.hand.length === h0 - 1, H.log(/exchange|Negative/, 4)); return; }
+  check(L + ': a 26, d 30', life(H, a) === 26 && life(H, d) === 30, H.life());
+  check(L + ': drew 4', g.you.hand.length === h0 - 1 + 4, g.you.hand.length - h0 + 1);
+  noGap(H, L);
+});
+
+// -- Elixir: "{5}, {T}, Exile this artifact: Shuffle all nonland cards from your graveyard into your library. You gain life equal to the number of cards shuffled into your library this way." --
+row('Elixir: three nonland cards and a Forest in the graveyard: three shuffled in, gain 3', (H, a, d, e, L) => {
+  for (const x of ['Opt', 'Hill Giant', 'Divination', 'Forest']) H.put(a + ':' + x, 'graveyard');
+  H.put(a + ':Elixir'); const el = H.ref(a + ':Elixir').o; el.tapped = false; H.G(a).dirty();
+  const l0 = [life(H, a), life(H, d)], lib0 = H.G(a).you.library.length;
+  check(L + ': activated', H.activate(a + ':Elixir', 0, { pool: ['C', 'C', 'C', 'C', 'C'] }) === true);
+  check(L + ': graveyard holds only the Forest', JSON.stringify(H.z(a, 'graveyard')) === '["Forest"]', H.z(a, 'graveyard'));
+  check(L + ': library +3', H.G(a).you.library.length === lib0 + 3);
+  check(L + ': a gained 3, d nothing', life(H, a) === l0[0] + 3 && life(H, d) === l0[1], H.life());
+  noGap(H, L);
+});
+
 console.log(`sim-part-t212: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
