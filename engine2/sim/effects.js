@@ -7644,6 +7644,7 @@ function shapeOp(g, e, ctx, rdOver) {
   }
   if (sp.unlessIs) objs = objs.filter(o => !(o.def.types.has(sp.unlessIs) || F.hasSub(o.home || g, o, sp.unlessIs)));
   if (!objs.length) return false;
+  if (((sp.types || {}).add || (sp.types || {}).set || []).includes('creature')) ctx.becameCreature = objs.slice();   // T247: "each artifact that became a creature this way" (Rise and Shine: put_counter below)
   if (sp.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, e.text || ctx.abilityText || 'you may have it change')) return false;
   // the numbers an effect locks in as it resolves (608.2h): X, and "where X is …"
   const lock = v => {
@@ -8081,7 +8082,7 @@ function tapUntap(g, e, ctx, rd, picks, verb) {
     }
   }
   if (verb === 'tap' || rd.toggle) ctx.tappedWay = tapped.slice();   // P35e: 'for each creature tapped this way'
-  for (const o of tapped) (o.home || g).tappedNow([o]);
+  for (const o of tapped) (o.home || g).tappedNow([o], { tapper: g });   // T250: who tapped it (read/trigger_tap.js tapper)
   for (const o of untapped) (o.home || g).untappedNow([o]);
   if (verb === 'untap' && rd.removeCombat) { for (const o of picks) if (o && o.zone === 'battlefield' && o.attacking) { removeFromCombat(g, o); did = true; } ctx.last = picks.filter(o => o && o.zone === 'battlefield'); }   // (as remove_combat does: "Gain control of that creature", Disharmony)   // T145: "untap it and remove it from combat" (read/untap.js removeCombat)
   // T160: "Untap all attacking creatures and goad them" (Take the Bait): "them" is every creature the clause named, tapped
@@ -9955,6 +9956,7 @@ function mvCapOf(rd, ctx, g) {
   if (rd.mvCap === 'amt') { const n = g ? F.quantity(g, { kind: 'variable', formula: rd.mvAmt }, ctx, null) : null; return n == null || !Number.isFinite(n) ? null : n; }   // T214: "less than or equal to <amount>" (read/amount.js)   // T39: "if that spell's mana value is 4 or less" (Beseech the Mirror)
   if (rd.mvCap === 'x') return ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : null;
   if (rd.mvCap === 'damage') return ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : null;
+  if (rd.mvCap === 'last_mv') { const o = [].concat(ctx.removedAll || [], ctx.last || []).find(x => x && x.def); return o ? o.def.mv || 0 : null; }   // T249 (Press the Enemy)
   if (rd.mvCap === 'evt_mv') { const o = ctx.evt && (ctx.evt.spell || ctx.evt.obj); return o && o.def ? (o.def.mv || 0) + (o.xPaid || 0) * ((o.def.cost && o.def.cost.x) || 0) : null; }
   return rd.mvMax != null ? rd.mvMax : null;
 }
@@ -10004,7 +10006,7 @@ function castNow(g, e, ctx, rd, ff) {
     case 'hand':
       // "You may cast a noncreature spell from your hand without paying its mana cost" (Yue); "… with mana value 5 or less"
     { // P15b: a cap read as an amount: X of this spell (Electrodominance) or the damage the trigger's event dealt (Buster Sword)
-      const cap = rd.mvCap === 'x' ? (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid) : rd.mvCap === 'damage' ? ctx.evt && ctx.evt.amount : rd.mvCap === 'amt' ? mvCapOf(rd, ctx, g) : rd.mvMax;
+      const cap = rd.mvCap === 'x' ? (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid) : rd.mvCap === 'damage' ? ctx.evt && ctx.evt.amount : rd.mvCap === 'amt' || rd.mvCap === 'last_mv' ? mvCapOf(rd, ctx, g) : rd.mvMax;
       if (rd.mvCap && cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')');
       return castFreeNow(g, g.you.hand.filter(o => (!rd.nc || !o.def.isCreature) && (cap == null || o.def.mv <= cap) && F.matches(g, ff, o, ctx.src)), rd.max || 1) > 0; }
     case 'zones_free': {
@@ -11889,8 +11891,8 @@ function runList0(g, list, ctx) {
       if (ut) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         unlessDone = true;
-        const kind = ut[1].toLowerCase();
-        const cands = g.bf.filter(o => o !== ctx.src && !o.tapped && (kind === 'permanent' || (kind === 'creature' ? g.isCreature(o) : o.def.types.has(kind))));
+        const kind = ut[1].toLowerCase(), kinds = kind.split(' or ');   // (T249: "an untapped artifact or land": either type)
+        const cands = g.bf.filter(o => o !== ctx.src && !o.tapped && kinds.some(k => k === 'permanent' || (k === 'creature' ? g.isCreature(o) : o.def.types.has(k))));
         let paid = false;
         if (cands.length && g.pilot.chooseUnless) paid = g.pilot.chooseUnless(g, ctx, { tap: cands, tapKind: kind, text: e.condition.text });
         else if (cands.length) { const [o] = g.pilot.chooseSacrifice(g, cands, 1, ctx.src); if (o) { o.tapped = true; g.dirty(); if (g.tappedNow) g.tappedNow([o]); g.note(`    taps ${o.def.name}`); paid = true; } }
@@ -12855,6 +12857,10 @@ for (const op of Object.keys(OPS)) {
 { const pc0 = OPS.put_counter;
   OPS.put_counter = function (g, e, ctx) {
     if (ctx.announcing || (e.rd && e.rd.form === 'double')) return pc0.call(this, g, e, ctx);
+    // T247: "Put four +1/+1 counters on each artifact that became a creature this way." (Rise and Shine): the permanents the shape
+    // step before it made creatures (ctx.becameCreature), one or each when overloaded
+    { const bm = /^put (\w+) \+1\/\+1 counters? on each (artifact|land|permanent|creature) that became a creature this way\.?$/i.exec(String(e.text || '').trim()); const N = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+      if (bm && ctx.becameCreature && (N[bm[1].toLowerCase()] || /^\d+$/.test(bm[1]))) { const n = N[bm[1].toLowerCase()] || +bm[1]; const os = ctx.becameCreature.filter(o => o.zone === 'battlefield'); for (const o of os) { (o.home || g).addCounter(o, '+1/+1', n); g.note(`    ${n} +1/+1 counters on ${o.def.name}`); } ctx.counterPut = os; return os.length > 0; } }
     const all = () => (g.table ? g.table.games : [g]).flatMap(h => h.bf);
     const before = new Map(all().map(o => [o, Object.values(o.counters || {}).reduce((a, v) => a + (v || 0), 0)]));
     const r = pc0.call(this, g, e, ctx);

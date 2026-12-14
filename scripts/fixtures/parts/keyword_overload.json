@@ -130,13 +130,14 @@
   },
   {
    "card": "Rise and Shine",
-   "text": "overload: the each form of set_pt: Target noncreature artifact you control becomes a 0/0 artifact creature. is not proven",
-   "variation": "unread overload wording (a tail: words:keyword:overload, never verified)",
+   "text": "Overload {4}{U}{U}",
+   "variation": "overload {4}{U}{U} (702.96a-b): a set_pt / change_type shape, each permanent its filter names (T247: game.js overloaded; played in scripts/sim-part-t247-test.js)",
    "steps": [
     {
      "expect": {
-      "unread": "kw:Rise and Shine:overload:unread",
-      "the lock keeps it out": "part:Rise and Shine:overload:has"
+      "cost": "cost:Rise and Shine:overload:{4}{U}{U}",
+      "read": "kw:Rise and Shine:overload:read",
+      "not words:keyword": "part:Rise and Shine:overload:not"
      }
     }
    ]
@@ -198,13 +199,14 @@
   },
   {
    "card": "Scale Up",
-   "text": "overload: the each form of set_pt: Until end of turn, target creature you control becomes a green Wurm with base po is not proven",
-   "variation": "unread overload wording (a tail: words:keyword:overload, never verified)",
+   "text": "Overload {4}{G}{G}",
+   "variation": "overload {4}{G}{G} (702.96a-b): a set_pt / change_type shape, each permanent its filter names (T247: game.js overloaded; played in scripts/sim-part-t247-test.js)",
    "steps": [
     {
      "expect": {
-      "unread": "kw:Scale Up:overload:unread",
-      "the lock keeps it out": "part:Scale Up:overload:has"
+      "cost": "cost:Scale Up:overload:{4}{G}{G}",
+      "read": "kw:Scale Up:overload:read",
+      "not words:keyword": "part:Scale Up:overload:not"
      }
     }
    ]
@@ -308,13 +310,14 @@
   },
   {
    "card": "Dragonshift",
-   "text": "overload: the each form of set_pt: becomes a blue and red Dragon with base power and toughness 4/4, loses all abili is not proven",
-   "variation": "unread overload wording (a tail: words:keyword:overload, never verified)",
+   "text": "Overload {3}{U}{U}{R}{R}",
+   "variation": "overload {3}{U}{U}{R}{R} (702.96a-b): a set_pt / change_type shape, each permanent its filter names (T247: game.js overloaded; played in scripts/sim-part-t247-test.js)",
    "steps": [
     {
      "expect": {
-      "unread": "kw:Dragonshift:overload:unread",
-      "the lock keeps it out": "part:Dragonshift:overload:has"
+      "cost": "cost:Dragonshift:overload:{3}{U}{U}{R}{R}",
+      "read": "kw:Dragonshift:overload:read",
+      "not words:keyword": "part:Dragonshift:overload:not"
      }
     }
    ]

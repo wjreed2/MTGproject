@@ -15,6 +15,7 @@
 //               creature", "fortified land")
 //     perm      a permanent of a kind: { types: [...] any of, subs: [...] any of, whose: 'you'|'opp'|'any', other, nonbasic, snow }
 //     during    'your_turn' | 'untap_step' (your untap step)
+//     tapper    'you': tapped by a spell or ability you control ("whenever you tap an untapped creature an opponent controls")
 //     condRead  the data's trigger condition only restates the head
 //     unread    the words not understood: the trigger never fires and Game#skip records the gap
 //   }
@@ -32,7 +33,7 @@ function headOf(text, def) {
   for (const l0 of String(text || '').split('\n')) {
     let l = lc(l0).trim().replace(/^(?:[^—|]*[—|]\s*)/, (m) => (/\bwhen(?:ever)?\b/.test(m) ? m : ''));
     for (const n of names(def)) l = l.split(n).join('~');
-    const m = /\bwhen(?:ever)? ([^,.]*?\b(?:become?s? (?:un)?tapped|is tapped for mana|taps? [^,.]* for mana)[^,.]*)/.exec(l);
+    const m = /\bwhen(?:ever)? ([^,.]*?\b(?:become?s? (?:un)?tapped|is tapped for mana|taps? [^,.]* for mana)[^,.]*|you tap (?:an?|one or more) untapped [^,.]*)/.exec(l);
     if (m) return m[1].trim();
   }
   return null;
@@ -84,6 +85,16 @@ function readHead(text, def, ev) {
     else return { unread: h };
   } else {
     const word = ev === 'becomes_tapped' ? 'tapped' : 'untapped';
+    // T250: "whenever you tap an untapped creature an opponent controls" (Icewrought Sentry, Hylda), "one or more untapped
+    // creatures your opponents control" (Sharae: once per batch, 603.2c): a permanent of an opponent's that became tapped by a
+    // spell or ability you control (effects.js tapUntap hands the event its tapper). Only an opponent's permanent: a cost of
+    // yours that taps your own (crew, convoke, {T}) carries no tapper, so "you control" stays unread.
+    if (ev === 'becomes_tapped' && (x = /^you tap (an?|one or more) untapped (.+)$/.exec(r))) {
+      const p = readPerm('a ' + x[2].replace(/ your opponents control$/, ' an opponent controls').replace(/\b([a-z]+)s(?= an opponent controls$)/, '$1'));
+      if (!p || p.whose !== 'opp' || rd.during) return { unread: h };
+      rd.perm = p; rd.tapper = 'you'; if (x[1] === 'one or more') rd.some = true;
+    }
+    else
     // a pair head of the source itself: "this creature enters or becomes tapped", "this artifact leaves the battlefield or becomes untapped"
     if ((x = new RegExp('^(this [a-z]+|~) (enters|leaves the battlefield) or become?s? ' + word + '$').exec(r))) { rd.self = true; pair(rd, x[2] === 'enters' ? 'etb' : 'ltb', text, def); }
     else if ((x = new RegExp('^(this [a-z]+|~) become?s? ' + word + ' or leaves the battlefield$').exec(r))) { rd.self = true; pair(rd, 'ltb', text, def); }
@@ -151,6 +162,7 @@ function fits(G, rd, evt, src, F, event) {
   const o = evt.obj, H = (o && o.home) || G;
   if (rd.by === 'you' && H !== G) return false;
   if (rd.by === 'opp' && H === G) return false;
+  if (rd.tapper === 'you' && evt.tapper !== G) return false;   // T250: tapped by a spell or ability G controls
   if (!objFits(G, rd, o, src, F)) return false;
   if (rd.during) {
     const A = G.table ? G.table.active : G;
@@ -173,7 +185,7 @@ function synth(g, src, rec, F) {
   const h = obj.home || g;
   if (rd.ev === 'becomes_tapped') obj.tapped = true;
   if (rd.ev === 'becomes_untapped') obj.tapped = false;
-  return { h, ev: rd.ev, payload: { obj, controller: 'you' } };
+  return { h, ev: rd.ev, payload: rd.tapper === 'you' ? { obj, controller: 'you', tapper: g } : { obj, controller: 'you' } };
 }
 
 module.exports = { read, parse, fits, synth, readHead, EVENTS };

@@ -418,7 +418,6 @@
      "the deck check never saw this work: At the beginning of combat on your turn, if you've drawn more than one card this turn, put X +1/+1 counters on target creature you control, where X is the number of cards you've drawn this turn minus one."
     ],
     "Rise and Shine": [
-     "the deck check never saw this work: Put four +1/+1 counters on each artifact that became a creature this way.",
      "the engine can't yet do: Put four +1/+1 counters on each artifact that became a creature this way."
     ],
     "Sage of Hours": [
@@ -863,9 +862,7 @@
      "the engine can't yet do: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance."
     ],
     "Jugan Defends the Temple": [
-     "the deck check never saw this work: As long as you control five or more modified creatures, this creature gets +5/+5 and has trample.",
-     "the deck check never saw this work: III — Exile this Saga, then return it to the battlefield transformed under your control.",
-     "the engine can't yet do: As long as you control five or more modified creatures, this creature gets +5/+5 and has trample."
+     "the deck check never saw this work: As long as you control five or more modified creatures, this creature gets +5/+5 and has trample."
     ],
     "Kami of Transience": [
      "the deck check never saw this work: At the beginning of each end step, if an enchantment was put into your graveyard from the battlefield this turn, you may return this card from your graveyard to your hand."
@@ -1017,9 +1014,7 @@
     ],
     "Jugan Defends the Temple": [
      "the deck check never saw this work: As long as you control five or more modified creatures, this creature gets +5/+5 and has trample.",
-     "the deck check never saw this work: III — Exile this Saga, then return it to the battlefield transformed under your control.",
-     "the deck check never saw this work: Whenever another creature you control enters, you may pay {X}.",
-     "the engine can't yet do: As long as you control five or more modified creatures, this creature gets +5/+5 and has trample."
+     "the deck check never saw this work: Whenever another creature you control enters, you may pay {X}."
     ],
     "Kiora Bests the Sea God": [
      "the deck check never saw this work: III — Gain control of target permanent an opponent controls."
@@ -2250,10 +2245,6 @@
   "precon-swarmlord-tyranids": {
    "hash": "372053a0bed12b85b9a50036e9db17beac117b98",
    "problems": {
-    "Clamavus": [
-     "the deck check never saw this work: Proclamator Hailer — Each creature you control gets +1/+1 for each +1/+1 counter on it.",
-     "the engine can't yet do: Proclamator Hailer — Each creature you control gets +1/+1 for each +1/+1 counter on it."
-    ],
     "Genestealer Locus": [
      "the deck check never saw this work: Neurotraumal Rod — Whenever a creature attacks you, it gets -1/-0 until end of turn."
     ],
@@ -2777,9 +2768,6 @@
      "the deck check never saw this work: Whenever you gain life, put that many ribbon counters on this creature.",
      "the engine can't yet do: Then if there are three or more ribbon counters on this creature, remove those counters and untap it."
     ],
-    "Sam, Loyal Attendant": [
-     "the engine can't yet do: Partner with Frodo, Adventurous Hobbit (When this creature enters, target player may put Frodo into their hand from their library, then shuffle.) At the beginning of combat on your turn, create a Food token. Activated abilities of Foods you control cost {1} less to activate."
-    ],
     "Sentinel of Lost Lore": [
      "the deck check never saw this work: • Put target card you don't own in exile that has an Adventure on the bottom of its owner's library.",
      "the deck check never saw this work: • Return target card you own in exile that has an Adventure to your hand.",
@@ -2856,9 +2844,6 @@
     "Monument to Perfection": [
      "the deck check never saw this work: {3}: This artifact becomes a 9/9 Phyrexian Construct artifact creature, loses all abilities, and gains indestructible and toxic 9.",
      "the engine can't yet do: Activate only if there are nine or more lands with different names among the basic, Sphere, and Locus lands you control."
-    ],
-    "Sam, Loyal Attendant": [
-     "the engine can't yet do: Partner with Frodo, Adventurous Hobbit (When this creature enters, target player may put Frodo into their hand from their library, then shuffle.) At the beginning of combat on your turn, create a Food token. Activated abilities of Foods you control cost {1} less to activate."
     ],
     "The Gaffer": [
      "the deck check never saw this work: At the beginning of each end step, if you gained 3 or more life this turn, draw a card."
