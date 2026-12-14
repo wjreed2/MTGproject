@@ -306,6 +306,10 @@ function classify(e, rd, w0, at, a, def) {
   // "reveal cards from the top of your library until you reveal a creature card"
   const hitTo = /(?:\.|, then) put that card into your hand$/.test(w) ? 'hand' : null;     // "… Put that card into your hand" in the same effect
   w = w.replace(/(?:\.|, then) put that card [^.]*$/, '');
+  // T245: "Choose land or nonland. Reveal cards from the top of your library until you reveal a card of the chosen kind."
+  // (Abundant Harvest): the kind is chosen as it resolves (pilot chooseLandOrNonland); the sentence after it moves the card
+  if (/^choose land or nonland\. reveal cards from the top of your library until you reveal a card of the chosen kind$/.test(w))
+    return set('until', { whose: 'you', find: null, landChoice: true, want: 1, pub: true, hitTo });
   // P45b: "Choose a card name. … reveal cards from the top of your library until you reveal a card with the chosen name / that
   // name" (Demonic Consultation, Spoils of the Vault): the name the choose effect before it chose (ctx.chosenName)
   if (/^reveal cards from the top of your library until you reveal a card with (?:the chosen name|that name)$/.test(w)) {
@@ -372,6 +376,10 @@ function classify(e, rd, w0, at, a, def) {
   }
   if (/\bfrom among them\b|\bof them\b|\bof those cards\b|\brevealed this way\b|^put that card\b/.test(w) && !/\bopponent\b|\bpiles?\b|\bthat player\b/.test(w)) {
     const chosen = / cards? of the chosen type\b/.test(w);
+    // T245: "a card that shares a creature type with that creature from among them" (Conjurer's Mantle): with the trigger's
+    // creature (ctx.evt.obj), effects.js shareEvt
+    const shareEvt = / cards? that shares a creature type with that creature\b/.test(w) && !!(a && a.kind === 'triggered');
+    if (shareEvt) w = w.replace(/ (cards?) that shares a creature type with that creature\b/, ' $1');
     const w2 = w.replace(/ (cards?) of the chosen type\b/, ' $1').replace(/ and put the revealed cards into your hand$/, ' and put them into your hand');
     let p; try { p = RSL.pickWords((rd.may ? 'you may ' : '') + w2, {}); } catch (_) { p = { unread: w }; }
     if (chosen && p && !p.unread) { p.chosenType = true; if (p.find && p.find.any) p.find = { alts: [{ types: [], notTypes: [], subs: [], supers: [], notSupers: [], colours: [] }] }; }
@@ -386,7 +394,7 @@ function classify(e, rd, w0, at, a, def) {
     // T211: the data files the pick's own noun phrase as the effect's condition ("a colorless card" / "a noncreature, nonland
     // card" + " from among them"): rd.find reads it, so the handler owns that condition (rdCond)
     if (e.condition && e.condition.text && p.find && !p.find.any) { const ct = lc(e.condition.text).replace(/[.\s]+$/, ''); if (ct && /^an? /.test(ct) && w.includes(ct + (/ from among them$/.test(ct) ? '' : ' from among them'))) { try { Object.defineProperty(e, 'rdCond', { value: 'pick', enumerable: false, configurable: true, writable: true }); } catch (_) {} } }
-    return set('pick', { pick: p.form, find: p.find, n: p.n, to: p.to, rest: p.rest || null, tapped: !!p.tapped, upTo: !!p.upTo, reveal: !!p.reveal || e.op === 'reveal', pickMay: !!p.may, chosenType: !!p.chosenType });
+    return set('pick', { pick: p.form, find: p.find, n: p.n, to: p.to, rest: p.rest || null, tapped: !!p.tapped, upTo: !!p.upTo, reveal: !!p.reveal || e.op === 'reveal', pickMay: !!p.may, chosenType: !!p.chosenType, shareEvt });
   }
   return unread(w);
 }

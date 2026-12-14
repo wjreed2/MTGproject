@@ -193,6 +193,8 @@ function objectOf(rd, o) {
   if (/^the (?:last )?chosen cards?$/.test(o)) { rd.obj = 'chosen'; return true; }
   if ((m = /^another (target )?(.+)$/.exec(o))) { rd.obj = 'pick'; rd.n = 1; rd.other = true; if (m[1]) rd.targeted = true; return fil(rd, m[2]); }
   if (/^enchanted creature card$/.test(o)) { rd.obj = 'aura'; return true; }
+  // T245: "one, two, or three target creature cards" (Aberrant Return): 1..3 targets (601.2c), at least one
+  if ((m = /^one, two, or three target (.+)$/.exec(o))) { rd.obj = 'pick'; rd.targeted = true; rd.upTo = true; rd.n = 3; rd.min = 1; return fil(rd, m[1]); }
   if ((m = /^(?:(up to) )?(any number of|each of up to|x|that many|an?|one|two|three|four|five|six|seven|\d+)? ?(other )?target (.+)$/.exec(o))) {
     rd.obj = 'pick'; rd.targeted = true;
     if (m[1]) rd.upTo = true;
