@@ -195,10 +195,11 @@ function readHead(text, def, ev, keyword) {
   }
   // ---- a creature: "whenever <subject> attacks [what]"
   if ((m = /^when(?:ever)? (.+?) (attacks|attack)(?: (.+))?$/.exec(head))) {
-    const subj = m[1], rest = (m[3] || '').trim();
+    const subj = m[1], rest = (m[3] || '').trim(); let x0;
     if (!readSubject(subj, rd)) return { unread: head };
     if (m[2] === 'attack' && !(rd.n !== 1 || rd.others || (rd.self && /&| and /.test(lc(def && def.name))))) return { unread: head };   // a plural verb: a plural subject only
     if (rest === 'alone') { if (rd.n !== 1) return { unread: head }; rd.alone = true; }
+    else if ((x0 = /^(?:a player|an opponent) who controls (\w+) or more (lands|creatures|artifacts|enchantments)$/.exec(rest)) && num(x0[1])) { rd.at = 'ctrlN'; rd.atN = num(x0[1]); rd.atType = x0[2].slice(0, -1); }   // T228 (Owlbear Cub): what the attacked player controls, as declared
     else if (rest) { const at = atOf(rest); if (!at) return { unread: head }; rd.at = at; }
     rd.hear = [rd.unblocked ? 'unblocked' : 'attack'];
     // (not forwarded: only your own attackers; T180: an opponent's attackers that attack YOU are heard by the defending player,
@@ -254,6 +255,7 @@ function atFits(g, rd, ag, o, D, src) {
     case 'monarch': return !pw && !!D.you.monarch;
     case 'mostLife': { if (pw) return false; const T = g.table, ps = T ? T.games.filter(h => !h.eliminated) : [g]; return ps.every(h => h.you.life <= D.you.life); }
     case 'enchanted': return D === src.enchantsPlayer;
+    case 'ctrlN': return !pw && D.bf.filter(x => x.zone === 'battlefield' && (rd.atType === 'land' ? D.isLandObj(x) : rd.atType === 'creature' ? D.isCreature(x) : !!(x.def.types && x.def.types.has(rd.atType)))).length >= rd.atN;
     case 'yourOpp': return D !== g;
   }
   return false;

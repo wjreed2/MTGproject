@@ -1781,6 +1781,8 @@ function evalRd(g, rd, ctx, src) {
       return all.some(x => (!rd.yours || x.leftGyOf === g) && (x.enterFrom === 'graveyard' || (!!x.wasCast && x.castFrom === 'graveyard')));
     }
     case 'was_cast': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; const r = !!o.wasCast; return rd.neg ? !r : r; }
+    case 'opp_cdmg_legend': { const k = g.table ? g.table.turnId() : g.turnKey; return (g.table ? g.livingOpps() : g.opps.filter(o => !o.dead)).some(p => (p.game || p).legCdmgKey === k); }   // T228 (Blitzball)
+    case 'crewed_by': { const h = src && (src.home || g); if (!src || !h) return undefined; return src.crewersKey === h.turnKey && (src.crewersTurn || []).some(o => !rd.sub || hasSub(h, o, rd.sub)); }   // T228 (Adrestia)
     case 'spent_lt_mv': { const o = evo; if (!o || o.manaSpent == null) return undefined; return o.manaSpent < (o.def.mv || 0); }
     case 'self_in_exile': return !!src && src.zone === 'exile';   // T178 (Senu)
     case 'self_in_gy': {

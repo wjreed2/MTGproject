@@ -318,6 +318,7 @@ function buildDef(entry) {
     const tc = a.trigger.condition;
     let k = null; try { k = tc && tc.text ? (require('./read/branch').read(tc) || {}).k : null; } catch (_) { k = null; }
     if (k === 'self_in_gy') { rec.gy = true; def.hasGyTrigger = true; continue; }
+    if (ev === 'mill' && !rec.keyword && require('./read/trigger_mill').read(rec).self) { rec.gy = true; def.hasGyTrigger = true; continue; }   // T229 (Gaea's Blessing)
     if (k === 'self_in_exile') { rec.ex = true; def.hasExTrigger = true; continue; }   // T178: "if this card is exiled" (Senu): it works from exile only
     if (ev === 'dies' || ev === 'ltb' || ev === 'to_graveyard' || ev === 'put_into_graveyard') continue;
     // T89: "exile this creature. Return this creature to the battlefield at the beginning of the next end step" (Saltskitter),

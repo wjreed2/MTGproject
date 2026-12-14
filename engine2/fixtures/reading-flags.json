@@ -124,7 +124,6 @@
 "Null Chamber":["target_invented: the data targets a player, the words target nothing: As this enchantment enters, you and an opponent each choose a card name other than a basic"],
 "Oath of Kaya":["trigger_unread: attack trigger not read: whenever an opponent attacks a planeswalker you control with one or more creatures"],
 "Obeka, Brute Chronologist":["target_invented: the data targets a player, the words target nothing: {T}: The player whose turn it is may end the turn."],
-"Owlbear Cub":["trigger_unread: attack trigger not read: whenever this creature attacks a player who controls eight or more lands"],
 "Party Dude":["trigger_unread: attack trigger not read: whenever one or more of your opponents are attacked"],
 "Patron of the Akki":["effect_type: cost_reduction, but the words change no cost: Goblin offering"],
 "Pendant of Prosperity":["target_invented: the data targets a player, the words target nothing: This artifact enters under the control of an opponent of your choice."],
