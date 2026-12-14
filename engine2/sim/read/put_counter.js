@@ -199,7 +199,12 @@ function read(e, a, def, where, ptext, prev) {
   const key = text + '|' + (e.counter_kind || '') + '|' + JSON.stringify(e.n || null) + '|' + ((e.target && e.target.who) || '');
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = e.rd = { key, form: 'put', kind: null };
-  const t = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
+  const t0 = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
+  // T227: "put two +1/+1 counters on it at the beginning of the next end step" (Protean Hydra) with no condition of the data's to
+  // delay it: a delayed trigger (603.7) made as this resolves, rd.later 'end' | 'yourEnd' (effects.js put_counter later())
+  const lm = !e.condition && / at the beginning of (the|your) next end step$/.exec(t0);
+  if (lm) rd.later = lm[1] === 'your' ? 'yourEnd' : 'end';
+  const t = lm ? t0.slice(0, lm.index) : t0;
   const aw = lc(at);
   const kind = rd.kind = kindOf(e, t || aw) || null;
   const who = (e.target && e.target.who) || null;

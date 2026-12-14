@@ -150,7 +150,12 @@ function lineUnread(def, word, line) {
   }
   // connive (701.50): every effect of the card that connives is read by the draw part as form 'connive'
   if (word === 'connive' && /\bconnives?\b/i.test(body)) {
-    if (/^whenever [^,]*\bconnives\b/i.test(body)) return 'a connives trigger: ' + body.slice(0, 80);   // "whenever a creature you control connives": no event read
+    if (/^whenever [^,]*\bconnives\b/i.test(body)) {   // T227: "whenever a creature you control connives" is the connives event (read/trigger_connives.js)
+      const TC = require('./trigger_connives'), k = lc(body).replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 30);
+      const rec = (def.triggers || []).find(r => r.a && r.a.trigger && r.a.trigger.event === 'connives' && lc(r.a.text).replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 30) === k);
+      if (!rec) return 'a connives trigger: ' + body.slice(0, 80);
+      const rd = TC.read(rec, def); return rd.unread ? 'connives head: ' + String(rd.unread).slice(0, 80) : null;
+    }
     const effs = [];
     const walk = es => { for (const e of es || []) { if (!e) continue; effs.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
     for (const a of def.abilities || []) walk(a && a.effects);

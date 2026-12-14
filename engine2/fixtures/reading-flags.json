@@ -81,7 +81,6 @@
 "Intrude on the Mind":["effect_type: draw, but the words put cards into a hand without drawing: Reveal the top five cards of your library and separate them into two piles. An opponent ch"],
 "Invasion Submersible":["effect_lost: the words change a type, no effect of the data does: Exhaust — Waterbend {3}: This Vehicle becomes an artifact creature. Put three +1/+1 counte"],
 "Invasion of New Phyrexia // Teferi Akosa of Zhalfir":["reflexive_lost: \"when you do, shuffle target nonland permanent an opponent controls with m\" but the data has no \"when you do\" branch: its target is chosen as the ability goes on the stack, before the action (603.12)"],
-"Iron Monger, Sadistic Tycoon":["trigger_event: draw, but the words say \"connives\": Whenever a creature you control connives, put a +1/+1 counter on each Villain you control."],
 "Isareth the Awakener":["reflexive_lost: \"when you do, return target creature card with mana value x from your grav\" but the data has no \"when you do\" branch: its target is chosen as the ability goes on the stack, before the action (603.12)"],
 "Ivorytusk Fortress":["trigger_event: a triggered ability (turn_begins), but the words have no \"when\", \"whenever\" or \"at\": Untap each creature you control with a +1/+1 counter on it during each other player's unta"],
 "Jace, Architect of Thought":["effect_type: draw, but the words put cards into a hand without drawing: −2: Reveal the top three cards of your library. An opponent separates those cards into two"],

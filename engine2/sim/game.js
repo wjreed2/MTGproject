@@ -91,7 +91,7 @@ const TEXPR = require('./read/trigger_explores');   // POOLB (rec.a.trigger.rdEx
 const TPLOT = require('./read/trigger_plotted');   // P31e (rec.a.trigger.rdPlot)
 const TSRCH = require('./read/trigger_searches_library');   // P31e (rec.a.trigger.rdSrch)
 const TCRIME = require('./read/trigger_commits_crime');
-const P31F = { token_created: require('./read/trigger_token_created'), exiled: require('./read/trigger_exiled'), activates_ability: require('./read/trigger_activates_ability'), shuffles: require('./read/trigger_shuffles'), turn_ends: require('./read/trigger_turn_ends'), state_trigger: require('./read/trigger_state_trigger') };   // P31g: rec.a.trigger.rdState   // P31f: rec.a.trigger.rdTok / rdExl / rdAct / rdShuf / rdEoc   // P31e (rec.a.trigger.rdCrime)
+const P31F = { token_created: require('./read/trigger_token_created'), exiled: require('./read/trigger_exiled'), activates_ability: require('./read/trigger_activates_ability'), shuffles: require('./read/trigger_shuffles'), turn_ends: require('./read/trigger_turn_ends'), state_trigger: require('./read/trigger_state_trigger'), connives: require('./read/trigger_connives'), becomes_attached: require('./read/trigger_becomes_attached'), counter_removed: require('./read/trigger_counter_removed') };   // T227: rdConn   // P31g: rec.a.trigger.rdState   // P31f: rec.a.trigger.rdTok / rdExl / rdAct / rdShuf / rdEoc   // P31e (rec.a.trigger.rdCrime)
 const TMAIN = require('./read/trigger_main_phase');   // P31e: main phase triggers (main_phase / turn_begins), read once (rec.a.trigger.rdMain)
 const TDIS = require('./read/trigger_discard');   // P31d: discard / cycle triggers, read once (rec.a.trigger.rdDiscard)
 const TTAP = require('./read/trigger_tap');   // P31c: becomes tapped / untapped / tapped for mana triggers, read once (rec.a.trigger.rdTap)
@@ -2604,6 +2604,8 @@ class Game {
    */
   stateTriggers() {
     if (this.over || this.eliminated) return;
+    this.attachCheck();
+    this.counterCheck();
     const c = this._refresh();
     for (const src of c.trig) {
       if (src.zone !== 'battlefield' || src.phasedOut) continue;
@@ -2616,6 +2618,29 @@ class Game {
         if (st(this, src)) this.queue.push({ src, rec, evt: { obj: src, controller: 'you', event: 'state_trigger' } });
       }
       this.unattachCheck(src);
+    }
+  }
+  /** T227: an Aura or Equipment whose host is not the one it was last seen on (o.attSeen) became attached to it (an Aura entering
+   *  attached too): becomes_attached on the host's controller, evt.obj the host, evt.att the attachment (evt.attBy its controller) (read/trigger_becomes_attached.js). */
+  attachCheck() {
+    for (const o of this.bf.slice()) {
+      const now = o.attachedTo || null;
+      if (o.attSeen === now) continue;
+      o.attSeen = now;
+      if (!now || !now.def || now.zone !== 'battlefield' || !(o.def.isAura || o.def.isEquipment)) continue;
+      const hg = now.home || this; hg.emit('becomes_attached', { obj: now, att: o, attBy: this, controller: 'you' });   // on the host's controller (its own triggers hear it as theirs)
+    }
+  }
+  /** T227: counters gone from a permanent or an exiled card since the last check on that same object (o.ctrSeen; a zone change
+   *  makes a new object, 400.7, and starts over): counter_removed once per kind, evt.amount (read/trigger_counter_removed.js). */
+  counterCheck() {
+    for (const zone of [this.bf, this.you.exile]) for (const o of zone.slice()) {
+      const c = o.counters || null, at = o.moves + ':' + o.zone;
+      if (!c && !o.ctrSeen) continue;
+      const seen = o.ctrSeenAt === at ? o.ctrSeen : null;
+      o.ctrSeen = c ? Object.assign({}, c) : null; o.ctrSeenAt = at;
+      if (!seen) continue;
+      for (const k of Object.keys(seen)) { const n = (seen[k] || 0) - ((c && c[k]) || 0); if (n > 0) this.emit('counter_removed', { obj: o, kind: k, amount: n, controller: 'you' }); }
     }
   }
   /** T175: "Whenever this Equipment becomes unattached from a permanent" (read/trigger_state_trigger.js form 'unattach'): the host
@@ -3282,7 +3307,7 @@ class Game {
           if (rdX.unread) { if (event === ev0 && evt.controller !== 'opp') this.skip(src.def.frontName || src.def.name, ev0 + ' trigger not read: ' + rdX.unread); continue; }
           if (event !== hear) continue;
           const own = evt.obj === src && evt.controller !== 'opp';
-          if (!onBf && !(own && ((ev0 === 'exiled' && rdX.form === 'obj') || (ev0 === 'activates_ability' && rdX.self))) && !(ev0 === 'state_trigger' && rec.gy && src.zone === 'graveyard')) continue;
+          if (!onBf && !(own && ((ev0 === 'exiled' && rdX.form === 'obj') || (ev0 === 'activates_ability' && rdX.self) || (ev0 === 'counter_removed' && rdX.zone === 'exile'))) && !(ev0 === 'state_trigger' && rec.gy && src.zone === 'graveyard')) continue;
           if (ev0 === 'turn_ends') { if (!R.fought(rdX, evt, src, this)) continue; }
           else if (!R.fits(this, rdX, evt, src, F, event)) continue;
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
@@ -3466,7 +3491,8 @@ class Game {
         if (rec.ex ? src.zone !== 'exile' : (src.zone === 'exile' && src !== extra && src.def.hasExTrigger)) continue;   // T178: only its exile triggers work there (Senu); a card that just left for exile still hears its own leaving
         if (rec.once) { if (rec.fired) continue; rec.fired = true; }     // T16: "when you next … this turn": it triggers only once (603.7c)
         this.queue.push({ src, rec, evt });
-        if (rdCt) for (let i = TCTR.times(rdCt, evt); i > 1; i--) this.queue.push({ src, rec, evt });   // P31e: 'a +1/+1 counter is put': once per counter
+        if (rdCt) for (let i = TCTR.times(rdCt, evt); i > 1; i--) this.queue.push({ src, rec, evt });
+        if (rdX && P31F[tr.event].times) for (let i = P31F[tr.event].times(rdX, evt); i > 1; i--) this.queue.push({ src, rec, evt });   // T227: "a time counter is removed": once per counter   // P31e: 'a +1/+1 counter is put': once per counter
         if (event === 'deal_combat_damage' && onBf && evt.opp && evt.obj) for (let i = (evt.controller !== 'opp' ? this.rules().cdmgTrigExtra || 0 : 0) + (this.rules().cdmgTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });   // T191: Felix Five-Boots (read/extra_trigger.js cdmg_trigger_extra)
         if ((event === 'attack' || event === 'you_attack') && onBf) for (let i = (evt.controller !== 'opp' ? this.rules().attackTrigExtra || 0 : 0) + (this.rules().attackTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });
         // T178: "Whenever a creature you control attacking causes a triggered ability of that creature to trigger" (Firebender
@@ -10020,7 +10046,7 @@ function restatedCond(rec) {
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
 // Every event Game#emit / #_emit is called with (keep in step), plus those read another way: saga chapters
 // (Game#addCounter), "deals damage" / "is dealt damage" (Game#dispatchDamage, damage-events.js).
-const KERNEL_EVENTS = new Set(['outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
+const KERNEL_EVENTS = new Set(['becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
   'combat_damage_to_you', 'counter_placed', 'countered_spell', 'creature_card_gy', 'creature_leaves_gy', 'daynight', 'deal_combat_damage',
   'connives', 'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',

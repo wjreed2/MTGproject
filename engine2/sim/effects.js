@@ -12757,4 +12757,14 @@ for (const op of Object.keys(OPS)) {
     return r;
   };
 }
+// T227: a put read as "... at the beginning of the next end step" (read/put_counter.js rd.later) is a delayed trigger made now
+{ const pc1 = OPS.put_counter;
+  OPS.put_counter = function (g, e, ctx) {
+    const rd = e && e.op === 'put_counter' ? RD_PC.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) : null;
+    if (!rd || !rd.later || ctx.announcing || ctx.lateNow) return pc1.call(this, g, e, ctx);
+    const c2 = Object.assign({}, ctx, { lateNow: true });
+    later(g, ctx, rd.later, () => pc1.call(this, g, e, c2));
+    return true;
+  };
+}
 module.exports = { targetCount, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };

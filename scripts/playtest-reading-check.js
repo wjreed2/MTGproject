@@ -226,6 +226,12 @@ function drawMoves(e, a, face, oracle) {
 //    Unwinding Clock, Bender's Waterskin; three seats: another player's permanents stay tapped; nothing on the stack).
 const TLAND = require(path.join(ROOT, 'engine2', 'sim', 'read', 'trigger_landfall'));
 const RUNTAP = require(path.join(ROOT, 'engine2', 'sim', 'read', 'untap'));
+// T227: a "whenever ... connives" head the data files under draw is heard as the connives event (read/trigger_connives.js parse,
+// cards.js): exempt only when that reader reads the head.
+function conniveHeard(a, face) {
+  const TC = require('../engine2/sim/read/trigger_connives');
+  return !TC.readHead(TC.headOf(a.text, { name: (face && (face.face_name || face.name)) || '' })).unread;
+}
 function landPlayed(a) {
   try { const rd = TLAND.read({ a: JSON.parse(JSON.stringify(a)) }, {}); return !!rd && !rd.unread && rd.played === true; } catch (_) { return false; }
 }
@@ -765,7 +771,7 @@ function checkFace(face, oracle, kwNames) {
     // the trigger event
     const ev = a.trigger && a.trigger.event;
     if (a.kind === 'triggered' && ev === 'landfall' && /\bplays? a land\b/.test(al) && !landPlayed(a)) W('trigger_event', `landfall (a land entering), but the words say "plays a land": ${at.trim().slice(0, 90)}`);
-    if (a.kind === 'triggered' && ev === 'draw' && /\bconnives?\b/.test(al) && !/\bdraws?\b/.test(al)) W('trigger_event', `draw, but the words say "connives": ${at.trim().slice(0, 90)}`);
+    if (a.kind === 'triggered' && ev === 'draw' && /\bconnives?\b/.test(al) && !/\bdraws?\b/.test(al) && !conniveHeard(a, face)) W('trigger_event', `draw, but the words say "connives": ${at.trim().slice(0, 90)}`);
     if (a.kind === 'triggered' && ev && !['saga_chapter'].includes(ev) && !kwLine && !/^\s*to solve\b/.test(al) && !/\b(?:when|whenever|at the beginning|at end|at the end|after)\b/.test(al) && !untapStep(a) && !curseRider(a)) W('trigger_event', `a triggered ability (${ev}), but the words have no "when", "whenever" or "at": ${at.trim().slice(0, 90)}`);
     // a target the words never name
     if (!/\btarget/.test(String(a.text || '').toLowerCase()) && !kwLine && all.some(e => e.target && /^target_/.test(e.target.who || '') && !eventPlayer(a, e) && !grantedLoseLife(e, a) && !eventFollow(a, e, all) && !giveChosen(e, a) && !chosenPlayer(e, a) && !wholeRead(a) && !damageMod(e, a) && !damageChosen(e, a, face, oracle) && !damageAttacked(e, a, face) && !notATarget(e, a) && !grantedEventPlayer(e, a) && !villainFace(e, a))) W('target_invented', `the data targets a player, the words target nothing: ${at.trim().slice(0, 90)}`);
