@@ -378,10 +378,11 @@ function parseOptCost(raw) {
     }
     if ((m = /^exile (a|one|two|three|four|five|six) cards? from your graveyard$/i.exec(p))) { out.parts.push({ kind: 'exile_gy', n: NUMW[lc(m[1])] }); continue; }
     if ((m = /^an opponent gains (\d+) life$/i.exec(p))) { out.parts.push({ kind: 'opp_life', n: +m[1] }); continue; }
-    if ((m = /^tap an untapped (white|blue|black|red|green) creature you control$/i.exec(p))) { out.parts.push({ kind: 'tap', n: 1, what: { types: ['creature'], colors: [COLOUR_LETTER[lc(m[1])]], controller: 'you' } }); continue; }
-    if ((m = /^tap an untapped ([A-Za-z]+) you control$/i.exec(p))) {
-      const w = m[1];
-      out.parts.push({ kind: 'tap', n: 1, what: /^(creature|artifact|land)$/i.test(w) ? { types: [lc(w)], controller: 'you' } : { sub: [w[0].toUpperCase() + w.slice(1).toLowerCase()], controller: 'you' } }); continue;
+    if ((m = /^tap (an|one|two|three|four|five) untapped (white|blue|black|red|green) creatures? you control$/i.exec(p))) { m = [m[0], m[2], m[1]]; out.parts.push({ kind: 'tap', n: NUMW[lc(m[2])], what: { types: ['creature'], colors: [COLOUR_LETTER[lc(m[1])]], controller: 'you' } }); continue; }
+    if ((m = /^tap (an|one|two|three|four|five) untapped ([A-Za-z]+) you control$/i.exec(p))) {   // (T213: "Tap three untapped creatures you control", Group Project)
+      const k = NUMW[lc(m[1])], w = k > 1 ? m[2].replace(/(?:ves)$/i, 'f').replace(/s$/i, '') : m[2];
+      if (k > 1 && w === m[2]) return null;   // (a count of more than one names a plural)
+      out.parts.push({ kind: 'tap', n: k, what: /^(creature|artifact|land)$/i.test(w) ? { types: [lc(w)], controller: 'you' } : { sub: [w[0].toUpperCase() + w.slice(1).toLowerCase()], controller: 'you' } }); continue;
     }
     return null;
   }

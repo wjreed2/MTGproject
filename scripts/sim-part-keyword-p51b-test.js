@@ -71,7 +71,11 @@ const tapped = (g, n) => g.bf.filter(o => o.def.name === n && o.tapped).length;
   { const r = rd('Everything Comes to Dust', 'convoke'), u = d.unique.find(x => x.name === 'Everything Comes to Dust');
     const ex = u.abilities.flatMap(a => a.effects || []).find(e => e.op === 'exile' && /convoked this spell/i.test(e.text || ''));
     check('read: Everything Comes to Dust — convoke read, the exile\'s exception on its filter', r && !r.unread && !!ex && require('../engine2/sim/read/exile').convokeShare(ex), r); }
-  for (const [n, k] of [['Ancient Imperiosaur', 'convoke'], ['Zephyr Singer', 'convoke'], ['Soulflayer', 'delve']])
+  // (T213: Ancient Imperiosaur's "two +1/+1 counters on it for each creature that convoked it" is read: the amount reader's
+  // 'convoked' count; played three seats in sim-part-t213-test.js)
+  { const r = rd('Ancient Imperiosaur', 'convoke');
+    check('read: Ancient Imperiosaur — convoke read, its enters-with amount counts the creatures that convoked it', !!r && !r.unread, r); }
+  for (const [n, k] of [['Zephyr Singer', 'convoke'], ['Soulflayer', 'delve']])
     check(`read: ${n} — its line about what paid is not played: ${k} unread (a tail; the card is never verified)`, !!rd(n, k).unread, rd(n, k));
   check('read: "Affinity for widgets" (no such subtype) is unread', RKW.affinityOf('widgets') === null && RKW.affinityOf('green artifacts') === null);
 }

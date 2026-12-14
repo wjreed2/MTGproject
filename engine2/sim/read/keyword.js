@@ -2244,6 +2244,9 @@ function convokedRefsRead(def, lines) {
   for (const l of refs) {
     if (/\beach creature that convoked this spell connives\b/i.test(l)) continue;
     if (/\bexile all creatures except those that share a creature type with a creature that convoked this spell\b/i.test(l) && effs.some(e => require('./exile').convokeShare(e))) continue;   // T195: read/exile.js, filter.js
+    // T213: "This creature enters with two +1/+1 counters on it for each creature that convoked it." (Ancient Imperiosaur): the
+    // amount reader's 'convoked' count (filter.js, obj.convokedWith), where the data's put_counter carries that amount
+    if (/^this creature enters with (?:a|one|two|three|\d+) \+1\/\+1 counters? on it for each creature that convoked it\.?$/i.test(l) && effs.some(e => e.op === 'put_counter' && e.n && e.n.kind === 'variable' && (() => { const r = require('./amount').read(e.n); return r && !r.unread && r.count === 'convoked'; })())) continue;
     const ok = /\bput an? [a-z0-9+\/ ]+ counters? on each creature that convoked it\.?$/i.test(l) && effs.some(e => e.op === 'put_counter' && e.target && e.target.object && e.target.object.all && /that convoked it/i.test(e.target.object.text || ''));
     if (!ok) return l;
   }

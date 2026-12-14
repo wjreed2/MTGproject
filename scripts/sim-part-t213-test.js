@@ -243,5 +243,48 @@ row('Valley Questcaller: itself entering: no scry; a\'s Birds of Paradise: scry 
   noGap(H, L);
 });
 
+// -- Ancient Imperiosaur: "Convoke … This creature enters with two +1/+1 counters on it for each creature that convoked it." --
+row('Ancient Imperiosaur: two creatures convoke it: four +1/+1 counters; cast with mana only: none', (H, a, d, e, L) => {
+  check(L + ': read', unreadOf(H.def('Ancient Imperiosaur')).length === 0);
+  const g = H.G(a); g.phase = 'main2';
+  for (const n of ['Memnite', 'Ornithopter', 'Llanowar Elves']) H.put(a + ':' + n);
+  check(L + ': cast', !!H.cast(a + ':Ancient Imperiosaur', { pool: ['G', 'G', 'C', 'C', 'C'] }));
+  const ai = H.ref(a + ':Ancient Imperiosaur').o;
+  check(L + ': two creatures tapped for convoke', (ai.convokedWith || []).length === 2 && g.bf.filter(o => o.tapped && o.def.isCreature).length === 2, (ai.convokedWith || []).map(o => o.def.name));
+  check(L + ': four counters', H.ctr(a + ':Ancient Imperiosaur') === 4, H.ctr(a + ':Ancient Imperiosaur'));
+  // d with no other creature: nothing can convoke it, no counters
+  check(L + ': d casts it with mana only: no counters', !!H.cast(d + ':Ancient Imperiosaur', { pool: ['G', 'G', 'C', 'C', 'C', 'C', 'C'] }) && H.ctr(d + ':Ancient Imperiosaur') === 0 && !(H.ref(d + ':Ancient Imperiosaur').o.convokedWith || []).length);
+  check(L + ': d\'s cast added none to a\'s', H.ctr(a + ':Ancient Imperiosaur') === 4);
+  noGap(H, L);
+});
+
+// -- Flashback paid by tapping creatures: Battle Screech ("Flashback—Tap three untapped white creatures you control."), Group
+//    Project ("Flashback—Tap three untapped creatures you control.") --
+row('Battle Screech: two Birds; flashback taps three white creatures (the Birds and a Lion), two more Birds, the card exiled', (H, a, d, e, L) => {
+  check(L + ': read', unreadOf(H.def('Battle Screech')).length === 0);
+  H.put(a + ':Savannah Lions'); H.put(a + ':Memnite');
+  H.cast(a + ':Battle Screech', { pool: ['W', 'W', 'C', 'C'] });
+  check(L + ': two Birds', H.bf(a).filter(x => /^Bird/.test(x)).length === 2 && H.z(a, 'graveyard').includes('Battle Screech'));
+  check(L + ': flashback with no mana', !!H.cast(a + ':Battle Screech', { from: 'graveyard', mode: 'flashback', noMana: true }));
+  check(L + ': four Birds, the card in exile', H.bf(a).filter(x => /^Bird/.test(x)).length === 4 && H.z(a, 'exile').includes('Battle Screech'));
+  const tapped = H.G(a).bf.filter(o => o.tapped).map(o => o.def.name).sort();
+  check(L + ': the two first Birds and the Lion tapped, Memnite (colorless) not', JSON.stringify(tapped) === JSON.stringify(['Bird', 'Bird', 'Savannah Lions']), tapped);
+  check(L + ': nothing for d or e', !H.bf(d).some(x => /^Bird/.test(x)) && !H.bf(e).some(x => /^Bird/.test(x)));
+  noGap(H, L);
+});
+row('Battle Screech flashback: only two white creatures: not castable that way', (H, a, d, e, L) => {
+  H.put(a + ':Savannah Lions'); H.put(a + ':Memnite'); H.put(a + ':Ornithopter');
+  H.G(a).move(H.find(a + ':Battle Screech'), 'graveyard');
+  check(L + ': not castable', !H.cast(a + ':Battle Screech', { from: 'graveyard', mode: 'flashback', noMana: true }) && H.z(a, 'graveyard').includes('Battle Screech'));
+});
+row('Group Project: flashback taps any three creatures of a', (H, a, d, e, L) => {
+  check(L + ': read', unreadOf(H.def('Group Project')).length === 0);
+  for (const n of ['Memnite', 'Ornithopter', 'Savannah Lions']) H.put(a + ':' + n);
+  H.G(a).move(H.find(a + ':Group Project'), 'graveyard');
+  check(L + ': flashback with no mana', !!H.cast(a + ':Group Project', { from: 'graveyard', mode: 'flashback', noMana: true }));
+  check(L + ': a Spirit for a, three creatures tapped, the card exiled', H.bf(a).filter(x => /^Spirit/.test(x)).length === 1 && H.G(a).bf.filter(o => o.tapped).length === 3 && H.z(a, 'exile').includes('Group Project'), H.bf(a));
+  noGap(H, L);
+});
+
 console.log(`sim-part-t213: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1778,7 +1778,7 @@
   [
    "Battle Screech",
    "flashback",
-   false
+   true
   ],
   [
    "Capsize",
