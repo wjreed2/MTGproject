@@ -85,6 +85,12 @@ function readSpellWords(s0) {
     else if ((m = /\s+with power (\d+) or (greater|less)$/.exec(s))) out.adj.power = { op: m[2] === 'greater' ? '>=' : '<=', n: +m[1] };
     else if ((m = /\s+with power (\d+)$/.exec(s))) out.adj.power = { op: '=', n: +m[1] };
     else if ((m = /\s+with \{x\} in its mana cost$/.exec(s))) out.adj.xCost = true;
+    // T223 (Chalice of the Void): "with mana value equal to the number of charge counters on this artifact": the source's counters now
+    else if ((m = /\s+with mana value equal to the number of ([a-z+\/0-9-]+) counters on (?:this [a-z]+|~)$/.exec(s))) out.adj.mvSrcCtr = m[1];
+    // T223 (Dragonlord Kolaghan): "with the same name as a card in their graveyard": the caster's graveyard as it is cast
+    // T223 (Mizzix of the Izmagnus): "with mana value greater than the number of experience counters you have": the caster's counters
+    else if ((m = /\s+with mana value greater than the number of ([a-z]+) counters you have$/.exec(s))) out.adj.mvGtPctr = m[1];
+    else if ((m = /\s+with the same name as a card in (?:their|your|that player'?s) graveyard$/.exec(s))) out.adj.nameInGy = true;
     else if ((m = /\s+with a mana cost that contains \{x\}$/.exec(s))) out.adj.xCost = true;
     else if ((m = /\s+(?:with|that has) ([a-z]+)$/.exec(s)) && SPELL_KWS.has(m[1])) (out.adj.kws = out.adj.kws || []).push(m[1]);
     else if ((m = /\s+that has an adventure$/.exec(s))) out.adj.hasAdventure = true;   // T148: a card with an Adventure (715.1; Edgewall Innkeeper)
@@ -276,10 +282,15 @@ function readHead(text, def) {
   rd.who = w[1];
   if (/cop/.test(m[3])) rd.copy = true;
   let s = m[4].trim();
+  // T223 (Curse of Shaken Faith): "casts a spell other than the first spell they cast each turn or copies a spell": any copy hears
+  // it (707.10), whatever the cast half asks
+  { const cm = /^(.+?) or (?:copies|copy) a spell$/.exec(s); if (cm && !rd.copy) { rd.copy = true; rd.copyAny = true; s = cm[1].trim(); } }
   // "your first spell during each opponent's turn", "their second spell during their turn": the turn is part of the count
   { const nm = /^((?:your|their) (?:first|second|third|fourth|fifth) .*?) (during each opponent'?s turn|during each of your turns|during their turn|during your turn)$/.exec(s);
     if (nm) { rd.during = /opponent/.test(nm[2]) ? 'opp_turn' : /your/.test(nm[2]) ? 'your_turn' : 'their_turn'; s = nm[1] + ' each turn'; } }
   for (let guard = 0; guard < 4; guard++) { let hit = false; for (const [re, f] of TAILS) { const mm = re.exec(s); if (mm) { f(rd, mm); s = s.slice(0, mm.index).trim(); hit = true; } } if (!hit) break; }
+  // T223 (Geralf, the Fleshwright): "a spell during your turn other than your first spell that turn": the count is of that turn
+  { const gm = /^(.+?) during your turn other than your first spell that turn$/.exec(s); if (gm) { rd.during = 'your_turn'; s = gm[1] + ' other than your first spell each turn'; } }
   // "that targets …", "with a single target"
   { const tm = /^(.*?spells?|.*?card|an? [a-z ]+?) ((?:that targets|with a single target|with \w+ or more targets).*)$/.exec(s); if (tm) { const tg = readTargets(tm[2]); if (!tg) return { unread: head.slice(0, 120) }; rd.targets = tg; s = tm[1]; } }
   const nt = readNth(s);
@@ -303,6 +314,7 @@ function condRestated(rd, cond, head) {
   if (!/^(?:if|unless|as long as|only)\b/.test(c) && head && head.includes(c.replace(/^(?:whenever|when) /, ''))) return true;
   if (rd.nth && /^(?:your|their|a player casts their|an opponent casts their) (?:first|second|third|fourth|fifth)\b.*\b(?:each turn|in a turn|during [a-z' ]+)$/.test(c)) return true;
   if (rd.nth && /\bother than (?:your|their|the) first\b/.test(c)) return true;
+  if (rd.nth && rd.nth.n === 1 && !rd.nth.not && head && (m => m && head.includes('your first spell ' + m[1] + ' each turn'))(/^first spell you cast (with .+?) each turn$/.exec(c))) return true;   // T223 (Zimone)
   if (rd.paidBySrc && /\bmana (?:is )?spent to cast\b|\bspend this mana\b/.test(c)) return true;
   if (rd.paidBySrc && /^using mana (?:produced by|from) /.test(c) && head && / using mana (?:produced by|from) (?:~|this [a-z]+)$/.test(head)) return true;   // T67
   if (rd.srcAttacking && /^while (?:~|this creature|[a-z0-9' ,-]+) is attacking$/.test(c)) return true;   // T23
@@ -373,6 +385,9 @@ function adjFits(a, o, src, G) {
   if (a.mvEven && mv % 2 !== 0) return false;
   if (a.power && !(d.isCreature && cmp(d.basePower != null ? d.basePower : (d.power || 0), a.power))) return false;
   if (a.xCost && !(d.cost && d.cost.x)) return false;
+  if (a.mvGtPctr && !(G && mv > ((G.you.pcounters && G.you.pcounters[a.mvGtPctr]) || 0))) return false;   // T223 (Mizzix)
+  if (a.mvSrcCtr != null && !(src && src.zone === 'battlefield' && mv === ((src.counters && src.counters[a.mvSrcCtr]) || 0))) return false;   // T223
+  if (a.nameInGy && !(G && G.you.graveyard.some(x => x.def.name === d.name || (x.def.frontName && x.def.frontName === (d.frontName || d.name))))) return false;   // T223
   if (a.kws && !a.kws.some(k => d.keywords && d.keywords.has(k))) return false;
   if (a.chosenColour && !(src && src.chosenColor && cols.includes(String(src.chosenColor)[0] === 'b' && /blue/i.test(src.chosenColor) ? 'U' : (COLOURS[lc(src.chosenColor)] || src.chosenColor)))) return false;
   if (a.chosenType && !(src && src.chosenType && subs.includes(lc(src.chosenType)))) return false;
@@ -424,8 +439,8 @@ function fits(g, rd, evt, src, F) {
     if (rd.who === 'enchanted' && src.enchantsPlayer !== caster) return false;
     if (rd.who === 'chosen' && !(src.chosenPlayer && (src.chosenPlayer === caster || src.chosenPlayer.game === caster))) return false;
     if (rd.other && o === src) return false;
-    if (!spellFits(caster, rd, o, src, F)) return false;
-    if (!nthOk(caster, rd, evt, src, F)) return false;
+    if (!(evt.copy && rd.copyAny) && !spellFits(caster, rd, o, src, F)) return false;   // (T223: "or copies a spell": any copy)
+    if (!(evt.copy && rd.copyAny) && !nthOk(caster, rd, evt, src, F)) return false;
   }
   if (rd.expend && !(mine && evt.expend && evt.expend[0] < rd.expend && evt.expend[1] >= rd.expend)) return false;   // expend N: this spell spent the Nth mana
   if (rd.paidBySrc && !(o.paidWith || []).includes(src)) return false;      // its own mana paid for the spell
