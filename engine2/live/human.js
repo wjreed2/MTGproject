@@ -203,6 +203,13 @@ function exertGate(g, q) {
  * The person's pilot. Every method is a prompt (default: the AI pilot's pick), a rule-forced outcome,
  * or the person's own intent (see the driver: mainPhase, respond, attackers, blocks, ninjutsu).
  */
+// T266: how many a target prompt allows, in words that match its real min and max ("Choose up to 2" only when none is allowed)
+function howMany(min, max, one, many) {
+  const w = k => (k === 1 ? one : many);
+  if (min >= max) return max === 1 ? 'a ' + one : max + ' ' + many;
+  if (min <= 0) return 'up to ' + max + ' ' + w(max);
+  return min + (max === min + 1 ? ' or ' : ' to ') + max + ' ' + many;
+}
 function makeHumanPilot(D) {
   const ai = makePilot({ interaction: 'fire' });
   const forced = (cands, n) => cands.length <= n;
@@ -351,18 +358,18 @@ function makeHumanPilot(D) {
       if (n <= 0 || !cands.length) return [];
       return D.choose({ what: 'cards', text: `${whoAsks(g)}Choose any number of cards, up to ${n}${to ? ' (to your ' + to + ')' : ''}`, cands, min: 0, max: n, dflt: ai.chooseUpTo(g, cands, n, to), private: cands.some(o => o.zone === 'library' || o.zone === 'hand') });
     },
-    chooseCreatures(g, cands, n, purpose, ctx) {
+    chooseCreatures(g, cands, n, purpose, ctx, op, count) {
       if (n <= 0 || !cands.length) return [];
-      const min = (purpose === 'copy' && !(ctx && ctx.copyTarget)) || purpose === 'draw_watch' || purpose === 'permanent_optional' ? 0 : Math.min(n, 1);     // Tamiyo's +1: "up to two" (none allowed)     // "you may have it enter as a copy": none is allowed; "a copy of target creature" is a target
+      const min = count && count.min != null ? Math.min(count.min, n) : ((purpose === 'copy' && !(ctx && ctx.copyTarget)) || purpose === 'draw_watch' || purpose === 'permanent_optional' ? 0 : Math.min(n, 1));     // T266: count.min = the fewest the words allow (effects.js ownTargets: "up to N target" 0); Tamiyo's +1: "up to two" (none allowed)     // "you may have it enter as a copy": none is allowed; "a copy of target creature" is a target
       if (min && cands.length === 1 && n >= 1) return cands.slice();
       const noun = purpose && purpose.startsWith('permanent') ? 'permanent' : 'creature';
-      return D.choose({ what: 'targets', purpose, text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a ' + noun : 'up to ' + n + ' ' + noun + 's'}${purpose ? ' ' + purposeWord(purpose) : ''}`, cands, min, max: n, dflt: ai.chooseCreatures(g, cands, n, purpose, ctx), source: ctx && ctx.src });
+      return D.choose({ what: 'targets', purpose, text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${howMany(min, n, noun, noun + 's')}${purpose ? ' ' + purposeWord(purpose) : ''}`, cands, min, max: n, dflt: ai.chooseCreatures(g, cands, n, purpose, ctx), source: ctx && ctx.src });
     },
     chooseOwnTargets(g, cands, max, info) {
       if (!cands.length || max <= 0) return [];
       const min = info && info.optional ? 0 : 1;
       if (min && cands.length === 1) return cands.slice();
-      return D.choose({ what: 'targets', purpose: info && info.op, text: `${info && info.src ? info.src.def.name + ': c' : 'C'}hoose ${max === 1 ? 'one of your permanents' : 'up to ' + max + ' of your permanents'}${info && info.op ? ' ' + purposeWord(info.op) : ''}`, cands, min, max, dflt: ai.chooseOwnTargets(g, cands, max, info || {}), source: info && info.src });
+      return D.choose({ what: 'targets', purpose: info && info.op, text: `${info && info.src ? info.src.def.name + ': c' : 'C'}hoose ${min === max ? (max === 1 ? 'one' : max) : howMany(min, max, '', '').trim()} of your permanents${info && info.op ? ' ' + purposeWord(info.op) : ''}`, cands, min, max, dflt: ai.chooseOwnTargets(g, cands, max, info || {}), source: info && info.src });
     },
     chooseSwapPair(g, perms, cardsOf, src) {   // T187 (Goblin Welder): the permanent first, then a card from its controller's graveyard
       if (!perms.length) return [];
@@ -393,7 +400,7 @@ function makeHumanPilot(D) {
         const dflt = [...new Set(ai.chooseEnemyTargets(g, cands, n, op).concat(all))].slice(0, n);
         return D.choose({ what: 'targets', purpose: op, text: `Choose ${n} targets ${purposeWord(op)}`, cands: all, min: n, max: n, dflt, source: src });
       }
-      return D.choose({ what: 'targets', purpose: op, text: `${src ? src.def.name + ': c' : 'C'}hoose ${n === 1 && !optional ? 'a target' : 'up to ' + n + (n === 1 ? ' target' : ' targets')} ${purposeWord(op)}`, cands: all, min: optional ? 0 : 1, max: n, dflt: ai.chooseEnemyTargets(g, cands, n, op), source: src });
+      return D.choose({ what: 'targets', purpose: op, text: `${src ? src.def.name + ': c' : 'C'}hoose ${howMany(optional ? 0 : 1, n, 'target', 'targets')} ${purposeWord(op)}`, cands: all, min: optional ? 0 : 1, max: n, dflt: ai.chooseEnemyTargets(g, cands, n, op), source: src });
     },
     /** Exile N cards from your own hand, the effect making you (Skullcap Snail's "target opponent exiles a card from their hand"; "exile a card from your hand"). */
     chooseExileFromHand(g, cands, n, src) {
@@ -407,7 +414,7 @@ function makeHumanPilot(D) {
       const src = (info && info.src) || g.liveSrc || null;
       const min = info && info.may ? 0 : Math.min(1, n);
       if (min && cands.length <= n) return cands.slice(0, n);
-      return D.choose({ what: 'targets', purpose: 'goad', text: `${src ? src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a creature' : 'up to ' + n + ' creatures'} to goad (it attacks each combat, and someone other than you if able)`, cands, min, max: n, dflt, source: src });
+      return D.choose({ what: 'targets', purpose: 'goad', text: `${src ? src.def.name + ': c' : 'C'}hoose ${howMany(min, n, 'creature', 'creatures')} to goad (it attacks each combat, and someone other than you if able)`, cands, min, max: n, dflt, source: src });
     },
     /** Moonbow Illusionist: "target land" — any land on the battlefield it can target; the AI's pick (an opponent's untapped land) is the default. */
     chooseLandToChange(g, ctx) {
@@ -421,7 +428,7 @@ function makeHumanPilot(D) {
       if (!cands.length || n <= 0) return [];
       if (forced(cands, n) && !(opts && opts.upTo)) return cands.slice();             // "up to N": the person may untap fewer
       const own = cands.filter(o => o.tapped && !g.isForeign(o));                     // the AI's pick: a tapped one of its own
-      return D.choose({ what: 'untap', text: `Untap ${n === 1 ? 'a permanent' : 'up to ' + n + ' permanents'}`, cands, min: opts && opts.upTo === false ? 1 : 0, max: n, dflt: own.length ? ai.chooseUntap(g, own, n) : [] });   // T262: "untap one or two target" (upTo false): at least one
+      return D.choose({ what: 'untap', text: `Untap ${howMany(opts && opts.upTo === false ? 1 : 0, n, 'permanent', 'permanents')}`, cands, min: opts && opts.upTo === false ? 1 : 0, max: n, dflt: own.length ? ai.chooseUntap(g, own, n) : [] });   // T262: "untap one or two target" (upTo false): at least one
     },
     /** "Exile a card from a graveyard" (no target): the person picks among the cards it may be, whoever owns them. */
     chooseGraveyardExile(g, cands, n, dflt) {

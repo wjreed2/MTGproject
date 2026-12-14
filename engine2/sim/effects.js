@@ -1585,7 +1585,9 @@ function ownTargets(g, e, ctx, opts) {
   // into two effects, the second with no words. An ability whose text says "target" once has one target: the same one.
   // (also a clause of the same sentence the data gave its own words: "Put two +1/+1 counters and a flying counter on target
   // creature", Kheru Goldkeeper's Renew)
-  if ((!e.text || /^and\b/i.test(String(e.text).trim())) && ctx.aimed && ctx.aimed.length && ((ctx.abilityText || '').match(/\btarget\b/gi) || []).length === 1) { const was = ctx.aimed; return chosen(g, e, ctx, () => was.filter(o => o.zone === 'battlefield')); }
+  // (T266: also when that target was chosen as none, "up to two target creatures each get +1/+0 and gain first strike", Abandon
+  // Reason: the grant has no target left, not a second question)
+  if ((!e.text || /^and\b/i.test(String(e.text).trim())) && ctx.aimed && (ctx.aimed.length || (e.target && e.target.up_to)) && ((ctx.abilityText || ((((ctx.src && ctx.src.def && ctx.src.def.abilities) || []).find(a => (a.effects || []).includes(e)) || {}).text) || '').match(/\btarget\b/gi) || []).length === 1) { const was = ctx.aimed; return chosen(g, e, ctx, () => was.filter(o => o.zone === 'battlefield')); }
   // "Otherwise, put a +1/+1 counter on a creature you control" (Primal Empathy): a trigger whose text never says "target",
   // where the data gave a wordless effect a target anyway. Not a target (115.1): chosen as it resolves, by its controller.
   if (ctx.trigger && !e.text && f && !f.all && e.target && e.target.n_targets && (!who || who === 'you') && f.controller === 'you' && String(ctx.abilityText || '').trim() && !/\btargets?\b/i.test(ctx.abilityText || '')) {
@@ -1607,7 +1609,12 @@ function ownTargets(g, e, ctx, opts) {
     const n = (e.target && e.target.n_targets) || (tc && tc.max) || 1;
     // Cast in response to help one particular permanent.
     if (ctx.want && n === 1 && cands.includes(ctx.want)) return (ctx.aimed = [ctx.want]);
-    return (ctx.aimed = g.pilot.chooseCreatures(g, cands, n, e.op, ctx));
+    // T266: the fewest the words allow (601.2c): "up to N target" none, "one or two target" one; else the chooser's own rule
+    // (a wordless effect: the words of its ability when they say "target" once; a spell has no ctx.abilityText)
+    const abT = ctx.abilityText || (((ctx.src && ctx.src.def && ctx.src.def.abilities) || []).find(a => (a.effects || []).includes(e)) || {}).text || '';
+    const words = e.text || (((abT.match(/\btarget\b/gi) || []).length === 1) ? abT : '');
+    const lo = !isTargeted(e) ? null : (tc || require('./read/target_count').range(words) || (e.target && e.target.up_to ? { min: 0 } : null) || {}).min;
+    return (ctx.aimed = g.pilot.chooseCreatures(g, cands, n, e.op, ctx, undefined, lo != null ? { min: Math.min(lo, n) } : null));
   });
 }
 
@@ -4350,6 +4357,10 @@ const OPS = {
       let ts;
       const fm = Object.assign({}, f, { controller: null, all: false, up_to: null });
       if (rd.thisWay) { if (ctx.announcing) return false; ts = (ctx.counterPut || []).filter(o => o && o.zone === 'battlefield' && total(o) > 0); }   // T20: "each creature that had a +1/+1 counter put on it this way"
+      // T266: "Distribute three +1/+1 counters among one, two, or three target creatures, then double the number of +1/+1 counters
+      // on each of those creatures" (read/put_counter.js onPrev): the targets the effect before it chose, still legal (608.2b);
+      // no pick of its own (before: a second pick made as the spell was announced, before any counter was on them: nothing doubled)
+      else if (rd.onPrev) { if (ctx.announcing) return false; ts = ((ctx.picked && ctx.prevEff && ctx.picked.get(ctx.prevEff)) || []).filter(o => o && o.def && o.zone === 'battlefield' && total(o) > 0 && legalTarget(g, o, ctx)); }
       else if (f.all) { if (ctx.announcing) return false; ts = g.bf.filter(o => total(o) > 0 && F.matches(g, fm, o, ctx.src)); }
       else if (f.or_self && !f.types) { if (ctx.announcing) return false; ts = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : []; }
       else {

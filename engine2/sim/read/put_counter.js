@@ -215,6 +215,10 @@ function read(e, a, def, where, ptext, prev) {
   // data gave the counter its own target, so a second, different pick was made. "Each of them" / "those creatures" are the
   // previous effect's targets (608.2b: only those still legal), no target of its own.
   if (prev && /^(?:tap|untap|put_counter)$/.test(prev.op) && prev.target && prev.target.n_targets && e.target && e.target.n_targets && /\bon (?:each of )?(?:them|those (?:creatures|permanents))$/.test(t)) rd.onPrev = true;
+  // T266: "Put a +1/+1 counter on target creature you control, then double the number of +1/+1 counters on that creature / on it"
+  // (Invigorating Surge, Visions of Dominance, Sazh Katzroy): the same target, not a second pick (the double was asked again, and
+  // the AI's second pick, made as the spell was announced, found no counter yet: nothing doubled)
+  else if (prev && /^(?:tap|untap|put_counter)$/.test(prev.op) && prev.target && prev.target.n_targets && /^(?:then )?double the number of\b.* on (?:it|that (?:creature|permanent))$/.test(t)) rd.onPrev = true;
   // T181: "When you next cast a creature spell this turn, that creature enters with two additional +1/+1 counters on it" (Yuna,
   // Grand Summoner's mana ability, Summon: Fenrir, Kumano Faces Kakkazan): a delayed trigger on your next spell of that kind this
   // turn (603.7); the spell is marked and enters with them (effects.js put_counter, Game#cast nextCastCounters, Game#_entered)
