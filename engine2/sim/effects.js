@@ -5263,7 +5263,7 @@ const OPS = {
       // turn'): its effects, aimed where the grant is.
       // combat permissions until end of turn (read/grant_ability.js combatKws): granted as keyword flags, on the same object
       case 'kw_now': {
-        e._kwNow = e._kwNow || rd.kws.map(k => Object.assign({}, e, { op: 'grant_keyword', keyword: k, rd: undefined, granted: undefined, duration: 'eot', _kwNow: undefined }));
+        e._kwNow = e._kwNow || rd.kws.map(k => Object.assign({}, e, { op: 'grant_keyword', keyword: k, rd: undefined, granted: undefined, duration: rd.lasting ? 'permanent' : 'eot', _kwNow: undefined }));   // (T286 rd.lasting: no duration words, 611.2a)
         let did = false;
         for (const x of e._kwNow) { did = !!OPS.grant_keyword(g, x, ctx) || did; if (ctx.announcing) break; }   // (one target, announced once)
         return did;
@@ -5281,7 +5281,7 @@ const OPS = {
         let did = false;
         const T = g.table || g, was = T._curYourTurn;
         if (rd.yourTurn) T._curYourTurn = g;   // T32: "During your turn, …" (Restless Spire): the grants hold on g's turn only
-        try { for (const x of e.sub) did = !!OPS[x.op](g, Object.assign({}, x, { target: e.target, duration: e.duration || x.duration, text: x.text || text, condition: rd.yourTurn ? undefined : x.condition }), ctx) || did; }
+        try { for (const x of e.sub) did = !!OPS[x.op](g, Object.assign({}, x, { target: e.target, duration: e.duration || x.duration || (rd.lasting ? 'permanent' : undefined), text: x.text || text, condition: rd.yourTurn ? undefined : x.condition }, rd.lasting && x.rd && x.rd.until === 'eot' ? { rd: Object.assign({}, x.rd, { until: 'permanent' }) } : {}), ctx) || did; }   // (T286 rd.lasting: for good, 611.2a)
         finally { T._curYourTurn = was; }
         return did;
       }
@@ -5377,7 +5377,7 @@ const OPS = {
           o.gainedMana = (o.gainedMana || []).filter(r => r.entry === (o.bfEntries || 0) && r.idx !== rec.idx).concat([rec]);
           (o.home || g).dirty();
         }
-        g.note(`    ${hosts.length} permanent${hosts.length > 1 ? 's' : ''} gain "${text.slice(0, 70)}"${until && until.by ? ' until your next turn' : ' until end of turn'}`);
+        g.note(`    ${hosts.length} permanent${hosts.length > 1 ? 's' : ''} gain "${text.slice(0, 70)}"${until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
         g.dirty();
         return true;
       }
