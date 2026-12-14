@@ -57,7 +57,12 @@ function early(e, a, def) {
       const m = CDA.exec(c);
       if (!m) continue;
       if (e.condition || /\bas long as\b|\bduring\b/.test(c)) break;
-      const { q, plus } = quantityOf(e, m[2]);
+      // T216: the data splits "… and its toughness is equal to that number plus 1" into a second effect whose amount is
+      // "that number plus 1" (Lhurgoyf): the count is the sibling set_pt effect's of the same sentence
+      const sib = /^that number\b/.test(lc(e.n && e.n.formula).trim()) ? (a.effects || []).find(x => x !== e && x.op === 'set_pt' && x.n && x.n.kind === 'count') : null;
+      let { q, plus } = quantityOf(sib || e, m[2]);
+      // T216: "… cards in all graveyards" filed as a graveyard count (Lhurgoyf): every player's graveyard (filter.js of.allGy)
+      if (/\bcards? in all graveyards$/.test(m[2].trim()) && q && q.kind === 'count' && q.of && q.of.zone === 'graveyard' && !q.of.text) q = Object.assign({}, q, { of: Object.assign({}, q.of, { allGy: true }) });
       const both = /^power and/.test(m[1]), pOnly = /^power is/.test(m[1]), goyf = /and its toughness is equal to that number/.test(c);
       const tPlus = goyf ? (m[3] ? (NUM[m[3]] || +m[3] || 0) : 0) : 0;
       // an amount the game has no way to count is not read (the tail: the quantity it needs)

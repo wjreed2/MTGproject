@@ -49,6 +49,8 @@ function compileEffect(c) {
     return { op: 'grant_keyword', keyword: m[2][0].toUpperCase() + m[2].slice(1), duration: 'eot', target: { who: 'any', object: Object.assign({ types: ['creature'] }, m[1] ? { text: m[1].trim() + ' creature' } : {}), n_targets: 1 }, text: c + '.' };
   if ((m = /^each opponent loses (\d+) life$/.exec(c))) return { op: 'lose_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' }, text: c };
   if ((m = /^each opponent loses (\d+) life and you gain (\d+) life$/.exec(c)) && m[1] === m[2]) return { op: 'drain', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' }, text: c };
+  // T216: "it deals 1 damage to target player" (Wildfire Awakener's Elementals)
+  if ((m = /^(?:it|this creature) deals (\d+) damage to target player$/.exec(c))) return { op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'target_player', n_targets: 1 }, text: c };
   if ((m = /^(?:it|this creature) deals (\d+) damage to each opponent$/.exec(c))) return { op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' }, text: c };
   if ((m = /^you gain (\d+) life$/.exec(c))) return { op: 'gain_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'you' }, text: c };
   if (/^untap (?:it|this creature|this permanent)$/.test(c)) return { op: 'untap', target: SELF, text: c };
@@ -75,11 +77,11 @@ function compileGranted(raw) {
   let t = grantedText(raw).replace(/\bthis token\b/g, 'this creature');
   let once = false;
   t = t.replace(/\s*this ability triggers only once each turn\.?$/, () => { once = true; return ''; }).trim();
-  let m = /^when(?:ever)? (?:this creature|this permanent|it) (attacks alone|attacks|dies|deals combat damage to a player(?: or planeswalker)?|deals damage to (?:a player|an opponent)|enters)\b,? (.+)$/.exec(t);
+  let m = /^when(?:ever)? (?:this creature|this permanent|it) (attacks alone|attacks|dies|deals combat damage to a player(?: or planeswalker)?|deals damage to (?:a player|an opponent)|enters|becomes tapped)\b,? (.+)$/.exec(t);
   if (m) {
     const effects = compileEffects(m[2]);
     if (!effects) return null;
-    const event = /^attacks/.test(m[1]) ? 'attack' : m[1] === 'dies' ? 'dies' : /^deals combat/.test(m[1]) ? 'deal_combat_damage' : /^deals/.test(m[1]) ? 'deals_damage' : 'etb';   // "deals damage": combat or not (damage-events.js)
+    const event = /^attacks/.test(m[1]) ? 'attack' : m[1] === 'becomes tapped' ? 'becomes_tapped' : m[1] === 'dies' ? 'dies' : /^deals combat/.test(m[1]) ? 'deal_combat_damage' : /^deals/.test(m[1]) ? 'deals_damage' : 'etb';   // "deals damage": combat or not (damage-events.js)
     const check = m[1] === 'attacks alone' ? (g) => !!(g.combat && g.combat.attackers && g.combat.attackers.length === 1) : null;
     return { trigger: { event, subject: { or_self: true }, controller_scope: 'you', once_each_turn: once }, effects, check };
   }

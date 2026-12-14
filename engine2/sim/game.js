@@ -2809,6 +2809,9 @@ class Game {
       if (h.eliminated) continue;
       if (!h._evs) { const y = h.you; h._evs = new Set(); for (const x of [].concat(y.library, y.hand, y.battlefield, y.command, y.graveyard, y.exile, this.table ? this.table.stack.filter(it => it.obj && it.obj.def && (it.obj.home || it.g) === h).map(it => it.obj) : [], this.casting && this.casting.obj && this === h ? [this.casting.obj] : [])) for (const d of [x.frontDef || x.def, (x.frontDef || x.def).backDef]) if (d) { for (const r of d.triggers) if (r.a.trigger) h._evs.add(r.a.trigger.event); for (const r of d.statics) for (const e of (r.a && r.a.effects) || []) if (e.op === 'grant_ability' && e.rd && e.rd.st && e.rd.st.event) h._evs.add(e.rd.st.event); } }   // (P24b: a standing granted trigger's event too) a back face too (disturb: Brinebound Gift)
       if (h._evs.has(ev)) return true;
+      // T216: a token's own trigger (Wildfire Awakener's Elementals: "Whenever this token becomes tapped, …"): the tokens on the
+      // battlefield now (not cached: tokens come and go)
+      if (h.bf.some(o => o.isToken && o.def && (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === ev))) return true;
     }
     return false;
   }

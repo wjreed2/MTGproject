@@ -94,5 +94,81 @@ row('Gwaihir: only 2 life gained: no Bird', (H, a, d, e, L) => {
   noGap(H, L);
 });
 
+// -- Lhurgoyf: "power is equal to the number of creature cards in all graveyards and its toughness is equal to that number plus 1" --
+row('Lhurgoyf: creature cards in every graveyard (not lands, not d\'s battlefield): power N, toughness N+1', (H, a, d, e, L) => {
+  H.put(a + ':Lhurgoyf');
+  check(L + ': 0/1 with empty graveyards', H.pt(a + ':Lhurgoyf') === '0/1', H.pt(a + ':Lhurgoyf'));
+  H.put(a + ':Hill Giant', 'graveyard'); H.put(d + ':Llanowar Elves', 'graveyard'); H.put(e + ':Ornithopter', 'graveyard'); H.put(e + ':Forest', 'graveyard'); H.put(d + ':Hill Giant');
+  check(L + ': three creature cards across the graveyards: 3/4', H.pt(a + ':Lhurgoyf') === '3/4', H.pt(a + ':Lhurgoyf'));
+  noGap(H, L);
+});
+// -- Sewer Nemesis: "As this creature enters, choose a player. ... power and toughness are each equal to the number of cards in the chosen player's graveyard." --
+row('Sewer Nemesis: its size is the chosen player\'s graveyard only', (H, a, d, e, L) => {
+  H.put(d + ':Hill Giant', 'graveyard'); H.put(d + ':Opt', 'graveyard'); H.put(e + ':Forest', 'graveyard');
+  H.cast(a + ':Sewer Nemesis');
+  const o = H.G(a).bf.find(x => x.def.name === 'Sewer Nemesis'), P = o && o.chosenPlayer, pg = P && (P.game || P);
+  check(L + ': a player was chosen', !!pg && !!pg.you);
+  const want = pg && pg.you ? pg.you.graveyard.length : -1;
+  check(L + ': size = that player\'s graveyard', H.pt(a + ':Sewer Nemesis') === want + '/' + want, [H.pt(a + ':Sewer Nemesis'), want]);
+  noGap(H, L);
+});
+row('Sewer Nemesis: d chosen: a card added to d\'s graveyard grows it, one to e\'s does not', (H, a, d, e, L) => {
+  H.put(d + ':Hill Giant', 'graveyard'); H.put(e + ':Forest', 'graveyard'); H.put(a + ':Opt', 'graveyard');
+  H.cast(a + ':Sewer Nemesis');
+  const o = H.G(a).bf.find(x => x.def.name === 'Sewer Nemesis');
+  check(L + ': on the battlefield', !!o, H.bf(a));
+  if (!o) return;
+  o.chosenPlayer = H.G(a).opps.find(p => p.game === H.G(d));
+  check(L + ': 1/1 from d\'s one card', H.pt(a + ':Sewer Nemesis') === '1/1', H.pt(a + ':Sewer Nemesis'));
+  H.put(e + ':Ornithopter', 'graveyard');
+  check(L + ': e\'s graveyard does not count', H.pt(a + ':Sewer Nemesis') === '1/1', H.pt(a + ':Sewer Nemesis'));
+  H.put(d + ':Llanowar Elves', 'graveyard');
+  check(L + ': 2/2 after d\'s second card', H.pt(a + ':Sewer Nemesis') === '2/2', H.pt(a + ':Sewer Nemesis'));
+  noGap(H, L);
+});
+// -- Wolfcaller's Howl: "At the beginning of your upkeep, create X 2/2 green Wolf creature tokens, where X is the number of your
+//    opponents with four or more cards in hand." --
+const wolves = (H, s) => H.G(s).bf.filter(o => o.isToken && o.def.name === 'Wolf').length;
+row('Wolfcaller\'s Howl: d holds 5 cards, e holds 3, a holds 6: one Wolf', (H, a, d, e, L) => {
+  H.put(a + ':Wolfcaller\'s Howl');
+  const fill = (s, k) => { const g = H.G(s); while (g.you.hand.length > k) g.you.library.push(g.you.hand.pop()); while (g.you.hand.length < k) g.you.hand.push(g.you.library.shift()); };
+  H.turn(a, { main1() {} });   // (the upkeep counts before the draw: set the hands for the next turn)
+  const w0 = wolves(H, a); fill(d, 5); fill(e, 3); fill(a, 6);
+  H.turn(a, {});
+  check(L + ': one more Wolf', wolves(H, a) - w0 === 1, [w0, wolves(H, a)]);
+  check(L + ': none for d or e', wolves(H, d) === 0 && wolves(H, e) === 0);
+  noGap(H, L);
+});
+row('Wolfcaller\'s Howl: d and e both hold 4: two Wolves; then 3 and 3: none', (H, a, d, e, L) => {
+  H.put(a + ':Wolfcaller\'s Howl');
+  const fill = (s, k) => { const g = H.G(s); while (g.you.hand.length > k) g.you.library.push(g.you.hand.pop()); while (g.you.hand.length < k) g.you.hand.push(g.you.library.shift()); };
+  fill(d, 4); fill(e, 4); H.turn(a, {});
+  check(L + ': two Wolves', wolves(H, a) === 2, wolves(H, a));
+  fill(d, 3); fill(e, 3); H.turn(a, {});
+  check(L + ': still two', wolves(H, a) === 2, wolves(H, a));
+  noGap(H, L);
+});
+// -- Wildfire Awakener: X 1/1 Elementals with "Whenever this token becomes tapped, it deals 1 damage to target player." --
+row('Wildfire Awakener: X=2 Elementals; tapping one deals 1 to the targeted player, nobody else', (H, a, d, e, L) => {
+  H.cast(a + ':Wildfire Awakener', { x: 2 });
+  const els = H.G(a).bf.filter(o => o.isToken && o.def.name === 'Elemental');
+  check(L + ': two 1/1 Elementals with the trigger built', els.length === 2 && els.every(o => (o.def.abilities || []).some(x => x.kind === 'triggered' && x.trigger.event === 'becomes_tapped')), H.bf(a));
+  const l0 = [H.G(a).you.life, H.G(d).you.life, H.G(e).you.life];
+  H.aim(H.G(a), 'player:' + d);
+  if (els[0]) { els[0].tapped = true; H.G(a).tappedNow([els[0]]); H.settle(); }
+  const l1 = [H.G(a).you.life, H.G(d).you.life, H.G(e).you.life];
+  check(L + ': d lost 1, a and e nothing', l1[1] === l0[1] - 1 && l1[0] === l0[0] && l1[2] === l0[2], [l0, l1]);
+  noGap(H, L);
+});
+// -- Malignus: "power and toughness are each equal to half the highest life total among your opponents, rounded up" --
+row('Malignus: half the highest opponent life, rounded up; a\'s own higher life does not count', (H, a, d, e, L) => {
+  H.put(a + ':Malignus');
+  H.G(a).you.life = 60; H.G(d).you.life = 21; H.G(e).you.life = 14; H.G(a).dirty && H.G(a).dirty();
+  check(L + ': 11/11 (21 / 2 rounded up)', H.pt(a + ':Malignus') === '11/11', H.pt(a + ':Malignus'));
+  H.G(d).you.life = 9; H.G(a).dirty && H.G(a).dirty();
+  check(L + ': 7/7 (e at 14 is now the highest)', H.pt(a + ':Malignus') === '7/7', H.pt(a + ':Malignus'));
+  noGap(H, L);
+});
+
 console.log(`sim-part-t216: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
