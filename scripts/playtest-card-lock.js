@@ -154,13 +154,16 @@ function useGaps(def) {
   // the card pass and --catalog never saw it: words:create_token. (After a part reader read the effect: e.rd form 'make'.)
   { const { tokenDef } = require('../engine2/sim/cards'), seen = new Set();
     // (T178: a read Role is made from roles.js roleDef, as tokenTextGaps already says: never from the spec's words)
-    const walkT = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
+    // (T216: an amass's own Army is made by the amass keyword action, never from the spec's words: as tokenTextGaps)
+    const RK = require('../engine2/sim/read/keyword'); let curA = null;
+    const walkT = (effs, inAmass) => { for (const e of effs || []) { if (!e || !e.op) continue;
+      const am = inAmass || !!RK.amassOf(e, curA);
       // (T181: a read Role is made from roles.js roleDef, the CR's own text, never from the spec's words: as tokenTextGaps)
-      if (e.op === 'create_token' && e.rd && e.rd.form === 'make' && !e.rd.unread && !e.rd.everyBasic && !(e.rd.role && !e.rd.role.unread && require('../engine2/sim/roles').KINDS.includes(e.rd.role.kind))) { const tok = e.rd.token || e.token; let td = null; try { td = tok ? tokenDef(tok) : null; } catch (_) { td = null; }
+      if (e.op === 'create_token' && !am && e.rd && e.rd.form === 'make' && !e.rd.unread && !e.rd.everyBasic && !(e.rd.role && !e.rd.role.unread && require('../engine2/sim/roles').KINDS.includes(e.rd.role.kind))) { const tok = e.rd.token || e.token; let td = null; try { td = tok ? tokenDef(tok) : null; } catch (_) { td = null; }
         if (td && td.unmodelledText && !seen.has(td.unmodelledText)) { seen.add(td.unmodelledText); out.push({ part: 'words:create_token', reason: 'token ability: ' + td.unmodelledText }); } }
-      for (const k of ['sub', 'then', 'else']) if (e[k]) walkT([].concat(e[k]));
+      for (const k of ['sub', 'then', 'else']) if (e[k]) walkT([].concat(e[k]), am);
       if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walkT([].concat(o)); } };
-    for (const a of def.abilities) if (a) walkT(a.effects); }
+    for (const a of def.abilities) if (a) { curA = a; walkT(a.effects); } }
   const F = require('../engine2/sim/filter');
   let g; try { g = useGame(); } catch (_) { return out; }
   const obj = { def, zone: 'battlefield', id: -1, counters: {}, owner: g, controller: g, home: g };

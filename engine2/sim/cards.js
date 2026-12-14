@@ -1637,6 +1637,10 @@ function tokenDef(spec) {
   // two rules of the sentence as the card entries read/restriction.js blkCard / attCard read (Table#canBlock)
   { const nb = /^this token can'?t block or be blocked by (non-[a-z]+ creatures)\.?$/i.exec(String(spec.abilities_text || '').trim());
     if (nb && !tokAbs) { const t1 = "This creature can't block or be blocked by " + nb[1] + '.'; def.restrictions.push({ kind: 'cant_block', text: t1 }, { kind: 'cant_be_blocked', text: t1 }); tokAbs = []; } }
+  // T216: "Creatures you control attack each combat if able." (Goblin Spymaster's Goblin): the static must-attack rule as the card
+  // data files it on a card (Goblin Rabblemaster), read by read/restriction.js
+  { const ma = /^creatures you control attack each combat if able\.?$/i.exec(String(spec.abilities_text || '').trim());
+    if (ma && !tokAbs) tokAbs = [{ kind: 'static', text: ma[0], effects: [{ op: 'restriction', restriction_kind: 'must_attack', target: { who: 'you', object: { types: ['creature'], controller: 'you', all: true } }, duration: 'while_condition', text: ma[0] }] }]; }
   if (/\bthis token can'?t attack or block alone\b/i.test(spec.abilities_text || '')) def.restrictions.push({ text: "This creature can't attack alone." }, { text: "This creature can't block alone." });   // (one rule each: read/restriction.js cardRead reads one side per line)
   // T199: keywords an Equipment token GRANTS ("Equipped creature … has haste") are not the token's own
   if (tokAbs) for (const a of tokAbs) for (const k of a.equipGrants || []) if (!new RegExp('(?:^|[.]\\s*|it has )' + k + '\\b', 'i').test(String(spec.abilities_text || '').replace(/"[^"]*"/g, ''))) def.keywords.delete(k);
@@ -1645,6 +1649,10 @@ function tokenDef(spec) {
   { const tx = /\btoxic (\d+)\b/i.exec(spec.abilities_text || ''); if (tx) def.keywords.set('toxic', tx[1]); }
   // "*/*" or no P/T at all ("Beau, … with 'Beau's power and toughness are each equal to the number of lands you control'").
   { const sm = (/^\*\/\*$/.test(String(spec.pt || '').trim()) || !spec.pt) && /power and toughness are each equal to (the number of [^."]+)/i.exec(spec.abilities_text || ''); if (sm) { def.starPT = sm[1]; def.hasPT = true; if (!def.types.has('creature') && /\bcreature\b/i.test(spec.types || '')) def.types.add('creature'); } }
+  // T216: "<Name>'s power is equal to <the number of …> and its toughness is equal to that number plus N." (Tarmogoyf Nest's
+  // Tarmogoyf, "*/1+*"): the same count with N more toughness (Game#chars: def.starTPlus)
+  { const nm = String(spec.name || '').toLowerCase(), gm = /^(.+?)'s power is equal to (the number of [^."]+?) and its toughness is equal to that number plus (\d+)\.?$/i.exec(String(spec.abilities_text || '').trim());
+    if (gm && (gm[1].toLowerCase() === nm || /^this (?:token|creature)$/i.test(gm[1])) && (!spec.pt || /^\*\/(?:\d+\+)?\*$/.test(String(spec.pt).trim()))) { def.starPT = gm[2]; def.starTPlus = +gm[3]; def.hasPT = true; tokAbs = tokAbs || []; } }
   finishDef(def);
   // Treasure-style tokens: sacrifice for one mana of any colour.
   if (/treasure|gold/i.test(def.name) || /sacrifice this (token|artifact): add one mana of any color/i.test(spec.abilities_text || '')) {

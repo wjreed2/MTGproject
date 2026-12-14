@@ -59,7 +59,7 @@ function readPerm(s) {
 function readSubj(s, rd, def) {
   // a short form of the card's own name ("Lieutenant Sulu" for Lieutenant Hikaru Sulu)
   if (def && def.name && !/^(?:an?|another|this|enchanted|equipped|fortified|one|two) /.test(s) && s.split(' ').every(w => lc(def.name).split(/[ ,]+/).includes(w))) { rd.self = true; return true; }
-  if (/^(?:this (?:creature|permanent|land|artifact|enchantment)|~)$/.test(s)) { rd.self = true; return true; }
+  if (/^(?:this (?:creature|permanent|land|artifact|enchantment|token)|~)$/.test(s)) { rd.self = true; return true; }
   if (/^(?:enchanted (?:creature|land|artifact|permanent)|equipped creature|fortified land)$/.test(s)) { rd.host = true; return true; }
   const p = readPerm(s); if (p) { rd.perm = p; return true; }
   return false;

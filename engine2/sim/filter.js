@@ -910,6 +910,8 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'exileMaxMv') return Math.max(0, ...(g.table ? g.table.games : [g]).flatMap(h => h.you.exile.map(o => { const d = o.frontDef || o.def; return o.faceDown ? 0 : (d && d.mv) || 0; })));   // T99 (Ulamog, the Defiler; a face-down card's mana value is 0, 708.2)
   if (r.what === 'pow2') { const x = ctx && ctx.x != null ? ctx.x : src && src.paidX != null ? src.paidX : null; return x == null ? null : Math.pow(2, Math.max(0, x)); }
   // T6: the player the effect is about (ctx.tpNow; effects.js lifeAmount sets it per seat for 'perPlayer' amounts)
+  // T216 (read/amount.js 'chosenCards'): the chosen player's cards in a zone; no player chosen (not on the battlefield) counts 0
+  if (r.what === 'count' && r.count === 'chosenCards') { const P = src && src.chosenPlayer, h = P && (P.game || P); if (!h || !h.you) return 0; return h.you[r.zone].filter(o => !r.cardType || o.def.types.has(r.cardType)).length; }
   if (r.what === 'count' && (r.count === 'tpCards' || r.count === 'attackingThem')) {
     const p = ctx && ctx.tpNow; if (!p) return null;
     if (r.count === 'tpCards') { const h = p.self ? g : p.opp && p.opp.game; if (!h) return null; return h.you[r.zone].filter(o => !r.cardType || o.def.types.has(r.cardType)).length; }
@@ -991,6 +993,7 @@ function ownAmount(g, r, ctx) {
   // highest life total of the living players; the attacking creatures (only the active player attacks)
   if (r.what === 'count' && r.count === 'libSize') return g.you.library.length;
   if (r.what === 'count' && r.count === 'attackingYou') return (g.table ? g.table.games : [g]).filter(h => h !== g && !h.eliminated).reduce((k, h) => k + h.bf.filter(o => o.attacking && h.isCreature(o) && h.attackPlan && h.attackPlan.get(o) && h.attackPlan.get(o).game === g).length, 0);
+  if (r.what === 'lifeMax' && r.opp) { const os = g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []; return os.length ? Math.max(...os.map(h => h.you.life)) : 0; }   // T216
   if (r.what === 'lifeMax') return Math.max(...(g.table ? g.table.games.filter(h => !h.eliminated) : [g]).map(h => h.you.life));
   if (r.what === 'among' && r.attacking) {
     const vals = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.attacking && h.isCreature(o)).map(o => Math.max(0, h.chars(o)[r.stat])));
@@ -998,7 +1001,7 @@ function ownAmount(g, r, ctx) {
   }
   // T6: the Auras its controller controlled on the creature that died, as it last existed (Hateful Eidolon; trigger_leave.js snapshot)
   if (r.what === 'count' && r.count === 'diedAuras') { const o = ctx && ctx.evt && ctx.evt.obj, v = o && o.lki; return v && v.auraCtl ? v.auraCtl.filter(h => h === g).length : 0; }
-  if (r.what === 'count' && r.count === 'oppsHand') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hand.length <= r.max).length;
+  if (r.what === 'count' && r.count === 'oppsHand') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => (r.min != null ? h.you.hand.length >= r.min : h.you.hand.length <= r.max)).length;   // (T216: r.min, "N or more")
   // T6: 'the greatest / total power among creatures sacrificed this way' (the sacrifice before it, ctx.sacrificedAll), as they last existed
   if (r.what === 'among' && /^creatures? sacrificed this way$/.test(r.among || '')) {
     const L = (ctx && (ctx.sacrificedAll || (ctx.sacrificed ? [ctx.sacrificed] : []))) || [];
@@ -1211,6 +1214,8 @@ function quantity0(g, n, ctx, dflt) {
         const sub = Object.assign({}, of, { controller: null, text: String(of.text).replace(TC, ' ').replace(/\s+/g, ' ').trim() });
         return h.bf.filter(o => matches(h, sub, o, ctx.src)).length;
       } }
+    // T216 (read/set_pt.js): "cards in all graveyards" filed as a graveyard count: every player's graveyard at the table
+    if (of.allGy && of.zone === 'graveyard') { const sub = Object.assign({}, of, { allGy: undefined, controller: null, all: undefined }); return (g.table ? g.table.games : [g]).reduce((s, h) => s + h.you.graveyard.filter(o => matches(h, sub, o, ctx && ctx.src)).length, 0); }
     let k = select(g, of, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj).length;
     // "…for each creature on the battlefield": everyone's, at a table.
     if (g.table && of.all && (!of.controller || of.controller === 'any') && (!of.zone || of.zone === 'battlefield')) k += g.foreignBf().filter(o => matches(g, Object.assign({}, of, { controller: null }), o, ctx && ctx.src)).length;

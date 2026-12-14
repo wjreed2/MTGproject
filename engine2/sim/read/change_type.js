@@ -327,6 +327,10 @@ function readAbility(a, def) {
       // Necromancy: "it becomes an Aura with "enchant creature put onto the battlefield with <this card>."" beside the return and
       // an "attach this enchantment to it": the attach (read/attach.js asAura) is that change
       if (/^it becomes an aura with "enchant creature put onto the battlefield with [^"]+\.?"$/.test(own) && sib0.some(x => x.op === 'reanimate') && sib0.some(x => x.op === 'attach' && /^attach this enchantment to it\b/i.test(String(x.text || '').trim()))) { put(e, { form: 'by', by: 'aura_swap', _t: T0 }); continue; }
+      // T216: amass's "It's also an Orc" / "The amassed Army becomes an Orc if it isn't one" filed as its own change_type after the
+      // amass's create / counters (Corsairs of Umbar, Sauron): the amass keyword action does it (701.47a, effects.js runList)
+      { const bs = (e.becomes && e.becomes.sub) || [], ts = (e.target && e.target.object && e.target.object.sub) || [], RK = require('./keyword');
+        if (bs.length === 1 && e.becomes.in_addition && ts.some(x => /^army$/i.test(x)) && a.effects.some(x => x !== e && (x.op === 'create_token' || x.op === 'branch' || x.op === 'put_counter') && (RK.amassOf(x, a) || {}).sub === String(bs[0]).toLowerCase())) { put(e, { form: 'by', by: 'amass', _t: T0 }); continue; } }
       // New Blood: one creature type of the creature just taken is replaced on its type line (612)
       if ((m0 = /^change the text of (?:that creature|it) by replacing all instances of one creature type with ([a-z]+)$/.exec(own))) { put(e, { form: 'text_change', to: m0[1], _t: T0 }); continue; }
       // Moonbow Illusionist: the basic land type chosen as the ability resolves (the `choose` effect beside it), 305.7

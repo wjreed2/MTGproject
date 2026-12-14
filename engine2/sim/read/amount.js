@@ -225,6 +225,7 @@ function family(s) {
   if (/^the number of cards in your library$/.test(s)) return { what: 'count', count: 'libSize', whose: 'you' };
   if (/^the number of creatures attacking you$/.test(s)) return { what: 'count', count: 'attackingYou' };
   if (/^the highest life total among all players$/.test(s)) return { what: 'lifeMax' };
+  if (/^the highest life total among (?:your )?opponents$/.test(s)) return { what: 'lifeMax', opp: true };   // T216: Malignus (living opponents only)
   // ("other attacking creatures": T22's reading below, other than the source)
   if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness) among ()attacking creatures$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: 'attacking creatures', attacking: true };
   // T6: 'for each card drawn this way' (Struggle for Project Purity, Ancient Excavation): the cards the draw before it drew (ctx.drawnWay)
@@ -326,6 +327,13 @@ function readOf(n) {
   if (n.kind === 'x' && !n.formula) return { what: 'x', from: 'paid' };
   // T76: "Add one mana of this artifact's last noted type" (Jeweled Amulet): the data files the mana's TYPE as the amount; the words say one (read/add_mana.js colours 'noted')
   if (n.kind === 'variable' && /^this (?:artifact|permanent)'s last noted type$/i.test(String(n.formula || '').trim())) return { what: 'fixed', value: 1, typeWords: true };
+  // T216: "the number of [creature] cards in the chosen player's graveyard / hand" (Sewer Nemesis): the player its source chose
+  // as it entered (obj.chosenPlayer), counted by filter.js quantity
+  { const cm = n.kind === 'variable' && /^the number of (?:(creature|artifact|land|instant|sorcery|enchantment|planeswalker) )?cards in the chosen (?:player|opponent)'s (graveyard|hand|library)$/i.exec(String(n.formula || '').trim());
+    // T216: "the number of your opponents with N or more cards in hand" (Wolfcaller's Howl): filter.js 'oppsHand' with a minimum
+    const om = n.kind === 'variable' && /^the number of (?:your )?opponents (?:with|who have) (one|two|three|four|five|six|seven|\d+) or more cards in (?:their )?hand$/i.exec(String(n.formula || '').trim());
+    if (om) return { what: 'count', count: 'oppsHand', min: num(om[1].toLowerCase()), words: n.formula };
+    if (cm) return { what: 'count', count: 'chosenCards', zone: cm[2].toLowerCase(), cardType: cm[1] ? cm[1].toLowerCase() : null, words: n.formula }; }
   if (n.kind === 'count') {
     const of = n.of || {};
     { const fc = of.text && family(core(of.text)); if (fc && fc.what === 'count' && fc.count === 'counters' && fc.of === 'self') return Object.assign(fc, { words: of.text }); }   // "ribbon counters on this creature" filed as a count
@@ -632,6 +640,19 @@ function each(def, fn) {
 }
 function parse(def) {
   const t = lc(def && def.text); ROUND_TEXT = /\bround (?:all halves |each )?down\b|\bround down each time\b/.test(t) ? 'down' : /\bround (?:all halves |each )?up\b|\bround up each time\b/.test(t) ? 'up' : null;
+  // T216: a counted filter that names the card itself ("for each Equipment attached to Kemba", Kemba, Kha Regent): the card's
+  // name (whole or the part before the comma) is the source, read as the filter's "this permanent" words (filter.js)
+  { const nm = String((def && def.name) || '').split(' // ')[0].trim(), sh = nm.split(',')[0].trim();
+    const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = nm ? new RegExp('\\battached to (?:' + esc(nm) + (sh && sh !== nm ? '|' + esc(sh) : '') + ')(?![\\w\'])', 'i') : null;
+    if (re) for (const k of KINDS) for (const r of (def && def[k]) || []) { const a = r && (r.a || r); if (!a || !a.effects) continue;
+      const fix = es => { for (const e of es || []) { if (!e || typeof e !== 'object') continue; const n = e.n;
+        if (n && n.kind === 'count' && n.of && typeof n.of.text === 'string' && re.test(n.of.text) && !Object.prototype.hasOwnProperty.call(n, 'rda')) { const CT = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent', 'instant', 'sorcery'], ty = n.of.types || [];
+          // (the data files the attached kind, a subtype, as a card type: "Equipment", "Aura")
+          const sub = ty.filter(x => !CT.includes(String(x).toLowerCase())), ct = ty.filter(x => CT.includes(String(x).toLowerCase()));
+          n.of = Object.assign({}, n.of, { text: n.of.text.replace(re, 'attached to this permanent') }, sub.length ? { types: ct.length ? ct : undefined, sub: (n.of.sub || []).concat(sub) } : {}); if (!n.of.types) delete n.of.types; }
+        for (const kk of ['sub', 'then', 'else']) if (e[kk]) fix([].concat(e[kk])); } };
+      fix(a.effects); } }
   try { each(def, null); } finally { ROUND_TEXT = null; }
   // T79: a count the data filed with no words and no player ("the number of artifacts they control" as artifacts, anyone's:
   // Ancient Runes dealt 0) while the effect's own words count the player the effect is about: read those words (ppRead)
