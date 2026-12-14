@@ -844,7 +844,7 @@ function announce(g, list, ctx) {
         if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'per_opp') { const tw = g.thatOpp; try { for (const [p, l] of perOppSubs(g, e, ctx)) { g.thatOpp = p; walk(l, depth + 1); } } finally { g.thatOpp = tw; } continue; }
         // T226: "Choose another target artifact creature you control. When that creature dies this turn, return it …" (Cryptek):
         // the effect's own target, a creature on the battlefield, chosen now (runList's whenDies takes it from ctx.picked)
-        if (e.op === 'reanimate' && e.target && e.target.n_targets && e.target.object && e.condition && (RR.read(e, ctx.ability || null, ctx.src && ctx.src.def) || {}).whenDies) {   // (T300: whenDies is read/reanimate.js's: RB.flow 27, or "When target creature … dies this turn", Adarkar Valkyrie)
+        if (e.op === 'reanimate' && e.target && e.target.n_targets && e.target.object && e.condition && (RB.flow(e.condition, 27) ? (RR.read(e, ctx.ability || null, ctx.src && ctx.src.def) || {}).whenDies : !!(e.rd && e.rd.whenDies))) {   // (T300: or read/reanimate.js whenDies on "When target creature … dies this turn", Adarkar Valkyrie)
           const f = Object.assign({}, e.target.object, { all: null });
           chosen(g, e, ctx, () => { const cands = (f.controller === 'you' || !g.table ? [g] : g.table.games.filter(x => !x.eliminated)).flatMap(h => h.bf.filter(o => h.isCreature(o))).filter(o => (!f.other || o !== ctx.src) && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx));   /* (T300: any player's creature unless the words say yours: Adarkar Valkyrie) */ return cands.length ? (g.pilot.chooseOwnTargets(g, cands, 1, { op: 'reanimate', src: ctx.src }) || []).filter(o => cands.includes(o)).slice(0, 1) : []; });
           continue;
@@ -3389,6 +3389,7 @@ const OPS = {
     // (T16: the excess damage the other creature is dealt, 120.4a: "If the creature the opponent controls is dealt excess damage
     // this way", The Last Agni Kai: ctx.excessDealt, as a damage step records it)
     const pre = exPre(o.home || g, o);
+    if (rd.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey;   // T300 (read/fight.js): "If that creature would die this turn, exile it instead" (Mawloc)
     exPost(pre, (mine.home || g).damageCreature(o, fwd, mine), ctx, g, mine);
     (o.home || g).damageCreature(mine, back, o);
     g.dirty(); g.sba(); T.settle();

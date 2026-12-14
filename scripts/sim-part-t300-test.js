@@ -17,6 +17,14 @@
 //  - read/branch.js milled named: "if a card with the chosen name was milled this way" (Predict: ctx.chosenName).
 //  - read/grant_keyword.js whileCtr: "… has flying for as long as it has a feather counter on it" is about the step before's object,
 //    no target of its own, and lasts while the counter stays (Aven Mimeomancer).
+//  - read/play_from_zone.js: the data's condition "until you exile another card with this enchantment" is the untilNext duration
+//    (Furious Rise).
+//  - read/branch.js parse: a branch whose condition is its whole sentence "<effect> if <condition>." reads the "if" clause; filter.js
+//    'pt' who 'that' after a step that acted on / targeted a creature is that creature, not the trigger's own (Eagle of Deliverance:
+//    before, it compared the Eagle and silently drew nothing).
+//  - read/branch.js excess_way without "to a permanent" (Orbital Plunge); discarded "if a <kind> card was discarded this way" (Mog);
+//    ctr_removed_way "if no counters were removed this way" (Bounty of the Luxa: effects.js ctx.removedCounters).
+//  - read/fight.js dieExile: "If that creature would die this turn, exile it instead" after a fight (Mawloc: o.exileIfDies).
 // Rows run on each seat as the active one (a; the others d and e) where the seats matter.
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -321,6 +329,101 @@ row('Aven Mimeomancer (AI): whatever it feathers is a 3/1 flier', (H, a, d, e, L
   const f = H.t.games.flatMap(g => g.bf).filter(o => o.counters && o.counters.feather > 0);
   check(L + ': one creature has a feather counter', f.length === 1, f.map(o => o.def.name));
   if (f[0]) { const g = f[0].home || H.G(a), c = g.chars(f[0]); check(L + ': it is 3/1 with flying', c.power === 3 && c.toughness === 1 && c.keywords.has('flying'), [c.power, c.toughness]); }
+  noGap(H, L);
+});
+
+// -- Furious Rise: "At the beginning of your end step, if you control a creature with power 4 or greater, exile the top card of your
+//    library. You may play that card until you exile another card with this enchantment." --
+row('Furious Rise: each exile ends the permission of the card before', (H, a, d, e, L) => {
+  H.put(a + ':Furious Rise'); H.put(a + ':Colossal Dreadmaw');
+  H.turn(a, {});
+  const ex1 = H.G(a).you.exile.slice();
+  check(L + ': one card exiled at the end step', ex1.length === 1, ex1.map(o => o.def.name));
+  const c1 = ex1[0];
+  check(L + ': it is playable', !!c1 && !!H.G(a).exilePlayable(c1), c1 && c1.def.name);
+  H.turn(a, {});
+  const ex2 = H.G(a).you.exile.filter(o => o !== c1);
+  check(L + ': a second card exiled', ex2.length === 1, ex2.map(o => o.def.name));
+  check(L + ': the first is no longer playable, the second is', !!c1 && !H.G(a).exilePlayable(c1) && !!ex2[0] && !!H.G(a).exilePlayable(ex2[0]), null);
+  noGap(H, L);
+});
+row('Furious Rise without a 4-power creature: nothing exiled', (H, a, d, e, L) => {
+  H.put(a + ':Furious Rise'); H.put(a + ':Hill Giant'); H.put(d + ':Colossal Dreadmaw');
+  H.turn(a, {});
+  check(L + ': no card exiled', H.G(a).you.exile.length === 0, H.z(a, 'exile'));
+  noGap(H, L);
+});
+
+// -- Eagle of Deliverance: "When this creature enters, put an indestructible counter on another target creature you control. Draw a
+//    card if that creature's power is 2 or less." --
+for (const [who, n] of [['Llanowar Elves', 1], ['Hill Giant', 0]]) row(`Eagle of Deliverance on ${who}: ${n ? 'draws' : 'no draw'}`, (H, a, d, e, L) => {
+  H.put(a + ':' + who);
+  const h0 = H.G(a).you.hand.length;
+  H.cast(a + ':Eagle of Deliverance', { aim: a + ':' + who });
+  check(L + ': an indestructible counter on it', H.ctr(a + ':' + who, 'indestructible') === 1, H.ctr(a + ':' + who, 'indestructible'));
+  check(L + ': drew ' + n, H.G(a).you.hand.length === h0 + n, H.G(a).you.hand.length - h0);
+  noGap(H, L);
+});
+
+// -- Orbital Plunge: "deals 6 damage to target creature. If excess damage was dealt this way, create a Lander token." --
+for (const [who, n] of [['Hill Giant', 1], ['Colossal Dreadmaw', 0]]) row(`Orbital Plunge on ${who}: ${n ? 'a Lander' : 'no Lander'}`, (H, a, d, e, L) => {
+  H.put(d + ':' + who);
+  H.cast(a + ':Orbital Plunge', { aim: d + ':' + who });
+  check(L + ': the creature died', !has(H, d, who), H.bf(d));
+  check(L + ': Landers for the caster: ' + n, count(H, a, 'Lander') === n, H.bf(a));
+  check(L + ': none for the others', count(H, d, 'Lander') === 0 && count(H, e, 'Lander') === 0, [H.bf(d), H.bf(e)]);
+  noGap(H, L);
+});
+
+// -- Mawloc: "When this creature enters, it fights up to one target creature an opponent controls. If that creature would die this
+//    turn, exile it instead." --
+row('Mawloc fights a creature it kills: exiled, not in the graveyard', (H, a, d, e, L) => {
+  H.put(d + ':Hill Giant');
+  H.cast(a + ':Mawloc', { aim: d + ':Hill Giant', x: 4 });
+  check(L + ': the Giant is in exile', H.z(d, 'exile').includes('Hill Giant') && !H.z(d, 'graveyard').includes('Hill Giant'), [H.z(d, 'exile'), H.z(d, 'graveyard')]);
+  noGap(H, L);
+});
+row('Mawloc fights a creature that survives; it dies later this turn: exiled', (H, a, d, e, L) => {
+  H.put(d + ':Colossal Dreadmaw');
+  H.cast(a + ':Mawloc', { aim: d + ':Colossal Dreadmaw', x: 2 });
+  check(L + ': the Dreadmaw survived the fight', has(H, d, 'Colossal Dreadmaw'), H.bf(d));
+  H.cast(a + ':Lightning Bolt', { aim: d + ':Colossal Dreadmaw' });
+  check(L + ': then dies: exiled', H.z(d, 'exile').includes('Colossal Dreadmaw') && !H.z(d, 'graveyard').includes('Colossal Dreadmaw'), [H.z(d, 'exile'), H.z(d, 'graveyard')]);
+  check(L + ': Mawloc (it died in the fight) is in its graveyard, not exiled', H.z(a, 'graveyard').includes('Mawloc') && !H.z(a, 'exile').includes('Mawloc'), [H.z(a, 'graveyard'), H.z(a, 'exile')]);
+  noGap(H, L);
+});
+
+// -- Mog, Moogle Warrior: "At the beginning of your end step, each player may discard a card. Each player who discarded a card this way
+//    draws a card. If a creature card was discarded this way, you create a 1/2 white Moogle creature token with lifelink. Then if a
+//    noncreature card was discarded this way, put a +1/+1 counter on each Moogle you control." --
+for (const [hand, mog, ctr] of [['Hill Giant', 1, 0], ['Lightning Bolt', 0, 1]]) row(`Mog: everyone discards a ${hand}`, (H, a, d, e, L) => {
+  H.put(a + ':Mog, Moogle Warrior');
+  for (const s of S) { const g = H.G(s); for (const o of g.you.hand.slice()) g.move(o, 'library'); H.put(s + ':' + hand, 'hand'); g.pilot.wantsDiscard = () => true; }
+  H.turn(a, {});
+  const dis = S.filter(s => H.z(s, 'graveyard').includes(hand));
+  check(L + ': someone discarded', dis.length > 0, S.map(s => H.z(s, 'graveyard')));
+  const moogles = H.G(a).bf.filter(o => (o.def.subtypes || []).includes('Moogle') || /Moogle/.test(o.def.typeLine || ''));
+  check(L + ': Moogle tokens: ' + mog, H.G(a).bf.filter(o => o.isToken).length === mog, H.bf(a));
+  check(L + ': +1/+1 counters on Mog: ' + ctr, H.ctr(a + ':Mog, Moogle Warrior') === ctr, H.ctr(a + ':Mog, Moogle Warrior'));
+  check(L + ': no tokens for the others', !H.G(d).bf.some(o => o.isToken) && !H.G(e).bf.some(o => o.isToken), [H.bf(d), H.bf(e)]);
+  noGap(H, L);
+});
+
+// -- Bounty of the Luxa: "At the beginning of your first main phase, remove all flood counters from this enchantment. If no counters
+//    were removed this way, put a flood counter on this enchantment and draw a card. Otherwise, add {C}{G}{U}." --
+row('Bounty of the Luxa alternates: a flood counter and a card, then the mana', (H, a, d, e, L) => {
+  H.put(a + ':Bounty of the Luxa');
+  const h0 = H.G(a).you.hand.length;
+  H.turn(a, {});
+  check(L + ': a flood counter', H.ctr(a + ':Bounty of the Luxa', 'flood') === 1, H.ctr(a + ':Bounty of the Luxa', 'flood'));
+  check(L + ': drew the draw step\'s card and one more', H.G(a).you.hand.length === h0 + 2, H.G(a).you.hand.length - h0);
+  const n0 = H.log(null, 9999).length, h1 = H.G(a).you.hand.length;
+  let pool = null;
+  H.turn(a, { main1: () => { pool = H.G(a).you.pool.slice().sort().join(''); } });
+  const lines = H.log(null, 9999).slice(n0);
+  check(L + ': next turn: the counter is removed', H.ctr(a + ':Bounty of the Luxa', 'flood') === 0, H.ctr(a + ':Bounty of the Luxa', 'flood'));
+  check(L + ': no extra card', H.G(a).you.hand.length <= h1 + 1, H.G(a).you.hand.length - h1);
+  check(L + ': {C}{G}{U} in the pool in the main phase', pool === 'CGU', [pool, lines.filter(l => /Bounty|add/i.test(l))]);
   noGap(H, L);
 });
 

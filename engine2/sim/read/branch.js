@@ -401,6 +401,7 @@ const READ = [
   [/^if a card with the chosen name (?:is|was) milled this way$/, () => ({ k: 'milled', named: true })],   // T300 (Predict): the name the ability chose (read/choose.js card_name: ctx.chosenName)
   [/^if (?:at least one |an? )([a-z ,-]+?) card (?:is|was) milled this way$/, m => (require('./discard').cardKind(m[1]) ? { k: 'milled', kind: m[1] } : null)],
   [/^if you discarded an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card(?: this way)?$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],
+  [/^(?:then )?if an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card was discarded this way$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],   // T300 (Mog, Moogle Warrior): any player's discard of the step before (ctx.discarded)
   // ---- whose turn, designations
   // T23 (Verity Circle, Rhoda): "if it isn't being declared as an attacker": the becomes_tapped event was not the tap of the
   // attack declaration (Game#declare passes declared to Game#tappedNow)
@@ -786,7 +787,8 @@ const READ_TAIL = [
   [/^if you'?re the defending player$/, () => ({ k: 'you_defending' })],
   // T5: "If excess damage was dealt to a permanent this way, create that many …" (Bottle-Cap Blast): the damage step before
   // recorded it (effects.js dealOne: ctx.excessDealt); "that many" is that excess
-  [/^if excess damage was dealt to a permanent this way$/, () => ({ k: 'excess_way' })],
+  [/^if (no|one or more) counters were removed this way$/, m => ({ k: 'ctr_removed_way', none: m[1] === 'no' })],   // T300 (Bounty of the Luxa): the remove step before (effects.js remove_counter ctx.removedCounters)
+  [/^if excess damage was dealt(?: to a permanent)? this way$/, () => ({ k: 'excess_way' })],   // (T300: Orbital Plunge, one creature dealt damage: "to a permanent" left out)
   // T16: "if three or more mana from creatures was spent to cast it" (Inga and Esika): the units the spell was paid with, by
   // what made each (Game#settleSpent obj.spentKinds)
   [/^if (\w+) or more mana from (creatures|artifacts) was spent to cast (?:it|that spell|this spell)$/, m => (num(m[1]) ? { k: 'spent_from', n: num(m[1]), kind: m[2] === 'creatures' ? 'creature' : 'artifact' } : null)],
@@ -1470,6 +1472,12 @@ function parse(def) {
       if (e.op === 'branch' && e.condition && /^(?:choose an opponent\. )?if that player has more cards in hand than you$/i.test(String(e.condition.text || '').trim()) && Array.isArray(e.sub) && e.sub.length === 1 && e.sub[0] && e.sub[0].op === 'draw' && e.sub[0].n && /^the difference$/i.test(String(e.sub[0].n.formula || '')) && !e.else) {
         effs[i] = e.sub[0];
         i--; continue;
+      }
+      // T300 (Eagle of Deliverance): the data's condition is the whole sentence "<the effect> if <condition>." of a branch with one
+      // effect and those same words: the condition is the "if" clause, when that reads
+      if (e.op === 'branch' && e.condition && Array.isArray(e.sub) && e.sub.length === 1 && e.sub[0] && e.sub[0].op) {
+        const ct = String(e.condition.text || '').trim(), m = ct === String(e.text || '').trim() && /^(?!(?:if|unless|as long as|when|whenever|activate|only|during|while)\b)([a-z][^.,;]*?) (if [^.;]+?)\.?$/i.exec(ct);
+        if (m && readText(m[2]).k !== 'text') { e.condition = Object.assign({}, e.condition, { text: m[2] }); delete e.condition.rd; }
       }
       // K8 kinship: the data's condition "If it shares a creature type with this creature, you may reveal it. If you do" (the
       // reveal and its "if you do" folded into it: never read, a gap at play) is split back into the condition and a "you may

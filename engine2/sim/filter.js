@@ -2047,10 +2047,14 @@ function evalRd(g, rd, ctx, src) {
       // "its" on a creature is its own; on a non-creature (Tribute to the World Tree) it is the creature the trigger is about
       const other = ctx && (ctx.obj || (ctx.evt && ctx.evt.obj));
       if (rd.stat === 'power' && src && (rd.who === 'this' || (rd.who === 'its' && !(!src.def.isCreature && other && other !== src)))) return CMP[rd.cmp]((src.home || g).chars(src).power, rd.n);
-      const about = other || src; if (!about) return undefined;
-      return CMP[rd.cmp](g.chars(about)[rd.stat], rd.n);
+      // T300 (Eagle of Deliverance: "put a counter on another target creature you control. Draw a card if that creature's power is 2
+      // or less"): "that creature" after a step that acted on or targeted one is that object (itOf), not the trigger's own creature
+      const stepObj = rd.who === 'that' && ctx && ((ctx.last && ctx.last[0] && ctx.last[0].def) || (ctx.picked && [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))].length === 1)) ? itOf(g, ctx, src) : null;
+      const about = stepObj || other || src; if (!about) return undefined;
+      return CMP[rd.cmp]((about.home || g).chars(about)[rd.stat], rd.n);
     }
     // ---- P33c: the trigger's player, every player, the battlefield, this creature against that one
+    case 'ctr_removed_way': { const n = ctx && ctx.removedCounters; if (n == null) return undefined; return rd.none ? n === 0 : n > 0; }   // T300 (read/branch.js)
     case 'excess_way': {   // T5 (Bottle-Cap Blast): excess damage the step before dealt; "that many" reads it (ctx.amount)
       const x = (ctx && ctx.excessDealt) || 0;
       if (x > 0 && ctx) ctx.amount = x;

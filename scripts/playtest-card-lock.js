@@ -318,7 +318,7 @@ function useGaps(def) {
 // reveal: revealed). Asked on the populated table: null with EVERY record given -> no reading answers it; answered only with
 // records the previous step's handler does not write -> it can't be answered in play. Both -> words:condition. Conditions
 // effects.js reads as flow ("if that spell is countered this way": FLOW only) and the ops not in the map are left out.
-const WAY_RECS = { destroy: ['died'], mill: ['milled'], discard: ['discarded'], exile: ['exiled', 'removedAll'], bounce: ['removedAll'], tuck: ['removedAll'], sacrifice_forced: ['sacrificedAll', 'sacrificed', 'died'], reveal: ['revealed'], counter_spell: ['counteredAb'] };   // (P33h: counteredAb, the countered abilities' sources)
+const WAY_RECS = { destroy: ['died'], mill: ['milled'], discard: ['discarded'], exile: ['exiled', 'removedAll'], bounce: ['removedAll'], tuck: ['removedAll'], sacrifice_forced: ['sacrificedAll', 'sacrificed', 'died'], reveal: ['revealed'], counter_spell: ['counteredAb'], remove_counter: ['removedCounters'] };   // (T300: removedCounters, how many the remove step took: Bounty of the Luxa)   // (P33h: counteredAb, the countered abilities' sources)
 function thisWayGaps(def, F) {
   const out = [];
   let p; try { p = popGame(); } catch (_) { return out; }
@@ -326,7 +326,7 @@ function thisWayGaps(def, F) {
   const card = (td, zone) => { let d = null; try { d = tokenDef(td); } catch (_) { return null; } return { def: d, zone, id: -2, counters: {}, owner: p, controller: p, home: p }; };
   const objs = [card({ name: 'Bear', types: 'Creature — Bear', pt: '2/2', colors: ['G'] }, 'graveyard'), card({ name: 'Forest', types: 'Basic Land — Forest' }, 'graveyard'), card({ name: 'Bolt', types: 'Instant', colors: ['R'] }, 'graveyard')].filter(Boolean);
   const FIELDS = ['died', 'milled', 'discarded', 'exiled', 'removedAll', 'sacrificedAll', 'revealed', 'dealtTo', 'counteredAb', 'enteredWay'];   // (T249: enteredWay, the return's "with counters" record: effects.js withCountersOf, Recommission)
-  const bag = only => { const b = {}; for (const f of FIELDS) if (!only || only.includes(f)) b[f] = f === 'dealtTo' ? objs.concat([p]) : objs.slice(); if (!only || only.includes('sacrificed')) b.sacrificed = objs[0]; b.chosenName = objs[0] && objs[0].def.name; return b; };   // (T300: chosenName is an earlier choice's record, not the step's: Predict)
+  const bag = only => { const b = {}; for (const f of FIELDS) if (!only || only.includes(f)) b[f] = f === 'dealtTo' ? objs.concat([p]) : objs.slice(); if (!only || only.includes('sacrificed')) b.sacrificed = objs[0]; b.chosenName = objs[0] && objs[0].def.name; if (!only || only.includes('removedCounters')) b.removedCounters = 1; return b; };   // (T300: chosenName is an earlier choice's record, not the step's: Predict)
   const ask = (c, a, extra) => { const src = { def, zone: 'battlefield', id: -1, counters: {}, owner: p, controller: p, home: p };
     const gs = p.table ? p.table.games : [p], saved = gs.map(x => x.skip); let skipped = false; for (const x of gs) x.skip = function () { skipped = true; };
     let r; try { r = F.condition(p, c, Object.assign({ src, prevDid: true, last: objs[0], activated: a.kind === 'activated', trigger: a.kind === 'triggered' }, extra)); } catch (_) { r = null; } finally { gs.forEach((x, i) => { x.skip = saved[i]; }); }
