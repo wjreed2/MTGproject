@@ -130,6 +130,9 @@ function exiledWithRead(e, w, at, def, a, from, rd) {
       return true; } }
   // (a'')
   if (new RegExp('^you may cast a card exiled with ' + REF + ' without paying its mana cost$').test(W)) { Object.assign(rd, { form: 'cast_now', pool: 'exiled_with', free: true, max: 1, types: null }); return true; }
+  // T301: "Cast any number of cards exiled with this creature without paying their mana costs." (Izzet Chemister): every card
+  // linked to the source, now, free, the caster picks which (none is allowed)
+  if (new RegExp('(?:^|: )(?:you may )?cast any number of cards exiled with ' + REF + ' without paying their mana costs$').test(W || A.replace(/\.$/, '')))  { Object.assign(rd, { form: 'cast_now', pool: 'exiled_with', free: true, max: Infinity, types: null }); return true; }
   // (b)
   { const m = /^you may cast an? (?:([a-z]+(?:, [a-z]+)*,? (?:or|and\/or) [a-z]+|[a-z]+) )?spell from among cards (you own )?in exile with ([a-z]+) counters on them without paying its mana cost$/.exec(W);
     const tys = m ? tysOf(m[1]) : null;
@@ -221,12 +224,15 @@ function classify(e, rd, w, at, def, a) {
   // T214: "Whenever you scry or surveil, look at the top card of your library. You may cast that card without paying its mana cost.
   // Do this only once each turn." (Planetarium of Wan Shi Tong): the top card, free, cast at most once a turn per source (rd.onceTurn)
   if (from === 'library' && /^you may cast (?:that card|it) without paying its mana cost\. do this only once each turn$/.test(w) && /\blook at the top card of your library\. you may cast that card without paying its mana cost\. do this only once each turn\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'top'; rd.max = 1; rd.free = true; rd.types = null; rd.onceTurn = true; return; }
+  // T301: "Reveal the top card of your library. You may play that card without paying its mana cost. If you don't, exile it."
+  // (Djinn of Wishes): that card, now: a spell cast free, a land played with a land play left on your own turn (305.1)
+  if (from === 'library' && /^you may play (?:that card|it) without paying its mana cost$/.test(w) && /(?:^|[.:] )reveal the top card of your library\. you may play (?:that card|it) without paying its mana cost\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'top_play'; rd.max = 1; rd.free = true; return; }
   // P15e: "When this creature dies, you may cast it from your graveyard as an Adventure until the end of your next turn"
   // (Mosswood Dreadknight, Hildibrand Manderville): the card itself, its Adventure half only, until then (Game#castFromOptions)
   if (from === 'graveyard' && def && def.layout === 'adventure' && a && a.kind === 'triggered' && /^you may cast it from your graveyard as an adventure until the end of your next turn$/.test(w)) { rd.form = 'gy_self_adventure'; rd.dur = 'next_turn'; return; }
   if (/\b(?:you may )?cast this card from (?:your graveyard|exile)\b/.test(w) || (!w && e.target == null && /^(graveyard|exile)$/.test(from || '') && /\bthis card\b/.test(at))) { rd.form = 'by'; rd.by = 'cast_self'; return; }
   if (def && def.keywords && def.keywords.has && def.keywords.has('hideaway') && /play the exiled card/.test(w)) { rd.form = 'by'; rd.by = 'hideaway'; rd.free = true; rd.may = /\byou may play\b/.test(at); return; }
-  if (/\beach player may play an additional land on each of their turns\b/.test(w + ' ' + at)) { rd.form = 'by'; rd.by = 'land_plays'; return; }   // Game#landPlays (Ghirapur Orrery)
+  if (/\beach player may play an additional land (?:on|during) each of their turns\b/.test(w + ' ' + at)) { rd.form = 'by'; rd.by = 'land_plays'; return; }   // Game#landPlays (Ghirapur Orrery)
   if (/play (?:an?|one|two|three|four) additional lands? on each of your turns/.test(w)) { rd.form = 'static'; const m = /play (an?|one|two|three|four) additional lands?/.exec(w); rd.st = { kind: 'extra_land', n: num(m && m[1]) || 1 }; return; }
   if (CONTROLLER_MANIFESTS.test(w)) { rd.form = 'manifest'; rd.ctrl = true; return; }
   // T180: "up to two target players each manifest two cards from their hands" (Kozilek, the Broken Reality): the players chosen
@@ -335,6 +341,9 @@ function classify(e, rd, w, at, def, a) {
   // P15d: "You may cast any number of spells from your hand without paying their mana costs" (Aetherflux Conduit)
   // T99: the data's own words without the "you may" the ability's sentence has (The Great Synthesis III): the same permission
   if (from === 'hand' && (to === 'stack' || !to) && (/^you may cast any number of spells from your hand without paying their mana costs$/.test(w) || (/^cast any number of spells from your hand without paying their mana costs$/.test(w) && /(?:^|[.—]\s*)you may cast any number of spells from your hand without paying their mana costs\./.test(at)))) { rd.form = 'cast_now'; rd.pool = 'hand'; rd.free = true; rd.max = Infinity; return; }
+  // T301: a trigger the card hears from the graveyard, "... you may cast this creature from your graveyard" (Sproutback Trudge):
+  // the card itself, now (608.2g), paying its cost, only while it is still in the graveyard
+  if (from === 'graveyard' && !rd.free && a && a.kind === 'triggered' && /^you may cast this (?:creature|card) from your graveyard$/.test(w)) { rd.form = 'cast_now'; rd.pool = 'self_gy'; rd.max = 1; return; }
   // P15d: "Whenever you discard a nonland card, you may cast it from your graveyard" (Oskar): that card, now, for its cost
   if (from === 'graveyard' && /^you may cast it from your graveyard$/.test(w) && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'discard') { rd.form = 'cast_now'; rd.pool = 'evt_gy'; rd.max = 1; rd.free = false; return; }
   if (from === 'hand' && (to === 'stack' || !to) && /from your hand(?: with mana value [a-z0-9 ]+?)? without paying its mana cost/.test(w || at)) {
@@ -347,6 +356,8 @@ function classify(e, rd, w, at, def, a) {
     // the data's condition that only restates the cap ("a spell with mana value X or less") is read here
     if (rd.mvCap && e.condition && /^an? [a-z ]*?spell with mana value (?:x or less|less than or equal to that damage)$/.test(lc(e.condition.text))) rd.condRead = true;
     if (!rd.mvCap) { const am = mvAmt(/^(?:then )?you may cast an? [a-z ]*?spell (?:from your hand )?with mana value less than or equal to (.+?) (?:from your hand )?without paying its mana cost$/.exec(w), def); if (am) { rd.mvCap = 'amt'; rd.mvAmt = am; } }   // T214 (Lady Octopus)
+    // T301: "... with mana value X or less from your hand without paying its mana cost, where X is <amount>" (Epistolary Librarian)
+    if (!rd.mvCap) { const am = mvAmt(/^(?:then )?you may cast an? [a-z ]*?spell (?:from your hand )?with mana value x or less (?:from your hand )?without paying its mana cost, where x is (.+)$/.exec(w), def); if (am) { rd.mvCap = 'amt'; rd.mvAmt = am; } }
     // T249 (Press the Enemy: "Return target spell or nonland permanent … to its owner's hand. You may cast an instant or sorcery
     // spell with equal or lesser mana value from your hand without paying its mana cost"): capped at the mana value of what the
     // step before returned (ctx.last); the data's condition restates the cap
@@ -553,6 +564,10 @@ function classify(e, rd, w, at, def, a) {
     { const vq = /^(for as long as it remains exiled|until your next turn|until end of turn|until the end of your next turn), you may cast it if it'?s an? ([a-z]+(?: or [a-z]+)?) spell$/.exec(w);
       const TY = ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'];
       if (vq && vq[2].split(' or ').every(x => TY.includes(x))) { rd.form = 'permit'; rd.verb = 'cast'; rd.dur = { 'for as long as it remains exiled': 'exiled', 'until your next turn': 'until_next_turn', 'until end of turn': 'turn', 'until the end of your next turn': 'next_turn' }[vq[1]]; rd.types = vq[2].split(' or '); if (e.condition) rd.condRead = true; return; } }
+    // T301: "You may cast spells from among those cards this turn. If you cast a spell this way, pay life equal to that spell's
+    // mana value rather than pay its mana cost." (Xander's Pact): each of those cards, this turn, paid with life (119.4: only
+    // with at least that much life; Game#exilePlayable, Game#cast o.playLife)
+    if (/^you may cast spells from among (?:them|those (?:exiled )?cards) this turn\. if you cast a spell this way, pay life equal to (?:that spell'?s|its) mana value rather than pay its mana cost$/.test(w)) { rd.form = 'permit'; rd.verb = 'cast'; rd.dur = 'turn'; rd.payLife = true; return; }
     // P15e: "You may cast red spells from among them this turn" (Chandra, Dressed to Kill): those cards of that colour (`colors`)
     { const cs = /^you may cast (white|blue|black|red|green) spells from among (?:them|those (?:exiled )?cards|the exiled cards) this turn$/.exec(w);
       if (cs) { rd.form = 'permit'; rd.verb = 'cast'; rd.dur = 'turn'; rd.colors = [{ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cs[1]]]; return; } }

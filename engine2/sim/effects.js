@@ -10011,6 +10011,7 @@ function grant(g, o, rd, ctx, grp) {
   if (rd.anyMana) o.anyMana = true;
   o.playFree = !!rd.free;
   o.playLess = rd.costLess || 0;                                 // T248: "Spells you cast this way cost {2} less" (Urianger Augurelt)
+  if (rd.payLife) o.playLife = o.def.isLand ? false : true;      // T301: "pay life equal to that spell's mana value rather than pay its mana cost" (Xander's Pact)
   o.playExileAfter = !!rd.exileAfter;                          // T194: "If a spell cast this way would be put into your graveyard, exile it instead" (Game#cast)
   if (ctx) (ctx.granted = ctx.granted || []).push(o);   // T37: what this resolution let be played (read/cost.js by play_free)
   o.playVerb = rd.verb === 'cast' ? 'cast' : 'play';            // "you may cast that card": not a land
@@ -10131,6 +10132,12 @@ function castNow(g, e, ctx, rd, ff) {
       const cs = (ctx.discarded || []).filter(o => o && o.zone === 'graveyard' && g.you.graveyard.includes(o) && !o.def.isLand && F.matches(g, ff, o, ctx.src));
       return castFreeNow(g, cs, rd.max || 1) > 0;
     }
+    case 'self_gy': {
+      // T301: "you may cast this creature from your graveyard" (Sproutback Trudge): the source, if it is still in its owner's graveyard
+      const o = ctx.src;
+      if (!o || o.zone !== 'graveyard' || !g.you.graveyard.includes(o)) return false;
+      return castPaidNow(g, o, rd, ctx);
+    }
     case 'evt_gy': {
       // P15d: "Whenever you discard a nonland card, you may cast it from your graveyard" (Oskar): the discarded card, if still there
       const o = ctx.evt && ctx.evt.obj;
@@ -10146,6 +10153,15 @@ function castNow(g, e, ctx, rd, ff) {
       const did = castFreeNow(g, [o], 1) > 0;
       if (did && ok) { src.used = src.used || {}; src.used[ok] = g.turnKey; }
       return did;
+    }
+    case 'top_play': {
+      // T301: the top card revealed (Djinn of Wishes): a spell cast free; a land played only on your own turn with a land play left
+      const o = g.you.library[0];
+      if (!o) return false;
+      if (!o.def.isLand) return castFreeNow(g, [o], 1) > 0;
+      if ((g.table && g.table.active !== g) || g.you.landsPlayed >= g.landPlays()) return false;
+      if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'play ' + o.def.name)) return false;
+      g.playLand(o); return o.zone === 'battlefield';
     }
     case 'seen': {
       // "… you may cast an instant or sorcery spell with mana value less than or equal to Velomachus Lorehold's power from among them"
