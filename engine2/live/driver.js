@@ -1553,14 +1553,17 @@ function makeDriver(c, port, hs) {
       // choosing a target (effects.chosenPlayer): an opponent with hexproof is not offered (702.11b)
       const opps = g.tpTargeting ? g.targetableOpps() : g.livingOpps();
       if (!opps.length) return null;
-      const key = D.resolving;
+      // (once per spell or ability as it resolves; T239: not while an item's targets are chosen as it goes on the stack — two copies
+      // of a spell made by one resolution (Twincast with Twinning Staff) or two triggers are each their own choice, 707.10c / 603.3d)
+      const key = g.announceDepth ? null : D.resolving;
       if (key && D.oppChoice.has(key) && !D.oppChoice.get(key).dead && opps.includes(D.oppChoice.get(key))) return D.oppChoice.get(key);
       let pick = opps[0];
       if (opps.length > 1) {
         const dflt = opps.find(p => p === g.focusOpp()) || opps[0];      // a legal one (hexproof / shroud)
-        pick = D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, source: g.liveSrc ? D.ref(g.liveSrc) : null,
+        const who = (g.announceDepth && g.announcingSrc) || g.liveSrc;   // T239: a copy's own target names the copy, not the spell that made it
+        pick = D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, source: who ? D.ref(who) : null,
           options: opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + dflt.game.seat] },
-          text: `${g.liveSrc ? g.liveSrc.def.name + ': c' : 'C'}hoose an opponent` }, a => {
+          text: `${who ? who.def.name + ': c' : 'C'}hoose an opponent` }, a => {
           const k = a && [].concat(a.choose || [])[0];
           return opps.find(p => k === 'player:' + p.game.seat || k === p.game.seat || String(k) === String(p.game.seat) || (typeof k === 'string' && p.game.name.toLowerCase().startsWith(k.toLowerCase()))) || dflt;
         });
@@ -1653,7 +1656,7 @@ function makeDriver(c, port, hs) {
       if (pickKey === 'player:' + g.seat) return shroud ? null : { self: true };
       const opp = opps.find(p => 'player:' + p.game.seat === pickKey);
       if (!opp) return null;
-      if (D.resolving) D.oppChoice.set(D.resolving, opp);
+      if (D.resolving && !g.announceDepth) D.oppChoice.set(D.resolving, opp);
       return { opp };
     },
     askPay(viewer, opp, n, info) {

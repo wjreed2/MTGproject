@@ -530,7 +530,7 @@ function legalActions(g, opts) {
     // Loyalty abilities: one per turn, at sorcery speed.
     if ((sorcery || (g.instantLoyalty && g.instantLoyalty(obj))) && obj.def.loyaltyAbilities.length) for (const rec of quietly(g, () => g.loyaltyOptions(obj))) {   // T18: Teferi's emblem, instant speed
       const li = g.loyaltyAbilitiesOf ? g.loyaltyAbilitiesOf(obj).indexOf(rec) : obj.def.loyaltyAbilities.indexOf(rec);   // (T133: an Aura's granted ones after the printed)
-      out.push({ id: 'act:' + keyOf(obj) + '#L' + (Number.isFinite(rec.loyalty) ? rec.loyalty : 'X') + ':' + li, type: 'activate', card: card(obj), ability: 'L' + li, label: `${obj.def.name} (${Number.isFinite(rec.loyalty) ? (rec.loyalty > 0 ? '+' : '') + rec.loyalty : '−X'}): ${String(rec.a.text || '').replace(/^[−+-]?(?:\d+|X):\s*/, '').slice(0, 70)}`, cost: (Number.isFinite(rec.loyalty) ? (rec.loyalty > 0 ? '+' : '') + rec.loyalty : '−X') + ' loyalty', speed: 'sorcery', _: { kind: 'loyalty', obj, rec } });
+      out.push({ id: 'act:' + keyOf(obj) + '#L' + (Number.isFinite(rec.loyalty) ? rec.loyalty : 'X') + ':' + li, type: 'activate', card: card(obj), ability: 'L' + li, label: `${obj.def.name} (${Number.isFinite(rec.loyalty) ? (rec.loyalty > 0 ? '+' : '') + rec.loyalty : '−X'}): ${String(rec.a.text || '').replace(/^[−+-]?(?:\d+|X):\s*/, '').slice(0, 70)}`, cost: (Number.isFinite(rec.loyalty) ? (rec.loyalty > 0 ? '+' : '') + rec.loyalty : '−X') + ' loyalty' + (T.actTax && T.actTax(g, rec.a) ? ' and {' + T.actTax(g, rec.a) + '}' : ''), speed: 'sorcery', _: { kind: 'loyalty', obj, rec } });
     }
     // Crew: tap creatures with enough power (instant speed).
     if (obj.def.isVehicle && g.crewOf(obj) && obj.crewedKey !== g.turnKey) {

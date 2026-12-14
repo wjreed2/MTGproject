@@ -291,10 +291,20 @@ setInterval(() => {}, 1000);
       await sleep(20);
       mk = lastShow('marks');
       check('…a change is sent', marksShown() === n0 + 2 && mk[cmd[0].id].p === 6 && mk[cmd[0].id].t === 5, mk);
+      // T239: a keyword from a static effect (Eldrazi Monument's flying) is said to the table with the card rung, and rides on its mark
+      const nSay = says(room).length;
+      await A.emit({ type: 'keywords', seat: 0, card: { key: '0:100', name: 'Commander 0' }, keywords: ['flying', 'indestructible'], granted: ['flying', 'indestructible'], lost: [], weight: 0.5, text: 'Bot 0\'s Commander 0 has flying, indestructible' });
+      await sleep(20);
+      mk = lastShow('marks'); const sayKw = says(room).slice(nSay).find(s => /has flying, indestructible/.test(s.text));
+      check('keywords: a granted keyword is said at the table, ringing the card, and its mark carries it (numbers kept)', !!sayKw && (sayKw.ids || []).includes(cmd[0].id) && mk[cmd[0].id] && mk[cmd[0].id].p === 6 && JSON.stringify(mk[cmd[0].id].kw) === '["flying","indestructible"]', { mk, says: says(room).slice(nSay) });
+      await A.emit(ptOp(7, 6));
+      await sleep(20);
+      mk = lastShow('marks');
+      check('…a later power / toughness change keeps the keywords on the mark', marksShown() === n0 + 4 && mk[cmd[0].id].p === 7 && JSON.stringify(mk[cmd[0].id].kw) === '["flying","indestructible"]', mk);
       A.ptClear({ type: 'move', from: 'battlefield', to: 'graveyard', fromSeat: 0, cards: [{ key: '0:100', name: 'Commander 0' }] });
       await sleep(20);
       mk = lastShow('marks');
-      check('…and the mark is taken off when the permanent leaves the battlefield', marksShown() === n0 + 3 && cmd[0].id in mk && mk[cmd[0].id] === null, mk);
+      check('…and the mark is taken off when the permanent leaves the battlefield', marksShown() === n0 + 5 && cmd[0].id in mk && mk[cmd[0].id] === null, mk);
     }
     await A.emit({ type: 'attack', seat: 0, attackers: [{ card: { key: '0:100', name: 'Commander 0' }, defender: 2, target: { kind: 'player', seat: 2, key: 'player:2', name: 'Bot 2' }, power: 2, toughness: 2, keywords: [] }], text: 'Bot 0 attacks', weight: 3 });
     await sleep(20);
