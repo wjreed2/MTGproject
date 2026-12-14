@@ -791,6 +791,7 @@ function makePilot(options) {
       if ((g.you.library.length <= 30 || made > 0) && wouldDeck(g, forcedDrawsOf(g, d, null).chain + made * f.etb)) return -1;
     }
     if (d.isAura && shutsDown(d)) { if (!g.table) return -1; const t = g.foreignBf().filter(o => g.isCreature(o) && !o.pacified && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud')); return t.some(o => threat(g, o) >= 5) ? 45 : -1; }
+    if (d.isAura && !shutsDown(d) && hurtsHost(d) && g.enchantHosts && !g.enchantHosts(obj).some(o => (o.home || g) !== g)) return -1;   // T293: only our own to hurt
     if (d.isAura && wantsHost(d) && !g.bf.some(o => g.isCreature(o))) return -1;
     if (d.isAura && (RKWp.enchantOf(d) || {}).card && !g.enchantHosts(obj).length) return -1;      // Animate Dead with nothing to raise (any graveyard)
     if (d.enchantLand && !landAuraHosts(g, d).length) return -1;     // Utopia Sprawl with no Forest
@@ -813,6 +814,23 @@ function makePilot(options) {
   }
   const enCreature = d => { const en = RKWp.enchantOf(d); return !!(en && en.alts && en.alts.some(a => a.type === 'creature')); };
   const shutsDown = d => d.isAura && enCreature(d) && (/enchanted creature [^.]*?(can'?t attack(?! you\b)|can'?t block|loses all (other )?abilities|doesn'?t untap)/i.test(d.text || '') || /enchanted permanent is a colou?rless land [^.]*loses all other card types and abilities/i.test(d.text || ''));   // not the Vows: "can't attack you"
+  /**
+   * T293: an Aura that hurts what it enchants beyond shutsDown: a net -N/-N ("Enchanted creature gets -3/-3", Mire's Grasp), "tap
+   * enchanted creature" (Burden of Guilt), "Enchanted permanent can't attack or block" / "its activated abilities can't be
+   * activated" (Faith's Fetters, Bound in Gold), "Enchanted permanent is a colorless Forest land" (Song of the Dryads). Never one
+   * whose enchant line is "you control" (enchantHosts keeps those) or that steals what it enchants. The AI aims it at another
+   * player's permanent; with none, it is not cast.
+   */
+  const hurtsHost = d => {
+    if (!d.isAura || shutsDown(d) || d.rdSteal) return !!(d.isAura && shutsDown(d));
+    const tx = String(d.text || '').replace(/\([^)]*\)/g, '');
+    if (/^enchant [^\n]*\byou control\b/im.test(tx) || /\byou control enchanted\b/i.test(tx)) return false;
+    const pt = /\benchanted (?:creature|permanent) gets ([+-]\d+)\/([+-]?\d+)(?! for each)/i.exec(tx);
+    if (pt && +pt[1] + +pt[2] < 0 && !/\benchanted (?:creature|permanent) (?:gets [^.]*?\+\d|has|gains) /i.test(tx.replace(pt[0], ''))) return true;
+    return /\btap enchanted (?:creature|permanent)\b/i.test(tx)
+      || /\benchanted (?:creature|permanent|artifact)[^.]*?(?:can'?t attack(?! you\b)|can'?t block|activated abilities can'?t be activated|doesn'?t untap)/i.test(tx)
+      || /\benchanted (?:creature|permanent) is a colou?rless [a-z]+ land\b/i.test(tx);
+  };
   const landAuraHosts = (g, d) => g.bf.filter(o => g.isLandObj(o) && (d.enchantLand === 'land' || (d.enchantLand === 'basic land' ? o.def.supertypes.has('basic') : o.def.subLc.includes(d.enchantLand))) && !g.hasKw(o, 'shroud'));
   /**
    * The creature a bestowed Aura goes on: one of ours (the commander, else the one with the most power, evasion first); an
@@ -3100,7 +3118,7 @@ function makePilot(options) {
       if (!hs.length || hs.includes(pick)) return hs.length ? pick : null;
       const val = o => (o.zone !== 'battlefield' ? 0 : (o.isCommander ? 50 : 0) + ((o.home || g).isCreature(o) ? (o.home || g).chars(o).power : 1));
       const mine = hs.filter(o => (o.home || g) === g), theirs = hs.filter(o => (o.home || g) !== g);
-      const pool = shutsDown(aura.def) ? (theirs.length ? theirs : mine) : (mine.length ? mine : theirs);
+      const pool = hurtsHost(aura.def) ? (theirs.length ? theirs : mine) : (mine.length ? mine : theirs);
       return pool.sort((a, b) => val(b) - val(a))[0] || null;
     },
     chooseAuraHost0(g, aura) {
@@ -3133,6 +3151,7 @@ function makePilot(options) {
       if (g.enchantHosts && g.enchantHosts(aura).length) {
         const hs = g.enchantHosts(aura), mine = hs.filter(o => (o.home || g) === g);
         const val = o => (o.isCommander ? 50 : 0) + (g.isCreature(o) ? g.chars(o).power : ((o.counters || {}).loyalty || 0) / 2);
+        if (hurtsHost(aura.def)) { const theirs = hs.filter(o => (o.home || g) !== g); if (theirs.length) return theirs.sort((a, b) => threat(g, b) - threat(g, a))[0]; }   // T293
         return (mine.length ? mine : hs).sort((a, b) => val(b) - val(a))[0] || null;
       }
       if (!wantsHost(aura.def)) return null;

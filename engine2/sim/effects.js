@@ -1484,8 +1484,8 @@ function anotherKind(g, e, ctx, rd, by) {
   }
   return skip(g, ctx, 'put_counter: another counter of that kind (' + rd.scope + ')');
 }
-/** Counters that hurt the permanent they are put on (a -1/-1 counter shrinks it, a stun counter keeps it tapped). */
-const HARM_COUNTERS = new Set(['-1/-1', 'stun']);
+/** Counters that hurt the permanent they are put on (a -1/-1 counter shrinks it, a stun counter keeps it tapped, a bounty counter marks it). */
+const HARM_COUNTERS = new Set(['-1/-1', 'stun', 'bounty']);   // T293: a bounty counter marks a creature for the bounty's destroyer (Bounty Hunter, Mathas)
 /**
  * put_counter's permanents beyond the controller's own (ownTargets): "each creature" is every player's (Black Sun's
  * Zenith), and a harmful counter on "target creature" is aimed at an opponent's (Contagion Clasp, Yawgmoth): the person is
