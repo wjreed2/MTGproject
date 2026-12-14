@@ -421,7 +421,9 @@ function sourceGaps(def) {
       made += sy && sy.length ? sy.length * (e.n && e.n.kind === 'fixed' && /^\{[WUBRGCS]\}$/.test(String(e.mana).trim()) ? +e.n.value || 1 : 1) : e.n ? +e.n.value || 0 : RMANA.count(e, a.text); }
     { const W = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }, wm = /\badd (two|three|four|five|six|seven|eight|nine|ten) mana\b/i.exec(String(a.text || '')); if (wm) made = Math.max(made, W[wm[1].toLowerCase()]); }
     // (P9c) a filter making as much as it costs is offered as an alternative (Game#sources `filter`): only less is dropped
-    if (fixed && made > 0 && made < input) out.push({ part: 'words:add_mana', reason: 'mana ability Game#sources drops (makes ' + made + ', costs ' + input + '): ' + a.text });
+    // (T235) Game#sources now offers a lossy filter too when its cost is mana with {T}, {Q} or nothing else: only other costs stay out
+    const plainCost = !c.discard && !c.sacrifice && !c.life && !c.other && !c.remove_counter && !(c.tap && c.untap_symbol);
+    if (fixed && made > 0 && made < input && !plainCost) out.push({ part: 'words:add_mana', reason: 'mana ability Game#sources drops (makes ' + made + ', costs ' + input + '): ' + a.text });
   }
   // (b): the no-{T} ability with no cost paid on use (Game#manaExtra: other / remove_counter, which keep it usable while tapped)
   const noTap = a => !(a.cost && a.cost.tap) && !/^\{T\}/.test(String(a.text || '')) && !(a.cost && (a.cost.other || a.cost.remove_counter)) && a.activation_limit !== 'once_each_turn';

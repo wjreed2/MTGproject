@@ -5062,7 +5062,19 @@ class Game {
           if (this.you.hand.length < 2) continue;
           extra = () => { const [c] = this.pilot.chooseDiscard(this, 1, null, { purpose: 'cost' }) || []; if (c && c.zone === 'hand') { this.note(`    ${d.name}: discards ${c.def.name} for mana`); this.discard(c); } else this.skip(d.name, 'mana ability: no card to discard'); };
         }
-        if ((cost.discard && !discardOne) || cost.untap_symbol || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
+        // T235: "{2}: Add one mana of any color." (Energy Refractor, Prismite): no {T}, only mana paid: offered once a payment (noTap,
+        // as Treasonous Ogre's life), and as a filter (it makes no more than it costs), used when nothing else pays
+        const plain = mc && !mc.x && !mc.life && !cost.discard && !cost.sacrifice && !cost.life && !cost.other && !cost.remove_counter;
+        const manaOnly = plain && !cost.tap && !cost.untap_symbol && mc.mv > 0 && !onceNoTap;
+        if (manaOnly && !extra) extra = () => this.note(`    ${d.name}: pays ${cost.mana} for mana`);
+        // T235: "{2}, {Q}: Add one mana of any color." (Pili-Pala; {Q} 107.6): untapping it is the cost, so it must be tapped, and a
+        // creature waits out summoning sickness (302.6), as Game#activate's untap_self
+        const untapQ = plain && !cost.tap && cost.untap_symbol;
+        if (untapQ) {
+          if (!obj.tapped || (this.isCreature(obj) && obj.sick && !this.hasKw(obj, 'haste') && !this._hasteActs())) continue;
+          extra = () => { obj.tapped = false; this.dirty(); this.untappedNow([obj]); this.note(`    ${d.name}: untaps ({Q}) for mana`); };
+        }
+        if ((cost.discard && !discardOne) || (cost.untap_symbol && !untapQ) || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap && !onceNoTap && !manaOnly && !untapQ)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
         const input = mc ? mc.generic : 0, inputPips = mc ? mc.pips : [];
         if (cost.life && (this.you.life <= 12 + cost.life || (this.table && this.table.costBanWhy(this, 'life', true)))) continue;
         let sac = cost.sacrifice;
@@ -5156,7 +5168,9 @@ class Game {
         }
         // (P9c) a filter that makes no more than it costs ("{2}, {T}, Sacrifice this artifact: Add {U}{B}", Cascading Cataracts):
         // offered only as an alternative (`filter`), used when nothing else pays
-        if (!ok || !units.length || units.length < input + inputPips.length) continue;
+        // T235: one that makes LESS than it costs ("{1}, {T}: Add one mana of any color", Celestial Prism) is a filter too: it turns
+        // generic mana into a colour, which is worth it only when nothing else pays (the planner pays its input from other sources)
+        if (!ok || !units.length) continue;
         // ...but not one whose "when you spend this mana" rider is not played (Opal Palace, Study Hall: words:add_mana, D10b)
         if (units.length <= input + inputPips.length && rm.rider && !rm.grant) continue;
         if (rm.unreadRider) this.skip(d.name, 'mana ability: ' + rm.unreadRider);
