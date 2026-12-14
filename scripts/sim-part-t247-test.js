@@ -53,6 +53,22 @@ row('Scale Up for its mana cost: only the target becomes 6/4', (H, a, d, e, L) =
   noGap(H, L);
 });
 
+// -- Dragonshift: "Until end of turn, target creature you control becomes a blue and red Dragon with base power and toughness 4/4,
+//    loses all abilities, and gains flying." Overload --
+row('Dragonshift overloaded: each creature you control is a 4/4 flying Dragon with no other abilities; others unchanged', (H, a, d, e, L) => {
+  H.put(a + ':Hill Giant'); H.put(a + ':Llanowar Elves'); H.put(d + ':Llanowar Elves');
+  const r = H.cast(a + ':Dragonshift', { mode: 'overload', keepTurn: true });
+  check(L + ': cast with overload', !!r);
+  const g = H.G(a);
+  for (const n of ['Hill Giant', 'Llanowar Elves']) {
+    const o = obj(H, a, n);
+    check(L + ': ' + n + ' 4/4 flying Dragon', H.pt(a + ':' + n) === '4/4' && g.chars(o).keywords.has('flying') && require('../engine2/sim/filter').hasSub(g, o, 'dragon'), [H.pt(a + ':' + n), H.kws(a + ':' + n)]);
+  }
+  check(L + ': Llanowar Elves lost its mana ability', !g.sources().some(x => (x.obj || x.o || x.src) === obj(H, a, 'Llanowar Elves')), H.src(a));
+  check(L + ': WHO: the next seat\'s Llanowar Elves is 1/1 with no flying', H.pt(d + ':Llanowar Elves') === '1/1' && !H.kws(d + ':Llanowar Elves').includes('flying'));
+  noGap(H, L);
+});
+
 // -- Rise and Shine: "Target noncreature artifact you control becomes a 0/0 artifact creature. Put four +1/+1 counters on each
 //    artifact that became a creature this way." Overload --
 row('Rise and Shine overloaded: each noncreature artifact you control becomes a 0/0 creature with four +1/+1 counters', (H, a, d, e, L) => {
