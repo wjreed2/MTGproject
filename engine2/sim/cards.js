@@ -1586,6 +1586,10 @@ function tokenAbilities(text) {
   take(/(?:exile this (?:token|permanent|creature) at end of combat|at end of combat, exile this (?:token|permanent|creature))\.?/i, () => ({ kind: 'triggered', text: 'At end of combat, exile this creature.', trigger: { event: 'turn_ends', controller_scope: 'any' }, effects: [{ op: 'exile', zone_from: 'battlefield', zone_to: 'exile', target: { who: 'you', object: { or_self: true } }, text: 'exile this creature' }] }));
   // T88: "This token can't attack or block alone." a card rule (tokenDef pushes it to def.restrictions; Game#attackAllBad /
   // Table#blockAllBad read it); "This token can block only creatures with flying." the blocking rules read from the text
+  // T304: "<Subtype> spells you cast cost {N} less to cast." (The Eleventh Hour's Human): the static the card data files on a card
+  // (Goblin Warchief: cost_reduction, read/cost_reduction.js reads the words)
+  take(/^(?!(?:creature|artifact|enchantment|instant|sorcery|planeswalker|land|noncreature|legendary|spells?) )([a-z]+) spells you cast cost \{(\d+)\} less to cast\.?$/i, m => { const w = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(), tx = w + ' spells you cast cost {' + m[2] + '} less to cast.';
+    return { kind: 'static', text: tx, effects: [{ op: 'cost_reduction', n: { kind: 'fixed', value: +m[2] }, text: tx }] }; });
   take(/this token can'?t attack or block alone\.?/i, () => null);
   take(/this token can block only creatures with flying\.?/i, () => null);
   take(/this token can'?t block\.?/i, () => null);                                         // read from the text by the blocking rules
@@ -1640,6 +1644,12 @@ function tokenDef(spec) {
   }
   const key = JSON.stringify([spec.name, spec.types, spec.pt, spec.abilities_text, spec.colors]);
   if (tokenCache.has(key)) return tokenCache.get(key);
+  // T304: "This token can't block." before the token's other words (Relic Robber's Goblin, Pursued Whale's Pirates): the card rule
+  // (Table#canBlock reads def.restrictions) and the rest built as the token's words alone
+  { const cb = /^["“]?this token can'?t block\.\s+(\S[\s\S]*)$/i.exec(String(spec.abilities_text || '').trim());
+    if (cb && !/\bcan'?t block\b/i.test(cb[1])) { const inner = tokenDef(Object.assign({}, spec, { abilities_text: cb[1] }));
+      const d = Object.assign({}, inner, { text: spec.abilities_text, restrictions: (inner.restrictions || []).concat([{ kind: 'cant_block', text: "This creature can't block." }]) });
+      tokenCache.set(key, d); return d; } }
   const tl = parseTypeLine(spec.types);
   const m = /^\s*(-?\d+)\s*\/\s*(-?\d+)\s*$/.exec(spec.pt || '');
   if (m && !tl.types.size) tl.types.add('creature');

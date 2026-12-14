@@ -139,6 +139,9 @@ function turnTally(s) {
   if (/^(?:for each|the number of) \+1\/\+1 counters? you'?ve put on creatures (?:under your control|you control) this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'p11put', whose: 'you' };
   if (/^the number of times you(?:'ve| have)? descended this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'descended', whose: 'you' };
   if ((m = new RegExp('^(?:for each|the number of) ' + TYPE + ' (?:that (?:were|was) )?put into (?:graveyards|a graveyard) from the battlefield this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'gyBf', noun: m[1].replace(/s$/, ''), whose: 'each' };
+  // T304: "for each [nontoken] creature put into your graveyard from the battlefield this turn" (Fresh Meat, Caller of the Claw): your own
+  // graveyard's 'gyBf' (Game#move: a token reaches it too, 704.5d; "nontoken" leaves those out)
+  if ((m = /^(?:for each|the number of) (nontoken )?(creatures?|permanents?|artifacts?|enchantments?|lands?) (?:that (?:were|was) )?put into your graveyard from the battlefield this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'gyBf', noun: m[2].replace(/s$/, ''), nontoken: !!m[1], whose: 'you' };
   if ((m = /^(?:for each|the number of) cards? (?:that (?:were|was) )?put into your graveyard from your (hand|library)(?: or (?:your )?(hand|library))? this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'gyFrom', zones: [m[1], m[2]].filter(Boolean), whose: 'you' };
   return null;
 }
@@ -198,6 +201,12 @@ function family(s) {
   // commander from the command zone this game" (Commander's Insight: that player's Game commanderCasts)
   if (/^(?:for each spell|the number of spells) you'?ve cast (?:from anywhere other than your hand this turn|this turn from anywhere other than your hand)$/.test(s)) return { what: 'castLog', notHand: true, t22: true };
   if (/^the number of instant and sorcery spells cast before that spell this turn$/.test(s)) return { what: 'castLog', before: true, types: ['instant', 'sorcery'], all: true, t22: true };
+  // T304: "for each time you've cast a commander from the command zone this game" (Jirina Kudro): your own commanderCasts (every
+  // commander you cast from the command zone, 903.8)
+  if (/^for each time you(?:'ve| have) cast (?:a|your) commanders? from the command zone this game$/.test(s)) return { what: 'cmdCasts', you: true, t22: true };
+  // T304: "for each opponent who was dealt damage this turn" (You've Been Caught Stealing): living opponents whose player record was hurt
+  // this turn (Game#damageOpp hurt: hurtKey = the table's turn)
+  if (/^for each opponent (?:who was|that was) dealt damage this turn$/.test(s)) return { what: 'count', count: 'oppsHurtTurn', t22: true };
   if (/^x plus an additional card for each time they'?ve cast a commander from the command zone this game$/.test(s)) return { what: 'cmdCasts', xPlus: true, perPlayer: true, t22: true };
   // T222: "for each opponent who has less life than you" (Great Unclean One), filed as a count of opponents
   if (/^(?:for each |the number of )?opponents? who (?:has|have) less life than you$/.test(s)) return { what: 'count', count: 'oppsLessLife', t22: true };
@@ -315,7 +324,7 @@ function family(s) {
   // "Elenda's power": the card's own name (no article, not a player, not a group)
   if ((m = /^([a-z0-9][a-z0-9 ,.-]*)'s (power|toughness)$/.exec(s)) && !/^(?:each|target|another|an?|the|that|those|this|defending|attacking|equipped|enchanted|its|their|your|his|her)\b/.test(m[1])) return { what: 'stat', stat: STAT[m[2]], of: 'self', named: true, lki: true };
   if ((m = /^the (power|toughness|mana value) of (.+)$/.exec(s))) { const w = m[2].replace(/^the /, ''); const of = /^discarded card$/.test(w) ? 'discarded' : /^target creature/.test(w) ? 'target' : /^(?:sacrificed|exiled|that) /.test(w) ? 'that' : null; if (of) return { what: 'stat', stat: STAT[m[1]], of, lki: of !== 'target' }; }
-  if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness|mana value) (?:among|of) (.+)$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: m[3] };
+  if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness|mana value) (?:among|of) (.+)$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: m[3].replace(/^the (?=creatures? sacrificed this way$)/, '') };   // (T304: "the total power of the creatures sacrificed this way", Reign of the Pit)
   if ((m = /^(your|their|that player'?s) life(?: total)?$/.exec(s))) return { what: 'life', whose: m[1] === 'your' ? 'you' : 'player' };
   if ((m = /^(?:for each|each|the number of) (?:([a-z+/0-9-]+) )?counters? removed this way$/.exec(s))) return { what: 'carry', step: 'counters_removed', kind: m[1] || null };
   if ((m = /^(?:for each|the number of|(?:the )?amount of|all|all the) (?:([a-z+/0-9-]+) )?counters? on (it|this [a-z]+|~)$/.exec(s)) || (m = /^()([a-z+/0-9-]+) counters? on (this [a-z]+|~)$/.exec(s))) { const k = m[2] && m[1] === '' ? m[2] : m[1]; return { what: 'count', count: 'counters', of: 'self', kind: k && k !== 'counter' ? k : null, lki: true }; }
