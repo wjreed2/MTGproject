@@ -2403,10 +2403,48 @@ const OPS = {
       // T11 (Dismantling Wave): up to one target per player in rd.scope, among that player's permanents of the target's kind
       const f = (e.target && e.target.object) || {};
       const seats = rd.scope === 'all' ? [g].concat(g.livingOpps().map(p => p.game)) : g.livingOpps().map(p => p.game);
-      const picks = chosen(g, e, ctx, () => seats.flatMap(h => { const cands = h.bf.filter(o => !o.phasedOut && F.matches(h, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, ctx)); if (!cands.length) return []; const p = h === g ? g.pilot.chooseOwnTargets ? g.pilot.chooseOwnTargets(g, cands, 1, 'destroy', ctx) : [] : g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, cands, 1, 'destroy') : cands.slice(0, 1); return (p || []).filter(o => cands.includes(o)).slice(0, 1); }));
+      const picks = chosen(g, e, ctx, () => seats.flatMap(h => { const cands = h.bf.filter(o => !o.phasedOut && F.matches(h, Object.assign({}, f, { controller: null }, rd.dropText ? { text: null } : {}), o, ctx.src) && legalTarget(g, o, ctx)); if (!cands.length) return []; const p = h === g ? g.pilot.chooseOwnTargets ? g.pilot.chooseOwnTargets(g, cands, 1, 'destroy', ctx) : [] : g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, cands, 1, 'destroy') : cands.slice(0, 1); return (p || []).filter(o => cands.includes(o)).slice(0, 1); }));
       if (ctx.announcing) return false;
       let n = 0;
       for (const o of picks) { if (o.zone !== 'battlefield') continue; const h = o.home || g; if (h.destroy(o, rd.noRegen ? { noRegen: true } : undefined)) { n++; (ctx.died = ctx.died || []).push(o); (ctx.diedCtl = ctx.diedCtl || new Map()).set(o, h); } }   // (T29: whose it was, Demonic Junker's "a creature you controlled")
+      g.sba(); if (g.table) g.table.settle();
+      return n > 0;
+    }
+    if (rd.form === 'opp_choose' || rd.form === 'each_chooses') {
+      // T306 (read/destroy.js): chosen as it resolves, no target. 'opp_choose': the controller picks one per opponent among that
+      // player's permanents of rd.kinds (the greatest power among them when rd.greatest). 'each_chooses': each player in turn
+      // order (from the controller, or from the next opponent) picks one of rd.kind (rd.notCtl: not the controller's / not the
+      // chooser's own; rd.unique: not one already chosen); then the chosen ones are destroyed, or with rd.spare every other one
+      // of the kind. All at the same time.
+      if (ctx.announcing) return false;
+      const opps = g.livingOpps().map(p => p.game).filter(Boolean), seats = [g].concat(opps);
+      const alive = o => o.zone === 'battlefield' && !o.phasedOut;
+      const pickOne = (h, cands, spare) => {
+        if (!cands.length) return null;
+        if (cands.length === 1) return cands[0];
+        if (h.isHuman || spare) return ([].concat(h.pilot.chooseCreatures ? h.pilot.chooseCreatures(h, cands, 1, spare ? 'protect' : 'destroy', ctx) || [] : [])).find(o => cands.includes(o)) || cands[0];
+        const foe = cands.filter(o => h.isForeign(o));
+        if (foe.length) return (h.pilot.chooseEnemyTargets(h, foe, 1, 'destroy') || []).find(o => foe.includes(o)) || foe[0];
+        return (h.pilot.chooseSacrifice ? [].concat(h.pilot.chooseSacrifice(h, cands, 1, ctx.src) || []) : []).find(o => cands.includes(o)) || cands[0];
+      };
+      const chosenOnes = [];
+      if (rd.form === 'opp_choose') {
+        for (const h of opps) {
+          let cs = h.bf.filter(o => alive(o) && rd.kinds.some(k => F.matches(h, { types: [k] }, o, ctx.src)));
+          if (rd.greatest === 'power') { const top = Math.max(-Infinity, ...cs.map(o => h.chars(o).power)); cs = cs.filter(o => h.chars(o).power === top); }
+          const o = pickOne(g, cs, false); if (o) { chosenOnes.push(o); g.note(`    ${g.name} chooses ${o.def.name} (${h.name})`); }
+        }
+      } else {
+        const order = rd.first === 'next_opp' ? opps.concat([g]) : seats;
+        for (const h of order) {
+          const cs = seats.flatMap(s2 => s2.bf.filter(o => alive(o) && F.matches(s2, rd.kind, o, ctx.src)))
+            .filter(o => !(rd.notCtl === 'you' && (o.home || g) === g) && !(rd.notCtl === 'chooser' && (o.home || g) === h) && !(rd.unique && chosenOnes.includes(o)));
+          const o = pickOne(h, cs, rd.spare); if (o) { chosenOnes.push(o); g.note(`    ${h.name} chooses ${o.def.name}`); }
+        }
+      }
+      const victims = rd.spare ? seats.flatMap(h => h.bf.filter(o => alive(o) && F.matches(h, rd.kind, o, ctx.src) && !chosenOnes.includes(o))) : chosenOnes.filter(alive);
+      let n = 0;
+      for (const o of [...new Set(victims)]) { const h = o.home || g; if (h.destroy(o, rd.noRegen ? { noRegen: true } : undefined)) { n++; (ctx.died = ctx.died || []).push(o); (ctx.diedCtl = ctx.diedCtl || new Map()).set(o, h); } }
       g.sba(); if (g.table) g.table.settle();
       return n > 0;
     }

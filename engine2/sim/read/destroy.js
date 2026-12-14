@@ -138,13 +138,38 @@ function classify(e, rd, w0, at, def, a, own) {
   // destroy this Aura"): Game#umbraSave does it (702.89a)
   if (/\bremove all damage from it and destroy this aura\b/.test(w) || (def && def.keywords && def.keywords.has && (def.keywords.has('totem armor') || def.keywords.has('umbra armor')) && /\binstead\b/.test(w)))
     return set('by', { by: 'umbra' });
+  // T306: the replacement holds only the keyword's name ("Umbra armor", Mammoth Umbra) and the destroy no words: the keyword's
+  if (a && a.kind === 'replacement' && !w && /^(?:umbra|totem) armor$/.test(at) && def && def.keywords && def.keywords.has && (def.keywords.has('totem armor') || def.keywords.has('umbra armor'))) return set('by', { by: 'umbra' });
   // T11: the data split umbra armor's reminder: the replacement's own effect is only "destroy this Aura" (Snake Umbra)
   if (a && a.kind === 'replacement' && /^destroy this aura$/.test(w) && def && def.keywords && def.keywords.has && (def.keywords.has('totem armor') || def.keywords.has('umbra armor'))) return set('by', { by: 'umbra' });
   // T11: "For each opponent, destroy up to one target artifact or enchantment that player controls." (Dismantling Wave): one
   // target per player, each among that player's permanents (chosen on the stack, 601.2c)
   // (T29: the data gave the destroy no words of its own, Demonic Junker: the ability's, after its trigger lead)
+  // (T306: a qualifier the filter reads, "nonartifact creature" (Age of Ultron), or the data's copy of the whole clause as the
+  // filter's text, "For each player, up to one target creature that player controls" (The Curse of Fenric): dropped)
   { const pp = /^for each (opponent|player), destroy up to one target ([a-z ]+?) that player controls$/.exec(own ? w : w.replace(/^(?:when|whenever) [^,]+, (?=for each (?:opponent|player), )/, ''));
-    if (pp && e.target && e.target.n_targets && !f.text) return set('per_player', { scope: pp[1] === 'player' ? 'all' : 'opps', upTo: true, targets: true }); }
+    const ft = lc(f.text), whole = !!ft && /^for each (?:opponent|player), up to one target [a-z ]+ that player controls$/.test(ft);
+    const qual = !!ft && !whole && pp && (' ' + pp[2] + ' ').includes(' ' + ft + ' ') && !qualifierUnread(f);
+    if (pp && e.target && e.target.n_targets && (!f.text || whole || qual)) return set('per_player', { scope: pp[1] === 'player' ? 'all' : 'opps', upTo: true, targets: true, dropText: whole }); }
+  // T306: "For each opponent, choose a creature with the greatest power among creatures that player controls. Destroy those
+  // creatures." (Highcliff Felidar), "for each opponent, choose an artifact or land that player controls. Destroy the chosen
+  // permanents." (Ultimate Magic: Meteor): no target; the controller chooses one per opponent as it resolves, then all go at once
+  { const oc = /\bfor each opponent, choose (?:a|an|one) ([a-z ]+?)(?: with the greatest (power) among creatures)? that player controls\. destroy (?:those|the chosen) (?:creatures|permanents)$/.exec(at.replace(/\.$/, ''));
+    if (oc && !rd.targets && f.types && f.types.length && !f.text && (!f.controller || f.controller === 'opp') && (who === 'each_opponent')
+        && oc[1].split(/ or /).every(t => f.types.includes(t)) && (/^destroy (?:those|the chosen) (?:creatures|permanents)$/.test(w) || /^for each opponent, choose\b/.test(w)))
+      return set('opp_choose', { kinds: f.types.slice(), greatest: oc[2] || null, targets: false }); }
+  // T306: "Starting with you, each player chooses a creature. Destroy each creature chosen this way." (The Horus Heresy), "Starting
+  // with the next opponent in turn order, each player chooses a creature you don't control. Destroy the chosen creatures." (Sadistic
+  // Shell Game), "Choose a nonland permanent you don't control, then each other player chooses a nonland permanent they don't
+  // control that hasn't been chosen this way. Destroy all other nonland permanents." (Fortunate Few): each player in turn order
+  // chooses one (none chosen twice where the words say so), then the chosen ones go, or every other one of the kind
+  { const t = at.replace(/\.$/, '').replace(/^[ivx]+(?:, [ivx]+)* — /, '');
+    const ec = /^(?:starting with (you|the next opponent in turn order), )?each player chooses (?:a|an|one) (creature|nonland permanent|permanent|artifact|enchantment|land)( you don'?t control)?\. destroy (?:the chosen [a-z]+|each [a-z]+ chosen this way)$/.exec(t);
+    const ff = /^choose (?:a|an|one) (creature|nonland permanent|permanent), then each other player chooses (?:a|an|one) \1 they don'?t control that hasn'?t been chosen this way\. destroy all other (creatures|nonland permanents|permanents)$/.exec(t.replace(/^choose (?:a|an|one) ([a-z ]+?) you don'?t control,/, 'choose a $1,'));
+    if (ec && !rd.targets) { const kind = nounFilter(ec[2]); if (!kind) return unread(w);
+      return set('each_chooses', { kind, first: ec[1] && /opponent/.test(ec[1]) ? 'next_opp' : 'you', notCtl: ec[3] ? 'you' : null, spare: false, unique: false, targets: false }); }
+    if (ff && !rd.targets && /\byou don'?t control,/.test(t) && nounFilter(ff[2]) && JSON.stringify(nounFilter(ff[2])) === JSON.stringify(nounFilter(ff[1])))
+      return set('each_chooses', { kind: nounFilter(ff[1]), first: 'you', notCtl: 'chooser', spare: true, unique: true, targets: false }); }
   // "Each player chooses a creature they control. Destroy the rest." (Divine Reckoning), "Choose up to one creature. Destroy
   // the rest." (Duneblast), "Each player chooses three nonland permanents they control. Destroy all other nonland
   // permanents." (Fall of the First Civilization), "Each player chooses six lands they control. Destroy all other
