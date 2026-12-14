@@ -213,6 +213,17 @@ function howMany(min, max, one, many) {
 function makeHumanPilot(D) {
   const ai = makePilot({ interaction: 'fire' });
   const forced = (cands, n) => cands.length <= n;
+  // T280: the offered default of chooseOwnTargets when the list also holds other players' permanents: a harmful effect (info.harm,
+  // or a removal op) defaults to the opponents' (the AI's enemy pick), anything else to the person's own (the AI's own-side pick)
+  const HARM_OPS = new Set(['destroy', 'exile', 'tuck', 'bounce', 'sacrifice', 'tap', 'remove_combat']);
+  const ownDefault = (g, cands, max, info, min) => {
+    const theirs = cands.filter(o => g.isForeign(o)), mine = cands.filter(o => !g.isForeign(o));
+    if (!theirs.length || !mine.length) return ai.chooseOwnTargets(g, cands, max, info);
+    const harm = info.harm != null ? !!info.harm : HARM_OPS.has(info.op);
+    let d = harm ? (ai.chooseEnemyTargets(g, theirs, max, info.op) || []).filter(o => theirs.includes(o)) : (ai.chooseOwnTargets(g, mine, max, info) || []).filter(o => mine.includes(o));
+    for (const o of harm ? theirs.concat(mine) : mine.concat(theirs)) { if (d.length >= min) break; if (!d.includes(o)) d.push(o); }
+    return d.slice(0, max);
+  };
   // "Relentless Dead: choose a card …": the card whose spell or ability is resolving, when the choice is its (driver.js onPush)
   const whoAsks = g => { const it = D.resolving, o = (g && g.announcingSrc) || (it && (it.src || it.obj)); return o && o.def ? `${o.def.name}: ` : ''; };          // nothing to choose: all of them
   const P = {
@@ -360,20 +371,20 @@ function makeHumanPilot(D) {
     },
     chooseCreatures(g, cands, n, purpose, ctx, op, count) {
       if (n <= 0 || !cands.length) return [];
-      const min = count && count.min != null ? Math.min(count.min, n) : ((purpose === 'copy' && !(ctx && ctx.copyTarget)) || purpose === 'draw_watch' || purpose === 'permanent_optional' ? 0 : Math.min(n, 1));     // T266: count.min = the fewest the words allow (effects.js ownTargets: "up to N target" 0); Tamiyo's +1: "up to two" (none allowed)     // "you may have it enter as a copy": none is allowed; "a copy of target creature" is a target
+      const min = ctx && ctx.exactTargets ? Math.min(n, ctx.exactTargets) : count && count.min != null ? Math.min(count.min, n) : ((purpose === 'copy' && !(ctx && ctx.copyTarget)) || purpose === 'draw_watch' || purpose === 'permanent_optional' ? 0 : Math.min(n, 1));   // T280: strive copies: exactly as many as paid for; T266: count.min = the fewest the words allow (effects.js ownTargets: "up to N target" 0); Tamiyo's +1: "up to two" (none allowed); "you may have it enter as a copy": none is allowed; "a copy of target creature" is a target
       if (min && cands.length === 1 && n >= 1) return cands.slice();
       const noun = purpose && purpose.startsWith('permanent') ? 'permanent' : 'creature';
       return D.choose({ what: 'targets', purpose, text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${howMany(min, n, noun, noun + 's')}${purpose ? ' ' + purposeWord(purpose) : ''}`, cands, min, max: n, dflt: ai.chooseCreatures(g, cands, n, purpose, ctx), source: ctx && ctx.src });
     },
     chooseOwnTargets(g, cands, max, info) {
       if (!cands.length || max <= 0) return [];
-      const min = info && info.optional ? 0 : 1;
+      const min = info && info.exact ? Math.min(max, cands.length) : info && info.optional ? 0 : 1;   // T280: strive: exactly the targets paid for (601.2c)
       if (min && cands.length === 1) return cands.slice();
       // T277: callers also offer other players' permanents ("any number of target creatures", Solidarity of Heroes): say so
       // (train: T266's min/max wording kept for one's own permanents)
       const mineOnly = cands.every(o => !g.isForeign(o)), crs = cands.every(o => (o.home || g).isCreature(o));
-      const noun = mineOnly ? `${min === max ? (max === 1 ? 'one' : max) : howMany(min, max, '', '').trim()} of your permanents` : max === 1 ? (crs ? 'a creature' : 'a permanent') : 'up to ' + max + (crs ? ' creatures' : ' permanents');
-      return D.choose({ what: 'targets', purpose: info && info.op, text: `${info && info.src ? info.src.def.name + ': c' : 'C'}hoose ${noun}${info && info.op ? ' ' + purposeWord(info.op) : ''}`, cands, min, max, dflt: ai.chooseOwnTargets(g, cands, max, info || {}), source: info && info.src });
+      const noun = mineOnly ? `${min === max ? (max === 1 ? 'one' : max) : howMany(min, max, '', '').trim()} of your permanents` : max === 1 ? (crs ? 'a creature' : 'a permanent') : (min === max ? max : 'up to ' + max) + (crs ? ' creatures' : ' permanents');   // T280: strive (min === max): "Choose 2 creatures", not "up to 2"
+      return D.choose({ what: 'targets', purpose: info && info.op, text: `${info && info.src ? info.src.def.name + ': c' : 'C'}hoose ${noun}${info && info.op ? ' ' + purposeWord(info.op) : ''}`, cands, min, max, dflt: ownDefault(g, cands, max, info || {}, min), source: info && info.src });
     },
     chooseSwapPair(g, perms, cardsOf, src) {   // T187 (Goblin Welder): the permanent first, then a card from its controller's graveyard
       if (!perms.length) return [];
