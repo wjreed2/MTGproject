@@ -80,6 +80,13 @@ function turnWhen(once, h, raw) {
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage']);   // T55
 const READ = [
+  // T211: "During each opponent's end step, you may cast spells as though they had flash" (Final-Word Phantom): an opponent's turn, its end step
+  [/^during (?:each|an) opponent'?s end step$/, () => ({ k: 'opp_step', step: 'end' })],
+  // T211: "if this creature isn't saddled" (Caustic Bronco): the source is saddled this turn (Game#isSaddled, 702.171b)
+  [/^(?:if|as long as) (?:this creature|it) (is|isn'?t) saddled$/, m => ({ k: 'saddled', neg: m[1] !== 'is' })],
+  // T211: "if that creature's power is greater than Yorvo's power", "if its power is less than Shelinda's power": the trigger's
+  // object against the source, the source named by its own name (raw words, capitalised; checked against the source's name)
+  [/^(?:then )?if (?:that creature'?s|its) power is (greater|less) than ([a-z][a-z' ,-]*?)'s power$/, (m, t, raw) => { const nm = (/than ([A-Z][^']*?)'s power$/.exec(String(raw).trim()) || [])[1]; return nm ? { k: 'pow_vs_self', cmp: m[1] === 'greater' ? '>' : '<', name: nm.toLowerCase() } : null; }],
   // T211: "Activate only as a sorcery and only once each turn." filed as the effect's condition (Gaea's Touch): timing words
   // read/activated.js reads into rd.t (sorcery / onceTurn) and Game#activatable enforces; as a condition it holds (act_timing)
   // T211: the crew bonus's own words filed as the condition of its +N/+0 pump (Hotshot Mechanic): read/pump.js crewBonus is it
@@ -1351,6 +1358,12 @@ function parse(def) {
       const e = effs[i];
       if (!e || typeof e !== 'object') continue;
       thoseTargets(e, i ? effs[i - 1] : null);
+      // T211: "You lose life equal to that card's mana value if … . Otherwise, each opponent loses that much life." (Caustic Bronco):
+      // the "Otherwise" branch's "that much" is the other branch's amount (that one never ran, so no earlier step's number exists)
+      if (i && e.op === 'branch' && e.condition && /^otherwise$/i.test(String(e.condition.text || '').trim()) && effs[i - 1] && effs[i - 1].op === 'branch' && Array.isArray(e.sub) && Array.isArray(effs[i - 1].sub)) {
+        for (const x of e.sub) { const y = x && x.n && /^that (?:much|many)$/i.test(String(x.n.formula || '').trim()) && effs[i - 1].sub.find(z => z && z.op === x.op && z.n && z.n.formula && !/^that (?:much|many)$/i.test(String(z.n.formula).trim()));
+          if (y) x.n = Object.assign({}, y.n); }
+      }
       // K5: "<one effect> unless you pay {E}{E} / {2} / N life / discard a card / sacrifice a land" filed as a branch holding the
       // effect (Liberty Prime, Rush of Inspiration): the effect itself with that condition, as the data files the same words on
       // other cards (effects.js asks the payer: energy, mana, life, discard, sacrifice)

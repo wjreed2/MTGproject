@@ -4277,6 +4277,9 @@ class Game {
       // (or filed as a granted ability: read/grant_ability.js st 'cast_flash', spellTypes any of several words)
       const rd = e.op === 'grant_keyword' && e.rd && e.rd.form === 'cast_flash' ? e.rd : e.op === 'grant_ability' && e.rd && !e.rd.unread && e.rd.st && e.rd.st.kind === 'cast_flash' ? e.rd.st : null;
       if (!rd || !(mine || rd.anyPlayer) || !this.active(o, r)) continue;
+      // T211: a condition on the permission ("During each opponent's end step, …": Final-Word Phantom) holds only while it is true
+      // (before, the permission was on at all times); an unread one gives no permission and the lock keeps the card unverified
+      if (e.condition && e.condition.text && !e.rdCond && !(e.rd && e.rd.condRead) && F.condition(o.home || this, e.condition, { src: o }) !== true) continue;
       const fit = w => (w === 'creature' ? def.isCreature : w === 'legendary' ? !!def.isLegendary : w === 'noncreature' ? !def.isCreature : w === 'colorless' ? !(def.colors || []).length : w === 'historic' ? !!def.isLegendary || def.types.has('artifact') || (def.subLc || []).includes('saga') : def.types.has(w) || (def.subLc || []).includes(w));
       const ws = rd.spellTypes || (rd.spellType ? [rd.spellType] : null), w = ws ? ws[0] : null;
       if (ws && !ws.some(fit)) continue;

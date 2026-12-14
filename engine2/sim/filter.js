@@ -2061,6 +2061,12 @@ function evalRd(g, rd, ctx, src) {
     case 'initiative': { if (!g.table) return !!g.initiative; const I = g.table.initiative; if (I === g) return true; if (!rd.orAttacked || !I) return false; const c = g.combat; return !!c && (c.attackers || []).some(o => o.defending && o.defending.game === I); }   // (Undercellar Sweep: or a player you're attacking)
     case 'land_types': return ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => g.bf.some(o => o.def.isLand && hasSub(g, o, t))).length >= rd.n;
     case 'total': return g.bf.filter(o => g.isCreature(o)).reduce((k, o) => k + Math.max(0, g.chars(o)[rd.stat]), 0) >= rd.n;
+    case 'opp_step': { const a = g.table ? g.table.active : null; return !!a && a !== g && a.phase === rd.step; }   // T211 (Final-Word Phantom)
+    case 'saddled': { const o = src || (ctx && ctx.src); if (!o || o.zone !== 'battlefield') return rd.neg; const r = (o.home || g).isSaddled(o); return rd.neg ? !r : r; }   // T211 (Caustic Bronco)
+    case 'pow_vs_self': { const s = src || (ctx && ctx.src), it = ctx && ctx.evt && ctx.evt.obj;   // T211 (Yorvo, Shelinda)
+      if (!s || !String(s.def.name).toLowerCase().startsWith(rd.name)) return undefined;
+      if (!it || it.zone !== 'battlefield' || s.zone !== 'battlefield') return false;
+      const a = (it.home || g).chars(it).power, b = (s.home || g).chars(s).power; return rd.cmp === '>' ? a > b : a < b; }
     case 'act_timing': return true;   // T211: words another reading enforces (activation timing: Game#activatable; crew bonus: Game#crewPower)
     case 'opp_poison': { const r = g.livingOpps().some(p => (p.poison || 0) >= rd.n); return rd.neg ? !r : r; }   // P53b corrupted
     case 'tp_counters_lt': { const p = g.targetOpp(); return p ? playerCounters(p, rd.kind) < rd.n : undefined; }   // T180 (Vraska, Betrayal's Sting)

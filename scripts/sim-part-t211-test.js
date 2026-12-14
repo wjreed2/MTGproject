@@ -11,6 +11,11 @@
 //    holds; the timing is read/activated.js rd.t, enforced by Game#activatable.
 //  - read/pump.js crewBonus: "crews Vehicles as though its power were N greater" also filed as a +N/+0 pump with those words as
 //    its condition (Hotshot Mechanic): crew power only, never the creature's power.
+//  - read/branch.js saddled: "if this creature isn't saddled" (Caustic Bronco), Game#isSaddled on the source.
+//  - read/branch.js pow_vs_self: "if that creature's power is greater than Yorvo's power" / "if its power is less than Shelinda's
+//    power": the trigger's object against the source named by its own name.
+//  - Game#flashOk: a cast-as-though-flash permission's condition holds it ("During each opponent's end step", read/branch.js
+//    opp_step; Final-Word Phantom). Before, such a permission was on at all times.
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e.
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -142,6 +147,70 @@ row('Hotshot Mechanic: power stays 2; crews 4, so it crews Skysovereign (crew 3)
   check(L + ': d\'s Mechanic power 2 too', H.G(d).chars(dm).power === 2);
   check(L + ': it crews the Vehicle alone', !!g.crew(v, [m]) && g.isCreature(v), g.isCreature(v));
   check(L + ': the Mechanic is tapped', !!m.tapped);
+  noGap(H, L);
+});
+// -- Caustic Bronco: "Whenever this creature attacks, reveal the top card of your library and put it into your hand. You lose life
+//    equal to that card's mana value if this creature isn't saddled. Otherwise, each opponent loses that much life." Saddle 3 --
+const topTo = (H, s, nm) => { const g = H.G(s), o = H.find(s + ':' + nm, ['library', 'hand', 'graveyard']); for (const z of ['library', 'hand', 'graveyard']) { const i = g.you[z].indexOf(o); if (i >= 0) g.you[z].splice(i, 1); } g.you.library.unshift(o); o.zone = 'library'; };
+row('Caustic Bronco: not saddled: Hill Giant (MV 4) to hand, a loses 4, nobody else loses life', (H, a, d, e, L) => {
+  H.put(a + ':Caustic Bronco'); const g = H.G(a);
+  const l0 = [g.you.life, H.G(d).you.life, H.G(e).you.life];
+  H.turn(a, { main1: () => topTo(H, a, 'Hill Giant'), attack: [[a + ':Caustic Bronco', d]] });
+  check(L + ': Hill Giant in hand', H.z(a, 'hand').includes('Hill Giant'), H.z(a, 'hand'));
+  check(L + ': a lost 4 (plus nothing else)', g.you.life === l0[0] - 4, H.life());
+  check(L + ': e lost nothing', H.G(e).you.life === l0[2], H.life());
+  check(L + ': d lost only the 2 combat damage at most', H.G(d).you.life >= l0[1] - 2, H.life());
+  noGap(H, L);
+});
+row('Caustic Bronco: saddled (Craw Wurm taps): each opponent loses 4, a loses none', (H, a, d, e, L) => {
+  H.put(a + ':Caustic Bronco'); H.put(a + ':Craw Wurm'); const g = H.G(a);
+  const l0 = [g.you.life, H.G(d).you.life, H.G(e).you.life]; let sad = null;
+  H.turn(a, { main1: () => { topTo(H, a, 'Hill Giant'); const b = g.bf.find(o => o.def.name === 'Caustic Bronco'), w = g.bf.find(o => o.def.name === 'Craw Wurm'); sad = g.saddle(b, [w]); }, attack: [[a + ':Caustic Bronco', d]] });
+  check(L + ': saddled', !!sad);
+  check(L + ': Hill Giant in hand', H.z(a, 'hand').includes('Hill Giant'), H.z(a, 'hand'));
+  check(L + ': a lost nothing', g.you.life === l0[0], H.life());
+  check(L + ': e lost 4', H.G(e).you.life === l0[2] - 4, H.life());
+  check(L + ': d lost 4 (and at most 2 combat damage)', H.G(d).you.life <= l0[1] - 4 && H.G(d).you.life >= l0[1] - 6, H.life());
+  noGap(H, L);
+});
+// -- Yorvo, Lord of Garenbrig (0/0, enters with four +1/+1 counters): "Whenever another green creature you control enters, put a
+//    +1/+1 counter on Yorvo. Then if that creature's power is greater than Yorvo's power, put another +1/+1 counter on Yorvo." --
+row('Yorvo: Craw Wurm (6) after Yorvo grows to 5: one more (6); Llanowar Elves (1): only one; d\'s green creature: none', (H, a, d, e, L) => {
+  H.put(a + ':Yorvo, Lord of Garenbrig');
+  check(L + ': Yorvo 4/4', H.pt(a + ':Yorvo, Lord of Garenbrig') === '4/4', H.pt(a + ':Yorvo, Lord of Garenbrig'));
+  H.put(a + ':Craw Wurm');
+  check(L + ': Yorvo 6/6 after Craw Wurm', H.pt(a + ':Yorvo, Lord of Garenbrig') === '6/6', H.pt(a + ':Yorvo, Lord of Garenbrig'));
+  H.put(a + ':Llanowar Elves');
+  check(L + ': Yorvo 7/7 after Llanowar Elves', H.pt(a + ':Yorvo, Lord of Garenbrig') === '7/7', H.pt(a + ':Yorvo, Lord of Garenbrig'));
+  H.put(d + ':Craw Wurm');
+  check(L + ': d\'s Craw Wurm does not count', H.pt(a + ':Yorvo, Lord of Garenbrig') === '7/7', H.pt(a + ':Yorvo, Lord of Garenbrig'));
+  noGap(H, L);
+});
+// -- Shelinda, Yevon Acolyte (2/2): "Whenever another creature you control enters, put a +1/+1 counter on that creature if its
+//    power is less than Shelinda's power. Otherwise, put a +1/+1 counter on Shelinda." --
+row('Shelinda: Llanowar Elves (1 < 2) gets the counter; Hill Giant (3) does not, Shelinda does', (H, a, d, e, L) => {
+  H.put(a + ':Shelinda, Yevon Acolyte');
+  H.put(a + ':Llanowar Elves');
+  check(L + ': Elves 2/2', H.pt(a + ':Llanowar Elves') === '2/2', H.pt(a + ':Llanowar Elves'));
+  check(L + ': Shelinda still 2/2', H.pt(a + ':Shelinda, Yevon Acolyte') === '2/2', H.pt(a + ':Shelinda, Yevon Acolyte'));
+  H.put(a + ':Hill Giant');
+  check(L + ': Hill Giant 3/3', H.pt(a + ':Hill Giant') === '3/3', H.pt(a + ':Hill Giant'));
+  check(L + ': Shelinda 3/3', H.pt(a + ':Shelinda, Yevon Acolyte') === '3/3', H.pt(a + ':Shelinda, Yevon Acolyte'));
+  H.put(d + ':Llanowar Elves');
+  check(L + ': d\'s Elves untouched, Shelinda unchanged', H.pt(d + ':Llanowar Elves') === '1/1' && H.pt(a + ':Shelinda, Yevon Acolyte') === '3/3', [H.pt(d + ':Llanowar Elves'), H.pt(a + ':Shelinda, Yevon Acolyte')]);
+  noGap(H, L);
+});
+// -- Final-Word Phantom: "During each opponent's end step, you may cast spells as though they had flash." --
+row('Final-Word Phantom: a may cast a sorcery as though it had flash in d\'s end step only; d gets nothing from it', (H, a, d, e, L) => {
+  H.put(a + ':Final-Word Phantom'); const g = H.G(a), dg = H.G(d);
+  const st = H.find(a + ':Ancient Stirrings'), dst = H.find(d + ':Ancient Stirrings');
+  H.t.active = dg; dg.phase = 'end';
+  check(L + ': in d\'s end step: flash for a', g.flashOk(st.def, st) === true);
+  check(L + ': in d\'s end step: none for d', dg.flashOk(dst.def, dst) === false);
+  dg.phase = 'main1';
+  check(L + ': in d\'s main phase: none', g.flashOk(st.def, st) === false);
+  H.t.active = g; g.phase = 'end';
+  check(L + ': in a\'s own end step: none', g.flashOk(st.def, st) === false);
   noGap(H, L);
 });
 
