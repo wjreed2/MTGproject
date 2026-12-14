@@ -598,6 +598,19 @@ function each(def, fn) {
 }
 function parse(def) {
   const t = lc(def && def.text); ROUND_TEXT = /\bround (?:all halves |each )?down\b|\bround down each time\b/.test(t) ? 'down' : /\bround (?:all halves |each )?up\b|\bround up each time\b/.test(t) ? 'up' : null;
+  // T216: a counted filter that names the card itself ("for each Equipment attached to Kemba", Kemba, Kha Regent): the card's
+  // name (whole or the part before the comma) is the source, read as the filter's "this permanent" words (filter.js)
+  { const nm = String((def && def.name) || '').split(' // ')[0].trim(), sh = nm.split(',')[0].trim();
+    const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = nm ? new RegExp('\\battached to (?:' + esc(nm) + (sh && sh !== nm ? '|' + esc(sh) : '') + ')(?![\\w\'])', 'i') : null;
+    if (re) for (const k of KINDS) for (const r of (def && def[k]) || []) { const a = r && (r.a || r); if (!a || !a.effects) continue;
+      const fix = es => { for (const e of es || []) { if (!e || typeof e !== 'object') continue; const n = e.n;
+        if (n && n.kind === 'count' && n.of && typeof n.of.text === 'string' && re.test(n.of.text) && !Object.prototype.hasOwnProperty.call(n, 'rda')) { const CT = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent', 'instant', 'sorcery'], ty = n.of.types || [];
+          // (the data files the attached kind, a subtype, as a card type: "Equipment", "Aura")
+          const sub = ty.filter(x => !CT.includes(String(x).toLowerCase())), ct = ty.filter(x => CT.includes(String(x).toLowerCase()));
+          n.of = Object.assign({}, n.of, { text: n.of.text.replace(re, 'attached to this permanent') }, sub.length ? { types: ct.length ? ct : undefined, sub: (n.of.sub || []).concat(sub) } : {}); if (!n.of.types) delete n.of.types; }
+        for (const kk of ['sub', 'then', 'else']) if (e[kk]) fix([].concat(e[kk])); } };
+      fix(a.effects); } }
   try { each(def, null); } finally { ROUND_TEXT = null; }
   // T79: a count the data filed with no words and no player ("the number of artifacts they control" as artifacts, anyone's:
   // Ancient Runes dealt 0) while the effect's own words count the player the effect is about: read those words (ppRead)
