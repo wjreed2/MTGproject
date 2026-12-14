@@ -30,6 +30,9 @@ function read(rec) {
   if (old) rd = Object.assign({ from: 'library' }, old);
   else if ((m = new RegExp('^whenever one or more (?:' + KIND + ' )?cards are milled$').exec(head))) rd = { hear: 'mill', whose: 'any', kind: m[1] || null, some: true, from: 'library' };
   else if ((m = new RegExp("^whenever an? (?:" + KIND + " )?card is put into (your|an opponent's) graveyard from anywhere$").exec(head))) rd = { hear: 'to_graveyard', whose: WHOSE[m[2]], kind: m[1] || null, some: false, from: 'any' };
+  // T219: "whenever a black card is put into an opponent's graveyard from anywhere" (Compost): one card at a time, of that colour
+  // (Game#_emit: rd.colour on the card's colours; a token is no card)
+  else if ((m = /^whenever an? (white|blue|black|red|green) card is put into (your|an opponent's) graveyard from anywhere$/.exec(head))) rd = { hear: 'to_graveyard', whose: WHOSE[m[2]], kind: null, colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]], some: false, from: 'any' };
   // T14: "whenever one or more [kind] cards are put into your graveyard from anywhere [during your turn] [for the first time each
   // turn]" with the data's once-each-turn (Crawling Infestation: "This ability triggers only once each turn"; Crawling Sensation):
   // the first card of the first batch fires it and nothing more that turn, so one card at a time is the same trigger

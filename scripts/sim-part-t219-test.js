@@ -14,6 +14,14 @@
 //    (Wheel and Deal): the players chosen as it is cast discard their hands and draw seven (not one new target); you draw one.
 //  - read/discard.js: "you may discard one or more land cards. When you do, return up to that many …" (Loamcrafter Faun): any
 //    number of land cards (the person is asked; none: no reflexive trigger), "that many" the number discarded.
+//  - read/search_library.js toWhose 'target': "put it onto the battlefield tapped under target player's control" (Yavimaya Dryad).
+//  - read/reanimate.js 'ownerUpkeep': "return it to the battlefield tapped under its owner's control at the beginning of their next
+//    upkeep" (Phytotitan): the owner's next upkeep, not the next upkeep of whoever comes first.
+//  - read/discard.js nX: "Choose target player. They may discard up to X cards. Then they draw a card for each card discarded this
+//    way." (Mishra's Command).
+//  - read/search_library.js link + read/bounce.js 'exiled_with' linkMay: a search-to-exile linked to "the exiled card" (Hoarding
+//    Dragon, 607.2a).
+//  - read/trigger_mill.js colour: "Whenever a black card is put into an opponent's graveyard from anywhere" (Compost).
 // Three seats (me, op, op2). Person rows: `me` casts with scripted answers.
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -143,6 +151,55 @@ ai('Angelic Aberration (AI): never a creature with base power and toughness abov
   const sac = H.z(a, 'graveyard').filter(n => n === 'Memnite' || n === 'Hill Giant');
   check(L + ': Hill Giant kept', H.bf(a).includes('Hill Giant'), H.bf(a));
   check(L + ': Angels = creatures sacrificed', H.bf(a).filter(n => n === 'Eldrazi Angel').length === sac.length, [sac, H.bf(a)]);
+  noGap(H, L);
+});
+
+person('Yavimaya Dryad: I target op2: the Forest enters tapped under op2\'s control, nobody else\'s', (H, L) => {
+  H.ans.target_player = 'op2';
+  H.cast('me:Yavimaya Dryad');
+  check(L + ': op2 controls a tapped Forest', H.bf('op2').includes('Forest(T)'), H.bf('op2'));
+  check(L + ': not me, not op', !H.bf('me').some(n => /^Forest/.test(n)) && !H.bf('op').some(n => /^Forest/.test(n)), [H.bf('me'), H.bf('op')]);
+});
+person('Phytotitan dies on my turn: not back at op\'s upkeep, back tapped at my next upkeep', (H, L) => {
+  H.put('me:Phytotitan'); H.G('me').move(H.ref('me:Phytotitan').o, 'graveyard'); H.settle();
+  H.turn('op', {});
+  check(L + ': still in my graveyard after op\'s turn', H.z('me', 'graveyard').includes('Phytotitan'), H.z('me', 'graveyard'));
+  H.turn('me', {});
+  check(L + ': back on my battlefield, tapped at upkeep (untap step passed)', H.bf('me').includes('Phytotitan(T)'), H.bf('me'));
+  noGap(H, L);
+});
+person('Mishra\'s Command X=2, modes discard/draw (target me) + 2 damage to op\'s Hill Giant', (H, L) => {
+  H.G('me').you.hand.splice(0); toZone(H, 'me', 'hand', ["Mishra's Command", 'Sol Ring', 'Island', 'Memnite']); H.put('op:Hill Giant');
+  H.ans.target_player = 'me'; H.ans.discard = ['Sol Ring', 'Island'];
+  H.cast("me:Mishra's Command", { modes: [0, 1], x: 2, aim: 'op:Hill Giant' });
+  check(L + ': asked up to 2', H.asked.some(x => /discard up to 2 cards/.test(x)), H.asked);
+  check(L + ': discarded two, drew two', H.z('me', 'graveyard').includes('Sol Ring') && H.z('me', 'graveyard').includes('Island') && H.z('me', 'hand').length === 3, [H.z('me', 'hand'), H.z('me', 'graveyard')]);
+  check(L + ': Hill Giant took 2', H.ref('op:Hill Giant').o && H.ref('op:Hill Giant').o.damage === 2, H.bf('op'));
+  check(L + ': op and op2 hands untouched', !H.z('op', 'graveyard').length && !H.z('op2', 'graveyard').length);
+  noGap(H, L);
+});
+person('Hoarding Dragon: the artifact it exiled goes to my hand when it dies', (H, L) => {
+  H.ans.search = ['Darksteel Ingot'];
+  H.cast('me:Hoarding Dragon');
+  check(L + ': Darksteel Ingot exiled', H.z('me', 'exile').includes('Darksteel Ingot'), H.z('me', 'exile'));
+  H.G('me').move(H.ref('me:Hoarding Dragon').o, 'graveyard'); H.settle();
+  check(L + ': Ingot in my hand', H.z('me', 'hand').includes('Darksteel Ingot') && !H.z('me', 'exile').includes('Darksteel Ingot'), H.z('me', 'hand'));
+  noGap(H, L);
+});
+person('Hoarding Dragon: decline: the card stays exiled', (H, L) => {
+  H.ans.search = ['Darksteel Ingot']; H.cast('me:Hoarding Dragon');
+  H.ans.may = false;
+  H.G('me').move(H.ref('me:Hoarding Dragon').o, 'graveyard'); H.settle();
+  check(L + ': Ingot still exiled', H.z('me', 'exile').includes('Darksteel Ingot'), H.z('me', 'exile'));
+});
+person('Compost: a black card into an opponent\'s graveyard: I may draw; a colorless one does not; my own black card does not', (H, L) => {
+  H.put('me:Compost'); H.put('me:Memnite'); H.put('op:Memnite');
+  const h0 = H.z('me', 'hand').length;
+  H.cast('op:Doom Blade', { aim: 'me:Memnite' });
+  check(L + ': op\'s Doom Blade: I drew one', H.z('me', 'hand').length === h0 + 1, H.z('me', 'hand').length - h0);
+  const h1 = H.z('me', 'hand').length, a1 = H.asked.length;
+  H.cast('me:Doom Blade', { aim: 'op:Memnite' });
+  check(L + ': my own Doom Blade and op\'s colorless Memnite: no draw', H.z('me', 'hand').length === h1 && !H.asked.slice(a1).some(x => /may_draw/.test(x)), H.asked.slice(a1));
   noGap(H, L);
 });
 

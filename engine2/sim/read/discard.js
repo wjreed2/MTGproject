@@ -321,6 +321,9 @@ function classify(e, rd, w0, at, def, a) {
       rd.payFirst = pm[1].toUpperCase(); w = 'you ' + pm[2]; } }
   // ---- who
   let who = null, rest = null;
+  // T219: "Choose target player. They may discard up to X cards." (Mishra's Command): that target player, up to X (the spell's X),
+  // they choose how many (none allowed)
+  if (/^choose target player\. they may discard up to x cards$/.test(w)) return set('n', { who: 'target_player', n: null, upTo: true, may: true, nX: true });
   for (const [re, k] of WHO) { const m = re.exec(w); if (m) { who = k; rd.may = !!m[1]; rest = w.slice(m[0].length).trim(); break; } }
   if (!who) {
     // "you may have target player discard a card" (Brutal Nightstalker, Hag Hedge-Mage)

@@ -120,6 +120,7 @@ const MODS = [
   [/^at the beginning of your next end step\b/, rd => { rd.delay = 'yourEnd'; }],   // T80: the controller's own end step
   [/^at the beginning of your next upkeep\b/, rd => { rd.delay = 'yourUpkeep'; }],   // Obzedat, Kaya, Breathkeeper Seraph, Nahiri's Resolve
   [/^at the beginning of the next upkeep\b/, rd => { rd.delay = 'upkeep'; }],
+  [/^at the beginning of their next upkeep\b/, rd => { if (rd.control === 'owner') rd.delay = 'ownerUpkeep'; else rd.controlUnread = true; }],   // T219: the owner's (Phytotitan)
   [/^under (?:her|his) owner'?s control\b/, rd => { rd.control = 'owner'; }],   // Hellcat
   // "return target permanent card in an opponent's graveyard to the battlefield under their control" (Jailbreak): "their" is
   // that card's owner; from your own graveyard it would be another player's control (The Beamtown Bullies: not read here)
