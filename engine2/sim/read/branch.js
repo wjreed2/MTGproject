@@ -63,9 +63,12 @@ function turnWhen(once, h, raw) {
   // Heist): about the opponent the effect targets (effects.js announce picks it; the trigger hears only that player)
   const tp = /^(a creature you control deals|one or more creatures you control deal) combat damage to that player$/.exec(h);
   if (tp) { const rm = /^whenever (.+?) to that player this turn[.,]?$/i.exec(String(raw || '').trim()); return rm ? { k: 'turn_when', event: 'deal_combat_damage', head: 'Whenever ' + rm[1] + ' to a player', once: false, thatPlayer: true } : null; }
-  if (/\b(?:that|target|it|its|this|those|chosen|the)\b/.test(h)) return null;
+  if (/\b(?:that|target|it|its|this|those|chosen|the)\b/.test(once ? h.replace(/ with \{x\} in its mana cost$/, '') : h)) return null;
   let event = null;
-  if (once) { if (h === 'attack') event = 'you_attack'; }
+  // T259: "When you next cast <a spell with qualifiers> this turn" (Dual Strike, Gadwick's First Duel, a Saga chapter's or a
+  // mana ability's rider): the same once-only delayed trigger on cast_spell; its head ("Whenever you cast …") is read by
+  // read/trigger_cast_spell.js. The plain "<type> [or <type>] spell" form stays with FLOWS 24 (effects.js delayedCast).
+  if (once) { if (h === 'attack') event = 'you_attack'; else if (/^cast (?:an? )?[a-z{}' -]*spell\b/.test(h) && !/^cast an? [a-z]+(?: or [a-z]+)? spell$/.test(h) && !/\bor activate\b|\bcast an? [a-z]+ spell, cast\b/.test(h)) event = 'cast_spell'; }
   else if (/^(?:a|an|another|one or more) [a-z ]+? (?:you control )?enters?$/.test(h)) event = 'etb';
   else if (/^you cast (?:a|an) (?:[a-z]+ )?spell$/.test(h)) event = 'cast_spell';
   else if (/^(?:a|an) (?:[a-z]+ )?(?:creature|[a-z]+ you control) attacks$/.test(h)) event = 'attack';
@@ -73,7 +76,12 @@ function turnWhen(once, h, raw) {
   else if (h === 'you gain life') event = 'lifegain';
   else if (/^(?:a creature you control deals|one or more creatures you control deal) combat damage to (?:a player|one or more players)$/.test(h)) event = 'deal_combat_damage';
   const rm = /^(?:whenever|when you next) (.+?) this turn[.,]?$/i.exec(String(raw || '').trim());   // (the printed words: subtypes keep their capital)
-  return event && rm ? { k: 'turn_when', event, head: 'Whenever ' + (once ? 'you ' : '') + rm[1], once } : null;
+  if (!event || !rm) return null;
+  const head = 'Whenever ' + (once ? 'you ' : '') + rm[1];
+  // T259: a "when you next cast …" head the cast trigger reader cannot read (a source's own power or name: the delayed trigger's
+  // source is not the card) stays words: the delayed trigger would only record a gap as it is made
+  if (once && event === 'cast_spell') { const h2 = require('./trigger_cast_spell').readHead(head + ', x.', null); if (!h2 || h2.unread || h2.mvVsPower || h2.srcAttacking || (h2.adj && h2.adj.sharesSrc)) return null; }
+  return { k: 'turn_when', event, head, once };
 }
 // [pattern, builder(match, text) -> rd | null]. First match wins; a builder returning null passes on to the next.
 // T46: a text a WORDS pattern already reads (filter.js answers it by the pattern's index): a new READ entry leaves it alone

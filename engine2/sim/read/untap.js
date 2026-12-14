@@ -88,6 +88,7 @@ function classify(e, rd, w0, at, a, def) {
   rd.may = /^you may (?:tap or )?untap\b/.test(w);
   rd.toggle = /\btap or untap\b/.test(w);
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?(?:target )?\b/.test(w) || /\bany number of\b/.test(w);
+  { const tc = require('./target_count').range(w); if (tc && tc.min > 0) { rd.upTo = false; rd.min = tc.min; } }   // T262: "one or two target" is at least one (601.2c), not "up to two"
   rd.x = /\buntap (?:up to )?x target\b/.test(w);
   rd.other = !!f.other || /\b(?:another|other) target\b/.test(w);
   { const m = /\buntap (?:up to )?(\w+) (?:other )?(?:target )?/.exec(w); rd.n = (e.target && e.target.n_targets) || (m ? num(m[1]) : null) || null; }

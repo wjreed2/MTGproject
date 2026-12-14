@@ -1602,7 +1602,9 @@ function ownTargets(g, e, ctx, opts) {
     // (every candidate, the person's own included, passes the target's own filter: Animal Sanctuary, The Ozolith)
     const cands = (wide ? pool().concat(g.foreignBf().filter(o => (!creatureOnly || (o.home || g).isCreature(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, { src: ctx.src }))) : pool()).filter(o => (wide && g.isForeign(o)) || (F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj) && (!isTargeted(e) || legalTarget(g, o, { src: ctx.src }))));   // a target it can legally have (protection from the source: 702.16b)
     if (!cands.length) return [];
-    const n = (e.target && e.target.n_targets) || 1;
+    // T262: "one or two target creatures you control each get +1/+0" with no count in the data (Terrific Team-Up): the words' most
+    const tc = !(e.target && e.target.n_targets) && isTargeted(e) ? require('./read/target_count').range(e.text) : null;
+    const n = (e.target && e.target.n_targets) || (tc && tc.max) || 1;
     // Cast in response to help one particular permanent.
     if (ctx.want && n === 1 && cands.includes(ctx.want)) return (ctx.aimed = [ctx.want]);
     return (ctx.aimed = g.pilot.chooseCreatures(g, cands, n, e.op, ctx));
@@ -4276,7 +4278,7 @@ const OPS = {
     if (rd.form === 'next_cast') { if (ctx.announcing) return false;
       // the delayed cast trigger firing (runList set it up from the data's "When you next cast …" condition, 603.7): that spell
       const sp = ctx.evt && ctx.evt.obj; if (sp && sp.zone === 'stack' && sp.def) { const c = Object.assign({}, sp.castCounters && sp.castCounters.key === g.turnKey ? sp.castCounters.c : {}); c[rd.kind] = (c[rd.kind] || 0) + rd.n; sp.castCounters = { key: g.turnKey, c, src: (ctx.src && ctx.src.def.name) || '' }; g.note(`    ${sp.def.name} will enter with ${rd.n} additional ${rd.kind} counter${rd.n === 1 ? '' : 's'}`); return true; }
-      (g.nextCastCounters = g.nextCastCounters || []).push({ key: g.turnKey, type: rd.spellType, kind: rd.kind, n: rd.n, src: (ctx.src && ctx.src.def.name) || '' }); g.note(`    when ${g.name} next casts a ${rd.spellType} spell this turn, it enters with ${rd.n} additional ${rd.kind} counter${rd.n === 1 ? '' : 's'}`); return true; }
+      (g.nextCastCounters = g.nextCastCounters || []).push({ key: g.turnKey, type: rd.spellType, words: rd.spellWords || null, kind: rd.kind, n: rd.n, src: (ctx.src && ctx.src.def.name) || '' }); g.note(`    when ${g.name} next casts a ${rd.spellWords || rd.spellType} spell this turn, it enters with ${rd.n} additional ${rd.kind} counter${rd.n === 1 ? '' : 's'}`); return true; }
     // Keyword actions whose own code puts the counters (amass / earthbend in runList, incubate in create_token, speed in game.js).
     if (rd.form === 'keyword') return false;
     // Time counters on the card this ability just exiled ("exile it with three time counters on it", "put two time counters on
@@ -4535,7 +4537,9 @@ const OPS = {
     if (rd.form === 'with_return' && !(e.target && e.target.object) && !(ctx.last && ctx.last.length)) return false;
     // +1/+1 counters go on creatures unless the card names another kind of permanent ("noncreature land you control", Nissa, Who Shakes the World)
     const tyF = e.target && e.target.object && e.target.object.types, crOnly = isPT && !(tyF && tyF.length && !tyF.includes('creature') && !tyF.includes('permanent'));
-    const targets = wideCounterTargets(g, e, ctx, kind, crOnly) || ownTargets(g, e, ctx, { creatures: crOnly, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
+    // T262 rd.onPrev ("Put a stun counter on each of them"): the targets the effect before it chose, still legal; none of its own
+    if (rd.onPrev && ctx.announcing) return false;
+    const targets = rd.onPrev ? ((ctx.picked && ctx.prevEff && ctx.picked.get(ctx.prevEff)) || []).filter(o => o && o.def && o.zone === 'battlefield' && legalTarget(g, o, ctx)) : wideCounterTargets(g, e, ctx, kind, crOnly) || ownTargets(g, e, ctx, { creatures: crOnly, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
     if (ctx.announcing) return false;
     // "Distribute N counters among one, two, or three targets" (601.2d): N in all, at least one on each, divided as the
     // controller chose (pilot.chooseDistribution; the person is asked). Each permanent's own controller's rules apply.
@@ -6070,8 +6074,9 @@ const OPS = {
     if (rd.form === 'next') {
       if (ctx.announcing) return false;
       const kind = rd.kinds ? (rd.kinds[0] === 'instant' ? 'an ' : 'a ') + rd.kinds.join(' or ') + ' spell' : 'a spell';
-      const text = 'Whenever you cast ' + kind + (rd.mvLe != null ? ' with mana value ' + rd.mvLe + ' or less' : '') + ', copy that spell. You may choose new targets for the copy.';
-      const eff = { op: 'copy_spell', target: { who: 'you' }, text: 'Copy that spell. You may choose new targets for the copy.' };
+      const tm = rd.times === 2 ? ' twice' : rd.times === 3 ? ' three times' : '', cp = rd.times > 1 ? 'copies' : 'copy';   // (T259: "copy it twice")
+      const text = 'Whenever you cast ' + kind + (rd.mvLe != null ? ' with mana value ' + rd.mvLe + ' or less' : '') + ', copy that spell' + tm + '. You may choose new targets for the ' + cp + '.';
+      const eff = { op: 'copy_spell', target: { who: 'you' }, text: 'Copy that spell' + tm + '. You may choose new targets for the ' + cp + '.' };
       const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot', trigger: { a: { kind: 'triggered', trigger: { event: 'cast_spell', subject: { or_self: true }, controller_scope: 'you' }, effects: [eff], text } } }, null);
       em.obj.def.triggers[0].once = true;
       g.note('    the next ' + kind.replace(/^an? /, '') + ' cast this turn is copied');
@@ -7369,8 +7374,8 @@ const OPS = {
         if (rd.amount) { n = F.quantity(g, e.n, ctx, null); if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'turn cost cut amount: ' + String(e.text || '').slice(0, 120)); return false; } }
         // (T201, 107.3: "cost {X} less …, where X is …" fixes X for the rest of the ability: "Exile the top X cards", Commander Liara Portyr)
         if (rd.amount && /\{x\}/i.test(String(e.text || '')) && ctx.x == null) ctx.x = n;
-        (g.turnCuts = g.turnCuts || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, next: rd.next, kind: rd.kind, words: rd.spellWords || null, fromExile: !!rd.fromExile, n, from: cardName(ctx) });
-        g.note(`    ${rd.next ? 'the next ' : ''}${rd.spellWords || rd.kind ? (rd.spellWords || rd.kind) + ' ' : ''}spell${rd.next ? '' : 's'}${rd.fromExile ? ' cast from exile' : ''} cast this turn: {${n}} less`);
+        (g.turnCuts = g.turnCuts || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, next: rd.next, kind: rd.kind, words: rd.spellWords || null, fromExile: !!rd.fromExile, n, free: !!rd.free, from: cardName(ctx) });
+        g.note(`    ${rd.next ? 'the next ' : ''}${rd.spellWords || rd.kind ? (rd.spellWords || rd.kind) + ' ' : ''}spell${rd.next ? '' : 's'}${rd.fromExile ? ' cast from exile' : ''} cast this turn: ${rd.free ? 'without paying its mana cost' : '{' + n + '} less'}`);
         return true;
       } }
     const m = /^you may cast a spell with mana value (\d+) or less from your hand without paying its mana cost\.?$/i.exec(String(e.text || '').trim());
@@ -10873,7 +10878,7 @@ function dmgSources(g, e, rd, ctx) {
     case 'aim_prev': {
       // "…target creature you control, then it deals damage …": what the effect before it targeted, still there
       const k = rd.srcEff, ps = (k && ctx.picked && ctx.picked.get(k)) || [];
-      return ps.filter(o => o && o.def && o.zone === 'battlefield').slice(0, 1);
+      return ps.filter(o => o && o.def && o.zone === 'battlefield').slice(0, rd.prevAll ? undefined : 1);   // T258: "they each
     }
     case 'aim_own': case 'aim': {
       // a target creature (601.2c: chosen with the spell's other targets, before them); gone or illegal on resolution: it deals nothing
@@ -11009,7 +11014,7 @@ function dmgAims(g, e, rd, ctx, srcs) {
   } else if (!players && T && !rd.divided) {
     // permanents only: the AI takes what this much damage kills (chooseEnemyTargets); the person is asked
     const legal = () => permCands().filter(o => (o.home || g) !== g || a.filter && a.filter.controller === 'you');
-    const per = amount != null ? amount : dmgAmount(g, e, rd, ctx, src);
+    const per = amount != null ? amount : rd.prevAll && srcs.length > 1 ? srcs.reduce((t, o) => t + (dmgAmount(g, e, rd, ctx, o) || 0), 0) : dmgAmount(g, e, rd, ctx, src);   // T258: "they each deal": all of theirs
     const lethal = o => { const h = o.home || g; if (per == null) return true; if (h.isCreature(o)) return h.chars(o).toughness - (o.damage || 0) <= per || (!!src && g.srcKw(src).has('deathtouch') && per > 0); return ((o.counters || {}).loyalty || (o.counters || {}).defense || 0) <= per; };
     const cands = legal().filter(lethal);
     picks = (g.pilot.chooseEnemyTargets(g, cands, Math.min(N, 99), 'damage', () => (g.isHuman ? permCands() : legal())) || []).slice(0, N).map(o => ({ obj: o }));

@@ -503,4 +503,4 @@ function hearsCopy(rec, def) {
   return !rd.unread && !!rd.copy;
 }
 
-module.exports = { read, parse, fits, hearsCopy, spellFits, readSpellWords, extraOf, extraFits, EXTRA_RE };
+module.exports = { read, readHead, parse, fits, hearsCopy, spellFits, readSpellWords, extraOf, extraFits, EXTRA_RE };
