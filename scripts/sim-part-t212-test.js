@@ -198,5 +198,83 @@ row('Vault 12: chapter I gives each player 3 rad; chapter II with rad a 0, d 3, 
   noGap(H, L);
 });
 
+// -- Manaform Hellkite: "Whenever you cast a noncreature spell, create an X/X red Dragon Illusion ..., where X is the amount of mana spent to cast that spell." --
+row('Manaform Hellkite: Divination (3 mana spent): a 3/3 Dragon Illusion for a; a creature spell: none', (H, a, d, e, L) => {
+  H.put(a + ':Manaform Hellkite');
+  H.cast(a + ':Divination');
+  const tk = H.G(a).bf.find(o => o.isToken && /Dragon Illusion/.test(o.def.name));
+  check(L + ': token 3/3', tk && H.pt(a + ':' + tk.def.name) === '3/3', H.bf(a));
+  H.cast(a + ':Hill Giant');
+  check(L + ': still one token', H.G(a).bf.filter(o => o.isToken).length === 1, H.bf(a));
+  check(L + ': none for d, e', !H.G(d).bf.concat(H.G(e).bf).some(o => o.isToken));
+  noGap(H, L);
+});
+
+// -- Ill-Timed Explosion: "... Then you may discard two cards. When you do, ~ deals X damage to each creature, where X is the greatest mana value among cards discarded this way." --
+row('Ill-Timed Explosion: X is the greatest mana value discarded; each creature takes X', (H, a, d, e, L) => {
+  const g = H.G(a); g.you.hand.length && g.you.hand.splice(0).forEach(o => g.you.library.push(o));
+  H.put(a + ':Shivan Dragon', 'hand'); H.put(a + ':Opt', 'hand');
+  H.put(d + ':Walking Corpse'); H.put(e + ':Hill Giant');
+  g.pilot.wantsDiscard = () => true;   // (the AI keeps its cards by default)
+  const gy0 = g.you.graveyard.length;
+  H.cast(a + ':Ill-Timed Explosion');
+  const disc = g.you.graveyard.slice(gy0).filter(o => o.def.name !== 'Ill-Timed Explosion');
+  const X = disc.length === 2 ? Math.max(...disc.map(o => o.def.mv || 0)) : 0;
+  check(L + ': the AI discarded two (Shivan Dragon, mana value 6, among them)', disc.length === 2 && X === 6, disc.map(o => o.def.name));
+  check(L + ': d\'s 2/2 lives iff X < 2', (n(H, d, /Walking Corpse/) === 1) === (X < 2), { X, d: H.bf(d) });
+  check(L + ': e\'s 3/3 lives iff X < 3', (n(H, e, /Hill Giant/) === 1) === (X < 3), { X, e: H.bf(e) });
+  noGap(H, L);
+});
+
+// -- Invasion of Tarkir: "When this Siege enters, reveal any number of Dragon cards from your hand. When you do, this Siege deals X plus 2 damage to any other target, where X is the number of cards revealed this way." --
+row('Invasion of Tarkir: two Dragons revealed: 4 damage', (H, a, d, e, L) => {
+  H.put(a + ':Shivan Dragon', 'hand'); H.put(a + ':Manaform Hellkite', 'hand');
+  const l0 = [life(H, d), life(H, e)];
+  H.cast(a + ':Invasion of Tarkir', { aim: 'player:' + d });
+  const lost = l0[0] - life(H, d) + l0[1] - life(H, e);
+  check(L + ': 2 + revealed damage to one opponent (2 to 4)', lost >= 2 && lost <= 4 && (life(H, d) === l0[0] || life(H, e) === l0[1]), H.life());
+  check(L + ': the person-free AI revealed both: 4', lost === 4, { lost, log: H.log(/reveal|deals/, 4) });
+  noGap(H, L);
+});
+
+// -- Garruk, Caller of Beasts +1: "Reveal the top five cards of your library. Put all creature cards revealed this way into your hand and the rest on the bottom." --
+row('Garruk +1: two creatures among the top five: exactly those two to hand, three to the bottom', (H, a, d, e, L) => {
+  H.put(a + ':Garruk, Caller of Beasts'); const g = H.G(a);
+  const top = ['Hill Giant', 'Forest', 'Walking Corpse', 'Opt', 'Island'].map(x => H.find(a + ':' + x));
+  for (const o of top) g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(...top);
+  const h0 = g.you.hand.length;
+  check(L + ': activated', H.activate(a + ':Garruk, Caller of Beasts', 0, { loyalty: true }) === true);
+  const hand = g.you.hand.slice(h0).map(o => o.def.name).sort();
+  check(L + ': hand gained Hill Giant and Walking Corpse', JSON.stringify(hand) === JSON.stringify(['Hill Giant', 'Walking Corpse']), hand);
+  check(L + ': Forest, Opt, Island at the bottom', ['Forest', 'Opt', 'Island'].every(x => g.you.library.slice(-3).some(o => o.def.name === x)), g.you.library.slice(-3).map(o => o.def.name));
+  noGap(H, L);
+});
+
+// -- Kratos, God of War: "At the beginning of each player's end step, Kratos deals damage to that player equal to the number of creatures that player controls that didn't attack this turn." --
+row('Kratos: at d\'s end step d takes 2 (two creatures, no attack); at a\'s, a takes the creatures that did not attack', (H, a, d, e, L) => {
+  H.put(a + ':Kratos, God of War'); H.put(d + ':Walking Corpse'); H.put(d + ':Walking Corpse');
+  const l0 = [life(H, d), life(H, e)];
+  H.turn(d, { attack: [] });
+  check(L + ': d took 2', life(H, d) === l0[0] - 2, H.life());
+  check(L + ': e untouched', life(H, e) === l0[1]);
+  H.put(a + ':Hill Giant'); H.put(a + ':Walking Corpse');
+  const la = life(H, a);
+  H.turn(a, { attack: [[a + ':Hill Giant', e]] });
+  check(L + ': a took 2 (Kratos and the Corpse stayed home)', life(H, a) === la - 2, H.life());
+  noGap(H, L);
+});
+
+// -- Observed Stasis: "When this Aura enters, remove enchanted creature from combat. Then draw a card for each tapped creature its controller controls." --
+row('Observed Stasis on d\'s creature: d has two tapped creatures (e three): a draws 2', (H, a, d, e, L) => {
+  H.put(d + ':Walking Corpse'); H.put(d + ':Hill Giant'); H.put(d + ':Walking Corpse');
+  H.G(d).bf.filter(o => /Walking Corpse/.test(o.def.name)).forEach(o => { o.tapped = true; }); H.G(d).dirty();
+  for (const x of ['Hill Giant', 'Walking Corpse', 'Walking Corpse']) H.put(e + ':' + x); H.G(e).bf.forEach(o => { o.tapped = true; }); H.G(e).dirty();
+  H.put(a + ':Observed Stasis', 'hand'); const h0 = H.G(a).you.hand.length;
+  H.cast(a + ':Observed Stasis', { aim: d + ':Hill Giant' });
+  check(L + ': attached to d\'s Giant', (H.G(a).bf.find(o => o.def.name === 'Observed Stasis') || {}).attachedTo === H.ref(d + ':Hill Giant').o);
+  check(L + ': a drew 2', H.G(a).you.hand.length === h0 - 1 + 2, H.G(a).you.hand.length - h0 + 1);
+  noGap(H, L);
+});
+
 console.log(`sim-part-t212: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

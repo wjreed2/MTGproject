@@ -781,6 +781,13 @@ function ownAmount(g, r, ctx) {
     return h ? h.you.life : null;
   }
   if (r.what === 'speed') return g.speed || 0;
+  if (r.what === 'spentThat') { const o = ctx && ctx.evt && ctx.evt.obj; return o && o.def ? (o.manaSpent || 0) : null; }   // T212 (Manaform Hellkite)
+  if (r.what === 'discMaxMv') { const L = ctx && ctx.discarded; return L ? L.reduce((k, o) => Math.max(k, (o.def && o.def.mv) || 0), 0) : 0; }   // T212 (Ill-Timed Explosion)
+  if (r.what === 'count' && r.count === 'notAttacked') {   // T212 (Kratos): that player's creatures with no attack this turn
+    const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp ? ctx.evt.opp.game : g.table ? g.table.active : g;
+    if (!h) return null; return h.bf.filter(o => h.isCreature(o) && o.attackedKey !== h.turnKey).length; }
+  if (r.what === 'count' && r.count === 'hostCtlTapped') {   // T212 (Observed Stasis): tapped creatures the enchanted creature's controller controls
+    const host = ctx && ctx.src && ctx.src.attachedTo; if (!host || host.zone !== 'battlefield') return null; const h = host.home || g; return h.bf.filter(o => o.tapped && h.isCreature(o)).length; }
   if (r.what === 'pctr') return (r.whose === 'you' ? [g] : (g.table ? g.table.games.filter(h => !h.eliminated) : [g])).reduce((k, h) => k + playerCounters(h, r.kind), 0);   // T212   // T212 (read/amount.js)
   if (r.what === 'count' && r.count === 'attackingSub') return (g.table ? g.table.games : [g]).reduce((k, h) => k + h.bf.filter(o => o.attacking && h.isCreature(o) && hasSub(h, o, r.sub)).length, 0);   // T212 (Varina)
   if (r.what === 'scryN') { const ev = ctx && ctx.evt; return ev && ev.kind === 'scry' && ev.n != null ? ev.n : null; }   // T93: the cards the triggering scry looked at

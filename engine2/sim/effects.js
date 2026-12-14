@@ -1929,6 +1929,8 @@ function drawToHand(g, e, ctx, rd) {
   else if (rd.rest) n = cands.length;
   else n = F.quantity(g, e.n, ctx, 1);
   if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'put into your hand: how many, ' + ((e.n && e.n.formula) || e.text || ''));
+  { const ra = e.n && e.n.kind === 'variable' ? require('./read/amount').read(e.n) : null;   // T212: "all creature cards revealed this way": exactly those
+    if (ra && ra.all && ra.kindF && ra.step === 'revealed') { const RDI = require('./read/discard'); cands = cands.filter(o => !Object.keys(ra.kindF).length || RDI.fits(o, ra.kindF)); } }
   let picked;
   const k = Math.min(n, cands.length);
   const opps = rd.chooser === 'opp' && g.table ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
