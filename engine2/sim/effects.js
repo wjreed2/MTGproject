@@ -5327,7 +5327,7 @@ const OPS = {
         // T292: a "this creature dies / is put into a graveyard" trigger's effects are read again as the granted trigger's own words
         // (an "exile it" read inside the granting sentence is the permanent's exile; here it is this card from the graveyard), as
         // Game's castGain does
-        const subs = TEXT_EVT.has(rd.event) ? JSON.parse(JSON.stringify(e.sub || [], (k, v) => (k === 'rd' ? undefined : v))) : e.sub;
+        const subs = TEXT_EVT.has(rd.event) && (e.sub || []).some(x => x && x.op === 'exile') ? e.sub.map(x => (x && x.op === 'exile' ? JSON.parse(JSON.stringify(x, (k, v) => (k === 'rd' ? undefined : v))) : x)) : e.sub;   // (the exiles only)
         const rec = { a: { kind: 'triggered', trigger: rd.step || rd.cast ? { event: rd.event, controller_scope: 'you' } : { event: rd.event, subject: { or_self: true } }, effects: subs, text: text }, idx: 'gained:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.event, granted: true };
         if (subs !== e.sub) for (const x of subs) if (x && x.op === 'exile') try { require('./read/exile').read(x, rec.a, hosts[0] && hosts[0].def); } catch (_) { /* read at run */ }
         for (const o of hosts) {
