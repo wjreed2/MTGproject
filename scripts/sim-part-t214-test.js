@@ -270,5 +270,104 @@ row('Hades, Sorcerer of Eld: on a\'s turn a casts Lightning Bolt and plays a For
   check(L + ': on d\'s turn: no Forest, no Bolt from a\'s graveyard', !g.gyLands().some(o => o.def.name === 'Forest') && !(g.castFromOptions ? g.castFromOptions() : []).some(x => (x.obj || x) === bolt));
   noGap(H, L);
 });
+// -- play_from_zone cast_now with a mana value cap that is an amount (read/play_from_zone.js mvAmt, effects.js mvCapOf 'amt') --
+row('Lady Octopus: {T} with one ingenuity counter: Sol Ring (mv 1) cast free, Cosmic Cube (mv 5) not; with five, the Cube', (H, a, d, e, L) => {
+  const g = H.G(a), lo = H.put(a + ':Lady Octopus, Inspired Inventor');
+  for (const o of g.you.hand.slice()) g.move(o, 'library');
+  handTo(H, a + ':Sol Ring'); handTo(H, a + ':Cosmic Cube');
+  lo.counters = Object.assign({}, lo.counters, { ingenuity: 1 });
+  H.activate(a + ':Lady Octopus, Inspired Inventor', 0);
+  check(L + ': Sol Ring on the battlefield, Cube still in hand', H.bf(a).includes('Sol Ring') && H.z(a, 'hand').includes('Cosmic Cube'), [H.bf(a), H.z(a, 'hand')]);
+  lo.tapped = false; lo.counters.ingenuity = 5; H.G(a).dirty();
+  H.activate(a + ':Lady Octopus, Inspired Inventor', 0);
+  check(L + ': five counters: the Cube cast free', H.bf(a).includes('Cosmic Cube'), H.bf(a));
+  check(L + ': d and e get nothing', !H.bf(d).includes('Sol Ring') && !H.bf(e).includes('Sol Ring'));
+  noGap(H, L);
+});
+row('Cosmic Cube: a attacks with Serra Angel (power 4): Divination (mv 3) from the top six is cast free; Rout (mv 5) is not (Memnite on top is drawn first)', (H, a, d, e, L) => {
+  const g = H.G(a);
+  H.put(a + ':Cosmic Cube'); H.put(a + ':Serra Angel');
+  for (const c of ['Rout', 'Divination', 'Memnite']) { const o = H.find(a + ':' + c); g.move(o, 'library'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); }
+  const lib0 = g.you.library.length;
+  H.turn(a, { attack: [[a + ':Serra Angel', d]] });
+  check(L + ': Divination cast (in the graveyard), Rout not', H.z(a, 'graveyard').includes('Divination') && !H.z(a, 'graveyard').includes('Rout'), [H.z(a, 'graveyard'), H.log(/Cosmic|Divination|Rout/)]);
+  check(L + ': Rout went to the bottom', g.you.library.some(o => o.def.name === 'Rout') && g.you.library.indexOf(g.you.library.find(o => o.def.name === 'Rout')) >= g.you.library.length - 5, g.you.library.slice(-5).map(o => o.def.name));
+  noGap(H, L);
+});
+row('Planetarium of Wan Shi Tong: a scries (Opt): the top card is cast free; a second scry the same turn casts nothing', (H, a, d, e, L) => {
+  const g = H.G(a); H.put(a + ':Planetarium of Wan Shi Tong');
+  for (const c of ['Divination', 'Lightning Bolt']) { const o = H.find(a + ':' + c); g.move(o, 'library'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); }
+  g.pilot.chooseScry = (gg, cards) => ({ top: cards.slice(), bottom: [] });
+  H.aim(g, 'player:' + d);
+  H.cast(a + ':Opt');
+  const cast1 = H.log(/without paying|cast (?:Lightning Bolt|Divination)/);
+  check(L + ': one card cast free from the top', cast1.length >= 1, [cast1, H.log(null, 12)]);
+  const gy = H.z(a, 'graveyard').filter(x => x === 'Lightning Bolt' || x === 'Divination').length;
+  check(L + ': exactly one of the two top cards cast', gy === 1, H.z(a, 'graveyard'));
+  H.activate(a + ':Planetarium of Wan Shi Tong', 0, { pool: ['C'] });
+  check(L + ': the second scry this turn casts nothing', H.z(a, 'graveyard').filter(x => x === 'Lightning Bolt' || x === 'Divination').length === 1, [H.z(a, 'graveyard'), H.log(null, 6)]);
+  noGap(H, L);
+});
+row('Jace, Unraveler of Secrets -8 emblem: d\'s first spell this turn is countered, its second is not; a\'s own spell is not', (H, a, d, e, L) => {
+  const j = H.put(a + ':Jace, Unraveler of Secrets'); j.counters = Object.assign({}, j.counters, { loyalty: 8 });
+  H.activate(a + ':Jace, Unraveler of Secrets', 2, { loyalty: true });
+  check(L + ': a has the emblem', (H.G(a).emblems || H.G(a).you.emblems || []).length > 0 || H.log(/emblem/).length > 0, H.log(null, 5));
+  handTo(H, d + ':Divination'); const lib = H.G(d).you.library.length;
+  H.cast(d + ':Divination');
+  check(L + ': d\'s Divination countered', H.G(d).you.library.length === lib && H.z(d, 'graveyard').includes('Divination'), [lib, H.G(d).you.library.length, H.log(null, 6)]);
+  H.cast(d + ':Lightning Bolt', { aim: 'player:' + e });
+  check(L + ': d\'s second spell (Bolt at e) resolves: e at 37', H.G(e).you.life === 37, H.life());
+  H.cast(a + ':Lightning Bolt', { aim: 'player:' + e });
+  check(L + ': a\'s own Bolt resolves: e at 34', H.G(e).you.life === 34, H.life());
+  noGap(H, L);
+});
+row('Kaya the Inexorable -7 emblem: at a\'s upkeep a casts Isamaru (legendary) from its graveyard free; not at d\'s upkeep; a nonlegendary card is not offered', (H, a, d, e, L) => {
+  const g = H.G(a), k = H.put(a + ':Kaya the Inexorable'); k.counters = Object.assign({}, k.counters, { loyalty: 7 });
+  H.activate(a + ':Kaya the Inexorable', 2, { loyalty: true });
+  { const ky = g.you.graveyard.find(o => o.def.name === 'Kaya the Inexorable'); if (ky) g.move(ky, 'library'); }   // (Kaya itself, legendary, would be the pick)
+  g.move(H.find(a + ':Llanowar Elves'), 'graveyard');
+  H.turn(d, {});
+  check(L + ': nothing at d\'s upkeep', !H.bf(a).some(x => /Llanowar|Isamaru/.test(x)), H.bf(a));
+  g.move(H.find(a + ':Isamaru, Hound of Konda'), 'graveyard');
+  H.turn(a, {});
+  check(L + ': Isamaru on a\'s battlefield, the Elves still in the graveyard', H.bf(a).some(x => /Isamaru/.test(x)) && H.z(a, 'graveyard').includes('Llanowar Elves'), [H.bf(a), H.z(a, 'graveyard')]);
+  check(L + ': d and e get nothing', !H.bf(d).some(x => /Isamaru/.test(x)) && !H.bf(e).some(x => /Isamaru/.test(x)));
+  noGap(H, L);
+});
+row('Haakon: not castable from hand, castable from the graveyard; while it is out, a Knight (Silver Knight) from the graveyard; not a non-Knight', (H, a, d, e, L) => {
+  const g = H.G(a); H.t.active = g; g.phase = 'main1';
+  handTo(H, a + ':Haakon, Stromgald Scourge');
+  const hk = () => g.you.hand.concat(g.you.graveyard).find(o => o.def.name === 'Haakon, Stromgald Scourge');
+  g.you.pool.push('B', 'B', 'B', 'B');
+  check(L + ': from hand: not castable', g.castable(hk(), 'hand') === null);
+  g.move(hk(), 'graveyard');
+  const opt = g.castFromOptions().find(x => x.obj.def.name === 'Haakon, Stromgald Scourge') || (g.castSelfOk ? null : null);
+  const viaSelf = g.castable(hk(), 'hand');
+  check(L + ': from the graveyard: castable', !!(opt || viaSelf), [!!opt, !!viaSelf]);
+  g.you.pool.length = 0;
+  H.put(a + ':Haakon, Stromgald Scourge');
+  for (const c of ['Silver Knight', 'Llanowar Elves']) g.move(H.find(a + ':' + c), 'graveyard');
+  g.you.pool.push('W', 'W', 'G', 'G');
+  const names = g.castFromOptions().map(x => x.obj.def.name);
+  check(L + ': Silver Knight offered from the graveyard, Llanowar Elves not', names.includes('Silver Knight') && !names.includes('Llanowar Elves'), names);
+  const dn = H.G(d); dn.move(H.find(d + ':Silver Knight'), 'graveyard'); dn.you.pool.push('W', 'W');
+  check(L + ': d\'s Silver Knight not castable by d', !dn.castFromOptions().some(x => x.obj.def.name === 'Silver Knight'));
+  g.you.pool.length = 0; dn.you.pool.length = 0;
+  noGap(H, L);
+});
+row('Flameshape (Gandalf\'s adventure): the top two exiled face down; playable only while a controls a Wizard (Snapcaster Mage)', (H, a, d, e, L) => {
+  const g = H.G(a); H.t.active = g; g.phase = 'main1';
+  for (const c of ['Divination', 'Forest']) { const o = H.find(a + ':' + c); g.move(o, 'library'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); }
+  const r = H.cast(a + ':Gandalf, Goblins\' Bane', { mode: 'back' });
+  check(L + ': Flameshape cast', !!r, H.log(null, 6));
+  const ex = g.you.exile.filter(o => o.def.name === 'Divination' || o.def.name === 'Forest');
+  check(L + ': the two top cards exiled', ex.length === 2, H.z(a, 'exile'));
+  check(L + ': no Wizard: neither playable', ex.every(o => !g.exilePlayable(o)));
+  H.put(a + ':Snapcaster Mage');
+  check(L + ': with Snapcaster Mage (a Wizard): both playable', ex.every(o => g.exilePlayable(o)), ex.map(o => g.exilePlayable(o)));
+  H.G(a).move(H.ref(a + ':Snapcaster Mage').o, 'graveyard');
+  check(L + ': the Wizard gone: not playable again', ex.every(o => !g.exilePlayable(o)));
+  noGap(H, L);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

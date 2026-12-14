@@ -5733,6 +5733,7 @@ class Game {
     if (d.isPermanent && d.isLegendary && this.bf.some(o => o.def.name === d.name)) return null;
     for (const r of d.restrictions) if (r.kind === 'cast_only_if' && this.castOnlyIfWhy(r, obj)) return null;   // P44c: read/restriction.js onlyIfCard
     for (const r of d.restrictions) if (r.kind === 'cast_timing' && !this.castTimingOk(r)) return null;
+    for (const r of d.restrictions) if (r.kind === 'other' && obj.zone !== 'stack') { const rd = RS.cardRead(r, d); if (rd && rd.form === 'only_from' && !rd.zones.includes(obj.zone)) return null; }   // T214 (Haakon)
     if (this.table && this.table.cantCast(this, obj)) return null;
     if (!obj.sacAnyFixed) obj.sacAny = this.sacAnyPicks(obj, mode);   // T39: read/cost.js sac_any (the picks are made with the cost)
     const cost = this.spellCost(obj, mode);
