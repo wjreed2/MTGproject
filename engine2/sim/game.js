@@ -978,6 +978,23 @@ class Game {
     }
     return out;
   }
+  /** T273 (603.10a): leaving at the same time as others (the lookBack batch), each permanent is as the batch began, before any
+   * of them left: its keywords (a lord's undying / persist, "has persist as long as you control a black creature") and the granted
+   * triggers about other objects it held ("Enchanted creature has 'Whenever another creature dies, …'", Game#watchGrantRecs).
+   * Taken once, by the batch's first leaver, before it leaves. Null outside a batch. */
+  batchSnap() {
+    const T = this.table || this, lb = T.lookBack;
+    if (!lb) return null;
+    if (!lb.snap) {
+      const kw = new Map(), watch = new Map();
+      for (const g of (T.games || [this])) {
+        for (const o of g.bf) kw.set(o, new Set(g.chars(o).keywords));
+        const w = g.watchGrantRecs(); if (w) for (const [o, rs] of w) watch.set(o, rs);
+      }
+      lb.snap = { kw, watch };
+    }
+    return lb.snap;
+  }
   snapLeaveGrants(obj) {
     const T = this.table || this, lb = T.lookBack;
     let ks = this.leaveGrantsOf(obj);
@@ -1215,7 +1232,7 @@ class Game {
     // Each zone change makes a new object (400.7): `moves` counts them. Last-known keywords, for "whenever a creature with
     // flying dies" (603.10): good while the card stays where it went (Game#hadKw).
     obj.moves = (obj.moves || 0) + 1;
-    if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj); obj.lastKw = new Set(lk.keywords); obj.lastPower = lk.power; obj.lastToughness = lk.toughness; obj.lastKwMove = obj.moves; obj.lastAfterlife = lk.keywords.has('afterlife') ? this.kwParams(obj, 'afterlife') : null; obj.lki = TLV.snapshot(this, obj, F); }   // P27: what it was as it left (603.10a)
+    if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj), bs = this.batchSnap(), bk = bs && bs.kw.get(obj); obj.lastKw = new Set(bk || lk.keywords); obj.lastPower = lk.power; obj.lastToughness = lk.toughness; obj.lastKwMove = obj.moves; obj.lastAfterlife = obj.lastKw.has('afterlife') ? this.kwParams(obj, 'afterlife') : null; obj.lki = TLV.snapshot(this, obj, F); }   // P27: what it was as it left (603.10a)
     // Leaving at the same time as others (a state-based check, a sweeper): they see each other leave (603.10a).
     { const T = this.table || this; if (obj.zone === 'battlefield' && to !== 'battlefield' && T.lookBack) T.lookBack.push({ obj, g: this }); }
     if (obj.zone === 'battlefield' && to !== 'battlefield') this.snapLeaveGrants(obj);   // T268: granted leaves-the-battlefield triggers as it left (603.10a)
@@ -1385,8 +1402,9 @@ class Game {
   _comebackKind(obj) {
     if (obj.isToken || !this.isCreature(obj)) return null;
     const cs = obj.counters || {};
-    if (this.hasKw(obj, 'persist') && !(cs['-1/-1'] > 0)) return '-1/-1';
-    if (this.hasKw(obj, 'undying') && !(cs['+1/+1'] > 0)) return '+1/+1';
+    const kw = obj.lastKw && obj.lastKwMove === obj.moves ? obj.lastKw : this.chars(obj).keywords;   // T273: as it left (a batch: as the batch began)
+    if (kw.has('persist') && !(cs['-1/-1'] > 0)) return '-1/-1';
+    if (kw.has('undying') && !(cs['+1/+1'] > 0)) return '+1/+1';
     return null;
   }
   /** K1: the persist / undying trigger goes on the stack (controlled by the creature's last controller, this seat); as it
@@ -3150,14 +3168,15 @@ class Game {
     // 603.10a: permanents of yours that left the battlefield at the same time as this one look back: their leaves-the-battlefield
     // abilities ("whenever another creature dies") see it, as they were on the battlefield.
     const T0 = this.table || this, back = (event === 'dies' || event === 'ltb') && T0.lookBack && T0.lookBack.length
-      ? T0.lookBack.filter(x => x.g === this && x.obj !== evt.obj && x.obj.zone !== 'battlefield' && x.obj.def.triggers.length && sources.indexOf(x.obj) < 0).map(x => x.obj) : [];
+      ? T0.lookBack.filter(x => x.g === this && x.obj !== evt.obj && x.obj.zone !== 'battlefield' && (x.obj.def.triggers.length || (T0.lookBack.snap && T0.lookBack.snap.watch.has(x.obj))) && sources.indexOf(x.obj) < 0).map(x => x.obj) : [];
+    const wB = back.length && T0.lookBack.snap ? T0.lookBack.snap.watch : null;   // T273: what it held as the batch began (Game#batchSnap)
     const all = back.length ? sources.concat(back) : sources;
     for (let i = 0; i <= all.length; i++) {
       const src = i < all.length ? all[i] : extra;
       if (!src) continue;
       if (src === extra && back.includes(src)) continue;
       const onBf = src.zone === 'battlefield' || (i >= sources.length && i < all.length);
-      const kr0 = kwT && src.zone === 'battlefield' ? kwT.get(src) : null, wr = wT && src.zone === 'battlefield' ? wT.get(src) : null;
+      const kr0 = kwT && src.zone === 'battlefield' ? kwT.get(src) : null, wr = wT && src.zone === 'battlefield' ? wT.get(src) : wB && back.includes(src) ? wB.get(src) : null;
       const kr = wr ? (kr0 || []).concat(wr) : kr0;
       for (const rec of kr ? src.def.triggers.concat(kr) : src.def.triggers) {
         const tr = rec.a.trigger;
