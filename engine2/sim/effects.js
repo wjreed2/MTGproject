@@ -832,6 +832,8 @@ function announce(g, list, ctx) {
         if (e.op === 'branch' && e.sub && (reflexPayOf(e) || RB.reflexAct(e))) continue;
         if (e.op === 'branch' && e.sub && e.condition) {
           const ct = String(e.condition.text || '');
+          // T211: "If target opponent controls more lands than you, …" (Tithe): the branch's own target player is chosen now (601.2c)
+          if (playerWho(e) && (RB.read(e.condition) || {}).target && !(ctx.tpPick && ctx.tpPick.has(e))) chosenPlayer(g, e, ctx);
           if (/\bkicked\b|additional cost|\bwas paid\b|\bbargained\b|gift was promised|\bwas spent\b/i.test(ct) && F.condition(g, e.condition, ctx) !== true) continue;
           // "You may pay {X}. If you do, return another target … card with mana value X" (Relentless Dead): the target is
           // chosen now, X not yet known — any card X could be (the AI: one it can pay for); X is paid on resolution
@@ -8498,6 +8500,7 @@ function peek(g, e, ctx) {
     }
     case 'hand': {
       for (const h of seats) { show(h, h.you.hand.slice(), 'hand'); g.note(`    ${h === g ? '' : h.name + "'s "}hand ${rd.pub ? 'revealed' : 'looked at'}: ${h.you.hand.length} card${h.you.hand.length === 1 ? '' : 's'}`); }
+      if (seats.length) ctx.revealedWay = seats.flatMap(h => h.you.hand.slice());   // T211: "… revealed this way" (Atemsis)
       return seats.length > 0;
     }
     case 'gy_random': {   // T103 (read/reveal.js): one card of that graveyard at random; what follows names it

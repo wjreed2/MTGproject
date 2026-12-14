@@ -320,6 +320,9 @@ function classify(e, rd, w, at, def, a) {
   if (e.zone_from === 'exile' && /\bcards they exiled this way\b/.test(w)) { rd.form = 'each_exiled'; return; }
   if (/^the top creature card of your graveyard$/.test(ft) || /\bthe top creature card of your graveyard\b/.test(w)) { rd.form = 'top'; eatSimple(rd, w); return; }
   if (e.zone_from === 'exile' && /\bleaves the battlefield, return the exiled cards? to the battlefield under (?:its|their) owner'?s'? control\b/.test(at)) { rd.form = 'linked'; return; }
+  // T211 (Colfenor's Urn): "if three or more cards have been exiled with this artifact, sacrifice it. If you do, return those cards
+  // to the battlefield under their owner's control": those cards are the ones exiled with it (607.2a, obj.exiledWith)
+  if (e.zone_from === 'exile' && /^return those cards to the battlefield under their owner'?s'? control$/.test(w) && /\bif \w+ or more cards have been exiled with this [a-z]+\b/.test(at)) { rd.form = 'linked'; return; }
   // Parallax Tide: "When this enchantment leaves the battlefield, each player returns to the battlefield all cards they own exiled
   // with it" (607.2a: what its exile marked, read/exile.js marks)
   if (e.zone_from === 'exile' && /\bleaves the battlefield, each player returns to the battlefield all cards they own exiled with it\b/.test(at)) { rd.form = 'linked'; return; }

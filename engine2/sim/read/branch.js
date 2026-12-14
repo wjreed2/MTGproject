@@ -167,6 +167,9 @@ const READ = [
   // sacrificed this way", "If a player / a Dinosaur is dealt damage this way" (Play with Fire, Screaming Nemesis, Marauding
   // Raptor): what the step before recorded (ctx.wentToGy / died, exiled / removedAll, revealed, sacrificedAll, dealtTo), of
   // the kind named (read/discard.js cardKind; "card": not a token). filter.js evalRd 'way'.
+  // T211: "If an enchantment was destroyed this way" (Shredder's Technique): what the destroy before it put into a graveyard, of
+  // that kind (ctx.died; filter.js evalRd 'way' v 'died')
+  [/^(?:then )?if an? (non)?([a-z]+)( card)? was destroyed this way$/, m => { const kind = require('./discard').cardKind((m[1] || '') + m[2]); return kind ? { k: 'way', v: 'died', kind, card: !!m[3] } : null; }],
   [/^(?:then )?(?:if|when) (?:at least one |one or more |an? )?([a-z0-9 ,-]+?) (?:is|was|are|were) (put into (?:a|your|their) graveyard|put into exile|exiled|revealed|sacrificed|dealt damage) this way$/, m => wayOf(m[1], m[2])],
   [/^if an? ([a-z ,-]+?) dies this way$/, m => wayOf(m[1], 'died')],
   // T171: "If another Desert was returned this way" (Arid Archway): what the return to hand before it returned (ctx.removedAll
@@ -244,6 +247,13 @@ const READ = [
   // ---- counts: graveyard, hand, what you control
   // ("card types among" and "mana values among" before the plain count, which would read them as kinds of card)
   [/^delirium$/, () => ({ k: 'gy_types', n: 4 })],
+  // T211: "If the creature had power 4 or greater" (Anax: the creature that died, as it last existed: obj.lastPower)
+  [/^if (?:the|that) creature had power (\w+) or greater$/, m => (num(m[1]) == null ? null : { k: 'lki_pow', n: num(m[1]) })],
+  // T211: "if it has the greatest power or is tied for greatest power among creatures on the battlefield" (Strength-Testing Hammer:
+  // the creature the trigger is about)
+  [/^(?:then )?if it has the greatest power or is tied for greatest power among creatures on the battlefield$/, () => ({ k: 'greatest_pow' })],
+  // T211: "if three or more cards have been exiled with this artifact" (Colfenor's Urn): obj.exiledWith, every exile zone
+  [/^if (\w+) or more cards have been exiled with (?:this [a-z]+|~)$/, m => (num(m[1]) == null ? null : { k: 'exw_n', n: num(m[1]) })],
   // T211: "As long as there are four or more card types among cards exiled with this creature" (Keen-Eyed Curator): obj.exiledWith
   [/there are (\w+) or more card types among cards exiled with (?:this [a-z]+|~)$/, m => (num(m[1]) == null ? null : { k: 'exw_types', n: num(m[1]) })],
   [/there are (\w+) or more card types among cards in your graveyard$/, m => (num(m[1]) == null ? null : { k: 'gy_types', n: num(m[1]) })],
@@ -287,6 +297,8 @@ const READ = [
   [/^(?:activate only )?(?:if|as long as|when|whenever)?\s*you control (.+?)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1] })],
   // T31: "as long as you have six or more unspent mana" (Ozai, the Phoenix King): the mana in your pool now (filter.js: you.pool)
   [/^(?:if|as long as) you have (\w+) or more unspent mana$/, m => (num(m[1]) == null ? null : { k: 'pool', n: num(m[1]) })],
+  // T211: "If target opponent controls more lands than you" (Tithe): the opponent this effect targeted (ctx.tpNow)
+  [/^if target opponent controls more lands than you$/, () => ({ k: 'opp_more', what: 'lands', target: true })],
   [/^(?:if|as long as) an opponent controls more lands than you$/, () => ({ k: 'opp_more', what: 'lands' })],   // T20: "as long as" (Verge Rangers)
   // ---- devotion (700.5): "As long as your devotion to white [and red] is less than five, ~ isn't a creature" (the Gods)
   [/^as long as your devotion to (white|blue|black|red|green)(?: and (white|blue|black|red|green))? is less than (\w+)\b/, m => (num(m[3]) == null ? null : { k: 'devotion', colors: [m[1], m[2]].filter(Boolean).map(c => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c]), cmp: '<', n: num(m[3]) })],
@@ -348,10 +360,19 @@ const READ = [
   [/^if (no|one or more) permanents left the battlefield this turn$/, m => ({ k: 'turn', what: 'left_any', neg: m[1] === 'no' })],   // Sarevok, Deathbringer
   [/^if you sacrificed one or more ([a-z]+?)s this turn$/, m => ({ k: 'turn', what: 'sacrificed', word: m[1] })],   // Sawblade Skinripper
   // ---- coin flips (one flip per resolution, filter.js flipCoins; "flip until you lose" stops at two wins)
+  // T211: "that player flips a coin. If they lose the flip, counter that spell" (Planar Chaos): the player the event is about flips
+  [/^if they (win|lose) the flip$/, m => ({ k: 'flip', win: m[1] === 'win', who: 'that' })],
   [/^(?:flip a coin\. )?if you (win|lose) (?:the|a|that) (?:coin )?flip$/, m => ({ k: 'flip', win: m[1] === 'win' })],
   [/^(?:flip a coin\. )?if you win (one|two|three) or more (?:coin )?flips$/, m => ({ k: 'flip', win: true, n: num(m[1]) })],
   // ---- connive and its kin: the card the discard just before took
   // P46: "if a land card is milled this way", "if at least one Zombie card is milled this way": the cards the mill before it took (ctx.milled)
+  // T211: "If it has mana value less than the sacrificed permanent's mana value" (Anchor to Reality): the card the step before
+  // handled (ctx.last) against the permanent sacrificed to pay the cost (as sac_was finds it)
+  [/^if it has mana value less than the sacrificed permanent'?s mana value$/, () => ({ k: 'mv_lt_sac' })],
+  // T211: "If cards with at least six different mana values are revealed this way" (Atemsis): the cards the reveal before it showed
+  [/^if cards with at least (\w+) different mana values are revealed this way$/, m => (num(m[1]) == null ? null : { k: 'rev_mvs', n: num(m[1]) })],
+  // T211: "If the player mills at least one creature card this way" (Anowon): the same record (ctx.milled)
+  [/^if (?:the|that) player mills (?:at least one|an?) ([a-z ,-]+?) card this way$/, m => (require('./discard').cardKind(m[1]) ? { k: 'milled', kind: m[1] } : null)],
   [/^if (?:at least one |an? )([a-z ,-]+?) card (?:is|was) milled this way$/, m => (require('./discard').cardKind(m[1]) ? { k: 'milled', kind: m[1] } : null)],
   [/^if you discarded an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card(?: this way)?$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],
   // ---- whose turn, designations

@@ -20,6 +20,16 @@
 //    player dealt damage), attacked_you walkers ("if they attacked you and/or a planeswalker you control", Ever-Watching Threshold).
 //  - filter.js lki_att: asked of a creature still on the battlefield, its attachments now; no object: false (Koll).
 //  - read/branch.js exw_types: "four or more card types among cards exiled with this creature" (Keen-Eyed Curator, obj.exiledWith).
+//  - read/branch.js flip who 'that': "that player flips a coin. If they lose the flip, …" (Planar Chaos): the caster flips.
+//  - read/branch.js way died: "If an enchantment was destroyed this way" (Shredder's Technique).
+//  - read/branch.js exw_n: "if three or more cards have been exiled with this artifact" (Colfenor's Urn).
+//  - read/branch.js lki_pow ("If the creature had power 4 or greater", Anax: as it last existed), greatest_pow ("if it has the
+//    greatest power or is tied for greatest power among creatures on the battlefield", Strength-Testing Hammer).
+//  - read/branch.js milled: "If the player mills at least one creature card this way" (Anowon, ctx.milled).
+//  - read/branch.js rev_mvs: "If cards with at least six different mana values are revealed this way" (Atemsis; the hand reveal
+//    records ctx.revealedWay).
+//  - read/branch.js mv_lt_sac: "If it has mana value less than the sacrificed permanent's mana value" (Anchor to Reality).
+//  - read/branch.js opp_more target: "If target opponent controls more lands than you" (Tithe): the opponent the effect targeted.
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e.
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -266,6 +276,160 @@ row('Keen-Eyed Curator: three card types exiled: 3/3; the fourth (land): 7/7 tra
   H.activate(a + ':Keen-Eyed Curator', 0, { aim: H.G(d).you.graveyard.find(x => x.def.name === 'Forest'), pool: ['C'] });
   check(L + ': 7/7 with trample', H.pt(a + ':Keen-Eyed Curator') === '7/7' && H.kws(a + ':Keen-Eyed Curator').includes('trample'), [H.pt(a + ':Keen-Eyed Curator'), H.kws(a + ':Keen-Eyed Curator')]);
   check(L + ': d\'s Curator 3/3', H.pt(d + ':Keen-Eyed Curator') === '3/3', H.pt(d + ':Keen-Eyed Curator'));
+  noGap(H, L);
+});
+// -- Planar Chaos: "Whenever a player casts a spell, that player flips a coin. If they lose the flip, counter that spell." --
+row('Planar Chaos: d casts Lightning Bolt at e and loses the flip (d\'s coin): countered; wins: e takes 3', (H, a, d, e, L) => {
+  H.put(a + ':Planar Chaos'); const g = H.G(a), dg = H.G(d);
+  const ar = g.rng; let aFlips = 0; g.rng = () => { aFlips++; return ar.call(g); };
+  dg.rng = () => 0.99;
+  const l0 = H.G(e).you.life;
+  H.cast(d + ':Lightning Bolt', { aim: 'player:' + e });
+  check(L + ': countered: e still at ' + l0, H.G(e).you.life === l0, H.life());
+  check(L + ': Bolt in d\'s graveyard', H.z(d, 'graveyard').includes('Lightning Bolt'), H.z(d, 'graveyard'));
+  check(L + ': a flipped nothing', aFlips === 0, aFlips);
+  dg.rng = () => 0;
+  H.put(d + ':Lightning Bolt', 'hand'); H.cast(d + ':Lightning Bolt', { aim: 'player:' + e });
+  check(L + ': won: e lost 3', H.G(e).you.life === l0 - 3, H.life());
+  noGap(H, L);
+});
+// -- Shredder's Technique: "Destroy target creature or enchantment. If an enchantment was destroyed this way, you lose 2 life." --
+row('Shredder\'s Technique: destroying d\'s enchantment: a loses 2; destroying d\'s creature: no life lost', (H, a, d, e, L) => {
+  H.put(d + ':Planar Chaos'); H.put(d + ':Hill Giant'); const g = H.G(a);
+  g.rng = () => 0;   // a wins Planar Chaos's flips
+  const l0 = g.you.life;
+  H.cast(a + ':Shredder\'s Technique', { aim: d + ':Hill Giant' });
+  check(L + ': Hill Giant destroyed', H.z(d, 'graveyard').includes('Hill Giant'), H.bf(d));
+  check(L + ': no life lost', g.you.life === l0, H.life());
+  H.put(a + ':Shredder\'s Technique', 'hand');
+  H.cast(a + ':Shredder\'s Technique', { aim: d + ':Planar Chaos' });
+  check(L + ': Planar Chaos destroyed', H.z(d, 'graveyard').includes('Planar Chaos'), H.bf(d));
+  check(L + ': a lost 2', g.you.life === l0 - 2, H.life());
+  check(L + ': d and e lost nothing', H.G(d).you.life === 40 && H.G(e).you.life === 40, H.life());
+  noGap(H, L);
+});
+// -- Colfenor's Urn: "Whenever a creature with toughness 4 or greater is put into your graveyard from the battlefield, you may exile
+//    it. At the beginning of the end step, if three or more cards have been exiled with this artifact, sacrifice it. If you do,
+//    return those cards to the battlefield under their owner's control." --
+row('Colfenor\'s Urn: two exiled: stays at end step; the third: sacrificed, all three return', (H, a, d, e, L) => {
+  H.put(a + ':Colfenor\'s Urn'); const g = H.G(a);
+  for (const nm of ['Craw Wurm', 'Siege Mastodon', 'Colossal Dreadmaw', 'Hill Giant']) H.put(a + ':' + nm);
+  const die = nm => { g.move(g.bf.find(o => o.def.name === nm), 'graveyard'); H.settle(); };
+  die('Craw Wurm'); die('Siege Mastodon'); die('Hill Giant');
+  check(L + ': Craw Wurm and Siege Mastodon exiled, Hill Giant (toughness 3) not', H.z(a, 'exile').includes('Craw Wurm') && H.z(a, 'exile').includes('Siege Mastodon') && H.z(a, 'graveyard').includes('Hill Giant'), [H.z(a, 'exile'), H.z(a, 'graveyard')]);
+  H.turn(d, {});
+  check(L + ': two exiled: the Urn stays', H.bf(a).some(x => /Colfenor/.test(x)), H.bf(a));
+  die('Colossal Dreadmaw');
+  H.turn(d, {});
+  check(L + ': the Urn sacrificed', !H.bf(a).some(x => /Colfenor/.test(x)) && H.z(a, 'graveyard').includes('Colfenor\'s Urn'), H.bf(a));
+  check(L + ': all three back on a\'s battlefield', ['Craw Wurm', 'Siege Mastodon', 'Colossal Dreadmaw'].every(x => H.bf(a).some(y => y.startsWith(x))), H.bf(a));
+  check(L + ': none left in exile', !H.z(a, 'exile').length, H.z(a, 'exile'));
+  noGap(H, L);
+});
+// -- Anax, Hardened in the Forge: "Whenever Anax or another nontoken creature you control dies, create a 1/1 red Satyr creature token
+//    with "This token can't block." If the creature had power 4 or greater, create two of those tokens instead." --
+row('Anax: Hill Giant (3) dies: one Satyr; Craw Wurm (6) dies: two more (not three); d\'s Craw Wurm dying: none', (H, a, d, e, L) => {
+  H.put(a + ':Anax, Hardened in the Forge'); H.put(a + ':Hill Giant'); H.put(a + ':Craw Wurm'); H.put(d + ':Craw Wurm'); const g = H.G(a);
+  const sat = () => g.bf.filter(o => o.isToken).length;
+  g.move(g.bf.find(o => o.def.name === 'Hill Giant'), 'graveyard'); H.settle();
+  check(L + ': one Satyr', sat() === 1, H.bf(a));
+  g.move(g.bf.find(o => o.def.name === 'Craw Wurm'), 'graveyard'); H.settle();
+  check(L + ': three Satyrs in all', sat() === 3, H.bf(a));
+  const dg = H.G(d); dg.move(dg.bf.find(o => o.def.name === 'Craw Wurm'), 'graveyard'); H.settle();
+  check(L + ': d\'s creature makes none', sat() === 3 && !dg.bf.some(o => o.isToken), [H.bf(a), H.bf(d)]);
+  noGap(H, L);
+});
+// -- Strength-Testing Hammer: "Whenever equipped creature attacks, roll a six-sided die. That creature gets +X/+0 until end of turn,
+//    where X is the result. Then if it has the greatest power or is tied for greatest power among creatures on the battlefield,
+//    draw a card." Equip {3} --
+row('Strength-Testing Hammer: Llanowar Elves rolls 1 (2 power) vs d\'s Dreadmaw (6): no card; Craw Wurm rolls 1 (7): a card', (H, a, d, e, L) => {
+  H.put(a + ':Strength-Testing Hammer'); H.put(a + ':Llanowar Elves'); H.put(a + ':Craw Wurm'); H.put(d + ':Colossal Dreadmaw'); const g = H.G(a);
+  g.rng = () => 0; g.phase = 'main1';
+  check(L + ': equipped to Elves', H.activate(a + ':Strength-Testing Hammer', 0, { aim: a + ':Llanowar Elves', pool: ['C', 'C', 'C'] }) === true);
+  const h0 = H.z(a, 'hand').length;
+  H.turn(a, { attack: [[a + ':Llanowar Elves', d]] }, { [d]: { blocks: [] } });
+  check(L + ': no card for the Elves (drew only the turn\'s card)', H.z(a, 'hand').length === h0 + 1, H.z(a, 'hand'));
+  const h1 = H.z(a, 'hand').length;
+  H.turn(a, { main1: () => { H.activate(a + ':Strength-Testing Hammer', 0, { aim: a + ':Craw Wurm', pool: ['C', 'C', 'C'], keepTurn: true }); }, attack: [[a + ':Craw Wurm', d]] }, { [d]: { blocks: [] } });
+  check(L + ': a card for Craw Wurm (and the turn\'s card)', H.z(a, 'hand').length === h1 + 2, H.z(a, 'hand'));
+  noGap(H, L);
+});
+// -- Anowon, the Ruin Thief (2/4 Rogue): "Whenever one or more Rogues you control deal combat damage to a player, that player mills
+//    a card for each 1 damage dealt to them. If the player mills at least one creature card this way, you draw a card." --
+row('Anowon: d mills Hill Giant and Bolt: a draws one; next time Bolt and Counterspell: no card', (H, a, d, e, L) => {
+  H.put(a + ':Anowon, the Ruin Thief');
+  const h0 = H.z(a, 'hand').length;
+  H.turn(a, { main1: () => stack(H, d, ['Hill Giant', 'Lightning Bolt']), attack: [[a + ':Anowon, the Ruin Thief', d]] }, { [d]: { blocks: [] } });
+  check(L + ': d milled Hill Giant and Lightning Bolt', ['Hill Giant', 'Lightning Bolt'].every(x => H.z(d, 'graveyard').includes(x)), H.z(d, 'graveyard'));
+  check(L + ': a drew one (plus the turn\'s card)', H.z(a, 'hand').length === h0 + 2, H.z(a, 'hand'));
+  check(L + ': e milled nothing', H.z(e, 'graveyard').length === 0, H.z(e, 'graveyard'));
+  const h1 = H.z(a, 'hand').length;
+  H.turn(a, { main1: () => stack(H, d, ['Counterspell', 'Giant Growth']), attack: [[a + ':Anowon, the Ruin Thief', d]] }, { [d]: { blocks: [] } });
+  check(L + ': d milled two noncreature cards', ['Counterspell', 'Giant Growth'].every(x => H.z(d, 'graveyard').includes(x)), H.z(d, 'graveyard'));
+  check(L + ': a drew only the turn\'s card', H.z(a, 'hand').length === h1 + 1, H.z(a, 'hand'));
+  noGap(H, L);
+});
+// -- Atemsis, All-Seeing: "Whenever Atemsis deals damage to an opponent, you may reveal your hand. If cards with at least six
+//    different mana values are revealed this way, that player loses the game." --
+const handOf = (H, s, names) => { const g = H.G(s); for (const o of g.you.hand.splice(0)) { o.zone = 'library'; g.you.library.push(o); } for (const nm of names) { const o = H.find(s + ':' + nm, ['library', 'graveyard']); for (const z of ['library', 'graveyard']) { const i = g.you[z].indexOf(o); if (i >= 0) g.you[z].splice(i, 1); } g.you.hand.push(o); o.zone = 'hand'; } };
+row('Atemsis: mana values 0-5 in hand: the opponent dealt damage (d) loses; e does not', (H, a, d, e, L) => {
+  H.put(a + ':Atemsis, All-Seeing'); H.G(a).pilot.wantsOptional = () => 1;
+  handOf(H, a, ['Ornithopter', 'Lightning Bolt', 'Counterspell', 'Yorvo, Lord of Garenbrig', 'Hill Giant', 'Siege Mastodon']); stack(H, a, ['Forest']);
+  H.turn(a, { attack: [[a + ':Atemsis, All-Seeing', d]] }, { [d]: { blocks: [] } });
+  check(L + ': d lost the game', !!H.G(d).eliminated || !!H.G(d).dead, [H.G(d).eliminated, H.life()]);
+  check(L + ': e and a still in', !H.G(e).eliminated && !H.G(a).eliminated);
+  noGap(H, L);
+});
+row('Atemsis: five mana values (no 5): nobody loses', (H, a, d, e, L) => {
+  H.put(a + ':Atemsis, All-Seeing'); H.G(a).pilot.wantsOptional = () => 1;
+  handOf(H, a, ['Ornithopter', 'Lightning Bolt', 'Counterspell', 'Yorvo, Lord of Garenbrig', 'Hill Giant', 'Llanowar Elves']); stack(H, a, ['Forest']);
+  H.turn(a, { attack: [[a + ':Atemsis, All-Seeing', d]] }, { [d]: { blocks: [] } });
+  check(L + ': d still in', !H.G(d).eliminated, H.life());
+  noGap(H, L);
+});
+// -- Anchor to Reality: "As an additional cost to cast this spell, sacrifice an artifact or creature. Search your library for an
+//    Equipment or Vehicle card, put that card onto the battlefield, then shuffle. If it has mana value less than the sacrificed
+//    permanent's mana value, scry 2." --
+row('Anchor to Reality: Craw Wurm (6) sacrificed, Bonesplitter (1) found: scry 2; Ornithopter (0) sacrificed: no scry', (H, a, d, e, L) => {
+  H.put(a + ':Craw Wurm'); const g = H.G(a);
+  const n0 = H.log(/scry/i, 200).length;
+  H.cast(a + ':Anchor to Reality');
+  check(L + ': Craw Wurm sacrificed', H.z(a, 'graveyard').includes('Craw Wurm'), H.z(a, 'graveyard'));
+  check(L + ': an Equipment or Vehicle put onto the battlefield', g.bf.some(o => /Bonesplitter|Strength-Testing Hammer|Skysovereign/.test(o.def.name)), H.bf(a));
+  const put = g.bf.find(o => /Bonesplitter|Strength-Testing Hammer|Skysovereign/.test(o.def.name));
+  check(L + ': scried (its mana value ' + (put && put.def.mv) + ' < 6)', H.log(/scry/i, 200).length > n0, H.log(/scry/i, 5));
+  noGap(H, L);
+});
+row('Anchor to Reality: Ornithopter (0) sacrificed: nothing has lesser mana value: no scry', (H, a, d, e, L) => {
+  H.put(a + ':Ornithopter'); const g = H.G(a);
+  const n0 = H.log(/scry/i, 200).length;
+  H.cast(a + ':Anchor to Reality');
+  check(L + ': Ornithopter sacrificed', H.z(a, 'graveyard').includes('Ornithopter'), H.z(a, 'graveyard'));
+  check(L + ': no scry', H.log(/scry/i, 200).length === n0, H.log(/scry/i, 5));
+  noGap(H, L); void g;
+});
+// -- Tithe: "Search your library for a Plains card. If target opponent controls more lands than you, you may search your library
+//    for an additional Plains card. Reveal those cards, put them into your hand, then shuffle." --
+function rowP(label, fn) {   // decks with three Plains
+  for (const a of S) { const d = NX[a], e = NX[d];
+    try { const H = mk({ me: ALL.concat(['Plains x3']), op: ALL.concat(['Plains x3']), op2: ALL.concat(['Plains x3']) }, { ai: true, cards }); fn(H, a, d, e, `${label} [${a}]`); }
+    catch (err) { check(`${label} [${a}]: ran`, false, err.stack.split('\n').slice(0, 3).join(' ')); } }
+}
+const plainsIn = (H, s) => H.z(s, 'hand').filter(x => x === 'Plains').length;
+rowP('Tithe: the targeted opponent (d) has more lands: two Plains; with e (fewer lands) targeted: one', (H, a, d, e, L) => {
+  H.put(d + ':Forest'); H.put(d + ':Island'); H.put(a + ':Swamp');
+  H.G(a).pilot.wantsOptional = () => 1;
+  const p0 = plainsIn(H, a);
+  H.cast(a + ':Tithe', { aim: 'player:' + d });
+  check(L + ': two Plains to hand', plainsIn(H, a) === p0 + 2, H.z(a, 'hand'));
+  noGap(H, L);
+});
+rowP('Tithe: the targeted opponent (e) has no more lands than a: one Plains', (H, a, d, e, L) => {
+  H.put(d + ':Forest'); H.put(d + ':Island'); H.put(a + ':Swamp');
+  H.G(a).pilot.wantsOptional = () => 1;
+  const p0 = plainsIn(H, a);
+  H.cast(a + ':Tithe', { aim: 'player:' + e });
+  check(L + ': one Plains to hand', plainsIn(H, a) === p0 + 1, H.z(a, 'hand'));
   noGap(H, L);
 });
 

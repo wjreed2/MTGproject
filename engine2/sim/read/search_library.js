@@ -74,7 +74,7 @@ const strip = s => s.replace(/[.\s]+$/, '');
 function descOf(desc) {
   const d = desc.trim();
   if (!d) return { any: true };
-  const parts = d.split(/,? and\/or |,? or |, /).map(x => x.trim().replace(/^(?:a|an) /, '')).filter(Boolean);
+  const parts = d.split(/,? and\/or |,? or |, /).map(x => x.trim().replace(/^(?:a|an) /, '').replace(/^additional /, '')).filter(Boolean);   // (T211: "an additional Plains card" (Tithe) is a Plains card)
   const alts = [];
   for (const p of parts) {
     const alt = { types: [], notTypes: [], subs: [], supers: [], notSupers: [], colours: [] };
@@ -510,6 +510,10 @@ function read(e, a, def, done) {
         else Object.defineProperty(p0.rd, 'replacedBy', { value: br.condition, configurable: true, writable: true, enumerable: false });
       }
     }
+    // T211 (Tithe): "Search … for a Plains card. If …, you may search your library for an additional Plains card. Reveal those
+    // cards, put them into your hand, then shuffle.": the last sentence is every search's destination (before, to stayed null and
+    // the found cards stayed in the library, silently)
+    if (!rd.unread && rd.to == null && /\. reveal those cards, put them into your hand,? then shuffle\.?$/.test(at)) { rd.to = 'hand'; rd.reveal = true; rd.toWhose = 'owner'; rd.shuffle = true; }
     // "Then each player who searched a library this way shuffles" (Tempt with Discovery): each search there is followed by its shuffle
     if (!rd.unread && /\beach player who searched a library this way shuffles\b/.test(at)) rd.shuffle = true;
     // T20: the found card stays in the library for the "if" sentences after it, and the ability ends "Then shuffle." (Scholar of
