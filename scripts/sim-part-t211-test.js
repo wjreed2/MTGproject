@@ -16,6 +16,10 @@
 //    power": the trigger's object against the source named by its own name.
 //  - Game#flashOk: a cast-as-though-flash permission's condition holds it ("During each opponent's end step", read/branch.js
 //    opp_step; Final-Word Phantom). Before, such a permission was on at all times.
+//  - read/branch.js that_attacked_last ("if that player attacked you during their last turn", O-Kagachi: Game#attackedMeLast of the
+//    player dealt damage), attacked_you walkers ("if they attacked you and/or a planeswalker you control", Ever-Watching Threshold).
+//  - filter.js lki_att: asked of a creature still on the battlefield, its attachments now; no object: false (Koll).
+//  - read/branch.js exw_types: "four or more card types among cards exiled with this creature" (Keen-Eyed Curator, obj.exiledWith).
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e.
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -211,6 +215,57 @@ row('Final-Word Phantom: a may cast a sorcery as though it had flash in d\'s end
   check(L + ': in d\'s main phase: none', g.flashOk(st.def, st) === false);
   H.t.active = g; g.phase = 'end';
   check(L + ': in a\'s own end step: none', g.flashOk(st.def, st) === false);
+  noGap(H, L);
+});
+// -- O-Kagachi, Vengeful Kami: "Whenever O-Kagachi deals combat damage to a player, if that player attacked you during their last
+//    turn, exile target nonland permanent that player controls." --
+row('O-Kagachi: d attacked a last turn: hitting d exiles d\'s nonland permanent; hitting e (who did not) exiles nothing', (H, a, d, e, L) => {
+  H.put(a + ':O-Kagachi, Vengeful Kami'); H.put(d + ':Ornithopter'); H.put(e + ':Ornithopter'); H.put(d + ':Llanowar Elves');
+  H.turn(d, { attack: [[d + ':Llanowar Elves', a]] }, { [a]: { blocks: [] } });
+  H.turn(e, {});
+  H.turn(a, { attack: [[a + ':O-Kagachi, Vengeful Kami', d]] }, { [d]: { blocks: [] } });
+  const dn = H.G(d).bf.filter(o => !o.def.isLand).length;
+  check(L + ': d lost one nonland permanent to exile', H.z(d, 'exile').some(x => /Ornithopter|Llanowar Elves/.test(x)), [H.z(d, 'exile'), H.bf(d)]);
+  H.turn(d, {}); H.turn(e, {});
+  const e0 = H.G(e).bf.length;
+  H.turn(a, { attack: [[a + ':O-Kagachi, Vengeful Kami', e]] }, { [e]: { blocks: [] } });
+  check(L + ': e (who did not attack a) keeps everything', H.z(e, 'exile').length === 0 && H.G(e).bf.length >= e0, [H.z(e, 'exile'), H.bf(e)]);
+  noGap(H, L); void dn;
+});
+// -- Ever-Watching Threshold: "Whenever an opponent attacks, if they attacked you and/or a planeswalker you control, draw a card." --
+row('Ever-Watching Threshold: d attacks a: a draws one; d attacks e: a draws none', (H, a, d, e, L) => {
+  H.put(a + ':Ever-Watching Threshold'); H.put(d + ':Hill Giant');
+  const h0 = H.z(a, 'hand').length;
+  H.turn(d, { attack: [[d + ':Hill Giant', a]] }, { [a]: { blocks: [] } });
+  check(L + ': a drew one', H.z(a, 'hand').length === h0 + 1, H.z(a, 'hand'));
+  const h1 = H.z(a, 'hand').length;
+  H.turn(d, { attack: [[d + ':Hill Giant', e]] }, { [e]: { blocks: [] } });
+  check(L + ': a drew none when e was attacked', H.z(a, 'hand').length === h1, H.z(a, 'hand'));
+  noGap(H, L);
+});
+// -- Koll, the Forgemaster: "Whenever another nontoken creature you control dies, if it was enchanted or equipped, return it to its
+//    owner's hand." --
+row('Koll: the equipped Hill Giant dies: back to hand; the bare Llanowar Elves dies: stays in the graveyard', (H, a, d, e, L) => {
+  H.put(a + ':Koll, the Forgemaster'); H.put(a + ':Hill Giant'); H.put(a + ':Llanowar Elves'); H.put(a + ':Bonesplitter');
+  const g = H.G(a); g.phase = 'main1';
+  check(L + ': equipped', H.activate(a + ':Bonesplitter', 0, { aim: a + ':Hill Giant' }) === true && g.bf.find(o => o.def.name === 'Bonesplitter').attachedTo === g.bf.find(o => o.def.name === 'Hill Giant'));
+  g.move(g.bf.find(o => o.def.name === 'Hill Giant'), 'graveyard'); H.settle();
+  check(L + ': Hill Giant returned to hand', H.z(a, 'hand').includes('Hill Giant') && !H.z(a, 'graveyard').includes('Hill Giant'), [H.z(a, 'hand'), H.z(a, 'graveyard')]);
+  g.move(g.bf.find(o => o.def.name === 'Llanowar Elves'), 'graveyard'); H.settle();
+  check(L + ': Llanowar Elves stays in the graveyard', H.z(a, 'graveyard').includes('Llanowar Elves') && !H.z(a, 'hand').includes('Llanowar Elves'), [H.z(a, 'hand'), H.z(a, 'graveyard')]);
+  noGap(H, L);
+});
+// -- Keen-Eyed Curator (3/3): "As long as there are four or more card types among cards exiled with this creature, it gets +4/+4 and
+//    has trample. {1}: Exile target card from a graveyard." --
+row('Keen-Eyed Curator: three card types exiled: 3/3; the fourth (land): 7/7 trample; d\'s Curator stays 3/3', (H, a, d, e, L) => {
+  H.put(a + ':Keen-Eyed Curator'); H.put(d + ':Keen-Eyed Curator'); const g = H.G(a); g.phase = 'main1';
+  for (const nm of ['Hill Giant', 'Lightning Bolt', 'Bonesplitter', 'Forest']) H.put(d + ':' + nm, 'graveyard');
+  for (const nm of ['Hill Giant', 'Lightning Bolt', 'Bonesplitter']) { const o = H.G(d).you.graveyard.find(x => x.def.name === nm); H.activate(a + ':Keen-Eyed Curator', 0, { aim: o, pool: ['C'] }); }
+  check(L + ': three exiled', ['Hill Giant', 'Lightning Bolt', 'Bonesplitter'].every(x => H.z(d, 'exile').includes(x)), H.z(d, 'exile'));
+  check(L + ': still 3/3, no trample', H.pt(a + ':Keen-Eyed Curator') === '3/3' && !H.kws(a + ':Keen-Eyed Curator').includes('trample'), [H.pt(a + ':Keen-Eyed Curator'), H.kws(a + ':Keen-Eyed Curator')]);
+  H.activate(a + ':Keen-Eyed Curator', 0, { aim: H.G(d).you.graveyard.find(x => x.def.name === 'Forest'), pool: ['C'] });
+  check(L + ': 7/7 with trample', H.pt(a + ':Keen-Eyed Curator') === '7/7' && H.kws(a + ':Keen-Eyed Curator').includes('trample'), [H.pt(a + ':Keen-Eyed Curator'), H.kws(a + ':Keen-Eyed Curator')]);
+  check(L + ': d\'s Curator 3/3', H.pt(d + ':Keen-Eyed Curator') === '3/3', H.pt(d + ':Keen-Eyed Curator'));
   noGap(H, L);
 });
 

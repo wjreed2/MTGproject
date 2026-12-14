@@ -80,6 +80,11 @@ function turnWhen(once, h, raw) {
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage']);   // T55
 const READ = [
+  // T211: "if that player attacked you during their last turn" (O-Kagachi): the player the event is about (dealt the damage),
+  // Game#attackedMeLast; "if they attacked you and/or a planeswalker you control" (Ever-Watching Threshold): the attacking
+  // opponent's attackers at you or a planeswalker of yours
+  [/^if that player attacked you during their last turn$/, () => ({ k: 'that_attacked_last' })],
+  [/^if they attacked you and\/or a planeswalker you control$/, () => ({ k: 'attacked_you', walkers: true })],
   // T211: "During each opponent's end step, you may cast spells as though they had flash" (Final-Word Phantom): an opponent's turn, its end step
   [/^during (?:each|an) opponent'?s end step$/, () => ({ k: 'opp_step', step: 'end' })],
   // T211: "if this creature isn't saddled" (Caustic Bronco): the source is saddled this turn (Game#isSaddled, 702.171b)
@@ -239,6 +244,8 @@ const READ = [
   // ---- counts: graveyard, hand, what you control
   // ("card types among" and "mana values among" before the plain count, which would read them as kinds of card)
   [/^delirium$/, () => ({ k: 'gy_types', n: 4 })],
+  // T211: "As long as there are four or more card types among cards exiled with this creature" (Keen-Eyed Curator): obj.exiledWith
+  [/there are (\w+) or more card types among cards exiled with (?:this [a-z]+|~)$/, m => (num(m[1]) == null ? null : { k: 'exw_types', n: num(m[1]) })],
   [/there are (\w+) or more card types among cards in your graveyard$/, m => (num(m[1]) == null ? null : { k: 'gy_types', n: num(m[1]) })],
   [/^(?:(?:if|as long as) )?there are (\w+) or more mana values among cards in your graveyard$/, m => (num(m[1]) == null ? null : { k: 'gy_mvs', n: num(m[1]) })],
   // T107: "if you have eight or more instant and/or sorcery cards in your graveyard" (Octavia, Living Thesis) is the same count
