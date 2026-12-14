@@ -186,6 +186,12 @@ function readWords(s, e, a, kind, def) {
   if (/^for each opponent, (?:you may )?put up to one target (?:creature|artifact|permanent|enchantment) cards? from that player's graveyard onto the battlefield under your control$/.test(s)
     && sub.length === 1 && sub0.op === 'reanimate' && sub0.target && sub0.target.up_to && sub0.target.object && sub0.target.object.zone === 'graveyard')
     return { form: 'per_opp', subText: s.replace(/^for each opponent, /, '') };
+  // T222: "Corrupted — For each opponent who has three or more poison counters as you cast this spell, put up to one target creature
+  // card from that player's graveyard onto the battlefield under your control" (Geth's Summons): the same per opponent, only the
+  // opponents with that many poison counters as it was cast (rd.poisonMin: effects.js perOppSubs, fixed on announcement)
+  { const pm = /^(?:corrupted — )?for each opponent who has (three|four|five|\d+) or more poison counters as you cast this spell, (put up to one target (?:creature|artifact|permanent) cards? from that player's graveyard onto the battlefield under your control)$/.exec(s);
+    if (pm && sub.length === 1 && sub0.op === 'reanimate' && sub0.target && sub0.target.up_to && sub0.target.object && sub0.target.object.zone === 'graveyard')
+      return { form: 'per_opp', subText: pm[2], poisonMin: ({ three: 3, four: 4, five: 5 })[pm[1]] || +pm[1] }; }
   // T6: "For each opponent, exile up to one target instant or sorcery card from that player's graveyard and put a page counter on
   // it" (Tasha, the Witch Queen): one target card in each opponent's graveyard (perOppSubs), the counter on the card exiled
   if (/^for each opponent, exile up to one target instant or sorcery card from that player's graveyard and put an? [a-z]+ counter on it$/.test(s)

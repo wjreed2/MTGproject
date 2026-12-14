@@ -60,7 +60,7 @@ function unwrap(s) {
     if ((m = /^(\d+|two|three|four|five) (?:life|damage) (for each .+)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // P35b: "half X damage, rounded up" (Banshee): the noun after the amount
     if ((m = /^(x) (?:damage|life|cards?)$/.exec(s)) && f.mult !== 1) { s = m[1]; continue; }
-    if ((m = /^(\d+|two|three|four|five) (for each [a-z -]+? (?:discarded|tapped|revealed|exiled) this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // P35f: "3 for each card exiled this way" (Crypt Incursion: the per-card number)
+    if ((m = /^(\d+|two|three|four|five) (for each [a-z -]+? (?:discarded|tapped|revealed|exiled) this way|for each card you put into your hand this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // (T222: Search for Blex)   // P35f: "3 for each card exiled this way" (Crypt Incursion: the per-card number)
     if ((m = /^(\d+|one|two|three|four|five) plus (the number of .+ this turn)$/.exec(s))) { f.plus += num(m[1]); s = m[2]; continue; }   // P35d: "2 plus the number of …" (Thunder Salvo)
     if ((m = /^(\d+|one|two|three|four|five) plus (the (?:sacrificed|discarded) [a-z]+'?s? (?:power|toughness|mana value))$/.exec(s))) { f.plus += num(m[1]); s = m[2]; continue; }
     // T47: '3 plus the number of artifacts you control' (Welding Sparks), 'one plus the number of …': the older branches read the
@@ -186,6 +186,13 @@ function family(s) {
   if (/^x plus an additional card for each time they'?ve cast a commander from the command zone this game$/.test(s)) return { what: 'cmdCasts', xPlus: true, perPlayer: true, t22: true };
   // T222: "for each opponent who has less life than you" (Great Unclean One), filed as a count of opponents
   if (/^(?:for each |the number of )?opponents? who (?:has|have) less life than you$/.test(s)) return { what: 'count', count: 'oppsLessLife', t22: true };
+  // T222: a cost reduction's amount about the spell being cast (Game#spellCost ctx.spell): "for each card type they share with cards
+  // exiled with this creature" (Cemetery Prowler: the source's exiledWith cards)
+  if (/^for each card type (?:they share|it shares) with cards exiled with (?:this creature|~)$/.test(s)) return { what: 'spellShare', t22: true };
+  // T222: "the greatest mana value among cards exiled this way" (The Kenriths' Royal Funeral: the exile before it, ctx.exiled), "for
+  // each card exiled with <this permanent's name>" (its cost reduction: the source's exiledWith cards, in every exile)
+  if ((m = /^the (greatest|total) (mana value|power|toughness) among cards exiled this way$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'exiledThisWay', t22: true };
+  if (/^for each card exiled with (?:~|this [a-z]+|[a-z][a-z' ,-]+)$/.test(s) && !/\bexiled with (?:it|them|that [a-z]+|those [a-z]+)$/.test(s)) return { what: 'exiledWithSrc', t22: true };
   // T212: "your speed" (702.179: Game#speed, 0 with no speed)
   if (/^your speed$/.test(s)) return { what: 'speed', t22: true };
   // T212: "the number of attacking Zombies" (Varina: "whenever you attack with one or more Zombies"): the attacking creatures of that
@@ -264,6 +271,9 @@ function family(s) {
   // T22: 'for each card put into your graveyard this way' (Dihada: "put … into your hand and the rest into your graveyard"):
   // the cards the step before it put there (ctx.toGyWay)
   if (/^for each card put into your graveyard this way$/.test(s)) return { what: 'count', count: 'toGyWay', t22: true };
+  if (/^for each card type among those cards$/.test(s)) return { what: 'count', count: 'batchTypes', t22: true };   // T222: a 'one or more cards put into your graveyard from your library' trigger's batch (Polluted Cistern: Game#move _gyBatch)
+  if (/^any number of (?:them|those cards)$/.test(s)) return { what: 'count', count: 'lookedLeft', t22: true };   // T222: "you may put any number of them into your hand" (Search for Blex): up to all the cards looked at still in the library (drawToHand: the chooser may take fewer)
+  if (/^for each card you put into your hand this way$/.test(s)) return { what: 'count', count: 'toHandWay', t22: true };   // T222: the put into your hand before it (effects.js drawToHand ctx.toHandWay; Search for Blex)
   if (/^for each card returned to your hand this way$/.test(s)) return { what: 'count', count: 'handWay', t22: true };   // T203: the bounce before it (ctx.handWay; Paradoxical Outcome)
   if (/^for each card manifested this way$/.test(s)) return { what: 'count', count: 'manifestedWay', t22: true };   // T180: the manifest before it (ctx.manifestedWay; Kozilek, the Broken Reality)
   // T22: 'the greatest power among creature cards put into your graveyard this way' (Discerning Taste): the cards the step
@@ -342,6 +352,7 @@ function readOf(n) {
     { const mf = of.text && /^the number of counters on /i.test(String(of.text).trim()) ? moreFamily(core(of.text)) : null; if (mf && mf.count === 'counters') return Object.assign(mf, { words: of.text }); }   // T47: 'the number of counters on Bebop' filed as a count
     { const pc = of.text && /\bcounters? you have$/i.test(String(of.text).trim()) ? family(core('for each ' + String(of.text).trim().toLowerCase())) : null; if (pc && pc.what === 'pctr') return Object.assign(pc, { words: of.text }); }   // T212: 'experience counter you have' filed as a count (Atreus)
     if (/^that player controls that didn'?t attack this turn$/i.test(String(of.text || '').trim()) && (of.types || []).join() === 'creature') return { what: 'count', count: 'notAttacked', perPlayer: true, words: of.text, t22: true };   // T212: Kratos, filed as a count of creatures
+    if (/^cards? with the same name as that spell$/i.test(String(of.text || '').trim()) && of.zone === 'graveyard') return { what: 'spellSameName', zone: 'graveyard', words: of.text, t22: true };   // T222: Locket of Yesterdays (your graveyard)
     if (/^opponents? who (?:has|have) less life than you$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsLessLife', words: of.text, t22: true };   // T222: Great Unclean One
     if (/^cast this turn from anywhere other than your hand$/i.test(String(of.text || '').trim()) && (of.types || []).join() === 'spell') return { what: 'castLog', notHand: true, words: of.text, t22: true };   // T222: Surge of Brilliance, filed as a count of spells
     if (/^tapped creatures? its controller controls$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'hostCtlTapped', words: of.text, t22: true };   // T212: Observed Stasis (the enchanted creature's controller)

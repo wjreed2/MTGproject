@@ -5429,7 +5429,7 @@ class Game {
     if (COMMAND_MODES.has(mode) && obj.zone === 'command') cost.generic += 2 * (this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts);   // 903.8: per commander
     let cut = 0;
     const pipCut = [];
-    const ctx = { src: null };
+    const ctx = { src: null, spell: obj };   // (T222: the spell whose cost this is: "that spell" / "they" in a reduction's amount)
     // Reductions are read once (read/cost.js, e.rd): scope 'spells' (another permanent's, for the spells it names), 'self'
     // ("this spell costs"), 'affinity' (the keyword below), 'ability' (Game#abilityCut / read/activated.js). An unread one
     // is a gap, never a guess; one that is another way to cast or an ability's (Bolas's Citadel, Training Grounds) is

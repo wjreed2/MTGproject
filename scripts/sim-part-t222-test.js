@@ -177,5 +177,81 @@ row('Amalia Benavides Aguirre with no counters gains life, explores over a Fores
   noGap(H, L);
 });
 
+// -- Geth's Summons: "Return up to one target creature card from your graveyard to the battlefield. Corrupted — For each opponent who has
+//    three or more poison counters as you cast this spell, put up to one target creature card from that player's graveyard onto the
+//    battlefield under your control." --
+row('Geth\'s Summons: d has 3 poison, e has 2: a\'s Giant returns, d\'s Corpse comes to a, e\'s Giant stays', (H, a, d, e, L) => {
+  H.put(a + ':Hill Giant', 'graveyard'); H.put(d + ':Walking Corpse', 'graveyard'); H.put(e + ':Hill Giant', 'graveyard');
+  H.G(d).you.poison = 3; H.G(e).you.poison = 2;
+  H.cast(a + ':Geth\'s Summons');
+  check(L + ': a has the Giant and the Corpse', n(H, a, /Hill Giant/) === 1 && n(H, a, /Walking Corpse/) === 1, H.bf(a));
+  check(L + ': e\'s Giant still in e\'s graveyard', H.z(e, 'graveyard').includes('Hill Giant') && !H.z(d, 'graveyard').includes('Walking Corpse'), [H.z(d, 'graveyard'), H.z(e, 'graveyard')]);
+  check(L + ': nothing on d or e\'s battlefield', n(H, d, /Hill Giant|Walking Corpse/) === 0 && n(H, e, /Hill Giant|Walking Corpse/) === 0);
+  noGap(H, L);
+});
+
+// -- cost reductions about the spell being cast: "Spells you cast cost {1} less to cast for each card with the same name as that spell in
+//    your graveyard." (Locket of Yesterdays); "Spells you cast cost {1} less to cast for each card type they share with cards exiled with
+//    this creature." (Cemetery Prowler) --
+const cost = (H, s, name) => { const g = H.G(s), ob = H.find(s + ':' + name, ['hand']) || H.put(s + ':' + name, 'hand'); return g.spellCost(ob, ob.def.cost || ob.def.manaCost).generic; };
+row('Locket of Yesterdays: two Hill Giants in a\'s graveyard (one in d\'s): a\'s third Giant costs 2 less, Walking Corpse nothing; d pays full', (H, a, d, e, L) => {
+  const g = H.G(a), gs = g.you.library.concat(g.you.hand).filter(o => o.def.name === 'Hill Giant');
+  const c0 = cost(H, a, 'Hill Giant'), cw = cost(H, a, 'Walking Corpse'), cd = cost(H, d, 'Hill Giant');
+  const inHand = H.find(a + ':Hill Giant', ['hand']); for (const o of gs.filter(o => o !== inHand).slice(0, 2)) g.move(o, 'graveyard');
+  H.put(a + ':Locket of Yesterdays'); H.put(d + ':Walking Corpse', 'graveyard');
+  check(L + ': two Giants in a\'s graveyard', H.z(a, 'graveyard').filter(x => x === 'Hill Giant').length === 2, H.z(a, 'graveyard'));
+  check(L + ': a\'s Hill Giant {2} less, Walking Corpse unchanged', cost(H, a, 'Hill Giant') === c0 - 2 && cost(H, a, 'Walking Corpse') === cw, [c0, cost(H, a, 'Hill Giant'), cw, cost(H, a, 'Walking Corpse')]);
+  check(L + ': d\'s Hill Giant unchanged', cost(H, d, 'Hill Giant') === cd);
+  noGap(H, L);
+});
+row('Cemetery Prowler enters and exiles d\'s Hill Giant: a\'s creature spells {1} less, a sorcery not; d\'s creatures not', (H, a, d, e, L) => {
+  const c0 = [cost(H, a, 'Hill Giant'), cost(H, a, 'Divination'), cost(H, d, 'Hill Giant')];
+  H.put(d + ':Hill Giant', 'graveyard'); H.cast(a + ':Cemetery Prowler');
+  check(L + ': d\'s Hill Giant exiled', H.z(d, 'exile').includes('Hill Giant'), [H.z(d, 'exile'), H.z(d, 'graveyard')]);
+  check(L + ': a\'s Hill Giant {1} less, Divination unchanged', cost(H, a, 'Hill Giant') === c0[0] - 1 && cost(H, a, 'Divination') === c0[1], [c0, cost(H, a, 'Hill Giant'), cost(H, a, 'Divination')]);
+  check(L + ': d\'s Hill Giant unchanged', cost(H, d, 'Hill Giant') === c0[2]);
+  noGap(H, L);
+});
+
+// -- The Kenriths' Royal Funeral: "When … enters, exile up to two target legendary creature cards from your graveyard. You draw X cards and
+//    you lose X life, where X is the greatest mana value among cards exiled this way. Legendary spells you cast cost {1} less to cast for
+//    each card exiled with The Kenriths' Royal Funeral." --
+row('The Kenriths\' Royal Funeral exiles Isamaru (1) and Kiki-Jiki (5): a draws 5, loses 5; Kenrith {2} less, Hill Giant not', (H, a, d, e, L) => {
+  const g = H.G(a); H.put(a + ':Isamaru, Hound of Konda', 'graveyard'); H.put(a + ':Kiki-Jiki, Mirror Breaker', 'graveyard');
+  const ct = cost(H, a, 'Kenrith, the Returned King'), cg = cost(H, a, 'Hill Giant'), ctd = cost(H, d, 'Kenrith, the Returned King');
+  H.put(a + ':The Kenriths\' Royal Funeral', 'hand'); const h0 = g.hand ? 0 : g.you.hand.length, l0 = [life(H, a), life(H, d)];
+  H.cast(a + ':The Kenriths\' Royal Funeral');
+  check(L + ': both exiled', H.z(a, 'exile').filter(x => /Isamaru|Kiki-Jiki/.test(x)).length === 2, [H.z(a, 'exile'), H.z(a, 'graveyard')]);
+  check(L + ': drew 5', g.you.hand.length === h0 - 1 + 5, g.you.hand.length - h0 + 1);
+  check(L + ': a lost 5, d nothing', life(H, a) === l0[0] - 5 && life(H, d) === l0[1], H.life());
+  check(L + ': Kenrith {2} less, Hill Giant unchanged, d\'s Kenrith unchanged', cost(H, a, 'Kenrith, the Returned King') === Math.max(0, ct - 2) && cost(H, a, 'Hill Giant') === cg && cost(H, d, 'Kenrith, the Returned King') === ctd, [ct, cost(H, a, 'Kenrith, the Returned King'), cg, cost(H, a, 'Hill Giant')]);
+  noGap(H, L);
+});
+
+// -- Search for Blex: "Look at the top five cards of your library. You may put any number of them into your hand and the rest into your
+//    graveyard. You lose 3 life for each card you put into your hand this way." --
+row('Search for Blex: two of the five into the hand, three into the graveyard: a loses 6', (H, a, d, e, L) => {
+  const g = H.G(a); const ch0 = g.pilot.chooseCards; g.pilot.chooseCards = (gg, c, k, why) => why === 'hand' ? c.slice(0, 2) : ch0.apply(g.pilot, [gg, c, k, why]);
+  H.put(a + ':Blex, Vexing Pest', 'hand'); const h0 = g.you.hand.length, gy0 = g.you.graveyard.length, l0 = [life(H, a), life(H, d)];
+  check(L + ': cast as Search for Blex', !!H.cast(a + ':Blex, Vexing Pest', { mode: 'back' }));
+  check(L + ': two into the hand', g.you.hand.length === h0 - 1 + 2, g.you.hand.length - h0 + 1);
+  check(L + ': three more in the graveyard (and the spell)', g.you.graveyard.length === gy0 + 4, g.you.graveyard.length - gy0);
+  check(L + ': a lost 6, d nothing', life(H, a) === l0[0] - 6 && life(H, d) === l0[1], H.life());
+  noGap(H, L);
+});
+
+// -- Polluted Cistern: "Whenever one or more cards are put into your graveyard from your library, each opponent loses 1 life for each card
+//    type among those cards." (one trigger for the batch, its card types) --
+row('Polluted Cistern: Stitcher\'s Supplier mills Hill Giant, Opt, Sol Ring: three types: d and e lose 3 once; d\'s own mill does nothing', (H, a, d, e, L) => {
+  H.put(a + ':Polluted Cistern'); onTop(H, a, ['Hill Giant', 'Opt', 'Sol Ring']); onTop(H, d, ['Forest', 'Opt', 'Divination']);
+  const l0 = [life(H, a), life(H, d), life(H, e)];
+  H.cast(d + ':Stitcher\'s Supplier');
+  check(L + ': d\'s mill: no loss', life(H, a) === l0[0] && life(H, d) === l0[1] && life(H, e) === l0[2], H.life());
+  H.cast(a + ':Stitcher\'s Supplier');
+  check(L + ': milled the three', ['Hill Giant', 'Opt', 'Sol Ring'].every(x => H.z(a, 'graveyard').includes(x)), H.z(a, 'graveyard'));
+  check(L + ': d and e lost 3, a nothing', life(H, d) === l0[1] - 3 && life(H, e) === l0[2] - 3 && life(H, a) === l0[0], H.life());
+  noGap(H, L);
+});
+
 console.log(`sim-part-t222: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

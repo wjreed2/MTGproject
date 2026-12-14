@@ -819,7 +819,7 @@ function announce(g, list, ctx) {
         // P26b: "for each opponent, … up to one target … that player controls": a target per opponent, chosen now
         if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'lead') { walk(leadSubs(e), depth + 1); continue; }   // P25b
         if (e.op === 'repeat_for_each' && e.rdReflex) break;   // T34: the reflexive trigger's own repeat (The Balrog of Moria): chosen later
-        if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'per_opp') { const tw = g.thatOpp; try { for (const [p, l] of perOppSubs(g, e)) { g.thatOpp = p; walk(l, depth + 1); } } finally { g.thatOpp = tw; } continue; }
+        if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'per_opp') { const tw = g.thatOpp; try { for (const [p, l] of perOppSubs(g, e, ctx)) { g.thatOpp = p; walk(l, depth + 1); } } finally { g.thatOpp = tw; } continue; }
         if (isThatCardBranch(e)) { const c = chooseThatCard(g, e, ctx); if (c) pin(g, ctx, e, [c]); else ctx.announced.add(e); continue; }
         // "If …, [target]": the target is chosen as it is cast all the same (its condition is checked on resolution), except
         // a clause the spell's own cost decides — "if this spell was kicked" — which has no target unless that was paid.
@@ -1945,7 +1945,7 @@ function drawToHand(g, e, ctx, rd) {
     g.note(`    ${h.name} chooses ${picked.map(o => o.def.name).join(', ') || 'nothing'}`);
   } else picked = g.pilot.chooseCards(g, cands, k, 'hand');
   for (const o of picked) g.move(o, 'hand');
-  ctx.last = picked;
+  ctx.last = picked; ctx.toHandWay = picked.filter(o => o.zone === 'hand');   // (T222: "for each card you put into your hand this way")
   ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
   return picked.length > 0;
 }
@@ -6232,7 +6232,7 @@ const OPS = {
       let did = false; const tw = g.thatOpp;
       // T144 rd.chain: the effects after the first are about what it did ("… and that player gains life equal to its power",
       // Luminate Primordial): with no creature of that opponent's exiled, nothing more for that opponent
-      try { for (const [p, list] of perOppSubs(g, e)) { g.thatOpp = p; ctx.parentText = e.text || ctx.parentText;
+      try { for (const [p, list] of perOppSubs(g, e, ctx)) { g.thatOpp = p; ctx.parentText = e.text || ctx.parentText;
         if (rd.chain && !ctx.announcing) { const d0 = run(g, list.slice(0, 1), ctx); did = d0 || did; if (d0) did = run(g, list.slice(1), ctx) || did; }
         else did = run(g, list, ctx) || did; } } finally { g.thatOpp = tw; }
       return did;
@@ -7697,10 +7697,15 @@ function leadSubs(e) {
   Object.defineProperty(e, '_lead', { value: l, enumerable: false });
   return l;
 }
-function perOppSubs(g, e) {
+function perOppSubs(g, e, ctx) {
   const memo = e._perOpp || Object.defineProperty(e, '_perOpp', { value: new Map(), enumerable: false })._perOpp;
   // rd.players 'all' ("for each player, destroy up to one target creature that player controls": Demonic Junker): you too, first
-  const seats = (e.rd && e.rd.players === 'all' && !g.dead ? [{ game: g }] : []).concat(g.livingOpps());
+  let seats = (e.rd && e.rd.players === 'all' && !g.dead ? [{ game: g }] : []).concat(g.livingOpps());
+  // T222 rd.poisonMin (Geth's Summons' corrupted): the opponents with that many poison counters as the spell was cast, fixed when
+  // its targets were chosen (ctx.perOppSeats), else now
+  if (e.rd && e.rd.poisonMin) { const fx = ctx && ctx.perOppSeats && ctx.perOppSeats.get(e);
+    seats = fx ? seats.filter(p => fx.has(p.game)) : seats.filter(p => ((p.game && p.game.you.poison) || 0) >= e.rd.poisonMin);
+    if (ctx && !fx) (ctx.perOppSeats = ctx.perOppSeats || new Map()).set(e, new Set(seats.map(p => p.game))); }
   return seats.map(p => {
     if (!memo.has(p.game)) memo.set(p.game, (e.sub || []).map(x => {
       // (T6: a card in a graveyard is that player's when it is in that player's graveyard: Sepulchral Primordial)
