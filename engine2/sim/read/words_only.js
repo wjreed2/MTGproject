@@ -65,10 +65,38 @@ function sacFodder(a) {
   return !!m && !/\band\b|\bor\b/i.test(m[2]);
 }
 /** Every such gap on a card: [{ part, reason }]. */
+/**
+ * (d) T265: a delayed trigger the ability makes ("When you next cast a creature spell this turn, it gains haste until end of
+ * turn": Summon: Brynhildr; "Until your next turn, whenever …"; "Whenever … this turn, …") whose head the card data dropped:
+ * no effect holds those words (as its condition, its own words or its object's), so the effect after it runs at once, on
+ * whatever it finds, or does nothing, and says nothing. The card lock gives such a card words:condition.
+ */
+const DELAYED = /(?:^|[.:—•]\s*|, )((?:when you next|whenever) [^,.]+? this turn|until (?:end of turn|your next turn|the end of your next turn), whenever [^,.]+?), /g;
+function delayedHeadLost(a) {
+  const at = lc(a && a.text).replace(/\([^)]*\)/g, '').replace(/"[^"]*"/g, '""');
+  if (!/\b(?:when you next|whenever)\b/.test(at)) return null;
+  const held = [];
+  const walk = es => { for (const e of [].concat(es || [])) { if (!e || typeof e !== 'object') continue;
+    for (const x of [e.condition && e.condition.text, e.text, e.target && e.target.object && e.target.object.text, e.granted && e.granted.text, typeof e.ability === 'string' ? e.ability : null]) if (x) held.push(lc(x));
+    for (const k of ['sub', 'then', 'else']) if (e[k]) walk(e[k]); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk(o); } };
+  walk(a.effects);
+  if (a.trigger && a.trigger.condition && a.trigger.condition.text) held.push(lc(a.trigger.condition.text));
+  const all = held.join(' | ');
+  for (const m of at.matchAll(DELAYED)) {
+    const head = m[1].replace(/^until (?:end of turn|your next turn|the end of your next turn), /, '').replace(/ this turn$/, '');
+    // (the head as the condition holds it, with or without its duration and "this turn")
+    if (all.includes(head)) continue;
+    // the clause opens the ability's own trigger ("Whenever a creature attacks this turn" never; a granted ability's words are quoted)
+    if (a.kind === 'triggered' && at.replace(/^[^—]*— /, '').startsWith(m[1])) continue;
+    return { part: 'words:condition', reason: 'delayed trigger "' + m[1] + '" not in the card data: its effect runs without it' };
+  }
+  return null;
+}
 function cardGaps(def) {
   const out = [];
   for (const a of (def && def.abilities) || []) {
     if (!a) continue;
+    { const d = delayedHeadLost(a); if (d) out.push(d); }
     const m = sacManaUnused(a); if (m) out.push(m);
     if (a.kind !== 'static') continue;
     // ((b) taken out (T1, 11 Dec): Game#sources now uses a granted mana ability whose cost sacrifices the permanent itself)
@@ -76,4 +104,4 @@ function cardGaps(def) {
   }
   return out;
 }
-module.exports = { cardGaps, restrictionWordsOnly, grantedSacMana, sacManaUnused, sacFodder };
+module.exports = { cardGaps, delayedHeadLost, restrictionWordsOnly, grantedSacMana, sacManaUnused, sacFodder };

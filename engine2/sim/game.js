@@ -911,10 +911,13 @@ class Game {
     if (em.obj && em.obj.def.triggers.some(r => r.once && r.fired)) return false;   // T16: a "when you next" trigger, used
     const T = this.table, now = T ? T.turnId() : this.turnKey;
     if (em.until === 'eot') return now === em.t0;
+    // T265: "until your next turn": until this player's next turn begins (its own turns are counted by turnSeq; turnKey also
+    // changes on each opponent's turn, so a check made only then saw the emblem alive again after that turn had passed)
+    if (em.until === 'next_turn' && em.s0 != null) return (this.turnSeq || 0) === em.s0;
     return !(now !== em.t0 && (T ? T.active === this : true) && this.turnKey !== em.k0);
   }
   addEmblem(em, statics) {
-    if (em.until) { em.t0 = this.table ? this.table.turnId() : this.turnKey; em.k0 = this.turnKey; }
+    if (em.until) { em.t0 = this.table ? this.table.turnId() : this.turnKey; em.k0 = this.turnKey; em.s0 = this.turnSeq || 0; }
     // a triggered ability (P24: "You get an emblem with 'Whenever you cast a spell, this emblem deals 5 damage to any target'")
     if (em.trigger) {
       const name = 'Emblem (' + (em.from || '') + ')', rec = Object.assign({ emblem: true, idx: 'emblem:' + ((this.emblems || []).length) }, em.trigger, em.bound ? { bound: new Set(em.bound) } : {});
@@ -2891,6 +2894,8 @@ class Game {
       // T216: a token's own trigger (Wildfire Awakener's Elementals: "Whenever this token becomes tapped, …"): the tokens on the
       // battlefield now (not cached: tokens come and go)
       if (h.bf.some(o => o.isToken && o.def && (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === ev))) return true;
+      // T265: a delayed trigger kept as an emblem ("until your next turn, whenever a creature becomes tapped, destroy it": Don't Move)
+      if ((h.emblems || []).some(em => em.obj && em.obj.def && (em.obj.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === ev))) return true;
     }
     return false;
   }
@@ -3228,7 +3233,7 @@ class Game {
         if (rdP) {
           if (rdP.unread) { if (event === tr.event) this.skip(src.def.frontName || src.def.name, 'tap trigger not read: ' + rdP.unread); continue; }
           if (!rdP.hear.includes(event) || !evt.obj) continue;
-          if (!onBf && !((event === 'ltb') && evt.obj === src)) continue;
+          if (!onBf && !src.emblem && !((event === 'ltb') && evt.obj === src)) continue;   // (T265: a delayed trigger kept as an emblem hears it from the command zone)
           if (!TTAP.fits(this, rdP, evt, src, F, event)) continue;
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
@@ -3639,7 +3644,7 @@ class Game {
     const x = this._exertGate(q);
     if (x === false) return null;
     const { src, rec, evt } = x || q;
-    const ctx = { src, evt, trigger: true, abilityText: rec.a.text || '', triggerRec: rec };
+    const ctx = { src: rec.maker || src, evt, trigger: true, abilityText: rec.a.text || '', triggerRec: rec };   // (T265: rec.maker, effects.js turnWhen, 603.7d)
     // T72: "… an opponent controls destroys …, … that opponent …" (Karmic Justice): that opponent is the destroyer (read/trigger_leave.js byOpp)
     if (evt && evt.destroyedBy && rec.a.trigger && rec.a.trigger.rdLeave && rec.a.trigger.rdLeave.byOpp) ctx.evt = Object.assign({}, evt, { opp: this.opps.find(p => p.game === evt.destroyedBy) || evt.opp });
     // P31d: "whenever you discard one or more cards ... that many": the batch's count of that kind, as it is now (the whole batch)
