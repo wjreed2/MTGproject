@@ -4276,7 +4276,7 @@ const OPS = {
     if (rd.form === 'next_cast') { if (ctx.announcing) return false;
       // the delayed cast trigger firing (runList set it up from the data's "When you next cast …" condition, 603.7): that spell
       const sp = ctx.evt && ctx.evt.obj; if (sp && sp.zone === 'stack' && sp.def) { const c = Object.assign({}, sp.castCounters && sp.castCounters.key === g.turnKey ? sp.castCounters.c : {}); c[rd.kind] = (c[rd.kind] || 0) + rd.n; sp.castCounters = { key: g.turnKey, c, src: (ctx.src && ctx.src.def.name) || '' }; g.note(`    ${sp.def.name} will enter with ${rd.n} additional ${rd.kind} counter${rd.n === 1 ? '' : 's'}`); return true; }
-      (g.nextCastCounters = g.nextCastCounters || []).push({ key: g.turnKey, type: rd.spellType, kind: rd.kind, n: rd.n, src: (ctx.src && ctx.src.def.name) || '' }); g.note(`    when ${g.name} next casts a ${rd.spellType} spell this turn, it enters with ${rd.n} additional ${rd.kind} counter${rd.n === 1 ? '' : 's'}`); return true; }
+      (g.nextCastCounters = g.nextCastCounters || []).push({ key: g.turnKey, type: rd.spellType, words: rd.spellWords || null, kind: rd.kind, n: rd.n, src: (ctx.src && ctx.src.def.name) || '' }); g.note(`    when ${g.name} next casts a ${rd.spellWords || rd.spellType} spell this turn, it enters with ${rd.n} additional ${rd.kind} counter${rd.n === 1 ? '' : 's'}`); return true; }
     // Keyword actions whose own code puts the counters (amass / earthbend in runList, incubate in create_token, speed in game.js).
     if (rd.form === 'keyword') return false;
     // Time counters on the card this ability just exiled ("exile it with three time counters on it", "put two time counters on
@@ -6068,8 +6068,9 @@ const OPS = {
     if (rd.form === 'next') {
       if (ctx.announcing) return false;
       const kind = rd.kinds ? (rd.kinds[0] === 'instant' ? 'an ' : 'a ') + rd.kinds.join(' or ') + ' spell' : 'a spell';
-      const text = 'Whenever you cast ' + kind + (rd.mvLe != null ? ' with mana value ' + rd.mvLe + ' or less' : '') + ', copy that spell. You may choose new targets for the copy.';
-      const eff = { op: 'copy_spell', target: { who: 'you' }, text: 'Copy that spell. You may choose new targets for the copy.' };
+      const tm = rd.times === 2 ? ' twice' : rd.times === 3 ? ' three times' : '', cp = rd.times > 1 ? 'copies' : 'copy';   // (T259: "copy it twice")
+      const text = 'Whenever you cast ' + kind + (rd.mvLe != null ? ' with mana value ' + rd.mvLe + ' or less' : '') + ', copy that spell' + tm + '. You may choose new targets for the ' + cp + '.';
+      const eff = { op: 'copy_spell', target: { who: 'you' }, text: 'Copy that spell' + tm + '. You may choose new targets for the ' + cp + '.' };
       const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot', trigger: { a: { kind: 'triggered', trigger: { event: 'cast_spell', subject: { or_self: true }, controller_scope: 'you' }, effects: [eff], text } } }, null);
       em.obj.def.triggers[0].once = true;
       g.note('    the next ' + kind.replace(/^an? /, '') + ' cast this turn is copied');
@@ -7367,8 +7368,8 @@ const OPS = {
         if (rd.amount) { n = F.quantity(g, e.n, ctx, null); if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'turn cost cut amount: ' + String(e.text || '').slice(0, 120)); return false; } }
         // (T201, 107.3: "cost {X} less …, where X is …" fixes X for the rest of the ability: "Exile the top X cards", Commander Liara Portyr)
         if (rd.amount && /\{x\}/i.test(String(e.text || '')) && ctx.x == null) ctx.x = n;
-        (g.turnCuts = g.turnCuts || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, next: rd.next, kind: rd.kind, words: rd.spellWords || null, fromExile: !!rd.fromExile, n, from: cardName(ctx) });
-        g.note(`    ${rd.next ? 'the next ' : ''}${rd.spellWords || rd.kind ? (rd.spellWords || rd.kind) + ' ' : ''}spell${rd.next ? '' : 's'}${rd.fromExile ? ' cast from exile' : ''} cast this turn: {${n}} less`);
+        (g.turnCuts = g.turnCuts || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, next: rd.next, kind: rd.kind, words: rd.spellWords || null, fromExile: !!rd.fromExile, n, free: !!rd.free, from: cardName(ctx) });
+        g.note(`    ${rd.next ? 'the next ' : ''}${rd.spellWords || rd.kind ? (rd.spellWords || rd.kind) + ' ' : ''}spell${rd.next ? '' : 's'}${rd.fromExile ? ' cast from exile' : ''} cast this turn: ${rd.free ? 'without paying its mana cost' : '{' + n + '} less'}`);
         return true;
       } }
     const m = /^you may cast a spell with mana value (\d+) or less from your hand without paying its mana cost\.?$/i.exec(String(e.text || '').trim());
