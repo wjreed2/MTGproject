@@ -964,7 +964,8 @@ function ownAmount(g, r, ctx) {
   }
   // T253: "where X is that creature's power" in a trigger whose ability has no earlier object (no target, nothing removed or made
   // yet): the creature the trigger event is about, as it last existed (One with the Kami's dies trigger)
-  const thatEvt = r.what === 'stat' && r.of === 'that' && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.def && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && !(ctx.picked && ctx.picked.size);
+  const thatEvt = r.what === 'stat' && r.of === 'that' && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.def && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && !(ctx.picked && ctx.picked.size)
+    && !ctx.sacrificed && !(ctx.sacrificedAll && ctx.sacrificedAll.length) && !ctx.discarded && !ctx.exiled && !ctx.exiledWay && !ctx.milled && !ctx.revealed;   // T297: the ability's own object (a sacrifice / discard, even of nothing) is "that creature", not the event's
   if (r.what === 'stat' && (['died', 'exiledWay', 'thatPerm'].includes(r.of) || thatEvt)) {
     let o = null;
     if (r.of === 'died' || thatEvt) o = ctx && ctx.evt && ctx.evt.obj;
@@ -1075,7 +1076,10 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'colours') {
     let o = null;
     if (r.of === 'castSpell') o = ctx && ctx.evt && ctx.evt.obj;
-    else { o = ctx && (ctx.removed || (ctx.removedAll && ctx.removedAll[ctx.removedAll.length - 1]) || (ctx.last && ctx.last[0])); if (!o && ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || [])[0]; if (x && x.def) { o = x; break; } } }
+    else { o = ctx && (ctx.removed || (ctx.removedAll && ctx.removedAll[ctx.removedAll.length - 1]) || (ctx.last && ctx.last[0])); if (!o && ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || [])[0]; if (x && x.def) { o = x; break; } }
+      // T267 (moved here by T297): "+1/+1 for each of its colors" in a static or a pump (Knight of New Alara, Might of the Nephilim):
+      // with nothing taken before it, the creature it is about (ctx.obj; Game#recolor rewrites o.def, never chars())
+      if (!o && ctx && ctx.obj && ctx.obj.def) o = ctx.obj; }
     if (!o || !o.def) return null;
     return new Set((o.def.colors || []).filter(c => 'WUBRG'.includes(c))).size;
   }
@@ -1294,7 +1298,7 @@ function quantity0(g, n, ctx, dflt) {
   if (n.kind === 'count') {
     const of = n.of || {};
     // T267: 'its colors' filed as a count (Civic Saber, Blessing of the Nephilim: "+1/+0 for each of its colors"): as the formula above
-    if (/^its colou?rs$/i.test(String(of.text || '').trim()) && Object.keys(of).length === 1) { const o = ctx && ctx.obj; return o ? (o.def.colors || []).length : null; }   // (Game#recolor rewrites o.def; never chars(), which a static is counted inside)
+    if (/^its colou?rs$/i.test(String(of.text || '').trim()) && Object.keys(of).length === 1 && ctx && ctx.obj) return (ctx.obj.def.colors || []).length;   // T297: no ctx.obj (a spell's destroyed creature, Breathe Your Last): the older readings below   // (Game#recolor rewrites o.def; never chars(), which a static is counted inside)
     // T133: "+1/+0 for each experience counter you have" (Minthara) filed as a count whose only words are the player's counters
     // (F.matches had no reading: a gap and 0): the player's own counters, as the "for each" wording above reads them
     { const pc = Object.keys(of).length === 1 && /^(experience|energy) counters? you have$/.exec(String(of.text || '').trim()); if (pc) return ((g.you.pcounters || {})[pc[1]]) || 0; }
@@ -1373,9 +1377,6 @@ function quantity0(g, n, ctx, dflt) {
   { const hm = /^half the number of ([a-z]+?)s? you control, rounded (down|up)$/.exec(f.trim()); if (hm) { const w = hm[1], k = g.bf.filter(o => o.def.subLc.includes(w) || (w === 'creature' && g.isCreature(o)) || o.def.types.has(w)).length; return hm[2] === 'down' ? Math.floor(k / 2) : Math.ceil(k / 2); } }
   if (/^(?:draw a card )?for each opponent who controls fewer creatures than you$/.test(f.trim())) { const mine = g.bf.filter(o => g.isCreature(o)).length; return g.table ? g.livingOpps().filter(p => p.game && p.game.bf.filter(o => p.game.isCreature(o)).length < mine).length : 0; }
   // Moraug: "+1/+0 for each time it has attacked this turn" — the creature being pumped.
-  // T267: "+1/+1 for each of its colors" (Knight of New Alara, Might of the Nephilim): the colours of the creature it is about
-  // (a static's ctx.obj, Game#_chars); none named, no reading
-  if (/^for each of its colou?rs$/.test(f.trim())) { const o = ctx && ctx.obj; return o ? (o.def.colors || []).length : null; }   // (Game#recolor rewrites o.def; never chars(), which a static is counted inside)
   if (/for each time it has attacked this turn$/.test(f.trim())) { const o = (ctx && ctx.obj) || null; return o ? (o.attackedKey === g.turnKey ? o.attacksTurn || 0 : 0) : 0; }
   // Tarmogoyf, Nighthawk Scavenger: the card types among the cards in every / each opponent's graveyard
   { const tm = /card types among cards in (all|your opponents'?) graveyards/.exec(f); if (tm) { const gs = (g.table ? g.table.games : [g]).filter(h => tm[1] === 'all' || h !== g); return new Set(gs.flatMap(h => h.you.graveyard).flatMap(o => [...o.def.types])).size; } }
@@ -1530,7 +1531,7 @@ function quantity0(g, n, ctx, dflt) {
     // "Sacrifice another creature: Draw X cards, where X is that creature's power" (Shadowheart), "you may sacrifice another
     // creature. If you do, … X is that creature's power" (Disciple of Freyalise): the one sacrificed, as it last existed.
     if ((q = /^(?:equal to )?that creature'?s (power|toughness)$/.exec(ft)) && ctx && ctx.sacrificed && ctx.sacrificed.zone !== 'battlefield') { const o = ctx.sacrificed; return Math.max(0, q[1] === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower || 0) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness || 0)); }
-    if ((q = /^(?:equal to )?that creature'?s (power|toughness)$/.exec(ft)) && evt && evt.obj) { const o = evt.obj, h = o.home || (o.oppOwned ? null : g); const ch = h && o.zone === 'battlefield' ? h.chars(o) : { power: o.def.basePower || 0, toughness: o.def.baseToughness || 0 }; return Math.max(0, ch[q[1]]); }
+    if ((q = /^(?:equal to )?that creature'?s (power|toughness)$/.exec(ft)) && evt && evt.obj) { const o = evt.obj, h = o.home || (o.oppOwned ? null : g); const ch = h && o.zone === 'battlefield' ? h.chars(o) : { power: o.lastPower != null ? o.lastPower : o.def.basePower || 0, toughness: o.lastToughness != null ? o.lastToughness : o.def.baseToughness || 0 }; return Math.max(0, ch[q[1]]); }   // T261 (via T297): off the battlefield, as it last existed (608.2h)
     if (/^the number of cards put into (their|your) graveyard from anywhere this turn$/.test(ft)) { const h = /their/.test(ft) && g.thatOpp && g.thatOpp.game ? g.thatOpp.game : g; return h.gyInKey === h.turnKey ? h.gyInTurn || 0 : 0; }
     if (/^for each poison counter (its controller has|your opponents have|that player has)$/.test(ft)) return g.livingOpps().reduce((k, o) => k + (o.poison || 0), 0);
     if ((q = /^(\d+) plus the number of cards named ([a-z' ,-]+) in your graveyard$/.exec(ft))) return +q[1] + g.you.graveyard.filter(o => lc(o.def.name) === q[2].trim()).length;
