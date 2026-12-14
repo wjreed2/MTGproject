@@ -38,6 +38,7 @@ function core(w) {
     const s0 = s;
     s = s.replace(/^x (plus|minus) (\d+|one|two|three|four|five), where x is (.+)$/, '$3 $1 $2')   /* T212: 'X plus 2, where X is …' (Invasion of Tarkir) */.replace(/^x,? (?:where x is |x is )/, '').replace(/^x, (?=the |for each )/, '').replace(/^where x is /, '').replace(/^x is /, '')
       .replace(/^\{\d+\} less to cast (?=for each )/, '').replace(/^\{\d+\} less (?=for each )/, '').replace(/^\{1\} (?=for each )/, '')   /* T223: '{1} for each experience counter you have' (Mizzix: the data cuts 'less to cast') */   /* T212: '{1} less for each …' (Fast Forward) */   // P35b: a cost reduction's "{1} less to cast for each …" (the reduction's own per)
+      .replace(/^an amount of (?:\{[a-z0-9/]+\})+ equal to /, '')   /* T263: 'an amount of {B} equal to the sacrificed artifact's mana value' (Priest of Yawgmoth) */
       .replace(/^(?:damage|life|counters?|cards?) equal to /, '').replace(/^equal to /, '').replace(/^a number of [a-z +/-]+? equal to /, '');
     if (s === s0) break;
   }
@@ -67,6 +68,11 @@ function unwrap(s) {
     // count and lost the number (3 plus 2 artifacts was 2)
     if ((m = /^(\d+|one|two|three|four|five|six|seven|eight|nine|ten) plus (?!an? )(.+)$/.exec(s)) && !/\bplus\b/.test(m[2])) { f.plus += num(m[1]); s = m[2]; continue; }
     if ((m = /^(two|three|four|five|\d+) [+-]\d+\/[+-]\d+ counters (for each [a-z][a-z' -]*? votes?|for each creature that convoked (?:it|this spell))$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // (T213: Ancient Imperiosaur)   // T69: 'two +1/+1 counters for each sprout vote' (Orchard Elemental)
+    // T263: "Add {B}, then add an additional {B} for each charge counter removed this way" (the Mana Batteries): the data keeps one
+    // add_mana whose words are the second clause; the first {B} is the 1 more
+    if ((m = /^an additional \{[wubrgc]\} (for each (?:[a-z+/0-9-]+ )?counters? removed this way)$/.exec(s))) { f.plus += 1; s = m[1]; continue; }
+    // T263: "three mana of the chosen color for each artifact sacrificed this way" (Radiant Lotus): N per thing counted
+    if ((m = /^(two|three|four|five|\d+) mana(?: of [a-z ]+?)? (for each [a-z]+ (?:sacrificed|destroyed|exiled) this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     if ((m = /^(?:a|one) card (for each .+)$/.exec(s))) { s = m[1]; continue; }   // T6: 'a card for each card type among cards discarded this way' (Kefka): one card per thing counted   // P35e: '1 plus the sacrificed creature's mana value'
     if ((m = /^(two|three|four|five|\d+) cards (for each (?:opponent|player)s? who controls? .+)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // T212: 'two cards for each opponent who controls fewer creatures than you' (Birth of the Imperium)   // T6: 'a card for each card type among cards discarded this way' (Kefka): one card per thing counted   // P35e: '1 plus the sacrificed creature's mana value'
     if ((m = /^(.+?) (plus|minus) (\d+|one|two|three|four|five)$/.exec(s))) { f.plus += (m[2] === 'minus' ? -1 : 1) * num(m[3]); s = m[1]; continue; }
@@ -83,6 +89,7 @@ const WHO = [
   [/^that (?:creature|permanent|card|token)'?s?$/, 'that'], [/^that spell'?s?$/, 'spell'],
   [/^the sacrificed (?:creature|permanent|artifact|enchantment|land)'?s?$/, 'sacrificed'], [/^the (?:exiled|revealed|milled|returned|chosen) card'?s?$/, 'card'], [/^the card'?s$/, 'card'],   // (T255: "the card's mana value", Ruin Raider)
   [/^the discarded card'?s?$/, 'discarded'], [/^the amassed army'?s?$/, 'amassed'],   // T85: the Army the amass before it put counters on (ctx.amassed)
+  [/^the exiled (?:creature|artifact|permanent)'?s?$/, 'exiledWay'],   // T263: 'the exiled creature's mana value' (Food Chain: the cost's exile, ctx.exiledWay); (T298: T263 had put the T85 'amassed' entry inside this comment: Surrounded by Orcs milled 0)
   [/^(?:enchanted|equipped) creature'?s?$/, 'host'], [/^target creature'?s?$/, 'target'],
 ];
 const whoOf = w => { for (const [re, k] of WHO) if (re.test(w)) return k; return null; };
@@ -510,7 +517,7 @@ function readOf(n) {
 // controller of the creature the ability targets, else of the event's). Wrapped as usual ("2 life for each …", "… minus 4"),
 // and "N minus <count>" (The Rack: 3 minus the cards in their hand, never below 0, 107.1b).
 const PP_COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
-const PP_WORDS = new Set(['basic', 'nonbasic', 'legendary', 'nonlegendary', 'nontoken', 'token', 'tapped', 'untapped', 'attacking', 'creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'permanent', 'battle', 'nonland', 'noncreature', 'nonartifact', 'nonenchantment', 'instant', 'sorcery']);
+const PP_WORDS = new Set(['monocolored', 'basic', 'nonbasic', 'legendary', 'nonlegendary', 'nontoken', 'token', 'tapped', 'untapped', 'attacking', 'creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'permanent', 'battle', 'nonland', 'noncreature', 'nonartifact', 'nonenchantment', 'instant', 'sorcery']);
 let PP_SUBS = null;
 const PP_KW = /\s+with (flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect|hexproof|indestructible)$/;
 function ppNoun(w) {
@@ -676,7 +683,7 @@ function read(n) {
 }
 
 // "among" groups quantity counts: "[other] <types or subtypes, and/or> you control"
-const AMONG = /^(?:other )?[a-z ,/-]+? you control$/;
+const AMONG = /^(?:other )?[a-z ,/-]+? you control(?: that entered (?:the battlefield )?this turn)?$/;   // (T263: 'that entered this turn', Alena: filter.js keeps those whose enteredTid is this turn's)
 
 const lockOf = kind => (kind === 'static' ? 'continuous' : 'resolve');
 

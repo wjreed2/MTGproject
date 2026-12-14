@@ -4906,7 +4906,18 @@ const OPS = {
     // T122: the mana keeps its spending restriction ("Spend this mana only to cast spells", Klauth; "This mana can't be spent to
     // cast nonartifact spells", Karn, Legacy Reforged) and whether a snow permanent made it (107.4h) in the pool (mana.js tagUnit)
     { const rec = poolRec(g, e, ctx); if (rec) for (let i = 0; i < units.length; i++) units[i] = tagUnit(units[i], rec); if (rec && rec.only && ctx) ctx.manaOnly = true; }
-    for (const u of units) g.you.pool.push(u);
+    // T263: "Target player adds three mana …" (Radiant Lotus: not a mana ability, it targets, 605.1a): the player chosen as it went on
+    // the stack (ctx.tpPick), still a legal target, gets it; before, it went to the controller's pool whoever was targeted
+    let to = g;
+    // (only when the words say that player adds it: "for each card in target opponent's hand" (Rousing Refrain) only counts theirs)
+    const addsWords = String((ctx && (ctx.abilityText || (ctx.ability && ctx.ability.text))) || e.text || (ctx && ctx.src && ctx.src.def && ctx.src.def.text) || '');
+    if (playerWho(e) && g.table && /\btarget (?:player|opponent) adds\b/i.test(addsWords)) {
+      const p = chosenPlayer(g, e, ctx);
+      to = p && playerLegal(g, p, ctx && ctx.src) ? (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null) : null;
+      if (!to) { g.note('    the target player is gone or no longer a legal target: no mana'); return false; }
+      if (to !== g) { g.note(`    ${to.name} adds ${units.map(u => '{' + String(u) + '}').join('')}`); to.dirty(); }
+    }
+    for (const u of units) to.you.pool.push(u);
     // T115: "if you haven't added mana with this ability this turn" (Carpet of Flowers; filter.js 'ability_mana_none'): which
     // ability of this object added mana, on which turn
     { const at = ctx && (ctx.abilityText || (ctx.ability && ctx.ability.text)); if (units.length && ctx && ctx.src && at) (ctx.src.manaAddedBy = ctx.src.manaAddedBy || {})[at] = g.table ? g.table.turnId() : g.turnKey; }
