@@ -967,7 +967,7 @@ function ownAmount(g, r, ctx) {
   // T253: "where X is that creature's power" in a trigger whose ability has no earlier object (no target, nothing removed or made
   // yet): the creature the trigger event is about, as it last existed (One with the Kami's dies trigger)
   const thatEvt = r.what === 'stat' && r.of === 'that' && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.def && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && !(ctx.picked && ctx.picked.size)
-    && !ctx.sacrificed && !(ctx.sacrificedAll && ctx.sacrificedAll.length) && !ctx.discarded && !ctx.exiled && !ctx.exiledWay && !ctx.milled && !ctx.revealed;   // T297: the ability's own object (a sacrifice / discard, even of nothing) is "that creature", not the event's
+    && !ctx.sacrificed && !ctx.sacrificedAll && !ctx.discarded && !ctx.exiled && !ctx.exiledWay && !ctx.milled && !ctx.revealed;   // T297: the ability's own object (a sacrifice / discard, even of nothing) is "that creature", not the event's
   if (r.what === 'stat' && (['died', 'exiledWay', 'thatPerm'].includes(r.of) || thatEvt)) {
     let o = null;
     if (r.of === 'died' || thatEvt) o = ctx && ctx.evt && ctx.evt.obj;
@@ -1163,6 +1163,8 @@ function ownAmount(g, r, ctx) {
     const L = (src && src.castCreatures) || [], vals = L.map(x => x[r.stat]).filter(x => x != null);
     return r.agg === 'total' ? vals.reduce((a, b) => a + Math.max(0, b), 0) : vals.length ? (r.agg === 'least' ? Math.min(...vals) : Math.max(0, ...vals)) : 0;
   }
+  // T303 (read/amount.js tpAmong): "among creatures they control": the player the effect is about (ctx.tpNow); none: no value
+  if (r.what === 'among' && r.tpAmong) { const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : null; if (!h) return p && p.opp ? 0 : null; g = h; }
   if (r.what === 'among' && require('./read/amount').AMONG.test(r.among)) {
     const m = /^(other )?(.+?) you control$/.exec(r.among); const objs = phraseObjs(g, m[2], src);
     if (!objs) return undefined;                                         // words the phrase reader does not know: the older branches ("non-Human creatures")
@@ -1472,6 +1474,10 @@ function quantity0(g, n, ctx, dflt) {
   if (/^(equal to )?its power$/.test(f.trim()) && ctx && ctx.costTapped && ctx.costTapped.length && !(src && g.isCreature(src))) {
     return ctx.costTapped.reduce((n, t) => n + (t.obj.zone === 'battlefield' && g.isCreature(t.obj) ? Math.max(0, g.chars(t.obj).power) : t.power), 0);
   }
+  // T303 (Disciple of Bolas: "sacrifice another creature. You gain X life and draw X cards, where X is that creature's power"): the
+  // sacrifice before it found nothing to sacrifice (effects.js sets ctx.sacrificedAll []): there is no "that creature", X is 0 (was
+  // the source's own power)
+  if (/^(?:x,? (?:where x is )?)?(?:equal to )?that creature'?s (?:power|toughness)$/.test(f.trim()) && ctx && Array.isArray(ctx.sacrificedAll) && !ctx.sacrificedAll.length && !ctx.sacrificed && !(ctx.evt && ctx.evt.obj && ctx.evt.obj !== src)) return 0;
   if (src && /(\bits|'s|this creature'?s?|~'s) power\b/.test(f) && !/greatest|total|equipped|enchanted|sacrificed|target/.test(f) && !(/\bthat creature'?s\b/.test(f) && ctx && ctx.sacrificed && ctx.sacrificed.zone !== 'battlefield') && !(/\bthat creature'?s\b/.test(f) && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj !== src && ctx.evt.obj.def)) return Math.max(0, g.chars(src).power);   // (T220: "that creature's power" of a trigger about another creature is that creature's, below: Belligerent Yearling)
   if (/number of creatures you control/.test(f)) return g.bf.filter(o => o.def.isCreature).length;
   if (/number of lands you control/.test(f)) return g.landCount();
@@ -1552,6 +1558,12 @@ function quantity0(g, n, ctx, dflt) {
     if (/^for each time (?:it'?s|it has|your commander has|they'?ve) been cast from the command zone this game$/.test(ft)) return g.you.commanderCasts || 0;
     // "…gets +1/+1 for each other creature you control with the same name as that creature" (Mirror Box): about the creature pumped.
     if (/^for each other creature you control with the same name as that creature$/.test(ft)) { const o = ctx && ctx.obj; return o ? g.bf.filter(x => x !== o && g.isCreature(x) && x.def.name === o.def.name).length : 0; }
+    // T303 (read/pump.js nOnObj: Coat of Arms, Alpha Status, Stoneforge Masterwork): "for each other creature [on the battlefield /
+    // you control] that shares a creature type with this creature": src is the creature the static pumps (702.73a changeling)
+    { const sm = /^for each other creatures?( on the battlefield| you control)? that shares a creature type with this creature$/.exec(ft);
+      if (sm) { const ss = src ? subsOf(src.home || g, src) : []; if (!src || !ss.length) return 0;
+        const pool = / you control/.test(sm[1] || '') ? (src.home || g).bf : (src.home || g).bf.concat((src.home || g).foreignBf());
+        return pool.filter(x => x !== src && (x.home || g).isCreature(x) && (() => { const xs = subsOf(x.home || g, x); return !!xs.length && (!!x.def.changeling || !!src.def.changeling || xs.some(t => ss.includes(t))); })()).length; } }
     // "for each flip you won" (Crazed Firecat, Mirror March): the wins of the coin flip just made (flipCoins keeps them)
     if (/^(?:for each|the number of) flips? you won$/.test(ft) && ctx && ctx.coin) return ctx.coin.w;
     if (/^the result of a d20 roll$/.test(ft)) return 1 + Math.floor(g.rng() * 20);

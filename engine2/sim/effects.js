@@ -3948,6 +3948,7 @@ const OPS = {
     if (rd.covered) return false;
     if (rd.double) return doublePT(g, e, ctx, rd);
     if (rd.crewBonus) return false;                                                     // a static rule (Game#crewPower), nothing to do here
+    if (rd.plural && e.target && e.target.object && !e.target.object.all) e = Object.assign({}, e, { target: Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { all: true }) }) });   // T303: read/pump.js plural
     // Switching (613.4d) and colour changes (613.1e): on the creature(s) it names, for the duration.
     if (rd.switch || rd.colour) {
       // "Switch target creature's power and toughness": any creature on the table (115.1), the opponents' too (a 0/2 switched
@@ -8625,6 +8626,9 @@ function exilePermanents(g, e, ctx, rd, f) {
   return did;
 }
 
+/** T303: "… Then create that many …" right after a step that moved a group (Vengeful Regrowth's return, Day of the Dragons'
+ *  exile all): the next step's "that many" is how many this step moved (ctx.amount); only when the next step says so. */
+function thatManyNext(ctx, n) { if (ctx && ctx.next && ctx.next.n && /^(?:up to )?that many$/i.test(String(ctx.next.n.formula || '').trim())) ctx.amount = n; }
 function removal(g, e, ctx, act) {
   let f = e.target && e.target.object;
   if (e.zone_from && e.zone_from !== 'battlefield') return false;
@@ -8724,6 +8728,7 @@ function removal(g, e, ctx, act) {
     { const LB = T || g, own = !LB.lookBack; if (own) LB.lookBack = [];       // destroyed at the same time: each sees the others go (603.10a)
       try { for (const o of victims) act(o, g.ownerOf(o)); } finally { if (own) LB.lookBack = null; } }
     ctx.removedAll = (ctx.removedAll || []).concat(victims.filter(o => o.zone !== 'battlefield'));
+    thatManyNext(ctx, victims.filter(o => o.zone !== 'battlefield').length);
     g.sba(); if (T) T.settle();
     return true;
   }
@@ -8746,6 +8751,7 @@ function removal(g, e, ctx, act) {
     { const LB = T || g, own = !LB.lookBack && e.op === 'destroy'; if (own) LB.lookBack = [];          // destroyed at the same time: each sees the others go (603.10a)
       try { for (const o of victims) act(o, g.ownerOf(o)); } finally { if (own) LB.lookBack = null; } }
     ctx.removedAll = (ctx.removedAll || []).concat(victims.filter(o => o.zone !== 'battlefield'));     // "…for each permanent destroyed this way"
+    thatManyNext(ctx, victims.filter(o => o.zone !== 'battlefield').length);
     g.sba(); if (T) T.settle();
     return victims.length > 0;
   }
@@ -10074,6 +10080,8 @@ function gyReturn(g, e, ctx) {
     ctx.enteredWith = { e: ctx.next, objs: on, kind: rd.thenCounters };
   }
   if (rd.to === 'battlefield') for (const o of ctx.last) if (o && ctx.src) o.raisedBy = ctx.src;   // "that creature" of the Aura that raised it (Necromancy)
+  // T303 (Vengeful Regrowth: "Return up to three target land cards … Create that many …"): the step after counts the cards returned
+  thatManyNext(ctx, ctx.last.length);
   if (ctx.last.length) g.note(`    return ${ctx.last.map(o => o.def.name).join(', ')} → ${where}${rd.tapped ? ' tapped' : ''}${rd.to === 'battlefield' && rd.control !== 'owner' && ctx.last.some(o => o.borrowed || o.stolen) ? ' under ' + g.name + "'s control" : ''}`);
   return ctx.last.length > 0;
 }
@@ -11313,7 +11321,9 @@ function dmgPlayerRef(g, e, rd, ctx) {
       if (g.thatOpp && !g.thatOpp.dead) return { opp: g.thatOpp };
       return null;
     }
-    case 'evt_ctl': { const o = ev.obj; if (o && o.home) return pickOf(g, o.home); if (o && o.oppOwned && o.opp) return { opp: o.opp }; const t = thatOppOf(g, ctx); return t ? { opp: t } : ev.controller === 'you' ? { self: true } : null; }
+    // T303 (Unlicensed Disintegration: "Destroy target creature. If you control an artifact, ~ deals 3 damage to that creature's
+    // controller"): no event object (a spell): the controller of what the step before destroyed / exiled (ctx.thatController)
+    case 'evt_ctl': { const o = ev.obj; if (o && o.home) return pickOf(g, o.home); if (!o && ctx.thatController && ctx.thatController.you) return pickOf(g, ctx.thatController); if (o && o.oppOwned && o.opp) return { opp: o.opp }; const t = thatOppOf(g, ctx); return t ? { opp: t } : ev.controller === 'you' ? { self: true } : null; }
     // aim_ctl in a delayed trigger (Searing Blood: "when that creature dies this turn"): that creature's controller
     case 'aim_ctl': { const p = rd.after && ctx.picked && ctx.picked.get(rd.after); const o = (p && p[0]) || (ctx.evt && ctx.evt.obj); return o && o.home ? pickOf(g, o.home) : null; }
     case 'host_ctl': { const h = src && src.attachedTo; return h && h.home ? pickOf(g, h.home) : null; }
