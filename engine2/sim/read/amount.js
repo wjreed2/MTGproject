@@ -464,6 +464,11 @@ function ppFamily(s) {
     const nn = ppNoun(m[1] + ' ' + m[2]); if (!nn || !nn.kw) return null;
     return { what: 'count', count: 'pp', zone: 'battlefield', who: 'you', noun: m[1] + ' ' + m[2], nn };
   }
+  // T220: 'permanents you control that are Spirits and/or enchantments' (Katilda): the alternatives are the noun
+  if ((m = /^(?:for each|the number of) permanents you control that are ([a-z ,/]+)$/.exec(s))) {
+    const nn = ppNoun(m[1]); if (!nn || !nn.alts) return null;
+    return { what: 'count', count: 'pp', zone: 'battlefield', who: 'you', noun: m[1], nn };
+  }
   // '<kind> cards in your graveyard / hand' (Combustion Technique's Lesson cards): quantity's older branch counted every card there
   // 'other <noun> you control' (Boss's Chauffeur: the older branch counted the entering creature itself)
   if ((m = /^(?:for each|the number of) other (.+?) you control$/.exec(s))) {

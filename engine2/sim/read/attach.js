@@ -64,10 +64,16 @@ function readWords(s, def, a) {
   // its own as it resolves (pilot.chooseWearers, anyNumber); the host is a target (kind creature | permanent | permanent or
   // player) or the trigger's own object. A player can wear only an Aura that enchants players; one that can't go there stays
   // (701.3b). form 'any_to': wKinds, host 'target' | 'self' | 'it' | 'that', kind, whose
-  if ((m = /^attach any number of (auras and equipment|equipment and auras|auras|equipment) you control to (?:target (creature|permanent|permanent or player)( you control)?|(it|that creature|~|this creature))$/.exec(s))) {
-    const host = m[4] ? (m[4] === 'that creature' ? 'that' : m[4] === 'it' ? 'it' : 'self') : 'target';
-    if (host !== 'target' && !(a && a.kind === 'triggered')) return null;   // (a spell's "it" is a chosen object no field holds: Armed and Armored)
-    return { form: 'any_to', wKinds: m[1].replace(/s\b/g, '').split(' and '), host, kind: m[2] ? m[2].replace(/ /g, '_') : 'creature', whose: m[3] ? 'you' : 'any', may };
+  // T220: "attach all Equipment you control to ~" (Balan): every one that can go there, nobody chooses (all). The card itself
+  // ("~", "this creature") is a host for any kind of ability; a spell's "it" only when the spell's one earlier target is that
+  // creature ("Target creature gets +2/+2 … you may attach any number of Equipment you control to it": Battlefield
+  // Improvisation, host 'it' = ctx.last); "Choose a Dwarf you control. … to it" (Armed and Armored) stays unread
+  if ((m = /^attach (any number of|all) (auras and equipment|equipment and auras|auras|equipment) you control to (?:target (creature|permanent|permanent or player)( you control)?|(it|that creature|~|this creature))$/.exec(s))) {
+    const host = m[5] ? (m[5] === 'that creature' ? 'that' : m[5] === 'it' ? 'it' : 'self') : 'target';
+    const aText = lc(a && a.text);
+    const spellIt = host === 'it' && /^target creature\b/.test(aText) && !/\bchoose\b/.test(aText) && (aText.match(/\btarget\b/g) || []).length === 1;
+    if (host !== 'target' && host !== 'self' && !(a && a.kind === 'triggered') && !spellIt) return null;   // (a spell's "it" is a chosen object no field holds: Armed and Armored)
+    return Object.assign({ form: 'any_to', wKinds: m[2].replace(/s\b/g, '').split(' and '), host, kind: m[3] ? m[3].replace(/ /g, '_') : 'creature', whose: m[4] ? 'you' : 'any', may }, m[1] === 'all' ? { all: true } : {}, spellIt ? { spellIt: true } : {});
   }
   // P25c, the general form of it: the wearers are targets ("[up to one | any number of] target Equipment / Aura / Aura or
   // Equipment [you control]"), the host a target ("target [attacking] creature [you control]") or named ("it", "that
@@ -76,14 +82,19 @@ function readWords(s, def, a) {
   // number), upToW; host 'target' (whose, hq qualifier) | 'self' | 'that' | 'it'
   // T65: "target Aura or Equipment attached to a creature you control" (Halvar, God of Battle): a wearer of anyone's, on a
   // creature of yours (wOn 'your_creature')
-  if ((m = /^attach (up to one |any number of )?target (equipment|aura|aura or equipment)( you control| attached to a creature you control)? to (?:(up to one )?target (attacking )?creature( you control)?|(it|that creature|~|this creature|him|her))$/.exec(s))) {
-    const host = m[7] ? (m[7] === 'that creature' ? 'that' : m[7] === 'it' ? 'it' : 'self') : 'target';
+  // T220: the target creature may be named by its creature type ("to target Rebel you control": Barret): hostSub
+  if ((m = /^attach (up to one |any number of )?target (equipment|aura|aura or equipment)( you control| attached to a creature you control)? to (?:(up to one )?target (attacking )?([a-z]+)( you control)?|(it|that creature|~|this creature|him|her))$/.exec(s))) {
+    const hostSub = m[6] && m[6] !== 'creature' ? m[6] : null;
+    if (hostSub && !require('./filter').isSub(hostSub)) return null;
+    const host = m[8] ? (m[8] === 'that creature' ? 'that' : m[8] === 'it' ? 'it' : 'self') : 'target';
     const on = m[3] === ' attached to a creature you control';
-    return { form: 'equip_to', wKinds: m[2].split(' or '), wWhose: m[3] && !on ? 'you' : 'any', wOn: on ? 'your_creature' : null, wN: m[1] === 'any number of ' ? Infinity : 1, upToW: !!m[1], host, upTo: !!m[4], whose: m[6] ? 'you' : 'any', hq: m[5] ? 'attacking' : null, may, gen: true };
+    return Object.assign({ form: 'equip_to', wKinds: m[2].split(' or '), wWhose: m[3] && !on ? 'you' : 'any', wOn: on ? 'your_creature' : null, wN: m[1] === 'any number of ' ? Infinity : 1, upToW: !!m[1], host, upTo: !!m[4], whose: m[7] ? 'you' : 'any', hq: m[5] ? 'attacking' : null, may, gen: true }, hostSub ? { hostSub } : {});
   }
   // "you may attach an Equipment you control to it" (Nahiri, the Lithomancer; Goldwardens' Gambit): no target; the creature
   // the ability made or named (form 'eq_to_host')
   if (/^attach an equipment you control to (?:it|that creature|the token)$/.test(s)) return { form: 'eq_to_host', host: 'it', may };
+  // T220: "then you may attach an Equipment you control to ~" (Yuffie): onto the card itself
+  if (/^attach an equipment you control to (?:~|this creature)$/.test(s)) return { form: 'eq_to_host', host: 'self', may };
   // a curse that moves on: "attach this Aura to another one of your opponents chosen at random" (Maddening Hex)
   if (/^attach this aura to another one of your opponents chosen at random$/.test(s)) return { form: 'player_random', wearer: 'self', may };
   // "attach [it / this Equipment] to target creature [you control]"

@@ -47,6 +47,10 @@ function compileEffect(c) {
   // T216: "target attacking creature gains flying until end of turn" (Gwaihir's Bird): the card data's own shape for the words
   if ((m = /^target (attacking |blocking )?creature gains (flying|first strike|double strike|deathtouch|lifelink|vigilance|trample|haste|menace|indestructible|hexproof) until end of turn$/.exec(c)))
     return { op: 'grant_keyword', keyword: m[2][0].toUpperCase() + m[2].slice(1), duration: 'eot', target: { who: 'any', object: Object.assign({ types: ['creature'] }, m[1] ? { text: m[1].trim() + ' creature' } : {}), n_targets: 1 }, text: c + '.' };
+  // T220: "gain control of target artifact that player controls" (Wake the Dragon's Dragon, after its combat damage to a player):
+  // read/gain_control.js reads the words (whose 'that': the damaged player)
+  if ((m = /^gain control of target (artifact|creature|permanent|nonland permanent) that player controls$/.exec(c)))
+    return { op: 'gain_control', duration: 'permanent', target: { who: 'any', object: { types: [m[1] === 'nonland permanent' ? 'permanent' : m[1]] }, n_targets: 1 }, text: c + '.' };
   if ((m = /^each opponent loses (\d+) life$/.exec(c))) return { op: 'lose_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' }, text: c };
   if ((m = /^each opponent loses (\d+) life and you gain (\d+) life$/.exec(c)) && m[1] === m[2]) return { op: 'drain', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' }, text: c };
   // T216: "it deals 1 damage to target player" (Wildfire Awakener's Elementals)

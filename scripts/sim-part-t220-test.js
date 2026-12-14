@@ -1,0 +1,180 @@
+#!/usr/bin/env node
+'use strict';
+// Part test T220 (rank <= 10000: the one-off token / attach / type / P/T wordings T216 left), each a general rule:
+//  - read/attach.js any_to: "attach all Equipment you control to ~" (no choice), the card itself as host for any ability,
+//    a spell's "it" when its one earlier target is that creature; equip_to's target creature named by its creature type;
+//    eq_to_host onto the card itself ("attach an Equipment you control to ~", chosen as it resolves).
+// Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e.
+const path = require('path');
+const { mk } = require('./sim-seat-harness');
+const cards = require(path.join(__dirname, 'fixtures/parts/t220-cards.json')).cards;
+
+let passed = 0, failed = 0;
+const check = (label, ok, detail) => { if (ok) passed++; else { failed++; console.log(`  x ${label}${detail !== undefined ? ' - ' + JSON.stringify(detail) : ''}`); } };
+const S = ['me', 'op', 'op2'], NX = { me: 'op', op: 'op2', op2: 'me' };
+const BASICS = ['Island', 'Swamp', 'Mountain', 'Plains', 'Forest', 'Grizzly Bears'];
+const ALL = cards.map(c => c.name).filter(n => !BASICS.includes(n));
+function row(label, fn) {
+  for (const a of S) {
+    const d = NX[a], e = NX[d];
+    try { const H = mk({ me: ALL, op: ALL, op2: ALL }, { ai: true, cards }); fn(H, a, d, e, `${label} [${a}]`); }
+    catch (err) { check(`${label} [${a}]: ran`, false, err.stack.split('\n').slice(0, 3).join(' ')); }
+  }
+}
+// the person's seat on 'me' (asked every question; scripted answers in H.ans), the AI on op and op2
+function personRow(label, fn) {
+  try { const H = mk({ me: ALL, op: ALL, op2: ALL }, { cards }); fn(H, 'me', 'op', 'op2', `${label} [person]`); }
+  catch (err) { check(`${label} [person]: ran`, false, err.stack.split('\n').slice(0, 3).join(' ')); }
+}
+const noGap = (H, L) => check(L + ': no gap recorded', H.skips().length === 0, H.skips());
+const on = (H, s, host) => H.G(s).bf.filter(o => o.attachedTo === host).map(o => o.def.name).sort();
+
+// -- Balan, Wandering Knight: "{1}{W}: Attach all Equipment you control to Balan." + double strike with two or more --
+row('Balan: every Equipment a controls moves onto Balan, none of d\'s; then double strike', (H, a, d, e, L) => {
+  const b = H.put(a + ':Balan, Wandering Knight'), gi = H.put(a + ':Hill Giant');
+  H.put(a + ':Bonesplitter', 'battlefield', { attachTo: gi }); H.put(a + ':Short Sword');
+  const dg = H.put(d + ':Hill Giant'); H.put(d + ':Bonesplitter', 'battlefield', { attachTo: dg });
+  check(L + ': no double strike before', !H.kws(a + ':Balan, Wandering Knight').includes('double strike'));
+  const r = H.activate(a + ':Balan, Wandering Knight', 0, { pool: ['W', 'C'] });
+  check(L + ': activated', r === true, r);
+  check(L + ': both a\'s Equipment are on Balan', JSON.stringify(on(H, a, b)) === JSON.stringify(['Bonesplitter', 'Short Sword']), on(H, a, b));
+  check(L + ': d\'s Bonesplitter stays on d\'s Giant', on(H, d, dg).length === 1);
+  check(L + ': Balan now has double strike and is 5/4', H.kws(a + ':Balan, Wandering Knight').includes('double strike') && H.pt(a + ':Balan, Wandering Knight') === '6/4', [H.kws(a + ':Balan, Wandering Knight'), H.pt(a + ':Balan, Wandering Knight')]);
+  noGap(H, L);
+});
+// -- Barret: "At the beginning of combat on your turn, attach up to one target Equipment you control to target Rebel you control." --
+row('Barret: in a\'s combat the Equipment goes onto a Rebel a controls (Barret is a Human Rebel; never the Hill Giant)', (H, a, d, e, L) => {
+  H.put(a + ':Barret, Avalanche Leader'); H.put(a + ':Hill Giant');
+  const eq = H.put(a + ':Bonesplitter');   // "Whenever an Equipment you control enters, create a 2/2 red Rebel"
+  const rebel = H.G(a).bf.find(o => o.isToken && o.def.name === 'Rebel');
+  check(L + ': a 2/2 Rebel was made', !!rebel, H.bf(a));
+  check(L + ': no Rebel for d or e', !H.G(d).bf.some(o => o.isToken) && !H.G(e).bf.some(o => o.isToken));
+  H.turn(a, {});
+  const host = eq.attachedTo;
+  check(L + ': Bonesplitter is on a Rebel of a\'s', !!host && H.G(a).bf.includes(host) && host.def.subLc.includes('rebel') && host.def.name !== 'Hill Giant', host && host.def.name);
+  noGap(H, L);
+});
+row('Barret: only Rebels are offered as the target (the Giant never is)', (H, a, d, e, L) => {
+  H.put(a + ':Barret, Avalanche Leader'); const gi = H.put(a + ':Hill Giant');
+  const eq = H.put(a + ':Bonesplitter');
+  H.G(a).bf.filter(o => o.isToken).forEach(o => H.G(a).move(o, 'graveyard')); H.settle();
+  H.turn(a, {});
+  check(L + ': not on the Giant', eq.attachedTo !== gi, eq.attachedTo && eq.attachedTo.def.name);
+});
+personRow('Barret: the person picks the Rebel token as the target', (H, a, d, e, L) => {
+  H.put(a + ':Barret, Avalanche Leader'); H.put(a + ':Hill Giant');
+  const eq = H.put(a + ':Bonesplitter');
+  const rebel = H.G(a).bf.find(o => o.isToken && o.def.name === 'Rebel');
+  H.aim(H.G(a), rebel);
+  H.turn(a, {});
+  check(L + ': Bonesplitter on the token', !!rebel && eq.attachedTo === rebel, [eq.attachedTo && eq.attachedTo.def.name, H.asked]);
+  check(L + ': the Giant was never offered', !H.asked.some(q => /Hill Giant/.test(q) && /Rebel/.test(q)), H.asked);
+});
+// -- Battlefield Improvisation: "Target creature gets +2/+2 until end of turn. If that creature is attacking, you may attach any
+//    number of Equipment you control to it." --
+row('Battlefield Improvisation: attacking target gets +2/+2 and a\'s Equipment', (H, a, d, e, L) => {
+  const gi = H.put(a + ':Hill Giant'); H.put(a + ':Bonesplitter'); H.put(a + ':Short Sword');
+  gi.attacking = true; H.G(a).dirty();
+  H.cast(a + ':Battlefield Improvisation', { aim: gi });
+  check(L + ': both Equipment on the Giant', on(H, a, gi).length === 2, on(H, a, gi));
+  check(L + ': 3/3 +2/+2 +2/+0 +1/+1 = 8/6', H.pt(a + ':Hill Giant') === '8/6', H.pt(a + ':Hill Giant'));
+  noGap(H, L);
+});
+row('Battlefield Improvisation: a target that is not attacking only gets +2/+2', (H, a, d, e, L) => {
+  const gi = H.put(a + ':Hill Giant'); H.put(a + ':Bonesplitter');
+  H.cast(a + ':Battlefield Improvisation', { aim: gi });
+  check(L + ': no Equipment moved', on(H, a, gi).length === 0, on(H, a, gi));
+  check(L + ': 5/5', H.pt(a + ':Hill Giant') === '5/5', H.pt(a + ':Hill Giant'));
+  noGap(H, L);
+});
+personRow('Battlefield Improvisation: the person targets an opponent\'s attacking creature: their Equipment goes onto it', (H, a, d, e, L) => {
+  const dg = H.put(d + ':Hill Giant'); H.put(a + ':Bonesplitter');
+  dg.attacking = true; H.G(d).dirty(); H.ans.targets = 'Bonesplitter';
+  H.cast(a + ':Battlefield Improvisation', { aim: dg });
+  check(L + ': a\'s Bonesplitter on d\'s Giant', H.G(a).bf.some(o => o.def.name === 'Bonesplitter' && o.attachedTo === dg), [H.bf(a), H.asked]);
+  check(L + ': d\'s Giant 7/5', H.pt(d + ':Hill Giant') === '7/5', H.pt(d + ':Hill Giant'));
+  noGap(H, L);
+});
+// -- Yuffie: "When Yuffie enters, gain control of target noncreature artifact for as long as you control Yuffie. Then you may
+//    attach an Equipment you control to Yuffie." --
+row('Yuffie: takes d\'s Bonesplitter, then may attach an Equipment a controls (the taken one) to Yuffie', (H, a, d, e, L) => {
+  const eq = H.put(d + ':Bonesplitter');
+  H.cast(a + ':Yuffie, Materia Hunter', { aim: eq });
+  const y = H.G(a).bf.find(o => o.def.name === 'Yuffie, Materia Hunter');
+  const bs = H.G(a).bf.find(o => o.def.name === 'Bonesplitter');
+  check(L + ': a controls the Bonesplitter', !!bs && !H.G(d).bf.some(o => o.def.name === 'Bonesplitter'), [H.bf(a), H.bf(d)]);
+  check(L + ': it is on Yuffie', !!y && !!bs && bs.attachedTo === y, bs && bs.attachedTo && bs.attachedTo.def.name);
+  check(L + ': Yuffie 3/3 is 5/3 with it', H.pt(a + ':Yuffie, Materia Hunter') === '5/3', H.pt(a + ':Yuffie, Materia Hunter'));
+  noGap(H, L);
+});
+personRow('Yuffie: the person chooses which Equipment', (H, a, d, e, L) => {
+  const ss = H.put(a + ':Short Sword'); H.put(a + ':Bonesplitter'); const sr = H.put(d + ':Sol Ring');
+  H.ans.attach = 'Short Sword';
+  H.cast(a + ':Yuffie, Materia Hunter', { aim: sr });
+  const y = H.G(a).bf.find(o => o.def.name === 'Yuffie, Materia Hunter');
+  check(L + ': Short Sword chosen and attached', !!y && ss.attachedTo === y, H.asked);
+  check(L + ': Sol Ring taken', H.G(a).bf.some(o => o.def.name === 'Sol Ring'), H.bf(a));
+});
+
+// -- Katilda, Dawnhart Martyr: "Katilda's power and toughness are each equal to the number of permanents you control that are
+//    Spirits and/or enchantments." (read/amount.js ppFamily: the alternatives are the noun; an enchantment Spirit counts once) --
+row('Katilda: counts a\'s Spirits and enchantments (herself, a Spirit, an enchantment, an enchantment creature), not d\'s', (H, a, d, e, L) => {
+  H.put(a + ':Katilda, Dawnhart Martyr');
+  check(L + ': alone (a Spirit) 1/1', H.pt(a + ':Katilda, Dawnhart Martyr') === '1/1', H.pt(a + ':Katilda, Dawnhart Martyr'));
+  H.put(a + ':Rhystic Study'); H.put(a + ':Spectral Sailor'); H.put(a + ':Destiny Spinner'); H.put(a + ':Hill Giant');
+  H.put(d + ':Rhystic Study'); H.put(e + ':Spectral Sailor');
+  check(L + ': 4/4 (the Giant and d\'s, e\'s permanents not counted)', H.pt(a + ':Katilda, Dawnhart Martyr') === '4/4', H.pt(a + ':Katilda, Dawnhart Martyr'));
+  H.G(a).move(H.G(a).bf.find(o => o.def.name === 'Rhystic Study'), 'graveyard'); H.settle();
+  check(L + ': 3/3 once the Study is gone', H.pt(a + ':Katilda, Dawnhart Martyr') === '3/3', H.pt(a + ':Katilda, Dawnhart Martyr'));
+  noGap(H, L);
+});
+
+// -- The Prydwen, Steel Flagship: "Whenever another nontoken artifact you control enters, create a 2/2 white Human Knight creature
+//    token with "This token gets +2/+2 as long as an artifact entered the battlefield under your control this turn."" (cards.js
+//    token text: the static with its condition) --
+row('The Prydwen: a\'s Knight is 4/4 the turn a\'s artifact entered, 2/2 on d\'s turn even when d\'s artifact enters', (H, a, d, e, L) => {
+  H.put(a + ':The Prydwen, Steel Flagship');
+  let k = null, mainPt = null;
+  H.turn(a, { main1() { H.put(a + ':Sol Ring'); k = H.G(a).bf.find(o => o.isToken && o.def.name === 'Human Knight'); mainPt = k && H.G(a).chars(k).power + '/' + H.G(a).chars(k).toughness; } });
+  check(L + ': a white Human Knight token, 4/4 that turn', !!k && k.def.subLc.includes('knight') && k.def.subLc.includes('human') && (k.def.colors || []).includes('W') && mainPt === '4/4', [H.bf(a), mainPt]);
+  check(L + ': no Knight for d or e', !H.G(d).bf.some(o => o.isToken) && !H.G(e).bf.some(o => o.isToken));
+  let dPt = null;
+  H.turn(d, { main1() { H.put(d + ':Ornithopter'); dPt = H.G(a).chars(k).power + '/' + H.G(a).chars(k).toughness; } });
+  check(L + ': 2/2 on d\'s turn (d\'s artifact is not a\'s)', dPt === '2/2', dPt);
+  let p0 = null, p1 = null;
+  H.turn(a, { main1() { p0 = H.G(a).chars(k).power; H.put(a + ':Ornithopter'); p1 = H.G(a).chars(k).power; } });
+  check(L + ': 2 before a\'s artifact enters, 4 after (an artifact creature too)', p0 === 2 && p1 === 4, [p0, p1]);
+  check(L + ': the Ornithopter (an artifact) made a second Knight', H.G(a).bf.filter(o => o.isToken && o.def.name === 'Human Knight').length === 2, H.bf(a));
+  noGap(H, L);
+});
+
+// -- Wake the Dragon: a 6/6 Dragon token with flying, menace and "Whenever this token deals combat damage to a player, gain control
+//    of target artifact that player controls." (rules.js compileEffect: read/gain_control.js whose 'that' = the damaged player) --
+row('Wake the Dragon: the Dragon hits d and a takes d\'s artifact (never e\'s)', (H, a, d, e, L) => {
+  H.cast(a + ':Wake the Dragon');
+  const dr = H.G(a).bf.find(o => o.isToken && o.def.name === 'Dragon');
+  check(L + ': a 6/6 flying menace Dragon', !!dr && H.pt(a + ':Dragon') === '6/6' && H.kws(a + ':Dragon').includes('flying') && H.kws(a + ':Dragon').includes('menace'), H.bf(a));
+  H.put(d + ':Sol Ring'); H.put(e + ':Bonesplitter');
+  const life0 = H.G(d).you.life;
+  H.turn(a, { attack: [[a + ':Dragon', d]] });
+  check(L + ': d took 6', H.G(d).you.life === life0 - 6, H.life());
+  check(L + ': a controls d\'s Sol Ring', H.G(a).bf.some(o => o.def.name === 'Sol Ring') && !H.G(d).bf.some(o => o.def.name === 'Sol Ring'), [H.bf(a), H.bf(d)]);
+  check(L + ': e keeps the Bonesplitter', H.G(e).bf.some(o => o.def.name === 'Bonesplitter'), H.bf(e));
+  noGap(H, L);
+});
+row('Wake the Dragon: d controls no artifact: nothing of e\'s is taken', (H, a, d, e, L) => {
+  H.cast(a + ':Wake the Dragon');
+  H.put(e + ':Bonesplitter');
+  H.turn(a, { attack: [[a + ':Dragon', d]] });
+  check(L + ': e keeps the Bonesplitter, a took nothing', H.G(e).bf.some(o => o.def.name === 'Bonesplitter') && !H.G(a).bf.some(o => o.def.name === 'Bonesplitter'), [H.bf(a), H.bf(e)]);
+});
+personRow('Wake the Dragon: the person picks which of d\'s artifacts', (H, a, d, e, L) => {
+  H.cast(a + ':Wake the Dragon');
+  H.put(d + ':Sol Ring'); const bs = H.put(d + ':Bonesplitter');
+  H.aim(H.G(a), bs);
+  H.turn(a, { attack: [[a + ':Dragon', d]] });
+  check(L + ': a took the Bonesplitter, d keeps the Sol Ring', H.G(a).bf.some(o => o.def.name === 'Bonesplitter') && H.G(d).bf.some(o => o.def.name === 'Sol Ring'), [H.bf(a), H.bf(d), H.asked]);
+});
+
+console.log(`sim-part-t220: ${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
