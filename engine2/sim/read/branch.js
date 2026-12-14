@@ -63,6 +63,9 @@ function turnWhen(once, h, raw) {
   // Heist): about the opponent the effect targets (effects.js announce picks it; the trigger hears only that player)
   const tp = /^(a creature you control deals|one or more creatures you control deal) combat damage to that player$/.exec(h);
   if (tp) { const rm = /^whenever (.+?) to that player this turn[.,]?$/i.exec(String(raw || '').trim()); return rm ? { k: 'turn_when', event: 'deal_combat_damage', head: 'Whenever ' + rm[1] + ' to a player', once: false, thatPlayer: true } : null; }
+  // T265: "Until your next turn, whenever any of those creatures deals combat damage to a player, draw a card" (Kang Dynasty):
+  // the creatures the effect before it chose (effects.js turnWhen binds them: rec.bound); only their damage
+  if (!once && /^(?:any of those creatures deals|either of those creatures deals) combat damage to a player$/.test(h)) return { k: 'turn_when', event: 'deal_combat_damage', head: 'Whenever a creature deals combat damage to a player', once: false, those: true };
   if (/\b(?:that|target|it|its|this|those|chosen|the)\b/.test(once ? h.replace(/ with \{x\} in its mana cost$/, '') : h)) return null;
   let event = null;
   // T259: "When you next cast <a spell with qualifiers> this turn" (Dual Strike, Gadwick's First Duel, a Saga chapter's or a
@@ -73,6 +76,12 @@ function turnWhen(once, h, raw) {
   else if (/^you cast (?:a|an) (?:[a-z]+ )?spell$/.test(h)) event = 'cast_spell';
   else if (/^(?:a|an) (?:[a-z]+ )?(?:creature|[a-z]+ you control) attacks$/.test(h)) event = 'attack';
   else if (/^(?:a|an|another) (?:[a-z]+ )?creature (?:you control )?dies$/.test(h)) event = 'dies';   // (T211: "a creature you control dies", Waltz of Rage)
+  // T265: "until your next turn / until end of turn, whenever a creature becomes tapped / is dealt damage, destroy it" (Don't
+  // Move, Green Dragon, Shriveling Rot): the event's creature, of any controller or an opponent's (read/trigger_tap.js,
+  // read/trigger_damage.js read the head); "a creature attacks you or a planeswalker you control" (Tamiyo Meets the Story Circle)
+  else if (/^(?:a|an|another) (?:[a-z]+ )?creature (?:an opponent controls |you control )?becomes tapped$/.test(h)) event = 'becomes_tapped';
+  else if (/^(?:a|an|another) (?:[a-z]+ )?creature (?:an opponent controls |you control )?is dealt damage$/.test(h)) event = 'dealt_damage';
+  else if (/^a creature attacks you(?: or a planeswalker you control)?$/.test(h)) event = 'attack';
   else if (h === 'you gain life') event = 'lifegain';
   else if (/^(?:a creature you control deals|one or more creatures you control deal) combat damage to (?:a player|one or more players)$/.test(h)) event = 'deal_combat_damage';
   const rm = /^(?:whenever|when you next) (.+?) this turn[.,]?$/i.exec(String(raw || '').trim());   // (the printed words: subtypes keep their capital)
@@ -125,6 +134,10 @@ const READ = [
   // the rest of the turn (once, for "when you next"). runList makes it (effects.js turnWhen); its head is read by the trigger
   // reader of its event, like any trigger. Not about one object ("that creature", "target creature"): those are bound.
   [/^(whenever|when you next) (.+?) this turn$/, (m, t, raw) => turnWhen(m[1] !== 'whenever', m[2], raw)],
+  // T265: "Until your next turn, whenever <event>, <effect>" (Tamiyo Meets the Story Circle), "until end of turn, whenever …"
+  // (Electric Seaweed) where the data keeps the duration in the condition: the same delayed trigger, lasting until its
+  // controller's next turn begins (Game#emblemLive) or for this turn
+  [/^until (end of turn|your next turn), whenever (.+)$/, (m, t, raw) => { const r = turnWhen(false, m[2], String(raw || '').trim().replace(/^until (?:end of turn|your next turn), /i, '') + ' this turn'); if (r && m[1] === 'your next turn') r.until = 'next_turn'; return r; }],
   // T55: "{1}: The next time you would draw a card this turn, <effect> instead" (the Words of … cycle): a one-shot replacement
   // of its controller's next draw this turn (614.1a); runList makes it (effects.js nextDraw), Game#draw applies it once
   [/^the next time you would draw a card this turn$/, () => ({ k: 'next_draw' })],
@@ -1493,8 +1506,9 @@ function parse(def) {
         // T211: "Until end of turn, whenever a creature you control dies, …" (Waltz of Rage): the data files the trigger head without
         // "this turn"; the ability's words put it under "until end of turn", so it is the same delayed trigger (turn_when)
         { const ct = String(e.condition.text || '').trim().replace(/[.,]$/, ''), lct = lc(ct);
-          if (ab && /^whenever /.test(lct) && lc(ab.text).includes('until end of turn, ' + lct) && readText(ct).k === 'text') {
-            const r = turnWhen(false, lct.replace(/^whenever /, ''), ct + ' this turn');
+          const nxt = ab && /^whenever /.test(lct) && lc(ab.text).includes('until your next turn, ' + lct);   // (T265: Don't Move)
+          if (ab && /^whenever /.test(lct) && (nxt || lc(ab.text).includes('until end of turn, ' + lct)) && readText(ct).k === 'text') {
+            const r = turnWhen(false, lct.replace(/^whenever /, ''), ct + ' this turn'); if (r && nxt) r.until = 'next_turn';
             if (r) { try { Object.defineProperty(r, '_key', { value: String(e.condition.text), enumerable: false }); e.condition.rd = r; } catch (_) {} } } }
         words(e.condition);
         // T16: a "whenever … this turn" delayed trigger is the effect's own flow (effects.js turnWhen), not a true/false
