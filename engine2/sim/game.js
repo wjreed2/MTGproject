@@ -2939,7 +2939,8 @@ class Game {
     if (event === 'dies' && payload && payload.obj && !payload.fwd) this.hauntDies(payload.obj);
     // Champion (702.72a, POOLA; cards.js): the linked leaves trigger of a champion that exiled a card (src.championed)
     if (event === 'ltb' && payload && payload.obj && payload.obj.championed && !payload.fwd) { const o = payload.obj; this.queue.push({ src: o, rec: CHAMPION_BACK_REC, evt: { obj: o, c: o.championed } }); o.championed = null; }
-    if ((event === 'etb' || event === 'landfall') && payload && !payload.fwd) { const T = this.table || this; if (T.etbHold) { T.etbHold.list.push([this, event, payload]); return; } }
+    // (T209: 'token_created' too: "whenever a creature token you control enters" is an enters trigger, 603.6a)
+    if ((event === 'etb' || event === 'landfall' || event === 'token_created') && payload && !payload.fwd) { const T = this.table || this; if (T.etbHold) { T.etbHold.list.push([this, event, payload]); return; } }
     if (event === 'damage_batch') return this.dispatchDamage(payload.batch);     // the card pass's damage event (damage-events.js synth)
     if (event === 'block_declared') {   // the card pass's declaration of blockers (block-events.js synth): the creatures in combat as declared
       const info = payload.info, ag = info.ag, act = (this.table && this.table.active) || ag;

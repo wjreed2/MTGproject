@@ -4366,6 +4366,16 @@ const OPS = {
       if (objs.length) { g.note(`    ${n !== 1 ? n + ' ' : 'a '}${kind} counter${n !== 1 ? 's' : ''} on ${objs.map(o => o.def.name).join(', ')}`); if (isPT) g.sba(); }
       return objs.length > 0 && n > 0;
     }
+    // T209: "Whenever a creature token you control enters, put a +1/+1 counter on it" (read/put_counter.js evtIt): the permanent
+    // the trigger is about, still on the battlefield (a new object if it left: nothing)
+    if (rd.evtIt) {
+      if (ctx.announcing) return false;
+      const o = ctx.evt && ctx.evt.obj;
+      if (!o || !o.def || o.zone !== 'battlefield') return false;
+      (o.home || g).addCounter(o, kind, n, by); g.note(`    ${n !== 1 ? n + ' ' : 'a '}${kind} counter${n !== 1 ? 's' : ''} on ${o.def.name}`);
+      if (isPT) g.sba();
+      return n > 0;
+    }
     if (rd.form === 'with_return' && !(e.target && e.target.object) && !(ctx.last && ctx.last.length)) return false;
     // +1/+1 counters go on creatures unless the card names another kind of permanent ("noncreature land you control", Nissa, Who Shakes the World)
     const tyF = e.target && e.target.object && e.target.object.types, crOnly = isPT && !(tyF && tyF.length && !tyF.includes('creature') && !tyF.includes('permanent'));
