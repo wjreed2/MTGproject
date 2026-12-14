@@ -134,6 +134,9 @@ function classify(e, rd, w, at, def, a) {
     if (kw) { rd.form = 'by'; rd.by = 'keyword:' + kw[1]; return; } }
   if (/\bdiscover (\d+|x)\b/.test(w)) { const m = /\bdiscover (\d+|x)\b/.exec(w); rd.form = 'by'; rd.by = 'discover'; rd.n = m[1] === 'x' ? 'x' : +m[1]; if (rd.n === 'x' && /^(?:x,? where x is )?(?:that creature|it)'?s toughness$/i.test(String((e.n && e.n.formula) || '').trim())) rd.nOf = 'evt_toughness'; return; }   // K4: the entering / dying creature's toughness (Pantlaza, Dinosaur Egg)
   if (/exile cards from the top of your library until you exile a nonland card that costs less/.test(w)) { rd.form = 'by'; rd.by = 'cascade'; return; }
+  // T244: "Exchange your hand and library, then shuffle." (Mordenkainen; 701.12a-like exchange of two zones' cards): every card in
+  // your hand goes to your library and every card in your library to your hand, then the library is shuffled (effects.js)
+  if (/^exchange your hand and library, then shuffle\.?$/.test(w)) { rd.form = 'exchange_hl'; return; }
   if (/\bopen an attraction\b/.test(w)) { rd.form = 'unread'; rd.unread = 'attraction: ' + w; return; }
   if (/begin the game with (?:it|this card) on the battlefield/.test(w + ' ' + at)) { rd.form = 'by'; rd.by = 'leyline'; return; }
   if (/put this card onto the battlefield from your hand(?: or the command zone)? tapped and attacking/.test(w)) { rd.form = 'by'; rd.by = 'ninjutsu'; return; }   // (T177: commander ninjutsu's "or the command zone": Game#ninjutsuOptions offers the commander)

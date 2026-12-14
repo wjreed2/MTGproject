@@ -40,7 +40,7 @@ function add(g, sh) {
 const SH = new WeakMap();
 function standing(g) {
   const out = [];
-  for (const h of seatsOf(g)) for (const o of h.bf) {
+  for (const h of seatsOf(g)) for (const o of h.emblems && h.emblems.some(x => x.prev) ? h.bf.concat(h.emblems.filter(x => x.prev && x.obj).map(x => x.obj)) : h.bf) {   // (T244: an emblem's, 114.4)
     const list = o.def.rdPrev;
     if (!list || o.neutered || o.phasedOut || o.faceDown) continue;
     if (o.prevLostKey != null && o.prevLostKey === (h.table ? h.table.turnId() : h.turnKey)) continue;   // T158: lost until end of turn (Glittering Lynx)

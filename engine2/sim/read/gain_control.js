@@ -223,6 +223,9 @@ function read(e, a, def, clause) {
     const i = a.effects.indexOf(e), pv = i > 0 ? a.effects[i - 1] : null;
     if (pv && pv.op === 'exile' && /\byou own\b/.test(lc(pv.text))) rd = { form: 'blink' };
   }
+  // T244: an emblem's (Dack Fayden) "Whenever you cast a spell that targets one or more permanents, gain control of those
+  // permanents": the permanents the cast spell targets, for good (effects.js 'spell_targets'); only that whole trigger
+  if (!rd && /(?:^|")whenever you cast a spell that targets one or more permanents, gain control of those permanents\.?"?$/.test(at || s)) rd = { form: 'spell_targets', dur: 'perm' };
   rd = rd || { unread: s || at || '(no words)' };
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
