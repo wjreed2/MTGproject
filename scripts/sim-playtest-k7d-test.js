@@ -402,9 +402,38 @@ console.log('Craft (702.167): [cost], exile this and the materials from your per
   t.active = opp; opp.phase = 'main1'; gob.sick = false;
   attackWith(t, opp, [[gob, me]]);
   t.active = opp; opp.phase = 'main2';
-  // NOT implemented yet: "Each opponent who attacked you … can't cast spells" (the attacker can still cast Shock). So Unstable
-  // Glyphbridge is not in k7d.js VERIFIED and stays flagged.
-  check('Unstable Glyphbridge stays flagged (its last sentence is not implemented)', opp.castable(s1, 'hand') ? skipsOf(me, GB).some(r => /not yet verified/.test(r)) : true, skipsOf(me, GB));
+  // T264: "Each opponent who attacked you or a planeswalker you control this turn can't cast spells." (read/restriction.js
+  // no_cast_attacked_you, Table#cantCastWhy), three seats: the attacker is barred in its own turn, the other opponent is not.
+  check('the opponent who attacked you can\'t cast Shock this turn', !opp.castable(s1, 'hand') && /attacked/.test(t.cantCastWhy(opp, s1) || ''), t.cantCastWhy(opp, s1));
+  check('…the opponent who did not attack can (another seat is not bound)', !t.cantCastWhy(o3, s3));
+  t.active = o3; o3.phase = 'main1';
+  check('…in another player\'s turn the attacker is no longer barred (\"this turn\")', !t.cantCastWhy(opp, s1));
+  check('Unstable Glyphbridge is no longer flagged by the K7d audit (every sentence played)', !skipsOf(me, GB).some(r => /not yet verified/.test(r)), skipsOf(me, GB));
+}
+{
+  // T264: attacking a planeswalker you control counts; attacking another player does not.
+  const GB = 'Unstable Glyphbridge';
+  const { t, g, put } = pod([[GB, 'Hill Giant', 'Ajani Goldmane'], ['Raging Goblin', 'Shock', 'Mountain'], ['Llanowar Elves', 'Shock', 'Mountain']]);
+  const me = g[0], opp = g[1], o3 = g[2];
+  const wg = put(me, me.you.library.find(o => /^Unstable Glyphbridge/.test(o.def.name)).def.name);
+  wg.frontDef = wg.def; wg.def = wg.def.backDef; me.dirty();
+  const pw = put(me, 'Ajani Goldmane');
+  const gob = put(opp, 'Raging Goblin'), elf = put(o3, 'Llanowar Elves'); put(opp, 'Mountain'); put(o3, 'Mountain');
+  const s1 = put(opp, 'Shock', 'hand'), s3 = put(o3, 'Shock', 'hand');
+  t.active = o3; o3.phase = 'main1'; elf.sick = false;
+  attackWith(t, o3, [[elf, opp]]);
+  t.active = o3; o3.phase = 'main2';
+  check('an opponent who attacked another player (not you) can still cast Shock', !t.cantCastWhy(o3, s3), t.cantCastWhy(o3, s3));
+  t.active = opp; opp.phase = 'main1'; gob.sick = false;
+  {   // attack the planeswalker: attackPlan names its controller, walkerPlan the planeswalker
+    for (const x of t.games) x.pilot.chooseBlocks = () => new Map();
+    let once = true;
+    opp.pilot.chooseAttackers = h => { if (!once) return []; once = false; h.attackPlan = new Map([[gob, opp.opps.find(p => p.game === me)]]); h.walkerPlan = new Map([[gob, pw]]); return [gob]; };
+    t.active = opp; opp.extraCombats = 0; opp.phase = 'combat'; opp.combatPhase(0); opp.flush(); t.settle(); opp.flush();
+  }
+  t.active = opp; opp.phase = 'main2';
+  check('…Raging Goblin attacked Ajani Goldmane (it lost 1 loyalty), not you', (pw.counters.loyalty || 0) === 3 && me.you.life === 40, [pw.counters, me.you.life]);
+  check('an opponent who attacked your planeswalker can\'t cast Shock this turn', !!t.cantCastWhy(opp, s1) && !opp.castable(s1, 'hand'), [pw.zone, opp.walkerPlan && opp.walkerPlan.get(gob) === pw]);
 }
 console.log('T96: more station cards (Planets and Spacecraft played striation by striation)');
 {
