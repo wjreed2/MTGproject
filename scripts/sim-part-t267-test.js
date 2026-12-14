@@ -73,14 +73,22 @@ for (const seat of SEATS) {
 console.log('the lock: fixed amounts are not flagged');
 for (const n of ['Priest of the Haunted Edge', 'Viridian Lorebearers', 'Knight of New Alara', 'Exuberant Fuseling', 'Kelsien, the Plague', 'Civic Saber', 'Vastwood Animist']) check(`${n}: no words:quantity`, !qGaps(n).length, qGaps(n));
 console.log('the lock: amounts the engine cannot count are words:quantity');
-check('Coat of Arms: static pump with a formula', qGaps('Coat of Arms').some(u => /^static pump with a formula: /.test(u.reason)), qGaps('Coat of Arms'));
-check('Maraxus of Keld: its CDA', qGaps('Maraxus of Keld').some(u => /^set_pt: amount not read: /.test(u.reason)), qGaps('Maraxus of Keld'));
+// (T274: Coat of Arms and Maraxus of Keld are read and counted now (scripts/sim-part-t274-test.js); the static-pump example is a
+// wording still unread, and the two old examples are checked verified and played below)
+check('Centaur of Attention: static pump with a formula', qGaps('Centaur of Attention').some(u => /^static pump with a formula: /.test(u.reason)), qGaps('Centaur of Attention'));
+for (const n of ['Coat of Arms', 'Maraxus of Keld']) check(`${n}: read now (T274), no words:quantity`, !qGaps(n).length, qGaps(n));
 check('Candlekeep Inspiration: its set_pt words', qGaps('Candlekeep Inspiration').some(u => /^set_pt: amount not read: /.test(u.reason)), qGaps('Candlekeep Inspiration'));
 console.log('the lock: amounts play answers are not flagged');
 for (const n of ['Toxic Deluge', 'Frost Giant', 'Drogskol Reinforcements', 'Strength-Testing Hammer', 'Ebony Fly']) check(`${n}: no words:quantity`, !qGaps(n).length, qGaps(n));
-// Coat of Arms really does nothing in play (the flag is not a false alarm)
-{ const H = mk({ me: ['Coat of Arms', 'Hill Giant', 'Watchwolf'] }, { ai: true, cards }); H.put('me:Coat of Arms'); H.put('me:Hill Giant');
-  check('Coat of Arms in play: the pump is skipped (what the flag stands for)', H.skips().some(x => /static pump with a formula/.test(x)), H.skips()); }
+// Centaur of Attention really does nothing in play (the flag is not a false alarm)
+{ const H = mk({ me: ['Centaur of Attention', 'Hill Giant'] }, { ai: true, cards }); H.put('me:Centaur of Attention');
+  check('Centaur of Attention in play: the pump is skipped (what the flag stands for)', H.skips().some(x => /static pump with a formula/.test(x)), H.skips()); }
+// T274: Coat of Arms and Maraxus of Keld in play: the counted amounts
+{ const H = mk({ me: ['Coat of Arms', 'Hill Giant', 'Llanowar Elves'], op: ['Llanowar Elves'] }, { ai: true, cards }); H.put('me:Coat of Arms'); H.put('me:Hill Giant'); H.put('me:Llanowar Elves'); H.put('op:Llanowar Elves');
+  check('Coat of Arms in play: each Llanowar Elves (one other Elf) is 2/2, the Hill Giant 3/3, no gap', H.pt('me:Llanowar Elves') === '2/2' && H.pt('op:Llanowar Elves') === '2/2' && H.pt('me:Hill Giant') === '3/3' && !H.skips().some(x => /formula/.test(x)), [H.pt('me:Llanowar Elves'), H.pt('op:Llanowar Elves'), H.pt('me:Hill Giant'), H.skips()]); }
+{ const H = mk({ me: ['Maraxus of Keld', 'Hill Giant'], op: ['Hill Giant'] }, { ai: true, cards }); H.put('me:Maraxus of Keld'); H.put('me:Hill Giant'); H.put('op:Hill Giant');
+  const n = H.G('me').bf.filter(o => !o.tapped && (o.def.isLand || H.G('me').isCreature(o) || o.def.types.has('artifact'))).length;
+  check(`Maraxus of Keld in play: ${n}/${n} (its controller's untapped artifacts, creatures and lands)`, H.pt('me:Maraxus of Keld') === n + '/' + n, H.pt('me:Maraxus of Keld')); }
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -821,7 +821,8 @@ function amount274(g, r, ctx) {
     case 'defPerms': { const d = defendingGame(g, src, obj); if (!d || d === 'many') return d === 'many' ? null : 0; return d.bf.filter(o => ppFits(d, o, r.nn, src)).length; }
     case 'ctrsYou': return me.bf.filter(o => ppFits(me, o, r.nn, src)).reduce((k, o) => k + Object.entries(o.counters || {}).filter(([c, v]) => v > 0 && (!r.kind || c === r.kind)).reduce((a, [, v]) => a + v, 0), 0);
     case 'ctrKinds': { const ks = new Set(); for (const o of me.bf) if (ppFits(me, o, r.nn, src)) for (const [c, v] of Object.entries(o.counters || {})) if (v > 0) ks.add(c); return ks.size; }
-    case 'blockers': { const o = obj && obj.zone === 'battlefield' ? obj : src; if (!o) return null; const n = (o.home || g).blockersOf(o).length; return r.beyond ? Math.max(0, n - 1) : n; }
+    // ("it": the creature the effect is about: its object, else the event's creature (a blocked creature's trigger), else the source)
+    case 'blockers': { const o = [obj, ctx && ctx.evt && ctx.evt.obj, src].find(x => x && x.zone === 'battlefield' && (x.home || g).isCreature(x)) || src; if (!o) return null; const n = (o.home || g).blockersOf(o).length; return r.beyond ? Math.max(0, n - 1) : n; }
     case 'otherAttacking': { const t = pickedObj() || obj; return me.bf.filter(o => o.attacking && o !== t && me.isCreature(o)).length; }
     case 'combatOther': return (r.which === 'attacking' ? [me] : games).reduce((k, h) => k + h.bf.filter(o => o !== src && h.isCreature(o) && (r.which === 'attacking' ? o.attacking : o.blocking)).length, 0);
     case 'among': { const hs = r.whose === 'you' ? [me] : opps; let best = null;
