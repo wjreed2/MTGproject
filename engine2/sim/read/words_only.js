@@ -76,4 +76,5 @@ function cardGaps(def) {
   }
   return out;
 }
-module.exports = { cardGaps, restrictionWordsOnly, grantedSacMana, sacManaUnused, sacFodder };
+const isCreatureType = w => creatureTypes().has(String(w || "").toLowerCase());
+module.exports = { cardGaps, restrictionWordsOnly, grantedSacMana, sacManaUnused, sacFodder, isCreatureType };

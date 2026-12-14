@@ -453,7 +453,8 @@ SPECIAL.equip = (def, lines) => {
     if (!/^equip\b/i.test(l) || /^equipped\b|^equip abilities\b/i.test(l)) continue;
     const m = EQUIP_LINE.exec(l);
     if (!m) return { unread: l };
-    const qual = equipQual(m[1]);
+    let qual = equipQual(m[1]);
+    if (qual && qual.subs.length) qual = equipDefined(def, qual);
     if (!qual) return { unread: l };
     // a cost that is not mana alone must be one the activated part reads (the record that spells this line out)
     const cost = m[2].trim();
@@ -475,7 +476,7 @@ SPECIAL.equip = (def, lines) => {
  * token, subs }; an empty one for an equip the card does not print (granted: Astor); null when its equip wording is unread.
  */
 function equipQualOf(def, text) {
-  if (!def || !def.keywords || !def.keywords.has || !def.keywords.has('equip')) { const m = EQUIP_LINE.exec(String(text || '').trim()); return m ? equipQual(m[1]) : equipQual(null); }
+  if (!def || !def.keywords || !def.keywords.has || !def.keywords.has('equip')) { const m = EQUIP_LINE.exec(String(text || '').trim()); const q = m ? equipQual(m[1]) : equipQual(null); return q && q.subs.length && def ? equipDefined(def, q) : q; }
   if (!def.rdKw || !('equip' in def.rdKw)) parse(def);
   const r = def.rdKw && def.rdKw.equip;
   if (!r || r.unread) return null;
@@ -488,6 +489,39 @@ function equipQualOf(def, text) {
 /** Is `text` an equip line ("Equip {2}", "Equip legendary creature {3}", "Murasame — Equip {5}")? */
 function isEquipLine(text) { return EQUIP_LINE.test(String(text || '').trim().replace(/^[A-Z][^—.]{0,40} — (?=equip\b)/i, '')); }
 /** T76: may an Equipment with qualifier `q` be attached to permanent `o` (a creature, or a planeswalker for "Equip planeswalker")? */
+// T287: "Equip worthy {1} (A creature is worthy if it's a legendary non-Villain that's red and/or white.)": a qualifier word that is
+// not a creature type is the quality the card's own reminder defines (Mjölnir, Hammer of Thor); read as q.def { legendary,
+// notSubs, colors }. A word that is neither a creature type nor defined that way is unread (it was a subtype no creature has).
+const DEF_COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+function equipDefined(def, q) {
+  const words = q.subs.filter(w => !require('./words_only').isCreatureType(w));
+  if (!words.length) return q;
+  if (q.subs.length !== 1) return null;
+  const d = definedQuality(def, words[0]);
+  return d ? Object.assign({}, q, { subs: [], def: d }) : null;
+}
+/** The quality word `w` as the card's own reminder defines it ("(A creature is worthy if it's …)"): { legendary, notSubs, colors }, or null. */
+function definedQuality(def, w) {
+  const esc = String(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = new RegExp('\\(a creature is ' + esc + " if it(?:'s| is) (an? )?(.+?)\\.\\)", 'i').exec(String((def.faceText || '') + '\n' + (def.text || '')));
+  if (!m) return null;
+  const d = { legendary: false, notSubs: [], colors: null };
+  let rest = m[2].toLowerCase().trim(), k;
+  for (;;) {
+    if ((k = /^legendary\s+/.exec(rest))) { d.legendary = true; rest = rest.slice(k[0].length); continue; }
+    if ((k = /^non-?([a-z]+)\s*/.exec(rest)) && !DEF_COL[k[1]] && !CARD_TYPES.has(k[1]) && k[1] !== 'legendary') { d.notSubs.push(k[1]); rest = rest.slice(k[0].length); continue; }
+    break;
+  }
+  rest = rest.replace(/^(?:creature\s*)?/, '');
+  if (/^that(?:'s| is) (white|blue|black|red|green)(?:(?:,| and\/or| or) (white|blue|black|red|green))*$/.test(rest)) { d.colors = (rest.match(/white|blue|black|red|green/g) || []).map(c => DEF_COL[c]); rest = ''; }
+  return rest ? null : d;
+}
+/** Does creature `o` of `g` have the defined quality `d` (definedQuality)? */
+function definedFits(g, d, o) {
+  const F = require('../filter');
+  return (!d.legendary || !!(o.def.supertypes && o.def.supertypes.has('legendary'))) && !d.notSubs.some(s => F.hasSub(g, o, s))
+    && (!d.colors || d.colors.some(c => (((o.home || g).chars(o) || {}).colors || o.def.colors || []).includes(c)));
+}
 function equipHost(g, q, o) {
   if (!q) return false;
   const ok = q.type === 'planeswalker' ? o.zone === 'battlefield' && o.def.types.has('planeswalker') : g.isCreature(o);
@@ -500,7 +534,8 @@ function equipFits(g, q, o) {
   if (require('./attach').cantEquip(o)) return false;                 // "~ can't be equipped" (P25)
   if (q.only && !require('./attach').aoFits(g, q.only, o)) return false;   // T215 (O-Naginata)
   return (!q.legendary || !!(o.def.supertypes && o.def.supertypes.has('legendary'))) && (!q.commander || !!o.isCommander) && (!q.token || !!o.isToken)
-    && (!q.subs.length || q.subs.some(s => F.hasSub(g, o, s)));
+    && (!q.subs.length || q.subs.some(s => F.hasSub(g, o, s)))
+    && (!q.def || definedFits(g, q.def, o));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1217,7 +1252,7 @@ function coloursSpent(obj) {
   return new Set(obj.spentAs.filter(c => /^[WUBRG]$/.test(c))).size;
 }
 
-module.exports = { plotByExile, beholdMay, ingestTriggers, bargainLine, soulbondStatics, pairedMate, exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, equipHost, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
+module.exports = { definedQuality, definedFits, plotByExile, beholdMay, ingestTriggers, bargainLine, soulbondStatics, pairedMate, exertRec, exertUnreadRec, coloursSpent, levelNorm, levelKwLine, roleSentence, roleKindOf, ROLE_KINDS, matSpec, craftOwnRecord, ownRecord, equipQualOf, equipFits, equipHost, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
 
 
 // ---------------------------------------------------------------------------------------------------------------------

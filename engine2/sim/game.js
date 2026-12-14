@@ -3649,6 +3649,10 @@ class Game {
     if (evt && evt.exBatch && rec.a.trigger.rdExl && rec.a.trigger.rdExl.form === 'cards') ctx.evt = Object.assign({}, evt, { amount: P31F.exiled.batchCount(this, rec.a.trigger.rdExl, evt) });   // T256: "that many" cards of the exile batch
     if (evt && evt.tkBatch && rec.a.trigger.rdTok && rec.a.trigger.rdTok.n !== 1) ctx.evt = Object.assign({}, evt, { amount: P31F.token_created.batchCount(this, rec.a.trigger.rdTok, evt) });   // P31f: "that many" tokens of the batch
     { const dt = rec.a.trigger.event === 'state_trigger' && rec.a.trigger.rdState ? P31F.state_trigger.diceTotal(rec.a.trigger.rdState, evt) : null; if (dt != null) { ctx.evt = Object.assign({}, evt, { amount: dt }); ctx.dice = [dt]; } }   // P31i: "one or more dice ... the result" = the roll's total
+    // T287: "if you gained life this turn, … up to that many …" (Lathiel, the Bounteous Dawn): with no amount of its own event,
+    // "that many" is the life the condition counts, the controller's life gained this turn
+    { const c = rec.a.trigger && rec.a.trigger.condition, cr = c && c.text ? RB.read(c) : null;
+      if (cr && cr.k === 'turn' && cr.what === 'gained' && !cr.neg && !(evt && evt.amount != null)) ctx.evt = Object.assign({}, evt, { amount: this.lifeGainTurn || 0 }); }
     if (evt && evt.monstrousX != null) ctx.x = evt.monstrousX;        // "when it becomes monstrous": X is the monstrosity X (701.37b)
     if (evt && evt.cycled && evt.cycleX != null && evt.obj === src) ctx.x = evt.cycleX;   // P50: "when you cycle this card, … X" (Shark Typhoon): the X of its cycling cost
     { const cy = q.carry || rec.carry; if (cy) { ctx.carried = true; for (const k of Object.keys(cy)) if (ctx[k] === undefined) ctx[k] = cy[k]; } }   // a delayed trigger: what its maker knew (T16: a "whenever … this turn" one, on its record)
