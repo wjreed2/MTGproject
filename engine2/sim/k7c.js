@@ -222,6 +222,8 @@ const VERIFIED = new Set([
   "Securitron Squadron",
   // T211: offspring paid, the 1/1 token copy enters and its own enters trigger looks again: scripts/sim-part-t211-test.js (three seats)
   "Thundertrap Trainer",
+  // T247: partner with Frodo (its controller searches Frodo into the hand): scripts/sim-part-t247-test.js (three seats)
+  "Sam, Loyal Attendant",
 ]);
 const KEYS = ['fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with'];
 function audit(def) {

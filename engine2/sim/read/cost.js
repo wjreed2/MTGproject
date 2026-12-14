@@ -650,6 +650,10 @@ function readReduction(e, a, def) {
   // (Forensic Gadgeteer: artifacts, the same floor; Blossoming Tortoise: lands, no floor — the generic mana may go to {0})
   { const g2 = /^activated abilities of (creatures|artifacts|lands)( you control)? cost \{(\d+)\} less to activate\.?(?: this effect can'?t reduce the mana in that cost to less than one mana\.?)?$/i.exec(trim(at || text).replace(/\s+/g, ' '));
     if (g2) return { scope: 'ability', by: 'group', types: [g2[1].toLowerCase().replace(/s$/, '')], mine: !!g2[2], n: +g2[3], floor: /less than one mana/i.test(at || text) ? 1 : 0 }; }
+  // T247: the same cut of a subtype's permanents ("Activated abilities of Foods you control cost {1} less to activate.", Sam, Loyal
+  // Attendant): types ['sub:food'] (Game#groupAbilityCut checks the subtype as the permanent has it now)
+  { const g4 = /^activated abilities of ([a-z]+?)s( you control)? cost \{(\d+)\} less to activate\.?(?: this effect can'?t reduce the mana in that cost to less than one mana\.?)?$/i.exec(trim(at || text).replace(/\s+/g, ' '));
+    if (g4 && !/^(creature|artifact|land)$/i.test(g4[1]) && require('./filter').isSub(lc(g4[1]))) return { scope: 'ability', by: 'group', types: ['sub:' + lc(g4[1])], mine: !!g4[2], n: +g4[3], floor: /less than one mana/i.test(at || text) ? 1 : 0 }; }
   // T145: the same group cut of artifact / creature TOKENS (Mutagen Man), of the enchanted permanent ("Enchanted artifact's
   // activated abilities cost {2} less …", Power Artifact: attached), and with X = this creature's power ("… cost {X} less to
   // activate, where X is Agatha's power", Agatha of the Vile Cauldron: n 'power', the source's power now)
