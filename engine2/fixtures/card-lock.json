@@ -231,11 +231,6 @@
     "The Ninth Doctor": [
      "the deck check never saw this work: Into the TARDIS — Whenever The Ninth Doctor becomes untapped during your untap step, you get an additional upkeep step after this step."
     ],
-    "The Tenth Doctor": [
-     "the deck check never saw this work: If it doesn't have suspend, it gains suspend.",
-     "the deck check never saw this work: — Whenever you attack, exile cards from the top of your library until you exile a nonland card.",
-     "the engine can't yet do: Allons-y! — Whenever you attack, exile cards from the top of your library until you exile a nonland card. Put three time counters on it. If it doesn't have suspend, it gains suspend. Timey-Wimey — {7}: Time travel three times. Activate only as a sorcery."
-    ],
     "Timebender": [
      "the deck check never saw this work: When this creature is turned face up, choose one —",
      "the deck check never saw this work: • Put two time counters on target permanent with a time counter on it or suspended card.",
@@ -362,10 +357,7 @@
     ],
     "Planar Chaos": [
      "the deck check never saw this work: At the beginning of your upkeep, flip a coin.",
-     "the deck check never saw this work: If they lose the flip, counter that spell.",
-     "the deck check never saw this work: If you lose the flip, sacrifice this enchantment.",
-     "the deck check never saw this work: Whenever a player casts a spell, that player flips a coin.",
-     "the engine can't yet do: If they lose the flip, counter that spell."
+     "the deck check never saw this work: If you lose the flip, sacrifice this enchantment."
     ],
     "Prisoner's Dilemma": [
      "the deck check never saw this work: Each opponent secretly chooses silence or snitch, then the choices are revealed.",
@@ -480,9 +472,6 @@
   "edhrec-marchesa-monarch": {
    "hash": "4fe1d1e9d629f54c9ebdaaf682a32d2eb5fbf540",
    "problems": {
-    "Archon of Coronation": [
-     "the engine can't yet do: As long as you're the monarch, damage doesn't cause you to lose life."
-    ],
     "Champions of Minas Tirith": [
      "the deck check never saw this work: If they don't, they can't attack you this combat."
     ],
@@ -767,11 +756,6 @@
      "the deck check never saw this work: 6 — Exile it.",
      "the engine can't yet do: 1 — It has base toughness 1 until end of turn."
     ],
-    "Strength-Testing Hammer": [
-     "the deck check never saw this work: Then if it has the greatest power or is tied for greatest power among creatures on the battlefield, draw a card.",
-     "the deck check never saw this work: Whenever equipped creature attacks, roll a six-sided die.",
-     "the engine can't yet do: Then if it has the greatest power or is tied for greatest power among creatures on the battlefield, draw a card."
-    ],
     "Sword of Hours": [
      "the deck check never saw this work: If the result is greater than the damage dealt or the result is 12, double the number of +1/+1 counters on that creature.",
      "the deck check never saw this work: Whenever equipped creature deals combat damage, roll a d12.",
@@ -785,11 +769,7 @@
      "the engine can't yet do: 1—9 | Return a card at random from your graveyard to your hand."
     ],
     "Thunderwave": [
-     "the deck check never saw this work: 10—19 | You may choose a creature.",
-     "the deck check never saw this work: 20 | Thunderwave deals 6 damage to each creature your opponents control.",
-     "the deck check never saw this work: Thunderwave deals 3 damage to each creature not chosen this way.",
-     "the engine can't yet do: 10—19 | You may choose a creature.",
-     "the engine can't yet do: Thunderwave deals 3 damage to each creature not chosen this way."
+     "the deck check never saw this work: 20 | Thunderwave deals 6 damage to each creature your opponents control."
     ],
     "Treasure Chest": [
      "the deck check never saw this work: 20 | Search your library for a card.",
@@ -958,10 +938,6 @@
   "edhrec-sauron-ring": {
    "hash": "c17ba6f20aa0dba0dcd7b597d2e414b594251e02",
    "problems": {
-    "Corsairs of Umbar": [
-     "the deck check never saw this work: Whenever this creature deals combat damage to a player, amass Orcs 3.",
-     "the engine can't yet do: Whenever this creature deals combat damage to a player, amass Orcs 3."
-    ],
     "In the Darkness Bind Them": [
      "the deck check never saw this work: IV — For each opponent, gain control of up to one target creature that player controls until end of turn."
     ],
@@ -982,9 +958,7 @@
      "the deck check never saw this work: Then target opponent may have you draw a card."
     ],
     "Sauron, Lord of the Rings": [
-     "the deck check never saw this work: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield. Trample Whenever a commander an opponent controls dies, the Ring tempts you.",
-     "the deck check never saw this work: Whenever a commander an opponent controls dies, the Ring tempts you.",
-     "the engine can't yet do: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield. Trample Whenever a commander an opponent controls dies, the Ring tempts you."
+     "the deck check never saw this work: Whenever a commander an opponent controls dies, the Ring tempts you."
     ],
     "Sauron, the Necromancer": [
      "the deck check never saw this work: At the beginning of the next end step, exile that token unless Sauron is your Ring-bearer.",
@@ -1057,10 +1031,6 @@
     "Azusa's Many Journeys": [
      "the deck check never saw this work: I — You may play an additional land this turn.",
      "the deck check never saw this work: Whenever this creature becomes blocked, untap up to three lands you control."
-    ],
-    "Birth of the Imperium": [
-     "the deck check never saw this work: III — Draw two cards for each opponent who controls fewer creatures than you.",
-     "the engine can't yet do: III — Draw two cards for each opponent who controls fewer creatures than you."
     ],
     "Clockspinning": [
      "the deck check never saw this work: Choose a counter on target permanent or suspended card.",
@@ -1536,10 +1506,6 @@
      "the deck check never saw this work: That player puts all cards revealed this way into their graveyard.",
      "the engine can't yet do: Target opponent reveals cards from the top of their library until four land cards are revealed."
     ],
-    "Sewer Nemesis": [
-     "the deck check never saw this work: Whenever the chosen player casts a spell, that player mills a card.",
-     "the engine can't yet do: Sewer Nemesis's power and toughness are each equal to the number of cards in the chosen player's graveyard."
-    ],
     "Sphinx's Tutelage": [
      "the deck check never saw this work: If two nonland cards that share a color were milled this way, repeat this process."
     ],
@@ -1800,8 +1766,7 @@
      "the engine can't yet do: At the beginning of your upkeep, put a number of +1/+1 counters on each other creature you control equal to that creature's toughness."
     ],
     "Colfenor's Urn": [
-     "the deck check never saw this work: At the beginning of the end step, if three or more cards have been exiled with this artifact, sacrifice it.",
-     "the engine can't yet do: At the beginning of the end step, if three or more cards have been exiled with this artifact, sacrifice it."
+     "the deck check never saw this work: At the beginning of the end step, if three or more cards have been exiled with this artifact, sacrifice it."
     ],
     "Protector of the Wastes": [
      "the deck check never saw this work: When this creature enters or becomes monstrous, exile up to two target artifacts and/or enchantments controlled by different players.",
@@ -2399,9 +2364,6 @@
     "Ghost Ark": [
      "the engine can't yet do: Flying Repair Barge — Whenever this Vehicle becomes crewed, each artifact creature card in your graveyard gains unearth {3} until end of turn. Crew 2 (Tap any number of creatures you control with total power 2 or more: This Vehicle becomes an artifact creature until end of turn.)"
     ],
-    "Out of the Tombs": [
-     "the engine can't yet do: If you would draw a card while your library has no cards in it, instead return a creature card from your graveyard to the battlefield."
-    ],
     "Sautekh Immortal": [
      "the engine can't yet do: Elite Troops — This creature enters with a +1/+1 counter on it for each creature that died this turn."
     ],
@@ -2902,8 +2864,7 @@
      "the deck check never saw this work: Syr Ginger has trample, hexproof, and haste as long as an opponent controls a planeswalker."
     ],
     "The Ring Goes South": [
-     "the deck check never saw this work: Put those land cards onto the battlefield tapped and the rest on the bottom of your library in a random order.",
-     "the engine can't yet do: Then reveal cards from the top of your library until you reveal X land cards, where X is the number of legendary creatures you control."
+     "the deck check never saw this work: Put those land cards onto the battlefield tapped and the rest on the bottom of your library in a random order."
     ],
     "Throw from the Saddle": [
      "the deck check never saw this work: Put a +1/+1 counter on it instead if it's a Mount.",
