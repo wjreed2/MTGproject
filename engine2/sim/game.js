@@ -6550,7 +6550,7 @@ class Game {
     // Optional costs (K2): the parts other than mana, paid with the rest of the cost (601.2h).
     obj.buyback = !!info.buyback; obj.entwined = !!info.entwine; obj.replicated = info.replicate || 0;
     // Bargain: the permanent chosen with the cost (castable / the person's castIntent), else the pilot's pick now.
-    obj.bargained = false;
+    obj.bargained = false; obj.addPaid = false;
     if (info.bargain && d.opt && d.opt.bargain) {
       const pick = info.bargainPick && info.bargainPick.zone === 'battlefield' && this.bf.includes(info.bargainPick) ? info.bargainPick : null;
       if (pick) { this.note(`    ${d.name} (bargain): sacrifices ${pick.def.name}`); this.sacrifice(pick); obj.bargained = true; }
@@ -6629,6 +6629,13 @@ class Game {
       if (ard.kind === 'sac_any' && ard.exileHand) { const ps = (obj.sacAny || []).filter(o => o.zone === 'hand' && this.you.hand.includes(o)); for (const o of ps) this.move(o, 'exile'); if (ps.length) this.note(`    ${d.name}: exiles ${ps.map(o => o.def.name).join(', ')} from hand as its additional cost`); continue; }   // T187
       if (ard.kind === 'sac_any' && ard.tapAny) { const ps = (obj.sacAny || []).filter(o => o.zone === 'battlefield' && !o.tapped); for (const o of ps) o.tapped = true; if (ps.length) { this.dirty(); this.tappedNow(ps); this.note(`    ${d.name}: taps ${ps.map(o => o.def.name).join(', ')} as its additional cost`); } continue; }   // T214
       if (ard.kind === 'sac_any') { const ps = (obj.sacAny || []).filter(o => o.zone === 'battlefield'); for (const o of ps) this.sacrifice(o); if (ard.copyEach) obj.sacCopies = ps.filter(o => o.zone !== 'battlefield').length; if (ps.length) this.note(`    ${d.name}: sacrifices ${ps.length} as its additional cost`); continue; }   // T39
+      // T246: an optional keyword-action cost (read/cost.js 'opt_kw'): done now if the controller wants and can (601.2b/h)
+      if (ard.kind === 'opt_kw') {
+        const KA = require('./kwaction'), want = this.pilot.wantsOptional ? this.pilot.wantsOptional(this, obj, 'opt_kw', ard, 1) : 0;
+        if (ard.act === 'blight') { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o)); if (want && cands.length) { this.payBlight(obj, { n: ard.n, cands }); obj.addPaid = true; } }
+        else if (want && KA.can(this, { act: 'evidence', n: ard.n }, obj) && KA.perform(this, { act: 'evidence', n: ard.n }, obj)) obj.addPaid = true;
+        continue;
+      }
       if (ard.pay === 'none') continue;
       const n = ard.half ? addlHalf(this, ard, obj) : ard.n || ac.n || 1;
       if (ard.pay === 'exile_gy') { const cands = this.gyCostCands(ard, obj), picks = (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n); for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); } this.note(`    ${d.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard as its additional cost`); for (const o of picks) this.move(o, 'exile'); obj.exiledFor = picks; continue; }

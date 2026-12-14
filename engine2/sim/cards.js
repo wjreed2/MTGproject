@@ -527,6 +527,11 @@ function castOptions(def, entry) {
   if ((def.additional || []).some(ac => /^(?:as an additional cost to cast this spell, )?you may sacrifice one or more creatures\.?$/i.test(String(ac.text || '').trim())))
     for (const a of def.abilities || []) if (a && a.kind === 'static' && Array.isArray(a.effects) && /when you do, copy this spell for each creature sacrificed this way/i.test(String(a.text || '')))
       a.effects = a.effects.filter(e => !(e && e.op === 'branch' && /^when you do, copy this spell for each creature sacrificed this way\.?$/i.test(String(e.text || '').trim())));
+  // T246: the data's copy of an optional keyword-action cost ("As an additional cost to cast this spell, you may blight 1.",
+  // Burning Curiosity) filed among the spell's effects: paid as it is cast (read/cost.js opt_kw, Game#cast), never as it resolves
+  { const OPT_KW = /^as an additional cost to cast this spell, you may (?:blight|collect evidence) \d+\.?$/i;
+    if ((def.additional || []).some(ac => OPT_KW.test(String(ac.text || '').trim())))
+      for (const a of def.abilities || []) if (a && a.kind === 'static' && Array.isArray(a.effects)) a.effects = a.effects.filter(e => !(e && OPT_KW.test(String(e.text || '').trim()))); }
   altKeywordOptions(def);
   // K2: the data's copy of a read escape / blitz cost part filed as an additional cost of every cast ("Exile four other cards
   // from your graveyard." on Chainweb Aracnir): it is the keyword's own (Game#castable 'escape' pays it), never a cost of the

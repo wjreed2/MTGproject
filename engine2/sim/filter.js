@@ -1828,6 +1828,7 @@ function evalRd(g, rd, ctx, src) {
         case 'gift': { const p = !!(ctx && ctx.src && ctx.src.gift); return rd.neg ? !p : p; }
         case 'madness': { const o = (ctx && ctx.src) || about0; return !!(o && o.castMode === 'madness'); }
         case 'offspring': return !!(src && src.kicked > 0);
+        case 'additional': return !!(src && src.addPaid);   // T246
         case 'foretold': return !!src && src.castMode === 'foretell';
         case 'tribute': { const t = !!(src && src.tributePaid); return rd.neg ? !t : t; }   // K5 (702.104b)
         case 'escaped': { const o = (ctx && ctx.obj) || src; return rd.neg ? !(o && o.escaped) : !!(o && o.escaped); }
