@@ -86,6 +86,15 @@ row('Feywild Visitor: both hit d: one token; no commander on the battlefield: no
   noGap(H, L); noGap(H2, L);
 });
 
+// T208 (filter.js "commander creatures you own", 903.3): the grant reaches only its controller's commander, not another player's
+row('Feywild Visitor: another player\'s commander out, that player hits with two: no token for anyone', (H, a, d, e, L) => {
+  H.put(a + ':Feywild Visitor'); H.put(d + ':Grizzly Bears'); H.put(d + ':Hill Giant'); H.put(d + ':Llanowar Elves');
+  H.turn(d, { attack: [[d + ':Hill Giant', e], [d + ':Llanowar Elves', a]] });
+  check(L + ': no token for d', n(H, d, /Faerie Dragon/) === 0, H.bf(d));
+  check(L + ': no token for a', n(H, a, /Faerie Dragon/) === 0, H.bf(a));
+  noGap(H, L);
+});
+
 // -- villainous choice --
 row('Great Intelligence\'s Plan: target e (not the first opponent) faces it: the AI discards three; d untouched', (H, a, d, e, L) => {
   const hd = handOf(H, d, 5), he = handOf(H, e, 5);

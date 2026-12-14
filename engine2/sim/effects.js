@@ -2605,7 +2605,8 @@ const OPS = {
   tuck(g, e, ctx) {
     // P20: every wording decision is read/tuck.js's (e.rd); this reads fields only.
     const rd = rdP20(e, ctx);
-    if (rd.form === 'by') return false;
+    // ("… and graveyard into their library": the hand clause before it moved the graveyards, so coverage credits this part too)
+    if (rd.form === 'by') { if (rd.by === 'hand_gy' && ctx.handGyDone && !ctx.announcing) COV.paid(e, g); return false; }
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'tuck: ' + rd.unread); }
     // T2: a spell on the stack into its owner's library (Subtlety, Commit): aimed as this is put on the stack (bounce's 'spell'
     // forms); on resolution, if it is still there, it leaves the stack (not countered): a copy ceases to exist (707.10a)
@@ -2692,7 +2693,7 @@ const OPS = {
         const max = h.you.hand.length;
         const n = rd.n === 'all' ? max : rd.n === 'x' ? Math.min(max, Math.max(0, ctx.x || 0)) : rd.n === 'any' ? null : Math.min(rd.n, max);
         const picks = rd.chooser === 'you' && h !== g && typeof n === 'number' ? (g.pilot.chooseCards(g, h.you.hand.slice(), n, null, `Choose ${n === 1 ? 'a card' : n + ' cards'} from ${h.name}'s hand to put into their library`) || []).filter(o => h.you.hand.includes(o)).slice(0, n) : rd.n === 'all' ? h.you.hand.slice() : rd.n === 'any' ? (h.pilot.chooseDiscardUpTo ? h.pilot.chooseDiscardUpTo(h, max, { purpose: 'library' }) : []) : h.pilot.chooseDiscard(h, n, null, { purpose: 'library' });
-        if (rd.gy) for (const o of h.you.graveyard.slice()) h.move(o, 'library');   // "… their hand and graveyard into their library"
+        if (rd.gy) for (const o of h.you.graveyard.slice()) { h.move(o, 'library'); ctx.handGyDone = true; }   // "… their hand and graveyard into their library"
         if (rd.pos === 'shuffle') { for (const o of picks) h.move(o, 'library'); h.shuffle(h.you.library); }
         else place(h, picks, rd.pos, rd.order || 'any');
         if (picks.length) h.note(`    ${h.name} puts ${picks.length} card${picks.length > 1 ? 's' : ''} from hand into the library${rd.pos === 'shuffle' ? ' and shuffles' : rd.pos === 'top' ? ' (top)' : ' (bottom)'}`);
