@@ -645,7 +645,7 @@ class Table {
       const d = obj.def, ts = l.types;
       if (ts.length && !ts.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))) continue;
       if (!taxFits(l, obj)) continue;
-      n += l.n;
+      n += l.perOther ? l.per * g.castsThisTurn() : l.n;   // T238: Damping Sphere, {1} for each other spell the caster cast this turn
     }
     // T185: a tax for a while (effects.js cost_increase scope 'timed': "until your next turn" / "this turn")
     if (this.castBans) for (const b of this.castBans) {
@@ -654,6 +654,17 @@ class Table {
       if (b.types.length && !b.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))) continue;
       n += b.tax;
     }
+    return n;
+  }
+  /** T238: the floor on a spell's total cost (Trinisphere: "each spell that would cost less than three mana to cast costs three
+   *  mana to cast"), 0 for none; Game#_castable applies it after every increase and reduction (601.2f). */
+  spellFloor(g) { let f = 0; for (const { l } of this.locksOn(g)) if (l.kind === 'spell_floor') f = Math.max(f, l.n); return f; }
+  /** T238: generic mana seat `g` pays more to activate ability `a` (read/restriction.js act_tax: Suppression Field, Tithe Taker
+   *  during its controller's turn). Every form read spares mana abilities (605.1a). */
+  actTax(g, a) {
+    if (!a || require('./cards').isManaAbility(a)) return 0;
+    let n = 0;
+    for (const { l, s } of this.locksOn(g)) { if (l.kind !== 'act_tax' || (l.onTurn === 'lock' && this.active !== s)) continue; n += l.n; }
     return n;
   }
   /** T57: the coloured symbols spell taxes add ("White spells you cast cost {W} more to cast", the Leeches). */
