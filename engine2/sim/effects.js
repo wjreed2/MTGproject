@@ -879,7 +879,8 @@ function announce(g, list, ctx) {
           const hurtOf = p => { const r = p.game ? p.game.you : p; return r.hurtKey === g.dmgKey() ? r.hurtN || 0 : 0; };   // (T6 Knollspine: the most damaged)
           const byHurt = hk && hk.of && /damage dealt this turn$/i.test(String(hk.of.text || ''));
           const byPerms = hk && hk.of && /^target (?:player|opponent) controls$/i.test(String(hk.of.text || '').trim());   // T22 (Will of the Mardu): the most creatures
-          const tpc = hk && hk.tpCount ? h => h.bf.filter(o => F.matches(h, Object.assign({}, hk.of, { controller: null }), o, ctx.src)).length : null;   // T115: the most of what is counted
+          const tpr = hk && hk.kind === 'variable' ? require('./read/amount').read(hk) : null;
+          const tpc = tpr && tpr.k === 'tpPerms' ? h => h.bf.filter(o => F.ppFits(h, o, tpr.nn, ctx.src)).length : hk && hk.tpCount ? h => h.bf.filter(o => F.matches(h, Object.assign({}, hk.of, { controller: null }), o, ctx.src)).length : null;   // T115: the most of what is counted
           const fuller = () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => byHurt ? hurtOf(b) - hurtOf(a) : tpc ? tpc(b.game) - tpc(a.game) : byPerms ? b.game.bf.filter(o => b.game.isCreature(o)).length - a.game.bf.filter(o => a.game.isCreature(o)).length : b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; };
           // the effect's own "target opponent" is that same player (Rousing Refrain files it on the add_mana): one choice
           if (hk && !(ctx.tpPick && ctx.tpPick.has(hk))) { if (playerWho(e)) { chosenPlayer(g, e, ctx, fuller); ctx.tpPick.set(hk, ctx.tpPick.get(e)); } else chosenPlayer(g, hk, ctx, fuller); } }
@@ -1141,6 +1142,9 @@ function handCountKey(e) {
   // (filter.js quantity n.tpCount), the player chosen as a target on the stack
   { const tm = of && !of.text && of.controller === 'opp' && e.target && /^target_(opponent|player)$/.test(e.target.who || '') && /\bwhere x is the number of [a-z ]+? target (opponent|player) controls\.?$/i.exec(String(e.text || '').trim());
     if (tm) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + tm[1].toLowerCase() }, enumerable: false }); if (!n.tpCount) Object.defineProperty(n, 'tpCount', { value: true, enumerable: false }); return n; } }
+  // T295: "2 life for each black creature target opponent controls" (Starlight): read/amount.js 'tpPerms', that player a target
+  { const ra = n && n.kind === 'variable' && /\btarget (?:opponent|player) controls\.?$/i.test(String(n.formula || '').trim()) ? require('./read/amount').read(n) : null;
+    if (ra && ra.what === 't274' && ra.k === 'tpPerms') { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + ra.tp }, enumerable: false }); return n; } }
   const fm = n && n.kind === 'variable' && /^for each card in target (opponent|player)'s hand$/i.exec(String(n.formula || '').trim());     // Rousing Refrain
   if (!fm && (!of || of.zone !== 'hand')) return null;
   const m = fm || /\bfor each (?:[a-z]+ )?cards? in target (opponent|player)'s hand\b/i.exec(String(e.text || ''));
@@ -10530,6 +10534,9 @@ function lifeSeats(g, e, ctx, rd, aimDefault) {
   if (e.rdTpOf) return ((ctx.tpMulti && ctx.tpMulti.get(e.rdTpOf)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp)).filter(s => s && !s.dead);
   // rewritten by runList; not when the reading names the controller / owner of the object the effect is about (K8: the data's
   // invented target player on "that creature's controller loses 3 life" (Foolish Fate) went to the first opponent)
+  // T295: "You gain 2 life for each creature target player controls" (Divine Congregation): the data files the amount's target
+  // player on the gain; the words say who gains (read/amount.js 'tpPerms': that player is only counted)
+  if (rd.who === 'you' && e.n && e.n.kind === 'variable' && (r => r && r.k === 'tpPerms')(require('./read/amount').read(e.n))) return [g];
   if (w !== dw && (w === 'you' || (w === 'target_opponent' && rd.who !== 'controller' && rd.who !== 'owner'))) return w === 'you' ? [g] : oppsFor(g, 'opp1');
   switch (rd.who) {
     case 'you': return [g];

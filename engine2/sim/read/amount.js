@@ -687,6 +687,10 @@ function fam274(s) {
   if (R('creatures? chosen before it').test(s)) return { what: 't274', k: 'chosenBefore' };
   if (R('(?:plains|islands|swamps|mountains|forests|lands?|creatures?|artifacts?|enchantments?|permanents?) returned this way').test(s)) return { what: 't274', k: 'returnedWay' };   // (read/bounce.js anyOwn)
   if (/^the number of colou?rs among those creatures$/.test(s)) return { what: 't274', k: 'colorsThose' };
+  // T295: '2 life for each black creature target opponent controls' (Starlight, Honorable Scout, Renewing Dawn, Divine
+  // Congregation): that player is a target of its own, chosen as the effect goes on the stack (effects.js handCountKey), whose
+  // permanents of the noun are counted on resolution (filter.js quantity); no player chosen, or no longer legal: nothing
+  if ((m = R('(.+?) target (opponent|player) controls').exec(s))) { const nn = ppNoun(m[1]); if (nn) return { what: 't274', k: 'tpPerms', nn, tp: m[2] }; }
   // '+1/+1 counters on Haldir' (the data's count words without 'for each'): moreFamily's named counters
   return moreFamily(s);
 }
