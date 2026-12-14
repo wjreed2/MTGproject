@@ -259,6 +259,8 @@ function read(e, a, def, where, ptext, prev, effs) {
   // ── a predefined token the words name when the data gives none (Gyome: "create a number of Food tokens …") ──
   if (!tok) { const m = /\bcreate (?:a|an|one|two|three|x|that many|a number of)? ?(tapped )?(treasure|food|clue|blood|map) tokens?\b/.exec(t);
     if (m) rd.token = { name: cap(m[2]), types: 'Artifact — ' + cap(m[2]), predefined: true }; }
+  // T227: investigating (701.16a): the Clue an "investigate" sentence makes (effects.js emits investigates once per Clue)
+  if (/^clue$/.test(name || lc(rd.token && rd.token.name)) && /(?:^|, |\. )(?:then )?(?:you )?investigate(?: twice| (?:two|three|x) times| an additional time)?(?: for each [^.]*)?\.?$/.test(own)) rd.investigate = true;
   // ── emblems (114) ──
   if (/^emblem$/.test(lc(tok && (tok.types || tok.name)))) { rd.form = 'emblem'; return rd; }
   // ── keyword actions ──

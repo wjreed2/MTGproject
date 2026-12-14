@@ -603,7 +603,7 @@ function castOptions(def, entry) {
   require('./read/phase_out').parse(def);         // P26f: what phases out, until when (e.rd)
   require('./blank').parse(def);              // "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1"
   require('./read/trigger_etb').parse(def);
-  for (const ev of ['token_created', 'exiled', 'activates_ability', 'shuffles', 'turn_ends', 'state_trigger', 'connives', 'becomes_attached', 'counter_removed']) require('./read/trigger_' + ev).parse(def);   // P31f   // T227: connives
+  for (const ev of ['token_created', 'exiled', 'activates_ability', 'shuffles', 'turn_ends', 'state_trigger', 'connives', 'becomes_attached', 'counter_removed', 'evolves', 'investigates']) require('./read/trigger_' + ev).parse(def);   // P31f   // T227: connives
   require('./read/trigger_attack').parse(def); // P28: attack / unblocked triggers (rec.a.trigger.rdAtk)
   require('./read/trigger_damage').parse(def); // P30: damage triggers (rec.a.trigger.rdDmg)
   require('./read/trigger_leave').parse(def);  // P27: dies / leaves-the-battlefield / put-into-a-graveyard / sacrifice triggers (rec.a.trigger.rdLeave)
@@ -1092,7 +1092,7 @@ function keywordTriggers(def) {
   for (const k of ['battle cry', 'mentor', 'training', 'myriad', 'living weapon', 'firebending']) if (kw.has(k)) def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^' + k + '\\b', 'i').test(String(r.a.text || '').trim()));
   if (kw.has('evolve')) {
     const bigger = (g, ctx) => { const o = ctx.evt && ctx.evt.obj, s = ctx.src; if (!o || !s || o.zone !== 'battlefield' || s.zone !== 'battlefield') return false; const a = g.chars(o), b = g.chars(s); return a.power > b.power || a.toughness > b.toughness; };
-    add('etb', { types: ['creature'], controller: 'you', other: true }, 'Evolve', bigger, (g, ctx) => { if (bigger(g, ctx)) g.addCounter(ctx.src, '+1/+1', 1); });
+    add('etb', { types: ['creature'], controller: 'you', other: true }, 'Evolve', bigger, (g, ctx) => { if (bigger(g, ctx)) { g.addCounter(ctx.src, '+1/+1', 1); g.emit('evolves', { obj: ctx.src, controller: 'you' }); } });   // T227: it evolved (702.100d; read/trigger_evolves.js)
   }
   // Graft N (702.58a): it enters with N +1/+1 counters (the data's own enters-with replacement); "Whenever another creature
   // enters, you may move a +1/+1 counter from this permanent onto it" (pilot.chooseGraft; the person is asked). The data's
