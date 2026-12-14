@@ -296,6 +296,12 @@ const ROWS = [
     const got = combat(H, seat, [[seat + ':Hill Giant', v], [seat + ':Savannah Lions', v], [seat + ':Savannah Lions#2', others(seat)[1]]], {}, () => [H.pt(seat + ':Hill Giant'), H.pt(seat + ':Savannah Lions')].join(' '));
     check(`${seat}: Hill Giant (+1/+1 level 2, +2/+2 for the two Lions): 6/6, a Lions 3/2`, got === '6/6 3/2', [got, H.log(/Paladin|attacking/, 6)]);
     noGap(H, seat); }],
+  ['The Master of Lake-town: dies, draw a card for each graveyard with seven or more cards in it', seat => {
+    const H = mk(deckFor(seat, ['The Master of Lake-town', 'Forest x20'], ['Forest x20']), { ai: true, cards });
+    H.put(seat + ':The Master of Lake-town'); fill(H, others(seat)[0], 'graveyard', 7); fill(H, others(seat)[1], 'graveyard', 9); fill(H, seat, 'graveyard', 3);
+    const h0 = H.G(seat).you.hand.length, r = H.ref(seat + ':The Master of Lake-town'); r.g.destroy ? r.g.destroy(r.o) : r.g.move(r.o, 'graveyard'); H.settle();
+    check(`${seat}: it died and its controller drew 2 (two graveyards of 7+)`, H.G(seat).you.hand.length - h0 === 2, [H.G(seat).you.hand.length - h0, H.log(/Master|draw/, 5)]);
+    noGap(H, seat); }],
 ];
 
 for (const [title, fn] of ROWS) for (const seat of SEATS) { console.log(`seat ${seat}: ${title}`); try { fn(seat); } catch (e) { check(`${seat}: ran`, false, String(e && e.stack || e).slice(0, 400)); } }
