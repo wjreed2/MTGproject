@@ -222,7 +222,15 @@ function interpretText(text) {
   // stack is its own event (copy_spell emits cast_spell with copy: true, which only these triggers hear — Game#_emit).
   eat(/\bcast or copy\b/g, null);
   eat(/,? or (?:a )?cop(?:y|ies) (?:thereof|of (?:it|one|that spell))\b/g, null);
+  // T217: "Equipment, instant, or sorcery card" (Thor, God of Thunder), "artifact, instant, or sorcery card": a card of ANY of the
+  // listed card types / subtypes (the whole filter text is that list, one card)
+  { const lm = /^\s*(?:an? )?((?:[a-z]+, )+or [a-z]+) cards?\s*$/.exec(rest);
+    const CT = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'instant', 'sorcery', 'battle', 'kindred'];
+    const ws = lm ? lm[1].split(/,? or |, /).map(x => x.trim()).filter(Boolean) : [];
+    if (lm && ws.length >= 3 && ws.every(x => CT.includes(x) || require('./read/filter').isSub(x))) {
+      rest = ' '; preds.push((g, o) => ws.some(x => CT.includes(x) ? o.def.types.has(x) : (o.zone === 'battlefield' ? hasSub(g, o, x) : o.def.subLc.includes(x)))); } }
   eat(/\binstant or sorcery\b/g, (g, o) => o.def.types.has('instant') || o.def.types.has('sorcery'));
+  eat(/\bnon-?commanders?\b/g, (g, o) => !o.isCommander);   // T217: "each noncommander creature" (Subjugate the Hobbits; 903.3)
   eat(/\bthat entered (the battlefield )?this turn\b/g, (g, o) => o.enteredTurn === g.turn);
   eat(/\b(a card )?played from exile\b/g, (g, o) => o.castFrom === 'exile' || o.zone === 'exile');           // Prosper (lands: the play_from_exile event)
   eat(/\bfrom anywhere other than (their|your) hand\b/g, (g, o) => !!o.castFrom && o.castFrom !== 'hand');   // Ghostly Pilferer

@@ -246,6 +246,21 @@ function classify(e, rd, w0, at, a, def) {
       claim(L[i + 1]); claim(L[i + 2]);
       return set('exile_until', { whose: 'countered_ctl', diffName: !!xm[1], rest: 'bottom_random', pub: true });
     } }
+  // T217: "you and target opponent each reveal the top card of your library. You each lose life equal to the mana value of
+  // the card revealed by the other player. You each put the card you revealed into your hand." (Keen Duelist), "two target
+  // players each reveal the top card of their library. They each lose life … Then they each put the card they revealed into
+  // their hand." (Parker Luck): one process for the two players (form 'duel'); the two sentences after it are claimed
+  { const dm = /^(you and target opponent|two target players) each reveal the top card of (?:your|their) library$/.exec(w);
+    if (dm) {
+      const L = listOf(a && a.effects, []), i = L.indexOf(e);
+      const wd = k => (L[k] ? clean(L[k].text, def).replace(/\.$/, '') : '');
+      if (i >= 0 && L[i + 1] && L[i + 1].op === 'lose_life' && /^(?:you|they) each lose life equal to the mana value of the card revealed by the other player$/.test(wd(i + 1))
+          && L[i + 2] && /^(?:then )?(?:you|they) each put the card (?:you|they) revealed into (?:your|their) hands?$/.test(wd(i + 2))) {
+        claim(L[i + 1]); claim(L[i + 2]);
+        return set('duel', { two: dm[1] === 'two target players' });
+      }
+      return unread(w);
+    } }
   const shareRemoved = / card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/.test(w);
   if ((m = new RegExp('^' + SUBJ_RE + ' reveals cards from the top of their library until (?:they reveal (a|an) ([a-z ,]+?) card|(a|an) ([a-z ,]+?) card is revealed)$').exec(w.replace(/ card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/, ' card')))) {
     const whose = SUBJ[m[1]];

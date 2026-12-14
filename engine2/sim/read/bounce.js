@@ -162,6 +162,18 @@ function classify(e, rd, w0, at, a, def) {
   // a qualifier filter.js reads ("that aren't of the chosen type", "with toughness X or less, where X is the number of
   // Islands you control") is the filter's, not words this reader must understand
   if (f.text && !qualifierUnread(f)) for (const piece of lc(f.text).split(/, /)) w = w.replace(piece, ' ').replace(/\s+/g, ' ').trim();
+  // T217: "Return all permanents of the color of your choice to their owners' hands" (Wash Out): the color is chosen as it
+  // resolves (effects.js bounce rd.colorChoice)
+  if (f.all && /^of the colou?r of your choice$/.test(lc(f.text)) && /^return all permanents of the colou?r of your choice to their owners'? hands$/.test(w) && (f.types || ['permanent']).join() === 'permanent' && !f.controller)
+    return set('permanent', { colorChoice: true, anaphor: null, self: false });
+  // T217: "Return target nonland permanent and all other permanents with the same name as that permanent to their owners'
+  // hands" (Echoing Truth; the data put the second half into the filter's text): the target, then every other permanent with
+  // its name as it last existed (effects.js bounce rd.sameName)
+  if (/^return target nonland permanent and all other permanents with the same name as that permanent to their owners'? hands$/.test(w)
+      && /^nonland,? and all other permanents with the same name$/.test(lc(f.text)) && e.target && e.target.n_targets === 1) {
+    if (!e.rdSameName) { Object.defineProperty(e, 'rdSameName', { value: true, enumerable: false }); e.target = Object.assign({}, e.target, { object: Object.assign({}, f, { text: 'nonland' }) }); }
+    return set('permanent', { sameName: true, anaphor: null, self: false, words: "return target nonland permanent to its owner's hand" }); }
+  if (e.rdSameName && /^return target nonland permanent and all other permanents with the same name as that permanent to their owners'? hands$/.test(w)) return set('permanent', { sameName: true, anaphor: null, self: false });
   // T217: "Return target creature to its owner's hand unless its controller pays {1}" (Crystal Shard, Erratic Portal): the
   // target's controller (you too, for your own creature) may pay as it resolves; paid, it stays (effects.js bounce rd.ctlTax)
   { const ut = /^((?:you may )?return target [a-z ]+? to its owner'?s hand) unless its controller pays ((?:\{\d+\})+)$/.exec(w);

@@ -7,6 +7,18 @@
 //    even)" read by filter.js (202.3: zero is even); read/destroy.js and read/bounce.js leave the quality to that filter.
 //  - read/bounce.js rd.ctlTax: "Return target creature to its owner's hand unless its controller pays {N}" (Crystal Shard, Erratic
 //    Portal): the target's controller (the person is asked; the caster too, for their own creature) may pay as it resolves.
+//  - read/reveal.js 'duel' + effects.js duelReveal: "you and target opponent / two target players each reveal the top card of
+//    their library, each lose life equal to the mana value of the card revealed by the other player, then each put the card
+//    they revealed into their hand" (Keen Duelist, Parker Luck): who is asserted on three seats.
+//  - filter.js: "Equipment, instant, or sorcery card" (Thor, God of Thunder): a card of any listed card type or subtype.
+//  - read/bounce.js rd.sameName: "Return target nonland permanent and all other permanents with the same name as that
+//    permanent to their owners' hands" (Echoing Truth): every seat's copies, each to its owner's hand.
+//  - read/bounce.js rd.colorChoice: "Return all permanents of the color of your choice to their owners' hands" (Wash Out): the
+//    color chosen as it resolves (the person is asked), every seat's permanents of it.
+//  - read/gain_control.js + filter.js: "Gain control of each noncommander creature with mana value 3 or less" (Subjugate the
+//    Hobbits): every seat's creature of mana value 3 or less except commanders (903.3).
+//  - read/gain_control.js 'give' to 'target_nonowner': "Target player other than this artifact's owner gains control of it"
+//    (Crown of Doom): never its owner, even after it changed hands.
 //  - effects.js gain_control 'all' with no player named: "them" after it is every creature of the kind, yours too (Mutinous
 //    Massacre: "Untap them. They gain haste").
 // Three seats (me, op, op2). Person rows: `me` casts with scripted answers. AI rows: every seat casts once (ai: true).
@@ -128,6 +140,126 @@ for (const card of ['Crystal Shard', 'Erratic Portal']) {
     noGap(H, L);
   });
 }
+
+// ---- reveal duel ----
+const top = (H, s, name) => { const g = H.G(s), c = g.you.library.find(o => o.def.name === name) || H.find(s + ':' + name); for (const z of ['library', 'hand', 'graveyard', 'exile']) { const i = g.you[z].indexOf(c); if (i >= 0) g.you[z].splice(i, 1); } c.zone = 'library'; g.you.library.unshift(c); return c; };
+for (const P of [ai, (label, fn) => person(label + ' (person seat)', (H, L) => fn(H, 'me', L))]) P('Keen Duelist: at its controller\'s upkeep, it and the target opponent each lose the other\'s mana value and take their own card', (H, a, L) => {
+  const d = S[(S.indexOf(a) + 1) % 3], e = S[(S.indexOf(a) + 2) % 3];
+  H.put(a + ':Keen Duelist'); top(H, a, 'Hill Giant'); top(H, d, 'Centaur Courser'); top(H, e, 'Silvercoat Lion');
+  const l0 = { [a]: H.G(a).you.life, [d]: H.G(d).you.life, [e]: H.G(e).you.life };
+  H.turn(a, {});
+  const tgt = H.G(d).you.life !== l0[d] ? d : e, other = tgt === d ? e : d, theirs = tgt === d ? 'Centaur Courser' : 'Silvercoat Lion', mv = tgt === d ? 3 : 2;
+  check(L + ': the target lost 4 (Hill Giant)', H.G(tgt).you.life === l0[tgt] - 4, [l0, H.G(a).you.life, H.G(d).you.life, H.G(e).you.life]);
+  check(L + ': the controller lost the target\'s card mana value', H.G(a).you.life === l0[a] - mv, [H.G(a).you.life, l0[a], mv]);
+  check(L + ': the third seat lost nothing', H.G(other).you.life === l0[other]);
+  check(L + ': each took its own revealed card', H.G(a).you.hand.some(o => o.def.name === 'Hill Giant') && H.G(tgt).you.hand.some(o => o.def.name === theirs), [where(H, 'Hill Giant'), where(H, theirs)]);
+  noGap(H, L);
+});
+ai('Parker Luck: at its controller\'s end step, two target players lose the other\'s mana value and take their own card', (H, a, L) => {
+  H.put(a + ':Parker Luck');
+  const N = { me: 'Hill Giant', op: 'Centaur Courser', op2: 'Silvercoat Lion' }, MVS = { me: 4, op: 3, op2: 2 };
+  const l0 = { me: H.G('me').you.life, op: H.G('op').you.life, op2: H.G('op2').you.life };
+  H.turn(a, { main1: () => { top(H, 'me', 'Hill Giant'); top(H, 'op', 'Centaur Courser'); top(H, 'op2', 'Silvercoat Lion'); } });
+  const took = S.filter(s => H.G(s).you.hand.some(o => o.def.name === N[s]));
+  check(L + ': exactly two players took their revealed card', took.length === 2, took);
+  if (took.length === 2) {
+    const [p, q] = took, r = S.find(s => !took.includes(s));
+    check(L + ': each of the two lost the other\'s mana value', H.G(p).you.life === l0[p] - MVS[q] && H.G(q).you.life === l0[q] - MVS[p], [l0, H.G(p).you.life, H.G(q).you.life]);
+    check(L + ': the third lost nothing and kept its top card', H.G(r).you.life === l0[r] && H.G(r).you.library[0].def.name === N[r]);
+  }
+  noGap(H, L);
+});
+
+// ---- a list of card types / subtypes ----
+ai('Thor, God of Thunder: enters; exiles an Equipment / instant / sorcery card from its controller\'s graveyard, never a creature card', (H, a, L) => {
+  H.put(a + ':Hill Giant', 'graveyard'); H.put(a + ':Bonesplitter', 'graveyard');
+  H.cast(a + ':Thor, God of Thunder');
+  check(L + ': Bonesplitter exiled', where(H, 'Bonesplitter') === a + ':exile', where(H, 'Bonesplitter'));
+  check(L + ': Hill Giant stays in the graveyard', where(H, 'Hill Giant') === a + ':graveyard', where(H, 'Hill Giant'));
+  noGap(H, L);
+});
+ai('Thor, God of Thunder: only a creature card in the graveyard: nothing exiled', (H, a, L) => {
+  H.put(a + ':Hill Giant', 'graveyard');
+  H.cast(a + ':Thor, God of Thunder');
+  check(L + ': Hill Giant stays', where(H, 'Hill Giant') === a + ':graveyard', where(H, 'Hill Giant'));
+});
+person('Thor, God of Thunder (person): the instant is offered, the creature card is not', (H, L) => {
+  H.put('me:Hill Giant', 'graveyard'); H.put('me:Lightning Bolt', 'graveyard'); H.put('op:Bonesplitter', 'graveyard');
+  H.cast('me:Thor, God of Thunder');
+  const q = H.asked.find(x => /Lightning Bolt/.test(x)) || '';
+  check(L + ': asked with Lightning Bolt, without Hill Giant or op\'s Bonesplitter', !!q && !/Hill Giant|Bonesplitter/.test(q), H.asked);
+  check(L + ': Lightning Bolt exiled', where(H, 'Lightning Bolt') === 'me:exile', where(H, 'Lightning Bolt'));
+});
+
+// ---- same name ----
+ai('Echoing Truth: the target and every other permanent with its name, each to its owner\'s hand; other names stay', (H, a, L) => {
+  for (const s of S) H.put(s + ':Hill Giant'); H.put(a + ':Memnite');
+  const d = S[(S.indexOf(a) + 1) % 3];
+  H.cast(a + ':Echoing Truth', { aim: d + ':Hill Giant' });
+  for (const s of S) check(L + ': ' + s + '\'s Hill Giant in ' + s + '\'s hand', H.G(s).you.hand.some(o => o.def.name === 'Hill Giant') && !H.G(s).bf.some(o => o.def.name === 'Hill Giant'), H.bf(s));
+  check(L + ': Memnite stays', where(H, 'Memnite') === a + ':battlefield');
+  noGap(H, L);
+});
+person('Echoing Truth (person seat): the target returns, the land beside it stays', (H, L) => {
+  H.put('op:Hill Giant'); H.put('op:Island');
+  H.cast('me:Echoing Truth', { aim: 'op:Hill Giant' });
+  check(L + ': Hill Giant to op\'s hand, the Island stays', where(H, 'Hill Giant') === 'op:hand' && H.G('op').bf.some(o => o.def.name === 'Island'));
+  noGap(H, L);
+});
+
+// ---- color of your choice ----
+const COL = { 'Llanowar Elves': 'G', 'Prodigal Sorcerer': 'U', 'Hill Giant': 'R', Memnite: '' };
+const washBoard = H => { H.put('me:Llanowar Elves'); H.put('op2:Llanowar Elves'); H.put('op:Prodigal Sorcerer'); H.put('op:Hill Giant'); H.put('me:Memnite'); };
+person('Wash Out (person chooses green): both Llanowar Elves to their owners\' hands; blue, red and colorless stay', (H, L) => {
+  washBoard(H); H.ans.word = 'green';
+  H.cast('me:Wash Out');
+  check(L + ': asked a colour', H.asked.some(x => /Wash Out: choose a colou?r/.test(x)), H.asked);
+  check(L + ': me and op2 Elves in hand', H.G('me').you.hand.some(o => o.def.name === 'Llanowar Elves') && H.G('op2').you.hand.some(o => o.def.name === 'Llanowar Elves'), [H.bf('me'), H.bf('op2')]);
+  check(L + ': the rest stay', where(H, 'Prodigal Sorcerer') === 'op:battlefield' && where(H, 'Hill Giant') === 'op:battlefield' && where(H, 'Memnite') === 'me:battlefield');
+  noGap(H, L);
+});
+ai('Wash Out (AI): exactly one color returned, all of it', (H, a, L) => {
+  washBoard(H); H.cast(a + ':Wash Out');
+  const gone = []; for (const s of S) for (const o of H.G(s).you.hand) if (o.def.name in COL && !H.G(s).bf.includes(o)) gone.push(o.def.name);
+  const cols = new Set(gone.map(n => COL[n]));
+  check(L + ': one color', gone.length > 0 && cols.size === 1 && !cols.has(''), gone);
+  const c = [...cols][0];
+  check(L + ': none of that color left on the battlefield', !S.some(s => H.G(s).bf.some(o => (o.def.colors || []).includes(c))), S.map(s => H.bf(s)));
+  noGap(H, L);
+});
+
+// ---- noncommander ----
+ai('Subjugate the Hobbits: the caster gains every noncommander creature with mana value 3 or less; commanders and bigger ones stay', (H, a, L) => {
+  const d = S[(S.indexOf(a) + 1) % 3], e = S[(S.indexOf(a) + 2) % 3];
+  H.put(d + ':Silvercoat Lion'); H.put(e + ':Memnite'); H.put(d + ':Hill Giant');
+  const cmd = H.G(d).commander; H.G(d).move(cmd, 'battlefield'); cmd.sick = false;
+  H.cast(a + ':Subjugate the Hobbits');
+  check(L + ': Silvercoat Lion and Memnite now the caster\'s', H.G(a).bf.some(o => o.def.name === 'Silvercoat Lion') && H.G(a).bf.some(o => o.def.name === 'Memnite'), H.bf(a));
+  check(L + ': Hill Giant (mana value 4) stays with ' + d, H.G(d).bf.some(o => o.def.name === 'Hill Giant'));
+  check(L + ': ' + d + '\'s commander (mana value 2) stays with ' + d, H.G(d).bf.includes(cmd) && !H.G(a).bf.some(o => o.def.name === cmd.def.name), [H.bf(a), H.bf(d)]);
+  noGap(H, L);
+});
+
+// ---- give to a player other than the owner ----
+const crown = H => { for (const s of S) { const o = H.G(s).bf.find(x => x.def.name === 'Crown of Doom' && x.zone === 'battlefield'); if (o) return [s, o]; } return [null, null]; };
+ai('Crown of Doom: its owner gives it away; the new controller activates it: never back to the owner', (H, a, L) => {
+  H.put(a + ':Crown of Doom');
+  check(L + ': activated', H.activate(a + ':Crown of Doom', 0, { pool: ['C', 'C'] }) === true);
+  const [s1] = crown(H);
+  check(L + ': now another seat controls it', !!s1 && s1 !== a, s1);
+  if (s1 && s1 !== a) {
+    H.activate(s1 + ':Crown of Doom', 0, { pool: ['C', 'C'] });
+    const [s2] = crown(H);
+    check(L + ': after the second activation it is not ' + a + '\'s (its owner)', !!s2 && s2 !== a, s2);
+  }
+  noGap(H, L);
+});
+person('Crown of Doom (person): the person is not offered as the player while owning it', (H, L) => {
+  H.put('me:Crown of Doom'); H.ans.target_player = 'me';
+  H.activate('me:Crown of Doom', 0, { pool: ['C', 'C'] });
+  const [s1] = crown(H);
+  check(L + ': an opponent controls it', s1 === 'op' || s1 === 'op2', [s1, H.asked]);
+});
 
 console.log(`sim-part-t217: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
