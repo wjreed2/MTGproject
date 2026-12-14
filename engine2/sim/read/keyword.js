@@ -820,7 +820,7 @@ function ingestTriggers(def) {
 SPECIAL.extort = strictKw('extort'); SPECIAL.myriad = strictKw('myriad'); SPECIAL.mentor = strictKw('mentor'); SPECIAL['living weapon'] = strictKw('living weapon');
 SPECIAL.devour = (def, lines) => {
   let out = null;
-  for (const l of lines) for (const it of keywordItems(l) || []) {
+  for (const l of lines) for (const it of keywordItems(def.isToken ? l.replace(/\.$/, '') : l) || []) {   // (T247: a token's "Flying, devour 2.")
     if (!/^devour\b/.test(it)) continue;
     const m = /^devour (?:(land|food|artifact|creature) )?(\d+)$/.exec(it);
     const r = m ? { param: +m[2], what: m[1] || 'creature', restriction: null, cost: null, n: 1 } : null;
@@ -1130,6 +1130,13 @@ function ownRecord(def, a) {
   // K8b: the data's own reconfigure record (cards.js runs the keyword's two records instead; keyword:reconfigure)
   if (def && def.keywords && def.keywords.has && def.keywords.has('reconfigure') && a && a.kind === 'activated' && /^reconfigure\b/i.test(String(a.text || '').trim()) && kw(def, 'reconfigure')) return true;
   // P50: the data's own copy of a read cycling instance (cards.js runs the keyword's records instead; keyword:cycling)
+  // T247: an empty static record that is only the printed keyword line ("Ravenous", "Flying, soulbond", "Web-slinging {1}{G}{W}"
+  // with its reminder: Exocrine, Breathkeeper Seraph, Silk): each item a keyword of the card that this reader reads (the keyword's
+  // own part runs it), so the record says nothing more
+  if (def && def.keywords && def.keywords.has && a && a.kind === 'static' && !(a.effects || []).length) {
+    const items = keywordItems(String(a.text || '').replace(/\s*\([^)]*\)/g, '').trim());
+    if (items && items.every(it => { const k = [...def.keywords.keys()].find(n => it === n || it.startsWith(n + ' ') || it.startsWith(n + '\u2014')); return !!k && !!kw(def, k); })) return true;
+  }
   if (def && def.keywords && [...def.keywords.keys()].some(k => /cycling$/.test(k)) && module.exports.isCyclingRecord(a)) { const r = module.exports.cyclingOf(def, linesOf(def)); return !r.unread && !!(r.inst && r.inst.length); }
   return false;
 }
@@ -1282,6 +1289,9 @@ function tokenForms(name, s, def) {
   // T181: a trigger head about the kind ("Whenever an Army you control deals combat damage to a player", Sauron, the Dark Lord):
   // the trigger reader's subject (its own unread keeps the card out), not a token the keyword makes or counts
   if (!out.length && new RegExp('^when(?:ever)? (?:a|an|one or more|another) ' + N + ' you control (?:deals|attacks|dies|enters|becomes|is put into a graveyard from the battlefield)\\b').test(s)) out.push('subject');   // (T222: '… is put into a graveyard from the battlefield', Teysa, Opulent Oligarch: the dies reader's subject)
+  // T247: "Activated abilities of Foods you control cost {1} less to activate." (Sam, Loyal Attendant): read/cost.js's group cut
+  // (types 'sub:food'), only where the card data holds that cost reduction and the reader reads it
+  if (!out.length && new RegExp('^activated abilities of ' + N + ' you control cost \\{\\d+\\} less to activate\\.?$').test(s) && def && tokenAbilityHas(def, x => x.kind === 'static' && (x.effects || []).some(e => { if (!e || e.op !== 'cost_reduction') return false; let r = null; try { r = require('./cost').read(e, x, def); } catch (_) { r = null; } return !!r && !r.unread && r.by === 'group' && (r.types || []).includes('sub:' + noun); }))) out.push('cut');
   if (new RegExp('\\b(?:target|the|that|an?|your|each|another) ' + N + '\\b|\\b' + N + ' (?:you control|token)').test(s) && !out.length) out.push('refer');
   return out;
 }
@@ -2572,7 +2582,7 @@ module.exports.disturbFaceUnread = disturbFaceUnread;
 // effect of the spell is an effect type whose 'each' form the K2 table proves (scripts/fixtures/parts/keyword_overload.json);
 // damage proven T3 (Mizzium Mortars, Electrickery: every opponent's); any other (tap, 'each player' discards, doubling,
 // become-a-creature, token copies of each) is unread: words:keyword:overload, never verified.
-const OVERLOAD_OK = new Set(['tap', 'discard', 'damage', 'bounce', 'destroy', 'exile', 'pump', 'grant_keyword', 'counter_spell', 'play_from_zone', 'copy_spell', 'put_counter', 'restriction', 'search_library']);
+const OVERLOAD_OK = new Set(['tap', 'discard', 'damage', 'bounce', 'destroy', 'exile', 'pump', 'grant_keyword', 'counter_spell', 'play_from_zone', 'copy_spell', 'put_counter', 'restriction', 'search_library', 'set_pt', 'change_type']);   // T247: set_pt / change_type shapes (game.js overloaded: scope 'each')
 function overloadWhy(def) {
   const bad = [];
   const walk = es => { for (const e of es || []) { if (!e) continue; if (e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))) && (!OVERLOAD_OK.has(e.op) || ((DOUBLE_WORD.test(String(e.text || '')) || (e.rd && (e.rd.form === 'double' || e.rd.double))) && !(e.rd && e.rd.thisWay)))) bad.push(e.op + ': ' + String(e.text || '').slice(0, 80)); walk(e.sub); } };

@@ -7591,6 +7591,7 @@ function shapeOp(g, e, ctx, rdOver) {
   }
   if (sp.unlessIs) objs = objs.filter(o => !(o.def.types.has(sp.unlessIs) || F.hasSub(o.home || g, o, sp.unlessIs)));
   if (!objs.length) return false;
+  if (((sp.types || {}).add || (sp.types || {}).set || []).includes('creature')) ctx.becameCreature = objs.slice();   // T247: "each artifact that became a creature this way" (Rise and Shine: put_counter below)
   if (sp.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, e.text || ctx.abilityText || 'you may have it change')) return false;
   // the numbers an effect locks in as it resolves (608.2h): X, and "where X is …"
   const lock = v => {
@@ -12750,6 +12751,10 @@ for (const op of Object.keys(OPS)) {
 { const pc0 = OPS.put_counter;
   OPS.put_counter = function (g, e, ctx) {
     if (ctx.announcing || (e.rd && e.rd.form === 'double')) return pc0.call(this, g, e, ctx);
+    // T247: "Put four +1/+1 counters on each artifact that became a creature this way." (Rise and Shine): the permanents the shape
+    // step before it made creatures (ctx.becameCreature), one or each when overloaded
+    { const bm = /^put (\w+) \+1\/\+1 counters? on each (artifact|land|permanent|creature) that became a creature this way\.?$/i.exec(String(e.text || '').trim()); const N = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+      if (bm && ctx.becameCreature && (N[bm[1].toLowerCase()] || /^\d+$/.test(bm[1]))) { const n = N[bm[1].toLowerCase()] || +bm[1]; const os = ctx.becameCreature.filter(o => o.zone === 'battlefield'); for (const o of os) { (o.home || g).addCounter(o, '+1/+1', n); g.note(`    ${n} +1/+1 counters on ${o.def.name}`); } ctx.counterPut = os; return os.length > 0; } }
     const all = () => (g.table ? g.table.games : [g]).flatMap(h => h.bf);
     const before = new Map(all().map(o => [o, Object.values(o.counters || {}).reduce((a, v) => a + (v || 0), 0)]));
     const r = pc0.call(this, g, e, ctx);
