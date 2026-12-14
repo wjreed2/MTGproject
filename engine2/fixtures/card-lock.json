@@ -1032,10 +1032,6 @@
     "The Akroan War": [
      "the deck check never saw this work: II — Until your next turn, creatures your opponents control attack each combat if able."
     ],
-    "The Horus Heresy": [
-     "the deck check never saw this work: Destroy each creature chosen this way.",
-     "the engine can't yet do: Destroy each creature chosen this way."
-    ],
     "The Kami War": [
      "the deck check never saw this work: Whenever this creature attacks, defending player chooses a nonland card in your graveyard.",
      "the engine can't yet do: Whenever this creature attacks, defending player chooses a nonland card in your graveyard."
@@ -1366,9 +1362,6 @@
      "the deck check never saw this work: If that mana is spent on a creature spell, it gains haste until end of turn.",
      "the deck check never saw this work: {R}, {T}, Exert this land: Add {R}{R}."
     ],
-    "Coat of Arms": [
-     "the engine can't yet do: Each creature gets +1/+1 for each other creature on the battlefield that shares at least one creature type with it."
-    ],
     "Goblin Lackey": [
      "the deck check never saw this work: Whenever this creature deals damage to a player, you may put a Goblin permanent card from your hand onto the battlefield."
     ],
@@ -1561,10 +1554,6 @@
   "precon-caesar-legion": {
    "hash": "f27b8392e3b16d103fa1b770c368d88066838f67",
    "problems": {
-    "Aradesh, the Founder": [
-     "the deck check never saw this work: If that creature's power is 4 or greater, draw a card.",
-     "the deck check never saw this work: Whenever a creature you control attacks, if it enlisted a creature this combat, the creature that attacked gains double strike until end of turn."
-    ],
     "Battle of Hoover Dam": [
      "the deck check never saw this work: • Legion — Whenever a creature you control dies, put two +1/+1 counters on target creature you control."
     ],
@@ -1577,9 +1566,6 @@
      "the deck check never saw this work: {2}, Sacrifice ED-E: Draw a card, then draw an additional card for each quest counter on ED-E.",
      "the engine can't yet do: ED-E My Love — Whenever you attack, if the number of attacking creatures is greater than the number of quest counters on ED-E, put a quest counter on it.",
      "the engine can't yet do: {2}, Sacrifice ED-E: Draw a card, then draw an additional card for each quest counter on ED-E."
-    ],
-    "Entrapment Maneuver": [
-     "the engine can't yet do: You create X 1/1 white Soldier creature tokens, where X is that creature's toughness."
     ],
     "Gary Clone": [
      "the engine can't yet do: Squad {2} (As an additional cost to cast this spell, you may pay {2} any number of times. When this creature enters, create that many tokens that are copies of it.) Whenever this creature attacks, each creature you control named Gary Clone gets +1/+0 until end of turn."
@@ -1754,9 +1740,6 @@
      "the deck check never saw this work: This creature becomes a copy of that card until end of turn.",
      "the engine can't yet do: This creature becomes a copy of that card until end of turn.",
      "the engine can't yet do: Whenever this creature attacks or blocks, target opponent reveals cards from the top of their library until they reveal a creature card."
-    ],
-    "Pako, Arcane Retriever": [
-     "the engine can't yet do: Partner with Haldan, Avid Arcanist Haste Whenever Pako attacks, exile the top card of each player's library and put a fetch counter on each of them. Put a +1/+1 counter on Pako for each noncreature card exiled this way."
     ],
     "Predatory Impetus": [
      "the deck check never saw this work: Enchanted creature gets +3/+3, must be blocked if able, and is goaded."
@@ -2063,10 +2046,7 @@
      "the deck check never saw this work: Whenever Brago deals combat damage to a player, exile any number of target nonland permanents you control, then return those cards to the battlefield under their owner's control."
     ],
     "Day of the Dragons": [
-     "the deck check never saw this work: Then create that many 5/5 red Dragon creature tokens with flying.",
-     "the deck check never saw this work: Then return the exiled cards to the battlefield under your control.",
-     "the deck check never saw this work: When this enchantment leaves the battlefield, sacrifice all Dragons you control.",
-     "the engine can't yet do: Then create that many 5/5 red Dragon creature tokens with flying."
+     "the deck check never saw this work: Then return the exiled cards to the battlefield under your control."
     ],
     "Eerie Interlude": [
      "the deck check never saw this work: Exile any number of target creatures you control.",
@@ -2223,8 +2203,7 @@
      "the engine can't yet do: When you next cast a spell with {X} in its mana cost or activate an ability with {X} in its activation cost this turn, copy that spell or ability."
     ],
     "Mawloc": [
-     "the deck check never saw this work: If that creature would die this turn, exile it instead.",
-     "the engine can't yet do: If that creature would die this turn, exile it instead."
+     "the deck check never saw this work: If that creature would die this turn, exile it instead."
     ],
     "Old One Eye": [
      "the deck check never saw this work: Fast Healing — At the beginning of your first main phase, you may discard two cards."
@@ -2313,9 +2292,7 @@
     ],
     "Mog, Moogle Warrior": [
      "the deck check never saw this work: Dance — At the beginning of your end step, each player may discard a card.",
-     "the deck check never saw this work: If a creature card was discarded this way, you create a 1/2 white Moogle creature token with lifelink.",
-     "the deck check never saw this work: Then if a noncreature card was discarded this way, put a +1/+1 counter on each Moogle you control.",
-     "the engine can't yet do: Then if a noncreature card was discarded this way, put a +1/+1 counter on each Moogle you control."
+     "the deck check never saw this work: If a creature card was discarded this way, you create a 1/2 white Moogle creature token with lifelink."
     ],
     "Setzer, Wandering Gambler": [
      "the deck check never saw this work: Whenever a Vehicle you control deals combat damage to a player, flip a coin.",
@@ -2371,9 +2348,7 @@
      "the deck check never saw this work: If two cards that share all their card types were milled this way, sacrifice this enchantment."
     ],
     "Inscription of Abundance": [
-     "the deck check never saw this work: If this spell was kicked, choose any number instead.",
-     "the deck check never saw this work: • Target player gains X life, where X is the greatest power among creatures they control.",
-     "the engine can't yet do: • Target player gains X life, where X is the greatest power among creatures they control."
+     "the deck check never saw this work: If this spell was kicked, choose any number instead."
     ],
     "Ob Nixilis Reignited": [
      "the deck check never saw this work: −8: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\""
@@ -2425,10 +2400,6 @@
     ],
     "The Mending of Dominaria": [
      "the deck check never saw this work: III — Return all land cards from your graveyard to the battlefield, then shuffle your graveyard into your library."
-    ],
-    "Vengeful Regrowth": [
-     "the deck check never saw this work: Create that many 4/2 green Plant Warrior creature tokens with reach.",
-     "the engine can't yet do: Create that many 4/2 green Plant Warrior creature tokens with reach."
     ],
     "Winding Way": [
      "the deck check never saw this work: Put all cards of the chosen type revealed this way into your hand and the rest into your graveyard."
@@ -2763,10 +2734,6 @@
    "problems": {
     "Ajani's Presence": [
      "the deck check never saw this work: Strive — This spell costs {2}{W} more to cast for each target beyond the first."
-    ],
-    "Dormant Grove // Gnarled Grovestrider": [
-     "the deck check never saw this work: At the beginning of combat on your turn, put a +1/+1 counter on target creature you control.",
-     "the deck check never saw this work: Then if that creature has toughness 6 or greater, transform this enchantment."
     ],
     "Fangorn, Tree Shepherd": [
      "the engine can't yet do: Whenever one or more Treefolk you control attack, add twice that much {G}."
