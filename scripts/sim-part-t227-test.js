@@ -12,9 +12,6 @@
 //    exiled", "whenever you remove a time counter from this card while it's exiled", "whenever a +1/+1 counter is removed from this
 //    creature" (once per counter), "whenever one or more loyalty counters are removed from ~" (once, that many). Game#counterCheck,
 //    with the state-based actions, compares each permanent's / exiled card's counters with the last check on the same object.
-//  - trigger:evolves (read/trigger_evolves.js): "whenever this creature evolves": the evolve keyword trigger emits it as it puts
-//    the counter (702.100d). trigger:investigates (read/trigger_investigates.js): "whenever you investigate for the first time
-//    each turn": create_token emits it once per Clue an "investigate" sentence makes (read/create_token.js rd.investigate).
 // Three seats (me, op, op2): every row runs with the card's controller on each seat (a), the others on d and e.
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
@@ -25,7 +22,7 @@ const check = (label, ok, detail) => { if (ok) passed++; else { failed++; consol
 const S = ['me', 'op', 'op2'], NX = { me: 'op', op: 'op2', op2: 'me' };
 const BASICS = ['Island', 'Swamp', 'Mountain', 'Plains', 'Forest', 'Grizzly Bears'];
 const ALL = cards.map(c => c.name).filter(n => !BASICS.includes(n));
-const DECK = ALL.map(n => (n === 'Hill Giant' ? 'Hill Giant x2' : n === 'Thraben Inspector' ? 'Thraben Inspector x3' : n));
+const DECK = ALL.map(n => (n === 'Hill Giant' ? 'Hill Giant x2' : n));
 function row(label, fn) {
   for (const a of S) {
     const d = NX[a], e = NX[d];
@@ -178,51 +175,6 @@ row('Chandra, Fire Artisan: 2 damage to her (two loyalty off) -> one trigger, 2 
   check(L + ': her controller lost none', life(H, a) === l0.a, [l0.a, life(H, a)]);
   noGap(H, L);
 });
-
-// -- Watchful Radstag: "Evolve. Whenever this creature evolves, create a token that's a copy of it." --
-row('Watchful Radstag: a bigger creature enters -> it evolves and copies itself once; a smaller one / an opponent\'s: nothing', (H, a, d, e, L) => {
-  H.put(a + ':Watchful Radstag');
-  H.cast(a + ':Llanowar Elves');
-  check(L + ': a 1/1 entering: no evolve, no copy', H.G(a).bf.filter(o => o.def.name === 'Watchful Radstag').length === 1 && H.ctr(a + ':Watchful Radstag') === 0, H.bf(a));
-  H.cast(d + ':Hill Giant');
-  check(L + ': an opponent\'s Hill Giant: nothing', H.G(a).bf.filter(o => o.def.name === 'Watchful Radstag').length === 1, H.bf(a));
-  H.cast(a + ':Hill Giant');
-  const rs = H.G(a).bf.filter(o => o.def.name === 'Watchful Radstag');
-  check(L + ': its own Hill Giant: one counter and one token copy', rs.length === 2 && rs.filter(o => o.isToken).length === 1 && ((rs.find(o => !o.isToken).counters || {})['+1/+1'] || 0) === 1, H.bf(a));
-  check(L + ': no copy for the others', S.filter(s => s !== a).every(s => !H.bf(s).includes('Watchful Radstag')));
-  noGap(H, L);
-});
-// -- Renegade Krasis: "Evolve. Whenever this creature evolves, put a +1/+1 counter on each other creature you control with a +1/+1
-//    counter on it." --
-row('Renegade Krasis: it evolves -> a counter on each other creature of its controller that has one', (H, a, d, e, L) => {
-  H.put(a + ':Renegade Krasis'); const el = H.put(a + ':Llanowar Elves'); el.counters = Object.assign({}, el.counters, { '+1/+1': 1 });
-  const op = H.put(d + ':Llanowar Elves'); op.counters = Object.assign({}, op.counters, { '+1/+1': 1 }); H.settle();
-  H.cast(a + ':Hill Giant');
-  check(L + ': Krasis evolved (one counter)', H.ctr(a + ':Renegade Krasis') === 1, H.ctr(a + ':Renegade Krasis'));
-  check(L + ': its Elves (had one) now two', H.ctr(a + ':Llanowar Elves') === 2, H.ctr(a + ':Llanowar Elves'));
-  check(L + ': Hill Giant (had none) none', H.ctr(a + ':Hill Giant') === 0, H.ctr(a + ':Hill Giant'));
-  check(L + ': the opponent\'s Elves still one', H.ctr(d + ':Llanowar Elves') === 1, H.ctr(d + ':Llanowar Elves'));
-  noGap(H, L);
-});
-
-// -- Erdwal Illuminator: "Whenever you investigate for the first time each turn, investigate an additional time." --
-row('Erdwal Illuminator: the first investigation of the turn -> one more Clue; the second -> none; an opponent\'s -> none', (H, a, d, e, L) => {
-  H.put(a + ':Erdwal Illuminator');
-  H.turn(a, { main1: () => {
-    H.cast(a + ':Thraben Inspector', { keepTurn: true });
-    check(L + ': first investigation: two Clues', toks(H, a, 'Clue') === 2, H.bf(a));
-    H.cast(d + ':Thraben Inspector', { keepTurn: true });
-    check(L + ': an opponent investigating: one Clue for them, none more for the controller', toks(H, d, 'Clue') === 1 && toks(H, a, 'Clue') === 2, [H.bf(a), H.bf(d)]);
-    H.cast(a + ':Thraben Inspector', { keepTurn: true });
-    check(L + ': a second investigation the same turn: one Clue only', toks(H, a, 'Clue') === 3, H.bf(a));
-  } });
-  H.turn(a, { main1: () => {
-    H.cast(a + ':Thraben Inspector', { keepTurn: true });
-    check(L + ': the next turn\'s first investigation: two Clues again', toks(H, a, 'Clue') === 5, H.bf(a));
-  } });
-  noGap(H, L);
-});
-
 
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

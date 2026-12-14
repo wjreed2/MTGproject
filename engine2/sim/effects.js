@@ -3769,10 +3769,6 @@ const OPS = {
     if (ctx.copyMade && tok && tok.name === 'Copy Token') return false;      // the copy was already made by the effect that chose what to copy
     ctx.last = [];
     const made = makeTokens(g, def, n, rd, ctx, n);
-    if (rd.investigate) for (let i = 0; i < made; i++) {   // T227: one investigation per Clue (read/trigger_investigates.js)
-      const k = g.table ? g.table.turnId() : g.turnKey; if (g.invKey !== k) { g.invKey = k; g.invN = 0; }
-      g.emit('investigates', { controller: 'you', nth: ++g.invN, turn: k });
-    }
     if (rd.leave && made > 0) { const gone = ctx.last.map(o => ({ o, at: o.bfEntries || 0 })); later(g, ctx, rd.leave.when, () => { if (rd.leave.unless === 'blessing' && g.you.blessing) return; for (const { o, at } of gone) if (o.zone === 'battlefield' && (o.bfEntries || 0) === at) { if (rd.leave.act === 'sacrifice') (o.home || g).sacrifice(o); else (o.home || g).move(o, 'exile'); } }); }
     return made > 0;
   },
