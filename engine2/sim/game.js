@@ -1361,7 +1361,7 @@ class Game {
       // A Wicked Role's "when this token is put into a graveyard from the battlefield" (111.10q): the token does reach the
       // graveyard before it ceases to exist (704.5d): its own trigger. (Other tokens' graveyard triggers are heard as "dies".)
       if (from === 'battlefield' && to === 'graveyard' && obj.def.role) for (const rec of obj.def.triggers) if (!obj.neutered && !leaveRead(rec, obj.def)) this.queue.push({ src: obj, rec, evt: { obj, controller: 'you', event: 'to_graveyard' } });   // (a head read/trigger_leave.js reads hears the token's 'dies' itself, P27)
-      if (riderNow) effects.run(riderNow.h, riderNow.k.riderEffects, { src: riderNow.by, abilityText: riderNow.k.riderText });   // T92 (a token exiled instead)
+      if (riderNow) effects.run(riderNow.h, riderNow.k.riderEffects, { src: riderNow.by, abilityText: riderNow.k.riderText, evt: { obj } });   // T92 (a token exiled instead)
       return false;
     }
     if (to === 'battlefield' && from !== 'battlefield') obj.enterFrom = from;   // P33d: "if it entered from your graveyard" (with obj.leftGyOf)
@@ -1402,7 +1402,7 @@ class Game {
     if (comeback && obj.zone === 'graveyard') this._queueComeback(obj, comeback, this, obj);
     if (from === 'stack' && to !== 'battlefield') obj.spellGain = null;   // T292: a grant held for the permanent this spell would become (effects.js spellHold)
     if (from === 'graveyard') obj.gyLeft = (obj.gyLeft || 0) + 1;   // K1: a card that left the graveyard is a new object (400.7)
-    if (riderNow) effects.run(riderNow.h, riderNow.k.riderEffects, { src: riderNow.by, abilityText: riderNow.k.riderText });   // T92: Kalitas's token, with the exile (614.1a)
+    if (riderNow) effects.run(riderNow.h, riderNow.k.riderEffects, { src: riderNow.by, abilityText: riderNow.k.riderText, evt: { obj } });   // T92: Kalitas's token, with the exile (614.1a)
     return true;
   }
   /** K1: persist (702.79a) / undying (702.93a): the counter kind a creature dying now returns with, or null (read before

@@ -173,7 +173,7 @@ const GY = [
 ];
 // (T283: "… when you do, you may pay {2}. if you do, create …" (Valentin): the reflexive trigger's payment, effects.js mayPay over the
 // rider's words; the token may carry quoted words with their own periods)
-const RIDER = /^if (a|another) (nontoken )?(creature|permanent)( an opponent controls| you control)? would die, (?:instead exile (?:it|that card) and (create [^.]+|you gain \w+ life)|exile it instead\. when you do, (?:you may pay ((?:\{\d+\})+)\. if you do, )?(create (?:[^."]|"[^"]*")+|you gain \w+ life))$/;
+const RIDER = /^if (a|another) (nontoken )?(creature|permanent)( an opponent controls| you control)? would die, (?:instead exile (?:it|that card) and (create [^.]+|you gain \w+ life|put a number of [+-]\d+\/[+-]\d+ counters equal to that creature's power on ~)|exile it instead\. when you do, (?:you may pay ((?:\{\d+\})+)\. if you do, )?(create (?:[^."]|"[^"]*")+|you gain \w+ life))$/;
 const DRAW = [
   // T215: "If you would draw a card, exile the top card of your library face down instead" (Asmodeus: the cards are exiled with it),
   // "… exile the top two cards of your library instead. You may play those cards this turn." (Eruth): Game#drawReplaced
@@ -258,7 +258,10 @@ function one(rec, def) {
     let extra = effs.filter(x => x && x.op !== 'exile');
     // T283: the data files the paid rider as one branch "When you do, you may pay {2}. If you do" around the token: its effects are the rider's
     if (m[6]) extra = extra.length === 1 && extra[0].op === 'branch' && (extra[0].sub || []).length && new RegExp('^when you do, you may pay ' + m[6].replace(/[{}]/g, '\\$&') + '\\. if you do$', 'i').test(String((extra[0].condition && extra[0].condition.text) || '').trim()) ? extra[0].sub : [];
-    const ok = extra.length && extra.every(x => (x.op === 'create_token' && (!x.target || x.target.who === 'you')) || (x.op === 'gain_life' && x.n && x.n.kind === 'fixed' && (!x.target || x.target.who === 'you')));
+    // T316: "put a number of +1/+1 counters equal to that creature's power on ~" (Ravenous Slime): on the replacement's source, the
+    // exiled creature's power as it last existed on the battlefield (Game#move runs the rider with ctx.evt.obj = it; filter.js thatEvt, lastPower)
+    const ok = extra.length && extra.every(x => (x.op === 'create_token' && (!x.target || x.target.who === 'you')) || (x.op === 'gain_life' && x.n && x.n.kind === 'fixed' && (!x.target || x.target.who === 'you'))
+      || (x.op === 'put_counter' && /^put a number of /.test(m[5] || '') && (selfTgt(x) || (x.target && /^(?:you|any)$/.test(x.target.who) && x.target.object && x.target.object.or_self && Object.keys(x.target.object).length === 1)) && x.n && x.n.kind === 'variable' && /^equal to that creature's power$/i.test(String(x.n.formula || '').trim())));
     if (ok && effs.some(x => x && x.op === 'exile')) return { form: 'gy', gy: Object.assign({ what: m[3], other: m[1] === 'another', nontoken: !!m[2], ctl: !m[4] ? 'any' : / you /.test(m[4]) ? 'you' : 'opp', from: 'battlefield', to: 'exile', rider: m[5] ? 'now' : 'reflexive' }, m[6] ? { pay: m[6].toUpperCase() } : {}), cls: { kind: 'read_elsewhere' } };
   }
   // T221: the same rider on the permanent itself: "If ~ would be put into a graveyard from the battlefield, instead exile it and take

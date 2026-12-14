@@ -10,6 +10,8 @@
 //                  counters on it" (Panther Habit): "it" is the damaged host, never the Equipment; the self form (Anti-Venom) unchanged
 //   remove_enter   read/replacement.js: "As ~ enters, remove all counters from all permanents. ~ enters with a +1/+1 counter on it
 //                  for each counter removed this way" (Thief of Blood): every seat's counters go, the count carries (Game#_entered)
+//   die_rider      read/replacement.js RIDER: "If a creature an opponent controls would die, instead exile it and put a number of
+//                  +1/+1 counters equal to that creature's power on ~" (Ravenous Slime): power as it last existed (ctx.evt.obj)
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
 const cards = require(path.join(__dirname, 'fixtures/parts/t316-cards.json')).cards;
@@ -108,6 +110,29 @@ row('Thief of Blood: no counters anywhere, it enters with none', () => {
   H.put('me:Gray Ogre'); H.put('op:Hill Giant');
   H.cast('me:Thief of Blood');
   check('1/1, no counters', H.ctr('me:Thief of Blood') === 0 && H.pt('me:Thief of Blood') === '1/1', [H.ctr('me:Thief of Blood'), H.pt('me:Thief of Blood')]);
+  noGap(H);
+});
+
+row('Ravenous Slime: an opponent\'s dying creature is exiled; Slime gets counters equal to its last power; its controller\'s own dies normally', () => {
+  const H = mk({ me: ['Ravenous Slime', 'Lightning Bolt x3', 'Wind Drake'], op: ['Gray Ogre'], op2: ['Wind Drake'] }, { cards });
+  check('reading: no words part', words(H, 'Ravenous Slime').length === 0, words(H, 'Ravenous Slime'));
+  H.put('me:Ravenous Slime'); H.put('me:Wind Drake'); H.put('op:Gray Ogre'); H.put('op2:Wind Drake');
+  { const { g, o } = H.ref('op:Gray Ogre'); g.addCounter(o, '+1/+1', 1); H.settle(); }   // 3/3
+  H.cast('me:Lightning Bolt', { aim: 'op:Gray Ogre' });
+  check('op: Gray Ogre exiled, not in the graveyard', H.z('op', 'exile').includes('Gray Ogre') && !H.z('op', 'graveyard').includes('Gray Ogre'), [H.z('op', 'exile'), H.z('op', 'graveyard')]);
+  check('Slime has three +1/+1 counters (its last power, counter included)', H.ctr('me:Ravenous Slime') === 3, H.ctr('me:Ravenous Slime'));
+  H.cast('me:Lightning Bolt', { aim: 'op2:Wind Drake' });
+  check('WHO: op2 is an opponent too: exiled, +2', H.z('op2', 'exile').includes('Wind Drake') && H.ctr('me:Ravenous Slime') === 5, [H.z('op2', 'exile'), H.ctr('me:Ravenous Slime')]);
+  H.cast('me:Lightning Bolt', { aim: 'me:Wind Drake' });
+  check('WHO: its controller\'s creature dies to the graveyard, no counters', H.z('me', 'graveyard').includes('Wind Drake') && H.ctr('me:Ravenous Slime') === 5, [H.z('me', 'graveyard'), H.ctr('me:Ravenous Slime')]);
+  noGap(H);
+});
+
+row('Kalitas (the rider form unchanged): an opponent\'s creature is exiled and its controller gets a Zombie', () => {
+  const H = mk({ me: ['Kalitas, Traitor of Ghet', 'Lightning Bolt'], op: ['Gray Ogre'], op2: [] }, { cards });
+  H.put('me:Kalitas, Traitor of Ghet'); H.put('op:Gray Ogre');
+  H.cast('me:Lightning Bolt', { aim: 'op:Gray Ogre' });
+  check('exiled, a Zombie for me, none for op', H.z('op', 'exile').includes('Gray Ogre') && H.bf('me').filter(n => /Zombie/.test(n)).length === 1 && !H.bf('op').some(n => /Zombie/.test(n)), [H.z('op', 'exile'), H.bf('me'), H.bf('op')]);
   noGap(H);
 });
 
