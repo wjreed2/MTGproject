@@ -4800,6 +4800,16 @@ class Game {
         pays.push(() => { this.addCounter(obj, p.kind, 1); this.dirty(); });
         continue;
       }
+      // T241: "Exile a card from your graveyard: Add {C}." (Titans' Nest): cards of that kind other than the source, chosen as the
+      // mana is used (the pilot's chooseExileFromGraveyard, as Game#activate's gy_exile)
+      if (p.k === 'gy_exile' && !p.x && !p.self && p.n > 0) {
+        const cands = () => this.you.graveyard.filter(o => o !== obj && gyKindOk(p.kind, o));
+        if (cands().length < p.n) return false;
+        pays.push(() => { const cs = cands(), picks = (this.pilot.chooseExileFromGraveyard(this, cs, p.n) || []).filter(o => cs.includes(o)).slice(0, p.n);
+          for (const o of cs) { if (picks.length >= p.n) break; if (!picks.includes(o)) picks.push(o); }
+          this.note(`    ${obj.def.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard for mana`); for (const o of picks) this.move(o, 'exile'); });
+        continue;
+      }
       if (p.k === 'tap_others') {
         // "Tap an untapped creature you control" / "Tap two untapped Foods you control": tapping as a cost (not {T}) ignores summoning
         // sickness; the AI keeps its other mana sources out of it.
@@ -5111,7 +5121,7 @@ class Game {
         let units = [];
         let ok = true, only = rm.only ? spendOnly(rm.only, obj) : null, pain = 0, oneCol = false, perColour = null; const hurts = []; let modeAlts = null;
         if (rm.only && rm.only.unread) this.skip(d.name, 'spend restriction not read: ' + rm.only.unread);
-        for (const e of rec.a.effects) {
+        for (let e of rec.a.effects) {
           // "{T}: Add {G} or {W}" written as a choice of modes: one mana of either.
           if (e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => o.length === 1 && o[0].op === 'add_mana')) {
             const each = e.modes.options.map(o => this.manaUnits(obj, o[0], F.quantity(this, o[0].n, { src: obj }, 1), rec.a.text));
@@ -5149,6 +5159,7 @@ class Game {
             } }
           // Riders are not mana: "Spend this mana only to cast…" limits it (read with the ability: a.rdMana.only); a painland's
           // damage is not paid here.
+          if (e.op === 'lose_life' && RM.painDamage(e, rec.a)) e = RM.painDamage(e, rec.a);   // T241: "This land deals 1 damage to you" filed as lose_life (Cabal Pit)
           if (e.op !== 'add_mana') { if (e.op === 'damage') { hurts.push(e); if (e.rd ? e.rd.to === 'you' : e.target && e.target.who === 'you') pain += F.quantity(this, e.n, { src: obj }, 0) || 0; } continue; }
           const ctx = { src: obj };
           // "If this creature has a +1/+1 counter on it, add three mana of that type instead" (Incubation Druid): a later add
@@ -6550,7 +6561,11 @@ class Game {
     const grants = new Map();
     for (const x of (info.plan && info.plan.spentUnits) || []) if (x.grant && !grants.has(x.grant)) { const from = x.src != null ? this.bf.find(o => o.id === x.src) : x.u && x.u.from; grants.set(x.grant, from && from.def ? from.def.name : 'its'); }
     obj.cmdCounterMana = null;
-    for (const [gr, nm] of grants) { const src = { def: { name: nm } }; if (gr && gr.commander) { if (gr.kw === 'cmd_counters' && obj.isCommander && !obj.castCopy) obj.cmdCounterMana = { counter: gr.counter, src: nm }; continue; } if (gr && (gr.any || obj.def.types.has(gr.on) || (gr.on2 && obj.def.types.has(gr.on2))) && (!gr.sub || (obj.def.subLc || []).includes(gr.sub))) { if (gr.kw === 'uncounterable') { obj.uncounterable = true; this.note(`    ${obj.def.name} can't be countered (${src.def.name}'s mana)`); } else (obj.manaKw = obj.manaKw || []).push(gr.kw); } }   // T23 two types / uncounterable; T25 a subtype
+    // T241: "If that mana is spent on a (multicolored) creature spell, that creature enters with an additional +1/+1 counter" (Guildmages'
+    // Forum, Biophagus): each unit spent on it is its own rider; the counters join what it enters with (castCounters, 122.6)
+    { let n = 0, nm = null; for (const x of (info.plan && info.plan.spentUnits) || []) { const gr = x.grant; if (!gr || gr.kw !== 'enter_counter' || obj.castCopy || !obj.def.types.has('creature') || (gr.multi && this.colorCount(obj) < 2)) continue; n++; if (!nm) { const from = x.src != null ? this.bf.find(o => o.id === x.src) : x.u && x.u.from; nm = from && from.def ? from.def.name : 'its'; } }
+      if (n) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : null); c['+1/+1'] = (c['+1/+1'] || 0) + n; obj.castCounters = { key: this.turnKey, c, src: nm + "'s mana" }; } }
+    for (const [gr, nm] of grants) { const src = { def: { name: nm } }; if (gr && gr.kw === 'enter_counter') continue; if (gr && gr.commander) { if (gr.kw === 'cmd_counters' && obj.isCommander && !obj.castCopy) obj.cmdCounterMana = { counter: gr.counter, src: nm }; continue; } if (gr && (gr.any || obj.def.types.has(gr.on) || (gr.on2 && obj.def.types.has(gr.on2))) && (!gr.sub || (obj.def.subLc || []).includes(gr.sub))) { if (gr.kw === 'uncounterable') { obj.uncounterable = true; this.note(`    ${obj.def.name} can't be countered (${src.def.name}'s mana)`); } else (obj.manaKw = obj.manaKw || []).push(gr.kw); } }   // T23 two types / uncounterable; T25 a subtype
     obj.spentAs = info.mode === 'free' && !obj.paidAs ? [] : this.settleSpent(obj, info.plan, info.cost);     // "if {G} was spent to cast this spell" (filter.js)
     obj.phyLife = info.mode === 'free' && !obj.paidAs ? 0 : ((info.cost && info.cost.phy) || []).length;   // Phyrexian symbols paid with life (compleated, 702.150a)
     this.notePlayFrom(castFrom, true);
@@ -9635,7 +9650,9 @@ function spendOnly(sp, src) {
     if (n.notOwn && n.__o && (n.__o.owner ? n.__o.owner === g : !n.__o.stolen && !n.__o.borrowed)) return false;
     if (n.xCost && !(d.cost && d.cost.x)) return false;
     if (n.kw && !d.keywords.has(n.kw)) return false;
-    if (n.any && !n.xCost && !n.kw && !n.chosen && !n.legendary && !n.colorless && !n.multi && !n.mono && !n.types.length && !n.subs.length && !n.notTypes.length) return true;
+    if (n.noX && d.cost && d.cost.x) return false;   // T241 (Titans' Nest)
+    if (n.colored && !(d.colors || []).some(c => /[WUBRG]/.test(c))) return false;
+    if (n.any && !n.xCost && !n.kw && !n.colored && !n.chosen && !n.legendary && !n.colorless && !n.multi && !n.mono && !n.types.length && !n.subs.length && !n.notTypes.length) return true;
     const cols = (d.colors || []).filter(c => /[WUBRG]/.test(c));
     if (n.colorless && cols.length) return false;
     if (n.multi && cols.length < 2) return false;
