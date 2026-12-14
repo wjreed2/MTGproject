@@ -385,6 +385,8 @@ function readOf(n) {
     { const fc = of.text && family(core('the number of ' + of.text)); if (fc && fc.what === 'count' && ((fc.count === 'types' && /^card types? among cards in (?:your|all|your opponents'?) graveyards?$/i.test(of.text)) || (fc.count === 'counters' && /^(?:[a-z+/0-9-]+ )?counters? on (?:it|~|this [a-z]+)$/i.test(of.text)))) return Object.assign(fc, { words: of.text, of: fc.count === 'counters' ? 'self' : undefined }); }
     // POOLA: "nonland cards revealed this way" filed as a count (Cutthroat Negotiator): what the step before did (P35e/P35f
     // ctx.revealedWay etc.), never the permanents on the battlefield (counted the source itself: one Treasure for any reveal)
+    // T224: "the number of creatures tapped this way" filed as types ['creature'] + text 'tapped this way' (Angel's Trumpet): the noun is the type
+    { const fc = of.text && /^(?:discarded|tapped|revealed|exiled) this way$/i.test(String(of.text).trim()) && (of.types || []).length === 1 ? family(core('for each ' + of.types[0] + ' ' + String(of.text).trim().toLowerCase())) : null; if (fc) return Object.assign(fc, { words: of.text }); }
     { const fc = of.text && /\bthis way$/i.test(String(of.text).trim()) ? family(core('for each ' + String(of.text).trim())) : null; if (fc) return Object.assign(fc, { words: of.text }); }
     // T6: 'creature that died this turn' filed as a count (Blood for the Blood God!: "{1} less for each creature that died this
     // turn"): the turn's own record (count 'turn', every player's creatures)

@@ -268,6 +268,9 @@ function sourceOf(subj, def, hd, prev) {
   if (s !== name && !name.includes(',')) s = s.replace(/^.*,\s*/, ''); else if (s.startsWith(name)) s = name;
   s = s.replace(/^.*\s—\s*/, '').replace(/^(?:and|then|also|you may have|you may|have|instead,?)\s+/, '').trim();
   { const v = VOLUNTEER.exec(s); if (v) return { from: 'self', volunteer: v[1] === 'player' ? 'all' : 'opps' }; }
+  // T224: "Target opponent may have Risk Factor deal 4 damage to them. If that player doesn't, ..." : only that player may, chosen
+  // as a target on the stack (effects.js chosenPlayer)
+  if (/^target (?:opponent|player) may have (?:~|it|this [a-z]+|[a-z ,'-]+?)$/.test(s) && (s.replace(/^target (?:opponent|player) may have /, '') === name || s.endsWith(' ' + short) || /^(?:~|it|this [a-z]+)$/.test(s.replace(/^target (?:opponent|player) may have /, '')) || name.startsWith(s.replace(/^target (?:opponent|player) may have /, '')))) return { from: 'self', volunteer: 'target' };
   if (s !== name && /\band\b/.test(s) && !/^(?:each|target|up to)\b/.test(s)) s = s.replace(/^.*\band\s+/, '');
   s = s.replace(/^(?:you may have|you may|have)\s+/, '');
   const named = s && s.split(' ').every(w => name.split(/[ ,]+/).includes(w)) && s.length >= 3;   // "ajani", "captain burnham": the card's own name, shortened
@@ -516,7 +519,7 @@ function read(e, a, def, where, cl, bw, prev, hd) {
     // the object of the effect is the source ("Target creature you control deals damage … to each other creature and each opponent")
     const em = !o.all && rd.each.players === 'opps' && /\bto each (other )?(creature|planeswalker|permanent)\b/.exec(toW);
     if (em) { rd.each.perms = { types: em[2] === 'permanent' ? [] : [em[2]], all: true }; rd.each.other = !!em[1]; }
-  } else if (who === 'each_player' && !(ref === 'evt' && /^\s*to that player\b(?!\s+(?:and|or)\b)/.test(toW) && !/\bfor each (?:player|opponent)\b/.test(at))) {   // (Sulfuric Vortex: "each player's upkeep … to that player" is the event's player, not each)
+  } else if (who === 'each_player' && !(ref === 'evt' && /^\s*(?:deals damage )?to (?:that|the) player\b(?!\s+(?:and|or)\b)/.test(toW) && !/\bfor each (?:player|opponent)\b/.test(at))) {   // (Sulfuric Vortex: "each player's upkeep … to that player" is the event's player, not each)
     rd.to = 'each';
     rd.each = { perms: o.all && types.length ? Object.assign({}, o) : null, players: /\beach other player\b|\beach player other than you\b/.test(toW) ? 'others' : 'all' };
     // "…to each player and each other creature" (Exocrine): the permanents are in the words when the IR split them off

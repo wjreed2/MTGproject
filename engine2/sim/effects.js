@@ -1906,6 +1906,9 @@ function drawOp(g, e, ctx) {
     if (k > 0 || n > 0) { drew += k || n; ctx.drewWho.push(h); drewBy.set(s, k || n); }
   }
   ctx.amount = drew; ctx.drawnWay = drew;   // T6: 'for each card drawn this way' (filter.js quantity)
+  // T224: "draw a card and reveal it. ... where X is that card's mana value" (Pact Weapon): the card drawn is "that card" for the
+  // steps after it (filter.js quantity0 reads ctx.last[0]); before, the trigger's creature was read
+  if (ctx.drawnCards && ctx.drawnCards.length && /^draw (?:a|one) card and reveal it\b/i.test(String(e.text || '').trim())) ctx.last = ctx.drawnCards.slice();
   if (rd.shortfall) {                                                 // Truce: life for each card fewer than k drawn this way
     for (const [s, d] of drewBy) { const h = seatGame(g, s) || g, gain = rd.shortfall.life * Math.max(0, rd.shortfall.k - d); if (gain > 0 && !h.eliminated) { h.gainLife(gain); g.note(`    ${h.name} gains ${gain} life`); } }
     if (COV.COV.on) for (const x of rd.covers || []) COV.paid(x, g);
@@ -4656,6 +4659,14 @@ const OPS = {
         if (cands.length < rd.count) { g.note(`    fewer than ${rd.count} with a ${rd.kind} counter: none removed`); objs = []; }
         else { const ch = cands.length === rd.count ? cands : ((g.pilot.chooseCostCards ? g.pilot.chooseCostCards(g, cands, rd.count, ctx.src, 'remove_counter') : cands) || []).filter(o => cands.includes(o)); objs = ch.length === rd.count ? ch : cands.slice(0, rd.count); }
       }
+      else if (rd.from === 'among') {   // T224 (Sensational Spider-Man): up to n counters of the kind from among all permanents
+        const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => (o.home || h) === h)).filter(o => !o.phasedOut && ((o.counters || {})[kind] || 0) > 0);
+        const cands = all.filter(o => (o.home || g) === g).concat(all.filter(o => (o.home || g) !== g));   // the AI's default: its own first
+        const ch = cands.length ? ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, Math.min(cands.length, rd.n)) : cands) || []).filter(o => cands.includes(o)) : [];
+        let left = rd.n; objs = [];
+        for (const o of ch) { if (left <= 0) break; const m = Math.min(left, o.counters[kind] || 0); if (m > 0) { objs.push(o); left -= m; } }
+        ctx.amongLeft = rd.n;
+      }
       else if (rd.from === 'each_any') {   // T191 (Garnet): any number of its controller's <noun>s that have such a counter
         const nounOk = o => o.def.types.has(rd.noun) || F.hasSub(g, o, rd.noun);
         const cands = g.bf.filter(o => (o.home || g) === g && !o.phasedOut && nounOk(o) && ((o.counters || {})[rd.kind] || 0) > 0);
@@ -4676,7 +4687,8 @@ const OPS = {
     for (const o of objs) {
       const h = o.home || g;
       if (rd.form === 'kind') {
-        const have = (o.counters || {})[kind] || 0; const m = Math.min(n, have);
+        const have = (o.counters || {})[kind] || 0; const m = Math.min(rd.from === 'among' ? ctx.amongLeft : n, have);
+        if (rd.from === 'among') ctx.amongLeft -= Math.max(0, m);
         if (m > 0) { h.addCounter(o, kind, -m); did = true; ctx.removedCounters += m; g.note(`    removes ${m} ${kind} counter${m > 1 ? 's' : ''} from ${o.def.name}`); }
         continue;
       }
@@ -5852,7 +5864,7 @@ const OPS = {
       h = p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null);
     } else if (ctx.announcing) return false;
     if (!h || h.eliminated) return false;
-    const n = rd.n === 'data' ? F.quantity(g, e.n, ctx, 1) : rd.n;
+    const n = rd.n === 'data' ? F.quantity(g, e.n, ctx, 1) : rd.n === 'removedPer' ? (Number.isFinite(ctx.removedCounters) ? Math.floor(ctx.removedCounters / rd.per) : null) : rd.n;
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'extra turn count: ' + ((e.n && e.n.formula) || ''));
     if (rd.form === 'upkeep' && rd.after === 'phase') { const k = Math.min(n, 30); if (k <= 0) return false; if (!g.addPhases(Array(k).fill('upkeep'))) return skip(g, ctx, 'extra upkeep steps: outside the turn\'s phase list'); g.note(`    ${k > 1 ? k + ' additional upkeep steps' : 'an additional upkeep step'} after this phase`); return true; }
     if (rd.form === 'upkeep') { for (let i = 0; i < Math.min(n, 60) && !g.over; i++) { g.note('    an additional upkeep step'); g.emit('upkeep'); } return n > 0; }
@@ -7953,12 +7965,15 @@ function tapPicks(g, e, ctx, rd, verb) {
     }
     case 'own_choice': {                                                          // "you may tap two untapped creatures you control"
       if (ctx.announcing) return null;
-      const cands = g.bf.filter(o => !o.tapped && o !== ctx.src && F.matches(g, Object.assign({}, rd.kind, { controller: null }), o, ctx.src));
+      if (rd.byActive && T && T.active && T.active !== g) return tapPicks(T.active, e, ctx, Object.assign({}, rd, { byActive: false }), verb);   // T224: Tangle Wire
+      const cands = g.bf.filter(o => !o.tapped && (o !== ctx.src || rd.asMany) && F.matches(g, Object.assign({}, rd.kind, { controller: null }), o, ctx.src));
       if (rd.n === 'x') {                                                         // T27: "tap X untapped Myr you control": X is the number chosen (0 to all), then ctx.x
         const picks = (g.isHuman ? g.pilot.chooseOwnTargets(g, cands, cands.length, { op: 'tap_cost', optional: true, src: ctx.src }) || [] : cands).filter(o => cands.includes(o));
         ctx.x = picks.length; return picks;
       }
-      const n = rd.n === 'any' ? cands.length : rd.n;
+      let n = rd.n === 'any' ? cands.length : rd.n === 'ctr' ? (((ctx.src && ctx.src.zone === 'battlefield' ? ctx.src.counters : ctx.src && ctx.src.lastCounters) || {})[rd.ctr] || 0) : rd.n;
+      if (rd.asMany) n = Math.min(n, cands.length);                               // T224: "for each fade counter": as many as they can
+      if (!n) return [];
       if (cands.length < n) return [];
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, rd.words || 'tap ' + n + ' untapped creatures you control')) return [];
       // T147: exactly n (the AI's chooseOwnTargets, made for blinks, may give fewer: "tap two untapped creatures" tapped one and
@@ -8878,6 +8893,8 @@ function peekUntilOther(g, e, rd, ctx, seats) {
  * the rest back on top in any order. pilot.chooseScry(g, cards, away) → { top: [top first], away: [in the order they go] }.
  */
 function scryCards(g, n, away) {
+  // T224: "You may look at an additional two cards each time you surveil" on a permanent of yours (read/scry.js form 'more')
+  if (away === 'graveyard') for (const o of g.bf) if (!o.neutered && !o.phasedOut) for (const rec of o.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'surveil' && e.rd && e.rd.form === 'more') n += e.rd.more;
   const cards = g.you.library.slice(0, n);
   if (!cards.length) return { top: [], gone: [] };
   const r = (g.pilot.chooseScry && g.pilot.chooseScry(g, cards, away)) || { top: cards.filter(o => g.pilot.keepOnTop(g, o)) };
@@ -8906,6 +8923,8 @@ function scryLike(g, e, ctx, away) {
   const rd = e.rd || RSC.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || srcLines(ctx, /\b(?:mills?|scr(?:y|ies)|surveils?|graveyard)\b/i) }, ctx.src && ctx.src.def);
   if (!rd) return false;
   if (rd.unread) return skip(g, ctx, e.op + ' not read: ' + rd.unread);
+  if (rd.form === 'look' && rd.lookE) return peek(g, rd.lookE, ctx);
+  if (rd.form === 'more') return false;                                // T224: a static's words (scryCards reads them)   // T224: a look-and-reorder filed as a scry (read/scry.js)
   if (ctx.announcing) return false;
   const seats = millSeats(g, e, ctx, rd);
   if (!seats) return skip(g, ctx, e.op + ': who, ' + rd.who);
@@ -9467,6 +9486,12 @@ function gyReturn(g, e, ctx) {
   if (rd.to === 'battlefield' && !(f.types && f.types.length) && !f.sub && rd.form === 'pick') f.types = ['permanent'];
 
   switch (rd.form) {
+    case 'commanders': {   // T224: Campfire: the commanders you own in that zone, into your hand
+      if (ctx.announcing) return false;
+      const cs = (g.you[rd.zone] || []).filter(o => o.isCommander);
+      for (const o of cs) { g.move(o, 'hand', { commanderChoice: true }); g.note(`    puts ${o.def.name} into ${g.name}'s hand from the ${rd.zone === 'command' ? 'command zone' : 'graveyard'}`); }
+      return cs.length > 0;
+    }
     case 'each_exiled': {
       // Living Death: each player's own cards, still in exile as the same objects, onto that player's battlefield, all at once.
       if (ctx.announcing || !ctx.exiledEach) return false;
@@ -11019,6 +11044,7 @@ function dealDamage(g, e, ctx) {
     if (ctx.announcing) return false;
     ctx.dmgOfAim = p === undefined ? (g.targetOpp() ? { opp: g.targetOpp() } : null) : p;
   }
+  if (rd.volunteer === 'target') { const p = chosenPlayer(g, e, ctx); if (ctx.announcing) return false; ctx.dmgVolunteer = p; }   // T224: Risk Factor
   if (ctx.announcing && !(rd.to === 'same' && rd.divided)) return false;
   // "…excess damage is dealt to that creature's controller instead" after it: done here
   if (rd.excess && ctx.next && (ctx.next.op === 'branch' ? (ctx.next.sub || []).some(x => x.op === 'damage' && x.rd && x.rd.form === 'excess') : ctx.next.op === 'damage' && ctx.next.rd && ctx.next.rd.form === 'excess')) ctx.skipNext = true;
@@ -11087,7 +11113,8 @@ function dealDamage(g, e, ctx) {
   // who does is dealt it, and the effect after it reads whether anyone did (ctx.prevDid)
   if (rd.volunteer) {
     const n = dmgAmount(g, e, rd, ctx, srcs[0]);
-    const order = T ? (() => { const at = Math.max(0, T.games.indexOf(T.active)); return T.games.slice(at).concat(T.games.slice(0, at)).filter(h => !h.eliminated && !h.dead && (rd.volunteer === 'all' || h !== g)); })() : [];
+    const order = rd.volunteer === 'target' ? (() => { const p = ctx.dmgVolunteer, h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game); return h && !h.eliminated && playerLegal(g, p, ctx.src) ? [h] : []; })()
+      : T ? (() => { const at = Math.max(0, T.games.indexOf(T.active)); return T.games.slice(at).concat(T.games.slice(0, at)).filter(h => !h.eliminated && !h.dead && (rd.volunteer === 'all' || h !== g)); })() : [];
     for (const h of order) if (h.pilot.chooseUnlessDamage && h.pilot.chooseUnlessDamage(h, ctx, { n, src: srcs[0] })) {
       g.note(`    ${h.name} has ${srcs[0].def.name} deal ${n} damage to them`);
       g.dmgBatch(() => dealOne(g, srcs[0], pickOf(g, h), n, rd, ctx));
