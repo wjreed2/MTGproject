@@ -770,7 +770,9 @@ function onceOf(e, a, at, t, def) {
       tapFreeze: /\btap\b/i.test(at) && /(doesn'?t|don'?t) untap/i.test(at) && !/^(this|~)(?!\w)/i.test(t.trim()),
       self: /^(this|~)(?!\w)/i.test(t.trim()),
       // "during their controller's next untap step" is one untap step, not a lock
-      lasting: (e.duration === 'permanent' || e.duration === 'while_condition' || /for as long as/i.test(t)) && !/\bnext untap steps?\b/i.test(t),
+      // T291: "during its controller's next two untap steps" (Telekinesis) is that many untap steps, not a lock (rd.steps; Game#untapStep)
+      lasting: (e.duration === 'permanent' || e.duration === 'while_condition' || /for as long as/i.test(t)) && !/\bnext (?:(?:two|three|four|five) )?untap steps?\b/i.test(t),
+      steps: (m => (m ? NUM[m[1].toLowerCase()] : undefined))(/\bnext (two|three|four|five) untap steps\b/i.exec(t)),
     };
     // P54d: "Target player can't play lands this turn." (Turf Wound, Solfatara, Pardic Miner): Table landBans, Game#landBanWhy
     case 'cant_play_lands': return /^(?:target player |that player )?can'?t play lands this turn\.?$/i.test(t.split(/\n| \/ /)[0].replace(/^[^."]*?:\s*/, '').trim()) && (!e.target || ['target_player', 'target_opponent'].includes(e.target.who)) ? { form: 'land_ban' } : null;

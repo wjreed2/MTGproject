@@ -396,7 +396,10 @@ function readWith(a, line, selfName) {
       const sacOther = (c.sacrifice && /^sacrifice (?:an?|another|one|two|three) [a-z ]+$/.test(o) && !/\bthis\b/.test(o))
         || /^return (?:an?|one|two|three) [a-z ]+ you control to (?:its|their) owners?'?s? hands?$/.test(o);   // Multani: return two lands you control
       const blightOnly = /^blight \d+(?: \(.*\))?$/.test(o);   // T15: "{1}{W}, Blight 2: Return this card from your graveyard" (Evershrike's Gift): a creature on the battlefield pays
-      if (!o || m || sacOther || blightOnly) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); }
+      // T291: "Tap three untapped Clerics you control: Return this card from your graveyard to your hand" (Gangrenous Goliath,
+      // Otharri, Deathless Ancient): the creatures tapped are on the battlefield; the ability works from the graveyard
+      const tapOthers = rd.parts.some(p => p.k === 'tap_others');
+      if (!o || m || sacOther || blightOnly || tapOthers) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); }
     }
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'command' && e.target && e.target.object && e.target.object.or_self)) { rd.zone = 'command'; rd.gyKeep = true; }
     // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): activated from the hand

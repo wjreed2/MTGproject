@@ -1722,7 +1722,10 @@ function controllerSeat(g, ctx) {
   if (ctx.thatController) return seatOfGame(g, ctx.thatController);
   if (!ctx.removed && ctx.evt && ctx.evt.obj && ctx.evt.controller === 'opp') return ctx.evt.opp && !ctx.evt.opp.dead ? ctx.evt.opp : null;
   const o = aboutObj(ctx);
-  return seatOfGame(g, o && o.zone === 'battlefield' && o.home ? o.home : o && o.stolen && o.stolen.from ? o.stolen.from : g);
+  // T291: an object that has just left the battlefield (destroyed by the effect before: Grisly Spectacle "Its controller mills")
+  // is controlled by its last controller (608.2h, last known information; Game#move lki.g)
+  const lk = o && o.def && o.zone !== 'battlefield' && o.lki && o.lki.g && o.lki.moves === o.moves ? o.lki.g : null;
+  return seatOfGame(g, o && o.zone === 'battlefield' && o.home ? o.home : lk || (o && o.stolen && o.stolen.from ? o.stolen.from : g));
 }
 function ownerSeat(g, ctx) {
   const o = aboutObj(ctx);
@@ -2565,7 +2568,10 @@ const OPS = {
       if (ctx.announcing) return false;
       const games = g.table ? g.table.games : [g];
       const cards = rd.form === 'exiled_with' ? games.flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src).map(o => [h, o]))
-        : (ctx.exiled || []).map(o => [games.find(h => h.you.exile.includes(o)), o]).filter(([h]) => h);
+        : (ctx.exiled && ctx.exiled.length ? ctx.exiled.map(o => [games.find(h => h.you.exile.includes(o)), o])
+          // T291: "When this creature leaves the battlefield, return the exiled card to its owner's hand" (Mesmeric Fiend, 607.2a):
+          // the card its enters ability exiled (read/exile.js link; OPS.exile ctx.src.linkedExile), still in exile
+          : ((ctx.src && ctx.src.linkedExile) || []).filter(x => x.entry === (ctx.src.bfEntries || 0) && x.o.zone === 'exile' && (x.o.moves || 0) === x.moves).map(x => [x.h, x.o])).filter(([h]) => h);
       if (rd.linkMay && cards.length && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'put ' + cards[0][1].def.name + ' into its owner\'s hand')) return false;   // T219
       for (const [h, o] of cards) { h.note(`    ${o.def.name} returns to ${h.name}'s hand`); h.move(o, 'hand'); }
       return cards.length > 0;
@@ -7494,8 +7500,10 @@ function restrictOnce(g, e, ctx, rd) {
       const f = e.target && e.target.object;
       const hit = !f || (f.or_self && !f.types) ? (ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : []) : restrictionTargets(g, e, ctx, true, true);
       if (ctx.announcing) return false;
-      for (const o of hit) { if (lasting) o.untapLock = { src: ctx.src, while: (g.table || g)._curWhile || null }; else o.frozen = true; (o.home || g).dirty(); }   // (P33b: "for as long as ~ remains tapped")
-      if (hit.length) g.note(`    ${hit.length > 1 ? hit.length + ' permanents' : hit[0].def.name} won't untap${lasting ? ' while ' + cardName(ctx) + ' stays' : ' during the next untap step'}`);
+      // T291: "its controller's next two untap steps" (rd.steps): o.frozen holds how many untap steps are left (Game#untapStep)
+      const steps = rd.steps || 1;
+      for (const o of hit) { if (lasting) o.untapLock = { src: ctx.src, while: (g.table || g)._curWhile || null }; else o.frozen = steps > 1 || typeof o.frozen === 'number' ? Math.max(steps, o.frozen === true ? 1 : +o.frozen || 0) : true; (o.home || g).dirty(); }   // (P33b: "for as long as ~ remains tapped")
+      if (hit.length) g.note(`    ${hit.length > 1 ? hit.length + ' permanents' : hit[0].def.name} won't untap${lasting ? ' while ' + cardName(ctx) + ' stays' : steps > 1 ? ' during the next ' + steps + ' untap steps' : ' during the next untap step'}`);
       return hit.length > 0;
     }
     case 'uncounterable': {
