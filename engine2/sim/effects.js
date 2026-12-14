@@ -5805,7 +5805,7 @@ const OPS = {
         return false;
       }
       case 'static': return false;                   // a standing permission: rules.js classifyStatic / Game#castFromOptions
-      case 'cast_now': return castNow(g, e, ctx, rd, ff);
+      case 'cast_now': { const did = castNow(g, e, ctx, rd, ff); if (!ctx.announcing) ctx.castWayDid = !!did; return did; }   // (T301: read/branch.js k 'cast_way')
       case 'exiled_with': {
         // "Until end of turn, you may cast a creature spell from among cards exiled with this artifact" (Serpent's Soul-Jar)
         if (ctx.announcing) return false;
@@ -5850,6 +5850,8 @@ const OPS = {
           g.note(`    may ${rd.verb || 'play'} one of ${pool.map(o => o.def.name).join(', ')} ${DUR_WORDS[rd.dur] || ''}`.trimEnd());
           return true;
         }
+        if (rd.nonland) pool = pool.filter(o => !o.def.isLand);   // T301: "Choose a nonland card exiled this way" (Author of Shadows)
+        if (!pool.length) return false;
         // "choose one of them. You may play that card this turn" (Party Thrasher): the chooser picks one
         if (rd.chooseOne && pool.length > 1) { const one = (g.pilot.chooseCards(g, pool, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the card you may play`) || []).filter(o => pool.includes(o))[0] || pool[0]; pool.splice(0, pool.length, one); }
         // P15c: "its owner may play it": the permission is the owner's, on the card in the owner's exile
@@ -5891,7 +5893,7 @@ const OPS = {
         // P15b: "Mill a card. You may play that card this turn." (Tablet of Discovery): the cards the effect before it put into
         // the graveyard; a spell is cast later for its cost (Game#castFromOptions), a land played with the land play (gyLands)
         if (ctx.announcing) return false;
-        const pool = [].concat(ctx.milled || ctx.last || []).filter(o => o && o.zone === 'graveyard' && g.you.graveyard.includes(o) && (rd.verb === 'play' || !o.def.isLand));
+        const pool = [].concat(rd.self ? [ctx.src] : ctx.milled || ctx.last || []).filter(o => o && o.zone === 'graveyard' && g.you.graveyard.includes(o) && (rd.verb === 'play' || !o.def.isLand));   // (T301 rd.self: the card itself, Skyclave Shade)
         if (!pool.length) return false;
         for (const o of pool) { o.gyCastUntil = g.turnSeq; o.gyCastTurn = g.table ? g.table.turnId() : null; o.gyPlayLand = o.def.isLand; }
         g.note(`    may ${rd.verb} ${pool.map(o => o.def.name).join(', ')} from the graveyard this turn`);

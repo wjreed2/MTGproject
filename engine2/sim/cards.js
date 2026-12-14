@@ -358,7 +358,7 @@ function buildDef(entry) {
     const movedSelf = ri > 0 && effs.slice(0, ri).some(e => e && e.rd && ((e.op === 'exile' && e.rd.it === 'self') || (e.op === 'bounce' && e.rd.self) || ((e.op === 'sacrifice' || e.op === 'sacrifice_forced') && e.rd.form === 'self')));
     if (ri >= 0 && !movedSelf) { rec.gy = true; def.hasGyTrigger = true; }
     // T301: "you may cast this creature from your graveyard" (Sproutback Trudge; read/play_from_zone.js pool self_gy): from there
-    else if (effs.some(e => e && e.op === 'play_from_zone' && e.rd && e.rd.pool === 'self_gy')) { rec.gy = true; def.hasGyTrigger = true; }
+    else if (effs.some(e => e && e.op === 'play_from_zone' && e.rd && (e.rd.pool === 'self_gy' || (e.rd.form === 'gy_permit' && e.rd.self)))) { rec.gy = true; def.hasGyTrigger = true; }
   }
   require('./read/prevent_damage').parse(def);  // P22: every prevention / redirection wording (how much, to whom, from which sources, what follows), read once (e.rd, def.rdPrev)
   require('./read/regenerate').parse(def);      // P22: which permanent a regeneration shield goes on (e.rd)

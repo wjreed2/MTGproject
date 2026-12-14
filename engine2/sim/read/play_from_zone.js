@@ -181,6 +181,15 @@ function classify(e, rd, w, at, def, a) {
     w = sent[0].replace(/,? and you may spend mana as though[^.]*$/, '').trim(); rd.words = w; rd.anyMana = true;
   }
   if (e.rdBy) { rd.form = 'by'; rd.by = e.rdBy; return; }       // another reader's effect does this clause (read/draw.js, read/exile.js)
+  // T301: "Choose a nonland card exiled this way. You may cast that card for as long as it remains exiled, and you may spend mana
+  // as though it were mana of any type to cast that spell." (Author of Shadows): one card of those just exiled, chosen now
+  // (rd.chooseOne, rd.nonland), a permission for as long as it stays exiled
+  if (from === 'exile' && /^choose an? (nonland )?card exiled this way\. you may cast that card for as long as it remains exiled(?:, and you may spend mana as though it were mana of any (?:type|colou?r) to cast that spell)?$/.test(w)) {
+    rd.form = 'permit'; rd.verb = 'cast'; rd.dur = 'exiled'; rd.chooseOne = true; rd.nonland = /^choose an? nonland/.test(w); rd.anyMana = /spend mana as though/.test(w); return; }
+  // T301: "exile the top eight cards of your library. You may cast an Aura spell from among them without paying its mana cost"
+  // (Herald of Amity; the data names no zone): the cards just exiled, one, of the kind the target filter holds
+  if ((!from || from === 'exile') && rd.free && /^you may cast an? [a-z]+ spell from among them without paying its mana cost$/.test(w) && /(?:^|[.:,] )exile the top [a-z]+ cards of your library\. you may cast an? [a-z]+ spell from among them without paying its mana cost\b/.test(at)) {
+    rd.form = 'cast_now'; rd.pool = 'seen'; rd.max = 1; return; }
   // P15c: riders read here, then the permission itself: "If you cast a spell this way, mana of any type can be spent to cast
   // it" / "… you may spend mana as though it were mana of any color to cast it" (Bloodsoaked Insight, Elder Brain): anyMana;
   // a leading "If you do, " (Moonstone: the exile before it found the card, so ctx.last is in exile or the pool is empty);
@@ -510,11 +519,19 @@ function classify(e, rd, w, at, def, a) {
     if (ga && from === 'graveyard' && !rd.free) { rd.form = 'gy_one_turn'; rd.many = true; rd.kinds = ga[1].split(' and '); return; } }
   // P15b: "Mill a card. You may play that card this turn." (Tablet of Discovery, Ark of Hunger): the cards just put into the
   // graveyard, this turn, a land with the land play (Game#gyLands), a spell for its cost as its type allows (castFromOptions)
+  // T301: "Landfall — Whenever a land you control enters, if this card is in your graveyard and it's your turn, you may cast it
+  // from your graveyard this turn." (Skyclave Shade): the card itself, for its cost, this turn (gy_permit rd.self)
+  if (from === 'graveyard' && !rd.free && a && a.kind === 'triggered' && /^you may cast it from your graveyard this turn$/.test(w) && /\bif this card is in your graveyard\b/.test(at)) { rd.form = 'gy_permit'; rd.verb = 'cast'; rd.dur = 'turn'; rd.self = true; return; }
   if (from === 'graveyard' && !rd.free && /^you may (play|cast) (?:that card|it|those cards|them) this turn$/.test(w)) { rd.form = 'gy_permit'; rd.verb = /^you may play/.test(w) ? 'play' : 'cast'; rd.dur = 'turn'; return; }
   // "You may cast target instant or sorcery card with mana value 3 or less from your graveyard. If that spell would be put into
   // a graveyard, exile it instead." (Chandra, Acolyte of Flame): cast now, during resolution, paying its cost
   if (from === 'graveyard' && !rd.free && /^you may cast target [a-z ]*card(?: with mana value \d+ or less)? from your graveyard$/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'gy'; rd.max = 1; rd.exileAfter = /exile it instead|exile that card instead/.test(at); return;
+  }
+  // T301: "... target instant or sorcery card with mana value less than or equal to his power from your graveyard" (Helmut Zemo):
+  // the same, capped by the source's power as it resolves (pwCap)
+  if (from === 'graveyard' && !rd.free && /^you may cast target [a-z ]*card with mana value less than or equal to (?:his|her|its|this creature'?s) power from your graveyard$/.test(w)) {
+    rd.form = 'cast_now'; rd.pool = 'gy'; rd.max = 1; rd.pwCap = true; rd.exileAfter = /exile it instead|exile that card instead/.test(at); return;
   }
   if (from === 'graveyard' && rd.free) {
     rd.form = 'cast_now'; rd.pool = 'gy'; rd.max = 1;
@@ -917,6 +934,22 @@ function walk(effs, a, def, nested) {
     if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), a, def, inner);
   }
   wayExileRider(effs);
+  castWayBranch(effs);
+}
+// T301: "You may cast target … card … from your graveyard. … If you cast a spell this way, put a +1/+1 counter on ~" (Helmut Zemo):
+// a branch right after a cast-now that holds that condition is "if the cast before it happened" (k 'cast_way': filter.js
+// condition reads ctx.castWayDid, set by the cast-now). Before, the condition was text that answered false: the counter never came.
+const CAST_WAY = /^if you cast a spell this way$/;
+function castWayBranch(effs) {
+  const list = (effs || []).filter(x => x && typeof x === 'object');
+  for (let i = 1; i < list.length; i++) {
+    const x = list[i];
+    if (x.op !== 'branch' || !x.condition || !CAST_WAY.test(lc(x.condition.text).trim().replace(/[.,]$/, ''))) continue;
+    const prev = list.slice(0, i).reverse().find(y => !(y.op === 'exile' && y.rd && y.rd.form === 'replace'));   // (the exile-instead rider sits between)
+    if (!prev || prev.op !== 'play_from_zone' || !prev.rd || prev.rd.form !== 'cast_now') continue;
+    const rd = { k: 'cast_way', instead: false };
+    try { Object.defineProperty(rd, '_key', { value: String(x.condition.text), enumerable: false }); x.condition.rd = rd; } catch (_) { /* frozen */ }
+  }
 }
 // T194: "If a spell cast this way would be put into your graveyard, exile it instead" filed as its own effect (an exile, or a
 // branch holding one) beside the permission it qualifies (Jaya Ballard's emblem, Radiant Scrollwielder, Finale of Promise):

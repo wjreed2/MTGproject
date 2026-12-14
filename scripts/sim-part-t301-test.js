@@ -12,6 +12,16 @@
 //   top, play         "Reveal the top card … You may play that card without paying its mana cost. If you don't, exile it"
 //                     (Djinn of Wishes): pool top_play (a land with a land play left on your own turn, 305.1)
 //   each player land  "Each player may play an additional land during each of their turns" (Storm Cauldron): Game#landPlays
+//   self, this turn   "if this card is in your graveyard and it's your turn, you may cast it from your graveyard this turn"
+//                     (Skyclave Shade): gy_permit rd.self, heard from the graveyard
+//   gy target, power  "you may cast target instant or sorcery card with mana value less than or equal to his power from your
+//                     graveyard … If you cast a spell this way, put a +1/+1 counter on ~" (Helmut Zemo): pwCap; the branch is
+//                     k 'cast_way' (was text that answered false: the counter never came)
+//   exiled top N      "exile the top eight cards of your library. You may cast an Aura spell from among them without paying its
+//                     mana cost. Then put the rest on the bottom" (Herald of Amity): pool seen; read/tuck.js 'exiled' (the rest
+//                     stayed in exile before)
+//   choose exiled     "Choose a nonland card exiled this way. You may cast that card for as long as it remains exiled, and …
+//                     any type" (Author of Shadows): permit chooseOne nonland, dur exiled
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
 const cards = require(path.join(__dirname, 'fixtures/parts/t301-cards.json')).cards;
@@ -22,7 +32,7 @@ const check = (label, ok, detail) => { if (ok) passed++; else { failed++; consol
 const row = (label, f) => { try { f(); } catch (e) { check(label + ': ran', false, e.stack.split('\n').slice(0, 3).join(' ')); } };
 const toTop = (H, s, n) => { const g = H.G(s), Lb = g.you.library, o = H.find(s + ':' + n); const i = Lb.indexOf(o); if (i >= 0) Lb.splice(i, 1); else g.move(o, 'library'); if (Lb.indexOf(o) >= 0) Lb.splice(Lb.indexOf(o), 1); Lb.unshift(o); return o; };
 
-const NAMES = ['Izzet Chemister', 'Epistolary Librarian', 'Sproutback Trudge', "Xander's Pact", 'Djinn of Wishes', 'Storm Cauldron'];
+const NAMES = ['Izzet Chemister', 'Epistolary Librarian', 'Sproutback Trudge', "Xander's Pact", 'Djinn of Wishes', 'Storm Cauldron', 'Skyclave Shade', 'Helmut Zemo, Mastermind', 'Herald of Amity', 'Author of Shadows'];
 console.log('the readers');
 row('readers', () => {
   const H = mk({ me: NAMES }, { ai: true, cards });
@@ -133,6 +143,90 @@ row('Storm Cauldron', () => {
   check('WHO: every player gets one more land play', now.every((n, i) => n === base[i] + 1), { base, now });
   H.G('me').move(H.ref('me:Storm Cauldron').o, 'graveyard');
   check('gone: back to one', ['me', 'op', 'op2'].every((s, i) => H.G(s).landPlays() === base[i]));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Skyclave Shade: landfall from the graveyard on your turn: you may cast it this turn');
+for (const turn of ['me', 'op']) row('Skyclave Shade on ' + turn, () => {
+  const H = mk({ me: ['Skyclave Shade', 'Forest x2', 'Swamp x3'], op: [], op2: [] }, { ai: true, cards });
+  for (let i = 0; i < 3; i++) H.put('me:Swamp');
+  const sh = H.put('me:Skyclave Shade', 'graveyard'); const g = H.G('me');
+  H.t.active = H.G(turn);
+  H.put('me:Forest');
+  const opts = () => g.castFromOptions().map(x => x.obj.def.name);
+  if (turn === 'me') {
+    check('your turn: the landfall trigger fired from the graveyard', H.log(/Skyclave Shade triggers/).length === 1, H.log(null, 6));
+    check('your turn: it may be cast from the graveyard', opts().includes('Skyclave Shade'), opts());
+    const o = g.castFromOptions().find(x => x.obj === sh);
+    if (o) { if (o.mark) o.mark(); g.cast(sh, o.info); H.settle(); }
+    check('cast (paid {1}{B}) and on the battlefield', H.bf('me').some(x => /^Skyclave Shade/.test(x)) && H.log(/cast Skyclave Shade for 2/).length === 1, H.log(null, 6));
+    g.move(sh, 'graveyard');
+    check('back in the graveyard: no permission left (it was for that card there)', !opts().includes('Skyclave Shade'));
+  } else {
+    check('another player\'s turn: no trigger and no permission', H.log(/Skyclave Shade triggers/).length === 0 && !opts().includes('Skyclave Shade'), opts());
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Helmut Zemo: on attack, cast an instant or sorcery with mana value <= his power from your graveyard; counter if you did');
+for (const [label, gy, want] of [['Lightning Bolt (1)', ['Lightning Bolt', 'Divination'], 'Lightning Bolt'], ['only Divination (3 > power 2)', ['Divination'], null]]) row('Helmut ' + label, () => {
+  const H = mk({ me: ['Helmut Zemo, Mastermind', 'Lightning Bolt', 'Divination', 'Mountain x4'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Helmut Zemo, Mastermind'); for (const n of gy) H.put('me:' + n, 'graveyard');
+  for (let i = 0; i < 4; i++) H.put('me:Mountain');
+  H.turn('me', { attack: [['me:Helmut Zemo, Mastermind', 'op']] });
+  if (want) {
+    check(label + ': cast (paid) from the graveyard', H.log(/cast Lightning Bolt for 1/).length === 1, H.log(null, 8));
+    check(label + ': exiled instead of the graveyard', H.z('me', 'exile').includes('Lightning Bolt') && !H.z('me', 'graveyard').includes('Lightning Bolt'), H.z('me', 'exile'));
+    check(label + ': a +1/+1 counter on Helmut', H.ctr('me:Helmut Zemo, Mastermind') === 1, H.ctr('me:Helmut Zemo, Mastermind'));
+    check('WHO: the damage went to an opponent (3 + 3 combat)', /me=40/.test(H.life()) && /op=34|op2=37/.test(H.life()), H.life());
+  } else {
+    check(label + ': nothing cast, no counter', H.log(/cast Divination/).length === 0 && H.ctr('me:Helmut Zemo, Mastermind') === 0 && H.z('me', 'graveyard').includes('Divination'));
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Herald of Amity: exile the top eight, cast an Aura among them free, the rest to the bottom');
+for (const [label, top, ai] of [['AI: Holy Strength', 'Holy Strength', true], ['person: Pacifism on op\'s creature', 'Pacifism', false]]) row('Herald ' + label, () => {
+  const H = mk({ me: ['Herald of Amity', 'Pacifism', 'Holy Strength', 'Hill Giant', 'Lightning Bolt'], op: ['Walking Corpse'], op2: [] }, { ai, cards });
+  H.put('op:Walking Corpse');
+  const other = top === 'Pacifism' ? 'Holy Strength' : 'Pacifism';
+  const g = H.G('me'); H.G('me').move(H.find('me:' + other), 'hand');
+  for (const n of [top, 'Hill Giant', 'Lightning Bolt']) toTop(H, 'me', n);
+  H.put('me:Herald of Amity', 'hand');
+  const n0 = g.you.library.length;
+  if (!ai) { H.ans = { may_cast: true }; H.aimObj = null; }
+  if (!ai) { const was = H.t.active; H.t.active = g; for (const m of 'WWWWW') g.you.pool.push(m); g.cast(H.find('me:Herald of Amity'), g.castable(H.find('me:Herald of Amity'), 'hand')); H.settle(); H.t.active = was; }
+  else H.cast('me:Herald of Amity');
+  const onTo = top === 'Pacifism' ? H.bf('op').concat(H.bf('me')) : H.bf('me');
+  check(label + ': the Aura was cast free', H.log(new RegExp('cast ' + top + ' without paying')).length === 1, { log: H.log(null, 8), asked: H.asked });
+  check(label + ': on the battlefield', H.bf('me').includes(top), H.bf('me'));
+  check(label + ': Hill Giant / Lightning Bolt (not Auras) not cast', H.log(/cast (Hill Giant|Lightning Bolt)/).length === 0);
+  check(label + ': nothing left in exile; the other seven at the bottom', g.you.exile.length === 0 && g.you.library.length === n0 - 1 && g.you.library.slice(-7).some(o => o.def.name === 'Hill Giant'), { ex: H.z('me', 'exile'), n0, n: g.you.library.length });
+  if (top === 'Pacifism') check('Pacifism is attached to a creature', !!H.ref('me:Pacifism').o && !!H.ref('me:Pacifism').o.attachedTo, onTo);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Author of Shadows: exile all opponents\' graveyards; one nonland card exiled this way may be cast while exiled, any mana');
+row('Author of Shadows', () => {
+  const H = mk({ me: ['Author of Shadows', 'Grizzly Bears'], op: ['Hill Giant', 'Forest'], op2: ['Lightning Bolt'] }, { ai: true, cards });
+  H.put('op:Hill Giant', 'graveyard'); H.put('op:Forest', 'graveyard'); H.put('op2:Lightning Bolt', 'graveyard');
+  H.put('me:Grizzly Bears', 'graveyard');
+  H.cast('me:Author of Shadows');
+  const g = H.G('me');
+  check('WHO: both opponents\' graveyards exiled', H.z('op', 'graveyard').length === 0 && H.z('op2', 'graveyard').length === 0 && H.z('op', 'exile').length === 2 && H.z('op2', 'exile').includes('Lightning Bolt'));
+  check('WHO: the caster\'s own graveyard untouched', H.z('me', 'graveyard').includes('Grizzly Bears'));
+  const ok = g.you.exile.filter(o => g.exilePlayable(o));
+  check('exactly one card may be cast, and it is not the land', ok.length === 1 && !ok[0].def.isLand, ok.map(o => o.def.name));
+  const hg = ok[0];
+  if (hg) {
+    g.you.pool.length = 0; for (const m of 'UUUU') g.you.pool.push(m);
+    const info = g.castable(hg, 'exile');
+    check(hg.def.name + ' castable with blue mana only (any type)', !!info);
+    if (info) { g.cast(hg, info); H.settle(); }
+    check(hg.def.name + ' resolved for the caster', H.bf('me').some(x => x.startsWith('Hill Giant')) || H.log(/cast Lightning Bolt/).length === 1, H.bf('me'));
+  }
+  g.turnSeq += 3; H.t.round += 3;
+  check('WHO: op cannot cast its own exiled cards', H.G('op').you.exile.every(o => !H.G('op').exilePlayable(o)));
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
