@@ -152,6 +152,7 @@ function read(e, a, def, where, ptext, prev, effs) {
     const b = /^(?:you may have )?(?:this (?:creature|artifact|land|enchantment|vehicle)|it|~)(?: become|( becomes)) a copy of (another )?target ((?:non[a-z]+ )?(?:[a-z]+(?:, | or |, or ))*[a-z]+)( you control)?( until end of turn)?(?:, except (.+))?$/.exec(bt);
     if (b && e.target && e.target.n_targets) {
       rd.form = 'become'; rd.may = /^you may\b/.test(bt); rd.other = !!b[2]; rd.until = b[5] ? 'eot' : null;
+      if (b[6] && /"/.test(b[6])) { const bw = becomeOf(t, def, e, prev, text + '\n' + at); if (bw && !bw.unread) { Object.assign(rd, bw); return rd; } return unread((bw && bw.unread) || 'becomes a copy, except: ' + b[6]); }   // T240: a quoted ability (Aurora Shifter)
       if (b[6]) { const parts = b[6].split(/,? and (?=it has |its name )/);
         for (const x of parts) { if (/^its name is [a-z0-9' ,-]+$/.test(x)) rd.keepName = true; else if (/^it has this ability$/.test(x)) rd.thisAbility = true; else return unread('becomes a copy, except: ' + x); } }
       return rd;
@@ -248,6 +249,12 @@ function read(e, a, def, where, ptext, prev, effs) {
       if (left.trim()) return unread('for each … copy: ' + left);
       return rd;
     } }
+  // ── T240: "Choose a creature type. For each creature you control of the chosen type, create a token that's a copy of that
+  //    creature." (Kindred Charge): the type the choose effect before it chose (ctx.chosenType); its "Those tokens gain haste" and
+  //    "Exile them at the beginning of the next end step" are their own effects, on the tokens made (ctx.last) ──
+  { const m = /^for each (creature|artifact|permanent) you control of the chosen type, create a token that'?s a copy of that \1$/.exec(t);
+    if (m) { if (!(prev && prev.op === 'choose' && /^choose a creature type$/.test(lc(norm(prev.text)).replace(/\.$/, '')))) return unread('token copy for each of the chosen type: no type chosen before: ' + t);
+      rd.form = 'each'; rd.each = { type: m[1], chosen: true }; return rd; } }
   // ── T38: "For each creature target player controls, create a token that's a copy of that creature" (Clone Legion): the
   //    player is the target (runList ctx.tpNow); you create one copy of each creature that player controls as it resolves ──
   { const m = /^for each (creature|artifact|permanent) target (player|opponent) controls, create a token that[’']?s a copy of that \1$/.exec(t);
@@ -337,11 +344,17 @@ function becomeOf(s0, def, e, prev, src) {
   s = s.replace(/^(?:[a-z' ]+ — )?(?:at the beginning of|whenever|when) [^,]+, (?=(?:you may have |until )?(?:this [a-z]+|it|~) become)/, '');
   let pre = null; { const u = /^until (end of turn|your next turn), /.exec(s); if (u) { pre = u[1]; s = s.slice(u[0].length); } }
   // (T234: "you may have ~ become a copy of that creature" after an effect that chose it: Kimahri)
-  const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non[a-z]+ )?(?:[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?|(it|that creature))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
+  const m = /^(?:then )?(?:you may have )?(this (?:creature|artifact|land|enchantment|vehicle|permanent)|it|~) becomes? a copy of (up to one )?(?:(another |other )?target ((?:non[a-z]+ )?(?:[a-z]+(?:, | or |, or ))*[a-z]+?)( card in your graveyard)?( you control)?( with mana value x)?|(it|that creature|that card))( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(s);
   if (!m) return null;
   const dur = pre || (m[9] ? m[9].trim().replace(/^until /, '') : null);
   const rd = { form: 'become', may: /^(?:then )?you may\b/.test(s), other: !!m[3], until: dur === 'end of turn' ? 'eot' : dur === 'your next turn' ? 'next_turn' : null, upTo: !!m[2] };
   if (m[8] === 'that creature') { if (!(prev && prev.target && prev.target.n_targets)) return { unread: 'becomes a copy of that creature: no creature chosen before: ' + s }; rd.of = 'prev'; }
+  else if (m[8] === 'that card') {
+    // T240: "If you do, ~ becomes a copy of that card" (Scion of the Ur-Dragon, Shadow Kin): the card the effect before it put
+    // into a graveyard or exile (a search, an exile), as it is now or as it last existed (608.2h)
+    if (!(prev && ((prev.op === 'search_library' && /^(?:graveyard|exile)$/.test(prev.zone_to || '')) || prev.op === 'exile'))) return { unread: 'becomes a copy of that card: no card moved before: ' + s };
+    rd.of = 'moved';
+  }
   else if (m[8]) { rd.of = e && e.target && e.target.n_targets ? 'target' : 'evt'; }
   else {
     if (!(e && e.target && e.target.n_targets)) return { unread: 'becomes a copy, no target in the data: ' + s };
@@ -354,6 +367,8 @@ function becomeOf(s0, def, e, prev, src) {
     let x = m[10].replace(/\b(?:her|his) name is /g, 'its name is ').replace(/\b(?:she|he) has /g, 'it has ');
     x = x.replace(/(?:^|,? and )its name is ~(?=$|,| and )/, () => { rd.keepName = true; return ''; }).replace(/^,?\s*(?:and )?/, '');
     x = x.replace(/(?:^|,? and |(?<=it has [a-z ]+) and )(?:it has )?this ability$/, () => { rd.thisAbility = true; return ''; }).replace(/^,?\s*(?:and )?/, '').trim();
+    // (T240: "it has this ability and "<quoted>"" (Aurora Shifter): this ability, and the quoted one as "it has "…"")
+    x = x.replace(/^it has this ability and (?="[^"]*"$)/, () => { rd.thisAbility = true; return 'it has '; });
     if (x) {
       // (T234: a quoted ability keeps the card's own case: its words are read as an ability)
       const qs = String(src || '').match(/"[^"]*"/g) || [];
@@ -369,14 +384,15 @@ function becomeOf(s0, def, e, prev, src) {
   return rd;
 }
 
-function walk(effs, a, def, where, ptext) {
-  let prev = null;
+function walk(effs, a, def, where, ptext, before) {
+  // (T240: the first step inside a branch ("If you do, ~ becomes a copy of that card") follows the effect before the branch)
+  let prev = before || null;
   for (const e of effs || []) {
     if (!e) continue;
     if (OPS.has(e.op)) read(e, a, def, where, ptext, prev, effs);
-    prev = e;
     const pt = e.text || ptext;
-    walk(e.sub, a, def, where, pt); walk([].concat(e.then || []), a, def, where, pt); walk([].concat(e.else || []), a, def, where, pt);
+    walk(e.sub, a, def, where, pt, e.op === 'branch' ? prev : null);
+    prev = e; walk([].concat(e.then || []), a, def, where, pt); walk([].concat(e.else || []), a, def, where, pt);
     if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), a, def, where);
   }
 }

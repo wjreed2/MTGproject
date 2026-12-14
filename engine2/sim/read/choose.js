@@ -237,6 +237,9 @@ function read(e, a, def) {
   // what the choice is for: an effect after it that harms what has the chosen quality (Sudden Demise, Kindred Dominance's
   // "aren't of": no) — the AI then names the opponents' colour or type (pilot.chooseColor / chooseCreatureType)
   if (rd.form === 'value' && a && Array.isArray(a.effects)) { const i = a.effects.indexOf(e); rd.spare = a.effects.slice(i + 1).some(x => x && /\b(?:aren'?t|isn'?t|not) of the chosen type\b/.test(lc(x.target && x.target.object && x.target.object.text))); rd.harm = a.effects.slice(i + 1).some(x => x && HARM.has(x.op) && !/\baren'?t of\b|\bnot of\b/.test(lc(x.target && x.target.object && x.target.object.text))); }
+  // (T240: "For each creature you control of the chosen type, create a token that's a copy of that creature" (Kindred Charge):
+  //  the choice counts our creatures of the type now: the AI names the type most of them share, pilot.chooseCreatureType count)
+  if (rd.form === 'value' && rd.kind === 'creature_type' && a && Array.isArray(a.effects) && a.effects.slice(a.effects.indexOf(e) + 1).some(x => x && /^for each creature you control of the chosen type\b/.test(lc(x.text)))) rd.count = 'battlefield';
   if (rd.kind === 'parity') rd.blockers = /\bcan'?t block\b/.test(lc(a && a.text));   // P48c: the choice stops blockers (Twins of Discord): the AI counts their creatures
   e.rd = rd;
   return rd;
