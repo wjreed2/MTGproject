@@ -1635,6 +1635,7 @@ function evalRd(g, rd, ctx, src) {
     case 'first_spell_scope': return src && src.def && (src.def.statics || []).some(r => ((r && r.a && r.a.effects) || []).some(e => e && e.rd && e.rd.form === 'spell_kw' && e.rd.spell && (rd.treasure ? e.rd.spell.treasureFirst : e.rd.spell.first))) ? true : undefined;   // T23 (T180: treasureFirst)
     case 'src_attached': return !!(src && src.zone === 'battlefield' && src.attachedTo && src.attachedTo.zone === 'battlefield');   // T23
     case 'energy_lost': return g.energyLostNow() >= rd.n;   // T23
+    case 'class_level': return !!src && (src.level || 1) >= rd.n;   // T215 (Bard Class)
     case 'with_level': { if (!src || (src.level || 1) < rd.n) return false; if (!rd.cond) Object.defineProperty(rd, 'cond', { value: { text: rd.text }, enumerable: false }); return condition(g, rd.cond, ctx); }   // T23 (read/branch.js)
     case 'inner': { if (!rd.cond) Object.defineProperty(rd, 'cond', { value: { text: rd.text }, enumerable: false }); return condition(g, rd.cond, ctx); }   // P33b: "Activate only if …"
     case 'spent_cmp': {   // P53c converge: the single target's mana value / power <= the colours of mana spent to cast this spell
@@ -2586,6 +2587,7 @@ function condition(g, cond, ctx) {
     }
     { const fk = W(172); if (fk) { const k = fk[1];   // "the first <kind> spell you cast each turn": none of that kind cast yet this turn (the table resets castLog each turn)
       if (k === 'creature') return !(g.you.creatureSpellsThisTurn > 0);
+      if (k === 'legendary creature') return !(g.you.castLog || []).some(c => c.legendary && (c.types || []).includes('creature'));   // T215 (Serah Farron)
       return !(g.you.castLog || []).some(c => (k === 'noncreature' ? !(c.types || []).includes('creature') : (c.types || []).includes(k))); } }
     // Primal Empathy: a creature of yours has the greatest power on the battlefield (a tie for it counts). At a table every
     // seat's creatures are real; alone, opponents' creatures are stand-ins of unknown size: count them as 2/2s.

@@ -8,6 +8,7 @@
  *              untap_others { n, f }                 "Untap a tapped creature you control"
  *              return_own { n, f }                   "Return a land / a Forest / an Elf you control to its owner's hand"
  *              return_self                           "Return this creature to its owner's hand"
+ *              bottom_self                           "Put this creature on the bottom of its owner's library" (T215)
  *              exert                                  "Exert this creature"
  *              counter_self { kind }                  "Put a -1/-1 counter on this creature", "Put a page counter on this artifact"
  *              exile_self                             "Exile this artifact"
@@ -117,6 +118,8 @@ function costPart(p, selfName) {
   if ((m = /^exile this (creature|artifact|enchantment|permanent|card|land)$/.exec(s))) return { k: 'exile_self' };
   if ((m = /^sacrifice this (creature|artifact|enchantment|permanent|land|aura|equipment|vehicle)$/.exec(s))) return { k: 'sac_self' };
   if ((m = /^return this (creature|artifact|enchantment|permanent|land|aura) to its owner'?s hand$/.exec(s))) return { k: 'return_self' };
+  // T215: "Put this creature on the bottom of its owner's library" (Timestream Navigator): Game#activate moves it there as the cost is paid
+  if (/^put this (creature|artifact|enchantment|permanent|land) on the bottom of its owner'?s library$/.test(s)) return { k: 'bottom_self' };
   // T15: "Blight N" (put N -1/-1 counters on a creature you control; the reminder may follow), and the same written out
   // ("Put a -1/-1 counter on a creature you control": Hatchet Bully, Wandering Mage): any creature of yours, this one included
   if ((m = /^blight (\d+)(?: \(to blight \d+, put (?:an?|\w+) -1\/-1 counters? on a creature you control\.?\)| \(put (?:an?|\w+) -1\/-1 counters? on a creature you control\))?$/.exec(s))) return { k: 'blight', n: +m[1] };

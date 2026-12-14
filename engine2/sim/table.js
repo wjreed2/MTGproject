@@ -230,6 +230,10 @@ class Table {
       if (g.cantLoseNoted !== this.turnId()) { g.cantLoseNoted = this.turnId(); this.note(`  ${g.name} can't lose the game (${this.cantLose(g, reason).def.name})`); }
       return;
     }
+    // T215: "If you would lose the game, instead exile The Golden Throne and your life total becomes 1" (read/replacement.js
+    // loseInstead): a permanent its controller controls; a concession is not replaced (104.3a)
+    if (!/conced/i.test(String(reason || ''))) { const th = g.bf.find(o => o.def.rdReps && o.def.rdReps.loseInstead && !o.neutered && !o.phasedOut);
+      if (th) { this.note(`  ${g.name} would lose the game (${reason}): ${th.def.name} is exiled instead and their life total becomes ${th.def.rdReps.loseInstead.life}`); g.move(th, 'exile'); const dl = th.def.rdReps.loseInstead.life - g.you.life; if (dl > 0) g.gainLife(dl); else if (dl < 0) g.loseLife(-dl); g.dirty(); return; } }   // (119.5: the difference is gained or lost)
     g.eliminated = true; g.over = true; g.won = false; g.winReason = reason; g.outTurn = this.round;
     this.stack = this.stack.filter(x => x.g !== g); g.queue.length = 0;       // their spells and abilities leave with them
     this.order.push(g.seat);
@@ -561,6 +565,7 @@ class Table {
       if (b.turn && b.turn !== this.turnId()) continue;                            // "this turn" only
       if (b.tax) continue;                                                          // T185: a tax for a while (Table#spellTax)
       if (b.only ? b.only !== g : (b.opps && b.by === g)) continue;
+      if (b.cap != null) { if (g.castsThisTurn() >= b.cap) return `${b.src || 'a spell'}: you can't cast more spells this turn`; continue; }   // T215 (Irencrag Feat)
       if (!b.types || !b.types.length || b.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))) return `${b.src || 'a spell'}: you can't cast ${b.types && b.types.length ? b.types.join(' or ') + ' ' : ''}spells ${b.turn ? 'this turn' : 'now'}`;
     }
     return null;
@@ -629,8 +634,9 @@ class Table {
   /** Extra generic mana seat `g` pays for this spell (Aura of Silence, Thalia). */
   spellTax(g, obj) {
     const ls = this.locksOn(g); let n = 0;
-    for (const { l, s } of ls) {
+    for (const { l, s, o } of ls) {
       if (l.kind !== 'spell_tax') continue;
+      if (l.chosenName && !(o && o.chosenName && obj.def.name === o.chosenName)) continue;   // T215: Disruptor Flute
       if (l.onTurn === 'lock' && this.active !== s) continue;          // "during your turn": the lock's controller's turn
       if (l.onTurn === 'not_caster' && this.active === g) continue;    // "except during its controller's turn"
       if (l.from && !l.from.includes(obj.zone)) continue;               // "cast from graveyards or from exile" (asked before it moves)
@@ -663,7 +669,8 @@ class Table {
   /** Mana per creature seat `ag` must pay to attack seat `dg` (Propaganda, Ghostly Prison). */
   attackTax(ag, dg) { let n = 0; for (const { l, s, o } of this.locksOn(ag)) if (l.kind === 'attack_tax' && s === dg) n += l.n + this.taxX(l, s, o) + (l.phy || []).length; return n; }
   /** T45: a tax's X counted on the lock owner's side ("where X is the number of enchantments you control", Sphere of Safety). */
-  taxX(l, s, o) { return l.xCount ? s.bf.filter(b => F.matches(s, { types: [l.xCount] }, b, o)).length : 0; }
+  taxX(l, s, o) { if (l.xDomain) return ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => s.bf.some(b => s.isLandObj(b) && F.hasSub(s, b, t))).length;   // T215: domain (Collective Restraint)
+    return l.xCount ? s.bf.filter(b => F.matches(s, { types: [l.xCount] }, b, o)).length : 0; }
   /** T34: the tax per attacker as a cost: generic {N}s and Phyrexian pips (Norn's Annex {W/P}: Game#phyChoice, {W} or 2 life). */
   attackTaxCost(ag, dg) { let s = ''; for (const { l, s: o, o: x } of this.locksOn(ag)) if (l.kind === 'attack_tax' && o === dg) { const n = l.n + this.taxX(l, o, x); if (n) s += '{' + n + '}'; for (const c of l.phy || []) s += '{' + c + '/P}'; } return parseCost(s); }
   /**

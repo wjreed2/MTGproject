@@ -5294,7 +5294,7 @@ const OPS = {
     const wearable = o => !!o && o.zone === 'battlefield' && (o.def.isEquipment || o.def.isAura);
     const fits = (w, o) => !!w && !!o && o !== w && o.zone === 'battlefield' && (w.def.isAura
       ? (RKW.enchantOf(w.def) && !RKW.enchantOf(w.def).card ? g.enchantOk(w, o, { untargeted: true }) === true : (o.home || g).isCreature(o))   // (Animate Dead's "creature card in a graveyard": the creature it returned)
-      : (o.home || g).isCreature(o) && !RAT.cantEquip(o));
+      : (o.home || g).isCreature(o) && !RAT.cantEquip(o) && RAT.attachOnlyOk(g, w, o));   // (T215: O-Naginata)
     const put = (w, h) => {
       if (w.attachedTo === h) return false;                                            // already there: nothing happens (701.3b)
       w.attachedTo = h; w.ts = require('./blank').stamp(g); g.dirty();
@@ -5438,7 +5438,7 @@ const OPS = {
       if (ctx.announcing && ctx.announced) ctx.announced.add(wk);
       const w0 = (ctx.picked && ctx.picked.get(wk) || ws || [])[0];
       const pool = rd.whose === 'you' ? g.bf : g.bf.concat(g.foreignBf());
-      const cands = pool.filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && !RAT.cantEquip(o) && legalTarget(g, o, ctx));
+      const cands = pool.filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && !RAT.cantEquip(o) && (!w0 || RAT.attachOnlyOk(g, w0, o)) && legalTarget(g, o, ctx));
       const hs = chosen(g, e, ctx, () => { const c = cands.filter(o => !w0 || o !== w0.attachedTo); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'attach', ctx).slice(0, 1) : []; });
       if (ctx.announcing) return false;
       const w = (ctx.picked && ctx.picked.get(wk) || ws || []).find(o => o && o.zone === 'battlefield' && (o.home || g) === g), host = (hs || []).find(o => cands.includes(o));
@@ -6683,7 +6683,7 @@ const OPS = {
       if (on.length) { g.note(`    ${on[0].def.name} must block ${att.def.name} this turn if able`); if (g.table) g.table.crossDirty = true; }
       return on.length > 0;
     }
-    if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban', 'loss_ban', 'land_ban', 'act_ban'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
+    if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban', 'loss_ban', 'land_ban', 'act_ban', 'cast_cap'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
     if (rd.form === 'pw_twice') { if (ctx.announcing) return false; g.pwTwiceKey = g.loyKey(); g.note('    loyalty abilities may be activated twice this turn'); return true; }   // T18 (Game#loyaltyOptions)
     // A form that needs what the ability did before (a vow counter, a countered ability, removed attackers) and found none.
     if (rd.form) return false;
@@ -7235,6 +7235,13 @@ function restrictOnce(g, e, ctx, rd) {
       if ((who === 'target_opponent' || who === 'target_player') && !ban.only) return false;
       (T.castBans || (T.castBans = [])).push(ban);
       g.note(`    ${ban.only ? (ban.only === g ? g.name : ban.only.name) : ban.opps ? 'opponents' : 'players'} can't cast ${types.length ? types.join(' or ') + ' ' : ''}spells ${ban.turn ? 'this turn' : 'until ' + g.name + "'s next turn"}`);
+      return true;
+    }
+    // T215: "You can cast only one more spell this turn" (Irencrag Feat): T.castBans cap (Table#cantCastWhy) = casts so far + N
+    case 'cast_cap': {
+      if (ctx.announcing || !g.table) return false;
+      const T = g.table; (T.castBans || (T.castBans = [])).push({ turn: T.turnId(), by: g, round: T.round, only: g, cap: g.castsThisTurn() + rd.more, src: cardName(ctx) });
+      g.note(`    ${g.name} can cast only ${rd.more} more spell${rd.more > 1 ? 's' : ''} this turn`);
       return true;
     }
     // "Your opponents can't gain life this turn" (Roiling Vortex), "Target player can't gain life this turn".
@@ -8720,9 +8727,12 @@ function scryLike(g, e, ctx, away) {
   let any = false;
   for (const s of seats) {
     const h = seatGame(g, s); if (!h) continue;
-    const n = F.quantity(g, e.n, ctx, 1);
+    let n = F.quantity(g, e.n, ctx, 1);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, e.op + ' amount: ' + ((e.n && e.n.formula) || rd.words));
     if (n <= 0) continue;                                                     // scry 0: no scry event (701.22b)
+    // T215: "If you would scry a number of cards, scry that many cards plus one instead" (Kenessos; read/replacement.js scryPlus):
+    // each such permanent the scrying player controls applies once (616.1)
+    if (away === 'library') for (const o of h.bf) if (o.def.rdReps && o.def.rdReps.scryPlus && !o.neutered && !o.phasedOut) { n += o.def.rdReps.scryPlus; h.note(`    ${o.def.name}: scry ${n} instead`); }
     if (rd.may && h.pilot && h.pilot.chooseMay && ctx.mayAsked !== e && !h.pilot.chooseMay(h, ctx, (h === g ? '' : h.name + ': ') + rd.words)) continue;
     const r = scryCards(h, n, away);
     h.emit('scry_or_surveil', Object.assign({ kind: e.op, n, bottom: away === 'library' ? r.gone.length : 0, gone: r.gone.length }, away === 'library' && r.gone.length ? { amount: r.gone.length } : {}));   // T93: amount = the cards put on the bottom ("exile that many": The Temporal Anchor, the only "that many" scry trigger)
@@ -9377,7 +9387,8 @@ function gyReturn(g, e, ctx) {
       // opponent's card onto your battlefield here (rd.mine: only your own come back).
       if (ctx.announcing) return false;
       const hid = !(ctx.exiled && ctx.exiled.length) && rd.obj === 'exiled' && ctx.src && ctx.src.def.keywords.has('hideaway') ? (ctx.src.hiddenAll || (ctx.src.hidden ? [ctx.src.hidden] : [])) : null;   // K8: a hideaway card's other ability (Watcher for Tomorrow "put the exiled card into its owner's hand"): the card it hid
-      const back = (hid || ctx.exiled || []).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !rd.mine));
+      const withSrc = rd.withSrc && ctx.src ? (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src)) : null;   // T215: "all cards exiled with <this>"
+      const back = (withSrc || hid || ctx.exiled || []).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !rd.mine));
       if (!back.length) { ctx.blinked = []; return false; }
       const withK = withCountersOf(g, ctx, rd);
       const ret = () => {
@@ -10150,6 +10161,7 @@ function lifeAmount(g, e, ctx, rd, s) {
   if (rd.amount === 'half' || rd.amount === 'third') { const v = lifeOf(g, s) / (rd.amount === 'half' ? 2 : 3); return Math.max(0, rd.up ? Math.ceil(v) : Math.floor(v)); }
   if (rd.amount === 'life') return Math.max(0, lifeOf(g, s));
   if (rd.amount === 'lost_way') return ctx.lifeLost || 0;
+  if (rd.amount === 'last_n') return (ctx.last || []).length;   // T215: "you lose that much life" after a return (Asmodeus)
   if (rd.cap === 'victim') return ctx.dealtCapN || 0;   // T162: Drain Life: the damage dealt, each recipient's part capped (dealOne)
   // "…equal to the number of creatures they controlled that were destroyed this way" (Deadly Tempest): each player's own count
   if (e.n && e.n.kind === 'destroyed_way' && e.n.perPlayer) return F.quantity(g, e.n, Object.assign(Object.create(ctx), { diedFor: lifeGame(g, s) }), 0) || 0;

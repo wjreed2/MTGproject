@@ -170,6 +170,12 @@ const GY = [
 ];
 const RIDER = /^if (a|another) (nontoken )?(creature|permanent)( an opponent controls| you control)? would die, (?:instead exile (?:it|that card) and (create [^.]+|you gain \w+ life)|exile it instead\. when you do, (create [^.]+|you gain \w+ life))$/;
 const DRAW = [
+  // T215: "If you would draw a card, exile the top card of your library face down instead" (Asmodeus: the cards are exiled with it),
+  // "… exile the top two cards of your library instead. You may play those cards this turn." (Eruth): Game#drawReplaced
+  [/^(?:[a-z' ]+ — )?if you would draw a card, exile the top (card|two cards|three cards) of your library( face down)? instead(\. you may play (?:those cards|them|that card|it) this turn)?$/, m => ({ who: 'you', cond: null, may: false, effect: 'exile_top', n: m[1] === 'card' ? 1 : m[1] === 'two cards' ? 2 : 3, faceDown: !!m[2], play: !!m[3] })],
+  // T215: "If you would draw a card while your library has no cards in it, instead return a creature card from your graveyard to the
+  // battlefield. If you can't, you lose the game." (Out of the Tombs)
+  [/^if you would draw a card while your library has no cards in it, instead return a creature card from your graveyard to the battlefield\. if you can'?t, you lose the game$/, () => ({ who: 'you', cond: 'no_library', may: false, effect: 'reanimate_or_lose' })],
   [/^if you would draw a card, you may skip that draw instead$/, () => ({ who: 'you', cond: null, may: true, effect: 'skip' })],
   [/^if a player would draw a card, that player skips that draw instead$/, () => ({ who: 'any', cond: null, may: false, effect: 'skip' })],
   // T19: "If an opponent would draw two or more cards, instead you and that player each draw a card" (Alms Collector): the whole
@@ -289,6 +295,15 @@ function one(rec, def) {
   if ((m = /^if a (nontoken )?creature would enter(?: the battlefield)? and it wasn'?t cast, exile it instead$/.exec(t)) && def && def.isPermanent !== false) return { form: 'enter_exile', enterExile: { nontoken: !!m[1] }, cls: { kind: 'read_elsewhere' } };
   // "Gates you control enter untapped" (Gond Gate): lands of that subtype (Game#rules landsUntappedSubs)
   if ((m = /^([a-z]+?)s you control enter untapped$/.exec(t)) && m[1] !== 'land' && SUBS_OK(m[1])) return { form: 'lands_untapped', cls: { kind: 'lands_untapped', subs: [m[1]] } };
+  // T215: "If you would lose the game, instead exile ~ and your life total becomes 1" (The Golden Throne): Table#eliminate (rdReps.loseInstead)
+  if (/^(?:[a-z' -]+ — )?if you would lose the game, instead exile ~ and your life total becomes 1$/.test(t) && def && def.isPermanent !== false) return { form: 'lose_instead', cls: { kind: 'read_elsewhere' } };
+  // T215: "If you would scry a number of cards, scry that many cards plus one instead" (Kenessos): effects.js scryLike (rdReps.scryPlus)
+  if ((m = /^if you would scry a number of cards, scry that many cards plus (one|two|three) instead$/.exec(t)) && def && def.isPermanent !== false) return { form: 'scry_plus', scryPlus: { one: 1, two: 2, three: 3 }[m[1]], cls: { kind: 'read_elsewhere' } };
+  // T215: "If this land would enter, sacrifice two untapped lands / an untapped Island / a Forest instead. If you do, put this land
+  // onto the battlefield. If you don't, put it into its owner's graveyard." (Lotus Vale, Scorched Ruins, Heart of Yavimaya …;
+  // 614.1c, no "may": sacrificed whenever it can be): Game#move (rdReps.enterSac)
+  if ((m = /^if ~ would enter(?: the battlefield)?, sacrifice (two|an?) (untapped )?(lands?|plains|islands?|swamps?|mountains?|forests?) instead\. if you do, put ~ onto the battlefield\. if you don'?t, put (?:it|~) into its owner'?s graveyard$/.exec(t)) && def && def.isPermanent !== false)
+    return { form: 'enter_sac', enterSac: { n: m[1] === 'two' ? 2 : 1, untapped: !!m[2], sub: /^lands?$/.test(m[3]) ? null : m[3].replace(/s$/, '').replace(/^plain$/, 'plains') }, cls: { kind: 'read_elsewhere' } };
   const cls = classify(rec);
   if (cls) {
     const rd = { form: cls.kind, cls };
@@ -320,7 +335,9 @@ function parse(def) {
       // the effects the data filed under it ("exile it", "shuffle it into its owner's library") are this replacement's
       for (const e of rec.a.effects || []) if (e && ['exile', 'tuck', 'shuffle', 'reveal', 'bounce'].includes(e.op) && (!e.rd || e.rd.unread)) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
     }
-    else if (rd.form === 'draw') out.draw.push(rd.draw);
+    else if (rd.form === 'draw') { out.draw.push(rd.draw);
+      // T215: the effects the data filed under an exile / return draw replacement are the replacement's (Game#drawReplaced)
+      if (rd.draw.effect === 'exile_top' || rd.draw.effect === 'reanimate_or_lose') { const walk = es => { for (const x of es || []) { if (!x || typeof x !== 'object') continue; if (['exile', 'play_from_zone', 'reanimate', 'lose_game'].includes(x.op)) Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); for (const k of ['sub', 'then', 'else']) if (x[k]) walk([].concat(x[k])); } }; walk(rec.a.effects); } }
     else if (rd.form === 'die_exile') {
       if (rd.dieExile.who === 'by_self') out.dieBySelf = true; else (out.spellDie = out.spellDie || []).push(rd.dieExile);
       for (const e of rec.a.effects || []) if (e && e.op === 'exile' && (!e.rd || e.rd.unread || e.rd.form !== 'by')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
@@ -331,6 +348,13 @@ function parse(def) {
       for (const e of rec.a.effects || []) if (e && e.op === 'exile') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
     }
     else if (rd.form === 'opening_hand') out.openingHand = rd.openingHand;
+    else if (rd.form === 'lose_instead') { out.loseInstead = { exileSelf: true, life: 1 }; for (const e of rec.a.effects || []) if (e && (e.op === 'exile' || e.op === 'cant_lose')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }
+    else if (rd.form === 'scry_plus') { out.scryPlus = (out.scryPlus || 0) + rd.scryPlus; for (const e of rec.a.effects || []) if (e && e.op === 'scry') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }
+    else if (rd.form === 'enter_sac') {   // T215: the sacrifice the data filed under it is this replacement's (Game#move)
+      out.enterSac = rd.enterSac;
+      const walk = es => { for (const e of es || []) { if (!e || typeof e !== 'object') continue; if (['sacrifice_forced', 'play_from_zone', 'tuck'].includes(e.op)) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); } };
+      walk(rec.a.effects);
+    }
     if (rd.enterCost) {
       out.enterCost = rd.enterCost;
       // T23 (Mox Diamond): the data's discard under it is this replacement's (Game#move asks and discards): form 'by'
@@ -353,7 +377,7 @@ function parse(def) {
       try { Object.defineProperty(e, 'rdBy', { value: 'replacement', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
     }
   }
-  def.rdReps = out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
+  def.rdReps = out.loseInstead || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
   return def;
 }
 /** The unread replacement abilities of a card (the lock: words:replacement). */

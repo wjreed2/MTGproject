@@ -437,6 +437,10 @@ function classify(e, rd, w, at, def, a) {
   if (rd.obj === 'exiled' && rd.to === 'graveyard') { rd.form = 'exiled_other'; return; }
   if (e.zone_from === 'exile' || rd.obj === 'exiled') {
     rd.form = 'blink'; rd.mine = rd.control === 'you';
+    // T215 (silent fault: Asmodeus, Safe Haven …): "return all / each card(s) exiled with <this permanent>" with no exile before it in
+    // the same ability is not a blink's second half: every card in exile its source exiled (o.exiledWith), wherever it went in
+    // between (effects.js blink rd.withSrc); with an exile before it, the blink pair as before
+    { const i = (a && a.effects || []).indexOf(e); if (/\b(?:all|each) cards? exiled with\b/.test(w) && !(a && a.effects || []).slice(0, Math.max(0, i)).some(x => x && x.op === 'exile')) rd.withSrc = true; }
     if (rd.control == null) rd.control = 'owner';
     return;
   }
