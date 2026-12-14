@@ -9466,7 +9466,7 @@ class Game {
     for (const x of (this.eachCombat || []).filter(x => x.turn === this.turnKey)) { this.queueDelayed(x.ctx.src, `${x.ctx.src ? x.ctx.src.def.name + ' — a' : 'A'}t the beginning of each combat this turn, ${String(x.e.text || '').replace(/^at the beginning of each combat this turn,\s*/i, '')}`, { effects: [x.e], carry: Object.assign({}, x.ctx) }); this.flush(); }
     if (this.over) { this.combat = null; return; }
     if (this.pilot.crew) this.pilot.crew(this);
-    let attackers = this.pilot.chooseAttackers(this).filter(o => o.zone === 'battlefield');
+    let attackers = this.pilot.chooseAttackers(this).filter(o => o && o.zone === 'battlefield');   // (T272: a scripted pilot may name a creature that has died)
     // P44d: a creature that can't attack (508.1a/c: tapped, sick, defender, Pacifism, its printed "can't attack …") is never declared.
     attackers = attackers.filter(o => { const w = this.cantAttackWhy(o); if (w) this.note(`    ${o.def.name} can't attack (${w})`); return !w; });
     if (this.table && attackers.length > 1 && this.table.locked(this, 'one_attacker')) {

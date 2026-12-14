@@ -86,7 +86,7 @@ function turnWhen(once, h, raw) {
   // (Benefactor's Draught), "you cast an instant or sorcery spell" (Nightmares and Daydreams), "a creature deals combat damage
   // to you" (Right of Vengeance), "a <Subtype> deals combat damage to a player" (The Sea Devils), "one or more <Subtype>s and/or
   // <Subtype>s you control deal combat damage to a player" (Aphelia); each read by the trigger reader of its event
-  else if (/^(?:a|an) (?:[a-z]+ )?creature an opponent controls blocks$/.test(h)) event = 'block';   // ("a creature blocks this turn, its controller …": Noxious Assault, not yet played: stays words)
+  else if (/^(?:a|an) (?:[a-z]+ )?creature (?:an opponent controls )?blocks$/.test(h)) event = 'block';   // (T272: "a creature blocks this turn, its controller gets a poison counter": Noxious Assault)
   else if (/^you cast (?:a|an) [a-z]+ or [a-z]+ spell$/.test(h)) event = 'cast_spell';
   else if (/^(?:a|an) (?:[a-z]+ )?creature deals combat damage to you$/.test(h)) event = 'deal_combat_damage';
   else if (/^(?:a|an) [a-z]+ deals combat damage to a player$/.test(h) || /^one or more [a-z]+s(?: and\/or [a-z]+s)? you control deal combat damage to a player$/.test(h)) event = 'deal_combat_damage';

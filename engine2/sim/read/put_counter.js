@@ -350,7 +350,10 @@ function read(e, a, def, where, ptext, prev) {
     && (/^(?:you may )?blight (\d+)$/.test(t) || (!t && new RegExp('\\byou may blight ' + ((e.n && e.n.kind === 'fixed' && e.n.value) || 'x') + '\\b').test(aw)))) { rd.form = 'blight'; rd.players = 'you'; return rd; }
   if (kind === '-1/-1' && /\bblights? (\d+|x)\b/.test(t) && (!obj || (obj.controller === 'you' && !(e.target && e.target.n_targets)))) { rd.form = 'blight'; rd.players = who === 'you' || !who ? 'you' : who === 'each_player' || who === 'all' ? 'each_player' : 'each_opponent'; return rd; }
   // ── counters a player gets ──
-  if (kind && PLAYER_KINDS.has(kind) && !(obj && (obj.types || obj.or_self || obj.text && !/player/.test(lc(obj.text))))) {
+  // T272: "its controller gets a poison counter" after "whenever a creature blocks" (Noxious Assault): the data keeps the creature
+  // the pronoun names as the object ({creature, 'that blocks'}); the counter is the player's, the event creature's controller
+  const ctlOfIt = who === 'controller' && (/^(?:its|that creature's) controller gets?\b/.test(t || '') || /(?:^|\. )when(?:ever)? [^,.]+, (?:its|that creature's) controller gets?\b/.test(aw));
+  if (kind && PLAYER_KINDS.has(kind) && (ctlOfIt || !(obj && (obj.types || obj.or_self || obj.text && !/player/.test(lc(obj.text)))))) {
     rd.form = 'player';
     rd.players = who === 'each_opponent' ? 'each_opponent' : who === 'each_player' || who === 'all' ? 'each_player'
       : who === 'target_player' || who === 'target_opponent' ? (/\b(?:that|defending) player\b/.test(t) || /\bnot targeted\b/.test(lc(obj && obj.text)) ? 'that' : 'target')
