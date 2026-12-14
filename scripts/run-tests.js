@@ -506,6 +506,7 @@ const TESTS = [
   "sim-part-trigger_becomes_target-test.js",
   "sim-part-trigger_draw-test.js",
   "sim-part-trigger_tap-test.js",
+  "sim-part-trigger_tapper-test.js",
   "sim-part-trigger_life-test.js",
   "sim-part-trigger_discard-test.js",
   "sim-part-trigger_counter_placed-test.js",   // P31e
