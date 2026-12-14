@@ -1929,7 +1929,19 @@ function drawToHand(g, e, ctx, rd) {
   else if (rd.rest) n = cands.length;
   else n = F.quantity(g, e.n, ctx, 1);
   if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'put into your hand: how many, ' + ((e.n && e.n.formula) || e.text || ''));
-  const picked = g.pilot.chooseCards(g, cands, Math.min(n, cands.length), 'hand');
+  let picked;
+  const k = Math.min(n, cands.length);
+  const opps = rd.chooser === 'opp' && g.table ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+  if (rd.chooser === 'opp' && !g.table) return skip(g, ctx, 'put into your hand: an opponent chooses, and there is none');
+  if (opps.length) {
+    // T120: "An opponent chooses one of them" (Karn, Scion of Urza): you choose the opponent (the person is asked), that player
+    // picks; an AI opponent gives you the card worth least to you, a person opponent is asked
+    const h = ((opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, 'chooses the card for your hand') : opps[0]) || opps[0]).game;
+    const worst = (g.pilot.ai || g.pilot).chooseCards(g, cands, cands.length, 'hand').slice().reverse();   // a ranking, never a question
+    picked = h.isHuman ? (h.pilot.chooseCards(h, cands, k, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${k === 1 ? 'the card' : k + ' cards'} ${g.name} puts into their hand`) || []).filter(o => cands.includes(o)).slice(0, k) : [];
+    for (const o of worst) if (picked.length < k && !picked.includes(o)) picked.push(o);
+    g.note(`    ${h.name} chooses ${picked.map(o => o.def.name).join(', ') || 'nothing'}`);
+  } else picked = g.pilot.chooseCards(g, cands, k, 'hand');
   for (const o of picked) g.move(o, 'hand');
   ctx.last = picked;
   ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
@@ -3452,6 +3464,9 @@ const OPS = {
           const share = (x, y) => !rd.share || TYPES.some(t => (t === 'creature' ? (x.home || g).isCreature(x) : x.def.types.has(t)) && (t === 'creature' ? (y.home || g).isCreature(y) : y.def.types.has(t)));
           const cands = all.filter(o => ok2(o) && (!rd.other || o !== src) && legalTo(o));
           const picks = chosen(g, e, ctx, () => {
+            // T120: the person chooses both targets (601.2c); the checks below still apply on resolution (the plain "two target
+            // <kind>" case is T201's chooseExchangeTwo below, whose human twin asks for both)
+            if (g.isHuman && (rd.notYours || rd.share) && g.pilot.chooseEnemyTargets) return cands.length >= 2 ? g.pilot.chooseEnemyTargets(g, cands, 2, 'gain_control', () => cands, true).slice(0, 2) : [];
             if (rd.notYours || rd.share) {
               // the best pair under two different controllers (yours first, unless it may not be yours)
               const val = o => ((o.home || g).isCreature(o) ? (o.home || g).chars(o).power : 0) + (o.def.mv || 0);
@@ -3471,7 +3486,8 @@ const OPS = {
         } else {
           const bs = all.filter(o => o !== src && fitsSide(o, rd.b) && legalTo(o));
           if (rd.self) {
-            const pb = chosen(g, e, ctx, () => { const c = bs.filter(o => (o.home || g) !== g).sort((a, b) => ((b.home || g).isCreature(b) ? (b.home || g).chars(b).power : 1) - ((a.home || g).isCreature(a) ? (a.home || g).chars(a).power : 1)); return c.slice(0, 1); });
+            // T120: the person chooses the target ("up to one": none at all is a choice, 115.5): it was picked for them
+            const pb = chosen(g, e, ctx, () => { const c = bs.filter(o => (o.home || g) !== g).sort((a, b) => ((b.home || g).isCreature(b) ? (b.home || g).chars(b).power : 1) - ((a.home || g).isCreature(a) ? (a.home || g).chars(a).power : 1)); if (g.isHuman && g.pilot.chooseEnemyTargets && c.length) return g.pilot.chooseEnemyTargets(g, c, 1, 'gain_control', () => c, false, !!rd.upTo).slice(0, 1); return c.slice(0, 1); });
             if (ctx.announcing) return false;
             A = src; B = pb[0];
           } else {
@@ -8335,7 +8351,16 @@ function removal(g, e, ctx, act) {
     // Every legal target, the caster's own permanents too unless it says an opponent's (a pilot that offers the
     // choice to a person shows them all; the AI pilot picks among the opponents' as before).
     const legal = theirsOnly ? null : () => cands.concat(g.bf.filter(o => !g.hasKw(o, 'shroud') && F.matches(g, anyone, o, ctx.src)));
-    return g.pilot.chooseEnemyTargets(g, cands, xT || (ctx.src && ctx.src.striveTargets && !(e.target && e.target.n_targets) ? ctx.src.striveTargets : 0) || (xr && xr.anyNumber ? Math.max(1, cands.length + g.bf.length) : 0) || (e.target && e.target.n_targets) || 1, e.op, legal, false, !!(xr && (xr.upTo || xr.may || xr.anyNumber)));   // "any number of target …": as many as the chooser likes
+    const opt = !!(xr && (xr.upTo || xr.may || xr.anyNumber)) || !!(e.target && e.target.up_to);
+    const nT = xT || (ctx.src && ctx.src.striveTargets && !(e.target && e.target.n_targets) ? ctx.src.striveTargets : 0) || (xr && xr.anyNumber ? Math.max(1, cands.length + g.bf.length) : 0) || (e.target && e.target.n_targets) || 1;
+    // T120: "two target creatures" (no "up to") is exactly two (601.2c, 115.1d): the person must pick both, and the AI, short
+    // of opponents' permanents, takes the rest from its own (Run Away Together bounced one creature and kept the other)
+    const exact = !opt && !xT && nT > 1 && !!(e.target && e.target.n_targets === nT);
+    const got = g.pilot.chooseEnemyTargets(g, cands, nT, e.op, legal, exact && g.isHuman, opt);   // "any number of target …": as many as the chooser likes
+    if (!exact || g.isHuman || !legal || got.length >= nT) return got;
+    const rest = legal().filter(o => !got.includes(o)), mine = rest.filter(o => !g.isForeign(o));
+    const order = mine.length > 1 && g.pilot.chooseSacrifice ? (g.pilot.chooseSacrifice(g, mine, mine.length) || mine) : mine;
+    return got.concat(rest.filter(o => g.isForeign(o)), order).filter((o, i, a) => a.indexOf(o) === i).slice(0, nT);
   });
   let did = false;
   for (const o of picks) {
@@ -9582,6 +9607,18 @@ function mvCapOf(rd, ctx) {
   if (rd.mvCap === 'evt_mv') { const o = ctx.evt && (ctx.evt.spell || ctx.evt.obj); return o && o.def ? (o.def.mv || 0) + (o.xPaid || 0) * ((o.def.cost && o.def.cost.x) || 0) : null; }
   return rd.mvMax != null ? rd.mvMax : null;
 }
+/** Cast a card now paying life / energy equal to its mana value, or discarding a card, instead of its mana cost (Bismuth
+ *  Mindrender, Amped Raptor, The Infamous Cruelclaw, Anrakyr). */
+function altPayCast(g, rd, o) {
+  if (!o) return false;
+  const n = o.def.mv || 0, pc = g.you.pcounters || {}, can = rd.altPay === 'life' ? g.you.life - n > 0 : rd.altPay === 'discard' ? g.you.hand.length > 1 || (g.you.hand.length > 0 && !g.you.hand.includes(o)) : (pc.energy || 0) >= n;
+  if (!can || (g.pilot.mayCast ? !g.pilot.mayCast(g, o, rd.altPay) : g.pilot.priority(g, o) <= 0 || (rd.altPay === 'life' && g.you.life <= n + 8))) return false;
+  const info = g.castable(o, 'free'); if (!info) return false;
+  if (rd.altPay === 'life') { g.note(`    pay ${n} life`); g.loseLife(n); }
+  else if (rd.altPay === 'discard') { const d = (g.pilot.chooseDiscard(g, 1, o) || []).filter(x => g.you.hand.includes(x) && x !== o)[0] || g.you.hand.find(x => x !== o); g.note(`    discard ${d.def.name}`); g.discard(d); }   // P15d: Cruelclaw
+  else { pc.energy -= n; g.note(`    pay ${n} energy`); }
+  g.cast(o, info); return true;
+}
 function castNow(g, e, ctx, rd, ff) {
   // "you may cast target instant card from your graveyard …" (Torrential Gearhulk, Dreadhorde Arcanist, Memory Plunder): the
   // card is the target, chosen as the spell or ability goes on the stack (601.2c / 603.3d) and still there on resolution
@@ -9619,6 +9656,13 @@ function castNow(g, e, ctx, rd, ff) {
       const cap = rd.mvCap === 'x' ? (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid) : rd.mvCap === 'damage' ? ctx.evt && ctx.evt.amount : rd.mvMax;
       if (rd.mvCap && cap == null) return skip(g, ctx, 'free cast: mana value cap not known (' + rd.mvCap + ')');
       return castFreeNow(g, g.you.hand.filter(o => (!rd.nc || !o.def.isCreature) && (cap == null || o.def.mv <= cap) && F.matches(g, ff, o, ctx.src)), rd.max || 1) > 0; }
+    case 'zones': {
+      // T203 (Anrakyr): one card of those types from your hand and/or graveyard, paid with life
+      const cs = rd.zones.flatMap(z => g.you[z]).filter(o => o !== ctx.src && !o.def.isLand && (!rd.types || rd.types.some(t => o.def.types.has(t))) && F.matches(g, ff, o, ctx.src) && (o.def.mv || 0) < g.you.life);
+      if (!cs.length) return false;
+      const pick = g.pilot.chooseAnyTarget && g.table ? (g.pilot.chooseCards(g, cs, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a card to cast (pay life)`) || [])[0] : cs.filter(o => g.pilot.priority(g, o) > 0).sort((a, b) => b.def.mv - a.def.mv)[0];
+      return !!(pick && cs.includes(pick)) && altPayCast(g, rd, pick);
+    }
     case 'evt_gy': {
       // P15d: "Whenever you discard a nonland card, you may cast it from your graveyard" (Oskar): the discarded card, if still there
       const o = ctx.evt && ctx.evt.obj;
@@ -9645,17 +9689,7 @@ function castNow(g, e, ctx, rd, ff) {
       // another player's card ("that player exiles cards from the top of their library …": Bismuth Mindrender): cast through a stand-in
       cands = cands.map(o => (o.home && o.home !== g && o.zone === 'exile' ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
       if (!rd.free) { const o = cands.find(x => !x.def.isLand); return !!(o && castPaidNow(g, o, rd, ctx)); }
-      if (rd.altPay) {
-        // paying life / energy equal to its mana value instead of its mana cost (Bismuth Mindrender, Amped Raptor)
-        const o = cands.find(x => !x.def.isLand); if (!o) return false;
-        const n = o.def.mv || 0, pc = g.you.pcounters || {}, can = rd.altPay === 'life' ? g.you.life - n > 0 : rd.altPay === 'discard' ? g.you.hand.length > 0 : (pc.energy || 0) >= n;
-        if (!can || (g.pilot.mayCast ? !g.pilot.mayCast(g, o, rd.altPay) : g.pilot.priority(g, o) <= 0 || (rd.altPay === 'life' && g.you.life <= n + 8))) return false;
-        const info = g.castable(o, 'free'); if (!info) return false;
-        if (rd.altPay === 'life') { g.note(`    pay ${n} life`); g.loseLife(n); }
-        else if (rd.altPay === 'discard') { const d = (g.pilot.chooseDiscard(g, 1, o) || []).filter(x => g.you.hand.includes(x))[0] || g.you.hand[0]; g.note(`    discard ${d.def.name}`); g.discard(d); }   // P15d: Cruelclaw
-        else { pc.energy -= n; g.note(`    pay ${n} energy`); }
-        g.cast(o, info); return true;
-      }
+      if (rd.altPay) return altPayCast(g, rd, cands.find(x => !x.def.isLand));
       // "An opponent chooses a nonland card exiled this way. You may cast … the other cards": they take the best one away.
       if (rd.one) cands = cands.slice(0, 1);   // T53: "that card": the one card (after an exile-until, the card it stopped on: ctx.last[0])
       if (rd.oppChooses) { const worst = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv)[0]; cands = cands.filter(o => o !== worst); }
@@ -9905,8 +9939,22 @@ function putOf(g, e, ctx, rd, f) {
     // P15d: "Put all artifact cards from among them onto the battlefield" (Tezzeret), "You may put any number of creature and/or
     // land cards from among them …" (Xenagos), "… land cards … tapped" from the cards just milled (Rampant Frogantua)
     const src = [].concat(rd.zone === 'graveyard' ? (ctx.milled || ctx.last || []) : (ctx.last || []));
-    const cands = src.filter(o => o && o.zone === rd.zone && (o.home || g) === g && rd.types.some(t => (t === 'permanent' ? o.def.isPermanent : o.def.types.has(t))));
+    const kindOf = (o, t) => (t === 'permanent' ? o.def.isPermanent : o.def.types.has(t) || (o.def.subtypes || []).some(s => String(s).toLowerCase() === t));
+    const cands = src.filter(o => o && o.zone === rd.zone && (o.home || g) === g && rd.types.some(t => kindOf(o, t)));
     if (!cands.length) return false;
+    if (rd.slots) {
+      // T203: "a Saga card and/or a land card" (Eivor): up to one card for each kind, chosen one kind at a time
+      const picks = [];
+      for (const t of rd.slots) {
+        const cs = cands.filter(o => kindOf(o, t) && !picks.includes(o));
+        const p = cs.length ? ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cs, 1, 'battlefield') : g.pilot.chooseCards(g, cs, 1, 'battlefield')) || []).find(o => cs.includes(o)) : null;
+        if (p) picks.push(p);
+      }
+      for (const o of picks) g.move(o, 'battlefield', { tapped });
+      if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
+      ctx.last = picks.filter(o => o.zone === 'battlefield');
+      return picks.length > 0;
+    }
     const k = rd.one ? 1 : cands.length;   // T177: "you may put a land card from among them": up to one
     const picks = (rd.anyNum ? (g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, k, 'battlefield') : g.pilot.chooseCards(g, cands, k, 'battlefield')) || [] : cands).filter(o => cands.includes(o)).slice(0, k);
     for (const o of picks) g.move(o, 'battlefield', { tapped });
@@ -12082,7 +12130,7 @@ function runList0(g, list, ctx) {
         ctx.typeChosen = true;
         if (ctx.src.def.rdSpellChoose.each) {   // T20: each player chooses one, in turn order from the caster (101.4)
           const order = g.table ? g.table.orderFrom(g).filter(h => !h.eliminated) : [g], ts = [];
-          for (const h of order) { const c = h.pilot.chooseCreatureType ? h.pilot.chooseCreatureType(h, ctx.src, { spare: ctx.src.def.rdSpellChoose.spare }) : null; if (c) { ts.push(c); g.note(`    ${h.name} chooses ${c}`); } }
+          for (const h of order) { const c = h.pilot.chooseCreatureType ? h.pilot.chooseCreatureType(h, ctx.src, { spare: ctx.src.def.rdSpellChoose.spare, gy: ctx.src.def.rdSpellChoose.gy }) : null; if (c) { ts.push(c); g.note(`    ${h.name} chooses ${c}`); } }
           ctx.src.chosenTypes = [...new Set(ts)]; ctx.src.chosenType = null;
         } else
         ctx.src.chosenType = g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, ctx.src, ctx.src.def.rdSpellChoose) : g.chosenType;
@@ -12216,6 +12264,14 @@ for (const op of require('./read/branch').DUR_OPS) { const f0 = OPS[op]; OPS[op]
 // T183: "Create a … token. When that token leaves the battlefield, <effect>." (Ugin, the Ineffable): the data files the second
 // sentence as a trigger of the card (read/trigger_leave.js rd.delayed 'token', never fired from the card); the ability that made
 // the token links it to each token it made (o.whenLeaves; Game#_emit 'ltb' queues it, with what this ability exiled as "the exiled card")
+// T203: "Draw a card for each card returned to your hand this way" (Paradoxical Outcome): the cards a bounce put into this
+// player's hand (ctx.handWay; read/amount.js count 'handWay'), whichever bounce path ran
+{ const b0 = OPS.bounce; OPS.bounce = function (g, e, ctx) {
+  if (ctx.announcing) return b0.call(this, g, e, ctx);
+  const before = new Set(g.you.hand); const r = b0.call(this, g, e, ctx);
+  ctx.handWay = (ctx.handWay || []).concat(g.you.hand.filter(o => !before.has(o)));
+  return r;
+}; }
 { const f0 = OPS.create_token; OPS.create_token = function (g, e, ctx) {
   const r = f0.call(this, g, e, ctx);
   if (ctx && !ctx.announcing && ctx.src && ctx.src.def && /\bwhen that token leaves the battlefield, /i.test(String(ctx.abilityText || ''))) {
