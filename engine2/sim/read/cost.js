@@ -559,6 +559,12 @@ function readReduction(e, a, def) {
   // "… you may play / cast it without paying its mana cost" split from the play_from_zone (or cast-copy) effect of the same
   // ability that reads the whole sentence as free (Geode Golem, Isochron Scepter, Dauthi Voidwalker): that part casts it free.
   if (a.kind !== 'static' && /\bwithout paying (?:its|their) mana costs?\b/i.test(text) && freeSibling(e, a)) return { scope: 'by', by: 'play_from_zone' };
+  // T248: "Spells you cast this way cost {2} less to cast." beside the play_from_zone permission of the same ability that reads it
+  // as its rider (Urianger Augurelt: rd.costLess)
+  if (/^spells you cast this way cost \{\d+\} less to cast\.?$/i.test(trim(text))) {
+    const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects);
+    if (pz.some(x => x.rd && x.rd.costLess && !x.rd.unread)) return { scope: 'by', by: 'play_from_zone' };
+  }
   if (a.kind === 'activated' || a.kind === 'mana') return /this ability costs/i.test(both) || !text ? { scope: 'ability', by: 'activated' } : { unread: 'reduction in an activated ability: ' + (text || at).slice(0, 160) };
   if (a.kind !== 'static') return { unread: 'reduction made by a ' + (a.kind || 'one-shot') + ' ability: ' + (text || at).slice(0, 160) };
   // Omniscience: spells from your hand for nothing (Game#spellCost); Darksteel Monolith's {0} once each turn (Game#monolithPick);
@@ -581,6 +587,10 @@ function readReduction(e, a, def) {
   // a spell its controller casts from hand or the command zone (commander tax is still owed, 903.8)
   { const q = /^once each turn, you may pay \{0\} rather than pay the mana cost for a spell you cast with mana value x or less, where x is the number of ([a-z]+) counters on this (?:enchantment|artifact|creature|permanent)\.?$/i.exec(trim(at).replace(/\s+/g, ' '));
     if (q) return { scope: 'by', by: 'free_once', counter: lc(q[1]) }; }
+  // T248: "Once each turn, you may pay {0} rather than pay the mana cost for a [creature] spell you cast from exile" (Tlincalli
+  // Hunter, Warped Space): the same once-per-source {0}, for a spell its controller casts from exile (kind: its card type)
+  { const q = /^once each turn, you may pay \{0\} rather than pay the mana cost for an? (?:(artifact|creature|enchantment|instant|sorcery|planeswalker|noncreature) )?spell you cast from exile\.?$/i.exec(trim(at).replace(/\s+/g, ' '));
+    if (q && a.kind === 'static') return { scope: 'by', by: 'free_once', from: 'exile', kind: q[1] ? lc(q[1]) : null }; }
   if (/any player may cast creature spells with mana value 3 or less without paying their mana costs/i.test(at)) return { scope: 'by', by: 'restriction' };
   if (/^affinity for /i.test(both.trim()) || /^affinity for /i.test(at.trim())) return { scope: 'affinity' };   // the keyword's count (Game#spellCost)
   // T194: the Visions cycle's "This spell costs {X} less to cast this way, where X is the greatest mana value of a commander you

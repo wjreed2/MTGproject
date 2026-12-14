@@ -5721,7 +5721,7 @@ const OPS = {
         // "Until end of turn, you may cast a creature spell from among cards exiled with this artifact" (Serpent's Soul-Jar)
         if (ctx.announcing) return false;
         // P15c: cards exiled with it from another player's graveyard (King Narfi's Betrayal) are cast through a stand-in here
-        const pool = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && !o.def.isLand && F.matches(h, ff, o, ctx.src)).map(o => (h === g ? o : g.borrow(h, o, 'quiet')))).filter(Boolean);
+        const pool = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && (!o.def.isLand || (rd.lands && h === g)) && F.matches(h, ff, o, ctx.src)).map(o => (h === g ? o : g.borrow(h, o, 'quiet')))).filter(Boolean);
         const grp = {};
         for (const o of pool) grant(g, o, rd, ctx, rd.oneOf ? grp : null);
         if (pool.length) g.note(`    may cast ${rd.oneOf ? 'one of ' : ''}${pool.map(o => o.def.name).join(', ')} from exile`);
@@ -9853,6 +9853,7 @@ function grant(g, o, rd, ctx, grp) {
   o.playGroup = grp || null;
   if (rd.anyMana) o.anyMana = true;
   o.playFree = !!rd.free;
+  o.playLess = rd.costLess || 0;                                 // T248: "Spells you cast this way cost {2} less" (Urianger Augurelt)
   o.playExileAfter = !!rd.exileAfter;                          // T194: "If a spell cast this way would be put into your graveyard, exile it instead" (Game#cast)
   if (ctx) (ctx.granted = ctx.granted || []).push(o);   // T37: what this resolution let be played (read/cost.js by play_free)
   o.playVerb = rd.verb === 'cast' ? 'cast' : 'play';            // "you may cast that card": not a land

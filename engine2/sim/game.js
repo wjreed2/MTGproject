@@ -1134,7 +1134,7 @@ class Game {
     if (obj.escaped && to !== 'stack' && to !== 'battlefield') obj.escaped = false;   // a new object: it no longer "escaped"
     if (from === 'graveyard' && to !== 'graveyard') { const ow = [this].concat(this.table ? this.table.games : []).find(h => h.you.graveyard.includes(obj)); if (ow) ow.turnLog('leftGy').push({ def: obj.def }); obj.leftGyOf = ow || null; }   // P33b: "if a card left your graveyard this turn"
     if (from === 'graveyard' && to !== 'graveyard') { obj.gyCastUntil = 0; obj.gyAdvUntil = 0; }                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
-    if (from === 'exile' && to !== 'exile') { obj.warpedAt = null; obj.exiledWith = null; obj.playableUntil = 0; obj.playMore = 0; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
+    if (from === 'exile' && to !== 'exile') { obj.warpedAt = null; obj.exiledWith = null; obj.playableUntil = 0; obj.playMore = 0; obj.playLess = 0; obj.exiledFaceDown = false; obj.remainOf = null; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     // A finality counter (122.1h): "If this permanent would be put into a graveyard from the battlefield, exile it instead."
     if (from === 'battlefield' && to === 'graveyard' && obj.counters && obj.counters.finality > 0) { this.note(`    ${obj.def.name} is exiled instead (finality counter)`); to = 'exile'; }
@@ -3825,10 +3825,16 @@ class Game {
   }
   freeOnceSrc(obj) {
     const d = obj.def;
-    if (!d || d.isLand || d.noCost || !(d.mv > 0) || (obj.zone !== 'hand' && obj.zone !== 'command')) return null;
+    if (!d || d.isLand || d.noCost || !(d.mv > 0)) return null;
+    // T248: from exile (Tlincalli Hunter): the first spell of its kind its controller casts from exile each turn, per source
+    if (obj.zone === 'exile') {
+      for (const o of this.bf) { const rk = freeOnce(o.def); if (rk && rk.from === 'exile' && o.freeOnceKey !== this.turnKey && (!rk.kind || (rk.kind === 'noncreature' ? !d.isCreature : d.types.has(rk.kind)))) return o; }
+      return null;
+    }
+    if (obj.zone !== 'hand' && obj.zone !== 'command') return null;
     for (const o of this.bf) {
       const rk = freeOnce(o.def);
-      if (!rk || o.freeOnceKey === this.turnKey) continue;
+      if (!rk || rk.from || o.freeOnceKey === this.turnKey) continue;
       const x = (o.counters || {})[rk.counter] || 0;
       if (d.mv > x) continue;
       let best = null;
@@ -5518,12 +5524,13 @@ class Game {
     // Darksteel Monolith: once each turn, {0} for a colourless spell cast from hand — kept for one worth it.
     if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && this.monolithKey !== this.turnKey && isColourless(d) && this.bf.some(o => monolith(o.def)) && this.monolithPick() === obj) base = parseCost('');
     // As Foretold (read/cost.js by 'free_once'): once each turn per source, {0} for a spell with mana value up to its counters
-    if ((mode === 'hand' || mode === 'command' || mode == null) && this.freeOnceSrc(obj)) base = parseCost('');
+    if ((mode === 'hand' || mode === 'command' || mode == null || (mode === 'exile' && !obj.playFree && !obj.playLife)) && this.freeOnceSrc(obj)) base = parseCost('');
     // Dracogenesis / Rooftop Storm: spells of a kind for nothing, cast from hand or the command zone (commander tax is still owed)
     if ((mode === 'hand' || mode === 'command' || mode == null) && this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => { if (e.op !== 'cost_reduction') return false; const rk = RC.read(e, r.a, o.def); return rk.scope === 'omni' && rk.kinds && rk.kinds.types.every(t => d.types.has(t)) && rk.kinds.subs.every(x => (d.subLc || []).includes(x) || (d.subLc || []).includes(x.replace(/s$/, '')) || !!d.changeling); }) && this.active(o, r)))) base = parseCost('');
     if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && (this.bf.some(o => o.def.statics.some(r => (r.a.effects || []).some(e => e.op === 'cost_reduction' && RC.read(e, r.a, o.def).scope === 'omni' && !RC.read(e, r.a, o.def).kinds) && this.active(o, r))) || (this.bf.length && this._rulesText('omni', /\byou may cast spells from your hand without paying their mana costs\b/i, true)) || (this.emblems || []).some(em => /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')))) base = parseCost('');   // Omniscience, Tamiyo's emblem
     if (mode === 'exile' && obj.airbent) base = parseCost('{2}');
     if (mode === 'exile' && (obj.playFree || obj.playLife)) base = parseCost('');
+    if (mode === 'exile' && obj.playLess && base && !obj.playFree) { base = cloneCost(base); base.generic = Math.max(0, base.generic - obj.playLess); }   // T248: "Spells you cast this way cost {2} less" (Urianger Augurelt; generic only, 601.2f)
     if (mode === 'exile' && obj.playMore && base) { base = cloneCost(base); base.generic += obj.playMore; }   // "A spell cast this way costs {2} more to cast" (Elite Spellbinder)                     // "you may play that card without paying its mana cost" (Urza; X is 0, 107.3b)                  // airbent: its owner may cast it for {2}
     if (obj.anyMana && base && base.pips && base.pips.length) { base = cloneCost(base); base.generic += base.pips.length; base.pips = []; }   // "mana of any type can be spent to cast it"
     const cost = cloneCost(base);
@@ -6448,7 +6455,7 @@ class Game {
     const realName = obj.def.name;
     if (info.mode === 'facedown') this.putFaceDown(obj, info.morph);
     if (castFrom === 'hand' && (info.mode === 'hand' || info.mode == null) && info.cost.generic + info.cost.pips.length === 0 && obj.def.mv > 0 && this.monolithKey !== this.turnKey && isColourless(obj.def) && this.bf.some(o => monolith(o.def))) { this.monolithKey = this.turnKey; this.note(`    Darksteel Monolith: ${obj.def.name} for {0}`); }
-    else if ((castFrom === 'hand' || castFrom === 'command') && ['hand', 'command', null, undefined].includes(info.mode)) { const fo = this.freeOnceSrc(obj); if (fo) { fo.freeOnceKey = this.turnKey; this.note(`    ${fo.def.name}: ${obj.def.name} for {0} rather than its mana cost`); } }
+    else if (((castFrom === 'hand' || castFrom === 'command') && ['hand', 'command', null, undefined].includes(info.mode)) || (castFrom === 'exile' && info.mode === 'exile' && info.cost.generic + info.cost.pips.length === 0)) { const fo = this.freeOnceSrc(obj); if (fo) { fo.freeOnceKey = this.turnKey; this.note(`    ${fo.def.name}: ${obj.def.name} for {0} rather than its mana cost`); } }
     if (info.mode === 'foretell_exile') {
       this.pay(info.plan);
       this.note(`foretell ${obj.def.name} (exiled face down for {${info.cost.generic}})`);
