@@ -3782,7 +3782,7 @@ class Game {
         if (rk.handOnly && obj.zone !== 'hand') continue;
         if (rk.once && (o.grantKey === this.turnKey || (this.table && this.table.active !== this))) continue;
         const cost = rk.life === 'mv' ? Object.assign(parseCost(''), { life: d.mv || 0 }) : parseCost(rk.mana);
-        if (obj.zone === 'command') cost.generic += 2 * (this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts);
+        if (obj.zone === 'command') { const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts, tl = RC.taxLife(d); if (tl != null) cost.life = (cost.life || 0) + tl * n; else cost.generic += 2 * n; }   // (T214: Liesa)
         out.push({ src: o, cost, once: !!rk.once });
       }
     }
@@ -5472,7 +5472,7 @@ class Game {
     if (mode === 'exile' && obj.playMore && base) { base = cloneCost(base); base.generic += obj.playMore; }   // "A spell cast this way costs {2} more to cast" (Elite Spellbinder)                     // "you may play that card without paying its mana cost" (Urza; X is 0, 107.3b)                  // airbent: its owner may cast it for {2}
     if (obj.anyMana && base && base.pips && base.pips.length) { base = cloneCost(base); base.generic += base.pips.length; base.pips = []; }   // "mana of any type can be spent to cast it"
     const cost = cloneCost(base);
-    if (COMMAND_MODES.has(mode) && obj.zone === 'command') cost.generic += 2 * (this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts);   // 903.8: per commander
+    if (COMMAND_MODES.has(mode) && obj.zone === 'command') { const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts, tl = RC.taxLife(d); if (tl != null) cost.life = (cost.life || 0) + tl * n; else cost.generic += 2 * n; }   // 903.8: per commander (T214: Liesa pays the tax in life)
     let cut = 0;
     const pipCut = [];
     const ctx = { src: null };
@@ -5708,7 +5708,7 @@ class Game {
     // cost of nothing (118.9), from the hand, only while its condition holds. A condition not read is not offered.
     if (mode === 'free_condition') {
       const alt = d.alternative.find(a => a.name === 'free_condition');
-      if (!alt || obj.zone !== 'hand' || !/without paying (?:its|this spell['’]?s) mana cost/i.test(alt.text || '') || !(alt.condition && alt.condition.text)) return null;
+      if (!alt || obj.zone !== 'hand' || !/without paying (?:its|this spell['’]?s) mana cost|\bpay \{0\} rather than pay/i.test(alt.text || '') || !(alt.condition && alt.condition.text)) return null;
       if (F.condition(this, { text: /^if\b/i.test(String(alt.condition.text).trim()) || RC.alternative(alt, d).unread || require('./read/branch').isRead(alt.condition) ? alt.condition.text : 'If ' + String(alt.condition.text).trim() }, { src: obj }) !== true) return null;   // (T214: the data's condition without its "If")
       const r = this.castable(obj, 'free');
       return r ? Object.assign(r, { mode: 'free_condition' }) : null;
@@ -5752,6 +5752,7 @@ class Game {
     if (mode === 'impending' && !(d.impending && (obj.zone === 'hand' || obj.zone === 'command'))) return null;
     if (mode === 'spectacle' && !(this.table ? this.livingOpps().some(p => p.game && p.game.lostThisTurn() > 0) : this.oppLossTurn > 0)) return null;   // (K8b, 702.137a: an opponent lost life this turn, whatever made them)
     if (mode === 'surge' && !((this.you.spellsThisTurn || 0) > 0)) return null;   // (POOLA, 702.117a: you cast another spell this turn; no teammates in this format)
+    if (mode === 'mutate' && obj.zone === 'graveyard' && !(d.castSelfVia === 'mutate' && this.you.graveyard.includes(obj))) return null;   // T214: from the graveyard only by its own line (Brokkos)
     if (mode === 'mutate' && (!this.mutateHost(obj) || !(RKW.kw(d, 'mutate') && RKW.kw(d, 'mutate').cost))) return null;   // mutate: onto a non-Human creature you own; K6b: its cost read (read/keyword.js)
     // Escape: from the graveyard, for the escape cost and exiling N other cards from the graveyard.
     let escapeN = 0;
@@ -7995,6 +7996,8 @@ class Game {
       const info = this.castable(o, 'back');
       if (info) out.push({ obj: o, info, mark: null });
     }
+    // T214: "You may cast this card from your graveyard using its mutate ability" (Brokkos)
+    for (const o of this.you.graveyard) { if (o.def.castSelfVia !== 'mutate') continue; const info = this.castable(o, 'mutate'); if (info) out.push({ obj: o, info, mark: null }); }
     // "You may cast this card from your graveyard (or from exile)."
     for (const o of this.you.graveyard.concat(this.you.exile)) {
       if (!this.castSelfOk(o)) continue;

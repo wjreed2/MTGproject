@@ -369,5 +369,83 @@ row('Flameshape (Gandalf\'s adventure): the top two exiled face down; playable o
   check(L + ': the Wizard gone: not playable again', ex.every(o => !g.exilePlayable(o)));
   noGap(H, L);
 });
+// -- a card's own cast lines: "You may cast this card from exile." (Eternal Scourge: read/cost.js castSelf); keyword reminders
+//    filed as alternative costs (Rustler Rampage's spree, Roamer's Routine's harmonize) --
+row('Eternal Scourge: castable from a\'s exile (not from d\'s point of view)', (H, a, d, e, L) => {
+  const g = H.G(a); H.t.active = g; g.phase = 'main1';
+  const o = H.find(a + ':Eternal Scourge'); g.move(o, 'exile');
+  check(L + ': castSelfOk in exile', g.castSelfOk(o));
+  H.cast(a + ':Eternal Scourge', { from: 'exile' });
+  check(L + ': on a\'s battlefield', H.bf(a).includes('Eternal Scourge'), [H.bf(a), H.z(a, 'exile')]);
+  const o2 = H.find(d + ':Eternal Scourge'); H.G(d).move(o2, 'graveyard');
+  check(L + ': from the graveyard: no', !H.G(d).castSelfOk(o2));
+  noGap(H, L);
+});
+row('Rustler Rampage: spree, both modes (AI): {W}+{1}+{1}; a\'s Serra Angel gains double strike', (H, a, d, e, L) => {
+  H.put(a + ':Serra Angel');
+  const r = H.cast(a + ':Rustler Rampage', { aim: a + ':Serra Angel' });
+  check(L + ': cast for 3', !!r && paidFor(H, 'Rustler Rampage') === 3, H.log(null, 6));
+  check(L + ': Serra Angel has double strike', H.kws(a + ':Serra Angel').includes('double strike'), H.kws(a + ':Serra Angel'));
+  check(L + ': no alternative-cost gap', !H.skips().some(x => /Rustler/.test(x)), H.skips());
+  noGap(H, L);
+});
+row('Roamer\'s Routine: harmonize from the graveyard, tapping Serra Angel (power 4): {4}{G} - 4 = {G}; a basic land enters tapped; the card is exiled', (H, a, d, e, L) => {
+  const g = H.G(a); H.t.active = g; g.phase = 'main1';
+  H.put(a + ':Serra Angel'); g.move(H.find(a + ':Roamer\'s Routine'), 'graveyard');
+  const lands0 = g.bf.filter(o => o.def.isLand).length;
+  const r = H.cast(a + ':Roamer\'s Routine', { from: 'graveyard', mode: 'harmonize' });
+  check(L + ': cast for harmonize', !!r, H.log(null, 6));
+  check(L + ': one more land, tapped', g.bf.filter(o => o.def.isLand).length === lands0 + 1 && g.bf.filter(o => o.def.isLand).some(o => o.tapped), H.bf(a));
+  check(L + ': Routine exiled', H.z(a, 'exile').includes('Roamer\'s Routine'), H.z(a, 'exile'));
+  noGap(H, L);
+});
+row('Brokkos: from the graveyard only for its mutate cost, onto a\'s Serra Angel; not for its mana cost; not without a host', (H, a, d, e, L) => {
+  const g = H.G(a); H.t.active = g; g.phase = 'main1';
+  const b = H.find(a + ':Brokkos, Apex of Forever'); g.move(b, 'graveyard');
+  for (const m of 'UBGGGGGG') g.you.pool.push(m);
+  check(L + ': no host: no mutate offer', !g.castFromOptions().some(x => x.obj === b));
+  check(L + ': its mana cost from the graveyard: no', !g.castSelfOk(b));
+  g.you.pool.length = 0;
+  H.put(a + ':Serra Angel');
+  for (const m of 'UBGGGGGG') g.you.pool.push(m);
+  const opt = g.castFromOptions().find(x => x.obj === b);
+  check(L + ': offered for mutate', !!opt && opt.info.mode === 'mutate', opt && opt.info.mode);
+  g.you.pool.length = 0;
+  H.cast(a + ':Brokkos, Apex of Forever', { from: 'graveyard', mode: 'mutate', aim: a + ':Serra Angel' });
+  check(L + ': mutated (one creature on a\'s battlefield with Brokkos merged)', H.log(/mutat/i).length > 0 && !H.z(a, 'graveyard').includes('Brokkos, Apex of Forever'), [H.log(null, 6), H.bf(a)]);
+  noGap(H, L);
+});
+row('Liesa, Shroud of Dusk from the command zone after two casts: its mana cost and 4 life, not {4} more', (H, a, d, e, L) => {
+  const g = H.G(a); H.t.active = g; g.phase = 'main1';
+  const o = H.find(a + ':Liesa, Shroud of Dusk'); g.move(o, 'command'); o.isCommander = true;
+  for (const m of 'WWWBBBBB') g.you.pool.push(m);
+  const base = g.castable(o, 'command');
+  g.you.commanderCasts = 2;
+  const info = g.castable(o, 'command');
+  check(L + ': same mana as the first cast, 4 life', !!info && !!base && info.cost.generic === base.cost.generic && info.cost.life === 4 && !base.cost.life, info && [base.cost, info.cost]);
+  const l0 = g.you.life;
+  g.cast(o, info); g.you.pool.length = 0; H.settle();
+  check(L + ': a paid 4 life; Liesa on the battlefield', g.you.life === l0 - 4 && H.bf(a).includes('Liesa, Shroud of Dusk'), [g.you.life, H.bf(a)]);
+  check(L + ': d and e at 40', H.G(d).you.life === 40 && H.G(e).you.life === 40, H.life());
+  noGap(H, L);
+});
+// -- Archive Trap: "If an opponent searched their library this turn, you may pay {0} rather than pay this spell's mana cost."
+//    (read/branch.js opp_searched; Game searchedTurn set by search_library on the searcher's own library) --
+row('Archive Trap: free only after an opponent (d) searched its library this turn; a\'s own search does not count', (H, a, d, e, L) => {
+  const g = H.G(a), o = () => g.you.hand.find(x => x.def.name === 'Archive Trap');
+  handTo(H, a + ':Archive Trap');
+  check(L + ': nobody searched: no free cast', g.castable(o(), 'free_condition') === null);
+  H.t.active = H.G(d); H.G(d).phase = 'main1';                           // d's turn: a searches (a Rampant Growth stand-in), then d
+  { const rg = H.find(a + ':Rampant Growth'); g.move(rg, 'hand'); for (const m of 'GGG') g.you.pool.push(m); const ri = g.castable(rg, 'free'); if (ri) { g.cast(rg, ri); H.settle(); } g.you.pool.length = 0; }
+  check(L + ': a searched: still no free cast', g.castable(o(), 'free_condition') === null, H.log(/search|Rampant/));
+  H.cast(d + ':Rampant Growth', { keepTurn: true });
+  const info = g.castable(o(), 'free_condition');
+  check(L + ': d searched: free', !!info && info.cost.generic + info.cost.pips.length === 0, info && info.cost);
+  const lib = H.G(e).you.library.length;
+  H.aim(g, 'player:' + e);
+  g.cast(o(), info); H.settle();
+  check(L + ': e mills 13', H.G(e).you.library.length === lib - 13, [lib, H.G(e).you.library.length, H.log(null, 4)]);
+  noGap(H, L);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
