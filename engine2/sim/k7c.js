@@ -150,7 +150,8 @@ const OFFSPRING_REC = { a: { kind: 'triggered', trigger: { event: 'etb', control
     const base = copyFace(s.frontDef || require('./layers').own(s));
     const td = base._offspring1 || (base._offspring1 = Object.assign(Object.create(base), { basePower: 1, baseToughness: 1, hasPT: true }));
     const k = Math.min(g.tokenMultFor(td), 40);
-    for (let i = 0; i < k; i++) if (!g.createToken(td, {})) break;
+    const make = () => { for (let i = 0; i < k; i++) if (!g.createToken(td, {})) break; };   // T209: together (603.6a)
+    if (g.enterTogether) g.enterTogether(make); else make();
     g.note(`    offspring: a 1/1 token copy of ${base.name}`);
   } };
 
@@ -161,7 +162,9 @@ const SQUAD_REC = { a: { kind: 'triggered', trigger: { event: 'etb', controller_
     const s = ctx.src, { copyFace } = require('./cards'), n = ctx.evt.n;
     const td = copyFace(s.frontDef || require('./layers').own(s));
     const k = Math.min(n * g.tokenMultFor(td), 40);
-    for (let i = 0; i < k; i++) if (!g.createToken(td, {})) break;
+    // T209: one event (603.6a): the copies enter together and each sees the others enter (Game#enterTogether)
+    const make = () => { for (let i = 0; i < k; i++) if (!g.createToken(td, {})) break; };
+    if (g.enterTogether) g.enterTogether(make); else make();
     g.note(`    squad: ${n} token cop${n === 1 ? 'y' : 'ies'} of ${td.name}`);
   } };
 
@@ -215,6 +218,8 @@ const VERIFIED = new Set([
   "Galadhrim Brigade", "Marionette Master",
   // T100: scripts/sim-playtest-k7c-test.js (three seats)
   "Space Marine Devastator", "Pawpatch Recruit", "Warren Warleader", "Endless Foot Assault", "Alisaie Leveilleur",
+  // T209: squad paid twice, the copies entering together, each token's counters: scripts/sim-part-t209-test.js (three seats)
+  "Securitron Squadron",
 ]);
 const KEYS = ['fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with'];
 function audit(def) {

@@ -1131,7 +1131,8 @@ function ownRecord(def, a) {
 /** Is a card-data record with this text the keyword's own spelled-out copy (dropped: the rules' version runs)? */
 const OWN = {
   offspring: /^\s*offspring\b|^when this creature enters, (?:if its offspring cost was paid, )?create a 1\/1 token copy of it/i,
-  squad: /^\s*squad\b|^when this creature enters, create that many tokens that are copies of it/i,
+  // T209: the reminder's own cost sentence (702.157a), which the data sometimes files as an additional cost of its own (Securitron Squadron)
+  squad: /^\s*squad\b|^when this creature enters, create that many tokens that are copies of it|^as an additional cost to cast this spell, you may pay (?:\{[^}]+\})+ any number of times\.?$/i,
   ravenous: /^ravenous\b|^(?:when this creature enters, )?if x is 5 or more, draw a card\.?$/i,
 };
 function ownCopy(name, text) { const t = String(text || '').trim(); return (OWN[name] || new RegExp('^\\s*' + name + '\\b', 'i')).test(t); }

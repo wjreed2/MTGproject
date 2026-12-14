@@ -391,6 +391,11 @@ function read(e, a, def, where, ptext, prev) {
     const i = a.effects.indexOf(e), te = i > 0 ? a.effects.slice(0, i).find(x => x && x.target && x.target.n_targets === 1 && !x.target.up_to && x.target.object) : null;
     if (te) { rd.anaphor = 'prev'; Object.defineProperty(rd, 'prevE', { value: te, enumerable: false, configurable: true }); }
   }
+  // T209: "Whenever a creature token you control enters, put a +1/+1 counter on it." (Securitron Squadron): the data files "it" as
+  // a target of its own (n_targets 1) though the ability has no target: the permanent the trigger is about (the event's
+  // object), never a pick among them (all six counters of a squad went on one token)
+  if (!rd.anaphor && e.target && e.target.n_targets === 1 && a && a.kind === 'triggered' && a.trigger && (a.trigger.event === 'token_created' || a.trigger.event === 'etb') && a.trigger.subject
+    && !/\btarget\b/.test(aw) && /^put (?:a|an|one|two|three|\d+) [^.]*?counters? on it$/.test(t) && Array.isArray(a.effects) && a.effects[0] === e) { try { delete e.target.n_targets; } catch (_) {} rd.evtIt = true; }
   // ── a blink's own counter: "If it's a Spirit, put a +1/+1 counter on it" ──
   if (!obj && !rd.anaphor && /\bcounters? on (?:it|that creature|that permanent|them)\b/.test(t || lc(norm(ptext)))) rd.anaphor = 'blinked';
   // ── "distribute N counters among …" ──
