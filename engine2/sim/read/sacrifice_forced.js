@@ -73,6 +73,9 @@ function nounFilter(n0) {
     if (subs().has(cap) || subs().has(w)) { sub.push(subs().has(cap) ? cap : w); continue; }
     return null;
   }
+  // T226: "a land or Lander": the words are alternatives, and filter.js matches types AND subtypes; a card type in the sub
+  // list matches by type (matches: d.types.has), so a mixed list is held as subtypes only (any one of them)
+  if (types.length && sub.length && !types.some(t => t === 'permanent' || t === 'creature')) { sub.push(...types); types.length = 0; }
   if (types.length) out.types = types;
   if (sub.length) out.sub = sub;
   if (!types.length && !sub.length && out.token == null) return null;
@@ -437,6 +440,15 @@ function walkAbility(a, def) {
     // "Each player chooses …, then sacrifices the rest": the choose before it is this sacrifice's (it says what is kept)
     const rd = e.rd, pv = list[list.indexOf(e) - 1];
     if (rd && rd.form === 'rest' && pv && pv.op === 'choose') pv.rdBy = 'sacrifice_forced';
+  }
+  // T226: "<player> sacrifices a creature of their choice. If they can't, …. Then repeat this process for an enchantment and a
+  // planeswalker." (Invoke Despair): the data unrolls the repeats as sacrifice_forced ops (the first with the repeat words, the
+  // rest with none) whose object names the card type, each followed by its own copy of the branch: each is the first
+  // sacrifice read again for its own card type
+  if (/\bthen repeat this process for an? [a-z]+(?:, an? [a-z]+)*,? and an? [a-z]+\b/.test(lc(a.text)) && ss[0].rd && !ss[0].rd.unread && ss[0].rd.form === 'choose') {
+    const base = ss[0], bt = base.target || {}, rep = ss.slice(1);
+    if (rep.length && rep.every(e => (!e.text || /^then repeat this process\b/i.test(e.text)) && e.target && e.target.who === bt.who && e.target.object && Array.isArray(e.target.object.types) && e.target.object.types.length === 1 && TYPES.includes(e.target.object.types[0])))
+      for (const e of rep) e.rd = Object.assign({}, base.rd, { key: e.rd ? e.rd.key : base.rd.key, own: lc(e.text), words: lc(e.text) || 'repeat: ' + e.target.object.types[0], f: { types: e.target.object.types.slice() }, repeatOf: true, unread: undefined });
   }
 }
 

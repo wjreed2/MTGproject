@@ -386,6 +386,7 @@ function restOf(t, rd) {
   if (s === 'instead') { rd.rest = null; return rd; }
   let m;
   // (T201: or the next sentence, glued on by the data: ". Put the rest on the bottom of your library in any order", Adventurous Impulse)
+  if (/^(?:,\s*)?(?:and |, )?then shuffle(?: your library)?$/.test(s)) { rd.rest = 'shuffle'; return rd; }   // T226: "…, then shuffle" (Through the Forest Gate): the rest stay, the library shuffled
   if ((m = /^(?:and (?:put )?|\.\s*put )the rest (?:on the bottom of your library in (a random|any) order|into your graveyard|into your hand)$/.exec(s))) { rd.rest = m[1] ? (m[1] === 'a random' ? 'bottom_random' : 'bottom_any') : /graveyard/.test(s) ? 'graveyard' : 'hand'; return rd; }
   rd.unread = 'pick, then: ' + s.slice(0, 50);
   return rd;

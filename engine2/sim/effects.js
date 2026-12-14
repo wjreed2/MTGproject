@@ -820,6 +820,13 @@ function announce(g, list, ctx) {
         if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'lead') { walk(leadSubs(e), depth + 1); continue; }   // P25b
         if (e.op === 'repeat_for_each' && e.rdReflex) break;   // T34: the reflexive trigger's own repeat (The Balrog of Moria): chosen later
         if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'per_opp') { const tw = g.thatOpp; try { for (const [p, l] of perOppSubs(g, e)) { g.thatOpp = p; walk(l, depth + 1); } } finally { g.thatOpp = tw; } continue; }
+        // T226: "Choose another target artifact creature you control. When that creature dies this turn, return it …" (Cryptek):
+        // the effect's own target, a creature on the battlefield, chosen now (runList's whenDies takes it from ctx.picked)
+        if (e.op === 'reanimate' && e.target && e.target.n_targets && e.target.object && e.condition && !!RB.flow(e.condition, 27) && (RR.read(e, ctx.ability || null, ctx.src && ctx.src.def) || {}).whenDies) {
+          const f = Object.assign({}, e.target.object, { all: null });
+          chosen(g, e, ctx, () => { const cands = g.bf.filter(o => g.isCreature(o) && (!f.other || o !== ctx.src) && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx)); return cands.length ? (g.pilot.chooseOwnTargets(g, cands, 1, { op: 'reanimate', src: ctx.src }) || []).filter(o => cands.includes(o)).slice(0, 1) : []; });
+          continue;
+        }
         if (isThatCardBranch(e)) { const c = chooseThatCard(g, e, ctx); if (c) pin(g, ctx, e, [c]); else ctx.announced.add(e); continue; }
         // "If …, [target]": the target is chosen as it is cast all the same (its condition is checked on resolution), except
         // a clause the spell's own cost decides — "if this spell was kicked" — which has no target unless that was paid.
@@ -8503,7 +8510,8 @@ function pickLooked(g, e, rd, ctx) {
   for (const o of picks) g.move(o, rd.to === 'battlefield' ? 'battlefield' : rd.to === 'graveyard' ? 'graveyard' : 'hand', { tapped: !!rd.tapped });
   if (picks.length) g.note(`    ${rd.to === 'battlefield' ? 'onto the battlefield' : 'into ' + rd.to}: ${picks.map(o => o.def.name).join(', ')}`);
   const rest = looked.filter(o => !picks.includes(o) && o.zone === 'library');
-  if (rd.rest) {
+  if (rd.rest === 'shuffle') { g.shuffle(g.you.library); g.note('    shuffles'); ctx.revealed = null; }
+  else if (rd.rest) {
     const L = g.you.library;
     if (rd.rest === 'bottom_random' || rd.rest === 'bottom_any') {
       for (const o of rest) L.splice(L.indexOf(o), 1);
@@ -11777,6 +11785,7 @@ function runList0(g, list, ctx) {
       if (!that && /^choose target creature\b/i.test(String(e.text || ''))) { const all = [g, ...(g.table ? g.table.games.filter(x => x !== g && !x.eliminated) : [])].flatMap(x => x.bf.filter(o => x.isCreature(o)));
         that = all.length ? (g.pilot.chooseDelayedDies ? g.pilot.chooseDelayedDies(g, all, ctx.src) : null) : null; }
       if (!that && ctx.last) that = ctx.last.find(crit) || null;
+      if (!that && ctx.picked && e.rd && e.rd.whenDies) that = (ctx.picked.get(e) || []).find(crit) || null;   // T226: the effect's own target (Cryptek)
       if (!that && !gone) { ctx.prevDid = false; continue; }
       const clip = t => String(t || '').replace(/^(?:choose (?:another )?target [^.]*\.\s*)?when that creature dies this turn,\s*/i, '');
       const later = e.op === 'branch' ? (e.sub || []).map(x => Object.assign({}, x, { text: clip(x.text) })) : [Object.assign({}, e, { condition: null, text: clip(e.text) })];

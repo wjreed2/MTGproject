@@ -59,6 +59,9 @@ function clausesOf(at) {
     s = s.replace(/^[ivx]+(?:, [ivx]+)* — /, '').replace(/^[+−-]?\d+: /, '').replace(/^[a-z' .-]+ — /, '').trim();
     if (/^[^"]*?:\s/.test(s)) s = s.replace(/^[^"]*?:\s+/, '');
     if (!RETURN_VERB.test(s) || !/\b(?:graveyard|battlefield|hand|library|exiled)\b/.test(s)) continue;
+    // T226: a trigger's own event words ("whenever a creature is put into your graveyard from the battlefield, you may sacrifice
+    // this enchantment", Angelic Renewal): the verb is the event's; the effect after the comma returns nothing
+    { const tw = /^(?:whenever|when) [^,]+, (.+)$/.exec(s); if (tw && !RETURN_VERB.test(tw[1])) continue; }
     out.push(s);
   }
   return out;
@@ -272,6 +275,9 @@ function grammar(rd, w) {
   // the subject: "each player returns …", "that player returns …", "you return …"
   s = s.replace(/^(each player|that player|target player|each opponent|you) (?=(?:may )?(?:returns?|puts?|shuffles?)\b)/, (_, w) => { rd.who = w === 'you' ? 'you' : w.replace(' ', '_'); return ''; });
   s = s.replace(/^(?:if you do|when you do|if you can'?t|otherwise),? /, '');
+  // T226: "Choose another target artifact creature you control. When that creature dies this turn, return it to the battlefield
+  // tapped under your control." (Cryptek): the delayed trigger is runList's (RB.flow 27, effects.js whenDies); "it" is the dead creature
+  { const d = /^(?:choose (?:another )?target [^.]*\. )?when that creature dies this turn, (?=return (?:it|that card) to the battlefield\b)/.exec(s); if (d && rd.cond !== false) { s = s.slice(d[0].length); rd.whenDies = true; } }
   const m = SENTENCE.exec(s);
   if (!m) return 'no return sentence';
   if (m[1]) rd.may = true;
