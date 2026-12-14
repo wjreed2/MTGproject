@@ -775,9 +775,6 @@
      "the engine can't yet do: Roll a d20 and add the number of creature cards in your graveyard that were put there from the battlefield this turn.",
      "the engine can't yet do: Roll a d20 and add the number of creature cards in your graveyard that were put there from the battlefield this turn. 1—14 | Return all creature cards in your graveyard that were put there from the battlefield this turn to your hand. 15+ | Return those cards from your graveyard to the battlefield."
     ],
-    "Securitron Squadron": [
-     "the engine can't yet do: Squad {3} (As an additional cost to cast this spell, you may pay {3} any number of times. When this creature enters, create that many tokens that are copies of it.) Vigilance Whenever a creature token you control enters, put a +1/+1 counter on it."
-    ],
     "Six-Sided Die": [
      "the deck check never saw this work: 1 — It has base toughness 1 until end of turn.",
      "the deck check never saw this work: 2 — Put two -1/-1 counters on it.",
@@ -1744,9 +1741,6 @@
     ],
     "Paladin Elizabeth Taggerdy": [
      "the deck check never saw this work: Battalion — Whenever Paladin Elizabeth Taggerdy and at least two other creatures attack, draw a card, then you may put a creature card with mana value X or less from your hand onto the battlefield tapped and attacking, where X is Paladin Elizabeth Taggerdy's power."
-    ],
-    "Securitron Squadron": [
-     "the engine can't yet do: Squad {3} (As an additional cost to cast this spell, you may pay {3} any number of times. When this creature enters, create that many tokens that are copies of it.) Vigilance Whenever a creature token you control enters, put a +1/+1 counter on it."
     ],
     "V.A.T.S.": [
      "the deck check never saw this work: Choose any number of target creatures with equal toughness.",
@@ -2837,9 +2831,6 @@
     ],
     "Magmatic Channeler": [
      "the deck check never saw this work: As long as there are four or more instant and/or sorcery cards in your graveyard, this creature gets +3/+1."
-    ],
-    "Moraug, Fury of Akoum": [
-     "the deck check never saw this work: At the beginning of that combat, untap all creatures you control."
     ],
     "Relentless Assault": [
      "the deck check never saw this work: Untap all creatures that attacked this turn."
