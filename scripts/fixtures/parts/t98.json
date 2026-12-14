@@ -1,0 +1,260 @@
+{
+ "own main, empty stack": [
+  "Ash Barrens,Bonesplitter: Equip {1},Cast Divination,Cast Grizzly Bears from th,Cast Hill Giant,Cast Opt,Cast Pouncing Cheetah,Cast Street Wraith,Crew Smuggler's Copter,Jace Beleren,Jace Beleren,Play Ash Barrens,Stormbreath Dragon: {5}{R},Street Wraith"
+ ],
+ "opp main": [
+  "Ash Barrens,Cast Opt,Cast Pouncing Cheetah,Crew Smuggler's Copter,Stormbreath Dragon: {5}{R},Street Wraith"
+ ],
+ "own main, stack busy": [
+  "stack1 Ash Barrens,Cast Opt,Cast Pouncing Cheetah,Crew Smuggler's Copter,Stormbreath Dragon: {5}{R},Street Wraith"
+ ],
+ "AI equip off-turn": [
+  "equip false",
+  "equip false",
+  "equip false"
+ ],
+ "AI equip own main": [
+  "equip true",
+  "equip true",
+  "equip true"
+ ],
+ "loyalty once per turn": [
+  "2->0 loy5",
+  "2->0 loy5",
+  "2->0 loy5"
+ ],
+ "monstrosity once": [
+  "3->3 again:true",
+  "3->3 again:true",
+  "3->3 again:true"
+ ],
+ "crew off-turn": [
+  "crew true creature true",
+  "crew true creature true",
+  "crew true creature true"
+ ],
+ "cycling off-turn": [
+  "hand0 life-2 gy:Street Wraith",
+  "hand0 life-2 gy:Street Wraith",
+  "hand0 life-2 gy:Street Wraith"
+ ],
+ "landcycling": [
+  "hand:Forest gy:Ash Barrens",
+  "hand:Forest gy:Ash Barrens",
+  "hand:Forest gy:Ash Barrens"
+ ],
+ "swampcycling": [
+  "hand:Ash Barrens,Swamp gy:Twisted Abomination",
+  "hand:Ash Barrens,Swamp gy:Twisted Abomination",
+  "hand:Ash Barrens,Swamp gy:Twisted Abomination"
+ ],
+ "cycle trigger tusker+ifnir": [
+  "hand1 lands:2 ctr 0,0 gy:Krosan Tusker",
+  "hand1 lands:2 ctr 0,0 gy:Krosan Tusker",
+  "hand1 lands:2 ctr 0,0 gy:Krosan Tusker"
+ ],
+ "ifnir cycle -1/-1 opps": [
+  "lions gone giant 2/2 own 2/1",
+  "lions gone giant 2/2 own 2/1",
+  "lions gone giant 2/2 own 2/1"
+ ],
+ "squad x2": [
+  "C3/3,T3/3,T3/3",
+  "C3/3,T3/3,T3/3",
+  "C3/3,T3/3,T3/3"
+ ],
+ "squad x0": [
+  "C3/3",
+  "C3/3",
+  "C3/3"
+ ],
+ "offspring paid": [
+  "C2/1,T1/1",
+  "C2/1,T1/1",
+  "C2/1,T1/1"
+ ],
+ "offspring unpaid": [
+  "C2/1",
+  "C2/1",
+  "C2/1"
+ ],
+ "offspring coruscation dmg": [
+  "C2/2,T1/1 dl 0,-2,-2",
+  "C2/2,T1/1 dl -2,0,-2",
+  "C2/2,T1/1 dl -2,-2,0"
+ ],
+ "ravenous x5": [
+  "8/8 ctr5 hand1",
+  "8/8 ctr5 hand1",
+  "8/8 ctr5 hand1"
+ ],
+ "ravenous x2": [
+  "5/5 hand0",
+  "5/5 hand0",
+  "5/5 hand0"
+ ],
+ "backup other": [
+  "lions 3/2 flying self 3/4",
+  "lions 3/2 flying self 3/4",
+  "lions 3/2 flying self 3/4"
+ ],
+ "backup self": [
+  "self 4/5",
+  "self 4/5",
+  "self 4/5"
+ ],
+ "backup eot": [
+  "lions 3/2 ",
+  "lions 3/2 ",
+  "lions 3/2 "
+ ],
+ "connive": [
+  "ctr0 hand0 gyForest(L)",
+  "ctr0 hand0 gyForest(L)",
+  "ctr0 hand0 gyForest(L)"
+ ],
+ "explore": [
+  "top Forest(L) ctr0 hand1 at hand",
+  "top Forest(L) ctr0 hand1 at hand",
+  "top Forest(L) ctr0 hand1 at hand"
+ ],
+ "adapt twice": [
+  "1->1 tapped true",
+  "1->1 tapped true",
+  "1->1 tapped true"
+ ],
+ "casualty ob nix": [
+  "T3,C3 gy:Hill Giant",
+  "T3,C3 gy:Hill Giant",
+  "T3,C3 gy:Hill Giant"
+ ],
+ "ninjutsu unblocked": [
+  "lionsHand true ninja Ninja of the Deep Hours(T) dl -2",
+  "lionsHand true ninja Ninja of the Deep Hours(T) dl -2",
+  "lionsHand true ninja Ninja of the Deep Hours(T) dl -2"
+ ],
+ "ninjutsu blocked": [
+  "ninjaBf false lions gy",
+  "ninjaBf false lions gy",
+  "ninjaBf false lions gy"
+ ],
+ "mutate on non-Human": [
+  "cast true perms Gemrazer top undefined pt 4/4 kw reach/mutate/trample bonesplitter false",
+  "cast true perms Gemrazer top undefined pt 4/4 kw reach/mutate/trample bonesplitter false",
+  "cast true perms Gemrazer top undefined pt 4/4 kw reach/mutate/trample bonesplitter false"
+ ],
+ "mutate on Human": [
+  "cast false Elite Vanguard",
+  "cast false Elite Vanguard",
+  "cast false Elite Vanguard"
+ ],
+ "mutate on opp creature": [
+  "cast false mine  theirs Savannah Lions",
+  "cast false mine  theirs Savannah Lions",
+  "cast false mine  theirs Savannah Lions"
+ ],
+ "foretell same turn": [
+  "zone exile fd true castNow false",
+  "zone exile fd true castNow false",
+  "zone exile fd true castNow false"
+ ],
+ "foretell doomskar later": [
+  "sameTurn false giant false lions false zone graveyard",
+  "sameTurn false giant false lions false zone graveyard",
+  "sameTurn false giant false lions false zone graveyard"
+ ],
+ "foretell human opp turn": [
+  "offered "
+ ],
+ "suspend human opp turn": [
+  "offered "
+ ],
+ "foretell off-turn": [
+  "foretellOppTurn false",
+  "foretellOppTurn false",
+  "foretellOppTurn false"
+ ],
+ "madness discard": [
+  "dl -3 zone graveyard pool 0",
+  "dl -3 zone graveyard pool 0",
+  "dl -3 zone graveyard pool 0"
+ ],
+ "madness no mana": [
+  "zone graveyard",
+  "zone graveyard",
+  "zone graveyard"
+ ],
+ "suspend rift bolt": [
+  "exile1 then graveyard dl -3",
+  "exile1 then graveyard dl -3",
+  "exile1 then graveyard dl -3"
+ ],
+ "suspend creature haste": [
+  "zone battlefield dl -4",
+  "zone battlefield dl -4",
+  "zone battlefield dl -4"
+ ],
+ "ward discard empty hand": [
+  "snatcher alive",
+  "snatcher alive",
+  "snatcher alive"
+ ],
+ "ward life witch": [
+  "witch dead life -3",
+  "witch dead life -3",
+  "witch dead life -3"
+ ],
+ "casualty X lions": [
+  "T2,C3",
+  "T2,C3",
+  "T2,C3"
+ ],
+ "once each turn quirion": [
+  "untapped true forests 1 again false",
+  "untapped true forests 1 again false",
+  "untapped true forests 1 again false"
+ ],
+ "cast-only timing": [
+  "ownMain no,no,no ownCombat ok,no,no ownEnd no,no,ok oppCombat no,ok,no",
+  "ownMain no,no,no ownCombat ok,no,no ownEnd no,no,ok oppCombat no,ok,no",
+  "ownMain no,no,no ownCombat ok,no,no ownEnd no,no,ok oppCombat no,ok,no"
+ ],
+ "mutate under": [
+  "perms Savannah Lions pt 2/1 kw reach/trample sick false",
+  "perms Savannah Lions pt 2/1 kw reach/trample sick false",
+  "perms Savannah Lions pt 2/1 kw reach/trample sick false"
+ ],
+ "mutated dies: all cards": [
+  "gy Gemrazer/Savannah Lions bf ",
+  "gy Gemrazer/Savannah Lions bf ",
+  "gy Gemrazer/Savannah Lions bf "
+ ],
+ "mutated bounced: all cards": [
+  "hand Gemrazer/Savannah Lions",
+  "hand Gemrazer/Savannah Lions",
+  "hand Gemrazer/Savannah Lions"
+ ],
+ "connive nonland": [
+  "ctr1 gy Hill Giant",
+  "ctr1 gy Hill Giant",
+  "ctr1 gy Hill Giant"
+ ],
+ "foretell human own later turn": [
+  "offered Cast Doomskar (foretold)"
+ ],
+ "suspend human own main": [
+  "offered Cast Rift Bolt,Cast Rift Bolt (suspend)"
+ ],
+ "ward discard paid (person)": [
+  "dmg 2 gy Hill Giant,Shock"
+ ],
+ "ward discard declined (person)": [
+  "dmg 0 gy Shock"
+ ],
+ "ward life paid (person)": [
+  "witch dead life -3"
+ ],
+ "ward own permanent (person)": [
+  "aerialist dead asked 0"
+ ]
+}
