@@ -47,6 +47,9 @@ function stationParse(def) {
     if (!recN.has(x)) continue;
     x.stationN = recN.get(x);
     x.a = Object.assign({}, x.a, { effects: unguard(x.a.effects) });
+    // a mana ability's reading made before the station condition came off (read/add_mana.js ability caches a.rdMana): it saw
+    // the striation's "N+" as an unread mana condition, so it is read again from the effects as they are now
+    delete x.a.rdMana;
     if (x.a.trigger && condN(x.a.trigger.condition) != null) x.a.trigger = Object.assign({}, x.a.trigger, { condition: null });
     if (x.a.condition && condN(x.a.condition) != null) x.a = Object.assign({}, x.a, { condition: null });
   }

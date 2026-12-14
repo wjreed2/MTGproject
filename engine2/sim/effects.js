@@ -5060,7 +5060,9 @@ const OPS = {
         ctx.last.push(o);
       };
       // "put it into your hand or graveyard" (Dina's Guidance): the searcher chooses
-      if (rd.to === 'choice' && picks.length) { const z = who.pilot.chooseZone ? who.pilot.chooseZone(who, picks[0], rd.choices, ctx.src) : rd.choices[0]; to = rd.choices.includes(z) ? z : rd.choices[0]; g.note(`    ${picks[0].def.name} → ${to}`); }
+      if (rd.to === 'choice' && picks.length) { const z = who.pilot.chooseZone ? who.pilot.chooseZone(who, picks[0], rd.choices, ctx.src) : rd.choices[0]; to = rd.choices.includes(z) ? z : rd.choices[0]; g.note(`    ${picks[0].def.name} → ${to}`);
+        // (the data's other option of this one search, filed as a mode with that zone, Dina's Guidance's "or graveyard": it is what happened)
+        for (const o of ctx.byOptions || []) { const x = [].concat(o)[0]; if (x && x !== e && x.op === 'search_library' && x.zone_to === to) COV.paid(x, g); } }
       // T27: "Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand." (read/search_library.js byType)
       if (rd.to === 'byType') { for (const o of picks) put(o, o.def.types.has(rd.byType.type) ? 'battlefield' : 'hand', !!rd.byType.tapped); for (const x of ctx.byTypeClaimed || []) if (COV.COV.on) COV.paid(x, g); }
       else if (rd.to === 'split') { picks.slice(0, rd.split.n).forEach(o => put(o, rd.split.to, rd.split.tapped)); picks.slice(rd.split.n).forEach(o => put(o, rd.split.rest, rd.split.restTapped)); }
@@ -6315,7 +6317,7 @@ const OPS = {
       } } finally { g.thatOpp = tw; }
       return did;
     }
-    if (rd.form === 'by' && rd.first) return run(g, [].concat(e.modes.options[0]), rd.punish ? Object.assign(Object.create(ctx), { punishEither: rd.punish }) : ctx);   // (T27: the life loss with its way out, read/modal.js rd.punish)   // T3: one search, its zone chosen after (Dina's Guidance)
+    if (rd.form === 'by' && rd.first) { ctx.byOptions = e.modes.options; return run(g, [].concat(e.modes.options[0]), rd.punish ? Object.assign(Object.create(ctx), { punishEither: rd.punish }) : ctx); }   // (T27: the life loss with its way out, read/modal.js rd.punish)   // T3: one search, its zone chosen after (Dina's Guidance)
     // chosen on announcement at a table (700.2a); otherwise now. The modes run in printed order (picks are sorted), each
     // with its own targets: one whose targets are all gone does nothing, the others still resolve (608.2b).
     let picks = ctx.modePicks && ctx.modePicks.get(e), lists = ctx.modeLists && ctx.modeLists.get(e);
@@ -9782,7 +9784,11 @@ function gyReturn(g, e, ctx) {
       const ret = () => {
         for (const o of back) if (o.zone === 'exile') {
           const owner = holderOf(g, o, 'exile') || o.home || g;
-          putBack(owner, o, owner, Object.assign({}, rd, { control: 'owner' }), ctx, withK && (!withK.fits || withK.fits(it)) ? { putCounters: withK.map } : undefined);
+          const k = withK && (!withK.fits || withK.fits(o));
+          putBack(owner, o, owner, Object.assign({}, rd, { control: 'owner' }), ctx, k ? { putCounters: withK.map } : undefined);
+          // a delayed return ("Return it … with a flying counter on it at the beginning of the next end step", Salvation Swan): the
+          // put_counter after it ran with nothing back yet; the counter is put on here, so that effect is credited now (coverage)
+          if (k && rd.delay && withK.e && o.zone === 'battlefield' && ((o.counters || {})[withK.kind] || 0) > 0) COV.paid(withK.e, g);
         }
         if (g.table) g.table.crossDirty = true;
       };
@@ -10118,6 +10124,11 @@ function castNow(g, e, ctx, rd, ff) {
       if (!cs.length) return false;
       const pick = g.pilot.chooseAnyTarget && g.table ? (g.pilot.chooseCards(g, cs, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a card to cast (pay life)`) || [])[0] : cs.filter(o => g.pilot.priority(g, o) > 0).sort((a, b) => b.def.mv - a.def.mv)[0];
       return !!(pick && cs.includes(pick)) && altPayCast(g, rd, pick);
+    }
+    case 'discarded': {
+      // T271: "you may cast the discarded card without paying its mana cost" (Malcolm): the card the discard before it took, still there
+      const cs = (ctx.discarded || []).filter(o => o && o.zone === 'graveyard' && g.you.graveyard.includes(o) && !o.def.isLand && F.matches(g, ff, o, ctx.src));
+      return castFreeNow(g, cs, rd.max || 1) > 0;
     }
     case 'evt_gy': {
       // P15d: "Whenever you discard a nonland card, you may cast it from your graveyard" (Oskar): the discarded card, if still there
