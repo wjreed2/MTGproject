@@ -1309,7 +1309,7 @@ function quantity0(g, n, ctx, dflt) {
   if (/^(equal to )?its power$/.test(f.trim()) && ctx && ctx.costTapped && ctx.costTapped.length && !(src && g.isCreature(src))) {
     return ctx.costTapped.reduce((n, t) => n + (t.obj.zone === 'battlefield' && g.isCreature(t.obj) ? Math.max(0, g.chars(t.obj).power) : t.power), 0);
   }
-  if (src && /(\bits|'s|this creature'?s?|~'s) power\b/.test(f) && !/greatest|total|equipped|enchanted|sacrificed|target/.test(f) && !(/\bthat creature'?s\b/.test(f) && ctx && ctx.sacrificed && ctx.sacrificed.zone !== 'battlefield')) return Math.max(0, g.chars(src).power);
+  if (src && /(\bits|'s|this creature'?s?|~'s) power\b/.test(f) && !/greatest|total|equipped|enchanted|sacrificed|target/.test(f) && !(/\bthat creature'?s\b/.test(f) && ctx && ctx.sacrificed && ctx.sacrificed.zone !== 'battlefield') && !(/\bthat creature'?s\b/.test(f) && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj !== src && ctx.evt.obj.def)) return Math.max(0, g.chars(src).power);   // (T220: "that creature's power" of a trigger about another creature is that creature's, below: Belligerent Yearling)
   if (/number of creatures you control/.test(f)) return g.bf.filter(o => o.def.isCreature).length;
   if (/number of lands you control/.test(f)) return g.landCount();
   if (/number of artifacts you control/.test(f)) return g.bf.filter(o => o.def.types.has('artifact')).length;

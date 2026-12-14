@@ -179,7 +179,10 @@ function readClause(c0, quotes, e, a, def, whole) {
   // P23b: "this creature's base power and toughness become 4/1" is "this creature has base power and toughness 4/1"
   c = c.replace(/^(.+?)'s base power and (?:base )?toughness (?:becomes?|are) (\d+|x)\/(\d+|x)\b(?! or \d)/, '$1 has base power and toughness $2/$3');
   // T30: "this creature's base power becomes equal to the number of Towns you control" (PuPu UFO): one side, a counted value
-  c = c.replace(/^(.+?)'s base (power|toughness) becomes equal to (the number of [^,.]+)/, '$1 has base $2 equal to $3');
+  c = c.replace(/^(.+?)'s base (power|toughness) becomes equal to (the number of [^,.]+?|that creature's (?:power|toughness))(?= until\b|,|$)/, '$1 has base $2 equal to $3');
+  // T220: "you may have the base power and toughness of other creatures you control become equal to Tanazir Quandrix's power and
+  // toughness until end of turn": the source's size as it resolves (608.2h), each of those creatures' base size (613.4b)
+  c = c.replace(/^the base power and toughness of (.+?) becomes? equal to (~|this creature)'s power and toughness\b/, '$1 have base power and toughness equal to this creature\'s power and toughness');
   // "target attacking Vampire that isn't a Demon becomes …": the subject's own "isn't" is the filter's (the card data has it)
   c = c.replace(/ that (?:isn't|aren't|is not|are not) an? ([a-z]+)(?= (?:becomes?|has|have|is|are|loses?|gains?)\b)/, ' non$1');
   let lead = '';
@@ -213,13 +216,16 @@ function readClause(c0, quotes, e, a, def, whole) {
   // T22: "This land is every nonbasic land type" (Planar Nexus): each nonbasic land type, beside its own (no mana ability: 305.7 is
   // about basic land types only)
   if ((m = /\b(?:is|are) every nonbasic land type\b/.exec(rest))) { sp.subs = { add: [...LAND_SUBS].filter(x => !BASIC.includes(x)), kind: 'land' }; touched = true; rest = rest.replace(m[0], ' '); }
+  // T220: "Lands you control gain all basic land types until end of turn" (Energybending): "gain" adds them (305.7: and their mana abilities)
+  if ((m = /\bgains? all basic land types\b/.exec(rest))) { sp.subs = { add: BASIC.slice(), kind: 'land' }; touched = true; addition = true; rest = rest.replace(m[0], ' '); }
   if ((m = /\b(?:is|are|becomes?) every basic land type\b/.exec(rest))) { sp.subs = { add: BASIC.slice(), kind: 'land' }; touched = true; rest = rest.replace(m[0], ' '); if (!addition) return null; }
   if ((m = /\b(?:is|are|becomes?) all colors\b/.exec(rest))) { sp.colors = { set: ['W', 'U', 'B', 'R', 'G'] }; touched = true; rest = rest.replace(m[0], ' '); }
   // base power and toughness (613.4b)
   const ptv = x => (x === 'x' ? 'x' : +x);
   if ((m = /\b(?:with|has|have|and) base power and (?:base )?toughness (\d+|x)\/(\d+|x)\b/.exec(rest)) || (m = /^(?:has|have) base power and (?:base )?toughness (\d+|x)\/(\d+|x)\b/.exec(rest))) { sp.pt = { p: ptv(m[1]), t: ptv(m[2]) }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /\b(?:with|has|have|and) (?:base )?power and (?:base )?toughness each equal to (its mana value|the number of [^,.]+?)(?= until| in addition|,| and (?:has|have|gains?|loses?|is|it)\b|$)/.exec(rest))) { sp.pt = { p: { q: m[1] }, t: { q: m[1] } }; touched = true; rest = rest.replace(m[0], ' '); }
-  else if ((m = /^(?:has|have) base (power|toughness) equal to (the number of [^,.]+?)(?= until|,|$)/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: { q: m[2] }, t: null } : { p: null, t: { q: m[2] } }; touched = true; rest = rest.replace(m[0], ' '); }
+  else if ((m = /^(?:has|have) base power and toughness equal to this creature's power and toughness(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "this creature's power" }, t: { q: "this creature's toughness" } }; touched = true; rest = rest.replace(m[0], ' '); }
+  else if ((m = /^(?:has|have) base (power|toughness) equal to (the number of [^,.]+?|that creature's (?:power|toughness))(?= until|,|$)/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: { q: m[2] }, t: null } : { p: null, t: { q: m[2] } }; touched = true; rest = rest.replace(m[0], ' '); }
   else if ((m = /\b(?:has|have) base (power|toughness) (\d+)\b/.exec(rest))) { sp.pt = m[1] === 'power' ? { p: +m[2], t: null } : { p: null, t: +m[2] }; touched = true; rest = rest.replace(m[0], ' '); }
   // the description after "becomes" / "is" / "are"
   const dm = /\b(becomes?|is also|are also|is|are) (?:an? |the )?((?:(?!in addition|with\b|until\b|for as long|named\b|instead\b|and (?:has|have|gains?|loses?|is|it|they|can't|gets?)\b)[^,.;])+)/.exec(rest);

@@ -176,5 +176,65 @@ personRow('Wake the Dragon: the person picks which of d\'s artifacts', (H, a, d,
   check(L + ': a took the Bonesplitter, d keeps the Sol Ring', H.G(a).bf.some(o => o.def.name === 'Bonesplitter') && H.G(d).bf.some(o => o.def.name === 'Sol Ring'), [H.bf(a), H.bf(d), H.asked]);
 });
 
+// -- Energybending: "Lands you control gain all basic land types until end of turn. Draw a card." (read/change_type.js: "gain all
+//    basic land types" adds the five, 305.7: each one's mana ability with it) --
+row('Energybending: a\'s Forest taps for any colour this turn (pays {U} for Spectral Sailor), d\'s does not; back to {G} after', (H, a, d, e, L) => {
+  const f = H.put(a + ':Forest'); H.put(d + ':Forest');
+  let inTurn = null, dIn = null, hand0 = null, hand1 = null, sailor = null;
+  H.turn(a, { main1() {
+    hand0 = H.G(a).you.hand.length;
+    H.cast(a + ':Energybending', { keepTurn: true });
+    hand1 = H.G(a).you.hand.length;
+    inTurn = H.src(a); dIn = H.src(d);
+    sailor = H.cast(a + ':Spectral Sailor', { noMana: true, keepTurn: true });
+  } });
+  check(L + ': drew a card', hand1 === hand0 + 1, [hand0, hand1]);
+  check(L + ': the Forest made any of the five', JSON.stringify(inTurn) === JSON.stringify(['Forest:["GWUBR"]']), inTurn);
+  check(L + ': d\'s Forest unchanged', JSON.stringify(dIn) === JSON.stringify(['Forest:["G"]']), dIn);
+  check(L + ': Spectral Sailor cast with the Forest\'s {U}', !!sailor && H.G(a).bf.some(o => o.def.name === 'Spectral Sailor') && f.tapped, [H.bf(a)]);
+  H.turn(d, {});
+  check(L + ': next turn the Forest is a Forest only', JSON.stringify(f.def.intrinsicMana) === JSON.stringify(['G']) && JSON.stringify(f.def.subLc) === JSON.stringify(['forest']), [f.def.intrinsicMana, f.def.subLc]);
+  noGap(H, L);
+});
+
+// -- Belligerent Yearling: "Whenever another Dinosaur you control enters, you may have this creature's base power become equal to
+//    that creature's power until end of turn." (read/change_type.js; filter.js quantity: "that creature" is the trigger's) --
+row('Belligerent Yearling: a\'s Ghalta enters: Yearling 12/2 this turn, 3/2 after; d\'s Dinosaur does nothing', (H, a, d, e, L) => {
+  H.put(a + ':Belligerent Yearling');
+  let pIn = null, pD = null;
+  H.turn(a, { main1() { H.put(d + ':Ghalta, Primal Hunger'); pD = H.pt(a + ':Belligerent Yearling'); H.put(a + ':Ghalta, Primal Hunger'); pIn = H.pt(a + ':Belligerent Yearling'); } });
+  check(L + ': d\'s Ghalta: no change', pD === '3/2', pD);
+  check(L + ': a\'s Ghalta: base power 12', pIn === '12/2', pIn);
+  check(L + ': back to 3/2 after the turn', H.pt(a + ':Belligerent Yearling') === '3/2', H.pt(a + ':Belligerent Yearling'));
+  check(L + ': d\'s Ghalta unchanged', H.pt(d + ':Ghalta, Primal Hunger') === '12/12', H.pt(d + ':Ghalta, Primal Hunger'));
+  noGap(H, L);
+});
+row('Belligerent Yearling: a non-Dinosaur entering does nothing', (H, a, d, e, L) => {
+  H.put(a + ':Belligerent Yearling');
+  let p = null;
+  H.turn(a, { main1() { H.put(a + ':Hill Giant'); p = H.pt(a + ':Belligerent Yearling'); } });
+  check(L + ': still 3/2', p === '3/2', p);
+});
+personRow('Belligerent Yearling: the person says no: no change; asked once', (H, a, d, e, L) => {
+  H.put(a + ':Belligerent Yearling'); H.ans.may = false; H.ans.yesno = false;
+  let p = null;
+  H.turn(a, { main1() { H.put(a + ':Ghalta, Primal Hunger'); p = H.pt(a + ':Belligerent Yearling'); } });
+  check(L + ': still 3/2', p === '3/2', [p, H.asked]);
+  check(L + ': one question about it', H.asked.filter(q => /Belligerent|base power/i.test(q)).length === 1, H.asked);
+});
+// -- Tanazir Quandrix: "Whenever Tanazir Quandrix attacks, you may have the base power and toughness of other creatures you control
+//    become equal to Tanazir Quandrix's power and toughness until end of turn." (locked as it resolves, 608.2h) --
+row('Tanazir Quandrix: attacks: a\'s other creatures are base 4/4 this turn (counters still on top), d\'s are not', (H, a, d, e, L) => {
+  H.put(a + ':Tanazir Quandrix'); const el = H.put(a + ':Llanowar Elves'); H.put(d + ':Hill Giant');
+  el.counters = { '+1/+1': 1 }; H.G(a).dirty();
+  let pe = null, pt = null, pd = null;
+  H.turn(a, { attack: [[a + ':Tanazir Quandrix', d]], main2() { pe = H.pt(a + ':Llanowar Elves'); pt = H.pt(a + ':Tanazir Quandrix'); pd = H.pt(d + ':Hill Giant'); } });
+  check(L + ': Elves 4/4 base + a counter = 5/5', pe === '5/5', pe);
+  check(L + ': Tanazir itself 4/4', pt === '4/4', pt);
+  check(L + ': d\'s Giant 3/3', pd === '3/3', pd);
+  check(L + ': Elves back to 2/2 after', H.pt(a + ':Llanowar Elves') === '2/2', H.pt(a + ':Llanowar Elves'));
+  noGap(H, L);
+});
+
 console.log(`sim-part-t220: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
