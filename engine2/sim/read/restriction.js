@@ -1809,6 +1809,9 @@ function cardRead(r, def) {
   // T214: "You may cast this card from your graveyard, but not from anywhere else." (Haakon): the graveyard cast is read/cost.js
   // castSelf's; this entry forbids every other zone (Game#castable 'only_from')
   if (/^you may cast this card from your graveyard, but not from anywhere else\.?$/i.test(String(r.text || '').trim())) { const rd = { key, k, form: 'only_from', zones: ['graveyard'] }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
+  // T248: "Activate only once each turn." filed as an entry beside "Crew N. Activate only once each turn." (Luxurious Locomotive):
+  // the crew keyword's own reading holds it (read/keyword.js crew once; Game#crew crewActKey)
+  if (k === 'other' && /^activate only once each turn\.?$/i.test(String(r.text || '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has('crew')) { let ck = null; try { ck = require('./keyword').kw1(def, 'crew'); } catch (_) { ck = null; } if (ck && ck.once && !ck.unread) { const rd = { key, k, form: 'by', by: 'keyword:crew' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; } }
   let rd = Object.assign({ key, k }, (k === 'other' || k === 'cast_timing') && actDup(r, def) ? { form: 'by', by: 'activated', timing: null } : fn ? fn(r, def) : { unread: 'kind not read: ' + (r.text || '') });
   // T190: one sentence of rules about the permanent itself, filed once per kind ("Alexios attacks each combat if able, can't be
   // sacrificed, and can't attack its owner."): each entry reads its own clause, only when every clause is read by its kind

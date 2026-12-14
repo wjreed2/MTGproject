@@ -1169,6 +1169,11 @@ function makeHumanPilot(D) {
     chooseVoteExtra(g, obj) {   // T69: "While voting, you may vote an additional time" (701.38d)
       return D.yesno({ what: 'vote_extra', card: obj, text: `${obj.def.name}: vote an additional time?`, dflt: true });
     },
+    chooseLandOrNonland(g, src) {   // T245: "choose land or nonland"
+      const dflt = ai.chooseLandOrNonland(g, src), opts = ['land', 'nonland'];
+      const i = D.pickOne({ card: src, text: `${src.def.name}: choose land or nonland`, options: ['Land', 'Nonland'], dflt: opts.indexOf(dflt) });
+      return opts[i] || dflt;
+    },
     chooseParity(g, src, c) {   // P48c: "choose odd or even"
       const dflt = ai.chooseParity(g, src, c), opts = ['odd', 'even'];
       const i = D.pickOne({ card: src, text: `${src.def.name}: choose odd or even`, options: ['Odd', 'Even'], dflt: opts.indexOf(dflt) });
