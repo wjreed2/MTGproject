@@ -408,6 +408,9 @@ function readWith(a, line, selfName) {
   // "Sacrifice three artifact tokens with different names" (Transmutation Font) is in the sacrifice's own text.
   { const dn = c.sacrifice && /^(two|three|four|five) (artifact |creature )?tokens with different names$/i.exec(String(c.sacrifice.text || '').trim());
     if (dn) rd.parts.push({ k: 'sac_distinct', n: num(dn[1]), type: dn[2] ? dn[2].trim().toLowerCase() : null });
+    // T263: "Sacrifice one or more artifacts" (Radiant Lotus): any number from 1 (602.2b: chosen as it is paid), this one too when it is
+    // of that kind; sac_x with oneOrMore (Game#activate passes them as ctx.removedAll: "for each artifact sacrificed this way")
+    else if (c.sacrifice && /^one or more (artifact|creature|land|enchantment|permanent)s$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) rd.parts.push({ k: 'sac_x', kind: /^one or more ([a-z]+)s$/i.exec(String(c.sacrifice.text).trim())[1].toLowerCase(), oneOrMore: true });
     // FIX5 (D17): a count or several permanents in the sacrifice's own words ("two other creatures": Priest of Forgotten Gods;
     // "a Swamp and a Forest": Jarad; "this creature and another green creature": Magus of the Order; "a red creature, a green
     // creature, and a white creature": Behemoth's Herald): one sac_n part per piece, each paid with a different permanent
