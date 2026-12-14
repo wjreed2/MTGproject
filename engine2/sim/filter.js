@@ -790,7 +790,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'step' && r.kindF) {
     const L = !ctx ? null : r.step === 'revealed' ? ctx.revealedWay || ctx.revealed : r.step === 'exiled' ? ctx.exiledWay || ctx.exiled : r.step === 'discarded' ? ctx.discarded : r.step === 'milled' ? ctx.milled : r.step === 'tapped' ? ctx.tappedWay : null;
     if (!L) return r.step === 'tapped' || r.step === 'discarded' ? 0 : null;
-    const f = r.kindF; if (r.step === 'tapped') return L.filter(o => f.types[0] === 'permanent' || (o.home || g).isCreature(o) && f.types[0] === 'creature' || (f.types[0] !== 'creature' && o.def.types.has(f.types[0]))).length;
+    const f = r.kindF; if (r.step === 'tapped') return L.filter(o => (f.sub ? (o.def.subtypes || []).some(x => String(x).toLowerCase() === f.sub) : f.types[0] === 'permanent') || (o.home || g).isCreature(o) && f.types[0] === 'creature' || (f.types[0] !== 'creature' && o.def.types.has(f.types[0]))).length;
     const RDI = require('./read/discard'); return L.filter(o => !Object.keys(f).length || RDI.fits(o, f)).length;
   }
   // T85: "its power / toughness" on a trigger of an Aura, Equipment or other non-creature about a creature ("when enchanted
@@ -955,6 +955,7 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'diedCounters') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o) return null; const cs = o.zone === 'battlefield' ? o.counters : o.lastCounters; return Object.values(cs || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0); }
     if (r.count === 'excessWay') return ctx && ctx.excessDealt != null ? ctx.excessDealt : 0;
     if (r.count === 'toGyWay') return ctx && ctx.toGyWay != null ? ctx.toGyWay : 0;
+    if (r.count === 'handWay') return ctx && ctx.handWay ? ctx.handWay.length : 0;   // T203
     if (r.count === 'manifestedWay') return ctx && ctx.manifestedWay != null ? ctx.manifestedWay : 0;   // T180
     if (r.count === 'enteredTurn') return g.turnLog('perm').filter(x => (!r.nontoken || !(x.obj && x.obj.isToken)) && r.types.some(t => x.def.types.has(t))).length;
     if (r.count === 'oppsDealt') { const rs = (ctx && ctx.evt && ctx.evt.records) || []; const seen = new Set(); for (const x of rs) { const pl = x.to ? null : x.pl; const h = pl && (pl.game || pl); if (h && h !== g) seen.add(h); } return seen.size; }

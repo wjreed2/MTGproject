@@ -252,6 +252,12 @@ function classify(e, rd, w, at, def, a) {
     rd.oneAmong = /\b(?:you may (?:reveal|put) )?(?:a|an|one|up to one) [a-z ]*?card\b[^.]*\bfrom among them\b/.test(w);
     return;
   }
+  // T203: "you may cast an artifact spell from your hand or graveyard by paying life equal to its mana value rather than paying
+  // its mana cost" (Anrakyr the Traveller): one card of that type from those zones, now (608.2g), paid with life (119.4)
+  { const lp = /^you may cast an? ([a-z]+(?: or [a-z]+)?) spell from your (hand or graveyard|graveyard or hand|hand|graveyard) by paying life equal to its mana value rather than paying its mana cost$/.exec(w);
+    const TY = ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'];
+    if (lp && (from === 'hand' || from === 'graveyard') && lp[1].split(' or ').every(x => TY.includes(x))) {
+      rd.form = 'cast_now'; rd.pool = 'zones'; rd.zones = lp[2].split(' or '); rd.types = lp[1].split(' or '); rd.max = 1; rd.free = true; rd.altPay = 'life'; return; } }
   // ── cast now from hand / from the cards looked at ──
   // P15d: "You may cast any number of spells from your hand without paying their mana costs" (Aetherflux Conduit)
   // T99: the data's own words without the "you may" the ability's sentence has (The Great Synthesis III): the same permission
@@ -295,6 +301,15 @@ function classify(e, rd, w, at, def, a) {
     rd.form = 'exiled_with'; rd.dur = /until end of turn/.test(w) || e.duration === 'eot' ? 'turn' : 'exiled'; rd.oneOf = /\ba (?:creature )?spell\b/.test(w);
     return;
   }
+  // T203: "You may put a Saga card and/or a land card from among them onto the battlefield" (Eivor, Wolf-Kissed): up to one card
+  // of each kind (rd.slots: card types or subtypes), from the cards just milled / exiled
+  { const so = /^you may put an? ([a-z]+) card and\/or an? ([a-z]+) card from among them onto the battlefield( tapped)?$/.exec(w);
+    if (so && (from === 'exile' || from === 'graveyard') && to === 'battlefield' && so[1] !== so[2]) {
+      rd.form = 'put'; rd.pool = 'among'; rd.zone = from; rd.slots = [so[1], so[2]]; rd.types = [so[1], so[2]]; rd.tapped = !!so[3]; return; } }
+  // T203: "Exile cards from the top of your library until you exile a land card. Put that card onto the battlefield" (Venture
+  // Forth): the card the exile-until stopped on (ctx.untilHit), if still in exile
+  if (from === 'exile' && to === 'battlefield' && /^put that card onto the battlefield( tapped)?$/.test(w) && /\bexile cards from the top of your library until you exile an? [a-z]+ card\. put that card onto the battlefield\b/.test(at)) {
+    rd.form = 'put'; rd.pool = 'until_hit'; rd.tapped = /tapped$/.test(w); return; }
   // P15d: "[You may] put all / any number of <type> [and/or <type>] cards from among them onto the battlefield [tapped]" about
   // the cards just exiled (Tezzeret, Master of the Bridge; Xenagos, the Reveler) or milled (Rampant Frogantua): pool 'among'
   // T177: "You may put a land card from among them onto the battlefield" (Aminatou's Augury): up to one (rd.one)

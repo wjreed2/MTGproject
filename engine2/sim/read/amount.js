@@ -131,7 +131,11 @@ function turnTally(s) {
 
 // P35e: a step record's noun: cards of a kind (read/discard.js cardKind) or, for 'tapped', creatures / permanents; null: unknown
 function STEP_NOUN(w, verb) {
-  if (verb === 'tapped') return /^(?:untapped )?(?:creatures?|permanents?|artifacts?|lands?)$/.test(w) ? { types: [w.replace(/^untapped /, '').replace(/s$/, '')] } : null;
+  if (verb === 'tapped') {
+    if (/^(?:untapped )?(?:creatures?|permanents?|artifacts?|lands?)$/.test(w)) return { types: [w.replace(/^untapped /, '').replace(/s$/, '')] };
+    // T203: "for each Gate tapped this way" (Guild Summit): one subtype word (filter.js counts the tapped ones of that subtype)
+    const sb = /^(?:untapped )?([a-z]+?)s?$/.exec(w); return sb && !/^(?:cards?|ones?|them|those|it)$/.test(sb[1]) ? { types: ['sub'], sub: sb[1] } : null;
+  }
   if (!/\bcards?$/.test(w)) return null;
   if (/^cards?$/.test(w)) return {};
   const f = require('./discard').cardKind(w); return f || null;
@@ -222,6 +226,7 @@ function family(s) {
   // T22: 'for each card put into your graveyard this way' (Dihada: "put … into your hand and the rest into your graveyard"):
   // the cards the step before it put there (ctx.toGyWay)
   if (/^for each card put into your graveyard this way$/.test(s)) return { what: 'count', count: 'toGyWay', t22: true };
+  if (/^for each card returned to your hand this way$/.test(s)) return { what: 'count', count: 'handWay', t22: true };   // T203: the bounce before it (ctx.handWay; Paradoxical Outcome)
   if (/^for each card manifested this way$/.test(s)) return { what: 'count', count: 'manifestedWay', t22: true };   // T180: the manifest before it (ctx.manifestedWay; Kozilek, the Broken Reality)
   // T22: 'the greatest power among creature cards put into your graveyard this way' (Discerning Taste): the cards the step
   // before really put there (effects.js toGraveyards ctx.milled), as they are in the graveyard

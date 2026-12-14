@@ -157,6 +157,10 @@ function classify(e, rd, w0, at, a, def) {
   // into its owner's library seventh from the top"): the spell itself as it finishes resolving (Game#cast reads rd.pos / nth)
   { const m = /^(?:put|shuffle) (.+?) (?:into|on the bottom of|on top of) its owner'?s library(?: (?:second|third|fourth|fifth|sixth|seventh) from the top)?$/.exec(w); if (m && isSpellDef(def) && selfName(m[1], def)) return set('self_spell'); }
 
+  // T203: "Exile cards from the top of your library until you exile a land card. Put that card onto the battlefield and the rest
+  // on the bottom of your library in a random order" (Venture Forth): the rest are in exile, not the library (form 'rest' looks
+  // only at cards still in the library and did nothing): the cards this ability exiled that are still there
+  if (e.zone_from === 'exile' && (rd.pos === 'bottom' || rd.pos === 'top') && /^(?:and )?the rest on (?:the )?(?:bottom|top) of your library(?: in (?:a random|any) order)?$/.test(w) && /\bexile cards from the top of your library until\b/.test(at)) return set('exiled');
   // (T53: "on the bottom of its owner's library" too: Spell Crumple, Sanguine Sacrament)
   // the rest of the cards looked at / revealed
   if (/\b(?:the rest|the others?|the other cards?|all other cards revealed this way|the revealed cards|those cards|the remaining cards|all the cards revealed this way|the cards revealed this way)\b/.test(w)
