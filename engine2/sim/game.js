@@ -713,7 +713,7 @@ class Game {
         if (/activate the loyalty abilities of planeswalkers you control twice each turn/i.test(e.text || rec.a.text || '')) continue;   // loyaltyOptions
         if (/creature cards? in your graveyard ha(s|ve) encore/i.test(e.text || rec.a.text || '')) continue;   // graveyardKeywordOptions
         if (/^start your engines!?$/i.test(String(rec.a.text || '').trim())) continue;
-        if (/each player may play an additional land on each of their turns/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // Game#landPlays   // speed: Game#move (as it enters) and #damageOpp
+        if (/each player may play an additional land (?:on|during) each of their turns/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // Game#landPlays   // speed: Game#move (as it enters) and #damageOpp
         if (/creature cards in your graveyard have sneak|cast creature spells from your graveyard using their sneak abilities/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // Ninja Teen: Game#ninjutsuOptions
         if (/^you may activate abilities of creatures you control as though those creatures had haste\.?$/i.test(String(e.text || rec.a.text || '').trim())) continue;   // canTapForCost
         if (/assigns combat damage equal to its toughness rather than its power|can attack as though they didn'?t have defender/i.test(String(e.text || rec.a.text || ''))) continue;   // combatPower, defenderMayAttack
@@ -1090,7 +1090,7 @@ class Game {
   landPlays() {
     if (this.landBanWhy()) return 0;
     // "Each player may play an additional land on each of their turns" (Ghirapur Orrery, Rites of Flourishing): anyone's.
-    const each = o => !o.neutered && (o.def._eachLand !== undefined ? o.def._eachLand : (o.def._eachLand = /\beach player may play an additional land on each of their turns\b/i.test(o.def.text || '')));
+    const each = o => !o.neutered && (o.def._eachLand !== undefined ? o.def._eachLand : (o.def._eachLand = /\beach player may play an additional land (?:on|during) each of their turns\b/i.test(o.def.text || '')));
     const k = this.bf.concat(this.foreignBf()).filter(each).length;
     return this.you.landPlays + this.rules().extraLands + k;
   }
@@ -2402,6 +2402,7 @@ class Game {
     if (o.stolen && o.stolen.card && o.stolen.card.zone !== 'exile') return false;   // the card it stands for left exile (Hostage Taker left: it returned)
     if (o.playVerb === 'cast' && o.def.isLand) return false;                            // "you may cast that card": a land can't be cast
     if (o.playTypes && !o.playTypes.some(t => o.def.types.has(t))) return false;       // "an instant or sorcery spell from among them"
+    if (o.playLife && this.you.life < (o.def.mv || 0)) return false;                    // T301: paid with life (119.4)
     if (o.playColors && !o.playColors.some(c => (o.def.colors || []).includes(c))) return false;   // P15e: "red spells from among them"
     if (o.playWhen && F.condition(this, o.playWhen.cond, { src: o.playWhen.src }) !== true) return false;   // T20: asked each turn (Neyali)
     if (o.warpedAt) return o.warpedAt !== this.turnMark();                              // K4: warped out (702.185a): castable from exile after that turn, for as long as it stays exiled
@@ -10006,7 +10007,6 @@ const K2_WRONG = {
   'Psychic Puppetry': '"You may tap or untap target permanent": tap or untap is chosen as it is cast and doing neither is not offered',
   'Hidden Strings': '"You may tap or untap target permanent, then … another target permanent": both may be the same permanent, tap or untap is chosen as it is cast and doing neither is not offered',
   'Blessed Breath': '"Target creature you control gains protection from the color of your choice": no colour is chosen; protection only stops opponents targeting it (its damage, blocking and colour parts are not modelled)',
-  "Xander's Pact": '"You may cast spells from among those cards this turn … pay life": one is cast at once as it resolves (the wrong time, and only one) instead of any of them this turn',
 };
 /** Mana units in an optional cost's mana part. */
 const optMv = spec => spec.mana.generic + spec.mana.pips.length;

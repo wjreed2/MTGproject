@@ -242,7 +242,7 @@ const ELSEWHERE = [
   [/no maximum hand size/, 'no_max_hand', 'cat'],
   [/activate the loyalty abilities of planeswalkers you control twice each turn/, 'loyalty_twice', 'first'],
   [/creature cards? in your graveyard ha(s|ve) encore/, 'graveyard_keyword', 'first'],
-  [/each player may play an additional land on each of their turns/, 'land_plays', 'sp'],
+  [/each player may play an additional land (?:on|during) each of their turns/, 'land_plays', 'sp'],
   [/creature cards in your graveyard have sneak|cast creature spells from your graveyard using their sneak abilities/, 'ninjutsu', 'sp'],
   [/^you may activate abilities of creatures you control as though those creatures had haste\.?$/, 'haste_abilities', 'first'],
   [/assigns combat damage equal to its toughness rather than its power|can attack as though they didn'?t have defender/, 'combat', 'first'],

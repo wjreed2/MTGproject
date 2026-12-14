@@ -414,7 +414,8 @@ function interpretText(text) {
   { const pq = /\b(?:with )?(mana value|power) (?:(?:is|that'?s) )?(odd|even)(?: \(zero is even\))?(?![a-z])/.exec(rest);
     if (pq) { const pw = pq[1] === 'power', odd = pq[2] === 'odd';
       eat(/\b(?:with )?(?:mana value|power) (?:(?:is|that'?s) )?(?:odd|even)(?: \(zero is even\))?(?![a-z])/g, (g, o) => { const v = pw ? (o.zone === 'battlefield' && g.chars ? g.chars(o).power : (o.def.power || 0)) : (o.def.mv || 0); return (Math.abs(v) % 2 === 1) === odd; }); } }
-  eat(/\b(?:with )?mana value less than or equal to [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv <= g.chars(src).power);
+  // (T301: or a pronoun for the source, Helmut Zemo's "his power")
+  eat(/\b(?:with )?mana value less than or equal to (?:[a-z' ,-]+?'s|his|her|its) power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv <= g.chars(src).power);
   eat(/\bof (their|your|his or her|its controller'?s) choice\b/g, null);
   eat(/\bthe rest\b/g, null);
   eat(/\b(this creature and the creature it'?s paired with|both creatures)\b/g, (g, o, src) => !!src && (o === src || (!!src.pairedWith && o === require('./read/keyword').pairedMate(src))));   // soulbond (K5: read/keyword.js pairedMate, 702.95e)
@@ -1898,6 +1899,7 @@ function evalRd(g, rd, ctx, src) {
       if (rd.above == null) return true;
       return gy.slice(i + 1).filter(o => !rd.aboveKind || o.def.isCreature).length >= rd.above;
     }
+    case 'cast_way': return !!(ctx && ctx.castWayDid);   // T301: "If you cast a spell this way" after a cast-now (read/play_from_zone.js castWayBranch)
     case 'did': return rd.neg ? !(ctx && ctx.prevDid) : !!(ctx && ctx.prevDid);
     case 'otherwise': return !(ctx && ctx.prevDid);
     // P33h: "that player may pay {4}. If the player does" (effects.js runList asks the paying seat and records ctx.otherPaid);

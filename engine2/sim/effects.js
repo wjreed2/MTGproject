@@ -5861,7 +5861,7 @@ const OPS = {
         return false;
       }
       case 'static': return false;                   // a standing permission: rules.js classifyStatic / Game#castFromOptions
-      case 'cast_now': return castNow(g, e, ctx, rd, ff);
+      case 'cast_now': { const did = castNow(g, e, ctx, rd, ff); if (!ctx.announcing) ctx.castWayDid = !!did; return did; }   // (T301: read/branch.js k 'cast_way')
       case 'exiled_with': {
         // "Until end of turn, you may cast a creature spell from among cards exiled with this artifact" (Serpent's Soul-Jar)
         if (ctx.announcing) return false;
@@ -5906,6 +5906,8 @@ const OPS = {
           g.note(`    may ${rd.verb || 'play'} one of ${pool.map(o => o.def.name).join(', ')} ${DUR_WORDS[rd.dur] || ''}`.trimEnd());
           return true;
         }
+        if (rd.nonland) pool = pool.filter(o => !o.def.isLand);   // T301: "Choose a nonland card exiled this way" (Author of Shadows)
+        if (!pool.length) return false;
         // "choose one of them. You may play that card this turn" (Party Thrasher): the chooser picks one
         if (rd.chooseOne && pool.length > 1) { const one = (g.pilot.chooseCards(g, pool, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the card you may play`) || []).filter(o => pool.includes(o))[0] || pool[0]; pool.splice(0, pool.length, one); }
         // P15c: "its owner may play it": the permission is the owner's, on the card in the owner's exile
@@ -5947,7 +5949,7 @@ const OPS = {
         // P15b: "Mill a card. You may play that card this turn." (Tablet of Discovery): the cards the effect before it put into
         // the graveyard; a spell is cast later for its cost (Game#castFromOptions), a land played with the land play (gyLands)
         if (ctx.announcing) return false;
-        const pool = [].concat(ctx.milled || ctx.last || []).filter(o => o && o.zone === 'graveyard' && g.you.graveyard.includes(o) && (rd.verb === 'play' || !o.def.isLand));
+        const pool = [].concat(rd.self ? [ctx.src] : ctx.milled || ctx.last || []).filter(o => o && o.zone === 'graveyard' && g.you.graveyard.includes(o) && (rd.verb === 'play' || !o.def.isLand));   // (T301 rd.self: the card itself, Skyclave Shade)
         if (!pool.length) return false;
         for (const o of pool) { o.gyCastUntil = g.turnSeq; o.gyCastTurn = g.table ? g.table.turnId() : null; o.gyPlayLand = o.def.isLand; }
         g.note(`    may ${rd.verb} ${pool.map(o => o.def.name).join(', ')} from the graveyard this turn`);
@@ -10079,6 +10081,7 @@ function grant(g, o, rd, ctx, grp) {
   if (rd.anyMana) o.anyMana = true;
   o.playFree = !!rd.free;
   o.playLess = rd.costLess || 0;                                 // T248: "Spells you cast this way cost {2} less" (Urianger Augurelt)
+  if (rd.payLife) o.playLife = o.def.isLand ? false : true;      // T301: "pay life equal to that spell's mana value rather than pay its mana cost" (Xander's Pact)
   o.playExileAfter = !!rd.exileAfter;                          // T194: "If a spell cast this way would be put into your graveyard, exile it instead" (Game#cast)
   if (ctx) (ctx.granted = ctx.granted || []).push(o);   // T37: what this resolution let be played (read/cost.js by play_free)
   o.playVerb = rd.verb === 'cast' ? 'cast' : 'play';            // "you may cast that card": not a land
@@ -10199,6 +10202,12 @@ function castNow(g, e, ctx, rd, ff) {
       const cs = (ctx.discarded || []).filter(o => o && o.zone === 'graveyard' && g.you.graveyard.includes(o) && !o.def.isLand && F.matches(g, ff, o, ctx.src));
       return castFreeNow(g, cs, rd.max || 1) > 0;
     }
+    case 'self_gy': {
+      // T301: "you may cast this creature from your graveyard" (Sproutback Trudge): the source, if it is still in its owner's graveyard
+      const o = ctx.src;
+      if (!o || o.zone !== 'graveyard' || !g.you.graveyard.includes(o)) return false;
+      return castPaidNow(g, o, rd, ctx);
+    }
     case 'evt_gy': {
       // P15d: "Whenever you discard a nonland card, you may cast it from your graveyard" (Oskar): the discarded card, if still there
       const o = ctx.evt && ctx.evt.obj;
@@ -10214,6 +10223,15 @@ function castNow(g, e, ctx, rd, ff) {
       const did = castFreeNow(g, [o], 1) > 0;
       if (did && ok) { src.used = src.used || {}; src.used[ok] = g.turnKey; }
       return did;
+    }
+    case 'top_play': {
+      // T301: the top card revealed (Djinn of Wishes): a spell cast free; a land played only on your own turn with a land play left
+      const o = g.you.library[0];
+      if (!o) return false;
+      if (!o.def.isLand) return castFreeNow(g, [o], 1) > 0;
+      if ((g.table && g.table.active !== g) || g.you.landsPlayed >= g.landPlays()) return false;
+      if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'play ' + o.def.name)) return false;
+      g.playLand(o); return o.zone === 'battlefield';
     }
     case 'seen': {
       // "… you may cast an instant or sorcery spell with mana value less than or equal to Velomachus Lorehold's power from among them"
@@ -10399,7 +10417,9 @@ function putOf(g, e, ctx, rd, f) {
   const tapped = !!rd.tapped;
   if (rd.pool === 'land_hand_gy') {
     // "…then you may put a land card from your hand or graveyard onto the battlefield" (Bonny Pall): one land from either.
-    const cands = rd.zones.flatMap(z => g.you[z].filter(o => o.def.isLand));
+    // (T301 rd.kinds: "an Aura or Equipment card" instead of a land card: Vault 101: Birthday Party)
+    const kindOk = o => (rd.kinds ? rd.kinds.some(k => o.def.types.has(k) || (o.def.subLc || []).includes(k)) : o.def.isLand);
+    const cands = rd.zones.flatMap(z => g.you[z].filter(kindOk));
     if (!cands.length) return false;
     // T3: "up to X land cards from your hand and/or graveyard" (Worldsoul's Rage): up to that many, all at once
     if (rd.upTo && rd.n != null) {
@@ -10410,10 +10430,21 @@ function putOf(g, e, ctx, rd, f) {
       if (picks.length) ctx.last = picks.slice();
       return picks.length > 0;
     }
+    if (rd.may && rd.kinds && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'put a card onto the battlefield')) return false;
     const [pick] = g.pilot.chooseCards(g, cands, 1, 'battlefield');
     if (!pick) return false;
+    // an Aura put onto the battlefield (not cast) enters attached to what its controller chooses that it could enchant, without
+    // targeting; with nothing it could enchant it stays where it is (303.4f), as the reanimate put does
+    let aura = null;
+    if (pick.def.isAura && pick.def.auraNeedsHost) {
+      const host = g.auraHostUntargeted(Object.assign({}, pick, { home: g, attachedTo: null, zone: 'stack' }));
+      if (!host || host === pick || host.zone !== 'battlefield') { g.note(`    ${pick.def.name} has nothing it could enchant: it stays (303.4f)`); return false; }
+      aura = { auraPick: { host } };
+    }
     g.note(`    put ${pick.def.name} onto the battlefield from ${pick.zone === 'hand' ? 'hand' : 'the graveyard'}`);
     g.move(pick, 'battlefield', { tapped });
+    if (aura && pick.zone === 'battlefield') { g._auraLand(pick, aura); g.dirty(); }
+    if (rd.kinds) ctx.last = pick.zone === 'battlefield' ? [pick] : [];
     return true;
   }
   if (rd.pool === 'hand') {
@@ -10462,6 +10493,16 @@ function putOf(g, e, ctx, rd, f) {
     // P15c: a card exiled with the source, from any player's exile, onto the battlefield under this player's control (another
     // player's card through a stand-in, Game#borrow): the target (announced), a random one, one with mana value X, or one chosen
     const all = () => (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && o.def.isPermanent && (!rd.types || rd.types.some(t => t === 'permanent' || o.def.types.has(t))) && (!rd.mvX || o.def.mv === (ctx.x || 0))));
+    // T301: "put each permanent card exiled with it onto the battlefield under the control of that card's owner" (Trove Warden)
+    if (rd.each && rd.ownerCtl) {
+      if (ctx.announcing) return false;
+      let n = 0;
+      for (const h of (g.table ? g.table.games : [g])) for (const o of h.you.exile.filter(x => x.exiledWith === ctx.src && x.def.isPermanent && (!rd.types || rd.types.some(t => t === 'permanent' || x.def.types.has(t))))) {
+        if (o.stolen) { g.skip(cardName(ctx), 'put each card exiled with it under its owner: ' + o.def.name + ' is a stand-in in another player\'s exile'); continue; }
+        h.note(`    put ${o.def.name} onto the battlefield under ${h.name}'s control`); h.move(o, 'battlefield', { tapped }); if (o.zone === 'battlefield') n++;
+      }
+      return n > 0;
+    }
     let one = null;
     if (rd.targeted) {
       const pick = chosen(g, e, ctx, () => { const c = all(); return c.length ? (g.pilot.chooseCards(g, c, 1, 'battlefield') || []).filter(o => c.includes(o)).slice(0, 1) : []; });
