@@ -1521,6 +1521,10 @@ function tokenAbilities(text) {
   });
   take(/^(indestructible|hexproof|shroud)\.(?=\s)/i, () => null);   // T199: the Equipment token's own keyword (def.keywords)
   take(/(?:enchanted|equipped) creature gets ([+-]\d+)\/([+-]\d+)(?:\.|;)/i, m => ({ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'permanent' }] }));
+  // T220: "This token gets +2/+2 as long as an artifact entered the battlefield under your control this turn." (The Prydwen's
+  // Knights): the static a card's "This creature gets +N/+N as long as <state>" is (read/pump.js reads the state from its words)
+  take(/this token gets ([+-]\d+)\/([+-]\d+) as long as ([^."]+)\.?/i, m => ({ kind: 'static', layer: { layer: 7, sublayer: 'c' }, text: 'This creature gets ' + m[1] + '/' + m[2] + ' as long as ' + m[3] + '.',
+    effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'while_condition', condition: { text: 'as long as ' + m[3] }, text: 'This creature gets ' + m[1] + '/' + m[2] + ' as long as ' + m[3] + '.' }] }));
   // "This token gets +1/+1 for each other Rat you control."
   // …and "for each artifact you control" (Urza's Saga's Construct, itself one of them): a card type counts by type.
   take(/this (?:token|creature) gets \+(\d+)\/\+(\d+) for each (other )?([a-z]+) you control\.?/i, m => {

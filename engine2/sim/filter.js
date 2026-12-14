@@ -115,6 +115,8 @@ function interpretText(text) {
     // whatever the source is (on an Aura, plain "enchanted creature" is its own host: below).
     if (/^an enchanted creature or enchantment creature\b/.test(rest)) eat(/^an enchanted creature or enchantment creature\b/g, (g, o) => ench(g, o) || (o.def.types.has('enchantment') && (o.home || g).isCreature(o))); }
   // "Equipped creature" on an Equipment/Aura is the thing it is attached to; anywhere else it is any creature wearing one.
+  // T220: "for each Aura and Equipment attached to it" in an Equipment's "Equipped creature gets …" (read/amount.js parse): its host
+  eat(/\battached to (?:equipped|enchanted) creature\b/g, (g, o, src) => !!src && !!src.attachedTo && o.attachedTo === src.attachedTo);
   eat(/\b(equipped|enchanted|fortified)(?: (creature|permanent|land|artifact|planeswalker))?\b/g, (g, o, src) => {
     // (a bestow card as a creature enchants nothing: its "enchanted creature" is no creature at all)
     if (src && (src.def.isEquipment || src.def.isAura || src.attachedTo || src.def.bestowDef || src.def.bestowed)) return src.attachedTo === o || (o.zone !== 'battlefield' && src.lastHost === o && src.lastHostKey === g.turnKey && src.lastHostEntry === (o.bfEntries || 0));   // "whenever equipped creature dies"
@@ -517,6 +519,7 @@ function flipCoins(g, ctx, src, opts) {
   return ctx.coin;
 }
 let _lay = null; const LAYERS = () => _lay || (_lay = require('./layers'));
+const CARD_TYPE_WORDS = new Set(['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'instant', 'sorcery', 'battle', 'kindred', 'tribal', 'legendary', 'basic', 'snow', 'historic']);
 function matches(g, f, obj, src, ref, opts) {
   LAYERS().fresh(g);
   if (f && f.pred && !f.pred(g, obj, src)) return false;          // a test a reader built (read/destroy.js mvMax)
@@ -546,6 +549,9 @@ function matches(g, f, obj, src, ref, opts) {
       else if (t.startsWith('non')) { if (d.types.has(t.replace(/^non-?/, ''))) return false; ok = true; }
       else if (t === 'creature') ok = ok || (obj.zone === 'battlefield' ? g.isCreature(obj) : d.isCreature || !!offBfCreature(d));
       else if (t === 'land') ok = ok || d.isLand || (obj.zone === 'battlefield' && !!g.isLandObj && g.isLandObj(obj));
+      // T220: the data files a subtype as a card type ("for each Aura and Equipment attached to it", "Whenever a Vehicle you control
+      // attacks": types ['Equipment'] / ['vehicle']): a word no card type has and a subtype is, is that subtype
+      else if (!CARD_TYPE_WORDS.has(t) && require('./read/filter').isSub(t)) ok = ok || (obj.zone === 'battlefield' ? hasSub(g, obj, t) || hasSub(g, obj, t[0].toUpperCase() + t.slice(1)) : (d.subLc || []).includes(t) || !!(d.changeling && d.isCreature));
       else ok = ok || d.types.has(t) || offBfTypes(g, obj).includes(t);
     }
     // RF3: "a creature or Vehicle" (Gastal Blockbuster, Gas Guzzler): the data files the type as creature only; a Vehicle
@@ -1007,6 +1013,8 @@ function ownAmount(g, r, ctx) {
   // highest life total of the living players; the attacking creatures (only the active player attacks)
   if (r.what === 'count' && r.count === 'libSize') return g.you.library.length;
   if (r.what === 'count' && r.count === 'attackingYou') return (g.table ? g.table.games : [g]).filter(h => h !== g && !h.eliminated).reduce((k, h) => k + h.bf.filter(o => o.attacking && h.isCreature(o) && h.attackPlan && h.attackPlan.get(o) && h.attackPlan.get(o).game === g).length, 0);
+  if (r.what === 'diceDistinct') return ctx && ctx.dice ? new Set(ctx.dice).size : null;   // T220 (Circuits Act)
+  if (r.what === 'dmgTurn') { const o = ctx && ctx.src; if (!o) return null; const h = o.home || g; return o.dmgAmtKey === (h.dmgKey ? h.dmgKey() : g.dmgKey()) ? o.dmgAmt || 0 : 0; }   // T220 (Tangled Colony)
   if (r.what === 'lifeMax' && r.opp) { const os = g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []; return os.length ? Math.max(...os.map(h => h.you.life)) : 0; }   // T216
   if (r.what === 'lifeMax') return Math.max(...(g.table ? g.table.games.filter(h => !h.eliminated) : [g]).map(h => h.you.life));
   if (r.what === 'among' && r.attacking) {
@@ -1342,7 +1350,7 @@ function quantity0(g, n, ctx, dflt) {
   if (/^(equal to )?its power$/.test(f.trim()) && ctx && ctx.costTapped && ctx.costTapped.length && !(src && g.isCreature(src))) {
     return ctx.costTapped.reduce((n, t) => n + (t.obj.zone === 'battlefield' && g.isCreature(t.obj) ? Math.max(0, g.chars(t.obj).power) : t.power), 0);
   }
-  if (src && /(\bits|'s|this creature'?s?|~'s) power\b/.test(f) && !/greatest|total|equipped|enchanted|sacrificed|target/.test(f) && !(/\bthat creature'?s\b/.test(f) && ctx && ctx.sacrificed && ctx.sacrificed.zone !== 'battlefield')) return Math.max(0, g.chars(src).power);
+  if (src && /(\bits|'s|this creature'?s?|~'s) power\b/.test(f) && !/greatest|total|equipped|enchanted|sacrificed|target/.test(f) && !(/\bthat creature'?s\b/.test(f) && ctx && ctx.sacrificed && ctx.sacrificed.zone !== 'battlefield') && !(/\bthat creature'?s\b/.test(f) && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj !== src && ctx.evt.obj.def)) return Math.max(0, g.chars(src).power);   // (T220: "that creature's power" of a trigger about another creature is that creature's, below: Belligerent Yearling)
   if (/number of creatures you control/.test(f)) return g.bf.filter(o => o.def.isCreature).length;
   if (/number of lands you control/.test(f)) return g.landCount();
   if (/number of artifacts you control/.test(f)) return g.bf.filter(o => o.def.types.has('artifact')).length;

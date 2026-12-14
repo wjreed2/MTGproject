@@ -5470,7 +5470,7 @@ const OPS = {
         return rd.host === 'that' ? evo || last : last || evo || me;
       };
       const hPool = rd.whose === 'you' ? g.bf : g.bf.concat(g.foreignBf());
-      const hc = () => hPool.filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && (!rd.hq || o.attacking) && legalTarget(g, o, ctx));
+      const hc = () => hPool.filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && (!rd.hq || o.attacking) && (!rd.hostSub || F.hasSub(o.home || g, o, rd.hostSub[0].toUpperCase() + rd.hostSub.slice(1)) || F.hasSub(o.home || g, o, rd.hostSub)) && legalTarget(g, o, ctx));
       const ws = chosen(g, wk, ctx, () => { const c = wc(); return c.length ? g.pilot.chooseWearers(g, c, rd.wN, { src: ctx.src, min: rd.upToW ? 0 : 1 }) : []; });
       if (ctx.announcing && ctx.announced) ctx.announced.add(wk);
       const hs = rd.host === 'target' ? chosen(g, e, ctx, () => { const c = hc(); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'attach', ctx).slice(0, 1) : []; }) : null;
@@ -5508,14 +5508,14 @@ const OPS = {
       } else {
         if (ctx.announcing) return false;
         const evo = ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : null;
-        host = rd.host === 'self' ? ctx.src : rd.host === 'that' ? evo : evo || (ctx.last || []).find(o => o && o.zone === 'battlefield') || ctx.src;
+        host = rd.host === 'self' ? ctx.src : rd.host === 'that' ? evo : rd.spellIt ? (ctx.last || []).concat([...(ctx.picked || new Map()).values()].flat()).find(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o)) : evo || (ctx.last || []).find(o => o && o.zone === 'battlefield') || ctx.src;
         if (!host || host.zone !== 'battlefield') { g.note('    attach: the permanent is gone, nothing is attached'); return false; }
       }
       const kindOk = o => rd.wKinds.some(k => (k === 'equipment' ? o.def.isEquipment : o.def.isAura));
       const can = w => (host.you ? !!w.def.isAura && enchantsPlayerDef(w.def) && w.enchantsPlayer !== host && (!enchantsOppDef(w.def) || host !== g) : w.attachedTo !== host && fits(w, host));
       const cands = g.bf.filter(o => o.zone === 'battlefield' && o !== host && kindOk(o) && can(o));
       if (!cands.length) return false;
-      const ws = g.pilot.chooseWearers(g, cands, Infinity, { src: ctx.src, min: 0, anyNumber: true, host }) || [];
+      const ws = rd.all ? cands : g.pilot.chooseWearers(g, cands, Infinity, { src: ctx.src, min: 0, anyNumber: true, host }) || [];   // T220 "attach all …" (Balan): no choice
       let any = false;
       for (const w of ws.filter(o => cands.includes(o) && o.zone === 'battlefield' && can(o))) {
         if (host.you) { w.attachedTo = null; w.enchantsPlayer = host; w.ts = require('./blank').stamp(g); if (g.table) g.table.curses = true; g.dirty(); g.note(`    attach ${w.def.name} to ${host === g ? 'its controller' : host.name || 'an opponent'}`); any = true; }
@@ -5611,8 +5611,16 @@ const OPS = {
       // player's choice as it resolves (the one doing the most where it is now: an unattached one first)
       const last = (ctx.last || []).filter(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o));
       const evo = ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : null;
-      const host = last[0] || evo;
+      const host = rd.host === 'self' ? (ctx.src && ctx.src.zone === 'battlefield' && (ctx.src.home || g).isCreature(ctx.src) ? ctx.src : null) : last[0] || evo;
       const eqs = g.bf.filter(o => o.zone === 'battlefield' && o.def.isEquipment && o.attachedTo !== host);
+      if (rd.host === 'self') {
+        // T220 (Yuffie): onto the card itself; its controller chooses which Equipment as it resolves (the person is asked)
+        if (!host) { g.note('    attach: the creature is gone, nothing is attached'); return false; }
+        const c = eqs.filter(o => fits(o, host));
+        if (!c.length) return false;
+        const pick = (g.pilot.chooseWearers(g, c, 1, { src: ctx.src, min: 1, host }) || []).find(o => c.includes(o));
+        return pick ? put(pick, host) : false;
+      }
       const w = eqs.filter(o => !o.attachedTo)[0] || eqs[0];
       if (!host || !w || !fits(w, host)) return false;
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
@@ -9318,7 +9326,14 @@ function putBack0(g, o, owner, rd, ctx, extra) {
   // Dragon Breath, Smoke Shroud)
   const evtCr = !ctx.returnedCreature && ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj !== o && ctx.evt.obj.zone === 'battlefield' && (ctx.evt.obj.home || g).isCreature(ctx.evt.obj) ? ctx.evt.obj : null;
   const thatHost = rd.attachedTo === 'that creature' ? (ctx.returnedCreature && ctx.returnedCreature.zone === 'battlefield' ? ctx.returnedCreature : evtCr) : undefined;
-  const hostOf = rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : thatHost;
+  // T220: "… to the battlefield attached to a creature you control" (One Last Job): one its controller chooses as it enters (not a
+  // target); an Aura only on one it could enchant (none: it stays, 303.4f), an Equipment with none enters unattached
+  const yoursHost = rd.attachedTo === 'a creature you control' ? (() => {
+    const cs = ctl.bf.filter(x => x !== o && x.zone === 'battlefield' && !x.phasedOut && ctl.isCreature(x) && (!o.def.isAura || ctl.enchantOk(Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' }), x, { untargeted: true }) === true));
+    if (!cs.length) return null;
+    return (ctl.pilot.chooseCreatures(ctl, cs, 1, 'attach', ctx) || []).find(x => cs.includes(x)) || cs[0];
+  })() : undefined;
+  const hostOf = rd.attachHost ? (ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null) : yoursHost !== undefined ? yoursHost : thatHost;
   if (thatHost !== undefined && o.def.isAura && thatHost && (ctl.enchantOk(Object.assign({}, o, { home: ctl, attachedTo: null, zone: 'stack' }), thatHost, { untargeted: true }) !== true)) { g.note(`    ${o.def.name} can't enchant ${thatHost.def.name}: it stays in the graveyard (303.4f)`); return null; }
   if (thatHost === null && !o.def.isAura) { g.note(`    ${o.def.name}: the creature is gone, it is not returned attached`); }
   if (o.def.isAura && hostOf !== undefined) {

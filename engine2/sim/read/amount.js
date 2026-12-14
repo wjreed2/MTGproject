@@ -227,6 +227,12 @@ function family(s) {
   // (T27: Ghalta and Mavren's "other attacking creatures" is other than Ghalta, as its second mode's "each other attacking creature": T22's reading)
   if (/^the number of cards in your library$/.test(s)) return { what: 'count', count: 'libSize', whose: 'you' };
   if (/^the number of creatures attacking you$/.test(s)) return { what: 'count', count: 'attackingYou' };
+  // T220: "where X is the amount of damage dealt to it this turn" (Tangled Colony, as it dies): the damage the object was dealt this
+  // turn (Game#noteDealt dmgAmt), its own record, kept after it left the battlefield
+  if (/^the amount of damage dealt to (?:it|this creature|~) this turn$/.test(s)) return { what: 'dmgTurn' };
+  // T220: "Roll three six-sided dice. For each different result, create …" (Circuits Act): the distinct values among the dice the
+  // ability just rolled (effects.js runList rolls them from the words, ctx.dice)
+  if (/^for each different result$/.test(s)) return { what: 'diceDistinct' };
   if (/^the highest life total among all players$/.test(s)) return { what: 'lifeMax' };
   if (/^the highest life total among (?:your )?opponents$/.test(s)) return { what: 'lifeMax', opp: true };   // T216: Malignus (living opponents only)
   // ("other attacking creatures": T22's reading below, other than the source)
@@ -501,6 +507,11 @@ function ppFamily(s) {
     const nn = ppNoun(m[1] + ' ' + m[2]); if (!nn || !nn.kw) return null;
     return { what: 'count', count: 'pp', zone: 'battlefield', who: 'you', noun: m[1] + ' ' + m[2], nn };
   }
+  // T220: 'permanents you control that are Spirits and/or enchantments' (Katilda): the alternatives are the noun
+  if ((m = /^(?:for each|the number of) permanents you control that are ([a-z ,/]+)$/.exec(s))) {
+    const nn = ppNoun(m[1]); if (!nn || !nn.alts) return null;
+    return { what: 'count', count: 'pp', zone: 'battlefield', who: 'you', noun: m[1], nn };
+  }
   // '<kind> cards in your graveyard / hand' (Combustion Technique's Lesson cards): quantity's older branch counted every card there
   // 'other <noun> you control' (Boss's Chauffeur: the older branch counted the entering creature itself)
   if ((m = /^(?:for each|the number of) other (.+?) you control$/.exec(s))) {
@@ -601,6 +612,7 @@ const OWN = [
   r => r.what === 'exileMaxMv',   // T99
   r => (r.what === 'count' && (r.count === 'pp' || r.count === 'named' || r.count === 'distinct')) || r.what === 'colours' || (r.what === 'sum' && !r.unread),   // T47 (filter.js ownAmount)
   r => !!r.t22,   // T22 (filter.js ownAmount)
+  r => r.what === 'dmgTurn' || r.what === 'diceDistinct',   // T220 (filter.js ownAmount)
   r => r.what === 'lifeMax' || (r.what === 'count' && (r.count === 'libSize' || r.count === 'attackingYou')) || (r.what === 'among' && r.attacking),   // T21
   r => r.what === 'castMv',   // T6
   r => r.what === 'wayAmt',   // T198 (filter.js ownAmount)
@@ -649,9 +661,17 @@ function parse(def) {
   { const nm = String((def && def.name) || '').split(' // ')[0].trim(), sh = nm.split(',')[0].trim();
     const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const re = nm ? new RegExp('\\battached to (?:' + esc(nm) + (sh && sh !== nm ? '|' + esc(sh) : '') + ')(?![\\w\'])', 'i') : null;
-    if (re) for (const k of KINDS) for (const r of (def && def[k]) || []) { const a = r && (r.a || r); if (!a || !a.effects) continue;
+    // T220: the same in an Equipment's / Aura's "Equipped creature gets +1/+1 for each Aura and Equipment attached to it" (Thran Power
+    // Suit): "it" is the creature it is attached to (filter.js "attached to equipped creature")
+    const wear = !!def && (def.isEquipment || def.isAura);
+    if (re || wear) for (const k of KINDS) for (const r of (def && def[k]) || []) { const a = r && (r.a || r); if (!a || !a.effects) continue;
+      const hostIt = wear && /^(?:equipped|enchanted) creature gets\b/i.test(String(a.text || '').trim());
       const fix = es => { for (const e of es || []) { if (!e || typeof e !== 'object') continue; const n = e.n;
-        if (n && n.kind === 'count' && n.of && typeof n.of.text === 'string' && re.test(n.of.text) && !Object.prototype.hasOwnProperty.call(n, 'rda')) { const CT = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent', 'instant', 'sorcery'], ty = n.of.types || [];
+        const itHost = hostIt && n && n.kind === 'count' && n.of && /^attached to it$/i.test(String(n.of.text || '').trim());
+        if (itHost && !Object.prototype.hasOwnProperty.call(n, 'rda')) { const CT = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent', 'instant', 'sorcery'], ty = n.of.types || [];
+          const sub = ty.filter(x => !CT.includes(String(x).toLowerCase())), ct = ty.filter(x => CT.includes(String(x).toLowerCase()));
+          n.of = Object.assign({}, n.of, { text: 'attached to equipped creature' }, sub.length ? { types: ct.length ? ct : undefined, sub: (n.of.sub || []).concat(sub), subAny: true } : {}); if (!n.of.types) delete n.of.types; }
+        else if (re && n && n.kind === 'count' && n.of && typeof n.of.text === 'string' && re.test(n.of.text) && !Object.prototype.hasOwnProperty.call(n, 'rda')) { const CT = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent', 'instant', 'sorcery'], ty = n.of.types || [];
           // (the data files the attached kind, a subtype, as a card type: "Equipment", "Aura")
           const sub = ty.filter(x => !CT.includes(String(x).toLowerCase())), ct = ty.filter(x => CT.includes(String(x).toLowerCase()));
           n.of = Object.assign({}, n.of, { text: n.of.text.replace(re, 'attached to this permanent') }, sub.length ? { types: ct.length ? ct : undefined, sub: (n.of.sub || []).concat(sub) } : {}); if (!n.of.types) delete n.of.types; }

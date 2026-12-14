@@ -652,9 +652,10 @@ const READ_TAIL = [
   // (Shackle Slinger), "If it's blocking", "If it's equipped" (Awaken the Sleeper), "as long as it's attacking", "If it's
   // suspected" (Agrus Kos), "if this creature is suspected" (Frantic Scapegoat), "As long as equipped creature is attacking"
   [/^if (that creature|it) has (flying|toxic|trample|deathtouch|lifelink|haste|vigilance|reach|menace|first strike|double strike|indestructible|hexproof)$/, m => ({ k: 'has_kw', who: 'it', kw: m[2] })],
-  [/^(?:if|as long as) (it'?s|it is|this creature is|equipped creature is|[a-z]+ is) (tapped|blocking|attacking|equipped|enchanted|suspected)$/, (m, t, raw) => {
+  // T220: "If that creature is attacking" (Battlefield Improvisation): the object the effect before it handled ('it')
+  [/^(?:if|as long as) (it'?s|it is|this creature is|equipped creature is|that creature is|[a-z]+ is) (tapped|blocking|attacking|equipped|enchanted|suspected)$/, (m, t, raw) => {
     const s = m[1]; if (/^[a-z]+ is$/.test(s) && !/^(it|this|equipped)\b/.test(s) && !nameWord(s.split(' ')[0], raw)) return null;   // "if Rayne is enchanted": the card's own name
-    return { k: 'state', who: /^it/.test(s) ? 'it' : /^equipped/.test(s) ? 'host' : 'self', what: m[2] };
+    return { k: 'state', who: /^(?:it|that)/.test(s) ? 'it' : /^equipped/.test(s) ? 'host' : 'self', what: m[2] };
   }],
   // (2) Facts of this turn the game keeps: "if an opponent was dealt damage this turn" (Skarrgan Firebird; bloodthirst's own
   // record, Game#oppDamagedThisTurn), "unless an opponent was dealt damage this turn" (War Elemental), "If it was dealt damage
