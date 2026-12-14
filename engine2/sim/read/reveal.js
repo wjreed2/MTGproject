@@ -246,6 +246,21 @@ function classify(e, rd, w0, at, a, def) {
       claim(L[i + 1]); claim(L[i + 2]);
       return set('exile_until', { whose: 'countered_ctl', diffName: !!xm[1], rest: 'bottom_random', pub: true });
     } }
+  // T217: "you and target opponent each reveal the top card of your library. You each lose life equal to the mana value of
+  // the card revealed by the other player. You each put the card you revealed into your hand." (Keen Duelist), "two target
+  // players each reveal the top card of their library. They each lose life … Then they each put the card they revealed into
+  // their hand." (Parker Luck): one process for the two players (form 'duel'); the two sentences after it are claimed
+  { const dm = DUEL_W.exec(w);
+    if (dm) {
+      const L = listOf(a && a.effects, []), i = L.indexOf(e);
+      const wd = k => (L[k] ? clean(L[k].text, def).replace(/\.$/, '') : '');
+      if (i >= 0 && L[i + 1] && L[i + 1].op === 'lose_life' && /^(?:you|they) each lose life equal to the mana value of the card revealed by the other player$/.test(wd(i + 1))
+          && L[i + 2] && /^(?:then )?(?:you|they) each put the card (?:you|they) revealed into (?:your|their) hands?$/.test(wd(i + 2))) {
+        claim(L[i + 1]); claim(L[i + 2]);
+        return set('duel', { two: dm[1] === 'two target players' });
+      }
+      return unread(w);
+    } }
   const shareRemoved = / card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/.test(w);
   if ((m = new RegExp('^' + SUBJ_RE + ' reveals cards from the top of their library until (?:they reveal (a|an) ([a-z ,]+?) card|(a|an) ([a-z ,]+?) card is revealed)$').exec(w.replace(/ card that shares a card type with (?:that permanent|it|the destroyed permanent|the exiled permanent)$/, ' card')))) {
     const whose = SUBJ[m[1]];
@@ -285,6 +300,10 @@ function classify(e, rd, w0, at, a, def) {
   }
   let share = null;
   if (/ cards? that shares a creature type with it$/.test(w)) { share = 'evt'; w = w.replace(/ that shares a creature type with it$/, ''); }
+  // T217: "until you reveal X land cards, where X is the number of legendary creatures you control" (The Ring Goes South, Aurora
+  // Awakener): X is the data's amount (e.n), counted as it resolves; the words go when the amount reads them
+  { const xw = /^(reveal cards from the top of your library until you reveal x [a-z ]+? cards?), where x is (.+)$/.exec(w);
+    if (xw && e.n && e.n.kind !== 'fixed') { let AM = null; try { AM = require('./amount').read(e.n.kind === 'count' ? e.n : { kind: 'variable', formula: xw[2] }); } catch (_) { AM = null; } if (AM && !AM.unread) w = xw[1]; } }
   if ((m = /^(?:shuffle your library, then )?reveal cards from the top of (?:your library|it) until you reveal (a|an|one|two|three|four|five|x) ([a-z ,]+?) cards?$/.exec(w))) {
     const d = RSL.descOf(m[2]);
     if (!d || d.any || / and |,/.test(m[2])) return unread(w);
@@ -342,6 +361,9 @@ function classify(e, rd, w0, at, a, def) {
 
 // P45b: an effect whose words this reader read as part of the reveal (its destination, the rest of the revealed cards, the
 // clash's other sentences): marked `rdBy = 'reveal'` (runList passes over it) and given a 'by' reading (the lock reads it)
+// T217: the duel's first sentence (read/draw.js asks it too: the 'put into hand' after it is this reveal's)
+const DUEL_W = /^(you and target opponent|two target players) each reveal the top card of (?:your|their) library$/;
+const DUEL = /\b(?:you and target opponent|two target players) each reveal the top card of (?:your|their) library\. (?:you|they) each lose life equal to the mana value of the card revealed by the other player\b/;
 function claim(x) {
   if (!x) return;
   x.rdBy = 'reveal';
@@ -379,4 +401,4 @@ function parse(def) {
 /** For the handler: does card definition d fit an rd.find? (read/search_library.js's matching, so both parts agree) */
 const fits = (find, d) => RSL.fits(find, d, {});
 
-module.exports = { parse, read, fits, VERB, VASTLANDS };
+module.exports = { parse, read, fits, VERB, VASTLANDS, DUEL };

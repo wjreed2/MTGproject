@@ -171,6 +171,9 @@ function classify(e, rd, w0, at, def, a, own) {
   // a lead-in the flow reads ("if you do, …", "when you do, …", "then …"), and a condition the data holds as the effect's
   // condition ("if this spell was kicked, destroy all lands instead": runList replaces the effect before it, 608.2c)
   w = w.replace(/^(?:if you do|when you do|then),? /, '');
+  // T217: "Destroy each nonland permanent without a fate counter on it, then remove all fate counters from all permanents"
+  // (Oblivion Stone): the "then remove" half is the remove_counter effect after it
+  if (/, then remove all [a-z+\/0-9-]+ counters from all permanents$/.test(w) && a && listOf(a.effects, []).some(x => x && x.op === 'remove_counter')) w = w.replace(/, then remove all [a-z+\/0-9-]+ counters from all permanents$/, '');
   // T217: a mode of "choose odd or even" (read/modal.js): the mode's filter holds the quality (filter.js reads it)
   if (/\b(?:odd|even)\b/.test(lc(f.text)) && / with (?:mana value|power) of the chosen quality\b/.test(w)) w = w.replace(/ with (?:mana value|power) of the chosen quality\b/, '');
   // (a clause the data put under a branch keeps its "if …," lead-in: the branch decides it)
@@ -216,7 +219,7 @@ function classify(e, rd, w0, at, def, a, own) {
       if (nm && (ex[2] === nm || ex[2] === short)) { rd.except = 'self'; rd.dropText = true; }
       else { const kinds = ex[2].split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.replace(/s$/, '').trim()).filter(Boolean);
         // T99: a creature type among them ("except for artifacts, lands, and Phyrexians": The Argent Etchings): spared by subtype
-        if (!kinds.every(k => ['land', 'token', 'creature', 'artifact', 'enchantment', 'planeswalker', 'basic land'].includes(k) || require('./filter').isSub(k))) return unread(w);
+        if (!kinds.every(k => ['land', 'token', 'creature', 'artifact', 'enchantment', 'planeswalker', 'basic land', 'commander'].includes(k) || require('./filter').isSub(k))) return unread(w);
         rd.exceptKinds = kinds; rd.dropText = true; if (/\ball other\b/.test(w)) rd.except = 'self'; }
       w = w.replace(/,? except for [a-z ,']+?(?=\. |$)/, '');
     } else if (f.other || /\b(?:all|each) other\b/.test(w)) {
@@ -252,7 +255,8 @@ function classify(e, rd, w0, at, def, a, own) {
     if (/^(?:all )?[a-z ]+? target (?:player|opponent) controls$/.test(lc(f.text))) rd.dropText = true;
   }
   // (words the filter's own text holds are filter.js's to read: checked just below, not here)
-  { const ft = lc(f.text).replace(/\.$/, ''), rest = ft && !rd.dropText ? w.split(ft).join(' ') : w;
+  { const ft = lc(f.text).replace(/\.$/, ''); let rest = ft && !rd.dropText ? w.split(ft).join(' ') : w;
+    if (ft && !rd.dropText && /, /.test(ft)) for (const piece of ft.split(/, /)) if (piece.length > 3) rest = rest.split(piece).join(' ');   // (T217: "nonland, without a fate counter on it", Oblivion Stone)
     for (const re of ODD) if (re.test(rest)) return unread(w); }
 
   // the event's object, later (a delayed trigger, 603.7): "destroy that creature at end of combat", "destroy it at the
@@ -281,6 +285,16 @@ function classify(e, rd, w0, at, def, a, own) {
   // T148: the data's note on the trigger's object, "that creature (the blocker)", "it (the entering permanent)", "it (the creature
   // that dealt damage to you)": the anaphor of a trigger's own event (removal() destroys ctx.evt.obj), not a filter
   if (f.text && !rd.targets && a && a.trigger && /^(?:that creature|it) \([a-z ]+\)$/.test(lc(f.text)) && /^(?:you may )?destroy (?:that creature|it)(?:\. it can'?t be regenerated)?$/.test(w)) rd.dropText = true;
+  // T217: "Each creature with mana value X or less loses all abilities until end of turn. Destroy those creatures." (Day of Black
+  // Sun): "those creatures" are every one the effect before it named (no target, the same filter): that filter, read again
+  if (f.all && /^those creatures$/.test(lc(f.text)) && !rd.targets && a && /^destroy those creatures$/.test(w)) {
+    const L = listOf(a.effects, []), pv = L[L.indexOf(e) - 1], pf = pv && pv.target && pv.target.object;
+    if (pv && pv.op === 'restriction' && pf && pf.all && JSON.stringify(pf.types) === JSON.stringify(f.types) && !pf.controller && !(pv.target.n_targets)) {
+      if (!e.rdThose) { Object.defineProperty(e, 'rdThose', { value: true, enumerable: false }); e.target = Object.assign({}, e.target, { object: Object.assign({}, pf) }); }
+      const q = pf.text ? qualifierUnread(pf) : null; if (q) return unread('qualifier: ' + q);
+      return set('permanent', { anaphor: null }); }
+  }
+  if (e.rdThose && f.all) return set('permanent', { anaphor: null });
   if (f.text && !rd.dropText) { const q = qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
   const anaphor = /^(?:then )?(?:you may )?destroy (?:that creature|that land|that artifact|that enchantment|that permanent|that planeswalker)\b/.test(w) ? 'that'
     : /^(?:then )?(?:you may )?destroy (?:it|them)\b/.test(w) ? 'it' : null;

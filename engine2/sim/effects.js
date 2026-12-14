@@ -871,7 +871,7 @@ function announce(g, list, ctx) {
         if (e.rdEb) { ctx.announced.add(e); earthbendTarget(g, e, ctx); continue; }   // K4: earthbend's target land, chosen now (701.66a)
         const fbGrant = e.op === 'grant_ability' && (r => r.form === 'flashback' && isTargeted(e) || r.form === 'draw_watch' || (r.form === 'emblem' && !!e.target && e.target.who === 'target_player') || ((r.form === 'trigger' || r.form === 'activated') && r.targeted))(GA.of(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def));   // P24: a granted ability's own target is chosen now     // Snapcaster Mage   // Tamiyo's +1
         // "That creature gains haste" after a clause that returned it (Goryo's Vengeance): no target of its own (it reads ctx.last / ctx.aimed on resolution)
-        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || (e.op === 'transform_flip' && isTargeted(e) && RD_TF.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || e.text || '' }, ctx.src && (ctx.src.frontDef || ctx.src.def)).form === 'ct') || fbGrant || drawAnnounces(e) || (e.op === 'play_from_zone' && (r => r.form === 'gy_choose_cast' || (r.form === 'gy_target' && !r.chooseOnly) || (r.form === 'cast_now' && r.targeted && (r.pool === 'gy' || r.pool === 'opp_gy')))(RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)))) && !isThose(e) && !isBolster(e) && !(isAnaphor(e) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {
+        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || (e.op === 'transform_flip' && isTargeted(e) && RD_TF.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || e.text || '' }, ctx.src && (ctx.src.frontDef || ctx.src.def)).form === 'ct') || fbGrant || drawAnnounces(e) || (e.op === 'reveal' && e.rd && e.rd.form === 'duel') || (e.op === 'play_from_zone' && (r => r.form === 'gy_choose_cast' || (r.form === 'gy_target' && !r.chooseOnly) || (r.form === 'cast_now' && r.targeted && (r.pool === 'gy' || r.pool === 'opp_gy')))(RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)))) && !isThose(e) && !isBolster(e) && !(isAnaphor(e) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {
           ctx.announced.add(e);
           // A clause with no target of its own is only looked at here; what it can't read is recorded when it resolves.
           const quiet = !isTargeted(e) && !playerTargeted(e, ctx), was = g.quietSkips;
@@ -2575,6 +2575,29 @@ const OPS = {
       ctx.last = picks; ctx.revealed = ctx.revealed ? ctx.revealed.filter(o => o.zone === 'library') : ctx.revealed;
       return picks.length > 0;
     }
+    // T217: "… and each other nonland permanent with the same mana value as that permanent" (Mists of Lórien): the permanent the
+    // bounce before it returned (ctx.removed), its mana value as it last existed (608.2h); each to its owner's hand
+    if (rd.form === 'same_mv') {
+      if (ctx.announcing) return false;
+      const ref = ctx.removed; if (!ref) return false;
+      const mv = ref.def.mv || 0, seats = (g.table ? g.table.games : [g]).filter(h => !h.eliminated);
+      const hit = seats.flatMap(h => h.bf.filter(o => o !== ref && o.zone === 'battlefield' && !o.def.isLand && (o.def.mv || 0) === mv).map(o => [h, o]));
+      for (const [h, o] of hit) h.move(o, 'hand');
+      if (hit.length) g.note(`    every other nonland permanent with mana value ${mv} returns: ${hit.length}`);
+      return hit.length > 0;
+    }
+    // T217: "Target player returns each commander they control … to the command zone" (Leadership Vacuum): the target player
+    // (chosen as it is cast); each commander that player controls goes to its owner's command zone
+    if (rd.form === 'commanders_home') {
+      if (ctx.announcing) return false;
+      const p = (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e));
+      if (!p || !playerLegal(g, p, ctx.src)) return false;
+      const h = p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null;
+      if (!h || h.eliminated) return false;
+      const cs = h.bf.filter(o => o.zone === 'battlefield' && o.isCommander);
+      for (const o of cs) { h.note(`    ${h.name} returns ${o.def.name} to the command zone`); h.move(o, 'command'); }
+      return cs.length > 0;
+    }
     // "Return target spell to its owner's hand" (Bilbo's Gambit): aimed at a spell on the stack as it is cast (ctx.aim, as a
     // counterspell is); on resolution, if that spell is still on the stack it leaves it: a copy ceases to exist (707.10a),
     // a card goes to its owner's hand. It is not countered (no "countered" event; "can't be countered" does not stop it).
@@ -2607,6 +2630,30 @@ const OPS = {
     if (rd.may && !ctx.announcing && g.pilot.chooseMay && ctx.mayAsked !== e && !g.pilot.chooseMay(g, ctx, rd.words || 'return it to its owner\'s hand')) return false;
     // to its OWNER's hand (a permanent another player controls goes to that player's hand, 400.3); a token there ceases to
     // exist (704.5d, Game#move); a commander's owner may put it into the command zone instead (903.9b, Game#move)
+    // T217: "Return all permanents of the color of your choice" (Wash Out): the color chosen as it resolves (the person is
+    // asked; the AI takes the opponents' most common), then every permanent of that color, each to its owner's hand
+    if (rd.colorChoice) {
+      if (ctx.announcing) return false;
+      const col = g.pilot.chooseColor ? g.pilot.chooseColor(g, ctx.src, Object.assign({}, ctx, { choice: { harm: true } })) : null;
+      if (!col || !'WUBRG'.includes(col)) return skip(g, ctx, 'bounce: no color chosen');
+      g.note(`    chooses ${{ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' }[col]}`);
+      const seats = (g.table ? g.table.games : [g]).filter(h => !h.eliminated);
+      const hit = seats.flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && (o.def.colors || []).includes(col)).map(o => [h, o]));
+      for (const [h, o] of hit) h.move(o, 'hand');
+      ctx.last = hit.map(([, o]) => o);
+      return hit.length > 0;
+    }
+    // T217: "… and all other permanents with the same name as that permanent" (Echoing Truth): the target's name as it last
+    // existed (608.2h), every other permanent with it, to its owner's hand
+    if (rd.sameName && !ctx.announcing) {
+      const did = removal(g, e, ctx, (o, h) => (h || g).move(o, 'hand'));
+      const ref = ctx.removed; if (!ref) return did;
+      const seats = (g.table ? g.table.games : [g]).filter(h => !h.eliminated);
+      const others = seats.flatMap(h => h.bf.filter(o => o !== ref && o.zone === 'battlefield' && o.def.name === ref.def.name).map(o => [h, o]));
+      for (const [h, o] of others) h.move(o, 'hand');
+      if (others.length) g.note(`    every other ${ref.def.name} returns too: ${others.length}`);
+      return did || others.length > 0;
+    }
     // T217: "… unless its controller pays {1}" (Crystal Shard): the controller as it resolves (Table#payTax; the person is asked)
     if (rd.ctlTax != null && !ctx.announcing) return removal(g, e, ctx, (o, h) => { const c = h || g;
       if (g.table && g.table.payTax(g, { game: c }, rd.ctlTax, { kind: 'other', src: ctx.src, effect: e, by: g, who: c === g ? 'self' : 'opp' })) { g.note(`    ${o.def.name} stays`); return; }
@@ -3158,7 +3205,8 @@ const OPS = {
         if (pick && cs.includes(pick)) plans.push([h, [pick]]);
         continue;
       }
-      if (rd.any) { const ps = h.pilot.chooseSacAny ? h.pilot.chooseSacAny(h, cs, ctx.src) : []; plans.push([h, (ps || []).filter(o => cs.includes(o))]); continue; }
+      if (rd.any) { const ps = h.pilot.chooseSacAny ? h.pilot.chooseSacAny(h, cs, ctx.src, rd.upTo || undefined) : []; plans.push([h, (ps || []).filter(o => cs.includes(o)).slice(0, rd.upTo || Infinity)]); continue; }   // (T217 rd.upTo: up to N)
+      if (rd.whole && (amount(h) || 0) > cs.length) continue;   // T217: "you may sacrifice two" with fewer: not done (if you do: no)
       const k = Math.min(amount(h) || 0, cs.length);
       if (k <= 0) continue;
       if (rd.may && !(ctx.activated && h === g && !h.pilot.chooseMay)) {   // (an AI that activated the ability did so to sacrifice)
@@ -3412,6 +3460,19 @@ const OPS = {
           const o = pk[0], p = g.thatOpp || g.targetOpp(), to = p && !p.dead ? p.game : null;
           if (!o || o.zone !== 'battlefield' || !to || to.eliminated || (o.home || g) === to) return false;
           const n = to.takeControl(o, {}); if (!n) return false;
+          ctx.last = [n]; T.settle(); return true;
+        }
+        // T217: "target player other than this artifact's owner" (Crown of Doom): its owner is not a legal choice (115.1)
+        if (rd.to === 'target_nonowner') {
+          const owner = src && src.stolen && src.stolen.from ? src.stolen.from : g;
+          const ownerPick = owner === g ? { self: true } : { opp: g.opps.find(p => p.game === owner) };
+          if (ctx.announcing) { const was = ctx.tpExclude; ctx.tpExclude = [ownerPick]; try { chosenPlayer(g, e, ctx); } finally { ctx.tpExclude = was; } return false; }
+          const pk = ctx.tpPick && ctx.tpPick.get(e), o = src;
+          if (!pk || !playerLegal(g, pk, src) || !o || o.zone !== 'battlefield') return false;
+          const to = pk.self ? g : pk.opp && !pk.opp.dead ? pk.opp.game : null;
+          if (!to || to.eliminated || to === owner || to === (o.home || g)) return false;
+          const n = to.takeControl(o, {}); if (!n) return false;
+          if (o === ctx.src) ctx.src = n;
           ctx.last = [n]; T.settle(); return true;
         }
         if (ctx.announcing) return false;
@@ -8335,7 +8396,7 @@ function removal(g, e, ctx, act) {
     // except-words as the filter's text)
     const allF = xr && xr.dropText ? Object.assign({}, anyone, { text: undefined }) : xr && xr.tpWhose && xr.keepText !== undefined ? Object.assign({}, anyone, { text: xr.keepText || undefined }) : anyone;   // (T38 keepText: read/exile.js, the words other than "target player controls")
     const spared = !xr || e.op !== 'destroy' ? null : o => (xr.except === 'self' && o === ctx.src) || (xr.except === 'made' && (ctx.last || []).includes(o))
-      || (xr.exceptKinds || []).some(k => k === 'token' ? o.isToken : k === 'basic land' ? o.def.isLand && o.def.supertypes && o.def.supertypes.has('basic') : k === 'creature' ? (o.home || g).isCreature(o) : ['land', 'artifact', 'enchantment', 'planeswalker'].includes(k) ? o.def.types.has(k) : F.hasSub(o.home || g, o, k));   // T99: a creature type (Phyrexians)
+      || (xr.exceptKinds || []).some(k => k === 'token' ? o.isToken : k === 'commander' ? !!o.isCommander : k === 'basic land' ? o.def.isLand && o.def.supertypes && o.def.supertypes.has('basic') : k === 'creature' ? (o.home || g).isCreature(o) : ['land', 'artifact', 'enchantment', 'planeswalker'].includes(k) ? o.def.types.has(k) : F.hasSub(o.home || g, o, k));   // T99: a creature type (Phyrexians)
     // P13c: "… target player / opponent controls" (read/destroy.js tpWhose): only the chosen player's permanents
     if (xr && xr.tpWhose && !ctx.tpNow) { skip(g, ctx, e.op + ': no player chosen for "' + xr.words + '"'); return false; }
     const tpH = xr && xr.tpWhose ? (ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game) : null;
@@ -8500,6 +8561,7 @@ function peek(g, e, ctx) {
   }
   if (rd.form === 'shuffle') { if (ctx.announcing) return false; const h = rd.whose === 'that' ? seatGame(g, thatSeat(g, e, ctx, {})) : g; if (!h) return false; h.shuffle(h.you.library); h.dirty(); return true; }
   if (rd.form === 'exile_until') return ctx.announcing ? false : exileUntilTheirs(g, e, rd, ctx);   // T177: Tibalt's Trickery
+  if (rd.form === 'duel') return duelReveal(g, e, rd, ctx);   // T217: Keen Duelist, Parker Luck
   if (rd.form === 'pick') return ctx.announcing ? false : pickLooked(g, e, Object.assign({}, rd, { form: rd.pick, may: rd.pickMay }), ctx);
   // T175 (Explore the Vastlands): each player, in turn order from the active player, looks at the top N of their library, may
   // reveal up to one card of each kind, puts those into their hand and the rest on the bottom in a random order
@@ -8658,6 +8720,22 @@ function exileUntilTheirs(g, e, rd, ctx) {
   h.dirty(); if (h !== g && h.flush) h.flush();
   ctx.last = took;
   return took.length > 0;
+}
+// T217: two players each reveal the top card of their library, each loses life equal to the mana value of the card the other
+// revealed, then each puts the card they revealed into their hand (read/reveal.js 'duel'). The players: you and the target
+// opponent (Keen Duelist), or two target players chosen as it goes on the stack (Parker Luck). A target that is no longer legal
+// does nothing (608.2b); the other player still reveals and takes their card, and loses no life for a card nobody revealed.
+function duelReveal(g, e, rd, ctx) {
+  if (ctx.announcing) { if (rd.two) announceTargetPlayers(g, e, ctx, { count: { n: 2 } }); else chosenPlayer(g, e, ctx); return false; }
+  let seats;
+  if (rd.two) seats = ((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null));
+  else { const p = ctx.tpPick && ctx.tpPick.get(e); seats = [g].concat(p && p.opp && !p.opp.dead && playerLegal(g, p, ctx.src) ? [p.opp.game] : []); }
+  seats = seats.filter((h, i, a) => h && !h.eliminated && a.indexOf(h) === i);
+  if (!seats.length) return false;
+  const shown = seats.map(h => { const c = h.you.library[0] || null; if (c) { h.revealed([c], 'library'); h.note(`    ${h.name} reveals ${c.def.name}`); } else h.note(`    ${h.name} has no card to reveal`); return c; });
+  if (seats.length === 2) for (let k = 0; k < 2; k++) { const n = shown[1 - k] ? (shown[1 - k].def.mv || 0) : 0; if (n > 0) { seats[k].loseLife(n); seats[k].note(`    ${seats[k].name} loses ${n} life`); } }
+  seats.forEach((h, k) => { const c = shown[k]; if (c && c.zone === 'library' && h.you.library.includes(c)) h.move(c, 'hand'); });
+  g.dirty(); return true;
 }
 function peekUntilOther(g, e, rd, ctx, seats) {
   const hs = rd.whose === 'owner' ? [ctx.thatController || ctx.thatOwner].filter(h => h && h.you && !h.eliminated) : seats;
@@ -9938,6 +10016,7 @@ function putOf(g, e, ctx, rd, f) {
     let picks = ctx.revealed.filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, fx, o, ctx.src));
     // "You may reveal a creature card … from among them and put it onto the battlefield" (Loot): one of them, chosen.
     if (picks.length > 1 && rd.oneAmong) picks = g.pilot.chooseCards(g, picks, 1, 'battlefield');
+    if (picks.length && rd.anyNum) picks = ((g.pilot.chooseUpTo || g.pilot.chooseCards).call(g.pilot, g, picks, picks.length, 'battlefield') || []).filter(o => picks.includes(o));   // T217: any number of them (Aurora Awakener)
     for (const o of picks) g.move(o, 'battlefield', { tapped });
     ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
     if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);

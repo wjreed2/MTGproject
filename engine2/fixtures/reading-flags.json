@@ -1,4 +1,4 @@
-{"note":"Reading check (scripts/playtest-reading-check.js): cards whose data contradicts or misses their printed text. A card listed here is never \"verified\" by scripts/playtest-card-lock.js. Regenerate after card data is corrected.","read":32171,"flagged":200,"effects":63685,"effects_compared":47677,"cards_fully_compared":23807,"counts":{"trigger_unread":40,"target_invented":58,"effect_type":29,"reflexive_lost":22,"trigger_half":3,"who_chooses":16,"trigger_event":30,"who_other":9,"effect_lost":3},"cards":{"Aang and Katara":["trigger_unread: attack trigger not read: whenever ~ and katara attack"],
+{"note":"Reading check (scripts/playtest-reading-check.js): cards whose data contradicts or misses their printed text. A card listed here is never \"verified\" by scripts/playtest-card-lock.js. Regenerate after card data is corrected.","read":32171,"flagged":199,"effects":63685,"effects_compared":47677,"cards_fully_compared":23807,"counts":{"trigger_unread":40,"target_invented":58,"effect_type":28,"reflexive_lost":22,"trigger_half":3,"who_chooses":16,"trigger_event":30,"who_other":9,"effect_lost":3},"cards":{"Aang and Katara":["trigger_unread: attack trigger not read: whenever ~ and katara attack"],
 "Aang, Swift Savior // Aang and La, Ocean's Fury":["trigger_unread: attack trigger not read: whenever ~ and la attack"],
 "Abby, Merciless Soldier":["target_invented: the data targets a player, the words target nothing: Abby enters under the control of an opponent of your choice."],
 "Acererak the Archlich":["target_invented: the data targets a player, the words target nothing: Whenever Acererak attacks, for each opponent, you create a 2/2 black Zombie creature token"],
@@ -128,7 +128,6 @@
 "Oath of Kaya":["trigger_unread: attack trigger not read: whenever an opponent attacks a planeswalker you control with one or more creatures"],
 "Obeka, Brute Chronologist":["target_invented: the data targets a player, the words target nothing: {T}: The player whose turn it is may end the turn."],
 "Owlbear Cub":["trigger_unread: attack trigger not read: whenever this creature attacks a player who controls eight or more lands"],
-"Parker Luck":["effect_type: draw, but the words put cards into a hand without drawing: At the beginning of your end step, two target players each reveal the top card of their li"],
 "Party Dude":["trigger_unread: attack trigger not read: whenever one or more of your opponents are attacked"],
 "Patron of the Akki":["effect_type: cost_reduction, but the words change no cost: Goblin offering"],
 "Pendant of Prosperity":["target_invented: the data targets a player, the words target nothing: This artifact enters under the control of an opponent of your choice."],

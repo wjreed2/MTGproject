@@ -65,9 +65,9 @@ function nounFilter(n0) {
   const words = n.split(/,\s*(?:or\s+)?|\s+or\s+/).map(w => w.trim()).filter(Boolean);
   const types = [], sub = [];
   for (let w of words) {
-    w = w.replace(/ies$/, 'y').replace(/(?<!s)s$/, '');
+    { const w1 = w.replace(/(?<!s)s$/, ''); w = subs().has(w1) ? w1 : w.replace(/ies$/, 'y').replace(/(?<!s)s$/, ''); }   // (T217: "zombies" is a Zombie, not "zomby")
     if (w === 'token') { out.token = true; continue; }
-    { const tk = /^([a-z]+) token$/.exec(w); if (tk) { const c = tk[1].charAt(0).toUpperCase() + tk[1].slice(1); if (subs().has(c)) { sub.push(c); out.token = true; continue; } } }
+    { const tk = /^([a-z]+) token$/.exec(w); if (tk) { const c = tk[1].charAt(0).toUpperCase() + tk[1].slice(1); if (subs().has(c) || subs().has(tk[1])) { sub.push(subs().has(c) ? c : tk[1]); out.token = true; continue; } } }   // (T217: subtypes.json is lower case: Blood tokens)
     if (TYPES.includes(w)) { types.push(w); continue; }
     const cap = w.charAt(0).toUpperCase() + w.slice(1);
     if (subs().has(cap) || subs().has(w)) { sub.push(subs().has(cap) ? cap : w); continue; }
@@ -287,6 +287,10 @@ function classify(e, rd, w0, at, def, a) {
   ];
   let who = null, rest = null;
   for (const [re, k] of WHO) { const m = re.exec(w); if (m) { who = k; rd.may = !!m[1]; rest = w.slice(m[0].length); break; } }
+  // T217: "you may sacrifice two Blood tokens. If you do, …" (Strefan): an optional sacrifice of more than one is done whole or not
+  // at all (with one Blood token you can't choose to sacrifice two, so "if you do" is false): rd.whole
+  { const wm = /^you may sacrifice (two|three|four|five|six|seven) /.exec(w) || (who === 'you' && /^sacrifice (two|three|four|five|six|seven) /.test(w) && new RegExp('\\byou may ' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(lc(a && a.text)) ? [] : null);
+    if (wm) rd.whole = true; }
   if (who === 'that_player' && /^choose an opponent\. (?:that player|they|that opponent) /.test(String(rd.own || ''))) who = 'chosen_opp';   // T25: "Choose an opponent. That player sacrifices" (Myrkul's Edict): chosen as it resolves
   // "sacrifice it" with no words at all: the data's own fields
   if (!who && !w) {
@@ -344,6 +348,7 @@ function classify(e, rd, w0, at, def, a) {
   let m;
   if ((m = /^(?:all|each) (other )?(.+)$/.exec(rest))) { all = true; rest = m[2]; if (m[1]) rd.other = true; }
   else if ((m = /^any number of (.+)$/.exec(rest))) { any = true; rest = m[1]; }
+  else if ((m = /^up to (one|two|three|four|five|\d+) (.+)$/.exec(rest)) && who === 'you') { any = true; rd.upTo = num(m[1]); rest = m[2]; }   // T217: "you may sacrifice up to three Zombies" (Ravenous Rotbelly): any number up to N
   else if ((m = /^half (?:the|of the)? ?(.+?)(?:,)? rounded (up|down)$/.exec(rest)) || (m = /^half (?:the|of the)? ?(.+?)$/.exec(rest))) { half = m[2] || 'down'; rest = m[1].replace(/,? rounded (?:up|down)$/, ''); }
   else if ((m = /^(a|an|one|another|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|\d+|x|that many) (.+)$/.exec(rest))) {
     n = m[1] === 'x' || m[1] === 'that many' ? null : num(m[1]); rest = m[2]; if (m[1] === 'another') rd.other = true;
@@ -406,7 +411,7 @@ function classify(e, rd, w0, at, def, a) {
   } else if (fromNoun) f = fromNoun;
   else return unread(w);
   if (f0 && (f0.colors || []).length === 5 && !f.colors) f.colors = f0.colors;
-  if (f.text && rd.gm && /\bwith the (?:greatest|least)\b/.test(lc(f.text))) f.text = null;
+  if (f.text && rd.gm && /\b(?:with )?the (?:greatest|least)\b/.test(lc(f.text))) f.text = null;   // (T217: the data drops "with": Gix's Command)
   if (f.text) { const q = qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
   if (who !== 'you') f.controller = null;
   if (f.or_self) delete f.or_self;
@@ -422,7 +427,10 @@ function walkAbility(a, def) {
   let k = 0;
   for (const e of ss) {
     let c = null;
-    if (!/\bsacrific/.test(lc(e.text))) { while (k < cl.length && used.has(k)) k++; if (k < cl.length) { used.add(k); c = cl[k++]; } }
+    // T217: the effect's own words that only end the clause ("a creature of their choice", Savra): the clause that holds them
+    // (not the trigger's own "whenever you sacrifice …" sentence before it)
+    { const own = lc(e.text).replace(/\.$/, ''); const j = own && !/\bsacrific/.test(own) ? cl.findIndex((x, q) => !used.has(q) && x.includes(own) && /\bsacrifices? /.test(x.split(own)[0].split(/, /).pop() || '')) : -1; if (j >= 0) { used.add(j); c = cl[j]; } }
+    if (c == null && !/\bsacrific/.test(lc(e.text))) { while (k < cl.length && used.has(k)) k++; if (k < cl.length) { used.add(k); c = cl[k++]; } }
     read(e, a, def, c);
     // "Each player chooses …, then sacrifices the rest": the choose before it is this sacrifice's (it says what is kept)
     const rd = e.rd, pv = list[list.indexOf(e) - 1];

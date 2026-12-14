@@ -108,6 +108,9 @@ function readWords(s0, at, def) {
     if ((m = new RegExp("^that (creature|source)'s controller gains control of " + SELF + '$').exec(s))) return { form: 'give', to: m[1] === 'source' ? 'evt_src_ctl' : 'evt_obj_ctl', of: 'self', dur: 'perm' };
   }
   // P25b: "target opponent gains control of target creature" (Wrong Turn: anyone's creature)
+  // T217: "Target player other than this artifact's owner gains control of it" (Crown of Doom): any player but its owner (you
+  // too, when you control it and don't own it), chosen as it goes on the stack
+  if (/^target player other than (?:this (?:artifact|creature|permanent)'s|~'s|its) owner gains control of (?:it|~|this (?:artifact|creature|permanent))$/.test(s)) return { form: 'give', to: 'target_nonowner', of: 'self', dur: 'perm' };
   if ((m = /^target opponent gains control of target (creature|permanent|artifact)$/.exec(s))) return { form: 'give', to: 'target_opp', of: 'target', any: true, noun: m[1], dur: 'perm' };
   if (/^that (?:spell or ability's|spell's|ability's) controller gains control of that creature$/.test(s)) return { form: 'give', to: 'aimer', of: 'evt', dur: 'perm' };
   // Confiscation Coup: the spell's target, paid for in energy equal to its mana value
@@ -155,10 +158,10 @@ function readWords(s0, at, def) {
       return Object.assign({ form: 'target', dur: d.dur, whose, n: m[2] ? num(m[2].trim()) : 1, upTo: !!m[1], untap, haste, may, noun, other: /another target/.test(s) }, qual ? { qual } : {});
   }
   { const t = readTarget(sQ, d.dur, perOpp); if (t) return Object.assign(t, { untap, haste, may }); }
-  s = s.replace(/^you gain control of all /, 'gain control of all ').replace(/ target player controls$/, ' target opponent controls');
+  s = s.replace(/^you gain control of all /, 'gain control of all ').replace(/^gain control of each (noncommander [a-z]+)$/, 'gain control of all $1s')   // T217: "each noncommander creature with mana value 3 or less" (Subjugate the Hobbits; the mana value is the data's mv_cmp).replace(/ target player controls$/, ' target opponent controls');
   if ((m = /^gain control of all ([a-z ]+?)(?: (target opponent controls|your opponents control|an opponent controls|you don't control|that player controls))?$/.exec(s))) {
     const noun = m[1].replace(/s$/, '').replace(/ tokens?$/, ' token');
-    if (!new RegExp('^(?:non(?:land|creature|token) |tapped |untapped |legendary |nonlegendary )*(?:' + PERM.slice(3, -1) + '|creature token|[a-z]+ token)s?$').test(noun) && !(/^[a-z]+$/.test(noun) && require('./filter').isSub(noun))) return null;   // (P25b: or a subtype: "all Dragons")
+    if (!new RegExp('^(?:non(?:land|creature|token|commander) |tapped |untapped |legendary |nonlegendary )*(?:' + PERM.slice(3, -1) + '|creature token|[a-z]+ token)s?$').test(noun) && !(/^[a-z]+$/.test(noun) && require('./filter').isSub(noun))) return null;   // (P25b: or a subtype: "all Dragons")
     return { form: 'all', dur: d.dur, whose: m[2] === 'target opponent controls' ? 'target_opp' : m[2] === 'that player controls' ? 'that' : m[2] ? 'opp' : 'any', untap, haste };
   }
   return null;

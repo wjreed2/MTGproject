@@ -2726,7 +2726,7 @@ function makePilot(options) {
     chooseExileHandAny(g, cands, src) { return []; },
     /** T214: "you may tap any number of untapped creatures you control" for a cut (Explosive Singularity): the ones that are not attacking or blocking. */
     chooseTapAny(g, cands, src) { return cands.filter(o => !o.attacking && !o.blocking); },
-    chooseSacAny(g, cands, src) { if (cands.length && cands.every(o => o.def.isLand)) return cands.slice(); return cands.filter(o => o !== src && !o.isCommander && o.isToken && (!g.isCreature(o) || g.chars(o).power <= 1)); },
+    chooseSacAny(g, cands, src, max) { if (cands.length && cands.every(o => o.def.isLand)) return cands.slice(0, max || Infinity); return cands.filter(o => o !== src && !o.isCommander && o.isToken && (!g.isCreature(o) || g.chars(o).power <= 1)).slice(0, max || Infinity); },
     /** K5 soulbond (702.95a): the creature to pair `src` with (cands: the unpaired creatures the trigger allows), or null.
      *  The AI pairs with the creature with the most power (both share the bonus). */
     chooseSoulbond(g, src, cands) { return cands.slice().sort((a, b) => g.chars(b).power - g.chars(a).power)[0] || null; },
