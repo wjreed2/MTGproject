@@ -988,6 +988,7 @@ function ownAmount(g, r, ctx) {
   // highest life total of the living players; the attacking creatures (only the active player attacks)
   if (r.what === 'count' && r.count === 'libSize') return g.you.library.length;
   if (r.what === 'count' && r.count === 'attackingYou') return (g.table ? g.table.games : [g]).filter(h => h !== g && !h.eliminated).reduce((k, h) => k + h.bf.filter(o => o.attacking && h.isCreature(o) && h.attackPlan && h.attackPlan.get(o) && h.attackPlan.get(o).game === g).length, 0);
+  if (r.what === 'diceDistinct') return ctx && ctx.dice ? new Set(ctx.dice).size : null;   // T220 (Circuits Act)
   if (r.what === 'dmgTurn') { const o = ctx && ctx.src; if (!o) return null; const h = o.home || g; return o.dmgAmtKey === (h.dmgKey ? h.dmgKey() : g.dmgKey()) ? o.dmgAmt || 0 : 0; }   // T220 (Tangled Colony)
   if (r.what === 'lifeMax' && r.opp) { const os = g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []; return os.length ? Math.max(...os.map(h => h.you.life)) : 0; }   // T216
   if (r.what === 'lifeMax') return Math.max(...(g.table ? g.table.games.filter(h => !h.eliminated) : [g]).map(h => h.you.life));

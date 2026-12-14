@@ -322,5 +322,22 @@ row('Tangled Colony: dies with no damage dealt to it this turn: no Rat', (H, a, 
   check(L + ': no Rat', !H.G(a).bf.some(o => o.isToken), H.bf(a));
 });
 
+// -- Circuits Act: "Roll three six-sided dice. For each different result, create a 1/1 white Clown Robot artifact creature token."
+//    (read/amount.js diceDistinct: the distinct values of the dice just rolled) --
+row('Circuits Act: one Clown Robot per different result of the three dice, for a only', (H, a, d, e, L) => {
+  for (let k = 0; k < 4; k++) {
+    const before = H.G(a).bf.filter(o => o.isToken).length;
+    H.G(a).move(H.find(a + ':Circuits Act', ['graveyard', 'hand', 'library', 'exile']) || H.find(a + ':Circuits Act'), 'hand');
+    H.cast(a + ':Circuits Act');
+    const line = H.log(/rolled /).pop() || '', dice = (/rolled ([\d, ]+) \(d6\)/.exec(line) || [])[1];
+    const vals = dice ? dice.split(/,\s*/).map(Number) : [];
+    const made = H.G(a).bf.filter(o => o.isToken && o.def.name === 'Clown Robot').length - before;
+    check(L + ` #${k}: three d6 rolled, ${new Set(vals).size} different: that many Robots`, vals.length === 3 && made === new Set(vals).size, [line, made]);
+  }
+  check(L + ': Robots are 1/1 white artifact creatures', H.G(a).bf.filter(o => o.isToken).every(o => o.def.types.has('artifact') && H.G(a).isCreature(o) && (o.def.colors || []).includes('W')));
+  check(L + ': none for d or e', !H.G(d).bf.some(o => o.isToken) && !H.G(e).bf.some(o => o.isToken));
+  noGap(H, L);
+});
+
 console.log(`sim-part-t220: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
