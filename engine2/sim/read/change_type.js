@@ -439,6 +439,17 @@ function readAbility(a, def) {
       // P23c: "As long as enchanted permanent is a Vehicle, it's a creature …" (Siege Modification): in a static, the "it" of a
       // condition about the host is the host (the condition is the effect's own, evaluated by layers.js as it applies)
       if (r.dur.k === 'static' && r.scope.k === 'it' && e.condition && /^as long as (?:enchanted|equipped) (?:creature|permanent|artifact|land|vehicle) (?:is|has)\b(?! not)[^,]*, (?:it's|it is|it has)\b/i.test(c.trim())) r.scope = { k: 'host' };
+      // T254: "choose [up to one / any number of] target X …. <It / They / The chosen permanents> become …" with no step before it
+      // in the record: the "it" is this effect's own target (115.1), never the source or the event's object. One target the
+      // engine picks (n_targets, one chooser): read as that target; a choice it does not pick ("for each player, choose …",
+      // "any number of"): not read (Kitesail Larcenist turned itself into a Treasure)
+      if (r.scope.k === 'it' && r.dur.k !== 'static' && e.target && e.target.object && /\btarget\b/i.test(a.text || '')) {
+        // (the first top-level step only: an effect nested in a reflexive / branch step has that step's words before it)
+        if ((a.effects || []).indexOf(e) === 0) {
+          if (!e.target.n_targets || e.target.who === 'each_player') { firstWords = firstWords || c; used.delete(idx); continue; }
+          r.scope = { k: 'target', filter: e.target.object, n: e.target.n_targets, upTo: !!e.target.up_to, other: !!e.target.object.other };
+        }
+      }
       if (r.dur.k === 'static' && r.scope.k === 'it') { firstWords = firstWords || c; used.delete(idx); continue; }       // a static ability has no "it" from a step before
       // "Lands you control and land cards you own that aren't on the battlefield are Deserts": the cards elsewhere too
       if (offBf) { r.sp.offBfLands = true; if (r.scope.k === 'each') r.scope = Object.assign({}, r.scope, { filter: { types: ['land'], controller: 'you', all: null }, whose: 'you' }); }

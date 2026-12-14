@@ -302,6 +302,7 @@ function useGaps(def) {
   for (const u of spellRestrictionGaps(def)) out.push(u);   // D12: a spell's restriction with no form
   for (const u of permCastBanGaps(def)) out.push(u);   // T73: a permanent's "can't cast" static no table lock holds
   for (const u of tokenTextGaps(def)) out.push(u);   // T86: a token whose own ability no reader builds
+  for (const u of lastPoolGaps(def)) out.push(u);   // T252: a play permission over cards nothing in its ability named
   return out;
 }
 // D1c-b (DET4, D4c audit: Come Back Wrong's "If a creature card is put into a graveyard this way"): the step-result
@@ -362,6 +363,25 @@ function scopeGaps(def, g, F) {
     let t = null; try { t = ft ? (f.rdq || F.interpretText(f.text)) : null; } catch (_) { t = null; }
     if (t && t.words.length && t.words.some(w => !F.subWord(g, w))) { out.push({ part: 'words:filter', reason: 'replacement scope: ' + f.text }); break; }
   }
+  return out;
+}
+// T252 (T248's Urianger Augurelt): effects.js play_from_zone 'permit' / 'permit_one' and cast_now pool 'last' play the cards an
+// earlier effect of the same ability named (ctx.last); with none they find nothing, return false and record no gap ("you may cast
+// a spell from among cards exiled with Jeleva", "you may play cards you own exiled with Kayla's Music Box"). Such a reading in an
+// ability whose earlier effects are all ones that name no card (or none), whose cost exiles nothing and that does not choose its
+// own card (rd.chooseExiled) -> words:play_from_zone.
+const LAST_QUIET = new Set(['sacrifice_forced', 'pump', 'grant_keyword', 'gain_life', 'lose_life', 'damage', 'tap', 'untap', 'add_mana', 'scry', 'play_from_zone']);
+function lastPoolGaps(def) {
+  const out = [];
+  const walk = (effs, a, prev) => { for (const e of effs || []) { if (!e || !e.op) continue;
+    const rd = e.op === 'play_from_zone' ? e.rd : null;
+    if (rd && !rd.unread && !rd.chooseExiled && (rd.form === 'permit' || rd.form === 'permit_one' || (rd.form === 'cast_now' && rd.pool === 'last')) && prev.every(o => LAST_QUIET.has(o)))
+      out.push({ part: 'words:play_from_zone', reason: 'plays cards no earlier effect of its ability named (' + rd.form + '): ' + String(a.text || e.text || '').slice(0, 90) });
+    for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a, prev.slice());
+    if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o), a, prev.slice());
+    prev.push(e.op); } };
+  // (T257: a double-faced card's back face too: Cosmium Catalyst, Dragon-Kami's Egg were missed)
+  for (const a of [].concat((def && def.abilities) || [], (def && def.backDef && def.backDef !== def && def.backDef.abilities) || [])) { if (!a || a.kind === 'mana' || /\bexile\b/i.test(JSON.stringify(a.cost || '') + ' ' + (a.kind === 'activated' ? String(a.text || '').split(':')[0] : ''))) continue; walk(a.effects, a, []); }
   return out;
 }
 // D12 (DET3, D4b audit: Flaring Pain): effects.js restriction() plays a spell's restriction by rd.form and records a gap for
