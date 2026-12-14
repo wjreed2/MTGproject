@@ -171,6 +171,8 @@ function classify(e, rd, w0, at, def, a, own) {
   // a lead-in the flow reads ("if you do, …", "when you do, …", "then …"), and a condition the data holds as the effect's
   // condition ("if this spell was kicked, destroy all lands instead": runList replaces the effect before it, 608.2c)
   w = w.replace(/^(?:if you do|when you do|then),? /, '');
+  // T217: a mode of "choose odd or even" (read/modal.js): the mode's filter holds the quality (filter.js reads it)
+  if (/\b(?:odd|even)\b/.test(lc(f.text)) && / with (?:mana value|power) of the chosen quality\b/.test(w)) w = w.replace(/ with (?:mana value|power) of the chosen quality\b/, '');
   // (a clause the data put under a branch keeps its "if …," lead-in: the branch decides it)
   if (/^if [^,]+, (?:instead )?(?:you may )?destroy\b/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
   // T101: "Destroy target creature if it has mana value 2 or less. Revolt — Destroy that creature if it has mana value 4 or less

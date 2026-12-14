@@ -140,6 +140,14 @@ function readChoice(e, words) {
   if (opts.length === 2 && /\bput an? (?:[+\-0-9\/]+|loyalty) counter or an? (?:[+\-0-9\/]+|loyalty) counter on\b/.test(w)) return { form: 'choice' };   // (T185: "a +1/+1 counter or a loyalty counter on it", Elspeth Conquers Death)
   if (opts.length === 2 && /\bcreate an? [a-z]+ token or an? [a-z]+ token\b/.test(w)) return { form: 'choice' };
   if (opts.length === 2 && /^(?:destroy|exile) all [a-z ]+ or all [a-z ]+\./.test(w)) return { form: 'choice' };
+  // T217: "Choose odd or even. <Destroy / Exile / Return> each creature with mana value / power of the chosen quality." filed as
+  // two modes, one per quality (Extinction Event, Mutinous Massacre, Zimone's Hypothesis): the choice is made as it resolves
+  if (opts.length === 2 && /^(?:then )?choose odd or even\. (?:destroy|exile|return) each creature with (?:mana value|power) of the chosen quality\b/.test(w)
+      && opts.every(o => Array.isArray(o) && o.length === 1 && o[0] && /\b(?:odd|even)\b/.test(lc(o[0].target && o[0].target.object && o[0].target.object.text)))) {
+    const q = opts.map(o => /\bodd\b/.test(lc(o[0].target.object.text)) ? 'Odd' : 'Even');
+    if (q[0] === q[1]) return null;
+    const what = /\bwith power of\b/.test(w) ? 'power' : 'mana value';
+    return { form: 'choice', modes: q.map(x => ({ words: x + ' (each creature with ' + x.toLowerCase() + ' ' + what + ')' })) }; }
   // "Choose first strike, vigilance, or lifelink. Creatures you control gain that ability" (Angelic Skirmisher)
   { const m = /^(?:[^.]*?, )?choose ([a-z ]+?(?:, [a-z ]+?)*,? or [a-z0-9 ]+)\. [^.]*\bthat ability\b/.exec(w);
     if (m && m[1].split(/,\s*(?:or\s+)?|\s+or\s+/).filter(Boolean).length === opts.length) return { form: 'choice' }; }
