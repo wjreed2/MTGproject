@@ -144,7 +144,12 @@ function eventPlayer(a, e) {
   // each opponent") is the attacked player whatever another row of the ability says: the "each opponent" is that other row's.
   // Only an attack trigger, the effect's own text, no "each"/"choose" in that text. Proven: scripts/sim-part-t202-test.js.
   if (e && e.text && /\bdefending player\b/.test(body) && !/\beach (?:opponent|player)\b|\bchooses? (?:an? )?(?:opponent|player)\b/.test(body) && /^whenever\b[^,]*\battacks\b/i.test(unquote(String(a.text || '')).replace(/^[^—]*—\s*(?=whenever)/i, ''))) return true;
-  return EVENT_PLAYER.test(body) && !/\beach (?:opponent|player)\b|\bchooses? (?:an? )?(?:opponent|player)\b|\bof your choice\b/.test(body + ' ' + all);
+  // T237: "their library / hand / graveyard" when the head names one player the event is about ("deals combat damage to a
+  // player", Kotis, Dream-Thief's Bandana): read/reveal.js evtPlayerHead and read/exile.js 'that' take the event's player.
+  // Proven: scripts/sim-part-t237-test.js (three seats, the damaged player's library only).
+  const head = /^(?:when|whenever)\b([^,]*),/.exec(unquote(String(a.text || '')).toLowerCase().replace(/^[^—]*—\s*(?=when|whenever)/, ''));
+  const theirOf = /\btheir (?:library|hand|graveyard)\b/.test(body) && !!head && /\b(?:to a player|to an opponent|an opponent|a player)\b/.test(head[1]) && !/\b(?:each|one or more|target)\b/.test(head[1]);
+  return (EVENT_PLAYER.test(body) || theirOf) && !/\beach (?:opponent|player)\b|\bchooses? (?:an? )?(?:opponent|player)\b|\bof your choice\b/.test(body + ' ' + all);
 }
 // T200 (13 Dec), target_invented: an effect inside a granted triggered ability (an emblem or a grant_ability whose granted
 // kind is triggered: "You get an emblem with \"Whenever an opponent is dealt combat damage ..., they lose life ...\"") that
