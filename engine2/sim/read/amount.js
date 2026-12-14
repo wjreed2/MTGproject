@@ -628,9 +628,17 @@ function parse(def) {
   { const nm = String((def && def.name) || '').split(' // ')[0].trim(), sh = nm.split(',')[0].trim();
     const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const re = nm ? new RegExp('\\battached to (?:' + esc(nm) + (sh && sh !== nm ? '|' + esc(sh) : '') + ')(?![\\w\'])', 'i') : null;
-    if (re) for (const k of KINDS) for (const r of (def && def[k]) || []) { const a = r && (r.a || r); if (!a || !a.effects) continue;
+    // T220: the same in an Equipment's / Aura's "Equipped creature gets +1/+1 for each Aura and Equipment attached to it" (Thran Power
+    // Suit): "it" is the creature it is attached to (filter.js "attached to equipped creature")
+    const wear = !!def && (def.isEquipment || def.isAura);
+    if (re || wear) for (const k of KINDS) for (const r of (def && def[k]) || []) { const a = r && (r.a || r); if (!a || !a.effects) continue;
+      const hostIt = wear && /^(?:equipped|enchanted) creature gets\b/i.test(String(a.text || '').trim());
       const fix = es => { for (const e of es || []) { if (!e || typeof e !== 'object') continue; const n = e.n;
-        if (n && n.kind === 'count' && n.of && typeof n.of.text === 'string' && re.test(n.of.text) && !Object.prototype.hasOwnProperty.call(n, 'rda')) { const CT = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent', 'instant', 'sorcery'], ty = n.of.types || [];
+        const itHost = hostIt && n && n.kind === 'count' && n.of && /^attached to it$/i.test(String(n.of.text || '').trim());
+        if (itHost && !Object.prototype.hasOwnProperty.call(n, 'rda')) { const CT = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent', 'instant', 'sorcery'], ty = n.of.types || [];
+          const sub = ty.filter(x => !CT.includes(String(x).toLowerCase())), ct = ty.filter(x => CT.includes(String(x).toLowerCase()));
+          n.of = Object.assign({}, n.of, { text: 'attached to equipped creature' }, sub.length ? { types: ct.length ? ct : undefined, sub: (n.of.sub || []).concat(sub), subAny: true } : {}); if (!n.of.types) delete n.of.types; }
+        else if (re && n && n.kind === 'count' && n.of && typeof n.of.text === 'string' && re.test(n.of.text) && !Object.prototype.hasOwnProperty.call(n, 'rda')) { const CT = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent', 'instant', 'sorcery'], ty = n.of.types || [];
           // (the data files the attached kind, a subtype, as a card type: "Equipment", "Aura")
           const sub = ty.filter(x => !CT.includes(String(x).toLowerCase())), ct = ty.filter(x => CT.includes(String(x).toLowerCase()));
           n.of = Object.assign({}, n.of, { text: n.of.text.replace(re, 'attached to this permanent') }, sub.length ? { types: ct.length ? ct : undefined, sub: (n.of.sub || []).concat(sub) } : {}); if (!n.of.types) delete n.of.types; }

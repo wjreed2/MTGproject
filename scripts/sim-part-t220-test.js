@@ -277,5 +277,33 @@ personRow('One Last Job: the person picks which of their creatures gets the Equi
   check(L + ': on the Elves', bs.attachedTo === el, [bs.attachedTo && bs.attachedTo.def.name, H.asked]);
 });
 
+// -- Subtypes the data files as card types (T216's open fault, swept: filter.js matches reads such a word as the subtype) --
+// Thran Power Suit: "Equipped creature gets +1/+1 for each Aura and Equipment attached to it and has ward {2}." (read/amount.js: "it"
+// is the equipped creature; the Suit itself counts)
+row('Thran Power Suit: +1/+1 for each Aura and Equipment on the equipped creature (itself included), not d\'s', (H, a, d, e, L) => {
+  const gi = H.put(a + ':Hill Giant'); H.put(a + ':Thran Power Suit', 'battlefield', { attachTo: gi });
+  check(L + ': the Suit alone: 4/4', H.pt(a + ':Hill Giant') === '4/4', H.pt(a + ':Hill Giant'));
+  H.put(a + ':Bonesplitter', 'battlefield', { attachTo: gi }); H.put(a + ':Rancor', 'battlefield', { attachTo: gi });
+  check(L + ': Suit, Bonesplitter, Rancor: 3/3 +3/+3 +2/+0 +2/+0 = 10/6', H.pt(a + ':Hill Giant') === '10/6', H.pt(a + ':Hill Giant'));
+  const dg = H.put(d + ':Hill Giant'); H.put(d + ':Bonesplitter', 'battlefield', { attachTo: dg });
+  check(L + ': d\'s Equipment on d\'s creature does not count', H.pt(a + ':Hill Giant') === '10/6' && H.pt(d + ':Hill Giant') === '5/3', [H.pt(a + ':Hill Giant'), H.pt(d + ':Hill Giant')]);
+  check(L + ': ward {2}', H.kws(a + ':Hill Giant').includes('ward'), H.kws(a + ':Hill Giant'));
+  noGap(H, L);
+});
+// Prodigy's Prototype: "Whenever one or more Vehicles you control attack, create a 1/1 colorless Pilot creature token …"
+row('Prodigy\'s Prototype: two of a\'s Vehicles attack: one Pilot; a creature attacking alone: none', (H, a, d, e, L) => {
+  const pp = H.put(a + ':Prodigy\'s Prototype'), cp = H.put(a + ':Smuggler\'s Copter'), gi = H.put(a + ':Hill Giant'), g2 = H.put(a + ':Ghalta, Primal Hunger');
+  H.turn(a, { main1() { H.G(a).crew(cp, [gi]); H.G(a).crew(pp, [g2]); }, attack: [[a + ':Smuggler\'s Copter', d], [a + ':Prodigy\'s Prototype', d]] });
+  const pilots = s0 => H.G(s0).bf.filter(o => o.isToken && o.def.name === 'Pilot').length;
+  check(L + ': one Pilot for a', pilots(a) === 1, H.bf(a));
+  check(L + ': none for d or e', pilots(d) === 0 && pilots(e) === 0);
+  noGap(H, L);
+});
+row('Prodigy\'s Prototype: only a non-Vehicle attacks: no Pilot', (H, a, d, e, L) => {
+  H.put(a + ':Prodigy\'s Prototype'); H.put(a + ':Hill Giant');
+  H.turn(a, { attack: [[a + ':Hill Giant', d]] });
+  check(L + ': no Pilot', !H.G(a).bf.some(o => o.isToken && o.def.name === 'Pilot'), H.bf(a));
+});
+
 console.log(`sim-part-t220: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

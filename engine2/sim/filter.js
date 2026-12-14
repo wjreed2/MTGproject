@@ -115,6 +115,8 @@ function interpretText(text) {
     // whatever the source is (on an Aura, plain "enchanted creature" is its own host: below).
     if (/^an enchanted creature or enchantment creature\b/.test(rest)) eat(/^an enchanted creature or enchantment creature\b/g, (g, o) => ench(g, o) || (o.def.types.has('enchantment') && (o.home || g).isCreature(o))); }
   // "Equipped creature" on an Equipment/Aura is the thing it is attached to; anywhere else it is any creature wearing one.
+  // T220: "for each Aura and Equipment attached to it" in an Equipment's "Equipped creature gets …" (read/amount.js parse): its host
+  eat(/\battached to (?:equipped|enchanted) creature\b/g, (g, o, src) => !!src && !!src.attachedTo && o.attachedTo === src.attachedTo);
   eat(/\b(equipped|enchanted|fortified)(?: (creature|permanent|land|artifact|planeswalker))?\b/g, (g, o, src) => {
     // (a bestow card as a creature enchants nothing: its "enchanted creature" is no creature at all)
     if (src && (src.def.isEquipment || src.def.isAura || src.attachedTo || src.def.bestowDef || src.def.bestowed)) return src.attachedTo === o || (o.zone !== 'battlefield' && src.lastHost === o && src.lastHostKey === g.turnKey && src.lastHostEntry === (o.bfEntries || 0));   // "whenever equipped creature dies"
@@ -504,6 +506,7 @@ function flipCoins(g, ctx, src, opts) {
   return ctx.coin;
 }
 let _lay = null; const LAYERS = () => _lay || (_lay = require('./layers'));
+const CARD_TYPE_WORDS = new Set(['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'instant', 'sorcery', 'battle', 'kindred', 'tribal', 'legendary', 'basic', 'snow', 'historic']);
 function matches(g, f, obj, src, ref, opts) {
   LAYERS().fresh(g);
   if (f && f.pred && !f.pred(g, obj, src)) return false;          // a test a reader built (read/destroy.js mvMax)
@@ -533,6 +536,9 @@ function matches(g, f, obj, src, ref, opts) {
       else if (t.startsWith('non')) { if (d.types.has(t.replace(/^non-?/, ''))) return false; ok = true; }
       else if (t === 'creature') ok = ok || (obj.zone === 'battlefield' ? g.isCreature(obj) : d.isCreature || !!offBfCreature(d));
       else if (t === 'land') ok = ok || d.isLand || (obj.zone === 'battlefield' && !!g.isLandObj && g.isLandObj(obj));
+      // T220: the data files a subtype as a card type ("for each Aura and Equipment attached to it", "Whenever a Vehicle you control
+      // attacks": types ['Equipment'] / ['vehicle']): a word no card type has and a subtype is, is that subtype
+      else if (!CARD_TYPE_WORDS.has(t) && require('./read/filter').isSub(t)) ok = ok || (obj.zone === 'battlefield' ? hasSub(g, obj, t) || hasSub(g, obj, t[0].toUpperCase() + t.slice(1)) : (d.subLc || []).includes(t) || !!(d.changeling && d.isCreature));
       else ok = ok || d.types.has(t) || offBfTypes(g, obj).includes(t);
     }
     // RF3: "a creature or Vehicle" (Gastal Blockbuster, Gas Guzzler): the data files the type as creature only; a Vehicle
