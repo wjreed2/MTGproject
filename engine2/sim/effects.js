@@ -1577,7 +1577,7 @@ function ownTargets(g, e, ctx, opts) {
   // "Whenever a creature you control attacks alone, it gains double strike" (Rafiq, Battlegrace Angel): "it" is the
   // creature the trigger is about, even where the IR filed a target filter for it; nothing is targeted.
   if (ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj !== ctx.src && (isAnaphor(e) || (!e.text && /^whenever [^,]+, (it|that creature) [a-z]+s\b/i.test(String(ctx.abilityText || '').trim()))) && !/\btarget\b/i.test(ctx.abilityText || '') && !(ctx.aimed && ctx.aimed.length)
-      && F.matches(g, f, ctx.evt.obj, ctx.src, ctx.evt.obj)) return untargeted(ctx.evt.obj.zone === 'battlefield' && !g.isForeign(ctx.evt.obj) ? [ctx.evt.obj] : []);
+      && F.matches(ctx.evt.obj.home || g, f, ctx.evt.obj, ctx.src, ctx.evt.obj)) return untargeted(ctx.evt.obj.zone === 'battlefield' && (!g.isForeign(ctx.evt.obj) || (ctx.src && ctx.src.emblem)) ? [ctx.evt.obj] : []);   // (T265: a delayed trigger's "it" may be another player's creature: Tamiyo Meets the Story Circle)
   // "Put a +1/+1 counter on target creature. It gains flying until end of turn." (Ms. Bumbleflower): "it" is what the
   // effect before it targeted, not a second target.
   if (isAnaphor(e) && ctx.aimed && ctx.aimed.length) { const was = ctx.aimed; return chosen(g, e, ctx, () => was.filter(o => o.zone === 'battlefield')); }
@@ -6033,7 +6033,12 @@ const OPS = {
       const tm = rd.times === 2 ? ' twice' : rd.times === 3 ? ' three times' : '', cp = rd.times > 1 ? 'copies' : 'copy';   // (T259: "copy it twice")
       const text = 'Whenever you cast ' + kind + (rd.mvLe != null ? ' with mana value ' + rd.mvLe + ' or less' : '') + ', copy that spell' + tm + '. You may choose new targets for the ' + cp + '.';
       const eff = { op: 'copy_spell', target: { who: 'you' }, text: 'Copy that spell' + tm + '. You may choose new targets for the ' + cp + '.' };
-      const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot', trigger: { a: { kind: 'triggered', trigger: { event: 'cast_spell', subject: { or_self: true }, controller_scope: 'you' }, effects: [eff], text } } }, null);
+      // T265: "… whenever any of those creatures …": the creatures the ability chose before this effect (its targets), each still the
+  // same object (400.7); none left: no trigger
+  let bound = null;
+  if (rd.those) { bound = []; if (ctx.picked) for (const [k, xs] of ctx.picked) if (k !== e) for (const o of [].concat(xs || [])) if (o && o.def && o.zone === 'battlefield' && !bound.includes(o)) bound.push(o);
+    if (!bound.length) { g.note('    none of those creatures: no delayed trigger'); return false; } }
+  const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: rd.until || 'eot', bound, trigger: { a: { kind: 'triggered', trigger: { event: 'cast_spell', subject: { or_self: true }, controller_scope: 'you' }, effects: [eff], text } } }, null);
       em.obj.def.triggers[0].once = true;
       g.note('    the next ' + kind.replace(/^an? /, '') + ' cast this turn is copied');
       return true;
@@ -11333,8 +11338,11 @@ function thoseOp(g, e, ctx) {
  * P24 turn_trigger way): its head is read by the trigger reader of its event (read/trigger_<event>.js), its effect is this one.
  */
 function turnWhen(g, e, ctx, rd) {
-  const words = String(e.text || '').trim(), m = /(?:^|\. )(?:whenever|when you next) .*? this turn, (.+)$/i.exec(words);
+  const words = String(e.text || '').trim().replace(/^until (?:end of turn|your next turn), (?=whenever )/i, ''), m = /(?:^|\. )(?:whenever|when you next) .*? this turn, (.+)$/i.exec(words)
+    || (rd.until || /^(?:becomes_tapped|dealt_damage)$/.test(rd.event) ? /^whenever [^,]*, (.+)$/i.exec(words) : null);   // (T265: the duration before the head)
   const eff = Object.assign({}, e, { condition: null, text: m ? m[1].charAt(0).toUpperCase() + m[1].slice(1) : e.text });
+  // (T265: a reading of the whole sentence, condition and all, copied with it is stale for the effect's own words: read again)
+  if (m && eff.rd && eff.rd.own != null && eff.rd.own !== String(eff.text).toLowerCase().replace(/\.$/, '')) delete eff.rd;
   // the effect's words: its own, else the rest of the condition's sentence in the ability's (or the spell's) words
   let said = m ? m[1] : null;
   if (!said) { const all = String(ctx.abilityText || (ctx.src && ctx.src.def && ctx.src.def.text) || ''), i = all.toLowerCase().indexOf(String(e.condition.text || '').toLowerCase().trim());
@@ -11344,10 +11352,18 @@ function turnWhen(g, e, ctx, rd) {
   // "… to that player": the opponent targeted as the spell was cast, still in the game (608.2b)
   let boundOpp = null;
   if (rd.thatPlayer) { const p = ctx.tpPick && ctx.tpPick.get(e); boundOpp = p && p.opp && !p.opp.dead && p.opp.game && !p.opp.game.eliminated ? p.opp.game : null; if (!boundOpp) return skip(g, ctx, 'whenever … to that player: no target opponent'); }
-  const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: 'eot',
+  // T265: "… whenever any of those creatures …": the creatures the ability chose before this effect (its targets), each still the
+  // same object (400.7); none left: no trigger
+  let bound = null;
+  if (rd.those) { bound = []; if (ctx.picked) for (const [k, xs] of ctx.picked) if (k !== e) for (const o of [].concat(xs || [])) if (o && o.def && o.zone === 'battlefield' && !bound.includes(o)) bound.push(o);
+    if (!bound.length) { g.note('    none of those creatures: no delayed trigger'); return false; } }
+  const em = g.addEmblem({ text, from: cardName(ctx), effects: [eff], until: rd.until || 'eot', bound,
     trigger: { a: { kind: 'triggered', trigger: { event: rd.event, subject: { or_self: true }, controller_scope: /\byou\b/i.test(rd.head) ? 'you' : 'any' }, effects: [eff], text } } }, null);   // ("whenever a creature attacks / dies": anyone's)
   const rec = em.obj.def.triggers[0]; rec.carry = carryOf(ctx); if (boundOpp) rec.boundOpp = boundOpp;   // what the effect knew (Song of Blood's milled cards)
   if (rd.once) rec.once = true;
+  // T265: the source of a delayed triggered ability is the source of the ability that made it (603.7d): "this creature deals 1
+  // damage to each non-Wall creature" (Electric Seaweed) is that creature's damage, not the emblem's that keeps the trigger
+  if (ctx.src && !ctx.src.emblem && ctx.src.def && /\bthis (?:creature|artifact|enchantment|permanent|land|vehicle)\b/i.test(said)) rec.maker = ctx.src;
   return true;
 }
 /**
