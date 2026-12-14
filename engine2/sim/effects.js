@@ -4876,7 +4876,7 @@ const OPS = {
       if (rd.find && rd.find.newType) env.yourTypes = new Set(who.bf.filter(o => who.isCreature(o)).flatMap(o => F.subsOf(who, o)));
       if (rd.find && rd.find.notNamesOf) env.notNames = new Set(who.bf.filter(o => F.hasSub(who, o, rd.find.notNamesOf) || o.def.types.has(rd.find.notNamesOf)).map(o => o.def.name));
       if (rd.per === 'searchers' && !ctx.searchers) continue;                // no opponent searched: nothing to search for
-      if (rd.may) {
+      if (rd.may && !(ctx.mayAsked === e && who === g)) {   // T226: runList already asked this "you may search" (OPT.askedByRun): not again
         const ask = (lib === who && RSL.askOf(e.text)) || 'search ' + (lib === who ? 'your' : lib.name + "'s") + ' library';
         // no chooser: a seat already rich in lands lets a land go by (the tempting offer's restraint)
         const yes = who.pilot.chooseMay ? who.pilot.chooseMay(who, { src: ctx.src }, ask) : !((rd.whose === 'opps' || rd.whose === 'each') && rd.to === 'battlefield' && rd.find.alts && rd.find.alts.every(x => x.types.includes('land')) && who.bf.filter(o => o.def.isLand).length >= 9);
