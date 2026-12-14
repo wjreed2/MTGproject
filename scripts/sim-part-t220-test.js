@@ -305,5 +305,22 @@ row('Prodigy\'s Prototype: only a non-Vehicle attacks: no Pilot', (H, a, d, e, L
   check(L + ': no Pilot', !H.G(a).bf.some(o => o.isToken && o.def.name === 'Pilot'), H.bf(a));
 });
 
+// -- Tangled Colony: "When this creature dies, create X 1/1 black Rat creature tokens with "This creature can't block," where X is the
+//    amount of damage dealt to it this turn." (read/amount.js dmgTurn: its own record, Game#noteDealt) --
+row('Tangled Colony: Lightning Bolt from d deals 3 to the 3/2: a gets three 1/1 Rats that can\'t block; d and e none', (H, a, d, e, L) => {
+  const tc = H.put(a + ':Tangled Colony');
+  H.turn(d, { main1() { H.cast(d + ':Lightning Bolt', { aim: tc, keepTurn: true }); } });
+  const rats = H.G(a).bf.filter(o => o.isToken && o.def.name === 'Rat');
+  check(L + ': died', tc.zone === 'graveyard', tc.zone);
+  check(L + ': three black 1/1 Rats', rats.length === 3 && rats.every(o => H.G(a).chars(o).power === 1 && (o.def.colors || []).includes('B')), H.bf(a));
+  check(L + ': none for d or e', !H.G(d).bf.some(o => o.isToken) && !H.G(e).bf.some(o => o.isToken));
+  noGap(H, L);
+});
+row('Tangled Colony: dies with no damage dealt to it this turn: no Rat', (H, a, d, e, L) => {
+  const tc = H.put(a + ':Tangled Colony');
+  H.G(a).move(tc, 'graveyard'); H.settle();
+  check(L + ': no Rat', !H.G(a).bf.some(o => o.isToken), H.bf(a));
+});
+
 console.log(`sim-part-t220: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

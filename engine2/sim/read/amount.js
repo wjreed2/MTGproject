@@ -204,6 +204,9 @@ function family(s) {
   // (T27: Ghalta and Mavren's "other attacking creatures" is other than Ghalta, as its second mode's "each other attacking creature": T22's reading)
   if (/^the number of cards in your library$/.test(s)) return { what: 'count', count: 'libSize', whose: 'you' };
   if (/^the number of creatures attacking you$/.test(s)) return { what: 'count', count: 'attackingYou' };
+  // T220: "where X is the amount of damage dealt to it this turn" (Tangled Colony, as it dies): the damage the object was dealt this
+  // turn (Game#noteDealt dmgAmt), its own record, kept after it left the battlefield
+  if (/^the amount of damage dealt to (?:it|this creature|~) this turn$/.test(s)) return { what: 'dmgTurn' };
   if (/^the highest life total among all players$/.test(s)) return { what: 'lifeMax' };
   if (/^the highest life total among (?:your )?opponents$/.test(s)) return { what: 'lifeMax', opp: true };   // T216: Malignus (living opponents only)
   // ("other attacking creatures": T22's reading below, other than the source)
@@ -580,6 +583,7 @@ const OWN = [
   r => r.what === 'exileMaxMv',   // T99
   r => (r.what === 'count' && (r.count === 'pp' || r.count === 'named' || r.count === 'distinct')) || r.what === 'colours' || (r.what === 'sum' && !r.unread),   // T47 (filter.js ownAmount)
   r => !!r.t22,   // T22 (filter.js ownAmount)
+  r => r.what === 'dmgTurn',   // T220 (filter.js ownAmount)
   r => r.what === 'lifeMax' || (r.what === 'count' && (r.count === 'libSize' || r.count === 'attackingYou')) || (r.what === 'among' && r.attacking),   // T21
   r => r.what === 'castMv',   // T6
   r => r.what === 'wayAmt',   // T198 (filter.js ownAmount)
