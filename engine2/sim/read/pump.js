@@ -193,6 +193,10 @@ function readOne(e, abilityText) {
   // other creature … that shares (at least one) a creature type with it": "it" is the creature the static pumps, counted on it
   // (Game#_chars nOnObj; filter.js "that shares a creature type with this creature" = the counted-on object). The data's
   // formula may carry the "+1/+1 " in front.
+  // T303 (Kelsien, Necrosquito, Exuberant Fuseling, Enemy of Enlightenment): the data's formula carries the "+1/+1 " of the bonus in
+  // front of its "for each …": the count is the words after it
+  { const f = String((e.n && e.n.kind === 'variable' && e.n.formula) || '').trim(), m = /^[+\-−–]\d+\/[+\-−–]\d+ (for each .+)$/i.exec(f);
+    if (rd.amount && !rd.n && m) rd.n = { kind: 'variable', formula: m[1] }; }
   // (the data holds it as a variable formula or as a count whose filter text is "shares a creature type with it": the sentence's words)
   { const m = /\bgets? [+-]\d+\/[+-]\d+ for each (other creatures?(?: on the battlefield| you control)?) that shares? (?:at least one|a) creature type with it\.?$/i.exec(String(sentence || '').trim());
     if (rd.amount && m && /^(?:each (?:other )?creature|all (?:other )?creatures|creatures you control|(?:enchanted|equipped) creature)\b[^.]*\bgets? [+-]\d+\/[+-]\d+ for each /i.test(String(sentence || '').replace(/^[^—]*—\s*/, '').trim())) { rd.n = { kind: 'variable', formula: 'for each ' + m[1] + ' that shares a creature type with this creature' }; rd.nOnObj = true; } }

@@ -746,8 +746,14 @@ function qtyGaps(def) {
           if (g0 && t && t.words.length && rda.what === 'count' && (rda.count === 'permanents' || rda.count === 'cards') && !/\bthis way\b/i.test(ft) && t.words.some(w => !F.subWord(g0, w)) && !seen.has('f|' + ft)) { seen.add('f|' + ft); out.push({ part: 'words:quantity', reason: 'filter: ' + ft }); } } }
       // T303 (Coat of Arms): a static pump whose amount filter.quantity cannot count records 'static pump with a formula' only
       // while playing (Game#statics); asked here as play asks it
-      if (a.kind === 'static' && e.op === 'pump') { let pr = null; try { pr = require('../engine2/sim/read/pump').of(e, a.text); } catch (_) { pr = null; }
-        if (pr && pr.amount && !pr.xs && !pr.unread && !pr.double && !pr.switch && !pr.colour && !pr.crewBonus && (pr.n || e.n)) hit(pr.n || e.n, a, 'static pump amount: ' + ((pr.n || e.n).formula || (pr.n || e.n).kind)); }
+      // (the same question Game#statics asks, on a permanent's static: F.quantity with only the source, null = the gap)
+      if (a.kind === 'static' && e.op === 'pump' && def.isPermanent !== false && !(def.types && (def.types.has('instant') || def.types.has('sorcery')))) { let pr = null; try { pr = require('../engine2/sim/read/pump').of(e, a.text); } catch (_) { pr = null; }
+        const q = pr && (pr.n || e.n);
+        if (pr && pr.amount && !pr.xs && !pr.unread && !pr.double && !pr.switch && !pr.colour && !pr.crewBonus && q && !seen.has('sp|' + JSON.stringify(q))) { seen.add('sp|' + JSON.stringify(q));
+          let g0 = null; try { g0 = useGame(); } catch (_) { g0 = null; }
+          if (g0) { const sv = g0.skip; g0.skip = function () {}; let v = 0;
+            try { v = F.quantity(g0, q, { src: { def, zone: 'battlefield', id: -1, counters: {}, owner: g0, controller: g0, home: g0 } }, null); } catch (_) { v = 0; } finally { g0.skip = sv; }
+            if (v == null) out.push({ part: 'words:quantity', reason: 'static pump amount: ' + (q.formula || q.kind) }); } } }
       if (e.op === 'create_token' && e.token && /^x\/x$/i.test(String(e.token.pt || '')) && RT) { let rd = e.rd; if (!rd) try { rd = RT.read(e, a, def); } catch (_) { rd = null; }
         if (rd && !rd.unread && rd.pt && rd.pt.x === 'where' && rd.pt.what) hit(e.n && e.n.kind === 'variable' ? e.n : { kind: 'variable', formula: rd.pt.what }, a, 'token X/X: X not read: ' + rd.pt.what); }
       for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
