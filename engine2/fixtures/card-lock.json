@@ -67,10 +67,6 @@
      "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead.",
      "the engine can't yet do: If that spell doesn't target a creature you control, it costs {8} more to cast this way."
     ],
-    "Mirrorwing Dragon": [
-     "the deck check never saw this work: Whenever a player casts an instant or sorcery spell that targets only this creature, that player copies that spell for each other creature they control that the spell could target.",
-     "the engine can't yet do: Whenever a player casts an instant or sorcery spell that targets only this creature, that player copies that spell for each other creature they control that the spell could target."
-    ],
     "Sunforger": [
      "the deck check never saw this work: {R}{W}, Unattach this Equipment: Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its mana cost.",
      "the engine can't yet do: {R}{W}, Unattach this Equipment: Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its mana cost."
@@ -184,8 +180,7 @@
    "problems": {
     "Aeon Chronicler": [
      "the deck check never saw this work: Whenever a time counter is removed from this card while it's exiled, draw a card.",
-     "the engine can't yet do: Aeon Chronicler's power and toughness are each equal to the number of cards in your hand. Suspend X—{X}{3}{U}. X can't be 0. Whenever a time counter is removed from this card while it's exiled, draw a card.",
-     "the engine can't yet do: Whenever a time counter is removed from this card while it's exiled, draw a card."
+     "the engine can't yet do: Aeon Chronicler's power and toughness are each equal to the number of cards in your hand. Suspend X—{X}{3}{U}. X can't be 0. Whenever a time counter is removed from this card while it's exiled, draw a card."
     ],
     "Aminatou's Augury": [
      "the deck check never saw this work: Until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost."
@@ -324,9 +319,6 @@
     "Krark, the Thumbless": [
      "a test game looped on this card and had to be stopped",
      "the deck check never saw this work: If you lose the flip, return that spell to its owner's hand."
-    ],
-    "Krark's Thumb": [
-     "the engine can't yet do: If you would flip a coin, instead flip two coins and ignore one."
     ],
     "Mana Clash": [
      "the deck check never saw this work: Mana Clash deals 1 damage to each player whose coin comes up tails.",
@@ -617,15 +609,9 @@
      "the deck check never saw this work: Whenever equipped creature attacks, until the end of defending player's next turn, that player gets two rad counters whenever they cast a spell.",
      "the engine can't yet do: Whenever equipped creature attacks, until the end of defending player's next turn, that player gets two rad counters whenever they cast a spell."
     ],
-    "Raul, Trouble Shooter": [
-     "the engine can't yet do: Once during each of your turns, you may cast a spell from among cards in your graveyard that were milled this turn."
-    ],
     "Screeching Scorchbeast": [
      "the deck check never saw this work: Whenever one or more nonland cards are milled, you may create that many 2/2 black Zombie Mutant creature tokens.",
      "the engine can't yet do: Whenever one or more nonland cards are milled, you may create that many 2/2 black Zombie Mutant creature tokens."
-    ],
-    "Strong, the Brutish Thespian": [
-     "the engine can't yet do: You gain life rather than lose life from radiation."
     ],
     "Struggle for Project Purity": [
      "the deck check never saw this work: • Enclave — Whenever a player attacks you with one or more creatures, that player gets twice that many rad counters."
@@ -680,10 +666,6 @@
     ],
     "Chaos Dragon": [
      "the deck check never saw this work: If one or more opponents had the highest result, this creature can't attack those players or planeswalkers they control this combat."
-    ],
-    "Circuits Act": [
-     "the deck check never saw this work: Roll three six-sided dice.",
-     "the engine can't yet do: For each different result, create a 1/1 white Clown Robot artifact creature token."
     ],
     "Comet, Stellar Pup": [
      "the deck check never saw this work: 0: Roll a six-sided die.",
@@ -907,7 +889,7 @@
     ],
     "Storyweave": [
      "the deck check never saw this work: The next time one or more enchantment creatures you control enter this turn, each enters with two additional +1/+1 counters on it.",
-     "the deck check never saw this work: • Put two lore counters on target Saga you control."
+     "the engine can't yet do: The next time one or more enchantment creatures you control enter this turn, each enters with two additional +1/+1 counters on it."
     ],
     "Summon: Bahamut": [
      "the deck check never saw this work: III — Draw two cards.",
@@ -943,10 +925,6 @@
     ],
     "Lord of the Nazgûl": [
      "the deck check never saw this work: Then if you control nine or more Wraiths, Wraiths you control have base power and toughness 9/9 until end of turn."
-    ],
-    "March from the Black Gate": [
-     "the deck check never saw this work: When this enchantment enters and whenever an Army you control attacks, amass Orcs 1.",
-     "the engine can't yet do: When this enchantment enters and whenever an Army you control attacks, amass Orcs 1."
     ],
     "Mount Doom": [
      "the deck check never saw this work: {5}{B}{R}, {T}, Sacrifice Mount Doom and a legendary artifact: Choose up to two creatures, then destroy the rest."
@@ -1135,9 +1113,6 @@
      "the deck check never saw this work: At the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
      "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature.",
      "the deck check never saw this work: Attacking creatures you control get +1/+0 and have trample."
-    ],
-    "Cemetery Prowler": [
-     "the engine can't yet do: Spells you cast cost {1} less to cast for each card type they share with cards exiled with this creature."
     ],
     "Cult of the Waxing Moon": [
      "the deck check never saw this work: Whenever a permanent you control transforms into a non-Human creature, create a 2/2 green Wolf creature token."
@@ -1607,10 +1582,6 @@
      "the deck check never saw this work: When this enchantment enters, any number of target opponents each draw a card.",
      "the deck check never saw this work: Whenever you cast a creature spell, that creature enters with X additional +1/+1 counters on it, where X is the number of ingredient counters on this enchantment."
     ],
-    "Fisher's Talent": [
-     "the deck check never saw this work: Create a 1/1 blue Fish creature token if you revealed it this way.",
-     "the engine can't yet do: You may reveal it if it's a land card."
-    ],
     "Hoofprints of the Stag": [
      "the deck check never saw this work: {2}{W}, Remove four hoofprint counters from this enchantment: Create a 4/4 white Elemental creature token with flying."
     ],
@@ -2041,9 +2012,6 @@
      "the deck check never saw this work: Whenever your opponents are dealt combat damage, if any of that damage was dealt by a Warrior, you draw a card and you lose 1 life.",
      "the engine can't yet do: Whenever your opponents are dealt combat damage, if any of that damage was dealt by a Warrior, you draw a card and you lose 1 life."
     ],
-    "Multiclass Baldric": [
-     "the engine can't yet do: As long as you have a full party, prevent all damage that would be dealt to equipped creature."
-    ],
     "Order of Whiteclay": [
      "the deck check never saw this work: {1}{W}{W}, {Q}: Return target creature card with mana value 3 or less from your graveyard to the battlefield."
     ],
@@ -2358,9 +2326,6 @@
      "the deck check never saw this work: Transdimensional Scout — When this creature deals combat damage to a player, you may pay {3} and sacrifice it.",
      "the engine can't yet do: Transdimensional Scout — When this creature deals combat damage to a player, you may pay {3} and sacrifice it."
     ],
-    "Cryptek": [
-     "the deck check never saw this work: {1}{B}, {T}: Choose another target artifact creature you control."
-    ],
     "Ghost Ark": [
      "the engine can't yet do: Flying Repair Barge — Whenever this Vehicle becomes crewed, each artifact creature card in your graveyard gains unearth {3} until end of turn. Crew 2 (Tap any number of creatures you control with total power 2 or more: This Vehicle becomes an artifact creature until end of turn.)"
     ],
@@ -2403,9 +2368,6 @@
   "precon-terra-revival": {
    "hash": "1ed578723eaad336e337b8f648633bc2410f5695",
    "problems": {
-    "Banon, the Returners' Leader": [
-     "the engine can't yet do: Pray — Once during each of your turns, you may cast a creature spell from among cards in your graveyard that were put there from anywhere other than the battlefield this turn."
-    ],
     "Coin of Fate": [
      "the deck check never saw this work: You put that card on the bottom of your library and return the other to the battlefield tapped.",
      "the deck check never saw this work: {3}{W}, {T}, Exile two creature cards from your graveyard, Sacrifice this artifact: An opponent chooses one of the exiled cards.",
@@ -2417,12 +2379,6 @@
     ],
     "Demolition Field": [
      "the deck check never saw this work: That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle."
-    ],
-    "Flayer of the Hatebound": [
-     "the deck check never saw this work: Whenever this creature or another creature enters from your graveyard, that creature deals damage equal to its power to any target."
-    ],
-    "Gau, Feral Youth": [
-     "the deck check never saw this work: At the beginning of each end step, if a card left your graveyard this turn, Gau deals damage equal to its power to each opponent."
     ],
     "Interceptor, Shadow's Hound": [
      "the deck check never saw this work: Whenever you attack with one or more legendary creatures, you may pay {2}{B}."
@@ -2440,6 +2396,7 @@
     ],
     "Mog, Moogle Warrior": [
      "the deck check never saw this work: Dance — At the beginning of your end step, each player may discard a card.",
+     "the deck check never saw this work: If a creature card was discarded this way, you create a 1/2 white Moogle creature token with lifelink.",
      "the deck check never saw this work: Then if a noncreature card was discarded this way, put a +1/+1 counter on each Moogle you control.",
      "the engine can't yet do: Then if a noncreature card was discarded this way, put a +1/+1 counter on each Moogle you control."
     ],
@@ -2465,9 +2422,7 @@
    "problems": {
     "Angelic Aberration": [
      "the deck check never saw this work: Create that many 4/4 colorless Eldrazi Angel creature tokens with flying and vigilance.",
-     "the deck check never saw this work: When this creature enters, sacrifice any number of creatures each with base power or toughness 1 or less.",
-     "the engine can't yet do: Create that many 4/4 colorless Eldrazi Angel creature tokens with flying and vigilance.",
-     "the engine can't yet do: When this creature enters, sacrifice any number of creatures each with base power or toughness 1 or less."
+     "the deck check never saw this work: When this creature enters, sacrifice any number of creatures each with base power or toughness 1 or less."
     ],
     "Hideous Taskmaster": [
      "the deck check never saw this work: Untap those creatures."
@@ -2507,9 +2462,7 @@
      "the deck check never saw this work: −8: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\""
     ],
     "Polluted Cistern // Dim Oubliette": [
-     "the deck check never saw this work: When you unlock this door, mill three cards, then return a creature card from your graveyard to the battlefield.",
-     "the deck check never saw this work: Whenever one or more cards are put into your graveyard from your library, each opponent loses 1 life for each card type among those cards.",
-     "the engine can't yet do: Whenever one or more cards are put into your graveyard from your library, each opponent loses 1 life for each card type among those cards."
+     "the deck check never saw this work: When you unlock this door, mill three cards, then return a creature card from your graveyard to the battlefield."
     ],
     "Professor Onyx": [
      "the deck check never saw this work: If they don't, they lose 3 life.",
@@ -2660,10 +2613,6 @@
   "sram-voltron": {
    "hash": "396d0209a61bac2da42213b5a29277f299326eba",
    "problems": {
-    "Balan, Wandering Knight": [
-     "the deck check never saw this work: {1}{W}: Attach all Equipment you control to Balan.",
-     "the engine can't yet do: {1}{W}: Attach all Equipment you control to Balan."
-    ],
     "Halvar, God of Battle": [
      "the deck check never saw this work: Creatures you control that are enchanted or equipped have double strike.",
      "the deck check never saw this work: Equip {1}{W}",
@@ -2819,9 +2768,6 @@
     "Apothecary White": [
      "the deck check never saw this work: Whenever you attack, you create a Food token for each player being attacked.",
      "the engine can't yet do: Whenever you attack, you create a Food token for each player being attacked."
-    ],
-    "Astrid Peth": [
-     "the engine can't yet do: Whenever Astrid Peth enters or attacks, create a Food token. Brand-new Sky — Whenever you sacrifice a Clue or Food, Astrid Peth explores."
     ],
     "Banquet Guests": [
      "the engine can't yet do: This creature enters with twice X +1/+1 counters on it."
