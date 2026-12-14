@@ -224,6 +224,8 @@ const VERIFIED = new Set([
   "Thundertrap Trainer",
   // T247: partner with Frodo (its controller searches Frodo into the hand): scripts/sim-part-t247-test.js (three seats)
   "Sam, Loyal Attendant",
+  // T305: partner with Haldan (the target player, its controller, searches Haldan into the hand): scripts/sim-part-t305-test.js (three seats)
+  "Pako, Arcane Retriever",
 ]);
 const KEYS = ['fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with'];
 function audit(def) {

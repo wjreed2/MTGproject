@@ -711,7 +711,6 @@ class Game {
         if (/no maximum hand size/i.test((e.text || '') + (rec.a.text || ''))) continue;
         if (e.op === 'untap' && e.rd && e.rd.form === 'step') continue;   // Game#_othersUntap (read/untap.js; granted: Urban Burgeoning)
         if (/activate the loyalty abilities of planeswalkers you control twice each turn/i.test(e.text || rec.a.text || '')) continue;   // loyaltyOptions
-        if (/creature cards? in your graveyard ha(s|ve) encore/i.test(e.text || rec.a.text || '')) continue;   // graveyardKeywordOptions
         if (/^start your engines!?$/i.test(String(rec.a.text || '').trim())) continue;
         if (/each player may play an additional land on each of their turns/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // Game#landPlays   // speed: Game#move (as it enters) and #damageOpp
         if (/creature cards in your graveyard have sneak|cast creature spells from your graveyard using their sneak abilities/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // Ninja Teen: Game#ninjutsuOptions
@@ -804,6 +803,7 @@ class Game {
           else if (k.kind === 'grant_mana') r.grantMana.push(Object.assign({ src: obj }, k, k.attached && rec.a && rec.a.applies_to && /\bas long as it is\b/i.test(String(rec.a.applies_to.text || '')) ? { attWhile: { text: String(rec.a.applies_to.text).replace(/^.*?(,? as long as it is)/i, '$1').trim() } } : {}));   // T145: "as long as enchanted permanent is a creature, it has '{T}: …'" (Careful Cultivation)
           else if (k.kind === 'cast_from') { const cf = Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k); r.castFrom.push(cf); if (k.lands && k.zone === 'library') { if (k.when) (r.topLandWhen = r.topLandWhen || []).push(cf); else if (k.landTest) (r.topLandTests = r.topLandTests || []).push(k.landTest); else r.landsFromTop = true; } if (k.lands && k.zone === 'graveyard') { if (k.landsOwn) (r.gyLandPerms = r.gyLandPerms || []).push(cf); else r.landsFromGraveyard = true; } }
           else if (k.kind === 'grant_trigger') r.grantTriggers.push(Object.assign({ src: obj }, k));
+          else if (k.kind === 'gy_encore') (r.gyEncore || (r.gyEncore = [])).push(Object.assign({ src: obj }, k));   // T305: Game#graveyardKeywordOptions
           else if (k.kind === 'gy_kw') (r.gyKws || (r.gyKws = [])).push(Object.assign({ src: obj }, k));   // T17: Game#gyKw
           else if (k.kind === 'grant_enters') (r.grantEnters || (r.grantEnters = [])).push({ src: obj, which: k.which });   // T24: Game#entersExtras (Master Chef)
           else if (k.kind === 'grant_prowl') r.grantProwl.push(Object.assign({ src: obj }, k));   // T18: Game#prowlCost
@@ -8902,9 +8902,10 @@ class Game {
   /** Unearth and encore, from the graveyard at sorcery speed. Returns { obj, kind, cost, plan } options. */
   graveyardKeywordOptions() {
     const out = [];
-    // "Each Sliver creature card in your graveyard has encore {X}, where X is its mana value" (Sliver Gravemother).
-    const grantEnc = [];
-    for (const src of this.bf) { const m = /each ([a-z]+) creature card in your graveyard has encore \{?x\}?, where x is its mana value/i.exec(src.def.text || ''); if (m) grantEnc.push(m[1].toLowerCase()); }
+    // T305: encore granted to creature cards in your graveyard (read/grant_ability.js gy_encore: Sliver Gravemother, Wire Surgeons)
+    const grantEnc = (this.rules().gyEncore || []).filter(k => !(k.src && k.src.neutered));
+    const OUTLAWS = ['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'];
+    const encFor = d => { for (const k of grantEnc) if (k.words.every(w => (w === 'outlaw' ? OUTLAWS.some(x => (d.subLc || []).includes(x)) : d.types.has(w) || (d.subLc || []).includes(w)))) return k.cost === 'mv' ? '{' + Math.max(0, d.mv) + '}' : d.noCost || !d.cost ? null : d.cost; return null; };
     for (const obj of this.you.graveyard) for (const kind of ['unearth', 'encore', 'eternalize', 'embalm']) {
       if (this.table && this.table.zoneActBanWhy(this, obj)) break;   // T150: activated abilities of cards in graveyards (lock actsFrom)
       let p = obj.def.keywords.get(kind);
@@ -8913,9 +8914,10 @@ class Game {
       if (kind === 'eternalize' && obj.def.keywords.has('eternalize')) { const er = RKW.kw(obj.def, 'eternalize'); p = er ? er.cost : null; parts = er ? er.parts : null; if (parts && parts.length && !this.optPartsOk({ parts }, obj)) continue; }   // K6: read/keyword.js (unread: never)
       if ((kind === 'encore' || kind === 'embalm') && obj.def.keywords.has(kind)) { const kc = RKW.k2Cost(obj.def, kind); if (kc) p = kc.mana; }   // K2: its printed cost, read/keyword.js (unread: the data's; the lock keeps the card out)
       if (!p && kind === 'unearth') p = this.unearthGrant(obj);
-      if (!p && kind === 'encore' && grantEnc.length && obj.def.isCreature && grantEnc.some(t => obj.def.subLc.includes(t))) p = '{' + Math.max(0, obj.def.mv) + '}';
+      let pc = null;
+      if (!p && kind === 'encore' && grantEnc.length && obj.def.isCreature) { p = encFor(obj.def); if (p && typeof p === 'object') { pc = p; p = '{'; } }   // (its mana cost, already parsed)
       if (!p || !(obj.def.isCreature || (kind === 'unearth' && obj.def.isPermanent)) || !/\{/.test(p)) continue;   // (T133: unearth returns any permanent card, 702.84a)
-      const cost = parseCost(p), plan = cost.x ? null : this.planPay(cost);
+      const cost = pc || parseCost(p), plan = cost.x ? null : this.planPay(cost);
       if (plan) out.push(Object.assign({ obj, kind, cost, plan }, parts && parts.length ? { parts } : {}));
     }
     return out;
