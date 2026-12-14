@@ -867,6 +867,9 @@ function read(e, a, def, where) {
   // T5 (Promise of Loyalty): "for as long as it has a vow counter on it" is the vow form's own (effects.js restriction: FLOW 5
   // sets vowAgainst, Game#mayAttackAt reads the counter as attacks are declared); never asked as a condition
   if (rd.form === 'vow' && e.condition && /^for as long as it has an? [a-z]+ counter on it$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+  // T211 (Sleep): "Those creatures don't untap during that player's next untap step": the data files the duration as the
+  // condition; rd.dur 'next_untap' is it (the freeze lasts one untap step of each creature's controller)
+  if (rd.k === 'cant_untap' && rd.dur === 'next_untap' && e.condition && /^during (?:that player'?s|its controller'?s|their controllers'?|your) next untap step$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
   return (e.rd = rd);
 }
 

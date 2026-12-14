@@ -56,6 +56,8 @@ function classify(e, rd, w0, at, a, def) {
   if (/^if that spell is countered this way\b/.test(cond) || / instead of into (?:that player'?s|its owner'?s|their|his or her) graveyard$/.test(w)) return set('countered');   // a countered spell's "instead" destination (runList)
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '');
+  // T217: a mode of "choose odd or even" (read/modal.js): the mode's filter holds the quality (filter.js reads it)
+  if (/\b(?:odd|even)\b/.test(lc(f.text)) && / with (?:mana value|power) of the chosen quality\b/.test(w)) w = w.replace(/ with (?:mana value|power) of the chosen quality\b/, '');
   if (/^if [^,]+, (?:instead )?(?:you may )?(?:return|put)\b/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
   rd.may = /^(?:you may )(?:return|put)\b/.test(w);
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of (?:other )?target\b/.test(w);
@@ -160,6 +162,10 @@ function classify(e, rd, w0, at, a, def) {
   // a qualifier filter.js reads ("that aren't of the chosen type", "with toughness X or less, where X is the number of
   // Islands you control") is the filter's, not words this reader must understand
   if (f.text && !qualifierUnread(f)) for (const piece of lc(f.text).split(/, /)) w = w.replace(piece, ' ').replace(/\s+/g, ' ').trim();
+  // T217: "Return target creature to its owner's hand unless its controller pays {1}" (Crystal Shard, Erratic Portal): the
+  // target's controller (you too, for your own creature) may pay as it resolves; paid, it stays (effects.js bounce rd.ctlTax)
+  { const ut = /^((?:you may )?return target [a-z ]+? to its owner'?s hand) unless its controller pays ((?:\{\d+\})+)$/.exec(w);
+    if (ut && (!cond || /^unless its controller pays (?:\{\d+\})+$/.test(cond))) { rd.ctlTax = (ut[2].match(/\d+/g) || []).reduce((x, y) => x + +y, 0); rd.condRead = true; w = ut[1]; } }
   if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bwhere x is\b|\bwith the (?:least|greatest|highest|lowest)\b|\bthe rest\b|\bthe other\b|\bexcept\b|\bshares? \b/.test(w)) return unread(w);
   const anaphor = /^(?:then )?(?:you may )?return (?:that creature|that land|that artifact|that enchantment|that permanent|that token)\b/.test(w) ? 'that'
     : /^(?:then )?(?:you may )?return (?:it|them)\b/.test(w) ? 'it' : null;

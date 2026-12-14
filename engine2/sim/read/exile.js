@@ -263,6 +263,10 @@ function classify(e, rd, w, at, def, a) {
     // (T56: "until they have exiled cards with total mana value 5 or greater this way", Dream Harvest: the same, said of each opponent)
     const um = /\buntil (?:that player has exiled|they have exiled|you exile) cards with total mana value (\d+) or greater\b/.exec(w + ' ' + lc(e.n && e.n.formula));
     if (um && e.condition && /^until (?:that player has exiled|they have exiled|you exile) cards with total mana value \d+ or greater(?: this way)?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+    // T211: "each opponent who has three or more poison counters exiles the top card of their library" (Ixhel, corrupted): only
+    // those opponents (rd.poisonMin); the data files the player qualifier as the effect's condition, which this reading owns
+    const pm = whose === 'each_opponent' && /^each opponent who has (\w+) or more poison counters exiles\b/.exec(w);
+    if (pm && num(pm[1]) != null) { rd.poisonMin = num(pm[1]); if (e.condition && /^each opponent who has \w+ or more poison counters$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }
     // T20: "exile the bottom card of each opponent's library" (Arvinox): from the bottom (rd.bottom)
     const bottom = /\bthe bottom card of\b|\bcards? from the bottom of\b/.test(w) || undefined;   // (T93: "exile that many cards from the bottom of your library", The Temporal Anchor)
     // T53: "… until they exile an instant or sorcery card" (Chaos Wand, Dazzling Sphinx, The Borg Queen, Venture Forth): exile
