@@ -118,7 +118,10 @@ const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'surge', 'susp
 // Ways to cast a card that a commander may use from the command zone (the commander tax is owed on each).
 const COMMAND_MODES = new Set(['command', 'granted', 'mutate', 'bestow', 'prototype', 'freerunning', 'impending']);
 // Overload: every "target" becomes "each".
-const overloaded = effs => (effs || []).map(e => { if (!(e.target && e.target.object && e.target.n_targets)) return e; const c = Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: null, up_to: false, object: Object.assign({}, e.target.object, { all: true }) }) }); if (e.op === 'damage') delete c.rd; return c; });   // T3: damage re-reads its "each" form (its cached rd is the one-target reading)
+const overloaded = effs => (effs || []).map(e => {
+  // T213: "target player / target opponent" becomes "each player / each opponent" (702.96b; Mind Rake: each player discards two)
+  if (e.target && !e.target.object && e.target.n_targets && /^target_(player|opponent)$/.test(e.target.who || '')) { const each = e.target.who === 'target_player' ? 'each_player' : 'each_opponent'; const c = Object.assign({}, e, { target: Object.assign({}, e.target, { who: each, n_targets: null }) }); if (e.rd && e.rd.who === e.target.who) c.rd = Object.assign({}, e.rd, { who: each, key: null }); else delete c.rd; return c; }
+  if (!(e.target && e.target.object && e.target.n_targets)) return e; const c = Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: null, up_to: false, object: Object.assign({}, e.target.object, { all: true }) }) }); if (e.op === 'damage') delete c.rd; if (e.op === 'tap' && e.rd && e.rd.form === 'target' && !e.rd.ofPlayer && !e.rd.eachOpp) c.rd = Object.assign({}, e.rd, { form: 'all', n: null, upTo: false, key: null }); return c; });   // (T213: tap's 'all' form, the target's own group and whose: Blustersquall)   // T3: damage re-reads its "each" form (its cached rd is the one-target reading)
 const MAX_PERMANENTS = 300, MAX_TRIGGERS_PER_FLUSH = 20000;
 const STATIC_OPS = new Set(['pump', 'grant_keyword', 'set_pt', 'cost_reduction']);
 // Static ops that cannot change a goldfish result (they only constrain or inform).
@@ -9878,7 +9881,7 @@ function attachedAway(g, src, filter) { return !!(src.attachedTo && src.attached
 function doOnceEachTurn(rec) { return !!(rec.a && /\bdo this only once each turn\b/i.test(rec.a.text || '')); }
 /** EV2 step 3: cards whose explore, exploit or "searches their library" parts a kernel scenario has played (scripts/sim-playtest-ev2-test.js). */
 const ACTION_VERIFIED = new Set(['Hakbal of the Surging Soul' /* T96: scripts/sim-playtest-ev2-actions-test.js */, 'Overcharged Amalgam' /* T104: scripts/sim-playtest-ev2-actions-test.js */, 'Merfolk Branchwalker', 'Jadelight Ranger', 'Jadelight Spelunker', 'Wildgrowth Walker', 'Merfolk Cave-Diver',
-  'Lurking Chupacabra', 'Nicanzil, Current Conductor', 'Path of Discovery', 'Captain Kathryn Janeway', 'Enter the Unknown', "Miner's Guidewing",
+  'Astrid Peth' /* T213: scripts/sim-part-t213-test.js */, 'Lurking Chupacabra', 'Nicanzil, Current Conductor', 'Path of Discovery', 'Captain Kathryn Janeway', 'Enter the Unknown', "Miner's Guidewing",
   'Seeker of Sunlight', 'River Herald Scout', 'Pathfinding Axejaw', "Ixalli's Diviner", "Queen's Agent", "Tishana's Wayfinder", 'Siren Lookout',
   "Seekers' Squire", "Kinjalli's Dawnrunner", 'River Herald Guide', 'Brazen Buccaneers', 'Sunrise Seeker', 'Emissary of Sunrise', 'Cenote Scout',
   'Dire Fleet Interloper', 'Seasoned Dungeoneer',   // (T63: scripts/fixtures/parts/explore.json, the targeted creature explores)

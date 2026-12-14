@@ -106,5 +106,87 @@ row('Merchant of Truth: a dies, a Clue for a only; the Clue has exalted; a lone 
   noGap(H, L);
 });
 
+// -- Overload "target" -> "each" (702.96b) for tap and a targeted player: Blustersquall ("Tap target creature you don't control.
+//    Overload {3}{U}"), Mind Rake ("Target player discards two cards. Overload {1}{B}": each player discards two) --
+row('Blustersquall overloaded: every creature a does not control is tapped, a\'s own stay untapped', (H, a, d, e, L) => {
+  check(L + ': read', unreadOf(H.def('Blustersquall')).length === 0 && !require('../engine2/sim/read/keyword').overloadWhy(H.def('Blustersquall')));
+  H.put(a + ':Memnite'); H.put(d + ':Memnite'); H.put(e + ':Memnite'); H.put(d + ':Llanowar Elves');
+  check(L + ': cast with overload', !!H.cast(a + ':Blustersquall', { mode: 'overload' }));
+  const tapped = s => H.G(s).bf.filter(o => o.def.isCreature).map(o => !!o.tapped);
+  check(L + ': d and e: all tapped', tapped(d).every(Boolean) && tapped(e).every(Boolean) && tapped(d).length === 2, [tapped(d), tapped(e)]);
+  check(L + ': a: untapped', !tapped(a).some(Boolean), tapped(a));
+  noGap(H, L);
+});
+row('Blustersquall cast for its cost: one target creature (d\'s Memnite) tapped', (H, a, d, e, L) => {
+  H.put(d + ':Memnite'); H.put(e + ':Memnite');
+  H.cast(a + ':Blustersquall', { aim: d + ':Memnite' });
+  check(L + ': d\'s tapped, e\'s not', H.ref(d + ':Memnite').o.tapped && !H.ref(e + ':Memnite').o.tapped);
+  noGap(H, L);
+});
+const hand3 = (H, s) => { for (const n of ['Island', 'Swamp', 'Forest']) H.put(s + ':' + n, 'hand'); };
+row('Mind Rake overloaded: each player (a too) discards two', (H, a, d, e, L) => {
+  check(L + ': read', unreadOf(H.def('Mind Rake')).length === 0 && !require('../engine2/sim/read/keyword').overloadWhy(H.def('Mind Rake')));
+  for (const s of S) hand3(H, s);
+  check(L + ': cast with overload', !!H.cast(a + ':Mind Rake', { mode: 'overload' }));
+  check(L + ': one card left in each hand', S.every(s => H.z(s, 'hand').length === 1), S.map(s => H.z(s, 'hand').length));
+  check(L + ': two discarded by each', S.every(s => H.z(s, 'graveyard').filter(n => n !== 'Mind Rake').length === 2), S.map(s => H.z(s, 'graveyard')));
+  noGap(H, L);
+});
+row('Mind Rake for its cost: only the target player (d) discards two', (H, a, d, e, L) => {
+  for (const s of S) hand3(H, s);
+  H.cast(a + ':Mind Rake', { aim: 'player:' + d });
+  check(L + ': d one card, a and e three', H.z(d, 'hand').length === 1 && H.z(a, 'hand').length === 3 && H.z(e, 'hand').length === 3, S.map(s => H.z(s, 'hand').length));
+  noGap(H, L);
+});
+// -- "Choose one — … • Manifest dread." (Twist Reality, Break Down the Door): the mode is the keyword's own effect --
+for (const [card, k] of [['Twist Reality', 1], ['Break Down the Door', 2]]) {
+  row(card + ': the manifest dread mode: one face-down 2/2 for a, the other card into a\'s graveyard', (H, a, d, e, L) => {
+    check(L + ': read', unreadOf(H.def(card)).length === 0);
+    H.put(a + ':' + card, 'hand');
+    const lib0 = H.G(a).you.library.length, gy0 = H.z(a, 'graveyard').length;
+    check(L + ': cast', !!H.cast(a + ':' + card, { modes: [k] }));
+    const fd = H.G(a).bf.filter(o => o.faceDown);
+    check(L + ': one face-down permanent, a 2/2 creature', fd.length === 1 && H.G(a).chars(fd[0]).power === 2 && H.G(a).chars(fd[0]).toughness === 2, fd.length);
+    check(L + ': two cards left the library', lib0 - H.G(a).you.library.length === 2);
+    check(L + ': the other card and the spell in the graveyard', H.z(a, 'graveyard').length - gy0 === 2, H.z(a, 'graveyard'));
+    check(L + ': nothing for d or e', !H.G(d).bf.some(o => o.faceDown) && !H.G(e).bf.some(o => o.faceDown));
+    noGap(H, L);
+  });
+}
+
+// -- Astrid Peth: "Whenever Astrid Peth enters or attacks, create a Food token. Whenever you sacrifice a Clue or Food, Astrid
+//    Peth explores." --
+row('Astrid Peth: a Food on entering; sacrificing it makes Astrid explore; another artifact does not', (H, a, d, e, L) => {
+  check(L + ': read', unreadOf(H.def('Astrid Peth')).length === 0);
+  H.put(a + ':Astrid Peth');
+  const g = H.G(a), food = g.bf.find(o => o.def.name === 'Food');
+  check(L + ': one Food for a', !!food && !H.bf(d).includes('Food') && !H.bf(e).includes('Food'), H.bf(a));
+  top(H, a, ['Llanowar Elves']);
+  g.sacrifice(food); H.settle();
+  check(L + ': explored: a nonland revealed, a +1/+1 counter on Astrid', H.ctr(a + ':Astrid Peth') === 1, H.ctr(a + ':Astrid Peth'));
+  H.put(a + ':Treasure Map'); top(H, a, ['Island']); const h0 = g.you.hand.length;
+  g.sacrifice(H.ref(a + ':Treasure Map').o); H.settle();
+  check(L + ': a Treasure Map sacrificed: no explore', H.ctr(a + ':Astrid Peth') === 1 && g.you.hand.length === h0);
+  H.put(d + ':Treasure Map'); H.G(d).sacrifice(H.ref(d + ':Treasure Map').o); H.settle();
+  check(L + ': d\'s sacrifice: nothing', H.ctr(a + ':Astrid Peth') === 1);
+});
+// -- Brenard, Ginger Sculptor: "Each creature you control that's a Food or a Golem gets +2/+2 and has trample. Whenever another
+//    nontoken creature you control dies, you may exile it. If you do, create a token that's a copy of that creature, except it's
+//    a 1/1 Food Golem artifact creature in addition to its other types and it has "{2}, {T}, Sacrifice this token: You gain 3
+//    life."" --
+row('Brenard: a\'s Elves die: exiled, a 1/1 Food Golem copy that is 3/3 with trample; Memnite and d\'s creatures unchanged', (H, a, d, e, L) => {
+  check(L + ': read', unreadOf(H.def('Brenard, Ginger Sculptor')).length === 0);
+  H.put(a + ':Brenard, Ginger Sculptor'); H.put(a + ':Llanowar Elves'); H.put(a + ':Memnite'); H.put(d + ':Memnite');
+  H.G(a).move(H.ref(a + ':Llanowar Elves').o, 'graveyard'); H.settle();
+  const g = H.G(a), tk = g.bf.find(o => o.isToken);
+  check(L + ': Elves exiled', H.z(a, 'exile').includes('Llanowar Elves') && !H.z(a, 'graveyard').includes('Llanowar Elves'));
+  check(L + ': the token is a Food Golem artifact creature copy of the Elves', !!tk && tk.def.name === 'Llanowar Elves' && require('../engine2/sim/filter').hasSub(g, tk, 'food') && require('../engine2/sim/filter').hasSub(g, tk, 'golem') && tk.def.types.has('artifact'), tk && [tk.def.name, [...tk.def.types]]);
+  check(L + ': it has the Food\'s gain-life ability', !!tk && (tk.def.activated || []).some(r => /sacrifice this token: you gain 3 life/i.test(r.a.text)));
+  check(L + ': 3/3 with trample', tk && g.chars(tk).power === 3 && g.chars(tk).toughness === 3 && g.chars(tk).keywords.has('trample'));
+  check(L + ': Memnite 1/1, no trample; d\'s Memnite 1/1', H.pt(a + ':Memnite') === '1/1' && !H.kws(a + ':Memnite').includes('trample') && H.pt(d + ':Memnite') === '1/1');
+  check(L + ': nothing for d or e', !H.G(d).bf.some(o => o.isToken) && !H.G(e).bf.some(o => o.isToken));
+  noGap(H, L);
+});
+
 console.log(`sim-part-t213: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
