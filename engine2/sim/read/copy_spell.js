@@ -119,6 +119,11 @@ function classify(e, rd, w0, a, def) {
   // by the player who cast the spell (copier 'caster'); its own condition is this sentence's timing (condRead)
   { const tw = /^until end of turn, whenever a player casts an? (instant|sorcery|instant or sorcery) spell, that player copies it and may choose new targets for the copy$/.exec(w);
     if (tw && a && a.kind === 'static' && def && !def.isPermanent) return set('turn_watch', { kinds: tw[1].split(' or '), copier: 'caster', newTargets: 'may', condRead: true }); }
+  // T225: "Whenever a player casts an instant or sorcery spell that targets only this creature, that player copies that spell for
+  // each other creature they control that the spell could target. Each copy targets a different one of those creatures."
+  // (Mirrorwing Dragon): the caster copies it, one copy aimed at each of the caster's other creatures (effects.js per_creature)
+  if (/^that player copies that spell for each other creature they control that the spell could target(?:\. each copy targets a different one of those creatures)?$/.test(w) && /^whenever a player casts an? (?:instant|sorcery)\b[^.]*, that player copies that spell for each other creature they control that the spell could target\. each copy targets a different one of those creatures\.?$/.test(at))
+    return set('copy', { src: 'evt', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: 'caster', newTargets: 'forced', n: { k: 'per_creature' } });
   if (/^that player copies (?:it|that spell) and may choose new targets for the copy$/.test(w) && (!a || a.rdTurnWatch || /^whenever a player casts an? (?:instant|sorcery)\b/.test(at))) return set('copy', { src: 'evt', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: 'caster', newTargets: 'may', n: { k: 'fixed', n: 1 } });
   // T66: tempting offer copies (Tempt with Mayhem): "Choose target instant or sorcery spell. Each opponent may copy that spell
   // and may choose new targets for the copy they control." (copier 'tempt': each opponent decides, the copy theirs; ctx.tempted

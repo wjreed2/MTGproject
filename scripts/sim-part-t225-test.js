@@ -89,5 +89,110 @@ row('Intrepid Paleontologist: its controller may cast its own exiled Dinosaur (w
   noGap(H, L);
 });
 
+// -- Grolnok, the Omnivore: "Whenever a permanent card is put into your graveyard from your library, exile it with a croak counter on
+//    it. / You may play lands and cast spells from among cards you own in exile with croak counters on them." --
+row('Grolnok: milled permanent cards go to exile with a croak counter; its controller may play them (a land too), not d\'s croak card', (H, a, d, e, L) => {
+  H.put(a + ':Grolnok, the Omnivore');
+  toTop(H, a + ':Divination'); toTop(H, a + ':Thornwood Falls'); toTop(H, a + ':Colossal Dreadmaw');
+  H.G(a).mill(3); H.settle();
+  check(L + ': Dreadmaw and Thornwood Falls exiled with a croak counter, Divination stays in the graveyard', ['Colossal Dreadmaw', 'Thornwood Falls'].every(n => H.G(a).you.exile.some(x => x.def.name === n && (x.counters || {}).croak === 1)) && H.z(a, 'graveyard').includes('Divination'), [H.z(a, 'exile'), H.z(a, 'graveyard')]);
+  const xd = toZone(H, d + ':Colossal Dreadmaw', 'exile'); xd.counters = Object.assign({}, xd.counters, { croak: 1 });
+  const g = H.G(a); g.syncExiledWith();
+  const dm = g.you.exile.find(x => x.def.name === 'Colossal Dreadmaw' && !x.stolen), tf = g.you.exile.find(x => x.def.name === 'Thornwood Falls');
+  check(L + ': a may cast the Dreadmaw and play the Thornwood Falls from exile', g.exilePlayable(dm) && g.exilePlayable(tf));
+  check(L + ': d\'s croak card is playable by nobody', !H.sim || ![a, d, e].some(s => H.G(s).you.exile.some(x => (x === xd || (x.stolen && x.stolen.card === xd)) && H.G(s).exilePlayable(x))));
+  H.cast(a + ':Colossal Dreadmaw', { from: 'exile', mode: 'exile' });
+  check(L + ': Colossal Dreadmaw cast from exile', H.bf(a).includes('Colossal Dreadmaw'), H.bf(a));
+  noGap(H, L);
+});
+
+// -- Parcelbeast: "{1}, {T}: Look at the top card of your library. If it's a land card, you may put it onto the battlefield. If you
+//    don't put the card onto the battlefield, put it into your hand." --
+row('Parcelbeast: a land on top goes onto the battlefield; a nonland card goes into the hand; d and e untouched', (H, a, d, e, L) => {
+  H.put(a + ':Parcelbeast');
+  toTop(H, a + ':Thornwood Falls');
+  H.activate(a + ':Parcelbeast', 0, { pool: ['C'] });
+  check(L + ': Thornwood Falls on the battlefield, not in hand', H.bf(a).some(x => /Thornwood/.test(x)) && !H.z(a, 'hand').includes('Thornwood Falls'), [H.bf(a), H.z(a, 'hand')]);
+  H.ref(a + ':Parcelbeast').o.tapped = false; H.G(a).dirty();
+  toTop(H, a + ':Divination');
+  H.activate(a + ':Parcelbeast', 0, { pool: ['C'] });
+  check(L + ': Divination into the hand', H.z(a, 'hand').includes('Divination') && H.G(a).you.library[0].def.name !== 'Divination', H.z(a, 'hand'));
+  check(L + ': d and e draw nothing', H.z(d, 'hand').length === H.G(d).you.hand.length && !H.z(d, 'hand').includes('Divination'));
+  noGap(H, L);
+});
+
+// -- Access Maze (Cramped Vents // Access Maze, a Room): "Once during each of your turns, you may cast a spell from your hand by
+//    paying life equal to its mana value rather than paying its mana cost." --
+row('Access Maze: only once its door is unlocked, one spell from hand a turn for life equal to its mana value, no mana', (H, a, d, e, L) => {
+  const g = H.G(a);
+  H.put(a + ':Cramped Vents // Access Maze');
+  toZone(H, a + ':Shivan Dragon', 'hand'); toZone(H, a + ':Colossal Dreadmaw', 'hand');
+  const lifeOpt = () => g.castFromOptions().filter(x => x.obj.zone === 'hand').map(x => x.obj.def.name);
+  check(L + ': Access Maze locked: no hand spell for life', lifeOpt().length === 0, lifeOpt());
+  for (const m of 'WUBRG'.split('').flatMap(c => Array(6).fill(c))) g.you.pool.push(m);
+  const u = g.unlockOptions()[0]; if (u) g.unlock(u); g.you.pool.length = 0; H.settle();
+  const l0 = g.you.life;
+  check(L + ': unlocked: Shivan Dragon and Colossal Dreadmaw offered from hand with no mana in pool', lifeOpt().includes('Shivan Dragon') && lifeOpt().includes('Colossal Dreadmaw'), lifeOpt());
+  const x = g.castFromOptions().find(y => y.obj.def.name === 'Shivan Dragon');
+  if (x) { const info = x.info; if (x.mark) x.mark(); g.cast(x.obj, info); H.settle(); }
+  check(L + ': Shivan Dragon cast for 6 life', H.bf(a).includes('Shivan Dragon') && g.you.life === l0 - 6, [H.bf(a), l0, g.you.life]);
+  check(L + ': a second spell is not offered this turn (once each turn)', lifeOpt().length === 0, lifeOpt());
+  check(L + ': d and e lose no life', H.G(d).you.life === 40 && H.G(e).you.life === 40, H.life());
+  noGap(H, L);
+});
+
+// -- Mirrorwing Dragon: "Whenever a player casts an instant or sorcery spell that targets only this creature, that player copies
+//    that spell for each other creature they control that the spell could target. Each copy targets a different one of those
+//    creatures." --
+row('Mirrorwing Dragon: its controller\'s Giant Growth on it is copied onto each of their other creatures', (H, a, d, e, L) => {
+  H.put(a + ':Mirrorwing Dragon'); H.put(a + ':Llanowar Elves'); H.put(a + ':Colossal Dreadmaw'); H.put(d + ':Llanowar Elves');
+  H.cast(a + ':Giant Growth', { aim: a + ':Mirrorwing Dragon' });
+  check(L + ': Mirrorwing 7/8, a\'s Elves 4/4, a\'s Dreadmaw 9/9', H.pt(a + ':Mirrorwing Dragon') === '7/8' && H.pt(a + ':Llanowar Elves') === '4/4' && H.pt(a + ':Colossal Dreadmaw') === '9/9', [H.pt(a + ':Mirrorwing Dragon'), H.pt(a + ':Llanowar Elves'), H.pt(a + ':Colossal Dreadmaw')]);
+  check(L + ': d\'s Elves untouched (1/1)', H.pt(d + ':Llanowar Elves') === '1/1', H.pt(d + ':Llanowar Elves'));
+  noGap(H, L);
+});
+row('Mirrorwing Dragon: d\'s Lightning Bolt at it is copied by d onto d\'s own creatures, not a\'s', (H, a, d, e, L) => {
+  H.put(a + ':Mirrorwing Dragon'); H.put(a + ':Colossal Dreadmaw'); H.put(d + ':Llanowar Elves'); H.put(e + ':Llanowar Elves');
+  H.cast(d + ':Lightning Bolt', { aim: a + ':Mirrorwing Dragon' });
+  check(L + ': d\'s Llanowar Elves died (the copy)', H.z(d, 'graveyard').includes('Llanowar Elves'), [H.bf(d), H.z(d, 'graveyard')]);
+  check(L + ': a\'s Dreadmaw and e\'s Elves untouched', H.bf(a).includes('Colossal Dreadmaw') && H.bf(e).some(x => /Llanowar/.test(x)) && H.G(a).bf.find(o => o.def.name === 'Colossal Dreadmaw').damage === 0, [H.bf(a), H.bf(e)]);
+  check(L + ': Mirrorwing took 3 damage', (H.ref(a + ':Mirrorwing Dragon').o || {}).damage === 3);
+  noGap(H, L);
+});
+
+// -- Perplex: "Counter target spell unless its controller discards their hand." (and its transmute's reveal step) --
+const perplex = (H, a, d, yes) => { toZone(H, a + ':Perplex', 'hand'); toZone(H, d + ':Divination', 'hand'); toZone(H, d + ':Shivan Dragon', 'hand'); toZone(H, d + ':Llanowar Elves', 'hand');
+  H.G(d).pilot.chooseUnlessAct = () => yes; H.respondWith(a, 'Perplex', { aim: d + ':Divination' }); const lib = H.G(d).you.library.length; H.cast(d + ':Divination'); return lib; };
+row('Perplex: the caster discards their whole hand and the spell resolves', (H, a, d, e, L) => {
+  const lib = perplex(H, a, d, true);
+  check(L + ': d\'s Shivan Dragon and Llanowar Elves discarded', ['Shivan Dragon', 'Llanowar Elves'].every(n => H.z(d, 'graveyard').includes(n)), H.z(d, 'graveyard'));
+  check(L + ': Divination resolved (two cards drawn, kept)', H.G(d).you.library.length === lib - 2 && H.G(d).you.hand.length === 2, [lib, H.G(d).you.library.length, H.z(d, 'hand')]);
+  check(L + ': a and e discard nothing', !H.z(a, 'graveyard').some(n => n !== 'Perplex') && H.z(e, 'graveyard').length === 0, [H.z(a, 'graveyard'), H.z(e, 'graveyard')]);
+  noGap(H, L);
+});
+row('Perplex: the caster keeps their hand and the spell is countered', (H, a, d, e, L) => {
+  const lib = perplex(H, a, d, false);
+  check(L + ': Divination countered (no card drawn), d\'s hand kept', H.G(d).you.library.length === lib && H.z(d, 'graveyard').includes('Divination') && H.z(d, 'hand').includes('Shivan Dragon'), [H.z(d, 'hand'), H.z(d, 'graveyard')]);
+  noGap(H, L);
+});
+
+// -- Once Upon a Time: "If this spell is the first spell you've cast this game, you may cast it without paying its mana cost." --
+row('Once Upon a Time: free as its caster\'s first spell this game; not after another spell of theirs (d\'s spells do not count)', (H, a, d, e, L) => {
+  const g = H.G(a);
+  toZone(H, a + ':Once Upon a Time', 'hand');
+  H.cast(d + ':Llanowar Elves');
+  const o = H.find(a + ':Once Upon a Time', ['hand']);
+  check(L + ': d cast a spell; a\'s first spell may still be cast free (no mana)', !!g.castable(o, 'free_condition'));
+  const g2 = H.G(e); toZone(H, e + ':Once Upon a Time', 'hand'); H.cast(e + ':Llanowar Elves');
+  check(L + ': e cast a spell first: e\'s copy is not free', !g2.castable(H.find(e + ':Once Upon a Time', ['hand']), 'free_condition'));
+  toTop(H, a + ':Colossal Dreadmaw');
+  const top5 = g.you.library.slice(0, 5), h0 = g.you.hand.filter(x => x !== o);
+  const info = g.castable(o, 'free_condition'); g.cast(o, info); H.settle();
+  check(L + ': cast for nothing', H.log(/cast Once Upon a Time.* for 0$/).length === 1, H.log(/cast Once Upon a Time/));
+  const got = g.you.hand.filter(x => !h0.includes(x));
+  check(L + ': one creature or land card from the top five went to the hand', got.length === 1 && top5.includes(got[0]) && (got[0].def.isLand || got[0].def.isCreature), got.map(x => x.def.name));
+  noGap(H, L);
+});
+
 console.log(`sim-part-t225: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

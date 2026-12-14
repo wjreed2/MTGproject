@@ -114,8 +114,9 @@ function amountOk(words) { const r = require('./amount').read(amt(words)); retur
 function unlessOf(w, rd) {
   // T151: what the countered spell's controller does instead of paying mana: "unless its controller discards a card" (Reality
   // Smasher), "… exiles all cards from their graveyard" (Grip of Amnesia): rd.unless { act: 'discard', n } | { act: 'exile_gy' }
-  { const am = /\s*unless (?:its controller|that player|that spell'?s controller) (discards (a|one|two|three) cards?|exiles all cards from their graveyard)$/.exec(w);
-    if (am) { rd.unless = /^discards/.test(am[1]) ? { act: 'discard', n: num(am[2]) } : { act: 'exile_gy' }; return { w: w.slice(0, am.index), ok: true }; } }
+  // T225: "… discards their hand" (Perplex): rd.unless { act: 'discard_hand' } (all the cards in it; an empty hand can be discarded)
+  { const am = /\s*unless (?:its controller|that player|that spell'?s controller) (discards (a|one|two|three) cards?|discards their hand|exiles all cards from their graveyard)$/.exec(w);
+    if (am) { rd.unless = am[1] === 'discards their hand' ? { act: 'discard_hand' } : /^discards/.test(am[1]) ? { act: 'discard', n: num(am[2]) } : { act: 'exile_gy' }; return { w: w.slice(0, am.index), ok: true }; } }
   const m = /\s*unless (?:its controller|that player|they|that spell'?s controller|its owner) pays? (.+)$/.exec(w);
   if (!m) return { w, ok: true };
   const rest = w.slice(0, m.index), u = m[1].replace(/\.$/, '').trim();

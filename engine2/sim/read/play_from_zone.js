@@ -246,7 +246,8 @@ function classify(e, rd, w, at, def, a) {
   }
   // T20: "If you don't put the card onto the battlefield, put it into your hand" (Scholar of New Horizons): the searched /
   // revealed card still in the library goes to its owner's hand (the branch's "if you don't" is the step before's: ctx.prevDid)
-  if (from === 'library' && to === 'hand' && !w && /\bif you don'?t put (?:the|that) card onto the battlefield, put it into your hand\b/.test(at)) { rd.form = 'put'; rd.pool = 'revealed_hand'; return; }
+  // (T225: the data may keep the words "put it into your hand" on it: Parcelbeast)
+  if (from === 'library' && to === 'hand' && (!w || /^put (?:it|that card) into your hand$/.test(w)) && /\bif you don'?t put (?:the|that) card onto the battlefield, put it into your hand\b/.test(at)) { rd.form = 'put'; rd.pool = 'revealed_hand'; return; }
   if (from === 'library' && to === 'battlefield') {
     rd.form = 'put'; rd.pool = 'revealed'; rd.tapped = /\bonto the battlefield tapped\b/.test(w);
     rd.hits = /^put (?:those cards|them) onto the battlefield\b/.test(w);
@@ -597,6 +598,10 @@ function staticOf(w, at, dt) {
   const t = w || at;
   let m;
   { const of = onceFree(at); if (of) return of; }
+  // T225: "Once during each of your turns, you may cast a spell from your hand by paying life equal to its mana value rather than
+  // paying its mana cost" (Access Maze): once in each of your turns, for life (Game#castFromOptions zone 'hand', st.life)
+  if (/^once during each of your turns, you may cast a spell from your hand by paying life equal to its mana value rather than paying its mana cost\.?$/.test(String(at || '').trim()) && (!w || /^once during each of your turns, you may cast a spell from your hand by paying life equal to its mana value rather than paying its mana cost\.?$/.test(w)))
+    return { kind: 'cast_from', zone: 'hand', once: true, yourTurn: true, life: true, words: null };
   if (/^you may play lands from your graveyard\.?$/.test(t)) return { kind: 'lands_from_graveyard' };
   // T214: "During your turn, you may play cards from your graveyard" (Hades, Sorcerer of Eld), "You may play lands and cast spells
   // from your graveyard": any number, lands and spells (Game#gyLands gyLandPerms, castFromOptions)
@@ -680,6 +685,10 @@ function staticOf(w, at, dt) {
   // borrows it, Game#exilePlayable)
   if ((m = /^(during your turn, )?you may play cards you don'?t own with ([a-z]+) counters on them from exile(, and mana of any type can be spent to cast those spells)?\.?$/.exec(at.split(/\.(?: |$)/)[0] + '.')) && t === (m[0].replace(/^during your turn, /, '').replace(/\.$/, '')))
     return { kind: 'cast_from', zone: 'exile_counter', counter: m[2], notOwn: true, yourTurn: !!m[1], lands: true, words: null, anyMana: !!m[3] };
+  // T225: "You may play lands and cast spells from among cards you own in exile with croak counters on them" (Grolnok): the
+  // Tinybones form for the player's own cards (st.ownOnly; Game#exilePlayable)
+  if ((m = /^you may play lands and cast spells from among cards you own in exile with ([a-z]+) counters on them\.?$/.exec(at.split(/\.(?: |$)/)[0] + '.')) && (!t || t.replace(/\.$/, '') === m[0].replace(/\.$/, '')))
+    return { kind: 'cast_from', zone: 'exile_counter', counter: m[1], notOwn: false, ownOnly: true, yourTurn: false, lands: true, words: null, anyMana: false };
   // "You may play lands and cast spells from among cards exiled with this creature" (Nightveil Specter), "you may play cards
   // exiled with Valgavoth" (during your turn), "and you may spend mana as though it were mana of any color to cast those spells"
   // P15c: "If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost" (Valgavoth): `life`
