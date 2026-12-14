@@ -308,6 +308,15 @@ function classify(e, rd, w, at, def, a) {
   { const cw = /^you may cast an? ([a-z]+(?: or [a-z]+)?) card exiled with (?:this (?:artifact|creature|enchantment|permanent|saga)|~)(, and mana of any type can be spent to cast that spell)?$/.exec(w);
     const TY = ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'];
     if (cw && from === 'exile' && cw[1].split(' or ').every(x => TY.includes(x))) { rd.form = 'cast_now'; rd.pool = 'exiled_with'; rd.max = 1; rd.free = false; rd.types = cw[1].split(' or '); rd.anyMana = !!cw[2]; return; } }
+  // T252: "You may cast an instant or sorcery spell from among cards exiled with Jeleva without paying its mana cost" (Jeleva,
+  // Shell of the Last Kappa, Skyway Robber), "… any number of spells …" (Forger's Foundry): now (608.2g), free, the cards exiled
+  // with the source (by "this <type>", ~, its name or its name's first part), of those types. Read as the pool 'last' these found
+  // nothing (no earlier effect of the ability names a card) and recorded no gap.
+  { const sn = lc((def && def.name) || '').split(' // ')[0], ref = '(?:this (?:artifact|creature|enchantment|permanent|saga|vehicle)|~' + (sn ? '|' + sn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '|' + sn.split(',')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '') + ')';
+    const fw = new RegExp('^you may cast (an?|any number of) (?:([a-z]+(?:, [a-z]+)*,? (?:or|and/or) [a-z]+|[a-z]+) )?spells? from among cards exiled with ' + ref + ' without paying (?:its|their) mana costs?$').exec(w);
+    const TY = ['artifact', 'creature', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle'];
+    const tys = fw && fw[2] ? fw[2].split(/,? (?:or|and\/or) |, /) : null;
+    if (fw && from === 'exile' && !e.duration && !/\b(?:until end of turn|this turn)\b[^.]*\bfrom among cards exiled with\b/.test(at) && (!tys || tys.every(x => TY.includes(x)))) { rd.form = 'cast_now'; rd.pool = 'exiled_with'; rd.free = true; rd.max = fw[1] === 'any number of' ? Infinity : 1; rd.types = tys; return; } }
   // T248: "Until end of turn, you may play cards exiled with Urianger Augurelt" (its own name): lands too (rd.lands)
   const nmW = lc((def && def.name) || '').split(' // ')[0];
   const ownPlay = from === 'exile' && nmW && (w === 'until end of turn, you may play cards exiled with ' + nmW || w === 'until end of turn, you may play cards exiled with this creature');

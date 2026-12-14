@@ -10055,6 +10055,13 @@ function castNow(g, e, ctx, rd, ff) {
       // spell" (Summon: Esper Valigarmanda): one card of those types exiled with the source (in any player's exile), now, paid
       const cands = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === ctx.src && !o.def.isLand && (!rd.types || rd.types.some(t => o.def.types.has(t))) && F.matches(h, ff, o, ctx.src)));
       if (!cands.length) return false;
+      // T252: "… spell from among cards exiled with <this> without paying its mana cost" (Jeleva, Forger's Foundry): free, up to rd.max
+      if (rd.free) {
+        const ps = cands.map(o => (o.home && o.home !== g ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
+        const k = castFreeNow(g, ps, rd.max || 1);
+        for (const p of ps) if (!cands.includes(p) && p.zone === 'exile' && g.you.exile.includes(p)) g.you.exile.splice(g.you.exile.indexOf(p), 1);
+        return k > 0;
+      }
       const ok = cands.filter(o => g.pilot.priority(g, o) > 0).sort((a, b) => b.def.mv - a.def.mv);
       const pick = g.pilot.chooseAnyTarget && g.table ? (g.pilot.chooseCards(g, cands, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a card to cast`) || [])[0] : ok[0];
       if (!pick || !cands.includes(pick)) return false;
