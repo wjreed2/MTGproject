@@ -2112,6 +2112,7 @@ function evalRd(g, rd, ctx, src) {
       return rd.parity ? (n % 2 === 0) === (rd.parity === 'even') : CMP[rd.cmp](n, rd.n);
     }
     // ---- P33b
+    case 'first_spell_game': return !(g.you.spellsThisGame > 0);   // T225: no spell of yours cast yet this game (asked before this one is cast)
     case 'opp_searched': { const now = g.table ? g.table.turnId() : g.turnKey; return g.livingOpps().some(p => p.game && p.game.searchedTurn === now); }   // T214
     case 'opp_control': { const opps = g.livingOpps().map(p => p.game).filter(Boolean); if (!opps.length) return !!rd.neg; const rs = opps.map(h => controlClause(h, rd.clause, null)); const r = rs.some(r => r === true) ? true : rs.some(r => r == null) ? undefined : false; return r == null ? r : rd.neg ? !r : r; }
     case 'hand_most': { const opps = g.livingOpps().map(p => p.game).filter(Boolean); return opps.every(h => g.you.hand.length > h.you.hand.length); }

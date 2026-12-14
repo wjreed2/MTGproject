@@ -82,6 +82,9 @@ function classify(e, rd, w0, at, a, def) {
   let w = w0, m0;
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // T225: the transmute ability's own reveal step, filed with no words beside its search (Perplex): the search reveals what it
+  // finds (read/search_library.js reads the keyword's reminder)
+  if (!w && /^transmute\b/.test(lc(at)) && listOf(a && a.effects, []).some(x => x !== e && x.op === 'search_library')) { const k = require('./keyword').kw(def, 'transmute'); if (k && !k.unread) return set('by', { by: 'search' }); }
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:then|and|if you do),? /, '').replace(/^then /, '');
   // T175: "Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card

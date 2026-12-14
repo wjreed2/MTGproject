@@ -657,7 +657,7 @@ function copyStackSpell(g, item, n, why, opts) {
       if (!d.isPermanent) {
         const newT = aim ? 'forced' : i >= n - twin && twin ? 'may' : (opts.newTargets || 'may');
         copyTargets(g, item, cctx, d.statics.flatMap(rec => rec.a.effects || []), newT, spread, isCounter);
-        if (aim && cctx.picked) for (const [k, xs] of cctx.picked) if (xs.length === 1 && !xs[0].kind && xs[0] !== aim && legalTarget(g, aim, cctx)) cctx.picked.set(k, [aim]);   // "each copy targets a different one of those creatures"
+        if (aim && cctx.picked) for (const [k, xs] of cctx.picked) if (xs.length === 1 && !xs[0].kind && xs[0] !== aim && legalTarget(g, aim, cctx)) { cctx.picked.set(k, [aim]); const ap = cctx.anyPick && cctx.anyPick.get(k); if (ap && ap.obj === xs[0]) cctx.anyPick.set(k, Object.assign({}, ap, { obj: aim })); }   // "each copy targets a different one of those creatures" (T225: an 'any target' pick too, Mirrorwing Dragon)
         for (const x of g.aimedBy(cctx)) spread.add(x);
         // the copy's own creature targets, as the original's were recorded ("… attached to it": roles.js)
         if (ic.aimed) cctx.aimed = g.aimedBy(cctx).filter(o => o && !isPlayerAim(o));
@@ -6075,9 +6075,10 @@ const OPS = {
     else if (rd.n.k === 'tempted') n = 1 + (ctx.tempted || 0);   // T66
     else if (rd.n.k === 'storm_before') n = Math.max(0, (g.you.instSorcSpellsThisTurn || 1) - 1);
     else if (rd.n.k === 'per_creature') {
-      // one copy for each other creature you control the spell could target, each copy aimed at a different one
+      // one copy for each other creature you control the spell could target, each copy aimed at a different one (T225: the
+      // copier's creatures: Mirrorwing Dragon's caster)
       const it = items[0];
-      aims = g.bf.filter(o => o !== ctx.src && g.isCreature(o) && legalTarget(g, o, Object.assign({}, it.ctx || {}, { pickMoves: null }))).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
+      aims = cp.bf.filter(o => o !== ctx.src && cp.isCreature(o) && legalTarget(cp, o, Object.assign({}, it.ctx || {}, { pickMoves: null }))).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
       n = aims.length;
     } else n = rd.n.of === 'x' ? Math.max(0, ctx.x || 0) : F.quantity(g, e.n, ctx, 1);
     if (!n) return false;

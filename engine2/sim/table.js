@@ -457,7 +457,8 @@ class Table {
     if (!og || og.eliminated) return false;
     if (act.act === 'discard' && og.you.hand.length < act.n) { viewer.note(`    ${og.name} has no card to discard`); return false; }
     const yes = og.pilot.chooseUnlessAct ? og.pilot.chooseUnlessAct(og, act, info) : true;
-    if (!yes) { viewer.note(`    ${og.name} does not ${act.act === 'discard' ? 'discard' : 'exile their graveyard'}`); return false; }
+    if (!yes) { viewer.note(`    ${og.name} does not ${act.act === 'discard' ? 'discard' : act.act === 'discard_hand' ? 'discard their hand' : 'exile their graveyard'}`); return false; }
+    if (act.act === 'discard_hand') { for (const o of og.you.hand.slice()) og.discard(o); og.flush && og.flush(); viewer.note(`    ${og.name} discards their hand instead`); return true; }   // T225: Perplex
     if (act.act === 'discard') { const picks = og.pilot.chooseDiscard(og, act.n).filter(o => og.you.hand.includes(o)).slice(0, act.n); if (picks.length < act.n) return false; for (const o of picks) og.discard(o); }
     else { for (const o of og.you.graveyard.slice()) og.move(o, 'exile'); og.dirty(); }
     og.flush && og.flush();

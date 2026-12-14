@@ -246,7 +246,8 @@ function classify(e, rd, w, at, def, a) {
   }
   // T20: "If you don't put the card onto the battlefield, put it into your hand" (Scholar of New Horizons): the searched /
   // revealed card still in the library goes to its owner's hand (the branch's "if you don't" is the step before's: ctx.prevDid)
-  if (from === 'library' && to === 'hand' && !w && /\bif you don'?t put (?:the|that) card onto the battlefield, put it into your hand\b/.test(at)) { rd.form = 'put'; rd.pool = 'revealed_hand'; return; }
+  // (T225: the data may keep the words "put it into your hand" on it: Parcelbeast)
+  if (from === 'library' && to === 'hand' && (!w || /^put (?:it|that card) into your hand$/.test(w)) && /\bif you don'?t put (?:the|that) card onto the battlefield, put it into your hand\b/.test(at)) { rd.form = 'put'; rd.pool = 'revealed_hand'; return; }
   if (from === 'library' && to === 'battlefield') {
     rd.form = 'put'; rd.pool = 'revealed'; rd.tapped = /\bonto the battlefield tapped\b/.test(w);
     rd.hits = /^put (?:those cards|them) onto the battlefield\b/.test(w);
@@ -598,6 +599,10 @@ function staticOf(w, at, dt) {
   const t = w || at;
   let m;
   { const of = onceFree(at); if (of) return of; }
+  // T225: "Once during each of your turns, you may cast a spell from your hand by paying life equal to its mana value rather than
+  // paying its mana cost" (Access Maze): once in each of your turns, for life (Game#castFromOptions zone 'hand', st.life)
+  if (/^once during each of your turns, you may cast a spell from your hand by paying life equal to its mana value rather than paying its mana cost\.?$/.test(String(at || '').trim()) && (!w || /^once during each of your turns, you may cast a spell from your hand by paying life equal to its mana value rather than paying its mana cost\.?$/.test(w)))
+    return { kind: 'cast_from', zone: 'hand', once: true, yourTurn: true, life: true, words: null };
   if (/^you may play lands from your graveyard\.?$/.test(t)) return { kind: 'lands_from_graveyard' };
   // T214: "During your turn, you may play cards from your graveyard" (Hades, Sorcerer of Eld), "You may play lands and cast spells
   // from your graveyard": any number, lands and spells (Game#gyLands gyLandPerms, castFromOptions)
@@ -662,6 +667,12 @@ function staticOf(w, at, dt) {
   }
   if (/once during each of your turns, you may play a land or cast a permanent spell from among cards in your graveyard that were put there from your library this turn/.test(at + ' ' + t))
     return { kind: 'cast_from', zone: 'graveyard', once: true, yourTurn: true, lands: true, landsOwn: true, words: ['permanent'], milled: true };
+  // T225: "Once during each of your turns, you may cast a [<kind>] spell from among cards in your graveyard that were milled this
+  // turn" (Raul) / "that were put there from anywhere other than the battlefield this turn" (Banon): st.milled 'mill' (Game#mill
+  // marks the card) / 'nonbf' (Game#move marks a card that reached the graveyard from any zone but the battlefield)
+  if ((m = /^(once during each of your turns, )?you may cast an? (?:([a-z]+) )?spell from among cards in your graveyard that were (milled|put there from anywhere other than the battlefield) this turn\.?$/.exec(at.replace(/^[^—]*— /, '')))
+    && (!m[2] || ['creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'permanent', 'noncreature'].includes(m[2])))
+    return { kind: 'cast_from', zone: 'graveyard', once: !!m[1], yourTurn: !!m[1], words: m[2] ? [m[2]] : null, milled: m[3] === 'milled' ? 'mill' : 'nonbf' };
   if (/cast a permanent spell of each permanent type from your graveyard/.test(at + ' ' + t)) return { kind: 'cast_from', zone: 'graveyard', perType: true, yourTurn: true, lands: true, words: ['permanent'] };
   // "Once during each of your turns, you may cast an instant or sorcery spell from your graveyard" (Kess), "an Aura or
   // Equipment spell" (Danitha), "a permanent spell with mana value 2 or less" (Lurrus)
@@ -675,6 +686,10 @@ function staticOf(w, at, dt) {
   // borrows it, Game#exilePlayable)
   if ((m = /^(during your turn, )?you may play cards you don'?t own with ([a-z]+) counters on them from exile(, and mana of any type can be spent to cast those spells)?\.?$/.exec(at.split(/\.(?: |$)/)[0] + '.')) && t === (m[0].replace(/^during your turn, /, '').replace(/\.$/, '')))
     return { kind: 'cast_from', zone: 'exile_counter', counter: m[2], notOwn: true, yourTurn: !!m[1], lands: true, words: null, anyMana: !!m[3] };
+  // T225: "You may play lands and cast spells from among cards you own in exile with croak counters on them" (Grolnok): the
+  // Tinybones form for the player's own cards (st.ownOnly; Game#exilePlayable)
+  if ((m = /^you may play lands and cast spells from among cards you own in exile with ([a-z]+) counters on them\.?$/.exec(at.split(/\.(?: |$)/)[0] + '.')) && (!t || t.replace(/\.$/, '') === m[0].replace(/\.$/, '')))
+    return { kind: 'cast_from', zone: 'exile_counter', counter: m[1], notOwn: false, ownOnly: true, yourTurn: false, lands: true, words: null, anyMana: false };
   // "You may play lands and cast spells from among cards exiled with this creature" (Nightveil Specter), "you may play cards
   // exiled with Valgavoth" (during your turn), "and you may spend mana as though it were mana of any color to cast those spells"
   // P15c: "If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost" (Valgavoth): `life`
@@ -689,6 +704,14 @@ function staticOf(w, at, dt) {
   const LOOK_HEAD = /^you may look at (?:the )?cards exiled with (this [a-z]+|~), and you may play lands and cast spells from among those cards\.?$/;
   if (LOOK_HEAD.test(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.') && (!t || /^you may play lands and cast spells from among those cards\.?$/.test(t) || LOOK_HEAD.test(t)))
     return { kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: true, words: null, anyMana: false, life: false };
+  // T225: "You may cast <subtype> creature spells from among cards you own exiled with this creature[. If you cast a spell this way,
+  // that creature enters with a finality counter on it.]" (Intrepid Paleontologist): only its owner's cards (st.ownOnly), both
+  // words (the subtype and st.also), castRider's rider (Game#exilePlayable stamps it)
+  if ((m = /^you may cast ([a-z]+) (creature|artifact) spells from among cards you own exiled with (?:this [a-z]+|~)\.?$/.exec(at2.split(/\.(?: |$)/)[0] + '.')) && (!t || t.replace(/\.$/, '') === m[0].replace(/\.$/, ''))) {
+    const rider = castRider(dt, [m[2]]);
+    if (!rider || rider.entersTapped) return null;
+    return Object.assign({ kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: false, words: [m[1]], also: m[2], ownOnly: true, anyMana: false, life: false }, rider);
+  }
   if ((m = /^(during your turn, )?(?:(if|as long as) ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
     && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(m[3] ? at2.replace(m[2] + ' ' + m[3] + ',', '') : at2)) {
     let when = null;

@@ -698,7 +698,8 @@ const READ_TAIL = [
   // Pouncer): some opponent's permanents, counted as "you control …" is for yours
   // T22: "If an opponent controls a Forest and you control an Island" (Submerge): both halves, each read on its own
   [/^if (an opponent controls [a-z ]+?) and (you control [a-z ]+)$/, m => { const a = readText('if ' + m[1]), b = readText('if ' + m[2]); return a.k === 'text' || b.k === 'text' ? null : { k: 'and', parts: [a, b] }; }],
-  [/^if an opponent searched their library this turn$/, () => ({ k: 'opp_searched' })],   // T214 (Archive Trap): Game searchedTurn, set as a player searches their own library
+  [/^if an opponent searched their library this turn$/, () => ({ k: 'opp_searched' })],
+  [/^if this spell is the first spell you'?ve cast this game$/, () => ({ k: 'first_spell_game' })],   // T225 (Once Upon a Time): asked as it is cast (Game#castable free_condition), before Game#cast counts it   // T214 (Archive Trap): Game searchedTurn, set as a player searches their own library
   [/^(?:if|as long as) an opponent controls (.+)$/, m => (/\bthat\b|same name|for each|more .* than|\byou\b/.test(m[1]) ? null : { k: 'opp_control', clause: m[1] })],   // ("as long as": Black Scarab)
   [/^(?:if|as long as) no opponent controls (.+)$/, m => (/\bthat\b|same name|for each|more .* than|\byou\b/.test(m[1]) ? null : { k: 'opp_control', clause: m[1], neg: true })],   // Kavu Runner, Skittish Kavu
   [/^(?:if|as long as) you have more cards in (?:your )?hand than each opponent$/, () => ({ k: 'hand_most' })],   // Descendant of Kiyomaro, Secretkeeper

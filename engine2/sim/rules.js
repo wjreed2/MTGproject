@@ -228,6 +228,11 @@ function classifyStatic(rec, e) {
   if ((e.op === 'put_counter' || e.op === 'branch') && /^(?:if you cast an? (?:[a-z]+ )?spell this way, )?that [a-z]+(?: [a-z]+)? enters with an? (?:additional )?(?:finality|\+1\/\+1|shield) counter on it\.?$/i.test(String(e.text || '').trim())
     && (e.op === 'put_counter' || (e.sub || e.then ? [].concat(e.sub || [], e.then || []).every(y => y && y.op === 'put_counter') : true))
     && (a.effects || []).some(y => y && y.op === 'play_from_zone' && ((require('./read/play_from_zone').read(y, a, null) || {}).st || {}).castCounters)) return { kind: 'moot' };
+  // T225: the same rider filed as a branch with no words of its own, only its condition "If you cast a spell this way" and a
+  // put_counter under it (Intrepid Paleontologist): the permission's st.castCounters does it
+  if (e.op === 'branch' && !String(e.text || '').trim() && /^if you cast an? (?:[a-z]+ )?spell this way\.?$/i.test(String((e.condition && e.condition.text) || '').trim())
+    && [].concat(e.sub || [], e.then || []).length && [].concat(e.sub || [], e.then || []).every(y => y && y.op === 'put_counter') && !e.else
+    && (a.effects || []).some(y => y && y.op === 'play_from_zone' && ((require('./read/play_from_zone').read(y, a, null) || {}).st || {}).castCounters)) return { kind: 'moot' };
   // P15: a standing permission, read once by read/play_from_zone.js (rd.st); this only turns its words into tests
   // T177: a standing permission the data filed as modes (One with the Multiverse: read/modal.js form 'by', rd.st)
   const mst = e.op === 'modal' ? (() => { try { const r = require('./read/modal').read(e, a, null); return r && r.form === 'by' && r.by === 'play_from_zone' ? r.st : null; } catch (_) { return null; } })() : null;
@@ -247,7 +252,7 @@ function classifyStatic(rec, e) {
     const mvOk = d => (st.mvMax == null || (d.mv || 0) <= st.mvMax) && (!st.mvCmp || cmp(d.mv || 0, st.mvCmp)) && (!st.powCmp || (d.basePower != null && cmp(d.basePower, st.powCmp))) && (!st.kws || st.kws.some(k => d.keywords && d.keywords.has(k)))
       && (!st.also || d.types.has(st.also)) && (st.ptMax == null || (d.basePower != null && d.basePower <= st.ptMax) || (d.baseToughness != null && d.baseToughness <= st.ptMax));   // T130: "an artifact creature spell" (both), "with power or toughness N or less" (Leonardo)
     // P15b: "of the chosen type" (Realmwalker): the source's chosen creature type (a changeling is every type)
-    const objTest = st.milled ? (o, g) => o.fromLibKey === g.turnKey : st.landSub ? o => o.def.subLc.includes(st.landSub) : st.chosen ? (o, g, src) => { const t = src && src.chosenType; return !!t && (o.def.subLc.includes(String(t).toLowerCase()) || !!o.def.changeling); } : null;
+    const objTest = st.milled === 'mill' ? (o, g) => o.milledKey === g.turnKey : st.milled === 'nonbf' ? (o, g) => o.gyNonBfKey === g.turnKey : st.milled ? (o, g) => o.fromLibKey === g.turnKey : st.landSub ? o => o.def.subLc.includes(st.landSub) : st.chosen ? (o, g, src) => { const t = src && src.chosenType; return !!t && (o.def.subLc.includes(String(t).toLowerCase()) || !!o.def.changeling); } : null;
     const landTest = st.landWords ? d => st.landWords.every(w => w === 'historic' ? hist(d) : w === 'snow' ? !!(d.supertypes && d.supertypes.has('snow')) : d.subLc.includes(w)) : null;
     return Object.assign({}, st, { test: d => (!words || words.length > 0) && typeTest(d) && mvOk(d), objTest, landTest }, gainRec ? { gainRec } : {});
   }
