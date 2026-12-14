@@ -444,8 +444,8 @@ function readAbility(a, def) {
       // engine picks (n_targets, one chooser): read as that target; a choice it does not pick ("for each player, choose …",
       // "any number of"): not read (Kitesail Larcenist turned itself into a Treasure)
       if (r.scope.k === 'it' && r.dur.k !== 'static' && e.target && e.target.object && /\btarget\b/i.test(a.text || '')) {
-        const top = a.effects || [], at = top.indexOf(e), before = at < 0 ? [] : top.slice(0, at);
-        if (!before.length) {
+        // (the first top-level step only: an effect nested in a reflexive / branch step has that step's words before it)
+        if ((a.effects || []).indexOf(e) === 0) {
           if (!e.target.n_targets || e.target.who === 'each_player') { firstWords = firstWords || c; used.delete(idx); continue; }
           r.scope = { k: 'target', filter: e.target.object, n: e.target.n_targets, upTo: !!e.target.up_to, other: !!e.target.object.other };
         }
