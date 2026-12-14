@@ -75,6 +75,9 @@ function readWords(s, def, a) {
     if (host !== 'target' && host !== 'self' && !(a && a.kind === 'triggered') && !spellIt) return null;   // (a spell's "it" is a chosen object no field holds: Armed and Armored)
     return Object.assign({ form: 'any_to', wKinds: m[2].replace(/s\b/g, '').split(' and '), host, kind: m[3] ? m[3].replace(/ /g, '_') : 'creature', whose: m[4] ? 'you' : 'any', may }, m[1] === 'all' ? { all: true } : {}, spellIt ? { spellIt: true } : {});
   }
+  // T314: "attach all Equipment on the battlefield to it" (Vulshok Battlemaster): every Equipment of every player that can go
+  // there, nobody chooses; control does not change (701.3). any_to with all + wAny (the wearers of every seat)
+  if ((m = /^attach all (equipment|auras) on the battlefield to (it|~|this creature)$/.exec(s)) && a && a.kind === 'triggered') return { form: 'any_to', wKinds: [m[1].replace(/s$/, '')], host: m[2] === 'it' ? 'it' : 'self', kind: 'creature', whose: 'any', may, all: true, wAny: true };
   // P25c, the general form of it: the wearers are targets ("[up to one | any number of] target Equipment / Aura / Aura or
   // Equipment [you control]"), the host a target ("target [attacking] creature [you control]") or named ("it", "that
   // creature", "~", "this creature", "her") (Codsworth, Magnetic Theft, Aura Finesse, Raubahn, Weapons Vendor, Amy Rose,
@@ -118,6 +121,12 @@ function readWords(s, def, a) {
   // T220: "… attached to a creature you control" split off a return that reads it (read/reanimate.js rd.attachedTo; One Last Job)
   if (/^attached to a creature you control$/.test(s) && a && reRider(a, 'a creature you control', def)) return { form: 'role', may: false };
   if (/^attached to that creature$/.test(s) && a && /\bto the battlefield attached to that creature\b/.test(lc(a.text)) && (a.effects || []).some(x => x && x.op === 'reanimate' && /attached to that creature/i.test(x.text || ''))) return { form: 'role', may: false };
+  // T314: "attach this Aura / Equipment to a creature you control" (Breath of Fury): the card itself, onto a creature its
+  // controller chooses as it resolves (no target, 701.3)
+  if (/^attach this (?:aura|equipment) to a creature you control$/.test(s) && self) return { form: 'made_to_yours', wearer: 'self', may };
+  // T314: "… then create a … token and attach that Equipment to it" (Grip of Phyresis): the Equipment the ability targeted
+  // before (ctx.picked), onto the object the ability just made (ctx.last); neither is a new target
+  if (/^attach that (?:equipment|aura) to (?:it|the token|that token)$/.test(s) && !self && a && (a.effects || []).some(x => x && x.target && x.target.n_targets && x.op !== 'attach')) return { form: 'host', wearer: 'picked', host: 'it', may };
   // T11: "attach it to a creature you control" (Stonehewer Giant, Inventory Management): what the ability just put, onto a
   // creature its controller chooses as it resolves (no target, 701.3)
   if (/^(?:you may )?attach it to a creature you control$/.test(s) && !self) return { form: 'made_to_yours', wearer: 'made', may: may || /^you may\b/.test(s) };
