@@ -22,6 +22,9 @@
 //                (Overseer of Vault 76): exactly three, split as the person chooses; fewer in all or declined: nothing, no reflexive
 //   susp_own     read/remove_counter.js: "choose a suspended card you own and remove that many time counters from it" (Amy Pond):
 //                the person chooses; the last counter off casts it (702.62a)
+//   among_any    read/remove_counter.js: "Remove any number of counters from among permanents on the battlefield. You draw cards
+//                and lose life equal to the number of counters removed this way." (Eventide's Shadow): the person chooses which and
+//                how many; the AI takes opponents' good counters, keeping a life margin
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
 const cards = require(path.join(__dirname, 'fixtures/parts/t322-cards.json')).cards;
@@ -240,6 +243,39 @@ row('Amy Pond (the person): the last time counter off Rift Bolt: it is cast free
   H.turn('me', { attack: [['me:Amy Pond', 'op']] });
   check('Rift Bolt was cast (now in the graveyard), Ancestral Vision still suspended', H.z('me', 'graveyard').includes('Rift Bolt') && H.log(/Rift Bolt/).some(l => /cast Rift Bolt without paying/.test(l)) && g.suspendedNow(g.you.exile.find(o => o.def.name === 'Ancestral Vision')), [H.z('me', 'graveyard'), H.log(/Rift Bolt/)]);
   amyGaps(H);
+});
+
+row('Eventide\'s Shadow (the person): removes 2 from op\'s Hill Giant and 1 from op2\'s Shivan Dragon: draws 3, loses 3', () => {
+  const H = mk({ me: ['Eventide\'s Shadow', 'Gray Ogre'], op: ['Hill Giant'], op2: ['Shivan Dragon'] }, { cards });
+  check('reading: no words part', words(H, 'Eventide\'s Shadow').length === 0, words(H, 'Eventide\'s Shadow'));
+  H.put('me:Gray Ogre'); H.put('op:Hill Giant'); H.put('op2:Shivan Dragon');
+  H.ref('me:Gray Ogre').o.counters = { '+1/+1': 2 }; H.ref('op:Hill Giant').o.counters = { '+1/+1': 3 }; H.ref('op2:Shivan Dragon').o.counters = { '+1/+1': 2 };
+  H.ans.cards = ['Hill Giant', 'Shivan Dragon']; H.ans.remove_counters = { seq: [2, 1] };
+  const hand0 = H.G('me').you.hand.length;
+  H.cast('me:Eventide\'s Shadow');
+  check('the person chose the permanents and how many', H.asked.filter(q => /^remove_counters: Eventide's Shadow: remove how many \+1\/\+1 counters from (Hill Giant|Shivan Dragon)/.test(q)).length === 2, H.asked);
+  check('Hill Giant 1 left, Shivan Dragon 1 left, Gray Ogre 2 kept', H.ctr('op:Hill Giant') === 1 && H.ctr('op2:Shivan Dragon') === 1 && H.ctr('me:Gray Ogre') === 2, [H.ctr('op:Hill Giant'), H.ctr('op2:Shivan Dragon'), H.ctr('me:Gray Ogre')]);
+  check('WHO: its caster drew 3 and lost 3; the opponents nothing', H.G('me').you.hand.length - hand0 === 3 && H.life() === 'me=37 op=40 op2=40', [H.G('me').you.hand.length - hand0, H.life()]);
+  noGap(H);
+});
+
+row('Eventide\'s Shadow (AI): takes every good counter off the opponents, none of its own +1/+1 counters; draws and loses that many', () => {
+  const H = mk({ me: ['Eventide\'s Shadow', 'Gray Ogre'], op: ['Hill Giant'], op2: ['Shivan Dragon'] }, { cards, ai: true });
+  H.put('me:Gray Ogre'); H.put('op:Hill Giant'); H.put('op2:Shivan Dragon');
+  H.ref('me:Gray Ogre').o.counters = { '+1/+1': 2 }; H.ref('op:Hill Giant').o.counters = { '+1/+1': 3 }; H.ref('op2:Shivan Dragon').o.counters = { '+1/+1': 2 };
+  const hand0 = H.G('me').you.hand.length;
+  H.cast('me:Eventide\'s Shadow');
+  check('5 removed from the opponents, its own kept', H.ctr('op:Hill Giant') === 0 && H.ctr('op2:Shivan Dragon') === 0 && H.ctr('me:Gray Ogre') === 2, [H.ctr('op:Hill Giant'), H.ctr('op2:Shivan Dragon'), H.ctr('me:Gray Ogre')]);
+  check('drew 5, lost 5', H.G('me').you.hand.length - hand0 === 5 && H.life() === 'me=35 op=40 op2=40', [H.G('me').you.hand.length - hand0, H.life()]);
+  noGap(H);
+});
+
+row('Eventide\'s Shadow (AI) at 12 life: removes at most 2 (a 10-life margin)', () => {
+  const H = mk({ me: ['Eventide\'s Shadow'], op: ['Hill Giant'], op2: ['Shivan Dragon'] }, { cards, ai: true });
+  H.put('op:Hill Giant'); H.ref('op:Hill Giant').o.counters = { '+1/+1': 3 }; H.G('me').you.life = 12;
+  H.cast('me:Eventide\'s Shadow');
+  check('2 removed, 10 life', H.ctr('op:Hill Giant') === 1 && H.G('me').you.life === 10, [H.ctr('op:Hill Giant'), H.G('me').you.life]);
+  noGap(H);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

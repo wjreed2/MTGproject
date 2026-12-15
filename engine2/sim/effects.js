@@ -4838,6 +4838,26 @@ const OPS = {
       pc.energy = have - n; g.note(`    pays ${n} energy`); g.dirty();
       return true;
     }
+    // T322 (read/remove_counter.js 'among_any', Eventide's Shadow): any number of counters of any kinds from any permanents: which
+    // permanents (pilot.chooseUpTo), then how many of each kind (pilot.chooseCountersToRemove; the person is asked per kind). The
+    // AI keeps a life margin (what follows costs it that much life), the person is not limited.
+    if (rd.from === 'among_any') {
+      if (ctx.announcing) return false;
+      ctx.removedCounters = 0;
+      const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => (o.home || h) === h)).filter(o => !o.phasedOut && Object.values(o.counters || {}).some(k => k > 0));
+      if (!all.length) { g.note('    no permanent has a counter'); return false; }
+      let left = g.isHuman ? all.reduce((t, o) => t + Object.values(o.counters).reduce((a, k) => a + Math.max(0, k), 0), 0) : Math.max(0, g.you.life - 10);
+      const ch = ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, all, all.length) : []) || []).filter(o => all.includes(o));
+      for (const o of ch) {
+        if (left <= 0) break;
+        const plan = (g.pilot.chooseCountersToRemove ? g.pilot.chooseCountersToRemove(g, o, left, true, ctx.src) : []) || [];
+        const done = [];
+        for (const [k, c] of plan) { const m = Math.min(c, left, (o.counters || {})[k] || 0); if (m > 0) { (o.home || g).addCounter(o, k, -m); done.push(m + ' ' + k); left -= m; ctx.removedCounters += m; } }
+        if (done.length) g.note(`    removes ${done.join(', ')} counter${done.length > 1 || !/^1 /.test(done[0]) ? 's' : ''} from ${o.def.name}`);
+      }
+      if (!ctx.removedCounters) g.note('    removes no counters');
+      return ctx.removedCounters > 0;
+    }
     // T322 (read/remove_counter.js 'suspended_own', Amy Pond): one of its controller's suspended cards, chosen as it resolves
     if (rd.from === 'suspended_own') {
       if (ctx.announcing) return false;
