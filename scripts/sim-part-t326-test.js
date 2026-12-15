@@ -622,5 +622,19 @@ for (const ai of [true, false]) row(`Mind Stone (2): Bonesplitter put, Forest to
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Urge to Feed: target creature gets -3/-3; you may tap any number of untapped Vampire creatures you control; a +1/+1 counter on each of those");
+for (const ai of [true, false]) row(`two Vampires tapped and countered, Grizzly Bears (not a Vampire) not, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Urge to Feed', 'Vampire Nighthawk', 'Child of Night', 'Grizzly Bears'], op: ['Gray Ogre'], op2: [] }, { ai, cards });
+  const vn = H.put('me:Vampire Nighthawk'), cn = H.put('me:Child of Night'), gb = H.put('me:Grizzly Bears'), og = H.put('op:Gray Ogre'), g = H.G('me');
+  g.phase = 'main2';
+  if (!ai) { H.ans.targets = 'Gray Ogre'; H.ans.may = true; H.ans.cards = ['Vampire Nighthawk', 'Child of Night']; }
+  H.cast('me:Urge to Feed', { aim: 'op:Gray Ogre', keepTurn: true });
+  const c = x => ((x.counters || {})['+1/+1'] || 0);
+  check('Gray Ogre dies', og.zone === 'graveyard', [og.zone, H.log(/Urge|Ogre/i, 4)]);
+  check('both Vampires tapped with a +1/+1 counter', vn.tapped && cn.tapped && c(vn) === 1 && c(cn) === 1, [vn.tapped, cn.tapped, c(vn), c(cn), H.log(/Urge|tap|counter/i, 8), H.asked]);
+  check('Grizzly Bears untouched', !gb.tapped && c(gb) === 0, [gb.tapped, c(gb)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
