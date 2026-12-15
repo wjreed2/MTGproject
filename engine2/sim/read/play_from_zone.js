@@ -587,7 +587,10 @@ function classify(e, rd, w, at, def, a) {
       rd.oppChooses = /an opponent chooses a nonland card exiled this way/.test(at);
       rd.copyAfter = /\bcast (the|that) cop(y|ies)\b/.test(at);
       rd.dur = durOf(w, '', e);   // "Until end of turn, you may cast that card without paying" (Urza): a free permission
-      if (rd.dur) { rd.form = 'permit'; rd.free = true; }
+      if (rd.dur) { rd.form = 'permit'; rd.free = true;
+        // T326 (Narset, Enlightened Master): "you may cast noncreature spells from among those cards": the type words (they were dropped)
+        const tw = /\bcast (non)?(artifact|creature|enchantment|instant|sorcery|planeswalker|battle) spells\b/.exec(w);
+        if (tw) { if (tw[1]) rd.notTypes = [tw[2]]; else rd.types = [tw[2]]; } }
       // P15d: "… any number of spells with mana value X or less from among them …": X of this spell (Villainous Wealth), or
       // "where X is the amount of damage dealt" (Kotis: the trigger's damage)
       if (rd.form === 'cast_now' && /^you may cast (?:any number of spells|an? spell) with mana value x or less from among them without paying (?:its|their) mana costs?$/.test(w)) {

@@ -3681,7 +3681,18 @@ const OPS = {
       : rd.vs === 'token' ? all().filter(o => o.isToken)
       : rd.vs === 'other' ? all().filter(o => o !== ref) : all()).filter(canAim);
     const lethal = o => !!ref && (ref.home || g).chars(ref).keywords.has('deathtouch') ? pw(ref) > 0 : !!ref && (o.home || g).chars(o).toughness - o.damage <= pw(ref);
-    const picks = chosen(g, e, ctx, () => {
+    // T326 (read/fight.js 'random_player', Strax): a player chosen at random as it resolves, then the reflexive trigger's target:
+    // another creature that player controls (one must be chosen when there is one)
+    let rp = null;
+    if (rd.vs === 'random_player') {
+      if (ctx.announcing) return false;
+      const pls = [g].concat(g.livingOpps().map(p => p.game)); const P = pls[Math.floor(g.rng() * pls.length)];
+      g.note(`    ${P.name} is chosen at random`);
+      const c = P.bf.filter(o => isCr(o) && o !== ref && canAim(o));
+      rp = c.length ? (g.pilot.chooseEnemyTargets(g, c, 1, 'damage', () => c) || []).filter(o => c.includes(o)).slice(0, 1) : [];
+      if (!rp.length && c.length) rp = [c.slice().sort((x, y) => (P === g ? pw(x) - pw(y) : pw(y) - pw(x)))[0]];
+    }
+    const picks = rp || chosen(g, e, ctx, () => {
       const c = cands(), foe = c.filter(o => (o.home || g) !== g);
       let p = (g.pilot.chooseEnemyTargets(g, (g.isHuman ? c : foe.filter(lethal)), 1, 'damage', () => (g.isHuman ? c : foe.length ? foe : c)) || []).filter(o => c.includes(o)).slice(0, 1);
       if (!p.length && !rd.upTo && !rd.may && c.length && !g.isHuman) p = [(foe.length ? foe : c).slice().sort((a, b) => pw(a) - pw(b))[0]];
@@ -10044,6 +10055,7 @@ function peek(g, e, ctx) {
         if (rd.mayShuffle === 'that' && h !== g && g.pilot.chooseMay && g.pilot.chooseMay(g, { src: ctx.src }, 'have ' + h.name + ' shuffle their library')) h.shuffle(h.you.library);
       }
       ctx.revealed = rd.back ? null : all; ctx.last = all.slice(); ctx.revealNone = !all.length; ctx.revealedWay = all.slice();   // P35f
+      if (ctx.src && ctx.src.zone === 'stack' && !ctx.src.isCopy) ctx.src.castRevealedWay = { cards: all.slice(), moves: ctx.src.moves || 0 };   // T326 (Naya Soulbeast): its cast trigger's reveal, for "… revealed this way" as it enters
       if (rd.then && seats[0] === g) { pickLooked(g, e, rd.then, ctx); return true; }   // P45b: the pick in the same effect (Organ Hoarder)
       if (rd.whose !== 'you') ctx.revealOwner = seats[0] || null;
       if (rd.toHand && seats[0] === g && all[0]) { g.move(all[0], 'hand'); ctx.last = [all[0]]; ctx.revealed = null; ctx.revealMoved = true; }
@@ -11275,6 +11287,7 @@ function grant(g, o, rd, ctx, grp) {
   if (ctx) (ctx.granted = ctx.granted || []).push(o);   // T37: what this resolution let be played (read/cost.js by play_free)
   o.playVerb = rd.verb === 'cast' ? 'cast' : 'play';            // "you may cast that card": not a land
   o.playTypes = rd.types || null;                                // "an instant or sorcery spell from among them" (Chandra, Hope's Beacon)
+  o.playNotTypes = rd.notTypes || null;                          // T326: "noncreature spells from among those cards" (Narset, Enlightened Master)
   o.playColors = rd.colors || null;                              // P15e: "red spells from among them" (Chandra, Dressed to Kill)
   o.playWhile = rd.whileSrc && ctx.src ? { src: ctx.src, entry: ctx.src.bfEntries || 0 } : null;
   o.playWhen = rd.when ? { cond: rd.when, src: ctx.src || null } : null;   // T20: "during any turn you attacked with a token" (Neyali)

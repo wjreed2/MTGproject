@@ -3305,5 +3305,70 @@ row('a normal creature (Hill Giant) loses its counters as it dies', () => {
   check('no counters in the graveyard', !hg.counters, hg.counters);
 });
 
+console.log("Dodgy Jalopy: power = the greatest mana value among creatures you control; Scavenge {2}{G} (counters equal to this card's power)");
+row('in the graveyard with Craw Wurm (mana value 6) out: scavenge puts six +1/+1 counters on Memnite', () => {
+  const H = mk({ me: ['Dodgy Jalopy', 'Craw Wurm', 'Memnite'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Craw Wurm'); const mm = H.put('me:Memnite');
+  const dj = g.you.library.find(o => o.def.name === 'Dodgy Jalopy') || g.you.hand.find(o => o.def.name === 'Dodgy Jalopy'); g.move(dj, 'graveyard'); H.settle();
+  const rec = dj.def.gyAbilities[0]; check('a scavenge ability in the graveyard', !!rec);
+  if (!rec) return;
+  const was = H.t.active; H.t.active = g; for (const m of 'GGG') g.you.pool.push(m);
+  H.ans.target = 'Memnite'; const info = g.graveyardActivatable(dj, rec); check('activatable', !!info);
+  if (info) { g.activateFromGraveyard(dj, rec, info); H.settle(); }
+  g.you.pool.length = 0; H.t.active = was;
+  check('Dodgy Jalopy exiled', dj.zone === 'exile', dj.zone);
+  const n = Object.values(g.bf.filter(o => (o.counters || {})['+1/+1']).reduce((m, o) => (m[o.def.name] = o.counters['+1/+1'], m), {}));
+  check('six +1/+1 counters went on a creature', n.includes(6), g.bf.filter(o => o.counters).map(o => o.def.name + ' ' + JSON.stringify(o.counters)));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Strax, Sontaran Nurse: {2}, {T}, Sacrifice an artifact: choose a player at random; when you do, Strax fights another target creature that player controls');
+const straxRow = (label, r, check2) => row(label, () => {
+  const H = mk({ me: ['Strax, Sontaran Nurse', 'Memnite', 'Hill Giant'], op: ['Gray Ogre'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me'); const sx = H.put('me:Strax, Sontaran Nurse'); sx.sick = false; const mm = H.put('me:Memnite'), hg = H.put('me:Hill Giant'), go = H.put('op:Gray Ogre'), cw = H.put('op2:Craw Wurm'); H.settle();
+  g.rng = () => r;
+  const ok = H.activate('me:Strax, Sontaran Nurse', 0, { pool: 'CC' });
+  check('activated (Memnite sacrificed)', ok === true && mm.zone !== 'battlefield', [ok, mm.zone]);
+  check2(H, { g, sx, hg, go, cw });
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+straxRow('op is chosen: Strax (5/5) fights Gray Ogre, which dies; Strax gets a +1/+1 counter (Glory of Battle)', 0.4, (H, x) => {
+  check('Gray Ogre died', x.go.zone !== 'battlefield', x.go.zone);
+  check('Strax has a +1/+1 counter', ((x.sx.counters || {})['+1/+1'] || 0) === 1, x.sx.counters);
+  check("op2's Craw Wurm and my Hill Giant untouched", x.cw.damage === 0 && x.hg.zone === 'battlefield' && !x.hg.damage, [x.cw.damage, x.hg.damage]);
+});
+straxRow('I am chosen: Strax must fight my other creature (Hill Giant)', 0, (H, x) => {
+  check('Hill Giant died', x.hg.zone !== 'battlefield', x.hg.zone);
+  check("opponents' creatures untouched", x.go.zone === 'battlefield' && x.cw.zone === 'battlefield' && !x.go.damage && !x.cw.damage);
+});
+
+console.log('Naya Soulbeast: when you cast it, each player reveals the top card of their library; it enters with X +1/+1 counters, X the total mana value revealed');
+row('tops Hill Giant (4), Lightning Bolt (1), Craw Wurm (6): enters with 11 counters', () => {
+  const H = mk({ me: ['Naya Soulbeast', 'Hill Giant'], op: ['Lightning Bolt'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const top = (seat, n) => { const h = H.G(seat), L = h.you.library; let c = L.find(o => o.def.name === n); if (!c) { c = h.you.hand.find(o => o.def.name === n); h.move(c, 'library'); } const i = L.indexOf(c); L.splice(i, 1); L.unshift(c); };
+  top('me', 'Hill Giant'); top('op', 'Lightning Bolt'); top('op2', 'Craw Wurm');
+  const g = H.G('me');
+  H.cast('me:Naya Soulbeast', { pool: 'GGCCCCCC' });
+  const nb = g.bf.find(o => o.def.name === 'Naya Soulbeast');
+  check('on the battlefield', !!nb);
+  check('11 +1/+1 counters', nb && ((nb.counters || {})['+1/+1'] || 0) === 11, nb && nb.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Narset, Enlightened Master: whenever it attacks, exile the top four cards; until end of turn, cast noncreature spells from among them without paying their mana costs');
+row('tops Lightning Bolt, Hill Giant: in main 2 the Bolt may be cast free, Hill Giant (a creature) may not', () => {
+  const H = mk({ me: ['Narset, Enlightened Master', 'Lightning Bolt', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const nr = H.put('me:Narset, Enlightened Master'); nr.sick = false;
+  for (const o of g.bf.filter(o => o.def.isLand)) g.move(o, 'library');
+  const top = n => { const L = g.you.library; let c = L.find(o => o.def.name === n) || g.you.hand.find(o => o.def.name === n); if (c.zone !== 'library') g.move(c, 'library'); L.splice(L.indexOf(c), 1); L.unshift(c); return c; };
+  const hg = top('Hill Giant'), lb = top('Lightning Bolt'); top('Forest'); H.settle();   // (the Forest: the turn's draw)
+  let hgOk = null, lbOk = null; H.turn('me', { attack: [['me:Narset, Enlightened Master', 'op']], main2: () => { hgOk = g.exilePlayable(hg); lbOk = g.exilePlayable(lb); } });
+  check('both exiled by the attack trigger', lb.zone === 'exile' && hg.zone === 'exile', [lb.zone, hg.zone]);
+  check('Lightning Bolt castable from among them, free', !!lbOk && lb.playFree === true, [lbOk, lb.playFree]);
+  check('Hill Giant (a creature) is not', !hgOk, hgOk);
+  check('Hill Giant still in exile', hg.zone === 'exile', hg.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

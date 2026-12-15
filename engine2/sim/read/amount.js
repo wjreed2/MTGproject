@@ -359,6 +359,9 @@ function family(s) {
   // damage equal to the total mana value of those exiled cards"): the cards the exile before it moved (ctx.last), as they are now
   if (/^the total mana value of those exiled cards$/.test(s)) return { what: 'among', agg: 'total', stat: 'mv', among: 'lastThose', exiled: true, t22: true };
   if (/^the total mana value of those cards$/.test(s)) return { what: 'among', agg: 'total', stat: 'mv', among: 'milledThose', t22: true };
+  // T326 (Naya Soulbeast): 'the total mana value of all cards revealed this way': its cast trigger's reveal (ctx.revealedWay, or
+  // the one its spell kept: Game object castRevealedWay, as it enters)
+  if (/^the total mana value of all cards revealed this way$/.test(s)) return { what: 'among', agg: 'total', stat: 'mv', among: 'revealedWay', t22: true };
   if ((m = /^the (greatest|total) (power|toughness|mana value) among (creature )?cards put into your graveyard this way$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'gyWay', creature: !!m[3], t22: true };
   // T22: 'the mana value of that spell' (Ovika: "whenever you cast a noncreature spell"): the cast event's spell
   if ((m = /^the (mana value|power|toughness) of that spell$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'castSpell', t22: true };
