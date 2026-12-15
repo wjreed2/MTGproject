@@ -181,7 +181,10 @@ function walkAbility(effs, text, a, def, where) {
     // "and each player" right after "deals 1 damage to each creature without flying": the rest of that clause, not a later one
     // that says the same words (Breath of Darigaaz's kicked sentence)
     if (/^and /.test(own) && !/\bdeals?\b/.test(own) && lastCl && lastCl.words.includes(own.slice(4))) continue;
-    const i = cl.findIndex((c, k) => !used.has(k) && (own.includes(c.words.slice(0, 18)) || (c.subj + ' ' + c.words).includes(own.slice(0, 24)) || c.words.includes(own.replace(/^(?:and |then )/, '').slice(0, 18))));
+    // (a clause its words say in full first: Illuminate's "it deals X damage to that creature's controller" is not the
+    // earlier "deals X damage to target creature", though both begin "deals x damage to ")
+    const full = cl.findIndex((c, k) => !used.has(k) && c.words.length > 18 && own.includes(c.words));
+    const i = full >= 0 ? full : cl.findIndex((c, k) => !used.has(k) && (own.includes(c.words.slice(0, 18)) || (c.subj + ' ' + c.words).includes(own.slice(0, 24)) || c.words.includes(own.replace(/^(?:and |then )/, '').slice(0, 18))));
     if (i >= 0) { used.add(i); e._cl = cl[i]; }
     lastCl = i >= 0 ? cl[i] : null;
   }

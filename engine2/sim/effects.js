@@ -636,7 +636,7 @@ function stealSpell(g, it, newT) {
   else {
     real.zone = 'limbo';
     obj = g.newObj(real.frontDef || real.def, 'stack'); obj.def = card.def; obj.stolen = { from: owner, card: real, held: false };
-    for (const k of ['kicked', 'bargained', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'gift', 'giftTo', 'castFrom', 'frontDef', 'modePicks', 'addPaid']) if (card[k] !== undefined) obj[k] = card[k];
+    for (const k of ['kicked', 'kickedWith', 'liveKickedWith', 'bargained', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'gift', 'giftTo', 'castFrom', 'frontDef', 'modePicks', 'addPaid']) if (card[k] !== undefined) obj[k] = card[k];
   }
   c2.src = obj; c2.stealing = true;
   copyTargets(g, fake, c2, effs, newT === 'may' ? 'may' : 'keep', new Set(), isCounter);
@@ -678,7 +678,7 @@ function copyStackSpell(g, item, n, why, opts) {
   const isCounter = d.statics.some(r => (r.a.effects || []).some(e => e.op === 'counter_spell'));
   for (let i = 0; i < n && !g.over; i++) {
     const shadow = g.newObj(d, 'gone'); shadow.isCopy = true; shadow.copyOf = orig;   // (T289: spellGains `both`)
-    for (const k of ['kicked', 'bargained', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'gift', 'giftTo', 'addPaid']) shadow[k] = orig[k];
+    for (const k of ['kicked', 'kickedWith', 'liveKickedWith', 'bargained', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'gift', 'giftTo', 'addPaid']) shadow[k] = orig[k];
     const ic = item.ctx || {};
     const aim = opts.aims ? opts.aims[i] : null;
     const cctx = { src: shadow, x: ic.x, spell: true, want: aim || ic.want || null, aim: ic.aim || null };

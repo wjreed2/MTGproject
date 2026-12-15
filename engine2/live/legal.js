@@ -516,7 +516,7 @@ function legalActions(g, opts) {
     const base = cloneCost(info.cost); if (xMax && c.def.cost.x) base.generic = Math.max(0, base.generic - xMax * c.def.cost.x);
     const xZero = !xMax && !special && !fd && c.def && c.def.cost && c.def.cost.x;      // only X = 0 is affordable (a warp for {G})
     out.push({ id: 'cast:' + keyOf(c.obj) + ':' + c.mode, type: 'cast', card: card(c.obj), mode: c.mode, face: c.mode === 'back' || c.mode === 'command_back' || c.mode === 'disturb' ? 'back' : 'front', label: c.mode === 'plot_exile' ? `Plot ${name} (pay ${c.obj.def.plot}, exile it face up; cast it free on a later turn)` : special ? `Foretell ${name} (exile it face down)` : `Cast ${name}${modeTxt}${(c.mode === 'bestow' || c.mode === 'prototype') && c.obj.zone === 'command' ? ' from the command zone' : ''}${xZero ? ' with X = 0' : ''}`, cost: costText(base) + (xMax ? ' + {X}' : ''), speed: inst ? 'instant' : 'sorcery',
-      x: xMax ? { min: Math.max(g.xMin != null ? g.xMin : 1, RSX.xMinOf(c.def)), max: xMax } : undefined, kicker: kick ? costText(kick) : undefined, buyback: optText(c, 'buyback', special || fd), entwine: optText(c, 'entwine', special || fd), replicate: optText(c, 'replicate', special || fd, g), offspring: optText(c, 'offspring', fd, g), squad: optText(c, 'squad', fd), splice: !fd && c.def && g.spliceCands ? spliceText(g, c) : undefined, casualty: !fd && c.def && c.def.casualty ? String(c.def.casualty.n) : undefined, counters: !special && !fd && c.def && countersSpell(c.def) ? true : undefined, faceDown: fd || special ? true : undefined, _: { obj: c.obj, mode: c.mode, info, mark: c.mark, exileAfter: c.exileAfter } });
+      x: xMax ? { min: Math.max(g.xMin != null ? g.xMin : 1, RSX.xMinOf(c.def)), max: xMax } : undefined, kicker: kick ? (kickerCosts(c.def) || []).join(' and/or ') || costText(kick) : undefined, buyback: optText(c, 'buyback', special || fd), entwine: optText(c, 'entwine', special || fd), replicate: optText(c, 'replicate', special || fd, g), offspring: optText(c, 'offspring', fd, g), squad: optText(c, 'squad', fd), splice: !fd && c.def && g.spliceCands ? spliceText(g, c) : undefined, casualty: !fd && c.def && c.def.casualty ? String(c.def.casualty.n) : undefined, counters: !special && !fd && c.def && countersSpell(c.def) ? true : undefined, faceDown: fd || special ? true : undefined, _: { obj: c.obj, mode: c.mode, info, mark: c.mark, exileAfter: c.exileAfter } });
   }
   // Turning a face-down permanent face up: a special action, any time they have priority.
   for (const f of quietly(g, () => (g.faceUpOptions ? g.faceUpOptions() : []))) {
@@ -624,6 +624,12 @@ function kickerCost(def) {
   if (!def.keywords || !def.keywords.has || !def.keywords.has('kicker')) return null;
   const RK = require('../sim/read/keyword'), r = RK.kw(def, 'kicker'), legacy = !r && def.rdKw && def.rdKw.kicker && def.rdKw.kicker.legacy;
   return r && !(r.parts || []).length ? parseCost(r.cost) : legacy ? parseCost(legacy) : null;
+}
+/** Two kicker costs (702.33b, "Kicker {G} and/or {1}{U}"): their printed texts, or null for one. */
+function kickerCosts(def) {
+  if (!def || !def.keywords || !def.keywords.has || !def.keywords.has('kicker')) return null;
+  const r = require('../sim/read/keyword').kw(def, 'kicker');
+  return r && r.costs && r.costs.length > 1 ? r.costs.slice() : null;
 }
 
 // ── refusals ────────────────────────────────────────────────────────────────
@@ -898,4 +904,4 @@ function tapForMana(g, obj, colour, ability) {
   return null;
 }
 
-module.exports = { counterAims, spellAimVerb, countersAbility, stackAbilities, landHosts, substOf, substCands, substInfo, substReady, altInfo, altOf, altCost, emergeCands, turnMark, ALT_LIVE, castInfo, faceName, countersSpell, noTargetReason, requiredTargets, targetable, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, slowAbility };
+module.exports = { kickerCosts, counterAims, spellAimVerb, countersAbility, stackAbilities, landHosts, substOf, substCands, substInfo, substReady, altInfo, altOf, altCost, emergeCands, turnMark, ALT_LIVE, castInfo, faceName, countersSpell, noTargetReason, requiredTargets, targetable, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, slowAbility };

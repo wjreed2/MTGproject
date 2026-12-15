@@ -3185,6 +3185,21 @@ for (const yes of [true, false]) {
   check(`Joint Exploration, kicked: the person is asked whether to put a land card onto the battlefield (${yes ? 'yes: a fourth land, and the land drop is still unused' : 'no: it stays in hand'})`, !!q && landsNow === (yes ? 4 : 3) && TT.games[0].you.landsPlayed === 0, { q: !!q, landsNow, played: TT.games[0].you.landsPlayed, asks: asks.map(p => (p.what || p.kind) + ':' + (p.text || '')) });
 }
 
+// Two kicker costs (702.33b): the person is asked about each ("Kick Stormscape Battlemage with its {W} kicker?"); only the
+// {2}{B} one taken: Hill Giant destroyed, no life gained (obj.liveKickedWith; read/branch.js "kicked with its {X} kicker").
+for (const c of require('./fixtures/parts/t326-cards.json').cards) if (c.name === 'Stormscape Battlemage' && !ALL.has(c.name)) ALL.set(c.name, c);
+for (const pick of [['{2}{B}'], ['{W}', '{2}{B}']]) {
+  let TT = null; const asks = [];
+  scenario(deckOf(['Stormscape Battlemage', 'Plains', 'Swamp', 'Swamp', 'Swamp'], 'Island'), deckOf(['Hill Giant'], 'Island'),
+    { 0: { battlefield: ['Island', 'Plains', 'Swamp', 'Swamp', 'Swamp', 'Island', 'Island'], hand: ['Stormscape Battlemage'] }, 1: { battlefield: ['Hill Giant'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Stormscape Battlemage' } }; },
+      ask(p) { asks.push(p); if (p.kind === 'yesno' && p.what === 'kicker') return { yes: pick.some(c => p.text.includes('its ' + c + ' kicker')) }; return null; } }, { maxTurns: 1 });
+  const q = asks.filter(p => p.what === 'kicker').map(p => p.text), me = TT.games[0], op = TT.games[1];
+  check(`Stormscape Battlemage, the person kicks with ${pick.join(' and ')}: asked once per kicker; ${pick.includes('{W}') ? '3 life' : 'no life'}, Hill Giant destroyed`,
+    q.length === 2 && /\{W\} kicker/.test(q[0]) && /\{2\}\{B\} kicker/.test(q[1]) && me.you.life === 40 + (pick.includes('{W}') ? 3 : 0) && !op.bf.some(o => o.def.name === 'Hill Giant'),
+    { q, life: me.you.life, op: op.bf.map(o => o.def.name) });
+}
+
 // Talrand house deck: a person sets X and chooses exactly X creatures from across the table.
 for (const c of require('./fixtures/playtest-cards-talrand.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
 {

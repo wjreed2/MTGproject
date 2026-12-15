@@ -6503,12 +6503,25 @@ class Game {
       }
     }
     // Kicker (one optional extra cost): paid when the spare mana allows it. (Offspring and squad: K7c, with the K2 costs above.)
-    let kickCost = null;
+    let kickCost = null, kickedWith = null;
     if (!kicks && mode !== 'free' && !this.noKick && (d.additional.length || d.keywords.has('kicker'))) {
       // P50: the kicker cost is read/keyword.js's (mana; two kicker costs, or one that is not mana, unread: not offered)
       const kr = d.keywords.has('kicker') ? RKW.kw(d, 'kicker') : null, kl = !kr && d.rdKw && d.rdKw.kicker && d.rdKw.kicker.legacy;
-      const km = kr && !(kr.parts || []).length ? [kr.cost] : kl ? [kl] : null;
-      if (km) {
+      const km = kr && !(kr.parts || []).length ? (kr.costs || [kr.cost]) : kl ? [kl] : null;
+      if (km && km.length > 1) {
+        // two kicker costs (702.33b): each that the spare mana still pays for, in printed order; obj.kickedWith says which
+        const all = { generic: 0, pips: [] }; kickedWith = [];
+        for (const c of km) {
+          const kc = parseCost(c), spare = this.available(obj) - cost.generic - cost.pips.length;
+          if (kc.x || spare < kc.generic + kc.pips.length) continue;
+          cost.generic += kc.generic; cost.pips.push(...kc.pips);
+          obj.planKicks = 1;
+          // (the colours too: "{W} and/or {2}{B}" with no white source still kicks with {2}{B})
+          if (!this.planPay(cost, obj)) { cost.generic -= kc.generic; for (const p of kc.pips) cost.pips.splice(cost.pips.indexOf(p), 1); continue; }
+          all.generic += kc.generic; all.pips.push(...kc.pips); kickedWith.push(c);
+        }
+        if (kickedWith.length) { kicks = kickedWith.length; kickCost = all; } else kickedWith = null;
+      } else if (km) {
         const kc = parseCost(km[0]), spare = this.available(obj) - cost.generic - cost.pips.length;
         // Kicker {X} (Thieving Skydiver): X as large as the best target it reaches — an opponent's artifact.
         if (kc.x) {
@@ -6586,7 +6599,7 @@ class Game {
     for (let k = 1; !plan && cost.two && k <= cost.two.length; k++) { const c2 = twoWay(cost, k), p2 = this.planPay(c2, obj); if (p2) { Object.assign(cost, c2); plan = p2; } }
     if (!plan && squadCost) { for (let i = 0; i < squad; i++) subCost(cost, squadCost); squad = 0; squadCost = null; plan = this.planPay(cost, obj); }
     if (!plan && offspring) { subCost(cost, offspring); offspring = null; plan = this.planPay(cost, obj); }
-    if (!plan && kickCost) { cost.generic -= kickCost.generic; for (const p of kickCost.pips) cost.pips.splice(cost.pips.indexOf(p), 1); kicks = 0; kickX = 0; kickCost = null; obj.planKicks = 0; plan = this.planPay(cost, obj); }
+    if (!plan && kickCost) { cost.generic -= kickCost.generic; for (const p of kickCost.pips) cost.pips.splice(cost.pips.indexOf(p), 1); kicks = 0; kickX = 0; kickCost = null; kickedWith = null; obj.planKicks = 0; plan = this.planPay(cost, obj); }
     if (!plan && replicateCost) { for (let i = 0; i < replicate; i++) subCost(cost, replicateCost); replicate = 0; replicateCost = null; plan = this.planPay(cost, obj); }
     if (!plan && entwine) { subCost(cost, entwine); entwine = null; plan = this.planPay(cost, obj); }
     while (!plan && escalate) { subCost(cost, d.opt.escalate.mana); escalate--; plan = this.planPay(cost, obj); }
@@ -6622,7 +6635,7 @@ class Game {
       const plan2 = this.planPay(cost2, obj);
       if (plan2) lifeOr = { ac: orMana.ac, cost: cost2, plan: plan2 };
     }
-    return { defiler, cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, conspire, bargain, bargainPick, harmonizeTap, harmonizeCut };
+    return { defiler, cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, kickedWith, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, conspire, bargain, bargainPick, harmonizeTap, harmonizeCut };
   }
   /** T32: the Defilers that offer `obj` a pip cut for life (read/cost.js defilerOf): { src, colour, life } per one this player controls,
    *  for a permanent spell of its colour. */
@@ -7214,7 +7227,7 @@ class Game {
     if (info.mode === 'command' || (COMMAND_MODES.has(info.mode) && castFrom === 'command')) { this.you.commanderCasts++; obj.cmdCasts = (obj.cmdCasts || 0) + 1; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
     // T183: Opal Palace's mana paid for your commander (read/add_mana.js grant 'cmd_counters'): it enters with that many more counters
     if (obj.cmdCounterMana) { const cm = obj.cmdCounterMana; obj.cmdCounterMana = null; const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts; if (n > 0) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : null); c[cm.counter] = (c[cm.counter] || 0) + n; obj.castCounters = { key: this.turnKey, c, src: cm.src }; } }
-    obj.kicked = info.kicks || 0; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.offspringPaid = !!(info.offspring && this.optSpec(obj, 'offspring')); obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0; if (castFrom === 'exile') obj.exileCasts = (obj.exileCasts || 0) + 1;   // ("until this card is cast from exile": effects.js mana_target)
+    obj.kicked = info.kicks || 0; obj.kickedWith = info.kicks && info.kickedWith ? info.kickedWith.slice() : undefined; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.offspringPaid = !!(info.offspring && this.optSpec(obj, 'offspring')); obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0; if (castFrom === 'exile') obj.exileCasts = (obj.exileCasts || 0) + 1;   // ("until this card is cast from exile": effects.js mana_target)
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
     // effect coverage: "Kicker {G} (You may pay an additional {G} as you cast this spell.)" — that line is done here, when the kicker is paid
     if (COV.COV.on && info.kicks > 0) for (const rec of d.statics) if (/^kicker\b/i.test(String(rec.a.text || '').trim())) for (const e of rec.a.effects || []) if (e.op === 'cost_increase') COV.paid(e, this);

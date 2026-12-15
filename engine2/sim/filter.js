@@ -1654,6 +1654,8 @@ function quantity0(g, n, ctx, dflt) {
   if (/basic land types? among lands you control/.test(f)) return new Set(g.bf.filter(o => o.def.isLand).flatMap(o => o.def.subLc.filter(s => BASIC_TYPES.has(s)))).size;
   { const pcm = /^(?:for each|the number of) (experience|energy) counters? you have$/.exec(f.trim()); if (pcm) return ((g.you.pcounters || {})[pcm[1]]) || 0; }
   if (/^for each time (it|this spell|this creature|this artifact) was kicked$/.test(f.trim())) return (src && src.kicked) || 0;
+  // "This creature enters with two +1/+1 counters on it for each time it was kicked" (Vodalian Mindsinger): the data's formula keeps the count and the kind
+  { const kk = /^(\w+) (?:[+-]\d+\/[+-]\d+|[a-z]+) counters? on (?:it|this creature) for each time (?:it|this creature) was kicked$/.exec(f.trim()); if (kk && (WORD_NUM[kk[1]] || +kk[1])) return (WORD_NUM[kk[1]] || +kk[1]) * ((src && src.kicked) || 0); }
   // Rumbling Aftershocks: "…equal to the number of times that spell was kicked" — the spell the trigger is about.
   if (/^(?:equal to )?the number of times that spell was kicked$/.test(f.trim())) { const sp = ctx && ctx.evt && ctx.evt.obj; return sp ? (sp.kicked || 0) : null; }
   // T163: "…equal to twice the number of times it was kicked" (Deathforge Shaman): the source's own kick count
@@ -2197,7 +2199,11 @@ function evalRd(g, rd, ctx, src) {
         case 'foretold': return !!src && src.castMode === 'foretell';
         case 'tribute': { const t = !!(src && src.tributePaid); return rd.neg ? !t : t; }   // K5 (702.104b)
         case 'escaped': { const o = (ctx && ctx.obj) || src; return rd.neg ? !(o && o.escaped) : !!(o && o.escaped); }
-        case 'kicked': { const k = !!(src && (src.kicked > 0 || src.liveKicked)); return rd.neg ? !k : k; }   // the sim's kicks, or the person's (engine2/live)
+        case 'kicked': {
+          // "if it was kicked with its {B} kicker" (two kicker costs, 702.33b): that cost among those paid (Game#castable; the person: engine2/live)
+          if (rd.with) { const w = src && (src.liveKickedWith || src.kickedWith); const k = !!(w && w.includes(rd.with)); return rd.neg ? !k : k; }
+          if (rd.min) { const n = src ? Math.max(src.kicked || 0, (src.liveKickedWith || []).length) : 0; const k = n >= rd.min; return rd.neg ? !k : k; }
+          const k = !!(src && (src.kicked > 0 || src.liveKicked)); return rd.neg ? !k : k; }   // the sim's kicks, or the person's (engine2/live)
       }
       return undefined;
     }

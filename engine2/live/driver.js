@@ -455,8 +455,24 @@ function makeDriver(c, port, hs) {
         const want = ev.x != null ? Math.max(min, Math.min(max, ev.x | 0)) : D.askNumber({ what: 'x', card: obj, text: `${def.name}: choose X (${min}–${max})`, min, max, dflt: max });
         cost.generic = Math.max(0, cost.generic - (max - want) * def.cost.x); x = want;
       }
-      let kicked = false;
-      if (action.kicker) {
+      let kicked = false, kickedWith = null;
+      const kcs = action.kicker && L.kickerCosts(def);
+      if (kcs) {
+        // two kicker costs (702.33b): each asked on its own, with the total it makes; castable's own kicks are taken off first
+        for (const c of (base.kicks && base.kickedWith) || []) { const kc = parseCost(c); cost.generic -= kc.generic; for (const p of kc.pips) { const j = cost.pips.indexOf(p); if (j >= 0) cost.pips.splice(j, 1); } }
+        kickedWith = [];
+        const asks = Array.isArray(ev.kick) ? ev.kick : null;
+        for (const c of kcs) {
+          const kc = parseCost(c), with2 = cloneCost(cost);
+          with2.generic += kc.generic; with2.pips.push(...kc.pips);
+          obj.planKicks = 1;
+          if (!L.payPlan(g, with2, obj)) continue;
+          const yes = asks ? asks.includes(c) : ev.kick != null ? !!ev.kick : D.yesno({ what: 'kicker', card: obj, text: `Kick ${def.name} with its ${c} kicker?`, dflt: false });
+          if (yes) { cost.generic = with2.generic; cost.pips = with2.pips; kickedWith.push(c); }
+        }
+        kicked = kickedWith.length > 0;
+        obj.planKicks = kicked ? kickedWith.length : 0;
+      } else if (action.kicker) {
         const kc = L.kickerCost(def);
         // castable already paid the kicker when the mana allowed (the AI's choice): start from the cost without it
         if (base.kicks && !base.kickX && kc) { cost.generic -= kc.generic; for (const p of kc.pips) { const j = cost.pips.indexOf(p); if (j >= 0) cost.pips.splice(j, 1); } }
@@ -702,7 +718,7 @@ function makeDriver(c, port, hs) {
       const info = Object.assign({}, base, { cost, plan, x });
       delete info.sac; delete info.liveMode;
       if (a.mode === 'warp') info.liveMode = 'warp';   // K4: arms the end-step exile (Game#_resolve)
-      if (action.kicker) info.kicks = kicked ? 1 : 0;   // the sim's own kicker count ("for each time it was kicked")
+      if (action.kicker) { info.kicks = kicked ? (kickedWith ? kickedWith.length : 1) : 0; info.kickedWith = kickedWith && kickedWith.length ? kickedWith : undefined; }   // the sim's own kicker count ("for each time it was kicked")
       if (a.mode === 'harmonize') { info.harmonizeTap = harmonizeTap; info.harmonizeCut = harmonizeCut; }
       if (pk.delve || pk.improvise || pk.convoke) { info.delve = (payDelve || []).length; info.delvePicks = payDelve; info.improvised = payImp; info.convoke = payImp.concat(payConv); info.convokePips = []; }
       info.bargain = optG; info.bargainPick = bargainPick; info.buyback = optB; info.fullCost = optFull; info.entwine = optE; info.replicate = optR; info.escalate = optX; info.offspring = optO; info.squad = optS; info.splice = splice; info.casualty = casualty; info.conspire = conspire;
@@ -726,7 +742,7 @@ function makeDriver(c, port, hs) {
       }
       const run = () => {
         if (a.mark) a.mark();
-        obj.liveKicked = kicked;
+        obj.liveKicked = kicked; obj.liveKickedWith = kickedWith && kickedWith.length ? kickedWith.slice() : undefined;
         if (sac && sac.zone === 'battlefield') { g.note(`emerge: sacrifice ${sac.def.name} (mana value ${sac.def.mv || 0})`); g.sacrifice(sac); }
         // the cost paid instead of its mana cost (paid as it is cast: the cast resolves the priority round itself).
         // The spell is still in hand here, so the line names only what pays.

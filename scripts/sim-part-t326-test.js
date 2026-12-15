@@ -4882,5 +4882,64 @@ for (const [sp, pool, want] of [['Hill Giant', ['R', 'R', 'R', 'R'], 'Gray Ogre'
   });
 }
 
+console.log('Two kicker costs (702.33b), "Kicker {W} and/or {2}{B}": each paid when the mana allows; "if it was kicked with its {X} kicker" is that cost');
+for (const [pool, life, dead, kw] of [['CCU', 0, false, ''], ['CCUW', 3, false, '{W}'], ['CCUCCB', 0, true, '{2}{B}'], ['CCUWCCB', 3, true, '{W},{2}{B}']]) {
+  row(`Stormscape Battlemage, pool ${pool}: kicked with ${kw || 'nothing'}`, () => {
+    const H = mk({ me: ['Stormscape Battlemage'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('op:Hill Giant'); H.settle(); const l = g.you.life;
+    H.cast('me:Stormscape Battlemage', { pool: pool.split('') }); H.settle();
+    const o = g.bf.find(x => x.def.name === 'Stormscape Battlemage');
+    check('kicked with ' + (kw || 'nothing'), !!o && (o.kickedWith || []).join() === kw && (o.kicked || 0) === (kw ? kw.split(',').length : 0), o && [o.kickedWith, o.kicked]);
+    check(`gained ${life}`, g.you.life - l === life, g.you.life - l);
+    check(dead ? 'Hill Giant destroyed' : 'Hill Giant lives', H.G('op').bf.length === (dead ? 0 : 1), H.bf('op'));
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+for (const [pool, dmg] of [['CCWW', 0], ['CCWWB', 2], ['CCWWBR', 4]]) {
+  row(`Archangel of Wrath, pool ${pool}: "if it was kicked" and "if it was kicked twice": ${dmg} damage to op`, () => {
+    const H = mk({ me: ['Archangel of Wrath'], op: [], op2: [] }, { ai: true, cards });
+    H.settle(); const l = H.G('op').you.life;
+    H.cast('me:Archangel of Wrath', { pool: pool.split('') }); H.settle();
+    check(`op lost ${dmg}`, l - H.G('op').you.life === dmg, [l - H.G('op').you.life, H.log(/Archangel/, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+for (const kw of [[], ['{2}{R}'], ['{3}{U}'], ['{2}{R}', '{3}{U}']]) {
+  row(`Illuminate X=4 at op's Serra Angel, kicked with ${kw.join(' and ') || 'nothing'}: the controller damage and the draw are each their own kicker's`, () => {
+    const H = mk({ me: ['Illuminate'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), o = H.G('op'); H.put('op:Serra Angel'); H.settle(); const l = o.you.life, h = g.you.hand.length;
+    H.cast('me:Illuminate', { x: 4, kickedWith: kw, aim: 'op:Serra Angel' }); H.settle();
+    check('Serra Angel dies', o.bf.length === 0, H.bf('op'));
+    check(`op lost ${kw.includes('{2}{R}') ? 4 : 0}`, l - o.you.life === (kw.includes('{2}{R}') ? 4 : 0), l - o.you.life);
+    check(`drew ${kw.includes('{3}{U}') ? 4 : 0}`, g.you.hand.length - h === (kw.includes('{3}{U}') ? 4 : 0), g.you.hand.length - h);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
+const kickRun = (n, kw) => { const H = mk({ me: [n], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards }); const g = H.G('me'); H.put('op:Grizzly Bears'); H.settle(); const l = g.you.life;
+  H.cast('me:' + n, { kickedWith: kw }); H.settle(); return { H, g, o: g.bf.find(x => x.def.name === n), l }; };
+for (const [kw, pt, kws] of [[[], '1/1', ''], [['{1}{R}'], '3/3', 'first strike'], [['{G}'], '2/2', 'trample'], [['{1}{R}', '{G}'], '4/4', 'first strike,trample']]) {
+  row(`Cetavolver kicked with ${kw.join(' and ') || 'nothing'}: ${pt} ${kws}`, () => {
+    const { H, g, o } = kickRun('Cetavolver', kw); const c = g.chars(o);
+    check(pt + ' ' + kws, c.power + '/' + c.toughness === pt && ['first strike', 'trample'].filter(k => c.keywords.has(k)).join() === kws, [c.power, c.toughness, [...c.keywords]]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+for (const [kw, pt, steal] of [[[], '2/2', false], [['{1}{R}'], '4/4', true], [['{1}{R}', '{1}{G}'], '6/6', true]]) {
+  row(`Vodalian Mindsinger kicked ${kw.length}×: "two +1/+1 counters on it for each time it was kicked" — ${pt}; op's Grizzly Bears (power 2) ${steal ? 'stolen' : 'kept'}`, () => {
+    const { H, g, o } = kickRun('Vodalian Mindsinger', kw); const c = g.chars(o);
+    check(pt, c.power + '/' + c.toughness === pt, [c.power, c.toughness]);
+    check(steal ? 'Bears mine' : 'Bears still op\'s', g.bf.some(x => x.def.name === 'Grizzly Bears') === steal, H.bf('me'));
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+for (const kw of [[], ['{G}'], ['{G}', '{W}']]) {
+  row(`Stronghold Arena kicked ${kw.length}×: gain ${3 * kw.length}`, () => {
+    const { H, g, l } = kickRun('Stronghold Arena', kw);
+    check(`gained ${3 * kw.length}`, g.you.life - l === 3 * kw.length, g.you.life - l);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

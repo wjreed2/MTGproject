@@ -1510,10 +1510,10 @@ SPECIAL.kicker = (def, lines) => {
   const sky = lines.find(l => /^kicker \{x\}\. x can'?t be 0\.?$/i.test(l));
   if (sky) return { param: null, restriction: null, cost: '{X}', parts: [], n: 1, line: sky, xMin: 1 };
   const r = kwCost(def, lines, 'kicker', { x: true });
-  // two kicker costs (702.33b, "Kicker {1}{U} and/or {B}"): which were paid is not modelled. Unread; play is kept as it was
-  // (the first cost, `legacy`) so the card does not lose its kicker, and the lock keeps it out of verified.
-  const two = r.unread && /^kicker\s+((?:\{[^}]+\})+)\s+and\/or\s+(?:\{[^}]+\})+\.?$/i.exec(r.unread);
-  if (two) return { unread: r.unread, legacy: two[1].toUpperCase() };
+  // two kicker costs (702.33b, "Kicker {1}{U} and/or {B}"): each may be paid (Game#castable, the person: engine2/live), and
+  // which were is on obj.kickedWith for "if it was kicked with its {B} kicker" (read/branch.js). `cost` stays the first.
+  const two = r.unread && /^kicker\s+((?:\{[^}]+\})+)\s+and\/or\s+((?:\{[^}]+\})+)(?:\s*\(you may pay an additional [^)]*\))?\.?$/i.exec(r.unread);
+  if (two) return { param: null, restriction: null, cost: two[1].toUpperCase(), costs: [two[1].toUpperCase(), two[2].toUpperCase()], parts: [], n: 1, line: r.unread };
   return r;
 };
 SPECIAL.multikicker = (def, lines) => kwCost(def, lines, 'multikicker');

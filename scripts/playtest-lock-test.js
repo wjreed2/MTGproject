@@ -507,7 +507,8 @@ console.log('reading check');
     // T326: "Cycling—Sacrifice a land" (Edge of Autumn) is read now (played in sim-part-keyword-p50 and sim-part-t326)
     ['cycling', { name: 'Test Tapper', keywords: new Map([['cycling', 'Tap an untapped creature you control']]), text: 'Draw a card.\nCycling—Tap an untapped creature you control.', abilities: [] }, { name: 'Test Edge', keywords: new Map([['cycling', 'Sacrifice a land']]), text: 'Draw a card.\nCycling—Sacrifice a land.', abilities: [] }],
     ['islandcycling', { name: 'Test Odd Islander', keywords: new Map([['islandcycling', '{X}']]), text: 'Islandcycling—Exile a card from your graveyard.', abilities: [] }, { name: 'Test Islander', keywords: new Map([['islandcycling', '{2}']]), text: 'Islandcycling {2}', abilities: [] }],
-    ['kicker', { name: 'Test Battlemage', keywords: new Map([['kicker', '{1}{U} and/or {B}']]), text: 'Kicker {1}{U} and/or {B}', abilities: [] }, { name: 'Test Rite', keywords: new Map([['kicker', '{5}']]), text: 'Kicker {5}\nDraw a card.', abilities: [] }],
+    // T326: two kicker costs ("Kicker {1}{U} and/or {B}") are read now (below); a kicker that is not mana is still not
+    ['kicker', { name: 'Test Odd Kicker', keywords: new Map([['kicker', null]]), text: 'Draw a card.\nKicker—Pay 3 life.', abilities: [] }, { name: 'Test Rite', keywords: new Map([['kicker', '{5}']]), text: 'Kicker {5}\nDraw a card.', abilities: [] }],
     ['flashback', { name: 'Test Odd Screech', keywords: new Map([['flashback', null]]), text: 'Draw a card.\nFlashback—Tap X untapped white creatures you control.', abilities: [] }, { name: 'Test Looting', keywords: new Map([['flashback', '{2}{R}']]), text: 'Draw a card.\nFlashback {2}{R}', abilities: [] }],
     ['foretell', { name: 'Test Starnheim', keywords: new Map([['foretell', '{X}{X}{W}']]), text: 'Draw a card.\nForetell {X}{X}{W}', abilities: [] }, { name: 'Test Bolt', keywords: new Map([['foretell', '{R}']]), text: 'Draw a card.\nForetell {R}', abilities: [] }],
     ['madness', { name: 'Test Mad', keywords: new Map([['madness', null]]), text: 'Draw a card.\nMadness—Sacrifice X creatures.', abilities: [] }, { name: 'Test Temper', keywords: new Map([['madness', '{R}']]), text: 'Draw a card.\nMadness {R}', abilities: [] }],
@@ -519,6 +520,11 @@ console.log('reading check');
   { const scr = { name: 'Test Screech', keywords: new Map([['flashback', null]]), text: 'Draw a card.\nFlashback—Tap three untapped white creatures you control.', abilities: [] };
     check('flashback: "Tap three untapped white creatures you control" is read, keyword:flashback only', !L.partsOf(scr).has('words:keyword:flashback') && L.partsOf(scr).has('keyword:flashback'), [...L.partsOf(scr)]);
     check('flashback: so that card is verified', L.cleanState(scr, new Set(['keyword:flashback']), new Set(), true) === 'verified'); }
+  // T326: "Kicker {1}{U} and/or {B}" (702.33b) is read (read/keyword.js costs; Game#castable and engine2/live pay each; played in
+  // sim-part-t326-test.js — Stormscape Battlemage, Archangel of Wrath, Illuminate — and live-play-test.js, the person's two asks)
+  { const bm = { name: 'Test Battlemage', keywords: new Map([['kicker', '{1}{U} and/or {B}']]), text: 'Kicker {1}{U} and/or {B}', abilities: [] };
+    check('kicker: "Kicker {1}{U} and/or {B}" is read, keyword:kicker only', !L.partsOf(bm).has('words:keyword:kicker') && L.partsOf(bm).has('keyword:kicker'), [...L.partsOf(bm)]);
+    check('kicker: so that card is verified', L.cleanState(bm, new Set(['keyword:kicker']), new Set(), true) === 'verified'); }
   for (const [k, odd, plain] of cases) {
     check(`${k}: the unread wording is words:keyword:${k}, the plain one is not`, L.partsOf(odd).has('words:keyword:' + k) && !L.partsOf(plain).has('words:keyword:' + k) && L.partsOf(plain).has('keyword:' + k), [[...L.partsOf(odd)], [...L.partsOf(plain)]]);
     check(`${k}: so only the plain card is verified`, L.cleanState(odd, new Set(['keyword:' + k]), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:' + k]), new Set(), true) === 'verified');

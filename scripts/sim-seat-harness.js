@@ -84,6 +84,7 @@ function mk(decks, opts) {
     const info = g.castable(ob, o.mode || 'hand');
     if (!info) { g.you.pool.length = 0; t.active = was; return null; }
     if (o.x != null) info.x = o.x; if (o.kicked) info.kicks = 1;
+    if (o.kickedWith) { info.kicks = o.kickedWith.length; info.kickedWith = o.kickedWith; }   // two kicker costs: which (read/keyword.js costs)
     g.cast(ob, info); if (!o.keepPool) g.you.pool.length = 0; if (!o.hold) settle(); if (!o.keepTurn) t.active = was; return ob;
   };
   H.activate = (s, k, o) => {
