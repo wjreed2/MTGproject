@@ -255,7 +255,9 @@ function classify(e, rd, w0, a, def) {
   { const m = /^copy (that spell|it|that ability|that spell or ability|this spell|those spells|each of those spells)$/.exec(w);
     if (m) {
       if (m[1] === 'this spell') return set('copy', { src: 'self', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }] });
-      if (/those spells/.test(m[1])) return unread(w0);
+      // T326: "If X is 10 or more, copy each of those spells twice" after "You may cast up to one target instant card and/or …
+      // from your graveyard …" (Finale of Promise): the spells this ability cast (effects.js cast_now ctx.castWayAll)
+      if (/those spells/.test(m[1])) return /^you may cast (?:up to one target|target) [a-z]+ card\b[^.]*\bwithout paying (?:its|their) mana costs?\./.test(at) ? set('copy', { src: 'cast_way', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }] }) : unread(w0);
       // "copy it" of a card that an earlier clause exiled / found, cast by the next clause: not a spell on the stack
       // (T288: also "… exile a nonland card at random from your graveyard. Copy it. You may cast the copy …", Wondrous Crucible)
       if (m[1] === 'it' && /\bcopy it,? and you may cast the copy\b|\bexile\b[^.]*\bcopy it\b|\bexile\b[^.]*\. copy it\. you may cast the copy\b/.test(at) && !/\bwhenever you cast\b|\bwhen you (?:next )?cast\b|\bwhen you cast your next\b/.test(at)) return /\byou may cast the copy\b/.test(at) ? set('by', { by: 'cast_copy' }) : unread(w0);

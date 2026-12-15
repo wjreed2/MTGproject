@@ -6497,7 +6497,7 @@ const OPS = {
       case 'static': return false;                   // a standing permission: rules.js classifyStatic / Game#castFromOptions
       case 'cast_now': {
         const was = g._castWayRec; if (!ctx.announcing) g._castWayRec = [];
-        let did; try { did = castNow(g, e, ctx, rd, ff); } finally { if (!ctx.announcing) { ctx.castWayObjs = g._castWayRec || []; g._castWayRec = was; } }
+        let did; try { did = castNow(g, e, ctx, rd, ff); } finally { if (!ctx.announcing) { ctx.castWayObjs = g._castWayRec || []; ctx.castWayAll = (ctx.castWayAll || []).concat(ctx.castWayObjs); g._castWayRec = was; } }
         if (!ctx.announcing) ctx.castWayDid = !!did;
         // T326 (Strago and Relm, read/play_from_zone.js castWayBranch rd.gains): the spell cast keeps them as the permanent it becomes (Game#resolve)
         if (!ctx.announcing && rd.gains) for (const o of ctx.castWayObjs) if (o.zone === 'stack' && (!rd.gains.type || o.def.types.has(rd.gains.type))) o.castGains = Object.assign({}, rd.gains, { mv: o.moves || 0 });
@@ -6863,6 +6863,7 @@ const OPS = {
     } else {
       if (ctx.announcing) return false;
       if (rd.src === 'self') items = [{ kind: 'spell', g, obj: ctx.src, ctx, self: true }];
+      else if (rd.src === 'cast_way') items = T ? T.stack.filter(x => x.kind === 'spell' && !x.copy && (ctx.castWayAll || []).includes(x.obj)) : [];   // T326 (Finale of Promise)
       else if (rd.src === 'tempted') { const it = ctx.temptItem; items = it && T && T.stack.includes(it) ? [it] : []; }   // T66: the spell the offer named
       else if (rd.src === 'all' && T) { const mine = k => rd.what.includes(k) ? T.stack.filter(x => x.g === g && x.ctx !== ctx && !x.manaAbility && x.kind === k) : []; items = mine('spell').concat(mine('ability')); }
       else if (rd.src === 'evt') {

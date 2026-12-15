@@ -3819,7 +3819,7 @@ for (const on of [true, false]) row(on ? "with Toxicrene out, an opponent's Isla
   if (on) H.put('me:Toxicrene');
   H.put('op:Island').tapped = false;
   const rp = H.put("op:Rogue's Passage");
-  const shock = H.cast('op:Shock', { noMana: true, aim: { player: 'me' } });
+  const shock = H.cast('op:Shock', { noMana: true, aim: 'player:me' });
   check(on ? 'Shock cast from one Island' : 'Shock not castable', on ? !!shock : !shock, shock && shock.zone);
   check(on ? "Rogue's Passage has no activated ability" : "Rogue's Passage keeps it", ((rp.def.activated || []).length === 0) === on, (rp.def.activated || []).length);
   check('no gaps', H.skips().length === 0, H.skips());
@@ -3857,6 +3857,21 @@ row('Mind Stone becomes an Equipment, equips Gray Ogre for {1}: 3/2; Ornithopter
   if (info) { g.activate(ms, rec, info); g.you.pool.length = 0; H.settle(); }
   H.aim(g, null);
   check('Mind Stone on Gray Ogre, which is 3/2', ms.attachedTo === og && g.chars(og).power === 3, [ms.attachedTo && ms.attachedTo.def.name, g.chars(og).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Finale of Promise: cast up to one instant and up to one sorcery from your graveyard with mana value X or less, free, exiled after; if X is 10 or more, copy each of those spells twice');
+for (const x of [3, 10]) row(`X=${x}: Shock at op and Divination cast from the graveyard${x >= 10 ? ', each copied twice (6 damage, 6 cards)' : ' (2 damage, 2 cards)'}; both exiled`, () => {
+  const H = mk({ me: ['Finale of Promise', 'Shock', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const sh = H.put('me:Shock', 'graveyard'), dv = H.put('me:Divination', 'graveyard');
+  H.put('me:Finale of Promise', 'hand');
+  const l0 = op.you.life, h0 = g.you.hand.length - 1;
+  H.cast('me:Finale of Promise', { pool: ['R', 'R'].concat(Array(x).fill('C')), x, aim: 'player:op' });
+  const k = x >= 10 ? 3 : 1;
+  check(`op lost ${2 * k}`, l0 - op.you.life === 2 * k, l0 - op.you.life);
+  check(`drew ${2 * k}`, g.you.hand.length - h0 === 2 * k, g.you.hand.length - h0);
+  check('Shock and Divination exiled', sh.zone === 'exile' && dv.zone === 'exile', [sh.zone, dv.zone]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
