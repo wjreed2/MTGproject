@@ -3413,7 +3413,7 @@ class Game {
           if (rdX.unread) { if (event === ev0 && evt.controller !== 'opp') this.skip(src.def.frontName || src.def.name, ev0 + ' trigger not read: ' + rdX.unread); continue; }
           if (event !== hear) continue;
           const own = evt.obj === src && evt.controller !== 'opp';
-          if (!onBf && !(own && ((ev0 === 'exiled' && rdX.form === 'obj') || (ev0 === 'activates_ability' && rdX.self) || (ev0 === 'counter_removed' && rdX.zone === 'exile'))) && !(ev0 === 'state_trigger' && rec.gy && src.zone === 'graveyard')) continue;
+          if (!onBf && !(own && ((ev0 === 'exiled' && rdX.form === 'obj') || (ev0 === 'activates_ability' && rdX.self) || (ev0 === 'counter_removed' && rdX.zone === 'exile'))) && !(ev0 === 'state_trigger' && rec.gy && src.zone === 'graveyard') && !(src.emblem && src.zone === 'command')) continue;   // (T321: an emblem's / a delayed trigger's: from the command zone, Jaya's Phoenix)
           if (ev0 === 'turn_ends') { if (!R.fought(rdX, evt, src, this)) continue; }
           else if (!R.fits(this, rdX, evt, src, F, event)) continue;
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
@@ -7423,12 +7423,12 @@ class Game {
    * Cast a copy of a card (707.12: the copy is made in the card's zone and cast from there; "whenever you cast" triggers
    * hear it; once it leaves the stack it ceases to exist). Free: without paying its mana cost. Returns true if cast.
    */
-  castCopyOf(card, why) {
+  castCopyOf(card, why, opts) {
     const cp = this.newObj(copyFace(card.def), card.zone === 'exile' ? 'exile' : 'gone');
     cp.isCopy = false; cp.castCopy = true; cp.copyOf = card;
     const info = this.castable(cp, 'free');
     if (!info) { this.note(`    ${card.def.name}: the copy cannot be cast (${why})`); return false; }
-    const want = this.pilot.mayCast ? this.pilot.mayCast(this, cp, 'free') : this.pilot.priority(this, cp) > 0;
+    const want = opts && opts.must ? true : this.pilot.mayCast ? this.pilot.mayCast(this, cp, 'free') : this.pilot.priority(this, cp) > 0;
     if (!want) { this.note(`    ${card.def.name}: the copy is not cast (${why})`); return false; }
     this.note(`    casts a copy of ${card.def.name} (${why})`);
     this.cast(cp, info);
@@ -8808,7 +8808,9 @@ class Game {
     this.dirty();
     this.note(`${obj.def.name} (loyalty ${c.loyalty}): ${(rec.a.text || '').slice(0, 90)}`);
     // "Whenever you activate a loyalty ability" (Ajani Unrelenting): it triggers as the ability is activated
-    this.emit('activates_ability', { obj, loyalty: true, kind: 'loyalty', controller: 'you' }); this.flush();
+    // (T321: it waits until the ability is on the stack, 602.2i / 603.3: the flush after _ability puts it above the ability, so
+    // "copy that ability" (Jaya's Phoenix) finds it there)
+    this.emit('activates_ability', { obj, loyalty: true, kind: 'loyalty', controller: 'you' });
     const ctx = { src: obj, activated: true, loyalty: true, abilityText: rec.a.text || '' };
     if (xLoy != null) { ctx.x = xLoy; ctx.xChosen = true; this.note(`    X = ${xLoy}`); }
     if (rec.a.cost && rec.a.cost.sacrifice) {

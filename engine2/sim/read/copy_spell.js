@@ -153,6 +153,12 @@ function classify(e, rd, w0, a, def) {
       else if (others.length || e.condition) return unread(w0);
       else return set('next', { kinds: nm[1] ? nm[1].trim().split(' or ') : null, mvLe: nm[2] != null && /^\d+$/.test(nm[2]) ? +nm[2] : null, what: 'spell', times: / twice$/.test(w) ? 2 : / three times$/.test(w) ? 3 : 1 });
     } }
+  // T321: "copy the next loyalty ability you activate this turn when you activate it" (Jaya's Phoenix): a delayed trigger for the
+  // rest of the turn, once, on the next loyalty ability its controller activates (603.7c; effects.js form 'next_loyalty')
+  if (/^copy the next loyalty ability you activate this turn when you activate it$/.test(w) && !e.condition) {
+    const others = require('./clauses').listOf((a && a.effects) || [], []).filter(x => x && x !== e && x.op === 'copy_spell');
+    if (!others.length) return set('next_loyalty', { what: 'ability' });
+  }
   // the condition the data kept as the effect's own words ("When you next cast …, copy …", "If this spell was cast from a
   // graveyard, copy that spell twice instead"): it is the effect's condition (e.condition), read by runList
   if (/^(?:when|if|whenever) [^,]+, (?:instead )?/.test(w) && e.condition && e.condition.text) w = w.replace(/^(?:when|if|whenever) [^,]+, /, '');
@@ -179,6 +185,9 @@ function classify(e, rd, w0, a, def) {
     if ((m = /,? except (?:that )?(?:it|the copy) (?:isn'?t|is not) legendary(?: if the spell is legendary)?$/.exec(w)) || (m = /^except (?:that )?(?:it|the copy) (?:isn'?t|is not) legendary(?: if the spell is legendary)?$/.exec(w))) { rd.except = { notLegendary: true }; w = w.slice(0, m.index).trim(); }
     else if ((m = /,? except (?:that )?the copy is (white|blue|black|red|green)$/.exec(w)) || (m = /^except (?:that )?the copy is (white|blue|black|red|green)$/.exec(w))) { rd.except = { colour: COLOURS[m[1]] }; w = w.slice(0, m.index).trim(); }
     else if ((m = /,? except (?:that )?the copy is an? (artifact|enchantment|creature) in addition to its other types$/.exec(w))) { rd.except = { addType: m[1] }; w = w.slice(0, m.index).trim(); }   // T214 (Tawnos, the Toymaker)
+    // T321: "except the copy is a 1/1 Spirit in addition to its other types" (Donal, Herald of Wings; 707.9b): base power and
+    // toughness and one more creature type, on the copy and the token it becomes
+    else if ((m = /,? except (?:that )?the copy is an? (\d+)\/(\d+) ([a-z]+) in addition to its other types$/.exec(w))) { rd.except = { becomes: { power: +m[1], toughness: +m[2], sub: m[3].charAt(0).toUpperCase() + m[3].slice(1) } }; w = w.slice(0, m.index).trim(); }
     else if (/\bexcept\b/.test(w)) return unread(w0); }
   // the data kept only the except-clause as the words (Double Major, Fork): the copy's object is the target's own
   if (!w && rd.except) {
@@ -199,6 +208,9 @@ function classify(e, rd, w0, a, def) {
     else if ((m = / for each time you'?ve cast your commander from the command zone this game$/.exec(w))) { rd.n = { k: 'commander' }; w = w.slice(0, m.index); }
     else if ((m = / for each other instant (?:and|or) sorcery spells? you'?ve cast before it this turn$/.exec(w))) { rd.n = { k: 'storm_before' }; w = w.slice(0, m.index); }
     else if ((m = / for each other creature you control that the spell could target\. each copy targets a different one of them$/.exec(w)) || (m = / for each other creature you control that the spell could target$/.exec(w))) { rd.n = { k: 'per_creature' }; rd.newTargets = 'forced'; w = w.slice(0, m.index); }
+    // T321: "copy it for each kind of counter among permanents you control" (Storm of Forms): one copy per distinct counter kind
+    // on the copier's permanents (122.1), counted as it resolves
+    else if ((m = / for each kind of counter among permanents you control$/.exec(w))) { rd.n = { k: 'counter_kinds' }; w = w.slice(0, m.index); }
     else if (/\bfor each\b|\bthat many\b|\bonce plus\b/.test(w)) return unread(w0); }
   w = w.trim();
   // "[For each card exiled this way,] copy it, and you may cast the copy without paying its mana cost" (Mizzix's Mastery):
@@ -223,6 +235,13 @@ function classify(e, rd, w0, a, def) {
   { const rt = /^copy that spell$/.test(w) && e.target && e.target.n_targets === 1 && !(a && a.trigger)
       && /^(you may )?(?:change the target of|choose new targets for) target ((?:instant or sorcery |instant |sorcery )?spell)\. then copy that spell\b/.exec(lc(at));
     if (rt) return set('copy', { src: 'target', nTargets: 1, what: 'spell', retarget: { may: !!rt[1] }, spells: [{ types: rt[2] === 'spell' ? [] : rt[2].replace(/ spell$/, '').split(' or '), notTypes: [], colours: [] }], abilities: null }); }
+  // T321: "Whenever you cast a spell that targets only a single creature you control, create a 1/1 … token …, then copy that spell.
+  // The copy targets that token." (Frontline Heroism): the clause assigner hands this effect the token sentence too; the token is
+  // create_token's (the effect before it), the copy is of the trigger's spell, its one target the token just made (aimLast)
+  if (/^then copy that spell\. the copy targets that token$/.test(rd.own) && a && a.trigger && a.trigger.event === 'cast_spell') {
+    const es = (a.effects || []).filter(x => x && typeof x === 'object'), i = es.indexOf(e);
+    if (i > 0 && es[i - 1].op === 'create_token') return set('copy', { src: 'evt', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], abilities: null, newTargets: 'forced', aimLast: true });
+  }
   // the trigger's object / this spell
   { const m = /^copy (that spell|it|that ability|that spell or ability|this spell|those spells|each of those spells)$/.exec(w);
     if (m) {
@@ -235,6 +254,10 @@ function classify(e, rd, w0, a, def) {
       const sp = /spell/.test(m[1]) || (m[1] === 'it' && !ab);
       return set('copy', { src: 'evt', what: ab && sp ? 'spell_or_ability' : ab ? 'ability' : 'spell', spells: sp ? [{ types: [], notTypes: [], colours: [] }] : null, abilities: ab ? { activated: true, triggered: true, from: null } : null });
     } }
+  // T321: "Exile target … card from your graveyard and target … card from an opponent's graveyard. Copy those cards. Cast the
+  // copies if able without paying their mana costs." (Spelltwine): every card this ability exiled (ctx.exiled), each copy cast,
+  // not optional ("if able": must, 608.2g / 117.1)
+  if (/^copy those cards\. cast the copies if able without paying their mana costs$/.test(w) && a && (a.effects || []).filter(x => x && x.op === 'exile' && x !== e && x.target && x.target.n_targets).length >= 2) return set('cast_copy', { of: 'exiled', all: true, free: true, must: true });
   if (/^copy (?:that|the exiled|those exiled|the) cards?\b|^copy each card exiled\b|^copy the card\b/.test(w)) return /\bcast the copy\b|\bmay cast (?:it|them|the copies)\b/.test(at) ? set('by', { by: 'cast_copy' }) : unread(w0);
   // a target
   const m = /^copy (?:(any number of) )?target (.+)$/.exec(w);
@@ -246,7 +269,12 @@ function classify(e, rd, w0, a, def) {
   rest = rest.replace(/ you control$/, () => { rd.ctl = 'you'; return ''; });
   if (/ you control /.test(rest)) { rest = rest.replace(/ you control /, ' '); rd.ctl = 'you'; }       // "triggered ability you control from an artifact source"
   rest = rest.replace(/ you control$/, () => { rd.ctl = 'you'; return ''; });
+  // T321: "… ability you control from another legendary source that's not a commander" (The Peregrine Dynamo): the source is
+  // legendary, not this permanent, and not a commander (abilities.legendOther)
+  let legendOther = false;
+  rest = rest.replace(/ from another legendary source that'?s not a commander$/, () => { legendOther = true; return ''; });
   if (/\b(?:that|with|chosen|named)\b/.test(rest)) return unread(w0);
+  if (legendOther) { if (!kindsOf(rest.trim(), rd) || !rd.abilities || rd.spells) return unread(w0); rd.abilities.legendOther = true; return set('copy', { src: 'target' }); }
   if (!kindsOf(rest.trim(), rd)) return unread(w0);
   return set('copy', { src: 'target' });
 }

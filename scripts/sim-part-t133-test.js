@@ -356,7 +356,9 @@ console.log('Rowan\'s Talent (\'Enchanted planeswalker has "[+1]: Up to one targ
   const tal = put(me, 'Rowan\'s Talent'); tal.attachedTo = pw; me.dirty();
   const gr = me.loyaltyOptions(pw).find(r => r.granted);
   me.activateLoyalty(pw, gr); resolveAll(t); me.flush();
-  check('+1: my Hill Giant 5/3 with first strike and trample; Garruk at 4 and has neither', P(me, hg) === '5/3' && me.hasKw(hg, 'first strike') && me.hasKw(hg, 'trample') && !me.hasKw(pw, 'trample') && pw.counters.loyalty === 4, [P(me, hg), pw.counters.loyalty]);
+  // (T321: the Talent's own "Whenever you activate a loyalty ability of enchanted planeswalker, copy that ability" now finds the
+  // ability on the stack (602.2i): the +1 resolves twice, the copy keeping its target, so +4/+0 in all)
+  check('+1 and its copy (the Talent\'s trigger): my Hill Giant 7/3 with first strike and trample; Garruk at 4 and has neither', P(me, hg) === '7/3' && /copy Garruk/.test(t.log.map(l => l.text).join('\n')) && me.hasKw(hg, 'first strike') && me.hasKw(hg, 'trample') && !me.hasKw(pw, 'trample') && pw.counters.loyalty === 4, [P(me, hg), pw.counters.loyalty]);
 }
 
 // ── Shape 8: a keyword trigger granted to permanents filed as grant_ability (Game#kwTrigRecs) ──
