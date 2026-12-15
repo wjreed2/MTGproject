@@ -4818,5 +4818,21 @@ for (const may of [true, false]) {
   });
 }
 
+console.log('Scythe Specter: "each opponent discards a card. Each player who discarded a card with the greatest mana value among cards discarded this way loses life equal to that mana value."');
+for (const tie of [false, true]) {
+  row(tie ? 'op and op2 both discard Hill Giant (4): both lose 4 (op also takes 4 combat)' : 'op discards Hill Giant (4), op2 Opt (1): op loses 4 more, op2 nothing', () => {
+    const H = mk({ me: ['Scythe Specter'], op: ['Hill Giant'], op2: [tie ? 'Hill Giant' : 'Opt'] }, { ai: true, cards });
+    const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+    for (const h of [o, o2]) for (const c of h.you.hand.slice()) h.move(c, 'library');
+    o.move(H.find('op:Hill Giant'), 'hand'); o2.move(H.find(tie ? 'op2:Hill Giant' : 'op2:Opt'), 'hand');
+    const sc = H.put('me:Scythe Specter'); sc.sick = false; H.settle();
+    const l = [g.you.life, o.you.life, o2.you.life];
+    H.turn('me', { attack: [['me:Scythe Specter', 'op']] });
+    const d = [l[0] - g.you.life, l[1] - o.you.life, l[2] - o2.you.life], want = [0, 8, tie ? 4 : 0];
+    check(`lost ${want.join(' / ')}`, JSON.stringify(d) === JSON.stringify(want), [d, H.log(/Scythe|discard/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

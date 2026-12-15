@@ -12094,7 +12094,10 @@ function lifeSeats(g, e, ctx, rd, aimDefault) {
   }
 }
 /** The amount for one seat: half / a third of its life (rounded as read), its life total, else the data's n. */
+/** T326 (Scythe Specter): the greatest mana value among the cards the discard before it discarded (ctx.discardedBy), or null. */
+function discMaxMv(ctx) { const all = ctx.discardedBy ? [...ctx.discardedBy.values()].flat() : []; return all.length ? Math.max(...all.map(o => o.def.mv || 0)) : null; }
 function lifeAmount(g, e, ctx, rd, s) {
+  if (rd.amount === 'disc_max_mv') return discMaxMv(ctx) || 0;
   if (rd.amount === 'half' || rd.amount === 'third') { const v = lifeOf(g, s) / (rd.amount === 'half' ? 2 : 3); return Math.max(0, rd.up ? Math.ceil(v) : Math.floor(v)); }
   if (rd.amount === 'life') return Math.max(0, lifeOf(g, s));
   if (rd.amount === 'lost_way') return ctx.lifeLost || 0;
@@ -12131,6 +12134,7 @@ function oppIfOk(g, s, c, ctx) {
   if (c.didntSac) { if (!ctx.sacrificedBy || !h) return null; return !(ctx.sacrificedBy.get(h) || []).length; }   // T185 (Fandaniel)
   if (c.poisonMin != null) return ((s === g ? g.you.poison : s.poison) || 0) >= c.poisonMin;
   if (c.voted) { const V = (ctx.evt && ctx.evt.votes) || ctx.votes; if (!V || !h) return null; return RVOTE.votedWith(V, g, h, c.voted === 'same'); }   // T344 (Grudge Keeper)
+  if (c.discMaxMv) { if (!ctx.discardedBy || !h) return null; const mx = discMaxMv(ctx); return mx != null && (ctx.discardedBy.get(h) || []).some(o => (o.def.mv || 0) === mx); }   // T326 (Scythe Specter)
   if (c.hitByName) { if (!h) return null; return !!(h.you.combatHitNames && h.you.combatHitNames.has(c.hitByName)); }   // T326 (Gollum)
   if (c.notControls) { if (!h) return null; const w = c.notControls; return !h.bf.some(o => !o.phasedOut && (F.hasSub(h, o, w) || o.def.types.has(w))); }
   return null;
