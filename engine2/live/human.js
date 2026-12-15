@@ -1374,14 +1374,15 @@ function makeHumanPilot(D) {
     chooseForOther(g, cards, n, forG, to, src) {
       return D.choose({ what: 'cards', text: `${src ? src.def.name + ': ' : ''}choose ${n} of ${forG.name}'s cards: they go to ${forG.name}'s ${to}, the rest to the other zone`, cands: cards, min: n, max: n, dflt: ai.chooseForOther(g, cards, n, forG, to, src), source: src }) || [];
     },
-    chooseSeparatePiles(g, cards, forG, src) {
-      return D.choose({ what: 'pile', text: `${src ? src.def.name + ': ' : ''}separate these cards into two piles for ${forG.name}: choose the cards of the first pile (the rest are the second)`, cands: cards, min: 0, max: cards.length, dflt: ai.chooseSeparatePiles(g, cards, forG, src), source: src }) || [];
+    chooseSeparatePiles(g, cards, forG, src, how) {
+      return D.choose({ what: 'pile', text: `${src ? src.def.name + ': ' : ''}separate these cards into two piles for ${forG.name}: ${how === 'facedown' ? 'choose the cards of the face-down pile (the rest are the face-up pile)' : 'choose the cards of the first pile (the rest are the second)'}`, cands: cards, min: 0, max: cards.length, dflt: ai.chooseSeparatePiles(g, cards, forG, src), source: src }) || [];
     },
     /** T19: the person chooses the pile to put into their hand. */
     choosePile(g, a, b, src, purpose) {
       const nm = p => p.map(o => o.def.name).join(', ') || 'nothing';
-      const ask = purpose === 'sacrifice' ? 'sacrifice which pile?' : 'put which pile into your hand?';   // T40: Liliana of the Veil
-      return D.pickOne({ what: 'pile', card: src, text: `${src ? src.def.name + ': ' : ''}${ask}`, options: ['Pile 1: ' + nm(a), 'Pile 2: ' + nm(b)], dflt: ai.choosePile(g, a, b, src, purpose) });
+      const ask = purpose === 'sacrifice' ? 'sacrifice which pile?' : purpose === 'hand_facedown' ? 'put which pile into your hand? (the other goes to your graveyard)' : 'put which pile into your hand?';   // T40: Liliana of the Veil
+      const nmA = purpose === 'hand_facedown' ? `${a.length} face-down card${a.length === 1 ? '' : 's'}` : nm(a);   // T344 (Sauron's Ransom): the face-down pile's cards are not shown
+      return D.pickOne({ what: 'pile', card: src, text: `${src ? src.def.name + ': ' : ''}${ask}`, options: ['Pile 1: ' + nmA, 'Pile 2: ' + nm(b)], dflt: ai.choosePile(g, a, b, src, purpose) });
     },
     chooseCounterHome(g, cs, n, kind, src) {
       if (cs.length <= 1) return cs[0] || null;

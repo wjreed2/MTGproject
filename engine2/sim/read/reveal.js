@@ -67,6 +67,16 @@ function read(e, a, def, cl) {
   const words = clean(VERB[e.op].test(own) || !cl || (own && /\bthe rest\b/.test(own)) ? own : cl, def).replace(/\.$/, '');
   const rd = { key, own, words, form: null, pub: e.op === 'reveal' };
   e.rd = rd;
+  // T344 (Sauron's Ransom): "Choose an opponent. They look at the top four cards of your library and separate them into a
+  // face-down pile and a face-up pile. Put one pile into your hand and the other into your graveyard.": that opponent (chosen as
+  // it resolves, no target) separates them; you choose a pile not seeing the face-down one's cards (effects.js downPiles). The
+  // data's branch for the hand / graveyard sentence is this one's (rdBy).
+  { const pm = e.op === 'look_at' && /^they look at the top (one|two|three|four|five|six|seven|\d+) cards? of your library and separate them into a face-down pile and a face-up pile$/.exec(words);
+    if (pm && /\bchoose an opponent\. they look at\b/.test(lc(a && a.text))) {
+      const effs = (a && a.effects) || [], nx = effs[effs.indexOf(e) + 1];
+      if (nx && nx.op === 'branch' && /^put one pile into your hand and the other into your graveyard\.?$/i.test(String((nx.condition && nx.condition.text) || '').trim())) {
+        try { Object.defineProperty(nx, 'rdBy', { value: 'look_at', configurable: true, enumerable: false, writable: true }); } catch (_) { /* frozen */ }
+        rd.form = 'piles_down'; rd.who = 'chosen_opp'; rd.n = ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 })[pm[1]] || +pm[1]; return rd; } } }
   // T344 (Wheel of Misfortune): a secret bid, each player a number 0 or more, revealed together (effects.js bidOp: ctx.bids)
   if (e.op === 'reveal' && /^each player secretly chooses a number (?:0|zero) or greater, then all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way$/.test(words)) { rd.form = 'bid'; return rd; }
   // T20: "Destroy target creature. Its controller manifests dread." (Unwanted Remake), "counter target spell. Its controller

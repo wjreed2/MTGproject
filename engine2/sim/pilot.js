@@ -3250,7 +3250,10 @@ function makePilot(options) {
      *  cards that serve forG least: its worst N when they go to its hand, its best N when they go elsewhere (graveyard). */
     chooseForOther(g, cards, n, forG, to, src) { const ranked = forG.pilot.chooseCards(forG, cards.slice(), cards.length, 'hand') || cards.slice(); return to === 'hand' ? ranked.slice(-n) : ranked.slice(0, n); },
     /** T19: which pile goes to the hand: 0 or 1, the more valuable. */
-    choosePile(g, a, b, src, purpose) { const E = require('./effects'); const more = E.pileValue(g, b) > E.pileValue(g, a) ? 1 : 0; return purpose === 'sacrifice' ? 1 - more : more; },   // T40: 'sacrifice': the pile worth less
+    choosePile(g, a, b, src, purpose) { const E = require('./effects');
+      // T344 'hand_facedown' (Sauron's Ransom): pile a is face down: worth its count at the face-up pile's average card (unseen)
+      if (purpose === 'hand_facedown') { const per = b.length ? E.pileValue(g, b) / b.length : 1; return E.pileValue(g, b) >= a.length * per && b.length >= a.length ? 1 : 0; }
+      const more = E.pileValue(g, b) > E.pileValue(g, a) ? 1 : 0; return purpose === 'sacrifice' ? 1 - more : more; },   // T40: 'sacrifice': the pile worth less
     chooseCounterHome(g, cs, n, kind, src) { return cs.length ? this.chooseKeep(g, cs) : null; },
     /** "Draw up to N cards": how many (0..max). As many as it can without running its library too low. */
     // "…pay any amount of {E}. It deals that much damage to that permanent" (Galvanic Discharge): enough to kill it, else all

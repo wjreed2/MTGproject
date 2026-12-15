@@ -287,7 +287,9 @@ function wholeRead(a) {
 const RDRAW = require(path.join(ROOT, 'engine2', 'sim', 'read', 'draw'));
 function chosenPlayer(e, a) {
   try { const b = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e), x = i >= 0 ? b.effects[i] : JSON.parse(JSON.stringify(e));
-    const rd = e.op === 'draw' ? RDRAW.read(x, b, {}) : e.op === 'put_counter' ? RPC.read(x, b, {}, a.kind) : e.op === 'create_token' ? RCT.read(x, b, {}, undefined, undefined, i > 0 ? b.effects[i - 1] : null) : null;
+    // (T344, 15 Dec: Sauron's Ransom "Choose an opponent. They look at the top four cards of your library and separate them …":
+    // read/reveal.js piles_down, who chosen_opp: chosen as it resolves, no target; scripts/sim-part-t344-test.js, three seats)
+    const rd = e.op === 'draw' ? RDRAW.read(x, b, {}) : e.op === 'put_counter' ? RPC.read(x, b, {}, a.kind) : e.op === 'create_token' ? RCT.read(x, b, {}, undefined, undefined, i > 0 ? b.effects[i - 1] : null) : e.op === 'look_at' ? require(path.join(ROOT, 'engine2', 'sim', 'read', 'reveal')).read(x, b, {}) : null;
     if (!!rd && !rd.unread && (rd.who === 'chosen_player' || rd.who === 'chosen_opponent' || rd.form === 'chosen_puts' || rd.who === 'chosen_opp')) return true;
     return chosenOpp(e, a, b, x); } catch (_) { return false; }
 }

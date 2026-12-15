@@ -5460,7 +5460,7 @@ const OPS = {
     return did;
   },
   reveal(g, e, ctx) { const rd = RRV.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || '' }, ctx.src && ctx.src.def); if (rd && rd.form === 'bid') return bidOp(g, ctx); return peek(g, e, ctx); },
-  look_at(g, e, ctx) { return peek(g, e, ctx); },
+  look_at(g, e, ctx) { const rd = e.rd && e.rd.form === 'piles_down' ? e.rd : null; if (rd) return downPiles(g, e, ctx, rd); return peek(g, e, ctx); },   // (T344: read at load with its ability, read/reveal.js piles_down)
   scry(g, e, ctx) { return scryLike(g, e, ctx, 'library'); },
   surveil(g, e, ctx) { return scryLike(g, e, ctx, 'graveyard'); },
   // P19: both read by read/reanimate.js (e.rd); gyReturn reads the fields (the Enduring cycle filed as return_from_gy, a
@@ -10677,6 +10677,25 @@ const RRV = require('./read/reveal');
  * highest and lowest numbers" (Wheel of Misfortune; read/reveal.js bid): every player chooses without seeing another's (the
  * person is asked: pilot.chooseBid), then all are shown. ctx.bids = { by: Map(game -> n), high, low } for the steps after it.
  */
+function downPiles(g, e, ctx, rd) {
+  // T344 (Sauron's Ransom; read/reveal.js piles_down): the chosen opponent looks at the top N of your library and separates them
+  // into a face-down pile and a face-up pile (pilot.chooseSeparatePiles, 'facedown': the first pile is face down); you choose one
+  // without seeing the face-down cards (pilot.choosePile 'hand_facedown'); it goes to your hand, the other to your graveyard
+  if (ctx.announcing) return false;
+  const p = g.table ? chooseOppNow(g, e, ctx) : null, h = p && p.game;
+  const cards = g.you.library.slice(0, rd.n);
+  if (!cards.length) return false;
+  let down = h && h.pilot.chooseSeparatePiles ? h.pilot.chooseSeparatePiles(h, cards, g, ctx.src, 'facedown') : pileSplit(g, cards);
+  if (!Array.isArray(down)) down = [];
+  down = cards.filter(o => down.includes(o)); const up = cards.filter(o => !down.includes(o));
+  const k = g.pilot.choosePile ? g.pilot.choosePile(g, down, up, ctx.src, 'hand_facedown') : 0;
+  const take = k === 1 ? up : down, rest = k === 1 ? down : up;
+  g.note(`    ${h ? h.name : 'an opponent'} separates them: ${down.length} face down | face up: ${up.map(o => o.def.name).join(', ') || 'nothing'}; ${g.name} takes the ${k === 1 ? 'face-up' : 'face-down'} pile`);
+  for (const o of take) g.move(o, 'hand');
+  for (const o of rest) g.move(o, 'graveyard');
+  ctx.last = take;
+  return true;
+}
 function bidOp(g, ctx) {
   if (ctx.announcing) return false;
   const T = g.table, games = T ? T.games : [g], a = Math.max(0, games.indexOf((T && T.active) || g));

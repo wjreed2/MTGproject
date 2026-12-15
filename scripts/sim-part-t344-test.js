@@ -383,5 +383,37 @@ row('Wheel of Misfortune: AI pilots bid (the AI\'s own choice) and the rules sti
   check('Wheel (AI bids): no gaps', H.skips().length === 0, H.skips());
 });
 
+// ── Another player handles your cards: Sauron's Ransom ──────────────────────────────────────────────────────────────────
+console.log('Sauron\'s Ransom: "Choose an opponent. They look at the top four cards of your library and separate them into a face-down pile and a face-up pile. Put one pile into your hand and the other into your graveyard." (read/reveal.js piles_down, effects.js downPiles; pilot.chooseSeparatePiles \'facedown\', choosePile \'hand_facedown\')');
+const onTop = (H, seat, names) => { const lib = H.G(seat).you.library; for (const n of names.slice().reverse()) { const i = lib.findIndex(c => c.def.name === n); if (i >= 0) lib.unshift(lib.splice(i, 1)[0]); } };
+const ransomCards = ['Hill Giant', 'Memnite', 'Shock', 'Lightning Bolt'];
+row('Sauron\'s Ransom (you cast): you choose op2; op2 puts Hill Giant + Shock face down; you take the face-up pile (WHO: op2 separates, op untouched)', () => {
+  const H = mk({ me: ["Sauron's Ransom"].concat(ransomCards), op: ['Grizzly Bears'], op2: ['Raging Goblin'] }, { cards });
+  onTop(H, 'me', ransomCards);
+  H.ans.targets = 'player:' + H.G('op2').seat; H.ans.pile = 1;
+  let sepBy = null; H.G('op2').pilot.chooseSeparatePiles = (h, cs, forG, src, how) => { sepBy = [h, how]; return cs.filter(c => ['Hill Giant', 'Shock'].includes(c.def.name)); };
+  H.G('op').pilot.chooseSeparatePiles = () => { sepBy = ['op']; return []; };
+  H.cast("me:Sauron's Ransom", { keepTurn: true });
+  check('Ransom: the person chose the opponent (op or op2)', H.asked.some(q => /Sauron's Ransom: choose an opponent \{op \| op2\}/.test(q)), H.asked);
+  check('Ransom: op2 separated, face down first', sepBy && sepBy[0] === H.G('op2') && sepBy[1] === 'facedown', sepBy && [sepBy[0] && sepBy[0].name, sepBy[1]]);
+  check('Ransom: the pile choice hides the face-down cards', H.asked.some(q => /Pile 1: 2 face-down cards \| Pile 2: Memnite, Lightning Bolt/.test(q)) && !H.asked.some(q => /Pile 1: Hill Giant/.test(q)), H.asked);
+  const hand = H.G('me').you.hand.map(c => c.def.name).sort(), gy = H.z('me', 'graveyard');
+  check('Ransom: Memnite and Lightning Bolt to your hand; Hill Giant and Shock to your graveyard', hand.join() === 'Lightning Bolt,Memnite' && gy.includes('Hill Giant') && gy.includes('Shock'), [hand, gy]);
+  check('Ransom: the Ring tempts you', said(H, /the Ring tempts you/), H.log(/Ring/));
+  check('Ransom: no gaps', H.skips().length === 0, H.skips());
+});
+row('Sauron\'s Ransom (AI op casts, chooses you): the person separates (Shock face down); op takes one pile, the other to op\'s graveyard', () => {
+  const H = mk({ me: ['Grizzly Bears'], op: ["Sauron's Ransom"].concat(ransomCards), op2: ['Raging Goblin'] }, { cards });
+  onTop(H, 'op', ransomCards);
+  H.G('op').pilot.chooseNamedOpp = (g, ps) => ps.find(p => p.game === H.G('me'));
+  H.ans.pile = ['Shock'];
+  H.cast("op:Sauron's Ransom");
+  check('Ransom (AI): the person was asked to make the face-down pile', H.asked.some(q => /separate these cards into two piles for op: choose the cards of the face-down pile/.test(q)), H.asked);
+  const hand = H.G('op').you.hand.map(c => c.def.name).sort(), gy = H.z('op', 'graveyard').filter(n => n !== "Sauron's Ransom").sort();
+  const ok = (hand.join() === 'Shock' && gy.join() === 'Hill Giant,Lightning Bolt,Memnite') || (hand.join() === 'Hill Giant,Lightning Bolt,Memnite' && gy.join() === 'Shock');
+  check('Ransom (AI): op holds one pile, the other is in op\'s graveyard; yours untouched', ok && !H.z('me', 'graveyard').length, [hand, gy, H.z('me', 'graveyard')]);
+  check('Ransom (AI): no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
