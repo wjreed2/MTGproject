@@ -2573,5 +2573,18 @@ for (const ai of [true, false]) row(`a turn with no spells makes it night and it
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Discovery // Dispersal: each opponent returns a nonland permanent they control with the greatest mana value among permanents they control to its owner's hand, then discards a card");
+for (const ai of [true, false]) row(`op has Gray Ogre (3) and Hill Giant (4), op2 has Centaur Courser (3) and Gray Ogre (3): Hill Giant and one of op2's go home, each discards, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Discovery // Dispersal'], op: ['Gray Ogre', 'Hill Giant', 'Forest'], op2: ['Centaur Courser', 'Gray Ogre'] }, { ai, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  H.put('op:Gray Ogre'); const hg = H.put('op:Hill Giant'); H.put('op2:Centaur Courser'); const og2 = H.put('op2:Gray Ogre'); H.settle();
+  const h1 = op.you.hand.length, h2 = op2.you.hand.length;
+  H.cast('me:Discovery // Dispersal', { mode: 'back', pool: ['U', 'B', 'C', 'C', 'C'], keepTurn: true });
+  check("op's Gray Ogre stays, Hill Giant in hand", op.bf.some(o => o.def.name === 'Gray Ogre') && !op.bf.some(o => o.def.name === 'Hill Giant'), [op.bf.map(o => o.def.name), H.log(/returns|discard/i, 6)]);
+  check("op2: Courser (3) and Ogre (3) tie: one of them returns", op2.bf.filter(o => o.zone === 'battlefield' && !o.def.types.has('land')).length === 1, op2.bf.map(o => o.def.name));
+  check('each returned then discarded one: hands unchanged in size', op.you.hand.length === h1 && op2.you.hand.length === h2, [h1, op.you.hand.length, h2, op2.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

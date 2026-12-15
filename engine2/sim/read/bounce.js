@@ -130,8 +130,14 @@ function classify(e, rd, w0, at, a, def) {
     } }
   // T79: "Each player returns a creature they control to its owner's hand" (Curfew; it was one TARGET creature, any player's):
   // each such player chooses one of their own as it resolves (chooser 'all' / 'each')
-  { const m = /^(each player|each opponent) returns (?:a|an) (permanent|creature|artifact|enchantment|land|planeswalker|nonland permanent) they control to its owner'?s hand$/.exec(w);
-    if (m) { if (who !== (m[1] === 'each player' ? 'each_player' : 'each_opponent')) return unread(w); return set('chooses', { chooser: m[1] === 'each player' ? 'all' : 'each', kind: m[2], gm: null }); } }
+  // T326: "… with the greatest mana value among permanents they control …" (Dispersal): among that player's of the kind (a land's
+  // mana value is 0, so for "nonland permanent" among permanents is the same set)
+  { const m = /^(each player|each opponent) returns (?:a|an) (permanent|creature|artifact|enchantment|land|planeswalker|nonland permanent) they control(?: with the (greatest|least) (mana value|power) among (creature|permanent|artifact|land)s they control)? to its owner'?s hand$/.exec(w);
+    if (m) {
+      if (who !== (m[1] === 'each player' ? 'each_player' : 'each_opponent')) return unread(w);
+      if (m[3] && !(m[5] === m[2] || (m[2] === 'nonland permanent' && m[5] === 'permanent' && m[3] === 'greatest' && m[4] === 'mana value'))) return unread(w);
+      return set('chooses', { chooser: m[1] === 'each player' ? 'all' : 'each', kind: m[2], gm: m[3] ? { least: m[3] === 'least', stat: m[4] === 'power' ? 'power' : 'mv' } : null });
+    } }
   // "return all creatures to their owners' hands except for Merfolk, Krakens, …" (Slinn Voda) where the data kept the exception
   // only in the words: it is the filter's (filter.js reads "except for <subtypes>", Whelming Wave)
   { const m = /^return all (?:creatures|permanents|nonland permanents) to their owners'? hands (except for (?:(?:[a-z]+, )*[a-z]+,? (?:and|or) [a-z]+|[a-z]+))$/.exec(w);
