@@ -254,6 +254,9 @@ const LOCKS = [
   // Game#landBanWhy (no land play; the person is refused with the card's name).
   [/(?:^|\n|\. )players can'?t play lands\.?(?:$|\n)/i, () => ({ kind: 'no_land', all: true })],
   [/(?:^|\n|\. )you can'?t play lands\.?(?:$|\n)/i, () => ({ kind: 'no_land', you: true })],
+  // "You can't play lands or cast spells from your hand." (Experimental Frenzy): Table#cantCastWhy for a spell in hand,
+  // Game#handPlayBanWhy for a land in hand (pilot playLand, live legal.js)
+  [/(?:^|\n|\. )you can'?t play lands or cast spells from your hand\.?(?:$|\n)/i, () => ({ kind: 'no_hand_play', you: true })],
   // "Your opponents can't play land cards from graveyards." (Tomik, Distinguished Advokist): Game#gyLands offers none
   [/(?:^|\n|\. )your opponents can'?t play land cards from graveyards\.?(?:$|\n)/i, () => ({ kind: 'no_gy_land' })],
   // T326 (Leonin Arbiter): "… Any player may pay {2} for that player to ignore this effect until end of turn." (a special action,

@@ -1109,6 +1109,8 @@ class Game {
     const b = (T.landBans || []).find(x => x.turn === T.turnId() && x.seat === this.seat); if (b) return `${b.src}: you can't play lands this turn`;
     return null;
   }
+  /** T326 (Experimental Frenzy): why this player may not play a land from their hand, or null. */
+  handPlayBanWhy() { const T = this.table, lk = T && T.locked(this, 'no_hand_play'); return lk ? `${lk[0].o.def.name}: you can't play lands from your hand` : null; }
   landPlays() {
     if (this.landBanWhy()) return 0;
     // "Each player may play an additional land on each of their turns" (Ghirapur Orrery, Rites of Flourishing): anyone's.

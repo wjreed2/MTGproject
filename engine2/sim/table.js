@@ -552,6 +552,7 @@ class Table {
     const d = obj.def, ls = this.locksOn(g);
     // T150: Wardscale Dragon, "As long as this creature is attacking, defending player can't cast spells" (508.5a: the player it attacks)
     for (const s of this.games) if (!s.eliminated && s !== g) for (const o of s.bf) if (o.attacking && o.defending && o.defending.game === g && !o.neutered && !o.faceDown && locksOf(o.def).some(l => l.kind === 'no_cast_defending')) return `${o.def.name}: you can't cast spells while it attacks you`;
+    { const hb = ls.find(x => x.l.kind === 'no_hand_play'); if (hb && obj.zone === 'hand') return `${hb.o.def.name}: you can't cast spells from your hand`; }   // T326 Experimental Frenzy
     for (const { l, s, o } of ls) {
       if (l.kind === 'silence' && this.active === s && s !== g) return `${o.def.name}: you can't cast spells during ${s.name}'s turn`;
       if (l.kind === 'cast_from' && (l.notFrom ? obj.zone !== l.notFrom : l.from.includes(obj.zone)) && typesOk(d, l.types)) return `${o.def.name}: you can't cast ${l.types && l.types.length ? l.types.join(' ') + ' ' : ''}spells from ${l.notFrom ? 'anywhere other than your hand' : l.from.map(z => (z === 'library' ? 'libraries' : z === 'exile' ? 'exile' : 'graveyards')).join(' or ')}`;   // T73 (T93: types, exile)

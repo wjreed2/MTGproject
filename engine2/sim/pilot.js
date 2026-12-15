@@ -872,7 +872,7 @@ function makePilot(options) {
     if (g.you.library.length <= 30 && landsInPlay(g) >= 4 && wouldDeck(g, 0)) return false;   // a landfall engine would draw the library out
     const rules = g.rules();
     if (g.syncExiledWith) g.syncExiledWith();
-    let lands = g.you.hand.filter(o => o.def.isLand)
+    let lands = (g.handPlayBanWhy && g.handPlayBanWhy() ? [] : g.you.hand).filter(o => o.def.isLand)   // (T326: Experimental Frenzy)
       .concat(g.you.exile.filter(o => o.def.isLand && g.exilePlayable(o)));
     // Lands from the top of the library or the graveyard cost no card from hand: take those first.
     const top = g.you.library[0];
@@ -880,7 +880,7 @@ function makePilot(options) {
     else if (g.gyLands().length) lands = g.gyLands();
     if (!lands.length) {
       // A modal double-faced card with a land on the back: play it as a land when short on lands.
-      const backs = g.you.hand.filter(o => o.def.backDef && o.def.backDef.isLand && o.def.layout === 'modal_dfc');      // a transforming card's land back is never played from hand
+      const backs = (g.handPlayBanWhy && g.handPlayBanWhy() ? [] : g.you.hand).filter(o => o.def.backDef && o.def.backDef.isLand && o.def.layout === 'modal_dfc');      // a transforming card's land back is never played from hand
       if (!backs.length) return false;
       backs.sort((a, b) => priority(g, a) - priority(g, b));
       if (landsInPlay(g) >= 6 && priority(g, backs[0]) > 0) return false;

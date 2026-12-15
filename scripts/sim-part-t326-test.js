@@ -5263,5 +5263,23 @@ for (const yas of [true, false]) row('Yasharn ' + (yas ? 'out' : 'not out') + ":
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Experimental Frenzy: I can't play lands or cast spells from my hand (Gray Ogre, Forest), but may from the top of my library (Hill Giant, then a Mountain); op is free", () => {
+  const H = mk({ me: ['Experimental Frenzy', 'Gray Ogre', 'Hill Giant', 'Forest'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  H.put('me:Experimental Frenzy'); for (let i = 0; i < 4; i++) H.put('me:Mountain'); for (let i = 0; i < 3; i++) H.put('op:Mountain');
+  const g = H.G('me'), op = H.G('op'), LG = require('../engine2/live/legal');
+  const to = (gg, n, zone, front) => { const z = ['hand', 'library'].find(k => gg.you[k].some(x => x.def.name === n)); const o = gg.you[z].find(x => x.def.name === n); gg.you[z].splice(gg.you[z].indexOf(o), 1); o.zone = zone; front ? gg.you[zone].unshift(o) : gg.you[zone].push(o); return o; };
+  for (const o of g.you.hand.slice()) to(g, o.def.name, 'library');
+  const ogre = to(g, 'Gray Ogre', 'hand'); to(g, 'Forest', 'hand'); to(g, 'Hill Giant', 'library', true);
+  g.table.active = g; g.phase = 'main1'; H.settle();
+  check('Gray Ogre from hand: no, and why', !g.castable(ogre, 'hand') && /Experimental Frenzy/.test(g.table.cantCastWhy(g, ogre) || ''), g.table.cantCastWhy(g, ogre));
+  check('Hill Giant from the top: yes', g.castFromOptions().map(c => c.obj.def.name).join() === 'Hill Giant');
+  to(g, 'Mountain', 'library', true); g.you.landsPlayed = 0;
+  const lands = LG.legalActions(g).filter(a => a.type === 'play_land').map(a => a.card.name + '@' + a.card.zone);
+  check('lands offered: the Mountain on top, not the Forest in hand', lands.join() === 'Mountain@library', lands);
+  const oo = to(op, 'Gray Ogre', 'hand'); op.table.active = op;
+  check('op casts from its hand', !!op.castable(oo, 'hand') && !op.handPlayBanWhy());
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -458,7 +458,7 @@ function landCandidates(g) {
   if (!sorceryTiming(g) || g.you.landsPlayed >= g.landPlays()) return [];
   const out = [];
   const r = g.rules();
-  for (const o of g.you.hand) {
+  for (const o of (g.handPlayBanWhy && g.handPlayBanWhy() ? [] : g.you.hand)) {   // (T326: Experimental Frenzy)
     if (o.def.isLand) out.push({ obj: o });
     // a modal double-faced card with a land face: its back (a pathway land has two land faces: either one)
     if (o.def.backDef && o.def.backDef.isLand && o.def.layout === 'modal_dfc') out.push({ obj: o, back: true });
