@@ -6031,6 +6031,15 @@ const OPS = {
       g.note(`    ${w.def.name} now enchants ${to.name || 'an opponent'}`);
       return true;
     }
+    if (rd.form === 'those_named') {
+      // T326: "Attach those Equipment to it" (Helm of Kaldra): each Equipment of yours with a name the condition listed, onto the
+      // token just made (ctx.last)
+      const h = [].concat(ctx.last || []).find(o => o && o.zone === 'battlefield' && g.isCreature(o));
+      if (!h) return false;
+      let n = 0;
+      for (const nm of rd.names) { const w = g.bf.find(o => o.def.isEquipment && String(o.def.name).toLowerCase() === nm && o !== h); if (w && fits(w, h) && put(w, h)) n++; }
+      return n > 0;
+    }
     if (rd.form === 'self_host') {
       // "… onto the battlefield attached to this creature / to ~": the card with the ability wears it
       const w = (ctx.last || []).find(wearable) || (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null), h = rd.hostWorn ? ctx.src && ctx.src.attachedTo : ctx.src;   // (T326 hostWorn: what the source is attached to, Holy Avenger)

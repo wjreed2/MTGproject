@@ -54,6 +54,10 @@ function readWords(s, def, a) {
   if (/^unattach an equipment from a creature you control$/.test(s)) return { form: 'unattach_choose', may };
   // reconfigure: attach to target creature you control (the unattach half is the keyword's own)
   if (/^reconfigure\b/.test(s)) return { form: 'target', wearer: 'self', whose: 'you', kind: 'creature', may };
+  // T326: "If you control Equipment named Helm of Kaldra, Sword of Kaldra, and Shield of Kaldra, create Kaldra, a legendary 4/4 …
+  // token. Attach those Equipment to it." (Helm of Kaldra): each Equipment of yours with one of those names, onto the token made
+  { const nm = /^attach those equipment to it$/.test(s) && a && /\bif you control equipment named ((?:[a-z' -]+, )+and [a-z' -]+), create [^.]*\btoken\b/.exec(lc(a.text));
+    if (nm) return { form: 'those_named', names: nm[1].split(/, (?:and )?/).map(x => x.trim()).filter(Boolean), may }; }
   // "attach that Equipment to target creature you control" (Hammer of Nazahn): the trigger's Equipment
   if ((m = /^attach that equipment to target creature( you control)?$/.exec(s))) return { form: 'target', wearer: 'evt', whose: m[1] ? 'you' : 'any', kind: 'creature', quals: [], upTo: false, may };
   // "attach [up to one] target Equipment you control to [up to one] target creature you control" (Brass Squire, Kor

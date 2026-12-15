@@ -671,6 +671,11 @@ function controlClause(g, clause, src, not) {
     else if ((m = /^(an?|another) /.exec(t))) { t = (m[1] === 'another' ? 'other ' : '') + t.slice(m[0].length); }
     // (P9c) "creatures named Mine Worker and Power Plant Worker" (Tower Worker): one of each name
     if ((m = /^creatures named (.+) and (.+)$/.exec(t))) { if (![m[1], m[2]].every(nm => g.bf.some(o => g.isCreature(o) && lc(o.def.name) === nm.trim()))) return false; continue; }
+    // T326: "Equipment named Helm of Kaldra, Sword of Kaldra, and Shield of Kaldra" (Helm of Kaldra): one of each name, of that kind
+    if ((m = /^(equipment|artifacts?|creatures?|permanents?|lands?|enchantments?) named ((?:[a-z' -]+, )+and [a-z' -]+)$/.exec(t))) {
+      const kind = m[1].replace(/s$/, ''), names = m[2].split(/, (?:and )?/).map(x => x.trim()).filter(Boolean);
+      const fits = o => (kind === 'equipment' ? !!o.def.isEquipment : kind === 'permanent' ? true : kind === 'creature' ? g.isCreature(o) : o.def.types.has(kind));
+      if (!names.every(nm => g.bf.some(o => fits(o) && lc(o.def.name) === nm && (o.home || g) === g))) return false; continue; }
     let other = false, distinct = false, pw = null, kw = null;
     if (/^other /.test(t)) { other = true; t = t.slice(6); }
     // T99: "a blue permanent other than Ral" (Ral, Leyline Prodigy): other than the source, named by its (short) name, ~ or "this <type>"

@@ -1013,5 +1013,19 @@ for (const ai of [true, false]) row(`the three Kaldra pieces indestructible, Bon
   check('no gaps', H.skips().filter(x => /Shield of Kaldra/.test(x)).length === 0, H.skips());
 });
 
+console.log("Helm of Kaldra: {1}: if you control Equipment named Helm, Sword and Shield of Kaldra, create Kaldra, a legendary 4/4 Avatar token; attach those Equipment to it");
+for (const ai of [true, false]) for (const all of [true, false]) row(`${all ? 'all three: Kaldra made wearing the three (first strike, trample, haste, indestructible)' : 'Helm and Shield only: nothing made'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Helm of Kaldra', 'Sword of Kaldra', 'Shield of Kaldra'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), hm = H.put('me:Helm of Kaldra'), sh = H.put('me:Shield of Kaldra'), sw = all ? H.put('me:Sword of Kaldra') : null;
+  H.activate('me:Helm of Kaldra', 0, { keepTurn: true, pool: ['C'] });
+  const k = g.bf.find(o => o.isToken && /Kaldra/.test(o.def.name));
+  if (!all) { check('no Kaldra token', !k, k && k.def.name); check('no gaps', H.skips().length === 0, H.skips()); return; }
+  check('Kaldra 4/4 token made', !!k && g.chars(k).power >= 4, k && g.chars(k));
+  check('the three Equipment attached to Kaldra', !!k && [hm, sh, sw].every(o => o.attachedTo === k), [hm, sh, sw].map(o => o.attachedTo && o.attachedTo.def.name));
+  const ch = k && g.chars(k);
+  check('Kaldra has first strike, trample, haste and indestructible', !!ch && ['first strike', 'trample', 'haste', 'indestructible'].every(x => ch.keywords.has(x)), ch && [...ch.keywords]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
