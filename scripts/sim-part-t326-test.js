@@ -492,5 +492,22 @@ for (const ai of [true, false]) row(`Gyrus 3/3: Gray Ogre (2) may be chosen, Hil
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Glorious Purpose: the sixth plan counter; sacrifice it, exile the top four, cast any number of spells from among them free, put the rest into your hand");
+for (const ai of [true, false]) row(`a creature connives: the sixth plan counter; the lands that were not cast go to the hand, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Glorious Purpose', "Raffine's Informant", 'Island', 'Gray Ogre', 'Hill Giant', 'Forest', 'Plains', 'Swamp'], op: [], op2: [] }, { ai, cards });
+  const gp = H.put('me:Glorious Purpose', 'battlefield', { withCounters: { plan: 5 } }), g = H.G('me');
+  const ri = H.find("me:Raffine's Informant"); if (ri.zone !== 'hand') g.move(ri, 'hand');
+  const lib = ['Island', 'Gray Ogre', 'Hill Giant', 'Forest', 'Plains', 'Swamp'].map(n => H.find('me:' + n));
+  for (const o of lib) if (o.zone !== 'library') g.move(o, 'library');
+  g.you.library.splice(0, g.you.library.length, ...lib);
+  if (!ai) { H.ans.discard = 'Island'; H.ans.may = true; H.ans.may_cast = true; H.ans.cards = ['Gray Ogre', 'Hill Giant']; }
+  H.cast("me:Raffine's Informant", { keepTurn: true });
+  check('Glorious Purpose sacrificed', gp.zone === 'graveyard', [gp.zone, (gp.counters || {}), H.log(/Glorious|plan|connive/i, 8)]);
+  check('Forest and Plains (not cast) in the hand', ['Forest', 'Plains'].every(n => H.z('me', 'hand').includes(n)), [H.z('me', 'hand'), H.z('me', 'exile'), H.log(/Glorious|exile|hand/i, 10)]);
+  check('nothing left in exile', g.you.exile.length === 0, H.z('me', 'exile'));
+  check('Swamp (fifth card) still in the library', g.you.library[0] && g.you.library[0].def.name === 'Swamp', g.you.library.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

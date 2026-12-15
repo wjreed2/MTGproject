@@ -132,6 +132,9 @@ function classify(e, rd, w0, at, a, def) {
   // T40: "exile cards from the top of your library until you exile a nonland card. You may cast it … If you don't, put that
   // card into your hand" (Breaching Dragonstorm): the card that exile stopped on (ctx.untilHit), if it is still in exile
   if (e.zone_from === 'exile' && /^(?:if you don'?t,? )?put (?:that card|it) into your hand$/.test(w) && /\bexile cards from the top of your library until you exile a nonland card\b(?! with| that)/.test(at)) return set('until_hit');
+  // "exile the top four cards of your library. You may cast any number of spells from among them … Put the rest into your
+  // hand." (Glorious Purpose): the cards that exile took, those still in exile (effects.js 'exiled'; a card cast has left)
+  if (e.zone_from === 'exile' && /^put the rest into your hand$/.test(w) && /\bexile the top (?:[a-z]+|\d+) cards of your library\b[^.]*\.\s*you may cast [^.]*\bfrom among them\b/.test(at)) return set('exiled');
   // picks from cards just looked at / revealed / exiled ("put one of them into your hand")
   if (e.zone_from === 'library' || e.zone_from === 'graveyard' || (e.zone_from === 'exile' && !/\bexiled with\b/.test(w))) {
     if (/\bthe rest\b|\bthe other\b/.test(w) && !/\binto your hand\b/.test(w)) return unread(w);
