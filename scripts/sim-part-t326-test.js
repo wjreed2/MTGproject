@@ -2110,5 +2110,28 @@ for (const ai of [true, false]) row(`op lost Hill Giant, Ornithopter and a Fores
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Domineering Will: target player gains control of up to three target nonattacking creatures until end of turn; untap them; they block this turn if able");
+row(`AI, in op's main phase: takes op's Hill Giant, tapped Gray Ogre and Memnite, untapped; all three back to op after the turn`, () => {
+  const H = mk({ me: ['Domineering Will'], op: ['Hill Giant', 'Gray Ogre', 'Memnite'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), go = H.put('op:Gray Ogre'); H.put('op:Hill Giant'); H.put('op:Memnite'); go.tapped = true; H.settle();
+  let mid = null;
+  H.turn('op', { main1: () => { H.cast('me:Domineering Will', { pool: ['U', 'C', 'C', 'C'], keepTurn: true }); mid = g.bf.filter(x => /Hill Giant|Gray Ogre|Memnite/.test(x.def.name)); } });
+  check('all three mine and untapped', mid && mid.length === 3 && mid.every(x => !x.tapped), [mid && mid.map(x => x.def.name + (x.tapped ? '(T)' : ''))]);
+  check('all three must block', mid && mid.every(x => g.hasKw(x, 'must_block') || (x.mods || []).some(m => m.kw === 'must_block')) || /3 creatures: must block/.test(H.log(/must block/, 3).join(' ')), [H.log(/must block/, 3)]);
+  check('back to op after the turn', ['Hill Giant', 'Gray Ogre', 'Memnite'].every(n => o.bf.some(x => x.def.name === n)), [o.bf.map(x => x.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row(`person, in op's main phase: I take op's Gray Ogre and Memnite; op attacks with Hill Giant; both must block it and all three die`, () => {
+  const H = mk({ me: ['Domineering Will'], op: ['Hill Giant', 'Gray Ogre', 'Memnite'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), o = H.G('op'), go = H.put('op:Gray Ogre'), hg = H.put('op:Hill Giant'), mm = H.put('op:Memnite'); go.tapped = true; H.settle();
+  H.ans.target_player = 'me'; H.ans.targets = ['Gray Ogre', 'Memnite'];
+  let mid = null; const l0 = g.you.life;
+  H.turn('op', { main1: () => { H.cast('me:Domineering Will', { pool: ['U', 'C', 'C', 'C'], keepTurn: true }); mid = g.bf.filter(x => /Gray Ogre|Memnite/.test(x.def.name)).map(x => x.def.name + (x.tapped ? '(T)' : '')); }, attack: [['op:Hill Giant', 'me']] });
+  check('Gray Ogre and Memnite mine, untapped', mid && mid.length === 2 && mid.every(x => !/\(T\)/.test(x)), [mid]);
+  check('both blocked Hill Giant (no damage to me)', /block Hill Giant with Gray Ogre, Memnite/.test(H.log(/block Hill Giant/, 2).join(' ')) && g.you.life === l0, [H.log(/block/i, 4), g.you.life - l0]);
+  check('all three died', hg.zone === 'graveyard' && go.zone === 'graveyard' && mm.zone === 'graveyard', [hg.zone, go.zone, mm.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

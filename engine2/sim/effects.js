@@ -3767,6 +3767,26 @@ const OPS = {
           const n = to.takeControl(o, {}); if (!n) return false;
           ctx.last = [n]; T.settle(); return true;
         }
+        // T326 (Domineering Will): target player gains control of up to N target creatures until end of turn. The AI gives them
+        // to itself (an opponent's best nonattacking creatures: blockers in its opponent's combat, attackers in its own)
+        if (rd.of === 'targets' && rd.to === 'target_player') {
+          const fit = o => o.zone === 'battlefield' && nounOk(o) && legalTo(o) && !(rd.nonAttacking && o.attacking);
+          if (ctx.announcing) chosenPlayer(g, e, ctx, () => ({ self: true }));
+          const pk0 = ctx.tpPick && ctx.tpPick.get(e), to0 = pk0 ? (pk0.self ? g : pk0.opp && !pk0.opp.dead ? pk0.opp.game : null) : g;
+          const picks = chosen(g, e, ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(fit), theirs = all.filter(o => (o.home || g) !== to0);
+            return g.pilot.chooseEnemyTargets(g, theirs.length ? theirs : all, rd.n, 'gain_control', () => all, false, true).slice(0, rd.n); });
+          if (ctx.announcing) return false;
+          if (pk0 && !playerLegal(g, pk0, src)) return false;
+          const to = to0; if (!to || to.eliminated) return false;
+          ctx.last = [];
+          for (const o of picks) {
+            if (!fit(o)) { g.note(`    ${o.def.name} is no longer a legal target`); continue; }   // 608.2b
+            if ((o.home || g) === to) { ctx.last.push(o); continue; }
+            const n = to.takeControl(o, { temp: true }); if (n) ctx.last.push(n);
+          }
+          if (ctx.last.length) T.settle();
+          return ctx.last.length > 0;
+        }
         // T217: "target player other than this artifact's owner" (Crown of Doom): its owner is not a legal choice (115.1)
         if (rd.to === 'target_nonowner') {
           const owner = src && src.stolen && src.stolen.from ? src.stolen.from : g;
@@ -8347,6 +8367,9 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
     // creature an opponent controls. That creature doesn't untap …" is the target, not the entering creature: Dungeon Geists)
     const pk = ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : [];
     const it = [].concat(ctx.last || [], pk.length === 1 ? pk : [], ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []).filter(o => o && o.zone === 'battlefield' && isC(o));
+    // T326: a plural anaphor ("They block this turn if able" after "… gains control of up to three target creatures", Domineering
+    // Will): every object the step before acted on
+    if (/^(?:they|those (?:creatures|permanents))\b/i.test(String(e.text || '').trim())) { const all = (ctx.last || []).filter(o => o && o.zone === 'battlefield' && isC(o)); if (all.length > 1) return all; }
     if (it.length) return it.slice(0, 1);
   }
   const any = Object.assign({}, f, { controller: null, all: null, text: sj.textTheirs ? null : sj.ftext != null ? sj.ftext : f.text });

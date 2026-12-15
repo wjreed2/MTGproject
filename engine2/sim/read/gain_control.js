@@ -139,6 +139,9 @@ function readWords0(s0, at, def) {
   // T217: "Target player other than this artifact's owner gains control of it" (Crown of Doom): any player but its owner (you
   // too, when you control it and don't own it), chosen as it goes on the stack
   if (/^target player other than (?:this (?:artifact|creature|permanent)'s|~'s|its) owner gains control of (?:it|~|this (?:artifact|creature|permanent))$/.test(s)) return { form: 'give', to: 'target_nonowner', of: 'self', dur: 'perm' };
+  // T326: "Target player gains control of up to three target nonattacking creatures until end of turn" (Domineering Will): any
+  // player (you too) and up to N creatures, both chosen as it goes on the stack (effects.js gain_control give 'targets')
+  if ((m = /^target player gains control of up to (one|two|three|four|five) target (nonattacking )?creatures? until end of turn$/.exec(s))) return { form: 'give', to: 'target_player', of: 'targets', n: num(m[1]), upTo: true, noun: 'creature', nonAttacking: !!m[2], ownQual: true, dur: 'eot' };   // (ownQual: the handler reads "nonattacking" itself)
   if ((m = /^target opponent gains control of target (creature|permanent|artifact)$/.exec(s))) return { form: 'give', to: 'target_opp', of: 'target', any: true, noun: m[1], dur: 'perm' };
   if (/^that (?:spell or ability's|spell's|ability's) controller gains control of that creature$/.test(s)) return { form: 'give', to: 'aimer', of: 'evt', dur: 'perm' };
   // Confiscation Coup: the spell's target, paid for in energy equal to its mana value
