@@ -848,5 +848,19 @@ for (const ai of [true, false]) row(`miracle: Zephyrim the first card drawn in m
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Ultimate Nullification: sacrifice a legendary creature as an additional cost; exile all creatures and graveyards; put it on the bottom of its owner's library");
+for (const ai of [true, false]) row(`Isamaru sacrificed; every creature and every graveyard exiled; the spell on the bottom of my library, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Ultimate Nullification', 'Isamaru, Hound of Konda', 'Gray Ogre', 'Divination'], op: ['Hill Giant', 'Divination'], op2: ['Centaur Courser'] }, { ai, cards });
+  const g = H.G('me'), un = H.find('me:Ultimate Nullification'); if (un.zone !== 'hand') g.move(un, 'hand');
+  const is = H.put('me:Isamaru, Hound of Konda'), og = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant'), cc = H.put('op2:Centaur Courser');
+  const d1 = H.put('me:Divination', 'graveyard'), d2 = H.put('op:Divination', 'graveyard');
+  if (!ai) H.ans.sacrifice = 'Isamaru, Hound of Konda';
+  H.cast('me:Ultimate Nullification', { keepTurn: true });
+  check('every creature exiled (Isamaru via the graveyard)', [is, og, hg, cc].every(o => o.zone === 'exile'), [is.zone, og.zone, hg.zone, cc.zone, H.log(/Nullification|sacrific|exile/i, 8)]);
+  check('both Divinations exiled; every graveyard empty', d1.zone === 'exile' && d2.zone === 'exile' && ['me', 'op', 'op2'].every(s => H.G(s).you.graveyard.length === 0), [d1.zone, d2.zone, ['me', 'op', 'op2'].map(s => H.G(s).you.graveyard.map(o => o.def.name))]);
+  check('Ultimate Nullification on the bottom of my library', un.zone === 'library' && g.you.library[g.you.library.length - 1] === un, un.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
