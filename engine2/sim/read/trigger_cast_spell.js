@@ -263,6 +263,8 @@ function readHead(text, def) {
   // "When you spend this mana to cast a Dragon creature spell" (Lapis Orb), "When that mana is spent to cast a creature spell that
   // shares a creature type with your commander" (Path of Ancestry): the source's own mana paid for that spell
   if ((x = /^when (?:you spend this mana|that mana is spent) to cast (.+?)( that shares a creature type with your commander)?$/.exec(head))) {
+    // (T319: "When you spend this mana to cast your commander", Study Hall: that spell is one of your commanders, 903.3)
+    if (x[1] === 'your commander' && !x[2]) { Object.assign(rd, { who: 'you', paidBySrc: true, commanderSpell: true }); return rd; }
     const f = readSpellWords(x[1]); if (f.unread) return { unread: head.slice(0, 120) };
     Object.assign(rd, { who: 'you', paidBySrc: true, alts: f.alts }); Object.assign(rd.adj, f.adj); if (x[2]) rd.adj.sharesCommander = true;
     return rd;
@@ -446,6 +448,7 @@ function fits(g, rd, evt, src, F) {
   }
   if (rd.expend && !(mine && evt.expend && evt.expend[0] < rd.expend && evt.expend[1] >= rd.expend)) return false;   // expend N: this spell spent the Nth mana
   if (rd.paidBySrc && !(o.paidWith || []).includes(src)) return false;      // its own mana paid for the spell
+  if (rd.commanderSpell && !(o.isCommander && !evt.copy)) return false;     // T319: the spell is your commander
   if (rd.srcAttacking && !(src && src.zone === 'battlefield' && src.attacking)) return false;   // T23
   if (rd.mvVsPower) { if (!src || src.zone !== 'battlefield') return false; const p = (src.home || g).chars(src).power, mv = o.def.mv || 0; if (rd.mvVsPower === '<' ? !(mv < p) : !(mv > p)) return false; }   // T23
   if (rd.from) {

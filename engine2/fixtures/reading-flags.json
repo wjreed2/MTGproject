@@ -98,7 +98,6 @@
 "Lightform":["effect_lost: the words change a type, no effect of the data does: When this enchantment enters, it becomes an Aura with enchant creature. Manifest the top c"],
 "Linessa, Zephyr Mage":["who_chooses: \"target player returns …\": that player chooses, the data has no chooser (bounce, who target_player)","who_chooses: \"target player returns …\": that player chooses, the data has no chooser (bounce, who target_player)","who_chooses: \"target player returns …\": that player chooses, the data has no chooser (bounce, who target_player)","who_chooses: \"target player returns …\": that player chooses, the data has no chooser (bounce, who target_player)"],
 "Loot Dispute":["trigger_unread: attack trigger not read: whenever you attack the player who has the initiative"],
-"Loreseeker's Stone":["effect_type: cost_increase as an effect of the ability whose own cost it changes: {3}, {T}: Draw three cards. This ability costs {1} more to activate for each card in your "],
 "Lynde, Cheerful Tormentor":["target_invented: the data targets a player, the words target nothing: At the beginning of your upkeep, you may attach a Curse attached to you to one of your opp"],
 "Magnetic Web":["trigger_unread: attack trigger not read: whenever a creature with a magnet counter on it attacks"],
 "Marvo, Deep Operative":["trigger_unread: attack trigger not read: whenever you win a clash"],

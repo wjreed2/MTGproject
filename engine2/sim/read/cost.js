@@ -342,6 +342,9 @@ function readAlt(a, def) {
   // T214: a keyword's own reminder filed as an alternative cost: "Spree (Choose one or more additional costs.)" (Rustler Rampage:
   // the spree modes' costs are read/cost.js additional 'spree'), harmonize's reminder (Roamer's Routine: Game#castable 'harmonize')
   if (def && def.keywords && def.keywords.has && def.keywords.has('spree') && /^spree\b/i.test(t)) return { kind: 'keyword', kw: 'spree' };
+  // T319: aftermath's reminder filed as an alternative cost on its half (Heaven // Earth: "Cast this spell only from your graveyard. Then
+  // exile it.", 702.127a): the keyword's own (Game#castable 'back' from the graveyard, exiled as it leaves the stack)
+  if (def && def.keywords && def.keywords.has && def.keywords.has('aftermath') && /^cast this spell only from your graveyard\. then exile it\.?$/i.test(t)) return { kind: 'keyword', kw: 'aftermath' };
   if (def && def.keywords && def.keywords.has && def.keywords.has('harmonize') && def.harmonize && /^you may cast this card from your graveyard for its harmonize cost\. you may tap a creature you control to reduce that cost by \{x\}, where x is its power\. then exile this spell\.?$/i.test(t)) return { kind: 'keyword', kw: 'harmonize' };
   const kw = KW_LINE.exec(lt);
   if (kw) { const k = kw[1].replace(/^jump-start$/, 'jumpstart'); return NOT_RUN.has(k) ? { unread: k + ': ' + t } : { kind: 'keyword', kw: k }; }
@@ -771,6 +774,8 @@ function readReduction(e, a, def) {
 }
 function readIncrease(e, a, def) {
   const text = String(e.text || ''), at = String(a.text || ''), both = text + ' ' + at;
+  // T319: the ability's own tax ("This ability costs {1} more to activate for each card in your hand"): read/activated.js moreOf
+  if ((a.kind === 'activated' || a.kind === 'mana') && /this ability costs/i.test(both)) { const mo = require('./activated').moreOf(at); if (mo && !mo.unread) return { scope: 'ability', by: 'activated' }; }
   if (a.kind === 'static' && defilerOf(at) && /^you may pay \d+ life\.?$/i.test(trim(text))) return { scope: 'by', by: 'defiler' };   // T32: Defiler of Flesh's life half (the reduction's reading pays it)
   // T185: a tax for a while, made as a triggered / activated ability or spell resolves: "[<kind>] spells your opponents cast cost
   // {N} more to cast until your next turn / this turn" (Elspeth Conquers Death II): effects.js cost_increase puts it on

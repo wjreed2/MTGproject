@@ -322,6 +322,15 @@ function cutOf(line) {
   return { n: +m[1], cond: tail };
 }
 
+// T319: "This ability costs {1} more to activate for each card in your hand" (Loreseeker's Stone): the ability's own tax, { n, hand }
+// (Game#activatable adds it, 601.2f via 602.2b); any other "more to activate" wording on the ability's own line: { unread }
+function moreOf(line) {
+  const t = String(line || '').replace(/\s*\([^()]*\)/g, '');
+  if (!/\bthis ability costs \{[^}]+\} more to activate\b/i.test(t)) return null;
+  const m = /\bthis ability costs \{(\d+)\} more to activate for each card in your hand\.?(?:$|\n|\s)/i.exec(t + ' ');
+  return m ? { n: +m[1], hand: true } : { unread: (/\bthis ability costs [^.]+/i.exec(t) || [''])[0] };
+}
+
 // ── the whole ability ───────────────────────────────────────────────────────────────────────────────────────────────
 /** The printed line of an ability: the data's text, or the face's own Oracle line when the data cut a sentence off. */
 function printedLine(a, def) {
@@ -407,7 +416,15 @@ function readWith(a, line, selfName) {
     if (rd.zone === 'hand' && rd.elsewhere === 'hand') rd.elsewhere = null;
     if (rd.zone === 'graveyard' && rd.elsewhere === 'graveyard') rd.elsewhere = null;
     if (rd.zone !== 'battlefield') rd.parts = rd.parts.filter(p => p.k !== 'none' && p.k !== 'hand_exile' && p.k !== 'hand_reveal'); }
-  if (c.remove_counter && !rd.counter) { rd.counter = counterCost(c.remove_counter, selfName); if (rd.counter.unread) bad.push(rd.counter.unread); }
+  // T319: the data files the counter kind alone ("storage") where the printed cost says how many ("{1}, Remove X storage counters
+  // from this land:", Fungal Reaches): the printed cost's own words, when they name that kind, are the counter cost
+  let rcSpec = c.remove_counter;
+  if (rcSpec && /^(?:\+1\/\+1|-1\/-1|[a-z]+)$/i.test(String(rcSpec).trim())) {
+    const head = String(line || a.text || '').replace(/^[^—:]{1,40} — /, '').split(':')[0].toLowerCase(), kd = String(rcSpec).trim().toLowerCase();
+    const wm = /(?:^|,\s*)remove ((?:x|any number of|all|an?|one|two|three|four|five|six|seven|eight|nine|ten) (\S+) counters? from (?:it|this [a-z]+|~))(?=,|$)/.exec(head);
+    if (wm && wm[2] === kd) rcSpec = wm[1];
+  }
+  if (c.remove_counter && !rd.counter) { rd.counter = counterCost(rcSpec, selfName); if (rd.counter.unread) bad.push(rd.counter.unread); }
   // "Sacrifice three artifact tokens with different names" (Transmutation Font) is in the sacrifice's own text.
   { const dn = c.sacrifice && /^(two|three|four|five) (artifact |creature )?tokens with different names$/i.exec(String(c.sacrifice.text || '').trim());
     if (dn) rd.parts.push({ k: 'sac_distinct', n: num(dn[1]), type: dn[2] ? dn[2].trim().toLowerCase() : null });
@@ -461,6 +478,7 @@ function readWith(a, line, selfName) {
   // Keyword abilities that are sorcery-speed by their own rules: equip 702.6a, reconfigure 702.151a, level up 702.87a, craft 702.167a, station 702.184a.
   if (/^(equip|reconfigure|level up|craft with|station|scavenge|transmute)\b/i.test(kwText) && !rd.t.instant) rd.t.sorcery = true;   // K7: scavenge 702.97a, transmute 702.53a                    // boast: "Activate only if this creature attacked this turn and only once each turn" (702.142a)
   rd.cut = cutOf(line);
+  { const mo = moreOf(line); if (mo) { if (mo.unread) bad.push(mo.unread); else rd.more = mo; } }   // T319
   rd.equip = /^equip\b/i.test(kwText);
   rd.station = /^station\b/i.test(text.trim());
   rd.cycling = /^(?:[a-z]+|basic land)?cycling\b/i.test(text.trim());   // P31d: basic landcycling is cycling too (702.29e)
@@ -585,4 +603,4 @@ function fwords(f, n) {
   const nouns = f.subs.concat(f.types).map(pl);
   return [f.nontoken ? 'nontoken' : '', f.legendary ? 'legendary' : '', f.colours.join(' or ')].concat(nouns.length ? [nouns.join(f.anyOf ? ' or ' : ' ')] : [pl('permanent')]).filter(Boolean).join(' ');
 }
-module.exports = { counterPlan, fwords, othersCuts, aimsAtAbility, saysTarget, boastTwice, cardWordsOk, read, parse, readRow, timing, counterCost, costPart, cutOf, filterWords, fits, printedLine };
+module.exports = { counterPlan, fwords, othersCuts, aimsAtAbility, saysTarget, boastTwice, cardWordsOk, read, parse, readRow, timing, counterCost, costPart, cutOf, moreOf, filterWords, fits, printedLine };
