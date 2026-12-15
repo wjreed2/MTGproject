@@ -160,10 +160,12 @@ row('Triangle of War: your creature fights op\'s (ownWords / vs read by read/fig
   const u = L.useGaps(H.def('Triangle of War'));
   check('Triangle of War: no words:filter', !u.some(x => x.part === 'words:filter'), u);
 });
-row('King Solomon\'s Frogs stays words:filter (its per-opponent object is no reader\'s)', () => {
+// (T326: read/exile.js now reads the Frogs' per-opponent target (rd.eachOpp; played in sim-part-t326-test.js): its object is the
+// exile reader's, as the tap reader's is the Kang Dynasty's)
+row('King Solomon\'s Frogs: no words:filter (read/exile.js eachOpp splits its per-opponent target)', () => {
   const H = mk({ me: ["King Solomon's Frogs"], op: [], op2: [] }, { cards, ai: true });
   const u = L.useGaps(H.def("King Solomon's Frogs"));
-  check("King Solomon's Frogs: words:filter", u.some(x => x.part === 'words:filter'), u);
+  check("King Solomon's Frogs: no words:filter", !u.some(x => x.part === 'words:filter'), u);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
