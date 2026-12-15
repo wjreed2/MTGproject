@@ -3752,5 +3752,19 @@ for (const left of [1, 3]) row(left === 1 ? 'the last time counter comes off: +1
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Cataclysmic Prospecting: X damage to each creature; for each mana from a Desert spent to cast this spell, create a tapped Treasure token');
+for (const deserts of [2, 0]) row(deserts ? 'two Deserts and two Mountains pay X=2: 2 damage to each creature, two tapped Treasures' : 'four Mountains pay: no Treasures', () => {
+  const lands = ['Desert of the Fervent', 'Desert of the Fervent', 'Mountain', 'Mountain', 'Mountain', 'Mountain'].slice(2 - deserts, 6 - deserts);
+  const H = mk({ me: ['Cataclysmic Prospecting', ...lands], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const l of lands) H.put('me:' + l).tapped = false;
+  const bears = H.put('op:Grizzly Bears');
+  H.cast('me:Cataclysmic Prospecting', { noMana: true, x: 2 });
+  const treasures = g.bf.filter(o => o.def.name === 'Treasure');
+  check('Grizzly Bears died', bears.zone !== 'battlefield', bears.zone);
+  check(deserts + ' Treasures, tapped', treasures.length === deserts && treasures.every(o => o.tapped), treasures.map(o => o.tapped));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
