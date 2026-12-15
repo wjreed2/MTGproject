@@ -1886,6 +1886,7 @@ const COLX = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
  */
 function genCard(r, def) {
   const t = lc(r && r.text).trim().replace(/\.$/, ''); let m;
+  if (require('./skip_step').restrictionSkip(r)) return { form: 'skip_static' };   // T326 (Taigam, Sidisi's Hand): read/skip_step.js def.skipStatic
   if ((m = /^spend only (white|blue|black|red|green) mana on x$/.exec(t)) && def && def.cost && def.cost.x && !def.isPermanent) return { form: 'x_colour', xColour: COLX[m[1]] };
   if ((m = /^(?:this creature|~) can'?t (attack or block|attack|block) unless you pay \{(\d+)\}( for each \+1\/\+1 counter on it)?$/.exec(selfName(def, t))) && def && def.types && def.types.has && def.types.has('creature'))
     return { form: 'self_tax', selfTax: { n: +m[2], per: m[3] ? '+1/+1' : null, atk: /attack/.test(m[1]), blk: /block/.test(m[1]) } };

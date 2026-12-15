@@ -1738,5 +1738,26 @@ for (const ai of [true, false]) for (const [w, hit] of [['Craw Wurm', true], ['G
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Taigam, Sidisi's Hand: skip your draw step; upkeep: look at the top three, one into your hand, the rest into your graveyard; {B}, {T}, exile X cards from your graveyard: target creature gets -X/-X");
+for (const ai of [true, false]) row(`my turn: no draw step; one of the top three to hand, the other two to the graveyard; then X=3 kills op's Hill Giant, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ["Taigam, Sidisi's Hand", 'Hill Giant', 'Gray Ogre', 'Ornithopter', 'Craw Wurm'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), tg = H.put("me:Taigam, Sidisi's Hand"), hg = H.put('op:Hill Giant'); H.settle();
+  top(H, 'me:Ornithopter'); top(H, 'me:Gray Ogre'); top(H, 'me:Hill Giant');
+  H.ans.cards = 'Gray Ogre';
+  const h0 = g.you.hand.length;
+  H.turn('me', {});
+  const three = ['Hill Giant', 'Gray Ogre', 'Ornithopter'], kept = g.you.hand.find(x => three.includes(x.def.name));
+  check(`hand +1 (${ai ? 'one of the three' : 'Gray Ogre'}), no draw`, g.you.hand.length === h0 + 1 && !!kept && (ai || kept.def.name === 'Gray Ogre'), [h0, g.you.hand.map(x => x.def.name), H.log(/Taigam|draw step/i, 5)]);
+  check('the other two in the graveyard', g.you.graveyard.length === 2 && three.filter(n => n !== (kept && kept.def.name)).every(n => g.you.graveyard.some(x => x.def.name === n)), g.you.graveyard.map(x => x.def.name));
+  H.put('me:Craw Wurm', 'graveyard');
+  const k = tg.def.activated.findIndex(r => /-X\/-X/i.test((r.a && r.a.text) || ''));
+  if (!ai) H.ans.targets = 'Hill Giant';
+  const r = H.activate("me:Taigam, Sidisi's Hand", k, { pool: ['B'], aim: hg, x: ai ? undefined : 3 });
+  check('activated', r === true, r);
+  check("op's Hill Giant died; three cards exiled", hg.zone === 'graveyard' && g.you.exile.length === 3 && g.you.graveyard.length === 0, [hg.zone, g.you.exile.map(x => x.def.name), H.log(/Taigam|exile|Hill Giant/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

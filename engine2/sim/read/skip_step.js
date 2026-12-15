@@ -63,6 +63,8 @@ function read(e, a, def, clause) {
   return rd;
 }
 
+/** T326: a card restriction "Skip your draw / untap / upkeep step." → { who, step }, or null. */
+function restrictionSkip(r) { const m = /^skip your (untap|upkeep|draw) step\.?$/i.exec(String((r && r.text) || '').trim()); return m ? { who: 'you', step: m[1].toLowerCase() } : null; }
 function parse(def) {
   if (!def) return def;
   def.skipStatic = null;
@@ -77,6 +79,8 @@ function parse(def) {
       if (e.rd && e.rd.form === 'skip_extra') (def.skipStatic = def.skipStatic || []).push({ who: e.rd.who, step: 'extra_turn' });
     }
   }
+  // "Skip your draw step." filed as a card restriction (Taigam, Sidisi's Hand): the same rule (read/restriction.js genCard 'skip_static')
+  for (const r of def.restrictions || []) { const m = restrictionSkip(r); if (m) (def.skipStatic = def.skipStatic || []).push(m); }
   return def;
 }
-module.exports = { read, parse, readWords };
+module.exports = { restrictionSkip, read, parse, readWords };
