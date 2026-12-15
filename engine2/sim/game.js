@@ -5382,6 +5382,8 @@ class Game {
         if (rm.unreadRider) this.skip(d.name, 'mana ability: ' + rm.unreadRider);
         if (rm.noGeneric) units = units.map(u => (u.includes(M.NO_GENERIC) ? u : u + M.NO_GENERIC));   // T40 (read/add_mana.js rd.noGeneric)
         const opt0 = { units, filter: units.length <= input + inputPips.length, sac: !!sac, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, grant: rm.grant || null, extra: extra || null, noTap: !!extra && !cost.tap, freeze: !!rm.freeze, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null, vary: vv ? rec : null, varyWhat: vv ? vv.what : null };
+        // T157: "Sacrifice this artifact: Add {R}" with no {T} and nothing else to pay (the Ramos artifacts): its own source beside the tap (below)
+        if (sac && !cost.tap && !mc && !extra && !cost.life && !cost.discard && !cost.other && !cost.remove_counter && !cost.untap_symbol && !opt0.riders && !opt0.filter) opt0.sacOnly = true;
         options.push(opt0);
         if (modeAlts) for (const u of modeAlts.rest) options.push(Object.assign({}, opt0, { units: units.slice(0, modeAlts.at).concat(u, units.slice(modeAlts.at + modeAlts.k)) }));
         if (sac) oneShot = true;
@@ -5454,6 +5456,16 @@ class Game {
         for (const l of landMana) if (o.units.length >= l.min) o = Object.assign({}, o, { units: l.amount ? [l.unit] : o.units.map(() => l.unit), perColour: undefined, oneColour: false });
         options[i] = o;
       }
+      // T157 (Ramos artifacts): "{T}: Add one mana of any color" and "Sacrifice this artifact: Add {R}" are two abilities, and the
+      // second has no {T}: one payment may tap the artifact for its first and then sacrifice it for its second (605.3a, 601.2g).
+      // The sacrifice is its own source (id '<id>:sac', `after`: Game#pay sacrifices it once the tap is done); only while the
+      // artifact is untapped and something else taps it (when tapped, the sacrifice is the permanent's only option, as before).
+      { const sacOnly = options.filter(o => o.sacOnly && !o.only), rest = options.filter(o => !o.sacOnly);
+        if (sacOnly.length && rest.length && !obj.tapped && !rest.some(o => o.sac) && sacOnly.every(o => !o.modeAlt)) {
+          options.splice(0, options.length, ...rest);
+          const se = choose(sacOnly, true);
+          if (se) out.push(Object.assign(se, { id: obj.id + ':sac', oneShot: true, after: obj.id }));
+        } }
       // Mana with a spending restriction is offered only for spells it may pay for (`sourcesFor`).
       const free = choose(options.filter(o => !o.only)), limited = options.filter(o => o.only);
       if (!limited.length) { out.push(free); continue; }
@@ -5633,7 +5645,9 @@ class Game {
     if (plan.used) for (const [id, s] of plan.used) byId.set(id, s);    // T157: the restricted-mana ability the plan counted (Game.planUsed)
     if (plan.alt) for (const [id, a] of plan.alt) byId.set(id, a);      // (P9c) another mana ability of the permanent (planAlts)
     let life = 0; const hurt = [], riders = [];
-    for (const id of plan.tap) { const s = byId.get(id); if (!s) continue; life += (s.life || 0) - (s.pain || 0); if (s.hurts) hurt.push({ e: s.hurts, src: s.obj });
+    // T157: a sacrifice source split off a permanent that is also tapped in this payment ('<id>:sac') is used after that tap
+    const order = plan.tap.filter(id => !(byId.get(id) || {}).after).concat(plan.tap.filter(id => (byId.get(id) || {}).after));
+    for (const id of order) { const s = byId.get(id); if (!s) continue; life += (s.life || 0) - (s.pain || 0); if (s.hurts) hurt.push({ e: s.hurts, src: s.obj });
       if (s.painOpts) {
         // what the one unit it made paid: generic (or a colour a painless ability makes) takes no damage
         const sp = (plan.spentUnits || []).filter(u => u.src === s.id), pip = sp.length ? sp[0].pip : null;

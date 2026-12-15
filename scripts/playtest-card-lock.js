@@ -486,8 +486,11 @@ function sourceGaps(def) {
   }
   // (b): the no-{T} ability with no cost paid on use (Game#manaExtra: other / remove_counter, which keep it usable while tapped)
   const noTap = a => !(a.cost && a.cost.tap) && !/^\{T\}/.test(String(a.text || '')) && !(a.cost && (a.cost.other || a.cost.remove_counter)) && a.activation_limit !== 'once_each_turn';
-  if (def.isPermanent !== false && mana.some(a => a.cost && a.cost.tap) && mana.some(noTap))
-    out.push({ part: 'words:add_mana', reason: 'mana ability with no {T} beside a {T} one (Game#sources: one tap): ' + mana.find(noTap).text });
+  // (T157) ...but "Sacrifice this artifact: Add {R}" with nothing else to pay and only plain mana made (the Ramos artifacts) is its
+  // own source beside the tap (Game#sources '<id>:sac'): one payment may tap it and then sacrifice it
+  const sacOnly = a => { const c = a.cost || {}; return !!c.sacrifice && !c.sacrifice.types && !c.sacrifice.sub && !c.mana && !c.life && !c.discard && !c.untap_symbol && /^sacrifice this [a-z]+: add (?:\{[WUBRGC]\})+\.$/i.test(String(a.text || '').trim()) && a.effects.every(e => e && e.op === 'add_mana' && !e.condition); };
+  if (def.isPermanent !== false && mana.some(a => a.cost && a.cost.tap) && mana.some(a => noTap(a) && !sacOnly(a)))
+    out.push({ part: 'words:add_mana', reason: 'mana ability with no {T} beside a {T} one (Game#sources: one tap): ' + mana.find(a => noTap(a) && !sacOnly(a)).text });
   for (const u of sourceGapsB(def, mana, parseCost)) out.push(u);   // D10b
   return out;
 }
