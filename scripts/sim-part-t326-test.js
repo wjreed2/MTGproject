@@ -3813,5 +3813,17 @@ row('three free votes: no creature revealed, up to three permanents from hand', 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Toxicrene: Hypertoxic Miasma — all lands have "{T}: Add one mana of any color" and lose all other abilities');
+for (const on of [true, false]) row(on ? "with Toxicrene out, an opponent's Island pays {R} for Shock and Rogue's Passage loses its ability" : "without it, the Island can't pay {R} and Rogue's Passage keeps its ability", () => {
+  const H = mk({ me: ['Toxicrene'], op: ['Island', 'Shock', "Rogue's Passage"], op2: [] }, { ai: true, cards });
+  if (on) H.put('me:Toxicrene');
+  H.put('op:Island').tapped = false;
+  const rp = H.put("op:Rogue's Passage");
+  const shock = H.cast('op:Shock', { noMana: true, aim: { player: 'me' } });
+  check(on ? 'Shock cast from one Island' : 'Shock not castable', on ? !!shock : !shock, shock && shock.zone);
+  check(on ? "Rogue's Passage has no activated ability" : "Rogue's Passage keeps it", ((rp.def.activated || []).length === 0) === on, (rp.def.activated || []).length);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

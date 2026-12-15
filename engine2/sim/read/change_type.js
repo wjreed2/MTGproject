@@ -287,6 +287,8 @@ function readClause(c0, quotes, e, a, def, whole) {
   if ((m = /\bnamed ([^,.]+)$/.exec(rest))) { sp.named = c0.slice(c0.toLowerCase().indexOf('named ') + 6).replace(/[.]+$/, '').trim(); rest = rest.replace(m[0], ' '); }
   // a mana ability in quotes on a permanent that lost its others: '"{T}: Add {C}."'
   if (sp.quoted && sp.loseAbilities) { const q = sp.quoted.filter(x => !/^\{t\}: add \{c\}\.?$/i.test(x.trim())); if (q.length < sp.quoted.length) sp.mana = ['C']; sp.quoted = q.length ? q : null; }
+  // 'All lands have "{T}: Add one mana of any color" and lose all other abilities' (Toxicrene): the land taps for one of the five
+  if (sp.quoted && sp.loseAbilities && !sp.mana) { const q = sp.quoted.filter(x => !/^\{t\}: add one mana of any colou?r\.?$/i.test(x.trim())); if (q.length < sp.quoted.length) sp.mana = ['W', 'U', 'B', 'R', 'G']; sp.quoted = q.length ? q : null; }
   // T180: 'becomes a Treasure artifact with "{T}, Sacrifice this artifact: Add one mana of any color" and loses all other card
   // types and abilities' (Vraska, Betrayal's Sting): a Treasure's own mana ability (layers.js st.treasure -> def.tokenMana)
   if (sp.quoted && sp.loseAbilities && sp.subs && (sp.subs.set || []).includes('treasure')) { const q = sp.quoted.filter(x => !/^\{t\}, sacrifice this (?:artifact|token): add one mana of any color\.?$/i.test(x.trim())); if (q.length < sp.quoted.length) sp.treasure = true; sp.quoted = q.length ? q : null; }
@@ -483,7 +485,9 @@ function loseShape(e, a, def) {
   if (a.kind === 'static' && /^enchanted creature\b/.test(at)) return null;
   const { list: sents, quotes } = sentences(a.text || '');
   const own = lc(e.text || '').replace(/[.]+$/, '').trim().slice(0, 30);
-  const s = sents.find(x => /\blos(?:e|es) all abilities\b/i.test(x) && (!own || lc(x).includes(own)));
+  const s = sents.find(x => /\blos(?:e|es) all abilities\b/i.test(x) && (!own || lc(x).includes(own)))
+    // (T326: "… have "{T}: Add one mana of any color" and lose all other abilities" (Toxicrene): the quoted mana is the shape's)
+    || sents.find(x => /\b(?:have|has) q\d+ and los(?:e|es) all other abilities$/i.test(x.replace(/[.]+$/, '')) && (!own || lc(x).includes(own)));
   if (!s) return null;
   readAbility(a, def);
   const sib = []; walk(a.effects, x => { if (x !== e && OPS.has(x.op) && x.rd && x.rd.form === 'shape' && x.rd.sp.loseAbilities) sib.push(x); });
