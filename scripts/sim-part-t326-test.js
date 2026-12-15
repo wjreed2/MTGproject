@@ -2513,5 +2513,25 @@ for (const ai of [true, false]) row(`graveyard: Lightning Bolt, Divination, Hill
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Biomantic Mastery: draw a card for each creature target player controls, then for each creature another target player controls");
+for (const [ai, picks, n] of [[true, null, 5], [false, ['me', 'op'], 4], [false, ['op2', 'op'], 5]]) row(`me 1 creature, op 3, op2 2: ${ai ? 'AI picks op and op2' : 'I pick ' + picks.join(' then ')}: draws ${n}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Biomantic Mastery', 'Centaur Courser'], op: ['Gray Ogre', 'Hill Giant', 'Centaur Courser'], op2: ['Gray Ogre', 'Hill Giant'], }, { ai, cards });
+  const g = H.G('me'); H.put('me:Centaur Courser'); for (const c of ['Gray Ogre', 'Hill Giant', 'Centaur Courser']) H.put('op:' + c); for (const c of ['Gray Ogre', 'Hill Giant']) H.put('op2:' + c); H.settle();
+  if (!ai) H.ans.target_player = { seq: picks };
+  const h0 = g.you.hand.length;
+  H.cast('me:Biomantic Mastery', { pool: ['G', 'U', 'G', 'C', 'C', 'C', 'C'], keepTurn: true });
+  check(`drew ${n}`, g.you.hand.length - h0 === n, [g.you.hand.length - h0, H.log(/draw|target/i, 6), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Biomantic Mastery: the person answers op twice: the second is not op (115.3), op2's creature is counted instead: draws 3, not 4", () => {
+  const H = mk({ me: ['Biomantic Mastery'], op: ['Gray Ogre', 'Hill Giant'], op2: ['Hill Giant'] }, { ai: false, cards });
+  const g = H.G('me'); H.put('op:Gray Ogre'); H.put('op:Hill Giant'); H.put('op2:Hill Giant'); H.settle();
+  H.ans.target_player = { seq: ['op', 'op'] };
+  const h0 = g.you.hand.length;
+  H.cast('me:Biomantic Mastery', { pool: ['G', 'U', 'G', 'C', 'C', 'C', 'C'], keepTurn: true });
+  check('drew 3', g.you.hand.length - h0 === 3, [g.you.hand.length - h0, H.log(/draw/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

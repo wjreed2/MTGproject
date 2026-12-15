@@ -899,7 +899,7 @@ function announce(g, list, ctx) {
         { const hk = handCountKey(e);
           const hurtOf = p => { const r = p.game ? p.game.you : p; return r.hurtKey === g.dmgKey() ? r.hurtN || 0 : 0; };   // (T6 Knollspine: the most damaged)
           const byHurt = hk && hk.of && /damage dealt this turn$/i.test(String(hk.of.text || ''));
-          const byPerms = hk && hk.of && /^target (?:player|opponent) controls$/i.test(String(hk.of.text || '').trim());   // T22 (Will of the Mardu): the most creatures
+          const byPerms = hk && hk.of && /^(?:another )?target (?:player|opponent) controls$/i.test(String(hk.of.text || '').trim());   // T22 (Will of the Mardu): the most creatures
           const tpr = hk && (hk.kind === 'variable' || hk.kind === 'count') ? require('./read/amount').read(hk) : null;
           const tpc = tpr && tpr.count === 'tpCards' ? h => h.you[tpr.zone].filter(o => (!tpr.cardType || (tpr.cardType === 'nonland' ? !o.def.isLand : o.def.types.has(tpr.cardType))) && (!tpr.fromBf || o.gyFromBf === g.dmgKey())).length : tpr && tpr.k === 'tpPerms' ? h => h.bf.filter(o => F.ppFits(h, o, tpr.nn, ctx.src)).length : hk && hk.tpCount ? h => h.bf.filter(o => F.matches(h, Object.assign({}, hk.of, { controller: null }), o, ctx.src)).length : null;   // T115: the most of what is counted
           const fuller = () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => byHurt ? hurtOf(b) - hurtOf(a) : tpc ? tpc(b.game) - tpc(a.game) : byPerms ? b.game.bf.filter(o => b.game.isCreature(o)).length - a.game.bf.filter(o => a.game.isCreature(o)).length : b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; };
@@ -909,6 +909,10 @@ function announce(g, list, ctx) {
           const byCtr = hk && hk.ctrAmong ? () => { const os = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => ctrOf(b.game) - ctrOf(a.game)); const self = hk.target.who === 'target_player' && playerLegal(g, { self: true });
             if (self && (!os.length || ctrOf(g) >= ctrOf(os[0].game))) return { self: true }; return os.length ? { opp: os[0] } : null; } : null;
           if (hk && byCtr && !(ctx.tpPick && ctx.tpPick.has(hk))) { chosenPlayer(g, hk, ctx, byCtr); } else
+          if (hk && hk.another && !(ctx.tpPick && ctx.tpPick.has(hk))) {   // T326: "another target player": not one picked before in this ability
+            const x0 = ctx.tpExclude; ctx.tpExclude = (x0 || []).concat([...(ctx.tpPick || new Map()).values()].filter(Boolean));
+            try { chosenPlayer(g, hk, ctx, fuller); } finally { ctx.tpExclude = x0; }
+          } else
           if (hk && !(ctx.tpPick && ctx.tpPick.has(hk))) { if (playerWho(e)) { chosenPlayer(g, e, ctx, fuller); ctx.tpPick.set(hk, ctx.tpPick.get(e)); } else chosenPlayer(g, hk, ctx, fuller); } }
         // "If target opponent has more cards in hand than you, draw cards equal to the difference" (Balance of Power): the
         // opponent compared is a target of its own, chosen now (read/draw.js diff.tgt; drawCount reads it back)
@@ -1163,6 +1167,10 @@ function handCountKey(e) {
   if (of && /^target opponent, damage dealt this turn$/i.test(String(of.text || '').trim())) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_opponent' }, enumerable: false }); return n; }
   // T22: "the number of creatures target player controls" (Will of the Mardu): that player is a target of its own (T310: also
   // with its type in the words, "creature target opponent controls": Gideon, Champion of Justice)
+  // T326 (Biomantic Mastery): "… then draw a card for each creature another target player controls": a second target player, not
+  // the one an earlier step of the ability chose (n.another: announce leaves the earlier picks out, 115.3)
+  { const am = of && /^another target (player|opponent) controls$/i.exec(String(of.text || '').trim());
+    if (am) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + am[1].toLowerCase() }, enumerable: false }); if (!n.another) Object.defineProperty(n, 'another', { value: true, enumerable: false }); return n; } }
   { const tm = of && (/^target (player|opponent) controls$/i.exec(String(of.text || '').trim()) || ((of.types || []).length === 1 && new RegExp('^' + String(of.types[0]).toLowerCase() + 's? target (player|opponent) controls$', 'i').exec(String(of.text || '').trim()))); if (tm) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + tm[1].toLowerCase() }, enumerable: false }); return n; } }
   // T115: "add X mana …, where X is the number of Islands target opponent controls" (Carpet of Flowers): the data files the count
   // as the opponents' (of.controller 'opp', no words) with the effect's own target opponent; that one player's permanents
