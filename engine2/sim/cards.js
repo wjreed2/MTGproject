@@ -181,6 +181,27 @@ function nextGainsRefile(abilities) {
  * (read/trigger_cast_spell.js reads it from the ability's text); asked again as a condition it is never answered and the
  * effect was skipped. That copy of the head is removed; any other condition stays.
  */
+/**
+ * T326: "you may pay {X}. If you do, draw X cards. X can't be greater than the amount of life you gained this turn." filed as
+ * one effect whose condition is the cap (Shanna, Purifying Blade). Refiled as the branch effects.js already pays X for
+ * (read/branch.js FLOW 15 "you may pay {X}. if you do", X chosen as it resolves, Mortarion) with the effect as its sub and
+ * the cap's amount on the branch (`xCap`, filter.js quantity); only when that amount reads.
+ */
+function payXCapped(a) {
+  if (!a || !Array.isArray(a.effects)) return null;
+  let hit = false;
+  const effects = a.effects.map(e => {
+    if (!e || e.op === 'branch' || !e.n || e.n.kind !== 'x' || e.n.formula || !e.condition || e.sub) return e;
+    const m = /^you may pay \{x\}\. if you do, [^.]+\. x can'?t be greater than ([^.]+)\.?$/i.exec(String(e.text || '').trim());
+    const c = /^x can'?t be greater than ([^.]+?)\.?$/i.exec(String(e.condition.text || '').trim());
+    if (!m || !c || m[1].trim().toLowerCase() !== c[1].trim().toLowerCase()) return e;
+    let r = null; try { r = require('./read/amount').read({ kind: 'variable', formula: c[1].trim() }); } catch (_) { r = null; }
+    if (!r || r.unread || r.what === 'special' || r.what === 'probe') return e;
+    hit = true; const x = Object.assign({}, e); delete x.condition;
+    return { op: 'branch', condition: { text: 'you may pay {X}. If you do' }, sub: [x], xCap: c[1].trim(), text: e.text };
+  });
+  return hit ? Object.assign({}, a, { effects }) : null;
+}
 function grantHeadCond(a) {
   if (!a || !Array.isArray(a.effects)) return null;
   let hit = false;
@@ -309,7 +330,7 @@ function buildDef(entry) {
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
     def.abilities = require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(splitSpentRider(face.abilities || [])))));   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
-    def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a);   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
+    def.abilities = def.abilities.map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a);   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];

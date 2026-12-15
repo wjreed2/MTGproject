@@ -5579,5 +5579,19 @@ row("Ral, Izzet Viceroy -3: damage equal to instants and sorceries I own in exil
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const ai of [true, false]) row(`Shanna, Purifying Blade (${ai ? 'AI' : 'person'}): gained 2 life, six Forests: X at most 2, two cards drawn; gained none: nothing paid`, () => {
+  const H = mk({ me: ['Shanna, Purifying Blade', 'Forest', 'Island'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Shanna, Purifying Blade'); for (let i = 0; i < 6; i++) H.put('me:Forest'); for (let i = 0; i < 8; i++) H.put('me:Island', 'library'); H.settle();
+  if (!ai) H.ans.pay_x = 2;
+  const h0 = g.you.hand.length;
+  H.turn('me', { main1: () => g.gainLife(2) });
+  check('pays 2, draws 2 at the end step', H.log(/pays \{X\} = 2/).length === 1 && H.log(/me draws 2/).length === 1, [g.you.hand.length - h0, H.log(/Shanna|pays|draws/i, 6)]);
+  if (!ai) { const q = H.asked.find(x => /^pay_x: /.test(x)); check('asked for X up to 2', !!q && /up to 2;/.test(q), q); }
+  const n1 = H.log(/pays \{X\}/).length;
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('gained none: nothing paid', H.log(/pays \{X\}/).length === n1, H.log(/Shanna|pays/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

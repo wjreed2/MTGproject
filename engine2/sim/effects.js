@@ -13693,7 +13693,8 @@ function runList0(g, list, ctx) {
         // "you may pay {X}. If you do, create X 2/2 … tokens. X can't be greater than the amount of life you lost this turn"
         // (Mortarion): X chosen now, up to what can be paid and the card's cap (read/restriction.js xMaxOf)
         if (ctx.announcing) { ctx.prevDid = false; continue; }
-        const capX = RS.xMaxOf(ctx.src && ctx.src.def, g);
+        let capX = RS.xMaxOf(ctx.src && ctx.src.def, g);
+        if (e.xCap) { const n = F.quantity(g, { kind: 'variable', formula: e.xCap }, ctx, null); capX = n == null || !Number.isFinite(n) ? 0 : Math.min(capX, n); }   // T326 (cards.js payXCapped, Shanna): the effect's own cap
         let max = 0; while (max < 60 && max < capX && g.planPay(parseCost('{' + (max + 1) + '}'))) max++;
         const k = max && g.pilot.choosePayX ? Math.max(0, Math.min(max, g.pilot.choosePayX(g, ctx.src, max, String(e.text || '').slice(0, 80)) | 0)) : 0;
         if (!k) { ctx.prevDid = false; continue; }
