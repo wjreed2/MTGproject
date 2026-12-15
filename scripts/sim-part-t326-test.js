@@ -1556,5 +1556,20 @@ for (const ai of [true, false]) row(`paid 2: two Goblin Soldiers, ${ai ? 'AI' : 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Lady Loki, Agent of Chaos: first instant/sorcery/Villain spell each turn: exile it, exile from the top until a nonland card, damage to each opponent equal to the difference of mana values, you may cast that card free");
+for (const ai of [true, false]) row(`Lightning Bolt (1) then Forest, Hill Giant (4): Bolt exiled from the stack (op not hit by it), 3 to each opponent, Hill Giant cast free, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Lady Loki, Agent of Chaos', 'Lightning Bolt', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); H.put('me:Lady Loki, Agent of Chaos'); H.settle();
+  if (!ai) { H.ans.may = true; H.ans.cast = true; }
+  top(H, 'me:Hill Giant'); top(H, 'me:Forest');
+  const l = [o.you.life, o2.you.life];
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'op' }); H.settle();
+  check('each opponent lost 3', l[0] - o.you.life === 3 && l[1] - o2.you.life === 3, [l, o.you.life, o2.you.life, H.log(/Loki|Bolt|exile|cast/i, 8)]);
+  check('Bolt and Forest in exile', ['Lightning Bolt', 'Forest'].every(n => g.you.exile.some(x => x.def.name === n)), g.you.exile.map(x => x.def.name));
+  check('Hill Giant cast free', g.bf.some(x => x.def.name === 'Hill Giant'), g.bf.map(x => x.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

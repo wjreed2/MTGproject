@@ -564,6 +564,9 @@ function readOf(n) {
   // T85: "it gets +X/+X …, where X is the difference between its power and toughness" (Doran, Besieged by Time): that creature's
   // T173: "the difference between that creature's power and its toughness" (Jaws of Defeat: read as nothing, lost 0): the same
   // gap of the event's creature (filter.js ptGap reads ctx.evt.obj first)
+  // "the difference between that spell's mana value and that nonland card's mana value" (Lady Loki): the triggering spell's and
+  // the nonland card the exile-until just found (filter.js spellCardMv)
+  if (/^the difference between that spell'?s mana value and that nonland card'?s mana value$/.test(s)) return { what: 'diff', of: 'spellCardMv', words };
   if (/^the difference between (?:its|that creature's) power and (?:its )?toughness$/.test(s)) return Object.assign({ what: 'diff', of: 'ptGap', words }, n.kind === 'x' ? { x: true, from: 'words' } : {});
   const w = unwrap(s);
   // T47: a qualified count of cards in your graveyard / hand is read here before the older branches (they counted every card)

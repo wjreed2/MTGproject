@@ -1098,6 +1098,7 @@ function ownAmount(g, r, ctx) {
   // T85: the difference between its power and toughness (Doran: the attacking or blocking creature the trigger is about, else the source)
   if (r.what === 'diff' && r.of === 'lostGap') { const p = ctx && ctx.evt && (ctx.evt.opp || ctx.evt.player || ctx.evt.victim); const h = p && (p.game || (p.you ? p : null)); if (!h || !h.lostThisTurn) return null; return Math.max(0, r.n - h.lostThisTurn()); }   // T191 (Lolth's emblem)
   if (r.what === 'diff' && r.of === 'ptGap') { const e0 = ctx && ctx.evt && ctx.evt.obj; const o = e0 && e0.zone === 'battlefield' && (e0.home || g).isCreature(e0) ? e0 : src; if (!o || o.zone !== 'battlefield') return null; const ch = (o.home || g).chars(o); return Math.abs(ch.power - ch.toughness); }
+  if (r.what === 'diff' && r.of === 'spellCardMv') { const sp = ctx && ctx.evt && ctx.evt.obj, c = [].concat((ctx && ctx.last) || []).filter(o => o && o.def && !o.def.types.has('land') && o !== sp).pop(); if (!sp || !sp.def || !c) return null; return Math.abs((sp.def.mv || 0) - (c.def.mv || 0)); }   // Lady Loki
   if (r.what === 'diff' && r.of === 'baseGap') { const o = ctx && ctx.eachObj; if (!o || o.zone !== 'battlefield') return null; return Math.max(0, (o.home || g).chars(o).power - (o.def.basePower || 0)); }
   // T6: the targeted creature's power minus this creature's (Conformer Shuriken: the tap's target, the ability's own creature)
   if (r.what === 'diff' && r.of === 'powerGap') {
