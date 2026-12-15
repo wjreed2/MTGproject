@@ -50,6 +50,9 @@ function readWords(e, s, def, a) {
   // permanents phase out." (Ripples of Potential): the permanents of yours the proliferate before it gave counters (effects.js
   // proliferate ctx.proliferated), any number of them chosen as it resolves
   if (/^choose any number of permanents you control that had a counter put on them this way\. those permanents phase out$/.test(body) && a && (a.effects || []).some(x => x && x.op === 'proliferate' && (a.effects || []).indexOf(x) < (a.effects || []).indexOf(e))) return { what: 'proliferated', whose: 'you' };
+  // T326: "Each of X target creatures you control connive. You may have any number of them phase out." (Change of Plans): the
+  // creatures the effect before it targeted, any number of them chosen as it resolves (effects.js 'them_choice')
+  if (/^you may have any number of them phase out$/.test(body) && /\b(?:x|\w+) target creatures you control\b/.test(at)) return { what: 'them_choice' };
   for (const re of UNREAD) if (re.test(body)) return { unread: s };
   if (/\bcan'?t phase in\b/.test(at)) return { unread: s + " (can't phase in)" };
   const tail = body.replace(/^.*? phases? out/, '');

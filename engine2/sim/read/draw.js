@@ -265,6 +265,7 @@ function read(e, a, def, where, cl, bw, effs) {
     const nw = m[3];
     rd.n = nw && nw !== 'x' ? { kind: 'fixed', value: numOf(nw) } : (e.n && (e.n.kind === 'fixed' ? e.n : e.n.kind === 'x' ? e.n : nw === 'x' ? e.n : null)) || (nw === 'x' ? null : { kind: 'fixed', value: 1 });
     if (nw === 'x' && !rd.n) { rd.unread = 'connive X: ' + bw.slice(0, 100); return rd; }
+    if (rd.conniver === 'targets' && !nw) rd.n = { kind: 'fixed', value: 1 };   // T326 (Change of Plans): e.n is how many targets (effects.js connive); each connives once
     markSiblings(e, effs || (a && a.effects), 'connive');
     return rd;
   }

@@ -2157,7 +2157,7 @@ function connive(g, e, ctx, rd) {
     const f = rd.tgt || (e.target && e.target.object && (e.target.object.types || e.target.object.sub) ? e.target.object : null) || { types: ['creature'] };
     const n = rd.conniver === 'targets' ? Math.max(0, F.quantity(g, e.n, ctx, 1) || 0) : 1;
     const legal = () => g.bf.concat(g.table ? g.foreignBf() : []).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx));
-    objs = chosen(g, e, ctx, () => { const c = legal(); const own = c.filter(o => !g.isForeign(o)); return (g.pilot.chooseCreatures ? g.pilot.chooseCreatures(g, own.length ? own : c, Math.min(n, c.length), 'connive', ctx) : (own.length ? own : c).slice(0, n)) || []; });
+    objs = chosen(g, e, ctx, () => { const c = legal(); const own = c.filter(o => !g.isForeign(o)); return (g.pilot.chooseCreatures ? g.pilot.chooseCreatures(g, own.length ? own : c, Math.min(n, c.length), 'connive', ctx, 'connive', rd.conniver === 'targets' ? { min: Math.min(n, (own.length ? own : c).length) } : undefined) : (own.length ? own : c).slice(0, n)) || []; });
     if (ctx.announcing) return false;
   } else if (ctx.announcing) return false;
   else if (rd.conniver === 'self') objs = ctx.src ? [ctx.src] : [];
@@ -3279,6 +3279,11 @@ const OPS = {
         const cands = (ctx.proliferated || []).filter(o => onBf(o) && (o.home || g) === g);
         hit = cands.length ? (g.pilot.chooseCreatures(g, cands, cands.length, 'permanent_optional', ctx, 'phase_out') || []).filter(o => cands.includes(o)) : [];
         if (!hit.length) { g.note('    no permanent chosen to phase out'); return false; }
+      }
+      else if (rd.what === 'them_choice') {   // T326 (Change of Plans): any number of the creatures of yours the effect before it targeted
+        const cands = [...new Set([...((ctx.picked && ctx.picked.entries()) || [])].filter(([k]) => k !== e).flatMap(([, v]) => v || []))].filter(o => o && o.def && onBf(o) && (o.home || g) === g);
+        hit = cands.length ? (g.pilot.chooseCreatures(g, cands, cands.length, 'permanent_optional', ctx, 'phase_out') || []).filter(o => cands.includes(o)) : [];
+        if (!hit.length) { g.note('    no creature chosen to phase out'); return false; }
       }
       else if (rd.what === 'pair') { const ev = ctx.evt || {}; hit = [ctx.src, ev.blocker, ev.attacker, ev.other, ev.obj].filter(o => o && o !== undefined); }
       else if (rd.what === 'it') {

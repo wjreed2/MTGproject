@@ -3036,5 +3036,31 @@ row('no opponent with more lands: nothing found', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Change of Plans: each of X target creatures you control connive; you may have any number of them phase out');
+row('person, X=2 on Gray Ogre and Hill Giant: each connives once (two cards drawn, two discarded); Gray Ogre chosen to phase out', () => {
+  const H = mk({ me: ['Change of Plans', 'Gray Ogre', 'Hill Giant', 'Lightning Bolt', 'Forest'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); const go = H.put('me:Gray Ogre'), hg = H.put('me:Hill Giant'); H.settle();
+  H.ans.targets = { seq: [['Gray Ogre', 'Hill Giant'], ['Gray Ogre']] };
+  H.cast('me:Change of Plans', { pool: 'UUUUUU', x: 2 });
+  check('the connive prompt asks for exactly 2', H.asked.some(a => /choose 2 creatures for connive/.test(a)), H.asked);
+  check('each connives once', H.log(/connives/, 4).length === 2 && !H.log(/connives \d/, 4).length, H.log(/connive/, 4));
+  check('Gray Ogre phased out, Hill Giant not', go.zone === 'phased' && hg.zone === 'battlefield', [go.zone, hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('person declines the phase out: both stay', () => {
+  const H = mk({ me: ['Change of Plans', 'Gray Ogre', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); const go = H.put('me:Gray Ogre'), hg = H.put('me:Hill Giant'); H.settle();
+  H.ans.targets = ['Gray Ogre', 'Hill Giant']; H.ans.may = false;
+  H.cast('me:Change of Plans', { pool: 'UUUUUU', x: 2 });
+  check('both on the battlefield', go.zone === 'battlefield' && hg.zone === 'battlefield', [go.zone, hg.zone]);
+});
+row('AI, X=1: one creature connives once; no gaps', () => {
+  const H = mk({ me: ['Change of Plans', 'Gray Ogre', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre'); H.settle();
+  H.cast('me:Change of Plans', { pool: 'UUUU', x: 1 });
+  check('one connive', H.log(/connives/, 4).length === 1, H.log(/connive|phase/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
