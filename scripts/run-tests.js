@@ -680,6 +680,7 @@ const TESTS = [
   "sim-part-t277-test.js",
   "sim-part-t311-test.js",
   "sim-part-t280-test.js",
+  "sim-part-t142-test.js",
 ];
 
 // Started first, so the longest scripts overlap with everything else instead of running last.

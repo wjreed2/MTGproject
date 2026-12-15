@@ -1446,6 +1446,23 @@ function quantity0(g, n, ctx, dflt) {
   }
   const f = lc(n.formula);
   const src = ctx && ctx.src;
+  // T142: "the number of <noun> the chosen player controls" / "... in the chosen player's hand / graveyard" (Skyshroud War Beast,
+  // Sewer Nemesis, Entropic Specter, Pallimud, Lost Order of Jarkeld): the player its source chose as it entered (obj.chosenPlayer,
+  // Game#1355), counted as that player's own "you control" / "your <zone>" amount; no player chosen: 0
+  // Read only for the nouns below (countable's stand-in game cannot tell a known "you control" noun from an unknown one).
+  { const CP = /^(?:(\d+) plus )?the number of (cards|creatures|lands|tapped lands|nonbasic lands|artifacts|enchantments|(?:(?:white|blue|black|red|green) )?creature cards) (?:the chosen (?:player|opponent) controls|in the chosen (?:player|opponent)'s (hand|graveyard))$/.exec(f.trim().replace(/\.$/, ''));
+    if (CP && (CP[3] ? /cards$/.test(CP[2]) : !/cards$/.test(CP[2]))) {
+      const own = (ctx && ctx.staticSrc) || src, P = own && own.chosenPlayer, h = P && (P.game || P);
+      if (!h || !Array.isArray(h.bf)) return 0;
+      if (h.eliminated === true) return 0;
+      const plus = CP[1] ? +CP[1] : 0, noun = CP[2];
+      if (CP[3]) { const col = /^(white|blue|black|red|green) /.exec(noun), C = col ? { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[col[1]] : null;
+        return plus + h.you[CP[3]].filter(o => noun === 'cards' || (o.def.isCreature && (!C || (o.def.colors || []).includes(C)))).length; }
+      const land = o => o.def.isLand || (h.isLandObj && h.isLandObj(o));
+      const fit = { creatures: o => h.isCreature(o), lands: land, 'tapped lands': o => land(o) && o.tapped, 'nonbasic lands': o => land(o) && !(o.def.supertypes && o.def.supertypes.has && o.def.supertypes.has('basic')),
+        artifacts: o => o.def.types.has('artifact'), enchantments: o => o.def.types.has('enchantment') }[noun];
+      return plus + h.bf.filter(o => !o.phasedOut && fit(o)).length;
+    } }
   if (/^(?:x,? (?:where x is )?)?the number of differently named lands you control$/.test(f.trim().replace(/\.$/, ''))) return new Set(g.bf.filter(o => o.def.isLand || (g.isLandObj && g.isLandObj(o))).map(o => o.def.name)).size;   // K5: strange new worlds (Deep Space Scan, Species 8472)
   if (/^(?:for each time |the number of times )you'?ve cast your commander from the command zone this game$/.test(f.trim())) return g.you.commanderCasts || 0;
   if (/^(?:x, where x is )?the number of creatures in your party$|^for each creature in your party$/.test(f.trim())) return partySize(g);

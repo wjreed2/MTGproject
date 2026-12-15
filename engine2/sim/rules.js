@@ -143,6 +143,14 @@ function compileGranted(raw) {
     const check = (g, ctx) => { const sp = ctx.evt && ctx.evt.obj, me = ctx.src; return !!(sp && me && sp !== me && (sp.def.subLc || []).some(x => (me.def.subLc || []).includes(x))); };
     return { holder: true, trigger: { event: 'cast_spell', controller_scope: 'you', once_each_turn: once }, effects, check };
   }
+  // T142: "Whenever a land you control enters, ..." (landfall; read/trigger_landfall.js reads the text) and "Whenever you draw a
+  // card, ..." (read/trigger_draw.js): events about the player, so the holder triggers.
+  m = /^whenever (a land you control enters|you draw a card),? (.+)$/.exec(t);
+  if (m) {
+    const effects = compileEffects(m[2]);
+    if (!effects) return null;
+    return { holder: true, trigger: { event: /^a land/.test(m[1]) ? 'landfall' : 'draw', controller_scope: 'you', once_each_turn: once }, effects };
+  }
   // T304: a cost that sacrifices the token itself ("{1}, Sacrifice this token: …", "Sacrifice this token: …"; 602.1a)
   m = /^((?:\{[^}]+\}, )*)sacrifice this creature: (.+)$/.exec(t);
   if (m) {
