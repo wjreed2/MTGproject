@@ -178,6 +178,9 @@ const READ = [
   // T326: "If you can't sacrifice a creature, tap this creature and you lose 7 life" (Xathrid Demon): the sacrifice earlier in the
   // ability took nothing (ctx.sacrificedAll), whatever the steps between did
   [/^if you can'?t sacrifice an? ([a-z]+)$/, m => ({ k: 'cant_sac', noun: m[1] })],
+  // T326: "Exile target card from an opponent's graveyard. If no cards are in that graveyard, flip this creature." (Nezumi
+  // Graverobber): the graveyard the card just exiled came from (its owner's), now empty
+  [/^if no cards are in that graveyard$/, () => ({ k: 'that_gy_empty' })],
   [/^if (?:they|that player|the player) can'?t$/, () => ({ k: 'did', neg: true, who: 'that', cant: true })],
   // a die's result as changed (Deck of Many Things: "If the result is 0 or less"); Chaos Dragon's "if one or more opponents had the highest result"
   [/^if the result is (\d+) or (less|greater|more)$/, m => ({ k: 'die_result', n: +m[1], op: m[2] === 'less' ? '<=' : '>=' })],

@@ -712,5 +712,19 @@ for (const ai of [true, false]) row(`with Gray Ogre: opponents lose 2, I lose no
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Nezumi Graverobber: {1}{B}: exile target card from an opponent's graveyard; if no cards are in that graveyard, flip it");
+for (const ai of [true, false]) row(`the last card exiled: flips; with a card left: no flip, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Nezumi Graverobber // Nighteyes the Desecrator'], op: ['Gray Ogre', 'Hill Giant'], op2: [] }, { ai, cards });
+  const nz = H.put('me:Nezumi Graverobber'), g = H.G('me'), o = H.G('op');
+  const og = H.put('op:Gray Ogre', 'graveyard'), hg = H.put('op:Hill Giant', 'graveyard');
+  if (!ai) H.ans.targets = 'Gray Ogre';
+  H.activate('me:Nezumi Graverobber', 0, { keepTurn: true, pool: ['B', 'C'], aim: og });
+  check('one card exiled (Gray Ogre for the person), one left: not flipped', [og, hg].filter(x => x.zone === 'exile').length === 1 && (ai || og.zone === 'exile') && !nz.flipped, [og.zone, hg.zone, nz.flipped, nz.def.name, H.log(/Nezumi|exile|flip/i, 6)]);
+  if (!ai) H.ans.targets = 'Hill Giant';
+  H.activate('me:Nezumi Graverobber', 0, { keepTurn: true, pool: ['B', 'C'], aim: o.you.graveyard[0] });
+  check('the other exiled, the graveyard empty: flipped', og.zone === 'exile' && hg.zone === 'exile' && o.you.graveyard.length === 0 && (nz.flipped || /Nighteyes/.test(nz.def.name)), [hg.zone, o.you.graveyard.length, nz.flipped, nz.def.name, H.log(/Nezumi|exile|flip/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
