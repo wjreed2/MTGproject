@@ -2864,6 +2864,17 @@ const OPS = {
     const rd = RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '') };
     if (rd.form === 'by' || rd.form === 'replace' || rd.form === 'hideaway' || rd.form === 'stack_instead') return false;   // read and done elsewhere
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'exile: ' + rd.unread); }
+    // T326 (read/exile.js 'linked_to_gy', Foreboding Steamboat): a card exiled with this permanent to its owner's graveyard
+    if (rd.form === 'linked_to_gy') {
+      if (ctx.announcing) return false;
+      const src = ctx.src, games = g.table ? g.table.games : [g];
+      const live = games.flatMap(h => h.you.exile.filter(o => o.zone === 'exile' && src && o.exiledWith === src && !o.viaExiledWith && (!rd.kind || o.def.types.has(rd.kind))));
+      if (!live.length) return false;
+      const pick = ((g.pilot.chooseCostCards ? g.pilot.chooseCostCards(g, live, 1, src, 'exiled_gy') : null) || []).find(o => live.includes(o)) || live[0];
+      const h = games.find(x => x.you.exile.includes(pick)); if (!h) return false;
+      g.note(`    puts ${pick.def.name} from exile into its owner's graveyard`); h.move(pick, 'graveyard');
+      return pick.zone === 'graveyard';
+    }
     // "You may exile …": its controller decides as it resolves (the targets were chosen as it was put on the stack).
     if (rd.may && !ctx.announcing && ctx.mayAsked !== e && ctx.mayAskedRd !== rd && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, rd.words || 'exile')) return false;
     // T323 rd.ctlMay (Livio): "Its controller may exile it with a <kind> counter on it": the target's controller decides (the
@@ -8811,6 +8822,24 @@ function exileBy(g, e, ctx, rd) {
       });
       g.note(`    this turn, ${rd.yours ? 'your ' : ''}${rd.what}s going to a graveyard from the battlefield are exiled instead`);
       return true;
+    }
+    case 'each_chooses': {
+      // T326 (read/exile.js, Foreboding Steamboat): each player (or each opponent), in turn order, chooses rd.n of the permanents
+      // they control that fit (no targets) and those are exiled (the 'until … leaves' wrapper above links them to the source)
+      if (ctx.announcing) return false;
+      const T = g.table, all = T ? T.games.filter(h => !h.eliminated && !h.over) : [g];
+      const a0 = T ? Math.max(0, T.games.indexOf(T.active || g)) : 0, order = T ? T.games.slice(a0).concat(T.games.slice(0, a0)).filter(h => all.includes(h)) : all;
+      const f0 = Object.assign({}, f || {}, { controller: null, up_to: null });
+      let any = false;
+      for (const h of order) {
+        if (rd.scope === 'opps' && h === g) continue;
+        const cands = h.bf.filter(o => o.zone === 'battlefield' && o !== ctx.src && F.matches(h, f0, o, ctx.src));
+        if (!cands.length) continue;
+        const picks = cands.length <= rd.n ? cands : (h.pilot.chooseSacrifice(h, cands, rd.n) || []).filter(o => cands.includes(o)).slice(0, rd.n);
+        for (const o of cands) { if (picks.length >= Math.min(rd.n, cands.length)) break; if (!picks.includes(o)) picks.push(o); }
+        for (const o of picks) { h.note(`    ${h.name} exiles ${o.def.name}`); h.move(o, 'exile', { commanderExile: true }); if (o.zone === 'exile') { any = true; (ctx.exiled = ctx.exiled || []).push(o); } }
+      }
+      return any;
     }
     case 'later': {
       // A delayed trigger (603.7) for what this ability just made or brought back; one that left the battlefield (and came

@@ -86,8 +86,9 @@ function cardFacts(def) {
     // exiled card's card types": Myr Welder, Mirror Golem)
     // (T215: "return all / each card(s) exiled with it": Helvault, Admonition Angel, Prowling Geistcatcher)
     // (T6: "Add one mana of any of the exiled cards' colors" (Pit of Offerings): the cards its enters ability exiled, 607.2a)
+    // (T326: "put a card exiled with it into its owner's graveyard", Foreboding Steamboat: 'linked_to_gy')
     // (T257: "if a card is exiled with it" / "if there are cards exiled with it" (Smirking Spelljacker): its own exiles, 607.2a)
-    marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bleaves the battlefield, each player returns to (?:the battlefield|their hand) all cards they own exiled with it\b|\b(?:all|each) (?:(?:permanent|creature|artifact|enchantment|land|instant|sorcery) )?cards? exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b|\bif (?:a card is|there are (?:[a-z0-9]+ or more )?cards) exiled with it\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
+    marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bleaves the battlefield, each player returns to (?:the battlefield|their hand) all cards they own exiled with it\b|\b(?:all|each) (?:(?:permanent|creature|artifact|enchantment|land|instant|sorcery) )?cards? exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b|\bif (?:a card is|there are (?:[a-z0-9]+ or more )?cards) exiled with it\b|\bput an? (?:[a-z]+ )?card exiled with it into its owner'?s graveyard\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
     // (T291: "…return the exiled card to its owner's hand" (Mesmeric Fiend, Angel of Serenity): the same link, to the hand)
     link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to (?:the battlefield under (?:its|their) owner'?s'? control|(?:its|their) owners?'?s?'? hands?)\b/.test(dt) ? 'return'
       : /\bwhen this [a-z]+ leaves the battlefield, the exiled card'?s owner (?:creates|manifests dread)\b/.test(dt) ? 'owner_creates' : null,   // (T202: "manifests dread", Unidentified Hovership)
@@ -159,6 +160,16 @@ function classify(e, rd, w, at, def, a) {
   // another part's reader does this clause with its own effect (Suplex's "if that creature would die this turn, exile it
   // instead": read/damage.js dieExile)
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // T326: "each player chooses two nontoken, non-Vehicle creatures they control. Exile them until this Vehicle leaves the
+  // battlefield" (Foreboding Steamboat): no targets; each player in turn order chooses that many of their own (effects.js
+  // exileBy 'each_chooses'); was read as two targets the controller picked among everyone's
+  { const NW = { a: 1, an: 1, one: 1, two: 2, three: 3 };
+    const m = /^each (player|opponent) chooses (a|an|one|two|three) ([a-z ,-]+?) they control\. exile (?:them|those (?:creatures|permanents)|it|that (?:creature|permanent))(?: until [^.]+)?$/.exec(w);
+    if (m && e.target && /^(?:each_player|each_opponent)$/.test(e.target.who || '') && !require('./filter').qualifierUnread(Object.assign({}, f, { controller: null }))) return set('each_chooses', { scope: m[1] === 'player' ? 'all' : 'opps', n: NW[m[2]], targets: false }); }
+  // T326: "put a card exiled with it into its owner's graveyard" (Foreboding Steamboat): one card this permanent exiled (607.2a,
+  // o.exiledWith), its controller's choice, to its owner's graveyard; "If you do" after it is whether one went (effects.js)
+  { const m = /^put an? (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) )?card exiled with (?:it|this (?:permanent|creature|artifact|enchantment|vehicle)|~) into its owner'?s graveyard$/.exec(w);
+    if (m) return set('linked_to_gy', { kind: m[1] || '' }); }
   // T344 (Opposition Agent): "While an opponent is searching their library, they exile each card they find": the card's search rule
   // (read/gain_control.js searchAgent, effects.js search_library)
   if (/^while an opponent is searching their library, they exile each card they find$/.test(w) && require('./gain_control').searchAgent(def)) return set('by', { by: 'search_agent' });

@@ -1248,5 +1248,23 @@ for (const ai of [true, false]) row(`the lands exiled set its base size, ${ai ? 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Foreboding Steamboat: enters, each player exiles two nontoken non-Vehicle creatures until it leaves; attacks: put a card exiled with it into its owner's graveyard; if you do, investigate");
+for (const ai of [true, false]) row(`one of the exiled creatures goes to its owner's graveyard and I get a Clue, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Foreboding Steamboat', 'Centaur Courser', 'Grizzly Bears', 'Hill Giant'], op: ['Gray Ogre', 'Memnite'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op');
+  const cc = H.put('me:Centaur Courser'), gb = H.put('me:Grizzly Bears'), hg = H.put('me:Hill Giant'), og = H.put('op:Gray Ogre'), mm = H.put('op:Memnite');
+  if (!ai) H.ans.cards = { seq: [['Centaur Courser', 'Grizzly Bears']] };
+  const sb = H.put('me:Foreboding Steamboat');
+  const ex = [cc, gb, hg, og, mm].filter(x => x.zone === 'exile');
+  check('four creatures exiled with it (two each; op2 has none)', ex.length === 4 && ex.every(x => x.exiledWith === sb), [ex.map(x => x.def.name), H.log(/Steamboat|exile/i, 6)]);
+  const crewer = [cc, gb, hg].find(x => x.zone === 'battlefield');
+  const clues = () => g.bf.filter(x => x.def.name === 'Clue').length, c0 = clues();
+  H.turn('me', { main1: () => { g.crew(sb, [crewer]); }, attack: [['me:Foreboding Steamboat', 'op']] });
+  const back = ex.filter(x => x.zone === 'graveyard');
+  check('one exiled card is now in its owner\'s graveyard', back.length === 1 && (back[0].home || g).you.graveyard.includes(back[0]), [ex.map(x => x.def.name + ':' + x.zone), H.log(/Steamboat|graveyard|exile|crew/i, 8)]);
+  check('a Clue', clues() === c0 + 1, [c0, clues()]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
