@@ -1735,9 +1735,6 @@
      "the deck check never saw this work: {1}{G}: Turn this enchantment face down.",
      "the engine can't yet do: {1}{G}: Turn this enchantment face down."
     ],
-    "Panoptic Projektor": [
-     "the engine can't yet do: If turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."
-    ],
     "Printlifter Ooze": [
      "the deck check never saw this work: Whenever this creature or another creature you control is turned face up, create a 0/0 green Ooze creature token with trample."
     ],
