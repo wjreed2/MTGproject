@@ -1092,5 +1092,70 @@ for (const ai of [true, false]) row(`counters = feather votes; I draw and then d
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Attack heads (read/trigger_attack.js): Killian, Kestia, Rigo, Loot Dispute, Zurzoth, Skyboon Evangelist");
+for (const ai of [true, false]) row(`Killian: Hill Giant wearing my Holy Strength attacks: I draw one; Gray Ogre alone does not, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Killian, Decisive Mentor', 'Hill Giant', 'Gray Ogre', 'Holy Strength'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Killian, Decisive Mentor'); const hg = H.put('me:Hill Giant'), og = H.put('me:Gray Ogre'), hs = H.put('me:Holy Strength');
+  hs.attachedTo = hg;
+  let l0 = 0; H.turn('me', { main1: () => { l0 = g.you.library.length; }, attack: [['me:Hill Giant', 'op'], ['me:Gray Ogre', 'op']] });
+  check('one card drawn (once for the attack, not per creature)', l0 - g.you.library.length === 1, [l0, g.you.library.length, H.log(/Killian|draw/i, 6)]);
+  let l1 = 0; H.turn('op', {}); H.turn('op2', {});
+  H.turn('me', { main1: () => { l1 = g.you.library.length; }, attack: [['me:Gray Ogre', 'op']] });
+  check('Gray Ogre (no Aura) attacking alone draws nothing', l1 - g.you.library.length === 0, [l1, g.you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const ai of [true, false]) row(`Kestia (an enchantment creature) attacks: draw; Hill Giant without an Aura: no draw, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Kestia, the Cultivator', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Kestia, the Cultivator'); H.put('me:Hill Giant');
+  let l0 = 0; H.turn('me', { main1: () => { l0 = g.you.library.length; }, attack: [['me:Kestia, the Cultivator', 'op']] });
+  check('Kestia attacking draws one', l0 - g.you.library.length === 1, [l0, g.you.library.length, H.log(/Kestia|draw/i, 6)]);
+  let l1 = 0; H.turn('op', {}); H.turn('op2', {});
+  H.turn('me', { main1: () => { l1 = g.you.library.length; }, attack: [['me:Hill Giant', 'op']] });
+  check('Hill Giant attacking draws nothing', l1 - g.you.library.length === 0, [l1, g.you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const ai of [true, false]) row(`Rigo: attacking with Memnite (power 0) draws one; with Hill Giant only, none, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Rigo, Streetwise Mentor', 'Memnite', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Rigo, Streetwise Mentor'); H.put('me:Memnite'); H.put('me:Hill Giant');
+  let l0 = 0; H.turn('me', { main1: () => { l0 = g.you.library.length; }, attack: [['me:Memnite', 'op'], ['me:Hill Giant', 'op']] });
+  check('one card drawn', l0 - g.you.library.length === 1, [l0, g.you.library.length, H.log(/Rigo|draw/i, 6)]);
+  let l1 = 0; H.turn('op', {}); H.turn('op2', {});
+  H.turn('me', { main1: () => { l1 = g.you.library.length; }, attack: [['me:Hill Giant', 'op']] });
+  check('Hill Giant alone draws nothing', l1 - g.you.library.length === 0, [l1, g.you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const ai of [true, false]) row(`Loot Dispute: attacking op (who has the initiative) makes a Treasure; attacking op2 does not, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Loot Dispute', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Loot Dispute'); H.put('me:Hill Giant'); H.put('me:Gray Ogre');
+  const T = () => g.bf.filter(x => x.def.name === 'Treasure').length;
+  let t0 = 0; H.turn('me', { main1: () => { g.table.initiative = H.G('op'); t0 = T(); }, attack: [['me:Gray Ogre', 'op2']] });
+  check('attacking op2 only: no Treasure', T() === t0, [t0, T(), H.log(/Loot|Treasure|initiative/i, 6)]);
+  let t1 = 0; H.turn('op', {}); H.turn('op2', {});
+  H.turn('me', { main1: () => { g.table.initiative = H.G('op'); t1 = T(); }, attack: [['me:Hill Giant', 'op'], ['me:Gray Ogre', 'op']] });
+  check('attacking op with two creatures: one Treasure', T() === t1 + 1, [t1, T(), H.log(/Loot|Treasure|initiative/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const ai of [true, false]) row(`Zurzoth: Forge Devil attacks op: I and op each draw one and discard one at random; op2 draws nothing, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Zurzoth, Chaos Rider', 'Forge Devil'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); H.put('me:Zurzoth, Chaos Rider'); H.put('me:Forge Devil');
+  let s = null; const st = () => [g, o, o2].map(h => [h.you.library.length, h.you.graveyard.length]);
+  H.turn('me', { main1: () => { s = st(); }, attack: [['me:Forge Devil', 'op']] });
+  const e = st();
+  check('me: drew one, discarded one', s[0][0] - e[0][0] === 1 && e[0][1] - s[0][1] >= 1, [s, e, H.log(/Zurzoth|draw|discard/i, 8)]);
+  check('op: drew one, discarded one', s[1][0] - e[1][0] === 1 && e[1][1] - s[1][1] >= 1, [s, e]);
+  check('op2 (not attacked): nothing', s[2][0] === e[2][0], [s, e]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const ai of [true, false]) row(`Skyboon Evangelist: Hill Giant with a +1/+1 counter attacks op and gains flying; Gray Ogre without one does not, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Skyboon Evangelist', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Skyboon Evangelist'); const hg = H.put('me:Hill Giant', 'battlefield', { withCounters: { '+1/+1': 1 } }), og = H.put('me:Gray Ogre');
+  if (!((hg.counters || {})['+1/+1'] > 0)) hg.counters = Object.assign({}, hg.counters, { '+1/+1': 1 });
+  let fl = null; const _e = g.combatDamage;
+  H.turn('me', { attack: [['me:Hill Giant', 'op'], ['me:Gray Ogre', 'op']], afterAttack: () => {} });
+  const lg = H.log(/Skyboon|flying/i, 8).join(' | ');
+  check('Hill Giant gained flying; Gray Ogre did not', /Hill Giant/.test(lg) && !/Gray Ogre[^|]*flying/.test(lg), [lg]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

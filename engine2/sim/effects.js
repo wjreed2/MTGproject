@@ -2218,6 +2218,7 @@ function discardSeats(g, e, ctx, rd) {
     case 'each_opponent': return order(g.livingOpps().map(p => p.game));
     case 'target_players': return order(((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null)));   // T75: chosen on announcement, rechecked now
     case 'couldnt': return order((ctx.couldntWho || []).filter(h => rd.couldntOpps ? h !== g : true));
+    case 'those': return order(attackedSeats(g, ctx).map(p => p.game));   // the players the attack was aimed at (read/discard.js: Zurzoth)
     case 'defending': { const d = ctx.evt && ctx.evt.opp; return d && d.game && !d.dead ? [d.game] : oppsFor(g, 'opp1').map(p => p.game); }
     case 'controller': {                                               // the controller of the object the ability is about
       const o = ctx.removed || (ctx.evt && ctx.evt.obj) || (ctx.aimed && ctx.aimed[0]) || null;

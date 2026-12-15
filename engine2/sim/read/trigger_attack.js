@@ -71,10 +71,14 @@ function readSubject(s, rd) {
   if ((x = /^goaded (.+)$/.exec(s))) { rd.adj.goaded = true; s = x[1]; }
   if ((x = /^modified (.+)$/.exec(s))) { rd.adj.modified = true; s = x[1]; }
   if ((x = /^(.+?) that'?s enchanted or equipped$/.exec(s))) { rd.adj.enchOrEquip = true; s = x[1]; }
+  // "an enchanted creature or enchantment creature you control" (Kestia): an Aura is attached to it, or it is an enchantment
+  if ((x = /^enchanted creature or enchantment creature( you control)?$/.exec(s))) { rd.adj.enchOrEnchantment = true; s = 'creature' + (x[1] || ''); }
+  // "creatures that are enchanted by an Aura you control" (Killian): an Aura whose controller is the trigger's controller
+  if ((x = /^(.+?) that are enchanted by an aura you control$/.exec(s))) { rd.adj.byYourAura = true; s = x[1]; }
   if (/^(?:your commander|commanders? you control|your commanders)$/.test(s)) { rd.alts = [{ noun: 'creature', all: [] }]; rd.adj.commander = true; rd.whose = 'you'; return true; }
   // qualifiers read/trigger_etb.js readFilter does not know: "equipped", "with a +1/+1 counter on it", "without flying"
   if ((x = /^equipped (.+)$/.exec(s))) { rd.adj.equipped = true; s = x[1]; }
-  if ((x = /^(.+) with (?:a|an|one or more) ([+-]\d\/[+-]\d) counters? on (?:it|them)( you control)?$/.exec(s))) { rd.adj.counter = x[2]; s = x[1] + (x[3] || ''); }
+  if ((x = /^(.+) with (?:a|an|one or more) (?:([+-]\d\/[+-]\d) )?counters? on (?:it|them)( you control)?$/.exec(s))) { rd.adj.counter = x[2] || 'any'; s = x[1] + (x[3] || ''); }
   if ((x = /^(.+) without (flying|trample|haste|reach|vigilance|deathtouch|lifelink|menace|defender)( you control)?$/.exec(s))) { rd.adj.notKws = [x[2]]; s = x[1] + (x[3] || ''); }
   if (/\bmodified\b|\bsuspected\b|\bgoaded\b|\bthat\b|\bwith (?:a|an|one or more) .*counter/.test(s)) return false;
   const f = TE.readFilter(s);
@@ -93,6 +97,7 @@ const AT = [
   [/^a planeswalker$/, 'pw'], [/^the monarch$/, 'monarch'], [/^the player with the most life or tied for (?:the )?most life$/, 'mostLife'],
   [/^enchanted player$/, 'enchanted'], [/^one of your opponents$/, 'yourOpp'], [/^one of your opponents or a planeswalker (?:they control|an opponent controls)$/, 'yourOpp'],
   [/^you or one or more planeswalkers you control$/, 'youOrPw'],
+  [/^one or more players$/, 'player'], [/^the player who has the initiative$/, 'initiative'],
   [/^one or more of your opponents$/, 'yourOpp'], [/^another one of your opponents$/, 'yourOpp'],   // K5 (Jolene, Karazikar)
 ];
 const atOf = s => { for (const [re, v] of AT) if (re.test(s)) return v; return null; };
@@ -113,7 +118,7 @@ function readHead(text, def, ev, keyword) {
     if (cm && lc(cm[1]).split(/[^\p{L}0-9'"]+/u).some(w => nw.has(w))) l = l.replace(lc(cm[1]), '~'); }
   for (const n of names(def)) l = l.replace(new RegExp('^(when(?:ever)? )' + esc(n) + '(?![a-z])'), '$1~');
   // wordings the older generic path in Game#_emit still decides (Tenuous Truce's player pair, Mangara's "attacks with creatures,
-  // if two or more of those …", Mishra's "if … are attacking", Kestia's "an enchanted creature or enchantment creature"):
+  // if two or more of those …", Mishra's "if … are attacking"; Kestia's is read now, readSubject enchOrEnchantment):
   // left to it (rd.legacy), and unread for the card lock, so those cards are never counted verified (parked in TAILS)
   // T25: two of them are read (their play: Game#_emit, proven by scripts/sim-part-t25-test.js on three seats):
   //   'truce'    "When you attack enchanted opponent or a planeswalker they control or when they attack you or a planeswalker
@@ -122,7 +127,7 @@ function readHead(text, def, ev, keyword) {
   //              are attacking you and/or planeswalkers you control" (read/branch.js 89, filter.js: once, on the first)
   if (/^when you attack enchanted opponent or a planeswalker they control or when they attack you or a planeswalker you control$/.test(l.split(/,\s/)[0])) return { legacy: true, form: 'truce', n: 1, adj: {} };
   if (/^whenever an opponent attacks with creatures, if two or more of those creatures are attacking you(?: and\/or planeswalkers you control)?,/.test(l)) return { legacy: true, form: 'mangara', n: 1, adj: {} };
-  if (/^when you attack enchanted opponent or a planeswalker they control or when they attack you\b|^whenever an opponent attacks with creatures\b|^if .* (?:are|is) attacking\b|^whenever an enchanted creature or enchantment creature you control attacks\b/.test(l))
+  if (/^when you attack enchanted opponent or a planeswalker they control or when they attack you\b|^whenever an opponent attacks with creatures\b|^if .* (?:are|is) attacking\b/.test(l))
     return { legacy: true, unread: l.split(/,\s/)[0] };
   // T178: "Whenever a creature you control attacking causes a triggered ability of that creature to trigger" (Firebender
   // Ascension): not an attack head of its own (hear none); Game#_emit queues it beside each trigger of your attacking creature
@@ -153,7 +158,8 @@ function readHead(text, def, ev, keyword) {
   if ((m = /^(.*\battacks?(?: [a-z ]+?)?) and (?:isn't|aren't) blocked$/.exec(head))) { rd.unblocked = true; head = m[1]; }
   // ---- players: "whenever you attack …"
   if ((m = /^when(?:ever)? you attack(?: (.+))?$/.exec(head))) {
-    const rest = m[1] || '';
+    // "you attack a player or planeswalker with …" (Rigo): any attack but a battle's, the same as "you attack with …"
+    const rest = (m[1] || '').replace(/^a player or planeswalker (?=with )/, '');
     rd.by = 'you';
     if (!rest) { rd.hear = ['you_attack']; return rd; }
     let x;
@@ -257,6 +263,7 @@ function atFits(g, rd, ag, o, D, src) {
     case 'enchanted': return D === src.enchantsPlayer;
     case 'ctrlN': return !pw && D.bf.filter(x => x.zone === 'battlefield' && (rd.atType === 'land' ? D.isLandObj(x) : rd.atType === 'creature' ? D.isCreature(x) : !!(x.def.types && x.def.types.has(rd.atType)))).length >= rd.atN;
     case 'yourOpp': return D !== g;
+    case 'initiative': return !pw && !!g.table && g.table.initiative === D;
   }
   return false;
 }
@@ -269,7 +276,9 @@ function objOk(G, rd, o, src, F) {
   if (a.goaded && !(o.goad && o.goad.by !== G && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) return false;   // K5
   if (a.modified && !((o.counters && Object.values(o.counters).some(v => v > 0)) || (G.bf || []).some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura)))) return false;   // 700.9
   if (a.enchOrEquip && !(G.table ? G.table.games.flatMap(h => h.bf) : G.bf || []).some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura))) return false;
-  if (a.counter && !((o.counters || {})[a.counter] > 0)) return false;
+  if (a.counter && !(a.counter === 'any' ? Object.values(o.counters || {}).some(v => v > 0) : (o.counters || {})[a.counter] > 0)) return false;
+  if (a.enchOrEnchantment && !((o.def.types && o.def.types.has('enchantment')) || (G.table ? G.table.games.flatMap(h => h.bf) : G.bf || []).some(x => x.attachedTo === o && x.def.isAura))) return false;
+  if (a.byYourAura && !((G.table ? G.table.games : [G]).find(h => (h.bf || []).includes(src)) || { bf: [] }).bf.some(x => x.attachedTo === o && x.def.isAura)) return false;
   if (a.notKws && a.notKws.some(k => G.hasKw(o, k))) return false;
   return TE.objFits(G, { alts: rd.alts, adj: rd.adj }, o, src, F);
 }
@@ -339,6 +348,7 @@ function fits(g, rd, evt, src, F, event) {
     else if (rd.at === 'youOrPw') { if (D !== g) return false; }
     else if (rd.at === 'player') { if (!atD.some(x => !pwOf(ag, x))) return false; }
     else if (rd.at === 'yourOpp') { if (D === g) return false; }
+    else if (rd.at === 'initiative') { if (!(g.table && g.table.initiative === D) || !atD.some(x => !pwOf(ag, x))) return false; }
     else if (rd.at === 'monarch') { if (!D.you.monarch || !atD.some(x => !pwOf(ag, x))) return false; }
     else if (rd.at === 'mostLife') { if (!atFits(g, rd, ag, atD.find(x => !pwOf(ag, x)), D, src)) return false; }
     if ((typeof rd.n === 'number' && rd.n > 1) || rd.alts) {   // (K5: "with one or more equipped creatures": n 1 with a filter)

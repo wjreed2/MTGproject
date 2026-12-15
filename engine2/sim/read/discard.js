@@ -19,7 +19,8 @@
 //            'unread'   not understood: the handler records a gap and does nothing
 //   who      'you' | 'each_player' | 'each_opponent' | 'target_player' | 'target_opponent' | 'that_player' (the player the
 //            ability is about: its chosen player, the trigger's player) | 'defending' | 'controller' (the controller of the
-//            object the ability is about) | 'couldnt' ("each player / opponent who can't" the sacrifice before it)
+//            object the ability is about) | 'couldnt' ("each player / opponent who can't" the sacrifice before it) | 'those'
+//            (the players an attack was aimed at: "you and those players each draw a card, then discard")
 //   may      the discarding player may decline ("you may discard a card", "each player may discard their hand"); for the caster
 //            form, "you may choose" (`may` too)
 //   n        how many: a number, or null when the data's `e.n` is the amount (X, "that many", "for each …", "equal to …");
@@ -332,7 +333,10 @@ function classify(e, rd, w0, at, def, a) {
   // T219: "Choose target player. They may discard up to X cards." (Mishra's Command): that target player, up to X (the spell's X),
   // they choose how many (none allowed)
   if (/^choose target player\. they may discard up to x cards$/.test(w)) return set('n', { who: 'target_player', n: null, upTo: true, may: true, nX: true });
-  for (const [re, k] of WHO) { const m = re.exec(w); if (m) { who = k; rd.may = !!m[1]; rest = w.slice(m[0].length).trim(); break; } }
+  // "you and those players each draw a card, then discard a card at random" (Zurzoth): the data files the discard twice, the second
+  // for its other players (who0 not you): those players are the ones the attack was aimed at (effects.js discardSeats 'those')
+  if (/^discard /.test(w) && who0 && who0 !== 'you' && /\byou and those players each [^.]*?\bthen discard\b/.test(at)) { who = 'those'; rest = w.slice(8).trim(); }
+  if (!who) for (const [re, k] of WHO) { const m = re.exec(w); if (m) { who = k; rd.may = !!m[1]; rest = w.slice(m[0].length).trim(); break; } }
   if (!who) {
     // "you may have target player discard a card" (Brutal Nightstalker, Hag Hedge-Mage)
     const hm = /^you may have (target player|target opponent|that player) discard (.+)$/.exec(w);
