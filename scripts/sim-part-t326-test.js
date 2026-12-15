@@ -2144,5 +2144,25 @@ for (const ai of [true, false]) row(`a new 2/2 Army deals 2 to each other creatu
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Bellowing Mauler: at the beginning of your end step, each player loses 4 life unless they sacrifice a nontoken creature of their choice");
+for (const ai of [true, false]) row(`me and op2 sacrifice a Memnite, op keeps Hill Giant and loses 4, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Bellowing Mauler', 'Memnite'], op: ['Hill Giant'], op2: ['Memnite'] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'); H.put('me:Bellowing Mauler'); const mm = H.put('me:Memnite'), hg = H.put('op:Hill Giant'), m2 = H.put('op2:Memnite'); H.settle();
+  if (!ai) { H.ans.may = true; H.ans.sacrifice = 'Memnite'; }
+  const l = [g, o, o2].map(x => x.you.life);
+  H.turn('me', {});
+  check('life: me 0, op -4, op2 0', JSON.stringify([g, o, o2].map((x, i) => x.you.life - l[i])) === '[0,-4,0]', [[g, o, o2].map((x, i) => x.you.life - l[i]), H.log(/sacrific|loses/i, 6)]);
+  check('both Memnites sacrificed, Hill Giant stays', mm.zone === 'graveyard' && m2.zone === 'graveyard' && hg.zone === 'battlefield', [mm.zone, m2.zone, hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row(`person declines: I keep Memnite and lose 4`, () => {
+  const H = mk({ me: ['Bellowing Mauler', 'Memnite'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Bellowing Mauler'); const mm = H.put('me:Memnite'); H.settle();
+  H.ans.may = false; const l0 = g.you.life;
+  H.turn('me', {});
+  check('I lose 4, Memnite stays', g.you.life === l0 - 4 && mm.zone === 'battlefield', [g.you.life - l0, mm.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

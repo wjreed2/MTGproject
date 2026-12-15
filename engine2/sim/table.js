@@ -398,8 +398,8 @@ class Table {
   sacInstead(viewer, opp, n, what, life, ctx) {
     const og = opp.game;
     if (!og || og.eliminated || !(n > 0)) return false;
-    const kind = String(what || 'permanent');
-    const cands = og.bf.filter(o => !o.phasedOut && (kind === 'permanent' || (kind === 'creature' ? og.isCreature(o) : o.def.types.has(kind))));
+    const kind = String(what || 'permanent').replace(/^nontoken /, ''), nonTok = /^nontoken /.test(String(what || ''));   // (T326: "a nontoken creature", Bellowing Mauler)
+    const cands = og.bf.filter(o => !o.phasedOut && !(nonTok && o.isToken) && (kind === 'permanent' || (kind === 'creature' ? og.isCreature(o) : o.def.types.has(kind))));
     if (cands.length < n) return false;
     const spare = cands.filter(o => !o.isCommander && (o.isToken || (o.def.mv <= 2 && (!og.isCreature(o) || og.chars(o).power <= 1))));
     const src = ctx && ctx.src;
