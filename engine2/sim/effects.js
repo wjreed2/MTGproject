@@ -3091,7 +3091,7 @@ const OPS = {
       const card = o.stolen ? o.stolen.card : o, owner = o.stolen ? o.stolen.from : (h || g);
       let pos = rd.pos;
       if (pos === 'choice' || pos === 'choice_nth') { const top = owner.pilot.tuckOnTop ? owner.pilot.tuckOnTop(owner, card, owner) : true; pos = top ? (pos === 'choice_nth' ? 'nth' : 'top') : 'bottom'; owner.note(`    ${owner.name} puts ${card.def.name} ${pos === 'bottom' ? 'on the bottom' : pos === 'nth' ? rd.nth + (rd.nth === 2 ? 'nd' : 'rd') + ' from the top' : 'on top'}`); }
-      const nth = rd.nth === 'x' ? Math.max(0, F.quantity(g, e.n, ctx, 0) || 0) + 1 : rd.nth;   // (Underdark Rift: just beneath the top X)
+      const nth = rd.nth === 'x' ? Math.max(0, F.quantity(g, rd.nthPaid ? { kind: 'x' } : e.n, ctx, 0) || 0) + 1 : rd.nth;   // (T326 nthPaid: the spell's X, Unexpectedly Absent)   // (Underdark Rift: just beneath the top X)
       (h || g).move(o, 'library', pos === 'bottom' ? { bottom: true } : pos === 'nth' ? { fromTop: nth - 1 } : {});
       if (card.zone === 'library') { if (!moved.has(owner)) moved.set(owner, []); moved.get(owner).push({ card, pos }); }
       ctx.thatOwner = owner;

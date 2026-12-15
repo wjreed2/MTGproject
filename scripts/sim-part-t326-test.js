@@ -377,5 +377,25 @@ row('Impact Resonance: nothing dealt this turn, X is 0', () => {
   check('Hill Giant survives', H.bf('op').some(n => /^Hill Giant/.test(n)), H.log(/Impact/i, 4));
 });
 
+console.log('Enigma Sphinx: when it is put into your graveyard from the battlefield, put it into your library third from the top');
+row('dies: third from the top of my library', () => {
+  const H = mk({ me: ['Enigma Sphinx'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const sp = H.put('me:Enigma Sphinx');
+  H.G('me').destroy(sp); H.settle();
+  const lib = H.G('me').you.library;
+  check('Enigma Sphinx is third from the top', lib.indexOf(sp) === 2, [sp.zone, lib.slice(0, 4).map(o => o.def.name), H.log(/Enigma/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Unexpectedly Absent: put target nonland permanent into its owner's library just beneath the top X cards");
+for (const [x, ai] of [[2, true], [0, false]]) row(`X=${x}: ${x + 1}${x === 2 ? 'rd' : 'st'} from the top, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Unexpectedly Absent'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const gi = H.put('op:Hill Giant');
+  H.cast('me:Unexpectedly Absent', { x, aim: 'op:Hill Giant' });
+  const lib = H.G('op').you.library;
+  check(`Hill Giant at index ${x} of op's library`, lib.indexOf(gi) === x, [gi.zone, lib.slice(0, 4).map(o => o.def.name), H.log(/Absent|Giant/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

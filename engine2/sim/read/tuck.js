@@ -96,6 +96,9 @@ function classify(e, rd, w0, at, a, def) {
   // "… into its owner's library just beneath the top X cards of that library, where X is the result" (Underdark Rift): X + 1
   // from the top, X the effect's number (F.quantity: the die's result)
   if (/ just beneath the top x cards of (?:that|its owner'?s|their) library, where x is [^,]+$/.test(w) && e.n && e.n.kind === 'x') { w = w.replace(/ just beneath the top x cards of [^,]+, where x is [^,]+$/, ''); rd.pos = 'nth'; rd.nth = 'x'; }
+  // T326: "Put target nonland permanent into its owner's library just beneath the top X cards of that library" (Unexpectedly
+  // Absent): X the spell's own (the data may give no amount: the X paid)
+  else if (/ just beneath the top x cards of (?:that|its owner'?s|their) library$/.test(w) && def && def.cost && def.cost.x) { w = w.replace(/ just beneath the top x cards of [a-z' ]+$/, ''); rd.pos = 'nth'; rd.nth = 'x'; rd.nthPaid = true; }
   // "{5}{B}{B}: Put this card from your graveyard on top of your library" (Champion of Stray Souls)
   { const m = /^put (?:this card|~) from your graveyard on (?:the )?(top|bottom) of your library$/.exec(w); if (m) return set('self_gy', { pos: m[1] }); }
   // "Put one of them into your hand, put one of them on the bottom of your library, and exile one of them" (Expressive
@@ -207,6 +210,9 @@ function classify(e, rd, w0, at, a, def) {
     // T2: "When this artifact is put into a graveyard from the battlefield, its owner shuffles it into their library" (Lembas):
     // "it" in a trigger on this object's own leaving is this card
     if (!(e.target && e.target.object) && selfTrigger(a) && /^its owner shuffles it into their library$/.test(w)) return set('self_gy');
+    // T326: "When this creature is put into your graveyard from the battlefield, put it into your library third from the top"
+    // (Enigma Sphinx): "it" is this card, in the graveyard (the data files the zone it comes from)
+    if (a && a.trigger && a.trigger.event === 'dies' && selfTrigger(a) && /^(?:you may )?(?:put|shuffle) (?:it|him|her) (?:into|on the bottom of|on top of) (?:(?:its|his|her) owner'?s|your) library\b/.test(w)) return set('self_gy', { zone: 'graveyard' });
     const each = who === 'each_player' || /\beach player\b/.test(w);
     const pl = who === 'target_player' || /\btarget player\b/.test(w) ? 'player' : each ? 'each' : 'you';
     if (/\bfrom a graveyard\b|\bfrom an opponent'?s graveyard\b|\bfrom any graveyard\b/.test(w) && !rd.targeted) return unread(w);
@@ -222,7 +228,7 @@ function classify(e, rd, w0, at, a, def) {
   // (the dies half too: "it" in a trigger on this object dying / being exiled is the card in its new zone, which removal()
   // never finds on the battlefield: the God-Eternals did nothing, silently)
   { const ev = a && a.trigger && a.trigger.event;
-    if ((ev === 'dies' || ev === 'exiled') && ((f.or_self && !f.types && !f.sub) || !(e.target && e.target.object)) && selfTrigger(a) && /^(?:you may )?(?:put|shuffle) (?:it|him|her) (?:into|on the bottom of|on top of) (?:its|his|her) owner'?s library\b/.test(w)) return set('self_gy', { zone: ev === 'dies' ? 'graveyard' : 'exile' }); }
+    if ((ev === 'dies' || ev === 'exiled') && ((f.or_self && !f.types && !f.sub) || !(e.target && e.target.object)) && selfTrigger(a) && /^(?:you may )?(?:put|shuffle) (?:it|him|her) (?:into|on the bottom of|on top of) (?:(?:its|his|her) owner'?s|your) library\b/.test(w)) return set('self_gy', { zone: ev === 'dies' ? 'graveyard' : 'exile' }); }
   if (e.zone_from === 'exile' || /\bexiled\b/.test(w)) {
     if (/^(?:put|shuffle) (?:the exiled cards?|all cards exiled with (?:this|~)[a-z ]*?)(?: (?:on the bottom of|into) (?:your|its owner'?s|their owners?'?) librar(?:y|ies))?(?: in a random order)?$/.test(w)
       || /^(?:put|shuffle) (?:the exiled cards?|all cards exiled with [a-z ~]+?) (?:on the bottom|into)/.test(w)) return set('exiled');
