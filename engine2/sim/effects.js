@@ -2568,6 +2568,18 @@ const OPS = {
     const rd = rdDestroy(e, ctx);
     if (rd.form === 'unread') return skip(g, ctx, 'destroy not read: ' + rd.unread);
     if (rd.form === 'by') return false;                                     // totem armor's own words: Game#umbraSave does it
+    // T326 (read/destroy.js 'linked_to_gy', Bronzebeak Foragers): a target card this permanent exiled, of mana value X, chosen
+    // as the ability is put on the stack, to its owner's graveyard (still there and still of that value as it resolves)
+    if (rd.form === 'linked_to_gy') {
+      const src = ctx.src, games = g.table ? g.table.games : [g];
+      const fits = o => o.zone === 'exile' && !!src && o.exiledWith === src && !o.viaExiledWith && (o.def.mv || 0) === (+ctx.x || 0);
+      const [c] = chosen(g, e, ctx, () => { const cands = games.flatMap(h => h.you.exile.filter(fits)); if (!cands.length) return []; return [].concat((g.isHuman && g.pilot.chooseCards ? g.pilot.chooseCards(g, cands, 1, null, `${cardName(ctx)}: a card of mana value ${+ctx.x || 0} exiled with it, to its owner's graveyard`) : null) || cands).filter(o => cands.includes(o)).slice(0, 1); });
+      if (ctx.announcing) return !!c;
+      if (!c || !fits(c)) return false;
+      const h = games.find(x => x.you.exile.includes(c)); if (!h) return false;
+      g.note(`    puts ${c.def.name} from exile into its owner's graveyard`); h.move(c, 'graveyard');
+      return c.zone === 'graveyard';
+    }
     if (rd.form === 'per_player') {
       // T11 (Dismantling Wave): up to one target per player in rd.scope, among that player's permanents of the target's kind
       const f = (e.target && e.target.object) || {};

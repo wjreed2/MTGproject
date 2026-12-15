@@ -3980,5 +3980,22 @@ row('no enchantment of the caster\'s (no second target): the Giant is not exiled
   check('the Giant stays', hg.zone === 'battlefield' && op.bf.includes(hg), hg.zone);
 });
 
+console.log("Bronzebeak Foragers: {X}{W}: put target card with mana value X exiled with this creature into its owner's graveyard. You gain X life");
+row("op's Hill Giant and op2's Gray Ogre exiled as it enters; X=4: the Giant to op's graveyard, 4 life; X=1: nothing; it leaves: only the Ogre returns", () => {
+  const H = mk({ me: ['Bronzebeak Foragers'], op: ['Hill Giant'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); const hg = H.put('op:Hill Giant'), og = H.put('op2:Gray Ogre');
+  H.cast('me:Bronzebeak Foragers');
+  check('both exiled as it enters', hg.zone === 'exile' && og.zone === 'exile', [hg.zone, og.zone]);
+  const bf = g.bf.find(o => o.def.name === 'Bronzebeak Foragers'), life = g.you.life;
+  H.activate('me:Bronzebeak Foragers', 0, { keepTurn: true, x: 1, pool: ['W', 'C'] });
+  check('X=1: no card of mana value 1, nothing moves', hg.zone === 'exile' && og.zone === 'exile', [hg.zone, og.zone]);
+  H.activate('me:Bronzebeak Foragers', 0, { keepTurn: true, x: 4, pool: ['W', 'C', 'C', 'C', 'C'] });
+  check("X=4: the Giant goes to op's graveyard", op.you.graveyard.includes(hg), hg.zone);
+  check('X=1 then X=4: 1 + 4 life (the life is not tied to the card)', g.you.life === life + 5, [life, g.you.life]);
+  g.move(bf, 'graveyard'); H.settle();
+  check('it left: the Ogre is back, the Giant stays in the graveyard', op2.bf.some(o => o.def.name === 'Gray Ogre') && op.you.graveyard.includes(hg), [op2.bf.map(o => o.def.name), hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
