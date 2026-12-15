@@ -273,6 +273,8 @@ function readHead(text, def) {
     Object.assign(rd, { who: 'you', paidBySrc: true, alts: f.alts }); Object.assign(rd.adj, f.adj); if (x[2]) rd.adj.sharesCommander = true;
     return rd;
   }
+  // "When you cast your commander" (Skyfire Phoenix): one of your commanders is cast (903.3)
+  if (/^when(?:ever)? you cast your commander$/.test(head)) { Object.assign(rd, { who: 'you', commanderSpell: true }); return rd; }
   // ---- self: "when you cast this spell [from your hand / from anywhere other than exile]"
   if ((x = /^when(?:ever)? you cast (?:this spell|this card|~)(.*)$/.exec(head))) {
     rd.self = true; rd.who = 'you';

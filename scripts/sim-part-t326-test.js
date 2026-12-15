@@ -3370,5 +3370,26 @@ row('tops Lightning Bolt, Hill Giant: in main 2 the Bolt may be cast free, Hill 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Skyfire Phoenix: when you cast your commander, return this card from your graveyard to the battlefield');
+row('in the graveyard; cast the commander (Grizzly Bears) from the command zone: Phoenix returns', () => {
+  const H = mk({ me: ['Skyfire Phoenix'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ph = g.you.hand.find(o => o.def.name === 'Skyfire Phoenix') || g.you.library.find(o => o.def.name === 'Skyfire Phoenix');
+  g.move(ph, 'graveyard'); H.settle();
+  const cm = g.you.command.find(o => o.def.name === 'Grizzly Bears');
+  check('commander in the command zone', !!cm);
+  for (const c of 'GG') g.you.pool.push(c);
+  const i = g.castable(cm, 'command'); check('castable', !!i); g.cast(cm, i); H.settle(); g.you.pool.length = 0;
+  check('commander resolved', cm.zone === 'battlefield', cm.zone);
+  check('Phoenix back on the battlefield', ph.zone === 'battlefield', ph.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('a non-commander creature spell cast: Phoenix stays in the graveyard', () => {
+  const H = mk({ me: ['Skyfire Phoenix', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ph = g.you.hand.find(o => o.def.name === 'Skyfire Phoenix') || g.you.library.find(o => o.def.name === 'Skyfire Phoenix');
+  g.move(ph, 'graveyard'); H.settle();
+  H.cast('me:Llanowar Elves', { pool: 'G' });
+  check('Phoenix still in the graveyard', ph.zone === 'graveyard', ph.zone);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
