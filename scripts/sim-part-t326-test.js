@@ -3062,5 +3062,30 @@ row('AI, X=1: one creature connives once; no gaps', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Angel of Destiny: at your end step, with at least 15 life more than your starting life total, each player this creature attacked this turn loses the game');
+row('life starting+20, the Angel attacks op: op loses at the end step, op2 does not', () => {
+  const H = mk({ me: ['Angel of Destiny', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2'); const an = H.put('me:Angel of Destiny'); an.sick = false; H.settle();
+  const start = g.you.startLife != null ? g.you.startLife : g.startLife != null ? g.startLife : 40; g.you.life = start + 20;
+  H.turn('me', { attack: [['me:Angel of Destiny', 'op']] });
+  check('op lost the game', og.eliminated || og.over && !og.won, [og.eliminated, og.over, H.log(/loses the game|Angel/i, 5)]);
+  check('op2 still in', !o2.eliminated, o2.eliminated);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('life only starting+5: nobody loses', () => {
+  const H = mk({ me: ['Angel of Destiny', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); const an = H.put('me:Angel of Destiny'); an.sick = false; H.settle();
+  const start = g.you.startLife != null ? g.you.startLife : g.startLife != null ? g.startLife : 40; g.you.life = start + 5;
+  H.turn('me', { attack: [['me:Angel of Destiny', 'op']] });
+  check('op still in', !og.eliminated, [og.eliminated, g.you.life]);
+});
+row('high life but the Angel did not attack: nobody loses', () => {
+  const H = mk({ me: ['Angel of Destiny', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'), o2 = H.G('op2'); const an = H.put('me:Angel of Destiny'); an.sick = false; H.settle();
+  const start = g.you.startLife != null ? g.you.startLife : g.startLife != null ? g.startLife : 40; g.you.life = start + 30;
+  H.turn('me', {});
+  check('nobody lost', !og.eliminated && !o2.eliminated);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

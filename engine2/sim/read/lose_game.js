@@ -3,7 +3,8 @@
 // effects.js OPS.lose_game reads e.rd only; the loss goes through Table#eliminate (which "can't lose" statics stop).
 //
 //   who     'you' | 'that' (the player the event is about: "that player", "the player") | 'target_opponent' |
-//           'target_player' | 'opps' (each opponent) | 'all' (each player)
+//           'target_player' | 'opps' (each opponent) | 'all' (each player) | 'attacked_by_src' (T326: each player this creature
+//           attacked this turn, Angel of Destiny)
 //   notCtl  "each opponent who doesn't control a legendary creature or planeswalker": the types, any of which saves them
 //   lifeIs  "each player with exactly 13 life": only those
 //   when    null (now) | 'that_turn_end' ("at the beginning of that turn's end step": the extra turn this made) |
@@ -30,7 +31,7 @@ function clauseOf(s) {
   return { head: (cut < 0 ? head : head.slice(cut + 2)).trim(), tail };
 }
 
-const SUBJ = /(?:^|, |\band |\bthen )(you|(?:that|the) player|target (?:opponent|player)|each (?:opponent|player)(?: who doesn't control an? [a-z ,]+?| with exactly (?:\d+|[a-z]+) life)?)$/;
+const SUBJ = /(?:^|, |\band |\bthen )(you|(?:that|the) player|target (?:opponent|player)|each player (?:this creature|~) attacked this turn|each (?:opponent|player)(?: who doesn't control an? [a-z ,]+?| with exactly (?:\d+|[a-z]+) life)?)$/;
 
 function readWords(c, hasCond) {
   let s = c.head, m, when = null;
@@ -46,6 +47,7 @@ function readWords(c, hasCond) {
   if (subj === 'you') rd = { who: 'you' };
   else if (/^(?:that|the) player$/.test(subj)) rd = { who: 'that' };
   else if ((m = /^target (opponent|player)$/.exec(subj))) rd = { who: 'target_' + m[1] };
+  else if (/^each player (?:this creature|~) attacked this turn$/.test(subj)) rd = { who: 'attacked_by_src' };   // T326 (Angel of Destiny): Game#combatPhase records o.atkOpps
   else if ((m = /^each (opponent|player)$/.exec(subj))) rd = { who: m[1] === 'opponent' ? 'opps' : 'all' };
   else if ((m = /^each (opponent|player) who doesn't control an? ([a-z ,]+)$/.exec(subj))) {
     let ts = m[2].split(/,? or |, /).map(x => x.trim());

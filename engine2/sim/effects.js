@@ -6695,6 +6695,7 @@ const OPS = {
     else if (rd.who === 'you') ps = [g];
     else if (rd.who === 'that') { const o = thatOppOf(g, ctx) || g.thatOpp; ps = o && !o.dead ? [o.game || o] : []; }
     else if (rd.who === 'opps') ps = g.livingOpps().map(o => o.game || o);
+    else if (rd.who === 'attacked_by_src') { const sr = ctx.src; ps = sr && sr.atkOppsKey === g.turnKey ? (sr.atkOpps || []).filter(h => h && !h.eliminated && h !== g) : []; }   // T326 (Angel of Destiny)
     else if (rd.who === 'all') ps = [g].concat(g.livingOpps().map(o => o.game || o));
     else return skip(g, ctx, 'lose the game: who');
     const name = cardName(ctx);

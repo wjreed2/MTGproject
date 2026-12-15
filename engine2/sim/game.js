@@ -10100,6 +10100,8 @@ class Game {
           for (let i = this.kwInstances(o, 'training'); i > 0; i--) this.queue.push({ src: o, rec: TRAINING_REC, evt: { obj: o, controller: 'you', event: 'attack' } });
       }
       // 508.4: only the creatures declared as attackers "attack" (not myriad's tokens, put onto the battlefield attacking)
+      // T326: the players each creature attacked this turn ("each player this creature attacked this turn": Angel of Destiny, read/lose_game.js)
+      for (const o of this.combat.declared) { const p = this.attackPlan && this.attackPlan.get(o); if (o.atkOppsKey !== this.turnKey) { o.atkOppsKey = this.turnKey; o.atkOpps = []; } if (p && p.game && !o.atkOpps.includes(p.game)) o.atkOpps.push(p.game); }
       for (const o of this.combat.declared) if (o.zone === 'battlefield') this.emit('attack', { obj: o, opp: (this.attackPlan && this.attackPlan.get(o)) || undefined });
       // Exalted (702.83a/b): "Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn",
       // once for each instance of exalted among the permanents you control.

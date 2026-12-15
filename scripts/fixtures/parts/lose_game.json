@@ -727,10 +727,9 @@
   },
   {
    "card": "Angel of Destiny",
-   "variation": "tail (unread)",
+   "variation": "T326: read ('each player this creature attacked this turn'; played in scripts/sim-part-t326-test.js)",
    "text": "\u2026",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Alchemist's Gambit",
