@@ -908,5 +908,22 @@ for (const ai of [true, false]) row(`op activated Jace Beleren this turn: Jace a
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Whiplash Trap: if an opponent had two or more creatures enter under their control this turn, you may pay {U} rather than its mana cost; return two target creatures to their owners' hands");
+for (const [n, ok] of [[2, true], [1, false]]) row(`op had ${n} creature${n > 1 ? 's' : ''} enter this turn: {U} ${ok ? 'offered' : 'not offered'}`, () => {
+  const H = mk({ me: ['Whiplash Trap'], op: ['Gray Ogre', 'Hill Giant'], op2: ['Centaur Courser'] }, { cards });
+  const L = require('../engine2/live/legal');
+  const g = H.G('me'), o = H.put('me:Whiplash Trap', 'hand');
+  H.put('op2:Centaur Courser');   // (another opponent's entry does not count with op's)
+  const og = H.put('op:Gray Ogre'), hg = n > 1 ? H.put('op:Hill Giant') : null;
+  g.you.pool.push('U');
+  const info = L.altInfo(g, o, 'alt');
+  if (!ok) { const why = L.whyNotCast(g, o, 'alt'); check('one creature entered (op2 had another): {U} instead is not offered', !!why, why); g.you.pool.length = 0; return; }
+  check('two entered under op: castable for {U}', !!info && info.cost && info.cost.generic === 0 && info.cost.pips.length === 1, info && info.cost);
+  H.ans.targets = ['Gray Ogre', 'Hill Giant'];
+  g.cast(o, info); H.settle();
+  check("Gray Ogre and Hill Giant back in op's hand", og.zone === 'hand' && hg.zone === 'hand', [og.zone, hg.zone, H.log(/Whiplash|return/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

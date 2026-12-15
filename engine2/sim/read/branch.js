@@ -508,6 +508,9 @@ const READ = [
   // this turn" (Ludevic, Necro-Alchemist: every other player is an opponent at this table)
   [/^if a creature died under an opponent'?s control this turn$/, () => ({ k: 'turn', what: 'died_opp' })],
   [/^if an? (creature|artifact|enchantment|land|planeswalker|permanent) entered the battlefield under an opponent'?s control this turn$/, m => ({ k: 'turn', what: 'entered_opp', kind: m[1] })],
+  // T326: "if an opponent had two or more creatures enter the battlefield under their control this turn" (Whiplash Trap): one
+  // opponent's own count this turn (n)
+  [/^if an opponent had (\w+) or more (creature|artifact|enchantment|land|planeswalker|permanent)s enter the battlefield under their control this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'entered_opp', kind: m[2], n: num(m[1]) })],
   [/^if a player other than you lost life this turn$/, () => ({ k: 'turn', what: 'opp_lost', n: 1 })],
   // "if a creature card left your graveyard this turn" (Syrix, Carrier of the Flame): leftGy of that card type
   [/^if an? (creature|artifact|enchantment|land|instant|sorcery) card left your graveyard this turn$/, m => ({ k: 'turn', what: 'left_gy', n: 1, kind: m[1] })],

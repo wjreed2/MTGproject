@@ -2207,7 +2207,7 @@ function evalRd(g, rd, ctx, src) {
         case 'died_yours': return g.diedKey === g.dmgKey() ? true : (g.diedThisTurn || 0) > 0;
         // T117: the opponents' own turn memory (Game#move: turnLog of the seat that controlled it)
         case 'died_opp': return !!g.table && g.livingOpps().some(p => p.game && p.game.turnLog('died').length > 0);
-        case 'entered_opp': return !!g.table && g.livingOpps().some(p => p.game && p.game.turnLog('perm').some(x => rd.kind === 'permanent' || (rd.kind === 'creature' ? !!(x.def.isCreature || x.def.types.has('creature')) : x.def.types.has(rd.kind))));
+        case 'entered_opp': return !!g.table && g.livingOpps().some(p => p.game && p.game.turnLog('perm').filter(x => rd.kind === 'permanent' || (rd.kind === 'creature' ? !!(x.def.isCreature || x.def.types.has('creature')) : x.def.types.has(rd.kind))).length >= (rd.n || 1));   // (T326: n, Whiplash Trap)
         case 'land_played': { const did = (g.you.landsPlayed || 0) > 0 && (!g.table || g.table.active === g); return rd.neg ? !did : did; }
         case 'drawn': return (g.you.drawnThisTurn || 0) >= rd.n;
         case 'first_tap': { const o = itOf(g, ctx, src); if (!o) return undefined; const k = g.table ? g.table.turnId() : g.turnKey; return o.tapT === k && o.tapN === 1; }   // T223
