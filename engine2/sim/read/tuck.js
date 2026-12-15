@@ -80,6 +80,9 @@ function classify(e, rd, w0, at, a, def) {
   if (!w) return unread('(no words)');
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '');
   if (/^if [^,]+, (?:instead )?(?:you may )?(?:put|shuffle)\b/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
+  // T326: the data split "If you win, you may put that creature on top of its owner's library instead" (Whirlpool Whelm): the
+  // tuck's words without their lead, which the ability's own sentence has (the branch above it holds the condition)
+  else if (/^(?:you may )?(?:put|shuffle)\b.* instead$/.test(w) && at.includes(', ' + w) && new RegExp('(?:^|\\. )if [^,.]+, ' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(at)) rd.branchLead = true;
   rd.may = /^you may (?:put|shuffle)\b/.test(w);
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of target\b/.test(w);
   rd.targeted = /\btarget\b/.test(w);

@@ -959,5 +959,28 @@ for (const ai of [true, false]) row(`entwined: Gray Ogre from my graveyard and m
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Whirlpool Whelm: clash with an opponent, then return target creature to its owner's hand; if you win, you may put that creature on top of its owner's library instead");
+for (const ai of [true, false]) for (const win of [true, false]) row(`${win ? 'won (Hill Giant over Forest): Gray Ogre on top of op\'s library' : 'lost (Forest under Hill Giant): Gray Ogre to op\'s hand'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Whirlpool Whelm', 'Hill Giant'], op: ['Gray Ogre', 'Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), ww = H.find('me:Whirlpool Whelm'); if (ww.zone !== 'hand') g.move(ww, 'hand');
+  const og = H.put('op:Gray Ogre');
+  if (win) { top(H, 'me:Hill Giant'); top(H, 'op:Forest'); } else { top(H, 'me:Forest'); top(H, 'op:Hill Giant'); }
+  if (!ai) { H.ans.may = true; H.ans.targets = 'Gray Ogre'; }
+  H.cast('me:Whirlpool Whelm', { keepTurn: true, pool: ['U', 'C'], aim: og });
+  if (win) check("Gray Ogre on top of op's library (not in hand)", og.zone === 'library' && o.you.library.slice(0, 2).includes(og), [og.zone, o.you.library.slice(0, 2).map(x => x.def.name), H.log(/Whirlpool|clash|Gray Ogre|top|instead/i, 10), H.asked]);
+  else check("Gray Ogre in op's hand", og.zone === 'hand' && o.you.hand.includes(og), [og.zone, H.log(/Whirlpool|clash|Gray Ogre/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("won, the person declines the \"instead\": Gray Ogre to op's hand", () => {
+  const H = mk({ me: ['Whirlpool Whelm', 'Hill Giant'], op: ['Gray Ogre', 'Hill Giant'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), o = H.G('op'), ww = H.find('me:Whirlpool Whelm'); if (ww.zone !== 'hand') g.move(ww, 'hand');
+  const og = H.put('op:Gray Ogre'); top(H, 'me:Hill Giant'); top(H, 'op:Forest');
+  H.ans.may = false; H.ans.targets = 'Gray Ogre';
+  H.cast('me:Whirlpool Whelm', { keepTurn: true, pool: ['U', 'C'], aim: og });
+  check("Gray Ogre in op's hand", og.zone === 'hand', [og.zone, H.log(/Whirlpool|clash|Gray Ogre/i, 8), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

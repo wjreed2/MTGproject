@@ -12638,12 +12638,21 @@ function runList0(g, list, ctx) {
         // "Target creature gets +2/+2. If …, that creature gets +4/+4 instead" (Might of Old Krosa): the replacement, with no
         // target of its own, acts on what this one chose.
         const picks = ctx.picked && ctx.picked.get(e), one = nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0] : nx;
-        if (picks && picks.length && e.target && (!one.target || (one.rd && one.rd.samePick) || SAME_GY_CARD(e, one)) && (one.op === e.op || SAME_GY_CARD(e, one))) {   // (T27: "counter that spell instead": read/counter_spell.js samePick)
-          const sub = Object.assign({}, one, { target: e.target }, SAME_GY_CARD(e, one) ? { rd: Object.assign({}, rdGy(one, ctx), { form: 'pick' }) } : {}), rep = one === nx ? sub : Object.assign({}, nx, { sub: [sub] });
+        // (T326: "Return target creature to its owner's hand. If you win, you may put that creature on top of its owner's library
+        // instead", Whirlpool Whelm: a tuck of "that creature" with no target of its own acts on what this one chose too)
+        const thatTuck = one.op === 'tuck' && !one.target && e.op !== 'tuck' && !!(one.rd && one.rd.form === 'permanent' && one.rd.anaphor === 'that');
+        // ("you may … instead": asked here; declined, this effect happens and the branch does nothing)
+        let thatTuckYes = true;
+        if (thatTuck && one.rd.may && !ctx.announcing && picks && picks.length && e.target) {
+          thatTuckYes = g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, one.rd.may.words || one.text || 'put that creature into its owner\'s library instead', one.rd.may) : true;
+          if (!thatTuckYes) ctx.replaceNext = { from: nx, to: Object.assign({}, nx, { sub: [] }) };
+        }
+        if (thatTuckYes && picks && picks.length && e.target && (!one.target || (one.rd && one.rd.samePick) || SAME_GY_CARD(e, one)) && (one.op === e.op || SAME_GY_CARD(e, one) || thatTuck)) {   // (T27: "counter that spell instead": read/counter_spell.js samePick)
+          const sub = Object.assign({}, one, { target: e.target }, SAME_GY_CARD(e, one) ? { rd: Object.assign({}, rdGy(one, ctx), { form: 'pick' }) } : thatTuck && one.rd.may ? { rd: Object.assign({}, one.rd, { may: false }) } : {}), rep = one === nx ? sub : Object.assign({}, nx, { sub: [sub] });
           ctx.picked.set(sub, picks); (ctx.announced = ctx.announced || new Set()).add(sub); ctx.replaceNext = { from: nx, to: rep };
           if (COV.COV.on) COV.alias(sub, one);
         }
-        ctx.prevDid = false; continue; } }
+        if (thatTuckYes) { ctx.prevDid = false; continue; } } }
     // "You may pay {3}. If you do, …": pay it or go without what follows.
     if (ctx.mayPay === undefined) ctx.mayPay = mayPay(g, ctx, list);
     if (ctx.mayPay && ctx.mayPay.paid === false && afterMayPay(e, ctx)) { ctx.prevDid = false; continue; }
