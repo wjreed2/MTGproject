@@ -173,6 +173,8 @@ const LOCKS = [
   // counts the creatures attacking its controller), "No more than two creatures can attack each combat" (Caverns of Despair:
   // every player). Table#attackCapWhy (the person) / Table#capAttackers (the AI).
   [/(?:^|\n|\. )no more than (two|three|four|five|\d+) creatures can attack (you )?each combat\.?(?:$|\n)/i, m => ({ kind: 'attack_cap', n: NUM[m[1].toLowerCase()] || +m[1], atYou: !!m[2], all: !m[2] })],
+  // T326: "No more than one creature can attack you each combat." (Judoon Enforcers): the cap of one at you
+  [/(?:^|\n|\. )no more than one creature can attack you each combat\.?(?:$|\n)/i, () => ({ kind: 'attack_cap', n: 1, atYou: true, all: false })],
   // T33: Mirri, Weatherlight Duelist, "As long as Mirri is tapped, no more than one creature can attack you each combat" (the cap
   // above, only while the permanent is tapped: Table#locksOn)
   [/(?:^|\n)as long as [^,.\n]+ is tapped, no more than (one|two|three|four|five|\d+) creatures? can attack you each combat\.?(?:$|\n)/i, m => ({ kind: 'attack_cap', n: NUM[m[1].toLowerCase()] || +m[1], atYou: true, all: false, tapped: true })],
@@ -1735,6 +1737,8 @@ function otherCard(r, def) {
   if (/using its toughness rather than its power$/.test(t) && rdr(def).crewByToughness) return { form: 'by', by: 'printed' };
   // T215: "<Name> isn't legendary if it's a token." (Aeve, Progenitor Ooze): notLegendTok, the legend rule (Game#sba 704.5j)
   if (/^~ isn'?t legendary if it'?s a token$/.test(t)) return { form: 'by', by: 'legend_rule' };
+  // T326: 'The "legend rule" doesn't apply to Slivers you control.' filed as other (Sliver Gravemother): rdr noLegendRule (Game#sba 704.5j)
+  if (legendRuleOf(text) && rdr(def).noLegendRule) return { form: 'by', by: 'legend_rule' };
   // T215: "This Equipment can be attached only to …" (O-Naginata, Gate Smasher, Konda's Banner): read/attach.js attachOnly
   if (require('./attach').attachOnlyLine(text, def)) return { form: 'by', by: 'attach' };
   // T215: "This artifact can't be sacrificed." filed as other (Hithlain Rope): read/sacrifice_forced.js def.rdSac (Game#sacrifice)
@@ -1795,6 +1799,10 @@ function otherCard(r, def) {
   // T158: "Any player may activate this ability [but only during their draw step]" (Saproling Cluster, Land's Edge): read when
   // read/any_activate.js finds the one ability it is about (Game#activatable lets another player activate it).
   if (/^any player may activate this ability\b/.test(t)) return require('./any_activate').ofDef(def) ? { form: 'by', by: 'any_activate' } : { unread: text };
+  // T326: "You can't activate this ability during combat." (Djinn of Infinite Deceits): read with the ability (read/activated.js t.notCombat)
+  if (/^you can'?t activate this ability during combat$/.test(t.replace(/\.$/, ''))) { const RA = require('./activated'), w = t.replace(/\.$/, '');
+    const abil = [].concat(def && def.abilities || []).map(a => a && (a.a || a)).filter(a => a && (a.kind === 'activated' || a.cost));
+    return abil.some(a => lc(a.text).includes(w) && !(RA.read(a, def) || {}).unread && ((RA.read(a, def) || {}).t || {}).notCombat) ? { form: 'by', by: 'activated' } : { unread: text }; }
   if (/^only your opponents may activate this ability$/.test(t)) { const x = require('./any_activate').ofDef(def); return x && x.oppsOnly ? { form: 'by', by: 'any_activate' } : { unread: text }; }   // T162 (Soul Ransom)
   if (ACT_TIMING.test(t) || /^(?:activate (?:no more than|this ability only)|any player may activate)\b/.test(t)) {
     const RA = require('./activated');

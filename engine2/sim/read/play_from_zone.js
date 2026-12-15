@@ -339,6 +339,9 @@ function classify(e, rd, w, at, def, a) {
     const upTo = /\bup to (two|three|four|five|seven|\d+)\b/.exec(w);
     rd.form = 'put'; rd.pool = 'hand'; rd.anyNum = /\bany number of\b/.test(w); rd.k = upTo ? (num(upTo[1]) || ({ seven: 7 })[upTo[1]]) : 1; rd.upTo = !!upTo;
     rd.tapped = /\btapped\b/.test(w) || /onto the battlefield tapped/.test(at);
+    // "You may put a permanent card from your hand onto the battlefield for each free vote" (Selvala's Stampede): one per such vote
+    // (read/amount.js 'votes'; effects.js runVote ctx.votes), each one a may
+    { const fv = !upTo && /^(?:you may )?put an? [a-z ]+? card from your hand onto the battlefield (?:tapped )?(for each [a-z][a-z' -]*? votes?)$/.exec(w); if (fv) { rd.kWords = fv[1]; rd.upTo = true; } }
     // T165: "... onto the battlefield tapped and attacking [that opponent]" (Kaalia of the Vast): it joins the combat (508.4)
     if (/\bonto the battlefield tapped and attacking\b/.test(w)) rd.attacking = 'src';
     // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): the source itself (pool self_hand)

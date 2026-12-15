@@ -388,7 +388,9 @@ class Game {
           // you own have "Creature tokens you control get +2/+2."', Rune of Might's 'it has "Equipped creature gets +1/+1
           // and has trample."') works from each permanent that has it (GA rd.st.outward).
           const st = GA.of(e, a, src.def).st;
-          const holders = st.outward ? (st.attached ? (src.attachedTo && this.bf.includes(src.attachedTo) && F.matches(this, Object.assign({}, filter, { text: null }), src.attachedTo, src) ? [src.attachedTo] : []) : this.bf.filter(o => F.matches(this, filter, o, src))) : null;
+          // 613.6: what this ability's own type change made a member stays one (Dan Lewis's "non-Equipment artifacts" made Equipment)
+          const lockedBy = o => !!(o.shape && (o.shape.effs || []).some(c => c.src === src && c.ent && c.ent.rec && rec && c.ent.rec.idx === rec.idx));
+          const holders = st.outward ? (st.attached ? (src.attachedTo && this.bf.includes(src.attachedTo) && F.matches(this, Object.assign({}, filter, { text: null }), src.attachedTo, src) ? [src.attachedTo] : []) : this.bf.filter(o => F.matches(this, filter, o, src) || lockedBy(o))) : null;
           for (const x of e.sub || []) {
             const xs = R.restrictionKeywords(x, a) ? R.restrictionKeywords(x, a).map(kw => ({ op: 'grant_keyword', keyword: kw, condition: x.condition })) : [x];
             for (const y of xs) {
@@ -1029,8 +1031,11 @@ class Game {
   /** Abilities other permanents grant to this one ("Creatures you control have '{T}: …'"). */
   grantedAbilities(obj) {
     const out = [];
+    // 613.6: an ability's effects apply to the set its first layer fixed: what one of its type changes made a member stays one
+    // ('Noncreature, non-Equipment artifacts you control are Equipment … and have … equip {1}': Dan Lewis's artifacts keep the equip)
+    const locked = k => !!(obj.shape && (obj.shape.effs || []).some(c => c.src === k.src && c.ent && c.ent.rec && 'g' + k.src.id + ':' + c.ent.rec.idx === k.idx));
     for (const k of this.grants('grantActivated')) {
-      if (k.attached ? k.src.attachedTo !== obj : !F.matches(k.g || this, k.filter, obj, k.src)) continue;
+      if (k.attached ? k.src.attachedTo !== obj : !(F.matches(k.g || this, k.filter, obj, k.src) || locked(k))) continue;
       if (this.lostSince(obj, k.src.ts)) continue;                            // given before it lost all abilities (blank.js)
       out.push({ a: k.a || { cost: k.cost, effects: k.effects, text: k.text }, idx: k.idx, granted: true, granter: k.src });   // granter: the permanent that gives it (a cost that sacrifices or unattaches it)   // k.a: the granted ability as read (read/grant_ability.js); its cost and timing are read/activated.js's
     }
@@ -6999,7 +7004,10 @@ class Game {
     { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean);
       // T185: how many units of mana from Treasures paid for it ("for each mana from a Treasure spent to cast them", Kalain)
       const isT = o => !!(o && o.def && (o.def.subLc || []).includes('treasure'));
-      obj.treasureMana = ((info.plan && info.plan.spentUnits) || []).filter(x => isT(x.src != null ? byId.get(x.src) : x.u && x.u.from)).length; }
+      obj.treasureMana = ((info.plan && info.plan.spentUnits) || []).filter(x => isT(x.src != null ? byId.get(x.src) : x.u && x.u.from)).length;
+      // "for each mana from a Desert spent to cast this spell" (Cataclysmic Prospecting): units by the subtypes of the permanent that made them
+      const mf = {}; for (const x of (info.plan && info.plan.spentUnits) || []) { const o = x.src != null ? byId.get(x.src) : x.u && x.u.from; for (const t of new Set((o && o.def && o.def.subLc) || [])) mf[t] = (mf[t] || 0) + 1; }
+      obj.manaFromSub = mf; }
     // A rider on the mana itself: "If that mana is spent on a creature spell, it gains haste" (read/add_mana.js ability().grant).
     obj.manaKw = null;
     // T122: the rider comes with the mana that carries it (the unit's grant: a source's mana ability, or floating mana tapped
@@ -7780,6 +7788,7 @@ class Game {
     if (t.step === 'declare_blockers' && T && !(inCombat && T.step === 'blockers')) return `${name}'s ability can be activated only during the declare blockers step`;
     if (t.step === 'declare_attackers' && T && !(inCombat && T.step === 'attackers')) return `${name}'s ability can be activated only during the declare attackers step`;
     if (t.combat && T && !inCombat) return `${name}'s ability can be activated only during combat`;
+    if (t.notCombat && T && inCombat) return `${name}'s ability can't be activated during combat`;   // T326 (Djinn of Infinite Deceits)
     if (t.afterBlockers && T && !(inCombat && ag.combat.blocked)) return `${name}'s ability can be activated only after blockers are declared`;
     if (t.beforeBlockers && T && inCombat && ag.combat.blocked) return `${name}'s ability can be activated only before blockers are declared`;
     if (t.beforeAttackers && T && (ag && ((ag.phase === 'combat' && ag.combat && ag.combat.declared) || ag.phase === 'main2' || ag.phase === 'end' || (ag.combatsBegun && ag.phase !== 'combat' && !['untap', 'upkeep', 'draw', 'main1'].includes(ag.phase))))) return `${name}'s ability can be activated only before attackers are declared`;
@@ -8861,6 +8870,14 @@ class Game {
     for (const a of this.bf.slice()) {
       if (!a.def.rdSteal || a.zone !== 'battlefield' || !a.attachedTo || a.attachedTo.zone !== 'battlefield' || a.attachedTo.kind) continue;
       const host = a.attachedTo, hh = host.home || this;
+      // T326: "The monarch controls enchanted creature" (Fealty to the Realm): the monarch's, for as long as they are the monarch
+      if (a.def.rdSteal.who === 'monarch') {
+        const M = (this.table ? this.table.games : [this]).find(h => h && !h.eliminated && h.you.monarch);
+        if (!M || hh === M || host.stolen) continue;
+        const n = M.takeControl(host, { while: () => a.zone === 'battlefield' && a.attachedTo === n && !M.eliminated && !!M.you.monarch });
+        if (n) changed = true;
+        continue;
+      }
       if (hh === this || host.stolen) continue;
       const n = this.takeControl(host, { while: () => a.zone === 'battlefield' && a.attachedTo === n && (a.home || this) === this });
       if (n) changed = true;

@@ -3752,5 +3752,201 @@ for (const left of [1, 3]) row(left === 1 ? 'the last time counter comes off: +1
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Cataclysmic Prospecting: X damage to each creature; for each mana from a Desert spent to cast this spell, create a tapped Treasure token');
+for (const deserts of [2, 0]) row(deserts ? 'two Deserts and two Mountains pay X=2: 2 damage to each creature, two tapped Treasures' : 'four Mountains pay: no Treasures', () => {
+  const lands = ['Desert of the Fervent', 'Desert of the Fervent', 'Mountain', 'Mountain', 'Mountain', 'Mountain'].slice(2 - deserts, 6 - deserts);
+  const H = mk({ me: ['Cataclysmic Prospecting', ...lands], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const l of lands) H.put('me:' + l).tapped = false;
+  const bears = H.put('op:Grizzly Bears');
+  H.cast('me:Cataclysmic Prospecting', { noMana: true, x: 2 });
+  const treasures = g.bf.filter(o => o.def.name === 'Treasure');
+  check('Grizzly Bears died', bears.zone !== 'battlefield', bears.zone);
+  check(deserts + ' Treasures, tapped', treasures.length === deserts && treasures.every(o => o.tapped), treasures.map(o => o.tapped));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Travel Through Caradhras: council's dilemma, Redhorn Pass or Mines of Moria; a basic land per Redhorn Pass vote, a card from your graveyard to your hand per Mines of Moria vote; exile it");
+for (const mines of [2, 0]) row(mines ? 'two Mines of Moria votes, one Redhorn Pass: two graveyard cards to hand, one basic land in' : 'three Redhorn Pass votes: three basic lands, nothing back', () => {
+  const H = mk({ me: ['Travel Through Caradhras', 'Hill Giant', 'Gray Ogre', 'Forest', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Hill Giant', 'graveyard'); H.put('me:Gray Ogre', 'graveyard');
+  const votes = { me: mines ? 'mines of moria' : 'redhorn pass', op: mines ? 'mines of moria' : 'redhorn pass', op2: 'redhorn pass' };
+  for (const s of ['me', 'op', 'op2']) H.G(s).pilot.chooseVote = (h, src, v) => v.opts.find(o => o === votes[s]) || v.opts[0];
+  const lands0 = g.bf.filter(o => o.def.name === 'Forest').length;
+  H.cast('me:Travel Through Caradhras');
+  const back = g.you.hand.filter(o => /^(Hill Giant|Gray Ogre)$/.test(o.def.name)).length;
+  const lands = g.bf.filter(o => o.def.name === 'Forest' && o.controller === g).length - lands0;
+  check(mines + ' cards back to hand', back === mines, back);
+  check((3 - mines) + ' Forests in, tapped', g.bf.filter(o => o.def.name === 'Forest').length - lands0 === 3 - mines && g.bf.filter(o => o.def.name === 'Forest').every(o => o.tapped), g.bf.filter(o => o.def.name === 'Forest').length - lands0);
+  check('the spell is exiled', g.you.exile.some(o => o.def.name === 'Travel Through Caradhras'), g.you.exile.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Selvala's Stampede: council's dilemma, wild or free; reveal until a creature card for each wild vote, those onto the battlefield; a permanent card from hand onto the battlefield for each free vote");
+row('two wild votes, one free: the first two creature cards revealed come in, the rest shuffled; one permanent from hand', () => {
+  const H = mk({ me: ["Selvala's Stampede", 'Hill Giant', 'Gray Ogre', 'Serra Angel', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const votes = { me: 'wild', op: 'wild', op2: 'free' };
+  for (const s of ['me', 'op', 'op2']) H.G(s).pilot.chooseVote = (h, src, v) => votes[s];
+  const lib = g.you.library, take = n => { const o = H.find('me:' + n, ['library']); lib.splice(lib.indexOf(o), 1); return o; };
+  const order = ['Forest', 'Hill Giant', 'Plains', 'Gray Ogre', 'Serra Angel'].map(take); lib.unshift(...order);
+  const elves = H.put('me:Llanowar Elves', 'hand');
+  H.cast("me:Selvala's Stampede");
+  const on = n => g.bf.some(o => o.def.name === n);
+  check('Hill Giant and Gray Ogre entered', on('Hill Giant') && on('Gray Ogre'), g.bf.map(o => o.def.name));
+  check('Serra Angel did not (only two wild votes)', !on('Serra Angel') && lib.includes(order[4]), order[4].zone);
+  check('the Forest and Plains went back into the library', lib.includes(order[0]) && lib.includes(order[2]), [order[0].zone, order[2].zone]);
+  check('Llanowar Elves put in from hand (one free vote)', on('Llanowar Elves'), elves.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('three free votes: no creature revealed, up to three permanents from hand', () => {
+  const H = mk({ me: ["Selvala's Stampede", 'Hill Giant', 'Gray Ogre', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const s of ['me', 'op', 'op2']) H.G(s).pilot.chooseVote = () => 'free';
+  for (const n of ["Selvala's Stampede", 'Hill Giant', 'Gray Ogre', 'Llanowar Elves']) H.put('me:' + n, 'hand');
+  const l0 = g.you.library.length;
+  H.cast("me:Selvala's Stampede");
+  const on = n => g.bf.some(o => o.def.name === n);
+  check('all three from hand entered', on('Hill Giant') && on('Gray Ogre') && on('Llanowar Elves'), g.bf.map(o => o.def.name));
+  check('nothing revealed into play from the library', g.you.library.length === l0, g.you.library.length - l0);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Toxicrene: Hypertoxic Miasma — all lands have "{T}: Add one mana of any color" and lose all other abilities');
+for (const on of [true, false]) row(on ? "with Toxicrene out, an opponent's Island pays {R} for Shock and Rogue's Passage loses its ability" : "without it, the Island can't pay {R} and Rogue's Passage keeps its ability", () => {
+  const H = mk({ me: ['Toxicrene'], op: ['Island', 'Shock', "Rogue's Passage"], op2: [] }, { ai: true, cards });
+  if (on) H.put('me:Toxicrene');
+  H.put('op:Island').tapped = false;
+  const rp = H.put("op:Rogue's Passage");
+  const shock = H.cast('op:Shock', { noMana: true, aim: 'player:me' });
+  check(on ? 'Shock cast from one Island' : 'Shock not castable', on ? !!shock : !shock, shock && shock.zone);
+  check(on ? "Rogue's Passage has no activated ability" : "Rogue's Passage keeps it", ((rp.def.activated || []).length === 0) === on, (rp.def.activated || []).length);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Arterial Alchemy: create a Blood token for each opponent; Blood tokens you control are Equipment and have "Equipped creature gets +2/+0" and equip {2}');
+row('two Blood tokens; one equips Gray Ogre for {2}: 4/2; the Blood still draws', () => {
+  const H = mk({ me: ['Arterial Alchemy', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.put('me:Gray Ogre');
+  H.cast('me:Arterial Alchemy');
+  const bl = g.bf.filter(o => o.def.name === 'Blood');
+  check('two Blood tokens, each an Equipment', bl.length === 2 && bl.every(o => o.def.isEquipment), bl.map(o => o.def.isEquipment));
+  const rec = bl[0] && g.grantedAbilities(bl[0]).find(r => r.a && r.a.effects && r.a.effects.some(x => x.op === 'attach'));
+  check('the Blood has equip', !!rec);
+  H.aim(g, og); H.t.active = g; g.you.pool.push('C', 'C');
+  const info = rec && g.activatable(bl[0], rec);
+  check('equip {2} activatable', !!info);
+  if (info) { g.activate(bl[0], rec, info); g.you.pool.length = 0; H.settle(); }
+  H.aim(g, null);
+  check('attached to Gray Ogre, which is 4/2', bl[0].attachedTo === og && g.chars(og).power === 4, [bl[0].attachedTo && bl[0].attachedTo.def.name, g.chars(og).power]);
+  check('the Blood keeps its own ability', (bl[0].def.activated || []).some(r => /draw a card/i.test((r.a && r.a.text) || '')), (bl[0].def.activated || []).map(r => r.a && r.a.text));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Dan Lewis: noncreature, non-Equipment artifacts you control are Equipment and have "Equipped creature gets +1/+0" and equip {1}');
+row('Mind Stone becomes an Equipment, equips Gray Ogre for {1}: 3/2; Ornithopter (a creature) does not; Mind Stone still taps for mana', () => {
+  const H = mk({ me: ['Dan Lewis', 'Gray Ogre', 'Mind Stone', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Dan Lewis'); const og = H.put('me:Gray Ogre'), ms = H.put('me:Mind Stone'), orn = H.put('me:Ornithopter');
+  check('Mind Stone is an Equipment, Ornithopter is not', ms.def.isEquipment && !orn.def.isEquipment, [ms.def.isEquipment, orn.def.isEquipment]);
+  const rec = g.grantedAbilities(ms).find(r => r.a && r.a.effects && r.a.effects.some(x => x.op === 'attach'));
+  check('Mind Stone has equip; Ornithopter has none', !!rec && !g.grantedAbilities(orn).some(r => r.a && r.a.effects && r.a.effects.some(x => x.op === 'attach')));
+  H.aim(g, og); H.t.active = g; g.you.pool.push('C');
+  const info = rec && g.activatable(ms, rec);
+  check('equip {1} activatable', !!info);
+  if (info) { g.activate(ms, rec, info); g.you.pool.length = 0; H.settle(); }
+  H.aim(g, null);
+  check('Mind Stone on Gray Ogre, which is 3/2', ms.attachedTo === og && g.chars(og).power === 3, [ms.attachedTo && ms.attachedTo.def.name, g.chars(og).power]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Finale of Promise: cast up to one instant and up to one sorcery from your graveyard with mana value X or less, free, exiled after; if X is 10 or more, copy each of those spells twice');
+for (const x of [3, 10]) row(`X=${x}: Shock at op and Divination cast from the graveyard${x >= 10 ? ', each copied twice (6 damage, 6 cards)' : ' (2 damage, 2 cards)'}; both exiled`, () => {
+  const H = mk({ me: ['Finale of Promise', 'Shock', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const sh = H.put('me:Shock', 'graveyard'), dv = H.put('me:Divination', 'graveyard');
+  H.put('me:Finale of Promise', 'hand');
+  const l0 = op.you.life, h0 = g.you.hand.length - 1;
+  H.cast('me:Finale of Promise', { pool: ['R', 'R'].concat(Array(x).fill('C')), x, aim: 'player:op' });
+  const k = x >= 10 ? 3 : 1;
+  check(`op lost ${2 * k}`, l0 - op.you.life === 2 * k, l0 - op.you.life);
+  check(`drew ${2 * k}`, g.you.hand.length - h0 === 2 * k, g.you.hand.length - h0);
+  check('Shock and Divination exiled', sh.zone === 'exile' && dv.zone === 'exile', [sh.zone, dv.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Fealty to the Realm: enchant creature; when it enters, you become the monarch; the monarch controls enchanted creature');
+row("on op's Hill Giant: the caster becomes the monarch and takes it; op2 takes the crown and the Giant with it; the Aura gone, op gets it back", () => {
+  const H = mk({ me: ['Fealty to the Realm'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'), hg = H.put('op:Hill Giant');
+  const fe = H.cast('me:Fealty to the Realm', { aim: hg });
+  const ctl = () => [g, op, op2].find(h => h.bf.some(o => o.def.name === 'Hill Giant'));
+  check('attached to Hill Giant; the caster is the monarch and controls it', fe && fe.attachedTo && fe.attachedTo.def.name === 'Hill Giant' && g.you.monarch && ctl() === g, [fe && fe.attachedTo && fe.attachedTo.def.name, g.you.monarch, ctl() && ctl().name]);
+  op2.becomeMonarch(); H.settle();
+  check('op2 the monarch: op2 controls Hill Giant', op2.you.monarch && !g.you.monarch && ctl() === op2, ctl() && ctl().name);
+  g.move(fe, 'graveyard'); H.settle();
+  check('the Aura gone: back to op', ctl() === op, ctl() && ctl().name);
+  // (Game#audit still logs "static gain_control" for every "… controls enchanted creature" Aura, Mind Control too, though
+  // Game#controlEnds plays it: an audit question left to its owner; any other gap fails here)
+  check('no other gaps', H.skips().filter(x => !/static gain_control: The monarch controls enchanted creature/.test(x)).length === 0, H.skips());
+});
+
+console.log('Day of the Moon: Saga, I, II, III — choose a creature card name, then goad all creatures with a name chosen for this enchantment');
+for (const ai of [true, false]) row(`chapter I names Hill Giant (op's two are goaded); chapter II names Gray Ogre: Ogre goaded too (${ai ? 'AI' : 'person'})`, () => {
+  const H = mk({ me: ['Day of the Moon'], op: ['Hill Giant x2', 'Gray Ogre'], op2: [] }, { ai, cards });
+  const g = H.G('me'), op = H.G('op');
+  const hg1 = H.put('op:Hill Giant'), hg2 = H.put('op:Hill Giant'), og = H.put('op:Gray Ogre');
+  if (ai) { let k = 0; g.pilot.chooseCardName = () => ['Hill Giant', 'Gray Ogre'][k++]; } else H.ans.card_name = { seq: ['Hill Giant', 'Gray Ogre'] };
+  const dm = H.cast('me:Day of the Moon'); H.settle();
+  check('chapter I: both Hill Giants goaded, the Ogre not', !!hg1.goad && !!hg2.goad && !og.goad, [!!hg1.goad, !!hg2.goad, !!og.goad, dm && dm.namesChosen]);
+  g.addCounter(dm, 'lore', 1); H.settle();
+  check('chapter II: Hill Giant and Gray Ogre named; the Ogre goaded now', dm.namesChosen && dm.namesChosen.join() === 'Hill Giant,Gray Ogre' && !!og.goad, [dm.namesChosen, !!og.goad]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Djinn of Infinite Deceits: {T}: exchange control of two target nonlegendary creatures; you can't activate this ability during combat");
+row('in main 1: one of the caster\'s creatures and op\'s Hill Giant change hands; during combat: not activatable', () => {
+  const H = mk({ me: ['Djinn of Infinite Deceits', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), dj = H.put('me:Djinn of Infinite Deceits'); H.put('me:Gray Ogre'); H.put('op:Hill Giant');
+  const rec = dj.def.activated[0];
+  H.t.active = g; g.phase = 'combat'; g.combat = { attackers: [], blocked: false };
+  check("during combat: can't activate", !g.activatable(dj, rec));
+  g.phase = 'main1'; g.combat = null;
+  check('in main 1: activatable', !!g.activatable(dj, rec));
+  H.activate('me:Djinn of Infinite Deceits', 0, { keepTurn: true });
+  check('the Giant and one of the caster\'s creatures changed hands', g.bf.some(o => o.def.name === 'Hill Giant') && op.bf.length === 1 && /^(Gray Ogre|Djinn of Infinite Deceits)$/.test(op.bf[0].def.name), [g.bf.map(o => o.def.name), op.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Judoon Enforcers: no more than one creature can attack you each combat');
+row("op's Hill Giant and Gray Ogre: both at the Enforcers' controller refused, one allowed, both at op2 allowed; the AI sends one", () => {
+  const H = mk({ me: ['Judoon Enforcers'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'), T = H.t;
+  H.put('me:Judoon Enforcers'); const atts = [H.put('op:Hill Giant'), H.put('op:Gray Ogre')];
+  for (const x of T.games) x.dirty(); T.crossDirty = true;
+  const at = y => op.opps.find(p => p.game === y), plan = (list, y) => new Map(list.map(o => [o, at(y)]));
+  const why = T.attackCapWhy(op, plan(atts, g));
+  check("two at the Enforcers' controller: refused, with the card's name", !!why && /Judoon Enforcers/.test(why), why);
+  check('one at them: allowed', !T.attackCapWhy(op, plan(atts.slice(0, 1), g)));
+  check('two at op2: allowed', !T.attackCapWhy(op, plan(atts, op2)));
+  op.attackPlan = plan(atts, g); op.walkerPlan = new Map();
+  const kept = T.capAttackers(op, atts), atMe = kept.filter(o => op.attackPlan.get(o) && op.attackPlan.get(o).game === g);
+  check('AI: at most one attacks the Enforcers\' controller', atMe.length <= 1, atMe.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Sliver Gravemother: the "legend rule" doesn\'t apply to Slivers you control (each Sliver creature card in your graveyard has encore {X})');
+row('two Sliver Gravemothers stay on the battlefield (both Slivers)', () => {
+  const H = mk({ me: ['Sliver Gravemother x2'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Sliver Gravemother'); H.put('me:Sliver Gravemother'); H.settle();
+  check('both Gravemothers stay', g.bf.filter(o => o.def.name === 'Sliver Gravemother').length === 2, g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('control: two Isamarus (legendary, not Slivers) beside a Gravemother: the legend rule keeps one', () => {
+  const H = mk({ me: ['Sliver Gravemother', 'Isamaru, Hound of Konda x2'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Sliver Gravemother'); H.put('me:Isamaru, Hound of Konda'); H.put('me:Isamaru, Hound of Konda'); H.settle();
+  check('one Isamaru left', g.bf.filter(o => o.def.name === 'Isamaru, Hound of Konda').length === 1, g.bf.map(o => o.def.name));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

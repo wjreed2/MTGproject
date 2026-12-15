@@ -6497,7 +6497,7 @@ const OPS = {
       case 'static': return false;                   // a standing permission: rules.js classifyStatic / Game#castFromOptions
       case 'cast_now': {
         const was = g._castWayRec; if (!ctx.announcing) g._castWayRec = [];
-        let did; try { did = castNow(g, e, ctx, rd, ff); } finally { if (!ctx.announcing) { ctx.castWayObjs = g._castWayRec || []; g._castWayRec = was; } }
+        let did; try { did = castNow(g, e, ctx, rd, ff); } finally { if (!ctx.announcing) { ctx.castWayObjs = g._castWayRec || []; ctx.castWayAll = (ctx.castWayAll || []).concat(ctx.castWayObjs); g._castWayRec = was; } }
         if (!ctx.announcing) ctx.castWayDid = !!did;
         // T326 (Strago and Relm, read/play_from_zone.js castWayBranch rd.gains): the spell cast keeps them as the permanent it becomes (Game#resolve)
         if (!ctx.announcing && rd.gains) for (const o of ctx.castWayObjs) if (o.zone === 'stack' && (!rd.gains.type || o.def.types.has(rd.gains.type))) o.castGains = Object.assign({}, rd.gains, { mv: o.moves || 0 });
@@ -6863,6 +6863,7 @@ const OPS = {
     } else {
       if (ctx.announcing) return false;
       if (rd.src === 'self') items = [{ kind: 'spell', g, obj: ctx.src, ctx, self: true }];
+      else if (rd.src === 'cast_way') items = T ? T.stack.filter(x => x.kind === 'spell' && !x.copy && (ctx.castWayAll || []).includes(x.obj)) : [];   // T326 (Finale of Promise)
       else if (rd.src === 'tempted') { const it = ctx.temptItem; items = it && T && T.stack.includes(it) ? [it] : []; }   // T66: the spell the offer named
       else if (rd.src === 'all' && T) { const mine = k => rd.what.includes(k) ? T.stack.filter(x => x.g === g && x.ctx !== ctx && !x.manaAbility && x.kind === k) : []; items = mine('spell').concat(mine('ability')); }
       else if (rd.src === 'evt') {
@@ -7999,6 +8000,13 @@ const OPS = {
         // "the tokens": every token the ability just made, at every seat (made this turn, of the kind the data names)
         const f = Object.assign({}, (e.target && e.target.object) || {}, { controller: null, text: null, all: null });
         hit = [].concat(ctx.last || []).concat(all().filter(o => o.isToken && o.enteredTurn === g.turn && !o.goad && F.matches(g, f, o, ctx.src))).filter(o => isCr(o) && o.isToken && g.isForeign(o));
+      }
+      else if (rd.form === 'named') {
+        // (the name is the choose step's before it, ctx.chosenName: read/choose.js card_name; asked here only when none was)
+        const src = ctx.src, nm = ctx.chosenName || (src && g.pilot.chooseCardName ? g.pilot.chooseCardName(g, src, { kind: 'card_name', creature: true, against: true }, ctx) : null);
+        if (src && nm) { src.namesChosen = (src.namesChosen || []).concat(nm); if (!ctx.chosenName) g.note(`    ${g.name} chooses ${nm}`); }
+        const names = (src && src.namesChosen) || [];
+        hit = all().filter(o => names.includes(o.def.name));
       }
       else if (rd.form === 'all') {
         const who = rd.whose === 'that_player' ? thatP() : rd.whose === 'target_player' ? (g.thatOpp && g.thatOpp.game) || thatP() : null;
@@ -11181,6 +11189,8 @@ function gyReturn(g, e, ctx) {
   const ff = Object.assign({}, f, { text: rd.form === 'this_way' || rd.form === 'aura' || rd.perSeat || rd.greatest ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });
   const cands = pool.filter(o => o !== ctx.src && (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(o.home || holderOf(g, o) || g, ff, o, ctx.src, ctx.evt && ctx.evt.obj));
   let n = rd.n != null ? rd.n : (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
+  // "for each <opt> vote, return a card …" (read/reanimate.js perEach): no such votes, none returned
+  if (rd.n == null && rd.perEach && !(e.target && e.target.n_targets) && F.quantity(g, e.n, ctx, null) === 0) n = 0;
   // T96: "Return X target … cards" (Back in Town): the data's n_targets 1 is not the count, X is (0 returns none)
   if (rd.n == null && rd.targeted && e.n && e.n.kind === 'x' && /^return x target /.test(rd.words || '')) { const q = F.quantity(g, e.n, ctx, null); if (typeof q === 'number') n = q; }
   if (rd.n == null && /^return that many /.test(rd.words || "") && typeof ctx.amount === "number") n = ctx.amount;   // T3: "that many" is the step before's count, 0 included (Lich-Knights' Conquest)
@@ -11720,7 +11730,8 @@ function putOf(g, e, ctx, rd, f) {
     const cands = g.you.hand.filter(o => o.def.isPermanent && F.matches(g, f, o, ctx.src) && !(o.def.isLegendary && g.bf.some(b => b.def.name === o.def.name)));
     // "Put up to two creature cards from your hand onto the battlefield" (Tooth and Nail): that many, at once.
     // "Put any number of land cards from your hand onto the battlefield tapped" (Wrenn and Seven's 0): every one, or fewer.
-    const k = rd.anyNum ? cands.length : rd.k || 1;
+    const k = rd.anyNum ? cands.length : rd.kWords ? Math.max(0, F.quantity(g, { kind: 'variable', formula: rd.kWords }, ctx, 0) || 0) : rd.k || 1;
+    if (!k) return false;
     const picks = [];
     for (const o of ((rd.upTo || rd.anyNum) && g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, k, 'battlefield') : g.pilot.chooseCards(g, cands, k, 'battlefield') || []).filter(o => cands.includes(o))) { if (picks.length >= k) break; if (o.def.isLegendary && picks.some(p => p.def.name === o.def.name)) continue; picks.push(o); }
     if (!picks.length) return false;

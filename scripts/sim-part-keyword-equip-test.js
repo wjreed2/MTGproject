@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 // engine2/sim part keyword:equip granted (P41, 702.6a): "Equipment you control have equip {1}" (Astor, Bearer of Blades) —
-// a second equip ability, attach to target creature you control, only as a sorcery. Tokens made Equipment (Armed with
-// Proof's Clues) stay flagged. Real cards; no DB.
+// a second equip ability, attach to target creature you control, only as a sorcery. Tokens made Equipment by the same static
+// (Armed with Proof's Clues, T326) get it too. Real cards; no DB.
 
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
@@ -67,9 +67,17 @@ const rdsOf = (n, kw) => { const d = printed(n); return ['statics', 'triggers'].
   g.phase = 'combat';
   check('…only as a sorcery', !g.activatable(bs, eq(g, bs)[0]));
 }
+// T326: what the same static makes Equipment ("Clues you control are Equipment in addition to their other types and have … equip
+// {2}") gets the equip (read/grant_keyword.js: the static's change_type adds the subtype, layers.js def.isEquipment): read, and played
 {
   const r = rdsOf('Armed with Proof', 'equip');
-  check('Armed with Proof (Clues become Equipment with equip {2}): flagged', r.length > 0 && r.every(x => x.unread), r);
+  check('Armed with Proof (Clues become Equipment with equip {2}): read', r.length > 0 && r.every(x => !x.unread && x.n === '{2}'), r);
+  const { t, g } = pod(['Armed with Proof', 'Grizzly Bears']);
+  const gb = put(g, 'Grizzly Bears'); put(g, 'Armed with Proof'); settle(t);
+  const clues = g.bf.filter(o => o.def.name === 'Clue');
+  check('…two Clues, each an Equipment with equip {2}', clues.length === 2 && clues.every(o => o.def.isEquipment && eq(g, o).length === 1 && eq(g, o)[0].a.cost.mana === '{2}'), clues.map(o => [o.def.isEquipment, eq(g, o).map(r => r.a.text)]));
+  const rec = clues[0] && eq(g, clues[0])[0];
+  check('…equipped to Grizzly Bears for {2}: 4/2', !!rec && act(t, g, clues[0], rec, gb) && clues[0].attachedTo === gb && g.chars(gb).power === 4, [clues[0] && clues[0].attachedTo && clues[0].attachedTo.def.name, g.chars(gb).power]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

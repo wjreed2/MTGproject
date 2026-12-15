@@ -285,6 +285,9 @@ function grammar(rd, w) {
   // T313 (Tempt with Immortality): "For each opponent who does, return …": the repeat_for_each around it counts the opponents who
   // took the offer (read/repeat_for_each.js 'tempted'); this is one return
   s = s.replace(/^for each opponent who does, (?=return\b)/, () => { rd.perTempted = true; return ''; });
+  // "For each Mines of Moria vote, return a card from your graveyard to your hand." (Travel Through Caradhras): the count is the
+  // data's e.n, the votes (read/amount.js 'votes'; effects.js runVote ctx.votes)
+  s = s.replace(/^for each [a-z][a-z' -]*? votes?, (?=return an? [a-z ]*?card from your graveyard\b)/, () => { rd.perEach = true; return ''; });
   for (let i = 0; i < 3; i++) {
     const h = /^(?:when|whenever|at the beginning of|at end of)\b[^"]*?, (?=(?:if|you|return|put|then|target|each|and|choose)\b)/.exec(s);   // (T20: "choose target …" after the head, Captain N'ghathrod)
     if (h) { s = s.slice(h[0].length); continue; }

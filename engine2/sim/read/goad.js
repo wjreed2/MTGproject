@@ -41,6 +41,9 @@ function readWords(s, xOk) {
   // T326: "Other creatures with the same name as this creature are goaded" (Mocking Doppelganger's copy exception, 707.9a):
   // while it is on the battlefield, by its controller (Game#sameNameGoader; set on the copy by Game#_entered, def.goadsSameName)
   if (/^other creatures with the same name as this creature are goaded$/.test(s)) return { form: 'same_name', whose: 'any', forever: false };
+  // T326: "Choose a creature card name, then goad all creatures with a name chosen for this enchantment." (Day of the Moon): each
+  // chapter adds a name to the Saga's list (obj.namesChosen); every creature with any of them is goaded
+  if (/^choose a creature card name, then goad all creatures with a name chosen for this (?:enchantment|saga|permanent)$/.test(s)) return { form: 'named', whose: 'any', may: false, forever: false, ownQual: true };
   // the Aura's or Equipment's host
   if ((m = /^(enchanted|equipped) creature\b(?:[^.]*?,)?(?:[^.]*? and)? is goaded$/.exec(s))) return { form: 'host', attach: m[1], whose: 'any', forever: false };
   if (/^the tokens? (?:are|is) goaded for the rest of the game$/.test(s)) return { form: 'tokens', whose: 'any', forever: true };

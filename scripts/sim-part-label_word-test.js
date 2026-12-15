@@ -55,9 +55,9 @@ console.log('reader: which words are labels, and whether the lines under them ar
     if (want === 'unread') check('…the lock gives it words:keyword:label word', ps.has('words:keyword:label word'), [...ps]);
     if (want === 'not a label' && w !== 'flying' && !AW.WORDS.includes(w)) check(`…the lock keeps keyword:${w}`, ps.has('keyword:' + w), [...ps]);
   }
-  // T69: a vote read whole, on a card the lock still holds back for another part: Selvala's reveal "until you reveal a creature
-  // card for each wild vote" is words:reveal
-  { const d = defOf("Selvala's Stampede"); check("Selvala's Stampede: the vote is read, the reveal is words:reveal (the lock, T69)", L.partsOf(d).has('keyword:label word') && L.partsOf(d).has('words:reveal'), [...L.partsOf(d)]); }
+  // T69: a vote read whole. T326: Selvala's reveal "until you reveal a creature card for each wild vote" is read too (the votes'
+  // count, read/reveal.js; played: sim-part-t326-test.js), so no words part is left
+  { const d = defOf("Selvala's Stampede"); check("Selvala's Stampede: the vote is read and so is the reveal (T69, T326)", L.partsOf(d).has('keyword:label word') && ![...L.partsOf(d)].some(p => /^words:/.test(p)), [...L.partsOf(d)]); }
   // a label line that is read: Clamavus's amount the data filed as a condition ('for each +1/+1 counter on it') is the pump's
   // own amount since T249 (cards.js; counted on each creature: sim-part-t249-test.js plays it), so no part holds it back
   { const d = defOf('Clamavus'); check('Clamavus: the label is read, no words:condition left (T249)', L.partsOf(d).has('keyword:label word') && !L.partsOf(d).has('words:condition') && !d.statics.some(r => (r.a.effects || []).some(e => e.op === 'pump' && e.condition)), [...L.partsOf(d)]); }
