@@ -5475,7 +5475,7 @@ const OPS = {
     if (rd.whose === 'opps' || rd.whose === 'each') ctx.searchers = ctx.tempted = searchers;
     return did;
   },
-  reveal(g, e, ctx) { const rd = RRV.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || '' }, ctx.src && ctx.src.def); if (rd && rd.form === 'bid') return bidOp(g, ctx); return peek(g, e, ctx); },
+  reveal(g, e, ctx) { if (e.rd && e.rd.form === 'bid') return bidOp(g, ctx); return peek(g, e, ctx); },   // (T344: read at load with its ability, read/reveal.js bid)
   look_at(g, e, ctx) { const rd = e.rd && e.rd.form === 'piles_down' ? e.rd : null; if (rd) return downPiles(g, e, ctx, rd); return peek(g, e, ctx); },   // (T344: read at load with its ability, read/reveal.js piles_down)
   scry(g, e, ctx) { return scryLike(g, e, ctx, 'library'); },
   surveil(g, e, ctx) { return scryLike(g, e, ctx, 'graveyard'); },
