@@ -453,6 +453,8 @@ function interpretText(text) {
   // (T201: the data may keep it without "with": Doran, Besieged by Time's "Each creature spell you cast with toughness greater than its power")
   if (/(?:\bwith |^)toughness greater than its power\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.toughness > ch.power; }); rest = rest.replace(/(?:\bwith |^)toughness greater than its power\b/, ' '); }
   if (/(?:\bwith |^)power greater than its toughness\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.power > ch.toughness; }); rest = rest.replace(/(?:\bwith |^)power greater than its toughness\b/, ' '); }
+  // T326: "artifacts without mana abilities" (Midnight Arsonist): none of its mana abilities, granted and inherited ones included
+  if (/\bwithout mana abilities\b/.test(rest)) { preds.push((g, o) => !(g.manaRecs ? g.manaRecs(o) : o.def.manaAbilities || []).length); rest = rest.replace(/\bwithout mana abilities\b/, ' '); }
   // T96: "without flying or islandwalk" (Stormtide Leviathan: none of them), and a keyword left alone ("Creature spells with
   // flying you cast cost {1} less", Warden of Evos Isle; "with" is a neutral word)
   const KW96 = '(?:flying|haste|defender|reach|trample|vigilance|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|islandwalk|swampwalk|forestwalk|mountainwalk|plainswalk)';

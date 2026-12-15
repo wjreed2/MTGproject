@@ -1330,5 +1330,23 @@ row('person declines: no counters move', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Midnight Arsonist: enters, destroy up to X target artifacts without mana abilities, X the number of Vampires you control");
+for (const ai of [true, false]) row(`two Vampires: op's Bonesplitter and Ornithopter die, Sol Ring and Mind Stone (mana abilities) stay, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Midnight Arsonist', 'Vampire Nighthawk'], op: ['Bonesplitter', 'Ornithopter', 'Sol Ring', 'Mind Stone'], op2: [] }, { ai, cards });
+  H.put('me:Vampire Nighthawk'); const [bs, or, sr, ms] = ['op:Bonesplitter', 'op:Ornithopter', 'op:Sol Ring', 'op:Mind Stone'].map(n => H.put(n)); H.settle();
+  if (!ai) H.ans.targets = ['Bonesplitter', 'Ornithopter', 'Sol Ring'];
+  H.cast('me:Midnight Arsonist', { pool: ['R', 'C', 'C', 'C'] });
+  check('Bonesplitter and Ornithopter destroyed', bs.zone === 'graveyard' && or.zone === 'graveyard', [bs.zone, or.zone, H.log(/Arsonist|destroy/i, 8)]);
+  check('Sol Ring and Mind Stone stay', sr.zone === 'battlefield' && ms.zone === 'battlefield', [sr.zone, ms.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('one Vampire (itself): only one artifact', () => {
+  const H = mk({ me: ['Midnight Arsonist'], op: ['Bonesplitter', 'Ornithopter'], op2: [] }, { ai: true, cards });
+  const xs = ['op:Bonesplitter', 'op:Ornithopter'].map(n => H.put(n)); H.settle();
+  H.cast('me:Midnight Arsonist', { pool: ['R', 'C', 'C', 'C'] });
+  check('exactly one destroyed', xs.filter(x => x.zone === 'graveyard').length === 1, [xs.map(x => x.zone), H.log(/Arsonist|destroy/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

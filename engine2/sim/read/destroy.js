@@ -290,7 +290,8 @@ function classify(e, rd, w0, at, def, a, own) {
   // Rumbling Crescendo, Serra's Liturgy): the number of targets is the data's amount (e.n kind 'x' with that formula), counted by
   // read/amount.js (P35) as the ability is put on the stack; the words go once the amount reads them
   { const mx = /^(destroy up to x target [^,]+), where x is (the number of [a-z0-9+\/ -]+?)(?:\. (?:they|it) can'?t be regenerated)?$/.exec(w);
-    if (mx && e.n && e.n.kind === 'x' && lc(e.n.formula) === mx[2] && e.target && e.target.up_to) { const AM = require('./amount').read({ kind: 'variable', formula: mx[2] });
+    if (mx && e.n && (e.n.kind === 'x' && lc(e.n.formula) === mx[2] || e.n.kind === 'count') && e.target && e.target.up_to) {   // (T326: the data's count of the same words, Midnight Arsonist)
+    const AM = require('./amount').read({ kind: 'variable', formula: mx[2] });
       if (AM && !AM.unread) { rd.nX = mx[2]; w = w.replace(', where x is ' + mx[2], ''); } } }
   // P13c: "destroy all creatures target player / target opponent controls" (Rain of Daggers, Mogg Infestation): only the
   // chosen player's (runList ctx.tpNow); the handler reads tpWhose and records a gap when no player was chosen
