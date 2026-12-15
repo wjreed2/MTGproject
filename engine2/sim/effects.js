@@ -9416,6 +9416,7 @@ function removal(g, e, ctx, act) {
   // P13b: "… with mana value equal to the number of charge counters on this artifact" (Ratchet Bomb, read/destroy.js mvEq)
   if (xr && xr.mvEq) { const k = F.quantity(g, { kind: 'variable', formula: xr.mvEq }, ctx, null); f = Object.assign({}, f, { pred: (gg, o) => k != null && (o.def.mv || 0) === k }); }
   // T326: "… with mana value less than or equal to <a count>" (Dimension X Pizzasaur, read/destroy.js mvLe)
+  if (xr && xr.sameTough) f = Object.assign({}, f, { text: null });           // T326 V.A.T.S.: "with equal toughness" is held on the picks
   if (xr && xr.mvLe) { const k = F.quantity(g, { kind: 'variable', formula: xr.mvLe }, ctx, null); f = Object.assign({}, f, { pred: (gg, o) => k != null && (o.def.mv || 0) <= k }); }
   const T = g.table, theirsOnly = f.controller === 'opp' || (xr ? !!xr.theirs : /opponent|you don'?t control/i.test(f.text || ''));
   if (theirsOnly && !T) return false;
@@ -9516,6 +9517,15 @@ function removal(g, e, ctx, act) {
     // T280: strive ("any number of target …" paid for per target): the person picks exactly the number paid for (601.2c)
     const striveN = g.isHuman && !xT && !(e.target && e.target.n_targets) && !!(ctx.src && ctx.src.striveTargets) && nT > 1;
     const got = g.pilot.chooseEnemyTargets(g, cands, nT, e.op, legal, (exact || striveN) && g.isHuman, opt && !striveN);   // "any number of target …": as many as the chooser likes
+    // T326 (V.A.T.S.): "any number of target creatures with equal toughness": the AI keeps its largest group (then the most power);
+    // a person's picks keep the toughness of the first one chosen
+    if (xr && xr.sameTough && got.length > 1) {
+      const tf = o => (o.home || g).chars(o).toughness, pw = l => l.reduce((k, o) => k + (o.home || g).chars(o).power, 0), by = new Map();
+      for (const o of got) by.set(tf(o), (by.get(tf(o)) || []).concat(o));
+      const keep = g.isHuman ? by.get(tf(got[0])) : [...by.values()].sort((a, b) => b.length - a.length || pw(b) - pw(a))[0];
+      if (keep.length < got.length) g.note(`    (the targets must have equal toughness: ${keep.map(o => o.def.name).join(', ')})`);
+      return keep;
+    }
     if (!exact || g.isHuman || !legal || got.length >= nT) return got;
     const rest = legal().filter(o => !got.includes(o)), mine = rest.filter(o => !g.isForeign(o));
     const order = mine.length > 1 && g.pilot.chooseSacrifice ? (g.pilot.chooseSacrifice(g, mine, mine.length) || mine) : mine;

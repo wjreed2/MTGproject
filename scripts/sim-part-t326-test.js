@@ -1858,5 +1858,23 @@ for (const ai of [true, false]) row(`2 counters already + 2 more = 4: op's Hill 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("V.A.T.S.: split second; choose any number of target creatures with equal toughness, destroy them");
+for (const ai of [true, false]) row(`op's Hill Giant and op2's Hill Giant (toughness 3) destroyed; Craw Wurm (4) and Ornithopter (2) not, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['V.A.T.S.'], op: ['Hill Giant', 'Craw Wurm', 'Ornithopter'], op2: ['Hill Giant'] }, { ai, cards });
+  const hg = H.put('op:Hill Giant'), cw = H.put('op:Craw Wurm'), orn = H.put('op:Ornithopter'), hg2 = H.put('op2:Hill Giant'); H.settle();
+  if (!ai) H.ans.targets = ['Hill Giant'];
+  H.cast('me:V.A.T.S.');
+  check('both Hill Giants destroyed', hg.zone === 'graveyard' && hg2.zone === 'graveyard', [hg.zone, hg2.zone, H.log(/destroy|V\.A\.T\.S/i, 6)]);
+  check('Craw Wurm and Ornithopter not', cw.zone === 'battlefield' && orn.zone === 'battlefield', [cw.zone, orn.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row(`person picks Hill Giant and Craw Wurm (toughness 3 and 4): only creatures of one toughness are destroyed`, () => {
+  const H = mk({ me: ['V.A.T.S.'], op: ['Hill Giant', 'Craw Wurm'], op2: [] }, { ai: false, cards });
+  const hg = H.put('op:Hill Giant'), cw = H.put('op:Craw Wurm'); H.settle();
+  H.ans.targets = ['Hill Giant', 'Craw Wurm'];
+  H.cast('me:V.A.T.S.');
+  check('exactly one destroyed', [hg, cw].filter(x => x.zone === 'graveyard').length === 1, [hg.zone, cw.zone, H.log(/destroy|equal/i, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
