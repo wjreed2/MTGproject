@@ -2650,6 +2650,14 @@ function condition(g, cond, ctx) {
   if (mm && !(RB.read(cond) && (RB.read(cond).k === 'poison' || RB.read(cond).k === 'that_pl' || RB.read(cond).k === 'any_gy' || RB.read(cond).k === 'zone_any'))) {   // (T117 zone_any: "if a graveyard has twenty or more cards in it" is any player's)   // (T79: the metric counts the caster's own hand / life; 'that player has …' is another player's (Davriel, Misers' Cage))
     const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   { const rd = RB.read(cond); if (rd && rd.k !== 'text') { const r = evalRd(g, rd, ctx, src); if (r !== undefined) return r; } }
+  // T326: a static's subject qualifier filed as its condition (Goblin Oriflamme "Attacking creatures you control get +1/+0",
+  // Ferocity of the Wilds "Attacking", Training Regimen "with +1/+1 counters on them"): asked of each object the effect is
+  // applied to (Game#_chars ctx.obj; the scope's filter has the rest)
+  { const t0 = lc(String(cond.text || '').trim()).replace(/\.$/, '');
+    const qa = /^(attacking|blocking)(?: (?:non-?[a-z]+ )?creatures you control)?$/.exec(t0);
+    const qc = !qa && /^with (?:one or more |an? )?([+-]\d\/[+-]\d|[a-z]+) counters? on (?:it|them)$/.exec(t0);
+    if (qa || qc) { const o = (ctx && ctx.obj) || src; if (!o) return false;
+      return qa ? !!o[qa[1]] : (((o.counters || {})[qc[1]] || 0) > 0); } }
   // The rest of the wordings: read/branch.js matched each of its WORDS patterns once (RB.words); W(i) is pattern i's match.
   const W = i => RB.words(cond)[i];
   // "As long as equipped/enchanted creature is legendary, it has hexproof" (Champion's Helm, Gimli's Axe, Combat Research): the host now

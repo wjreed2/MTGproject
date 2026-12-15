@@ -4546,5 +4546,33 @@ for (const ai of [true, false]) {
   });
 }
 
+console.log('Goblin Oriflamme, Ferocity of the Wilds, Training Regimen: a static whose subject qualifier (attacking; non-Human; with +1/+1 counters) is filed as its condition');
+row("Oriflamme + Ferocity: my attacking Gray Ogre 4/2 trample, my attacking Elite Vanguard (Human) 3/1 no trample, my idle Hill Giant 3/3; op's attacker unchanged", () => {
+  const H = mk({ me: ['Goblin Oriflamme', 'Ferocity of the Wilds', 'Gray Ogre', 'Elite Vanguard', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Goblin Oriflamme'); H.put('me:Ferocity of the Wilds');
+  const go = H.put('me:Gray Ogre'), ev = H.put('me:Elite Vanguard'), hg = H.put('me:Hill Giant'), og = H.put('op:Gray Ogre');
+  check('idle: no pump', g.chars(go).power === 2 && !g.hasKw(go, 'trample') && g.chars(hg).power === 3);
+  go.attacking = true; ev.attacking = true; og.attacking = true; g.dirty(); H.G('op').dirty();
+  check('attacking Ogre 4 power, trample', g.chars(go).power === 4 && g.hasKw(go, 'trample'), [g.chars(go).power, g.hasKw(go, 'trample')]);
+  check('attacking Vanguard (Human) 3 power, no trample', g.chars(ev).power === 3 && !g.hasKw(ev, 'trample'), [g.chars(ev).power, g.hasKw(ev, 'trample')]);
+  check('idle Hill Giant 3', g.chars(hg).power === 3, g.chars(hg).power);
+  check("op's attacking Ogre unchanged", H.G('op').chars(og).power === 2 && !H.G('op').hasKw(og, 'trample'));
+  go.attacking = false; ev.attacking = false; og.attacking = false; g.dirty();
+  const life = H.G('op').you.life;
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  check('in a real attack: op loses 4', life - H.G('op').you.life === 4, [life - H.G('op').you.life, H.log(/Ogre/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Training Regimen: Hill Giant with a +1/+1 counter has trample, Gray Ogre without does not; the begin-combat counter gives it', () => {
+  const H = mk({ me: ['Training Regimen', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Training Regimen'); const go = H.put('me:Gray Ogre'), hg = H.put('me:Hill Giant');
+  hg.counters = { '+1/+1': 1 }; g.dirty();
+  check('Giant trample, Ogre not', g.hasKw(hg, 'trample') && !g.hasKw(go, 'trample'));
+  H.turn('me', {});
+  const ctr = o => ((o.counters || {})['+1/+1'] || 0), withC = [go, hg].filter(o => ctr(o) > 0);
+  check('after begin combat: every creature with a counter has trample', withC.length >= 1 && withC.every(o => g.hasKw(o, 'trample')) && [go, hg].filter(o => !(ctr(o) > 0)).every(o => !g.hasKw(o, 'trample')), [go.counters, hg.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
