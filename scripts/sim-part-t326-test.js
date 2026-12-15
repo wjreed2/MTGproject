@@ -1972,5 +1972,20 @@ for (const ai of [true, false]) row(`op's Forest then Hill Giant exiled; I cast 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Sigarda's Vanguard: enters or attacks, choose any number of creatures with different powers; they gain double strike until end of turn");
+for (const ai of [true, false]) row(`enters with Hill Giant (3) and Ornithopter (0): two creatures gain double strike, never two of the same power, ${ai ? 'AI' : 'person picks all three'}`, () => {
+  const H = mk({ me: ["Sigarda's Vanguard", 'Hill Giant', 'Ornithopter'], op: ['Craw Wurm'], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Hill Giant'); H.put('me:Ornithopter'); H.put('op:Craw Wurm'); H.settle();
+  if (!ai) H.ans.targets = ["Sigarda's Vanguard", 'Hill Giant', 'Ornithopter'];
+  let ds = [];
+  H.turn('me', { main1: () => { H.cast("me:Sigarda's Vanguard", { keepTurn: true }); H.settle(); ds = g.bf.filter(x => g.hasKw(x, 'double strike')); } });
+  const pws = ds.map(x => g.chars(x).power);
+  check('two gained double strike', ds.length === 2, [ds.map(x => x.def.name), H.log(/Vanguard|double strike|gain/i, 6), H.asked]);
+  check('their powers differ', new Set(pws).size === pws.length, pws);
+  check("op's Craw Wurm untouched", !H.G('op').bf.some(x => H.G('op').hasKw(x, 'double strike')));
+  check('gone after the turn', !g.bf.some(x => g.hasKw(x, 'double strike')));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

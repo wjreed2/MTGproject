@@ -130,6 +130,9 @@ function read(e, a, def) {
   // permanent is has it (read/change_type.js marks this effect `inShape`; layers.js applies it)
   if (!raw && e.inShape) { rd.form = 'read_elsewhere'; rd.where = 'layers.js'; return (e.rd = rd); }
   if (!raw) { rd.unread = 'no keyword: ' + (text || at || '(no words)'); return (e.rd = rd); }
+  // T326: "choose any number of creatures with different powers. Those creatures gain double strike until end of turn." (Sigarda's
+  // Vanguard): chosen as it resolves (not targeted), no two with the same power (effects.js grant_keyword pick_distinct)
+  if (/^choose any number of creatures with different powers\. those creatures gain [a-z ]+ until end of turn\.?$/i.test(text) && f && /^creatures with different powers$/i.test(String(f.text || '').trim())) { rd.form = 'pick_distinct'; rd.distinct = 'power'; rd.ownQual = true; return (e.rd = rd); }
   // "gains your choice of …" (Gideon Blackblade, Wingnut, Jodah's Avenger): a choice of keyword, not modelled
   // "gains your choice of vigilance, lifelink, or indestructible" (Gideon Blackblade, Wingnut, Jodah's Avenger): `choice`
   // = [{ kw, prot? }], one picked as it resolves (pilot.chooseKeyword; the person is asked)

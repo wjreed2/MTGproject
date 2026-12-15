@@ -4389,6 +4389,20 @@ const OPS = {
     if (e.inShape) return ctx.announcing ? false : !!(ctx.shapeDid && ctx.shapeDid.size);
     if (rd.by === 'copy_spell' || rd.by === 'play_from_zone') return false;   // "The copy gains haste" (Choreographed Sparks): copyStackSpell; T326 the spell cast this way (Strago and Relm): Game#resolve castGains
     if (rd.form === 'spell_gains') return spellGains(g, ctx, rd.kw, rd.n, rd.both);   // T24: Taigam's "that spell gains rebound"
+    // T326 (Sigarda's Vanguard, read/grant_keyword.js pick_distinct): any number of creatures, no two with the same power, chosen as
+    // it resolves; the AI takes its own (attacking first, then the strongest of each power)
+    if (rd.form === 'pick_distinct') {
+      if (ctx.announcing) return false;
+      const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => h.isCreature(o) && !o.phasedOut));
+      const pw = o => (o.home || g).chars(o).power;
+      const picks = g.isHuman ? (g.pilot.chooseCreatures(g, all, all.length, undefined, ctx, 'grant_keyword', { min: 0 }) || [])
+        : all.filter(o => !g.isForeign(o)).sort((a, b) => (b.attacking ? 1 : 0) - (a.attacking ? 1 : 0) || pw(b) - pw(a));
+      const seen = new Set(), out = [];
+      for (const o of picks) { if (!all.includes(o) || seen.has(pw(o))) continue; seen.add(pw(o)); out.push(o); }
+      for (const o of out) (o.home || g).addMod(o, { kw: rd.kw, until: rd.until });
+      if (out.length) g.note(`    ${out.map(o => o.def.name).join(', ')} gain${out.length === 1 ? 's' : ''} ${rd.kw}`);
+      return out.length > 0;
+    }
     const kw = rd.kw, until = rd.until;
     if (rd.form === 'goad') return OPS.goad(g, e, ctx);
     // "Regenerate target creature" filed as a keyword grant: a regeneration shield (701.19); its target is chosen on the stack
