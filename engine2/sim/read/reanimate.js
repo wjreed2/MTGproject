@@ -505,7 +505,9 @@ function classify(e, rd, w, at, def, a) {
     // set on every reading: the words put on the target stay on the data, read again by the next game's deck)
     const self = def && def.name ? lc(def.name).split(',')[0] : null;
     const sp = q && /^mana value less than or equal to (.+?)'s power$/.exec(q[1]);
-    if (sp && (sp[1] === 'this creature' || sp[1] === '~' || (self && (sp[1] === self || sp[1] === lc(def.name))))) {
+    // (only when the target holds no mana value words of its own: Alesha's and Gurgling Anointer's filter reads them, f.rdq)
+    const ownMv = /\bmana value\b/.test(lc(tObj.text || '').replace(/\bwith mana value x or less\b/, '')) || !!tObj.mv_cmp;
+    if (sp && !ownMv && (sp[1] === 'this creature' || sp[1] === '~' || (self && (sp[1] === self || sp[1] === lc(def.name))))) {
       rd.xAmt = { kind: 'variable', formula: "this creature's power" };
       if (!/\bmana value x or less\b/.test(lc(tObj.text || ''))) tObj.text = (tObj.text ? tObj.text + ' ' : '') + 'with mana value X or less';
     }
