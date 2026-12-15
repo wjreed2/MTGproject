@@ -311,7 +311,8 @@ function one(rec, def) {
   // T2: wordings another reader already plays; the data's replacement record is that reader's copy
   // "As this creature enters, choose a player" (Stuffy Doll): read/choose.js def.rdChoose, made as it enters (614.12)
   // T316: with "~ has protection from the chosen player" on the same line (True-Name Nemesis): read/grant_keyword.js protChosenPlayer plays it
-  if (/^as ~ enters, choose (?:a|an) (?:[a-z ]+|number between \d+ and \d+)(?:\.\s*~ has protection from the chosen player)?$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else) || (x.op === 'grant_keyword' && /protection from the chosen player/.test(t) && x.rd && x.rd.protChosenPlayer)))) {
+  // T344: "As this creature enters, secretly choose an opponent." (Guardian Archon): the same choice, kept hidden (choose.js secret)
+  if (/^as ~ enters, (?:secretly )?choose (?:a|an) (?:[a-z ]+|number between \d+ and \d+)(?:\.\s*~ has protection from the chosen player)?$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else) || (x.op === 'grant_keyword' && /protection from the chosen player/.test(t) && x.rd && x.rd.protChosenPlayer)))) {
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
     if (RCH && (def.rdChoose || []).length && !RCH.cardParts(def).some(p => /^words:/.test(p))) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }

@@ -199,6 +199,13 @@ function read(e, a, def) {
     if (!q || q.protChoose) { rd.unread = 'player protection quality not read: ' + (param || text || at); return (e.rd = rd); }
     rd.form = 'player_prot'; Object.assign(rd, q); return (e.rd = rd);
   }
+  // T344: "You and target permanent you control each gain protection from the chosen player until end of turn" (Guardian Archon):
+  // the "You" half is the player (702.16k), for that long (effects.js player_prot_turn, Game#playerProtFrom), never a permanent
+  if (rd.kw === 'protection' && kind !== 'static' && who === 'you' && !f && /^you (?:and [^.:]*? )?(?:each )?gains? protection from\b/i.test(lc0(String(text || at).replace(/^[^:]*:\s*/, '')))) {
+    const q = protQuality(param || (/protection (from [^.;]+?)(?: until end of turn)?(?:[.;]|$)/i.exec(text || at) || [])[1] || '');
+    if (!q || q.protChoose || !(q.prot || q.protChosenPlayer) || !(rd.until === 'eot' || /\buntil end of turn\b/i.test(text || at))) { rd.unread = 'player protection not read: ' + (param || text || at); return (e.rd = rd); }
+    rd.form = 'player_prot_turn'; Object.assign(rd, q); return (e.rd = rd);
+  }
   if (rd.kw === 'protection') {
     rd.form = 'protection';
     // the quality: the parameter, else the effect's own words, else the ability's sentence (Sword of Feast and Famine's

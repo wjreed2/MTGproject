@@ -793,13 +793,13 @@
   },
   {
    "card": "Doubling Cube",
-   "variation": "the keyword's reading: a tail: no reader plays this doubling (words:keyword:double)",
+   "variation": "the keyword's reading: mana doubled (701.10f) read by add_mana (T342: read/add_mana.js double_pool; played in scripts/sim-part-t342-test.js)",
    "text": "(reading)",
    "steps": [
     {
      "expect": {
-      "keyword double unread": "kw:Doubling Cube:double:unread",
-      "lock gives words:keyword:double": "part:Doubling Cube:double:has"
+      "keyword double read": "kw:Doubling Cube:double:read",
+      "lock gives no words:keyword:double": "part:Doubling Cube:double:not"
      }
     }
    ]

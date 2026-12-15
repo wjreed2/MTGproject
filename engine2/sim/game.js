@@ -1455,6 +1455,7 @@ class Game {
     // P48: "As this enters, choose a color / a creature type / a card name / a number / a card type" (614.12; read/choose.js
     // def.rdChoose): made as it enters, kept on this object while it stays (a new object chooses again, 400.7).
     obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenParity = null;
+    obj.secret = null;   // T344: which of its choices are still secret (choose.js secret; read/activated.js reveal_choice shows one)
     for (const c of RCH.enterChoices(obj.def)) {
       if (c.unread) { this.skip(obj.def.name, 'choice as it enters not read: ' + String(c.unread).slice(0, 80)); continue; }
       if (c.kind === 'card_type') { obj.chosenCardType = this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, c.opts || CARD_TYPES, null, { own: !!c.own }) : 'creature'; this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); }
@@ -1472,7 +1473,9 @@ class Game {
       const opps = this.livingOpps(), seats = (obj.def.choosePlayer === 'any' ? [this] : []).concat(opps);
       const p = seats.length && this.pilot.chooseDamagedPlayer ? this.pilot.chooseDamagedPlayer(this, seats, obj, RCH.enterChoices(obj.def).find(c => c.kind === 'opponent' || c.kind === 'player')) : opps[0];   // P48c: its purpose (c.prefer)
       obj.chosenPlayer = p === this ? this : p || null;
-      if (obj.chosenPlayer) this.note(`    ${obj.def.name}: chooses ${p === this ? this.name : p.game ? p.game.name : 'an opponent'}`);
+      const sec = RCH.enterChoices(obj.def).some(c => (c.kind === 'opponent' || c.kind === 'player') && c.secret);
+      if (obj.chosenPlayer && sec) { obj.secret = Object.assign(obj.secret || {}, { chosenPlayer: true }); this.note(`    ${obj.def.name}: ${this.name} secretly chooses ${obj.def.choosePlayer === 'any' ? 'a player' : 'an opponent'}`); }   // T344: who is not shown until revealed
+      else if (obj.chosenPlayer) this.note(`    ${obj.def.name}: chooses ${p === this ? this.name : p.game ? p.game.name : 'an opponent'}`);
     }
     if (obj.def.entersPrepared) obj.prepared = true;
     // "You may have this enter as a copy of a creature you control": it is that card while it stays.
@@ -2459,6 +2462,8 @@ class Game {
   playerProtFrom(src) {
     if (!src || !src.def) return false;
     const TB = require('./table');
+    // T344: "You … gain protection from <quality> until end of turn" (Guardian Archon; effects.js player_prot_turn)
+    if (this.youProtTurn && this.table) for (const x of this.youProtTurn) if (x.key === this.table.turnId() && TB.protHits(this, String(x.q).toLowerCase(), src, TB.colourNow ? TB.colourNow(src) : (src.def.colors || []), { home: this })) return true;
     for (const o of this.bf) for (const rec of o.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
       if (e.op !== 'grant_keyword' && e.op !== 'grant_ability') continue;
       const rd = e.op === 'grant_ability' ? (GA.of(e, rec.a, o.def).st || {}) : RD_GK.read(e, rec.a, o.def);   // T18: Absolute Virtue (grant_ability st player_prot)
@@ -5215,7 +5220,9 @@ class Game {
     const c = this._refresh();
     const mb = this.manaBonuses();
     // An ability that reads another player's lands (Exotic Orchard: rd.whose 'opp') is read again when any seat's board changes.
-    let sig = mb.sig + (this.table && this.bf.some(o => o.def.manaReadsOpp) ? '|' + this.table.epoch : '') + this.you.hand.filter(o => o.def.handMana && o.def.handMana.length).map(o => '|h' + o.id).join('') + (this.bf.some(o => revealsHand(o.def)) ? '|H' + this.you.hand.map(o => o.id).join(',') : '');
+    // T342: an ability that doubles the pool (read/add_mana.js 'double_pool') is rebuilt when the pool changes
+    const doublesPool = d => { if (!Object.prototype.hasOwnProperty.call(d, '_dbp')) Object.defineProperty(d, '_dbp', { value: (d.manaAbilities || []).some(r => r && r.a && (r.a.effects || []).some(e => e && e.rd && e.rd.colours === 'double_pool')), enumerable: false, configurable: true }); return d._dbp; };
+    let sig = (this.bf.some(o => doublesPool(o.def)) ? '|P' + this.you.pool.map(String).join(',') : '') + mb.sig + (this.table && this.bf.some(o => o.def.manaReadsOpp) ? '|' + this.table.epoch : '') + this.you.hand.filter(o => o.def.handMana && o.def.handMana.length).map(o => '|h' + o.id).join('') + (this.bf.some(o => revealsHand(o.def)) ? '|H' + this.you.hand.map(o => o.id).join(',') : '');
     // T238: land mana replacements from any player's permanent (Table#locksOn land_mana)
     const landMana = this.table ? this.table.locksOn(this).filter(x => x.l.kind === 'land_mana').map(x => x.l) : [];
     if (landMana.length || (c.sourcesSig && /\|lm/.test(c.sourcesSig))) sig += '|lm' + landMana.map(l => l.unit + l.min + (l.amount ? 'a' : '')).join(',');
@@ -5339,7 +5346,7 @@ class Game {
         for (const vv of vary || [null]) {
         if (vv) extra = vv.extra;
         let units = [];
-        let ok = true, only = rm.only ? spendOnly(rm.only, obj) : null, pain = 0, oneCol = false, perColour = null; const hurts = []; let modeAlts = null;
+        let ok = true, only = rm.only ? spendOnly(rm.only, obj) : null, pain = 0, doublePool = false, oneCol = false, perColour = null; const hurts = []; let modeAlts = null;
         if (rm.only && rm.only.unread) this.skip(d.name, 'spend restriction not read: ' + rm.only.unread);
         for (let e of rec.a.effects) {
           // "{T}: Add {G} or {W}" written as a choice of modes: one mana of either.
@@ -5389,6 +5396,10 @@ class Game {
           // revealHand): the mana for every matching card in hand; they are revealed as the mana is made
           if (rm.revealHand) { const shown = RM.revealHandCards(rm.revealHand, this.you.hand); if (!shown.length) { ok = false; break; } for (const _ of shown) units = units.concat(rm.revealHand.units);
             const names = shown.map(o => o.def.name).join(', '); extra = () => this.note(`    ${d.name}: reveals ${names}`); continue; }
+          // T342: "Double the amount of each type of unspent mana you have" (Doubling Cube; 701.10f): one more of each unit in
+          // the pool, of the same type and with no restriction (106.6: a restriction is not part of the type). Its input is paid
+          // by other sources (mana.js planPayment doublePool), so the pool it doubles is the pool as it is now.
+          if (e.rd && e.rd.colours === 'double_pool') { const pu = this.you.pool.map(x => String(x).split(M.NO_GENERIC).join('')).filter(Boolean); if (!pu.length) { ok = false; break; } units = units.concat(pu); doublePool = true; continue; }
           let n = RM.kindOf(e, rec.a.text) === 'each_among' ? 1 : F.quantity(this, e.n, ctx, RM.count(e, rec.a.text));     // "for each colour among …": the colours are the count
           if (n > MAX_MANA_PER_SOURCE) { n = MAX_MANA_PER_SOURCE; this.skip(d.name, 'mana from one source capped at ' + MAX_MANA_PER_SOURCE); }                  // more than any turn can spend
           if (n == null || !Number.isFinite(n)) { this.skip(d.name, 'mana amount: ' + ((e.n && e.n.formula) || e.text || '')); ok = false; break; }
@@ -5416,6 +5427,7 @@ class Game {
         const opt0 = { units, filter: units.length <= input + inputPips.length, sac: !!sac, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, grant: rm.grant || null, extra: extra || null, noTap: !!extra && !cost.tap, freeze: !!rm.freeze, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null, vary: vv ? rec : null, varyWhat: vv ? vv.what : null };
         // T157: "Sacrifice this artifact: Add {R}" with no {T} and nothing else to pay (the Ramos artifacts): its own source beside the tap (below)
         if (sac && !cost.tap && !mc && !extra && !cost.life && !cost.discard && !cost.other && !cost.remove_counter && !cost.untap_symbol && !opt0.riders && !opt0.filter) opt0.sacOnly = true;
+        if (doublePool) opt0.doublePool = true;   // T342
         options.push(opt0);
         if (modeAlts) for (const u of modeAlts.rest) options.push(Object.assign({}, opt0, { units: units.slice(0, modeAlts.at).concat(u, units.slice(modeAlts.at + modeAlts.k)) }));
         if (sac) oneShot = true;
@@ -5470,7 +5482,7 @@ class Game {
           if (base && pick.units.filter(u => u === base).length > 1) { const all = pick.units.slice(); linked = { colours: base, build: c => all.map(u => (u === base ? c : u)) }; pick = Object.assign({}, pick, { units: linked.build(base[0]) }); }
         }
         const entry = { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, pain: pick.painOpts ? pick.life : pick.pain || 0, hurts: pick.hurts || null, painOpts: pick.painOpts || null, freeColours: pick.freeColours || '', oneShot: !!pick.sac, extra: pick.extra || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
-          bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze) || !!pick.freeze, mult: mult > 1 && !pick.input && !pick.sac && !pick.noTap ? mult : 1, linked, riders: pick.riders || null, only: pick.only || null, grant: pick.grant || null };   // T122: the restriction / rider its mana carries (mana.js tagUnit)
+          bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze) || !!pick.freeze, mult: mult > 1 && !pick.input && !pick.sac && !pick.noTap ? mult : 1, linked, riders: pick.riders || null, only: pick.only || null, grant: pick.grant || null, doublePool: !!pick.doublePool };   // T342: doublePool; T122: the restriction / rider its mana carries (mana.js tagUnit)
         // (P9c) The permanent's other mana abilities, one per tap like this one (605.1a: each is its own ability): offered as
         // alternatives (`alts`) the payment planner tries when the first does not pay (Game#_planPay, legal.js payPlan), each
         // with its own costs (life, a counter, a sacrifice: oneShot) and riders. The person names one by its colour
@@ -5951,6 +5963,11 @@ class Game {
     });
   }
   castable(obj, mode) {
+    // T342: the way it is cast, for spending restrictions that name it ("pay a disturb cost", "foretell a card": spendOnly)
+    const pm = obj ? obj.planMode : undefined; if (obj) obj.planMode = mode || null;
+    try { return this._castableM(obj, mode); } finally { if (obj) obj.planMode = pm; }
+  }
+  _castableM(obj, mode) {
     if (this._inCastable) return this._castable(obj, mode);
     this._inCastable = true;
     try {
@@ -6028,7 +6045,7 @@ class Game {
     if (mode === 'foretell_exile') {
       if (obj.zone !== 'hand' || !obj.def.alternative.some(a => a.name === 'foretell') || (obj.def.keywords.has('foretell') && !RKW.kw(obj.def, 'foretell')) || (this.table && this.table.active !== this)) return null;
       const cost = parseCost(this.foretellKey !== this.turnKey && this.bf.some(o => /the first card you foretell each turn costs \{0\} to foretell/i.test(o.def.text || '')) ? '{0}' : '{2}');
-      const plan = this.planPay(cost);
+      const plan = this.planPay(cost, obj);   // T342: mana spendable only to foretell (obj.planMode 'foretell_exile': spendOnly)
       return plan ? { cost, plan, x: 0, mode, delve: 0, convoke: [], kicks: 0, spree: null, buyback: false } : null;
     }
     // Plot (702.170a): a special action of the card's owner from hand, as a sorcery (own turn, main phase, empty stack):
@@ -7825,6 +7842,8 @@ class Game {
         if (!gys.length) return null;
         X({ gyExileSingle: { n: p.n, kind: p.kind, gys } }); break;
       }
+      // T344: "Reveal the player you chose" (Stalking Leonin): this permanent's choice; none made, no activation
+      case 'reveal_choice': { const v = obj[p.key]; if (v == null || (p.key === 'chosenPlayer' && v !== this && !(v.game || v.you))) return null; X({ revealChoice: p.key }); break; }
       // T324: "Put a creature card exiled with this permanent into its owner's graveyard" (Shelob): a card this permanent exiled
       case 'exiled_to_gy': {
         const cands = (this.table ? this.table.games : [this]).flatMap(h => h.you.exile.filter(o => o.zone === 'exile' && o.exiledWith === obj && !o.viaExiledWith && gyKindOk(p.kind, o)));
@@ -8232,6 +8251,11 @@ class Game {
       if (!from || picks.length !== sp.n) picks = best ? best.cands.slice(0, sp.n) : [];
       if (picks.length === sp.n) { this.note(`    exiles ${picks.map(o => o.def.name).join(', ')} from a graveyard`); for (const o of picks) (games.find(h => h.you.graveyard.includes(o)) || this).move(o, 'exile'); costExiled = picks; }
       else this.skip(obj.def.name, 'cost not paid: no graveyard with ' + sp.n + ' such cards');
+    }
+    if (ex && ex.revealChoice) {   // T344: the choice is shown to every player (a secret one is secret no longer)
+      const k = ex.revealChoice, v = obj[k], CW = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+      if (obj.secret) obj.secret[k] = false;
+      this.note(`    ${obj.def.name}: reveals ${k === 'chosenPlayer' ? (v === this ? this.name : v.game ? v.game.name : v.name) : k === 'chosenColor' ? CW[v] || v : v} (its secret choice)`);
     }
     if (ex && ex.exiledToGy) {   // T324: a card exiled with this permanent goes to its owner's graveyard
       const games = this.table ? this.table.games : [this];
@@ -10024,6 +10048,8 @@ function manaNeeds(a) {
     if (!r || r.unread) continue; if (r.what === 'stat' && (r.of === 'sacrificed' || r.of === 'exiledWay')) out.add(r.of); if (r.what === 'carry' && r.step === 'counters_removed') out.add('counters_removed'); if (r.what === 'x' && r.from === 'paid') out.add('x_paid'); }
   return out;
 }
+/** T342: a card with no abilities (113.1; a keyword is an ability): no ability records and no keywords. */
+const noAbilities = d => !!d && !(d.abilities || []).some(Boolean) && !(d.keywords && d.keywords.size);
 function spendOnly(sp, src) {
   if (!sp || typeof sp !== 'object') return () => false;
   const fits = (g, d, n, perm) => {
@@ -10031,16 +10057,26 @@ function spendOnly(sp, src) {
     if (n.from && !perm) { const z = n.__o && n.__o.zone; if (n.from === 'not_hand' ? z === 'hand' : z !== n.from) return false; }
     if (n.notOwn && n.__o && (n.__o.owner ? n.__o.owner === g : !n.__o.stolen && !n.__o.borrowed)) return false;
     if (n.xCost && !(d.cost && d.cost.x)) return false;
-    if (n.kw && !d.keywords.has(n.kw)) return false;
+    // (T342: flashback / foretell also as the card's alternative cost record; flashback granted to it this turn: Game#hasFlashback)
+    if (n.kw && !d.keywords.has(n.kw) && !((n.kw === 'flashback' || n.kw === 'foretell') && ((d.alternative || []).some(a => a && a.name === n.kw) || (n.kw === 'flashback' && n.__o && g.hasFlashback && g.hasFlashback(n.__o))))) return false;
+    // T342: the way it is cast as the payment is planned (Game#castable / driver: obj.planMode): "pay a disturb cost" (702.146a)
+    if (n.disturb && !(n.__o && n.__o.planMode === 'disturb')) return false;
+    // T342: "pay a cost that contains {C}" (Cultivator Drone): the spell's mana cost has {C}
+    if (n.cCost && !(d.cost && (d.cost.pips || []).some(p => p === 'C'))) return false;
+    // T342: "your commander" (Queen's Diamond; 903.3: a commander you own)
+    if (n.commander) return !!(n.__o && n.__o.isCommander && (!n.__o.owner || n.__o.owner === g));
+    // T342: "with no abilities" (Jasmine Boreal; 113.1: keywords are abilities too)
+    if (n.noAbil && !noAbilities(d)) return false;
     if (n.noX && d.cost && d.cost.x) return false;   // T241 (Titans' Nest)
     if (n.colored && !(d.colors || []).some(c => /[WUBRG]/.test(c))) return false;
     if (n.faceDown) return !!(n.__o && n.__o.planFaceDown);   // T157: a face-down spell is a 2/2 creature with nothing else (708.2)
     if (n.kicked && !(n.__o && (n.__o.planKicks != null ? n.__o.planKicks : n.__o.kicked) > 0)) return false;   // T157: kicked as this payment is planned (Game#castable)
-    if (n.any && !n.xCost && !n.kw && !n.colored && !n.chosen && !n.legendary && !n.colorless && !n.multi && !n.mono && !n.types.length && !n.subs.length && !n.notTypes.length) return true;
+    if (n.any && n.nColours == null && !n.xCost && !n.kw && !n.colored && !n.chosen && !n.legendary && !n.colorless && !n.multi && !n.mono && !n.types.length && !n.subs.length && !n.notTypes.length) return true;
     const cols = (d.colors || []).filter(c => /[WUBRG]/.test(c));
     if (n.colorless && cols.length) return false;
     if (n.multi && cols.length < 2) return false;
     if (n.mono && cols.length !== 1) return false;
+    if (n.nColours != null && cols.length !== n.nColours) return false;   // T342: "with exactly three colors" (105.2)
     if (n.ofColour && !(src && src.chosenColor && cols.length === 1 && cols[0] === src.chosenColor)) return false;
     if (n.legendary && !d.isLegendary) return false;
     if (n.notTypes.some(w => d.types.has(w))) return false;
@@ -10056,11 +10092,14 @@ function spendOnly(sp, src) {
     // T157: turning a face-down permanent face up / unlocking a door (special actions: Game#faceUpOptions, #unlockOptions)
     if (o && o.faceUpOf) return (sp.faceUp || []).some(f => !f.kinds || f.kinds.includes(o.kind));
     if (o && o.unlockOf) return !!sp.unlock;
+    // T342: foretelling (a special action, 702.143a: no spell is cast) and a cumulative upkeep payment (702.24a)
+    if (o && o.planMode === 'foretell_exile') return !!sp.foretell;
+    if (o && o.upkeepOf) return !!(sp.upkeep && sp.upkeep === o.kind);
     if (o && o.abilityOf) {
       const a = o.abilityOf, r = o.rec;
       // T8: "activate an equip ability" (Freya Crescent), "costs that contain {X}" (Elementalist's Palette): the ability itself
       // decides, so a payment that does not name it ({ abilityOf } alone) is not one of them
-      return sp.ability.some(n => n.levelUp ? !!(r && r.levelUp) : n.equip ? !!(r && r.a && RA.read(r.a, a.def).equip) : n.xAbility ? !!(r && r.a && /\{x\}/i.test(String((r.a.cost && r.a.cost.mana) || '')))
+      return sp.ability.some(n => n.powerup ? !!(r && r.a && RA.read(r.a, a.def).powerup) : n.cCost ? !!(r && r.a && /\{c\}/i.test(String((r.a.cost && r.a.cost.mana) || ''))) : n.levelUp ? !!(r && r.levelUp) : n.equip ? !!(r && r.a && RA.read(r.a, a.def).equip) : n.xAbility ? !!(r && r.a && /\{x\}/i.test(String((r.a.cost && r.a.cost.mana) || '')))
         : n.any && !n.chosen && !n.colorless && !n.types.length && !n.subs.length ? true : fits(g, a.def, n, a.zone === 'battlefield' ? a : null));
     }
     if (!o || !o.def) return false;

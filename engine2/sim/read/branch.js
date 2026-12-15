@@ -857,6 +857,13 @@ const READ_TAIL = [
   // T16: "you draw a card if they didn't attack you that turn" (Faramir): the opponent chosen before (ctx.chosenOpp), in the
   // turn whose end step it is (Game#attackedMeLast)
   [/^if they didn'?t attack you that turn$/, () => ({ k: 'chosen_didnt_attack' })],
+  // T344: "if it's controlled by the chosen player" (Stalking Leonin, Emissary of Grudges): the object the effect is about (its
+  // one target) is controlled by the player its source chose (obj.chosenPlayer), checked as it resolves (608.2c)
+  [/^if it'?s controlled by the chosen (?:player|opponent)$/, () => ({ k: 'it_chosen_ctl' })],
+  // T344: "… and if it targets you or a permanent you control" (Emissary of Grudges): the target spell or ability names you or one of yours
+  [/^if it'?s controlled by the chosen (?:player|opponent) and if it targets you or a permanent you control$/, () => ({ k: 'and', parts: [{ k: 'it_chosen_ctl' }, { k: 'it_targets_you' }] })],
+  // T344: "If target attacking creature token is the chosen type" (A Killer Among Us): the target has the creature type its source chose
+  [/^if target (?:attacking )?creature (?:token )?is the chosen (?:creature )?type$/, () => ({ k: 'it_chosen_type' })],
   // T16: after a fight, the other creature's excess (effects.js fight records it: The Last Agni Kai)
   [/^if the creature (?:the|an) opponent controls is dealt excess damage this way$/, () => ({ k: 'excess_way' })],
   // T5: "If it's a card of the chosen type" (Gathering Stone): the card just looked at / revealed, of the creature type its source chose

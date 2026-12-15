@@ -84,10 +84,23 @@ function thatAll(effs, a) {
     if (!ALL_THAT.test(lc(e.text)) && !ALL_THAT.test('each ' + lc(f.text))) continue;
     try { f.thatCtl = 'all'; if (f.controller === 'any' || f.controller === 'opp') delete f.controller; } catch (_) {} }
 }
+// T344: "Exile target creature that's attacking you if it's controlled by the chosen player" (Stalking Leonin): the data folds the
+// effect's resolution "if" into its target's words. The target is chosen by the words before "if" (any creature attacking you);
+// the "if" is checked as the effect resolves (608.2c; effects.js run, e.rdIf): false, the effect does nothing. Only an "if" the
+// condition reader reads; any other stays in the words (and is unread as before).
+function ifTail(e) {
+  const f = e && e.target && e.target.object;
+  if (!f || !f.text || e.condition || Object.prototype.hasOwnProperty.call(e, 'rdIf') || Object.prototype.hasOwnProperty.call(f, 'rdq') || !(e.target.n_targets || e.target.up_to)) return;
+  const m = /^(.*?)\s+(if it'?s .+)$/i.exec(String(f.text).trim()); if (!m) return;
+  const c = { text: m[2] }; if (!require('./branch').isRead(c)) return;
+  // (f.textHead is enumerable: the engine's Object.assign copies of a filter keep it; filter.js matches reads it before f.text)
+  try { f.textHead = m[1]; Object.defineProperty(f, 'rdq', { value: read({ text: m[1] }), enumerable: false, writable: true }); Object.defineProperty(e, 'rdIf', { value: c, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
+}
 function walk(effs, a) {
   thatBound(effs, a); thatAll(effs, a);
   for (const e of effs || []) {
     if (!e || typeof e !== 'object') continue;
+    ifTail(e);
     combatOf(e.target && e.target.object, e, a); combatOf(e.n && e.n.of, e, a);
     if (e.target && e.target.object) stamp(e.target.object);
     if (e.filter) stamp(e.filter);
@@ -106,7 +119,7 @@ function parse(def) {
 const REFERENT = /^(?:those|them|they|it|its|exiled|destroyed|created|returned|revealed|chosen|defending|opponent|top|library|graveyard|ability|abilities|activated|triggered|emblem|controller|rest|sacrificed|discarded|milled|copied|way|single|source|sources|next|from|you|choose|entering|targeted|same)$/;
 /** The qualifier words of f this reader cannot read, other than referents (null when every one is read). */
 function unreadQualifier(f, def) {
-  const r = read(f);
+  const r = f.textHead ? read({ text: f.textHead }) : read(f);   // (T344: a target whose "if" tail ifTail split off)
   if (!r || !r.unread) return null;
   const t = lc(f.text).trim();
   // a definite referent ("the exploring creature", "that Incubator token", "it (the lone attacker)") is the effect's own
