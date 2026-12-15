@@ -224,7 +224,7 @@ function readTarget(s, dur, perOpp) {
   const cnt = m[1] || '';
   const n = cnt === 'x' ? 'x' : cnt === 'any number of' ? Infinity : cnt ? num(cnt.replace(/^up to /, '')) : 1;
   if (n == null) return null;
-  return { form: 'target', dur, whose: perOpp ? 'each_opp' : whose, n, upTo: /^up to|^any/.test(cnt), noun: types.length ? types.join(' or ') : 'permanent', types, ftext: phrase, other: !!m[2] };
+  return { form: 'target', dur, whose: perOpp ? 'each_opp' : whose, eachOpp: perOpp || undefined, n, upTo: /^up to|^any/.test(cnt), noun: types.length ? types.join(' or ') : 'permanent', types, ftext: phrase, other: !!m[2] };
 }
 
 const LOSE_TAP = /\bwhen you lose control of (?:the|that) creature, tap it\b/;

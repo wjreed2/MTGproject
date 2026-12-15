@@ -348,6 +348,9 @@ function read(e, a, def, where, cl, bw, effs) {
   if (w === undefined) { rd.unread = 'who draws: ' + (pre + ' ' + words).trim().slice(0, 100); return rd; }
   rd.who = (w && w.who) || (dataWho === 'any' ? 'you' : dataWho);
   for (const k of ['whoDid', 'also', 'count', 'of', 'fewest', 'upToOne', 'other', 'distinct']) if (w && w[k] != null) rd[k] = w[k];
+  // T326 (King Solomon's Frogs): "For each permanent exiled this way, its controller draws a card": the controller of EACH
+  // object the step before removed, as it was removed (ctx.removedCtls; effects.js drawSeats), not the last one's alone
+  if (rd.who === 'controller' && /^for each (?:[a-z]+ )?(?:permanent|creature|artifact|enchantment|land|planeswalker)s? (?:exiled|destroyed|returned|sacrificed) this way, its controller draws (?:a|one) card$/.test(lc(own).trim().replace(/\.$/, ''))) rd.perRemoved = true;
   // the two halves of a "you and <that player> each draw" the data split in two
   if (rd.who === 'you_and' && cl && cl.half === 'you') { rd.who = 'you'; delete rd.also; }
   else if (rd.who === 'you_and' && cl && cl.half === 'other') { rd.who = rd.also === 'target' ? (dataWho === 'target_opponent' ? 'target_opponent' : 'target_player') : rd.also; delete rd.also; }

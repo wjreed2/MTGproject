@@ -2059,5 +2059,43 @@ for (const ai of [true, false]) row(`X=3: one of op's (Hill Giant / Craw Wurm) a
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("In the Darkness Bind Them: IV — for each opponent, gain control of up to one target creature that player controls until end of turn; untap them; haste");
+for (const ai of [true, false]) row(`chapter IV takes op's tapped Hill Giant and op2's Gray Ogre: mine, untapped, haste; both back at end of turn, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['In the Darkness Bind Them'], op: ['Hill Giant'], op2: ['Gray Ogre'] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'), hg = H.put('op:Hill Giant'); H.put('op2:Gray Ogre'); hg.tapped = true; H.settle();
+  const s = H.put('me:In the Darkness Bind Them'); H.settle();
+  let seen = null;
+  H.turn('me', { main1: () => {
+    for (let i = 0; i < 2; i++) { g.addCounter(s, 'lore', 1); H.settle(); }
+    const a = g.bf.find(x => x.def.name === 'Hill Giant'), b = g.bf.find(x => x.def.name === 'Gray Ogre');
+    seen = { a: !!a, b: !!b, untapped: !!a && !a.tapped, haste: !!a && !!b && g.hasKw(a, 'haste') && g.hasKw(b, 'haste'), wraiths: g.bf.filter(x => /Wraith/.test(x.def.name)).length };
+  } });
+  check('both mine, Hill Giant untapped, both with haste', seen && seen.a && seen.b && seen.untapped && seen.haste, [seen, H.log(/control|Hill Giant|Gray Ogre/i, 8)]);
+  check('three Wraiths (one each from I to III)', seen && seen.wraiths === 3, [seen]);
+  check('both back with their owners after the turn', o.bf.some(x => x.def.name === 'Hill Giant') && o2.bf.some(x => x.def.name === 'Gray Ogre') && !g.bf.some(x => /Hill Giant|Gray Ogre/.test(x.def.name)), [g.bf.map(x => x.def.name)]);
+  check('the Saga is gone', !g.bf.some(x => x.def.name === 'In the Darkness Bind Them'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("King Solomon's Frogs: enters, if you cast it: for each opponent, exile up to one target permanent that player controls with mana value 3 or greater; each one's controller draws");
+for (const ai of [true, false]) row(`cast: op's Hill Giant and op2's Craw Wurm exiled (one each), op and op2 draw one each, Memnite stays, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ["King Solomon's Frogs"], op: ['Hill Giant'], op2: ['Craw Wurm', 'Memnite'] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'), hg = H.put('op:Hill Giant'), cw = H.put('op2:Craw Wurm'), mm = H.put('op2:Memnite'); H.settle();
+  if (!ai) H.ans.targets = { seq: ['Hill Giant', 'Craw Wurm'] };
+  const h1 = o.you.hand.length, h2 = o2.you.hand.length, hm = g.you.hand.length;
+  H.cast("me:King Solomon's Frogs", { pool: ['W', 'C', 'C', 'C'] });
+  check('Hill Giant and Craw Wurm exiled, Memnite stays', hg.zone === 'exile' && cw.zone === 'exile' && mm.zone === 'battlefield', [hg.zone, cw.zone, mm.zone, H.log(/exile|Frogs/i, 8)]);
+  check('op and op2 draw one each, I draw none', o.you.hand.length === h1 + 1 && o2.you.hand.length === h2 + 1 && g.you.hand.length <= hm, [o.you.hand.length - h1, o2.you.hand.length - h2, g.you.hand.length - hm]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const ai of [true, false]) row(`put onto the battlefield (not cast): nothing exiled, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ["King Solomon's Frogs"], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const hg = H.put('op:Hill Giant'); H.settle();
+  if (!ai) H.ans.targets = 'Hill Giant';
+  H.put("me:King Solomon's Frogs"); H.settle();
+  check('Hill Giant stays', hg.zone === 'battlefield', [hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -472,7 +472,10 @@ function classify(e, rd, w, at, def, a) {
   const blinkWords = /\breturn (?:it|that card|those cards|them|the exiled cards?)\b[^.]*\bto the battlefield\b/.test(w);
   const anaphor = /^(?:you may )?exile (?:that creature|that land|that artifact|that enchantment|that permanent)\b/.test(w) ? 'that' : /^(?:you may )?exile (?:it|them)\b/.test(w) ? 'it' : null;
   if (f.types || f.or_self || f.all || f.sub || f.controller || f.text || who === 'any' || from === 'battlefield' || anaphor || /^(?:you may )?exile (?:target|another target|other target|up to|all|each|any number|two target|three target|x target)\b/.test(w))
-    return set('permanent', { blinkWords, anaphor, targets: /\btarget\b/.test(at), theirs: f.controller === 'opp' || /\bopponent|you don'?t control\b/.test(lc(f.text)), thatPlayer: /\bthat player exiles\b/.test(w), xTargets: /\bx target\b/.test(w) });
+    return set('permanent', { blinkWords, anaphor, targets: /\btarget\b/.test(at), theirs: f.controller === 'opp' || /\bopponent|you don'?t control\b/.test(lc(f.text)), thatPlayer: /\bthat player exiles\b/.test(w), xTargets: /\bx target\b/.test(w),
+      // T326 (King Solomon's Frogs): "for each opponent, exile up to one target permanent that player controls …": one target
+      // among each opponent's permanents, each its own choice (115.1; effects.js removeTargets)
+      eachOpp: /^for each opponent, up to one target [a-z ,-]+? that player controls$/.test(lc(f.text)) && /\bfor each opponent, (?:you may )?exile up to one target\b/.test(w) && e.target && e.target.n_targets === 1 || undefined });
   rd.unread = w || '(no words)';
   return set('unread');
 }

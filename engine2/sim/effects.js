@@ -1865,7 +1865,7 @@ function drawSeats(g, e, ctx, rd) {
     case 'each_other': if (rd.otherThan === 'that') { const t = thatSeat(g, e, ctx, rd); return t ? all().filter(s => s !== t) : []; } return apnap(g, g.livingOpps());
     case 'each_opponent': return apnap(g, g.livingOpps());
     case 'that': return one(thatSeat(g, e, ctx, rd));
-    case 'controller': return one(controllerSeat(g, ctx));
+    case 'controller': if (rd.perRemoved) return (ctx.removedCtls || []).filter(h => h && !h.eliminated).map(h => seatOfGame(g, h)).filter(Boolean); return one(controllerSeat(g, ctx));   // (T326: read/draw.js perRemoved)
     case 'owner': return one(ownerSeat(g, ctx));
     case 'opps_of': { const base = rd.of === 'controller' ? controllerSeat(g, ctx) : thatSeat(g, e, ctx, rd); return base ? all().filter(s => s !== base) : []; }
     case 'those': return apnap(g, attackedSeats(g, ctx));
@@ -9488,7 +9488,7 @@ function removal(g, e, ctx, act) {
   if (xr && xr.mvLe) { const k = F.quantity(g, { kind: 'variable', formula: xr.mvLe }, ctx, null); f = Object.assign({}, f, { pred: (gg, o) => k != null && (o.def.mv || 0) <= k }); }
   const T = g.table, theirsOnly = f.controller === 'opp' || (xr ? !!xr.theirs : /opponent|you don'?t control/i.test(f.text || ''));
   if (theirsOnly && !T) return false;
-  const anyone = Object.assign({}, f, { controller: null });
+  const anyone = Object.assign({}, f, { controller: null }, xr && xr.eachOpp && f.text ? { text: String(f.text).replace(/^for each opponent, up to one target /i, '').replace(/ that player controls$/i, '') } : {});   // (T326: the per-opponent words, read/exile.js eachOpp)
   if (f.all && (e.op === 'destroy' ? xr.form === 'power_floor' : !xr && /^with power greater than target creature'?s power$/i.test(String(f.text || '').trim()))) {
     // Fell the Mighty: one creature is aimed at; every creature with greater power is destroyed (yours too).
     if (ctx.announcing) return false;
@@ -9571,6 +9571,8 @@ function removal(g, e, ctx, act) {
     // "Exile X target creatures": X of them.
     // (T53: "up to X target …, where X is the number of verse counters on this enchantment": read/destroy.js nX, counted by
     // F.quantity on the data's amount; the source sacrificed as the cost is counted as it last existed)
+    // T326 (King Solomon's Frogs): "for each opponent, … up to one target … that player controls": up to one of each opponent's
+    if (xr && xr.eachOpp) { const out = []; for (const p of g.livingOpps()) { const c = cands.filter(o => (o.home || g) === p.game); if (c.length) out.push(...g.pilot.chooseEnemyTargets(g, c, 1, e.op, () => c, false, true).slice(0, 1)); } return out; }
     const xN = xr && xr.nX ? F.quantity(g, { kind: 'variable', formula: xr.nX }, ctx, 0) : null;
     if (xN === 0) return [];
     const xT = xN != null ? xN : e.n && e.n.kind === 'x' && (xr ? !!xr.xTargets : /\bx target\b/i.test(e.text || '')) ? Math.max(1, ctx.x || 0) : 0;
