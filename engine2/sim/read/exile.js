@@ -87,7 +87,7 @@ function cardFacts(def) {
     // (T215: "return all / each card(s) exiled with it": Helvault, Admonition Angel, Prowling Geistcatcher)
     // (T6: "Add one mana of any of the exiled cards' colors" (Pit of Offerings): the cards its enters ability exiled, 607.2a)
     // (T257: "if a card is exiled with it" / "if there are cards exiled with it" (Smirking Spelljacker): its own exiles, 607.2a)
-    marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bleaves the battlefield, each player returns to the battlefield all cards they own exiled with it\b|\b(?:all|each) (?:(?:permanent|creature|artifact|enchantment|land|instant|sorcery) )?cards? exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b|\bif (?:a card is|there are (?:[a-z0-9]+ or more )?cards) exiled with it\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
+    marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bleaves the battlefield, each player returns to (?:the battlefield|their hand) all cards they own exiled with it\b|\b(?:all|each) (?:(?:permanent|creature|artifact|enchantment|land|instant|sorcery) )?cards? exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b|\bif (?:a card is|there are (?:[a-z0-9]+ or more )?cards) exiled with it\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
     // (T291: "…return the exiled card to its owner's hand" (Mesmeric Fiend, Angel of Serenity): the same link, to the hand)
     link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to (?:the battlefield under (?:its|their) owner'?s'? control|(?:its|their) owners?'?s?'? hands?)\b/.test(dt) ? 'return'
       : /\bwhen this [a-z]+ leaves the battlefield, the exiled card'?s owner (?:creates|manifests dread)\b/.test(dt) ? 'owner_creates' : null,   // (T202: "manifests dread", Unidentified Hovership)
@@ -157,6 +157,14 @@ function classify(e, rd, w, at, def, a) {
   // another part's reader does this clause with its own effect (Suplex's "if that creature would die this turn, exile it
   // instead": read/damage.js dieExile)
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // T134: "Target opponent reveals their hand. You choose a nonland card from that player's graveyard or hand and exile it"
+  // (Never Happened, Psychic Intrusion, Covetous Urge), "… You choose a nonland card from it or a card from their graveyard.
+  // Exile that card" (Agonizing Remorse): one card, chosen by this ability's controller among that player's hand (nonland)
+  // and graveyard (`gy` 'nonland' | 'any'), no target (form 'hand_gy'; "that card" after it is the card: ctx.last)
+  if (/^target opponent reveals their hand\b/.test(at)) {
+    if (/^you choose a nonland card from that player'?s graveyard or hand and exile it$/.test(w)) return set('hand_gy', { whose: 'target', gy: 'nonland', dropText: true });
+    if (/^you choose a nonland card from it or a card from their graveyard\. exile that card$/.test(w)) return set('hand_gy', { whose: 'target', gy: 'any', dropText: true });
+  }
   if (/^exile (?:one|it) face down/.test(w) && def && def.keywords && def.keywords.has && def.keywords.has('hideaway')) return set('hideaway');
   // a replacement's "instead" (rules.js reads the replacement; Dauthi Voidwalker, Rest in Peace)
   if (a && a.kind === 'replacement') return set('replace');

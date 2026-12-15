@@ -238,7 +238,7 @@ function walkAbility(effs, text, a, def, where) {
 
 // The kinds of thing "target …" names in the words: "any target", "target creature or planeswalker", "target player" …
 function aimKindsOf(w) {
-  if (/\bany (?:other )?targets?\b|\bany number of targets\b|\b(?:one|two|three|four|\d+|x|n),? (?:or (?:two|three|four|\d+) )?(?:other )?targets\b|\bup to (?:one|two|three|four|five|x|\d+) (?:other )?targets\b|\beach of (?:up to )?(?:one|two|three|x|\d+) (?:other )?targets\b|\beach of (?:them|those targets)\b|\b(?:another|other) targets?\b(?! (?:attacking |blocking |tapped |untapped |legendary |token |nontoken |artifact |non[a-z-]+ |red |white |blue |black |green )*(?:creatures?|players?|opponents?|planeswalkers?|permanents?|battles?)\b)|\btargets\b(?! (?:creatures?|players?|opponents?|planeswalkers?|permanents?))/.test(w))
+  if (/\bany (?:other )?targets?\b|\bany number of targets\b|\b(?:one|two|three|four|\d+|x|n),? (?:or (?:two|three|four|\d+) )?(?:other )?targets\b|\bup to (?:one|two|three|four|five|x|\d+) (?:other )?targets\b|\beach of (?:up to )?(?:one|two|three|x|\d+) (?:other )?targets\b|\beach of (?:them|those targets)\b|\b(?:another|other|a third) targets?\b(?! (?:attacking |blocking |tapped |untapped |legendary |token |nontoken |artifact |non[a-z-]+ |red |white |blue |black |green )*(?:creatures?|players?|opponents?|planeswalkers?|permanents?|battles?)\b)|\btargets\b(?! (?:creatures?|players?|opponents?|planeswalkers?|permanents?))/.test(w))
     return { player: 'all', creature: true, planeswalker: true, battle: true };
   const m = /\btargets? ((?:(?:attacking or blocking |attacking |blocking |or |tapped |tapped, |attacking, |blocking, |untapped |nonartifact |nonblack |nonwhite |non-[a-z]+ |non[a-z]+ |legendary |red |white |blue |black |green |artifact |token |nontoken |face-down |other )*)(?:creatures?|players?|opponents?|planeswalkers?|battles?|permanents?)(?:,? (?:or|and\/or) (?:creatures?|players?|opponents?|planeswalkers?|battles?)|, (?:creatures?|players?|opponents?|planeswalkers?|battles?))*)/.exec(w);
   if (!m) return null;
@@ -489,10 +489,15 @@ function read(e, a, def, where, cl, bw, prev, hd) {
     rd.of = RegExp.$1; rd.amount = /^(?:equal to )?twice /.test(nf) ? 'twice' : 'count';
     // "the number of nonbasic lands that player controls", "… Vehicles you control", "… creatures that player controls with flying"
     const m = /^the number of ((?:[a-z-]+ )*?)([a-z]+?)s? (you control|that player controls|they control)( with [a-z ]+)?$/.exec(rd.of);
-    if (!m) { rd.unread = 'amount: ' + nf; return rd; }
+    // T134: any other "twice <count>" is read/amount.js's ("twice the number of creatures in your party", "… white and/or blue
+    // permanents they control" counted for the player it is dealt to): the handler's F.quantity(e.n) path (rd.amount null)
+    const ra = !m && rd.amount === 'twice' && e.n && require('./amount').read(e.n);
+    if (ra && !ra.unread && ra.mult === 2) { delete rd.of; rd.amount = null; }
+    else if (!m) { rd.unread = 'amount: ' + nf; return rd; }
+    else {
     const noun = m[2] === 'equipment' ? 'equipment' : m[2], CT = /^(?:land|creature|artifact|enchantment|planeswalker|permanent|battle)$/;
     const qual = ((m[1] || '') + (m[3] === 'you control' ? '' : ' ' + m[3]) + (m[4] || '')).replace(/\s+/g, ' ').trim();
-    rd.count = { types: CT.test(noun) && noun !== 'permanent' ? [noun] : [], sub: CT.test(noun) ? undefined : [noun[0].toUpperCase() + noun.slice(1)], text: qual || null, controller: m[3] === 'you control' ? 'you' : null };
+    rd.count = { types: CT.test(noun) && noun !== 'permanent' ? [noun] : [], sub: CT.test(noun) ? undefined : [noun[0].toUpperCase() + noun.slice(1)], text: qual || null, controller: m[3] === 'you control' ? 'you' : null }; }
   }   // Price of Progress
   // "…deals X damage …, where X is the amassed Army's power" (Foray of Orcs): the Army the amass just put counters on
   else if (/^(?:x,? where x is )?the amassed army's (power|toughness)$/.test(nf)) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'amassed'; }
@@ -591,7 +596,7 @@ function read(e, a, def, where, cl, bw, prev, hd) {
       if (ot && !/^(?:player or planeswalker|creature or planeswalker|creature or player|opponent or planeswalker|any target)$/.test(ot)) aim.filter = Object.assign({}, aim.filter || {}, { text: ot });
       // the data's own object types narrow "target creature" ("target creature with flying") but never widen the words
       Object.assign(aim, countOf(/\beach of them\b/.test(toW) && /\bchoose any target, then choose another target\b/.test(lc(e.text)) ? lc(e.text) : toW, t));   // Comet Storm: the targets are chosen in the sentence before
-      if (/\banother target\b|\bother target\b/.test(toW)) aim.another = true;
+      if (/\banother target\b|\bother target\b|\ba third target\b/.test(toW)) aim.another = true;   // (T134: Cone of Flame's "a third target")
       rd.aim = aim;
     } else if (who === 'any' && !Object.keys(o).length && t.n_targets === 1 && !W.trim()) {
       rd.to = 'aim'; rd.aim = { player: 'all', creature: true, planeswalker: true, battle: true, n: 1, min: 1 };
@@ -600,6 +605,11 @@ function read(e, a, def, where, cl, bw, prev, hd) {
       rd.aim = { player: null, creature: types.includes('creature'), planeswalker: types.includes('planeswalker'), battle: types.includes('battle'), n: t.n_targets, min: t.n_targets };
       if (types.includes('permanent')) rd.aim.creature = rd.aim.planeswalker = rd.aim.battle = true;
       if (Object.keys(f).length) rd.aim.filter = f;
+    } else if (who === 'any' && t.n_targets && !W.trim() && !types.length && Object.keys(o).length === 1 && /^(?:player or planeswalker|creature or planeswalker|creature or player)$/.test(lc(o.text)) && aimKindsOf('target ' + lc(o.text))) {
+      // T134: the second half of "2 damage to target creature and 2 damage to target player or planeswalker" (Cunning Strike,
+      // Lunge), filed with no words of its own: the data's object names the kinds
+      const k = aimKindsOf('target ' + lc(o.text));
+      rd.to = 'aim'; rd.aim = { player: k.player || null, creature: !!k.creature, planeswalker: !!k.planeswalker, battle: !!k.battle, n: t.n_targets, min: t.n_targets };
     } else if ((who === 'target_opponent' || who === 'target_player') && !W.trim()) {
       rd.to = 'aim'; rd.aim = { player: who === 'target_opponent' ? 'opps' : 'all', creature: false, planeswalker: false, battle: false, n: 1, min: 1 };
     } else if (ref) { rd.to = 'player'; rd.player = ref === 'ctl' ? 'evt_ctl' : ref; }

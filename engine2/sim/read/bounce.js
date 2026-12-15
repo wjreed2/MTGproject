@@ -27,7 +27,7 @@
 //   unread   the words, when not understood
 
 const { lc, num, assign, listOf } = require('./clauses');
-const VERB = /\breturns? \b.*\bhands?\b|\b(?:put|puts) [^.]*?\binto (?:your|its owner'?s|their owners?'?|their|his or her) hands?\b|\binto (?:your|its owner'?s|their owners?'?) hands?\b/;
+const VERB = /\breturns? \b.*\bhands?\b|\b(?:put|puts) [^.]*?\binto (?:your|its owner'?s|their owner'?s|their owners?'?|their|his or her) hands?\b|\binto (?:your|its owner'?s|their owner'?s|their owners?'?) hands?\b/;   // (T134: "into their owner's hand", Kyren Archive)
 
 function read(e, a, def, cl) {
   if (!e || e.op !== 'bounce') return null;
@@ -80,6 +80,10 @@ function classify(e, rd, w0, at, a, def) {
   // yours as its controller chooses as it resolves (effects.js removal: ctx.returnedWay, "for each Plains returned this way")
   if (/^(?:you may )?return any number of (?:[a-z]+ )?(?:plains|islands|swamps|mountains|forests|lands|creatures|artifacts|enchantments|permanents) you control to (?:its|their) owners?'?s? hands?$/.test(w) && !/\btarget\b/.test(w)) rd.anyOwn = true;
   w = w.replace(/^instead /, '').replace(/ instead$/, '');
+  // T134: "… unless its controller pays {N}" (Crystal Shard, Erratic Portal, Withdraw, Plague Fiend): as it resolves, each
+  // object's controller may pay (effects.js removal unlessCtl); the condition is this reader's, not runList's tax
+  { const um = / unless its controller pays (\{\d+\})$/.exec(w), cm = /^unless its controller pays (\{\d+\})$/.exec(cond);
+    if (um || cm) { if (um) w = w.slice(0, um.index); rd.unlessCtl = (um || cm)[1]; rd.condRead = true; } }
   rd.words = w;
 
   // Command Beacon
@@ -89,6 +93,12 @@ function classify(e, rd, w0, at, a, def) {
   // T219: "you may put the exiled card into its owner's hand" where another ability of the card searched for it and exiled it
   // (Hoarding Dragon, 607.2a: linked): the card exiled with this source (read/search_library.js link)
   if (e.zone_from === 'exile' && /^(?:you may )?put the exiled card into its owner'?s hand$/.test(w) && /\bsearch your library for [^.]*?, exile it\b/.test(lc(def && def.text))) return set('exiled_with', { linkMay: /^you may /.test(w) });
+  // T134: "When this enchantment leaves the battlefield, each player returns to their hand all cards they own exiled with it"
+  // (Parallax Nexus): every card its exile marked, each to its owner's hand
+  if (who === 'each_player' && /^each player returns to their hand all cards they own exiled with it$/.test(w) && /^when this [a-z]+ leaves the battlefield\b/.test(at)) return set('exiled_with');
+  // T134: "Return / Put a card exiled with this creature / this Saga to / into its owner's hand" (Bane Alley Broker, Roads Go Ever,
+  // Ever On): one card its exile marked (607.2a), chosen by this ability's controller as it resolves (no target)
+  if (!/\btarget\b/.test(w) && /^(?:return|put) a card exiled with (?:this (?:artifact|creature|enchantment|permanent|saga)|~) (?:to its owner'?s hand|into its owner'?s hand)$/.test(w)) return set('exiled_with', { one: true });
   if (e.zone_from === 'exile' && /\bthe exiled card\b/.test(w) && (/\bbeholds?\b|\bbehold\b/.test(at + ' ' + lc(def && def.text)) || !!(def && def.keywords && def.keywords.has && def.keywords.has('behold')))) return set('beheld');   // the behold is the card's cost, not this ability's
   if (e.zone_from === 'exile' && /^(?:return|put) the exiled cards? (?:to (?:its|their) owners?'?s? hands?|into (?:your|its owner'?s|their owners?'?) hands?)$/.test(w)) return set('exiled');
   // T38: "Target opponent chooses a permanent they control and returns it to its owner's hand" (Teferi, Temporal Pilgrim);

@@ -2698,6 +2698,8 @@ const OPS = {
           // the card its enters ability exiled (read/exile.js link; OPS.exile ctx.src.linkedExile), still in exile
           : ((ctx.src && ctx.src.linkedExile) || []).filter(x => x.entry === (ctx.src.bfEntries || 0) && x.o.zone === 'exile' && (x.o.moves || 0) === x.moves).map(x => [x.h, x.o])).filter(([h]) => h);
       if (rd.linkMay && cards.length && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'put ' + cards[0][1].def.name + ' into its owner\'s hand')) return false;   // T219
+      // T134: "a card exiled with this creature" (rd.one): this ability's controller chooses one of them (the person is asked)
+      if (rd.one && cards.length > 1) { const pick = (g.pilot.chooseCards(g, cards.map(x => x[1]), 1, 'hand') || [])[0] || cards[0][1]; cards.splice(0, cards.length, ...cards.filter(x => x[1] === pick).slice(0, 1)); }
       for (const [h, o] of cards) { h.note(`    ${o.def.name} returns to ${h.name}'s hand`); h.move(o, 'hand'); }
       return cards.length > 0;
     }
@@ -8750,6 +8752,22 @@ function exileBy(g, e, ctx, rd) {
       if (ctx.last.length) ctx.exiled = (ctx.exiled || []).concat(ctx.last);   // T69: "the exiled cards" after it (Scroll Rack: read/tuck.js 'exiled')
       return ctx.last.length > 0;
     }
+    case 'hand_gy': {
+      // T134 (read/exile.js): one card of that player's hand (nonland) or graveyard (nonland, or any card: rd.gy), the
+      // controller choosing among them all (the person is asked); the revealed hand's player (the reveal's target)
+      if (ctx.announcing) return false;
+      const hs = exilePlayers(g, e, ctx, 'that');
+      if (!hs.length) return skip(g, ctx, 'exile: no player whose hand and graveyard to choose from');
+      const h = hs[0];
+      const cands = h.you.hand.filter(o => !o.def.isLand).concat(h.you.graveyard.filter(o => rd.gy === 'any' || !o.def.isLand));
+      ctx.last = [];
+      if (!cands.length) return false;
+      const c = (g.pilot.chooseCards(g, cands, 1, 'exile', `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a card from ${h.name}'s hand or graveyard to exile`) || []).filter(o => cands.includes(o))[0] || cands[0];
+      const from = c.zone;
+      exileCard(h, c, rd);
+      if (c.zone === 'exile') { ctx.last = [c]; ctx.exiled = (ctx.exiled || []).concat([c]); ctx.amount = 1; g.note(`    exile ${c.def.name} from ${h.name}'s ${from}`); }
+      return c.zone === 'exile';
+    }
     case 'edict': {
       // That player chooses the permanent(s) they exile (like a sacrifice: their own choice, no target).
       if (ctx.announcing) return false;
@@ -8828,6 +8846,13 @@ function removal(g, e, ctx, act) {
   let f = e.target && e.target.object;
   if (e.zone_from && e.zone_from !== 'battlefield') return false;
   const xr = e.op === 'exile' ? (e.rd || RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}) : e.op === 'destroy' ? rdDestroy(e, ctx) : e.op === 'bounce' || e.op === 'tuck' ? rdP20(e, ctx) : null;   // P20: a bounce's / a tuck's (read/bounce.js, read/tuck.js)   // P10 / P13: an exile's / a destroy's wording is read (read/exile.js, read/destroy.js)
+  // T134: "… unless its controller pays {N}" (rd.unlessCtl): as it resolves, the controller of each object it would act on may
+  // pay (that player decides: Table#payTax asks the seat's pilot, the person's too); paid, that object is left alone
+  if (xr && xr.unlessCtl && !ctx.announcing) { const act0 = act, c = parseCost(xr.unlessCtl.toUpperCase()), n = c.generic + c.pips.length;
+    act = (o, h) => { const og = (o && o.home) || h || g;
+      if (!g.table) return skip(g, ctx, 'unless its controller pays: no table');
+      if (g.table.payTax(g, { game: og }, n, { kind: 'other', src: ctx.src, effect: e, obj: o, by: g })) return false;
+      return act0(o, h); }; }
   // "Destroy that land" with no object in the data (Price of Glory): the trigger's event object, still on the battlefield.
   if (!f && ctx.trigger && ctx.evt && ctx.evt.obj && (xr ? !!xr.anaphor : /^(?:destroy|exile|return) that (land|creature|artifact|enchantment|permanent)\b/i.test(String(e.text || '').trim()))) {
     if (ctx.announcing) return false;
@@ -11342,6 +11367,16 @@ const dmgRead = (e, ctx) => (e.rd && e.rd.form ? e.rd : RDMG.read(e, ctx && ctx.
 // fizzles read it); a key per effect for the creature that deals the damage when that is a target of its own (Ram Through).
 const DMG_SLOTS = new WeakMap(), DMG_SRC = new WeakMap();
 function dmgSlot(e, i) { if (!i) return e; let a = DMG_SLOTS.get(e); if (!a) DMG_SLOTS.set(e, a = []); return a[i] || (a[i] = Object.create(e)); }
+/** T134: what the ability's OTHER damage effects already target ("2 damage to another target, and 3 damage to a third target":
+ *  Cone of Flame; 115.3: "another target" is not one chosen for an earlier "target" of the same ability): objects, and the
+ *  players as Games. */
+function otherDmgPicks(g, e, ctx) {
+  const own = new Set([e].concat(DMG_SLOTS.get(e) || [])), objs = new Set(), games = new Set();
+  for (const [k, v] of (ctx.anyPick || new Map())) { if (own.has(k) || !k || k.op !== 'damage' || !v) continue; if (v.obj) objs.add(v.obj); else if (v.self) games.add(g); else if (v.opp) games.add(v.opp.game); }
+  for (const [k, v] of (ctx.picked || new Map())) { if (own.has(k) || !k || k.op !== 'damage') continue; for (const o of [].concat(v || [])) if (o && o.def) objs.add(o); }
+  for (const [k, v] of (ctx.tpPick || new Map())) { if (own.has(k) || !k || k.op !== 'damage' || !v) continue; if (v.self) games.add(g); else if (v.opp) games.add(v.opp.game); }
+  return { objs, games };
+}
 function dmgSrcKey(e) { let k = DMG_SRC.get(e); if (!k) DMG_SRC.set(e, k = { op: 'damage_source', of: e }); return k; }
 /** A player pick ({ self } | { opp }) for the game `h` seen from `g`. */
 const pickOf = (g, h) => (!h ? null : h === g ? { self: true } : (g.opps.find(p => p.game === h) ? { opp: g.opps.find(p => p.game === h) } : null));
@@ -11468,7 +11503,8 @@ function dmgAims(g, e, rd, ctx, srcs) {
   // T144: a target the effect's own filter narrows to one player's permanents (read/repeat_for_each.js per_opp: "for each
   // opponent, ~ deals 3 damage to up to one target creature that player controls"): only that player's
   const tp = e.target && e.target.object && e.target.object.pred, predOk = o => !tp || !!tp(g, o, ctx.src);
-  const permCands = () => (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(o => predOk(o) && (o !== src && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx) || (o === src && a.creature && !a.another && rd.to === 'aim' && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx))));
+  const taken0 = a.another ? otherDmgPicks(g, e, ctx) : null;   // T134: "another target" is none an earlier part chose
+  const permCands = () => (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(o => !(taken0 && taken0.objs.has(o))).filter(o => predOk(o) && (o !== src && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx) || (o === src && a.creature && !a.another && rd.to === 'aim' && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx))));
   const playerCands = () => (a.player === 'opps' ? g.livingOpps().map(p => ({ opp: p })) : [{ self: true }].concat(g.livingOpps().map(p => ({ opp: p })))).filter(p => !T || playerLegal(g, p, ctx.src));   // a goldfish opponent has no game to ask
   const read = () => {
     const out = [];
@@ -11490,8 +11526,9 @@ function dmgAims(g, e, rd, ctx, srcs) {
     // the person (or a test's pilot): one target of any kind the words allow
     // T106: "any other target" (aim.another) is any target but the source dealing the damage (Pain for All's enchanted creature)
     const p = g.pilot.chooseAnyTarget(g, ctx, { n: amount, text: '', playersOnly: !perms, who: a.player === 'opps' ? 'target_opponent' : players ? 'any' : 'creature', filter: a.filter || null, aim: a, exclude: a.another ? src : null });
-    if (p && p.obj && ((a.another && p.obj === src) || !predOk(p.obj) || !(aimFits(g, a, p.obj, ctx.src) && legalTarget(g, p.obj, ctx)))) picks = [];
-    else if (p && (p.opp || p.self) && !(players && playerLegal(g, p, ctx.src) && (a.player !== 'opps' || p.opp))) picks = [];
+    const taken = a.another ? otherDmgPicks(g, e, ctx) : null;   // T134: nor a target an earlier part of the ability chose
+    if (p && p.obj && ((a.another && (p.obj === src || taken.objs.has(p.obj))) || !predOk(p.obj) || !(aimFits(g, a, p.obj, ctx.src) && legalTarget(g, p.obj, ctx)))) picks = [];
+    else if (p && (p.opp || p.self) && (!(players && playerLegal(g, p, ctx.src) && (a.player !== 'opps' || p.opp)) || (taken && taken.games.has(p.self ? g : p.opp.game)))) picks = [];
     else if (p) picks = [p];
   } else if (players && !perms && N === 1) {
     // "target player" / "target opponent": the player (chosenPlayer: the AI aims at the opponent it is after; the person picks)
@@ -13301,6 +13338,18 @@ for (const op of ['draw', 'bounce']) { const f0 = OPS[op]; OPS[op] = function (g
     if (bfCtl) for (const [o, h] of bfCtl) if (o.zone !== 'battlefield' && !had.has(o) && !(ctx.removedAll || []).includes(o)) (ctx.removedCtls = ctx.removedCtls || []).push(h);
     if (marks) for (const h of seats) for (const o of h.you.exile) if (!before.has(o)) { o.exiledWith = ctx.src; o.exiledSeq = ++EXILED_SEQ; }   // T195: the order, for "the last … exiled with it" (Game#lastImprinted)
     if (link) homes.forEach((h, i) => { for (const o of h.you.exile) if (!seen[i].has(o)) (ctx.src.linkedExile = ctx.src.linkedExile || []).push({ o, h, entry: ctx.src.bfEntries || 0, moves: o.moves || 0 }); });
+    return r;
+  }; }
+
+// T134: a search that exiles what it finds ("Search your library for up to two basic Plains cards, exile them": Roads Go Ever,
+// Ever On) on a card whose other abilities name "cards exiled with this <permanent>" (read/exile.js cardFacts marks): what it
+// exiled is linked to it (607.2a), as OPS.exile's wrapper above marks
+{ const search0 = OPS.search_library;
+  OPS.search_library = function (g, e, ctx) {
+    const marks = !ctx.announcing && ctx.src && e.rd && e.rd.to === 'exile' && !!RD_EX.cardFacts(ctx.src.def).marks;
+    const seats = marks ? (g.table ? g.table.games : [g]) : [], before = marks ? new Set(seats.flatMap(h => h.you.exile)) : null;
+    const r = search0.call(this, g, e, ctx);
+    if (marks) for (const h of seats) for (const o of h.you.exile) if (!before.has(o)) o.exiledWith = ctx.src;
     return r;
   }; }
 

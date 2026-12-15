@@ -240,6 +240,10 @@ function classify(e, rd, w0, at, def, a, own) {
     if (!(e.condition || rd.branchLead) || !/^(?:instead )?(?:you may )?destroy\b/.test(w) || /\binstead\b.*\binstead\b/.test(w)) return unread(w);
     w = w.replace(/^instead /, '').replace(/ instead$/, ''); rd.instead = true;
   }
+  // T134: "… unless its controller pays {N}" (Crystal Shard, Erratic Portal, Withdraw, Plague Fiend): as it resolves, each
+  // object's controller may pay (effects.js removal unlessCtl); the condition is this reader's, not runList's tax
+  { const um = / unless its controller pays (\{\d+\})$/.exec(w), cm = /^unless its controller pays (\{\d+\})$/.exec(cond);
+    if (um || cm) { if (um) w = w.slice(0, um.index); rd.unlessCtl = (um || cm)[1]; rd.condRead = true; } }
   rd.words = w;
 
   // "Destroy target nonland permanent and all other permanents with the same name as that permanent" (Maelstrom Pulse, Wake
@@ -340,6 +344,10 @@ function classify(e, rd, w0, at, def, a, own) {
       return set('permanent', { anaphor: null }); }
   }
   if (e.rdThose && f.all) return set('permanent', { anaphor: null });
+  // T134: the data's own note naming the trigger's object ("that creature (the one dealt combat damage)") with no target in the
+  // ability: the anaphor below is the event's object (removal), the note is no filter
+  { const tm = /^that (creature|permanent|land|artifact|enchantment)(?: \([^)]*\))?$/.exec(lc(f.text));
+    if (tm && !rd.targets && !f.all && new RegExp('^(?:you may )?destroy that ' + tm[1] + '$').test(w)) rd.dropText = true; }
   if (f.text && !rd.dropText) { const q = qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
   const anaphor = /^(?:then )?(?:you may )?destroy (?:that creature|that land|that artifact|that enchantment|that permanent|that planeswalker)\b/.test(w) ? 'that'
     : /^(?:then )?(?:you may )?destroy (?:it|them)\b/.test(w) ? 'it' : null;
