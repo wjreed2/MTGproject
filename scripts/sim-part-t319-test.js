@@ -7,6 +7,10 @@
 //               in any combination of colors. Spend this mana only …" (Crucible of the Spirit Dragon), "{T}, Remove X +1/+1 counters
 //               from this creature: Add X mana of any one color" (Haruspex): one source option per X (107.3, chosen as the cost is
 //               paid), the counters removed as the mana is used (before: 'mana ability with an extra cost (unused)', no mana)
+//   Study Hall  read/trigger_cast_spell.js: "When you spend this mana to cast your commander" (the source's mana paid for one of your
+//               commanders, rd.commanderSpell); read/scry.js: the trigger's head and its "where X is …" tail left in the clause;
+//               read/amount.js: "the number of times it's been cast from the command zone this game" (that commander's casts)
+//               (before: words:condition, words:scry; nothing scried)
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
 const cards = require(path.join(__dirname, 'fixtures/parts/t319-cards.json')).cards;
@@ -70,5 +74,42 @@ row('Molten Slagheap with no storage counters: no X source', { me: ['Molten Slag
   H.put('me:Molten Slagheap'); H.put('me:Mountain'); H.put('me:Mountain');
   c('Hill Giant not castable', !H.cast('me:Hill Giant', { noMana: true }));
 });
+
+console.log('Study Hall: when you spend this mana to cast your commander, scry X (X = its casts from the command zone)');
+const scries = (H, s) => H.log(/scry \d+:/).length;
+for (const s of S) {
+  row(`Study Hall on ${s} pays for ${s}'s commander from the command zone twice: scry 1, then scry 2; no other seat scries`, { me: ['Study Hall'], op: ['Study Hall'], op2: ['Study Hall'] }, (H, c) => {
+    for (const x of S) { H.put(x + ':Study Hall'); H.put(x + ':Plains'); H.put(x + ':Plains'); }
+    const b = H.cast(s + ':Grizzly Bears', { from: 'command', mode: 'command', noMana: true });
+    c('commander cast with Study Hall', !!b && b.zone === 'battlefield' && H.ref(s + ':Study Hall').o.tapped, [b && b.zone, H.bf(s)]);
+    const l1 = H.log(/scry \d+:/); c('scry 1 once', l1.length === 1 && /scry 1:/.test(l1[0]), l1);
+    for (const x of others(s)) c(x + ' lands untapped', H.G(x).bf.every(o => !o.tapped), H.bf(x));
+    // back to the command zone (903.9a), every land untapped; one more Plains for the {2} tax
+    H.G(s).move(b, 'command'); for (const o of H.G(s).bf) o.tapped = false; H.G(s).dirty(); H.put(s + ':Plains'); H.put(s + ':Plains');
+    const b2 = H.cast(s + ':Grizzly Bears', { from: 'command', mode: 'command', noMana: true });
+    const l2 = H.log(/scry \d+:/); c('second cast: scry 2', !!b2 && b2.zone === 'battlefield' && l2.length === 2 && /scry 2:/.test(l2[1]), [b2 && b2.zone, l2]);
+  });
+}
+row('Study Hall: the commander paid with other mana sets off nothing', { me: ['Study Hall'], op: [], op2: [] }, (H, c) => {
+  H.put('me:Study Hall');
+  const b = H.cast('me:Grizzly Bears', { from: 'command', mode: 'command', pool: ['G', 'G'] });
+  c('cast with floating mana', !!b && b.zone === 'battlefield' && !H.ref('me:Study Hall').o.tapped, H.bf('me'));
+  c('no scry', scries(H, 'me') === 0 && !H.log(/Study Hall triggers/).length, H.log(/scr|Study/));
+});
+row('Study Hall: its mana spent on a spell that is not a commander sets off nothing', { me: ['Study Hall', 'Hill Giant'], op: [], op2: [] }, (H, c) => {
+  H.put('me:Study Hall'); for (let i = 0; i < 4; i++) H.put('me:Plains');
+  const gi = H.cast('me:Hill Giant', { noMana: true });
+  c('Hill Giant cast with Study Hall\'s red', !!gi && gi.zone === 'battlefield' && H.ref('me:Study Hall').o.tapped, H.bf('me'));
+  c('no scry', scries(H, 'me') === 0 && !H.log(/Study Hall triggers/).length, H.log(/scr|Study/));
+});
+row('Study Hall on the person\'s seat: the scry is the person\'s to make', { me: ['Study Hall'], op: [], op2: [] }, (H, c) => {
+  H.put('me:Study Hall'); H.put('me:Plains'); H.put('me:Plains');
+  const top = H.G('me').you.library[0];
+  H.ans.scry = () => ({ choose: [] });
+  const b = H.cast('me:Grizzly Bears', { from: 'command', mode: 'command', noMana: true });
+  c('cast', !!b && b.zone === 'battlefield', H.bf('me'));
+  c('the person was asked to scry 1', H.asked.some(q => /scry/i.test(JSON.stringify(q))), H.asked.map(q => JSON.stringify(q).slice(0, 120)));
+  c('one scry', scries(H, 'me') === 1, H.log(/scr/));
+}, { ai: false });
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

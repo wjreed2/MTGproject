@@ -25,8 +25,10 @@ function readWords(w, op, e, a) {
   s = s.replace(/,$/, '');
   // T213: the trigger's own head left in the clause by the data's split ("bats, birds, and/or mice you control enter, scry 1",
   // Valley Questcaller): the words before the last comma are the tail of the ability's "Whenever …" head
-  if (a && a.kind === 'triggered') { const h = new RegExp('^([^.]+), ((?:may )?' + verb + ' \\w+)$').exec(s), at = lc(a.text).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[a-z' -]+ — /, '');
-    if (h && !/\b(?:target|each|that)\b/.test(h[1]) && new RegExp('^when(?:ever)? [^.]*?' + h[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ', ' + h[2] + '(?:[.]|$)').test(at)) s = h[2]; }
+  if (a && a.kind === 'triggered') { const h = new RegExp('^([^.]+?), ((?:may )?' + verb + ' \\w+(?:, where x is [^.]+)?)$').exec(s), at = lc(a.text).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[a-z' -]+ — /, '');
+    // (T319: with its "where X is …" tail, and the whole head when the clause starts with it: "when you spend this mana to cast your
+    // commander, scry x, where x is …", Study Hall)
+    if (h && !/\b(?:target|each|that)\b/.test(h[1]) && new RegExp('^(?:when(?:ever)? [^.]*?)?' + h[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ', ' + h[2] + '(?:[.]|$)').test(at)) s = h[2]; }
   const m = new RegExp('^(?:(.*?) )?(may )?' + verb + ' (\\w+)(?:, where x is (.+))?$').exec(s);
   if (!m) return null;
   const who = SUBJ[(m[1] || '').trim()];

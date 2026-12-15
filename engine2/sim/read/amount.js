@@ -220,6 +220,9 @@ function family(s) {
   // T304: "for each opponent who was dealt damage this turn" (You've Been Caught Stealing): living opponents whose player record was hurt
   // this turn (Game#damageOpp hurt: hurtKey = the table's turn)
   if (/^for each opponent (?:who was|that was) dealt damage this turn$/.test(s)) return { what: 'count', count: 'oppsHurtTurn', t22: true };
+  // T319: "the number of times it's been cast from the command zone this game" in a trigger about a commander spell being cast
+  // (Study Hall: "when you spend this mana to cast your commander, scry X, where X is …"): that commander's casts (903.8)
+  if (/^the number of times it'?s been cast from the command zone this game$/.test(s)) return { what: 'cmdCasts', it: true, t22: true };
   if (/^x plus an additional card for each time they'?ve cast a commander from the command zone this game$/.test(s)) return { what: 'cmdCasts', xPlus: true, perPlayer: true, t22: true };
   // T222: "for each opponent who has less life than you" (Great Unclean One), filed as a count of opponents
   if (/^(?:for each |the number of )?opponents? who (?:has|have) less life than you$/.test(s)) return { what: 'count', count: 'oppsLessLife', t22: true };
