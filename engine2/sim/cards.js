@@ -137,6 +137,18 @@ function splitSpentRider(abilities) {
   }
   return out;
 }
+// T342: "{T}: Add one mana of any color. When you next cast an artifact spell this turn, that spell gains sunburst." (Solar
+// Array): the data files the rider as grant_ability with the keyword; it is a keyword the next such spell gains (603.7 delayed
+// trigger), read by read/grant_keyword.js next_gains: given that op here, on new ability / effect objects (the data is shared)
+const NEXT_GAINS_KW = /^when you next cast an? [a-z ]+? spell(?: from your hand)? this turn, (?:it|that spell) gains [a-z]+\.?$/i;
+function nextGainsRefile(abilities) {
+  return (abilities || []).map(a => {
+    if (!a || a.kind !== 'mana' || !(a.effects || []).some(e => e && e.op === 'add_mana')) return a;
+    let hit = false;
+    const effects = a.effects.map(e => { if (e && e.op === 'grant_ability' && e.keyword && !e.condition && !(e.sub || []).length && NEXT_GAINS_KW.test(String(e.text || '').trim())) { hit = true; return Object.assign({}, e, { op: 'grant_keyword' }); } return e; });
+    return hit ? Object.assign({}, a, { effects }) : a;
+  });
+}
 function hoistIfYouDont(abilities) {
   const fix = (list, whole) => {
     let out = null;
@@ -231,7 +243,7 @@ function buildDef(entry) {
       }
     }
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
-    def.abilities = require('./read/branch').joinWhenYouDo(hoistIfYouDont(splitSpentRider(face.abilities || [])));   // (T126: a "When you do" filed as its own trigger)
+    def.abilities = require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(splitSpentRider(face.abilities || []))));   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
     def.abilities = def.abilities.map(a => delayedGrant(a) || a);   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.

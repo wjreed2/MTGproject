@@ -4378,7 +4378,7 @@ const OPS = {
     // T244: the delayed "when you next cast … this turn, it gains <kw>" (read/grant_keyword.js next_gains): set up as the ability
     // resolves (Game#emit delayedCast, `from` the zone the spell must be cast from); the copy that fires gives the spell the keyword
     if (rd.form === 'next_gains') {
-      if (e.nextFired) return spellGains(g, ctx, rd.kw);
+      if (e.nextFired) return spellGains(g, ctx, rd.kw, rd.kw === 'sunburst' ? 1 : undefined);   // (T342: one sunburst instance, Game#_entered)
       if (ctx.announcing) return false;
       (g.delayedCast = g.delayedCast || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, types: rd.types.slice(), from: rd.from, src: ctx.src,
         rec: { a: { kind: 'triggered', trigger: { event: 'cast_spell' }, effects: [Object.assign({}, e, { nextFired: true })], text: String(ctx.abilityText || e.text || '').trim() }, idx: 'delayed:' + e.op, granted: true } });
