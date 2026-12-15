@@ -232,6 +232,7 @@ function family(s) {
   if (/^x plus an additional card for each time they'?ve cast a commander from the command zone this game$/.test(s)) return { what: 'cmdCasts', xPlus: true, perPlayer: true, t22: true };
   // T222: "for each opponent who has less life than you" (Great Unclean One), filed as a count of opponents
   if (/^(?:for each |the number of )?opponents? who (?:has|have) less life than you$/.test(s)) return { what: 'count', count: 'oppsLessLife', t22: true };
+  if (/^(?:for each |the number of )?opponents? who (?:has|have) more cards in (?:their|his or her) hands? than you$/.test(s)) return { what: 'count', count: 'oppsMoreHand', t22: true };   // T326: Consuming Tide
   // T222: a cost reduction's amount about the spell being cast (Game#spellCost ctx.spell): "for each card type they share with cards
   // exiled with this creature" (Cemetery Prowler: the source's exiledWith cards)
   if (/^for each card type (?:they share|it shares) with cards exiled with (?:this creature|~)$/.test(s)) return { what: 'spellShare', t22: true };
@@ -434,6 +435,7 @@ function readOf(n) {
     { const pc = of.text && /\bcounters? you have$/i.test(String(of.text).trim()) ? family(core('for each ' + String(of.text).trim().toLowerCase())) : null; if (pc && pc.what === 'pctr') return Object.assign(pc, { words: of.text }); }   // T212: 'experience counter you have' filed as a count (Atreus)
     if (/^that player controls that didn'?t attack this turn$/i.test(String(of.text || '').trim()) && (of.types || []).join() === 'creature') return { what: 'count', count: 'notAttacked', perPlayer: true, words: of.text, t22: true };   // T212: Kratos, filed as a count of creatures
     if (/^cards? with the same name as that spell$/i.test(String(of.text || '').trim()) && of.zone === 'graveyard') return { what: 'spellSameName', zone: 'graveyard', words: of.text, t22: true };   // T222: Locket of Yesterdays (your graveyard)
+    if (/^opponents? who (?:has|have) more cards in (?:their|his or her) hands? than you$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'oppsMoreHand', words: of.text, t22: true };   // T326: Consuming Tide
     if (/^opponents? who (?:has|have) less life than you$/i.test(String(of.text || '').trim()) && of.controller === 'opp') return { what: 'count', count: 'oppsLessLife', words: of.text, t22: true };   // T222: Great Unclean One
     if (/^cast this turn from anywhere other than your hand$/i.test(String(of.text || '').trim()) && (of.types || []).join() === 'spell') return { what: 'castLog', notHand: true, words: of.text, t22: true };   // T222: Surge of Brilliance, filed as a count of spells
     if (/^tapped creatures? its controller controls$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'hostCtlTapped', words: of.text, t22: true };   // T212: Observed Stasis (the enchanted creature's controller)

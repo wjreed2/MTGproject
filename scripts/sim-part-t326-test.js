@@ -1380,5 +1380,19 @@ for (const ai of [true, false]) row(`op's tapped Hill Giant: mine and untapped t
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Consuming Tide: each player keeps one nonland permanent, the rest go back; then you draw a card for each opponent with more cards in hand than you");
+for (const ai of [true, false]) row(`op ends with more cards in hand than me, op2 fewer: I draw one, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Consuming Tide', 'Hill Giant', 'Memnite'], op: ['Ornithopter', 'Bonesplitter', 'Shock', 'Forge Devil', 'Sol Ring'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const mine = ['me:Hill Giant', 'me:Memnite'].map(n => H.put(n)), theirs = ['op:Ornithopter', 'op:Bonesplitter'].map(n => H.put(n));
+  for (const n of ['op:Shock', 'op:Forge Devil', 'op:Sol Ring']) H.put(n, 'hand');
+  o2.you.hand.length = 0; g.you.hand = g.you.hand.filter(x => x.def.name === 'Consuming Tide'); H.settle();
+  H.cast('me:Consuming Tide', { pool: ['U', 'U', 'C', 'C'] });
+  check('one of mine back in hand, one kept', mine.filter(x => x.zone === 'hand').length === 1 && mine.filter(x => x.zone === 'battlefield').length === 1, [mine.map(x => x.zone)]);
+  check('one of op\'s back in hand, one kept', theirs.filter(x => x.zone === 'hand').length === 1, [theirs.map(x => x.zone)]);
+  check('op has 4 in hand, I drew 1 (hand 2)', o.you.hand.length === 4 && g.you.hand.length === 2, [o.you.hand.length, g.you.hand.length, H.log(/Consuming|draw|return/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

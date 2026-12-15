@@ -68,6 +68,11 @@ function classify(e, rd, w0, at, a, def) {
   // T217: a mode of "choose odd or even" (read/modal.js): the mode's filter holds the quality (filter.js reads it)
   if (/\b(?:odd|even)\b/.test(lc(f.text)) && / with (?:mana value|power) of the chosen quality\b/.test(w)) w = w.replace(/ with (?:mana value|power) of the chosen quality\b/, '');
   if (/^if [^,]+, (?:instead )?(?:you may )?(?:return|put)\b/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
+  // T326: "Each player chooses a nonland permanent they control. Return all nonland permanents not chosen this way to their
+  // owners' hands." (Consuming Tide): each player keeps one of their own, chosen by that player as it resolves (effects.js
+  // bounce rd.eachKeeps: src.sparedNow, which "not chosen this way" reads, filter.js)
+  { const m = /^each player chooses an? (nonland permanent|permanent|creature|artifact|enchantment|land) they control\. return all ([a-z ]+?)s not chosen this way to their owners'? hands$/.exec(w);
+    if (m && m[1] === m[2] && f.all) return set('permanent', { eachKeeps: m[1], anaphor: null, self: false }); }
   rd.may = /^(?:you may )(?:return|put)\b/.test(w);
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of (?:other )?target\b/.test(w);
   rd.anyNumber = /\bany number of (?:other )?target\b/.test(w);

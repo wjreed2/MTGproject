@@ -2682,6 +2682,18 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'bounce: ' + rd.unread); }
     if (rd.form === 'by') return false;                                     // another part's code does it (Hellkite Courser: play_from_zone)
+    // T326 (read/bounce.js eachKeeps, Consuming Tide): each player, in turn order, keeps one of their own of the kind, their own
+    // choice (pilot.chooseSpared asked of that player); "not chosen this way" (filter.js) spares those (src.sparedNow)
+    if (rd.eachKeeps && !ctx.announcing && ctx.src) {
+      const k = rd.eachKeeps, fit = (h, o) => !o.phasedOut && (k === 'nonland permanent' ? !o.def.isLand : k === 'permanent' ? true : k === 'creature' ? h.isCreature(o) : o.def.types.has(k));
+      const kept = [];
+      for (const h of [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean)) {
+        const cands = h.bf.filter(o => (o.home || h) === h && fit(h, o)); if (!cands.length) continue;
+        const pick = cands.length === 1 ? cands[0] : h.pilot.chooseSpared ? h.pilot.chooseSpared(h, h, cands, ctx.src) : cands[0];
+        const o = cands.includes(pick) ? pick : cands[0]; kept.push(o); g.note(`    ${h.name} chooses ${o.def.name}`);
+      }
+      ctx.src.sparedNow = kept;
+    }
     // T117: an instant / sorcery returning itself ("return Psychic Miasma to its owner's hand"): the resolving spell goes to its
     // owner's hand instead of the graveyard as it finishes resolving (608.2n: Game#_resolveSpell ctx.selfHand)
     if (rd.form === 'permanent' && rd.self && ctx.spell && ctx.src && ctx.src.zone === 'stack' && !ctx.src.def.isPermanent) { if (ctx.announcing) return false; ctx.selfHand = true; return true; }
