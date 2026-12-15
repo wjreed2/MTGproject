@@ -100,6 +100,9 @@ function readWords(s, e) {
   if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters from among permanents you control$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'among_own', kind: m[2], n: num(m[1]) };
   // T322: "remove any number of counters from among permanents on the battlefield" (Eventide's Shadow): any kinds, from any
   // permanents, as many as its controller chooses (none allowed); what follows counts them (ctx.removedCounters) ('among_any')
+  // T326: "you may remove any number of +1/+1 counters from among creatures you control" (Galloping Lizrog): of the kind, from
+  // its controller's creatures, as many as it chooses (none allowed); what follows counts them (ctx.removedCounters) ('among_own_any')
+  if ((m = new RegExp('^remove any number of ' + KIND + ' counters from among creatures you control$').exec(s))) return { form: 'kind', from: 'among_own_any', kind: m[1], n: 'any', upTo: true, noun: 'creature' };
   if (/^remove any number of counters from among permanents on the battlefield$/.test(s)) return { form: 'any_kind', from: 'among_any', n: 'any', upTo: true };
   return null;
 }

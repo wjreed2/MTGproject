@@ -4988,6 +4988,25 @@ const OPS = {
       if (!ctx.removedCounters) g.note('    removes no counters');
       return ctx.removedCounters > 0;
     }
+    // T326 (read/remove_counter.js 'among_own_any', Galloping Lizrog): any number of counters of the kind from its controller's
+    // creatures: which creatures (pilot.chooseUpTo), then how many from each (pilot.chooseCountersToRemove, the person is asked);
+    // the AI takes every one (what follows pays it back)
+    if (rd.from === 'among_own_any') {
+      if (ctx.announcing) return false;
+      ctx.removedCounters = 0;
+      const kind = rd.kind, cands = g.bf.filter(o => (o.home || g) === g && !o.phasedOut && g.isCreature(o) && ((o.counters || {})[kind] || 0) > 0);
+      if (!cands.length) { g.note(`    no creature of ${g.name}'s has a ${kind} counter`); return false; }
+      const ch = g.isHuman ? ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, cands.length) : []) || []).filter(o => cands.includes(o)) : cands;
+      for (const o of ch) {
+        const have = o.counters[kind] || 0;
+        const plan = g.isHuman && g.pilot.chooseCountersToRemove ? g.pilot.chooseCountersToRemove(g, o, have, true, ctx.src) || [] : [[kind, have]];
+        const m = Math.min(have, plan.filter(([k]) => k === kind).reduce((t, [, c]) => t + c, 0));
+        if (m > 0) { (o.home || g).addCounter(o, kind, -m); ctx.removedCounters += m; g.note(`    removes ${m} ${kind} counter${m > 1 ? 's' : ''} from ${o.def.name}`); }
+      }
+      if (!ctx.removedCounters) g.note('    removes no counters');
+      ctx.amount = ctx.removedCounters;   // ("if you do, put twice that many …")
+      return ctx.removedCounters > 0;
+    }
     // T322 (read/remove_counter.js 'suspended_own', Amy Pond): one of its controller's suspended cards, chosen as it resolves
     if (rd.from === 'suspended_own') {
       if (ctx.announcing) return false;

@@ -1309,5 +1309,26 @@ for (const ai of [true, false]) row(`op picks one of three for my graveyard; the
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Galloping Lizrog: enters, you may remove any number of +1/+1 counters from among creatures you control; if you do, twice that many on it");
+for (const ai of [true, false]) row(`Hill Giant has 2, Memnite 1: all 3 removed, Lizrog gets 6, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Galloping Lizrog', 'Hill Giant', 'Memnite'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), hg = H.put('me:Hill Giant'), mn = H.put('me:Memnite'); g.addCounter(hg, '+1/+1', 2); g.addCounter(mn, '+1/+1', 1); H.settle();
+  H.ans.may = true; H.ans.cards = ['Hill Giant', 'Memnite']; H.ans.remove_counters = { seq: [2, 1] };
+  H.cast('me:Galloping Lizrog', { pool: ['G', 'U', 'C', 'C', 'C'] });
+  const lz = H.find('me:Galloping Lizrog', ['battlefield']);
+  check('Hill Giant and Memnite have none left', !(hg.counters || {})['+1/+1'] && !(mn.counters || {})['+1/+1'], [hg.counters, mn.counters, H.log(/Lizrog|removes|counter/i, 8)]);
+  check('Lizrog has six +1/+1 counters', lz && (lz.counters || {})['+1/+1'] === 6, [lz && lz.counters, H.log(/Lizrog|removes|counter/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('person declines: no counters move', () => {
+  const H = mk({ me: ['Galloping Lizrog', 'Hill Giant'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), hg = H.put('me:Hill Giant'); g.addCounter(hg, '+1/+1', 2); H.settle();
+  H.ans.may = false;
+  H.cast('me:Galloping Lizrog', { pool: ['G', 'U', 'C', 'C', 'C'] });
+  const lz = H.find('me:Galloping Lizrog', ['battlefield']);
+  check('Hill Giant keeps 2, Lizrog none', hg.counters['+1/+1'] === 2 && !((lz && lz.counters) || {})['+1/+1'], [hg.counters, lz && lz.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
