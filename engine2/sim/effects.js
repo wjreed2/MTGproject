@@ -4518,7 +4518,7 @@ const OPS = {
     const kind = rd.kind || '+1/+1';
     const by = { by: g };
     // Counter replacements and "enters with an additional counter" change other counter events (Game#putCounters).
-    if (rd.form === 'modify' || rd.form === 'enters_extra') return false;
+    if (rd.form === 'modify' || rd.form === 'enters_extra' || rd.form === 'by') return false;   // (T326 'by': infect / wither, the keyword's)
     // T181: "when you next cast a <type> spell this turn, that creature enters with N additional counters" (read/put_counter.js
     // next_cast): set up now; Game#cast marks the next such spell of this player this turn (obj.castCounters)
     if (rd.form === 'next_cast') { if (ctx.announcing) return false;

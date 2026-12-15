@@ -540,5 +540,14 @@ for (const ai of [true, false]) row(`the exiled card is playable while Intet sta
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Blight Mamba: Infect (the data's replacement of the reminder text is the keyword's)");
+for (const ai of [true, false]) row(`unblocked: one poison counter, no life lost, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Blight Mamba'], op: ['Gray Ogre'], op2: [] }, { ai, cards });
+  H.put('me:Blight Mamba'); const o = H.G('op'), l0 = o.you.life, p0 = o.you.poison || 0;
+  H.turn('me', { attack: [['me:Blight Mamba', 'op']] });
+  check('op: 1 poison, no life lost', (o.you.poison || 0) === p0 + 1 && o.you.life === l0, [o.you.poison, o.you.life, H.log(/Mamba|poison|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
