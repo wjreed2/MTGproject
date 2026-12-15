@@ -103,6 +103,9 @@ function readWords0(s0, at, def) {
     if (m[1] === 'that' && !/^choose target spell\b/.test(lc(def && def.text))) return null;
     return { form: 'spell', kind: (m[2] || '').trim() || null, newTargets: /\byou may choose new targets for it\b/.test(s + ab) ? 'may' : 'keep', dur: 'perm' };
   }
+  // T326: "You choose how each player votes this turn." (Illusion of Choice, 701.38): every vote this turn is this player's choice
+  // (effects.js runVote: table.voteBoss)
+  if (/^you choose how each player votes this turn\.?$/.test(s)) return { form: 'vote_boss', dur: 'eot' };
   // the Aura's own static
   if ((m = /^you control enchanted (creature|permanent|land|artifact|planeswalker|enchantment|artifact creature)$/.exec(s))) return { form: 'aura', dur: 'enchanted', kind: m[1] };
   // T326: "The monarch controls enchanted creature." (Fealty to the Realm): whoever is the monarch now (Game#controlEnds rdSteal.who)

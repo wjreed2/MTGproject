@@ -3740,6 +3740,7 @@ const OPS = {
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'gain_control: ' + rd.unread); }
     if (!T) return false;
     if (rd.form === 'aura') return false;                                         // Game#controlEnds reads def.rdSteal
+    if (rd.form === 'vote_boss') { if (ctx.announcing) return false; T.voteBoss = { g, turn: T.turnId() }; g.note(`    ${g.name} chooses how each player votes this turn`); return true; }   // T326 (Illusion of Choice)
     // T72: "Gain control of target [noncreature] spell" (Commandeer, Aethersnatch, Invert Polarity): the spell is chosen as
     // this is cast (601.2c) and still has to be on the stack and legal as this resolves (608.2b)
     if (rd.form === 'spell') {
@@ -12913,17 +12914,21 @@ function voteAt(g, ctx) {
   // T344: a secret vote or choice ("secretly chooses …, then the choices are revealed"): no one sees another's until all are made
   const hidden = [], say = s => (V.secret ? hidden.push(s) : g.note(s));
   for (const o of V.opts || []) counts[o] = 0;
+  // T326: "You choose how each player votes this turn" (Illusion of Choice): that player picks every vote (a choice round is no vote)
+  const boss = !V.round && g.table && g.table.voteBoss && g.table.voteBoss.turn === g.table.turnId() && !g.table.voteBoss.g.eliminated ? g.table.voteBoss.g : null;
   for (const h of order) {
     let n = 1;
     if (!V.round) for (const o of h.bf) { const x = RVOTE.extraOf(o.def); if (x && (!x.may || !h.pilot.chooseVoteExtra || h.pilot.chooseVoteExtra(h, o, V2) !== false)) n += x.n; }
     for (let k = 0; k < n; k++) {
       if (V.kind === 'choice') {
-        let c = h.pilot.chooseVote ? h.pilot.chooseVote(h, ctx.src, V2) : V.opts[0];
+        const vh = boss || h;
+        let c = vh.pilot.chooseVote ? vh.pilot.chooseVote(vh, ctx.src, boss ? Object.assign({}, V2, { forVoter: h }) : V2) : V.opts[0];
         if (!V.opts.includes(c)) c = V.opts[0];
         counts[c]++; byVoter.push({ voter: h, vote: c }); say(`    ${h.name} ${V.round ? 'chooses' : 'votes for'} ${c}`);
       } else {
         if (!cands.length) break;
-        let c = h.pilot.chooseVote ? h.pilot.chooseVote(h, ctx.src, V2) : cands[0];
+        const vh = boss || h;
+        let c = vh.pilot.chooseVote ? vh.pilot.chooseVote(vh, ctx.src, boss ? Object.assign({}, V2, { forVoter: h }) : V2) : cands[0];
         if (!cands.includes(c)) c = cands[0];
         per.set(c, (per.get(c) || 0) + 1); byVoter.push({ voter: h, vote: c }); say(`    ${h.name} votes for ${c.def.name}`);
       }

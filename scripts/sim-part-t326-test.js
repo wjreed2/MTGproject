@@ -3948,5 +3948,18 @@ row('control: two Isamarus (legendary, not Slivers) beside a Gravemother: the le
   check('one Isamaru left', g.bf.filter(o => o.def.name === 'Isamaru, Hound of Konda').length === 1, g.bf.map(o => o.def.name));
 });
 
+console.log('Illusion of Choice: you choose how each player votes this turn; draw a card');
+for (const ill of [true, false]) row(ill ? 'after it, Travel Through Caradhras: the caster picks all three votes (Mines of Moria), op and op2 do not' : 'without it, op and op2 vote their own way (Redhorn Pass)', () => {
+  const H = mk({ me: ['Illusion of Choice', 'Travel Through Caradhras', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const s of ['me', 'op', 'op2']) H.G(s).pilot.chooseVote = (h, src, v) => (s === 'me' ? 'mines of moria' : 'redhorn pass');
+  if (ill) H.cast('me:Illusion of Choice', { keepTurn: true });
+  H.t.active = g;
+  H.cast('me:Travel Through Caradhras', { keepTurn: true });
+  const v = H.log(/votes for/, 10);
+  check(ill ? 'three votes for mines of moria' : 'one mines of moria, two redhorn pass', ill ? v.filter(x => /mines of moria/.test(x)).length === 3 : v.filter(x => /redhorn pass/.test(x)).length === 2, v);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

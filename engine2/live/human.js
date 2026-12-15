@@ -1245,7 +1245,7 @@ function makeHumanPilot(D) {
       return D.askNumber({ what: 'join_forces', card: src, text: `${src ? src.def.name + ': ' : ''}join forces — pay how much mana? (0 to ${max}; every player gets X = the total paid)`, min: 0, max, dflt: ai.chooseJoinForces(g, src, max, caster) });
     },
     chooseVote(g, src, v) {   // T69: a vote (701.38)
-      const dflt = ai.chooseVote(g, src, v), name = src ? src.def.name + ': ' : '';
+      const dflt = ai.chooseVote(g, src, v), name = (src ? src.def.name + ': ' : '') + (v.forVoter && v.forVoter !== g ? `${v.forVoter.name}'s vote (you choose it) — ` : '');   // T326: Illusion of Choice
       if (v.kind === 'object') return D.choose({ what: 'vote', card: src, text: `${name}vote for a permanent`, cands: v.cands, min: 1, max: 1, dflt: [dflt].filter(Boolean) })[0] || dflt;
       const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
       const i = D.pickOne({ card: src, text: `${name}${v.secret ? 'secretly ' : ''}${v.round ? 'choose' : 'vote for'} ${v.opts.join(' or ')}`, options: v.opts.map(cap), dflt: v.opts.indexOf(dflt) });
