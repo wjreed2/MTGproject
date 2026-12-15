@@ -7197,6 +7197,15 @@ const OPS = {
       }
       return did;
     }
+    // "Then each creature you control is no longer goaded" (Serene Sleuth, 701.15): the goad effects end; an Aura's goad is a
+    // static and keeps applying while the Aura is on the battlefield
+    if (rd.form === 'ungoad') {
+      if (ctx.announcing) return false;
+      let did = false;
+      for (const o of g.bf) if (o.goad && !(o.goad.aura && o.goad.aura.zone === 'battlefield') && g.isCreature(o)) { o.goad = null; did = true; }
+      if (did) g.dirty();
+      return did;
+    }
     // "If you do, this creature assigns no combat damage this turn" (Floral Spuzzem, Kukemssa Pirates; 510.1): Game#combatPower is 0.
     if (rd.form === 'no_combat_dmg') {
       if (ctx.announcing) return false;

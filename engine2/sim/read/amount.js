@@ -247,7 +247,7 @@ function family(s) {
   if (/^(?:up to )?that (?:many|much)(?: [a-z+/ -]+)?$|^that damage$|^the (?:damage|life) (?:dealt|lost|gained|prevented) this way$|^(?:the )?damage dealt this way$/.test(s)) return { what: 'carry' };
   // T6: "where X is the amount of damage those creatures dealt to that player" (Quartzwood Crasher: "whenever one or more creatures
   // you control with trample deal combat damage to a player"): the event's own amount (damage-events.js: those creatures' sum, per player)
-  if (/^the amount of damage (?:those creatures|this creature) dealt to that player$/.test(s)) return { what: 'carry' };   // (T198: Venerable Warsinger, the combat-damage event's amount)
+  if (/^the amount of damage (?:those creatures|this creature|it) dealt to that player$/.test(s)) return { what: 'carry' };   // (T198: Venerable Warsinger, the combat-damage event's amount)
   if (/^the greatest power among creature cards exiled this way$/.test(s)) return { what: 'wayAmt', k: 'exiledMaxPow' };   // T198 (filter.js)
   if (/^for each card of the chosen colou?r exiled this way$/.test(s)) return { what: 'wayAmt', k: 'exiledChosen' };
   if (/^the total mana value of permanents destroyed this way$/.test(s)) return { what: 'wayAmt', k: 'destroyedMv' };

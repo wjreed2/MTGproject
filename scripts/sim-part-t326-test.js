@@ -1157,5 +1157,41 @@ for (const ai of [true, false]) row(`Skyboon Evangelist: Hill Giant with a +1/+1
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Mask of the Schemer: equipped creature deals combat damage to a player: it connives X, X the damage it dealt to that player");
+for (const ai of [true, false]) row(`Hill Giant (3/3) wearing it hits op for 3: draw 3, discard 3, +1/+1 per nonland discarded, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Mask of the Schemer', 'Hill Giant', 'Gray Ogre', 'Centaur Courser'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), hg = H.put('me:Hill Giant'), mk2 = H.put('me:Mask of the Schemer'); mk2.attachedTo = hg; H.settle();
+  if (!ai) H.ans.cards = { seq: [] };
+  let l0 = 0, gy0 = 0;
+  H.turn('me', { main1: () => { l0 = g.you.library.length; gy0 = g.you.graveyard.length; }, attack: [['me:Hill Giant', 'op']] });
+  const drew = l0 - g.you.library.length, disc = g.you.graveyard.length - gy0;
+  check('drew 3 and discarded 3', drew === 3 && disc === 3, [drew, disc, H.log(/Mask|conniv|draw|discard/i, 8)]);
+  const nl = g.you.graveyard.slice(-3).filter(x => !g.isLandObj(x)).length;
+  check('+1/+1 counters on Hill Giant = nonland cards discarded', ((hg.counters || {})['+1/+1'] || 0) === g.you.graveyard.slice(gy0).filter(x => !(x.def.types && x.def.types.has('land'))).length, [hg.counters, g.you.graveyard.slice(gy0).map(x => x.def.name), nl]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Bold Plagiarist: whenever an opponent puts one or more counters on a creature they control, they put the same number and kind of counters on this creature");
+for (const ai of [true, false]) row(`op puts two +1/+1 counters on its Gray Ogre: Bold Plagiarist gets two; my own counters on Hill Giant give none, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Bold Plagiarist', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), bp = H.put('me:Bold Plagiarist'), hg = H.put('me:Hill Giant'), og = H.put('op:Gray Ogre');
+  o.putCounters(og, { '+1/+1': 2 }, { by: o }); H.settle();
+  check('Bold Plagiarist has two +1/+1 counters', ((bp.counters || {})['+1/+1'] || 0) === 2, [bp.counters, H.log(/Plagiarist|counter/i, 6)]);
+  g.putCounters(hg, { '+1/+1': 1 }, { by: g }); H.settle();
+  check('still two after my own counter on Hill Giant', ((bp.counters || {})['+1/+1'] || 0) === 2, [bp.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Serene Sleuth: beginning of combat on your turn, investigate for each goaded creature you control; then each creature you control is no longer goaded");
+for (const ai of [true, false]) row(`Hill Giant and Gray Ogre goaded by op: two Clues, then neither is goaded, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Serene Sleuth', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); H.put('me:Serene Sleuth'); const hg = H.put('me:Hill Giant'), og = H.put('me:Gray Ogre');
+  const clues = () => g.bf.filter(x => x.def.name === 'Clue').length;
+  let c0 = 0; H.turn('me', { main1: () => { g.goad(hg, o); g.goad(og, o); c0 = clues(); } });
+  check('two Clues made', clues() - c0 === 2, [c0, clues(), H.log(/Sleuth|Clue|investigat|goad/i, 8)]);
+  check('neither is goaded any more', !hg.goad && !og.goad, [hg.goad && 1, og.goad && 1]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

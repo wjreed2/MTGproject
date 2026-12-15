@@ -347,6 +347,9 @@ function read(e, a, def, where, ptext, prev) {
   // ── "the same number (and kind | of each kind) of counters" ──
   if (/^the same number of each kind of counter\b/.test(formula)) { rd.form = 'same_counters'; rd.from = 'self'; rd.onto = 'evt'; return rd; }   // Denry Klin: his onto the creature that entered
   if (/^the same number and kind\b/.test(formula) || /\bthe same number and kind of counters\b/.test(t)) { rd.form = 'same_counters'; rd.from = 'evt_bundle'; rd.onto = obj && obj.or_self ? 'self' : 'targets'; return rd; }   // Captain Marvel
+  // "they put the same number and kind of counters on this creature" (Bold Plagiarist): the data keeps only "the same number" as
+  // the amount and no words of its own; the ability's words say the kind and this creature
+  if (/^the same number$/.test(formula) && !t && /\bput the same number and kind of counters on (?:this creature|~)\b/.test(aw)) { rd.form = 'same_counters'; rd.from = 'evt_bundle'; rd.onto = 'self'; return rd; }
   if (/^one of each of those kinds\b/.test(formula) || /\bone of each of those kinds of counters\b/.test(t)) { rd.form = 'same_counters'; rd.from = 'evt_kinds'; rd.onto = 'targets'; return rd; }   // Aragorn
   // ── "another counter of that kind" (a kind already on it) ──
   { const w = t + ' ' + aw;
