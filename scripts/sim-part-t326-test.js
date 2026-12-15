@@ -3529,5 +3529,39 @@ row('person declines: the Riders are sacrificed, no token', () => {
   check('no Survivor', toks('op').length + toks('op2').length === 0);
 });
 
+console.log('Jötun Grunt: Cumulative upkeep—Put two cards from a single graveyard on the bottom of their owner\'s library');
+const grunt = ai => {
+  const H = mk({ me: ['Jötun Grunt', 'Forest', 'Island', 'Lightning Bolt'], op: ['Hill Giant', 'Craw Wurm', 'Gray Ogre'], op2: ['Llanowar Elves'] }, { ai, cards });
+  const g = H.G('me'); const jg = H.put('me:Jötun Grunt');
+  const top = n => { const L = g.you.library; let c = L.find(o => o.def.name === n) || g.you.hand.find(o => o.def.name === n); if (c.zone !== 'library') g.move(c, 'library'); L.splice(L.indexOf(c), 1); L.unshift(c); };
+  return { H, g, jg, top };
+};
+row('AI, age 1: two cards of op\'s graveyard (Craw Wurm, Hill Giant: its creatures, highest first) to the bottom of op\'s library', () => {
+  const { H, g, jg, top } = grunt(true);
+  const [hg, cw, go] = ['op:Hill Giant', 'op:Craw Wurm', 'op:Gray Ogre'].map(n => H.put(n, 'graveyard')); H.put('me:Lightning Bolt', 'graveyard');
+  top('Forest'); H.turn('me', { main2: () => {} });
+  const L = H.G('op').you.library;
+  check('kept, age 1', jg.zone === 'battlefield' && (jg.counters || {}).age === 1, [jg.zone, jg.counters]);
+  check('Craw Wurm and Hill Giant at the bottom of op\'s library', cw.zone === 'library' && hg.zone === 'library' && L.slice(-2).includes(cw) && L.slice(-2).includes(hg), [cw.zone, hg.zone]);
+  check('Gray Ogre stays in the graveyard', go.zone === 'graveyard', go.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('AI, age 2 with only one graveyard of two cards: can\'t pay twice, sacrificed', () => {
+  const { H, g, jg, top } = grunt(true);
+  g.addCounter(jg, 'age', 1); H.put('op:Hill Giant', 'graveyard'); H.put('op:Craw Wurm', 'graveyard');
+  top('Forest'); H.turn('me', { main2: () => {} });
+  check('sacrificed', jg.zone === 'graveyard', jg.zone);
+});
+row('person pays and picks its own Lightning Bolt and Island: to the bottom of its library', () => {
+  const { H, g, jg, top } = grunt(false);
+  H.put('op:Hill Giant', 'graveyard'); H.put('op:Craw Wurm', 'graveyard');
+  const lb = H.put('me:Lightning Bolt', 'graveyard'), is = H.put('me:Island', 'graveyard');
+  H.ans.unless = true; H.ans.gy_cards = ['Lightning Bolt', 'Island'];
+  top('Forest'); H.turn('me', { main2: () => {} });
+  check('kept', jg.zone === 'battlefield', jg.zone);
+  check('Lightning Bolt and Island at the bottom of the person\'s library', lb.zone === 'library' && is.zone === 'library' && g.you.library.slice(-2).includes(lb), [lb.zone, is.zone]);
+  check('asked for the cards', H.asked.some(q => /from a single graveyard/.test(q)), H.asked);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

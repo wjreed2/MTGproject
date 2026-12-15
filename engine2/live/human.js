@@ -696,6 +696,12 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'tap', text: `${label}: tap ${n === 1 ? 'which creature' : n + ' creatures'}?`, cands, min: n, max: n, dflt: cands.slice(0, n), source: obj });
     },
     /** A cost "Return a blue creature you control to its owner's hand" (splice): which. */
+    /** T326: "Put two cards from a single graveyard on the bottom of their owner's library" (Jötun Grunt): which cards, all of one graveyard. */
+    chooseGraveyardCards(g, piles, n, ctx) {
+      const dflt = ai.chooseGraveyardCards(g, piles, n, ctx), cands = piles.flat();
+      const picks = D.choose({ what: 'gy_cards', text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}choose ${n} cards from a single graveyard`, cands, min: n, max: n, dflt, suggest: false }) || [];
+      return picks.length === n && piles.some(gy => picks.every(o => gy.includes(o))) ? picks : dflt;
+    },
     /** T326: a cost "Exile a land you control" (Lunar Hatchling's escape): which of the person's permanents is exiled. */
     chooseExileCost(g, cands, n, obj, label) {
       if (forced(cands, n)) return cands.slice(0, n);

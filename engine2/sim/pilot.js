@@ -1829,6 +1829,14 @@ function makePilot(options) {
     chooseUnlessDamage(g, ctx, w) { return false; },
     /** "Return three creatures you control to their owner's hand" (Dust Elemental): the ones a sacrifice would give up first. */
     chooseReturnOwn(g, cands, n, src) { return this.chooseSacrifice(g, cands, n, src); },
+    // T326 (Jötun Grunt's cumulative upkeep): n cards from one graveyard: an opponent's fullest one, its creature cards and
+    // highest mana values first (what they could get back); its own only when no opponent's has enough
+    chooseGraveyardCards(g, piles, n) {
+      const theirs = piles.filter(gy => gy !== g.you.graveyard).sort((a, b) => b.length - a.length);
+      const gy = theirs[0] || piles[0]; if (!gy) return [];
+      const own = gy === g.you.graveyard, val = o => (o.def.isCreature ? 10 : 0) + (o.def.mv || 0);
+      return gy.slice().sort((a, b) => own ? val(a) - val(b) : val(b) - val(a)).slice(0, n);
+    },
     chooseExileCost(g, cands, n, src) { return this.chooseSacrifice(g, cands, n, src); },   // T326: "Exile a land you control" as a cost: the one it would sacrifice
     chooseSacrifice(g, cands, n, src) {
       // A creature grown with counters (an Army, a +1/+1 engine) is worth its counters; a decayed token is the cheapest

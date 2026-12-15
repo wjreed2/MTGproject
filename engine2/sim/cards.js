@@ -1599,6 +1599,20 @@ function keywordTriggers(def) {
           else for (let i = 0; i < n; i++) require('./filter').flipCoins(g, {}, s);
           return;
         }
+        if (rc.act === 'gy_bottom') {   // T326 (Jötun Grunt): each payment, rc.num cards from a single graveyard to the bottom of their owner's library
+          const gys = () => (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).map(h => h.you.graveyard).filter(gy => gy.length >= rc.num);
+          if (gys().reduce((k, gy) => k + Math.floor(gy.length / rc.num), 0) < n) return unpaid();
+          const yes = P ? P.chooseUnless(g, ctx1, { words: `put ${rc.num} cards from a single graveyard on the bottom of their owner's library, ${n} time${n > 1 ? 's' : ''}`, text: '' }) : n <= 3;
+          if (!yes) return unpaid();
+          for (let i = 0; i < n; i++) {
+            const piles = gys(); if (!piles.length) break;
+            let pick = (g.pilot.chooseGraveyardCards ? g.pilot.chooseGraveyardCards(g, piles, rc.num, ctx1) : null) || [];
+            if (!(pick.length === rc.num && piles.some(gy => pick.every(o => gy.includes(o))))) pick = piles[0].slice(0, rc.num);
+            for (const o of pick) { const h = o.home || g; h.move(o, 'library', { bottom: true }); }
+            g.note(`    puts ${pick.map(o => o.def.name).join(', ')} on the bottom of their owner's library (cumulative upkeep)`);
+          }
+          return;
+        }
         if (rc.act === 'opp_token') {   // T326 (Varchild's War-Riders): each payment, an opponent of your choice creates the token
           const tk = rc.token, say = `${tk.pt} ${tk.name}`;
           const yes = g.livingOpps().length && (P ? P.chooseUnless(g, ctx1, { words: `have an opponent create a ${say} creature token, ${n} time${n > 1 ? 's' : ''}`, text: '' }) : n <= 3);
