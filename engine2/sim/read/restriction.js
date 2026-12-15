@@ -1737,6 +1737,8 @@ function otherCard(r, def) {
   if (/using its toughness rather than its power$/.test(t) && rdr(def).crewByToughness) return { form: 'by', by: 'printed' };
   // T215: "<Name> isn't legendary if it's a token." (Aeve, Progenitor Ooze): notLegendTok, the legend rule (Game#sba 704.5j)
   if (/^~ isn'?t legendary if it'?s a token$/.test(t)) return { form: 'by', by: 'legend_rule' };
+  // T326: 'The "legend rule" doesn't apply to Slivers you control.' filed as other (Sliver Gravemother): rdr noLegendRule (Game#sba 704.5j)
+  if (legendRuleOf(text) && rdr(def).noLegendRule) return { form: 'by', by: 'legend_rule' };
   // T215: "This Equipment can be attached only to …" (O-Naginata, Gate Smasher, Konda's Banner): read/attach.js attachOnly
   if (require('./attach').attachOnlyLine(text, def)) return { form: 'by', by: 'attach' };
   // T215: "This artifact can't be sacrificed." filed as other (Hithlain Rope): read/sacrifice_forced.js def.rdSac (Game#sacrifice)

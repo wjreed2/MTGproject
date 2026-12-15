@@ -3935,5 +3935,18 @@ row("op's Hill Giant and Gray Ogre: both at the Enforcers' controller refused, o
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Sliver Gravemother: the "legend rule" doesn\'t apply to Slivers you control (each Sliver creature card in your graveyard has encore {X})');
+row('two Sliver Gravemothers stay on the battlefield (both Slivers)', () => {
+  const H = mk({ me: ['Sliver Gravemother x2'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Sliver Gravemother'); H.put('me:Sliver Gravemother'); H.settle();
+  check('both Gravemothers stay', g.bf.filter(o => o.def.name === 'Sliver Gravemother').length === 2, g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('control: two Isamarus (legendary, not Slivers) beside a Gravemother: the legend rule keeps one', () => {
+  const H = mk({ me: ['Sliver Gravemother', 'Isamaru, Hound of Konda x2'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Sliver Gravemother'); H.put('me:Isamaru, Hound of Konda'); H.put('me:Isamaru, Hound of Konda'); H.settle();
+  check('one Isamaru left', g.bf.filter(o => o.def.name === 'Isamaru, Hound of Konda').length === 1, g.bf.map(o => o.def.name));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
