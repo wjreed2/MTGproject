@@ -168,6 +168,11 @@ function readAdd(ac, t, def) {
   // tapped this way" (Explosive Singularity): the sac_any path (picks with the cost, Game#sacAnyCands), the picks tapped (601.2h)
   { const ta = /^(?:as an additional cost to cast this spell, )?you may tap any number of untapped (creatures|artifacts) you control\.?$/i.exec(t.trim());
     if (ta && def && (def.statics || []).some(r => (r.a.effects || []).some(e => e && e.op === 'cost_reduction' && /^\s*\{\d+\} less to cast for each (?:creature|artifact) tapped this way\.?$/i.test((e.n && e.n.formula) || (e.text || '').replace(/^this spell costs /i, ''))))) return { kind: 'sac_any', tapAny: true, nonland: false, types: [ta[1].toLowerCase().replace(/s$/, '')] }; }
+  // T246: "As an additional cost to cast this spell, you may blight N / collect evidence N." (Burning Curiosity, Analyze the
+  // Pollen): a keyword action done as it is cast if its controller chooses (Game#cast: obj.addPaid; branch.js 'paid'
+  // what 'additional' reads "if this spell's additional cost was paid" / "if evidence was collected")
+  { const ok = /^(?:as an additional cost to cast this spell, )?you may (blight|collect evidence) (\d+)\.?$/i.exec(t.trim());
+    if (ok) return { kind: 'opt_kw', act: ok[1].toLowerCase() === 'blight' ? 'blight' : 'evidence', n: +ok[2] }; }
   if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
   if (ac.alt && ac.kind === 'pay_mana') return { kind: 'pay_mana' };                            // T27: the mana way of an "or" line (Game#castable plans it)
   const p = plainAdd(ac, t, def);
