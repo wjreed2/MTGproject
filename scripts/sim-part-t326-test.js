@@ -358,5 +358,24 @@ row('Gluttonous Hellkite: X=0, nothing sacrificed, no counters', () => {
   check('Gray Ogre stays; Hellkite 3/3 with no counters', H.bf('me').some(n => /^Gray Ogre/.test(n)) && hk.zone === 'battlefield' && !((hk.counters || {})['+1/+1']), [H.bf('me'), hk.counters]);
 });
 
+console.log('Impact Resonance: X damage divided among any number of target creatures, X the greatest amount one source dealt to one permanent or player this turn');
+for (const ai of [true, false]) row(`after a Lightning Bolt (3) and a 2 to a creature: X is 3, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Impact Resonance'], op: ['Hill Giant', 'Grizzly Bears'], op2: ['Lightning Bolt'] }, { ai, cards });
+  const giant = H.put('op:Hill Giant');
+  H.cast('op2:Lightning Bolt', { aim: 'me', keepTurn: true });   // (an AI seat's Bolt: 3 to me)
+  const T = H.t; check('the turn\'s greatest damage is 3', T.maxDmg && T.maxDmg.n === 3, T.maxDmg);
+  H.put('op:Grizzly Bears');
+  if (!ai) H.ans.damage_targets = ['Hill Giant'];
+  H.cast('me:Impact Resonance', { aim: 'op:Hill Giant', keepTurn: true });
+  check('Hill Giant (3/3) dealt 3 and dies', H.z('op', 'graveyard').includes('Hill Giant'), [H.bf('op'), H.log(/Impact|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Impact Resonance: nothing dealt this turn, X is 0', () => {
+  const H = mk({ me: ['Impact Resonance'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('op:Hill Giant');
+  H.turn('me', { main1: () => H.cast('me:Impact Resonance', { aim: 'op:Hill Giant', keepTurn: true }) });
+  check('Hill Giant survives', H.bf('op').some(n => /^Hill Giant/.test(n)), H.log(/Impact/i, 4));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -291,6 +291,9 @@ function family(s) {
   // ability just rolled (effects.js runList rolls them from the words, ctx.dice)
   if (/^for each different result$/.test(s)) return { what: 'diceDistinct' };
   if (/^the highest life total among all players$/.test(s)) return { what: 'lifeMax' };
+  // T326: "the greatest amount of damage dealt by a source to a permanent or player this turn" (Impact Resonance): the largest one
+  // record of damage this turn (Game#damage records: Table maxDmg)
+  if (/^the greatest amount of damage dealt by a source to a permanent or player this turn$/.test(s)) return { what: 'maxDmgTurn' };
   if (/^the highest life total among (?:your )?opponents$/.test(s)) return { what: 'lifeMax', opp: true };   // T216: Malignus (living opponents only)
   // ("other attacking creatures": T22's reading below, other than the source)
   if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness) among ()attacking creatures$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: 'attacking creatures', attacking: true };

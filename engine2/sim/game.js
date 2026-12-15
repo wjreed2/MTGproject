@@ -4222,6 +4222,9 @@ class Game {
     if (combat && src && !to && pl && src.def && src.def.isLegendary) (pl.game || pl).legCdmgKey = this.table ? this.table.turnId() : this.turnKey;
     // P13b: "a creature that dealt damage to you this turn" (Spear of Heliod): any damage to a player, this turn
     if (src && !to && pl) { const k = this.table ? this.table.turnId() : this.turnKey; if (!src.dmgTo || src.dmgTo.key !== k) src.dmgTo = { key: k, to: new Set() }; src.dmgTo.to.add(pl); }
+    // T326: "the greatest amount of damage dealt by a source to a permanent or player this turn" (Impact Resonance; read/amount.js
+    // maxDmgTurn): each record is one source's damage to one recipient at one time, never added up across the turn
+    { const k = this.table ? this.table.turnId() : this.turnKey; if (!T.maxDmg || T.maxDmg.key !== k) T.maxDmg = { key: k, n: 0 }; if (amount > T.maxDmg.n) T.maxDmg.n = amount; }
     if (T.dmgOpen) T.dmgOpen.push(r); else this.dispatchDamage([r]);
   }
   /** T66: which event a life loss belongs to (603.2c, "whenever one or more opponents lose life" triggers once per event): the
