@@ -306,6 +306,9 @@ function grammar(rd, w) {
   // "then choose an opponent. That player returns a card from their graveyard to their hand" (Skullwinder): the opponent is
   // chosen as it resolves, not targeted
   s = s.replace(/^(?:then )?choose an opponent\. (?=that player )/, () => { rd.chooseOpp = true; return ''; });
+  // "Choose an opponent. Return a creature card from your graveyard to the battlefield, then that player returns …" (Infernal
+  // Offering): your own return; the opponent chosen is the later "that player"'s (classify: rd.chooseOpp there)
+  s = s.replace(/^choose an opponent\. (?=return\b)/, '');
   // "starting with the next opponent in turn order, each opponent chooses a creature card in your graveyard that hasn't been
   // chosen. Return each card chosen this way …" (Rejoin the Fight): the opponents choose, one card each
   { const r = /^(?:then )?starting with the next opponent in turn order, each opponent chooses an? (.+?) in your graveyard that hasn'?t been chosen\. return each card chosen this way (.+)$/.exec(s);
@@ -508,6 +511,7 @@ function classify(e, rd, w, at, def, a) {
   if (rd.obj === 'chosen') { if (f.types || f.sub || e.target && e.target.n_targets) { rd.form = 'pick'; rd.targeted = true; rd.n = (e.target && e.target.n_targets) || null; } else rd.form = 'chosen'; return; }
   if (rd.obj === 'whole_gy') { rd.form = 'shuffle_gy'; rd.to = 'shuffle'; rd.who = rd.who || 'you'; return; }
   if (rd.oppChoose) { rd.form = 'opp_choose'; rd.control = 'you'; return; }
+  if (!rd.chooseOpp && rd.who === 'that_player' && /\bchoose an opponent\. return [^."]*, then that player returns\b/.test(at || '')) rd.chooseOpp = true;   // (Infernal Offering)
   if (rd.chooseOpp && rd.who === 'that_player') { rd.form = 'opp_own'; rd.from = 'own'; return; }
   // Mimic Vat: "return each other card exiled with this artifact to its owner's graveyard"
   if (rd.obj === 'exiled' && rd.to === 'graveyard') { rd.form = 'exiled_other'; return; }

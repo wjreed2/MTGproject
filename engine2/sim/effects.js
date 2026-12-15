@@ -10264,16 +10264,15 @@ function gyReturn(g, e, ctx) {
       // Skullwinder: "then choose an opponent. That player returns a card from their graveyard to their hand" (chosen, not
       // targeted; that player picks the card)
       if (ctx.announcing) return false;
-      const opps = g.table ? g.livingOpps() : [];   // "choose an opponent": the controller chooses (not a target, 115.1)
-      const p = opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, cardName(ctx)) || opps[0] : opps[0], h = p && p.game;
+      // "choose an opponent": the controller chooses (not a target, 115.1); each "choose an opponent" in the text its own choice
+      const p = g.table ? chooseOppNow(g, e, ctx) : null, h = p && p.game;
       if (!h) return false;
-      g.note(`    ${cardName(ctx)}: chooses ${h.name}`);
       const f = e.target && e.target.object, cands = h.you.graveyard.filter(o => !o.isToken && (!f || F.matches(h, Object.assign({}, f, { zone: null, controller: null }), o, ctx.src)));
       if (!cands.length) return false;
       const c = (h.pilot.chooseCards(h, cands, 1, 'hand') || [])[0] || cands[0];
       const q = putBack(g, c, h, Object.assign({}, rd, { control: 'owner' }), ctx);
       ctx.last = q ? [q] : [];
-      if (q) g.note(`    ${h.name} returns ${c.def.name} to their hand`);
+      if (q) g.note(`    ${h.name} returns ${c.def.name} to ${rd.to === 'battlefield' ? 'the battlefield' : 'their hand'}`);
       return !!q;
     }
     case 'exiled_other': {

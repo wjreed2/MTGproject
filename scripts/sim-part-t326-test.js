@@ -509,5 +509,19 @@ for (const ai of [true, false]) row(`a creature connives: the sixth plan counter
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Infernal Offering: choose an opponent, you and that player each sacrifice a creature, each who did draws two; choose an opponent, you return a creature card, then that player returns one (under their own control)");
+for (const ai of [true, false]) row(`both halves; the opponent's creature comes back under the opponent's control, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Infernal Offering', 'Grizzly Bears', 'Gray Ogre', 'Island', 'Forest'], op: ['Grizzly Bears', 'Hill Giant', 'Island', 'Forest'], op2: [] }, { ai, cards });
+  H.put('me:Grizzly Bears'); H.put('me:Gray Ogre', 'graveyard'); H.put('op:Grizzly Bears'); H.put('op:Hill Giant', 'graveyard');
+  const g = H.G('me'), o = H.G('op'), h0 = g.you.hand.length, oh0 = o.you.hand.length;
+  if (!ai) { H.ans.sacrifice = 'Grizzly Bears'; H.ans.cards = 'Gray Ogre'; }
+  H.cast('me:Infernal Offering');
+  const mine = H.bf('me'), theirs = H.bf('op');
+  check('I return a creature card', mine.some(n => /^(Gray Ogre|Grizzly Bears)/.test(n)), [mine, H.log(/Infernal|returns|sacrific/i, 10)]);
+  check("the opponent's return is on the opponent's battlefield, not mine", theirs.some(n => /^(Hill Giant|Grizzly Bears)/.test(n)) && !mine.some(n => /^Hill Giant/.test(n)), [mine, theirs, H.log(/Infernal|returns|chooses/i, 10)]);
+  check('each player who sacrificed drew two', o.you.hand.length === oh0 + 2 && g.you.hand.length >= h0 - 1 + 2 - 0, [h0, g.you.hand.length, oh0, o.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
