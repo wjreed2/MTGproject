@@ -47,6 +47,7 @@
 //   owner    the permission is the exiled card's owner's ("its owner may play it"); costMore {N} more (costMoreOpp: only
 //            when an opponent of the source's controller casts it)
 //   ifDid    the permission followed "If you do" (the exile before it found the card)
+//   ifDidnt  "If you don't, you may play that card" (T326 Spark of Creativity): only when the step before was declined
 //   many / kinds (gy_one_turn) any number this turn, of these types or subtypes; colors (permit) only spells of these colours
 //   lifeCost "pay life equal to its mana value rather than paying its mana cost"
 //   unread   the words when they are not understood
@@ -205,6 +206,9 @@ function classify(e, rd, w, at, def, a) {
   { const rider = /\.\s*if you cast a spell this way, (?:mana of any type can be spent|you may spend mana as though it were mana of any (?:colou?r|type)) to cast (?:it|that spell)$/;
     if (rider.test(w)) { w = w.replace(rider, ''); rd.words = w; rd.anyMana = true; } }
   if (/^if you do, (?:until [^,]+, )?you may (?:play|cast) (?:that card|it|those cards|them)\b/.test(w)) { w = w.replace(/^if you do, /, ''); rd.words = w; rd.ifDid = true; }
+  // T326: "You may have ~ deal damage to that creature …. If you don't, you may play that card until end of turn." (Spark of
+  // Creativity): the permission only when the step before was declined (effects.js ctx.prevDid)
+  if (/^if you don'?t, (?:until [^,]+, )?you may (?:play|cast) (?:that card|it|those cards|them)\b/.test(w)) { w = w.replace(/^if you don'?t, /, ''); rd.words = w; rd.ifDidnt = true; }
   w = w.replace(/^(you may )play lands and cast spells from among (?:the exiled cards|them|those (?:exiled )?cards)\b/, '$1play those cards');
   // the second half of a blink: "[then] return it to the battlefield [tapped] under its owner's control [at the beginning of
   // the next end step]" (the reanimate op does it, from the cards the exile before it took)

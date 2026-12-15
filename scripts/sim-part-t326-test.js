@@ -5486,5 +5486,17 @@ for (const d of [2, 1]) row('Niko Aris (cast with X=1: one Shard) −1 at a tapp
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const yes of [true, false]) row('Spark of Creativity exiles Craw Wurm, at Hill Giant: ' + (yes ? '6 damage, and no permission to play the Wurm' : 'declined: no damage, the Wurm playable this turn'), () => {
+  const H = mk({ me: ['Spark of Creativity', 'Craw Wurm'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'); H.settle(); const g = H.G('me');
+  const L = g.you.library, cw = L.find(o => o.def.name === 'Craw Wurm'); L.splice(L.indexOf(cw), 1); L.unshift(cw);
+  const cm = g.pilot.chooseMay; g.pilot.chooseMay = function (h, ctx, t) { if (/deal damage|have spark/i.test(String(t || ''))) return yes; return cm.apply(this, arguments); };
+  H.cast('me:Spark of Creativity', { aim: 'op:Hill Giant', pool: ['R'] }); H.settle();
+  check('Craw Wurm exiled', cw.zone === 'exile', cw.zone);
+  check(yes ? 'Hill Giant dies' : 'Hill Giant lives', (hg.zone === 'graveyard') === yes, hg.zone);
+  check(yes ? 'no play permission' : 'may play Craw Wurm', (H.log(/may play Craw Wurm this turn/).length === 1) === !yes, H.log(/may play/, 1));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
