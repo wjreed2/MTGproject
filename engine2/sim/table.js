@@ -641,7 +641,26 @@ class Table {
   costBanWhy(g, what, mana) {
     for (const { l, o } of this.locksOn(g)) {
       if (l.kind !== 'no_pay' || (mana && l.nonmana) || !(what === 'life' ? l.life : l.sac)) continue;
-      return `${o.def.name}: players can't ${what === 'life' ? 'pay life' : 'sacrifice creatures'} to cast spells or activate abilities${l.nonmana ? " that aren't mana abilities" : ''}`;
+      return `${o.def.name}: players can't ${what === 'life' ? 'pay life' : l.sacKind === 'nonland' ? 'sacrifice nonland permanents' : 'sacrifice creatures'} to cast spells or activate abilities${l.nonmana ? " that aren't mana abilities" : ''}`;
+    }
+    return null;
+  }
+  /** P54b / T326: why permanent `x` may not be sacrificed to pay a cost (a creature: Karn's Sylex; a nonland permanent: Yasharn), or null. */
+  sacBanWhy(g, x, mana) {
+    for (const { l, o } of this.locksOn(g)) {
+      if (l.kind !== 'no_pay' || !l.sac || (mana && l.nonmana)) continue;
+      if (!(l.sacKind === 'nonland' ? !g.isLandObj(x) : g.isCreature(x))) continue;
+      return `${o.def.name}: players can't ${l.sacKind === 'nonland' ? 'sacrifice nonland permanents' : 'sacrifice creatures'} to cast spells or activate abilities${l.nonmana ? " that aren't mana abilities" : ''}`;
+    }
+    return null;
+  }
+  /** The same for a cost that sacrifices one of `types` (a nonland lock: any type but land; a creature lock: creature), or null. */
+  sacTypesBanWhy(g, types, mana) {
+    for (const { l, o } of this.locksOn(g)) {
+      if (l.kind !== 'no_pay' || !l.sac || (mana && l.nonmana)) continue;
+      const ts = types || [];
+      if (!(l.sacKind === 'nonland' ? ts.length > 0 && ts.every(t => t !== 'land' && t !== 'permanent') : ts.includes('creature'))) continue;   // (a cost a land may pay is not banned)
+      return this.costBanWhy(g, 'sac', mana);
     }
     return null;
   }

@@ -248,7 +248,8 @@ const LOCKS = [
   [/your opponents can'?t search libraries|your opponents control can'?t cause their controller to search/i, () => ({ kind: 'no_search' })],
   // P54b: "Players can't pay life [or sacrifice creatures] to cast spells or [to] activate abilities [that aren't mana abilities]"
   // (Karn's Sylex, Angel of Jubilation): the cost can't be paid (Table#costBanWhy, Game#castable / activatable).
-  [/players can'?t pay life (or sacrifice creatures )?to cast spells or (?:to )?activate abilities( that aren'?t mana abilities)?/i, m => ({ kind: 'no_pay', all: true, life: true, sac: !!m[1], nonmana: !!m[2] })],
+  // (T326: "or sacrifice nonland permanents", Yasharn: sacKind 'nonland'; Table#sacBanWhy)
+  [/players can'?t pay life (or sacrifice (creatures|nonland permanents) )?to cast spells or (?:to )?activate abilities( that aren'?t mana abilities)?/i, m => Object.assign({ kind: 'no_pay', all: true, life: true, sac: !!m[1], nonmana: !!m[3] }, m[2] === 'nonland permanents' ? { sacKind: 'nonland' } : {})],
   // P54d: "Players can't play lands." (Worms of the Earth, Territorial Dispute), "You can't play lands." (Aggressive Mining):
   // Game#landBanWhy (no land play; the person is refused with the card's name).
   [/(?:^|\n|\. )players can'?t play lands\.?(?:$|\n)/i, () => ({ kind: 'no_land', all: true })],

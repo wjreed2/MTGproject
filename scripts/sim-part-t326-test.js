@@ -5250,5 +5250,18 @@ row("Public Enemy on op's Gray Ogre: every other player's creatures attack op ea
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const yas of [true, false]) row('Yasharn ' + (yas ? 'out' : 'not out') + ": op " + (yas ? "can't" : 'can') + " sacrifice a nonland permanent to pay a cost (Mind Stone's draw, High Market, Village Rites); Evolving Wilds (a land) is always fine", () => {
+  const H = mk({ me: ['Yasharn, Implacable Earth'], op: ['Mind Stone', 'High Market', 'Evolving Wilds', 'Grizzly Bears', 'Village Rites', 'Swamp', 'Swamp', 'Swamp'], op2: [] }, { ai: true, cards });
+  if (yas) H.put('me:Yasharn, Implacable Earth');
+  for (const n of ['Mind Stone', 'High Market', 'Evolving Wilds', 'Grizzly Bears', 'Swamp', 'Swamp', 'Swamp']) H.put('op:' + n).sick = false; H.settle();
+  const g = H.G('op'), o = n => g.bf.find(x => x.def.name === n), act = n => !!g.activatable(o(n), o(n).def.activated[0]);
+  const vr = g.you.library.find(x => x.def.name === 'Village Rites'); g.you.library.splice(g.you.library.indexOf(vr), 1); vr.zone = 'hand'; g.you.hand.push(vr);
+  g.table.active = g; g.phase = 'main1';
+  const got = [act('Mind Stone'), act('High Market'), !!g.castable(vr, 'hand'), act('Evolving Wilds')].join();
+  check(yas ? 'false,false,false,true' : 'true,true,true,true', got === (yas ? 'false,false,false,true' : 'true,true,true,true'), got);
+  if (yas) check('the reason names Yasharn', /Yasharn, Implacable Earth: players can't sacrifice nonland permanents/.test(g.table.sacBanWhy(g, o('Mind Stone')) || ''), g.table.sacBanWhy(g, o('Mind Stone')));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

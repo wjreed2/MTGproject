@@ -6351,7 +6351,7 @@ class Game {
       if (ard.pay === 'none' || ard.pay === 'group') continue;
       const n = ard.half ? addlHalf(this, ard, obj) : ard.n || ac.n || 1;
       if (ard.pay === 'sacrifice' && ard.half) { if (n === 0) continue; }   // T214: nothing to sacrifice: half of none
-      if (ard.pay === 'sacrifice') { if (F.select(this, ac.what || {}, obj).filter(o => o !== obj && !(this.table && this.isCreature(o) && this.table.costBanWhy(this, 'sac'))).length < n) return null; }   // P54b: Angel of Jubilation
+      if (ard.pay === 'sacrifice') { if (F.select(this, ac.what || {}, obj).filter(o => o !== obj && !(this.table && this.table.sacBanWhy(this, o))).length < n) return null; }   // P54b: Angel of Jubilation
       else if (ard.pay === 'exile_gy') { if (this.gyCostCands(ard, obj).length < n) return null; }
       else if (ard.pay === 'return_hand') { if (this.returnCostCands(ard, obj).length < n) return null; }
       else if (ard.pay === 'discard') { if (this.you.hand.filter(o => o !== obj && addlDiscardOk(ard, o)).length < n) return null; }   // (T214: "discard a land card": ard.only)
@@ -6869,7 +6869,7 @@ class Game {
   /** T108: what may be sacrificed for a gyextra "sacrificing an artifact or creature" part. */
   gyExtraSacCands(p, obj) {
     return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o)
-      && !(this.table && this.isCreature(o) && this.table.costBanWhy(this, 'sac')));
+      && !(this.table && this.table.sacBanWhy(this, o)));
   }
   /** T108: pay the gyextra costs as the spell is cast (601.2h); the controller chooses (the person is asked by the twins). */
   payGyExtra(obj, given) {
@@ -6901,7 +6901,7 @@ class Game {
     if (rd.verb === 'exile_gy') return this.gyCostCands(rd, obj);
     const fits = o => o !== obj && o.zone === 'battlefield' && (!rd.types || rd.types.some(t => (t === 'creature' ? this.isCreature(o) : o.def.types.has(t)))) && (!rd.sub || F.hasSub(this, o, rd.sub));
     if (rd.verb === 'return') return this.bf.filter(fits);
-    if (rd.verb === 'sacrifice') return this.bf.filter(o => fits(o) && !(this.table && this.isCreature(o) && this.table.costBanWhy(this, 'sac')));
+    if (rd.verb === 'sacrifice') return this.bf.filter(o => fits(o) && !(this.table && this.table.sacBanWhy(this, o)));
     return [];
   }
   /** T135: X chosen as the spell is cast (601.2b: by its controller; the person is asked), then that many paid (601.2h). */
@@ -6934,7 +6934,7 @@ class Game {
   /** Can one simple additional cost (sacrifice, discard, pay life, tap) be paid for `obj`? */
   addlPayable(ac, obj) {
     const n = ac.n || 1;
-    if (ac.kind === 'sacrifice') return F.select(this, ac.what || {}, obj).filter(o => o !== obj && !(this.table && this.isCreature(o) && this.table.costBanWhy(this, 'sac'))).length >= n;   // P54b: Angel of Jubilation
+    if (ac.kind === 'sacrifice') return F.select(this, ac.what || {}, obj).filter(o => o !== obj && !(this.table && this.table.sacBanWhy(this, o))).length >= n;   // P54b: Angel of Jubilation
     if (ac.kind === 'discard') return this.you.hand.filter(o => o !== obj).length >= n;
     if (ac.kind === 'pay_life') return this.you.life > n && !this.lifeFrozen() && !(this.table && this.table.costBanWhy(this, 'life'));
     if (ac.kind === 'tap_untapped') return this.tapCostPicks(ac, obj).length >= n;
@@ -7752,7 +7752,7 @@ class Game {
     const rd = RC.additional(ac, d);
     if (rd.exileHand) return this.you.hand.filter(o => o !== obj && (o.def.colors || []).includes(rd.colour));   // T187 (the March cycle)
     if (rd.tapAny) return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && !o.tapped && (o.home || this) === this && rd.types.some(t => (t === 'creature' ? this.isCreature(o) : o.def.types.has(t))));   // T214 (Explosive Singularity)
-    return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && (!rd.nonland || !this.isLandObj(o)) && (!rd.types || rd.types.some(t => (t === 'creature' ? this.isCreature(o) : o.def.types.has(t)))) && !(this.table && this.isCreature(o) && this.table.costBanWhy(this, 'sac')));
+    return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && (!rd.nonland || !this.isLandObj(o)) && (!rd.types || rd.types.some(t => (t === 'creature' ? this.isCreature(o) : o.def.types.has(t)))) && !(this.table && this.table.sacBanWhy(this, o)));
   }
   sacAnyPicks(obj, mode) {
     const cands = this.sacAnyCands(obj);
@@ -7900,8 +7900,8 @@ class Game {
   costBan(obj, a, c, rd) {
     const T = this.table; if (!T) return null; const mana = isManaAbility(a);
     if (c.life && T.costBanWhy(this, 'life', mana)) return T.costBanWhy(this, 'life', mana);
-    const sacC = c.sacrifice && (((rd && rd.sacSelf) && this.isCreature(obj)) || ((c.sacrifice.types || []).includes('creature')));
-    if (sacC && T.costBanWhy(this, 'sac', mana)) return T.costBanWhy(this, 'sac', mana);
+    // (T326: the permanent itself for "Sacrifice this …", else the kinds the cost names: Table#sacBanWhy / sacTypesBanWhy)
+    if (c.sacrifice) { const w = rd && rd.sacSelf ? T.sacBanWhy(this, obj, mana) : T.sacTypesBanWhy(this, c.sacrifice.types || [], mana); if (w) return w; }
     return null;
   }
   /** Can this ability be activated now? Returns { plan, x } or null. Every cost and timing word is read in read/activated.js (rd). */
