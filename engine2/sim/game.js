@@ -1172,6 +1172,18 @@ class Game {
       const h = this.table.games.find(x => x !== this && (x.you[from] || []).includes(obj));
       if (h) { const p = this.borrow(h, obj, 'quiet'); return p ? this.move(p, to, opts) : false; }
     }
+    // T344: "Xantcha enters under the control of an opponent of your choice" (read/replacement.js enterUnderOpp): the player putting
+    // it onto the battlefield chooses one of their opponents as it would enter (the person is asked: chooseNamedOpp); it enters on
+    // that player's battlefield as its owner's card (Game#borrow's stand-in, which goes home to its owner's zones when it leaves)
+    if (to === 'battlefield' && from !== 'battlefield' && this.table && obj.def && obj.def.rdReps && obj.def.rdReps.enterUnderOpp && !obj.stolen && !opts.underOpp) {
+      const opps = this.livingOpps().filter(p => p.game && !p.game.eliminated);
+      if (opps.length) {
+        const p = (this.pilot.chooseNamedOpp ? this.pilot.chooseNamedOpp(this, opps, obj.def.name + ' enters under the control of') : null) || opps[0], h = opps.includes(p) ? p.game : opps[0].game;
+        this.note(`    ${obj.def.name} enters under ${h.name}'s control (${this.name}'s choice)`);
+        const n = h.borrow(this, obj, 'quiet'); if (!n) return false;
+        return h.move(n, 'battlefield', Object.assign({}, opts, { underOpp: true }));
+      }
+    }
     if (obj.discardKey) obj.discardKey = null;   // K6b: a new object (400.7); Game#discard stamps it again
     if (to === 'exile' && from === 'battlefield' && this.table && this.trigTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be exiled (a triggered ability you control)`); return false; }   // T36 (The Master, Multiplied)
     if (obj.uncounterable && from === 'stack' && to !== 'stack') obj.uncounterable = false;   // T23: a spell's "can't be countered" ends with the spell (400.7)

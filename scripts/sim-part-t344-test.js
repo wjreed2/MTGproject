@@ -146,5 +146,38 @@ row('A Killer Among Us: a token that is not attacking can\'t be the target', () 
   check('Killer: no attacking token: not activatable, or nothing happens', r === null || !((mf.counters || {})['+1/+1'] > 0), [r, mf.counters]);
 });
 
+// ── Using other players' cards ─────────────────────────────────────────────────────────────────────────────────────────
+console.log('Xantcha, Sleeper Agent: "enters under the control of an opponent of your choice" (read/replacement.js enter_under_opp, Game#move); must attack, not its owner; any player may activate (read/any_activate.js)');
+row('Xantcha (person casts): asked which opponent; enters under op2\'s control as your card (WHO: op2 controls, op does not)', () => {
+  const H = mk({ me: ['Xantcha, Sleeper Agent'], op: [], op2: [] }, { cards });
+  H.ans.targets = 'player:' + H.G('op2').seat;
+  H.cast('me:Xantcha, Sleeper Agent');
+  check('Xantcha: the person was asked for an opponent (op or op2, never themselves)', H.asked.some(q => /Xantcha, Sleeper Agent enters under the control of: choose an opponent \[?\{?op \| op2/.test(q)), H.asked);
+  const X = H.ref('op2:Xantcha, Sleeper Agent').o;
+  check('Xantcha: on op2\'s battlefield, not yours nor op\'s', !!X && !H.bf('me').length && !H.bf('op').length, [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('Xantcha: still your card (its owner)', !!X && X.stolen && X.stolen.from === H.G('me'), X && X.stolen && X.stolen.from && X.stolen.from.name);
+  check('Xantcha: no gaps', H.skips().length === 0, H.skips());
+  // must attack each combat, never its owner: op2's turn, it attacks op
+  X.sick = false; const me0 = H.G('me').you.life, op0 = H.G('op').you.life;
+  H.turn('op2', {});
+  check('Xantcha: attacked on op2\'s turn, the player who is not its owner (op lost 5)', H.G('op').you.life === op0 - 5 && H.G('me').you.life === me0, H.life());
+  // any player may activate: you (its owner) pay {3}: op2 (its controller) loses 2, you draw
+  const g = H.G('me'), rec = X.def.activated[0]; H.t.active = g; g.phase = 'main1'; g.you.pool.push('C', 'C', 'C');
+  const hand0 = g.you.hand.length, op20 = H.G('op2').you.life, me1 = g.you.life;
+  const info = g.activatable(X, rec);
+  check('Xantcha: activatable by you', !!info);
+  if (info) { g.activate(X, rec, info); H.settle(); }
+  check('Xantcha: its controller op2 lost 2; you drew 1 and lost nothing', H.G('op2').you.life === op20 - 2 && g.you.hand.length === hand0 + 1 && g.you.life === me1, [H.life(), hand0, g.you.hand.length]);
+});
+row('Xantcha (AI seat op casts): it enters under one of op\'s opponents; dies: goes to op\'s graveyard (its owner)', () => {
+  const H = mk({ me: [], op: ['Xantcha, Sleeper Agent'], op2: [] }, { cards, ai: true });
+  H.cast('op:Xantcha, Sleeper Agent');
+  const where = ['me', 'op', 'op2'].find(s => H.bf(s).includes('Xantcha, Sleeper Agent'));
+  check('Xantcha (AI): under an opponent of op', where === 'me' || where === 'op2', where);
+  const X = H.ref(where + ':Xantcha, Sleeper Agent').o; H.G(where).move(X, 'graveyard'); H.settle();
+  check('Xantcha (AI): dies into its owner\'s (op\'s) graveyard', H.z('op', 'graveyard').includes('Xantcha, Sleeper Agent'), [H.z('op', 'graveyard'), H.z(where, 'graveyard')]);
+  check('Xantcha (AI): no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
