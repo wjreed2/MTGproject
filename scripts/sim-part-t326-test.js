@@ -2003,5 +2003,23 @@ for (const ai of [true, false]) row(`draws Hill Giant, Craw Wurm, Ornithopter; t
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Runic Repetition: return target exiled card with flashback you own to your hand");
+for (const ai of [true, false]) row(`Think Twice (flashback) and Hill Giant in my exile, op's Think Twice in op's: mine comes back, nothing else offered, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Runic Repetition', 'Think Twice', 'Hill Giant'], op: ['Think Twice'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); const tt = H.put('me:Think Twice', 'exile'), hg = H.put('me:Hill Giant', 'exile'), ot = H.put('op:Think Twice', 'exile'); H.settle();
+  if (!ai) H.ans.hand = ['Think Twice'];
+  H.cast('me:Runic Repetition');
+  check('my Think Twice in hand', tt.zone === 'hand', [tt.zone, H.log(/Runic|exile|return/i, 4), H.asked]);
+  check('Hill Giant and op\'s Think Twice stay', hg.zone === 'exile' && ot.zone === 'exile');
+  if (!ai) check('only my flashback card offered', !H.asked.some(a => /Hill Giant/.test(a)) , H.asked);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row(`nothing with flashback in exile: it can't be cast (no target)`, () => {
+  const H = mk({ me: ['Runic Repetition', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Hill Giant', 'exile'); H.settle();
+  const r = H.cast('me:Runic Repetition');
+  check('not cast', !r || r.zone === 'hand', r && r.zone);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

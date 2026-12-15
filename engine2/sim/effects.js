@@ -2755,6 +2755,15 @@ const OPS = {
       g.note(`    ${o.def.name} goes from the command zone to ${g.name}'s hand`); g.move(o, 'hand', { commanderChoice: true });
       return o.zone === 'hand';
     }
+    // T326 (Runic Repetition, read/bounce.js exile_target): a face-up card you own in exile [with the keyword], the target
+    if (rd.form === 'exile_target') {
+      const fits = o => o.zone === 'exile' && !o.faceDown && g.you.exile.includes(o) && (!rd.kw || !!(o.def.keywords && o.def.keywords.has && o.def.keywords.has(rd.kw)));
+      const [c] = chosen(g, e, ctx, () => { const cands = g.you.exile.filter(fits); if (!cands.length) return []; const pick = g.isHuman && g.pilot.chooseCards ? g.pilot.chooseCards(g, cands, 1, 'hand') : cands.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0)); return [].concat(pick || []).filter(o => cands.includes(o)).slice(0, 1); });
+      if (ctx.announcing) return !!c;
+      if (!c || !fits(c)) return false;
+      g.move(c, 'hand'); g.note(`    ${c.def.name} returns from exile to ${g.name}'s hand`);
+      return c.zone === 'hand';
+    }
     // "Put all cards exiled with this enchantment into their owners' hands" (Connecting the Dots, Bomat Courier, Kyren Archive):
     // what its own exile marked (exiledWith), wherever the source is now (it was sacrificed as a cost); each to its owner's hand.
     if (rd.form === 'exiled_with' || rd.form === 'exiled') {

@@ -6063,6 +6063,11 @@ class Game {
           && /\btarget\b/i.test(String(e.text || '')) && !/\bX\b|\bspells?\b|\babilit|\bplayer|\bopponent\b|\bgraveyard|\bor\b|\bany target\b/i.test(String(e.text || '') + ' ' + String(e.target.object.text || '')));
         if (plain.length && !this.targetsAvailable(plain, obj)) return null;
       }
+      // T326 (Runic Repetition, read/bounce.js exile_target): a face-up card of its controller's in exile to target (601.2c)
+      if (r && obj.def && !obj.def.isPermanent && !obj.def.isLand) {
+        const ex = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'bounce' && !e.condition && e.rd && e.rd.form === 'exile_target');
+        if (ex.length && !ex.every(e => this.you.exile.some(o => !o.faceDown && (!e.rd.kw || !!(o.def.keywords && o.def.keywords.has && o.def.keywords.has(e.rd.kw)))))) return null;
+      }
       return r;
     } finally { this._inCastable = false; this._reserve = null; }
   }

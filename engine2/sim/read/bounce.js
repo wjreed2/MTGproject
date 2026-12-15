@@ -14,6 +14,7 @@
 //          'by'          another part's code does it (`by`: 'play_from_zone' = Hellkite Courser's return, its backEnd)
 //          'beheld'      "return the exiled card to its owner's hand" (Champions of the Perfect: the card it exiled)
 //          'exiled'      "return the exiled card(s) to their owner's hand" (what this ability's exile just took: ctx.exiled)
+//          'exile_target' "return target exiled card [with <keyword>] you own to your hand" (Runic Repetition)
 //          'pick'        "put N of them / one of them / that card / it into your hand" from cards just looked at or
 //                        revealed (ctx.revealed): `n` ('rest' = all that are left), `anaphor`
 //          'later'       the event's object or what came back, later (603.7 delayed trigger): `when` 'end' | 'combat',
@@ -64,6 +65,10 @@ function classify(e, rd, w0, at, a, def) {
   if (/^for each opponent, (?=return up to one target [a-z ]+? that player controls to its owner'?s hand$)/.test(w) && a && (a.effects || []).some(x => x && x.op === 'repeat_for_each' && (x.sub || []).includes(e) && /^for each opponent,/i.test(String(x.text || '').trim()))) w = w.replace(/^for each opponent, /, '');
   // T226: "exile that card instead of putting it into your graveyard as it resolves. If you do, return it to your hand at the
   // beginning of the next end step" (Feather): the exile's 'stack_instead' does both (effects.js runList: featherBack, skipNext)
+  // T326: "Return target exiled card with flashback you own to your hand." (Runic Repetition): a card in exile, targeted (effects.js
+  // bounce exile_target: kw, a card you own, face up)
+  { const m = /^return target exiled card(?: with ([a-z]+))? you own to your hand$/.exec(w);
+    if (m && e.zone_from === 'exile') return set('exile_target', { kw: m[1] || null, targets: true }); }
   if (/^(?:if you do, )?return it to your hand at the beginning of the next end step$/.test(w) && /\bexile that card instead of putting it into your graveyard as it resolves\. if you do, return it to your hand at the beginning of the next end step\b/.test(at)) return set('by', { by: 'exile' });
   // T217: a mode of "choose odd or even" (read/modal.js): the mode's filter holds the quality (filter.js reads it)
   if (/\b(?:odd|even)\b/.test(lc(f.text)) && / with (?:mana value|power) of the chosen quality\b/.test(w)) w = w.replace(/ with (?:mana value|power) of the chosen quality\b/, '');
