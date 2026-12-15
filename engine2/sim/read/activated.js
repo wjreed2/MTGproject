@@ -20,6 +20,8 @@
  *              exile_card { zone, f }                 "Exile a creature card from your graveyard / a nonland card from your hand"
  *              gy_top { kind }                        (P11c) "Exile the top [creature] card of your graveyard"
  *              exile_top { n }                        "Exile the top card of your library"
+ *              gy_exile_single { n, kind }            "Exile two creature cards from a single graveyard" (T324)
+ *              exiled_to_gy { kind }                  "Put a creature card exiled with this permanent into its owner's graveyard" (T324)
  *              mill { n }                             "Mill a card"
  *              energy { n }                           "Pay {E}{E}"
  *              life { n } | life_identity             "Pay 2 life" written in the words; War Room's identity count
@@ -145,9 +147,15 @@ function costPart(p, selfName) {
     if (!words.every(w => w === 'nonland' || TYPES.includes(w) || /^[a-z]+$/.test(w))) return null;
     return { k: 'exile_card', zone: m[2], words };
   }
+  // T324: "Exile two creature cards from a single graveyard" (Night Soil): n cards of that kind, all from one player's graveyard
+  if ((m = new RegExp('^exile ' + N + ' (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) )?cards? from a single graveyard$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'gy_exile_single', n, kind: m[2] || '' }; }
+  // T324: "Put a creature card exiled with this permanent into its owner's graveyard" (Shelob, Dread Weaver): a card this permanent
+  // exiled (607.2a), moved to its owner's graveyard as the cost is paid
+  if ((m = /^put an? (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) )?card exiled with this (?:permanent|creature|artifact|enchantment) into its owner'?s graveyard$/.exec(s))) return { k: 'exiled_to_gy', kind: m[1] || '' };
   if ((m = new RegExp('^exile the top ' + '(?:' + N + ' )?cards? of your library$').exec(s))) { const n = m[1] ? num(m[1]) : 1; if (!n || n === 'x') return null; return { k: 'exile_top', n }; }
   if ((m = new RegExp('^mill ' + N + ' cards?$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'mill', n }; }
-  if ((m = /^pay ((?:\{e\})+)$/.exec(s))) return { k: 'energy', n: m[1].length / 3 };
+  // T324: the data may drop the word "pay" ("Pay {E}{E}{E}{E}" filed as "{E}{E}{E}{E}": Scurry of Gremlins)
+  if ((m = /^(?:pay )?((?:\{e\})+)$/.exec(s))) return { k: 'energy', n: m[1].length / 3 };
   // (P11b) "Pay six {E}" / "Pay eight {E}" (Aetherworks Marvel, Aethersquall Ancient): energy, written with a number
   if ((m = new RegExp('^pay ' + N + ' \\{e\\}$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'energy', n }; }
   // (P11b) "Pay half your life, rounded up" (Murderous Betrayal, Lurking Evil): half the life total as the cost is paid (119.4)
@@ -284,6 +292,11 @@ function counterCost(spec, selfName) {
   }
   { const two = /^an? (\+1\/\+1|-1\/-1|[a-z]+) counter or an? (\+1\/\+1|-1\/-1|[a-z]+) counter$/.exec(s); if (two) return { n: 1, kind: 'any', kinds: [two[1], two[2]] }; }
   if ((m = /^any number of (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { any: true, kind: m[1], n: 0 };
+  // T324: "Remove one or more +1/+1 counters from among creatures you control" (Ooze Flux): how many is chosen as it is paid, at
+  // least one (602.2b); only with a "from" (the effect reads the number removed, ctx.removedCounters)
+  if ((m = /^one or more (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { oneOrMore: true, kind: m[1], n: 1 };
+  // T324: "Remove X counters from an artifact or creature you control" (Moxite Refinery): X counters of any kinds
+  if (s === 'x counters') return { x: true, kind: 'any', n: 0 };
   if ((m = /^x (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { x: true, kind: m[1], n: 0 };
   if ((m = /^all (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { all: true, kind: m[1], n: 0 };
   m = new RegExp('^(?:' + N + ' )?(?:(\\+1\\/\\+1|-1\\/-1|[a-z]+) )?counters?$').exec(s) || new RegExp('^(?:' + N + ' )?(\\+1\\/\\+1|-1\\/-1|[a-z]+)$').exec(s);
@@ -407,7 +420,9 @@ function readWith(a, line, selfName) {
     if (rd.zone === 'hand' && rd.elsewhere === 'hand') rd.elsewhere = null;
     if (rd.zone === 'graveyard' && rd.elsewhere === 'graveyard') rd.elsewhere = null;
     if (rd.zone !== 'battlefield') rd.parts = rd.parts.filter(p => p.k !== 'none' && p.k !== 'hand_exile' && p.k !== 'hand_reveal'); }
-  if (c.remove_counter && !rd.counter) { rd.counter = counterCost(c.remove_counter, selfName); if (rd.counter.unread) bad.push(rd.counter.unread); }
+  // T324: "Pay X {E}" filed as remove_counter "X energy" (Sphinx of the Revelation): the energy_x piece (X chosen as it is paid)
+  if (c.remove_counter && !rd.counter && /^x (?:\{e\}|energy(?: counters?)?)$/i.test(String(c.remove_counter).trim()) && !rd.parts.some(p => p.k === 'energy_x')) rd.parts.push({ k: 'energy_x', fromRc: true });
+  else if (c.remove_counter && !rd.counter) { rd.counter = counterCost(c.remove_counter, selfName); if (rd.counter.unread) bad.push(rd.counter.unread); }
   // "Sacrifice three artifact tokens with different names" (Transmutation Font) is in the sacrifice's own text.
   { const dn = c.sacrifice && /^(two|three|four|five) (artifact |creature )?tokens with different names$/i.exec(String(c.sacrifice.text || '').trim());
     if (dn) rd.parts.push({ k: 'sac_distinct', n: num(dn[1]), type: dn[2] ? dn[2].trim().toLowerCase() : null });
@@ -451,6 +466,7 @@ function readWith(a, line, selfName) {
   // (equip's qualifier: read/keyword.js rdKw.equip; a flavor word before a keyword ability, 207.2d: "Murasame — Equip {5}")
   const kwText = text.trim().replace(/^[A-Z][^—.]{0,40} — (?=(?:equip|reconfigure|level up|craft with|station)\b)/i, '');
   { const tm = /\btarget attacking creature( you control)?\b/i.exec(text); if (tm) rd.aimAttacking = { own: !!tm[1] }; }
+  if (rd.counter && rd.counter.oneOrMore && !rd.counter.from) bad.push('remove one or more counters from this permanent');   // T324: read only from other permanents
   const tm = timing(line, a.activation_limit);
   rd.t = tm.t;
   if (tm.unread) bad.push(tm.unread);

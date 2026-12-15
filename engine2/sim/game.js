@@ -7577,9 +7577,9 @@ class Game {
       const per = o => Object.entries(o.counters || {}).filter(([k, n]) => n > 0 && ok(k)).reduce((s, [, n]) => s + n, 0);
       const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (!rc.from.another || o !== obj) && RA.fits(this, F, rc.from.f, o) && per(o) > 0);
       const most = rc.from.among ? cands.reduce((s, o) => s + per(o), 0) : Math.max(0, ...cands.map(per));
-      const n = rc.x ? (x > 0 ? x : most) : rc.n;
+      const n = rc.x || rc.oneOrMore ? (x > 0 ? x : most) : rc.n;   // T324: "one or more": the AI all of them; the person picks (activate)
       if (!(n >= 1) || n > most) return null;
-      return { from: rc.from, n, kind: rc.kind, kinds: rc.kinds || null, cands: rc.from.among ? cands : cands.filter(o => per(o) >= n) };
+      return { from: rc.from, n, kind: rc.kind, kinds: rc.kinds || null, oneOrMore: !!rc.oneOrMore, xFrom: !!rc.x, most, cands: rc.from.among ? cands : cands.filter(o => per(o) >= n) };
     }
     if (rc.energy) { const pc = this.you.pcounters || {}; return (pc.energy || 0) >= rc.energy ? { energy: rc.energy } : null; }
     const cs = obj.counters || {};
@@ -7757,6 +7757,18 @@ class Game {
         }
         break;
       }
+      // T324: "Exile two creature cards from a single graveyard" (Night Soil): some one player's graveyard holds n of that kind
+      case 'gy_exile_single': {
+        const gys = (this.table ? this.table.games : [this]).map(h => ({ h, cands: h.you.graveyard.filter(o => o !== obj && gyKindOk(p.kind, o)) })).filter(x => x.cands.length >= p.n);
+        if (!gys.length) return null;
+        X({ gyExileSingle: { n: p.n, kind: p.kind, gys } }); break;
+      }
+      // T324: "Put a creature card exiled with this permanent into its owner's graveyard" (Shelob): a card this permanent exiled
+      case 'exiled_to_gy': {
+        const cands = (this.table ? this.table.games : [this]).flatMap(h => h.you.exile.filter(o => o.zone === 'exile' && o.exiledWith === obj && !o.viaExiledWith && gyKindOk(p.kind, o)));
+        if (!cands.length) return null;
+        X({ exiledToGy: { kind: p.kind } }); break;
+      }
       // (P11c) "Exile the top [creature] card of your graveyard": the card put there last (of that kind); none, no activation
       case 'kwact': if (!require('./kwaction').can(this, p)) return null; X({ kwact: p }); break;   // T10: forage / collect evidence N as a cost
       case 'gy_top': { const top = this.you.graveyard.filter(o => o !== obj && gyKindOk(p.kind, o)).pop(); if (!top) return null; X({ exileCard: top }); break; }
@@ -7887,7 +7899,7 @@ class Game {
     let x = 0;
     // Remove counters (rd.counter): from this permanent; X / "any number of" chosen as it is activated.
     let rc = null;
-    if (c.remove_counter || rd.counter) {   // (T15: or read from the cost's words, rd.counter)
+    if ((c.remove_counter && !rd.parts.some(p => p.fromRc)) || rd.counter) {   // (T15: or read from the cost's words, rd.counter; T324: not "X energy", the energy_x piece)
       const spec = rd.counter;
       if (spec && spec.from) { rc = this.counterPay(obj, spec); if (!rc) return null; if (spec.x) x = rc.n; }   // (P11b) from other permanents of yours
       else if (spec && (spec.x || spec.any)) {
@@ -8079,6 +8091,9 @@ class Game {
       else if (info.rc.from) {
         // (P11b) the counters the controller picks among its permanents (pilot.chooseCostCounters; the person is asked)
         const rc = info.rc, ok = k => rc.kinds ? rc.kinds.includes(k) : rc.kind === 'any' || k === rc.kind;
+        // T324: "Remove one or more … counters from among …" (Ooze Flux): the person picks how many (602.2b), at least one
+        // and "Remove X counters from an artifact or creature you control" (Moxite Refinery): X chosen as it is paid, the X of the effect
+        if ((rc.oneOrMore || rc.xFrom) && this.isHuman && rc.most > 1 && this.pilot.chooseNumber) { const k = +this.pilot.chooseNumber(this, obj, 1, rc.most); if (Number.isFinite(k) && k >= 1 && k <= rc.most) { rc.n = k; if (rc.xFrom) info.x = k; } }
         let plan = (this.pilot.chooseCostCounters ? this.pilot.chooseCostCounters(this, rc, obj) : null) || [];
         plan = plan.filter(([o, k, m]) => rc.cands.includes(o) && o.zone === 'battlefield' && ok(k) && m > 0 && ((o.counters || {})[k] || 0) >= m);
         const got = plan.reduce((s, p) => s + p[2], 0);
@@ -8140,6 +8155,24 @@ class Game {
       const h = pick && this.table.games.find(x => x.you.exile.includes(pick));
       if (h) { this.note(`    puts ${pick.exiledFaceDown ? 'a face-down card' : pick.def.name} from exile into ${h.name || 'its owner'}'s graveyard`); h.move(pick, 'graveyard'); }
       else this.skip(obj.def.name, 'cost not paid: no card an opponent owns in exile');
+    }
+    if (ex && ex.gyExileSingle) {   // T324: n cards of that kind from one player's graveyard (the AI: an opponent's with the most)
+      const sp = ex.gyExileSingle, games = this.table ? this.table.games : [this];
+      const live = games.map(h => ({ h, cands: h.you.graveyard.filter(o => o !== obj && o.zone === 'graveyard' && gyKindOk(sp.kind, o)) })).filter(x => x.cands.length >= sp.n);
+      const best = live.slice().sort((a, b) => (a.h === this ? 1 : 0) - (b.h === this ? 1 : 0) || b.cands.length - a.cands.length)[0];
+      let picks = best ? ((this.pilot.chooseCostCards ? this.pilot.chooseCostCards(this, this.isHuman ? live.flatMap(x => x.cands) : best.cands, sp.n, obj, 'gy_single', sp.n) : null) || []) : [];
+      const from = picks.length && live.find(x => picks.every(o => x.cands.includes(o)));
+      if (!from || picks.length !== sp.n) picks = best ? best.cands.slice(0, sp.n) : [];
+      if (picks.length === sp.n) { this.note(`    exiles ${picks.map(o => o.def.name).join(', ')} from a graveyard`); for (const o of picks) (games.find(h => h.you.graveyard.includes(o)) || this).move(o, 'exile'); costExiled = picks; }
+      else this.skip(obj.def.name, 'cost not paid: no graveyard with ' + sp.n + ' such cards');
+    }
+    if (ex && ex.exiledToGy) {   // T324: a card exiled with this permanent goes to its owner's graveyard
+      const games = this.table ? this.table.games : [this];
+      const live = games.flatMap(h => h.you.exile.filter(o => o.zone === 'exile' && o.exiledWith === obj && !o.viaExiledWith && gyKindOk(ex.exiledToGy.kind, o)));
+      const pick = ((this.pilot.chooseCostCards ? this.pilot.chooseCostCards(this, live, 1, obj, 'exiled_gy') : null) || []).find(o => live.includes(o)) || live[0];
+      const h = pick && games.find(x => x.you.exile.includes(pick));
+      if (h) { this.note(`    puts ${pick.def.name} from exile into its owner's graveyard`); h.move(pick, 'graveyard'); }
+      else this.skip(obj.def.name, 'cost not paid: no card exiled with it');
     }
     if (ex && ex.blight) this.payBlight(obj, ex.blight);
     if (ex && ex.handTop) {
@@ -8242,7 +8275,7 @@ class Game {
     const avoidNow = ex && ex.abTax && !ex.abTax.paid ? ex.abTax.fits : null;   // T188 (Kopala): not paid, those may not be targeted
     if (avoidNow) obj.abTargetAvoid = avoidNow;
     try {
-    this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, removedCounters: info.rc && !info.rc.energy && !info.rc.from ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
+    this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, removedCounters: info.rc && !info.rc.energy && (!info.rc.from || info.rc.oneOrMore) ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
       equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
       equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned, exiledWay: costExiled, removedAll: sacWay, sacrificedAll: sacWay });
     } finally { if (avoidNow) delete obj.abTargetAvoid; }
@@ -10100,7 +10133,6 @@ const K2_WRONG = {
   'Psychic Frog': '"Whenever this creature deals combat damage to a player or planeswalker, draw a card": damage to a planeswalker draws nothing (no combat-damage event is emitted for it)',
   'Rubble Rouser': '"{T}, Exile a card from your graveyard: Add {R}. When you do, this creature deals 1 damage to each opponent": a mana ability with a reflexive trigger is not modelled (here it uses the stack and cannot pay a cost as it is paid)',
   "Sigarda, Heron's Grace": '"You and Humans you control have hexproof": hexproof for the player is not modelled (opponents can still target you)',
-  'Grab the Reins': 'mode 2: damage equal to the sacrificed creature\'s power is not dealt (its power is not carried after the sacrifice)',
   'Blinding Beam': 'mode 2: "creatures don\'t untap during target player\'s next untap step" freezes that player\'s non-creature permanents too',
   "Abuna's Chant": 'mode 2: "prevent the next 5 damage that would be dealt to target creature this turn" has no target and does nothing',
   'Plunge into Darkness': 'mode 2: "look at that many cards … put one into your hand and exile the rest" does not exile the rest',
