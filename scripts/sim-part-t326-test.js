@@ -1633,5 +1633,23 @@ for (const ai of [true, false]) for (const keep of [true, false]) row(`bounty on
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Landroval, Horizon Witness: whenever two or more creatures you control attack a player, target attacking creature without flying gains flying until end of turn");
+for (const ai of [true, false]) row(`Hill Giant and Grizzly Bears attack: Hill Giant gains flying; Landroval alone: nothing, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Landroval, Horizon Witness', 'Hill Giant', 'Grizzly Bears'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Landroval, Horizon Witness'); const hg = H.put('me:Hill Giant'), gb = H.put('me:Grizzly Bears'); H.settle();
+  H.aim(g, hg); if (!ai) H.ans.targets = 'Hill Giant';
+  let fly = null, bf = null;
+  H.turn('me', { attack: [['me:Hill Giant', 'op'], ['me:Grizzly Bears', 'op']], main2: () => { fly = g.hasKw(hg, 'flying'); bf = g.hasKw(gb, 'flying'); } });
+  H.aim(g, null);
+  check('Hill Giant had flying, Bears not', fly === true && bf === false, [fly, bf, H.log(/Landroval|flying/i, 6)]);
+  check('flying over after the turn', !g.hasKw(hg, 'flying'));
+  const n0 = H.log(/Landroval, Horizon Witness triggers/, 50).length;
+  H.turn('op', {}); H.turn('op2', {});
+  H.turn('me', { attack: [['me:Landroval, Horizon Witness', 'op']] });
+  check('one attacker: no trigger', H.log(/Landroval, Horizon Witness triggers/, 50).length === n0, H.log(/Landroval/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

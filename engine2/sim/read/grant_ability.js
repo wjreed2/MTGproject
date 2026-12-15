@@ -575,6 +575,9 @@ function formOf(a, e, def) {
   const text = String(e.text || ''), at = String((a && a.text) || ''), gr = e.granted, sub = e.sub || [];
   const obj = (e.target && e.target.object) || null;
   const kw = lc(e.keyword).trim();
+  // "target attacking creature without flying gains flying until end of turn" filed as an ability grant with the keyword and no
+  // words of its own (Landroval, Horizon Witness): the keyword grant's (effects.js kw_now -> grant_keyword)
+  if (/^(?:flying|trample|haste|vigilance|lifelink|deathtouch|first strike|double strike|menace|reach|hexproof|indestructible)$/.test(kw) && !text.trim() && !gr && !sub.length && e.duration === 'eot' && !e.condition && obj && e.target && e.target.n_targets === 1) return { form: 'kw_now', kws: [kw] };
   // T52: "this creature / it becomes prepared" filed as an ability grant with the keyword Prepared (Eccentric Pestfinder,
   // Encouraging Aviator, Striding Shotcaller; 722.3a): the source becomes prepared (effects.js prepareSelf), only a card with
   // a prepare spell (def.prepDef)
