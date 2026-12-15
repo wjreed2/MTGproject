@@ -4204,6 +4204,10 @@ const OPS = {
     // Every wording decision is read once by read/create_token.js (e.rd); this reads the fields only.
     const rd = RD_CT.read(e, ctx.rec ? ctx.rec.a : ctx.abilityText ? { text: ctx.abilityText } : null, ctx.src && ctx.src.def) || {};   // (a spell's words: ctx.abilityText, when a changed copy of the effect is read again)
     if (rd.unread) return skip(g, ctx, 'create_token: ' + rd.unread);
+    // T326 (Goblin Traprunner): "flip three coins. For each flip you win, create …": the flips, as it resolves (705; Krark's Thumb
+    // and coin triggers through F.flipCoins), then the amount counts the wins (read/amount.js coinWins)
+    { const cw = !ctx.announcing && e.n && e.n.kind === 'variable' && /^flip (two|three|four|five|\d+) coins[;.,] for each flip you win$/i.exec(String(e.n.formula || '').trim());
+      if (cw) { const k = { two: 2, three: 3, four: 4, five: 5 }[cw[1].toLowerCase()] || +cw[1]; let w = 0; for (let i = 0; i < k; i++) w += F.flipCoins(g, ctx, ctx.src, { until: false }).w; ctx.coinWins = w; } }
     const tok = rd.token || e.token;
     switch (rd.form) {
       case 'modify': return false;                                   // a replacement: Game#rules reads it (616)

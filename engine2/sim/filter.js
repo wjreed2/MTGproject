@@ -1021,6 +1021,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'cmdCasts') { const p = !r.you && ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : g; if (!h) return null; return (r.xPlus ? (ctx && ctx.x != null ? ctx.x : 0) : 0) + (h.you.commanderCasts || 0); }   // T222
   if (r.what === 'spentSelf') { const o = ctx && ctx.src; return o && o.def ? (o.wasCast ? o.manaSpent || 0 : 0) : undefined; }   // T326 (Kurbis)
   if (r.what === 'spentThat') { const o = ctx && ctx.evt && ctx.evt.obj; return o && o.def ? (o.manaSpent || 0) : undefined; }   // T212 (Manaform Hellkite; no cast event: the older reading, Mana Sculpt's countered spell)
+  if (r.what === 'coinWins') return ctx && ctx.coinWins != null ? ctx.coinWins : null;   // T326 (Goblin Traprunner: effects.js create_token)
   if (r.what === 'ownExGy') { const mine = o => !o.stolen && !(o.home && o.home !== g); return g.you.exile.concat(g.you.graveyard).filter(o => mine(o) && r.kinds.some(k => o.def.types.has(k))).length; }   // T326 (Beacon Bolt)
   if (r.what === 'cursesOnEnch') { const pl = src && src.enchantsPlayer; if (!pl) return 0; const all = g.table ? g.table.games.flatMap(v => v.bf) : g.bf; return all.filter(o => o.enchantsPlayer === pl && (o.def.subLc || []).includes('curse')).length; }   // T326 (Curse of Surveillance)
   if (r.what === 'colourPairs') { const ps = new Set(); for (const o of g.bf) { const cs = [...new Set(g.chars(o).colors || o.def.colors || [])]; if (cs.length === 2) ps.add(cs.sort().join('')); } return ps.size; }   // T326 (Niv-Mizzet, Guildpact)

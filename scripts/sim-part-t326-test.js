@@ -4633,5 +4633,20 @@ row('none hurt: full cost; Bolt op and op2: {2} less; a second Bolt to op adds n
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Goblin Traprunner: whenever it attacks, flip three coins; a 1/1 Goblin tapped and attacking for each flip you win');
+row('flips win, lose, win: two Goblins tapped and attacking; all lost: none', () => {
+  for (const [seq, want] of [[[0.1, 0.9, 0.2], 2], [[0.9, 0.9, 0.9], 0]]) {
+    const H = mk({ me: ['Goblin Traprunner'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const gt = H.put('me:Goblin Traprunner'); gt.sick = false;
+    const q = seq.slice(), r0 = g.rng; g.rng = () => (q.length ? q.shift() : r0());
+    const life = H.G('op').you.life;
+    H.turn('me', { attack: [['me:Goblin Traprunner', 'op']] });
+    const toks = g.bf.filter(o => o.isToken && o.def.name === 'Goblin');
+    check(`${want} Goblin token(s)`, toks.length === want, [toks.length, H.log(/coin|Goblin/i, 6)]);
+    check(`op takes 4 + ${want}`, life - H.G('op').you.life === 4 + want, life - H.G('op').you.life);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

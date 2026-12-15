@@ -206,6 +206,9 @@ function family(s) {
   // T326: "damage equal to the total mana value of the discarded cards" (Nahiri's Wrath: the cards its additional cost discarded,
   // obj.discardedFor; or the discard before it, ctx.discarded)
   if (/^(?:the )?total mana value of (?:the discarded cards|the cards discarded this way|cards discarded this way)$/.test(s)) return { what: 'discSumMv', t22: true };
+  // T326 (Goblin Traprunner): "flip three coins; for each flip you win": the wins of the flips the effect makes as it resolves
+  // (effects.js create_token flips them, ctx.coinWins)
+  if ((m = /^flip (two|three|four|five|\d+) coins[;.,] for each flip you win$/.exec(s))) return { what: 'coinWins', n: num(m[1]), t22: true };
   // T326 (Curse of Surveillance): "the number of Curses attached to that player": the player the source Aura enchants (filter.js)
   if (/^(?:the number of )?curses attached to (?:that|enchanted) player$/.test(s)) return { what: 'cursesOnEnch', t22: true };
   // T326 (Niv-Mizzet, Guildpact): "the number of different color pairs among permanents you control that are exactly two colors"
