@@ -3578,5 +3578,20 @@ row('no Army: a 0/0 Orc Army with two counters; 2 damage to Hill Giant. Cast aga
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Bathe in Light: Radiance — Choose a color. Target creature and each other creature that shares a color with it gain protection from the chosen color until end of turn');
+row('target Savannah Lions (white), red chosen once: the Lions and every other white creature (op\'s Serra Angel too) gain protection from red; others not', () => {
+  const H = mk({ me: ['Bathe in Light', 'Hill Giant', 'Savannah Lions'], op: ['Gray Ogre', 'Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'), sl = H.put('me:Savannah Lions'), go = H.put('op:Gray Ogre'), sa = H.put('op:Serra Angel');
+  let asked = 0; g.pilot.chooseColor = () => { asked++; return 'R'; };
+  H.cast('me:Bathe in Light', { pool: 'WC', aim: 'me:Savannah Lions' });
+  const prot = o => (o.mods || []).filter(m => m.prot).map(m => m.prot).join('|');
+  check('the colour chosen once', asked === 1, asked);
+  check('Savannah Lions: protection from red', prot(sl) === 'from red', prot(sl));
+  check('op\'s Serra Angel (shares white): protection from red', prot(sa) === 'from red', prot(sa));
+  check('Hill Giant and Gray Ogre (red): none', !prot(hg) && !prot(go), [prot(hg), prot(go)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+  H.turn('op', {}); check('gone at end of turn', !prot(sl) && !prot(sa), [prot(sl), prot(sa)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
