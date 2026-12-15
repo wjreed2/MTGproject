@@ -4560,7 +4560,8 @@ const OPS = {
     // the card in exile): the card the exile just before it exiled (ctx.last only: a repeat's earlier rounds are not "it")
     const exIt = rd.form === 'put' && rd.kind && rd.kind !== 'time' && ((e.target && e.target.object && e.target.object.zone === 'exile') || rd.inExile);   // (T97: rd.inExile, Mari)
     if ((rd.kind === 'time' && (rd.form === 'put' || rd.form === 'with_return')) || exIt) {
-      const cs = [...new Set([].concat(ctx.last || [], exIt ? [] : ctx.exiled || []))].filter(o => o && o.zone === 'exile');
+      const cs = [...new Set([].concat(ctx.last || [], exIt ? [] : ctx.exiled || []))].filter(o => o && o.zone === 'exile' && (!rd.hasSuspend || g.hasSuspend(o)));   // (T326 hasSuspend: Ecstatic Beauty)
+      if (rd.hasSuspend && !cs.length) return false;
       if (cs.length) {
         if (ctx.announcing) return false;
         const n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { obj: cs[0] }), 1);

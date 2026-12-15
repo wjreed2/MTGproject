@@ -658,5 +658,20 @@ for (const ai of [true, false]) row(`op's turn: Gray Ogre (a counter) untaps, Hi
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Ecstatic Beauty: exile the top three, play them this turn; four time counters on each of those that has suspend");
+for (const ai of [true, false]) row(`Rift Bolt (suspend) gets four time counters; Forest and Gray Ogre none, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Ecstatic Beauty', 'Rift Bolt', 'Forest', 'Gray Ogre', 'Plains'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const eb = H.find('me:Ecstatic Beauty'); if (eb.zone !== 'hand') g.move(eb, 'hand');
+  const lib = ['Rift Bolt', 'Forest', 'Gray Ogre', 'Plains'].map(n => H.find('me:' + n));
+  for (const o of lib) if (o.zone !== 'library') g.move(o, 'library');
+  g.you.library.splice(0, g.you.library.length, ...lib);
+  g.phase = 'main2';
+  H.cast('me:Ecstatic Beauty', { keepTurn: true });
+  const [rb, fo, og] = lib, t = o => ((o.counters || {}).time || 0);
+  check('Rift Bolt suspended with 4 time counters', rb.zone === 'exile' && t(rb) === 4 && g.suspendedNow(rb), [rb.zone, t(rb), H.log(/Ecstatic|time|exile/i, 6)]);
+  check('Forest and Gray Ogre: no time counters', t(fo) === 0 && t(og) === 0, [t(fo), t(og)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
