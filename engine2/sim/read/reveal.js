@@ -246,7 +246,9 @@ function classify(e, rd, w0, at, a, def) {
       let whose = WHOSE[m[5]];
       if (m[5] === 'their') whose = m[1] ? SUBJ[m[1]] : evtPlayerHead(a) ? 'that' : null;   // T237: "deals combat damage to a player, look at the top card of their library" (Dream-Thief's Bandana): the event's player
       else if (m[1] && m[5] === 'your') return unread(w);           // another player looks at your library (piles)
-      if (!whose || whose === 'defending' || whose === 'opp') return unread(w);
+      // T326 (Goblin Guide: "Whenever this creature attacks, defending player reveals the top card of their library"): the attack's
+      // player (effects.js drawSeats thatIs 'defending'), as Zara's hand above; outside an attack trigger there is none to name
+      if (!whose || whose === 'opp' || (whose === 'defending' && !(a && a.trigger && a.trigger.event === 'attack'))) return unread(w);
       if (/^shuffle/.test(w.replace(SUBJ_RE, '').trim()) || /\bshuffles? (?:your|their) library, then\b/.test(w)) rd.shuffleFirst = true;
       let n = m[4] ? (m[4] === 'x' ? null : num(m[4])) : 1;
       if (m[4] && n == null && m[4] !== 'x') return unread(w);

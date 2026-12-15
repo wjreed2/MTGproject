@@ -5639,5 +5639,16 @@ row("Glamdring: instants and sorceries cost {X} less, X the equipped creature's 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const ai of [true, false]) for (const top of ['Forest', 'Shock']) row(`Goblin Guide attacks op (${ai ? 'AI' : 'person'}): op reveals ${top}; ${top === 'Forest' ? "a land: into op's hand, not mine" : 'not a land: stays on top'}`, () => {
+  const H = mk({ me: ['Goblin Guide', 'Island'], op: ['Forest', 'Shock'], op2: ['Forest'] }, { ai, cards });
+  const g = H.G('me'), og = H.G('op'); H.put('me:Goblin Guide'); H.put('me:Island', 'library'); H.put('op2:Forest', 'library');
+  const t = H.put('op:' + top, 'library'); const ol = og.you.library; ol.splice(ol.indexOf(t), 1); ol.unshift(t); H.settle();
+  H.turn('me', { attack: [['me:Goblin Guide', 'op']] });
+  check('op revealed one card', H.log(/reveals 1 card/).length === 1, H.log(/reveal/, 3));
+  if (top === 'Forest') check("Forest in op's hand", og.you.hand.includes(t) && !g.you.hand.includes(t), [t.zone, g.you.hand.includes(t)]);
+  else check("Shock still on top of op's library", og.you.library[0] === t, [t.zone, og.you.library.indexOf(t)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -294,6 +294,9 @@ function read(e, a, def, where, cl, bw, effs) {
   if (!t && e.n && e.n.kind === 'fixed' && e.n.value === 1 && /\blook at the top card of your library\. if it'?s an? [a-z ]+? card, you may reveal it and put it into your hand\b/.test(lc(at))) { rd.form = 'to_hand'; rd.who = 'you'; rd.zone = 'library'; rd.anaphor = 'it'; rd.afterReveal = true; return rd; }
   if (e.zone_from === 'library' || e.zone_from === 'exile' || TO_HAND.test(t) || /^(?:the rest|one pile|that pile)$/.test(formula)) {
     rd.form = 'to_hand'; rd.who = 'you'; rd.zone = e.zone_from || 'library';
+    // T326 (lock hole, Goblin Guide: "defending player reveals the top card of their library. If it's a land card, that player
+    // puts it into their hand"): the card goes to its owner's hand (before: into yours)
+    if (/^(?:that player|they) puts? (?:it|that card) into their hand$/.test(t)) rd.toOwner = true;
     if (/^put that many cards from the top of your library into your hand$/.test(t) && e.n && /^that many$/i.test(String(e.n.formula || '').trim())) rd.top = true;   // T69 (Scroll Rack): the top cards, not looked at first
     if (formula === 'the rest') rd.rest = true;                    // "put the rest into your hand": every card left
     if (/^all cards revealed this way$/.test(formula)) rd.rest = true;   // "put all cards revealed this way into your hand" (Treasure Hunt)

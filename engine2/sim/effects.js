@@ -2124,7 +2124,8 @@ function drawToHand(g, e, ctx, rd) {
     g.note(`    ${h.name} chooses ${picked.map(o => o.def.name).join(', ') || 'nothing'}`);
   } else if (rd.rest && !(e.n && e.n.kind === 'count')) picked = cands.slice();   // T326: "the rest" / "each of those cards": every one, no choice (Accumulate Wisdom)
   else picked = g.pilot.chooseCards(g, cands, k, 'hand');
-  for (const o of picked) g.move(o, 'hand');
+  if (rd.toOwner) { const own = o => (g.table ? g.table.games.find(h => h.you.library.includes(o)) : null) || g; for (const o of picked) { const h = own(o); h.move(o, 'hand'); if (h !== g) g.note(`    ${o.def.name} into ${h.name}'s hand`); } }   // T326 (read/draw.js toOwner, Goblin Guide)
+  else for (const o of picked) g.move(o, 'hand');
   ctx.last = picked; ctx.toHandWay = picked.filter(o => o.zone === 'hand');   // (T222: "for each card you put into your hand this way")
   ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
   return picked.length > 0;
