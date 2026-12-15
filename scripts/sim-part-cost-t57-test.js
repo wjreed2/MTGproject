@@ -120,7 +120,9 @@ console.log('1. "This spell costs {N} less to cast if it targets <qualified perm
   check('aimOf: "a Mount or Vehicle you control" reads both subtypes, mine', JSON.stringify(R('a Mount or Vehicle you control').subs) === '["mount","vehicle"]' && R('a Mount or Vehicle you control').ctl === 'you');
   check('aimOf: "a blocking creature"', JSON.stringify(R('a blocking creature').states) === '["blocking"]');
   check('aimOf: "a creature token"', R('a creature token').token === true);
-  check('aimOf: "a creature that was dealt damage this turn" is not read', R('a creature that was dealt damage this turn') === null);
+  { const h = R('a creature that was dealt damage this turn');   // T312: read (Bitter Downfall; played in scripts/sim-part-t312-test.js)
+    check('aimOf: "a creature that was dealt damage this turn" reads creature, hurt', !!h && h.hurt === true && JSON.stringify(h.types) === '["creature"]' && h.ctl === null, h); }
+  check('aimOf: "a creature that attacked this turn" is not read', R('a creature that attacked this turn') === null);
 }
 
 // ── 2. spell taxes by group ────────────────────────────────────────────────────────────────────────────────────────

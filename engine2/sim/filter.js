@@ -2281,6 +2281,7 @@ function evalRd(g, rd, ctx, src) {
     case 'all_life': return (g.table ? g.table.games : [g]).filter(h => !h.dead).every(h => h.you.life <= rd.n);
     case 'bf_count': { const n = (g.table ? g.table.games : [g]).filter(h => !h.dead).reduce((k, h) => k + h.bf.filter(o => rd.sub ? hasSub(h, o, rd.sub) : rd.what === 'creature' ? h.isCreature(o) : o.def.types.has(rd.what)).length, 0); return CMP[rd.cmp](n, rd.n); }
     case 'opp_none': return g.livingOpps().every(p => !p.game || !p.game.bf.some(o => rd.what === 'creature' ? p.game.isCreature(o) : o.def.types.has(rd.what)));
+    case 'opps_count': return g.livingOpps().reduce((k, p) => k + (p.game ? p.game.bf.filter(o => rd.what === 'creature' ? p.game.isCreature(o) : rd.what === 'permanent' || o.def.types.has(rd.what)).length : 0), 0) >= rd.n;   // T312
     case 'opp_hand0': return g.livingOpps().some(p => p.game && p.game.you.hand.length === 0);
     case 'library': return g.you.library.length >= rd.n;
     case 'on_bf': return !!src && src.zone === 'battlefield';

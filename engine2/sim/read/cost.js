@@ -424,9 +424,11 @@ function aimOf(words, def) {
   // T57: qualifiers on the aim ("a tapped permanent", "an attacking or tapped creature", "a blue permanent you don't control",
   // "a creature with flying", "a creature you control with a +1/+1 counter on it", "a permanent with mana value 1",
   // "an attacking nontoken creature", "a Mount or Vehicle you control"): each kind of word is any-of, the kinds all hold.
-  const m = /^(?:a|an|one or more) (.+?)( you control| you don't control| an opponent controls)?((?: with (?:flying|a \+1\/\+1 counter on it|mana value \d+(?: or (?:less|greater))?))*)$/.exec(w);
+  const hu = / that was dealt damage this turn$/.test(w);   // T312: "a creature that was dealt damage this turn" (Bitter Downfall)
+  const m = /^(?:a|an|one or more) (.+?)( you control| you don't control| an opponent controls)?((?: with (?:flying|a \+1\/\+1 counter on it|mana value \d+(?: or (?:less|greater))?))*)$/.exec(hu ? w.replace(/ that was dealt damage this turn$/, '') : w);
   if (!m) return null;
   const out = { types: [], subs: [], legendary: null, commander: false, ctl: m[2] === ' you control' ? 'you' : m[2] ? 'opp' : null };
+  if (hu) out.hurt = true;
   const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
   for (const x of m[1].split(/\s+/)) {
     if (x === 'or' || x === 'and/or') continue;
@@ -466,6 +468,7 @@ function aimFits(aim, o, h, src, s) {
   if (aim.colors) { const cs = (home.chars ? home.chars(o).colors : null) || o.def.colors || []; if (!aim.colors.some(c => cs.includes(c))) return false; }
   if (aim.kw && !(home.hasKw ? home.hasKw(o, aim.kw) : false)) return false;
   if (aim.p1 && !((o.counters && o.counters['+1/+1']) > 0)) return false;
+  if (aim.hurt && o.hurtKey !== (home.dmgKey ? home.dmgKey() : home.turnKey)) return false;
   if (aim.mv) { const v = o.def.mv || 0; if (aim.mv.cmp === 'eq' ? v !== aim.mv.n : aim.mv.cmp === 'less' ? v > aim.mv.n : v < aim.mv.n) return false; }
   return true;
 }
@@ -589,6 +592,11 @@ function readReduction(e, a, def) {
   // the card's own alternative cost restated as a cost_reduction ("If you control a commander, you may cast this spell without
   // paying its mana cost": Obscuring Haze): read/cost.js alternative reads the line (Game#castable's free_condition)
   if (/\bwithout paying (?:its|this spell'?s) mana cost\b/i.test(text) && ((def && def.alternative) || []).some(al => { const r = alternative(al, def); return r && !r.unread && lc(al.text).replace(/\.$/, '').includes(lc(text).trim().replace(/\.$/, '')); })) return { scope: 'by', by: 'cost' };
+  // T312: a Trap's own alternative cost restated as a cost_reduction ("you may pay {G} rather than pay this spell's mana cost",
+  // Cobra Trap, Whiplash Trap): the alternative line owns it (read/cost.js alternative; an unread line keeps the card out itself)
+  if (a.kind === 'static' && /^(?:you may )?pay (?:\{[^}]+\})+ rather than pay this spell'?s mana cost\.?$/i.test(trim(text).replace(/’/g, "'")) && ((def && def.alternative) || []).some(al => lc(al.text || '').replace(/’/g, "'").replace(/\.$/, '').endsWith(lc(trim(text)).replace(/’/g, "'").replace(/\.$/, '')))) return { scope: 'by', by: 'cost' };
+  // T312: a cost keyword's name restated as a cost_reduction ("Convoke", Shatter the Source): the keyword pays it (Game#cast)
+  { const kq = a.kind === 'static' && /^(convoke|improvise|delve)\.?$/i.exec(trim(text || at)); if (kq && def && def.keywords && def.keywords.has && def.keywords.has(lc(kq[1]))) return { scope: 'by', by: 'keyword:' + lc(kq[1]) }; }
   if (/^once each turn, you may pay \{0\} rather than pay the mana cost for a colorless spell you cast from your hand\.?$/i.test(trim(at))) return { scope: 'by', by: 'monolith' };
   // T105: "For each {B} in a cost, you may pay 2 life rather than pay that mana." (K'rrik): each such symbol of every cost its
   // controller pays (spells and abilities) becomes a Phyrexian symbol of that colour (Game#lifePips; hybrid symbols untouched)
@@ -631,7 +639,7 @@ function readReduction(e, a, def) {
     const ts = !ti && e.condition && /^if it targets a spell or ability that targets a creature you control with power (\d+) or greater\.?$/i.exec(String(e.condition.text || '').trim());
     if (ts) { out.targetIf = { stackPower: +ts[1] }; out.condRead = true; }   // (the condition is this reading's: not asked again as the spell resolves)
     else if (ti) out.targetIf = ti[1].toLowerCase();
-    else if (!ts && tAim && !tAim.self && !tAim.host) out.targetIf = { aim: tAim };
+    else if (!ts && tAim && !tAim.self && !tAim.host) { out.targetIf = { aim: tAim }; if (!condRead(e.condition)) out.condRead = true; }   // (T312: a condition only this reading owns is not asked again as the spell resolves)
     else if (!ts && e.condition && e.condition.text && !/for each|where x is/i.test(e.condition.text)) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + e.condition.text.slice(0, 120) }; }
     const per = /^\s*\{(\d+)\} less[^.]*for each/i.exec((e.n && e.n.formula) || '');
     out.per = per ? +per[1] : 1;
@@ -655,6 +663,8 @@ function readReduction(e, a, def) {
       if (host) return { scope: 'ability', by: 'equip_target', host, n: +q[2] }; } }
   const m = ABILITY_KIND.exec(EQUIP_ALT(trim(text || at)));   // ("Equip costs you pay cost {1} less.", Auriok Steelshaper: the same cut)
   if (m) return { scope: 'ability', by: 'activated', kind: m[1].toLowerCase(), n: +m[2] };
+  { const mp = /^(boast|exhaust) abilities you activate cost \{(\d+)\} less to activate for each [a-z]+ you control\.?$/i.exec(trim(text || at));   // T312 (Dragonkin Berserker; read/activated.js othersCuts)
+    if (mp && e.n && e.n.kind === 'count' && e.n.of && e.n.of.controller === 'you') return { scope: 'ability', by: 'activated', kind: mp[1].toLowerCase(), n: +mp[2], per: true }; }
   { const mo = /^equip abilities you activate of other equipment cost \{(\d+)\} less to activate\.?$/i.exec(trim(text || at)); if (mo) return { scope: 'ability', by: 'activated', kind: 'equip', n: +mo[1], other: true }; }   // T201: Bladehold War-Whip (Game#abilityCut skips its own equip)
   // "Activated abilities of creatures [you control] cost {2} less to activate. This effect can't reduce the mana in that cost
   // to less than one mana." (Training Grounds, Heartstone): Game#groupAbilityCut, on each activation of such an ability

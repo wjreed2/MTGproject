@@ -831,6 +831,8 @@ const READ_TAIL = [
   [/^if there are (\w+) or more (creatures|lands) on the battlefield$/, m => (num(m[1]) == null ? null : { k: 'bf_count', what: m[2].slice(0, -1), cmp: '>=', n: num(m[1]) })],
   [/^if there are no ([a-z]+?)s on the battlefield$/, (m, t, raw) => (nameWord(m[1] + 's', raw) ? { k: 'bf_count', sub: m[1], cmp: '=', n: 0 } : null)],
   [/^if your opponents control no (creatures|lands|artifacts|enchantments)$/, m => ({ k: 'opp_none', what: m[1].slice(0, -1) })],
+  // T312: "if your opponents control three or more creatures" (Lashwhip Predator, the Turbulent lands): all opponents' together
+  [/^if your opponents control (\w+) or more (creatures|lands|artifacts|enchantments|permanents)$/, m => (num(m[1]) == null ? null : { k: 'opps_count', what: m[2].slice(0, -1), n: num(m[1]) })],
   [/^if an opponent has no cards in hand$/, () => ({ k: 'opp_hand0' })],
   [/^if you have (?:a|one or more) cards? in hand$/, () => ({ k: 'hand', cmp: '>=', n: 1 })],
   [/^if you have (\w+) or more cards in your library$/, m => (num(m[1]) == null ? null : { k: 'library', n: num(m[1]) })],

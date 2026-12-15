@@ -7896,6 +7896,8 @@ class Game {
       const fr = this.equipFreeNow(); if (fr) { cost.generic = 0; cost.pips = []; X({ forge: fr }); }
       else cost.generic = Math.max(0, cost.generic - this.abilityCut('equip', obj));
     }
+    // T312: "Boast / Exhaust abilities you activate cost {1} less" (read/activated.js othersCuts) were read and never taken off
+    if (rd.boast || rd.exhaust) cost.generic = Math.max(0, cost.generic - this.abilityCut(rd.boast ? 'boast' : 'exhaust', obj));
     // K4 power-up: "Reduce the cost by its mana cost if it entered this turn": its generic part off the generic, each coloured
     // or hybrid symbol off one equal symbol (a symbol the cost lacks reduces nothing, 118.7c)
     if (rd.powerup && obj.zone === 'battlefield' && obj.enteredTid === (this.table ? this.table.turnId() : this.turnKey)) {
@@ -8853,7 +8855,7 @@ class Game {
   }
   abilityCut(kind, obj) {
     let n = 0;
-    for (const o of this.bf) if (!o.neutered) for (const k of RA.othersCuts(o.def)) if (k.kind === kind && !(k.other && o === obj)) n += k.n;   // (T201 k.other: "of other Equipment")
+    for (const o of this.bf) if (!o.neutered) for (const k of RA.othersCuts(o.def)) if (k.kind === kind && !(k.other && o === obj)) n += k.per ? k.n * (F.quantity(this, k.per, { src: o, g: this }, 0) || 0) : k.n;   // (T201 k.other: "of other Equipment"; T312 k.per: for each permanent counted)
     return n;
   }
   handActivatable(obj, rec) {
