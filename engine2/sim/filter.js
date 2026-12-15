@@ -1259,7 +1259,11 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'named') {
     const hs = r.whose === 'you' ? [g] : g.table ? g.table.games.filter(h => !h.eliminated) : [g];
     const nm = String(r.name).toLowerCase();
-    const fits = o => String(o.def.name).toLowerCase() === nm && (!r.cardType || (r.cardType === 'creature' && r.zone === 'battlefield' ? (o.home || g).isCreature(o) : o.def.types.has(r.cardType)));
+    // T326 (Diligent Farmhand): "If this card is in a graveyard, effects from spells named Muscle Burst count it as a card named
+    // Muscle Burst": counted in a graveyard when the count is that spell's
+    const asName = o => r.zone === 'graveyard' && !r.cardType && !!(ctx && ctx.src && ctx.src.def && String(ctx.src.def.name).toLowerCase() === nm && (ctx.src.zone === 'stack' || ctx.src.def.types.has('instant') || ctx.src.def.types.has('sorcery')))
+      && new RegExp('\\bif this card is in a graveyard, effects from spells named ' + nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' count it as a card named ', 'i').test(String(o.def.text || ''));
+    const fits = o => (String(o.def.name).toLowerCase() === nm || asName(o)) && (!r.cardType || (r.cardType === 'creature' && r.zone === 'battlefield' ? (o.home || g).isCreature(o) : o.def.types.has(r.cardType)));
     return hs.reduce((k, h) => k + (r.zone === 'battlefield' ? h.bf : h.you[r.zone]).filter(fits).length, 0);
   }
   // T26 (read/amount.js t26 families)

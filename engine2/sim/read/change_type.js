@@ -336,6 +336,9 @@ function readAbility(a, def) {
     // a card that is something else off the battlefield or only on its controller's turn: another part's tail (filter.js keeps its play)
     { const at = lc(a.text || ''); const pk = /\bisn'?t on the battlefield, it'?s an? \d+\/\d+ [a-z]+ creature\b/.test(at) ? 'off_battlefield' : /^during your turn, as long as [^,]+ has one or more loyalty counters on (?:him|her|it|them), (?:he|she|it|they)'?(?:s|re) an? \d+\/\d+\b/.test(at.trim()) ? 'turn_creature' : null;
       if (pk) { put(e, { unread: (a.text || '').slice(0, 120), parked: pk, _t: (a.text || '').length }); continue; } }
+    // T326 (Diligent Farmhand: "If this card is in a graveyard, effects from spells named Muscle Burst count it as a card named
+    // Muscle Burst."): no change of its own; filter.js quantity (count 'named') counts it in a graveyard for that spell's count
+    if (/^if this card is in a graveyard, effects from spells named ([a-z' ,-]+) count it as a card named \1\.?$/.test(lc(a.text || '').trim())) { put(e, { form: 'by', by: 'counts_as_name', _t: (a.text || '').length }); continue; }
     // three sentences with a form of their own
     { const T0 = (a.text || '').length, sib0 = []; walk(a.effects, x => sib0.push(x)); let m0;
       // Animate Dead: the return and the attach beside it are that change

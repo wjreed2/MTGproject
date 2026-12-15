@@ -5693,5 +5693,18 @@ for (const ai of [true, false]) row(`Elsewhere Flask sacrificed (${ai ? 'AI' : '
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Diligent Farmhand: sacrificed, a basic land onto the battlefield tapped; in a graveyard it counts for Muscle Burst (2/2 + 3 + 3 = 8/8)", () => {
+  { const H = mk({ me: ['Diligent Farmhand', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:Diligent Farmhand'); H.put('me:Forest', 'library'); H.put('me:Forest', 'library'); H.settle();
+    H.activate('me:Diligent Farmhand', 0, { pool: ['G', 'C'] }); H.settle();
+    check('a tapped Forest, Farmhand in the graveyard', g.bf.filter(o => o.def.name === 'Forest' && o.tapped).length === 1 && g.you.graveyard.some(o => o.def.name === 'Diligent Farmhand'), [g.bf.map(o => o.def.name + (o.tapped ? '(T)' : ''))]);
+    check('no gaps (search)', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Muscle Burst', 'Diligent Farmhand', 'Gray Ogre'], op: ['Muscle Burst', 'Diligent Farmhand'], op2: [] }, { ai: true, cards });
+    H.put('me:Gray Ogre'); H.put('me:Diligent Farmhand', 'graveyard'); H.put('op:Muscle Burst', 'graveyard'); H.put('op:Diligent Farmhand', 'graveyard'); H.settle();
+    H.cast('me:Muscle Burst', { pool: ['G', 'C'], aim: 'me:Gray Ogre' }); H.settle();
+    check('Gray Ogre 8/8 (one Muscle Burst and two Farmhands in graveyards)', H.pt('me:Gray Ogre') === '8/8', H.pt('me:Gray Ogre'));
+    check('no gaps (Muscle Burst)', H.skips().length === 0, H.skips()); }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
