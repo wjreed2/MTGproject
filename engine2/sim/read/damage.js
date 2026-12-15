@@ -649,6 +649,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // "…If the creature you control has trample, excess damage is dealt to that creature's controller instead"
   if (/\bexcess damage is dealt to (?:that creature'?s|its) controller instead\b/.test(bw)) { rd.excess = 'controller'; if (/\bif the creature you control has trample\b/.test(bw)) rd.excessIf = 'trample'; }
   if (rd.from === 'aim_own' && rd.fromAim && o.controller === 'you' && rd.to === 'aim' && !rd.aim) delete rd.fromAim.filter;
+  // T326 (a silent misreading found, Shellshock): "For each opponent, choose up to one target creature that player controls. ~ deals
+  // X damage to each of those creatures": the creatures chosen per opponent, not each opponent; no per-opponent damage targets yet
+  if (!rd.unread && rd.to === 'each' && rd.each && !rd.each.perms && /^for each opponent, choose up to one target [a-z ]+ that player controls\.[^.]*\bdeals [^.]*\bdamage to each of those\b/.test(at)) { rd.unread = 'per-opponent targets: ' + at.slice(0, 120); return rd; }
   // T326: "target enchantment deals damage … to its controller" (Enchanter's Bane): "its" is the target dealing it, so the player is
   // that permanent's controller (the dealing loop: aim_ctl), not the trigger's event's
   if (rd.from === 'aim' && rd.to === 'player' && rd.player === 'evt_ctl' && /^target [a-z ]+ deals [^.]*?damage [^.]*?\bto its controller\b/.test(own)) rd.player = 'aim_ctl';

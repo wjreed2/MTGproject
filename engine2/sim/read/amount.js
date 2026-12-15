@@ -294,6 +294,9 @@ function family(s) {
   // T326: "put a number of +1/+1 counters on it equal to the number of colors it is" (Jared Carthalion): each target's own colors
   // (filter.quantity ctx.obj; effects.js put_counter counts it per target, read/put_counter.js perObj)
   if (/^the number of colors it is$/.test(s)) return { what: 'colorsIt' };
+  // T326: "create a Mutagen token for each creature dealt damage this way" (Shellshock): the creatures this ability's damage was
+  // dealt to (effects.js ctx.dealtTo), each once, also those that died of it
+  if (/^for each creature dealt damage this way$/.test(s)) return { what: 'dealtWay', noun: 'creature' };
   // T326: "the greatest amount of damage dealt by a source to a permanent or player this turn" (Impact Resonance): the largest one
   // record of damage this turn (Game#damage records: Table maxDmg)
   if (/^the greatest amount of damage dealt by a source to a permanent or player this turn$/.test(s)) return { what: 'maxDmgTurn' };
@@ -852,6 +855,7 @@ const OWN = [
   r => (r.what === 'count' && (r.count === 'pp' || r.count === 'named' || r.count === 'distinct')) || r.what === 'colours' || (r.what === 'sum' && !r.unread),   // T47 (filter.js ownAmount)
   r => !!r.t22,   // T22 (filter.js ownAmount)
   r => r.what === 'dmgTurn' || r.what === 'diceDistinct',   // T220 (filter.js ownAmount)
+  r => r.what === 'maxDmgTurn' || r.what === 'colorsIt' || r.what === 'dealtWay',   // T326 (filter.js ownAmount)
   r => r.what === 'lifeMax' || (r.what === 'count' && (r.count === 'libSize' || r.count === 'attackingYou')) || (r.what === 'among' && r.attacking),   // T21
   r => r.what === 'castMv',   // T6
   r => r.what === 'wayAmt',   // T198 (filter.js ownAmount)
