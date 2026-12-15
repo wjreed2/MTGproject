@@ -538,7 +538,7 @@ function read(e, a, def, done) {
     // T101: the split's halves the data filed as ops of their own (a play_from_zone "put one onto the battlefield tapped", a draw
     // "the rest into your hand"): done by this search, so they do nothing themselves (rdBy); any other op left over stays unread
     if (rd._splitWords) { const sw = rd._splitWords; delete rd._splitWords;
-      if (!rd.unread) for (const x of all) if (x && x !== e && (x.op === 'play_from_zone' || x.op === 'draw') && x.text) { const t = strip(clean(x.text, def)).replace(/\.? ?then shuffle$/, '').replace(/^(?:and )?/, '');
+      if (!rd.unread) for (const x of all) if (x && x !== e && (x.op === 'play_from_zone' || x.op === 'draw') && x.text) { const t = strip(clean(x.text, def)).replace(/[.,]? ?then shuffle$/, '').replace(/^(?:and )?/, '');   // (T326: ", then shuffle" too: Flourishing Bloom-Kin)
         if (t.length > 8 && sw.includes(t)) { Object.defineProperty(x, 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false });
           if (x.rd) { const k0 = x.rd.key; x.rd = { key: k0, form: 'by', by: 'search_library', who: null, may: false, n: null }; } } } }
     // T101: "… instead of two" (rd.insteadOfN): the earlier search of the card with that count, its actions copied

@@ -5509,5 +5509,16 @@ for (const same of [true, false]) row('Harness the Storm: I cast Lightning Bolt 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Flourishing Bloom-Kin turned face up: one Forest onto the battlefield tapped, the other into my hand; 2/2 with two Forests', () => {
+  const H = mk({ me: ['Flourishing Bloom-Kin'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Forest'); const b = H.put('me:Flourishing Bloom-Kin'); g.putFaceDown(b, 'disguise'); H.settle();
+  g.turnFaceUp(b, 'disguise'); H.settle();
+  const fs = g.bf.filter(o => o.def.name === 'Forest');
+  check('two Forests, the new one tapped', fs.length === 2 && fs[1].tapped, fs.map(o => o.tapped));
+  check('a Forest in hand', g.you.hand.filter(o => o.def.name === 'Forest').length === 1, g.you.hand.map(o => o.def.name));
+  check('2/2', H.pt('me:Flourishing Bloom-Kin') === '2/2', H.pt('me:Flourishing Bloom-Kin'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
