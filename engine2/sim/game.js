@@ -630,7 +630,9 @@ class Game {
       if (k === 'hexproof from' && require('./read/keyword').hexFrom(d).length) continue;   // T96: read (read/keyword.js) and played by effects.js hexFromBlocks
       // T96: K5/K6b keywords whose printed line read/keyword.js reads (an unread one is recorded above) and the kernel plays:
       // transmute (transmuteRecords' hand ability), graft (Game#_entered), mayhem (Game#mayhemOk / #castable)
-      if ((k === 'transmute' || k === 'graft' || k === 'mayhem') && (() => { const r = require('./read/keyword').kw(d, k); return !!r && !r.unread; })()) continue;
+      // (T326: afterlife N too: Game#trigger's 'dies' rule (702.135a) plays the number read/keyword.js reads; Will 15 Dec: no audit
+      // note on a line that plays correctly)
+      if ((k === 'transmute' || k === 'graft' || k === 'mayhem' || k === 'afterlife') && (() => { const r = require('./read/keyword').kw(d, k); return !!r && !r.unread; })()) continue;
       // T215: detain (701.35) is a keyword action the card's own restriction effects spell out ("Detain target creature …",
       // read/restriction.js DETAIN): the keyword is those effects, wherever the data put them (a mode: Tax Collector's Arrest)
       if (k === 'detain' && (() => { const has = effs => (effs || []).some(e => e && ((e.op === 'restriction' && /\bdetain\b/i.test(e.text || '')) || has(e.sub ? [].concat(e.sub) : []) || has(e.then ? [].concat(e.then) : []) || has(e.else ? [].concat(e.else) : []) || (e.modes && Array.isArray(e.modes.options) && e.modes.options.some(o => has([].concat(o)))))); return (d.abilities || []).some(ab => has(ab.effects)); })()) continue;
@@ -663,7 +665,8 @@ class Game {
     if (d.opt && d.opt.replicate && d.isAura) this.skip(name, 'replicate on an Aura spell: the copies\' Aura targets are not modelled');
     if (d.otherFaces.length && !d.backDef && !d.prepDef && !d.flipDef) this.skip(name, 'other face not played (' + d.layout + ')');
     if (d.ptFallback || (d.backDef && d.backDef.ptFallback)) this.skip(name, 'power/toughness from the hand-kept fallback (engine2/sim/face-pt.json): the catalog row has no face stats — run scripts/backfill-face-stats.js');
-    if (d.isVehicle && !d.crew) this.skip(name, 'vehicle with no readable crew cost (never crewed)');
+    // (T326: a Vehicle printed with no crew ability at all, Weatherlight Compleated, is never crewed by rule: no gap)
+    if (d.isVehicle && !d.crew && /\bcrew\b/i.test(String(d.text || '').replace(/\([^)]*\)/g, ''))) this.skip(name, 'vehicle with no readable crew cost (never crewed)');
     for (const rec of d.replacements) { const rr = RR.read(rec, d); if (rr.unread) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80)); }   // read/replacement.js: unread = not modelled
     for (const r of d.restrictions) if (r.kind === 'cast_only_if' && RS.cardRead(r, d).unread) this.skip(d.name, 'cast restriction: ' + r.text);   // P44c: read/restriction.js onlyIfCard
     // Block requirements ("must be blocked if able", "blocks it if able", "all creatures able to block it do so", provoke):

@@ -4024,5 +4024,21 @@ row('an empty graveyard: cast with nothing exiled; it attacks: no bonus', () => 
   check('no +X/+X: op loses only its power', life - op.you.life === base, [base, life, op.you.life]);
 });
 
+console.log('Game#audit: no note on lines that play correctly (Will, 15 Dec): afterlife N, a Vehicle printed with no crew ability');
+row('Ministrant of Obligation (afterlife 2) and Tithe Taker (afterlife 1): no audit note; dying they make 2 and 1 Spirits', () => {
+  for (const [n, k] of [['Ministrant of Obligation', 2], ['Tithe Taker', 1]]) {
+    const H = mk({ me: [n], op: [], op2: [] }, { ai: true, cards });
+    const s = H.put('me:' + n);
+    check(n + ': no audit note', H.skips().length === 0, H.skips());
+    H.G('me').move(s, 'graveyard'); H.settle();
+    check(n + ': ' + k + ' Spirit(s)', H.bf('me').filter(x => x === 'Spirit').length === k, H.bf('me'));
+  }
+});
+row('Weatherlight Compleated (a Vehicle printed with no crew): no "never crewed" note', () => {
+  const H = mk({ me: ['Weatherlight Compleated'], op: [], op2: [] }, { ai: true, cards });
+  H.put('me:Weatherlight Compleated');
+  check('no audit note', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
