@@ -4039,6 +4039,28 @@ row('Weatherlight Compleated (a Vehicle printed with no crew): no "never crewed"
   H.put('me:Weatherlight Compleated');
   check('no audit note', H.skips().length === 0, H.skips());
 });
+row('Slitherhead and Dodgy Jalopy (scavenge, spelled as their graveyard ability): no "keyword: scavenge" audit note', () => {
+  for (const n of ['Slitherhead', 'Dodgy Jalopy']) {
+    const H = mk({ me: [n], op: [], op2: [] }, { ai: true, cards });
+    H.put('me:' + n);
+    check(n + ': no audit note', H.skips().length === 0, H.skips());
+  }
+});
+row('Azorius Arrester (detain, the data leaves the effects\' text empty): detains op\'s Hill Giant, no "keyword: detain" note', () => {
+  const H = mk({ me: ['Azorius Arrester'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'); H.cast('me:Azorius Arrester', { aim: hg });
+  const k = H.kws('op:Hill Giant');
+  check("the Giant can't attack, block or activate", ['cant_attack', 'cant_block', 'no_activate'].every(x => k.includes(x)), k);
+  check('no audit note', H.skips().length === 0, H.skips());
+});
+row('Rakdos Drake (unleash) and Fanatic of Xenagos (tribute 1): no keyword audit note', () => {
+  for (const n of ['Rakdos Drake', 'Fanatic of Xenagos']) {
+    const H = mk({ me: [n], op: [], op2: [] }, { ai: true, cards });
+    H.cast('me:' + n);
+    check(n + ': on the battlefield', H.bf('me').some(x => x.startsWith(n)), H.bf('me'));
+    check(n + ': no audit note', H.skips().length === 0, H.skips());
+  }
+});
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
