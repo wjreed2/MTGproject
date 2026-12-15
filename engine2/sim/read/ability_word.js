@@ -174,7 +174,13 @@ function lineUnread(def, word, line) {
     const tgt = [].concat(...(def.abilities || []).filter(a => a.kind === 'static' || a.kind === 'spell').map(a => a.effects || [])).find(e => e && e.op !== 'cost_increase' && e.target && e.target.object && !e.target.object.all);
     const tpS = [].concat(...(def.abilities || []).map(a => a.effects || [])).some(e => e && e.op === 'create_token' && e.rd && e.rd.tpStrive);   // T184: opponents paid for (Call the Coppercoats)
     if (!tgt && !tpS) return 'strive: no targeted effect';
-    if (tgt && !STRIVE_OPS.has(tgt.op) && !(tgt.op === 'clone' && tgt.rd && tgt.rd.multi === 'strive')) return 'strive: ' + tgt.op + ' does not count the targets paid for';
+    // T326: "any number of target creatures each get +1/+1 and gain indestructible" (Ajani's Presence: effects.js ownTargets counts
+    // the targets paid for; the grant after it is the pump's own targets, grant_keyword afterPump) and "any number of target
+    // creatures each gain '<trigger>'" (Launch the Fleet: grant_ability form 'trigger' on its own targets, ownTargets too)
+    const rest = tgt ? [].concat(...(def.abilities || []).filter(a => a.kind === 'static' || a.kind === 'spell').map(a => a.effects || [])).filter(e => e && e !== tgt && e.op !== 'cost_increase' && e.target && e.target.object && !e.target.object.all) : [];
+    const pumpOk = tgt && tgt.op === 'pump' && rest.every(e => e.op === 'grant_keyword' && e.rd && e.rd.afterPump && !e.rd.unread);
+    const gaOk = tgt && tgt.op === 'grant_ability' && !rest.length && tgt.rd && tgt.rd.form === 'trigger' && tgt.rd.hostIs === 'target';
+    if (tgt && !STRIVE_OPS.has(tgt.op) && !pumpOk && !gaOk && !(tgt.op === 'clone' && tgt.rd && tgt.rd.multi === 'strive')) return 'strive: ' + tgt.op + ' does not count the targets paid for';
   }
   // P53d channel (207.2c): "Channel — {cost}, Discard this card: …" is an activated ability that works from the hand (cards.js
   // def.handAbilities; read/activated.js rd.zone 'hand', its "This ability costs {1} less …" rd.cut; Game#handActivatable)

@@ -2326,5 +2326,30 @@ for (const ai of [true, false]) row(`Bonesplitter (on Grizzly Bears) and Short S
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Ajani's Presence (strive {2}{W}): any number of target creatures each get +1/+1 and gain indestructible");
+for (const ai of [true, false]) row(`${ai ? 'eight mana: three targets paid for, all three pumped' : 'four mana: two targets paid for, I pick Grizzly Bears and Hill Giant'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ["Ajani's Presence", 'Grizzly Bears', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), cs = ['Grizzly Bears', 'Gray Ogre', 'Hill Giant'].map(n => H.put('me:' + n)); H.settle();
+  if (!ai) H.ans.targets = ['Grizzly Bears', 'Hill Giant'];
+  H.cast("me:Ajani's Presence", { pool: ai ? ['W', 'W', 'W', 'W', 'C', 'C', 'C', 'C'] : ['W', 'W', 'C', 'C'], keepTurn: true });
+  const got = cs.filter(o => g.hasKw(o, 'indestructible')), up = cs.filter((o, i) => g.chars(o).power === [2, 2, 3][i] + 1);
+  const want = ai ? cs : [cs[0], cs[2]];
+  check(`${want.length} pumped and indestructible`, got.length === want.length && want.every(o => got.includes(o) && up.includes(o)) && up.length === want.length, [got.map(o => o.def.name), up.map(o => o.def.name), H.log(/cast|target|indestr/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Launch the Fleet (strive {1}): until end of turn, any number of target creatures each gain \"Whenever this creature attacks, create a 1/1 white Soldier token that's tapped and attacking\"");
+for (const ai of [true, false]) row(`${ai ? 'three mana: three targets' : 'two mana: two targets, I pick Grizzly Bears and Hill Giant'}; Grizzly Bears attacks and brings a Soldier, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Launch the Fleet', 'Grizzly Bears', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), cs = ['Grizzly Bears', 'Gray Ogre', 'Hill Giant'].map(n => H.put('me:' + n)); H.settle();
+  if (!ai) H.ans.targets = ['Grizzly Bears', 'Hill Giant'];
+  let has = [];
+  const want = ai ? cs : [cs[0], cs[2]];
+  H.turn('me', { main1: () => { H.cast('me:Launch the Fleet', { pool: ai ? ['W', 'C', 'C'] : ['W', 'C'], keepTurn: true }); has = cs.filter(o => (o.gained || []).some(x => x.event === 'attack')); }, attack: [['me:Grizzly Bears', 'op']] });
+  check(`${want.length} have the attack trigger`, has.length === want.length && want.every(o => has.includes(o)), [has.map(o => o.def.name), H.log(/cast|target|gains/i, 5)]);
+  check('a 1/1 Soldier was made attacking', H.log(/^\[\d+\]\s+create Soldier 1\/1 token, tapped and attacking/, 30).length === 1, H.log(/Soldier|attack/i, 8));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

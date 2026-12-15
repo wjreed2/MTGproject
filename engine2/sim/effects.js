@@ -1631,7 +1631,7 @@ function ownTargets(g, e, ctx, opts) {
   const untargeted = list => (ctx.announcing ? [] : list);
   if (f && f.controller === 'opp') return [];
   // "They gain first strike" / "attacking creatures get…" with no "target": every one of them.
-  const everyOne = f && !f.all && !isBolster(e) && !(e.target && e.target.n_targets) && !/\btarget\b/i.test(e.text || '') && (/^(they|those creatures)\b/i.test((e.text || '').trim()) || /\bcreatures\b/i.test(f.text || ''));
+  const everyOne = f && !f.all && !isBolster(e) && !(e.target && e.target.n_targets) && !/\btarget\b/i.test(e.text || '') && (/^(they|those creatures)\b/i.test((e.text || '').trim()) || (/\bcreatures\b/i.test(f.text || '') && !/\btarget\b/i.test(f.text || '')));
   // T299: "creatures target player / opponent controls get +2/+2" (Great Oak Guardian): that player's creatures (the player chosen on
   // announce, ctx.tpPick), not the controller's (before: an opponent chosen, the controller's own creatures were pumped)
   { const tp = f && f.all && !f.among && !ctx.announcing && (who === 'target_opponent' || who === 'target_player') && ctx.tpPick && ctx.tpPick.get(e);
@@ -1709,7 +1709,9 @@ function ownTargets(g, e, ctx, opts) {
     const tc = !(e.target && e.target.n_targets) && isTargeted(e) ? require('./read/target_count').range(e.text) : null;
     const nX = e.op === 'pump' && e.rd && e.rd.nX ? Math.max(0, F.quantity(g, e.n, ctx, 0) || 0) : null;   // T326 (read/pump.js nX): "up to X target …"
     if (nX === 0) return [];
-    const n = nX || (e.target && e.target.n_targets) || (tc && tc.max) || 1;
+    // P53c strive ("any number of target creatures each get +1/+1", Ajani's Presence): exactly as many as were paid for
+    const sv = !nX && !(e.target && e.target.n_targets) && isTargeted(e) && ctx.src && ctx.src.striveTargets ? Math.min(ctx.src.striveTargets, cands.length) : 0;
+    const n = nX || (e.target && e.target.n_targets) || sv || (tc && tc.max) || 1;
     // Cast in response to help one particular permanent.
     if (ctx.want && n === 1 && cands.includes(ctx.want)) return (ctx.aimed = [ctx.want]);
     // T266: the fewest the words allow (601.2c): "up to N target" none, "one or two target" one; else the chooser's own rule
@@ -1717,7 +1719,7 @@ function ownTargets(g, e, ctx, opts) {
     const abT = ctx.abilityText || (((ctx.src && ctx.src.def && ctx.src.def.abilities) || []).find(a => (a.effects || []).includes(e)) || {}).text || '';
     const words = e.text || (((abT.match(/\btarget\b/gi) || []).length === 1) ? abT : '');
     const lo = !isTargeted(e) ? null : (tc || require('./read/target_count').range(words) || (e.target && e.target.up_to ? { min: 0 } : null) || {}).min;
-    return (ctx.aimed = g.pilot.chooseCreatures(g, cands, n, e.op, ctx, undefined, lo != null ? { min: Math.min(lo, n) } : null));
+    return (ctx.aimed = g.pilot.chooseCreatures(g, cands, n, e.op, ctx, undefined, sv ? { min: sv } : lo != null ? { min: Math.min(lo, n) } : null));
   });
 }
 
