@@ -4848,6 +4848,41 @@ const OPS = {
       pc.energy = have - n; g.note(`    pays ${n} energy`); g.dirty();
       return true;
     }
+    // T322 (read/remove_counter.js 'among_any', Eventide's Shadow): any number of counters of any kinds from any permanents: which
+    // permanents (pilot.chooseUpTo), then how many of each kind (pilot.chooseCountersToRemove; the person is asked per kind). The
+    // AI keeps a life margin (what follows costs it that much life), the person is not limited.
+    if (rd.from === 'among_any') {
+      if (ctx.announcing) return false;
+      ctx.removedCounters = 0;
+      const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => (o.home || h) === h)).filter(o => !o.phasedOut && Object.values(o.counters || {}).some(k => k > 0));
+      if (!all.length) { g.note('    no permanent has a counter'); return false; }
+      let left = g.isHuman ? all.reduce((t, o) => t + Object.values(o.counters).reduce((a, k) => a + Math.max(0, k), 0), 0) : Math.max(0, g.you.life - 10);
+      const ch = ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, all, all.length) : []) || []).filter(o => all.includes(o));
+      for (const o of ch) {
+        if (left <= 0) break;
+        const plan = (g.pilot.chooseCountersToRemove ? g.pilot.chooseCountersToRemove(g, o, left, true, ctx.src) : []) || [];
+        const done = [];
+        for (const [k, c] of plan) { const m = Math.min(c, left, (o.counters || {})[k] || 0); if (m > 0) { (o.home || g).addCounter(o, k, -m); done.push(m + ' ' + k); left -= m; ctx.removedCounters += m; } }
+        if (done.length) g.note(`    removes ${done.join(', ')} counter${done.length > 1 || !/^1 /.test(done[0]) ? 's' : ''} from ${o.def.name}`);
+      }
+      if (!ctx.removedCounters) g.note('    removes no counters');
+      return ctx.removedCounters > 0;
+    }
+    // T322 (read/remove_counter.js 'suspended_own', Amy Pond): one of its controller's suspended cards, chosen as it resolves
+    if (rd.from === 'suspended_own') {
+      if (ctx.announcing) return false;
+      const n = rd.n === 'that' ? F.quantity(g, e.n, ctx, null) : rd.n === 'x' ? F.quantity(g, { kind: 'x' }, ctx, null) : rd.n;
+      if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counters to remove: ' + ((e.n && e.n.formula) || e.text || ''));
+      ctx.removedCounters = 0;
+      const cands = g.you.exile.filter(o => g.suspendedNow(o) && ((o.counters || {}).time || 0) > 0);
+      if (!cands.length || n <= 0) { g.note('    no suspended card to remove time counters from'); return false; }
+      const pick = cands.length === 1 ? cands[0] : ((g.pilot.chooseCards ? g.pilot.chooseCards(g, cands, 1, 'battlefield', `${cardName(ctx)}: choose a suspended card to remove ${n} time counter${n === 1 ? '' : 's'} from`) : null) || []).find(x => cands.includes(x)) || cands[0];
+      const m = Math.min(n, pick.counters.time);
+      pick.counters = Object.assign({}, pick.counters); pick.counters.time -= m; ctx.removedCounters = m;
+      g.note(`    removes ${m} time counter${m === 1 ? '' : 's'} from ${pick.def.name} (${pick.counters.time} left)`);
+      if (pick.counters.time === 0) g.queueDelayed(pick, `${pick.def.name} (suspend): the last time counter is removed`, { run: () => g.suspendCast(pick) });
+      g.dirty(); return m > 0;
+    }
     // T97: "remove a hit counter from a card that player owns in exile" (Mari): that player = the event's player (combat damage)
     if (rd.form === 'exile_card') {
       if (ctx.announcing) return false;
@@ -4932,6 +4967,18 @@ const OPS = {
         if (cands.length < rd.count) { g.note(`    fewer than ${rd.count} with a ${rd.kind} counter: none removed`); objs = []; }
         else { const ch = cands.length === rd.count ? cands : ((g.pilot.chooseCostCards ? g.pilot.chooseCostCards(g, cands, rd.count, ctx.src, 'remove_counter') : cands) || []).filter(o => cands.includes(o)); objs = ch.length === rd.count ? ch : cands.slice(0, rd.count); }
       }
+      else if (rd.from === 'among_own') {   // T322 (Overseer of Vault 76): exactly rd.n of the kind from its controller's permanents
+        const cands = g.bf.filter(o => (o.home || g) === g && !o.phasedOut && ((o.counters || {})[kind] || 0) > 0);
+        const total = cands.reduce((t, o) => t + o.counters[kind], 0);
+        if (total < rd.n) { g.note(`    fewer than ${rd.n} ${kind} counters among its permanents: none removed`); objs = []; }
+        else {
+          if (rd.may && ctx.mayAsked !== e && !OPT.askedByRun(OPT.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)) && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `you may remove ${rd.n} ${kind} counters`)) { g.note(`    ${g.name} declines`); ctx.removedCounters = 0; return false; }
+          ctx.mayAsked = e;
+          const ch = cands.length > 1 ? ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, cands.length) : cands) || []).filter(o => cands.includes(o)) : cands;
+          const order = ch.concat(cands.filter(o => !ch.includes(o)));   // the ones chosen first; the rest only to make up the number
+          objs = order; ctx.amongLeft = rd.n;
+        }
+      }
       else if (rd.from === 'among') {   // T224 (Sensational Spider-Man): up to n counters of the kind from among all permanents
         const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => (o.home || h) === h)).filter(o => !o.phasedOut && ((o.counters || {})[kind] || 0) > 0);
         const cands = all.filter(o => (o.home || g) === g).concat(all.filter(o => (o.home || g) !== g));   // the AI's default: its own first
@@ -4960,8 +5007,9 @@ const OPS = {
     for (const o of objs) {
       const h = o.home || g;
       if (rd.form === 'kind') {
-        const have = (o.counters || {})[kind] || 0; const m = Math.min(rd.from === 'among' ? ctx.amongLeft : n, have);
-        if (rd.from === 'among') ctx.amongLeft -= Math.max(0, m);
+        const among = rd.from === 'among' || rd.from === 'among_own';
+        const have = (o.counters || {})[kind] || 0; const m = Math.min(among ? ctx.amongLeft : n, have);
+        if (among) ctx.amongLeft -= Math.max(0, m);
         if (m > 0) { h.addCounter(o, kind, -m); did = true; ctx.removedCounters += m; g.note(`    removes ${m} ${kind} counter${m > 1 ? 's' : ''} from ${o.def.name}`); }
         continue;
       }
@@ -8819,6 +8867,21 @@ function exileBy(g, e, ctx, rd) {
       }
       return did > 0;
     }
+    case 'reveal_hit': {
+      // T322 (read/exile.js): the card a reveal-until just stopped on; with restBottom the other revealed cards go to the bottom of
+      // the library in a random order
+      if (ctx.announcing) return false;
+      if (ctx.revealHit === undefined) return skip(g, ctx, 'exile: no card revealed this way');
+      const o = ctx.revealHit, was = (ctx.revealed || []).slice(), lib = g.you.library;
+      let did = false;
+      if (o && o.zone === 'library' && lib.includes(o)) { exileCard(g, o, rd); ctx.last = [o]; ctx.exiled = [o]; ctx.revealHit = null; did = o.zone === 'exile'; g.note(`    exile ${o.def.name}`); }
+      if (rd.restBottom) {
+        const rest = was.filter(x => x !== o && x.zone === 'library' && lib.includes(x));
+        for (const x of rest) lib.splice(lib.indexOf(x), 1);
+        lib.push(...(g.shuffle(rest.slice()) || rest)); ctx.revealed = []; g.dirty();
+      }
+      return did;
+    }
     case 'found': {
       // What the step before found (ctx.last), from the zone it is in now.
       if (ctx.announcing) return false;
@@ -9198,7 +9261,7 @@ function peek(g, e, ctx) {
   const name = cs => cs.map(o => o.def.name).join(', ');
   switch (rd.form) {
     case 'pick_show': {   // T226 (read/reveal.js, Planar Atlas): up to one card of the kind among those looked at, shown
-      const looked = (ctx.revealed || []).filter(o => o.zone === 'library' && g.you.library.includes(o)), cands = looked.filter(o => o.def.types.has(rd.kind));
+      const looked = (ctx.revealed || []).filter(o => o.zone === 'library' && g.you.library.includes(o)), cands = looked.filter(o => (rd.find ? RRV.fits(rd.find, o.def) : o.def.types.has(rd.kind)));
       const pick = cands.length ? (g.pilot.chooseSearch(g, cands, 1, { to: 'reveal', must: 0, src: ctx.src, reveal: true, looked: true }) || []).filter(o => cands.includes(o))[0] : null;
       ctx.revealPick = pick || null;
       if (!pick) return false;
@@ -9235,7 +9298,7 @@ function peek(g, e, ctx) {
     case 'from_hand': {
       const cands = g.you.hand.filter(o => o !== ctx.src && RRV.fits(rd.find, o.def));
       const n = rd.n === 'any' ? cands.length : Math.min(rd.n, cands.length);
-      if (!n || (rd.n !== 'any' && cands.length < rd.n)) { ctx.revealedWay = []; return false; }
+      if (!n || (rd.n !== 'any' && cands.length < rd.n)) { ctx.revealedWay = []; if (rd.setX) ctx.x = 0; return false; }
       let picks;
       if (rd.n === 'any') picks = g.pilot.chooseSearch ? g.pilot.chooseSearch(g, cands, n, { to: 'reveal', must: 0, src: ctx.src, reveal: true, fromHand: true }) || [] : cands;
       else {
@@ -9245,6 +9308,7 @@ function peek(g, e, ctx) {
       }
       picks = picks.filter(o => cands.includes(o));
       ctx.revealedWay = picks.slice();   // P35f: 'for each card revealed this way' (what was revealed, as it was revealed)
+      if (rd.setX) { ctx.x = picks.length; g.note(`    reveals ${picks.length} (X = ${picks.length})`); }   // T322 (Nightshade Assassin)
       if (!picks.length) return false;
       g.revealed(picks, 'hand'); ctx.last = picks; ctx.amount = picks.length;
       return true;
@@ -9295,7 +9359,10 @@ function peek(g, e, ctx) {
       if (rtypes) { const fit0 = o => [...(o.def.types || [])].some(x => rtypes.includes(String(x).toLowerCase())); for (i = 0; i < lib.length; i++) if (fit0(lib[i])) { hits.push(lib[i]); break; } }
       const lk = rd.landChoice ? (g.pilot.chooseLandOrNonland ? g.pilot.chooseLandOrNonland(g, ctx.src) : 'land') : null;   // T245 (Abundant Harvest)
       if (lk) g.note(`    chooses ${lk}`);
-      const fit = o => (lk ? !!o.def.isLand === (lk === 'land') : rd.nameChosen ? o.def.name === nm || o.def.name.split(' // ').includes(nm) : RRV.fits(rd.find, o.def)) && (!rd.share || (!!shareOf && (o.def.subLc || []).some(t => shareOf.has(t)))) && (!ct || (o.def.subLc || []).includes(String(ct).toLowerCase()) || (o.def.keywords && o.def.keywords.has && o.def.keywords.has('changeling')));
+      // T322: "with mana value equal to the result" (read/reveal.js find.mv ref 'die'): the die just rolled
+      const dieEnv = rd.find && rd.find.mv && rd.find.mv.ref === 'die' ? { mv: ctx.dieResult != null ? ctx.dieResult : null } : undefined;
+      if (dieEnv && dieEnv.mv == null) return skip(g, ctx, 'reveal until: no die result on record');
+      const fit = o => (lk ? !!o.def.isLand === (lk === 'land') : rd.nameChosen ? o.def.name === nm || o.def.name.split(' // ').includes(nm) : RRV.fits(rd.find, o.def, dieEnv)) && (!rd.share || (!!shareOf && (o.def.subLc || []).some(t => shareOf.has(t)))) && (!ct || (o.def.subLc || []).includes(String(ct).toLowerCase()) || (o.def.keywords && o.def.keywords.has && o.def.keywords.has('changeling')));
       if (want > 0 && !rtypes) for (i = 0; i < lib.length; i++) { if (fit(lib[i])) { hits.push(lib[i]); if (hits.length >= want) break; } }
       ctx.revealed = want <= 0 ? [] : lib.slice(0, Math.min(i + 1, lib.length)); ctx.revealHits = hits;
       ctx.revealHit = want === 1 ? hits[0] || null : null;
@@ -11464,7 +11531,7 @@ function dmgSources(g, e, rd, ctx) {
 function dmgAmount(g, e, rd, ctx, src, pl) {
   if (rd.amount === 'fixed') return rd.n;   // (T170: each source's own N, read/damage.js)
   if (rd.amount === 'that_much') {
-    const v = rd.muchFrom === 'evt' ? (ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : ctx.amount) : (ctx.amount != null ? ctx.amount : ctx.evt && ctx.evt.amount);
+    const v = rd.muchFrom === 'removed' ? ctx.removedCounters : rd.muchFrom === 'evt' ? (ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : ctx.amount) : (ctx.amount != null ? ctx.amount : ctx.evt && ctx.evt.amount);
     if (v != null) return v;
   }
   if (rd.amount === 'choice') {

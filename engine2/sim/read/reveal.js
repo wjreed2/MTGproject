@@ -154,6 +154,10 @@ function classify(e, rd, w0, at, a, def) {
   // that card on top of your library and the rest on the bottom in a random order" (Planar Atlas): one of the cards looked at,
   // chosen (none is a choice) and shown; it stays in the library for the tuck after it (read/tuck.js 'pick_top')
   if ((m = /^reveal up to one (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at)) return set('pick_show', { kind: m[1] });
+  // T322: the same with any kind read/search_library.js descOf reads ("reveal up to one basic land card from among them", Fertile
+  // Thicket): rd.find
+  if ((m = /^reveal up to one ([a-z ]+?) card from among them$/.exec(w)) && /\blook at the top (?:two|three|four|five|six|seven) cards of your library\b/.test(at)) {
+    const d = RSL.descOf(m[1]); if (d && !d.any && !/ and |,/.test(m[1])) return set('pick_show', { find: { alts: d.alts } }); }
   // T226: "Look at the top card of your library. You may reveal it if it's a land card. Create … if you revealed it this way."
   // (Fisher's Talent): the card looked at, shown only when it is of that type (read/branch.js 'revealed_you')
   if ((m = /^reveal it if it'?s an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card$/.exec(w)) && /\blook at the top card of your library\b/.test(at)) return set('shown', { plural: false, ifKind: m[1] });
@@ -201,6 +205,13 @@ function classify(e, rd, w0, at, a, def) {
     const whose = m[3] ? WHOSE[m[3]] : m[1] ? SUBJ[m[1]] : 'you';
     if (!whose || whose === 'defending') return unread(w);
     return set('hand', { whose: whose === 'opp' ? 'aim' : whose, pub: /reveal/.test(m[2]) });
+  }
+  // T322: "you may reveal X black cards in your hand. If you do, target creature gets -X/-X" (Nightshade Assassin): any number,
+  // chosen; X is how many were revealed (ctx.x, rd.setX)
+  if ((m = /^reveal x ([a-z ,]+?) cards? (?:from|in) your hand$/.exec(w)) && !(e.n && e.n.kind === 'fixed')) {
+    const d = RSL.descOf(m[1]);
+    if (!d || d.any || (a && a.kind !== 'triggered')) return unread(w);
+    return set('from_hand', { find: { alts: d.alts }, n: 'any', setX: true });
   }
   // "you may reveal a Dinosaur card from your hand" / "reveal any number of blue cards in your hand"
   if ((m = /^reveal (a|an|one|two|three|any number of) ([a-z ,]+?) cards? (?:from|in) your hand$/.exec(w))) {
@@ -347,13 +358,28 @@ function classify(e, rd, w0, at, a, def) {
   // Awakener): X is the data's amount (e.n), counted as it resolves; the words go when the amount reads them
   { const xw = /^(reveal cards from the top of your library until you reveal x [a-z ]+? cards?), where x is (.+)$/.exec(w);
     if (xw && e.n && e.n.kind !== 'fixed') { let AM = null; try { AM = require('./amount').read(e.n.kind === 'count' ? e.n : { kind: 'variable', formula: xw[2] }); } catch (_) { AM = null; } if (AM && !AM.unread) w = xw[1]; } }
+  // T322: "... until you reveal a nonland card with mana value 3 or greater" (Sibylline Soothsayer, Treasure Keeper): a fixed
+  // mana-value bound on the card found (find.mv, a number: fits() compares it)
+  let mvTail = null; const wMv = w;
+  { const mt = / card with mana value (\d+) or (greater|less)$/.exec(w); if (mt) { mvTail = { op: mt[2] === 'less' ? '<=' : '>=', n: +mt[1] }; w = w.slice(0, mt.index) + ' card'; } }
+  // T322: "... until you reveal a creature card with mana value equal to the result" after "Roll a d8." (Bag of Tricks): the die
+  // just rolled (ctx.dieResult; ref 'die', the handler compares it)
+  { const mt = / card with mana value equal to the result$/.exec(w), L = mt ? listOf(a && a.effects, []) : [];
+    if (mt && L.slice(0, Math.max(0, L.indexOf(e))).some(x => x.op === 'roll_die')) { mvTail = { op: '=', ref: 'die' }; w = w.slice(0, mt.index) + ' card'; } }
+  // T322: "... until you reveal a Doctor card, a card with doctor's companion, or a Vehicle card" (An Unearthly Child): a list of
+  // kinds where one item is a keyword the card has (find.orKw: read/search_library.js fits)
+  let kwAlt = null;
+  { const mk = /^(reveal cards from the top of your library until you reveal )an? ([a-z]+) card, a card with ([a-z' ]+?), or an? ([a-z]+) card$/.exec(w);
+    if (mk) { kwAlt = [mk[3]]; w = mk[1] + 'a ' + mk[2] + ' or ' + mk[4] + ' card'; } }
   if ((m = /^(?:shuffle your library, then )?reveal cards from the top of (?:your library|it) until you reveal (a|an|one|two|three|four|five|x) ([a-z ,]+?) cards?$/.exec(w))) {
     const d = RSL.descOf(m[2]);
     if (!d || d.any || / and |,/.test(m[2])) return unread(w);
     const want = m[1] === 'x' ? 'x' : num(m[1]);
     if (want === 'x' && !e.n) return unread(w);
-    return set('until', { whose: 'you', find: { alts: d.alts }, want, pub: true, shuffleFirst: /^shuffle/.test(w), share, hitTo });
+    if ((mvTail || kwAlt) && want !== 1) return unread(w);
+    return set('until', { whose: 'you', find: Object.assign({ alts: d.alts }, mvTail ? { mv: mvTail } : {}, kwAlt ? { orKw: kwAlt } : {}), want, pub: true, shuffleFirst: /^shuffle/.test(w), share, hitTo });
   }
+  if (mvTail || kwAlt) return unread(wMv);
   // T97: "until you reveal X creature cards of the chosen type, where X is the number of creatures you control of that type"
   // (Kindred Summons): the type the choose before it chose (ctx.chosenType); X the amount's words (filter.js quantity)
   if ((m = /^reveal cards from the top of your library until you reveal x ([a-z ]+?) cards? of the chosen type, where x is (.+)$/.exec(w))) {
@@ -455,6 +481,8 @@ function parse(def) {
 }
 
 /** For the handler: does card definition d fit an rd.find? (read/search_library.js's matching, so both parts agree) */
-const fits = (find, d) => RSL.fits(find, d, {});
+// (T322: a fixed mana-value bound, find.mv { op, n: number }, is compared here; a bound that refers to something else needs the
+// handler's own env and still fails closed)
+const fits = (find, d, env) => RSL.fits(find, d, env || { mv: find && find.mv && typeof find.mv.n === 'number' && !find.mv.ref && !find.mv.amt ? find.mv.n : null });
 
 module.exports = { parse, read, fits, VERB, VASTLANDS, DUEL };
