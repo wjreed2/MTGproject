@@ -5474,5 +5474,17 @@ for (const stub of [false, true]) row('Mind Bomb: ' + (stub ? 'I discard three (
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const d of [2, 1]) row('Niko Aris (cast with X=1: one Shard) −1 at a tapped Craw Wurm after ' + d + ' draw(s): ' + (2 * d) + ' damage' + (d === 2 ? ', it dies' : ''), () => {
+  const H = mk({ me: ['Niko Aris'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const w = H.put('op:Craw Wurm'); w.tapped = true; H.settle(); const g = H.G('me');
+  H.cast('me:Niko Aris', { x: 1, pool: ['W', 'U', 'U', 'C'] }); H.settle();
+  check('one Shard', g.bf.filter(o => /Shard/.test(o.def.name)).length === 1, g.bf.map(o => o.def.name));
+  g.you.drawnThisTurn = 0; for (let i = 0; i < d; i++) g.draw(1); H.settle();
+  H.activate('me:Niko Aris', 1, { loyalty: true, aim: 'op:Craw Wurm' }); H.settle();
+  check((2 * d) + ' damage', H.log(new RegExp((2 * d) + " damage to op's Craw Wurm")).length === 1, H.log(/damage/, 1));
+  check(d === 2 ? 'Craw Wurm dies' : 'Craw Wurm lives', (w.zone === 'graveyard') === (d === 2), w.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

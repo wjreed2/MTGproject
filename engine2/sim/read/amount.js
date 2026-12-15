@@ -42,7 +42,10 @@ function core(w) {
       .replace(/^(?:damage|life|counters?|cards?) equal to /, '').replace(/^equal to /, '').replace(/^a number of [a-z +/-]+? equal to /, '')
       // T267: a pump's own size filed into its amount ('+1/+1 for each experience counter you have', Kelsien; '+1/+0 for each oil
       // counter on it', Exuberant Fuseling; '-1/-1 for each card in your opponents' hands'): read/pump.js keeps the size, the count follows
-      .replace(/^[+-]\d+\/[+-]\d+ (?:until end of turn )?(?=for each )/, '');
+      .replace(/^[+-]\d+\/[+-]\d+ (?:until end of turn )?(?=for each )/, '')
+      // T326: the recipient folded into the amount ('2 damage to target tapped creature for each card you've drawn this turn',
+      // Niko Aris): the damage effect reads its target from its own words; the amount is the rest
+      .replace(/^(\d+) damage to (?:any target|target [a-z ,'-]+?) (?=for each )/, '$1 damage ');
     if (s === s0) break;
   }
   return s.trim();
