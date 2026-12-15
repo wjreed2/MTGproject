@@ -1363,7 +1363,7 @@ class Game {
       // A Wicked Role's "when this token is put into a graveyard from the battlefield" (111.10q): the token does reach the
       // graveyard before it ceases to exist (704.5d): its own trigger. (Other tokens' graveyard triggers are heard as "dies".)
       if (from === 'battlefield' && to === 'graveyard' && obj.def.role) for (const rec of obj.def.triggers) if (!obj.neutered && !leaveRead(rec, obj.def)) this.queue.push({ src: obj, rec, evt: { obj, controller: 'you', event: 'to_graveyard' } });   // (a head read/trigger_leave.js reads hears the token's 'dies' itself, P27)
-      if (riderNow) effects.run(riderNow.h, riderNow.k.riderEffects, { src: riderNow.by, abilityText: riderNow.k.riderText });   // T92 (a token exiled instead)
+      if (riderNow) effects.run(riderNow.h, riderNow.k.riderEffects, { src: riderNow.by, abilityText: riderNow.k.riderText, evt: { obj } });   // T92 (a token exiled instead)
       return false;
     }
     if (to === 'battlefield' && from !== 'battlefield') obj.enterFrom = from;   // P33d: "if it entered from your graveyard" (with obj.leftGyOf)
@@ -1405,7 +1405,7 @@ class Game {
     if (comeback && obj.zone === 'graveyard') this._queueComeback(obj, comeback, this, obj);
     if (from === 'stack' && to !== 'battlefield') obj.spellGain = null;   // T292: a grant held for the permanent this spell would become (effects.js spellHold)
     if (from === 'graveyard') obj.gyLeft = (obj.gyLeft || 0) + 1;   // K1: a card that left the graveyard is a new object (400.7)
-    if (riderNow) effects.run(riderNow.h, riderNow.k.riderEffects, { src: riderNow.by, abilityText: riderNow.k.riderText });   // T92: Kalitas's token, with the exile (614.1a)
+    if (riderNow) effects.run(riderNow.h, riderNow.k.riderEffects, { src: riderNow.by, abilityText: riderNow.k.riderText, evt: { obj } });   // T92: Kalitas's token, with the exile (614.1a)
     return true;
   }
   /** K1: persist (702.79a) / undying (702.93a): the counter kind a creature dying now returns with, or null (read before
@@ -1662,7 +1662,8 @@ class Game {
     if (obj.def._named === undefined) obj.def._named = namedModes(obj.def);
     if (obj.def._named && !obj.chosenMode) { const pick = this.pilot.chooseNamedMode ? this.pilot.chooseNamedMode(this, obj, obj.def._named) : null; obj.chosenMode = obj.def._named.includes(pick) ? pick : obj.def._named[0]; this.note(`    ${obj.def.name}: ${obj.chosenMode[0].toUpperCase() + obj.chosenMode.slice(1)} is chosen`); }
     const d = obj.def;
-    for (const rec of d.replacements) if (this._simpleReplacement(rec)) effects.run(this, rec.a.effects, { src: obj, x: opts.x, entering: ent });
+    // T316: what an earlier "as ~ enters" record removed counts for a later one of the same entry ("for each counter removed this way")
+    { let rc; for (const rec of d.replacements) if (this._simpleReplacement(rec)) { const c = { src: obj, x: opts.x, entering: ent }; if (rc != null) c.removedCounters = rc; effects.run(this, rec.a.effects, c); if (c.removedCounters != null) rc = c.removedCounters; } }
     // a static the data filed for "This creature enters with X counters" (read/put_counter.js): the same replacement (614.1c)
     for (const rec of d.statics) if ((rec.a.effects || []).length && rec.a.effects.every(e => e.op === 'put_counter' && RPC.read(e, rec.a, d, 'static').form === 'enters_with')) effects.run(this, rec.a.effects, { src: obj, x: opts.x, entering: ent });
     // A planeswalker enters with its printed loyalty (306.5b): counters put on as it enters.

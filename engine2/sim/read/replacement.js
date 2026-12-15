@@ -173,7 +173,7 @@ const GY = [
 ];
 // (T283: "… when you do, you may pay {2}. if you do, create …" (Valentin): the reflexive trigger's payment, effects.js mayPay over the
 // rider's words; the token may carry quoted words with their own periods)
-const RIDER = /^if (a|another) (nontoken )?(creature|permanent)( an opponent controls| you control)? would die, (?:instead exile (?:it|that card) and (create [^.]+|you gain \w+ life)|exile it instead\. when you do, (?:you may pay ((?:\{\d+\})+)\. if you do, )?(create (?:[^."]|"[^"]*")+|you gain \w+ life))$/;
+const RIDER = /^if (a|another) (nontoken )?(creature|permanent)( an opponent controls| you control)? would die, (?:instead exile (?:it|that card) and (create [^.]+|you gain \w+ life|put a number of [+-]\d+\/[+-]\d+ counters equal to that creature's power on ~)|exile it instead\. when you do, (?:you may pay ((?:\{\d+\})+)\. if you do, )?(create (?:[^."]|"[^"]*")+|you gain \w+ life))$/;
 const DRAW = [
   // T215: "If you would draw a card, exile the top card of your library face down instead" (Asmodeus: the cards are exiled with it),
   // "… exile the top two cards of your library instead. You may play those cards this turn." (Eruth): Game#drawReplaced
@@ -213,7 +213,9 @@ function read(rec, def) {
 }
 function one(rec, def) {
   const a = rec.a, effs = a.effects || [];
-  const t = PD.norm(a.text, def).replace(/^[a-z' ]+ — /, '').trim().replace(/\.$/, '');
+  let t = PD.norm(a.text, def).replace(/^[a-z' ]+ — /, '').trim().replace(/\.$/, '');
+  // T316: a legendary card's short name before " the " ("Saskia" for Saskia the Unyielding) is the card itself too
+  if (def && def.name && / the /.test(def.name) && (def.isLegendary || (def.supertypes && def.supertypes.has && def.supertypes.has('legendary')))) { const sh = lc(String(def.frontName || def.name).split(' // ')[0].split(' the ')[0]); if (sh.length > 2 && !/,/.test(sh)) t = t.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
   const ev = lc(a.replaces && a.replaces.event);
   let m;
   // T215: replacements another part already plays, whose record the data also keeps: Krark's Thumb (read/flip_coin.js def.coinThumb,
@@ -256,7 +258,10 @@ function one(rec, def) {
     let extra = effs.filter(x => x && x.op !== 'exile');
     // T283: the data files the paid rider as one branch "When you do, you may pay {2}. If you do" around the token: its effects are the rider's
     if (m[6]) extra = extra.length === 1 && extra[0].op === 'branch' && (extra[0].sub || []).length && new RegExp('^when you do, you may pay ' + m[6].replace(/[{}]/g, '\\$&') + '\\. if you do$', 'i').test(String((extra[0].condition && extra[0].condition.text) || '').trim()) ? extra[0].sub : [];
-    const ok = extra.length && extra.every(x => (x.op === 'create_token' && (!x.target || x.target.who === 'you')) || (x.op === 'gain_life' && x.n && x.n.kind === 'fixed' && (!x.target || x.target.who === 'you')));
+    // T316: "put a number of +1/+1 counters equal to that creature's power on ~" (Ravenous Slime): on the replacement's source, the
+    // exiled creature's power as it last existed on the battlefield (Game#move runs the rider with ctx.evt.obj = it; filter.js thatEvt, lastPower)
+    const ok = extra.length && extra.every(x => (x.op === 'create_token' && (!x.target || x.target.who === 'you')) || (x.op === 'gain_life' && x.n && x.n.kind === 'fixed' && (!x.target || x.target.who === 'you'))
+      || (x.op === 'put_counter' && /^put a number of /.test(m[5] || '') && (selfTgt(x) || (x.target && /^(?:you|any)$/.test(x.target.who) && x.target.object && x.target.object.or_self && Object.keys(x.target.object).length === 1)) && x.n && x.n.kind === 'variable' && /^equal to that creature's power$/i.test(String(x.n.formula || '').trim())));
     if (ok && effs.some(x => x && x.op === 'exile')) return { form: 'gy', gy: Object.assign({ what: m[3], other: m[1] === 'another', nontoken: !!m[2], ctl: !m[4] ? 'any' : / you /.test(m[4]) ? 'you' : 'opp', from: 'battlefield', to: 'exile', rider: m[5] ? 'now' : 'reflexive' }, m[6] ? { pay: m[6].toUpperCase() } : {}), cls: { kind: 'read_elsewhere' } };
   }
   // T221: the same rider on the permanent itself: "If ~ would be put into a graveyard from the battlefield, instead exile it and take
@@ -296,9 +301,17 @@ function one(rec, def) {
   if (effs.length === 1 && effs[0].op === 'modal' && /^~ enters with your choice of (?:an? [a-z+/0-9 ]+?(?:, an? [a-z+/0-9 ]+?)*,? or an? [a-z+/0-9 ]+? counter|an? [+/0-9]+, [a-z ]+, or [a-z ]+ counter|two different counters on it from among [a-z ,]+)\b/.test(t)
     && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2 && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'put_counter' && L[0].counter_kind && (!L[0].n || (L[0].n.kind === 'fixed' && L[0].n.value === 1)) && selfTgt(L[0]); }))
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  // T316: "As ~ enters, remove all counters from all permanents. ~ enters with a +1/+1 counter on it for each counter removed
+  // this way" (Thief of Blood): the data files the two sentences as two records of the same line; both run as it enters (614.1c,
+  // Game#_entered), the removal first, and the count carries to the second (ctx.removedCounters)
+  if (/^as ~ enters, remove all counters from all permanents\. ~ enters with an? [+-]\d+\/[+-]\d+ counter on it for each counter removed this way$/.test(t) && effs.length >= 1 && effs.length <= 2
+    && effs.every((x, i) => (x.op === 'remove_counter' && i === 0 && (r => !!r && !r.unread && r.form === 'any_kind' && r.n === 'all' && r.from === 'each')(x.rd || require('./remove_counter').read(x, a, def)))
+      || (x.op === 'put_counter' && selfTgt(x) && x.n && x.n.kind === 'count' && /^counters removed this way$/.test(lc((x.n.of || {}).text)))))
+    return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // T2: wordings another reader already plays; the data's replacement record is that reader's copy
   // "As this creature enters, choose a player" (Stuffy Doll): read/choose.js def.rdChoose, made as it enters (614.12)
-  if (/^as ~ enters, choose (?:a|an) (?:[a-z ]+|number between \d+ and \d+)$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else)))) {
+  // T316: with "~ has protection from the chosen player" on the same line (True-Name Nemesis): read/grant_keyword.js protChosenPlayer plays it
+  if (/^as ~ enters, choose (?:a|an) (?:[a-z ]+|number between \d+ and \d+)(?:\.\s*~ has protection from the chosen player)?$/.test(t) && def && effs.every(x => x && (x.op === 'choose' || (x.op === 'branch' && !(x.sub || []).length && !x.then && !x.else) || (x.op === 'grant_keyword' && /protection from the chosen player/.test(t) && x.rd && x.rd.protChosenPlayer)))) {
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
     if (RCH && (def.rdChoose || []).length && !RCH.cardParts(def).some(p => /^words:/.test(p))) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }
