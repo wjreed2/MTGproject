@@ -258,5 +258,234 @@ row('Erestor: a choice round ("each opponent chooses", Seize the Spotlight) is n
   check('Erestor: did not trigger', !said(H, /Erestor of the Council triggers/), H.log(/triggers/));
 });
 
+row('Model of Unity (yours): you death, op death, op2 torture (WHO: you and op scry 2, op2 does not)', () => {
+  const H = voteTable({ me: ["Tyrant's Choice", 'Model of Unity', 'Forest', 'Forest', 'Forest'], op: ['Hill Giant', 'Forest', 'Forest'], op2: ['Memnite', 'Forest', 'Forest'] }, { me: 'death', op: 'death', op2: 'torture' });
+  H.put('me:Model of Unity'); H.put('op:Hill Giant'); H.put('op2:Memnite');
+  H.cast("me:Tyrant's Choice", { keepTurn: true });
+  check('Model: the person is asked whether to scry, then scries 2', H.asked.some(q => /^may: Model of Unity: .*may scry 2\?/.test(q)) && H.asked.some(q => /^scry: Scry 2\b/.test(q)), H.asked);
+  const sc = H.log(/scry 2/);
+  check('Model: two scries of 2 (you, op); op2 none', sc.length === 2 && sc.some(l => /^\[1\]/.test(l)) && sc.some(l => /^\[2\]/.test(l)) && !sc.some(l => /^\[3\]/.test(l)), sc);
+  check('Model: no gaps', H.skips().length === 0, H.skips());
+});
+row('Model of Unity under op2 (AI); op casts Tyrant\'s Choice: op torture, you death, op2 death (WHO: op2 and you scry; op does not)', () => {
+  const H = voteTable({ me: ['Grizzly Bears', 'Forest', 'Forest'], op: ["Tyrant's Choice", 'Hill Giant'], op2: ['Model of Unity', 'Forest', 'Forest'] }, { me: 'death', op: 'torture', op2: 'death' });
+  H.put('op2:Model of Unity');
+  H.cast("op:Tyrant's Choice");
+  const sc = H.log(/scry 2/);
+  check('Model (op2): op2 and you scried 2; op did not', sc.length === 2 && sc.some(l => /^\[1\]/.test(l)) && sc.some(l => /^\[3\]/.test(l)) && !sc.some(l => /^\[2\]/.test(l)), sc);
+  check('Model (op2): the person chose their own scry', H.asked.some(q => /^scry: Scry 2\b/.test(q)), H.asked);
+  check('Model (op2): no gaps', H.skips().length === 0, H.skips());
+});
+
+// ── Secret choice round: Prisoner's Dilemma ─────────────────────────────────────────────────────────────────────────────
+console.log('Prisoner\'s Dilemma: "Each opponent secretly chooses silence or snitch, then the choices are revealed" (read/vote.js secret round, effects.js voteAt); "If each opponent chose X" (read/branch.js chose_all); "Otherwise" = neither (chose_else); "each opponent who chose silence" (read/damage.js opps_chose)');
+const dilemma = (caster, votes) => {
+  const seats = { me: ['Grizzly Bears'], op: ['Hill Giant'], op2: ['Memnite'] }; seats[caster] = ["Prisoner's Dilemma"];
+  const H = voteTable(seats, votes);
+  H.cast(caster + ":Prisoner's Dilemma", caster === 'me' ? { keepTurn: true } : {});
+  return H;
+};
+row('Prisoner\'s Dilemma (you cast): op silence, op2 silence: 4 to each of them, not 4 + 12 (WHO: op, op2 -4; you 0)', () => {
+  const H = dilemma('me', { op: 'silence', op2: 'silence' });
+  check('PD: revealed together after both chose', H.log(/the choices are revealed|chooses/).join('|').indexOf('revealed') < H.log(/the choices are revealed|chooses/).join('|').indexOf('op chooses'), H.log(/revealed|chooses/));
+  check('PD: op 36, op2 36, you 40', H.G('op').you.life === 36 && H.G('op2').you.life === 36 && H.G('me').you.life === 40, H.life());
+  check('PD: no gaps', H.skips().length === 0, H.skips());
+});
+row('Prisoner\'s Dilemma (you cast): op snitch, op2 snitch: 8 to each of them (WHO: op, op2 -8)', () => {
+  const H = dilemma('me', { op: 'snitch', op2: 'snitch' });
+  check('PD: op 32, op2 32, you 40', H.G('op').you.life === 32 && H.G('op2').you.life === 32 && H.G('me').you.life === 40, H.life());
+  check('PD: no gaps', H.skips().length === 0, H.skips());
+});
+row('Prisoner\'s Dilemma (you cast): op silence, op2 snitch: 12 to op only (WHO: op -12, op2 0)', () => {
+  const H = dilemma('me', { op: 'silence', op2: 'snitch' });
+  check('PD: op 28, op2 40, you 40', H.G('op').you.life === 28 && H.G('op2').you.life === 40 && H.G('me').you.life === 40, H.life());
+  check('PD: no gaps', H.skips().length === 0, H.skips());
+});
+row('Prisoner\'s Dilemma (AI op casts): the person secretly chooses snitch, op2 silence: 12 to op2 only (WHO: op2 -12, you 0, op 0)', () => {
+  const H = dilemma('op', { me: 'snitch', op2: 'silence' });
+  check('PD (AI): the person is asked to choose secretly', H.asked.some(q => /Prisoner's Dilemma: secretly choose silence or snitch \{Silence \| Snitch\}/.test(q)), H.asked);
+  check('PD (AI): op2 28, you 40, op 40', H.G('op2').you.life === 28 && H.G('me').you.life === 40 && H.G('op').you.life === 40, H.life());
+  check('PD (AI): no gaps', H.skips().length === 0, H.skips());
+});
+
+// ── Expropriate: per-vote branches ───────────────────────────────────────────────────────────────────────────────────────
+console.log('Expropriate: "Council\'s dilemma — Starting with you, each player votes for time or money" (read/repeat_for_each.js vote_wrap); "For each time vote, take an extra turn" (read/branch.js vote_each, read/extra_turn.js); "For each money vote, choose a permanent owned by the voter and gain control of it" (read/gain_control.js pick_voter)');
+row('Expropriate (you cast): you time, op money, op2 money (WHO: you get 1 extra turn and take one of op\'s and one of op2\'s permanents)', () => {
+  const H = voteTable({ me: ['Expropriate'], op: ['Hill Giant', 'Memnite'], op2: ['Raging Goblin'] }, { me: 'time', op: 'money', op2: 'money' });
+  H.put('op:Hill Giant'); H.put('op:Memnite'); H.put('op2:Raging Goblin');
+  H.ans.targets = 'Memnite';
+  const g = H.G('me'), x0 = g.you.extraTurns || 0;
+  H.cast('me:Expropriate', { keepTurn: true });
+  check('Expropriate: the person voted (time or money)', H.asked.some(q => /Expropriate: vote for time or money \{Time \| Money\}/.test(q)) && said(H, /me votes for time/), H.asked);
+  check('Expropriate: one extra turn for you; none for op or op2', (g.you.extraTurns || 0) === x0 + 1 && !(H.G('op').you.extraTurns > 0) && !(H.G('op2').you.extraTurns > 0), [g.you.extraTurns, H.G('op').you.extraTurns, H.G('op2').you.extraTurns]);
+  check('Expropriate: you chose op\'s Memnite (asked among op\'s permanents) and took op2\'s Raging Goblin', H.asked.some(q => /choose .* to gain control of \[Hill Giant, Memnite\]/.test(q)) && H.bf('me').includes('Memnite') && H.bf('me').includes('Raging Goblin'), [H.asked, H.bf('me')]);
+  check('Expropriate: op keeps Hill Giant; op2 has nothing', H.bf('op').join() === 'Hill Giant' && !H.bf('op2').length, [H.bf('op'), H.bf('op2')]);
+  check('Expropriate: exiled, not in the graveyard', H.z('me', 'exile').includes('Expropriate') && !H.z('me', 'graveyard').includes('Expropriate'), [H.z('me', 'exile'), H.z('me', 'graveyard')]);
+  check('Expropriate: no gaps', H.skips().length === 0, H.skips());
+});
+row('Expropriate (AI op casts): op time, you money, op2 time (WHO: op gets 2 extra turns and one of your permanents; op2 keeps its)', () => {
+  const H = voteTable({ me: ['Hill Giant'], op: ['Expropriate'], op2: ['Raging Goblin'] }, { op: 'time', me: 'money', op2: 'time' });
+  H.put('me:Hill Giant'); H.put('op2:Raging Goblin');
+  const o = H.G('op'), x0 = o.you.extraTurns || 0;
+  H.cast('op:Expropriate');
+  check('Expropriate (AI): the person voted money', said(H, /me votes for money/), H.log(/votes/));
+  check('Expropriate (AI): op has 2 extra turns; you and op2 none', (o.you.extraTurns || 0) === x0 + 2 && !(H.G('me').you.extraTurns > 0) && !(H.G('op2').you.extraTurns > 0), [o.you.extraTurns, H.G('me').you.extraTurns]);
+  check('Expropriate (AI): op controls your Hill Giant; op2 keeps Raging Goblin', H.bf('op').includes('Hill Giant') && !H.bf('me').includes('Hill Giant') && H.bf('op2').includes('Raging Goblin'), [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('Expropriate (AI): no gaps', H.skips().length === 0, H.skips());
+});
+row('Expropriate: the caster\'s own money vote: a permanent you own already yours stays; op\'s money vote: one of op\'s', () => {
+  const H = voteTable({ me: ['Expropriate', 'Grizzly Bears'], op: ['Hill Giant'], op2: ['Raging Goblin'] }, { me: 'money', op: 'money', op2: 'time' });
+  H.put('me:Grizzly Bears'); H.put('op:Hill Giant'); H.put('op2:Raging Goblin');
+  H.cast('me:Expropriate', { keepTurn: true });
+  check('Expropriate (own vote): Grizzly Bears still yours; Hill Giant taken; op2 keeps Raging Goblin; 1 extra turn', H.bf('me').includes('Grizzly Bears') && H.bf('me').includes('Hill Giant') && H.bf('op2').includes('Raging Goblin') && H.G('me').you.extraTurns === 1, [H.bf('me'), H.bf('op'), H.bf('op2'), H.G('me').you.extraTurns]);
+  check('Expropriate (own vote): no gaps', H.skips().length === 0, H.skips());
+});
+
+// ── Secret bids: Wheel of Misfortune ─────────────────────────────────────────────────────────────────────────────────────
+console.log('Wheel of Misfortune: "Each player secretly chooses a number 0 or greater, then all players reveal those numbers" (read/reveal.js bid, effects.js bidOp, pilot.chooseBid / human.js); damage equal to the highest number to each player who chose it (filter.js quantity, read/damage.js bid_high); "each player who didn\'t choose the lowest number discards their hand, then draws seven" (read/repeat_for_each.js bid_seats)');
+const wheel = (caster, bids) => {
+  const seats = { me: ['Grizzly Bears', 'Hill Giant'], op: ['Hill Giant', 'Memnite'], op2: ['Memnite', 'Shock'] }; seats[caster] = ['Wheel of Misfortune'].concat(seats[caster]);
+  const H = mk(seats, { cards });
+  for (const [k, v] of Object.entries(bids)) if (k === 'me') H.ans.secret_number = v; else H.G(k).pilot.chooseBid = () => v;
+  H.put('me:Hill Giant', 'hand'); H.put('op:Memnite', 'hand'); H.put('op2:Shock', 'hand');
+  H.cast(caster + ':Wheel of Misfortune', caster === 'me' ? { keepTurn: true } : {});
+  return H;
+};
+row('Wheel of Misfortune (you cast): you 3, op 0, op2 3 (WHO: you and op2 take 3 and wheel; op keeps its hand and life)', () => {
+  const H = wheel('me', { me: 3, op: 0, op2: 3 });
+  check('Wheel: the person is asked for a secret number', H.asked.some(q => /^secret_number: Wheel of Misfortune: secretly choose a number 0 or greater/.test(q)), H.asked);
+  check('Wheel: revealed together', said(H, /the numbers are revealed: me 3, op 0, op2 3 \(highest 3, lowest 0\)/), H.log(/revealed/));
+  check('Wheel: you 37, op2 37, op 40', H.G('me').you.life === 37 && H.G('op2').you.life === 37 && H.G('op').you.life === 40, H.life());
+  check('Wheel: you and op2 discarded their hands (Hill Giant, Shock) and hold seven', H.z('me', 'graveyard').includes('Hill Giant') && H.z('op2', 'graveyard').includes('Shock') && H.G('me').you.hand.length === 7 && H.G('op2').you.hand.length === 7, [H.z('me', 'graveyard'), H.z('op2', 'graveyard'), H.G('me').you.hand.length, H.G('op2').you.hand.length]);
+  check('Wheel: op (lowest) kept Memnite in hand, drew nothing', H.G('op').you.hand.length === 1 && H.G('op').you.hand[0].def.name === 'Memnite' && !H.z('op', 'graveyard').length, [H.G('op').you.hand.map(c => c.def.name), H.z('op', 'graveyard')]);
+  check('Wheel: no gaps', H.skips().length === 0, H.skips());
+});
+row('Wheel of Misfortune (AI op casts): you 0, op 2, op2 5 (WHO: op2 takes 5; op and op2 wheel; you keep your hand)', () => {
+  const H = wheel('op', { me: 0, op: 2, op2: 5 });
+  check('Wheel (AI): the person is asked', H.asked.some(q => /^secret_number: Wheel of Misfortune/.test(q)), H.asked);
+  check('Wheel (AI): op2 35; you 40; op 40', H.G('op2').you.life === 35 && H.G('me').you.life === 40 && H.G('op').you.life === 40, H.life());
+  check('Wheel (AI): op and op2 hold seven; you keep Hill Giant', H.G('op').you.hand.length === 7 && H.G('op2').you.hand.length === 7 && H.G('me').you.hand.length === 1, [H.G('me').you.hand.length, H.G('op').you.hand.length, H.G('op2').you.hand.length]);
+  check('Wheel (AI): no gaps', H.skips().length === 0, H.skips());
+});
+row('Wheel of Misfortune: everyone 0: no damage, no one wheels', () => {
+  const H = wheel('me', { me: 0, op: 0, op2: 0 });
+  check('Wheel (all 0): life and hands unchanged', H.G('me').you.life === 40 && H.G('op').you.life === 40 && H.G('op2').you.life === 40 && H.G('me').you.hand.length === 1 && H.G('op').you.hand.length === 1 && H.G('op2').you.hand.length === 1, [H.life()]);
+  check('Wheel (all 0): no gaps', H.skips().length === 0, H.skips());
+});
+row('Wheel of Misfortune: AI pilots bid (the AI\'s own choice) and the rules still hold', () => {
+  const H = mk({ me: ['Grizzly Bears'], op: ['Wheel of Misfortune', 'Hill Giant'], op2: ['Memnite'] }, { cards, ai: true });
+  H.cast('op:Wheel of Misfortune');
+  const rv = H.log(/revealed/).join(' '), b = {}; for (const k of ['me', 'op', 'op2']) { const x = new RegExp('[:,] ' + k + ' (\\d+)').exec(rv); if (x) b[k] = +x[1]; }
+  const m = Object.keys(b).length === 3;
+  check('Wheel (AI bids): revealed', m, rv);
+  if (m) { const hi = Math.max(b.me, b.op, b.op2);
+    check('Wheel (AI bids): each highest bidder lost that much, the others nothing', ['me', 'op', 'op2'].every(k => H.G(k).you.life === 40 - (b[k] === hi ? hi : 0)), [b, H.life()]); }
+  check('Wheel (AI bids): no gaps', H.skips().length === 0, H.skips());
+});
+
+// ── Another player handles your cards: Sauron's Ransom ──────────────────────────────────────────────────────────────────
+console.log('Sauron\'s Ransom: "Choose an opponent. They look at the top four cards of your library and separate them into a face-down pile and a face-up pile. Put one pile into your hand and the other into your graveyard." (read/reveal.js piles_down, effects.js downPiles; pilot.chooseSeparatePiles \'facedown\', choosePile \'hand_facedown\')');
+const onTop = (H, seat, names) => { const lib = H.G(seat).you.library; for (const n of names.slice().reverse()) { const i = lib.findIndex(c => c.def.name === n); if (i >= 0) lib.unshift(lib.splice(i, 1)[0]); } };
+const ransomCards = ['Hill Giant', 'Memnite', 'Shock', 'Lightning Bolt'];
+row('Sauron\'s Ransom (you cast): you choose op2; op2 puts Hill Giant + Shock face down; you take the face-up pile (WHO: op2 separates, op untouched)', () => {
+  const H = mk({ me: ["Sauron's Ransom"].concat(ransomCards), op: ['Grizzly Bears'], op2: ['Raging Goblin'] }, { cards });
+  onTop(H, 'me', ransomCards);
+  H.ans.targets = 'player:' + H.G('op2').seat; H.ans.pile = 1;
+  let sepBy = null; H.G('op2').pilot.chooseSeparatePiles = (h, cs, forG, src, how) => { sepBy = [h, how]; return cs.filter(c => ['Hill Giant', 'Shock'].includes(c.def.name)); };
+  H.G('op').pilot.chooseSeparatePiles = () => { sepBy = ['op']; return []; };
+  H.cast("me:Sauron's Ransom", { keepTurn: true });
+  check('Ransom: the person chose the opponent (op or op2)', H.asked.some(q => /Sauron's Ransom: choose an opponent \{op \| op2\}/.test(q)), H.asked);
+  check('Ransom: op2 separated, face down first', sepBy && sepBy[0] === H.G('op2') && sepBy[1] === 'facedown', sepBy && [sepBy[0] && sepBy[0].name, sepBy[1]]);
+  check('Ransom: the pile choice hides the face-down cards', H.asked.some(q => /Pile 1: 2 face-down cards \| Pile 2: Memnite, Lightning Bolt/.test(q)) && !H.asked.some(q => /Pile 1: Hill Giant/.test(q)), H.asked);
+  const hand = H.G('me').you.hand.map(c => c.def.name).sort(), gy = H.z('me', 'graveyard');
+  check('Ransom: Memnite and Lightning Bolt to your hand; Hill Giant and Shock to your graveyard', hand.join() === 'Lightning Bolt,Memnite' && gy.includes('Hill Giant') && gy.includes('Shock'), [hand, gy]);
+  check('Ransom: the Ring tempts you', said(H, /the Ring tempts you/), H.log(/Ring/));
+  check('Ransom: no gaps', H.skips().length === 0, H.skips());
+});
+row('Sauron\'s Ransom (AI op casts, chooses you): the person separates (Shock face down); op takes one pile, the other to op\'s graveyard', () => {
+  const H = mk({ me: ['Grizzly Bears'], op: ["Sauron's Ransom"].concat(ransomCards), op2: ['Raging Goblin'] }, { cards });
+  onTop(H, 'op', ransomCards);
+  H.G('op').pilot.chooseNamedOpp = (g, ps) => ps.find(p => p.game === H.G('me'));
+  H.ans.pile = ['Shock'];
+  H.cast("op:Sauron's Ransom");
+  check('Ransom (AI): the person was asked to make the face-down pile', H.asked.some(q => /separate these cards into two piles for op: choose the cards of the face-down pile/.test(q)), H.asked);
+  const hand = H.G('op').you.hand.map(c => c.def.name).sort(), gy = H.z('op', 'graveyard').filter(n => n !== "Sauron's Ransom").sort();
+  const ok = (hand.join() === 'Shock' && gy.join() === 'Hill Giant,Lightning Bolt,Memnite') || (hand.join() === 'Hill Giant,Lightning Bolt,Memnite' && gy.join() === 'Shock');
+  check('Ransom (AI): op holds one pile, the other is in op\'s graveyard; yours untouched', ok && !H.z('me', 'graveyard').length, [hand, gy, H.z('me', 'graveyard')]);
+  check('Ransom (AI): no gaps', H.skips().length === 0, H.skips());
+});
+
+// ── Other players' commanders: Tevesh Szat, Doom of Fools ──────────────────────────────────────────────────────────────
+console.log('Tevesh Szat, Doom of Fools: "−10: Gain control of all commanders. Put all commanders from the command zone onto the battlefield under your control." (read/gain_control.js all_commanders, read/play_from_zone.js commanders_in); "+1: … draw another card if the sacrificed permanent was a commander" (read/branch.js sac_commander)');
+const tevesh = (owner, loyalty, extra) => {
+  const seats = { me: ['Hill Giant'], op: ['Hill Giant'], op2: ['Memnite'] }; seats[owner] = ['Tevesh Szat, Doom of Fools'].concat(extra || []);
+  const H = mk(seats, { cards });
+  const T = H.put(owner + ':Tevesh Szat, Doom of Fools'); T.counters = Object.assign({}, T.counters, { loyalty });
+  return { H, T, act: k => { const g = H.G(owner), rec = T.def.loyaltyAbilities.find(r => r.loyalty === k); const was = H.t.active; H.t.active = g; g.activateLoyalty(T, rec); H.settle(); H.t.active = was; } };
+};
+row('Tevesh −10 (yours): op\'s commander on the battlefield is taken; op2\'s and yours come from the command zone (WHO: all three commanders yours to control, each still its owner\'s card)', () => {
+  const { H, act } = tevesh('me', 10);
+  H.put('op:Grizzly Bears');
+  act(-10);
+  const mine = H.G('me').bf.filter(o => o.def.name === 'Grizzly Bears');
+  check('Tevesh −10: three commanders on your battlefield; none on op\'s or op2\'s; every command zone empty', mine.length === 3 && !H.bf('op').includes('Grizzly Bears') && !H.bf('op2').length && ['me', 'op', 'op2'].every(s => !H.z(s, 'command').length), [H.bf('me'), H.bf('op'), H.bf('op2'), ['me', 'op', 'op2'].map(s => H.z(s, 'command'))]);
+  const owners = mine.map(o => seatOf(H, H.G('me').ownerSeat(o))).sort();
+  check('Tevesh −10: owners me, op, op2', owners.join() === 'me,op,op2', owners);
+  check('Tevesh −10: no gaps', H.skips().length === 0, H.skips());
+});
+row('Tevesh −10 (AI op): op takes your commander from your battlefield and op2\'s from its command zone', () => {
+  const { H, act } = tevesh('op', 10);
+  H.put('me:Grizzly Bears');
+  act(-10);
+  check('Tevesh −10 (AI): op controls three commanders; you and op2 none', H.G('op').bf.filter(o => o.def.name === 'Grizzly Bears').length === 3 && !H.bf('me').includes('Grizzly Bears') && !H.bf('op2').includes('Grizzly Bears'), [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('Tevesh −10 (AI): no gaps', H.skips().length === 0, H.skips());
+});
+for (const [sac, n] of [['Grizzly Bears', 3], ['Memnite', 2]]) row(`Tevesh +1 (person): sacrifice ${sac} (${sac === 'Grizzly Bears' ? 'your commander' : 'not a commander'}): draw ${n}`, () => {
+  const { H, act } = tevesh('me', 3, ['Memnite', 'Forest', 'Forest', 'Forest', 'Forest']);
+  H.put('me:Grizzly Bears'); H.put('me:Memnite'); H.ans.sacrifice = sac; H.ans.may = true;
+  const g = H.G('me'), h0 = g.you.hand.length;
+  act(1);
+  check(`Tevesh +1: asked may, then which to sacrifice`, H.asked.some(q => /^may: Tevesh Szat, Doom of Fools: you may sacrifice another creature or planeswalker\?/.test(q)) && H.asked.some(q => /^sacrifice: .*\[Grizzly Bears, Memnite\]/.test(q)), H.asked);
+  check(`Tevesh +1: drew ${n}`, g.you.hand.length - h0 === n, g.you.hand.length - h0);
+  check('Tevesh +1: no gaps', H.skips().length === 0, H.skips());
+});
+
+// ── Controlling another player's search: Opposition Agent ─────────────────────────────────────────────────────────────────
+console.log('Opposition Agent: "You control your opponents while they\'re searching their libraries … they exile each card they find. You may play those cards … spend mana as though it were mana of any color" (read/gain_control.js searchAgent; effects.js search_library, Game#borrow, grant)');
+row('Opposition Agent (yours): op casts Demonic Tutor: you choose from op\'s library; Llanowar Elves exiled to you; you cast it with red (WHO: op gets nothing, op2 untouched)', () => {
+  const H = mk({ me: ['Opposition Agent'], op: ['Demonic Tutor', 'Llanowar Elves', 'Hill Giant'], op2: ['Memnite'] }, { cards });
+  H.put('me:Opposition Agent'); H.ans.search = ['Llanowar Elves'];
+  H.cast('op:Demonic Tutor');
+  check('Agent: the person chose the card from op\'s library (into exile)', H.asked.some(q => /^search: Demonic Tutor: search op's library: choose 1 card to put into exile \[/.test(q)), H.asked);
+  const g = H.G('me'), x = g.you.exile.find(o => o.def.name === 'Llanowar Elves');
+  check('Agent: Llanowar Elves exiled for you (op\'s card); op\'s hand got nothing', !!x && g.ownerSeat(x) === H.G('op') && !H.G('op').you.hand.some(c => c.def.name === 'Llanowar Elves'), [H.z('me', 'exile'), H.G('op').you.hand.map(c => c.def.name)]);
+  check('Agent: you may play it, mana of any colour', !!x && g.exilePlayable(x) && x.anyMana === true, x && [g.exilePlayable(x), x.anyMana]);
+  check('Agent: op2 has no such permission (nothing in its exile)', !H.z('op2', 'exile').length, H.z('op2', 'exile'));
+  H.t.active = g; g.phase = 'main1'; g.you.pool.push('R');
+  const info = x && g.castable(x, 'exile'); if (info) { g.cast(x, info); H.settle(); }
+  const el = g.bf.find(o => o.def.name === 'Llanowar Elves');
+  check('Agent: cast with {R}: Llanowar Elves on your battlefield, still op\'s card', !!el && g.ownerSeat(el) === H.G('op'), [H.bf('me')]);
+  check('Agent: no gaps', H.skips().length === 0, H.skips());
+});
+row('Opposition Agent (AI op\'s): you cast Rampant Growth: op chooses, the land is exiled to op; you get no land (WHO: op may play it, op2 may not)', () => {
+  const H = mk({ me: ['Rampant Growth'], op: ['Opposition Agent'], op2: ['Memnite'] }, { cards });
+  H.put('op:Opposition Agent');
+  const bf0 = H.bf('me').length;
+  H.cast('me:Rampant Growth', { keepTurn: true });
+  check('Agent (AI): the person was not asked to choose (op controls the search)', !H.asked.some(q => /^search:/.test(q)), H.asked);
+  const o = H.G('op'), x = o.you.exile.find(c => c.def.isLand);
+  check('Agent (AI): a basic land of yours exiled for op, playable by op', !!x && o.ownerSeat(x) === H.G('me') && o.exilePlayable(x), [H.z('op', 'exile')]);
+  check('Agent (AI): no land entered your battlefield', H.bf('me').length === bf0, H.bf('me'));
+  check('Agent (AI): op2 nothing', !H.z('op2', 'exile').length, H.z('op2', 'exile'));
+  check('Agent (AI): no gaps', H.skips().length === 0, H.skips());
+});
+row('Opposition Agent: its controller\'s own search is untouched (Demonic Tutor to your hand)', () => {
+  const H = mk({ me: ['Opposition Agent', 'Demonic Tutor', 'Llanowar Elves'], op: ['Hill Giant'], op2: ['Memnite'] }, { cards });
+  H.put('me:Opposition Agent'); H.ans.search = ['Llanowar Elves'];
+  H.cast('me:Demonic Tutor', { keepTurn: true });
+  check('Agent (own search): Llanowar Elves in your hand, nothing exiled', H.G('me').you.hand.some(c => c.def.name === 'Llanowar Elves') && !H.z('me', 'exile').length, [H.G('me').you.hand.map(c => c.def.name), H.z('me', 'exile')]);
+  check('Agent (own search): no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

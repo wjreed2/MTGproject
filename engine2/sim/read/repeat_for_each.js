@@ -55,6 +55,14 @@ function subRd(x, a, def) { if (x.rd) return x.rd; const R = { lose_life: './los
 function readWords(s, e, a, kind, def) {
   let m;
   const sub = (e.sub || []).filter(Boolean), sub0 = sub[0];
+  // T344 (Wheel of Misfortune): "Each player who didn't choose the lowest number discards their hand, then draws seven cards": the
+  // players above the lowest bid of the secret bid just revealed (effects.js bidOp, ctx.bids), each step for all of them in turn
+  if (e.n && e.n.of && /^each player who didn'?t choose the (lowest|highest) number$/i.test(String(e.n.of.text || '').trim()) && /\bdeterm\w* the highest and lowest numbers\b/.test(lc(a && a.text)) && sub.length && sub.every(x => ['discard', 'draw'].includes(x.op) && x.target && x.target.who === 'each_player'))
+    return { form: 'bid_seats', not: /lowest/i.test(e.n.of.text) ? 'low' : 'high' };
+  // T344 (Expropriate): the data wraps a vote and its "For each time vote, …" branches in a repeat over each player: the vote is
+  // the ability's own (effects.js voteAt), each branch loops its votes (read/vote.js vote_each); the wrapper runs them once
+  if (/^(?:starting with you, )?each player (?:secretly )?votes for /.test(s) && sub.length && sub.every(x => x.op === 'branch' && x.condition && /^for each [a-z][a-z' -]* vote$/i.test(String(x.condition.text || '').trim()))) {
+    const V = require('./vote').of(a && a.text); if (V && !V.unread && !V.round) return { form: 'vote_wrap' }; }
   // the data's own fields name these (an effect built at run time has no words)
   if (e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && sub.length === 1 && sub0.op === 'pump' && sub0.pump) return { form: 'shares_type' };
   if (e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim())) return { form: 'tempted' };

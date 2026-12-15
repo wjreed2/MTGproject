@@ -186,6 +186,9 @@ function classify(e, rd, w0, at, def, a) {
   for (let k = 0; k < 2; k++) {
   w = w.replace(/^\+ (?:\{[^}]+\})+ — /, '').replace(/^if [^,]+, instead /, '').replace(/^(?:if you do|if they do|then|and|instead),? /, '').replace(/^if [^,]+, (?=(?:you )?(?:may )?draw\b|(?:that|target) player reveals\b)/, '');
   w = w.replace(/^(target opponent|target player|that player|each opponent) reveals their hand and (?=discards\b)/, '$1 ');
+  // T344 (Wheel of Misfortune): "each player who didn't choose the lowest number discards their hand": the players are the
+  // repeat's (read/repeat_for_each.js bid_seats: effects.js discardSeats keeps only them), the discard is each one's whole hand
+  if (/\bdeterm\w* the highest and lowest numbers\b/.test(at)) w = w.replace(/^each player who didn'?t choose the (?:lowest|highest) number (?=discards\b)/, 'each player ');
   w = w.replace(/\s*\([^)]*\)/g, '');   // a note the data put in brackets ("(the damaged player; not targeted)")
   w = w.replace(/^(?:that|target) player reveals (?:a|one|two|three|four|x|a number of) cards? from their hand and (?=you (?:may )?choose\b)/, '');   // Pulse of the Dross
   w = w.replace(/,? and they discard (that card|those cards)$/, '. that player discards $1');   // Thought-Stalker Warlock

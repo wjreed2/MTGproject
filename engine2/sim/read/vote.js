@@ -48,7 +48,9 @@ function of(text) {
       let rest = t.replace(m[0], ' ');
       const O = opts ? '(?:' + opts.map(esc).join('|') + ')' : null;
       if (O) {
-        rest = rest.replace(new RegExp('\\b(?:for each|the number of|twice the number of) ' + O + ' votes?\\b', 'g'), ' ')
+        // (T344 (Expropriate): "For each money vote, choose a permanent owned by the voter …": the voter of that vote, OPS.branch vote_each)
+        rest = rest.replace(new RegExp('(\\bfor each ' + O + ' vote, [^.]*?)\\bowned by the voter\\b', 'g'), '$1 ')
+          .replace(new RegExp('\\b(?:for each|the number of|twice the number of) ' + O + ' votes?\\b', 'g'), ' ')
           .replace(new RegExp('\\bif ' + O + ' gets more votes(?: or the vote is tied)?\\b', 'g'), ' ');
       } else rest = rest.replace(/\bwith the most votes or tied for most votes\b/g, ' ');
       const left = /\bvot(?:e|es|ed|ing|er)\b[^.]*/.exec(rest);
@@ -61,10 +63,13 @@ function of(text) {
     if (c) {
       out = { kind: opts ? 'choice' : null, opts, voters: c[1] === 'player' ? 'each_player' : 'each_opponent', secret: !!c[2], round: true, unread: null };
       if (!opts) out.unread = 'choosing ' + c[3];
-      else if (c[2]) out.unread = 'secret choices: ' + c[3];
+      else if (c[2] && !c[4]) out.unread = 'secret choices never revealed: ' + c[3];
       else {
+        // (T344: a secret round is chosen with no one seeing the others' choices, then revealed together: effects.js voteAt;
+        // "if each opponent chose O" (read/branch.js chose_all), "each opponent who chose O" (read/damage.js opps_chose))
         const O = '(?:' + opts.map(esc).join('|') + ')';
-        const rest = t.replace(c[0], ' ').replace(new RegExp('\\bfor each (?:player|opponent) who chose ' + O + '\\b', 'g'), ' ');
+        const rest = t.replace(c[0], ' ').replace(new RegExp('\\bfor each (?:player|opponent) who chose ' + O + '\\b', 'g'), ' ')
+          .replace(new RegExp('\\bif each (?:player|opponent) chose ' + O + '\\b', 'g'), ' ').replace(new RegExp('\\beach opponent who chose ' + O + '\\.?$', 'g'), ' ').replace(new RegExp('\\beach opponent who chose ' + O + '\\.(?=\\s)', 'g'), ' ');
         const left = /\b(?:chose|chooses|choice|choices)\b[^.]*/.exec(rest);
         if (left) out.unread = 'choices: ' + left[0].slice(0, 80);
       }
@@ -77,10 +82,23 @@ function of(text) {
 function parse(def) {
   for (const k of ['activated', 'triggers', 'statics', 'replacements']) for (const r of (def && def[k]) || []) {
     const a = r && (r.a || r); if (!a || !a.effects) continue;
-    const V = of(a.text); if (!V || !V.round || V.unread) continue;
+    const V = of(a.text); if (!V || V.unread || !V.opts) continue;
+    // T344 (Expropriate): "For each time vote, …" of a read vote: once per such vote (OPS.branch vote_each), the voter bound
+    if (!V.round) { for (const w of a.effects) for (const e of [w].concat((w && w.op === 'repeat_for_each' && w.sub) || [])) { if (!e || e.op !== 'branch' || !e.condition) continue;
+      const m = /^for each ([a-z][a-z' -]*?) vote$/.exec(lc(e.condition.text).trim().replace(/[.,]$/, ''));
+      if (m && V.opts.includes(m[1])) try { Object.defineProperty(e, 'rd', { value: { key: 'vote_each|' + m[1], form: 'vote_each', opt: m[1] }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
+      continue; }
     for (const e of a.effects) { if (!e || e.op !== 'branch' || !e.condition) continue;
       const m = /^for each (?:player|opponent) who chose ([a-z][a-z' -]*?)\.?$/.exec(lc(e.condition.text).trim());
       if (m && V.opts.includes(m[1])) try { Object.defineProperty(e, 'rd', { value: { key: 'chose_each|' + m[1], form: 'chose_each', opt: m[1] }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
+    // "If each opponent chose silence, … If each opponent chose snitch, … Otherwise, …" (Prisoner's Dilemma): the Otherwise is the
+    // arm where none of those held (effects.js OPS.branch chose_else), not only the one just before it (filter.js 'otherwise')
+    const alls = [];
+    for (const e of a.effects) { if (!e || e.op !== 'branch' || !e.condition) { alls.length = 0; continue; }
+      const c = lc(e.condition.text).trim().replace(/[.,]$/, ''), m = /^if each (?:player|opponent) chose ([a-z][a-z' -]*?)$/.exec(c);
+      if (m && V.opts.includes(m[1])) { alls.push(m[1]); continue; }
+      if (c === 'otherwise' && alls.length > 1) try { Object.defineProperty(e, 'rd', { value: { key: 'chose_else|' + alls.join('|'), form: 'chose_else', all: alls.slice() }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
+      alls.length = 0; }
   }
 }
 /** Additional votes a permanent gives its controller while voting (701.38d): { n, may } or null. */
