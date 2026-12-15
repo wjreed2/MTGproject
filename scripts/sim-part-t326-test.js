@@ -4867,5 +4867,20 @@ row('two History of Benalia reach chapter III in one turn: Tom triggers once, th
   check('Narci: op loses 3 twice', l - N.G('op').you.life === 6, l - N.G('op').you.life);
 });
 
+console.log('Counterpoint: "Counter target spell. You may cast a creature, instant, sorcery, or planeswalker spell from your graveyard with mana value less than or equal to that spell\'s mana value without paying its mana cost."');
+for (const [sp, pool, want] of [['Hill Giant', ['R', 'R', 'R', 'R'], 'Gray Ogre'], ['Shock', ['R'], null]]) {
+  row(`op's ${sp} countered: ${want ? want + ' (3) cast free, not Serra Angel (5)' : 'nothing of mine has mana value 1 or less'}`, () => {
+    const H = mk({ me: ['Counterpoint', 'Serra Angel', 'Gray Ogre'], op: [sp], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    for (const n of ['Serra Angel', 'Gray Ogre']) g.move(H.find('me:' + n), 'graveyard');
+    H.respondWith('me', 'Counterpoint', { aim: 'op:' + sp, pool: ['W', 'U', 'B', 'B', 'U'] });
+    H.cast('op:' + sp, { pool, aim: sp === 'Shock' ? H.find('me:Grizzly Bears') : undefined }); H.settle();
+    check(`${sp} countered`, H.log(new RegExp(sp + ' is countered'), 5).length === 1, H.log(/Counterpoint|countered/i, 5));
+    const bf = g.bf.map(o => o.def.name);
+    check(want ? want + ' on my battlefield only' : 'nothing cast', want ? bf.length === 1 && bf[0] === want : !bf.length, bf);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

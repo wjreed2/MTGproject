@@ -576,6 +576,9 @@ function classify(e, rd, w, at, def, a) {
   }
   if (from === 'graveyard' && rd.free) {
     rd.form = 'cast_now'; rd.pool = 'gy'; rd.max = 1;
+    // T326: "Counter target spell. You may cast a … spell from your graveyard with mana value less than or equal to that spell's mana
+    // value without paying its mana cost" (Counterpoint): capped at the mana value of the spell the step before countered (ctx.countered)
+    if (/\bfrom your graveyard with mana value less than or equal to that spell'?s mana value\b/.test(w)) { rd.mvCap = 'countered_mv'; if (e.condition && /^with mana value less than or equal to that spell'?s mana value$/.test(lc(e.condition.text).trim())) rd.condRead = true; }
     // T271: "you may cast the discarded card without paying its mana cost" (Malcolm, Alluring Scoundrel): only the card this
     // ability discarded (ctx.discarded), never another card of the graveyard
     if (/^you may cast (?:the discarded card|the card discarded this way|that discarded card)\b/.test(w)) rd.pool = 'discarded';

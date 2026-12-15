@@ -11717,7 +11717,11 @@ function castNow(g, e, ctx, rd, ff) {
       // "You may cast target instant or sorcery card … from your graveyard without paying its mana cost. If that card would
       // be put into your graveyard, exile it instead."
       const pw = rd.pwCap && ctx.src ? g.chars(ctx.src).power : null;
-      const cands = g.you.graveyard.filter(o => F.matches(g, ff, o, ctx.src) && (pw == null || o.def.mv <= pw));
+      // T326 (Counterpoint): the countered spell's mana value; a spell that can't be countered is still "that spell" (the target)
+      const that = rd.mvCap === 'countered_mv' ? ((ctx.countered && ctx.countered.obj) || (ctx.picked ? [...ctx.picked.values()].flat().find(x => x && x.def && x.zone === 'stack') : null)) : null;
+      const cap = that && that.def ? that.def.mv || 0 : null;
+      if (rd.mvCap === 'countered_mv' && cap == null) { g.note('    nothing was countered: no free cast'); return false; }
+      const cands = g.you.graveyard.filter(o => F.matches(g, ff, o, ctx.src) && (pw == null || o.def.mv <= pw) && (cap == null || (o.def.mv || 0) <= cap));
       return castFreeNow(g, cands, 1, { exileAfter: rd.exileAfter }) > 0;
     }
   }
