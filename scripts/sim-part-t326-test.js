@@ -1236,5 +1236,17 @@ for (const ai of [true, false]) row(`itself + op's Diregraf Ghoul + Gravecrawler
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Trench Gorger: enters, you may search your library for any number of land cards, exile them; if you do, its base power and toughness are each the number exiled this way");
+for (const ai of [true, false]) row(`the lands exiled set its base size, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Trench Gorger'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me');
+  if (!ai) { H.ans.may = true; H.ans.cards = g.you.library.filter(x => x.def.types && x.def.types.has('land')).slice(0, 3).map(x => x.def.name); }
+  const ex0 = g.you.exile.length, tg = H.put('me:Trench Gorger');
+  const n = g.you.exile.length - ex0, c = g.chars(tg);
+  check('at least one land exiled; all exiled are lands', n >= 1 && g.you.exile.slice(ex0).every(x => x.def.types.has('land')), [n, g.you.exile.slice(ex0).map(x => x.def.name), H.log(/Gorger|search|exile/i, 6), H.asked]);
+  check('base size N/N', c.power === n && c.toughness === n, [n, c.power, c.toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
