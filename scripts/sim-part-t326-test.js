@@ -684,5 +684,19 @@ for (const ai of [true, false]) row(`Divination (3) and Lightning Bolt (1) cast:
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Niko Defies Destiny I: you gain 2 life for each foretold card you own in exile");
+for (const ai of [true, false]) row(`two foretold cards and one other exiled card: 4 life, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Niko Defies Destiny', 'Gray Ogre', 'Hill Giant', 'Divination'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me');
+  const a = H.put('me:Gray Ogre', 'exile'), b = H.put('me:Hill Giant', 'exile'); H.put('me:Divination', 'exile');
+  a.foretold = 'y0'; b.foretold = 'y0';
+  const l0 = g.you.life;
+  H.cast('me:Niko Defies Destiny', { keepTurn: true });
+  check('4 life gained', g.you.life === l0 + 4, [l0, g.you.life, H.log(/Niko|life/i, 5)]);
+  g.move(a, 'graveyard'); g.move(a, 'exile');
+  check('a card that left exile and came back is not foretold', !a.foretold);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

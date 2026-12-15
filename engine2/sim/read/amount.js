@@ -212,6 +212,8 @@ function family(s) {
   // "… that are Oozes or are named Slime Against Humanity"): your graveyard and your own exiled cards (a borrowed card is not yours)
   if ((m = /^(?:\{1\} )?for each (creature )?card you own in exile and in your graveyard$/.exec(s))) return { what: 'ownExGy', type: m[1] ? 'creature' : null, t22: true };
   if ((m = /^the total number of cards you own in exile and in your graveyard that are ([a-z]+?)s? or are named (.+)$/.exec(s))) return { what: 'ownExGy', sub: m[1], name: m[2], t22: true };
+  // T326: "for each foretold card you own in exile" (Niko Defies Destiny): your exile's cards foretold (Game#foretell obj.foretold)
+  if (/^for each foretold card you own in exile$/.test(s)) return { what: 'ownExGy', foretold: true, t22: true };
   // T222: the turn's cast log (Game#cast castLog: from, turn, seq): "the number of spells you've cast from anywhere other than your
   // hand this turn" (Impending Flux, Surge of Brilliance: paradox), "the number of instant and sorcery spells cast before that spell
   // this turn" (Sentinel Tower: every player's, before the cast event's spell), "X plus an additional card for each time they've cast a
