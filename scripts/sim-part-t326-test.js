@@ -673,5 +673,16 @@ for (const ai of [true, false]) row(`Rift Bolt (suspend) gets four time counters
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Rootha, Mastering the Moment: beginning of combat, if you've cast an instant or sorcery: an X/X Elemental, X the greatest mana value among them this turn");
+for (const ai of [true, false]) row(`Divination (3) and Lightning Bolt (1) cast: a 3/3 Elemental, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Rootha, Mastering the Moment', 'Divination', 'Lightning Bolt', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  H.put('me:Rootha, Mastering the Moment'); const g = H.G('me');
+  if (!ai) H.ans.targets = 'player:op';
+  H.turn('me', { main1: () => { H.cast('me:Divination', { keepTurn: true }); H.cast('me:Lightning Bolt', { keepTurn: true, aim: 'player:op' }); } });
+  const tok = g.bf.find(o => o.isToken && o.def.name === 'Elemental');
+  check('a 3/3 Elemental token', !!tok && g.chars(tok).power === 3 && g.chars(tok).toughness === 3, [tok && g.chars(tok).power, H.bf('me'), H.log(/Rootha|Elemental|cast/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

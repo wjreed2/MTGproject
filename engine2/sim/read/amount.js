@@ -268,6 +268,9 @@ function family(s) {
   if ((m = /^the greatest number of ([a-z -]+?) an opponent controls$/.exec(s))) return { what: 'count', count: 'oppMax', noun: m[1] };
   // T6: 'the total mana value of other spells you've cast this turn' (Call Forth the Tempest): the turn's cast log (Game#cast castLog mv)
   if ((m = /^the total mana value of (other )?spells you'?ve cast this turn$/.exec(s))) return { what: 'castMv', other: !!m[1] };
+  // T326: "the greatest mana value among instant and sorcery spells you've cast this turn" (Rootha, Mastering the Moment): the turn's
+  // cast log, the largest of those kinds (0 with none)
+  if ((m = /^the greatest mana value among (?:(instant and sorcery|instant|sorcery|creature|artifact|enchantment) )?spells you'?ve cast this turn$/.exec(s))) return { what: 'castMaxMv', types: m[1] ? m[1].split(' and ') : null };
   // T6: '2ˣ' (Mathemagics): two to the power of X as paid
   if (/^2(?:ˣ|\^x)$/.test(s)) return { what: 'pow2' };
   // T99: 'the greatest mana value among cards in exile' (Ulamog, the Defiler): every player's exile, the largest (0 with none)
@@ -861,6 +864,7 @@ const OWN = [
   r => r.what === 'maxDmgTurn' || r.what === 'colorsIt' || r.what === 'dealtWay',   // T326 (filter.js ownAmount)
   r => r.what === 'lifeMax' || (r.what === 'count' && (r.count === 'libSize' || r.count === 'attackingYou')) || (r.what === 'among' && r.attacking),   // T21
   r => r.what === 'castMv',   // T6
+  r => r.what === 'castMaxMv',   // T326
   r => r.what === 'wayAmt',   // T198 (filter.js ownAmount)
   r => r.what === 'count' && r.count === 'snowSpent' && !!r.t26,   // T198: the snow mana spent on the spell (filter.js obj.spentSnow)
   r => r.what === 'endeavor',
