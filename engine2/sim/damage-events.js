@@ -37,7 +37,7 @@ function instances(g, src, rec, batch) {
   const srcSide = r => ({ obj: r.src || null, pl: null, ctl: r.srcCtl });
   const okFrom = r => !sp.from || sp.from.test(g, src, srcSide(r));
   const okTo = r => !sp.to || sp.to.test(g, src, side(r));
-  const hit = recs.filter(r => okFrom(r) && okTo(r));
+  const hit = recs.filter(r => okFrom(r) && okTo(r) && (!sp.onlyTarget || onlyTargetOk(g, r)));
   if (!hit.length) return [];
   const keyTo = r => r.to || r.pl;
   const groups = new Map();
@@ -67,6 +67,14 @@ function instances(g, src, rec, batch) {
       combat: !!r0.combat, records: rs, controller: 'you' });
   }
   return out;
+}
+/** T326 (Imodane): the spell that dealt this damage (resolving, or still on the stack) has exactly one target, the creature dealt it. */
+function onlyTargetOk(g, r) {
+  const T = g.table; if (!T || !r.src || !r.to) return false;
+  const it = (T.resolving && T.resolving.obj === r.src && T.resolving) || (T.stack || []).find(x => x.obj === r.src);
+  if (!it || !it.ctx || !it.ctx.picked) return false;
+  const all = [...new Set([...it.ctx.picked.values()].flat())];
+  return all.length === 1 && all[0] === r.to && (r.to.home || g).isCreature(r.to);
 }
 const ids = new WeakMap(); let nid = 0;
 const idOf = o => { if (!o || typeof o !== 'object') return String(o); let k = ids.get(o); if (!k) ids.set(o, (k = ++nid)); return k; };

@@ -4786,5 +4786,21 @@ for (const [where, giant, want] of [['bf', false, 2], ['gy', false, 0], ['gy', t
   });
 }
 
+console.log('Imodane, the Pyrohammer: "Whenever an instant or sorcery spell you control that targets only a single creature deals damage to that creature, Imodane deals that much damage to each opponent."');
+for (const [sp, at, pool, want] of [['Shock', 'giant', '{R}', [2, 2]], ['Shock', 'player', '{R}', [2, 0]], ['Arc Lightning', 'giant', '{2}{R}', [3, 3]], ['Arc Lightning', 'elves', '{2}{R}', [0, 0]], ['Fiery Cannonade', null, '{2}{R}', [0, 0]]]) {
+  row(`${sp}${at ? ' at ' + at : ''}: op / op2 lose ${want.join(' / ')}`, () => {
+    const elves = at === 'elves';
+    const H = mk({ me: ['Imodane, the Pyrohammer', sp], op: elves ? ['Llanowar Elves x3'] : ['Hill Giant'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:Imodane, the Pyrohammer');
+    const hg = elves ? null : H.put('op:Hill Giant'); if (elves) for (let i = 0; i < 3; i++) H.put('op:Llanowar Elves'); H.settle();
+    const l = [H.G('op').you.life, H.G('op2').you.life];
+    const o = { pool }; if (at === 'giant') o.aim = hg; else if (at === 'player') H.ans.targets = 'player:' + H.G('op').seat;
+    H.cast('me:' + sp, o); H.settle();
+    const d = [l[0] - H.G('op').you.life, l[1] - H.G('op2').you.life];
+    check(`lost ${want.join(' / ')}`, d[0] === want[0] && d[1] === want[1], [d, H.log(/Imodane|damage/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

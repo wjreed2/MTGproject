@@ -212,7 +212,13 @@ function readRd(rec, def) {
   let later = null, bound = false;
   { const m = /^(.+) this (turn|combat)$/.exec(h); if (m) { later = m[2]; h = m[1]; } }
   if (later) h = h.replace(/^(?:that creature|either of those creatures|those creatures|one of those creatures) (deals?)\b/, (w, v) => { bound = true; return 'a creature deals'; });
+  // T326: "Whenever an instant or sorcery spell you control that targets only a single creature deals damage to that creature"
+  // (Imodane, the Pyrohammer): the source side without the target words; each record is asked (damage-events.js onlyTarget) whether
+  // the spell's only target is the creature it dealt damage to
+  let onlyTarget = false;
+  { const m = /^(an instant or sorcery spell you control|an instant or sorcery spell|a spell you control) that targets only a single creature deals damage to that creature$/.exec(h); if (m) { onlyTarget = true; h = m[1] + ' deals damage to a creature'; } }
   const sp = readSpec(h, def);
+  if (sp && onlyTarget) { sp.onlyTarget = true; if (/^that targets only a single creature$/.test(lc(rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text).trim().replace(/[.,]$/, ''))) { sp.condRead = true; return sp; } }
   if (sp && later) { sp.later = later; sp.bound = bound; }
   if (!sp) return { unread: h.slice(0, 110) };
   if (pair) sp.pair = true;
