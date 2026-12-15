@@ -1932,5 +1932,29 @@ row(`at 3 life the AI can pay once at most (119.4): never below 0; the rest to t
   check('paid once: 1 life, one card kept, four in the graveyard', g.you.life === 1 && five.filter(n => g.you.graveyard.some(x => x.def.name === n)).length === 4, [g.you.life, g.you.graveyard.map(x => x.def.name)]);
 });
 
+console.log("Rekindling Phoenix: dies, a 0/1 Elemental; at your upkeep the token is sacrificed and Phoenix returns with haste");
+for (const ai of [true, false]) row(`Phoenix destroyed: Elemental made; my upkeep: Elemental gone, Phoenix back with haste, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Rekindling Phoenix'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const ph = H.put('me:Rekindling Phoenix'); H.settle();
+  g.destroy(ph); H.settle();
+  const el = () => g.bf.filter(x => x.isToken && /Elemental/.test(x.def.name));
+  check('Elemental made', el().length === 1 && ph.zone === 'graveyard', [el().length, ph.zone, H.log(/Phoenix|Elemental/i, 4)]);
+  if (!ai) H.ans.targets = 'Rekindling Phoenix';
+  let hasteNow = false; H.turn('me', { main1: () => { const b = g.bf.find(x => x.def.name === 'Rekindling Phoenix'); hasteNow = !!b && g.hasKw(b, 'haste'); } });
+  const back = g.bf.find(x => x.def.name === 'Rekindling Phoenix');
+  check('Phoenix back, Elemental gone', !!back && el().length === 0, [!!back, el().length, H.log(/Phoenix|Elemental|sacrific/i, 6)]);
+  check('it has haste this turn', hasteNow);
+  check('haste gone after the turn', !!back && !g.hasKw(back, 'haste'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row(`Phoenix exiled from the graveyard first: the trigger has no target (603.3d), the Elemental stays`, () => {
+  const H = mk({ me: ['Rekindling Phoenix'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ph = H.put('me:Rekindling Phoenix'); H.settle();
+  g.destroy(ph); H.settle(); const c = g.you.graveyard.find(x => x.def.name === 'Rekindling Phoenix'); g.move(c, 'exile'); H.settle();
+  H.turn('me', {});
+  check('Elemental still there', g.bf.filter(x => x.isToken && /Elemental/.test(x.def.name)).length === 1, H.log(/Phoenix|Elemental|sacrific/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

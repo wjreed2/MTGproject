@@ -1651,6 +1651,13 @@ function tokenAbilities(text) {
   // T87: Mercenary: "{T}: Target creature you control gets +1/+0 until end of turn. Activate only as a sorcery."
   take(new RegExp(CP + ': target creature you control gets \\+(\\d+)/\\+(\\d+) until end of turn\\.( activate only as a sorcery\\.?)?', 'i'), m => ({ kind: 'activated', cost: cost(m[1]), activation_limit: m[4] ? 'sorcery_only' : 'any_time',
     effects: [{ op: 'pump', pump: { p: +m[2], t: +m[3] }, duration: 'eot', target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 }, text: 'Target creature you control gets +' + m[2] + '/+' + m[3] + ' until end of turn.' }] }));
+  // T326: "At the beginning of your upkeep, sacrifice this token and return target card named <Name> from your graveyard to the
+  // battlefield. It gains haste until end of turn." (Rekindling Phoenix's Elemental): the card data's own shapes (a self
+  // sacrifice_forced, a reanimate read/reanimate.js reads, a haste grant on what it returned)
+  take(/at the beginning of your upkeep, sacrifice this token and return target card named ([a-z0-9' ,-]+?) from your graveyard to the battlefield\. it gains haste until end of turn\.?/i, m => ({ kind: 'triggered', trigger: { event: 'upkeep', controller_scope: 'you' },
+    effects: [{ op: 'sacrifice_forced', target: { who: 'you', object: { or_self: true } } },
+      { op: 'reanimate', zone_from: 'graveyard', zone_to: 'battlefield', target: { who: 'you', object: { named: m[1], zone: 'graveyard' }, n_targets: 1 }, text: 'return target card named ' + m[1] + ' from your graveyard to the battlefield' },
+      { op: 'grant_keyword', keyword: 'Haste', duration: 'eot', text: 'It gains haste until end of turn.' }] }));
   // T87: "When this token leaves the battlefield, it deals N damage to any target." (Weapons Manufacturing's Munitions)
   take(/when this (?:token|creature|artifact) leaves the battlefield, it deals (\d+) damage to any target\.?/i, m => ({ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'any', n_targets: 1 } }] }));
   // T87: Pilot tokens: "This token [saddles Mounts and] crews Vehicles [and saddles Mounts] as though its power were N greater." (read/pump.js
