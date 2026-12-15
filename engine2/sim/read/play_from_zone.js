@@ -234,6 +234,9 @@ function classify(e, rd, w, at, def, a) {
   // T174: the same free cast of the top card revealed / looked at, gated by the branch it sits in ("If it's a creature card that
   // shares a creature type with a creature you control, you may cast it without paying its mana cost": Descendants' Path)
   if (from === 'library' && /^you may cast it without paying its mana cost$/.test(w) && /^(?:at the beginning of [^,]+, )?(?:reveal|look at) the top card of your library\. if it'?s [^.,]+, you may cast it without paying its mana cost\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'top'; rd.max = 1; rd.free = true; rd.types = null; return; }
+  // T326: "Reveal the top card of your library. You may cast it without paying its mana cost if its mana value is odd." (Yennett):
+  // the same free cast of the top card, gated by the branch it sits in (read/branch.js reads "if its mana value is odd / even")
+  if (from === 'library' && /^you may cast it without paying its mana cost$/.test(w) && /(?:^|[.,] )(?:reveal|look at) the top card of your library\. you may cast it without paying its mana cost if its mana value is (?:odd|even)\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'top'; rd.max = 1; rd.free = true; rd.types = null; return; }
   // T214: "Whenever you scry or surveil, look at the top card of your library. You may cast that card without paying its mana cost.
   // Do this only once each turn." (Planetarium of Wan Shi Tong): the top card, free, cast at most once a turn per source (rd.onceTurn)
   if (from === 'library' && /^you may cast (?:that card|it) without paying its mana cost\. do this only once each turn$/.test(w) && /\blook at the top card of your library\. you may cast that card without paying its mana cost\. do this only once each turn\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'top'; rd.max = 1; rd.free = true; rd.types = null; rd.onceTurn = true; return; }

@@ -8977,6 +8977,8 @@ class Game {
     if (!this.targetsAvailable(rec.a.effects || [], obj, { words: rec.a.text || '' })) return null;   // K6: no legal target, can't be activated (602.2b, 601.2c: bloodrush with no attacking creature)
     // P50: "Cycling—Pay 2 life" (Street Wraith): the life is paid with the rest of the cost (119.4: no more than you have)
     if (rec.cycInst && rec.cycInst.cost.life && (this.you.life < rec.cycInst.cost.life || this.lifeFrozen())) return null;
+    // T326: "Cycling—Sacrifice a land" (Edge of Autumn): something to sacrifice (read/cost.js gerund parts, paid by payGyExtra)
+    if (rec.cycInst && rec.cycInst.cost.parts && !rec.cycInst.cost.parts.every(p => p.k === 'sac' && this.gyExtraSacCands(p, obj).length >= p.n)) return null;
     const cost = parseCost((rec.a.cost || {}).mana);
     if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the hand is not paid'); return null; }
     // Channel: "This ability costs {1} less to activate for each legendary creature you control" (Sokenzan, Eiganjo…): rd.cut.
@@ -8996,6 +8998,7 @@ class Game {
     this.note(`${rdh.handStay ? 'activate' : rdh.handExile ? 'exile' : 'discard'} ${obj.def.name}${rdh.handStay ? ' from hand' : ''} for its ability: ${(rec.a.text || '').slice(0, 70)}`);
     this.pay(info.plan); this.turnMana += info.cost.generic + info.cost.pips.length;
     if (rec.cycInst && rec.cycInst.cost.life) this.loseLife(rec.cycInst.cost.life, { pay: true });   // P50
+    if (rec.cycInst && rec.cycInst.cost.parts) this.payGyExtra(obj, rec.cycInst.cost.parts);   // T326: the sacrifice (602.2b: paid with the cost)
     // (P11b) "Exile this card from your hand" (Glamorous Outlaw): exiled, not discarded (no discard event)
     // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): it stays in hand; the effect moves it
     if (rdh.handReveal) this.note(`    reveals ${obj.def.name} from hand`);   // T15: forecast (702.57a): revealed, kept in hand
