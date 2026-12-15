@@ -5214,5 +5214,14 @@ for (const k of [6, 5]) row('Shadowborn Apostle x' + k + ' and a Gray Ogre: "Sac
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const [pool, x, tgt, out] of [[['W', 'U'], 1, 'Grizzly Bears', true], [['W', 'U'], 1, 'Gray Ogre', false], [['W', 'W'], 1, 'Grizzly Bears', false], [['W', 'W'], 1, 'Savannah Lions', true], [['W', 'U', 'B'], 2, 'Gray Ogre', true]])
+  row('Prismatic Ending paid ' + pool.join('') + ' (X=' + x + ') at ' + tgt + ': ' + (out ? 'exiled' : 'stays') + ' (converge: its mana value against the colours spent)', () => {
+    const H = mk({ me: ['Prismatic Ending'], op: [tgt], op2: [] }, { ai: true, cards });
+    H.put('op:' + tgt); H.settle();
+    H.cast('me:Prismatic Ending', { pool, x, aim: 'op:' + tgt }); H.settle();
+    check(out ? 'exiled' : 'stays', (H.bf('op').length === 0) === out, [H.bf('op'), H.log(/Prismatic|exile/i, 3)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
