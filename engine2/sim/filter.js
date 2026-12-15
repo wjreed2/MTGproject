@@ -842,6 +842,15 @@ const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six:
  * from read/amount.js (n.rda): the wrappers (twice, half rounded up / down, plus / minus N), "that many / that much" and the
  * players counted are worked out from the fields here; anything below 0 counts as 0 (107.1b).
  */
+// T326: a player's devotion to these colours (700.5: each mana symbol among the mana costs of their permanents that is one of
+// them, a hybrid symbol once), plus one per "your devotion to each color … is increased by one" permanent (Altar of the
+// Pantheon; read/restriction.js devotion_plus)
+const DEV_PLUS = new WeakMap();
+function devPlusOf(d) { if (!d) return 0; if (DEV_PLUS.has(d)) return DEV_PLUS.get(d); let n = 0; for (const r of d.statics || []) for (const e of (r.a && r.a.effects) || []) if (e && e.op === 'restriction' && e.rd && e.rd.form === 'devotion_plus') n += e.rd.n || 1; DEV_PLUS.set(d, n); return n; }
+function devotionOf(g, colors) {
+  const bf = (g.bf || []).filter(o => o.zone === 'battlefield' && !o.phasedOut);
+  return bf.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(p => colors.some(c => p.includes(c))).length, 0) + bf.reduce((k, o) => k + (o.neutered ? 0 : devPlusOf(o.def)), 0);
+}
 function quantity(g, n, ctx, dflt) {
   const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
   if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && !rda.t274 && !rda.t22 && !rda.t26 && !rda.t47 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && !(rda.what === 'carry' && rda.step === 'counters_removed') && !(rda.count === 'counters' && (rda.of === 'self' || rda.of === 'host')))) return quantity0(g, n, ctx, dflt);
@@ -1702,7 +1711,7 @@ function quantity0(g, n, ctx, dflt) {
     let q;
     // Devotion: mana symbols of that colour among the costs of your permanents ("that color": your best one).
     if ((q = /your devotion to (white|blue|black|red|green|that colou?r)/.exec(ft) || /^devotion to (white|blue|black|red|green)$/.exec(ft))) {   // T18: the data's bare 'devotion to green' (Renata)
-      const dev = c => g.bf.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(p => p.includes(c)).length, 0);
+      const dev = c => devotionOf(g, [c]);
       return /that/.test(q[1]) ? (ctx && ctx.chosenColor ? dev(ctx.chosenColor) : Math.max(0, ...['W', 'U', 'B', 'R', 'G'].map(dev))) : dev(DEVOTION[q[1]]);
     }
     if ((q = /^(?:x, where x is )?(?:the number of |for each )?([a-z0-9+\/-]+) counters? on (?:this [a-z]+|it|~|[a-z' ,-]+)$/.exec(ft)) && src && !/^(a|an|the|one)$/.test(q[1])) return ((src.zone !== 'battlefield' && src.lastCounters ? src.lastCounters : src.counters) || {})[q[1]] || 0;   // left the battlefield ("When this creature dies, create X …", Chasm Skulker): as it last existed (608.2h)
@@ -1803,7 +1812,7 @@ function metricValue(g, name, src, ctx) {
   }
   if (name === 'opponent_poison_counters') return g.livingOpps().reduce((k, o) => Math.max(k, o.poison || 0), 0);   // P53b corrupted: "an opponent has N or more" (was read as counters on the source: always 0)
   let m = /^devotion_(?:to_)?([a-z]+)$/.exec(name);
-  if (m && DEVOTION[m[1]]) { const c = DEVOTION[m[1]]; return bf.reduce((s, o) => s + o.def.cost.pips.filter(p => p.includes(c)).length, 0); }
+  if (m && DEVOTION[m[1]]) { const c = DEVOTION[m[1]]; return devotionOf({ bf }, [c]); }
   m = /^(.+)_counters?(?:_on_(?:this|self|it))?$/.exec(name);
   if (m && src) { const kind = m[1].replace(/_/g, ' '); const cs = src.counters || {};
     if (cs[kind] != null) return cs[kind];
@@ -2219,7 +2228,7 @@ function evalRd(g, rd, ctx, src) {
       if (rd.target) { const p = ctx && ctx.tpNow; if (!p) return false; const h = p.self ? g : p.opp && p.opp.game; return !!h && h.bf.filter(o => o.def.isLand).length > mine; }   // T211 (Tithe)
       return g.livingOpps().some(p => p.lands > mine); }
     // each mana symbol of the colour(s) among the mana costs of the permanents you control, a hybrid symbol of both colours once (700.5)
-    case 'devotion': { const h = (src && src.home) || g; return CMP[rd.cmp](h.bf.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(pp => rd.colors.some(c => pp.includes(c))).length, 0), rd.n); }
+    case 'devotion': { const h = (src && src.home) || g; return CMP[rd.cmp](devotionOf(h, rd.colors), rd.n); }
     case 'life': return CMP[rd.cmp](g.you.life, rd.n);
     case 'opp_life': return g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= rd.n);
     case 'life_start': return rd.more != null ? g.you.life >= STARTING_LIFE + rd.more : g.you.life < STARTING_LIFE;

@@ -914,6 +914,9 @@ function read(e, a, def, where) {
   { const strip = w => lc(w).replace(/^[a-z' -]+ — /, '').trim().replace(/\.$/, '');
     if (!rd.form && def && where === 'static' && rd.k === 'cant_cast' && /^you can'?t cast /.test(strip(at)) && (def.restrictions || []).some(r => (r.kind === 'cast_only_if' || r.kind === 'cast_timing') && strip(r.text) === strip(at) && (x => x && !x.unread && (x.timing || x.when))(cardRead(r, def)))) { rd.form = 'by'; rd.by = 'card_rule'; rd.kws = null; } }
   if (!rd.form && def && where === 'static' && e.condition && condRule(def, at)) { rd.form = 'by'; rd.by = 'card_rule'; rd.kws = null; rd.condRead = true; }
+  // T326 (Altar of the Pantheon, 700.5): "Your devotion to each color and each combination of colors is increased by one": every
+  // devotion its controller's permanents count (filter.js devotionOf) is one more per such permanent
+  if (!rd.form && where === 'static' && /^your devotion to each colou?r and each combination of colou?rs is increased by one\.?$/i.test(String(e.text || at || '').trim())) { rd.form = 'devotion_plus'; rd.n = 1; delete rd.unread; }
   // T36: "As long as enchanted creature is face down, it can't be turned face up" (Unable to Scream), "Permanents your
   // opponents control can't be turned face up during your turn" (Karlov Watchdog): Game#faceUpBanned (every way of turning it up)
   if (!rd.form && where === 'static' && /^(?:it )?can'?t be turned face up$/.test(lc(e.text).trim())) {

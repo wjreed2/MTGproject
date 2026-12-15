@@ -2728,5 +2728,28 @@ row("Leonin Arbiter: paid this turn, the next turn the lock is back", () => {
   check("turn two, {2} not paid: can't search", H.log(/can't search \(Leonin Arbiter\)/, 1).length === 1, H.log(/search|pays/i, 4));
 });
 
+console.log("Altar of the Pantheon: your devotion to each color and each combination of colors is increased by one");
+for (const altar of [false, true]) row(`Gray Merchant of Asphodel enters: each opponent loses ${altar ? 3 : 2} (devotion to black ${altar ? '2 + 1' : '2'})`, () => {
+  const H = mk({ me: ['Altar of the Pantheon', 'Gray Merchant of Asphodel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); if (altar) H.put('me:Altar of the Pantheon'); H.settle();
+  const l = H.G('op').you.life, l2 = H.G('op2').you.life, me = g.you.life;
+  H.cast('me:Gray Merchant of Asphodel', { keepTurn: true });
+  const n = altar ? 3 : 2;
+  check(`each opponent loses ${n}, I gain ${2 * n}`, l - H.G('op').you.life === n && l2 - H.G('op2').you.life === n && g.you.life - me === 2 * n, [l - H.G('op').you.life, l2 - H.G('op2').you.life, g.you.life - me]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const altar of [false, true]) row(`Thassa, Spectral Sailor and Muzzio: devotion to blue 4${altar ? ' + 1: Thassa is a creature' : ': Thassa is not a creature'}`, () => {
+  const H = mk({ me: ['Altar of the Pantheon', 'Thassa, God of the Sea', 'Spectral Sailor', 'Muzzio, Visionary Architect'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); if (altar) H.put('me:Altar of the Pantheon'); H.put('me:Spectral Sailor'); H.put('me:Muzzio, Visionary Architect'); const th = H.put('me:Thassa, God of the Sea'); H.settle();
+  check(altar ? 'a creature' : 'not a creature', g.isCreature(th) === altar, g.isCreature(th));
+});
+row('Altar of the Pantheon: an opponent\'s Altar does not raise my devotion', () => {
+  const H = mk({ me: ['Gray Merchant of Asphodel'], op: ['Altar of the Pantheon'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Altar of the Pantheon'); H.settle();
+  const l = H.G('op2').you.life;
+  H.cast('me:Gray Merchant of Asphodel', { keepTurn: true });
+  check('op2 loses 2', l - H.G('op2').you.life === 2, l - H.G('op2').you.life);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
