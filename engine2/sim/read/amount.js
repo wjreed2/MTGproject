@@ -427,6 +427,10 @@ function readOf(n) {
     // T310: '<type> target opponent controls' filed as a count with its type (Gideon, Champion of Justice: "for each creature
     // target opponent controls"): that player, a target of its own (effects.js handCountKey), counted by filter.js quantity
     if (/^[a-z]+? target (?:player|opponent) controls$/i.test(String(of.text || '').trim()) && (of.types || []).length === 1 && new RegExp('^' + String(of.types[0]).toLowerCase() + 's? ').test(String(of.text).trim().toLowerCase())) return { what: 'count', count: 'tpPerms', words: of.text, t22: true };
+    // T317 (T127's Kithkin Zealot): any other '<noun> target opponent controls' filed as a count ("black and/or red permanent target
+    // opponent controls"): the noun as the variable form reads it (fam274 'tpPerms', effects.js handCountKey, filter.js ppFits)
+    { const tw = /^[a-z ,\/-]+? target (?:player|opponent) controls$/i.test(String(of.text || '').trim()) ? fam274('for each ' + String(of.text).trim().toLowerCase()) : null;
+      if (tw && tw.k === 'tpPerms') return Object.assign(tw, { words: of.text, t274: true }); }
     { const ft = of.text && /\bthis turn$/i.test(String(of.text).trim()) && (!(of.types || []).length || /\bspells? you'?ve cast this turn$/i.test(String(of.text).trim())) ?   /* (T212: 'other instant and sorcery spell you've cast this turn' filed with its types: Lock and Load) */ turnTally(core('for each ' + String(of.text).trim().toLowerCase())) : null; if (ft) return Object.assign(ft, { words: of.text, t6: true }); }
     // T6: 'that many' filed as a count (Elder Brain: "exile all cards from that player's hand, then they draw that many cards"): the step before's number
     if (/^that many$/i.test(String(of.text || '').trim())) return { what: 'carry', words: of.text, t6: true };

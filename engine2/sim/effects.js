@@ -893,7 +893,7 @@ function announce(g, list, ctx) {
           const hurtOf = p => { const r = p.game ? p.game.you : p; return r.hurtKey === g.dmgKey() ? r.hurtN || 0 : 0; };   // (T6 Knollspine: the most damaged)
           const byHurt = hk && hk.of && /damage dealt this turn$/i.test(String(hk.of.text || ''));
           const byPerms = hk && hk.of && /^target (?:player|opponent) controls$/i.test(String(hk.of.text || '').trim());   // T22 (Will of the Mardu): the most creatures
-          const tpr = hk && hk.kind === 'variable' ? require('./read/amount').read(hk) : null;
+          const tpr = hk && (hk.kind === 'variable' || hk.kind === 'count') ? require('./read/amount').read(hk) : null;
           const tpc = tpr && tpr.k === 'tpPerms' ? h => h.bf.filter(o => F.ppFits(h, o, tpr.nn, ctx.src)).length : hk && hk.tpCount ? h => h.bf.filter(o => F.matches(h, Object.assign({}, hk.of, { controller: null }), o, ctx.src)).length : null;   // T115: the most of what is counted
           const fuller = () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => byHurt ? hurtOf(b) - hurtOf(a) : tpc ? tpc(b.game) - tpc(a.game) : byPerms ? b.game.bf.filter(o => b.game.isCreature(o)).length - a.game.bf.filter(o => a.game.isCreature(o)).length : b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; };
           // the effect's own "target opponent" is that same player (Rousing Refrain files it on the add_mana): one choice
@@ -1166,7 +1166,8 @@ function handCountKey(e) {
   { const cm = n && n.kind === 'variable' && /^the number of counters among creatures target (opponent|player) controls$/i.exec(String(n.formula || '').trim());
     if (cm) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + cm[1].toLowerCase() }, enumerable: false }); if (!n.ctrAmong) Object.defineProperty(n, 'ctrAmong', { value: true, enumerable: false }); return n; } }
   // T295: "2 life for each black creature target opponent controls" (Starlight): read/amount.js 'tpPerms', that player a target
-  { const ra = n && n.kind === 'variable' && /\btarget (?:opponent|player) controls\.?$/i.test(String(n.formula || '').trim()) ? require('./read/amount').read(n) : null;
+  { const ra = n && ((n.kind === 'variable' && /\btarget (?:opponent|player) controls\.?$/i.test(String(n.formula || '').trim())) || (n.kind === 'count' && of && /\btarget (?:opponent|player) controls$/i.test(String(of.text || '').trim()))) ? require('./read/amount').read(n) : null;   // (T317: also filed as a count, Kithkin Zealot)
+   
     if (ra && ra.what === 't274' && ra.k === 'tpPerms') { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + ra.tp }, enumerable: false }); return n; } }
   // T118: "draw a card for each tapped creature target opponent controls" (Borrowing 100,000 Arrows), "a hone counter on Sting for
   // each creature target opponent controls" (Sting), filed as every opponent's ({controller:'opp'}, no words): that player is a
