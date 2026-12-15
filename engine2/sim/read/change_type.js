@@ -488,6 +488,12 @@ function loseShape(e, a, def) {
   const s = sents.find(x => /\blos(?:e|es) all abilities\b/i.test(x) && (!own || lc(x).includes(own)))
     // (T326: "… have "{T}: Add one mana of any color" and lose all other abilities" (Toxicrene): the quoted mana is the shape's)
     || sents.find(x => /\b(?:have|has) q\d+ and los(?:e|es) all other abilities$/i.test(x.replace(/[.]+$/, '')) && (!own || lc(x).includes(own)));
+  // T326: an Aura's "It has defender and loses all other abilities." (Spider-Man No More), "it" the enchanted creature its
+  // sentence before names: the host loses its abilities; the keyword the sentence gives stays (brought with the loss, layers.js sp.kws)
+  if (!s && def && def.isAura && /^enchanted creature\b/m.test(lc(def.text || ''))) {
+    const m = /^it (?:has ([a-z]+) and )?loses all other abilities$/.exec(at.replace(/[.]+$/, ''));
+    if (m && (!m[1] || KWS.includes(m[1]))) return { scope: { k: 'host' }, dur: { k: 'static' }, sp: { loseAbilities: true, kws: m[1] ? [m[1]] : null, harm: true } };
+  }
   if (!s) return null;
   readAbility(a, def);
   const sib = []; walk(a.effects, x => { if (x !== e && OPS.has(x.op) && x.rd && x.rd.form === 'shape' && x.rd.sp.loseAbilities) sib.push(x); });

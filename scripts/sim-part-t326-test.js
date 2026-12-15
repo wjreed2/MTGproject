@@ -4672,5 +4672,19 @@ row('Serra Angel exiled from op\'s graveyard by the ETB: Urborg has flying and v
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Spider-Man No More: enchanted creature is a 1/1 Citizen; "It has defender and loses all other abilities."');
+row('on op\'s Serra Angel: 1/1, defender, no flying or vigilance; on Prodigal Sorcerer: no {T} ability left; Aura gone, Serra Angel flies again', () => {
+  const H = mk({ me: ['Spider-Man No More x2', 'Island x4'], op: ['Serra Angel', 'Prodigal Sorcerer'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const sa = H.put('op:Serra Angel'), ps = H.put('op:Prodigal Sorcerer'); H.settle();
+  g.pilot.chooseAuraHost = () => sa; H.cast('me:Spider-Man No More', { aim: sa, pool: '{1}{U}{U}{U}' }); H.settle();
+  const c = o.chars(sa);
+  check('1/1 defender, no flying/vigilance', c.power === 1 && c.toughness === 1 && o.hasKw(sa, 'defender') && !o.hasKw(sa, 'flying') && !o.hasKw(sa, 'vigilance'), [c.power, c.toughness, o.hasKw(sa, 'flying')]);
+  g.pilot.chooseAuraHost = () => ps; H.cast('me:Spider-Man No More', { aim: ps, pool: '{1}{U}{U}{U}' }); H.settle();
+  check('Prodigal Sorcerer has no activated ability', !(ps.def.activated || []).length && o.hasKw(ps, 'defender'), (ps.def.activated || []).length);
+  const aura = g.bf.find(x => x.def.name === 'Spider-Man No More' && x.attachedTo === sa); g.move(aura, 'graveyard'); H.settle();
+  check('Aura gone: Serra Angel 4/4 flying again', o.chars(sa).power === 4 && o.hasKw(sa, 'flying') && !o.hasKw(sa, 'defender'), [o.chars(sa).power, o.hasKw(sa, 'flying')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
