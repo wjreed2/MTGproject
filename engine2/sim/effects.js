@@ -2849,6 +2849,13 @@ const OPS = {
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'exile: ' + rd.unread); }
     // "You may exile …": its controller decides as it resolves (the targets were chosen as it was put on the stack).
     if (rd.may && !ctx.announcing && ctx.mayAsked !== e && ctx.mayAskedRd !== rd && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, rd.words || 'exile')) return false;
+    // T323 rd.ctlMay (Livio): "Its controller may exile it with a <kind> counter on it": the target's controller decides (the
+    // person is asked; an AI seat agrees only to its own ability's choice), the counter goes on as it is exiled
+    if (rd.ctlMay && !ctx.announcing) return removal(g, e, ctx, (o, h) => { const c = h || o.home || g;
+      const yes = c.pilot.chooseMay ? c.pilot.chooseMay(c, Object.assign(Object.create(ctx), { mayYesFor: null }), `exile ${o.def.name}${rd.withCtr ? ' with a' + (/^[aeiou]/.test(rd.withCtr) ? 'n ' : ' ') + rd.withCtr + ' counter on it' : ''} (${ctx.src ? ctx.src.def.name : 'an ability'})`) : c === g;
+      if (!yes) { g.note(`    ${c.name} does not exile ${o.def.name}`); return; }
+      c.move(o, 'exile', { commanderExile: true });
+      if (o.zone === 'exile') { (ctx.exiled = ctx.exiled || []).push(o); if (rd.withCtr) { o.counters = Object.assign({}, o.counters, { [rd.withCtr]: 1 }); g.note(`    ${c.name} exiles ${o.def.name} with a ${rd.withCtr} counter on it`); } } });
     if (rd.withCtr && !ctx.announcing && !rd.until) {   // T288: "exile … with a <kind> counter on it" with no put_counter of its own
       const games = g.table ? g.table.games : [g], before = games.map(h => new Set(h.you.exile));
       const did = exileBy(g, e, ctx, rd);
@@ -6550,7 +6557,12 @@ const OPS = {
     if (picks && rd.at === 'resolve' && !ctx.announcing && picks.length === 1 && !(ctx.modeLists && ctx.modeLists.get(e))) {
       // a choice made as it resolves (608.2d) whose option named a target: the target was chosen as it was put on the
       // stack; the option is chosen now, aimed at that same target
-      const was = picks[0], now = (pickModes(g, e, ctx) || [])[0];
+      const was = picks[0];
+      // T323: "tap or untap target …" (Elder Druid): the AI picks by the target's state (pilot.chooseTapOrUntap), not blind
+      // (it untapped an untapped creature); the person is asked as before
+      const tu = !g.isHuman && g.pilot.chooseTapOrUntap && e.modes.options.length === 2 && e.modes.options.map(o => [].concat(o).map(x => x && x.op).join()).join('|');
+      const tgt = tu ? ([].concat(e.modes.options[was]).map(x => ctx.picked && ctx.picked.get(x)).find(v => v && v.length) || [])[0] : null;
+      const now = tgt && (tu === 'tap|untap' || tu === 'untap|tap') && tgt.def ? (tu.split('|').indexOf(g.pilot.chooseTapOrUntap(g, tgt, ctx)) >= 0 ? tu.split('|').indexOf(g.pilot.chooseTapOrUntap(g, tgt, ctx)) : was) : (pickModes(g, e, ctx) || [])[0];
       if (now != null && now !== was) {
         const from = e.modes.options[was].find(x => ctx.picked && ctx.picked.has(x)), to = e.modes.options[now].find(x => x && x.target && x.target.n_targets);
         if (from && to) { ctx.picked.set(to, ctx.picked.get(from)); ctx.announced.add(to); }
@@ -8589,7 +8601,20 @@ function exileBy(g, e, ctx, rd) {
       const n = rd.anyNumber ? 99 : rd.nX ? Math.max(0, ctx.x || 0) : rd.n || 1, ff = Object.assign({}, f, { zone: null, controller: null, all: null });
       const games = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).filter(h => rd.gy === 'you' ? h === g : rd.gy === 'opp' ? h !== g : true);
       const picks = chosen(g, e, ctx, () => {
-        const cands = games.flatMap(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, ctx.src)));
+        let cands = games.flatMap(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, ctx.src)));
+        // T323 rd.bfToo: creatures on the battlefield are targets too (legal ones: 702.11, 702.18); the AI takes opponents'
+        // creatures first (biggest), then graveyard cards, never its own creatures
+        if (rd.bfToo) {
+          const TB = require('./table');
+          const bfC = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => o !== ctx.src && o.zone === 'battlefield' && h.isCreature(o) && F.matches(h, Object.assign({}, ff, { other: false }), o, ctx.src)
+            && !h.hasKw(o, 'shroud') && !(h !== g && h.hasKw(o, 'hexproof') && !(g.table && g.table.hexOk(g, o))) && !(TB.protTexts(h, o).length && TB.protectedFrom(h, o, ctx.src))));
+          if (!g.isHuman) {
+            const theirs = bfC.filter(o => (o.home || g) !== g).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0));
+            const ps = theirs.concat(g.pilot.chooseGraveyardTargets(g, cands.filter(c => !g.you.graveyard.includes(c)), cands.length, ctx.src)).slice(0, n);
+            return ps;
+          }
+          cands = bfC.concat(cands);
+        }
         if (!cands.length || !n) return [];
         let ps = g.pilot.chooseGraveyardTargets(g, cands, Math.min(n, cands.length), ctx.src, { optional: !!rd.upTo });
         if (rd.gy === 'single' && ps.length > 1) { const home = games.find(h => h.you.graveyard.includes(ps[0])); ps = ps.filter(c => home.you.graveyard.includes(c)); }
@@ -8597,8 +8622,22 @@ function exileBy(g, e, ctx, rd) {
       });
       if (ctx.announcing) return false;
       ctx.last = [];
-      for (const c of picks) { const h = games.find(x => x.you.graveyard.includes(c)); if (!h) continue; exileCard(h, c, rd); if (c.zone === 'exile') { ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); g.note(`    exile ${c.def.name} from ${h.name}'s graveyard`); } }   // T178: what this ability exiled ("the exiled card")
+      for (const c of picks) { if (rd.bfToo && c.zone === 'battlefield') { const hb = c.home || g; hb.move(c, 'exile', { commanderExile: true }); if (c.zone === 'exile') { ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); g.note(`    exile ${c.def.name} from the battlefield`); } continue; }
+        const h = games.find(x => x.you.graveyard.includes(c)); if (!h) continue; exileCard(h, c, rd); if (c.zone === 'exile') { ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); g.note(`    exile ${c.def.name} from ${h.name}'s graveyard`); } }   // T178: what this ability exiled ("the exiled card")
       return ctx.last.length > 0;
+    }
+    case 'host_auras': {
+      // T323 (read/exile.js): the permanent this Aura / Equipment is attached to, and all Auras attached to it (this one too)
+      if (ctx.announcing) return false;
+      const host = ctx.src && ctx.src.zone === 'battlefield' ? ctx.src.attachedTo : null;
+      if (!host || host.zone !== 'battlefield') return false;
+      const auras = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => o.attachedTo === host && o.zone === 'battlefield' && o.def.subLc && o.def.subLc.includes('aura'));
+      // "return that card" is the host alone (ctx.exiled / ctx.last); the Auras wait for "the other cards exiled this way"
+      // (ctx.exiledOthers; that return is not read yet: a gap, never a silent move)
+      ctx.last = []; ctx.exiled = []; ctx.exiledOthers = [];
+      for (const o of [host].concat(auras)) { const h = o.home || g; h.move(o, 'exile', { commanderExile: true }); if (o.zone === 'exile') { (o === host ? ctx.exiled : ctx.exiledOthers).push(o); g.note(`    exile ${o.def.name}`); } }
+      if (host.zone === 'exile') ctx.last = [host];
+      return host.zone === 'exile';
     }
     case 'self_spell':
       // This instant or sorcery exiles itself as it resolves.

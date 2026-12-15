@@ -206,6 +206,10 @@ function classify(e, rd, w, at, def, a) {
   // (b) "Its controller may exile it with …" (Livio): the target's CONTROLLER chooses, and the exile op would exile it with no
   // choice (an opponent's creature too). Both stay a gap, never a plain/forced exile.
   { const ct = / with an? ([a-z+\/-]+) counter on (it|them)$/.exec(w), L = ct && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
+    // T323: "Choose another target creature. Its controller may exile it with an aegis counter on it" (Livio): the target's
+    // controller decides as it resolves (effects.js exile rd.ctlMay), the counter on it when exiled
+    if (ct && ct[1] !== 'time' && ct[2] === 'it' && !(nx && nx.op === 'put_counter') && /^choose (?:another |other )?target [a-z ]+\. its controller may exile it with an? [a-z+\/-]+ counter on it$/.test(w)) {
+      rd.withCtr = ct[1]; return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: false, thatPlayer: false, xTargets: false, ctlMay: true }); }
     if (ct && ct[1] !== 'time' && !(nx && nx.op === 'put_counter') && (ct[2] === 'them' || /\bits controller may exile\b/.test(w))) {
       rd.unread = 'exiled with a counter: ' + w; return set('unread'); } }
   // T218: "exile it and you create a <token>" (Curse of Clinging Webs) with no words of its own: the token is the next effect's
@@ -263,7 +267,9 @@ function classify(e, rd, w, at, def, a) {
       const gy = /your/.test(m[1]) ? 'you' : /opponent|player/.test(m[1]) ? 'opp' : /single|one graveyard/.test(m[1]) ? 'single' : 'any';
       const nm = /\bup to (\w+) (?:other )?target\b/.exec(w), nn = /\b(\w+) target (?:[a-z]+ )?cards?\b/.exec(w);   // P35f: "x target creature cards" (Midnight Ritual: X, not one)
       const n = rd.n || (nm ? num(nm[1]) : nn ? num(nn[1]) : 1);
-      return set('gy_target', { gy, n: n || 1, nX: !!(nm && nm[1] === 'x') || !!(nn && nn[1] === 'x'), anyNumber: /\bany number of target\b/.test(w) });
+      // T323: "target creatures from the battlefield and/or creature cards from graveyards" (Angel of Serenity): each target is
+      // a creature on the battlefield or a creature card in a graveyard (rd.bfToo; before, only graveyards were looked at)
+      return set('gy_target', { gy, n: n || 1, nX: !!(nm && nm[1] === 'x') || !!(nn && nn[1] === 'x'), anyNumber: /\bany number of target\b/.test(w), bfToo: /\btarget [a-z ]*creatures? from the battlefield and\/or creature cards? from graveyards\b/.test(w) });
     } }
 
   // cascade's and discover's own reminder text (702.85a, 701.57a): the keyword does the exiling and the casting itself
@@ -414,6 +420,9 @@ function classify(e, rd, w, at, def, a) {
   { const m = /^exile target ([a-z]+) and all other ([a-z]+?)s? (its controller controls )?with the same name as that ([a-z]+)$/.exec(w);
     if (m && m[1] === m[2] && m[1] === m[4] && !f.all) return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: false, thatPlayer: false, xTargets: false, sameName: m[3] ? 'ctl' : 'all', sameKind: m[1] });
     if (/^(?:you may )?exile target [^.]* and all other\b/.test(w)) { rd.unread = w; return set('unread'); } }
+  // T323: "Exile enchanted creature and all Auras attached to it" (Flickerform): the host of this Aura and every Aura on it,
+  // this one too (effects.js exile 'host_auras'); ctx.last = the host ("that card"), ctx.exiled = every card exiled this way
+  if (/^exile (?:enchanted|equipped) (?:creature|permanent) and all auras attached to it$/.test(w)) return set('host_auras');
   // permanents on the battlefield
   const blinkWords = /\breturn (?:it|that card|those cards|them|the exiled cards?)\b[^.]*\bto the battlefield\b/.test(w);
   const anaphor = /^(?:you may )?exile (?:that creature|that land|that artifact|that enchantment|that permanent)\b/.test(w) ? 'that' : /^(?:you may )?exile (?:it|them)\b/.test(w) ? 'it' : null;

@@ -379,6 +379,8 @@ class Game {
         if (rk) { for (const kw of rk) out.push({ src, e: { op: 'grant_keyword', keyword: kw, condition: unlessCond(e.condition) }, filter, self: !filter, cross: !!filter && (everyones(filter) || attachedAway(this, src, filter)) }); continue; }
         // standing combat permissions (read/grant_ability.js combatKws): keyword flags on what the grant names
         if (e.op === 'grant_ability' && (GA.of(e, a, src.def).st || {}).kind === 'combat_kws') { for (const kw of GA.of(e, a, src.def).st.kws) out.push({ src, e: { op: 'grant_keyword', keyword: kw, condition: GA.of(e, a, src.def).st.condition || undefined }, filter, self: !filter, cross: !!filter && (everyones(filter) || attachedAway(this, src, filter)) }); continue; }
+        // T323: keywords granted beside a quoted activated ability ('have haste and "{T}: …"', read/grant_ability.js kws)
+        if (e.op === 'grant_ability' && (GA.of(e, a, src.def).st || {}).kind === 'grant_activated' && GA.of(e, a, src.def).st.kws) { for (const kw of GA.of(e, a, src.def).st.kws) out.push({ src, e: { op: 'grant_keyword', keyword: kw, condition: e.condition || undefined }, filter, self: !filter, cross: !!filter && (everyones(filter) || attachedAway(this, src, filter)) }); }
         // v7: a granted static ability ('All Slivers have "This creature gets +1/+1 as long as you control a Swamp."'): the grantees have it.
         if (e.op === 'grant_ability' && (GA.of(e, a, src.def).st || {}).kind === 'grant_static') {
           // The permanent that has the static is its source: "you" in it is that permanent's controller and "this creature"
@@ -5929,6 +5931,10 @@ class Game {
       if (r && obj.def && obj.def.isLegendary && obj.def.types && (obj.def.types.has('instant') || obj.def.types.has('sorcery'))
         && !this.bf.some(o => (o.home || this) === this && o.def.isLegendary && (this.isCreature(o) || o.def.types.has('planeswalker')))) return null;
       if (r && obj.def && !obj.def.isPermanent && !obj.def.isLand && !this.modesStartable(obj.def.statics.flatMap(x => (x.a && x.a.effects) || []), obj, obj.def.text, true)) return null;
+      // An instant or sorcery with a target it must choose can be cast only while a legal one is there (601.2c: "destroy
+      // target tapped creature" with nothing tapped is not cast). Overload has no targets (702.96b).
+      if (r && obj.def && !obj.def.isPermanent && !obj.def.isLand && r.mode !== 'overload' && mode !== 'overload' && !obj.isCopy
+        && !this.targetsAvailable(obj.def.statics.flatMap(x => (x.a && x.a.effects) || []), obj)) return null;
       return r;
     } finally { this._inCastable = false; this._reserve = null; }
   }
@@ -6535,6 +6541,15 @@ class Game {
         if (!this.table) continue;
         if (!this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj !== obj && it.obj.zone === 'stack' && (e.rd.kind !== 'noncreature' || !it.obj.def.types.has('creature')))) return false;
         continue;
+      }
+      // T323: a fight read/fight.js read whole (Triangle of War: the data's object is the whole sentence "target creature you
+      // control fights target creature an opponent controls"): its own targets, not the object's words (filter.js can't read those)
+      if (e.op === 'fight' && e.rd && !e.rd.unread && e.rd.mutual && e.rd.vs && !e.rd.upTo && !e.rd.may) {
+        const cr = (h, o) => o.zone === 'battlefield' && h.isCreature(o) && !h.hasKw(o, 'shroud') && (h === this || !(h.hasKw(o, 'hexproof') && !(this.table && this.table.hexOk(this, o))));
+        const mine = this.bf.filter(o => cr(this, o)), theirs = this.foreignBf().filter(o => cr(o.home || this, o));
+        if (e.rd.who === 'target_own' && !mine.length) return false;
+        if ((e.rd.vs === 'opp' || e.rd.vs === 'not_yours') && !theirs.length) return false;
+        if (e.rd.who === 'target_own' || e.rd.who === 'target_any') continue;
       }
       const f = e.target && e.target.object;
       if (!f || !e.target.n_targets || e.target.up_to || f.all || f.or_self || !/\btarget\b/i.test(String(e.text || (o2 && o2.words) || f.text || 'target'))) continue;
@@ -7637,7 +7652,8 @@ class Game {
     // An activated ability with a target ("Destroy target black creature", "Another target creature with power 2 or less …"): with no
     // creature that could be its target there is no activation (601.2c). T143: the data's trailing note on the target's words
     // ("attacking creature with flying (damage dealt by it)", Songstitcher) is not a quality of the creature.
-    { const te = (a.effects || []).find(e => e.target && e.target.n_targets && e.target.object && e.target.who === 'any' && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && !e.target.object.all && !e.target.object.zone);
+    { const te = (a.effects || []).find(e => e.target && e.target.n_targets && e.target.object && e.target.who === 'any' && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && !e.target.object.all && !e.target.object.zone
+        && !(e.op === 'fight' && e.rd && !e.rd.unread && e.rd.mutual && e.rd.vs));   // (T323: a fight read whole: Game#targetsAvailable asks its own targets)
       if (te && this.table && !this.bf.concat(this.foreignBf()).some(o => (o.home || this).isCreature(o) && (!te.target.object.other || o !== obj) && F.matches(this, Object.assign({}, te.target.object, { controller: null, other: false }, te.rd && te.rd.blockReq === 'tgt2' ? { text: null } : typeof te.target.object.text === 'string' && /\s*\([^)]*\)$/.test(te.target.object.text) ? { text: te.target.object.text.replace(/\s*\([^)]*\)$/, '') } : {}), o, obj) && effects.legalTarget(this, o, { src: obj }))) return null; }   // P54i: the data's 'blocks a second target creature' is the requirement, not a filter
     if (this.actTimingWhy(obj, rec, rd)) return null;
     let tapOther = null, extra = null, tapCands = null;

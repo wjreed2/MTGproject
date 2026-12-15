@@ -335,13 +335,19 @@ function filterWordGaps(def) {
     let t = null; try { t = f.rdq || F.interpretText(f.text); } catch (_) { t = null; }
     if (!SHAPES.some(r => r.test(tl))) return;   // (only the shapes no reader takes: the whole word check flags ~1400 cards whose objects play right)
     if (t && t.words.length && t.words.some(w => !F.subWord(g, w))) { seen.add(f.text); out.push({ part: 'words:filter', reason: 'filter: ' + f.text }); } };
-  const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue;
-    if (e.target && e.target.object && !(e.rd && (e.rd.ownQual || e.rd.form === 'by')) && !e.rdBy) ask(e.target.object);
-    for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]));
-    if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
+  // T323: an object the effect's own reader takes whole is not filter.js's to match: a per-opponent target its reader splits
+  // (rd.eachOpp: read/tap.js, Kang Dynasty: tapPicks picks one per opponent) and a fight's sentence read/fight.js reads (its
+  // own target, ownWords, and the second target, vs: Triangle of War)
+  const OWN_READ = { tap: '../engine2/sim/read/tap', fight: '../engine2/sim/read/fight' };
+  const ownRead = (e, a) => { let r = e.rd || null; if (!r && OWN_READ[e.op]) { try { r = require(OWN_READ[e.op]).read(e, a, def); } catch (_) { r = null; } }
+    return !!r && !r.unread && (!!r.eachOpp || (e.op === 'fight' && !!r.mutual && !!r.vs)); };
+  const walk = (effs, a) => { for (const e of effs || []) { if (!e || !e.op) continue;
+    if (e.target && e.target.object && !(e.rd && (e.rd.ownQual || e.rd.form === 'by')) && !e.rdBy && !ownRead(e, a)) ask(e.target.object);
+    for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a);
+    if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o), a); } };
   for (const a of def.abilities) { if (!a || require('../engine2/sim/read/keyword').ownRecord(def, a)) continue;
     if (a.trigger && a.trigger.subject) ask(a.trigger.subject);
-    walk(a.effects); }
+    walk(a.effects, a); }
   return out;
 }
 // D1c-b (DET4, D4c audit: Come Back Wrong's "If a creature card is put into a graveyard this way"): the step-result
