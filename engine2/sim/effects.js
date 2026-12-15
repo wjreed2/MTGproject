@@ -8610,6 +8610,12 @@ function restrictOnce(g, e, ctx, rd) {
       // T326 (lock hole, Avatar's Wrath): "can't cast spells from anywhere other than their hands": the hand is still open
       const notFromHand = /^(?:spells )?from anywhere other than their hands?$/.test(String(f.text || '').toLowerCase().trim()) || undefined;
       const ban = { types, notFromHand, by: g, round: T.round, opps: who !== 'each_player' && who !== 'you', only: who === 'you' ? g : who === 'target_opponent' || who === 'target_player' ? (playerPickOf(g, e, ctx) || null) : null, src: cardName(ctx) };
+      if (rd.theirNext) { T.castBans = T.castBans || [];   // T326 (Azor): one ban per opponent, live only during that opponent's next turn (Table#_beginTurn: nextOf / live)
+        const hs = g.livingOpps().map(p => p.game).filter(h => h && !h.eliminated);
+        for (const h of hs) T.castBans.push(Object.assign({}, ban, { opps: false, only: h, nextOf: h, live: false }));
+        g.note(`    each opponent can't cast ${types.length ? types.join(' or ') + ' ' : ''}spells during their next turn`);
+        return hs.length > 0;
+      }
       if (e.duration === 'until_your_next_turn') { ban.round = T.round - 1; ban.ends = 'start'; }   // ends as your next turn begins (T80: Table#_beginTurn, whatever the seat order)
       else if (!e.duration || e.duration === 'eot') ban.turn = T.turnId();
       else return skip(g, ctx, 'cast ban of this duration (' + e.duration + '): ' + text.slice(0, 60));

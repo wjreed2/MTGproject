@@ -834,6 +834,10 @@ function onceOf(e, a, at, t, def) {
       const kinds = /^(?:non)?(?:creature|artifact|enchantment|instant|sorcery|planeswalker|land)(?: (?:or|and) (?:non)?(?:creature|artifact|enchantment|instant|sorcery|planeswalker))*(?: spells?)?$/;
       const known = !ot || kinds.test(ot.split(';')[0].trim()) || /^defending player$/.test(ot) || /^(?:spells )?from anywhere other than their hands?$/.test(ot)
         || (/^with the same name as that creature$/.test(ot) && e.target && e.target.who === 'owner') || /^additional spells$/.test(ot);
+      // T326 (Azor, the Lawbringer): "each opponent can't cast instant or sorcery spells during that player's next turn": each
+      // opponent, for their own next turn only (effects.js ban.nextOf, Table#_beginTurn); the data's condition is those words
+      if (known && e.target && e.target.who === 'each_opponent' && e.condition && /^during (?:that player'?s|their) next turn\.?$/i.test(String(e.condition.text || '').trim()) && /\bduring (?:that player'?s|their) next turn\b/.test(lc(at)))
+        return { form: 'cast_ban', theirNext: true, condRead: true };
       return known ? { form: 'cast_ban' } : { form: 'cast_ban', unread: 'cast ban: ' + ot.slice(0, 80) };
     }
     case 'mana_persists': return { form: 'mana_persists', colors: ((at.match(/\{[WUBRG]\}/g) || []).map(x => x[1])) };

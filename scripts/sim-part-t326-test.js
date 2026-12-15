@@ -5611,5 +5611,23 @@ for (const tie of [false, true]) row(`Gor Muldrak: each player with the fewest c
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Azor, the Lawbringer enters: each opponent can't cast instants or sorceries during their own next turn only", () => {
+  const H = mk({ me: ['Azor, the Lawbringer', 'Shock'], op: ['Shock', 'Gray Ogre'], op2: ['Shock'] }, { ai: true, cards });
+  const g = H.G('me'), T = g.table; H.settle();
+  H.cast('me:Azor, the Lawbringer', { pool: ['W', 'W', 'U', 'U', 'C', 'C'] }); H.settle();
+  const s1 = H.put('op:Shock', 'hand'), o1 = H.put('op:Gray Ogre', 'hand'), s2 = H.put('op2:Shock', 'hand');
+  const ban = (s, o) => !!T.cantCastWhy(H.G(s), o), seen = {};
+  seen.now = [ban('op', s1), ban('op2', s2)];
+  H.turn('op', { main1: () => { seen.op = [ban('op', s1), ban('op', o1), ban('op2', s2)]; } });
+  H.turn('op2', { main1: () => { seen.op2 = [ban('op2', s2), ban('op', s1)]; } });
+  H.turn('me', {});
+  H.turn('op', { main1: () => { seen.opNext = ban('op', s1); } });
+  check('not yet on my turn', seen.now.join() === 'false,false', seen.now);
+  check("op's turn: op's Shock banned, its Gray Ogre and op2's Shock not", seen.op.join() === 'true,false,false', seen.op);
+  check("op2's turn: op2's Shock banned, op's not", seen.op2.join() === 'true,false', seen.op2);
+  check("op's turn after: free again", seen.opNext === false, seen.opNext);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
