@@ -491,7 +491,7 @@ function flagsNow(g) { return (g.table ? g.table.games.filter(h => !h.eliminated
 // T237: "… target creatures controlled by different players" (Chaos Mutation, Lagrella, Protector of the Wastes): no two of the
 // targets may share a controller (a target choice rule, 115.3): the first pick under each controller stands, a later one under
 // the same controller is dropped (the effect's own words, else the ability's)
-const DIFF_CTL = /\btargets? [a-z ,/]*?\bcontrolled by different players\b/i;
+const DIFF_CTL = /\btargets? [a-z ,/]*?\b(?:controlled by different players|with different controllers)\b/i;   // (T326: "with different controllers", Cloud's Limit Break)
 function diffCtl(g, e, ctx, p) {
   if (!p || p.length < 2 || !DIFF_CTL.test(String((e && e.text) || '') || ctxText(ctx))) return p;
   const seen = new Set(), out = [];

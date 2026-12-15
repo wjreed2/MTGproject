@@ -793,5 +793,20 @@ for (const ai of [true, false]) row(`unblocked at op: Gray Ogre and Hill Giant e
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Cloud's Limit Break: tiered; Blade Beam ({1}): destroy any number of target tapped creatures with different controllers");
+for (const ai of [true, false]) row(`op's Gray Ogre and Hill Giant, op2's Centaur Courser tapped: one of op's and op2's destroyed, never both of op's, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ["Cloud's Limit Break", 'Grizzly Bears'], op: ['Gray Ogre', 'Hill Giant'], op2: ['Centaur Courser'] }, { ai, cards });
+  const g = H.G('me'), cl = H.find("me:Cloud's Limit Break"); if (cl.zone !== 'hand') g.move(cl, 'hand');
+  const og = H.put('op:Gray Ogre'), hg = H.put('op:Hill Giant'), cc = H.put('op2:Centaur Courser');
+  for (const o of [og, hg, cc]) o.tapped = true;
+  if (!ai) H.ans.targets = ['Gray Ogre', 'Hill Giant', 'Centaur Courser'];
+  // Blade Beam chosen (live/driver.js asks the person which tier; here the pilot's pick is set to it for both seats)
+  g.pilot.chooseSpree = (gg, obj, e) => { const cs = gg.spreeCosts(obj.def, e); return { picks: [1], cost: { generic: cs[1].generic, pips: cs[1].pips.slice() } }; };
+  H.cast("me:Cloud's Limit Break", { keepTurn: true, pool: ['W', 'C', 'C'] });
+  const dead = [og, hg, cc].filter(o => o.zone === 'graveyard');
+  check("op2's Centaur Courser and exactly one of op's creatures destroyed", cc.zone === 'graveyard' && [og, hg].filter(o => o.zone === 'graveyard').length === 1, [og.zone, hg.zone, cc.zone, H.log(/Limit Break|destroy|not chosen|mode|Blade/i, 8), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
