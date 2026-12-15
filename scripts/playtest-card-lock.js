@@ -758,6 +758,10 @@ function whoAmountGap(e, a, q, rda) {
   if (rda.whose === 'opp' && /\b(?:that player|that opponent|defending player)(?:'s| controls?\b)|\bthey control\b|\btheir (?:hand|graveyard|library)\b/.test(ph)) return 'amount counts one player\'s, read as every opponent\'s: ' + m[0].trim();
   return null;
 }
+// T139: a part form whose handler counts by itself for that op only (effects.js discard 'rest': the hand less the cards kept, rd.keep)
+// (T139: an effect another reader does, e.rdBy, is never run by its own handler: effects.js runList skips it, as partsOne's T23;
+// Truce's gain_life is the draw's rd.shortfall)
+const Q_OP_OWN = { discard: new Set(['rest']), gain_life: new Set(['exchange']) };   // (gain_life 'exchange': effects.js lifeOp exchanges the two totals, 119.5)
 function qtyGaps(def) {
   const out = [];
   if (!def || !(def.abilities || []).length) return out;
@@ -795,7 +799,7 @@ function qtyGaps(def) {
       // (T6: a move's taking half, "move a counter of each kind not on ~ / one or more counters from …": the put_counter after it
       // read how many (read/put_counter.js move_to sets e.rdMove.amount on this one; effects.js moves them; no amount, no rdMove)
       const moveRead = e.op === 'remove_counter' && e.rd && e.rd.form === 'move' && e.rdMove && e.rdMove.amount;
-      if (Q_OPS.has(e.op) && rda && !q.unread && e.rd && !e.rd.unread && !moveRead && !Q_OWN.some(k => e.rd[k] != null && e.rd[k] !== false) && !Q_FORMS.has(e.rd.form) && (!Q_OP_FORMS[e.op] || Q_OP_FORMS[e.op].has(e.rd.form))) { if (rda.unread) hit(q, a, e.op + ' amount: ' + (q.formula || (q.of && q.of.text) || q.kind));
+      if (Q_OPS.has(e.op) && rda && !q.unread && e.rd && !e.rd.unread && !e.rdBy && !moveRead && !Q_OWN.some(k => e.rd[k] != null && e.rd[k] !== false) && !Q_FORMS.has(e.rd.form) && !(Q_OP_OWN[e.op] && Q_OP_OWN[e.op].has(e.rd.form)) && (!Q_OP_FORMS[e.op] || Q_OP_FORMS[e.op].has(e.rd.form))) { if (rda.unread) hit(q, a, e.op + ' amount: ' + (q.formula || (q.of && q.of.text) || q.kind));
         // a count's filter words that name no subtype (filter.matches records "filter: …" only once an object passes the rest)
         const ft = q.kind === 'count' && q.of && q.of.text; let t = null;
         if (ft && String(ft).toLowerCase() !== String(def.name).toLowerCase()) { try { t = q.of.rdq || F.interpretText(ft); } catch (_) { t = null; }

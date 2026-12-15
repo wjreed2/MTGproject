@@ -642,7 +642,10 @@ function readReduction(e, a, def) {
     else if (!ts && tAim && !tAim.self && !tAim.host) { out.targetIf = { aim: tAim }; if (!condRead(e.condition)) out.condRead = true; }   // (T312: a condition only this reading owns is not asked again as the spell resolves)
     else if (!ts && e.condition && e.condition.text && !/for each|where x is/i.test(e.condition.text)) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + e.condition.text.slice(0, 120) }; }
     const per = /^\s*\{(\d+)\} less[^.]*for each/i.exec((e.n && e.n.formula) || '');
-    out.per = per ? +per[1] : 1;
+    // T139: a count filed with no formula ("This spell costs {2} less to cast for each creature that died this turn": Death-Rattle
+    // Oni, n {kind count}) or a formula that starts at "for each" (Hollow One): the {N} is in the ability's words
+    const perA = !per && e.n && (e.n.kind === 'count' || (e.n.kind === 'variable' && /^\s*for each\b/i.test(String(e.n.formula || '')))) ? /\bcosts? \{(\d+)\} less to cast for each\b/i.exec(String(a.text || '')) : null;
+    out.per = per ? +per[1] : perA ? +perA[1] : 1;
     // T39: "This spell costs {1} less to cast for each permanent sacrificed this way" (Rottenmouth Viper): the picks of its
     // optional "sacrifice any number" line (additional kind sac_any; Game#spellCost counts obj.sacAny)
     if (/^\s*\{\d+\} less to cast for each (?:nonland )?(?:permanent|creature|artifact)s? sacrificed this way$/i.test((e.n && e.n.formula) || '') && (def && def.additional || []).some(ac => additional(ac, def).kind === 'sac_any')) out.sacWay = true;

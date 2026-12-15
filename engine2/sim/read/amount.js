@@ -78,6 +78,9 @@ function unwrap(s) {
     if ((m = /^an additional \{[wubrgc]\} (for each (?:[a-z+/0-9-]+ )?counters? removed this way)$/.exec(s))) { f.plus += 1; s = m[1]; continue; }
     // T263: "three mana of the chosen color for each artifact sacrificed this way" (Radiant Lotus): N per thing counted
     if ((m = /^(two|three|four|five|\d+) mana(?: of [a-z ]+?)? (for each [a-z]+ (?:sacrificed|destroyed|exiled) this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
+    // T139: "Add {W}, then add an additional {W} for each charge counter removed this way" (the Mana Batteries): the data files
+    // one add_mana of {W} with this amount, so it makes the first {W} plus one per thing counted
+    if ((m = /^an additional \{[wubrgc]\} (for each .+)$/.exec(s))) { f.plus += 1; s = m[1]; continue; }
     if ((m = /^(?:a|one) card (for each .+)$/.exec(s))) { s = m[1]; continue; }   // T6: 'a card for each card type among cards discarded this way' (Kefka): one card per thing counted   // P35e: '1 plus the sacrificed creature's mana value'
     if ((m = /^(two|three|four|five|\d+) cards (for each (?:opponent|player)s? who controls? .+)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }   // T212: 'two cards for each opponent who controls fewer creatures than you' (Birth of the Imperium)   // T6: 'a card for each card type among cards discarded this way' (Kefka): one card per thing counted   // P35e: '1 plus the sacrificed creature's mana value'
     if ((m = /^(.+?) (plus|minus) (\d+|one|two|three|four|five)$/.exec(s))) { f.plus += (m[2] === 'minus' ? -1 : 1) * num(m[3]); s = m[1]; continue; }
@@ -108,6 +111,9 @@ const ENERGY = /^(?:\{e\})+$/;
 // | 'each' (all players).
 const TP_WHO = "(you'?ve|you have|you|they'?ve|they have|they|that player has|that player|target opponent|target opponent has|your opponents(?: have)?|all players(?: have)?)";
 const whoTurn = w => (/^your opponents/.test(w) ? 'opps' : /^you/.test(w) ? 'you' : /^all players/.test(w) ? 'each' : 'player');
+// T139: a creature subtype as the noun of a died count ('Zubera', 'Spirit'): the died record's subtypes
+let TT_SUBS = null;
+const subWordOk = w => { TT_SUBS = TT_SUBS || new Set(require('../subtypes.json').map(x => String(x).toLowerCase())); return TT_SUBS.has(w); };
 function turnTally(s) {
   let m;
   // T213: "for each creature that convoked it" (Ancient Imperiosaur): the creatures Game#cast tapped for its convoke (702.51c,
@@ -119,7 +125,7 @@ function turnTally(s) {
   if ((m = new RegExp('^(?:for each 1 )?(?:the )?(?:total )?(?:amount of )?life ' + TP_WHO + ' gained this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'gained', whose: whoTurn(m[1]) };
   if ((m = new RegExp('^(?:for each|the number of) cards? ' + TP_WHO + ' (?:have |has )?drawn this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'drawn', whose: whoTurn(m[1]) };
   if ((m = new RegExp('^(?:for each|the number of) (other )?(noncreature |creature |instant and sorcery )?spells? ' + TP_WHO + ' (?:have |has )?cast this turn$').exec(s)) && whoTurn(m[3]) !== 'opps') return { what: 'count', count: 'turn', tally: 'spells', kind: m[2] ? m[2].trim() : null, other: !!m[1], whose: whoTurn(m[3]) };
-  if ((m = /^(?:for each|the number of) (creatures?|zubera) that died (under your control )?this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'died', sub: /^creature/.test(m[1]) ? null : m[1], whose: m[2] ? 'you' : 'each' };
+  if ((m = /^(?:for each|the number of) (creatures?|[a-z]+) that died (under your control )?this turn$/.exec(s)) && (/^creature/.test(m[1]) || subWordOk(m[1]))) return { what: 'count', count: 'turn', tally: 'died', sub: /^creature/.test(m[1]) ? null : m[1], whose: m[2] ? 'you' : 'each' };
   if ((m = new RegExp('^(?:for each|the number of) cards? ' + TP_WHO + ' (?:have |has |had )?discarded this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'discarded', whose: whoTurn(m[1]) };   // P35e (Game#discard: turnLog 'discarded')
   // T223 (Geralf, the Fleshwright): "for each other Zombie that entered the battlefield under your control this turn" (creatures,
   // Game#move turnLog 'entered'; "other": not the triggering object)
@@ -431,6 +437,10 @@ function readOf(n) {
     // opponent controls"): the noun as the variable form reads it (fam274 'tpPerms', effects.js handCountKey, filter.js ppFits)
     { const tw = /^[a-z ,\/-]+? target (?:player|opponent) controls$/i.test(String(of.text || '').trim()) ? fam274('for each ' + String(of.text).trim().toLowerCase()) : null;
       if (tw && tw.k === 'tpPerms') return Object.assign(tw, { words: of.text, t274: true }); }
+    // T139: the same written "that died this turn" (Death-Rattle Oni), and with a creature subtype as the noun (Floating-Dream
+    // Zubera: of.sub ['Zubera'], no types)
+    { const tx = String(of.text || '').trim().replace(/^that /i, ''), nn = (of.types || []).length === 1 && !(of.sub || []).length ? of.types[0] : !(of.types || []).length && (of.sub || []).length === 1 ? String(of.sub[0]).toLowerCase() : null;
+      const t1 = of.text && nn && /^(?:died|left the battlefield|sacrificed)\b.*\bthis turn$/i.test(tx) ? turnTally(core('for each ' + nn + ' that ' + tx.toLowerCase())) : null; if (t1 && (t1.whose !== 'you' || of.controller === 'you')) return Object.assign(t1, { words: of.text, t6: true }); }
     { const ft = of.text && /\bthis turn$/i.test(String(of.text).trim()) && (!(of.types || []).length || /\bspells? you'?ve cast this turn$/i.test(String(of.text).trim())) ?   /* (T212: 'other instant and sorcery spell you've cast this turn' filed with its types: Lock and Load) */ turnTally(core('for each ' + String(of.text).trim().toLowerCase())) : null; if (ft) return Object.assign(ft, { words: of.text, t6: true }); }
     // T6: 'that many' filed as a count (Elder Brain: "exile all cards from that player's hand, then they draw that many cards"): the step before's number
     if (/^that many$/i.test(String(of.text || '').trim())) return { what: 'carry', words: of.text, t6: true };
@@ -639,6 +649,9 @@ function moreFamily(s) {
     return { what: 'count', count: 'counters', of: 'self', kind: m[1] || null, lki: true, named: true };
   // 'a +1/+1 counter', 'a soot counter', 'two poison counters' (the data's words for put_counter's number): that many
   if ((m = /^(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) ([a-z][a-z-]*|[+-]\d+\/[+-]\d+) counters?$/.exec(s)) && m[2] !== 'additional' && m[2] !== 'more') return { what: 'fixed', value: num(m[1]), counterWords: true };
+  // T139: '1 life', 'a card' (the data's words for a gain_life's / recruit draw's number: Exemplar of Strength, Bard's Company),
+  // 'a tapped Powerstone token' (create_token's: Gix's Caress): that many
+  if ((m = /^(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:life|cards?|(?:tapped )?[a-z][a-z' -]* tokens?)$/.exec(s)) && !/\b(?:additional|more|other|that|those|each)\b/.test(s)) return { what: 'fixed', value: num(m[1]), counterWords: true };
   // 'each different mana value / power among …', 'each color among …', 'card types among …', 'basic land types among lands
   // they control' (Lunar Insight, Golden Ratio, Wildvine Pummeler, Loot, Allied Strategies): the distinct values among them
   if ((m = /^(?:the number of |for )?(?:each )?(?:different )?(mana values?|powers?|toughness(?:es)?|colou?rs?|card types?|basic land types?) among (other )?(.+?) (you|they) control$/.exec(s))) {
@@ -653,6 +666,11 @@ function moreFamily(s) {
   if (/^(?:1 |one )?for each of its colou?rs$/.test(s)) return { what: 'colours', of: 'thatPerm' };
   // 'greatest power among creatures you control' written without 'the' (Bighorner Rancher)
   if (/^(?:greatest|highest|least|lowest|total) (?:power|toughness|mana value) among /.test(s)) { const f = family('the ' + s); if (f.what === 'among' && AMONG.test(f.among)) return f; }
+  if (/^your speed$/.test(s)) return { what: 'speed' };   // T139: Momentum Breaker (Game#speed, start your engines!)
+  // T139: 'for each time Spell Contortion was kicked' (its own name): the spell's kicks, as 'for each time it was kicked'
+  if ((m = /^for each time ([a-z0-9][a-z0-9 ,'-]*) was kicked$/.exec(s)) && (m[1] === 'it' || !PRONOUN_OR_GROUP.test(m[1]))) return { what: 'kicked' };
+  // T139: 'the number of attacking Zombies' (Varina: "whenever you attack with one or more Zombies"): attacking ones of that noun
+  if ((m = /^(?:for each|the number of) (attacking [a-z ]+)$/.exec(s))) { PP_SUBS = PP_SUBS || new Set(require('../subtypes.json')); const nn = ppNoun(m[1].split(' ').map(w => (PP_SUBS.has(w.replace(/s$/, '')) ? w.replace(/s$/, '') : w)).join(' '));   /* ('zombies': ppNoun would make it 'zomby') */ if (nn && !nn.kw && !nn.alts) return { what: 'count', count: 'pp', zone: 'battlefield', who: 'all', noun: m[1], nn }; }
   if ((m = /^(?:his|her) (power|toughness)$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'self', named: true, lki: true };
   if ((m = /^(?:for each|the number of) (?:(creature|land|artifact|instant|sorcery|enchantment) )?cards? named (.+?) in (your|each|all) graveyards?$/.exec(s)))
     return { what: 'count', count: 'named', zone: 'graveyard', whose: m[3] === 'your' ? 'you' : 'each', cardType: m[1] || null, name: m[2] };
@@ -816,6 +834,7 @@ const OWN = [
   r => r.what === 'count' && (r.count === 'oppMax' || (r.count === 'step' && r.step === 'drawn') || r.count === 'attackingThem'),   // T6
   r => r.what === 'pow2',   // T6
   r => r.what === 'exileMaxMv',   // T99
+  r => r.what === 'speed' || r.what === 'kicked',   // T139
   r => (r.what === 'count' && (r.count === 'pp' || r.count === 'named' || r.count === 'distinct')) || r.what === 'colours' || (r.what === 'sum' && !r.unread),   // T47 (filter.js ownAmount)
   r => !!r.t22,   // T22 (filter.js ownAmount)
   r => r.what === 'dmgTurn' || r.what === 'diceDistinct',   // T220 (filter.js ownAmount)
@@ -834,6 +853,7 @@ const OWN = [
   r => r.what === 'among' && r.among === 'creatures you controlled as you cast this spell',   // T101 (Lifestream's Blessing: Game#cast obj.castCreatures)
   r => /^(?:for each|the number of) colou?rs? of mana spent to cast (?:it|that spell|this spell)$/.test(r.base || core(r.words || '')),   // the payment's colours (Game#settleSpent obj.spentAs)
   r => r.what === 'count' && r.count === 'players' && !r.base && /^(?:each )?(?:opponents?|players?)(?: you have)?$/.test(r.noun || ''),
+  r => r.what === 'count' && r.count === 'players' && /^for each (?:opponent|player)$/.test(r.base || '') && /^(?:opponent|player)$/.test(r.noun || ''),   // T139: '1 life for each player' (Benediction of Moons): filter.js ownAmount counts the players
 ];
 
 function read(n) {

@@ -329,6 +329,7 @@ const TESTS = [
   "sim-part-t114-test.js",
   "sim-part-t315-test.js",
   "sim-part-t121-test.js",
+  "sim-part-t139-test.js",   // T139 words:quantity-only pool shapes
   "sim-part-t100-test.js",
   "sim-part-t116-test.js",   // T116 targeting + stack audit
   "sim-part-reveal-test.js",   // P45 reveal + look_at

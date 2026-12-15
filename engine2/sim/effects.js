@@ -11168,6 +11168,8 @@ function lifeOp(g, e, ctx) {
       setLife(g, g, b); setLife(g, o, a);
       ctx.lostWay = Math.max(0, a - g.you.life); ctx.amount = ctx.lostWay;   // T212: "if you lost life this way, draw that many cards" (Mister Negative)
       g.note(`    exchange life totals: ${g.name} ${a} → ${g.you.life}, opponent ${b} → ${lifeOf(g, o)}`);
+      // T139: "If you lost life this way, draw that many cards" (Mister Negative): the life this player lost in the exchange
+      ctx.amount = Math.max(0, a - g.you.life);
       return true;
     }
     case 'exchange_stat': {

@@ -305,7 +305,10 @@ function read(e, a, def, where, ptext, prev, effs) {
   if (/\btapped and attacking\b/.test(sentence + ' ' + ab)) { rd.tapped = true; rd.attacking = /\bfor each opponent\b/.test(sentence) ? 'each_opp' : 'src'; }
   else if (/^(?:then )?(?:you )?creates? (?:an? |\w+ |a number of |that many |x )?tapped\b|\btokens? (?:that are|that'?s) tapped\b/.test(sentence) || /^(?:then )?(?:target opponent|each opponent|each player|its controller|that player|they) creates? (?:an? |\w+ )?tapped\b/.test(sentence)) rd.tapped = true;
   else if (tok && tok.tapped) rd.tapped = true;
-  else if (/^(?:enters )?tapped\.?$/.test(String(ab || '').trim())) rd.tapped = true;   // T87: the data's token words say it ("enters tapped": From Under the Floorboards' madness tokens)
+  else if (/^(?:enters )?tapped\.?$/.test(String(ab || '').trim())) rd.tapped = true;
+  // T139: "tapped" held only in the amount's words ("Create a tapped Powerstone token." on its own line, Gix's Caress: n.formula
+  // 'a tapped Powerstone token', no sentence of its own): it entered untapped
+  else if (e.n && e.n.kind === 'variable' && /^(?:a|an|one|two|three|four|five|x|\d+) tapped (?!and attacking\b)[a-z][a-z' -]* tokens?$/i.test(String(e.n.formula || '').trim())) rd.tapped = true;   // T87: the data's token words say it ("enters tapped": From Under the Floorboards' madness tokens)
   // ── copies (707.2) ──
   // "If this spell was kicked, create five of those tokens instead" (Rite of Replication): more of the copies just made
   if (/\bthose tokens\b/.test(t) && /^copy$/.test(name)) { rd.form = 'copy'; rd.copy = { of: 'those', except: null }; return rd; }
