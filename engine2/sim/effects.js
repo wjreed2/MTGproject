@@ -12784,7 +12784,7 @@ function dmgPlayerRef(g, e, rd, ctx) {
     // controller"): no event object (a spell): the controller of what the step before destroyed / exiled (ctx.thatController)
     case 'evt_ctl': { const o = ev.obj; if (o && o.home) return pickOf(g, o.home); if (!o && ctx.thatController && ctx.thatController.you) return pickOf(g, ctx.thatController); if (o && o.oppOwned && o.opp) return { opp: o.opp }; const t = thatOppOf(g, ctx); return t ? { opp: t } : ev.controller === 'you' ? { self: true } : null; }
     // aim_ctl in a delayed trigger (Searing Blood: "when that creature dies this turn"): that creature's controller
-    case 'aim_ctl': { const p = rd.after && ctx.picked && ctx.picked.get(rd.after); const o = (p && p[0]) || (ctx.evt && ctx.evt.obj); return o && o.home ? pickOf(g, o.home) : null; }
+    case 'aim_ctl': { const af = rd.after, p = af && ctx.picked && (ctx.picked.get(af) || (af.rd && af.rd.to === 'it' && af.rd.it === 'aim' && af.rd.after && ctx.picked.get(af.rd.after))); const o = (p && p[0]) || (ctx.evt && ctx.evt.obj); return o && o.home ? pickOf(g, o.home) : null; }
     case 'host_ctl': { const h = src && src.attachedTo; return h && h.home ? pickOf(g, h.home) : null; }
     case 'enchanted': { const p = src && src.enchantsPlayer; return p ? pickOf(g, p) : null; }
     case 'owner': { const o = ev.obj || (src && src.attachedTo); return o && o.ownerCard ? pickOf(g, o.ownerCard.h) : o && o.home ? pickOf(g, o.home) : null; }

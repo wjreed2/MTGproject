@@ -183,8 +183,15 @@ function walkAbility(effs, text, a, def, where) {
     if (/^and /.test(own) && !/\bdeals?\b/.test(own) && lastCl && lastCl.words.includes(own.slice(4))) continue;
     // (a clause its words say in full first: Illuminate's "it deals X damage to that creature's controller" is not the
     // earlier "deals X damage to target creature", though both begin "deals x damage to ")
+    // (but not when the loose match is itself said in full: Kamahl's Sledge's first effect's words run on into the threshold
+    // sentence, and its own clause is the first)
     const full = cl.findIndex((c, k) => !used.has(k) && c.words.length > 18 && own.includes(c.words));
-    const i = full >= 0 ? full : cl.findIndex((c, k) => !used.has(k) && (own.includes(c.words.slice(0, 18)) || (c.subj + ' ' + c.words).includes(own.slice(0, 24)) || c.words.includes(own.replace(/^(?:and |then )/, '').slice(0, 18))));
+    const loose = cl.findIndex((c, k) => !used.has(k) && (own.includes(c.words.slice(0, 18)) || (c.subj + ' ' + c.words).includes(own.slice(0, 24)) || c.words.includes(own.replace(/^(?:and |then )/, '').slice(0, 18))));
+    // (and a clause that begins with its words from "deals" on: Kamahl's Sledge's "instead ~ deals 4 damage to that creature" is
+    // the threshold sentence, not the first one's "deals 4 damage to target creature")
+    const ownD = /\bdeals? /.test(own) ? own.slice(own.search(/\bdeals? /)) : '';
+    const lead = ownD.length > 18 ? cl.findIndex((c, k) => !used.has(k) && c.words.startsWith(ownD)) : -1;
+    const i = full >= 0 && !(loose >= 0 && own.includes(cl[loose].words)) ? full : lead >= 0 && !(loose >= 0 && cl[loose].words.startsWith(ownD)) ? lead : loose;
     if (i >= 0) { used.add(i); e._cl = cl[i]; }
     lastCl = i >= 0 ? cl[i] : null;
   }
@@ -616,7 +623,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     rd.to = 'player'; rd.player = ref;
     // T83: "to that player and each creature that player controls" (Cerebral Eruption): the creatures are part of the words, not read
     if (/\band (?:each|all) [a-z ,'-]*?(?:creature|planeswalker|permanent)s?\b/.test(toW)) { rd.unread = 'and each … that player controls: ' + toW.trim().slice(0, 60); return rd; }
-    if (ref === 'ctl') rd.player = prev && prev.rd && prev.rd.to === 'aim' ? 'aim_ctl' : 'evt_ctl';
+    // (or after "…to that creature" that is the aimed one: Kamahl's Sledge's threshold sentence, effects.js dmgPlayerRef follows it)
+    if (ref === 'ctl') rd.player = prev && prev.rd && (prev.rd.to === 'aim' || (prev.rd.to === 'it' && prev.rd.it === 'aim' && prev.rd.after)) ? 'aim_ctl' : 'evt_ctl';
   } else if (/^choose target\b/.test(bw || own) && e.target && e.target.n_targets && /\bto that (?:creature|permanent|planeswalker)\b/.test(toW)) {
     // "Choose target creature or planeswalker. … deals that much damage to that permanent" (Galvanic Discharge): its own target
     const kinds = aimKindsOf('target ' + (/^choose target ([a-z ]+?)(?:\.| you control| an opponent controls|$)/.exec(bw || own) || [, 'creature'])[1]) || { creature: true };

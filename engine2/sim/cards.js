@@ -653,6 +653,21 @@ function payWhenBranch(def) {
     });
   }
 }
+// T326: "…deals 4 damage to that creature and 4 damage to that creature's controller" filed as ONE damage effect (Kamahl's
+// Sledge's threshold sentence): two effects, as Assembled Alphas' data has them (read/damage.js T148: the second is the
+// controller of the first one's creature); before, the controller's half was dropped unseen
+function splitCtlDamage(list) {
+  if (!Array.isArray(list)) return list;
+  const out = [];
+  list.forEach((e, i) => {
+    if (e && Array.isArray(e.sub)) e.sub = splitCtlDamage(e.sub);
+    const m = e && e.op === 'damage' && !(list[i + 1] && list[i + 1].op === 'damage') && /^(.*?\bdeals? (\d+|x) damage to (?:that creature|it)) and (\d+|x) damage to (that creature's controller|its controller)\.?$/i.exec(String(e.text || '').trim());
+    if (!m) { out.push(e); return; }
+    const n2 = /^\d+$/.test(m[3]) ? { kind: 'fixed', value: +m[3] } : e.n;
+    out.push(Object.assign({}, e, { text: m[1], target: undefined }), { op: 'damage', n: n2, target: { who: 'controller' }, text: 'and ' + m[3] + ' damage to ' + m[4] });
+  });
+  return out;
+}
 // T194: "Attacking tokens you control have flying." (Starry-Eyed Skyrider) filed with the whole subject as the grant's condition
 // ("attacking tokens you control", which filter.condition cannot answer): the condition is the object's state "Attacking", as
 // Elderfang Venom's data has it (Game#_chars asks it of each object; the subject's other words are the static's filter)
@@ -670,6 +685,7 @@ function castOptions(def, entry) {
   enterChoiceBranch(def);
   mayHaveYouDrawBranch(def);
   payWhenBranch(def);
+  for (const a of def.abilities || []) if (a && Array.isArray(a.effects)) a.effects = splitCtlDamage(a.effects);
   // T187: "As an additional cost to cast this spell, you may sacrifice one or more creatures. When you do, copy this spell for each
   // creature sacrificed this way." (Plumb the Forbidden): the copies are the cost line's own (read/cost.js sac_any copyEach,
   // Game#cast), so the reflexive branch the data files among the spell's effects is dropped, never run as it resolves
