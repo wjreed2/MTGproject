@@ -174,13 +174,15 @@ function classify(e, rd, w0, at, a, def) {
   // the effect's words, the return of the source itself in the ability's): a delayed trigger (603.7) for this object
   { const nm = lc(String((def && def.name) || '').split(' // ')[0]).trim();
     const self = x => (nm.length >= 3 ? x.split(nm).join('~') : x);
-    const SELF = /^return (?:this (?:creature|artifact|enchantment|permanent)|~) to its owner'?s hand at (end of combat|the beginning of the next end step)$/;
+    // (T326: "Return this land to its owner's hand at the beginning of the next cleanup step" (Thawing Glaciers): 'cleanup',
+    // the turn's cleanup step (514.3a: its trigger is put on the stack there), not the end step)
+    const SELF = /^return (?:this (?:creature|artifact|enchantment|permanent|land)|~) to its owner'?s hand at (end of combat|the beginning of the next (?:end|cleanup) step)$/;
     let sm = SELF.exec(self(w));
-    if (!sm && !cond && /^at (?:end of combat|the beginning of the next end step)$/.test(rd.own || '') && f.or_self && e.zone_to === 'hand') {
-      const m2 = /\breturn (?:this (?:creature|artifact|enchantment|permanent)|~) to its owner'?s hand at (end of combat|the beginning of the next end step)\b/.exec(self(at));
+    if (!sm && !cond && /^at (?:end of combat|the beginning of the next (?:end|cleanup) step)$/.test(rd.own || '') && f.or_self && e.zone_to === 'hand') {
+      const m2 = /\breturn (?:this (?:creature|artifact|enchantment|permanent|land)|~) to its owner'?s hand at (end of combat|the beginning of the next (?:end|cleanup) step)\b/.exec(self(at));
       if (m2 && 'at ' + m2[1] === rd.own) sm = m2;
     }
-    if (sm) return set('later', { when: /combat/.test(sm[1]) ? 'combat' : 'end', of: 'self', condRead: false, anaphor: null, plural: false });
+    if (sm) return set('later', { when: /combat/.test(sm[1]) ? 'combat' : /cleanup/.test(sm[1]) ? 'cleanup' : 'end', of: 'self', condRead: !!cond && cond.replace(/^at /, '') === sm[1], anaphor: null, plural: false });   // (the data's condition, when it is that time: read here)
   }
   let lead = null;
   { const t = /^at (end of combat|the beginning of (?:the|your) next end step), (?=(?:you may )?return\b)/.exec(w); if (t && !cond) { lead = t[1]; w = w.slice(t[0].length); } }

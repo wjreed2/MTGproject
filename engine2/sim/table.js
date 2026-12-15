@@ -248,6 +248,7 @@ class Table {
   /** The cleanup step: damage and "until end of turn" effects wear off everywhere (a copy until end of turn: Cursed Mirror). */
   cleanup() {
     for (const v of this.games) if (v.sacLateFlash) v.sacLateFlash();      // Necromancy cast at instant speed (Game#noteFlashCast)
+    for (const v of this.games) if (v.atCleanup && v.atCleanup.length) { v.runAt(v.atCleanup); v.flush(); }   // T326: "at the beginning of the next cleanup step" (Thawing Glaciers; 514.3a)
     for (const v of this.games) { for (const o of v.bf) { if (!(!o.neutered && !o.faceDown && RS.rdr(o.def).keepsDamage)) o.damage = 0; v.expireMods(o, m => m.until === 'eot'); } v.dirty(); }
     if (this.games[0]) require('./copy-fx').endTurn(this.games[0]);        // T234: copies until end of turn (707.2 with a duration)
     if (this.games[0]) require('./layers').endTurn(this.games[0]);        // "until end of turn" changes of type, colour and base size (514.2)

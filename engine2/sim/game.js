@@ -9966,6 +9966,7 @@ class Game {
     if (!this.over) {
       this.cleanupHand();
       this.sacLateFlash();
+      if (this.atCleanup && this.atCleanup.length) { this.runAt(this.atCleanup); this.flush(); }   // T326: "at the beginning of the next cleanup step" (514.3a)
       for (const o of this.bf) { if (!keepsDamage(o)) o.damage = 0; this.expireMods(o, m => m.until === 'eot'); }
       require('./copy-fx').endTurn(this);                         // T234: a copy until end of turn (Cursed Mirror; 707.2 with a duration)
       LAY.endTurn(this);                                           // "until end of turn" shapes end with the turn (514.2)

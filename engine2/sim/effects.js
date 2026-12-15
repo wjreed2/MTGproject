@@ -433,7 +433,7 @@ function hexFromOf(h, x) {
  * 'yourUpkeep' (this player's own next upkeep), 'combat' (end of this combat).
  */
 function later(g, ctx, when, fn) {
-  const src = (ctx && ctx.src) || null, text = when === 'combat' ? 'At end of combat' : when === 'upkeep' ? 'At the beginning of the next upkeep' : when === 'yourUpkeep' ? 'At the beginning of your next upkeep' : when === 'yourEnd' ? 'At the beginning of your next end step' : 'At the beginning of the next end step';
+  const src = (ctx && ctx.src) || null, text = when === 'combat' ? 'At end of combat' : when === 'upkeep' ? 'At the beginning of the next upkeep' : when === 'yourUpkeep' ? 'At the beginning of your next upkeep' : when === 'yourEnd' ? 'At the beginning of your next end step' : when === 'cleanup' ? 'At the beginning of the next cleanup step' : 'At the beginning of the next end step';
   const f = g.delayed(fn, src, text);
   // "at end of combat": this combat's, whoever is attacking (a blocker's trigger is the defending player's; the combat is the active player's)
   const cg = g.combat ? g : (g.table && g.table.active && g.table.active.combat ? g.table.active : null);
@@ -441,6 +441,7 @@ function later(g, ctx, when, fn) {
   else if (when === 'upkeep') (g.table ? g.table.nextUpkeep : (g.atUpkeep = g.atUpkeep || [])).push(f);
   else if (when === 'yourUpkeep') (g.atUpkeep = g.atUpkeep || []).push(f);                 // "your next upkeep": this player's own (Game upkeep)
   else if (when === 'yourEnd') g.endStep.push(f);                                           // T80: "your next end step": this player's own, not the turn's (made on another player's turn it waits for yours)
+  else if (when === 'cleanup') { const A = (g.table && g.table.active) || g; (A.atCleanup = A.atCleanup || []).push(f); }   // T326 (Thawing Glaciers): this turn's cleanup step (Table#cleanup / Game#yourTurn)
   else ((g.table && g.table.active) || g).endStep.push(f);
 }
 /** What a delayed trigger keeps of the effect that made it (the cards it exiled, what it made, X …): not its targets or flow. */

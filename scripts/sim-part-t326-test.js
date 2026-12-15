@@ -5421,5 +5421,16 @@ for (const gy of [25, 5]) row('Nightmares and Daydreams chapter IV with ' + gy +
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Thawing Glaciers: fetch a basic land tapped; it is still there in the end step, back in hand at the cleanup step', () => {
+  const H = mk({ me: ['Thawing Glaciers'], op: [], op2: [] }, { ai: true, cards });
+  const tg = H.put('me:Thawing Glaciers'); tg.tapped = false; H.put('me:Swamp'); H.settle(); const g = H.G('me');
+  let atEnd = null; const em = g.emit; g.emit = function (ev, ...r) { if (ev === 'end_step') atEnd = tg.zone; return em.call(this, ev, ...r); };
+  H.turn('me', { main1: () => { H.activate('me:Thawing Glaciers', 0); } });
+  check('a basic land fetched, tapped', g.bf.some(o => o.def.name === 'Forest' && o.tapped), g.bf.map(o => o.def.name));
+  check('on the battlefield in the end step', atEnd === 'battlefield', atEnd);
+  check('in hand after the turn', tg.zone === 'hand', tg.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
