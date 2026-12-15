@@ -142,7 +142,7 @@ function parse(def) {
   } }
   // "As this creature enters, choose a player / an opponent" (Stuffy Doll, Sawhorn Nemesis, The Lord of Pain, Saskia): the player
   // its damage goes to ("the chosen player"); Game#_entered asks for it (pilot.chooseDamagedPlayer)
-  { const m = /\bas (?:this|~|[a-z ,'-]+?) enters(?: the battlefield)?, choose (a player|an opponent)\b/.exec(lc(def.text || '')); if (m) def.choosePlayer = m[1] === 'a player' ? 'any' : 'opp'; }
+  { const m = /\bas (?:this|~|[a-z ,'-]+?) enters(?: the battlefield)?, (?:secretly )?choose (a player|an opponent)\b/.exec(lc(def.text || ''));   /* (T344: secretly, Guardian Archon) */ if (m) def.choosePlayer = m[1] === 'a player' ? 'any' : 'opp'; }
   // "This creature has protection from the chosen player" (True-Name Nemesis): the data files it with the choice, as a
   // replacement; it is a static of the permanent (read/grant_keyword.js protChosenPlayer, Game#chars)
   if (def.choosePlayer && def.replacements && def.statics) for (const r of def.replacements.slice()) {

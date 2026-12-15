@@ -626,7 +626,7 @@ function makeHumanPilot(D) {
       if (seats.length <= 1) return seats[0] || null;
       const keyOf = s => 'player:' + (s === g ? g.seat : s.game.seat), dflt = ai.chooseDamagedPlayer(g, seats, obj, c) || seats[0];
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, options: seats.map(s => (s === g ? { key: keyOf(s), kind: 'player', seat: g.seat, name: g.name, life: g.you.life } : { key: keyOf(s), kind: 'player', seat: s.game.seat, name: s.game.name, life: s.game.you.life })), default: { choose: [keyOf(dflt)] },
-        text: `${obj.def.name}: choose a player` }, a => { const k = a && [].concat(a.choose || [])[0]; return seats.find(s => keyOf(s) === k) || dflt; });
+        text: `${obj.def.name}: ${c && c.secret ? 'secretly choose an opponent (hidden from the other players until you reveal it)' : 'choose a player'}` }, a => { const k = a && [].concat(a.choose || [])[0]; return seats.find(s => keyOf(s) === k) || dflt; });
     },
     /** P25c: the target Equipment / Auras to attach (one, up to one, or any number). */
     chooseWearers(g, cands, n, info) {
@@ -1465,7 +1465,7 @@ function makeHumanPilot(D) {
       if (not) { const i = types.indexOf(not); if (i >= 0) types.splice(i, 1); }
       if (c && c.opts) { const keep = types.filter(t => c.opts.includes(t)); types.length = 0; types.push(...keep); }
       const cap = t => t.replace(/(^|[ -])([a-z])/g, (m, a, b) => a + b.toUpperCase());
-      const i = D.pickOne({ card: obj, text: `${obj.def.name}: choose a creature type`, options: types.map(cap), dflt: Math.max(0, types.indexOf(dflt)) });
+      const i = D.pickOne({ card: obj, text: `${obj.def.name}: ${c && c.secret ? 'secretly ' : ''}choose a creature type`, options: types.map(cap), dflt: Math.max(0, types.indexOf(dflt)) });
       return types[i] || dflt;
     },
     /**

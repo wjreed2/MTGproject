@@ -619,7 +619,7 @@ function matches(g, f, obj, src, ref, opts) {
     if (src && (lc(f.text) === lc(src.def.name) || lc(f.text) === lc(src.def.name).split(',')[0])) return obj === src;
     // T287: a quality word the source's own reminder defines ("Equip worthy" — "(A creature is worthy if it's …)")
     if (src && /^[a-z]+$/.test(lc(f.text).trim())) { const K = require('./read/keyword'), dq = K.definedQuality(src.def, lc(f.text).trim()); if (dq) return K.definedFits(g, dq, obj); }
-    const t = f.rdq || interpretText(f.text);   // P34: read once at load (read/filter.js parse)
+    const t = f.rdq || interpretText(f.textHead || f.text);   // P34: read once at load (read/filter.js parse; T344: textHead, the words before a resolution "if" ifTail split off)
     if (t.words.length) {
       const subs = t.words.map(w => subWord(g, w));
       if (subs.some(x => !x)) { if (src) g.skip(src.def.frontName || src.def.name, 'filter: ' + f.text); return false; }   // with no source the card being tested would get the blame
@@ -1907,6 +1907,12 @@ function evalRd(g, rd, ctx, src) {
       if (!ag || !ag.combat || !ag.attackPlan) return undefined;
       return !(ag.combat.declared || []).some(o => { const p = ag.attackPlan.get(o); return !!p && p.game === g; });
     }
+    // T344 (Stalking Leonin, Emissary of Grudges): the one object the effect is about is controlled by its source's chosen player
+    case 'it_chosen_ctl': { const o = itStack(g, ctx, src), P = src && src.chosenPlayer, pg = P && (P.game || P); if (!o || !pg) return false; return ctlOf(g, o) === pg; }   // (no object, or nobody chosen: it can't be so)
+    // T344 (Emissary of Grudges): that spell or ability targets this player or a permanent this player controls
+    case 'it_targets_you': { const o = itStack(g, ctx, src); if (!o) return false; const ts = stackTargets(o); return ts.some(x => x === g || (x && x.game === g) || (x && x.self && (o.g || g) === g) || (x && x.def && x.zone === 'battlefield' && (x.home || g) === g)); }
+    // T344 (A Killer Among Us): the target has the creature type its source chose (a changeling: every type)
+    case 'it_chosen_type': { const o = itOf(g, ctx, src), t = src && src.chosenType; if (!o || o === src || !t) return false; return hasSub(o.home || g, o, t) || !!(o.def.keywords && o.def.keywords.has('changeling')); }
     case 'chosen_didnt_attack': { const p = ctx && ctx.chosenOpp; if (!p || !p.game) return undefined; return !g.attackedMeLast(p); }   // T16 (Faramir)
     case 'spent_from': {   // T16 (read/branch.js): the spell, the event's (a cast trigger) or this one
       const sp = (ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.spentKinds) ? ctx.evt.obj : ctx && ctx.src; if (!sp || !Array.isArray(sp.spentKinds)) return undefined;
@@ -2458,6 +2464,20 @@ function evalRd(g, rd, ctx, src) {
  *  object this ability targeted, the trigger's event object, the object a static covers; last the source itself. */
 /** T83: "the exiled card": the card this ability exiled (ctx.exiled, its last), else the object it is about. */
 function exiledOf(ctx) { const x = ctx && ((ctx.exiled && ctx.exiled.length && ctx.exiled) || ctx.exiledWay); return x && x.length ? x[x.length - 1] : (ctx && ctx.last && ctx.last[0] && ctx.last[0].zone === 'exile' ? ctx.last[0] : null); }
+/** T344: the controller (a seat) of an object or of a stack item ({ g, obj | src }). */
+function ctlOf(g, o) { return o && o.g && (o.obj || o.src) && !o.def ? o.g : (o && o.home) || g; }
+/** T344: the one object or stack item (a target spell or ability) the effect is about. */
+function itStack(g, ctx, src) {
+  if (ctx && ctx.picked) { const os = [...new Set([...ctx.picked.values()].flat().filter(o => o && (o.def || (o.g && (o.obj || o.src)))))]; if (os.length === 1) return os[0]; }
+  const o = itOf(g, ctx, src); return o === src ? null : o;
+}
+/** T344: what a stack item targets: its players (seats or { self } / { opp } entries) and objects, as it was announced. */
+function stackTargets(it) {
+  const out = [], ctx = it && it.ctx;
+  if (ctx && ctx.picked) for (const v of ctx.picked.values()) for (const x of [].concat(v || [])) out.push(x && x.opp ? x.opp.game : x && x.self ? (it.g || null) : x);
+  if (ctx && ctx.tpPick) for (const v of ctx.tpPick.values()) out.push(v && v.opp ? v.opp.game : v && v.self ? it.g : v);
+  return out.filter(Boolean);
+}
 function itOf(g, ctx, src) {
   if (ctx && ctx.last && ctx.last[0] && ctx.last[0].def) return ctx.last[0];
   if (ctx && ctx.picked) { const os = [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))]; if (os.length === 1) return os[0]; }
