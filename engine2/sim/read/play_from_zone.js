@@ -66,7 +66,10 @@ const ANY_MANA = /mana of any type|as though it were mana of any colou?r|as thou
 // How long a permission lasts, from its words.
 function durOf(w, at, e) {
   const t = w + ' ' + at;
-  if (/until end of combat on your next turn/.test(t)) return null;   // T80: Brazen Cannonade: no such duration modelled (callers leave it unread)
+  // T326 (Brazen Cannonade: "Until end of combat on your next turn, you may play that card."): through your next turn's combat
+  // (effects.js grant: playableUntil your next turn, playCombatEnd; Game#exilePlayable)
+  if (/until end of combat on your next turn/.test(w)) return 'next_combat';
+  if (/until end of combat on your next turn/.test(t)) return null;
   if (/for as long as (?:it|they|that card|those cards|each one|the exiled cards?) remains? exiled|while (?:it'?s|they'?re|each one is) exiled|for as long as that card remains exiled/.test(w)) return 'exiled';
   if (/until the end of your next turn|until end of your next turn/.test(w)) return 'next_turn';
   if (/until your next end step/.test(w)) return 'next_end_step';

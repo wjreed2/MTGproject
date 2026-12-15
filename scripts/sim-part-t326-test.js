@@ -5750,5 +5750,19 @@ for (const ai of [true, false]) row(`Olivia, Mobilized for War (${ai ? 'AI' : 'p
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Brazen Cannonade: raid exiles the top card after combat; playable through my next turn's combat, not after it", () => {
+  const H = mk({ me: ['Brazen Cannonade', 'Gray Ogre', 'Divination'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Brazen Cannonade'); const go = H.put('me:Gray Ogre'); go.sick = false; go.summonSick = false;
+  const d = H.put('me:Divination', 'library'); const L = g.you.library; L.splice(L.indexOf(d), 1); L.splice(1, 0, d); H.settle();
+  const seen = {};
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']], main2: () => { seen.m2 = d.zone === 'exile' && g.exilePlayable(d); } });
+  H.turn('op', {}); H.turn('op2', {});
+  H.turn('me', { main1: () => { seen.next1 = d.zone === 'exile' && g.exilePlayable(d); }, main2: () => { seen.next2 = d.zone === 'exile' && g.exilePlayable(d); } });
+  check('exiled and playable in that postcombat main', seen.m2 === true, seen);
+  check("playable in my next turn's first main phase", seen.next1 === true, seen);
+  check("not after that turn's combat", seen.next2 === false && d.zone === 'exile', [seen, d.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

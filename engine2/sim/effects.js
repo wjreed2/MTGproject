@@ -11467,14 +11467,15 @@ function bidOp(g, ctx) {
   ctx.bids = { by, high, low };
   return true;
 }   // P45: reveal / look_at wordings read once (e.rd)
-const DUR_WORDS = { turn: 'this turn', next_turn: 'until the end of your next turn', exiled: 'for as long as it remains exiled', next_end_step: 'until your next end step', next_upkeep: 'until your next upkeep' };
+const DUR_WORDS = { turn: 'this turn', next_turn: 'until the end of your next turn', next_combat: 'until end of combat on your next turn', exiled: 'for as long as it remains exiled', next_end_step: 'until your next end step', next_upkeep: 'until your next upkeep' };
 /** A permission to play `o` from exile (Game#exilePlayable reads it): how long, with what mana, and what ends it. */
 function grant(g, o, rd, ctx, grp) {
   const T = g.table, mine = !T || T.active === g;
   const seq = g.turnSeq || 0;
-  o.playableUntil = rd.dur === 'exiled' ? Infinity : rd.dur === 'until_next_turn' ? seq : rd.dur === 'next_turn' ? seq + 1 : rd.dur === 'next_end_step' ? (mine ? seq : seq + 1) : rd.dur === 'next_upkeep' ? seq + 0.5 : seq;
+  o.playableUntil = rd.dur === 'exiled' ? Infinity : rd.dur === 'until_next_turn' ? seq : rd.dur === 'next_turn' || rd.dur === 'next_combat' ? seq + 1 : rd.dur === 'next_end_step' ? (mine ? seq : seq + 1) : rd.dur === 'next_upkeep' ? seq + 0.5 : seq;
   playTurn(g, o);
   if (rd.dur === 'until_next_turn') o.playTurn = null;              // P15e: through the other players' turns, until your next turn
+  o.playCombatEnd = rd.dur === 'next_combat' ? seq + 1 : null;      // T326 (Brazen Cannonade): ends with the combat of your next turn (Game#exilePlayable)
   o.playGroup = grp || null;
   if (rd.anyMana) o.anyMana = true;
   o.playFree = !!rd.free;
