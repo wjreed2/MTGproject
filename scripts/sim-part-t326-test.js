@@ -3891,5 +3891,18 @@ row("on op's Hill Giant: the caster becomes the monarch and takes it; op2 takes 
   check('no other gaps', H.skips().filter(x => !/static gain_control: The monarch controls enchanted creature/.test(x)).length === 0, H.skips());
 });
 
+console.log('Day of the Moon: Saga, I, II, III — choose a creature card name, then goad all creatures with a name chosen for this enchantment');
+for (const ai of [true, false]) row(`chapter I names Hill Giant (op's two are goaded); chapter II names Gray Ogre: Ogre goaded too (${ai ? 'AI' : 'person'})`, () => {
+  const H = mk({ me: ['Day of the Moon'], op: ['Hill Giant x2', 'Gray Ogre'], op2: [] }, { ai, cards });
+  const g = H.G('me'), op = H.G('op');
+  const hg1 = H.put('op:Hill Giant'), hg2 = H.put('op:Hill Giant'), og = H.put('op:Gray Ogre');
+  if (ai) { let k = 0; g.pilot.chooseCardName = () => ['Hill Giant', 'Gray Ogre'][k++]; } else H.ans.card_name = { seq: ['Hill Giant', 'Gray Ogre'] };
+  const dm = H.cast('me:Day of the Moon'); H.settle();
+  check('chapter I: both Hill Giants goaded, the Ogre not', !!hg1.goad && !!hg2.goad && !og.goad, [!!hg1.goad, !!hg2.goad, !!og.goad, dm && dm.namesChosen]);
+  g.addCounter(dm, 'lore', 1); H.settle();
+  check('chapter II: Hill Giant and Gray Ogre named; the Ogre goaded now', dm.namesChosen && dm.namesChosen.join() === 'Hill Giant,Gray Ogre' && !!og.goad, [dm.namesChosen, !!og.goad]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

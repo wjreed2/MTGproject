@@ -8001,6 +8001,13 @@ const OPS = {
         const f = Object.assign({}, (e.target && e.target.object) || {}, { controller: null, text: null, all: null });
         hit = [].concat(ctx.last || []).concat(all().filter(o => o.isToken && o.enteredTurn === g.turn && !o.goad && F.matches(g, f, o, ctx.src))).filter(o => isCr(o) && o.isToken && g.isForeign(o));
       }
+      else if (rd.form === 'named') {
+        // (the name is the choose step's before it, ctx.chosenName: read/choose.js card_name; asked here only when none was)
+        const src = ctx.src, nm = ctx.chosenName || (src && g.pilot.chooseCardName ? g.pilot.chooseCardName(g, src, { kind: 'card_name', creature: true, against: true }, ctx) : null);
+        if (src && nm) { src.namesChosen = (src.namesChosen || []).concat(nm); if (!ctx.chosenName) g.note(`    ${g.name} chooses ${nm}`); }
+        const names = (src && src.namesChosen) || [];
+        hit = all().filter(o => names.includes(o.def.name));
+      }
       else if (rd.form === 'all') {
         const who = rd.whose === 'that_player' ? thatP() : rd.whose === 'target_player' ? (g.thatOpp && g.thatOpp.game) || thatP() : null;
         hit = all().filter(o => (o.home || g) !== g && whoseOk(o, who) && (!rd.suspected || o.suspected));
