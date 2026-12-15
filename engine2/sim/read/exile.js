@@ -157,6 +157,9 @@ function classify(e, rd, w, at, def, a) {
   // another part's reader does this clause with its own effect (Suplex's "if that creature would die this turn, exile it
   // instead": read/damage.js dieExile)
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // T344 (Opposition Agent): "While an opponent is searching their library, they exile each card they find": the card's search rule
+  // (read/gain_control.js searchAgent, effects.js search_library)
+  if (/^while an opponent is searching their library, they exile each card they find$/.test(w) && require('./gain_control').searchAgent(def)) return set('by', { by: 'search_agent' });
   // T134: "Target opponent reveals their hand. You choose a nonland card from that player's graveyard or hand and exile it"
   // (Never Happened, Psychic Intrusion, Covetous Urge), "… You choose a nonland card from it or a card from their graveyard.
   // Exile that card" (Agonizing Remorse): one card, chosen by this ability's controller among that player's hand (nonland)

@@ -1489,6 +1489,8 @@ function quantity0(g, n, ctx, dflt) {
   // "+1/+1 for each +1/+1 counter on this Aura" (Nyxborn Hydra): the static's own source, an Aura or permanent.
   // "…for each corpse counter on this artifact" (Crowded Crypt, sacrificed as the cost): the last known counters (608.2h).
   { const fc = /^(?:[+-]\d+\/[+-]\d+ )?for each ([a-z+/0-9-]+) counter on this (aura|permanent|artifact|creature|enchantment|land|vehicle|equipment)$/.exec(f.trim()); if (fc && src) { const on = (ctx && ctx.staticSrc) || src; const cs = on.zone === 'battlefield' ? on.counters : (on.counters || on.lastCounters); return ((cs || {})[fc[1]]) || 0; } }
+  // T344 (Wheel of Misfortune): "damage equal to the highest number": of the secret bid just revealed (effects.js bidOp)
+  { const bm = /^the (highest|lowest) number$/.exec(f.trim()); if (bm) { const B = ctx && ctx.bids; return B ? B[bm[1] === 'highest' ? 'high' : 'low'] : null; } }
   if (/cards? in your hand/.test(f)) return g.you.hand.length;
   { const hm = /^half the number of ([a-z]+?)s? you control, rounded (down|up)$/.exec(f.trim()); if (hm) { const w = hm[1], k = g.bf.filter(o => o.def.subLc.includes(w) || (w === 'creature' && g.isCreature(o)) || o.def.types.has(w)).length; return hm[2] === 'down' ? Math.floor(k / 2) : Math.ceil(k / 2); } }
   if (/^(?:draw a card )?for each opponent who controls fewer creatures than you$/.test(f.trim())) { const mine = g.bf.filter(o => g.isCreature(o)).length; return g.table ? g.livingOpps().filter(p => p.game && p.game.bf.filter(o => p.game.isCreature(o)).length < mine).length : 0; }
@@ -1930,7 +1932,9 @@ function evalRd(g, rd, ctx, src) {
     case 'it_targets_you': { const o = itStack(g, ctx, src); if (!o) return false; const ts = stackTargets(o); return ts.some(x => x === g || (x && x.game === g) || (x && x.self && (o.g || g) === g) || (x && x.def && x.zone === 'battlefield' && (x.home || g) === g)); }
     // T344 (A Killer Among Us): the target has the creature type its source chose (a changeling: every type)
     case 'it_chosen_type': { const o = itOf(g, ctx, src), t = src && src.chosenType; if (!o || o === src || !t) return false; return hasSub(o.home || g, o, t) || !!(o.def.keywords && o.def.keywords.has('changeling')); }
-    case 'chose_each': return true;   // T344: effects.js branch loops it per player who chose (ctx.votes)
+    case 'chose_each': case 'vote_each': return true;
+    case 'sac_commander': { const o = ctx && (ctx.sacrificed || (ctx.sacrificedAll || [])[0]); return !!(o && (o.isCommander || (o.stolen && o.stolen.card && o.stolen.card.isCommander))); }   // T344 (Tevesh Szat: none sacrificed: false)   // T344: effects.js branch loops it per player who chose (ctx.votes)
+    case 'chose_all': { const by = ctx && ctx.votes && ctx.votes.byVoter; return !!(by && by.length && by.every(x => x.vote === rd.opt)); }   // T344 (no round: false)
     case 'chosen_didnt_attack': { const p = ctx && ctx.chosenOpp; if (!p || !p.game) return undefined; return !g.attackedMeLast(p); }   // T16 (Faramir)
     case 'spent_from': {   // T16 (read/branch.js): the spell, the event's (a cast trigger) or this one
       const sp = (ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.spentKinds) ? ctx.evt.obj : ctx && ctx.src; if (!sp || !Array.isArray(sp.spentKinds)) return undefined;
