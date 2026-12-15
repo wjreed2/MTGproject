@@ -7,6 +7,8 @@
 //                     made: the player's next turn)
 //          'static'   a permanent's rule: "skip your draw step" (rd.who 'you'), "players skip their untap steps" (rd.who 'all')
 //          'extra_upkeep'  "that player gets an additional upkeep step after this step" (Paradox Haze, filed here)
+//          'end_combat' "end the combat phase" (T326, Mandate of Peace): attackers and blockers removed, the stack exiled, on to
+//                     the second main phase (Game#_endTheCombat)
 //          'end_turn' "end the turn" (723, T68): Sundial of the Infinite, Time Stop, Ultima ("if it's your turn, end the turn":
 //                     the branch holds the condition). Table#run ends the turn once the spell or ability has resolved.
 //   step   'untap' | 'upkeep' | 'draw' | 'combat' (the next combat phase) | 'all_combat' (every combat phase of the next turn)
@@ -32,6 +34,7 @@ function readWords(s, kind, e) {
   }
   // a replacement (614.10): "if a player / an opponent would begin an extra turn, that player skips that turn instead"
   if ((m = /^if (a player|an opponent) would begin an extra turn, that player skips that turn instead$/.exec(s))) return { form: 'skip_extra', who: m[1] === 'a player' ? 'all' : 'opp' };
+  if (/^end the combat phase$/.test(s)) return { form: 'end_combat' };   // T326 (Mandate of Peace): Table#run ends it after this resolves (Game#_endTheCombat)
   if ((m = /^(if it'?s your turn, )?end the turn$/.exec(s))) return m[1] ? { form: 'end_turn', yourTurn: true } : { form: 'end_turn' };   // (the condition: a branch, read again by the handler)
   if (/^skip the untap step of that turn$/.test(s)) return { form: 'next', who: 'you', step: 'untap', n: 1 };
   if ((m = /^(?:(.*?) )?skips? (?:their|your) next (?:(two|three|four|five|\d+) )?(untap step|upkeep|draw step|combat phase|turn)s?( this turn)?$/.exec(s))) {

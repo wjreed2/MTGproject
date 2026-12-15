@@ -939,6 +939,12 @@ class Table {
           // no Game#yourTurn running (a cast outside the turn loop, as part tests do): end it here, nothing to unwind
           (this.active || r.by)._endTheTurn(err); break;
         }
+        // T326 "End the combat phase" (OPS.skip_step 'end_combat'): out of the combat phase (Game#_turnSteps catches it)
+        if (this.endCombatReq && !this.resolveOpen) {
+          const r = this.endCombatReq; this.endCombatReq = null; const err = Object.assign(new Error('end the combat phase'), { endCombat: r, item });
+          if (this.inTurn && this.active && this.active.combat) throw err;
+          (this.active || r.by)._endTheCombat(err); break;
+        }
         if (!this.resolveOpen && this.sbaWanted) { this.sbaWanted = false; for (const h of this.games) if (!h.eliminated) { h.dirty(); h.sba(); } this.settle(); }
         this.holder = null;                                  // the active player gets priority next
       }

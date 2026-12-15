@@ -9857,6 +9857,22 @@ class Game {
     this.note(`    the turn ends${err.endTurn && err.endTurn.by ? ' (' + err.endTurn.by.name + ')' : ''}: the stack is exiled`);
     this._phase('end');
   }
+  /**
+   * T326 "End the combat phase." (Mandate of Peace): every object on the stack is exiled (the one that ended it too), all
+   * attackers and blockers are removed from combat, and the turn goes on to its second main phase (the end of combat step is
+   * not played: no "at end of combat" trigger).
+   */
+  _endTheCombat(err) {
+    const T = this.table, it = err.item;
+    if (T) {
+      const items = T.stack.slice(); if (it && !items.includes(it)) items.push(it);
+      T.stack.length = 0; T.holder = null; T.fights = null;
+      for (const x of items) if (x.kind === 'spell' && !x.copy && x.obj && x.obj.zone === 'stack') x.g.move(x.obj, 'exile');
+    }
+    for (const h of (T ? T.games : [this])) { for (const o of h.bf) { o.attacking = false; if (o.blocking) o.blocking = null; if (o.blockingAtts) o.blockingAtts = null; } h.combat = null; h.dirty(); }
+    this.note(`    the combat phase ends${err.endCombat && err.endCombat.by ? ' (' + err.endCombat.by.name + ')' : ''}: the stack is exiled`);
+    if (T) for (const h of T.games) if (!h.eliminated) h.sba();
+  }
   _turnSteps(extra) {
     this.turnSeq = (this.turnSeq || 0) + 1; this.turnKey = 'y' + this.turnSeq; this.extraTurnNow = !!extra;
     this.turnDamage = 0; this.turnCasts = 0; this.turnMana = 0;
@@ -9910,7 +9926,7 @@ class Game {
     let ci = 0, n = 0;
     while (this.phaseQ.length && !this.over && n++ < 30) {
       const ph = this.phaseQ.shift();
-      if (ph === 'combat') { if (ci >= 8) continue; if (this.skipsCombat()) { this.note('combat phase skipped'); continue; } this.combatPhase(ci++); }
+      if (ph === 'combat') { if (ci >= 8) continue; if (this.skipsCombat()) { this.note('combat phase skipped'); continue; } try { this.combatPhase(ci++); } catch (err) { if (!err || !err.endCombat) throw err; this._endTheCombat(err); } }
       else if (ph === 'beginning') this.beginningPhase();                         // T15: Sphinx of the Second Sun (500.8)
       else if (ph === 'upkeep') { this._phase('upkeep'); this.note('additional upkeep step'); this.emit('upkeep'); this._upkeepTriggers(); this.flush(); }   // Obeka (500.8)
       else { this._phase('main2'); if (ph === 'main2') this.runAtMain(true); this.emit('postcombat_main', { mainNth: (this._mainNth = (this._mainNth || 1) + 1) }); this.flush(); this.pilot.mainPhase(this); this.flush(); }

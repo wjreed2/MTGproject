@@ -7969,6 +7969,15 @@ const OPS = {
     // "End the turn" (723.1, T68): asked for here, done by Table#run once this spell or ability has finished resolving (the
     // rest of it still happens: Glorious End's delayed trigger); the spell itself is exiled (723.1a). Without a table there is
     // no stack to end it from: a gap.
+    // T326: "End the combat phase." (Mandate of Peace): asked for here, done by Table#run once this has resolved
+    if (rd.form === 'end_combat') {
+      if (ctx.announcing) return false;
+      if (!g.table) return skip(g, ctx, 'skip_step: end the combat phase (no table)');
+      const act = g.table.active; if (!act || !act.combat) return false;
+      g.table.endCombatReq = { by: g }; ctx.selfExile = true;
+      g.note('    ends the combat phase');
+      return true;
+    }
     if (rd.form === 'end_turn') {
       if (ctx.announcing) return false;
       if (!g.table) return skip(g, ctx, 'skip_step: end the turn (no table)');

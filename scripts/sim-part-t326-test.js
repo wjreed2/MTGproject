@@ -2962,5 +2962,26 @@ row('AI with 8 energy and no mana casts Craw Wurm in its main phase (pilot handC
   const i = pick(g, cw); check('handCast picks the energy cost', i && i.mode === 'granted', i && i.mode);
 });
 
+console.log('Mandate of Peace: cast only during combat; your opponents can\'t cast spells this turn; end the combat phase');
+row('op attacks with Brimaz; me responds to its attack trigger: the trigger is exiled, no combat damage, no token, Mandate exiled', () => {
+  const H = mk({ me: ['Mandate of Peace', 'Forest'], op: ['Brimaz, King of Oreskos', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); const bz = H.put('op:Brimaz, King of Oreskos'); bz.sick = false; H.settle();
+  const life0 = g.you.life;
+  H.respondWith('me', 'Mandate of Peace');
+  H.turn('op', { attack: [['op:Brimaz, King of Oreskos', 'me']] });
+  check('no combat damage to me', g.you.life === life0, [g.you.life, life0, H.log(/combat|Mandate|Brimaz/i, 8)]);
+  check('no Cat Soldier token', !og.bf.some(o => o.def.name === 'Cat Soldier'), og.bf.map(o => o.def.name));
+  check('Mandate of Peace exiled', g.you.exile.some(o => o.def.name === 'Mandate of Peace'), [g.you.exile.map(o => o.def.name), g.you.graveyard.map(o => o.def.name)]);
+  check('Brimaz no longer attacking', !bz.attacking);
+  check('the log says the combat phase ended', H.log(/the combat phase ends/, 1).length === 1, H.log(/combat/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('outside combat: Mandate of Peace cannot be cast', () => {
+  const H = mk({ me: ['Mandate of Peace', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const mp = g.you.library.find(o => o.def.name === 'Mandate of Peace'); g.move(mp, 'hand'); g.you.pool.push('W', 'W', 'W', 'W'); g.dirty();
+  check('not castable in main phase', !g.castable(mp, 'hand'));
+  g.you.pool.length = 0;
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
