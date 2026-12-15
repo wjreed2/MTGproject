@@ -977,6 +977,9 @@ function read(e, a, def, nested) {
     const self = '(?:this [a-z]+|~' + [nm, sh].filter(x => x.length >= 3).map(x => '|' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('') + ')';
     const RX = new RegExp('for as long as (?:you control ' + self + '|' + self + ' remains on the battlefield)$');
     if (RX.test(own)) { rd.whileSrc = true; if (e.condition && RX.test(lc(e.condition.text).trim().replace(/\.$/, ''))) rd.condRead = true; } }
+  // T326: the data's condition is the duration itself ("You may cast that card for as long as it remains exiled, and you may spend
+  // colorless mana …", Abstruse Appropriation): rd.dur 'exiled' holds it
+  if (rd.form === 'permit' && rd.dur === 'exiled' && e.condition && /^for as long as (?:it|that card|they|those cards) remains? exiled$/.test(lc(e.condition.text).trim().replace(/\.$/, ''))) rd.condRead = true;
   // a permanent's static ability never resolves: only a standing permission (rd.st) or another part's reading does anything
   if (isStatic && def && def.isPermanent && !['static', 'by', 'none'].includes(rd.form)) { rd.unread = 'standing permission: ' + (own || at).slice(0, 140); rd.form = 'unread'; }
   return rd;

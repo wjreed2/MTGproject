@@ -4745,5 +4745,17 @@ row('\u22122 then two Opts from hand: the first gains rebound (exiled), the seco
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Abstruse Appropriation: "Exile target nonland permanent. You may cast that card for as long as it remains exiled, and you may spend colorless mana as though it were mana of any color to cast that spell."');
+row("op's Hill Giant exiled; I may cast it from exile, paid with {C}{C}{C}{C}; it enters under my control", () => {
+  const H = mk({ me: ['Abstruse Appropriation'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.cast('me:Abstruse Appropriation', { aim: hg, pool: '{2}{W}{B}' }); H.settle();
+  const o = g.you.exile.find(c => c.def.name === 'Hill Giant' || (c.stolen && c.stolen.card && c.stolen.card.def.name === 'Hill Giant'));
+  check('exiled, castable by me with any mana', hg.zone === 'exile' && !!o && g.exilePlayable(o) && !!o.anyMana, [hg.zone, !!o]);
+  H.cast('me:Hill Giant', { pool: '{C}{C}{C}{C}' }); H.settle();
+  check('Hill Giant on my battlefield', g.bf.some(x => x.def.name === 'Hill Giant'), g.bf.map(x => x.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
