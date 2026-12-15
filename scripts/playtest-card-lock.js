@@ -488,7 +488,10 @@ function sourceGaps(def) {
     // (P9c) a filter making as much as it costs is offered as an alternative (Game#sources `filter`): only less is dropped
     // (T235) Game#sources now offers a lossy filter too when its cost is mana with {T}, {Q} or nothing else: only other costs stay out
     const plainCost = !c.discard && !c.sacrifice && !c.life && !c.other && !c.remove_counter && !(c.tap && c.untap_symbol);
-    if (fixed && made > 0 && made < input && !plainCost) out.push({ part: 'words:add_mana', reason: 'mana ability Game#sources drops (makes ' + made + ', costs ' + input + '): ' + a.text });
+    // (T342) ...and one whose mana sets off its own "when you spend this mana" trigger (Sunken Palace: cards.js splitSpentRider files
+    // the trigger with trigger.spentFrom = this ability's text) is activated before a payment by Game#spentRiderFirst, not left out
+    const spentRider = ((def.triggers || []).some(r => r && r.a && r.a.trigger && r.a.trigger.spentFrom && r.a.trigger.spentFrom === a.text));
+    if (fixed && made > 0 && made < input && !plainCost && !spentRider) out.push({ part: 'words:add_mana', reason: 'mana ability Game#sources drops (makes ' + made + ', costs ' + input + '): ' + a.text });
   }
   // (b): the no-{T} ability with no cost paid on use (Game#manaExtra: other / remove_counter, which keep it usable while tapped)
   const noTap = a => !(a.cost && a.cost.tap) && !/^\{T\}/.test(String(a.text || '')) && !(a.cost && (a.cost.other || a.cost.remove_counter)) && a.activation_limit !== 'once_each_turn';

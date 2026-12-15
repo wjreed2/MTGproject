@@ -335,7 +335,9 @@ const SPD = ['Sunken Palace', 'Wind Drake', 'Gemstone Array', 'Opt', 'Hill Giant
   const d = me.deckRef.unique.find(x => x.name === 'Sunken Palace');
   const trs = (d.triggers || []).filter(r => r.a.trigger && r.a.trigger.spentFrom);
   check('reading: the rider is two triggers (cast a spell; activate an ability), each naming the {1}{U} ability; that ability\'s cost keeps "Exile seven cards from your graveyard"', trs.length === 2 && trs.map(r => r.a.trigger.event).sort().join() === 'activates_ability,cast_spell' && d.manaAbilities.some(r => r.a.cost && r.a.cost.other === 'Exile seven cards from your graveyard'), trs.map(r => r.a.trigger.event));
-  { const ug = require('./playtest-card-lock').useGaps(d).map(x => x.part); check('  the lock records no words:condition for it', !ug.includes('words:condition'), ug); }
+  { const ug = require('./playtest-card-lock').useGaps(d).map(x => x.part); check('  the lock records no words:condition for it', !ug.includes('words:condition'), ug);
+    check('  ...and no words:add_mana (its lossy ability is activated for its rider, Game#spentRiderFirst)', !ug.includes('words:add_mana'), ug);
+    check('  ...nor any other gap', ug.length === 0, ug); }
   const sp = palace(me, put); lands(me, 'Island', 5); const ngy = filler(me, 8);
   const osp = palace(g[1], put); lands(g[1], 'Island', 2); filler(g[1], 8);
   const wd = put(me, 'Wind Drake', 'hand');
