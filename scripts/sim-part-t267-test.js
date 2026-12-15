@@ -52,7 +52,8 @@ for (const seat of SEATS) {
     H.put(seat + ':Knight of New Alara'); for (const s of SEATS) H.put(s + ':Watchwolf');
     check(`${seat}: its Watchwolf (green-white) is 5/5`, pt(H, seat + ':Watchwolf') === '5/5', pt(H, seat + ':Watchwolf'));
     check(`${seat}: the Knight itself is 2/2`, pt(H, seat + ':Knight of New Alara') === '2/2', pt(H, seat + ':Knight of New Alara'));
-    for (const s of others(seat)) check(`${seat}: ${s}'s Watchwolf stays 3/3`, pt(H, s + ':Watchwolf') === '3/3', pt(H, s + ':Watchwolf')); }
+    for (const s of others(seat)) check(`${seat}: ${s}'s Watchwolf stays 3/3`, pt(H, s + ':Watchwolf') === '3/3', pt(H, s + ':Watchwolf'));
+    check(`${seat}: the audit records no formula gap for the Knight`, !H.skips().some(x => /formula/.test(x)), H.skips()); }
 
   console.log(`seat ${seat}: Exuberant Fuseling gets +1/+0 for each oil counter on it`);
   { const H = mk(deckFor(seat, ['Exuberant Fuseling'], ['Exuberant Fuseling']), { ai: true, cards });
