@@ -112,6 +112,9 @@ function classify(e, rd, w0, at, a, def) {
   { const m = /^(?:and )?(one|two|three) on (?:the )?(bottom|top) of your library,?$/.exec(w); if (m && /\b(?:look at|reveal) the top\b/.test(at)) return set('rest', { n: num(m[1]), pos: m[2], order: null }); }
   // T2: "At the beginning of each player's draw step, that player puts the cards in their hand on the bottom of their library
   // in any order" (Teferi's Puzzle Box): the hand of the step's player (the active player), who orders them (401.4)
+  // T326: "Whenever a spell or ability causes its controller to shuffle their library, that player puts a card from their hand on
+  // top of their library" (Widespread Panic): the player who shuffled (the event's: effects.js thatSeat), who chooses the card
+  if (/^that player puts (?:a|one) card from their hand on top of their library$/.test(w) && a && a.kind === 'triggered' && ((a.trigger && a.trigger.event) || '') === 'shuffles') return set('hand', { n: 1, who: 'that' });
   if (/^that player puts the cards in their hand on (?:the )?(?:bottom|top) of their library in any order$/.test(w) && a && a.kind === 'triggered' && STEP_EVENTS.test((a.trigger && a.trigger.event) || '')) return set('hand', { n: 'all', who: 'that' });
   // T2: "Look at the top card of target player's library. You may put that card on the bottom of that player's library" (Jace,
   // the Mind Sculptor): the card looked at, in the library it was looked at in (ctx.revealed; rd.theirs)

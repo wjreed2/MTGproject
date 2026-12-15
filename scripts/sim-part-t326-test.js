@@ -1027,5 +1027,28 @@ for (const ai of [true, false]) for (const all of [true, false]) row(`${all ? 'a
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Widespread Panic: whenever a spell or ability causes its controller to shuffle their library, that player puts a card from their hand on top of their library");
+row("op's Rampant Growth shuffles op's library: op puts a card from their hand on top (my hand untouched)", () => {
+  const H = mk({ me: ['Widespread Panic', 'Hill Giant'], op: ['Rampant Growth', 'Gray Ogre', 'Forest'], op2: [] }, { cards });
+  H.put('me:Widespread Panic'); const g = H.G('me'), o = H.G('op');
+  const og = H.find('op:Gray Ogre'); if (og.zone !== 'hand') o.move(og, 'hand');
+  const hg = H.find('me:Hill Giant'); if (hg.zone !== 'hand') g.move(hg, 'hand');
+  const oh0 = o.you.hand.length, h0 = g.you.hand.length;
+  H.t.active = o; H.cast('op:Rampant Growth', { keepTurn: true, pool: ['G', 'C'] }); H.t.active = g;
+  check("op put Gray Ogre (its one card in hand) on top of its library", og.zone === 'library' && o.you.library[0] === og && o.you.hand.length === oh0 - 1, [oh0, o.you.hand.length, o.you.library[0] && o.you.library[0].def.name, H.log(/Panic|top|shuffle|Rampant/i, 8)]);
+  check('my hand untouched', g.you.hand.length === h0 && hg.zone === 'hand', [h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const ai of [true, false]) row(`my own Rampant Growth: I put Hill Giant on top of my library, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Widespread Panic', 'Hill Giant', 'Rampant Growth'], op: [], op2: [] }, { ai, cards });
+  H.put('me:Widespread Panic'); const g = H.G('me');
+  const hg = H.find('me:Hill Giant'); if (hg.zone !== 'hand') g.move(hg, 'hand');
+  for (const o of g.you.hand.filter(x => x !== hg && x.def.name !== 'Rampant Growth')) g.move(o, 'graveyard');
+  if (!ai) H.ans.cards = 'Hill Giant';
+  H.cast('me:Rampant Growth', { keepTurn: true, pool: ['G', 'C'] });
+  check('Hill Giant on top of my library', hg.zone === 'library' && g.you.library[0] === hg, [hg.zone, g.you.library[0] && g.you.library[0].def.name, H.log(/Panic|top|shuffle/i, 6), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
