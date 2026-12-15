@@ -1117,6 +1117,7 @@ async function catalog() {
   const [rows] = await db.query("SELECT name, edhrec_rank FROM scryfall_oracle_cards WHERE (legal_commander = 1 OR commander_legal = 1) AND type_line NOT LIKE 'Basic%' ORDER BY name");
   const rank = new Map(rows.map(r => [r.name, r.edhrec_rank || 99999]));
   let n = 0, allParts = 0, verified = 0, top = 0, topVerified = 0, noParts = 0;
+  const TOP2 = +process.env.CATALOG_TOP2 || 0; let top2 = 0, top2Verified = 0;
   const blocking = new Map(), failedChunks = [], playFlag = []; let topPlayFlag = 0;
   for (let i = 0; i < rows.length; i += 400) {
     const chunk = rows.slice(i, i + 400).map(r => ({ name: r.name, qty: 1 }));
@@ -1137,9 +1138,10 @@ async function catalog() {
     for (const d of deck.unique || []) {
       if (!d || d.noIR) continue;
       n++; const isTop = (rank.get(d.name) || 99999) <= 5000; if (isTop) top++;
+      const isTop2 = TOP2 > 0 && (rank.get(d.name) || 99999) <= TOP2; if (isTop2) top2++;   // CATALOG_TOP2: a second, wider window (the tracker's top 20,000)
       const ps = partsOf(d); if (!ps.size) noParts++;
       const missing = [...ps].filter(p => !vp.has(p));
-      if (!missing.length) { allParts++; if (cleanState(d, vp, flagged, readingKnown) === 'verified') { const pg = playGap(d); if (pg) { playFlag.push([d.name, rank.get(d.name) || 99999, pg]); if (isTop) topPlayFlag++; } else { verified++; if (isTop) topVerified++; } } }
+      if (!missing.length) { allParts++; if (cleanState(d, vp, flagged, readingKnown) === 'verified') { const pg = playGap(d); if (pg) { playFlag.push([d.name, rank.get(d.name) || 99999, pg]); if (isTop) topPlayFlag++; } else { verified++; if (isTop) topVerified++; if (isTop2) top2Verified++; } } }
       else if (missing.length === 1) blocking.set(missing[0], (blocking.get(missing[0]) || 0) + 1);
       else if (missing.length === 2 && process.env.CATALOG_PAIRS) { const k = missing.sort().join(' + '); (global.__pairs = global.__pairs || new Map()).set(k, (global.__pairs.get(k) || 0) + 1); }   // K5: pairs of missing parts (CATALOG_PAIRS=1)
     }
@@ -1148,6 +1150,7 @@ async function catalog() {
   console.log(`${n} Commander-legal cards with card data; verified parts: ${vp.size ? [...vp].sort().join(', ') : 'none yet'}`);
   console.log(`every part verified: ${allParts} cards (${noParts} of them use no part at all: no abilities and no keywords)`);
   console.log(readingKnown ? `…and not flagged by the reading check = VERIFIED: ${verified} (${topVerified} of the ${top} most played)` : 'the reading check has not been run (engine2/fixtures/reading-flags.json is missing): no card counts as verified yet');
+  if (readingKnown && TOP2 > 0) console.log(`VERIFIED in the top ${TOP2} by rank: ${top2Verified} of ${top2}`);
   if (has('play')) {
     console.log(`play gaps (--play): ${playFlag.length} cards every part of which is verified record a gap when the card pass tries them (${topPlayFlag} of the most played); not counted as verified`);
     for (const [nm, rk, rs] of playFlag.sort((a, b) => a[1] - b[1]).slice(0, +process.env.CATALOG_PLAY_LIST || 40)) console.log(`  play gap: ${nm} #${rk}: ${rs.join(' | ').slice(0, 200)}`);
