@@ -3604,6 +3604,7 @@ const OPS = {
     const dfd = rd.vs === 'defending' && ref && ref.defending && ref.defending.game;
     const cands = () => (rd.vs === 'not_yours' || rd.vs === 'opp' ? g.foreignBf().filter(isCr)
       : rd.vs === 'defending' ? g.foreignBf().filter(o => isCr(o) && (!dfd || o.home === dfd))
+      : rd.vs === 'left_opp' ? g.foreignBf().filter(o => isCr(o) && o.home === leftOpp(g))
       : rd.vs === 'other_yours' ? own.filter(o => o !== ref)
       : rd.vs === 'token' ? all().filter(o => o.isToken)
       : rd.vs === 'other' ? all().filter(o => o !== ref) : all()).filter(canAim);
@@ -3615,6 +3616,8 @@ const OPS = {
       return p;
     });
     if (ctx.announcing) return false;
+    // T326 (Barroom Brawl): "that player" after it is the opponent to your left (the copier of "that player may copy this spell")
+    if (rd.vs === 'left_opp') { const lp = g.opps.find(p => p.game === leftOpp(g)); if (lp) ctx.tpLast = { opp: lp }; }
     const o = picks[0];
     if (!o || !isCr(o) || !isCr(mine) || o === mine) return false;
     // the data's second fight effect for one sentence (Prey Upon): the same two creatures fight once (701.14); before 704.3 held
@@ -11028,6 +11031,13 @@ function grant(g, o, rd, ctx, grp) {
   o.playWhen = rd.when ? { cond: rd.when, src: ctx.src || null } : null;   // T20: "during any turn you attacked with a token" (Neyali)
 }
 /** Cast spells now, during resolution (608.2g), without paying their mana costs: the best first, as many as allowed. */
+/** T326: "the opponent to your left" (Barroom Brawl): the next player still in the game after g in turn order (play passes to the left). */
+function leftOpp(g) {
+  const T = g.table; if (!T) return null;
+  const gs = T.games, i = gs.indexOf(g);
+  for (let k = 1; k < gs.length; k++) { const h = gs[(i + k) % gs.length]; if (!h.eliminated && h !== g) return h; }
+  return null;
+}
 function castFreeNow(g, cands, max, opts) {
   let n = 0;
   const order = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv);

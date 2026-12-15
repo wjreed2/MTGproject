@@ -2021,5 +2021,28 @@ row(`nothing with flashback in exile: it can't be cast (no target)`, () => {
   check('not cast', !r || r.zone === 'hand', r && r.zone);
 });
 
+console.log("Barroom Brawl: target creature you control fights target creature the opponent to your left controls; then that player may copy this spell (new targets)");
+for (const ai of [true, false]) row(`me casts: Craw Wurm fights op's Hill Giant (op is to my left); op2's Hill Giant never a target, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Barroom Brawl', 'Craw Wurm'], op: ['Hill Giant'], op2: ['Hill Giant'] }, { ai, cards });
+  const g = H.G('me'); const cw = H.put('me:Craw Wurm'), hg = H.put('op:Hill Giant'), hg2 = H.put('op2:Hill Giant'); H.settle();
+  if (!ai) H.ans.targets = 'Hill Giant';
+  H.cast('me:Barroom Brawl');
+  check("op's Hill Giant died", hg.zone !== 'battlefield', [hg.zone, H.log(/fight|Brawl|copy/i, 6)]);
+  check("op2's Hill Giant untouched", hg2.zone === 'battlefield' && !hg2.damage);
+  check('Craw Wurm took 3', cw.damage === 3, cw.damage);
+  if (!ai) check("op2's creature never offered", !H.asked.some(a => /^targets/.test(a) && (a.match(/Hill Giant/g) || []).length > 1), H.asked);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row(`op2 casts at me (to op2's left, wrapping round): its Hill Giant fights my Craw Wurm; I copy it: my Craw Wurm fights op's Hill Giant (op is to my left)`, () => {
+  const H = mk({ me: ['Craw Wurm'], op: ['Hill Giant'], op2: ['Barroom Brawl', 'Hill Giant'] }, { ai: false, cards });
+  const cw = H.put('me:Craw Wurm'), opH = H.put('op:Hill Giant'), o2H = H.put('op2:Hill Giant'); H.settle();
+  H.ans.may = { seq: [true, false, false] }; H.ans.new_targets = true;
+  H.cast('op2:Barroom Brawl');
+  check("op2's Hill Giant died to my Craw Wurm", o2H.zone !== 'battlefield', [o2H.zone, H.log(/fight|Brawl|copy/i, 8)]);
+  check('asked me (that player) to copy', H.asked.some(a => /^may/.test(a) && /copy/i.test(a)), H.asked);
+  check("the copy: my Craw Wurm killed op's Hill Giant, and died (3 + 3 damage)", opH.zone !== 'battlefield' && cw.zone !== 'battlefield', [opH.zone, cw.zone, H.log(/fight|copy/i, 8), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

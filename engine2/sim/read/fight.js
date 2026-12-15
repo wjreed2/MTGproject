@@ -28,6 +28,7 @@ const VS = [
   [/^target creature you don'?t control$/, 'not_yours'],
   [/^target creature an opponent controls$/, 'opp'],
   [/^target creature defending player controls$/, 'defending'],
+  [/^target creature the opponent to your left controls$/, 'left_opp'],   // T326 (Barroom Brawl): the next player in turn order (play passes to the left)
   [/^another target creature$/, 'other'],
   [/^(?:one )?other target creature$/, 'other'],
   [/^another target creature you control$/, 'other_yours'],
