@@ -959,8 +959,7 @@
      "the deck check never saw this work: III — Gain control of target permanent an opponent controls."
     ],
     "Narci, Fable Singer": [
-     "the deck check never saw this work: Whenever the final chapter ability of a Saga you control resolves, each opponent loses X life and you gain X life, where X is that Saga's mana value.",
-     "the engine can't yet do: Whenever the final chapter ability of a Saga you control resolves, each opponent loses X life and you gain X life, where X is that Saga's mana value."
+     "the deck check never saw this work: Whenever the final chapter ability of a Saga you control resolves, each opponent loses X life and you gain X life, where X is that Saga's mana value."
     ],
     "One Ring to Rule Them All": [
      "the deck check never saw this work: I — The Ring tempts you, then each player mills cards equal to your Ring-bearer's power."
@@ -1004,8 +1003,7 @@
     ],
     "Tom Bombadil": [
      "the deck check never saw this work: As long as there are four or more lore counters among Sagas you control, Tom Bombadil has hexproof and indestructible.",
-     "the deck check never saw this work: Whenever the final chapter ability of a Saga you control resolves, reveal cards from the top of your library until you reveal a Saga card.",
-     "the engine can't yet do: Whenever the final chapter ability of a Saga you control resolves, reveal cards from the top of your library until you reveal a Saga card."
+     "the deck check never saw this work: Whenever the final chapter ability of a Saga you control resolves, reveal cards from the top of your library until you reveal a Saga card."
     ],
     "War of the Last Alliance": [
      "the deck check never saw this work: The Ring tempts you."
@@ -1618,10 +1616,6 @@
     "Decoy Gambit": [
      "the deck check never saw this work: For each opponent, choose up to one target creature that player controls, then return that creature to its owner's hand unless its controller has you draw a card.",
      "the engine can't yet do: For each opponent, choose up to one target creature that player controls, then return that creature to its owner's hand unless its controller has you draw a card."
-    ],
-    "Eon Frolicker": [
-     "the deck check never saw this work: When this creature enters, if you cast it, target opponent takes an extra turn after this one.",
-     "the engine can't yet do: Until your next turn, you and planeswalkers you control gain protection from that player."
     ],
     "Goblin Dark-Dwellers": [
      "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead.",
