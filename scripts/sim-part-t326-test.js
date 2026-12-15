@@ -862,5 +862,17 @@ for (const ai of [true, false]) row(`Isamaru sacrificed; every creature and ever
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Family's Favor: whenever you attack, a shield counter on target attacking creature; it gains \"whenever this creature deals combat damage to a player, remove a shield counter from it; if you do, draw a card\"");
+for (const ai of [true, false]) row(`Gray Ogre attacks unblocked: shield counter on, then off as it deals damage; I draw 1, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ["Family's Favor", 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  H.put("me:Family's Favor"); const og = H.put('me:Gray Ogre'), g = H.G('me'), o = H.G('op');
+  if (!ai) H.ans.targets = 'Gray Ogre';
+  let h0 = 0, shieldAtDamage = null; const l0 = o.you.life;
+  H.turn('me', { main1: () => { h0 = g.you.hand.length; }, attack: [['me:Gray Ogre', 'op']] });
+  check('op took 2', o.you.life === l0 - 2, [l0, o.you.life]);
+  check('the shield counter removed from Gray Ogre; I drew 1', !((og.counters || {}).shield) && g.you.hand.length === h0 + 1 && H.log(/shield/i, 8).some(x => /remove/i.test(x)), [og.counters, h0, g.you.hand.length, H.log(/Favor|shield|draw/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

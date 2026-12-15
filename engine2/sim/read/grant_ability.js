@@ -876,7 +876,7 @@ function of(e, a, def) { return (e && e.rd) || read(e, a, def); }
  * whole granting sentence as the text; here each runs once more over a stand-in card that holds only the granted ability.
  */
 const SUB_READERS = ['branch', 'grant_keyword', 'put_counter', 'create_token', 'draw', 'restriction', 'damage', 'exile', 'copy_spell', 'destroy', 'gain_life', 'play_from_zone',
-  'search_library', 'sacrifice_forced', 'discard', 'bounce', 'tuck', 'tap', 'untap', 'reanimate', 'prevent_damage', 'regenerate', 'add_mana', 'pump'];
+  'search_library', 'sacrifice_forced', 'discard', 'bounce', 'tuck', 'tap', 'untap', 'reanimate', 'prevent_damage', 'regenerate', 'add_mana', 'pump', 'remove_counter'];   // (T326: remove_counter, Family's Favor)
 const LISTS = ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities'];
 function grantedAbility(e, a) {
   const gr = e.granted, text = quoted(e.text || (a && a.text));
