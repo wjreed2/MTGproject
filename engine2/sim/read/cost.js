@@ -652,7 +652,12 @@ function readReduction(e, a, def) {
     const out = { scope: 'self' };
     const cs = cutSymbols(e, at);
     const perEach = /\bfor each\b/i.test(((e.n && e.n.formula) || '') + ' ' + text + ' ' + at);
-    if (cs && perEach) return { unread: 'coloured cost reduction for each: ' + (text || at).slice(0, 160) };
+    // "This spell costs {G} less to cast for each green creature you control" (Khalni Hydra, Demilich): the symbols once per
+    // thing counted (Game#spellCost cutEach); a coloured cut past the spell's own pips takes nothing more (601.2f)
+    const eachW = cs && perEach && /\bless to cast (for each [a-z0-9 ,'/-]+?)\.?$/i.exec(trim(text || at));
+    const eachRd = eachW && require('./amount').read({ kind: 'variable', formula: eachW[1].toLowerCase() });
+    if (cs && perEach && !(eachRd && eachRd.what && !eachRd.unread)) return { unread: 'coloured cost reduction for each: ' + (text || at).slice(0, 160) };
+    if (cs && perEach) out.cutEach = { kind: 'variable', formula: eachW[1].toLowerCase() };
     if (cs) out.cut = cs;
     // T57: a generic cut the data gives no amount for (Whack, Torch Breath, Roadside Blowout: no e.n, no e.mana) was counted
     // as {1} (Game#spellCost's quantity default; e.mana "{3}" was never read on this path): the data's {N}, else the words'

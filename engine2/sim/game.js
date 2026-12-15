@@ -5998,6 +5998,12 @@ class Game {
         if (obj.payFull) continue; obj.targetIfCut = rd.cut ? { generic: rd.cut.generic, pips: rd.cut.pips.slice() } : null; }   // (set each time its cost is figured: a later cast without one clears it)
       // "…if <condition>": only when the condition can be read and holds.
       if (rd.cond) { const r = F.condition(this, rd.cond, { src: obj }); if (r !== true) { if (r === null) this.skip(d.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
+      if (rd.cut && rd.cutEach) {   // "costs {G} less for each …" (read/cost.js cutEach): the symbols once per thing counted
+        const k = F.quantity(this, rd.cutEach, { src: obj }, 1);
+        if (k == null || !Number.isFinite(k)) { this.skip(d.name, 'cost reduction amount: ' + rd.cutEach.formula); continue; }
+        for (let i = 0; i < k; i++) { cut += rd.cut.generic; pipCut.push(...rd.cut.pips); }
+        continue;
+      }
       if (rd.cut) { cut += rd.cut.generic; pipCut.push(...rd.cut.pips); continue; }
       let amt = rd.sacWay ? (obj.sacAny || []).length : rd.party ? F.partySize(this) : rd.allAttackers ? this.bf.concat(this.foreignBf()).filter(o => o.attacking && (o.home || this).isCreature(o)).length : F.quantity(this, e.n, { src: obj }, 1);
       if (amt == null || !Number.isFinite(amt)) { this.skip(d.name, 'cost reduction amount: ' + String(e.text || rec.a.text || '').slice(0, 160)); continue; }

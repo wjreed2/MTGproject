@@ -4316,5 +4316,37 @@ row('person declines to reveal: Timber Protector stays on top', () => {
   check('not cast', !H.bf('me').includes('Timber Protector'), [H.bf('me'), H.asked]);
 });
 
+console.log('Khalni Hydra, Demilich: "This spell costs {G}/{U} less to cast for each …": the coloured symbol once per thing counted');
+row('Khalni Hydra: 3 green creatures (and a red one) take 3 {G} off; 8 make it free and it is cast', () => {
+  const H = mk({ me: ['Khalni Hydra', 'Llanowar Elves x8', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (let i = 0; i < 3; i++) H.put('me:Llanowar Elves'); H.put('me:Hill Giant'); H.settle();
+  const kh = g.you.library.find(o => o.def.name === 'Khalni Hydra'); g.move(kh, 'hand'); g.dirty();
+  const c = g.spellCost(kh, 'hand');
+  check('5 G pips left, no generic', c.pips.filter(p => p === 'G').length === 5 && c.generic === 0, c);
+  for (let i = 0; i < 5; i++) H.put('me:Llanowar Elves'); H.settle();
+  const c2 = g.spellCost(kh, 'hand');
+  check('8 green: free', c2.pips.length === 0 && c2.generic === 0, c2);
+  H.cast('me:Khalni Hydra');
+  check('Hydra cast with no mana', H.bf('me').includes('Khalni Hydra'), [H.bf('me'), H.log(/Hydra/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Khalni Hydra with no green creatures: full {G}x8, no gap', () => {
+  const H = mk({ me: ['Khalni Hydra', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Hill Giant'); H.settle();
+  const kh = g.you.library.find(o => o.def.name === 'Khalni Hydra'); g.move(kh, 'hand'); g.dirty();
+  check('8 G pips', g.spellCost(kh, 'hand').pips.length === 8, g.spellCost(kh, 'hand'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Demilich: two instants cast this turn take {U}{U} off; a creature spell doesn't count", () => {
+  const H = mk({ me: ['Demilich', 'Opt', 'Lightning Bolt', 'Grizzly Bears', 'Island'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const dm = g.you.library.find(o => o.def.name === 'Demilich'); g.move(dm, 'hand'); g.dirty();
+  check('UUUU before', g.spellCost(dm, 'hand').pips.length === 4, g.spellCost(dm, 'hand'));
+  H.cast('me:Grizzly Bears');
+  check('creature spell: still UUUU', g.spellCost(dm, 'hand').pips.length === 4, g.spellCost(dm, 'hand'));
+  H.cast('me:Opt'); H.cast('me:Lightning Bolt', { aim: H.put('op:Hill Giant') });
+  check('after Opt and Bolt: UU', g.spellCost(dm, 'hand').pips.length === 2, [g.spellCost(dm, 'hand'), g.you.spellsThisTurn, H.log(/cast/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
