@@ -1987,5 +1987,21 @@ for (const ai of [true, false]) row(`enters with Hill Giant (3) and Ornithopter 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Dream Cache: draw three, then put two cards from your hand both on top of your library or both on the bottom (chosen as it resolves)");
+for (const ai of [true, false]) row(`draws Hill Giant, Craw Wurm, Ornithopter; two go back together (${ai ? 'AI' : 'person: Hill Giant and Craw Wurm to the bottom'}); one stays in hand`, () => {
+  const H = mk({ me: ['Dream Cache', 'Hill Giant', 'Craw Wurm', 'Ornithopter'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Dream Cache', 'hand'); top(H, 'me:Ornithopter'); top(H, 'me:Craw Wurm'); top(H, 'me:Hill Giant');
+  const n0 = g.you.library.length;
+  if (!ai) { H.ans.modes = [1]; H.ans.library_cards = ['Hill Giant', 'Craw Wurm']; }
+  H.cast('me:Dream Cache');
+  const L = g.you.library, names = L.map(x => x.def.name), back = ['Hill Giant', 'Craw Wurm', 'Ornithopter'].filter(n => names.includes(n));
+  check('one card in hand, library down by one', g.you.hand.length === 1 && L.length === n0 - 1, [g.you.hand.map(x => x.def.name), L.length, n0]);
+  check('two put back', back.length === 2, back);
+  const pos = back.map(n => names.indexOf(n)).sort((a, b) => a - b);
+  check('both on top or both on the bottom', (pos[0] === 0 && pos[1] === 1) || (pos[0] === L.length - 2 && pos[1] === L.length - 1), pos);
+  if (!ai) { check('the person chose the bottom: Hill Giant and Craw Wurm', pos[0] === L.length - 2 && back.includes('Hill Giant') && back.includes('Craw Wurm'), [pos, back]); check('Ornithopter kept', g.you.hand[0] && g.you.hand[0].def.name === 'Ornithopter'); }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

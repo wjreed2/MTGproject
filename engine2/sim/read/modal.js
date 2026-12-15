@@ -139,6 +139,8 @@ function readChoice(e, words) {
   if (opts.length === 2 && /\bput an? [a-z+\/0-9-]+ counter on [a-z ]+ or remove (?:one|an? [a-z+\/0-9-]+ counter) from it\b/.test(w)) return { form: 'choice' };
   if (opts.length === 2 && /\bput an? (?:[+\-0-9\/]+|loyalty) counter or an? (?:[+\-0-9\/]+|loyalty) counter on\b/.test(w)) return { form: 'choice' };   // (T185: "a +1/+1 counter or a loyalty counter on it", Elspeth Conquers Death)
   if (opts.length === 2 && /\bcreate an? [a-z]+ token or an? [a-z]+ token\b/.test(w)) return { form: 'choice' };
+  // T326: "then put two cards from your hand both on top of your library or both on the bottom of your library" (Dream Cache)
+  if (opts.length === 2 && /\bput (?:two|three|\d+) cards from your hand both on top of your library or both on the bottom of your library\b/.test(w) && opts.every(o => [].concat(o).length === 1 && [].concat(o)[0] && [].concat(o)[0].op === 'tuck')) return { form: 'choice' };
   if (opts.length === 2 && /^(?:destroy|exile) all [a-z ]+ or all [a-z ]+\./.test(w)) return { form: 'choice' };
   // T217: "Choose odd or even. <Destroy / Exile / Return> each creature with mana value / power of the chosen quality." filed as
   // two modes, one per quality (Extinction Event, Mutinous Massacre, Zimone's Hypothesis): the choice is made as it resolves
