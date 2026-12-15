@@ -636,5 +636,17 @@ for (const ai of [true, false]) row(`two Vampires tapped and countered, Grizzly 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Fell Shepherd: combat damage to a player; you may return to your hand all creature cards put into your graveyard from the battlefield this turn");
+for (const ai of [true, false]) row(`Gray Ogre and Centaur Courser died this turn: both back; Hill Giant (milled) stays, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Fell Shepherd', 'Gray Ogre', 'Centaur Courser', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  H.put('me:Fell Shepherd'); const g = H.G('me');
+  const og = H.put('me:Gray Ogre'), gb = H.put('me:Centaur Courser'), hg = H.put('me:Hill Giant', 'graveyard');
+  if (!ai) H.ans.may = true;
+  H.turn('me', { main1: () => { g.move(og, 'graveyard'); g.move(gb, 'graveyard'); }, attack: [['me:Fell Shepherd', 'op']] });
+  check('Gray Ogre and Centaur Courser in hand', og.zone === 'hand' && gb.zone === 'hand', [og.zone, gb.zone, H.log(/Fell|return/i, 6), H.asked]);
+  check('Hill Giant stays in the graveyard', hg.zone === 'graveyard', hg.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

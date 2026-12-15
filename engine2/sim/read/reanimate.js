@@ -319,6 +319,9 @@ function grammar(rd, w) {
     if (r) { rd.oppChoose = 'defending'; rd.nonLegendary = !!r[1]; s = 'return each creature card from your graveyard to the battlefield' + r[2]; } }
   s = s.replace(/^each player chooses a creature type\. (?=each player returns\b)/, '');   // T20 (Patriarch's Bidding): the spell's choice (read/choose.js spellChoice each)
   s = s.replace(/^then (?=you |each |that )/, '');
+  // T326: "you may return to your hand all creature cards that were put into your graveyard from the battlefield this turn" (Fell
+  // Shepherd): the object after the destination; which cards is the data's qualifier (filter.js gyFromBf)
+  s = s.replace(/^(you may )?return to your hand (all [a-z ]+? cards) that were put into your graveyard from the battlefield this turn$/, (_, may, o) => (may || '') + 'return ' + o + ' from your graveyard to your hand');
   // the subject: "each player returns …", "that player returns …", "you return …"
   s = s.replace(/^(each player|that player|target player|each opponent|you) (?=(?:may )?(?:returns?|puts?|shuffles?)\b)/, (_, w) => { rd.who = w === 'you' ? 'you' : w.replace(' ', '_'); return ''; });
   s = s.replace(/^(?:if you do|when you do|if you can'?t|otherwise),? /, '');
