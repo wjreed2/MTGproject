@@ -285,6 +285,15 @@ const selfTrigger = a => !!(a && a.kind === 'triggered' && a.trigger && a.trigge
 
 function walkAbility(a, def) {
   const map = assign(a, 'tuck', VERB);
+  // T326: an effect with no words of its own takes the first unclaimed clause about a library, which may be the look before it
+  // ("Look at the top X cards of your library, where X is … Put the rest on the bottom of your library in any order", Muzzio):
+  // such an effect's clause is one that puts or shuffles cards, the first no other effect of the ability claimed
+  const PUTS = /\b(?:put|puts|shuffle|shuffles|place|places)\b/;
+  const taken = new Set([...map.values()].map(x => x.clause));
+  for (const [e, x] of map) if (!x.own && x.clause && !PUTS.test(x.clause)) {
+    const c = require('./clauses').clausesOf(a.text, VERB).find(c => PUTS.test(c) && !taken.has(c));
+    if (c) { taken.add(c); x.clause = c; }
+  }
   for (const [e, { clause }] of map) read(e, a, def, clause);
 }
 

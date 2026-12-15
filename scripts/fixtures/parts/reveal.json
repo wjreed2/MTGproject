@@ -70,7 +70,7 @@
   },
   {
    "card": "Narset, Parter of Veils",
-   "variation": "look at the top N, put some into hand, the rest on the bottom in any order (the person picks the card and the order)",
+   "variation": "look at the top N, put some into hand, the rest on the bottom in a random order (the person picks the card, not the order)",
    "text": "\u22122: ...",
    "steps": [
     {
@@ -96,18 +96,18 @@
     },
     {
      "expect": {
-      "the person's order, top to bottom: Hill Giant, Opt, Llanowar Elves": "bottom"
+      "the other three on the bottom (a random order: the person is not asked)": "bottom"
      },
      "bottom": [
       "Hill Giant",
       "Opt",
       "Llanowar Elves"
      ],
-     "ordered": true
+     "ordered": false
     },
     {
      "asked": {
-      "order": true
+      "order": false
      }
     },
     {

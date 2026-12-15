@@ -606,5 +606,21 @@ for (const ai of [true, false]) row(`Grizzly Bears (double strike) hits: Rancor 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Muzzio, Visionary Architect: look at the top X (greatest mana value among your artifacts); an artifact onto the battlefield; the rest on the bottom");
+for (const ai of [true, false]) row(`Mind Stone (2): Bonesplitter put, Forest to the bottom, Plains stays third-from-top, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Muzzio, Visionary Architect', 'Mind Stone', 'Bonesplitter', 'Forest', 'Plains', 'Swamp'], op: [], op2: [] }, { ai, cards });
+  H.put('me:Muzzio, Visionary Architect'); H.put('me:Mind Stone'); const g = H.G('me');
+  const lib = ['Bonesplitter', 'Forest', 'Plains', 'Swamp'].map(n => H.find('me:' + n));
+  for (const o of lib) if (o.zone !== 'library') g.move(o, 'library');
+  g.you.library.splice(0, g.you.library.length, ...lib);
+  if (!ai) { H.ans.may = true; H.ans.cards = 'Bonesplitter'; }
+  g.you.pool.push('U', 'C', 'C', 'C');
+  H.activate('me:Muzzio, Visionary Architect', 0, { keepTurn: true });
+  const L = g.you.library.map(o => o.def.name);
+  check('Bonesplitter onto the battlefield', H.bf('me').includes('Bonesplitter'), [H.bf('me'), H.log(/Muzzio|look|Bonesplitter|bottom/i, 6), H.asked]);
+  check('library: Plains, Swamp, Forest', JSON.stringify(L) === JSON.stringify(['Plains', 'Swamp', 'Forest']), L);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
