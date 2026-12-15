@@ -692,10 +692,11 @@ function makeDriver(c, port, hs) {
       }
       const tappedForCost = new Set(payImp.concat(payConv));
       const exclude = sac || bargainPick || harmonizeTap || tappedForCost.size ? s => s.obj !== sac && s.obj !== bargainPick && s.obj !== harmonizeTap && !tappedForCost.has(s.obj) : null;
-      if ((cost.phy || []).length) { const c2 = D.askPhy(g, ev, obj, cost, exclude); if (!c2) return null; Object.assign(cost, c2); }
+      const pm0 = obj.planMode; obj.planMode = a.mode || null;   // T342: the way it is cast, for spending restrictions that name it (Game spendOnly: disturb, foretelling)
+      if ((cost.phy || []).length) { const c2 = D.askPhy(g, ev, obj, cost, exclude); if (!c2) { obj.planMode = pm0; return null; } Object.assign(cost, c2); }
       obj.planFaceDown = a.mode === 'facedown';   // T157: face-down-spell-only mana (Game spendOnly n.faceDown)
       const plan = D.planFrom(g, ev, cost, obj, exclude);
-      obj.planFaceDown = false;
+      obj.planFaceDown = false; obj.planMode = pm0;
       if (!plan) { D.refuse(`${def.name}: ${ev.tap ? 'the sources you named do not pay ' + L.costText(cost) : 'needs ' + L.costText(cost) + ' and that cannot be paid'}`, ev); return null; }
       const info = Object.assign({}, base, { cost, plan, x });
       delete info.sac; delete info.liveMode;

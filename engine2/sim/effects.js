@@ -5112,6 +5112,16 @@ const OPS = {
     return true;
   },
   add_mana(g, e, ctx) {
+    // T342: "Double the amount of each type of unspent mana you have" (Doubling Cube; read/add_mana.js 'double_pool'): one more of
+    // each unit in the pool, of its type and with no restriction (701.10f; 106.6: a restriction is not part of the type)
+    if (e.rd && e.rd.colours === 'double_pool') {
+      if (ctx && ctx.announcing) return false;
+      const more = g.you.pool.map(x => String(x).split(require('./mana').NO_GENERIC).join('')).filter(Boolean);
+      for (const u of more) g.you.pool.push(u);
+      g.note(`    doubles the unspent mana: adds ${more.map(u => '{' + u + '}').join('') || 'nothing'}`);
+      g.dirty();
+      return more.length > 0;
+    }
     // T318: "At the beginning of each player's … , that player adds {C} for each artifact they control" (Blinkmoth Urn, 106.4 /
     // 109.5): the player the trigger is about (its event's opponent, else the controller) adds it and counts their own
     let thatPl = null;

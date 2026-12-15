@@ -85,7 +85,7 @@ class HumanGame extends Game {
     return this.live ? this.live.chooseOpponent(this) : super.targetOpp();
   }
   /** A payment plan that keeps the rest of the hand castable (effects.js may-pay hook). */
-  livePlan(cost, plan) { return payPlan(this, cost, null) || plan; }
+  livePlan(cost, plan, spendOn) { return payPlan(this, cost, spendOn || null) || plan; }   // (T342: spendOn, e.g. a cumulative upkeep payment)
   /**
    * The commander would go to a graveyard, exile, a hand or a library: the person says whether it goes to the command
    * zone instead (rule 903.9). The default is the command zone.

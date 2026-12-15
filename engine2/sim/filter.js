@@ -849,6 +849,7 @@ function amount274(g, r, ctx) {
   const exiledBy = x => { if (!x) return null; for (const h of (T ? T.games : [g])) { const c = h.you.exile.find(y => y.exiledWith === x || x.imprinted === y || (x.exileUntil || []).some(u => (u.o || u) === y)); if (c) return c; } return null; };
   switch (r.k) {
     case 'ctlCards': { const o = r.who === 'that' ? (pickedObj() || (ctx && ctx.evt && ctx.evt.obj)) : obj; const h = ctlOf(o); if (!h) return null; return h.you[r.zone].filter(c => cardFit(c, r.cardType)).length; }
+    case 'poolUnits': return me.you.pool.length;   // T342: the unspent mana its controller has (Doubling Cube: 701.10f adds that many again)
     case 'oppCards': return opps.reduce((k, h) => k + h.you[r.zone].filter(c => cardFit(c, r.cardType)).length, 0);
     case 'tpPerms': return null;   // T295: counted by quantity (the player chosen as a target, keyed on the amount)
     case 'defPerms': { const d = defendingGame(g, src, obj); if (!d || d === 'many') return d === 'many' ? null : 0; return d.bf.filter(o => ppFits(d, o, r.nn, src)).length; }
