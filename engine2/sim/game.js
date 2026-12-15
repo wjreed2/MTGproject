@@ -7788,6 +7788,7 @@ class Game {
     if (t.step === 'declare_blockers' && T && !(inCombat && T.step === 'blockers')) return `${name}'s ability can be activated only during the declare blockers step`;
     if (t.step === 'declare_attackers' && T && !(inCombat && T.step === 'attackers')) return `${name}'s ability can be activated only during the declare attackers step`;
     if (t.combat && T && !inCombat) return `${name}'s ability can be activated only during combat`;
+    if (t.notCombat && T && inCombat) return `${name}'s ability can't be activated during combat`;   // T326 (Djinn of Infinite Deceits)
     if (t.afterBlockers && T && !(inCombat && ag.combat.blocked)) return `${name}'s ability can be activated only after blockers are declared`;
     if (t.beforeBlockers && T && inCombat && ag.combat.blocked) return `${name}'s ability can be activated only before blockers are declared`;
     if (t.beforeAttackers && T && (ag && ((ag.phase === 'combat' && ag.combat && ag.combat.declared) || ag.phase === 'main2' || ag.phase === 'end' || (ag.combatsBegun && ag.phase !== 'combat' && !['untap', 'upkeep', 'draw', 'main1'].includes(ag.phase))))) return `${name}'s ability can be activated only before attackers are declared`;

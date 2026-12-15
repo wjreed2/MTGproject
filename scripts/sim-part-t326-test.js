@@ -3904,5 +3904,19 @@ for (const ai of [true, false]) row(`chapter I names Hill Giant (op's two are go
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Djinn of Infinite Deceits: {T}: exchange control of two target nonlegendary creatures; you can't activate this ability during combat");
+row('in main 1: one of the caster\'s creatures and op\'s Hill Giant change hands; during combat: not activatable', () => {
+  const H = mk({ me: ['Djinn of Infinite Deceits', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), dj = H.put('me:Djinn of Infinite Deceits'); H.put('me:Gray Ogre'); H.put('op:Hill Giant');
+  const rec = dj.def.activated[0];
+  H.t.active = g; g.phase = 'combat'; g.combat = { attackers: [], blocked: false };
+  check("during combat: can't activate", !g.activatable(dj, rec));
+  g.phase = 'main1'; g.combat = null;
+  check('in main 1: activatable', !!g.activatable(dj, rec));
+  H.activate('me:Djinn of Infinite Deceits', 0, { keepTurn: true });
+  check('the Giant and one of the caster\'s creatures changed hands', g.bf.some(o => o.def.name === 'Hill Giant') && op.bf.length === 1 && /^(Gray Ogre|Djinn of Infinite Deceits)$/.test(op.bf[0].def.name), [g.bf.map(o => o.def.name), op.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

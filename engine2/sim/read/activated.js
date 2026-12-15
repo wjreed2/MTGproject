@@ -267,6 +267,8 @@ function timing(line, limit) {
     const parts = ('only ' + m[1]).split(/,?\s*(?:and\s+)?\bonly\s+/i).map(x => x.trim()).filter(Boolean);
     for (const p of parts) if (!timingClause(t, p.toLowerCase())) bad.push('activate only ' + p);
   } else if (extra) timingClause(t, extra[1].toLowerCase());
+  // T326: "You can't activate this ability during combat." (Djinn of Infinite Deceits): any time but combat (Game#activatable)
+  if (/\byou can'?t activate this ability during combat\b/i.test(own)) t.notCombat = true;
   // The data's own limit (sorcery_only, once_each_turn): trusted only where the words do not say otherwise — the data
   // files "Activate only during your turn" as sorcery-only too (Tomb Tyrant), which it is not.
   if (limit === 'sorcery_only' && !(t.instant || t.yourTurn || t.oppTurn || t.step || t.combat || t.beforeAttackers || t.beforeBlockers || t.afterBlockers)) t.sorcery = true;

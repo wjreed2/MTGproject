@@ -1795,6 +1795,10 @@ function otherCard(r, def) {
   // T158: "Any player may activate this ability [but only during their draw step]" (Saproling Cluster, Land's Edge): read when
   // read/any_activate.js finds the one ability it is about (Game#activatable lets another player activate it).
   if (/^any player may activate this ability\b/.test(t)) return require('./any_activate').ofDef(def) ? { form: 'by', by: 'any_activate' } : { unread: text };
+  // T326: "You can't activate this ability during combat." (Djinn of Infinite Deceits): read with the ability (read/activated.js t.notCombat)
+  if (/^you can'?t activate this ability during combat$/.test(t.replace(/\.$/, ''))) { const RA = require('./activated'), w = t.replace(/\.$/, '');
+    const abil = [].concat(def && def.abilities || []).map(a => a && (a.a || a)).filter(a => a && (a.kind === 'activated' || a.cost));
+    return abil.some(a => lc(a.text).includes(w) && !(RA.read(a, def) || {}).unread && ((RA.read(a, def) || {}).t || {}).notCombat) ? { form: 'by', by: 'activated' } : { unread: text }; }
   if (/^only your opponents may activate this ability$/.test(t)) { const x = require('./any_activate').ofDef(def); return x && x.oppsOnly ? { form: 'by', by: 'any_activate' } : { unread: text }; }   // T162 (Soul Ransom)
   if (ACT_TIMING.test(t) || /^(?:activate (?:no more than|this ability only)|any player may activate)\b/.test(t)) {
     const RA = require('./activated');
