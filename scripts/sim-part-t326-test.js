@@ -5726,5 +5726,14 @@ for (const tgt of ['Niko Defies Destiny', 'Glorious Anthem']) row(`Esper Terra c
   else check("the Saga copy's chapters II and III ran", H.log(/Niko Defies Destiny — chapter III/).length >= 1, H.log(/chapter/, 6));
 });
 
+for (const lesson of [false, true]) row(`Fire Nation Cadets attacks ${lesson ? 'with' : 'without'} a Lesson in my graveyard: ${lesson ? 'firebending 2 adds {R}{R}' : 'no firebending'}`, () => {
+  const H = mk({ me: ['Fire Nation Cadets', 'Environmental Sciences'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const c = H.put('me:Fire Nation Cadets'); c.sick = false; c.summonSick = false; if (lesson) H.put('me:Environmental Sciences', 'graveyard'); H.settle();
+  check('firebending ' + (lesson ? '2' : 'none'), lesson ? g.kwParams(c, 'firebending').join() === '2' : !g.hasKw(c, 'firebending'), [g.hasKw(c, 'firebending'), g.kwParams(c, 'firebending')]);
+  H.turn('me', { attack: [['me:Fire Nation Cadets', 'op']] });
+  check(lesson ? 'adds {R}{R} on attack' : 'nothing added', H.log(/firebending 2: add \{R\}\{R\}/).length === (lesson ? 1 : 0), H.log(/firebending/, 2));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

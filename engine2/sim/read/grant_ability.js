@@ -931,7 +931,10 @@ function refiledSpellKw(e, a, def, k) {
   // T305: an instant's or sorcery's "The next spell you cast this turn can be cast as though it had flash" filed as a static
   // flash grant (Ride the Avalanche): the grant_keyword reader's flash_turn next (effects.js g.flashTurn, Game#flashOk)
   const spellNextFlash = !resolves && def && !def.isPermanent && (def.types && (def.types.has('instant') || def.types.has('sorcery'))) && r.form === 'flash_turn' && r.next && !r.chosenType;
-  if (!spellNextFlash && (resolves ? r.form !== 'spell_next' : (r.form !== 'spell_kw' && !plainKw && !(r.form === 'card_grant' && r.kw === 'unearth') && r.form !== 'hand_cycling' && r.form !== 'hand_miracle' && !(r.kw === 'fabricate' && r.n != null)))) return false;   // (T37: 'Other nontoken creatures you control have fabricate 1', Cayth: a keyword grant to permanents)
+  // T326 (Fire Nation Cadets: "This creature has firebending 2 as long as there's a Lesson card in your graveyard."): the card's own
+  // numbered keyword under its condition, filed as grant_ability: the keyword reader's plain grant with its N (Game#kwParams)
+  const selfKwN = !resolves && r.form === 'plain' && r.n != null && /^this creature has [a-z]+ \d+ as long as [^.]+\.?$/i.test(String(e.text || '').trim()) && !!e.condition;
+  if (!spellNextFlash && !selfKwN && (resolves ? r.form !== 'spell_next' : (r.form !== 'spell_kw' && !plainKw && !(r.form === 'card_grant' && r.kw === 'unearth') && r.form !== 'hand_cycling' && r.form !== 'hand_miracle' && !(r.kw === 'fabricate' && r.n != null)))) return false;   // (T37: 'Other nontoken creatures you control have fabricate 1', Cayth: a keyword grant to permanents)
   e.op = 'grant_keyword'; delete e.rd; RGK.read(e, a, def);
   return true;
 }
