@@ -354,6 +354,8 @@ function readAlt(a, def) {
   // T319: aftermath's reminder filed as an alternative cost on its half (Heaven // Earth: "Cast this spell only from your graveyard. Then
   // exile it.", 702.127a): the keyword's own (Game#castable 'back' from the graveyard, exiled as it leaves the stack)
   if (def && def.keywords && def.keywords.has && def.keywords.has('aftermath') && /^cast this spell only from your graveyard\. then exile it\.?$/i.test(t)) return { kind: 'keyword', kw: 'aftermath' };
+  // T326 (Nomads' Assembly): rebound's reminder (702.88a) filed as an alternative cost with no cost: the keyword's own (Game rebound)
+  if (def && def.keywords && def.keywords.has && def.keywords.has('rebound') && !a.cost && /^if you cast this spell from your hand, exile it as it resolves\. at the beginning of your next upkeep, you may cast this card from exile without paying its mana cost\.?$/i.test(t)) return { kind: 'keyword', kw: 'rebound' };
   if (def && def.keywords && def.keywords.has && def.keywords.has('harmonize') && def.harmonize && /^you may cast this card from your graveyard for its harmonize cost\. you may tap a creature you control to reduce that cost by \{x\}, where x is its power\. then exile this spell\.?$/i.test(t)) return { kind: 'keyword', kw: 'harmonize' };
   const kw = KW_LINE.exec(lt);
   if (kw) { const k = kw[1].replace(/^jump-start$/, 'jumpstart'); return NOT_RUN.has(k) ? { unread: k + ': ' + t } : { kind: 'keyword', kw: k }; }

@@ -2546,5 +2546,18 @@ for (const ai of [true, false]) row(`Rancor in hand, Pacifism in graveyard: ${ai
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Nomads' Assembly: create a 1/1 Kor Soldier for each creature you control. Rebound.");
+for (const ai of [true, false]) row(`two creatures: two Soldiers, the spell exiled; at my next upkeep it is cast again from exile: four more, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ["Nomads' Assembly", 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre'); H.put('me:Hill Giant'); H.settle();
+  if (!ai) H.ans.may = true;
+  const na = H.cast("me:Nomads' Assembly", { pool: ['W', 'W', 'C', 'C', 'C', 'C'], keepTurn: true });
+  const kor = () => g.bf.filter(o => o.def.name === 'Kor Soldier').length;
+  check('two Kor Soldiers, the card in exile', kor() === 2 && na.zone === 'exile', [kor(), na.zone, H.log(/rebound|exile|Kor/i, 4)]);
+  H.turn('me', {});
+  check('cast again at upkeep: six Kor Soldiers, the card in the graveyard', kor() === 6 && g.you.graveyard.some(o => o.def.name === "Nomads' Assembly"), [kor(), H.log(/rebound|Nomads|Kor/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
