@@ -3342,5 +3342,18 @@ straxRow('I am chosen: Strax must fight my other creature (Hill Giant)', 0, (H, 
   check("opponents' creatures untouched", x.go.zone === 'battlefield' && x.cw.zone === 'battlefield' && !x.go.damage && !x.cw.damage);
 });
 
+console.log('Naya Soulbeast: when you cast it, each player reveals the top card of their library; it enters with X +1/+1 counters, X the total mana value revealed');
+row('tops Hill Giant (4), Lightning Bolt (1), Craw Wurm (6): enters with 11 counters', () => {
+  const H = mk({ me: ['Naya Soulbeast', 'Hill Giant'], op: ['Lightning Bolt'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const top = (seat, n) => { const h = H.G(seat), L = h.you.library; let c = L.find(o => o.def.name === n); if (!c) { c = h.you.hand.find(o => o.def.name === n); h.move(c, 'library'); } const i = L.indexOf(c); L.splice(i, 1); L.unshift(c); };
+  top('me', 'Hill Giant'); top('op', 'Lightning Bolt'); top('op2', 'Craw Wurm');
+  const g = H.G('me');
+  H.cast('me:Naya Soulbeast', { pool: 'GGCCCCCC' });
+  const nb = g.bf.find(o => o.def.name === 'Naya Soulbeast');
+  check('on the battlefield', !!nb);
+  check('11 +1/+1 counters', nb && ((nb.counters || {})['+1/+1'] || 0) === 11, nb && nb.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

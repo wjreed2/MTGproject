@@ -10055,6 +10055,7 @@ function peek(g, e, ctx) {
         if (rd.mayShuffle === 'that' && h !== g && g.pilot.chooseMay && g.pilot.chooseMay(g, { src: ctx.src }, 'have ' + h.name + ' shuffle their library')) h.shuffle(h.you.library);
       }
       ctx.revealed = rd.back ? null : all; ctx.last = all.slice(); ctx.revealNone = !all.length; ctx.revealedWay = all.slice();   // P35f
+      if (ctx.src && ctx.src.zone === 'stack' && !ctx.src.isCopy) ctx.src.castRevealedWay = { cards: all.slice(), moves: ctx.src.moves || 0 };   // T326 (Naya Soulbeast): its cast trigger's reveal, for "… revealed this way" as it enters
       if (rd.then && seats[0] === g) { pickLooked(g, e, rd.then, ctx); return true; }   // P45b: the pick in the same effect (Organ Hoarder)
       if (rd.whose !== 'you') ctx.revealOwner = seats[0] || null;
       if (rd.toHand && seats[0] === g && all[0]) { g.move(all[0], 'hand'); ctx.last = [all[0]]; ctx.revealed = null; ctx.revealMoved = true; }
