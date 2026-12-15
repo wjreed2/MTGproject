@@ -518,8 +518,9 @@ function classify(e, rd, w, at, def, a) {
       // put_counter for those words is this put's (rdBy)
       const wc = /\bonto the battlefield [^.]*?\bwith (an?|one|two|three|four|five|\d+) (?:additional )?(\+1\/\+1|[a-z]+) counters? on it\b/.exec(at);
       if (wc) { rd.withCounters = { [wc[2]]: num(wc[1]) }; for (const x of listOf(a && a.effects, [])) if (x.op === 'put_counter' && /^with (?:an?|one|two|three|four|five|\d+) (?:additional )?\S+ counters? on it$/.test(lc(x.text))) x.rdBy = 'play_from_zone'; }
-      // "with mana value X" on a −X loyalty ability: the loyalty X cost is not activated yet (Game#loyaltyOptions skips it)
-      if (rd.mvX) { rd.form = 'unread'; rd.unread = 'put exiled with, mana value X: ' + w; }
+      // "with mana value X" on a −X loyalty ability (Ashiok, Nightmare Weaver): the X paid (T21 Game#activateLoyalty ctx.x;
+      // effects.js exiled_with mvX); on any other ability no X is chosen: unread
+      if (rd.mvX && !(a && /^\s*[−–-]x\s*:/i.test(String(a.text || '')))) { rd.form = 'unread'; rd.unread = 'put exiled with, mana value X: ' + w; }
       return;
     }
   }

@@ -3304,6 +3304,12 @@ function makePilot(options) {
     // T21: X for a "−X" loyalty ability (0 to its loyalty): the X whose effects are worth the most, a walker kept alive unless
     // spending all of it is worth 3 more; ties: the smaller X
     chooseLoyaltyX(g, obj, rec, max) {
+      // T326 (Ashiok, Nightmare Weaver): "−X: Put a creature card with mana value X exiled with <it> onto the battlefield": X is the
+      // mana value of the best such card it can pay for (the estimate sees no card for any X)
+      { const pz = (rec.a.effects || []).find(e => e && e.op === 'play_from_zone' && e.rd && e.rd.pool === 'exiled_with' && e.rd.mvX);
+        if (pz) { const cs = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === obj && o.def.isPermanent && (!pz.rd.types || pz.rd.types.some(t => t === 'permanent' || o.def.types.has(t))) && (o.def.mv || 0) <= max));
+          const keep = cs.filter(o => (o.def.mv || 0) < max), pick = (keep.length ? keep : cs).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0];
+          if (pick) return pick.def.mv || 0; } }
       let best = 0, bv = -Infinity;
       for (let x = 1; x <= max; x++) { let v = 0; try { v = effects.estimate(g, rec.a.effects, { src: obj, x, xChosen: true }); } catch (_) { v = 0; } if (x === max) v -= 3; if (v > bv) { bv = v; best = x; } }
       return best;

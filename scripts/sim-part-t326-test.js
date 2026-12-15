@@ -4574,5 +4574,21 @@ row('Training Regimen: Hill Giant with a +1/+1 counter has trample, Gray Ogre wi
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Ashiok, Nightmare Weaver: −X: put a creature card with mana value X exiled with Ashiok onto the battlefield under your control; it is a Nightmare too");
+row("op's Hill Giant (4) and Gray Ogre (3) exiled with Ashiok: X 3 takes the Ogre; the AI picks X 4 for the Giant (loyalty 5); X 2: nothing", () => {
+  for (const [x, want] of [[3, 'Gray Ogre'], [null, 'Hill Giant'], [2, null]]) {
+    const H = mk({ me: ['Ashiok, Nightmare Weaver'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), op = H.G('op'), F = require('../engine2/sim/filter'); const ak = H.put('me:Ashiok, Nightmare Weaver'); ak.counters = { loyalty: 5 };
+    for (const n of ['Hill Giant', 'Gray Ogre']) { const o = H.find('op:' + n); op.move(o, 'exile'); o.exiledWith = ak; }
+    g.dirty();
+    g.activateLoyalty(ak, ak.def.loyaltyAbilities[1], x != null ? { x } : undefined); H.settle();
+    const it = g.bf.find(o => o.def.name !== 'Ashiok, Nightmare Weaver');
+    const tag = x == null ? 'AI X' : 'X ' + x;
+    if (want) check(`${tag}: ${want} under my control, a Nightmare; loyalty ${5 - (x || 4)}`, !!it && it.def.name === want && F.hasSub(g, it, 'nightmare') && ak.counters.loyalty === 5 - (x || 4), [it && it.def.name, ak.counters, H.log(/Ashiok|put/, 4)]);
+    else check(`${tag}: no card with that mana value: nothing`, !it, it && it.def.name);
+    check(`${tag}: no gaps`, H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
