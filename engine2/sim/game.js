@@ -3286,7 +3286,7 @@ class Game {
         // spell of the turn, what it targets, a copy or not.
         const rdC0 = tr.event === 'cast_spell' && !rec.keyword ? CS.read(rec, src.def) : null, rdC = rdC0 && !rdC0.alias ? rdC0 : null;
         if (rdC) {
-          if (event !== 'cast_spell' || !evt.obj) continue;
+          if (!(event === 'cast_spell' || (event === 'play_card' && rdC.playCard)) || !evt.obj) continue;
           if (rdC.unread) { this.skip(src.def.frontName || src.def.name, 'cast trigger not read: ' + rdC.unread); continue; }
           // off the battlefield: only the spell's own casting, eminence from the command zone, a graveyard ability from there
           if (!onBf && !(rdC.self && evt.obj === src) && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
@@ -7657,6 +7657,9 @@ class Game {
     this.you.landsPlayed++;
     this.move(obj, 'battlefield', { played: true });
     if (fromExile) this.emit('play_from_exile', { obj });
+    // a land with two or more card types played (Dryad Arbor, an artifact land): "whenever you play a card with two or more card
+    // types" (Rendmaw; read/trigger_cast_spell.js rd.playCard) hears it
+    if (['artifact', 'creature', 'enchantment', 'land'].filter(t => obj.def.types.has(t)).length >= 2 && this.listens('cast_spell')) this.emit('play_card', { obj });
     this.flush();
   }
 

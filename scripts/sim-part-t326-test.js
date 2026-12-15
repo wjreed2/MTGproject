@@ -1671,5 +1671,23 @@ for (const ai of [true, false]) row(`op Counterspells my Grizzly Bears: I draw; 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Rendmaw, Creaking Nest: when it enters and whenever you play a card with two or more card types, each player creates a tapped 2/2 Bird with flying, goaded for the rest of the game");
+for (const ai of [true, false]) row(`enters: a Bird each; Ornithopter (artifact creature) cast: another each; Grizzly Bears: none; Darksteel Citadel played: another each, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Rendmaw, Creaking Nest', 'Ornithopter', 'Grizzly Bears', 'Darksteel Citadel'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const birds = h => h.bf.filter(x => x.isToken && /Bird/.test(x.def.name)).length;
+  H.put('me:Rendmaw, Creaking Nest'); H.settle();
+  check('enters: one Bird each', [g, o, o2].every(h => birds(h) === 1), [[g, o, o2].map(birds), H.log(/Rendmaw|Bird/i, 6)]);
+  H.cast('me:Ornithopter', { pool: [] }); H.settle();
+  check('Ornithopter: two Birds each', [g, o, o2].every(h => birds(h) === 2), [[g, o, o2].map(birds), H.log(/Rendmaw|Bird|Ornithopter/i, 6)]);
+  H.cast('me:Grizzly Bears', { pool: ['G', 'G'] }); H.settle();
+  check('Bears (one type): still two', [g, o, o2].every(h => birds(h) === 2), [g, o, o2].map(birds));
+  H.t.active = g; const dc = H.find('me:Darksteel Citadel'); g.move(dc, 'hand'); g.you.landsPlayed = 0; g.playLand(H.find('me:Darksteel Citadel', ['hand'])); H.settle();
+  check('Darksteel Citadel played: three each', [g, o, o2].every(h => birds(h) === 3), [[g, o, o2].map(birds), H.log(/Rendmaw|Bird|Citadel/i, 6)]);
+  check('the Birds are tapped and goaded', o.bf.filter(x => x.isToken).every(x => x.tapped && !!x.goad), o.bf.filter(x => x.isToken).map(x => [x.tapped, !!x.goad]));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

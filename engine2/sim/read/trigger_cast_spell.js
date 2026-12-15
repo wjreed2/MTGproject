@@ -257,6 +257,9 @@ function readHead(text, def) {
   if (/^whenever a spell or ability you control counters a spell$/.test(head)) return { alias: 'countered_spell', adj: {} };
   if (/^whenever you copy (?:an? )?(?:instant |sorcery |instant or sorcery )?spell$/.test(head)) return { copyWatch: true, adj: {} };   // read/copy_spell.js rdCopyWatch
   if (/^whenever you play a (?:card|land) from exile$/.test(head)) return { alias: 'play_from_exile', adj: {} };
+  // "whenever you play a card with two or more card types" (Rendmaw, Creaking Nest): a spell cast with two or more card types,
+  // or a land played that has them (Game#playLand emits 'play_card'; rd.playCard, rd.minTypes)
+  if (/^whenever you play a card with two or more card types$/.test(head)) { const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts, playCard: true, minTypes: 2 }); Object.assign(rd.adj, f.adj); return rd; }
   if (/^whenever you roll one or more dice$/.test(head)) return { alias: 'die_roll', adj: {} };
   // "Whenever you expend 4": as you spend your fourth total mana to cast spells during a turn (Game#cast evt.expend)
   if ((x = /^whenever you expend (\d+)$/.exec(head))) return { who: 'you', expend: +x[1], adj: {} };
@@ -450,6 +453,8 @@ function fits(g, rd, evt, src, F) {
   if (rd.expend && !(mine && evt.expend && evt.expend[0] < rd.expend && evt.expend[1] >= rd.expend)) return false;   // expend N: this spell spent the Nth mana
   if (rd.paidBySrc && !(rd.spentText ? (o.paidAbil || []).some(p => p.obj === src && p.text === rd.spentText) : (o.paidWith || []).includes(src))) return false;      // its own mana paid for the spell (T342: that ability's)
   if (rd.commanderSpell && !(o.isCommander && !evt.copy)) return false;     // T319: the spell is your commander
+  if (rd.minTypes && ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].filter(t => o.def.types && o.def.types.has(t)).length < rd.minTypes) return false;   // Rendmaw
+  if (evt.event === 'play_card' && !rd.playCard) return false;
   if (rd.srcAttacking && !(src && src.zone === 'battlefield' && src.attacking)) return false;   // T23
   if (rd.mvVsPower) { if (!src || src.zone !== 'battlefield') return false; const p = (src.home || g).chars(src).power, mv = o.def.mv || 0; if (rd.mvVsPower === '<' ? !(mv < p) : !(mv > p)) return false; }   // T23
   if (rd.from) {
