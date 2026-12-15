@@ -1090,6 +1090,10 @@ function finishDef(def) {
         const s0 = e.op === 'branch' && e.condition === null && (e.sub || []).length === 1 ? e.sub[0] : null, pm = s0 && /^you may pay ((?:\{[^}]+\})+)\. if you do, (copy that ability\b.*)$/i.exec(String(s0.text || ''));
         if (pm) { e.condition = { text: 'you may pay ' + pm[1] }; s0.text = pm[2].replace(/^c/, 'C'); }
       } }
+    // T326: "When you roll a natural 20, return this card from your graveyard to your hand." filed as a static (Critical Hit): a
+    // die-roll trigger (read/trigger_state_trigger.js dice natural), heard from the graveyard (below)
+    if (a.kind === 'static' && !a.trigger && /^when(?:ever)? you roll a natural \d+, /i.test(String(a.text || '').trim())) { a.kind = 'triggered'; a.trigger = { event: 'state_trigger', controller_scope: 'you', condition: null };
+      for (const e of a.effects || []) if (e && e.condition && /^when(?:ever)? you roll a natural \d+$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) e.condition = null; }   // (the head is the trigger's)
     if (a.kind === 'triggered' && a.trigger && /\b(return|put|exile) this card from your graveyard\b/i.test(a.text || '')) { rec.gy = true; def.hasGyTrigger = true; }   // T93: exile too (Council's Deliberation, Kozilek's Return, Ugin's Binding)
     // "Enchantment creatures" is both types at once, not either.
     // (a modal ability's modes too: "target artifact creature you control" in Mirage Mockery's first mode)

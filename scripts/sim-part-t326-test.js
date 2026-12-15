@@ -5404,5 +5404,13 @@ for (const resp of [false, true]) row('Reap at the opponent with two black creat
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const r of [20, 19]) row('Critical Hit in my graveyard, I roll a natural ' + r + ': ' + (r === 20 ? 'it returns to my hand' : 'it stays'), () => {
+  const H = mk({ me: ['Critical Hit'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.move(g.you.library.find(x => x.def.name === 'Critical Hit'), 'graveyard'); H.settle();
+  g.emit('die_roll', { amount: r, sides: 20, controller: 'you', batch: { rolls: [r], sum: r, sides: 20 } }); H.settle();   // as effects.js rollDice emits it
+  check(r === 20 ? 'in hand' : 'in graveyard', r === 20 ? g.you.hand.some(o => o.def.name === 'Critical Hit') : g.you.graveyard.some(o => o.def.name === 'Critical Hit'), [g.you.hand.map(o => o.def.name), g.you.graveyard.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

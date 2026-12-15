@@ -42,7 +42,8 @@ function readState(rec, def) {
 //   ring     "whenever the Ring tempts you[, if you chose a creature other than ~ as your Ring-bearer]", "whenever you choose a
 //            creature as your Ring-bearer" (ring_tempts, effects.js ringTempts; evt.obj = the Ring-bearer chosen, none: no creature)
 //   dice     "whenever you roll one or more dice" (once per roll, 706: evt.batch; "the result" = the batch's total),
-//            "whenever you roll a die's highest natural result" (each die: its natural result equals its sides)
+//            "whenever you roll a die's highest natural result" (each die: its natural result equals its sides),
+//            "when you roll a natural 20" (natural: that face; T326 Critical Hit, from the graveyard)
 //   coin     "whenever you / a player win(s) a coin flip" (coin_flip, filter.js flipCoins; each flip won)
 //   dungeon  "whenever you complete a dungeon" (dungeon_completed, dungeons.js complete)
 function selfWord(w, def) {
@@ -66,6 +67,7 @@ function readEvent(t, cond, def) {
   if (/^whenever you choose a creature as your ring-bearer, /.test(t)) return { form: 'ring', hear: 'ring_tempts', bearer: true, other: false, condRead: true };
   if (/^whenever you roll one or more dice, /.test(t)) return { form: 'dice', hear: 'die_roll', some: true, condRead: true };
   if (/^whenever you roll a die's highest natural result, /.test(t)) return { form: 'dice', hear: 'die_roll', highest: true, condRead: true };
+  if ((m = /^when(?:ever)? you roll a natural (\d+), /.exec(t))) return { form: 'dice', hear: 'die_roll', natural: +m[1], condRead: true };   // T326 (Critical Hit)
   if ((m = /^whenever (you|a player) wins? a coin flip, /.exec(t))) return { form: 'coin', hear: 'coin_flip', who: m[1] === 'you' ? 'you' : 'any', condRead: true };
   if (/^whenever you complete a dungeon, /.test(t)) return { form: 'dungeon', hear: 'dungeon_completed', condRead: true };
   // T171: "Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature" (Selfless
@@ -122,6 +124,7 @@ function fits(g, rd, evt, src) {
   if (rd.form === 'dice') {
     if (evt.controller === 'opp') return false;
     if (rd.highest) return evt.amount != null && !!evt.sides && evt.amount === evt.sides;   // a natural result (adjustments come later)
+    if (rd.natural) return evt.amount === rd.natural && !evt.planar;   // "a natural 20": the die's own face (effects.js emits the roll before any adjustment)
     const b = evt.batch; if (!b) return true;                                                // one or more dice: once per roll (706.2)
     b.heard = b.heard || []; if (b.heard.some(([s, r]) => s === src && r === rd)) return false; b.heard.push([src, rd]); return true;
   }
