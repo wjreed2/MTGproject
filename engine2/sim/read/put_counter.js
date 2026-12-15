@@ -345,6 +345,9 @@ function read(e, a, def, where, ptext, prev) {
     // "move any number of +1/+1 counters from other permanents you control onto this creature" (Aetherborn Marauder)
     const mm = /^(?:then )?(?:you may )?move any number of (?:([+-]\d\/[+-]\d|[a-z]+) )?counters from (?:among )?(other )?(creatures|permanents) you control onto (that creature|this creature|it)$/.exec(t);
     if (mm) { rd.form = 'move_to'; rd.from = 'among'; rd.amount = 'any'; rd.kind = mm[1] || null; rd.among = { types: mm[3] === 'creatures' ? ['creature'] : null, other: !!mm[2] }; rd.onto = /^this creature$/.test(mm[4]) ? 'self' : 'aimed'; return rd; } }
+  // T326 (Iron Apprentice): "When this creature dies, if it had counters on it, put those counters on target creature you
+  // control": the data's amount "counters it had" (its kind '+1/+1' a guess): every kind it had, that many (its last counters)
+  if (/^counters it had$/.test(formula) && /^when (?:this creature|~) dies, if it had counters on it, put those counters on target creature(?: you control)?\.?$/.test(String(aw || '').trim())) { rd.form = 'those_counters'; rd.onlyKind = null; rd.from = 'self'; rd.onto = 'targets'; return rd; }
   // ── "put its counters / those counters on …" (122.8 / 122.9): each kind the permanent had, that many ──
   { const w = [formula, ofText, t].join(' | ');
     const m = /(?:^|\| )(?:put )?(?:(its|those|this creature's|that creature's|([a-z0-9 ,'-]+)'s) (?:([+-]\d\/[+-]\d) )?counters|counters that were on it)(?: on (.+))?(?: \||$)/.exec(w);

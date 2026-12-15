@@ -4513,5 +4513,20 @@ for (const ai of [true, false]) {
   });
 }
 
+console.log('Iron Apprentice: when it dies with counters on it, put those counters (every kind, that many) on target creature you control');
+for (const ai of [true, false]) {
+  const who = ai ? 'AI' : 'person';
+  row(`dies with two +1/+1 and an oil counter: Gray Ogre gets both kinds, ${who}`, () => {
+    const H = mk({ me: ['Iron Apprentice', 'Gray Ogre'], op: ['Lightning Bolt x2'], op2: [] }, { ai, cards });
+    const g = H.G('me'); const ia = H.put('me:Iron Apprentice'); const go = H.put('me:Gray Ogre');
+    ia.counters = { '+1/+1': 2, oil: 1 }; g.dirty();
+    if (!ai) H.ans.targets = go;
+    H.cast('op:Lightning Bolt', { aim: ia }); H.settle();
+    check(`${who}: Apprentice died`, ia.zone === 'graveyard', ia.zone);
+    check(`${who}: Gray Ogre has +1/+1 x2 and oil x1`, (go.counters['+1/+1'] || 0) === 2 && (go.counters.oil || 0) === 1, [go.counters, H.log(/Apprentice|counter/i, 6)]);
+    check(`${who}: no gaps`, H.skips().length === 0, H.skips());
+  });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
