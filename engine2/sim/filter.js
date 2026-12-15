@@ -875,6 +875,8 @@ function quantity(g, n, ctx, dflt) {
   // T85: an X filed as the words 'X' (kind variable) after a step that fixed X ("you may pay X life, where X is …. If you do,
   // … put X +1/+1 counters": G'raha Tia): the X of this resolution
   if (rda.what === 'x' && rda.from === 'paid' && n.kind === 'variable' && /^x$/i.test(String(n.formula || '').trim()) && ctx && ctx.x != null) return Math.max(0, ctx.x);
+  // T326 (read/amount.js or_if): "N, or M if <condition>" (Galvanize): M when the condition holds as it resolves, else N
+  if (rda.what === 'or_if') { const c = condition(g, { text: rda.cond }, ctx || {}); return c == null ? (dflt === undefined ? null : dflt) : c ? rda.b : rda.a; }
   const it = rda.base ? null : rda;                                     // the fields of the words themselves (no wrapper)
   // POOLA battlefront: "the number of opponents you attacked this turn": the opponents whose Game#attackedByTurn holds this
   // player's current turn (set as attackers are declared), not every opponent

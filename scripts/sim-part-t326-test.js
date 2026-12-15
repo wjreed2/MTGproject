@@ -5289,5 +5289,14 @@ for (const [host, vig] of [['Elite Vanguard', true], ['Savannah Lions', false]])
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const [draws, dmg] of [[1, 3], [2, 5]]) row('Galvanize at Serra Angel after ' + draws + ' draw(s) this turn: ' + dmg + ' damage', () => {
+  const H = mk({ me: ['Galvanize'], op: ['Serra Angel'], op2: [] }, { ai: true, cards }); H.put('op:Serra Angel'); H.settle();
+  const g = H.G('me'); g.you.drawnThisTurn = 0; for (let i = 0; i < draws; i++) g.draw(1);
+  H.cast('me:Galvanize', { aim: 'op:Serra Angel' }); H.settle();
+  check(dmg + ' damage', H.log(new RegExp(dmg + " damage to op's Serra Angel")).length === 1, H.log(/damage/, 2));
+  check(dmg === 5 ? 'Serra Angel dies' : 'Serra Angel lives', (H.bf('op').length === 0) === (dmg === 5), H.bf('op'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

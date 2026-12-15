@@ -444,6 +444,11 @@ function readOf(n) {
   if (n.kind === 'fixed') return { what: 'fixed', value: n.value == null ? 1 : n.value };
   if (n.kind === 'destroyed_way') return n.unread ? { what: 'count', count: 'step', unread: 'destroyed this way' } : { what: 'count', count: 'step', words: 'destroyed this way' };
   if (n.kind === 'x' && !n.formula) return { what: 'x', from: 'paid' };
+  // T326: "3, or 5 if you've drawn two or more cards this turn" (Galvanize's damage, its "instead" sentence filed as the amount):
+  // one number or the other by a condition read/branch.js reads (filter.js quantity asks it as the effect resolves)
+  { const om = n.kind === 'variable' && /^(\d+), or (\d+) (if .+)$/i.exec(String(n.formula || '').trim());
+    if (om) { let r = null; try { r = require('./branch').read({ text: om[3] }); } catch (_) { r = null; }
+      if (r && r.k !== 'text') return { what: 'or_if', a: +om[1], b: +om[2], cond: om[3], words: n.formula }; } }
   // T76: "Add one mana of this artifact's last noted type" (Jeweled Amulet): the data files the mana's TYPE as the amount; the words say one (read/add_mana.js colours 'noted')
   if (n.kind === 'variable' && /^this (?:artifact|permanent)'s last noted type$/i.test(String(n.formula || '').trim())) return { what: 'fixed', value: 1, typeWords: true };
   // T342: "Double the amount of each type of unspent mana you have" (Doubling Cube) filed as the add's amount: the unspent mana
