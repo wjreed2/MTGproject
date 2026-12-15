@@ -820,7 +820,13 @@ function onceOf(e, a, at, t, def) {
       const ot = lc(e.target && e.target.object && e.target.object.text || '').trim();
       const dw = /^(non[a-z]+) spells; players dealt damage this way$/.exec(ot);
       if (dw && /\bplayers dealt damage this way can'?t cast (non[a-z]+) spells this turn\b/.test(lc(at))) return { form: 'cast_ban', dealtWay: true, types: [dw[1]] };
-      return { form: 'cast_ban' };
+      // T326 (lock holes: Ranger-Captain of Eos, Avatar's Wrath, Xantid Swarm, Reflector Mage, Hope of Ghirapur): the object's
+      // words are part of the ban; only the shapes effects.js restrictOnce 'cast_ban' holds are read (a permanent's static is read
+      // by its class instead: the unread is dropped for it below)
+      const kinds = /^(?:non)?(?:creature|artifact|enchantment|instant|sorcery|planeswalker|land)(?: (?:or|and) (?:non)?(?:creature|artifact|enchantment|instant|sorcery|planeswalker))*(?: spells?)?$/;
+      const known = !ot || kinds.test(ot.split(';')[0].trim()) || /^defending player$/.test(ot) || /^(?:spells )?from anywhere other than their hands?$/.test(ot)
+        || (/^with the same name as that creature$/.test(ot) && e.target && e.target.who === 'owner') || /^additional spells$/.test(ot);
+      return known ? { form: 'cast_ban' } : { form: 'cast_ban', unread: 'cast ban: ' + ot.slice(0, 80) };
     }
     case 'mana_persists': return { form: 'mana_persists', colors: ((at.match(/\{[WUBRG]\}/g) || []).map(x => x[1])) };
     case 'spend_only': return { form: 'spend_only' };

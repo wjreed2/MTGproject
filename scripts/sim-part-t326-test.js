@@ -5057,5 +5057,52 @@ row('AI, X=3 with no creatures: op is dealt damage; op can\'t cast Divination th
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('One-shot cast bans read their object words (lock holes: before, each banned every spell, or every opponent)');
+const inHand = (H, s) => { const [seat] = s.split(':'); const h = H.G(seat); const o = H.find(s, ['hand']) || H.find(s, ['library']); if (o.zone !== 'hand') h.move(o, 'hand'); return o; };
+const canCast = (H, s) => { const [seat] = s.split(':'); return !H.G('me').table.cantCastWhy(H.G(seat), inHand(H, s)); };
+row('Ranger-Captain of Eos, sacrificed: op can\'t cast Divination, can cast Gray Ogre', () => {
+  const H = mk({ me: ['Ranger-Captain of Eos'], op: ['Divination', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  H.put('me:Ranger-Captain of Eos'); H.settle(); H.activate('me:Ranger-Captain of Eos', 0, { pool: [] }); H.settle();
+  check('Divination banned, Gray Ogre not', !canCast(H, 'op:Divination') && canCast(H, 'op:Gray Ogre'), H.log(/can't cast/, 2));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Calamity's Wake: every player, noncreature spells only", () => {
+  const H = mk({ me: ["Calamity's Wake", 'Divination', 'Gray Ogre'], op: ['Divination', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  H.settle(); H.cast("me:Calamity's Wake"); H.settle();
+  check('op and I: Divination banned, Gray Ogre not', !canCast(H, 'op:Divination') && canCast(H, 'op:Gray Ogre') && !canCast(H, 'me:Divination') && canCast(H, 'me:Gray Ogre'), H.log(/can't cast/, 2));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Avatar's Wrath: opponents can't cast spells from anywhere other than their hands: op's Divination in hand still castable, from the library not", () => {
+  const H = mk({ me: ["Avatar's Wrath"], op: ['Divination', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  H.settle(); H.cast("me:Avatar's Wrath"); H.settle(); const T = H.G('me').table, o = H.G('op');
+  const lib = H.find('op:Gray Ogre', ['library']);
+  check('from hand: castable', canCast(H, 'op:Divination'), H.log(/can't cast/, 2));
+  check('from the library: banned', !!(lib && T.cantCastWhy(o, lib)), H.log(/can't cast/, 2));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Xantid Swarm attacks op: op (the defending player) can\'t cast spells this turn; op2 can', () => {
+  const H = mk({ me: ['Xantid Swarm'], op: ['Divination'], op2: ['Divination'] }, { ai: true, cards });
+  H.put('me:Xantid Swarm').sick = false; H.settle();
+  let r = null; H.turn('me', { main2: () => { r = [canCast(H, 'op:Divination'), canCast(H, 'op2:Divination')]; }, attack: [['me:Xantid Swarm', 'op']] });
+  check('op banned, op2 not', JSON.stringify(r) === '[false,true]', [r, H.log(/can't cast/, 2)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Reflector Mage bounces op's Hill Giant: op can't cast Hill Giant until my next turn, can cast Divination; op2 can cast its Hill Giant", () => {
+  const H = mk({ me: ['Reflector Mage'], op: ['Hill Giant', 'Divination'], op2: ['Hill Giant'] }, { ai: true, cards });
+  H.put('op:Hill Giant'); H.settle(); H.cast('me:Reflector Mage', { aim: 'op:Hill Giant' }); H.settle();
+  check('Hill Giant banned for op, Divination not', !canCast(H, 'op:Hill Giant') && canCast(H, 'op:Divination'), H.log(/can't cast/, 2));
+  check("op2's Hill Giant castable", canCast(H, 'op2:Hill Giant'));
+  H.turn('op', {}); check('still banned on op\'s turn', !canCast(H, 'op:Hill Giant'));
+  H.turn('me', {}); check('free from my next turn', canCast(H, 'op:Hill Giant'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Hope of Ghirapur hits op, then is sacrificed: op can\'t cast Divination until my next turn, can cast Gray Ogre', () => {
+  const H = mk({ me: ['Hope of Ghirapur'], op: ['Divination', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  H.put('me:Hope of Ghirapur').sick = false; H.settle();
+  H.turn('me', { main2: () => { H.activate('me:Hope of Ghirapur', 0, { keepTurn: true }); }, attack: [['me:Hope of Ghirapur', 'op']] });
+  check('Divination banned, Gray Ogre not', !canCast(H, 'op:Divination') && canCast(H, 'op:Gray Ogre'), H.log(/Hope|can't cast/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

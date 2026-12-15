@@ -8577,7 +8577,10 @@ function restrictOnce(g, e, ctx, rd) {
     case 'cast_ban': {
       if (ctx.announcing || !g.table) return false;
       const T = g.table, f = (e.target && e.target.object) || {}, who = e.target && e.target.who;
-      const types = rd.types || (f.types || []).map(t => String(t).toLowerCase()).filter(t => t !== 'spell' && t !== 'card');
+      // T326 (lock hole, Ranger-Captain of Eos): "noncreature spells" / "creature spells" / "instant or sorcery spells" are the
+      // object's words, its types only ['spell']: those kinds (before, every spell was banned)
+      const kindW = /^((?:non)?(?:creature|artifact|enchantment|instant|sorcery|planeswalker|land)(?: (?:or|and) (?:non)?(?:creature|artifact|enchantment|instant|sorcery|planeswalker))*)(?: spells?)?$/.exec(String(f.text || '').toLowerCase().split(';')[0].trim());   // (Hope of Ghirapur: "noncreature spells; target player who …")
+      const types = rd.types || (kindW ? kindW[1].split(/ (?:or|and) /) : (f.types || []).map(t => String(t).toLowerCase()).filter(t => t !== 'spell' && t !== 'card'));
       // T326 (Aurelia's Fury): only the players this ability's damage was dealt to (ctx.dealtTo); none hit, no ban
       if (rd.dealtWay) {
         const seats = [...new Set((ctx.dealtTo || []).map(x => (x && x.you ? x : x && x.game)).filter(x => x && x.you))];
@@ -8586,13 +8589,28 @@ function restrictOnce(g, e, ctx, rd) {
         g.note(`    ${seats.map(x => x.name).join(', ')} can't cast ${types.join(' or ')} spells this turn`);
         return true;
       }
-      const ban = { types, by: g, round: T.round, opps: who !== 'each_player' && who !== 'you', only: who === 'you' ? g : who === 'target_opponent' || who === 'target_player' ? (playerPickOf(g, e, ctx) || null) : null, src: cardName(ctx) };
+      // T326 (lock hole, Avatar's Wrath): "can't cast spells from anywhere other than their hands": the hand is still open
+      const notFromHand = /^(?:spells )?from anywhere other than their hands?$/.test(String(f.text || '').toLowerCase().trim()) || undefined;
+      const ban = { types, notFromHand, by: g, round: T.round, opps: who !== 'each_player' && who !== 'you', only: who === 'you' ? g : who === 'target_opponent' || who === 'target_player' ? (playerPickOf(g, e, ctx) || null) : null, src: cardName(ctx) };
       if (e.duration === 'until_your_next_turn') { ban.round = T.round - 1; ban.ends = 'start'; }   // ends as your next turn begins (T80: Table#_beginTurn, whatever the seat order)
       else if (!e.duration || e.duration === 'eot') ban.turn = T.turnId();
       else return skip(g, ctx, 'cast ban of this duration (' + e.duration + '): ' + text.slice(0, 60));
+      // T326 (lock hole, Xantid Swarm): "Whenever this creature attacks, defending player can't cast spells this turn": that one
+      // player (the attack's defending player), not every opponent
+      if (/^defending player$/.test(String(f.text || '').toLowerCase().trim())) { const dp = thatOppOf(g, ctx); if (!dp || !dp.game) return false; ban.only = dp.game; ban.opps = false; }
+      // T326 (lock hole, Reflector Mage): "That creature's owner can't cast spells with the same name as that creature until your
+      // next turn": that owner only, that name only (before: every opponent, every spell). The creature is the ability's target.
+      if (/^with the same name as that creature$/.test(String(f.text || '').toLowerCase().trim()) && who === 'owner') {
+        const ref = [...(ctx.picked ? ctx.picked.values() : [])].flat().find(o => o && o.def);
+        if (!ref) return false;
+        const zones = h => [h.you.hand, h.you.graveyard, h.you.exile, h.you.library, h.bf];
+        const own = T.games.find(h => zones(h).some(z => z.includes(ref))) || ref.home;
+        if (!own) return false;
+        ban.only = own; ban.opps = false; ban.name = ref.def.name;
+      }
       if ((who === 'target_opponent' || who === 'target_player') && !ban.only) return false;
       (T.castBans || (T.castBans = [])).push(ban);
-      g.note(`    ${ban.only ? (ban.only === g ? g.name : ban.only.name) : ban.opps ? 'opponents' : 'players'} can't cast ${types.length ? types.join(' or ') + ' ' : ''}spells ${ban.turn ? 'this turn' : 'until ' + g.name + "'s next turn"}`);
+      g.note(`    ${ban.only ? (ban.only === g ? g.name : ban.only.name) : ban.opps ? 'opponents' : 'players'} can't cast ${types.length ? types.join(' or ') + ' ' : ''}spells${ban.name ? ' named ' + ban.name : ''}${notFromHand ? ' from anywhere other than their hands' : ''} ${ban.turn ? 'this turn' : 'until ' + g.name + "'s next turn"}`);
       return true;
     }
     // T215: "You can cast only one more spell this turn" (Irencrag Feat): T.castBans cap (Table#cantCastWhy) = casts so far + N

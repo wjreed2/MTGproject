@@ -575,6 +575,8 @@ class Table {
       if (b.turn && b.turn !== this.turnId()) continue;                            // "this turn" only
       if (b.tax) continue;                                                          // T185: a tax for a while (Table#spellTax)
       if (b.seats ? !b.seats.has(g.seat) : b.only ? b.only !== g : (b.opps && b.by === g)) continue;   // (seats: Aurelia's Fury, the players dealt damage)
+      if (b.notFromHand && obj.zone === 'hand') continue;   // T326: Avatar's Wrath
+      if (b.name && d.name !== b.name) continue;   // T326: Reflector Mage (that name only)
       if (b.cap != null) { if (g.castsThisTurn() >= b.cap) return `${b.src || 'a spell'}: you can't cast more spells this turn`; continue; }   // T215 (Irencrag Feat)
       if (!b.types || !b.types.length || b.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))) return `${b.src || 'a spell'}: you can't cast ${b.types && b.types.length ? b.types.join(' or ') + ' ' : ''}spells ${b.turn ? 'this turn' : 'now'}`;
     }
