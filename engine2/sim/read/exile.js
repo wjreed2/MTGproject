@@ -496,6 +496,10 @@ function classify(e, rd, w, at, def, a) {
   // (effects.js exile rd.sameName 'ctl' | 'all'). Any other "and all other …" tail is not read (it used to be dropped).
   { const m = /^exile target ([a-z]+) and all other ([a-z]+?)s? (its controller controls )?with the same name as that ([a-z]+)$/.exec(w);
     if (m && m[1] === m[2] && m[1] === m[4] && !f.all) return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: false, thatPlayer: false, xTargets: false, sameName: m[3] ? 'ctl' : 'all', sameKind: m[1] });
+    // T326: "you may exile target nonland permanent not named Detention Sphere and all other permanents with the same name as
+    // that permanent" (Detention Sphere): optional, the target's own words ("nonland", "not named <this card>") its filter's
+    const d = /^(you may )?exile target (nonland )?([a-z]+) not named ([a-z0-9' ,-]+?) and all other ([a-z]+?)s? with the same name as that ([a-z]+)$/.exec(w);
+    if (d && d[3] === d[5] && d[3] === d[6] && !f.all && def && d[4] === lc(def.name)) return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: false, thatPlayer: false, xTargets: false, sameName: 'all', sameKind: d[3], may: !!d[1] || undefined });
     if (/^(?:you may )?exile target [^.]* and all other\b/.test(w)) { rd.unread = w; return set('unread'); } }
   // T323: "Exile enchanted creature and all Auras attached to it" (Flickerform): the host of this Aura and every Aura on it,
   // this one too (effects.js exile 'host_auras'); ctx.last = the host ("that card"), ctx.exiled = every card exiled this way

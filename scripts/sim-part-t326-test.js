@@ -5014,5 +5014,27 @@ for (const [atk, land, want] of [[['Elvish Warrior'], 1, 'Elvish Warrior'], [['E
   });
 }
 
+console.log('Detention Sphere: "you may exile target nonland permanent not named Detention Sphere and all other permanents with the same name as that permanent"; leaves: "return the exiled cards"');
+for (const [ai, yes] of [[true, null], [false, true], [false, false]]) {
+  row(`${ai ? 'AI' : 'person ' + (yes ? 'exiles' : 'declines')}: op's two Hill Giants and op2's Hill Giant ${ai || yes ? 'exiled, Gray Ogre stays; all three return when the Sphere leaves' : 'stay'}`, () => {
+    const H = mk({ me: ['Detention Sphere'], op: ['Hill Giant x2', 'Gray Ogre'], op2: ['Hill Giant'] }, { ai, cards });
+    const g = H.G('me'); for (const n of ['op:Hill Giant', 'op:Hill Giant', 'op:Gray Ogre', 'op2:Hill Giant']) H.put(n); H.settle();
+    if (!ai) { H.ans.may = yes; H.ans.targets = 'Hill Giant'; }
+    H.cast('me:Detention Sphere', { aim: 'op:Hill Giant' }); H.settle();
+    const out = ai || yes;
+    check(out ? 'only Gray Ogre left' : 'nothing exiled', JSON.stringify([H.bf('op').sort(), H.bf('op2')]) === (out ? '[["Gray Ogre"],[]]' : '[["Gray Ogre","Hill Giant","Hill Giant"],["Hill Giant"]]'), [H.bf('op'), H.bf('op2'), H.log(/exile/i, 4)]);
+    g.move(g.bf.find(o => o.def.name === 'Detention Sphere'), 'graveyard'); H.settle();
+    check('all back after it leaves', JSON.stringify([H.bf('op').sort(), H.bf('op2')]) === '[["Gray Ogre","Hill Giant","Hill Giant"],["Hill Giant"]]', [H.bf('op'), H.bf('op2')]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+row("op's own Detention Sphere can't be its target (not named Detention Sphere); the AI takes op's Serra Angel", () => {
+  const H = mk({ me: ['Detention Sphere'], op: ['Detention Sphere', 'Serra Angel'], op2: [] }, { ai: true, cards });
+  H.put('op:Detention Sphere'); H.put('op:Serra Angel'); H.settle();
+  H.cast('me:Detention Sphere'); H.settle();
+  check("op keeps its Sphere, loses the Angel", H.bf('op').join() === 'Detention Sphere', H.bf('op'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
