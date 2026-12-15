@@ -63,6 +63,9 @@ const sing = w => PLURAL[w] || (w.endsWith('ies') ? w.slice(0, -3) + 'y' : w.end
 function filterWords(words) {
   let w = String(words || '').toLowerCase().trim().replace(/^untapped /, '').replace(/^other /, '');
   const f = { types: [], subs: [], colours: [], nontoken: false, token: false, legendary: false, kw: null, anyOf: false, notTypes: [] };
+  // "six creatures named Shadowborn Apostle", "five untapped attacking creatures you control named Templar Knight": the source's
+  // name (readWith sets f.name; fits compares)
+  { const nm = / named this permanent$/.exec(w); if (nm) { f.namedSelf = true; w = w.slice(0, nm.index); } }
   const kw = /\s+with (flying|haste|defender)$/.exec(w); if (kw) { f.kw = kw[1]; w = w.slice(0, kw.index); }
   if (/(,| and\/or | or )/.test(w)) f.anyOf = true;
   for (let t of w.split(/,\s*(?:and\/or\s+|or\s+)?|\s+and\/or\s+|\s+or\s+|\s+/).filter(Boolean)) {
@@ -486,7 +489,7 @@ function readWith(a, line, selfName) {
         const out = [];
         for (const l of ls) {
           if (l.self) { out.push({ k: 'sac_self', paidHere: true }); continue; }
-          const f = /\bnamed\b/.test(l.words) ? null : filterWords(l.words);
+          const f = /\bnamed\b/.test(l.words) && !/^[a-z]+ named this permanent$/.test(l.words) ? null : filterWords(l.words);   // ("six creatures named Shadowborn Apostle": filterWords namedSelf)
           if (!f || f.kw) { bad.push('sacrifice ' + w); out.length = 0; break; }
           if (/^other\b/.test(l.words) || ls.some(x => x.self)) f.other = true;   // "other": not this permanent
           out.push({ k: 'sac_n', n: l.n, f });
@@ -529,6 +532,7 @@ function readWith(a, line, selfName) {
   // (T342: a mana ability that adds X mana, "Tap X untapped tokens you control: Add X mana …" (Hazel), is one Game#sources option per X
   // (Game#manaVary): read; a mana ability whose amount is not that X stays unread)
   if (rd.parts.some(p => p.k === 'tap_others' && p.x) && ((a.kind === 'mana' && !(a.effects || []).some(e => e && e.op === 'add_mana' && e.n && e.n.kind === 'x' && !e.n.formula)) || /\bwith mana value x\b/i.test(text))) bad.push('tap x untapped (x must fit ' + (a.kind === 'mana' ? 'a mana ability' : 'a target\'s mana value') + ')');
+  for (const p of rd.parts) if (p && p.f && p.f.namedSelf) p.f.name = nm;   // (filterWords "named this permanent")
   if (bad.length) rd.unread = bad.join('; ');
   return rd;
 }
@@ -566,6 +570,7 @@ function fits(g, F, f, o) {
   if (f.nontoken && o.isToken) return false;
   if (f.token && !o.isToken) return false;
   if (f.legendary && !o.def.isLegendary) return false;
+  if (f.namedSelf && (!f.name || ![o.def.name, o.def.frontName].some(x => x && String(x).toLowerCase() === f.name))) return false;
   if (f.snow && !(o.def.supertypes && (o.def.supertypes.has ? o.def.supertypes.has('snow') : o.def.supertypes.includes('snow')))) return false;
   if (f.kw && !g.hasKw(o, f.kw)) return false;
   for (const t of f.notTypes) if (t === 'land' ? g.isLandObj(o) : t === 'creature' ? g.isCreature(o) : o.def.types.has(t)) return false;

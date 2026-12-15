@@ -5203,5 +5203,16 @@ for (const [pre, n] of [[[], 1], [['Gray Ogre'], 1], [['Opt', 'Divination'], 3]]
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const k of [6, 5]) row('Shadowborn Apostle x' + k + ' and a Gray Ogre: "Sacrifice six creatures named Shadowborn Apostle" ' + (k === 6 ? 'pays it (the six, not the Ogre): Lord of the Pit put onto the battlefield' : 'can not be paid'), () => {
+  const H = mk({ me: Array(6).fill('Shadowborn Apostle').concat(['Gray Ogre', 'Lord of the Pit', 'Swamp']), op: [], op2: [] }, { ai: true, cards });
+  for (let i = 0; i < k; i++) H.put('me:Shadowborn Apostle').sick = false;
+  H.put('me:Gray Ogre'); H.put('me:Swamp'); H.settle();
+  const g = H.G('me'), src = g.bf.find(o => o.def.name === 'Shadowborn Apostle');
+  check(k === 6 ? 'activatable' : 'not activatable', !!g.activatable(src, src.def.activated[0]) === (k === 6));
+  if (k === 6) { H.activate('me:Shadowborn Apostle', 0); H.settle();
+    check('six sacrificed, the Ogre kept, the Demon in', JSON.stringify(H.bf('me')) === JSON.stringify(['Gray Ogre', 'Swamp(T)', 'Lord of the Pit']) && H.z('me', 'graveyard').filter(n => n === 'Shadowborn Apostle').length === 6, [H.bf('me'), H.z('me', 'graveyard')]); }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
