@@ -5953,7 +5953,7 @@ class Game {
     const cost = cloneCost(base);
     if (COMMAND_MODES.has(mode) && obj.zone === 'command') { const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts, tl = RC.taxLife(d); if (tl != null) cost.life = (cost.life || 0) + tl * n; else cost.generic += 2 * n; }   // 903.8: per commander (T214: Liesa pays the tax in life)
     let cut = 0;
-    const pipCut = [];
+    const pipCut = [], pipOr = [];   // pipOr: "{U} (or {1})" symbols: {1} off when no such pip is left (read/cost.js orOne)
     const ctx = { src: null, spell: obj };   // (T222: the spell whose cost this is: "that spell" / "they" in a reduction's amount)
     // Reductions are read once (read/cost.js, e.rd): scope 'spells' (another permanent's, for the spells it names), 'self'
     // ("this spell costs"), 'affinity' (the keyword below), 'ability' (Game#abilityCut / read/activated.js). An unread one
@@ -5972,7 +5972,13 @@ class Game {
       if (!F.matches(this, rd.filter, obj, src)) continue;
       ctx.src = src;
       // "…cost {U} less" / "{1}{U} less": the coloured part comes off the coloured requirement (601.2f), never the generic.
-      if (rd.cut) { cut += rd.cut.generic; pipCut.push(...rd.cut.pips); continue; }
+      if (rd.cut && rd.cutEach) {   // "costs {U} less for each …" (read/cost.js cutEach): the symbols once per thing counted
+        const k = F.quantity(this, rd.cutEach, ctx, 1);
+        if (k == null || !Number.isFinite(k)) { this.skip(src.def.name, 'cost reduction amount: ' + String(rd.cutEach.formula || (rd.cutEach.of && rd.cutEach.of.text) || '')); continue; }
+        for (let i = 0; i < k; i++) { cut += rd.cut.generic; (rd.cut.orOne ? pipOr : pipCut).push(...rd.cut.pips); }
+        continue;
+      }
+      if (rd.cut) { cut += rd.cut.generic; (rd.cut.orOne ? pipOr : pipCut).push(...rd.cut.pips); continue; }
       let amt = e.n ? F.quantity(this, e.n, ctx, 1) : (e.mana ? parseCost(e.mana).generic : 1);
       if (amt == null || !Number.isFinite(amt)) { this.skip(src.def.name, 'cost reduction amount: ' + String(e.text || rec.a.text || '').slice(0, 160)); continue; }
       cut += amt;
@@ -6000,8 +6006,8 @@ class Game {
       if (rd.cond) { const r = F.condition(this, rd.cond, { src: obj }); if (r !== true) { if (r === null) this.skip(d.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
       if (rd.cut && rd.cutEach) {   // "costs {G} less for each …" (read/cost.js cutEach): the symbols once per thing counted
         const k = F.quantity(this, rd.cutEach, { src: obj }, 1);
-        if (k == null || !Number.isFinite(k)) { this.skip(d.name, 'cost reduction amount: ' + rd.cutEach.formula); continue; }
-        for (let i = 0; i < k; i++) { cut += rd.cut.generic; pipCut.push(...rd.cut.pips); }
+        if (k == null || !Number.isFinite(k)) { this.skip(d.name, 'cost reduction amount: ' + String(rd.cutEach.formula || (rd.cutEach.of && rd.cutEach.of.text) || '')); continue; }
+        for (let i = 0; i < k; i++) { cut += rd.cut.generic; (rd.cut.orOne ? pipOr : pipCut).push(...rd.cut.pips); }
         continue;
       }
       if (rd.cut) { cut += rd.cut.generic; pipCut.push(...rd.cut.pips); continue; }
@@ -6056,6 +6062,10 @@ class Game {
     // time a sorcery could not be and nothing else lets it (read/cost.js flashMore)
     { const fm = (mode == null || mode === 'hand' || mode === 'command') && RC.flashMore(d);
       if (fm && !this.sorceryTime() && !d.types.has('instant') && !RKW.hasFlash(d) && !this.flashOk(d, obj, true)) { const fc = parseCost(fm); cost.generic += fc.generic; cost.pips.push(...fc.pips); } }
+    // "{U} (or {1})" (pipOr): a pip of that colour the other cuts leave, else {1} of the generic
+    if (pipOr.length) { const left = cost.pips.slice(), take = p => { let i = left.indexOf(p); if (i < 0) i = left.findIndex(x => x.length > 1 && x.includes(p)); if (i >= 0) left.splice(i, 1); return i >= 0; };
+      for (const p of pipCut) take(p);
+      for (const p of pipOr) { if (take(p)) pipCut.push(p); else cut += 1; } }
     // Cost increases go on before reductions, and any reduction left for X applies once its amount is chosen (601.2f).
     const generic = cost.generic + (this.table ? this.table.spellTax(this, obj) : 0) - cut;
     if (this.table) cost.pips.push(...this.table.spellTaxPips(this, obj));   // T57: coloured taxes (the Leeches)

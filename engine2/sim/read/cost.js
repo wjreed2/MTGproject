@@ -423,7 +423,21 @@ function cutSymbols(e, at) {
   const syms = (String(m).match(/\{([^}]+)\}/g) || []).map(x => x.slice(1, -1).toUpperCase());
   const pips = syms.filter(x => /^[WUBRGC]$/.test(x));
   if (!pips.length) return null;
-  return { generic: syms.filter(x => /^\d+$/.test(x)).reduce((k, x) => k + +x, 0), pips };
+  // "costs {U} (or {1}) less" (Eluge): each such symbol takes {1} off when the spell has no pip of that colour left
+  const orOne = /\bcosts? \{[wubrg]\} \(or \{1\}\) less\b/i.test((e.text || '') + ' ' + (at || ''));
+  return Object.assign({ generic: syms.filter(x => /^\d+$/.test(x)).reduce((k, x) => k + +x, 0), pips }, orOne ? { orOne: true } : {});
+}
+/**
+ * "… costs {G} less to cast for each green creature you control" (Khalni Hydra, Demilich, Eluge): the amount the coloured
+ * symbols are taken off for (Game#spellCost cutEach): the words when read/amount.js reads them, else the data's count (its
+ * qualifier text filter.js reads: Eluge's "land you control with a flood counter on it"); null: unread
+ */
+function cutEachOf(e, words) {
+  const w = /\bless to cast (for each [a-z0-9 ,'/+-]+?)\.?$/i.exec(trim(words));
+  const rd = w && require('./amount').read({ kind: 'variable', formula: lc(w[1]) });
+  if (rd && rd.what && rd.what !== 'special' && !rd.unread) return { kind: 'variable', formula: lc(w[1]) };
+  if (w && e.n && e.n.kind === 'count' && e.n.of) return e.n;
+  return null;
 }
 /** "<Kind> abilities you activate cost {N} less to activate" (read/activated.js othersCuts). */
 const EQUIP_ALT = t => String(t).replace(/^equip costs you pay cost (\{\d+\}) less\.?$/i, 'equip abilities you activate cost $1 less to activate.');
@@ -654,10 +668,9 @@ function readReduction(e, a, def) {
     const perEach = /\bfor each\b/i.test(((e.n && e.n.formula) || '') + ' ' + text + ' ' + at);
     // "This spell costs {G} less to cast for each green creature you control" (Khalni Hydra, Demilich): the symbols once per
     // thing counted (Game#spellCost cutEach); a coloured cut past the spell's own pips takes nothing more (601.2f)
-    const eachW = cs && perEach && /\bless to cast (for each [a-z0-9 ,'/-]+?)\.?$/i.exec(trim(text || at));
-    const eachRd = eachW && require('./amount').read({ kind: 'variable', formula: eachW[1].toLowerCase() });
-    if (cs && perEach && !(eachRd && eachRd.what && !eachRd.unread)) return { unread: 'coloured cost reduction for each: ' + (text || at).slice(0, 160) };
-    if (cs && perEach) out.cutEach = { kind: 'variable', formula: eachW[1].toLowerCase() };
+    const each = cs && perEach && cutEachOf(e, text || at);
+    if (cs && perEach && !each) return { unread: 'coloured cost reduction for each: ' + (text || at).slice(0, 160) };
+    if (each) out.cutEach = each;
     if (cs) out.cut = cs;
     // T57: a generic cut the data gives no amount for (Whack, Torch Breath, Roadside Blowout: no e.n, no e.mana) was counted
     // as {1} (Game#spellCost's quantity default; e.mana "{3}" was never read on this path): the data's {N}, else the words'
@@ -787,7 +800,7 @@ function readReduction(e, a, def) {
   if (nth) { out.nth = 2; if (filter && filter.text && !filter.types && !filter.sub) out.filter = {}; }   // (any spell: the words name only which one)
   else if (e.condition) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + String(e.condition.text).slice(0, 120) }; }
   const cs = cutSymbols(e, at);
-  if (cs && /\bfor each\b/i.test(((e.n && e.n.formula) || '') + ' ' + text)) return { unread: 'coloured cost reduction for each: ' + (text || at).slice(0, 160) };
+  if (cs && /\bfor each\b/i.test(((e.n && e.n.formula) || '') + ' ' + text + ' ' + at)) { const each = cutEachOf(e, text || at); if (!each) return { unread: 'coloured cost reduction for each: ' + (text || at).slice(0, 160) }; out.cutEach = each; }
   if (cs) out.cut = cs;
   // "… cost {2} less to cast if you had another Angel enter the battlefield under your control this turn" (Starnheim Aspirant): the clause the extraction drops.
   if (!e.condition) { const h = /cost \{\d+\} less to cast if you had another ([a-z]+) enter the battlefield under your control this turn/i.exec((def && def.text) || ''); if (h) out.hadEnter = h[1].toLowerCase(); }
@@ -795,11 +808,11 @@ function readReduction(e, a, def) {
   // (Shadow in the Warp, Artificer Class; Conduit of Ruin has it as the condition): the same condition (read/branch.js, filter.js
   // first_kind_spell), the scope without those words
   if (!out.cond && !out.nth) {
-    const fm = /\b(?:the )?first ((?:legendary )?[a-z]+) spell you cast each turn\b/i.exec(String(text || at) + ' ' + String((filter && filter.text) || ''));
+    const fm = /\b(?:the )?first ((?:legendary )?[a-z]+|instant or sorcery) spell you cast each turn\b/i.exec(String(text || at) + ' ' + String((filter && filter.text) || ''));
     const c = fm && { text: 'The first ' + fm[1].toLowerCase() + ' spell you cast each turn' };
     // T215: "the first legendary creature spell you cast each turn" (Serah Farron): the same condition, the scope legendary creatures
     if (c && /^legendary creature$/i.test(fm[1]) && condRead(c) && filter && (filter.types || []).some(t => lc(t) === 'creature') && /^(?:the )?first legendary creature spells? you cast each turn$/i.test(String(filter.text || '').trim())) { out.cond = c; out.filter = Object.assign({}, filter, { text: 'legendary', types: filter.types.filter(t => lc(t) !== 'spell') }); }
-    if (c && condRead(c) && filter && (filter.types || []).some(t => lc(t) === fm[1].toLowerCase()) && /^(?:the )?first [a-z]+ spells? you cast each turn$/i.test(String(filter.text || '').trim())) { out.cond = c; out.filter = Object.assign({}, filter, { text: undefined, types: filter.types.filter(t => lc(t) !== 'spell') }); }
+    if (c && condRead(c) && filter && lc(fm[1]).split(' or ').every(k => (filter.types || []).some(t => lc(t) === k)) && /^(?:the )?first (?:[a-z]+|instant or sorcery) spells? you cast each turn$/i.test(String(filter.text || '').trim())) { out.cond = c; out.filter = Object.assign({}, filter, { text: undefined, types: filter.types.filter(t => lc(t) !== 'spell') }); }
   }
   if (/\b(?:first|second|next) (?:[a-z]+ )?spell\b/i.test(text || at) && !out.cond && !out.nth) return { unread: 'first / next spell each turn: ' + (text || at).slice(0, 160) };
   { const q = a.kind === 'static' && TARGET_CUT.exec(trim(at || text));

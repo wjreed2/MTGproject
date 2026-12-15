@@ -4348,5 +4348,37 @@ row("Demilich: two instants cast this turn take {U}{U} off; a creature spell doe
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Eluge, the Shoreless Sea: the first instant or sorcery spell you cast each turn costs {U} (or {1}) less for each land you control with a flood counter on it');
+row('two flooded lands: Divination {2}{U} costs {1}; Lightning Bolt (no {U}) costs {R}; a second instant pays full; a creature never cut', () => {
+  const H = mk({ me: ['Eluge, the Shoreless Sea', 'Divination', 'Lightning Bolt', 'Grizzly Bears', 'Island x3'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const f1 = H.put('me:Island'), f2 = H.put('me:Island'); H.put('me:Island'); H.put('me:Eluge, the Shoreless Sea');
+  check('Eluge on the battlefield (3 Islands)', H.bf('me').includes('Eluge, the Shoreless Sea'), H.bf('me'));
+  for (const x of H.t.games) for (const o of x.bf) if (o.counters && o.counters.flood) delete o.counters.flood;
+  f1.counters = { flood: 1 }; f2.counters = { flood: 1 }; g.dirty(); H.settle();
+  const hand = n => { const o = g.you.library.find(x => x.def.name === n); g.move(o, 'hand'); g.dirty(); return o; };
+  const dv = hand('Divination'), lb = hand('Lightning Bolt');
+  const c1 = g.spellCost(dv, 'hand'), c2 = g.spellCost(lb, 'hand');
+  check('Divination: {1}', c1.generic === 1 && c1.pips.length === 0, c1);
+  check('Lightning Bolt: {R}', c2.generic === 0 && c2.pips.join() === 'R', c2);
+  H.cast('me:Lightning Bolt', { aim: H.put('op:Hill Giant') });
+  const c3 = g.spellCost(dv, 'hand');
+  check('after the Bolt: Divination full {2}{U}', c3.generic === 2 && c3.pips.join() === 'U', [c3, (g.you.castLog || []).map(c => c.types)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no flooded land: Divination full; a creature spell first: Divination still cut', () => {
+  const H = mk({ me: ['Eluge, the Shoreless Sea', 'Divination', 'Grizzly Bears', 'Island x2'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const f1 = H.put('me:Island'); H.put('me:Island'); H.put('me:Eluge, the Shoreless Sea');
+  for (const x of H.t.games) for (const o of x.bf) if (o.counters && o.counters.flood) delete o.counters.flood;
+  g.dirty(); H.settle();
+  const dv = g.you.library.find(x => x.def.name === 'Divination'); g.move(dv, 'hand'); g.dirty();
+  const c0 = g.spellCost(dv, 'hand');
+  check('no flood: {2}{U}', c0.generic === 2 && c0.pips.length === 1, c0);
+  f1.counters = { flood: 1 }; g.dirty();
+  H.cast('me:Grizzly Bears');
+  const c1 = g.spellCost(dv, 'hand');
+  check('one flood, after a creature: {2}', c1.generic === 2 && c1.pips.length === 0, c1);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
