@@ -1563,6 +1563,9 @@ class Game {
           const ga = [];
           for (const e of rec.a.effects || []) if (e && e.op === 'grant_ability') { const gd = GA.of(e, rec.a, obj.frontDef, 'replacements'); if (gd && gd.form === 'clone_except' && gd.st && gd.st.kind === 'grant_activated' && gd.st.a && e.text) ga.push({ idx: 'cga' + ga.length, a: Object.assign({}, gd.st.a, { text: String(e.text), effects: JSON.parse(JSON.stringify(gd.st.a.effects || []), (kk, v) => (kk === 'rd' ? undefined : v)) }) }); }
           if (ga.length) nd.activated = (d0.activated || []).concat(ga);
+          // T326: "Other creatures with the same name as this creature are goaded" (Mocking Doppelganger; read/goad.js same_name):
+          // a flag Game#sameNameGoader reads
+          for (const e of rec.a.effects || []) if (e && e.op === 'grant_ability') for (const x of [].concat(e.sub || [])) if (x && x.op === 'goad' && x.rd && x.rd.form === 'same_name') nd.goadsSameName = true;
         }
         nd.text = [d0.text].concat(k.abilities).filter(Boolean).join('\n'); return nd; })()); }
       // T2 (707.9b): its name (Chameleon, Sakashima), legendary (Sakashima), card types that replace its own (Machine God's
@@ -4862,12 +4865,20 @@ class Game {
     return null;
   }
   /** Must `o` attack this combat if able? (goad, Illusionist's Gambit, Bident of Thassa, Trench Behemoth, "attacks each combat if able") */
+  /** T326: the seat whose permanent says "Other creatures with the same name as this creature are goaded" (def.goadsSameName)
+   *  goads creature `o` (701.15: by that permanent's controller), or null. */
+  sameNameGoader(o) {
+    const T = this.table;
+    if (!T || !o || o.zone !== 'battlefield' || !this.isCreature(o)) return null;
+    return T.games.find(h => h !== this && !h.eliminated && h.bf.some(x => x !== o && x.zone === 'battlefield' && !x.phasedOut && !x.neutered && x.def.goadsSameName && x.def.name === o.def.name)) || null;
+  }
   mustAttackNow(o) {
     const T = this.table;
     if (T && (T.mustAttackRules || []).some(x => x.key === T.turnId() && x.seats.has(this.seat))) return true;
     if (o.goad && o.goad.by !== this && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) return true;
     // "Equipped creature … is goaded" (read/goad.js host form): goaded by the Equipment's controller while it is attached
     if (T && T.games.some(h => h !== this && h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped'))) return true;
+    if (this.sameNameGoader(o)) return true;                                   // T326 Mocking Doppelganger
     if (this.gambitNow(o) || (o.mustAttackAfter != null && this.combatsBegun > o.mustAttackAfter)) return true;
     if (this.attackAtNow(o)) return true;                                       // P54g: "attacks that player / you ... if able"
     { const wr = this.walkerReqNow(); if (wr && this.isCreature(o) && this.mayAttackAt(o, wr.p, wr.walker)) return true; }   // T326 Gideon Jura
@@ -4943,7 +4954,7 @@ class Game {
     for (const o of goaded) {
       { const at = this.attackAtNow(o); if (at) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, at); if (this.walkerPlan) this.walkerPlan.delete(o); continue; } }   // P54g: that player
       { const wr = this.walkerReqNow(); if (wr && this.mayAttackAt(o, wr.p, wr.walker)) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, wr.p); this.walkerPlan = this.walkerPlan || new Map(); this.walkerPlan.set(o, wr.walker); continue; } }   // T326: Gideon Jura
-      const gb = this.gambitNow(o), eq = T && T.games.find(h => h !== this && h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped'));
+      const gb = this.gambitNow(o), eq = (T && T.games.find(h => h !== this && h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped'))) || this.sameNameGoader(o);   // (T326: or a same-name goad)
       const gd = o.goad && o.goad.by !== this ? o.goad : eq ? { by: eq } : null, by = gb ? gb.by : gd ? gd.by : null;
       const living = this.livingOpps(), others = living.filter(p => p.game !== by);
       if (gb && !others.length) continue;                    // a Gambit creature with no one else to attack stays home

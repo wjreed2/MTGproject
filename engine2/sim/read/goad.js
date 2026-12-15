@@ -38,6 +38,9 @@ function readWords(s, xOk) {
   // "goad each creature that had a double strike counter / counters put on it this way": the creatures the counter effect
   // before it acted on (its target, or each player's choice)
   if (/^(?:.*?,? then )?goad each creature that had (?:an? [a-z0-9+/ -]+ counter|counters) put on it this way$/.test(s)) return { form: 'it', whose: 'any', may, forever };
+  // T326: "Other creatures with the same name as this creature are goaded" (Mocking Doppelganger's copy exception, 707.9a):
+  // while it is on the battlefield, by its controller (Game#sameNameGoader; set on the copy by Game#_entered, def.goadsSameName)
+  if (/^other creatures with the same name as this creature are goaded$/.test(s)) return { form: 'same_name', whose: 'any', forever: false };
   // the Aura's or Equipment's host
   if ((m = /^(enchanted|equipped) creature\b(?:[^.]*?,)?(?:[^.]*? and)? is goaded$/.exec(s))) return { form: 'host', attach: m[1], whose: 'any', forever: false };
   if (/^the tokens? (?:are|is) goaded for the rest of the game$/.test(s)) return { form: 'tokens', whose: 'any', forever: true };

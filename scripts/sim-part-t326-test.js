@@ -2599,5 +2599,29 @@ for (const ai of [true, false]) for (const kicked of [false, true]) row(`X=2, ${
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Mocking Doppelganger: enter as a copy of a creature an opponent controls, except it has "Other creatures with the same name as this creature are goaded."');
+for (const ai of [true, false]) row(`${ai ? 'AI copies Hill Giant: op\'s Giant' : 'I copy a Gray Ogre: op\'s two Ogres'} must attack, and attack op2, not me, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Mocking Doppelganger'], op: ['Gray Ogre', 'Gray Ogre', 'Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('op:Gray Ogre'); H.put('op:Gray Ogre'); H.put('op:Hill Giant'); H.settle();
+  if (!ai) H.ans.targets = ['Gray Ogre'];
+  H.cast('me:Mocking Doppelganger', { keepTurn: true });
+  const name = ai ? 'Hill Giant' : 'Gray Ogre', n = ai ? 1 : 2, pw = ai ? 3 : 4;
+  check(`a copy of ${name}`, g.bf.some(o => o.def.name === name), g.bf.map(o => o.def.name));
+  check(`op's ${name}s goaded, the others not`, op.bf.filter(o => op.mustAttackNow(o)).length === n && op.bf.every(o => !!op.mustAttackNow(o) === (o.def.name === name)), op.bf.map(o => o.def.name + ':' + !!op.mustAttackNow(o)));
+  const l1 = g.you.life, l2 = H.G('op2').you.life;
+  H.turn('op', {});
+  check(`they attack op2 (${pw} damage), not me`, g.you.life === l1 && H.G('op2').you.life === l2 - pw, [l1, g.you.life, l2, H.G('op2').you.life, H.log(/attack/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Mocking Doppelganger: the copy gone, nothing is goaded any more', () => {
+  const H = mk({ me: ['Mocking Doppelganger'], op: ['Gray Ogre', 'Gray Ogre'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('op:Gray Ogre'); H.put('op:Gray Ogre'); H.settle();
+  H.ans.targets = ['Gray Ogre'];
+  H.cast('me:Mocking Doppelganger', { keepTurn: true });
+  check('goaded while it is there', op.bf.every(o => op.mustAttackNow(o)), op.bf.map(o => o.def.name));
+  g.move(g.bf.find(o => o.def.name === 'Gray Ogre'), 'graveyard'); H.settle();
+  check('no longer goaded', op.bf.every(o => !op.mustAttackNow(o)), op.bf.map(o => o.def.name));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
