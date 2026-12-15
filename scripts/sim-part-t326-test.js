@@ -4472,5 +4472,46 @@ row('Watchwolf x2 (GW) + Wee Dragonauts (UR): X = 2 (the five-colour Niv-Mizzet 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Lion's Eye Diamond: discard your hand, sacrifice it: three mana of one colour; the spell being paid for is never discarded (601.2g)");
+for (const ai of [true, false]) {
+  const who = ai ? 'AI' : 'person';
+  row(`Hill Giant the only card in hand: LED + a Mountain cast it, nothing else discarded; with Gray Ogre also in hand, LED is not used, ${who}`, () => {
+    for (const extra of [false, true]) {
+      const H = mk({ me: ["Lion's Eye Diamond", 'Hill Giant', 'Gray Ogre', 'Mountain'], op: [], op2: [] }, { ai, cards });
+      const g = H.G('me'); g.you.hand.slice().forEach(o => g.move(o, 'library'));
+      H.put("me:Lion's Eye Diamond"); H.put('me:Mountain');
+      const hg = H.find('me:Hill Giant'); g.move(hg, 'hand'); if (extra) g.move(H.find('me:Gray Ogre'), 'hand'); g.dirty();
+      const info = g.castable(hg, 'hand');
+      if (!extra) {
+        check(`${who}: castable with LED`, !!info, info);
+        g.cast(hg, info); H.settle();
+        check(`${who}: Hill Giant on the battlefield, LED sacrificed, Giant never discarded`, H.bf('me').includes('Hill Giant') && g.you.graveyard.map(o => o.def.name).join() === "Lion's Eye Diamond" && !H.log(/discard Hill Giant/).length, [H.bf('me'), g.you.graveyard.map(o => o.def.name), H.log(/Lion|discard|cast/i, 6)]);
+      } else check(`${who}: with Gray Ogre in hand too: not castable (LED would discard it)`, !info && H.bf('me').includes("Lion's Eye Diamond"), info && info.plan);
+      check(`${who}: no gaps`, H.skips().length === 0, H.skips());
+    }
+  });
+}
+
+console.log('Noble Heritage: commander creatures you own have "When this creature enters and at the beginning of your upkeep, each player may put two +1/+1 counters on a creature they control. For each opponent who does, you gain protection from that player until your next turn."');
+for (const ai of [true, false]) {
+  const who = ai ? 'AI' : 'person';
+  row(`my commander enters: op puts counters (protection from op: its Bolt deals me nothing), op2 declines (no protection from op2); gone at my next turn, ${who}`, () => {
+    const H = mk({ me: ['Noble Heritage'], op: ['Hill Giant', 'Lightning Bolt'], op2: ['Gray Ogre', 'Lightning Bolt'] }, { ai, cards });
+    const g = H.G('me'); H.put('me:Noble Heritage'); const hg = H.put('op:Hill Giant'); const go = H.put('op2:Gray Ogre');
+    H.G('op2').pilot.chooseMay = () => false;
+    if (!ai) H.ans.may = true;
+    g.move(g.you.command[0], 'battlefield'); H.settle();
+    check(`${who}: op's Hill Giant got 2 counters, op2's Ogre none`, (hg.counters['+1/+1'] || 0) === 2 && !(go.counters || {})['+1/+1'], [hg.counters, go.counters, H.log(/counter|protection/, 6)]);
+    check(`${who}: protection from op, not op2`, g.playerProtFrom(hg) && !g.playerProtFrom(go), H.log(/protection/, 3));
+    const life = g.you.life;
+    H.cast('op:Lightning Bolt', { aim: 'player:me' }); H.settle();
+    check(`${who}: op's Bolt can't target or hurt me`, g.you.life === life, [life, g.you.life, H.log(/Bolt/, 4)]);
+    H.G('op').pilot.chooseMay = () => false;   // (the upkeep trigger asks again: op declines this time)
+    H.turn('op2', {}); H.turn('me', {});
+    check(`${who}: my next turn (op declines at my upkeep): no protection from op`, !g.playerProtFrom(hg), (g.youProtPlayers || []).map(x => x.h.name + ':' + x.seq + '/' + g.turnSeq));
+    check(`${who}: no gaps`, H.skips().length === 0, H.skips());
+  });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

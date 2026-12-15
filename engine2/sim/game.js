@@ -2505,6 +2505,12 @@ class Game {
     if (!src || !src.def) return false;
     const TB = require('./table');
     // T344: "You … gain protection from <quality> until end of turn" (Guardian Archon; effects.js player_prot_turn)
+    // T326 (Noble Heritage): protection from a player until this player's next turn: anything that player controls
+    if (this.youProtPlayers && this.youProtPlayers.length && this.table) {
+      const seq = this.turnSeq || 0, T = this.table;
+      const ctl = src.home && src.home !== this && T.games.includes(src.home) ? src.home : T.games.find(v => v.bf.includes(src)) || ((T.stack || []).find(x => x.obj === src || x.src === src) || {}).g || null;
+      if (ctl && this.youProtPlayers.some(x => x.seq === seq && x.h === ctl)) return true;
+    }
     if (this.youProtTurn && this.table) for (const x of this.youProtTurn) if (x.key === this.table.turnId() && TB.protHits(this, String(x.q).toLowerCase(), src, TB.colourNow ? TB.colourNow(src) : (src.def.colors || []), { home: this })) return true;
     for (const o of this.bf) for (const rec of o.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
       if (e.op !== 'grant_keyword' && e.op !== 'grant_ability') continue;
@@ -5135,6 +5141,10 @@ class Game {
       // "{T}, Mill a card: Add {C}" (Millikin): while the library is deep enough.
       if (p.k === 'mill') { if (this.you.library.length < 15) return false; pays.push(() => { for (const c of this.you.library.slice(0, p.n)) this.move(c, 'graveyard'); }); continue; }
       if (p.k === 'energy') { if (((this.you.pcounters || {}).energy || 0) < p.n) return false; pays.push(() => { this.you.pcounters.energy -= p.n; }); continue; }
+      // T326: "Discard your hand, Sacrifice this artifact: Add three mana of any one color" (Lion's Eye Diamond): planned only with
+      // no other card in hand (the spell being paid for may still be there as costs are planned; on the stack it is not discarded,
+      // 601.2g); the hand at that moment is discarded as the mana is used
+      if (p.k === 'discard_hand') { if (this.you.hand.length > 1) return false; pays.push(() => { const hs = this.you.hand.filter(c => c !== this._payFor); if (hs.length) this.note(`    ${obj.def.name}: discards the hand (${hs.map(c => c.def.name).join(', ')})`); for (const c of hs) if (c.zone === 'hand') this.discard(c); }); continue; }
       if (p.k === 'kwact') { const KA = require('./kwaction'); if (!KA.can(this, p)) return false; pays.push(() => { KA.perform(this, p, obj); }); continue; }   // T10: '{T}, Forage: Add …' (Thornvault Forager)
       // T8: "Put a -0/-1 counter on this creature: Add {G}" (Wall of Roots): the counter is the cost (no {T}: usable while
       // tapped or summoning sick, 302.6); the AI does not pay one its creature would die of (a person may: it is legal)
@@ -7063,7 +7073,7 @@ class Game {
       else if (part.kind === 'discard' && o.zone === 'hand') { this.note(`discard ${o.def.name} instead of paying a mana cost`); this.discard(o); }
       else if (part.kind === 'tap' && o.zone === 'battlefield') { o.tapped = true; this.dirty(); if (this.tappedNow) this.tappedNow([o]); this.note(`tap ${o.def.name} instead of paying a mana cost`); }
     }
-    this.pay(info.plan);
+    this._payFor = obj; try { this.pay(info.plan); } finally { this._payFor = null; }   // (T326: the spell paid for is on its way to the stack, never a card of the hand a cost discards: Lion's Eye Diamond, 601.2g)
     obj.paidAbil = info.plan.paidAbil || [];   // T342 (read/trigger_cast_spell.js spentText)
     if (info.cost.life) this.loseLife(info.cost.life, { pay: true });
     // Harmonize (702.180b): the creature chosen is tapped as the total cost is paid. Harmonize and flashback (702.34a): if

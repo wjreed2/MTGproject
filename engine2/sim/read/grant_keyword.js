@@ -226,6 +226,12 @@ function read(e, a, def) {
     if (!q || q.protChoose || !(q.prot || q.protChosenPlayer) || !(rd.until === 'eot' || /\buntil end of turn\b/i.test(text || at))) { rd.unread = 'player protection not read: ' + (param || text || at); return (e.rd = rd); }
     rd.form = 'player_prot_turn'; Object.assign(rd, q); return (e.rd = rd);
   }
+  // T326 (Noble Heritage): "Each player may put two +1/+1 counters on a creature they control. For each opponent who does, you
+  // gain protection from that player until your next turn": the player, from each opponent who put them (effects.js
+  // player_prot_vowed, ctx.vowed; Game#playerProtFrom youProtPlayers); the condition is this reading's own
+  if (rd.kw === 'protection' && who === 'you' && !f && e.condition && /^for each opponent who does$/i.test(String(e.condition.text || '').trim()) && /\bfor each opponent who does, you gain protection from that player until your next turn\b/i.test(lc0(String(at || text || '')))) {
+    rd.form = 'player_prot_vowed'; rd.until = 'next_turn'; rd.condRead = true; return (e.rd = rd);
+  }
   if (rd.kw === 'protection') {
     rd.form = 'protection';
     // the quality: the parameter, else the effect's own words, else the ability's sentence (Sword of Feast and Famine's

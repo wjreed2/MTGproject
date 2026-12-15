@@ -4581,6 +4581,17 @@ const OPS = {
       g.note(`    ${g.name} has protection ${protWords(q)} until end of turn`);
       return true;
     }
+    // T326 (Noble Heritage): "For each opponent who does, you gain protection from that player until your next turn": each
+    // opponent whose creature got counters from the vow before (ctx.vowed), until this player's next turn (Game#playerProtFrom)
+    if (rd.form === 'player_prot_vowed') {
+      if (ctx.announcing) return false;
+      if (!g.table) { skip(g, ctx, 'player protection away from a table: not modelled'); return false; }
+      const hs = [...new Set((ctx.vowed || []).map(o => g.table.games.find(v => v.bf.includes(o)) || null).filter(h => h && h !== g))];
+      const seq = g.turnSeq || 0;
+      g.youProtPlayers = (g.youProtPlayers || []).filter(x => x.seq === seq).concat(hs.map(h => ({ h, seq })));
+      if (hs.length) g.note(`    ${g.name} has protection from ${hs.map(h => h.name).join(', ')} until their next turn`);
+      return hs.length > 0;
+    }
     // "You gain hexproof until end of turn" (Surge of Salvation; 702.11b): the player, not a permanent.
     if (rd.form === 'player_hexproof') {
       if (ctx.announcing) return false;
