@@ -22,6 +22,7 @@
 //     'own_colours'    any of this permanent's own colours (Katilda's grant)
 //     'combo'          any combination of the colours in rd.once ("{U}, {B}, and/or {R} in any combination")
 //     'type'           "any type that land produced" (a tapped-for-mana rider: Game#manaBonusFor reads bonus())
+//     'double_pool'    "double the amount of each type of unspent mana you have" (T342, Doubling Cube): a copy of each pool unit
 //     'unread'         none of the above: rd.unread holds the words; the mana code records a gap and makes nothing
 //   once           fixed / combo: the units of one repetition (['B','B','B'], ['UB'] for "{U} or {B}")
 //   oneColour      every unit is the same colour, chosen as the mana is made ("three mana of any ONE color"; 'choose')
@@ -43,6 +44,9 @@ const FIXED = /^(?:\s*\{[wubrgcs]\}\s*|\s*\b[wubrgc]\b\s*|\s*(?:,|or|and|and\/or
 // ── the colours ────────────────────────────────────────────────────────────────────────────────────────────────────────
 // Each entry: [pattern on "<mana field> <words>", builder → fields]. Order matters: the first that matches wins.
 const KINDS = [
+  // T342: "Double the amount of each type of unspent mana you have" (Doubling Cube; 701.10f): one more of each unit in the pool
+  // (Game#sources reads the pool; the amount is the pool's, not a number)
+  [/\bdouble the amount of each type of unspent mana you have\b/, () => ({ colours: 'double_pool' })],
   [/commander'?s?'? colou?r identity/, () => ({ colours: 'identity' })],
   [/exiled cards?'?s? colou?rs|colou?rs of the exiled card/, () => ({ colours: 'imprinted' })],
   [/any of this (?:creature|permanent|artifact)'?s colou?rs/, () => ({ colours: 'own_colours' })],
@@ -216,9 +220,14 @@ function nounOf(phrase) {
   if ((m = /\s+from (your graveyard|a graveyard|exile|anywhere other than your hand)$/.exec(t))) { f.from = /graveyard/.test(m[1]) ? 'graveyard' : m[1] === 'exile' ? 'exile' : 'not_hand'; t = t.slice(0, m.index); }
   // T241: "a spell that has freerunning" (Brotherhood Headquarters): the keyword, as "with flash"; "a spell that's one or more
   // colors without {X} in its mana cost" (Titans' Nest): coloured (105.2) and no {X} in its cost
-  if ((m = /\s+that has (freerunning|flash|flying|devoid)$/.exec(t))) { f.kw = m[1]; t = t.slice(0, m.index); }
+  if ((m = /\s+that (?:has|have) (freerunning|flash|flying|devoid|foretell)$/.exec(t))) { f.kw = m[1]; t = t.slice(0, m.index); }   // (T342: "spells that have foretell", Niko Defies Destiny)
+  // T342: "creature spells with no abilities" (Jasmine Boreal of the Seven: no abilities at all, keywords included, 113.1),
+  // "spells with exactly three colors" (Meeting of the Five: 105.2)
+  if ((m = /\s+with no abilities$/.exec(t))) { f.noAbil = true; t = t.slice(0, m.index); }
+  if ((m = /\s+with exactly (two|three|four|five) colou?rs$/.exec(t))) { f.nColours = NUM[m[1]]; t = t.slice(0, m.index); }
   if ((m = /\s+that(?:'s| is) one or more colou?rs without \{x\} in its mana cost$/.exec(t))) { f.colored = true; f.noX = true; t = t.slice(0, m.index); }
-  if ((m = /\s+with (devoid|flash|flying)$/.exec(t))) { f.kw = m[1]; t = t.slice(0, m.index); }
+  if ((m = /\s+with (devoid|flash|flying|flashback)$/.exec(t))) { f.kw = m[1]; t = t.slice(0, m.index); }   // (T342: "spells with flashback from a graveyard", Altar of the Lost)
+  if (/^your commanders?$/.test(t)) { f.commander = true; f.any = true; return f; }   // T342: "cast your commander" (Queen's Diamond; 903.3: a commander you own)
   if ((m = /\s+you don'?t own$/.exec(t))) { f.notOwn = true; t = t.slice(0, m.index); }
   if ((m = /\s+of the chosen type$/.exec(t))) { f.chosen = true; t = t.slice(0, m.index); }
   if ((m = /\s+of that colou?r$/.exec(t))) { f.ofColour = true; t = t.slice(0, m.index); }
@@ -273,6 +282,16 @@ function spend(text) {
     else if (/^pay a mana cost to turn a manifested creature face up$/.test(p)) (sp.faceUp = sp.faceUp || []).push({ kinds: ['manifest'] });
     else if (/^pay (?:an? )?morph costs?$/.test(p)) (sp.faceUp = sp.faceUp || []).push({ kinds: ['morph', 'megamorph'] });   // (702.37b: a megamorph cost is a morph cost)
     else if (/^unlock (?:a|that) door$/.test(p)) sp.unlock = true;                       // T157: Game#unlockOptions
+    // T342: foretelling is a special action (702.143a: Game#castable 'foretell_exile', spendOn obj.planMode), not a cast
+    else if (/^foretell (?:cards|a card(?: from your hand)?)$/.test(p)) sp.foretell = true;
+    // T342: "pay a disturb cost" (Unblinking Observer): the spell cast with disturb (702.146a, Game#castable 'disturb')
+    else if (/^pay (?:a|its) disturb cost$/.test(p)) sp.cast.push(Object.assign(nounOf('spells'), { disturb: true }));
+    // T342: "pay cumulative upkeep costs" (Adarkar Unicorn): the upkeep payment (702.24a; cards.js payOrSacrifice spendOn upkeepOf)
+    else if (/^pay cumulative upkeep costs?$/.test(p)) sp.upkeep = 'cumulative';
+    // T342: "pay a cost that contains {C}" (Cultivator Drone): a spell whose mana cost or an ability whose activation cost has {C}
+    else if (/^pay a cost that contains \{c\}$/.test(p)) { sp.cast.push(Object.assign(nounOf('spells'), { cCost: true })); sp.ability.push({ cCost: true, types: [], subs: [], notTypes: [] }); }
+    // T342: "activate power-up abilities" (Quinjet Technician): read/activated.js rd.powerup
+    else if (/^activate power-up abilities$/.test(p)) sp.ability.push({ powerup: true, types: [], subs: [], notTypes: [] });
     else if ((m = /^cast (.+?)$/.exec(p))) {
       const alts = m[1].split(/,? or (?=an? |[a-z]+ spells?$)/);                // "a dragon spell or an omen spell"
       for (const a of alts) { if (/^(?:an? )?face-down (?:creature )?spells?$/.test(a.trim())) { sp.cast.push(Object.assign(nounOf('spells'), { faceDown: true })); continue; }   // T157: cast face down (Game#castable 'facedown': planFaceDown)
@@ -286,7 +305,7 @@ function spend(text) {
       else { const n = nounOf(m[1]); if (n) sp.ability.push(n); else sp.unread = (sp.unread ? sp.unread + '; ' : '') + p; }
     } else sp.unread = (sp.unread ? sp.unread + '; ' : '') + p;
   }
-  if (!sp.cast.length && !sp.ability.length && !(sp.faceUp || []).length && !sp.unlock && !sp.unread) sp.unread = t;
+  if (!sp.cast.length && !sp.ability.length && !(sp.faceUp || []).length && !sp.unlock && !sp.foretell && !sp.upkeep && !sp.unread) sp.unread = t;
   return sp;
 }
 /** Is this sentence a spending restriction on the mana? */

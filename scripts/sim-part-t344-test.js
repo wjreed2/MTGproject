@@ -1,0 +1,150 @@
+#!/usr/bin/env node
+'use strict';
+// Part test T344 (14 Dec): votes, secret choices and using other players' cards. Rows play on the three-seat table of
+// scripts/sim-seat-harness.js (person's seat `me`, or every seat an AI with ai: true). Real cards; card rows + IR in
+// scripts/fixtures/parts/t344-cards.json. Each block names the rule and the reader that reads it.
+const path = require('path');
+const { mk } = require('./sim-seat-harness');
+const cards = require(path.join(__dirname, 'fixtures/parts/t344-cards.json')).cards;
+
+let passed = 0, failed = 0;
+const check = (label, ok, detail) => { if (ok) passed++; else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ' — ' + JSON.stringify(detail) : ''}`); } };
+const row = (label, f) => { try { f(); } catch (e) { check(label + ': ran', false, e.stack.split('\n').slice(0, 4).join(' ')); } };
+const seatOf = (H, p) => { const g = p && (p.game || p); return ['me', 'op', 'op2'].find(s => H.G(s) === g) || null; };
+// an attacker declared by hand: `o` (of seat `from`) attacks seat `at`
+const attacking = (H, from, o, at) => { const g = H.G(from); o.attacking = true; o.tapped = true; g.attackPlan = g.attackPlan || new Map(); g.attackPlan.set(o, g.opps.find(p => p.game === H.G(at))); };
+const said = (H, re) => H.log(re, 400).length > 0;
+
+// ── Secret choices kept on a permanent: "secretly choose an opponent", "Reveal the player you chose" ────────────────────
+console.log('Stalking Leonin: ETB "secretly choose an opponent" (read/choose.js keep), cost "Reveal the player you chose" (read/activated.js reveal_choice), target words "… if it\'s controlled by the chosen player" (read/filter.js ifTail, 608.2c)');
+row('Stalking Leonin (person): chooses op2 secretly; exiles op2\'s attacker; op\'s attacker untouched (WHO: op2 only)', () => {
+  const H = mk({ me: ['Stalking Leonin'], op: ['Hill Giant'], op2: ['Raging Goblin'] }, { cards });
+  H.ans.targets = 'player:' + H.G('op2').seat;
+  const L = H.put('me:Stalking Leonin');
+  check('Leonin: the person was asked to choose secretly', H.asked.some(q => /Stalking Leonin: secretly choose an opponent/.test(q)), H.asked);
+  check('Leonin: the chosen player is op2', seatOf(H, L.chosenPlayer) === 'op2', seatOf(H, L.chosenPlayer));
+  check('Leonin: the choice is secret', !!(L.secret && L.secret.chosenPlayer), L.secret);
+  check('Leonin: the log does not name the chosen player', said(H, /secretly chooses an opponent/) && !said(H, /Leonin: chooses/), H.log(/Leonin/));
+  const hg = H.put('op:Hill Giant'), rg = H.put('op2:Raging Goblin');
+  attacking(H, 'op', hg, 'me'); attacking(H, 'op2', rg, 'me');
+  const r = H.activate('me:Stalking Leonin', 0, { aim: rg });
+  check('Leonin: activated', r === true, r);
+  check('Leonin: op2\'s attacking Raging Goblin is exiled', H.z('op2', 'exile').includes('Raging Goblin'), H.z('op2', 'exile'));
+  check('Leonin: op\'s attacking Hill Giant is untouched', hg.zone === 'battlefield', hg.zone);
+  check('Leonin: the choice is revealed now', L.secret && L.secret.chosenPlayer === false && said(H, /Stalking Leonin: reveals op2\b/), [L.secret, H.log(/reveals/)]);
+  check('Leonin: Activate only once: a second activation is refused', H.activate('me:Stalking Leonin', 0, { aim: hg }) === null);
+  check('Leonin: no gaps', H.skips().length === 0, H.skips());
+});
+row('Stalking Leonin (person): targets op\'s attacker while op2 is the chosen player: revealed, nothing exiled (608.2c)', () => {
+  const H = mk({ me: ['Stalking Leonin'], op: ['Hill Giant'], op2: ['Raging Goblin'] }, { cards });
+  H.ans.targets = 'player:' + H.G('op2').seat;
+  const L = H.put('me:Stalking Leonin');
+  const hg = H.put('op:Hill Giant'); attacking(H, 'op', hg, 'me');
+  check('Leonin: activated against the other player\'s attacker', H.activate('me:Stalking Leonin', 0, { aim: hg }) === true);
+  check('Leonin: Hill Giant (op\'s) is not exiled', hg.zone === 'battlefield', hg.zone);
+  check('Leonin: the choice was revealed anyway (the cost)', L.secret && L.secret.chosenPlayer === false);
+  check('Leonin: no gaps', H.skips().length === 0, H.skips());
+});
+row('Stalking Leonin (AI seat op): chooses an opponent; a creature not attacking op cannot be targeted', () => {
+  const H = mk({ me: ['Hill Giant'], op: ['Stalking Leonin'], op2: ['Raging Goblin'] }, { cards, ai: true });
+  const L = H.put('op:Stalking Leonin');
+  const who = seatOf(H, L.chosenPlayer);
+  check('Leonin (AI): chose one of its opponents', who === 'me' || who === 'op2', who);
+  check('Leonin (AI): the choice is secret, the log does not name it', !!(L.secret && L.secret.chosenPlayer) && !said(H, /Leonin: chooses/), H.log(/Leonin/));
+  const hg = H.put('me:Hill Giant'); attacking(H, 'me', hg, 'op2');
+  check('Leonin (AI): a creature attacking another player is no target (nothing to activate on)', H.activate('op:Stalking Leonin', 0, { aim: hg }) === null || hg.zone === 'battlefield', hg.zone);
+});
+row('Stalking Leonin: no player was chosen (it entered without its trigger resolving): the reveal cost can\'t be paid', () => {
+  const H = mk({ me: ['Stalking Leonin'], op: ['Hill Giant'], op2: [] }, { cards });
+  const L = H.put('me:Stalking Leonin'); L.chosenPlayer = null;
+  const hg = H.put('op:Hill Giant'); attacking(H, 'op', hg, 'me');
+  check('Leonin: no chosen player: not activatable', H.activate('me:Stalking Leonin', 0, { aim: hg }) === null);
+});
+
+console.log('Guardian Archon: "As this creature enters, secretly choose an opponent" (read/choose.js secret, Game#_entered); protection from the chosen player (702.16k)');
+row('Guardian Archon (person): chooses op; reveal: you and target permanent gain protection from op until end of turn (WHO: op only)', () => {
+  const H = mk({ me: ['Guardian Archon', 'Hill Giant'], op: ['Lightning Bolt', 'Shock'], op2: ['Lightning Bolt'] }, { cards });
+  H.ans.targets = 'player:' + H.G('op').seat;
+  const A = H.put('me:Guardian Archon'); const hg = H.put('me:Hill Giant');
+  check('Archon: the person chose op, secretly', seatOf(H, A.chosenPlayer) === 'op' && !!(A.secret && A.secret.chosenPlayer), [seatOf(H, A.chosenPlayer), A.secret]);
+  check('Archon: the log does not name the chosen player', !said(H, /Guardian Archon: chooses/), H.log(/Archon/));
+  delete H.ans.targets; H.ans.targets = 'Hill Giant';
+  check('Archon: activated (target Hill Giant)', H.activate('me:Guardian Archon', 0, { aim: hg }) === true);
+  check('Archon: revealed', A.secret.chosenPlayer === false && said(H, /Guardian Archon: reveals op\b/), H.log(/reveals/));
+  const me0 = H.G('me').you.life;
+  H.cast('op:Lightning Bolt', { aim: 'player:me', keepTurn: true });
+  check('Archon: op\'s Lightning Bolt can\'t target or damage you (protection from op)', H.G('me').you.life === me0, [me0, H.G('me').you.life]);
+  H.cast('op:Shock', { aim: hg, keepTurn: true });
+  check('Archon: op\'s Shock can\'t harm Hill Giant', hg.zone === 'battlefield' && !(hg.damage > 0), [hg.zone, hg.damage]);
+  H.cast('op2:Lightning Bolt', { aim: 'player:me', keepTurn: true });
+  check('Archon: op2 (not chosen) still deals 3 to you', H.G('me').you.life === me0 - 3, H.G('me').you.life);
+  check('Archon: no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Emissary of Grudges: "Choose new targets for target spell or ability if it\'s controlled by the chosen player and if it targets you or a permanent you control" (read/branch.js it_chosen_ctl + it_targets_you)');
+const emissary = (caster, aimAt) => {
+  const H = mk({ me: ['Emissary of Grudges', 'Hill Giant'], op: ['Shock'], op2: ['Shock', 'Hill Giant'] }, { cards });
+  H.ans.targets = 'player:' + H.G('op').seat;
+  const E = H.put('me:Emissary of Grudges'); const hg = H.put('me:Hill Giant'); const hg2 = H.put('op2:Hill Giant');
+  delete H.ans.targets; H.ans.targets = { seq: ['player:' + H.G('op2').seat] };
+  let used = false; H.resp.me = (g, v) => { if (used || !v.top || v.top.g === g) return null; used = true; const rec = E.def.activated[0], info = g.activatable(E, rec); return info ? { obj: E, rec, info } : null; };
+  const life0 = { op: H.G('op').you.life, op2: H.G('op2').you.life };
+  H.cast(caster + ':Shock', { aim: aimAt === 'mine' ? hg : hg2, keepTurn: true });
+  return { H, E, hg, hg2, life0 };
+};
+row('Emissary of Grudges (person): op (chosen) Shocks your Hill Giant: you choose a new target (op2), Hill Giant unharmed (WHO: op2 hit)', () => {
+  const { H, E, hg, life0 } = emissary('op', 'mine');
+  check('Emissary: the person was asked for the new target', H.asked.some(q => /Emissary of Grudges: the new target of Shock/.test(q)), H.asked);
+  check('Emissary: revealed op', E.secret.chosenPlayer === false && said(H, /Emissary of Grudges: reveals op\b/), H.log(/reveals/));
+  check('Emissary: Hill Giant took no damage', !(hg.damage > 0), hg.damage);
+  check('Emissary: op2 (the new target) took 2, op nothing', H.G('op2').you.life === life0.op2 - 2 && H.G('op').you.life === life0.op, H.life());
+  check('Emissary: no gaps', H.skips().length === 0, H.skips());
+});
+row('Emissary of Grudges (person): op2 (not chosen) Shocks your Hill Giant: nothing changes (608.2c), the choice is revealed', () => {
+  const { H, E, hg } = emissary('op2', 'mine');
+  check('Emissary: not asked for a new target', !H.asked.some(q => /the new target of Shock/.test(q)), H.asked);
+  check('Emissary: Hill Giant took the 2', hg.damage === 2 || hg.zone !== 'battlefield', [hg.damage, hg.zone]);
+  check('Emissary: revealed anyway (the cost)', E.secret.chosenPlayer === false);
+  check('Emissary: no gaps', H.skips().length === 0, H.skips());
+});
+row('Emissary of Grudges (person): op (chosen) Shocks op2\'s creature (not you, not yours): nothing changes', () => {
+  const { H, hg2 } = emissary('op', 'theirs');
+  check('Emissary: not asked for a new target', !H.asked.some(q => /the new target of Shock/.test(q)), H.asked);
+  check('Emissary: op2\'s Hill Giant took the 2', hg2.damage === 2 || hg2.zone !== 'battlefield', [hg2.damage, hg2.zone]);
+});
+
+console.log('A Killer Among Us: "Then secretly choose Human, Merfolk, or Goblin" (read/choose.js value secret); "Reveal the creature type you chose" + "If target attacking creature token is the chosen type" (read/branch.js it_chosen_type)');
+const killer = () => {
+  const H = mk({ me: ['A Killer Among Us'], op: [], op2: [] }, { cards });
+  H.ans.word = 'Merfolk';
+  const K = H.cast('me:A Killer Among Us');
+  const tok = sub => H.G('me').bf.find(o => o.isToken && o.def.name === sub);
+  return { H, K, tok };
+};
+row('A Killer Among Us (person): three tokens; secretly chooses Merfolk; the attacking Merfolk gets three counters and deathtouch', () => {
+  const { H, K, tok } = killer();
+  check('Killer: Human, Merfolk and Goblin tokens', ['Human', 'Merfolk', 'Goblin'].every(n => !!tok(n)), H.bf('me'));
+  check('Killer: asked to choose secretly among the three', H.asked.some(q => /A Killer Among Us: secretly choose a creature type \{Human \| Merfolk \| Goblin\}/.test(q)), H.asked);
+  check('Killer: Merfolk chosen and secret; the log does not name it', K.chosenType === 'merfolk' && K.secret && K.secret.chosenType === true && !said(H, /A Killer Among Us: chooses/), [K.chosenType, K.secret]);
+  const mf = tok('Merfolk'); attacking(H, 'me', mf, 'op');
+  check('Killer: activated', H.activate('me:A Killer Among Us', 0, { aim: mf }) === true);
+  check('Killer: sacrificed, revealed merfolk', K.zone === 'graveyard' && said(H, /A Killer Among Us: reveals merfolk/), [K.zone, H.log(/reveals/)]);
+  check('Killer: Merfolk has three +1/+1 counters and deathtouch', (mf.counters || {})['+1/+1'] === 3 && H.kws('me:Merfolk').includes('deathtouch'), [mf.counters, H.kws('me:Merfolk')]);
+  check('Killer: no gaps', H.skips().length === 0, H.skips());
+});
+row('A Killer Among Us (person): the attacking Goblin is not the chosen type: nothing', () => {
+  const { H, tok } = killer();
+  const gb = tok('Goblin'); attacking(H, 'me', gb, 'op');
+  check('Killer: activated on the Goblin', H.activate('me:A Killer Among Us', 0, { aim: gb }) === true);
+  check('Killer: Goblin got no counters, no deathtouch', !((gb.counters || {})['+1/+1'] > 0) && !H.kws('me:Goblin').includes('deathtouch'), [gb.counters, H.kws('me:Goblin')]);
+  check('Killer: no gaps', H.skips().length === 0, H.skips());
+});
+row('A Killer Among Us: a token that is not attacking can\'t be the target', () => {
+  const { H, tok } = killer();
+  const mf = tok('Merfolk');
+  const r = H.activate('me:A Killer Among Us', 0, { aim: mf });
+  check('Killer: no attacking token: not activatable, or nothing happens', r === null || !((mf.counters || {})['+1/+1'] > 0), [r, mf.counters]);
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

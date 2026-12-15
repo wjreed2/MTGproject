@@ -333,6 +333,7 @@ const TESTS = [
   "sim-part-t266-test.js",   // T266 the person may choose none for "up to N target"; prompt words match min/max; double on each of those
   "sim-part-t260-test.js",   // T260 target-not-source grants; T254 change_type rows
   "sim-part-t263-test.js",
+  "sim-part-t342-test.js",
   "sim-part-t110-test.js",
   "sim-part-t114-test.js",
   "sim-part-t315-test.js",
@@ -697,6 +698,7 @@ const TESTS = [
   "sim-part-t142-test.js",
   "sim-part-t154-test.js",
   "sim-part-t132-test.js",
+  "sim-part-t344-test.js",
 ];
 
 // Started first, so the longest scripts overlap with everything else instead of running last.

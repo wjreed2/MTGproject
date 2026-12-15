@@ -400,6 +400,9 @@ function readOf(n) {
   if (n.kind === 'x' && !n.formula) return { what: 'x', from: 'paid' };
   // T76: "Add one mana of this artifact's last noted type" (Jeweled Amulet): the data files the mana's TYPE as the amount; the words say one (read/add_mana.js colours 'noted')
   if (n.kind === 'variable' && /^this (?:artifact|permanent)'s last noted type$/i.test(String(n.formula || '').trim())) return { what: 'fixed', value: 1, typeWords: true };
+  // T342: "Double the amount of each type of unspent mana you have" (Doubling Cube) filed as the add's amount: the unspent mana
+  // (701.10f: as much again of each type; read/add_mana.js 'double_pool' makes the units, filter.js amount274 counts them)
+  if (n.kind === 'variable' && /^double the amount of each type of unspent mana you have\.?$/i.test(String(n.formula || '').trim())) return { what: 't274', k: 'poolUnits', words: n.formula, t274: true };
   // T216: "the number of [creature] cards in the chosen player's graveyard / hand" (Sewer Nemesis): the player its source chose
   // as it entered (obj.chosenPlayer), counted by filter.js quantity
   { const cm = n.kind === 'variable' && /^the number of (?:(creature|artifact|land|instant|sorcery|enchantment|planeswalker) )?cards in the chosen (?:player|opponent)'s (graveyard|hand|library)$/i.exec(String(n.formula || '').trim());
@@ -948,6 +951,20 @@ function parse(def) {
     const m = /\bfor each ([a-z -]+?) (?:discarded|revealed|exiled|milled) this way\b/.exec(lc(e.text)); if (!m) return;
     const fc = family(core(m[0])); if (fc && fc.what === 'count' && fc.count === 'step') e.n.rda = Object.assign(fc, { words: m[0], lock: r.lock, t173: true });
   });
+  // T342: "Add one mana of that color for each charge counter on Queen's Diamond" filed as a count of permanents NAMED "charge
+  // counter" (it counted the Diamond itself: one mana for any number of counters). A name that is a counter kind is the counters:
+  // where the effect's (or its ability's) words say "for each <kind> counter on <this card's name / this permanent / it>", the
+  // counters of that kind on the source (122.1), as moreFamily reads the same words
+  { const nm = String((def && def.name) || '').split(' // ')[0].trim().toLowerCase(), sh = nm.split(',')[0].trim();
+    const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    each(def, (e, r, k) => {
+      if (k !== 'n' || !e.n || e.n.kind !== 'count' || !e.n.of || e.n.of.text || Object.prototype.hasOwnProperty.call(e.n, 'rdaT342')) return;
+      const cm = /^([a-z+/0-9-]+ )?counters?$/.exec(lc(e.n.of.named).trim()); if (!cm || !nm) return;
+      const kind = cm[1] ? cm[1].trim() : null, words = lc(e.text || (EACH_A && EACH_A.text) || '');
+      const m = new RegExp('\\bfor each ' + (kind ? esc(kind) + ' ' : '') + 'counter on (?:' + esc(nm) + (sh && sh !== nm ? '|' + esc(sh) : '') + '|this (?:artifact|creature|enchantment|land|permanent|spacecraft|vehicle)|it|~)(?![\\w\'])').exec(words);
+      if (!m) return;
+      e.n.rda = { what: 'count', count: 'counters', of: 'self', kind, lki: true, named: true, words: m[0], lock: r && r.lock, t342: true };
+    }); }
   // P35f: a replacement's "for each card revealed / exiled this way" ("As this creature enters, you may reveal …. It enters with
   // a counter for each card revealed this way", Arsenal Thresher): the reveal is another replacement with no shared record: unread
   // and so is a cost reduction's (the exile is a cost paid before any record: March of Otherworldly Light) and a mana
