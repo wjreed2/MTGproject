@@ -480,8 +480,10 @@ function readOf(n) {
     // each …"): the dies event's creature as it last existed (read/trigger_leave.js snapshot auraCtl: who controlled each Aura on it)
     if (/^auras? you controlled that (?:was|were) attached to it$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'diedAuras', words: of.text, t6: true };
     // T6: 'creature card in that player's graveyard' (One Ring to Rule Them All: each opponent loses 1 life for each): that player's own graveyard (ctx.tpNow)
-    { const tg = /^(?:([a-z]+) )?cards? in that player's graveyard$/i.exec(String(of.text || '').trim());
-      if (tg && (!tg[1] || ['creature', 'artifact', 'land', 'instant', 'sorcery', 'enchantment', 'planeswalker'].includes(tg[1].toLowerCase()))) return { what: 'count', count: 'tpCards', zone: 'graveyard', whose: 'player', perPlayer: true, cardType: tg[1] ? tg[1].toLowerCase() : null, words: of.text, t6: true }; }
+    // (T326: "nonland card in that player's graveyard that was put there from the battlefield this turn" (Wreck Hunter): only
+    // the cards Game#move put there from the battlefield this turn, gyFromBf)
+    { const tg = /^(?:([a-z]+) )?cards? in that player's graveyard( that (?:was|were) put there from the battlefield this turn)?$/i.exec(String(of.text || '').trim());
+      if (tg && (!tg[1] || ['creature', 'artifact', 'land', 'nonland', 'instant', 'sorcery', 'enchantment', 'planeswalker'].includes(tg[1].toLowerCase()))) return { what: 'count', count: 'tpCards', zone: 'graveyard', whose: 'player', perPlayer: true, cardType: tg[1] ? tg[1].toLowerCase() : null, fromBf: !!tg[2] || undefined, words: of.text, t6: true }; }
     // T37: 'cards that player owns in exile' (Kaya, Orzhov Usurper's -5: "damage to target player equal to the number of cards that
     // player owns in exile"): that player's own exile (a card is exiled to its owner's zone), the player chosen on the stack (ctx.tpNow)
     if (/^cards? that player owns in exile$/i.test(String(of.text || '').trim()) && of.zone === 'exile') return { what: 'count', count: 'tpCards', zone: 'exile', whose: 'player', perPlayer: true, cardType: null, words: of.text, t6: true };   // (t6: counted by filter.js ownAmount, not the older count path)

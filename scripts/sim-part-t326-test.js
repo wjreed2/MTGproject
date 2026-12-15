@@ -2097,5 +2097,18 @@ for (const ai of [true, false]) row(`put onto the battlefield (not cast): nothin
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Wreck Hunter: enters, choose target player: a tapped Powerstone for each nonland card in that player's graveyard put there from the battlefield this turn");
+for (const ai of [true, false]) row(`op lost Hill Giant, Ornithopter and a Forest (Gray Ogre was already there), op2 lost Memnite: ${ai ? 'the AI picks op: two' : 'the person picks op2: one'} tapped Powerstone`, () => {
+  const H = mk({ me: ['Wreck Hunter'], op: ['Hill Giant', 'Ornithopter', 'Forest', 'Gray Ogre'], op2: ['Memnite'] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const hg = H.put('op:Hill Giant'), or = H.put('op:Ornithopter'), fo = H.put('op:Forest'), mm = H.put('op2:Memnite'); H.put('op:Gray Ogre', 'graveyard'); H.settle();
+  o.destroy(hg); o.destroy(or); o.destroy(fo); o2.destroy(mm); H.settle();
+  if (!ai) H.ans.target_player = 'op2';
+  H.cast('me:Wreck Hunter', { pool: ['B', 'B'] });
+  const ps = g.bf.filter(x => x.def.name === 'Powerstone');
+  check(`${ai ? 2 : 1} Powerstones, all tapped`, ps.length === (ai ? 2 : 1) && ps.every(x => x.tapped), [ps.length, ps.map(x => x.tapped), H.log(/Powerstone|Wreck/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1148,7 +1148,8 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'chosenCards') { const P = src && src.chosenPlayer, h = P && (P.game || P); if (!h || !h.you) return 0; return h.you[r.zone].filter(o => !r.cardType || o.def.types.has(r.cardType)).length; }
   if (r.what === 'count' && (r.count === 'tpCards' || r.count === 'attackingThem')) {
     const p = ctx && ctx.tpNow; if (!p) return null;
-    if (r.count === 'tpCards') { const h = p.self ? g : p.opp && p.opp.game; if (!h) return null; return h.you[r.zone].filter(o => !r.cardType || o.def.types.has(r.cardType)).length; }
+    if (r.count === 'tpCards') { const h = p.self ? g : p.opp && p.opp.game; if (!h) return null; const tk = g.table ? g.table.turnId() : g.turnKey;
+      return h.you[r.zone].filter(o => (!r.cardType || (r.cardType === 'nonland' ? !o.def.isLand : o.def.types.has(r.cardType))) && (!r.fromBf || o.gyFromBf === tk)).length; }   // (T326 nonland / fromBf: read/amount.js)
     const opp = p.self ? null : p.opp; if (!opp) return 0;   // you are not attacked by your own creatures
     return g.bf.filter(o => o.attacking && g.isCreature(o) && g.attackPlan && g.attackPlan.get(o) === opp).length;
   }

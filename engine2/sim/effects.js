@@ -901,7 +901,7 @@ function announce(g, list, ctx) {
           const byHurt = hk && hk.of && /damage dealt this turn$/i.test(String(hk.of.text || ''));
           const byPerms = hk && hk.of && /^target (?:player|opponent) controls$/i.test(String(hk.of.text || '').trim());   // T22 (Will of the Mardu): the most creatures
           const tpr = hk && (hk.kind === 'variable' || hk.kind === 'count') ? require('./read/amount').read(hk) : null;
-          const tpc = tpr && tpr.k === 'tpPerms' ? h => h.bf.filter(o => F.ppFits(h, o, tpr.nn, ctx.src)).length : hk && hk.tpCount ? h => h.bf.filter(o => F.matches(h, Object.assign({}, hk.of, { controller: null }), o, ctx.src)).length : null;   // T115: the most of what is counted
+          const tpc = tpr && tpr.count === 'tpCards' ? h => h.you[tpr.zone].filter(o => (!tpr.cardType || (tpr.cardType === 'nonland' ? !o.def.isLand : o.def.types.has(tpr.cardType))) && (!tpr.fromBf || o.gyFromBf === g.dmgKey())).length : tpr && tpr.k === 'tpPerms' ? h => h.bf.filter(o => F.ppFits(h, o, tpr.nn, ctx.src)).length : hk && hk.tpCount ? h => h.bf.filter(o => F.matches(h, Object.assign({}, hk.of, { controller: null }), o, ctx.src)).length : null;   // T115: the most of what is counted
           const fuller = () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => byHurt ? hurtOf(b) - hurtOf(a) : tpc ? tpc(b.game) - tpc(a.game) : byPerms ? b.game.bf.filter(o => b.game.isCreature(o)).length - a.game.bf.filter(o => a.game.isCreature(o)).length : b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; };
           // the effect's own "target opponent" is that same player (Rousing Refrain files it on the add_mana): one choice
           // T299 (Ferrafor): the AI picks the player with the most counters on creatures, itself included when that is "target player"
@@ -1180,6 +1180,11 @@ function handCountKey(e) {
   // each creature target opponent controls" (Sting), filed as every opponent's ({controller:'opp'}, no words): that player is a
   // target (115.1), chosen as it goes on the stack; filter.js quantity counts that player's battlefield
   if (of && of.controller === 'opp' && !of.text && (!of.zone || of.zone === 'battlefield') && /\b(?:for each|the number of) [a-z ,-]+? target (?:player|opponent) controls\b/i.test(String(e.text || '')) && !/\bas you cast\b/i.test(String(e.text || ''))) { const tw = /\btarget (player|opponent) controls\b/i.exec(String(e.text)); if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + tw[1].toLowerCase() }, enumerable: false }); return n; }
+  // T326: "Choose target player. You create a tapped Powerstone token for each nonland card in that player's graveyard that was
+  // put there from the battlefield this turn" (Wreck Hunter): the data folds "choose target player" into the effect's words
+  // and files no player; that player is a target of the amount's (115.1), and "that player" in its count is that one (run: ctx.tpNow)
+  { const cg = of && /^choose target (player|opponent)\. /i.exec(String(e.text || '').trim());
+    if (cg && /\bin that player's graveyard\b/i.test(String(of.text || '')) && !playerWho(e)) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + cg[1].toLowerCase() }, enumerable: false }); return n; } }
   const fm = n && n.kind === 'variable' && /^for each card in target (opponent|player)'s hand$/i.exec(String(n.formula || '').trim());     // Rousing Refrain
   if (!fm && (!of || of.zone !== 'hand')) return null;
   const m = fm || /\b(?:for each|equal to the number of) (?:[a-z]+ )?cards? in target (opponent|player)'s hand\b/i.exec(String(e.text || ''));
@@ -12984,6 +12989,8 @@ function runList0(g, list, ctx) {
     }
     // T326 (Dark Salvation, read/pump.js tpOfPrev): "that player" in this effect's numbers is the player the effect before targeted
     if (!ctx.announcing && e.tpOfPrev && ctx.prevEff && ctx.tpPick && ctx.tpPick.has(ctx.prevEff)) ctx.tpNow = ctx.tpPick.get(ctx.prevEff);
+    // T326 (Wreck Hunter, handCountKey): the amount's own target player is "that player" in its count
+    if (!ctx.announcing && ctx.tpNow === undefined && e.n && e.n.target && ctx.tpPick && ctx.tpPick.has(e.n) && /\bthat player'?s?\b/i.test(String((e.n.of && e.n.of.text) || ''))) { const p = ctx.tpPick.get(e.n); if (p && !playerLegal(g, p)) { ctx.prevDid = false; continue; } ctx.tpNow = p; }
     // ("Exile target … until this <permanent> leaves the battlefield": OPS.exile reads rd.until, read/exile.js)
     // "…create a 1/1 Insect. If you control six or more lands, create a copy instead": the second replaces the first.
     // ("…you may choose both instead" only widens the choice of the modes before it: moreModes, not a replacement.)
