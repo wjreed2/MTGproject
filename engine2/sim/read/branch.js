@@ -487,6 +487,9 @@ const READ = [
   // or more (FLOW 35 also knows these words, for a mana ability's own counter; READ answers first)
   [/^if that creature has an? ([a-z+\/0-9-]+) counter on it$/, m => ({ k: 'counters', who: 'it', kind: m[1], cmp: '>=', n: 1 })],
   [/^if (?:he|she) has an? ([a-z+\/0-9-]+) counter on (?:him|her)$/, m => ({ k: 'counters', who: 'self', kind: m[1], cmp: '>=', n: 1 })],
+  // "if a player was dealt 6 or more combat damage this turn" (Sidequest: Play Blitzball): any player's combat damage taken this
+  // turn (Game#noteDealt you.cmbN)
+  [/^if a player was dealt (\w+) or more combat damage this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'pl_cmb', n: num(m[1]) })],   // (here, not in READ_TAIL: WORDS 108 "if a …" would hold it)
   // P33b: exact wordings an older catch-all (WORDS 108, "if a …") would otherwise hold: "if a Bird, Frog, Otter, or Rat entered
   // the battlefield under your control this turn" (Lilypad Village), "if a non-Skeleton creature died under your control this
   // turn" (Cult Conscript), "if a card left your graveyard this turn" (Essence Anchor)

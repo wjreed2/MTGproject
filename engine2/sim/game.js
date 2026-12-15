@@ -4231,6 +4231,8 @@ class Game {
     const srcCtl = src && src.home && src.home.you ? src.home : this;
     // "red sources you controlled dealt N or more noncombat damage this turn" (Temple of Power): counted per controller, per turn
     if (!combat && src && src.def && (src.def.colors || []).includes('R')) { const k = this.table ? this.table.turnId() : this.turnKey; if (srcCtl.redNcKey !== k) { srcCtl.redNcKey = k; srcCtl.redNc = 0; } srcCtl.redNc += amount; }
+    // "if a player was dealt 6 or more combat damage this turn" (Sidequest: Play Blitzball): combat damage each player took this turn
+    if (combat && !to && pl) { const rr = pl.game ? pl.game.you : pl.you ? pl.you : pl, k = this.dmgKey(); if (rr && typeof rr === 'object') { if (rr.cmbKey !== k) { rr.cmbKey = k; rr.cmbN = 0; } rr.cmbN += amount; } }
     const r = { src: src || null, srcCtl, by: this, to: to || null, pl: to ? null : pl, amount, combat: !!combat, step: step || null, first: to ? to.hurtKey !== this.dmgKey() && !(T.dmgOpen || []).some(x => x.to === to) : true };
     // Excess damage (120.4a): what is beyond lethal damage for a creature (1 from a deathtouch source; the damage already
     // marked counts, this batch's earlier records too), beyond its loyalty for a planeswalker, beyond its defense for a battle;

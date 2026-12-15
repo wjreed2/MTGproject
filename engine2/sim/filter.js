@@ -2217,6 +2217,7 @@ function evalRd(g, rd, ctx, src) {
         case 'any_attacked': { const a = g.table ? g.table.active : g; const did = !!(a && a.attackedThisTurn); return rd.neg ? !did : did; }
         case 'self_attacked': { if (!src) return undefined; const did = src.attackedKey === (src.home || g).turnKey; return rd.neg ? !did : did; }
         case 'you_hurt': return g.you.hurtKey === g.dmgKey() && (g.you.hurtN || 0) >= rd.n;
+        case 'pl_cmb': { const k = g.dmgKey(), ps = g.table ? g.table.games.map(h => h.you) : [g.you]; return ps.some(r => r.cmbKey === k && (r.cmbN || 0) >= rd.n); }   // Sidequest: Play Blitzball
         case 'gain_loss': { const gn = (g.lifeGainTurn || 0) > 0, ls = g.lostThisTurn() > 0; return rd.both ? gn && ls : gn || ls; }
         case 'self_entered': { const o = rd.who === 'it' ? itOf(g, ctx, src) : src; if (!o) return undefined; const h = o.home || g; const did = o.zone === 'battlefield' && h.turnLog('perm').some(x => x.obj === o); return rd.neg ? !did : did; }
         case 'host_attacked': { const o = src && src.attachedTo; if (!o) return undefined; const did = o.attackedKey === (o.home || g).turnKey; return rd.neg ? !did : did; }

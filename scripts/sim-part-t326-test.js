@@ -1725,5 +1725,18 @@ for (const ai of [true, false]) row(`op attacks my Ajani Goldmane: Ajani +1 loya
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Sidequest: Play Blitzball: beginning of combat on your turn, +2/+0; at the end of combat on your turn, if a player was dealt 6 or more combat damage this turn, transform it, then attach it to a creature you control");
+for (const ai of [true, false]) for (const [w, hit] of [['Craw Wurm', true], ['Grizzly Bears', false]]) row(`${w} attacks with +2/+0 (${hit ? '8' : '4'} damage): ${hit ? 'transforms and attaches to it' : 'stays a Sidequest'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Sidequest: Play Blitzball // World Champion, Celestial Weapon', w], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), sq = H.put('me:Sidequest: Play Blitzball // World Champion, Celestial Weapon'), c = H.put('me:' + w); H.settle();
+  H.aim(g, c); if (!ai) H.ans.targets = w;
+  const l0 = o.you.life; H.turn('me', { attack: [['me:' + w, 'op']] }); H.aim(g, null);
+  check(`op took ${hit ? 8 : 4}`, l0 - o.you.life === (hit ? 8 : 4), [l0, o.you.life]);
+  if (hit) check('World Champion attached to Craw Wurm', sq.def.name === 'World Champion, Celestial Weapon' && sq.attachedTo === c, [sq.def.name, sq.attachedTo && sq.attachedTo.def.name, H.log(/Sidequest|Champion|transform|attach/i, 6)]);
+  else check('still the Sidequest', /^Sidequest/.test(sq.def.name) && !sq.attachedTo, [sq.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

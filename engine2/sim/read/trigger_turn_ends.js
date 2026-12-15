@@ -12,7 +12,7 @@ const FOUGHT = /^if (?:this creature|~) attacked or blocked this combat$/;
 function readEoc(rec) {
   const tr = rec.a.trigger, l = lc(String(rec.a.text || '').split('\n')[0]).replace(/\([^)]*\)/g, '').trim().replace(/^[a-z' -]+ \u2014 /, '');   // T186: an ability word ("Raid — ") is not the head
   // T186: "at end of combat on your turn" (Rose, Cutthroat Raider): only the combat of your own turn (rd.yours)
-  const m = /^at end of combat( on your turn)?(?:, (if [^,]+))?,/.exec(l);
+  const m = /^at (?:the )?end of combat( on your turn)?(?:, (if [^,]+))?,/.exec(l);   // ("at the end of combat on your turn", Sidequest: Play Blitzball)
   if (!m) return /^when /.test(l) ? { unread: l.split(',')[0], foreign: true } : { unread: l.split(',')[0].slice(0, 120) };
   const rd = { hear: 'end_combat', fought: false, yours: !!m[1] };
   const c = lc(tr.condition && tr.condition.text).trim().replace(/[.,]$/, '');
@@ -40,7 +40,7 @@ function read(rec) {
 }
 // T186: the data files some "At end of combat ..." heads under end_step (Rose, Cutthroat Raider's "Raid — At end of combat on your
 // turn, ..."): an end-of-combat head is this event (511.1), never the end step's; re-filed here before either reader reads it
-const EOC_HEAD = /^(?:[a-z' -]+ \u2014 )?at end of combat\b/;
+const EOC_HEAD = /^(?:[a-z' -]+ \u2014 )?at (?:the )?end of combat\b/;
 function parse(def) {
   for (const d of [def, def && def.backDef, def && def.frontDef].filter(Boolean)) for (const rec of d.triggers || []) {
     const tr = rec.a && rec.a.trigger;
