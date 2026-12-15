@@ -1728,6 +1728,14 @@ function quantity0(g, n, ctx, dflt) {
   if (/creatures? that died this turn/.test(f)) return diedAll(g);   // any player's creatures (Mahadi, Emporium Master)
   if (/life (your opponents have|an opponent has|opponents have) lost this turn/.test(f)) return g.oppLossTurn || 0;
   if (/^(the )?damage dealt this way$|^that much$/.test(f.trim()) && ctx && ctx.amount != null) return ctx.amount;
+  // T326: "Choose a creature type. You gain 2 life for each permanent you control of that type." (Luminescent Rain): the phrase's
+  // permanents of the type chosen (src.chosenType / ctx.chosenType; a changeling is every type, 702.73a); none chosen: not known
+  { const cm = /^(?:(\d+) (?:life |damage )?)?(?:for each|the number of) (.+?) you control of (?:that|the chosen) (?:creature )?type\.?$/.exec(f.trim());
+    if (cm && !/attached|that share|among|counter|\bwith\b/.test(cm[2])) {
+      const t = (src && src.chosenType) || (ctx && ctx.chosenType) || null, os = phraseObjs(g, cm[2], src);
+      if (!t || !os) return null;
+      return os.filter(o => hasSub(g, o, String(t).toLowerCase()) || !!o.def.changeling).length * (cm[1] ? +cm[1] : 1);
+    } }
   {
     // "4 life for each creature you control with power 4 or greater", "+1/+1 for each land you control", "the number of Forests you control"
     const gm = /(?:^|\b)(?:(\d+) (?:life |damage )?)?(?:for each|the number of|equal to the number of|x is the number of) (.+?) you control(?: with power (\d+) or greater)?(?: and (?:each )?(.+?) card in your graveyard)?\.?$/.exec(f.trim());

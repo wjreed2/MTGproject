@@ -5453,5 +5453,14 @@ for (const atk of [true, false]) row('Search Party Captain in main 2 ' + (atk ? 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Luminescent Rain with Llanowar Elves, Elvish Mystic and Hill Giant: the AI chooses Elf (or Druid), gains 4', () => {
+  const H = mk({ me: ['Luminescent Rain', 'Llanowar Elves', 'Elvish Mystic', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  for (const n of ['Llanowar Elves', 'Elvish Mystic', 'Hill Giant']) H.put('me:' + n); H.settle(); const g = H.G('me');
+  H.cast('me:Luminescent Rain', { pool: ['G', 'C', 'C'] }); H.settle();
+  check('chose elf or druid', H.log(/chooses (?:elf|druid)$/).length === 1, H.log(/chooses/, 1));
+  check('44 life', g.you.life === 44, g.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
