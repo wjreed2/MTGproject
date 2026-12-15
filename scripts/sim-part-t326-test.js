@@ -698,5 +698,19 @@ for (const ai of [true, false]) row(`two foretold cards and one other exiled car
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Xathrid Demon: upkeep, sacrifice another creature, each opponent loses its power; if you can't, tap this creature and you lose 7 life");
+for (const ai of [true, false]) row(`with Gray Ogre: opponents lose 2, I lose none; alone: tapped and I lose 7, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Xathrid Demon', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const xd = H.put('me:Xathrid Demon'), og = H.put('me:Gray Ogre'), g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  if (!ai) H.ans.sacrifice = 'Gray Ogre';
+  const l0 = g.you.life, a0 = o.you.life, b0 = o2.you.life;
+  H.turn('me', {});
+  check('Gray Ogre sacrificed; each opponent lost 2; I lost nothing; the Demon untapped', og.zone === 'graveyard' && o.you.life === a0 - 2 && o2.you.life === b0 - 2 && g.you.life === l0 && !xd.tapped, [og.zone, o.you.life, o2.you.life, g.you.life, xd.tapped, H.log(/Xathrid|sacrific|life/i, 8)]);
+  H.turn('op', {}); H.turn('op2', {}); xd.tapped = false; const l1 = g.you.life;
+  H.turn('me', {});
+  check('nothing to sacrifice: the Demon is tapped and I lose 7', g.you.life === l1 - 7 && (xd.tapped || H.log(/tap/i, 6).some(x => /Xathrid/.test(x))), [l1, g.you.life, xd.tapped, H.log(/Xathrid|tap|life/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

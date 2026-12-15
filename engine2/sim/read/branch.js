@@ -175,6 +175,9 @@ const READ = [
   [/^if the player does$/, () => ({ k: 'did', when: false, who: 'that' })],
   [/^if (they|that player|he or she|the player) (?:don'?t|doesn'?t)\b/, m => ({ k: 'did', neg: true, who: m[1] === 'the player' ? 'that' : m[1] })],
   [/^if you can'?t$/, () => ({ k: 'did', neg: true, who: 'you', cant: true })],
+  // T326: "If you can't sacrifice a creature, tap this creature and you lose 7 life" (Xathrid Demon): the sacrifice earlier in the
+  // ability took nothing (ctx.sacrificedAll), whatever the steps between did
+  [/^if you can'?t sacrifice an? ([a-z]+)$/, m => ({ k: 'cant_sac', noun: m[1] })],
   [/^if (?:they|that player|the player) can'?t$/, () => ({ k: 'did', neg: true, who: 'that', cant: true })],
   // a die's result as changed (Deck of Many Things: "If the result is 0 or less"); Chaos Dragon's "if one or more opponents had the highest result"
   [/^if the result is (\d+) or (less|greater|more)$/, m => ({ k: 'die_result', n: +m[1], op: m[2] === 'less' ? '<=' : '>=' })],
