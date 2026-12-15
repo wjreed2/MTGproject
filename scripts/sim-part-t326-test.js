@@ -3700,5 +3700,20 @@ row('person picks Darksteel Relic and Sol Ring (0 + 1): those enter', () => {
   check('Darksteel Relic and Sol Ring entered, Bonesplitter not', dr.zone === 'battlefield' && sr.zone === 'battlefield' && bs.zone === 'library', [dr.zone, sr.zone, bs.zone, H.asked]);
 });
 
+console.log('Svogthos, the Restless Tomb: {3}{B}{G}: until end of turn, a black and green Plant Zombie creature with "power and toughness each equal to the number of creature cards in your graveyard"; still a land');
+row('three creature cards and a Bolt in the graveyard: a 3/3; a fourth creature card: 4/4; next turn a land again', () => {
+  const H = mk({ me: ['Svogthos, the Restless Tomb', 'Hill Giant', 'Gray Ogre', 'Craw Wurm', 'Lightning Bolt', 'Llanowar Elves'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sv = H.put('me:Svogthos, the Restless Tomb');
+  for (const n of ['Hill Giant', 'Gray Ogre', 'Craw Wurm', 'Lightning Bolt']) H.put('me:' + n, 'graveyard');
+  check('activated', H.activate('me:Svogthos, the Restless Tomb', 0, { pool: ['B', 'G', 'C', 'C', 'C'] }) === true);
+  const ch = g.chars(sv);
+  check('a 3/3 creature', g.isCreature(sv) && ch.power === 3 && ch.toughness === 3, [ch.power, ch.toughness]);
+  check('black and green Plant Zombie, still a land', sv.def.colors.join('') === 'BG' && sv.def.subLc.includes('plant') && sv.def.subLc.includes('zombie') && sv.def.types.has('land'), [sv.def.colors, sv.def.subLc]);
+  H.put('me:Llanowar Elves', 'graveyard');
+  check('4/4 with a fourth creature card', g.chars(sv).power === 4 && g.chars(sv).toughness === 4, g.chars(sv));
+  check('no gaps', H.skips().length === 0, H.skips());
+  H.turn('op', {}); check('next turn: not a creature', !g.isCreature(sv));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

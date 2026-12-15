@@ -420,9 +420,12 @@ function readAbility(a, def) {
       // applies; 604.3 / 613.4a); the grant_ability effect the data files beside it for those words is this change's
       if (r.sp.quoted && !r.sp.pt && ((r.sp.types || {}).add || []).includes('creature')) for (const q of r.sp.quoted.slice()) {
         const qm = /^this creature's power and toughness are each equal to (the number of [a-z ]+?)\.?$/i.exec(String(q).trim()); if (!qm) continue;
-        const gx = sibs.find(x => x.op === 'grant_ability' && lc(x.text || '').replace(/[.]+$/, '').trim() === lc(q).replace(/[.]+$/, '').trim()); if (!gx) continue;
+        const gx = sibs.find(x => x.op === 'grant_ability' && lc(x.text || '').replace(/[.]+$/, '').trim() === lc(q).replace(/[.]+$/, '').trim());
+        // (T326: Svogthos, the Restless Tomb: the data's one set_pt effect carries the quote's own amount, no grant_ability beside it)
+        const own = !gx && e.op === 'set_pt' && e.n && e.n.kind === 'variable' && lc(e.n.formula || '').trim() === lc(qm[1]).trim();
+        if (!gx && !own) continue;
         r.sp.pt = { p: { q: lc(qm[1]), cda: true }, t: { q: lc(qm[1]), cda: true } }; r.sp.quoted = r.sp.quoted.filter(x => x !== q); if (!r.sp.quoted.length) r.sp.quoted = null;
-        Object.defineProperty(gx, 'inShape', { value: true, enumerable: false, writable: true, configurable: true }); }
+        if (gx) Object.defineProperty(gx, 'inShape', { value: true, enumerable: false, writable: true, configurable: true }); }
       if (r.sp.quoted && !sibs.some(x => x.op === 'grant_ability')) { put(e, { unread: 'gives an ability in quotes: ' + c.slice(0, 90), _t: T }); done = true; break; }   // grant_ability's (P24)
       r.sp.quoted = null;
       // the keywords of "… creature with haste" are part of the change (its duration, its timestamp): the grant_keyword effects
