@@ -918,7 +918,6 @@
     ],
     "Nicol Bolas, Dragon-God": [
      "the deck check never saw this work: +1: You draw a card.",
-     "the engine can't yet do: Each opponent exiles a card from their hand or a permanent they control.",
      "the engine can't yet do: Nicol Bolas has all loyalty abilities of all other planeswalkers on the battlefield."
     ],
     "Primevals' Glorious Rebirth": [
@@ -1706,9 +1705,6 @@
     "Strength of the Tajuru": [
      "the deck check never saw this work: Choose target creature, then choose another target creature for each time this spell was kicked.",
      "the engine can't yet do: Choose target creature, then choose another target creature for each time this spell was kicked."
-    ],
-    "Whiplash Trap": [
-     "the engine can't yet do: If an opponent had two or more creatures enter the battlefield under their control this turn, you may pay {U} rather than pay this spell's mana cost."
     ]
    }
   },
@@ -1911,10 +1907,6 @@
     ],
     "Feather, Radiant Arbiter": [
      "the deck check never saw this work: Whenever you cast a noncreature spell that targets only Feather, you may choose any number of other creatures that spell could target and pay {2} for each of those creatures."
-    ],
-    "Havoc Eater": [
-     "the deck check never saw this work: When this creature enters, for each opponent, goad up to one target creature that opponent controls.",
-     "the engine can't yet do: Put X +1/+1 counters on this creature, where X is the total power of creatures goaded this way."
     ],
     "Hot Pursuit": [
      "the deck check never saw this work: As long as this enchantment remains on the battlefield, that creature is also goaded.",
