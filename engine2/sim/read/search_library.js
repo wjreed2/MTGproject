@@ -231,6 +231,7 @@ function searchWords(s, rd, e) {
   if (!f) { rd.unread = 'search for: ' + rest.slice(0, 60); return rd; }
   rd.upTo = !!f[1] || f[2] === 'any number of';
   rd.n = f[2] === 'any number of' || f[2] === 'all' ? 'all' : f[2] === 'that many' ? 'data' : numOf(f[2]);
+  if (rd.perVote && rd.n === 1) { rd.n = 'amt'; rd.nAmt = { kind: 'variable', formula: rd.perVote }; }
   if (rd.landGap) { rd.n = 'amt'; rd.nAmt = { kind: 'variable', formula: 'the difference between the number of lands the chosen opponent controls and the number of lands you control' }; }   // T326 (Boreas Charger)
   const desc = descOf(f[3] || '');
   if (!desc) { rd.unread = 'search for: ' + (f[3] || '') + ' card'; return rd; }
@@ -464,6 +465,9 @@ function read(e, a, def, done) {
     if (h) { s = strip(h).replace(/\bmana value \d+\b/, 'mana value ' + rp[1]) + (rp[2] ? ', then shuffle' : ''); i = -1; } }
   // Tempt with Discovery: "For each opponent who searches a library this way, search your library for …" (701.23h: one search for that many)
   if (/^for each opponent who searches a library this way, /.test(s)) { rd.per = 'searchers'; s = s.replace(/^for each opponent who searches a library this way, /, ''); }
+  // "For each Redhorn Pass vote, search your library for a basic land card …" (Travel Through Caradhras): one card per such vote
+  // (read/amount.js 'votes'; effects.js runVote ctx.votes), none when no one voted for it
+  { const fv = /^(for each [a-z][a-z' -]*? votes?), (?=search your library for an? )/.exec(s); if (fv) { rd.perVote = fv[1]; s = s.slice(fv[0].length); } }
   // "For each card exiled this way, search that player's graveyard, hand, and library for … the same name as that card" (Reap
   // Intellect): every card the step before exiled names what may be found
   const perExiled = /^for each card exiled this way, /.test(s);

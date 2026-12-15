@@ -3766,5 +3766,22 @@ for (const deserts of [2, 0]) row(deserts ? 'two Deserts and two Mountains pay X
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Travel Through Caradhras: council's dilemma, Redhorn Pass or Mines of Moria; a basic land per Redhorn Pass vote, a card from your graveyard to your hand per Mines of Moria vote; exile it");
+for (const mines of [2, 0]) row(mines ? 'two Mines of Moria votes, one Redhorn Pass: two graveyard cards to hand, one basic land in' : 'three Redhorn Pass votes: three basic lands, nothing back', () => {
+  const H = mk({ me: ['Travel Through Caradhras', 'Hill Giant', 'Gray Ogre', 'Forest', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Hill Giant', 'graveyard'); H.put('me:Gray Ogre', 'graveyard');
+  const votes = { me: mines ? 'mines of moria' : 'redhorn pass', op: mines ? 'mines of moria' : 'redhorn pass', op2: 'redhorn pass' };
+  for (const s of ['me', 'op', 'op2']) H.G(s).pilot.chooseVote = (h, src, v) => v.opts.find(o => o === votes[s]) || v.opts[0];
+  const lands0 = g.bf.filter(o => o.def.name === 'Forest').length;
+  H.cast('me:Travel Through Caradhras');
+  const back = g.you.hand.filter(o => /^(Hill Giant|Gray Ogre)$/.test(o.def.name)).length;
+  const lands = g.bf.filter(o => o.def.name === 'Forest' && o.controller === g).length - lands0;
+  check(mines + ' cards back to hand', back === mines, back);
+  check((3 - mines) + ' Forests in, tapped', g.bf.filter(o => o.def.name === 'Forest').length - lands0 === 3 - mines && g.bf.filter(o => o.def.name === 'Forest').every(o => o.tapped), g.bf.filter(o => o.def.name === 'Forest').length - lands0);
+  check('the spell is exiled', g.you.exile.some(o => o.def.name === 'Travel Through Caradhras'), g.you.exile.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
