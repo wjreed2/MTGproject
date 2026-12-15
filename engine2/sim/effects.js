@@ -7264,6 +7264,18 @@ const OPS = {
       do { ctx.last = null; did = run(g, e.sub, ctx) || did; k++; } while (k < 300 && !g.eliminated && g.pilot.chooseRepeat && g.pilot.chooseRepeat(g, ctx, 'any number of times'));
       return did;
     }
+    if (rd.form === 'opp_removed') {
+      // Faerie Slumber Party: once for each opponent who controlled one of the removed objects of that kind as it left
+      if (ctx.announcing) return false;
+      const all = ctx.removedAll || [], ctls = ctx.removedCtls || [];
+      if (ctls.length !== all.length) { skip(g, ctx, 'repeat_for_each: the removed objects\' controllers are not known'); return false; }
+      const kindOk = o => rd.kind === 'permanent' || (rd.kind === 'creature' ? !!(o.def && (o.def.isCreature || (o.def.types && o.def.types.has('creature')))) : !!(o.def && o.def.types && o.def.types.has(rd.kind)));
+      const opps = new Set(all.map((o, i) => [o, ctls[i]]).filter(([o, h]) => h && h !== g && kindOk(o)).map(([, h]) => h));
+      g.note(`    ${opps.size} opponent${opps.size === 1 ? '' : 's'} controlled one`);
+      let did = false;
+      for (let k = 0; k < opps.size; k++) did = run(g, e.sub || [], ctx) || did;
+      return did;
+    }
     if (rd.form === 'each_token') {
       // Goldwardens' Gambit: once per token just made (still on the battlefield), that token being "it"; ctx.eqTaken keeps an
       // Equipment put on one of those tokens from moving to the next
@@ -9610,9 +9622,12 @@ function removal(g, e, ctx, act) {
       const per = new Map(); for (const o of victims) { const h = (o.home || g).name; per.set(h, (per.get(h) || 0) + 1); }
       g.note(`    ${e.op} all: ${victims.length} permanent${victims.length > 1 ? 's' : ''} (${[...per].map(([k, v]) => k + ' ' + v).join(', ')})${victims.some(o => o.def.isLand) ? ', lands included' : ''}`);
     }
+    const ctlOf = new Map(victims.map(o => [o, o.home || g]));   // (T326: each one's controller as it left, beside ctx.removedAll)
     { const LB = T || g, own = !LB.lookBack && e.op === 'destroy'; if (own) LB.lookBack = [];          // destroyed at the same time: each sees the others go (603.10a)
       try { for (const o of victims) act(o, g.ownerOf(o)); } finally { if (own) LB.lookBack = null; } }
-    ctx.removedAll = (ctx.removedAll || []).concat(victims.filter(o => o.zone !== 'battlefield'));     // "…for each permanent destroyed this way"
+    { const gone = victims.filter(o => o.zone !== 'battlefield'), al = (ctx.removedCtls || []).length === (ctx.removedAll || []).length;
+      ctx.removedAll = (ctx.removedAll || []).concat(gone);     // "…for each permanent destroyed this way"
+      if (al) ctx.removedCtls = (ctx.removedCtls || []).concat(gone.map(o => ctlOf.get(o))); }   // T326 (Faerie Slumber Party: "each opponent who controlled a creature returned this way")
     thatManyNext(ctx, victims.filter(o => o.zone !== 'battlefield').length);
     g.sba(); if (T) T.settle();
     return victims.length > 0;

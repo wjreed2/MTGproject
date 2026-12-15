@@ -2398,5 +2398,20 @@ row("Isolated Watchtower: I decline to reveal: the Forest stays on top, person",
   check('nothing put onto the battlefield; the same card on top', !g.bf.some(o => o.def.name === 'Forest') && top() === t0, [H.log(/scry|reveal|Forest/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Faerie Slumber Party: return all creatures to their owners' hands; for each opponent who controlled a creature returned this way, you create two 1/1 flying Faeries that can block only fliers");
+for (const [who, n] of [[['op', 'op2'], 4], [['op'], 2], [[], 0]]) for (const ai of [true, false]) row(`creatures: mine${who.map(s => ', ' + s + "'s").join('')}: ${n} Faeries, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Faerie Slumber Party', 'Centaur Courser'], op: ['Gray Ogre', 'Ornithopter'], op2: ['Hill Giant'] }, { ai, cards });
+  const g = H.G('me'), gb = H.put('me:Centaur Courser'), others = [];
+  if (who.includes('op')) others.push(H.put('op:Gray Ogre'));
+  if (who.includes('op2')) others.push(H.put('op2:Hill Giant'));
+  H.settle();
+  H.cast('me:Faerie Slumber Party', { pool: ['U', 'U', 'C', 'C', 'C', 'C'], keepTurn: true });
+  const fs = g.bf.filter(o => o.def.name === 'Faerie');
+  check('every creature returned to its owner\'s hand', [gb, ...others].every(o => o.zone !== 'battlefield') && g.you.hand.some(o => o.def.name === 'Centaur Courser'), [gb.zone, others.map(o => o.zone)]);
+  check(`${n} Faeries, flying`, fs.length === n && fs.every(o => g.hasKw(o, 'flying')), [fs.length, H.log(/create|controlled/i, 4)]);
+  if (n) { const og = H.put('op:Gray Ogre'); H.settle(); check("a Faerie can't block op's Gray Ogre", !H.t.canBlock(g, fs[0], H.G('op'), og)); const oo = H.put('op:Ornithopter'); H.settle(); check("a Faerie can block op's Ornithopter", !!H.t.canBlock(g, fs[0], H.G('op'), oo)); }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

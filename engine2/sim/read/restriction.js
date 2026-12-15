@@ -1149,7 +1149,8 @@ function printed(def) {
     // T129 (509.1a): "This creature can block any number of creatures." held only as a card entry (Guardian of the Gateless,
     // Palace Guard): Table#blockCap
     blockAnySelf: new RegExp('(?:^|\\n)(?:this creature|' + name + ') can block any number of creatures\\.?(?:\\n|$)', 'i').test(face) || undefined,
-    blockOnlyFliers: !hasK('cant_block') && new RegExp('(?:^|\\n)(?:this creature|' + name + ') can block only creatures with flying\\.?(?:\\n|$)', 'i').test(face),
+    // (T326: a token's one-line text, "Flying. This token can block only creatures with flying." (Faerie Slumber Party): its own sentence)
+    blockOnlyFliers: !hasK('cant_block') && new RegExp('(?:^|\\n|\\. )(?:this creature|this token|' + name + ') can block only creatures with flying\\.?(?:\\n|$)', 'i').test(face),
     cowards: /cowards can'?t block warriors/i.test(text),
     sidar: /creatures your opponents control without flying or reach can'?t block creatures with power 2 or less/i.test(text),
     // "This spell can't be countered." / "<its name> can't be countered." — the card itself (Hexing Squelcher has both this and the next).

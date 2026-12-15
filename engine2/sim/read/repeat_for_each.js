@@ -166,6 +166,13 @@ function readWords(s, e, a, kind, def) {
     if (sub.length === 1 && (sub0.op === 'create_token' || sub0.op === 'copy_permanent') && e.n && e.n.of && /\bentered this turn\b/i.test(e.n.of.text || '')
       && /^for each (?:creature )?token you control that entered this turn, create an? (?:tapped and attacking )?token that'?s a copy of (?:it|that token)(?:\. at the beginning of the next end step, sacrifice those tokens)?$/.test(s3)
       && (sub0.op === 'copy_permanent' || !/\btapped and attacking\b/.test(s3) || (sub0.rd ? sub0.rd.tapped : /\btapped and attacking\b/i.test(sub0.text || '')))) return { form: 'copy_tokens', filter: true }; }
+  // "Return all creatures to their owners' hands. For each opponent who controlled a creature returned this way, you create two
+  // 1/1 … Faerie tokens …" (Faerie Slumber Party): the sub once per opponent among the controllers of what the step before removed
+  // (ctx.removedCtls beside ctx.removedAll, as each left)
+  { const om = /^for each opponent who controlled an? (creature|permanent|artifact|enchantment|land) (returned|destroyed|exiled) this way, you create\b/.exec(s);
+    if (om && sub.length === 1 && sub0.op === 'create_token' && a && Array.isArray(a.effects)) { const i = a.effects.indexOf(e), p = i > 0 ? a.effects[i - 1] : null;
+      const OPV = { returned: 'bounce', destroyed: 'destroy', exiled: 'exile' };
+      if (p && p.op === OPV[om[2]] && p.target && p.target.object && p.target.object.all) return { form: 'opp_removed', kind: om[1] }; } }
   // "Create five 2/2 … tokens. … For each of those tokens, you may attach an Equipment you control to it." (Goldwardens'
   // Gambit): the attach once per token the create_token before it made, that token being "it"; an Equipment moved onto one of
   // them stays there (the next token takes another one)
