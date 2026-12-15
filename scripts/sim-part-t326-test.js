@@ -5412,5 +5412,14 @@ for (const r of [20, 19]) row('Critical Hit in my graveyard, I roll a natural ' 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const gy of [25, 5]) row('Nightmares and Daydreams chapter IV with ' + gy + " cards in an opponent's graveyard: draw " + (gy >= 20 ? 'three (instead)' : 'one'), () => {
+  const H = mk({ me: ['Nightmares and Daydreams'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); for (let i = 0; i < gy; i++) og.move(og.you.library[0], 'graveyard');
+  const s = H.put('me:Nightmares and Daydreams'); s.counters = { lore: 3 }; g.dirty(); H.settle();
+  const h0 = g.you.hand.length; g.addCounter(s, 'lore', 1); H.settle();
+  check('drew ' + (gy >= 20 ? 3 : 1), g.you.hand.length - h0 === (gy >= 20 ? 3 : 1), g.you.hand.length - h0);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

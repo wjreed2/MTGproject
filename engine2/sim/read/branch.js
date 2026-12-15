@@ -509,7 +509,7 @@ const READ = [
   [/^(?:activate only )?if an? non-?([a-z]+) creature died under your control this turn$/, m => ({ k: 'turn', what: 'died_yours_non', sub: m[1] })],
   [/^(?:activate only )?if (?:a card|(\w+) or more cards) left your graveyard this turn$/, m => (m[1] && num(m[1]) == null ? null : { k: 'turn', what: 'left_gy', n: m[1] ? num(m[1]) : 1 })],
   // T167: "If a graveyard has twenty or more cards in it" (Visions of Beyond): any player's graveyard, not the caster's (the data's metric)
-  [/^if a graveyard has (\w+) or more cards in it$/, m => (num(m[1]) == null ? null : { k: 'any_gy', n: num(m[1]) })],
+  [/^(if|unless) a graveyard has (\w+) or more cards in it$/, m => (num(m[2]) == null ? null : Object.assign({ k: 'any_gy', n: num(m[2]) }, m[1] === 'unless' ? { neg: true } : {}))],   // (T326 unless: Nightmares and Daydreams' draw)
   // T117: more wordings the WORDS 108 catch-all ("if a …") held as read while filter.js answered null (a gap in play):
   // "if a permanent you controlled left the battlefield this turn" (Lulu, Loyal Hollyphant; Vrock; Minthara), "if a creature
   // left the battlefield under your control this turn" / "if a creature you controlled left …" (Tale of Momo: Game#move turnLog('left'))
