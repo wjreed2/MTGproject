@@ -121,19 +121,31 @@ function catalogFace(row, face, entry) {
 // files the same shape on Lapis Orb of Dragonkind / Path of Ancestry as a cast_spell trigger beside the mana ability; this makes
 // these that shape (read/trigger_cast_spell.js paidBySrc: the source's own mana paid for the spell). Only "to cast <spell
 // words>": "a spell or activate an ability" (Sunken Palace) is left as it is (the lock keeps it unverified).
+// T342: "When you spend this mana to cast a spell or activate an ability, copy that spell or ability" (Sunken Palace) is two
+// triggers of that shape: the cast one, and an activation one (read/trigger_activates_ability.js paidBySrc: Game#actEvent
+// evt.paidAbil). On a card with another mana ability, each names the ability whose mana it is (trigger.spentFrom: Game#pay
+// plan.paidAbil), so the other ability's mana does not set it off.
 const SPENT_HEAD = /^when(?:ever)? (?:that mana is spent|you spend this mana) to cast (?!.*\bactivate\b)(.+)$/i;
+const SPENT_BOTH = /^when you spend this mana to cast (a spell) or activate an ability$/i;
 function splitSpentRider(abilities) {
-  const out = [];
+  const out = [], nMana = (abilities || []).filter(a => a && a.kind === 'mana').length;
   for (const a of abilities || []) {
     const effs = (a && a.kind === 'mana' && a.effects) || [];
-    const cond = effs.map(e => e && e.op !== 'add_mana' && e.condition && String(e.condition.text || '').trim().replace(/[.,]$/, '')).find(t => t && SPENT_HEAD.test(t));
+    const cond = effs.map(e => e && e.op !== 'add_mana' && e.condition && String(e.condition.text || '').trim().replace(/[.,]$/, '')).find(t => t && (SPENT_HEAD.test(t) || SPENT_BOTH.test(t)));
     const at = cond ? String(a.text || '').indexOf(cond) : -1;
     if (!cond || at < 0 || !effs.some(e => e && e.op === 'add_mana')) { out.push(a); continue; }
     const rider = effs.filter(e => e && e.op !== 'add_mana' && e.condition && String(e.condition.text || '').trim().replace(/[.,]$/, '') === cond);
     if (effs.some(e => e && e.op !== 'add_mana' && !rider.includes(e))) { out.push(a); continue; }
-    out.push(Object.assign({}, a, { text: String(a.text).slice(0, at).trim(), effects: effs.filter(e => !rider.includes(e)) }));
-    out.push({ kind: 'triggered', trigger: { event: 'cast_spell', controller_scope: 'you', subject: { controller: 'you' }, condition: { text: cond } },
-      text: String(a.text).slice(at).trim(), effects: rider.map(e => Object.assign({}, e, { condition: null })) });
+    const ma = Object.assign({}, a, { text: String(a.text).slice(0, at).trim(), effects: effs.filter(e => !rider.includes(e)) });
+    out.push(ma);
+    const from = nMana > 1 ? { spentFrom: ma.text } : {}, both = SPENT_BOTH.exec(cond);
+    if (!both) { out.push({ kind: 'triggered', trigger: Object.assign({ event: 'cast_spell', controller_scope: 'you', subject: { controller: 'you' }, condition: { text: cond } }, from),
+      text: String(a.text).slice(at).trim(), effects: rider.map(e => Object.assign({}, e, { condition: null })) }); continue; }
+    const rest = String(a.text).slice(at + cond.length).replace(/^[.,]?\s*/, ''), c1 = 'When you spend this mana to cast ' + both[1], c2 = 'When you spend this mana to activate an ability';
+    out.push({ kind: 'triggered', trigger: Object.assign({ event: 'cast_spell', controller_scope: 'you', subject: { controller: 'you' }, condition: { text: c1 } }, from),
+      text: c1 + ', ' + rest, effects: rider.map(e => Object.assign({}, e, { condition: null })) });
+    out.push({ kind: 'triggered', trigger: Object.assign({ event: 'activates_ability', controller_scope: 'you', condition: { text: c2 } }, from),
+      text: c2 + ', ' + rest, effects: rider.map(e => Object.assign({}, e, { condition: null })) });
   }
   return out;
 }
@@ -141,6 +153,19 @@ function splitSpentRider(abilities) {
 // Array): the data files the rider as grant_ability with the keyword; it is a keyword the next such spell gains (603.7 delayed
 // trigger), read by read/grant_keyword.js next_gains: given that op here, on new ability / effect objects (the data is shared)
 const NEXT_GAINS_KW = /^when you next cast an? [a-z ]+? spell(?: from your hand)? this turn, (?:it|that spell) gains [a-z]+\.?$/i;
+// T342: a mana ability whose cost the data keeps only as {mana} and {T} while its words name more ("{1}{U}, {T}, Exile seven cards
+// from your graveyard: Add {U}.", Sunken Palace): the other pieces are its cost.other (read/activated.js reads them), never left out
+function lostManaCost(abilities) {
+  return (abilities || []).map(a => {
+    const c = a && a.kind === 'mana' && a.cost;
+    if (!c || Object.keys(c).some(k => c[k] != null && c[k] !== false && k !== 'mana' && k !== 'tap')) return a;
+    const t = String(a.text || '').trim(), head = /^([^:(\n]+):\s*add\b/i.exec(t);
+    if (!head || t.includes('\n')) return a;
+    const left = head[1].split(/,\s*/).map(p => p.trim()).filter(p => p && !/^(?:\{[^}]+\})+$/.test(p));
+    if (!left.every(p => /^(?:exile|sacrifice|discard|pay|remove|tap|untap|return|put|reveal|mill|collect|forage)\b/i.test(p))) return a;
+    return left.length ? Object.assign({}, a, { cost: Object.assign({}, c, { other: left.join(', ') }) }) : a;
+  });
+}
 function nextGainsRefile(abilities) {
   return (abilities || []).map(a => {
     if (!a || a.kind !== 'mana' || !(a.effects || []).some(e => e && e.op === 'add_mana')) return a;
@@ -243,7 +268,7 @@ function buildDef(entry) {
       }
     }
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
-    def.abilities = require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(splitSpentRider(face.abilities || []))));   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
+    def.abilities = require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(lostManaCost(splitSpentRider(face.abilities || [])))));   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
     def.abilities = def.abilities.map(a => delayedGrant(a) || a);   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.

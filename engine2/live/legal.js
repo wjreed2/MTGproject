@@ -891,7 +891,7 @@ function tapForMana(g, obj, colour, ability) {
   units = units.map(u => M.tagUnit(u, M.srcRec(s)));   // T122: the mana keeps its restriction, snow source and rider in the pool
   g.you.pool = g.you.pool.concat(units);
   if (s.riders && g.manaRiders) g.manaRiders([s]);
-  g.you.floatSrc = (g.you.floatSrc || []).concat(units.map(u => ({ u, obj })));     // where floating mana came from (Game#settleSpent)
+  g.you.floatSrc = (g.you.floatSrc || []).concat(units.map(u => ({ u, obj, text: s.abilText || null })));     // where floating mana came from (Game#settleSpent; T342: which ability, Game#pay paidAbil)
   g.note(`tap ${obj.def.name} for mana (${units.map(u => (u.length > 1 ? '{' + u.split('').join('/') + '}' : '{' + u + '}')).join('')} floating${s.only ? ', to spend only as its ability says' : ''})`);
   if (!s.oneShot) g.manaTapped(s);
   g.dirty();

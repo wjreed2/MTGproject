@@ -17,6 +17,8 @@
 //     noTap   "without {T} in its activation cost"
 //     src     { types, subs, whose ('you' | 'opp'), enchanted, bf }   the source of the ability
 //     self    a cycling head about this card ("when you cycle this card")
+//     paidBySrc "when you spend this mana to activate an ability" (T342, cards.js splitSpentRider): the source's own mana paid
+//               for it (evt.paidAbil, Game#pay plan.paidAbil); spentText: of that one of its mana abilities (trigger.spentFrom)
 //     unread  the words not understood (the trigger never fires; the lock gives words:trigger:activates_ability)
 //   }
 const lc = s => String(s || '').toLowerCase();
@@ -50,6 +52,7 @@ function readHead(h) {
   if ((x = /^whenever (you|a player|an opponent) cycles? (?:a|another) card$/.exec(h))) return { hear: 'discard', who: x[1] === 'you' ? 'you' : x[1] === 'a player' ? 'any' : 'opp', self: false };
   // T29: "whenever an ability of equipped / enchanted creature is activated" (Illusionist's Bracers): whoever activates it, the
   // creature this permanent is attached to is its source
+  if (/^when you spend this mana to activate an ability$/.test(h)) return { hear: 'activates_ability', who: 'you', kinds: null, noMana: false, noTap: false, src: null, paidBySrc: true };
   if (/^whenever an ability of (?:equipped|enchanted) creature is activated$/.test(h)) return { hear: 'activates_ability', who: 'any', kinds: null, noMana: false, noTap: false, src: { enchanted: true } };
   x = /^whenever (you|an opponent|a player) activates? (.+)$/.exec(h);
   if (!x) return { unread: h };
@@ -88,6 +91,7 @@ function read(rec) {
     else if (/^if\b/.test(c)) { if (require('./branch').isRead(tr.condition)) {} else rd.unread = 'condition: ' + c; }
     else rd.unread = 'condition: ' + c;
   }
+  if (rd.paidBySrc) rd.spentText = tr.spentFrom || null;
   Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
   Object.defineProperty(tr, 'rdAct', { value: rd, enumerable: false, configurable: true, writable: true });
   return rd;
@@ -102,6 +106,7 @@ function fits(G, rd, evt, src, F, event) {
   if (rd.kinds && !rd.kinds.includes(evt.kind)) return false;
   if (rd.noMana && evt.mana) return false;
   if (rd.noTap && evt.tap) return false;
+  if (rd.paidBySrc && !(evt.paidAbil || []).some(p => p.obj === src && (!rd.spentText || p.text === rd.spentText))) return false;
   const s = rd.src, o = evt.obj;
   if (s) {
     if (!o) return false;
@@ -128,6 +133,6 @@ function synth(g, src, rec) {
   const ok = o => fits(g, rd, h === g ? { obj: o, controller: 'you', kind: rd.kinds ? rd.kinds[0] : null } : { obj: o, controller: 'opp', opp: { game: h }, kind: rd.kinds ? rd.kinds[0] : null }, src, F, 'activates_ability');
   const o = rd.src && rd.src.enchanted ? src.attachedTo : h.bf.find(x => x !== src && ok(x)) || (ok(src) ? src : null);
   if (!o) return null;
-  return { h, ev: 'activates_ability', payload: { obj: o, kind: rd.kinds ? rd.kinds[0] : null, mana: false, tap: false, controller: 'you' } };
+  return { h, ev: 'activates_ability', payload: { obj: o, kind: rd.kinds ? rd.kinds[0] : null, mana: false, tap: false, controller: 'you', paidAbil: rd.paidBySrc ? [{ obj: src, text: rd.spentText }] : undefined } };
 }
 module.exports = { read, parse, fits, synth, readHead, EVENTS };
