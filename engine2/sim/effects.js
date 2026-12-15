@@ -4347,7 +4347,7 @@ const OPS = {
       // the cards there as it resolves (611.2c), each castable this turn as Snapcaster's target is (obj.fbGrant)
       const key = g.table ? g.table.turnId() : g.turnKey, f = Object.assign({}, (e.target && e.target.object) || {}, { zone: null, all: false, controller: null });
       const cs = g.you.graveyard.filter(o => o !== ctx.src && F.matches(g, f, o, ctx.src));
-      for (const o of cs) o.fbGrant = key;
+      for (const o of cs) { o.fbGrant = key; o.fbGrantCost = null; }
       g.note(`    ${cs.length} card${cs.length === 1 ? '' : 's'} in ${g.name}'s graveyard gain flashback until end of turn`);
       return cs.length > 0;
     }
@@ -4356,7 +4356,7 @@ const OPS = {
       const cands = g.you.graveyard.filter(o => o !== ctx.src && !o.def.alternative.some(a => a.name === 'flashback') && F.matches(g, f, o, ctx.src));
       const [o] = chosen(g, e, ctx, () => { if (!cands.length) return []; const x = g.pilot.chooseFlashbackGrant ? g.pilot.chooseFlashbackGrant(g, cands, ctx.src) : cands[0]; return x && cands.includes(x) ? [x] : []; });
       if (ctx.announcing || !o || o.zone !== 'graveyard') return false;
-      o.fbGrant = g.table ? g.table.turnId() : g.turnKey;
+      o.fbGrant = g.table ? g.table.turnId() : g.turnKey; o.fbGrantCost = null;
       g.note(`    ${o.def.name} gains flashback until end of turn`);
       return true;
     }
@@ -5549,8 +5549,8 @@ const OPS = {
         const cands = g.you.graveyard.filter(o => o !== ctx.src && !o.def.alternative.some(a => a.name === 'flashback') && F.matches(g, f, o, ctx.src));
         const [o] = chosen(g, e, ctx, () => { if (!cands.length) return []; const x = g.pilot.chooseFlashbackGrant ? g.pilot.chooseFlashbackGrant(g, cands, ctx.src) : cands[0]; return x && cands.includes(x) ? [x] : []; });
         if (ctx.announcing || !o || o.zone !== 'graveyard') return false;
-        o.fbGrant = g.table ? g.table.turnId() : g.turnKey;
-        g.note(`    ${o.def.name} gains flashback until end of turn`);
+        o.fbGrant = g.table ? g.table.turnId() : g.turnKey; o.fbGrantCost = rd.cost || null;   // (T326: a written cost, The Fugitive Doctor)
+        g.note(`    ${o.def.name} gains flashback${rd.cost ? ' ' + rd.cost : ''} until end of turn`);
         return true;
       }
       // "The tokens are goaded for the rest of the game" (Rendmaw): the other players' tokens just made.

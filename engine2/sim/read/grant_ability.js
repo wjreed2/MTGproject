@@ -680,6 +680,10 @@ function formOf(a, e, def) {
       return null;
     } }
   if (kw === 'flashback' && obj && obj.zone === 'graveyard' && /equal to its mana cost/i.test(text + ' ' + (e.keyword_param || '') + ' ' + at)) return { form: 'flashback', targeted: /\btarget\b/i.test(text) };
+  // T326: "target instant or sorcery card in your graveyard gains flashback {2}{R}{G} until end of turn" (The Fugitive Doctor):
+  // its flashback cost is the one written (obj.fbGrantCost, Game#spellCost)
+  { const fm = kw === 'flashback' && obj && obj.zone === 'graveyard' && /\btarget [a-z ]*cards? in your graveyard gains flashback ((?:\{[0-9wubrgc]\})+) until end of turn\b/i.exec(text + ' ' + at);
+    if (fm) return { form: 'flashback', targeted: true, cost: fm[1].toUpperCase() }; }
   if (kw === 'goad' || /\b(are|is) goaded\b/i.test(text)) return { form: 'goaded', forGood: /rest of the game|permanent/i.test(text + ' ' + (e.duration || '')), parked: true };
   if (/^(then )?suspect (up to one )?(target creature|it|that creature)\b/i.test(text.trim())) return { form: 'suspect', targeted: /\btarget\b/i.test(text) };
   if (/^(then )?goad all suspected creatures\.?$/i.test(text.trim())) return { form: 'goad_suspected' };

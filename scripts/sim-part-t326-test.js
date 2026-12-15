@@ -410,5 +410,23 @@ row('the permission follows the parity of its power', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('The Fugitive Doctor: attacks, you may sacrifice a Clue; when you do, target instant or sorcery card in your graveyard gains flashback {2}{R}{G}');
+for (const ai of [true, false]) row(`Divination gains flashback {2}{R}{G} (not its own cost), ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['The Fugitive Doctor', 'Divination'], op: [], op2: [] }, { ai, cards });
+  const doc = H.cast('me:The Fugitive Doctor');
+  const div = H.put('me:Divination', 'graveyard'), g = H.G('me');
+  check('a Clue from its enters trigger', g.bf.some(o => o.isToken && /Clue/.test(o.def.name)), H.bf('me'));
+  if (!ai) { H.ans.may = true; H.ans.sacrifice = 'Clue'; H.ans.targets = 'Divination'; }
+  let own = null, written = null;
+  H.turn('me', { attack: [['me:The Fugitive Doctor', 'op']], main2: () => {
+    own = !!H.cast('me:Divination', { from: 'graveyard', mode: 'flashback', keepTurn: true, noMana: true, pool: [] }) || (() => { g.you.pool.push('U', 'U', 'C'); const i = g.castable(div, 'flashback'); g.you.pool.length = 0; return !!i; })();
+    written = !!H.cast('me:Divination', { from: 'graveyard', mode: 'flashback', keepTurn: true, pool: ['C', 'C', 'R', 'G'] });
+  } });
+  check('the Clue sacrificed', !g.bf.some(o => o.isToken && /Clue/.test(o.def.name)), [H.bf('me'), H.log(/Clue|sacrific/i, 6)]);
+  check('not castable for its own cost {2}{U}', own === false, own);
+  check('cast by flashback for {2}{R}{G}, then exiled', written === true && H.z('me', 'exile').includes('Divination'), [written, H.z('me', 'exile'), H.log(/Divination|flashback/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
