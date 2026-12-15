@@ -9586,6 +9586,17 @@ function scryLike(g, e, ctx, away) {
   if (!rd) return false;
   if (rd.unread) return skip(g, ctx, e.op + ' not read: ' + rd.unread);
   if (rd.form === 'look' && rd.lookE) return peek(g, rd.lookE, ctx);
+  if (rd.form === 'keep_one') {                                        // T326 (read/scry.js): Cream of the Crop
+    if (ctx.announcing) return false;
+    const looked = (ctx.revealed || []).filter(o => o.zone === 'library' && g.you.library.includes(o));
+    if (!looked.length) return false;
+    const keep = looked.length > 1 ? ((g.pilot.chooseCards(g, looked, 1, 'top') || [])[0] || looked[0]) : looked[0];
+    const rest = looked.filter(o => o !== keep);
+    for (const o of looked) g.you.library.splice(g.you.library.indexOf(o), 1);
+    g.you.library.unshift(keep); g.you.library.push(...rest);
+    g.note(`    keeps one card on top, ${rest.length} on the bottom`);
+    return true;
+  }
   if (rd.form === 'more') return false;                                // T224: a static's words (scryCards reads them)   // T224: a look-and-reorder filed as a scry (read/scry.js)
   if (ctx.announcing) return false;
   const seats = millSeats(g, e, ctx, rd);

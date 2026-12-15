@@ -62,6 +62,11 @@ function read(e, a, def) {
     const lr = require('./reveal').read(le, a, def);
     if (lr && lr.form === 'top' && lr.back === 'any' && !lr.unread) { r = { form: 'look', who: 'you' }; Object.defineProperty(rd, 'lookE', { value: le, enumerable: false, writable: true, configurable: true }); }
   }
+  // T326: "you may look at the top X cards of your library … If you do, put one of those cards on top of your library and the
+  // rest on the bottom of your library in any order" (Cream of the Crop): of the cards that look saw (ctx.revealed), one chosen
+  // stays on top, the others go to the bottom (no scry, 701.22); effects.js scryLike 'keep_one'
+  if (!r && op === 'scry' && /^put one of (?:those cards|them) on top of your library and the rest on the bottom of your library in any order$/.test(words)
+    && a && /\blook at the top (?:\w+) cards of your library\b/.test(lc(a.text))) r = { form: 'keep_one', who: 'you' };
   Object.assign(rd, r || { form: 'unread', unread: words || '(no words)' });
   return rd;
 }

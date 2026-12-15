@@ -549,5 +549,21 @@ for (const ai of [true, false]) row(`unblocked: one poison counter, no life lost
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Cream of the Crop: a creature enters; you may look at the top X cards (X its power); one on top, the rest on the bottom");
+for (const ai of [true, false]) row(`Hill Giant (3) enters: one of the top three stays on top, two go to the bottom, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Cream of the Crop', 'Hill Giant', 'Forest', 'Gray Ogre', 'Plains', 'Swamp', 'Island'], op: [], op2: [] }, { ai, cards });
+  H.put('me:Cream of the Crop'); const g = H.G('me');
+  const hg = H.find('me:Hill Giant'); if (hg.zone !== 'hand') g.move(hg, 'hand');
+  const lib = ['Forest', 'Gray Ogre', 'Plains', 'Swamp', 'Island'].map(n => H.find('me:' + n));
+  for (const o of lib) if (o.zone !== 'library') g.move(o, 'library');
+  g.you.library.splice(0, g.you.library.length, ...lib);
+  if (!ai) { H.ans.may = true; H.ans.cards = 'Gray Ogre'; }
+  H.cast('me:Hill Giant', { keepTurn: true });
+  const L = g.you.library.map(o => o.def.name);
+  check('one of the three on top, Swamp second, the other two at the bottom', ['Forest', 'Gray Ogre', 'Plains'].includes(L[0]) && L[1] === 'Swamp' && L[2] === 'Island' && L.length === 5 && new Set(L.slice(0, 1).concat(L.slice(3))).size === 3, [L, H.log(/Cream|top|bottom|look/i, 6), H.asked]);
+  if (!ai) check('the person chose Gray Ogre', L[0] === 'Gray Ogre', L);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
