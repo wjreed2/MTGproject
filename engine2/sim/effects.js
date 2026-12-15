@@ -12061,6 +12061,7 @@ function dmgSources(g, e, rd, ctx) {
     case 'prev': return ctx.dmgFrom && ctx.dmgFrom.length ? ctx.dmgFrom : ctx.src ? [ctx.src] : [];
     case 'last': return (ctx.last || []).filter(o => o && o.def).slice(0, 1);
     case 'chosen': return ctx.chosen && ctx.chosen.def ? [ctx.chosen] : [];
+    case 'amassed': return ctx.amassed && ctx.amassed.def && ctx.amassed.zone === 'battlefield' ? [ctx.amassed] : [];   // T326 (read/damage.js)
     case 'each_src': {
       const fe = rd.fromEach || {}, all = g.bf.concat(g.table ? g.foreignBf() : []);
       if (fe.those) return (ctx.last || ctx.those || []).filter(o => o && o.zone === 'battlefield');

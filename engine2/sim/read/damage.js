@@ -313,6 +313,7 @@ function sourceOf(subj, def, hd, prev) {
   s = s.replace(/^(?:you may have|you may|have)\s+/, '');
   const named = s && s.split(' ').every(w => name.split(/[ ,]+/).includes(w)) && s.length >= 3;   // "ajani", "captain burnham": the card's own name, shortened
   if (!s || s === '~' || s === name || s === short || s === back || named || s === 'this emblem' || /^this (?:spacecraft|creature|artifact|enchantment|land|planeswalker|spell|permanent|vehicle|card|aura|equipment|saga|battle|token|class|case|room|siege|kindred|dungeon|attraction|contraption|plane|phenomenon)$/.test(s)) return { from: 'self' };
+  if (/^the army you amassed$/.test(s)) return { from: 'amassed' };   // T326 (Widespread Brutality): the Army the amass before it put counters on (ctx.amassed)
   if (/^each (?:of )?those creatures$/.test(s)) return { from: 'each_src', fromEach: { those: true } };
   { // "each creature you control", "each Wolf you control", "each tapped creature", "each creature with power 4 or greater you
     // control", "each enchantment": a filter of the permanents that each deal it

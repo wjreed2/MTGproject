@@ -2133,5 +2133,16 @@ row(`person, in op's main phase: I take op's Gray Ogre and Memnite; op attacks w
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Widespread Brutality: amass Zombies 2, then the Army you amassed deals damage equal to its power to each non-Army creature");
+for (const ai of [true, false]) row(`a new 2/2 Army deals 2 to each other creature: Gray Ogre and Memnite die, Hill Giant and Craw Wurm live, the Army lives, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Widespread Brutality', 'Gray Ogre'], op: ['Hill Giant', 'Craw Wurm'], op2: ['Memnite'] }, { ai, cards });
+  const g = H.G('me'), go = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant'), cw = H.put('op:Craw Wurm'), mm = H.put('op2:Memnite'); H.settle();
+  H.cast('me:Widespread Brutality', { pool: ['B', 'R', 'R', 'C'] });
+  const army = g.bf.find(x => /Army/.test(x.def.name));
+  check('the Army is a 2/2 and was not hit', !!army && g.chars(army).power === 2 && !(army.damage > 0), [army && g.chars(army), army && army.damage]);
+  check('Gray Ogre and Memnite died; Hill Giant and Craw Wurm took 2', go.zone === 'graveyard' && mm.zone === 'graveyard' && hg.zone === 'battlefield' && cw.zone === 'battlefield' && hg.damage === 2 && cw.damage === 2, [go.zone, mm.zone, hg.zone, cw.zone, hg.damage, cw.damage]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
