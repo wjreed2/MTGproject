@@ -1231,6 +1231,11 @@ function ownAmount(g, r, ctx) {
   // T6: the Auras its controller controlled on the creature that died, as it last existed (Hateful Eidolon; trigger_leave.js snapshot)
   if (r.what === 'count' && r.count === 'diedAuras') { const o = ctx && ctx.evt && ctx.evt.obj, v = o && o.lki; return v && v.auraCtl ? v.auraCtl.filter(h => h === g).length : 0; }
   if (r.what === 'count' && r.count === 'oppsHand') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => (r.min != null ? h.you.hand.length >= r.min : h.you.hand.length <= r.max)).length;   // (T216: r.min, "N or more")
+  // T326: 'the total power of creatures goaded this way' (Havoc Eater): the goad before it (effects.js ctx.goadedAll), as they are now
+  if (r.what === 'among' && /^creatures goaded this way$/.test(r.among || '')) {
+    const vals = ((ctx && ctx.goadedAll) || []).filter(o => o.zone === 'battlefield').map(o => { const h = o.home || g; return Math.max(0, r.stat === 'mv' ? (o.def.mv || 0) : h.chars(o)[r.stat]); });
+    return r.agg === 'total' ? vals.reduce((a, b) => a + b, 0) : vals.length ? (r.agg === 'least' ? Math.min(...vals) : Math.max(...vals)) : 0;
+  }
   // T6: 'the greatest / total power among creatures sacrificed this way' (the sacrifice before it, ctx.sacrificedAll), as they last existed
   if (r.what === 'among' && /^creatures? sacrificed this way$/.test(r.among || '')) {
     const L = (ctx && (ctx.sacrificedAll || (ctx.sacrificed ? [ctx.sacrificed] : []))) || [];

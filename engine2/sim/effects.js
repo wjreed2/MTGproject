@@ -7606,6 +7606,7 @@ const OPS = {
     }
     // goading your own creature: it is goaded by you, which asks nothing of it in this engine (Game#mustAttackNow)
     for (const o of hit) (o.home || g).goad(o, g, rd.forever);
+    ctx.goadedAll = (ctx.goadedAll || []).concat(hit);   // "the total power of creatures goaded this way" (Havoc Eater: filter.js)
     if (hit.length) g.note(`    goads ${hit.length > 1 ? hit.length + ' creatures' : (hit[0].home || g).name + "'s " + hit[0].def.name}`);
     return hit.length > 0;
   },

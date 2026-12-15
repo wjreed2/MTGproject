@@ -875,6 +875,7 @@ const OWN = [
   r => /^for each card in target (?:opponent|player)'s hand$/.test(core(r.words || '')),   // T6: Rousing Refrain (effects.js handCountKey: the player is a target, chosen on the stack; filter.js quantity0)
   r => r.what === 'diff' && (r.of === 'spentMv' || r.of === 'powerGap' || r.of === 'baseGap' || r.of === 'ptGap' || r.of === 'lostGap'),   // T6 (T85 ptGap)
   r => r.what === 'among' && /^creatures? sacrificed this way$/.test(r.among || ''),   // T6 (Shadowgrange Archfiend)
+  r => r.what === 'among' && /^creatures goaded this way$/.test(r.among || ''),   // T326 (Havoc Eater: effects.js goad ctx.goadedAll)
   r => r.what === 'among' && AMONG.test(r.among),
   r => r.what === 'among' && !!r.tpAmong && AMONG.test(r.among),   // T303
   r => r.what === 'among' && r.among === 'creatures you controlled as you cast this spell',   // T101 (Lifestream's Blessing: Game#cast obj.castCreatures)

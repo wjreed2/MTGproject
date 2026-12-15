@@ -1193,5 +1193,16 @@ for (const ai of [true, false]) row(`Hill Giant and Gray Ogre goaded by op: two 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Havoc Eater: enters, for each opponent goad up to one target creature that opponent controls; X +1/+1 counters, X the total power of creatures goaded this way");
+for (const ai of [true, false]) row(`op's Hill Giant (3) and op2's Gray Ogre (2) goaded: five counters, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Havoc Eater'], op: ['Hill Giant'], op2: ['Gray Ogre'] }, { ai, cards });
+  const hg = H.put('op:Hill Giant'), og = H.put('op2:Gray Ogre');
+  if (!ai) H.ans.targets = { seq: ['Hill Giant', 'Gray Ogre'] };
+  const he = H.put('me:Havoc Eater');
+  check('both goaded', !!hg.goad && !!og.goad, [!!hg.goad, !!og.goad, H.log(/Havoc|goad/i, 6), H.asked]);
+  check('five +1/+1 counters on Havoc Eater', ((he.counters || {})['+1/+1'] || 0) === 5, [he.counters, H.log(/Havoc|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
