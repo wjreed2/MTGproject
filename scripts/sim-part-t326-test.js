@@ -1601,5 +1601,20 @@ for (const ai of [true, false]) row(`activated, then Grizzly Bears: a +1/+1 coun
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Millicent, Restless Revenant: whenever Millicent or another nontoken Spirit you control dies or deals combat damage to a player, create a 1/1 white Spirit with flying");
+for (const ai of [true, false]) row(`Spectral Sailor dies: a Spirit; Millicent deals combat damage: another; that Spirit token dying: none, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Millicent, Restless Revenant', 'Spectral Sailor'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Millicent, Restless Revenant'); const ss = H.put('me:Spectral Sailor'); H.settle();
+  const toks = () => g.bf.filter(x => x.isToken && /Spirit/.test(x.def.name));
+  g.destroy(ss); H.settle();
+  check('one Spirit token after Sailor died', toks().length === 1, [g.bf.map(x => x.def.name), H.log(/Millicent|Spirit/i, 6)]);
+  const tk = toks()[0]; g.destroy(tk); H.settle();
+  check('the token dying made none', toks().length === 0, g.bf.map(x => x.def.name));
+  H.turn('me', { attack: [['me:Millicent, Restless Revenant', 'op']] });
+  check('Millicent dealt combat damage: a Spirit token', toks().length === 1, [g.bf.map(x => x.def.name), H.log(/Millicent|Spirit/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

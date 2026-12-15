@@ -208,6 +208,9 @@ function readHead1(text, def, ev) {
     else if ((x = /^ during an opponent'?s turn\b/.exec(tail))) rd.during = 'opp_turn';
     else if ((x = /^ without dying\b/.exec(tail)) && rd.hear[0] === 'ltb') rd.withoutDying = true;
     else if ((x = /^ or enters\b/.exec(tail))) rd.pair = 'etb';
+    // "Whenever Millicent or another nontoken Spirit you control dies or deals combat damage to a player" (Millicent, Restless
+    // Revenant): the damage half is its own record (deal_combat_damage), not read here
+    else if ((x = /^ or deals combat damage to a player$/.exec(tail))) rd.pair = 'deal_combat_damage';
     // "whenever a creature dies this turn" (Massacre Girl, Gnawing Crescendo): armed by the ability or spell before it for the
     // rest of the turn (Game#armLater; g.untilEotWhen), never from the card's own scan
     else if ((x = /^ this turn$/.exec(tail))) rd.later = 'turn';
