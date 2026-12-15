@@ -7757,6 +7757,13 @@ class Game {
         }
         break;
       }
+      // T324: "Exile an artifact card with mana value X from your graveyard" (Osgir): the mana values there are the X that can be
+      // paid (the AI the largest it can afford; with {X} in the mana cost the same X, below)
+      case 'gy_mv_x': {
+        const mvs = [...new Set(this.you.graveyard.filter(o => o !== obj && gyKindOk(p.kind, o)).map(o => o.def.mv || 0))].sort((p1, p2) => p2 - p1);
+        if (!mvs.length) return null;
+        X({ gyMvX: { mvs, kind: p.kind, st: { x: mvs[0] } } }); break;
+      }
       // T324: "Exile two creature cards from a single graveyard" (Night Soil): some one player's graveyard holds n of that kind
       case 'gy_exile_single': {
         const gys = (this.table ? this.table.games : [this]).map(h => ({ h, cands: h.you.graveyard.filter(o => o !== obj && gyKindOk(p.kind, o)) })).filter(x => x.cands.length >= p.n);
@@ -7973,6 +7980,7 @@ class Game {
       if (gyX) x = Math.min(x, gyX.cands.length);
       if (gyX && this.pilot.chooseGyX) x = this.pilot.chooseGyX(this, obj, a, x, gyX);
       if (extra && extra.discardMvX) { const fit = extra.discardMvX.mvs.filter(k => k <= x && k >= 1); x = fit.length ? fit[0] : 0; extra.discardMvX.st.x = x; extra.discardMvX.fixed = true; }   // T15: {X} and a discarded card of mana value X (Knollspine)
+      if (extra && extra.gyMvX) { const fit = extra.gyMvX.mvs.filter(k => k <= x); if (!fit.length) return null; x = fit[0]; extra.gyMvX.st.x = x; }   // T324: {X} and an exiled card of mana value X (Osgir)
       if (extra && extra.lifeX) x = this.lifeFrozen() ? 0 : Math.min(x, this.isHuman ? this.you.life : this.you.life - 10);   // T15: "Pay X life" (119.4)
       // (T27: X may be 0 (107.3; Steel Hellkite's X=0 takes the tokens): the person's seat may choose it; the AI never activates for nothing)
       if (x < (gyX && !this.pilot.chooseGyX ? 0 : this.isHuman ? 0 : 1)) return null; cost.generic += x * cost.x;
@@ -8028,6 +8036,7 @@ class Game {
     if (cut.yourTurn) return (this.table ? this.table.active === this : this.phase !== 'opp') ? cut.n : 0;
     if (!cut.each && !cut.cond) return cut.n;
     if (cut.pc) return cut.n * ((this.you.pcounters || {})[cut.pc] || 0);
+    if (cut.selfCtr) return cut.n * ((obj.counters || {})[cut.selfCtr] || 0);   // T324: "for each pressure counter on this artifact"
     if (cut.f) return cut.n * this.bf.filter(o => (!cut.other || o !== obj) && RA.fits(this, F, cut.f, o)).length;
     const e = cut.eff;
     if (!e) return 0;
@@ -8219,6 +8228,13 @@ class Game {
     if (info.extra && info.extra.discardMvX) {
       const dm = info.extra.discardMvX;
       if (!dm.fixed) { let n = this.pilot.chooseDiscardMvX ? +this.pilot.chooseDiscardMvX(this, obj, dm.mvs, dm.st.x) : dm.st.x; if (!dm.mvs.includes(n)) n = dm.st.x; dm.st.x = n; info.x = n; info.xChosen = true; }
+    }
+    if (info.extra && info.extra.gyMvX) {   // T324: the card of mana value X exiled from the graveyard (the person picks among them)
+      const gm = info.extra.gyMvX, xv = info.x != null && info.xChosen !== false && Number.isFinite(+info.x) ? +info.x : gm.st.x;
+      const cands = this.you.graveyard.filter(o => o !== obj && gyKindOk(gm.kind, o) && (o.def.mv || 0) === xv);
+      const pick = cands.length ? ((this.pilot.chooseExileFromGraveyard(this, cands, 1) || []).find(o => cands.includes(o)) || cands[0]) : null;
+      if (pick) { this.note(`    exiles ${pick.def.name} from the graveyard (X=${xv})`); this.move(pick, 'exile'); costExiled = [pick]; info.x = xv; }
+      else this.skip(obj.def.name, 'cost not paid: no card of mana value ' + xv + ' in the graveyard');
     }
     if (info.extra && info.extra.lifeX && info.x > 0) this.loseLife(info.x, { pay: true });
     if (info.extra && info.extra.sacX) {

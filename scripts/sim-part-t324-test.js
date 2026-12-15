@@ -7,6 +7,10 @@
 //   x_from        "Remove X counters from an artifact or creature you control": X counters of any kind, the person picks X (Moxite Refinery)
 //   gy_single     "Exile two creature cards from a single graveyard" (Night Soil): all from one player's graveyard
 //   exiled_to_gy  "Put a creature card exiled with this permanent into its owner's graveyard" (Shelob, Dread Weaver)
+//   gy_mv_x       "Exile an artifact card with mana value X from your graveyard" with {X}: X is that card's mana value; "copies
+//                 of the exiled card" is the card the cost exiled (effects.js copy of 'exiled_with', ctx.exiledWay) (Osgir)
+//   cut_self_ctr  "This ability costs {1} less to activate for each pressure counter on this artifact" (Exploding Barrel; also
+//                 Quest for the Necropolis, Vindictive Flamestoker, Diary of Dreams)
 //   sac_power     read/damage.js: "Sacrifice a creature. ~ deals damage equal to that creature's power" (Grab the Reins mode 2):
 //                 the creature sacrificed by the step before
 const path = require('path');
@@ -185,6 +189,41 @@ row('Grab the Reins mode 2 (AI seat op): sacrifices Hill Giant, 3 damage kills o
   H.put('op:Hill Giant'); H.put('me:Gray Ogre'); H.put('op2:Wind Drake');
   H.cast('op:Grab the Reins', { aim: 'op2:Wind Drake', modes: [1], pool: ['R', 'C', 'C', 'C'] });
   check('WHO: op2\'s Wind Drake died, me keeps Gray Ogre, op sacrificed Hill Giant', H.z('op2', 'graveyard').includes('Wind Drake') && has(H, 'me', 'Gray Ogre') && H.z('op', 'graveyard').includes('Hill Giant'), [H.z('op2', 'graveyard'), H.bf('me'), H.z('op', 'graveyard')]);
+  noGap(H);
+});
+
+row('Osgir, the Reconstructor (AI seat op): {X}=4 exiles Solemn Simulacrum (mana value 4) from its graveyard, two token copies', () => {
+  const H = mk({ me: ['Mind Stone'], op: ['Osgir, the Reconstructor', 'Solemn Simulacrum', 'Memnite'], op2: [] }, { cards });
+  check('reading: no words part', words(H, 'Osgir, the Reconstructor').length === 0, words(H, 'Osgir, the Reconstructor'));
+  H.put('op:Osgir, the Reconstructor'); for (const n of ['Solemn Simulacrum', 'Memnite']) H.G('op').move(H.find('op:' + n), 'graveyard'); H.G('me').move(H.find('me:Mind Stone'), 'graveyard');
+  check('activated', H.activate('op:Osgir, the Reconstructor', 1, { pool: ['C', 'C', 'C', 'C'] }) === true);
+  check('Solemn exiled, Memnite stays', H.z('op', 'exile').includes('Solemn Simulacrum') && H.z('op', 'graveyard').includes('Memnite'), [H.z('op', 'exile'), H.z('op', 'graveyard')]);
+  check('two Solemn Simulacrum tokens for op', H.G('op').bf.filter(o => o.isToken && o.def.name === 'Solemn Simulacrum').length === 2, H.bf('op'));
+  check('WHO: me\'s graveyard untouched, no token for me', H.z('me', 'graveyard').includes('Mind Stone') && !H.G('me').bf.some(o => o.isToken), H.bf('me'));
+  noGap(H);
+});
+row('Osgir, the Reconstructor (AI seat op): only {2}: X=2, Mind Stone copied twice', () => {
+  const H = mk({ me: [], op: ['Osgir, the Reconstructor', 'Solemn Simulacrum', 'Mind Stone'], op2: [] }, { cards });
+  H.put('op:Osgir, the Reconstructor'); for (const n of ['Solemn Simulacrum', 'Mind Stone']) H.G('op').move(H.find('op:' + n), 'graveyard');
+  check('activated', H.activate('op:Osgir, the Reconstructor', 1, { pool: ['C', 'C'] }) === true);
+  check('Mind Stone exiled, two token copies; Solemn stays', H.z('op', 'exile').includes('Mind Stone') && H.G('op').bf.filter(o => o.isToken && o.def.name === 'Mind Stone').length === 2 && H.z('op', 'graveyard').includes('Solemn Simulacrum'), [H.z('op', 'exile'), H.bf('op')]);
+  noGap(H);
+});
+row('Osgir, the Reconstructor: no artifact card in the graveyard: cannot be activated', () => {
+  const H = mk({ me: [], op: ['Osgir, the Reconstructor', 'Hill Giant'], op2: [] }, { cards });
+  H.put('op:Osgir, the Reconstructor'); H.G('op').move(H.find('op:Hill Giant'), 'graveyard');
+  check('not activated', H.activate('op:Osgir, the Reconstructor', 1, { pool: ['C', 'C', 'C', 'C'] }) === null);
+});
+
+for (const [ctr, mana, ok] of [[3, 5, true], [3, 4, false], [0, 8, true], [8, 0, true]]) row(`Exploding Barrel with ${ctr} pressure counters and ${mana} mana: ${ok ? 'activated' : 'not enough'}`, () => {
+  const H = mk({ me: ['Exploding Barrel'], op: ['Hill Giant'], op2: ['Gray Ogre'] }, { cards });
+  if (ctr === 3 && mana === 5) check('reading: no words part', words(H, 'Exploding Barrel').length === 0, words(H, 'Exploding Barrel'));
+  H.put('me:Exploding Barrel'); H.put('op:Hill Giant'); H.put('op2:Gray Ogre'); H.ref('me:Exploding Barrel').o.counters = { pressure: ctr };
+  H.G('me').phase = 'main1';
+  const r = H.activate('me:Exploding Barrel', 0, { pool: Array(mana).fill('C'), aim: 'op:Hill Giant' });
+  check(ok ? 'activated' : 'not activated', ok ? r === true : r === null, r);
+  if (ok) check('WHO: op\'s Hill Giant died, op2\'s Gray Ogre lives, the Barrel is sacrificed', H.z('op', 'graveyard').includes('Hill Giant') && has(H, 'op2', 'Gray Ogre') && H.z('me', 'graveyard').includes('Exploding Barrel'), [H.z('op', 'graveyard'), H.bf('op2'), H.z('me', 'graveyard')]);
+  else check('nothing happened', has(H, 'me', 'Exploding Barrel') && has(H, 'op', 'Hill Giant'));
   noGap(H);
 });
 
