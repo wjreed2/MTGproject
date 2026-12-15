@@ -1470,5 +1470,19 @@ for (const ai of [true, false]) row(`it dies: it and the six are the top seven o
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Identity Thief: attacks, you may exile another target nontoken creature; if you do, it becomes a copy of that creature until end of turn; the card returns at the next end step");
+for (const ai of [true, false]) row(`exiles op's Hill Giant: a copy of it this combat (op takes 3), Hill Giant back to op at end step, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Identity Thief'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), it = H.put('me:Identity Thief'), hg = H.put('op:Hill Giant'); H.settle();
+  H.ans.may = true; H.aim(g, hg); if (!ai) H.ans.targets = 'Hill Giant';
+  const l0 = o.you.life;
+  H.turn('me', { attack: [['me:Identity Thief', 'op']] });
+  H.aim(g, null);
+  check('it became a Hill Giant: op took 3', l0 - o.you.life === 3, [l0, o.you.life, H.log(/Thief|copy|exile|Hill Giant/i, 10)]);
+  check('Hill Giant back under op', o.bf.some(x => x.def.name === 'Hill Giant'), [hg.zone]);
+  check('Identity Thief is itself again', g.bf.some(x => x === it || x.def.name === 'Identity Thief') && !g.bf.some(x => x.def.name === 'Hill Giant'), g.bf.map(x => x.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
