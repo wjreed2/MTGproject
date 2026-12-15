@@ -228,6 +228,8 @@ const VERIFIED = new Set([
   "Pako, Arcane Retriever",
   // T326: partner with Amy Pond, entering off suspend (its controller searches Amy Pond into the hand): scripts/sim-part-t326-test.js (three seats)
   "Rory Williams",
+  // T326: squad paid once (the data files its reminder as a kicker, read/cost.js), miracle, flying, vigilance: scripts/sim-part-t326-test.js (person and AI)
+  "Zephyrim",
 ]);
 const KEYS = ['fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with'];
 function audit(def) {

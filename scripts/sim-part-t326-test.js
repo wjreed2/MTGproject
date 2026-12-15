@@ -822,5 +822,31 @@ for (const ai of [true, false]) row(`three cards in my graveyard, five mana: X i
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Zephyrim: squad {2} (the data files its reminder's \"you may pay {2} any number of times\" as a kicker)");
+for (const ai of [true, false]) row(`cast with squad paid once: Zephyrim and one token copy, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Zephyrim'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), z = H.find('me:Zephyrim'); if (z.zone !== 'hand') g.move(z, 'hand');
+  for (const m of ['W', 'C', 'C', 'C', 'C', 'C']) g.you.pool.push(m);
+  const info = g.castable(z, 'hand');
+  check('castable', !!info);
+  if (info) { info.squad = 1; g.cast(z, info); H.settle(); }
+  const zs = g.bf.filter(o => o.def.name === 'Zephyrim');
+  check('Zephyrim and one token copy on the battlefield', z.zone === 'battlefield' && zs.length === 2 && zs.filter(o => o.isToken).length === 1, [z.zone, zs.length, H.log(/Zephyrim|squad|token/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+for (const ai of [true, false]) row(`miracle: Zephyrim the first card drawn in my turn, cast for {1}{W}; it flies and has vigilance, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Zephyrim'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), z = H.find('me:Zephyrim', ['library']) || H.find('me:Zephyrim');
+  if (z.zone !== 'library') g.move(z, 'library'); top(H, 'me:Zephyrim');
+  H.put('me:Plains'); H.put('me:Forest');
+  if (!ai) { H.ans.may = true; H.ans.may_cast = true; }
+  H.turn('me', {});
+  const ch = g.chars(z);
+  check('Zephyrim cast for its miracle cost: on the battlefield, both lands tapped', z.zone === 'battlefield' && g.bf.filter(o => o.def.isLand && o.tapped).length === 2, [z.zone, g.bf.filter(o => o.def.isLand && o.tapped).length, H.log(/Zephyrim|miracle/i, 6), H.asked]);
+  check('flying and vigilance', ch.keywords.has('flying') && ch.keywords.has('vigilance'), [...ch.keywords]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

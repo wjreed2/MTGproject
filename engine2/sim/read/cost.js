@@ -130,6 +130,9 @@ function readAdd(ac, t, def) {
   if (/^buyback\b/i.test(t)) return { kind: 'buyback' };                                        // def.opt.buyback
   if (/^(?:entwine|escalate|replicate|offspring|squad|bargain|casualty|splice|conspire)\b/i.test(t)) return { kind: lt.split(/\W/)[0] };   // def.opt (cards.js castOptions)
   if (STRIVE.test(t)) return { kind: 'strive', mana: STRIVE.exec(t)[1] };
+  // T326: the squad reminder's "you may pay {2} any number of times" filed as a kicker (Zephyrim): the squad cost def.opt.squad
+  // holds (cards.js castOptions), when it is that cost
+  { const sq = /^you may pay ((?:\{[^}]+\})+) any number of times\.?$/i.exec(t.trim()); if (sq && def && def.opt && def.opt.squad && lc(def.opt.squad.text) === lc(sq[1])) return { kind: 'squad' }; }
   if (ac.kind === 'kicker') {
     if (/^multikicker\b/i.test(t) && !(def && def.keywords && def.keywords.has && def.keywords.has('multikicker'))) return { unread: 'multikicker cost not on the keyword: ' + t };
     if (KICK_MANA.test(t) || /^kicker$/i.test(t)) return { kind: /^multikicker/i.test(t) ? 'multikicker' : 'kicker' };
