@@ -25,7 +25,7 @@ const { payPlan, landHosts } = require('./legal');
 const PUBLIC = ['battlefield', 'graveyard', 'exile', 'command'];
 const SEARCH = ['hand', 'battlefield', 'graveyard', 'exile', 'command', 'library'];
 /** What a target is for, in words (the engine's op names are not shown to the person). */
-const PURPOSE = { search_name: 'whose name you search your library for', block_req: 'that must block it if able', switch: 'to switch its power and toughness', populate: 'to copy (populate)', animate: 'to become a creature', backup: 'to get the backup counters (another creature also gains its abilities until end of turn)', bite: 'to deal the damage', damage: 'to deal damage to', destroy: 'to destroy', exile: 'to exile', bounce: 'to return to hand', tap: 'to tap', untap: 'to untap', pump: 'to boost',
+const PURPOSE = { reattack: 'to change what it is attacking', pick_lesser: 'to gain the effect', search_name: 'whose name you search your library for', block_req: 'that must block it if able', switch: 'to switch its power and toughness', populate: 'to copy (populate)', animate: 'to become a creature', backup: 'to get the backup counters (another creature also gains its abilities until end of turn)', bite: 'to deal the damage', damage: 'to deal damage to', destroy: 'to destroy', exile: 'to exile', bounce: 'to return to hand', tap: 'to tap', untap: 'to untap', pump: 'to boost',
   grant_keyword: 'to give an ability to', grant_ability: 'to give an ability to', counters: 'to put counters on', add_counters: 'to put counters on', remove_counters: 'to take counters from',
   gain_control: 'to gain control of', copy: 'to copy', attach: 'to attach to', fight: 'to fight', protect: 'to protect', phase_out: 'to phase out', sacrifice: 'to sacrifice',
   set_pt: 'to change the power and toughness of', regenerate: 'to regenerate', blink: 'to flicker', flicker: 'to flicker', goad: 'to goad', transform: 'to transform', debuff: 'to shrink',
@@ -607,6 +607,12 @@ function makeHumanPilot(D) {
       const d0 = opps.includes(dflt) ? dflt : opps[0];
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, source: D.ref(tok), options: opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + d0.game.seat] },
         text: `${tok.def.name} token enters tapped and attacking: which player does it attack?` }, a => { const k = a && [].concat(a.choose || [])[0]; return opps.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || d0; });
+    },
+    /** T315: what attacking creature `o` attacks now (Portal Mage): opts [{ p, w }]; no choice keeps it where it is. */
+    chooseReattack(g, o, opts, src) {
+      const key = x => x.w ? keyOf(x.w) : 'player:' + x.p.game.seat, dflt = ai.chooseReattack(g, o, opts, src);
+      return D.ask({ kind: 'choose', what: 'reattack', min: 0, max: 1, source: src ? D.ref(src) : undefined, options: opts.map(x => x.w ? { key: key(x), kind: 'card', name: x.w.def.name, seat: x.p.game.seat } : { key: key(x), kind: 'player', seat: x.p.game.seat, name: x.p.game.name, life: x.p.game.you.life }), default: { choose: dflt ? [key(dflt)] : [] },
+        text: `${src ? src.def.name + ': ' : ''}${o.def.name} is attacking. Choose another player or permanent for it to attack, or none to leave it` }, a => { const k = a && [].concat(a.choose || [])[0]; return k == null ? null : opts.find(x => key(x) === k || (!x.w && String(k) === String(x.p.game.seat))) || null; });
     },
     /** A splice cost "An opponent gains 5 life" (Roar of Jukai): which opponent. */
     chooseLifeGiftOpp(g, opps, n, label) {

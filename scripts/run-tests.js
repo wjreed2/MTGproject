@@ -326,6 +326,7 @@ const TESTS = [
   "sim-part-t263-test.js",
   "sim-part-t110-test.js",
   "sim-part-t114-test.js",
+  "sim-part-t315-test.js",
   "sim-part-t121-test.js",
   "sim-part-t100-test.js",
   "sim-part-reveal-test.js",   // P45 reveal + look_at

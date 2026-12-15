@@ -2107,6 +2107,7 @@ function connive(g, e, ctx, rd) {
   } else if (ctx.announcing) return false;
   else if (rd.conniver === 'self') objs = ctx.src ? [ctx.src] : [];
   else if (rd.conniver === 'convoked') objs = ((ctx.src && ctx.src.convokedWith) || []).slice();
+  else if (rd.conniver === 'aimed') objs = [...((ctx.picked && ctx.picked.values()) || [])].flat().filter(x => x && !x.kind && x.def && x.zone === 'battlefield').slice(0, 1);   // T315 (Kamiz)
   else objs = [(ctx.evt && ctx.evt.obj) || (ctx.aimed && ctx.aimed[0]) || ctx.src].filter(Boolean);
   if (rd.may && !(g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'you may have it connive') : true)) return false;
   const n = rd.n ? F.quantity(g, rd.n, ctx, 1) : 1;
@@ -7349,6 +7350,7 @@ const OPS = {
     if (ctx.announcing) return false;
     const rd = e.rd || require('./read/venture').read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText }, ctx.src && ctx.src.def) || {};
     if (rd.unread) return skip(g, ctx, 'venture: ' + String(rd.unread).slice(0, 80));
+    if (rd.planechase) { g.note('    no Planechase in this game: nothing happens'); return true; }   // T315
     return venture(g, rd.into === 'undercity' ? 'Undercity' : null, ctx);
   },
   // A regeneration shield (701.19): which permanent is the reader's (read/regenerate.js e.rd.who).
@@ -7415,6 +7417,51 @@ const OPS = {
       for (const [k, xs] of it.ctx.picked) if (xs.length === 1 && !xs[0].kind) { it.ctx.picked.set(k, [me]); if (it.ctx.auraPick && it.ctx.auraPick.host === xs[0]) it.ctx.auraPick = Object.assign({}, it.ctx.auraPick, { host: me });   /* T50: an Aura spell enchants what it now targets */ const ap = it.ctx.anyPick && it.ctx.anyPick.get(k); if (ap && ap.obj === xs[0]) it.ctx.anyPick.set(k, Object.assign({}, ap, { obj: me }));   // a live 'any target' pick
         g.note(`    ${it.obj.def.name} now targets ${me.def.name} (was ${xs[0].def.name})`); }
       return true;
+    }
+    // T315: Planechase's "planeswalk" / "chaos ensues" (701.31, 309.7): no planar deck and no plane in these games, so nothing happens
+    if (rd.form === 'planechase') { if (!ctx.announcing) g.note('    no Planechase in this game: nothing happens'); return !ctx.announcing; }
+    // T315: "you may reselect which player or permanent <attacking creature> is attacking" (Portal Mage, Windshaper Planetar):
+    // the creature stays attacking (506.4: not declared again, no attack costs, no attack triggers), now at another player,
+    // planeswalker or battle it could attack; the effect's controller chooses (pilot.chooseReattack, the person is asked)
+    if (rd.form === 'reattack') {
+      const T = g.table; if (!T) return false;
+      const atk = () => T.games.filter(h => !h.eliminated).flatMap(h => h.bf.filter(o => o.attacking && !o.phasedOut && h.isCreature(o)));
+      let objs;
+      if (rd.who === 'target') {
+        objs = chosen(g, e, ctx, () => { const c = atk().filter(o => legalTarget(g, o, ctx)); return c.length ? (g.pilot.chooseCreatures(g, c, rd.n, 'reattack', ctx, 'reattack', { min: rd.upTo ? 0 : 1 }) || []).filter(o => c.includes(o)).slice(0, rd.n) : []; });
+        if (ctx.announcing) return false;
+      } else { if (ctx.announcing) return false; objs = atk(); }
+      let did = false;
+      for (const o of objs) if (o.attacking && o.zone === 'battlefield') did = reattack(g, o, ctx) || did;
+      return did;
+    }
+    // T315: "Then choose another attacking creature with lesser power." (Kamiz): not a target; one attacking creature other than
+    // the ability's target creature, with less power than it has now; the next effect ("That creature gains …") acts on it alone
+    // (ctx.those; none chosen: it does nothing)
+    if (rd.form === 'lesser_pick') {
+      if (ctx.announcing) return false;
+      const ref = [...((ctx.picked && ctx.picked.values()) || [])].flat().find(x => x && !x.kind && x.def && x.zone === 'battlefield');
+      const T = g.table, all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf;
+      const cands = ref ? all.filter(o => o !== ref && o.attacking && !o.phasedOut && (o.home || g).isCreature(o) && (o.home || g).chars(o).power < (ref.home || g).chars(ref).power) : [];
+      const pick = cands.length ? ((g.pilot.chooseCreatures(g, cands, 1, 'pick_lesser', ctx, 'pick_lesser', { min: 1 }) || []).filter(o => cands.includes(o))[0] || null) : null;
+      setThose(ctx, pick ? [pick] : []);
+      g.note(pick ? `    ${pick.def.name} is chosen` : '    no other attacking creature with lesser power: none is chosen');
+      return !!pick;
+    }
+    // T315: "you may choose new targets for any number of other spells and/or abilities" (Boltbender): no target; as it resolves,
+    // each target of each other spell or ability on the stack may move to another legal one (115.7c), its controller choosing
+    // each (pilot.chooseRetarget with that item as the aim; the person is asked)
+    if (rd.form === 'retarget_all') {
+      if (ctx.announcing || !g.table) return false;
+      let did = false;
+      for (const it of g.table.stack.slice()) {
+        if (!stackObj(it) || it.obj === ctx.src || it.ctx === ctx) continue;
+        for (const a of retargetAims(g, it).filter(x => x.cands.length)) {
+          const pick = g.pilot.chooseRetarget ? g.pilot.chooseRetarget(g, [{ it, aims: [a] }], ctx.src, it) : null;
+          if (pick && pick.to && pick.it === it && a.cands.includes(pick.to)) { setRetarget(g, pick); did = true; }
+        }
+      }
+      return did;
     }
     // Redirect Lightning, Deflecting Swat: "[you may] change the target of / choose new targets for target spell [or ability]
     // [with a single target]": one target of a spell on the stack moves to another the same spell could take.
@@ -9393,6 +9440,26 @@ function makeTokens(g, def, n, rd, ctx, base) {
 // (Emeria Shepherd): the replacement moves the card the first one targeted (its own target is the anaphor "that … card")
 function SAME_GY_CARD(e, one) {
   return e.op === 'return_from_gy' && one.op === 'reanimate' && !!(one.target && one.target.object && /^that\b/i.test(String(one.target.object.text || '')));
+}
+/** T315: reselect what attacking creature `o` attacks (506.4): any other player, planeswalker or battle its controller could
+ * attack it at, chosen by `g` (pilot.chooseReattack: { p, w } or null to keep it). Not a new attack: no costs, no triggers. */
+function reattack(g, o, ctx) {
+  const ag = o.home || g; if (!ag.attackPlan) return false;
+  const cur = ag.attackPlan.get(o), curW = (ag.walkerPlan && ag.walkerPlan.get(o)) || null, opts = [];
+  for (const p of ag.livingOpps()) {
+    if (ag.mayAttackAt(o, p) && !(p === cur && !curW)) opts.push({ p, w: null });
+    for (const w of p.game.bf) if (w !== curW && ag.attackable(w) && ag.mayAttackAt(o, p, w)) opts.push({ p, w });
+  }
+  for (const { b, p } of ag.battlesToAttack()) if (b !== curW && ag.mayAttackAt(o, p, b)) opts.push({ p, w: b });
+  if (!opts.length) { g.note(`    ${o.def.name}: nothing else it could attack`); return false; }
+  const pick = g.pilot.chooseReattack ? g.pilot.chooseReattack(g, o, opts, ctx.src) : null;
+  if (!pick || !opts.some(x => x.p === pick.p && x.w === pick.w)) { g.note(`    ${o.def.name} keeps attacking ${curW ? curW.def.name : cur ? cur.game.name : 'as it was'}`); return false; }
+  ag.attackPlan.set(o, pick.p);
+  if (!ag.walkerPlan) ag.walkerPlan = new Map();
+  if (pick.w) ag.walkerPlan.set(o, pick.w); else ag.walkerPlan.delete(o);
+  if (ag.noteDefending) ag.noteDefending(o);
+  g.note(`    ${o.def.name} now attacks ${pick.w ? pick.w.def.name : pick.p.game.name}`);
+  return true;
 }
 function attackAs(g, o, each, ctx) {
   o.attacking = true; g.combat.attackers.push(o);
@@ -11793,7 +11860,7 @@ function pinDefending(g, ctx) {
 /** An effect whose target is "those creatures": the ones the effect before it acted on (ctx.those). */
 /** Bolster picks a creature as it resolves; nothing is targeted. */
 const isBolster = e => !!(e && e.op === 'put_counter' && e.target && e.target.object && /\bleast toughness among creatures you control\b/i.test(e.target.object.text || ''));
-const isThose = e => !!(e && e.target && e.target.object && /^those (creatures|permanents)$/i.test(String(e.target.object.text || '').trim()));
+const isThose = e => !!(e && e.target && e.target.object && (e.rdThose || /^those (creatures|permanents)$/i.test(String(e.target.object.text || '').trim())));   // (T315 rdThose: read/choose.js form 'pick' made the choice)
 /** What "those creatures" will mean: these objects as they are now (an object that left and came back is not one of them, 400.7). */
 function setThose(ctx, objs) { ctx.those = objs; ctx.thoseAt = new Map((objs || []).map(o => [o, o.bfEntries || 0])); }
 /** Remember the objects `e` is about to act on, if a later effect in the list says "those creatures". */
