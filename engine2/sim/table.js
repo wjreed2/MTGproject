@@ -1212,6 +1212,7 @@ class Table {
     take(o, 'self');
     for (const g of this.games) for (const a of g.bf) if (a !== o && (a.attachedTo === o || a.pacifies === o)) take(a, 'enchanted');
     // T49: an Aura's printed "enchanted creature can only attack alone / can't attack alone" with no card rule in the data (Errantry)
+    if (side === 'blk') for (const g of this.games) for (const a of g.bf) if (a !== o && a.attachedTo === o && !a.neutered) { const x = RS.rdr(a.def).enchBlk; if (x) out.push({ x, src: a, text: x.text.replace(/\.$/, '') }); }   // T326 (Spectral Grasp)
     if (side === 'atk') for (const g of this.games) for (const a of g.bf) if (a !== o && a.attachedTo === o && !a.neutered) { const x = RS.rdr(a.def).enchAtk; if (x) out.push({ x, src: a, text: x.text.replace(/\.$/, '') }); }
     return out;
   }
@@ -1273,11 +1274,12 @@ class Table {
   }
   /** Why blocker b (dg's) can't block attacker a (ag's) by the cards' own printed blocking rules: the rule's words, or ''. */
   cardBlockWhy(dg, b, ag, a) {
-    for (const { x, text } of this.cardRules(b, 'blk')) {
+    for (const { x, src, text } of this.cardRules(b, 'blk')) {
       if (!this.ruleOn(x, b, dg, ag)) continue;
       if (x.never) return text;
-      if (x.only && !RS.fitsSpec(x.only, ag, a, dg, b)) return text;
-      if (x.not && RS.fitsSpec(x.not, ag, a, dg, b)) return text;
+      const by = src ? { src, s: src.home || this.games.find(h => h.bf.includes(src)) || null } : null;   // (T326: the rule's card and its seat, ctlSrc)
+      if (x.only && !RS.fitsSpec(x.only, ag, a, dg, b, by)) return text;
+      if (x.not && RS.fitsSpec(x.not, ag, a, dg, b, by)) return text;
     }
     for (const { x, text } of this.cardRules(a, 'att')) {
       if (!this.ruleOn(x, a, ag, dg)) continue;

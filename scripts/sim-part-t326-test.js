@@ -4264,5 +4264,35 @@ row("op's Bloated Contaminator (toxic 1, proliferate) hits you: no poison; hits 
   check('given poison directly: none; energy: yes', g.givePlayerCounter('poison', 2) === 0 && !g.you.poison && g.givePlayerCounter('energy', 2) === 2, g.you.poison);
 });
 
+console.log("Shadow of Doubt: players can't search libraries this turn; draw a card");
+row('Rampant Growth after it this turn finds nothing; next turn it finds a Forest', () => {
+  const H = mk({ me: ['Shadow of Doubt', 'Rampant Growth', 'Rampant Growth', 'Forest', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'), lands = () => me.bf.filter(o => o.def.isLand).length;
+  const lib0 = me.you.library.length;
+  H.cast('me:Shadow of Doubt');
+  check('a card drawn (H.cast took the spell from the library too)', me.you.library.length === lib0 - 2, [lib0, me.you.library.length]);
+  const n0 = lands();
+  H.cast('me:Rampant Growth');
+  check('this turn: no search, no land', lands() === n0 && H.log(/can't search \(Shadow of Doubt\)/).length === 1, [lands(), n0, H.log(/search|Rampant/i, 6)]);
+  H.turn('me', { main1: () => H.cast('me:Rampant Growth') });
+  check('next turn: a land', lands() === n0 + 1, [lands(), n0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Spectral Grasp: enchanted creature can't block creatures you (the Aura's controller) control; it can block anyone else's");
+row("on op's Hill Giant: it can't block your Gray Ogre, it can block op2's Gray Ogre; your attack goes through unblocked", () => {
+  const H = mk({ me: ['Spectral Grasp', 'Gray Ogre'], op: ['Hill Giant'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'), mine = H.put('me:Gray Ogre'), theirs = H.put('op2:Gray Ogre');
+  H.cast('me:Spectral Grasp', { aim: hg });
+  check('attached', H.G('me').bf.some(o => o.def.name === 'Spectral Grasp' && o.attachedTo === hg), H.bf('me'));
+  const T = H.G('me').table;
+  check("can't block yours", !!T.cardBlockWhy(H.G('op'), hg, H.G('me'), mine), T.cardBlockWhy(H.G('op'), hg, H.G('me'), mine));
+  check("can block op2's", T.cardBlockWhy(H.G('op'), hg, H.G('op2'), theirs) === '', T.cardBlockWhy(H.G('op'), hg, H.G('op2'), theirs));
+  mine.sick = false; const life = H.G('op').you.life;
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  check('your Ogre unblocked: op loses 2', life - H.G('op').you.life === 2, [life, H.G('op').you.life, H.log(/block|Ogre|Giant/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -5609,6 +5609,7 @@ const OPS = {
           } }
         const still = lk && lk.filter(x => !(x.l.payIgnore && (who.searchIgnore || {})[x.o.id] === T.turnId()));
         if (still && still.length) { g.note(`    ${who.name} can't search (${still[0].o.def.name})`); continue; } }
+      { const sb = T && (T.searchBans || []).find(b => b.turn === T.turnId()); if (sb) { g.note(`    ${who.name} can't search (${sb.src})`); continue; } }   // T326 (Shadow of Doubt)
       const env = { mv: null, selfName: ctx.src ? (ctx.src.frontDef || ctx.src.def).name : '', notNames: null, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) };
       if (rd.find && rd.find.mv) {
         const m = rd.find.mv;
@@ -7884,7 +7885,7 @@ const OPS = {
       return on.length > 0;
     }
     if (rd.form === 'kw' && rd.unread && /^must attack a player other than you: /.test(rd.unread)) return ctx.announcing ? false : skip(g, ctx, 'restriction (' + rd.k + ') not read: ' + String(rd.unread).slice(0, 70));   // T288 (read/restriction.js: "… attacks a player other than you if able")
-    if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban', 'loss_ban', 'land_ban', 'act_ban', 'cast_cap'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
+    if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban', 'loss_ban', 'land_ban', 'act_ban', 'cast_cap', 'search_ban'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
     if (rd.form === 'pw_twice') { if (ctx.announcing) return false; g.pwTwiceKey = g.loyKey(); g.note('    loyalty abilities may be activated twice this turn'); return true; }   // T18 (Game#loyaltyOptions)
     // A form that needs what the ability did before (a vow counter, a countered ability, removed attackers) and found none.
     if (rd.form) return false;
@@ -8561,6 +8562,14 @@ function restrictOnce(g, e, ctx, rd) {
       if (!p) return false;
       (T.actBans = (T.actBans || []).filter(b => b.turn === T.turnId())).push({ turn: T.turnId(), seat: p.seat, nonmana: !!rd.nonmana, src: cardName(ctx) });
       g.note(`    ${p.name} can't activate abilities that aren't mana abilities this turn`);
+      return true;
+    }
+    // T326: "Players can't search libraries this turn" (Shadow of Doubt): T.searchBans, asked by the search step below
+    case 'search_ban': {
+      if (ctx.announcing || !g.table) return false;
+      const T = g.table;
+      (T.searchBans = (T.searchBans || []).filter(b => b.turn === T.turnId())).push({ turn: T.turnId(), src: cardName(ctx) });
+      g.note(`    players can't search libraries this turn`);
       return true;
     }
     // P54d: "Target player can't play lands this turn" (Turf Wound): Game#landBanWhy reads T.landBans

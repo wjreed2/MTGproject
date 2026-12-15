@@ -759,6 +759,9 @@ function onceOf(e, a, at, t, def) {
   // T155: "[Until end of turn,] target player can't cast ..., and that player can't activate abilities that aren't mana abilities
   // [this turn]" (Abeyance): a player's activation ban for the turn (Table actBans, Table#cantActivateWhy / zoneActBanWhy), on
   // the player the spell's target-player effect picked (effects.js act_ban)
+  // T326: "Players can't search libraries this turn." (Shadow of Doubt): every player, this turn only (Table searchBans; effects.js
+  // search_ban, the search_library step asks it as it asks a no_search lock)
+  if (k === 'cant_search' && /(?:^|\n|\. )players can'?t search libraries this turn\.(?:\n|$| )/.test(lc(at) + ' ') && (e.duration === 'eot' || /\bthis turn\b/.test(lc(at)))) return { form: 'search_ban' };
   if (k === 'cant_activate' && e.target && e.target.who === 'target_player' && /\b(?:target|that) player can'?t activate abilities that aren'?t mana abilities\b/.test(lc(at))
     && (e.duration === 'eot' || /\buntil end of turn\b|\bthis turn\b/.test(lc(at))) && !/\buntil (?:your|their) next turn\b/.test(lc(at))) return { form: 'act_ban', nonmana: true };
   // P54f: a combat permission until end of turn (or for as long as the effect says): defender_ok / by_toughness on what it names.
@@ -996,6 +999,7 @@ function readByPrinted(e, a, def) {
     if (r.blockedPowerLe != null && /can'?t be blocked by creatures with power \d+ or less/.test(t)) return true;
     if (r.blockOnlyFliers && /can block only creatures with flying/.test(t)) return true;
     if (r.blockOnlyFliersEnch && /^can block only creatures with flying$/.test(lc(e.text).trim()) && /^enchanted creature can block only creatures with flying\.?$/.test(at.trim())) return true;
+    if (r.enchBlk && /^enchanted creature can'?t block creatures you control\.?$/i.test(at.trim())) return true;   // T326 (Spectral Grasp: Table#cardRules)
     if (r.enchAtk && /^enchanted creature\b/.test(at.trim()) && (r.enchAtk.onlyAlone ? /^can only attack alone$/ : /^can'?t attack alone$/).test(lc(e.text).trim())) return true;
     if ((r.uncounterable || (r.spellsUncounterable && !r.spellsUncounterable.unread)) && /can'?t be countered/.test(t)) return true;
     if ((r.untapSelf || r.untapEnchanted || r.untapGlobal) && /untap/.test(t)) return true;
@@ -1169,6 +1173,8 @@ function printed(def) {
     // T49 (508.1c): "This creature can only attack alone" (Master of Cruelties: its card rule, otherCard), "Enchanted creature
     // [gets +N/+N and] can only attack alone / can't attack alone" (Errantry, Sightless Brawler bestowed): the host's whole
     // declaration (Table#cardRules 'atk', Game#attackAllBad)
+    // T326: "Enchanted creature can't block creatures you control." (Spectral Grasp): the Aura's controller's attackers (fitsSpec ctlSrc)
+    enchBlk: (m => (m ? { who: 'enchanted', not: { any: [{ ctlSrc: true }] }, text: m[0].trim() } : undefined))(/(?:^|\n)enchanted creature can'?t block creatures you control\.?(?=\n|$)/i.exec(face)),
     enchAtk: (m => (m ? (m[1] ? { who: 'enchanted', onlyAlone: true, text: m[0].trim() } : { who: 'enchanted', alone: true, text: m[0].trim() }) : undefined))(/(?:^|\n)enchanted creature (?:gets [+-]\d+\/[+-]\d+ and )?(?:(can only attack alone)|can'?t attack alone)\.?(?=\n|$)/i.exec(face)),
     // T129 (509.1a): "This creature can block any number of creatures." held only as a card entry (Guardian of the Gateless,
     // Palace Guard): Table#blockCap
@@ -1538,6 +1544,9 @@ function blkCard(r, def) {
     const c = condOf(m[2], m[1] === 'if');
     return c.unread ? { unread: r.text } : { form: 'cond', blk: { who, never: true, when: c } };
   }
+  // T326: "Enchanted creature can't block creatures you control." (Spectral Grasp): attackers the rule's card's controller controls
+  // (fitsSpec ctlSrc: Table#cardBlockWhy gives the card and its seat)
+  if (/^can'?t block creatures you control$/.test(body)) return { form: 'not', blk: { who, not: { any: [{ ctlSrc: true }] } } };
   if ((m = /^can'?t block (.+)$/.exec(body))) { const s = specOf(m[1]); return s ? { form: 'not', blk: { who, not: s } } : { unread: r.text }; }
   return { unread: r.text };
 }
@@ -1705,6 +1714,7 @@ function fitsSpec(spec, g, o, vg, vs, by) {
     if (q.noKw) return !ch.keywords.has(q.noKw);
     if (q.chosenColour) return !!(by && by.src && by.src.chosenColor) && (o.def.colors || []).includes(by.src.chosenColor);
     if (q.named) return g.isCreature(o) && lc(String(o.def.name || '').split(' // ')[0]) === q.named;   // T99
+    if (q.ctlSrc) return !!(by && by.s) && (o.home || g) === by.s;   // T326 (Spectral Grasp)
     if (q.enchMine) return !!(by && by.s) && by.s.bf.some(x => x.attachedTo === o && x.def.isAura);
     if (q.kw) return ch.keywords.has(q.kw);
     if (q.colour) return (o.def.colors || []).includes(q.colour);
