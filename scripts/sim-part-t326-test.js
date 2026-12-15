@@ -5650,5 +5650,14 @@ for (const ai of [true, false]) for (const top of ['Forest', 'Shock']) row(`Gobl
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Glistening Dawn with three lands: two Incubators with three +1/+1 counters each", () => {
+  const H = mk({ me: ['Glistening Dawn', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (let i = 0; i < 3; i++) H.put('me:Forest'); H.settle();
+  H.cast('me:Glistening Dawn', { pool: ['G', 'C', 'C'] }); H.settle();
+  const inc = g.bf.filter(o => o.isToken && o.def.name === 'Incubator');
+  check('two Incubators, 3 counters each', inc.length === 2 && inc.every(o => (o.counters || {})['+1/+1'] === 3), inc.map(o => o.counters));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

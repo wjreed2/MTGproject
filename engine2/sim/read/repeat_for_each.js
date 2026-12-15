@@ -104,6 +104,13 @@ function readWords(s, e, a, kind, def) {
   if (/^(?:then )?for each kind of counter among creatures you control, put a counter of that kind on either of those tokens$/.test(s) && sub.length === 1 && sub0.op === 'put_counter') {
     let pc = null; try { pc = require('./put_counter').read(sub0, a, def); } catch (_) { pc = null; }
     if (pc && !pc.unread && pc.form === 'another_kind' && pc.scope === 'pets') return { form: 'once' }; }
+  // T326 (Glistening Dawn): "Incubate X twice, where X is the number of lands you control.": the incubate (read/create_token.js
+  // form 'incubate', its X from these words) the data's count of times; the data's second sub only restates the incubate's
+  // counters (claimed: rdBy)
+  if (/^incubate (?:x|\d+) (?:twice|three times)(?:, where x is [^.]+)?$/.test(s) && e.n && e.n.kind === 'fixed' && sub.length === 2 && sub0.op === 'create_token' && /^incubator$/i.test(String((sub0.token || {}).name || ''))
+    && sub[1].op === 'put_counter' && /^x \+1\/\+1 counters, where x is /i.test(String(sub[1].text || ''))) {
+    try { Object.defineProperty(sub[1], 'rdBy', { value: 'create_token', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+    return { form: 'count' }; }
   // T29 (Another Round): "Then repeat this process X more times." after the steps it repeats: those steps of the ability (the
   // data's sub repeats their ops with no words), run again X more times, each time chosen anew (form 'again', rd.prior)
   if ((m = /^then repeat this process (x|one|two|three|\d+) more times?$/.exec(s)) && a && sub.length) {

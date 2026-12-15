@@ -269,7 +269,7 @@ function read(e, a, def, where, ptext, prev, effs) {
   if (/^incubator$/.test(name) || /\bincubates?\b/.test(t)) {
     rd.form = 'incubate';
     // "incubate X, where X is …" / "incubate 3" (the data often keeps a fixed 1 from the reminder's "an Incubator token")
-    const m = /\bincubates? (x|\d+)\b(?:, where x is ([^.]+))?/.exec(t) || /\bincubates? (x|\d+)\b(?:, where x is ([^.]+))?/.exec(aw);
+    const m = /\bincubates? (x|\d+)\b(?: (?:twice|three times))?(?:, where x is ([^.]+))?/.exec(t) || /\bincubates? (x|\d+)\b(?: (?:twice|three times))?(?:, where x is ([^.]+))?/.exec(aw);   // (T326: "Incubate X twice, where X is …", Glistening Dawn)
     if (m) rd.n = m[1] === 'x' ? (m[2] ? { kind: 'variable', formula: m[2] } : { kind: 'x' }) : { kind: 'fixed', value: +m[1] };
     return rd;
   }
