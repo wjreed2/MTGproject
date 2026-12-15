@@ -2,7 +2,7 @@
 'use strict';
 // engine2/sim part keyword:convoke granted to spells (P41): "Multicolored spells you cast have convoke" (Fallaji Wayfarer),
 // "Legendary creature spells you cast have convoke" (We Ride at Dawn) — Game#spellKw / spellFits. Peri Brown's "the first
-// historic spell you cast each turn" stays flagged (it is weighed before the spell is cast). Real cards; no DB.
+// historic spell you cast each turn" is read since T326 (spell historic + firstKind; played in sim-part-t326-test.js). Real cards; no DB.
 
 const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
@@ -71,7 +71,7 @@ const hand = (g, n) => { const o = g.you.library.find(x => x.def.name === n); g.
 }
 {
   const r = rdsOf('Peri Brown', 'convoke');
-  check('Peri Brown ("the first historic spell you cast each turn"): flagged', r.length > 0 && r.every(x => x.unread), r);
+  check('Peri Brown ("the first historic spell you cast each turn"): read, historic and first of its kind (T326)', r.length > 0 && r.every(x => !x.unread && x.spell && x.spell.historic && x.spell.firstKind), r);
 }
 {
   // delve granted to spells (Teval, Arbiter of Virtue "Spells you cast have delve")
