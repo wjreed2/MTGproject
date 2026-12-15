@@ -2044,5 +2044,20 @@ row(`op2 casts at me (to op2's left, wrapping round): its Hill Giant fights my C
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Shellshock: for each opponent, up to one target creature that player controls; X damage to each; a Mutagen for each creature dealt damage");
+for (const ai of [true, false]) row(`X=3: one of op's (Hill Giant / Craw Wurm) and op2's Ornithopter each take 3; my Bear-free side untouched; two Mutagens, ${ai ? 'AI' : 'person: Hill Giant and Ornithopter'}`, () => {
+  const H = mk({ me: ['Shellshock', 'Ornithopter'], op: ['Hill Giant', 'Craw Wurm'], op2: ['Ornithopter'] }, { ai, cards });
+  const g = H.G('me'); const mine = H.put('me:Ornithopter'), hg = H.put('op:Hill Giant'), cw = H.put('op:Craw Wurm'), o2 = H.put('op2:Ornithopter'); H.settle();
+  if (!ai) H.ans.targets = { seq: ['Hill Giant', 'Ornithopter'] };
+  H.cast('me:Shellshock', { x: 3 });
+  const hitOp = [hg, cw].filter(x => x.zone !== 'battlefield' || x.damage === 3);
+  check("exactly one of op's creatures dealt 3", hitOp.length === 1, [hg.zone, hg.damage, cw.zone, cw.damage, H.log(/Shellshock|damage|deals/i, 8), H.asked]);
+  check("op2's Ornithopter died", o2.zone !== 'battlefield', o2.zone);
+  check('my Ornithopter untouched', mine.zone === 'battlefield' && !mine.damage);
+  if (!ai) check('the person chose Hill Giant', hg.zone !== 'battlefield', hg.zone);
+  check('two Mutagen tokens', g.bf.filter(x => x.isToken && /Mutagen/.test(x.def.name)).length === 2, g.bf.map(x => x.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

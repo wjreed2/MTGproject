@@ -12358,6 +12358,16 @@ function dealDamage(g, e, ctx) {
   const srcs = dmgSources(g, e, rd, ctx);
   // the targets (and the creature dealing it, when that is a target) are chosen as it goes on the stack
   if (rd.to === 'aim') { const r = dmgAims(g, e, rd, ctx, srcs); if (ctx.announcing) return false; ctx.dmgAimed = r; }
+  // T326 (Shellshock, read/damage.js 'per_opp'): for each opponent, up to one target creature that player controls
+  if (rd.to === 'per_opp') {
+    const isCr = o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o);
+    const hits = chosen(g, e, ctx, () => (T ? g.opps.filter(p => !p.dead && p.game && !p.game.eliminated) : []).flatMap(p => {
+      const c = p.game.bf.filter(o => isCr(o) && !hexBars(g, o) && !p.game.hasKw(o, 'shroud'));
+      return c.length ? [].concat(g.pilot.chooseEnemyTargets(g, c, 1, 'damage', null, false, true) || []).filter(o => c.includes(o)).slice(0, 1) : [];
+    }));
+    if (ctx.announcing) return false;
+    ctx.dmgAimed = hits.filter(isCr).map(o => ({ pick: { obj: o } }));
+  }
   if (rd.to === 'each' && rd.each && rd.each.ofAim) {
     const p = chosenPlayer(g, e, ctx, () => { const o = g.targetOpp(); return o ? { opp: o } : null; });
     if (ctx.announcing) return false;
@@ -12373,6 +12383,7 @@ function dealDamage(g, e, ctx) {
   switch (rd.volunteer ? 'volunteer' : rd.to) {
     case 'volunteer': break;   // below: whoever takes it
     case 'aim': to = (ctx.dmgAimed || []).slice(); break;
+    case 'per_opp': to = (ctx.dmgAimed || []).slice(); break;
     case 'same': {
       // "…It deals 4 damage instead" (Burst Lightning): the targets of the damage it replaces
       const b = rd.after; to = [];
