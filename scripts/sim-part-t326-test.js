@@ -5223,5 +5223,20 @@ for (const [pool, x, tgt, out] of [[['W', 'U'], 1, 'Grizzly Bears', true], [['W'
     check('no gaps', H.skips().length === 0, H.skips());
   });
 
+row("Lavinia of the Tenth detains every opponent's nonland permanent of mana value 4 or less (Gray Ogre, Hill Giant, Mind Stone, its mana ability too), not Serra Angel, a Forest or mine, until my next turn", () => {
+  const H = mk({ me: ['Lavinia of the Tenth', 'Grizzly Bears'], op: ['Gray Ogre', 'Serra Angel', 'Mind Stone', 'Forest'], op2: ['Hill Giant'] }, { ai: true, cards });
+  for (const s of ['op:Gray Ogre', 'op:Serra Angel', 'op:Mind Stone', 'op:Forest', 'op2:Hill Giant', 'me:Grizzly Bears']) H.put(s).sick = false; H.settle();
+  H.cast('me:Lavinia of the Tenth', { pool: ['W', 'U', 'C', 'C', 'C'] }); H.settle();
+  const free = s => { const [seat, n] = s.split(':'), g = H.G(seat), o = g.bf.find(x => x.def.name === n); return !g.hasKw(o, 'cant_attack') && !g.hasKw(o, 'cant_block'); };
+  const op = H.G('op'), ms = op.bf.find(o => o.def.name === 'Mind Stone');
+  const now = () => ['op:Gray Ogre', 'op:Serra Angel', 'op2:Hill Giant', 'me:Grizzly Bears'].map(free).join();
+  check('Ogre and Giant can not attack or block; Serra and my Bears can', now() === 'false,true,false,true', now());
+  check("Mind Stone's abilities can not be activated (its mana ability too); the Forest makes mana", !op.activatable(ms, ms.def.activated[0]) && op.sources().map(s => s.obj && s.obj.def.name).join() === 'Forest', op.sources().map(s => s.obj && s.obj.def.name));
+  H.turn('op', {}); check("still on op's turn", now() === 'false,true,false,true', now());
+  H.turn('op2', {}); H.turn('me', {});
+  check('free from my next turn', now() === 'true,true,true,true' && !!op.activatable(ms, ms.def.activated[0]), now());
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

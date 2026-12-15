@@ -245,6 +245,9 @@ function interpretText(text) {
   // T326: "…target nonland permanent not named Detention Sphere, and all other permanents with the same name as that permanent":
   // the data's target words keep the effect's tail; the other permanents are the effect's (read/exile.js sameName), not the target's
   eat(/,? and all other [a-z]+? (?:its controller controls )?with the same name as that [a-z]+$/g, null);
+  // "detain each nonland permanent your opponents control …" (Lavinia of the Tenth): the activation ban's own subject ("their
+  // activated abilities") filed after the filter's words; read/restriction.js actBanKw reads the ban
+  eat(/;\s*(?:its|their) activated abilities$/g, null);
   { const nm = /\bnot named ([a-z' -]+?)(?= that\b|$)/.exec(rest); if (nm) { const name = nm[1].trim(); preds.push((g, o) => lc(o.def.name).split(',')[0] !== name && lc(o.def.name) !== name); rest = rest.replace(nm[0], ' '); } }
   eat(/\bthat (each )?have different names\b/g, null);
   eat(/\bthat (doesn'?t|don'?t) have the same name as another (permanent|creature) you control\b/g, (g, o) => !g.bf.some(x => x !== o && x.def.name === o.def.name));

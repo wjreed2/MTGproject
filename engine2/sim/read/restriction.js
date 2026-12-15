@@ -465,6 +465,8 @@ const DETAIN = /\bdetain\b/;
 const ACT_BAN = /(?:^|[.,;] |\band )(?:its|their|enchanted (?:creature|permanent|artifact)'s) activated abilities can'?t be activated( this turn| until your next turn)?( unless they'?re mana abilities)?(?:[.,;"]|$)/;
 function actBanKw(e, a) {
   const f = e.target && e.target.object, at = lc(a && a.text).trim(), et = lc(e.text).trim();
+  // (T326: "detain each nonland permanent your opponents control …" (Lavinia of the Tenth): every one the filter names, whoever's)
+  if (f && f.all && e.target.who === 'each_opponent' && f.controller === 'opp' && DETAIN.test(et || at)) return 'no_activate';
   if (!f || (e.target.who && e.target.who !== 'any')) return null;
   if (DETAIN.test(et || at)) return 'no_activate';
   const m = ACT_BAN.exec(et) || ACT_BAN.exec(at);
