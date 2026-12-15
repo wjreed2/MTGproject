@@ -2071,6 +2071,7 @@ function drawToHand(g, e, ctx, rd) {
   let n;
   if (e.n && e.n.kind === 'count') { cands = cands.filter(o => F.matches(g, Object.assign({}, e.n.of, { zone: null }), o, ctx.src)); n = cands.length; }
   else if (rd.rest) n = cands.length;
+  else if (rd.oneOf) { cands = cands.filter(o => rd.oneOf === 'nonland' ? !o.def.isLand : o.def.types.has(rd.oneOf)); n = 1; }   // T326 (read/draw.js oneOf: Glint Raker)
   else n = F.quantity(g, e.n, ctx, 1);
   if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'put into your hand: how many, ' + ((e.n && e.n.formula) || e.text || ''));
   { const ra = e.n && e.n.kind === 'variable' ? require('./read/amount').read(e.n) : null;   // T212: "all creature cards revealed this way": exactly those

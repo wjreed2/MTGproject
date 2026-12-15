@@ -1061,5 +1061,21 @@ for (const ai of [true, false]) row(`Forest, Island, then Gray Ogre: all three t
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Glint Raker: +X/+0 (X the greatest mana value among your artifacts); combat damage to a player: you may reveal that many; an artifact card revealed this way into your hand, the rest into your graveyard");
+for (const ai of [true, false]) row(`with Bonesplitter (mv 1): a 3/3 hits op for 3; reveals Forest, Mind Stone, Gray Ogre: Mind Stone to hand, the others to the graveyard, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Glint Raker', 'Bonesplitter', 'Mind Stone', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), gr = H.put('me:Glint Raker'), bs = H.put('me:Bonesplitter'), o = H.G('op');
+  const p0 = g.chars(gr).power;
+  if (!ai) { H.ans.may = true; H.ans.cards = 'Mind Stone'; }
+  let three = [];
+  const l0 = o.you.life;
+  H.turn('me', { main1: () => { top(H, 'me:Gray Ogre'); top(H, 'me:Mind Stone'); top(H, 'me:Forest'); three = g.you.library.slice(0, p0); }, attack: [['me:Glint Raker', 'op']] });
+  const ms = three.find(x => x.def.name === 'Mind Stone');
+  check('Glint Raker\'s power is its base + 1 (Bonesplitter: mv 1)', p0 === gr.def.basePower + 1 || p0 === (gr.def.power || 0) + 1, [p0, gr.def.basePower, gr.def.power]);
+  check('op took that much', o.you.life === l0 - p0, [l0, o.you.life]);
+  check('Mind Stone in my hand; the other revealed cards in my graveyard', !!ms && ms.zone === 'hand' && three.filter(x => x !== ms).every(x => x.zone === 'graveyard'), [three.map(x => x.def.name + ':' + x.zone), H.log(/Glint|reveal|hand|graveyard/i, 8), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

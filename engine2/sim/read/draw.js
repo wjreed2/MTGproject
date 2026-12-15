@@ -293,6 +293,9 @@ function read(e, a, def, where, cl, bw, effs) {
     if (/^put that many cards from the top of your library into your hand$/.test(t) && e.n && /^that many$/i.test(String(e.n.formula || '').trim())) rd.top = true;   // T69 (Scroll Rack): the top cards, not looked at first
     if (formula === 'the rest') rd.rest = true;                    // "put the rest into your hand": every card left
     if (/^all cards revealed this way$/.test(formula)) rd.rest = true;   // "put all cards revealed this way into your hand" (Treasure Hunt)
+    // T326: "Put an artifact card revealed this way into your hand and the rest into your graveyard" (Glint Raker): one card of
+    // that type among those revealed, chosen (effects.js draw to_hand rd.oneOf), none when there is none
+    { const ok = /^an? (artifact|creature|land|enchantment|instant|sorcery|planeswalker|nonland) card revealed this way$/.exec(formula); if (ok) rd.oneOf = ok[1]; }
     if (/^(?:then |if you don'?t, )?put (?:it|that card) into your hand\b/.test(t)) rd.anaphor = 'it';   // T20: "If you don't, put it into your hand" (Songbirds' Blessing)
     // T120: "An opponent chooses one of them. Put that card into your hand" (Karn, Scion of Urza): an opponent picks, not you
     if (/^an opponent chooses (?:one|two|three) of (?:them|those cards)\. put (?:that card|those cards) into your hand$/.test(t)) rd.chooser = 'opp';
