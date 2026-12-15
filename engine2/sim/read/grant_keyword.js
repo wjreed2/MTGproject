@@ -443,7 +443,7 @@ function read(e, a, def) {
     const m = /^(?:(instant|sorcery|instant and sorcery) )?spells you (?:cast|control) have rebound\.?$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim());
     if (m) { rd.form = 'spell_kw'; rd.spell = { type: m[1] || null, non: null, sub: null, commander: false, mvMin: null, from: null }; return (e.rd = rd); }
   }
-  if (rd.kw === 'cascade' || rd.kw === 'storm' || (rd.kw === 'rebound' && kind === 'static') || (rd.kw === 'improvise' && kind !== 'static') || (rd.kw === 'convoke' && kind !== 'static')) {   // P1b: "{T}: The next spell you cast this turn has convoke" (Wand of the Worldsoul)
+  if (rd.kw === 'cascade' || rd.kw === 'storm' || rd.kw === 'demonstrate' || (rd.kw === 'rebound' && kind === 'static') || (rd.kw === 'improvise' && kind !== 'static') || (rd.kw === 'convoke' && kind !== 'static')) {   // P1b: "{T}: The next spell you cast this turn has convoke" (Wand of the Worldsoul)
     const K = rd.kw;
     const la = String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
     const zone = z => z ? z.replace(/^your /, '') : null;
@@ -466,10 +466,12 @@ function read(e, a, def) {
       if (e.condition && /^(?:the first spell you cast each turn )?that mana from a treasure was spent to cast$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
       return (e.rd = rd);
     }
-    if (kind === 'static' && (m = /^the first spell you cast(?: from (exile|your hand|your graveyard))? each turn has ([a-z]+)\.?$/.exec(la)) && m[2] === K) {
-      rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: zone(m[1]), first: true };
+    // T326: "The first spell you cast from anywhere other than your hand each turn has demonstrate" (The Twelfth Doctor): notFrom
+    if (kind === 'static' && (m = /^the first spell you cast(?: from (exile|your hand|your graveyard|anywhere other than your hand))? each turn has ([a-z]+)\.?$/.exec(la)) && m[2] === K) {
+      const other = m[1] === 'anywhere other than your hand';
+      rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: other ? null : zone(m[1]), notFrom: other ? 'hand' : null, first: true };
       // T23 (Wild-Magic Sorcerer): the data's condition "the first spell you cast from exile each turn" is this same reading (Game#spellKwCount)
-      if (e.condition && /^the first spell you cast(?: from (?:exile|your hand|your graveyard))? each turn$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+      if (e.condition && /^the first spell you cast(?: from (?:exile|your hand|your graveyard|anywhere other than your hand))? each turn$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
       return (e.rd = rd);
     }
     // T133: "the next instant spell and the next sorcery spell you cast this turn each have cascade" (Smoldering Stagecoach): one

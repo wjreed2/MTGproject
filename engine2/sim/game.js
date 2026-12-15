@@ -4442,7 +4442,7 @@ class Game {
   spellFits(obj, sp, from) {
     const d = obj.def, ty = t => t.split(' and ').some(x => d.types.has(x) || (x === 'legendary' && d.supertypes && d.supertypes.has('legendary'))), z = from || obj.zone;
     if (sp.all && !sp.all.every(t => d.types.has(t))) return false;
-    if ((sp.type && !ty(sp.type)) || (sp.non && ty(sp.non)) || (sp.from && z !== sp.from)) return false;
+    if ((sp.type && !ty(sp.type)) || (sp.non && ty(sp.non)) || (sp.from && z !== sp.from) || (sp.notFrom && z === sp.notFrom)) return false;
     if (sp.sub && !(d.subLc || []).includes(sp.sub)) return false;
     if (sp.commander && !obj.isCommander) return false;
     if (sp.multi && !((d.colors || []).length > 1)) return false;
@@ -4457,7 +4457,7 @@ class Game {
     // mana (obj.paidWith, Game#cast) and no earlier spell this turn was
     if (sp.treasureFirst) { const tr = o => !!(o && (o.paidWith || []).some(s => s && s.def && (s.def.subLc || []).includes('treasure'))); if (!tr(obj) || (this.you.castLog || []).some(c => c.obj && c.obj !== obj && tr(c.obj))) return false; }
     // "the first spell you cast [from exile] each turn": this one (already counted in this turn's casts) is the first
-    if (sp.first && (this.you.castLog || []).filter(c => !sp.from || c.from === sp.from).length !== 1) return false;
+    if (sp.first && (this.you.castLog || []).filter(c => (!sp.from || c.from === sp.from) && (!sp.notFrom || c.from !== sp.notFrom)).length !== 1) return false;
     return true;
   }
   /** The spell grants an ability gave for this turn ("the next spell you cast this turn has cascade": g.spellNext, used up by
@@ -7106,7 +7106,8 @@ class Game {
       // Demonstrate (702.144a, POOLA): "When you cast this spell, you may copy it. If you do, choose an opponent to also copy
       // it." A trigger above the spell; the controller decides (pilot.chooseMay; the person is asked) and names the opponent
       // (pilot.chooseDemonstrateOpp), who gets a copy of their own (copies are not cast; each may have new targets).
-      if (!info.copy && RKW.kw(d, 'demonstrate')) this.queueDelayed(obj, `Demonstrate — you may copy ${d.name}; an opponent also copies it`, { run: () => {
+      // T326: each instance triggers, a static's too ("Creature spells you cast have demonstrate", Silverquill Lecturer)
+      if (!info.copy) for (let i = 0, k = (RKW.kw(d, 'demonstrate') ? 1 : 0) + this.spellKwCount(obj, 'demonstrate', castFrom); i < k; i++) this.queueDelayed(obj, `Demonstrate — you may copy ${d.name}; an opponent also copies it`, { run: () => {
         if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: obj }, `demonstrate: copy ${d.name} (an opponent you choose also copies it)`)) { this.note(`    demonstrate: ${this.name} does not copy ${d.name}`); return; }
         effects.copyStackSpell(this, item, 1, 'demonstrate');
         const opps = (this.opps || []).filter(p => !p.dead && p.game && !p.game.eliminated);

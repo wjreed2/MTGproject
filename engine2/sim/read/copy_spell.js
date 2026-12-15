@@ -388,9 +388,10 @@ function parse(def) {
   // the replacement's own copy effect is Twinning Staff's rule (def.rdTwin, copyStackSpell), not a copy of its own
   if (def.rdTwin) for (const r of def.replacements || []) for (const e of (r.a || r).effects || []) if (e && e.op === 'copy_spell' && /\binstead copy it that many times plus an additional time\b/.test(lc(e.text || ''))) e.rd = { key: 'twin', words: lc(e.text), form: 'by', by: 'twin' };
   for (const r of def.triggers || []) {
-    const t = lc(r.a && r.a.trigger && r.a.trigger.condition && r.a.trigger.condition.text);
+    // (T326: the data may file the head as the subject "a spell you copy" with no condition, The Twelfth Doctor: its own words)
+    const t = lc(r.a && r.a.trigger && r.a.trigger.condition && r.a.trigger.condition.text) || (r.a && r.a.trigger && !r.a.trigger.condition ? lc(String(r.a.text || '').split(',')[0]) : '');
     const m = WATCH.exec(t);
-    if (m && r.a.trigger) Object.defineProperty(r.a.trigger, 'rdCopyWatch', { value: { instant: !!m[1] && /^instant $/.test(m[1]) }, enumerable: false, configurable: true, writable: true });
+    if (m && r.a.trigger) Object.defineProperty(r.a.trigger, 'rdCopyWatch', { value: { instant: !!m[1] && /^instant $/.test(m[1]), spell: !m[1] }, enumerable: false, configurable: true, writable: true });
   }
 }
 

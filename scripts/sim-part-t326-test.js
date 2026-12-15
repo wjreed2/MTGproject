@@ -201,5 +201,44 @@ for (const ai of [true, false]) row(`Stilt-Man (${ai ? 'AI' : 'person'})`, () =>
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Silverquill Lecturer: creature spells you cast have demonstrate');
+for (const ai of [true, false]) row(`Gray Ogre cast, ${ai ? 'AI' : 'person'} copies`, () => {
+  const H = mk({ me: ['Silverquill Lecturer', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  H.put('me:Silverquill Lecturer');
+  if (!ai) { H.ans.may = true; H.ans.demonstrate_opponent = H.G('op2').name; }
+  H.cast('me:Gray Ogre');
+  const ogres = s => H.G(s).bf.filter(o => o.def.name === 'Gray Ogre');
+  check('me: the Ogre and a token copy', ogres('me').length === 2 && ogres('me').filter(o => o.isToken).length === 1, [H.bf('me'), H.log(/demonstrate|Ogre/i, 8)]);
+  check('one opponent has a token copy', ogres('op').length + ogres('op2').length === 1, [H.bf('op'), H.bf('op2')]);
+  if (!ai) check('person: the opponent they chose (op2)', ogres('op2').length === 1, [H.bf('op2'), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Silverquill Lecturer: a sorcery is not a creature spell (no demonstrate)', () => {
+  const H = mk({ me: ['Silverquill Lecturer', 'Think Twice'], op: [], op2: [] }, { cards });
+  H.put('me:Silverquill Lecturer'); H.ans.may = true;
+  H.cast('me:Think Twice');
+  check('no demonstrate asked or noted', !H.log(/demonstrate/i, 5).length, H.log(/demonstrate/i, 5));
+});
+
+console.log('The Twelfth Doctor: the first spell you cast from anywhere other than your hand each turn has demonstrate');
+for (const ai of [true, false]) row(`Think Twice flashed back, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['The Twelfth Doctor', 'Think Twice', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const doc = H.put('me:The Twelfth Doctor'); H.put('me:Think Twice', 'graveyard');
+  if (!ai) { H.ans.may = true; H.ans.demonstrate_opponent = H.G('op').name; }
+  const hand0 = H.G('me').you.hand.length, oh = H.G('op').you.hand.length + H.G('op2').you.hand.length;
+  const r = H.cast('me:Think Twice', { from: 'graveyard', mode: 'flashback' });
+  check('cast from the graveyard', !!r, H.z('me', 'graveyard'));
+  check('me: drew 2 (the spell and its copy)', H.G('me').you.hand.length === hand0 + 2, [hand0, H.z('me', 'hand'), H.log(/demonstrate|Think/i, 8)]);
+  check('an opponent drew 1 (their copy)', H.G('op').you.hand.length + H.G('op2').you.hand.length === oh + 1);
+  check('the Doctor got a +1/+1 counter (you copied a spell)', ((doc.counters || {})['+1/+1'] || 0) >= 1, doc.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('The Twelfth Doctor: a spell cast from hand has no demonstrate', () => {
+  const H = mk({ me: ['The Twelfth Doctor', 'Gray Ogre'], op: [], op2: [] }, { cards });
+  H.put('me:The Twelfth Doctor'); H.ans.may = true;
+  H.cast('me:Gray Ogre');
+  check('one Gray Ogre, no copy', H.G('me').bf.filter(o => o.def.name === 'Gray Ogre').length === 1, H.bf('me'));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

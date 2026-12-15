@@ -700,7 +700,7 @@ function copyStackSpell(g, item, n, why, opts) {
     // "Whenever you copy an instant spell, …" (Kalamax; read/copy_spell.js rdCopyWatch): a trigger for each copy
     for (const o of g.bf.slice()) for (const rec of o.def.triggers || []) {
       const w = rec.a && rec.a.trigger && rec.a.trigger.rdCopyWatch;
-      if (!w || o.neutered || o.phasedOut || (w.instant && !d.types.has('instant')) || (!w.instant && d.isPermanent)) continue;
+      if (!w || o.neutered || o.phasedOut || (w.instant && !d.types.has('instant')) || (!w.instant && !w.spell && d.isPermanent)) continue;   // ("a spell": a permanent spell's copy too, 707.10)
       g.queue.push({ src: o, rec, evt: { obj: shadow, copy: true, copyWatch: true, controller: 'you' } });
     }
   }
