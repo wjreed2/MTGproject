@@ -982,5 +982,25 @@ row("won, the person declines the \"instead\": Gray Ogre to op's hand", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Pathway Arrows: equipped creature has \"{2}, {T}: this creature deals 1 damage to target creature; if a colorless creature is dealt damage this way, tap it\"");
+for (const ai of [true, false]) for (const colorless of [true, false]) row(`Gray Ogre equipped, at ${colorless ? "op's Ornithopter (colorless): 1 damage and tapped" : "op's Hill Giant: 1 damage, not tapped"}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Pathway Arrows', 'Gray Ogre'], op: ['Ornithopter', 'Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), pa = H.put('me:Pathway Arrows'), og = H.put('me:Gray Ogre'), orn = H.put('op:Ornithopter'), hg = H.put('op:Hill Giant');
+  pa.attachedTo = og; g.dirty(); H.settle();
+  const tgt = colorless ? orn : hg;
+  const rec = g.grantedAbilities(og).find(r => /deals 1 damage/i.test((r.a && r.a.text) || ''));
+  check('Gray Ogre has the ability', !!rec);
+  if (!ai) H.ans.targets = tgt.def.name;
+  H.aim(g, tgt); H.t.active = g;
+  for (const m of ['C', 'C']) g.you.pool.push(m);
+  const info = rec && g.activatable(og, rec);
+  check('activatable', !!info);
+  if (info) { g.activate(og, rec, info); g.you.pool.length = 0; H.settle(); }
+  H.aim(g, null);
+  if (colorless) check('Ornithopter (0/2) dealt 1 and tapped', orn.zone === 'battlefield' && orn.damage === 1 && orn.tapped && og.tapped, [orn.zone, orn.damage, orn.tapped, og.tapped, H.log(/Gray Ogre|damage|tap/i, 8)]);
+  else check('Hill Giant dealt 1, not tapped', hg.damage === 1 && !hg.tapped, [hg.damage, hg.tapped, H.log(/Gray Ogre|damage|tap/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

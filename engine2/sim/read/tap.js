@@ -32,7 +32,9 @@ function read(e, a, def, cl) {
   const own = lc(e.text).replace(/\.$/, '');
   const f = (e.target && e.target.object) || {};
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (f.text || '') + '|' + (e.target && e.target.n_targets || '');
-  if (e.rd && (e.rd.key === key || (e.rd.form && (!own || e.rd.own === own)))) return e.rd;
+  // (T326: not an unread reading of an effect with no words of its own: a granted ability's effects are read again with the
+  // quoted words, read/grant_ability.js readGranted; Pathway Arrows)
+  if (e.rd && (e.rd.key === key || (e.rd.form && (!own ? e.rd.form !== 'unread' : e.rd.own === own)))) return e.rd;
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
