@@ -4564,7 +4564,7 @@ const OPS = {
     }
     if (rd.form === 'card_suspend') {
       if (ctx.announcing) return false;
-      const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile');
+      const cs = [...new Set([].concat(rd.way ? [] : ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile' && !(rd.way && (o.home || g).hasSuspend(o)));   // (T326 rd.way: each card this ability exiled that has no suspend)
       for (const o of cs) { o.gainedSuspend = true; g.note(`    ${o.def.name} gains suspend`); }
       return cs.length > 0;
     }
@@ -4759,16 +4759,23 @@ const OPS = {
     // the card in exile): the card the exile just before it exiled (ctx.last only: a repeat's earlier rounds are not "it")
     const exIt = rd.form === 'put' && rd.kind && rd.kind !== 'time' && ((e.target && e.target.object && e.target.object.zone === 'exile') || rd.inExile);   // (T97: rd.inExile, Mari)
     if ((rd.kind === 'time' && (rd.form === 'put' || rd.form === 'with_return')) || exIt) {
-      const cs = [...new Set([].concat(ctx.last || [], exIt ? [] : ctx.exiled || []))].filter(o => o && o.zone === 'exile' && (!rd.hasSuspend || g.hasSuspend(o)));   // (T326 hasSuspend: Ecstatic Beauty)
+      // (T326, The Wedding of River Song: "Then target opponent does the same": the card the step just before exiled when it exiled
+      // one, not every card this ability exiled; "its mana value" is each card's own)
+      const lastEx = (ctx.last || []).filter(o => o && o.zone === 'exile');
+      const cs = [...new Set(lastEx.length ? lastEx : exIt ? [] : ctx.exiled || [])].filter(o => o && o.zone === 'exile' && (!rd.hasSuspend || g.hasSuspend(o)));   // (T326 hasSuspend: Ecstatic Beauty)
       if (rd.hasSuspend && !cs.length) return false;
       if (cs.length) {
         if (ctx.announcing) return false;
-        const n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { obj: cs[0] }), 1);
-        if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
-        for (const o of cs) { o.counters = Object.assign({}, o.counters); o.counters[kind] = (o.counters[kind] || 0) + n; g.note(`    ${o.def.name} gets ${n} ${kind} counter${n === 1 ? '' : 's'} in exile`); }
-        return n > 0;
+        let any = false;
+        for (const o of cs) {
+          const n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { obj: o }), 1);
+          if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
+          o.counters = Object.assign({}, o.counters); o.counters[kind] = (o.counters[kind] || 0) + n; g.note(`    ${o.def.name} gets ${n} ${kind} counter${n === 1 ? '' : 's'} in exile`); any = any || n > 0;
+        }
+        return any;
       }
       if (exIt) return false;   // nothing exiled: no "it"
+      if (rd.form === 'with_return' && !ctx.announcing) return false;   // T326: "exile … with N time counters on it" exiled nothing (a "may" declined): no counters
     }
     // A Class's "Level N" (716.2a), resolving: the Class becomes level N if it is still on the battlefield ("When this Class
     // becomes level N" triggers). A level is not a counter.

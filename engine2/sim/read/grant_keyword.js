@@ -446,6 +446,11 @@ function read(e, a, def) {
   if (rd.kw === 'suspend' && (kind !== 'static' || (def && !def.isPermanent))) {
     // the cards an earlier "if you do" exiled ("Each card exiled this way that doesn't have suspend gains suspend": Sinister
     // Concierge, The Wedding of River Song): runList does not reach this effect after that branch yet: unread, never guessed
+    // T326 (The Wedding of River Song: "… you may exile a nonland card from your hand with … time counters … Then target opponent
+    // does the same. Cards exiled this way that don't have suspend gain suspend.", every step in the ability's own list): each card
+    // those exiles put there (ctx.exiledWay, effects.js exile), whoever owns it
+    const ai = a && Array.isArray(a.effects) ? a.effects.indexOf(e) : -1;
+    if (/^cards exiled this way that don'?t have suspend gain suspend\.?$/i.test(String(text || '').trim()) && ai > 0 && a.effects.slice(0, ai).filter(x => x && x.op === 'exile').length >= 1 && a.effects.slice(0, ai).every(x => x && x.op !== 'branch')) { rd.form = 'card_suspend'; rd.way = true; rd.condRead = true; return (e.rd = rd); }
     if (/\b(?:each card|cards) exiled this way\b/i.test(text || at)) { rd.unread = 'suspend granted to the cards exiled this way: ' + (text || at); return (e.rd = rd); }
     rd.form = 'card_suspend';
     // T194: "If it doesn't have suspend, it gains suspend" (The Eleventh Doctor, The Parting of the Ways): a card that already has

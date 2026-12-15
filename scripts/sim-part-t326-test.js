@@ -2481,5 +2481,25 @@ for (const low of [false, true]) row(`top Hill Giant then Forest; op at ${low ? 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("The Wedding of River Song: draw two, you may exile a nonland card from hand with time counters equal to its mana value, then target opponent does the same; those cards gain suspend. Time travel.");
+for (const ai of [true, false]) row(`my Hill Giant (4), op's Divination (3): ${ai ? 'both exiled with their own counts and suspend; time travel takes Hill Giant to 3' : 'I decline: only Divination exiled, 3 counters, suspend'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['The Wedding of River Song', 'Hill Giant'], op: ['Divination'], op2: [] }, { ai, cards });
+  const g = H.G('me'), op = H.G('op'), hg = H.put('me:Hill Giant', 'hand'), dv = H.put('op:Divination', 'hand'); H.settle();
+  if (!ai) { H.ans.may = false; H.ans.target_player = 'op'; }
+  H.cast('me:The Wedding of River Song', { pool: ['W', 'C', 'C'], keepTurn: true });
+  check('Divination in exile with 3 time counters and suspend', dv.zone === 'exile' && (dv.counters || {}).time === 3 && op.hasSuspend(dv), [dv.zone, dv.counters, H.log(/exile|time|suspend/i, 8)]);
+  if (ai) check('Hill Giant in exile with suspend, 4 time counters less one from time travel', hg.zone === 'exile' && (hg.counters || {}).time === 3 && g.hasSuspend(hg), [hg.zone, hg.counters]);
+  else check('Hill Giant still in my hand', hg.zone === 'hand', [hg.zone, H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("The Wedding of River Song: op's suspended Divination loses a time counter at op's upkeep", () => {
+  const H = mk({ me: ['The Wedding of River Song'], op: ['Divination'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'), dv = H.put('op:Divination', 'hand'); H.settle();
+  H.cast('me:The Wedding of River Song', { pool: ['W', 'C', 'C'], keepTurn: true });
+  H.turn('op', {});
+  check('two time counters left', dv.zone === 'exile' && (dv.counters || {}).time === 2, [dv.zone, dv.counters, H.log(/Divination/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
