@@ -13428,9 +13428,13 @@ function runList0(g, list, ctx) {
     }
     // "When that creature dies this turn, …" (Searing Blood, Kelsien, Felonious Rage, Make Your Mark): a delayed trigger on
     // the creature an earlier part of this ability chose; it runs as that creature dies, this turn only, with it as "it".
-    if (e.condition && (!!RB.flow(e.condition, 27) || (e.op === 'reanimate' && e.rd && e.rd.whenDies))) {   // (T300: read/reanimate.js whenDies on its own target, Adarkar Valkyrie)
+    // (T326: FLOW 40 "When the creature an opponent controls dies this turn[, if you control your commander]" (Fight for the
+    // Throne): the creature an earlier step targeted that another player controls; the "if" is checked as the delayed trigger
+    // resolves (603.4, its later effects' condition))
+    const f40 = e.condition && RB.flow(e.condition, 40);
+    if (e.condition && (!!RB.flow(e.condition, 27) || f40 || (e.op === 'reanimate' && e.rd && e.rd.whenDies))) {   // (T300: read/reanimate.js whenDies on its own target, Adarkar Valkyrie)
       if (ctx.announcing) { ctx.prevDid = false; continue; }
-      const before = list.slice(0, Math.max(0, list.indexOf(e))), crit = o => o && !o.kind && o.def && o.zone === 'battlefield' && (o.home || g).isCreature(o);
+      const before = list.slice(0, Math.max(0, list.indexOf(e))), crit = o => o && !o.kind && o.def && o.zone === 'battlefield' && (o.home || g).isCreature(o) && (!f40 || (o.home || g) !== g);
       let that = null, gone = null;
       if (ctx.picked) for (const b of before) for (const o of ctx.picked.get(b) || []) { if (crit(o)) that = o; else if (o && !o.kind && o.def && o.def.isCreature && o.zone === 'graveyard') gone = o; }
       if (!that && /^choose target creature\b/i.test(String(e.text || ''))) { const all = [g, ...(g.table ? g.table.games.filter(x => x !== g && !x.eliminated) : [])].flatMap(x => x.bf.filter(o => x.isCreature(o)));
@@ -13439,7 +13443,10 @@ function runList0(g, list, ctx) {
       if (!that && ctx.picked && e.rd && e.rd.whenDies) that = (ctx.picked.get(e) || []).find(crit) || null;   // T226: the effect's own target (Cryptek)
       if (!that && !gone) { ctx.prevDid = false; continue; }
       const clip = t => String(t || '').replace(/^(?:choose (?:another )?target [^.]*\.\s*)?when that creature dies this turn,\s*/i, '');
-      const later = e.op === 'branch' ? (e.sub || []).map(x => Object.assign({}, x, { text: clip(x.text) })) : [Object.assign({}, e, { condition: null, text: clip(e.text) })];
+      const ifC = f40 && f40[1] ? { text: f40[1] } : null;
+      // (each copy keeps its effect's reading, e.rd, which is not enumerable: the delayed trigger's ability has none of the words)
+      const keepRd = (x, c) => { if (x.rd && !c.rd) try { Object.defineProperty(c, 'rd', { value: x.rd, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } return c; };
+      const later = e.op === 'branch' ? (e.sub || []).map(x => keepRd(x, Object.assign({}, x, { text: clip(x.text) }, ifC ? { condition: ifC } : {}))) : [keepRd(e, Object.assign({}, e, { condition: ifC, text: clip(e.text) }))];
       const name = cardName(ctx), tid = g.table ? g.table.turnId() : g.turnKey;
       const src = ctx.src, carry = carryOf(ctx), text = String(e.text || ctx.abilityText || '').trim();
       const fn = dead => {

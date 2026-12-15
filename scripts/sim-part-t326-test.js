@@ -2278,5 +2278,25 @@ row(`person pays none: no token, energy kept`, () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Fight for the Throne: +1/+1 counter on your creature, it fights an opponent's; when that creature dies this turn, if you control your commander, you become the monarch");
+for (const cmd of [true, false]) for (const ai of [true, false]) row(`Hill Giant (4/4) kills op's Gray Ogre; ${cmd ? 'my commander is out: I become the monarch' : 'no commander out: no monarch'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Fight for the Throne', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai, cards });
+  const g = H.G('me'), hg = H.put('me:Hill Giant'), go = H.put('op:Gray Ogre');
+  if (cmd) g.move(g.commander, 'battlefield');
+  H.settle();
+  if (!ai) H.ans.targets = { seq: ['Hill Giant', 'Gray Ogre'] };
+  H.cast('me:Fight for the Throne', { pool: ['G', 'C'] });
+  check('Gray Ogre died, Hill Giant has a +1/+1 counter', go.zone === 'graveyard' && ((hg.counters || {})['+1/+1'] || 0) === 1, [go.zone, hg.counters]);
+  check(cmd ? 'I am the monarch' : 'not the monarch', !!g.you.monarch === cmd, [g.you.monarch, H.log(/monarch|delayed/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row(`op's Colossal Dreadmaw survives the fight: no monarch even with my commander out, AI`, () => {
+  const H = mk({ me: ['Fight for the Throne', 'Hill Giant'], op: ['Colossal Dreadmaw'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Hill Giant'); const cd = H.put('op:Colossal Dreadmaw'); g.move(g.commander, 'battlefield'); H.settle();
+  H.cast('me:Fight for the Throne', { pool: ['G', 'C'] });
+  check('Dreadmaw lives, no monarch', cd.zone === 'battlefield' && !g.you.monarch, [cd.zone, g.you.monarch]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
