@@ -4529,7 +4529,13 @@ const OPS = {
     // AI aims at another player's best creature (ownTargets offers the AI only its own); none: its own as before
     const suspFoe = !made && rd.form === 'suspect' && !g.isHuman && g.table && isTargeted(e) && !(e.target.object && e.target.object.controller) && e.target.who !== 'you'
       ? g.foreignBf().filter(o => (o.home || g).isCreature(o) && !o.suspected && legalTarget(g, o, { src: ctx.src })).sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power) : [];
+    // T326: "Target creature an opponent controls … gains skulk until end of turn. Goad it." (The Master, Mesmerist): an opponent's
+    // creature, the data's filter and qualifiers (ownTargets offers only the controller's own: it chose nothing, silently)
+    const foeF = !made && !suspFoe.length && g.table && isTargeted(e) && e.target.object && e.target.object.controller === 'opp' ? Object.assign({}, e.target.object, { controller: null }) : null;
+    const foeN = foeF ? ((e.target && e.target.n_targets) || 1) : 0;
     const targets = made ? ctx.last.filter(o => o.zone === 'battlefield')
+      : foeF ? chosen(g, e, ctx, () => { const c = g.foreignBf().filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && F.matches(o.home || g, foeF, o, ctx.src) && legalTarget(g, o, { src: ctx.src }));
+          return c.length ? (g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, c, Math.min(foeN, c.length), 'grant_keyword', () => c) : c).filter(o => c.includes(o)).slice(0, foeN) : []; })
       : suspFoe.length ? chosen(g, e, ctx, () => (ctx.aimed = suspFoe.slice(0, (e.target && e.target.n_targets) || 1)))
       : (rd.afterPump || (rd.anaphor && !e.target)) && ctx.aimed && ctx.aimed.length ? chosen(g, e, ctx, () => ctx.aimed.filter(o => o.zone === 'battlefield'))
       : ownTargets(g, e, ctx, Object.assign(permWide(e) ? { creatures: false } : {}, { anyController: true }));

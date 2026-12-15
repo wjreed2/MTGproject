@@ -430,6 +430,15 @@ function interpretText(text) {
   // Grishnákh, Brash Instigator: "…with power less than or equal to the amassed Army's power" (the Army its controller has; before Yasova's
   // "power less than …'s power", which would take these words too)
   eat(/\b(?:with )?power less than or equal to the amassed army'?s power\b/g, (g, o, src) => { const h = (src && src.home) || g; const army = h.bf.find(x => x.def.subLc.includes('army')); return !!army && (o.home || g).chars(o).power <= h.chars(army).power; });
+  // T326: "…with power less than or equal to The Master's power" (The Master, Mesmerist): against the source's power, now. Only
+  // when the words name the source (its name or "this creature"): "the tapped creature's power" (Nihiloor), "that land's power"
+  // are another object's and stay unread.
+  { const pm = /\b(?:with )?power less than or equal to ((?!the amassed army)[a-z' ,-]+?)'s power\b/.exec(key);
+    if (pm && !/^(?:the|that|those|target|another|each|an?) (?:[a-z]+ )?(?:creature|land|permanent|artifact|token|army|enchantment)s?$/.test(pm[1].trim())) { const who = pm[1].trim();
+      eat(/\b(?:with )?power less than or equal to (?!the amassed army)[a-z' ,-]+?'s power\b/g, (g, o, src) => { if (!src || src.zone !== 'battlefield') return false;
+        const nm = String(src.def.name || '').toLowerCase(), short = nm.split(',')[0].trim();
+        if (!(who === 'this creature' || who === nm || who === short || who === '~')) return false;
+        return (o.home || g).chars(o).power <= (src.home || g).chars(src).power; }); } }
   // Yasova Dragonclaw: "…with power less than Yasova Dragonclaw's power" — the creature's power against the source's, now.
   eat(/\b(?:with )?power less than (?!or equal)[a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && (o.home || g).chars(o).power < g.chars(src).power);
   eat(/\bwith mana value less than (?!or equal)[a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv < g.chars(src).power);

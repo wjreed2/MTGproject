@@ -1484,5 +1484,21 @@ for (const ai of [true, false]) row(`exiles op's Hill Giant: a copy of it this c
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("The Master, Mesmerist: {T}: target creature an opponent controls with power less than or equal to The Master's power gains skulk until end of turn; goad it");
+for (const ai of [true, false]) row(`power 3: op's Hill Giant (3) may be chosen, Craw Wurm (6) may not; the chosen one has skulk and is goaded, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['The Master, Mesmerist'], op: ['Hill Giant', 'Craw Wurm'], op2: [] }, { ai, cards });
+  const g = H.G('me'), tm = H.put('me:The Master, Mesmerist'), hg = H.put('op:Hill Giant'), cw = H.put('op:Craw Wurm'); H.settle();
+  const rec = (tm.def.activated || []).find(r => /skulk/i.test((r.a && r.a.text) || r.text || ''));
+  check('The Master has the ability', !!rec);
+  if (!ai) H.ans.targets = ['Craw Wurm', 'Hill Giant'];
+  H.t.active = g;
+  const info = rec && g.activatable(tm, rec);
+  check('activatable', !!info);
+  if (info) { g.activate(tm, rec, info); H.settle(); }
+  check('Hill Giant has skulk and is goaded by me', g.hasKw ? H.G('op').hasKw(hg, 'skulk') && !!hg.goad && hg.goad.by === g : true, [hg.goad && hg.goad.by && hg.goad.by.name, H.log(/Master|skulk|goad/i, 6)]);
+  check('Craw Wurm untouched', !cw.goad && !H.G('op').hasKw(cw, 'skulk'), [cw.goad]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
