@@ -219,5 +219,44 @@ row('Seize the Spotlight: the chooser of fame controls no creature: nothing take
   check('Seize (none): no gaps', H.skips().length === 0, H.skips());
 });
 
+// ── "Whenever players finish voting" ─────────────────────────────────────────────────────────────────────────────────────
+console.log('Erestor of the Council, Grudge Keeper: "Whenever players finish voting" (cards.js votes_finished, effects.js voteAt); "each opponent who voted for a choice you (didn\'t) vote(d) for" (read/vote.js votedWith: read/create_token.js, read/lose_life.js oppIf, filter.js quantity)');
+const voteTable = (seats, votes) => {
+  const H = mk(seats, { cards });
+  for (const [s, v] of Object.entries(votes)) if (s !== 'me') H.G(s).pilot.chooseVote = () => v;
+  if (votes.me) H.ans.word = votes.me[0].toUpperCase() + votes.me.slice(1);
+  return H;
+};
+row('Erestor (yours) + Grudge Keeper (op\'s); you cast Tyrant\'s Choice: you death, op death, op2 torture (WHO: op gets the Treasure, op2 loses 2, you scry 1 and draw)', () => {
+  const H = voteTable({ me: ["Tyrant's Choice", 'Erestor of the Council', 'Grizzly Bears', 'Forest', 'Forest', 'Forest'], op: ['Grudge Keeper', 'Hill Giant'], op2: ['Memnite'] }, { me: 'death', op: 'death', op2: 'torture' });
+  H.put('me:Erestor of the Council'); H.put('op:Grudge Keeper'); H.put('op2:Memnite');
+  const g = H.G('me'), hand0 = g.you.hand.length;
+  H.cast("me:Tyrant's Choice", { keepTurn: true });
+  check('Erestor: the person voted (asked death or torture)', H.asked.some(q => /Tyrant's Choice: vote for death or torture \{Death \| Torture\}/.test(q)) && said(H, /me votes for death/), H.asked);
+  check('Erestor and Grudge Keeper both triggered on the vote ending (Grudge Keeper was then sacrificed: it still resolves)', said(H, /Erestor of the Council triggers \(votes_finished\)/) && said(H, /Grudge Keeper triggers \(votes_finished\)/), H.log(/triggers/));
+  check('Erestor: op (voted death with you) made a Treasure; you and op2 made none', H.bf('op').includes('Treasure') && !H.bf('me').includes('Treasure') && !H.bf('op2').includes('Treasure'), [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('Erestor: scry 1 (op2 voted torture, which you did not)', said(H, /scry 1\b/) && !said(H, /scry 2\b/), H.log(/scry/));
+  check('Erestor: you drew a card', g.you.hand.length === hand0 + 1, [hand0, g.you.hand.length]);
+  check('Grudge Keeper: op2 (voted torture; op voted death) lost 2; you (death, as op) lost none', H.G('op2').you.life === 38 && g.you.life === 40 && H.G('op').you.life === 40, H.life());
+  check('Erestor: no gaps', H.skips().length === 0, H.skips());
+});
+row('Erestor under op2; AI op casts Tyrant\'s Choice: op torture, you torture, op2 death (WHO: op and you voted against op2: op2 scries 2, no Treasure)', () => {
+  const H = voteTable({ me: ['Grizzly Bears'], op: ["Tyrant's Choice", 'Hill Giant'], op2: ['Erestor of the Council', 'Forest', 'Forest', 'Forest'] }, { me: 'torture', op: 'torture', op2: 'death' });
+  H.put('op2:Erestor of the Council');
+  const h = H.G('op2'), hand0 = h.you.hand.length;
+  H.cast("op:Tyrant's Choice");
+  check('Erestor (op2): triggered', said(H, /Erestor of the Council triggers \(votes_finished\)/), H.log(/triggers/));
+  check('Erestor (op2): no Treasure anywhere (no opponent voted death)', !['me', 'op', 'op2'].some(s => H.bf(s).includes('Treasure')), [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('Erestor (op2): op2 scried 2 and drew 1', said(H, /scry 2\b/) && h.you.hand.length === hand0 + 1, [H.log(/scry/), hand0, h.you.hand.length]);
+  check('Erestor (op2): no gaps', H.skips().length === 0, H.skips());
+});
+row('Erestor: a choice round ("each opponent chooses", Seize the Spotlight) is not a vote: no trigger', () => {
+  const H = voteTable({ me: ['Seize the Spotlight', 'Erestor of the Council'], op: ['Hill Giant'], op2: ['Memnite'] }, { op: 'fortune', op2: 'fortune' });
+  H.put('me:Erestor of the Council');
+  H.cast('me:Seize the Spotlight', { keepTurn: true });
+  check('Seize: two fortunes made two Treasures', H.bf('me').filter(n => n === 'Treasure').length === 2, H.bf('me'));
+  check('Erestor: did not trigger', !said(H, /Erestor of the Council triggers/), H.log(/triggers/));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

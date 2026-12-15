@@ -4061,12 +4061,19 @@ const OPS = {
       if (!ctls.length) g.skip(cardName(ctx), 'create_token: no removed object for "its controller creates"');
       return made > 0;
     }
+    if (rd.who === 'voted' && !ctx.votedMaker) {   // T344 (read/create_token.js): each opponent who voted with / against you in the vote just finished
+      if (ctx.announcing) return false;
+      const V = (ctx.evt && ctx.evt.votes) || ctx.votes; if (!V) return skip(g, ctx, 'create_token: no vote to judge "each opponent who voted …" by');
+      let made = 0;
+      for (const p of g.livingOpps()) { const h = p.game; if (h && !h.eliminated && RVOTE.votedWith(V, g, h, rd.voted === 'same') && OPS.create_token(h, e, Object.assign(Object.create(ctx), { votedMaker: h }))) made++; }
+      return made > 0;
+    }
     if (rd.who === 'enchanted') {   // "enchanted opponent creates …" (Overencumbered): on that player's battlefield
       const ep = ctx.src && ctx.src.enchantsPlayer, h = ep && (ep.game || ep);
       if (!h || h.eliminated) return false;
       if (h !== g) return OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' }, rd: Object.assign({}, rd, { who: null, key: rd.key + '|enchanted' }) }), ctx);
     }
-    const sd = rd.who === 'exiled_owner' || rd.perOpp || rd.youMake || ((rd.who === 'chosen_player' || rd.who === 'chosen_opp') && ctx.chosenMaker === g) ? 'you' : side(e, ctx, 'you');
+    const sd = rd.who === 'exiled_owner' || rd.perOpp || rd.youMake || ((rd.who === 'chosen_player' || rd.who === 'chosen_opp') && ctx.chosenMaker === g) || (rd.who === 'voted' && ctx.votedMaker === g) ? 'you' : side(e, ctx, 'you');
     // T184: X summed over the strive opponents still legal
     let n = rd.tpStrive ? (() => { const ps = ((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => p.opp && !p.opp.dead && p.opp.game && !p.opp.game.eliminated && playerLegal(g, p, ctx.src)); if (!ps.length) return null;
         let k = 0; for (const p of ps) { const v = F.quantity(g, rd.n, Object.assign(Object.create(ctx), { tpNow: p }), 0); if (v == null) return null; k += v; } return k; })()
@@ -11284,6 +11291,7 @@ function oppIfOk(g, s, c, ctx) {
   }
   if (c.didntSac) { if (!ctx.sacrificedBy || !h) return null; return !(ctx.sacrificedBy.get(h) || []).length; }   // T185 (Fandaniel)
   if (c.poisonMin != null) return ((s === g ? g.you.poison : s.poison) || 0) >= c.poisonMin;
+  if (c.voted) { const V = (ctx.evt && ctx.evt.votes) || ctx.votes; if (!V || !h) return null; return RVOTE.votedWith(V, g, h, c.voted === 'same'); }   // T344 (Grudge Keeper)
   if (c.notControls) { if (!h) return null; const w = c.notControls; return !h.bf.some(o => !o.phasedOut && (F.hasSub(h, o, w) || o.def.types.has(w))); }
   return null;
 }
@@ -12123,6 +12131,9 @@ function voteAt(g, ctx) {
   }
   const best = Math.max(0, ...per.values());
   ctx.votes = { counts, top: best ? [...per].filter(([, v]) => v === best).map(([o]) => o) : [], byVoter };
+  // T344: "Whenever players finish voting" (701.38: Erestor of the Council, Model of Unity, Grudge Keeper; cards.js votes_finished):
+  // every seat hears it once the vote is done, with who voted for what (a choice round, "each opponent chooses", is no vote)
+  if (!V.round && byVoter.length && g.table) for (const h of g.table.games) if (h && !h.eliminated && !h.over) h.emit('votes_finished', { controller: 'you', votes: ctx.votes });
 }
 function run(g, list, ctx) {
   voteAt(g, ctx);

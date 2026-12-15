@@ -109,6 +109,8 @@ function read(e, a, def, where) {
     else if (/\beach (?:player|opponent) who doesn'?t loses\b/.test(w) && /\beach (player|opponent) may sacrifice an? [a-z ]+?(?: of their choice)?\. each \1 who doesn'?t loses\b/.test(lc(at))) rd.oppIf = { didntSac: true };
     else if ((m = /\beach opponent who has (one|two|three|four|five|six|seven|eight|nine|ten|\d+) or more poison counters\b/.exec(w))) rd.oppIf = { poisonMin: numOf(m[1]) };
     else if ((m = /\beach opponent who doesn'?t control an? ([a-z]+)\b/.exec(w)) && !/\b(?:card|permanent)$/.test(m[1])) rd.oppIf = { notControls: m[1] };
+    // T344: "each opponent who voted for a choice you didn't vote for loses 2 life" (Grudge Keeper, after a vote: read/vote.js)
+    else if (/\beach opponent who voted for a choice you (?:didn'?t vote|voted) for loses\b/.test(w)) rd.oppIf = { voted: require('./vote').votedWords(w) };
     if (rd.oppIf) { rd.condRead = true; return rd; }   // the effect's own condition is this one (lifeOp judges it per player)
   }
   // "each opponent who doesn't loses 2 life", "the attacking player loses 1 life", "high bidder", "they each"

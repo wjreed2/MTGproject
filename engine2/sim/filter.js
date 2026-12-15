@@ -1377,6 +1377,10 @@ function quantity0(g, n, ctx, dflt) {
     // T133: "+1/+0 for each experience counter you have" (Minthara) filed as a count whose only words are the player's counters
     // (F.matches had no reading: a gap and 0): the player's own counters, as the "for each" wording above reads them
     { const pc = Object.keys(of).length === 1 && /^(experience|energy) counters? you have$/.exec(String(of.text || '').trim()); if (pc) return ((g.you.pcounters || {})[pc[1]]) || 0; }
+    // T344: "X, where X is the number of opponents who voted for a choice you didn't vote for" (Erestor of the Council): in the vote
+    // just finished (its votes_finished event, or this ability's own vote); no vote: not known
+    { const RV = require('./read/vote'), vw = Object.keys(of).length === 1 && /^opponents who voted for a choice you (?:didn'?t vote|voted) for$/i.test(String(of.text || '').trim()) && RV.votedWords(of.text);
+      if (vw) { const V = ctx && ((ctx.evt && ctx.evt.votes) || ctx.votes); if (!V) return null; return (g.livingOpps ? g.livingOpps() : []).filter(p => p.game && RV.votedWith(V, g, p.game, vw === 'same')).length; } }
     // "…for each card in target opponent's hand" (Jeska's Will): the hand of the player chosen as its target (effects
     // handCountKey); none chosen, or no longer a legal target, counts nothing.
     // T6: "the damage dealt to target opponent this turn" (Knollspine Dragon): that player's (Game#damageOpp hurtN), chosen as a target

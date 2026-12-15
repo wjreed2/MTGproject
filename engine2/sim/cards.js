@@ -956,6 +956,10 @@ function finishDef(def) {
     // T149: "Whenever one or more <type> cards leave your graveyard ..." filed as ltb (Thran Vigil, Dredger's Insight): a card
     // leaving a graveyard is the leaves_graveyard event (read/trigger_leaves_graveyard.js), not a permanent leaving the battlefield
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'ltb' && /^whenever (?:one or more|an?) [a-z/ ]*cards? leaves? (?:your|an opponent's) graveyard\b/i.test(String(a.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { event: 'leaves_graveyard', subject: null });
+    // T344: "Whenever players finish voting, …" (701.38; Erestor of the Council, Model of Unity, Grudge Keeper) filed with no trigger:
+    // the votes_finished event every seat hears when a vote ends (effects.js voteAt)
+    // (Grudge Keeper, Model of Unity: filed as gains_ability_word_bonus)
+    if (a.kind === 'triggered' && (!a.trigger || a.trigger.event === 'gains_ability_word_bonus') && /^whenever players finish voting, /i.test(String(a.text || '').trim())) a.trigger = { event: 'votes_finished', controller_scope: 'any', condition: null };
     // T29: "Whenever you activate an ability, if it isn't a mana ability, …" / "Whenever an ability of equipped creature is
     // activated, …" filed as a static (Rings of Brighthearth, Illusionist's Bracers, Battlemage's Bracers): an activates_ability
     // trigger (read/trigger_activates_ability.js), not a static (a static never does it; it only recorded a gap when tried)

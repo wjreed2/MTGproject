@@ -90,4 +90,15 @@ function extraOf(def) {
   if (/\bwhile voting, you get an additional vote\b/.test(t)) return { n: 1, may: false };
   return null;
 }
-module.exports = { of, extraOf, parse, VOTE, CHOICE };
+/**
+ * T344: "each opponent who voted for a choice you voted for" / "… a choice you didn't vote for" (Erestor of the Council, Model of
+ * Unity, Grudge Keeper): does the player `them` have a vote that `you` also cast (same) / a vote `you` did not cast (diff), in a
+ * finished vote's byVoter (effects.js voteAt). A player with several votes can be both (701.38d).
+ */
+function votedWith(votes, you, them, same) {
+  const by = (votes && votes.byVoter) || [], mine = by.filter(x => x.voter === you).map(x => x.vote), theirs = by.filter(x => x.voter === them).map(x => x.vote);
+  return same ? theirs.some(v => mine.includes(v)) : theirs.some(v => !mine.includes(v));
+}
+/** The words "(opponents|opponent) who voted for a choice you (didn't )?vote(d)? for": 'same' | 'diff' | null. */
+function votedWords(s) { const m = /\bopponents? who voted for a choice you (didn'?t vote|voted) for\b/.exec(String(s || '').toLowerCase()); return m ? (m[1] === 'voted' ? 'same' : 'diff') : null; }
+module.exports = { of, extraOf, parse, VOTE, CHOICE, votedWith, votedWords };
