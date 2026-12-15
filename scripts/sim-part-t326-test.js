@@ -3117,5 +3117,32 @@ row("person: declines (may: no): op's Hill Giant stays in op's hand", () => {
   check("Hill Giant in op's hand, never on my battlefield", hgc.zone === 'hand' && !g.bf.some(o => o.def.name === 'Hill Giant'), [hgc.zone, H.asked]);
 });
 
+console.log('Balance: each player keeps as many lands as the player with the fewest, then cards in hand, then creatures, the same way');
+row('me 5 lands / 1 creature / 2 cards; op 2 lands / 3 creatures / 0 cards; op2 4 lands / 2 creatures / 1 card: all end at 2 lands, 0 cards, 1 creature', () => {
+  const H = mk({ me: ['Balance', 'Gray Ogre', 'Hill Giant', 'Lightning Bolt', 'Forest'], op: ['Gray Ogre', 'Hill Giant', 'Craw Wurm', 'Forest'], op2: ['Gray Ogre', 'Hill Giant', 'Lightning Bolt', 'Forest'] }, { ai: true, cards });
+  const [g, og, o2] = ['me', 'op', 'op2'].map(H.G);
+  const setLands = (h, n) => { for (const x of h.bf.filter(o => o.def.isLand).slice()) h.move(x, 'library'); for (let i = 0; i < n; i++) { const l = h.you.library.find(o => o.def.name === 'Forest'); h.move(l, 'battlefield'); } };
+  const toBf = (h, names) => { for (const n of names) h.move(h.you.library.find(o => o.def.name === n), 'battlefield'); };
+  const toHand = (h, names) => { for (const c of h.you.hand.slice()) h.move(c, 'library'); for (const n of names) h.move(h.you.library.find(o => o.def.name === n), 'hand'); };
+  setLands(g, 5); setLands(og, 2); setLands(o2, 4);
+  toBf(g, ['Gray Ogre']); toBf(og, ['Gray Ogre', 'Hill Giant', 'Craw Wurm']); toBf(o2, ['Gray Ogre', 'Hill Giant']);
+  toHand(g, ['Hill Giant', 'Lightning Bolt']); toHand(og, []); toHand(o2, ['Lightning Bolt']); H.settle();
+  H.cast('me:Balance', { pool: 'W' });
+  const lands = h => h.bf.filter(o => o.def.isLand).length, crs = h => h.bf.filter(o => o.def.isCreature).length;
+  check('lands 2 / 2 / 2', [g, og, o2].every(h => lands(h) === 2), [g, og, o2].map(lands));
+  check('hands 0 / 0 / 0', [g, og, o2].every(h => h.you.hand.length === 0), [g, og, o2].map(h => h.you.hand.length));
+  check('creatures 1 / 1 / 1', [g, og, o2].every(h => crs(h) === 1), [g, og, o2].map(crs));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log('Magus of the Balance: {4}{W}, {T}, sacrifice it: the same as Balance');
+row('Magus sacrificed for the cost: me then has 0 creatures, so every other creature goes', () => {
+  const H = mk({ me: ['Magus of the Balance', 'Forest'], op: ['Gray Ogre', 'Hill Giant', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); const mg = H.put('me:Magus of the Balance'); mg.sick = false;
+  for (const n of ['Gray Ogre', 'Hill Giant']) og.move(og.you.library.find(o => o.def.name === n), 'battlefield'); H.settle();
+  H.activate('me:Magus of the Balance', 0, { pool: 'WWWWW' });
+  check("op's creatures sacrificed (fewest is me with 0)", og.bf.filter(o => o.def.isCreature).length === 0, og.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

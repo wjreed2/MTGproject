@@ -15,7 +15,8 @@
 //            'all'        a player sacrifices every permanent of a kind ("sacrifice all lands you control")
 //            'each_ctl'   "Each blocking creature is sacrificed by its controller": every permanent that fits, by whoever controls it
 //            'rest'       "… chooses …, then sacrifices the rest": `keep` says what each chooser keeps (kinds: one of each kind;
-//                         n/upTo: N of the kind; power: total power N or less; vowed: the vow counter's creature)
+//                         n/upTo: N of the kind; power: total power N or less; vowed: the vow counter's creature;
+//                         fewest: as many as the player with the fewest of the kind, T326 Balance)
 //            'braids'     Braids, Arisen Nightmare's whole ability (effects.js braidsEnd)
 //            'by'         another part's code does it (`by`: the keyword whose reminder text this is)
 //            'unread'     not understood: the handler records a gap and does nothing
@@ -165,6 +166,14 @@ function classify(e, rd, w0, at, def, a) {
   // a replacement's "instead" (rules.js) is not a sacrifice that runs
   if (a && a.kind === 'replacement') return unread('replacement: ' + (w || at));
 
+  // T326: Balance / Magus of the Balance: "Each player chooses a number of lands they control equal to the number of lands
+  // controlled by the player who controls the fewest, then sacrifices the rest. Players discard cards and sacrifice creatures the
+  // same way.": each keeps as many as the player with the fewest has (keep.fewest, counted before anyone sacrifices); the lands
+  // first, the creatures after the discard (read/discard.js keep 'fewest')
+  if (/\beach player chooses a number of lands they control equal to the number of lands controlled by the player who controls the fewest, then sacrifices the rest\b/.test(at)) {
+    if (/^each player chooses a number of lands they control (?:equal to the number of lands controlled by the player who controls the fewest, then|and) sacrifices the rest\.?$/.test(w)) return set('rest', { who: 'each_player', keep: { fewest: true }, f: { types: ['land'] } });
+    if (/^players (?:discard cards and )?sacrifice creatures the same way\.?$|^players sacrifice creatures and discard cards the same way\.?$/.test(w)) return set('rest', { who: 'each_player', keep: { fewest: true }, f: { types: ['creature'] } });
+  }
   // T179: "Each player sacrifices all other nonland permanents they control" / "Each player sacrifices all creatures they control
   // not chosen this way" after a "For each player, (you) choose ..." in the same ability (read/choose.js form 'spared'): the
   // choice is the keep (effects.js ctx.spared)

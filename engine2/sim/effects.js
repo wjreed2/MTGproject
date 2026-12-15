@@ -3436,8 +3436,10 @@ const OPS = {
       else { const h = ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp.game : oppsFor(g, side(e, ctx, 'opp1')).map(p => p.game)[0]; seats = h ? [h] : []; }
       if (rd.keep.vowed && !ctx.vowed) return false;
       const plans = [];
+      const poolOf = h => h.bf.filter(o => F.matches(h, Object.assign({}, rd.f, { controller: null }), o, ctx.src));
+      const fewestN = rd.keep.fewest ? Math.min(...seats.map(h => poolOf(h).length)) : null;   // T326 (Balance): counted before anyone sacrifices
       for (const h of seats) {
-        const pool = h.bf.filter(o => F.matches(h, Object.assign({}, rd.f, { controller: null }), o, ctx.src));
+        const pool = poolOf(h);
         let keep = [];
         if (rd.keep.vowed) keep = pool.filter(o => ctx.vowed.includes(o));
         else if (rd.keep.power != null) {
@@ -3451,7 +3453,7 @@ const OPS = {
           const ranked = h.pilot.chooseSacrifice(h, pool, pool.length).slice().reverse();   // most valuable first
           for (const k of rd.keep.kinds) { const o = (h.isHuman && h.pilot.chooseKeepN ? h.pilot.chooseKeepN(h, pool.filter(x => !keep.includes(x) && (k === 'creature' ? h.isCreature(x) : x.def.types.has(k))), 1, ctx.src, { verb: 'sacrificed', kind: k }) || [] : ranked.filter(x => !keep.includes(x) && (k === 'creature' ? h.isCreature(x) : x.def.types.has(k))))[0]; if (o) keep.push(o); }
         } else {
-          const k = rd.keep.n;
+          const k = rd.keep.fewest ? fewestN : rd.keep.n;
           keep = pool.length <= k && !rd.keep.upTo ? pool.slice() : h.pilot.chooseKeepN ? h.pilot.chooseKeepN(h, pool, k, ctx.src, { upTo: rd.keep.upTo, verb: 'sacrificed' }) : pool.slice(0, k);
           keep = (keep || []).filter(o => pool.includes(o)).slice(0, k);
         }
