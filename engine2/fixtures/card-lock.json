@@ -280,10 +280,6 @@
      "the deck check never saw this work: If you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether to flip again.",
      "the engine can't yet do: Flip a coin. If you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether to flip again. If you lose the flip, you lose 1 life and that opponent gains 1 life, and that player decides whether to flip again. Double the life stakes with each flip."
     ],
-    "Goblin Traprunner": [
-     "the deck check never saw this work: For each flip you win, create a 1/1 red Goblin creature token that's tapped and attacking.",
-     "the engine can't yet do: For each flip you win, create a 1/1 red Goblin creature token that's tapped and attacking."
-    ],
     "Increasing Vengeance": [
      "the deck check never saw this work: Copy target instant or sorcery spell you control.",
      "the deck check never saw this work: If this spell was cast from a graveyard, copy that spell twice instead.",
