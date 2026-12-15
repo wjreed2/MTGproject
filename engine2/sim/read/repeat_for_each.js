@@ -304,6 +304,10 @@ function readWords(s, e, a, kind, def) {
       for (const x of sub) { try { Object.defineProperty(x, 'rdBy', { value: 'repeat_for_each', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:repeat_for_each', form: 'by', by: 'repeat_for_each' }, enumerable: false, configurable: true, writable: true }); } catch (_) {} }
       return { form: 'removed_ctl_reveal', rest: /^shuffles/.test(rm[1]) ? 'shuffle' : 'bottom' }; } }
   if (/^for each (?:creature|permanent) (?:exiled|destroyed|put into a graveyard|that died) this way, its controller creates\b/.test(s) && sub0 && sub0.op === 'create_token') return { form: 'removed_ctl_token' };
+  // T326 (From the Ashes): "For each land destroyed this way, its controller may search their library for a basic land card and put it
+  // onto the battlefield. Then each player who searched their library this way shuffles": one search per land, by the player who
+  // controlled it (ctx.removedAll), each its own "may" (effects.js runList; the search shuffles that library)
+  if (/^for each land destroyed this way, its controller may search their library for a basic land card and put it onto the battlefield(?:\. then each player who searched their library this way shuffles)?$/.test(s) && sub0 && sub0.op === 'search_library') return { form: 'removed_ctl_search' };
   // "Destroy all creatures target player controls. For each creature that died this way, that player creates two 1/1 …"
   // (Mogg Infestation): only the creatures that went to a graveyard count (700.4: died; a regenerated or indestructible one
   // did not, nor one a replacement exiled); each was that player's, so each controller makes the sub's number of tokens

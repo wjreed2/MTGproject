@@ -13891,6 +13891,18 @@ function runList0(g, list, ctx) {
       ctx.prevDid = didAll; any = any || didAll; continue;
     }
     // "For each creature exiled this way, its controller creates a 2/2 Boar" (Curse of the Swine).
+    // T326 (read/repeat_for_each.js removed_ctl_search, From the Ashes): one search for each land the step before destroyed, by its
+    // controller then (a basic land onto the battlefield; "may": each chooses), in turn order (APNAP, 101.4)
+    if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'removed_ctl_search') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const gone = (ctx.removedAll || []).filter(o => o && o.def && o.def.isLand && o.zone !== 'battlefield');
+      const ctls = (ctx.removedCtls && ctx.removedCtls.length === (ctx.removedAll || []).length) ? (ctx.removedAll || []).map((o, i) => [o, ctx.removedCtls[i]]).filter(([o]) => gone.includes(o)).map(([, h]) => h) : gone.map(o => o.home || g);
+      const order = (g.table ? [g].concat(g.livingOpps().map(p => p.game)) : [g]);
+      const S = { op: 'search_library', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you', object: { types: ['land'], supertypes: ['basic'], zone: 'library' } }, text: 'You may search your library for a basic land card, put it onto the battlefield, then shuffle.' };
+      let did = false;
+      for (const h of order) for (const x of ctls.filter(c => c === h)) { void x; if (!h.eliminated && OPS.search_library(h, Object.assign({}, S), { src: ctx.src, quiet: true, abilityText: S.text })) did = true; }
+      ctx.prevDid = did; any = any || did; continue;
+    }
     if (e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'removed_ctl_token') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const made = new Map();

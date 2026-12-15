@@ -2298,5 +2298,19 @@ row(`op's Colossal Dreadmaw survives the fight: no monarch even with my commande
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("From the Ashes: destroy all nonbasic lands; for each land destroyed this way, its controller may search for a basic land onto the battlefield");
+for (const ai of [true, false]) row(`me 1, op 2, op2 1 nonbasic lands: all destroyed; ${ai ? 'each fetches that many basics' : 'I decline mine, op 2 and op2 1 basics'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['From the Ashes', 'Command Tower'], op: ['Command Tower', 'Exotic Orchard'], op2: ['Command Tower'] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const nb = [H.put('me:Command Tower'), H.put('op:Command Tower'), H.put('op:Exotic Orchard'), H.put('op2:Command Tower')]; H.settle();
+  if (!ai) H.ans.may = false;
+  const basics = h => h.bf.filter(x => x.def.isLand && /^(Forest|Plains|Island|Swamp|Mountain)$/.test(x.def.name)).length, b0 = [g, o, o2].map(basics);
+  H.cast('me:From the Ashes', { pool: ['R', 'C', 'C', 'C'] });
+  check('every nonbasic land destroyed', nb.every(x => x.zone === 'graveyard'), nb.map(x => x.zone));
+  const got = [g, o, o2].map((h, i) => basics(h) - b0[i]);
+  check(`basics fetched ${ai ? '1, 2, 1' : '0, 2, 1'}`, JSON.stringify(got) === (ai ? '[1,2,1]' : '[0,2,1]'), [got, H.log(/search/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
