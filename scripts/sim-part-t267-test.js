@@ -78,7 +78,7 @@ console.log('the lock: amounts the engine cannot count are words:quantity');
 // wording still unread, and the two old examples are checked verified and played below)
 check('Centaur of Attention: static pump with a formula', qGaps('Centaur of Attention').some(u => /^static pump with a formula: /.test(u.reason)), qGaps('Centaur of Attention'));
 for (const n of ['Coat of Arms', 'Maraxus of Keld']) check(`${n}: read now (T274), no words:quantity`, !qGaps(n).length, qGaps(n));
-check('Candlekeep Inspiration: its set_pt words', qGaps('Candlekeep Inspiration').some(u => /^set_pt: amount not read: /.test(u.reason)), qGaps('Candlekeep Inspiration'));
+check('Candlekeep Inspiration: read now (T326 amount.js ownExGy; played in scripts/sim-part-t326-test.js), no words:quantity', !qGaps('Candlekeep Inspiration').length, qGaps('Candlekeep Inspiration'));
 console.log('the lock: amounts play answers are not flagged');
 for (const n of ['Toxic Deluge', 'Frost Giant', 'Drogskol Reinforcements', 'Strength-Testing Hammer', 'Ebony Fly']) check(`${n}: no words:quantity`, !qGaps(n).length, qGaps(n));
 // Centaur of Attention really does nothing in play (the flag is not a false alarm)
