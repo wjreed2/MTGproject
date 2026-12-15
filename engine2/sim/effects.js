@@ -5681,7 +5681,7 @@ const OPS = {
       return true;
     };
     // The wearer: the card with the ability, or the Equipment / Aura an earlier effect made or put (or the trigger's object).
-    const wearer = () => rd.wearer === 'evt' ? (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null) : rd.asAura ? ctx.src : (rd.wearer === 'made' || (ctx.src && !wearable(ctx.src) && rd.form !== 'self_host'))
+    const wearer = () => rd.wearer === 'picked' ? [...(ctx.picked || new Map()).values()].flat().find(o => wearable(o) && (o.home || g) === g) || null : rd.wearer === 'evt' ? (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null) : rd.asAura ? ctx.src : (rd.wearer === 'made' || (ctx.src && !wearable(ctx.src) && rd.form !== 'self_host'))
       ? (ctx.last || []).find(wearable) || (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null)
       : ctx.src;
     if (rd.form === 'equip') {
@@ -5799,7 +5799,7 @@ const OPS = {
       }
       const kindOk = o => rd.wKinds.some(k => (k === 'equipment' ? o.def.isEquipment : o.def.isAura));
       const can = w => (host.you ? !!w.def.isAura && enchantsPlayerDef(w.def) && w.enchantsPlayer !== host && (!enchantsOppDef(w.def) || host !== g) : w.attachedTo !== host && fits(w, host));
-      const cands = g.bf.filter(o => o.zone === 'battlefield' && o !== host && kindOk(o) && can(o));
+      const cands = (rd.wAny ? g.bf.concat(g.foreignBf()) : g.bf).filter(o => o.zone === 'battlefield' && o !== host && kindOk(o) && can(o));   // (T314 wAny: every seat's, control unchanged)
       if (!cands.length) return false;
       const ws = rd.all ? cands : g.pilot.chooseWearers(g, cands, Infinity, { src: ctx.src, min: 0, anyNumber: true, host }) || [];   // T220 "attach all …" (Balan): no choice
       let any = false;
@@ -5884,9 +5884,9 @@ const OPS = {
     if (rd.form === 'made_to_yours') {
       // T11: "attach it to a creature you control": chosen as it resolves, not targeted
       if (ctx.announcing) return false;
-      const w = (ctx.last || []).find(wearable);
+      const w = rd.wearer === 'self' ? ctx.src : (ctx.last || []).find(wearable);
       if (!w || w.zone !== 'battlefield') return false;
-      const cands = g.bf.filter(o => o !== w && !o.phasedOut && g.isCreature(o) && !g.isForeign(o) && fits(w, o));
+      const cands = g.bf.filter(o => o !== w && o !== w.attachedTo && !o.phasedOut && g.isCreature(o) && !g.isForeign(o) && fits(w, o));
       if (!cands.length) return false;
       if (rd.may && ctx.mayYesFor !== e && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to a creature you control`)) return false;
       const host = (g.pilot.chooseCreatures(g, cands, 1, 'attach', ctx) || []).find(o => cands.includes(o)) || cands[0];
