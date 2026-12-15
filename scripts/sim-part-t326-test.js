@@ -4941,5 +4941,16 @@ for (const kw of [[], ['{G}'], ['{G}', '{W}']]) {
   });
 }
 
+console.log('Bring to Light: "Search your library for a creature, instant, or sorcery card with mana value less than or equal to the number of colors of mana spent to cast this spell, exile that card, then shuffle. You may cast that card without paying its mana cost."');
+for (const [pool, want] of [['GUCCC', null], ['GUBCC', 'Gray Ogre']]) {
+  row(`paid with ${pool} (${new Set(pool.replace(/C/g, '')).size} colours): ${want || 'nothing'} found and cast free; never Serra Angel (5)`, () => {
+    const H = mk({ me: ['Bring to Light', 'Gray Ogre', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.settle(); H.cast('me:Bring to Light', { pool: pool.split('') }); H.settle();
+    const bf = g.bf.map(o => o.def.name);
+    check(want ? want + ' on the battlefield' : 'nothing found', want ? bf.join() === want : !bf.length && H.log(/finds nothing/, 3).length === 1, [bf, H.log(/search|cast/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
