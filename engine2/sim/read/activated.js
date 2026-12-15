@@ -20,6 +20,9 @@
  *              exile_card { zone, f }                 "Exile a creature card from your graveyard / a nonland card from your hand"
  *              gy_top { kind }                        (P11c) "Exile the top [creature] card of your graveyard"
  *              exile_top { n }                        "Exile the top card of your library"
+ *              gy_mv_x { kind }                       "Exile an artifact card with mana value X from your graveyard" (T324)
+ *              gy_exile_single { n, kind }            "Exile two creature cards from a single graveyard" (T324)
+ *              exiled_to_gy { kind }                  "Put a creature card exiled with this permanent into its owner's graveyard" (T324)
  *              mill { n }                             "Mill a card"
  *              energy { n }                           "Pay {E}{E}"
  *              life { n } | life_identity             "Pay 2 life" written in the words; War Room's identity count
@@ -35,6 +38,7 @@
  *   rd.aimAttacking { own }                 the ability's one target is an attacking creature (needs one now, 601.2c)
  *   rd.cut { n, each, cond, colours }       "This ability costs {1} less to activate for each …" / "… if …"
  *          { power }                         "… costs {X} less to activate, where X is this creature's power" (T42)
+ *          { selfCtr }                       "… for each pressure counter on this artifact" (T324): counters on the permanent itself
  *   rd.elsewhere 'crew' | 'face_up' | 'level' | 'loyalty' | 'hand' | 'graveyard' | 'ninjutsu' | 'equip'
  *               an ability the engine runs through its own keyword path (not through Game#activatable)
  *   rd.unread   the words not understood (the ability can't be activated; the lock keeps the card unverified)
@@ -89,6 +93,9 @@ function costPart(p, selfName) {
   let m;
   if (!s) return { k: 'none' };
   if (s === 'craft') return { k: 'none' };
+  // T324: the ability's own cost cut filed as a cost ("This ability costs {1} less to activate for each pressure counter on this
+  // artifact": Exploding Barrel): read from the printed line as rd.cut (cutOf), nothing to pay
+  if (/^this ability costs \{\d+\} less to activate\b/.test(s) && cutOf(s)) return { k: 'none' };
   // T15: an X paid in energy, life or cards ("Pay X {E}": Chthonian Nightmare, HELIOS One; "Pay X life" beside {X}: Krumar
   // Initiate; "Discard X cards": Gix): X chosen as the cost is paid (602.2b), the effect reads it (ctx.x)
   if (/^pay x \{e\}$/.test(s)) return { k: 'energy_x' };
@@ -145,9 +152,18 @@ function costPart(p, selfName) {
     if (!words.every(w => w === 'nonland' || TYPES.includes(w) || /^[a-z]+$/.test(w))) return null;
     return { k: 'exile_card', zone: m[2], words };
   }
+  // T324: "Exile an artifact card with mana value X from your graveyard" (Osgir, the Reconstructor): X is that card's mana value
+  // (with {X} in the mana cost the same X); "the exiled card" is that card (ctx.exiledWay)
+  if ((m = /^exile an? (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) )?card with mana value x from your graveyard$/.exec(s))) return { k: 'gy_mv_x', kind: m[1] || '' };
+  // T324: "Exile two creature cards from a single graveyard" (Night Soil): n cards of that kind, all from one player's graveyard
+  if ((m = new RegExp('^exile ' + N + ' (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) )?cards? from a single graveyard$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'gy_exile_single', n, kind: m[2] || '' }; }
+  // T324: "Put a creature card exiled with this permanent into its owner's graveyard" (Shelob, Dread Weaver): a card this permanent
+  // exiled (607.2a), moved to its owner's graveyard as the cost is paid
+  if ((m = /^put an? (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) )?card exiled with this (?:permanent|creature|artifact|enchantment) into its owner'?s graveyard$/.exec(s))) return { k: 'exiled_to_gy', kind: m[1] || '' };
   if ((m = new RegExp('^exile the top ' + '(?:' + N + ' )?cards? of your library$').exec(s))) { const n = m[1] ? num(m[1]) : 1; if (!n || n === 'x') return null; return { k: 'exile_top', n }; }
   if ((m = new RegExp('^mill ' + N + ' cards?$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'mill', n }; }
-  if ((m = /^pay ((?:\{e\})+)$/.exec(s))) return { k: 'energy', n: m[1].length / 3 };
+  // T324: the data may drop the word "pay" ("Pay {E}{E}{E}{E}" filed as "{E}{E}{E}{E}": Scurry of Gremlins)
+  if ((m = /^(?:pay )?((?:\{e\})+)$/.exec(s))) return { k: 'energy', n: m[1].length / 3 };
   // (P11b) "Pay six {E}" / "Pay eight {E}" (Aetherworks Marvel, Aethersquall Ancient): energy, written with a number
   if ((m = new RegExp('^pay ' + N + ' \\{e\\}$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'energy', n }; }
   // (P11b) "Pay half your life, rounded up" (Murderous Betrayal, Lurking Evil): half the life total as the cost is paid (119.4)
@@ -284,6 +300,11 @@ function counterCost(spec, selfName) {
   }
   { const two = /^an? (\+1\/\+1|-1\/-1|[a-z]+) counter or an? (\+1\/\+1|-1\/-1|[a-z]+) counter$/.exec(s); if (two) return { n: 1, kind: 'any', kinds: [two[1], two[2]] }; }
   if ((m = /^any number of (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { any: true, kind: m[1], n: 0 };
+  // T324: "Remove one or more +1/+1 counters from among creatures you control" (Ooze Flux): how many is chosen as it is paid, at
+  // least one (602.2b); only with a "from" (the effect reads the number removed, ctx.removedCounters)
+  if ((m = /^one or more (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { oneOrMore: true, kind: m[1], n: 1 };
+  // T324: "Remove X counters from an artifact or creature you control" (Moxite Refinery): X counters of any kinds
+  if (s === 'x counters') return { x: true, kind: 'any', n: 0 };
   if ((m = /^x (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { x: true, kind: m[1], n: 0 };
   if ((m = /^all (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { all: true, kind: m[1], n: 0 };
   m = new RegExp('^(?:' + N + ' )?(?:(\\+1\\/\\+1|-1\\/-1|[a-z]+) )?counters?$').exec(s) || new RegExp('^(?:' + N + ' )?(\\+1\\/\\+1|-1\\/-1|[a-z]+)$').exec(s);
@@ -316,6 +337,8 @@ function cutOf(line) {
     // data's amount for the channel lands counts every creature).
     // "for each rad counter you have" (Mariposa Military Base): the player's own counters.
     { const pc = /^(\w+) counters? you have$/.exec(each); if (pc) return { n: +m[1], each, pc: pc[1] }; }
+    // T324: "for each pressure counter on this artifact" (Exploding Barrel): the counters of that kind on the permanent itself
+    { const sc = /^(\+1\/\+1|-1\/-1|[a-z]+) counter on (?:this (?:artifact|creature|enchantment|land|permanent)|it)$/.exec(each); if (sc) return { n: +m[1], each, selfCtr: sc[1] }; }
     const own = /^(other )?(.+?) you control$/.exec(each), f = own ? filterWords(own[2]) : null;
     return { n: +m[1], each, f: f && !f.kw ? f : null, other: !!(own && own[1]) };
   }
@@ -424,7 +447,9 @@ function readWith(a, line, selfName) {
     const wm = /(?:^|,\s*)remove ((?:x|any number of|all|an?|one|two|three|four|five|six|seven|eight|nine|ten) (\S+) counters? from (?:it|this [a-z]+|~))(?=,|$)/.exec(head);
     if (wm && wm[2] === kd) rcSpec = wm[1];
   }
-  if (c.remove_counter && !rd.counter) { rd.counter = counterCost(rcSpec, selfName); if (rd.counter.unread) bad.push(rd.counter.unread); }
+  // T324: "Pay X {E}" filed as remove_counter "X energy" (Sphinx of the Revelation): the energy_x piece (X chosen as it is paid)
+  if (c.remove_counter && !rd.counter && /^x (?:\{e\}|energy(?: counters?)?)$/i.test(String(c.remove_counter).trim()) && !rd.parts.some(p => p.k === 'energy_x')) rd.parts.push({ k: 'energy_x', fromRc: true });
+  else if (c.remove_counter && !rd.counter) { rd.counter = counterCost(rcSpec, selfName); if (rd.counter.unread) bad.push(rd.counter.unread); }
   // "Sacrifice three artifact tokens with different names" (Transmutation Font) is in the sacrifice's own text.
   { const dn = c.sacrifice && /^(two|three|four|five) (artifact |creature )?tokens with different names$/i.exec(String(c.sacrifice.text || '').trim());
     if (dn) rd.parts.push({ k: 'sac_distinct', n: num(dn[1]), type: dn[2] ? dn[2].trim().toLowerCase() : null });
@@ -468,6 +493,7 @@ function readWith(a, line, selfName) {
   // (equip's qualifier: read/keyword.js rdKw.equip; a flavor word before a keyword ability, 207.2d: "Murasame — Equip {5}")
   const kwText = text.trim().replace(/^[A-Z][^—.]{0,40} — (?=(?:equip|reconfigure|level up|craft with|station)\b)/i, '');
   { const tm = /\btarget attacking creature( you control)?\b/i.exec(text); if (tm) rd.aimAttacking = { own: !!tm[1] }; }
+  if (rd.counter && rd.counter.oneOrMore && !rd.counter.from) bad.push('remove one or more counters from this permanent');   // T324: read only from other permanents
   const tm = timing(line, a.activation_limit);
   rd.t = tm.t;
   if (tm.unread) bad.push(tm.unread);
@@ -511,7 +537,7 @@ function parse(def) {
     const rd = read(a, def);
     // "This ability costs {1} less to activate for each …": the amount is the card data's own cost_reduction effect (in the
     // ability's effects or a static of its line); none found, the cut is not read.
-    if (rd.cut && (rd.cut.each || rd.cut.cond) && !rd.cut.eff && !rd.cut.f && !rd.cut.pc) {
+    if (rd.cut && (rd.cut.each || rd.cut.cond) && !rd.cut.eff && !rd.cut.f && !rd.cut.pc && !rd.cut.selfCtr) {
       const own = (a.effects || []).find(e => e && e.op === 'cost_reduction');
       const st = own || all.filter(x => x && x !== a && x.kind !== 'activated').flatMap(x => x.effects || []).find(e => e && e.op === 'cost_reduction' && /^this ability costs/i.test(String(e.text || '')) && String(e.text || '').toLowerCase().includes((rd.cut.each || rd.cut.cond).slice(0, 20)));
       if (st) rd.cut.eff = st;
