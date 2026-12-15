@@ -5113,5 +5113,28 @@ row('Stern Scolding: counters a creature spell with power or toughness 2 or less
   }
 });
 
+row("Besmirch: take op's tapped Hill Giant, untap and goad it: it attacks on my turn (goaded by me, its controller, 701.15b), goes back goaded, and attacks op2 (not me) on op's turn", () => {
+  const H = mk({ me: ['Besmirch'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('op:Hill Giant').tapped = true; H.settle();
+  H.turn('me', { main1: () => H.cast('me:Besmirch', { aim: 'op:Hill Giant', keepTurn: true }) });
+  check('it attacked op on my turn', H.life() === 'me=40 op=37 op2=40', [H.life(), H.log(/attack|untap|goad/i, 5)]);
+  check('back with op, still goaded by me', H.G('op').bf.some(o => o.def.name === 'Hill Giant' && o.goad && o.goad.by === H.G('me')), H.bf('op'));
+  H.turn('op', {});
+  check("on op's turn it attacked op2, not me", H.life() === 'me=40 op=37 op2=37', [H.life(), H.log(/attack/i, 3)]);
+  H.turn('op2', {}); H.turn('me', {});
+  check('the goad ended at my next turn', H.G('op').bf.every(o => !o.goad));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const thr of [false, true]) row("Kamahl's Sledge at op's Serra Angel, " + (thr ? 'threshold: 4 to it and 4 to op (instead)' : 'no threshold: 4 to it, none to op'), () => {
+  const H = mk({ me: ["Kamahl's Sledge"].concat(thr ? Array(7).fill('Forest') : []), op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  H.put('op:Serra Angel'); H.settle();
+  if (thr) { const g = H.G('me'); for (const o of g.you.library.filter(o => o.def.name === 'Forest').slice(0, 7)) { g.you.library.splice(g.you.library.indexOf(o), 1); o.zone = 'graveyard'; g.you.graveyard.push(o); } }
+  H.cast("me:Kamahl's Sledge", { aim: 'op:Serra Angel' }); H.settle();
+  check('Serra Angel dies', H.bf('op').length === 0, H.bf('op'));
+  check('the creature is dealt damage once', H.log(/4 damage to op's Serra Angel/).length === 1, H.log(/damage/, 4));
+  check(thr ? 'op lost 4' : 'op lost none', H.life() === (thr ? 'me=40 op=36 op2=40' : 'me=40 op=40 op2=40'), H.life());
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -100,6 +100,8 @@ function classify(e, rd, w0, at, a, def) {
   // T344: "Untap those creatures and they gain haste until end of turn" (Seize the Spotlight): the grant is the data's own
   // grant_keyword beside it (same objects: read/grant_keyword.js lastRef)
   { const gk = / and they gain ([a-z]+(?: and [a-z]+)?) until end of turn$/.exec(w); if (gk && a && gk[1].split(' and ').every(k => (a.effects || []).concat(...(a.effects || []).map(x => (x && x.sub) || [])).some(x => x && x !== e && x.op === 'grant_keyword' && String(x.keyword || '').toLowerCase() === k))) w = w.slice(0, gk.index); }
+  // "Untap and goad that creature" (Besmirch): the goad is the data's own goad effect beside this one; this one is the untap
+  { const ug = /^untap and goad (that creature|it|them|those creatures)$/.exec(w); if (ug && a && (a.effects || []).some(x => x !== e && x.op === 'goad')) w = 'untap ' + ug[1]; }
   if (/ and gain control of (?:them|it) until end of turn$/.test(w) && a && (a.effects || []).some(x => x !== e && x.op === 'gain_control')) w = w.replace(/ and gain control of (?:them|it) until end of turn$/, '');
   // "untap up to X lands, where X is the greatest power among those creatures" (Shriekwood Devourer): X is the effect's own
   // number (e.n, F.quantity), `xQty`
@@ -135,7 +137,8 @@ function classify(e, rd, w0, at, a, def) {
   // anaphors
   { const m = /^(?:you may )?(?:then )?untap (it|that creature|that permanent|that land|those lands|them|those creatures|those permanents|that artifact)$/.exec(w);
     if (m) {
-      const before = at.slice(0, Math.max(0, at.indexOf(m[0].slice(0, 10))));
+      let bi = at.indexOf(m[0].slice(0, 10)); if (bi < 0 && w0) bi = at.indexOf(String(w0).slice(0, 10));   // the effect's own words ("untap and goad that creature")
+      const before = at.slice(0, Math.max(0, bi));
       // "Creatures you control get +1/+1 until end of turn. Untap those creatures." (Jeskai Ascendancy): every one the pump gave
       // (Valley Floodcaller: "Birds, Frogs, Otters, and Rats you control get +1/+1 … Untap them": the pump's own filter)
       { const prev = a && (a.effects || [])[(a.effects || []).indexOf(e) - 1], po = prev && prev.target && prev.target.object;
