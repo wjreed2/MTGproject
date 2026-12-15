@@ -282,6 +282,13 @@ function classify(e, rd, w, at, def, a) {
     } }
   if (/\buntil you exile a nonland card (?:that costs less|with (?:lesser )?mana value)\b/.test(w)) return set('by', { by: /costs less/.test(w) ? 'cascade' : 'discover' });
 
+  // T322 (silent-fault class): "Exile that card [with three time counters on it] [and put the rest on the bottom of your library in
+  // a random order]" right after "reveal cards from the top of your library until you reveal ..." (Sibylline Soothsayer, Creative
+  // Technique): the card the reveal stopped on (ctx.revealHit), never the top card of the library, which is what the 'library'
+  // form below exiled (a land Creative Technique skipped over, the first revealed card for Sibylline Soothsayer)
+  { const L = a ? listOf(a.effects, []) : [], i = L.indexOf(e), pv = i > 0 ? L.slice(0, i).reverse().find(x => x.op !== 'branch') : null;
+    const m = /^exile that card(?: with (?:a|an|one|two|three|four|five|six|\d+) [a-z]+ counters? on it)?( and put the rest on the bottom of your library in a random order)?$/.exec(w);
+    if (m && pv && pv.op === 'reveal' && /\buntil you reveal\b/.test(lc(pv.text)) && !/\buntil you reveal (?:two|three|four|five|x|\d+) /.test(lc(pv.text))) return set('reveal_hit', { restBottom: !!m[1] }); }
   // the top of a library
   if (from === 'library' || /\b(?:the )?top (?:\w+ )?(?:cards?|half) of (?:your|their|his or her|its owner's|that player's|target player's|target opponent's|each player's|each opponent's|an opponent's) library\b|\bcards from the top of (?:your|their|each player's) library\b/.test(w)) {
     let whose = who === 'each_player' || /\beach player'?s library\b|^each player exiles\b/.test(w) ? 'each_player'

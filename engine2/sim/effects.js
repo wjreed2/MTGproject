@@ -8809,6 +8809,21 @@ function exileBy(g, e, ctx, rd) {
       }
       return did > 0;
     }
+    case 'reveal_hit': {
+      // T322 (read/exile.js): the card a reveal-until just stopped on; with restBottom the other revealed cards go to the bottom of
+      // the library in a random order
+      if (ctx.announcing) return false;
+      if (ctx.revealHit === undefined) return skip(g, ctx, 'exile: no card revealed this way');
+      const o = ctx.revealHit, was = (ctx.revealed || []).slice(), lib = g.you.library;
+      let did = false;
+      if (o && o.zone === 'library' && lib.includes(o)) { exileCard(g, o, rd); ctx.last = [o]; ctx.exiled = [o]; ctx.revealHit = null; did = o.zone === 'exile'; g.note(`    exile ${o.def.name}`); }
+      if (rd.restBottom) {
+        const rest = was.filter(x => x !== o && x.zone === 'library' && lib.includes(x));
+        for (const x of rest) lib.splice(lib.indexOf(x), 1);
+        lib.push(...(g.shuffle(rest.slice()) || rest)); ctx.revealed = []; g.dirty();
+      }
+      return did;
+    }
     case 'found': {
       // What the step before found (ctx.last), from the zone it is in now.
       if (ctx.announcing) return false;
@@ -9188,7 +9203,7 @@ function peek(g, e, ctx) {
   const name = cs => cs.map(o => o.def.name).join(', ');
   switch (rd.form) {
     case 'pick_show': {   // T226 (read/reveal.js, Planar Atlas): up to one card of the kind among those looked at, shown
-      const looked = (ctx.revealed || []).filter(o => o.zone === 'library' && g.you.library.includes(o)), cands = looked.filter(o => o.def.types.has(rd.kind));
+      const looked = (ctx.revealed || []).filter(o => o.zone === 'library' && g.you.library.includes(o)), cands = looked.filter(o => (rd.find ? RRV.fits(rd.find, o.def) : o.def.types.has(rd.kind)));
       const pick = cands.length ? (g.pilot.chooseSearch(g, cands, 1, { to: 'reveal', must: 0, src: ctx.src, reveal: true, looked: true }) || []).filter(o => cands.includes(o))[0] : null;
       ctx.revealPick = pick || null;
       if (!pick) return false;
@@ -9225,7 +9240,7 @@ function peek(g, e, ctx) {
     case 'from_hand': {
       const cands = g.you.hand.filter(o => o !== ctx.src && RRV.fits(rd.find, o.def));
       const n = rd.n === 'any' ? cands.length : Math.min(rd.n, cands.length);
-      if (!n || (rd.n !== 'any' && cands.length < rd.n)) { ctx.revealedWay = []; return false; }
+      if (!n || (rd.n !== 'any' && cands.length < rd.n)) { ctx.revealedWay = []; if (rd.setX) ctx.x = 0; return false; }
       let picks;
       if (rd.n === 'any') picks = g.pilot.chooseSearch ? g.pilot.chooseSearch(g, cands, n, { to: 'reveal', must: 0, src: ctx.src, reveal: true, fromHand: true }) || [] : cands;
       else {
@@ -9235,6 +9250,7 @@ function peek(g, e, ctx) {
       }
       picks = picks.filter(o => cands.includes(o));
       ctx.revealedWay = picks.slice();   // P35f: 'for each card revealed this way' (what was revealed, as it was revealed)
+      if (rd.setX) { ctx.x = picks.length; g.note(`    reveals ${picks.length} (X = ${picks.length})`); }   // T322 (Nightshade Assassin)
       if (!picks.length) return false;
       g.revealed(picks, 'hand'); ctx.last = picks; ctx.amount = picks.length;
       return true;
@@ -9285,7 +9301,10 @@ function peek(g, e, ctx) {
       if (rtypes) { const fit0 = o => [...(o.def.types || [])].some(x => rtypes.includes(String(x).toLowerCase())); for (i = 0; i < lib.length; i++) if (fit0(lib[i])) { hits.push(lib[i]); break; } }
       const lk = rd.landChoice ? (g.pilot.chooseLandOrNonland ? g.pilot.chooseLandOrNonland(g, ctx.src) : 'land') : null;   // T245 (Abundant Harvest)
       if (lk) g.note(`    chooses ${lk}`);
-      const fit = o => (lk ? !!o.def.isLand === (lk === 'land') : rd.nameChosen ? o.def.name === nm || o.def.name.split(' // ').includes(nm) : RRV.fits(rd.find, o.def)) && (!rd.share || (!!shareOf && (o.def.subLc || []).some(t => shareOf.has(t)))) && (!ct || (o.def.subLc || []).includes(String(ct).toLowerCase()) || (o.def.keywords && o.def.keywords.has && o.def.keywords.has('changeling')));
+      // T322: "with mana value equal to the result" (read/reveal.js find.mv ref 'die'): the die just rolled
+      const dieEnv = rd.find && rd.find.mv && rd.find.mv.ref === 'die' ? { mv: ctx.dieResult != null ? ctx.dieResult : null } : undefined;
+      if (dieEnv && dieEnv.mv == null) return skip(g, ctx, 'reveal until: no die result on record');
+      const fit = o => (lk ? !!o.def.isLand === (lk === 'land') : rd.nameChosen ? o.def.name === nm || o.def.name.split(' // ').includes(nm) : RRV.fits(rd.find, o.def, dieEnv)) && (!rd.share || (!!shareOf && (o.def.subLc || []).some(t => shareOf.has(t)))) && (!ct || (o.def.subLc || []).includes(String(ct).toLowerCase()) || (o.def.keywords && o.def.keywords.has && o.def.keywords.has('changeling')));
       if (want > 0 && !rtypes) for (i = 0; i < lib.length; i++) { if (fit(lib[i])) { hits.push(lib[i]); if (hits.length >= want) break; } }
       ctx.revealed = want <= 0 ? [] : lib.slice(0, Math.min(i + 1, lib.length)); ctx.revealHits = hits;
       ctx.revealHit = want === 1 ? hits[0] || null : null;
@@ -11454,7 +11473,7 @@ function dmgSources(g, e, rd, ctx) {
 function dmgAmount(g, e, rd, ctx, src, pl) {
   if (rd.amount === 'fixed') return rd.n;   // (T170: each source's own N, read/damage.js)
   if (rd.amount === 'that_much') {
-    const v = rd.muchFrom === 'evt' ? (ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : ctx.amount) : (ctx.amount != null ? ctx.amount : ctx.evt && ctx.evt.amount);
+    const v = rd.muchFrom === 'removed' ? ctx.removedCounters : rd.muchFrom === 'evt' ? (ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : ctx.amount) : (ctx.amount != null ? ctx.amount : ctx.evt && ctx.evt.amount);
     if (v != null) return v;
   }
   if (rd.amount === 'choice') {

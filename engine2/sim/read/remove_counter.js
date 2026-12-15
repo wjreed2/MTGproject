@@ -28,7 +28,19 @@ const TGT = '(?:up to one )?(?:another )?target (?:(?:non)?[a-z-]+ )*?' + NOUN +
 const IT = '(?:it|that creature|that permanent|the creature|enchanted creature)';
 
 // the rest of the sentence another op of the same ability does ("remove them all and that player loses the game": lose_game)
-const TAIL = /(?:,? and|,) (?:(?:transform|create|destroy|sacrifice|exile|put|return) |(?:that player|target player|you) (?:loses|wins) the game$).*$/;
+// (T322: "remove those counters and untap it", Prize Pig; "remove all +1/+1 counters from ~, and it deals that much damage to …",
+// Ashling the Pilgrim: the untap and the damage are the data's next effects)
+const TAIL = /(?:,? and|,) (?:(?:transform|create|destroy|sacrifice|exile|put|return|untap) |(?:it|~) deals that much damage\b|(?:that player|target player|you) (?:loses|wins) the game$).*$/;
+// T322: a legendary card named by its short name before " the " ("Ashling" for Ashling the Pilgrim) is ~ (as read/replacement.js)
+function shortNorm(t, def) {
+  const n = def && def.name && def.isLegendary && / the /.test(def.name) && !/,/.test(def.name) ? lc(def.name.split(' the ')[0]) : null;
+  return n && n.length >= 3 ? String(t).replace(new RegExp('\\b' + n.replace(/[^a-z0-9 ]/g, '.') + '\\b', 'g'), '~') : t;
+}
+// T322: "put a plague counter on ~ or remove a plague counter from it" (Plague Boiler's choice): the remove half, "it" = ~
+function orHalves(x) {
+  const m = /^(?:you may )?put [^.]*? counters? on ~ or (remove [^.]*?) from it$/.exec(x);
+  return m ? [m[1] + ' from ~'] : [x];
+}
 
 function energyN(s) {
   let m;
@@ -94,7 +106,7 @@ function read(e, a, def) {
     if (words && !readWords(words, e)) { const ss = PD.sentencesOf(e.text || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, '').replace(TAIL, '').trim()).filter(x => readWords(x, e)); if (ss.length === 1) words = ss[0]; }
     if (!words) {
       // no words of its own: the ability's one "remove" sentence (several: the effect's place among this op's effects)
-      const ss = PD.sentencesOf((a && a.text) || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, '').replace(TAIL, '').trim());
+      const ss = PD.sentencesOf((a && a.text) || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => shortNorm(x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, ''), def).replace(TAIL, '').trim()).flatMap(orHalves);
       const mine = ss.filter(x => /^(?:then )?(?:you may )?(?:remove\b|pay [^.]*\{e\})|loses all\b.*counters/.test(x));
       const all = listOf((a && a.effects) || [e], []).filter(x => x.op === 'remove_counter' && !x.text);
       words = mine[Math.min(Math.max(0, all.indexOf(e)), mine.length - 1)] || '';

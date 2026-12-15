@@ -193,6 +193,7 @@ function walkAbility(effs, text, a, def, where) {
     const c = e._cl; delete e._cl;
     const h = holders.find(x => x[0] === e);
     Object.defineProperty(e, '_first', { value: !!h && h[2] === 0 && h[1] === top, configurable: true, enumerable: false });
+    Object.defineProperty(e, '_afterRm', { value: !!h && h[2] > 0 && !!h[1][h[2] - 1] && h[1][h[2] - 1].op === 'remove_counter', configurable: true, enumerable: false });   // T322
     const rd = read(e, a, def, where, c || null, lc(bodyText), prev, head(text, where));
     // "…to each creature without flying and each player" split in two effects (Earthquake): the first reads the whole clause
     // and deals all of it at once (one damage event, 120.3); the "and each player" half is part of it and does nothing alone
@@ -489,7 +490,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   else if (/^that much(?: damage)?$|^(?:equal to )?that much damage$/.test(nf) || /\bdeals? that much damage\b/.test(W) && (!e.n || e.n.kind === 'count' || e.n.kind === 'variable')) {
     // what the event counted (Boros Reckoner: "is dealt damage, it deals that much damage") when nothing before it in the
     // ability counted; else what the part before it did (Valakut Exploration: "put them into their owner's graveyard, then …")
-    rd.amount = 'that_much'; rd.muchFrom = e._first ? 'evt' : 'last';
+    // (T322: right after a remove_counter step, "that much" is the number of counters it removed: Ashling the Pilgrim)
+    rd.amount = 'that_much'; rd.muchFrom = e._first ? 'evt' : e._afterRm ? 'removed' : 'last';
   } else if (/^equal to the sacrificed (?:creature|artifact|permanent)'s (power|toughness)$/.test(nf)) { rd.amount = 'sac'; rd.stat = RegExp.$1; }
   else if (/^(?:equal to )?(?:that creature|that permanent|the creature|that land creature)'s (power|toughness)$/.test(nf)) {
     // "…deals damage equal to that creature's power" (Terror of the Peaks): the creature the event is about; after a target
