@@ -3884,12 +3884,16 @@ class Game {
     const players = new Set();
     if (ctx && ctx.tpPick) for (const p of ctx.tpPick.values()) { if (!p) continue; const h = p.self ? this : p.opp ? (p.opp.game || p.opp) : null; if (h && h.emit) players.add(h); }
     if (ctx && ctx.picked) for (const xs of ctx.picked.values()) for (const p of xs || []) if (p && p.player && p.player.emit) players.add(p.player);
-    if (!perms.length && !players.size) return;
-    const entry = { spell: spell || null, ability: spell ? null : ctx && ctx.trigger ? 'triggered' : 'activated', caster: this, copy: !!(spell && spell.isCopy), aimed: perms.concat([...players]) };
+    // a spell on the stack aimed at ("target creature spell": Surrak's "or a creature spell you control"), on its controller's side
+    const spells = [];
+    if (ctx && ctx.picked) for (const xs of ctx.picked.values()) for (const it of xs || []) if (it && it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && !it.copy && it.obj.def && !spells.some(s => s.obj === it.obj)) spells.push({ obj: it.obj, h: it.g || it.obj.home || this });
+    if (!perms.length && !players.size && !spells.length) return;
+    const entry = { spell: spell || null, ability: spell ? null : ctx && ctx.trigger ? 'triggered' : 'activated', caster: this, copy: !!(spell && spell.isCopy), aimed: perms.concat([...players], spells.map(s => s.obj)) };
     const turn = this.table ? this.table.turnId() : this.turnKey;
     const logOf = x => { if (!x.tgtLog || x.tgtLog.turn !== turn) x.tgtLog = { turn, list: [] }; x.tgtLog.list.push(entry); return x.tgtLog.list; };
     for (const x of perms) { const h = x.home || this; h.emit('becomes_target', Object.assign({ obj: x, controller: 'you', itemCtx: ctx || null, entry, log: logOf(x) }, entry)); }
     for (const h of players) h.emit('becomes_target', Object.assign({ player: h, controller: 'you', itemCtx: ctx || null, entry, log: logOf(h) }, entry));
+    for (const { obj: x, h } of spells) if (h.emit && h.listens && h.listens('becomes_target')) h.emit('becomes_target', Object.assign({ obj: x, controller: 'you', itemCtx: ctx || null, entry, log: logOf(x) }, entry));
   }
   /** The permanents an announced ctx aims at. */
   aimedBy(ctx) { return ctx && ctx.picked ? [...ctx.picked.values()].flat().filter(x => x && !x.kind) : []; }

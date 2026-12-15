@@ -1651,5 +1651,25 @@ for (const ai of [true, false]) row(`Hill Giant and Grizzly Bears attack: Hill G
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Surrak, Elusive Hunter: whenever a creature you control or a creature spell you control becomes the target of a spell or ability an opponent controls, draw a card");
+for (const ai of [true, false]) row(`op Counterspells my Grizzly Bears: I draw; op Bolts Surrak: I draw; my own Giant Growth on Surrak: no draw, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Surrak, Elusive Hunter', 'Grizzly Bears', 'Giant Growth'], op: ['Counterspell', 'Lightning Bolt'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); const su = H.put('me:Surrak, Elusive Hunter'); H.settle();
+  H.put('me:Grizzly Bears', 'hand'); H.put('me:Giant Growth', 'hand');
+  let h0 = g.you.hand.length;
+  H.respondWith('op', 'Counterspell', { aim: 'me:Grizzly Bears' });
+  H.cast('me:Grizzly Bears', { pool: ['G', 'G'] }); H.settle();
+  check('Bears countered', !g.bf.some(x => x.def.name === 'Grizzly Bears') && H.log(/Grizzly Bears is countered/, 20).length > 0, [H.log(/Counterspell|Surrak|countered/i, 6)]);
+  check('drew one for the creature spell (Bears left the hand: net 0)', g.you.hand.length === h0, [h0, g.you.hand.length, H.log(/Surrak|draws/i, 6)]);
+  h0 = g.you.hand.length;
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: su }); H.settle();
+  check('drew one for Surrak targeted', g.you.hand.length === h0 + 1, [h0, g.you.hand.length, H.log(/Bolt|Surrak|draws/i, 6)]);
+  h0 = g.you.hand.length;
+  H.cast('me:Giant Growth', { pool: ['G'], aim: su }); H.settle();
+  check('my own spell: no draw (Giant Growth left the hand)', g.you.hand.length === h0 - 1, [h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

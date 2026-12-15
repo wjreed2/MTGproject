@@ -91,7 +91,11 @@ function readHead(text, def) {
   } else {
     m = /^(.*?) becomes? the target of (.+)$/.exec(h);
     if (!m) return { unread: h };
+    // "a creature you control or a creature spell you control" (Surrak, Elusive Hunter): the creature spell on the stack too
+    // (Game emits becomes_target for a spell a spell or ability targets; whoFits rd.perm.orSpell)
+    let orSpell = null; { const sm = /^(a creature you control) or a creature spell you control$/.exec(m[1]); if (sm) { m[1] = sm[1]; orSpell = 'creature'; } }
     if (!readSubject(m[1], rd)) return { unread: h };
+    if (orSpell) { if (!rd.perm) return { unread: h }; rd.perm.orSpell = orSpell; }
     let o = m[2];
     if (/ for the first time each turn$/.test(o)) { rd.first = true; o = o.replace(/ for the first time each turn$/, ''); }
     if (/ that targets only it$/.test(o)) { rd.onlyIt = true; o = o.replace(/ that targets only it$/, ''); }
@@ -147,6 +151,8 @@ function whoFits(G, rd, evt, src, F) {
   if (evt.player) return (rd.player === 'you' && evt.player === G) || rd.player === 'any';
   const o = evt.obj;
   if (!o) return false;
+  // a spell on the stack: only a head that names one ("or a creature spell you control", Surrak)
+  if (o.zone === 'stack') return !!(rd.perm && rd.perm.orSpell && (o.home || G) === G && o.def && o.def.types && o.def.types.has(rd.perm.orSpell));
   if (rd.self) return o === src;
   if (rd.enchanted) return !!src.attachedTo && src.attachedTo === o;
   const p = rd.perm;
