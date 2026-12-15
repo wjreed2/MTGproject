@@ -364,7 +364,10 @@ function read(e, a, def, where, ptext, prev) {
     && (/^(?:you may )?blight (\d+)$/.test(t) || (!t && new RegExp('\\byou may blight ' + ((e.n && e.n.kind === 'fixed' && e.n.value) || 'x') + '\\b').test(aw)))) { rd.form = 'blight'; rd.players = 'you'; return rd; }
   if (kind === '-1/-1' && /\bblights? (\d+|x)\b/.test(t) && (!obj || (obj.controller === 'you' && !(e.target && e.target.n_targets)))) { rd.form = 'blight'; rd.players = who === 'you' || !who ? 'you' : who === 'each_player' || who === 'all' ? 'each_player' : 'each_opponent'; return rd; }
   // ── counters a player gets ──
-  if (kind && PLAYER_KINDS.has(kind) && !(obj && (obj.types || obj.or_self || obj.text && !/player/.test(lc(obj.text))))) {
+  // T272: "its controller gets a poison counter" after "whenever a creature blocks" (Noxious Assault): the data keeps the creature
+  // the pronoun names as the object ({creature, 'that blocks'}); the counter is the player's, the event creature's controller
+  const ctlOfIt = who === 'controller' && (/^(?:its|that creature's) controller gets?\b/.test(t || '') || /(?:^|\. )when(?:ever)? [^,.]+, (?:its|that creature's) controller gets?\b/.test(aw));
+  if (kind && PLAYER_KINDS.has(kind) && (ctlOfIt || !(obj && (obj.types || obj.or_self || obj.text && !/player/.test(lc(obj.text)))))) {
     rd.form = 'player';
     rd.players = who === 'each_opponent' ? 'each_opponent' : who === 'each_player' || who === 'all' ? 'each_player'
       : who === 'target_player' || who === 'target_opponent' ? (/\b(?:that|defending) player\b/.test(t) || /\bnot targeted\b/.test(lc(obj && obj.text)) ? 'that' : 'target')
@@ -429,6 +432,10 @@ function read(e, a, def, where, ptext, prev) {
   // files its "it" as "that creature": the creature the trigger is about (the event's object), never the source
   if (!rd.anaphor && !rd.evtIt && !String(e.text || '').trim() && e.target && e.target.object && /^that creature$/i.test(String(e.target.object.text || '').trim())
     && a && a.kind === 'triggered' && a.trigger && a.trigger.subject && !/\btarget\b/.test(aw) && /\bput an? [a-z+\/0-9-]+ counter on it\b/.test(aw)) rd.evtIt = true;
+  // T310: "Search your library for a basic land card, put it onto the battlefield … Put a +1/+1 counter on it …" (Emergent
+  // Sequence): no target, the permanent the search put onto the battlefield (ctx.last), as anaphor 'returned' reads it
+  if (!obj && !rd.anaphor && a && Array.isArray(a.effects) && /\bcounters? on it\b/.test(t) && !/\btarget\b/.test(t)
+    && a.effects.slice(0, Math.max(0, a.effects.indexOf(e))).some(x => x && x.op === 'search_library' && x.zone_to === 'battlefield')) rd.anaphor = 'returned';
   // ── a blink's own counter: "If it's a Spirit, put a +1/+1 counter on it" ──
   if (!obj && !rd.anaphor && /\bcounters? on (?:it|that creature|that permanent|them)\b/.test(t || lc(norm(ptext)))) rd.anaphor = 'blinked';
   // ── "distribute N counters among …" ──

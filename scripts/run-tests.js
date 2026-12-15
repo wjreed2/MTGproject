@@ -56,6 +56,7 @@ const TESTS = [
   "sim-part-t227-test.js",
   "sim-part-t256-test.js",   // T256: exile batches (Hero of Bretagard, Ranar, The Heron Moon)
   "sim-part-t229-test.js",
+  "sim-part-t246-test.js",
   "sim-part-t230-test.js",
   "sim-part-t234-test.js",
   "sim-part-t236-test.js",
@@ -63,6 +64,8 @@ const TESTS = [
   "sim-part-t259-test.js",
   "sim-part-t265-test.js",
   "sim-part-t278-test.js",
+  "sim-part-t269-test.js",
+  "sim-part-t272-test.js",
   "sim-part-t229-test.js",
   "sim-part-t244-test.js",
   "sim-part-t245-test.js",
@@ -73,6 +76,7 @@ const TESTS = [
   "sim-part-t292-test.js",
   "sim-part-t304-test.js",
   "sim-part-t300-test.js",
+  "sim-part-t310-test.js",
   "sim-part-t248-test.js",
   "sim-part-t252-test.js",
   "sim-part-t257-test.js",
@@ -88,8 +92,15 @@ const TESTS = [
   "sim-part-t294-test.js",
   "sim-part-t299-test.js",
   "sim-part-t301-test.js",
+  "sim-part-t291-test.js",
+  "sim-part-t255-test.js",
+  "sim-part-t243-test.js",
   "sim-part-t305-test.js",
+  "sim-part-t309-test.js",
+  "sim-part-t312-test.js",
   "sim-part-t306-test.js",
+  "sim-part-t313-test.js",
+  "sim-part-t314-test.js",
   "sim-part-t316-test.js",
   "sim-part-t212-test.js",
   "sim-part-t222-test.js",
@@ -146,6 +157,7 @@ const TESTS = [
   "sim-part-amount-p35f-test.js",
   "sim-part-amount-t47-test.js",
   "sim-part-amount-t85-test.js",
+  "sim-part-amount-t308-test.js",
   "sim-part-quantity-t6-test.js",
   "sim-part-keyword-p38c-test.js",
   "sim-part-p20-test.js scripts/fixtures/parts/bounce.json",
@@ -312,8 +324,11 @@ const TESTS = [
   "sim-part-t258-test.js",   // T258 "they each deal damage equal to their power"
   "sim-part-t262-test.js",   // T262 target counts: "one or two target", "up to N"; a stun counter on each of them
   "sim-part-t266-test.js",   // T266 the person may choose none for "up to N target"; prompt words match min/max; double on each of those
+  "sim-part-t260-test.js",   // T260 target-not-source grants; T254 change_type rows
+  "sim-part-t263-test.js",
   "sim-part-t110-test.js",
   "sim-part-t114-test.js",
+  "sim-part-t315-test.js",
   "sim-part-t121-test.js",
   "sim-part-t100-test.js",
   "sim-part-reveal-test.js",   // P45 reveal + look_at
@@ -656,6 +671,8 @@ const TESTS = [
   "sim-part-t303-test.js",
   "sim-part-t275-test.js",
   "sim-part-t277-test.js",
+  "sim-part-t311-test.js",
+  "sim-part-t280-test.js",
 ];
 
 // Started first, so the longest scripts overlap with everything else instead of running last.

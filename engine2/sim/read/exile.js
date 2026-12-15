@@ -88,7 +88,8 @@ function cardFacts(def) {
     // (T6: "Add one mana of any of the exiled cards' colors" (Pit of Offerings): the cards its enters ability exiled, 607.2a)
     // (T257: "if a card is exiled with it" / "if there are cards exiled with it" (Smirking Spelljacker): its own exiles, 607.2a)
     marks: /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bleaves the battlefield, each player returns to the battlefield all cards they own exiled with it\b|\b(?:all|each) (?:(?:permanent|creature|artifact|enchantment|land|instant|sorcery) )?cards? exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b|\bif (?:a card is|there are (?:[a-z0-9]+ or more )?cards) exiled with it\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
-    link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to the battlefield under (?:its|their) owner'?s'? control\b/.test(dt) ? 'return'
+    // (T291: "…return the exiled card to its owner's hand" (Mesmeric Fiend, Angel of Serenity): the same link, to the hand)
+    link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to (?:the battlefield under (?:its|their) owner'?s'? control|(?:its|their) owners?'?s?'? hands?)\b/.test(dt) ? 'return'
       : /\bwhen this [a-z]+ leaves the battlefield, the exiled card'?s owner (?:creates|manifests dread)\b/.test(dt) ? 'owner_creates' : null,   // (T202: "manifests dread", Unidentified Hovership)
   };
   try { Object.defineProperty(def, '_exileFacts', { value: f, enumerable: false, configurable: true }); } catch (_) {}
@@ -193,9 +194,19 @@ function classify(e, rd, w, at, def, a) {
     // T288: no put_counter of its own follows (Karn, Scion of Urza's "exile the other with a silver counter on it"): the exile
     // op puts the counter on the cards it exiled (effects.js exile, rd.withCtr)
     else if (ct && !(nx && nx.op === 'put_counter')) rd.withCtr = ct[1]; }
+  // T291 detector, narrowed (T298): T288's rd.withCtr reads "exile it with an? X counter on it", but not (a) "on them" and
+  // (b) "Its controller may exile it with …" (Livio): the target's CONTROLLER chooses, and the exile op would exile it with no
+  // choice (an opponent's creature too). Both stay a gap, never a plain/forced exile.
+  { const ct = / with an? ([a-z+\/-]+) counter on (it|them)$/.exec(w), L = ct && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
+    if (ct && ct[1] !== 'time' && !(nx && nx.op === 'put_counter') && (ct[2] === 'them' || /\bits controller may exile\b/.test(w))) {
+      rd.unread = 'exiled with a counter: ' + w; return set('unread'); } }
   // T218: "exile it and you create a <token>" (Curse of Clinging Webs) with no words of its own: the token is the next effect's
   { const m2 = / and (?:you )?create an? [^.]*\btoken\b[^.]*$/.exec(w), L = m2 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
     if (m2 && nx && nx.op === 'create_token') w = w.slice(0, m2.index); }
+  // T313: "exile it and return target creature card from your graveyard to the battlefield" (Body Snatcher) with no words of its own:
+  // the return is the next effect's (read/reanimate.js); this is "exile it"
+  { const m3 = / and return [^.]*$/.exec(w), L = m3 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
+    if (m3 && nx && (nx.op === 'reanimate' || nx.op === 'return_from_gy') && /^exile (?:it|this creature) and return\b/.test(w)) w = w.slice(0, m3.index); }
   if (/^(?:you may )?exile (?:it|that card|that creature)(?: from (?:your|its owner'?s|their) graveyard)?$/.test(w) && from !== 'library' && from !== 'hand' && from !== 'stack') {
     if (f.or_self) return set('it', { it: 'self', alsoBattlefield: true });
     // T189: a trigger about this permanent alone ("When this permanent is put into a graveyard from the battlefield, exile it"):
@@ -345,7 +356,8 @@ function classify(e, rd, w, at, def, a) {
       : /\bfrom a graveyard\b/.test(w) ? 'any' : 'you';                       // "a card from a graveyard": any player's, yours too
     // T240: "you may exile a creature card from among the cards milled this way" (Shadow Kin, after "each player mills three
     // cards"): one of the cards the mill before it put into any player's graveyard (ctx.milled), still there
-    if (/\bfrom among (?:the )?cards milled this way$/.test(w)) return set('graveyard', { whose: 'milled', whole: false });
+    // (T308: "exile up to two creature cards put into graveyards this way", Stitcher Geralf: the same cards)
+    if (/\bfrom among (?:the )?cards milled this way$|\bcards? put into graveyards this way$/.test(w)) return set('graveyard', { whose: 'milled', whole: false });
     // T202: "choose a player at random. That player exiles an instant or sorcery card from their graveyard." (Wildfire Devils): a
     // player (you included) chosen at random as it resolves (effects.js exilePlayers0 'random_player'), who chooses the card
     if (/^choose a player at random\. that player exiles (?:a|an|one) [^.]*?\bfrom their graveyard$/.test(w)) return set('graveyard', { whose: 'random_player', whole: false, chooser: 'owner' });
@@ -387,6 +399,13 @@ function classify(e, rd, w, at, def, a) {
       const q = rd.keepText ? require('./filter').qualifierUnread(Object.assign({}, f, { text: rd.keepText })) : null;
       if (q) { rd.unread = 'qualifier: ' + q; return set('unread'); }
       rd.ownQual = true; } }
+  // T309: "Exile target creature and all other creatures its controller controls with the same name as that creature"
+  // (Declaration in Stone) / "… and all other creatures with the same name as that creature" (Sever the Bloodline): the
+  // target, then every other permanent of that kind with its name as it last existed (608.2h), that controller's or anyone's
+  // (effects.js exile rd.sameName 'ctl' | 'all'). Any other "and all other …" tail is not read (it used to be dropped).
+  { const m = /^exile target ([a-z]+) and all other ([a-z]+?)s? (its controller controls )?with the same name as that ([a-z]+)$/.exec(w);
+    if (m && m[1] === m[2] && m[1] === m[4] && !f.all) return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: false, thatPlayer: false, xTargets: false, sameName: m[3] ? 'ctl' : 'all', sameKind: m[1] });
+    if (/^(?:you may )?exile target [^.]* and all other\b/.test(w)) { rd.unread = w; return set('unread'); } }
   // permanents on the battlefield
   const blinkWords = /\breturn (?:it|that card|those cards|them|the exiled cards?)\b[^.]*\bto the battlefield\b/.test(w);
   const anaphor = /^(?:you may )?exile (?:that creature|that land|that artifact|that enchantment|that permanent)\b/.test(w) ? 'that' : /^(?:you may )?exile (?:it|them)\b/.test(w) ? 'it' : null;

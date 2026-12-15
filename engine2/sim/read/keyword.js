@@ -2102,6 +2102,13 @@ function kwActLines(name) {
       const head = t.split(':')[0];
       if (t.includes(':') && new RegExp('^(?:[^:—"]*,\\s*)?' + word + '(?: \\d+)?(?:,[^:]*)?$').test(head) && !/\bas an additional cost\b|\brather than\b/.test(head)) continue;   // a cost
       if (name === 'collect evidence' && /^ward\s*—\s*collect evidence \d+\.?$/.test(t)) continue;   // ward.js pays it
+      // T246: the optional additional cost "As an additional cost to cast this spell, you may collect evidence N." (read/cost.js
+      // 'opt_kw', paid in Game#cast) and a spell line whose only mention is "if evidence was collected" (read/branch.js 'additional')
+      if (name === 'collect evidence') {
+        const optEv = (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'opt_kw' && r.act === 'evidence'; });
+        if (optEv && /^as an additional cost to cast this spell, you may collect evidence \d+\.?$/.test(t)) continue;
+        if (optEv && !/\bcollect evidence\b/.test(t.replace(/\bif evidence was collected\b/g, '')) && /\bif evidence was collected\b/.test(t)) continue;
+      }
       const m = new RegExp('\\byou may (' + word + '(?: (\\d+))?)\\. (?:if|when) you do\\b').exec(t);
       if (m && !/\bevidence was collected\b|\bwhenever you (?:forage|collect evidence)\b/.test(t)) {
         RB = RB || require('./branch');

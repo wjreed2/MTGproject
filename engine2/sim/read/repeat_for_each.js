@@ -59,6 +59,15 @@ function readWords(s, e, a, kind, def) {
   if (e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && sub.length === 1 && sub0.op === 'pump' && sub0.pump) return { form: 'shares_type' };
   if (e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim())) return { form: 'tempted' };
   if (!s) return null;
+  // T309: "<the process>. If you win, repeat this process." (Hoarder's Greed) / "… you may exile three cards from your graveyard.
+  // If you do, repeat this process." (Insatiable Frugivore): the repeat is the last step of a branch that ends the ability: the
+  // whole ability again (form 'whole_again', rd.prior = the ability's effects; the branch's own condition decides each time)
+  if (/^(?:if you (?:do|win), )?repeat this process$/.test(lc(e.text).replace(/\.$/, '')) && !sub.length && a && Array.isArray(a.effects)) {
+    const top = a.effects, br = top[top.length - 1], bs = br && br.op === 'branch' ? (br.sub || []) : [];
+    // (the step "if you do" names, an exile of N cards from your graveyard: all N or none, effects.js rfeAllOrNone)
+    const pv = bs[bs.length - 2];
+    if (/^if you do\b/i.test(String(e.text || '').trim()) && pv && pv.op === 'exile' && pv.zone_from === 'graveyard' && pv.n && pv.n.kind === 'fixed') { try { Object.defineProperty(pv, 'rfeAllOrNone', { value: true, enumerable: false, configurable: true }); } catch (_) {} }
+    if (bs.length && bs[bs.length - 1] === e && !top.includes(e)) { const r = { form: 'whole_again', ifDo: /^if you do\b/i.test(String(e.text || '').trim()) }; Object.defineProperty(r, 'prior', { value: top, enumerable: false }); return r; } }
   // T190 (Lim-Dûl's Vault): "As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in
   // any order, then look at the top five cards of your library." after "Look at the top five cards of your library.": a loop the
   // controller stops (effects.js 'pay_look'); its steps are run here, the data's sub is not
@@ -295,6 +304,23 @@ function readWords(s, e, a, kind, def) {
   // (the sub's own "unless" reading: read/lose_life.js unlessEither / condRead)
   if ((m = /^(?:then )?for each ([a-z+/0-9-]+ counters? on (?:it|this [a-z]+|~)), (each opponent [a-z0-9 ]+? unless that player [^,]+)$/.exec(s)) && sub.length === 1 && SAFE.has(sub0.op)
     && sub0.target && sub0.target.who === 'each_opponent' && sub0.condition && (lr => !!lr && !lr.unread && !!(lr.unlessEither || lr.condRead))(subRd(sub0, a, def)) && e.n && /^for each [a-z+/0-9-]+ counters? on (?:it|this [a-z]+|~)$/i.test(String(e.n.formula || (e.n.of && e.n.of.text) || '').trim())) return { form: 'count', eachUnless: true };
+  // T309: "each Dragon you control deals 1 damage to that creature" (Sarkhan the Masterless) filed as a repeat over the
+  // dealers: the damage part deals from each of them itself (read/damage.js from 'each_src'): run once
+  if (sub.length === 1 && sub0.op === 'damage' && /^each [a-z ]+? you control deals \d+ damage to that creature$/.test(s)) {
+    // (the damage's own reading may come after this one: effects.js runs it, and a damage it cannot read records its gap there)
+    if (e.n && e.n.kind === 'count' && e.n.of && e.n.of.controller === 'you' && sub0.n && sub0.n.kind === 'fixed' && (!sub0.rd || (!sub0.rd.unread && sub0.rd.from === 'each_src'))) return { form: 'once' }; }
+  // T309: "Each opponent sacrifices a creature of their choice for each card discarded this way" (Malfegor): the cards the
+  // discard before it discarded (ctx.discarded), each time every opponent sacrifices one of their own (the sub's own reading)
+  if (/^each opponent sacrifices an? [a-z]+ of their choice for each card discarded this way$/.test(s) && sub.length === 1 && sub0.op === 'sacrifice_forced' && !sub0.condition
+    && sub0.target && sub0.target.who === 'each_opponent' && a && (a.effects || []).some(x => x && x.op === 'discard' && x !== e)) return { form: 'count', among: 'discarded', kinds: [] };
+  // T309: "For each card drawn this way, discard a card unless you sacrifice a permanent" (Read the Runes): the cards the draw
+  // before it drew (ctx.drawnWay), the sub once each, its own "unless" asked each time (read/discard.js, condition unless_pick)
+  if (/^for each card drawn this way, discard an? card unless you sacrifice an? [a-z]+$/.test(s) && sub.length === 1 && sub0.op === 'discard'
+    && sub0.condition && /^unless you sacrifice an? [a-z]+$/i.test(String(sub0.condition.text || '').trim()) && a && (a.effects || []).some(x => x && x.op === 'draw' && x !== e)) return { form: 'count', drawnWay: true };
+  // T309: "That player investigates for each nontoken creature exiled this way" (Declaration in Stone): the controller of each
+  // nontoken creature the exile before it exiled investigates once for it (as Curse of the Swine's, rd.nontoken)
+  if (/^that player investigates for each nontoken creature exiled this way$/.test(s) && sub.length === 1 && sub0.op === 'create_token' && sub0.token && sub0.token.name === 'Clue'
+    && a && (a.effects || [])[(a.effects || []).indexOf(e) - 1] && a.effects[a.effects.indexOf(e) - 1].op === 'exile') return { form: 'removed_ctl_token', nontoken: true };
   // a plain count: "for each X, <effect>" / "<effect> N times"
   if (!sub.length || !sub.every(x => SAFE.has(x.op) && !x.condition)) return null;
   let rest = null, noun = null;

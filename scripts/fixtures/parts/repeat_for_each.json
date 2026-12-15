@@ -963,10 +963,17 @@
   },
   {
    "card": "Declaration in Stone",
-   "variation": "tail: unread (the handler records a gap and does nothing)",
-   "text": "That player investigates for each nontoken creature exiled this way.",
-   "steps": [],
-   "unreadOk": true
+   "variation": "T309: that player investigates for each nontoken creature exiled this way (3 seats, WHO: the exiled creatures' controller)",
+   "text": "Exile target creature and all other creatures its controller controls with the same name as that creature. That player investigates for each nontoken creature exiled this way.",
+   "seats": 3,
+   "steps": [
+    { "put": "op:Hill Giant" },
+    { "put": "op:Hill Giant#2" },
+    { "put": "op2:Hill Giant" },
+    { "cast": "me:Declaration in Stone", "aim": "op:Hill Giant" },
+    { "where": { "op:Hill Giant": "exile", "op:Hill Giant#2": "exile", "op2:Hill Giant": "battlefield" } },
+    { "count": { "op:Clue Token": 2, "op2:Clue Token": 0, "me:Clue Token": 0 } }
+   ]
   },
   {
    "card": "Mogg Infestation",

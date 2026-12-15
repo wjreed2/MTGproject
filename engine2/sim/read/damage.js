@@ -86,7 +86,11 @@ function clauses(text) {
       // "you may have it deal …" / "have target creature deal …" is an action
       if (!/\bhave\s*$/i.test(before)) continue;
     }
-    const b = before.split(/(?<!\bno)\.|[;:•\n|]|\bthen\b|\bif you do,|\bwhen you do,|\binstead\b,?/i).pop();
+    let b = before.split(/(?<!\bno)\.|[;:•\n|]|\bthen\b|\bif you do,|\bwhen you do,|\binstead\b,?/i).pop();
+    // T269: a delayed trigger's own words ("III — Until end of turn, whenever a Salamander deals combat damage to a player, it deals
+    // that much damage …": The Sea Devils; cards.js delayedGrant): the subject is after its head
+    if (/\buntil (?:end of turn|your next turn), whenever (?:a|an|one or more) [^,]*$/i.test(b)) continue;   // (the head's own "deals combat damage": no effect)
+    b = b.replace(/^(?:[^,—]*— )?\s*until (?:end of turn|your next turn), whenever (?:a|an|one or more) [^,]*, (?=\S+\s*$)/i, '');
     const end = after.search(/[.;•\n]/);
     const rest = end < 0 ? '' : t.slice(m.index + end + 1, m.index + end + 160), nx = /^\s*([^.;•\n]*)/.exec(rest);
     out.push({ subj: lc(b), words: lc(end < 0 ? after : after.slice(0, end)), at: m.index, next: lc(nx ? nx[1] : '') });

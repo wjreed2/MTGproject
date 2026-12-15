@@ -82,6 +82,14 @@ function turnWhen(once, h, raw) {
   else if (/^(?:a|an|another) (?:[a-z]+ )?creature (?:an opponent controls |you control )?becomes tapped$/.test(h)) event = 'becomes_tapped';
   else if (/^(?:a|an|another) (?:[a-z]+ )?creature (?:an opponent controls |you control )?is dealt damage$/.test(h)) event = 'dealt_damage';
   else if (/^a creature attacks you(?: or a planeswalker you control)?$/.test(h)) event = 'attack';
+  // T269: heads of delayed triggers filed as granted abilities (cards.js delayedGrant): "a creature an opponent controls blocks"
+  // (Benefactor's Draught), "you cast an instant or sorcery spell" (Nightmares and Daydreams), "a creature deals combat damage
+  // to you" (Right of Vengeance), "a <Subtype> deals combat damage to a player" (The Sea Devils), "one or more <Subtype>s and/or
+  // <Subtype>s you control deal combat damage to a player" (Aphelia); each read by the trigger reader of its event
+  else if (/^(?:a|an) (?:[a-z]+ )?creature (?:an opponent controls )?blocks$/.test(h)) event = 'block';   // (T272: "a creature blocks this turn, its controller gets a poison counter": Noxious Assault)
+  else if (/^you cast (?:a|an) [a-z]+ or [a-z]+ spell$/.test(h)) event = 'cast_spell';
+  else if (/^(?:a|an) (?:[a-z]+ )?creature deals combat damage to you$/.test(h)) event = 'deal_combat_damage';
+  else if (/^(?:a|an) [a-z]+ deals combat damage to a player$/.test(h) || /^one or more [a-z]+s(?: and\/or [a-z]+s)? you control deal combat damage to a player$/.test(h)) event = 'deal_combat_damage';
   else if (h === 'you gain life') event = 'lifegain';
   else if (/^(?:a creature you control deals|one or more creatures you control deal) combat damage to (?:a player|one or more players)$/.test(h)) event = 'deal_combat_damage';
   const rm = /^(?:whenever|when you next) (.+?) this turn[.,]?$/i.exec(String(raw || '').trim());   // (the printed words: subtypes keep their capital)
@@ -137,7 +145,7 @@ const READ = [
   // T265: "Until your next turn, whenever <event>, <effect>" (Tamiyo Meets the Story Circle), "until end of turn, whenever …"
   // (Electric Seaweed) where the data keeps the duration in the condition: the same delayed trigger, lasting until its
   // controller's next turn begins (Game#emblemLive) or for this turn
-  [/^until (end of turn|your next turn), whenever (.+)$/, (m, t, raw) => { const r = turnWhen(false, m[2], String(raw || '').trim().replace(/^until (?:end of turn|your next turn), /i, '') + ' this turn'); if (r && m[1] === 'your next turn') r.until = 'next_turn'; return r; }],
+  [/^until (end of turn|your next turn), whenever (.+)$/, (m, t, raw) => { const r = turnWhen(false, m[2], String(raw || '').trim().replace(/^until (?:end of turn|your next turn), /i, '') + ' this turn'); if (r && m[1] === 'your next turn') r.until = 'next_turn'; if (r) r.lead = true; return r; }],
   // T55: "{1}: The next time you would draw a card this turn, <effect> instead" (the Words of … cycle): a one-shot replacement
   // of its controller's next draw this turn (614.1a); runList makes it (effects.js nextDraw), Game#draw applies it once
   [/^the next time you would draw a card this turn$/, () => ({ k: 'next_draw' })],
@@ -177,7 +185,10 @@ const READ = [
   [/^if it'?s the first combat phase of your turn$/, () => ({ k: 'first_combat_yours' })],   // Tifa, Martial Artist
   [/^if it'?s suspected$/, () => ({ k: 'target_suspected' })],             // Agrus Kos: the creature the branch's own effect targets
   [/^if this creature is suspected$/, () => ({ k: 'self_suspected' })],    // Frantic Scapegoat
-  [/^if you don'?t\b/, () => ({ k: 'did', neg: true, who: 'you' })],
+  // T291: "If you don't control a Human, you lose life equal to that creature's toughness" (Dire Tactics) is a control check, not
+  // "if you don't [do it]" (it was read as an unanswered "you may" and never lost the life): "unless you control", below
+  [/^if you (?:don'?t|do not) control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1], neg: true })],
+  [/^if you don'?t(?! control\b)\b/, () => ({ k: 'did', neg: true, who: 'you' })],
   [/^if no one does\b/, () => ({ k: 'did', neg: true, who: 'no' })],   // Browbeat, Book Burning (P6): no player had it deal damage to them
   [/^otherwise\b/, () => ({ k: 'otherwise' })],
   // P13: "If that creature dies this way" (Saw in Half), "If a creature is destroyed this way" (Noxious Gearhulk): what the
@@ -211,6 +222,7 @@ const READ = [
   [/^([a-z]+) (?:was |is )?chosen$/, m => ({ k: 'named_mode', mode: m[1] })],   // POOLA: a Siege's "Sultai chosen" (the data's condition on its mode's record)
   [/^if (this spell'?s|its) madness cost was paid$/, () => ({ k: 'paid', what: 'madness' })],
   [/^if (?:you paid the offspring cost|it was cast with its offspring cost paid)$/, () => ({ k: 'paid', what: 'offspring' })],
+  [/^if (?:this spell'?s additional cost was paid|evidence was collected)$/, () => ({ k: 'paid', what: 'additional' })],   // T246: an optional additional cost (Game#cast obj.addPaid; waterbend's own path in effects.js runList)
   [/^if this spell was foretold$/, () => ({ k: 'paid', what: 'foretold' })],
   [/^if tribute (wasn'?t|was) paid$/, m => ({ k: 'paid', what: 'tribute', neg: /n/.test(m[1]) })],   // K5 tribute (702.104b): Game#_entered records obj.tributePaid
   [/^(unless|if) it escaped$/, m => ({ k: 'paid', what: 'escaped', neg: m[1] === 'unless' })],
@@ -819,6 +831,8 @@ const READ_TAIL = [
   [/^if there are (\w+) or more (creatures|lands) on the battlefield$/, m => (num(m[1]) == null ? null : { k: 'bf_count', what: m[2].slice(0, -1), cmp: '>=', n: num(m[1]) })],
   [/^if there are no ([a-z]+?)s on the battlefield$/, (m, t, raw) => (nameWord(m[1] + 's', raw) ? { k: 'bf_count', sub: m[1], cmp: '=', n: 0 } : null)],
   [/^if your opponents control no (creatures|lands|artifacts|enchantments)$/, m => ({ k: 'opp_none', what: m[1].slice(0, -1) })],
+  // T312: "if your opponents control three or more creatures" (Lashwhip Predator, the Turbulent lands): all opponents' together
+  [/^if your opponents control (\w+) or more (creatures|lands|artifacts|enchantments|permanents)$/, m => (num(m[1]) == null ? null : { k: 'opps_count', what: m[2].slice(0, -1), n: num(m[1]) })],
   [/^if an opponent has no cards in hand$/, () => ({ k: 'opp_hand0' })],
   [/^if you have (?:a|one or more) cards? in hand$/, () => ({ k: 'hand', cmp: '>=', n: 1 })],
   [/^if you have (\w+) or more cards in your library$/, m => (num(m[1]) == null ? null : { k: 'library', n: num(m[1]) })],
@@ -862,7 +876,7 @@ const READ_TAIL = [
   [/^if you'?ve cast a spell with mana value (\w+) or greater this turn$/, m => (num(m[1]) == null ? null : { k: 'mv_cast', n: num(m[1]) })],   // Rhino, Barreling Brute
   [/^if enchanted creature has (flying|toxic|trample|deathtouch|lifelink|haste|vigilance|menace|reach|first strike|double strike|infect)$/, m => ({ k: 'host_kw', kw: m[1] })],   // Maze's Mantle
   [/^if enchanted equipment is attached to a creature$/, () => ({ k: 'host_eq_on' })],
-  [/^(?:as long as|if) this (?:equipment|aura) is attached to a creature$/, () => ({ k: 'self_on_creature' })],   // T224: Pact Weapon   // Artificer's Hex
+  [/^(?:as long as|if) (?:this (?:equipment|aura|artifact|permanent)|~) is attached to a creature$/, () => ({ k: 'self_on_creature' })],   // T224: Pact Weapon; (T243: also "this artifact" / "~": Summoning Materia, Mirrormind Crown)   // Artificer's Hex
   [/^(?:if|as long as) you(?:'ve| have)? lost life this turn$/, () => ({ k: 'turn', what: 'you_lost', n: 1 })],
   [/^if you discarded a card this turn$/, () => ({ k: 'turn', what: 'you_discarded' })],
   [/^if you didn'?t play a land this turn$/, () => ({ k: 'turn', what: 'land_played', neg: true })],

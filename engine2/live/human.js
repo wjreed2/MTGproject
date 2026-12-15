@@ -25,7 +25,7 @@ const { payPlan, landHosts } = require('./legal');
 const PUBLIC = ['battlefield', 'graveyard', 'exile', 'command'];
 const SEARCH = ['hand', 'battlefield', 'graveyard', 'exile', 'command', 'library'];
 /** What a target is for, in words (the engine's op names are not shown to the person). */
-const PURPOSE = { search_name: 'whose name you search your library for', block_req: 'that must block it if able', switch: 'to switch its power and toughness', populate: 'to copy (populate)', animate: 'to become a creature', backup: 'to get the backup counters (another creature also gains its abilities until end of turn)', bite: 'to deal the damage', damage: 'to deal damage to', destroy: 'to destroy', exile: 'to exile', bounce: 'to return to hand', tap: 'to tap', untap: 'to untap', pump: 'to boost',
+const PURPOSE = { reattack: 'to change what it is attacking', pick_lesser: 'to gain the effect', search_name: 'whose name you search your library for', block_req: 'that must block it if able', switch: 'to switch its power and toughness', populate: 'to copy (populate)', animate: 'to become a creature', backup: 'to get the backup counters (another creature also gains its abilities until end of turn)', bite: 'to deal the damage', damage: 'to deal damage to', destroy: 'to destroy', exile: 'to exile', bounce: 'to return to hand', tap: 'to tap', untap: 'to untap', pump: 'to boost',
   grant_keyword: 'to give an ability to', grant_ability: 'to give an ability to', counters: 'to put counters on', add_counters: 'to put counters on', remove_counters: 'to take counters from',
   gain_control: 'to gain control of', copy: 'to copy', attach: 'to attach to', fight: 'to fight', protect: 'to protect', phase_out: 'to phase out', sacrifice: 'to sacrifice',
   set_pt: 'to change the power and toughness of', regenerate: 'to regenerate', blink: 'to flicker', flicker: 'to flicker', goad: 'to goad', transform: 'to transform', debuff: 'to shrink',
@@ -213,6 +213,17 @@ function howMany(min, max, one, many) {
 function makeHumanPilot(D) {
   const ai = makePilot({ interaction: 'fire' });
   const forced = (cands, n) => cands.length <= n;
+  // T280: the offered default of chooseOwnTargets when the list also holds other players' permanents: a harmful effect (info.harm,
+  // or a removal op) defaults to the opponents' (the AI's enemy pick), anything else to the person's own (the AI's own-side pick)
+  const HARM_OPS = new Set(['destroy', 'exile', 'tuck', 'bounce', 'sacrifice', 'tap', 'remove_combat']);
+  const ownDefault = (g, cands, max, info, min) => {
+    const theirs = cands.filter(o => g.isForeign(o)), mine = cands.filter(o => !g.isForeign(o));
+    if (!theirs.length || !mine.length) return ai.chooseOwnTargets(g, cands, max, info);
+    const harm = info.harm != null ? !!info.harm : HARM_OPS.has(info.op);
+    let d = harm ? (ai.chooseEnemyTargets(g, theirs, max, info.op) || []).filter(o => theirs.includes(o)) : (ai.chooseOwnTargets(g, mine, max, info) || []).filter(o => mine.includes(o));
+    for (const o of harm ? theirs.concat(mine) : mine.concat(theirs)) { if (d.length >= min) break; if (!d.includes(o)) d.push(o); }
+    return d.slice(0, max);
+  };
   // "Relentless Dead: choose a card …": the card whose spell or ability is resolving, when the choice is its (driver.js onPush)
   const whoAsks = g => { const it = D.resolving, o = (g && g.announcingSrc) || (it && (it.src || it.obj)); return o && o.def ? `${o.def.name}: ` : ''; };          // nothing to choose: all of them
   const P = {
@@ -360,20 +371,20 @@ function makeHumanPilot(D) {
     },
     chooseCreatures(g, cands, n, purpose, ctx, op, count) {
       if (n <= 0 || !cands.length) return [];
-      const min = count && count.min != null ? Math.min(count.min, n) : ((purpose === 'copy' && !(ctx && ctx.copyTarget)) || purpose === 'draw_watch' || purpose === 'permanent_optional' ? 0 : Math.min(n, 1));     // T266: count.min = the fewest the words allow (effects.js ownTargets: "up to N target" 0); Tamiyo's +1: "up to two" (none allowed)     // "you may have it enter as a copy": none is allowed; "a copy of target creature" is a target
+      const min = ctx && ctx.exactTargets ? Math.min(n, ctx.exactTargets) : count && count.min != null ? Math.min(count.min, n) : ((purpose === 'copy' && !(ctx && ctx.copyTarget)) || purpose === 'draw_watch' || purpose === 'permanent_optional' ? 0 : Math.min(n, 1));   // T280: strive copies: exactly as many as paid for; T266: count.min = the fewest the words allow (effects.js ownTargets: "up to N target" 0); Tamiyo's +1: "up to two" (none allowed); "you may have it enter as a copy": none is allowed; "a copy of target creature" is a target
       if (min && cands.length === 1 && n >= 1) return cands.slice();
       const noun = purpose && purpose.startsWith('permanent') ? 'permanent' : 'creature';
       return D.choose({ what: 'targets', purpose, text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${howMany(min, n, noun, noun + 's')}${purpose ? ' ' + purposeWord(purpose) : ''}`, cands, min, max: n, dflt: ai.chooseCreatures(g, cands, n, purpose, ctx), source: ctx && ctx.src });
     },
     chooseOwnTargets(g, cands, max, info) {
       if (!cands.length || max <= 0) return [];
-      const min = info && info.optional ? 0 : 1;
+      const min = info && info.exact ? Math.min(max, cands.length) : info && info.optional ? 0 : 1;   // T280: strive: exactly the targets paid for (601.2c)
       if (min && cands.length === 1) return cands.slice();
       // T277: callers also offer other players' permanents ("any number of target creatures", Solidarity of Heroes): say so
       // (train: T266's min/max wording kept for one's own permanents)
       const mineOnly = cands.every(o => !g.isForeign(o)), crs = cands.every(o => (o.home || g).isCreature(o));
-      const noun = mineOnly ? `${min === max ? (max === 1 ? 'one' : max) : howMany(min, max, '', '').trim()} of your permanents` : max === 1 ? (crs ? 'a creature' : 'a permanent') : 'up to ' + max + (crs ? ' creatures' : ' permanents');
-      return D.choose({ what: 'targets', purpose: info && info.op, text: `${info && info.src ? info.src.def.name + ': c' : 'C'}hoose ${noun}${info && info.op ? ' ' + purposeWord(info.op) : ''}`, cands, min, max, dflt: ai.chooseOwnTargets(g, cands, max, info || {}), source: info && info.src });
+      const noun = mineOnly ? `${min === max ? (max === 1 ? 'one' : max) : howMany(min, max, '', '').trim()} of your permanents` : max === 1 ? (crs ? 'a creature' : 'a permanent') : (min === max ? max : 'up to ' + max) + (crs ? ' creatures' : ' permanents');   // T280: strive (min === max): "Choose 2 creatures", not "up to 2"
+      return D.choose({ what: 'targets', purpose: info && info.op, text: `${info && info.src ? info.src.def.name + ': c' : 'C'}hoose ${noun}${info && info.op ? ' ' + purposeWord(info.op) : ''}`, cands, min, max, dflt: ownDefault(g, cands, max, info || {}, min), source: info && info.src });
     },
     chooseSwapPair(g, perms, cardsOf, src) {   // T187 (Goblin Welder): the permanent first, then a card from its controller's graveyard
       if (!perms.length) return [];
@@ -596,6 +607,12 @@ function makeHumanPilot(D) {
       const d0 = opps.includes(dflt) ? dflt : opps[0];
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, source: D.ref(tok), options: opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + d0.game.seat] },
         text: `${tok.def.name} token enters tapped and attacking: which player does it attack?` }, a => { const k = a && [].concat(a.choose || [])[0]; return opps.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || d0; });
+    },
+    /** T315: what attacking creature `o` attacks now (Portal Mage): opts [{ p, w }]; no choice keeps it where it is. */
+    chooseReattack(g, o, opts, src) {
+      const key = x => x.w ? keyOf(x.w) : 'player:' + x.p.game.seat, dflt = ai.chooseReattack(g, o, opts, src);
+      return D.ask({ kind: 'choose', what: 'reattack', min: 0, max: 1, source: src ? D.ref(src) : undefined, options: opts.map(x => x.w ? { key: key(x), kind: 'card', name: x.w.def.name, seat: x.p.game.seat } : { key: key(x), kind: 'player', seat: x.p.game.seat, name: x.p.game.name, life: x.p.game.you.life }), default: { choose: dflt ? [key(dflt)] : [] },
+        text: `${src ? src.def.name + ': ' : ''}${o.def.name} is attacking. Choose another player or permanent for it to attack, or none to leave it` }, a => { const k = a && [].concat(a.choose || [])[0]; return k == null ? null : opts.find(x => key(x) === k || (!x.w && String(k) === String(x.p.game.seat))) || null; });
     },
     /** A splice cost "An opponent gains 5 life" (Roar of Jukai): which opponent. */
     chooseLifeGiftOpp(g, opps, n, label) {

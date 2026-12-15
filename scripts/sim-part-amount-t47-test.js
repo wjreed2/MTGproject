@@ -42,7 +42,8 @@ F('greatest toughness among other creatures you control', { what: 'among', agg: 
 F('3 plus the number of artifacts you control', { plus: 3 });
 F('the number of creatures you control plus the number of artifacts you control', { what: 'sum' });
 F('the number of instant and sorcery cards in your graveyard', { count: 'pp', zone: 'graveyard' });
-U('its power plus its toughness');   // 'its' after a destroy: no part read by its own family
+{ const r = AMT.read({ kind: 'variable', formula: 'its power plus its toughness' });   // T308: read (refStat: the object the step before took; Phthisis plays it in sim-part-amount-t308-test.js: 6/4 destroyed -> its controller loses 10)
+  ck('"its power plus its toughness" is the power plus the toughness of the object the step before took', !!r && !r.unread && r.k === 'refStat' && r.stats.join() === 'power,toughness', r); }
 U('the mana value among creatures you control');   // no 'different': no count of distinct values
 U('an additional +1/+1 counter');   // a replacement's own words (Arlinn)
 U('1 life for each frobnicated creature they control');   // a word no filter reads: still a gap

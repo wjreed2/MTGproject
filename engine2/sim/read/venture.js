@@ -4,7 +4,7 @@
 //
 //   e.rd.into     'dungeon' (a dungeon of the player's choice) | 'undercity' (Undercity when not in a dungeon, 701.49d)
 //   e.rd.unread   the words, when not understood (the handler records a gap and does nothing). The data files Planechase's
-//                 "planeswalk" under venture (Path of the Animist, TARDIS): not a dungeon, unread.
+//   e.rd.planechase  "planeswalk" filed under venture (Path of the Animist): a Planechase action, nothing in these games (T315)
 //   def.rdRoomTwice     "Room abilities of dungeons you own trigger an additional time" (Hama Pashar)
 //   def.rdDungeonPayoff the card cares about completing a dungeon ("if you've completed a dungeon", "whenever you complete
 //                       a dungeon"): the AI then picks the shortest dungeon (pilot.chooseDungeon)
@@ -29,7 +29,8 @@ function read(e, a, def) {
   const fieldsOnly = !s && !VERB.test(lc(a && a.text)) && !/planeswalk/.test(lc(a && a.text));
   const key = 'venture|' + s + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
-  const rd = (s && readWords(s)) || (fieldsOnly ? { into: 'dungeon', fieldsOnly: true } : { unread: s || lc(a && a.text) || '(no words)' });
+  // T315: Planechase's "planeswalk" (701.31) filed under venture (Path of the Animist): no planar deck in these games, nothing happens
+  const rd = /^(?:then )?planeswalk$/.test(s) ? { planechase: true } : (s && readWords(s)) || (fieldsOnly ? { into: 'dungeon', fieldsOnly: true } : { unread: s || lc(a && a.text) || '(no words)' });
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;

@@ -13,7 +13,8 @@
 //            'lesson'    learn's other choice, "reveal a Lesson card you own from outside the game": a Commander game has no
 //                        cards outside the game (no sideboard), so there is never one to reveal
 //            'connive'   "<it> connives [N]" (701.50a): the permanent's controller draws N, then discards N, and puts a +1/+1
-//                        counter on it for each nonland card discarded this way. `conniver` 'self' | 'target' | 'it' (the
+//                        counter on it for each nonland card discarded this way. `conniver` 'self' | 'target' | 'aimed' (T315: the
+//                        ability's earlier target, "target … . It connives.") | 'it' (the
 //                        object the event or an earlier part named) | 'targets' (each of the targets) | 'convoked' (each
 //                        creature that convoked the spell). The data's own discard / counter / branch effects that spell the
 //                        same connive out are marked `rdBy = 'connive'` and do nothing on their own
@@ -257,6 +258,9 @@ function read(e, a, def, where, cl, bw, effs) {
     const m = cm || CONNIVE.exec(selfName(bw)) || [];
     if (m[1]) rd.may = true;
     rd.conniver = conniverOf(m[2] || '', def) || (e.target && e.target.object && e.target.object.or_self ? 'self' : e.target && e.target.n_targets ? 'target' : null);
+    // T315: "… target attacking creature can't be blocked this turn. It connives." (Kamiz, Doctor Doom): "it" is the target the
+    // sentence before chose (the ability's target), not the trigger's event object
+    if (rd.conniver === 'it' && /\btarget [^.]*\. (?:it|they) connives?\b/i.test(at)) rd.conniver = 'aimed';
     if (!rd.conniver) { rd.unread = 'what connives: ' + (m[0] || t || bw).slice(0, 80); return rd; }
     const nw = m[3];
     rd.n = nw && nw !== 'x' ? { kind: 'fixed', value: numOf(nw) } : (e.n && (e.n.kind === 'fixed' ? e.n : e.n.kind === 'x' ? e.n : nw === 'x' ? e.n : null)) || (nw === 'x' ? null : { kind: 'fixed', value: 1 });

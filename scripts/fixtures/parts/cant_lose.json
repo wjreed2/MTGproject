@@ -201,7 +201,11 @@
    "card": "Transcendence",
    "variation": "you don't lose the game for having 0 or less life (704.5a only)",
    "text": "You don't lose the game for having 0 or less life.",
+   "note": "T307: life set below 20 before Transcendence enters: since T243 its 'When you have 20 or more life, you lose the game' is a real state trigger (603.8), and at the starting 20 life it rightly fires",
    "steps": [
+    {
+     "run": "life:me:5"
+    },
     {
      "put": "me:Transcendence"
     },

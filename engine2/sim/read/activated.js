@@ -396,7 +396,10 @@ function readWith(a, line, selfName) {
       const sacOther = (c.sacrifice && /^sacrifice (?:an?|another|one|two|three) [a-z ]+$/.test(o) && !/\bthis\b/.test(o))
         || /^return (?:an?|one|two|three) [a-z ]+ you control to (?:its|their) owners?'?s? hands?$/.test(o);   // Multani: return two lands you control
       const blightOnly = /^blight \d+(?: \(.*\))?$/.test(o);   // T15: "{1}{W}, Blight 2: Return this card from your graveyard" (Evershrike's Gift): a creature on the battlefield pays
-      if (!o || m || sacOther || blightOnly) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); }
+      // T291: "Tap three untapped Clerics you control: Return this card from your graveyard to your hand" (Gangrenous Goliath,
+      // Otharri, Deathless Ancient): the creatures tapped are on the battlefield; the ability works from the graveyard
+      const tapOthers = rd.parts.some(p => p.k === 'tap_others');
+      if (!o || m || sacOther || blightOnly || tapOthers) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); }
     }
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'command' && e.target && e.target.object && e.target.object.or_self)) { rd.zone = 'command'; rd.gyKeep = true; }
     // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): activated from the hand
@@ -408,6 +411,9 @@ function readWith(a, line, selfName) {
   // "Sacrifice three artifact tokens with different names" (Transmutation Font) is in the sacrifice's own text.
   { const dn = c.sacrifice && /^(two|three|four|five) (artifact |creature )?tokens with different names$/i.exec(String(c.sacrifice.text || '').trim());
     if (dn) rd.parts.push({ k: 'sac_distinct', n: num(dn[1]), type: dn[2] ? dn[2].trim().toLowerCase() : null });
+    // T263: "Sacrifice one or more artifacts" (Radiant Lotus): any number from 1 (602.2b: chosen as it is paid), this one too when it is
+    // of that kind; sac_x with oneOrMore (Game#activate passes them as ctx.removedAll: "for each artifact sacrificed this way")
+    else if (c.sacrifice && /^one or more (artifact|creature|land|enchantment|permanent)s$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) rd.parts.push({ k: 'sac_x', kind: /^one or more ([a-z]+)s$/i.exec(String(c.sacrifice.text).trim())[1].toLowerCase(), oneOrMore: true });
     // FIX5 (D17): a count or several permanents in the sacrifice's own words ("two other creatures": Priest of Forgotten Gods;
     // "a Swamp and a Forest": Jarad; "this creature and another green creature": Magus of the Order; "a red creature, a green
     // creature, and a white creature": Behemoth's Herald): one sac_n part per piece, each paid with a different permanent
@@ -541,6 +547,10 @@ function othersCuts(d) {
     // T201: "Equip abilities you activate of other Equipment cost {1} less to activate" (Bladehold War-Whip): not its own equip
     const mo = /^equip abilities you activate of other equipment cost \{(\d+)\} less to activate\.?$/i.exec(String(e.text || rec.a.text || '').trim());
     if (mo) out.push({ kind: 'equip', n: +mo[1], other: true });
+    // T312: "Boast abilities you activate cost {1} less to activate for each Dragon you control" (Dragonkin Berserker): n for each
+    // permanent the data's count names (e.n, filter.js quantity; Game#abilityCut)
+    const mp = /^(boast|exhaust) abilities you activate cost \{(\d+)\} less to activate for each [a-z]+ you control\.?$/i.exec(String(e.text || rec.a.text || '').trim());
+    if (mp && e.n && e.n.kind === 'count' && e.n.of && e.n.of.controller === 'you') out.push({ kind: mp[1].toLowerCase(), n: +mp[2], per: e.n });
   }
   return (d._actCuts = out);
 }
