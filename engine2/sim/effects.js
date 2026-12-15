@@ -2441,7 +2441,19 @@ function millOp(g, e, ctx) {
     if (rd.which === 'hits') { if (!ctx.revealHits) return skip(g, ctx, 'mill: no reveal-until hits on record'); cards = ctx.revealHits.filter(o => looked.includes(o)); }   // T74 (Old Stickfingers)
     if (rd.which === 'pick') {
       const n = Math.min(rd.n, looked.length), h = looked.length ? libGame(g, looked[0]) || g : g;
-      let picks = n && h.pilot.chooseCards ? h.pilot.chooseCards(h, looked, n, 'graveyard', 'Choose ' + n + ' to put into the graveyard') || [] : looked.slice(0, n);
+      const opps = rd.chooser === 'opp' && g.table ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : null;
+      if (rd.chooser === 'opp' && !(opps && opps.length)) return skip(g, ctx, 'mill: an opponent chooses, and there is none');
+      let picks;
+      if (opps) {
+        // T326: "An opponent chooses one of them. Put that card into your graveyard" (Murmurs from Beyond): you choose the
+        // opponent, that player picks; an AI opponent sends the card worth most to you, a person opponent is asked
+        const o = ((opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, 'chooses the card for your graveyard') : opps[0]) || opps[0]).game;
+        const best = (g.pilot.ai || g.pilot).chooseCards(g, looked, looked.length, 'hand');   // a ranking, never a question
+        picks = o.isHuman ? (o.pilot.chooseCards(o, looked, n, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'the card' : n + ' cards'} ${g.name} puts into their graveyard`) || []) : [];
+        picks = picks.filter(x => looked.includes(x)).slice(0, n);
+        for (const x of best) if (picks.length < n && !picks.includes(x)) picks.push(x);
+        g.note(`    ${o.name} chooses ${picks.map(x => x.def.name).join(', ') || 'nothing'}`);
+      } else picks = n && h.pilot.chooseCards ? h.pilot.chooseCards(h, looked, n, 'graveyard', 'Choose ' + n + ' to put into the graveyard') || [] : looked.slice(0, n);
       picks = [...new Set(picks)].filter(o => looked.includes(o)).slice(0, n);
       for (const o of looked) if (picks.length < n && !picks.includes(o)) picks.push(o);
       cards = picks;

@@ -145,6 +145,8 @@ function classify(e, rd, w0, a, def) {
   if ((m = /^(?:(you may) )?put (it|that card|them|those cards) into (?:your|their|that player's|its owner's) graveyard$/.exec(w)) && !(e.zone_from === 'exile')) return set('looked', { which: m[2] === 'it' || m[2] === 'that card' ? 'it' : 'rest', may: !!m[1] });
   // "put one back and the rest into that player's graveyard" (Dimir Charm): the looker keeps `n` on top, the rest go
   if ((m = /^put (one|two) back and the rest into (?:your|their|that player's) graveyard$/.exec(w))) return set('looked', { which: 'keep', n: num(m[1]), may: false });
+  // T326: "An opponent chooses one of them. Put that card into your graveyard" (Murmurs from Beyond): the opponent picks
+  if ((m = /^an opponent chooses (one|two|three) of (?:them|those cards)\. put (?:that card|those cards) into your graveyard$/.exec(w))) return set('looked', { which: 'pick', n: num(m[1]), may: false, chooser: 'opp' });
   if ((m = /^(?:(you may) )?put (a|an|one|two|three|\w+) of (?:them|those cards) into (?:your|their|that player's) graveyard$/.exec(w)) && num(m[2]) != null) return set('looked', { which: 'pick', n: num(m[2]), may: !!m[1] });
   // Fact or Fiction: "…Put one pile into your hand and the other into your graveyard" (read/draw.js piles puts the chosen
   // pile in hand; what is left of the revealed cards goes here)

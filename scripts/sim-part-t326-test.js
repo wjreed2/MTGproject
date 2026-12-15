@@ -1298,5 +1298,16 @@ for (const ai of [true, false]) row(`it hits op: op gets a Pirate goaded by me f
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Murmurs from Beyond: reveal the top three; an opponent chooses one for your graveyard, the rest go to your hand");
+for (const ai of [true, false]) row(`op picks one of three for my graveyard; the other two to my hand, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Murmurs from Beyond', 'Hill Giant', 'Memnite', 'Shock'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const three = ['me:Hill Giant', 'me:Memnite', 'me:Shock'].map(n => top(H, n));
+  H.cast('me:Murmurs from Beyond', { pool: ['U', 'C', 'C'] });
+  const gy = three.filter(x => x.zone === 'graveyard'), hand = three.filter(x => x.zone === 'hand');
+  check('one to my graveyard, two to my hand', gy.length === 1 && hand.length === 2, [three.map(x => x.def.name + ':' + x.zone), H.log(/Murmurs|chooses|graveyard|hand/i, 8)]);
+  check('an opponent chose (logged)', H.log(/op\w* chooses/i, 4).length > 0, H.log(/chooses/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
