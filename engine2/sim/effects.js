@@ -1719,7 +1719,9 @@ function ownTargets(g, e, ctx, opts) {
     if (nX === 0) return [];
     // P53c strive ("any number of target creatures each get +1/+1", Ajani's Presence): exactly as many as were paid for
     const sv = !nX && !(e.target && e.target.n_targets) && isTargeted(e) && ctx.src && ctx.src.striveTargets ? Math.min(ctx.src.striveTargets, cands.length) : 0;
-    const n = nX || (e.target && e.target.n_targets) || sv || (tc && tc.max) || 1;
+    // T326 (read/put_counter.js kickedN): one target plus one per kick, all of them (601.2c)
+    const kk = !nX && !sv && e.rd && e.rd.kickedN && isTargeted(e) ? Math.min(1 + ((ctx.src && ctx.src.kicked) || 0), cands.length) : 0;
+    const n = nX || (e.target && e.target.n_targets) || sv || kk || (tc && tc.max) || 1;
     // Cast in response to help one particular permanent.
     if (ctx.want && n === 1 && cands.includes(ctx.want)) return (ctx.aimed = [ctx.want]);
     // T266: the fewest the words allow (601.2c): "up to N target" none, "one or two target" one; else the chooser's own rule
@@ -1727,7 +1729,7 @@ function ownTargets(g, e, ctx, opts) {
     const abT = ctx.abilityText || (((ctx.src && ctx.src.def && ctx.src.def.abilities) || []).find(a => (a.effects || []).includes(e)) || {}).text || '';
     const words = e.text || (((abT.match(/\btarget\b/gi) || []).length === 1) ? abT : '');
     const lo = !isTargeted(e) ? null : (tc || require('./read/target_count').range(words) || (e.target && e.target.up_to ? { min: 0 } : null) || {}).min;
-    return (ctx.aimed = g.pilot.chooseCreatures(g, cands, n, e.op, ctx, undefined, sv ? { min: sv } : lo != null ? { min: Math.min(lo, n) } : null));
+    return (ctx.aimed = g.pilot.chooseCreatures(g, cands, n, e.op, ctx, undefined, sv ? { min: sv } : kk ? { min: kk } : lo != null ? { min: Math.min(lo, n) } : null));
   });
 }
 

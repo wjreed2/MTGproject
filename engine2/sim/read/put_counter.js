@@ -213,6 +213,10 @@ function read(e, a, def, where, ptext, prev) {
   const who = (e.target && e.target.who) || null;
   if (e.n && /^the number of colors it is$/i.test(String((e.n.of && e.n.of.text) || e.n.formula || '').trim())) rd.perObj = true;   // T326: each target's own (Jared Carthalion)
   let obj = (e.target && e.target.object) || null;
+  // T326: "Choose target creature, then choose another target creature for each time this spell was kicked" (Strength of the
+  // Tajuru, multikicker): the words are a count, one target plus one per kick (601.2c), not a qualifier: rd.kickedN, played by
+  // effects.js ownTargets; the filter keeps only the kind
+  if (obj && /^target (creature|permanent), then another target \1 for each time this spell was kicked$/.test(lc(obj.text)) && def && def.keywords && def.keywords.has && def.keywords.has('multikicker')) { rd.kickedN = true; delete obj.text; }
   const formula = lc(e.n && e.n.formula);
   where = where || (a && a.kind === 'replacement' ? 'replacement' : '');
   // "This turn, each creature you control enters with an additional +1/+1 counter on it" (Combine Guildmage) / "+1: Until your next

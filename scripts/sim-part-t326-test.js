@@ -2586,5 +2586,18 @@ for (const ai of [true, false]) row(`op has Gray Ogre (3) and Hill Giant (4), op
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Strength of the Tajuru: multikicker {1}; choose target creature, then another target creature for each time this spell was kicked. Put X +1/+1 counters on each of them");
+for (const ai of [true, false]) for (const kicked of [false, true]) row(`X=2, ${kicked ? 'kicked once: two of my creatures' : 'not kicked: one creature'} get two counters, op's Ogre none, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Strength of the Tajuru', 'Gray Ogre', 'Hill Giant', 'Centaur Courser'], op: ['Gray Ogre'], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre'); H.put('me:Hill Giant'); H.put('me:Centaur Courser'); H.put('op:Gray Ogre'); H.settle();
+  if (!ai) H.ans.targets = kicked ? ['Hill Giant', 'Centaur Courser'] : ['Hill Giant'];
+  H.cast('me:Strength of the Tajuru', { pool: ['G', 'G', 'C', 'C', 'C'], x: 2, kicked, keepTurn: true });
+  const got = g.bf.filter(o => o.counters && o.counters['+1/+1'] === 2);
+  check(`${kicked ? 2 : 1} of mine with two counters`, got.length === (kicked ? 2 : 1) && g.bf.every(o => !o.counters || !o.counters['+1/+1'] || o.counters['+1/+1'] === 2), [g.bf.map(o => o.def.name + ':' + ((o.counters && o.counters['+1/+1']) || 0)), H.log(/target/i, 2)]);
+  if (!ai) check('the person is asked for that many', H.asked.some(a => kicked ? /choose 2 creatures/.test(a) : /choose a creature/.test(a)), H.asked);
+  check("op's Ogre has none", !H.G('op').bf.some(o => o.counters && o.counters['+1/+1']), H.G('op').bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
