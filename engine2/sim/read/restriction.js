@@ -490,6 +490,7 @@ function blockLimit(t) {
   if ((m = /can'?t be blocked (?:this turn )?by creatures with power (\w+) or less/.exec(t))) return 'blim:power_le:' + (NUM[m[1]] != null ? NUM[m[1]] : +m[1]);
   if ((m = /can'?t be blocked (?:this turn )?by creatures with power (\w+) or greater/.exec(t))) return 'blim:power_ge:' + (NUM[m[1]] != null ? NUM[m[1]] : +m[1]);
   if (/can'?t be blocked (?:this turn )?by creatures with greater power/.test(t)) return 'blim:greater_power';
+  if (/can'?t be blocked unless it'?s attacking its owner or a permanent its owner controls/.test(t)) return 'blim:atk_owner';   // T326 (Become the Pilot): only its owner, the defending player, may block it (Table#canBlock)
   if (/can'?t be blocked (?:this turn )?except by creatures with haste/.test(t)) return 'blim:except_haste';
   if (/can'?t be blocked (?:this turn )?except by walls/.test(t)) return 'blim:except_walls';
   if (/can'?t be blocked (?:this turn )?except by creatures with flying/.test(t)) return 'blim:except_flying';

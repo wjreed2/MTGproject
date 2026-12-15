@@ -1068,6 +1068,7 @@ class Table {
       if (rule === 'power_le' && bp <= n) return false;
       if (rule === 'power_ge' && bp >= n) return false;
       if (rule === 'greater_power' && bp > ag.chars(attacker).power) return false;
+      if (rule === 'atk_owner' && dg !== ((attacker.stolen && attacker.stolen.from) || ag.ownerOf(attacker))) return false;   // T326: it can be blocked only while it attacks its owner or its owner's permanent
       if (rule === 'except_haste' && !b.has('haste')) return false;
       if (rule === 'except_walls' && !F.hasSub(dg, blocker, 'wall')) return false;
       if (rule === 'except_flying' && !b.has('flying')) return false;
@@ -1137,7 +1138,7 @@ class Table {
     if (B.has('unleash') && ((b.counters || {})['+1/+1'] || 0) > 0) return ' (unleash: it has a +1/+1 counter)';
     if (A.has('skulk') && dg.chars(b).power > ag.chars(a).power) return ' (skulk: greater power)';
     if (RS.rdr(a.def).unblockableSelf) return " (it can't be blocked)";
-    for (const k of A) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); const w = { power_le: `by creatures with power ${n} or less`, power_ge: `by creatures with power ${n} or greater`, greater_power: 'by creatures with greater power', except_haste: 'except by creatures with haste', except_walls: 'except by Walls', except_flying: 'except by creatures with flying', no_flying: 'by creatures with flying', no_walls: 'by Walls', no_colour: 'by creatures of that colour', no_artifact: 'by artifact creatures', only: 'except by ' + RS.blimWords(n), no: 'by ' + RS.blimWords(n) }[rule]; if (w && !this.canBlock(dg, b, ag, a)) return ` (it can't be blocked ${w})`; }
+    for (const k of A) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); const w = { power_le: `by creatures with power ${n} or less`, power_ge: `by creatures with power ${n} or greater`, greater_power: 'by creatures with greater power', atk_owner: 'unless it attacks its owner', except_haste: 'except by creatures with haste', except_walls: 'except by Walls', except_flying: 'except by creatures with flying', no_flying: 'by creatures with flying', no_walls: 'by Walls', no_colour: 'by creatures of that colour', no_artifact: 'by artifact creatures', only: 'except by ' + RS.blimWords(n), no: 'by ' + RS.blimWords(n) }[rule]; if (w && !this.canBlock(dg, b, ag, a)) return ` (it can't be blocked ${w})`; }
     { const pb = this.locked(dg, 'power_block'); if (pb && pb.some(x => x.s === ag)) return ` (${pb[0].o.def.name}: creatures with power less than its power can't block)`; }
     if (b.def.mv % 2 === 0 && this.locked(dg, 'no_even_block')) return ` (${this.locked(dg, 'no_even_block')[0].o.def.name}: no blocks with even mana value creatures)`;
     if (protectedFrom(ag, a, b)) return ' (protection)';

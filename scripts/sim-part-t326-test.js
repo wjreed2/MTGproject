@@ -3144,5 +3144,21 @@ row('Magus sacrificed for the cost: me then has 0 creatures, so every other crea
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Become the Pilot: you control the enchanted creature; it gets +2/+2 and can't be blocked unless it's attacking its owner or a permanent its owner controls");
+row("cast on one of op's creatures: I control it, +2/+2; op2's Gray Ogre can't block it, op's other creature (its owner's) can", () => {
+  const H = mk({ me: ['Become the Pilot'], op: ['Grizzly Bears', 'Hill Giant'], op2: ['Gray Ogre'] }, { ai: true, cards });
+  const me = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  const gb = H.put('op:Grizzly Bears'), hg = H.put('op:Hill Giant'), go = H.put('op2:Gray Ogre'); H.settle();
+  H.cast('me:Become the Pilot', { pool: 'UUUUU' });
+  const mine = me.bf.find(o => o.def.isCreature), left = op.bf.find(o => o.def.isCreature);
+  check("I control one of op's creatures", !!mine && !!left && !!mine.stolen && mine.stolen.from === op, me.bf.map(o => o.def.name));
+  if (!mine || !left) return;
+  const ch = me.chars(mine); check('it gets +2/+2', ch.power === mine.def.basePower + 2 && ch.toughness === mine.def.baseToughness + 2, ch.power + '/' + ch.toughness);
+  check("op2's Gray Ogre can't block it (op2 is not its owner)", !H.t.canBlock(op2, go, me, mine));
+  check("op's creature can block it (op owns it)", !!H.t.canBlock(op, left, me, mine));
+  check('the reason is shown', /unless it attacks its owner/.test(H.t.cantBlockWhy(op2, go, me, mine) || ''), H.t.cantBlockWhy(op2, go, me, mine));
+  check('no gaps (the control Aura audit note aside: t109)', H.skips().filter(x => !/static gain_control/.test(x)).length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
