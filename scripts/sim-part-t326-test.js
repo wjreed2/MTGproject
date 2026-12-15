@@ -477,5 +477,20 @@ for (const ai of [true, false]) row(`Kianne (2 colors) gets 2, Gray Ogre (1) get
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Gyrus, Waker of Corpses: attacks; you may exile target creature card with lesser power from your graveyard; a tapped and attacking token copy, exiled at end of combat');
+for (const ai of [true, false]) row(`Gyrus 3/3: Gray Ogre (2) may be chosen, Hill Giant (3) may not, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Gyrus, Waker of Corpses', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  const gy = H.put('me:Gyrus, Waker of Corpses', 'battlefield', { withCounters: { '+1/+1': 3 } });
+  const bears = H.put('me:Gray Ogre', 'graveyard'), giant = H.put('me:Hill Giant', 'graveyard'), g = H.G('me');
+  if (!ai) { H.ans.may = true; H.ans.targets = 'Gray Ogre'; }
+  const l0 = H.G('op').you.life;
+  H.turn('me', { attack: [['me:Gyrus, Waker of Corpses', 'op']] });
+  check('Gyrus is 3/3', g.chars(gy).power === 3 || gy.zone !== 'battlefield', g.chars(gy).power);
+  check('Gray Ogre exiled from the graveyard, Hill Giant not', bears.zone === 'exile' && giant.zone === 'graveyard', [bears.zone, giant.zone, H.log(/Gyrus|exile|token/i, 8)]);
+  check('the token copy attacked too: op dealt 3 + 2', H.G('op').you.life === l0 - 5, [l0, H.G('op').you.life, H.log(/Gyrus|token|damage/i, 8)]);
+  check('the token is gone after combat', !g.bf.some(o => o.isToken && o.def.name === 'Gray Ogre'), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
