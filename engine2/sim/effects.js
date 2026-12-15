@@ -4823,7 +4823,7 @@ const OPS = {
     }
     // T22: "Return target creature card … to the battlefield. Put a flying counter on it." (read/put_counter.js anaphor 'returned'):
     // the card the return put onto the battlefield (ctx.last); none came back: nothing
-    if (rd.anaphor === 'returned') {
+    if (rd.anaphor === 'returned' || rd.anaphor === 'made') {   // (T326 'made': the token the create_token before it made)
       if (ctx.announcing) return false;
       const back = [].concat(ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield');
       for (const o of back) { (o.home || g).addCounter(o, kind, n, by); g.note(`    ${n !== 1 ? n + ' ' : 'a '}${kind} counter${n !== 1 ? 's' : ''} on ${o.def.name}`); }

@@ -904,6 +904,10 @@ function amount274(g, r, ctx) {
     case 'oppPctr': return opps.reduce((k, h) => k + playerCounters(h, r.kind), 0);
     // (no creature given (Game#audit asks with the source alone): the one it is attached to; attached to none, no bonus to give)
     case 'hostStat': { const o = (ctx && ctx.obj) || (src && src.attachedTo); if (!o || !o.def) return 0; return r.stat === 'mv' ? (o.def.mv || 0) : stat(o, r.stat); }
+    // T326: "for each Aura and Equipment attached to this creature other than <name>" (Animal Friend's granted ability: this creature
+    // is the source of the ability, the named card is the Aura that grants it)
+    case 'attachedOther': { const o = src; if (!o) return 0; const all = g.table ? g.table.games.flatMap(h => h.bf) : g.bf;
+      return all.filter(x => x.attachedTo === o && (x.def.isAura || x.def.isEquipment) && String(x.def.name || '').toLowerCase() !== r.other).length; }
     case 'hostCtrs': { const o = (ctx && ctx.obj) || (src && src.attachedTo); if (!o) return 0; return Object.entries(o.counters || {}).filter(([c, v]) => v > 0 && (!r.kind || c === r.kind)).reduce((a, [, v]) => a + v, 0); }
     case 'resolved': return ctx && ctx.resolveCount != null ? ctx.resolveCount : null;
     // T279: the creature's own keyword number ("for each point of bushido it has", Takeno: its printed instances, read/keyword.js)

@@ -1204,5 +1204,17 @@ for (const ai of [true, false]) row(`op's Hill Giant (3) and op2's Gray Ogre (2)
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Animal Friend: enchanted creature has \"whenever this creature attacks, create a 1/1 Squirrel; a +1/+1 counter on it for each Aura and Equipment attached to this creature other than Animal Friend\"");
+for (const ai of [true, false]) row(`Hill Giant with Animal Friend, Holy Strength and Bonesplitter attacks: a Squirrel with two counters, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Animal Friend', 'Hill Giant', 'Holy Strength', 'Bonesplitter'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), hg = H.put('me:Hill Giant');
+  for (const n of ['Animal Friend', 'Holy Strength', 'Bonesplitter']) H.put('me:' + n).attachedTo = hg;
+  H.settle();
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  const sq = g.bf.filter(x => x.def.name === 'Squirrel');
+  check('one Squirrel with two +1/+1 counters', sq.length === 1 && ((sq[0].counters || {})['+1/+1'] || 0) === 2, [sq.map(x => x.counters), H.log(/Animal|Squirrel|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

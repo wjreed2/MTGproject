@@ -805,6 +805,7 @@ function fam308(s) {
   //   value among cards in your graveyard' (Oskar), 'each counter among players and permanents' (Lumbering Megasloth),
   //   'the total power of the cards exiled this way' (Stitcher Geralf: the exile before it), 'total mana value of cards
   //   milled this way' (Fateful Tempest: the mill before it)
+  if ((m = /^for each aura and equipment attached to (?:this creature|it) other than (.+)$/.exec(s))) return { what: 't274', k: 'attachedOther', other: m[1].trim() };   // T326 (Animal Friend)
   if (/^for each creature type among creatures you control$/.test(s)) return { what: 't274', k: 'crTypes', except: null, changelingAll: true };
   if ((m = /^for each different (mana value|power|toughness) among cards in your graveyard$/.exec(s))) return { what: 't274', k: 'gyDistinct', stat: STAT[m[1]] };
   if (/^for each (?:each )?counter among (?:players and permanents|permanents and players)$/.test(s)) return { what: 't274', k: 'allCtrs' };
