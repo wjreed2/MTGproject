@@ -4812,7 +4812,7 @@ const OPS = {
     if (rd.distribute && targets.length > 0) {
       const split = distribution(g, targets, n, ctx);
       targets.forEach((o, i) => { if (split[i] > 0) (o.home || g).addCounter(o, kind, split[i], by); });
-    } else for (const o of targets) { const b = {}; for (const k of kinds) b[k] = n; (o.home || g).putCounters(o, b, by); }
+    } else for (const o of targets) { const b = {}, m = rd.perObj ? F.quantity(g, e.n, Object.assign(Object.create(ctx), { obj: o }), 1) || 0 : n; if (rd.perObj && m <= 0) continue; for (const k of kinds) b[k] = m; (o.home || g).putCounters(o, b, by); }   // (T326 perObj: each target's own amount)
     if (isPT) g.sba();
     return targets.length > 0;
   },

@@ -208,6 +208,7 @@ function read(e, a, def, where, ptext, prev) {
   const aw = lc(at);
   const kind = rd.kind = kindOf(e, t || aw) || null;
   const who = (e.target && e.target.who) || null;
+  if (e.n && /^the number of colors it is$/i.test(String((e.n.of && e.n.of.text) || e.n.formula || '').trim())) rd.perObj = true;   // T326: each target's own (Jared Carthalion)
   let obj = (e.target && e.target.object) || null;
   const formula = lc(e.n && e.n.formula);
   where = where || (a && a.kind === 'replacement' ? 'replacement' : '');

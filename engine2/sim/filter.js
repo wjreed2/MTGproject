@@ -1201,6 +1201,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'diceDistinct') return ctx && ctx.dice ? new Set(ctx.dice).size : null;   // T220 (Circuits Act)
   if (r.what === 'dmgTurn') { const o = ctx && ctx.src; if (!o) return null; const h = o.home || g; return o.dmgAmtKey === (h.dmgKey ? h.dmgKey() : g.dmgKey()) ? o.dmgAmt || 0 : 0; }   // T220 (Tangled Colony)
   if (r.what === 'lifeMax' && r.opp) { const os = g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []; return os.length ? Math.max(...os.map(h => h.you.life)) : 0; }   // T216
+  if (r.what === 'colorsIt') { const o = ctx && ctx.obj; return o && o.def ? new Set(((o.home || g).chars(o).colors || o.def.colors || [])).size : 0; }   // T326 (Jared Carthalion)
   if (r.what === 'maxDmgTurn') { const T = g.table || g, k = g.table ? g.table.turnId() : g.turnKey; return T.maxDmg && T.maxDmg.key === k ? T.maxDmg.n : 0; }   // T326 (Impact Resonance)
   if (r.what === 'lifeMax') return Math.max(...(g.table ? g.table.games.filter(h => !h.eliminated) : [g]).map(h => h.you.life));
   if (r.what === 'among' && r.attacking) {

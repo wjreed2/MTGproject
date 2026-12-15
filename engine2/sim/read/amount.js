@@ -291,6 +291,9 @@ function family(s) {
   // ability just rolled (effects.js runList rolls them from the words, ctx.dice)
   if (/^for each different result$/.test(s)) return { what: 'diceDistinct' };
   if (/^the highest life total among all players$/.test(s)) return { what: 'lifeMax' };
+  // T326: "put a number of +1/+1 counters on it equal to the number of colors it is" (Jared Carthalion): each target's own colors
+  // (filter.quantity ctx.obj; effects.js put_counter counts it per target, read/put_counter.js perObj)
+  if (/^the number of colors it is$/.test(s)) return { what: 'colorsIt' };
   // T326: "the greatest amount of damage dealt by a source to a permanent or player this turn" (Impact Resonance): the largest one
   // record of damage this turn (Game#damage records: Table maxDmg)
   if (/^the greatest amount of damage dealt by a source to a permanent or player this turn$/.test(s)) return { what: 'maxDmgTurn' };
@@ -412,6 +415,7 @@ function readOf(n) {
     const om = n.kind === 'variable' && /^the number of (?:your )?opponents (?:with|who have) (one|two|three|four|five|six|seven|\d+) or more cards in (?:their )?hand$/i.exec(String(n.formula || '').trim());
     if (om) return { what: 'count', count: 'oppsHand', min: num(om[1].toLowerCase()), words: n.formula };
     if (cm) return { what: 'count', count: 'chosenCards', zone: cm[2].toLowerCase(), cardType: cm[1] ? cm[1].toLowerCase() : null, words: n.formula }; }
+  if (n.kind === 'count' && /^the number of colors it is$/i.test(String((n.of && n.of.text) || '').trim())) return { what: 'colorsIt', words: n.of.text, t22: true };   // T326 (Jared Carthalion; t22: read by its fields, filter.js ownAmount)
   if (n.kind === 'count') {
     const of = n.of || {};
     { const fc = of.text && family(core(of.text)); if (fc && fc.what === 'count' && fc.count === 'counters' && fc.of === 'self') return Object.assign(fc, { words: of.text }); }   // "ribbon counters on this creature" filed as a count

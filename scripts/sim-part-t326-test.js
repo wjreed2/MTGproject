@@ -466,5 +466,16 @@ for (const ai of [true, false]) row(`activated: Wydwen to hand, 1 life paid, ${a
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Jared Carthalion −3: up to two target creatures; on each, +1/+1 counters equal to the number of colors it is');
+for (const ai of [true, false]) row(`Kianne (2 colors) gets 2, Gray Ogre (1) gets 1, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Jared Carthalion', 'Kianne, Corrupted Memory', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const j = H.put('me:Jared Carthalion'), k = H.put('me:Kianne, Corrupted Memory'), o = H.put('me:Gray Ogre');
+  if (!ai) H.ans.targets = ['Kianne, Corrupted Memory', 'Gray Ogre'];
+  H.activate('me:Jared Carthalion', 1, { loyalty: true });
+  const c = x => ((x.counters || {})['+1/+1'] || 0);
+  check('Kianne 2, Gray Ogre 1', c(k) === 2 && c(o) === 1, [c(k), c(o), H.log(/Jared|counter/i, 6), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
