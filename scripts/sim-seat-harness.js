@@ -33,7 +33,7 @@ function mk(decks, opts) {
     chooseStack: list => { HS.asked.push('stack: [' + list.map(x => nm(x.it && (x.it.obj || x.it.src))) + ']'); const f = HS.stackPick; return f ? f(list) : list[list.length - 1] || null; },
     priority: (g, v) => (HS.resp.me ? HS.resp.me(g, v) : null),
     mainPhase: g => { const sc = HS.scripts.me; const f = sc && (g.phase === 'main1' ? sc.main1 : sc.main2); if (f) f(); },
-    declareAttackers: g => { const sc = HS.scripts.me; if (!sc || !sc.attack || sc._atk) return []; sc._atk = true; const pairs = sc.attack.map(([a, d]) => [ref(a).o, g.opps.find(p => p.game === G(d))]); g.attackPlan = new Map(pairs); return pairs.map(x => x[0]); },
+    declareAttackers: g => { const sc = HS.scripts.me; if (!sc || !sc.attack || sc._atk) return []; sc._atk = true; const pairs = sc.attack.map(([a, d]) => [ref(a).o, g.opps.find(p => p.game === G(split1(d)[0]))]); g.attackPlan = new Map(pairs); const ws = sc.attack.filter(([, d]) => split1(d)[1]).map(([a, d]) => [ref(a).o, ref(d).o]); g.walkerPlan = new Map(ws); return pairs.map(x => x[0]); },   // (T326: 'op:<planeswalker>' attacks that planeswalker, as P.chooseAttackers)
     declareBlocks: (g, attackers) => { const m = new Map(); for (const sc of Object.values(HS.scripts)) for (const [b, a] of Object.entries((sc && sc.blocks) || {})) { const B = ref(b), A = ref(a); if (B.g === g && B.o && A.o) m.set(A.o, (m.get(A.o) || []).concat(B.o)); } return m; },
     orderTriggers: () => {}, ninjutsuStep: () => {},
   };

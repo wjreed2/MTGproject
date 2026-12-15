@@ -2227,5 +2227,19 @@ for (const ai of [true, false]) row(`${ai ? 'AI: four (a creature, an artifact, 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Vraska, Swarm's Eminence: -2: a 1/1 deathtouch Assassin with \"Whenever this token deals damage to a planeswalker, destroy that planeswalker\"");
+for (const ai of [true, false]) row(`the Assassin attacks op's Jace Beleren (loyalty 3): 1 damage, Jace destroyed; Vraska's own trigger: a +1/+1 counter on it, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ["Vraska, Swarm's Eminence"], op: ['Jace Beleren'], op2: [] }, { ai, cards });
+  const g = H.G('me'), v = H.put("me:Vraska, Swarm's Eminence"), jb = H.put('op:Jace Beleren'); H.settle();
+  if (!((v.counters || {}).loyalty)) v.counters = Object.assign({}, v.counters, { loyalty: 5 }); if (!((jb.counters || {}).loyalty)) jb.counters = Object.assign({}, jb.counters, { loyalty: 3 });
+  H.turn('me', { main1: () => H.activate("me:Vraska, Swarm's Eminence", 0, { loyalty: true, keepTurn: true }) });
+  const tok = g.bf.find(x => x.def.name === 'Assassin');
+  check('a 1/1 Assassin with deathtouch', !!tok && g.hasKw(tok, 'deathtouch') && g.chars(tok).power === 1, [!!tok]);
+  H.turn('me', { attack: [['me:Assassin', 'op:Jace Beleren']] });
+  check('Jace Beleren destroyed', jb.zone === 'graveyard', [jb.zone, H.log(/Assassin|Jace|destroy/i, 6)]);
+  check('a +1/+1 counter on the Assassin', !!tok && ((tok.counters || {})['+1/+1'] || 0) === 1, [tok && tok.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
