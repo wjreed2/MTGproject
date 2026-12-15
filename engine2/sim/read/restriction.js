@@ -242,6 +242,9 @@ const LOCKS = [
   // An Aura on a player (a Curse): binds only the enchanted player (Grievous Wound, Curse of Exhaustion).
   [/enchanted player can'?t gain life/i, () => ({ kind: 'no_lifegain', enchanted: true })],
   [/enchanted player can'?t cast more than one spell each turn/i, () => ({ kind: 'max_one', enchanted: true, types: [] })],
+  // T326: "Enchanted player can't activate abilities that aren't mana abilities or loyalty abilities." (Overwhelming Splendor):
+  // on the battlefield (Table#cantActivateWhy) and from any other zone (Table#zoneActBanWhy: cycling, unearth, …)
+  [/enchanted player can'?t activate abilities that aren'?t mana abilities( or loyalty abilities)?/i, m => ({ kind: 'no_act_nonmana', enchanted: true, loyaltyOk: !!m[1] })],
   [/your opponents can'?t search libraries|your opponents control can'?t cause their controller to search/i, () => ({ kind: 'no_search' })],
   // P54b: "Players can't pay life [or sacrifice creatures] to cast spells or [to] activate abilities [that aren't mana abilities]"
   // (Karn's Sylex, Angel of Jubilation): the cost can't be paid (Table#costBanWhy, Game#castable / activatable).

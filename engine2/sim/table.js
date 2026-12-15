@@ -595,6 +595,7 @@ class Table {
       if (l.kind === 'no_loyalty' && a && obj.def.loyaltyAbilities && obj.def.loyaltyAbilities.some(r => r.a === a)) return `${o.def.name}: ${l.words}`;   // T32 (The Immortal Sun)
       if (l.kind === 'no_activate' && l.types.some(is)) return `${o.def.name}: activated abilities of ${l.types.map(t => t + 's').join(' and ')}${l.all ? '' : ' your opponents control'} can't be activated`;
       if (l.kind === 'no_activate_named' && o.chosenName && obj.def.name === o.chosenName && !(l.nonmana && (!a || a.kind === 'mana'))) return `${o.def.name}: activated abilities of sources named ${o.chosenName} can't be activated${l.nonmana ? ' unless they are mana abilities' : ''}`;   // P48
+      if (l.kind === 'no_act_nonmana' && a && !require('./cards').isManaAbility(a) && !(l.loyaltyOk && obj.def.loyaltyAbilities && obj.def.loyaltyAbilities.some(r => r.a === a))) return `${o.def.name}: ${g.name} can't activate abilities that aren't mana abilities${l.loyaltyOk ? ' or loyalty abilities' : ''}`;   // T326 (Overwhelming Splendor)
       if (l.kind === 'own_turn' && l.acts && this.active && this.active !== g) return `${o.def.name}: you can activate abilities only during your own turn`;   // T150 (City of Solitude; mana abilities too, 605.1a)
       if (l.kind === 'no_combat_cast' && l.acts === 'nonmana' && a && !require('./cards').isManaAbility(a) && this.active && (this.active.combat || this.active.phase === 'combat')) return `${o.def.name}: you can't activate abilities that aren't mana abilities during combat`;   // T150 (Hand to Hand)
       if (l.kind === 'silence' && l.acts && this.active === s && s !== g && l.acts.some(is)) return `${o.def.name}: you can't activate abilities of ${l.acts.map(t => t + 's').join(', ')} during ${s.name}'s turn`;
@@ -611,6 +612,7 @@ class Table {
   zoneActBanWhy(g, obj) {
     if (!obj || !obj.zone) return null;
     { const w = this.playerActBanWhy(g, null, true); if (w) return w; }   // T155: an ability from hand / graveyard is never a mana ability here
+    for (const { l, o } of this.locksOn(g)) if (l.kind === 'no_act_nonmana') return `${o.def.name}: ${g.name} can't activate abilities that aren't mana abilities`;   // T326 (Overwhelming Splendor)
     for (const { l, o } of this.locksOn(g)) if (l.actsFrom && l.actsFrom === obj.zone) return `${o.def.name}: you can't activate abilities of cards in ${obj.zone === 'graveyard' ? 'graveyards' : obj.zone}`;
     return null;
   }

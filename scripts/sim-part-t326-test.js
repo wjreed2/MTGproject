@@ -4757,5 +4757,19 @@ row("op's Hill Giant exiled; I may cast it from exile, paid with {C}{C}{C}{C}; i
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Overwhelming Splendor: "Enchanted player can\'t activate abilities that aren\'t mana abilities or loyalty abilities."');
+row("on op: Mind Stone's draw ability and Lonely Sandbar's cycling banned; its mana ability and Narset's +1 allowed; op2 unaffected; op's Hill Giant 1/1", () => {
+  const H = mk({ me: ['Overwhelming Splendor'], op: ['Mind Stone', 'Lonely Sandbar', 'Narset Transcendent', 'Hill Giant'], op2: ['Mind Stone'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2'), T = g.table;
+  const ms = H.put('op:Mind Stone'), nt = H.put('op:Narset Transcendent'), hg = H.put('op:Hill Giant'), ms2 = H.put('op2:Mind Stone');
+  const ls = o.you.library.find(x => x.def.name === 'Lonely Sandbar'); o.move(ls, 'hand'); H.settle();
+  const w = () => [T.cantActivateWhy(o, ms, ms.def.activated[0].a), T.cantActivateWhy(o, ms), T.cantActivateWhy(o, nt, nt.def.loyaltyAbilities[0].a), T.zoneActBanWhy(o, ls), T.cantActivateWhy(o2, ms2, ms2.def.activated[0].a)].map(x => !!x);
+  check('nothing banned before', w().every(x => !x), w());
+  H.ans.targets = 'player:' + o.seat; H.cast('me:Overwhelming Splendor', { pool: '{6}{W}{W}' }); H.settle();
+  check('draw + cycling banned; mana, loyalty, op2 not', JSON.stringify(w()) === JSON.stringify([true, false, false, true, false]), w());
+  check("op's Hill Giant 1/1", o.chars(hg).power === 1 && o.chars(hg).toughness === 1, [o.chars(hg).power, o.chars(hg).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
