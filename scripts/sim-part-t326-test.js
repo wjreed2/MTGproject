@@ -5393,5 +5393,16 @@ for (const [pick, stays] of [[['Hill Giant'], false], [['Craw Wurm', 'Hill Giant
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const resp of [false, true]) row('Reap at the opponent with two black creatures: two cards back from my graveyard' + (resp ? ', still two after one of them dies in response (counted as cast)' : ''), () => {
+  const H = mk({ me: ['Reap', 'Sol Ring', 'Mind Stone', 'Ornithopter'], op: ['Vampire Nighthawk', 'Bloodghast', 'Murder'], op2: ['Serra Angel'] }, { ai: true, cards });
+  H.put('op:Vampire Nighthawk'); H.put('op:Bloodghast'); H.put('op2:Serra Angel'); const g = H.G('me');
+  for (const n of ['Sol Ring', 'Mind Stone', 'Ornithopter']) g.move(g.you.library.find(x => x.def.name === n), 'graveyard');
+  H.settle(); if (resp) H.respondWith('op', 'Murder', { aim: 'op:Bloodghast' });
+  H.cast('me:Reap', { pool: ['G', 'C'] }); H.settle();
+  check('two cards to hand', g.you.hand.length === 2 && g.you.graveyard.some(o => o.def.name === 'Ornithopter'), g.you.hand.map(o => o.def.name));
+  if (resp) check('Bloodghast died first', H.bf('op').length === 1, H.bf('op'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

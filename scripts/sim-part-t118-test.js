@@ -46,7 +46,9 @@ const ROWS = [
   ['Borrowed Knowledge: draw as many as the target opponent\'s hand', 'Borrowed Knowledge', (H, a, d, e) => { hand(H, a, 0); hand(H, d, 1); hand(H, e, 3); H.ans.target_player = d; H.cast(a + ':Borrowed Knowledge', { aim: 'player:' + d, modes: [0] }); return 'hands ' + [a, d, e].map(s => hl(H, s)).join(','); }, 'hands 1,1,3'],
   ['Bandit\'s Talent level 2: only the opponent whose upkeep it is loses 2', 'Bandit\'s Talent', (H, a, d, e) => { const o = H.put(a + ':Bandit\'s Talent'); o.level = 2; H.G(a).dirty(); hand(H, d, 0); hand(H, e, 3); const l = L0(H); H.turn(e); const r1 = dl(H, a, l); H.turn(d); return r1 + ' / ' + dl(H, a, l); }, 'dl 0,0,0 / dl 0,-2,0'],
   // ── detector: no player chosen for the count (words:quantity) ──
-  ['Reap: X counted over every opponent, no opponent targeted: a gap', 'Reap', () => gapOf('Reap'), 'gap'],
+  // (T326: read since; its X is its own number of targets, counted as it is cast with the target opponent's permanents: effects.js
+  // asCastTargets; played in sim-part-t326-test.js)
+  ['Reap: X counted for the target opponent as it is cast: read', 'Reap', () => gapOf('Reap'), 'read'],
   ['Spoils of Evil: target opponent\'s graveyard unread: a gap', 'Spoils of Evil', () => gapOf('Spoils of Evil'), 'gap'],
   ['Nyxathid: the chosen player\'s hand: a gap', 'Nyxathid', () => gapOf('Nyxathid'), 'gap'],
   ['Jeska\'s Will: the hand count has its own target: read', 'Jeska\'s Will', () => gapOf('Jeska\'s Will'), 'read'],

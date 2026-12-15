@@ -1168,6 +1168,9 @@ function tokenSize(g, e, rd, ctx, n, exiled) {
   }
   return { X, n };
 }
+// T326 (Reap): "Return up to X target cards …, where X is the number of black permanents target opponent controls as you cast this
+// spell": X is how many targets the spell has, so it is counted as the spell is cast (601.2c), the one moment the count is ever taken
+const asCastTargets = e => /\bup to x target\b[^.]*\bwhere x is the number of [a-z ,-]+? target (?:player|opponent) controls as you cast this spell\.?$/i.test(String(e && e.text || '').trim());
 function handCountKey(e) {
   const n = e && e.n, of = n && n.kind === 'count' && n.of;
   // T6: "draw cards equal to the damage dealt to target opponent this turn" (Knollspine Dragon): that opponent is a target too
@@ -1194,7 +1197,7 @@ function handCountKey(e) {
   // T118: "draw a card for each tapped creature target opponent controls" (Borrowing 100,000 Arrows), "a hone counter on Sting for
   // each creature target opponent controls" (Sting), filed as every opponent's ({controller:'opp'}, no words): that player is a
   // target (115.1), chosen as it goes on the stack; filter.js quantity counts that player's battlefield
-  if (of && of.controller === 'opp' && !of.text && (!of.zone || of.zone === 'battlefield') && /\b(?:for each|the number of) [a-z ,-]+? target (?:player|opponent) controls\b/i.test(String(e.text || '')) && !/\bas you cast\b/i.test(String(e.text || ''))) { const tw = /\btarget (player|opponent) controls\b/i.exec(String(e.text)); if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + tw[1].toLowerCase() }, enumerable: false }); return n; }
+  if (of && of.controller === 'opp' && !of.text && (!of.zone || of.zone === 'battlefield') && /\b(?:for each|the number of) [a-z ,-]+? target (?:player|opponent) controls\b/i.test(String(e.text || '')) && (!/\bas you cast\b/i.test(String(e.text || '')) || asCastTargets(e))) { const tw = /\btarget (player|opponent) controls\b/i.exec(String(e.text)); if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + tw[1].toLowerCase() }, enumerable: false }); return n; }
   // T326: "Choose target player. You create a tapped Powerstone token for each nonland card in that player's graveyard that was
   // put there from the battlefield this turn" (Wreck Hunter): the data folds "choose target player" into the effect's words
   // and files no player; that player is a target of the amount's (115.1), and "that player" in its count is that one (run: ctx.tpNow)
