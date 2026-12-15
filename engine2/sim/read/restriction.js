@@ -1222,7 +1222,7 @@ function printed(def) {
     // Flickering Ward: "This effect doesn't remove this Aura" (table.js protTexts, 704.5m).
     keepsAura: /this effect doesn'?t remove/i.test(text),
     // T326 Skullbriar: "Counters remain on ~ as it moves to any zone other than a player's hand or library." (Game#move)
-    keepCounters: new RegExp("(?:^|\\n)counters remain on (?:this creature|" + name + "|" + name.split(',')[0] + ") as it moves to any zone other than a player'?s hand or library", 'i').test(text),
+    keepCounters: new RegExp("(?:^|\\n)counters remain on (?:this creature|" + name + "|" + name.split(',')[0] + ") as it moves to any zone other than a player'?s hand or library", 'i').test(text) || undefined,   // (absent when false: every other card's reading unchanged)
     // Spelunking: "Lands you control enter untapped" (Game#rules landsUntapped).
     landsUntapped: /(?:^|\n|\. )lands you control enter untapped/i.test(text),
     // Questing Beast: "Combat damage that would be dealt by creatures you control can't be prevented." (table.js preventsCombat)
