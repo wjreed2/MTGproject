@@ -7730,8 +7730,9 @@ const OPS = {
     if (rd.form === 'et_turn' && g.table) {   // T34 (Due Respect, Nahiri's Lithoforming): permanents entering this turn enter tapped
       if (ctx.announcing) return false;
       const T = g.table, k = T.turnId();
-      (T.etTurnRules = (T.etTurnRules || []).filter(x => x.key === k)).push({ key: k, types: rd.etTypes || null, by: rd.etMine ? g : null });
-      g.note(`    ${rd.etMine ? 'your ' : ''}${rd.etTypes ? rd.etTypes.join(' / ') + 's' : 'permanents'} enter tapped this turn`);
+      // (T326 untilNext, Cone of Cold: until this player's next turn, by turnSeq; etOpps: its opponents' permanents)
+      (T.etTurnRules = (T.etTurnRules || []).filter(x => x.key === k || (x.untilOf && (x.untilOf.turnSeq || 0) === x.seq))).push(rd.untilNext ? { key: null, untilOf: g, seq: g.turnSeq || 0, types: rd.etTypes || null, oppsOf: rd.etOpps ? g : null } : { key: k, types: rd.etTypes || null, by: rd.etMine ? g : null });
+      g.note(`    ${rd.etMine ? 'your ' : rd.etOpps ? "opponents' " : ''}${rd.etTypes ? rd.etTypes.join(' / ') + 's' : 'permanents'} enter tapped ${rd.untilNext ? 'until your next turn' : 'this turn'}`);
       return true;
     }
     if (rd.form === 'opps_attack_turn' && g.table) {

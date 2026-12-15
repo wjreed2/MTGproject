@@ -4590,5 +4590,21 @@ row("op's Hill Giant (4) and Gray Ogre (3) exiled with Ashiok: X 3 takes the Ogr
   }
 });
 
+console.log('Cone of Cold (20): tap all creatures your opponents control, they do not untap next; until your next turn, creatures your opponents control enter tapped');
+row("a 20: op's Hill Giant entering later (op2's turn) enters tapped, my Gray Ogre does not; after my next turn begins, op's Gray Ogre enters untapped", () => {
+  const H = mk({ me: ['Cone of Cold', 'Gray Ogre'], op: ['Hill Giant', 'Gray Ogre', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const el = H.put('op:Llanowar Elves');
+  g.rng = () => 0.99;
+  H.cast('me:Cone of Cold', { pool: ['U', 'U', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('rolled 20: Elves tapped', el.tapped, H.log(/Cone|roll|tap/i, 6));
+  H.turn('op2', {});
+  const hg = H.put('op:Hill Giant'), mine = H.put('me:Gray Ogre');
+  check("op's Hill Giant entered tapped; my Ogre untapped", hg.tapped && !mine.tapped, [hg.tapped, mine.tapped]);
+  H.turn('me', {});
+  const og = H.put('op:Gray Ogre');
+  check("my next turn: op's Gray Ogre enters untapped", !og.tapped, og.tapped);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

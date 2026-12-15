@@ -609,6 +609,12 @@ function onResolution(e, at, ot) {
     if (ss.length === 1) { const em = /^(permanents|lands you control|creatures you control|permanents you control)\s+enter (?:the battlefield )?tapped this turn\.?$/.exec(ss[0]);
       return em ? { form: 'et_turn', etTypes: /^lands/.test(em[1]) ? ['land'] : /^creatures/.test(em[1]) ? ['creature'] : null, etMine: /you control/.test(em[1]) } : { form: 'et_turn', unread: ss[0] }; }
   }
+  // T326 (Cone of Cold): "Until your next turn, creatures your opponents control enter tapped.": the same rule, kept until this
+  // player's next turn (Table#etTurnRules untilSeq), for permanents of that kind its opponents control (etOpps)
+  if (k === 'enters_tapped' && e.duration === 'until_your_next_turn') {
+    const em = /^until your next turn, (permanents|creatures|lands|artifacts) your opponents control enter (?:the battlefield )?tapped\.?$/.exec(t.toLowerCase());
+    if (em) return { form: 'et_turn', etTypes: em[1] === 'permanents' ? null : [em[1].replace(/s$/, '')], etOpps: true, untilNext: true };
+  }
   // T36: "Spells you control can't be countered by blue or black spells this turn" (Autumn's Veil): Table#uncounterable with
   // the countering spell's colours (an ability, or a spell of another colour, still counters)
   if (k === 'cant_be_countered' && e.duration === 'eot' && /^by (?:[a-z]+ or )?[a-z]+ spells$/.test(t.toLowerCase())) {
