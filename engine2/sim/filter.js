@@ -2652,6 +2652,10 @@ function condition(g, cond, ctx) {
   if (mm && !(RB.read(cond) && (RB.read(cond).k === 'poison' || RB.read(cond).k === 'that_pl' || RB.read(cond).k === 'any_gy' || RB.read(cond).k === 'zone_any'))) {   // (T117 zone_any: "if a graveyard has twenty or more cards in it" is any player's)   // (T79: the metric counts the caster's own hand / life; 'that player has …' is another player's (Davriel, Misers' Cage))
     const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   { const rd = RB.read(cond); if (rd && rd.k !== 'text') { const r = evalRd(g, rd, ctx, src); if (r !== undefined) return r; } }
+  // T326 (Urborg Scavengers): "… as long as a card exiled with it has <keyword>": any player's exile, a card this permanent exiled
+  // (obj.exiledWith) whose card has that keyword
+  { const xk = /^as long as a card exiled with (?:it|this creature|~) has ([a-z ]+)$/.exec(lc(String(cond.text || '').trim()).replace(/\.$/, ''));
+    if (xk && src) { const kw = xk[1].trim(); return (g.table ? g.table.games : [g]).some(h => h.you.exile.some(o => o.exiledWith === src && o.def.keywords && o.def.keywords.has(kw))); } }
   // T326: a static's subject qualifier filed as its condition (Goblin Oriflamme "Attacking creatures you control get +1/+0",
   // Ferocity of the Wilds "Attacking", Training Regimen "with +1/+1 counters on them"): asked of each object the effect is
   // applied to (Game#_chars ctx.obj; the scope's filter has the rest)

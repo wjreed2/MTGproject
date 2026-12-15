@@ -4660,5 +4660,17 @@ row('my commander: menace, +0/+0 with an empty graveyard, +2/+0 with two Gray Og
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Urborg Scavengers: has flying, first strike, ... as long as a card exiled with it has that keyword');
+row('Serra Angel exiled from op\'s graveyard by the ETB: Urborg has flying and vigilance, not trample; a +1/+1 counter for it; gone from exile, the keywords go', () => {
+  const H = mk({ me: ['Urborg Scavengers'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sa = H.find('op:Serra Angel'); H.G('op').move(sa, 'graveyard');
+  const us = H.put('me:Urborg Scavengers'); H.settle();
+  check('Serra Angel exiled with it', sa.zone === 'exile' && sa.exiledWith === us, [sa.zone, H.log(/Urborg|exile/i, 5)]);
+  check('flying + vigilance, no trample', g.hasKw(us, 'flying') && g.hasKw(us, 'vigilance') && !g.hasKw(us, 'trample'), [g.hasKw(us, 'flying'), g.hasKw(us, 'vigilance'), g.hasKw(us, 'trample')]);
+  H.G('op').move(sa, 'graveyard'); g.dirty();
+  check('card left exile: no flying', !g.hasKw(us, 'flying') && !g.hasKw(us, 'vigilance'), [g.hasKw(us, 'flying')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
