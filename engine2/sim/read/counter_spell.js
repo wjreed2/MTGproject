@@ -213,6 +213,8 @@ function classify(e, rd, w0, a) {
     else if ((mm = / with mana value (\d+|x)$/.exec(rest))) { rd.mv = { op: '=', n: mm[1] === 'x' ? 'x' : +mm[1] }; rest = rest.slice(0, mm.index); }
     else if ((mm = / with mana value less than or equal to the number of cards in its controller'?s graveyard$/.exec(rest))) { rd.mv = { op: '<=', n: 'gy_ctl' }; rest = rest.slice(0, mm.index); }
     else if (/ with (?:a )?mana value\b/.test(rest)) return unread(w0); }
+  // T326: "Counter target creature spell with power or toughness 2 or less" (Stern Scolding): either one at most N (effects.js csFits)
+  rest = rest.replace(/ with power or toughness (\d+) or less$/, (x, n) => { rd.ptMax = +n; return ''; });
   if (xIs) { if (!rd.mv || rd.mv.n !== 'x') return unread(w0); rd.mv.n = { q: amt(xIs) }; }
   rest = rest.replace(/ with \{x\} in its mana cost$/, () => { rd.hasX = true; return ''; });
   rest = rest.replace(/ \[?that wasn'?t cast from its owner'?s hand\]?$/, () => { rd.notFromHand = true; return ''; });
@@ -222,7 +224,7 @@ function classify(e, rd, w0, a) {
     if (t) { const v = AIMS[t[1]]; if (!v) return unread(w0); rd.aimsAt = [].concat(v); rest = rest.slice(0, t.index); } }
   if (/\b(?:that|which|whose|with|without|cast|wasn'?t|named|of the chosen|chosen)\b/.test(rest)) return unread(w0);
   if (!nounList(rest.trim(), rd)) return unread(w0);
-  if (!rd.spells && (rd.mv || rd.aimsAt || rd.onlyIf || rd.hasX || rd.notFromHand)) return unread(w0);
+  if (!rd.spells && (rd.mv || rd.ptMax != null || rd.aimsAt || rd.onlyIf || rd.hasX || rd.notFromHand)) return unread(w0);
   return set('target');
 }
 

@@ -5104,5 +5104,14 @@ row('Hope of Ghirapur hits op, then is sacrificed: op can\'t cast Divination unt
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Stern Scolding: counters a creature spell with power or toughness 2 or less (Gray Ogre 2/2, Elvish Warrior 2/3); Hill Giant 3/3 is not a legal target', () => {
+  for (const [sp, want] of [['Gray Ogre', true], ['Elvish Warrior', true], ['Hill Giant', false]]) {
+    const H = mk({ me: ['Stern Scolding'], op: [sp], op2: [] }, { ai: true, cards }); H.settle();
+    H.respondWith('me', 'Stern Scolding', { aim: 'op:' + sp, pool: ['U'] }); H.cast('op:' + sp); H.settle();
+    check(sp + (want ? ' countered' : ' resolves'), (H.bf('op').indexOf(sp) < 0) === want, [H.bf('op'), H.log(/Scolding|countered/, 3)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
