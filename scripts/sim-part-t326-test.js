@@ -3615,5 +3615,20 @@ row('person: chooses Elf, returns only Elvish Mystic (any number)', () => {
   check('Elvish Mystic to hand, Llanowar Elves stays', em.zone === 'hand' && le.zone === 'graveyard', [em.zone, le.zone, H.asked]);
 });
 
+console.log('Relic Seeker: Renown 1; when it becomes renowned, you may search your library for an Equipment card, reveal it, put it into your hand');
+row('unblocked hit: renowned (+1/+1 counter), Bonesplitter searched to hand; a second hit: no renown, no second search', () => {
+  const H = mk({ me: ['Relic Seeker', 'Bonesplitter', 'Forest', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const rs = H.put('me:Relic Seeker'); rs.sick = false;
+  const top = n => { const L = g.you.library; let c = L.find(o => o.def.name === n) || g.you.hand.find(o => o.def.name === n); if (c.zone !== 'library') g.move(c, 'library'); L.splice(L.indexOf(c), 1); L.unshift(c); return c; };
+  const bs = top('Bonesplitter'); top('Forest');
+  H.turn('me', { attack: [['me:Relic Seeker', 'op']], main2: () => {} });
+  check('renowned, one +1/+1 counter', rs.renowned === true && (rs.counters || {})['+1/+1'] === 1, [rs.renowned, rs.counters]);
+  check('Bonesplitter searched into hand', bs.zone === 'hand', bs.zone);
+  const n0 = H.log(/searches library/, 50).length;
+  H.turn('op', {}); top('Island'); H.turn('me', { attack: [['me:Relic Seeker', 'op']], main2: () => {} });
+  check('still one counter, no second search', (rs.counters || {})['+1/+1'] === 1 && H.log(/searches library/, 50).length === n0, [rs.counters, n0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
