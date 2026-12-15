@@ -2257,5 +2257,26 @@ for (const ai of [true, false]) row(`the Guide on Hill Giant; one attack, one qu
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Pia Nalaar, Chief Mechanic: at the beginning of your end step, you may pay one or more {E}; if you do, an X/X Vehicle Nalaar Aetherjet with flying and crew 2, X the {E} paid");
+for (const ai of [true, false]) row(`3 energy: ${ai ? 'the AI pays all 3: a 3/3' : 'I pay 2: a 2/2, 1 energy left'} Aetherjet with flying, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Pia Nalaar, Chief Mechanic'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Pia Nalaar, Chief Mechanic'); H.settle();
+  g.you.pcounters = Object.assign({}, g.you.pcounters, { energy: 3 });
+  if (!ai) H.ans.energy_pay = 2;
+  H.turn('me', {});
+  const j = g.bf.find(x => x.def.name === 'Nalaar Aetherjet'), want = ai ? 3 : 2;
+  check(`an Aetherjet, ${want}/${want} as printed (a Vehicle), with flying`, !!j && j.def.basePower === want && j.def.baseToughness === want && g.hasKw(j, 'flying'), [!!j, j && [j.def.basePower, j.def.baseToughness]]);
+  check(`energy left ${3 - want}`, (g.you.pcounters.energy || 0) === 3 - want, [g.you.pcounters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row(`person pays none: no token, energy kept`, () => {
+  const H = mk({ me: ['Pia Nalaar, Chief Mechanic'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Pia Nalaar, Chief Mechanic'); H.settle();
+  g.you.pcounters = Object.assign({}, g.you.pcounters, { energy: 3 }); H.ans.energy_pay = 0;
+  H.turn('me', {});
+  check('no Aetherjet, 3 energy', !g.bf.some(x => x.def.name === 'Nalaar Aetherjet') && g.you.pcounters.energy === 3, [g.you.pcounters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

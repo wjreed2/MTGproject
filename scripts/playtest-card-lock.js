@@ -793,7 +793,10 @@ function qtyGaps(def) {
     // (T251: an activated ability that sacrifices as its cost has the permanent it sacrificed in play, Game#activate ctx.sacrificed:
     // "the sacrificed creature's toughness" (Geralf, Visionary Stitcher; Ooze Garden); the probe gives it a stand-in, the source)
     const sacCost = a.kind === 'activated' && a.cost && a.cost.sacrifice ? { sacrificed: obj } : {};
-    return F.quantity(g, q, Object.assign({ src: obj, x: 1, amount: 1, evt: { amount: 1, obj }, discarded: [], removedAll: [], died: [], activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '' }, sacCost, pp && pp.perPlayer && (pp.count === 'pp' || pp.what === 'cmdMv') ? { tpNow: { self: true } } : {}), null); });
+    // (T326: an ability that says "you may pay one or more {E} / any amount of {E}" has paid it before its "{E} paid this way" is
+    // counted (effects.js runList FLOW 39, pump payE: ctx.energyPaid); the probe gives it the payment)
+    const ePaid = /\bpay (?:one or more|any amount of) \{e\}/i.test(String(a.text || '')) ? { energyPaid: 1 } : {};
+    return F.quantity(g, q, Object.assign({ src: obj, x: 1, amount: 1, evt: { amount: 1, obj }, discarded: [], removedAll: [], died: [], activated: a.kind === 'activated', trigger: a.kind === 'triggered', abilityText: a.text || '' }, sacCost, ePaid, pp && pp.perPlayer && (pp.count === 'pp' || pp.what === 'cmdMv') ? { tpNow: { self: true } } : {}), null); });
   const seen = new Set();
   const hit = (q, a, what) => { const k = what + '|' + JSON.stringify(q); if (seen.has(k)) return; seen.add(k); if (ask(q, a)) out.push({ part: 'words:quantity', reason: what }); };
   // D15 (DET5, D4d audit: Hellhole Rats "that card's mana value", ctx.discarded an array read as a card): an amount whose

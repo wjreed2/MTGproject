@@ -801,6 +801,7 @@ function fam274(s) {
   if ((m = R('point of ([a-z]+) it has').exec(s)) && /^(?:bushido|rampage|flanking|bloodthirst|afflict|annihilator|toxic)$/.test(m[1])) return { what: 't274', k: 'kwPoints', kw: m[1] };
   if ((m = /^for each of its creature types(?:, to a maximum of (\d+|ten|five|three))?$/.exec(s))) return { what: 't274', k: 'crTypesOf', max: m[1] ? num(m[1]) : null };
   if (R('\\{e\\} paid this way').test(s)) return { what: 't274', k: 'energyPaid' };   // (read/pump.js payE)
+  if (/^(?:where x is )?the amount of \{e\} paid this way$/.test(s)) return { what: 't274', k: 'energyPaid' };   // T326 (Pia Nalaar: read/branch.js FLOW 39)
   if (R("differently named dungeons? you'?ve completed").test(s)) return { what: 't274', k: 'dungeonsNamed' };   // (dungeons.js complete: g.dungeonsCompleted)
   if (R('creatures? chosen before it').test(s)) return { what: 't274', k: 'chosenBefore' };
   if (R('(?:plains|islands|swamps|mountains|forests|lands?|creatures?|artifacts?|enchantments?|permanents?) returned this way').test(s)) return { what: 't274', k: 'returnedWay' };   // (read/bounce.js anyOwn)

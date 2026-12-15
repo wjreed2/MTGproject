@@ -13188,6 +13188,18 @@ function runList0(g, list, ctx) {
     // "When this creature dies, you may pay {X}. If you do, return another target Zombie creature card with mana value X from
     // your graveyard to the battlefield" (Relentless Dead): the target was chosen as it went on the stack; X is its mana value,
     // paid now (the person is asked), and the target is checked again with that X.
+    // T326 (read/branch.js FLOW 39, Pia Nalaar): "you may pay one or more {E}. If you do, …": how much is chosen as it resolves (at
+    // least one; none, or no energy: the branch does nothing); "the amount of {E} paid this way" is that (ctx.energyPaid)
+    if (e.condition && RB.flow(e.condition, 39)) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const pc = g.you.pcounters = g.you.pcounters || {}, have = pc.energy || 0;
+      let k = have > 0 && g.pilot.chooseEnergyPay ? g.pilot.chooseEnergyPay(g, have, ctx, { src: ctx.src, says: 'One or more, or none to pay nothing; what follows counts the amount paid' }) : 0;
+      k = Math.max(0, Math.min(have, Math.floor(+k || 0)));
+      if (k < 1) { ctx.prevDid = false; continue; }
+      pc.energy = have - k; g.note(`    pays ${k} energy`); g.dirty();
+      ctx.energyPaid = k;
+      e = Object.assign({}, e, { condition: null });
+    }
     { const s0 = e.condition && !!RB.flow(e.condition, 15) && (e.sub || [])[0];
       if (s0 && s0.target && s0.target.object && /\bwith mana value x\b(?! or)/i.test(String(s0.target.object.text || ''))) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }

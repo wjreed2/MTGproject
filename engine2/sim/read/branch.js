@@ -1338,6 +1338,7 @@ const FLOW = [
   [/^as long as this card is in your graveyard\b/i, true],   // 36 (game.js)
   [/^unless you tap an untapped ((?:permanent|creature|land|artifact)(?: or (?:creature|land|artifact))?) you control$/i, true],   // 37 (effects.js: Command Bridge; T249 "artifact or land": Public Thoroughfare)
   [/^unless you waterbend \{\d+\}$/i, true],   // 38 (effects.js runList: Game#payWaterbend; T5, Waterbending Lesson)
+  [/^you may pay one or more \{e\}\. if you do$/i, true],   // 39 (effects.js runList: T326, Pia Nalaar, Chief Mechanic; ctx.energyPaid)
 ];
 /** FLOW pattern i's match on the condition's words (read once per condition, cond.rd.f). */
 function flow(cond, i) {
