@@ -11287,6 +11287,7 @@ function grant(g, o, rd, ctx, grp) {
   if (ctx) (ctx.granted = ctx.granted || []).push(o);   // T37: what this resolution let be played (read/cost.js by play_free)
   o.playVerb = rd.verb === 'cast' ? 'cast' : 'play';            // "you may cast that card": not a land
   o.playTypes = rd.types || null;                                // "an instant or sorcery spell from among them" (Chandra, Hope's Beacon)
+  o.playNotTypes = rd.notTypes || null;                          // T326: "noncreature spells from among those cards" (Narset, Enlightened Master)
   o.playColors = rd.colors || null;                              // P15e: "red spells from among them" (Chandra, Dressed to Kill)
   o.playWhile = rd.whileSrc && ctx.src ? { src: ctx.src, entry: ctx.src.bfEntries || 0 } : null;
   o.playWhen = rd.when ? { cond: rd.when, src: ctx.src || null } : null;   // T20: "during any turn you attacked with a token" (Neyali)

@@ -3355,5 +3355,20 @@ row('tops Hill Giant (4), Lightning Bolt (1), Craw Wurm (6): enters with 11 coun
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Narset, Enlightened Master: whenever it attacks, exile the top four cards; until end of turn, cast noncreature spells from among them without paying their mana costs');
+row('tops Lightning Bolt, Hill Giant: in main 2 the Bolt may be cast free, Hill Giant (a creature) may not', () => {
+  const H = mk({ me: ['Narset, Enlightened Master', 'Lightning Bolt', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const nr = H.put('me:Narset, Enlightened Master'); nr.sick = false;
+  for (const o of g.bf.filter(o => o.def.isLand)) g.move(o, 'library');
+  const top = n => { const L = g.you.library; let c = L.find(o => o.def.name === n) || g.you.hand.find(o => o.def.name === n); if (c.zone !== 'library') g.move(c, 'library'); L.splice(L.indexOf(c), 1); L.unshift(c); return c; };
+  const hg = top('Hill Giant'), lb = top('Lightning Bolt'); top('Forest'); H.settle();   // (the Forest: the turn's draw)
+  let hgOk = null, lbOk = null; H.turn('me', { attack: [['me:Narset, Enlightened Master', 'op']], main2: () => { hgOk = g.exilePlayable(hg); lbOk = g.exilePlayable(lb); } });
+  check('both exiled by the attack trigger', lb.zone === 'exile' && hg.zone === 'exile', [lb.zone, hg.zone]);
+  check('Lightning Bolt castable from among them, free', !!lbOk && lb.playFree === true, [lbOk, lb.playFree]);
+  check('Hill Giant (a creature) is not', !hgOk, hgOk);
+  check('Hill Giant still in exile', hg.zone === 'exile', hg.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

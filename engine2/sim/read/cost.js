@@ -518,6 +518,7 @@ function freeSibling(e, a) {
     for (const x of list || []) {
       if (x === e) return { list, cond };
       if (x && x.op === 'branch') { const r = find(x.sub, x.condition); if (r) return r; }
+      if (x && free(x) && [].concat(x.sub || []).includes(e)) return { list: [x], cond: null };   // T326 (Narset, Enlightened Master): the free cast's own sub
     }
     return null;
   };
