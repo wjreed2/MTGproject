@@ -5659,5 +5659,24 @@ row("Glistening Dawn with three lands: two Incubators with three +1/+1 counters 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Vivien, Arkbow Ranger: +1 two counters and trample; -3 Gray Ogre (3 power) kills Hill Giant, one-sided; -5 finds nothing outside the game", () => {
+  { const H = mk({ me: ['Vivien, Arkbow Ranger', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+    const v = H.put('me:Vivien, Arkbow Ranger'), go = H.put('me:Gray Ogre'); H.settle();
+    H.activate('me:Vivien, Arkbow Ranger', 0, { loyalty: true }); H.settle();
+    check('+1: loyalty 5, Gray Ogre two counters and trample', v.counters.loyalty === 5 && go.counters['+1/+1'] === 2 && H.kws('me:Gray Ogre').includes('trample'), [v.counters, go.counters, H.kws('me:Gray Ogre')]);
+    check('no gaps (+1)', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Vivien, Arkbow Ranger', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), v = H.put('me:Vivien, Arkbow Ranger'), go = H.put('me:Gray Ogre'), hg = H.put('op:Hill Giant'); H.settle();
+    v.counters.loyalty = 5; g.putCounters(go, { '+1/+1': 1 });
+    H.activate('me:Vivien, Arkbow Ranger', 1, { loyalty: true, aim: 'op:Hill Giant' }); H.settle();
+    check('-3: Hill Giant died, Gray Ogre undamaged', hg.zone === 'graveyard' && !go.damage, [hg.zone, go.damage]);
+    check('no gaps (-3)', H.skips().length === 0, H.skips()); }
+  { const H = mk({ me: ['Vivien, Arkbow Ranger'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), v = H.put('me:Vivien, Arkbow Ranger'); H.settle(); v.counters.loyalty = 9; const h0 = g.you.hand.length;
+    H.activate('me:Vivien, Arkbow Ranger', 2, { loyalty: true }); H.settle();
+    check('-5: loyalty 4, no card', v.counters.loyalty === 4 && g.you.hand.length === h0 && H.log(/no card outside the game/).length === 1, [v.counters, g.you.hand.length - h0]);
+    check('no gaps (-5)', H.skips().length === 0, H.skips()); }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

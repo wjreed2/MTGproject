@@ -10150,6 +10150,7 @@ function peek(g, e, ctx) {
   // the seats that reveal / look at their own cards (a target player is chosen as it goes on the stack)
   const seats = rd.whose && rd.whose !== 'you' ? (drawSeats(g, e, ctx, { who: { aim: e.target && e.target.who === 'target_opponent' ? 'target_opponent' : 'target_player', that: 'that', defending: 'that', each: 'each_player', opps: 'each_opponent', owner: 'owner' }[rd.whose], thatIs: rd.whose === 'defending' ? 'defending' : undefined }) || []).map(s => seatGame(g, s)).filter(h => h && !h.eliminated) : [g];
   if (ctx.announcing) return false;
+  if (rd.form === 'outside') { g.note('    no card outside the game to reveal'); return false; }   // T326 (read/reveal.js, Vivien, Arkbow Ranger)
   const show = (h, cards, from) => { if (rd.pub) h.revealed(cards, from); else h.looked(cards, from, g); };
   const name = cs => cs.map(o => o.def.name).join(', ');
   switch (rd.form) {

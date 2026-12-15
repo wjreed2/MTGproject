@@ -217,6 +217,9 @@ function classify(e, rd, w0, at, a, def) {
       if (nx.op === 'exile' && !(nx.rd && nx.rd.form === 'hand' && nx.rd.chooser === 'you')) return unread(w);
       return set('hand', { whose: WHOSE[ml[1]], pub: false, rider: nx.op });
     } }
+  // T326 (Vivien, Arkbow Ranger: "You may reveal a creature card you own from outside the game and put it into your hand"): a
+  // Commander game has no cards outside the game (as read/search_library.js 'outside', Mastermind's Acquisition): never one
+  if (/^reveal an? (?:[a-z]+ )?card you own from outside the game and put it into your hand$/.test(w)) return set('outside', {});
   // a whole hand
   if ((m = new RegExp('^(?:have )?(?:' + SUBJ_RE + ' )?(reveals?|looks? at) (?:their|his or her|your) hand$').exec(w)) || (m = /^(?:()(look at) )(target player's|target opponent's|that player's|an opponent's|each opponent's|its controller's|defending player's) hand$/.exec(w))) {
     const whose = m[3] ? WHOSE[m[3]] : m[1] ? SUBJ[m[1]] : 'you';
