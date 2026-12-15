@@ -1392,6 +1392,13 @@ function quantity0(g, n, ctx, dflt) {
       if (!h || (p.opp && h.playerHexproof && h.playerHexproof())) return 0;
       return h.you.hand.filter(o => !of.types || !of.types.length || of.types.some(t => o.def.types.has(String(t).toLowerCase()))).length;
     }
+    // T118: "<noun> target opponent controls" filed as every opponent's (effects.js handCountKey made the player a target): that player's
+    if (n.target && /^target_(opponent|player)$/.test(n.target.who || '') && of.controller === 'opp' && !of.text && (!of.zone || of.zone === 'battlefield') && ctx && ctx.tpPick && ctx.tpPick.has(n)) {
+      const p = ctx.tpPick.get(n), h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game);
+      if (!h || (p.opp && h.playerHexproof && h.playerHexproof())) return 0;
+      const sub = Object.assign({}, of, { controller: null });
+      return h.bf.filter(o => matches(h, sub, o, ctx.src)).length;
+    }
     // Volo: "a card for each creature type noted for target permanent you control named Volo's Journal" — the types the
     // Journal noted (Game#cast), the fullest one of that name.
     { const vm = /^creature types? noted for (?:target )?permanent you control named (.+)$/i.exec(String(of.text || '').trim());

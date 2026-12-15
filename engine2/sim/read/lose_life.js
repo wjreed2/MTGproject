@@ -73,6 +73,9 @@ function read(e, a, def, where) {
   // T30: "Whenever a nonland permanent an opponent owns enters the battlefield under your control, they lose life …" (Brainstealer
   // Dragon): "they" is that permanent's owner, not the trigger's controller
   if (rd.who === 'that' && /^(?:they|he or she)\b/.test(w) && a && a.trigger && /\ban opponent owns\b/i.test(String((a.trigger.subject && a.trigger.subject.text) || ''))) rd.who = 'owner';
+  // T118: "At the beginning of each opponent's upkeep, if that player has one or fewer cards in hand, they lose 2 life" (Bandit's
+  // Talent): "they" is the player whose turn / event fired it (603.2), not every opponent (the data's each_opponent: both lost)
+  if (rd.who === 'opps' && !e.text && /^(?:then )?(?:they|that player|he or she) loses?\b/.test(String(w).trim()) && a && a.trigger && /^(?:opponent|each_opponent|any)$/.test(String(a.trigger.controller_scope || ''))) rd.who = 'that';
   const p = G.partOfLife(f, at) || G.partOfLife(w, at); if (p) { if (p.unread) { rd.unread = p.unread; return rd; } Object.assign(rd, p); }
   // T27: "… loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card" (Perforating
   // Artist, Starseer Mentor, Torment of Scarabs): either way out, the player who would lose the life chooses (Table#punishInstead).

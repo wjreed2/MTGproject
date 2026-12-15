@@ -1168,6 +1168,10 @@ function handCountKey(e) {
   // T295: "2 life for each black creature target opponent controls" (Starlight): read/amount.js 'tpPerms', that player a target
   { const ra = n && n.kind === 'variable' && /\btarget (?:opponent|player) controls\.?$/i.test(String(n.formula || '').trim()) ? require('./read/amount').read(n) : null;
     if (ra && ra.what === 't274' && ra.k === 'tpPerms') { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + ra.tp }, enumerable: false }); return n; } }
+  // T118: "draw a card for each tapped creature target opponent controls" (Borrowing 100,000 Arrows), "a hone counter on Sting for
+  // each creature target opponent controls" (Sting), filed as every opponent's ({controller:'opp'}, no words): that player is a
+  // target (115.1), chosen as it goes on the stack; filter.js quantity counts that player's battlefield
+  if (of && of.controller === 'opp' && !of.text && (!of.zone || of.zone === 'battlefield') && /\b(?:for each|the number of) [a-z ,-]+? target (?:player|opponent) controls\b/i.test(String(e.text || '')) && !/\bas you cast\b/i.test(String(e.text || ''))) { const tw = /\btarget (player|opponent) controls\b/i.exec(String(e.text)); if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + tw[1].toLowerCase() }, enumerable: false }); return n; }
   const fm = n && n.kind === 'variable' && /^for each card in target (opponent|player)'s hand$/i.exec(String(n.formula || '').trim());     // Rousing Refrain
   if (!fm && (!of || of.zone !== 'hand')) return null;
   const m = fm || /\b(?:for each|equal to the number of) (?:[a-z]+ )?cards? in target (opponent|player)'s hand\b/i.exec(String(e.text || ''));
@@ -11007,7 +11011,9 @@ function lifeAmount(g, e, ctx, rd, s) {
   const revIt = !!(ctx.last && ctx.last[0] && Array.isArray(ctx.revealedWay) && ctx.revealedWay.includes(ctx.last[0]) && ctx.last[0] !== ctx.src);
   let n = (ctx.removed && !ctx.trigger) || revIt ? refQty(e, ctx) : null;     // "Its controller gains life equal to its power" (Swords): as it last existed
   // P35d: "each opponent loses life equal to the life they lost this turn": that seat's own count
-  if (n == null && !ctx.tpNow && s && e.n && typeof e.n === 'object') { const ra = require('./read/amount').read(e.n); const r0 = ra && ra.base ? require('./read/amount').read({ kind: 'variable', formula: ra.base }) : ra; if (r0 && ((r0.count === 'turn' && r0.whose === 'player') || r0.perPlayer)) n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: s === g ? { self: true } : { opp: s } }), 1); }
+  // (T118: not when the life is YOURS and the count names another player: "you gain 1 life for each artifact that player controls",
+  // Emissary of Hope: that player is the trigger's, filter.js quantity's own fallback, not the gainer)
+  if (n == null && !ctx.tpNow && s && !(rd && rd.who === 'you') && e.n && typeof e.n === 'object') { const ra = require('./read/amount').read(e.n); const r0 = ra && ra.base ? require('./read/amount').read({ kind: 'variable', formula: ra.base }) : ra; if (r0 && ((r0.count === 'turn' && r0.whose === 'player') || r0.perPlayer)) n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: s === g ? { self: true } : { opp: s } }), 1); }
   if (n == null) n = F.quantity(g, e.n, ctx, 1);
   if (n == null) n = refQty(e, ctx);
   return n;
@@ -11977,7 +11983,7 @@ function runList0(g, list, ctx) {
   if (ctx.trigger && !ctx.announcing && list && list.length && WINTER.test(ctx.abilityText || '') && list[0].op === 'exile') return winterReturn(g);
   let any = false;
   if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);
-  const wantThose = (list || []).some(function has(x) { return isThose(x) || (x && x.op === 'untap' && x.rd && x.rd.form === 'those' && x.rd.of === 'last') || (x && x.sub && x.sub.some(has)); });   // (T117: read/untap.js "then untap them" after an "each" effect: Lulu, Loyal Hollyphant)
+  const wantThose = (list || []).some(function has(x) { return isThose(x) || (x && x.op === 'untap' && x.rd && x.rd.form === 'those' && x.rd.of === 'last' && (list || []).some(y => y !== x && /\beach\b/i.test(String((y && y.text) || '')))) || (x && x.sub && x.sub.some(has)); });   // (T117: read/untap.js "then untap them" after an "each" effect: Lulu, Loyal Hollyphant; not "creatures target player controls get … untap them", T299)
   for (let e of list || []) {
     const covFr = COV.COV.on ? COV.enter(g, e, ctx) : null;     // effect coverage (card pass, off by default): engine2/sim/coverage.js
     try {
@@ -13460,4 +13466,4 @@ for (const op of Object.keys(OPS)) {
     return true;
   };
 }
-module.exports = { targetCount, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
+module.exports = { handCountKey, targetCount, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };

@@ -736,6 +736,25 @@ const RAM = require('../engine2/sim/read/amount');
 const Q_FORMS = new Set(['hand', 'double', 'excess', 'those_counters', 'move_to', 'looked', 'piles', 'pile', 'until', 'energy', 'half', 'set', 'becomes', 'any_amount', 'exchange']);   // (T212 exchange: read/gain_life.js, the exchange itself is the amount; effects.js sets ctx.amount to the life lost or gained, Mister Negative)   // (T6: any_amount, read/lose_life.js: the payer names it, effects.js lifeOp; Necrodominance)
 const Q_OWN = ['diff', 'half', 'fromAmount', 'amount', 'which', 'dblKinds', 'by', 'die', 'upTo', 'until', 'pile', 'everyBasic', 'untilNonland', 'anyNumber', 'nX', 'untilMv', 'fewer', 'sacWay'];   // (T6 untilMv: read/exile.js, Tasha's Hideous Laughter; T39 fewer: read/put_counter.js, effects.js withCountersOf counts it; T187 sacWay: read/cost.js, Game#spellCost counts the picks of the sac_any line)
 const Q_OP_FORMS = { exile: new Set(['library']) };   // exile counts with filter.quantity only from the top of a library
+// T118 (WHO in an amount, 109.5 / 115.1): a count whose words count ONE player's things ("where X is the number of black
+// permanents target opponent controls", Reap; "draw a card for each tapped creature target opponent controls", Borrowing
+// 100,000 Arrows; "a hone counter for each creature target opponent controls", Sting) while the data counts every opponent's
+// together and no target player is chosen for it (q.target: Jeska's Will, Rousing Refrain), or "that player / defending
+// player / they" counted as the sum of all opponents (no per-player reading, read/amount.js parse): played silently wrong.
+function whoAmountGap(e, a, q, rda) {
+  let hk = null; try { hk = require('../engine2/sim/effects').handCountKey(e); } catch (_) { hk = null; }   // (the amounts effects.js makes a target of their own)
+  if (hk === q) return null;
+  if (q.of && /\btarget (?:player|opponent)\b/i.test(String(q.of.text || '')) && /^target_(?:player|opponent)$/.test((e.target && e.target.who) || '')) return null;   // the effect's own target player, counted by its words (Clone Legion: effects.js ctx.tpNow)
+  if (q.target || rda.perPlayer || rda.t47 || ['tpHurt', 'tpPerms', 'pp', 'oppMax', 'players', 'turn'].includes(rda.count)) return null;
+  const own = String(e.text || '').trim();
+  const t = (own || ((a.effects || []).filter(x => x && x.n).length === 1 ? String(a.text || '') : '')).toLowerCase().replace(/\([^)]*\)/g, '');
+  const m = /\b(?:equal to|for each|where x is)\b([^.]*)/.exec(t); if (!m) return null;
+  const ph = m[1];
+  if (/^\s*(?:each )?(?:opponent|player)\b/.test(ph)) return null;   // "for each opponent, … that player controls": a loop over players, not a count
+  if (/\btarget (?:opponent|player)(?:'s| controls?\b)|\bthe chosen player\b/.test(ph)) return 'amount counts a chosen player\'s, no player chosen: ' + m[0].trim();
+  if (rda.whose === 'opp' && /\b(?:that player|that opponent|defending player)(?:'s| controls?\b)|\bthey control\b|\btheir (?:hand|graveyard|library)\b/.test(ph)) return 'amount counts one player\'s, read as every opponent\'s: ' + m[0].trim();
+  return null;
+}
 function qtyGaps(def) {
   const out = [];
   if (!def || !(def.abilities || []).length) return out;
@@ -781,6 +800,7 @@ function qtyGaps(def) {
           if (g0 && t && t.words.length && rda.what === 'count' && (rda.count === 'permanents' || rda.count === 'cards') && !/\bthis way\b/i.test(ft) && t.words.some(w => !F.subWord(g0, w)) && !seen.has('f|' + ft)) { seen.add('f|' + ft); out.push({ part: 'words:quantity', reason: 'filter: ' + ft }); } } }
       if (e.op === 'pump' && !e.rdBy) for (const u of pumpQtyGaps(def, ga || a, e, seen)) out.push(u);   // T267
       if (Q_WORD_OPS.has(e.op) && e.rd && !e.rd.unread) for (const u of qWordGaps(def, a, e, seen)) out.push(u);   // T267
+      if (rda && q.kind === 'count' && !q.unread) { const w = whoAmountGap(e, a, q, rda); if (w && !seen.has('w|' + w)) { seen.add('w|' + w); out.push({ part: 'words:quantity', reason: w }); } }
       if (e.op === 'create_token' && e.token && /^x\/x$/i.test(String(e.token.pt || '')) && RT) { let rd = e.rd; if (!rd) try { rd = RT.read(e, a, def); } catch (_) { rd = null; }
         if (rd && !rd.unread && rd.pt && rd.pt.x === 'where' && rd.pt.what) hit(e.n && e.n.kind === 'variable' ? e.n : { kind: 'variable', formula: rd.pt.what }, a, 'token X/X: X not read: ' + rd.pt.what); }
       // T279: a granted ability's own steps (grant_ability sub: Tavern Brawler's upkeep trigger, Field-Tested Frying Pan's lifegain

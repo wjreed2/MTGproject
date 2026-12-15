@@ -855,9 +855,10 @@ function walk(effs, kind, fn) {
     if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o), kind, fn);
   }
 }
+let EACH_A = null;   // T118: the ability each() is walking (an effect filed with no words of its own: its ability's)
 const KINDS = ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities'];
 function each(def, fn) {
-  for (const k of KINDS) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walk(a.effects, (a.kind || (k === 'statics' ? 'static' : k)) === 'static' && def.isPermanent !== false && !(def.types && (def.types.has('instant') || def.types.has('sorcery'))) ? 'static' : 'resolve', fn); }
+  for (const k of KINDS) for (const r of def[k] || []) { const a = r && (r.a || r); EACH_A = a; if (a && a.effects) walk(a.effects, (a.kind || (k === 'statics' ? 'static' : k)) === 'static' && def.isPermanent !== false && !(def.types && (def.types.has('instant') || def.types.has('sorcery'))) ? 'static' : 'resolve', fn); }
 }
 function parse(def) {
   const t = lc(def && def.text); ROUND_TEXT = /\bround (?:all halves |each )?down\b|\bround down each time\b/.test(t) ? 'down' : /\bround (?:all halves |each )?up\b|\bround up each time\b/.test(t) ? 'up' : null;
@@ -893,10 +894,14 @@ function parse(def) {
   // T79: a count the data filed with no words and no player ("the number of artifacts they control" as artifacts, anyone's:
   // Ancient Runes dealt 0) while the effect's own words count the player the effect is about: read those words (ppRead)
   each(def, (e, r, k) => {
-    if (k !== 'n' || !r || r.what !== 'count' || !e.n || e.n.kind !== 'count' || (e.n.of && e.n.of.text)) return;
-    const m = /\b(?:equal to |for each )?(the number of [a-z ,\/-]+? (?:they control|that player controls|that opponent controls))\b/.exec(lc(e.text));
+    if (k !== 'n' || !r || r.what !== 'count' || !e.n || e.n.kind !== 'count') return;
+    // T118: also the data's sum over every opponent ({controller:'opp'}, with or without words) where the effect's words count
+    // ONE player ("a Treasure token for each artifact that player controls", Cavern-Hoard Dragon; "+1/+0 for each land defending
+    // player controls", Coastline Marauders; "cards in that player's hand"): 109.5 / 506.2, the player the effect is about
+    if (e.n.of && e.n.of.text && e.n.of.controller !== 'opp' && !/^(?:[a-z ,\/-]+ )?(?:that player|they|that opponent|defending player) controls?$/i.test(String(e.n.of.text).trim())) return;
+    const m = /\b(?:equal to )?((?:the number of|for each) [a-z ,\/-]+? (?:they control|that player controls|that opponent controls|defending player controls)|(?:the number of|for each) (?:[a-z]+ )?cards? in (?:their|that player's|that opponent's|defending player's) (?:hand|graveyard|library))\b/.exec(lc(e.text || (!e.text && EACH_A && (EACH_A.effects || []).filter(x => x && x.n).length === 1 ? EACH_A.text : '')));
     if (!m) return;
-    const pp = ppRead(core(m[1].replace(/that opponent controls$/, 'that player controls')), m[1], false);
+    const pp = ppRead(core(m[1].replace(/(?:that opponent|defending player) controls$/, 'that player controls').replace(/in (?:that player's|that opponent's|defending player's) /, 'in their ')), m[1], false);
     e.n.rda = pp ? Object.assign(pp, { lock: r.lock, t47: true }) : Object.assign({}, r, { unread: m[1] });
   });
   // T184: "the total mana value of those cards" is the milled cards only where the card says "mill N cards, then …" before it
