@@ -596,6 +596,13 @@ const PP_COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 const PP_WORDS = new Set(['monocolored', 'basic', 'nonbasic', 'legendary', 'nonlegendary', 'nontoken', 'token', 'tapped', 'untapped', 'attacking', 'creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'permanent', 'battle', 'nonland', 'noncreature', 'nonartifact', 'nonenchantment', 'instant', 'sorcery']);
 let PP_SUBS = null;
 const PP_KW = /\s+with (flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect|hexproof|indestructible)$/;
+// the singular of a plural noun: the first of "-ves → -f", "-ies → -y", "-s" that is a known word (T326: "zombies" is "zombie", not
+// "zomby"); none known: the old chain's result
+function ppSing(x) {
+  if (PP_WORDS.has(x) || PP_SUBS.has(x)) return x;
+  for (const c of [x.replace(/ves$/, 'f'), x.replace(/ies$/, 'y'), x.replace(/s$/, '')]) if (c !== x && (PP_WORDS.has(c) || PP_SUBS.has(c))) return c;
+  return x.replace(/ves$/, 'f').replace(/ies$/, 'y').replace(/s$/, '');
+}
 function ppNoun(w) {
   let cols = null, rest = w, kw = null;
   const km = PP_KW.exec(rest); if (km) { kw = km[1]; rest = rest.slice(0, km.index); }
@@ -605,7 +612,7 @@ function ppNoun(w) {
   // 'instant and sorcery', 'artifact and/or enchantment', 'Elf or Warrior': one word each, any of them (cards with either)
   if (/ (?:and\/or|or|and) /.test(rest)) {
     const alts = rest.split(/,? (?:and\/or|or|and) |, /).map(x => x.trim());
-    const one = x => (PP_WORDS.has(x) || PP_SUBS.has(x) ? x : x.replace(/ves$/, 'f').replace(/ies$/, 'y').replace(/s$/, ''));
+    const one = ppSing;
     // T274: 'untapped artifacts, creatures, and lands' (Maraxus of Keld): a leading adjective is every alternative's
     const adj = /^(tapped|untapped|nontoken|token|legendary|nonlegendary|attacking) (\S+)$/.exec(alts[0]), shared = adj ? [adj[1]] : [];
     if (adj) alts[0] = adj[2];
@@ -615,7 +622,7 @@ function ppNoun(w) {
     if (alts.length < 2 || ws.some(x => /\s/.test(x) || !(PP_WORDS.has(x) || PP_SUBS.has(x)))) return null;
     return { cols, words: [], alts: ws, kw };
   }
-  const words = rest.split(/\s+/).map(x => (PP_WORDS.has(x) || PP_SUBS.has(x) ? x : x.replace(/ves$/, 'f').replace(/ies$/, 'y').replace(/s$/, '')));
+  const words = rest.split(/\s+/).map(ppSing);
   if (!words.length || !words.every(x => PP_WORDS.has(x) || PP_SUBS.has(x))) return null;
   return { cols, words, kw };
 }
@@ -647,6 +654,11 @@ function ppFamily(s) {
     const nn = ppNoun(m[1]); if (!nn || nn.kw) return null;
     return { what: 'count', count: 'pp', zone: m[2], who: 'you', noun: m[1], nn };
   }
+  // T326: '<kind> cards in all graveyards' (Soulless One's Zombie cards): every player's graveyard (filter.js pp who 'all')
+  if ((m = /^(?:for each|the number of) (?!cards?\b)(.+?) cards? in all graveyards$/.exec(s))) {
+    const nn = ppNoun(m[1]); if (!nn || nn.kw) return null;
+    return { what: 'count', count: 'pp', zone: 'graveyard', who: 'all', noun: m[1], nn };
+  }
   if ((m = /^(?:for each|the number of) (?:([a-z]+) )?cards? in their (hand|graveyard|library)$/.exec(s))) {
     if (m[1] && !PP_CARD.has(m[1])) return null;
     return { what: 'count', count: 'pp', zone: m[2], who: 'player', perPlayer: true, cardType: m[1] || null };
@@ -657,7 +669,8 @@ function ppFamily(s) {
 // reads by itself (OWN); null: not read
 function sumPart(p) {
   let m;
-  if ((m = /^the number of (other )?(.+?) (you control|on the battlefield)$/.exec(p))) { const nn = ppNoun(m[2]); if (nn) return { what: 'count', count: 'pp', zone: 'battlefield', who: m[3] === 'you control' ? 'you' : 'all', other: !!m[1], nn }; }
+  if ((m = /^the number of (other )?(.+?) (you control|on the battlefield)$/.exec(lc(p)))) { const nn = ppNoun(m[2]);   // (T326: lower case, "Zombies on the battlefield": Soulless One)
+    if (nn) return { what: 'count', count: 'pp', zone: 'battlefield', who: m[3] === 'you control' ? 'you' : 'all', other: !!m[1], nn }; }
   const r = readOf({ kind: 'variable', formula: p });
   return r && !r.unread && OWN.some(f => f(r)) && r.what !== 'special' ? r : null;
 }

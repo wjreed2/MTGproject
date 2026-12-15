@@ -1143,7 +1143,7 @@ function ownAmount(g, r, ctx) {
       if (!o && ctx && ctx.evt) o = ctx.evt.obj;
       if (!o || !o.def) return null;
       h = o.zone === 'battlefield' ? (o.home || g) : (o.lki && o.lki.g) || o.home || null;
-    } else if (r.who === 'all') { const hs = g.table ? g.table.games.filter(x => !x.eliminated) : [g]; return hs.reduce((k, x) => k + x.bf.filter(o => !(r.other && o === src) && ppFits(x, o, r.nn, src)).length, 0); }
+    } else if (r.who === 'all') { const hs = g.table ? g.table.games.filter(x => !x.eliminated) : [g]; if (r.zone === 'graveyard') return hs.reduce((k, x) => k + x.you.graveyard.filter(o => ppFits(x, o, r.nn, src)).length, 0); return hs.reduce((k, x) => k + x.bf.filter(o => !(r.other && o === src) && ppFits(x, o, r.nn, src)).length, 0); }
     else if (r.who === 'you') h = g;
     else { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; }
     if (!h) return null;

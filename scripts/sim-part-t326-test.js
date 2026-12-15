@@ -1227,5 +1227,14 @@ for (const ai of [true, false]) row(`op's Hill Giant and op2's Mind Stone go bac
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Soulless One: power and toughness each equal to the number of Zombies on the battlefield plus the number of Zombie cards in all graveyards");
+for (const ai of [true, false]) row(`itself + op's Diregraf Ghoul + Gravecrawler in op2's graveyard: 3/3; Hill Giant in a graveyard does not count, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Soulless One', 'Hill Giant'], op: ['Diregraf Ghoul'], op2: ['Gravecrawler'] }, { ai, cards });
+  const g = H.G('me'), so = H.put('me:Soulless One'); H.put('op:Diregraf Ghoul'); H.put('op2:Gravecrawler', 'graveyard'); H.put('me:Hill Giant', 'graveyard');
+  const c = g.chars(so);
+  check('3/3', c.power === 3 && c.toughness === 3, [c.power, c.toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
