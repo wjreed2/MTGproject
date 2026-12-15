@@ -284,12 +284,13 @@
   {
    "card": "Street Spasm",
    "text": "Overload {X}{X}{R}{R}",
-   "variation": "unread overload wording (a tail: words:keyword:overload, never verified)",
+   "variation": "overload {X}{X}{R}{R} (702.96a-b, T326): X in the overload cost read, chosen as the spell is cast",
    "steps": [
     {
      "expect": {
-      "unread": "kw:Street Spasm:overload:unread",
-      "the lock keeps it out": "part:Street Spasm:overload:has"
+      "cost": "cost:Street Spasm:overload:{X}{X}{R}{R}",
+      "read": "kw:Street Spasm:overload:read",
+      "not words:keyword": "part:Street Spasm:overload:not"
      }
     }
    ]

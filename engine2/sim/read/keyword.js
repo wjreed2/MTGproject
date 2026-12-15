@@ -2579,7 +2579,8 @@ function k2Cost(words, name) {
   const w = String(words || '').trim().replace(/\.$/, '').trim();
   if (!w) return null;
   const mana = manaWords(w);
-  if (mana) return /\{X\}/i.test(mana) ? null : { cost: mana, parts: [] };
+  // (T326: an overload cost may hold X, "Overload {X}{X}{R}{R}" (Street Spasm): X as the spell's own, chosen as it is cast; 601.2f)
+  if (mana) return /\{X\}/i.test(mana) && name !== 'overload' ? null : { cost: mana, parts: [] };
   const bits = w.split(/,\s*/), ms = bits.filter(s => /^(?:\{[^}]+\})+$/.test(s.trim())), rest = bits.filter(s => !/^(?:\{[^}]+\})+$/.test(s.trim()));
   if (ms.some(s => /\{X\}/i.test(s))) return null;
   let exileN = null;

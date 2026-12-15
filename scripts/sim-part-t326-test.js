@@ -3440,5 +3440,33 @@ row('{U}{U} paid, Hill Giant and Gray Ogre convoke the {2}: each gets a flying c
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Street Spasm: X damage to target creature without flying you don\'t control; Overload {X}{X}{R}{R}');
+const spasm = () => {
+  const H = mk({ me: ['Street Spasm', 'Hill Giant'], op: ['Gray Ogre', 'Llanowar Elves', 'Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'), go = H.put('op:Gray Ogre'), le = H.put('op:Llanowar Elves'), sa = H.put('op:Serra Angel');
+  for (const o of g.bf.filter(o => o.def.isLand)) g.move(o, 'library');
+  return { H, g, hg, go, le, sa, ss: H.put('me:Street Spasm', 'hand') };
+};
+row('six mana, overloaded: X=2 ({2}{2}{R}{R}); 2 damage to each non-flyer the caster doesn\'t control', () => {
+  const { H, g, hg, go, le, sa, ss } = spasm();
+  g.you.pool.push(...'RRCCCC'.split(''));
+  const info = g.castable(ss, 'overload');
+  check('overload castable with X=2', !!info && info.x === 2, info && info.x);
+  g.cast(ss, info); H.settle();
+  check('all six mana spent', g.you.pool.length === 0, g.you.pool.length);
+  check('Gray Ogre and Llanowar Elves die', go.zone === 'graveyard' && le.zone === 'graveyard', [go.zone, le.zone]);
+  check('Serra Angel (flying) untouched', sa.zone === 'battlefield' && !(sa.damage), sa.damage);
+  check('Hill Giant (the caster\'s) untouched', hg.zone === 'battlefield' && !(hg.damage), hg.damage);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('cast for its mana cost: X damage to one target only', () => {
+  const { H, g, go, le, ss } = spasm();
+  g.you.pool.push(...'RCC'.split(''));
+  const info = g.castable(ss, 'hand');
+  check('castable, X=2', !!info && info.x === 2, info && info.x);
+  g.cast(ss, info); H.settle();
+  check('exactly one of Gray Ogre / Llanowar Elves dies', [go, le].filter(o => o.zone === 'graveyard').length === 1, [go.zone, le.zone]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
