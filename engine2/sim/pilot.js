@@ -1829,6 +1829,7 @@ function makePilot(options) {
     chooseUnlessDamage(g, ctx, w) { return false; },
     /** "Return three creatures you control to their owner's hand" (Dust Elemental): the ones a sacrifice would give up first. */
     chooseReturnOwn(g, cands, n, src) { return this.chooseSacrifice(g, cands, n, src); },
+    chooseExileCost(g, cands, n, src) { return this.chooseSacrifice(g, cands, n, src); },   // T326: "Exile a land you control" as a cost: the one it would sacrifice
     chooseSacrifice(g, cands, n, src) {
       // A creature grown with counters (an Army, a +1/+1 engine) is worth its counters; a decayed token is the cheapest
       // thing to give up (it can't block and leaves after attacking anyway).

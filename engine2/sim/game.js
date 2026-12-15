@@ -6608,6 +6608,7 @@ class Game {
       if (p.kind === 'discard' && this.you.hand.filter(o => o !== obj).length < n) return false;
       if (p.kind === 'tap' && this.tapCostPicks({ what: p.what }, obj).length < n) return false;
       if (p.kind === 'return' && F.select(this, p.what, obj).filter(o => o !== obj && o.zone === 'battlefield').length < n) return false;
+      if (p.kind === 'exile_perm' && F.select(this, p.what, obj).filter(o => o !== obj && o.zone === 'battlefield').length < n) return false;
       if (p.kind === 'exile_gy' && this.you.graveyard.filter(o => o !== obj).length < n) return false;
       if (p.kind === 'opp_life' && !(this.table ? this.livingOpps().length : (this.opps || []).length)) return false;
     }
@@ -6674,6 +6675,13 @@ class Game {
         for (const o of c.slice().sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0))) if (picks.length < p.n && !picks.includes(o)) picks.push(o);
         obj.returnedFor = picks.map(o => ({ def: o.def }));   // T145: "the mana value of the returned creature" (web-slinging: filter.js)
         for (const o of picks) { this.note(`    ${label}: returns ${o.def.name} to its owner's hand`); this.move(o, 'hand'); }
+      }
+      else if (p.kind === 'exile_perm') {   // T326: "Exile a land you control" (Lunar Hatchling's escape)
+        const c = F.select(this, p.what, obj).filter(o => o !== obj && o.zone === 'battlefield');
+        const picks = (this.pilot.chooseExileCost ? this.pilot.chooseExileCost(this, c, p.n, obj, label) || [] : []).filter(o => c.includes(o)).slice(0, p.n);
+        for (const o of this.pilot.chooseSacrifice(this, c, p.n, obj) || []) if (picks.length < p.n && c.includes(o) && !picks.includes(o)) picks.push(o);
+        for (const o of c) if (picks.length < p.n && !picks.includes(o)) picks.push(o);
+        for (const o of picks) { this.note(`    ${label}: exiles ${o.def.name}`); this.move(o, 'exile'); }
       }
       else if (p.kind === 'exile_gy') {
         const cands = this.you.graveyard.filter(o => o !== obj);

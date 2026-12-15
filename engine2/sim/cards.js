@@ -509,6 +509,8 @@ function parseOptCost(raw) {
       const what = bw ? { sub: [bw], controller: 'you' } : { types: [lc(m[3])], controller: 'you' }; if (m[2]) what.colors = [COLOUR_LETTER[lc(m[2])]];
       out.parts.push({ kind: 'return', n: NUMW[lc(m[1])], what }); continue;
     }
+    // T326: "Exile a land you control" (Lunar Hatchling's escape): permanents of yours exiled as the cost
+    if ((m = /^exile (a|an|one|two|three) (creature|artifact|land|enchantment|permanent)s? you control$/i.exec(p))) { const w = lc(m[2]); out.parts.push({ kind: 'exile_perm', n: NUMW[lc(m[1])], what: w === 'permanent' ? { controller: 'you' } : { types: [w], controller: 'you' } }); continue; }
     if ((m = /^exile (a|one|two|three|four|five|six) cards? from your graveyard$/i.exec(p))) { out.parts.push({ kind: 'exile_gy', n: NUMW[lc(m[1])] }); continue; }
     if ((m = /^an opponent gains (\d+) life$/i.exec(p))) { out.parts.push({ kind: 'opp_life', n: +m[1] }); continue; }
     if ((m = /^tap (an|one|two|three|four|five) untapped (white|blue|black|red|green) creatures? you control$/i.exec(p))) { m = [m[0], m[2], m[1]]; out.parts.push({ kind: 'tap', n: NUMW[lc(m[2])], what: { types: ['creature'], colors: [COLOUR_LETTER[lc(m[1])]], controller: 'you' } }); continue; }

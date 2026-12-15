@@ -3468,5 +3468,31 @@ row('cast for its mana cost: X damage to one target only', () => {
   check('exactly one of Gray Ogre / Llanowar Elves dies', [go, le].filter(o => o.zone === 'graveyard').length === 1, [go.zone, le.zone]);
 });
 
+console.log('Lunar Hatchling: Escape—{4}{G}{U}, Exile a land you control, Exile five other cards from your graveyard');
+for (const ai of [true, false]) row(`escapes from the graveyard: a land exiled (the person picks Island), five other cards exiled, ${ai ? 'AI' : 'person'}`, () => {
+  const five = ['Hill Giant', 'Gray Ogre', 'Llanowar Elves', 'Lightning Bolt', 'Craw Wurm'];
+  const H = mk({ me: ['Lunar Hatchling'].concat(five), op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const fo = H.put('me:Forest'), is = H.put('me:Island');
+  const lh = H.put('me:Lunar Hatchling', 'graveyard'); for (const n of five) H.put('me:' + n, 'graveyard');
+  if (!ai) H.ans.exile_cost = ['Island'];
+  g.you.pool.push(...'GUCCCC'.split(''));
+  const info = g.castable(lh, 'escape');
+  check('castable by escape', !!info && info.mode === 'escape');
+  g.cast(lh, info); H.settle();
+  check('on the battlefield', lh.zone === 'battlefield', lh.zone);
+  check('exactly one land exiled', [fo, is].filter(o => o.zone === 'exile').length === 1, [fo.zone, is.zone]);
+  if (!ai) check('the person\'s pick, Island, exiled; asked', is.zone === 'exile' && H.asked.some(q => /exile which permanent/.test(q)), H.asked);
+  check('the five others exiled', five.every(n => g.you.exile.some(o => o.def.name === n)));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no land on the battlefield: not castable by escape', () => {
+  const five = ['Hill Giant', 'Gray Ogre', 'Llanowar Elves', 'Lightning Bolt', 'Craw Wurm'];
+  const H = mk({ me: ['Lunar Hatchling'].concat(five), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (const o of g.bf.filter(o => o.def.isLand)) g.move(o, 'library');
+  const lh = H.put('me:Lunar Hatchling', 'graveyard'); for (const n of five) H.put('me:' + n, 'graveyard');
+  g.you.pool.push(...'GUCCCC'.split(''));
+  check('not castable', !g.castable(lh, 'escape'));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

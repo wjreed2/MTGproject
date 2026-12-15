@@ -696,6 +696,11 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'tap', text: `${label}: tap ${n === 1 ? 'which creature' : n + ' creatures'}?`, cands, min: n, max: n, dflt: cands.slice(0, n), source: obj });
     },
     /** A cost "Return a blue creature you control to its owner's hand" (splice): which. */
+    /** T326: a cost "Exile a land you control" (Lunar Hatchling's escape): which of the person's permanents is exiled. */
+    chooseExileCost(g, cands, n, obj, label) {
+      if (forced(cands, n)) return cands.slice(0, n);
+      return D.choose({ what: 'exile_cost', text: `${label}: exile which ${n === 1 ? 'permanent' : n + ' permanents'} you control?`, cands, min: n, max: n, dflt: ai.chooseSacrifice(g, cands, n, obj), source: obj, suggest: false });
+    },
     chooseBounceCost(g, cands, n, obj, label) {
       if (forced(cands, n)) return cands.slice(0, n);
       return D.choose({ what: 'return', text: `${label}: return which ${n === 1 ? 'creature' : n + ' creatures'} to its owner's hand?`, cands, min: n, max: n, dflt: cands.slice().sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0)).slice(0, n), source: obj });

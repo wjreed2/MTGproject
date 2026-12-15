@@ -798,12 +798,13 @@
   {
    "card": "Lunar Hatchling",
    "text": "Escape—{4}{G}{U}, Exile a land you control, Exile five other cards from your graveyard.",
-   "variation": "unread escape wording (a tail: words:keyword:escape, never verified)",
+   "variation": "escape {4}{G}{U} with \"Exile a land you control\" (T326: cards.js parseOptCost exile_perm), five other cards exiled",
    "steps": [
     {
      "expect": {
-      "unread": "kw:Lunar Hatchling:escape:unread",
-      "the lock keeps it out": "part:Lunar Hatchling:escape:has"
+      "cost": "cost:Lunar Hatchling:escape:{4}{G}{U}:exile_perm",
+      "read": "kw:Lunar Hatchling:escape:read",
+      "not words:keyword": "part:Lunar Hatchling:escape:not"
      }
     }
    ]

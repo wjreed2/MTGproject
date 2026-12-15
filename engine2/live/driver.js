@@ -474,7 +474,7 @@ function makeDriver(c, port, hs) {
       // (Game#cast asks which permanents / cards).
       let optB = false, optE = false, optR = 0, optX = 0;
       if (a.mode !== 'free' && a.mode !== 'plot' && def.opt) {
-        const partsText = sp => sp.parts.map(p => p.kind === 'life' ? `pay ${p.n} life` : p.kind === 'energy' ? `pay ${p.n} energy` : p.kind === 'sacrifice' ? `sacrifice ${p.n}` : p.kind === 'discard' ? `discard ${p.n}${p.random ? ' at random' : ''}` : `tap ${p.n}`).join(', ');
+        const partsText = sp => sp.parts.map(p => p.kind === 'life' ? `pay ${p.n} life` : p.kind === 'energy' ? `pay ${p.n} energy` : p.kind === 'sacrifice' ? `sacrifice ${p.n}` : p.kind === 'discard' ? `discard ${p.n}${p.random ? ' at random' : ''}` : p.kind === 'exile_perm' ? `exile ${p.n} you control` : `tap ${p.n}`).join(', ');
         const withOpt = (sp, k) => { const c = cloneCost(cost); for (let i = 0; i < k; i++) { c.generic += sp.mana.generic; c.pips.push(...sp.mana.pips); } return L.payPlan(g, c, obj) && g.optPartsOk(sp, obj, k) ? c : null; };
         const total = (c, sp, k) => `${L.costText(c)}${sp.parts.length ? ' and ' + partsText(sp) + (k > 1 ? ' ×' + k : '') : ''}`;
         const take = c => { cost.generic = c.generic; cost.pips = c.pips; };
