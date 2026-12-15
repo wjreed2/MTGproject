@@ -5717,5 +5717,14 @@ for (const tgt of ["Smuggler's Copter", 'Sol Ring']) row(`Tune Up returns ${tgt}
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const tgt of ['Niko Defies Destiny', 'Glorious Anthem']) row(`Esper Terra chapter I copies ${tgt}: ${tgt === 'Glorious Anthem' ? 'not a Saga, no lore counters' : 'a Saga: lore counters put on the copy (it runs through chapter III)'}`, () => {
+  const H = mk({ me: ['Terra, Magical Adept // Esper Terra', 'Niko Defies Destiny', 'Glorious Anthem'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const t = H.put('me:Terra, Magical Adept // Esper Terra'); H.put('me:' + tgt); H.settle();
+  g.transform(t); H.settle(); g.addCounter(t, 'lore', 1); H.settle();
+  check('a token copy made', H.log(new RegExp('create a token copy of ' + tgt)).length === 1, H.log(/copy/, 2));
+  if (tgt === 'Glorious Anthem') { const tk = g.bf.find(o => o.isToken && o.def.name === tgt); check('the Anthem copy has no lore counters', !!tk && !((tk.counters || {}).lore), tk && tk.counters); }
+  else check("the Saga copy's chapters II and III ran", H.log(/Niko Defies Destiny — chapter III/).length >= 1, H.log(/chapter/, 6));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
