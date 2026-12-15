@@ -5735,5 +5735,20 @@ for (const lesson of [false, true]) row(`Fire Nation Cadets attacks ${lesson ? '
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+for (const ai of [true, false]) row(`Olivia, Mobilized for War (${ai ? 'AI' : 'person'}): Gray Ogre enters; if a card is discarded, the Ogre (not Olivia) gets a counter, haste and is a Vampire too`, () => {
+  const FL = require('../engine2/sim/filter');
+  const H = mk({ me: ['Olivia, Mobilized for War', 'Gray Ogre', 'Island'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); const ol = H.put('me:Olivia, Mobilized for War'); H.put('me:Island', 'hand'); H.settle();
+  if (!ai) { H.ans.may_discard = true; H.ans.discard = 'Island'; }
+  H.cast('me:Gray Ogre', { pool: ['R', 'C', 'C'] }); H.settle();
+  const o = g.bf.find(x => x.def.name === 'Gray Ogre'), did = !g.you.hand.some(x => x.def.name === 'Island');
+  if (!ai) check('the person discarded the Island', did, g.you.hand.map(x => x.def.name));
+  check(did ? 'Gray Ogre 3/3, haste, a Vampire Ogre' : 'nothing discarded: Gray Ogre 2/2, no haste', did ? H.pt('me:Gray Ogre') === '3/3' && H.kws('me:Gray Ogre').includes('haste') && FL.hasSub(g, o, 'vampire') && FL.hasSub(g, o, 'ogre') : H.pt('me:Gray Ogre') === '2/2' && !FL.hasSub(g, o, 'vampire'), [H.pt('me:Gray Ogre'), H.kws('me:Gray Ogre')]);
+  check('Olivia unchanged', !(ol.counters || {})['+1/+1'], ol.counters);
+  H.turn('op', {});
+  check(did ? 'next turn: still 3/3 and a Vampire, haste gone' : 'next turn: unchanged', did ? H.pt('me:Gray Ogre') === '3/3' && FL.hasSub(g, o, 'vampire') && !H.kws('me:Gray Ogre').includes('haste') : H.pt('me:Gray Ogre') === '2/2');
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

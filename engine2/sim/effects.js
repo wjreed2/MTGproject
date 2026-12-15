@@ -1696,7 +1696,7 @@ function ownTargets(g, e, ctx, opts) {
   if (f && /^the (creature|permanent|artifact|land) that entered$/i.test(String(f.text || '').trim())) return untargeted(ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? [ctx.evt.obj] : []);
   // "…onto that planeswalker" in an ability that targets nothing: the permanent the trigger is about.
   if (ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && !/\btarget\b/i.test(ctx.abilityText || '')
-      && /\bthat (creature|planeswalker|permanent|artifact|enchantment|land)\b/i.test(e.text || '') && !g.isForeign(ctx.evt.obj) && F.matches(g, f, ctx.evt.obj, ctx.src, ctx.evt.obj)) return untargeted([ctx.evt.obj]);
+      && /\bthat (creature|planeswalker|permanent|artifact|enchantment|land)\b/i.test(e.text || (f && /^that (creature|planeswalker|permanent|artifact|enchantment|land)$/i.test(String(f.text || '').trim()) ? f.text : '')) && !g.isForeign(ctx.evt.obj) && F.matches(g, f, ctx.evt.obj, ctx.src, ctx.evt.obj)) return untargeted([ctx.evt.obj]);   // (T326 Olivia, Mobilized for War: a wordless step whose object is "that creature")
   // "Whenever a creature you control attacks alone, it gains double strike" (Rafiq, Battlegrace Angel): "it" is the
   // creature the trigger is about, even where the IR filed a target filter for it; nothing is targeted.
   if (ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj !== ctx.src && (isAnaphor(e) || (!e.text && /^whenever [^,]+, (it|that creature) [a-z]+s\b/i.test(String(ctx.abilityText || '').trim()))) && !/\btarget\b/i.test(ctx.abilityText || '') && !(ctx.aimed && ctx.aimed.length)
