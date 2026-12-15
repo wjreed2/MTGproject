@@ -3681,7 +3681,18 @@ const OPS = {
       : rd.vs === 'token' ? all().filter(o => o.isToken)
       : rd.vs === 'other' ? all().filter(o => o !== ref) : all()).filter(canAim);
     const lethal = o => !!ref && (ref.home || g).chars(ref).keywords.has('deathtouch') ? pw(ref) > 0 : !!ref && (o.home || g).chars(o).toughness - o.damage <= pw(ref);
-    const picks = chosen(g, e, ctx, () => {
+    // T326 (read/fight.js 'random_player', Strax): a player chosen at random as it resolves, then the reflexive trigger's target:
+    // another creature that player controls (one must be chosen when there is one)
+    let rp = null;
+    if (rd.vs === 'random_player') {
+      if (ctx.announcing) return false;
+      const pls = [g].concat(g.livingOpps().map(p => p.game)); const P = pls[Math.floor(g.rng() * pls.length)];
+      g.note(`    ${P.name} is chosen at random`);
+      const c = P.bf.filter(o => isCr(o) && o !== ref && canAim(o));
+      rp = c.length ? (g.pilot.chooseEnemyTargets(g, c, 1, 'damage', () => c) || []).filter(o => c.includes(o)).slice(0, 1) : [];
+      if (!rp.length && c.length) rp = [c.slice().sort((x, y) => (P === g ? pw(x) - pw(y) : pw(y) - pw(x)))[0]];
+    }
+    const picks = rp || chosen(g, e, ctx, () => {
       const c = cands(), foe = c.filter(o => (o.home || g) !== g);
       let p = (g.pilot.chooseEnemyTargets(g, (g.isHuman ? c : foe.filter(lethal)), 1, 'damage', () => (g.isHuman ? c : foe.length ? foe : c)) || []).filter(o => c.includes(o)).slice(0, 1);
       if (!p.length && !rd.upTo && !rd.may && c.length && !g.isHuman) p = [(foe.length ? foe : c).slice().sort((a, b) => pw(a) - pw(b))[0]];

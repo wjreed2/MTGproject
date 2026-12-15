@@ -3322,5 +3322,25 @@ row('in the graveyard with Craw Wurm (mana value 6) out: scavenge puts six +1/+1
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log('Strax, Sontaran Nurse: {2}, {T}, Sacrifice an artifact: choose a player at random; when you do, Strax fights another target creature that player controls');
+const straxRow = (label, r, check2) => row(label, () => {
+  const H = mk({ me: ['Strax, Sontaran Nurse', 'Memnite', 'Hill Giant'], op: ['Gray Ogre'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me'); const sx = H.put('me:Strax, Sontaran Nurse'); sx.sick = false; const mm = H.put('me:Memnite'), hg = H.put('me:Hill Giant'), go = H.put('op:Gray Ogre'), cw = H.put('op2:Craw Wurm'); H.settle();
+  g.rng = () => r;
+  const ok = H.activate('me:Strax, Sontaran Nurse', 0, { pool: 'CC' });
+  check('activated (Memnite sacrificed)', ok === true && mm.zone !== 'battlefield', [ok, mm.zone]);
+  check2(H, { g, sx, hg, go, cw });
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+straxRow('op is chosen: Strax (5/5) fights Gray Ogre, which dies; Strax gets a +1/+1 counter (Glory of Battle)', 0.4, (H, x) => {
+  check('Gray Ogre died', x.go.zone !== 'battlefield', x.go.zone);
+  check('Strax has a +1/+1 counter', ((x.sx.counters || {})['+1/+1'] || 0) === 1, x.sx.counters);
+  check("op2's Craw Wurm and my Hill Giant untouched", x.cw.damage === 0 && x.hg.zone === 'battlefield' && !x.hg.damage, [x.cw.damage, x.hg.damage]);
+});
+straxRow('I am chosen: Strax must fight my other creature (Hill Giant)', 0, (H, x) => {
+  check('Hill Giant died', x.hg.zone !== 'battlefield', x.hg.zone);
+  check("opponents' creatures untouched", x.go.zone === 'battlefield' && x.cw.zone === 'battlefield' && !x.go.damage && !x.cw.damage);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
