@@ -5888,6 +5888,7 @@ class Game {
     if (mode === 'mutate') { const ru = RKW.kw(d, 'mutate'); if (ru && ru.cost) base = parseCost(ru.cost); }   // K6b: the cost read/keyword.js reads
     if (mode === 'mayhem') { const rm = RKW.kw(d, 'mayhem'); base = rm && rm.cost ? parseCost(rm.cost) : this.grantedMayhem() ? cloneCost(d.cost) : parseCost(rm && rm.cost); }   // T67: granted (Green Goblin): its mana cost
     if (RETURN_ALT.has(mode)) { const rr = RKW.kw(d, mode); base = parseCost(rr && !rr.unread && rr.cost); }   // POOLA   // K6b: the cost read/keyword.js reads
+    if (mode === 'gyextra' && d.castSelfMana) base = parseCost(d.castSelfMana);   // T326: paid rather than its mana cost (Scourge of Nel Toth)
     if (mode === 'free') base = obj.paidAs || parseCost('');                    // a cost the game names (a prepared spell, sneak): taxes and reductions below still apply
     if (mode === 'harmonize' || mode === 'freerunning') base = parseCost(d[mode] || '');      // K7b: paid rather than its mana cost
     if (mode === 'impending') base = parseCost((d.impending && d.impending.cost) || '');

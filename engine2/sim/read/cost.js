@@ -321,6 +321,9 @@ function readAlt(a, def) {
   // T326: a keyword's alternative cost with no cost and no words whose keyword the card's text never names (Decree of Savagery:
   // the data's "cleave" on a card with none): nothing to cast it by; no mode offers it (live/legal.js ALT_LISTED, Game#castable)
   if (name && /^[a-z]+$/.test(name) && !a.cost && !t && def && def.text && !new RegExp('\\b' + name + '\\b', 'i').test(def.text)) return { kind: 'not_on_card' };
+  // T326: "You may cast this creature from your graveyard by paying {B}{B} and sacrificing two creatures rather than paying its
+  // mana cost." (Scourge of Nel Toth): castSelf's line (mode 'gyextra' with def.castSelfMana), never a cost from the hand
+  if (a.zone_cast_from === 'graveyard' && /^you may cast this (?:card|creature) from your graveyard by paying /i.test(t)) { const cs = castSelf(def); if (cs && cs.instead) return { kind: 'cast_self', extra: true }; }
   // T214: "Rather than pay {2} for each previous time you've cast this spell from the command zone this game, pay 2 life that many
   // times." (Liesa, Shroud of Dusk): the commander tax paid in life (903.8; Game#spellCost via taxLife)
   { const tl = /^rather than pay \{2\} for each previous time you'?ve cast this spell from the command zone this game, pay (\d+) life that many times\.?$/i.exec(t.replace(/’/g, "'"));
@@ -341,6 +344,7 @@ function readAlt(a, def) {
   if (/^you may cast this card from your graveyard\b/i.test(t)) { const cs = castSelf(def); if (cs && cs.zones && !cs.extra && !/\b(?:by|rather than|in addition)\b/i.test(t)) return { kind: 'cast_self' }; }
   // T108: "[Ability word —] You may cast this card from your graveyard by <costs> in addition to paying its other costs" (castSelf extra)
   if (/^(?:[a-z' ]+ [—-] )?you may cast this card from your graveyard by .+ in addition to paying its other costs\.?$/i.test(t)) { const cs = castSelf(def); if (cs && cs.extra) return { kind: 'cast_self', extra: true }; }
+  if (/^you may cast this (?:card|creature) from your graveyard by paying (?:\{[wubrgc0-9]\})+(?:,? and .+?)? rather than paying its mana cost\.?$/i.test(t)) { const cs = castSelf(def); if (cs && cs.instead) return { kind: 'cast_self', extra: true }; }   // T326 (Scourge of Nel Toth)
   if (/^you may begin the game with/i.test(t)) return { kind: 'opening' };                 // a Leyline: Game#openingHandActions
   if (/^you may cast the [a-z]+ later from exile/i.test(t)) return { kind: 'keyword', kw: 'omen' };   // an adventure / omen card's reminder
   // T3: the data's other spellings of an Adventure card's reminder (715.3d: cast the Adventure, then the card from exile):
@@ -924,7 +928,7 @@ function parse(def) {
  */
 function castSelf(def) {
   const own = String((def && def.text) || '').replace(/\([^)]*\)/g, ' ').replace(/"[^"]*"/g, ' ');
-  const m = /you may cast this card from your graveyard( or from exile)?([^.\n]*)\.?/i.exec(own);
+  const m = /(?:you may cast this card|(?<=^|\n|\.\s)you may cast this creature) from your graveyard( or from exile)?([^.\n]*)\.?/i.exec(own);   // (T326: "this creature" as its own sentence, Scourge of Nel Toth; not a trigger's "…, you may cast this creature": Sproutback Trudge)
   if (!m) { const xm = /(?:^|\n|\. )you may cast this card from exile\.?(?:\n|$)/i.exec(own); return xm ? { zones: ['exile'], cond: null } : null; }   // T214: "You may cast this card from exile." (Eternal Scourge)
   const zones = m[1] ? ['graveyard', 'exile'] : ['graveyard'], tail = trim(m[2]).replace(/^,\s*/, '');
   if (!tail || /^but not from anywhere else$/i.test(tail)) return { zones, cond: null };
@@ -934,6 +938,14 @@ function castSelf(def) {
   if (/^using its [a-z-]+ ability$/i.test(tail)) return { unread: 'cast from the graveyard with a keyword: ' + tail };   // (no keyword is offered from the graveyard yet: Game#castable / legal.js)
   const c = /^(?:if|as long as) (.+)$/i.exec(tail);
   if (c && condRead({ text: tail })) return { zones, cond: { text: tail } };
+  // T326: "by paying {B}{B} and sacrificing two creatures rather than paying its mana cost" (Scourge of Nel Toth): mode 'gyextra'
+  // with the mana in place of its mana cost (cards.js def.castSelfMana, Game#spellCost)
+  const rb = /^by paying ((?:\{[wubrgc0-9]\})+)(?:,? and (.+?))? rather than paying its mana cost$/i.exec(tail);
+  if (rb && !m[1]) {
+    const parts = rb[2] ? gyExtraParts(rb[2], def && def.name) : [];
+    if (!parts.unread) return { zones: ['graveyard'], cond: null, extra: parts, instead: rb[1].toUpperCase() };
+    return { unread: 'cast this card from your graveyard by: ' + parts.unread };
+  }
   // T108: "by <costs> in addition to paying its other costs" (Quilled Greatwurm, Rona, Helbrute, Wickerfolk Indomitable):
   // additional costs paid only when it is cast from the graveyard this way (601.2b, 601.2h; Game#castable mode 'gyextra')
   const by = /^by (.+) in addition to paying its other costs$/i.exec(tail);
@@ -958,9 +970,9 @@ function gyExtraPart(s, name) {
   const t = trim(s).toLowerCase(); let m;
   if ((m = /^paying (\w+) life$/.exec(t)) && exNum(m[1]) && m[1] !== 'another') return { k: 'life', n: exNum(m[1]) };
   if ((m = /^discarding (a|an|one|two|three|four) cards?$/.exec(t))) return { k: 'discard', n: exNum(m[1]) };
-  if ((m = /^sacrificing (a|an) (.+)$/.exec(t))) {
-    const f = require('./activated').filterWords(m[2]);
-    if (f && !f.kw && (f.types.length || f.subs.length)) return { k: 'sac', n: 1, f };
+  if ((m = /^sacrificing (a|an|two|three) (.+)$/.exec(t))) {
+    const f = require('./activated').filterWords(m[1] === 'a' || m[1] === 'an' ? m[2] : m[2].replace(/s$/, ''));   // (T326: "two creatures", Scourge of Nel Toth)
+    if (f && !f.kw && (f.types.length || f.subs.length)) return { k: 'sac', n: exNum(m[1]), f };
   }
   if ((m = /^exiling (a|an|one|another|two|three|four|five|six|seven|eight) (other )?((?:[a-z]+(?: and\/or | or ))*[a-z]+ )?cards? from your graveyard$/.exec(t))) {
     const types = m[3] ? m[3].trim().split(/ and\/or | or /) : null;

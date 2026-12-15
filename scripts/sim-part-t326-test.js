@@ -2983,5 +2983,34 @@ row('outside combat: Mandate of Peace cannot be cast', () => {
   g.you.pool.length = 0;
 });
 
+console.log('Scourge of Nel Toth: you may cast it from your graveyard by paying {B}{B} and sacrificing two creatures rather than paying its mana cost');
+row('in the graveyard with {B}{B} and Gray Ogre + Hill Giant: cast for {B}{B}, both sacrificed, Scourge on the battlefield', () => {
+  const H = mk({ me: ['Scourge of Nel Toth', 'Gray Ogre', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const go = H.put('me:Gray Ogre'), hg = H.put('me:Hill Giant'); for (const l of g.bf) if (l.def.isLand) l.tapped = true;
+  const sc = g.you.library.find(o => o.def.name === 'Scourge of Nel Toth'); g.move(sc, 'graveyard'); H.settle();
+  g.you.pool.push('B', 'B'); g.dirty();
+  const info = g.castable(sc, 'gyextra');
+  check('castable from the graveyard for {B}{B}', !!info && info.cost.generic === 0 && info.cost.pips.length === 2, info && info.cost);
+  if (info) { g.cast(sc, info); H.settle(); }
+  check('Scourge on the battlefield; Gray Ogre and Hill Giant in the graveyard', sc.zone === 'battlefield' && go.zone === 'graveyard' && hg.zone === 'graveyard', [sc.zone, go.zone, hg.zone]);
+  g.you.pool.length = 0;
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only one other creature: not castable from the graveyard; from the graveyard it is never cast for its mana cost', () => {
+  const H = mk({ me: ['Scourge of Nel Toth', 'Gray Ogre', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Gray Ogre');
+  const sc = g.you.library.find(o => o.def.name === 'Scourge of Nel Toth'); g.move(sc, 'graveyard'); H.settle();
+  for (let i = 0; i < 8; i++) g.you.pool.push('B'); g.dirty();
+  check('gyextra not castable', !g.castable(sc, 'gyextra'));
+  check('no plain cast from the graveyard (castSelfFrom unset; only gyextra)', !sc.def.castSelfFrom && !!sc.def.castSelfExtra, [sc.def.castSelfFrom, sc.def.castSelfExtra]);
+  g.you.pool.length = 0;
+});
+
+row("Sproutback Trudge (its trigger's \"…, you may cast this creature from your graveyard\"): not castable from the graveyard at will", () => {
+  const H = mk({ me: ['Sproutback Trudge', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const d = H.def('Sproutback Trudge');
+  check('castSelfFrom unset', !d.castSelfFrom && !d.castSelfExtra, [d.castSelfFrom, d.castSelfExtra]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
