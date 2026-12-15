@@ -19,7 +19,7 @@ const diedAll = g => (g.table ? g.table.games.reduce((k, x) => k + (x.eliminated
 const lc = s => String(s || '').toLowerCase();
 const RB = require('./read/branch');   // P7: a condition's words, read once (cond.rd)
 
-const NEUTRAL = /\b(a|an|the|target|targets|card|cards|spell|spells|permanent|permanents|creature|creatures|you control|you own|your|up to (one|two|three|four|five|x|\d+)|one|two|three|another|each|all|any|number of|of|that|this|it|its|on the battlefield|from your graveyard|from a graveyard|in a graveyard|in graveyards|in your graveyard|from your hand|in your library|land|lands|artifact|artifacts|enchantment|enchantments|token|tokens|player|players|planeswalker|planeswalkers|or|and|with|other|you cast|and\/or|each|among)\b/g;
+const NEUTRAL = /\b(a|an|the|target|targets|card|cards|spell|spells|permanent|permanents|creature|creatures|you control|you own|your|up to (one|two|three|four|five|x|\d+)|one|two|three|another|each|all|any|number of|of|that|this|it|its|on the battlefield|from your graveyard|from a graveyard|in your graveyard|from your hand|in your library|land|lands|artifact|artifacts|enchantment|enchantments|token|tokens|player|players|planeswalker|planeswalkers|or|and|with|other|you cast|and\/or|each|among)\b/g;
 
 const SUPERTYPES = new Set(['basic', 'legendary', 'snow', 'world']);
 const KW_SUB = new Set(['flying', 'shadow', 'trample', 'haste', 'reach', 'vigilance', 'defender', 'lifelink', 'deathtouch', 'menace', 'first strike', 'double strike', 'infect', 'wither', 'toxic', 'horsemanship', 'flanking', 'fear', 'intimidate', 'skulk', 'hexproof', 'indestructible', 'flash', 'exalted', 'persist', 'undying']);
@@ -201,6 +201,12 @@ function interpretText(text) {
   eat(/\b(?:with )?(?:a )?lesser mana value(?: than (?:the creature that died|that creature|it))?\b/g, (g, o, src, ref) => !!ref && o !== ref && o.def.mv < ref.def.mv);
   // 506.5: a creature attacks alone if it is the only creature declared as an attacker.
   eat(/\battacks alone\b/g, (g, o) => { const h = o.home || g, c = h.combat; return !!c && !!o.attacking && (c.declared || c.attackers).length === 1 && (c.declared || c.attackers)[0] === o; });
+  // T326: "permanent cards in graveyards that were put there from the battlefield this turn" (Sudden Salvation): one kind of card,
+  // in any graveyard. Not with alternatives ("target spell, nonland permanent, or card in a graveyard": Endless Detour, whose
+  // other kinds are not played): those words stay unread.
+  // (only with the from-the-battlefield-this-turn words, which the reanimate's graveyard pool plays; a "card in a graveyard that was
+  // milled this turn" (Tato Farmer) is not played: it stays unread)
+  if (/^(?:[a-z]+ )?cards? in (?:a graveyard|graveyards) (?:that|which) (?:was|were) put there from the battlefield this turn$/.test(key)) eat(/\bcards? in (?:a graveyard|graveyards)\b/g, (g, o) => o.zone === 'graveyard');
   // Cards put into a graveyard from the battlefield this turn (Game#move records it).
   eat(/\b(?:(?:that|which) )?(?:was |were )?put (?:there|into (?:your|their|a) graveyard) from the battlefield this turn\b/g, (g, o) => o.zone === 'graveyard' && o.gyFromBf === (g.table ? g.table.turnId() : g.turnKey));
   // Bolster (701.39): the creature with the least toughness among the creatures you control (ties: all of them qualify, the effect picks one).
