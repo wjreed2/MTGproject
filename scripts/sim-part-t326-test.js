@@ -2189,5 +2189,28 @@ for (const ai of [true, false]) row(`suspended Rift Bolt and a Memnite with a ti
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Time Reaper: deals combat damage to a player: put target face-up card they own in exile on the bottom of their library; if you do, gain 3 life");
+for (const ai of [true, false]) row(`hits op: op's exiled Craw Wurm to the bottom of op's library (not op2's or mine, not op's face-down one), I gain 3, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Time Reaper', 'Gray Ogre'], op: ['Craw Wurm', 'Memnite', 'Hill Giant'], op2: ['Hill Giant'] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), tr = H.put('me:Time Reaper');
+  const cw = H.put('op:Craw Wurm', 'exile'), fd = H.put('op:Hill Giant', 'exile'), mm = H.put('op:Memnite', 'exile'), h2 = H.put('op2:Hill Giant', 'exile'), go = H.put('me:Gray Ogre', 'exile'); fd.faceDown = { def: fd.def }; tr.sick = false; H.settle();
+  if (!ai) H.ans.cards = 'Craw Wurm';
+  const l0 = g.you.life;
+  H.turn('me', { attack: [['me:Time Reaper', 'op']] });
+  if (!ai) check('I was offered op\'s face-up cards only', H.asked.some(q => /^cards: .*\[Craw Wurm, Memnite\]$/.test(q)), H.asked);
+  check("Craw Wurm on the bottom of op's library", cw.zone === 'library' && o.you.library[o.you.library.length - 1] === cw, [cw.zone, H.log(/Time Reaper|bottom|exile/i, 6)]);
+  check('the others stay in exile', fd.zone === 'exile' && mm.zone === 'exile' && h2.zone === 'exile' && go.zone === 'exile', [fd.zone, mm.zone, h2.zone, go.zone]);
+  check('I gain 3', g.you.life === l0 + 3, [g.you.life - l0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row(`op has nothing face up in exile: nothing happens, no life, AI`, () => {
+  const H = mk({ me: ['Time Reaper'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), tr = H.put('me:Time Reaper'), fd = H.put('op:Hill Giant', 'exile'); fd.faceDown = { def: fd.def }; tr.sick = false; H.settle();
+  const l0 = g.you.life;
+  H.turn('me', { attack: [['me:Time Reaper', 'op']] });
+  check('no life gained, the face-down card stays', g.you.life === l0 && fd.zone === 'exile', [g.you.life - l0, fd.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -64,6 +64,9 @@ function classify(e, rd, w0, at, a, def) {
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // T326 (Time Reaper): "Whenever this creature deals combat damage to a player, put target face-up card they own in exile on the
+  // bottom of their library": a card of that player's own exile, face up, the target (effects.js tuck 'exile_target')
+  if (/^put target face-up card (?:they own|that player owns) in exile on the bottom of their library$/.test(w) && a && a.trigger && /combat_damage|deal_combat_damage/.test(String(a.trigger.event || '')) && /\bto a player\b/.test(at)) return set('exile_target', { whose: 'damaged', pos: 'bottom' });
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
   // T326: "… exile it and the top six cards of your library in a face-down pile. If you do, shuffle that pile and put it back on

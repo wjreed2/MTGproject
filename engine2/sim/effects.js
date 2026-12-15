@@ -2972,6 +2972,17 @@ const OPS = {
     // ("… and graveyard into their library": the hand clause before it moved the graveyards, so coverage credits this part too)
     if (rd.form === 'by') { if (rd.by === 'hand_gy' && ctx.handGyDone && !ctx.announcing) COV.paid(e, g); return false; }
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'tuck: ' + rd.unread); }
+    // T326 (read/tuck.js exile_target, Time Reaper): a face-up card the damaged player owns in exile, the target, to the bottom of
+    // their library. The AI takes the one of most mana value (a card that player could still cast from there first)
+    if (rd.form === 'exile_target') {
+      const p = ctx.evt && ctx.evt.opp, h = p && !p.dead ? p.game : null;
+      const fits = o => !!h && o.zone === 'exile' && !o.faceDown && h.you.exile.includes(o);
+      const [c] = chosen(g, e, ctx, () => { const cands = h ? h.you.exile.filter(fits) : []; if (!cands.length) return []; return [].concat((g.isHuman && g.pilot.chooseCards ? g.pilot.chooseCards(g, cands, 1, null, `${cardName(ctx)}: a face-up card ${h.name} owns in exile, to the bottom of their library`) : null) || cands.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))).slice(0, 1); });
+      if (ctx.announcing) return !!c;
+      if (!c || !fits(c)) return false;
+      h.move(c, 'library', { bottom: true }); g.note(`    ${c.def.name} goes from exile to the bottom of ${h.name}'s library`);
+      return c.zone === 'library';
+    }
     // T2: a spell on the stack into its owner's library (Subtlety, Commit): aimed as this is put on the stack (bounce's 'spell'
     // forms); on resolution, if it is still there, it leaves the stack (not countered): a copy ceases to exist (707.10a)
     const isSpellPick = () => (ctx.announcing ? !!(ctx.aim && ctx.aim.kind === 'spell') : !!(ctx.picked && (ctx.picked.get(e) || [])[0] && ctx.picked.get(e)[0].kind === 'spell'));
