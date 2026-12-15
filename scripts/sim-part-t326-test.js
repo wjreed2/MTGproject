@@ -4620,5 +4620,18 @@ row('Opt + Lightning Bolt in my graveyard, Divination in my exile, Gray Ogre (cr
   }
 });
 
+console.log('Gnoll War Band: costs {1} less for each opponent who was dealt damage this turn');
+row('none hurt: full cost; Bolt op and op2: {2} less; a second Bolt to op adds nothing', () => {
+  const H = mk({ me: ['Gnoll War Band', 'Lightning Bolt x3'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const gw = H.find('me:Gnoll War Band'); g.move(gw, 'hand'); g.dirty();
+  const g0 = g.spellCost(gw, 'hand').generic;
+  H.cast('me:Lightning Bolt', { aim: 'player:op', pool: ['R'] }); H.cast('me:Lightning Bolt', { aim: 'player:op2', pool: ['R'] });
+  const g2 = g.spellCost(gw, 'hand').generic;
+  H.cast('me:Lightning Bolt', { aim: 'player:op', pool: ['R'] });
+  const g3 = g.spellCost(gw, 'hand').generic;
+  check('two opponents hurt: 2 less; a third Bolt to op: the same', g0 - g2 === 2 && g3 === g2, [g0, g2, g3, H.G('op').you.life, H.G('op2').you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
