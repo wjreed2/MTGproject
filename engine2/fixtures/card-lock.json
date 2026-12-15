@@ -1464,10 +1464,6 @@
     "Hedonist's Trove": [
      "the engine can't yet do: You may play lands from among cards exiled with this enchantment."
     ],
-    "Nightshade Assassin": [
-     "the deck check never saw this work: If you do, target creature gets -X/-X until end of turn.",
-     "the engine can't yet do: When this creature enters, you may reveal X black cards in your hand."
-    ],
     "Ob Nixilis Reignited": [
      "the deck check never saw this work: −8: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\""
     ],
@@ -1570,11 +1566,6 @@
      "the deck check never saw this work: You may cast the copy without paying its mana cost.",
      "the engine can't yet do: If two or more cards are exiled this way, choose one of them at random and copy it.",
      "the engine can't yet do: When this creature enters, for each graveyard with an instant or sorcery card in it, exile target instant or sorcery card from that graveyard."
-    ],
-    "Overseer of Vault 76": [
-     "the deck check never saw this work: At the beginning of combat on your turn, you may remove three quest counters from among permanents you control.",
-     "the deck check never saw this work: When you do, put a +1/+1 counter on each creature you control and they gain vigilance until end of turn.",
-     "the engine can't yet do: At the beginning of combat on your turn, you may remove three quest counters from among permanents you control."
     ],
     "Paladin Elizabeth Taggerdy": [
      "the deck check never saw this work: Battalion — Whenever Paladin Elizabeth Taggerdy and at least two other creatures attack, draw a card, then you may put a creature card with mana value X or less from your hand onto the battlefield tapped and attacking, where X is Paladin Elizabeth Taggerdy's power."
@@ -2150,9 +2141,6 @@
     "Genestealer Locus": [
      "the deck check never saw this work: Neurotraumal Rod — Whenever a creature attacks you, it gets -1/-0 until end of turn."
     ],
-    "Haruspex": [
-     "the engine can't yet do: Rapacious Hunger — Whenever another creature dies, put a +1/+1 counter on this creature. Devouring Monster — {T}, Remove X +1/+1 counters from this creature: Add X mana of any one color."
-    ],
     "Hierophant Bio-Titan": [
      "the engine can't yet do: Frenzied Metabolism — As an additional cost to cast this spell, you may remove any number of +1/+1 counters from among creatures you control.",
      "the engine can't yet do: This spell costs {2} less to cast for each counter removed this way.",
@@ -2632,8 +2620,7 @@
     ],
     "Prize Pig": [
      "the deck check never saw this work: Then if there are three or more ribbon counters on this creature, remove those counters and untap it.",
-     "the deck check never saw this work: Whenever you gain life, put that many ribbon counters on this creature.",
-     "the engine can't yet do: Then if there are three or more ribbon counters on this creature, remove those counters and untap it."
+     "the deck check never saw this work: Whenever you gain life, put that many ribbon counters on this creature."
     ],
     "Sentinel of Lost Lore": [
      "the deck check never saw this work: • Put target card you don't own in exile that has an Adventure on the bottom of its owner's library.",
