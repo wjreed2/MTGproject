@@ -1525,5 +1525,36 @@ for (const ai of [true, false]) row(`copy of Gray Ogre (mana value 3) with 3 ene
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Mortarion, Daemon Primarch: at the beginning of your end step, you may pay {X}; if you do, create X 2/2 Astartes Warriors with menace; X can't be greater than the life you lost this turn");
+for (const ai of [true, false]) row(`lost 2 life this turn, six Forests: X is at most 2, two Warriors, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Mortarion, Daemon Primarch', 'Forest'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Mortarion, Daemon Primarch'); for (let i = 0; i < 6; i++) H.put('me:Forest'); H.settle();
+  if (!ai) H.ans.pay_x = 2;
+  H.turn('me', { main1: () => g.loseLife(2) });
+  const tk = g.bf.filter(x => x.isToken && /Astartes/.test(x.def.name));
+  check('two Warriors', tk.length === 2, [g.bf.map(x => x.def.name), H.log(/Mortarion|pays|create/i, 6)]);
+  if (!ai) { const q = H.asked.find(x => /^pay_x: /.test(x)); check('asked for X up to 2', !!q && /up to 2;/.test(q), q); }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const ai of [true, false]) row(`lost no life: no Warriors and nothing paid, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Mortarion, Daemon Primarch', 'Forest'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Mortarion, Daemon Primarch'); for (let i = 0; i < 6; i++) H.put('me:Forest'); H.settle();
+  H.turn('me', {});
+  check('no tokens', !g.bf.some(x => x.isToken), [g.bf.map(x => x.def.name), H.log(/Mortarion|pays|create/i, 6)]);
+  check('not asked for X', !H.asked.some(q => /^pay_x: /.test(q)), H.asked);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Rise of the Hobgoblins: when it enters, you may pay {X}; if you do, create X 1/1 Goblin Soldiers (it made none before)");
+for (const ai of [true, false]) row(`paid 2: two Goblin Soldiers, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Rise of the Hobgoblins', 'Forest'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'); for (let i = 0; i < 2; i++) H.put('me:Forest'); H.settle();
+  if (!ai) H.ans.pay_x = 2;
+  H.cast('me:Rise of the Hobgoblins', { pool: ['R', 'W'] }); H.settle();
+  check('two Goblin Soldiers', g.bf.filter(x => x.isToken && /Goblin/.test(x.def.name)).length === 2, [g.bf.map(x => x.def.name), H.log(/Hobgoblins|pays|create/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

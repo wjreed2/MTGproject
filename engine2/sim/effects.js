@@ -12995,6 +12995,17 @@ function runList0(g, list, ctx) {
         g.pay(g.livePlan ? g.livePlan(cost, plan) : plan); g.note(`    pays {${X}} (X=${X})`);
         g._runX = X; ctx.x = X;
         e = Object.assign({}, e, { condition: null });
+      } else if (s0 && !(s0.target && s0.target.object) && (e.sub || []).some(x => x && x.n && x.n.kind === 'x' && !x.n.formula)) {
+        // "you may pay {X}. If you do, create X 2/2 … tokens. X can't be greater than the amount of life you lost this turn"
+        // (Mortarion): X chosen now, up to what can be paid and the card's cap (read/restriction.js xMaxOf)
+        if (ctx.announcing) { ctx.prevDid = false; continue; }
+        const capX = RS.xMaxOf(ctx.src && ctx.src.def, g);
+        let max = 0; while (max < 60 && max < capX && g.planPay(parseCost('{' + (max + 1) + '}'))) max++;
+        const k = max && g.pilot.choosePayX ? Math.max(0, Math.min(max, g.pilot.choosePayX(g, ctx.src, max, String(e.text || '').slice(0, 80)) | 0)) : 0;
+        if (!k) { ctx.prevDid = false; continue; }
+        const c = parseCost('{' + k + '}'), pl = g.planPay(c); g.pay(g.livePlan ? g.livePlan(c, pl) : pl); g.note(`    pays {X} = ${k}`);
+        g._runX = k; ctx.x = k;
+        e = Object.assign({}, e, { condition: null });
       } }
     if (e.condition && !!RB.flow(e.condition, 16)) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }

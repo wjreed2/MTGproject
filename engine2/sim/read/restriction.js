@@ -1892,6 +1892,9 @@ function genCard(r, def) {
   if ((m = /^you can'?t choose an untapped (permanent|creature) as this spell'?s target as you cast it$/.exec(t)) && def && def.isAura) return { form: 'tapped_target' };
   // T168: "X can't be greater than the number of players in the game." on a spell with {X} (Open the Way): xMaxOf caps X
   if (/^x can'?t be greater than the number of players in the game$/.test(t) && def && def.cost && def.cost.x) return { form: 'x_max', xMax: 'players' };
+  // "you may pay {X}. If you do, create X … tokens. X can't be greater than the amount of life you lost this turn" (Mortarion):
+  // the ability's X (effects.js, flow 15), not a cast's
+  if (/^x can'?t be greater than the amount of life you lost this turn$/.test(t) && def && /\byou may pay \{x\}\. if you do\b/i.test(def.text || def.oracle_text || '')) return { form: 'x_max', xMax: 'life_lost' };
   return null;
 }
 /** T168: the most X may be ("X can't be greater than the number of players in the game", 601.2b / 800.4: players still in it), or Infinity. */
@@ -1899,7 +1902,8 @@ function genCard(r, def) {
 function flashXOf(def) { for (const r of (def && def.restrictions) || []) { if (r.kind !== 'cast_timing') continue; const rd = cardRead(r, def); if (rd && rd.form === 'flash_if' && rd.flashX != null) return rd.flashX; } return null; }
 const WORD_N = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 function xMaxOf(def, g) {
-  for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'x_max' && rd.xMax === 'players') return g && g.table ? g.table.games.filter(h => !h.eliminated).length : 1; }
+  for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'x_max' && rd.xMax === 'players') return g && g.table ? g.table.games.filter(h => !h.eliminated).length : 1;
+    if (rd && rd.form === 'x_max' && rd.xMax === 'life_lost') return g && g.lostThisTurn ? g.lostThisTurn() : 0; }
   return Infinity;
 }
 /** T155: the colour X must be paid with ("Spend only black mana on X"), or null. */
