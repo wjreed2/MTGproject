@@ -760,8 +760,7 @@
    "hash": "d5b4ba276464b2a9a9e04a4722d5aa95b0cd8140",
    "problems": {
     "Bronzebeak Foragers": [
-     "the deck check never saw this work: {X}{W}: Put target card with mana value X exiled with this creature into its owner's graveyard.",
-     "the engine can't yet do: {X}{W}: Put target card with mana value X exiled with this creature into its owner's graveyard."
+     "the deck check never saw this work: {X}{W}: Put target card with mana value X exiled with this creature into its owner's graveyard."
     ],
     "Descendants' Path": [
      "the deck check never saw this work: If it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost."
@@ -809,9 +808,7 @@
      "the deck check never saw this work: Whenever this creature becomes blocked, untap up to three lands you control."
     ],
     "Calix, Destiny's Hand": [
-     "the deck check never saw this work: You may reveal an enchantment card from among them and put that card into your hand.",
-     "the deck check never saw this work: −3: Exile target creature or enchantment you don't control until target enchantment you control leaves the battlefield.",
-     "the engine can't yet do: −3: Exile target creature or enchantment you don't control until target enchantment you control leaves the battlefield."
+     "the deck check never saw this work: You may reveal an enchantment card from among them and put that card into your hand."
     ],
     "Clash of the Eikons": [
      "the deck check never saw this work: • Remove a lore counter from target Saga you control."
@@ -1579,9 +1576,6 @@
     "Champions of Minas Tirith": [
      "the deck check never saw this work: If they don't, they can't attack you this combat."
     ],
-    "Fealty to the Realm": [
-     "the engine can't yet do: The monarch controls enchanted creature."
-    ],
     "Increasing Devotion": [
      "the deck check never saw this work: If this spell was cast from a graveyard, create ten of those tokens instead."
     ],
@@ -1745,9 +1739,6 @@
     ],
     "Temur War Shaman": [
      "the deck check never saw this work: Whenever a permanent you control is turned face up, if it's a creature, you may have it fight target creature you don't control."
-    ],
-    "Tesak, Judith's Hellhound": [
-     "the engine can't yet do: Unleash"
     ],
     "Thelonite Hermit": [
      "the deck check never saw this work: When this creature is turned face up, create four 1/1 green Saproling creature tokens."
