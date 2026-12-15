@@ -1266,5 +1266,26 @@ for (const ai of [true, false]) row(`one of the exiled creatures goes to its own
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Cautery Sliver: all Slivers have \"{1}, sacrifice this permanent: prevent the next 1 damage that would be dealt to target player, planeswalker, or Sliver creature this turn\"");
+for (const [who, ai] of [['me', true], ['me', false], ['Muscle Sliver', false], ['Hill Giant', false]]) row(`aimed at ${who}: op's Shock there deals ${who === 'Hill Giant' ? '2 (not a Sliver: no prevention)' : '1'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Cautery Sliver', 'Muscle Sliver', 'Hill Giant'], op: ['Shock'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'), cs = H.put('me:Cautery Sliver'), ms = H.put('me:Muscle Sliver'), hg = H.put('me:Hill Giant'); H.settle();
+  const rec = g.grantedAbilities(cs).find(r => /prevent the next 1 damage/i.test((r.a && r.a.text) || ''));
+  check('Cautery Sliver has the prevention ability', !!rec);
+  const tgt = who === 'me' ? 'player:me' : who === 'Muscle Sliver' ? ms : hg;
+  H.aim(g, tgt); H.t.active = g; g.you.pool.push('C');
+  const info = rec && g.activatable(cs, rec);
+  check('activatable', !!info);
+  if (info) { g.activate(cs, rec, info); g.you.pool.length = 0; H.settle(); }
+  H.aim(g, null);
+  check('Cautery Sliver sacrificed', cs.zone === 'graveyard', [cs.zone]);
+  const l0 = g.you.life, d0 = hg.damage || 0;
+  H.aim(o, tgt); H.cast('op:Shock', { keepTurn: true, pool: ['R'] }); H.aim(o, null);   // (an instant in my turn: "this turn" still)
+  if (who === 'me') check('I lost 1 (2 dealt, 1 prevented)', g.you.life === l0 - 1, [l0, g.you.life, H.log(/Shock|prevent|damage/i, 8)]);
+  else if (who === 'Muscle Sliver') check('Muscle Sliver (2/2) alive with 1 damage', ms.zone === 'battlefield' && ms.damage === 1, [ms.zone, ms.damage, H.log(/Shock|prevent|damage/i, 8)]);
+  else check('Hill Giant took all 2', (hg.damage || 0) - d0 === 2, [d0, hg.damage, H.log(/Shock|prevent|damage/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

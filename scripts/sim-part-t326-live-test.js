@@ -113,5 +113,18 @@ console.log("Jump-start (702.133a) for the person: offered from the graveyard, a
     { gy: g0.you.graveyard.map(o => o.def.name), ex: g0.you.exile.map(o => o.def.name), hand: g0.you.hand.length, asks: asks.map(p => p.what) });
 }
 
+console.log("Cautery Sliver for the person: \"prevent the next 1 damage that would be dealt to target player, planeswalker, or Sliver creature\" offers players, planeswalkers and Slivers only");
+{
+  const asks = [];
+  scenario(deckOf(['Cautery Sliver', 'Muscle Sliver', 'Gray Ogre'], 'Mountain'), [opp(), opp()],
+    { 0: { battlefield: ['Cautery Sliver', 'Muscle Sliver', 'Gray Ogre', 'Mountain', 'Mountain'] }, 1: {}, 2: {} },
+    { turn: (ctx, A) => { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.done) return null; A.done = true; return { type: 'activate', card: { name: 'Cautery Sliver' }, text: 'Prevent' }; },
+      ask(p) { asks.push(p); return null; } }, { maxTurns: 1 });
+  const q = asks.find(p => /target/.test(p.what || '') || (p.options || []).some(x => /^player:/.test(x.key || '')));
+  const names = q ? (q.options || q.cands || []).map(x => x.name || x.key) : [];
+  check('asked for the target', !!q, asks.map(p => p.what));
+  check('Muscle Sliver offered; Gray Ogre not', names.includes('Muscle Sliver') && !names.includes('Gray Ogre'), names);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

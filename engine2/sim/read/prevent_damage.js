@@ -133,6 +133,8 @@ function readTo(s) {
   if (s === 'any target' || s === 'target creature or player' || s === 'target permanent or player') return { k: 'target', what: 'any' };
   if (s === 'any number of targets, divided as you choose' || s === 'any number of targets') return { k: 'divided' };
   if (s === 'target player or planeswalker') return { k: 'target', what: 'player_pw' };
+  // T326: "target player, planeswalker, or Sliver creature" (Cautery Sliver): a player, a planeswalker, or a creature of that subtype
+  if ((m = /^target player, planeswalker, or ([a-z]+) creature$/.exec(s)) && !/^(?:attacking|blocking|tapped|untapped|legendary|token)$/.test(m[1])) return { k: 'target', what: 'player_pw', crSub: m[1] };
   if ((m = /^(another )?target (.+?)( you control| an opponent controls)?$/.exec(s))) {
     const tw = tgtWords(m[2]); if (!tw) return undefined;
     const noun = tw.noun, adj = tw.adj;

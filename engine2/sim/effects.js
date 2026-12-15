@@ -7505,12 +7505,13 @@ const OPS = {
         let p;
         if (ctx.pvPick && ctx.pvPick.has(e)) p = ctx.pvPick.get(e);
         else {
-          if (g.pilot.chooseAnyTarget && what !== 'player') p = g.pilot.chooseAnyTarget(g, ctx, { n: null, text: '', playersOnly: false, who: 'any', filter: null, aim: { player: 'all', creature: what === 'any', planeswalker: true, battle: false } });
+          if (g.pilot.chooseAnyTarget && what !== 'player') p = g.pilot.chooseAnyTarget(g, ctx, { n: null, text: '', playersOnly: false, who: 'any', filter: null, creatureSub: t.crSub || null, aim: { player: 'all', creature: what === 'any' || !!t.crSub, planeswalker: true, battle: false } });   // (T326 crSub: "or Sliver creature", Cautery Sliver)
           else if (what === 'player') { const q = chosenPlayer(g, e, ctx, () => (t.ctl === 'opp' ? (g.targetOpp() ? { opp: g.targetOpp() } : null) : { self: true })); p = q === undefined ? (t.ctl === 'opp' ? null : { self: true }) : q; }
           else p = { self: true };
           if (ctx.announcing) { (ctx.pvPick = ctx.pvPick || new Map()).set(e, p || null); if (p && p.obj) notePick(p.obj, ctx); return false; }
         }
         if (!p) return false;
+        if (p.obj && t.crSub && !(p.obj.def.types && p.obj.def.types.has('planeswalker')) && !((p.obj.home || g).isCreature(p.obj) && F.hasSub(p.obj.home || g, p.obj, t.crSub))) return false;   // (T326: only a creature of that subtype)
         if (p.obj) { if (!legalTarget(g, p.obj, ctx)) return false; sh.toObj = p.obj; }
         else { if (!playerLegal(g, p, ctx.src)) return false; sh.toPl = p.self ? g : p.opp.game; if (!sh.toPl) return false; }
       } else {
