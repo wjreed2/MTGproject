@@ -242,7 +242,11 @@ function readClause(c0, quotes, e, a, def, whole) {
     // P48b: "This land is the chosen type" where the choice as it entered is a basic land type (Multiversal Passage, Thran Portal, Realmwright)
     if (/^chosen type$/.test(chW) && require('./choose').enterChoices(def).some(c => c.kind === 'basic_land_type')) chW = 'chosen basic land type';
     let chm;
-    if ((chm = /^(?:chosen (?:creature )?type|that (?:creature )?type|(creature) type of your choice)$/.exec(chW))) {
+    // T326 (Elsewhere Flask: "Choose a basic land type. Each land you control becomes that type until end of turn."): "that type"
+    // after a basic land type chosen just before is that land type (read/choose.js, ctx.chosenLandType)
+    if (/^that type$/.test(chW) && a && /\bchoose a basic land type\. each land you control becomes that type\b/.test(lc(a.text || ''))) {
+      sp.subs = { set: ['$land'], kind: 'land' }; sp.chosenL = 'that'; touched = true; rest = rest.replace(dm[0], ' ');
+    } else if ((chm = /^(?:chosen (?:creature )?type|that (?:creature )?type|(creature) type of your choice)$/.exec(chW))) {
       sp.subs = addition ? { add: ['$type'], kind: 'creature' } : { set: ['$type'], kind: 'creature' }; sp.chosen = /^that/.test(chW) ? 'that' : chm[1] ? 'pick' : 'src'; touched = true; rest = rest.replace(dm[0], ' ');
     } else if ((chm = /^(?:chosen colou?r|that colou?r|colou?r of your choice)$/.exec(chW))) {
       sp.colors = colAdd ? { add: ['$color'] } : { set: ['$color'] }; sp.chosenC = /^that/.test(chW) ? 'that' : /choice$/.test(chW) ? 'pick' : 'src'; touched = true; rest = rest.replace(dm[0], ' ');

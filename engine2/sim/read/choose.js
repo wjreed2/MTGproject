@@ -245,7 +245,10 @@ function readWords(w, e, a, def) {
     // other abilities ("the chosen player", "Reveal the player you chose"), chosen as the trigger resolves (608.2d, not a target)
     if (r && (r.kind === 'opponent' || r.kind === 'player') && keepsPlayer(a, def)) return { form: 'player', kind: r.kind, keep: true, secret: !!(s && s[1]) };
     if (r && (r.kind === 'opponent' || r.kind === 'player')) return s && s[1] ? { unread: t } : { form: 'player', kind: r.kind };
-    if (r && r.kind !== 'basic_land_type') return Object.assign({ form: 'value' }, r, s && s[1] ? { secret: true } : {}); }
+    if (r && r.kind !== 'basic_land_type') return Object.assign({ form: 'value' }, r, s && s[1] ? { secret: true } : {});
+    // T326 (Elsewhere Flask: "Choose a basic land type. Each land you control becomes that type until end of turn."): the type,
+    // chosen as it resolves, for the change_type after it (read/change_type.js chosen 'that')
+    if (r && r.kind === 'basic_land_type' && !(s && s[1]) && /^choose a basic land type$/.test(t) && /\bchoose a basic land type\. each land you control becomes that type until end of turn\b/.test(at)) return { form: 'value', kind: 'basic_land_type' }; }
   if ((m = /^(?:you may )?choose (target opponent|target player)$/.exec(t))) return { form: 'player', kind: m[1] === 'target player' ? 'player' : 'opponent', target: true };
   // T41: "Whenever a player casts …, choose another target player." (The Lord of Pain): a target player other than the event's
   // player (the caster); only where the trigger's event names one

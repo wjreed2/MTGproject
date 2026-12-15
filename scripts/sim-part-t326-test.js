@@ -5678,5 +5678,20 @@ row("Vivien, Arkbow Ranger: +1 two counters and trample; -3 Gray Ogre (3 power) 
     check('no gaps (-5)', H.skips().length === 0, H.skips()); }
 });
 
+for (const ai of [true, false]) row(`Elsewhere Flask sacrificed (${ai ? 'AI' : 'person: Island'}): each land I control is only the chosen type until end of turn; op's Forest unchanged`, () => {
+  const FL = require('../engine2/sim/filter');
+  const H = mk({ me: ['Elsewhere Flask', 'Forest', 'Mountain'], op: ['Forest'], op2: [] }, { ai, cards });
+  const g = H.G('me'); H.put('me:Elsewhere Flask'); const f = H.put('me:Forest'), m = H.put('me:Mountain'), of = H.put('op:Forest'); H.settle();
+  if (!ai) H.ans.word = 'Island';
+  H.activate('me:Elsewhere Flask', 0, {}); H.settle();
+  const t = (/chooses (\w+)/.exec(H.log(/chooses/, 1)[0] || '') || [])[1];
+  check('a basic land type chosen' + (ai ? '' : ' (Island)'), !!t && (ai || t === 'island'), H.log(/chooses/, 2));
+  check('Forest and Mountain are that type only', FL.hasSub(g, f, t) && FL.hasSub(g, m, t) && !FL.hasSub(g, f, 'forest') && !FL.hasSub(g, m, 'mountain'), [t]);
+  check("op's Forest unchanged", FL.hasSub(H.G('op'), of, 'forest') && !FL.hasSub(H.G('op'), of, t));
+  H.turn('op', {});
+  check('next turn: Forest again', FL.hasSub(g, f, 'forest') && !FL.hasSub(g, f, t));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
