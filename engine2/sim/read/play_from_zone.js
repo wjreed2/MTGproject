@@ -576,6 +576,9 @@ function classify(e, rd, w, at, def, a) {
     if (/^you may cast (?:the discarded card|the card discarded this way|that discarded card)\b/.test(w)) rd.pool = 'discarded';
     rd.pwCap = /mana value less than or equal to (this creature'?s|its) power/.test(at);
     rd.exileAfter = /exile it instead|exile that card instead/.test(at);
+    // T326: "If an instant or sorcery spell cast this way would be put into your graveyard, exile it instead" (Scholar of the Lost
+    // Trove): only a spell of those kinds (an artifact cast this way and countered goes to the graveyard)
+    { const xk = /\bif an? ([a-z]+(?: or [a-z]+)*) spell cast this way would be put into (?:a|your) graveyard, exile it instead\b/.exec(at); if (rd.exileAfter && xk) rd.exileKinds = xk[1].split(' or '); }
     return;
   }
   // ── the cards just exiled (or revealed, or copied) ──
@@ -1021,7 +1024,7 @@ function castWayBranch(effs) {
 // that reading's (rdBy). Only a permission in the same list whose own reading can carry it: a cast-now / graveyard form that
 // already set exileAfter from the ability's words, a standing graveyard permission with st.exileAfter, or a permit to cast the
 // cards just exiled (effects.js grant: o.playExileAfter, kept to that object).
-const WAY_GY = /^if a spell cast this way would be put into your graveyard$/;
+const WAY_GY = /^if an? (?:[a-z]+(?: or [a-z]+)* )?spell cast this way would be put into your graveyard$/;   // (T326: "an instant or sorcery spell", Scholar of the Lost Trove: rd.exileKinds)
 function wayExileRider(effs) {
   const list = (effs || []).filter(x => x && typeof x === 'object');
   for (const x of list) {

@@ -4062,5 +4062,176 @@ row('Rakdos Drake (unleash) and Fanatic of Xenagos (tribute 1): no keyword audit
   }
 });
 
+console.log('Blood Tithe: each opponent loses 3 life; you gain the life lost this way (the data drops "the")');
+row('two opponents lose 3 each: you gain 6', () => {
+  const H = mk({ me: ['Blood Tithe'], op: [], op2: [] }, { ai: true, cards });
+  const me = H.G('me'), life = me.you.life, o1 = H.G('op').you.life, o2 = H.G('op2').you.life;
+  H.cast('me:Blood Tithe');
+  check('op and op2 lose 3', o1 - H.G('op').you.life === 3 && o2 - H.G('op2').you.life === 3, [o1, H.G('op').you.life, o2, H.G('op2').you.life]);
+  check('you gain 6', me.you.life - life === 6, [life, me.you.life, H.log(/Tithe|life/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Whispering Specter: sacrificed, the damaged player discards a card for each poison counter THEY have (not every opponent\'s)');
+for (const ai of [true, false]) {
+  const who = ai ? 'AI' : 'person';
+  row(`op has 2 poison, op2 has 4; the Specter hits op (3 poison): op discards 3, ${who}`, () => {
+    const H = mk({ me: ['Whispering Specter'], op: ['Gray Ogre', 'Hill Giant', 'Forest', 'Island', 'Swamp'], op2: [] }, { ai, cards });
+    H.put('me:Whispering Specter');
+    for (const n of ['Gray Ogre', 'Hill Giant', 'Forest', 'Island', 'Swamp']) H.put('op:' + n, 'hand');
+    H.G('op').you.poison = 2; H.G('op2').you.poison = 4;
+    if (!ai) H.ans.may = true;
+    const hand0 = H.G('op').you.hand.length;
+    H.turn('me', { attack: [['me:Whispering Specter', 'op']] });
+    check(`${who}: op has 3 poison`, H.G('op').you.poison === 3, H.G('op').you.poison);
+    check(`${who}: the Specter is sacrificed`, !H.bf('me').some(n => /Specter/.test(n)), H.bf('me'));
+    check(`${who}: op discards 3`, hand0 - H.G('op').you.hand.length === 3, [hand0, H.z('op', 'hand'), H.log(/Specter|discard/i, 8)]);
+    check(`${who}: no gaps`, H.skips().length === 0, H.skips());
+  });
+}
+
+console.log("Dovescape: a noncreature spell is countered; its caster creates X 1/1 Birds with flying, X the spell's mana value");
+row("op casts Divination (3): countered, op gets three flying Birds; op's Hill Giant is not countered", () => {
+  const H = mk({ me: ['Dovescape'], op: ['Divination', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Dovescape');
+  const hand0 = H.G('op').you.hand.length;
+  H.cast('op:Divination');
+  check('Divination countered: in op\'s graveyard', H.z('op', 'graveyard').includes('Divination'), [H.z('op', 'graveyard'), H.log(/Dovescape|Divination|Bird|counter/i, 8)]);
+  check('op drew no cards', H.G('op').you.hand.length <= hand0, [hand0, H.z('op', 'hand')]);
+  const birds = H.G('op').bf.filter(o => o.def.name === 'Bird');
+  check('op controls three Birds', birds.length === 3 && !H.bf('me').includes('Bird'), [H.bf('op'), H.bf('me')]);
+  check('1/1 flying', birds.every(o => H.G('op').chars(o).power === 1 && H.G('op').hasKw(o, 'flying')), birds.map(o => [H.G('op').chars(o).power, [...o.def.keywords.keys()]]));
+  H.cast('op:Hill Giant');
+  check('a creature spell resolves', H.bf('op').includes('Hill Giant'), H.bf('op'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Scholar of the Lost Trove: cast an instant, sorcery or artifact card from your graveyard free; an instant or sorcery cast this way is exiled instead of going to the graveyard, countered too (lock hole: a countered one went to the graveyard)');
+const scholar = (card, counter) => {
+  const H = mk({ me: ['Scholar of the Lost Trove', card], op: ['Counterspell', 'Island'], op2: [] }, { ai: true, cards });
+  const c = H.put('me:' + card, 'graveyard');
+  if (counter) { H.respondWith('op', 'Counterspell', { aim: 'me:' + card }); const f = H.resp.op; H.resp.op = (g, v) => (v.top && v.top.obj && v.top.obj.def.name === card ? f(g, v) : null); }
+  H.cast('me:Scholar of the Lost Trove', { aim: c });
+  return { H, c };
+};
+row('Divination recast and resolves: two cards drawn, then exiled', () => {
+  const { H, c } = scholar('Divination', false);
+  check('exiled', c.zone === 'exile', [c.zone, H.log(/Scholar|Divination|exile/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Divination recast and countered: exiled, not put into the graveyard', () => {
+  const { H, c } = scholar('Divination', true);
+  check('countered', H.log(/Divination is countered/).length > 0, H.log(/Divination|Counterspell/, 8));
+  check('exiled', c.zone === 'exile', [c.zone, H.log(/Scholar|Divination|exile/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Mind Stone recast: onto the battlefield; recast and countered: to the graveyard (not an instant or sorcery)', () => {
+  const a = scholar('Mind Stone', false);
+  check('on the battlefield', a.c.zone === 'battlefield', a.c.zone);
+  const b = scholar('Mind Stone', true);
+  check('countered', b.H.log(/Mind Stone is countered/).length > 0, b.H.log(/Mind Stone|Counterspell/, 8));
+  check('countered: graveyard', b.c.zone === 'graveyard', [b.c.zone, b.H.log(/Mind Stone|Counterspell|exile/i, 8)]);
+  check('no gaps', a.H.skips().length === 0 && b.H.skips().length === 0, [a.H.skips(), b.H.skips()]);
+});
+
+console.log('Resolute Archangel: entering, if your life total is less than your starting life total, it becomes your starting life total');
+row('at 12 life: becomes 40; at 45 life: stays 45', () => {
+  for (const [at, want] of [[12, 40], [45, 45]]) {
+    const H = mk({ me: ['Resolute Archangel'], op: [], op2: [] }, { ai: true, cards });
+    H.G('me').you.life = at;
+    H.cast('me:Resolute Archangel');
+    check(at + ': ' + want, H.G('me').you.life === want, [H.G('me').you.life, H.log(/Archangel|life/i, 6)]);
+    check(at + ': no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log('Transcendence: whenever you lose life, gain 2 life for each 1 life lost (the event\'s amount); False Cure: whenever a player gains life this turn, that player loses 2 for each 1 gained');
+row('Transcendence at 10 life: lose 3 -> 13; lose 15 -> -2 (no loss) -> 28 -> loses (20 or more life)', () => {
+  const H = mk({ me: ['Transcendence'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.you.life = 10; H.put('me:Transcendence'); H.settle();
+  check('still in at 10', !g.eliminated, g.you.life);
+  g.loseLife(3); H.settle();
+  check('13', g.you.life === 13 && !g.eliminated, [g.you.life, H.log(/Transcendence|life/i, 6)]);
+  g.loseLife(15); H.settle();
+  check('28 and out', g.you.life === 28 && !!g.eliminated, [g.you.life, g.eliminated, H.log(/Transcendence|life|lose/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('False Cure: op gains 3 -> loses 6 (40 -> 37); you gain 2 -> lose 4 (40 -> 38)', () => {
+  const H = mk({ me: ['False Cure'], op: [], op2: [] }, { ai: true, cards });
+  H.cast('me:False Cure');
+  const op = H.G('op'), me = H.G('me');
+  op.gainLife(3); H.settle(); me.gainLife(2); H.settle();
+  check('op 37', op.you.life === 37, [op.you.life, H.log(/False Cure|life/i, 8)]);
+  check('you 38', me.you.life === 38, me.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Viashino Heretic: destroy target artifact; it deals damage equal to the artifact's mana value to that artifact's controller");
+row("op's Hedron Archive (4): destroyed, op takes 4, op2 none", () => {
+  const H = mk({ me: ['Viashino Heretic'], op: ['Hedron Archive'], op2: ['Mind Stone'] }, { ai: true, cards });
+  H.put('me:Viashino Heretic').sick = false; const ha = H.put('op:Hedron Archive'); H.put('op2:Mind Stone');
+  const o1 = H.G('op').you.life, o2 = H.G('op2').you.life;
+  H.activate('me:Viashino Heretic', 0, { aim: ha, pool: ['R', 'R'] });
+  check('destroyed', ha.zone === 'graveyard', ha.zone);
+  check('op takes 4, op2 0', o1 - H.G('op').you.life === 4 && o2 === H.G('op2').you.life, [o1, H.G('op').you.life, o2, H.G('op2').you.life, H.log(/Heretic|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Nahiri's Wrath: discard X as it is cast; damage equal to the total mana value of the discarded cards to each of up to X targets");
+for (const ai of [true, false]) {
+  const who = ai ? 'AI' : 'person';
+  row(`X=2, Hill Giant (4) + Gray Ogre (3) discarded: 7 to each Colossal Dreadmaw (6/6), both die, ${who}`, () => {
+    const H = mk({ me: ["Nahiri's Wrath", 'Hill Giant', 'Gray Ogre'], op: ['Colossal Dreadmaw'], op2: ['Colossal Dreadmaw'] }, { ai, cards });
+    H.put('me:Hill Giant', 'hand'); H.put('me:Gray Ogre', 'hand');
+    const a = H.put('op:Colossal Dreadmaw'), b = H.put('op2:Colossal Dreadmaw');
+    if (!ai) { H.ans.damage_targets = ['Colossal Dreadmaw']; H.ans.cards = ['Hill Giant', 'Gray Ogre']; }
+    H.cast("me:Nahiri's Wrath", { x: 2 });
+    check(`${who}: 7 damage each`, H.log(/7 damage to op2?'s Colossal Dreadmaw/).length === 2, H.log(/Nahiri|damage/i, 8));
+    check(`${who}: both die`, a.zone === 'graveyard' && b.zone === 'graveyard', [a.zone, b.zone]);
+    check(`${who}: no gaps`, H.skips().length === 0, H.skips());
+  });
+}
+row('X=1, only Gray Ogre in hand (3): 3 damage, the Dreadmaw lives', () => {
+  const H = mk({ me: ["Nahiri's Wrath", 'Gray Ogre'], op: ['Colossal Dreadmaw'], op2: [] }, { cards });   // (person: the AI aims at nothing it can't kill)
+  H.put('me:Gray Ogre', 'hand'); const a = H.put('op:Colossal Dreadmaw');
+  H.ans.cards = ['Gray Ogre'];
+  H.cast("me:Nahiri's Wrath", { x: 1, aim: a });
+  check('3 damage', H.log(/3 damage to op's Colossal Dreadmaw/).length === 1, H.log(/Nahiri|damage/i, 8));
+  check('lives', a.zone === 'battlefield', a.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Patient Rebuilding: at your upkeep, target opponent mills three; you draw a card for each land card put into their graveyard this way');
+row("op's top three are Forest, Island, Hill Giant: you draw 2", () => {
+  const H = mk({ me: ['Patient Rebuilding'], op: ['Forest', 'Island', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Patient Rebuilding');
+  top(H, 'op:Hill Giant'); top(H, 'op:Island'); top(H, 'op:Forest');
+  H.aim(H.G('me'), 'player:op');
+  const hand0 = H.G('me').you.hand.length;
+  H.turn('me', {});
+  check('op milled Forest, Island, Hill Giant', ['Forest', 'Island', 'Hill Giant'].every(n => H.z('op', 'graveyard').includes(n)), H.z('op', 'graveyard'));
+  check('you drew 2 (plus the draw step)', H.G('me').you.hand.length - hand0 === 3, [hand0, H.z('me', 'hand'), H.log(/Rebuilding|mill|draw/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Monstrous Onslaught: X damage divided among any number of target creatures, X the greatest power among creatures you control as you cast it');
+row("Colossal Dreadmaw (6) out: 6 damage divided, op's Hill Giant and Gray Ogre die", () => {
+  const H = mk({ me: ['Monstrous Onslaught', 'Colossal Dreadmaw'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  H.put('me:Colossal Dreadmaw'); const a = H.put('op:Hill Giant'), b = H.put('op:Gray Ogre');
+  H.cast('me:Monstrous Onslaught');
+  const dealt = H.log(/\d+ damage to op's/).reduce((k, l) => k + +/(\d+) damage/.exec(l)[1], 0);
+  check('6 in all', dealt === 6, H.log(/Onslaught|damage/i, 8));
+  check('both die', a.zone === 'graveyard' && b.zone === 'graveyard', [a.zone, b.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('only Gray Ogre (2) out: 2 damage; the Hill Giant lives', () => {
+  const H = mk({ me: ['Monstrous Onslaught', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Gray Ogre'); const a = H.put('op:Hill Giant');
+  H.cast('me:Monstrous Onslaught');
+  const dealt = H.log(/\d+ damage to op's/).reduce((k, l) => k + +/(\d+) damage/.exec(l)[1], 0);
+  check('at most 2', dealt <= 2, H.log(/Onslaught|damage/i, 8));
+  check('lives', a.zone === 'battlefield', a.zone);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

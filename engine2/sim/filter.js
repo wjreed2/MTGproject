@@ -1017,12 +1017,14 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'cmdCasts') { const p = !r.you && ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : g; if (!h) return null; return (r.xPlus ? (ctx && ctx.x != null ? ctx.x : 0) : 0) + (h.you.commanderCasts || 0); }   // T222
   if (r.what === 'spentSelf') { const o = ctx && ctx.src; return o && o.def ? (o.wasCast ? o.manaSpent || 0 : 0) : undefined; }   // T326 (Kurbis)
   if (r.what === 'spentThat') { const o = ctx && ctx.evt && ctx.evt.obj; return o && o.def ? (o.manaSpent || 0) : undefined; }   // T212 (Manaform Hellkite; no cast event: the older reading, Mana Sculpt's countered spell)
+  if (r.what === 'discSumMv') { const L = (ctx && ctx.discarded && ctx.discarded.length ? ctx.discarded : src && src.discardedFor) || []; return L.reduce((k, o) => k + ((o && o.def && o.def.mv) || 0), 0); }   // T326 (Nahiri's Wrath)
   if (r.what === 'discMaxMv') { const L = ctx && ctx.discarded; return L ? L.reduce((k, o) => Math.max(k, (o.def && o.def.mv) || 0), 0) : 0; }   // T212 (Ill-Timed Explosion)
   if (r.what === 'count' && r.count === 'notAttacked') {   // T212 (Kratos): that player's creatures with no attack this turn
     const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp ? ctx.evt.opp.game : g.table ? g.table.active : g;
     if (!h) return null; return h.bf.filter(o => h.isCreature(o) && o.attackedKey !== h.turnKey).length; }
   if (r.what === 'count' && r.count === 'hostCtlTapped') {   // T212 (Observed Stasis): tapped creatures the enchanted creature's controller controls
     const host = ctx && ctx.src && ctx.src.attachedTo; if (!host || host.zone !== 'battlefield') return null; const h = host.home || g; return h.bf.filter(o => o.tapped && h.isCreature(o)).length; }
+  if (r.what === 'pctr' && r.whose === 'player') { const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; return h ? playerCounters(h, r.kind) : null; }   // T326 (read/amount.js: Whispering Specter)
   if (r.what === 'pctr') return (r.whose === 'you' ? [g] : (g.table ? g.table.games.filter(h => !h.eliminated) : [g])).reduce((k, h) => k + playerCounters(h, r.kind), 0);   // T212   // T212 (read/amount.js)
   if (r.what === 'atkSubjPower') {   // T326 (Vulpine Harvester): the attacking creatures its attack trigger is about, total power
     // (the trigger resolving; else the source's own one attack trigger with a subject)
@@ -1603,7 +1605,9 @@ function quantity0(g, n, ctx, dflt) {
   if (/^for each opponent who can'?t$/.test(f.trim()) && ctx && ctx.couldntDiscardWho) return ctx.couldntDiscardWho.filter(h => h !== g).length;
   // P46: "1 life for each land card milled this way" (Dune Chanter): what the mill before it really took (ctx.milled)
   // (T16: "for each creature card put into your graveyard this way" after "Mill four cards", Song of Blood: the same cards)
-  { const mw = ctx && ctx.milled && (/^(?:(\w+) life )?(?:for each|the number of) (?:([a-z ,-]+?) )?cards? milled this way$/.exec(f.trim()) || (ctx.milled.every(o => o.zone === 'graveyard' && (o.owner || o.home || g) === g) ? /^(?:(\w+) life )?(?:for each|the number of) (?:([a-z ,-]+?) )?cards? put into your graveyard this way$/.exec(f.trim()) : null));
+  // (T326: "draw a card for each land card put into their graveyard this way" after "target opponent mills three cards", Patient
+  // Rebuilding: that player's milled cards, each in its owner's graveyard)
+  { const mw = ctx && ctx.milled && (/^(?:(\w+) life |a card )?(?:for each|the number of) (?:([a-z ,-]+?) )?cards? milled this way$/.exec(f.trim()) || (ctx.milled.every(o => o.zone === 'graveyard' && (/\btheir graveyard\b/.test(f) || (o.owner || o.home || g) === g)) ? /^(?:(\w+) life |a card )?(?:for each|the number of) (?:([a-z ,-]+?) )?cards? put into (?:your|their) graveyard this way$/.exec(f.trim()) : null));
     const RDI = mw && require('./read/discard'), fk = mw && mw[2] ? RDI.cardKind(mw[2]) : null;
     if (mw && (!mw[2] || fk)) { const per = mw[1] ? (WORD_NUM[mw[1]] || +mw[1]) : 1; return Number.isFinite(per) ? per * ctx.milled.filter(o => !fk || RDI.fits(o, fk)).length : null; } }
   // P18 (read/discard.js): "for each card discarded this way" (Recall), "for each card type among nonland cards discarded this way"
@@ -1621,9 +1625,10 @@ function quantity0(g, n, ctx, dflt) {
   if (/any number/.test(f)) return Infinity;
   if (/^one mana\b/.test(f.trim())) return 1;
   if (/\bthat (many|much)\b|damage dealt this way|the damage dealt/.test(f) && ctx && ctx.evt && ctx.evt.amount != null) return ctx.evt.amount;
-  if (/^that spell'?s mana value$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.obj) return ctx.evt.obj.def.mv || 0;
+  // (T326: "the spell's mana value", Dovescape: the same spell, the cast event's)
+  if (/^(?:that|the) spell'?s mana value$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.obj) return ctx.evt.obj.def.mv || 0;
   // T100: a spell's "target spell … that spell's mana value" (Imp's Mischief): the one spell this ability targeted (ctx.picked)
-  if (/^that spell'?s mana value$/.test(f.trim()) && ctx && ctx.picked) {
+  if (/^(?:that|the) spell'?s mana value$/.test(f.trim()) && ctx && ctx.picked) {
     const sp = [...ctx.picked.entries()].filter(([k]) => k && k.target && k.target.object && (k.target.object.types || []).includes('spell')).flatMap(([, v]) => v || []).map(o => (o && !o.def && o.obj && o.obj.def ? o.obj : o)).filter(o => o && o.def);   // (a stack item: its card)
     if (sp.length === 1) return sp[0].def.mv || 0;
   }

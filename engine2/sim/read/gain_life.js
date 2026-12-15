@@ -135,7 +135,8 @@ function partOfLife(w, at) {
   }
   if (/^(?:life )?equal to (?:your|their) life total$/.test(w)) return { amount: 'life' };
   // "you gain life equal to the life lost this way" (Blood Tribute, Blood Tithe): what the loss before it really took
-  if (/^(?:life )?(?:equal to )?the (?:total )?life lost this way$/.test(w)) return { amount: 'lost_way' };
+  // (the data may drop the article: "life lost this way", Blood Tithe)
+  if (/^(?:life )?(?:equal to )?(?:the )?(?:total )?life lost this way$/.test(w)) return { amount: 'lost_way' };
   return null;
 }
 
@@ -231,6 +232,9 @@ function gainWords(e, a, def, rd, w, f, at) {
   if ((m = /\bdouble (your|target player's|its controller's|that player's) life total\b/.exec(w + ' ' + f))) { rd.form = 'double'; rd.who = { your: 'you', "target player's": 'aim', "its controller's": 'controller', "that player's": 'that' }[m[1]]; return rd; }
   // "Your life total becomes 7" (Elderscale Wurm), "Each player's life total becomes the highest …" (Arbiter of Knollridge)
   if (/\blife totals? becomes?\b|\bhave your life total become\b/.test(w + ' ' + f)) return setWords(e, rd, w, f);
+  // T326: "if your life total is less than your starting life total, it becomes equal to your starting life total" (Resolute
+  // Archangel): "it" is your life total (119.5, the branch's condition decides when); the data files a gain of no words
+  if (!lc(e.text).trim() && /^your starting life total$/.test(f.trim()) && /\bif your life total is less than your starting life total, it becomes equal to your starting life total\b/.test(lc(at))) { Object.assign(rd, { form: 'set', to: 'start', who: 'you' }); return rd; }
   common(e, w, rd, at);
   if (rd.unread) return rd;
   // T202: "Choose an opponent. You gain 2 life for each creature you control and that player gains 2 life for each creature they

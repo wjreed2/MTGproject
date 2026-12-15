@@ -96,7 +96,7 @@ let ROUND_TEXT = null;
 const STAT = { power: 'power', toughness: 'toughness', 'mana value': 'mv' };
 const WHO = [
   [/^(?:its|it's)$/, 'it'], [/^(?:this (?:creature|card|permanent|artifact|vehicle|enchantment)|~)'?s?$/, 'self'],
-  [/^that (?:creature|permanent|card|token)'?s?$/, 'that'], [/^that spell'?s?$/, 'spell'],
+  [/^that (?:creature|permanent|card|token)'?s?$/, 'that'], [/^(?:that|the) spell'?s?$/, 'spell'],
   [/^the sacrificed (?:creature|permanent|artifact|enchantment|land)'?s?$/, 'sacrificed'], [/^the (?:exiled|revealed|milled|returned|chosen) card'?s?$/, 'card'], [/^the card'?s$/, 'card'],   // (T255: "the card's mana value", Ruin Raider)
   [/^the discarded card'?s?$/, 'discarded'], [/^the amassed army'?s?$/, 'amassed'],   // T85: the Army the amass before it put counters on (ctx.amassed)
   [/^the exiled (?:creature|artifact|permanent)'?s?$/, 'exiledWay'],   // T263: 'the exiled creature's mana value' (Food Chain: the cost's exile, ctx.exiledWay); (T298: T263 had put the T85 'amassed' entry inside this comment: Surrounded by Orcs milled 0)
@@ -136,6 +136,9 @@ function turnTally(s) {
   if (/^for each (?:of your opponents|opponent) who lost life this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'oppsLost', whose: 'opps' };
   // T211: "that player mills a card for each 1 damage dealt to them" (Anowon): the damage the triggering event dealt that player
   if (/^for each 1 damage dealt to (?:them|that player)$/.test(s)) return { what: 'evtDmg' };
+  // T326: "you gain 2 life for each 1 life you lost" (Transcendence), "that player loses 2 life for each 1 life they gained" (False
+  // Cure): the life the triggering loss / gain event moved (its amount), never a count of permanents
+  if (/^for each 1 life (?:you|they|that player) (?:lost|gained)$/.test(s)) return { what: 'evtDmg', t22: true };
   // T6: "the total amount of noncombat damage dealt to your opponents this turn" (Chandra's Incinerator; Game#damageOpp ncHurtN)
   if (/^(?:x is )?the total amount of noncombat damage dealt to your opponents this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'oppsNcDmg', whose: 'opps' };
   // T6: "for each opponent who drew two or more cards this turn", "… who had two or more lands enter the battlefield under their
@@ -191,12 +194,18 @@ function family(s) {
   // T212: counters players have: "for each experience counter you have" (Atreus), "the total number of rad counters among players" (Vault 12)
   if ((m = /^(?:for each|the number of) ([a-z]+) counters? you have$/.exec(s)) && m[1] !== 'poison') return { what: 'pctr', kind: m[1], whose: 'you', t22: true };
   if ((m = /^the (?:total )?number of ([a-z]+) counters among (?:all )?players$/.exec(s))) return { what: 'pctr', kind: m[1], whose: 'all', t22: true };
+  // T326: "that player discards a card for each poison counter they have" (Whispering Specter): the counters of the player the
+  // effect is about (ctx.tpNow, else the event's player), never every opponent's together
+  if ((m = /^(?:for each|the number of) ([a-z]+) counters? (?:they have|that player has)$/.exec(s))) return { what: 'pctr', kind: m[1], whose: 'player', perPlayer: true, t22: true };
   // T212: "the amount of mana spent to cast that spell" (Manaform Hellkite: the cast event's spell, Game#cast obj.manaSpent)
   if (/^the amount of mana spent to cast that spell$/.test(s)) return { what: 'spentThat', t22: true };
   // T326: "enters with … counters on it equal to the amount of mana spent to cast it" (Kurbis): its own payment, 0 when it was not cast (601.2h)
   if (/^the amount of mana spent to cast (?:it|~|this creature)$/.test(s)) return { what: 'spentSelf', t22: true };
   // T212: "the greatest mana value among cards discarded this way" (Ill-Timed Explosion: the discard before it, ctx.discarded)
   if (/^the greatest mana value among cards discarded this way$/.test(s)) return { what: 'discMaxMv', t22: true };
+  // T326: "damage equal to the total mana value of the discarded cards" (Nahiri's Wrath: the cards its additional cost discarded,
+  // obj.discardedFor; or the discard before it, ctx.discarded)
+  if (/^(?:the )?total mana value of (?:the discarded cards|the cards discarded this way|cards discarded this way)$/.test(s)) return { what: 'discSumMv', t22: true };
   // T212: "all creature cards revealed this way" (Garruk, Caller of Beasts: put all of them into your hand): the revealed cards of
   // that kind (ctx.revealedWay); effects.js drawToHand takes exactly those (rd.kindF)
   if ((m = /^all ([a-z]+ cards?) revealed this way$/.exec(s)) && STEP_NOUN(m[1], 'revealed')) return { what: 'count', count: 'step', step: 'revealed', noun: m[1], kindF: STEP_NOUN(m[1], 'revealed'), all: true };
@@ -268,7 +277,7 @@ function family(s) {
   // 'that enchantment's / artifact's mana value' (Aura Mutation, Artifact Mutation: the permanent the destroy before it took)
   if ((m = /^the (power|toughness|mana value) of the (?:creature|permanent) that died$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'died', lki: true };
   if ((m = /^the (power|toughness|mana value) of the (?:creature|card|permanent) exiled this way$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'exiledWay', lki: true };
-  if ((m = /^that (enchantment|artifact|land|planeswalker)'s (power|toughness|mana value)$/.exec(s))) return { what: 'stat', stat: STAT[m[2]], of: 'thatPerm', lki: true };
+  if ((m = /^(?:that|the) (enchantment|artifact|land|planeswalker)'s (power|toughness|mana value)$/.exec(s))) return { what: 'stat', stat: STAT[m[2]], of: 'thatPerm', lki: true };   // (T326 "the artifact's mana value": Viashino Heretic)
   // T6: 'the power of the creature they exiled' (Olórin's Searing Light: "each opponent exiles a creature …", then damage to each
   // opponent): per player, the one the exile before it took from that player (its last known controller)
   if ((m = /^the (power|toughness|mana value) of the creature they exiled$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'theyExiled', lki: true, perPlayer: true };
@@ -377,7 +386,7 @@ function family(s) {
   // T303 (Inscription of Abundance: "Target player gains X life, where X is the greatest power among creatures they control"): the
   // player the effect is about (perPlayer: effects.js lifeAmount gives ctx.tpNow per seat; filter.js counts that player's)
   if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness|mana value) among ((?:other )?[a-z ,\/-]+?) (?:they control|that player controls)$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: m[3] + ' you control', tpAmong: true, perPlayer: true, t22: true };
-  if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness|mana value) (?:among|of) (.+)$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: m[3].replace(/^the (?=creatures? sacrificed this way$)/, '') };   // (T304: "the total power of the creatures sacrificed this way", Reign of the Pit)
+  if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness|mana value) (?:among|of) (.+)$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: m[3].replace(/^the (?=creatures? sacrificed this way$)/, '').replace(/^creatures you control as you cast this spell$/, 'creatures you controlled as you cast this spell') };   // (T326: "… you control as you cast this spell", Monstrous Onslaught: the T101 snapshot)   // (T304: "the total power of the creatures sacrificed this way", Reign of the Pit)
   if ((m = /^(your|their|that player'?s) life(?: total)?$/.exec(s))) return { what: 'life', whose: m[1] === 'your' ? 'you' : 'player' };
   if ((m = /^(?:for each|each|the number of) (?:([a-z+/0-9-]+) )?counters? removed this way$/.exec(s))) return { what: 'carry', step: 'counters_removed', kind: m[1] || null };
   if ((m = /^(?:for each|the number of|(?:the )?amount of|all|all the) (?:([a-z+/0-9-]+) )?counters? on (it|this [a-z]+|~)$/.exec(s)) || (m = /^()([a-z+/0-9-]+) counters? on (this [a-z]+|~)$/.exec(s))) { const k = m[2] && m[1] === '' ? m[2] : m[1]; return { what: 'count', count: 'counters', of: 'self', kind: k && k !== 'counter' ? k : null, lki: true }; }

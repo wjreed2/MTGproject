@@ -11451,7 +11451,7 @@ function castNow(g, e, ctx, rd, ff) {
     if (ctx.announcing) return false;
     const o = (pick || []).find(x => x && x.zone === 'graveyard');
     if (!o) return false;
-    if (rd.pool === 'gy') return rd.free ? castFreeNow(g, [o], 1, { exileAfter: rd.exileAfter, force: true }) > 0 : castPaidNow(g, o, rd, ctx);
+    if (rd.pool === 'gy') return rd.free ? castFreeNow(g, [o], 1, { exileAfter: rd.exileAfter && (!rd.exileKinds || rd.exileKinds.some(k => o.def.types.has(k))), force: true }) > 0 : castPaidNow(g, o, rd, ctx);   // (T326 exileKinds: Scholar of the Lost Trove)
     const h = o.home, p = g.borrow(h, o, 'quiet');
     if (!p) return false;
     p.anyMana = rd.anyMana;

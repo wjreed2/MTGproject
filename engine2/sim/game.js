@@ -1264,6 +1264,7 @@ class Game {
     }
     if (from === to && to !== 'library') return true;
     // Harmonize / flashback paid (Game#cast): exiled instead of going anywhere else as it leaves the stack (702.180a, 702.34a).
+    if (from === 'stack' && obj.stackGyExile) { obj.stackGyExile = false; if (to === 'graveyard' && !obj.castCopy) { this.note(`    ${obj.def.name} is exiled instead (it was cast this way: exile it instead of putting it into a graveyard)`); to = 'exile'; } }
     if (from === 'stack' && obj.stackExile) { obj.stackExile = false; if (to !== 'exile' && !obj.castCopy) { this.note(`    ${obj.def.name} is exiled instead (it was cast for its ${obj.castMode === 'harmonize' ? 'harmonize' : 'flashback'} cost)`); to = 'exile'; } }
     if (from === 'battlefield') obj.impending = false;                        // impending: only "this permanent's" cost was paid
     // A copy of a card cast as a spell (cipher, 707.12) ceases to exist once it leaves the stack (a permanent's copy: a token).
@@ -7112,7 +7113,7 @@ class Game {
     this.castNames.add(d.name);
     // T101: "the greatest power among creatures you controlled as you cast this spell" (Lifestream's Blessing): the creatures'
     // values as the spell is cast (read/amount.js among 'castCreatures', filter.js quantity), not as it resolves
-    obj.castCreatures = /\bcreatures you controlled as you cast this spell\b/i.test(d.text || '') ? this.bf.filter(o => o !== obj && this.isCreature(o)).map(o => { const ch = this.chars(o); return { power: ch.power, toughness: ch.toughness, mv: o.def.mv || 0 }; }) : null;
+    obj.castCreatures = /\bcreatures you control(?:led)? as you cast this spell\b/i.test(d.text || '') ? this.bf.filter(o => o !== obj && this.isCreature(o)).map(o => { const ch = this.chars(o); return { power: ch.power, toughness: ch.toughness, mv: o.def.mv || 0 }; }) : null;
     // Gift: "You may promise an opponent a gift as you cast this spell" — the pilot (or the person) decides here.
     obj.gift = false;
     { const gi = (d.additional || []).find(ac => /^gift\b/i.test(ac.text || ''));
@@ -7232,6 +7233,9 @@ class Game {
     }
     if (info.mode === 'exile' && obj.playLife) { obj.playLife = false; if (d.mv) { this.note(`    pay ${d.mv} life`); this.loseLife(d.mv, { pay: true }); } }   // Valgavoth: life rather than its mana cost
     if (info.mode === 'exile' && obj.playExileAfter) { info.exileAfter = true; obj.playExileAfter = false; }   // T194: the permission's own rider (effects.js grant)
+    // T326 (lock hole, Scholar of the Lost Trove / Dreadhorde Arcanist): "If that spell would be put into your graveyard, exile it
+    // instead" holds whenever it would go there from the stack: countered too, not only as it resolves (Game#move)
+    obj.stackGyExile = !!info.exileAfter;
     if (info.mode === 'exile') obj.playableUntil = 0;                         // the permission is used up: it cannot be cast from exile again
     if (info.mode === 'exile' && obj.playGroup && obj.playGroup.slots) {
       // T177 (Aminatou's Augury): "for each nonland card type, you may cast a spell of that type": the spell uses up one of its
