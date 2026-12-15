@@ -3593,5 +3593,27 @@ row('target Savannah Lions (white), red chosen once: the Lions and every other w
   H.turn('op', {}); check('gone at end of turn', !prot(sl) && !prot(sa), [prot(sl), prot(sa)]);
 });
 
+console.log('Grave Sifter: when it enters, each player chooses a creature type and returns any number of cards of that type from their graveyard to their hand');
+const sifter = ai => {
+  const H = mk({ me: ['Grave Sifter', 'Llanowar Elves', 'Elvish Mystic', 'Hill Giant'], op: ['Goblin Guide', 'Raging Goblin', 'Gray Ogre'], op2: ['Craw Wurm'] }, { ai, cards });
+  const z = ['me:Llanowar Elves', 'me:Elvish Mystic', 'me:Hill Giant', 'op:Goblin Guide', 'op:Raging Goblin', 'op:Gray Ogre', 'op2:Craw Wurm'].map(n => H.put(n, 'graveyard'));
+  return { H, z };
+};
+row('AI: each player its own type (Elf, Goblin, Wurm) and all its cards of it; Hill Giant and Gray Ogre stay', () => {
+  const { H, z: [le, em, hg, gg, rg, go, cw] } = sifter(true);
+  H.cast('me:Grave Sifter', { pool: 'GCCCCC' });
+  check('me: Llanowar Elves and Elvish Mystic to hand', le.zone === 'hand' && em.zone === 'hand', [le.zone, em.zone]);
+  check('op: Goblin Guide and Raging Goblin to op\'s hand', gg.zone === 'hand' && rg.zone === 'hand' && H.G('op').you.hand.includes(gg), [gg.zone, rg.zone]);
+  check('op2: Craw Wurm to op2\'s hand', cw.zone === 'hand' && H.G('op2').you.hand.includes(cw), cw.zone);
+  check('Hill Giant and Gray Ogre stay', hg.zone === 'graveyard' && go.zone === 'graveyard', [hg.zone, go.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('person: chooses Elf, returns only Elvish Mystic (any number)', () => {
+  const { H, z: [le, em] } = sifter(false);
+  H.ans.word = 'Elf'; H.ans.cards = ['Elvish Mystic'];
+  H.cast('me:Grave Sifter', { pool: 'GCCCCC' });
+  check('Elvish Mystic to hand, Llanowar Elves stays', em.zone === 'hand' && le.zone === 'graveyard', [em.zone, le.zone, H.asked]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

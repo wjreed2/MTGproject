@@ -419,6 +419,9 @@ function classify(e, rd, w, at, def, a) {
   // T300 (Adarkar Valkyrie): the data's condition "When target creature [other than this creature] dies this turn" with "return that
   // card to the battlefield" as the words: the same delayed trigger as RB.flow 27 on the effect's own target (effects.js announce and runList read rd.whenDies)
   if (!rd.whenDies && e.condition && /^when target creature(?: other than (?:this creature|~))? dies this turn$/i.test(String(e.condition.text || '').trim()) && /^return (?:it|that card) to the battlefield\b/.test(w) && e.target && e.target.n_targets && e.target.object) { rd.whenDies = true; rd.condRead = true; }
+  // T326: "each player chooses a creature type and returns any number of cards of that type from their graveyard to their hand"
+  // (Grave Sifter): each player, in turn order from you, their own type and their own cards (effects.js gyReturn 'each_type_hand')
+  if (/^each player chooses a creature type and returns any number of cards of that type from their graveyard to their hand$/.test(w)) { Object.assign(rd, { form: 'each_type_hand', who: 'each_player', from: 'own', to: 'hand' }); return; }
   const why = grammar(rd, w);
   // T313 (Deathmist Raptor): the data cut "you may" off the effect's own words ("… you may return this card from your graveyard …"):
   // read/optional.js sees no choice, so nobody asked; gyReturn asks (rd.mayLost)

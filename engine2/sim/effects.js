@@ -10842,6 +10842,20 @@ function gyReturn(g, e, ctx) {
 
   if (!rd || rd.form === 'unread' || !rd.form) return skip(g, ctx, 'graveyard return not read: ' + String((rd && rd.unread) || e.text || '').slice(0, 100));
   if (rd.form === 'by') return false;
+  if (rd.form === 'each_type_hand') {   // T326 (Grave Sifter): each player a creature type, then any number of their own cards of it to hand
+    if (ctx.announcing) return false;
+    let did = false;
+    for (const h of (g.table ? g.table.orderFrom(g).filter(x => !x.eliminated) : [g])) {
+      const t = h.pilot.chooseCreatureType ? h.pilot.chooseCreatureType(h, ctx.src, { gy: true }) : null; if (!t) continue;
+      g.note(`    ${h.name} chooses ${t}`);
+      const cands = h.you.graveyard.filter(o => (o.def.subLc || []).includes(t) || !!o.def.changeling);
+      if (!cands.length) continue;
+      const picks = (h.pilot.chooseUpTo ? h.pilot.chooseUpTo(h, cands, cands.length, 'hand') || [] : cands).filter(o => cands.includes(o) && o.zone === 'graveyard');
+      for (const o of picks) h.move(o, 'hand');
+      if (picks.length) { did = true; g.note(`    ${h.name} returns ${picks.map(o => o.def.name).join(', ')} to their hand`); }
+    }
+    return did;
+  }
   // T313: "you may" the data cut off the effect's words (read/reanimate.js rd.mayLost): asked here, once, as it resolves
   if (rd.mayLost && !ctx.announcing && ctx.mayAsked !== e) { const M = { who: 'you', gates: 'effect', words: 'you may ' + rd.own, verb: 'return' }; ctx.mayAsked = e; const yes = g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, M.words) : g.pilot.chooseOptional ? !!g.pilot.chooseOptional(g, ctx, M, e) : true; if (!yes) return false; }
   if (rd.attachedTo === 'that token' && !ctx.announcing) ctx.thatToken = [].concat(ctx.last || []).find(o => o && o.isToken) || null;   // T313 (putBack0)
