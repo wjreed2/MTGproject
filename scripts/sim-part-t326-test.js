@@ -2413,5 +2413,33 @@ for (const [who, n] of [[['op', 'op2'], 4], [['op'], 2], [[], 0]]) for (const ai
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Exotic Pets: create two 1/1 Fish that can't be blocked; for each kind of counter among creatures you control, a counter of that kind on either Fish");
+for (const ai of [true, false]) row(`Hill Giant has a +1/+1 counter, Gray Ogre a shield counter: one +1/+1 and one shield counter among the Fish${ai ? '' : ', both on the first Fish'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Exotic Pets', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre');
+  hg.counters = { '+1/+1': 1 }; go.counters = { shield: 1 }; g.dirty(); H.settle();
+  const fishNow = () => g.bf.filter(o => o.def.name === 'Fish');
+  if (!ai) H.ans.targets = { seq: [[0], [0]] };
+  H.cast('me:Exotic Pets', { pool: ['W', 'U', 'C'], keepTurn: true });
+  const fs = fishNow(), sum = k => fs.reduce((n, o) => n + ((o.counters || {})[k] || 0), 0);
+  check('two Fish', fs.length === 2, [fs.length, H.log(/./, 6), g.bf.map(o => o.def.name)]);
+  check('one +1/+1 and one shield counter among them', sum('+1/+1') === 1 && sum('shield') === 1, fs.map(o => o.counters));
+  if (!ai) check('both on the same Fish (my picks)', fs.some(o => (o.counters || {})['+1/+1'] === 1 && (o.counters || {}).shield === 1), [fs.map(o => o.counters), H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Bribe Taker: when it enters, for each kind of counter on permanents you control, you may put your choice of a +1/+1 counter or a counter of that kind on it");
+for (const ai of [true, false]) row(`Hill Giant has +1/+1, Gray Ogre shield and flying counters: ${ai ? 'three +1/+1 counters' : 'I take the shield, decline flying, +1/+1 for +1/+1'}, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Bribe Taker', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre');
+  hg.counters = { '+1/+1': 1 }; go.counters = { shield: 1, flying: 1 }; g.dirty(); H.settle();
+  if (!ai) { H.ans.may = { seq: [true, true, false] }; H.ans.word = { seq: ['a shield counter'] }; }
+  H.cast('me:Bribe Taker', { pool: ['G', 'C', 'C', 'C', 'C', 'C'], keepTurn: true });
+  const bt = g.bf.find(o => o.def.name === 'Bribe Taker'), c = (bt && bt.counters) || {};
+  if (ai) check('three +1/+1 counters', c['+1/+1'] === 3 && !c.shield && !c.flying, [c, H.log(/counter/i, 5)]);
+  else check('one +1/+1 and one shield counter, no flying counter', c['+1/+1'] === 1 && c.shield === 1 && !c.flying, [c, H.asked]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

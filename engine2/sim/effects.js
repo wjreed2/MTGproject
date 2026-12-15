@@ -7264,6 +7264,23 @@ const OPS = {
       do { ctx.last = null; did = run(g, e.sub, ctx) || did; k++; } while (k < 300 && !g.eliminated && g.pilot.chooseRepeat && g.pilot.chooseRepeat(g, ctx, 'any number of times'));
       return did;
     }
+    if (rd.form === 'kind_choice') {
+      // Bribe Taker: the kinds of counter on its controller's permanents as it resolves; for each, may put a +1/+1 counter or one of
+      // that kind on the source (the person is asked both; the AI takes each, its counter kind rule choosing)
+      if (ctx.announcing) return false;
+      const src = ctx.src; if (!src || src.zone !== 'battlefield') return false;
+      const ks = [...new Set(g.bf.flatMap(o => Object.keys(o.counters || {}).filter(k => (o.counters[k] || 0) > 0)))];
+      let did = false;
+      for (const k of ks) {
+        if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `put a +1/+1 counter or a ${k} counter on ${src.def.name}`)) continue;
+        const opts = k === '+1/+1' ? ['+1/+1'] : ['+1/+1', k];
+        const pick = opts.length > 1 && g.pilot.chooseCounterKind ? g.pilot.chooseCounterKind(g, src, opts, 'choice') : opts[0];
+        if (src.zone !== 'battlefield') break;
+        (src.home || g).putCounters(src, { [opts.includes(pick) ? pick : opts[0]]: 1 }, g); did = true;
+      }
+      if (!ks.length) g.note('    no counters on permanents you control');
+      return did;
+    }
     if (rd.form === 'opp_removed') {
       // Faerie Slumber Party: once for each opponent who controlled one of the removed objects of that kind as it left
       if (ctx.announcing) return false;

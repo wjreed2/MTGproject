@@ -90,6 +90,14 @@ function readWords(s, e, a, kind, def) {
   if (/^for each opponent, create a tapped token that'?s a copy of [^.]+? attacking that (?:opponent|player)$/.test(s) && sub.length === 1 && sub0.op === 'create_token') {
     const ct = require('./create_token').read(sub0, a, def);
     if (ct && !ct.unread && ct.copy && ct.copy.eachOpp === 'attacking') return { form: 'once' }; }
+  // T326 (Bribe Taker): "for each kind of counter on permanents you control, you may put your choice of a +1/+1 counter or a counter
+  // of that kind on this creature" (the data's sub a choice of two put_counters): each kind as it resolves, may, then which one
+  if (/^for each kind of counter on permanents you control, you may put your choice of a \+1\/\+1 counter or a counter of that kind on (?:this creature|~)$/.test(s.split(lc(def && def.name || '\u0000')).join('~')) && sub.length === 1 && sub0.op === 'modal') return { form: 'kind_choice' };
+  // T326 (Exotic Pets): "Then for each kind of counter among creatures you control, put a counter of that kind on either of those
+  // tokens": the put_counter does every kind itself (read/put_counter.js another_kind scope 'pets'): run once
+  if (/^(?:then )?for each kind of counter among creatures you control, put a counter of that kind on either of those tokens$/.test(s) && sub.length === 1 && sub0.op === 'put_counter') {
+    let pc = null; try { pc = require('./put_counter').read(sub0, a, def); } catch (_) { pc = null; }
+    if (pc && !pc.unread && pc.form === 'another_kind' && pc.scope === 'pets') return { form: 'once' }; }
   // T29 (Another Round): "Then repeat this process X more times." after the steps it repeats: those steps of the ability (the
   // data's sub repeats their ops with no words), run again X more times, each time chosen anew (form 'again', rd.prior)
   if ((m = /^then repeat this process (x|one|two|three|\d+) more times?$/.exec(s)) && a && sub.length) {

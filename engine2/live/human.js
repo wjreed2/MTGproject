@@ -1169,7 +1169,7 @@ function makeHumanPilot(D) {
     chooseCounterKind(g, src, kinds, why) {
       const dflt = ai.chooseCounterKind(g, src, kinds, why);
       const name = src && src.def ? src.def.name : 'It';
-      const text = why === 'move' ? `Move which kind of counter from ${name}?` : why === 'another' ? `${name}: another counter of which kind?` : `${name} enters with your choice of counter: which one?`;
+      const text = why === 'move' ? `Move which kind of counter from ${name}?` : why === 'another' ? `${name}: another counter of which kind?` : why === 'choice' ? `${name}: which counter to put on it?` : `${name} enters with your choice of counter: which one?`;
       const i = D.pickOne({ card: src && src.def ? src : null, text, options: kinds.map(k => `a ${k} counter`), dflt: Math.max(0, kinds.indexOf(dflt)) });
       return kinds[i] || dflt;
     },
