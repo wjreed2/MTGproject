@@ -2237,7 +2237,7 @@ function makePilot(options) {
       // "Enchant opponent" (Tenuous Truce: you and that player each draw at their end step; it is sacrificed when either of you
       // attacks the other): the opponent we are least likely to fight, the one whose board threatens us least.
       if (opps.length && /(^|\n)enchant opponent\b/i.test(t)) return opps.slice().sort((a, b) => playerThreat(g, a) - playerThreat(g, b))[0].game;
-      if (!opps.length || (!d.subtypes.includes('Curse') && !/enchanted player (loses|mills|is attacked|draws)/i.test(t))) return g;
+      if (!opps.length || (!d.subtypes.includes('Curse') && !/enchanted player (loses|mills|is attacked|draws|can'?t)|whenever enchanted player [^.]*, (?:they|that player) (?:lose|mill|sacrifice|discard)/i.test(t))) return g;   // T111: Grievous Wound (not a Curse) harms the enchanted player
       if (/\bmills?\b/i.test(t)) return opps.slice().sort((a, b) => a.library - b.library)[0].game;
       if (/is attacked/i.test(t)) return opps.slice().sort((a, b) => boardPower(a.game) - boardPower(b.game) || a.life - b.life)[0].game;
       return opps.slice().sort((a, b) => playerThreat(g, b) - playerThreat(g, a))[0].game;

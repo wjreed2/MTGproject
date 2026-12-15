@@ -3007,7 +3007,7 @@ const OPS = {
       if (rd.n === 'all') {
         if (ctx.announcing) return false;
         let k = 0;
-        for (const h of seats) { const cs = h.you.graveyard.filter(o => F.matches(h, fit, o, ctx.src)); for (const o of cs) h.move(o, 'library'); k += cs.length; if (rd.pos === 'shuffle') h.shuffle(h.you.library); else if (cs.length) h.note(`    ${cs.length} cards from the graveyard → library`); }
+        for (const h of seats) { const cs = h.you.graveyard.filter(o => F.matches(h, fit, o, ctx.src)); k += cs.length; if (rd.pos === 'shuffle') { for (const o of cs) h.move(o, 'library'); h.shuffle(h.you.library); } else if (rd.pos !== 'top' && rd.pos !== 'bottom') { for (const o of cs) h.move(o, 'library'); if (cs.length) h.note(`    ${cs.length} cards from the graveyard → library`); } else if (cs.length) { place(h, cs, rd.pos, rd.order || 'any'); h.note(`    ${cs.length} cards from the graveyard → library (${rd.pos})`); } }   // T111: "on the bottom … in a random order" (Endurance) went on top
         ctx.amount = k; return k > 0;
       }
       const cands = seats.flatMap(h => h.you.graveyard.filter(o => F.matches(h, fit, o, ctx.src)));

@@ -1255,7 +1255,9 @@ class Game {
     if (obj.stolen && to !== 'battlefield' && to !== 'stack' && !(from === to)) {
       const { from: h, card } = obj.stolen;
       this._remove(obj); obj.zone = 'gone'; obj.stolen = null; obj.ownerCard = { h, card };   // what a "dies" trigger's "it" now is
-      if (from === 'battlefield') { for (const o of this.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; }
+      // T111: "whenever equipped / enchanted creature dies" of a borrowed creature (Resurrection Orb, Skullclamp on a stolen one) reads lastHostKey /
+      // lastHostEntry (Game#_emit): set them as the plain path does, on every seat's attachments
+      if (from === 'battlefield') { for (const h of this.table ? this.table.games : [this]) for (const o of h.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = h.turnKey; o.lastHostEntry = obj.bfEntries || 0; if (h !== this) h.dirty(); }
       if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); }
       if (card.zone === 'exile' && to === 'exile') { this.dirty(); return false; }
       const ck0 = from === 'battlefield' && to === 'graveyard' ? this._comebackKind(obj) : null;   // K1: persist / undying of a stolen creature
@@ -7154,6 +7156,7 @@ class Game {
       if (host && host.zone === 'graveyard') obj.enchantsCard = host;       // Animate Dead: the card it was cast at
       else if (host && host.home && host.home !== this && d.goadsHost === 'enchanted') {
         host.home.goad(host, this); host.goad.aura = obj; obj.goads = host;
+        obj.attachedTo = host; obj.ts = BLANK.stamp(this); host.home.dirty(); this.dirty();   // T111: attached for real (303.4): its +1/+1, deathtouch and "when enchanted creature dies" (Ghoulish Impetus) never applied
         this.note(`    ${d.name} enchants ${host.home.name}'s ${host.def.name}: it is goaded`);
       } else if (host && host.zone === 'battlefield' && d.rdShape && d.rdShape.some(x => x.rd.scope.k === 'host')) {
         obj.attachedTo = host; obj.ts = BLANK.stamp(this); (host.home || this).dirty(); this.dirty();

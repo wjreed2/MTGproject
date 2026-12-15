@@ -365,7 +365,7 @@ function classify(e, rd, w, at, def, a) {
   // T187: Goblin Welder's swap: the return is done with the sacrifice, at once (read/sacrifice_forced.js SWAP, effects.js 'swap')
   if (e.op === 'reanimate' && require('./sacrifice_forced').SWAP.test(String(at || '').replace(/\s+/g, ' ').trim())) { rd.form = 'by'; rd.by = 'sacrifice_forced'; return; }
   // ── forms decided by what the sentence refers to ──
-  if (ft === 'enchanted creature card') { rd.form = 'aura'; rd.from = 'any'; rd.control = 'you'; return; }
+  if (ft === 'enchanted creature card') { rd.form = 'aura'; rd.from = 'any'; rd.control = 'you'; if (/\b(?:on)?to the battlefield tapped\b/.test(w)) rd.tapped = true; return; }   // T111: Dance of the Dead's "onto the battlefield tapped"
   if (e.zone_from === 'exile' && /\bcards they exiled this way\b/.test(w)) { rd.form = 'each_exiled'; return; }
   if (/^the top creature card of your graveyard$/.test(ft) || /\bthe top creature card of your graveyard\b/.test(w)) { rd.form = 'top'; eatSimple(rd, w); return; }
   if (e.zone_from === 'exile' && /\bleaves the battlefield, return the exiled cards? to the battlefield under (?:its|their) owner'?s'? control\b/.test(at)) { rd.form = 'linked'; return; }

@@ -397,6 +397,15 @@ function classify(e, rd, w0, at, a, def) {
     if ((m = /\b(non[a-z]+(?:, non[a-z]+)+) cards?\b/.exec(w)) && !/ or /.test(m[1]) && p.find && p.find.alts) p.find = { alts: [Object.assign({}, p.find.alts[0], { notTypes: [...new Set(p.find.alts.flatMap(x => x.notTypes))] })] };
     if (rd.may) p.may = true;
     if (p.form === 'among' && !p.to) return unread(w);
+    // T111: the destination is in this effect's own words AND filed again as the next effect ("You may reveal a creature, land,
+    // or planeswalker card from among them and put it into your hand." + draw "put it into your hand": Oath of Nissa put a
+    // second card into the hand): the copy is this one's
+    if (!claimNx) {
+      const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1];
+      const nw = nx && nx.op !== 'branch' && nx.op !== 'modal' ? clean(nx.text, def).replace(/\.$/, '') : '';
+      const dm = /^(?:and |then )?put (it|that card|them|those cards) (into your hand|onto the battlefield(?: tapped)?|into your graveyard)$/.exec(nw);
+      if (dm && new RegExp(' and put (?:it|that card|them|those cards) ' + dm[2] + '$').test(w)) claimNx = nx;
+    }
     if (claimNx) claim(claimNx);
     // T211: the data files the pick's own noun phrase as the effect's condition ("a colorless card" / "a noncreature, nonland
     // card" + " from among them"): rd.find reads it, so the handler owns that condition (rdCond)

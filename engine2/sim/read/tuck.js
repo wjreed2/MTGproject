@@ -210,7 +210,7 @@ function classify(e, rd, w0, at, a, def) {
     const each = who === 'each_player' || /\beach player\b/.test(w);
     const pl = who === 'target_player' || /\btarget player\b/.test(w) ? 'player' : each ? 'each' : 'you';
     if (/\bfrom a graveyard\b|\bfrom an opponent'?s graveyard\b|\bfrom any graveyard\b/.test(w) && !rd.targeted) return unread(w);
-    const all = f.all || /\b(?:shuffles? )?(?:your|their|his or her|its owner'?s) graveyards? into\b|\ball cards from (?:your|their) graveyard\b|\beach card in your graveyard\b/.test(w);
+    const all = f.all || /\b(?:shuffles? )?(?:your|their|his or her|its owner'?s) graveyards? into\b|\ball (?:the )?cards (?:from|in) (?:your|their) graveyard\b|\beach card in your graveyard\b/.test(w);
     const m = /\b(?:put|shuffle|shuffles) (?:up to )?(\w+|any number of) (?:other )?target\b/.exec(w) || /\b(?:put|shuffle|shuffles) (?:up to )?(\w+) [a-z ]*?cards? from\b/.exec(w);
     const n = all ? 'all' : (e.target && e.target.n_targets) || (m ? (m[1] === 'any number of' ? 'any' : num(m[1])) : null);
     if (n == null) return unread(w);
