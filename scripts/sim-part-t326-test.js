@@ -5238,5 +5238,17 @@ row("Lavinia of the Tenth detains every opponent's nonland permanent of mana val
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Public Enemy on op's Gray Ogre: every other player's creatures attack op each combat if able (my Bears; op2's Giant and Lions); op's own are not forced", () => {
+  const H = mk({ me: ['Public Enemy', 'Grizzly Bears'], op: ['Gray Ogre'], op2: ['Hill Giant', 'Savannah Lions'] }, { ai: true, cards });
+  for (const s of ['me:Grizzly Bears', 'op:Gray Ogre', 'op2:Hill Giant', 'op2:Savannah Lions']) H.put(s).sick = false;
+  const pe = H.put('me:Public Enemy'); pe.attachedTo = H.G('op').bf.find(o => o.def.name === 'Gray Ogre'); H.settle();
+  const og = H.G('op'), ogre = og.bf.find(o => o.def.name === 'Gray Ogre');
+  check("op's Ogre is not forced", !og.mustAttackNow(ogre));
+  H.turn('me', {}); check('my Bears attacked op', H.life() === 'me=40 op=38 op2=40', [H.life(), H.log(/attack/i, 2)]);
+  H.turn('op', {}); H.turn('op2', {});
+  check("op2's Giant and Lions attacked op", H.life() === 'me=40 op=33 op2=40', [H.life(), H.log(/attack/i, 2)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

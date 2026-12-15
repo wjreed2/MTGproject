@@ -4908,6 +4908,13 @@ class Game {
   /** P54g: the player `o` must attack now if able (effects.js form attack_at: o.attackAt), as an opp entry, or null. */
   attackAtNow(o) {
     const a = o && o.attackAt, T = this.table;
+    // T326: "All creatures attack enchanted creature's controller each combat if able" (Public Enemy, read/restriction.js
+    // def.attackHostCtl): that player, while the Aura is on a creature another player controls
+    if (T && o && this.isCreature(o)) for (const h of T.games) for (const x of h.bf) {
+      if (!x.def.attackHostCtl || x.neutered || x.phasedOut || !x.attachedTo || x.attachedTo.zone !== 'battlefield') continue;
+      const hg = x.attachedTo.home || T.games.find(q => q.bf.includes(x.attachedTo)), p = hg && hg !== this ? this.livingOpps().find(q => q.game === hg) : null;
+      if (p && this.mayAttackAt(o, p)) return p;
+    }
     if (!a || !T) return null;
     if (a.until) { const u = a.until, n = u.turnSeq || 0; if (u.dead || n > a.endSeq || (n === a.endSeq && T.active !== u)) return null; }   // T302: until the end of u's next turn
     else if (a.key !== T.turnId() || (a.combat != null && (this.combatsBegun || 0) !== a.combat)) return null;
