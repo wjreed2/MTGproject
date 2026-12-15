@@ -719,6 +719,9 @@ function readReduction(e, a, def) {
   // records the first equip of the turn (forgeTid) or of your turn (forgeKey)
   { const q = /^(?:as long as ([^,]+), )?you may pay \{0\} rather than pay the equip cost of the first equip ability you activate (each turn|during each of your turns)\.?$/i.exec(trim(at).replace(/\s+/g, ' '));
     if (q && (!q[1] || (e.condition && condRead(e.condition)))) return { scope: 'ability', by: 'equip_free', each: lc(q[2]) === 'each turn', cond: !!q[1] }; }
+  // T326: "You may pay {0} rather than pay the cycling cost of the first card you cycle each turn." (Gavi, Nest Warden):
+  // Game#cycleFreeNow while no card of yours was cycled this turn (Game#activateFromHand counts them, dTurn.cycles)
+  if (/^you may pay \{0\} rather than pay the cycling cost of the first card you cycle each turn\.?$/i.test(trim(at || text).replace(/\s+/g, ' '))) return { scope: 'ability', by: 'cycle_free' };
   // T36: "Abilities you activate that aren't mana abilities cost {2} less to activate. This effect can't reduce the mana in that
   // cost to less than one mana." (Zirda, the Dawnwaker): Game#groupAbilityCut with any permanent's (or card's) ability of yours
   { const z = /^abilities you activate that aren'?t mana abilities cost \{(\d+)\} less to activate\.? this effect can'?t reduce the mana in that cost to less than one mana\.?$/i.exec(trim(at || text).replace(/\s+/g, ' '));
@@ -746,10 +749,16 @@ function readReduction(e, a, def) {
     const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects);
     if (pz.length && pz.every(x => x.rd && !x.rd.unread)) return { scope: 'by', by: 'play_free' };
   }
+  // T326: "The first card you foretell each turn costs {0} to foretell." (Ranar the Ever-Watchful): the foretell action's {2}
+  // (Game#foretellOptions, 702.143a; foretellKey records the turn's first)
+  if (a.kind === 'static' && /^the first card you foretell each turn costs \{0\} to foretell\.?$/i.test(trim(at || text))) return { scope: 'by', by: 'foretell_free' };
   if (/rather than pay (?:its|the) mana cost|foretell|without paying/i.test(both)) return { unread: 'another way to cast: ' + (text || at).slice(0, 160) };
   { const q = a.kind === 'static' && TARGET_CUT.exec(trim(at || text));
     const aim = q && aimOf(q[2], def), kind = q && q[1] ? lc(q[1]) : null;
     if (aim && (!kind || SPELL_TYPES.includes(kind) || subOk(kind))) return { scope: 'target', who: 'you', aim, n: +q[3], kind }; }
+  // T326: "The first spell you cast with {X} in its mana cost each turn costs {N} less to cast[ for each …]" (Zimone, Infinite
+  // Analyst): any spell with {X}, only while none of yours with {X} was cast before it this turn (Game#spellCost castLog)
+  { const q = a.kind === 'static' && /^the first spell you cast with \{x\} in its mana cost each turn costs \{\d+\} less to cast(?: for each [^.]+)?\.?$/i.exec(trim(at || text)); if (q) return { scope: 'spells', filter: {}, firstX: true }; }
   let filter = a.applies_to || (e.target && e.target.object) || null;
   if (!filter) { const sc = scopeFromText(text || at); if (sc) filter = sc.filter; }
   if (!filter) return { unread: 'cost reduction with no readable scope: ' + (text || at).slice(0, 160) };

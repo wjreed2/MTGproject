@@ -5919,6 +5919,7 @@ class Game {
       if (rd.unread) { if (/^(?:cost reduction|coloured|first|reduction by)/.test(rd.unread)) this.skip(src.def.name, rd.unread); continue; }
       if (rd.cond) { ctx.src = src; const r = F.condition(this, rd.cond, ctx); if (r !== true) { if (r === null) this.skip(src.def.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
       if (rd.nth && (this.you.spellsThisTurn || 0) !== rd.nth - 1) continue;   // "the second spell you cast each turn" (read/cost.js nth)
+      if (rd.firstX && (!(d.cost && d.cost.x) || (this.you.castLog || []).some(c => c.obj !== obj && c.def && c.def.cost && c.def.cost.x))) continue;   // T326 (Zimone): the first spell with {X} each turn
       if (rd.hadEnter && !this.bf.some(o => o !== src && o.enteredTurn === this.turn && (!this.table || this.table.active === this) && this.isCreature(o) && F.hasSub(this, o, rd.hadEnter))) continue;
       if (!F.matches(this, rd.filter, obj, src)) continue;
       ctx.src = src;
@@ -6139,7 +6140,7 @@ class Game {
     // Foretell: during your turn, {2} (Ranar: the first each turn for {0}) exiles it face down from hand.
     if (mode === 'foretell_exile') {
       if (obj.zone !== 'hand' || !obj.def.alternative.some(a => a.name === 'foretell') || (obj.def.keywords.has('foretell') && !RKW.kw(obj.def, 'foretell')) || (this.table && this.table.active !== this)) return null;
-      const cost = parseCost(this.foretellKey !== this.turnKey && this.bf.some(o => /the first card you foretell each turn costs \{0\} to foretell/i.test(o.def.text || '')) ? '{0}' : '{2}');
+      const cost = parseCost(this.foretellKey !== this.turnKey && this.bf.some(o => !o.neutered && !o.phasedOut && /the first card you foretell each turn costs \{0\} to foretell/i.test(o.def.text || '')) ? '{0}' : '{2}');
       const plan = this.planPay(cost, obj);   // T342: mana spendable only to foretell (obj.planMode 'foretell_exile': spendOnly)
       return plan ? { cost, plan, x: 0, mode, delve: 0, convoke: [], kicks: 0, spree: null, buyback: false } : null;
     }
@@ -9185,6 +9186,16 @@ class Game {
     }
     return null;
   }
+  /** T326: a permanent of yours lets the first card you cycle this turn be cycled for {0} (read/cost.js 'cycle_free'). */
+  cycleFreeNow() {
+    const tk = this.table ? this.table.turnId() : this.turnKey;
+    if (this.dTurn && this.dTurn.key === tk && this.dTurn.cycles > 0) return false;
+    for (const o of this.bf) if (!o.neutered && !o.phasedOut) for (const rec of o.def.statics) for (const e of rec.a.effects || []) {
+      if (e.op !== 'cost_reduction' || !this.active(o, rec)) continue;
+      if (RC.read(e, rec.a, o.def).by === 'cycle_free') return true;
+    }
+    return false;
+  }
   abilityCut(kind, obj) {
     let n = 0;
     for (const o of this.bf) if (!o.neutered) for (const k of RA.othersCuts(o.def)) if (k.kind === kind && !(k.other && o === obj)) n += k.per ? k.n * (F.quantity(this, k.per, { src: o, g: this }, 0) || 0) : k.n;   // (T201 k.other: "of other Equipment"; T312 k.per: for each permanent counted)
@@ -9209,6 +9220,8 @@ class Game {
     // Cycling: "Cycling abilities you activate cost {1} less" (Fluctuator) — the other card's static, abilityCut.
     if (rd.cut) cost.generic = Math.max(0, cost.generic - this.abilityCutOf(obj, rd.cut));
     if (rd.cycling) cost.generic = Math.max(0, cost.generic - this.abilityCut('cycling'));
+    // T326: {0} rather than the cycling cost, for the first card cycled this turn (Gavi): a may; only a cost of mana alone
+    if (rd.cycling && !(rec.cycInst && (rec.cycInst.cost.life || rec.cycInst.cost.parts)) && this.cycleFreeNow()) { cost.generic = 0; cost.pips = []; cost.x = 0; }
     // "Channel — {X}{G}{G}, Discard this card" (Arashi): X as large as the mana allows, at least 1, as on the battlefield.
     let x = 0;
     const on = { abilityOf: obj, rec };   // T122: mana restricted to abilities pays this one (a hand ability is an ability)

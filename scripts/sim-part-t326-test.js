@@ -2828,5 +2828,63 @@ row('7 energy: no unearth offered', () => {
   check('no unearth option', !g.graveyardKeywordOptions().some(o => o.obj === sc && o.kind === 'unearth'));
 });
 
+console.log('Zimone, Infinite Analyst: the first spell you cast with {X} in its mana cost each turn costs {1} less for each +1/+1 counter on Zimone');
+row('two counters: Stroke of Genius ({X}{2}{U}) costs {2} less; Hill Giant not; after one X spell, the next costs full', () => {
+  const H = mk({ me: ['Zimone, Infinite Analyst', 'Stroke of Genius', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const z = H.put('me:Zimone, Infinite Analyst'); z.counters = { '+1/+1': 2 }; H.settle();
+  const sg = g.you.library.find(o => o.def.name === 'Stroke of Genius'), hg = g.you.library.find(o => o.def.name === 'Hill Giant');
+  g.move(sg, 'hand'); g.move(hg, 'hand'); g.dirty();
+  check('Stroke of Genius generic 0 (2 off)', g.spellCost(sg, 'hand').generic === 0, g.spellCost(sg, 'hand'));
+  check('Hill Giant generic 3 (no cut)', g.spellCost(hg, 'hand').generic === 3, g.spellCost(hg, 'hand'));
+  (g.you.castLog = g.you.castLog || []).push(Object.defineProperty({ name: 'Other X' }, 'def', { value: sg.def, enumerable: false }));
+  check('after an X spell this turn: Stroke of Genius generic 2', g.spellCost(sg, 'hand').generic === 2, g.spellCost(sg, 'hand'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Zimone with no counters: no cut, no gap', () => {
+  const H = mk({ me: ['Zimone, Infinite Analyst', 'Stroke of Genius', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Zimone, Infinite Analyst'); H.settle();
+  const sg = g.you.library.find(o => o.def.name === 'Stroke of Genius'); g.move(sg, 'hand'); g.dirty();
+  check('generic 2', g.spellCost(sg, 'hand').generic === 2, g.spellCost(sg, 'hand'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Gavi, Nest Warden: you may pay {0} rather than pay the cycling cost of the first card you cycle each turn');
+row('no untapped lands: the first Hieroglyphic Illumination cycles for {0}, the second cannot; draws', () => {
+  const H = mk({ me: ['Gavi, Nest Warden', 'Hieroglyphic Illumination', 'Hieroglyphic Illumination', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Gavi, Nest Warden'); for (const l of g.bf) if (l.def.isLand) l.tapped = true; H.settle();
+  const a = g.you.library.find(o => o.def.name === 'Hieroglyphic Illumination'); g.move(a, 'hand'); g.dirty();
+  const rec = (g.handAbilitiesOf ? g.handAbilitiesOf(a) : a.def.handAbilities)[0];
+  const info = g.handActivatable(a, rec);
+  check('first cycle offered with no mana', !!info && info.cost.generic === 0 && info.cost.pips.length === 0, info && info.cost);
+  const h0 = g.you.hand.length; if (info) { g.activateFromHand(a, rec, info); H.settle(); }
+  check('cycled: in the graveyard, a card drawn', a.zone === 'graveyard' && g.you.hand.length === h0, [a.zone, g.you.hand.length, h0]);
+  const lib2 = g.you.library.find(o => o.def.name === 'Hieroglyphic Illumination');
+  check('a second copy in the library', !!lib2);
+  if (lib2) { g.move(lib2, 'hand'); g.dirty(); const r2 = (g.handAbilitiesOf ? g.handAbilitiesOf(lib2) : lib2.def.handAbilities)[0]; check('a second cycle this turn is not free (no mana: not offered)', !g.handActivatable(lib2, r2), g.handActivatable(lib2, r2)); }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('no Gavi: Hieroglyphic Illumination with no mana cannot cycle', () => {
+  const H = mk({ me: ['Hieroglyphic Illumination', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (const l of g.bf) if (l.def.isLand) l.tapped = true; H.settle();
+  const a = g.you.library.find(o => o.def.name === 'Hieroglyphic Illumination'); g.move(a, 'hand'); g.dirty();
+  const rec = (g.handAbilitiesOf ? g.handAbilitiesOf(a) : a.def.handAbilities)[0];
+  check('not offered', !g.handActivatable(a, rec));
+});
+
+console.log('Ranar the Ever-Watchful: the first card you foretell each turn costs {0} to foretell');
+row('Saw It Coming x2 in hand: the first foretells for {0}, the second for {2}', () => {
+  const H = mk({ me: ['Ranar the Ever-Watchful', 'Saw It Coming', 'Saw It Coming', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Ranar the Ever-Watchful'); H.settle();
+  const [a, b] = g.you.library.filter(o => o.def.name === 'Saw It Coming'); g.move(a, 'hand'); g.move(b, 'hand'); g.dirty();
+  const i1 = g.castable(a, 'foretell_exile');
+  check('first: {0}', i1 && i1.cost.generic === 0 && i1.cost.pips.length === 0, i1 && i1.cost);
+  if (i1) { g.cast(a, i1); H.settle(); }
+  check('first foretold (exiled face down)', a.zone === 'exile' && !!a.foretold, [a.zone, a.foretold]);
+  g.you.pool.push('C', 'C'); g.dirty();
+  const i2 = g.castable(b, 'foretell_exile');
+  check('second: {2}', i2 && i2.cost.generic === 2, i2 && i2.cost);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
