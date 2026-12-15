@@ -3,7 +3,7 @@
   { "v": "read choice", "card": "Plea for Power", "how": "read", "want": { "kind": "choice", "opts": ["time", "knowledge"], "voters": "each_player", "unread": null } },
   { "v": "read choice", "card": "Selvala's Stampede", "how": "read", "want": { "kind": "choice", "opts": ["wild", "free"], "unread": null } },
   { "v": "read object", "card": "Council's Judgment", "how": "read", "want": { "kind": "object", "f": { "types": ["permanent"], "nonland": true, "notYours": true }, "unread": null } },
-  { "v": "read unread", "card": "Expropriate", "how": "read", "note": "the voter's own permanent", "want": { "unread": true } },
+  { "v": "read choice", "card": "Expropriate", "how": "read", "note": "the voter's own permanent (T344: \"owned by the voter\", \"for each time / money vote\" once per vote)", "want": { "kind": "choice", "opts": ["time", "money"], "voters": "each_player", "unread": null } },
   { "v": "read unread", "card": "Mob Verdict", "how": "read", "note": "a secret vote for another player", "want": { "unread": true } },
   { "v": "more votes", "card": "Plea for Power", "how": "cast", "note": "the caster votes time, each opponent knowledge",
     "votes": ["me votes for time", "op votes for knowledge", "op2 votes for knowledge"], "want": { "me": { "hand": 3, "extra": 0 }, "op": { "hand": 0, "extra": 0 }, "op2": { "hand": 0, "extra": 0 } } },
@@ -40,6 +40,7 @@
     "votes": [], "want": { "me": { "life": 5 }, "op": { "life": -5 }, "op2": { "life": -5 } } },
   { "v": "exile face down, then on top", "card": "Scroll Rack", "how": "activate", "idx": 0, "hand": ["Lightning Bolt", "Counterspell", "Serra Angel"], "note": "the hand exiled face down, as many from the top into the hand, the exiled cards on top (hand +3: the three put in hand before, still three after)",
     "votes": [], "want": { "me": { "hand": 3, "exile": 0, "top": ["Lightning Bolt", "Counterspell", "Serra Angel"], "handHas": { "not": ["Lightning Bolt", "Counterspell", "Serra Angel"] } }, "op": { "exile": 0 } } },
-  { "v": "gap", "card": "Expropriate", "how": "cast", "note": "unread: votes are not cast, nothing happens", "skip": "vote not read",
-    "votes": [], "want": { "me": { "extra": 0 } } }
+  { "v": "more votes", "card": "Expropriate", "how": "cast", "note": "T344: me votes time (one extra turn), op and op2 vote money: me gains control of a permanent each of them owns",
+    "board": { "op": ["Hill Giant"], "op2": ["Serra Angel"] },
+    "votes": ["me votes for time", "op votes for money", "op2 votes for money"], "want": { "me": { "extra": 1, "bf": { "Hill Giant": 1, "Serra Angel": 1 } }, "op": { "extra": 0, "bf": { "Hill Giant": 0 } }, "op2": { "extra": 0, "bf": { "Serra Angel": 0 } } } }
   ] }
