@@ -226,6 +226,10 @@ function readAll(e, text, def) {
   // Seasons (pawprints): "Choose up to five {P} worth of modes. You may choose the same mode more than once." then "{P}{P} — …" lines
   if (!ws) { for (const t of [text, et, def && def.text]) { if (ws) break; const ls = String(t || '').split(/\n/).map(x => x.trim()).filter(x => /^(?:\{P\})+\s*[—–-]\s*/i.test(x)); const hm = /choose up to (one|two|three|four|five|six|seven|eight) \{P\} worth of modes\. you may choose the same mode more than once\./i.exec(String(t || ''));
     if (hm && ls.length === n) return { form: 'modes', modes: ls.map(x => readMode(x.replace(/^(?:\{P\})+\s*[—–-]\s*/i, ''))), paw: ls.map(x => (x.match(/\{P\}/gi) || []).length), budget: NUM[lc(hm[1])] || { six: 6, seven: 7, eight: 8 }[lc(hm[1])], min: 0, max: n * 8, repeat: true, chooser: 'you', unchosen: null, more: null, cost: null, at: 'cast', diffNames }; } }
+  // "Choose any number of modes that total exactly 4. You may choose the same mode more than once." then "[1] …", "[2] …" lines
+  // (Pick Your Poison): each mode costs its bracketed number; the chosen modes add up to the total exactly (rd.exact)
+  if (!ws) { for (const t of [text, et, def && def.text]) { if (ws) break; const ls = String(t || '').split(/\n/).map(x => x.trim()).filter(x => /^\[\d+\]\s*\S/.test(x)); const hm = /choose any number of modes that total exactly (one|two|three|four|five|six|seven|eight|\d+)\. you may choose the same mode more than once\./i.exec(String(t || ''));
+    if (hm && ls.length === n) return { form: 'modes', modes: ls.map(x => readMode(x.replace(/^\[\d+\]\s*/, ''))), paw: ls.map(x => +/^\[(\d+)\]/.exec(x)[1]), budget: /^\d+$/.test(hm[1]) ? +hm[1] : (NUM[lc(hm[1])] || { six: 6, seven: 7, eight: 8 }[lc(hm[1])]), exact: true, min: 1, max: n * 8, repeat: true, chooser: 'you', unchosen: null, more: null, cost: null, at: 'cast', diffNames }; } }
   if (!ws) {
     // "Choose one — A. — B." written in one line (Entomber Exarch's data): the dash- or slash-separated sentences after the head
     const m = /^(.*?\bchoose (?:one|two|one or both|one or more|up to one)\s*—)\s*(.+)$/is.exec(et);

@@ -439,8 +439,9 @@ for (const name of ['Season of Weaving', 'Season of Gathering', 'Season of the B
   p.putOp('Hill Giant');
   const o = p.put('Pick Your Poison', 'hand'); p.pool(8);
   const info = p.g.castable(o, 'hand'); if (info) { p.g.cast(o, info); p.settle(); }
+  // T326: read now ("[1] …", "[2] …", "[4] …" costs, total exactly 4): the person picks one mode at a time, no gap
   const gap = [...p.g.skips.entries()].some(([k, v]) => /Pick Your Poison/.test(k) && [...v].some(r => /modal wording not read/.test(r)));
-  check('Pick Your Poison (tail: "modes that total exactly 4"): a gap is recorded and nothing is chosen (no guess)', gap && p.asked.length === 0, { gap, asked: p.asked.length });
+  check('Pick Your Poison ("modes that total exactly 4"): read, no gap; modes asked one at a time', !gap && p.asked.length > 0 && p.asked.every(q => q.max === 1), { gap, asked: p.asked.length });
 }
 // The card lock's owner decks (card-lock-proven.json): each card's modes played by name, end to end.
 {

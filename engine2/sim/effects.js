@@ -288,14 +288,20 @@ function pickModes(g, e, ctx) {
   if (rd.paw) {
     // Seasons: modes paid with pawprints, up to the budget, the same mode again allowed: one pick at a time while it lasts
     picks = []; let left = rd.budget;
+    // "modes that total exactly N" (rd.exact): a pick must leave a total the legal modes can still make up
+    const reach = new Set([0]); if (rd.exact) for (let v = 1; v <= rd.budget; v++) if (legal.some(i => rd.paw[i] <= v && reach.has(v - rd.paw[i]))) reach.add(v);
+    const fits = i => rd.paw[i] <= left && (!rd.exact || reach.has(left - rd.paw[i]));
+    if (rd.exact && !reach.has(left)) { g.note(`    ${ctx.src && ctx.src.def ? ctx.src.def.name : 'it'}: no modes total exactly ${rd.budget}`); return []; }
     for (let k = 0; k < 20 && left > 0; k++) {
-      const can = legal.filter(i => rd.paw[i] <= left);
+      const can = legal.filter(fits);
       if (!can.length) break;
       const sub = Object.assign({}, e, { modes: Object.assign({}, e.modes, { legal: can, min: 0, max: 1, choose: 1, repeat: false, free: false, against: false, upTo: true }) });
       const i = Number([].concat(g.pilot.chooseModes(g, sub, ctx) || [])[0]);
       if (!can.includes(i)) break;
       picks.push(i); left -= rd.paw[i];
     }
+    // exactly N: a short choice is filled up with the cheapest mode that still adds up
+    for (let k = 0; rd.exact && k < 20 && left > 0; k++) { const i = legal.filter(fits).sort((a, b) => rd.paw[a] - rd.paw[b])[0]; if (i == null) break; picks.push(i); left -= rd.paw[i]; }
   } else if (rd.chooser === 'random') {
     const rng = (g.table && g.table.rng) || g.rng || Math.random;
     const pool = legal.slice(); picks = [];

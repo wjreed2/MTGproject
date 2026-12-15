@@ -3391,5 +3391,37 @@ row('a non-commander creature spell cast: Phoenix stays in the graveyard', () =>
   check('Phoenix still in the graveyard', ph.zone === 'graveyard', ph.zone);
 });
 
+console.log('Pick Your Poison: choose any number of modes that total exactly 4 ([1] +1/+1 counter, [2] Snake, [4] all creatures -2/-2), the same mode again allowed');
+row('the AI: its modes total exactly 4', () => {
+  const H = mk({ me: ['Pick Your Poison', 'Hill Giant'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Hill Giant'); H.put('op:Llanowar Elves');
+  H.cast('me:Pick Your Poison', { pool: 'BGCCC' });
+  const m = /choosing modes ([\d and,]+) of 3/.exec(H.log(/choosing modes/, 5).join('\n'));
+  const cost = [1, 2, 4], tot = m ? m[1].match(/\d+/g).reduce((s, i) => s + cost[i - 1], 0) : 0;
+  check('chose modes totalling 4', tot === 4, m && m[1]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('mode [1] four times: four +1/+1 counters on Hill Giant', () => {
+  const H = mk({ me: ['Pick Your Poison', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant');
+  H.cast('me:Pick Your Poison', { pool: 'BGCCC', modes: [0], aim: 'me:Hill Giant' });
+  check('four counters', ((hg.counters || {})['+1/+1'] || 0) === 4, hg.counters);
+});
+row('mode [4] once: all creatures get -2/-2; Llanowar Elves dies, nothing more is chosen', () => {
+  const H = mk({ me: ['Pick Your Poison', 'Hill Giant'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Hill Giant'); const le = H.put('op:Llanowar Elves');
+  H.cast('me:Pick Your Poison', { pool: 'BGCCC', modes: [2] });
+  check('Elves died', le.zone === 'graveyard', le.zone);
+  check('no Snake', !g.bf.some(o => /Snake/.test(o.def.name)));
+});
+row('a short choice (one Snake, then nothing) is filled up to exactly 4: two +1/+1 counters', () => {
+  const H = mk({ me: ['Pick Your Poison', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant');
+  let k = 0; g.pilot.chooseModes = () => (k++ === 0 ? [1] : []);
+  H.cast('me:Pick Your Poison', { pool: 'BGCCC', aim: 'me:Hill Giant' });
+  check('one Snake', g.bf.filter(o => /Snake/.test(o.def.name)).length === 1);
+  check('two counters on Hill Giant', ((hg.counters || {})['+1/+1'] || 0) === 2, hg.counters);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
