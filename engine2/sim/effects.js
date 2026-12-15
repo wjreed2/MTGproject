@@ -2357,6 +2357,8 @@ function millSeats(g, e, ctx, rd) {
   const tp = ctx.tpNow || (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e));
   if ((rd.who === 'target_player' || rd.who === 'target_opponent') && tp) return tp.self ? (g.eliminated ? [] : [g]) : tp.opp && !tp.opp.dead ? [tp.opp] : [];
   if (rd.who === 'target_player' && !g.table) return [g];
+  // T344 (read/scry.js, Model of Unity): you, then each opponent who voted with you (or against you) in the vote just finished
+  if (rd.who === 'you_and_voted') { const V = (ctx.evt && ctx.evt.votes) || ctx.votes; if (!V) return null; return [g].concat(g.livingOpps().filter(p => p.game && !p.dead && RVOTE.votedWith(V, g, p.game, rd.voted === 'same'))); }
   if (rd.who === 'those_tp') return rd.tpOf ? ((ctx.tpMulti && ctx.tpMulti.get(rd.tpOf)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp)).filter(s => s && !s.dead) : [];   // T99 (Court of Cunning; seats as drawSeats gives them)
   return drawSeats(g, e, ctx, rd);
 }

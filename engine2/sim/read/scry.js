@@ -20,6 +20,10 @@ function readWords(w, op, e, a) {
   const verb = op === 'scry' ? 'scr(?:y|ies)' : 'surveils?';
   // the one clause that scries / surveils ("draw a card, then scry 2"; "you gain 2 life and scry 2"; "if you do, scry 2" under
   // its branch): read/mill.js clauseOf
+  // T344: "you and each opponent who voted for a choice you voted for may scry 2" (Model of Unity, after a vote: read/vote.js),
+  // the whole sentence (the clause split below would cut it at "and")
+  { const vm = new RegExp('^you and each opponent who voted for a choice you (?:didn\'?t vote|voted) for (may )?' + verb + ' (\\d+|one|two|three|four|five)$').exec(String(w || '').trim().replace(/\.$/, ''));
+    if (vm) return { form: op, who: 'you_and_voted', voted: require('./vote').votedWords(w), n: 'data', may: !!vm[1] }; }
   let s = require('./mill').clauseOf(w, new RegExp('\\b' + verb + '\\b'), e, a);
   if (s == null) return null;
   s = s.replace(/,$/, '');

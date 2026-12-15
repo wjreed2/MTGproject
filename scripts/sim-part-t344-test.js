@@ -258,5 +258,24 @@ row('Erestor: a choice round ("each opponent chooses", Seize the Spotlight) is n
   check('Erestor: did not trigger', !said(H, /Erestor of the Council triggers/), H.log(/triggers/));
 });
 
+row('Model of Unity (yours): you death, op death, op2 torture (WHO: you and op scry 2, op2 does not)', () => {
+  const H = voteTable({ me: ["Tyrant's Choice", 'Model of Unity', 'Forest', 'Forest', 'Forest'], op: ['Hill Giant', 'Forest', 'Forest'], op2: ['Memnite', 'Forest', 'Forest'] }, { me: 'death', op: 'death', op2: 'torture' });
+  H.put('me:Model of Unity'); H.put('op:Hill Giant'); H.put('op2:Memnite');
+  H.cast("me:Tyrant's Choice", { keepTurn: true });
+  check('Model: the person is asked whether to scry, then scries 2', H.asked.some(q => /^may: Model of Unity: .*may scry 2\?/.test(q)) && H.asked.some(q => /^scry: Scry 2\b/.test(q)), H.asked);
+  const sc = H.log(/scry 2/);
+  check('Model: two scries of 2 (you, op); op2 none', sc.length === 2 && sc.some(l => /^\[1\]/.test(l)) && sc.some(l => /^\[2\]/.test(l)) && !sc.some(l => /^\[3\]/.test(l)), sc);
+  check('Model: no gaps', H.skips().length === 0, H.skips());
+});
+row('Model of Unity under op2 (AI); op casts Tyrant\'s Choice: op torture, you death, op2 death (WHO: op2 and you scry; op does not)', () => {
+  const H = voteTable({ me: ['Grizzly Bears', 'Forest', 'Forest'], op: ["Tyrant's Choice", 'Hill Giant'], op2: ['Model of Unity', 'Forest', 'Forest'] }, { me: 'death', op: 'torture', op2: 'death' });
+  H.put('op2:Model of Unity');
+  H.cast("op:Tyrant's Choice");
+  const sc = H.log(/scry 2/);
+  check('Model (op2): op2 and you scried 2; op did not', sc.length === 2 && sc.some(l => /^\[1\]/.test(l)) && sc.some(l => /^\[3\]/.test(l)) && !sc.some(l => /^\[2\]/.test(l)), sc);
+  check('Model (op2): the person chose their own scry', H.asked.some(q => /^scry: Scry 2\b/.test(q)), H.asked);
+  check('Model (op2): no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
