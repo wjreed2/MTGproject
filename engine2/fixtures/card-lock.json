@@ -1039,10 +1039,8 @@
      "the deck check never saw this work: −6: You get an emblem with \"Creatures you control have haste and '{T}: This creature deals damage equal to its power to any target.'\""
     ],
     "Arlinn, the Pack's Hope": [
-     "the deck check never saw this work: +1: Until your next turn, you may cast creature spells as though they had flash, and each creature you control enters with an additional +1/+1 counter on it.",
      "the deck check never saw this work: +2: Add {R}{G}.",
-     "the deck check never saw this work: 0: Until end of turn, Arlinn becomes a 5/5 Werewolf creature with trample, indestructible, and haste.",
-     "the engine can't yet do: +1: Until your next turn, you may cast creature spells as though they had flash, and each creature you control enters with an additional +1/+1 counter on it."
+     "the deck check never saw this work: 0: Until end of turn, Arlinn becomes a 5/5 Werewolf creature with trample, indestructible, and haste."
     ],
     "Avabruck Caretaker": [
      "the deck check never saw this work: At the beginning of combat on your turn, put two +1/+1 counters on another target creature you control."
@@ -1259,8 +1257,7 @@
      "the deck check never saw this work: +1: You may discard a card.",
      "the deck check never saw this work: Whenever an opponent attacks one or more planeswalkers you control, put a loyalty counter on each planeswalker you control.",
      "the deck check never saw this work: −2: Return target creature card from your graveyard to the battlefield.",
-     "the deck check never saw this work: −7: You get an emblem with \"Whenever a creature you control enters, it deals damage equal to its power to any target.\"",
-     "the engine can't yet do: Whenever an opponent attacks one or more planeswalkers you control, put a loyalty counter on each planeswalker you control."
+     "the deck check never saw this work: −7: You get an emblem with \"Whenever a creature you control enters, it deals damage equal to its power to any target.\""
     ],
     "Nahiri, the Harbinger": [
      "the deck check never saw this work: Return it to your hand at the beginning of the next end step.",
@@ -2272,10 +2269,6 @@
      "the deck check never saw this work: If they don't, they lose 3 life.",
      "the deck check never saw this work: −8: Each opponent may discard a card."
     ],
-    "Rendmaw, Creaking Nest": [
-     "the deck check never saw this work: When Rendmaw enters and whenever you play a card with two or more card types, each player creates a tapped 2/2 black Bird creature token with flying.",
-     "the engine can't yet do: When Rendmaw enters and whenever you play a card with two or more card types, each player creates a tapped 2/2 black Bird creature token with flying."
-    ],
     "Ursine Monstrosity": [
      "the deck check never saw this work: At the beginning of combat on your turn, mill a card and choose an opponent at random.",
      "the engine can't yet do: At the beginning of combat on your turn, mill a card and choose an opponent at random.",
@@ -2458,7 +2451,6 @@
      "the engine can't yet do: {1}, {T}: When you next cast an instant or sorcery spell with mana value less than or equal to Loki's power this turn, copy that spell."
     ],
     "Spreading Insurrection": [
-     "the deck check never saw this work: It gains haste until end of turn.",
      "the deck check never saw this work: Untap that creature."
     ],
     "Star Athlete": [
