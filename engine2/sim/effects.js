@@ -3869,6 +3869,14 @@ const OPS = {
         const n = take(g, o); if (n) { ctx.last = (ctx.last || []).filter(x => x && x.zone === 'battlefield' && (x.home || g) === g).concat([n]); T.settle(); }
         return !!n;
       }
+      case 'all_commanders': {   // T344 (read/gain_control.js: Tevesh Szat's −10): each commander another player controls
+        if (ctx.announcing) return false;
+        const isCmd = o => !!(o.isCommander || (o.stolen && o.stolen.card && o.stolen.card.isCommander));
+        const all = (T ? T.games : [g]).filter(X => X && X !== g && !X.eliminated).flatMap(X => X.bf.filter(o => o.zone === 'battlefield' && isCmd(o)));
+        const out = []; for (const o of all) { const n = take(g, o); if (n) out.push(n); }
+        ctx.last = out; if (out.length) T && T.settle();
+        return out.length > 0;
+      }
       case 'pick_voter': {
         // T344 (Expropriate): a permanent the voter (ctx.voter: OPS.branch vote_each) owns, wherever it is on the battlefield, chosen
         // as it resolves by this ability's controller (not a target); one already yours stays as it is
@@ -6108,6 +6116,16 @@ const OPS = {
   },
   play_from_zone(g, e, ctx) {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
+    if (rd.form === 'commanders_in') {   // T344 (read/play_from_zone.js: Tevesh Szat's −10): every commander in a command zone, onto yours
+      if (ctx.announcing) return false;
+      const out = [];
+      for (const X of (g.table ? g.table.games : [g])) { if (!X || X.eliminated) continue;
+        for (const c of X.you.command.filter(o => o && o.isCommander && o.def && o.def.isPermanent !== false)) {
+          if (X === g) { if (g.move(c, 'battlefield') !== false) out.push(c); continue; }
+          const n = g.borrow(X, c, 'quiet'); if (n && g.move(n, 'battlefield') !== false) { out.push(n); g.note(`    ${c.def.name} (${X.name}'s commander) enters under ${g.name}'s control`); } } }
+      ctx.last = out; if (out.length && g.table) g.table.settle();
+      return out.length > 0;
+    }
     if (rd.form === 'exchange_hl') {   // T244 (read/play_from_zone.js): your hand and library change places, then shuffle
       if (ctx.announcing) return false;
       const hand = g.you.hand.slice(), lib = g.you.library.slice();

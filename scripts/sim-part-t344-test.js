@@ -415,5 +415,40 @@ row('Sauron\'s Ransom (AI op casts, chooses you): the person separates (Shock fa
   check('Ransom (AI): no gaps', H.skips().length === 0, H.skips());
 });
 
+// ── Other players' commanders: Tevesh Szat, Doom of Fools ──────────────────────────────────────────────────────────────
+console.log('Tevesh Szat, Doom of Fools: "−10: Gain control of all commanders. Put all commanders from the command zone onto the battlefield under your control." (read/gain_control.js all_commanders, read/play_from_zone.js commanders_in); "+1: … draw another card if the sacrificed permanent was a commander" (read/branch.js sac_commander)');
+const tevesh = (owner, loyalty, extra) => {
+  const seats = { me: ['Hill Giant'], op: ['Hill Giant'], op2: ['Memnite'] }; seats[owner] = ['Tevesh Szat, Doom of Fools'].concat(extra || []);
+  const H = mk(seats, { cards });
+  const T = H.put(owner + ':Tevesh Szat, Doom of Fools'); T.counters = Object.assign({}, T.counters, { loyalty });
+  return { H, T, act: k => { const g = H.G(owner), rec = T.def.loyaltyAbilities.find(r => r.loyalty === k); const was = H.t.active; H.t.active = g; g.activateLoyalty(T, rec); H.settle(); H.t.active = was; } };
+};
+row('Tevesh −10 (yours): op\'s commander on the battlefield is taken; op2\'s and yours come from the command zone (WHO: all three commanders yours to control, each still its owner\'s card)', () => {
+  const { H, act } = tevesh('me', 10);
+  H.put('op:Grizzly Bears');
+  act(-10);
+  const mine = H.G('me').bf.filter(o => o.def.name === 'Grizzly Bears');
+  check('Tevesh −10: three commanders on your battlefield; none on op\'s or op2\'s; every command zone empty', mine.length === 3 && !H.bf('op').includes('Grizzly Bears') && !H.bf('op2').length && ['me', 'op', 'op2'].every(s => !H.z(s, 'command').length), [H.bf('me'), H.bf('op'), H.bf('op2'), ['me', 'op', 'op2'].map(s => H.z(s, 'command'))]);
+  const owners = mine.map(o => seatOf(H, H.G('me').ownerSeat(o))).sort();
+  check('Tevesh −10: owners me, op, op2', owners.join() === 'me,op,op2', owners);
+  check('Tevesh −10: no gaps', H.skips().length === 0, H.skips());
+});
+row('Tevesh −10 (AI op): op takes your commander from your battlefield and op2\'s from its command zone', () => {
+  const { H, act } = tevesh('op', 10);
+  H.put('me:Grizzly Bears');
+  act(-10);
+  check('Tevesh −10 (AI): op controls three commanders; you and op2 none', H.G('op').bf.filter(o => o.def.name === 'Grizzly Bears').length === 3 && !H.bf('me').includes('Grizzly Bears') && !H.bf('op2').includes('Grizzly Bears'), [H.bf('me'), H.bf('op'), H.bf('op2')]);
+  check('Tevesh −10 (AI): no gaps', H.skips().length === 0, H.skips());
+});
+for (const [sac, n] of [['Grizzly Bears', 3], ['Memnite', 2]]) row(`Tevesh +1 (person): sacrifice ${sac} (${sac === 'Grizzly Bears' ? 'your commander' : 'not a commander'}): draw ${n}`, () => {
+  const { H, act } = tevesh('me', 3, ['Memnite', 'Forest', 'Forest', 'Forest', 'Forest']);
+  H.put('me:Grizzly Bears'); H.put('me:Memnite'); H.ans.sacrifice = sac; H.ans.may = true;
+  const g = H.G('me'), h0 = g.you.hand.length;
+  act(1);
+  check(`Tevesh +1: asked may, then which to sacrifice`, H.asked.some(q => /^may: Tevesh Szat, Doom of Fools: you may sacrifice another creature or planeswalker\?/.test(q)) && H.asked.some(q => /^sacrifice: .*\[Grizzly Bears, Memnite\]/.test(q)), H.asked);
+  check(`Tevesh +1: drew ${n}`, g.you.hand.length - h0 === n, g.you.hand.length - h0);
+  check('Tevesh +1: no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

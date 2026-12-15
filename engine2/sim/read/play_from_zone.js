@@ -878,6 +878,9 @@ function read(e, a, def, nested) {
   // the emblem is read and played by grant_ability (read/grant_ability.js EMBLEMS_READ, Game#spellCost)
   // (the emblem's static is handed to this reader as the ability: its whole sentence is Omniscience's, read/cost.js 'omni')
   if (/^(?:you may cast spells from your hand )?without paying their mana costs$/.test(own) && /^you may cast spells from your hand without paying their mana costs\.?$/.test(at)) { rd.form = 'by'; rd.by = 'cost_reduction'; return rd; }
+  // T344 (Tevesh Szat, Doom of Fools −10): "Put all commanders from the command zone onto the battlefield under your control":
+  // every player's commanders in the command zone (903.6), each onto your battlefield as its owner's card (effects.js)
+  if (e.zone_from === 'command' && /(?:^|\. )put all commanders from the command zone onto the battlefield under your control\.?$/.test(own || at)) { rd.form = 'commanders_in'; return rd; }
   const isStatic = a && a.kind === 'static' && !nested;
   // T28: "You may cast creature spells from your graveyard using their sneak abilities" (Ninja Teen, level 3; the sneak itself is
   // granted by the sentence before it, cards.js def.gySneak): the graveyard sneak cast is Game#ninjutsuOptions' (702.190a, cast
