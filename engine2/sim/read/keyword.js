@@ -2793,6 +2793,6 @@ if (!DONE.includes('mutate')) DONE.push('mutate');
     if (!r || r.unread) return r;
     const ok = (def.abilities || []).some(a => a && /^scavenge\b/i.test(String(a.text || '').trim()) && a.cost && String(a.cost.mana || '').toUpperCase() === r.cost && (a.effects || []).some(e => e.op === 'put_counter'));
     if (!ok && (def.abilities || []).length) return { unread: r.line + ' (no graveyard ability in the card data)' };
-    if (def.basePower !== undefined && typeof def.basePower !== 'number') return { unread: r.line + " (this card's power is not a printed number)" };
+    if (def.basePower !== undefined && typeof def.basePower !== 'number' && !(def.rdCda && def.rdCda.p)) return { unread: r.line + " (this card's power is not a printed number)" };   // (T326: a characteristic-defining power counts from the graveyard: Game#move lastPower)
     return r;
   }; }

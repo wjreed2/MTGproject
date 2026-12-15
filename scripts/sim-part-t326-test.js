@@ -3305,5 +3305,22 @@ row('a normal creature (Hill Giant) loses its counters as it dies', () => {
   check('no counters in the graveyard', !hg.counters, hg.counters);
 });
 
+console.log("Dodgy Jalopy: power = the greatest mana value among creatures you control; Scavenge {2}{G} (counters equal to this card's power)");
+row('in the graveyard with Craw Wurm (mana value 6) out: scavenge puts six +1/+1 counters on Memnite', () => {
+  const H = mk({ me: ['Dodgy Jalopy', 'Craw Wurm', 'Memnite'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Craw Wurm'); const mm = H.put('me:Memnite');
+  const dj = g.you.library.find(o => o.def.name === 'Dodgy Jalopy') || g.you.hand.find(o => o.def.name === 'Dodgy Jalopy'); g.move(dj, 'graveyard'); H.settle();
+  const rec = dj.def.gyAbilities[0]; check('a scavenge ability in the graveyard', !!rec);
+  if (!rec) return;
+  const was = H.t.active; H.t.active = g; for (const m of 'GGG') g.you.pool.push(m);
+  H.ans.target = 'Memnite'; const info = g.graveyardActivatable(dj, rec); check('activatable', !!info);
+  if (info) { g.activateFromGraveyard(dj, rec, info); H.settle(); }
+  g.you.pool.length = 0; H.t.active = was;
+  check('Dodgy Jalopy exiled', dj.zone === 'exile', dj.zone);
+  const n = Object.values(g.bf.filter(o => (o.counters || {})['+1/+1']).reduce((m, o) => (m[o.def.name] = o.counters['+1/+1'], m), {}));
+  check('six +1/+1 counters went on a creature', n.includes(6), g.bf.filter(o => o.counters).map(o => o.def.name + ' ' + JSON.stringify(o.counters)));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
