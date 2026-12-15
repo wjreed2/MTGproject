@@ -4838,6 +4838,21 @@ const OPS = {
       pc.energy = have - n; g.note(`    pays ${n} energy`); g.dirty();
       return true;
     }
+    // T322 (read/remove_counter.js 'suspended_own', Amy Pond): one of its controller's suspended cards, chosen as it resolves
+    if (rd.from === 'suspended_own') {
+      if (ctx.announcing) return false;
+      const n = rd.n === 'that' ? F.quantity(g, e.n, ctx, null) : rd.n === 'x' ? F.quantity(g, { kind: 'x' }, ctx, null) : rd.n;
+      if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counters to remove: ' + ((e.n && e.n.formula) || e.text || ''));
+      ctx.removedCounters = 0;
+      const cands = g.you.exile.filter(o => g.suspendedNow(o) && ((o.counters || {}).time || 0) > 0);
+      if (!cands.length || n <= 0) { g.note('    no suspended card to remove time counters from'); return false; }
+      const pick = cands.length === 1 ? cands[0] : ((g.pilot.chooseCards ? g.pilot.chooseCards(g, cands, 1, 'battlefield', `${cardName(ctx)}: choose a suspended card to remove ${n} time counter${n === 1 ? '' : 's'} from`) : null) || []).find(x => cands.includes(x)) || cands[0];
+      const m = Math.min(n, pick.counters.time);
+      pick.counters = Object.assign({}, pick.counters); pick.counters.time -= m; ctx.removedCounters = m;
+      g.note(`    removes ${m} time counter${m === 1 ? '' : 's'} from ${pick.def.name} (${pick.counters.time} left)`);
+      if (pick.counters.time === 0) g.queueDelayed(pick, `${pick.def.name} (suspend): the last time counter is removed`, { run: () => g.suspendCast(pick) });
+      g.dirty(); return m > 0;
+    }
     // T97: "remove a hit counter from a card that player owns in exile" (Mari): that player = the event's player (combat damage)
     if (rd.form === 'exile_card') {
       if (ctx.announcing) return false;
@@ -4922,6 +4937,18 @@ const OPS = {
         if (cands.length < rd.count) { g.note(`    fewer than ${rd.count} with a ${rd.kind} counter: none removed`); objs = []; }
         else { const ch = cands.length === rd.count ? cands : ((g.pilot.chooseCostCards ? g.pilot.chooseCostCards(g, cands, rd.count, ctx.src, 'remove_counter') : cands) || []).filter(o => cands.includes(o)); objs = ch.length === rd.count ? ch : cands.slice(0, rd.count); }
       }
+      else if (rd.from === 'among_own') {   // T322 (Overseer of Vault 76): exactly rd.n of the kind from its controller's permanents
+        const cands = g.bf.filter(o => (o.home || g) === g && !o.phasedOut && ((o.counters || {})[kind] || 0) > 0);
+        const total = cands.reduce((t, o) => t + o.counters[kind], 0);
+        if (total < rd.n) { g.note(`    fewer than ${rd.n} ${kind} counters among its permanents: none removed`); objs = []; }
+        else {
+          if (rd.may && ctx.mayAsked !== e && !OPT.askedByRun(OPT.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)) && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `you may remove ${rd.n} ${kind} counters`)) { g.note(`    ${g.name} declines`); ctx.removedCounters = 0; return false; }
+          ctx.mayAsked = e;
+          const ch = cands.length > 1 ? ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, cands.length) : cands) || []).filter(o => cands.includes(o)) : cands;
+          const order = ch.concat(cands.filter(o => !ch.includes(o)));   // the ones chosen first; the rest only to make up the number
+          objs = order; ctx.amongLeft = rd.n;
+        }
+      }
       else if (rd.from === 'among') {   // T224 (Sensational Spider-Man): up to n counters of the kind from among all permanents
         const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => (o.home || h) === h)).filter(o => !o.phasedOut && ((o.counters || {})[kind] || 0) > 0);
         const cands = all.filter(o => (o.home || g) === g).concat(all.filter(o => (o.home || g) !== g));   // the AI's default: its own first
@@ -4950,8 +4977,9 @@ const OPS = {
     for (const o of objs) {
       const h = o.home || g;
       if (rd.form === 'kind') {
-        const have = (o.counters || {})[kind] || 0; const m = Math.min(rd.from === 'among' ? ctx.amongLeft : n, have);
-        if (rd.from === 'among') ctx.amongLeft -= Math.max(0, m);
+        const among = rd.from === 'among' || rd.from === 'among_own';
+        const have = (o.counters || {})[kind] || 0; const m = Math.min(among ? ctx.amongLeft : n, have);
+        if (among) ctx.amongLeft -= Math.max(0, m);
         if (m > 0) { h.addCounter(o, kind, -m); did = true; ctx.removedCounters += m; g.note(`    removes ${m} ${kind} counter${m > 1 ? 's' : ''} from ${o.def.name}`); }
         continue;
       }

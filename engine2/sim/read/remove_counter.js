@@ -89,6 +89,13 @@ function readWords(s, e) {
   // T224: "you may remove up to three stun counters from among all permanents" (Sensational Spider-Man): counters of that kind
   // from any permanents on the battlefield, up to n in all, the ability's controller choosing which ('among')
   if ((m = new RegExp('^remove up to ' + NW + ' ' + KIND + ' counters from among all permanents$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'among', kind: m[2], n: num(m[1]), upTo: true };
+  // T322: "choose a suspended card you own and remove that many time counters from it" (Amy Pond): one of its controller's
+  // suspended cards in exile, chosen as it resolves (not a target); the last time counter off it casts it (702.62a)
+  if ((m = new RegExp('^choose a suspended card you own and remove (that many|' + NW + ') time counters? from it$').exec(s))) return { form: 'kind', from: 'suspended_own', kind: 'time', ownQual: true, n: m[1] === 'that many' ? 'that' : m[1] === 'x' ? 'x' : num(m[1]) };
+  // T322: "you may remove three quest counters from among permanents you control" (Overseer of Vault 76): exactly that many of the
+  // kind from its controller's permanents, split as they choose; with fewer in all, none is removed (the reflexive "when you do"
+  // fails) ('among_own')
+  if ((m = new RegExp('^remove ' + NW + ' ' + KIND + ' counters from among permanents you control$').exec(s)) && num(m[1]) != null) return { form: 'kind', from: 'among_own', kind: m[2], n: num(m[1]) };
   return null;
 }
 

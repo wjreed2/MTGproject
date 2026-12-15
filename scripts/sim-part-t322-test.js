@@ -18,6 +18,10 @@
 //                the bottom" (Fertile Thicket): any kind descOf reads
 //   hand_x       read/reveal.js: "you may reveal X black cards in your hand. If you do, target creature gets -X/-X" (Nightshade
 //                Assassin): X = the number revealed (ctx.x)
+//   among_own    read/remove_counter.js: "you may remove three quest counters from among permanents you control. When you do, ..."
+//                (Overseer of Vault 76): exactly three, split as the person chooses; fewer in all or declined: nothing, no reflexive
+//   susp_own     read/remove_counter.js: "choose a suspended card you own and remove that many time counters from it" (Amy Pond):
+//                the person chooses; the last counter off casts it (702.62a)
 const path = require('path');
 const { mk } = require('./sim-seat-harness');
 const cards = require(path.join(__dirname, 'fixtures/parts/t322-cards.json')).cards;
@@ -188,6 +192,54 @@ row('Nightshade Assassin (the person): reveals one of two: -1/-1 only', () => {
   H.cast('me:Nightshade Assassin', { aim: 'op:Hill Giant' });
   check('op\'s Hill Giant 2/2', H.pt('op:Hill Giant') === '2/2', H.pt('op:Hill Giant'));
   noGap(H);
+});
+
+const ovRow = (label, yes, q, expect) => row(label, () => {
+  const H = mk({ me: ['Overseer of Vault 76', 'Gray Ogre', 'Llanowar Elves'], op: ['Hill Giant'], op2: ['Hill Giant'] }, { cards });
+  check('reading: no words part', words(H, 'Overseer of Vault 76').length === 0, words(H, 'Overseer of Vault 76'));
+  H.put('me:Overseer of Vault 76'); H.put('me:Gray Ogre'); H.put('me:Llanowar Elves'); H.put('op:Hill Giant');
+  const ov = H.ref('me:Overseer of Vault 76').o, og = H.ref('me:Gray Ogre').o; ov.counters = { quest: q - 1 }; og.counters = { quest: 1 };
+  H.ans.may = yes;
+  H.turn('me', {});
+  const p1 = o => (o.counters || {})['+1/+1'] || 0;
+  if (expect) {
+    check('three quest counters gone (2 from the Overseer, 1 from Gray Ogre)', ov.counters.quest === 0 && og.counters.quest === 0, [ov.counters, og.counters]);
+    check('WHO: a +1/+1 counter on each of its creatures, none on op\'s', [ov, og, H.ref('me:Llanowar Elves').o].every(o => p1(o) === 1) && p1(H.ref('op:Hill Giant').o) === 0, [ov.counters, og.counters, H.ref('op:Hill Giant').o.counters]);
+    check('they gained vigilance this turn', H.log(/vigilance/).some(l => /Overseer of Vault 76, Gray Ogre, Llanowar Elves gain vigilance/.test(l)), H.log(/vigilance/));
+  } else {
+    check('no quest counter removed, no +1/+1 counter', ov.counters.quest === q - 1 && og.counters.quest === 1 && [ov, og].every(o => p1(o) === 0), [ov.counters, og.counters]);
+  }
+  noGap(H);
+});
+ovRow('Overseer of Vault 76 (the person): removes three quest counters from two permanents: +1/+1 counters and vigilance', true, 3, true);
+ovRow('Overseer of Vault 76 (the person): declines: nothing removed, no reflexive trigger', false, 3, false);
+ovRow('Overseer of Vault 76: only two quest counters among its permanents: none removed, no reflexive trigger', true, 2, false);
+
+// (Amy Pond's "Partner with Rory Williams" enters trigger records the K7c keyword gap of ANOTHER part, partner with; it is left out
+// of these rows' gap check, every other gap still fails them)
+const amyGaps = H => check('no gaps (beside partner with)', H.skips().filter(x => !/K7c keyword \(partner with\)/.test(x)).length === 0, H.skips());
+row('Amy Pond (the person): 2 combat damage, chooses Ancestral Vision: two time counters off it, Rift Bolt untouched', () => {
+  const H = mk({ me: ['Amy Pond', 'Ancestral Vision', 'Rift Bolt'], op: ['Hill Giant'], op2: ['Hill Giant'] }, { cards });
+  check('reading: no words part', words(H, 'Amy Pond').length === 0, words(H, 'Amy Pond'));
+  H.put('me:Amy Pond'); const g = H.G('me');
+  for (const [n, k] of [['Ancestral Vision', 4], ['Rift Bolt', 3]]) { const o = H.find('me:' + n); g.move(o, 'exile'); o.counters = { time: k }; }
+  H.ans.cards = ['Ancestral Vision'];
+  H.turn('me', { attack: [['me:Amy Pond', 'op']] });   // (the upkeep takes one counter off each first: 3 and 2)
+  const tc = n => g.you.exile.find(o => o.def.name === n).counters.time;
+  check('the person chose among the suspended cards', H.asked.some(q => /^cards: Amy Pond: choose a suspended card to remove 2 time counters from \[Ancestral Vision, Rift Bolt\]$/.test(q)), H.asked);
+  check('Ancestral Vision 1 left, Rift Bolt 2 left', tc('Ancestral Vision') === 1 && tc('Rift Bolt') === 2, [tc('Ancestral Vision'), tc('Rift Bolt')]);
+  check('WHO: op took 2', H.life() === 'me=40 op=38 op2=40', H.life());
+  amyGaps(H);
+});
+
+row('Amy Pond (the person): the last time counter off Rift Bolt: it is cast free', () => {
+  const H = mk({ me: ['Amy Pond', 'Ancestral Vision', 'Rift Bolt'], op: ['Hill Giant'], op2: ['Hill Giant'] }, { cards });
+  H.put('me:Amy Pond'); const g = H.G('me');
+  for (const [n, k] of [['Ancestral Vision', 4], ['Rift Bolt', 2]]) { const o = H.find('me:' + n); g.move(o, 'exile'); o.counters = { time: k }; }
+  H.ans.cards = ['Rift Bolt']; H.ans.may_cast = true;
+  H.turn('me', { attack: [['me:Amy Pond', 'op']] });
+  check('Rift Bolt was cast (now in the graveyard), Ancestral Vision still suspended', H.z('me', 'graveyard').includes('Rift Bolt') && H.log(/Rift Bolt/).some(l => /cast Rift Bolt without paying/.test(l)) && g.suspendedNow(g.you.exile.find(o => o.def.name === 'Ancestral Vision')), [H.z('me', 'graveyard'), H.log(/Rift Bolt/)]);
+  amyGaps(H);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
