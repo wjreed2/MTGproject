@@ -1890,5 +1890,21 @@ for (const ai of [true, false]) row(`targets Ornithopter (mine), Hill Giant and 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Dark Salvation: target player creates X 2/2 Zombies, then up to one target creature gets -1/-1 until end of turn for each Zombie that player controls");
+for (const ai of [true, false]) row(`X=1 for me, then X=1 for op, each at op's Hill Giant: -1/-1 each time (that player's Zombies, not all), it lives as a 1/1, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Dark Salvation', 'Dark Salvation'], op: ['Hill Giant'], op2: [] }, { ai, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('op:Hill Giant'); H.settle();
+  const zs = h => h.bf.filter(x => x.isToken && /Zombie/.test(x.def.name)).length;
+  H.ans.target_player = { seq: ['me', 'op'] }; if (!ai) H.ans.targets = 'Hill Giant';
+  H.aim(g, 'player:me');
+  H.cast('me:Dark Salvation', { x: 1, aim: 'player:me', hold: true }); H.aim(g, 'op:Hill Giant'); H.settle();
+  check('me: 1 Zombie', zs(g) === 1 && zs(o) === 0, [zs(g), zs(o), H.log(/Salvation|Zombie|-1/i, 6)]);
+  check('Hill Giant 2/2', g.table && o.chars(hg).toughness === 2, [o.chars(hg).power, o.chars(hg).toughness]);
+  H.cast('me:Dark Salvation', { x: 1, aim: 'player:op', hold: true }); H.aim(g, 'op:Hill Giant'); H.settle();
+  check('op: 1 Zombie', zs(o) === 1, zs(o));
+  check('Hill Giant 1/1, alive', hg.zone === 'battlefield' && o.chars(hg).toughness === 1, [hg.zone, o.chars(hg).power, o.chars(hg).toughness, H.log(/Salvation|Zombie|-1/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

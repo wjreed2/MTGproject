@@ -12915,6 +12915,8 @@ function runList0(g, list, ctx) {
       pinOpp = pick.opp || null;
       ctx.tpNow = pick;   // "they control" / "that player controls" in this effect's numbers (filter.js quantity)
     }
+    // T326 (Dark Salvation, read/pump.js tpOfPrev): "that player" in this effect's numbers is the player the effect before targeted
+    if (!ctx.announcing && e.tpOfPrev && ctx.prevEff && ctx.tpPick && ctx.tpPick.has(ctx.prevEff)) ctx.tpNow = ctx.tpPick.get(ctx.prevEff);
     // ("Exile target … until this <permanent> leaves the battlefield": OPS.exile reads rd.until, read/exile.js)
     // "…create a 1/1 Insect. If you control six or more lands, create a copy instead": the second replaces the first.
     // ("…you may choose both instead" only widens the choice of the modes before it: moreModes, not a replacement.)

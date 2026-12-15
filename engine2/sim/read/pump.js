@@ -242,6 +242,13 @@ function parse(def) {
     // "Target creature gets -1/-1 until end of turn for each Swamp you control" (Defile) filed as a repeat_for_each with nothing
     // to repeat: it is one pump with a count (608.2h: counted once, as it resolves).
     if (e.op === 'repeat_for_each' && !(e.sub && e.sub.length)) { const pe = readEach(e, at); if (pe) { e.op = 'pump'; e.n = pe.n; e.duration = e.duration || (/\buntil end of turn\b/i.test(e.text || at || '') ? 'eot' : 'while_condition'); } }
+    // T326: "Target player creates X 2/2 black Zombie creature tokens, then up to one target creature gets -1/-1 until end of turn
+    // for each Zombie that player controls" (Dark Salvation) filed as a repeat over the one pump: one pump with a count, "that
+    // player" the player the effect before it targeted (e.tpOfPrev: effects.js run sets ctx.tpNow)
+    { const m = e.op === 'repeat_for_each' && e.sub && e.sub.length === 1 && e.sub[0] && e.sub[0].op === 'pump' && !e.sub[0].text && e.sub[0].target && e.sub[0].target.n_targets === 1
+        && /^(?:then )?(?:up to one )?target creature gets [+-]\d+\/[+-]\d+ until end of turn for each ([a-z]+ that player controls)\.?$/i.exec(String(e.text || '').trim());
+      const prev = m && es[es.indexOf(e) - 1];
+      if (m && prev && prev.target && prev.target.who === 'target_player') { const s0 = e.sub[0]; e.op = 'pump'; e.pump = s0.pump; e.target = s0.target; e.duration = 'eot'; e.n = { kind: 'variable', formula: 'for each ' + m[1].toLowerCase() }; e.sub = undefined; e.tpOfPrev = true; } }
     if (e.op === 'pump') {
       e.rd = readOne(e, at);
       // inside "repeat for each" the repeat does the counting: the pump is its fixed amount, once per repetition

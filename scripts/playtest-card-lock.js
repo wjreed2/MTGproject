@@ -904,6 +904,9 @@ function pumpQtyGaps(def, a, e, seen) {
     // T279 (read/pump.js perObj): effects.js pump counts it per creature, with that creature's defending player (ctx.tpNow),
     // its place in the order (ctx.chosenIdx) and the group (ctx.those): given here as play gives them
     if (rd.perObj) Object.assign(ctx, { those: [bear], chosenIdx: 0 }, rd.perObj === 'defender' && g.opps[0] ? { tpNow: { opp: g.opps[0] } } : {});
+    // (T326 read/pump.js tpOfPrev, Dark Salvation "for each Zombie that player controls": effects.js run gives ctx.tpNow the player
+    // the effect before it targeted)
+    if (e.tpOfPrev && g.opps[0]) ctx.tpNow = { opp: g.opps[0] };
     return rd.xs ? PUMP.twoValues(g, rd, ctx, ctx.obj) : F.quantity(g, q, ctx, null); });
   if (bad) out.push({ part: 'words:quantity', reason: (stat ? 'static pump with a formula: ' : 'pump amount: ') + String(rd.xs ? (e.text || a.text || '') : (q.formula || (q.of && q.of.text) || q.kind)).slice(0, 90) });
   return out;
