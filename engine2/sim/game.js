@@ -6335,6 +6335,8 @@ class Game {
         if (cap < Infinity) { x = Math.min(x, Math.floor((cap - (d.mv || 0)) / cost.x)); if (x < xLo) return null; } }
       // T168: "X can't be greater than the number of players in the game" (read/restriction.js xMaxOf)
       { const xm = RS.xMaxOf(d, this); if (xm < Infinity) { x = Math.min(x, xm); if (x < xLo) return null; } }
+      // T326: "exile X cards from your graveyard" as an additional cost (read/cost.js cost_x manaX): no more X than cards there
+      for (const ac of d.additional || []) { const r = ac && ac.kind === 'exile_from_graveyard' ? RC.additional(ac, d) : null; if (r && r.manaX) { x = Math.min(x, this.costXCands(r, obj).length); if (x < xLo) return null; } }
       // T221: "You may cast this spell as though it had flash if X is 3 or less" (Silver Scrutiny): when only that lets it be cast now
       { const fx = RS.flashXOf(d); if (fx != null && !this.sorceryOk() && !d.types.has('instant') && !RKW.hasFlash(d) && !(this.flashTurn || []).some(f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === (this.table ? this.table.turnId() : this.turnKey)))) { x = Math.min(x, fx); if (x < xLo) return null; } }
       // T155: "Spend only black mana on X" (read/restriction.js xColourOf): X is paid with that colour's pips, as much X as they pay
@@ -6738,7 +6740,8 @@ class Game {
   payCostX(rd, obj, info) {
     const cands = this.costXCands(rd, obj), max = cands.length, name = obj.def.name;
     const dflt = rd.verb === 'exile_gy' ? max : Math.min(max, rd.verb === 'sacrifice' ? 1 : 2);
-    let n = this.pilot.chooseSpellCostX ? +this.pilot.chooseSpellCostX(this, obj, rd.verb, max, dflt) : dflt;
+    // T326: X is the mana cost's, already chosen (Game#castable caps it at the cards there): exactly that many
+    let n = rd.manaX ? +info.x || 0 : this.pilot.chooseSpellCostX ? +this.pilot.chooseSpellCostX(this, obj, rd.verb, max, dflt) : dflt;
     n = Math.max(0, Math.min(max, Number.isFinite(n) ? n : dflt));
     let picks = [];
     if (n && rd.verb === 'discard' && rd.random) { const h = cands.slice(); for (let j = 0; j < n; j++) picks.push(h.splice(Math.floor(this.rng() * h.length), 1)[0]); }
@@ -6754,6 +6757,7 @@ class Game {
     if (rd.verb === 'sacrifice') obj.sacrificedFor = picks[picks.length - 1] || null;
     if (rd.verb === 'discard') obj.discardedFor = picks.slice();
     if (rd.verb === 'exile_gy') obj.exiledFor = picks.slice();
+    if (rd.manaX) return;
     info.x = n; info.xChosen = true;
   }
   gyCostCands(rd, obj) { return this.you.graveyard.filter(o => o !== obj && (!rd.types || rd.types.some(t => o.def.types.has(t)))); }

@@ -82,8 +82,11 @@ function plainAdd(ac, t, def) {
 }
 /** T135: an X cost line read as { kind: 'cost_x', verb, types, sub, random } (verb sacrifice | discard | exile_gy | return), else null. */
 function costX(k, body, ac, def) {
-  if (!def || !def.cost || def.cost.x) return null;
+  if (!def || !def.cost) return null;
   let m;
+  // T326: "As an additional cost to cast this spell, exile X cards from your graveyard" with {X} in the mana cost (Skeletal
+  // Scrying): the one X (107.3a), chosen as it is cast; Game#castable caps it at the cards there, Game#payCostX exiles that many
+  if (def.cost.x) return k === 'exile_from_graveyard' && (m = /^exile x (creature )?cards from your graveyard$/i.exec(body)) ? { kind: 'cost_x', verb: 'exile_gy', types: m[1] ? ['creature'] : null, manaX: true } : null;
   if (k === 'sacrifice' && (m = /^sacrifice x (creatures|lands|artifacts)$/i.exec(body))) return { kind: 'cost_x', verb: 'sacrifice', types: [m[1].toLowerCase().replace(/s$/, '')] };
   if (k === 'discard' && (m = /^discard x cards( at random)?$/i.exec(body))) return { kind: 'cost_x', verb: 'discard', random: !!m[1] };
   if (k === 'exile_from_graveyard' && (m = /^exile x (creature )?cards from your graveyard$/i.exec(body))) return { kind: 'cost_x', verb: 'exile_gy', types: m[1] ? ['creature'] : null };

@@ -808,5 +808,19 @@ for (const ai of [true, false]) row(`op's Gray Ogre and Hill Giant, op2's Centau
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Skeletal Scrying: {X}{B}, as an additional cost exile X cards from your graveyard; you draw X cards and you lose X life");
+for (const ai of [true, false]) row(`three cards in my graveyard, five mana: X is 3 (capped at the graveyard); 3 exiled, 3 drawn, 3 life lost, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Skeletal Scrying', 'Gray Ogre', 'Hill Giant', 'Centaur Courser'], op: [], op2: [] }, { ai, cards });
+  const g = H.G('me'), ss = H.find('me:Skeletal Scrying'); if (ss.zone !== 'hand') g.move(ss, 'hand');
+  const gy = ['me:Gray Ogre', 'me:Hill Giant', 'me:Centaur Courser'].map(n => H.put(n, 'graveyard'));
+  const l0 = g.you.life, h0 = g.you.hand.length, lib0 = g.you.library.length;
+  const info = (() => { for (const m of ['B', 'C', 'C', 'C', 'C']) g.you.pool.push(m); return g.castable(ss, 'hand'); })();
+  check('castable with X capped at 3', !!info && info.x === 3, info && info.x);
+  if (info) { g.cast(ss, info); H.settle(); }
+  check('the three exiled (no more: the line is a cost, not an effect)', gy.every(o => o.zone === 'exile') && g.you.exile.length === 3, [gy.map(o => o.zone), g.you.exile.length, H.log(/Skeletal|exile|X=/i, 6)]);
+  check('drew 3, lost 3', g.you.hand.length === h0 - 1 + 3 && g.you.library.length === lib0 - 3 && g.you.life === l0 - 3, [h0, g.you.hand.length, lib0, g.you.library.length, l0, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
