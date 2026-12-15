@@ -454,5 +454,17 @@ row("Desdemona: attacks; an artifact creature card or one with mana value 3 or l
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Wydwen, the Biting Gale: {U}{B}, Pay 1 life: Return Wydwen to its owner's hand");
+for (const ai of [true, false]) row(`activated: Wydwen to hand, 1 life paid, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Wydwen, the Biting Gale', 'Gray Ogre'], op: ['Gray Ogre'], op2: [] }, { ai, cards });
+  const w = H.put('me:Wydwen, the Biting Gale'); H.put('me:Gray Ogre'); H.put('op:Gray Ogre');
+  const g = H.G('me'), l0 = g.you.life; g.you.pool.push('U', 'B');
+  H.activate('me:Wydwen, the Biting Gale', 0, { keepTurn: true });
+  check('Wydwen in my hand', w.zone === 'hand' && H.z('me', 'hand').includes('Wydwen, the Biting Gale'), [w.zone, H.log(/Wydwen/i, 4)]);
+  check('no other creature returned', H.bf('me').some(n => /^Gray Ogre/.test(n)) && H.bf('op').some(n => /^Gray Ogre/.test(n)));
+  check('1 life paid', g.you.life === l0 - 1, g.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

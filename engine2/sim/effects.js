@@ -9073,6 +9073,7 @@ function removal(g, e, ctx, act) {
     const m = /^destroy target (permanent|creature|artifact|enchantment|land|planeswalker)$/.exec(String(xr.words || ''));
     if (m) f = m[1] === 'permanent' ? {} : { types: [m[1]] };
   }
+  if (!f && xr && xr.self && xr.form === 'permanent' && (e.op === 'bounce' || e.op === 'tuck')) f = { or_self: true };   // T326: this permanent by its own name, no object in the data (Wydwen)
   if (!f) return false;
   // "return three creatures you control to their owner's hand" (read/bounce.js chooseN): no target; N of yours (all, if
   // fewer), chosen as it resolves (pilot.chooseReturnOwn; the person: live/human.js)
