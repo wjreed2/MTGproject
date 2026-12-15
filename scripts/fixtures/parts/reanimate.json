@@ -2349,7 +2349,7 @@
   },
   {
    "card": "Angel of Serenity",
-   "variation": "hand: the exiled cards return to their owners' hands when it leaves",
+   "variation": "hand: its enters ability exiles op's creature (T323 rd.bfToo); it returns to its owner's hand when it leaves",
    "text": "Flying / When this creature enters, you may exile up to three other target creatures from the battlefield and/or creature cards from graveyards. / When this creature leaves the battlefield, return the exiled cards to their owners' hands.",
    "steps": [
     {
@@ -2357,11 +2357,6 @@
     },
     {
      "put": "me:Angel of Serenity"
-    },
-    {
-     "exileWith": {
-      "op:Hill Giant": "me:Angel of Serenity"
-     }
     },
     {
      "where": {

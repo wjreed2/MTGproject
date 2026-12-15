@@ -170,6 +170,7 @@ row('Starry-Eyed Skyrider: attacking tokens you control have flying, not nontoke
 // "the greatest mana value of a commander you / they own on the battlefield or in the command zone"
 row('Visions of Dominance: flashback costs {X} less, X the greatest mana value of your commander (once, not twice)', (H, a, d, e, L) => {
   const g = H.G(a), v = H.put(a + ':Visions of Dominance', 'graveyard'); const was = H.t.active; H.t.active = g; g.phase = 'main1';
+  H.put(e + ':Hill Giant');   // (T323: a creature to target, 601.2c: with none it is not castable at all)
   for (let i = 0; i < 6; i++) g.you.pool.push('G');
   check(L + ': commander Grizzly Bears (2): {6}{G}{G} is more than six mana', !g.castable(v, 'flashback'));
   const hg = H.find(a + ':Hill Giant'); g.move(hg, 'command'); g.commander = hg;

@@ -127,8 +127,8 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
   // ── alternative costs by kind ───────────────────────────────────────────────────────────────────────────────────
   console.log('alternative costs: a different mana cost (overload, evoke, flashback)');
   {
-    const { g, putIn, lands } = pod(['Cyclonic Rift'], ['Hill Giant']);
-    lands(g, 'Island', 7);
+    const { g, op, putIn, lands } = pod(['Cyclonic Rift'], ['Hill Giant']);
+    lands(g, 'Island', 7); putIn(op, 'Hill Giant');   // (T323: a nonland permanent it doesn't control to target, 601.2c)
     const sp = putIn(g, 'Cyclonic Rift', 'hand');
     check('Cyclonic Rift overloaded costs {6}{U}', cost(g.castable(sp, 'overload')) === '6U', cost(g.castable(sp, 'overload')));
     check('…and {1}{U} cast normally', cost(g.castable(sp, 'hand')) === '1U');

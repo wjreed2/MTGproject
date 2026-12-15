@@ -99,7 +99,8 @@ for (const [card, how] of [['Repulse', 'left'], ['Swords to Plowshares', 'hexpro
 // 3. Targets on the stack, in a graveyard, and players --------------------------------------------------------------
 section('targets in other zones and players');
 for (const card of ['Counterspell', 'Negate', 'Swan Song']) {
-  const P = pod([['Lightning Bolt', 'Swords to Plowshares'], [card]]); P.lands(P.me, 1); P.lands(P.op, 2);
+  const P = pod([['Lightning Bolt', 'Swords to Plowshares'], [card, 'Llanowar Elves']]); P.lands(P.me, 1); P.lands(P.op, 2);
+  if (card !== 'Counterspell') P.put(P.op, 'Llanowar Elves');   // (T323: a creature for Swords to target, 601.2c)
   const bolt = castHold(P, P.me, card === 'Counterspell' ? 'Lightning Bolt' : 'Swords to Plowshares');
   const it = castHold(P, P.op, card, { aim: bolt });
   check(`${card}: targets the spell on the stack as it is cast`, it && stackAim(it) === bolt, it && targetsOf(it));

@@ -463,10 +463,17 @@ function staticOf(a, e, def) {
       return { kind: 'grant_activated', filter, attached, cost: ab.cost, a: ab, effects: sub, text: e.text || a.text };
     }
     if (!m[2] && e.sub && e.sub.length) {
-      const ab = { kind: 'activated', cost: Object.assign({}, mana ? { mana } : {}, tap ? { tap: true } : {}), effects: e.sub, text: quoted(e.text || a.text) };
+      // T323: 'have haste and "{T}: …"' (Arlinn's emblem): the data nests the quoted ability as a grant_ability beside the
+      // keyword grants; the ability's effects are that grant's own, and the keywords are static grants (kws, Game#continuous),
+      // not effects of the tap ability (before: the tap ability "granted haste" and the creatures never had haste)
+      const inner = e.sub.filter(x => x && x.op === 'grant_ability' && x.granted && x.granted.kind === 'activated' && x.sub && x.sub.length);
+      const rest = e.sub.filter(x => !inner.includes(x));
+      const nest = inner.length === 1 && rest.length > 0 && rest.every(x => x && x.op === 'grant_keyword' && x.keyword && !x.condition && !x.duration && !x.target);
+      const effs = nest ? inner[0].sub : e.sub;
+      const ab = { kind: 'activated', cost: Object.assign({}, mana ? { mana } : {}, tap ? { tap: true } : {}), effects: effs, text: quoted(e.text || a.text) };
       const ra = RA.read(ab, null);
       if (!ra || ra.unread || ra.elsewhere) return null;
-      return { kind: 'grant_activated', filter, attached, cost: ab.cost, a: ab, effects: e.sub, text: e.text || a.text };
+      return Object.assign({ kind: 'grant_activated', filter, attached, cost: ab.cost, a: ab, effects: effs, text: e.text || a.text }, nest ? { kws: rest.map(x => String(x.keyword).toLowerCase()) } : {});
     }
   }
   const by = elsewhereOf(e, a);
